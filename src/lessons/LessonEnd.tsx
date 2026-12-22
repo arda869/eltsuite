@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { Chevron } from '../components/Chevron';
 import { UiIcon } from '../components/UiIcon';
 import type { Item } from '../lib/classes';
+import { isSelfPractice } from '../lib/itemKind';
 import { loadMyRun } from '../lib/exam';
 import { endLabel, taskEnd } from '../lib/lessonEnd';
 import { useMyAnswersState } from '../lib/reports';
@@ -11,8 +12,6 @@ import type { Task } from '../lib/tasks';
 import { tr } from '../lib/terms';
 import { YoungBuddy } from './young';
 import './lessonEnd.css';
-
-const NOUN: Record<string, string> = { homework: 'homework', practice: 'practice' };
 
 // After the last task: what is done, what is still to do, and the way back to the class. It says
 // nothing is done until the learner's last answers are saved, and finishing locks nothing.
@@ -51,7 +50,7 @@ export function LessonEnd({ classId, uid, learnerId, name, item, tasks, closed, 
   const done = rows.length - todo.length;
   const all = !todo.length;
   const first = name.trim().split(' ')[0];
-  const noun = NOUN[item.type] ?? 'lesson';
+  const noun = isSelfPractice(item.type) ? 'self-practice' : 'lesson';
   const view = ready ? 'ready' : saved === 'no' || error ? 'stuck' : 'wait';
   useEffect(() => { heading.current?.focus({ preventScroll: true }); heading.current?.closest('.le')?.scrollIntoView({ block: 'nearest' }); }, [view]);
 

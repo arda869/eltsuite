@@ -71,7 +71,7 @@ export function RecapView({ r, learnerLinks }: { r: Omit<Recap, 'uid' | 'learner
       )}
       {r.homework.length > 0 && (
         <section className="recap-sec">
-          <span className="eyebrow">Homework</span>
+          <span className="eyebrow">Self-practice</span>
           <ul className="recap-hw">
             {r.homework.map((h) => (
               <li key={h.id}>

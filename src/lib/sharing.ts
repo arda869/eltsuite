@@ -8,6 +8,7 @@ import { mediaIds, remap } from './fullcopy';
 import { copySoundStems, archiveAdd, archiveGet, loadTeacherManifestStrict, setManifestScript, type ArchiveItem } from './archive';
 import { newId } from './tasks';
 import { modeOfItem } from './lessonMode';
+import { copyOfItem, withoutExam } from './itemKind';
 
 // Colleagues and sharing. Teachers connect through an invitation link (never by searching
 // names). A teacher shares a lesson, a task, a shared document or a piece of media as a
@@ -226,7 +227,7 @@ export async function copyTasksInto(sh: Share, tasks: SharedTask[], toClass: str
     const r = doc(tasksCol(toClass, toItem));
     first ||= r.id;
     const b = writeBatch(db);
-    const data = remap(t.data, map) as DocumentData;
+    const data: DocumentData = withoutExam(remap(t.data, map) as DocumentData);
     delete data.family;
     delete data.variants;
     b.set(r, { ...data, order: order++, createdAt: serverTimestamp(), updatedAt: serverTimestamp() });
@@ -239,7 +240,7 @@ export async function copyTasksInto(sh: Share, tasks: SharedTask[], toClass: str
 export async function copyLessonInto(sh: Share, tasks: SharedTask[], toClass: string) {
   const items = await getDocs(collection(db, 'classes', toClass, 'items'));
   const order = items.docs.reduce((m, d) => Math.max(m, (d.data().order as number) ?? 0), -1) + 1;
-  const it = sh.item ?? {};
+  const it: DocumentData = copyOfItem((sh.item ?? {}) as DocumentData);
   const ref = await addDoc(collection(db, 'classes', toClass, 'items'), {
     ...it,
     title: sh.title,

@@ -15,7 +15,7 @@ import { PictureCredits } from './SetPage';
 import './modes.css';
 
 // One setup and one player for a flashcard set brought into a lesson (an element) or into a class
-// (a flashcard item beside lessons, homework and exams). The teacher chooses the set, the ways to
+// (a flashcard item one kind of self-practice). The teacher chooses the set, the ways to
 // study, who works together, what counts as done and a one-sentence goal; learners get only those
 // ways, and the teacher sees each learner (ClassResults.tsx).
 

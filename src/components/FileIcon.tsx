@@ -25,21 +25,22 @@ const LOOK: Record<FileKind, { icon: string; label: string }> = {
   media: { icon: 'picture', label: 'Media' },
 };
 
-// Lessons come in kinds, each with its own symbol on the same page.
+// Lessons come in three types, and self-practice has its own symbol, on the same page (no label: its
+// name is too long for the page).
 const LESSON_SUB: Record<string, { icon: string; label: string }> = {
-  homework: { icon: 'home', label: 'Homework' },
+  homework: { icon: 'selfPractice', label: '' },
   exam: { icon: 'timer', label: 'Exam' },
-  practice: { icon: 'pen', label: 'Practice' },
-  // Both still read as lessons (the label stays Lesson): a screen for online, a printed page for face-to-face.
-  online: { icon: 'present', label: 'Lesson' },
-  f2f: { icon: 'print', label: 'Lesson' },
+  practice: { icon: 'selfPractice', label: '' },
+  online: { icon: 'lessonOnline', label: 'Lesson' },
+  devices: { icon: 'lessonDevices', label: 'Lesson' },
+  f2f: { icon: 'lessonF2f', label: 'Lesson' },
 };
 export function FileIcon({ kind, size = 40, label = true, sub }: { kind: FileKind; size?: number; label?: boolean; sub?: string }) {
   const l = (kind === 'lesson' && sub && LESSON_SUB[sub]) || (kind === 'file' && sub ? { icon: 'archive', label: sub.toUpperCase().slice(0, 5) } : null) || LOOK[kind] || LOOK.media;
   const symbol = kind === 'lesson' && sub && FILE_MARKS[sub] ? FILE_MARKS[sub] : FILE_MARKS[kind];
   // The symbol sits in the middle of the page itself (not the box around it): across the page's width,
   // and down the space between the top edge and the label (or the bottom edge when there is no label).
-  const shown = label && size >= 32;
+  const shown = label && size >= 32 && !!l.label;
   const unit = size / 40, pageTop = 1.5 * unit, pageBottom = 46.5 * unit;
   const labelTop = shown ? size * 1.2 - size * 0.1 - (Math.max(7, size * 0.16) * 1.2 + 2) - size * 0.05 : pageBottom;
   const g = Math.round(size * (shown ? 0.4 : 0.46));
@@ -53,7 +54,7 @@ export function FileIcon({ kind, size = 40, label = true, sub }: { kind: FileKin
       <span className="file-ic-g" style={at}>
         {symbol ? <svg viewBox="0 0 24 24" width={g} height={g} fill="none" stroke="currentColor" strokeWidth={size < 24 ? 2.8 : size < 32 ? 2.3 : size < 48 ? 2 : 1.75} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" dangerouslySetInnerHTML={{ __html: symbol }} /> : <UiIcon name={l.icon} size={g} />}
       </span>
-      {label && size >= 32 && <span className="file-ic-l">{l.label}</span>}
+      {shown && <span className="file-ic-l">{l.label}</span>}
     </span>
   );
 }

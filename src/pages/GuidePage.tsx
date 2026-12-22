@@ -140,7 +140,7 @@ const APPS: GuideApp[] = [
   },
   {
     k: 'classes', name: 'Classes', color: '#c8764a', to: '/classes', tag: 'Lessons, learners and live teaching',
-    about: 'Each class holds its learners and its lessons. Write a lesson like a document, with questions, sound and language notation inside, then teach it live or set it as homework.',
+    about: 'Each class holds its learners and its lessons. Write a lesson like a document, with questions, sound and language notation inside, then teach it live, print it or set it as self-practice.',
     can: ['Many question types, marked for you', 'Teach live: every learner’s screen follows yours', 'See who answered what, mark writing, send a recap'],
     glyph: APP_MARKS.classes,
   },
@@ -623,7 +623,7 @@ function Lessons() {
           { t: 'Make a class', d: 'Classes → New class. Choose a name, a level and a colour.' },
           { t: 'Add learners', d: 'In the class, Learners → Add. Each learner gets a PIN; print the sign-in cards.' },
           { t: 'Write a lesson', d: 'Lessons → New lesson. Type in it like a document; press / for any element.' },
-          { t: 'Teach it or set it', d: 'Teach it live in class, or open it as homework with a due date.' },
+          { t: 'Teach it or set it', d: 'Teach it live in class, or set it as self-practice with a due date.' },
         ]}
       />
       <Try title="Press / and choose an element to see it in a lesson" note="In a real lesson, pressing / opens this list where you’re typing. Type to search it.">
@@ -1824,7 +1824,7 @@ export function Progress() {
       </div>
       <Steps
         items={[
-          { t: 'They hand in', d: 'A learner writes in a long-answer task, in class or as homework.' },
+          { t: 'They hand in', d: 'A learner writes in a long-answer task, in class or as self-practice.' },
           { t: 'You mark with codes', d: 'Select words and give a code (T, WO, Sp…) and a comment, instead of writing the answer.' },
           { t: 'They correct', d: 'The learner sees the codes and writes their own corrections: they learn more than from a red pen.' },
           { t: 'You approve', d: 'Accept each correction or ask again. The work goes into their portfolio and the report.' },

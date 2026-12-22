@@ -3,6 +3,7 @@ import { ask } from '../lib/ask';
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { collection, doc, onSnapshot, query, updateDoc, where } from 'firebase/firestore';
+import { canTeachLive, modeOfItem } from '../lib/lessonMode';
 import { db } from '../lib/firebase';
 import { useAuth } from '../lib/auth';
 import { classDates, updateClass, type ClassDoc, type Item } from '../lib/classes';
@@ -283,9 +284,11 @@ export function TeacherHome() {
                   <Link className="btn" to={`/class/${featured.c.id}/lesson/${featured.item.id}`}>
                     Continue editing
                   </Link>
-                  <Link className="btn th-teach" to={`/class/${featured.c.id}/lesson/${featured.item.id}?teach=1`}>
-                    {featured.isLive ? 'Back to lesson' : 'Teach live'}
-                  </Link>
+                  {(featured.isLive || canTeachLive(modeOfItem(featured.item))) && (
+                    <Link className="btn th-teach" to={`/class/${featured.c.id}/lesson/${featured.item.id}?teach=1`}>
+                      {featured.isLive ? 'Back to lesson' : 'Teach live'}
+                    </Link>
+                  )}
                 </span>
               </section>
               {laterToday.length > 0 && (
@@ -311,7 +314,7 @@ export function TeacherHome() {
           ) : active.length === 0 ? (
             <div className="empty">
               <h2>{canCreate ? 'Make your first class' : 'Your classes are on their way'}</h2>
-              <p>{canCreate ? 'A class holds your lessons, homework and learners. Add your learners’ names and each one gets a PIN. They sign in with the class code, their name and their PIN, so they don’t need an email.' : `${myOrg?.name} makes the classes for its teachers. They’ll appear here as soon as they’re ready.`}</p>
+              <p>{canCreate ? 'A class holds your lessons, self-practice and learners. Add your learners’ names and each one gets a PIN. They sign in with the class code, their name and their PIN, so they don’t need an email.' : `${myOrg?.name} makes the classes for its teachers. They’ll appear here as soon as they’re ready.`}</p>
               {canCreate && <span style={{ display: 'flex', gap: 8 }}>
                 <button className="btn primary" onClick={() => setCreating(true)}>
                   + New class

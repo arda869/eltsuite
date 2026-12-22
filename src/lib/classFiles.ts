@@ -5,14 +5,15 @@ import { allTeacherClasses } from './coteach';
 import type { ClassDoc } from './classes';
 import { openChat, sendMsg, type Chat, type Person } from './chat';
 import { onModeChange } from './lessonModeSwitch';
+import { storedModeOf, type LessonMode } from './lessonMode';
 
 // Lessons in Files: every lesson made in a class appears there by itself, in Classes, then a
 // folder for the class and one for each topic. They stay where the class puts them. A lesson can
 // be shared with a colleague, who then edits the class's lesson itself.
 
 export type LessonType = 'lesson' | 'homework' | 'exam' | 'practice';
-export type ClassLesson = { mode?: 'online' | 'f2f'; type?: LessonType; classId: string; className: string; itemId: string; title: string; topic: string; at: number; editors: Record<string, string>; shared?: boolean; owner?: string; themeColor?: string; schedule?: number; due?: number };
-// schedule: when the lesson is planned to be taught (items' schedule.at); due: homework's due date. My Files' Home uses both.
+export type ClassLesson = { mode?: LessonMode; type?: LessonType; classId: string; className: string; itemId: string; title: string; topic: string; at: number; editors: Record<string, string>; shared?: boolean; owner?: string; themeColor?: string; schedule?: number; due?: number };
+// schedule: when the lesson is planned to be taught (items' schedule.at); due: self-practice's due date. My Files' Home uses both.
 
 export function useClassLessons(uid?: string) {
   const [list, setList] = useState<ClassLesson[] | null>(null);
@@ -29,14 +30,14 @@ export function useClassLessons(uid?: string) {
           const topics = new Map((ts?.docs ?? []).map((d) => [d.id, String(d.data().name ?? 'Topic')]));
           for (const d of is?.docs ?? []) {
             const v = d.data();
-            out.push({ ...(v.mode === 'online' || v.mode === 'f2f' ? { mode: v.mode as 'online' | 'f2f' } : {}), type: (v.type ?? 'lesson') as LessonType, classId: c.id, className: c.name, itemId: d.id, title: String(v.title ?? 'Lesson'), topic: v.topicId ? topics.get(v.topicId) ?? '' : '', at: v.createdAt?.toMillis?.() ?? 0, editors: (v.editors ?? {}) as Record<string, string>, themeColor: c.themeColor, ...(typeof v.schedule?.at === 'number' ? { schedule: v.schedule.at as number } : {}), ...(typeof v.due === 'number' ? { due: v.due as number } : {}) });
+            out.push({ ...(storedModeOf(v) ? { mode: storedModeOf(v) } : {}), type: (v.type ?? 'lesson') as LessonType, classId: c.id, className: c.name, itemId: d.id, title: String(v.title ?? 'Lesson'), topic: v.topicId ? topics.get(v.topicId) ?? '' : '', at: v.createdAt?.toMillis?.() ?? 0, editors: (v.editors ?? {}) as Record<string, string>, themeColor: c.themeColor, ...(typeof v.schedule?.at === 'number' ? { schedule: v.schedule.at as number } : {}), ...(typeof v.due === 'number' ? { due: v.due as number } : {}) });
           }
         }),
       );
       if (!dead) setList(out);
     })();
-    // Lessons colleagues share with me. Each is watched, so a change there (its title, or switching it
-    // between online and face-to-face) shows here at once.
+    // Lessons colleagues share with me. Each is watched, so a change there (its title or its
+    // type) shows here at once.
     const watching = new Map<string, () => void>();
     const shared = new Map<string, ClassLesson>();
     const publish = () => { if (!dead) setWithMe([...shared.values()]); };
@@ -54,7 +55,7 @@ export function useClassLessons(uid?: string) {
             watching.set(key, onSnapshot(doc(db, 'classes', c.id, 'items', itemId), (it) => {
               const v = it.data();
               if (!it.exists() || !v || !(uid in (v.editors ?? {}))) shared.delete(key);
-              else shared.set(key, { ...(v.mode === 'online' || v.mode === 'f2f' ? { mode: v.mode as 'online' | 'f2f' } : {}), type: (v.type ?? 'lesson') as LessonType, classId: c.id, className, itemId, title: String(v.title ?? 'Lesson'), topic: '', at: 0, editors: v.editors ?? {}, shared: true, owner });
+              else shared.set(key, { ...(storedModeOf(v) ? { mode: storedModeOf(v) } : {}), type: (v.type ?? 'lesson') as LessonType, classId: c.id, className, itemId, title: String(v.title ?? 'Lesson'), topic: '', at: 0, editors: v.editors ?? {}, shared: true, owner });
               publish();
             }, () => { shared.delete(key); publish(); }));
           }

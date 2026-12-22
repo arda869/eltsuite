@@ -99,8 +99,9 @@ import { useMenuKeys } from '../components/menuKeys';
 import { IconBtn, UiIcon } from '../components/UiIcon';
 import { NotesEditor, NotesView } from '../editor/NotesEditor';
 import { ModeMenu, type Mode } from '../components/ModeMenu';
-import { canPrint, canTryAsLearner, modeOfItem } from '../lib/lessonMode';
-import { switchLessonMode } from '../lib/lessonModeSwitch';
+import { canPrint, canSendPdf, canTeachLive, canTryAsLearner, checksAnswers, hasReports, hasVideoRoom, modeOfItem, plansOnPaper, type LessonMode } from '../lib/lessonMode';
+import { changeKind, switchLessonMode } from '../lib/lessonModeSwitch';
+import { kindOfItem } from '../lib/itemKind';
 import { LessonModeLine } from '../components/LessonModeSwitch';
 import type { FoundTask } from '../components/TaskFinder';
 import { isMac as isMacKeys } from '../lib/keys';
@@ -206,7 +207,8 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
   const [classItem, setItem] = useState<Item | null | undefined>(undefined);
   const fileItem = useMemo(() => (file ? ({ id: file.id, title: file.title, type: 'lesson', order: 0 } as unknown as Item) : undefined), [file?.id, file?.title]); // eslint-disable-line react-hooks/exhaustive-deps
   const item = file ? fileItem : classItem;
-  // Online or face-to-face (lib/lessonMode); null for homework, exams and practice, which keep every option.
+  // The lesson's type (lib/lessonMode): online, with devices or with printouts; null for self-practice and
+  // older exams, which keep every option.
   const lessonMode = file ? modeOfItem(file) : modeOfItem(item);
   const [rawTasks, setTasks] = useState<Task[]>([]);
   const [loadedTaskScope, setLoadedTaskScope] = useState('');
@@ -564,7 +566,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
     }
     if (params.get('teach') === '1' && selected && live !== undefined && item !== undefined) {
       setParams({}, { replace: true });
-      if (!teachingHere && item?.type === 'lesson') toggleTeaching();
+      if (!teachingHere && item?.type === 'lesson' && canTeachLive(lessonMode)) toggleTeaching();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selected, item]);
@@ -707,15 +709,15 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
     window.addEventListener(LESSON_VIEW_EVENT, on);
     return () => window.removeEventListener(LESSON_VIEW_EVENT, on);
   });
-  // The view follows how the lesson is taught: online on screen, face-to-face on paper. Homework, exams
-  // and practice have no mode and keep the view they had.
+  // The view follows the lesson's type: a lesson with printouts opens on paper, the others on screen.
+  // Self-practice and older exams have no type and keep the view they had.
   useEffect(() => {
     if (!lessonMode) return;
-    const on = lessonMode === 'f2f';
+    const on = plansOnPaper(lessonMode);
     setSheetState(on);
     try { localStorage.setItem('ll.sheetView', on ? '1' : ''); } catch { /* fine */ }
   }, [lessonMode]);
-  // The Paper view, from the View menu: any lesson as it is, online or face-to-face, for this look only.
+  // The Paper view, from the View menu: any lesson as it is, whatever its type, for this look only.
   const showPaper = (on: boolean) => { if (on && mode === 'preview') void changeMode('edit').then(() => setSheet(true)); else setSheet(on); };
   const [recapOpen, setRecapOpen] = useState(false);
   const [cardDrafts, setCardDrafts] = useState<{ heading: string; drafts: CardDraft[] } | null>(null);
@@ -950,6 +952,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
     }
   }
   async function toggleTeaching() {
+    if (!teachingHere && !canTeachLive(lessonMode)) return; // a lesson with printouts is never live
     // Always come back to the read-only teaching view, not an editing or preview state left over.
     if (!(await flush())) return;
     setEditWhileTeaching(false);
@@ -1664,7 +1667,10 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
   const paperView = sheet && mode === 'edit' && !preview;
   const paneContent = draft?.content ?? null;
   // Not a hook: this is below the early returns above.
-  const pane = paneParts({ live: item?.type === 'lesson', paper: paperView, content: task?.kind === 'section' ? null : paneContent, versions: fam.length, exam: !!item && task?.kind !== 'section' && (item.type === 'exam' || !!task?.exam) });
+  const pane = paneParts({ live: item?.type === 'lesson' && canTeachLive(lessonMode), checks: checksAnswers(lessonMode), paper: paperView, content: task?.kind === 'section' ? null : paneContent, versions: fam.length, exam: !!item && task?.kind !== 'section' && (item.type === 'exam' || !!task?.exam) });
+  // Changing the lesson's type changes only what it offers and the view it opens in.
+  const typeFailed = () => void tell('We couldn’t change the lesson just now. Check your connection and try again. Nothing in it has changed.');
+  const changeMyType = (to: LessonMode) => { if (lessonMode) void switchLessonMode(file ? { fileId: file.id } : { classId, itemId }, lessonMode, to).then((done) => { if (done && mode === 'edit') setSheet(plansOnPaper(to)); }).catch(typeFailed); };
   const settingsHere = !!task && !!draft && suiteStructure !== 'task' && !viewer && !preview && !(teachingHere && !editWhileTeaching);
   const settingsOpen = settingsHere && pane.any;
   const settingsEmpty = settingsHere && !pane.any;
@@ -1673,17 +1679,17 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
     api={taskApi}
     canEdit={canEdit && !viewer}
     isFile={isFile}
-    lessonMode={lessonMode ?? null}
     canPrint={canPrint(lessonMode)}
+    canSendPdf={canSendPdf(lessonMode)}
     canTryAsLearner={canTryAsLearner(lessonMode)}
     isLesson={item.type === 'lesson'}
     view={{ editing: mode === 'edit', learner: mode === 'preview', paper: sheet && mode === 'edit', taskList: panels.left, settings: panels.right && !settingsEmpty, noSettings: settingsEmpty, notes: notesPane.open }}
     hasTask={!!task && task.kind !== 'section'}
     newTask={() => void insertAt(null, 'blank')}
-    switchMode={lessonMode ? (to) => void switchLessonMode(file ? { fileId: file.id } : { classId, itemId }, lessonMode, to).then(() => { if (mode === 'edit') setSheet(to === 'f2f'); }).catch(() => tell('We couldn’t switch the lesson just now. Check your connection and try again. Nothing in it has changed.')) : undefined}
+    type={isFile ? (lessonMode ? { value: lessonMode, inClass: false, set: (to) => to !== 'self' && changeMyType(to) } : undefined) : { value: kindOfItem(item), inClass: true, set: (to) => to === 'self' || !lessonMode ? void changeKind(classId, item, to).catch(typeFailed) : changeMyType(to) }}
     worksheet={() => void flush().then(ok => { if (ok !== false) setWorksheet(true); })}
     offline={!isFile ? () => void downloadOffline() : undefined}
-    recap={!isFile && item.type === 'lesson' && c ? () => setRecapOpen(true) : undefined}
+    recap={!isFile && item.type === 'lesson' && c && hasReports(lessonMode) ? () => setRecapOpen(true) : undefined}
     duplicateTask={() => task && setCopyTask(task)}
     suiteScriptLesson={() => openSuiteStructure('activity')}
     suiteScriptTask={() => openSuiteStructure('task')}
@@ -1700,10 +1706,10 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
     hasFormatting={lessonTools.hasFormatting}
     specialCharacters={() => setCharsOpen(true)}
     flashcards={!isFile ? () => void lessonCards() : undefined}
-    teachLive={!isFile && item.type === 'lesson' ? () => void changeMode('teach') : undefined}
+    teachLive={!isFile && item.type === 'lesson' && canTeachLive(lessonMode) ? () => void changeMode('teach') : undefined}
     groups={!isFile ? () => setGroupsOpen(true) : undefined}
     differentiate={() => openTool('differentiate')}
-    insights={!isFile ? () => setInsightsOpen(true) : undefined}
+    insights={!isFile && hasReports(lessonMode) ? () => setInsightsOpen(true) : undefined}
     rename={() => { const t = document.querySelector<HTMLInputElement>('.suite-topbar .suite-title input'); t?.focus(); t?.select(); }}
     copyLesson={!isFile ? () => void copyLesson(classId, itemId, classId, { title: `${item.title} (copy)` }).then(() => setCopyMsg('Copied. The copy is in this class, hidden until you show it.')).catch(() => setCopyMsg('We couldn’t make the copy just now. Your lesson is unchanged. Try again.')) : undefined}
     copyToClass={!isFile ? () => void flush().then(() => setCopyingLesson(true)) : undefined}
@@ -1711,14 +1717,13 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
     versionHistory={task && draft ? () => void flush().then(ok => { if (ok !== false) setVersionsOpen(true); }) : undefined}
     deleteLesson={!isFile ? () => void ask(`Delete “${item.title}”? Its tasks and your learners’ answers to it go too. You can’t undo this.`, { ok: 'Delete lesson' }).then(ok => { if (ok) void deleteItem(classId, itemId).then(() => navigate(`/class/${classId}`)).catch(() => tell('We couldn’t delete the lesson just now. Check your connection and try again.')); }) : undefined}
     deleteTask={task && task.kind !== 'section' ? () => void remove(task) : undefined}
-    kind={!isFile ? { value: item.type, set: (type) => { if (type !== item.type) void updateItem(classId, itemId, { type }); } } : undefined}
     versions={task && task.kind !== 'section' ? fam.map(t => ({ id: t.id, label: vLabel(t), on: t.id === task.id })) : undefined}
     openVersion={(id) => void select(id)}
     whoSees={!isFile && task && task.kind !== 'section' ? () => setTaskDialog('who') : undefined}
     taskVersions={task && task.kind !== 'section' ? { label: fam.length > 1 ? 'Versions…' : 'Make a version…', run: () => setTaskDialog('versions') } : undefined}
-    afterCheck={task && task.kind !== 'section' ? { value: task.afterCheck ?? 'reveal', set: (afterCheck) => void setTaskFlags(classId, itemId, task.id, { afterCheck }) } : undefined}
-    videoRoom={!isFile && c?.video?.url && !c.video.paused ? () => void joinClassVideo(c, true) : undefined}
-    videoNote={!isFile && c && !c.video?.url ? 'Video room on its way' : !isFile && c?.video?.paused ? 'Video paused until next month' : undefined}
+    afterCheck={task && task.kind !== 'section' && checksAnswers(lessonMode) ? { value: task.afterCheck ?? 'reveal', set: (afterCheck) => void setTaskFlags(classId, itemId, task.id, { afterCheck }) } : undefined}
+    videoRoom={!isFile && hasVideoRoom(lessonMode) && c?.video?.url && !c.video.paused ? () => void joinClassVideo(c, true) : undefined}
+    videoNote={isFile || !hasVideoRoom(lessonMode) ? undefined : c && !c.video?.url ? 'Video room on its way' : c?.video?.paused ? 'Video paused until next month' : undefined}
     ai={(isFile ? fileAiTiles : actionTiles.filter(t => t.id !== 'differentiate' && t.id !== 'insights')).map(t => ({ label: t.name, icon: typeof t.icon === 'string' ? t.icon : undefined, keys: [t.what, 'ai', 'actions'], disabled: t.disabled, run: t.onClick }))}
     teachExtra={isFile ? fileRows.teach : undefined}
     formatExtra={isFile ? fileRows.format : undefined}
@@ -1765,7 +1770,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
           {menuBar ? null : teachScreen ? <>{!teachOverTask && teachStatus}{status !== 'saved' && saveState}</> : saveState}
         <span className="icon-row tb-icons">
         {/* Building the lesson, the video room's note and button are in Teach; teaching, they stay here. */}
-        {c && !viewer && (!menuBar || teachingHere) && <TeacherLiveVideo c={c} live={live} teachingHere={teachingHere} groupSets={groupSets} itemId={itemId} />}
+        {c && !viewer && (!menuBar || teachingHere) && (hasVideoRoom(lessonMode) || teachingHere) && <TeacherLiveVideo c={c} live={live} teachingHere={teachingHere} groupSets={groupSets} itemId={itemId} />}
         {!teachOverTask && teachTools}
         {/* While teaching, AI tools move into ••• (board 09). Building the lesson, they are in Tools. */}
         {!preview && !teachScreen && !menuBar && <details className="lesson-support-tools" ref={aiMenuRef} onToggle={e => placeActionsMenu(e.currentTarget)}><summary aria-label="Actions" data-tip="Actions"><AiMark /> <span className="tbar-label">Actions</span></summary><div className="lesson-support-actions"><ActionsPanel tiles={actionTiles} onChosen={() => { if (aiMenuRef.current) aiMenuRef.current.open = false; }} footnote={mode === 'edit' && !boardView && !task ? 'Select a task to edit it, differentiate it or check how learners did on it.' : undefined} /></div></details>}
@@ -1806,7 +1811,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
               )}
               <span className="menu-sep" aria-hidden="true" />
               <span className="menu-label">Export</span>
-              {item?.type === 'lesson' && c && (
+              {item?.type === 'lesson' && c && hasReports(lessonMode) && (
                 <button role="menuitem" onClick={() => (setExportOpen(false), setRecapOpen(true))}>
                   Lesson recap…
                   <span className="hint" style={{ display: 'block' }}>
@@ -1814,22 +1819,14 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
                   </span>
                 </button>
               )}
-              {canPrint(lessonMode) && <><button role="menuitem" onClick={() => (setExportOpen(false), setWorksheet(true))}>
+              {/* An online lesson has a PDF to send; the others print too (lib/lessonMode). */}
+              {canSendPdf(lessonMode) && <button role="menuitem" onClick={() => (setExportOpen(false), setWorksheet(true))}>
                 Worksheet…
                 <span className="hint" style={{ display: 'block' }}>
-                  Print, PDF or Word, with an answer key
+                  {canPrint(lessonMode) ? 'Print, PDF or Word, with an answer key' : 'A PDF or Word file to send'}
                 </span>
-              </button>
-              <button role="menuitem" disabled={offlineBusy} onClick={() => { setExportOpen(false); void downloadOffline(); }}>Offline lesson<span className="hint" style={{display:'block'}}>Download an HTML lesson to present without internet</span></button></>}
-              {/* An online lesson isn't printed: say how to print it, rather than leaving Worksheet… out unexplained. */}
-              {lessonMode === 'online' && (
-                <button role="menuitem" disabled>
-                  Worksheet…
-                  <span className="hint" style={{ display: 'block' }}>
-                    To print it, make the lesson face-to-face under its title
-                  </span>
-                </button>
-              )}
+              </button>}
+              {canPrint(lessonMode) && <button role="menuitem" disabled={offlineBusy} onClick={() => { setExportOpen(false); void downloadOffline(); }}>Offline lesson<span className="hint" style={{display:'block'}}>Download an HTML lesson to present without internet</span></button>}
             </div>
           )}
         </div>}
@@ -1841,12 +1838,15 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
           )}
           {viewer ? (
             teachingHere && <span className="hint">{live?.teacherName} is teaching</span>
+          ) : !canTeachLive(lessonMode) && !teachingHere && !phone ? (
+            // Nothing live in a lesson with printouts: its main action is printing.
+            <button type="button" className="btn primary" onClick={() => void flush().then((ok) => { if (ok !== false) setWorksheet(true); })}><UiIcon name="print" size={16} /> Print</button>
           ) : (
             <ModeMenu
               primary
               mode={mode === 'present' ? 'teach' : mode}
               noEdit={phone}
-              noTeach={item?.type !== 'lesson'}
+              noTeach={item?.type !== 'lesson' || !canTeachLive(lessonMode)}
               noPreview={!canTryAsLearner(lessonMode)}
               live={teachingHere}
               online={inLesson.length}
@@ -1895,12 +1895,12 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
             {panels.compact && <button className="btn small-btn compact-panel-close" onClick={panels.toggleLeft}>Close task list</button>}
             {/* The lesson's title is in the top bar only (renamed there). */}
             {/* How the lesson is taught: one quiet line with Change. Nothing in the lesson changes, only the
-                view: online shows the screen, face-to-face the paper (worksheet) view. */}
+                view: with printouts shows the paper (worksheet) view, the others the screen. */}
             {lessonMode && !phone && (
               <LessonModeLine
                 mode={lessonMode}
                 disabled={viewer || preview || teachingHere}
-                onSwitch={(to) => void switchLessonMode(file ? { fileId: file.id } : { classId, itemId }, lessonMode, to).then(() => { if (mode === 'edit') setSheet(to === 'f2f'); }).catch(() => tell('We couldn’t switch the lesson just now. Check your connection and try again. Nothing in it has changed.'))}
+                onSwitch={changeMyType}
               />
             )}
             {tasks.map((t, i) => (<Fragment key={t.id}>

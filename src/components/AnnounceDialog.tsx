@@ -116,7 +116,7 @@ export function AnnounceDialog({ classId, roster, onClose }: { classId: string; 
           </label>
         </div>
         <div className="ann-to">
-          <label className="pop-check" title="Pinned announcements stay at the top of the class home screen, for example a homework reminder or a schedule change">
+          <label className="pop-check" title="Pinned announcements stay at the top of the class home screen, for example a reminder about self-practice or a schedule change">
             <input type="checkbox" checked={pinned} onChange={() => setPinned((v) => !v)} />
             Pin to the class home
           </label>

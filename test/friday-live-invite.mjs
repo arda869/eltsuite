@@ -17,7 +17,8 @@ try {
   const klass = await page.evaluate(id => JSON.parse(localStorage.getItem('mockfs'))[`classes/${id}`], demo.classId);
 
   await page.goto(`${base}/class/${demo.classId}`);
-  await page.getByRole('button', { name: 'Project QR' }).click();
+  await page.getByRole('button', { name: 'Invite learners', exact: true }).click();
+  await page.getByRole('button', { name: 'Show the QR code' }).click();
   await page.getByRole('dialog', { name: /Invite learners/ }).locator('img').waitFor();
   await page.waitForFunction(() => document.fullscreenElement?.classList.contains('join-projector'), null, { timeout: 5000 });
   if (process.env.FRIDAY_SCREENSHOTS) { mkdirSync('outputs/friday-live-invite', { recursive: true }); await page.screenshot({ path: 'outputs/friday-live-invite/class-qr.png' }); }

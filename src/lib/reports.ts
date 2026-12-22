@@ -4,7 +4,7 @@ import { db } from './firebase';
 import type { Item } from './classes';
 import type { AnswerDoc } from './tasks';
 
-// Progress reports: answers across every lesson, homework, exam and practice, plus attendance.
+// Progress reports: answers across every lesson, self-practice and older exam, plus attendance.
 
 export type Attendance = { id: string; itemId: string; learnerId: string; uid: string; name?: string; day: string; firstAt: number; lastAt: number; minutes: number; corrected?: number | null; note?: string };
 

@@ -14,7 +14,7 @@ import { tell } from '../lib/ask';
 import './task-pane.css';
 
 // The pane beside a lesson's task. No tabs: in a lesson taught live it is “Teach live” (Interaction, who
-// works together, the versions partners get, then Checking); in homework, practice and exams only Checking;
+// works together, the versions partners get, then Checking); in self-practice and older exams only Checking;
 // in the Paper view nothing, because the paper settings sit with the task there (lib/taskPane.ts decides).
 // Every choice is the same picker, like a sharing window: an icon, the choice, one line that says what
 // learners get, and one list to choose from.

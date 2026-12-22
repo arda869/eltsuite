@@ -141,7 +141,7 @@ function ReviewDeck({ classId, mistakes }: { classId: string; mistakes: Mistake[
   const [show, setShow] = useState(false);
   const m = due[0];
   useEffect(() => setShow(false), [m?.id]);
-  if (!mistakes.length) return <p className="hint">Questions you get wrong in homework and practice come here with the right answer, so you can review them. Nothing yet.</p>;
+  if (!mistakes.length) return <p className="hint">Questions you get wrong in self-practice come here with the right answer, so you can review them. Nothing yet.</p>;
   if (!m)
     return (
       <div className="fc-empty">

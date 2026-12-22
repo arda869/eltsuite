@@ -87,7 +87,6 @@ export async function appendTasksFromImport(classId: string, itemId: string, tas
       ...(isVersion && !isOtherVersion ? { variants: family.slice(1).map(position => refs[position].id), dist: { mode: 'same', sameId: ref.id } } : {}),
       ...(isOtherVersion && !file ? { restricted: true, allowed: [] } : {}),
       ...(t.layout && t.layout !== 'single' ? { layout: t.layout } : {}),
-      ...(t.exam ? { exam: t.exam } : {}),
       ...(t.anchor ? { anchor: t.anchor } : {}),
       ...(t.identity ? { identity: t.identity } : {}),
       createdAt: serverTimestamp(),
