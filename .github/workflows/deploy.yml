@@ -113,6 +113,17 @@ jobs:
         run: npx playwright install --with-deps chromium
       - name: PDF OCR, repeated-match search and searchable download
         run: node test/pdf-ocr.mjs
+      - name: PDF Edit text, its records, and searchable PDF text
+        run: node --test test/pdf-edit.test.mjs test/pdf-edit-records.test.mjs test/pdf-text.test.mjs
+      - name: Undo stops at a PDF page change (Firebase simulated)
+        env:
+          PDF_PORT: 5198
+        run: |
+          node node_modules/vite/bin/vite.js --config test/vite.config.ts --port "$PDF_PORT" --strictPort > /tmp/pdf-undo-vite.log 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          for i in $(seq 1 60); do curl -sf "http://localhost:$PDF_PORT/dev.html" > /dev/null && break; sleep 1; done
+          node test/pdf-undo-pages.mjs
       - name: Figure and Classes visual regression checks
         run: node --test --test-concurrency=1 test/classes-picture-width.mjs test/classes-picture-zoom.mjs test/chart-legend.mjs test/map-symbol-semantics.mjs test/messages-settings-menu-phone.mjs
 

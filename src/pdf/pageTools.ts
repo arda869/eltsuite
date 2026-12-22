@@ -1,9 +1,10 @@
 import type { Editor } from '@tiptap/core';
 import type { Node as PMNode } from '@tiptap/pm/model';
-import { yUndoPluginKey } from 'y-prosemirror';
 import { collection, deleteDoc, doc, getDocs, setDoc } from 'firebase/firestore';
 import { db } from '../lib/firebase';
-import { forgetPdf, loadPdf, openPdf, pageSizes, saveFilePdf, type PageSize } from './pdfData';
+import { forgetPdf, loadOriginalPdf, loadPdf, openPdf, pageSizes, saveFilePdf, type PageSize } from './pdfData';
+import { ySyncPluginKey, yUndoPluginKey } from 'y-prosemirror';
+import { moveEdits } from './edit/records';
 import { newSharedDoc } from '../lib/sharedDocs';
 
 // Changing a PDF's pages: turn, move, add a blank page, delete; and save some pages as a new PDF.
@@ -69,7 +70,7 @@ export async function changePages(editor: Editor, fileId: string, op: PageOp) {
   const src = String(node.attrs.src);
   const rev = Number(node.attrs.rev) || 0;
   const { PDFDocument, degrees } = await lib();
-  const pdf = await PDFDocument.load(await loadPdf(src, '', rev), { ignoreEncryption: true });
+  const pdf = await PDFDocument.load(await loadOriginalPdf(src, '', rev), { ignoreEncryption: true });
   const count = pdf.getPageCount();
   if (op.kind === 'delete' && count < 2) throw new Error('A PDF needs at least one page.');
   if (op.kind === 'rotate') { const p = pdf.getPage(op.page); p.setRotation(degrees((p.getRotation().angle + 90 * op.dir + 360) % 360)); }
@@ -78,7 +79,7 @@ export async function changePages(editor: Editor, fileId: string, op: PageOp) {
   if (op.kind === 'blank') { const near = pdf.getPage(op.after); const { width, height } = near.getSize(); pdf.insertPage(op.after + 1, [width, height]); }
   const bytes = await pdf.save();
   const pages = await pageSizes(await openPdf(bytes));
-  await saveFilePdf(fileId, bytes, pages);
+  await saveFilePdf(fileId, bytes, pages, rev + 1);
   forgetPdf(src);
   // The notes, moved with their pages.
   const map = pageMap(count, op);
@@ -95,9 +96,13 @@ export async function changePages(editor: Editor, fileId: string, op: PageOp) {
   }).filter(Boolean);
   const next = node.type.create({ ...node.attrs, pages, units, rev: rev + 1 }, kids);
   editor.view.dispatch(editor.state.tr.replaceWith(pos, pos + node.nodeSize, next));
-  // The file has changed for good, so Undo starts afresh here. It would only bring back the notes and the
-  // page list, which then no longer match the file: a blank page, or a page drawn at the wrong shape.
-  yUndoPluginKey.getState(editor.state)?.undoManager.clear();
+  // So do the changes made to the PDF's own words.
+  const shared = ySyncPluginKey.getState(editor.state)?.doc as import('yjs').Doc | undefined;
+  if (shared) moveEdits(shared, map, rev, rev + 1);
+  // The file has changed for good, so Undo starts afresh here, for notes and words alike. It would only
+  // bring back the page list, which then no longer matches the file: a blank page, or a page drawn at
+  // the wrong shape.
+  yUndoPluginKey.getState(editor.state)?.undoManager?.clear();
   // OCR words move with their pages; a turned page is read again later.
   const col = collection(db, 'sharedDocs', fileId, 'ocr');
   const all = await getDocs(col).catch(() => null);

@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { PDFDocumentProxy } from 'pdfjs-dist';
-import { loadPdf, openPdf, pdfjs, type PageSize } from './pdfData';
+import { loadOriginalPdf, loadPdf, openPdf, pdfjs, type PageSize } from './pdfData';
+import { editsVersion, isLive, usePageEdits } from './edit/records';
+import type { PdfEdit } from './edit/types';
 import { useOcrWords, type OcrWord } from './ocr';
 
 // The pages of a PDF, one under the other at the same width, drawn when they come into view.
@@ -82,8 +84,9 @@ function usePdf(src: string, classId: string, rev = 0) {
   const [error, setError] = useState('');
   useEffect(() => {
     if (!src) return;
-    const key = classId + '|' + src + '#' + rev;
-    if (!docs.has(key)) docs.set(key, loadPdf(src, classId, rev).then(openPdf));
+    const key = classId + '|' + src + '#' + rev + (isLive(src) ? '' : '!');
+    // Open in its editor, a PDF is drawn from the upload, and each changed page on its own (useChanged).
+    if (!docs.has(key)) docs.set(key, (isLive(src) ? loadOriginalPdf : loadPdf)(src, classId, rev).then(openPdf));
     let live = true;
     docs
       .get(key)!
@@ -99,10 +102,29 @@ function usePdf(src: string, classId: string, rev = 0) {
   return { pdf, error };
 }
 
-// The opened PDF, shared with the pages already drawn.
-export function getPdf(src: string, classId = '', rev = 0): Promise<PDFDocumentProxy> {
-  const key = classId + '|' + src + '#' + rev;
-  if (!docs.has(key)) docs.set(key, loadPdf(src, classId, rev).then(openPdf));
+// A page whose own words were changed: that page alone, with the changes in; null as uploaded.
+function useChanged(src: string, classId: string, rev: number, n: number, wanted: boolean): { pdf: PDFDocumentProxy | null; sig: string } {
+  const sig = usePageEdits(src, n);
+  const [now, setNow] = useState<{ pdf: PDFDocumentProxy | null; sig: string }>({ pdf: null, sig: '' });
+  useEffect(() => {
+    if (!wanted && !sig) return;
+    if (!sig) return setNow({ pdf: null, sig });
+    if (!wanted) return;
+    let live = true;
+    void import('./edit/client').then((m) => m.editedPage({ src, classId, rev }, n, JSON.parse(sig) as PdfEdit[])).then(openPdf).then((pdf) => { if (live) setNow({ pdf, sig }); else void pdf.destroy(); }).catch((e) => console.error('changed page', e));
+    return () => { live = false; };
+  }, [src, classId, rev, n, sig, wanted]);
+  const { pdf } = now;
+  useEffect(() => () => { if (pdf) window.setTimeout(() => void pdf.destroy(), 4000); }, [pdf]); // after its last drawing
+  return now;
+}
+export const PAGE_DRAWN = 'll:pdf-page-drawn';
+
+// The opened PDF, shared with the pages already drawn. With `original`, as it was uploaded.
+export function getPdf(src: string, classId = '', rev = 0, original = false): Promise<PDFDocumentProxy> {
+  const plain = isLive(src) && (original || !editsVersion(src));
+  const key = classId + '|' + src + '#' + rev + (plain ? '' : isLive(src) ? '~' + editsVersion(src) : '!');
+  if (!docs.has(key)) docs.set(key, (plain ? loadOriginalPdf : loadPdf)(src, classId, rev).then(openPdf));
   return docs.get(key)!;
 }
 // The words on a page, for reading it aloud. A scanned page has none (it is a picture of text).
@@ -113,13 +135,15 @@ export async function pageText(src: string, classId: string, n: number, rev = 0)
   return (tc.items as { str?: string; hasEOL?: boolean }[]).map((i) => (i.str ?? '') + (i.hasEOL ? '\n' : ' ')).join('').replace(/[ \t]+/g, ' ').trim();
 }
 
-function Page({ pdf, n, size, words, src }: { pdf: PDFDocumentProxy; n: number; size: PageSize; words?: boolean; src: string }) {
+function Page({ pdf: whole, n, size, words, src, classId, rev }: { pdf: PDFDocumentProxy; n: number; size: PageSize; words?: boolean; src: string; classId: string; rev: number }) {
   const ocrWords = useOcrWords(src, n);
   const wrapRef = useRef<HTMLSpanElement>(null);
   const ref = useRef<HTMLCanvasElement>(null);
   const textRef = useRef<HTMLDivElement>(null);
   const [seen, setSeen] = useState(false);
   const [w, setW] = useState(0);
+  const changed = useChanged(src, classId, rev, n, seen);
+  const pdf = changed.pdf ?? whole, at = changed.pdf ? 1 : n + 1;
   const busy = useRef<Promise<unknown>>(Promise.resolve());
   useEffect(() => {
     const el = wrapRef.current;
@@ -136,16 +160,22 @@ function Page({ pdf, n, size, words, src }: { pdf: PDFDocumentProxy; n: number; 
     let live = true;
     // One drawing at a time on a canvas: wait for the one before (pdf.js refuses two at once).
     const run = busy.current
-      .then(() => (live ? pdf.getPage(n + 1) : null))
+      .then(() => (live ? pdf.getPage(at) : null))
       .then((pg) => {
       if (!pg || !live || !ref.current) return;
       const scale = (w / pg.getViewport({ scale: 1 }).width) * Math.min(2, window.devicePixelRatio || 1);
       const vp = pg.getViewport({ scale });
-      const c = ref.current;
-      c.width = Math.round(vp.width);
-      c.height = Math.round(vp.height);
-      task = pg.render({ canvasContext: c.getContext('2d')!, viewport: vp }) as unknown as typeof task;
-      task?.promise.catch(() => {});
+      // A page drawn again (its words were changed) is drawn aside first, so it never goes blank.
+      const c = ref.current, again = c.dataset.drawn === '1', to = again ? document.createElement('canvas') : c;
+      to.width = Math.round(vp.width);
+      to.height = Math.round(vp.height);
+      task = pg.render({ canvasContext: to.getContext('2d')!, viewport: vp }) as unknown as typeof task;
+      task?.promise.then(() => {
+        if (!live) return;
+        if (again) { c.width = to.width; c.height = to.height; c.getContext('2d')!.drawImage(to, 0, 0); }
+        c.dataset.drawn = '1';
+        window.dispatchEvent(new CustomEvent(PAGE_DRAWN, { detail: { page: n, sig: changed.sig } }));
+      }).catch(() => {});
       // The words, invisible over the picture of the page, so they can be tapped.
       const host = textRef.current;
       if (host) {
@@ -168,7 +198,7 @@ function Page({ pdf, n, size, words, src }: { pdf: PDFDocumentProxy; n: number; 
       live = false;
       task?.cancel();
     };
-  }, [seen, w, pdf, n, ocrWords]);
+  }, [seen, w, pdf, at, n, ocrWords]);
   // Always the same elements, so changing tool never throws away the drawn page.
   return (
     <span ref={wrapRef} className="pdf-pagewrap" style={{ aspectRatio: `${size.w} / ${size.h}` }}>
@@ -186,7 +216,7 @@ export function PdfStack({ src, classId = '', pages, children, onDown, tool, fir
   return (
     <div className={'pdf-stack' + (tool ? ' tool-' + tool : '') + (words ? ' with-words' : '') + (spread ? ' spread' : '')} onPointerDown={onDown}>
       <div className="pdf-pages" contentEditable={false} suppressContentEditableWarning>
-        {pages.map((p, i) => (pdf ? <Page key={i} pdf={pdf} n={i + first} size={p} words={words} src={src} /> : <span key={i} className="pdf-page pdf-wait" style={{ aspectRatio: `${p.w} / ${p.h}` }} />))}
+        {pages.map((p, i) => (pdf ? <Page key={i} pdf={pdf} n={i + first} size={p} words={words} src={src} classId={classId} rev={rev} /> : <span key={i} className="pdf-page pdf-wait" style={{ aspectRatio: `${p.w} / ${p.h}` }} />))}
         {error && <span className="pdf-err">{error}</span>}
       </div>
       {children}
@@ -196,9 +226,11 @@ export function PdfStack({ src, classId = '', pages, children, onDown, tool, fir
 
 // A small picture of one page, for the list of pages.
 export function PdfThumb({ src, classId = '', n, size, rev = 0 }: { src: string; classId?: string; n: number; size: PageSize; rev?: number }) {
-  const { pdf } = usePdf(src, classId, rev);
+  const { pdf: whole } = usePdf(src, classId, rev);
   const ref = useRef<HTMLCanvasElement>(null);
   const [seen, setSeen] = useState(false);
+  const changed = useChanged(src, classId, rev, n, seen);
+  const pdf = changed.pdf ?? whole, page = changed.pdf ? 1 : n + 1;
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
@@ -210,20 +242,21 @@ export function PdfThumb({ src, classId = '', n, size, rev = 0 }: { src: string;
     if (!pdf || !seen || !ref.current) return;
     let live = true;
     let task: { cancel: () => void; promise: Promise<unknown> } | null = null;
-    void pdf.getPage(n + 1).then((pg) => {
+    void pdf.getPage(page).then((pg) => {
       if (!live || !ref.current) return;
       const vp = pg.getViewport({ scale: (120 / pg.getViewport({ scale: 1 }).width) * Math.min(2, window.devicePixelRatio || 1) });
-      const c = ref.current;
+      // Drawn aside, so a page whose words changed keeps its old picture until the new one is ready.
+      const c = document.createElement('canvas');
       c.width = Math.round(vp.width);
       c.height = Math.round(vp.height);
       task = pg.render({ canvasContext: c.getContext('2d')!, viewport: vp }) as unknown as typeof task;
-      task?.promise.catch(() => {});
+      task?.promise.then(() => { const to = ref.current; if (!live || !to) return; to.width = c.width; to.height = c.height; to.getContext('2d')!.drawImage(c, 0, 0); }).catch(() => {});
     });
     return () => {
       live = false;
       task?.cancel();
     };
-  }, [pdf, seen, n]);
+  }, [pdf, seen, page]);
   return <canvas ref={ref} className="pdf-thumb" style={{ aspectRatio: `${size.w} / ${size.h}` }} aria-hidden="true" />;
 }
 

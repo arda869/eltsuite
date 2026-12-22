@@ -10,14 +10,14 @@ try {
   const p = await (await b.newContext({ viewport: { width: 1440, height: 900 } })).newPage();
   p.setDefaultTimeout(60000);
   await p.goto(`${base}/dev.html?seed&as=teacher`);
-  await p.waitForFunction(() => window.__mockReady && localStorage.mockdemo && localStorage.mockfs, null, { timeout: 120000 });
+  await p.waitForFunction(() => !!window.__mockDone && !!localStorage.mockdemo && !!localStorage.mockfs, null, { timeout: 120000 });
   // A server started a moment ago reloads the page once, when it first meets the PDF code. Get that over with.
   for (let i = 0; i < 3; i++) {
     const ready = await p.evaluate(() => Promise.all([import('/src/pdf/pdfData.ts'), import('/src/pdf/pageTools.ts'), import('/src/lib/sharedDocs.ts')]).then(([m]) => m.openPdf(new Uint8Array()).catch(() => null)).then(() => true)).catch(() => false);
     await p.waitForTimeout(1500);
     if (ready) break;
   }
-  await p.waitForFunction(() => window.__mockReady && localStorage.mockfs);
+  await p.waitForFunction(() => !!window.__mockDone && !!localStorage.mockfs);
   const doc = await PDFDocument.create(); const font = await doc.embedFont(StandardFonts.Helvetica);
   for (let i = 1; i <= 4; i++) doc.addPage([595, 842]).drawText(`Page ${i} of the worksheet`, { x: 60, y: 760, size: 24, font });
   const b64 = Buffer.from(await doc.save()).toString('base64');
@@ -39,7 +39,9 @@ try {
   };
   // The file and the page list agree: the same count and the same shapes, also after a reload.
   const agrees = async (want, what) => {
-    await p.waitForTimeout(1500); await p.reload(); await p.waitForFunction(() => window.__mockReady); await thumbs(want);
+    await p.waitForTimeout(1500); await p.reload(); await p.waitForFunction(() => !!window.__mockDone); await thumbs(want);
+    // The page list shows first; the pages themselves take their places once the file is open.
+    await p.waitForFunction((n) => document.querySelectorAll('.pdf-pagewrap').length === n, want);
     const r = await p.evaluate(async (id) => {
       const m = await import('/src/pdf/pdfData.ts');
       const sizes = await m.pageSizes(await m.openPdf(await m.loadPdf('file:' + id, '', Date.now())));

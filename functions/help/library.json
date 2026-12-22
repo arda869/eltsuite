@@ -2881,10 +2881,41 @@
       "requiresPilot": false,
       "requiresAi": false,
       "related": [
+        "pdf-edit-text",
         "material-import"
       ],
       "benefit": "",
       "reviewedAt": "2026-11-01",
+      "verification": "Source reviewed; availability depends on account and device."
+    },
+    {
+      "id": "pdf-edit-text",
+      "category": "Documents and PDFs",
+      "title": "Change the words in a PDF",
+      "questions": [
+        "How do I edit the text in a PDF?",
+        "Can I hide private details in a PDF?",
+        "How do I get my original PDF back?"
+      ],
+      "keywords": "edit text pdf change words fix typo own words original private details hide remove names scan locked",
+      "summary": "Edit text changes the PDF’s own words. The PDF you uploaded is kept, so this isn’t a way to hide private details.",
+      "steps": [
+        "Open the PDF on a computer or tablet, choose Edit text and click the words you want to change. Type, and the lines move to make room.",
+        "Use the panel to change the font, size or colour. Choose Make it fit if the words run into something else, or Put the old words back.",
+        "Don’t use Edit text to hide names, addresses or other private details. People you share the file with may still be able to get the PDF you uploaded.",
+        "Choose Go back to the original to undo every change to the words. A scan or a locked PDF can’t be changed this way, and the panel says why."
+      ],
+      "source": "src/pdf/edit/FormatPanel.tsx; src/pdf/edit/useTextEditing.ts; src/pdf/PdfFile.tsx",
+      "href": "/pdf",
+      "action": "Open PDF",
+      "app": "pdf",
+      "requiresPilot": false,
+      "requiresAi": false,
+      "related": [
+        "pdf-work"
+      ],
+      "benefit": "",
+      "reviewedAt": "2026-12-22",
       "verification": "Source reviewed; availability depends on account and device."
     },
     {
