@@ -36,10 +36,8 @@
 .pa-opinion-line { display: flex; justify-content: space-between; border-bottom: 1pt solid var(--ink); margin: 5mm 0 2mm; }
 .pa-opinion-line i { height: 3mm; border-left: .7pt solid var(--ink); }
 .pa-opinion-labels { display: flex; justify-content: space-between; font: 7pt Karla,sans-serif; }
-.pa-versions { display: flex; flex-direction: column; }
 .pa-version { padding: 3mm 0; break-inside: avoid; }
-.pa-version + .pa-version { border-top: .9pt dashed #6f6a64; }
-.pa-version-frame { position: relative; width: 100%; aspect-ratio: 4 / 3; overflow: hidden; margin-top: 3mm; }
+.pa-version-frame { position: relative; width: min(100%, calc(var(--pa-pic, 400mm) * 4 / 3)); aspect-ratio: 4 / 3; overflow: hidden; margin: 3mm auto 0; }
 .pa-version-picture { position: absolute; inset: 0; display: block; width: 100%; height: 100%; object-fit: cover; object-position: 50% 50%; }
 .pa-lead { font-size: 1.08em; line-height: 1.35; margin: 0 0 3mm; }
 .pa-label { font: 700 6.8pt Karla, sans-serif; letter-spacing: .12em; text-transform: uppercase; color: var(--accent-ink); }
@@ -177,8 +175,6 @@ table.pa-fsw tr:nth-child(even) td { background: #faf9f7; }
   .tpl-swatches i { width: 11px; height: 11px; border-radius: 50%; background: var(--s); }
   .tpl-swatches button[aria-checked="true"] { border-color: #262420; }
 }
-.pa-task-versions > .pa-version {min-height:92mm;box-sizing:border-box;}
-.pa-task-versions .task {margin:0;}
 /* The supplied reference uses div-based tallies; our native worksheet uses a
    semantic table. Keep its header and body in the same column structure. */
 table.pa-tally {display:table;table-layout:fixed;width:100%;}
@@ -188,7 +184,11 @@ table.pa-tally th:last-child,table.pa-tally td:last-child {width:16%;}
 .pa-chart > div {display:flex;flex-direction:column;justify-content:flex-end;align-items:center;}
 .pa-chart .pa-blank-bar {display:block;width:60%;height:55mm;border:.5pt dashed #aaa;background:white;}
 table.pa-fsw td {height:var(--pa-row-height,15.5mm);}
-.pa-cut-grid > .pa-caller-strip {min-height:10mm;font:400 10pt/1.35 Fraunces,serif;display:flex;align-items:center;}
+/* Bingo: the words to call, on the teacher's page. */
+.pa-caller ol { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 0 8mm; }
+.pa-caller-strip { display: flex; align-items: center; gap: 2.4mm; min-height: 8mm; padding: 1mm 0; border-bottom: .5pt solid #d6d3cd; font: 400 10pt/1.35 Fraunces, serif; break-inside: avoid; }
+.pa-caller-strip .pa-picture { flex: none; width: 16mm; height: 12mm; margin: 0; }
+.pa-caller-strip small { margin-left: auto; font: 400 8.4pt/1.3 Karla, sans-serif; color: var(--muted); text-align: right; }
 .pa-cut-grid > .pa-strip {min-height:17mm;}
 
 /* Keep each Bingo picture in the same frame as its on-screen card, even in a 5 × 5 grid. */
@@ -207,8 +207,6 @@ table.pa-fsw td {height:var(--pa-row-height,15.5mm);}
 .pa-taboo h3 { margin: 0; padding: 3.4mm 3mm 3mm; background: var(--accent); color: #fff; border-bottom: 0; font: 600 14pt/1.2 Fraunces, serif; }
 .pa-taboo-words { padding: 2.4mm 3mm 3.2mm; gap: .6mm; }
 .pa-taboo-words span:not(.pa-label) { text-decoration: line-through; text-decoration-color: var(--accent); text-decoration-thickness: 1pt; }
-.pa-cut-grid > .pa-caller-strip { gap: 3mm; flex-direction: row; justify-content: space-between; }
-.pa-cut-grid > .pa-caller-strip small { font: 400 8.4pt/1.3 Karla, sans-serif; color: var(--muted); text-align: right; }
 
 /* Spiral and Snakes and ladders boards (drawings come from boardArt in model.ts) */
 .pa-board { position: relative; }
@@ -246,9 +244,9 @@ table.pa-fsw td {height:var(--pa-row-height,15.5mm);}
 .pa-tint-3 { --accent: #8a4fa3; --accent-ink: #6b3a80; } .pa-tint-4 { --accent: #c99a1e; --accent-ink: #8a6a10; } .pa-tint-5 { --accent: #5b6b7a; --accent-ink: #44525e; } .pa-tint-6 { --accent: #e07a5f; --accent-ink: #a94a33; }
 .pa-tint { border-color: var(--accent); }
 .pa-tint .pa-bingo-grid { border-color: var(--accent); }
-/* Board games stand upright across the page, never turned: a grid board is as tall as its squares need, up to
-   the page (--pa-bh: the page's own height, less the task's heading and the rule; sheetCss sets it). --pa-k is
-   how wide the page is next to the board these sizes were drawn for, so a small page has smaller words. */
+/* A board game fills a landscape page: a grid board is as tall as its squares need, up to the page (--pa-bh: the
+   page's own height, less the worksheet's head, the rule and the footer; sheetCss sets it). --pa-k is how wide
+   the page is next to the board these sizes were drawn for, so a small page has smaller number corners. */
 .pa-board-page { width: 100%; display: flex; flex-direction: column; align-items: center; gap: 2.5mm; break-inside: avoid; }
 .pa-board-page .pa-board { box-sizing: border-box; width: 100%; aspect-ratio: var(--pa-cols-n) / calc(var(--pa-rows-n) * 1.06); max-height: var(--pa-bh, 190mm); }
 .pa-board-page .pa-board-spiral { box-sizing: content-box; width: min(calc(100% - 10mm), calc((var(--pa-bh, 190mm) - 10mm) * var(--pa-cols-n) / var(--pa-rows-n))); aspect-ratio: var(--pa-cols-n) / var(--pa-rows-n); max-height: none; }
@@ -390,23 +388,15 @@ table.pa-fsw td {height:var(--pa-row-height,15.5mm);}
 .pa-cut-grid > .cut-card.pa-snap-card { min-height: 26mm; align-items: center; justify-content: center; text-align: center; font: 400 11pt/1.3 Fraunces, serif; padding: 3mm; }
 
 /* Counters on a board: spaces on a grid, joined by lines, with the rules under it */
-.pa-ct { position: relative; width: 100%; max-height: 196mm; margin: 0 auto 5mm; break-inside: avoid; }
+.pa-ct { position: relative; width: min(100%, calc((var(--pa-bh, 190mm) - 24mm) * var(--pa-ct-ratio, 1.4))); margin: 0 auto 4mm; break-inside: avoid; }
 .pa-ct-lines { position: absolute; inset: 0; width: 100%; height: 100%; }
 .pa-ct-lines line { stroke: #a9a49d; stroke-width: 1.6pt; vector-effect: non-scaling-stroke; }
 .pa-ct-space { position: absolute; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1mm; padding: 2mm; border: .7pt solid #a9a49d; border-radius: 3mm; background: #fff; text-align: center; font: 400 var(--pa-ct-font, 9.2pt)/1.25 Fraunces, serif; color: var(--ink); overflow: hidden; }
 .pa-ct-space.special { border: 1.2pt solid var(--accent); font: 800 9pt/1.2 Karla, sans-serif; text-transform: uppercase; letter-spacing: .04em; color: var(--accent-ink); }
 .pa-ct-space .n { position: absolute; top: 1.2mm; left: 1.6mm; font: 800 6.8pt/1 Karla, sans-serif; color: var(--accent-ink); }
 .pa-ct-space .pa-picture { max-height: 55%; max-width: 80%; }
-.pa-ct-rules { margin: 0; padding: 3mm 4mm 3mm 9mm; border-left: 1.2mm solid var(--accent); background: #f6f5f2; font: 400 9.4pt/1.5 Fraunces, serif; break-inside: avoid; }
-.pa-ct-sets { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6mm; }
-.pa-ct-set { display: flex; gap: 4mm; justify-content: center; padding: 4mm; border: .9pt dashed #6f6a64; }
-.pa-ct-counter { display: inline-flex; align-items: center; justify-content: center; width: 14mm; height: 14mm; border: 1pt solid var(--ink); font: 800 8pt/1 Karla, sans-serif; font-style: normal; color: var(--ink); }
-.pa-ct-counter.circle { border-radius: 50%; }
-.pa-ct-counter.square { border-radius: 1.5mm; }
-.pa-ct-counter.diamond { border: 0; clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); background: var(--accent); color: #fff; }
-.pa-ct-counter.triangle { border: 0; clip-path: polygon(50% 0, 100% 100%, 0 100%); background: var(--accent); color: #fff; padding-top: 3mm; box-sizing: border-box; }
-.pa-ct-counter.star { border: 0; clip-path: polygon(50% 0, 61% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%); background: #262420; color: #fff; }
-.pa-ct-counter.hexagon { border: 0; clip-path: polygon(25% 3%, 75% 3%, 100% 50%, 75% 97%, 25% 97%, 0 50%); background: #d6d3cd; }
+.pa-ct-rules { margin: 0; padding: 3mm 4mm 3mm 9mm; border-left: 1.2mm solid var(--accent); background: #f6f5f2; columns: 2; column-gap: 9mm; font: 400 9.4pt/1.5 Fraunces, serif; break-inside: avoid; }
+.pa-ct-rules li { break-inside: avoid; }
 
 /* Start and Finish (option A, print.ts startFinish): a light accent tint, a dashed starting line and an arrow
    for Start, a chequered strip for Finish, the word in Karla 800 and a small line under it. In black and white
@@ -454,11 +444,13 @@ table.pa-fsw td {height:var(--pa-row-height,15.5mm);}
 .pa-board-rule b { background: var(--accent-strong, var(--accent)); color: #fff; }
 .pa-board-spiral .pa-counter-slot { top: 2.4mm; right: 2.6mm; }
 .pa-board-spiral .pa-sq { padding-inline: 3.8mm; }
-/* On a small page (A5, sheetCss) the bubbles and the squares round the edge use more of its height. */
-.pa-board-page :is(.pa-free-circles, .pa-free-border, .pa-free-ring) { aspect-ratio: 1000 / var(--pa-free-h, 680); width: 100%; }
-.pa-board-page .pa-free-track { aspect-ratio: 1000 / var(--pa-track-h, 680); width: min(100%, calc(var(--pa-bh, 190mm) * 1000 / var(--pa-track-h, 680))); }
-.pa-free-sq.round .pa-up > .n { font-size: var(--pa-ring-n, 5.6pt); top: calc(1mm * var(--pa-k, .87)); }
+.pa-free-sq.round .pa-up > .n { font-size: 5.6pt; top: calc(1mm * var(--pa-k, .87)); }
 /* A slice of the ring has its number at the start of its words, never under them. */
 .pa-free-ring .pa-free-sq:not(.start, .finish) .pa-up { padding-left: calc(4.6mm * var(--pa-k, .87)); padding-right: calc(5mm * var(--pa-k, .87)); padding-block: .4mm; justify-content: center; }
 .pa-free-ring .pa-free-sq .pa-up > .n { top: 50%; left: .6mm; transform: translateY(-50%); }
 .pa-free-ring .pa-counter-slot { top: 50%; right: .2mm; transform: translateY(-50%); }
+/* Strips and things to rank: one line each, their words in the middle of the strip's height. */
+.pa-cut-grid > :is(.pa-strip, .pa-ranking-card) { flex-direction: row; align-items: center; justify-content: flex-start; padding: 3mm 6mm; text-align: left; }
+.pa-cue > .pa-role { align-self: flex-start; }
+.pa-chart { background: none; min-height: 0; }
+.pa-opinion > p:last-child { display: flex; align-items: flex-end; gap: 2mm; } .pa-opinion .pa-answer-line { flex: 1; }

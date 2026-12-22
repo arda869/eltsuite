@@ -21,11 +21,11 @@ export function printTeamGame(c: ActivityConfig, o: ActivityPrintOptions, k: Pai
       const teams = Object.values(c.settings.teamNames ?? {});
       const names = c.settings.teamScoring && teams.length ? teams : ['Team 1', 'Team 2'];
       const size = c.items.some(item => item.picture?.src) ? 12 : 16;
-      return chunks(c.items, size).map((group, page) => k.piece(`<div class="pa-pair-sheet pa-tg-sheet">
+      return chunks(c.items, size).map((group, page) => ({ ...k.piece(`<div class="pa-pair-sheet pa-tg-sheet">
         <div class="pa-pair-head"><span class="pa-label">Word list</span><span class="pa-soft">Keep this list away from the guesser.</span></div>
         <table class="pa-tg-words"><thead><tr><th class="n"></th><th>Word</th><th class="w">Guessed</th><th class="w">Skipped</th></tr></thead><tbody>${group.map((item, n) => `<tr><td class="n">${page * size + n + 1}</td><td class="s">${k.picture(item, o)}${esc(wordOf(item) || item.picture?.alt)}</td><td class="w"><i class="pa-tick-box"></i></td><td class="w"><i class="pa-tick-box"></i></td></tr>`).join('')}</tbody></table>
         ${page === 0 ? `<h3 class="pa-pair-h">Points</h3><div class="pa-tg-points">${names.map(name => `<div><span class="pa-label">${esc(name)}</span><span class="pa-tg-tally"></span></div>`).join('')}</div>` : ''}
-      </div>`, 'Word list'));
+      </div>`, 'Word list'), teacher: true }));
     }
     case 'pairedCrossword': {
       // Two sheets: learner A's grid has the across words written in, learner B's the down words.
@@ -46,12 +46,12 @@ export function printTeamGame(c: ActivityConfig, o: ActivityPrintOptions, k: Pai
         }).join('')}</tr>`).join('')}</tbody></table>`;
         const own = slots.filter(s => s.dir === mine).sort((x, y) => x.n - y.n).map(s => { const item = c.items.find(i => i.id === s.item); return `<li><span class="n">${s.n}</span><div><b>${esc(words[s.item])}</b>${item?.clue?.trim() ? ` <span>${esc(item.clue)}</span>` : ''}</div></li>`; }).join('');
         const other = slots.filter(s => s.dir !== mine).sort((x, y) => x.n - y.n).map(s => `<li><span class="n">${s.n}</span><div>${s.len} letters</div></li>`).join('');
-        return k.piece(`<div class="pa-pair-sheet pa-tg-sheet">
+        return { ...k.piece(`<div class="pa-pair-sheet pa-tg-sheet pa-tg-cross">
           <div class="pa-pair-head"><span class="pa-role"><b>${role.toUpperCase()}</b>${mine === 'across' ? 'Across words' : 'Down words'}</span><span class="pa-label">Name</span><span class="pa-pair-name"></span></div>
           <p class="pa-pair-rule">Your ${mine} words are in the grid. Explain each one to your partner without saying it. Then listen, and write in your partner’s ${theirs} words.</p>
           ${grid}
           <div class="pa-tg-clues"><section><h3 class="pa-pair-h">Your words: ${mine}</h3><ol>${own}</ol></section><section><h3 class="pa-pair-h">Your partner’s words: ${theirs}</h3><ol>${other}</ol></section></div>
-        </div>`, `Crossword ${role.toUpperCase()}`);
+        </div>`, 'Paired crossword'), letter: role.toUpperCase() };
       });
     }
     case 'hangman': {

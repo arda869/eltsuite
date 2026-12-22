@@ -36,16 +36,16 @@ export function printPairActivity(c: ActivityConfig, o: ActivityPrintOptions, k:
         <p class="pa-pair-rule">Choose an incorrect sentence you bought. Write it correctly.</p>${lines(2)}
         <p class="pa-pair-stars"><span class="pa-label">Stars earned</span><span class="pa-answer-line"></span></p>
       </div>`;
-      return Array.from({ length: sheets }, () => k.piece(sheet, 'Team budget sheet'));
+      return [{ ...k.piece(sheet, 'Team budget sheet'), copies: sheets }];
     }
     case 'compareAccounts': {
       // Two note sheets: each partner writes their own account, then compares.
-      return ['A', 'B'].map(letter => k.piece(`<div class="pa-pair-sheet pa-pair-account">
+      return ['A', 'B'].map(letter => ({ ...k.piece(`<div class="pa-pair-sheet pa-pair-account">
         <div class="pa-pair-head"><span class="pa-role"><b>${letter}</b>Your account</span><span class="pa-label">Name</span><span class="pa-pair-name"></span></div>
         <p class="pa-pair-rule">Answer on your own. Don’t show your partner.</p>
         <ol class="pa-pair-questions">${c.items.map((item, n) => `<li><span class="n">${n + 1}</span><div>${k.picture(item, o)}<p>${k.text(item, o)}</p>${lines(2)}</div></li>`).join('')}</ol>
         <p class="pa-pair-rule">Now compare your answers with your partner. Underline everything that is different.</p>
-      </div>`, `Account ${letter}`));
+      </div>`, 'Compare two accounts'), letter }));
     }
     case 'findPartner': {
       // Cut-out cards: every half on its own card, mixed up.
