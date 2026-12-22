@@ -40,7 +40,7 @@ export async function copySharedMaterial(share: Share, tasks: SharedTask[], owne
   if (share.item?.type) await updateDoc(doc(db,'sharedDocs',id),{ltype:share.item.type});
   for (const {task,data,content} of prepared) {
     const rowId = newId();
-    const allowed = ['kind','title','instructions','instrDoc','layout','colScroll','print','identity'];
+    const allowed = ['kind','title','instructions','instrDoc','layout','colScroll','print','identity','interaction'];
     const row = Object.fromEntries(allowed.filter(key => data[key] !== undefined).map(key => [key,data[key]]));
     await setDoc(doc(db,'sharedDocs',id,'tasks',rowId),{...row,order:task.order,content});
     if (task.notes) await setDoc(doc(db,'sharedDocs',id,'taskNotes',rowId),task.notes);

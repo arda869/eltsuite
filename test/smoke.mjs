@@ -130,6 +130,29 @@ async function slash(p, words) {
   await p.waitForTimeout(800);
 }
 // New charts and maps live in lessons. Open persisted figures to exercise legacy Designer files.
+// Tasks for the task pane journeys: a gap task, plain text, a board game, bingo, a task in versions A and B,
+// and the class in pairs and in threes.
+async function seedPaneTasks(p, demo) {
+  await p.evaluate(({ classId, itemId }) => {
+    const fs = JSON.parse(localStorage.getItem('mockfs')), root = `classes/${classId}/items/${itemId}/tasks/`;
+    for (const k of Object.keys(fs)) if (k.startsWith(root)) delete fs[k];
+    const ids = Object.keys(fs).filter((k) => k.startsWith(`classes/${classId}/learners/`)).map((k) => k.split('/').pop());
+    const cut = (n, word) => Array.from({ length: Math.ceil(ids.length / n) }, (_, i) => ({ id: word[0].toLowerCase() + i, name: `${word} ${i + 1}`, members: ids.slice(i * n, i * n + n) }));
+    fs[`classes/${classId}/groupSets/pairs`] = { name: 'Pairs', groups: cut(2, 'Pair'), createdAt: 1 };
+    fs[`classes/${classId}/groupSets/threes`] = { name: 'Groups of three', groups: cut(3, 'Group'), createdAt: 2 };
+    const para = (text) => ({ type: 'paragraph', content: [{ type: 'text', text }] });
+    const gap = { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'She ' }, { type: 'gap', attrs: { id: 'g1', answers: [] } }, { type: 'text', text: ' to Rome.' }] }] };
+    const game = (id, kind, n) => ({ type: 'doc', content: [{ type: 'communicativeActivity', attrs: { id, kind, instruction: 'Take turns.', settings: {} }, content: Array.from({ length: n }, (_, i) => ({ type: 'pickCard', attrs: { activityItemId: id + i, title: 'Have you ever been to place ' + (i + 1) + '?' }, content: [{ type: 'paragraph' }] })) }] });
+    const task = (id, order, title, content, more = {}) => { fs[root + id] = { kind: 'task', title, instructions: '', content, order, hidden: false, locked: false, ...more }; };
+    task('pane-gap', 0, 'Fill the gap', gap); fs[root + 'pane-gap/private/key'] = { g1: { kind: 'gap', answers: ['has been'] } };
+    task('pane-text', 1, 'Read this', { type: 'doc', content: [para('Only words here.')] });
+    task('pane-board', 2, 'Board game', game('bg', 'board', 12));
+    task('pane-bingo', 3, 'Bingo', game('bi', 'bingo', 18));
+    task('pane-ab', 4, 'Find the differences', { type: 'doc', content: [para('There is a cat.')] }, { variants: ['pane-ab-b'] });
+    task('pane-ab-b', 4.5, 'Find the differences', { type: 'doc', content: [para('There is a dog.')] }, { family: 'pane-ab', variant: 'Version B' });
+    localStorage.setItem('mockfs', JSON.stringify(fs));
+  }, demo);
+}
 async function seedLegacyFigures(design, blank = false) {
   await design.getByRole('button', { name: 'Layers', exact: true }).waitFor();
   await design.evaluate(async blank => {
@@ -671,8 +694,8 @@ const J = {
     await s.p.waitForFunction(() => !document.body.textContent.includes('One moment'));
     await s.p.waitForTimeout(1500);
     const atEnd = text => s.p.evaluate(t => { const e = document.querySelector('.frame-body .ProseMirror').editor; e.chain().insertContentAt(e.state.doc.content.size, t ? { type: 'paragraph', content: [{ type: 'text', text: t }] } : { type: 'paragraph' }).focus('end').run(); }, text);
-    // Cue cards (activity-cue) are called Role cards in the Add window and the "/" menu (SOW-016).
-    for (const kind of ['Board game', 'Bingo', 'Role cards']) {
+    // Cue cards (activity-cue) have one name everywhere: the Add window, the "/" menu and the activity itself.
+    for (const kind of ['Board game', 'Bingo', 'Cue cards']) {
       const before = await s.p.locator('.ca-editor-node').count();
       if (await s.p.locator('.lesson-task-surface:not(.is-editing)').count()) await s.p.getByRole('button', { name: 'Edit task', exact: true }).click();
       await s.p.locator('.lesson-task-surface.is-editing').waitFor();
@@ -684,7 +707,7 @@ const J = {
       await atEnd('Next line');
       const node = s.p.locator('.ca-editor-node').last();
       // Cue cards rest as a short summary inside the task (tracker 4.07): it stays when the cursor moves on, and names what is left.
-      if (kind === 'Role cards') {
+      if (kind === 'Cue cards') {
         await node.locator('.ca-rest.ca-sum').waitFor();
         if (!(await node.locator('.ca-sum-name').isVisible())) throw Error(`${kind}: the summary went when the cursor moved on.`);
         if (!/to finish$/.test(await node.locator('.ca-sum-chips .warm').innerText())) throw Error(`${kind}: what is missing is not named in the summary.`);
@@ -821,15 +844,19 @@ const J = {
     await s.p.locator('.task-title.input').first().waitFor();
     const [fileBg] = await page();
     if (fileBg !== classBg) throw Error(`A lesson file's page colour (${fileBg}) differs from a class lesson's (${classBg}).`);
-    const panel = s.p.getByRole('complementary', { name: 'Task settings' });
-    await panel.getByRole('radio', { name: 'Everyone who joins' }).waitFor();
+    // Versions are made from Teach › Make a version… (a small window), in a lesson file too.
+    const teachRow = async (name) => { await s.p.getByRole('menubar', { name: 'Lesson menus' }).getByRole('menuitem', { name: 'Teach', exact: true }).click(); await s.p.getByRole('menu', { name: 'Teach', exact: true }).getByRole('menuitem', { name, exact: true }).click(); };
+    await teachRow('Make a version…');
+    const panel = s.p.getByRole('dialog', { name: 'Versions' });
     await panel.getByRole('button', { name: 'Make version B', exact: true }).click();
     await s.p.getByRole('button', { name: 'Next', exact: true }).click();
     await s.p.getByRole('button', { name: 'Make it', exact: true }).click();
     await s.p.waitForFunction(() => Object.entries(JSON.parse(localStorage.getItem('mockfs'))).some(([k, v]) => k.startsWith('sharedDocs/ab-file/tasks/') && k !== 'sharedDocs/ab-file/tasks/t1' && v.family === 't1' && v.variant === 'Version B'), null, { timeout: 10000 }).catch(() => { throw Error('Version B was not saved in the lesson file.'); });
     await see(s.p, '.task-list .task-row:has-text("Version B")', 'Version B in the task list');
-    await see(s.p, '.aud-version:has-text("Version A")', 'both versions in the task settings');
+    await teachRow('Versions…');
+    await see(s.p, '.aud-version:has-text("Version A")', 'both versions in the Versions window');
     await panel.getByRole('button', { name: 'Version for everyone' }).waitFor();
+    await panel.getByRole('button', { name: 'Done', exact: true }).click();
     // Version B opens in a fresh editor that fades in: check once it has settled.
     await s.p.locator('.frame-veil').waitFor({ state: 'hidden' }).catch(() => {});
     await s.p.waitForFunction(() => [...document.querySelectorAll('.lesson-tools-row .toolbar')].every((el) => { for (let e = el; e; e = e.parentElement) if (getComputedStyle(e).opacity !== '1') return false; return true; }));
@@ -1210,6 +1237,226 @@ const J = {
     await s.p.getByText('Edit this text as SuiteScript', { exact: true }).last().click();
     await s.p.getByRole('textbox', { name: 'SuiteScript source' }).waitFor();
     if (await s.p.locator('.ss-source__preview').count()) throw Error('Source editor still contains a separate learner preview.');
+    return s;
+  },
+  'Teach live: a communicative activity starts by itself, and its editor has no “Play with”': async b => {
+    const s = await session(b);
+    const demo = await s.p.evaluate(async () => {
+      const d = JSON.parse(localStorage.mockdemo);
+      const { addTask } = await import('/src/lib/tasks.ts');
+      const { communicativeFixture } = await import('/test/communicative-fixtures.ts');
+      const survey = communicativeFixture('survey'); survey.attrs.id = 'auto-survey'; delete survey.attrs.settings.mode;
+      d.taskId = await addTask(d.classId, d.itemId, 195, 'task', { title: 'Starts by itself', content: { type: 'doc', content: [survey] } });
+      return d;
+    });
+    await s.p.goto(`${BASE}/class/${demo.classId}/lesson/${demo.itemId}?as=teacher`);
+    await s.p.getByRole('button', { name: 'Starts by itself', exact: false }).first().click();
+    // In the editor the way it is done is not a setting of the activity any more: it comes from the task.
+    await s.p.locator('.ca-editor-node, .ca-rest').first().click();
+    await see(s.p, '.ca-editor-node', 'the activity in the lesson editor');
+    for (const old of ['Play with', 'Who plays', 'Timer for']) if (await s.p.locator('.ca-editor-node, .el-panel').getByText(old, { exact: true }).count()) throw Error(`The activity still has its own “${old}” setting.`);
+    const run = () => s.p.evaluate(d => Object.keys(JSON.parse(localStorage.mockfs)).filter(k => k.startsWith(`classes/${d.classId}/activities/${d.taskId}_auto-survey`)).length, demo);
+    if (await run()) throw Error('The activity started while the teacher was only editing the lesson.');
+    // Teach live: opening the task is what starts it. There is no Start step.
+    await s.p.locator('.mode-btn').click();
+    await s.p.getByRole('menuitemradio', { name: /Teaching/ }).click();
+    await see(s.p, '.ca-live-host .ca-stage-main', 'the activity running in Teach live without a Start step', 30000);
+    if (await s.p.getByRole('button', { name: 'Start the activity', exact: true }).count()) throw Error('Teach live still asks the teacher to start the activity.');
+    const state = await s.p.evaluate(d => { const store = JSON.parse(localStorage.mockfs); return store[`classes/${d.classId}/activities/${d.taskId}_auto-survey/rooms/class`]?.state?.phase; }, demo);
+    if (state !== 'running') throw Error(`The activity should be running for the whole class; it is ${state}.`);
+    return s;
+  },
+  // Owner, December: cue cards and spot the difference always have an A and a B; the timer is a tool of its
+  // own; case conference is no longer offered but an older one still works.
+  'Cue cards and spot the difference start with A and B, and each partner gets a different one': async b => {
+    const s = await session(b);
+    await s.p.setViewportSize({ width: 1440, height: 900 });
+    const demo = await s.p.evaluate(async () => {
+      const d = JSON.parse(localStorage.mockdemo);
+      const { addTask } = await import('/src/lib/tasks.ts');
+      d.taskId = await addTask(d.classId, d.itemId, 196, 'task', { title: 'Two versions', content: { type: 'doc', content: [{ type: 'paragraph' }] } });
+      return d;
+    });
+    await s.p.goto(`${BASE}/class/${demo.classId}/lesson/${demo.itemId}`);
+    await s.p.getByRole('button', { name: 'Two versions', exact: false }).first().click();
+    await s.p.locator('.frame-body .ProseMirror').first().waitFor();
+    await s.p.waitForFunction(() => !document.body.textContent.includes('One moment'));
+    // Let the lesson finish loading before typing, as a teacher would.
+    await s.p.waitForTimeout(1500);
+    const atEnd = () => s.p.evaluate(() => { const e = document.querySelector('.frame-body .ProseMirror').editor; e.chain().insertContentAt(e.state.doc.content.size, { type: 'paragraph' }).focus('end').run(); });
+    const nodes = () => s.p.evaluate(() => { const out = []; document.querySelector('.frame-body .ProseMirror').editor.state.doc.descendants(n => { if (n.type.name === 'communicativeActivity') out.push({ kind: n.attrs.kind, cards: n.childCount }); }); return out; });
+    const add = async name => {
+      const before = await s.p.locator('.ca-editor-node').count();
+      if (await s.p.locator('.lesson-task-surface:not(.is-editing)').count()) await s.p.getByRole('button', { name: 'Edit task', exact: true }).click();
+      await s.p.locator('.lesson-task-surface.is-editing').waitFor();
+      await atEnd();
+      await s.p.keyboard.type('/' + name);
+      await s.p.locator('#slash-list').getByText(name, { exact: true }).last().click();
+      await s.p.waitForFunction(n => document.querySelectorAll('.ca-editor-node').length > n, before);
+    };
+    // The older Cue cards element is not offered: “/cue cards” gives one row, the communicative activity.
+    if (await s.p.locator('.lesson-task-surface:not(.is-editing)').count()) await s.p.getByRole('button', { name: 'Edit task', exact: true }).click();
+    await atEnd();
+    await s.p.keyboard.type('/cue cards');
+    await s.p.locator('#slash-list').getByText('Cue cards', { exact: true }).first().waitFor();
+    const rows = await s.p.locator('#slash-list').getByText('Cue cards', { exact: true }).count();
+    if (rows !== 1) throw Error(`“/cue cards” should offer Cue cards once, not ${rows} times.`);
+    if (await s.p.locator('#slash-list').getByText(/Case conference|Role cards/).count()) throw Error('The “/” menu still offers an old name or a case conference.');
+    await s.p.locator('#slash-list').getByText('Cue cards', { exact: true }).click();
+    await s.p.locator('.ca-editor-node').first().waitFor();
+    let made = await nodes();
+    if (made.length !== 1 || made[0].kind !== 'cue' || made[0].cards !== 2) throw Error(`New cue cards should start with cards A and B: ${JSON.stringify(made)}`);
+    // Open the activity: its rows are lettered A and B, it says why, and neither can be deleted.
+    const cue = s.p.locator('.ca-editor-node').first();
+    await cue.click();
+    const host = s.p.locator('.ca-editor-node, .el-panel');
+    await host.locator('.ig-num, .cv-n').first().waitFor();
+    const letters = await host.locator('.ig-num, .cv-n').allInnerTexts();
+    if (letters.slice(0, 2).join('') !== 'AB') throw Error(`The two cards should be lettered A and B: ${JSON.stringify(letters)}`);
+    await host.getByText('This activity needs at least two versions.', { exact: false }).first().waitFor();
+    // The grey example text fits its cell, and rows A and B show it alike.
+    const examples = await host.locator('.ig-row:not(.ig-head)').evaluateAll(rows => rows.slice(0, 2).map(row => [...row.querySelectorAll('p.is-editor-empty, input[placeholder]')].map(el => { const text = el.getAttribute('data-placeholder') ?? el.getAttribute('placeholder') ?? ''; const probe = document.createElement('span'); probe.style.cssText = 'position:absolute;visibility:hidden;white-space:nowrap;font:' + getComputedStyle(el, el.tagName === 'P' ? '::before' : '::placeholder').font; probe.textContent = text; document.body.append(probe); const fits = probe.offsetWidth <= el.clientWidth + 1; probe.remove(); return { text, fits }; })));
+    if (examples.length < 2 || JSON.stringify(examples[0].map(e => e.text)) !== JSON.stringify(examples[1].map(e => e.text)) || !examples[0].some(e => e.text)) throw Error(`Rows A and B should show the same example text: ${JSON.stringify(examples)}`);
+    const cut = examples.flat().filter(e => e.text && !e.fits);
+    if (cut.length) throw Error(`Example text is cut off: ${JSON.stringify(cut)}`);
+    if (process.env.SHOT_DIR) await s.p.screenshot({ path: `${process.env.SHOT_DIR}/kinds-cue-editor.png` });
+    await s.p.keyboard.press('Escape');
+    await add('Spot the difference');
+    made = await nodes();
+    if (made.length !== 2 || made[1].kind !== 'spot' || made[1].cards !== 2) throw Error(`A new spot the difference should start with pictures A and B: ${JSON.stringify(made)}`);
+    await s.p.locator('.ca-editor-node').nth(1).click();
+    await s.p.locator('.ca-editor-node, .el-panel').getByText('Mark the differences', { exact: true }).first().waitFor();
+    // Its two pictures are named as the learners' versions are: Picture A and Picture B, never Card 1 and Card 2.
+    const spotText = await s.p.locator('.ca-editor-node').nth(1).innerText();
+    for (const label of ['Picture A', 'Picture B']) if (!spotText.includes(label)) throw Error(`Spot the difference should name “${label}”.`);
+    if (/card [12]\b/i.test(spotText)) throw Error('Spot the difference still says Card 1 or Card 2.');
+    const tags = await s.p.locator('.ca-editor-node').nth(1).locator('.pick-card-n').evaluateAll(els => els.map(el => getComputedStyle(el, '::before').content));
+    if (!tags.length || tags.some(t => !/^"Picture /.test(t))) throw Error(`Spot the difference pictures are tagged ${JSON.stringify(tags)}.`);
+    if (process.env.SHOT_DIR) await s.p.screenshot({ path: `${process.env.SHOT_DIR}/kinds-spot-editor.png` });
+    await s.p.keyboard.press('Escape');
+    await s.p.waitForTimeout(2500);
+    // The task pane: partners always get a different one. It is said, not offered as a choice.
+    await s.p.goto(`${BASE}/class/${demo.classId}/lesson/${demo.itemId}`);
+    await s.p.getByRole('button', { name: 'Two versions', exact: false }).first().click();
+    await see(s.p, '.task-pane', 'the task pane');
+    const pane = s.p.locator('.task-pane');
+    await pane.getByText('Different versions', { exact: false }).first().waitFor();
+    await pane.getByText('Each partner gets a different card, so they have to talk to finish.', { exact: false }).first().waitFor();
+    if (await pane.getByText('Same version', { exact: false }).count()) throw Error('Cue cards and spot the difference should not offer “Same version”.');
+    if (process.env.SHOT_DIR) await s.p.screenshot({ path: `${process.env.SHOT_DIR}/kinds-cue-pane.png` });
+    return s;
+  },
+  'The timer is a tool of its own: outside Communicative activities, no Interaction, and it runs live by itself': async b => {
+    const s = await session(b);
+    await s.p.setViewportSize({ width: 1440, height: 900 });
+    const demo = await s.p.evaluate(async () => {
+      const d = JSON.parse(localStorage.mockdemo);
+      const { addTask } = await import('/src/lib/tasks.ts');
+      d.taskId = await addTask(d.classId, d.itemId, 197, 'task', { title: 'Timed task', content: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Talk about your weekend.' }] }] } });
+      return d;
+    });
+    await s.p.goto(`${BASE}/class/${demo.classId}/lesson/${demo.itemId}`);
+    await s.p.getByRole('button', { name: 'Timed task', exact: false }).first().click();
+    await s.p.locator('.frame-body .ProseMirror').first().waitFor();
+    await s.p.waitForFunction(() => !document.body.textContent.includes('One moment'));
+    // Let the lesson finish loading before typing, as a teacher would.
+    await s.p.waitForTimeout(1500);
+    if (await s.p.locator('.lesson-task-surface:not(.is-editing)').count()) await s.p.getByRole('button', { name: 'Edit task', exact: true }).click();
+    await s.p.locator('.lesson-task-surface.is-editing').waitFor();
+    await s.p.evaluate(() => { const e = document.querySelector('.frame-body .ProseMirror').editor; e.chain().insertContentAt(e.state.doc.content.size, { type: 'paragraph' }).focus('end').run(); });
+    // Found by teachers' words, under its own name.
+    for (const word of ['stopwatch', 'countdown']) {
+      await s.p.keyboard.type('/' + word);
+      await s.p.locator('#slash-list').getByText('Timer', { exact: true }).first().waitFor({ timeout: 15000 }).catch(async e => { throw Error(`“/${word}” did not find Timer: ${await s.p.locator('#slash-list').innerText().catch(() => 'no list')} :: ${e.message.slice(0, 80)}`); });
+      for (let i = 0; i <= word.length; i++) await s.p.keyboard.press('Backspace');
+    }
+    await s.p.keyboard.type('/timer');
+    await s.p.locator('#slash-list').getByText('Timer', { exact: true }).first().click();
+    await s.p.locator('.ca-editor-node').first().waitFor();
+    const kind = await s.p.evaluate(() => { let k = ''; document.querySelector('.frame-body .ProseMirror').editor.state.doc.descendants(n => { if (n.type.name === 'communicativeActivity') k = n.attrs.kind; }); return k; });
+    if (kind !== 'speaking') throw Error(`“/timer” should add the timer, not ${kind}.`);
+    await s.p.keyboard.press('Escape');
+    // The Add window: a card called Timer, not among the communicative activities.
+    await s.p.evaluate(() => { const e = document.querySelector('.frame-body .ProseMirror').editor; e.chain().insertContentAt(e.state.doc.content.size, { type: 'paragraph' }).focus('end').run(); });
+    await s.p.keyboard.type('/');
+    await s.p.locator('#slash-list').waitFor();
+    await s.p.keyboard.press('Escape');
+    await s.p.waitForTimeout(2500);
+    // The task pane has nothing to say about a timer: no Interaction and no version choice.
+    await s.p.goto(`${BASE}/class/${demo.classId}/lesson/${demo.itemId}`);
+    await s.p.getByRole('button', { name: 'Timed task', exact: false }).first().click();
+    await s.p.locator('.ca-timer, .ca-timer-only, .ca-editor-node').first().waitFor();
+    for (const word of ['Interaction', 'Different versions', 'Same version']) if (await s.p.locator('.task-pane').getByText(word, { exact: false }).count()) throw Error(`A task with only a timer should not show “${word}”.`);
+    // Live: just the timer and its own controls. No game box, players row or progress list, and no run on the server.
+    await s.p.goto(`${BASE}/class/${demo.classId}/lesson/${demo.itemId}?as=teacher`);
+    await s.p.getByRole('button', { name: 'Timed task', exact: false }).first().click();
+    await s.p.locator('.mode-btn').click();
+    await s.p.getByRole('menuitemradio', { name: /Teaching/ }).click();
+    // A task with questions counts learners in three boxes, and no label runs out of its box.
+    await s.p.getByRole('button', { name: 'Practice', exact: false }).first().click();
+    await see(s.p, '.lp-status', 'the counts for a task with questions', 30000);
+    const spill = await s.p.locator('.lp-stat').evaluateAll(els => els.filter(el => el.scrollWidth > el.clientWidth + 1 || [...el.children].some(c => c.getBoundingClientRect().right > el.getBoundingClientRect().right + 0.5)).map(el => el.textContent));
+    if (spill.length) throw Error(`These counts run out of their boxes: ${JSON.stringify(spill)}`);
+    if (process.env.SHOT_DIR) await s.p.screenshot({ path: `${process.env.SHOT_DIR}/kinds-live-counts.png` });
+    await s.p.getByRole('button', { name: 'Timed task', exact: false }).first().click();
+    await see(s.p, '.ca-timer-only, .ca-inline', 'the timer in Teach live', 30000);
+    const timer = s.p.locator('.ca-timer-only, .ca-inline').first();
+    for (const gone of ['.gbx', '.ca-frame', '.ca-players', '.ca-progress', '.ca-stage-main']) if (await s.p.locator(gone).count()) throw Error(`The timer should stand alone in Teach live; found ${gone}.`);
+    const face = () => timer.locator('[role="timer"]').first().innerText();
+    const before = await face();
+    await timer.getByRole('button', { name: /^Start/ }).first().click();
+    await s.p.waitForFunction(({ sel, was }) => { const el = document.querySelector(sel)?.querySelector('[role="timer"]'); return !!el && el.textContent !== was; }, { sel: '.ca-timer-only, .ca-inline', was: before }, { timeout: 8000 });
+    // Nothing to answer, so the side of the screen counts no one.
+    if (await s.p.locator('.lp-status').count()) throw Error('A task with nothing to answer should not show Handed in, Working and Not started.');
+    if (process.env.SHOT_DIR) await s.p.screenshot({ path: `${process.env.SHOT_DIR}/kinds-timer-live.png` });
+    const runs = await s.p.evaluate(d => Object.keys(JSON.parse(localStorage.mockfs)).filter(k => k.startsWith(`classes/${d.classId}/activities/${d.taskId}_`)).length, demo);
+    if (runs) throw Error('A timer should not start an activity run for the class.');
+    return s;
+  },
+  'An older case conference still opens, plays and prints, and is no longer offered': async b => {
+    const s = await session(b);
+    await s.p.setViewportSize({ width: 1440, height: 900 });
+    const demo = await s.p.evaluate(async () => {
+      const d = JSON.parse(localStorage.mockdemo);
+      const { addTask } = await import('/src/lib/tasks.ts');
+      const { communicativeFixture } = await import('/test/communicative-fixtures.ts');
+      const old = communicativeFixture('caseConference'); old.attrs.id = 'old-case';
+      d.taskId = await addTask(d.classId, d.itemId, 198, 'task', { title: 'Older case', content: { type: 'doc', content: [old] } });
+      return d;
+    });
+    await s.p.goto(`${BASE}/class/${demo.classId}/lesson/${demo.itemId}`);
+    await s.p.getByRole('button', { name: 'Older case', exact: false }).first().click();
+    await s.p.locator('.ca-editor-node, .ca-rest').first().click();
+    await see(s.p, '.ca-editor-node', 'the older case conference in the editor');
+    await s.p.locator('.ca-editor-node, .el-panel').getByText('This activity is no longer offered. It still works in this lesson.', { exact: true }).first().waitFor();
+    if (process.env.SHOT_DIR) await s.p.screenshot({ path: `${process.env.SHOT_DIR}/kinds-case-editor.png` });
+    await s.p.keyboard.press('Escape');
+    // Not offered: the “/” menu finds nothing by its name.
+    if (await s.p.locator('.lesson-task-surface:not(.is-editing)').count()) await s.p.getByRole('button', { name: 'Edit task', exact: true }).click();
+    await s.p.evaluate(() => { const e = document.querySelector('.frame-body .ProseMirror').editor; e.chain().insertContentAt(e.state.doc.content.size, { type: 'paragraph' }).focus('end').run(); });
+    await s.p.keyboard.type('/case conference');
+    await s.p.waitForTimeout(600);
+    if (await s.p.locator('#slash-list').getByText('Case conference', { exact: true }).count()) throw Error('The “/” menu still offers a case conference.');
+    for (let i = 0; i < 17; i++) await s.p.keyboard.press('Backspace');
+    await s.p.waitForTimeout(2500);
+    // It is kept in the saved task, and it prints its evidence sheet and role cards.
+    const sheet = await s.p.evaluate(async d => {
+      const fs = JSON.parse(localStorage.mockfs), prefix = `classes/${d.classId}/items/${d.itemId}/tasks/${d.taskId}`;
+      const saved = Object.entries(fs).filter(([k]) => k.startsWith(prefix)).some(([, v]) => JSON.stringify(v).includes('caseConference'));
+      const { flattenTask } = await import('/src/lib/worksheet.ts'), { worksheetHtml } = await import('/src/lib/worksheetHtml.ts'), { communicativeFixture } = await import('/test/communicative-fixtures.ts');
+      const html = worksheetHtml('Older case', [{ kind: 'task', task: flattenTask({ title: 'Older case', instructions: '', content: { type: 'doc', content: [communicativeFixture('caseConference')] } }) }], { media: {}, header: true, key: false, paper: 'A4', columns: 1, accent: '#5b8881', className: 'Demo class', level: 'B1' });
+      return { saved, paper: /pa-pair-evidence|pa-pair-record/.test(html) };
+    }, demo);
+    if (!sheet.saved) throw Error('The older case conference was not kept in the saved task.');
+    if (!sheet.paper) throw Error('The older case conference no longer prints its paper.');
+    // It plays: live, it starts for its groups as before.
+    await s.p.goto(`${BASE}/class/${demo.classId}/lesson/${demo.itemId}?as=teacher`);
+    await s.p.getByRole('button', { name: 'Older case', exact: false }).first().click();
+    await s.p.locator('.mode-btn').click();
+    await s.p.getByRole('menuitemradio', { name: /Teaching/ }).click();
+    await see(s.p, '.ca-live-host', 'the older case conference running in Teach live', 30000);
+    await s.p.waitForFunction(d => Object.entries(JSON.parse(localStorage.mockfs)).some(([k, v]) => k.startsWith(`classes/${d.classId}/activities/${d.taskId}_old-case/rooms/`) && v?.state?.phase === 'running' && v?.config?.kind === 'caseConference'), demo, { timeout: 30000 });
+    if (process.env.SHOT_DIR) await s.p.screenshot({ path: `${process.env.SHOT_DIR}/kinds-case-live.png` });
     return s;
   },
   'SuiteScript PDF picker uses an authorised Organisation File': async b => {
@@ -1942,16 +2189,16 @@ const J = {
     const editor=s.p.locator('.frame-inner .ProseMirror').first();
     await editor.click();
     await s.p.waitForFunction(()=>document.querySelector('.frame-inner .ProseMirror')?.getAttribute('spellcheck')==='true');
-    await s.p.getByRole('tab',{name:'Task',exact:true}).click();
-    // The spelling line says what the class does; Change it for this task opens the questions.
-    await s.p.locator('.spell-line:has-text("Your class doesn’t check spelling.")').waitFor();
-    await s.p.getByRole('button',{name:'Change it for this task',exact:true}).click();
+    // The spelling row says what the class does; Its own spelling opens the questions.
+    const pane=s.p.getByRole('complementary',{name:'Task settings',exact:true});
+    await pane.getByRole('button',{name:'Spelling: Spelling isn’t checked',exact:true}).click();
+    await pane.getByRole('option',{name:/^Its own spelling/}).click();
+    await pane.locator('.tp-spell:has-text("Your class doesn’t check spelling.")').waitFor();
     const exception=s.p.getByRole('checkbox',{name:'Override class spelling for question 1'});
     await exception.check();
     await s.p.waitForFunction(({classId,itemId,taskId})=>JSON.stringify(JSON.parse(localStorage.getItem('mockfs'))[`classes/${classId}/items/${itemId}/tasks/${taskId}`]?.content).includes('"spellingOverride":true'),{...s.demo,taskId});
     await s.p.reload();
     await s.p.getByRole('button',{name:/Your experiences/}).click();
-    await s.p.getByRole('tab',{name:'Task',exact:true}).click();
     const savedException=s.p.getByRole('checkbox',{name:'Override class spelling for question 1'});
     if(!await savedException.count())throw Error('Question spelling control disappeared after reload: '+(await s.p.locator('.task-side').innerText()).slice(0,800));
     if(!await savedException.isChecked())throw Error('Question spelling exception was not saved');
@@ -2038,8 +2285,10 @@ const J = {
     await s.p.goto(`${BASE}/class/${s.demo.classId}/lesson/${s.demo.itemId}`);
     await s.p.getByRole('textbox',{name:'Task title',exact:true}).waitFor();
     mkdirSync('outputs/friday',{recursive:true});
+    // A task with something to check, so it has task settings (a task with none has no pane and no handle).
+    const withSettings=async()=>{await s.p.getByRole('button',{name:/Your experiences/}).click();await s.p.getByRole('textbox',{name:'Task title',exact:true}).waitFor();};
     for(const theme of ['light','dark'])for(const width of [1280,1100,900,785,390]){
-      if(width===1280){await s.p.setViewportSize({width,height:900});await s.p.reload();await s.p.getByRole('textbox',{name:'Task title',exact:true}).waitFor();}
+      if(width===1280){await s.p.setViewportSize({width,height:900});await s.p.reload();await s.p.getByRole('textbox',{name:'Task title',exact:true}).waitFor();await withSettings();}
       await s.p.setViewportSize({width,height:900});
       await s.p.evaluate(t=>document.documentElement.dataset.theme=t,theme);
       // The instruction has no bar of its own: the lesson's one row of tools acts on it, and writing it never moves the task down.
@@ -2072,13 +2321,210 @@ const J = {
     return s;
   },
 
+  // The task pane has no tabs: what it holds follows the place (a lesson taught live, homework, the Paper
+  // view) and the task (a question with a correct answer, an activity, versions).
+  'Task pane: its parts follow the lesson and the task': async(b)=>{
+    const s=await session(b);
+    await seedPaneTasks(s.p,s.demo);
+    const pane=s.p.getByRole('complementary',{name:'Task settings',exact:true});
+    const open=async(id)=>{await s.p.goto(`${BASE}/class/${s.demo.classId}/lesson/${s.demo.itemId}?task=${id}`);await s.p.locator('.task-list .task-row').first().waitFor();await s.p.locator('.frame-body .ProseMirror').first().waitFor();};
+    const sections=()=>pane.locator('[data-setting]').evaluateAll(els=>els.map(e=>e.dataset.setting).join(','));
+    // A lesson taught live, Screen view: Teach live, with Interaction then Checking.
+    await open('pane-gap');
+    await pane.locator('.tp-title:has-text("Teach live")').waitFor();
+    if(await sections()!=='check')throw Error('A gap task in a live lesson should show Checking only, not '+await sections());
+    if(await pane.getByRole('tab').count())throw Error('The task pane still has tabs');
+    for(const gone of ['Hide this task','Who sees this','History','On paper','Groupings'])if(await pane.getByText(gone,{exact:true}).count())throw Error(`“${gone}” is still in the task pane`);
+    await open('pane-board');
+    if(await sections()!=='who')throw Error('A board game has nothing to check, so only Interaction: '+await sections());
+    await pane.getByRole('heading',{name:'Interaction',exact:true}).waitFor();
+    // A task with no question that has a correct answer: no pane, and no button to open one.
+    await open('pane-text');
+    if(await pane.count())throw Error('A task with nothing to set still shows the task pane');
+    if(await s.p.getByRole('button',{name:/the task settings$/}).count())throw Error('An empty task pane still has its button');
+    await s.p.getByRole('menubar',{name:'Lesson menus'}).getByRole('menuitem',{name:'View',exact:true}).click();
+    if(!await s.p.getByRole('menu',{name:'View',exact:true}).getByRole('menuitemradio',{name:'Task settings',exact:true}).isDisabled())throw Error('View › Task settings can be chosen with nothing to show');
+    await s.p.keyboard.press('Escape');
+    // What left the pane is in the Teach menu.
+    await s.p.getByRole('menubar',{name:'Lesson menus'}).getByRole('menuitem',{name:'Teach',exact:true}).click();
+    const teach=s.p.getByRole('menu',{name:'Teach',exact:true});
+    for(const row of ['Who sees this…','Make a version…'])await teach.getByRole('menuitem',{name:row,exact:true}).waitFor();
+    await teach.getByRole('menuitem',{name:'Who sees this…',exact:true}).click();
+    const who=s.p.getByRole('dialog',{name:'Who sees this'});
+    await who.getByRole('radio',{name:'Groups',exact:true}).waitFor();
+    await axe(s.p,'Who sees this window',A11Y_FOUND);
+    await who.getByRole('button',{name:'Done',exact:true}).click();
+    // The Paper view: the paper settings sit with the task, and the pane has nothing to add.
+    await open('pane-gap');await pane.waitFor();
+    await s.p.evaluate(()=>(localStorage.setItem('ll.sheetView','1'),window.dispatchEvent(new CustomEvent('elt:lesson-view',{detail:'paper'}))));
+    await pane.waitFor({state:'detached'});
+    await s.p.evaluate(()=>(localStorage.setItem('ll.sheetView',''),window.dispatchEvent(new CustomEvent('elt:lesson-view',{detail:'screen'}))));
+    await pane.waitFor();
+    await axe(s.p,'Task pane: Teach live',A11Y_FOUND);
+    // Homework: no Teach live part, only Checking (a board game there has no pane at all).
+    await s.p.evaluate(({classId,itemId})=>{const fs=JSON.parse(localStorage.getItem('mockfs'));fs[`classes/${classId}/items/${itemId}`].type='homework';localStorage.setItem('mockfs',JSON.stringify(fs));},s.demo);
+    await open('pane-gap');await pane.waitFor();
+    if(await pane.locator('.tp-title').count())throw Error('Homework shows a Teach live part');
+    if(await sections()!=='check')throw Error('Homework should show Checking only, not '+await sections());
+    await open('pane-board');
+    if(await pane.count())throw Error('Homework shows Interaction for a board game');
+    return s;
+  },
+  'Task pane: Interaction, who works together and versions': async(b)=>{
+    const s=await session(b);
+    await seedPaneTasks(s.p,s.demo);
+    const pane=s.p.getByRole('complementary',{name:'Task settings',exact:true});
+    const open=async(id)=>{await s.p.goto(`${BASE}/class/${s.demo.classId}/lesson/${s.demo.itemId}?task=${id}`);await s.p.locator('.task-list .task-row').first().waitFor();await pane.waitFor();};
+    const saved=(id)=>s.p.evaluate(({classId,itemId,id})=>JSON.parse(localStorage.getItem('mockfs'))[`classes/${classId}/items/${itemId}/tasks/${id}`],{...s.demo,id});
+    const until=(id,test,what)=>s.p.waitForFunction(({classId,itemId,id,test})=>new Function('t','return '+test)(JSON.parse(localStorage.getItem('mockfs'))[`classes/${classId}/items/${itemId}/tasks/${id}`]),{...s.demo,id,test},{timeout:10000}).catch(()=>{throw Error(what);});
+    // Bingo is always played one way: its name and a sentence, no picker.
+    await open('pane-bingo');
+    await pane.locator('.tp-main:has-text("On their own")').waitFor();
+    if(await pane.getByRole('button',{name:/^Interaction:/}).count())throw Error('Bingo offers a choice of interaction');
+    // A board game: one list of three ways, the one that makes no sense greyed out with its reason.
+    await open('pane-board');
+    const picker=pane.getByRole('button',{name:/^Interaction:/});
+    if(await picker.getAttribute('aria-haspopup')!=='listbox'||await picker.getAttribute('aria-expanded')!=='false')throw Error('The Interaction picker does not say it opens a list');
+    await picker.focus();await s.p.keyboard.press('Enter');
+    const list=pane.getByRole('listbox',{name:'Interaction',exact:true});await list.waitFor();
+    if(await list.getByRole('option').count()!==3)throw Error('Interaction should offer three ways');
+    const own=list.getByRole('option',{name:/^On their own/});
+    if(await own.getAttribute('aria-disabled')!=='true')throw Error('On their own can be chosen for a board game');
+    await list.getByText('A board game needs other players.',{exact:true}).waitFor();
+    if(await list.getByRole('option',{selected:true}).count()!==1)throw Error('One way should be ticked');
+    await axe(s.p,'Task pane: Interaction list',A11Y_FOUND);
+    // The greyed-out way does nothing; arrows skip it; Escape closes and gives the focus back.
+    await own.click({force:true});await list.waitFor();
+    await s.p.keyboard.press('Escape');await list.waitFor({state:'detached'});
+    if(!await picker.evaluate(el=>el===document.activeElement))throw Error('Escape did not return the focus to the picker');
+    await s.p.keyboard.press('Enter');await list.waitFor();
+    await list.getByRole('option',{name:/^As a class/}).click();
+    await until('pane-board',"t.interaction==='class'",'As a class was not saved');
+    if(await pane.locator('.tp-who').count())throw Error('As a class still shows who works together');
+    await picker.click();await list.getByRole('option',{name:/^In pairs or groups/}).click();
+    await until('pane-board',"t.interaction==='groups'",'In pairs or groups was not saved');
+    // Who works together: the class's groupings, one row a group, first names.
+    await pane.locator('.tp-group').first().waitFor();
+    await until('pane-board',"t.grouping==='pairs'",'The grouping in use was not saved with the task');
+    if(await pane.locator('.tp-group').count()!==3)throw Error('Three pairs should show');
+    const names=await pane.locator('.tp-names').allInnerTexts();
+    if(!names.every(n=>/^\S+ and \S+$/.test(n)))throw Error('Pairs should read like “Ana and Ken”: '+names.join(' | '));
+    await pane.getByRole('button',{name:/^Who works together:/}).click();
+    await pane.getByRole('listbox',{name:'Who works together',exact:true}).getByRole('option',{name:/^Groups of three/}).click();
+    await until('pane-board',"t.grouping==='threes'",'The chosen grouping was not saved');
+    await pane.getByRole('button',{name:'Edit groups',exact:true}).waitFor();
+    if(await pane.locator('.tp-group').count()!==2)throw Error('Two groups of three should show');
+    await pane.getByRole('button',{name:/^Who works together:/}).click();
+    await pane.getByRole('listbox',{name:'Who works together',exact:true}).getByRole('option',{name:/^Pairs/}).click();
+    await pane.getByRole('button',{name:'Edit pairs',exact:true}).waitFor();
+    // Shuffle keeps everyone, in new pairs.
+    const members=()=>s.p.evaluate(({classId})=>JSON.parse(localStorage.getItem('mockfs'))[`classes/${classId}/groupSets/pairs`].groups.map(g=>g.members),s.demo);
+    const before=await members();
+    await pane.getByRole('button',{name:'Shuffle',exact:true}).click();
+    await s.p.waitForFunction(({classId,was})=>JSON.stringify(JSON.parse(localStorage.getItem('mockfs'))[`classes/${classId}/groupSets/pairs`].groups.map(g=>g.members))!==was,{...s.demo,was:JSON.stringify(before)},{timeout:10000}).catch(()=>{throw Error('Shuffle changed nothing');});
+    const after=await members();
+    if(after.flat().sort().join()!==before.flat().sort().join()||after.some(m=>m.length!==2))throw Error('Shuffle lost or doubled a learner');
+    // Edit pairs opens the class's groups window.
+    await pane.getByRole('button',{name:'Edit pairs',exact:true}).click();
+    await s.p.getByRole('dialog').first().waitFor();
+    await s.p.keyboard.press('Escape');
+    // Versions: a second row. Different versions gives partners A and B; a click on a letter swaps them.
+    await open('pane-ab');
+    await pane.getByRole('heading',{name:'Versions',exact:true}).waitFor();
+    await pane.getByRole('button',{name:/^Versions:/}).click();
+    const ways=pane.getByRole('listbox',{name:'Versions',exact:true});
+    for(const way of ['Different versions','The same version','Learners choose','Mixed at random'])await ways.getByRole('option',{name:new RegExp('^'+way)}).waitFor();
+    await ways.getByText('Partners get A and B, so they have to talk to finish.',{exact:true}).waitFor();
+    await ways.getByRole('option',{name:/^Different versions/}).click();
+    // Versions for partners keep each version's words apart; the task stays open, and so does a list.
+    const way=async(name)=>{await pane.getByRole('button',{name:/^Versions:/}).click();await ways.getByRole('option',{name}).click();};
+    await until('pane-ab',"t.dist&&t.dist.mode==='role'&&t.dist.groupSetId==='pairs'&&t.grouping==='pairs'",'Different versions was not saved');
+    if((await saved('pane-ab-b')).grouping!=='pairs')throw Error('Version B does not know who works together');
+    const chips=pane.locator('.tp-group').first().locator('.tp-v');
+    if((await chips.allInnerTexts()).sort().join('')!=='AB')throw Error('Partners should get A and B: '+(await chips.allInnerTexts()).join(''));
+    const first=await chips.first().innerText(),label=await chips.first().getAttribute('aria-label');
+    if(!/^.+: Version [AB]\. Change it$/.test(label||''))throw Error('A letter does not say whose version it is: '+label);
+    await chips.first().click();
+    await s.p.waitForFunction(was=>document.querySelector('.tp-group .tp-v')?.textContent!==was,first,{timeout:10000}).catch(()=>{throw Error('A click on a letter did not change it');});
+    if((await chips.allInnerTexts()).sort().join('')!=='AB')throw Error('After the swap partners should still have A and B');
+    await axe(s.p,'Task pane: versions for pairs',A11Y_FOUND);
+    // The same version: one letter for everyone, changed with a click.
+    await way(/^The same version/);
+    await until('pane-ab',"t.dist&&t.dist.mode==='same'",'The same version was not saved');
+    const everyone=pane.locator('.tp-everyone .tp-v');
+    if(await everyone.innerText()!=='A')throw Error('Everyone should start on version A');
+    await everyone.click();
+    await until('pane-ab',"t.dist&&t.dist.sameId==='pane-ab-b'",'Everyone gets version B was not saved');
+    if(await everyone.innerText()!=='B')throw Error('The letter did not change to B');
+    await way(/^Learners choose/);
+    await until('pane-ab',"t.dist&&t.dist.mode==='choose'",'Learners choose was not saved');
+    // Every way of giving out versions is still in Teach › Versions…
+    await s.p.getByRole('menubar',{name:'Lesson menus'}).getByRole('menuitem',{name:'Teach',exact:true}).click();
+    await s.p.getByRole('menu',{name:'Teach',exact:true}).getByRole('menuitem',{name:'Versions…',exact:true}).click();
+    const win=s.p.getByRole('dialog',{name:'Versions'});
+    await win.locator('.aud-version:has-text("Version B")').waitFor();
+    await axe(s.p,'Versions window',A11Y_FOUND);
+    await win.getByRole('button',{name:'Done',exact:true}).click();
+    return s;
+  },
+  'Task pane: Checking is saved and learners get it': async(b)=>{
+    const s=await session(b);
+    await seedPaneTasks(s.p,s.demo);
+    const pane=s.p.getByRole('complementary',{name:'Task settings',exact:true});
+    const open=async()=>{await s.p.goto(`${BASE}/class/${s.demo.classId}/lesson/${s.demo.itemId}?task=pane-gap`);await s.p.locator('.task-list .task-row').first().waitFor();await pane.waitFor();};
+    const until=(test,what)=>s.p.waitForFunction(({classId,itemId,test})=>new Function('t','return '+test)(JSON.parse(localStorage.getItem('mockfs'))[`classes/${classId}/items/${itemId}/tasks/pane-gap`]),{...s.demo,test},{timeout:10000}).catch(()=>{throw Error(what);});
+    const asLearner=async()=>{
+      await s.p.goto(`${BASE}/dev.html?as=Mia`);
+      await s.p.waitForFunction(async()=>{if(!window.__mockReady)return false;await window.__mockReady;const uid=sessionStorage.getItem('mockuid');return !!uid&&JSON.parse(localStorage.getItem('mockfs')||'{}')['users/'+uid]?.displayName?.startsWith('Mia');},null,{timeout:180000});
+      await s.p.waitForLoadState('networkidle');
+      await s.p.goto(`${BASE}/learn/${s.demo.itemId}?task=pane-gap`);
+      await s.p.getByRole('textbox',{name:'Question 1',exact:true}).waitFor();
+    };
+    const asTeacher=async()=>{
+      await s.p.goto(`${BASE}/dev.html?as=teacher`);
+      await s.p.waitForFunction(async()=>{if(!window.__mockReady)return false;await window.__mockReady;return sessionStorage.getItem('mockuid')==='teacher1';},null,{timeout:180000});
+      await s.p.waitForLoadState('networkidle');
+      await open();
+    };
+    await open();
+    const check=pane.getByRole('button',{name:/^Checking:/});
+    if(await check.getAttribute('aria-label')!=='Checking: Show answers')throw Error('Checking should start on Show answers');
+    await check.click();
+    const list=pane.getByRole('listbox',{name:'Checking',exact:true});
+    for(const o of ['Show answers','Try again','No checking'])await list.getByRole('option',{name:new RegExp('^'+o)}).waitFor();
+    await axe(s.p,'Task pane: Checking list',A11Y_FOUND);
+    // The keyboard: down to Try again, Enter chooses it.
+    await s.p.keyboard.press('ArrowDown');await s.p.keyboard.press('Enter');
+    await until("t.afterCheck==='retry'",'Try again was not saved');
+    const score=pane.getByRole('checkbox',{name:/Show the score/});
+    if(!await score.isChecked())throw Error('Show the score should start on');
+    await score.click();
+    await until('t.showScore===false','Show the score, off, was not saved');
+    await s.p.reload();await pane.waitFor();
+    if(await check.getAttribute('aria-label')!=='Checking: Try again')throw Error('Try again was not kept after a reload');
+    if(await score.isChecked())throw Error('Show the score came back on after a reload');
+    // A learner can check under Try again…
+    await asLearner();
+    await s.p.getByRole('button',{name:'Check answers',exact:true}).waitFor();
+    // …and with No checking there is nothing to check.
+    await asTeacher();
+    await check.click();await list.getByRole('option',{name:/^No checking/}).click();
+    await until("t.afterCheck==='none'",'No checking was not saved');
+    if(await pane.getByRole('checkbox',{name:/Show the score/}).count())throw Error('No checking still offers the score');
+    await asLearner();
+    if(await s.p.getByRole('button',{name:'Check answers',exact:true}).count())throw Error('With No checking a learner can still check');
+    return s;
+  },
+
   'Friday wishes: AI edit review, spelling scope and companion window': async(b)=>{
     const s=await session(b,{owner:true});
     // An offline lesson is for teaching in the room: older lessons are online now (SOW-002), so this one is face-to-face.
     await s.p.evaluate(({classId,itemId})=>{const fs=JSON.parse(localStorage.getItem('mockfs')),root='classes/'+classId+'/items/'+itemId+'/tasks/';fs['classes/'+classId+'/items/'+itemId].mode='f2f';for(const k of Object.keys(fs))if(k.startsWith(root))delete fs[k];fs[root+'friday']={kind:'task',title:'Friday activity',instructions:'',content:{type:'doc',content:[{type:'paragraph',content:[{type:'text',text:'I '},{type:'gap',attrs:{id:'typed',answers:[]}},{type:'text',text:' at home.'}]},{type:'mcq',attrs:{id:'choice',prompt:'Where?',options:['Home','School'],correct:-1}}]},order:0,hidden:false,locked:false};fs[root+'friday/private/key']={typed:{kind:'gap',answers:['work']},choice:{kind:'mcq',correct:0}};localStorage.setItem('mockfs',JSON.stringify(fs));},s.demo);
     await s.p.goto(`${BASE}/class/${s.demo.classId}/lesson/${s.demo.itemId}`);
-    await s.p.getByRole('tab',{name:'Task',exact:true}).click();
-    await s.p.getByRole('button',{name:'Change it for this task',exact:true}).click();
+    // A face-to-face lesson opens in the Paper view, where the pane has nothing to add: spelling is a Screen setting.
+    await s.p.locator('.task-list').first().waitFor().then(()=>s.p.evaluate(()=>(localStorage.setItem('ll.sheetView',''),window.dispatchEvent(new CustomEvent('elt:lesson-view',{detail:'screen'})))));
+    await s.p.getByRole('complementary',{name:'Task settings',exact:true}).getByRole('button',{name:/^Spelling:/}).click();
+    await s.p.getByRole('complementary',{name:'Task settings',exact:true}).getByRole('option',{name:/^Its own spelling/}).click();
     if(await s.p.locator('.question-spelling-toggle').count()!==1)throw Error('Choice question has an irrelevant spelling setting');
     await openPlanning(s.p);
     await aiJob(s.p,'Discuss with Teacher’s Companion').click();

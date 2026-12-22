@@ -25,7 +25,7 @@ export const ABOUT: Record<string, string> = {
   'activity-spot': 'Give partners different private pictures. They describe what they can see and mark differences before you reveal the answer regions.',
   'activity-taboo': 'Learners describe a word while avoiding the words underneath. Use a timer and optional scoring for each turn.',
   'activity-guessChart': 'Learners write short answers in the numbered shapes of a chart. Then they swap charts, guess what each answer is about and ask “Why did you write…?”.',
-  'activity-speaking': 'Give one learner a timed speaking prompt and their partner a listening task. Swap roles for another turn.',
+  'activity-speaking': 'A timer or stopwatch for the task, large or in the line. Start and stop it from its own controls.',
   'dg-mind': 'A word or topic in the middle with ideas around it. Every box is text, so a branch can be a gap or a choice. Up to eight branches.',
   'dg-venn': 'Two circles: what belongs only to one, and what they share. Name each circle; learners can fill the parts with gaps or drag words.',
   'dg-compare': 'A T-chart: two to four columns with titles, for pros and cons, formal and informal, then and now.',

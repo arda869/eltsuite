@@ -9,7 +9,8 @@ import { CARD_DATA, EVERYDAY_DATA, GOTO_DATA, GROUP_DATA } from './addCatalogue.
 
 export type AddGroupId = 'questions' | 'texts' | 'speaking' | 'communicative' | 'games' | 'words' | 'pictures' | 'boxes' | 'teacher';
 export type PaperWord = '' | 'Screen only' | 'Paper only' | 'Paper: QR code' | 'Paper: cut-out cards' | 'Paper: a note';
-export type Who = '' | 'Pairs' | 'Groups' | 'Pairs or groups' | 'Teams' | 'Whole class' | 'On their own';
+/** Who takes part: for a communicative activity, the way it starts with (KIND_INTERACTION in src/communicative/interactionRules.ts). */
+export type Who = '' | 'On their own' | 'In pairs or groups' | 'As a class';
 /** Where the window opens: a task (lessons, homework, exams, standalone lessons), a Collab document or a message. */
 export type AddHost = 'lesson' | 'document' | 'message';
 

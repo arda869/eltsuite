@@ -1949,23 +1949,6 @@ a.lc:hover { transform: translateY(-2px); box-shadow: 0 14px 28px -16px rgba(0,0
 .aud-roles { display: flex; gap: 10px; }
 .aud-map .hint, .aud > .hint { font-size: 12px; }
 /* Groupings: each saved way of splitting the class as a card with its learners' pictures. */
-.grp-cards { display: flex; flex-direction: column; gap: 8px; }
-.grp-cards > .hint { font-size: 12px; }
-.grp-card { position: relative; display: flex; border: 1px solid var(--hair); border-radius: 12px; background: var(--paper); }
-.grp-card.on { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
-.grp-card__pick { display: flex; flex: 1; flex-direction: column; gap: 8px; min-width: 0; padding: 12px; border: 0; border-radius: 12px; background: transparent; color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
-div.grp-card__pick { cursor: default; }
-.grp-card__head { display: flex; align-items: baseline; gap: 8px; padding-right: 40px; font-size: 13px; }
-.grp-card__head .hint { font-size: 12px; }
-.grp-card__group { display: flex; align-items: center; gap: 8px; min-height: 24px; font-size: 12px; }
-.grp-card__name { flex: 0 0 64px; overflow: hidden; color: var(--muted); text-overflow: ellipsis; white-space: nowrap; }
-.grp-card__faces { display: flex; align-items: center; }
-.grp-card__face { display: inline-flex; margin-left: -4px; border: 2px solid var(--paper); border-radius: 50%; }
-.grp-card__face:first-child { margin-left: 0; }
-.grp-card__more { margin-left: 4px; color: var(--muted); font-size: 12px; }
-.grp-card__edit { position: absolute; top: 12px; right: 12px; font-size: 12px; }
-.grp-card--new { display: flex; align-items: center; justify-content: center; gap: 8px; height: 36px; border-style: dashed; color: var(--muted); font: inherit; font-size: 13px; cursor: pointer; }
-.grp-card--new:hover { border-color: var(--accent); color: var(--accent-text); }
 .aud-random { padding: 8px 12px; border-radius: 8px; background: var(--surface); color: var(--ink); font-size: 13px; }
 
 /* Task list: versions under their task */
@@ -9773,16 +9756,6 @@ details[open] > summary.chevron-after::after { transform: rotate(180deg); }
 }
 
 /* Task settings: checking choices with their icons, and the spelling line. */
-.check-choices { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
-.check-choice { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-height: 56px; padding: 8px 4px; border: 1px solid var(--hair); border-radius: 12px; background: var(--paper); color: var(--muted); font: inherit; font-size: 12px; cursor: pointer; }
-.check-choice:hover { border-color: var(--hair-strong); color: var(--ink); }
-.check-choice.on { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); color: var(--ink); font-weight: 600; }
-.check-choice.on .ui-icon { color: var(--accent); }
-.spell-line { display: flex; flex-direction: column; gap: 8px; font-size: 13px; }
-.spell-line p { margin: 0; color: var(--ink); line-height: 1.5; }
-.spell-line .btn.link { font-size: 13px; }
-.spell-line__list { display: flex; flex-direction: column; gap: 4px; }
-.spell-line__list .hint { font-size: 12px; }
 
 /* The last line of a task never sits on the edge: room under it on the As a learner page and in the
    teacher's view of the task. */

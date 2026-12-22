@@ -241,6 +241,8 @@ export function LivePanel({ classId, taskId, content, answerKey, presence, revea
           ))}
         </div>
       )}
+      {/* A task with nothing to answer (a timer, a text) has no one to count. */}
+      {qs.length > 0 && <>
       <div className="lp-status" role="group" aria-label="Show learners">
         {([['answered', 'Handed in'], ['working', 'Working'], ['waiting', 'Not started']] as const).map(([k, l]) => (
           <button key={k} type="button" className={'lp-stat s-' + k + (place.status === k ? ' on' : '')} aria-pressed={place.status === k} onClick={() => setPlace({ status: place.status === k ? 'all' : k })}>
@@ -251,6 +253,7 @@ export function LivePanel({ classId, taskId, content, answerKey, presence, revea
       <span className="hint lp-status-note">
         {started} of {roster.length} started · {done} checked{only ? ' · learners with this version' : ''}{place.status !== 'all' && <> · <button type="button" className="btn link small" onClick={() => setPlace({ status: 'all' })}>Show everyone</button></>}
       </span>
+      </>}
 
       {qs.length === 0 ? (
         <p className="hint" style={{ margin: 0 }}>

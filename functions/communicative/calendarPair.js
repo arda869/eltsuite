@@ -10,10 +10,11 @@ const clone = value => JSON.parse(JSON.stringify(value));
 const pending = message => ({ pending: true, message });
 const NO_PAIR = 'Your teacher will put you with a partner.';
 
-/** The class pair this learner is in: the task's own groups if it has them, else the groups in Teach live. */
+/** The class pair this learner is in: the task's own grouping (Teach live → Who works together), else the
+ *  groups its versions are given out by, else the groups in Teach live. */
 async function pairOf(a, learnerId) {
   const [task, live] = await Promise.all([a.taskRef.get(), a.root.collection('live').doc('state').get()]);
-  const groupSetId = task.get('dist.groupSetId') || live.get('groupSetId') || '';
+  const groupSetId = [task.get('grouping'), task.get('dist.groupSetId'), live.get('groupSetId')].find(validId) || '';
   if (!validId(groupSetId)) return null;
   const set = await a.root.collection('groupSets').doc(groupSetId).get();
   const group = (set.get('groups') ?? []).find(g => (g.members ?? []).includes(learnerId));

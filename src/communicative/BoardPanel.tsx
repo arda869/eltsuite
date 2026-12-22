@@ -6,11 +6,15 @@ import { NSelect } from '../components/Select';
 import { PCheck, PField, PHint, PSeg } from '../editor/ElementPanel';
 import type { ElementProps } from '../editor/elementKinds';
 import { newId } from '../lib/tasks';
+import { savedSettings, wayOfSettings } from './way';
+import { useTaskInteraction } from './wayContext';
+import { TEAMS_LABEL } from './wayWords';
 import { ACTIVITY_COLOURS, BOARD_RULE, BOARD_SQUARES, boardMoverOf, boardSquares, boardStyleOf, configFromNode, type ActivitySettings, type BoardStyle } from './model';
 
 // A board game's edit window (the one edit window, src/editor/ElementBar.tsx). The squares are typed on
-// the board itself (BoardTyping in ActivityEditor.tsx); this holds the rest: who plays, the board's size,
-// shape and colour, and its rules, folded. Pairs, dealing and the turn order are set in Teach live.
+// the board itself (BoardTyping in ActivityEditor.tsx); this holds the rest: the board's size, shape and
+// colour, and its rules, folded. Who plays is the task's Interaction (Teach live); the turn order is changed
+// there while the game runs.
 
 export const BOARD_SHAPES: readonly (readonly [BoardStyle, string])[] = [['snake', 'Winding path'], ['spiral', 'Spiral'], ['ladders', 'Snakes and ladders'], ['track', 'Race track'], ['ring', 'Circular ring'], ['circles', 'Ring of bubbles'], ['border', 'Squares round the edge']];
 const FREE: BoardStyle[] = ['track', 'circles', 'ring', 'border'];
@@ -35,9 +39,9 @@ export function resizeBoardAt(editor: Editor, pos: number, node: PMNode, count: 
 }
 
 export function BoardPanel({ editor, node, pos, update }: ElementProps) {
-  const c = configFromNode(node.toJSON());
-  const s = c.settings;
-  const set = (patch: Partial<ActivitySettings>) => update({ settings: { ...s, ...patch } });
+  const c = configFromNode(node.toJSON(), useTaskInteraction());
+  const s = c.settings, way = wayOfSettings(c.kind, s);
+  const set = (patch: Partial<ActivitySettings>) => update({ settings: savedSettings({ ...s, ...patch }, { ...node.attrs.settings, ...patch }) });
   const style = boardStyleOf(s.boardStyle), range = BOARD_SQUARES[style], count = c.items.length;
   const [error, setError] = useState('');
   const [rules, setRules] = useState(false);
@@ -45,11 +49,6 @@ export function BoardPanel({ editor, node, pos, update }: ElementProps) {
   const mover = boardMoverOf(s.mover);
   return (
     <>
-      <section className="el-sec" aria-label="Who plays">
-        <div className="el-sec-body">
-          <PSeg label="Who plays" value={s.mode} options={[['class', 'Whole class'], ['groups', 'Pairs or groups'], ['individual', 'On their own']] as const} set={(mode) => set({ mode })} />
-        </div>
-      </section>
       <section className="el-sec" aria-label="Board">
         <div className="el-sec-body">
           <div className="el-row ca-board-size">
@@ -88,7 +87,7 @@ export function BoardPanel({ editor, node, pos, update }: ElementProps) {
             <PSeg label="How learners move" value={mover} options={[['die', 'Roll a die'], ['coin', 'Flip a coin']] as const} set={(m) => set({ mover: m })} />
             <PHint>{BOARD_RULE[mover]} Learners see this beside the board.</PHint>
             <PSeg label="Turn order" value={s.turnOrder ?? 'fixed'} options={[['fixed', 'Set order'], ['random', 'Random']] as const} set={(turnOrder) => set({ turnOrder })} />
-            <PCheck on={!!s.teamScoring} set={(teamScoring) => set({ teamScoring })}>Score the current groups as teams</PCheck>
+            {way === 'class' && <PCheck on={!!s.teamScoring} set={(teamScoring) => set({ teamScoring })}>{TEAMS_LABEL}</PCheck>}
             {mover === 'die' && <PCheck on={!!s.printDie} set={(printDie) => set({ printDie })}>Include a die net in print</PCheck>}
           </div>
         )}

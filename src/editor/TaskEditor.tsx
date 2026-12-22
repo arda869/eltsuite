@@ -4,6 +4,7 @@ import { PageBreak } from '../collab/DocumentStructure';
 import { dropSourceNumbers } from '../lib/olNumbers';
 import {savePrivateActivityPicture} from '../communicative/privatePictures';
 import { CommunicativeActivity, ActivityCardAttributes, COMMUNICATIVE_INSERTS } from '../communicative/ActivityEditor';
+import { ACTIVITY_LABELS, RETIRED_KINDS } from '../communicative/model';
 import { ElementRichWords } from './richWords';
 import { PairCardAttributes } from '../communicative/PairActivitySettings';
 import { GameNode } from '../quiz/LegacyGameNode';
@@ -325,6 +326,9 @@ const ALL_COMMANDS: Cmd[] = [
 ];
 // Every way of adding (the Add window, /, the question list) makes its question from the selected words
 // when it can (fromWords.ts), and adds after a selected part or words, never in their place, when it can't.
+// No longer offered in the menus: the older Cue cards element (Cue cards is now the communicative activity).
+// Lessons that hold one still open, play and print, and SuiteScript still reads it.
+const NOT_OFFERED = new Set(['cuecards']);
 export const COMMANDS: Cmd[] = ALL_COMMANDS.map((c) => ({ ...c, run: (e: Editor) => runAdd(e, c.key, c.run) }));
 // The names come from the same registry as the teacher's insertion menu.
 const suiteCommandLabel = (key: string) => COMMANDS.find(command => command.key === key)?.label;
@@ -336,7 +340,9 @@ export const SUITE_TYPES: SuiteScriptTypes = Object.fromEntries([
   ['clock:set', 'clock'], ['clock:show', 'clock-show'], ['reflect:self', 'reflect'], ['reflect:peer', 'peer'], ['board:board', 'board'], ['board:postits', 'postits'],
   ...COMMUNICATIVE_INSERTS.map(command => [`communicativeActivity:${command.key.slice('activity-'.length)}`, command.key]),
   ...COMMANDS.filter(command => command.key.startsWith('pq-')).map(command => [`pq:${command.key.slice(3)}`, command.key]),
-].map(([nodeType, commandKey]) => [nodeType, suiteCommandLabel(commandKey)]).filter((entry): entry is [string, string] => !!entry[1]));
+].map(([nodeType, commandKey]) => [nodeType, suiteCommandLabel(commandKey)]).filter((entry): entry is [string, string] => !!entry[1])
+  // Kept for older lessons: an activity that is no longer offered still reads and writes as SuiteScript.
+  .concat(RETIRED_KINDS.map(kind => [`communicativeActivity:${kind}`, ACTIVITY_LABELS[kind]] as [string, string])));
 // The questions that can sit on a PDF page, in a box of their own.
 export const PDF_Q_KEYS = ['gap', 'lettergap', 'wordform', 'radio', 'dropdown', 'truefalse', 'notgiven', 'match', 'drop', 'order', 'writing'];
 setPdfQuestions(PDF_Q_KEYS.map((k) => COMMANDS.find((c) => c.key === k)).filter((c): c is Cmd => !!c).map((c) => ({ ...c, label: addName(c.key, c.label) })));
@@ -401,7 +407,7 @@ export function useSlash(editor: Editor | null, extra: Cmd[] = [], textOnly = fa
       const $sel = editor.state.selection.$from;
       let inActivity = false;
       for (let d = 1; d <= $sel.depth; d++) if ($sel.node(d).type.name === 'communicativeActivity') inActivity = true;
-      const fit = (only ? extra.filter(only) : [...COMMANDS, ...extra]).filter((c) => training || !c.key.startsWith('tt-')).filter((c) => !textOnly || TEXT_ONLY.includes(c.key)).filter((c) => !(c.key === 'column' && (hasColumns || nested)) && !(['drawcard', 'wheel', 'boxes', 'board', 'postits', 'reveal', 'linkcard', 'dictcut'].includes(c.key) && nested) && !(c.group === 'Blocks' && nested));
+      const fit = (only ? extra.filter(only) : [...COMMANDS, ...extra]).filter((c) => !NOT_OFFERED.has(c.key)).filter((c) => training || !c.key.startsWith('tt-')).filter((c) => !textOnly || TEXT_ONLY.includes(c.key)).filter((c) => !(c.key === 'column' && (hasColumns || nested)) && !(['drawcard', 'wheel', 'boxes', 'board', 'postits', 'reveal', 'linkcard', 'dictcut'].includes(c.key) && nested) && !(c.group === 'Blocks' && nested));
       const CARD_KEYS = ['gap', 'lettergap', 'wordform', 'dropdown', 'drop', 'truefalse', 'subst', 'phonchart', 'phoncard', 'phonhow', 'stress', 'ipa', 'list', 'numbered', 'image', 'picture', 'linkcard'];
       if (inActivity) fit.splice(0, fit.length, ...fit.filter((c) => CARD_KEYS.includes(c.key) || c.key.startsWith('b-') || c.group === 'Language'));
       const q = state.query.trim();
@@ -971,7 +977,7 @@ export function TaskEditor({ row = false, upgradeOld = false, content, onChange,
     const slice = ed.state.selection.empty ? (ed.getJSON().content ?? []) : (ed.state.selection.content().content.toJSON() as JSONContent[]);
     try {
       const nodes = guide || !auth.currentUser ? slice : await suiteScriptCopyNodes(slice, auth.currentUser.uid, classRef.current);
-      const value = guide ? suiteScriptGuide(COMMANDS) : toSuiteScript(nodes, SUITE_TYPES);
+      const value = guide ? suiteScriptGuide(COMMANDS.filter(c => !NOT_OFFERED.has(c.key))) : toSuiteScript(nodes, SUITE_TYPES);
       await navigator.clipboard.writeText(value);
       setCopyToast(guide ? 'AI instructions copied' : 'SuiteScript copied');
     } catch (error) { void tell(error instanceof Error ? error.message : 'Your browser could not copy SuiteScript. Try again or allow clipboard access.'); }

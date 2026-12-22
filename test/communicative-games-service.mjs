@@ -23,6 +23,8 @@ const current = s => s.people[s.turn % s.people.length].id;
 try {
   await root.set({ teacherId: 'teacher', coTeachers: {} }); await root.collection('items').doc('lesson').set({ type: 'lesson', hidden: false, locked: false }); await root.collection('items').doc('lesson').collection('tasks').doc('task').set({ hidden: false, locked: false });
   for (const l of learners) { await root.collection('members').doc(l.uid).set({ learnerId: 'l' + l.uid }); await root.collection('learners').doc('l' + l.uid).set({ authUid: l.uid, displayName: l.name }); }
+  // These games are done in pairs or groups, one room a group: the task's grouping puts every learner in one group, whose room these checks read as 'class'.
+  await root.collection('groupSets').doc('together').set({ name: 'Groups', groups: [{ id: 'class', name: 'Group 1', members: learners.map(l => 'l' + l.uid) }] }); await root.collection('items').doc('lesson').collection('tasks').doc('task').set({ grouping: 'together' }, { merge: true });
 
   const snap = await source('snap');
   await run(db, teacher, { ...snap, op: 'prepare' });

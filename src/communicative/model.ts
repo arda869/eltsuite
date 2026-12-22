@@ -5,9 +5,26 @@ import { validatePassWrite } from './passWrite';
 import { validateTiles } from './tiles';
 import { validateSnap } from './snap';
 import { validateCounters } from './counters';
+import { settingsForWay, wayOf, type Interaction } from './way';
 
 export const ACTIVITY_KINDS = ['board', 'bingo', 'dominoes', 'memory', 'strips', 'cue', 'survey', 'findSomeone', 'ranking', 'opinion', 'spot', 'taboo', 'speaking', 'guessChart', 'languageMaze', 'logicGrid', 'formFill', 'passWrite', 'tiles', 'snap', 'counters', ...PAIR_KINDS] as const;
 export type ActivityKind = typeof ACTIVITY_KINDS[number];
+/** Kept for older lessons only: a lesson that holds one still opens, plays and prints, but it is no longer offered. */
+export const RETIRED_KINDS: readonly ActivityKind[] = ['caseConference'];
+export const RETIRED_NOTE = 'This activity is no longer offered. It still works in this lesson.';
+/** The timer is a classroom tool built as an activity: it is not a communicative activity, so it has no way of
+ *  being done, no versions and no game box of its own. */
+export const TOOL_KINDS: readonly ActivityKind[] = ['speaking'];
+/** The kinds teachers can add. */
+export const OFFERED_KINDS = ACTIVITY_KINDS.filter(k => !RETIRED_KINDS.includes(k));
+/** The communicative activities teachers can add (the count shown anywhere comes from here). */
+export const COMMUNICATIVE_KINDS = OFFERED_KINDS.filter(k => !TOOL_KINDS.includes(k));
+/** Each learner has their own version inside the one activity (a card, a picture): there are always at least two. */
+export const VERSIONED_KINDS: readonly ActivityKind[] = ['cue', 'spot'];
+export const MIN_VERSIONS = 2;
+export const MIN_VERSIONS_NOTE = 'This activity needs at least two versions.';
+/** A, B, C … for the versions inside an activity. */
+export const versionLetter = (n: number) => String.fromCharCode(65 + (n % 26));
 export const ACTIVITY_LABELS: Record<ActivityKind, string> = {
   board: 'Board game', bingo: 'Bingo', dominoes: 'Dominoes', memory: 'Pelmanism', strips: 'Strip story', cue: 'Cue cards',
   survey: 'Survey', findSomeone: 'Find someone who', ranking: 'Ranking', opinion: 'Opinion line', spot: 'Spot the difference', taboo: 'Taboo cards', speaking: 'Timer', guessChart: 'Guess my answers', languageMaze: 'Language maze', logicGrid: 'Logic grid', formFill: 'Real-world form completion',
@@ -35,7 +52,9 @@ export const ACTIVITY_COLOURS: { v: ActivityColours; label: string }[] = [
 export type ActivitySettings = {
   randomColours?: boolean; // bingo: each card in its own colour
   dominoPlay?: 'chain' | 'hands' | 'team' | 'solo'; // dominoes: order the whole line, take turns from your own tiles, place your own tiles as a team (no turns), or build the whole line on your own
-  mode: 'class' | 'groups' | 'individual'; teamScoring?: boolean; teamNames?: Record<string,string>; turnOrderIds?: string[]; boardStyle?: 'snake' | 'spiral' | 'ladders' | 'track' | 'circles' | 'ring' | 'border'; turnOrder?: 'fixed' | 'random';
+  // mode (how the rooms are laid out) and way (how the task is done) are worked out from the task's Interaction
+  // (way.ts). Older activities saved a mode of their own; it is read only when the task has no Interaction.
+  mode: 'class' | 'groups' | 'individual'; way?: Interaction; teamScoring?: boolean; teamNames?: Record<string,string>; turnOrderIds?: string[]; boardStyle?: 'snake' | 'spiral' | 'ladders' | 'track' | 'circles' | 'ring' | 'border'; turnOrder?: 'fixed' | 'random';
   gridSize?: 3 | 4 | 5; freeCentre?: boolean; winRule?: 'line' | 'twoLines' | 'full'; showCalls?: boolean;
   learnerCalls?: 'none' | 'current' | 'list';
   seconds?: number; timerDirection?: 'down' | 'up'; timerFor?: 'class' | 'individual' | 'group'; timerSize?: 'large' | 'inline'; pinsVisible?: 'reveal' | 'after' | 'always'; pinMove?: boolean; colours?: ActivityColours; scoring?: boolean; useful?: string; listenerTask?: string;
@@ -70,7 +89,7 @@ export function validateActivity(c: ActivityConfig): ActivityIssue[] {
   if (new Set(c.items.map(i => i.id)).size !== c.items.length || c.items.some(i => !i.id)) issue('items', 'Give each item its own identifier.');
   c.items.forEach((i, n) => {
     const hasRichPicture=(nodes:JSONContent[]=[]):boolean=>nodes.some(n=>(['picture','image'].includes(n.type??'')&&!!n.attrs?.src)||(['phonCard','ipa'].includes(n.type??'')&&!!(n.attrs?.sound||n.attrs?.text))||hasRichPicture(n.content));
-    if (c.kind !== 'speaking' && c.kind !== 'passWrite' && c.kind !== 'snap' && c.kind !== 'counters' && !i.title.trim() && !plainText(i.content) && !hasRichPicture(i.content) && !i.picture?.src) issue(`items.${n}`, `Add text or a picture to item ${n + 1}.`);
+    if (c.kind !== 'speaking' && c.kind !== 'passWrite' && c.kind !== 'snap' && c.kind !== 'counters' && !i.title.trim() && !plainText(i.content) && !hasRichPicture(i.content) && !i.picture?.src) issue(`items.${n}`, c.kind === 'cue' ? `Card ${versionLetter(n)} is empty. Add text or a picture to it, so each partner has their own card.` : `Add text or a picture to item ${n + 1}.`);
     if (i.matchPicture?.src && !i.matchPicture.alt.trim()) issue(`items.${n}.matchPicture`, `Describe the matching picture in pair ${n + 1}.`);
     if (i.picture?.src && !i.picture.alt.trim()) issue(`items.${n}.picture`, `Describe the picture in item ${n + 1}.`);
   });
@@ -98,6 +117,7 @@ export function validateActivity(c: ActivityConfig): ActivityIssue[] {
     c.items.forEach((item, n) => { if (!item.title.trim()) issue(`items.${n}.title`, `Write a prompt for thing ${n + 1}.`); });
   }
   if (['cue', 'taboo', 'survey', 'opinion'].includes(c.kind) && !c.items.length) issue('items', 'Add at least one item.');
+  // Cue cards: a new one starts with cards A and B. An older one saved with a single card still starts as it did.
   if (c.kind === 'taboo') c.items.forEach((i, n) => { if ((i.taboo?.length ?? 0) > 5) issue(`items.${n}.taboo`, 'Use up to five taboo words.'); });
   if (c.kind === 'survey') c.items.forEach((i, n) => { if ((i.options?.length ?? 0) < 2 || i.options?.some(x=>!x.trim()) || new Set(i.options?.map(x=>x.trim())).size!==i.options?.length) issue(`items.${n}.options`, `Add at least two different answers to question ${n + 1}, without blank lines.`); });
   if (c.kind === 'taboo' && (!Number.isInteger(c.settings.seconds ?? 60) || (c.settings.seconds ?? 60) < 15 || (c.settings.seconds ?? 60) > 180)) issue('seconds','Choose a turn from 15 seconds to 3 minutes.');
@@ -192,12 +212,13 @@ export function sameActivityPictureFrame(a?: ActivityPicture | null, b?: Activit
 }
 
 // Keep the existing rich pickCard content. Activities add settings around that same card structure.
-export function configFromNode(node: JSONContent): ActivityConfig {
+/** `interaction` is the task's Interaction (Teach live), when the caller knows it. */
+export function configFromNode(node: JSONContent, interaction?: Interaction | null): ActivityConfig {
   const attrs = node.attrs ?? {};
   const kind = ACTIVITY_KINDS.includes(attrs.kind) ? attrs.kind as ActivityKind : 'cue';
   const config: ActivityConfig = {
     id: String(attrs.id ?? ''), kind, instruction: String(attrs.instruction ?? ''),
-    settings: { mode: 'class', ...(['ranking', 'opinion', 'cue', 'findSomeone', 'survey', 'speaking', 'passWrite'].includes(kind) ? { noCorrectAnswer: true } : {}), ...attrs.settings },
+    settings: settingsForWay(kind, { ...(['ranking', 'opinion', 'cue', 'findSomeone', 'survey', 'speaking', 'passWrite'].includes(kind) ? { noCorrectAnswer: true } : {}), ...attrs.settings }, wayOf(kind, interaction, attrs.settings?.mode)),
     items: (node.content ?? []).map((card, n) => ({
       ...card.attrs, id: String(card.attrs?.activityItemId ?? `${attrs.id}:${n}`), title: String(card.attrs?.title || plainText(card.content)), content: card.content, // an empty title falls back to the card's text
     })),

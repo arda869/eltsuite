@@ -40,7 +40,7 @@ try {
  });
  await Promise.all([t.goto(`${BASE}/class/${d.classId}/lesson/${d.itemId}?as=teacher`),a.goto(`${BASE}/learn/${d.itemId}?as=Mia`)]);await t.locator('.mode-btn').click();await t.getByRole('menuitemradio',{name:/Teaching/}).click();
  for(const kind of d.kinds){
-  current=kind;for(const p of [t,a])await p.getByRole('button',{name:new RegExp('Pictures '+kind+'(?:$|\\s)')}).first().click();await t.getByRole('button',{name:'Start the activity',exact:true}).click();await a.locator('.ca-kind-'+kind).waitFor();if(kind==='sealedBids')await t.getByRole('button',{name:'Open bidding',exact:true}).click();
+  current=kind;for(const p of [t,a])await p.getByRole('button',{name:new RegExp('Pictures '+kind+'(?:$|\\s)')}).first().click();await t.locator(kind==='speaking'?'.ca-kind-speaking':'.ca-live-host .ca-stage-main, .ca-live-host .ca-inline').first().waitFor({timeout:60000});await a.locator('.ca-kind-'+kind).waitFor();if(kind==='sealedBids')await t.getByRole('button',{name:'Open bidding',exact:true}).click();
   if(kind==='backToBoard'){
    // The word is covered until the teacher shows it, and the guesser gets no picture of it. So this learner explains.
    await a.locator('.ca-tg-guessing, .ca-wait').first().waitFor();assert.equal(await a.locator('.ca-kind-backToBoard img').count(),0);
