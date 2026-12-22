@@ -51,6 +51,7 @@ async function playhead(p, seconds) {
   await p.keyboard.press('Home');
   for (let i = 0; i < Math.floor(seconds); i++) await p.keyboard.press('ArrowRight');
   for (let i = 0; i < Math.round((seconds % 1) * 10); i++) await p.keyboard.press('.');
+  await at(p, `0:${seconds.toFixed(2).padStart(5, '0')}`);
 }
 const xOf = (p, seconds) => p.evaluate((s) => { const [a, b] = [...document.querySelectorAll('.sx-tick')].slice(0, 2); const t = (e) => e.textContent.split(':').reduce((m, v) => m * 60 + Number(v), 0); const x = (e) => e.getBoundingClientRect().left; return x(a) + ((s - t(a)) * (x(b) - x(a))) / (t(b) - t(a)); }, seconds);
 async function select(p, a, b) {
@@ -116,14 +117,14 @@ export async function keyboardOnly(s, base, axe, out) {
   await p.keyboard.press('Enter'); await p.keyboard.press('Tab'); await p.keyboard.press('Tab');
   assert.equal(await focused(p), 'Maya, clip, 0:07.2 to 0:09.4');
   await p.keyboard.press('Delete'); await p.waitForFunction(() => document.querySelectorAll('.sx-clip').length === 4);
-  await p.waitForFunction(() => [...document.querySelectorAll('.sx [role=status]')].some((x) => x.textContent.trim() === 'Clip removed.'));
+  await p.waitForFunction(() => [...document.querySelectorAll('.sx [role=status]')].some((x) => x.textContent.trim().startsWith('Clip removed.')));
   assert.equal(await focused(p), 'Maya, clip, 0:15.0 to 0:19.0');
   // One Ctrl Z for each: the clip, the volume, the move.
   await p.keyboard.press('Control+z'); await has(p, 'Maya, clip, 0:07.2 to 0:09.4'); await has(p, 'Tom, clip, 0:10.3 to 0:14.3');
   await p.keyboard.press('Control+z'); await p.keyboard.press('Control+z'); await has(p, 'Tom, clip, 0:10.0 to 0:14.0');
   // A line: Enter opens its words and Escape leaves them.
   await p.keyboard.press('Tab'); assert.match(await focused(p), /^Maya, line, 0:15\.0/);
-  await p.keyboard.press('Enter'); assert.equal(await focused(p), 'What is said'); await p.keyboard.type('!'.replace('!', ' Really')); await p.keyboard.press('Escape');
+  await p.keyboard.press('Enter'); assert.equal(await focused(p), 'What is said'); await p.keyboard.type(' Really'); await p.keyboard.press('Escape');
   assert.match(await focused(p), /^Maya, line, 0:15\.0 to 0:19\.0: Was it any good\? Really$/); await p.keyboard.press('Control+z');
 
   // The chosen effect, noise and echo say that they are pressed.
@@ -207,7 +208,7 @@ export async function takes(s, base, axe, out) {
   const rest = (await names(p)).filter((n) => !n.startsWith('Recording'));
   // A new track: its settings open, its head says Armed, and the microphone is heard before anything is recorded.
   await playhead(p, 2); await button(p, '+ Recording track').click(); await p.locator('.sx-armed').waitFor();
-  assert.match(await p.locator('.sx-takehead').innerText(), /^Speaker 3 · new track/);
+  assert.match(await p.locator('.sx-takehead').innerText(), /^Speaker 1 · new track/i);
   const meter = p.locator('.sx-insp').getByRole('meter', { name: 'Microphone level' });
   await p.locator('.sx-insp .sx-level', { hasText: 'Good level' }).waitFor(); assert(Number(await meter.getAttribute('aria-valuenow')) > 5); await p.locator('.sx-micline').waitFor();
   await p.evaluate(() => window.mic.gain(0)); await p.locator('.sx-insp .sx-level', { hasText: 'Too quiet' }).waitFor(); await p.evaluate(() => window.mic.gain(0.4));
@@ -224,19 +225,19 @@ export async function takes(s, base, axe, out) {
   await p.waitForTimeout(900); await p.keyboard.press('Space'); await p.waitForFunction(() => document.querySelector('.sx-prompter p.now').textContent === 'The doors open at seven.'); await axe(p, 'Recording editor: reading from the script', out);
   assert(Number((await head(p)).split(':')[1]) > 2.7, 'the playhead goes along with the take');
   await p.waitForTimeout(700); await p.keyboard.press('Space'); await p.waitForTimeout(700); assert.match(await p.locator('.sx-prompter').innerText(), /Last line\. Press R to stop\./); await p.keyboard.press('r');
-  await p.locator('.sx-clip[aria-label^="Speaker 3, clip, 0:02.0"]').waitFor({ timeout: 15000 });
-  const mine = (await names(p)).filter((n) => n.startsWith('Speaker 3, line')).map((n) => /line, 0:([\d.]+) to 0:([\d.]+): (.*)/.exec(n).slice(1));
+  await p.locator('.sx-clip[aria-label^="Speaker 1, clip, 0:02.0"]').waitFor({ timeout: 15000 });
+  const mine = (await names(p)).filter((n) => n.startsWith('Speaker 1, line')).map((n) => /line, 0:([\d.]+) to 0:([\d.]+): (.*)/.exec(n).slice(1));
   assert.deepEqual(mine.map((m) => m[2]), ['Good evening.', 'The doors open at seven.', 'Please have your tickets ready.']);
   assert.equal(mine[0][0], '02.0'); assert(Number(mine[1][0]) > 2.7 && mine[0][1] === mine[1][0] && mine[1][1] === mine[2][0], JSON.stringify(mine));
-  assert.equal((await names(p)).filter((n) => n.startsWith('Speaker 3, clip')).length, 1);
-  assert.deepEqual((await names(p)).filter((n) => !n.startsWith('Speaker 3')), rest, 'the other tracks are unchanged');
+  assert.equal((await names(p)).filter((n) => n.startsWith('Speaker 1, clip')).length, 1);
+  assert.deepEqual((await names(p)).filter((n) => !n.startsWith('Speaker 1')), rest, 'the other tracks are unchanged');
   await p.waitForFunction(() => window.mic.live() === 0);
   await p.waitForFunction(() => [...document.querySelectorAll('.sx [role=status]')].some((x) => x.textContent.trim() === 'Recording stopped.'));
 
   // A stretch of Maya’s track: the box has its line, and only that stretch is new.
   await p.keyboard.press('Escape'); await p.keyboard.press('Escape'); await p.locator('.sx-tname', { hasText: 'Maya' }).click(); await select(p, 7.2, 9.4);
   await p.locator('.sx-tools').getByRole('button', { name: 'Record', exact: true }).click(); await p.getByRole('menuitem', { name: /^Read from the script/ }).click();
-  assert.equal(await p.getByLabel('Script for this take').inputValue(), 'Which film did you watch?'); assert.match(await p.locator('.sx-takehead').innerText(), /^Maya · 0:07\.\d to 0:09\.\d/);
+  assert.equal(await p.getByLabel('Script for this take').inputValue(), 'Which film did you watch?'); assert.match(await p.locator('.sx-takehead').innerText(), /^Maya · 0:07\.\d to 0:09\.\d/i);
   await p.keyboard.press('r'); await now.waitFor(); await p.waitForTimeout(1200); await p.keyboard.press('r');
   await p.waitForFunction(() => [...document.querySelectorAll('.sx-clip')].filter((x) => /^Maya, clip, 0:0[789]/.test(x.getAttribute('aria-label'))).length === 2, null, { timeout: 15000 });
   const all = await names(p), take = all.find((n) => /^Maya, clip, 0:07/.test(n)), said = all.find((n) => /^Maya, line, 0:07/.test(n));

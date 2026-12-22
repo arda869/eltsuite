@@ -185,7 +185,11 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
       const next = f(cur);
       if (next === cur) return cur;
       const now = performance.now();
-      if (!group || lastGroup.current.g !== group || (now - lastGroup.current.t > 900 && !group.startsWith('key:'))) past.current.push(cur), (future.current = []);
+      if (!group || lastGroup.current.g !== group || (now - lastGroup.current.t > 900 && !group.startsWith('key:'))) {
+        // React may run this twice for one change: it is still one step.
+        if (past.current[past.current.length - 1] !== cur) past.current.push(cur);
+        future.current = [];
+      }
       lastGroup.current = { g: group ?? '', t: now };
       if (past.current.length > 150) past.current.shift();
       return next;
@@ -1000,7 +1004,7 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
       if (!mod && e.key === '.') return setHead((h) => Math.min(total, h + 0.1));
       if (!mod && e.key === '[') return setHead((h) => [...edges].reverse().find((x) => x < h - 0.01) ?? 0);
       if (!mod && e.key === ']') return setHead((h) => edges.find((x) => x > h + 0.01) ?? total);
-      if (!mod && e.key === '0') return setZoom(1);
+      if (!mod && e.key === '0') return view(1, 0);
       if (!mod && k === 'z') return zoomFit();
       if (!mod && k === 'f' && clipOf) return setClip(clipOf.t.id, clipOf.c.id, e.shiftKey ? { fadeOut: clipOf.c.fadeOut ? 0 : Math.min(0.5, clipLen(clipOf.c) / 3) } : { fadeIn: clipOf.c.fadeIn ? 0 : Math.min(0.5, clipLen(clipOf.c) / 3) });
       if (e.key === 'Escape' && (silMode || keysOpen || saveAsk)) return setSilMode(false), setKeysOpen(false), setSaveAsk(null);
@@ -1490,7 +1494,7 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
     nextScroll.current = null;
   }, [zoom]);
   const zoomBy = (by: number) => {
-    const z = Math.max(1, Math.min(80, zoom * by));
+    const to = Math.max(1, Math.min(80, zoom * by)), z = to < 1.01 ? 1 : to;
     view(z, keepPlace({ head, scroll: scroller.current!.scrollLeft, width: vw, pps, next: (vw * z) / viewLen }));
   };
   // Z: the selected stretch, or the picked clip, fills the view.
@@ -1602,6 +1606,10 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
   };
   useLeaveGuard(unsaved && !saving, (go) => void leaveBy(go));
 
+  const showScript = transcriptOpen && !take && !pickedClip && !pickedLine && !pickedTrack;
+  // While the script is open its column hides the messages in the settings, so they show at the foot.
+  const foot = note || (showScript ? importBusy || recError : '');
+  useEffect(() => { if (foot) say(foot); }, [foot]);
   if (saving)
     return (
       <div className="sed-saving" role="status" aria-live="polite" data-own-keys="">
@@ -1624,13 +1632,9 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
   const thingName = (t: Track, c: Clip) => `${t.name}, ${c.src === 'silence' ? 'silence' : 'clip'}, ${short(c.at)} to ${short(clipEnd(c))}`;
   const pickedLabel = pickedClip ? names.current[pickedClip.src] ?? 'Clip' : '';
 
-  const showScript = transcriptOpen && !take && !pickedClip && !pickedLine && !pickedTrack;
   const taking = take && p.tracks.find((t) => t.id === take.track);
   // Who says the picked line: the track it is on. Only a line with no track has a speaker of its own.
   const lineOwner = pickedLine?.track ? p.tracks.find((t) => t.id === pickedLine.track) : undefined;
-  // While the script is open its column hides the messages in the settings, so they show at the foot.
-  const foot = note || (showScript ? importBusy || recError : '');
-  useEffect(() => { if (foot) say(foot); }, [foot]);
   const insertSpeech = (rows: SpeechInsertion[], where: Where) => {
     stop();
     const result = speechTimeline(p, rows, rate, newId, where === 'head' ? head : undefined);
@@ -1741,7 +1745,7 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
         split={{ onClick: () => split() }}
         undo={{ disabled: !past.current.length, onClick: undo }}
         redo={{ disabled: !future.current.length, onClick: redo }}
-        zoom={{ label: zoom <= 1 ? 'All' : `${Math.round(zoom * 10) / 10}×`, canOut: zoom > 1, onOut: () => zoomBy(1 / 1.6), onAll: () => setZoom(1), onIn: () => zoomBy(1.6), fit: { off: !stretch, onClick: zoomFit } }}
+        zoom={{ label: zoom <= 1 ? 'All' : `${Math.round(zoom * 10) / 10}×`, canOut: zoom > 1, onOut: () => zoomBy(1 / 1.6), onAll: () => view(1, 0), onIn: () => zoomBy(1.6), fit: { off: !stretch, onClick: zoomFit } }}
       />
 
       <div className={'sx-main' + (transcriptOpen ? ' with-script' : '')}>

@@ -5551,6 +5551,7 @@ html:root .sx-bar .sx-yours .avatar { background: var(--studio-edge); color: var
 .sx-line-t { flex: 1; min-width: 0; padding: 0 10px; font: 13px var(--serif); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
 .sx-line-t b { margin-right: 6px; padding: 0 6px; border-radius: 99px; background: color-mix(in srgb, var(--accent) 60%, #000); color: #fff; font: 700 10.5px/1.6 var(--sans); }
 .sx-sel { position: absolute; top: 24px; bottom: 0; z-index: 4; background: color-mix(in srgb, var(--accent) 18%, transparent); box-shadow: inset 1px 0 0 var(--accent), inset -1px 0 0 var(--accent); pointer-events: none; }
+.sx-ruler .sx-lane { overflow-x: clip; }
 .sx-playhead { position: absolute; top: 0; bottom: 0; z-index: 7; width: 2px; margin-left: -1px; background: #fff; box-shadow: 0 0 6px rgba(255, 255, 255, .5); pointer-events: none; }
 .sx-playhead::before { content: ''; position: absolute; top: 0; left: -5px; border: 6px solid transparent; border-top: 8px solid #fff; border-bottom: 0; }
 .daw-rec { width: 32px; height: 32px; display: inline-grid; place-items: center; border: 0; border-radius: 50%; background: none; cursor: pointer; }
@@ -6417,7 +6418,7 @@ input.fd-name:hover { box-shadow: 0 0 0 1px var(--hair); }
 body:has(.sx) .ctx-menu { background: #24221f; border-color: #3a3733; box-shadow: 0 18px 40px rgba(0, 0, 0, .55); }
 body:has(.sx) .ctx-item { color: #ece7e1; }
 body:has(.sx) .ctx-item .ui-icon { color: #e9a77d; }
-body:has(.sx) .ctx-hint { color: rgba(236, 231, 225, .5); }
+body:has(.sx) .ctx-hint { color: rgba(236, 231, 225, .7); }
 body:has(.sx) .ctx-sep { background: #3a3733; }
 .sx-guide { position: absolute; top: 0; bottom: 0; z-index: 8; width: 0; border-left: 1px dashed #7fc4ff; box-shadow: 0 0 6px rgba(127, 196, 255, .6); pointer-events: none; }
 .sx .sx-addtrack { height: 34px; }
