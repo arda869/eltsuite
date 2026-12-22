@@ -121,6 +121,7 @@ export const roomsJourneys = ({ session, axe, BASE, out }) => ({
     await p.getByRole('button', { name: 'Listen to Group 1' }).click(); await p.getByText('You’re listening to Group 1').waitFor();
     fs = await read(p); need(rec('Mia').listening?.mode === 'listen' && rec('Leo').listening && !rec('Sara').listening, 'The wrong group was told the teacher is listening');
     need(await p.evaluate(() => { const r = JSON.parse(localStorage.mockcalls)['mock:/r-1'] ?? {}; return Object.values(JSON.parse(localStorage.mockcalls)).flatMap(Object.values).filter((x) => x.userData?.role === 'teacher').every((x) => !x.audio); }), 'The teacher can be heard while listening');
+    await p.locator('.rm-listen').getByText('You are free on Monday and Thursday.').waitFor(); await p.locator('.rm-listen').getByText('You are free on Tuesday and Thursday.').waitFor(); // both sheets, for the teacher only
     await axe(p, 'Rooms: listening', out);
     const hold = p.getByRole('button', { name: /Hold to talk/ }), mic = () => p.evaluate(() => Object.values(JSON.parse(localStorage.mockcalls)).flatMap(Object.values).find((x) => x.userData?.role === 'teacher')?.audio);
     await hold.hover(); await p.mouse.down(); await p.waitForTimeout(150); need(await mic(), 'Hold to talk didn’t turn the microphone on');
@@ -248,8 +249,14 @@ export const roomsJourneys = ({ session, axe, BASE, out }) => ({
     await p.reload(); await p.locator('.live-panel').waitFor(); await p.getByRole('button', { name: 'Start video', exact: true }).click(); await p.getByRole('button', { name: 'Leave the call' }).first().waitFor();
     need(!(await p.locator('.rm-pane').count()), 'The new screen came back by itself');
     const l = await learner(s, BASE, 'Mia', false); await l.goto(`${BASE}/learn/${d.itemId}`); await l.getByRole('button', { name: 'Join the video' }).click(); await l.getByRole('button', { name: 'Leave the call' }).first().waitFor(); need(!(await l.locator('.rm-strip').count()), 'The learner has the new strip with the switch off');
+    // The earlier way of sending groups to rooms still works, and brings the learner back.
+    await put(p, { [`${d.C}/live/state`]: { groupSetId: 'set' } });
+    await p.getByRole('button', { name: 'Group rooms' }).click(); await p.getByRole('menuitem', { name: /Send each group to its own room/ }).click();
+    const inRoom = (own) => l.waitForFunction((own) => { const m = JSON.parse(localStorage.mockcalls || '{}'); return Object.keys(m).some((r) => (r === 'mock:/class') !== own && Object.values(m[r]).some((x) => String(x.name).startsWith('Mia'))); }, own);
+    await inRoom(true); await p.getByRole('button', { name: 'Group rooms open' }).click(); await p.getByRole('menuitem', { name: 'Bring everyone back' }).click(); await inRoom(false);
+    const before = JSON.stringify((await stats(l)).joins);
     await sw.click(); await a.getByText('Saved. The call is inside the lesson again.').waitFor();
-    await p.locator('.rm-pane').waitFor(); await l.locator('.rm-strip').waitFor(); need((await stats(l)).joins.length === 1, 'The switch dropped the learner');
+    await p.locator('.rm-pane').waitFor(); await l.locator('.rm-strip').waitFor(); need(JSON.stringify((await stats(l)).joins) === before, 'The switch dropped the learner');
     return s;
   },
 

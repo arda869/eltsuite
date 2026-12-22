@@ -133,7 +133,11 @@ export function LessonCall(p: Props) {
     for (const id of ids.split('|').filter(Boolean)) void loadKey(c.id, itemId, id).then((k) => on && setKeys((x) => ({ ...x, [id]: k })), () => {});
     return () => void (on = false);
   }, [c.id, itemId, ids]);
-  const parts = useMemo(() => family.map((t) => (t.content ? { key: { ...splitKey(t.content).key, ...(keys[t.id] ?? cachedKey(c.id, itemId, t.id) ?? {}) } } : null)), [family, keys, c.id, itemId]);
+  const parts = useMemo(() => family.map((t) => {
+    if (!t.content) return null;
+    const x = splitKey(t.content);
+    return { content: x.content, key: { ...x.key, ...(keys[t.id] ?? cachedKey(c.id, itemId, t.id) ?? {}) } };
+  }), [family, keys, c.id, itemId]);
   const docOf = (id: string, sheet: number | null) => docs.find((d) => d.learnerId === id && d.taskId === family[sheet ?? 0]?.id);
   const work = (id: string, sheet: number | null): Work => {
     const i = sheet ?? 0;

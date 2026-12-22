@@ -87,7 +87,7 @@ jobs:
           node --test functions/observations/*.test.mjs
           npx --yes firebase-tools@14 emulators:exec --only firestore --project demo-observation "node functions/observations/integration.mjs"
       - name: Video editor and storyboard checks
-        run: node --test test/video-model.test.mjs test/video-provider.test.mjs test/video-inline.test.mjs test/video-secret-binding.test.mjs test/video-connection.test.mjs
+        run: node --test test/room-plan.test.mjs test/call-engine.test.mjs test/video-model.test.mjs test/video-provider.test.mjs test/video-inline.test.mjs test/video-secret-binding.test.mjs test/video-connection.test.mjs
       - name: Video access rules and service checks
         run: npx --yes firebase-tools@14 emulators:exec --only firestore --project demo-video-editor "node test/video-access.mjs"
       - name: Independent teacher-trainer permission rules

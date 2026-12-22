@@ -135,7 +135,7 @@ button.rm-switch:hover { background: #e6e3de; color: var(--ink); }
 .rm-ctl > button:hover, .rm-more > button:hover { background: #e4e0da; }
 .rm-ctl > .off { background: #2c2a27; color: #fff; }
 .rm-ctl > .off:hover { background: #413e39; }
-.rm-ctl > .on, .rm-more > .on { background: var(--accent-strong, var(--accent)); color: #fff; }
+.rm-ctl > button.on:not(:disabled), .rm-ctl.small > button.on:not(:disabled), .rm-more > .on { background: var(--accent-strong, var(--accent)); color: #fff; }
 .rm-ctl > .leave { background: #b23a2e; color: #fff; }
 .rm-ctl > .leave:hover { background: #9a2f24; }
 .rm-ctl.small { justify-content: flex-start; gap: 6px; padding: 0; border: 0; margin: 0; }
