@@ -1,6 +1,7 @@
 import {checkImportPictures} from './import-pictures.js';
 import { IMPORT_ELEMENT_SCHEMA, IMPORT_TYPES } from './import-types.js';
 import { checkImportElements } from './import-validation.js';
+import { withoutRetiredKinds } from './import-elements.js';
 import { activitySchema, checkActivities } from './activities.js';
 import { validate } from './contract.js';
 export const RIGHTS_VERSION = 'materials-2026-11-01';
@@ -47,7 +48,10 @@ export function checkRebuild(value,scope,{training}={}) {
   // Retain up to 20 reader notes alongside the model's 30 warnings on recovery/save.
   const schema=structuredClone(rebuildSchema);
   schema.properties.warnings.maxItems=50;
-  validate(schema,value);
+  // A draft saved before a kind or a shape was retired is checked as it will be built (withoutRetiredKinds).
+  // Only the copy that is checked is brought up to date: the draft goes back as it came, so its source check still matches.
+  const current=b=>({...b,inlineElements:withoutRetiredKinds(b.inlineElements)});
+  validate(schema,{...value,tasks:value.tasks?.map(t=>({...current(t),subTasks:t.subTasks.map(current)}))});
   if(scope==='task'&&value.tasks.length!==1)throw Error('Rebuild one task at a time in the task importer.');
   if(value.tasks.some(t=>t.mediaPlan.length||t.versions.length||t.roles.length))throw Error('Imported media and role variants need a separate review.');
   if(value.tasks.some(t=>t.format==='listening'))throw Error('Missing recordings must be reported, not invented.');

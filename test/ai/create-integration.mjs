@@ -16,7 +16,10 @@ activities.tasks[0].versions=[{label:'Supported',reason:'Recognition before reca
 activities.tasks[0].visuals=[{title:'Travel options',headers:['Trip','Time'],rows:[['Train','09:00'],['Bus','10:00']]}];
 activities.tasks[0].versions[0].visuals=activities.tasks[0].visuals;
 const call=data=>lessonAssistant.run({auth:{uid,token:{}},data:{classId,...data}});
-for(const creationType of ['lesson','exam','homework','practice']) {
+// The AI makes a lesson, homework or self-practice. Exams are no longer made: a job saved as an exam before
+// that becomes self-practice, with its tasks and versions and no exam settings.
+const madeAs={lesson:'lesson',exam:'practice',homework:'homework',practice:'practice'};
+for(const creationType of Object.keys(madeAs)) {
  const sourceRequestId='create_'+creationType;
  await db.doc(`aiPrivate/${uid}/jobs/${sourceRequestId}`).set({status:'completed',action:'activities',classId,creationType,duration:15,sourcePlan:plan,...encodeGenerationResult({activities})});
  const saved=await db.doc(`aiPrivate/${uid}/jobs/${sourceRequestId}`).get();
@@ -25,17 +28,16 @@ for(const creationType of ['lesson','exam','homework','practice']) {
  const again=await call({action:'create',sourceRequestId,createVariants:true});
  assert.equal(first.createdItemId,again.createdItemId);
  const ref=db.doc(`classes/${classId}/items/${first.createdItemId}`),item=await ref.get();
- assert.equal(item.get('type'),creationType);assert.equal(item.get('hidden'),true);
- const tasks=await ref.collection('tasks').get();assert.equal(tasks.size,creationType==='exam'?1:3);
+ assert.equal(item.get('type'),madeAs[creationType]);assert.equal(item.get('hidden'),true);assert.equal(item.get('examReleased'),undefined);assert.equal(item.get('exam'),undefined);
+ const tasks=await ref.collection('tasks').get();assert.equal(tasks.size,3);
  const main=await ref.collection('tasks').doc('activity_0').get();assert.ok(main.get('content').content.some(n=>n.type==='table'));assert.ok(!JSON.stringify(main.get('content')).includes('Future arrangement.'));
- const key=await main.ref.collection('private').doc('key').get();assert.equal(key.get('q0_0.correct'),0);
- if(creationType==='exam')assert.equal(item.get('examReleased'),false);
- else {const support=await ref.collection('tasks').doc('activity_0_support').get();assert.equal(support.get('restricted'),true);assert.deepEqual(support.get('allowed'),[]);assert.equal(support.get('content'),null);const stretch=ref.collection('tasks').doc('activity_0_challenge');const stretchKey=await stretch.collection('private').doc('key').get();assert.equal(stretchKey.get('q0_0.kind'),'gap');assert.deepEqual(stretchKey.get('q0_0.answers'),['am flying']);const body=await stretch.collection('private').doc('body').get();assert.ok(!JSON.stringify(body.data()).includes('Extension:'));}
+ const key=await main.ref.collection('private').doc('key').get();assert.equal(key.get('q0_0.correct'),0);assert.equal(main.get('afterCheck'),'retry');
+ const support=await ref.collection('tasks').doc('activity_0_support').get();assert.equal(support.get('restricted'),true);assert.deepEqual(support.get('allowed'),[]);assert.equal(support.get('content'),null);const stretch=ref.collection('tasks').doc('activity_0_challenge');const stretchKey=await stretch.collection('private').doc('key').get();assert.equal(stretchKey.get('q0_0.kind'),'gap');assert.deepEqual(stretchKey.get('q0_0.answers'),['am flying']);const body=await stretch.collection('private').doc('body').get();assert.ok(!JSON.stringify(body.data()).includes('Extension:'));
 }
 await assert.rejects(call({action:'create',classId:'studio-other',sourceRequestId:'create_lesson'}));
 await db.doc(`aiPilot/${uid}`).update({enabled:false});
 await assert.rejects(call({action:'create',sourceRequestId:'create_lesson'}));
-console.log('All four creation modes, atomic retries, private keys, optional variants, class isolation and revoked access passed.');
+console.log('Lesson, homework and self-practice (a saved exam job makes self-practice), atomic retries, private keys, optional variants, class isolation and revoked access passed.');
 
 await db.doc(`aiPilot/${uid}`).update({enabled:true});
 await db.doc(`classes/${classId}`).update({kind:'training',level:'TKT'});
