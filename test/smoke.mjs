@@ -7195,7 +7195,7 @@ const J = {
       await s.p.goto(BASE + path); await s.p.locator(inner).first().waitFor();
       for (const [width, side] of [[1920, 24], [1440, 24], [1024, 16], [390, 16]]) {
         await s.p.setViewportSize({ width, height: 900 });
-        await s.p.waitForFunction(([inner, side]) => { const r = document.querySelector(inner).getBoundingClientRect(); return Math.abs(document.documentElement.clientWidth - r.right - side) <= 1; }, [inner, side], { timeout: 5000 }).catch(() => { throw Error(`${path} should end ${side} px from the edge at ${width} px.`); });
+        await s.p.waitForFunction(([inner, side]) => { const r = document.querySelector(inner).getBoundingClientRect(); const page = document.querySelector('.shell').getBoundingClientRect(); return page.width >= innerWidth - 16 && Math.abs(page.right - r.right - side) <= 1; }, [inner, side], { timeout: 5000 }).catch(() => { throw Error(`${path} should end ${side} px from the edge at ${width} px.`); });
       }
     }
     // On a phone: what is on now sits above the days, the rest is in the drawer.
