@@ -177,6 +177,8 @@ export async function controlsInReach(s, base, axe, out) {
     const script = p.locator('.sx-tools').getByRole('button', { name: 'Script', exact: true });
     if (await script.getAttribute('aria-expanded') !== 'true') await script.click();
     await p.locator('.recording-transcript').waitFor();
+    // The script is dark like the editor around it, its cards and boxes too.
+    for (const sel of ['.recording-transcript', '.recording-script-rows > div', '.recording-script-rows textarea']) assert(await p.locator(sel).first().evaluate((e) => getComputedStyle(e).backgroundColor.match(/\d+/g).slice(0, 3).every((n) => n < 60)), `${sel} is dark`);
     for (const c of await p.locator('.daw-transport :is(button, input, select, a)').all()) if (await c.isVisible()) await reachable(p, c, `${width}px: ${await c.getAttribute('aria-label') ?? await c.innerText()}`);
     await axe(p, `Recording editor with the script open at ${width}`, out);
   }
