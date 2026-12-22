@@ -5,7 +5,7 @@ import { AccountMenu, AppMark, TopBar } from '../components/TopBar';
 import { tell } from '../lib/ask';
 import { OrgLogo } from '../components/OrgLook';
 import { PdfFile } from '../pdf/PdfFile';
-import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useState, useRef } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../lib/auth';
 import { auth } from '../lib/firebase';
@@ -29,6 +29,7 @@ import { isImageFile } from '../design/files';
 import { FileIcon, setFileFavicon } from '../components/FileIcon';
 import { PersonFace } from '../components/avatars';
 import { AnyFile } from '../components/AnyFile';
+import { NARROW, useMedia } from '../lib/useMedia';
 import '../lessons/lessonFileHeader.css';
 
 import { loadStart } from '../lib/fileStore';
@@ -56,6 +57,7 @@ export function DocPage() {
   const [menuSlot, setMenuSlot] = useState<HTMLSpanElement | null>(null);
   const [besideSlot, setBesideSlot] = useState<HTMLSpanElement | null>(null);
   const [lessonViewSlot, setLessonViewSlot] = useState<HTMLSpanElement | null>(null);
+  const narrow = useMedia(NARROW);
   const [setOpen, setSetOpen] = useState(false);
   const { user, profile } = useAuth();
   const shareToken = qs.get('share') ?? '';
@@ -79,6 +81,10 @@ export function DocPage() {
   const [sharing, setSharing] = useState(false);
   const [title, setTitle] = useState('');
   useEffect(() => setTitle(d?.title ?? qs.get('t') ?? ''), [d?.title, qs]);
+  // Leaving with the title half typed (the browser’s Back): it is saved, as leaving its box would.
+  const typed = useRef({ id: '', was: '', title: '' });
+  typed.current = { id: d?.id ?? '', was: d?.title ?? '', title: title.trim() };
+  useEffect(() => () => { const t = typed.current; if (t.id && t.title && t.title !== t.was) void renameDoc(t.id, t.title).catch(() => {}); }, []);
   // A lesson's shared document, opened in its own tab.
   const lesson = !!key;
   const kind = (lesson ? (qs.get('kind') === 'slides' ? 'slides' : 'doc') : d?.kind ?? 'doc') as DocKind;
@@ -130,7 +136,7 @@ export function DocPage() {
   const others = d ? Object.keys(d.members ?? {}).length : 0;
   const inDesigner = kind === 'design' || !!(d && isImageFile(d));
   // The top-left is the app this file belongs to, as on every screen.
-  const home = inDesigner ? { k: 'design', to: '/design', name: 'Designer' } : kind === 'doc' ? { k: 'collab', to: '/collab', name: 'Collab' } : kind === 'pdf' ? { k: 'pdf', to: '/pdf', name: 'PDF' } : { k: 'files', to: '/my-files?s=docs', name: 'My Files' };
+  const home = inDesigner ? { k: 'design', to: '/design', name: 'Design' } : kind === 'doc' ? { k: 'collab', to: '/collab', name: 'Collab' } : kind === 'pdf' ? { k: 'pdf', to: '/pdf', name: 'PDF' } : kind === 'pd' ? { k: 'files', to: '/reading', name: 'Reading Journal' } : { k: 'files', to: '/my-files', name: 'My Files' };
   const props = { docKey, title, modes, teacher, me: { uid, name }, classId, mediaSpace: lesson ? classId : 'doc:' + d!.id, display: 'inline' as const, canDownload: true };
   // After the path, for anyone but the owner: whose file it is and what they can do with it.
   const note = lesson ? `${qs.get('cn') ? qs.get('cn') + ' · ' : ''}Shared with the class` : !teacher && d ? <span className="dp-sub">{`${d.ownerName}’s ${KIND_LABEL[kind].toLowerCase()} · ${ROLES.find((r) => r.k === role)?.label.toLowerCase()}`}</span> : undefined;
@@ -158,7 +164,7 @@ export function DocPage() {
       ) : (
       <header className="dp-bar">
         {/* The top left, built as in every bar: the app's icon goes up one step, the path is above the title. */}
-        <AppMark file app={home.k} path={[{ label: home.name, to: home.to }]} note={note} menus={kind === 'doc' ? <span ref={setMenuSlot} className="suite-slot" /> : undefined} title={canRename ? (
+        <AppMark file app={home.k} path={[{ label: home.name, to: home.to }]} note={note} menus={kind === 'doc' ? <span ref={setMenuSlot} className="suite-slot" /> : undefined} beside={kind === 'doc' && narrow ? <span ref={setBesideSlot} className="suite-slot" /> : undefined} title={canRename ? (
             <input className="dp-title" size={Math.max(6, title.length + 2)} value={title} onChange={(e) => setTitle(e.target.value)} onBlur={() => title.trim() !== d!.title && void renameDoc(d!.id, title)} onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()} aria-label="Title" />
           ) : (
             <span className="dp-title ro">{title || KIND_LABEL[kind]}</span>
@@ -180,7 +186,7 @@ export function DocPage() {
       </header>
       )}
       <CiteStyleContext.Provider value={cite}>
-        <main className="dp-main">{kind === 'game' && d ? <div className="dp-msg">Standalone Games have moved into lessons. This saved game is still in My Files and can be added to a lesson task.</div> : kind === 'flash' && d ? <FlashSet d={d} canEdit={role === 'edit'} /> : kind === 'pd' && d ? <PdReading d={d} canEdit={role === 'edit'} /> : kind === 'lesson' && d ? <LessonFile d={d} canEdit={role === 'edit'} headerSlot={lessonSlot} viewSlot={lessonViewSlot} menuSlot={menuSlot} besideSlot={besideSlot} /> : kind === 'pdf' && d ? <PdfFile d={d} canEdit={role === 'edit'} canComment={role === 'edit' || role === 'comment' || role === 'suggest'} me={{ uid, name }} /> : kind === ('slides' as string) || kind === ('storyboard' as string) ? <div className="dp-msg">{kind === ('slides' as string) ? 'Slides are' : 'Storyboards are'} no longer part of ELT Suite.</div> : kind === 'file' && d && !isImageFile(d) ? <AnyFile d={d} /> : d && (kind === 'design' || isImageFile(d)) ? <Suspense fallback={<div className="dp-msg">One moment…</div>}><DesignFile d={d} canEdit={role === 'edit'} canComment={role === 'edit' || role === 'comment' || role === 'suggest'} toolSlot={kind === 'design' && role === 'edit' ? slot : undefined} /></Suspense> : <CollabDoc {...props} template={start ?? null} page heading={heading} onCitationStyle={d ? ()=>setSetOpen(true) : undefined} toolSlot={slot} menuSlot={menuSlot} />}</main>
+        <main className="dp-main">{kind === 'game' && d ? <div className="dp-msg">Standalone Games have moved into lessons. This saved game is still in My Files and can be added to a lesson task.</div> : kind === 'flash' && d ? <FlashSet d={d} canEdit={role === 'edit'} /> : kind === 'pd' && d ? <PdReading d={d} canEdit={role === 'edit'} /> : kind === 'lesson' && d ? <LessonFile d={d} canEdit={role === 'edit'} headerSlot={lessonSlot} viewSlot={lessonViewSlot} menuSlot={menuSlot} besideSlot={besideSlot} /> : kind === 'pdf' && d ? <PdfFile d={d} canEdit={role === 'edit'} canComment={role === 'edit' || role === 'comment' || role === 'suggest'} me={{ uid, name }} /> : kind === ('slides' as string) || kind === ('storyboard' as string) ? <div className="dp-msg">{kind === ('slides' as string) ? 'Slides are' : 'Storyboards are'} no longer part of ELT Suite.</div> : kind === 'file' && d && !isImageFile(d) ? <AnyFile d={d} /> : d && (kind === 'design' || isImageFile(d)) ? <Suspense fallback={<div className="dp-msg">One moment…</div>}><DesignFile d={d} canEdit={role === 'edit'} canComment={role === 'edit' || role === 'comment' || role === 'suggest'} toolSlot={kind === 'design' && role === 'edit' ? slot : undefined} /></Suspense> : <CollabDoc {...props} template={start ?? null} page heading={heading} onCitationStyle={d ? ()=>setSetOpen(true) : undefined} besideSlot={besideSlot} toolSlot={slot} menuSlot={menuSlot} />}</main>
       </CiteStyleContext.Provider>
 
       {setOpen && kind==='doc' && d && <div className="scrim" onClick={()=>setSetOpen(false)} onKeyDown={e=>{if(e.key==='Escape')setSetOpen(false);}}><div className="dialog" role="dialog" aria-modal="true" aria-label="Citation style" onClick={e=>e.stopPropagation()}><h2>Citation style</h2><label className="field"><span>Citation style</span><Select label="Citation style" value={cite} disabled={role!=='edit'} search options={CITE_STYLES.map(c=>({v:c.k,label:c.label,hint:c.about}))} onChange={v=>void updateDoc(fsDoc(db,'sharedDocs',d.id),{citeStyle:v}).catch(e=>void tell(e.message))}/></label><p className="hint">Citations, the reference list and Word and PDF downloads follow this style.{role!=='edit'?' Only people who can edit can change it.':''}</p><button type="button" className="btn" onClick={()=>setSetOpen(false)}>Done</button></div></div>}

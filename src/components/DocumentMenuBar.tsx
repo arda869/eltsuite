@@ -4,6 +4,7 @@ import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { useDismiss } from '../lib/useDismiss';
 import { useMenuKeys } from './menuKeys';
 import { MenuSearch } from './MenuSearch';
+import { openMenuAt, type MenuItem } from './ContextMenu';
 import { openShortcuts, setMenuShortcuts } from './Shortcuts';
 import { command } from '../lib/editorCommands';
 import { isMac, keyLabel, composing } from '../lib/keys';
@@ -48,7 +49,7 @@ export function comboMatches(e: KeyboardEvent, combo: string): boolean {
 // Rows that come and go can leave a separator at an end or two together: one line, only between rows.
 const tidy = (items: DocumentMenuItem[]) => items.filter((i, n, all) => i !== 'sep' || (n > 0 && n < all.length - 1 && all[n - 1] !== 'sep' && all.slice(n + 1).some((x) => x !== 'sep')));
 const withHints = (items: DocumentMenuItem[]): DocumentMenuItem[] => tidy(items).map((i) => (i === 'sep' ? i : isSubmenu(i) ? { ...i, items: withHints(i.items) } : i.shortcut && !i.hint ? { ...i, hint: keyLabel(i.shortcut) } : i));
-export function DocumentMenuBar({ menus: raw, help = [], editor, className = '', label = 'Document menus' }: { menus: { label: string; items: DocumentMenuItem[] }[]; help?: DocumentMenuItem[]; editor?: Editor | null; className?: string; label?: string }) {
+export function DocumentMenuBar({ menus: raw, help = [], editor, className = '', label = 'Document menus', oneButton = false }: { oneButton?: boolean; menus: { label: string; items: DocumentMenuItem[] }[]; help?: DocumentMenuItem[]; editor?: Editor | null; className?: string; label?: string }) {
   // Help, as in Google Docs: search every command by name (Alt+/), and the keyboard shortcuts (Ctrl+/),
   // which list these menus' shortcuts first, the same entries as here.
   const [search, setSearch] = useState(false);
@@ -128,6 +129,24 @@ export function DocumentMenuBar({ menus: raw, help = [], editor, className = '',
   // While a menu is open, the text it will act on stays highlighted.
   const open = active !== null;
   useEffect(() => (open && editor ? holdSelection(editor) : undefined), [open, editor]);
+  // On a phone: one Menu button. Each menu opens in the action sheet, a level at a time, with the way back.
+  if (oneButton) {
+    const show = (el: HTMLElement, items: DocumentMenuItem[], back?: { label: string; go: () => void }) => openMenuAt(el, [
+      ...(back ? [{ label: back.label, icon: 'back', onClick: back.go } as MenuItem, 'sep' as const] : []),
+      ...items.map((item): MenuItem => item === 'sep' ? 'sep' : isSubmenu(item)
+        ? { label: item.label, drawn: <ItemIcon item={item} />, disabled: item.disabled, onClick: () => show(el, tidy(item.items), { label: 'Back', go: () => show(el, items, back) }) }
+        : { label: item.label, drawn: <ItemIcon item={item} />, checked: item.checked, danger: item.danger, disabled: item.disabled, onClick: item.run }),
+    ]);
+    const all = (el: HTMLElement) => openMenuAt(el, menus.map((m): MenuItem => ({ label: m.label, onClick: () => show(el, m.items, { label: 'All menus', go: () => all(el) }) })));
+    return <div className={'document-menubar is-one' + (className ? ' ' + className : '')} ref={root}>
+      <button type="button" className="btn document-menu-one" aria-haspopup="menu" onMouseDown={(e) => e.preventDefault()} onClick={(e) => {
+        // The keyboard on the screen would cover the sheet. The place in the text is kept.
+        editor?.commands.blur();
+        all(e.currentTarget);
+      }}><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M5 12h.01M12 12h.01M19 12h.01" strokeWidth="3.2" /></svg> Menu</button>
+      {search && <MenuSearch menus={menus} onClose={() => setSearch(false)} />}
+    </div>;
+  }
   const next = (i: number) => (i + menus.length) % menus.length;
   return <div className={'document-menubar' + (className ? ' ' + className : '')} style={headerHeight === null ? undefined : { top: headerHeight }} role="menubar" aria-label={label} ref={root} onKeyDown={(e) => {
     if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {

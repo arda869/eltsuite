@@ -77,6 +77,8 @@ import { ShowMarks, marksKey } from './marks';
 import { TaskRenderer } from '../components/TaskRenderer';
 import { FontStyle, PageTools, Paper, useLayout } from './pages';
 import { DocNav, DocTabStrip } from './DocNav';
+import { NARROW, useMedia, usePhone } from '../lib/useMedia';
+import './narrow.css';
 import { savedPageDefault } from './PageSetup';
 import { stylesCss } from './documentLayout';
 import { textColor } from '../editor/TextColor';
@@ -161,6 +163,7 @@ export type CollabProps = {
   heading?: ReactNode; // the page title, at the top of the canvas
   onCitationStyle?: () => void;
   toolSlot?: HTMLElement | null; // on its own page: the tools go up into the page's top bar
+  besideSlot?: HTMLElement | null; // on a narrow screen: whether it is saved, beside the title
   menuSlot?: HTMLElement | null; // on its own page: the menus go up under the title in the top bar
 };
 
@@ -184,13 +187,13 @@ function contributions(doc: Y.Doc, pud: Y.PermanentUserData): Map<string, number
   return out;
 }
 
-export function CollabDoc({ docKey, title, template, modes, teacher, me, classId, mediaSpace, display = 'inline', canDownload, head, page, heading, onCitationStyle, toolSlot, menuSlot }: CollabProps) {
+export function CollabDoc({ docKey, title, template, modes, teacher, me, classId, mediaSpace, display = 'inline', canDownload, head, page, heading, onCitationStyle, toolSlot, menuSlot, besideSlot }: CollabProps) {
   const session = useCollabSession(docKey, me.uid, !!teacher || modes.includes('edit') || modes.includes('suggest'));
   if (!session) return <div className="cd cd-wait" />;
-  return <CollabInner {...{ docKey, title, template, modes, teacher, me, classId, mediaSpace, display, canDownload, head, page, heading, onCitationStyle, toolSlot, menuSlot }} session={session} />;
+  return <CollabInner {...{ docKey, title, template, modes, teacher, me, classId, mediaSpace, display, canDownload, head, page, heading, onCitationStyle, toolSlot, menuSlot, besideSlot }} session={session} />;
 }
 
-function CollabInner({ docKey, title, template, modes, teacher, me, classId, mediaSpace, display = 'inline', canDownload, head, page, heading, onCitationStyle, toolSlot, menuSlot, session }: CollabProps & { session: CollabSession }) {
+function CollabInner({ docKey, title, template, modes, teacher, me, classId, mediaSpace, display = 'inline', canDownload, head, page, heading, onCitationStyle, toolSlot, menuSlot, besideSlot, session }: CollabProps & { session: CollabSession }) {
   const saveStatus = useCollabSaveStatus(session.provider);
   const author: Author = { by: me.uid, name: me.name || 'Someone', color: colorOf(me.uid) };
   const allowed = modeChoices(modes, teacher);
@@ -268,7 +271,17 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
   const setShowRuler = (v: boolean) => { setShowRulerState(v); try { localStorage.setItem('cd.ruler', v ? '1' : '0'); } catch { /* fine */ } };
   const [navCollapsed, setNavCollapsedState] = useState(() => { try { return localStorage.getItem('cd.navCollapsed') === '1' || window.innerWidth < 1100; } catch { return false; } });
   const setNavCollapsed = (v: boolean) => { setNavCollapsedState(v); try { localStorage.setItem('cd.navCollapsed', v ? '1' : ''); } catch { /* fine */ } };
-  const paged = !!page && layout.paged;
+  // On a phone the words fill the screen and flow, whatever the page setup, which printing and downloads keep.
+  const phone = usePhone(), narrow = useMedia(NARROW);
+  const paged = !!page && layout.paged && !phone;
+  // On narrow screens the tabs and outline are a panel over the page, opened from the bar and closed after a choice.
+  const [navOver, setNavOver] = useState(false);
+  useEffect(() => {
+    if (!navOver) return;
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.preventDefault(); setNavOver(false); } };
+    document.addEventListener('keydown', esc);
+    return () => document.removeEventListener('keydown', esc);
+  }, [navOver]);
   useEffect(() => {
     const f = (e: Event) => setPicFor((e as CustomEvent<Editor>).detail);
     window.addEventListener(PIC_EVENT, f);
@@ -612,6 +625,8 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
   };
   const goTo = (from: number, to: number) => {
     editor.chain().focus().setTextSelection({ from, to }).scrollIntoView().run();
+    // The sheet of comments covers the lower part of a narrow screen: the words go above it.
+    if (narrow && page) requestAnimationFrame(() => window.scrollBy({ top: editor.view.coordsAtPos(from).top - 200 }));
   };
   const B = (label: ReactNode, on: boolean, run: () => void, tip: string, disabled = false) => (
     <button type="button" className={'ne-btn' + (on ? ' on' : '')} data-tip={tip} aria-label={tip} aria-pressed={on} disabled={disabled} onMouseDown={(e) => e.preventDefault()} onClick={run}>
@@ -715,12 +730,17 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
     </OverflowToolbar>
   );
   // The menus go into the top bar, under the document's name, as in Google Docs.
+  const savedNote = besideSlot && narrow ? createPortal(<span className={'save-state cd-saved ' + saveStatus} role="status">{saveStatus === 'saved' ? 'Saved' : saveStatus === 'error' ? 'Not saved' : 'Saving…'}</span>, besideSlot) : null;
   const inBar = (menus: ReactNode) => (menuSlot ? createPortal(menus, menuSlot) : menus);
   const pageTools0 = page && toolSlot
     ? createPortal(
         <>
           <PeopleHere people={people} me={me.uid} label="In the document now" />
-
+          {narrow && (
+            <button type="button" className={'dp-ib cd-navbtn' + (navOver ? ' on' : '')} onClick={() => setNavOver(!navOver)} aria-expanded={navOver} aria-label="Tabs and outline" data-tip="Tabs and outline">
+              <SV d="M4 6h16M4 12h11M4 18h13" size={17} />
+            </button>
+          )}
           <button type="button" className={'dp-ib cd-cmt' + (showSide ? ' on' : '')} onClick={() => setSide(showSide ? 'none' : 'notes')} aria-label="Comments and suggestions" data-tip="Comments and suggestions">
             <UiIcon name="discuss" size={17} />
             {sugg.length + open.length > 0 && <b>{sugg.length + open.length}</b>}
@@ -733,6 +753,7 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
   const pageTools = (
     <>
       {pageTools0}
+      {savedNote}
       {personAt && <PersonCard p={personAt.p} r={personAt.r} me={me.uid} onClose={() => setPersonAt(null)} />}
       {picFor && <PictureDialog editor={picFor} classId="" onClose={() => setPicFor(null)} />}
       {pdfError && <p role="alert">{pdfError}</p>}
@@ -836,7 +857,7 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
             { label: 'Black', checked: paperAppearance === 'black', run: () => choosePaper('black') },
           ] },
           'sep',
-          { label: 'Show tabs and outline', checked: !navCollapsed, run: () => setNavCollapsed(!navCollapsed) },
+          { label: 'Show tabs and outline', checked: narrow ? navOver : !navCollapsed, run: () => (narrow ? setNavOver(!navOver) : setNavCollapsed(!navCollapsed)) },
           { label: 'Show ruler', checked: showRuler, disabled: !layout.paged, run: () => setShowRuler(!showRuler) },
           { label: 'Show paragraph marks', checked: !!marksKey.getState(editor.state), run: () => editor.view.dispatch(editor.state.tr.setMeta(marksKey, !marksKey.getState(editor.state))) },
           { label: 'Show comments and suggestions', checked: showSide, run: () => setSide(showSide ? 'none' : 'notes') },
@@ -958,7 +979,7 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
         { label: 'Window', items: [
           { label: 'New window', icon: 'newWindow', keys: ['open again', 'side by side', 'second window'], run: () => { window.open(location.href, '_blank', 'noopener'); } },
         ] },
-      ]} help={['sep', command('help', () => window.dispatchEvent(new Event('elt-open-help')))]} />)}
+      ]} oneButton={phone} help={['sep', command('help', () => window.dispatchEvent(new Event('elt-open-help')))]} />)}
       {layout.styles && <style>{stylesCss(layout.styles, `[data-doc-styles="${docKey.replace(/[^\w-]/g, '')}"] .ProseMirror`, (c) => textColor(c) ?? c, true)}</style>}
       {charsOpen && <SpecialChars onPick={(c) => { editor.chain().focus().insertContent(c).run(); }} onClose={() => setCharsOpen(false)} />}
       {copyToast && <Toast message={copyToast} onDismiss={() => setCopyToast('')} />}
@@ -1079,8 +1100,9 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
         </div>
       )}
       {saveStatus !== 'saved' && <div className={'cd-save-status ' + saveStatus} role="status">{saveStatus === 'error' ? <>Changes are still on this device. <button type="button" className="btn small-btn" onClick={() => session.provider.retrySave()}>Retry save</button></> : 'Saving changes…'}</div>}
-      <div className={'cd-main' + (page && !showSide ? ' no-side' : '') + (page ? ' has-nav' + (navCollapsed ? ' nav-collapsed' : '') : '')}>
-        {page && <DocNav doc={session.doc} tabs={tabs} current={tabId} onTab={openTab} heads={heads} onHeading={(i) => goHeading(heads[i], i)} bookmarks={bookmarksOf(editor.state.doc)} onBookmark={goBookmark} canEdit={eff === 'edit' && !locked} collapsed={navCollapsed} onCollapse={setNavCollapsed} />}
+      <div className={'cd-main' + (page && !showSide ? ' no-side' : '') + (page ? ' has-nav' + (navCollapsed || narrow ? ' nav-collapsed' : '') : '')}>
+        {narrow && navOver && <div className="cd-scrim" onClick={() => setNavOver(false)} />}
+        {page && (!narrow || navOver) && <DocNav doc={session.doc} tabs={tabs} current={tabId} onTab={(id) => (openTab(id), setNavOver(false))} heads={heads} onHeading={(i) => (goHeading(heads[i], i), setNavOver(false))} bookmarks={bookmarksOf(editor.state.doc)} onBookmark={(id) => (goBookmark(id), setNavOver(false))} canEdit={eff === 'edit' && !locked} collapsed={!narrow && navCollapsed} onCollapse={(v) => (narrow ? setNavOver(!v) : setNavCollapsed(v))} />}
         <div className={'cd-page' + (paged ? ' pg-on' : '')} onMouseDown={writing && !viewing && !sourceOpen ? (e) => clickOnPage(editor, e) : undefined}>
           {!page && <DocTabStrip tabs={tabs} current={tabId} onTab={openTab} />}
           {!page && heads.length > 0 && (
@@ -1164,6 +1186,7 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
         {canComment && <MarginComment editor={editor} onComment={startComment} />}
         {(activeComment || hoverComment) && <style>{[activeComment, hoverComment].filter(Boolean).map((id) => `.cm-mark[data-comment="${String(id).replace(/[^\w-]/g, '')}"]`).join(',')}{'{ background: color-mix(in srgb, #f2b84b 52%, transparent) !important; box-shadow: 0 2px 0 #e2a32e; }'}</style>}
         {(!page || showSide) && <aside className={'cd-side' + (side === 'none' && !sugg.length && !open.length ? ' empty' : '')}>
+          {page && narrow && <button type="button" className="win-btn cd-side-x" aria-label="Close comments and suggestions" onClick={() => (setSide('none'), setDraft(null))}><UiIcon name="close" size={17} /></button>}
           <span className="seg small-seg cd-tabs">
             <button type="button" className={side !== 'people' ? 'on' : ''} onClick={() => setSide('notes')}>
               Suggestions {sugg.length ? `(${sugg.length})` : ''} · Comments {open.length ? `(${open.length})` : ''}
