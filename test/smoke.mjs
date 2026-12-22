@@ -7372,6 +7372,22 @@ const J = {
     await out.close();
     return s;
   },
+  'A class with nothing in it: make a lesson without a topic, and it opens': async (b) => {
+    const s = await session(b);
+    const { p } = s;
+    const { classId } = s.demo;
+    await p.evaluate(async (c) => {
+      const { collection, getDocs, deleteDoc } = await import('/test/mock/firestore.ts');
+      for (const kind of ['items', 'topics']) for (const d of (await getDocs(collection({}, 'classes', c, kind))).docs) await deleteDoc(d.ref);
+    }, classId);
+    await p.goto(`${BASE}/class/${classId}`);
+    await p.locator('.empty').getByRole('button', { name: 'Make a lesson', exact: true }).click();
+    await p.getByRole('textbox', { name: 'Title', exact: true }).fill('My first lesson');
+    await p.keyboard.press('Enter');
+    await p.waitForURL(/\/class\/[^/]+\/lesson\/[^/]+/);
+    await p.getByRole('textbox', { name: 'Task title', exact: true }).waitFor();
+    return s;
+  },
   'An invitation that is gone': async (b) => {
     const s = await session(b);
     await s.p.goto(`${BASE}/invite/nothing-here`);

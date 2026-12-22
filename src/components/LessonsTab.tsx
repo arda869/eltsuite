@@ -8,7 +8,7 @@ import { DEFAULT_USE, type Deck, type DeckUse } from '../flash/deck';
 import { ask, tell } from '../lib/ask';
 import { ShareDialog } from './ShareDialog';
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { CopyDialog } from './CopyDialog';
 import { RecapDialog } from './Recap';
 import { copyLesson } from '../lib/copy';
@@ -106,7 +106,7 @@ const KINDS: { type: Item['type']; label: string; about: string }[] = [
 
 // "+ Add": choose what to add, give it a title (and a due date for homework and exams).
 type AddExtra = Partial<Pick<Item, 'deck' | 'deckUse'>>;
-function AddItem({ onAdd }: { onAdd: (title: string, type: Item['type'], due: number | null, extra?: AddExtra) => Promise<void> }) {
+function AddItem({ onAdd, first }: { /** The class has nothing in it yet: the main button on the page. */ first?: boolean; onAdd: (title: string, type: Item['type'], due: number | null, extra?: AddExtra) => Promise<void> }) {
   const [open, setOpen] = useState(false);
   const [type, setType] = useState<Item['type']>('lesson');
   const [title, setTitle] = useState('');
@@ -137,6 +137,7 @@ function AddItem({ onAdd }: { onAdd: (title: string, type: Item['type'], due: nu
   }
   if (!open)
     return (
+      first ? <button type="button" className="btn primary" onClick={() => setOpen(true)}>Make a lesson</button> :
       <button type="button" className="btn link small add-link" onClick={() => setOpen(true)}>
         + Add lesson, homework, exam, practice or flashcards
       </button>
@@ -469,6 +470,12 @@ export function LessonsTab({ c, topics, items, learners, onTab, onResults }: { c
   const byTopic = (id: string | null) => items.filter((i) => (i.topicId ?? null) === id).sort((a, b) => a.order - b.order);
   const unsorted = items.filter((i) => !i.topicId || !topics.some((t) => t.id === i.topicId)).sort((a, b) => a.order - b.order);
   const nextOrder = (list: { order: number }[]) => (list.length ? Math.max(...list.map((x) => x.order)) + 1 : 0);
+  // A new lesson opens straight away, ready to write; the rest stay in the list, where their settings are.
+  const navigate = useNavigate();
+  const add = (topicId: string | null, list: Item[]) => async (title: string, type: Item['type'], due: number | null, extra?: AddExtra) => {
+    const id = await addItem(c.id, topicId, title, nextOrder(list), type, due, extra);
+    if (type === 'lesson') navigate(`/class/${c.id}/lesson/${id}`);
+  };
   // Learners' answers and who is here now, for each row and the side panel.
   const { user } = useAuth();
   const answers = useClassAnswers(c.id);
@@ -493,8 +500,9 @@ export function LessonsTab({ c, topics, items, learners, onTab, onResults }: { c
       {/* Lessons move between teachers by sharing in the app, so there is no text import or export. */}
       {sortedTopics.length === 0 && unsorted.length === 0 && (
         <div className="empty">
-          <h2>Start with a topic</h2>
-          <p>Topics group your lessons, for example “Unit 4 · Present perfect”. Add a topic, then add lessons inside it.</p>
+          <h2>No lessons yet</h2>
+          <p>Make your first lesson and it opens, ready to write in. You can group lessons into topics now or later, for example “Unit 4 · Present perfect”.</p>
+          <AddItem first onAdd={add(null, unsorted)} />
         </div>
       )}
 
@@ -543,7 +551,7 @@ export function LessonsTab({ c, topics, items, learners, onTab, onResults }: { c
               ))}
             </ul>
             <div className="indent">
-              <AddItem onAdd={async (title, type, due, extra) => void (await addItem(c.id, t.id, title, nextOrder(list), type, due, extra))} />
+              <AddItem onAdd={add(t.id, list)} />
             </div>
           </section>
         );
@@ -560,7 +568,7 @@ export function LessonsTab({ c, topics, items, learners, onTab, onResults }: { c
             ))}
           </ul>
           <div className="indent">
-            <AddItem onAdd={async (title, type, due, extra) => void (await addItem(c.id, null, title, nextOrder(unsorted), type, due, extra))} />
+            <AddItem onAdd={add(null, unsorted)} />
           </div>
         </section>
       )}
