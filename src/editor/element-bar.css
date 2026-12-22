@@ -62,7 +62,7 @@
 .el-panel .error { font-size: 12px; }
 
 /* Short content is typed where learners see it: answers in the gap, IPA between its slashes. */
-.gap-chip.is-editing, .drop-chip.is-editing { padding: 0 2px; background: var(--paper-soft, var(--surface)); border-bottom: 1.5px solid var(--accent); }
+.gap-chip.is-editing, .drop-chip.is-editing { padding: 0 2px 1px; background: var(--paper-soft, var(--surface)); border-bottom: 1.5px solid var(--accent); }
 .gap-in { box-sizing: content-box; height: 1.25em; min-height: 0; vertical-align: baseline; min-width: 4ch; max-width: 40ch; padding: 0 2px; border: 0; background: transparent; font: inherit; line-height: 1.25; color: var(--right, var(--ink)); text-align: center; outline: none; }
 .ipa-chip.is-editing { display: inline-flex; align-items: center; background: var(--surface); }
 .ipa-chip.is-editing .ipa-input { display: inline-flex; border-bottom: 1.5px solid var(--accent); padding-bottom: 0; }

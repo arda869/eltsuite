@@ -1641,6 +1641,20 @@ const J = {
     await host.locator('.ig-num, .cv-n').first().waitFor();
     const letters = await host.locator('.ig-num, .cv-n').allInnerTexts();
     if (letters.slice(0, 2).join('') !== 'AB') throw Error(`The two cards should be lettered A and B: ${JSON.stringify(letters)}`);
+    // Card A starts as a filled example (src/communicative/examples.ts); empty it, so its grey example text shows too.
+    await s.p.evaluate(() => {
+      const e = document.querySelector('.frame-body .ProseMirror').editor;
+      e.commands.command(({ tr, state }) => {
+        state.doc.descendants((n, pos) => {
+          if (n.type.name !== 'communicativeActivity') return true;
+          const card = n.child(0), blank = state.schema.nodes.pickCard.create({ id: card.attrs.id }, state.schema.nodes.paragraph.create());
+          tr.replaceWith(pos + 1, pos + 1 + card.nodeSize, blank);
+          return false;
+        });
+        return true;
+      });
+    });
+    await s.p.waitForTimeout(300);
     // The grey example text fits its cell, and rows A and B show it alike.
     const examples = await host.locator('.ig-row:not(.ig-head)').evaluateAll(rows => rows.slice(0, 2).map(row => [...row.querySelectorAll('p.is-editor-empty, input[placeholder]')].map(el => { const text = el.getAttribute('data-placeholder') ?? el.getAttribute('placeholder') ?? ''; const probe = document.createElement('span'); probe.style.cssText = 'position:absolute;visibility:hidden;white-space:nowrap;font:' + getComputedStyle(el, el.tagName === 'P' ? '::before' : '::placeholder').font; probe.textContent = text; document.body.append(probe); const fits = probe.offsetWidth <= el.clientWidth + 1; probe.remove(); return { text, fits }; })));
     if (examples.length < 2 || JSON.stringify(examples[0].map(e => e.text)) !== JSON.stringify(examples[1].map(e => e.text)) || !examples[0].some(e => e.text)) throw Error(`Rows A and B should show the same example text: ${JSON.stringify(examples)}`);
