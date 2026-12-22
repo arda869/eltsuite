@@ -7,9 +7,10 @@ import { FROM_EDITS, liveEdits } from '../edit/records';
 import { listWords, type PdfRef } from '../edit/client';
 import type { PageWords, PdfEdit } from '../edit/types';
 import type { Header } from './header';
+import type { Ab } from './abPlan';
 
 // What the teacher tools remember with the PDF, shared live and part of Undo.
-export type Setup = { header?: Header; sameLength?: boolean };
+export type Setup = { header?: Header; sameLength?: boolean; ab?: Ab };
 export const setupMap = (d: Y.Doc) => d.getMap<Setup[keyof Setup]>('pdfSetup');
 export function useSetup(session: CollabSession, editor: Editor | null, canEdit: boolean) {
   const [setup, setSetup] = useState<Setup>({});

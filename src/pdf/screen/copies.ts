@@ -1,7 +1,8 @@
 import type { Editor } from '@tiptap/core';
 import type { OcrPage } from '../ocr';
 import type { PageSize } from '../pdfData';
-import { annotatedPdf } from '../pdfExport';
+import { tell } from '../../lib/ask';
+import { annotatedPdf, printPdf } from '../pdfExport';
 import { editedFile, finishPdf, withAnswersIn, type PdfRef } from '../edit/client';
 import type { PdfEdit, Stamp } from '../edit/types';
 import { headerStamps, topLine, type Header } from './header';
@@ -11,6 +12,7 @@ import { edgesOf } from './edges';
 // The learner's is a new file holding only the pages chosen: gaps are empty because the words were cut
 // from the page, boxes marked as the answer key are left out, and nothing else of the first file is in it.
 export type CopyOf = { file: PdfRef; editor: Editor; edits: PdfEdit[]; pages: PageSize[]; ocr: Record<number, OcrPage>; header?: Header };
+export const printMade = (bytes: () => Uint8Array | Promise<Uint8Array>) => void (async () => printPdf(await bytes()))().catch((e) => { console.error('print', e); void tell(e instanceof Error && /pop-ups/.test(e.message) ? e.message : 'We couldn’t get it ready to print. Try again. Your PDF is safe.'); });
 export async function learnersCopy({ file, editor, edits, pages, ocr, header }: CopyOf, keep: number[]): Promise<Uint8Array> {
   const bytes = await annotatedPdf(await editedFile(file, edits), editor, { answers: false, ocr });
   return finishPdf(bytes, keep, headerStamps(header, pages, keep, await edgesOf(file, pages, edits)));

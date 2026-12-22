@@ -37,7 +37,7 @@ export function exerciseContent(ex: Exercise): JSONContent[] {
   });
 }
 
-export function RegionPicker({ pages, active, onPick, exercises = [], onExercise }: { pages: PageSize[]; active: boolean; onPick: (r: Region) => void; exercises?: Exercise[]; onExercise?: (e: Exercise) => void }) {
+export function RegionPicker({ pages, active, onPick, exercises = [], onExercise, what = 'Make a task from', catchLabel = 'Drag round the part of the page for the task' }: { what?: string; catchLabel?: string; pages: PageSize[]; active: boolean; onPick: (r: Region) => void; exercises?: Exercise[]; onExercise?: (e: Exercise) => void }) {
   const [stack, setStack] = useState<HTMLElement | null>(null);
   const [box, setBox] = useState<{ l: number; t: number; w: number; h: number } | null>(null);
   useEffect(() => { setStack(document.querySelector<HTMLElement>('.pdff .pdf-stack')); }, [active, pages.length]);
@@ -66,8 +66,8 @@ export function RegionPicker({ pages, active, onPick, exercises = [], onExercise
   };
   return createPortal(
     <span className="rtt-layer" contentEditable={false} suppressContentEditableWarning onMouseDown={(e) => e.stopPropagation()}>
-      <div className="rtt-catch" onPointerDown={down} aria-label="Drag round the part of the page for the task" />
-      {!box && exercises.map((ex) => { const at = toStack(pages, ex.page, ex.view.x, ex.view.y); return <button key={ex.key} type="button" className="rtt-ex" style={{ left: `${at.left}%`, top: `${at.top}%`, width: `${ex.view.w * at.pageW}%`, height: `${ex.view.h * at.pageH}%` }} aria-label={`Make a task from ${ex.name}${ex.title ? `: ${ex.title}` : ''}`} onPointerDown={(e) => { const x = e.clientX, y = e.clientY, host = e.currentTarget.parentElement!.querySelector('.rtt-catch') as HTMLElement; const mv = (ev: PointerEvent) => { if (Math.hypot(ev.clientX - x, ev.clientY - y) > 8) { stop(); host.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, clientX: x, clientY: y, button: 0, pointerId: ev.pointerId })); } }, stop = () => { window.removeEventListener('pointermove', mv); window.removeEventListener('pointerup', stop); }; window.addEventListener('pointermove', mv); window.addEventListener('pointerup', stop); }} onClick={() => onExercise?.(ex)}><span>{ex.name}</span></button>; })}
+      <div className="rtt-catch" role="group" onPointerDown={down} aria-label={catchLabel} />
+      {!box && exercises.map((ex) => { const at = toStack(pages, ex.page, ex.view.x, ex.view.y); return <button key={ex.key} type="button" className="rtt-ex" style={{ left: `${at.left}%`, top: `${at.top}%`, width: `${ex.view.w * at.pageW}%`, height: `${ex.view.h * at.pageH}%` }} aria-label={`${what} ${ex.name}${ex.title ? `: ${ex.title}` : ''}`} onPointerDown={(e) => { const x = e.clientX, y = e.clientY, host = e.currentTarget.parentElement!.querySelector('.rtt-catch') as HTMLElement; const mv = (ev: PointerEvent) => { if (Math.hypot(ev.clientX - x, ev.clientY - y) > 8) { stop(); host.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, clientX: x, clientY: y, button: 0, pointerId: ev.pointerId })); } }, stop = () => { window.removeEventListener('pointermove', mv); window.removeEventListener('pointerup', stop); }; window.addEventListener('pointermove', mv); window.addEventListener('pointerup', stop); }} onClick={() => onExercise?.(ex)}><span>{ex.name}</span></button>; })}
       {box && <span className="rtt-box" style={{ left: `${box.l * 100}%`, top: `${box.t * 100}%`, width: `${box.w * 100}%`, height: `${box.h * 100}%` }} />}
     </span>,
     stack,

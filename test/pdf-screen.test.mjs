@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { bundle } from './pdf-edit-lib.mjs';
-const P = await bundle('src/pdf/pagePlan.ts'), X = await bundle('src/pdf/screen/exercises.ts'), H = await bundle('src/pdf/screen/header.ts');
+const P = await bundle('src/pdf/pagePlan.ts'), X = await bundle('src/pdf/screen/exercises.ts'), H = await bundle('src/pdf/screen/header.ts'), Ab = await bundle('src/pdf/screen/abPlan.ts');
 const order = (n, op) => P.plan(n, op).map((s) => ('old' in s ? s.old + 1 + (s.copy ? 'c' : '') : 'blank' in s ? '-' : `f${s.from + 1}`)).join(' ');
 
 test('pages: delete, move, copy, blank and pages from another file', () => {
@@ -25,6 +25,18 @@ test('header and footer: a part the page already has words for is left off, on t
   assert.deepEqual(words(H.headerStamps(h, pages, [1], edges)), ['0 Name', '0 B1 Evening', '0 Unit 6', '0 1'], 'the words belong to the page, wherever it is in the copy');
   const [a, b] = H.topLine('Teacher’s copy', pages, { 0: [{ x: 42, y: 20, w: 150, h: 10 }] }, []);
   assert.ok(a.x > 192 && b.x === 42, 'the teacher’s line finds a place of its own');
+});
+test('Learner A and B: each gets their own pages and never the other’s part, also after pages move', () => {
+  const titles = { 0: 'Holiday plans', 1: 'Learner A', 2: 'Student B: your card', 3: 'Learner A and Learner B' }, all = [0, 1, 2, 3], ab = { parts: [{ id: 'x', page: 0, who: 'a', x: 0.1, y: 0.2, w: 0.3, h: 0.1 }, { id: 'y', page: 0, who: 'b', x: 0.5, y: 0.2, w: 0.3, h: 0.1 }] };
+  const a = Ab.shareOf('a', ab, titles, all), b = Ab.shareOf('b', ab, titles, all);
+  assert.deepEqual([a.keep, a.hide[0].map((p) => p.id)], [[0, 1, 3], ['y']]); assert.deepEqual([b.keep, b.hide[0].map((p) => p.id)], [[0, 2, 3], ['x']]);
+  assert.deepEqual(Ab.shareOf('a', { parts: [], pages: { 1: 'b', 2: 'both' } }, titles, all).keep, [0, 2, 3], 'what the teacher chose goes before the title');
+  const step = P.stepOf(4, { kind: 'move', pages: [0], to: 4 }, 1), moved = Ab.moveAb({ ...ab, pages: { 1: 'b' } }, step, []);
+  assert.deepEqual([moved.parts.map((p) => p.page), moved.pages], [[3, 3], { 0: 'b' }]);
+  const turned = Ab.moveAb(ab, P.stepOf(4, { kind: 'rotate', pages: [0], dir: 1 }, 1), []).parts[0];
+  assert.deepEqual([turned.x, turned.y, turned.w, turned.h].map((v) => +v.toFixed(3)), [0.7, 0.1, 0.1, 0.3]);
+  assert.equal(Ab.moveAb(ab, P.stepOf(4, { kind: 'delete', pages: [0] }, 1), []).parts.length, 0);
+  assert.equal(new Set(Ab.moveAb(ab, P.stepOf(4, { kind: 'copy', pages: [0] }, 1), [{ from: 0, to: 1 }]).parts.map((p) => p.id)).size, 4, 'a copied page has marks of its own');
 });
 test('a comment finds its page through later changes, on its spot when the page turns, and says when the page went', () => {
   const trail = { 2: P.stepOf(4, { kind: 'move', pages: [0], to: 4 }, 1), 3: P.stepOf(4, { kind: 'rotate', pages: [3], dir: 1 }, 2), 4: P.stepOf(4, { kind: 'delete', pages: [0] }, 3) };

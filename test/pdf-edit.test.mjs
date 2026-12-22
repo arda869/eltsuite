@@ -253,3 +253,14 @@ test('pictures: moved, made smaller, deleted', async () => {
   assert.ok((await images(bytes)) > 0); assert.equal(await images(gone), 0, 'and its data leaves the file');
 });
 void assets; void engine;
+test('a copy of some pages holds nothing of the others, also when a link leads to one', async () => {
+  const d = await lib.PDFDocument.create(), f = await d.embedFont('Helvetica'), one = d.addPage([400, 400]), two = d.addPage([400, 400]);
+  one.drawText('For learners', { x: 40, y: 300, size: 14, font: f }); two.drawText('SECRETKEY', { x: 40, y: 300, size: 14, font: f });
+  const link = (more) => d.context.register(d.context.obj({ Type: 'Annot', Subtype: 'Link', Rect: [0, 0, 50, 50], ...more }));
+  one.node.set(lib.PDFName.of('Annots'), d.context.obj([link({ Dest: [two.ref, lib.PDFName.of('Fit')] }), link({ A: { S: 'GoTo', D: [two.ref, lib.PDFName.of('Fit')] } }), link({ P: two.ref, A: { S: 'URI', URI: lib.PDFString.of('https://example.com/web') } })]));
+  const copy = await engine.finish(lib, await d.save(), [0], [], assets), doc = await lib.PDFDocument.load(copy), all = [];
+  for (const [, o] of doc.context.enumerateIndirectObjects()) { all.push(o.toString()); if (o instanceof lib.PDFRawStream) all.push(Buffer.from(lib.decodePDFRawStream(o).decode()).toString('latin1')); }
+  const text = all.join('\n'), hex = Buffer.from('SECRETKEY').toString('hex');
+  assert.ok(!text.includes('SECRETKEY') && !text.toLowerCase().includes(hex), 'the other page isn’t in it');
+  assert.ok(text.includes('example.com/web'), 'a link to the web stays');
+});

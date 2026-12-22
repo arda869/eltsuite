@@ -899,7 +899,14 @@ export { rgbHex };
 export async function finish(lib: Lib, bytes: Uint8Array, keep: number[] | null, stamps: Stamp[], assets: Assets): Promise<Uint8Array> {
   let doc = await lib.PDFDocument.load(bytes, { ignoreEncryption: true, updateMetadata: false, parseSpeed: Infinity, throwOnInvalidObject: false });
   if (keep) {
-    const out = await lib.PDFDocument.create({ updateMetadata: false });
+    const out = await lib.PDFDocument.create({ updateMetadata: false }), N = lib.PDFName.of.bind(lib.PDFName);
+    // A link to another page would bring that page along with it. Links to the web stay.
+    for (const n of keep) {
+      const node = doc.getPage(n).node, all = node.lookup(N('Annots'));
+      if (!(all instanceof lib.PDFArray)) continue;
+      const stay = all.asArray().filter((a) => { const d = doc.context.lookup(a); if (!(d instanceof lib.PDFDict)) return false; ['P', 'Parent', 'Popup', 'IRT', 'StructParent'].forEach((k) => d.delete(N(k))); const act = d.lookup(N('A')); return !d.has(N('Dest')) && (!act || (act instanceof lib.PDFDict && act.lookup(N('S')) === N('URI') && !act.has(N('Next')))); });
+      node.set(N('Annots'), doc.context.obj(stay));
+    }
     (await out.copyPages(doc, keep)).forEach((p) => { ['StructParents', 'PieceInfo', 'Thumb', 'Metadata'].forEach((k) => p.node.delete(lib.PDFName.of(k))); out.addPage(p); });
     doc = out;
   }

@@ -202,6 +202,22 @@
 .arr-or .btn { justify-content: flex-start; height: 36px; }
 
 /* The two copies */
+/* Learner A and B: the parts on the page, and their list. */
+.ab-layer { position: absolute; inset: 0; z-index: 31; pointer-events: none; }
+.ab-mark { position: absolute; border: 2px solid #a6463a; border-radius: 6px; background: rgba(166, 70, 58, .1); }
+.ab-mark.ab-b { border: 2px dashed #17475f; background: rgba(23, 71, 95, .1); }
+.ab-mark > b { position: absolute; right: 4px; bottom: 100%; padding: 0 8px; border-radius: 6px 6px 0 0; background: #a6463a; color: #fff; font: 600 12px/20px var(--sans); white-space: nowrap; }
+.ab-mark.ab-b > b { background: #17475f; }
+.ab-mark.whole { border-radius: 0; }
+.ab-mark.whole > b { right: auto; left: -2px; bottom: auto; top: -2px; border-radius: 0 0 6px 0; }
+.ab-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.ab-list:empty { display: none; }
+.ab-list li { display: flex; align-items: center; }
+.ab-go { flex: 1; min-width: 0; min-height: 44px; display: flex; align-items: center; gap: 12px; padding: 0 8px; border: 0; border-radius: 8px; background: none; color: var(--ink); font: 14px var(--sans); text-align: left; cursor: pointer; }
+.ab-go:hover { background: var(--pds-tint); }
+.ab-go i { flex: none; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 8px; background: #a6463a; color: #fff; font: 700 14px var(--sans); }
+.ab-go i.ab-b { background: #17475f; }
+.ab-go small { display: block; color: var(--soft); font-size: 13px; }
 .cps { flex-direction: row; }
 .cps section { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .cps header { flex: none; padding: 12px 24px 8px; }

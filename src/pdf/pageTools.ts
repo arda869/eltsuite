@@ -9,6 +9,7 @@ import { newSharedDoc } from '../lib/sharedDocs';
 import { forgetPdf, loadOriginalPdf, loadPdf, openPdf, pageSizes, saveFilePdf, type PageSize } from './pdfData';
 import { copyEdits, moveEdits, takeEditsAlong } from './edit/records';
 import { follow, moveUnits, plan, stepOf, turnNote, type PageOp, type Paper, type Step, type Trail, type Unit } from './pagePlan';
+import { moveAb, type Ab } from './screen/abPlan';
 import { bringBack, keepVersion, newRev, tidyVersions } from './versions';
 
 // Changing a PDF's pages: turn, move, copy, add, delete; and pages of other files, or a new PDF.
@@ -100,7 +101,8 @@ export async function changePages(editor: Editor, fileId: string, op: PageOp) {
     // The word box of an exercise, and the pages with a header, go by page too.
     const setup = shared.getMap<{ pages?: number[] | null }>('pdfSetup'), head = setup.get('header');
     if (head?.pages) setup.set('header', { ...head, pages: head.pages.map((p) => step.map[p]).filter((p): p is number => typeof p === 'number') });
-    const extra = slots.flatMap((s, to) => ('old' in s && s.copy ? [{ from: s.old, to }] : []));
+    const ab = shared.getMap<Ab>('pdfSetup').get('ab'), extra = slots.flatMap((s, to) => ('old' in s && s.copy ? [{ from: s.old, to }] : []));
+    if (ab) shared.getMap<Ab>('pdfSetup').set('ab', moveAb(ab, step, extra));
     const twins = copyEdits(shared, extra, rev, next);
     // A page made again has its changes in the picture already.
     moveEdits(shared, step.map.map((to, n) => (step.fresh?.includes(n) ? null : to)), rev, next);

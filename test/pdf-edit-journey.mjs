@@ -30,7 +30,7 @@ export async function openDoc(p, base, id) {
 }
 // Tiptap says this whenever a saved PDF file is opened (its node view is made while React mounts). It
 // is not about these journeys, and was so before Edit text; every other error still counts.
-const known = (s) => { const keep = s.errors.filter((e) => !/flushSync was called from inside a lifecycle method/.test(e)); s.errors.splice(0, s.errors.length, ...keep); return s; };
+export const known = (s) => { const keep = s.errors.filter((e) => !/flushSync was called from inside a lifecycle method/.test(e)); s.errors.splice(0, s.errors.length, ...keep); return s; };
 export const blockWith = (p, words) => p.locator('.pte-block', { has: p.locator(`xpath=self::*[contains(@aria-label, ${JSON.stringify(words)})]`) }).first();
 export const editTool = (p) => p.getByRole('button', { name: 'Edit text', exact: true });
 export const records = (p, id) => p.evaluate((id) => { const d = JSON.parse(localStorage.getItem('mockfs'))[`sharedDocs/${id}/pdf/edits`]; return d ? JSON.parse(d.edits) : []; }, id);
@@ -45,7 +45,7 @@ export async function download(p) {
 }
 const waitRecords = async (p, id, n) => { for (let i = 0; i < 60; i++) { if ((await records(p, id)).length === n) return; await p.waitForTimeout(250); } assert.equal((await records(p, id)).length, n, 'changes kept with the file'); };
 const shotDir = process.env.SHOT_DIR;
-const shot = async (p, n) => { if (shotDir) await p.screenshot({ path: `${shotDir}/${n}.png` }); };
+export const shot = async (p, n) => { if (shotDir) await p.screenshot({ path: `${shotDir}/${n}.png` }); };
 const find = async (p, q) => {
   if (!(await p.locator('.pdff-find-in').count())) await p.getByRole('button', { name: 'Search the PDF' }).click();
   await p.locator('.pdff-find-in').fill(q);
@@ -226,7 +226,7 @@ export async function editRefused(s, base, axe, found) {
 
 // The teacher's tools: gaps with their key, the two copies, a header, and an exercise on the board. The
 // page stays where it is whatever tool is chosen, and a learner's copy never holds an answer.
-const tool = (p, n) => p.getByRole('button', { name: n, exact: true });
+export const tool = (p, n) => p.getByRole('button', { name: n, exact: true });
 export async function teacherTools(s, base, axe, found) {
   const { p } = s;
   await p.setViewportSize({ width: 1440, height: 900 });
@@ -291,7 +291,7 @@ export async function teacherTools(s, base, axe, found) {
   return known(s);
 }
 // Every stream in the file, opened: the words may not be in any of them, seen or not.
-async function onlyWords(bytes, not) {
+export async function onlyWords(bytes, not) {
   const { PDFDocument, PDFRawStream, decodePDFRawStream, PDFString, PDFHexString } = await import('pdf-lib');
   const doc = await PDFDocument.load(bytes), all = [];
   for (const [, o] of doc.context.enumerateIndirectObjects()) {
