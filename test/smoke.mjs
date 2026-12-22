@@ -1678,8 +1678,18 @@ const J = {
     await s.p.locator('.ca-editor-node').nth(1).click();
     await s.p.locator('.ca-editor-node, .el-panel').getByText('Mark the differences', { exact: true }).first().waitFor();
     // Its two pictures are named as the learners' versions are: Picture A and Picture B, never Card 1 and Card 2.
+    // The version switcher chooses whose picture is on show and edited: Learner A’s, then Learner B’s.
+    const showHalf = async l => {
+      await s.p.locator('.task-row.half-row', { hasText: `Learner ${l}` }).first().getByRole('button').click();
+      if (await s.p.locator('.lesson-task-surface:not(.is-editing)').count()) await s.p.getByRole('button', { name: 'Edit task', exact: true }).click();
+      await s.p.locator(`.ca-editor-node[data-half="${l}"]:visible`).click();
+      await s.p.locator('.ca-editor-node, .el-panel').getByText('Mark the differences', { exact: true }).first().waitFor();
+    };
+    await showHalf('A');
+    if (!(await s.p.locator('.ca-editor-node').nth(1).innerText()).includes('Picture A')) throw Error('Learner A of spot the difference should show “Picture A”.');
+    await showHalf('B');
     const spotText = await s.p.locator('.ca-editor-node').nth(1).innerText();
-    for (const label of ['Picture A', 'Picture B']) if (!spotText.includes(label)) throw Error(`Spot the difference should name “${label}”.`);
+    if (!spotText.includes('Picture B')) throw Error('Learner B of spot the difference should show “Picture B”.');
     if (/card [12]\b/i.test(spotText)) throw Error('Spot the difference still says Card 1 or Card 2.');
     const tags = await s.p.locator('.ca-editor-node').nth(1).locator('.pick-card-n').evaluateAll(els => els.map(el => getComputedStyle(el, '::before').content));
     if (!tags.length || tags.some(t => !/^"Picture /.test(t))) throw Error(`Spot the difference pictures are tagged ${JSON.stringify(tags)}.`);
@@ -3789,13 +3799,13 @@ const J = {
     const list=tools.getByRole('tablist',{name:'Tools'});
     if(await list.getAttribute('aria-orientation')!=='vertical')throw Error('The tools list is not vertical');
     const names=(await list.getByRole('tab').allInnerTexts()).map(t=>t.trim());
-    if(names.join('|')!=='Sounds and stress|Communicative activities|Partner sheets|Worksheet view|Recordings|Lesson assistant')throw Error('The tools are not the agreed six: '+names.join('|'));
+    if(names.join('|')!=='Sounds and stress|Communicative activities|Partner sheets|Worksheet view|Media Editor|Lesson assistant')throw Error('The tools are not the agreed six: '+names.join('|'));
     const captions={
       'Sounds and stress':'Mark stress, the schwa, linking and phonemic symbols on any text, the way you would on the board.',
       'Communicative activities':'Board games, bingo, cards and dominoes, ready to fill with your language.',
       'Partner sheets':'Make Learner A and Learner B versions of an information gap in one place.',
       'Worksheet view':'Your lesson becomes professionally designed A4 pages, in colour or black and white.',
-      'Recordings':'Make the listening for your lesson, with different voices for each speaker.',
+      'Media Editor':'Make the listening for your lesson, with different voices for each speaker.',
       'Lesson assistant':'Ask for a simpler version or a pre-teach stage, and see every change before you keep it.',
     };
     const shown=async()=>{const t=list.locator('[role=tab][aria-selected=true]');const id=await t.getAttribute('aria-controls');const panel=p.locator('#'+id);if(!await panel.isVisible())throw Error('The chosen tab’s panel is hidden');return {name:(await t.innerText()).trim(),caption:(await panel.locator('p').innerText()).trim()};};
@@ -4030,7 +4040,7 @@ const J = {
     await p.getByRole('button',{name:'Show all apps'}).click();
     await p.getByRole('button',{name:'Show fewer apps'}).waitFor();
     if(await p.locator('.ws-more').evaluate(e=>e.inert))throw Error('The other apps stay hidden after Show all apps');
-    if(await p.locator('.ws-app[href="/tour#recordings"]').count()!==1)throw Error('Recordings does not link to its part of the Tour');
+    if(await p.locator('.ws-app[href="/tour#media-editor"]').count()!==1)throw Error('Media Editor does not link to its part of the Tour');
     // 2.11: closing.
     await p.getByText('I built ELT Suite for teachers like you. I’d love to hear what you think. — Arda').waitFor();
     if(await p.getByRole('link',{name:'Read my story'}).getAttribute('href')!=='/about')throw Error('Read my story does not go to About');
@@ -4072,7 +4082,7 @@ const J = {
     // 2.16: the Tour, its menu and an anchor per app.
     await p.goto(BASE+'/tour#recordings');
     await p.getByRole('heading',{name:'Take a look around.',level:1}).waitFor();
-    for(const id of ['plan','make','teach','follow-up','grow','recordings','classes','reading-journal'])if(!await p.locator('#'+id).count())throw Error('The Tour has no #'+id);
+    for(const id of ['plan','make','teach','follow-up','grow','media-editor','classes','reading-journal'])if(!await p.locator('#'+id).count())throw Error('The Tour has no #'+id);
     await axe(p,'Public Tour',A11Y_FOUND);
     // Phone: the path runs straight down the left; with reduced motion there is no pointer.
     const ph=await b.newContext({viewport:{width:390,height:844},reducedMotion:'reduce'}),q=await ph.newPage();
