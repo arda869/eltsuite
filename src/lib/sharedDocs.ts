@@ -228,7 +228,7 @@ export function useFolderDocs(f?: SharedFolder | null, uid?: string) {
   return list;
 }
 // A new file in a folder belongs to the folder's owner and is shared with everyone in it.
-export async function newDocInFolder(f: SharedFolder, me: { uid: string; name: string }, kind: DocKind, extra: { ltype?: SharedDoc['ltype']; title?: string; standaloneLesson?: boolean; originClassId?: string; originItemId?: string } = {}) {
+export async function newDocInFolder(f: SharedFolder, me: { uid: string; name: string }, kind: DocKind, extra: { ltype?: SharedDoc['ltype']; mode?: SharedDoc['mode']; title?: string; standaloneLesson?: boolean; originClassId?: string; originItemId?: string } = {}) {
   const members = Object.fromEntries(Object.entries(f.members ?? {}).filter(([, m]) => m.kind === 'teacher' || kind === 'doc')) as SharedDoc['members'];
   if (me.uid !== f.owner) members[me.uid] = f.members?.[me.uid] ?? { role: 'edit', name: me.name, kind: 'teacher' };
   delete members[f.owner];
@@ -241,6 +241,7 @@ export async function newDocInFolder(f: SharedFolder, me: { uid: string; name: s
     title: extra.title || (kind === 'pd' ? 'Reading Journal' : `Untitled ${KIND_LABEL[kind].toLowerCase()}`),
     kind,
     ...(kind === 'lesson' ? { standaloneLesson: extra.standaloneLesson ?? !extra.originClassId } : {}),
+    ...(kind === 'lesson' && extra.mode ? { mode: extra.mode } : {}),
     ...(extra.originClassId ? { originClassId: extra.originClassId } : {}),
     ...(extra.originItemId ? { originItemId: extra.originItemId } : {}),
     ...(extra.ltype ? { ltype: extra.ltype } : {}),

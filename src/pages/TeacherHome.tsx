@@ -3,6 +3,7 @@ import { ask } from '../lib/ask';
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { collection, doc, onSnapshot, query, updateDoc, where } from 'firebase/firestore';
+import { canTeachLive, modeOfItem } from '../lib/lessonMode';
 import { db } from '../lib/firebase';
 import { useAuth } from '../lib/auth';
 import { classDates, updateClass, type ClassDoc, type Item } from '../lib/classes';
@@ -283,9 +284,11 @@ export function TeacherHome() {
                   <Link className="btn" to={`/class/${featured.c.id}/lesson/${featured.item.id}`}>
                     Continue editing
                   </Link>
-                  <Link className="btn primary th-teach" to={`/class/${featured.c.id}/lesson/${featured.item.id}?teach=1`}>
-                    {featured.isLive ? 'Back to lesson' : 'Teach live'}
-                  </Link>
+                  {(featured.isLive || canTeachLive(modeOfItem(featured.item))) && (
+                    <Link className="btn primary th-teach" to={`/class/${featured.c.id}/lesson/${featured.item.id}?teach=1`}>
+                      {featured.isLive ? 'Back to lesson' : 'Teach live'}
+                    </Link>
+                  )}
                 </span>
               </section>
               {laterToday.length > 0 && (

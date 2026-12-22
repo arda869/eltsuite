@@ -8,18 +8,21 @@ import { openMenu, openMenuAt, type MenuItem } from '../components/ContextMenu';
 import { ask, askText } from '../lib/ask';
 import { currentOrg, libName, type DriveFolder } from '../lib/admin';
 import { KIND_LABEL, newDocInFolder, removeSharedDoc, renameDoc, useFolderDocs, type DocKind, type SharedDoc, type SharedFolder } from '../lib/sharedDocs';
-import { CopyToClass, LESSON_TYPES } from '../lessons/LessonFile';
+import { CopyToClass } from '../lessons/LessonFile';
+import { MODE_ABOUT, MODE_ICON, MODE_LABEL, MODES, modeOfItem, type LessonMode } from '../lib/lessonMode';
+import { KIND_ICON, kindLabel, NEW_SELF_PRACTICE, SELF_PRACTICE } from '../lib/itemKind';
 import { copyFile } from '../lib/copyFile';
 
 // The organisation library: the organisation's own lessons and materials, kept by its admins and
 // the teachers they let edit. Teachers copy a lesson into one of their classes in one step.
 
 type LType = NonNullable<SharedDoc['ltype']>;
-const NEW: { label: string; kind: DocKind; ltype?: LType; hint: string }[] = [
-  ...LESSON_TYPES.map((t) => ({ label: t.label, kind: 'lesson' as DocKind, ltype: t.v, hint: t.hint })),
-  { label: 'Collab document', kind: 'doc', hint: 'Written together, live' },
-  { label: 'Flashcards', kind: 'flash', hint: 'A set of cards to study' },
-  { label: 'Reading Journal', kind: 'pd', hint: 'Sources and notes for teachers' },
+const NEW: { label: string; kind: DocKind; ltype?: LType; mode?: LessonMode; icon: string; hint: string }[] = [
+  ...MODES.map((m) => ({ label: MODE_LABEL[m], kind: 'lesson' as DocKind, ltype: 'lesson' as LType, mode: m, icon: MODE_ICON[m], hint: MODE_ABOUT[m] })),
+  { label: SELF_PRACTICE, kind: 'lesson', ltype: NEW_SELF_PRACTICE, icon: KIND_ICON.self, hint: 'Learners do it in their own time' },
+  { label: 'Collab document', kind: 'doc', icon: 'discuss', hint: 'Written together, live' },
+  { label: 'Flashcards', kind: 'flash', icon: 'pick', hint: 'A set of cards to study' },
+  { label: 'Reading Journal', kind: 'pd', icon: 'notebook', hint: 'Sources and notes for teachers' },
 ];
 
 export function LibraryPage() {
@@ -45,7 +48,7 @@ export function FolderPane({ f, uid, me }: { f: DriveFolder; uid: string; me: { 
   }, [docs, q, kind]);
   const make = async (n: (typeof NEW)[number]) => {
     const w = window.open('about:blank', '_blank');
-    const id = await newDocInFolder(sf, me, n.kind, { ltype: n.ltype, title: n.ltype ? `Untitled ${n.label.toLowerCase()}` : undefined });
+    const id = await newDocInFolder(sf, me, n.kind, { ltype: n.ltype, mode: n.mode, title: n.ltype ? n.ltype === 'lesson' ? 'Untitled lesson' : 'Untitled self-practice' : undefined });
     if (w) w.location.href = `/doc/${id}`;
     else window.location.href = `/doc/${id}`;
   };
@@ -104,7 +107,7 @@ export function FolderPane({ f, uid, me }: { f: DriveFolder; uid: string; me: { 
         </div>
         {canAdd && (
           <span className="ma-add">
-            <button type="button" className="btn primary" aria-haspopup="menu" onClick={(e) => openMenuAt(e.currentTarget, NEW.flatMap((n, i): MenuItem[] => [...(i === LESSON_TYPES.length ? (['sep'] as MenuItem[]) : []), { label: n.label, hint: n.hint, icon: n.kind === 'lesson' ? (n.ltype === 'homework' ? 'home' : n.ltype === 'exam' ? 'timer' : n.ltype === 'practice' ? 'pen' : 'classes') : n.kind === 'doc' ? 'discuss' : n.kind === 'flash' ? 'pick' : 'notebook', onClick: () => void make(n) }]))}>
+            <button type="button" className="btn primary" aria-haspopup="menu" onClick={(e) => openMenuAt(e.currentTarget, NEW.flatMap((n, i): MenuItem[] => [...(i === MODES.length + 1 ? (['sep'] as MenuItem[]) : []), { label: n.label, hint: n.hint, icon: n.icon, onClick: () => void make(n) }]))}>
               + New
             </button>
           </span>
@@ -164,10 +167,10 @@ export function FolderPane({ f, uid, me }: { f: DriveFolder; uid: string; me: { 
                 onClick={() => setPick(d.id)}
                 onDoubleClick={() => window.open(`/doc/${d.id}`, '_blank')}
                 onContextMenu={(e) => (setPick(d.id), openMenu(e, menuFor(d)))}
-                title={d.kind === 'lesson' ? LESSON_TYPES.find((t) => t.v === (d.ltype ?? 'lesson'))?.label : KIND_LABEL[d.kind]}
+                title={d.kind === 'lesson' ? kindLabel(d) : KIND_LABEL[d.kind]}
               >
                 <span className={'ma-thumb k-' + d.kind}>
-                  <FileIcon kind={d.kind as FileKind} sub={d.ltype} size={42} />
+                  <FileIcon kind={d.kind as FileKind} sub={d.kind === 'lesson' ? modeOfItem(d) ?? d.ltype : undefined} size={42} />
                 </span>
                 <span className="ma-name">{d.title}</span>
               </button>
@@ -179,7 +182,7 @@ export function FolderPane({ f, uid, me }: { f: DriveFolder; uid: string; me: { 
           </div>
         )}
       </div>
-      {copying && <CopyToClass docId={copying.id} title={copying.title} type={copying.ltype} onClose={() => setCopying(null)} />}
+      {copying && <CopyToClass docId={copying.id} title={copying.title} type={copying.ltype} mode={modeOfItem(copying) ?? undefined} onClose={() => setCopying(null)} />}
     </>
   );
 }
