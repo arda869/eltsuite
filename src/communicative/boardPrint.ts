@@ -117,7 +117,7 @@ export function printBoard(c: ActivityConfig, sheet: boolean, words: (item: Acti
   if (round) {
     const pct = (n: number, of: number) => `${((n / of) * 100).toFixed(2)}%`;
     const squares = c.items.map((item, n) => `<div class="pa-sq${item.special ? ` special ${esc(item.special)}` : ''}" style="position:absolute;left:${pct(round.at[n].x - round.w / 2, round.W)};top:${pct(round.at[n].y - round.h / 2, round.H)};width:${pct(round.w, round.W)};height:${pct(round.h, round.H)}">${squareInside(item, n, words(item))}</div>`).join('');
-    return `<div class="pa-board-page"><div class="pa-ct pa-board-ring${sheet ? ' is-sheet' : ''}" style="aspect-ratio:${round.W}/${round.H};--pa-ct-ratio:${(round.W / round.H).toFixed(4)};--pa-ct-font:${type}">${roadLines(round.road, round.W, round.H)}${squares}${centre ? `<div class="pa-board-centre">${esc(centre)}</div>` : ''}</div></div>`;
+    return `<div class="pa-board-page"><div class="pa-ct pa-board-ring${sheet ? ' is-sheet' : ''}" style="aspect-ratio:${round.W}/${round.H};--pa-ct-ratio:${(round.W / round.H).toFixed(4)};--pa-ct-font:11pt">${roadLines(round.road, round.W, round.H)}${squares}${centre ? `<div class="pa-board-centre">${esc(centre)}</div>` : ''}</div></div>`;
   }
   const plan = shape === 'ring' ? ring(count, sheet, !!centre) : winding(count, sheet);
   // The road from each square to the next, under both.

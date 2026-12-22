@@ -492,7 +492,7 @@ export function SheetView({ parts, blocks, after, zoom = 'width', focus, onMove,
       { label: 'Start in the next column', icon: now === 'column' ? 'check' : 'columnBreak', hint: keyLabel('Mod+Shift+Enter'), onClick: () => onBreak(b.id, now === 'column' ? null : 'column') },
       { label: 'Start on a new page', icon: now === 'page' ? 'check' : 'pageBreak', hint: keyLabel('Mod+Enter'), onClick: () => onBreak(b.id, now === 'page' ? null : 'page') },
       ...(now ? (['sep', { label: 'Remove break', icon: 'trash', onClick: () => onBreak(b.id, null) }] as MenuItem[]) : []),
-      ...(b.place && !b.place.cut && onPlace ? (['sep', { label: placeLabel(b.place.on), icon: 'file', onClick: () => onPlace(b.id, b.place!.on === 'sheet' ? 'lesson' : 'sheet') }] as MenuItem[]) : []),
+      ...(b.place && !b.place.cut && onPlace ? (['sep', { label: placeLabel(b.place.on), icon: b.place.on === 'sheet' ? 'back' : 'page', onClick: () => onPlace(b.id, b.place!.on === 'sheet' ? 'lesson' : 'sheet') }] as MenuItem[]) : []),
     ]);
   };
 
@@ -619,7 +619,7 @@ export function PlaceControl({ choice, onPlace }: { choice: PlaceChoice; onPlace
   );
 }
 
-export function PaperBar({ look, onChange, gaps, writing, online, content, young = false }: { content?: JSONContent | null; look: Paper; onChange: (p: Paper) => void; gaps: boolean; writing: boolean; online: string[]; young?: boolean }) {
+export function PaperBar({ look, onChange, gaps, writing, online, content, onPlace, young = false }: { content?: JSONContent | null; onPlace: (place: PlaceChoice['on']) => void; look: Paper; onChange: (p: Paper) => void; gaps: boolean; writing: boolean; online: string[]; young?: boolean }) {
   const set = (p: Partial<Paper>) => onChange({ ...look, ...p });
   const choice = placeChoice(content, look.place);
   return (
@@ -668,7 +668,7 @@ export function PaperBar({ look, onChange, gaps, writing, online, content, young
           </NSelect>
         </label>
       )}
-      {choice && <PlaceControl choice={choice} onPlace={(place) => set({ place })} />}
+      {choice && <PlaceControl choice={choice} onPlace={onPlace} />}
       {/* A different instruction on paper is written with the task, under its screen instruction. */}
       {online.length > 0 && <span className="sh-pb-online">Online only, not printed: {online.join(', ')}</span>}
     </div>

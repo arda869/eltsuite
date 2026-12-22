@@ -31,7 +31,8 @@ export function printTeamGame(c: ActivityConfig, o: ActivityPrintOptions, k: Pai
       // Two sheets: learner A's grid has the across words written in, learner B's the down words.
       const { rows, cols, slots } = crosswordOf(c.items), words = Object.fromEntries(c.items.map(i => [i.id, wordOf(i)]));
       if (!slots.length) return [];
-      const cell = Math.min(9, 150 / Math.max(1, cols), 130 / Math.max(1, rows)).toFixed(2);
+      // Small enough to leave the clues a good column beside the grid, but never under 6.5 mm for that.
+      const cell = Math.min(9, 150 / Math.max(1, cols), 130 / Math.max(1, rows), Math.max(6.5, 102 / Math.max(1, cols))).toFixed(2);
       const numbers = new Map<string, number>();
       for (const slot of slots) numbers.set(`${slot.row},${slot.col}`, slot.n);
       const inGrid = new Set(slots.flatMap(slotCells));

@@ -1,7 +1,7 @@
 import { doc, setDoc } from './mock/firestore';
 import { communicativeFixture } from './communicative-fixtures';
 
-// A lesson to print: two recordings and a video (one recording is used twice), a board game, a task in versions
+// A lesson to print: two recordings and a video (one recording is used twice), a board game moved to a worksheet, a task in versions
 // (Learner A, Learner B), strips to cut out and a game whose words only the teacher has.
 export async function seedPaperLesson(classId: string) {
   const db = {} as never;
@@ -30,7 +30,7 @@ export async function seedPaperLesson(classId: string) {
   const task = (id: string, order: number, title: string, instructions: string, content: unknown[], extra = {}) =>
     setDoc(doc(db, 'classes', classId, 'items', itemId, 'tasks', id), { order, title, instructions, kind: 'task', hidden: false, locked: false, content: { type: 'doc', content }, ...extra });
   await task('pl1', 1, 'What did they do?', 'Listen to two friends. What did each one do last weekend?', [media('mPlans', 'Weekend plans'), p('Marta went to the coast. Ben stayed at home.')]);
-  await task('pl2', 2, 'Weekend talk', 'Play in groups of three or four. Roll the die, move your counter and talk about the topic on your square for one minute.', [board]);
+  await task('pl2', 2, 'Weekend talk', 'Play in groups of three or four. Roll the die, move your counter and talk about the topic on your square for one minute.', [board], { print: { place: 'sheet' } });
   await task('pl3', 3, 'Journey plans', 'Ask your partner for the missing details. Don’t look at your partner’s half.', ['The train leaves at ______ from platform 4.', 'It arrives in Porto at 10.55.', 'The hotel is in ______ Street.', 'Breakfast is from 7.00 to 9.30.'].map(p), { family: 'pl3', variant: 'A', variants: ['pl3b'] });
   await task('pl3b', 3.5, 'Journey plans', 'Ask your partner for the missing details. Don’t look at your partner’s half.', ['The train leaves at 7.20 from platform ______.', 'It arrives in Porto at ______.', 'The hotel is in Garden Street.', 'Breakfast is from ______ to 9.30.'].map(p), { family: 'pl3', variant: 'B' });
   await task('pl4', 4, 'The late train', 'Put the story in order with your group. Then tell it in your own words.', [strips]);

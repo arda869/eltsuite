@@ -97,7 +97,7 @@ export function placeChoice(content?: JSONContent | null, place?: string | null)
 export const placeLabel = (on: PlaceChoice['on']) => on === 'sheet' ? 'Move back to the lesson' : 'Move to a worksheet';
 
 /** Kinds that need the page's whole width in Dense, when they print in the lesson. */
-export const WIDE_KINDS: ActivityKind[] = ['board', 'counters', 'languageMaze', 'guessChart', 'sealedBids', 'hangman', 'survey', 'caseConference', 'formFill', 'logicGrid', 'pairedCrossword'];
+export const WIDE_KINDS: ActivityKind[] = ['board', 'opinion', 'findSomeone', 'passWrite', 'counters', 'languageMaze', 'guessChart', 'sealedBids', 'hangman', 'survey', 'caseConference', 'formFill', 'logicGrid', 'pairedCrossword'];
 
 /** A task written in two or more versions, and an ordinary task's own cards to cut out. */
 export const VERSIONS_PAPER: PaperKind = { form: 'halves', line: 'One each: ', each: 'One set for each pair' };

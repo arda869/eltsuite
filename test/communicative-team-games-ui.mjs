@@ -276,7 +276,7 @@ try {
   const html = await t.evaluate(async () => {
     const { pairFixture } = await import('/test/communicative-pair-fixtures.ts'), { ACTIVITY_LABELS } = await import('/src/communicative/model.ts');
     const { flattenTask } = await import('/src/lib/worksheet.ts'), { worksheetHtml } = await import('/src/lib/worksheetHtml.ts');
-    const items = ['backToBoard', 'pairedCrossword', 'hangman'].map(kind => ({ kind: 'task', task: flattenTask({ title: ACTIVITY_LABELS[kind], instructions: 'Play with your class.', content: { type: 'doc', content: [pairFixture(kind)] } }) }));
+    const items = ['backToBoard', 'pairedCrossword', 'hangman'].map(kind => ({ kind: 'task', task: flattenTask({ title: ACTIVITY_LABELS[kind], instructions: 'Play with your class.', print: { place: 'sheet' }, content: { type: 'doc', content: [pairFixture(kind)] } }) }));
     return worksheetHtml('Games for pairs, groups and teams', items, { media: {}, header: true, key: false, notes: true, paper: 'A4', columns: 1, accent: '#5b8881', className: 'Synthetic test class', level: 'B1' });
   });
   const out = await ctx.newPage(); out.on('pageerror', e => errors.push(e.message));
@@ -313,7 +313,7 @@ try {
   const keyed = await t.evaluate(async () => {
     const { pairFixture } = await import('/test/communicative-pair-fixtures.ts'), { ACTIVITY_LABELS } = await import('/src/communicative/model.ts');
     const { flattenTask } = await import('/src/lib/worksheet.ts'), { worksheetHtml } = await import('/src/lib/worksheetHtml.ts');
-    const items = ['backToBoard', 'pairedCrossword', 'hangman'].map(kind => ({ kind: 'task', task: flattenTask({ title: ACTIVITY_LABELS[kind], instructions: 'Play with your class.', content: { type: 'doc', content: [pairFixture(kind)] } }) }));
+    const items = ['backToBoard', 'pairedCrossword', 'hangman'].map(kind => ({ kind: 'task', task: flattenTask({ title: ACTIVITY_LABELS[kind], instructions: 'Play with your class.', print: { place: 'sheet' }, content: { type: 'doc', content: [pairFixture(kind)] } }) }));
     return worksheetHtml('Games for pairs, groups and teams', items, { media: {}, header: true, key: true, paper: 'A4', columns: 1, accent: '#5b8881', className: 'Synthetic test class', level: 'B1' });
   });
   await out.setContent(keyed, { waitUntil: 'domcontentloaded' }); await out.waitForFunction(() => window.__laidOut, { timeout: 30000 });

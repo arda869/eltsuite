@@ -59,12 +59,12 @@ const both = fn => Promise.all([a, b].map(fn));
 
 // Each activity: its name in the gallery, the saved groups it is played in, what marks its paper, and the first thing that happens live.
 const PLAN = [
-  { kind: 'sealedBids', label: 'Sealed bids', groups: 'teams-all', paper: '.pa-pair-budget', live: async () => {
+  { kind: 'sealedBids', label: 'Sealed bids', groups: 'teams-all', paper: '.pa-bids', live: async () => {
     await both(p => p.getByText('Bidding isn’t open yet', { exact: true }).waitFor());
     await t.getByRole('button', { name: 'Open bidding', exact: true }).click();
     await both(p => p.getByLabel(/^Your (team’s )?bid$/).waitFor());
   } },
-  { kind: 'compareAccounts', label: 'Compare two accounts', groups: 'pairs-all', paper: '.pa-pair-account, .pa-pair-questions', live: async () => {
+  { kind: 'compareAccounts', label: 'Compare two accounts', groups: 'pairs-all', paper: '.pa-questions', live: async () => {
     await both(p => p.locator('.ca-pair-acc-form textarea').first().waitFor());
     await a.locator('.ca-pair-acc-form textarea').first().fill('At half past seven.');
     assert.doesNotMatch(await b.locator('.ca').first().innerText(), /half past seven/, 'a partner’s account stays private until both hand in');

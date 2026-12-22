@@ -7739,29 +7739,38 @@ const J = {
     await p.locator('.sh-sheet').first().waitFor();
     return s;
   },
-  'Printed worksheets: a board has a landscape page of its own, a survey stays in its task, and the lesson says which worksheet to take': async (b) => {
+  'Printed worksheets: a board starts in the lesson and can have a page of its own, a survey stays in its task, and the lesson says which worksheet to take': async (b) => {
     const s = await session(b);
     const { p } = s;
-    const made = (paper, boardStyle) => p.evaluate(async ({ paper, boardStyle }) => {
+    const made = (paper, boardStyle, place) => p.evaluate(async ({ paper, boardStyle, place }) => {
       const { communicativeFixture } = await import('/test/communicative-fixtures.ts');
       const { flattenTask } = await import('/src/lib/worksheet.ts');
       const { worksheetHtml } = await import('/src/lib/worksheetHtml.ts');
       const line = (text) => ({ type: 'paragraph', content: [{ type: 'text', text }] });
-      const task = (title, content) => ({ kind: 'task', task: flattenTask({ id: title, title, instructions: `${title}.`, content: { type: 'doc', content } }) });
+      const task = (title, content, place) => ({ kind: 'task', task: flattenTask({ id: title, title, instructions: `${title}.`, print: { place }, content: { type: 'doc', content } }) });
       const board = communicativeFixture('board'), first = board.content;
       board.attrs.settings = { ...board.attrs.settings, boardStyle };
       board.content = Array.from({ length: 24 }, (_, i) => { const it = structuredClone(first[i % first.length]); it.attrs.activityItemId = 'sq' + i; it.attrs.special = i === 0 ? 'start' : i === 23 ? 'finish' : null; it.attrs.title = i % 2 ? 'Talk about your best friend' : 'Describe a place you visited last year'; return it; });
-      const items = [task('Warm up', [line('She goes home early.')]), task('Tell the story', [communicativeFixture('strips')]), task('Ask your class', [communicativeFixture('survey')]), task('Play the game', [board]), task('Write', [line('It was cold.')])];
+      const items = [task('Warm up', [line('She goes home early.')]), task('Tell the story', [communicativeFixture('strips')]), task('Ask your class', [communicativeFixture('survey')]), task('Play the game', [board], place), task('Write', [line('It was cold.')])];
       return worksheetHtml('Board', items, { header: true, key: true, paper, density: 'dense', columns: 2, accent: '#5b8881', className: 'B1', level: 'B1', origin: location.origin });
-    }, { paper, boardStyle });
+    }, { paper, boardStyle, place });
+    // Until the teacher moves it, the board is in its task, on an upright page, whole.
+    for (const boardStyle of ['snake', 'ring', 'ladders']) {
+      const out = await b.newPage({ viewport: { width: 1300, height: 1200 } });
+      await out.setContent(await made('A4', boardStyle), { waitUntil: 'domcontentloaded' });
+      await out.waitForFunction(() => window.__laidOut, null, { timeout: 40000 });
+      const at = await out.evaluate(() => { const board = document.querySelector('.page .pa-board'), page = board.closest('.page'), r = board.getBoundingClientRect(), pr = page.getBoundingClientRect(), foot = page.querySelector('.foot').getBoundingClientRect(); return { lesson: !page.matches('.ws-sheet'), upright: pr.height > pr.width, inside: r.left >= pr.left && r.right <= pr.right && r.bottom <= foot.top + 1, half: r.height / pr.height, sheets: document.querySelectorAll('.page.ws-sheet').length }; });
+      if (!at.lesson || !at.upright || !at.inside || at.half > 0.62 || at.sheets !== 1) throw Error(`A ${boardStyle} board does not start in the lesson, whole and compact: ` + JSON.stringify(at));
+      await out.close();
+    }
     for (const [paper, boardStyle] of [['A4', 'snake'], ['A4', 'track'], ['A5', 'spiral'], ['Letter', 'ladders'], ['A4', 'circles'], ['A4', 'ring'], ['A4', 'border']]) {
       const out = await b.newPage({ viewport: { width: 1300, height: 1200 } }); // its own page: a used one still says it is laid out
-      await out.setContent(await made(paper, boardStyle), { waitUntil: 'domcontentloaded' });
+      await out.setContent(await made(paper, boardStyle, 'sheet'), { waitUntil: 'domcontentloaded' });
       await out.waitForFunction(() => window.__laidOut, null, { timeout: 40000 });
       const saw = await out.evaluate(() => {
         const pages = [...document.querySelectorAll('.page')], lesson = pages.filter((x) => !x.matches('.ws-sheet, .key-page')), sheets = pages.filter((x) => x.matches('.ws-sheet'));
         const board = document.querySelector('.page .pa-board, .page .pa-free'), page = board.closest('.page'), r = board.getBoundingClientRect(), pr = page.getBoundingClientRect(), foot = page.querySelector('.foot').getBoundingClientRect(), band = page.querySelector('.band').getBoundingClientRect();
-        const survey = document.querySelector('.page .pa-survey').getBoundingClientRect(), on = document.querySelector('.page .pa-survey').closest('.page');
+        const survey = document.querySelector('.page .pa-ask').getBoundingClientRect(), on = document.querySelector('.page .pa-ask').closest('.page');
         return {
           land: pr.width > pr.height && getComputedStyle(page).page === 'land', inside: r.left >= pr.left && r.right <= pr.right && r.top >= band.bottom && r.bottom <= foot.top + 1, upright: r.width > r.height,
           heads: lesson.flatMap((x) => [...x.querySelectorAll('.ex-n')].map((e) => e.textContent)), shown: lesson.map((x) => x.querySelector('.pn').textContent.replace(/\s/g, '')),
@@ -7771,8 +7780,9 @@ const J = {
         };
       });
       const at = `${boardStyle} on ${paper}: ${JSON.stringify(saw)}`;
-      if (!saw.land) throw Error('The board does not have a landscape page, ' + at);
-      if (!saw.inside || !saw.upright || saw.spill) throw Error('Something is cut or turned, ' + at);
+      // Snakes and ladders stand upright; the other boards have a landscape page.
+      if (saw.land !== (boardStyle !== 'ladders')) throw Error('The board’s page is turned the wrong way, ' + at);
+      if (!saw.inside || saw.upright !== (boardStyle !== 'ladders') || saw.spill) throw Error('Something is cut or turned, ' + at);
       if (saw.heads.join() !== '1,2,3,4,5') throw Error('The task numbers have a gap, ' + at);
       if (saw.refs.join('|') !== 'Worksheet 1One set for your group|Worksheet 2One for your group') throw Error('The tasks do not say which worksheet to take, ' + at);
       if (saw.sheets.length !== 2 || !/^Worksheet 1 Task 2 · One set for each group.* Tell the story$/.test(saw.sheets[0]) || !/^Worksheet 2 Task 4 · One for each group Play the game$/.test(saw.sheets[1])) throw Error('The worksheets do not follow the lesson with their number and title in the header band, ' + at);
@@ -7781,6 +7791,45 @@ const J = {
       if (!saw.shown.length || saw.shown.some((x, i) => x !== `${i + 1}/${saw.shown.length}`)) throw Error('The pages are counted wrongly, ' + at);
       await out.close();
     }
+    return s;
+  },
+  'Where an activity prints: the teacher moves it to a worksheet and back, in the task’s paper settings or with a right-click in the Paper view': async (b) => {
+    const s = await session(b);
+    const { p } = s, { classId } = s.demo;
+    await p.setViewportSize({ width: 1440, height: 900 });
+    const itemId = await p.evaluate(async (c) => (await import('/test/paper-lesson-seed.ts')).seedPaperLesson(c), classId);
+    const saved = () => p.evaluate(({ c, i }) => JSON.parse(localStorage.getItem('mockfs'))[`classes/${c}/items/${i}/tasks/pl2`].print?.place, { c: classId, i: itemId });
+    const until = (place) => p.waitForFunction(({ c, i, place }) => JSON.parse(localStorage.getItem('mockfs'))[`classes/${c}/items/${i}/tasks/pl2`].print?.place === place, { c: classId, i: itemId, place }, { timeout: 10000 }).catch(async () => { throw Error(`The board should be kept in the ${place}, got ${await saved()}`); });
+    const sheets = (n) => p.waitForFunction((n) => (document.querySelector('.sh-worksheets')?.shadowRoot?.querySelectorAll('.ws-sheet').length ?? 0) === n, n, { timeout: 20000 }).catch(() => { throw Error(`The Paper view should have ${n} worksheets`); });
+    await p.goto(`${BASE}/class/${classId}/lesson/${itemId}`);
+    await p.locator('.task-row').first().waitFor();
+    await p.evaluate(() => (localStorage.setItem('ll.sheetView', '1'), window.dispatchEvent(new CustomEvent('elt:lesson-view', { detail: 'paper' }))));
+    await sheets(3);
+    const task = (words) => p.locator('.sh-hit').filter({ hasText: words }).first();
+    await p.locator('.task-row').filter({ hasText: 'Weekend talk' }).first().click();
+    const place = p.locator('.sh-pb-place');
+    await place.getByRole('button', { name: 'Move back to the lesson', exact: true }).click();
+    await until('lesson');
+    // One step back with Undo, and again.
+    await p.locator('.undo-toast').getByRole('button', { name: /^Undo/ }).click();
+    await until('sheet');
+    await place.getByRole('button', { name: 'Move back to the lesson', exact: true }).click();
+    await until('lesson');
+    await place.getByText('This board has more room on a worksheet.').waitFor();
+    await sheets(2);
+    await axe(p, 'Where an activity prints', A11Y_FOUND);
+    await task('Play in groups of three or four').click({ button: 'right' });
+    await p.getByRole('menuitem', { name: 'Move to a worksheet', exact: true }).click();
+    await until('sheet');
+    await sheets(3);
+    // What is cut out has no choice, and says why.
+    await p.locator('.task-row').filter({ hasText: 'The late train' }).first().click();
+    await p.getByText('This one is cut out, so it prints on its own worksheet.').waitFor();
+    if (await place.getByRole('button').count()) throw Error('Strips to cut out should not offer to print in the lesson');
+    // A task with no activity says nothing about it.
+    await p.locator('.task-row').filter({ hasText: 'What did they do?' }).first().click();
+    await place.waitFor({ state: 'hidden' });
+    if (s.errors.length) throw Error(s.errors.join('; '));
     return s;
   },
   'Printing a lesson: Learner A and B half a page each, print only the worksheets you tick, and one QR code opens every sound and video on a phone': async (b) => {

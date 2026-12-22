@@ -137,7 +137,8 @@ import { DOTS } from '../editor/nodes';
 import { TaskRenderer } from '../components/TaskRenderer';
 import { IdentityDialog, IdentityMark, RefsContext, VersionSign } from '../components/Identity';
 import { anchorOf, lessonIdentities, refTargets, versionLetter, type ActivityIdentity } from '../lib/identity';
-import { placeChoice } from '../communicative/paperKinds';
+import { placeChoice, type PlaceChoice } from '../communicative/paperKinds';
+import { showUndo } from '../components/UndoToast';
 import { PaperBar, SheetTaskPreview, type Zoom } from '../lessons/SheetView';
 import { PaperPane } from '../lessons/PaperPane';
 import { densityOf, saveDensity } from '../lib/density';
@@ -1390,9 +1391,14 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
     const { breakBefore: _old, ...rest } = t.print ?? {};
     void setTaskFlags(classId, itemId, id, { print: kind ? { ...rest, breakBefore: kind } : rest }).catch(() => setCopyMsg('We couldn’t save the break just now. Check your connection and try again.'));
   };
-  const setPaperPlace = (id: string, place: 'lesson' | 'sheet') => {
-    const t = tasks.find((x) => x.id === id);
-    if (t) void setTaskFlags(classId, itemId, id, { print: { ...t.print, place } }).catch(() => setCopyMsg('We couldn’t save that just now. Check your connection and try again.'));
+  // Where a task's activity prints. Moving it is one step, and Undo (or Ctrl+Z) puts it back.
+  const tasksToday = useRef(tasks);
+  tasksToday.current = tasks;
+  const setPaperPlace = (id: string, place: PlaceChoice['on']) => {
+    const was = tasksToday.current.find((x) => x.id === id)?.print?.place ?? null;
+    const put = (to: PlaceChoice['on'] | null) => setTaskFlags(classId, itemId, id, { print: { ...tasksToday.current.find((x) => x.id === id)?.print, place: to } });
+    void put(place).then(() => showUndo(place === 'sheet' ? 'Moved to a worksheet.' : 'Moved back to the lesson.', () => put(was)))
+      .catch(() => setCopyMsg('We couldn’t save that just now. Check your connection and try again.'));
   };
   const sheetData = useSheet(item?.title ?? '', sheetTasks, { classId: media, itemId, accent: th.accent, className: c?.name, level: c?.level, cover: c?.cover, lessonStyle: lessonStyleOf(c), density }, sheet && mode === 'edit', lessonLetter === 'A' && !shownVariant ? tasks : undefined);
   // In the Paper view, with a task selected and not while typing: Ctrl+Shift+Enter starts it in the
@@ -2065,7 +2071,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
                 </Fold>
               )}
               <Fold id="paper" title="On paper" open={fold} setOpen={setFold}>
-                <PaperBar key={task.id} content={draft.content} look={task.print ?? {}} onChange={print => void setTaskFlags(classId, itemId, task.id, { print })} gaps={JSON.stringify(draft.content).includes('"type":"gap"') || JSON.stringify(draft.content).includes('"type":"dropgap"')} writing={JSON.stringify(draft.content).includes('"type":"writing"')} online={sheetData?.byId[task.id]?.online ?? []} young={lessonStyleOf(c) === 'young'} />
+                <PaperBar key={task.id} onPlace={(place) => setPaperPlace(task.id, place)} content={draft.content} look={task.print ?? {}} onChange={print => void setTaskFlags(classId, itemId, task.id, { print })} gaps={JSON.stringify(draft.content).includes('"type":"gap"') || JSON.stringify(draft.content).includes('"type":"dropgap"')} writing={JSON.stringify(draft.content).includes('"type":"writing"')} online={sheetData?.byId[task.id]?.online ?? []} young={lessonStyleOf(c) === 'young'} />
               </Fold>
               <Fold id="more" title="History" open={fold} setOpen={setFold}>
                 <button type="button" className="btn small-btn" style={{ alignSelf: 'flex-start' }} onClick={() => void flush().then(ok => { if (ok) setVersionsOpen(true); })}>
@@ -2255,6 +2261,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
                     <PaperBar
                       key={task.id}
                       content={draft.content}
+                      onPlace={(place) => setPaperPlace(task.id, place)}
                       look={task.print ?? {}}
                       onChange={(print) => void setTaskFlags(classId, itemId, task.id, { print })}
                       gaps={JSON.stringify(draft.content).includes('"type":"gap"') || JSON.stringify(draft.content).includes('"type":"dropgap"')}

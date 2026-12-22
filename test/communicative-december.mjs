@@ -93,7 +93,7 @@ test('new kinds import, seal and round-trip through SuiteScript with private ans
     const doc = { type: 'doc', content: [node] }, separated = splitKey(doc); assert.deepEqual(mergeKey(separated.content, { [node.attrs.id]: { kind: 'activity', node } }), doc);
     const labels = { ['communicativeActivity:' + kind]: kind }, source = toSuiteScript(doc.content, labels), parsed = parseSuiteScript(source, labels);
     assert.deepEqual(parsed.errors, []); assert.deepEqual(parsed.content, doc.content);
-    assert.ok(printActivity(configFromNode(node))[0].html.includes(kind === 'languageMaze' ? 'pa-maze' : kind === 'logicGrid' ? 'pa-logic' : 'pa-form'));
+    assert.ok(printActivity(configFromNode(node))[0].html.includes(kind === 'languageMaze' ? 'pa-rooms' : kind === 'logicGrid' ? 'pa-logic' : 'pa-form'));
   }
 });
 

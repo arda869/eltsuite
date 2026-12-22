@@ -190,15 +190,15 @@ try {
   await out.setViewportSize({ width: 900, height: 1200 });
   await out.setContent(html, { waitUntil: 'domcontentloaded' }); await out.waitForFunction(() => window.__laidOut, { timeout: 30000 });
   const paper = await out.evaluate(() => ({
-    sheets: document.querySelectorAll('.page .pa-pair-budget').length,
+    sheets: document.querySelectorAll('.page .pa-bids').length,
     text: [...document.querySelectorAll('.page')].map(p => p.innerText).join('\n'),
     overflow: [...document.querySelectorAll('.page [data-cut], .page .pa-activity')].filter(x => { const r = x.getBoundingClientRect(), p = x.closest('.page').getBoundingClientRect(); return r.bottom > p.bottom + 1 || r.right > p.right + 1; }).length,
   }));
-  assert.equal(paper.sheets, 2, 'one budget sheet for each team');
-  assert.match(paper.text, /opening balance/i); assert.match(paper.text, /stars earned/i);
+  assert.equal(paper.sheets, 1, 'the sentences to bid on, with room for each price');
+  assert.match(paper.text, /our bid/i); assert.match(paper.text, /we paid/i); assert.match(paper.text, /\d+ points/);
   assert.doesNotMatch(paper.text, /If I had known|for three years/, 'learners’ paper shows no corrections');
   assert.equal(paper.overflow, 0);
-  await out.locator('.page:has(.pa-pair-budget)').first().screenshot({ path: `${SHOTS}/4.08-sealed-bids-print.png` });
+  await out.locator('.page:has(.pa-bids)').first().screenshot({ path: `${SHOTS}/4.08-sealed-bids-print.png` });
   await out.locator('.page:has(.pa-pair-role)').first().screenshot({ path: `${SHOTS}/4.11-case-conference-print.png` });
   await out.close();
   pass('team budget sheets and the other papers print without answers');
