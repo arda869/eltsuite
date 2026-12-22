@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 // sides (16 px on tablets and phones) and use all the width inside; pages to read or fill in stay in a middle
 // column, 1080 px at most; screens to work in reach the edges. The top bar is in the same place on all of them.
 const BROWSE = (d) => [['/', '.hm-page'], ['/classes', '.home'], [`/class/${d.classId}`, '.cw-page'], ['/lessons', '.af'], ['/collab', '.af'], ['/pdf', '.af'], ['/recordings', '.af'], ['/reading', '.af'],
-  ['/my-files', '.lib-shell > .ma'], ['/resource-hub', '.hb-frame'], ['/resource-hub/admin', '.rhe-main'], ['/timetable', '.ttb-shell > main'], ['/timetable?history', '.ttc-shell > main'], ['/messages', '.shell > .msg'], ['/colleagues', '.shell > .clg'], ['/admin', '.page-frame']];
+  ['/my-files', '.lib-shell > .ma'], ['/resource-hub', '.hb-frame'], ['/resource-hub/admin', '.rhe-main'], ['/timetable', '.ttb-shell > main'], ['/timetable?history', '.ttc-shell > main'], ['/people', '.shell > .msg'], ['/admin', '.page-frame']];
 const READ = [['/settings', '.page-frame']];
 
 // The clear space at both sides of what the page shows. A frame without a panel has it as padding, inside its scroll bar.

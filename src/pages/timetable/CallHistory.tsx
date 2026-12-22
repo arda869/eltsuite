@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState, type CSSProperties } from 'react';
 import { Link } from 'react-router-dom';
+import { PageFrame } from '../../components/PageFrame';
 import { TopBar } from '../../components/TopBar';
 import { scrollPageTo } from '../../lib/pageScroll';
 import { chatTitle, isSelf } from '../../lib/chat';
@@ -38,7 +39,7 @@ export function CallHistoryPage({ callId }: { callId: string | null }) {
   return (
     <div className="shell ttc-shell">
       <TopBar />
-      <main className="ttc ttc-sub">{callId ? <CallDetail id={callId} logs={logs} ctx={ctx} now={now} /> : <HistoryView logs={logs} ctx={ctx} now={now} />}</main>
+      <PageFrame kind="plain" className="ttc ttc-sub">{callId ? <CallDetail id={callId} logs={logs} ctx={ctx} now={now} /> : <HistoryView logs={logs} ctx={ctx} now={now} />}</PageFrame>
     </div>
   );
 }

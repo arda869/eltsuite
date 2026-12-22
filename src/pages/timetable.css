@@ -1,8 +1,8 @@
 /* Timetable: a calendar in paper and ink. The page fits the window; only the hours scroll.
    Classes are prefixed ttb- (tt- belongs to teacher-training forms). */
 
-/* The week and Call history keep every page's clear space at the sides (page-frame.css), at any width. */
-:root .shell:is(.ttb-shell, .ttc-shell) > main { padding-inline: var(--frame-out); }
+/* The week keeps every page's clear space at the sides (page-frame.css), at any width; Call history is a PageFrame. */
+:root .shell.ttb-shell > main { padding-inline: var(--frame-out); }
 .ttb-shell { height: calc(100vh - var(--proxy-h, 0px)); height: calc(100dvh - var(--proxy-h, 0px)); min-height: 0; overflow: hidden; padding-bottom: 14px; gap: 14px; max-width: none; }
 .ttb-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; margin: -1px; }
 .ttb { flex: 1; min-height: 0; display: grid; grid-template-columns: 248px minmax(0, 1fr); gap: 16px; transition: grid-template-columns .26s cubic-bezier(.2, .8, .2, 1), gap .26s; }
@@ -278,7 +278,7 @@
 }
 /* Phones: the side becomes a drawer, New a round button, the bar two rows. */
 @media (max-width: 700px) {
-  .ttb-shell { padding: 8px 10px 10px; gap: 8px; }
+  .ttb-shell { gap: 8px; }
   .ttb, .no-side .ttb { grid-template-columns: minmax(0, 1fr); gap: 0; }
   .ttb-side, .no-side .ttb-side { visibility: visible; position: fixed; z-index: 66; top: 0; bottom: 0; left: 0; width: min(300px, 86vw); padding: 18px 14px; background: var(--paper); box-shadow: 0 0 40px rgba(0, 0, 0, .25); transform: translateX(-104%); transition: transform .26s cubic-bezier(.2, .8, .2, 1); }
   .ttb.drawer .ttb-side { transform: none; }
