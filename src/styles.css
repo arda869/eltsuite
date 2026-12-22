@@ -7864,7 +7864,7 @@ html { touch-action: manipulation; }
   .af { padding: 16px 14px 96px; }
   .af-head .page-title { font-size: 23px; }
   .af-sub { display: none; }
-  .af-grow { flex-basis: 100%; height: 0; }
+  .af-grow { flex-basis: 0; height: 0; }
   .af-q, .af-q:focus-within, .af-q.on { width: 100%; order: -1; }
   .af-when { display: none; }
 }

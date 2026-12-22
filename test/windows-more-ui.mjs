@@ -190,7 +190,8 @@ try {
 
   // 9. Edit map (Designer): a steady window with a slim rail of tools.
   await p.goto(base + '/design');
-  const [design] = await Promise.all([ctx.waitForEvent('page'), p.getByRole('button', { name: /Make a design/ }).click()]);
+  await p.getByRole('button', { name: /New design/ }).click(); await p.waitForURL(/\/doc\//); // it opens in this tab; the test goes on in a tab of its own
+  const [design] = await Promise.all([ctx.waitForEvent('page'), p.evaluate(() => void window.open(location.href, '_blank'))]); await p.goBack();
   design.on('pageerror', (e) => errors.push(String(e)));
   await design.getByRole('button', { name: 'Layers', exact: true }).waitFor({ timeout: 60000 });
   await design.evaluate(async () => {

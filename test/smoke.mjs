@@ -4246,7 +4246,7 @@ const J = {
     // Search, open in this tab, shows the screen too.
     await s.p.getByRole('button', { name: 'Search ELT Suite' }).click();
     await s.p.locator('.sp-input').fill('Present perfect experiences');
-    const hit = `.sp-group[aria-label="Lessons"] .sp-row:has-text("${title}")`;
+    const hit = `.sp-group:is([aria-label="Lessons"], [aria-label="In Classes"]) .sp-row:has-text("${title}")`;
     await see(s.p, `${hit} .sp-ico[data-icon="lessonOnline"]`, 'the online icon in search', 30000);
     // Switch it in the editor, in another tab: one control, and nothing in the lesson changes.
     const [ed] = await Promise.all([s.ctx.waitForEvent('page'), s.p.evaluate((to) => void window.open(to, '_blank'), `/class/${classId}/lesson/${itemId}`)]);
@@ -5399,10 +5399,9 @@ const J = {
     await s.p.goto(`${BASE}/archive?show=files`);
     await see(s.p, '.ma-card', 'the files in Files');
     await axe(s.p, 'Files', A11Y_FOUND);
-    // Opening a file again, by double-clicking it.
-    const card = s.p.locator('.ma-files .ma-card:has-text("flashcards")').first();
-    const [tab] = await Promise.all([s.ctx.waitForEvent('page', { timeout: 8000 }), card.dblclick()]);
-    await see(tab, 'text=No cards yet. Add your first words.', 'flashcards opened from Files');
+    // Opening a file again, with a click, in this tab.
+    await s.p.locator('.ma-files .ma-card:has-text("flashcards")').first().click();
+    await see(s.p, 'text=No cards yet. Add your first words.', 'flashcards opened from Files');
     return s;
   },
   'Flashcards in Classes and lessons: the teacher chooses the ways and who, and sees each learner': async (b) => {
@@ -6607,7 +6606,7 @@ const J = {
     await p.locator('.hq-toast[role="status"]', { hasText: 'The Pexels key is removed.' }).waitFor();
     if (await p.evaluate(() => JSON.parse(localStorage.getItem('mockfs'))['admin/stock'].services.pexels.set) !== false) throw Error('admin/stock should say Pexels has no key');
     // Found through Search everything.
-    await p.getByRole('button', { name: 'Search Super Admin' }).click(); // the start page's Search pill
+    await p.getByRole('button', { name: 'Search ELT Suite' }).click(); // the start page's Search pill
     const q = p.getByRole('combobox', { name: 'Search ELT Suite' });
     await q.fill('pexels key');
     const hit = p.locator('.sp-row', { hasText: 'Stock' }).filter({ hasText: 'Super Admin' });

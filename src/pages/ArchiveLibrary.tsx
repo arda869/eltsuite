@@ -155,7 +155,7 @@ export function ArchiveTasks({ uid }: { uid: string }) {
   return (
     <>
       <div className="ma-bar-row">
-        <input aria-label="Search titles, instructions, lessons and question types" className="ma-search" type="search" value={q} placeholder="Search titles, instructions, lessons and question types" onChange={(e) => setQ(e.target.value)} />
+        <input aria-label="Filter these tasks" className="ma-search" type="search" value={q} placeholder="Filter these tasks" onChange={(e) => setQ(e.target.value)} />
         <ClassFilter classes={lib.classes} value={cls} onChange={setCls} />
         <span className="hint">
           {shown.length} {shown.length === 1 ? 'task' : 'tasks'}

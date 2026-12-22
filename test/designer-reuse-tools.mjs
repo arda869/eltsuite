@@ -216,7 +216,8 @@ test('Designer reuse tools: styles and team templates, layers and pages, version
       await setDoc(doc({}, 'users', 'teacher2'), { role: 'teacher', displayName: 'Sam', email: 'sam@example.com' });
     });
     await p.goto(base + '/design');
-    const [design] = await Promise.all([ctx.waitForEvent('page'), p.getByRole('button', { name: /Make a design/ }).click()]);
+    await p.getByRole('button', { name: /New design/ }).click(); await p.waitForURL(/\/doc\//); // it opens in this tab; the test goes on in a tab of its own
+    const [design] = await Promise.all([ctx.waitForEvent('page'), p.evaluate(() => void window.open(location.href, '_blank'))]); await p.goBack();
     design.on('pageerror', (e) => errors.push(e.message));
     await design.getByRole('button', { name: 'Layers', exact: true }).waitFor({ timeout: 60000 });
     const id = await seed(design);
@@ -328,7 +329,8 @@ test('Designer reuse tools: styles and team templates, layers and pages, version
       sam.on('pageerror', (e) => errors.push(e.message));
       await as(sam, 'teacher2');
       await sam.goto(base + '/design');
-      const [mine] = await Promise.all([ctx.waitForEvent('page'), sam.getByRole('button', { name: /Make a design/ }).click()]);
+      await sam.getByRole('button', { name: /New design/ }).click(); await sam.waitForURL(/\/doc\//); // it opens in this tab; the test goes on in a tab of its own
+      const [mine] = await Promise.all([ctx.waitForEvent('page'), sam.evaluate(() => void window.open(location.href, '_blank'))]); await sam.goBack();
       mine.on('pageerror', (e) => errors.push(e.message));
       await mine.getByRole('button', { name: 'Templates', exact: true }).waitFor({ timeout: 60000 });
       copyId = mine.url().split('/').at(-1);

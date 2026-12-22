@@ -11,10 +11,8 @@ try {
   await page.goto(`${base}/dev.html?seed&colleagues&as=teacher`);
   await page.waitForFunction(() => !!localStorage.getItem('mockcolleagues'));
   await page.goto(`${base}/`);
-  const [docPage] = await Promise.all([
-    context.waitForEvent('page'),
-    page.getByRole('button', { name: /Collab document/i }).click(),
-  ]);
+  await page.getByRole('button', { name: /Collab document/i }).click();
+  const docPage = page; // it opens in this tab
   await docPage.waitForURL(/\/doc\//);
   await docPage.evaluate(() => sessionStorage.setItem('mockfs-faults', JSON.stringify([{ op: 'query', path: 'classes/', count: 10, delay: 3500 }])));
   await docPage.getByRole('button', { name: 'Share', exact: true }).click();
