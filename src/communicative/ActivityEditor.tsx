@@ -22,6 +22,7 @@ import { ItemGrid, gridColumns, richColumns, type GridChange } from './ItemGrid'
 import { ItemCards } from './ItemCards';
 import { mainWords, ownTitle } from './richFields';
 import { ACTIVITY_LABELS, OFFERED_KINDS, RETIRED_KINDS, RETIRED_NOTE, versionLetter, BOARD_RULE, BOARD_SQUARES, boardSquares, boardMoverOf, configFromNode, isBlankMaze, plainText, sameActivityPictureFrame, validateActivity, type ActivityKind, type ActivitySettings, type ActivityItem, ACTIVITY_COLOURS, boardStyleOf } from './model';
+import { withExample } from './examples';
 import { MazeMaker, mazeDraftOf, mazeSummary, type MazeDraft } from './MazeMaker';
 import { MazePicture } from './MazeBoard';
 import { mazeSettingsOf } from './maze';
@@ -83,7 +84,7 @@ export function newCommunicativeActivity(kind: ActivityKind) {
   const count = kind === 'snap' ? 4 : kind === 'counters' ? 12 : kind === 'tiles' ? 12 : kind === 'passWrite' ? 1 : kind === 'languageMaze' ? 1 : kind === 'formFill' ? 4 : kind === 'spot' ? 2 : kind === 'board' ? 12 : kind === 'bingo' ? 18 : kind === 'findSomeone' || kind === 'guessChart' ? 6 : kind === 'ranking' ? 4 : ['opinion', 'speaking', 'cue'].includes(kind) ? 1 : 3;
   // No ready-made instruction: teachers write their own. The suggestion shows as a placeholder.
   const ids = Array.from({ length: count }, () => newId());
-  return pairNewActivity(kind, { type: 'communicativeActivity', attrs: { id: newId(), kind, instruction: '', settings: { ...(kind === 'logicGrid' ? { logicRows: ['Person 1', 'Person 2', 'Person 3'], logicColumns: ['Option 1', 'Option 2', 'Option 3'] } : {}), ...(kind === 'formFill' ? { formColumns: 2 } : {}), ...(kind === 'passWrite' ? { passLines: 6 } : {}), ...(kind === 'tiles' ? { tileRows: 3, tileCols: 3 } : {}), ...(kind === 'snap' ? { snapPenalty: 'card' } : {}), ...(kind === 'counters' ? { counterCols: 4, counterLinks: 'touching', counterOccupied: 'block', counterWin: 'finish', counterCount: 1, counterAccept: 'most' } : {}), gridSize: 4, boardStyle: 'snake', seconds: 60, scoring: true, showNames: true, showCalls: false, nameOnce: false, layout: 'list', noCorrectAnswer: ['ranking', 'opinion', 'cue', 'survey', 'findSomeone', 'speaking', 'passWrite'].includes(kind) } }, content: (kind as string) === 'board' ? boardExample(ids) : Array.from({ length: count }, (_, n) => ({ type: 'pickCard', attrs: { title: (kind === 'board' || kind === 'counters') && n === 0 ? 'Start' : (kind === 'board' || kind === 'counters') && n === count - 1 ? 'Finish' : '', activityItemId: ids[n], ...((kind === 'board' || kind === 'counters') && (n === 0 || n === count - 1) ? { special: n === 0 ? 'start' : 'finish' } : {}) }, content: [{ type: 'paragraph' }] })) });
+  return withExample(kind, pairNewActivity(kind, { type: 'communicativeActivity', attrs: { id: newId(), kind, instruction: '', settings: { ...(kind === 'formFill' ? { formColumns: 2 } : {}), ...(kind === 'passWrite' ? { passLines: 6 } : {}), ...(kind === 'tiles' ? { tileRows: 3, tileCols: 3 } : {}), ...(kind === 'snap' ? { snapPenalty: 'card' } : {}), ...(kind === 'counters' ? { counterCols: 4, counterLinks: 'touching', counterOccupied: 'block', counterWin: 'finish', counterCount: 1, counterAccept: 'most' } : {}), gridSize: 4, boardStyle: 'snake', seconds: 60, scoring: true, showNames: true, showCalls: false, nameOnce: false, layout: 'list', noCorrectAnswer: ['ranking', 'opinion', 'cue', 'survey', 'findSomeone', 'speaking', 'passWrite'].includes(kind) } }, content: (kind as string) === 'board' ? boardExample(ids) : Array.from({ length: count }, (_, n) => ({ type: 'pickCard', attrs: { title: (kind === 'board' || kind === 'counters') && n === 0 ? 'Start' : (kind === 'board' || kind === 'counters') && n === count - 1 ? 'Finish' : '', activityItemId: ids[n], ...((kind === 'board' || kind === 'counters') && (n === 0 || n === count - 1) ? { special: n === 0 ? 'start' : 'finish' } : {}) }, content: [{ type: 'paragraph' }] })) }));
 }
 
 // A black-and-white version of a card's picture, used when the cards print in black and white.
@@ -138,12 +139,13 @@ function ActivityEditorView({ node, editor, getPos, updateAttributes, deleteNode
   // Clicked away, the activity looks as it will when you teach it; click it to edit again.
   // Find someone who, surveys and cue cards keep their words in each card's title, so they rest once any item has some (tracker 4.07).
   const summary = isSummaryKind(c.kind);
-  const [active, setActive] = useState(() => summary ? !hasItemWords(c) : !node.textContent.trim());
+  const [active, setActive] = useState(() => EDIT_NOW.has(c.id) || (summary ? !hasItemWords(c) : !node.textContent.trim()));
+  useEffect(() => { EDIT_NOW.delete(c.id); }, [c.id]);
   const wrap = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!active) return;
     // A resting card field turns into its editor on mousedown and marks the press (`wokeCardField`): its words are gone by now, but it is not a click away.
-    const away = (e: MouseEvent) => { const t = e.target as HTMLElement; if (wrap.current && !wokeCardField(e) && !wrap.current.contains(t) && !t.closest('.ca-preview-back, .hub-ideas-back, .sel-list, .ctx-menu, [role=menu], .scrim, .dialog, .wn-back, .undo-toast-wrap, .el-win, .el-rail')) setActive(false); };
+    const away = (e: MouseEvent) => { const t = e.target as HTMLElement; if (wrap.current && !wokeCardField(e) && !wrap.current.contains(t) && !t.closest('.ca-preview-back, .hub-ideas-back, .sel-list, .ctx-menu, [role=menu], .scrim, .dialog, .wn-back, .undo-toast-wrap, .el-win, .el-rail, .el-strip')) setActive(false); };
     document.addEventListener('mousedown', away);
     return () => document.removeEventListener('mousedown', away);
   }, [active]);
@@ -468,6 +470,8 @@ export const CommunicativeActivity = Node.create({
   renderHTML: ({ HTMLAttributes }) => ['div', mergeAttributes(HTMLAttributes, { 'data-communicative-activity': '' }), 0],
   addNodeView: () => ReactNodeViewRenderer(ActivityEditorView),
 });
+// An activity added from the menu opens ready to edit, over its example. The board is typed on as it is.
+const EDIT_NOW = new Set<string>();
 // A language maze added from the menu opens Make a maze straight away.
 const MAKE_MAZE_NOW = new Set<string>();
-export const COMMUNICATIVE_INSERTS = OFFERED_KINDS.map(kind => ({ key: `activity-${kind}`, label: ACTIVITY_LABELS[kind], hint: defaults[kind], group: 'Blocks' as const, run: (e: NodeViewProps['editor']) => {const node=newCommunicativeActivity(kind);if(kind==='languageMaze')MAKE_MAZE_NOW.add(node.attrs.id);const {$from}=e.state.selection;for(let depth=1;depth<=$from.depth;depth++)if($from.node(depth).type.name==='communicativeActivity')return e.chain().focus().insertContentAt($from.after(depth),[node,{type:'paragraph'}]).run();return e.chain().focus().insertContent([node,{type:'paragraph'}]).run();} }));
+export const COMMUNICATIVE_INSERTS = OFFERED_KINDS.map(kind => ({ key: `activity-${kind}`, label: ACTIVITY_LABELS[kind], hint: defaults[kind], group: 'Blocks' as const, run: (e: NodeViewProps['editor']) => {const node=newCommunicativeActivity(kind);if(kind==='languageMaze')MAKE_MAZE_NOW.add(node.attrs.id);if(kind!=='board')EDIT_NOW.add(node.attrs.id);const {$from}=e.state.selection;for(let depth=1;depth<=$from.depth;depth++)if($from.node(depth).type.name==='communicativeActivity')return e.chain().focus().insertContentAt($from.after(depth),[node,{type:'paragraph'}]).run();return e.chain().focus().insertContent([node,{type:'paragraph'}]).run();} }));
