@@ -65,7 +65,7 @@ export async function markers(s, base, axe, out) {
   const newId = await p.evaluate((m) => Object.entries(JSON.parse(localStorage.getItem('mockfs'))).find(([, v]) => v?.home?.mediaId === m)[0].split('/').pop(), saved.id); assert.notEqual(newId, id);
   await p.goto(`${base}/media/recording/${newId}?as=teacher`); await p.locator('.sx-flag[aria-label="Maya, pause point at 0:07.0"]').waitFor({ timeout: 30000 }); assert.equal(await p.locator('.sx-flag').count(), 2);
   // Saved over itself with a second pause point, the same sound has both.
-  await flag(p, 'Marker').click(); await card.getByRole('switch', { name: 'Pause point' }).check(); await p.keyboard.press('Escape'); await quiet(p); await save(p); await button(p, 'Save over the old one').click();
+  await flag(p, 'Marker').click(); await card.getByRole('switch', { name: 'Pause point' }).check(); await p.keyboard.press('Escape'); await quiet(p); await save(p); await button(p, 'Save over the old one').click(); await button(p, 'Replace recording').click();
   await p.waitForFunction(({ c, m }) => JSON.parse(localStorage.getItem('mockfs'))[`classes/${c}/media/${m}`]?.pauses?.length === 2, { c: demo.classId, m: saved.id }, { timeout: 60000 });
 }
 
