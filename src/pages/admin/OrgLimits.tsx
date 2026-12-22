@@ -47,7 +47,7 @@ export function OrgLimitsPanel({ org, owner, usedBytes, note }: { org: Org; owne
             <li key={k} className="lim-row">
               <span className="lim-t">
                 <b>{label}</b>
-                <span>{k === 'callMinutes' ? `${about} In ${month}.` : about}</span>
+                <span>{k === 'callMinutes' ? `${about} In ${month}${org.usage?.recordedMinutes ? `, ${org.usage.recordedMinutes} recorded` : ''}.` : about}</span>
               </span>
               {edit ? (
                 <input className="hq-in lim-in" type="number" min={0} inputMode="numeric" placeholder="No limit" aria-label={`${label}: limit`} value={draft[k]} onChange={(e) => setDraft((d) => ({ ...d, [k]: e.target.value }))} />

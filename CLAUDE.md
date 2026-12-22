@@ -20,7 +20,7 @@ Every word on the site, in emails and in notifications follows this. Read it bef
 - **Short sentences, everyday words.** Say what a thing does and what to do next. One idea per sentence.
 - **British English:** organisation, colour, centre, programme, licence (noun), enrol, practise (verb).
 - **Sentence case** everywhere: buttons, headings, tabs, menus. Only names keep capitals (Classes, People,
-  Studio, Rooms, Collab, Slides, Print, Files, Teach live, Super Admin).
+  Studio, Collab, Slides, Print, Files, Teach live, Super Admin).
 - **Buttons are verbs** that say what happens: "Make a class", "Save", "Send invitation". Not "OK",
   "Submit" or "Click here". Use "make" over "create" in everyday copy.
 - **Errors:** say what happened, then what to do, and reassure if work is safe. Never blame the teacher.
@@ -245,6 +245,29 @@ OCR (`src/pdf/ocr.ts`) runs tesseract.js in the browser from our own copy in `pu
 (`scripts/ocr-assets.mjs`, at install and build); pages are never sent to a service. Words found are
 kept in `sharedDocs/{id}/ocr/p{n}` and give scanned pages a selectable text layer and
 invisible text in the download so it can be searched.
+
+## Video rooms and calls are in the Timetable
+
+There is no Rooms app: `/rooms` and its links go to `/timetable`. The side of the Timetable lists the video
+rooms (`src/pages/timetable/VideoRooms.tsx`: calls and meetings on now, then each class's room and who is
+waiting in it, from `video` on `classes/{id}/presence`), Call a person (`CallPerson.tsx`, `useCalls.ts`) and
+the call history (`/timetable?history`, one call `?call=<id>`, `CallHistory.tsx`). A session's card
+(`SessionPop.tsx`) has its lesson, groups, who is waiting and Start teaching. Video is offered only when the
+session is online and its lesson, if it has one, is an online lesson.
+
+## Recording an online lesson
+
+Off until a super admin turns it on (Super Admin → Apps, `admin/recording.on`; `solo` for teachers with no
+organisation) and the organisation's admins do too (Rules, `policy.recordLessons`). The browser never
+starts a recording: it asks the `lessonRecording` function (`functions/learning/recording-core.js`), which
+checks the switches, the teacher and that an online lesson is being taught, puts up
+`classes/{id}/live/recording` (what shows everyone the notice; no browser can write it) and starts Daily in
+the class's main room, never a group room. The records are `lessonRecordings/{id}`: from a browser only
+`shared` can change. `scripts/video.mjs` stops recordings whose lesson ended, deletes each file and record
+after `RECORDING_DAYS` (`functions/learning/recording-days.js`) and counts recorded minutes in the
+organisation's call minutes. Daily's key must be a Firebase secret (`DAILY_API_KEY`) for the function;
+without it recording says it isn't set up. `src/components/LessonRecording.tsx` has the button and the
+notice, `Recordings.tsx` the lists. Check with `test/lesson-recording.mjs`.
 
 ## Search everything
 

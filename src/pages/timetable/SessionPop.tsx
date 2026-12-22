@@ -1,0 +1,197 @@
+import { useState, type ReactNode } from 'react';
+import { copyText } from '../../lib/copyText';
+import { isNow, useZones, zoneOf, type Occurrence, type Session } from '../../lib/sessions';
+import { localZone } from '../../lib/tz';
+import { isSeries, repeatOf, repeatText } from '../../lib/repeat';
+import { external, joinText, joinUrl, videoLabel } from '../../lib/meetings';
+import { IconBtn, UiIcon } from '../../components/UiIcon';
+import { tell } from '../../lib/ask';
+import { callLinkUrl, guestLink } from '../../lib/calls';
+import type { ClassDoc, Item } from '../../lib/classes';
+import { useGroupSets, type GroupSet } from '../../lib/groups';
+import { canTeachLive, MODE_LABEL, modeOfItem } from '../../lib/lessonMode';
+import type { Presence } from '../../lib/presence';
+import { clock, clockRange, isToday, longDay } from './dates';
+import { otherClocks } from './Cards';
+
+// “11 learners: 4 pairs and 1 group of 3”.
+function groupsText(set: GroupSet, learners: number) {
+  const sizes = new Map<number, number>();
+  for (const g of set.groups) if (g.members.length) sizes.set(g.members.length, (sizes.get(g.members.length) ?? 0) + 1);
+  const placed = [...sizes].reduce((n, [size, many]) => n + size * many, 0);
+  if (!placed) return 'No one is in these groups yet';
+  const parts = [...sizes].sort((a, b) => b[1] - a[1] || b[0] - a[0]).map(([size, many]) => (size === 1 ? `${many} alone` : size === 2 ? `${many} ${many === 1 ? 'pair' : 'pairs'}` : `${many} ${many === 1 ? 'group' : 'groups'} of ${size}`));
+  const out = learners - placed;
+  return `${placed} ${placed === 1 ? 'learner' : 'learners'}: ${parts.length < 2 ? parts[0] : `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}`}${out > 0 ? `. ${out} not in a group` : ''}`;
+}
+// “Mia, Leo and 2 more”.
+const names = (list: Presence[]) => {
+  const first = list.map((p) => p.name.split(' ')[0]);
+  return first.length < 2 ? first.join('') : first.length < 5 ? `${first.slice(0, -1).join(', ')} and ${first[first.length - 1]}` : `${first.slice(0, 3).join(', ')} and ${first.length - 3} more`;
+};
+
+function Line({ icon, title, sub, act, onAct, actLabel }: { icon: string; title: ReactNode; sub?: ReactNode; act?: string; onAct?: () => void; actLabel?: string }) {
+  return (
+    <li>
+      <UiIcon name={icon} size={18} />
+      <span className="ttb-line-t">
+        <b>{title}</b>
+        {sub && <span>{sub}</span>}
+      </span>
+      {act && (
+        <button type="button" className="btn small-btn" onClick={onAct} aria-label={actLabel}>
+          {act}
+        </button>
+      )}
+    </li>
+  );
+}
+
+type Props = {
+  o: Occurrence;
+  c?: ClassDoc;
+  uid: string;
+  item?: Item;
+  online: boolean; // taught online: the only time video is offered
+  waiting: Presence[];
+  groupSetId: string | null;
+  learners: { id: string; name: string }[];
+  mine: boolean;
+  onClose: () => void;
+  onStart: () => void;
+  onOpenLesson: () => void;
+  onGroups: () => void;
+  onEdit: () => void;
+  onDelete: () => void;
+};
+
+// A session, beside where it was clicked. A class: its lesson, its groups, who is waiting in the
+// video room when it is online, and Start teaching. A meeting: who is coming, and Join or Start.
+export function SessionPop({ o, c, uid, item, online, waiting, groupSetId, learners, mine, onClose, onStart, onOpenLesson, onGroups, onEdit, onDelete }: Props) {
+  const s = o.s;
+  const isClass = s.kind === 'class';
+  const people = isClass ? [] : [s.owner, ...(s.attendees ?? [])].filter((k) => k && k !== uid);
+  const zones = useZones(people);
+  const clocks = otherClocks(o.start, people.map((k) => ({ name: k === s.owner ? s.ownerName || 'the organiser' : s.names?.[k] ?? 'a colleague', tz: zones[k] })), s.tz ? zoneOf(s) : undefined);
+  const sets = useGroupSets(isClass && s.classId ? s.classId : '');
+  const inUse = sets.find((g) => g.id === groupSetId);
+  const set = inUse ?? sets[sets.length - 1];
+  const lone = s.id.startsWith('i:');
+  const mode = item ? modeOfItem(item) : null;
+  const tasks = item?.taskCount ?? 0;
+  // The class’s name comes first; the session's own title, only when it says something else.
+  const title = isClass ? c?.name ?? 'Class' : s.title || 'Meeting';
+  const own = isClass && s.title && s.title !== c?.name && s.title !== item?.title ? s.title : '';
+  const link = joinUrl(s);
+  const canStart = isClass || s.online;
+  const go = !isClass ? (link ? joinText(s) : s.live ? 'Join' : 'Start now') : item ? (canTeachLive(mode) ? 'Start teaching' : 'Open the lesson') : online ? 'Start the class' : 'Open the class';
+  return (
+    <div className="ttb-card">
+      <div className="ttb-card-top">
+        <div>
+          <h2>{title}</h2>
+          {own && <span className="ttb-card-own">{own}</span>}
+          <span className="ttb-card-when">
+            {isToday(o.start) ? 'Today' : longDay(o.start)}, {clock(o.start)} to {clock(o.end)}
+            {isSeries(s) && ` · ${repeatText(s, zoneOf(s)).replace(/^Every week on/, 'every').replace(/^E/, 'e')}`}
+            {isSeries(s) && repeatOf(s)?.end === 'count' ? ` · this is ${o.week + 1} of ${repeatOf(s)?.count}` : ''}
+          </span>
+        </div>
+        <div className="ttb-card-tools">
+          {mine && !lone && <IconBtn icon="trash" label="Take out (Delete)" onClick={onDelete} />}
+          <IconBtn icon="close" label="Close (Esc)" onClick={onClose} />
+        </div>
+      </div>
+      <ul className="ttb-lines">
+        {isClass && item && <Line icon="task" title={item.title} sub={[mode ? MODE_LABEL[mode] : null, tasks ? `${tasks} ${tasks === 1 ? 'task' : 'tasks'}` : 'No tasks yet'].filter(Boolean).join(' · ')} act="Open" actLabel={`Open ${item.title}`} onAct={onOpenLesson} />}
+        {isClass && !item && <Line icon="task" title="No lesson chosen" sub="Choose one and it opens when you start" act={mine ? 'Choose' : undefined} actLabel="Choose a lesson" onAct={onEdit} />}
+        {isClass && <Line icon="groups" title={set ? (inUse ? `${set.name}, from last lesson` : set.name) : 'No groups yet'} sub={set ? groupsText(set, learners.length) : 'Make pairs or groups before you start'} act={mine ? (set ? 'Change' : 'Make') : undefined} actLabel={set ? 'Change the groups' : 'Make groups'} onAct={onGroups} />}
+        {isClass && online && !external(s) && <Line icon="video" title={waiting.length ? `${waiting.length} ${waiting.length === 1 ? 'learner is' : 'learners are'} waiting in the room` : c?.video?.paused ? 'The video room is paused' : c?.video?.url ? 'No one is waiting yet' : 'The video room is on its way'} sub={waiting.length ? names(waiting) : c?.video?.paused ? 'Your organisation has used its call minutes for this month' : c?.video?.url ? 'Learners can join 15 minutes before' : 'It’s ready within a few minutes'} />}
+        {!online && <Line icon="classes" title={s.place?.trim() || 'In person'} sub={isClass ? 'Face to face, so there’s no video' : 'In person'} />}
+        {online && external(s) && (
+          <Line
+            icon="video"
+            title={videoLabel(s.video?.kind)}
+            sub={
+              link ? (
+                <a href={link} target="_blank" rel="noopener noreferrer">
+                  {link.replace(/^https:\/\//, '').replace(/\?.*$/, '')}
+                </a>
+              ) : s.video?.kind === 'meet' ? (
+                'The link is made in Google Calendar, once it’s connected in Settings'
+              ) : (
+                'The link isn’t ready yet'
+              )
+            }
+          />
+        )}
+        {!isClass && online && !external(s) && <Line icon="video" title={s.live ? `On now: ${s.live.byName} started it` : 'Online'} sub={s.live ? undefined : 'The room opens when it starts'} />}
+        {lone && <Line icon="calendar" title="A lesson with a time" sub="Drag it, or edit the time, to put it in the timetable" />}
+        {clocks.length > 0 && <Line icon="timer" title={`${clock(o.start)} your time`} sub={clocks.join(' · ')} />}
+        {!isClass && <Line icon="person" title={[s.ownerName ? `${s.ownerName} (organiser)` : '', ...(s.attendees ?? []).map((a) => s.names?.[a] ?? 'Colleague')].filter(Boolean).join(', ') || 'Just you'} />}
+        {!isClass && !!s.guests?.length && <Line icon="message" title={`Guests: ${s.guests.map((g) => g.email).join(', ')}`} sub={s.guests.every((g) => g.sent) ? 'Invited by email' : 'The invitation goes out within 15 minutes'} />}
+        {!isClass && s.online && !external(s) && !lone && (mine || !!s.guest) && <GuestInvite s={s} o={o} mine={mine} />}
+        {s.notes && <li className="ttb-notes">{s.notes}</li>}
+      </ul>
+      {(canStart || mine) && (
+        <div className="ttb-card-go">
+          {canStart && (
+            <button type="button" className={'btn ttb-go' + (isClass || isNow(o) || s.live ? ' primary' : '')} onClick={onStart} data-autofocus>
+              {go}
+            </button>
+          )}
+          {mine && (
+            <button type="button" className="btn" onClick={onEdit} data-tip="Edit (e)">
+              Edit the time
+            </button>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+// People without ELT Suite: a link to the meeting they open in their browser, by email or copied.
+function GuestInvite({ s, o, mine }: { s: Session; o: Occurrence; mine: boolean }) {
+  const [code, setCode] = useState(s.guest ?? '');
+  const [busy, setBusy] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const url = code ? callLinkUrl(code) : '';
+  const make = async () => {
+    setBusy(true);
+    try {
+      setCode(await guestLink(s, s.ownerName || 'Teacher'));
+    } catch {
+      void tell('We couldn’t make the link. Try again.');
+    } finally {
+      setBusy(false);
+    }
+  };
+  const mail = `mailto:?subject=${encodeURIComponent(`Invitation: ${s.title || 'Meeting'}, ${longDay(o.start)}`)}&body=${encodeURIComponent(`You’re invited to ${s.title || 'a meeting'} on ${longDay(o.start)}, ${clockRange(o.start, o.end)} (${localZone()}).\n\nJoin in your browser, no account needed:\n${url}\n\nOpen the link a little before it starts. It lets you in when the meeting begins.`)}`;
+  return (
+    <li className="ttb-guest">
+      <UiIcon name="link" size={16} />
+      {code ? (
+        <span className="ttb-guest-b">
+          <span>People without ELT Suite join with this link:</span>
+          <span className="ttb-guest-link">{url.replace(/^https:\/\//, '')}</span>
+          <span className="ttb-guest-acts">
+            <button type="button" className="btn small-btn" onClick={() => (void copyText(url), setCopied(true), window.setTimeout(() => setCopied(false), 1500))}>
+              {copied ? 'Copied' : 'Copy the link'}
+            </button>
+            <a className="btn small-btn" href={mail}>
+              Invite by email
+            </a>
+          </span>
+        </span>
+      ) : mine ? (
+        <span className="ttb-guest-b">
+          <span>Invite someone who isn’t in ELT Suite</span>
+          <button type="button" className="btn small-btn" disabled={busy} onClick={() => void make()}>
+            {busy ? 'Making the link…' : 'Make a guest link'}
+          </button>
+        </span>
+      ) : null}
+    </li>
+  );
+}

@@ -50,7 +50,7 @@ const PAGES: [RegExp, string][] = [
   [/^\/class\/[^/]+\/lesson\//, 'A lesson (editing)'],
   [/^\/class\//, 'A class'],
   [/^\/timetable/, 'Timetable'],
-  [/^\/rooms/, 'Rooms'],
+  [/^\/rooms/, 'Timetable'], // where Rooms was
   [/^\/call\//, 'A call'],
   [/^\/archive/, 'My Files'],
   [/^\/collab/, 'Collab'],

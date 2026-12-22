@@ -25,10 +25,17 @@ export type LiveState = {
   games?: Record<string, { runId: string; code: string; title: string; mode: 'live' | 'self'; itemId: string; taskId: string; blockId: string | null; at: number } | null>; // games running in the class, by game block (or task)
   board?: { open: boolean; page: string } | null; // the lesson board, and the page the teacher is on
   video?: boolean | null; // the teacher is in the class video room: learners are asked to join
-  videoRooms?: Record<string, { url: string; name: string }> | null; // breakout video rooms, by group of the group set in use
+  videoRooms?: Record<string, { url: string; name: string }> | null; // the earlier call screen only (lib/roomsSwitch): its group rooms, by group
+  groupsOn?: { at: number; taskId: string } | null; // learners are working in groups on this task; who is where is in groupRooms
+  mics?: 'off' | 'on' | null; // learners' microphones start off while the teacher explains
+  show?: 'teacher' | 'task' | null; // what learners look at: the teacher's video large, or the task
+  compare?: Compare | null; // two groups' answers, side by side for the class
   startedAt?: Timestamp;
   updatedAt?: Timestamp;
 };
+
+// Two answers the class compares. A name is written here only once the teacher shows it.
+export type Compare = { taskId: string; title: string; answers: { group: string; text: string; who: { sheet: number | null; name: string | null }[] }[]; at: number };
 
 export const liveRef = (classId: string) => doc(db, 'classes', classId, 'live', 'state');
 

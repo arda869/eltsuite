@@ -2,20 +2,20 @@ import { arrayUnion, deleteDoc, doc, getDoc, onSnapshot, setDoc, updateDoc } fro
 import { getFunctions, httpsCallable } from 'firebase/functions';
 import { onEngineEnded, startEngine, stopEngine } from './callEngine';
 import { setActivity } from './status';
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useState } from 'react';
 import { app, auth, db } from './firebase';
 import { chatTitle, sendMsg, type Chat, type Person } from './chat';
 import { currentOrg, limitMessage, orgHasRoom } from './admin';
 import { LimitError } from './limitError';
 
-// Rooms: audio and video calls. A call takes one of the ready rooms (scripts/video.mjs keeps a
+// Calls: audio and video calls. A call takes one of the ready rooms (scripts/video.mjs keeps a
 // stock of them), so it starts at once; class lessons use the class's own room.
 
 export type CallKind = 'audio' | 'video';
 export type ChatCall = { url: string; room: string; kind: CallKind; by: string; byName: string; at: number; ended?: number | null; declined?: string[]; code?: string };
 export const RING_MS = 45_000;
 export const CALL_MAX_MS = 8 * 3600e3;
-const finishReservedRoom = (url: string) => {
+export const finishReservedRoom = (url: string) => {
   const room = url.split('/').filter(Boolean).pop() ?? '';
   if (!room.startsWith('r-') || !auth.currentUser) return;
   void httpsCallable<{ room: string }, { finished: boolean }>(getFunctions(app, 'us-central1'), 'endCallRoom')({ room }).catch(() => {});
@@ -68,13 +68,14 @@ export const ringing = (c: Chat, me: string) => {
 };
 
 // The call this person has open, anywhere in the app: one at a time, in one tab at a time.
+// group: a group's room in a lesson; its teacher closes it by bringing everyone back.
 // code: the call's own link, eltsuite.com/call/<code>, when it can be shared.
-export type OpenCall = { url: string; title: string; kind: CallKind; chatId?: string; classId?: string; sessionId?: string; token?: string; sub?: string; code?: string; camOff?: boolean; micOff?: boolean };
+export type OpenCall = { url: string; title: string; kind: CallKind; chatId?: string; classId?: string; sessionId?: string; token?: string; sub?: string; code?: string; camOff?: boolean; micOff?: boolean; group?: string };
 let current: OpenCall | null = null;
 const subs = new Set<(c: OpenCall | null) => void>();
 const tab = Math.random().toString(36).slice(2);
 const bc: BroadcastChannel | null = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel('ll-call') : null;
-const say = (m: object) => bc?.postMessage({ ...m, tab });
+const say = (m: object) => bc?.postMessage({ ...m, tab, uid: auth.currentUser?.uid ?? '' });
 const set = (c: OpenCall | null) => {
   current = c;
   // Colleagues see "On a call" while it lasts.
@@ -97,12 +98,12 @@ export function leaveCall() {
   const others = stopEngine();
   say({ t: 'gone' });
   if (others > 0) return;
-  finishReservedRoom(c.url);
+  if (!c.group) finishReservedRoom(c.url);
   if (c.chatId) void updateDoc(doc(db, 'chats', c.chatId), { 'call.ended': Date.now() }).catch(() => {});
   if (c.sessionId) void updateDoc(doc(db, 'sessions', c.sessionId), { live: null }).catch(() => {});
 }
 onEngineEnded(() => {
-  if (current) finishReservedRoom(current.url);
+  if (current && !current.group) finishReservedRoom(current.url);
   set(null);
   say({ t: 'gone' });
 });
@@ -118,6 +119,27 @@ export function useOpenCall() {
   return c;
 }
 
+// A lesson that shows its class's call inside the page: the floating window steps aside for it.
+let docked = '';
+const dsubs = new Set<(id: string) => void>();
+export function useDocked() {
+  const [d, setD] = useState(docked);
+  useEffect(() => {
+    dsubs.add(setD);
+    setD(docked);
+    return () => void dsubs.delete(setD);
+  }, []);
+  return d;
+}
+export function useDockCall(classId: string, on: boolean) {
+  useLayoutEffect(() => {
+    if (!on || !classId) return;
+    const say = (v: string) => ((docked = v), dsubs.forEach((f) => f(v)));
+    say(classId);
+    return () => say('');
+  }, [classId, on]);
+}
+
 // Other tabs: the tab with the call says so every few seconds; the others show a handle at the
 // edge to bring the call over (it leaves there and joins here, in a moment).
 let remote: { call: OpenCall; at: number } | null = null;
@@ -127,12 +149,15 @@ const rset = (r: typeof remote) => {
   rsubs.forEach((f) => f(r?.call ?? null));
 };
 bc?.addEventListener('message', (e) => {
-  const m = e.data as { t: string; tab: string; url?: string; call?: OpenCall };
-  if (m.tab === tab) return;
+  const m = e.data as { t: string; tab: string; uid?: string; url?: string; call?: OpenCall };
+  // Only this person's own tabs hand a call over.
+  if (m.tab === tab || (m.uid ?? '') !== (auth.currentUser?.uid ?? '')) return;
   if (m.t === 'claim' && current) {
     // The call moved to another tab: it stops here, without ending it for the others.
+    rset({ call: current, at: Date.now() });
     set(null);
     stopEngine();
+    return;
   }
   if (m.t === 'here' && m.call) rset({ call: m.call, at: Date.now() });
   if (m.t === 'gone' || m.t === 'claim') rset(null);
@@ -143,6 +168,7 @@ if (bc)
     else if (remote && Date.now() - remote.at > 6000) rset(null);
   }, 2000);
 window.addEventListener('pagehide', () => current && say({ t: 'gone' }));
+export const callElsewhere = () => remote?.call ?? null;
 export function useCallElsewhere() {
   const [r, setR] = useState(remote?.call ?? null);
   useEffect(() => {

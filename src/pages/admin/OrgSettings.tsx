@@ -25,6 +25,7 @@ import {
   type Plan,
   type ProfileField,
 } from '../../lib/admin';
+import { RECORDING_DAYS, watchRecordingSwitches } from '../../lib/recordings';
 import { GB, GbInput, Meter, PageHead, Panel, Setting, Switch, fmtBytes, fmtGb, plural } from './ui';
 import { givenGb, orgGbOf } from './attention';
 import type { Go, OrgData } from './types';
@@ -33,6 +34,9 @@ import type { Go, OrgData } from './types';
 export function OrgRules({ d }: { d: OrgData }) {
   const { org } = d;
   const p = org.policy ?? {};
+  // Offered once a super admin has turned recording on.
+  const [recording, setRecording] = useState(false);
+  useEffect(() => watchRecordingSwitches((s) => setRecording(s.on === true)), []);
   const set = (x: OrgPolicy, what: string) => void savePolicy(org, x).then(() => d.note('Changed a rule', what));
   const on = (v: boolean) => (v ? 'on' : 'off');
   return (
@@ -73,6 +77,11 @@ export function OrgRules({ d }: { d: OrgData }) {
         )}
       </Panel>
       <Panel title="Calls">
+        {recording && (
+          <Setting title="Teachers can record online lessons" about={`Everyone in the call is told the whole time. Recordings are kept for ${RECORDING_DAYS} days, then deleted. Learners can watch one only after their teacher shares it. Recorded minutes count towards your call minutes.`}>
+            <Switch on={p.recordLessons === true} onChange={(v) => set({ recordLessons: v }, `Recording online lessons: ${on(v)}`)} label="Teachers can record online lessons" />
+          </Setting>
+        )}
         <Setting title="Keep microphone and camera records in call attendance" about="When off, calls still record who joined and when, but not microphone or camera.">
           <Switch on={p.recordCallMedia !== false} onChange={(v) => set({ recordCallMedia: v }, `Microphone and camera records: ${on(v)}`)} label="Keep microphone and camera records in call attendance" />
         </Setting>

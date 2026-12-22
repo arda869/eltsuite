@@ -37,8 +37,8 @@ export function CallPage() {
     <div className="kp">
       <header className="kp-top">
         {profile?.role === 'teacher' ? (
-          <Link to="/rooms" className="kp-brand" aria-label="ELT Suite Rooms: go to the start of Rooms">
-            <SuiteMark app="Rooms" color="#3b7f7a" iconKey="rooms" />
+          <Link to="/timetable" className="kp-brand" aria-label="ELT Suite Timetable: go to your timetable">
+            <SuiteMark app="Timetable" color="#8a6a4a" iconKey="timetable" />
           </Link>
         ) : (
           <Link to="/" className="kp-brand" aria-label="ELT Suite">

@@ -24,8 +24,8 @@ for (const file of ['src/components/AppGrid.tsx', 'src/components/routeApp.tsx']
 }
 
 test('every app colour is found', () => {
-  // Home, Classes, My Files, Collab, Resource Hub, Media Editor, Rooms, PDF, Messages, Timetable at least.
-  for (const c of ['#8b3d6b', '#c8764a', '#3667a6', '#2f6f9f', '#74762f', '#a8473a', '#3b7f7a', '#a6463a', '#7a4fa3', '#8a6a4a']) assert.ok(colours.has(c), c);
+  // Home, Classes, My Files, Collab, Resource Hub, Media Editor, PDF, Messages, Timetable at least.
+  for (const c of ['#8b3d6b', '#c8764a', '#3667a6', '#2f6f9f', '#74762f', '#a8473a', '#a6463a', '#7a4fa3', '#8a6a4a']) assert.ok(colours.has(c), c);
 });
 
 test('white text on every app’s deep shade reaches 4.5:1', () => {

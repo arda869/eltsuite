@@ -1,3 +1,4 @@
+import { clockText } from '../lib/roomPlan';
 import { TaskRenderer } from './TaskRenderer';
 import { ActivityStage } from '../communicative/ActivityStage';
 import { IconBtn } from './UiIcon';
@@ -220,6 +221,16 @@ export function SpotlightCard({ spotlight, taskId, onClose }: { spotlight?: Live
 // Learner: raise a hand, say "I'm stuck", or send a quick reaction.
 // The live bar's place: bottom left on a computer. On a phone it is a row of the lesson, under
 // Previous, Check and Next, so it never lies over them. --live-h tells that row how high to sit.
+// The time left, in the teacher's bar while groups work and their task is not on the screen.
+export function TimerLeft({ timer }: { timer?: LiveState['timer'] }) {
+  const [now, setNow] = useState(Date.now());
+  useEffect(() => {
+    const t = window.setInterval(() => setNow(Date.now()), 500);
+    return () => window.clearInterval(t);
+  }, []);
+  return timer && !timer.up ? <b className={'timer-left' + (timer.endsAt - now <= 60_000 ? ' last' : '')} role="timer" aria-label={`${clockText(timer.endsAt - now)} left`}>{clockText(timer.endsAt - now)}</b> : null;
+}
+
 export function LiveDock({ className = '', children }: { className?: string; children: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
@@ -234,7 +245,7 @@ export function LiveDock({ className = '', children }: { className?: string; chi
   return <div ref={ref} className={'live-float' + (className ? ' ' + className : '')}>{children}</div>;
 }
 
-export function SignalBar({ classId, uid, name, learnerId }: { classId: string; uid?: string; name: string; learnerId: string }) {
+export function SignalBar({ classId, uid, name, learnerId, noHand }: { noHand?: boolean; classId: string; uid?: string; name: string; learnerId: string }) {
   const me = useMySignal(classId, uid);
   const [open, setOpen] = useState(false);
   const reactRef = useDismiss<HTMLSpanElement>(open, () => setOpen(false));
@@ -242,7 +253,7 @@ export function SignalBar({ classId, uid, name, learnerId }: { classId: string; 
   const send = (p: Parameters<typeof setSignal>[2]) => setSignal(classId, uid, { name, learnerId, ...p });
   return (
     <div className="signal-bar" role="group" aria-label="Tell your teacher">
-      <IconBtn icon="hand" label={me?.hand ? 'Your hand is up · lower it' : 'Raise your hand'} active={!!me?.hand} onClick={() => send({ hand: !me?.hand, handAt: Date.now() })} />
+      {!noHand && <IconBtn icon="hand" label={me?.hand ? 'Your hand is up · lower it' : 'Raise your hand'} active={!!me?.hand} onClick={() => send({ hand: !me?.hand, handAt: Date.now() })} />}
       <IconBtn icon="stuck" label={me?.stuck ? 'Your teacher knows you need help · click when you’re OK' : 'I’m stuck: tell your teacher'} active={!!me?.stuck} onClick={() => send({ stuck: !me?.stuck })} />
       <span className="sig-react" ref={reactRef}>
         <IconBtn icon="react" label="Send a reaction" aria-expanded={open} active={open} onClick={() => setOpen((o) => !o)} />

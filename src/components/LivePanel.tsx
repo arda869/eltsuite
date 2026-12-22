@@ -50,7 +50,7 @@ type Props = {
 };
 
 // Find every question node by id, so answers can be shown as words rather than option numbers.
-function nodesById(content: JSONContent | null) {
+export function nodesById(content: JSONContent | null) {
   const out: Record<string, JSONContent> = {};
   const walk = (n: JSONContent) => {
     if (n.attrs?.id) out[n.attrs.id] = n;
@@ -64,7 +64,7 @@ function ungradedQuestion(id: string, answerKey: AnswerKey, nodes: Record<string
   return answerKey[id]?.ungraded === true || nodes[id]?.attrs?.noCorrectAnswer === true;
 }
 
-function label(node: JSONContent | undefined, r: Response): string {
+export function answerLabel(node: JSONContent | undefined, r: Response): string {
   if (!isAnswered(r)) return '';
   const a = node?.attrs ?? {};
   switch (node?.type) {
@@ -182,7 +182,7 @@ export function LivePanel({ classId, taskId, content, answerKey, presence, revea
     for (const a of answers) {
       const r = a.responses?.[focus];
       if (!isAnswered(r) || isCorrect(answerKey[focus], r)) continue;
-      const l = label(nodes[focus], r);
+      const l = answerLabel(nodes[focus], r);
       count[l] = (count[l] ?? 0) + 1;
     }
     return Object.entries(count).sort((a, b) => b[1] - a[1]).slice(0, 4);
@@ -199,7 +199,7 @@ export function LivePanel({ classId, taskId, content, answerKey, presence, revea
   const openAnswer = open ? byLearner[open.learnerId] : undefined;
   const openIndex = open ? qs.findIndex((q) => q.id === open.qid) : -1;
   const openResponse = open ? openAnswer?.responses?.[open.qid] : undefined;
-  const openText = open ? (qs[openIndex]?.type === 'writing' ? textOf(openResponse) : label(nodes[open.qid], openResponse)) : '';
+  const openText = open ? (qs[openIndex]?.type === 'writing' ? textOf(openResponse) : answerLabel(nodes[open.qid], openResponse)) : '';
   const openScore = open && isAnswered(openResponse) && !ungradedQuestion(open.qid, answerKey, nodes) && answerKey[open.qid] && answerKey[open.qid].kind !== 'writing' ? scoreQuestion(answerKey[open.qid], openResponse) : null;
   useEffect(() => {
     if (!open) return;
@@ -274,7 +274,7 @@ export function LivePanel({ classId, taskId, content, answerKey, presence, revea
           {shown.map((l) => {
             const a = byLearner[l.id];
             return (
-              <div key={l.id} className={'lg-row st-' + statusOf(l.id)} role="row">
+              <div key={l.id} className={'lg-row st-' + statusOf(l.id)} role="group" aria-label={l.displayName}>
                 <span role="button" tabIndex={0} onClick={() => setDetail(l)} onKeyDown={(e) => e.key === 'Enter' && setDetail(l)} className={'lg-name clickable' + (onlineIds.has(l.id) ? ' online' : '')} title={(onlineIds.has(l.id) ? (here.has(l.id) ? 'On this task' : 'Online') : 'Offline') + ' · click to see all answers'}>
                   <span className="lg-dot" aria-hidden="true" />
                   <Avatar k={avatars.byLearner[l.id]} name={l.displayName} size={20} />
@@ -287,7 +287,7 @@ export function LivePanel({ classId, taskId, content, answerKey, presence, revea
                 </span>
                 {qs.map((q) => {
                   const r = a?.responses?.[q.id];
-                  const text = label(nodes[q.id], r);
+                  const text = answerLabel(nodes[q.id], r);
                   const k = answerKey[q.id];
                   const s = !ungradedQuestion(q.id, answerKey, nodes) && isAnswered(r) && k && k.kind !== 'writing' ? scoreQuestion(k, r) : null;
                   const state = !isAnswered(r) ? 'empty' : !s ? 'neutral' : s.got === s.max ? 'right' : 'wrong';
@@ -389,7 +389,7 @@ function LearnerDetail({ classId, taskId, learner, answer, content, answerKey, o
             <span className="eyebrow">Show one answer to the class (the name stays hidden)</span>
             <span className="spot-btns">
               {questionIds(content).map((q, i) => {
-                const text = label(nodes[q.id], answer.responses?.[q.id]);
+                const text = answerLabel(nodes[q.id], answer.responses?.[q.id]);
                 const full = q.type === 'writing' ? textOf(answer.responses?.[q.id]) : text;
                 return full && !ungradedQuestion(q.id, answerKey, nodes) ? (
                   <button key={q.id} type="button" className="btn small-btn" onClick={() => (onSpotlight(q.id, `${i + 1}. ${full}`), onClose())}>

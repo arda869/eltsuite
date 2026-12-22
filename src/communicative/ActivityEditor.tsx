@@ -21,8 +21,7 @@ import { ActivityPaperPreview } from './PaperPreview';
 import { ItemGrid, gridColumns, richColumns, type GridChange } from './ItemGrid';
 import { ItemCards } from './ItemCards';
 import { mainWords, ownTitle } from './richFields';
-import { ACTIVITY_LABELS, OFFERED_KINDS, RETIRED_KINDS, RETIRED_NOTE, versionLetter, BOARD_RULE, BOARD_SQUARES, boardSquares, boardMoverOf, configFromNode, isBlankMaze, plainText, sameActivityPictureFrame, validateActivity, type ActivityKind, type ActivitySettings, type ActivityItem, ACTIVITY_COLOURS, boardStyleOf } from './model';
-import { withExample } from './examples';
+import { ACTIVITY_LABELS, VERSIONED_KINDS, OFFERED_KINDS, RETIRED_KINDS, RETIRED_NOTE, versionLetter, BOARD_RULE, BOARD_SQUARES, boardSquares, boardMoverOf, configFromNode, isBlankMaze, plainText, sameActivityPictureFrame, validateActivity, type ActivityKind, type ActivitySettings, type ActivityItem, ACTIVITY_COLOURS, boardStyleOf } from './model';
 import { MazeMaker, mazeDraftOf, mazeSummary, type MazeDraft } from './MazeMaker';
 import { MazePicture } from './MazeBoard';
 import { mazeSettingsOf } from './maze';
@@ -34,12 +33,14 @@ import { recordResourceMetric } from '../resourceHub/usageMetrics';
 import { SummaryBody, SummaryHeader } from './ActivitySummary';
 import { hasItemWords, isSummaryKind, itemNoun, readyLine } from './summary';
 import { PAIR_KINDS, isPairKind } from './pairModel';
-import { PAIR_DEFAULTS, PairActivitySettings, PairItemSettings, pairNewActivity } from './PairActivitySettings';
+import { PAIR_DEFAULTS, PairActivitySettings, PairItemSettings } from './PairActivitySettings';
+import { newCommunicativeActivity } from './newActivity';
+export { newCommunicativeActivity };
 import { deleteWithUndo } from '../editor/deleteWithUndo';
 import { BAR_EDITORS } from '../editor/elementKinds';
 import { BOARD_SHAPES, resizeBoardAt } from './BoardPanel';
 import { DOMINO_PLAYS, savedSettings, wayOfSettings } from './way';
-import { useTaskInteraction } from './wayContext';
+import { useActivityHalf, useTaskInteraction } from './wayContext';
 import { DOMINO_PLAY_NAME, DOMINO_PLAY_WHAT, TEAMS_LABEL } from './wayWords';
 import { BoardTyping } from './BoardTyping';
 
@@ -70,22 +71,6 @@ const defaults: Record<ActivityKind, string> = {
   passWrite: 'Read the last line. Write the next one, then pass the story on.', tiles: 'Move and turn the tiles until every touching edge makes a pair.',
   snap: 'Watch the cards turn over. When two cards match, be the first to tap Snap.', counters: 'Choose a counter and a space. Use the language on the space. Your group decides if the counter moves.',
 };
-// A new board starts filled, so teachers see a game they can play and type over its squares.
-const BOARD_EXAMPLE: [string, Record<string, unknown>?][] = [
-  ['Your favourite food'], ['Something you did last weekend'], ['A place you’d like to visit'], ['Your best friend', { special: 'back', move: 2 }],
-  ['A film you liked'], ['Your morning routine'], ['Something you can’t do yet', { special: 'miss' }], ['A good day you remember'],
-  ['Your dream job'], ['Something new you’d like to learn', { special: 'again' }],
-];
-function boardExample(ids: string[]): JSONContent[] {
-  const square = (n: number, title: string, more: Record<string, unknown> = {}): JSONContent => ({ type: 'pickCard', attrs: { title, activityItemId: ids[n], ...more }, content: [title && !more.special?.toString().match(/start|finish/) ? { type: 'paragraph', content: [{ type: 'text', text: title }] } : { type: 'paragraph' }] });
-  return [square(0, 'Start', { special: 'start' }), ...BOARD_EXAMPLE.map(([t, more], n) => square(n + 1, t, more)), square(ids.length - 1, 'Finish', { special: 'finish' })];
-}
-export function newCommunicativeActivity(kind: ActivityKind) {
-  const count = kind === 'snap' ? 4 : kind === 'counters' ? 12 : kind === 'tiles' ? 12 : kind === 'passWrite' ? 1 : kind === 'languageMaze' ? 1 : kind === 'formFill' ? 4 : kind === 'spot' ? 2 : kind === 'board' ? 12 : kind === 'bingo' ? 18 : kind === 'findSomeone' || kind === 'guessChart' ? 6 : kind === 'ranking' ? 4 : ['opinion', 'speaking', 'cue'].includes(kind) ? 1 : 3;
-  // No ready-made instruction: teachers write their own. The suggestion shows as a placeholder.
-  const ids = Array.from({ length: count }, () => newId());
-  return withExample(kind, pairNewActivity(kind, { type: 'communicativeActivity', attrs: { id: newId(), kind, instruction: '', settings: { ...(kind === 'formFill' ? { formColumns: 2 } : {}), ...(kind === 'passWrite' ? { passLines: 6 } : {}), ...(kind === 'tiles' ? { tileRows: 3, tileCols: 3 } : {}), ...(kind === 'snap' ? { snapPenalty: 'card' } : {}), ...(kind === 'counters' ? { counterCols: 4, counterLinks: 'touching', counterOccupied: 'block', counterWin: 'finish', counterCount: 1, counterAccept: 'most' } : {}), gridSize: 4, boardStyle: 'snake', seconds: 60, scoring: true, showNames: true, showCalls: false, nameOnce: false, layout: 'list', noCorrectAnswer: ['ranking', 'opinion', 'cue', 'survey', 'findSomeone', 'speaking', 'passWrite'].includes(kind) } }, content: (kind as string) === 'board' ? boardExample(ids) : Array.from({ length: count }, (_, n) => ({ type: 'pickCard', attrs: { title: (kind === 'board' || kind === 'counters') && n === 0 ? 'Start' : (kind === 'board' || kind === 'counters') && n === count - 1 ? 'Finish' : '', activityItemId: ids[n], ...((kind === 'board' || kind === 'counters') && (n === 0 || n === count - 1) ? { special: n === 0 ? 'start' : 'finish' } : {}) }, content: [{ type: 'paragraph' }] })) }));
-}
 
 // A black-and-white version of a card's picture, used when the cards print in black and white.
 function ActivityBwPicture({ bw, onChange }: { bw: string; onChange: (bw: string) => void }) {
@@ -180,6 +165,7 @@ function ActivityEditorView({ node, editor, getPos, updateAttributes, deleteNode
   const spotPictureA = c.kind === 'spot' ? c.items[0]?.picture : undefined;
   const pictureA = useImageSrc(classId, spotPictureA?.src ?? '');
   const people = [{ id: 'preview-a', name: 'Learner A' }, { id: 'preview-b', name: 'Learner B' }];
+  const half = useActivityHalf();
   const settings = (patch: Partial<ActivitySettings>) => { updateAttributes({ settings: savedSettings({ ...c.settings, ...patch }, { ...node.attrs.settings, ...patch }) }); setPreview(false); };
   const cardAt = (n: number) => {
     const pos = typeof getPos === 'function' ? getPos() : undefined;
@@ -350,6 +336,9 @@ function ActivityEditorView({ node, editor, getPos, updateAttributes, deleteNode
   };
   // Away from the activity it keeps its picture, even before every part is filled in; what's missing is named under it.
   const teachLook = !active && !summary ? (() => { try { return initialActivity(c, people); } catch { return null; } })() : null;
+  // Learner A's or learner B's half, chosen in the task's version switcher: what that learner sees once it starts.
+  const halfId = half === 'B' ? 'preview-b' : 'preview-a';
+  const halfLook = teachLook && half && VERSIONED_KINDS.includes(c.kind) ? (() => { try { const run = transition(c, teachLook, { type: 'start' }, { id: 'teacher', teacher: true }, Date.now()); return { c: configForLearner(c, run, halfId), s: stateForLearner(c, run, halfId) }; } catch { return null; } })() : null;
   // The items, as a grid. Find someone who, surveys and cue cards put them first while editing (board 10, 2).
   const colours = <div className="ca-setting ca-colour-setting"><span>Colours</span><span className="ca-swatches" role="radiogroup" aria-label="Colours">{ACTIVITY_COLOURS.map(o => <button key={o.v} type="button" role="radio" aria-checked={(c.settings.colours ?? 'class') === o.v} aria-label={o.label} title={o.label} className={`ca-swatch ca-pal-${o.v} ${(c.settings.colours ?? 'class') === o.v ? 'on' : ''}`} onClick={() => settings({ colours: o.v })} />)}</span></div>;
   // Cue cards start as one card, the same for everyone. Added versions are lettered like a task's versions.
@@ -379,8 +368,8 @@ function ActivityEditorView({ node, editor, getPos, updateAttributes, deleteNode
       <NodeViewContent className="pick-cards ca-rich-items" />
     </NodeViewWrapper>;
   }
-  return <NodeViewWrapper ref={wrap} className={`ca ca-editor-node block-node ca-editing-${c.kind} ${summary ? 'ca-sum-kind' : ''} ${gridColumns(c.kind).length ? 'ca-cards-hidden' : ''} ${active ? '' : 'ca-at-rest'}`} onMouseDown={(e: React.MouseEvent) => { if (!active && wrap.current?.contains(e.target as HTMLElement)) setActive(true); }}>
-    {!active && (summary ? <div className="ca-rest ca-sum" contentEditable={false}><SummaryBody c={c} classId={classId} ideas={ideas?.length ?? 0} editable={editor.isEditable} /></div> : <div className="ca-rest" contentEditable={false}>{(() => { const note = <p className="hint">{ACTIVITY_LABELS[c.kind]}: {issues[0]?.message ?? 'Click to edit.'}</p>; return teachLook ? <RestGuard fallback={note}><div className="ca-rest-stage" {...{ inert: '' }}><ActivityStage classId={classId} teacher config={c} state={teachLook} selfId="teacher" send={() => {}} /></div>{issues.length > 0 && <p className="hint ca-rest-missing">Still to do: {issues[0].message}</p>}</RestGuard> : note; })()}<span className="ca-rest-edit">Click to edit</span></div>)}
+  return <NodeViewWrapper ref={wrap} data-half={half && VERSIONED_KINDS.includes(c.kind) ? half : undefined} className={`ca ca-editor-node block-node ca-editing-${c.kind} ${summary ? 'ca-sum-kind' : ''} ${gridColumns(c.kind).length ? 'ca-cards-hidden' : ''} ${active ? '' : 'ca-at-rest'}`} onMouseDown={(e: React.MouseEvent) => { if (!active && wrap.current?.contains(e.target as HTMLElement)) setActive(true); }}>
+    {!active && (summary ? <div className="ca-rest ca-sum" contentEditable={false}><SummaryBody c={c} classId={classId} ideas={ideas?.length ?? 0} editable={editor.isEditable} /></div> : <div className="ca-rest" contentEditable={false}>{(() => { const note = <p className="hint">{ACTIVITY_LABELS[c.kind]}: {issues[0]?.message ?? 'Click to edit.'}</p>; return teachLook ? <RestGuard fallback={note}><div className="ca-rest-stage" data-half={halfLook ? half : undefined} {...{ inert: '' }}>{halfLook ? <ActivityStage classId={classId} teacher={false} config={halfLook.c} state={halfLook.s} selfId={halfId} send={() => {}} /> : <ActivityStage classId={classId} teacher config={c} state={teachLook} selfId="teacher" send={() => {}} />}</div>{issues.length > 0 && <p className="hint ca-rest-missing">Still to do: {issues[0].message}</p>}</RestGuard> : note; })()}<span className="ca-rest-edit">Click to edit</span></div>)}
     {summary ? <SummaryHeader c={c} issues={issues} active={active} editor={editor} getPos={getPos} ideas={editor.isEditable && <HubIdeasButton count={ideas?.length ?? 0} buttonRef={ideasButton} onOpen={() => setIdeasOpen(true)} />} onPreview={paper => { setOnPaper(paper); setPreviewOpen(true); }} onEdit={() => setActive(true)} onDone={() => setActive(false)} onRemove={deleteNode} />
      : <div className="mcq-tools" contentEditable={false}><Grip editor={editor} getPos={getPos} /><span className="block-label">{ACTIVITY_LABELS[c.kind]}</span>{editor.isEditable && <HubIdeasButton count={ideas?.length ?? 0} buttonRef={ideasButton} onOpen={() => setIdeasOpen(true)} />}<button type="button" className="btn small-btn" onClick={() => deleteWithUndo(deleteNode, editor)}>Delete</button></div>}
     {RETIRED_KINDS.includes(c.kind) && <p className="hint ca-retired" role="note" contentEditable={false}>{RETIRED_NOTE}</p>}
@@ -426,7 +415,7 @@ function ActivityEditorView({ node, editor, getPos, updateAttributes, deleteNode
     </div>}
     {making && <MazeMaker start={making} mode={blankMaze ? 'new' : c.settings.maze ? 'change' : 'older'} onAdd={d => { applyMaze(d); setMaking(null); setActive(true); }} onCancel={() => setMaking(null)} />}
     {!summary && gridBlock}
-    {(summary ? active : showCards || c.kind === 'spot') && (PER_ITEM.includes(c.kind) || c.kind === 'spot' || (c.kind !== 'bingo' && c.items.some(i => i.picture?.src))) && <MoreFold on={summary} kind={c.kind}><div className="ca-item-settings" contentEditable={false}><p className="ca-item-settings-head">{c.kind === 'board' ? 'Special squares' : ['dominoes', 'memory', 'findPartner'].includes(c.kind) ? 'Pairs: each card and the half it matches' : c.kind === 'spot' ? 'The two pictures' : 'More for each card'}</p>{c.items.map((item, n) => <details key={item.id} className="ca-item" open={['dominoes', 'memory', 'findPartner'].includes(c.kind) && !item.match?.trim() && !item.matchPicture?.src}><summary>{c.kind === 'board' ? 'Square' : ['dominoes', 'memory', 'findPartner'].includes(c.kind) ? 'Pair' : c.kind === 'spot' ? 'Picture' : 'Card'} {c.kind === 'spot' ? versionLetter(n) : n + 1}{item.title ? ` · ${item.title}` : ''}{item.match ? ` = ${item.match}` : ''}{item.special ? ` · ${item.special === 'back' ? 'Go back' : item.special === 'miss' ? 'Miss a turn' : item.special === 'again' ? 'Roll again' : item.special === 'start' ? 'Start' : 'Finish'}` : ''}</summary>
+    {(summary ? active : showCards || c.kind === 'spot') && (PER_ITEM.includes(c.kind) || c.kind === 'spot' || (c.kind !== 'bingo' && c.items.some(i => i.picture?.src))) && <MoreFold on={summary} kind={c.kind}><div className="ca-item-settings" contentEditable={false}><p className="ca-item-settings-head">{c.kind === 'board' ? 'Special squares' : ['dominoes', 'memory', 'findPartner'].includes(c.kind) ? 'Pairs: each card and the half it matches' : c.kind === 'spot' ? (half ? `Learner ${half}’s picture` : 'The two pictures') : 'More for each card'}</p>{c.items.map((item, n) => c.kind === 'spot' && half && n < 2 && n !== (half === 'B' ? 1 : 0) ? null : <details key={item.id} className="ca-item" open={['dominoes', 'memory', 'findPartner'].includes(c.kind) && !item.match?.trim() && !item.matchPicture?.src}><summary>{c.kind === 'board' ? 'Square' : ['dominoes', 'memory', 'findPartner'].includes(c.kind) ? 'Pair' : c.kind === 'spot' ? 'Picture' : 'Card'} {c.kind === 'spot' ? versionLetter(n) : n + 1}{item.title ? ` · ${item.title}` : ''}{item.match ? ` = ${item.match}` : ''}{item.special ? ` · ${item.special === 'back' ? 'Go back' : item.special === 'miss' ? 'Miss a turn' : item.special === 'again' ? 'Roll again' : item.special === 'start' ? 'Start' : 'Finish'}` : ''}</summary>
       {c.kind === 'spot' && <ActivityPicturePicker item={item} onChange={picture => itemAttrs(n, {picture: picture ?? null})} />}
       {item.picture?.src && <><label>Picture description<input value={item.picture.alt} onChange={e => itemAttrs(n, { picture: { ...item.picture, alt: e.target.value } })} /></label><button type="button" className="btn small-btn" onClick={() => itemAttrs(n, { picture: null })}>Remove this picture</button><label>Fit<NSelect value={item.picture.fit ?? 'cover'} onChange={e => itemAttrs(n, { picture: { ...item.picture, fit: e.target.value } })}><option value="cover">Fill the frame</option><option value="contain">Show the whole picture</option></NSelect></label><ActivityBwPicture bw={item.picture.bw ?? ''} onChange={bw => itemAttrs(n, { picture: { ...item.picture, bw } })} /></>}
       {['dominoes', 'memory', 'findPartner'].includes(c.kind) && <><label>Matching half<input value={item.match ?? ''} onChange={e => itemAttrs(n, { match: e.target.value })} /></label><ActivityPicturePicker item={{...item,title:'Matching half',picture:item.matchPicture}} onChange={picture=>itemAttrs(n,{matchPicture:picture??null})}/>{item.matchPicture?.src&&<label>Matching picture description<input value={item.matchPicture.alt} onChange={e=>itemAttrs(n,{matchPicture:{...item.matchPicture,alt:e.target.value}})}/></label>}</>}

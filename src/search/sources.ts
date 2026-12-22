@@ -32,7 +32,7 @@ const lessonIcon = (x: { type?: unknown; ltype?: unknown; mode?: unknown }, othe
 };
 const modeKeys = (icon: string) => (icon === MODE_ICON.online ? 'online lesson' : icon === MODE_ICON.devices ? 'face-to-face f2f devices' : icon === MODE_ICON.printouts ? 'face-to-face f2f printouts paper' : icon === KIND_ICON.self ? 'self-practice homework practice' : undefined);
 // Names an app had before, or goes by elsewhere: searching for one still finds it.
-const OLD_NAMES: Record<string, string> = { collab: 'Document Documents Docs', files: 'Personal files Archive Resources library', resourcehub: 'Hub', media: 'Recordings Recording Sound editor Videos Video editor Video studio Record together', orgadmin: 'Organisation', people: 'Messages Colleagues chats' };
+const OLD_NAMES: Record<string, string> = { timetable: 'Rooms Room Video rooms Video call Audio call Phone call someone Calendar Schedule', collab: 'Document Documents Docs', files: 'Personal files Archive Resources library', resourcehub: 'Hub', media: 'Recordings Recording Sound editor Videos Video editor Video studio Record together', orgadmin: 'Organisation', people: 'Messages Colleagues chats' };
 const DOC_ICON: Record<string, string> = { doc: 'collab', flash: 'cards', pd: 'reading', lesson: 'classes', pdf: 'pdf', game: 'games', file: 'archive' };
 // Each setting, opening straight to its part of Settings.
 const SETTINGS: [string, string, string][] = [
@@ -55,8 +55,8 @@ const SETTINGS: [string, string, string][] = [
   ['Message settings', '/settings#set-messages', 'People, notifications, emails, sounds, Enter to send'],
   ['Feature tips', '/settings#set-feature-tips', 'Tips about features, quiet hours'],
 ];
-const SUPER_PAGES: [string, string, string][] = [['Overview', 'overview', 'Super Admin'], ['Teachers', 'teachers', 'All teachers'], ['Invitation codes', 'codes', 'Invite teachers'], ['Organisations', 'orgs', 'Schools'], ['AI cost intelligence', 'ai-costs', 'Costs credits'], ['AI usage and access', 'ai', 'Allowances'], ['Apps', 'apps', 'Turn apps on or off'], ['Sounds for everyone', 'defaults', 'Game music, voices, recording limit'], ['Stock', 'stock', 'Stock pictures videos sounds music keys key API Pexels Pixabay safe search'], ['Activity', 'activity', 'What happened'], ['Super admins', 'supers', 'Who runs ELT Suite'], ['Brand kit', 'brand', 'Logo colours']];
-const ORG_PAGES: [string, string, string][] = [['Overview', 'overview', ''], ['Activity', 'activity', ''], ['Teachers', 'teachers', ''], ['Invitations', 'invites', 'Invite teachers, invitation codes'], ['Admins', 'admins', ''], ['Classes', 'classes', ''], ['Library', 'library', 'Shared files'], ['Rules', 'rules', 'Policies, levels, learner emails, document links'], ['Branding', 'brand', 'Logo, colour'], ['Plan and limits', 'space', 'Space, limits, call minutes']];
+const SUPER_PAGES: [string, string, string][] = [['Overview', 'overview', 'Super Admin'], ['Teachers', 'teachers', 'All teachers'], ['Invitation codes', 'codes', 'Invite teachers'], ['Organisations', 'orgs', 'Schools'], ['AI cost intelligence', 'ai-costs', 'Costs credits'], ['AI usage and access', 'ai', 'Allowances'], ['Apps', 'apps', 'Turn apps on or off, recording online lessons'], ['Sounds for everyone', 'defaults', 'Game music, voices, recording limit'], ['Stock', 'stock', 'Stock pictures videos sounds music keys key API Pexels Pixabay safe search'], ['Activity', 'activity', 'What happened'], ['Super admins', 'supers', 'Who runs ELT Suite'], ['Brand kit', 'brand', 'Logo colours']];
+const ORG_PAGES: [string, string, string][] = [['Overview', 'overview', ''], ['Activity', 'activity', ''], ['Teachers', 'teachers', ''], ['Invitations', 'invites', 'Invite teachers, invitation codes'], ['Admins', 'admins', ''], ['Classes', 'classes', ''], ['Library', 'library', 'Shared files'], ['Rules', 'rules', 'Policies, levels, learner emails, document links, recording lessons'], ['Branding', 'brand', 'Logo, colour'], ['Plan and limits', 'space', 'Space, limits, call minutes']];
 
 type TextCache = { u: number; text: string };
 const changedAt = (d: SharedDoc) => Math.max(ms(d.updatedAt), d.searchAt ?? 0);
@@ -199,6 +199,7 @@ export function useSearchIndex(active: boolean): { entries: Indexed[]; status: s
     const out: Entry[] = [];
     for (const a of SUITE_APPS) if (a.to && (teacher ? !a.only : !a.teacher)) out.push({ key: 'app:' + a.k, group: 'Apps', title: a.name, text: a.about, to: a.to, icon: a.k, keys: OLD_NAMES[a.k] });
     if (teacher) {
+      out.push({ key: 'calls:history', group: 'Apps', title: 'Call history', text: 'Who came to your classes, meetings and calls, and for how long', sub: 'Timetable', to: '/timetable?history', icon: 'timetable', keys: 'Rooms attendance recent calls video call' });
       for (const [t, to, about] of SETTINGS) out.push({ key: 'set:' + t, group: 'Settings', title: t, sub: t === 'Settings' ? about : 'Settings', keys: about, to, icon: 'settings' });
       for (const c of colleagues ?? []) out.push({ key: 'col:' + c.id, group: 'Colleagues', title: c.name, sub: [c.title, c.orgName].filter(Boolean).join(' · ') || 'Colleague', keys: ['colleague teacher', c.email].filter(Boolean).join(' '), to: `/people?p=${encodeURIComponent(c.id)}`, icon: 'person' });
       if (isSuper) {

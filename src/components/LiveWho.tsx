@@ -7,7 +7,7 @@ export function LiveWho({ classId, itemId, teacherName, selfId, compact }: { cla
   const here = all.filter((p) => p.itemId === itemId && isOnline(p));
   const names = here.map((p) => (p.learnerId === selfId ? 'You' : p.name.split(' ')[0])).sort((a, b) => (a === 'You' ? -1 : b === 'You' ? 1 : a.localeCompare(b)));
   return (
-    <div className={'live-who' + (compact ? ' compact' : '')} aria-label="Live lesson">
+    <div className={'live-who' + (compact ? ' compact' : '')} role="group" aria-label="Live lesson">
       <span className="live-who-top">
         <span className="live-dot" aria-hidden="true" />
         <b>Live</b>

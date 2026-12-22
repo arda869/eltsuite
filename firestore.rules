@@ -793,7 +793,28 @@ service cloud.firestore {
       // Where the teacher is in a lesson
       match /live/{docId} {
         allow read: if viewsClass(classId) || memberOf(classId);
+        // “This lesson is being recorded” is the server's to put up and take down.
+        allow write: if teachesClass(classId) && docId != 'recording';
+      }
+      // Groups in a live lesson: where one learner is, their sheet, who is with them and whether
+      // the teacher is listening. A learner reads only their own.
+      match /groupRooms/{learnerId} {
+        allow read: if viewsClass(classId);
+        allow get: if memberOf(classId) && myLearnerId() == learnerId;
         allow write: if teachesClass(classId);
+      }
+      // A learner's microphone and connection, as facts, for the class's teachers.
+      match /ready/{uid} {
+        allow read: if teachesClass(classId) || (isSelf(uid) && memberOf(classId));
+        allow create, update: if isSelf(uid) && memberOf(classId)
+          && request.resource.data.keys().hasOnly(['learnerId', 'voice', 'mic', 'net', 'inCall', 'away', 'at'])
+          && request.resource.data.away is list && request.resource.data.away.size() <= 8
+          && request.resource.data.learnerId == myLearnerId()
+          && request.resource.data.voice in ['ok', 'blocked', 'listening', 'unknown']
+          && request.resource.data.net in ['good', 'weak', 'lost']
+          && request.resource.data.mic is bool && request.resource.data.inCall is bool
+          && request.resource.data.at == request.time;
+        allow delete: if (isSelf(uid) && memberOf(classId)) || teachesClass(classId);
       }
 
       // Discussion board. Learners see approved, visible threads and posts plus their own;
@@ -1159,6 +1180,18 @@ service cloud.firestore {
       }
     }
 
+    // Recordings of online lessons (functions/learning/recording-core.js makes, stops, opens and
+    // deletes them). The class's teachers see them all; learners only those shared with the class.
+    // From a browser, sharing is the one thing that can change.
+    match /lessonRecordings/{id} {
+      allow read: if teachesClass(resource.data.classId)
+        || (resource.data.shared == true && memberOf(resource.data.classId));
+      allow update: if teachesClass(resource.data.classId)
+        && resource.data.status == 'ready'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['shared'])
+        && request.resource.data.shared is bool;
+    }
+
     match /voicePreviews/{voice} {
       allow read: if signedIn();
       allow create, update: if isOwner()
@@ -1420,6 +1453,14 @@ service cloud.firestore {
       allow create, update: if isOwner()
         && request.resource.data.keys().hasOnly(['open', 'at'])
         && request.resource.data.open is bool
+        && request.resource.data.at == request.time;
+    }
+    // Which call screen online lessons use: teachers and learners read it, a super admin sets it.
+    match /publicSettings/rooms {
+      allow get: if signedIn();
+      allow create, update: if isOwner()
+        && request.resource.data.keys().hasOnly(['lessonScreen', 'at'])
+        && request.resource.data.lessonScreen is bool
         && request.resource.data.at == request.time;
     }
     // Profile pictures everyone signed in can see, by chat id (see lib/faces.ts).

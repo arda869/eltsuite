@@ -19,7 +19,7 @@ import type { GroupSet } from '../lib/groups';
 // each group can have its own room, and learners move there and back with the teacher.
 
 // Teacher: the video button in the lesson, and the group rooms.
-export function TeacherLiveVideo({ c, live, teachingHere, groupSets, itemId }: { c: ClassDoc; live: LiveState | null; teachingHere: boolean; groupSets: GroupSet[]; itemId: string }) {
+export function TeacherLiveVideo({ c, live, teachingHere, groupSets, itemId, docked }: { c: ClassDoc; live: LiveState | null; teachingHere: boolean; groupSets: GroupSet[]; itemId: string; docked?: boolean }) {
   const open = useOpenCall();
   const inVideo = open?.classId === c.id;
   const sessions = useClassSessions(c.id);
@@ -61,10 +61,12 @@ export function TeacherLiveVideo({ c, live, teachingHere, groupSets, itemId }: {
     void joinClassVideo(c, true);
     setMenu(false);
   };
+  // The call is in the lesson itself (components/rooms/LessonCall), with its own groups.
+  if (docked) return null;
   return (
     <>
       <VideoButton c={c} teacher />
-      {teachingHere && inVideo && set && (
+      {teachingHere && inVideo && set && !live?.groupsOn && (
         <span className="menu-anchor">
           <button type="button" className={'btn small-btn lv-rooms' + (rooms ? ' on' : '')} onClick={() => setMenu((m) => !m)} aria-haspopup="menu" aria-expanded={menu}>
             <UiIcon name="groups" size={15} /> {rooms ? 'Group rooms open' : 'Group rooms'}
@@ -103,7 +105,7 @@ export function TeacherLiveVideo({ c, live, teachingHere, groupSets, itemId }: {
 export function LearnerLiveVideo({ c, live, myRoomId, itemId }: { c: ClassDoc | null; live: LiveState | null; myRoomId?: string; itemId: string }) {
   const open = useOpenCall();
   const on = !!c && isLive(live) && live?.itemId === itemId && !!live?.video && !!c.video?.url;
-  const target = on && myRoomId && live?.videoRooms?.[myRoomId] ? live.videoRooms[myRoomId] : null;
+  const target = on && !live?.groupsOn && myRoomId && live?.videoRooms?.[myRoomId] ? live.videoRooms[myRoomId] : null;
   const inClassVideo = !!c && open?.classId === c.id;
   // Already in the video: follow the teacher to the group's room, and back.
   useEffect(() => {
@@ -149,7 +151,7 @@ export function LiveStartWatch() {
     if (!key || key === seen.current) return void (seen.current = key);
     seen.current = key;
     if (loc.pathname.startsWith('/learn/' + live!.itemId)) return;
-    void getDoc(doc(db, 'classes', classId, 'items', live!.itemId)).then((s) => setItem({ id: s.id, title: String(s.data()?.title ?? 'The lesson'), video: s.exists() && hasVideoRoom(modeOfItem(s.data())) }), () => setItem({ id: live!.itemId, title: 'The lesson' }));
+    void getDoc(doc(db, 'classes', classId, 'items', live!.itemId)).then((s) => setItem({ id: s.id, title: String(s.data()?.title ?? 'The lesson'), video: s.exists() && hasVideoRoom(modeOfItem(s.data())) }), () => setItem({ id: live!.itemId, title: 'The lesson', video: true /* couldn’t read it: live.video decides */ }));
     setShown(key);
     if (!quietNow()) chimeOnce();
     if (document.hidden && 'Notification' in window && Notification.permission === 'granted') {

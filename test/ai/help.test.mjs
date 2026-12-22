@@ -36,7 +36,9 @@ test('catalogue links and source files are verified, recording limitations expli
     for (const source of a.source.split('; ')) assert.ok(readFileSync(new URL('../../' + source, import.meta.url), 'utf8').length > 0);
     validate(selectionSchema, { articleIds: [a.id] });
   }
-  assert.match(selectedArticles(['recordings'])[0].summary, /video-lesson recording.*not confirmed/);
+  // Recording a lesson has its own answer, which says it is off until it is turned on.
+  assert.match(selectedArticles(['recordings'])[0].summary, /To record a lesson you teach online, see “Record an online lesson”/);
+  assert.match(selectedArticles(['record-lesson'])[0].summary, /off until ELT Suite and your organisation’s admins turn it on/);
 });
 
 test('related help points only to shipped, verified alternatives', () => {

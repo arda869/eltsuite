@@ -7693,7 +7693,7 @@ label > .nsel > .sel { width: 100%; min-height: 38px; }
 .tbox-tools .sel, .r-item-head .sel, .r-mini .sel, .sed-silence .sel { height: 26px; font-size: 12px; }
 .sx .sel, .daw .sel { background: rgba(255, 255, 255, .06); color: inherit; border-color: rgba(255, 255, 255, .16); }
 
-/* Rooms: calls */
+/* Calls */
 .vc-small { right: 16px; bottom: 16px; width: 320px; height: 240px; border-radius: 18px; }
 .vc-t { display: flex; flex-direction: column; min-width: 0; line-height: 1.2; }
 .vc-t b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -9299,7 +9299,7 @@ body .dp .cd-main.has-nav.has-nav .dn { padding-left: max(12px, calc(var(--page-
 /* Home, simpler: today and the next lesson, getting started, then your classes and files beside
    what needs you, the things you can make and what's new in the Resource Hub. */
 .hm3 .hm-hero { --hero: var(--accent); min-height: 216px; background: linear-gradient(130deg, color-mix(in srgb, var(--hero) 15%, var(--paper)) 0%, color-mix(in srgb, var(--hero) 6%, var(--paper)) 52%, var(--paper) 100%); box-shadow: 0 0 0 1px color-mix(in srgb, var(--hero) 16%, var(--hair)), 0 26px 60px -42px color-mix(in srgb, var(--hero) 70%, #000); border-radius: 24px; padding: 30px 34px; gap: 28px; align-items: center; grid-template-columns: minmax(0, 1fr) minmax(300px, 400px); }
-/* The same rings as the Rooms hero, centred behind the next-lesson card. */
+/* Rings, centred behind the next-lesson card. */
 .hm3 .hm-hero-art i { top: 50%; right: 200px; bottom: auto; transform: translate(50%, -50%); border: 1px solid color-mix(in srgb, var(--hero) 22%, transparent); }
 .hm3 .hm-hero-art i:nth-child(1) { width: 600px; height: 600px; background: radial-gradient(circle, color-mix(in srgb, var(--hero) 10%, transparent) 0%, transparent 62%); }
 .hm3 .hm-hero-art i:nth-child(2) { width: 400px; height: 400px; border-color: color-mix(in srgb, var(--hero) 28%, transparent); background: none; }

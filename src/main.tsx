@@ -70,7 +70,6 @@ const QuizResultsPage = lazy(() => import('./quiz/ResultsPage').then((m) => ({ d
 const GamesRetiredPage = lazy(() => import('./quiz/GamesRetiredPage').then((m) => ({ default: m.GamesRetiredPage })));
 const DocPage = lazy(() => import('./pages/DocPage').then((m) => ({ default: m.DocPage })));
 const TimetablePage = lazy(() => import('./pages/TimetablePage').then((m) => ({ default: m.TimetablePage })));
-const RoomsPage = lazy(() => import('./pages/RoomsPage').then((m) => ({ default: m.RoomsPage })));
 const LiveStartWatch = lazy(() => import('./components/LiveVideo').then((m) => ({ default: m.LiveStartWatch })));
 const CallPage = lazy(() => import('./pages/CallPage').then((m) => ({ default: m.CallPage })));
 const CallHost = lazy(() => import('./components/Rooms').then((m) => ({ default: m.CallHost })));
@@ -122,6 +121,12 @@ const FeatureDiscovery = lazy(() => import('./discovery/FeatureDiscovery').then(
 function OldFilesAddress() {
   const { search, hash } = useLocation();
   return <Navigate to={'/my-files' + search + hash} replace />;
+}
+
+// Rooms is part of the Timetable: old links keep what they pointed at (?history, ?call=…).
+function RoomsRedirect() {
+  const { search, hash } = useLocation();
+  return <Navigate to={{ pathname: '/timetable', search, hash }} replace />;
 }
 
 // Recordings, the Video editor and Record together became Media Editor. Their addresses, kept in messages,
@@ -295,7 +300,7 @@ createRoot(document.getElementById('root')!).render(
           <Route path="/coach" element={<Navigate to="/" replace />} />
           <Route path="/classes" element={<TeacherOnly><TeacherHome /></TeacherOnly>} />
           <Route path="/timetable" element={<TeacherOnly><TimetablePage /></TeacherOnly>} />
-          <Route path="/rooms" element={<TeacherOnly><RoomsPage /></TeacherOnly>} />
+          <Route path="/rooms/*" element={<RoomsRedirect />} />
           <Route path="/tour" element={<TourPage />} />
           <Route path="/explore" element={<Navigate to="/tour" replace />} />
           <Route path="/resources" element={<ResourcesPage />} />

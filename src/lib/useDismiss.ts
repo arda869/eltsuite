@@ -9,23 +9,29 @@ export function useDismiss<T extends HTMLElement = HTMLElement>(open: boolean, c
     if (!open) return;
     const down = (e: MouseEvent | TouchEvent) => {
       const root = ref.current;
-      const target = e.target;
-      if (!root || !(target instanceof Node) || root.contains(target)) return;
+      // A menu can be in a window of its own (a pop-out), whose elements belong to that window.
+      const target = e.target as Node | null;
+      if (!root || !target || !('nodeType' in target) || root.contains(target)) return;
       // Select renders its choices in a portal. Keep this menu open while a choice
       // belonging to a Select inside it is pressed, so the choice can receive click.
-      const list = target instanceof Element ? target.closest('.sel-list') : null;
+      const list = 'closest' in target ? (target as Element).closest('.sel-list') : null;
       const listId = list?.querySelector('[role="listbox"]')?.id;
       if (listId && Array.from(root.querySelectorAll('[aria-controls]')).some((control) => control.getAttribute('aria-controls') === listId)) return;
       fn.current();
     };
     const key = (e: KeyboardEvent) => e.key === 'Escape' && fn.current();
-    document.addEventListener('mousedown', down);
-    document.addEventListener('touchstart', down, { passive: true });
-    document.addEventListener('keydown', key);
+    const docs = [...new Set([document, ref.current?.ownerDocument ?? document])];
+    for (const d of docs) {
+      d.addEventListener('mousedown', down);
+      d.addEventListener('touchstart', down, { passive: true });
+      d.addEventListener('keydown', key);
+    }
     return () => {
-      document.removeEventListener('mousedown', down);
-      document.removeEventListener('touchstart', down);
-      document.removeEventListener('keydown', key);
+      for (const d of docs) {
+        d.removeEventListener('mousedown', down);
+        d.removeEventListener('touchstart', down);
+        d.removeEventListener('keydown', key);
+      }
     };
   }, [open]);
   return ref;

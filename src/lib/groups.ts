@@ -20,7 +20,7 @@ export type Group = { id: string; name: string; members: string[] };
 export type GroupSet = { id: string; name: string; groups: Group[]; createdAt?: unknown };
 export type Audience = { mode: 'all' | 'groups' | 'learners'; groupSetId?: string; groupIds?: string[]; learnerIds?: string[] };
 export type DistMode = 'same' | 'room' | 'role' | 'choose' | 'random';
-export type Dist = { mode: DistMode; groupSetId?: string; sameId?: string; roomMap?: Record<string, string>; roleMap?: string[]; canChange?: boolean };
+export type Dist = { mode: DistMode; groupSetId?: string; sameId?: string; roomMap?: Record<string, string>; roleMap?: string[]; sheets?: Record<string, number>; canChange?: boolean }; // sheets: a place in roleMap given to one learner by name (groups in a live lesson)
 
 export const LEVELS = ['Easier', 'Standard', 'Challenge'];
 export const ROLE_NAMES = ['A', 'B', 'C', 'D'];
@@ -48,7 +48,7 @@ function shuffled<T>(a: T[]) {
   return out;
 }
 // Random groups of a given size. Leftovers join the last groups, so there are no groups of one.
-export function autoGroups(learnerIds: string[], size: number, prefix = 'Room'): Group[] {
+export function autoGroups(learnerIds: string[], size: number, prefix = 'Group'): Group[] {
   const ids = shuffled(learnerIds);
   const count = Math.max(1, Math.floor(ids.length / size));
   const groups: Group[] = Array.from({ length: count }, (_, i) => ({ id: gid(), name: `${prefix} ${i + 1}`, members: [] }));
@@ -59,9 +59,9 @@ export function autoGroups(learnerIds: string[], size: number, prefix = 'Room'):
 export function groupsByScore(learnerIds: string[], avg: Record<string, number>, count: number): Group[] {
   const ids = [...learnerIds].sort((a, b) => (avg[b] ?? -1) - (avg[a] ?? -1));
   const per = Math.ceil(ids.length / Math.max(1, count));
-  return Array.from({ length: count }, (_, i) => ({ id: gid(), name: `Room ${i + 1}`, members: ids.slice(i * per, (i + 1) * per) })).filter((g) => g.members.length);
+  return Array.from({ length: count }, (_, i) => ({ id: gid(), name: `Group ${i + 1}`, members: ids.slice(i * per, (i + 1) * per) })).filter((g) => g.members.length);
 }
-export const newGroup = (n: number): Group => ({ id: gid(), name: `Room ${n}`, members: [] });
+export const newGroup = (n: number): Group => ({ id: gid(), name: `Group ${n}`, members: [] });
 
 export function roomOf(set: GroupSet | undefined, learnerId: string) {
   return set?.groups.find((g) => g.members.includes(learnerId));
@@ -131,8 +131,8 @@ export function resolveAccess(tasks: Task[], sets: GroupSet[], roster: string[])
         const g = roomOf(set, lid);
         if (g && d.roomMap?.[g.id]) to = d.roomMap[g.id];
       }
-      if (d.mode === 'role' && set && d.roleMap?.length) {
-        const r = roleOf(set, lid, d.roleMap.length);
+      if (d.mode === 'role' && d.roleMap?.length) {
+        const r = d.sheets?.[lid] ?? roleOf(set, lid, d.roleMap.length);
         if (r >= 0 && d.roleMap[r]) to = d.roleMap[r];
       }
       (give[to] ?? give[t.id]).push(lid);

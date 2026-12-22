@@ -21,7 +21,6 @@ export const APP_MARKS = {
   home: "<path d=\"M4.5 10.6 12 4.3l7.5 6.3v8.4a1.5 1.5 0 0 1-1.5 1.5h-3.3v-5a2.7 2.7 0 0 0-5.4 0v5H6a1.5 1.5 0 0 1-1.5-1.5z\"/>",
   classes: "<rect x=\"3.5\" y=\"4\" width=\"17\" height=\"11\" rx=\"2\"/><path d=\"M7 8.3h6.5M7 11.3h4\"/><path d=\"M8.5 15 7 20M15.5 15l1.5 5\"/>",
   timetable: "<rect x=\"3.75\" y=\"5\" width=\"16.5\" height=\"15\" rx=\"2.3\"/><path d=\"M3.75 9.6h16.5M8.3 3.2v3.4M15.7 3.2v3.4\"/><path d=\"M8 13.4h.01M12 13.4h.01M16 13.4h.01M8 16.8h.01M12 16.8h.01\" stroke-width=\"2.6\"/>",
-  rooms: "<rect x=\"3\" y=\"6.3\" width=\"12.6\" height=\"11.4\" rx=\"2.6\"/><path d=\"M15.6 10.6 21 7.7v8.6l-5.4-2.9z\"/>",
   lessons: "<rect x=\"4.5\" y=\"3.5\" width=\"15\" height=\"17\" rx=\"2\"/><path d=\"M8 8h.01M8 12h.01M8 16h.01\" stroke-width=\"2.6\"/><path d=\"M11 8h5M11 12h5M11 16h3\"/>",
   collab: "<path d=\"M13.5 20.5H6.5A1.5 1.5 0 0 1 5 19V5a1.5 1.5 0 0 1 1.5-1.5h9A1.5 1.5 0 0 1 17 5v4.5\"/><path d=\"M8.3 8h5.4M8.3 11.4h3.4\"/><circle cx=\"17.3\" cy=\"14.2\" r=\"2.2\"/><path d=\"M13.4 20.5a3.9 3.9 0 0 1 7.8 0\"/>",
   pdf: "<path d=\"M6.5 3.5h7.6L18.5 8v11a1.5 1.5 0 0 1-1.5 1.5H6.5A1.5 1.5 0 0 1 5 19V5a1.5 1.5 0 0 1 1.5-1.5z\"/><path d=\"M13.8 3.7V8.2h4.5\"/><path d=\"M8.3 12.2h7.4M8.3 15.6h4.6\"/><path d=\"M7.6 15.6h8.8\" stroke-width=\"3.4\" stroke-opacity=\".3\"/>",
@@ -65,8 +64,7 @@ const APPS: App[] = [
   { k: 'colleagues', group: 'share', name: 'Colleagues', about: 'The teachers you work with, and what you share', to: '/people?show=colleagues', teacher: true, only: 'site', color: '#4f6b7a', glyph: APP_MARKS.colleagues, icon: I(APP_MARKS.colleagues) },
   { k: 'superadmin', group: 'run', name: 'Super Admin', about: 'Every teacher, organisation and app switch', to: '/admin', teacher: true, color: '#2f2e2d', glyph: APP_MARKS.superadmin, icon: I(APP_MARKS.superadmin) },
   { k: 'orgadmin', group: 'run', name: 'Organisation admin', about: 'Your organisation’s teachers, rules, branding and library', to: '/org-admin', teacher: true, color: '#5d6f80', glyph: APP_MARKS.orgadmin, icon: I(APP_MARKS.orgadmin) },
-  { k: 'timetable', group: 'teach', name: 'Timetable', about: 'Your classes and meetings, week by week', to: '/timetable', teacher: true, color: '#8a6a4a', glyph: APP_MARKS.timetable, icon: I(APP_MARKS.timetable) },
-  { k: 'rooms', group: 'teach', name: 'Rooms', about: 'Audio and video calls, and your classes’ video rooms', to: '/rooms', teacher: true, color: '#3b7f7a', glyph: APP_MARKS.rooms, icon: I(APP_MARKS.rooms) },
+  { k: 'timetable', group: 'teach', name: 'Timetable', about: 'Your classes and meetings, your video rooms and calls', to: '/timetable', teacher: true, color: '#8a6a4a', glyph: APP_MARKS.timetable, icon: I(APP_MARKS.timetable) },
 ];
 // For the sign-in page's picture of the suite.
 export const SUITE_APPS: readonly Pick<App, 'k' | 'name' | 'about' | 'color' | 'glyph' | 'to' | 'teacher' | 'only'>[] = APPS;
@@ -88,7 +86,7 @@ export function AppLogo({ k, size = 30 }: { k: string; size?: number }) {
 
 // Teaching first, then the apps you make and keep materials in, then where ideas come from, then people.
 // Running ELT Suite comes last.
-const ORDER = ['home', 'classes', 'lessons', 'timetable', 'rooms', 'files', 'collab', 'pdf', 'media', 'resourcehub', 'people', 'messages', 'superadmin', 'orgadmin'];
+const ORDER = ['home', 'classes', 'lessons', 'timetable', 'files', 'collab', 'pdf', 'media', 'resourcehub', 'people', 'messages', 'superadmin', 'orgadmin'];
 const rank = (k: string) => (ORDER.indexOf(k) + 1 || 99);
 
 // Fetch an app's code as the pointer reaches its tile, before navigation starts.
@@ -97,7 +95,6 @@ const appModules: Record<string, () => Promise<unknown>> = {
   home: () => import('../pages/HomePage'),
   classes: () => import('../pages/TeacherHome'),
   timetable: () => import('../pages/TimetablePage'),
-  rooms: () => import('../pages/RoomsPage'),
   lessons: () => import('../pages/AppFiles'),
   collab: () => import('../pages/AppFiles'),
   pdf: () => import('../pages/AppFiles'),

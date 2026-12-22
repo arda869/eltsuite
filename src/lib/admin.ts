@@ -75,6 +75,7 @@ export type OrgPolicy = {
   profiles?: boolean; // teachers are asked for a profile their colleagues see
   profileFields?: ProfileField[]; // what the profile asks for, in order
   externalTrainees?: boolean; // teacher trainers may add teachers from outside the organisation to training classes
+  recordLessons?: boolean; // teachers may record online lessons (off until turned on, and only once a super admin has turned recording on)
   recordCallMedia?: boolean; // false: call attendance keeps who joined and when, but not microphone or camera
 };
 export type Org = { id: string; name: string; plan: Plan; limitGb: number; adminEmails: string[]; teachers: Record<string, { name: string; email: string; title?: string; gb?: number; trainer?: boolean; invite?: string; tags?: string[] }>; tags?: Record<string, { name: string }>; perTeacherGb?: number; drives?: Record<string, { name: string; quotaGb: number; access?: DriveAccess }>; brand?: Brand; libraryName?: string; ttForms?: Record<string, { id: string; name: string; about?: string; fields: { id: string; label: string; kind: 'short' | 'long' | 'rating' | 'check'; hint?: string }[] }>; outside?: 'anyone' | 'org'; policy?: OrgPolicy; allow?: { trainers?: boolean; apps?: Record<string, boolean> }; limits?: OrgLimits; usage?: OrgUsage; createdAt?: unknown }; // allow: what the owner lets the organisation turn on
@@ -82,7 +83,7 @@ export type Org = { id: string; name: string; plan: Plan; limitGb: number; admin
 // The database rules keep it within them (see firestore.rules, orgHasRoom and countedIn).
 export type LimitKey = 'teachers' | 'classes' | 'learners' | 'callMinutes';
 export type OrgLimits = Partial<Record<LimitKey, number>>;
-export type OrgUsage = { classes?: number; learners?: number; callMinutes?: number; month?: string; bytes?: number; at?: number };
+export type OrgUsage = { classes?: number; learners?: number; callMinutes?: number; recordedMinutes?: number; month?: string; bytes?: number; at?: number };
 export type Teacher = { uid: string; name: string; email: string; avatar?: string; createdAt?: number; usedBytes?: number }; // usedBytes: what their files take, as their app last measured
 
 export const APP_KEYS: { k: string; name: string }[] = [
@@ -545,8 +546,7 @@ export const declineInvite = (inv: OrgInvite, uid: string) => updateDoc(doc(db, 
 export const APP_LIST: { k: string; name: string; about: string }[] = [
   { k: 'classes', name: 'Classes', about: 'Classes, lessons, self-practice and live teaching' },
   { k: 'lessons', name: 'Lessons', about: 'Every lesson a teacher makes, in one list' },
-  { k: 'timetable', name: 'Timetable', about: 'Classes and meetings, week by week' },
-  { k: 'rooms', name: 'Rooms', about: 'Audio and video calls, and each class’s video room' },
+  { k: 'timetable', name: 'Timetable', about: 'Classes and meetings, video rooms and calls' },
   { k: 'files', name: 'My Files', about: 'Lessons, documents, flashcards and reading' },
   { k: 'messages', name: 'Messages', about: 'In People: chats with learners and other teachers' },
   { k: 'colleagues', name: 'Colleagues', about: 'In People: the teachers they work with, and what they share' },
@@ -633,7 +633,7 @@ export const LIMITS: { k: LimitKey; label: string; unit: string; about: string }
   { k: 'teachers', label: 'Teachers', unit: 'teachers', about: 'Teachers in the organisation, including its admins who teach.' },
   { k: 'classes', label: 'Classes', unit: 'classes', about: 'Classes made in the organisation, open or archived.' },
   { k: 'learners', label: 'Learners', unit: 'learners', about: 'Learner accounts across its classes.' },
-  { k: 'callMinutes', label: 'Call minutes a month', unit: 'minutes', about: 'Video and audio calls and live lesson video, counted from the 1st of each month.' },
+  { k: 'callMinutes', label: 'Call minutes a month', unit: 'minutes', about: 'Video and audio calls, live lesson video and recorded minutes, counted from the 1st of each month.' },
 ];
 // What an organisation uses now, for each limit (teachers are counted from its list; the rest by
 // scripts/space.mjs every 15 minutes, and counted up at once as classes and learners are added).

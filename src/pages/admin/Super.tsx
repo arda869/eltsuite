@@ -1,4 +1,5 @@
 import { DeleteAccountDialog } from '../../components/DeleteAccountDialog';
+import { saveRecordingSwitches, watchRecordingSwitches, type RecordingSwitches } from '../../lib/recordings';
 import { DEFAULT_STUDIO_MINUTES, setStudioLimit, watchStudioLimit } from '../../lib/studio';
 import { VoicePreviews } from './VoicePreviews';
 import { QuizMusic } from './QuizMusic';
@@ -14,6 +15,7 @@ import { APP_LIST, appDefault, PLANS, addSuperAdmin, newOrg, removeOrgAdmin, rem
 import { useAuth } from '../../lib/auth';
 import { OWNER_EMAIL } from '../../lib/phonAudio';
 import { GB, BulkBar, Check, Drawer, DrawerPart, Empty, GbInput, Meter, PageHead, Panel, Pills, Search, Setting, Sheet, Switch, Who, ago, dateStr, daysSince, fmtBytes, fmtGb, plural, useNote, useSelection } from './ui';
+import { setLessonScreen, useLessonScreen } from '../../lib/roomsSwitch';
 import { WAIT_DAYS, givenGb, limitGbOf, teachesIn, usedOf } from './attention';
 import { saveSuperWorkbook } from './sheets';
 import type { Go, SuperData } from './types';
@@ -543,7 +545,34 @@ export function SuperApps({ d }: { d: SuperData }) {
           );
         })}
       </Panel>
+      <Panel title="Recording online lessons">
+        <LessonRecordingSwitches />
+      </Panel>
+      <Panel title="Rooms in online lessons">
+        <LessonScreenSwitch />
+      </Panel>
     </div>
+  );
+}
+
+// The call inside online lessons, or the call window as it was before.
+function LessonScreenSwitch() {
+  const on = useLessonScreen();
+  const [note, setNote] = useState('');
+  const change = async (v: boolean) => {
+    setNote('Saving…');
+    try {
+      await setLessonScreen(v);
+      setNote(v ? 'Saved. The call is inside the lesson again.' : 'Saved. Lessons use the call window. Calls that are on now carry on.');
+    } catch {
+      setNote('We couldn’t change that just now. Check your connection and try again.');
+    }
+  };
+  return (
+    <Setting title="Call inside the lesson" about="People, groups and answers sit beside the task in an online lesson. Turn this off to go back to the call window for everyone. If learners are in groups, bring them back first.">
+      {note && <span className="hint" role="status">{note}</span>}
+      <Switch on={on !== false} disabled={on === null} onChange={(v) => void change(v)} label="Call inside the lesson" />
+    </Setting>
   );
 }
 
@@ -567,6 +596,28 @@ export function SuperDefaults() {
         <StudioLimit />
       </Panel>
     </div>
+  );
+}
+
+// Recording online lessons is off everywhere until it is turned on here. The server checks it too.
+function LessonRecordingSwitches() {
+  const [s, setS] = useState<RecordingSwitches | null>(null);
+  const [error, setError] = useState('');
+  useEffect(() => watchRecordingSwitches(setS), []);
+  const save = (patch: RecordingSwitches) => (setError(''), void saveRecordingSwitches(patch).catch(() => setError('We couldn’t save that just now. Check your connection and try again.')));
+  return (
+    <>
+      <p className="hint">Daily charges for each recorded minute and for keeping it. Nothing is recorded, and nothing costs anything, while this is off.</p>
+      <Setting title="Recording can be used" about="Then each organisation’s admins turn it on for their teachers, in Rules. It’s off for them until they do.">
+        <Switch on={s?.on === true} onChange={(v) => save({ on: v })} label="Recording can be used" />
+      </Setting>
+      {s?.on && (
+        <Setting title="Teachers with no organisation can record" about="Off until you turn it on.">
+          <Switch on={s.solo === true} onChange={(v) => save({ solo: v })} label="Teachers with no organisation can record" />
+        </Setting>
+      )}
+      {error && <span className="error" role="alert">{error}</span>}
+    </>
   );
 }
 

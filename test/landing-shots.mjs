@@ -84,8 +84,8 @@ const shots = {
     await p.waitForTimeout(3000);
     await quiet();
   },
-  // Rooms: every class has its own video room, ready to start.
-  async rooms() { await go('/rooms', 4000); },
+  // The Timetable: every class has its own video room beside the week.
+  async rooms() { await go('/timetable', 4000); },
   async sound() { await go(`/media/recording/x?class=${demo.classId}&media=${demo.mediaId}`, 6000); },
   // The real Speech composer, with a fictional dialogue typed in.
   async speech() {

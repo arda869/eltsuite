@@ -6,6 +6,7 @@ async function blankTask(p){const gap=p.locator('.task-insert').last();await gap
 import {seedPeople} from './people-seed.mjs';
 import {documentChrome,highlightJourney} from './tuesday-latest.mjs';
 import {documentSharing} from './document-sharing.mjs';
+import {roomsJourneys} from './rooms-journeys.mjs';
 import {standaloneLinksGone} from './standalone-links-gone.mjs';
 import {startPagesLook,startPagesFiles,startPagesTemplates} from './start-pages.mjs';
 import {resourcesLayout,fieldCut} from './resources-layout.mjs';
@@ -621,8 +622,9 @@ const J = {
     if (await s.p.locator('.dock-faces, .dock-bar .dock-win').count()) throw Error('Open chats and faces should hide while you teach live.');
     await s.p.goto(`${BASE}/rooms`);
     await s.p.waitForLoadState('networkidle');
-    // Rooms is a place like any other: Messages is in its bar.
-    await s.p.locator('.suite-topbar .msgs-btn').waitFor({ timeout: 10000 }).catch(() => { throw Error('Rooms should have the Messages button in its bar.'); });
+    // Rooms is part of the Timetable, a place like any other: Messages is in its bar.
+    await s.p.waitForURL('**/timetable');
+    await s.p.locator('.suite-topbar .msgs-btn').waitFor({ timeout: 10000 }).catch(() => { throw Error('The Timetable should have the Messages button in its bar.'); });
     return s;
   },
   'Confirmations name what goes, end “You can’t undo this.” and the button names the action': async b => {
@@ -1677,8 +1679,18 @@ const J = {
     await s.p.locator('.ca-editor-node').nth(1).click();
     await s.p.locator('.ca-editor-node, .el-panel').getByText('Mark the differences', { exact: true }).first().waitFor();
     // Its two pictures are named as the learners' versions are: Picture A and Picture B, never Card 1 and Card 2.
+    // The version switcher chooses whose picture is on show and edited: Learner A’s, then Learner B’s.
+    const showHalf = async l => {
+      await s.p.locator('.task-row.half-row', { hasText: `Learner ${l}` }).first().getByRole('button').click();
+      if (await s.p.locator('.lesson-task-surface:not(.is-editing)').count()) await s.p.getByRole('button', { name: 'Edit task', exact: true }).click();
+      await s.p.locator(`.ca-editor-node[data-half="${l}"]:visible`).click();
+      await s.p.locator('.ca-editor-node, .el-panel').getByText('Mark the differences', { exact: true }).first().waitFor();
+    };
+    await showHalf('A');
+    if (!(await s.p.locator('.ca-editor-node').nth(1).innerText()).includes('Picture A')) throw Error('Learner A of spot the difference should show “Picture A”.');
+    await showHalf('B');
     const spotText = await s.p.locator('.ca-editor-node').nth(1).innerText();
-    for (const label of ['Picture A', 'Picture B']) if (!spotText.includes(label)) throw Error(`Spot the difference should name “${label}”.`);
+    if (!spotText.includes('Picture B')) throw Error('Learner B of spot the difference should show “Picture B”.');
     if (/card [12]\b/i.test(spotText)) throw Error('Spot the difference still says Card 1 or Card 2.');
     const tags = await s.p.locator('.ca-editor-node').nth(1).locator('.pick-card-n').evaluateAll(els => els.map(el => getComputedStyle(el, '::before').content));
     if (!tags.length || tags.some(t => !/^"Picture /.test(t))) throw Error(`Spot the difference pictures are tagged ${JSON.stringify(tags)}.`);
@@ -3625,14 +3637,20 @@ const J = {
     await s.p.goto(BASE + '/');
     await openAssistant(s.p);
     const panel = s.p.getByRole('dialog', { name: 'ELT Suite assistant' });
+    // A question the library answers word for word is answered at once: recording a lesson has its own answer now.
     await panel.getByRole('button', { name: 'How do I record a lesson?', exact: true }).click();
+    await panel.getByRole('heading', { name: 'Record an online lesson' }).waitFor();
+    if (!await panel.getByText(/It’s off until ELT Suite and your organisation’s admins turn it on/).isVisible()) throw Error('Help should say that recording a lesson is off until it is turned on.');
+    await panel.getByRole('button', { name: 'Clear chat' }).click();
+    await panel.getByLabel('Ask how to use ELT Suite', { exact: true }).fill('I want to record some listening');
+    await panel.getByRole('button', { name: 'Send help question' }).click();
     await panel.locator('.help-thinking .ai-mark.is-working').waitFor();
     await panel.getByRole('heading', { name: 'Make a listening recording' }).waitFor();
     await panel.getByRole('heading', { name: 'Turn a script into AI speech' }).waitFor();
     await panel.locator('.help-suggestion summary').click();
     await panel.getByText(/choose Draft with AI/).waitFor();
     if (await s.p.locator('.help-launch, .discovery-launch').count()) throw Error('Floating launchers still cover page content.');
-    if (!await panel.getByText(/video-lesson recording.*not confirmed/).isVisible()) throw Error('Recording limitation was lost.');
+    if (!await panel.getByText(/To record a lesson you teach online/).isVisible()) throw Error('The way to recording a lesson was lost.');
     await panel.getByRole('button', { name: 'Yes, this helped' }).click();
     await panel.getByText('Feedback saved', { exact: true }).waitFor();
     await panel.getByLabel('Ask how to use ELT Suite', { exact: true }).fill('FAIL_TEST');
@@ -3784,13 +3802,13 @@ const J = {
     const list=tools.getByRole('tablist',{name:'Tools'});
     if(await list.getAttribute('aria-orientation')!=='vertical')throw Error('The tools list is not vertical');
     const names=(await list.getByRole('tab').allInnerTexts()).map(t=>t.trim());
-    if(names.join('|')!=='Sounds and stress|Communicative activities|Partner sheets|Worksheet view|Recordings|Lesson assistant')throw Error('The tools are not the agreed six: '+names.join('|'));
+    if(names.join('|')!=='Sounds and stress|Communicative activities|Partner sheets|Worksheet view|Media Editor|Lesson assistant')throw Error('The tools are not the agreed six: '+names.join('|'));
     const captions={
       'Sounds and stress':'Mark stress, the schwa, linking and phonemic symbols on any text, the way you would on the board.',
       'Communicative activities':'Board games, bingo, cards and dominoes, ready to fill with your language.',
       'Partner sheets':'Make Learner A and Learner B versions of an information gap in one place.',
       'Worksheet view':'Your lesson becomes professionally designed A4 pages, in colour or black and white.',
-      'Recordings':'Make the listening for your lesson, with different voices for each speaker.',
+      'Media Editor':'Make the listening for your lesson, with different voices for each speaker.',
       'Lesson assistant':'Ask for a simpler version or a pre-teach stage, and see every change before you keep it.',
     };
     const shown=async()=>{const t=list.locator('[role=tab][aria-selected=true]');const id=await t.getAttribute('aria-controls');const panel=p.locator('#'+id);if(!await panel.isVisible())throw Error('The chosen tab’s panel is hidden');return {name:(await t.innerText()).trim(),caption:(await panel.locator('p').innerText()).trim()};};
@@ -7132,7 +7150,7 @@ const J = {
     await s.p.waitForFunction(() => Object.values(JSON.parse(localStorage.getItem('mockfs'))).some(m => m?.text === 'GIF' && JSON.stringify(m.content).includes('media.giphy.com/media/cat-one/giphy.gif')));
     return s;
   },
-  'Timetable: a class added, and Rooms': async (b) => {
+  'Timetable: a class added, its video rooms and calls': async (b) => {
     const s = await session(b);
     await s.p.goto(`${BASE}/timetable`);
     await see(s.p, '.ttb-grid, .ttb-sched', 'the timetable');
@@ -7173,8 +7191,231 @@ const J = {
     await axe(s.p, 'Timetable card', A11Y_FOUND);
     await s.p.keyboard.press('Escape');
     await s.p.goto(`${BASE}/rooms`);
-    await see(s.p, 'text=Class video rooms', 'Rooms');
-    await axe(s.p, 'Rooms', A11Y_FOUND);
+    await s.p.waitForURL('**/timetable');
+    await see(s.p, '.ttb-side h2:has-text("Video rooms")', 'the video rooms beside the week');
+    await s.p.getByRole('button', { name: 'Call a colleague or learner' }).click();
+    const call = s.p.getByRole('dialog', { name: 'Call a person' });
+    await call.getByRole('searchbox').fill('Mia');
+    await call.getByRole('button', { name: /^Video call with Mia/ }).waitFor();
+    await s.p.waitForTimeout(500);
+    await axe(s.p, 'Call a person', A11Y_FOUND);
+    await call.getByRole('link', { name: 'Call history' }).click();
+    await s.p.waitForURL('**/timetable?history');
+    await see(s.p, 'h1:has-text("Call history")', 'the call history');
+    await axe(s.p, 'Call history', A11Y_FOUND);
+    return s;
+  },
+  'Timetable video rooms: who is waiting, Start teaching with video only online, a call with a link, and old Rooms links': async (b) => {
+    const s = await session(b);
+    const { demo } = s;
+    // An online lesson on now with a learner waiting; the same class in the classroom tomorrow.
+    await s.p.evaluate(async ({ classId, itemId }) => {
+      const { doc, setDoc, getDoc, Timestamp } = await import('/test/mock/firestore.ts');
+      const c = await getDoc(doc({}, 'classes', classId));
+      const owner = c.data().teacherId, at = Date.now() - 5 * 60000;
+      const base = { owner, ownerName: 'Arda', kind: 'class', classId, title: c.data().name, mins: 60, weeks: 1, live: null, at: 1 };
+      await setDoc(doc({}, 'classes', classId), { video: { url: 'mock:class?n=1', room: 'c-demo' } }, { merge: true });
+      await setDoc(doc({}, 'sessions', 'on-now'), { ...base, itemId, start: at, online: true });
+      await setDoc(doc({}, 'sessions', 'in-room'), { ...base, itemId, start: at + 864e5, online: false, place: 'Room 4' });
+      await setDoc(doc({}, 'classes', classId, 'presence', 'mia'), { name: 'Mia Chan', learnerId: 'mia', itemId: '', taskId: '', at: Timestamp.fromMillis(Date.now() + 36e5), video: true });
+      await setDoc(doc({}, 'classes', classId, 'presence', 'leo'), { name: 'Leo Wong', learnerId: 'leo', itemId: '', taskId: '', at: Timestamp.fromMillis(Date.now() + 36e5) });
+    }, demo);
+    await s.p.goto(`${BASE}/rooms?view=old#now`);
+    await s.p.waitForURL((u) => u.pathname === '/timetable' && u.search === '?view=old' && u.hash === '#now');
+    await s.p.locator('.ttb-room', { hasText: '1 waiting' }).getByRole('button', { name: /^Open / }).waitFor();
+    if (!(await s.p.title()).includes('Timetable')) throw Error('Old Rooms links should open the Timetable.');
+    // Its card: the lesson, the groups, who is waiting. A learner only in the lesson is not waiting.
+    await s.p.keyboard.press('a');
+    await s.p.locator('.ttb-srow').first().click();
+    const card = s.p.locator('.ttb-card');
+    await card.getByText('1 learner is waiting in the room').waitFor();
+    await card.getByText('Mia', { exact: true }).waitFor();
+    await card.getByRole('button', { name: /^(Make|Change)( the)? groups$/ }).click();
+    await s.p.getByRole('dialog', { name: 'Groupings' }).waitFor();
+    await s.p.keyboard.press('Escape');
+    await card.waitFor();
+    await s.p.waitForTimeout(400);
+    await axe(s.p, 'Class card in the timetable', A11Y_FOUND);
+    await card.getByRole('button', { name: 'Start teaching' }).click();
+    await s.p.waitForURL(`**/class/${demo.classId}/lesson/${demo.itemId}?teach=1`);
+    if (!(await s.p.evaluate(async () => !!(await import('/src/lib/calls.ts')).openCallNow()))) throw Error('An online lesson should open its video.');
+    // Face to face: teaching, no video. The online lesson is over first: while it is on, going live in
+    // this lesson opens its video, as it should.
+    const onNow = await s.p.evaluate(async () => { const { doc, getDoc, deleteDoc } = await import('/test/mock/firestore.ts'); const d = doc({}, 'sessions', 'on-now'); const was = (await getDoc(d)).data(); await deleteDoc(d); return was; });
+    await s.p.goto(`${BASE}/timetable`);
+    await s.p.locator('.ttb-room').first().waitFor();
+    await s.p.keyboard.press('a');
+    await s.p.locator('.ttb-srow', { hasText: 'Room 4' }).first().click();
+    await card.getByText('Face to face, so there’s no video').waitFor();
+    if (await card.getByText(/waiting/).count()) throw Error('A face-to-face lesson should say nothing about a video room.');
+    await card.getByRole('button', { name: 'Start teaching' }).click();
+    await s.p.waitForURL(`**/class/${demo.classId}/lesson/${demo.itemId}?teach=1`);
+    await s.p.waitForTimeout(500);
+    if (await s.p.evaluate(async () => !!(await import('/src/lib/calls.ts')).openCallNow())) throw Error('A face-to-face lesson should open no video.');
+    await s.p.evaluate(async (was) => { const { doc, setDoc } = await import('/test/mock/firestore.ts'); await setDoc(doc({}, 'sessions', 'on-now'), was); }, onNow);
+    // 24 px at the sides, 16 px from 1024 px down, and no widest size: the week and Call history alike.
+    for (const [path, inner] of [['/timetable', '.ttb-main'], ['/timetable?history', '.ttc-head']]) {
+      await s.p.goto(BASE + path); await s.p.locator(inner).first().waitFor();
+      for (const [width, side] of [[1920, 24], [1440, 24], [1024, 16], [390, 16]]) {
+        await s.p.setViewportSize({ width, height: 900 });
+        await s.p.waitForFunction(([inner, side]) => { const r = document.querySelector(inner).getBoundingClientRect(); const page = document.querySelector('.shell').getBoundingClientRect(); return page.width >= innerWidth - 16 && Math.abs(page.right - r.right - side) <= 1; }, [inner, side], { timeout: 5000 }).catch(() => { throw Error(`${path} should end ${side} px from the edge at ${width} px.`); });
+      }
+    }
+    // On a phone: what is on now sits above the days, the rest is in the drawer.
+    await s.p.setViewportSize({ width: 390, height: 844 });
+    await s.p.goto(`${BASE}/timetable`);
+    await s.p.locator('.ttb-onnow', { hasText: '1 waiting' }).waitFor();
+    if (await s.p.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1)) throw Error('The timetable scrolls sideways on a phone.');
+    await axe(s.p, 'Timetable with a room open on a phone', A11Y_FOUND);
+    // Rooms is gone from the apps, and its words still find the Timetable.
+    await s.p.setViewportSize({ width: 1440, height: 900 });
+    for (const words of ['rooms', 'video call']) {
+      await s.p.keyboard.press('Control+k');
+      const find = s.p.getByRole('combobox').or(s.p.locator('.sp-input, .sp input')).first();
+      await find.fill(words);
+      await s.p.getByRole('option', { name: /^Timetable/ }).first().waitFor();
+      await s.p.keyboard.press('Escape');
+    }
+    // A call anyone can join with its link.
+    await s.p.evaluate(async () => { const { doc, setDoc } = await import('/test/mock/firestore.ts'); await setDoc(doc({}, 'callRooms', 'r-smoke'), { state: 'free', url: 'mock:instant?n=1' }); });
+    await s.p.getByRole('button', { name: 'Call a colleague or learner' }).click();
+    await s.p.getByRole('button', { name: 'Start a call with a link' }).click();
+    await s.p.locator('.ttb-calllink code').waitFor();
+    return s;
+  },
+  'Recording a lesson: off until it is turned on, everyone is told, and learners see it only once it is shared': async (b) => {
+    const s = await session(b);
+    const { demo } = s;
+    const T = s.p;
+    await T.setViewportSize({ width: 1440, height: 900 });
+    const put = (path, data) => T.evaluate(async ([path, data]) => { const { doc, setDoc } = await import('/test/mock/firestore.ts'); await setDoc(doc({}, path), data, { merge: true }); }, [path, data]);
+    const get = (path) => T.evaluate(async (path) => { const { doc, getDoc } = await import('/test/mock/firestore.ts'); return (await getDoc(doc({}, path))).data(); }, path);
+    const room = { url: 'mock:class?n=4', title: 'B1 Evening', sub: 'Class video room', kind: 'video', classId: demo.classId };
+    const openRoom = async (p, call = room) => { await p.waitForFunction(() => !!window.__openCall); await p.evaluate((c) => window.__openCall(c), call); };
+    const me = await T.evaluate(() => sessionStorage.getItem('mockuid') || 'teacher1');
+    await put(`classes/${demo.classId}`, { video: { url: room.url, room: 'c-demo' } });
+    await put('orgs/rec-org', { name: 'Harbour School', plan: 'school', limitGb: 50, adminEmails: ['teacher@example.com'], teachers: { [me]: { name: 'Arda', email: 'teacher@example.com' } }, policy: {} });
+    await put(`accounts/${me}`, { org: 'rec-org' });
+    // First with the earlier call window; the call inside the lesson comes at the end.
+    await put('publicSettings/rooms', { lessonScreen: false });
+    const teach = `${BASE}/class/${demo.classId}/lesson/${demo.itemId}?teach=1`;
+    await T.goto(teach);
+    await T.waitForFunction((c) => JSON.parse(localStorage.mockfs)[`classes/${c}/live/state`]?.teaching === true, demo.classId);
+    await openRoom(T);
+    await T.locator('.ks .ks-leave').waitFor();
+    // Off: no button, and asking the server directly starts nothing.
+    const askServer = () => T.evaluate(async (classId) => { try { await (await import('/src/lib/recordings.ts')).askRecording({ action: 'start', classId, id: 'sneaky' }); return 'started'; } catch (e) { return e.message; } }, demo.classId);
+    const record = T.getByRole('button', { name: 'Record the lesson' });
+    for (const [on, rule] of [[false, true], [true, false]]) {
+      await put('admin/recording', { on }); await put('orgs/rec-org', { policy: { recordLessons: rule } });
+      await T.waitForTimeout(300);
+      if (await record.count()) throw Error('Recording should not be offered while it is off.');
+      const said = await askServer();
+      if (!/Recording is off for your organisation/.test(said)) throw Error('Recording started while it was off: ' + said);
+    }
+    if (await get('lessonRecordings/sneaky') || await T.evaluate(() => localStorage.getItem('mockDaily'))) throw Error('Nothing should reach Daily while recording is off.');
+    // On: a group room never offers it; the main room does, and says what will happen first.
+    await put('orgs/rec-org', { policy: { recordLessons: true } });
+    await record.waitFor();
+    await openRoom(T, { ...room, url: 'mock:/r-abc?n=3', title: 'Group 1' });
+    await record.waitFor({ state: 'detached' });
+    await openRoom(T);
+    await record.click();
+    const sure = T.getByRole('dialog', { name: 'Record this lesson?' });
+    await sure.getByText(/anyone who joins later/).waitFor();
+    await sure.getByText(/30 days/).waitFor();
+    await axe(T, 'The question before recording', A11Y_FOUND);
+    await sure.getByRole('button', { name: 'Start recording' }).click();
+    const stop = T.getByRole('button', { name: 'Stop recording' });
+    await stop.waitFor();
+    await T.locator('.lrec-notice', { hasText: 'This lesson is being recorded' }).waitFor();
+    await axe(T, 'A call being recorded', A11Y_FOUND);
+    // A learner who joins now, on a phone, is told; and can see no recording.
+    const L = await s.ctx.newPage();
+    await L.setViewportSize({ width: 390, height: 844 });
+    await L.goto(`${BASE}/dev.html?as=Mia`);
+    await L.waitForFunction(() => window.__mockDone && sessionStorage.getItem('mockuid') !== 'teacher1');
+    await L.goto(`${BASE}/learn/${demo.itemId}`);
+    await openRoom(L);
+    await L.locator('.lrec-notice', { hasText: 'This lesson is being recorded' }).waitFor();
+    if (await L.getByRole('button', { name: /Stop recording|Record the lesson/ }).count()) throw Error('A learner should have no recording controls.');
+    if (await L.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1)) throw Error('The call scrolls sideways on a phone.');
+    await axe(L, 'A learner’s call being recorded on a phone', A11Y_FOUND);
+    await openRoom(L, { ...room, url: 'mock:/r-abc?n=3', title: 'Group 1' });
+    await L.locator('.lrec-notice', { hasText: 'This room isn’t' }).waitFor();
+    // Leaving the call stops it, and the notice comes down for everyone.
+    await openRoom(T); await T.locator('.ks .ks-leave').click();
+    const over = () => T.waitForFunction((c) => JSON.parse(localStorage.mockfs)[`classes/${c}/live/recording`]?.on === false, demo.classId);
+    await over();
+    await openRoom(L); await L.locator('.ks .ks-leave').waitFor(); await L.waitForTimeout(300);
+    if (await L.locator('.lrec-notice').count()) throw Error('The notice should come down when recording stops.');
+    await L.locator('.ks .ks-leave').click();
+    // The lesson and the class list it. Learners have nothing until it is shared.
+    await L.goto(`${BASE}/`);
+    await L.getByText('Present perfect: experiences').first().waitFor(); await L.getByRole('dialog', { name: 'Choose a profile picture' }).getByRole('button', { name: 'Later' }).click();
+    if (await L.getByText('Lesson recordings').count()) throw Error('A learner should not see a recording that isn’t shared.');
+    await T.goto(`${BASE}/class/${demo.classId}?tab=reports`);
+    const panel = T.locator('.lrec-panel');
+    await panel.getByRole('button', { name: /^Watch / }).waitFor();
+    await panel.getByText(/^Will be deleted on /).waitFor();
+    await axe(T, 'A class’s recordings', A11Y_FOUND);
+    await panel.getByRole('button', { name: /^Watch / }).click();
+    await T.locator('.lrec-watch video').waitFor();
+    await T.locator('.lrec-watch').getByRole('button', { name: 'Close' }).click();
+    await panel.getByRole('switch', { name: 'Shared with the class' }).click();
+    await T.getByRole('button', { name: 'Share', exact: true }).last().click();
+    await L.getByRole('heading', { name: 'Lesson recordings' }).waitFor();
+    await L.locator('.lrec-open').click();
+    await L.locator('.lrec-watch video').waitFor();
+    await axe(L, 'A learner watching a shared recording on a phone', A11Y_FOUND);
+    if (await L.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1)) throw Error('The recording scrolls sideways on a phone.');
+    await L.locator('.lrec-watch').getByRole('button', { name: 'Close' }).click();
+    // On the teacher’s phone, then deleted for everyone.
+    await T.setViewportSize({ width: 390, height: 844 });
+    await panel.scrollIntoViewIfNeeded();
+    if (await T.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1)) throw Error('The recordings scroll sideways on a phone.');
+    await panel.getByRole('button', { name: 'Delete the recording' }).click();
+    await T.getByText(/You can’t undo this/).waitFor();
+    await T.getByRole('button', { name: 'Delete recording', exact: true }).click();
+    await panel.getByText(/No recordings yet/).waitFor();
+    await L.getByRole('heading', { name: 'Lesson recordings' }).waitFor({ state: 'detached' });
+    const calls = await T.evaluate(() => JSON.parse(localStorage.getItem('mockDaily')));
+    if (calls.filter((c) => c.endsWith('/recordings/start')).length !== 1 || !calls.some((c) => c.startsWith('DELETE /recordings/')) || calls.some((c) => c.includes('/rooms/r-'))) throw Error('What reached Daily was not right: ' + calls.join(', '));
+    // The call inside the lesson: the same button in its controls, and the notice at the top for everyone.
+    await put('publicSettings/rooms', { lessonScreen: true });
+    await T.setViewportSize({ width: 1440, height: 900 });
+    await T.goto(teach);
+    await openRoom(T);
+    const pane = T.locator('.rm-pane');
+    await pane.getByRole('button', { name: 'Record the lesson' }).click();
+    await sure.getByRole('button', { name: 'Start recording' }).click();
+    await pane.locator('.lrec-notice', { hasText: 'This lesson is being recorded' }).waitFor();
+    await pane.getByRole('button', { name: 'Stop recording' }).waitFor();
+    await axe(T, 'Recording inside the lesson', A11Y_FOUND);
+    await L.goto(`${BASE}/learn/${demo.itemId}`);
+    await openRoom(L);
+    for (const [width, height] of [[390, 844], [1440, 900]]) {
+      await L.setViewportSize({ width, height });
+      await L.locator('.rm-strip .lrec-notice', { hasText: 'This lesson is being recorded' }).waitFor();
+      if (await L.getByRole('button', { name: /Stop recording|Record the lesson/ }).count()) throw Error('A learner should have no recording controls.');
+      if (await L.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1)) throw Error(`The call scrolls sideways at ${width}.`);
+      await axe(L, `A learner in a recorded lesson at ${width}`, A11Y_FOUND);
+    }
+    // The teacher’s phone: the notice and Stop are in the strip.
+    await openRoom(T);
+    await T.setViewportSize({ width: 390, height: 844 });
+    await T.locator('.rm-strip.teacher .lrec-notice').waitFor();
+    await T.locator('.rm-strip.teacher').getByRole('button', { name: 'Stop recording' }).click();
+    await over();
+    await T.locator('.lrec-notice').waitFor({ state: 'detached' });
+    // The switches: the organisation’s rule, there only once ELT Suite has turned recording on.
+    await T.setViewportSize({ width: 1440, height: 900 });
+    await T.goto(`${BASE}/org-admin?org=rec-org&tab=rules`);
+    const rule = T.getByRole('switch', { name: 'Teachers can record online lessons' });
+    await rule.waitFor();
+    if (await rule.getAttribute('aria-checked') === 'false') throw Error('The organisation’s rule should be on.');
+    await put('admin/recording', { on: false });
+    await rule.waitFor({ state: 'detached' });
     return s;
   },
   'Account deletion confirmation': async (b) => {
@@ -9245,6 +9486,7 @@ const J = {
     await start.waitFor({ state: 'detached' });
     return s;
   },
+  ...roomsJourneys({ session, axe, BASE, out: A11Y_FOUND }),
   'An invitation that is gone': async (b) => {
     const s = await session(b);
     await s.p.goto(`${BASE}/invite/nothing-here`);

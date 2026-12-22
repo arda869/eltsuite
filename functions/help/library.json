@@ -115,17 +115,17 @@
     {
       "id": "calls",
       "title": "Join a video class",
-      "keywords": "video call room camera microphone teams zoom meet",
-      "summary": "Rooms brings together your class video rooms. You can also keep using your own Zoom, Teams or Meet link.",
+      "keywords": "video call room rooms camera microphone teams zoom meet",
+      "summary": "The Timetable lists your class video rooms. You can also keep using your own Zoom, Teams or Meet link.",
       "steps": [
-        "Open Rooms and choose the class’s room.",
+        "Open the Timetable and find the class under Video rooms, then choose Open.",
         "Allow microphone and camera access when your browser asks.",
         "If you can’t connect, check your browser permissions and connection. An organisation’s call-minute limit can also pause its rooms."
       ],
-      "href": "/rooms",
-      "action": "Open Rooms",
-      "source": "src/pages/RoomsPage.tsx; src/components/LiveVideo.tsx",
-      "app": "rooms",
+      "href": "/timetable",
+      "action": "Open Timetable",
+      "source": "src/pages/timetable/VideoRooms.tsx; src/components/LiveVideo.tsx",
+      "app": "timetable",
       "requiresPilot": false,
       "requiresAi": false,
       "related": [
@@ -141,10 +141,40 @@
       "verification": "Source reviewed; availability depends on account and device."
     },
     {
+      "id": "record-lesson",
+      "title": "Record an online lesson",
+      "keywords": "record recording lesson video call watch again share absent 30 days delete",
+      "summary": "If recording is turned on for you, you can record an online lesson while you teach it. It’s off until ELT Suite and your organisation’s admins turn it on.",
+      "steps": [
+        "Start teaching the online lesson and open its video room. In the call, choose Record the lesson.",
+        "Everyone in the call sees “This lesson is being recorded” the whole time. Only the main room is recorded, never group rooms.",
+        "Choose Stop when you’ve finished. It also stops when the lesson ends or you leave the call.",
+        "Find it on the class, in Reports, or in the lesson’s menu. Watch it, share it with the class or delete it there. It’s deleted after 30 days."
+      ],
+      "href": "/classes",
+      "action": "Open Classes",
+      "source": "src/components/LessonRecording.tsx; src/components/Recordings.tsx; functions/learning/recording-core.js",
+      "app": "classes",
+      "requiresPilot": false,
+      "requiresAi": false,
+      "related": [
+        "calls"
+      ],
+      "benefit": "Let learners who missed the lesson watch it later.",
+      "category": "Calls and timetable",
+      "questions": [
+        "How do I record a lesson?",
+        "Where are my lesson recordings?",
+        "Who can watch a recording?"
+      ],
+      "reviewedAt": "2026-12-22",
+      "verification": "Source reviewed; availability depends on account and device."
+    },
+    {
       "id": "recordings",
       "title": "Make a listening recording",
       "keywords": "record recording audio sound microphone studio dialogue mp3 text to speech tts artificial intelligence ai voices script listening",
-      "summary": "Make listening audio by recording your voice, recording with colleagues, or turning a script into AI speech. Whole video-lesson recording is a separate feature and is not confirmed here.",
+      "summary": "Make listening audio by recording your voice, recording with colleagues, or turning a script into AI speech. To record a lesson you teach online, see “Record an online lesson”.",
       "steps": [
         "Open Media Editor, choose New, then A recording. Or open one you made before.",
         "Record your own voice, or use Make speech to turn a script into AI voices.",
@@ -2902,10 +2932,10 @@
         "Check that your browser or operating system has not blocked the device or reserved it for another app.",
         "If room access is limited or unavailable, read the message and ask the organisation admin or support to check it. Timetable links to external Zoom/Teams/Meet rooms are separate from ELT Suite’s built-in rooms."
       ],
-      "source": "src/pages/RoomsPage.tsx; src/components/LiveVideo.tsx; src/components/VideoCall.tsx",
-      "href": "/rooms",
-      "action": "Open Rooms",
-      "app": "rooms",
+      "source": "src/pages/timetable/VideoRooms.tsx; src/components/LiveVideo.tsx; src/components/VideoCall.tsx",
+      "href": "/timetable",
+      "action": "Open Timetable",
+      "app": "timetable",
       "requiresPilot": false,
       "requiresAi": false,
       "related": [

@@ -25,7 +25,6 @@ export function pathApp(pathname: string): { k?: string; name: string; color: st
   if (under('/admin')) return at('superadmin');
   if (under('/org-admin')) return at('orgadmin');
   if (under('/timetable')) return at('timetable');
-  if (under('/rooms')) return at('rooms');
   if (under('/settings')) return { k: 'settings', name: 'Settings', color: SETTINGS_COLOR, to: '/settings' };
   if (pathname === '/') return at('home');
   return at('classes');
