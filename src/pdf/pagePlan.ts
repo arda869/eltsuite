@@ -11,7 +11,8 @@ export type PageOp =
   | { kind: 'delete'; pages: number[] }
   | { kind: 'blank'; after: number; paper?: Paper }
   | { kind: 'insert'; after: number; bytes: Uint8Array; pages: number[] }
-  | { kind: 'replace'; pages: number[]; bytes: Uint8Array }; // these pages, made again: a cleaned scan
+  | { kind: 'replace'; pages: number[]; bytes: Uint8Array } // these pages, made again: a cleaned scan
+  | { kind: 'smaller'; bytes: Uint8Array; note: { was: number; from: number; to: number } | null }; // the same pages with lighter pictures, or the original back (null)
 export type Slot = { old: number; copy?: boolean } | { blank: Paper; like: number } | { from: number };
 // Where each old page went (null: deleted), and the pages turned. Kept for every change, so a comment
 // made before it still finds its page.
@@ -20,7 +21,7 @@ export type Trail = Record<string, Step>;
 
 export function plan(count: number, op: PageOp): Slot[] {
   const all: Slot[] = Array.from({ length: count }, (_, old) => ({ old }));
-  if (op.kind === 'rotate' || op.kind === 'replace') return all;
+  if (op.kind === 'rotate' || op.kind === 'replace' || op.kind === 'smaller') return all;
   if (op.kind === 'delete') return all.filter((_, i) => !op.pages.includes(i));
   if (op.kind === 'move') {
     const take = [...op.pages].sort((a, b) => a - b), rest = all.filter((_, i) => !take.includes(i));

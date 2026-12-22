@@ -275,3 +275,28 @@ test('a copy of some pages holds nothing of the others, also when a link leads t
   assert.ok(!text.includes('SECRETKEY') && !text.toLowerCase().includes(hex), 'the other page isn’t in it');
   assert.ok(text.includes('example.com/web'), 'a link to the web stays');
 });
+
+const Sm = await bundle('src/pdf/edit/smaller.ts');
+test('smaller file: each way of saving a picture’s points is read back exactly', () => {
+  const w = 5, h = 5, comps = 3, row = w * comps, px = Uint8Array.from({ length: row * h }, (_, i) => (i * 37 + (i >> 3) * 11) & 255), out = [];
+  for (let y = 0; y < h; y++) { out.push(y); for (let x = 0; x < row; x++) { const i = y * row + x, l = x >= comps ? px[i - comps] : 0, u = y ? px[i - row] : 0, c = x >= comps && y ? px[i - row - comps] : 0, p = l + u - c, d = [l, u, c].map((v) => Math.abs(p - v)), pa = d[0] <= d[1] && d[0] <= d[2] ? l : d[1] <= d[2] ? u : c; out.push((px[i] - [0, l, u, (l + u) >> 1, pa][y]) & 255); } }
+  assert.deepEqual(Sm.unfilter(Uint8Array.from(out), w, h, comps), px);
+  assert.equal(Sm.unfilter(Uint8Array.from(out.slice(0, 20)), w, h, comps), null, 'a broken one is left alone');
+});
+test('smaller file: only photos are made again, at the size their largest place needs, and the words stay', async () => {
+  const doc = await lib.PDFDocument.load(await fixture('worksheet')), ctx = doc.context, N = (k) => lib.PDFName.of(k);
+  let seed = 7; const rnd = () => (seed = (seed * 48271) % 2147483647) / 2147483647;
+  const w = 1200, h = 800, noise = Uint8Array.from({ length: w * h * 3 }, () => rnd() * 255), flat = Uint8Array.from({ length: w * h * 3 }, (_, i) => (((i / 3) | 0) % 7 < 3 && rnd() > 0.5 ? 200 : 30));
+  const pic = (data, o = {}) => ctx.register(ctx.flateStream(data, { Type: 'XObject', Subtype: 'Image', Width: w, Height: h, BitsPerComponent: 8, ColorSpace: 'DeviceRGB', ...o }));
+  const photo = pic(noise), drawing = pic(flat), turned = pic(noise, { Decode: [1, 0, 1, 0, 1, 0] }), pages = doc.getPages();
+  const put = (pg, name, ref, x, y, bw, bh) => { pg.node.setXObject(N(name), ref); pg.pushOperators(lib.pushGraphicsState(), lib.concatTransformationMatrix(bw, 0, 0, bh, x, y), lib.drawObject(name), lib.popGraphicsState()); };
+  put(pages[0], 'P1', photo, 400, 40, 90, 60); put(pages[0], 'P3', drawing, 40, 40, 90, 60); put(pages[0], 'P4', turned, 200, 40, 90, 60);
+  const extra = doc.addPage([595, 842]); put(extra, 'P1', photo, 40, 400, 180, 120);
+  const before = await doc.save(), asked = [];
+  const r = await Sm.smaller(lib, before, 'print', async (from, tw, th) => { asked.push([from.w, tw, th]); return new Uint8Array(5000).fill(1); }, (b) => open(b));
+  assert.deepEqual(asked, [[1200, 500, 333]], '180 pt wide at 200 dpi'); assert.equal(r.done, 1); assert.equal(r.left, 2); assert.equal(r.from, before.length); assert.equal(r.to, r.bytes.length); assert.ok(r.to < r.from - 2e6);
+  assert.equal(await textOf(r.bytes), await textOf(before), 'the same words');
+  // Nothing to gain: the same file back.
+  const plain = await fixture('worksheet'), same = await Sm.smaller(lib, plain, 'screen', async () => assert.fail('no pictures here'), (b) => open(b));
+  assert.equal(same.to, plain.length); assert.equal(same.bytes, plain);
+});

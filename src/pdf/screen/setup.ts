@@ -10,7 +10,9 @@ import type { Header } from './header';
 import type { Ab } from './abPlan';
 
 // What the teacher tools remember with the PDF, shared live and part of Undo.
-export type Setup = { header?: Header; sameLength?: boolean; ab?: Ab };
+export type Setup = { header?: Header; sameLength?: boolean; ab?: Ab;
+  // Made smaller: `was` is the version with the pictures as they were, `rev` the one made from it.
+  smaller?: { was: number; rev: number; from: number; to: number } };
 export const setupMap = (d: Y.Doc) => d.getMap<Setup[keyof Setup]>('pdfSetup');
 export function useSetup(session: CollabSession, editor: Editor | null, canEdit: boolean) {
   const [setup, setSetup] = useState<Setup>({});

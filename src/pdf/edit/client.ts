@@ -1,6 +1,7 @@
 import { loadOriginalPdf } from '../pdfData';
 import type { Ask, Change, Gap, Made, PageBlocks, PageWords, PdfEdit, PictureEdit, Stamp } from './types';
 import { loadPicture } from './records';
+import type { Level, Smaller } from './smaller';
 
 // Asking the engine (worker.ts) from the page. Other PDF tools use listBlocks, listWords and setGaps.
 
@@ -61,5 +62,7 @@ export const clearerPage = async (p: PdfRef, page: number, edits: PdfEdit[]) => 
 export const letterFont = async (p: PdfRef, page: number, letter: number) => send<Uint8Array | null>({ kind: 'font', key: await ready(p), page, letter });
 export const editedPage = async (p: PdfRef, page: number, edits: PdfEdit[]) => send<Uint8Array>({ kind: 'page', key: await ready(p), page, edits, pictures: await picturesFor(p, edits) });
 export const editedFile = async (p: PdfRef, edits: PdfEdit[]) => send<Uint8Array>({ kind: 'apply', key: await ready(p), page: 0, edits, pictures: await picturesFor(p, edits) });
+// The file with lighter pictures, and what that saves.
+export const smallerFile = async (p: PdfRef, level: Level) => send<Smaller>({ kind: 'smaller', bytes: await loadOriginalPdf(p.src, p.classId ?? '', p.rev), level });
 // A finished file: some of its pages, as a file of their own that holds nothing of the others, and words put on them.
 export const finishPdf = (bytes: Uint8Array, keep: number[] | null, stamps: Stamp[]) => send<Uint8Array>({ kind: 'finish', bytes, keep, stamps });

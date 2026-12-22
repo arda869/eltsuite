@@ -216,6 +216,11 @@
 .sv-sheet i { position: absolute; border: 0 dashed #a9a49d; } .sv-sheet i.v { inset: 0 auto 0 50%; border-left-width: 1px; } .sv-sheet i.h { inset: 50% 0 auto 0; border-top-width: 1px; }
 .sv-list b { font: 500 13px var(--sans); color: var(--soft); text-align: center; }
 .sv-n { margin: 0; font-size: 14px; }
+/* Smaller file: now and after. */
+.sf-sizes { display: grid; gap: 8px; padding: 16px; border-radius: 12px; background: var(--accent-soft, rgba(166, 70, 58, .08)); } .sf-sizes p { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin: 0; }
+.sf-sizes b { font: 500 17px var(--serif); } .sf-sizes .sf-to { font-size: 26px; line-height: 32px; }
+.sf-sizes > i { display: block; height: 8px; border-radius: 4px; background: var(--hair-strong); } .sf-sizes > i i { display: block; height: 100%; border-radius: 4px; background: var(--accent); }
+.sf-was { display: grid; justify-items: start; gap: 8px; padding-top: 16px; border-top: 1px solid var(--hair); } .sf-was p { margin: 0; }
 /* Learner A and B: the parts on the page, and their list. */
 .ab-layer { position: absolute; inset: 0; z-index: 31; pointer-events: none; }
 .ab-mark { position: absolute; border: 2px solid #a6463a; border-radius: 6px; background: rgba(166, 70, 58, .1); }

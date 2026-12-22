@@ -1,3 +1,4 @@
+import type { Level } from './smaller';
 import type { Align } from './blocks';
 
 // What a saved change to a PDF's own words looks like. One record per block of text or picture,
@@ -48,6 +49,7 @@ export type Ask =
   | { kind: 'edit' | 'fit'; key: string; page: number; block: string; change: Change; base: number; edits: PdfEdit[] }
   | { kind: 'words' | 'answers' | 'clearer'; key: string; page: number; edits: PdfEdit[] }
   | { kind: 'gaps'; key: string; page: number; block: string; gaps: Gap[]; length: 'same' | number; base: number; edits: PdfEdit[] }
+  | { kind: 'smaller'; bytes: Uint8Array; level: Level }
   | { kind: 'finish'; bytes: Uint8Array; keep: number[] | null; stamps: Stamp[] }
   | { kind: 'font'; key: string; page: number; letter: number }
   | { kind: 'page' | 'apply'; key: string; page: number; edits: PdfEdit[]; pictures: Record<string, { type: string; bytes: Uint8Array }> };

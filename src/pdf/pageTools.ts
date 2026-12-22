@@ -32,6 +32,8 @@ const blockIn = (d: Y.Doc) => d.getXmlFragment('default').toArray().find((n): n 
 const notesIn = (d: Y.Doc) => (blockIn(d)?.toArray() ?? []).filter((n): n is Y.XmlElement => n instanceof Y.XmlElement);
 const attr = <T,>(n: Y.XmlElement | undefined, k: string) => n?.getAttribute(k as never) as T | undefined;
 const put = (n: Y.XmlElement, a: Record<string, unknown>) => Object.entries(a).forEach(([k, v]) => { if (JSON.stringify(n.getAttribute(k)) !== JSON.stringify(v)) n.setAttribute(k, v as string); });
+type SmallerNote = { was: number; rev: number; from: number; to: number };
+const originalOf = (d: Y.Doc) => d.getMap<SmallerNote>('pdfSetup').get('smaller')?.was;
 export const trailOf = (d: Y.Doc): Trail => Object.fromEntries(trailMap(d).entries());
 
 // Lines as on our printed worksheets, 7.4 mm apart.
@@ -74,7 +76,7 @@ export async function changePages(editor: Editor, fileId: string, op: PageOp) {
   if (!shared || !block) throw new Error('No PDF here.');
   const src = 'file:' + fileId, rev = Number(attr(block, 'rev')) || 0, sizes = attr<PageSize[]>(block, 'pages') ?? [];
   if (op.kind === 'delete' && op.pages.length >= sizes.length) throw new Error('A PDF needs at least one page.');
-  const bytes = await remake(await loadOriginalPdf(src, '', rev), op), pages = await pageSizes(await openPdf(bytes)), next = newRev(rev);
+  const bytes = op.kind === 'smaller' ? op.bytes : await remake(await loadOriginalPdf(src, '', rev), op), pages = await pageSizes(await openPdf(bytes)), next = newRev(rev);
   await keepVersion(fileId, rev, sizes);
   await saveFilePdf(fileId, bytes, pages, next);
   forgetPdf(src);
@@ -102,6 +104,7 @@ export async function changePages(editor: Editor, fileId: string, op: PageOp) {
     const setup = shared.getMap<{ pages?: number[] | null }>('pdfSetup'), head = setup.get('header');
     if (head?.pages) setup.set('header', { ...head, pages: head.pages.map((p) => step.map[p]).filter((p): p is number => typeof p === 'number') });
     const ab = shared.getMap<Ab>('pdfSetup').get('ab'), extra = slots.flatMap((s, to) => ('old' in s && s.copy ? [{ from: s.old, to }] : []));
+    if (op.kind === 'smaller') { const m = shared.getMap<SmallerNote>('pdfSetup'); if (op.note) m.set('smaller', { ...op.note, rev: next }); else m.delete('smaller'); }
     if (ab) shared.getMap<Ab>('pdfSetup').set('ab', moveAb(ab, step, extra));
     const twins = copyEdits(shared, extra, rev, next);
     // A page made again has its changes in the picture already.
@@ -116,7 +119,7 @@ export async function changePages(editor: Editor, fileId: string, op: PageOp) {
     slots.forEach((s, to) => { if ('old' in s && had.has(s.old) && !step.turn?.[s.old] && !step.fresh?.includes(s.old)) now.set(to, had.get(s.old)!); });
     await Promise.all([...all.docs.filter((d) => !now.has(Number(d.id.slice(1)))).map((d) => deleteDoc(d.ref)), ...[...now].map(([n, data]) => setDoc(doc(col, 'p' + n), data))]);
   }
-  void tidyVersions(fileId, next).catch((e) => console.error('pdf versions', e));
+  void tidyVersions(fileId, next, originalOf(shared)).catch((e) => console.error('pdf versions', e));
 }
 function twin(n: Y.XmlElement): Y.XmlElement {
   const c = new Y.XmlElement(n.nodeName);
@@ -161,7 +164,7 @@ export function usePageHistory(editor: Editor | null, fileId: string, canEdit: b
       }, 'pdf-pages-after');
       setBusy(true);
       line = line.then(async () => {
-        for (let k = 0; ; k++) try { return await bringBack(fileId, now, left, was.sizes, sizes()); } catch (e) { console.error('pdf version', e); if (k === 2) throw e; await new Promise((r) => setTimeout(r, 1500)); }
+        for (let k = 0; ; k++) try { return await bringBack(fileId, now, left, was.sizes, sizes(), originalOf(shared)); } catch (e) { console.error('pdf version', e); if (k === 2) throw e; await new Promise((r) => setTimeout(r, 1500)); }
       }).catch(() => tell('We couldn’t save the pages just now. Check your connection, then change a page or press Undo again. Nothing is lost.')).finally(() => setBusy(false));
     };
     shared.on('beforeTransaction', start);
@@ -171,7 +174,7 @@ export function usePageHistory(editor: Editor | null, fileId: string, canEdit: b
   // Older versions of the pages go when their time is up, also when nobody changes the pages again.
   useEffect(() => {
     if (!editor || !canEdit) return;
-    const t = window.setTimeout(() => { const shared = editor.isDestroyed ? undefined : sharedOf(editor), rev = Number(attr(shared && blockIn(shared), 'rev')) || 0; if (rev) void tidyVersions(fileId, rev).catch(() => { /* the next time */ }); }, 8000);
+    const t = window.setTimeout(() => { const shared = editor.isDestroyed ? undefined : sharedOf(editor), rev = Number(attr(shared && blockIn(shared), 'rev')) || 0; if (rev) void tidyVersions(fileId, rev, originalOf(shared!)).catch(() => { /* the next time */ }); }, 8000);
     return () => window.clearTimeout(t);
   }, [editor, fileId, canEdit]);
   return busy;

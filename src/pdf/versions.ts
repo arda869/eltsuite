@@ -19,12 +19,13 @@ export async function keepVersion(id: string, rev: number, pages: PageSize[]) {
   await Promise.all(list.map((d) => setDoc(doc(col(id), `v${rev}-o${d.id.slice(1)}`), d.data())));
   await setDoc(doc(col(id), 'v' + rev), { rev, at: Date.now(), parts: parts.length, bytes: bytes.length, pages, read: list.map((d) => Number(d.id.slice(1))) } satisfies Kept);
 }
+export const hasVersion = async (id: string, rev: number) => (await getDoc(doc(col(id), 'v' + rev))).exists();
 export async function versionBytes(id: string, rev: number): Promise<Uint8Array[] | null> {
   const v = (await getDoc(doc(col(id), 'v' + rev))).data() as Kept | undefined;
   return v ? Promise.all(Array.from({ length: v.parts }, async (_, k) => fromBase64(String((await getDoc(doc(col(id), `v${rev}-${k}`))).data()?.data ?? '')))) : null;
 }
 // Undo or Redo brought the pages of `rev` back: the file follows.
-export async function bringBack(id: string, rev: number, left: number, leftPages: PageSize[], pages: PageSize[]) {
+export async function bringBack(id: string, rev: number, left: number, leftPages: PageSize[], pages: PageSize[], stay?: number) {
   await keepVersion(id, left, leftPages);
   const bytes = await loadOriginalPdf('file:' + id, '', rev);
   await saveFilePdf(id, bytes, pages, rev);
@@ -32,13 +33,14 @@ export async function bringBack(id: string, rev: number, left: number, leftPages
   const back = await Promise.all((v?.read ?? []).map(async (n) => ({ n, data: (await getDoc(doc(col(id), `v${rev}-o${n}`))).data() })));
   await Promise.all(now.docs.filter((d) => !back.some((b) => 'p' + b.n === d.id)).map((d) => deleteDoc(d.ref)));
   await Promise.all(back.map((b) => b.data && setDoc(doc(words(id), 'p' + b.n), b.data)));
-  await tidyVersions(id, rev);
+  await tidyVersions(id, rev, stay);
 }
 // Only the notes about each version are read here, never the pages themselves.
 const keptOnes = async (id: string) => (await getDocs(query(col(id), where('rev', '>=', 0)))).docs.filter((d) => /^v\d+$/.test(d.id)).map((d) => d.data() as Kept);
 // Run when the pages change, and when someone who can edit opens the PDF.
-export async function tidyVersions(id: string, now: number) {
-  const kept = (await keptOnes(id)).sort((a, b) => b.at - a.at), old = kept.filter((v, i) => v.rev !== now && (i >= KEEP || v.at < Date.now() - DAYS * 864e5));
+// `stay` is the original of a file made smaller: it stays until the teacher says otherwise.
+export async function tidyVersions(id: string, now: number, stay?: number) {
+  const kept = (await keptOnes(id)).sort((a, b) => b.at - a.at), old = kept.filter((v, i) => v.rev !== now && v.rev !== stay && (i >= KEEP || v.at < Date.now() - DAYS * 864e5));
   for (const v of old) await Promise.all([...Array.from({ length: v.parts }, (_, k) => `v${v.rev}-${k}`), ...v.read.map((n) => `v${v.rev}-o${n}`), 'v' + v.rev].map((d) => deleteDoc(doc(col(id), d))));
   // The space the file takes counts what is kept.
   const size = await pdfSpace(id);

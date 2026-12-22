@@ -12,7 +12,7 @@ export async function textOf(bytes) {
   return squash(out.join('\n'));
 }
 export async function seedPdf(p, name, title, members = {}) {
-  const b64 = Buffer.from(await fixture(name)).toString('base64');
+  const b64 = Buffer.from(typeof name === 'string' ? await fixture(name) : name).toString('base64');
   return p.evaluate(async ({ b64, title, members }) => {
     const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
     const { openPdf, pageSizes, saveFilePdf } = await import('/src/pdf/pdfData.ts');

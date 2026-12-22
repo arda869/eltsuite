@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { fixture } from './pdf-edit-lib.mjs';
-import { known, onlyWords, openDoc, seedPdf, shot, textOf, tool } from './pdf-edit-journey.mjs';
+import { download as grab, known, onlyWords, openBlock, openDoc, seedPdf, shot, textOf, tool } from './pdf-edit-journey.mjs';
 
 const size = async (p, w = 1440, h = 900) => p.setViewportSize({ width: w, height: h });
 // Where some words are on a page of a test PDF: shares of the page.
@@ -168,5 +168,45 @@ export async function largerPrint(s, base, axe, found) {
   assert.ok(clear.context.enumerateIndirectObjects().some(([, o]) => /Atkinson/.test(String(o))), 'in the clearer font');
   await p.getByRole('radio', { name: 'A3' }).click(); await p.waitForFunction(() => /of A3/.test(document.querySelector('.sv-n')?.textContent ?? ''), null, { timeout: 60000 });
   const a3 = await PDFDocument.load(await save()); assert.equal(Math.round(a3.getPage(0).getWidth()), 842); assert.equal(a3.getPageCount(), 1);
+  return known(s);
+}
+
+export async function smallerFile(s, base, axe, found) {
+  const { p } = s, { PDFDocument, PDFName } = await import('pdf-lib');
+  await size(p);
+  // A worksheet with a photo from a phone, much larger than its place on the page.
+  const jpeg = await p.evaluate(async () => {
+    const c = document.createElement('canvas'); c.width = 1800; c.height = 1200; const g = c.getContext('2d'), sky = g.createLinearGradient(0, 0, 1800, 1200); sky.addColorStop(0, '#8fb7d9'); sky.addColorStop(1, '#d98f5a'); g.fillStyle = sky; g.fillRect(0, 0, 1800, 1200);
+    for (let i = 0, a = 1; i < 14000; i++) { a = (a * 48271) % 2147483647; g.fillStyle = `hsla(${a % 360} 40% 50% / .35)`; g.fillRect(a % 1800, (a >> 8) % 1200, 4 + (a % 9), 4); }
+    return c.toDataURL('image/jpeg', 0.86).split(',')[1];
+  });
+  const made = await PDFDocument.load(await fixture('worksheet')), pic = await made.embedJpg(Buffer.from(jpeg, 'base64')); made.getPage(0).drawImage(pic, { x: 380, y: 40, width: 150, height: 100 });
+  const before = await made.save(), id = await seedPdf(p, before, 'Daily routines');
+  await openDoc(p, base, id);
+  // A change to its words, which has to come through.
+  await tool(p, 'Edit text').click(); await openBlock(p, 'Homework for Monday'); await p.keyboard.press('Control+End'); await p.keyboard.type(' at nine'); await p.locator('.pte-changed ins').first().waitFor(); await p.keyboard.press('Escape'); await p.locator('.pte-open').waitFor({ state: 'detached' });
+  const words = await textOf(await grab(p));
+  assert.match(words, /at nine/);
+  await tool(p, 'Smaller file').click();
+  const go = p.getByRole('button', { name: 'Make it smaller' }); await p.locator('.sf-to').waitFor({ timeout: 60000 });
+  if (axe) await axe(p, 'PDF: Smaller file', found);
+  await shot(p, 'smaller');
+  const info = () => p.evaluate((id) => JSON.parse(localStorage.getItem('mockfs'))[`sharedDocs/${id}/pdf/info`].bytes, id);
+  assert.equal(await info(), before.length);
+  await go.click(); await p.getByText('The original is kept with your PDF.').waitFor({ timeout: 60000 });
+  await p.locator('.sf-sizes', { hasText: 'as small as it gets' }).waitFor({ timeout: 60000 });
+  const less = await info(); assert.ok(less < before.length * 0.5, `${before.length} → ${less}`);
+  const after = await grab(p); assert.equal(await textOf(after), words, 'the same words, with the change');
+  const widths = (d) => d.context.enumerateIndirectObjects().map(([, o]) => Number(String(o.dict?.get(PDFName.of('Width')))));
+  assert.ok(widths(await PDFDocument.load(after)).includes(417), 'the photo has 200 points to the inch');
+  await shot(p, 'smaller-done');
+  // Undo, Redo, then the original from its own button.
+  const until = (n) => p.waitForFunction(([id, n]) => JSON.parse(localStorage.getItem('mockfs'))[`sharedDocs/${id}/pdf/info`].bytes === n, [id, n], { timeout: 30000 });
+  await p.getByRole('button', { name: 'Undo', exact: true }).first().click(); await until(before.length);
+  await p.getByRole('button', { name: /^Redo/ }).first().click(); await until(less);
+  await p.getByRole('button', { name: 'Bring the original back' }).click(); await until(before.length);
+  await p.locator('.sf-to').waitFor({ timeout: 60000 });
+  assert.equal(await p.getByText('The original is kept with your PDF.').count(), 0);
+  assert.equal(await textOf(await grab(p)), words);
   return known(s);
 }
