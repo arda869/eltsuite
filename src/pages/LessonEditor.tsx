@@ -108,7 +108,8 @@ import { isMac as isMacKeys } from '../lib/keys';
 import { copyLesson, copyTask as copyTaskIn } from '../lib/copy';
 import { recordResourceMetric } from '../resourceHub/usageMetrics';
 import { LessonModeContext } from '../lib/lessonModeContext';
-import { TaskInteractionContext } from '../communicative/wayContext';
+import { ActivityHalfContext, TaskInteractionContext } from '../communicative/wayContext';
+import { hasHalves } from '../lib/interaction';
 import { ViewAsLearner } from '../components/ViewAsLearner';
 import { Avatar } from '../components/avatars';
 import { ClassAvatarsContext, useLearnerAvatars } from '../lib/avatars';
@@ -466,6 +467,11 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
     if (lessonLetter === 'A') return main;
     return familyOf(tasks, main).find((t) => t.id !== main.id && versionLetter(t.variant) === lessonLetter) ?? main;
   };
+  // Spot the difference, compare two accounts and paired crossword are one activity holding learner A's and
+  // learner B's halves. They show in the same switcher as versions; the lesson's letter chooses the half.
+  const halvesIn = (t?: Task | null) => !!t && t.kind !== 'section' && !t.family && !t.variants?.length && hasHalves(t.id === selected && draft && editorKey.startsWith(t.id + ':') ? draft.content : t.content);
+  const half: 'A' | 'B' = lessonLetter === 'B' ? 'B' : 'A';
+  const HALF_ID = /~half-([AB])$/;
   const [idOpen, setIdOpen] = useState(false);
   // An activity type belongs to the activity and its versions. "All" changes every activity of that type.
   async function saveIdentity(v: ActivityIdentity | null, scope: 'here' | 'all') {
@@ -1732,8 +1738,8 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
     versionHistory={task && draft ? () => void flush().then(ok => { if (ok !== false) setVersionsOpen(true); }) : undefined}
     deleteLesson={!isFile ? () => void ask(`Delete “${item.title}”? Its tasks and your learners’ answers to it go too. You can’t undo this.`, { ok: 'Delete lesson' }).then(ok => { if (ok) void deleteItem(classId, itemId).then(() => navigate(`/class/${classId}`)).catch(() => tell('We couldn’t delete the lesson just now. Check your connection and try again.')); }) : undefined}
     deleteTask={task && task.kind !== 'section' ? () => void remove(task) : undefined}
-    versions={task && task.kind !== 'section' ? fam.map(t => ({ id: t.id, label: vLabel(t), on: t.id === task.id })) : undefined}
-    openVersion={(id) => void select(id)}
+    versions={task && task.kind !== 'section' ? halvesIn(task) ? (['A', 'B'] as const).map(l => ({ id: `${task.id}~half-${l}`, label: `Learner ${l}`, on: half === l })) : fam.map(t => ({ id: t.id, label: vLabel(t), on: t.id === task.id })) : undefined}
+    openVersion={(id) => { const h = HALF_ID.exec(id); if (h) setLessonLetter(h[1]); else void select(id); }}
     whoSees={!isFile && task && task.kind !== 'section' ? () => setTaskDialog('who') : undefined}
     taskVersions={task && task.kind !== 'section' ? { label: fam.length > 1 ? 'Versions…' : 'Make a version…', run: () => setTaskDialog('versions') } : undefined}
     afterCheck={task && task.kind !== 'section' && checksAnswers(lessonMode) ? { value: task.afterCheck ?? 'reveal', set: (afterCheck) => void setTaskFlags(classId, itemId, task.id, { afterCheck }) } : undefined}
@@ -1768,6 +1774,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
     <LessonModeContext.Provider value={lessonMode ?? undefined}>
     {/* The task's Interaction, for the activity inside it. Cast until the Task type holds `interaction` (the pane's job adds it). */}
     <TaskInteractionContext.Provider value={(task as { interaction?: 'own' | 'groups' | 'class' | null } | undefined)?.interaction}>
+    <ActivityHalfContext.Provider value={halvesIn(task) ? half : undefined}>
     <div className={isFile ? 'classes-shell lesson-file-shell' : 'shell wide classes-shell'} data-lesson-style={lessonStyleOf(c)} data-open-task-id={task?.id ?? ''} data-spelling={JSON.stringify([c?.spelling])} style={{ ['--accent' as string]: th.accent, ['--accent-text' as string]: th.text, ['--accent-strong' as string]: strongAccent(th.accent) }}>
       {isFile && menuBar && menuSlot && createPortal(menuBar, menuSlot)}
       {isFile && menuBar && besideSlot && createPortal(saveState, besideSlot)}
@@ -1988,6 +1995,14 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
                   </span>
                 )}
               </div>
+              {halvesIn(t) && (['A', 'B'] as const).map(l => (
+                <div key={l} className={'task-row variant-row half-row' + (t.id === selected && half === l ? ' on' : '')}>
+                  <button type="button" className="task-pick" aria-pressed={t.id === selected && half === l} onClick={() => { setLessonLetter(l); if (t.id !== selected) void select(t.id); }}>
+                    <span className="n variant-n" aria-hidden="true">↳</span>
+                    <span className="variant-label">Learner {l}</span>
+                  </button>
+                </div>
+              ))}
             </Fragment>))}
             {!viewer&&!teachingHere&&!preview&&<TaskInsert label="Add at the end" text="Add a task" ai={aiPilot&&!isFile} hub classes={!isFile} here={{classId,itemId}} open={openTaskInsert==='end'} onOpenChange={open=>setOpenTaskInsert(open?'end':null)} onChoose={kind=>void insertAt(null,kind)} onFound={found=>addFound(found, null)}/>}
           </nav>} settings={<>{liveReady && (livePlace.page === 'window-note' ? <aside className="task-side live-panel live-popout-placeholder"><span className="live-popout-note"><b>Live answers are in their own window.</b> Move it to your other screen. Docking brings it back here, at the same place.</span><button type="button" className="btn small-btn" onClick={() => popout?.window.focus()}>Show the window</button><button type="button" className="btn small-btn" onClick={dock}>Dock back</button></aside> : livePlace.page === 'share-note' ? <aside className="task-side live-panel live-popout-placeholder" aria-label="Live answers"><span className="live-popout-note"><b>Live answers are hidden while you share your screen.</b> Learners can’t see them. Open them in their own window to keep watching.</span><button type="button" className="btn small-btn" onClick={() => void popOut()}>Open in a separate window</button></aside> : livePlace.page === 'panel' ? livePanel : null)}
@@ -2304,6 +2319,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
       )}
       {idOpen && task && <IdentityDialog value={task.identity} used={lessonIdentities(tasks)} onSave={(v, scope) => void saveIdentity(v, scope)} onClose={() => setIdOpen(false)} />}
     </div>
+    </ActivityHalfContext.Provider>
     </TaskInteractionContext.Provider>
     </LessonModeContext.Provider>
     </RefsContext.Provider>
