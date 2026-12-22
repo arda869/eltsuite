@@ -1,4 +1,4 @@
-import {createContext,useContext,useState,type KeyboardEvent} from 'react';
+import {createContext,lazy,Suspense,useContext,useState,type KeyboardEvent} from 'react';
 import type {JSONContent} from '@tiptap/react';
 import {ActivityStage} from './ActivityStage';
 import {configFromNode, VERSIONED_KINDS, type ActivityItem} from './model';
@@ -6,13 +6,20 @@ import {useActivityHalf} from './wayContext';
 import {configForLearner,initialActivity,stateForLearner,transition,withRoll,type ActivityAction} from './state';
 declare const __BUILD__: string;
 export const LocalActivityMode=createContext(false);
+/** A task at rest in the lesson editor: an activity that is edited on its own look shows that look, not the try-out. */
+export const EditorRestMode=createContext(false);
+const ActivityAtRest=lazy(()=>import('./ActivityTyping'));
+// Kept in step with TYPED_KINDS in activityParts.ts by test/communicative-way.test.mjs; named here so learners' pages don't load the editor.
+export const REST_LOOK_KINDS=['bingo','taboo','dominoes','memory'];
 /** An editor learner preview can project one seat without exposing teacher controls. */
 export const LocalLearnerPreviewMode=createContext<number|null>(null);
 type LocalActivityProps={node:JSONContent;classId?:string;renderItem?:(item:ActivityItem)=>React.ReactNode};
 export function LocalActivity(props:LocalActivityProps){
  if(props.node.attrs?.sealed)return <p className="hint" role="note">This activity is not available in this live lesson. Your teacher can use it from a Class lesson.</p>;
  // In the lesson editor, an activity made as two halves shows the half chosen in the task's version switcher.
- const half=useActivityHalf(),seat=half&&VERSIONED_KINDS.includes(props.node.attrs?.kind)?(half==='B'?1:0):null;
+ const half=useActivityHalf(),rest=useContext(EditorRestMode);
+ if(rest&&REST_LOOK_KINDS.includes(props.node.attrs?.kind))return <Suspense fallback={null}><ActivityAtRest c={configFromNode(props.node)} half={half&&VERSIONED_KINDS.includes(props.node.attrs?.kind)?half:undefined} classId={props.classId??''}/></Suspense>;
+ const seat=half&&VERSIONED_KINDS.includes(props.node.attrs?.kind)?(half==='B'?1:0):null;
  return seat===null?<PlayableLocalActivity {...props}/>:<LocalLearnerPreviewMode.Provider value={seat}><div className="ca-half" data-half={half}><PlayableLocalActivity key={half} {...props}/></div></LocalLearnerPreviewMode.Provider>;
 }
 function PlayableLocalActivity({node,renderItem,classId=''}:LocalActivityProps) {

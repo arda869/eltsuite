@@ -741,7 +741,8 @@ const J = {
         if (await node.locator('.ca-rest-missing').count()) throw Error(`${kind}: a new board should start filled, with nothing still to do.`);
         continue;
       }
-      await node.locator('.ca-rest .ca-rest-stage').waitFor();
+      // Bingo is edited on its own look (ActivityTyping): the look is the picture, and it stays too.
+      await node.locator('.ca-rest .ca-rest-stage, .ca-typing .ca-rest-stage').waitFor();
       if (!(await node.locator('.ca-rest-stage').isVisible())) throw Error(`${kind}: the picture went when the cursor moved on.`);
       if (await node.locator('.ca-rest-missing').count()) throw Error(`${kind}: a new one should start filled, with nothing still to do.`);
     }
@@ -1670,8 +1671,17 @@ const J = {
     await s.p.locator('.ca-editor-node').nth(1).click();
     await s.p.locator('.ca-editor-node, .el-panel').getByText('Mark the differences', { exact: true }).first().waitFor();
     // Its two pictures are named as the learners' versions are: Picture A and Picture B, never Card 1 and Card 2.
-    const spotText = await s.p.locator('.ca-editor-node').nth(1).innerText();
-    for (const label of ['Picture A', 'Picture B']) if (!spotText.includes(label)) throw Error(`Spot the difference should name “${label}”.`);
+    // Learner A's picture is on show first; learner B's when learner B is chosen in the task's version switcher.
+    let spotText = await s.p.locator('.ca-editor-node').nth(1).innerText();
+    if (!spotText.includes('Picture A')) throw Error('Spot the difference should name “Picture A”.');
+    await s.p.locator('.task-row.on:not(.half-row) ~ .half-row').nth(1).getByRole('button').click();
+    await s.p.locator('.task-row.on.half-row:has-text("Learner B")').waitFor();
+    { const edit = s.p.getByRole('button', { name: 'Edit task', exact: true }); if (await edit.isVisible()) await edit.click(); }
+    await s.p.locator('.ca-editor-node[data-half="B"]').waitFor();
+    { const rest = s.p.locator('.ca-editor-node[data-half="B"] .ca-rest'); if (await rest.isVisible()) await rest.dispatchEvent('mousedown'); }
+    await s.p.locator('.ca-editor-node').nth(1).locator('.ca-item-settings-head', { hasText: 'Learner B’s picture' }).waitFor({ state: 'attached' });
+    spotText += '\n' + await s.p.locator('.ca-editor-node').nth(1).innerText();
+    if (!spotText.includes('Picture B')) throw Error('Spot the difference should name “Picture B”.');
     if (/card [12]\b/i.test(spotText)) throw Error('Spot the difference still says Card 1 or Card 2.');
     const tags = await s.p.locator('.ca-editor-node').nth(1).locator('.pick-card-n').evaluateAll(els => els.map(el => getComputedStyle(el, '::before').content));
     if (!tags.length || tags.some(t => !/^"Picture /.test(t))) throw Error(`Spot the difference pictures are tagged ${JSON.stringify(tags)}.`);
