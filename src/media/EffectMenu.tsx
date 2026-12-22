@@ -77,10 +77,11 @@ export function EffectMenu({ onAdd, onHear, mine = [], more = [], chips }: { onA
           {rows.length > 0 ? (
             // The play buttons can’t sit inside the options, so the list names its groups and options instead of holding them.
             <div className={'sx-sfxlist' + (q.trim() ? ' found' : '')} tabIndex={0} aria-label="Sound effects" role="region">
-              <div id={id} role="listbox" aria-label="Sound effects" aria-owns={groups.map((g) => rowId(g.name)).join(' ')} />
+              <div id={id} role="listbox" aria-label="Sound effects">
+                {groups.map((g) => <div key={g.name} role="group" aria-label={g.name} aria-owns={g.items.map((x) => rowId(g.name + '|' + x.k)).join(' ')} />)}
+              </div>
               {groups.map((g) => (
                 <div key={g.name} className="sx-sfxg">
-                  <div id={rowId(g.name)} role="group" aria-label={g.name} aria-owns={g.items.map((x) => rowId(g.name + '|' + x.k)).join(' ')} />
                   <span className="sx-sfxh">{g.name}</span>
                   {g.items.map((x) => {
                     const k = g.name + '|' + x.k, on = now?.key === k;

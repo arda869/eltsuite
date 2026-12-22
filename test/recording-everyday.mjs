@@ -256,8 +256,7 @@ export async function takes(s, base, axe, out) {
   const last = (await names(p)).filter((n) => /^Speaker \d, clip/.test(n)).at(-1), len = /0:([\d.]+) to 0:([\d.]+)/.exec(last); assert(len[2] - len[1] < 2, `nothing from the count is in the take: ${last}`);
 
   // Kept after a reload, on the start screen too. Off again, R starts at once.
-  await p.goto(`${base}/media/recording/new?class=${demo.classId}&as=teacher`); await button(p, 'Discard recording').or(button(p, 'Start again')).first().click({ timeout: 2000 }).catch(() => {});
-  await p.goto(`${base}/media/recording/new?class=${demo.classId}&blank=1&as=teacher`); const start = p.getByRole('button', { name: 'Record', exact: true }).or(button(p, 'Start recording')).first(); await start.waitFor(); if (!(await p.locator('.sx-start').count())) await start.click();
+  await p.goto(`${base}/media/recording/new?as=teacher`);
   await p.locator('.sx-start').waitFor(); await fakeMic(p); assert(await count.isChecked()); await p.getByLabel(/^Optional\. Paste it here/).waitFor();
   assert.equal(await live(p), 0, 'the start screen asks before it opens the microphone'); await button(p, 'Check the microphone').click(); await p.locator('.sx-level', { hasText: 'Good level' }).waitFor(); await axe(p, 'Recording editor: the start screen with the microphone checked', out);
   await count.click(); await p.evaluate(() => document.activeElement?.blur()); await p.keyboard.press('r'); await button(p, 'Stop recording').first().waitFor({ timeout: 1500 }); await p.waitForTimeout(600); await p.keyboard.press('r');

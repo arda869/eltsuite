@@ -10,29 +10,34 @@ export function useLiveMix(heard: Heard, rate: number) {
   const [mix, setMix] = useState<Float32Array | null>(null);
   const made = useRef<Mixer | null>(null);
   const mixer = useCallback(() => (made.current ??= openMixer(rate)), [rate]);
-  const now = useRef({ heard, done: null as Heard | null, mix: null as Float32Array | null, line: null as Promise<void> | null, gone: false });
+  const now = useRef({ heard, done: null as Heard | null, mix: null as Float32Array | null, line: null as Promise<void> | null, run: 0, gone: false });
   now.current.heard = heard;
   const follow = useCallback(() => {
     const n = now.current;
-    return (n.line ??= (async () => {
+    if (n.line) return n.line;
+    const run = n.run;
+    const over = () => n.gone || n.run !== run;
+    return (n.line = (async () => {
       try {
-        while (!n.gone && n.done !== n.heard) {
+        while (!over() && n.done !== n.heard) {
           const want = n.heard;
           const y = await mixer().mix(want.project, want.sources);
-          if (n.gone) return;
+          if (over()) return;
           n.done = want;
           n.mix = y;
           setMix(y);
           performance.mark('recording-mix');
         }
-      } finally { n.line = null; }
+      } finally { if (n.run === run) n.line = null; }
     })());
   }, [mixer]);
-  useEffect(() => { void follow().catch(() => {}); }, [heard, follow]);
+  // Before the effect that follows, so an editor put on the page again starts with a mixer of its own.
   useEffect(() => {
-    now.current.gone = false;
-    return () => { now.current.gone = true; made.current?.close(); made.current = null; };
+    const n = now.current;
+    n.gone = false;
+    return () => { n.gone = true; n.run++; n.line = null; n.done = null; made.current?.close(); made.current = null; };
   }, []);
+  useEffect(() => { void follow().catch(() => {}); }, [heard, follow]);
   const settled = useCallback(async () => {
     while (now.current.done !== now.current.heard) await follow();
     return now.current.mix!;
