@@ -93,17 +93,17 @@ test('new kinds import, seal and round-trip through SuiteScript with private ans
     const doc = { type: 'doc', content: [node] }, separated = splitKey(doc); assert.deepEqual(mergeKey(separated.content, { [node.attrs.id]: { kind: 'activity', node } }), doc);
     const labels = { ['communicativeActivity:' + kind]: kind }, source = toSuiteScript(doc.content, labels), parsed = parseSuiteScript(source, labels);
     assert.deepEqual(parsed.errors, []); assert.deepEqual(parsed.content, doc.content);
-    assert.ok(printActivity(configFromNode(node))[0].html.includes(kind === 'languageMaze' ? 'pa-maze' : kind === 'logicGrid' ? 'pa-logic' : 'pa-form'));
+    assert.ok(printActivity(configFromNode(node))[0].html.includes(kind === 'languageMaze' ? 'pa-rooms' : kind === 'logicGrid' ? 'pa-logic' : 'pa-form'));
   }
 });
 
 test('print revisions remove redundant answer spaces and preserve ring/bubble compatibility', () => {
-  const ranking = printActivity(config('ranking', 4)); assert.equal(ranking.length, 1); assert.ok(ranking[0].html.includes('--pa-cols:1')); assert.ok(!ranking[0].html.includes('pa-ranking-list'));
-  const survey = config('survey', 1); survey.items[0].options = ['Walk', 'Bus']; const surveyHtml = printActivity(survey)[0].html; assert.ok(!surveyHtml.includes('Tally')); assert.equal((surveyHtml.match(/pa-tick-box/g) ?? []).length, 10);
+  const ranking = printActivity(config('ranking', 4)); assert.equal(ranking.length, 1); assert.equal(ranking[0].cutout, false, 'the ideas are listed, not cut out'); assert.equal((ranking[0].html.match(/pa-rank-box/g) ?? []).length, 4); assert.ok(!ranking[0].html.includes('pa-ranking-list'));
+  const survey = config('survey', 1); survey.items[0].options = ['Walk', 'Bus']; const surveyHtml = printActivity(survey)[0].html; assert.ok(!surveyHtml.includes('Tally')); assert.equal((surveyHtml.match(/<i>[1-5]<\/i>/g) ?? []).length, 10, 'a numbered circle for each person and answer');
   assert.ok(!printActivity(config('guessChart', 4))[0].html.includes('pa-chart-rays'));
   assert.ok(!printActivity(config('findSomeone', 6))[0].html.includes('pa-answer-line'));
   const c = config('board', 30, { boardStyle: 'ring' }); assert.equal(boardStyleOf('ring'), 'ring'); assert.equal(boardStyleOf('circles'), 'ring'); assert.equal(boardSpots(30, 'ring').length, 30);
-  const html = printActivity(c)[0].html; assert.equal((html.match(/class="pa-sector /g) ?? []).length, 30); assert.ok(html.includes(ringSector(3, 30)));
+  const html = printActivity(c)[0].html; assert.equal((html.match(/class="pa-sq[ "]/g) ?? []).length, 30, 'every square of the ring prints'); assert.ok(ringSector(3, 30));
   assert.ok(printActivity(c, { mono: true })[0].html.includes('pa-mono')); assert.ok(boardSpots(30, 'ring').every(s => !s.round));
 });
 

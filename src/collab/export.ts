@@ -50,7 +50,7 @@ export async function prepareDocumentPrint(json: JSONContent, mediaSpace = '') {
   const [printable, { inlineWorksheetHtml }] = await Promise.all([printableTasks(json), import('../lib/worksheetHtml')]);
   const items: WsItem[] = printable.map(([,task]) => ({kind:'task',task}));
   const {sheetPictures,sheetSounds} = await import('../lib/sheetMedia');
-  const [pictures,sounds] = mediaSpace ? await Promise.all([sheetPictures(mediaSpace,items),sheetSounds(mediaSpace,items,'#975f40')]) : [{},{}];
+  const [pictures,sounds] = mediaSpace ? await Promise.all([sheetPictures(mediaSpace,items),sheetSounds(mediaSpace,items,'#975f40',true)]) : [{},{}];
   for(const [node,task] of printable) worksheetNodes.set(node,inlineWorksheetHtml(task,pictures,sounds));
   answerKeyRows.set(json, answerRows(printable.map(([, t]) => t)));
 }

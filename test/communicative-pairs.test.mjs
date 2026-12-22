@@ -117,16 +117,17 @@ test('4.08 a tie reads the same for the teacher and the learners: two sentences,
   assert.equal(auctionOutcome(c, s, none), 'Nobody bought this sentence.');
 });
 
-test('4.08 one team budget sheet per team prints the lot table and the rewrite line, with no answers', () => {
-  const pieces = printActivity(auction({ printCards: 3 }));
-  assert.equal(pieces.length, 3, 'one sheet for each team');
+test('4.08 the team budget sheet prints once, in the lesson, with room for each bid and the points to spend, with no answers', () => {
+  for (const sheet of [false, true]) {
+  const pieces = printActivity(auction({ printCards: 3 }), { sheet }).filter(x => !x.teacher);
+  assert.equal(pieces.length, 1, 'one sheet, however many teams: learners who need more print the page again');
   for (const { html, label } of pieces) {
     assert.equal(label, 'Team budget sheet');
-    const headings = [...html.matchAll(/<th[^>]*>([^<]*)<\/th>/g)].map(m => m[1]);
-    assert.deepEqual(headings, ['Lot', 'Sentence', 'Bid', 'Paid', 'Left']);
-    assert.match(html, /Opening balance<\/span><span class="pa-chip">300</);
-    assert.match(html, /Check your purchases/); assert.match(html, /Choose an incorrect sentence you bought\. Write it correctly\./); assert.match(html, /Stars earned/);
+    assert.match(html, /Our bid/); assert.match(html, /We paid/); assert.match(html, /300 points/);
+    // The points are coins to cross out, and a worksheet has a line to write a wrong sentence correctly.
+    assert.equal((html.match(/<i>10<\/i>/g) ?? []).length, 30); assert.equal(/Choose a wrong sentence\. Write it correctly\./.test(html), sheet);
     for (const lot of lots) { assert.ok(html.includes(lot.title), 'each sentence is on the sheet'); if (lot.correction) assert.ok(!html.includes(lot.correction), 'no correction on a learners’ sheet'); }
+  }
   }
 });
 

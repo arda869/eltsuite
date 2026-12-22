@@ -1,3 +1,4 @@
+import { laddersArt, laddersCols, laddersLayout, laddersPieces } from './ladders';
 import type { JSONContent } from '@tiptap/react';
 import { layoutOf, mazeProblems, neighbours, openKey, type MazeLayout, type MazeSettings } from './maze';
 import { PAIR_KEYED, PAIR_KINDS, PAIR_LABELS, validatePairActivity, type PairItemFields, type PairSettings } from './pairModel';
@@ -63,7 +64,7 @@ export type ActivitySettings = {
   /** Set for a learner's screen only: the one cue card is the same for everyone, so it is not private. */
   sameCard?: boolean;
   noCorrectAnswer?: boolean; showNames?: boolean; lowLabel?: string; highLabel?: string; askReason?: boolean;
-  versions?: { name: string; picture: ActivityPicture }[]; differences?: Difference[]; printCards?: number; printDie?: boolean;
+  versions?: { name: string; picture: ActivityPicture }[]; differences?: Difference[]; printCards?: number;
   mover?: 'die' | 'coin'; // board: a six-sided die (move 1 to 6), or a coin (the 1 side moves 1 square, the head 2). Die when not set.
   memoryLayout?: 'single' | 'two';
   mazeCols?: number; mazePath?: string[]; mazeStart?: string; mazeFinish?: string; mazeDiagonal?: boolean;
@@ -117,7 +118,7 @@ export function validateActivity(c: ActivityConfig): ActivityIssue[] {
   }
   if (c.kind === 'findSomeone' && (c.items.length < 6 || c.items.length > 16)) issue('items', 'Use between 6 and 16 prompts.');
   if (c.kind === 'guessChart') {
-    if (c.items.length < 4 || c.items.length > 12) issue('items', 'Use between 4 and 12 things to write.');
+    if (c.items.length < 4) issue('items', 'Add at least 4 things to write.');
     c.items.forEach((item, n) => { if (!item.title.trim()) issue(`items.${n}.title`, `Write a prompt for thing ${n + 1}.`); });
   }
   if (['cue', 'taboo', 'survey', 'opinion'].includes(c.kind) && !c.items.length) issue('items', 'Add at least one item.');
@@ -306,7 +307,7 @@ export function boardLayout(count: number, style: string = 'snake', wide = false
   // The boards are about square. On a screen (wide), a big winding path spreads sideways too, so the whole
   // board fits without scrolling. Snakes and ladders keep their layout, because they are drawn on it.
   const spread = wide && boardStyleOf(style) !== 'ladders' && count > 16 ? 1.7 : 1;
-  const cols = Math.ceil(Math.sqrt(count * spread)), rows = Math.ceil(count / cols);
+  const cols = boardStyleOf(style) === 'ladders' ? laddersCols(count) : Math.ceil(Math.sqrt(count * spread)), rows = Math.ceil(count / cols);
   const cells: { row: number; col: number }[] = [];
   for (let n = 0; n < count; n++) {
     const row = Math.floor(n / cols), col = n % cols;
@@ -355,46 +356,17 @@ export function boardSpots(count: number, _style?: string): BoardSpot[] {
 }
 
 // Snakes and ladders: the same fixed jumps for every board of this size, so the board, the print and the
-// server agree. Square numbers are 0-based. Ladders go up about one row and a bit; snakes come down.
-export function boardJumps(count: number): Record<number, number> {
-  const { cols, cells } = boardLayout(count, 'snake'), jumps: Record<number, number> = {}, used = new Set([0, count - 1]);
-  const pairs = count < 20 ? 1 : count < 36 ? 2 : 3;
-  const at = (row: number, col: number) => cells.findIndex(c => c.row === row && c.col === Math.max(1, Math.min(cols, col)));
-  const free = (n: number, dir: number) => { while (used.has(n) && n > 0 && n < count - 1) n += dir; return n; };
-  const add = (from: number, to: number) => { if (from > 0 && from < count - 1 && to > 0 && to < count - 1 && Math.abs(to - from) >= cols - 1 && !used.has(from) && !used.has(to)) { jumps[from] = to; used.add(from); used.add(to); } };
-  // Ladders climb one or two rows, leaning a column; snakes slide down one or two rows the other way.
-  [.12, .45, .7].slice(0, pairs).forEach((f, k) => { const from = free(Math.max(1, Math.round(f * (count - 1))), 1), c = cells[from]; if (c) add(from, at(c.row - 1 - k % 2, c.col + (k % 2 ? 1 : -1))); });
-  [.58, .88, .32].slice(0, pairs).forEach((f, k) => { const from = free(Math.min(count - 2, Math.round(f * (count - 1))), -1), c = cells[from]; if (c) add(from, at(c.row + 1 + (k + 1) % 2, c.col + (k % 2 ? -1 : 1))); });
-  return jumps;
-}
+// server agree. Square numbers are 0-based.
+export const boardJumps = (count: number): Record<number, number> => Object.fromEntries(laddersPieces(count).map(p => [p.from, p.to]));
 
 // The drawing for the board: the snakes and ladders. Spaces and lines are drawn here;
 // the words sit on top in the page's own text.
 export function boardArt(count: number, style?: string): string {
-  const kind = boardStyleOf(style);
-  if (kind !== 'ladders') return '';
-  const { cols, rows, cells } = boardLayout(count, 'snake');
-  const at = (n: number) => ({ x: cells[n].col - .5, y: cells[n].row - .5 });
-  let ladders = '', snakes = '';
-  for (const [a, b] of Object.entries(boardJumps(count))) {
-    const from = at(Number(a)), to = at(b), dx = to.x - from.x, dy = to.y - from.y, len = Math.hypot(dx, dy) || 1, ux = dx / len, uy = dy / len, nx = -uy, ny = ux;
-    if (b > Number(a)) {
-      // a ladder: two rails and evenly spaced rungs, drawn as outlined bars like a printed board
-      const w = .15, x0 = from.x - ux * .25, y0 = from.y - uy * .25, x1 = to.x + ux * .25, y1 = to.y + uy * .25, l = len + .5, steps = Math.max(3, Math.round(l / .24));
-      const bar = (ax: number, ay: number, bx: number, by: number) => `<line class="lad-out" x1="${ax.toFixed(3)}" y1="${ay.toFixed(3)}" x2="${bx.toFixed(3)}" y2="${by.toFixed(3)}"/><line class="lad-in" x1="${ax.toFixed(3)}" y1="${ay.toFixed(3)}" x2="${bx.toFixed(3)}" y2="${by.toFixed(3)}"/>`;
-      let rungs = ''; for (let i = 1; i < steps; i++) { const k = i / steps, x = x0 + (x1 - x0) * k, y = y0 + (y1 - y0) * k; rungs += bar(x - nx * w, y - ny * w, x + nx * w, y + ny * w); }
-      ladders += `<g class="ladder">${rungs}${[-1, 1].map(sd => bar(x0 + nx * w * sd, y0 + ny * w * sd, x1 + nx * w * sd, y1 + ny * w * sd)).join('')}</g>`;
-    } else {
-      // a snake: a tapering body with a pattern down its back, a head with eyes and a forked tongue
-      const N = 48, waves = Math.max(1.2, len * .9), spine: { x: number; y: number }[] = [];
-      for (let i = 0; i <= N; i++) { const k = i / N, o = (.22 * Math.sin(Math.PI * Math.min(1, k * 1.15))) * Math.sin(k * waves * 2 * Math.PI); spine.push({ x: from.x + dx * k + nx * o, y: from.y + dy * k + ny * o }); }
-      const left: string[] = [], right: string[] = [];
-      spine.forEach((p, i) => { const q = spine[Math.min(N, i + 1)], o = spine[Math.max(0, i - 1)], tx = q.x - o.x, ty = q.y - o.y, tl = Math.hypot(tx, ty) || 1, half = .095 * (1 - i / N) + .006; left.push(`${(p.x - ty / tl * half).toFixed(3)} ${(p.y + tx / tl * half).toFixed(3)}`); right.unshift(`${(p.x + ty / tl * half).toFixed(3)} ${(p.y - tx / tl * half).toFixed(3)}`); });
-      const hx = spine[0].x, hy = spine[0].y, fx = spine[0].x - spine[2].x, fy = spine[0].y - spine[2].y, fl = Math.hypot(fx, fy) || 1, ang = Math.atan2(fy, fx) * 180 / Math.PI;
-      snakes += `<g class="snake"><polygon class="sn-body" points="${left.concat(right).join(' ')}"/><polyline class="sn-back" points="${spine.slice(2, N - 4).map(p => `${p.x.toFixed(3)} ${p.y.toFixed(3)}`).join(' ')}"/><path class="sn-tongue" d="M${(hx + fx / fl * .14).toFixed(3)} ${(hy + fy / fl * .14).toFixed(3)} l${(fx / fl * .1).toFixed(3)} ${(fy / fl * .1).toFixed(3)} m0 0 l${(fx / fl * .04 - fy / fl * .03).toFixed(3)} ${(fy / fl * .04 + fx / fl * .03).toFixed(3)} m${(-fx / fl * .04 + fy / fl * .03).toFixed(3)} ${(-fy / fl * .04 - fx / fl * .03).toFixed(3)} l${(fx / fl * .04 + fy / fl * .03).toFixed(3)} ${(fy / fl * .04 - fx / fl * .03).toFixed(3)}"/><ellipse class="sn-head" cx="${hx.toFixed(3)}" cy="${hy.toFixed(3)}" rx=".15" ry=".11" transform="rotate(${ang.toFixed(1)} ${hx.toFixed(3)} ${hy.toFixed(3)})"/><circle class="sn-eye" cx="${(hx + fx / fl * .05 - fy / fl * .055).toFixed(3)}" cy="${(hy + fy / fl * .05 + fx / fl * .055).toFixed(3)}" r=".022"/><circle class="sn-eye" cx="${(hx + fx / fl * .05 + fy / fl * .055).toFixed(3)}" cy="${(hy + fy / fl * .05 - fx / fl * .055).toFixed(3)}" r=".022"/></g>`;
-    }
-  }
-  return `<svg class="board-art board-art-ladders" viewBox="0 0 ${cols} ${rows}" preserveAspectRatio="none" aria-hidden="true">${snakes}${ladders}</svg>`;
+  if (boardStyleOf(style) !== 'ladders') return '';
+  // The same drawing as on paper (ladders.ts): snakes and ladders along the lines of the grid. The screen's squares
+  // are square, so a square is as tall as it is wide here.
+  const { cols, rows } = laddersLayout(count), W = 178 / cols, H = W, u = (1.9 + 0.117 * H) * Math.min(1, W / 33);
+  return `<svg class="board-art board-art-ladders" viewBox="0 0 178 ${(rows * H).toFixed(2)}" aria-hidden="true">${laddersArt(count, W, H, u)}</svg>`;
 }
 
 // Guess my answers: each learner writes short answers in numbered shapes round a chart, then swaps charts

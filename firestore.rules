@@ -913,6 +913,8 @@ service cloud.firestore {
     // client-readable or writable, including by a class member.
     match /mediaScriptSessions/{id} { allow read, write: if false; }
     match /mediaQrGrants/{id} { allow read, write: if false; }
+    // The one QR code of a printed lesson: made and opened by functions/media/lesson-code.js only.
+    match /lessonCodes/{id} { allow read, write: if false; }
     match /callReservationLimits/{id} { allow read, write: if false; }
     match /callActiveReservations/{id} { allow read, write: if false; }
     // A call's own link (eltsuite.com/call/<code>): anyone with the code opens it, nobody can list

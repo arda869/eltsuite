@@ -7,24 +7,44 @@ import './maze.css';
 // The squares of a maze, walls and all: used by learners, by the teacher's view and by the maze maker.
 // The frame draws the outside; each square draws its top and left side, so a wall between two squares is one line.
 export type SquareLook = { className?: string; content?: ReactNode; extra?: ReactNode; label?: string; onClick?: () => void; pressed?: boolean };
-export function MazeSquares({ rows, cols, cells, walled, isOpen, look, label, className = '', style }: {
+/**
+ * The maze as a house of rooms, the same drawing as on paper (mazePrint.ts): bold walls, a doorway in the middle
+ * of each side learners can pass, only the rooms that exist, and a doorway in the outer wall at Start and at
+ * Finish with a large arrow in and out. An older maze with no walls has a doorway on every side.
+ */
+export function MazeSquares({ rows, cols, cells, walled, isOpen, look, label, className = '', style, start = -1, finish = -1 }: {
   rows: number; cols: number; cells: (string | null)[]; walled: boolean; isOpen: (a: number, b: number) => boolean;
-  look: (square: number) => SquareLook; label: string; className?: string; style?: CSSProperties;
+  look: (square: number) => SquareLook; label: string; className?: string; style?: CSSProperties; start?: number; finish?: number;
 }) {
-  const wall = (a: number, b: number) => walled && !(cells[a] === null && cells[b] === null) && !isOpen(a, b);
-  return <div className={`ca-mz-grid ${walled ? 'walled' : 'open-grid'} ${className}`} style={{ '--mz-cols': cols, '--mz-rows': rows, ...style } as CSSProperties} role="group" aria-label={label}>
+  const has = (i: number) => i >= 0 && cells[i] !== null && cells[i] !== undefined;
+  // above, right, below, left: the order the paper drawing uses
+  const next = (i: number, side: number) => { const x = i % cols, y = Math.floor(i / cols); return side === 0 ? (y > 0 ? i - cols : -1) : side === 1 ? (x < cols - 1 ? i + 1 : -1) : side === 2 ? (y < rows - 1 ? i + cols : -1) : (x > 0 ? i - 1 : -1); };
+  const gate = (i: number, prefer: number[]) => i < 0 ? -1 : prefer.find(side => next(i, side) < 0) ?? -1;
+  const inSide = gate(start, [3, 0, 1, 2]), outSide = gate(finish, [1, 2, 3, 0].filter(side => start !== finish || side !== inSide));
+  const wallOf = (i: number, side: number) => {
+    const n = next(i, side), a = has(i), b = has(n);
+    if (!a && !b) return '';
+    if ((i === start && side === inSide) || (i === finish && side === outSide)) return 'd';
+    if (!a || !b) return 'w';
+    return !walled || isOpen(i, n) ? 'd' : 'w';
+  };
+  const NAME = ['t', 'r', 'b', 'l'];
+  const arrow = (side: number, into: boolean, word: string) => <i className={`ca-mz-gate g-${NAME[side]}`} aria-hidden="true"><svg viewBox="-7 -6 14 12" style={{ transform: `rotate(${[-90, 0, 90, 180][side] + (into ? 180 : 0)}deg)` }}><path d="M-6 -2.2H.8V-5.4L7 0L.8 5.4V2.2H-6Z" /></svg><b>{word}</b></i>;
+  return <div className={`ca-mz-grid walled ${inSide >= 0 ? 'gs-' + NAME[inSide] : ''} ${outSide >= 0 ? 'gs-' + NAME[outSide] : ''} ${className}`} style={{ '--mz-cols': cols, '--mz-rows': rows, ...style } as CSSProperties} role="group" aria-label={label}>
     {cells.map((id, i) => {
       const x = i % cols, y = Math.floor(i / cols), l = look(i);
-      const sides = [y > 0 ? wall(i, i - cols) ? 'w-t' : 'o-t' : '', x > 0 ? wall(i, i - 1) ? 'w-l' : 'o-l' : ''].filter(Boolean).join(' ');
-      const cls = `ca-mz-sq ${sides} ${id === null ? 'closed' : ''} ${l.className ?? ''}`;
+      // Each wall once: a room draws the wall above it and on its left, and the outer walls of the last row and column.
+      const walls = [0, 3, ...(x === cols - 1 ? [1] : []), ...(y === rows - 1 ? [2] : [])].map(side => { const kind = wallOf(i, side); return kind ? <i key={side} className={`ca-mz-wall ${NAME[side]} ${kind}`} aria-hidden="true" /> : null; });
+      const gates = <>{i === start && inSide >= 0 && arrow(inSide, true, 'Start')}{i === finish && outSide >= 0 && arrow(outSide, false, 'Finish')}</>;
+      const gated = (i === start && inSide >= 0 ? ' gate-in' : '') + (i === finish && outSide >= 0 ? ' gate-out' : '');
+      const cls = `ca-mz-sq ${id === null ? 'closed' : ''}${gated} ${l.className ?? ''}`;
       return l.onClick
-        ? <button key={i} type="button" data-square={i} className={cls} aria-label={l.label} aria-pressed={l.pressed} onClick={l.onClick}>{l.content}{l.extra}</button>
-        : <div key={i} data-square={i} className={cls} aria-label={l.label} role={l.label ? 'img' : undefined}>{l.content}{l.extra}</div>;
+        ? <button key={i} type="button" data-square={i} className={cls} aria-label={l.label} aria-pressed={l.pressed} onClick={l.onClick}>{l.content}{l.extra}{walls}{gates}</button>
+        : <div key={i} data-square={i} className={cls} aria-label={l.label} role={l.label ? 'img' : undefined}>{l.content}{l.extra}{walls}{gates}</div>;
     })}
   </div>;
 }
 
-/** An arrow drawn to point up; turned with CSS for the other ways. */
 export function MazeArrow() {
   return <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 19V5m0 0-6 6m6-6 6 6" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" /></svg>;
 }
@@ -107,7 +127,7 @@ function MazePlay({ c, s, person, teacher, canAct, send, body }: Props) {
     <p className="hint">{sounds ? 'Say each phrase. The sound that links the words shows the way.' : grid.walled ? 'Start at Start. Choose a way with the arrows. Go through the gaps in the walls.' : `Start at Start. Choose a way with the arrows${c.settings.mazeDiagonal ? ', including diagonals' : ''}.`}</p>
     {sounds && live && <p className="ca-mz-say">Say <b>‘{word(atId)}’</b>. Which sound links the words?</p>}
     <div ref={wrap} className="ca-mz-board" style={{ '--mz-cols': grid.cols } as CSSProperties} tabIndex={live ? 0 : -1} onKeyDown={onKey} aria-label={live ? `Language maze. You are on ‘${word(atId)}’. Use the arrow keys to choose a way, then press Enter.` : 'Language maze'}>
-      <MazeSquares rows={grid.rows} cols={grid.cols} cells={grid.cells} walled={grid.walled} isOpen={(a, b) => grid.ways(a).some(w => w.to === b)} look={look} label="Squares of the maze" />
+      <MazeSquares rows={grid.rows} cols={grid.cols} cells={grid.cells} walled={grid.walled} isOpen={(a, b) => grid.ways(a).some(w => w.to === b)} look={look} label="Squares of the maze" start={grid.cells.indexOf(start)} finish={grid.cells.indexOf(finish)} />
     </div>
     {ruleChips}
     {ways.length > 0 && <div className="ca-mz-ways" role="group" aria-label="Ways you can go">{ways.map(w => { const to = grid.cells[w.to]!, back = to === previous, wrong = result?.fields[to] === false && !back; return <button key={`${w.dx},${w.dy}`} type="button" className={`btn ${back ? 'back' : ''} ${wrong ? 'tried' : ''}`} aria-disabled={wrong || undefined} onClick={() => go(w)}><i style={{ '--a': `${angle(w)}deg` } as CSSProperties}><MazeArrow /></i>{describe(w)}</button>; })}</div>}
@@ -119,7 +139,7 @@ function MazePlay({ c, s, person, teacher, canAct, send, body }: Props) {
 export function MazePicture({ c, className = '' }: { c: ActivityConfig; className?: string }) {
   const grid = mazeGrid(c), route = (c.settings.mazePath ?? []).map(id => grid.cells.indexOf(id));
   const title = (id: string) => c.items.find(i => i.id === id)?.title || '…';
-  return <MazeSquares rows={grid.rows} cols={grid.cols} cells={grid.cells} walled={grid.walled} isOpen={(a, b) => grid.ways(a).some(w => w.to === b)} className={className} label="The maze, with the way out" look={i => {
+  return <MazeSquares rows={grid.rows} cols={grid.cols} cells={grid.cells} walled={grid.walled} isOpen={(a, b) => grid.ways(a).some(w => w.to === b)} className={className} label="The maze, with the way out" start={route[0] ?? -1} finish={route.length > 1 ? route[route.length - 1] : -1} look={i => {
     const id = grid.cells[i], n = route.indexOf(i);
     if (id === null) return {};
     return { className: n >= 0 ? 'on' : '', content: <>{n === 0 && <small className="ca-mz-end">Start</small>}{n === route.length - 1 && n > 0 && <small className="ca-mz-end">Finish</small>}<span className="ca-mz-word">{title(id)}</span>{n >= 0 && <span className="ca-mz-step" aria-hidden="true">{n + 1}</span>}</> };

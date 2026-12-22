@@ -163,16 +163,16 @@ try {
   await examPrint.close();ok('Exam Prep A4 print theme matches the editor and fits the page');
   const teenHtml=await p.evaluate(()=>window.worksheetHtml('Teen lesson',[{kind:'task',task:window.flattenTask(window.exportFixture,'teen')}],{lessonStyle:'teen',header:true,key:false,notes:false,paper:'A4',columns:1,accent:'#338399',className:'Teen class',origin:location.origin}));
   const teenPrint=await b.newPage();await teenPrint.setContent(teenHtml);await teenPrint.waitForFunction(()=>window.__laidOut===true);await teenPrint.evaluate(()=>document.fonts.ready);
-  assert((await teenPrint.locator('.page .cols .unit').first().evaluate(el=>getComputedStyle(el).fontFamily)).includes('Karla'));
+  assert((await teenPrint.locator('.page .cols .unit').first().evaluate(el=>getComputedStyle(el).fontFamily)).includes('Fraunces'),'house style: learners read Fraunces, also in a downloaded PDF');
   assert.deepEqual(await teenPrint.locator('.col').evaluateAll(els=>els.map(el=>({w:el.scrollWidth-el.clientWidth,h:el.scrollHeight-el.clientHeight})).filter(x=>x.w>2||x.h>2)),[]);
   await teenPrint.screenshot({path:`${OUT}/teen-print.png`});await teenPrint.close();ok('Teenagers A4 print theme and pagination');
   for(const {paper,clear,columns,size,label} of [{paper:'A4',label:'A4'},{paper:'A4',clear:true,columns:2,size:'large',label:'A4-clear-large-two-columns'}]) {
-    const html=await p.evaluate(async ({paper,clear,columns,size})=>window.worksheetHtml('Planning a visit',[{kind:'task',task:window.flattenTask(window.exportFixture,'young')}],{lessonStyle:'young',header:true,key:true,notes:true,paper,clear,size,columns:columns||1,accent:'#338399',className:'Teal class',origin:location.origin,sounds:await window.soundFixture()}),{paper,clear,columns,size});
+    const html=await p.evaluate(async ({paper,clear,columns,size})=>window.worksheetHtml('Planning a visit',[{kind:'task',task:window.flattenTask(window.exportFixture,'young')}],{lessonStyle:'young',header:true,key:true,notes:true,paper,clear,size,columns:columns||1,accent:'#338399',className:'Teal class',origin:location.origin,sounds:await window.soundFixture(),code:await window.codeFixture()}),{paper,clear,columns,size});
     const print=await b.newPage();await print.setContent(html);await print.waitForFunction(()=>window.__laidOut===true);await print.evaluate(()=>document.fonts.ready);
     assert(await print.locator('.unit.task .ex-task-icon svg').count()>0,'Young task icon appears on paper');
     assert(await print.locator('.key-page').count()>0);assert((await print.locator('.key-page').innerText()).includes('Ask learners'));
     if(clear){assert((await print.locator('.tbox.s-sticky .tbox-body').first().evaluate(el=>getComputedStyle(el).fontFamily)).includes('Atkinson'));assert((await print.locator('.ipa').first().evaluate(el=>getComputedStyle(el).fontFamily)).includes('Lesson IPA'));}
-    assert(await print.locator('.cut-page').count()>0);assert(await print.locator('.qr-code svg').count()>0);assert(await print.locator('.pic img').count()>0);
+    assert(await print.locator('.cut-page').count()>0);assert.equal(await print.locator('.qr-code svg').count(),1,'one QR code for the lesson');assert(await print.locator('.qr-plain').count()>0,'the task says Listening 1');assert(await print.locator('.pic img').count()>0);
     const pages=await print.locator('.page').count();
     for(let i=0;i<pages;i++) await print.locator('.page').nth(i).screenshot({path:`${OUT}/print-${label}-${i+1}.png`});
     assert.equal(await print.locator('.page:not(.cut-page)').evaluateAll(els=>els.filter(el=>!el.querySelector('.unit')).length),0,'No blank print pages');
@@ -180,7 +180,7 @@ try {
     assert.deepEqual(overflow,[],`${paper} print overflow`);
     await print.close();ok(`${label} pagination, key and notes; no clipped print columns`);
   }
-  const pdf=await p.evaluate(async()=>Array.from(await window.worksheetPdf(window.worksheetHtml('Planning a visit',[{kind:'task',task:window.flattenTask(window.exportFixture,'young')}],{lessonStyle:'young',header:true,key:true,notes:true,paper:'A5',columns:1,accent:'#338399',className:'Teal class',level:'A2',origin:location.origin,sounds:await window.soundFixture()}),'A5')));
+  const pdf=await p.evaluate(async()=>Array.from(await window.worksheetPdf(window.worksheetHtml('Planning a visit',[{kind:'task',task:window.flattenTask(window.exportFixture,'young')}],{lessonStyle:'young',header:true,key:true,notes:true,paper:'A5',columns:1,accent:'#338399',className:'Teal class',level:'A2',origin:location.origin,sounds:await window.soundFixture(),code:await window.codeFixture()}),'A5')));
   await writeFile(`${OUT}/young-learner-A5.pdf`,Buffer.from(pdf));ok('Actual worksheetPdf export produced for A5');
   assert.deepEqual(errors,[]);ok('No browser crashes');
   }

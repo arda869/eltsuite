@@ -1,5 +1,5 @@
 // A worksheet as a real PDF: the worksheet page is laid out in a hidden frame, exactly as it
-// prints, then each page is drawn onto a PDF page of the same paper size. Every word on the page is
+// prints, then each page is drawn onto a PDF page of the same paper size and direction (a board is a landscape page). Every word on the page is
 // also written over the picture in invisible type (pdfText.ts), so the PDF can be searched and its
 // text selected and copied, like the printed worksheet saved as a PDF.
 import { drawTextLayer, textLayerWords } from './pdfText';
@@ -8,7 +8,7 @@ import { drawTextLayer, textLayerWords } from './pdfText';
 async function withLaidOutPages<T>(html: string, use: (pages: HTMLElement[], doc: Document) => Promise<T>): Promise<T> {
   const f = document.createElement('iframe');
   // On the page so it lays out, clipped so nobody sees it.
-  f.style.cssText = 'position:fixed;left:0;top:0;width:900px;height:1300px;border:0;z-index:-1;clip-path:inset(0 0 100% 0);pointer-events:none';
+  f.style.cssText = 'position:fixed;left:0;top:0;width:1200px;height:1300px;border:0;z-index:-1;clip-path:inset(0 0 100% 0);pointer-events:none';
   f.setAttribute('aria-hidden', 'true');
   document.body.append(f);
   try {
@@ -43,8 +43,8 @@ const usableJpeg = async (src: string) => {
   if (!img.naturalWidth || !img.naturalHeight) return false;
   // A failed browser capture can also return a perfectly valid, entirely white JPEG.
   const sample = document.createElement('canvas');
-  sample.width = 96;
-  sample.height = 136;
+  sample.width = 192;
+  sample.height = 272;
   const ctx = sample.getContext('2d', { willReadFrequently: true });
   if (!ctx) return false;
   ctx.drawImage(img, 0, 0, sample.width, sample.height);
@@ -81,13 +81,15 @@ export async function worksheetPdf(html: string, paper: 'A4' | 'Letter' | 'A5' =
   const { jsPDF } = await import('jspdf');
   return withLaidOutPages(html, async (pages, d) => {
     const size: [number, number] = paper === 'Letter' ? [215.9, 279.4] : paper === 'A5' ? [148, 210] : [210, 297];
-    const pdf = new jsPDF({ unit: 'mm', format: paper.toLowerCase() });
+    const wide = (page: HTMLElement) => page.classList.contains('land');
+    const pdf = new jsPDF({ unit: 'mm', format: paper.toLowerCase(), orientation: wide(pages[0]) ? 'landscape' : 'portrait' });
     for (let i = 0; i < pages.length; i++) {
       const r = pages[i].getBoundingClientRect();
       const jpg = await pagePicture(pages[i], d, i, 2, 0.92);
-      if (i) pdf.addPage();
-      pdf.addImage(jpg, 'JPEG', 0, 0, size[0], size[1]);
-      drawTextLayer(pdf, textLayerWords(pages[i]), { ml: 0, mt: 0, k: size[0] / r.width, from: 0, unitPt: 72 / 25.4 });
+      const [w, h] = wide(pages[i]) ? [size[1], size[0]] : size;
+      if (i) pdf.addPage(paper.toLowerCase(), wide(pages[i]) ? 'landscape' : 'portrait');
+      pdf.addImage(jpg, 'JPEG', 0, 0, w, h);
+      drawTextLayer(pdf, textLayerWords(pages[i]), { ml: 0, mt: 0, k: w / r.width, from: 0, unitPt: 72 / 25.4 });
     }
     return new Uint8Array(pdf.output('arraybuffer'));
   });
