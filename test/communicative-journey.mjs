@@ -32,7 +32,7 @@ try{
  assert.equal(await learner.locator('.ca-cues .ca-private').count(),1,'Learner sees only their assigned card');
  const before=await learner.locator('.ca-cues').innerText();assert.ok(/37|59/.test(before));assert.ok(!(/37/.test(before)&&/59/.test(before)));
  await learner.reload();await learner.locator('.ca-cues .ca-private').waitFor();assert.equal(await learner.locator('.ca-cues').innerText(),before,'Assignment survives reopening');
- await teacher.getByRole('button',{name:'End',exact:true}).click();await learner.getByText('This activity has ended.',{exact:true}).waitFor();assert.equal(await learner.locator('.ca-cues .ca-private').count(),1,'End does not reveal private cards');
+ await teacher.getByRole('button',{name:'Activity commands'}).click();await teacher.getByRole('menuitem',{name:'End',exact:true}).click();await learner.getByText('This activity has ended.',{exact:true}).waitFor();assert.equal(await learner.locator('.ca-cues .ca-private').count(),1,'End does not reveal private cards');
  await teacher.getByRole('button',{name:'Play again',exact:true}).click();await teacher.getByRole('button',{name:'Start',exact:true}).click();
  await teacher.getByRole('button',{name:'Compare versions',exact:true}).click();await learner.waitForFunction(()=>document.querySelectorAll('.ca-cues .ca-private').length===2);
  await teacher.screenshot({path:'outputs/communicative/teacher-cues.png'});await learner.screenshot({path:'outputs/communicative/learner-compared-cues.png'});

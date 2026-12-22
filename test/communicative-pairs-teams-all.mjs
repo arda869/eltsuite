@@ -234,8 +234,9 @@ try {
     await both(p => p.locator('.ca-kind-' + step.kind).waitFor());
     await step.live();
     await both(fitsPhone);
-    await t.locator('.ca-run').getByRole('button', { name: 'End', exact: true }).click(); await stable(t);
-    await t.locator('.ca-run .ca-state').filter({ hasText: 'Ended' }).waitFor();
+    // End is in the activity's commands in the right-hand pane, and the pane's header says the state.
+    await t.getByRole('button', { name: 'Activity commands' }).click(); await t.getByRole('menuitem', { name: 'End', exact: true }).click(); await stable(t);
+    await t.locator('.live-panel .lr-head .lr-state').filter({ hasText: 'Ended' }).waitFor();
     await both(p => p.getByText('This activity has ended.', { exact: true }).waitFor());
     pass(`${step.label}: starts from the lesson, reaches both phones, follows the teacher’s controls and ends`);
   }

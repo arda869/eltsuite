@@ -272,7 +272,7 @@ try {
   await learner.setViewportSize({ width: 1440, height: 900 });
 
   step = 'a sound maze';
-  await teacher.getByRole('button', { name: /^End/ }).first().click().catch(() => {});
+  await teacher.getByRole('button', { name: 'Activity commands' }).click().then(() => teacher.getByRole('menuitem', { name: 'End', exact: true }).click()).catch(() => {});
   await open('Linking sounds maze');
   const say = maze.locator('.ca-mz-say');
   await say.getByText(`‘${demo.sounds[0]}’`).waitFor();
