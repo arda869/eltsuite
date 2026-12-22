@@ -55,7 +55,7 @@ export function useRooms({ classes, coming, waiting, calls, teachesOnline, onSta
     // A lesson in the classroom has no video, so its room stays shut while it is on.
     if (soon && !online) return { ...base, line: now >= nx!.start ? 'In person now' : `In person at ${clock(nx!.start)}`, hot: false };
     const learners = `${c.learnerCount ?? 0} ${c.learnerCount === 1 ? 'learner' : 'learners'}`;
-    const next = !nx ? learners : soon ? (now >= nx.start ? 'on now' : `starts ${clock(nx.start)}`) : `${online ? 'next' : 'in person'} ${when(nx.start)}`;
+    const next = !nx ? learners : soon ? (now >= nx.start ? 'on now' : `starts ${clock(nx.start)}`) : online ? `next ${when(nx.start)}` : `in person ${when(nx.start).split(',')[0]}`;
     const line = n && !inIt ? `${n} waiting${nx && online && nx.start < now + 864e5 ? ` · ${now >= nx.start ? 'on now' : `starts ${clock(nx.start)}`}` : ''}` : next[0].toUpperCase() + next.slice(1);
     return { ...base, line, hot: !inIt && (n > 0 || soon), button: inIt ? 'In it' : 'Open', label: inIt ? `You’re in ${c.name}’s room` : `Open ${c.name}’s room`, off: inIt, go: () => void joinClassVideo(c, true) };
   });

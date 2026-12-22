@@ -6,7 +6,7 @@
 .rm-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 14px 20px; flex-wrap: wrap; }
 .rm-head-t { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .rm-title { margin: 0; font: 500 30px/1.1 var(--serif); letter-spacing: -0.015em; color: var(--ink); }
-.rm-date { font-size: 14px; color: var(--muted); }
+.rm-date { font: 14px/1.5 var(--sans); color: var(--muted); }
 .rm-acts { display: flex; gap: 8px; }
 .rm-acts .btn { height: 38px; padding: 0 16px; font-size: 13.5px; border-radius: 11px; }
 

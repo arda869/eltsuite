@@ -7054,6 +7054,73 @@ const J = {
     await axe(s.p, 'Call history', A11Y_FOUND);
     return s;
   },
+  'Timetable video rooms: who is waiting, Start teaching with video only online, a call with a link, and old Rooms links': async (b) => {
+    const s = await session(b);
+    const { demo } = s;
+    // An online lesson on now with a learner waiting; the same class in the classroom tomorrow.
+    await s.p.evaluate(async ({ classId, itemId }) => {
+      const { doc, setDoc, getDoc, Timestamp } = await import('/test/mock/firestore.ts');
+      const c = await getDoc(doc({}, 'classes', classId));
+      const owner = c.data().teacherId, at = Date.now() - 5 * 60000;
+      const base = { owner, ownerName: 'Arda', kind: 'class', classId, title: c.data().name, mins: 60, weeks: 1, live: null, at: 1 };
+      await setDoc(doc({}, 'classes', classId), { video: { url: 'mock:class?n=1', room: 'c-demo' } }, { merge: true });
+      await setDoc(doc({}, 'sessions', 'on-now'), { ...base, itemId, start: at, online: true });
+      await setDoc(doc({}, 'sessions', 'in-room'), { ...base, itemId, start: at + 864e5, online: false, place: 'Room 4' });
+      await setDoc(doc({}, 'classes', classId, 'presence', 'mia'), { name: 'Mia Chan', learnerId: 'mia', itemId: '', taskId: '', at: Timestamp.fromMillis(Date.now() + 36e5), video: true });
+      await setDoc(doc({}, 'classes', classId, 'presence', 'leo'), { name: 'Leo Wong', learnerId: 'leo', itemId: '', taskId: '', at: Timestamp.fromMillis(Date.now() + 36e5) });
+    }, demo);
+    await s.p.goto(`${BASE}/rooms?view=old#now`);
+    await s.p.waitForURL((u) => u.pathname === '/timetable' && u.search === '?view=old' && u.hash === '#now');
+    await s.p.locator('.ttb-room', { hasText: '1 waiting' }).getByRole('button', { name: /^Open / }).waitFor();
+    if (!(await s.p.title()).includes('Timetable')) throw Error('Old Rooms links should open the Timetable.');
+    // Its card: the lesson, the groups, who is waiting. A learner only in the lesson is not waiting.
+    await s.p.keyboard.press('a');
+    await s.p.locator('.ttb-srow').first().click();
+    const card = s.p.locator('.ttb-card');
+    await card.getByText('1 learner is waiting in the room').waitFor();
+    await card.getByText('Mia', { exact: true }).waitFor();
+    await card.getByRole('button', { name: /^(Make|Change)( the)? groups$/ }).click();
+    await s.p.getByRole('dialog', { name: 'Groupings' }).waitFor();
+    await s.p.keyboard.press('Escape');
+    await card.waitFor();
+    await s.p.waitForTimeout(400);
+    await axe(s.p, 'Class card in the timetable', A11Y_FOUND);
+    await card.getByRole('button', { name: 'Start teaching' }).click();
+    await s.p.waitForURL(`**/class/${demo.classId}/lesson/${demo.itemId}?teach=1`);
+    if (!(await s.p.evaluate(async () => !!(await import('/src/lib/calls.ts')).openCallNow()))) throw Error('An online lesson should open its video.');
+    // Face to face: teaching, no video.
+    await s.p.goto(`${BASE}/timetable`);
+    await s.p.locator('.ttb-room').first().waitFor();
+    await s.p.keyboard.press('a');
+    await s.p.locator('.ttb-srow', { hasText: 'Room 4' }).first().click();
+    await card.getByText('Face to face, so there’s no video').waitFor();
+    if (await card.getByText(/waiting/).count()) throw Error('A face-to-face lesson should say nothing about a video room.');
+    await card.getByRole('button', { name: 'Start teaching' }).click();
+    await s.p.waitForURL(`**/class/${demo.classId}/lesson/${demo.itemId}?teach=1`);
+    await s.p.waitForTimeout(500);
+    if (await s.p.evaluate(async () => !!(await import('/src/lib/calls.ts')).openCallNow())) throw Error('A face-to-face lesson should open no video.');
+    // On a phone: what is on now sits above the days, the rest is in the drawer.
+    await s.p.setViewportSize({ width: 390, height: 844 });
+    await s.p.goto(`${BASE}/timetable`);
+    await s.p.locator('.ttb-onnow', { hasText: '1 waiting' }).waitFor();
+    if (await s.p.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1)) throw Error('The timetable scrolls sideways on a phone.');
+    await axe(s.p, 'Timetable with a room open on a phone', A11Y_FOUND);
+    // Rooms is gone from the apps, and its words still find the Timetable.
+    await s.p.setViewportSize({ width: 1440, height: 900 });
+    for (const words of ['rooms', 'video call']) {
+      await s.p.keyboard.press('Control+k');
+      const find = s.p.getByRole('combobox').or(s.p.locator('.sp-input, .sp input')).first();
+      await find.fill(words);
+      await s.p.getByRole('option', { name: /^Timetable/ }).first().waitFor();
+      await s.p.keyboard.press('Escape');
+    }
+    // A call anyone can join with its link.
+    await s.p.evaluate(async () => { const { doc, setDoc } = await import('/test/mock/firestore.ts'); await setDoc(doc({}, 'callRooms', 'r-smoke'), { state: 'free', url: 'mock:instant?n=1' }); });
+    await s.p.getByRole('button', { name: 'Call a colleague or learner' }).click();
+    await s.p.getByRole('button', { name: 'Start a call with a link' }).click();
+    await s.p.locator('.ttb-calllink code').waitFor();
+    return s;
+  },
   'Account deletion confirmation': async (b) => {
     const s = await session(b);
     await s.p.goto(`${BASE}/settings`);

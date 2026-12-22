@@ -524,7 +524,7 @@ function Week() {
           <CallPerson calls={calls} onClose={() => (setPhoning(null), setDrawer(false))} />
         </Pop>
       )}
-      {grouping && <SessionGroups classId={grouping.classId} roster={rosterOf(grouping.classId)} activeId={live[grouping.classId]?.groupSetId ?? null} onClose={() => (setGrouping(null), setPicked(grouping.back))} />}
+      {grouping && <SessionGroups classId={grouping.classId} roster={rosterOf(grouping.classId)} activeId={live[grouping.classId]?.groupSetId ?? null} onClose={() => (setGrouping(null), window.setTimeout(() => setPicked(grouping.back)))} />}
       {more && (
         <Pop at={more.at} label={`Sessions on ${shortDay(more.day)}`} onClose={() => setMore(null)} width={280}>
           <MoreList day={more.day} list={more.list} onPick={(ev, at) => (setMore(null), setPicked({ ev, at }))} />
