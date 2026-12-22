@@ -171,3 +171,32 @@
 .ca-sq.sf-sq { container-type: inline-size; }
 @container (max-width: 110px) { .ca-sq.sf-sq .sf-word { font-size: 18px; } .ca-sq.sf-sq .sf-small { display: none; } .ca-sq.sf-sq .sf-arrow { left: 20px; top: 12px; width: 30px; height: 15px; } .ca-sq.sf-sq .sf-chequer { height: 18px; background-size: 9px 9px; } .ca-sq.sf-sq .sf-line { width: 8px; } .ca-sq.sf-sq .ca-sq-text.sf-text { left: 16px; } }
 .bp-sector:is(.start,.finish) { fill: color-mix(in srgb, var(--accent) 10%, var(--paper)); }
+
+/* Typing on a board in the lesson editor (BoardTyping.tsx): the board keeps the look learners see. */
+.ca-board-typing { position: relative; }
+.ca-board-typing.is-active [data-sq] { cursor: text; }
+.ca-board-typing.is-active [data-sq]:not(.sf-sq):hover { box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 45%, transparent); }
+.ca-board-typing [data-sq]:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.ca-board-typing .ca-board-look .ca-board-side button { pointer-events: none; }
+.ca-sq-edit { position: absolute; z-index: 3; box-sizing: border-box; margin: 0; padding: 22px 6px 6px; resize: none; border: 2px solid var(--accent); border-radius: 10px; background: var(--paper); font: 500 14px/1.25 var(--serif); color: var(--ink); box-shadow: 0 6px 18px rgba(38, 36, 32, .14); }
+.ca-sq-edit:focus { outline: none; }
+.ca-sq-bar { position: absolute; z-index: 4; display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 4px; border: 1px solid var(--hair); border-radius: 10px; background: var(--paper); box-shadow: 0 6px 18px rgba(38, 36, 32, .12); white-space: nowrap; font: 500 13px var(--sans); }
+.ca-sq-bar .el-toggle { height: 30px; padding: 0 8px; border: 0; border-radius: 8px; background: transparent; font: inherit; color: var(--ink); cursor: pointer; }
+.ca-sq-bar .el-toggle:hover { background: var(--paper-soft); }
+.ca-sq-move { display: inline-flex; align-items: center; gap: 4px; color: var(--muted); }
+.ca-sq-move input { width: 48px; height: 30px; box-sizing: border-box; }
+.ca-sq-note { position: absolute; z-index: 4; margin: 0; padding: 4px 8px; background: var(--paper); border-radius: 6px; }
+.ca-board-foot { display: flex; gap: 8px; margin-top: 8px; }
+.ca-stepper { display: inline-flex; align-items: center; height: 36px; border: 1px solid var(--hair); border-radius: 8px; overflow: hidden; }
+.ca-stepper input { width: 48px; height: 34px; border: 0; text-align: center; font: 500 14px var(--sans); -moz-appearance: textfield; }
+.ca-stepper input::-webkit-inner-spin-button { -webkit-appearance: none; }
+.ca-stepper .ne-btn { width: 34px; height: 34px; border: 0; background: transparent; font: 500 16px var(--sans); cursor: pointer; }
+.ca-board-size { display: flex; gap: 12px; align-items: flex-end; }
+.ca-board-size > label { flex: 1; }
+/* In the editor the board is the game, not the class running it: no Start, no turns. It keeps a fixed
+   width, so the whole board fits and its edit window sits beside it. */
+.ca-board-typed, .react-renderer:has(> .ca-board-typed) { max-width: 740px; }
+.ca-board-typing .ca-board-wrap .ca-board-stage .ca-board { --sq: min(calc((100cqw - 32px - (var(--cols, 6) - 1) * var(--g)) / var(--cols, 6)), calc((440px - (var(--rows, 5) - 1) * var(--g)) / var(--rows, 5))); }
+.ca-board-typing .ca-run, .ca-board-typing .ca-turn, .ca-board-typing .ca-head { display: none; }
+.ca-board-typing .ca-board-wrap { grid-template-columns: minmax(0, 1fr) 150px; gap: 8px; }
+.ca-board-typing .ca-board-side { position: static; }

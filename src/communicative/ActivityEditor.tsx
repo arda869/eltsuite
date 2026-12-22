@@ -7,6 +7,7 @@ import { NodeViewContent, NodeViewWrapper, ReactNodeViewRenderer, type NodeViewP
 import { Component, useEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import type { Node as PMNode } from '@tiptap/pm/model';
+import { NodeSelection } from '@tiptap/pm/state';
 import { Grip } from '../editor/nodes';
 import { Chevron } from '../components/Chevron';
 import { newId } from '../lib/tasks';
@@ -33,6 +34,9 @@ import { hasItemWords, isSummaryKind, itemNoun, readyLine } from './summary';
 import { PAIR_KINDS, isPairKind } from './pairModel';
 import { PAIR_DEFAULTS, PairActivitySettings, PairItemSettings, pairNewActivity } from './PairActivitySettings';
 import { deleteWithUndo } from '../editor/deleteWithUndo';
+import { BAR_EDITORS } from '../editor/elementKinds';
+import { resizeBoardAt } from './BoardPanel';
+import { BoardTyping } from './BoardTyping';
 
 export const ActivityCardAttributes = Extension.create({
   name: 'activityCardAttributes',
@@ -61,11 +65,21 @@ const defaults: Record<ActivityKind, string> = {
   passWrite: 'Read the last line. Write the next one, then pass the story on.', tiles: 'Move and turn the tiles until every touching edge makes a pair.',
   snap: 'Watch the cards turn over. When two cards match, be the first to tap Snap.', counters: 'Choose a counter and a space. Use the language on the space. Your group decides if the counter moves.',
 };
+// A new board starts filled, so teachers see a game they can play and type over its squares.
+const BOARD_EXAMPLE: [string, Record<string, unknown>?][] = [
+  ['Your favourite food'], ['Something you did last weekend'], ['A place you’d like to visit'], ['Your best friend', { special: 'back', move: 2 }],
+  ['A film you liked'], ['Your morning routine'], ['Something you can’t do yet', { special: 'miss' }], ['A good day you remember'],
+  ['Your dream job'], ['Something new you’d like to learn', { special: 'again' }],
+];
+function boardExample(ids: string[]): JSONContent[] {
+  const square = (n: number, title: string, more: Record<string, unknown> = {}): JSONContent => ({ type: 'pickCard', attrs: { title, activityItemId: ids[n], ...more }, content: [title && !more.special?.toString().match(/start|finish/) ? { type: 'paragraph', content: [{ type: 'text', text: title }] } : { type: 'paragraph' }] });
+  return [square(0, 'Start', { special: 'start' }), ...BOARD_EXAMPLE.map(([t, more], n) => square(n + 1, t, more)), square(ids.length - 1, 'Finish', { special: 'finish' })];
+}
 export function newCommunicativeActivity(kind: ActivityKind) {
   const count = kind === 'snap' ? 4 : kind === 'counters' ? 12 : kind === 'tiles' ? 12 : kind === 'passWrite' ? 1 : kind === 'languageMaze' ? 1 : kind === 'formFill' ? 4 : kind === 'spot' ? 2 : kind === 'board' ? 12 : kind === 'bingo' ? 18 : kind === 'findSomeone' || kind === 'guessChart' ? 6 : kind === 'ranking' ? 4 : ['opinion', 'speaking', 'cue'].includes(kind) ? 1 : 3;
   // No ready-made instruction: teachers write their own. The suggestion shows as a placeholder.
   const ids = Array.from({ length: count }, () => newId());
-  return pairNewActivity(kind, { type: 'communicativeActivity', attrs: { id: newId(), kind, instruction: '', settings: { ...(kind === 'logicGrid' ? { logicRows: ['Person 1', 'Person 2', 'Person 3'], logicColumns: ['Option 1', 'Option 2', 'Option 3'] } : {}), ...(kind === 'formFill' ? { formColumns: 2 } : {}), ...(kind === 'passWrite' ? { passLines: 6 } : {}), ...(kind === 'tiles' ? { tileRows: 3, tileCols: 3 } : {}), ...(kind === 'snap' ? { snapPenalty: 'card' } : {}), ...(kind === 'counters' ? { counterCols: 4, counterLinks: 'touching', counterOccupied: 'block', counterWin: 'finish', counterCount: 1, counterAccept: 'most' } : {}), mode: 'class', gridSize: 4, boardStyle: 'snake', seconds: 60, scoring: true, showNames: true, showCalls: false, nameOnce: false, layout: 'list', noCorrectAnswer: ['ranking', 'opinion', 'cue', 'survey', 'findSomeone', 'speaking', 'passWrite'].includes(kind) } }, content: Array.from({ length: count }, (_, n) => ({ type: 'pickCard', attrs: { title: (kind === 'board' || kind === 'counters') && n === 0 ? 'Start' : (kind === 'board' || kind === 'counters') && n === count - 1 ? 'Finish' : '', activityItemId: ids[n], ...((kind === 'board' || kind === 'counters') && (n === 0 || n === count - 1) ? { special: n === 0 ? 'start' : 'finish' } : {}) }, content: [{ type: 'paragraph' }] })) });
+  return pairNewActivity(kind, { type: 'communicativeActivity', attrs: { id: newId(), kind, instruction: '', settings: { ...(kind === 'logicGrid' ? { logicRows: ['Person 1', 'Person 2', 'Person 3'], logicColumns: ['Option 1', 'Option 2', 'Option 3'] } : {}), ...(kind === 'formFill' ? { formColumns: 2 } : {}), ...(kind === 'passWrite' ? { passLines: 6 } : {}), ...(kind === 'tiles' ? { tileRows: 3, tileCols: 3 } : {}), ...(kind === 'snap' ? { snapPenalty: 'card' } : {}), ...(kind === 'counters' ? { counterCols: 4, counterLinks: 'touching', counterOccupied: 'block', counterWin: 'finish', counterCount: 1, counterAccept: 'most' } : {}), mode: 'class', gridSize: 4, boardStyle: 'snake', seconds: 60, scoring: true, showNames: true, showCalls: false, nameOnce: false, layout: 'list', noCorrectAnswer: ['ranking', 'opinion', 'cue', 'survey', 'findSomeone', 'speaking', 'passWrite'].includes(kind) } }, content: (kind as string) === 'board' ? boardExample(ids) : Array.from({ length: count }, (_, n) => ({ type: 'pickCard', attrs: { title: (kind === 'board' || kind === 'counters') && n === 0 ? 'Start' : (kind === 'board' || kind === 'counters') && n === count - 1 ? 'Finish' : '', activityItemId: ids[n], ...((kind === 'board' || kind === 'counters') && (n === 0 || n === count - 1) ? { special: n === 0 ? 'start' : 'finish' } : {}) }, content: [{ type: 'paragraph' }] })) });
 }
 
 // A black-and-white version of a card's picture, used when the cards print in black and white.
@@ -123,7 +137,7 @@ function ActivityEditorView({ node, editor, getPos, updateAttributes, deleteNode
   useEffect(() => {
     if (!active) return;
     // A resting card field turns into its editor on mousedown and marks the press (`wokeCardField`): its words are gone by now, but it is not a click away.
-    const away = (e: MouseEvent) => { const t = e.target as HTMLElement; if (wrap.current && !wokeCardField(e) && !wrap.current.contains(t) && !t.closest('.ca-preview-back, .hub-ideas-back, .sel-list, .ctx-menu, [role=menu], .scrim, .dialog, .wn-back, .undo-toast-wrap')) setActive(false); };
+    const away = (e: MouseEvent) => { const t = e.target as HTMLElement; if (wrap.current && !wokeCardField(e) && !wrap.current.contains(t) && !t.closest('.ca-preview-back, .hub-ideas-back, .sel-list, .ctx-menu, [role=menu], .scrim, .dialog, .wn-back, .undo-toast-wrap, .el-win, .el-rail')) setActive(false); };
     document.addEventListener('mousedown', away);
     return () => document.removeEventListener('mousedown', away);
   }, [active]);
@@ -139,7 +153,7 @@ function ActivityEditorView({ node, editor, getPos, updateAttributes, deleteNode
   const showCards = view === 'cards';
   const [previewState, setPreviewState] = useState<ReturnType<typeof initialActivity> | null>(null);
   const [previewRole, setPreviewRole] = useState('teacher');
-  const { classId, classmates, lessonId } = useEditorClass();
+  const { classId, lessonId } = useEditorClass();
   // Ideas from the Resource Hub (tracker 4.03): Hub activities of the same kind, used or adapted in place.
   const ideas = useHubIdeas(c.kind, editor.isEditable);
   const [ideasOpen, setIdeasOpen] = useState(false);
@@ -179,17 +193,10 @@ function ActivityEditorView({ node, editor, getPos, updateAttributes, deleteNode
     editor.chain().focus().insertContentAt(pos + node.nodeSize - 1, items.map(i => ({ type: 'pickCard', attrs: { ...i, activityItemId: newId() }, content: [{ type: 'paragraph' }] }))).run();
     setPreview(false);
   };
-  const resizeBoard=(count:number)=>{
-    const range=boardSquares(c.settings.boardStyle);if(!Number.isInteger(count)||count<range.min||count>range.max){setError(`This board style takes ${range.min} to ${range.max} squares.`);return;}
-    const pos=typeof getPos==='function'?getPos():undefined;if(typeof pos!=='number')return;
-    const original=node.toJSON().content??[];
-    const cards=Array.from({length:count},(_,n)=>{
-      const card=structuredClone((n===count-1 ? original.at(-1) : original[n] && n<original.length-1 ? original[n] : null)??{type:'pickCard',attrs:{title:'',activityItemId:newId()},content:[{type:'paragraph'}]});
-      if(card.attrs?.special==='finish'&&n!==count-1){card.attrs.special=null;if(card.attrs.title==='Finish')card.attrs.title='';}
-      if(n===count-1)card.attrs={...card.attrs,special:'finish',title:card.attrs?.title||'Finish'};
-      return card;
-    });
-    editor.chain().focus().insertContentAt({from:pos+1,to:pos+node.nodeSize-1},cards).run();setPreview(false);setError('');
+  const resizeBoard = (count: number) => {
+    const pos = typeof getPos === 'function' ? getPos() : undefined; if (typeof pos !== 'number') return;
+    const wrong = resizeBoardAt(editor, pos, node, count);
+    setError(wrong); if (!wrong) { editor.commands.focus(); setPreview(false); }
   };
   // The item grid writes straight into the cards: new cards first (at the end, or before Finish on a board),
   // then each changed cell. Everything is one step, so one undo takes it back.
@@ -320,8 +327,6 @@ function ActivityEditorView({ node, editor, getPos, updateAttributes, deleteNode
     setPreview(false); setError('');
   };
   const markDifference=(x:number,y:number)=>settings({differences:[...c.settings.differences??[],{id:newId(),x,y,radius:5,label:`Difference ${(c.settings.differences?.length??0)+1}`}]});
-  const orderedPeople=[...(c.settings.turnOrderIds??[]).map(id=>classmates.find(p=>p.id===id)).filter((p):p is {id:string;name:string}=>!!p),...classmates.filter(p=>!c.settings.turnOrderIds?.includes(p.id))];
-  const movePerson=(n:number,step:number)=>{const next=orderedPeople.map(p=>p.id),to=n+step;if(to<0||to>=next.length)return;[next[n],next[to]]=[next[to],next[n]];settings({turnOrderIds:next});};
   const issues = validateActivity(c);
   const startPreview = () => {
     if (issues.length) { setError(issues[0].message); return; }
@@ -339,6 +344,26 @@ function ActivityEditorView({ node, editor, getPos, updateAttributes, deleteNode
   const gridBlock = gridColumns(c.kind).length > 0 && !mazeOwnsItems && <div className="ca-grid-wrap" contentEditable={false}><div className="ca-grid-head"><b>{c.kind === 'board' ? 'Squares' : c.kind === 'findSomeone' ? 'Prompts' : c.kind === 'survey' ? 'Questions' : c.kind === 'cue' ? 'Cards' : ['dominoes', 'memory', 'findPartner', 'tiles'].includes(c.kind) ? 'Pairs' : c.kind === 'passWrite' ? 'Opening lines' : c.kind === 'snap' ? 'Groups of matching cards' : c.kind === 'counters' ? 'Spaces, in reading order' : c.kind === 'strips' ? 'Strips, in the correct order' : 'Items'}</b><span className="hint">{itemNoun(c.kind, c.items.length)}</span>{c.kind === 'languageMaze' && <button type="button" className="btn small-btn" onClick={() => setMaking(mazeDraftOf(c))}>Make a new maze in three steps</button>}<ViewSwitch view={view} onView={showView} /></div>{showCards
     ? <ItemCards columns={richColumns(c.kind, gridColumns(c.kind))} items={c.items} noun={itemNounOne(c.kind)} onChange={(row, key, value, doc) => applyGrid([{ row, key, value, doc }], 0)} onPicture={setPicture} onRemove={n => removeRows([n])} removable={c.items.length > (c.kind === 'board' ? 12 : 1)} fixed={n => c.kind === 'board' && (n === 0 || n === c.items.length - 1)} addLabel={`Add a ${itemNounOne(c.kind)}`} canAdd={c.kind !== 'board' || c.items.length < boardSquares(c.settings.boardStyle).max} onAdd={() => c.kind === 'board' ? resizeBoard(c.items.length + 1) : add()} />
     : <ItemGrid kind={c.kind} items={c.items} noun={itemNounOne(c.kind)} maxRows={c.kind === 'board' ? 48 : 200} minRows={c.kind === 'board' ? 12 : 1} onChange={applyGrid} onRemove={removeRows} onPicture={setPicture} onMove={(from, to) => { const pos = typeof getPos === 'function' ? getPos() : undefined; if (typeof pos === 'number') { moveChild(editor, pos, from, to); setPreview(false); } }} />}</div>;
+  // A board game in an editor with the edit window: the board as learners see it, typed on square by
+  // square; who plays, its size, shape, colour and rules are in the edit window (BoardPanel).
+  if (c.kind === 'board' && BAR_EDITORS.has(editor)) {
+    const select = () => { const pos = typeof getPos === 'function' ? getPos() : undefined; if (typeof pos === 'number' && !(editor.state.selection instanceof NodeSelection && editor.state.selection.from === pos)) editor.commands.setNodeSelection(pos); };
+    return <NodeViewWrapper ref={wrap} className={`ca ca-editor-node block-node ca-editing-board ca-cards-hidden ca-board-typed ${active ? 'is-typing' : ''}`} onMouseDown={(e: React.MouseEvent) => { if (!active && wrap.current?.contains(e.target as HTMLElement)) setActive(true); }}>
+      <div contentEditable={false}>
+        <RestGuard fallback={<p className="hint">{ACTIVITY_LABELS.board}: {issues[0]?.message ?? 'Click to edit.'}</p>}>
+          <BoardTyping c={c} people={people} classId={classId} active={active && editor.isEditable} select={select}
+            onText={(n, v) => applyGrid([{ row: n, key: 'title', value: v, doc: { type: 'doc', content: [v ? { type: 'paragraph', content: [{ type: 'text', text: v }] } : { type: 'paragraph' }] } }], 0)}
+            onSquare={(n, patch) => itemAttrs(n, patch)} onPicture={(n, picture) => setPicture(n, 'picture', picture)} />
+        </RestGuard>
+        {issues.length > 0 && <p className="hint ca-rest-missing">Still to do: {issues[0].message}</p>}
+        {active && editor.isEditable && <div className="ca-board-foot"><HubIdeasButton count={ideas?.length ?? 0} buttonRef={ideasButton} onOpen={() => setIdeasOpen(true)} /></div>}
+        {used && <p className="ca-hub-used" role="status"><span>{used.text}</span><button type="button" className="btn small-btn" onClick={undoIdea}>Undo</button></p>}
+        {ideaError && <p className="ca-hub-used ca-hub-failed" role="alert"><span>{ideaError}</span></p>}
+        {ideasOpen && ideas && <HubIdeasDrawer kind={c.kind} ideas={ideas} own={ownItems(node.toJSON()).length} classId={classId} lessonId={lessonId} onUse={applyIdea} onClose={() => { setIdeasOpen(false); ideasButton.current?.focus(); }} />}
+      </div>
+      <NodeViewContent className="pick-cards ca-rich-items" />
+    </NodeViewWrapper>;
+  }
   return <NodeViewWrapper ref={wrap} className={`ca ca-editor-node block-node ca-editing-${c.kind} ${summary ? 'ca-sum-kind' : ''} ${gridColumns(c.kind).length ? 'ca-cards-hidden' : ''} ${active ? '' : 'ca-at-rest'}`} onMouseDown={(e: React.MouseEvent) => { if (!active && wrap.current?.contains(e.target as HTMLElement)) setActive(true); }}>
     {!active && (summary ? <div className="ca-rest ca-sum" contentEditable={false}><SummaryBody c={c} classId={classId} ideas={ideas?.length ?? 0} editable={editor.isEditable} /></div> : <div className="ca-rest" contentEditable={false}>{(() => { const note = <p className="hint">{ACTIVITY_LABELS[c.kind]}: {issues[0]?.message ?? 'Click to edit.'}</p>; return teachLook ? <RestGuard fallback={note}><div className="ca-rest-stage" {...{ inert: '' }}><ActivityStage classId={classId} teacher config={c} state={teachLook} selfId="teacher" send={() => {}} /></div>{issues.length > 0 && <p className="hint ca-rest-missing">Still to do: {issues[0].message}</p>}</RestGuard> : note; })()}<span className="ca-rest-edit">Click to edit</span></div>)}
     {summary ? <SummaryHeader c={c} issues={issues} active={active} editor={editor} getPos={getPos} ideas={editor.isEditable && <HubIdeasButton count={ideas?.length ?? 0} buttonRef={ideasButton} onOpen={() => setIdeasOpen(true)} />} onPreview={paper => { setOnPaper(paper); setPreviewOpen(true); }} onEdit={() => setActive(true)} onDone={() => setActive(false)} onRemove={deleteNode} />
@@ -355,7 +380,7 @@ function ActivityEditorView({ node, editor, getPos, updateAttributes, deleteNode
         {c.kind === 'board' && <><label className="ca-setting">Number of squares<input key={c.items.length} type="number" min={boardSquares(c.settings.boardStyle).min} max={boardSquares(c.settings.boardStyle).max} defaultValue={c.items.length} onBlur={e=>resizeBoard(Number(e.target.value))}/><small>{boardSquares(c.settings.boardStyle).min} to {boardSquares(c.settings.boardStyle).max} squares for this style, including Start and Finish.</small></label><label className="ca-setting">Board style<NSelect value={boardStyleOf(c.settings.boardStyle)} onChange={e => settings({ boardStyle: e.target.value as ActivitySettings['boardStyle'] })}>{([['snake', 'Winding path'], ['spiral', 'Spiral'], ['ladders', 'Snakes and ladders'], ['track', 'Race track'], ['ring', 'Circular ring'], ['circles', 'Ring of bubbles'], ['border', 'Squares round the edge']] as const).map(([v, l]) => <option key={v} value={v}>{l} ({BOARD_SQUARES[v].min}–{BOARD_SQUARES[v].max} squares)</option>)}</NSelect></label>{['track', 'circles', 'ring', 'border'].includes(boardStyleOf(c.settings.boardStyle)) && <label className="ca-setting">In the middle of the board<input defaultValue={c.settings.boardCentre ?? ''} maxLength={60} placeholder="For example: Tell us about…" onBlur={e => settings({ boardCentre: e.target.value.trim() || undefined })} /><small>A question or topic everyone can see, such as “Do you…?” or “Speak for 30 seconds”.</small></label>}<label className="ca-setting">How learners move<NSelect value={boardMoverOf(c.settings.mover)} onChange={e => settings({ mover: e.target.value as ActivitySettings['mover'] })}><option value="die">Roll a die (1 to 6)</option><option value="coin">Flip a coin (1 or 2 squares)</option></NSelect><small>{BOARD_RULE[boardMoverOf(c.settings.mover)]} Learners see this beside the board.</small></label><label className="ca-setting">Turn order<NSelect value={c.settings.turnOrder ?? 'fixed'} onChange={e => settings({ turnOrder: e.target.value as ActivitySettings['turnOrder'] })}><option value="fixed">Set order</option><option value="random">Random</option></NSelect></label></>}
         {c.kind === 'memory' && <label className="ca-setting">Card layout<NSelect value={c.settings.memoryLayout ?? 'single'} onChange={e => settings({ memoryLayout: e.target.value as 'single' | 'two' })}><option value="single">One grid</option><option value="two">Two groups</option></NSelect><small>In two groups, turn over one card from each group.</small></label>}
         {['memory','taboo'].includes(c.kind)&&<label className="ca-setting">Turn order<NSelect value={c.settings.turnOrder??'fixed'} onChange={e=>settings({turnOrder:e.target.value as 'fixed'|'random'})}><option value="fixed">Set order</option><option value="random">Random</option></NSelect></label>}
-        {['board','memory','taboo'].includes(c.kind)&&<><label className="ca-switch"><input type="checkbox" checked={!!c.settings.teamScoring} onChange={e=>settings({teamScoring:e.target.checked})}/>Score the current groups as teams</label>{c.settings.turnOrder!=='random'&&orderedPeople.length>0&&<details><summary>Set the turn order</summary><ol className="ca-turn-order">{orderedPeople.map((p,n)=><li key={p.id}><span>{p.name}</span><button type="button" className="btn small-btn" aria-label={`Move ${p.name} earlier`} disabled={n===0} onClick={()=>movePerson(n,-1)}>↑</button><button type="button" className="btn small-btn" aria-label={`Move ${p.name} later`} disabled={n===orderedPeople.length-1} onClick={()=>movePerson(n,1)}>↓</button></li>)}</ol></details>}</>}
+        {['board','memory','taboo'].includes(c.kind)&&<><label className="ca-switch"><input type="checkbox" checked={!!c.settings.teamScoring} onChange={e=>settings({teamScoring:e.target.checked})}/>Score the current groups as teams</label></>}
         {c.kind==='findSomeone'&&<label className="ca-setting">Layout<NSelect value={c.settings.layout??'list'} onChange={e=>settings({layout:e.target.value as 'list'|'grid'})}><option value="list">List</option><option value="grid">Grid</option></NSelect></label>}
         {summary && colours}
         {c.kind === 'dominoes' && <label className="ca-setting">How to play<NSelect value={c.settings.dominoPlay ?? 'chain'} onChange={e => settings({ dominoPlay: e.target.value as 'chain' | 'hands' | 'team' | 'solo' })}><option value="solo">On your own: build the whole line</option><option value="team">As a team: everyone places their own tiles</option><option value="hands">Take turns from your own tiles</option><option value="chain">Put all the tiles in order</option></NSelect><small>{c.settings.dominoPlay === 'team' ? 'Each person in the group gets some of the tiles. Anyone can place a tile whenever it fits, and the group finishes the line together.' : c.settings.dominoPlay === 'solo' ? 'Everyone gets every tile and builds their own line. One tile starts it.' : c.settings.dominoPlay === 'hands' ? 'The tiles are dealt round the group. People take turns to place one, or pass.' : 'Everyone sees every tile and puts them in order, then checks.'}</small></label>}

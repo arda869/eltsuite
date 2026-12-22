@@ -228,23 +228,26 @@ const J = {
       const pm = s.p.locator('.lesson-task-surface__editor .ProseMirror').first();
       await pm.getByText(after, { exact: true }).scrollIntoViewIfNeeded();
       await pm.locator(sel).first().click({ position: { x: 10, y: 8 } });
-      await s.p.locator('.el-bar').first().waitFor();
+      await s.p.locator('.el-win').first().waitFor();
       for (const hidden of [-20, 0, 8, 20, 40]) {
         const m = await s.p.evaluate(({ sel, after, hidden }) => {
           const pm = document.querySelector('.lesson-task-surface__editor .ProseMirror');
           // The text tools are the lesson's row above the task: the top edge is the task's scrolling box.
-          const el = pm.querySelector(sel), bar = document.querySelector('.el-bar'), tb = document.querySelector('.lesson-tools-row .toolbar').getBoundingClientRect();
+          const el = pm.querySelector(sel), bar = document.querySelector('.el-win'), tb = document.querySelector('.lesson-tools-row .toolbar').getBoundingClientRect();
           const scroller = el.closest('.frame-body'), edge = scroller.getBoundingClientRect().top;
           scroller.scrollTop += el.getBoundingClientRect().top - (edge - hidden);
           return new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => {
-            const next = [...pm.querySelectorAll('p')].find((p) => p.textContent === after).getBoundingClientRect();
+            // The words of the line after (a paragraph is as wide as the page; its words are what is read).
+            const words = document.createRange(); words.selectNodeContents([...pm.querySelectorAll('p')].find((p) => p.textContent === after)); const next = words.getBoundingClientRect();
             const r = bar.getBoundingClientRect(), e = el.getBoundingClientRect();
             const meets = (a, b) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
-            done({ shown: getComputedStyle(bar).visibility !== 'hidden', overNext: meets(r, next), overBar: meets(r, tb), pinned: r.top >= edge - 1 && r.top <= edge + 7, inBox: r.top >= edge - 1, topHidden: e.top < edge });
+            done({ shown: getComputedStyle(bar).visibility !== 'hidden', overNext: meets(r, next), overEl: meets(r, e), overBar: meets(r, tb), inBox: r.top >= edge - 1, topHidden: e.top < edge });
           })));
         }, { sel, after, hidden });
-        if (m.shown && (m.overNext || m.overBar || !m.inBox)) throw Error(`The element bar (${sel}, top ${hidden} px above the task’s top edge) covers ${m.overNext ? 'the line after it' : m.overBar ? 'the task’s bar' : 'the task’s heading above its scrolling box'}.`);
-        if (sel !== '.gap-node' && m.topHidden && !(m.shown && m.pinned)) throw Error(`With the top of the matching above the task’s top edge (${hidden} px), its element bar should stay pinned at the task’s top edge: ${JSON.stringify(m)}.`);
+        // The edit window goes beside a gap, clear of its sentence and the line after; a block's window goes
+        // under it (or over it). It never covers the element itself, the task's bar or the heading above.
+        if (m.shown && ((sel === '.gap-node' && m.overNext) || m.overEl || m.overBar || !m.inBox)) throw Error(`The edit window (${sel}, top ${hidden} px above the task’s top edge) covers ${m.overNext && sel === '.gap-node' ? 'the line after it' : m.overEl ? 'the element itself' : m.overBar ? 'the task’s bar' : 'the task’s heading above its scrolling box'}.`);
+        if (sel !== '.gap-node' && m.topHidden && !m.shown) throw Error(`With the top of the matching above the task’s top edge (${hidden} px), its edit window should still show: ${JSON.stringify(m)}.`);
       }
       await s.p.keyboard.press('Escape');
     }
@@ -624,6 +627,13 @@ const J = {
         if (!(await node.locator('.ca-sum-empty').innerText()).startsWith('Nothing written yet.')) throw Error(`${kind}: an empty summary should say how to fill it.`);
         continue;
       }
+      // A board game starts from a filled example and keeps the learners' board in place (SOW-029 item 12).
+      if (kind === 'Board game') {
+        await node.locator('.ca-board-typing .ca-rest-stage').waitFor();
+        if (!(await node.locator('.ca-rest-stage').isVisible())) throw Error(`${kind}: the picture went when the cursor moved on.`);
+        if (await node.locator('.ca-rest-missing').count()) throw Error(`${kind}: a new board should start filled, with nothing still to do.`);
+        continue;
+      }
       await node.locator('.ca-rest .ca-rest-stage').waitFor();
       if (!(await node.locator('.ca-rest-stage').isVisible())) throw Error(`${kind}: the picture went when the cursor moved on.`);
       if (!(await node.locator('.ca-rest-missing').innerText()).startsWith('Still to do:')) throw Error(`${kind}: what is missing is not named under the picture.`);
@@ -809,7 +819,7 @@ const J = {
     if (!before.cls.includes('pic-s') || before.style) throw Error('An old picture no longer prints at its screen size: ' + JSON.stringify(before));
     await s.p.goto(`${BASE}/class/${s.demo.classId}/lesson/pic-paper`);
     await s.p.locator('.pic-node .pic').first().click();
-    await s.p.locator('.el-bar').getByRole('button', { name: 'Settings' }).click();
+    // The edit window opens with the element: its settings are in it, nothing to press.
     const pop = s.p.locator('.el-panel');
     if (await pop.getByRole('radio', { name: 'Small' }).count()) throw Error('The picture still offers Small, Medium and Large.');
     const sizeFor = pop.getByRole('radiogroup', { name: 'Size for' });
@@ -2201,7 +2211,6 @@ const J = {
     if (fitted.width <= fitted.height * 1.2) throw Error('Figure-only Designer page kept excessive square-page margins');
     if (!await s.p.locator('.pic-node .pic-l').first().count()) throw Error('Designer visual did not use the selected Large size');
     await s.p.locator('.pic-node .pic').first().click();
-    await s.p.locator('.el-bar').getByRole('button', { name: 'Settings' }).click();
     const sizeSettings = s.p.locator('.el-panel');
     const widthField = sizeSettings.getByRole('group', { name: 'Size on screen' }).getByRole('spinbutton', { name: 'Width' });
     await widthField.fill('180');
@@ -2237,7 +2246,7 @@ const J = {
     await returned.getByRole('button', { name: /Insert page 1/i }).click();
     await returned.waitFor({ state: 'detached' });
     // The Designer source is in the picture’s Settings, under More.
-    const pictureMore = async () => { await design.locator('.pic-node .pic').last().click(); await design.locator('.el-bar').getByRole('button', { name: 'Settings' }).click(); await design.locator('.el-panel').getByRole('button', { name: 'More' }).click(); };
+    const pictureMore = async () => { await design.locator('.pic-node .pic').last().click(); await design.locator('.el-panel').getByRole('button', { name: 'More' }).click(); };
     await pictureMore();
     const editSource = design.getByRole('link', { name: 'Edit source in Designer' });
     await editSource.waitFor();
@@ -3186,7 +3195,6 @@ const J = {
     if(await p.getByRole('button',{name:'Edit task'}).count())await p.getByRole('button',{name:'Edit task'}).first().click();
     await p.locator('.ProseMirror[aria-label=Task]').first().evaluate(el=>{el.editor.chain().focus('end').insertContent({type:'paragraph',content:[{type:'picture',attrs:{src:'/shots/h1-laptop.webp',w:300}}]}).run();});
     const pic=p.locator('.pic-node .pic').last();await pic.scrollIntoViewIfNeeded();await pic.click();
-    await p.locator('.el-bar').getByRole('button',{name:'Settings'}).click();
     const pop=p.locator('.el-panel');await pop.waitFor();await p.waitForTimeout(300);
     const box=await pop.evaluate(e=>{const r=e.getBoundingClientRect();const bar=document.querySelector('.topbar')?.getBoundingClientRect();return {top:r.top,bottom:r.bottom,scroll:e.scrollHeight-e.clientHeight,bar:bar?bar.bottom:0,vh:innerHeight};});
     if(box.top<box.bar||box.bottom>box.vh||box.scroll>2)throw Error('The picture settings are cut off: '+JSON.stringify(box));
@@ -3294,8 +3302,8 @@ const J = {
     await p.locator('.instr-wrap .ProseMirror').first().click();await p.keyboard.press('End');
     await p.locator('.lesson-tools-row .toolbar.tb-field').waitFor();
     await p.locator('.lesson-tools-row').getByRole('button',{name:/^Refer to another activity or to Learner A or B/}).click();
-    // The new reference opens its Settings; what it refers to is chosen in its bar.
-    const pop=p.getByRole('dialog',{name:'Reference settings'});await pop.waitFor();
+    // The new reference opens its edit window; what it refers to is chosen in the window's top row.
+    const pop=p.getByRole('dialog',{name:'Reference: only you see this'});await pop.waitFor();
     await p.locator('.el-bar').getByRole('radio',{name:'A learner version'}).click();
     await pop.getByRole('button',{name:/Learner B/}).first().waitFor({timeout:4000}).catch(()=>{throw Error('Refer to does not offer Learner B in a task without versions')});
     if(s.errors.length)throw Error(s.errors.join('; '));
@@ -7014,16 +7022,19 @@ const J = {
     const order = () => pm.evaluate((e) => [...e.children].map((c) => (c.classList.contains('node-match') ? 'match' : c.tagName === 'P' && c.textContent.includes('Which sentence') ? 'choice' : 'other')).filter((k) => k !== 'other').join(','));
     if (await order() !== 'choice,match') throw Error('The practice task should start with its choice, then matching: ' + await order());
     await pm.locator('.node-match').first().click({ position: { x: 60, y: 12 } });
-    const grip = p.locator('.el-bar .el-grip');
+    const grip = p.locator('.el-rail .el-grip');
     await grip.waitFor();
     const top = await pm.locator('> *').first().boundingBox();
     await drag(grip, { x: top.x + 40, y: top.y + 2 });
-    if (await order() !== 'match,choice') throw Error('Dragging matching by its grip in the element bar did not move it: ' + await order());
+    if (await order() !== 'match,choice') throw Error('Dragging matching by its six dots in the margin did not move it: ' + await order());
     // A click on the same grip still opens its menu.
     await pm.locator('.node-match').first().click({ position: { x: 60, y: 12 } });
     await grip.click();
     await p.locator('.block-menu').getByRole('menuitem', { name: /^Delete/ }).first().waitFor();
     await p.keyboard.press('Escape');
+    // A second Escape finishes with the matching: its edit window closes and the lines are clear again.
+    await p.keyboard.press('Escape');
+    await p.locator('.el-win').waitFor({ state: 'detached' });
     // The handle beside a line: drag the choice's line back above matching.
     const line = pm.locator('> p', { hasText: 'Which sentence' });
     const lb = await line.boundingBox();

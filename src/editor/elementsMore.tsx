@@ -1,3 +1,4 @@
+import { BoardPanel } from '../communicative/BoardPanel';
 import { registerElement } from './elementKinds';
 import { PICK_MODES } from './RandomPick';
 import { ACTIVITY_LABELS, type ActivityKind } from '../communicative/model';
@@ -16,4 +17,7 @@ registerElement('randomPick', {
 registerElement('communicativeActivity', {
   name: (n) => ACTIVITY_LABELS[n.attrs.kind as ActivityKind] ?? 'Communicative activity',
   within: true,
+  // A board game's squares are typed on the board; the rest is in its edit window.
+  Panel: BoardPanel,
+  hasPanel: (n) => n.attrs.kind === 'board',
 });

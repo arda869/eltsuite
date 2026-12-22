@@ -94,8 +94,7 @@ try {
   await node.waitFor();
   // Its name is in its bar and “Score the answers” in its Settings.
   await node.getByRole('region', { name: 'What the score means' }).click({ position: { x: 4, y: 4 } });
-  await t.locator('.el-bar .el-name').getByText('Scored questionnaire', { exact: true }).waitFor();
-  await t.locator('.el-bar').getByRole('button', { name: 'Settings' }).click();
+  await t.locator('.el-win .el-name').getByText('Scored questionnaire', { exact: true }).waitFor();
   assert.equal(await t.locator('.el-panel').getByRole('checkbox', { name: /Score the answers/ }).isChecked(), true);
   await t.keyboard.press('Escape');
   const ranges = node.getByRole('region', { name: 'What the score means' });
@@ -149,10 +148,10 @@ try {
   await gallery.waitFor({ state: 'detached' });
   const added = t.locator('.sv-node').last();
   await added.getByRole('region', { name: 'What the score means' }).click({ position: { x: 4, y: 4 } });
-  await t.locator('.el-bar .el-name').getByText('Scored questionnaire', { exact: true }).waitFor();
+  await t.locator('.el-win .el-name').getByText('Scored questionnaire', { exact: true }).waitFor();
   assert.equal(await added.locator('.sv-range').count(), 3, 'a new scored questionnaire starts with three ranges to name');
   // Delete is in the bar's ⋯ menu.
-  await t.locator('.el-bar .el-more').click();
+  await t.locator('.el-win .el-more').click();
   await t.getByRole('menuitem', { name: 'Delete', exact: true }).click();
   await added.waitFor({ state: 'detached' });
   await t.waitForFunction(({ classId, itemId, taskId }) => JSON.stringify(JSON.parse(localStorage.getItem('mockfs'))[`classes/${classId}/items/${itemId}/tasks/${taskId}`].content).split('"type":"survey"').length === 2, d);
