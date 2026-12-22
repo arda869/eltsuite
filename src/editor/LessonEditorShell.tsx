@@ -8,6 +8,7 @@ import { LocalActivityMode } from '../communicative/LocalActivity';
 import { splitKey } from '../lib/questions';
 import { auth } from '../lib/firebase';
 import { PaneResizer, usePaneWidths } from '../components/PaneResizer';
+import { rowField } from './toolRow';
 import { SuiteScriptRepairContext } from './SuiteScriptRepair';
 import './lesson-editor-shell.css';
 
@@ -116,7 +117,7 @@ export function LessonTaskSurface({ children, after, content, classId = '', layo
     {error && <p role="alert">{error}</p>}
     {/* The formatting bar stays where it is while the task shows its answers, so nothing on the page moves.
         Using the bar, or clicking the task, goes straight back to editing. */}
-    <div className="lesson-task-surface__editor" onPointerDownCapture={editing ? undefined : () => setEditing(true)}>{children}</div>
+    <div className="lesson-task-surface__editor" onPointerDownCapture={editing ? undefined : () => { if (rowField()?.tools !== 'notes') setEditing(true); }}>{children}</div>
     {!editing && <div className="lesson-task-surface__preview" onClickCapture={event => { event.preventDefault(); event.stopPropagation(); start((event.target as Element).closest('.lesson-task-surface__edit') ? undefined : { x: event.clientX, y: event.clientY }); }}>
       <button type="button" className="lesson-task-surface__edit" onClick={() => start()}>Edit task</button>
       <LocalActivityMode.Provider value={true}><TaskRenderer content={answerView.content} responses={{}} revealed={answerView.key} disabled teacher reviewAllParts layout={layout} colScroll={colScroll} classId={classId} /></LocalActivityMode.Provider>

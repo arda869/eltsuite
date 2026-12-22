@@ -92,9 +92,8 @@ export function useToolbarPrefs() {
   // + Add is always on the toolbar: it can't be moved or hidden (SOW-016).
   return (k: string): ToolPlace => (k === 'add' ? 'show' : p[k] ?? DEFAULT_PLACE[k] ?? 'show');
 }
-// Out of the box: the everyday tools on the bar, the rest behind the › arrow.
-// Grammar and Pronunciation are icon buttons beside Questions (as in Collab), never behind the arrow by default.
-export const DEFAULT_PLACE: Record<string, ToolPlace> = { strike: 'more', table: 'more', definition: 'more', icons: 'more' };
+// Out of the box every tool is on the bar, as in Collab. A teacher can keep some behind the › arrow (Settings).
+export const DEFAULT_PLACE: Record<string, ToolPlace> = {};
 
 // Learners: the teacher chooses the text tools for each class in class settings. Writing tools
 // are on by default; language teaching tools (pronunciation, grammar labels, definitions) and

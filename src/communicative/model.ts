@@ -371,24 +371,6 @@ export function boardArt(count: number, style?: string): string {
 
 // Guess my answers: each learner writes short answers in numbered shapes round a chart, then swaps charts
 // with a partner, who guesses what each answer is about and asks "Why did you write…?".
-export const CHART_SHAPES = ['circle', 'triangle', 'square'] as const;
-export const chartShape = (n: number) => CHART_SHAPES[n % CHART_SHAPES.length];
-/** "In circle 1, write the name of a food you're trying to cut down on." */
-export const chartInstruction = (n: number, prompt: string) => `In ${chartShape(n)} ${n + 1}, write ${prompt.replace(/^\s*(write\s+)?/i, '').replace(/[.]\s*$/, '')}.`;
-/** Where each shape sits on a "Guess my answers" chart (in a 1000 × 640 chart), round a starburst. */
-export function chartSpots(count: number) {
-  return Array.from({ length: count }, (_, n) => {
-    const t = -Math.PI / 2 + (n / count) * Math.PI * 2;
-    return { x: 500 + Math.cos(t) * 360, y: 320 + Math.sin(t) * 230, shape: chartShape(n) };
-  });
-}
-/** The starburst in the middle of the chart, as an SVG path in the same 1000 × 640 box. */
-export function chartBurst(points = 11) {
-  const out: string[] = [];
-  for (let i = 0; i < points * 2; i++) { const t = -Math.PI / 2 + (i / (points * 2)) * Math.PI * 2, r = i % 2 ? 78 : 118; out.push(`${(500 + Math.cos(t) * r * 1.25).toFixed(1)},${(320 + Math.sin(t) * r).toFixed(1)}`); }
-  return `M${out.join('L')}Z`;
-}
-
 // Shared by live boards and print: sector geometry cannot drift between the two views.
 export function ringSector(index: number, count: number): string {
   const a = -Math.PI / 2 + index / count * Math.PI * 2, b = a + Math.PI * 2 / count;

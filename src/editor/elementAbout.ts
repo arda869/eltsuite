@@ -24,7 +24,7 @@ export const ABOUT: Record<string, string> = {
   'activity-opinion': 'Learners choose a position between two views. Keep positions private until you reveal them, then compare reasons or pair opposite views.',
   'activity-spot': 'Give partners different private pictures. They describe what they can see and mark differences before you reveal the answer regions.',
   'activity-taboo': 'Learners describe a word while avoiding the words underneath. Use a timer and optional scoring for each turn.',
-  'activity-guessChart': 'Learners write short answers in the numbered shapes of a chart. Then they swap charts, guess what each answer is about and ask “Why did you write…?”.',
+  'activity-guessChart': 'Learners write a short answer on each numbered piece of paper. Then they swap charts, guess what each answer is about and ask each other about it.',
   'activity-speaking': 'A timer or stopwatch for the task, large or in the line. Start and stop it from its own controls.',
   'dg-mind': 'A word or topic in the middle with ideas around it. Every box is text, so a branch can be a gap or a choice. Up to eight branches.',
   'dg-venn': 'Two circles: what belongs only to one, and what they share. Name each circle; learners can fill the parts with gaps or drag words.',

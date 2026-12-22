@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import type { Editor } from '@tiptap/react';
 import { PersonFace } from '../components/avatars';
 import { UiIcon } from '../components/UiIcon';
+import { openMenuAt } from '../components/ContextMenu';
 
 // Comments in a Collab document, in the way people know from other editors: each thread is a card
 // beside the text with the person's picture and when they wrote it. Click the highlighted words (or
@@ -40,15 +41,15 @@ function Message({ m, mine, onEdit, onDelete, deleteLabel }: { m: Msg; mine: boo
           <span className="cm-when" title={new Date(m.at).toLocaleString('en-GB')}>{when(m.at)}{m.edited ? ' · edited' : ''}</span>
           {mine && (onEdit || onDelete) && !editing && (
             <span className="cm-more" onClick={(e) => e.stopPropagation()}>
-              <button type="button" className="cm-ic" aria-label="More options" aria-expanded={menu} data-tip="More" onClick={() => setMenu((v) => !v)}>
+              <button type="button" className="cm-ic" aria-label="More options" aria-haspopup="menu" aria-expanded={menu} data-tip="More" onClick={(e) => {
+                setMenu(true);
+                openMenuAt(e.currentTarget, [
+                  ...(onEdit ? [{ label: 'Edit', icon: 'edit', onClick: () => { setText(m.text); setEditing(true); } }] : []),
+                  ...(onDelete ? [{ label: deleteLabel, icon: 'trash', danger: true, onClick: onDelete }] : []),
+                ], () => setMenu(false));
+              }}>
                 <UiIcon name="more" size={16} />
               </button>
-              {menu && (
-                <span className="cm-menu" role="menu" onMouseLeave={() => setMenu(false)}>
-                  {onEdit && <button type="button" role="menuitem" onClick={() => { setMenu(false); setText(m.text); setEditing(true); }}>Edit</button>}
-                  {onDelete && <button type="button" role="menuitem" className="danger" onClick={() => { setMenu(false); onDelete(); }}>{deleteLabel}</button>}
-                </span>
-              )}
             </span>
           )}
         </span>

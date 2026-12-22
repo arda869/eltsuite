@@ -581,7 +581,7 @@ const cases = {
     await s.p.locator('.frame-veil').waitFor({ state: 'hidden' }).catch(() => {});
     await editor.click();
     await editor.press(await s.p.evaluate(() => navigator.platform.startsWith('Mac') ? 'Meta+ArrowDown' : 'Control+End'));
-    await s.p.locator('.task-editor .tb-add').first().click();
+    await s.p.locator('.lesson-tools-row .tb-add').first().click();
     // The Add window (SOW-016): Flashcards is one card in Words and pronunciation. Its ways are
     // ways to start it (Start as in its bar), so only the race is a kind of its own.
     const add = s.p.getByRole('dialog', { name: 'Add to the task', exact: true });
@@ -599,7 +599,9 @@ const cases = {
     await node.click({ position: { x: 4, y: 4 } });
     await s.p.locator('.el-win .el-name', { hasText: 'Match the cards' }).waitFor();
     await node.locator('.deck-pick-b', { hasText: 'Inline words' }).click();
-    await node.locator('.deck-head', { hasText: '6 cards' }).waitFor();
+    // With a set, the element shows what learners get and its setup is in the edit window.
+    await s.p.locator('.el-win .deck-head', { hasText: '6 cards' }).waitFor();
+    assert.equal(await node.locator('.deck-setup').count(), 0, 'the element keeps its learner look while it is chosen');
     const attrs = await editor.evaluate((el) => el.editor.getJSON().content.filter((n) => n.type === 'flashDeck').pop()?.attrs);
     assert.deepEqual(attrs.use.ways, ['match'], 'the element starts with Match only');
     assert.equal(attrs.use.who, 'individual');
