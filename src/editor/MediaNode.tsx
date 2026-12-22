@@ -44,7 +44,7 @@ export function recordInto(editor: Editor) {
   if (pos >= 0) window.setTimeout(() => mediaAct(pos), 50);
 }
 const mediaSpace = (a: MediaAttrs, classId: string, uid?: string) => classId || a.space || (uid ? `user:${uid}` : '');
-const editMedia = (a: MediaAttrs, space: string) => window.open(a.kind === 'video' ? `/media/video/file-${encodeURIComponent(a.archiveId)}` : recordingEditorUrl(space, a.media, a.archiveId), '_blank');
+const editMedia = (a: MediaAttrs, space: string) => window.open(a.kind === 'video' ? `/media/video/file-${encodeURIComponent(a.archiveId || a.media)}?class=${encodeURIComponent(space)}&media=${encodeURIComponent(a.media)}` : recordingEditorUrl(space, a.media, a.archiveId), '_blank');
 
 function MediaView({ node, updateAttributes, editor, getPos, selected }: NodeViewProps) {
   const { classId } = useEditorClass();

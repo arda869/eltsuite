@@ -4,5 +4,5 @@ export const AI_FEATURES = [
  ['lyrics','Lyric drafts',10],['song','Songs',3],['videoPlan','Video plans',10],['videoScene','Video scenes',24],['videoImage','Video reference images',10],
  ['designerImage','Definition pictures',10],['definitions','Teaching definitions',30],['paperInstructions','Paper instructions',60],['flashcards','Flashcard drafts',30],['linguistics','Applied linguistics analysis',12],
  ['lessonImage','Lesson images',12],['lessonAudio','Lesson recordings',12],['speakingPractice','Speaking conversations',10],['speakingFeedback','Speaking feedback',10],
- ['aiRoutingCheck','AI model connection checks',20,true]
+ ['aiRoutingCheck','AI model connection checks',20,true],['videoConvert','Videos made into MP4',40,true]
 ].map(([id,label,defaultLimit,internal])=>({id,label,defaultLimit,...(internal?{internal:true}:{})}));

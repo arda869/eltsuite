@@ -58,7 +58,7 @@ export const TRUST: TrustDoc[] = [
         <p>We ask our AI providers not to store requests, and their business terms say they don’t use them to train their models. Read more in <Link to="/ai-and-your-teaching">AI and your teaching</Link>.</p>
         <p>“Use your own AI” copies your request, our SuiteScript guide and the task or lesson you choose, so you can paste them into an AI chat you already use. We don’t send anything to that chat: the links only open it in a new tab. That chat isn’t part of ELT Suite and follows its own terms. Don’t paste learners’ names or answers into it.</p>
       </> },
-      { id: 'where', h: 'Where it’s stored', body: <p>ELT Suite runs on Google Cloud (Firebase). Some of our providers are in the United States. When information leaves the UK or the European Economic Area, we rely on the safeguards the law provides, such as the UK–US data bridge, the EU–US Data Privacy Framework or standard contractual clauses.</p> },
+      { id: 'where', h: 'Where it’s stored', body: <p>ELT Suite runs on Google Cloud (Firebase). Some of our providers are in the United States. When information leaves the UK or the European Economic Area, we rely on the safeguards the law provides, such as the UK–US data bridge, the EU–US Data Privacy Framework or standard contractual clauses. When you finish a video, we may turn it into an MP4 on our own servers. It goes to no other company for this, and the copies made on the way are deleted within a day.</p> },
       { id: 'keep', h: 'How long we keep it', body: <ul>
         <li>Your account and work: for as long as you have an account. When you delete your account, your classes, lessons and learners’ work are removed from the service.</li>
         <li>A class: until the teacher deletes it.</li>

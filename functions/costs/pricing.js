@@ -1,6 +1,6 @@
 // Added model prices reviewed 2026-12-06; existing prices unchanged from 2026-11-12.
 // Calculations are NEVER invoice confirmation.
-export const PRICING_VERSION = '2026-12-06.4';
+export const PRICING_VERSION = '2026-12-22.1';
 export const SOURCES = {
  openai: 'https://developers.openai.com/api/docs/pricing',
  google: 'https://ai.google.dev/gemini-api/docs/pricing',
@@ -11,6 +11,7 @@ export const SOURCES = {
  elevenlabs: 'https://elevenlabs.io/pricing/api',
  anthropic: 'https://platform.claude.com/docs/en/about-claude/pricing',
  runway: 'https://docs.dev.runwayml.com/guides/pricing/',
+ eltsuite: 'https://cloud.google.com/run/pricing',
 };
 export const RATE_CARD = {
  'gpt-6.1-sol': {provider:'openai',textInput:2,textCached:0.1,textOutput:10,textCacheWrite30m:2.5,textCacheWrite12h:5},
@@ -58,6 +59,8 @@ export const RATE_CARD = {
  'lyria-3-clip-preview': {provider:'google',song:0.04},
  'lyria-3.5': {provider:'google',song:0.08},
  'gen4.5': {provider:'runway',videoSecond:0.12},
+ // Our own server, while it turns a video into an MP4: two processors and 2 GiB, by the second.
+ 'ffmpeg-h264': {provider:'eltsuite',conversionSecond:2*0.000024+2*0.0000025},
 };
 const number = n => Number.isFinite(n) && n >= 0;
 const tokens = n => Number.isSafeInteger(n) && n >= 0;
@@ -81,6 +84,7 @@ export function calculateCost(model, usage = {}, basis = 'provider_usage') {
  }
  if(number(usage.songs)&&rate.song){micro+=usage.songs*rate.song*1e6;count++;}
  if(number(usage.videoSeconds)&&rate.videoSecond){micro+=usage.videoSeconds*rate.videoSecond*1e6;count++;}
+ if(number(usage.conversionSeconds)&&rate.conversionSecond){micro+=usage.conversionSeconds*rate.conversionSecond*1e6;count++;}
  if(number(usage.audioSeconds)&&rate.estimatedMinute){micro+=usage.audioSeconds/60*rate.estimatedMinute*1e6;count++;basis='estimated_usage';}
  if(!count)return unknown(rate.usageNote??'Provider did not return billable usage');
  return {costMicroUsd:Math.ceil(micro-1e-8),basis,pricingVersion:PRICING_VERSION,rateSnapshot:rate,source:rate.source??SOURCES[rate.provider],...(rate.estimateReason?{reason:rate.estimateReason}:{})};

@@ -45,6 +45,9 @@ export type VideoTrack = {
   kind: "video" | "audio" | "caption";
   mute: boolean;
   hidden: boolean;
+  // Only this track's sound (S), and the track's own volume: 1 when a project has none, as older ones don't.
+  solo?: boolean;
+  gain?: number;
   clips: VideoClip[];
 };
 export type VideoProject = {
@@ -83,6 +86,9 @@ export const length = (c: VideoClip) =>
 export const end = (c: VideoClip) => c.at + length(c);
 export const duration = (p: VideoProject) =>
   Math.max(0, ...p.tracks.flatMap((t) => t.clips.map(end)));
+// What a track sounds like now: nothing when it is muted, or when another one is on its own (S).
+export const trackGain = (p: VideoProject, t: VideoTrack) =>
+  t.mute || (!t.solo && p.tracks.some((x) => x.solo)) ? 0 : (t.gain ?? 1);
 export const active = (c: VideoClip, t: number) => t >= c.at && t < end(c);
 export const fade = (c: VideoClip, t: number) =>
   Math.max(
@@ -124,7 +130,7 @@ export function validProject(p: VideoProject): boolean {
     p?.version === 1 &&
     typeof p.title === "string" &&
     p.title.length <= 160 &&
-    ["1280x720", "720x1280", "720x720"].includes(`${p.width}x${p.height}`) &&
+    ["1920x1080", "1280x720", "720x1280", "720x720"].includes(`${p.width}x${p.height}`) &&
     /^#[0-9a-f]{6}$/i.test(p.background) &&
     Array.isArray(p.tracks) &&
     p.tracks.length <= 30 &&
@@ -135,6 +141,8 @@ export function validProject(p: VideoProject): boolean {
         typeof t.name === 'string' &&
         typeof t.mute === 'boolean' &&
         typeof t.hidden === 'boolean' &&
+        (t.solo === undefined || typeof t.solo === 'boolean') &&
+        (t.gain === undefined || finite(t.gain, 0, 2)) &&
         ["video", "audio", "caption"].includes(t.kind) &&
         Array.isArray(t.clips) &&
         t.clips.length <= 150 &&

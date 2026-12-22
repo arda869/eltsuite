@@ -6,6 +6,8 @@ import { expandSavedSongScript, songScriptLines } from '../lib/songScript';
 import { transcribeRecording } from '../lib/speech';
 import { nextSpeaker, transcriptTimeline } from '../lib/transcriptTimeline';
 import { askDiscard, askLeave, useUnloadWarning } from './unsavedWork';
+import { useNavigate } from 'react-router-dom';
+import { openInVideo } from '../video/openHere';
 import { drafts, flagDrafts, freeDrafts, holdDraft, whenKept, type Draft } from './draftStore';
 import { SpeechComposer } from './SpeechComposer';
 import { SongComposer } from './SongComposer';
@@ -26,7 +28,8 @@ import { useAuth } from '../lib/auth';
 import { newId } from '../lib/tasks';
 import { askChoice, askText } from '../lib/ask';
 import { useLeaveGuard } from '../lib/leaveGuard';
-import { EditorBarYours, EditorMark, EditorTool, useMediaPlace } from './EditorBar';
+import { EditorBar, EditorTool, useMediaPlace, type KeyGroup } from './EditorBar';
+import { ClipBox, HEAD_W, Playhead, Ruler, short, TrackHead, Transport, zoomWheel } from './Timeline';
 
 import { openMenu, type MenuItem } from '../components/ContextMenu';
 import { UiIcon } from '../components/UiIcon';
@@ -55,23 +58,13 @@ const savedQ = (): SoundQuality => {
 const qualityChosen = () => { try { return !!localStorage.getItem('ll.soundQuality'); } catch { return false; } };
 // Whether the teacher keeps the script open: their last choice in this browser, '' until they have made one.
 const scriptChoice = (): 'open' | 'closed' | '' => { try { const v = localStorage.getItem('ll.scriptPanel'); return v === 'open' || v === 'closed' ? v : ''; } catch { return ''; } };
-const clock = (s: number) => {
-  const t = Math.max(0, s);
-  return `${Math.floor(t / 60)}:${(t % 60).toFixed(2).padStart(5, '0')}`;
-};
-const short = (s: number) => {
-  const t = Math.max(0, s);
-  return `${Math.floor(t / 60)}:${(t % 60).toFixed(1).padStart(4, '0')}`;
-};
-const HEAD_W = 168; // the track names on the left
-const STEPS = [0.1, 0.2, 0.5, 1, 2, 5, 10, 15, 30, 60, 120, 300];
 type Progress = { stage: string; p: number };
 type Pick = { kind: 'clip'; track: string; id: string } | { kind: 'line'; id: string } | { kind: 'track'; id: string } | null;
 
 const newTrack = (name: string, kind: Track['kind'] = 'voice'): Track => ({ id: newId(), name, kind, clips: [], gain: 1, mute: false, solo: false, noise: 0, echo: 0 });
 
 // rec: which recording this is, for its draft: its media id, or 'new'.
-type EditorProps = { source: SoundSource; classId: string; onSaved: (s: SavedSound, leaving?: boolean) => void; onBack: () => void; backLabel: string; folder?: string; replace?: ReplaceTarget; onSaveScript?: (lines: ScriptLine[]) => Promise<void>; rec?: string; /** Opens Make speech or Make song at once. */ start?: 'speech' | 'song' };
+type EditorProps = { source: SoundSource; classId: string; onSaved: (s: SavedSound, leaving?: boolean) => void; onBack: () => void; backLabel: string; folder?: string; replace?: ReplaceTarget; onSaveScript?: (lines: ScriptLine[]) => Promise<void>; rec?: string; /** Opens Make speech or Make song at once. */ start?: 'speech' | 'song'; /** Where a video chosen here goes, when it isn't to video mode's own page. */ onOpenVideo?: (f: File) => void };
 
 const lengthOf = (p: Project) => { const t = Math.round(projectLen(p)); return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`; };
 
@@ -101,7 +94,8 @@ export function SoundEditor(props: EditorProps) {
   return <Editor {...props} source={ready.source} draft={ready.draft} rec={rec} start={ready.draft ? undefined : props.start} />;
 }
 
-function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', replace, onSaveScript, rec: recId, draft, start }: EditorProps & { rec: string; draft?: Draft }) {
+function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', replace, onSaveScript, rec: recId, draft, start, onOpenVideo }: EditorProps & { rec: string; draft?: Draft }) {
+  const navigate = useNavigate();
   const { user } = useAuth();
   const rate = source.buffer.sampleRate;
   const [speechOpen, setSpeechOpen] = useState(start === 'speech');
@@ -569,6 +563,11 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
   const [importBusy, setImportBusy] = useState('');
   const importFiles = async (files: FileList) => {
     for (const f of Array.from(files)) {
+      if (f.type.startsWith('video/')) {
+        const a = await askChoice('This is a video. Open it as a video, or use only its sound here?', { ok: 'Open as a video', alt: 'Use its sound' });
+        if (a === 'cancel') continue;
+        if (a === 'ok') return openAsVideo(f);
+      }
       setImportBusy(`Opening ${f.name}…`);
       try {
         const b = await decodeSound(f);
@@ -1309,13 +1308,14 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
     window.addEventListener('pointerup', up);
   };
   const wheel = (e: React.WheelEvent) => {
-    if (!(e.ctrlKey || e.metaKey)) return;
+    const by = zoomWheel(e);
+    if (!by) return;
     e.preventDefault();
     const s = scroller.current!;
     const r = s.getBoundingClientRect();
     const tAt = T(e.clientX);
     setZoom((z) => {
-      const nz = Math.max(1, Math.min(80, z * (e.deltaY < 0 ? 1.25 : 0.8)));
+      const nz = Math.max(1, Math.min(80, z * by));
       requestAnimationFrame(() => (s.scrollLeft = Math.max(0, tAt * ((vw * nz) / viewLen) - (e.clientX - r.left - HEAD_W))));
       return nz;
     });
@@ -1395,6 +1395,12 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
     leaving.current = how;
     saveNow.current();
   };
+  // A video chosen here opens in video mode, once this recording is saved, kept or left.
+  const openAsVideo = (f: File) => {
+    const go = () => { if (onOpenVideo) return onOpenVideo(f); openInVideo(f); navigate('/media/video/new'); };
+    if (unsaved) void leaveBy(go);
+    else go();
+  };
   const discard = async () => {
     if (!unsaved) return onBack();
     if (rec) stopRec();
@@ -1423,9 +1429,6 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
   const fresh = !voice.some((t) => t.clips.length);
   const sfxTracks = pv.tracks.filter((t) => t.kind === 'sfx');
   const pickedLabel = pickedClip ? names.current[pickedClip.src] ?? 'Clip' : '';
-  const rulerStep = STEPS.find((s) => s * pps >= 70) ?? 600;
-  const ticks: number[] = [];
-  for (let t = Math.floor(scroll / pps / rulerStep) * rulerStep; t <= (scroll + vw) / pps + rulerStep; t += rulerStep) ticks.push(+t.toFixed(3));
 
   const showScript = transcriptOpen && !pickedClip && !pickedLine && !pickedTrack;
   // Who says the picked line: the track it is on. Only a line with no track has a speaker of its own.
@@ -1442,6 +1445,8 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
   };
   return (
     <div ref={root} className={'daw sx' + (silMode ? ' sil-mode' : '')} data-own-keys=""
+      onDragOver={(e) => { if (e.dataTransfer.types.includes('Files')) e.preventDefault(); }}
+      onDrop={(e) => { if (e.dataTransfer.files.length) { e.preventDefault(); void importFiles(e.dataTransfer.files); } }}
       onPointerUp={(e) => {
         // A tick box, a choice or a slider worked with the mouse gives the keys back to the editor, so Space plays.
         const el = (e.target as HTMLElement).closest('label, input');
@@ -1471,20 +1476,19 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
         setSongOpen(false);
       }} />
       {together && <Suspense fallback={null}><RecordTogether onClose={() => setTogether(false)} /></Suspense>}
-      <div className="sx-bar">
-        <EditorMark kind="audio" where={place} saved={unsaved ? 'Unsaved changes' : source.blank || recId === 'new' ? 'Not saved yet' : 'Saved'} back={{ to: '/media', label: backLabel, name: `Leave the Recording editor: ${backLabel}`, onClick: (e) => {
+      <EditorBar
+        mark={{ kind: 'audio', where: place, saved: unsaved ? 'Unsaved changes' : source.blank || recId === 'new' ? 'Not saved yet' : 'Saved', back: { to: '/media', label: backLabel, name: `Leave the Recording editor: ${backLabel}`, onClick: (e) => {
           e.preventDefault();
           if (unsaved) void leaveBy('mark');
           else onBack();
-        } }}>
-        <input ref={nameRef} className="sx-name" size={Math.max(18, title.length + 2)} value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Name the recording" aria-label="Name" />
-        </EditorMark>
-        {transcribing && <span className="sx-transcribing" role="status"><AiMark active size={18} /> Drafting an editable script…</span>}
-        {error && <span className="hint warn">{error}</span>}
-        <span className="sx-fill" />
-        {/* What you can do here (board 09): Shortcuts, Script, Record, Make with AI, Save, then •••. */}
-        <span className="sx-tools">
-          <EditorTool iconOnly icon="keyboard" label="Shortcuts" tip="Shortcuts (?)" active={keysOpen} expanded={keysOpen} onClick={() => setKeysOpen((v) => !v)} />
+        } } }}
+        name={<input ref={nameRef} className="sx-name" size={Math.max(18, title.length + 2)} value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Name the recording" aria-label="Name" />}
+        status={<>
+          {transcribing && <span className="sx-transcribing" role="status"><AiMark active size={18} /> Drafting an editable script…</span>}
+          {error && <span className="hint warn">{error}</span>}
+        </>}
+        keys={{ open: keysOpen, set: setKeysOpen, groups: KEYS }}
+        tools={<>
           <EditorTool icon="script" label="Script" active={transcriptOpen} expanded={transcriptOpen} onClick={() => (setPick(null), chooseTranscript(!showScript))} />
           {rec ? (
             <EditorTool icon="mic" label="Stop" tip="Stop recording" active className="sx-tool-rec" onClick={stopRec} />
@@ -1498,42 +1502,15 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
             { label: 'Make speech', icon: 'discuss', onClick: () => { stop(); setSpeechOpen(true); } },
             { label: 'Make song', icon: 'music', onClick: () => { stop(); setSongOpen(true); } },
           ]} />
-          <EditorTool primary icon="check" label="Save" disabled={!hasSound || transcribing || !!rec} onClick={() => setSaveAsk(replace ? 'replace' : 'new')} />
-          <EditorTool iconOnly icon="more" label="More: save as, save the script, discard" menu={() => [
-            ...(replace ? [{ label: 'Save as a new recording', icon: 'copyall', disabled: !hasSound || transcribing || !!rec, onClick: () => setSaveAsk('new') }] : []),
-            ...(onSaveScript ? [{ label: scriptSaving ? 'Saving…' : 'Save script', icon: 'script', disabled: scriptSaving || transcribing || !!rec, onClick: () => void saveScriptOnly() }] : []),
-            ...(replace || onSaveScript ? (['sep'] as const) : []),
-            { label: 'Discard', icon: 'trash', danger: true, onClick: () => void discard() },
-          ]} />
-        </span>
-        <EditorBarYours />
-        {keysOpen && (
-          <div className="sx-keys" role="dialog" aria-label="Shortcuts">
-            <span className="sx-keys-h">
-              <strong>Shortcuts</strong>
-              <button type="button" className="sx-x" onClick={() => setKeysOpen(false)} aria-label="Close">
-                ×
-              </button>
-            </span>
-            <div className="sx-keys-grid">
-              {KEYS.map(([g, list]) => (
-                <section key={g}>
-                  <h5>{g}</h5>
-                  {list.map(([k, what]) => (
-                    <span key={k + what} className="sx-key">
-                      <span className="sx-kbd">
-                        {k.split(' ').map((x, i) => (
-                          <kbd key={i}>{x}</kbd>
-                        ))}
-                      </span>
-                      <span>{what}</span>
-                    </span>
-                  ))}
-                </section>
-              ))}
-            </div>
-          </div>
-        )}
+        </>}
+        save={{ disabled: !hasSound || transcribing || !!rec, onClick: () => setSaveAsk(replace ? 'replace' : 'new') }}
+        more={{ label: 'More: save as, save the script, discard', menu: () => [
+          ...(replace ? [{ label: 'Save as a new recording', icon: 'copyall', disabled: !hasSound || transcribing || !!rec, onClick: () => setSaveAsk('new') }] : []),
+          ...(onSaveScript ? [{ label: scriptSaving ? 'Saving…' : 'Save script', icon: 'script', disabled: scriptSaving || transcribing || !!rec, onClick: () => void saveScriptOnly() }] : []),
+          ...(replace || onSaveScript ? (['sep'] as const) : []),
+          { label: 'Discard', icon: 'trash', danger: true, onClick: () => void discard() },
+        ] }}
+      >
         {saveAsk && (
           <div className="sx-savepop" role="dialog" aria-label="Save the recording">
             <strong>Quality</strong>
@@ -1556,65 +1533,18 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
             </span>
           </div>
         )}
-      </div>
+      </EditorBar>
       {/* Transport */}
-      <div className="daw-transport">
-        <span className="daw-btns">
-          <button type="button" className="daw-b" onClick={() => (setHead(0), playing && playFrom(0))} aria-label="To the start" data-tip="To the start (Home)">
-            <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 2.5v11M13 3 6 8l7 5z" fill="currentColor" stroke="currentColor" strokeWidth="1.4" strokeLinejoin="round" /></svg>
-          </button>
-          <button type="button" className="daw-b" onClick={() => nudge(-5)} aria-label="Back 5 seconds" data-tip="Back 5 s (Shift ←)">
-            <svg width="16" height="14" viewBox="0 0 18 16" aria-hidden="true"><path d="M9 3 2 8l7 5zM16 3 9 8l7 5z" fill="currentColor" /></svg>
-          </button>
-          <button type="button" className={'daw-play' + (playing ? ' on' : '')} onClick={() => (rec ? stopRec() : toggle())} aria-label={playing ? 'Stop' : 'Play'} data-tip={playing ? 'Stop (Space)' : 'Play (Space)'}>
-            {playing ? (
-              <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor" /></svg>
-            ) : (
-              <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.4-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z" fill="currentColor" /></svg>
-            )}
-          </button>
-          <button type="button" className="daw-b" onClick={() => nudge(5)} aria-label="Forward 5 seconds" data-tip="Forward 5 s (Shift →)">
-            <svg width="16" height="14" viewBox="0 0 18 16" aria-hidden="true"><path d="M2 3l7 5-7 5zM9 3l7 5-7 5z" fill="currentColor" /></svg>
-          </button>
-          <button type="button" className={'daw-rec' + (rec ? ' on' : '')} onClick={() => (rec ? stopRec() : void startRec())} aria-label={rec ? 'Stop recording' : 'Record a new track'} data-tip={rec ? 'Stop recording (R)' : 'Record a new track from the playhead (R). Wear headphones.'}>
-            <i />
-          </button>
-          <button type="button" className={'daw-b' + (loop ? ' on' : '')} onClick={() => setLoop((v) => !v)} aria-pressed={loop} aria-label="Loop the selection" data-tip="Loop the selection (L)">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M17 2l3 3-3 3" /><path d="M4 11V9a4 4 0 0 1 4-4h12" /><path d="M7 22l-3-3 3-3" /><path d="M20 13v2a4 4 0 0 1-4 4H4" /></svg>
-          </button>
-        </span>
-        <span className="daw-lcd" aria-live="off">
-          <b>{clock(head)}</b>
-          <span>/ {clock(total)}</span>
-          {rec && <em className="rec">● Recording {short(recNow)}</em>}
-        </span>
-        <span className="daw-meter" aria-hidden="true" title="Level">
-          <span style={{ width: `${Math.min(100, meter * 100)}%` }} className={meter > 0.97 ? 'hot' : ''} />
-        </span>
-        <span style={{ flex: 1 }} />
-        <span className="daw-btns">
-          <button type="button" className="daw-b" onClick={() => split()} aria-label="Split" data-tip="Split at the playhead (Ctrl B)">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><path d="M12 3v18" /><path d="M5 8l-3 4 3 4M19 8l3 4-3 4" /></svg>
-          </button>
-          <button type="button" className="daw-b" onClick={undo} disabled={!past.current.length} aria-label="Undo" data-tip="Undo (Ctrl Z)">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 14 4 9l5-5" /><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11" /></svg>
-          </button>
-          <button type="button" className="daw-b" onClick={redo} disabled={!future.current.length} aria-label="Redo" data-tip="Redo (Ctrl Shift Z)">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m15 14 5-5-5-5" /><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13" /></svg>
-          </button>
-        </span>
-        <span className="daw-zoom">
-          <button type="button" className="daw-b" onClick={() => setZoom((z) => Math.max(1, z / 1.6))} disabled={zoom <= 1} aria-label="Zoom out" data-tip="Zoom out (−)">
-            −
-          </button>
-          <button type="button" className="daw-zoom-n" onClick={() => setZoom(1)} data-tip="Show it all">
-            {zoom <= 1 ? 'All' : `${Math.round(zoom * 10) / 10}×`}
-          </button>
-          <button type="button" className="daw-b" onClick={() => setZoom((z) => Math.min(80, z * 1.6))} aria-label="Zoom in" data-tip="Zoom in (+)">
-            +
-          </button>
-        </span>
-      </div>
+      <Transport
+        head={head} total={total} playing={playing} meter={meter}
+        onStart={() => (setHead(0), playing && playFrom(0))} onNudge={nudge} onPlay={() => (rec ? stopRec() : toggle())}
+        record={{ on: !!rec, label: rec ? 'Stop recording' : 'Record a new track', tip: rec ? 'Stop recording (R)' : 'Record a new track from the playhead (R). Wear headphones.', note: rec ? `Recording ${short(recNow)}` : undefined, onClick: () => (rec ? stopRec() : void startRec()) }}
+        loop={{ on: loop, label: 'Loop the selection', onClick: () => setLoop((v) => !v) }}
+        split={{ onClick: () => split() }}
+        undo={{ disabled: !past.current.length, onClick: undo }}
+        redo={{ disabled: !future.current.length, onClick: redo }}
+        zoom={{ label: zoom <= 1 ? 'All' : `${Math.round(zoom * 10) / 10}×`, canOut: zoom > 1, onOut: () => setZoom((z) => Math.max(1, z / 1.6)), onAll: () => setZoom(1), onIn: () => setZoom((z) => Math.min(80, z * 1.6)) }}
+      />
 
       <div className={'sx-main' + (transcriptOpen ? ' with-script' : '')}>
         {fresh && !rec && (
@@ -1662,33 +1592,13 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
         {/* The timeline */}
         <div className="sx-tl" ref={scroller} onScroll={(e) => setScroll((e.target as HTMLElement).scrollLeft)} onWheel={wheel}>
           <div className="sx-inner" style={{ width: width + HEAD_W }}>
-            <div className="sx-row sx-ruler" onPointerDown={backgroundDown}>
-              <span className="sx-head-cell">
-                <span className="hint">{rec ? 'Recording…' : 'Tracks'}</span>
-              </span>
-              <span className="sx-lane">
-                {ticks.map((t) => (
-                  <span key={t} className="sx-tick" style={{ left: X(t) }}>
-                    {rulerStep < 1 ? short(t) : `${Math.floor(t / 60)}:${String(Math.round(t % 60)).padStart(2, '0')}`}
-                  </span>
-                ))}
-              </span>
-            </div>
+            <Ruler label={rec ? 'Recording…' : 'Tracks'} pps={pps} scroll={scroll} width={vw} onPointerDown={backgroundDown} />
             {voice.map((tr) => [
               <div key={tr.id} className={'sx-row sx-voice' + (tr.mute ? ' muted' : '') + (pickedTrack?.id === tr.id ? ' picked' : '')}>
-                <span className="sx-head-cell" onClick={() => setPick({ kind: 'track', id: tr.id })}>
-                  <b className="sx-tname" onDoubleClick={(e) => (e.stopPropagation(), void renameTrack(tr))} onContextMenu={(e) => (e.preventDefault(), e.stopPropagation(), openMenu(e, trackItems(tr)))} data-tip="Double-click to rename; right-click to download">{tr.name}</b>
-                  <span className="sx-tbtns">
-                    <button type="button" className={'sx-ms' + (tr.mute ? ' on' : '')} onClick={(e) => (e.stopPropagation(), setTrack(tr.id, { mute: !tr.mute }))} aria-label={'Mute '+tr.name} aria-pressed={tr.mute} data-tip="Mute (M)">
-                      M
-                    </button>
-                    <button type="button" className={'sx-ms' + (tr.solo ? ' on solo' : '')} onClick={(e) => (e.stopPropagation(), setTrack(tr.id, { solo: !tr.solo }))} aria-label={'Solo '+tr.name} aria-pressed={tr.solo} data-tip="Solo (S)">
-                      S
-                    </button>
-                    {(tr.noise > 0 || tr.echo > 0) && <span className="sx-clean" data-tip="Cleaned up">✦</span>}
-                  </span>
-                  <input className="sx-tvol" type="range" min={0} max={2} step={0.05} value={tr.gain} onClick={(e) => e.stopPropagation()} onChange={(e) => setTrack(tr.id, { gain: Number(e.target.value) }, 'tg' + tr.id)} aria-label={`${tr.name} volume`} />
-                </span>
+                <TrackHead name={tr.name} onPick={() => setPick({ kind: 'track', id: tr.id })} onRename={() => void renameTrack(tr)} onMenu={(e) => openMenu(e, trackItems(tr))} tip="Double-click to rename; right-click to download"
+                  mute={{ on: tr.mute, onClick: () => setTrack(tr.id, { mute: !tr.mute }) }} solo={{ on: tr.solo, onClick: () => setTrack(tr.id, { solo: !tr.solo }) }} gain={{ value: tr.gain, onChange: (v) => setTrack(tr.id, { gain: v }, 'tg' + tr.id) }}>
+                  {(tr.noise > 0 || tr.echo > 0) && <span className="sx-clean" data-tip="Cleaned up">✦</span>}
+                </TrackHead>
                 <span className="sx-lane" data-track={tr.id} onPointerDown={backgroundDown} onContextMenu={laneMenu(tr)}>
                   {tr.clips.map((c) => (
                     <ClipView key={c.id} c={c} kind="voice" onGain={(g, grp) => setClip(tr.id, c.id, { gain: g }, grp)} data={heard.sources[heard.project.tracks.find((t) => t.id === tr.id)?.clips.find((x) => x.id === c.id)?.src ?? c.src] ?? sources.current[c.src]} rate={rate} pps={pps} scroll={scroll} vw={vw} label={c.caption || names.current[c.src] || ''} dragging={dragId === c.id} picked={pick?.kind === 'clip' && pick.id === c.id} onDown={(m) => clipDown(tr, c, m)} onMenu={clipMenu(tr, c)} onPick={(x) => (setPick({ kind: 'clip', track: tr.id, id: c.id }), setSel(null), setHead(T(x)))} />
@@ -1737,15 +1647,10 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
               const n = Math.max(1, ...Object.values(rows).map((r) => r + 1));
               return (
                 <div key={tr.id} className={'sx-row sx-sfx' + (tr.mute ? ' muted' : '') + (pickedTrack?.id === tr.id ? ' picked' : '')} style={{ height: Math.max(62, n * 30 + 12) }}>
-                  <span className="sx-head-cell" onClick={() => setPick({ kind: 'track', id: tr.id })}>
-                    <b className="sx-tname" onDoubleClick={(e) => (e.stopPropagation(), void renameTrack(tr))} onContextMenu={(e) => (e.preventDefault(), e.stopPropagation(), openMenu(e, trackItems(tr)))} data-tip="Double-click to rename; right-click to download">{tr.name}</b>
-                    <span className="sx-tbtns">
-                      <button type="button" className={'sx-ms' + (tr.mute ? ' on' : '')} onClick={(e) => (e.stopPropagation(), setTrack(tr.id, { mute: !tr.mute }))} data-tip="Mute">
-                        M
-                      </button>
-                      <SfxMenu onAdd={(k) => void addSfx(k)} onHear={(k) => void hearSfx(k)} mine={mySfx} />
-                    </span>
-                  </span>
+                  <TrackHead name={tr.name} onPick={() => setPick({ kind: 'track', id: tr.id })} onRename={() => void renameTrack(tr)} onMenu={(e) => openMenu(e, trackItems(tr))} tip="Double-click to rename; right-click to download"
+                    mute={{ on: tr.mute, onClick: () => setTrack(tr.id, { mute: !tr.mute }) }}>
+                    <SfxMenu onAdd={(k) => void addSfx(k)} onHear={(k) => void hearSfx(k)} mine={mySfx} />
+                  </TrackHead>
                   <span className="sx-lane" onPointerDown={backgroundDown}>
                     {tr.clips.map((c) => (
                       <ClipView key={c.id} c={c} kind="sfx" row={rows[c.id] ?? 0} data={sources.current[c.src]} rate={rate} pps={pps} scroll={scroll} vw={vw} label={names.current[c.src] ?? ''} dragging={dragId === c.id} picked={pick?.kind === 'clip' && pick.id === c.id} onDown={(m) => clipDown(tr, c, m)} onMenu={clipMenu(tr, c)} />
@@ -1756,7 +1661,7 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
             })}
             {/* the selection and the playhead run through every track */}
             {sel && <span className="sx-sel" style={{ left: HEAD_W + X(sel.a), width: X(sel.b) - X(sel.a) }} />}
-            <span className="sx-playhead" style={{ left: HEAD_W + X(head) }} />
+            <Playhead at={X(head)} />
             {guide !== null && <span className="sx-guide" style={{ left: HEAD_W + X(guide) }} />}
           </div>
         </div>
@@ -2037,7 +1942,7 @@ function ClipView({ c, kind, row = 0, data, rate, pps, scroll, vw, label, picked
   const fi = c.fadeIn * pps;
   const fo = c.fadeOut * pps;
   return (
-    <span className={'sx-clip ' + kind + (c.src === 'silence' ? ' silence' : '') + (picked ? ' picked' : '') + (dragging ? ' dragging' : '') + (c.fx ? ' has-fx' : '')} style={{ left, width: w, ...(kind === 'sfx' ? { top: 5 + row * 30, height: 26 } : {}) }} onPointerDown={onDown('move')} onContextMenu={(e) => (e.stopPropagation(), onMenu?.(e))}>
+    <ClipBox kind={kind} state={(c.src === 'silence' ? ' silence' : '') + (picked ? ' picked' : '') + (dragging ? ' dragging' : '') + (c.fx ? ' has-fx' : '')} style={{ left, width: w, ...(kind === 'sfx' ? { top: 5 + row * 30, height: 26 } : {}) }} onDown={onDown} onMenu={onMenu}>
       <canvas ref={cv} className="sx-clip-wave" style={{ left: from, width: Math.max(0, to - from) }} />
       {w > 30 && (
         <span className="sx-clip-name">
@@ -2062,15 +1967,13 @@ function ClipView({ c, kind, row = 0, data, rate, pps, scroll, vw, label, picked
           {gainDrag && <b>{Math.round(c.gain * 100)}%</b>}
         </span>
       )}
-      <span className="sx-edge l" onPointerDown={onDown('l')} />
-      <span className="sx-edge r" onPointerDown={onDown('r')} />
       {w > 24 && (
         <>
           <span className="sx-fh" style={{ left: Math.min(w - 8, fi) - 5 }} onPointerDown={onDown('fi')} data-tip="Drag to fade in" />
           <span className="sx-fh" style={{ left: Math.max(0, w - fo) - 5 }} onPointerDown={onDown('fo')} data-tip="Drag to fade out" />
         </>
       )}
-    </span>
+    </ClipBox>
   );
 }
 
@@ -2139,7 +2042,7 @@ function SfxMenu({ onAdd, onHear, mine = [] }: { onAdd: (k: string) => void; onH
   );
 }
 
-const KEYS: [string, [string, string][]][] = [
+const KEYS: KeyGroup[] = [
   ['Play and move', [['Space', 'Play or stop'], ['Shift Space', 'Play the selection'], ['Home', 'To the start'], ['End', 'To the end'], ['←', 'Back 1 second'], ['→', 'Forward 1 second'], ['Shift ←', 'Back 5 seconds'], ['Shift →', 'Forward 5 seconds'], [',', 'Back a tenth of a second'], ['.', 'Forward a tenth of a second'], ['[', 'To the edge before'], [']', 'To the edge after'], ['L', 'Loop the selection']]],
   ['Record', [['R', 'Record or stop'], ['Space', 'While reading a script: the next line'], ['T', 'Add a script line at the playhead']]],
   ['Edit', [['Ctrl B', 'Split at the playhead'], ['Delete', 'Cut out the selection, or remove the picked clip'], ['Ctrl D', 'Duplicate the clip'], ['Ctrl C', 'Copy the clip'], ['Ctrl X', 'Cut the clip'], ['Ctrl V', 'Paste at the playhead'], ['Ctrl Shift X', 'Keep only the selection'], ['G', 'Add silence: press and drag right'], ['F', 'Fade the clip in'], ['Shift F', 'Fade the clip out'], ['Ctrl Z', 'Undo'], ['Ctrl Shift Z', 'Redo']]],

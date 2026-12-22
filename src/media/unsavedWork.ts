@@ -9,10 +9,14 @@ const GOES = 'Everything you’ve recorded or changed since you last saved goes.
 export const askDiscard = async (kind: Kind) =>
   (await askChoice(`Discard this ${kind}? ${GOES}`, { ok: `Discard ${kind}`, cancel: 'Keep editing', danger: true })) === 'ok';
 
+// Discard changes in a video that has been saved: back to how it was then.
+export const askGoBack = async () =>
+  (await askChoice('Discard your changes? The video goes back to how it was when you last saved. You can’t undo this.', { ok: 'Discard changes', cancel: 'Keep editing', danger: true })) === 'ok';
+
 // Leaving (the icon at the top left, or Back). canSave is false while there is nothing to save, only things to lose.
 export async function askLeave(kind: Kind, canSave = true): Promise<'save' | 'discard' | 'stay'> {
   if (!canSave) return (await askDiscard(kind)) ? 'discard' : 'stay';
-  const a = await askChoice(`Save this ${kind} before you leave? You have changes that aren’t saved yet. If you discard it, they go, and you can’t undo that.`, { ok: 'Save and leave', alt: `Discard ${kind}`, cancel: 'Keep editing' });
+  const a = await askChoice(`Save this ${kind} before you leave? You have changes that aren’t saved yet. If you discard it, they go, and you can’t undo that.`, { ok: 'Save and leave', alt: kind === 'video' ? 'Discard changes' : `Discard ${kind}`, cancel: 'Keep editing' });
   return a === 'ok' ? 'save' : a === 'alt' ? 'discard' : 'stay';
 }
 

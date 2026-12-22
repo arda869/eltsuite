@@ -147,7 +147,7 @@ export function MediaDialog({ classId, tab: start = 'record', onPick, onClose, f
             <span className="hint">{onPictures ? `Pictures (JPG, PNG) go straight in. Sounds (MP3, M4A, WAV, up to ${MAX_MIN} minutes) open in the editor to trim and clean up.` : 'You can trim it, clean it up and make it smaller next.'}</span>
             <input ref={file} type="file" accept={onPictures ? 'image/*,audio/*,video/*' : 'audio/*,video/*'} multiple={!!onPictures} hidden onChange={(e) => (e.target.files && take2(e.target.files), (e.target.value = ''))} />
           </div>
-          <span className="hint">Videos open in Media Editor with their pictures and sound. Save the finished video to add it here. Videos can be up to 100 MB; use a link for larger files.</span>
+          <span className="hint">A sound opens as a recording in Media Editor, and a video opens as a video. Save the recording, or finish the video, to add it here. Videos can be up to 100 MB; use a link for larger files.</span>
           <span className="hint">Want to make one? Make a recording or a video in <a href="/media" target="_blank" rel="noopener">Media Editor</a>. It’s in My Files when you’re done.</span>
         </>
       ) : tab === 'archive' ? (

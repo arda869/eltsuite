@@ -12,7 +12,7 @@ export const USAGE_UNITS={
  textCacheWrite30m:'Input text tokens written to a 30-minute cache.',textCacheWrite12h:'Input text tokens written to a 12-hour cache.',
  imageInput:'Uncached image input tokens.',imageCached:'Image input tokens read from cache.',imageOutput:'Generated image tokens.',
  audioInput:'Uncached audio input tokens.',audioCached:'Audio input tokens read from cache.',audioOutput:'Generated audio tokens.',
- audioSeconds:'Audio duration seconds. May be estimated; inspect costBasis.',videoSeconds:'Video duration seconds.',
+ audioSeconds:'Audio duration seconds. May be estimated; inspect costBasis.',videoSeconds:'Video duration seconds.',conversionSeconds:'Seconds our own server spent turning a video into an MP4.',
  songs:'Generated songs.',textCharacters:'Provider-reported billed text characters.',characterCost:'Raw ElevenLabs character-cost header units; not automatically convertible to USD.',
 };
 const fields={
@@ -34,7 +34,7 @@ const fields={
 };
 export const EXPORT_COLUMNS=Object.entries(fields).map(([key,[type,description]])=>({key,type,description}));
 for(const [key,description] of Object.entries(USAGE_UNITS))EXPORT_COLUMNS.push({key:'usage_'+key,type:'number',description});
-const rateUnits=[...Object.keys(USAGE_UNITS).filter(key=>!['songs','videoSeconds','audioSeconds','characterCost'].includes(key)),'song','videoSecond','estimatedMinute'];
+const rateUnits=[...Object.keys(USAGE_UNITS).filter(key=>!['songs','videoSeconds','conversionSeconds','audioSeconds','characterCost'].includes(key)),'song','videoSecond','conversionSecond','estimatedMinute'];
 for(const key of rateUnits)EXPORT_COLUMNS.push({key:'rate_'+key,type:'number',description:'Recorded rate snapshot: '+(['song','videoSecond','estimatedMinute'].includes(key)?'USD per '+({song:'song',videoSecond:'video second',estimatedMinute:'audio minute'})[key]:'micro-USD per '+(key==='textCharacters'?'character':'token'))+'. Unknown when no snapshot exists.'});
 export const GENERATION_COLUMNS=Object.entries({generationId:'Stable generation ID, joined from Calls.generationId.',feature:'Server-owned billed feature.',actorUid:'Authenticated actor ID.',teacherUid:'Account attributed the spend.',classId:'Attributed class ID.',attribution:'Owner resolution method.',operationId:'Logical operation ID recorded by the server.',status:'Application generation outcome, separate from provider-call outcome.',startedAtUtc:'Generation start ISO 8601 UTC.',finishedAtUtc:'Application completion ISO 8601 UTC.',updatedAtUtc:'Most recent recorded update ISO 8601 UTC.',recordAvailable:'False if a linked generation record was missing. All call records are retained.'}).map(([key,description])=>({key,type:key==='recordAvailable'?'boolean':'text',description}));
 

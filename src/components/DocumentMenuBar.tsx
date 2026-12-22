@@ -51,14 +51,15 @@ export function comboMatches(e: KeyboardEvent, combo: string): boolean {
 // Rows that come and go can leave a separator at an end or two together: one line, only between rows.
 const tidy = (items: DocumentMenuItem[]) => items.filter((i, n, all) => i !== 'sep' || (n > 0 && n < all.length - 1 && all[n - 1] !== 'sep' && all.slice(n + 1).some((x) => x !== 'sep')));
 const withHints = (items: DocumentMenuItem[]): DocumentMenuItem[] => tidy(items).map((i) => (i === 'sep' ? i : isSubmenu(i) ? { ...i, items: withHints(i.items) } : i.shortcut && !i.hint ? { ...i, hint: keyLabel(i.shortcut) } : i));
-export function DocumentMenuBar({ menus: raw, help = [], editor, className = '', label = 'Document menus', oneButton = false }: { oneButton?: boolean; menus: { label: string; items: DocumentMenuItem[] }[]; help?: DocumentMenuItem[]; editor?: Editor | null; className?: string; label?: string }) {
+export function DocumentMenuBar({ menus: raw, help = [], editor, className = '', label = 'Document menus', oneButton = false, onShortcuts }: { oneButton?: boolean; onShortcuts?: () => void; menus: { label: string; items: DocumentMenuItem[] }[]; help?: DocumentMenuItem[]; editor?: Editor | null; className?: string; label?: string }) {
+  // onShortcuts: an editor with a list of keys of its own opens that one.
   // Help, as in Google Docs: search every command by name (Alt+/), and the keyboard shortcuts (Ctrl+/),
   // which list these menus' shortcuts first, the same entries as here.
   const [search, setSearch] = useState(false);
   const given = raw.map((m) => ({ ...m, items: withHints(m.items) }));
   const menus = [...given, { label: 'Help', items: [
     command('searchMenus', () => setSearch(true)),
-    command('keyboardShortcuts', () => openShortcuts('menus')),
+    command('keyboardShortcuts', onShortcuts ?? (() => openShortcuts('menus'))),
     ...withHints(help),
   ] as DocumentMenuItem[] }];
   const live = useRef(menus);

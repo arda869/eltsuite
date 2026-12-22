@@ -6,7 +6,7 @@ export type StudioLayout = {
 };
 const defaults = (): StudioLayout => ({
   library: 280,
-  inspector: 240,
+  inspector: 280,
   timeline: Math.round(window.innerHeight * 0.32),
 });
 const clamp = (n: number, min: number, max: number) =>
@@ -39,7 +39,8 @@ export function fitStudioPanels(
   };
   return { sizes, limits };
 }
-export function useStudioPanels(inspectorOpen: boolean) {
+// rail: what stands at the left of the panels, in pixels.
+export function useStudioPanels(inspectorOpen: boolean, rail = 0) {
   const [viewport, setViewport] = useState({
     width: window.innerWidth,
     height: window.innerHeight,
@@ -76,7 +77,7 @@ export function useStudioPanels(inspectorOpen: boolean) {
   const change = (key: keyof StudioLayout, value: number) =>
     setLayout((current) => ({ ...current, [key]: value }));
   const reset = () => setLayout(defaults());
-  const { sizes, limits } = fitStudioPanels(layout, viewport, inspectorOpen);
+  const { sizes, limits } = fitStudioPanels(layout, { ...viewport, width: viewport.width - rail }, inspectorOpen);
   return {
     sizes,
     limits,

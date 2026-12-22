@@ -554,6 +554,19 @@ export const httpsCallable = (_app: unknown, name: string) => async (d: any) => 
     return {data:{pcm:btoa(binary),rate:24000,transcript:model.startsWith('gemini-')?'':d.text}};
   }
   if (name === 'recordingDialogue') return {data:{lines:Array.from({length:d.turns},(_,i)=>({speaker:d.speakers[i%d.speakers.length].id,text:i%2?'Of course. I meant this Friday, not Thursday.':'Sorry, could you clarify which day you mean?',direction:'Natural conversational English'}))}};
+  if (name === 'convertVideo') {
+    // The stand-in gives back the same file under the name of an MP4, or refuses when a test asks it to.
+    if (localStorage.getItem('mockConvertFail')) { localStorage.removeItem('mockConvertFail'); throw Error('Conversion failed.'); }
+    await new Promise(r => setTimeout(r, Number(localStorage.getItem('mockConvertMs') || 0)));
+    const {getDoc,collection}=await import('./firestore');
+    const from=(await getDoc(doc(db,'videoAssets',d.assetId))).data();
+    if(!from?.temp||from.type!=='video/webm')throw Error('Not a video to convert.');
+    const ref=doc(collection(db,'videoAssets'));
+    await setDoc(ref,{...from,type:'video/mp4'});
+    for(let n=0;n<from.parts;n++)await setDoc(doc(db,'videoAssets',ref.id,'parts',String(n)),(await getDoc(doc(db,'videoAssets',d.assetId,'parts',String(n)))).data());
+    localStorage.setItem('mockConverted',JSON.stringify({assetId:d.assetId,size:from.size,duration:from.duration}));
+    return {data:{assetId:ref.id,parts:from.parts}};
+  }
   if (name === 'videoStudio') {
     if(d.action==='generate'&&localStorage.getItem('mockVideoDelayMs'))await new Promise(r=>setTimeout(r,Number(localStorage.getItem('mockVideoDelayMs'))));
     const {getAuth}=await import('./auth'); const uid=getAuth().currentUser?.uid||'teacher1';
