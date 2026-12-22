@@ -24,8 +24,8 @@ export function printPairActivity(c: ActivityConfig, o: ActivityPrintOptions, k:
   if (isGameKind(c.kind)) return printTeamGame(c, o, k);
   switch (c.kind as PairKind) {
     case 'sealedBids': {
-      // One budget sheet for each team: the sentences, a bid, what was paid and what is left.
-      const budget = budgetOf(c), sheets = Math.max(1, Math.min(40, c.settings.printCards ?? 4));
+      // The team's budget sheet: the sentences, a bid, what was paid and what is left.
+      const budget = budgetOf(c);
       const rows = c.items.map((item, n) => `<tr><td class="n">${n + 1}</td><td class="s">${k.picture(item, o)}${k.text(item, o)}</td><td class="w"></td><td class="w"></td><td class="w"></td></tr>`).join('');
       const sheet = `<div class="pa-pair-sheet">
         <div class="pa-pair-head"><span class="pa-label">Team</span><span class="pa-pair-name"></span><span class="pa-label">Opening balance</span><span class="pa-chip">${budget}</span></div>
@@ -36,7 +36,7 @@ export function printPairActivity(c: ActivityConfig, o: ActivityPrintOptions, k:
         <p class="pa-pair-rule">Choose an incorrect sentence you bought. Write it correctly.</p>${lines(2)}
         <p class="pa-pair-stars"><span class="pa-label">Stars earned</span><span class="pa-answer-line"></span></p>
       </div>`;
-      return [{ ...k.piece(sheet, 'Team budget sheet'), copies: sheets }];
+      return [k.piece(sheet, 'Team budget sheet')];
     }
     case 'compareAccounts': {
       // Two note sheets: each partner writes their own account, then compares.

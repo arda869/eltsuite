@@ -1,17 +1,17 @@
 import { type ActivityConfig, type ActivityKind } from './model';
 
-// How each communicative activity prints. Every activity is a worksheet of its own after the lesson, and the
-// task in the lesson only says which one ("Worksheet 2 · One for your group"). This table is the one place
-// that decides the shape of the page and how many to print: the print engine (worksheetHtml.ts), the Paper
-// view, the Print window and the Word file all read it.
+// How each communicative activity prints. The rule: what learners cut out, or a group shares, is a worksheet of
+// its own after the lesson, and the task only says which one (“Worksheet 2 · One for your group”). Everything
+// else prints in the lesson, in its own task. This table is the one place that decides it: the print engine
+// (worksheetHtml.ts), the Paper view, the Print window and the Word file all read it.
 export type PaperForm =
-  | 'landscape' // the whole page, turned: a board needs the width
-  | 'portrait' // the whole page (it may run on to a second one)
+  | 'inline' // in the lesson, under its instruction, never cut in two
+  | 'landscape' // a sheet of its own: the whole page, turned, because a board needs the width
+  | 'portrait' // a sheet of its own: the whole page (it may run on to a second one)
   | 'halves' // Learner A above Learner B, cut in the middle, when both fit at their normal size; else a page each
-  | 'copies' // the same sheet twice on a page, cut in the middle, when it fits; else once
   | 'cards' // cards to cut out
   | 'teacher' // for the teacher only: it prints with the teacher's notes, never in a learner's hands
-  | 'none'; // one line in the task, no worksheet
+  | 'none'; // one small line in the task
 
 export type PaperKind = {
   form: PaperForm;
@@ -19,6 +19,8 @@ export type PaperKind = {
   line: string;
   /** For the teacher, at the top of the worksheet: how many to print. */
   each: string;
+  /** In the lesson: it needs both columns in Dense. */
+  wide?: boolean;
 };
 
 export const PAPER_KINDS: Record<ActivityKind, PaperKind> = {
@@ -29,24 +31,24 @@ export const PAPER_KINDS: Record<ActivityKind, PaperKind> = {
   pairedCrossword: { form: 'halves', line: 'One each: ', each: 'One set for each pair' },
   compareAccounts: { form: 'halves', line: 'One each: ', each: 'One set for each pair' },
 
-  survey: { form: 'copies', line: 'One each', each: 'One for each learner' },
-  findSomeone: { form: 'copies', line: 'One each', each: 'One for each learner' },
-  guessChart: { form: 'copies', line: 'One each', each: 'One for each learner' },
-  sealedBids: { form: 'copies', line: 'One for your team', each: 'One for each team' },
+  survey: { form: 'inline', line: '', each: '', wide: true },
+  findSomeone: { form: 'inline', line: '', each: '', wide: true },
+  guessChart: { form: 'inline', line: '', each: '', wide: true },
+  sealedBids: { form: 'inline', line: '', each: '', wide: true },
+  languageMaze: { form: 'inline', line: '', each: '', wide: true },
+  logicGrid: { form: 'inline', line: '', each: '', wide: true },
+  formFill: { form: 'inline', line: '', each: '', wide: true },
+  ranking: { form: 'inline', line: '', each: '', wide: true },
+  hangman: { form: 'inline', line: '', each: '', wide: true },
+  opinion: { form: 'inline', line: '', each: '' },
 
-  languageMaze: { form: 'portrait', line: 'One each', each: 'One for each learner' },
-  logicGrid: { form: 'portrait', line: 'One each', each: 'One for each learner' },
-  formFill: { form: 'portrait', line: 'One each', each: 'One for each learner' },
-  opinion: { form: 'portrait', line: 'One each', each: 'One for each learner' },
-  hangman: { form: 'portrait', line: 'One for you and your partner', each: 'One for each pair' },
   passWrite: { form: 'portrait', line: 'One set for your group', each: 'One set for each group' },
-  // The evidence and the record sheet are pages; its role cards are cut out.
+  // Its role cards are cut out, and the group shares the evidence and the record sheet.
   caseConference: { form: 'portrait', line: 'One set for your group', each: 'One set for each group' },
 
   dominoes: { form: 'cards', line: 'One set for your group', each: 'One set for each group' },
   memory: { form: 'cards', line: 'One set for your group', each: 'One set for each group' },
   strips: { form: 'cards', line: 'One set for your group', each: 'One set for each group' },
-  ranking: { form: 'cards', line: 'One set for your group', each: 'One set for each group' },
   cue: { form: 'cards', line: 'One set for your group', each: 'One set for each group' },
   taboo: { form: 'cards', line: 'One set for your group', each: 'One set for each group' },
   snap: { form: 'cards', line: 'One set for your group', each: 'One set for each group' },

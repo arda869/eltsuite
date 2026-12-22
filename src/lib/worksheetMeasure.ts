@@ -28,7 +28,7 @@ export function worksheetMeasurementScript(reportId?: string): string {
     var measuredPages = Array.prototype.slice.call(pagesEl.querySelectorAll('.page')).map(function (page, index) {
       var pageBox = page.getBoundingClientRect(), land = page.classList.contains('land'), mm = pageBox.width / (land ? 297 : 210);
       // The least room above: under the header band, or a worksheet's own small margin.
-      var topMm = page.classList.contains('ws-sheet') ? 6 : 30;
+      var headBand = page.querySelector('.band'), topMm = headBand ? headBand.getBoundingClientRect().height / mm : 4;
       var columns = page.querySelectorAll('.col'), body = Array.prototype.slice.call(page.querySelectorAll('.cols')).pop();
       var bodyBox = body ? body.getBoundingClientRect() : pageBox;
       var components = [];
@@ -61,7 +61,7 @@ export function worksheetMeasurementScript(reportId?: string): string {
       });
       var last = components.reduce(function(max, c) { return Math.max(max, c.y + c.height); }, (bodyBox.top - pageBox.top) / mm);
       var audience = page.classList.contains('key-page') ? 'teacher' : page.classList.contains('cut-page') ? 'cutout' : page.classList.contains('ws-sheet') ? 'worksheet' : 'learner';
-      var label = Array.prototype.map.call(page.querySelectorAll('.wsh'), function(head) { return head.querySelector('.wsh-no').textContent.trim() + ' · ' + head.querySelector('h2').textContent.trim(); }).filter(function(text, at, all) { return all.indexOf(text) === at; }).join(', ');
+      var label = Array.prototype.map.call(page.querySelectorAll('.ws-band'), function(head) { return head.querySelector('.wsh-no').textContent.trim() + ' · ' + head.querySelector('h1').textContent.trim(); }).filter(function(text, at, all) { return all.indexOf(text) === at; }).join(', ');
       return {page: index + 1, audience: audience, label: label ? label.slice(0, 100) : audience === 'teacher' ? 'Teacher key' : audience === 'cutout' ? 'Cards to cut out' : 'Learner worksheet', freeMm: Math.max(0, (bodyBox.bottom - pageBox.top) / mm - last), components: components};
     });
     parent.postMessage({type:'eltsuite-worksheet-measure',id:${JSON.stringify(reportId).replace(/</g, '\\u003c')},pages:measuredPages,fontsReady:!document.fonts || document.fonts.status === 'loaded' && document.fonts.check('400 10pt Fraunces') && document.fonts.check('700 10pt Karla')}, '*');

@@ -5,7 +5,7 @@
    ===================================================================================== */
 .pa-body { flex: 1; min-height: 0; padding: 7mm var(--side) 0; display: flex; flex-direction: column; }
 .pa-activity { font: 400 10.2pt/1.5 Fraunces, serif; }
-.pa-cut-grid { display: grid; grid-template-columns: repeat(var(--pa-cols,2),minmax(0,1fr)); gap: 0; padding: 1pt 0 0 1pt; } /* room for the left and top cut lines */
+.pa-cut-grid { display: grid; grid-template-columns: repeat(var(--pa-cols,2),minmax(0,1fr)); gap: 0; border: dashed #6f6a64; border-width: .9pt 0 0 .9pt; } /* the left and top cut lines; each card draws its right and bottom */
 .pa-cut-grid > .cut-card { min-height: 32mm; box-sizing: border-box; break-inside: avoid; padding: 3mm; }
 .pa-picture { display: block; width: min(100%,40mm); height: 30mm; object-fit: cover; border-radius: 2mm; align-self: center; margin-inline: auto; }
 .pa-board { max-height: 174mm; }
@@ -43,7 +43,8 @@
 .pa-label { font: 700 6.8pt Karla, sans-serif; letter-spacing: .12em; text-transform: uppercase; color: var(--accent-ink); }
 .pa-soft { font: 500 7.4pt Karla, sans-serif; color: var(--muted); }
 .pa-chip { display: inline-grid; place-items: center; min-width: 5mm; height: 5mm; padding: 0 1.4mm; border-radius: 2.5mm; background: var(--accent); color: #fff; font: 800 7pt/1 Karla, sans-serif; }
-.pa-role { display: inline-flex; align-items: center; gap: 1.6mm; padding: .8mm 3mm .8mm 1mm; border-radius: 999px; background: var(--ink); color: #fff; font: 800 7.4pt Karla, sans-serif; letter-spacing: .06em; text-transform: uppercase; }
+.pa-role { display: inline-flex; align-items: center; gap: 1.6mm; padding: .8mm calc(3mm - .06em) .8mm 3mm; border-radius: 999px; background: var(--ink); color: #fff; font: 800 7.4pt Karla, sans-serif; letter-spacing: .06em; text-transform: uppercase; }
+.pa-role:has(> b) { padding-left: 1mm; }
 .pa-role b { display: grid; place-items: center; width: 5mm; height: 5mm; border-radius: 50%; background: var(--accent); font-size: 8pt; letter-spacing: 0; }
 .pa-row { display: flex; gap: 6mm; align-items: flex-start; }
 .pa-grow { flex: 1; min-width: 0; }
@@ -162,19 +163,6 @@ table.pa-fsw tr:nth-child(even) td { background: #faf9f7; }
 .pa-gap td { height: 10mm; }
 .pa-gap td.miss::after { content: ''; display: block; border-bottom: .7pt solid var(--ink); margin-top: 3.6mm; }
 
-/* Screen-only labels around each template in the gallery */
-@media screen {
-  body { background: #e6e4e0; padding: 0 0 60px; font-family: Karla, sans-serif; }
-  .page { margin: 0 auto 26px; box-shadow: 0 8px 26px rgba(0,0,0,.14); }
-  .tpl-cap { width: var(--pw); margin: 34px auto 10px; font: 13px/1.5 Karla, sans-serif; color: #4b4843; }
-  .tpl-cap b { display: block; font: 800 15px Karla, sans-serif; color: #262420; }
-  .tpl-top { width: var(--pw); margin: 30px auto 0; font: 13px/1.55 Karla, sans-serif; color: #4b4843; }
-  .tpl-top h1 { font: 500 26px/1.2 Fraunces, serif; margin: 6px 0 8px; }
-  .tpl-swatches { display: flex; flex-wrap: wrap; gap: 6px; margin: 12px 0 0; }
-  .tpl-swatches button { display: flex; align-items: center; gap: 6px; border: 1px solid rgba(51,48,44,.15); background: #fff; border-radius: 8px; padding: 5px 9px; font: 500 12px Karla, sans-serif; cursor: pointer; }
-  .tpl-swatches i { width: 11px; height: 11px; border-radius: 50%; background: var(--s); }
-  .tpl-swatches button[aria-checked="true"] { border-color: #262420; }
-}
 /* The supplied reference uses div-based tallies; our native worksheet uses a
    semantic table. Keep its header and body in the same column structure. */
 table.pa-tally {display:table;table-layout:fixed;width:100%;}
@@ -375,8 +363,8 @@ table.pa-fsw td {height:var(--pa-row-height,15.5mm);}
 .pa-fold span { position: absolute; right: 0; bottom: -2.2mm; padding-left: 1.6mm; background: #fff; font: 700 6.4pt/1 Karla, sans-serif; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
 
 /* Four-sided tiles: equal squares with a dashed cut line, a word on each edge reading from the outside in. */
-.pa-tiles .pa-cut-grid { grid-template-columns: repeat(var(--pa-cols,3), var(--pa-tile,52mm)); justify-content: center; }
-.pa-cut-grid > .cut-card.pa-tile { position: relative; width: var(--pa-tile,52mm); height: var(--pa-tile,52mm); min-height: 0; padding: 0; border: .9pt dashed #6f6a64; margin: -.45pt 0 0 -.45pt; }
+.pa-tiles .pa-cut-grid { grid-template-columns: repeat(var(--pa-cols,3), var(--pa-tile,52mm)); width: fit-content; margin-inline: auto; }
+.pa-cut-grid > .cut-card.pa-tile { position: relative; width: var(--pa-tile,52mm); height: var(--pa-tile,52mm); min-height: 0; padding: 0; }
 .pa-tile-face { position: absolute; inset: 0; }
 .pa-tile-edge { position: absolute; left: 50%; top: 50%; width: calc(var(--pa-tile,52mm) - 16mm); text-align: center; font: 500 10pt/1.2 Fraunces, serif; color: #262420; overflow-wrap: anywhere; }
 .pa-tile-edge.pa-e0 { transform: translate(-50%, -50%) translateY(calc(var(--pa-tile,52mm) / -2 + 5.4mm)); }
@@ -460,3 +448,11 @@ table.pa-fsw td {height:var(--pa-row-height,15.5mm);}
 .pa-logic :is(th, td) { font-size: clamp(6pt, calc(((50cqw - 3mm) / var(--pa-n, 4) - 4.4mm) / (var(--pa-word, 6) * .64)), 9pt); }
 /* The start square's number stands clear of its dashed line. */
 .pa-board .pa-sq.start > .n { margin-left: 3.4mm; }
+/* Ranking in the lesson: the ideas once, with a box for each one's place, or a diamond beside them to write their letters in. */
+.pa-rank { list-style: none; margin: 0; padding: 0; }
+.pa-rank li { display: flex; align-items: center; gap: 4mm; padding: 1.8mm 0; border-bottom: .5pt solid var(--hair); break-inside: avoid; }
+.pa-rank li > b { flex: none; width: 6mm; font: 800 9pt/1.2 Karla, sans-serif; color: var(--accent-ink); }
+.pa-rank .pa-picture { width: 24mm; height: 16mm; margin: 0 0 1mm; }
+.pa-rank-box { flex: none; width: 8mm; height: 8mm; border: .8pt solid var(--ink); border-radius: 1mm; }
+.pa-rank-diamond { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8mm; align-items: center; }
+.pa-rank-diamond .pa-diamond > div > span { box-sizing: border-box; width: 20mm; height: 13mm; border-color: #a9a49d; border-radius: 1mm; }

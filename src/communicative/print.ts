@@ -10,8 +10,8 @@ import { startFinishLine } from './startFinish';
 
 const esc = (value: unknown) => String(value ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]!);
 // cutout: cards to cut out. letter: whose half it is (A, B). teacher: it prints only with the teacher's notes.
-// copies: how many of this sheet the teacher asked for. Which page a piece prints on is in paperKinds.ts.
-export type ActivityPrintPiece = { html: string; cutout: boolean; label: string; letter?: string; teacher?: boolean; copies?: number };
+// Which page a piece prints on is in paperKinds.ts.
+export type ActivityPrintPiece = { html: string; cutout: boolean; label: string; letter?: string; teacher?: boolean };
 export type ActivityPrintOptions = { cards?: number; seed?: number; renderItem?: (item: ActivityItem) => string; media?: Record<string, { data: string }>; mono?: boolean; landscape?: boolean; words?: (item: ActivityItem, key: string) => string };
 const source = (src: string, o: ActivityPrintOptions) => o.media?.[src]?.data ?? (/^(https?:|data:image\/)/.test(src) ? src : '');
 const picture = (item: ActivityItem, o: ActivityPrintOptions) => {
@@ -58,6 +58,19 @@ function walledMaze(c: ActivityConfig, o: ActivityPrintOptions) {
   return `<div class="pa-maze-walled" style="--maze-cols:${m.cols};--maze-rows:${m.rows}">${squares}</div><p class="pa-soft">${esc(how)}</p>`;
 }
 function chunks<T>(items: T[], size: number): T[][] { return Array.from({ length: Math.ceil(items.length / size) }, (_, n) => items.slice(n * size, (n + 1) * size)); }
+// A winding path that fills its board: as many squares in a row as fill the last row best;
+// that row's squares are wider if they must be. No empty corner is left in the frame.
+function pathLayout(count: number, wide: boolean) {
+  const want = boardLayout(count, 'snake', wide);
+  // The best number of squares in a row: near the usual one, with a last row that is full or nearly so.
+  const cost = (n: number) => { const last = count % n || n; return Math.abs(n - want.cols) + (1 - last / n) * 4; };
+  const cols = [want.cols - 2, want.cols - 1, want.cols, want.cols + 1, want.cols + 2].filter(n => n > 1 && n <= count).sort((a, b) => cost(a) - cost(b))[0] ?? want.cols, rows = Math.ceil(count / cols), last = count - (rows - 1) * cols;
+  const at = (n: number) => {
+    const row = Math.floor(n / cols), size = row === rows - 1 ? last : cols, wide = row === rows - 1 ? cols : last, k = n % cols;
+    return `grid-row:${rows - row};grid-column:${(row % 2 === 0 ? k : size - 1 - k) * wide + 1} / span ${wide}`;
+  };
+  return { cols, rows, tracks: cols * last, at };
+}
 export function printActivity(c: ActivityConfig, o: ActivityPrintOptions = {}): ActivityPrintPiece[] {
   let seed = o.seed ?? 8191;
   const random = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296);
@@ -69,7 +82,8 @@ export function printActivity(c: ActivityConfig, o: ActivityPrintOptions = {}): 
       const style = boardStyleOf(c.settings.boardStyle);
       const { cols, rows, cells } = boardLayout(c.items.length, style, !!o.landscape); // on a landscape page a big board spreads sideways
       const art = boardArt(c.items.length, style);
-      const at = (n: number) => `grid-row:${cells[n].row};grid-column:${cells[n].col}`;
+      const path = style === 'snake' ? pathLayout(c.items.length, !!o.landscape) : null;
+      const at = path?.at ?? ((n: number) => `grid-row:${cells[n].row};grid-column:${cells[n].col}`);
       // A free board (race track, ring of bubbles, squares round the edge): drawn to the same plan as on screen,
       // with the question in the middle.
       const free = FREE_BOARDS.includes(style);
@@ -77,7 +91,7 @@ export function printActivity(c: ActivityConfig, o: ActivityPrintOptions = {}): 
       const pct = (v: number, of: number) => `${((v / of) * 100).toFixed(3)}%`;
       const under = style === 'ring' ? `<svg class="pa-free-under" viewBox="0 0 ${BOARD_W} ${BOARD_H}" preserveAspectRatio="none">${c.items.map((item, n) => `<path d="${ringSector(n, c.items.length)}" class="pa-sector ${esc(item.special || '')}"/>`).join('')}<path class="pa-direction" d="M415 12Q480 -2 550 12m-13-10 13 10-16 5"/></svg>` : style === 'track' ? `<svg class="pa-free-under" viewBox="0 0 ${BOARD_W} ${BOARD_H}" preserveAspectRatio="none"><rect class="pa-lane" x="11" y="51" width="978" height="578" rx="289"/><rect class="pa-infield" x="129" y="169" width="742" height="342" rx="171"/></svg>` : style === 'circles' ? `<svg class="pa-free-under" viewBox="0 0 ${BOARD_W} ${BOARD_H}" preserveAspectRatio="none"><ellipse class="pa-ring" cx="500" cy="340" rx="400" ry="250"/></svg>` : '';
       const freeBoard = `<div class="pa-free pa-free-${style}" style="--pa-board-font:${c.items.length > 30 ? '9' : c.items.length > 16 ? '10.4' : '12'}pt">${under}${style === 'border' ? `<svg class="pa-route-arrows" viewBox="0 0 ${BOARD_W} ${BOARD_H}" preserveAspectRatio="none">${spots.slice(0, -1).map((sp, n) => { const next = spots[n + 1], angle = Math.atan2(next.y - sp.y, next.x - sp.x) * 180 / Math.PI; return `<path d="M-6-4 1 0-6 4M-10 0H1" transform="translate(${(sp.x + next.x) / 2} ${(sp.y + next.y) / 2}) rotate(${angle})"/>`; }).join('')}</svg>` : ''}${c.settings.boardCentre ? `<div class="pa-free-centre ${style === 'circles' ? 'bubble' : ''}">${esc(c.settings.boardCentre)}</div>` : ''}${spots.map((sp, n) => { const item = c.items[n]; return item ? `<div class="pa-sq pa-free-sq ${sp.round ? 'round' : ''} ${item.special ? 'special' : ''} ${esc(item.special || '')}" style="left:${pct(sp.x - sp.w / 2, BOARD_W)};top:${pct(sp.y - sp.h / 2, BOARD_H)};width:${pct(sp.w, BOARD_W)};height:${pct(sp.h, BOARD_H)}${sp.angle ? `;transform:rotate(${sp.angle.toFixed(1)}deg)` : ''}"><div class="pa-up"${(((sp.angle % 360) + 360) % 360) > 95 && (((sp.angle % 360) + 360) % 360) < 265 ? ' style="transform:rotate(180deg)"' : ''}><b class="n">${n + 1}</b><i class="pa-counter-slot"></i>${square(item, o)}</div></div>` : ''; }).join('')}</div>`;
-      const board = free ? freeBoard : `<div class="pa-board pa-board-${style}" style="grid-template-columns:repeat(${cols},minmax(0,1fr));grid-template-rows:repeat(${rows},minmax(0,1fr));--pa-cols-n:${cols};--pa-rows-n:${rows};--pa-board-font:${c.items.length > 36 ? '9.6' : c.items.length > 16 ? '12' : '14'}pt">${style === 'spiral' ? `<div class="pa-board-art">${art}</div>` : ''}${c.items.map((item, n) => `<div class="pa-sq ${item.special ? 'special' : ''} ${esc(item.special || '')}" style="${at(n)}"><b class="n">${n + 1}</b><i class="pa-counter-slot"></i>${square(item, o)}</div>`).join('')}${style === 'ladders' ? `<div class="pa-board-art">${art}</div>` : ''}</div>`;
+      const board = free ? freeBoard : `<div class="pa-board pa-board-${style}" style="grid-template-columns:repeat(${path?.tracks ?? cols},minmax(0,1fr));grid-template-rows:repeat(${path?.rows ?? rows},minmax(0,1fr));--pa-cols-n:${path?.cols ?? cols};--pa-rows-n:${path?.rows ?? rows};--pa-board-font:${c.items.length > 36 ? '9.6' : c.items.length > 16 ? '12' : '14'}pt">${style === 'spiral' ? `<div class="pa-board-art">${art}</div>` : ''}${c.items.map((item, n) => `<div class="pa-sq ${item.special ? 'special' : ''} ${esc(item.special || '')}" style="${at(n)}"><b class="n">${n + 1}</b><i class="pa-counter-slot"></i>${square(item, o)}</div>`).join('')}${style === 'ladders' ? `<div class="pa-board-art">${art}</div>` : ''}</div>`;
       // The board fills a landscape page. How to move, and what to use as a counter, are printed under it, so
       // the rules travel with the paper. No counters to cut out: learners use a coin.
       const mover = boardMoverOf(c.settings.mover);
@@ -127,11 +141,13 @@ export function printActivity(c: ActivityConfig, o: ActivityPrintOptions = {}): 
     case 'survey':
       return c.items.map(item => piece(`<h3>${picture(item, o)}${words(item, o, '', item.title)}</h3><table class="pa-survey"><thead><tr><th>Answer</th>${Array.from({ length: 5 }, () => '<th><span>Name</span><i></i></th>').join('')}</tr></thead><tbody>${(item.options ?? []).map((option, n) => `<tr><th scope="row">${words(item, o, `options.${n}`, option)}</th>${Array.from({ length: 5 }, () => '<td><i class="pa-tick-box"></i></td>').join('')}</tr>`).join('')}</tbody></table>`, 'Survey'));
     case 'ranking': {
-      const template = c.settings.layout === 'diamond' ? `<div class="pa-diamond">${[1, 2, 3, 2, 1].map((length, row) => `<div>${Array.from({ length }, (_, n) => `<span>${[0, 1, 3, 6, 8][row] + n + 1}</span>`).join('')}</div>`).join('')}</div>` : '';
-      return [...(template ? [piece(template + useful(c.settings.useful), 'Diamond 9 template')] : []), ...itemCards(shuffled(c.items, random), 'pa-ranking-card', 8, 1, item => picture(item, o) + text(item, o))];
+      // The ideas once, each with a box for its place. A Diamond 9 stands beside them, to write their letters in.
+      const diamond = c.settings.layout === 'diamond' ? `<div class="pa-diamond">${[1, 2, 3, 2, 1].map(length => `<div>${'<span></span>'.repeat(length)}</div>`).join('')}</div>` : '';
+      const ideas = `<ol class="pa-rank">${shuffled(c.items, random).map((item, n) => `<li>${diamond ? `<b>${String.fromCharCode(65 + n)}</b>` : '<i class="pa-rank-box"></i>'}<span>${picture(item, o)}${text(item, o)}</span></li>`).join('')}</ol>`;
+      return [piece(`${diamond ? `<div class="pa-rank-diamond">${ideas}${diamond}</div>` : ideas}${useful(c.settings.useful)}`, 'Ranking')];
     }
     case 'opinion':
-      return [piece(c.items.map(item => `<div class="pa-opinion"><p>${picture(item, o)}${words(item, o, '', item.title)}</p><div class="pa-opinion-line">${Array.from({ length: 5 }, () => '<i></i>').join('')}</div><div class="pa-opinion-labels"><span>${esc(c.settings.lowLabel || 'Strongly disagree')}</span><span>${esc(c.settings.highLabel || 'Strongly agree')}</span></div><p>Because <span class="pa-answer-line"></span></p></div>`).join(''), 'Opinion line')];
+      return c.items.map(item => piece(`<div class="pa-opinion"><p>${picture(item, o)}${words(item, o, '', item.title)}</p><div class="pa-opinion-line">${Array.from({ length: 5 }, () => '<i></i>').join('')}</div><div class="pa-opinion-labels"><span>${esc(c.settings.lowLabel || 'Strongly disagree')}</span><span>${esc(c.settings.highLabel || 'Strongly agree')}</span></div><p>Because <span class="pa-answer-line"></span></p></div>`, 'Opinion line'));
     case 'guessChart': {
       // The instructions, then the chart: numbered shapes round a starburst with the question in it.
       const spots = chartSpots(c.items.length);
