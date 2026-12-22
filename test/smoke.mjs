@@ -115,6 +115,29 @@ async function slash(p, words) {
   await p.waitForTimeout(800);
 }
 // New charts and maps live in lessons. Open persisted figures to exercise legacy Designer files.
+// Tasks for the task pane journeys: a gap task, plain text, a board game, bingo, a task in versions A and B,
+// and the class in pairs and in threes.
+async function seedPaneTasks(p, demo) {
+  await p.evaluate(({ classId, itemId }) => {
+    const fs = JSON.parse(localStorage.getItem('mockfs')), root = `classes/${classId}/items/${itemId}/tasks/`;
+    for (const k of Object.keys(fs)) if (k.startsWith(root)) delete fs[k];
+    const ids = Object.keys(fs).filter((k) => k.startsWith(`classes/${classId}/learners/`)).map((k) => k.split('/').pop());
+    const cut = (n, word) => Array.from({ length: Math.ceil(ids.length / n) }, (_, i) => ({ id: word[0].toLowerCase() + i, name: `${word} ${i + 1}`, members: ids.slice(i * n, i * n + n) }));
+    fs[`classes/${classId}/groupSets/pairs`] = { name: 'Pairs', groups: cut(2, 'Pair'), createdAt: 1 };
+    fs[`classes/${classId}/groupSets/threes`] = { name: 'Groups of three', groups: cut(3, 'Group'), createdAt: 2 };
+    const para = (text) => ({ type: 'paragraph', content: [{ type: 'text', text }] });
+    const gap = { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'She ' }, { type: 'gap', attrs: { id: 'g1', answers: [] } }, { type: 'text', text: ' to Rome.' }] }] };
+    const game = (id, kind, n) => ({ type: 'doc', content: [{ type: 'communicativeActivity', attrs: { id, kind, instruction: 'Take turns.', settings: {} }, content: Array.from({ length: n }, (_, i) => ({ type: 'pickCard', attrs: { activityItemId: id + i, title: 'Have you ever been to place ' + (i + 1) + '?' }, content: [{ type: 'paragraph' }] })) }] });
+    const task = (id, order, title, content, more = {}) => { fs[root + id] = { kind: 'task', title, instructions: '', content, order, hidden: false, locked: false, ...more }; };
+    task('pane-gap', 0, 'Fill the gap', gap); fs[root + 'pane-gap/private/key'] = { g1: { kind: 'gap', answers: ['has been'] } };
+    task('pane-text', 1, 'Read this', { type: 'doc', content: [para('Only words here.')] });
+    task('pane-board', 2, 'Board game', game('bg', 'board', 12));
+    task('pane-bingo', 3, 'Bingo', game('bi', 'bingo', 18));
+    task('pane-ab', 4, 'Find the differences', { type: 'doc', content: [para('There is a cat.')] }, { variants: ['pane-ab-b'] });
+    task('pane-ab-b', 4.5, 'Find the differences', { type: 'doc', content: [para('There is a dog.')] }, { family: 'pane-ab', variant: 'Version B' });
+    localStorage.setItem('mockfs', JSON.stringify(fs));
+  }, demo);
+}
 async function seedLegacyFigures(design, blank = false) {
   await design.getByRole('button', { name: 'Layers', exact: true }).waitFor();
   await design.evaluate(async blank => {
@@ -806,15 +829,19 @@ const J = {
     await s.p.locator('.task-title.input').first().waitFor();
     const [fileBg] = await page();
     if (fileBg !== classBg) throw Error(`A lesson file's page colour (${fileBg}) differs from a class lesson's (${classBg}).`);
-    const panel = s.p.getByRole('complementary', { name: 'Task settings' });
-    await panel.getByRole('radio', { name: 'Everyone who joins' }).waitFor();
+    // Versions are made from Teach › Make a version… (a small window), in a lesson file too.
+    const teachRow = async (name) => { await s.p.getByRole('menubar', { name: 'Lesson menus' }).getByRole('menuitem', { name: 'Teach', exact: true }).click(); await s.p.getByRole('menu', { name: 'Teach', exact: true }).getByRole('menuitem', { name, exact: true }).click(); };
+    await teachRow('Make a version…');
+    const panel = s.p.getByRole('dialog', { name: 'Versions' });
     await panel.getByRole('button', { name: 'Make version B', exact: true }).click();
     await s.p.getByRole('button', { name: 'Next', exact: true }).click();
     await s.p.getByRole('button', { name: 'Make it', exact: true }).click();
     await s.p.waitForFunction(() => Object.entries(JSON.parse(localStorage.getItem('mockfs'))).some(([k, v]) => k.startsWith('sharedDocs/ab-file/tasks/') && k !== 'sharedDocs/ab-file/tasks/t1' && v.family === 't1' && v.variant === 'Version B'), null, { timeout: 10000 }).catch(() => { throw Error('Version B was not saved in the lesson file.'); });
     await see(s.p, '.task-list .task-row:has-text("Version B")', 'Version B in the task list');
-    await see(s.p, '.aud-version:has-text("Version A")', 'both versions in the task settings');
+    await teachRow('Versions…');
+    await see(s.p, '.aud-version:has-text("Version A")', 'both versions in the Versions window');
     await panel.getByRole('button', { name: 'Version for everyone' }).waitFor();
+    await panel.getByRole('button', { name: 'Done', exact: true }).click();
     // Version B opens in a fresh editor that fades in: check once it has settled.
     await s.p.locator('.frame-veil').waitFor({ state: 'hidden' }).catch(() => {});
     await s.p.waitForFunction(() => [...document.querySelectorAll('.lesson-tools-row .toolbar')].every((el) => { for (let e = el; e; e = e.parentElement) if (getComputedStyle(e).opacity !== '1') return false; return true; }));
@@ -1923,16 +1950,16 @@ const J = {
     const editor=s.p.locator('.frame-inner .ProseMirror').first();
     await editor.click();
     await s.p.waitForFunction(()=>document.querySelector('.frame-inner .ProseMirror')?.getAttribute('spellcheck')==='true');
-    await s.p.getByRole('tab',{name:'Task',exact:true}).click();
-    // The spelling line says what the class does; Change it for this task opens the questions.
-    await s.p.locator('.spell-line:has-text("Your class doesn’t check spelling.")').waitFor();
-    await s.p.getByRole('button',{name:'Change it for this task',exact:true}).click();
+    // The spelling row says what the class does; Its own spelling opens the questions.
+    const pane=s.p.getByRole('complementary',{name:'Task settings',exact:true});
+    await pane.getByRole('button',{name:'Spelling: Spelling isn’t checked',exact:true}).click();
+    await pane.getByRole('option',{name:/^Its own spelling/}).click();
+    await pane.locator('.tp-spell:has-text("Your class doesn’t check spelling.")').waitFor();
     const exception=s.p.getByRole('checkbox',{name:'Override class spelling for question 1'});
     await exception.check();
     await s.p.waitForFunction(({classId,itemId,taskId})=>JSON.stringify(JSON.parse(localStorage.getItem('mockfs'))[`classes/${classId}/items/${itemId}/tasks/${taskId}`]?.content).includes('"spellingOverride":true'),{...s.demo,taskId});
     await s.p.reload();
     await s.p.getByRole('button',{name:/Your experiences/}).click();
-    await s.p.getByRole('tab',{name:'Task',exact:true}).click();
     const savedException=s.p.getByRole('checkbox',{name:'Override class spelling for question 1'});
     if(!await savedException.count())throw Error('Question spelling control disappeared after reload: '+(await s.p.locator('.task-side').innerText()).slice(0,800));
     if(!await savedException.isChecked())throw Error('Question spelling exception was not saved');
@@ -2019,8 +2046,10 @@ const J = {
     await s.p.goto(`${BASE}/class/${s.demo.classId}/lesson/${s.demo.itemId}`);
     await s.p.getByRole('textbox',{name:'Task title',exact:true}).waitFor();
     mkdirSync('outputs/friday',{recursive:true});
+    // A task with something to check, so it has task settings (a task with none has no pane and no handle).
+    const withSettings=async()=>{await s.p.getByRole('button',{name:/Your experiences/}).click();await s.p.getByRole('textbox',{name:'Task title',exact:true}).waitFor();};
     for(const theme of ['light','dark'])for(const width of [1280,1100,900,785,390]){
-      if(width===1280){await s.p.setViewportSize({width,height:900});await s.p.reload();await s.p.getByRole('textbox',{name:'Task title',exact:true}).waitFor();}
+      if(width===1280){await s.p.setViewportSize({width,height:900});await s.p.reload();await s.p.getByRole('textbox',{name:'Task title',exact:true}).waitFor();await withSettings();}
       await s.p.setViewportSize({width,height:900});
       await s.p.evaluate(t=>document.documentElement.dataset.theme=t,theme);
       // The instruction has no bar of its own: the lesson's one row of tools acts on it, and writing it never moves the task down.
@@ -2053,13 +2082,210 @@ const J = {
     return s;
   },
 
+  // The task pane has no tabs: what it holds follows the place (a lesson taught live, homework, the Paper
+  // view) and the task (a question with a correct answer, an activity, versions).
+  'Task pane: its parts follow the lesson and the task': async(b)=>{
+    const s=await session(b);
+    await seedPaneTasks(s.p,s.demo);
+    const pane=s.p.getByRole('complementary',{name:'Task settings',exact:true});
+    const open=async(id)=>{await s.p.goto(`${BASE}/class/${s.demo.classId}/lesson/${s.demo.itemId}?task=${id}`);await s.p.locator('.task-list .task-row').first().waitFor();await s.p.locator('.frame-body .ProseMirror').first().waitFor();};
+    const sections=()=>pane.locator('[data-setting]').evaluateAll(els=>els.map(e=>e.dataset.setting).join(','));
+    // A lesson taught live, Screen view: Teach live, with Interaction then Checking.
+    await open('pane-gap');
+    await pane.locator('.tp-title:has-text("Teach live")').waitFor();
+    if(await sections()!=='check')throw Error('A gap task in a live lesson should show Checking only, not '+await sections());
+    if(await pane.getByRole('tab').count())throw Error('The task pane still has tabs');
+    for(const gone of ['Hide this task','Who sees this','History','On paper','Groupings'])if(await pane.getByText(gone,{exact:true}).count())throw Error(`“${gone}” is still in the task pane`);
+    await open('pane-board');
+    if(await sections()!=='who')throw Error('A board game has nothing to check, so only Interaction: '+await sections());
+    await pane.getByRole('heading',{name:'Interaction',exact:true}).waitFor();
+    // A task with no question that has a correct answer: no pane, and no button to open one.
+    await open('pane-text');
+    if(await pane.count())throw Error('A task with nothing to set still shows the task pane');
+    if(await s.p.getByRole('button',{name:/the task settings$/}).count())throw Error('An empty task pane still has its button');
+    await s.p.getByRole('menubar',{name:'Lesson menus'}).getByRole('menuitem',{name:'View',exact:true}).click();
+    if(!await s.p.getByRole('menu',{name:'View',exact:true}).getByRole('menuitemradio',{name:'Task settings',exact:true}).isDisabled())throw Error('View › Task settings can be chosen with nothing to show');
+    await s.p.keyboard.press('Escape');
+    // What left the pane is in the Teach menu.
+    await s.p.getByRole('menubar',{name:'Lesson menus'}).getByRole('menuitem',{name:'Teach',exact:true}).click();
+    const teach=s.p.getByRole('menu',{name:'Teach',exact:true});
+    for(const row of ['Who sees this…','Make a version…'])await teach.getByRole('menuitem',{name:row,exact:true}).waitFor();
+    await teach.getByRole('menuitem',{name:'Who sees this…',exact:true}).click();
+    const who=s.p.getByRole('dialog',{name:'Who sees this'});
+    await who.getByRole('radio',{name:'Groups',exact:true}).waitFor();
+    await axe(s.p,'Who sees this window',A11Y_FOUND);
+    await who.getByRole('button',{name:'Done',exact:true}).click();
+    // The Paper view: the paper settings sit with the task, and the pane has nothing to add.
+    await open('pane-gap');await pane.waitFor();
+    await s.p.evaluate(()=>(localStorage.setItem('ll.sheetView','1'),window.dispatchEvent(new CustomEvent('elt:lesson-view',{detail:'paper'}))));
+    await pane.waitFor({state:'detached'});
+    await s.p.evaluate(()=>(localStorage.setItem('ll.sheetView',''),window.dispatchEvent(new CustomEvent('elt:lesson-view',{detail:'screen'}))));
+    await pane.waitFor();
+    await axe(s.p,'Task pane: Teach live',A11Y_FOUND);
+    // Homework: no Teach live part, only Checking (a board game there has no pane at all).
+    await s.p.evaluate(({classId,itemId})=>{const fs=JSON.parse(localStorage.getItem('mockfs'));fs[`classes/${classId}/items/${itemId}`].type='homework';localStorage.setItem('mockfs',JSON.stringify(fs));},s.demo);
+    await open('pane-gap');await pane.waitFor();
+    if(await pane.locator('.tp-title').count())throw Error('Homework shows a Teach live part');
+    if(await sections()!=='check')throw Error('Homework should show Checking only, not '+await sections());
+    await open('pane-board');
+    if(await pane.count())throw Error('Homework shows Interaction for a board game');
+    return s;
+  },
+  'Task pane: Interaction, who works together and versions': async(b)=>{
+    const s=await session(b);
+    await seedPaneTasks(s.p,s.demo);
+    const pane=s.p.getByRole('complementary',{name:'Task settings',exact:true});
+    const open=async(id)=>{await s.p.goto(`${BASE}/class/${s.demo.classId}/lesson/${s.demo.itemId}?task=${id}`);await s.p.locator('.task-list .task-row').first().waitFor();await pane.waitFor();};
+    const saved=(id)=>s.p.evaluate(({classId,itemId,id})=>JSON.parse(localStorage.getItem('mockfs'))[`classes/${classId}/items/${itemId}/tasks/${id}`],{...s.demo,id});
+    const until=(id,test,what)=>s.p.waitForFunction(({classId,itemId,id,test})=>new Function('t','return '+test)(JSON.parse(localStorage.getItem('mockfs'))[`classes/${classId}/items/${itemId}/tasks/${id}`]),{...s.demo,id,test},{timeout:10000}).catch(()=>{throw Error(what);});
+    // Bingo is always played one way: its name and a sentence, no picker.
+    await open('pane-bingo');
+    await pane.locator('.tp-main:has-text("On their own")').waitFor();
+    if(await pane.getByRole('button',{name:/^Interaction:/}).count())throw Error('Bingo offers a choice of interaction');
+    // A board game: one list of three ways, the one that makes no sense greyed out with its reason.
+    await open('pane-board');
+    const picker=pane.getByRole('button',{name:/^Interaction:/});
+    if(await picker.getAttribute('aria-haspopup')!=='listbox'||await picker.getAttribute('aria-expanded')!=='false')throw Error('The Interaction picker does not say it opens a list');
+    await picker.focus();await s.p.keyboard.press('Enter');
+    const list=pane.getByRole('listbox',{name:'Interaction',exact:true});await list.waitFor();
+    if(await list.getByRole('option').count()!==3)throw Error('Interaction should offer three ways');
+    const own=list.getByRole('option',{name:/^On their own/});
+    if(await own.getAttribute('aria-disabled')!=='true')throw Error('On their own can be chosen for a board game');
+    await list.getByText('A board game needs other players.',{exact:true}).waitFor();
+    if(await list.getByRole('option',{selected:true}).count()!==1)throw Error('One way should be ticked');
+    await axe(s.p,'Task pane: Interaction list',A11Y_FOUND);
+    // The greyed-out way does nothing; arrows skip it; Escape closes and gives the focus back.
+    await own.click({force:true});await list.waitFor();
+    await s.p.keyboard.press('Escape');await list.waitFor({state:'detached'});
+    if(!await picker.evaluate(el=>el===document.activeElement))throw Error('Escape did not return the focus to the picker');
+    await s.p.keyboard.press('Enter');await list.waitFor();
+    await list.getByRole('option',{name:/^As a class/}).click();
+    await until('pane-board',"t.interaction==='class'",'As a class was not saved');
+    if(await pane.locator('.tp-who').count())throw Error('As a class still shows who works together');
+    await picker.click();await list.getByRole('option',{name:/^In pairs or groups/}).click();
+    await until('pane-board',"t.interaction==='groups'",'In pairs or groups was not saved');
+    // Who works together: the class's groupings, one row a group, first names.
+    await pane.locator('.tp-group').first().waitFor();
+    await until('pane-board',"t.grouping==='pairs'",'The grouping in use was not saved with the task');
+    if(await pane.locator('.tp-group').count()!==3)throw Error('Three pairs should show');
+    const names=await pane.locator('.tp-names').allInnerTexts();
+    if(!names.every(n=>/^\S+ and \S+$/.test(n)))throw Error('Pairs should read like “Ana and Ken”: '+names.join(' | '));
+    await pane.getByRole('button',{name:/^Who works together:/}).click();
+    await pane.getByRole('listbox',{name:'Who works together',exact:true}).getByRole('option',{name:/^Groups of three/}).click();
+    await until('pane-board',"t.grouping==='threes'",'The chosen grouping was not saved');
+    await pane.getByRole('button',{name:'Edit groups',exact:true}).waitFor();
+    if(await pane.locator('.tp-group').count()!==2)throw Error('Two groups of three should show');
+    await pane.getByRole('button',{name:/^Who works together:/}).click();
+    await pane.getByRole('listbox',{name:'Who works together',exact:true}).getByRole('option',{name:/^Pairs/}).click();
+    await pane.getByRole('button',{name:'Edit pairs',exact:true}).waitFor();
+    // Shuffle keeps everyone, in new pairs.
+    const members=()=>s.p.evaluate(({classId})=>JSON.parse(localStorage.getItem('mockfs'))[`classes/${classId}/groupSets/pairs`].groups.map(g=>g.members),s.demo);
+    const before=await members();
+    await pane.getByRole('button',{name:'Shuffle',exact:true}).click();
+    await s.p.waitForFunction(({classId,was})=>JSON.stringify(JSON.parse(localStorage.getItem('mockfs'))[`classes/${classId}/groupSets/pairs`].groups.map(g=>g.members))!==was,{...s.demo,was:JSON.stringify(before)},{timeout:10000}).catch(()=>{throw Error('Shuffle changed nothing');});
+    const after=await members();
+    if(after.flat().sort().join()!==before.flat().sort().join()||after.some(m=>m.length!==2))throw Error('Shuffle lost or doubled a learner');
+    // Edit pairs opens the class's groups window.
+    await pane.getByRole('button',{name:'Edit pairs',exact:true}).click();
+    await s.p.getByRole('dialog').first().waitFor();
+    await s.p.keyboard.press('Escape');
+    // Versions: a second row. Different versions gives partners A and B; a click on a letter swaps them.
+    await open('pane-ab');
+    await pane.getByRole('heading',{name:'Versions',exact:true}).waitFor();
+    await pane.getByRole('button',{name:/^Versions:/}).click();
+    const ways=pane.getByRole('listbox',{name:'Versions',exact:true});
+    for(const way of ['Different versions','The same version','Learners choose','Mixed at random'])await ways.getByRole('option',{name:new RegExp('^'+way)}).waitFor();
+    await ways.getByText('Partners get A and B, so they have to talk to finish.',{exact:true}).waitFor();
+    await ways.getByRole('option',{name:/^Different versions/}).click();
+    await until('pane-ab',"t.dist&&t.dist.mode==='role'&&t.dist.groupSetId==='pairs'&&t.grouping==='pairs'",'Different versions was not saved');
+    if((await saved('pane-ab-b')).grouping!=='pairs')throw Error('Version B does not know who works together');
+    const chips=pane.locator('.tp-group').first().locator('.tp-v');
+    if((await chips.allInnerTexts()).sort().join('')!=='AB')throw Error('Partners should get A and B: '+(await chips.allInnerTexts()).join(''));
+    const first=await chips.first().innerText(),label=await chips.first().getAttribute('aria-label');
+    if(!/^.+: Version [AB]\. Change it$/.test(label||''))throw Error('A letter does not say whose version it is: '+label);
+    await chips.first().click();
+    await s.p.waitForFunction(was=>document.querySelector('.tp-group .tp-v')?.textContent!==was,first,{timeout:10000}).catch(()=>{throw Error('A click on a letter did not change it');});
+    if((await chips.allInnerTexts()).sort().join('')!=='AB')throw Error('After the swap partners should still have A and B');
+    await axe(s.p,'Task pane: versions for pairs',A11Y_FOUND);
+    // The same version: one letter for everyone, changed with a click.
+    await pane.getByRole('button',{name:/^Versions:/}).click();
+    await ways.getByRole('option',{name:/^The same version/}).click();
+    await until('pane-ab',"t.dist&&t.dist.mode==='same'",'The same version was not saved');
+    const everyone=pane.locator('.tp-everyone .tp-v');
+    if(await everyone.innerText()!=='A')throw Error('Everyone should start on version A');
+    await everyone.click();
+    await until('pane-ab',"t.dist&&t.dist.sameId==='pane-ab-b'",'Everyone gets version B was not saved');
+    if(await everyone.innerText()!=='B')throw Error('The letter did not change to B');
+    await pane.getByRole('button',{name:/^Versions:/}).click();
+    await ways.getByRole('option',{name:/^Learners choose/}).click();
+    await until('pane-ab',"t.dist&&t.dist.mode==='choose'",'Learners choose was not saved');
+    // Every way of giving out versions is still in Teach › Versions…
+    await s.p.getByRole('menubar',{name:'Lesson menus'}).getByRole('menuitem',{name:'Teach',exact:true}).click();
+    await s.p.getByRole('menu',{name:'Teach',exact:true}).getByRole('menuitem',{name:'Versions…',exact:true}).click();
+    const win=s.p.getByRole('dialog',{name:'Versions'});
+    await win.locator('.aud-version:has-text("Version B")').waitFor();
+    await axe(s.p,'Versions window',A11Y_FOUND);
+    await win.getByRole('button',{name:'Done',exact:true}).click();
+    return s;
+  },
+  'Task pane: Checking is saved and learners get it': async(b)=>{
+    const s=await session(b);
+    await seedPaneTasks(s.p,s.demo);
+    const pane=s.p.getByRole('complementary',{name:'Task settings',exact:true});
+    const open=async()=>{await s.p.goto(`${BASE}/class/${s.demo.classId}/lesson/${s.demo.itemId}?task=pane-gap`);await s.p.locator('.task-list .task-row').first().waitFor();await pane.waitFor();};
+    const until=(test,what)=>s.p.waitForFunction(({classId,itemId,test})=>new Function('t','return '+test)(JSON.parse(localStorage.getItem('mockfs'))[`classes/${classId}/items/${itemId}/tasks/pane-gap`]),{...s.demo,test},{timeout:10000}).catch(()=>{throw Error(what);});
+    const asLearner=async()=>{
+      await s.p.goto(`${BASE}/dev.html?as=Mia`);
+      await s.p.waitForFunction(async()=>{if(!window.__mockReady)return false;await window.__mockReady;const uid=sessionStorage.getItem('mockuid');return !!uid&&JSON.parse(localStorage.getItem('mockfs')||'{}')['users/'+uid]?.displayName?.startsWith('Mia');},null,{timeout:180000});
+      await s.p.waitForLoadState('networkidle');
+      await s.p.goto(`${BASE}/learn/${s.demo.itemId}?task=pane-gap`);
+      await s.p.getByRole('textbox',{name:'Question 1',exact:true}).waitFor();
+    };
+    const asTeacher=async()=>{
+      await s.p.goto(`${BASE}/dev.html?as=teacher`);
+      await s.p.waitForFunction(async()=>{if(!window.__mockReady)return false;await window.__mockReady;return sessionStorage.getItem('mockuid')==='teacher1';},null,{timeout:180000});
+      await s.p.waitForLoadState('networkidle');
+      await open();
+    };
+    await open();
+    const check=pane.getByRole('button',{name:/^Checking:/});
+    if(await check.getAttribute('aria-label')!=='Checking: Show answers')throw Error('Checking should start on Show answers');
+    await check.click();
+    const list=pane.getByRole('listbox',{name:'Checking',exact:true});
+    for(const o of ['Show answers','Try again','No checking'])await list.getByRole('option',{name:new RegExp('^'+o)}).waitFor();
+    await axe(s.p,'Task pane: Checking list',A11Y_FOUND);
+    // The keyboard: down to Try again, Enter chooses it.
+    await s.p.keyboard.press('ArrowDown');await s.p.keyboard.press('Enter');
+    await until("t.afterCheck==='retry'",'Try again was not saved');
+    const score=pane.getByRole('checkbox',{name:/Show the score/});
+    if(!await score.isChecked())throw Error('Show the score should start on');
+    await score.click();
+    await until('t.showScore===false','Show the score, off, was not saved');
+    await s.p.reload();await pane.waitFor();
+    if(await check.getAttribute('aria-label')!=='Checking: Try again')throw Error('Try again was not kept after a reload');
+    if(await score.isChecked())throw Error('Show the score came back on after a reload');
+    // A learner can check under Try again…
+    await asLearner();
+    await s.p.getByRole('button',{name:'Check answers',exact:true}).waitFor();
+    // …and with No checking there is nothing to check.
+    await asTeacher();
+    await check.click();await list.getByRole('option',{name:/^No checking/}).click();
+    await until("t.afterCheck==='none'",'No checking was not saved');
+    if(await pane.getByRole('checkbox',{name:/Show the score/}).count())throw Error('No checking still offers the score');
+    await asLearner();
+    if(await s.p.getByRole('button',{name:'Check answers',exact:true}).count())throw Error('With No checking a learner can still check');
+    return s;
+  },
+
   'Friday wishes: AI edit review, spelling scope and companion window': async(b)=>{
     const s=await session(b,{owner:true});
     // An offline lesson is for teaching in the room: older lessons are online now (SOW-002), so this one is face-to-face.
     await s.p.evaluate(({classId,itemId})=>{const fs=JSON.parse(localStorage.getItem('mockfs')),root='classes/'+classId+'/items/'+itemId+'/tasks/';fs['classes/'+classId+'/items/'+itemId].mode='f2f';for(const k of Object.keys(fs))if(k.startsWith(root))delete fs[k];fs[root+'friday']={kind:'task',title:'Friday activity',instructions:'',content:{type:'doc',content:[{type:'paragraph',content:[{type:'text',text:'I '},{type:'gap',attrs:{id:'typed',answers:[]}},{type:'text',text:' at home.'}]},{type:'mcq',attrs:{id:'choice',prompt:'Where?',options:['Home','School'],correct:-1}}]},order:0,hidden:false,locked:false};fs[root+'friday/private/key']={typed:{kind:'gap',answers:['work']},choice:{kind:'mcq',correct:0}};localStorage.setItem('mockfs',JSON.stringify(fs));},s.demo);
     await s.p.goto(`${BASE}/class/${s.demo.classId}/lesson/${s.demo.itemId}`);
-    await s.p.getByRole('tab',{name:'Task',exact:true}).click();
-    await s.p.getByRole('button',{name:'Change it for this task',exact:true}).click();
+    // A face-to-face lesson opens in the Paper view, where the pane has nothing to add: spelling is a Screen setting.
+    await s.p.locator('.task-list').first().waitFor().then(()=>s.p.evaluate(()=>(localStorage.setItem('ll.sheetView',''),window.dispatchEvent(new CustomEvent('elt:lesson-view',{detail:'screen'})))));
+    await s.p.getByRole('complementary',{name:'Task settings',exact:true}).getByRole('button',{name:/^Spelling:/}).click();
+    await s.p.getByRole('complementary',{name:'Task settings',exact:true}).getByRole('option',{name:/^Its own spelling/}).click();
     if(await s.p.locator('.question-spelling-toggle').count()!==1)throw Error('Choice question has an irrelevant spelling setting');
     await openPlanning(s.p);
     await aiJob(s.p,'Discuss with Teacher’s Companion').click();

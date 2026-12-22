@@ -1,0 +1,74 @@
+/* The task pane beside a lesson's task (TaskPane.tsx): no tabs, one picker for every choice. Rows are
+   36 px (30 px when small), spacing from 4, 8, 12 and 16 px, and every colour comes from the theme so
+   dark mode follows. */
+.task-pane .tp-title { display: flex; align-items: center; gap: 8px; flex: none; margin: 0; padding: 16px 16px 4px; font: 800 11px/1 var(--sans); letter-spacing: .12em; text-transform: uppercase; color: var(--accent-text); }
+.task-pane .tp-title i { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); }
+.task-pane .lesson-setting { gap: 16px; }
+.task-pane .lesson-setting + .lesson-setting { margin-top: 16px; padding-top: 16px; }
+.task-pane .lesson-setting > h3 { margin-bottom: -4px; font: 700 13px/1.3 var(--sans); color: var(--ink); }
+
+.tp-row { position: relative; display: flex; align-items: flex-start; gap: 12px; }
+.tp-tile { flex: none; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: color-mix(in srgb, var(--accent) 16%, var(--paper)); color: var(--accent-text); }
+.tp-tile-text { font: 800 11px/1 var(--sans); color: color-mix(in srgb, var(--accent-text) 80%, var(--ink)); }
+.tp-main { display: flex; flex: 1; flex-direction: column; gap: 2px; min-width: 0; }
+.tp-pick { all: unset; box-sizing: border-box; align-self: flex-start; display: inline-flex; align-items: center; gap: 8px; max-width: calc(100% + 8px); min-height: 30px; margin-left: -8px; padding: 4px 8px; border-radius: 8px; font: 700 14px/1.3 var(--sans); color: var(--ink); cursor: pointer; }
+.tp-pick:is(:hover, .is-open):not(.is-fixed, :disabled) { background: var(--track); }
+.tp-pick:focus-visible { outline: 2px solid var(--accent-text); outline-offset: 1px; }
+.tp-pick.is-fixed { cursor: default; }
+.tp-pick.is-small { margin: 0 -8px 0 0; font-size: 12.5px; }
+.tp-chev { flex: none; color: var(--muted); }
+.tp-label { display: flex; align-items: center; min-height: 30px; font: 700 14px/1.3 var(--sans); color: var(--ink); }
+.tp-sub { font: 400 12.5px/1.4 var(--sans); color: var(--muted); }
+.tp-switch { cursor: pointer; }
+.tp-switch input.switch { align-self: center; }
+
+/* The list: one for each picker, opening over what is under it, with the suite's soft pop. */
+.tp-menu { position: absolute; left: 0; right: 0; top: 36px; z-index: 20; display: flex; flex-direction: column; gap: 4px; padding: 8px; border: 1px solid var(--hair); border-radius: 12px; background: var(--paper); box-shadow: 0 12px 32px var(--shadow), 0 2px 8px var(--shadow); transform-origin: top left; animation: top-menu-enter 160ms cubic-bezier(.2, .75, .3, 1) both; }
+@media (prefers-reduced-motion: reduce) { .tp-menu { animation: none; } }
+.tp-opt { display: flex; align-items: flex-start; gap: 12px; padding: 8px; border-radius: 8px; cursor: pointer; outline: none; }
+.tp-opt.is-on { background: var(--surface); }
+/* The suite's menu hover: a 12% accent tint with ink text. */
+.tp-opt:is(:hover, :focus-visible):not(.is-off) { background: color-mix(in srgb, var(--accent) 12%, var(--paper)); }
+.tp-opt:focus-visible { box-shadow: inset 2px 0 0 var(--accent); }
+.tp-opt.is-off { opacity: .5; cursor: default; }
+.tp-opt .tp-tile { width: 30px; height: 30px; background: var(--track); color: var(--ink); }
+.tp-opt .tp-tile svg { width: 18px; height: 18px; }
+.tp-opt.is-on .tp-tile { background: color-mix(in srgb, var(--accent) 18%, var(--paper)); color: var(--accent-text); }
+.tp-opt-text { display: flex; flex: 1; flex-direction: column; gap: 2px; min-width: 0; }
+.tp-opt-text b { font: 700 13.5px/1.3 var(--sans); color: var(--ink); }
+.tp-opt-text span { font: 400 12px/1.35 var(--sans); color: var(--muted); }
+.tp-tick { flex: none; margin-left: auto; padding-top: 2px; color: var(--accent-text); }
+
+/* Who works together: the class's grouping, a row for each pair, the versions they get. */
+.tp-who { position: relative; display: flex; flex-direction: column; padding-top: 12px; border-top: 1px solid var(--hair); }
+.tp-who-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 30px; margin-bottom: 4px; }
+.tp-who-head > span:first-child { font: 700 12.5px/1.3 var(--sans); color: var(--ink); }
+.tp-who-head .tp-menu { top: 44px; }
+.tp-groups { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
+.tp-group { display: flex; align-items: center; gap: 12px; min-height: 36px; }
+.tp-faces { display: inline-flex; flex: none; }
+.tp-face { display: inline-flex; border-radius: 50%; box-shadow: 0 0 0 2px var(--bg); }
+.tp-face + .tp-face { margin-left: -8px; }
+.tp-names { flex: 1; min-width: 0; overflow: hidden; font: 500 13.5px/1.3 var(--sans); color: var(--ink); white-space: nowrap; text-overflow: ellipsis; }
+.tp-vs { display: inline-flex; flex: none; gap: 4px; }
+.tp-v { all: unset; box-sizing: border-box; display: grid; place-items: center; width: 24px; height: 24px; border: 1px solid var(--hair-strong); border-radius: 6px; background: var(--paper); font: 800 11px/1 var(--sans); color: var(--ink); cursor: pointer; }
+.tp-v.v1 { border-color: color-mix(in srgb, var(--accent) 45%, var(--paper)); background: color-mix(in srgb, var(--accent) 18%, var(--paper)); color: color-mix(in srgb, var(--accent-text) 80%, var(--ink)); }
+.tp-v.v2 { border-color: var(--hair-strong); background: var(--track); }
+.tp-v.v3 { border-color: var(--ink); background: var(--ink); color: var(--paper); }
+.tp-v:hover { border-color: var(--accent-text); }
+.tp-v:focus-visible { outline: 2px solid var(--accent-text); outline-offset: 1px; }
+.tp-everyone { display: flex; align-items: center; gap: 8px; min-height: 30px; padding-left: 48px; font: 500 13.5px/1.3 var(--sans); color: var(--ink); }
+.tp-note { margin: 4px 0 0; font: 400 12.5px/1.4 var(--sans); color: var(--muted); }
+.tp-foot { margin-top: 12px; }
+.tp-acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.tp-btn { all: unset; box-sizing: border-box; display: inline-flex; align-items: center; height: 30px; padding: 0 12px; border: 1px solid var(--hair-strong); border-radius: 8px; background: var(--paper); font: 600 12.5px/1 var(--sans); color: var(--ink); cursor: pointer; }
+.tp-btn:hover:not(:disabled) { background: var(--surface); }
+.tp-btn:focus-visible { outline: 2px solid var(--accent-text); outline-offset: 1px; }
+.tp-btn:disabled { opacity: .5; cursor: default; }
+.tp-spell { display: flex; flex-direction: column; gap: 4px; margin-top: -8px; padding-left: 48px; }
+.tp-spell .tp-note { margin: 0 0 4px; }
+
+/* Who sees this and Versions, opened from the Teach menu (TaskDialogs.tsx). */
+.task-dialog .aud { display: flex; flex-direction: column; gap: 12px; }
+.task-dialog .aud h2 { margin: 8px 0 0; font: 700 13px/1.3 var(--sans); color: var(--ink); }
+.tp-initials { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; font: 700 10px/1 var(--sans); color: #fff; }

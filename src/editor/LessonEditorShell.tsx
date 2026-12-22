@@ -1,4 +1,4 @@
-import { Children, Fragment, isValidElement, useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { SuiteScriptMark } from '../components/SuiteScriptMark';
 import type { JSONContent } from '@tiptap/react';
 import { TextSelection } from '@tiptap/pm/state';
@@ -37,40 +37,6 @@ export function LessonEditorShell({ context, className = '', panels, outline, se
     {settings}
     {overlays}
   </div></SuiteScriptRepairContext.Provider>;
-}
-
-type SettingProps = { id: string; title: string; children: ReactNode; badge?: ReactNode; open?: string; setOpen?: (id: string) => void };
-export function LessonSetting({ id, title, children }: SettingProps) {
-  return <section className="lesson-setting" data-setting={id}><h3>{title}</h3>{children}</section>;
-}
-const tabs = [{ id: 'task', title: 'Task' }, { id: 'layout', title: 'Layout' }, { id: 'paper', title: 'On paper' }, { id: 'readiness', title: 'Readiness' }] as const;
-const tabOf = (id: string) => id === 'paper' ? 'paper' : id === 'layout' ? 'layout' : id === 'publish' || id === 'readiness' ? 'readiness' : 'task';
-function flatten(nodes: ReactNode): ReactNode[] {
-  return Children.toArray(nodes).flatMap(node => isValidElement<{ children?: ReactNode }>(node) && node.type === Fragment ? flatten(node.props.children) : [node]);
-}
-/** Stable tabs replace folding sections without changing any destination's settings or permissions. */
-export function LessonSettingsTabs({ children }: { children: ReactNode }) {
-  const id = useId();
-  const key = `lesson.settingsTab.${auth.currentUser?.uid ?? 'local'}`;
-  const [selected, setSelected] = useState(() => { try { return localStorage.getItem(key) ?? 'task'; } catch { return 'task'; } });
-  const nodes = flatten(children);
-  const settings = nodes.filter(node => isValidElement<SettingProps>(node) && node.type === LessonSetting);
-  const extra = nodes.filter(node => !isValidElement(node) || node.type !== LessonSetting);
-  const visibleTabs = tabs.filter(tab => settings.some(node => isValidElement<SettingProps>(node) && tabOf(node.props.id) === tab.id));
-  const current = visibleTabs.some(tab => tab.id === selected) ? selected : visibleTabs[0]?.id;
-  useEffect(() => { try { localStorage.setItem(key, selected); } catch { /* optional preference */ } }, [key, selected]);
-  return <div className="lesson-settings">
-    <div className="lesson-settings__tabs" role="tablist" aria-label="Task settings" onKeyDown={event => {
-      if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
-      event.preventDefault();
-      const index = visibleTabs.findIndex(tab => tab.id === current);
-      const next = event.key === 'Home' ? 0 : event.key === 'End' ? visibleTabs.length - 1 : (index + (event.key === 'ArrowRight' ? 1 : -1) + visibleTabs.length) % visibleTabs.length;
-      setSelected(visibleTabs[next].id);
-      (event.currentTarget.children[next] as HTMLButtonElement)?.focus();
-    }}>{visibleTabs.map(tab => <button key={tab.id} type="button" role="tab" id={`${id}-${tab.id}-tab`} aria-controls={`${id}-${tab.id}`} aria-selected={current === tab.id} tabIndex={current === tab.id ? 0 : -1} onClick={() => setSelected(tab.id)}>{tab.title}{settings.filter(node => isValidElement<SettingProps>(node) && tabOf(node.props.id) === tab.id).map((node, i) => <Fragment key={i}>{isValidElement<SettingProps>(node) ? node.props.badge : null}</Fragment>)}</button>)}</div>
-    {visibleTabs.map(tab => <div key={tab.id} role="tabpanel" id={`${id}-${tab.id}`} aria-labelledby={`${id}-${tab.id}-tab`} hidden={current !== tab.id} className="lesson-settings__panel">{settings.filter(node => isValidElement<SettingProps>(node) && tabOf(node.props.id) === tab.id)}</div>)}
-    {!!extra.length && <div className="lesson-settings__actions">{extra}</div>}
-  </div>;
 }
 
 const PAPER_DEFAULT = 52;
