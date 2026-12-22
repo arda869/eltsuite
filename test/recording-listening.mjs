@@ -64,6 +64,9 @@ export async function markers(s, base, axe, out) {
   // Still there when it is opened again.
   const newId = await p.evaluate((m) => Object.entries(JSON.parse(localStorage.getItem('mockfs'))).find(([, v]) => v?.home?.mediaId === m)[0].split('/').pop(), saved.id); assert.notEqual(newId, id);
   await p.goto(`${base}/media/recording/${newId}?as=teacher`); await p.locator('.sx-flag[aria-label="Maya, pause point at 0:07.0"]').waitFor({ timeout: 30000 }); assert.equal(await p.locator('.sx-flag').count(), 2);
+  // Saved over itself with a second pause point, the same sound has both.
+  await flag(p, 'Marker').click(); await card.getByRole('switch', { name: 'Pause point' }).check(); await p.keyboard.press('Escape'); await quiet(p); await save(p); await button(p, 'Save over the old one').click();
+  await p.waitForFunction(({ c, m }) => JSON.parse(localStorage.getItem('mockfs'))[`classes/${c}/media/${m}`]?.pauses?.length === 2, { c: demo.classId, m: saved.id }, { timeout: 60000 });
 }
 
 // ------------------------------------------------------------ the learner’s player
@@ -113,6 +116,11 @@ export async function learnerStops(s, base, axe, out) {
     const { lessonBundle, importBundle } = await import('/src/lib/fullcopy.ts'), { createClass } = await import('/src/lib/classes.ts');
     const to = await createClass('teacher1', { name: 'Copy class', level: 'B1', themeColor: 'flame' });
     await importBundle(to, await lessonBundle(demo.classId, demo.itemId));
+    // The same when it is added to a class from My Files.
+    const { archiveAdd, mediaIn } = await import('/src/lib/archive.ts');
+    const file = { kind: 'audio', name: 'Stop here', folder: '', tags: [], size: 9, home: { classId: demo.classId, mediaId: w1 }, script: [], duration: 6 };
+    const other = await createClass('teacher1', { name: 'Another class', level: 'B1', themeColor: 'flame' }), there = await mediaIn('teacher1', { id: await archiveAdd('teacher1', file), ...file }, other);
+    if (JSON.parse(localStorage.getItem('mockfs'))[`classes/${other}/media/${there}`]?.pauses?.length !== 2) throw Error('added from My Files, it lost its pause points');
     return Object.entries(JSON.parse(localStorage.getItem('mockfs'))).filter(([k]) => k.startsWith(`classes/${to}/media/`) && k.split('/').length === 4).map(([, v]) => ({ title: v.title, pauses: v.pauses }));
   }, { demo, w1, plain });
   assert.deepEqual(copy.find((m) => m.title === 'Stop here').pauses.map((x) => x.t), [1.5, 3]); assert.equal(copy.find((m) => m.title === 'Straight on').pauses, undefined);

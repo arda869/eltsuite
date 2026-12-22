@@ -5478,7 +5478,7 @@ const J = {
     await p.locator('.sx-tools').waitFor({ timeout: 30000 });
     const sound = await zones();
     check(sound, 'Recording editor');
-    if (!/^Recording · .+ · Saved$/.test(sound.app) || sound.icon !== 28 || sound.list.map((t) => t.name).join('|') !== 'Shortcuts|Script|Record|Make with AI|Save|More: save as, save the script, discard') throw Error('Recording editor tools: ' + JSON.stringify(sound.list));
+    if (!/^Recording · .+ · Saved$/.test(sound.app) || sound.icon !== 28 || sound.list.map((t) => t.name).join('|') !== 'Shortcuts|Script|Record|Make with AI|Save|More: download, save as, save the script, discard') throw Error('Recording editor tools: ' + JSON.stringify(sound.list));
     // Record ▾ opens under its button, its chevron turns, and nothing in it is lost.
     const record = p.locator('.sx-tools').getByRole('button', { name: 'Record', exact: true });
     await record.click();
