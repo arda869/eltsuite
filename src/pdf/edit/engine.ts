@@ -1,5 +1,5 @@
 import type { PDFDict, PDFDocument, PDFObject, PDFRawStream, PDFRef } from 'pdf-lib';
-import { at, hexOf, inv, isDict, isName, mul, num, splice, type M6, type Splice } from './content';
+import { at, hexOf, inv, isDict, isName, mul, num, parseContent, splice, type M6, type Splice } from './content';
 import { toLines, toParas, toRuns, type Letter, type Para } from './blocks';
 import { closest, fromFile, fromOurs, shipped, type Shipped } from './fontChoice';
 import type { PdfFont } from './fonts';
@@ -219,7 +219,8 @@ export class PdfEditor {
       const g = m.glyphs[r.s], face = f.faces[k];
       const size = (r.z ?? g.size) * scale, unit = g.st.tfs ? (g.size / Math.abs(g.st.tfs)) : 0;
       const track = (face.pdf ? g.st.tc * Math.abs(unit) : 0) * (size / g.size) + (face.pdf === g.font ? habits.track * size : 0);
-      for (const ch of r.t.normalize('NFC')) {
+      const words = r.t.normalize('NFC');
+      for (const ch of face.pdf ? face.pdf.letters(words) : words) {
         const i = c;
         c += ch.length;
         if (i < e.from || i >= e.to) continue;
@@ -403,6 +404,8 @@ export class PdfEditor {
     for (const [n, list] of byPage) await this.writePage(this.page(n), list);
     await this.writeOurs();
   }
+  // Pictures and drawings taken off a page. They leave the file too, unless something else uses them.
+  private loose = new Set<PDFRef>();
   private async writePage(pg: Page, list: PdfEdit[]) {
     const { lib, doc } = this, m = pg.model, { PDFName: N, PDFDict: D } = lib, page = doc.getPage(pg.n);
     const off = new Set<number>();
@@ -538,6 +541,7 @@ export class PdfEditor {
     for (let s = m.streams.length - 1; s > 0; s--) {
       if (!splices.has(s) && !resOf.has(s)) continue;
       const st = m.streams[s], dict = (st.obj as PDFRawStream).dict.clone(doc.context);
+      if (st.ref) this.loose.add(st.ref);
       dict.delete(N.of('Filter')); dict.delete(N.of('DecodeParms')); dict.delete(N.of('Length')); dict.delete(N.of('PieceInfo'));
       const next = doc.context.flateStream(splice(st.bytes, splices.get(s) ?? []));
       for (const [k, v] of dict.entries()) if (!next.dict.has(k)) next.dict.set(k, v);
@@ -563,6 +567,7 @@ export class PdfEditor {
     const q = m.pictures[e.n];
     if (!q) return;
     const op = m.streams[q.stream].ops[q.op], src = () => new TextDecoder('latin1').decode(m.streams[q.stream].bytes.subarray(op.s, op.e));
+    if (q.ref && (e.del || e.src)) this.loose.add(q.ref);
     if (e.del) return add(q.stream, { s: op.s, e: op.e, text: '' });
     const back = inv(q.ctm);
     if (!back) return;
@@ -627,7 +632,7 @@ export class PdfEditor {
   }
   // The file, without anything no page uses any more (the old pages' instructions among it).
   async save(): Promise<Uint8Array> {
-    sweep(this.lib, this.doc);
+    for (let k = 0; k < 6; k++) { sweep(this.lib, this.doc); if (!prune(this.lib, this.doc, this.loose)) break; }
     return this.doc.save({ addDefaultPage: false, updateFieldAppearances: false, objectsPerTick: Infinity });
   }
 }
@@ -638,6 +643,28 @@ export function current(edits: PdfEdit[], page: number): PdfEdit[] {
   const by = new Map<string, PdfEdit>();
   for (const e of edits) if (e.page === page) { const h = by.get(e.id); if (!h || (e.at ?? 0) >= (h.at ?? 0)) by.set(e.id, e); }
   return [...by.values()];
+}
+// A page's list of pictures goes on naming one after the page stops drawing it. Take those names out.
+function prune(lib: Lib, doc: PDFDocument, loose: Set<PDFRef>): boolean {
+  if (!loose.size) return false;
+  const { PDFName: N, PDFDict: D, PDFRawStream: S, PDFArray: A } = lib, ctx = doc.context, used = new Map<PDFDict, Set<string>>(), anywhere = new Set<string>();
+  const look = (res: unknown, parts: PDFObject[]) => {
+    const xo = res instanceof D ? res.lookup(N.of('XObject')) : undefined;
+    let names = anywhere;
+    if (res instanceof D) { if (!(xo instanceof D)) return; if (!used.has(xo)) used.set(xo, new Set()); names = used.get(xo)!; }
+    for (const p of parts) if (p instanceof S) for (const o of parseContent(lib.decodePDFRawStream(p).decode())) if (o.op === 'Do' && isName(o.args[0])) names.add(o.args[0].n);
+  };
+  for (const page of doc.getPages()) {
+    const c = page.node.lookup(N.of('Contents'));
+    look(page.node.Resources(), c instanceof A ? c.asArray().map((x) => ctx.lookup(x)!) : c ? [c] : []);
+  }
+  for (const [, o] of ctx.enumerateIndirectObjects()) {
+    if (o instanceof S && (o.dict.get(N.of('Subtype')) === N.of('Form') || o.dict.has(N.of('PatternType')))) look(o.dict.lookup(N.of('Resources')), [o]);
+    else if (o instanceof D && o.get(N.of('Subtype')) === N.of('Type3')) { const cp = o.lookup(N.of('CharProcs')); look(o.lookup(N.of('Resources')), cp instanceof D ? cp.values().map((x) => ctx.lookup(x)!) : []); }
+  }
+  let any = false;
+  for (const [xo, names] of used) for (const [k, v] of xo.entries()) if (loose.has(v as PDFRef) && !names.has(k.decodeText()) && !anywhere.has(k.decodeText())) { xo.delete(k); any = true; }
+  return any;
 }
 export function sweep(lib: Lib, doc: PDFDocument) {
   const ctx = doc.context, seen = new Set<PDFRef>(), todo: PDFObject[] = [];

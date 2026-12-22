@@ -87,9 +87,18 @@ test('words shared by several pages change only on the page being edited', async
   assert.match(await textOf(r.saved, 1), /School of English/);
   assert.match(await textOf(r.saved, 2), /Language School/);
 });
+test('changed on every page that shows them, shared words leave the file', async () => {
+  const bytes = await fixture('forms'), ed = await open(bytes), edits = [];
+  for (const n of [0, 1]) for (const b of (await ed.listBlocks(n)).blocks) if (/Language School|starts on the first/.test(b.text)) edits.push((await ed.makeEdit(n, b.id, { runs: [] }, 0)).edit);
+  assert.ok(edits.length >= 2);
+  const saved = await saveWith(bytes, edits), all = await everything(saved);
+  assert.ok((await everything(bytes)).includes('Language School'));
+  assert.ok(!all.includes('Language School') && !all.includes('starts on the first'), 'no old copy is left behind in the page’s lists');
+});
 test('lines before and after a change keep their own letters', async () => {
   const ed = await open(await fixture('coursebook')), l = await ed.listBlocks(0), b = l.blocks.find((x) => x.text.startsWith('Would you like'));
-  const { edit } = await ed.makeEdit(0, b.id, { runs: swap(b.runs, 'two things', 'one thing') }, 0);
+  const { edit, note } = await ed.makeEdit(0, b.id, { runs: swap(b.runs, 'two things', 'one thing') }, 0);
+  assert.equal(note, null, 'joined letters (fi) don’t count as missing');
   const text = edit.runs.map((r) => r.t).join('').slice(edit.from, edit.to);
   assert.ok(text.startsWith('two') || text.startsWith('one') || text.startsWith('this'), `only the end is set again: “${text}”`);
   assert.ok(edit.keep.length, 'the first lines stay');
@@ -157,6 +166,7 @@ test('pictures: moved, made smaller, deleted', async () => {
   assert.deepEqual(moved.m.map(Math.round), [60, 100, 175, 177]);
   const gone = await saveWith(bytes, [{ ...base, del: true }]);
   assert.equal((await (await open(gone)).listBlocks(0)).pictures.length, 0);
-  assert.ok(gone.length < bytes.length * 0.5, 'and its data leaves the file');
+  const images = async (b) => [...(await lib.PDFDocument.load(b)).context.enumerateIndirectObjects()].filter(([, o]) => o instanceof lib.PDFRawStream && o.dict.get(lib.PDFName.of('Subtype')) === lib.PDFName.of('Image')).length;
+  assert.ok((await images(bytes)) > 0); assert.equal(await images(gone), 0, 'and its data leaves the file');
 });
 void assets; void engine;

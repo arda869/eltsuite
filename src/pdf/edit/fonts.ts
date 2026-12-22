@@ -112,6 +112,7 @@ export class PdfFont {
       }
       if (!this.uni.size) this.unreadable = true;
     }
+    for (const [c, u] of this.uni) if (/[\ufb00-\ufb06]/.test(u)) this.uni.set(c, u.normalize('NFKC')); // “ﬁ” is read as f and i
   }
   private readCMap(s: PDFObject) {
     const uni = new Map<number, string>();
@@ -187,8 +188,22 @@ export class PdfFont {
     }
     return this.enc.get(ch) ?? ALIKE[ch]?.map((c) => this.enc!.get(c)).find(Boolean) ?? null;
   }
+  // Words as the font draws them: joined letters (fi, ffl) where it has them and the page uses them,
+  // or where it has no other way to draw them.
+  letters(text: string): string[] {
+    this.encode(' ');
+    this.joined ??= [...this.enc!].filter(([u]) => u.length > 1 && u.length < 4 && /^\p{L}+$/u.test(u)).map(([u]) => u).sort((a, b) => b.length - a.length);
+    const out: string[] = [];
+    for (let i = 0; i < text.length;) {
+      const j = this.joined.find((u) => text.startsWith(u, i)), one = String.fromCodePoint(text.codePointAt(i)!);
+      out.push(j && (this.seen.has(this.enc!.get(j)!.code) || [...j].some((c) => !this.encode(c))) ? j : one);
+      i += out[out.length - 1].length;
+    }
+    return out;
+  }
+  private joined: string[] | null = null;
   missing(text: string): string[] {
-    return [...new Set([...text.normalize('NFC')])].filter((c) => c.trim() && !this.encode(c));
+    return [...new Set(this.letters(text.normalize('NFC')))].filter((c) => c.trim() && !this.encode(c));
   }
   // The same letters for the browser, so typing looks like the page.
   forBrowser(): Uint8Array | null {
