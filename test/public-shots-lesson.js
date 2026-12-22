@@ -40,7 +40,7 @@ export const BOARD = {
   title: 'What do you think?',
   instructions: 'Play in groups. Roll the die and move. Answer the question with a phrase from Task 1.',
   content: { type: 'doc', content: [
-    { type: 'communicativeActivity', attrs: { id: 'opinion-board', kind: 'board', instruction: 'Roll the die and move. Give your opinion and one reason.', settings: { mode: 'groups', boardStyle: 'snake', mover: 'die', colours: 'class', scoring: false, printDie: true } },
+    { type: 'communicativeActivity', attrs: { id: 'opinion-board', kind: 'board', instruction: 'Roll the die and move. Give your opinion and one reason.', settings: { mode: 'groups', boardStyle: 'snake', mover: 'die', colours: 'class', scoring: false } },
       content: QUESTIONS.map((q, i) => ({ type: 'pickCard', attrs: { title: q, activityItemId: 'q' + i }, content: [p(text(q))] })) },
     { type: 'paragraph' },
   ] },

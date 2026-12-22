@@ -7793,6 +7793,56 @@ const J = {
     }
     return s;
   },
+  'Paper view after a long task that goes on over the page: a page break is kept, and a board stands under the end of the task, as in the print': async (b) => {
+    const s = await session(b);
+    const { p } = s, { classId } = s.demo;
+    await p.setViewportSize({ width: 1440, height: 900 });
+    for (const [density, lines] of [['cozy', 60], ['dense', 108]]) {
+      const itemId = 'longtask' + density;
+      const print = await p.evaluate(async ({ classId, itemId, density, lines }) => {
+        const { doc, setDoc } = await import('/test/mock/firestore.ts');
+        const { communicativeFixture } = await import('/test/communicative-fixtures.ts');
+        const { flattenTask } = await import('/src/lib/worksheet.ts');
+        const { worksheetHtml } = await import('/src/lib/worksheetHtml.ts');
+        const line = (text) => ({ type: 'paragraph', content: [{ type: 'text', text }] });
+        const board = communicativeFixture('board'), first = board.content;
+        board.attrs.settings = { ...board.attrs.settings, boardStyle: 'snake' };
+        board.content = Array.from({ length: 12 }, (_, i) => { const it = structuredClone(first[i % first.length]); it.attrs.activityItemId = 'lb' + i; it.attrs.special = i === 0 ? 'start' : i === 11 ? 'finish' : null; it.attrs.title = 'Talk about a friend'; return it; });
+        const tasks = [
+          { id: 'long', title: 'Long', instructions: 'Read the long text.', content: [...Array.from({ length: lines }, (_, i) => line(`Line ${i + 1}. She went home.`)), line('The very last line.')] },
+          density === 'cozy' ? { id: 'next', title: 'Next', instructions: 'Write about it.', print: { breakBefore: 'page' }, content: [line('It was cold.')] } : { id: 'next', title: 'Next', instructions: 'Play the game.', content: [board] },
+        ];
+        await setDoc(doc({}, 'classes', classId, 'items', itemId), { type: 'lesson', title: 'Long and short', order: 501, hidden: false, locked: false, mode: 'f2f', density, createdAt: Date.now() });
+        for (const [n, t] of tasks.entries()) await setDoc(doc({}, 'classes', classId, 'items', itemId, 'tasks', t.id), { order: n + 1, title: t.title, instructions: t.instructions, kind: 'task', hidden: false, locked: false, content: { type: 'doc', content: t.content }, ...(t.print ? { print: t.print } : {}) });
+        return worksheetHtml('Long and short', tasks.map((t) => ({ kind: 'task', task: flattenTask({ ...t, content: { type: 'doc', content: t.content } }) })), { header: true, key: false, paper: 'A4', density, columns: density === 'dense' ? 2 : 1, accent: '#5b8881', className: 'Demo class', level: 'B1', origin: location.origin });
+      }, { classId, itemId, density, lines });
+      const out = await b.newPage({ viewport: { width: 1300, height: 1200 } });
+      await out.setContent(print, { waitUntil: 'domcontentloaded' });
+      await out.waitForFunction(() => window.__laidOut, null, { timeout: 40000 });
+      const paper = await out.evaluate(() => { const on = (words) => [...document.querySelectorAll('.page')].findIndex((x) => x.textContent.includes(words)) + 1; return { end: on('The very last line.'), next: on(document.body.textContent.includes('Play the game.') ? 'Play the game.' : 'Write about it.') }; });
+      await out.close();
+      if (paper.end < 2) throw Error(`The long ${density} task should go on over the page: ` + JSON.stringify(paper));
+      await p.goto(`${BASE}/class/${classId}/lesson/${itemId}`);
+      await p.locator('.task-row').first().waitFor();
+      await p.evaluate(() => (localStorage.setItem('ll.sheetView', '1'), window.dispatchEvent(new CustomEvent('elt:lesson-view', { detail: 'paper' }))));
+      const measure = () => p.evaluate(() => {
+        // The end of the long task is drawn by its own block, or by a copy of it in a later column.
+        const task = document.querySelector('.sh-block[data-b="long"]'), next = document.querySelector('.sh-block[data-b="next"]');
+        const sheets = [...document.querySelectorAll('.sh-sheet')].map((x) => x.getBoundingClientRect()), pageOf = (y) => sheets.findIndex((x) => y >= x.top - 1 && y < x.bottom + 1) + 1;
+        const last = (root) => [...(root?.querySelectorAll('p') ?? [])].find((x) => x.textContent.includes('The very last line.'))?.getBoundingClientRect();
+        const ghosts = [...document.querySelectorAll('.sh-ghost')], end = last(ghosts.length ? ghosts.at(-1).shadowRoot : task.querySelector(':scope > .sh-hit > div').shadowRoot), top = next.getBoundingClientRect().top;
+        return { end: pageOf(end.top), next: pageOf(top + 4), under: top - end.bottom };
+      });
+      await p.waitForFunction(() => document.querySelectorAll('.sh-block').length === 2 && document.querySelectorAll('.sh-sheet').length > 1, null, { timeout: 20000 });
+      let saw = await measure();
+      for (let i = 0; i < 20 && (saw.end !== paper.end || saw.next !== paper.next); i++) (await p.waitForTimeout(250), saw = await measure());
+      if (saw.end !== paper.end || saw.next !== paper.next) throw Error(`The Paper view puts the task after a long one on another page than the print (${density}): ` + JSON.stringify({ paper, saw }));
+      if (density === 'cozy' && await p.locator('.sh-break[title^="Nothing comes before it"]').count()) throw Error('A page break after a task that goes on over the page is not one with nothing before it.');
+      if (saw.end === saw.next && saw.under < 0) throw Error('The board is drawn over the end of the long task: ' + JSON.stringify(saw));
+      if (density === 'dense' && saw.end !== saw.next) throw Error('This check needs the board on the page where the long task ends: ' + JSON.stringify(saw));
+    }
+    return s;
+  },
   'Where an activity prints: the teacher moves it to a worksheet and back, in the task’s paper settings or with a right-click in the Paper view': async (b) => {
     const s = await session(b);
     const { p } = s, { classId } = s.demo;
@@ -7807,7 +7857,7 @@ const J = {
     await sheets(3);
     const task = (words) => p.locator('.sh-hit').filter({ hasText: words }).first();
     await p.locator('.task-row').filter({ hasText: 'Weekend talk' }).first().click();
-    const place = p.locator('.sh-pb-place');
+    const place = p.locator('.sh-right .sh-pb-place');
     await place.getByRole('button', { name: 'Move back to the lesson', exact: true }).click();
     await until('lesson');
     // One step back with Undo, and again.
@@ -7824,7 +7874,7 @@ const J = {
     await sheets(3);
     // What is cut out has no choice, and says why.
     await p.locator('.task-row').filter({ hasText: 'The late train' }).first().click();
-    await p.getByText('This one is cut out, so it prints on its own worksheet.').waitFor();
+    await place.getByText('This one is cut out, so it prints on its own worksheet.').waitFor();
     if (await place.getByRole('button').count()) throw Error('Strips to cut out should not offer to print in the lesson');
     // A task with no activity says nothing about it.
     await p.locator('.task-row').filter({ hasText: 'What did they do?' }).first().click();

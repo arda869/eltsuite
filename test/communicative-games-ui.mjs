@@ -224,7 +224,7 @@ try {
   const html = await t.evaluate(async ({ nodes, titles }) => {
     const { flattenTask } = await import('/src/lib/worksheet.ts'), { worksheetHtml } = await import('/src/lib/worksheetHtml.ts');
     const items = Object.entries(nodes).map(([kind, node]) => ({ kind: 'task', task: flattenTask({ title: titles[kind], instructions: node.attrs.instruction, print: kind === 'counters' ? { place: 'sheet' } : null, content: { type: 'doc', content: [node] } }) }));
-    return worksheetHtml('Classroom games', items, { header: true, key: true, paper: 'A4', columns: 1, accent: '#5b8881', className: 'Demo class', level: 'B1' });
+    return worksheetHtml('Classroom games', items, { header: true, key: true, notes: true, paper: 'A4', columns: 1, accent: '#5b8881', className: 'Demo class', level: 'B1' });
   }, { nodes: NODES, titles: TITLES });
   const out = await ctx.newPage();
   await out.setContent(html, { waitUntil: 'domcontentloaded' }); await out.waitForFunction(() => window.__laidOut, null, { timeout: 30000 });
