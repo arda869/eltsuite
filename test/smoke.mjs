@@ -7412,7 +7412,7 @@ const J = {
     await s.p.goto(`${BASE}/library`);
     await see(s.p, 'text=Level 1 lessons', 'the library folder');
     await s.p.click('button:has-text("+ New")');
-    await s.p.click('[role=menuitem]:has-text("Exam")');
+    await s.p.click('[role=menuitem]:has-text("Self-practice")');
     const t = await toItsOwnTab(s, /\/doc\//);
     await t.locator('.task-insert summary[aria-label="Add a task at the end"]').waitFor();
     await t.locator('.task-insert summary[aria-label="Add a task at the end"]').click();
@@ -7426,7 +7426,7 @@ const J = {
     if (await t.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1)) throw Error('The standalone lesson overflows a phone screen');
     await t.screenshot({ path: 'outputs/standalone-lesson-phone.png' });
     await t.close();
-    await see(s.p, '.ma-card', 'the exam in the library');
+    await see(s.p, '.ma-card', 'the self-practice in the library');
     await axe(s.p, 'Organisation library', A11Y_FOUND);
     await s.p.click('.ma-card', { button: 'right' });
     await s.p.getByRole('menuitem', { name: 'Copy to a class…' }).click();
@@ -7434,7 +7434,7 @@ const J = {
     const addWin = s.p.getByRole('dialog', { name: /to a class/ });
     await addWin.getByRole('radio', { name: /Demo/ }).click();
     const [c] = await Promise.all([s.ctx.waitForEvent('page', { timeout: 15000 }), addWin.getByRole('button', { name: /^Add to Demo/ }).click()]);
-    await see(c, 'text=Exam', 'the exam in the class');
+    await see(c, 'text=Self-practice', 'the self-practice in the class');
     return s;
   },
   'Super admins: one made by another opens Super Admin': async (b) => {
@@ -8730,7 +8730,7 @@ const J = {
     if (await lessonTypeNow(p) !== 'Online lesson') throw Error('The lesson should start as an online lesson.');
     await menuPick(p, 'View', 'Paper view');
     await p.locator('.sh-sheet').first().waitFor();
-    await see(p, 'text=Online lesson', 'the lesson is still online');
+    if (await lessonTypeNow(p) !== 'Online lesson') throw Error('Looking at the paper changed the lesson type.');
     if (await mode() !== was) throw Error('Looking at a lesson on paper changed the lesson: ' + await mode());
     await p.keyboard.press('Control+Alt+KeyP');
     await p.waitForFunction(() => !document.querySelector('.sh-sheet'), null, { timeout: 6000 });
