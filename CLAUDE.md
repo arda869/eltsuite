@@ -300,6 +300,16 @@ The mix is kept up to date in a worker (`src/lib/liveMix.ts`, `src/media/useLive
 changes is added up again, and it matches `mixdown` in `mix.ts`. The count of three, the microphone check and the
 script to read are shared parts (`src/media/TakeCheck.tsx`), as is the effects list (`EffectMenu.tsx`).
 
+## Listening tools for recordings
+
+`src/lib/listening.ts` (markers, gaps to repeat, shorter pauses, the slower copy), `loudness.ts`, `stretch.ts`
+and `soundFiles.ts` do the work in the browser; `src/media/ListeningTools.tsx` is the panel, the marker card and
+Download. Markers stay in the project. Pause points also go on the sound's record (`pauses`, fifty at most) and
+travel with every copy. Only the player in a task stops at them (`pauses` on `MediaPlayer`,
+`src/media/PausePoints.tsx`); the page a printed QR code opens plays straight through. A line a learner writes
+there is in the task's `responses` as `pause_{media}_{point}`, never marked. Music that dips under speech is
+`speechDips` and `dipGains` in `src/lib/mix.ts`, for recordings and videos.
+
 ## Record together
 
 `src/pages/StudioSession.tsx`, `src/lib/studio.ts`: a WebRTC call (microphone and camera) between the

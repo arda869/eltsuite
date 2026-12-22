@@ -107,8 +107,8 @@ export function ListeningTools({ p, heard, rate, levels, onMarker, onOpenMarker,
         <span className="hint">{spoken ? 'A silence after each line, so learners can say it again.' : 'Add a script first, so we know where each line ends.'}</span>
       </Part>
       <Part title="Shorten pauses">
+        <span className="daw-lab" id="lt-keep">Longest pause to keep</span>
         <span className="daw-row">
-          <span className="daw-lab" id="lt-keep">Longest pause to keep</span>
           <input type="range" min={0.3} max={1} step={0.1} value={keep} aria-labelledby="lt-keep" aria-valuetext={`${keep.toFixed(1)} seconds`} onChange={(e) => setKeep(Math.round(Number(e.target.value) * 10) / 10)} />
           <b className="daw-val">{keep.toFixed(1)} s</b>
         </span>
@@ -192,8 +192,10 @@ export function MarkerCard({ marker: m, at, full, onChange, onDelete, onClose }:
     card.current?.querySelector('input')?.focus();
     const away = (e: MouseEvent) => { const el = e.target as HTMLElement; if (!card.current?.contains(el) && !el.closest('.sx-flag, .sel-list')) latest.current(); };
     document.addEventListener('mousedown', away);
-    window.addEventListener('resize', put);
-    return () => { document.removeEventListener('mousedown', away); window.removeEventListener('resize', put); };
+    let later = 0;
+    const moved = () => { put(); window.clearTimeout(later); later = window.setTimeout(put, 120); }; // the flags settle after the window
+    window.addEventListener('resize', moved);
+    return () => { document.removeEventListener('mousedown', away); window.removeEventListener('resize', moved); window.clearTimeout(later); };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   return createPortal(
     <div ref={card} className="sx-card" style={place} role="dialog" aria-label={`${m.pause ? 'Pause point' : 'Marker'} at ${short(m.t)}`} data-own-keys="" onKeyDown={(e) => { if (e.key === 'Escape' && !e.defaultPrevented) e.preventDefault(), e.stopPropagation(), onClose(); }}>
@@ -322,14 +324,14 @@ export function BeforeAfter({ off, load, ctx, rate, onStart, ready }: { /** What
 
 // How far music goes down, drawn along the clip.
 export function DipLine({ dips, width, pps, at, share }: { dips: [number, number][]; width: number; pps: number; at: number; share: number }) {
-  const x = (t: number) => Math.max(0, Math.min(width, (t - at) * pps)).toFixed(1), end = at + width / pps;
+  const x = (t: number) => ((t - at) * pps).toFixed(1), end = at + width / pps;
   const seen = dips.filter(([a, b]) => b + 0.8 > at && a - 0.3 < end);
   if (!seen.length) return null;
   const low = 14 + share * 60;
   return (
     <>
       <svg className="sx-dip" width={width} height="100%" viewBox={`0 0 ${width} 100`} preserveAspectRatio="none" aria-hidden="true">
-        <path d={`M0 14 ${seen.map(([a, b]) => `L${x(a - 0.3)} 14 L${x(a)} ${low} L${x(b)} ${low} L${x(b + 0.8)} 14`).join(' ')} L${width} 14`} />
+        <path d={`M${Math.min(0, (seen[0][0] - 0.3 - at) * pps).toFixed(1)} 14 ${seen.map(([a, b]) => `L${x(a - 0.3)} 14 L${x(a)} ${low} L${x(b)} ${low} L${x(b + 0.8)} 14`).join(' ')} L${Math.max(width, (seen[seen.length - 1][1] + 0.8 - at) * pps).toFixed(1)} 14`} />
       </svg>
       {width > 170 && <span className="sx-dip-l">quieter under speech</span>}
     </>

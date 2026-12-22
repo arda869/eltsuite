@@ -1982,7 +1982,8 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
                     </span>}
                 </span>
               </div>,
-            <div className="sx-row sx-script" key={'s-' + tr.id}>
+            // Music has no script, so it has no lane for one unless lines are there already.
+            (!tr.music || pv.lines.some((l) => lineTrack(l) === tr.id)) && <div className="sx-row sx-script" key={'s-' + tr.id}>
               <span className="sx-head-cell">
                 <b className="sx-tname">Script</b>
                 <button type="button" className="sx-add" onClick={() => addLine(tr.id)} data-tip="Add a line at the playhead (T)">
@@ -2343,7 +2344,7 @@ function ClipView({ c, dips, db = 0, name, track, onKeys, kind, row = 0, src, so
       <canvas ref={cv} className="sx-clip-wave" style={{ left: from, width: Math.max(0, to - from) }} />
       {w > 30 && (
         <span className="sx-clip-name">
-          {c.src === 'silence' ? `${c.caption || 'Silence'} ${clipLen(c).toFixed(1)} s` : label}
+          {c.src === 'silence' ? (c.caption && w < 84 ? c.caption : `${c.caption || 'Silence'} ${clipLen(c).toFixed(1)} s`) : label}
           {c.fx && <em>{VOICE_FX.find((f) => f.k === c.fx)?.label}</em>}
           {c.gain !== 1 && <em>{Math.round(c.gain * 100)}%</em>}
         </span>

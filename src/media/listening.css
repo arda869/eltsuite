@@ -4,7 +4,8 @@
 .lt-part h5 { margin: 0; font: 700 13px var(--sans); color: var(--studio-ink); }
 .lt-row { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .lt-row > .hint { flex: 1; min-width: 0; }
-.lt-row .nsel { flex: 1; min-width: 0; }
+.lt-row .sel { flex: 1; min-width: 0; height: 30px; min-height: 30px; }
+.sx .sx-insp > * { flex-shrink: 0; }
 .lt-fit { align-self: flex-start; display: inline-flex; align-items: center; gap: 6px; }
 .sx-insp .small-seg button { min-width: 44px; }
 .lt-points { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 4px; }
@@ -51,3 +52,4 @@
 .sx-dip { position: absolute; left: 0; top: 0; height: 100%; pointer-events: none; }
 .sx-dip path { fill: none; stroke: #ffd9a8; stroke-width: 1.5; vector-effect: non-scaling-stroke; }
 .sx-dip-l { position: absolute; right: 8px; bottom: 3px; font: 600 10.5px var(--sans); color: #ffe3c2; pointer-events: none; }
+.sx-card .sel { height: 36px; background: var(--studio-field); color: #ece7e1; border-color: var(--studio-edge); }
