@@ -1,3 +1,4 @@
+import { useReturnFocus } from './returnFocus';
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { archiveAdd, mediaIn, resourceFolderForClass, saveLink, youTubeId, type ArchiveItem, type ScriptLine } from '../lib/archive';
@@ -21,6 +22,7 @@ const MAX_MIN = 20;
 
 export function MediaDialog({ classId, tab: start = 'record', onPick, onClose, folder = '', noArchive, file: dropped, onPictures }: { classId: string; tab?: MediaTab; onPick: (p: Picked) => void; onClose: () => void; folder?: string; noArchive?: boolean; file?: File; onPictures?: (files: File[]) => void }) {
   const { user } = useAuth();
+  useReturnFocus();
   const [tab, setTab] = useState<MediaTab>(start);
   const [videoFile, setVideoFile] = useState<File | null>(null);
   const [source, setSource] = useState<SoundSource | null>(null);

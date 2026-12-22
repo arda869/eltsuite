@@ -21,6 +21,7 @@ import { lessonStar } from '../lib/starKey';
 import { useSharedWithMe, type Share } from '../lib/sharing';
 import { fmtTime } from '../lib/sound';
 import { NewMedia, type NewKind } from '../media/NewMedia';
+import { backToNew } from '../media/returnFocus';
 import { RecordingArt, SongArt, SpeechArt, TogetherArt, VideoArt } from '../media/startCards';
 import { SHOWS, fileMedia, keepShow, lineOf, projectLength, projectLine, projectWords, showNow, useClassScripts, useVideoProjects, type Show } from '../media/mediaList';
 import { removeProject, saveProject, type SavedProject } from '../video/library';
@@ -290,7 +291,7 @@ export function AppFiles({ app }: { app: AppKey }) {
       </div>
     );
   const buttons = news.map((n, i) => (
-    <button key={n.label} type="button" className={'btn ' + (i < news.length - 1 ? 'ghost' : 'primary')} disabled={!!busy} aria-haspopup={n.menu ? 'menu' : undefined} onClick={(e) => n.run(e.currentTarget)}>
+    <button key={n.label} type="button" ref={app === 'media' ? backToNew : undefined} className={'btn ' + (i < news.length - 1 ? 'ghost' : 'primary')} disabled={!!busy} aria-haspopup={n.menu ? 'menu' : undefined} onClick={(e) => n.run(e.currentTarget)}>
       {/^New/.test(n.label) ? '+ ' : ''}{n.label}
     </button>
   ));

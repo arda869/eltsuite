@@ -13,6 +13,7 @@ import {resourcesLayout,fieldCut} from './resources-layout.mjs';
 import { editRefused, editTogether, editWords } from './pdf-edit-journey.mjs';
 import {chooseSelect} from './select.mjs';
 import {neverLost,controlsInReach,replacing} from './recording-editor.mjs';
+import { keyboardOnly, quickEdits, takes } from './recording-everyday.mjs';
 import {oneList,waysIn,oldAddresses,inLessons} from './media-editor.mjs';
 import {saving,features,finishing,again,onlySound} from './video-mode.mjs';
 import {tuesdayForms,tuesdayLinks} from './tuesday.mjs';
@@ -2145,6 +2146,9 @@ const J = {
   'Tuesday wishlist: Cut in ordinary fields preserves text':async b=>{const s=await session(b,{owner:true});await fieldCut(s,BASE,axe,A11Y_FOUND);return s;},
   'Recording editor: unsaved work is asked about, kept as a draft and offered again':async b=>{const s=await session(b);await neverLost(s,BASE,axe,A11Y_FOUND);return s;},
   'Recording editor: Delete, volume, lines, script, dragging, menus and Ctrl S':async b=>{const s=await session(b);await controlsInReach(s,BASE,axe,A11Y_FOUND);return s;},
+  'Recording editor: the whole of an edit from the keyboard':async b=>{const s=await session(b);await keyboardOnly(s,BASE,axe,A11Y_FOUND);return s;},
+  'Recording editor: Shift Delete, zoom that keeps its place, and effects to search':async b=>{const s=await session(b);await quickEdits(s,BASE,axe,A11Y_FOUND);return s;},
+  'Recording editor: reading from a script on any take, the count-in and the microphone':async b=>{const s=await session(b);await takes(s,BASE,axe,A11Y_FOUND);return s;},
   'Recording editor: replacing a recording that lessons use':async b=>{const s=await session(b);await replacing(s,BASE,axe,A11Y_FOUND);return s;},
   'Media Editor: one list of recordings and videos, with a filter, search, stars, rename and delete':async b=>{const s=await session(b);await oneList(s,BASE,axe,A11Y_FOUND);return s;},
   'Media Editor, video: Save, Save as a new video, leaving asks, and Discard changes':async b=>{const s=await session(b);await saving(s,BASE);return s;},

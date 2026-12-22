@@ -1,4 +1,4 @@
-import type { CSSProperties, MouseEvent, PointerEvent, ReactNode, WheelEvent } from 'react';
+import type { CSSProperties, KeyboardEvent, MouseEvent, PointerEvent, ReactNode, WheelEvent } from 'react';
 
 // What the Recording editor and video mode share under the bar: the transport, the ruler, the playhead, the
 // track names at the left of each track, and the look of a clip. Each editor keeps its own work; these only draw.
@@ -34,13 +34,15 @@ export type TransportProps = {
   record: { on: boolean; busy?: boolean; label: string; tip: string; note?: string; onClick: () => void };
   loop: { on: boolean; label: string; onClick: () => void };
   meter: number;
+  // The microphone while a track waits to be recorded: its name and its own level, in place of the level of the sound.
+  mic?: ReactNode;
   split: { disabled?: boolean; onClick: () => void };
   undo: { disabled: boolean; onClick: () => void };
   redo: { disabled: boolean; onClick: () => void };
   zoom: { label: string; canOut: boolean; onOut: () => void; onAll: () => void; onIn: () => void; /** The selected stretch, or the picked clip, fills the view (Z). */ fit: { off: boolean; tip?: string; onClick: () => void } };
 };
 
-export function Transport({ head, total, playing, stopWord = 'Stop', nudgeKeys = true, disabled, onStart, onNudge, onPlay, record, loop, meter, split, undo, redo, zoom }: TransportProps) {
+export function Transport({ head, total, playing, stopWord = 'Stop', nudgeKeys = true, disabled, onStart, onNudge, onPlay, record, loop, meter, mic, split, undo, redo, zoom }: TransportProps) {
   return (
     <div className="daw-transport">
       <span className="daw-btns">
@@ -72,9 +74,9 @@ export function Transport({ head, total, playing, stopWord = 'Stop', nudgeKeys =
         <span>/ {clock(total)}</span>
         {record.note && <em className="rec">● {record.note}</em>}
       </span>
-      <span className="daw-meter" aria-hidden="true" title="Level">
+      {mic ?? <span className="daw-meter" aria-hidden="true" title="Level">
         <span style={{ width: `${Math.min(100, meter * 100)}%` }} className={meter > 0.97 ? 'hot' : ''} />
-      </span>
+      </span>}
       <span style={{ flex: 1 }} />
       <span className="daw-btns">
         <button type="button" className="daw-b" disabled={split.disabled} onClick={split.onClick} aria-label="Split" data-tip="Split at the playhead (Ctrl B)">
@@ -143,9 +145,14 @@ export function TrackHead({ name, onPick, onRename, onMenu, mute, solo, eye, gai
   children?: ReactNode;
 }) {
   const act = (e: MouseEvent, f: () => void) => (e.stopPropagation(), f());
+  // Enter goes on to the track’s first clip.
+  const toFirst = (e: KeyboardEvent) => {
+    const clip = e.key === 'Enter' && e.currentTarget.closest('.sx-row')?.querySelector<HTMLElement>('.sx-clip');
+    if (clip) e.preventDefault(), clip.focus();
+  };
   return (
     <span className="sx-head-cell" onClick={onPick}>
-      <b className="sx-tname" onDoubleClick={(e) => act(e, onRename)} onContextMenu={onMenu && ((e) => (e.preventDefault(), e.stopPropagation(), onMenu(e)))} data-tip={tip}>{name}</b>
+      <button type="button" className="sx-tname" onFocus={(e) => e.currentTarget.matches(':focus-visible') && onPick()} onKeyDown={toFirst} onDoubleClick={(e) => act(e, onRename)} onContextMenu={onMenu && ((e) => (e.preventDefault(), e.stopPropagation(), onMenu(e)))} data-tip={tip}>{name}</button>
       <span className="sx-tbtns">
         {eye && (
           <button type="button" className={'sx-ms' + (eye.on ? ' on' : '')} onClick={(e) => act(e, eye.onClick)} aria-label={'Hide ' + name} aria-pressed={eye.on} data-tip={eye.on ? 'Show this track' : 'Hide this track'}>
@@ -176,8 +183,9 @@ export function ClipBox({ kind, state = '', style, onDown, onMenu, button, child
   style: CSSProperties;
   onDown: (m: 'move' | 'l' | 'r') => (e: PointerEvent) => void;
   onMenu?: (e: MouseEvent) => void;
-  // Video mode's clips can be reached with Tab, so they are buttons with a name.
-  button?: { label: string; onClick: () => void; picked: boolean };
+  // Clips can be reached with Tab, so they are buttons with a name. thing: which clip it is, for the keyboard;
+  // onKeys: the keyboard has come to it.
+  button: { label: string; onClick?: () => void; picked: boolean; thing?: { id: string; track: number; at: number }; onKeys?: () => void };
   children: ReactNode;
 }) {
   const same = {
@@ -193,7 +201,7 @@ export function ClipBox({ kind, state = '', style, onDown, onMenu, button, child
       <span className="sx-edge r" onPointerDown={onDown('r')} />
     </>
   );
-  return button ? <button type="button" {...same} aria-label={button.label} aria-pressed={button.picked} onClick={button.onClick}>{inside}</button> : <span {...same}>{inside}</span>;
+  return <button type="button" {...same} data-thing={button.thing?.id} data-order={button.thing?.track} data-at={button.thing?.at} aria-label={button.label} aria-pressed={button.picked} onClick={button.onClick} onFocus={(e) => e.currentTarget.matches(':focus-visible') && button.onKeys?.()}>{inside}</button>;
 }
 
 // Ctrl and the wheel zoom the timeline around the pointer.

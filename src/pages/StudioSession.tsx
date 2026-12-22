@@ -1,3 +1,4 @@
+import { CountIn } from '../media/TakeCheck';
 import '../media/session-window.css';
 import { copyText } from '../lib/copyText';
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
@@ -333,7 +334,7 @@ export function StudioSession() {
         ) : <span className={'rt-recbtn ghost' + (recording ? ' on' : '')} aria-hidden="true"><span className={recording ? 'rt-stop' : 'rt-dot'} /></span>}
         <span className="daw-lcd rt-lcd" aria-label="Time recorded"><b>{count > 0 ? `−0:0${count}` : lcd(elapsed)}</b><span>/ {mmss(limitMs)}</span></span>
         <span className="rt-say">
-          {count > 0 ? <b>Starting in {count}…</b> : recording ? <b>{mmss(left)} left · round {round}</b> : s.state === 'stopped' ? <b>Round {round} is done</b> : <b>{host ? 'Press record when everyone is here' : 'The host starts the recording'}</b>}
+          {count > 0 ? <CountIn words="Starting in" left={count} /> : recording ? <b>{mmss(left)} left · round {round}</b> : s.state === 'stopped' ? <b>Round {round} is done</b> : <b>{host ? 'Press record when everyone is here' : 'The host starts the recording'}</b>}
           <span>{status || (recording ? 'Each voice is recording on its own device, at full quality.' : s.state === 'stopped' ? 'Open the tracks to edit them. Everyone in the session can.' : `Everyone starts together after a three-second count. Up to ${limitMin} minutes.`)}</span>
         </span>
         <span className="rt-meter" title="Your microphone"><UiIcon name="mic" size={15} /><span className="daw-meter"><i style={{ width: `${Math.min(100, myLevel * 160)}%` }} /></span></span>
