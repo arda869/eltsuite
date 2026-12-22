@@ -4,7 +4,6 @@ import type { JSONContent } from '@tiptap/react';
 import { useSyncExternalStore } from 'react';
 import { registerElement } from './elementKinds';
 import { RichAttrField } from './RichAttrField';
-import { ElementPanel, PField, PHint } from './ElementPanel';
 
 // Sub-tasks inside a task: a, b, c. Each has its own instruction line and its own content. On screen,
 // learners see sub-task a first and open the next one with a small button; on paper they are all there,
@@ -34,12 +33,6 @@ function SubTaskView({ node, updateAttributes, editor, getPos, selected }: NodeV
         </b>
         <RichAttrField attrs={node.attrs} field="instr" update={updateAttributes} className="st-instr-input" label={`Instruction for sub-task ${letter}`} name={`sub-task ${letter} instruction`} placeholder="The instruction for this part" />
       </div>
-      {!!node.attrs.paperInstr && (
-        <div className="st-paper-row" contentEditable={false}>
-          <span className="st-paper-k">On paper</span>
-          <span className="st-paper-text">{node.attrs.paperInstr}</span>
-        </div>
-      )}
       <NodeViewContent className="st-ed-body" />
     </NodeViewWrapper>
   );
@@ -55,6 +48,7 @@ export const SubTask = Node.create({
   addAttributes: () => ({
     id: { default: '' },
     instr: { default: '' },
+    // Older files only: one instruction serves screen and paper now. It prints when there is no other.
     paperInstr: { default: '' },
   }),
   parseHTML: () => [{ tag: 'section[data-subtask]' }],
@@ -109,18 +103,4 @@ export function NextSub({ subs, i }: { subs: JSONContent[]; i: number }) {
   );
 }
 
-// An instruction for paper: “Circle the right word” where the screen says “Tap the right word”.
-registerElement('subTask', {
-  name: 'Sub-task',
-  within: true,
-  Panel: ({ node, update }) => (
-    <ElementPanel
-      paper={
-        <>
-          <PField label="Instruction on paper" aria="Instruction on paper for this sub-task" value={(node.attrs.paperInstr as string) ?? ''} placeholder="For example: Circle the right word." set={(v) => update({ paperInstr: v })} />
-          <PHint>Leave it empty to print the same instruction as on screen.</PHint>
-        </>
-      }
-    />
-  ),
-});
+registerElement('subTask', { name: 'Sub-task', within: true });

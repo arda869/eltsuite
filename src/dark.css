@@ -359,7 +359,6 @@
 :root[data-theme='dark'] .dc-say:hover { background: var(--selected); }
 :root[data-theme='dark'] .tbox.s-info .reveal-body { background: var(--paper); }
 :root[data-theme='dark'] .ink-bar { background: var(--paper); }
-:root[data-theme='dark'] .task-row:not(.on):hover { background: var(--selected); }
 :root[data-theme='dark'] .pic-bw-wait { background: var(--paper); }
 :root[data-theme='dark'] .wv.loading { background: var(--paper); }
 :root[data-theme='dark'] .we-cut { background: var(--surface); }

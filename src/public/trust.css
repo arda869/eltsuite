@@ -8,9 +8,9 @@
 
 .tr-body { display: grid; grid-template-columns: 216px minmax(0, 720px); gap: 64px; max-width: 1104px; margin: 0 auto; padding: 48px 24px 80px; box-sizing: border-box; }
 .tr-nav { position: sticky; top: 96px; align-self: start; display: flex; flex-direction: column; }
-.tr-nav a { padding: 9px 0 9px 12px; border-left: 2px solid var(--tr-hair); font: 600 15px/1.35 Karla, Arial, sans-serif; color: var(--tr-soft); text-decoration: none; }
-.tr-nav a:hover { color: var(--tr-ink); border-left-color: #c9c6c1; }
-.tr-nav a[aria-current='page'] { color: var(--tr-ink); font-weight: 800; border-left-color: var(--tr-dot); }
+.tr-nav a { padding: 9px 12px; border-radius: 8px; font: 600 15px/1.35 Karla, Arial, sans-serif; color: var(--tr-soft); text-decoration: none; }
+.tr-nav a:hover { color: var(--tr-ink); background: var(--menu-hover, #f4f4f3); }
+.tr-nav a[aria-current='page'] { color: var(--tr-ink); font-weight: 800; background: #f8e9e0; }
 
 .tr-article { min-width: 0; font: 400 17px/1.65 Fraunces, Georgia, serif; color: var(--tr-soft); }
 .tr-article a { color: var(--tr-ink); text-decoration: underline; text-decoration-color: #c9c6c1; text-underline-offset: 3px; }

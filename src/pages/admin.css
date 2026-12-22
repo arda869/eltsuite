@@ -34,7 +34,7 @@
 .hq-nav-h { display: block; padding: 16px 10px 5px; font: 600 12px var(--sans); color: var(--muted); }
 .hq-nav-i { position: relative; display: flex; align-items: center; gap: 10px; min-height: 36px; padding: 6px 10px; border-radius: 10px; color: var(--ink); font-size: 14px; text-decoration: none; }
 .hq-nav-i:hover { color: var(--ink); background: color-mix(in srgb, var(--accent) 6%, transparent); }
-.hq-nav-i.on { background: color-mix(in srgb, var(--accent) 12%, transparent); font-weight: 600; box-shadow: inset 3px 0 0 var(--accent); }
+.hq-nav-i.on { background: var(--row-on); font-weight: 600; }
 .hq-nav-i .ui-icon { flex: none; color: var(--muted); }
 .hq-nav-i.on .ui-icon { color: var(--accent-text); }
 .hq-nav-l { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

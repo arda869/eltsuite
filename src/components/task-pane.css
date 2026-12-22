@@ -27,9 +27,8 @@
 @media (prefers-reduced-motion: reduce) { .tp-menu { animation: none; } }
 .tp-opt { display: flex; align-items: flex-start; gap: 12px; padding: 8px; border-radius: 8px; cursor: pointer; outline: none; }
 .tp-opt.is-on { background: var(--surface); }
-/* The suite's menu hover: a 12% accent tint with ink text. */
-.tp-opt:is(:hover, :focus-visible):not(.is-off) { background: color-mix(in srgb, var(--accent) 12%, var(--paper)); }
-.tp-opt:focus-visible { box-shadow: inset 2px 0 0 var(--accent); }
+/* The suite's one menu highlight. */
+.tp-opt:is(:hover, :focus-visible):not(.is-off) { background: var(--menu-hover); }
 .tp-opt.is-off { opacity: .5; cursor: default; }
 .tp-opt .tp-tile { width: 30px; height: 30px; background: var(--track); color: var(--ink); }
 .tp-opt .tp-tile svg { width: 18px; height: 18px; }

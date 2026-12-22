@@ -1,11 +1,10 @@
 /* One edit window for every element in a task (src/editor/ElementBar.tsx): 340 px, a header with the
-   element's name and “Only you see this”, its main choices in a row of 30 px buttons, then its settings.
+   element's name, its main choices in a row of 30 px buttons, then its settings.
    It scrolls inside itself when the screen is short. A small point turns to the element it edits. */
 .el-win { position: fixed; z-index: 61; box-sizing: border-box; width: 340px; max-width: calc(100vw - 16px); display: flex; flex-direction: column; border: 1px solid var(--hair-strong); border-radius: 12px; background: var(--paper); box-shadow: 0 12px 32px -8px rgba(30, 26, 20, .22), 0 2px 6px rgba(30, 26, 20, .08); font: 400 13px var(--sans); color: var(--ink); text-align: left; white-space: normal; }
 .el-win-head { --el-head: color-mix(in srgb, var(--accent) 6%, var(--paper)); flex: none; display: flex; align-items: center; gap: 4px; height: 44px; box-sizing: border-box; padding: 0 6px 0 12px; border-bottom: 1px solid var(--hair); border-radius: 11px 11px 0 0; background: var(--el-head); }
 .el-win.is-inline .el-win-head { padding-left: 6px; }
 .el-win .el-name { flex: none; padding: 0 4px; font: 700 13.5px var(--sans); color: var(--ink); }
-.el-win .el-only { flex: 1 1 auto; min-width: 0; padding-right: 4px; text-align: right; font: 500 12px var(--sans); color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .el-win .ne-btn { height: 30px; min-width: 30px; padding: 0 8px; display: inline-flex; align-items: center; justify-content: center; gap: 4px; flex: none; border-radius: 6px; font: 600 12px var(--sans); color: var(--muted); }
 .el-win .ne-btn:hover:not(:disabled) { background: var(--surface); color: var(--ink); }
 .el-win .ne-btn.on { background: var(--tint, var(--surface)); color: var(--accent-text, var(--ink)); }
@@ -24,7 +23,7 @@
 .el-bseg .ne-btn { font-weight: 500; }
 .el-bseg .ne-btn.on { background: var(--paper); color: var(--ink); font-weight: 700; box-shadow: 0 1px 2px rgba(51, 48, 44, .14); }
 .el-win .sel.el-bsel { flex: none; height: 30px; min-height: 30px; padding: 0 8px; border-radius: 6px; font-size: 12px; }
-.el-more { font-size: 16px !important; letter-spacing: .04em; }
+.el-more { margin-left: auto; font-size: 16px !important; letter-spacing: .04em; }
 .el-win .el-toggle.on { background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent-text, var(--accent)); }
 /* A block's six dots: a small rail in the margin, outside the lifted ring. */
 .el-rail { position: fixed; z-index: 60; width: 16px; display: grid; place-items: center; border-radius: 8px; background: var(--accent); color: #fff; box-shadow: 0 2px 6px rgba(30, 26, 20, .18); }
@@ -96,15 +95,19 @@
   top: -1px; border-radius: 7px; outline: none !important; background-color: var(--paper);
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 34%, #e7dfd6), 0 8px 16px -10px rgba(51, 48, 44, .4), 0 2px 4px -2px rgba(51, 48, 44, .14);
 }
-/* Grey dots on hover say a block can be picked up; they sit where its rail will be. */
-.ProseMirror.has-el-bar > .react-renderer::before {
-  content: ''; position: absolute; left: -30px; top: 50%; width: 8px; height: 14px; margin-top: -7px; pointer-events: none;
-  background-image: radial-gradient(circle, currentColor 1.25px, transparent 1.6px); background-size: 4px 4.67px; background-position: 0 0;
-  color: var(--soft, #a9a49d); opacity: 0; transition: opacity var(--hover-fade, .12s);
-}
-.ProseMirror.has-el-bar > .react-renderer:hover:not(.el-lift)::before { opacity: 1; }
 @media (prefers-reduced-motion: reduce) { .ProseMirror.has-el-bar .el-lift { transition: none; } }
-/* A multiple choice listed under its sentence is lifted the same way, with its ring 12 px out. */
-.ProseMirror.has-el-bar .ProseMirror-selectednode > .choice-node:not(.d-dropdown) .choice-chip.is-editing { position: relative; outline: none; }
+/* Lifted, an element has the one ring and no outline of its own inside it. */
+.doc .ProseMirror.has-el-bar .ProseMirror-selectednode :is(.gap-chip, .drop-chip, .choice-chip) { outline: none; }
+.ProseMirror.has-el-bar .choice-node:not(.d-dropdown) .choice-chip.is-editing { position: relative; }
 /* Lifted, a multiple choice keeps the look learners see: no shading or underline of its own. */
 .ProseMirror.has-el-bar .el-lift .choice-node.is-selected .choice-chip { background: none; box-shadow: none; }
+/* A gap or a choice is taller than its line, so its ring goes round the gap or the options themselves,
+   beside the question number, not through them. */
+.ProseMirror.has-el-bar .el-lift-inline:is(.node-gap, .node-dropgap, .node-choice) { top: 0; background: none; box-shadow: none; }
+.ProseMirror.has-el-bar .el-lift-inline .choice-node.is-selected .choice-chip,
+.ProseMirror.has-el-bar .el-lift-inline.node-choice .choice-node .choice-chip,
+.ProseMirror.has-el-bar .el-lift-inline.node-gap .gap-node .gap-chip,
+.ProseMirror.has-el-bar .el-lift-inline.node-dropgap .drop-chip {
+  border-radius: 7px; background: var(--paper);
+  box-shadow: 0 0 0 1px var(--paper), 0 0 0 2px color-mix(in srgb, var(--accent) 38%, #e7dfd6), 0 10px 16px -8px rgba(51, 48, 44, .34);
+}

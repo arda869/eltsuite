@@ -57,5 +57,5 @@ export default defineConfig({
   // Freeze dependency optimisation before browser navigation. Late discoveries otherwise reload
   // lazy routes during the suite-wide audit, aborting their module requests.
   optimizeDeps: { noDiscovery: true, include: ['@tiptap/core','@tiptap/extension-document','@tiptap/extension-list-item','@tiptap/extension-ordered-list','@tiptap/pm/model','@tiptap/pm/state','@tiptap/pm/view','y-protocols/awareness','react-dom/client','react-dom/server','react/jsx-runtime','react/jsx-dev-runtime',...Object.keys(JSON.parse(fs.readFileSync(path.join(root,'package.json'),'utf8')).dependencies).filter(name=>!['firebase','@tiptap/pm','y-protocols'].includes(name)&&!name.startsWith('dictionary-'))] },
-  server: { hmr: false, port: 5184, strictPort: true, fs: { allow: [root] } },
+  server: { hmr: false, port: 5184, strictPort: true, fs: { allow: [root] }, watch: { ignored: [path.join(root, '.claude/**')] } }, // other checkouts of the project aren't watched
 });

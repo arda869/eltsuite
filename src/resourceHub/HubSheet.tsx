@@ -11,14 +11,16 @@ import './hubSheet.css';
 // the same print engine as the lesson editor's Paper view, under the collection's own header.
 
 const paperContent = (node: JSONContent): JSONContent => ({ ...node,
-  ...(node.type === 'subTask' ? { attrs: { ...node.attrs, instr: node.attrs?.paperInstr?.trim() || node.attrs?.instr || '' } } : {}),
+  ...(node.type === 'subTask' ? { attrs: { ...node.attrs, instr: node.attrs?.instr?.trim() || node.attrs?.paperInstr || '' } } : {}),
   ...(node.content ? { content: node.content.map(paperContent) } : {}),
 });
 
 export function HubSheet({ title, level, lessonStyle, sections, collection, focus, zoom }: { title: string; level?: string; lessonStyle?: LessonStyle; sections: HubEditorSection[]; collection?: HubCollection; focus?: string; zoom: Zoom }) {
   const tasks = useMemo<SheetTask[]>(() => sections.filter(s => s.audience === 'learner').map(s => {
-    const instructions = s.printInstructions?.trim() || s.instructions;
-    const instrDoc = s.printInstructions?.trim() || s.printInstrDoc ? s.printInstrDoc ?? null : s.instrDoc ?? null;
+    // One instruction serves screen and paper; older sections may have words for paper only.
+    const older = !s.instructions.trim() && !s.instrDoc;
+    const instructions = older ? s.printInstructions?.trim() ?? '' : s.instructions;
+    const instrDoc = (older ? s.printInstrDoc : s.instrDoc) ?? null;
     return { id: s.id, kind: 'task', title: s.versionLabel ? `${s.title} · ${s.versionLabel}` : s.title, instructions, instrDoc, content: paperContent(s.content) };
   }), [sections]);
   const sheet = useSheet(title, tasks, {

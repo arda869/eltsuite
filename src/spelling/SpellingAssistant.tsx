@@ -5,6 +5,7 @@ import {useAuth} from '../lib/auth';
 import {db} from '../lib/firebase';
 import {checkWords} from './dictionary';
 import {resolveSpelling,typoCorrection,words,VARIANTS,type Spelling} from './model';
+import {setSpellingFinder,type SpellingOffer} from './offer';
 import './spelling.css';
 type Field=HTMLInputElement|HTMLTextAreaElement|HTMLElement;
 type Issue={word:string;start:number;end:number;suggestions:string[]};
@@ -19,7 +20,6 @@ function replace(el:Field,start:number,end:number,value:string){el.focus();if(pl
 function fieldFrom(target:EventTarget|null):Field|null{if(!(target instanceof HTMLElement)||target.closest('[data-spelling-ui]'))return null;if(target instanceof HTMLInputElement)return ['text','search'].includes(target.type)&&!target.readOnly&&!target.disabled?target:null;if(target instanceof HTMLTextAreaElement)return !target.readOnly&&!target.disabled?target:null;const el=target.closest<HTMLElement>('[contenteditable="true"]');return el&&!target.closest('[contenteditable="false"]')?el:null;}
 export function SpellingAssistant(){
  const {user,profile}=useAuth();const location=useLocation();const classId=/^\/class\/([^/]+)/.exec(location.pathname)?.[1]||(profile?.role==='learner'?profile.classId:'');const [classSettings,setClassSettings]=useState<Spelling>({});const [account,setAccount]=useState<Spelling>({}),[active,setActive]=useState<Field|null>(null),[issues,setIssues]=useState<Issue[]>([]),[open,setOpen]=useState(false),[notice,setNotice]=useState(''),[variant,setVariant]=useState<Spelling['variant']>('en-GB');
- const [menu,setMenu]=useState<{x:number;y:number;el:Field;issue:Issue}|null>(null);
  const prefs=useRef(account),target=useRef<Field|null>(null),snapshot=useRef(''),generation=useRef(0),timer=useRef(0),ignore=useRef(new Set<string>()),last=useRef<{el:Field;before:string;after:string;start:number;original:string;replacement:string}|null>(null);
  useEffect(()=>{ignore.current.clear();if(!user){setAccount({});return;}return onSnapshot(doc(db,'users',user.uid),s=>setAccount(s.get('spelling')??{}));},[user?.uid]);prefs.current=account;
  useEffect(()=>{setClassSettings({});if(!user||!classId)return;return onSnapshot(doc(db,'classes',classId),s=>setClassSettings(s.get('spelling')??{}),()=>setClassSettings({}));},[user?.uid,classId]);
@@ -29,7 +29,7 @@ export function SpellingAssistant(){
   function clear(){generation.current++;setIssues([]);setOpen(false);setActive(null);target.current=null;}
   async function review(el:Field){const ticket=++generation.current;const allowed=permitted(el);el.setAttribute('spellcheck',String(allowed));el.setAttribute('autocorrect','off');if(!el.isConnected||!allowed){clear();return;}const config=settings(el);el.lang=config.variant;setVariant(config.variant);setActive(el);target.current=el;const text=textOf(el);snapshot.current=text;try{const candidates=words(text.slice(0,12000)).slice(0,1000).filter(w=>w.word.length>=2&&!ignore.current.has(w.word.toLowerCase()));const wrong=new Map((await checkWords(config.variant,[...new Set(candidates.map(w=>w.word))])).map(x=>[x.word,x.suggestions]));if(ticket!==generation.current||target.current!==el)return;const bad:Issue[]=[];for(const w of candidates){const suggestions=wrong.get(w.word);if(!suggestions)continue;bad.push({...w,suggestions});if(bad.length===12)break;}setIssues(bad);setNotice('');}catch{if(ticket===generation.current)setNotice('Spelling suggestions are temporarily unavailable. Your writing is saved as usual.');}}
   const schedule=(el:Field)=>{clearTimeout(timer.current);const allowed=permitted(el);el.setAttribute('spellcheck',String(allowed));el.setAttribute('autocorrect','off');el.lang=settings(el).variant;if(!allowed){clear();return;}timer.current=window.setTimeout(()=>void review(el),500);};
-  const focus=(ev:FocusEvent)=>{const el=fieldFrom(ev.target);if(el){setOpen(false);schedule(el);}else if(!(ev.target instanceof HTMLElement&&ev.target.closest('[data-spelling-ui]')))clear();};
+  const focus=(ev:FocusEvent)=>{const el=fieldFrom(ev.target);if(el){setOpen(false);schedule(el);}else if(!(ev.target instanceof HTMLElement&&ev.target.closest('[data-spelling-ui],.ctx-menu')))clear();};
   const input=(ev:Event)=>{const el=fieldFrom(ev.target);if(el){if(last.current&&textOf(el)!==last.current.after)last.current=null;schedule(el);}};
   const key=(ev:KeyboardEvent)=>{const el=fieldFrom(ev.target);if(!el||ev.isComposing)return;const config=settings(el);if(!permitted(el))return;
    const previous=last.current;
@@ -42,17 +42,16 @@ export function SpellingAssistant(){
  // Spelling errors are underlined in red. Inputs and textareas use the browser's own red underline
  // (spellcheck is on for them); rich text uses a highlight, so nothing is added to the document.
  useEffect(()=>{const reg=(globalThis as {CSS?:{highlights?:Map<string,unknown>}}).CSS?.highlights;const H=(globalThis as {Highlight?:new(...r:Range[])=>unknown}).Highlight;if(!reg||!H)return;if(!active||plain(active)||!issues.length){reg.delete('elt-spelling');return;}const ranges=issues.map(i=>rangeAt(active as HTMLElement,i.start,i.end)).filter((r):r is Range=>!!r);reg.set('elt-spelling',new H(...ranges));return()=>{reg.delete('elt-spelling');};},[active,issues]);
- // Right-click a word to see suggestions, like a word processor.
+ // Right-click a word: its suggestions are the first rows of the menu that opens (see offer.tsx).
  useEffect(()=>{
   const offsetAt=(el:Field,ev:MouseEvent)=>{if(plain(el))return el.selectionStart;const d=document as Document&{caretRangeFromPoint?:(x:number,y:number)=>Range|null;caretPositionFromPoint?:(x:number,y:number)=>{offsetNode:Node;offset:number}|null};const pos=d.caretPositionFromPoint?.(ev.clientX,ev.clientY);const node=pos?.offsetNode??d.caretRangeFromPoint?.(ev.clientX,ev.clientY)?.startContainer,offset=pos?.offset??d.caretRangeFromPoint?.(ev.clientX,ev.clientY)?.startOffset??0;const row=layout(el as HTMLElement).rows.find(x=>x.node===node);return row?row.start+offset:null;};
-  const context=(ev:MouseEvent)=>{const el=fieldFrom(ev.target);if(!el||el.getAttribute('spellcheck')!=='true')return;const at=offsetAt(el,ev);if(at===null)return;const text=textOf(el);const found=words(text).find(w=>at>=w.start&&at<=w.end);if(!found||ignore.current.has(found.word.toLowerCase()))return;const known=issues.find(i=>i.start===found.start&&i.end===found.end&&target.current===el);if(!known)return;ev.preventDefault();snapshot.current=text;setActive(el);setMenu({x:ev.clientX,y:ev.clientY,el,issue:known});};
-  const close=(ev:Event)=>{if(!(ev.target instanceof HTMLElement&&ev.target.closest('.spelling-menu')))setMenu(null);};
-  const esc=(ev:KeyboardEvent)=>{if(ev.key==='Escape')setMenu(null);};
-  document.addEventListener('contextmenu',context);document.addEventListener('mousedown',close);document.addEventListener('keydown',esc);window.addEventListener('scroll',close,true);
-  return()=>{document.removeEventListener('contextmenu',context);document.removeEventListener('mousedown',close);document.removeEventListener('keydown',esc);window.removeEventListener('scroll',close,true);};
- },[issues]);
+  setSpellingFinder((ev:MouseEvent):SpellingOffer|null=>{const el=fieldFrom(ev.target);if(!el||el.getAttribute('spellcheck')!=='true')return null;const at=offsetAt(el,ev);if(at===null)return null;const text=textOf(el);const found=words(text).find(w=>at>=w.start&&at<=w.end);if(!found||ignore.current.has(found.word.toLowerCase()))return null;const issue=issues.find(i=>i.start===found.start&&i.end===found.end&&i.word===found.word&&target.current===el);if(!issue)return null;
+   return {word:issue.word,suggestions:issue.suggestions,english:VARIANTS[variant??'en-GB'],range:plain(el)?null:rangeAt(el,issue.start,issue.end),
+    replace:word=>{if(textOf(el)===text&&replace(el,issue.start,issue.end,word))setIssues(rows=>rows.filter(r=>r.start!==issue.start));},
+    ignore:()=>{ignore.current.add(issue.word.toLowerCase());setIssues(rows=>rows.filter(r=>r.word.toLowerCase()!==issue.word.toLowerCase()));}};});
+  return()=>setSpellingFinder(null);
+ },[issues,variant]);
  const apply=(issue:Issue,word:string)=>{if(!active||textOf(active)!==snapshot.current){setNotice('The text changed. Return to the field to refresh suggestions.');return;}if(replace(active,issue.start,issue.end,word)){setIssues([]);setOpen(false);}};
- const pick=(word:string)=>{if(!menu)return;const {el,issue}=menu;setMenu(null);if(textOf(el)!==snapshot.current)return;if(replace(el,issue.start,issue.end,word)){setIssues(rows=>rows.filter(r=>r.start!==issue.start));}};
  void apply;void open;void setOpen;
- return <>{menu&&<div className="spelling-menu" data-spelling-ui="true" role="menu" aria-label={`Spelling suggestions for ${menu.issue.word}`} style={{left:Math.min(menu.x,window.innerWidth-230),top:Math.min(menu.y,window.innerHeight-260)}} onMouseDown={e=>e.preventDefault()}>{menu.issue.suggestions.length?menu.issue.suggestions.slice(0,6).map(word=><button type="button" role="menuitem" key={word} className="spelling-menu-word" onClick={()=>pick(word)}>{word}</button>):<span className="spelling-menu-none">No suggestions</span>}<hr/><button type="button" role="menuitem" onClick={()=>{ignore.current.add(menu.issue.word.toLowerCase());setIssues(rows=>rows.filter(r=>r.word.toLowerCase()!==menu.issue.word.toLowerCase()));setMenu(null);}}>Ignore “{menu.issue.word}”</button><small>{VARIANTS[variant??'en-GB']}</small></div>}{notice&&active&&<p className="spelling-toast" data-spelling-ui="true" role="status">{notice}</p>}</>;
+ return <>{notice&&active&&<p className="spelling-toast" data-spelling-ui="true" role="status">{notice}</p>}</>;
 }

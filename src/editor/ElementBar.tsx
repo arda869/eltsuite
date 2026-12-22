@@ -5,8 +5,9 @@ import { NodeSelection, Plugin, PluginKey, TextSelection, type Transaction } fro
 import { Decoration, DecorationSet } from '@tiptap/pm/view';
 import type { Node as PMNode } from '@tiptap/pm/model';
 import { Select } from '../components/Select';
-import { BlockMenu, restoreSelection } from './BlockMenu';
+import { BlockMenu } from './BlockMenu';
 import { DOTS, dragInline } from './nodes';
+import { dragBlock, nodeAtSafe } from './liftDrag';
 import { BAR_EDITORS, ELEMENT_STATE, elementKind, elementName, kindFlag, OPEN_SETTINGS, type BarChoice, type ElementProps } from './elementKinds';
 export { openElementSettings } from './elementKinds';
 import { presetName, presetsHere, untouchedPreset } from './startAs';
@@ -17,7 +18,7 @@ const inSentence = (name: string) => name.split(' ').map((w) => (w.length > 1 &&
 
 // One edit window for every element in a task. Click an element (a gap, a picture, a table, a text
 // box, matching…) and it stays as learners see it, lifted like a card picked up from the desk, and this
-// window opens beside it: a header with its name and “Only you see this” (with the six dots, for an
+// window opens beside it: a header with its name (with the six dots, for an
 // element in a line), its main choices (Example and No correct answer where they apply), then all its
 // settings (built from src/editor/ElementPanel.tsx), and ⋯ (Duplicate, Copy, Cut, Delete). Changes are
 // kept as they are made: click away, or press Escape, to finish. A block's six dots stand in the margin,
@@ -60,7 +61,7 @@ function elementAt(editor: Editor, el: Node | null, skip: readonly string[]): nu
     if (desc?.node && desc.dom === n && hasElementBar(desc.node.type.name, skip)) {
       try {
         const pos = desc.posBefore;
-        if (typeof pos === 'number' && editor.state.doc.nodeAt(pos) === desc.node) return pos;
+        if (typeof pos === 'number' && nodeAtSafe(editor.state.doc, pos) === desc.node) return pos;
       } catch {
         /* not in the document any more */
       }
@@ -101,7 +102,7 @@ const liftPlugin = () => new Plugin<number | null>({
   props: {
     decorations(state) {
       const at = LIFT.getState(state);
-      const node = at === null || at === undefined ? null : state.doc.nodeAt(at);
+      const node = at === null || at === undefined ? null : nodeAtSafe(state.doc, at);
       return node && node.isBlock ? DecorationSet.create(state.doc, [Decoration.node(at!, at! + node.nodeSize, { class: node.isTextblock ? 'el-lift el-lift-line' : 'el-lift' })]) : null;
     },
   },
@@ -135,7 +136,7 @@ export function ElementBar({ editor, host, space, skip = [] }: { editor: Editor;
   const target = (): number | null => {
     if (away || !editor.isEditable) return null;
     // While its Settings are open, the bar stays on that element, wherever the cursor went.
-    const open = panel !== null ? editor.state.doc.nodeAt(panel) : null;
+    const open = panel !== null ? nodeAtSafe(editor.state.doc, panel) : null;
     if (open && hasElementBar(open.type.name, skip)) return panel;
     const sel = editor.state.selection;
     if (sel instanceof NodeSelection && hasElementBar(sel.node.type.name, skip)) return sel.from;
@@ -147,7 +148,7 @@ export function ElementBar({ editor, host, space, skip = [] }: { editor: Editor;
     return fromSelection(editor, skip);
   };
   const pos = target();
-  const node = pos === null ? null : editor.state.doc.nodeAt(pos);
+  const node = pos === null ? null : nodeAtSafe(editor.state.doc, pos);
   const kind = node ? elementKind(node.type.name) : undefined;
 
   // Lift the element the window is for: a block, or one in a line of text (a gap, a drop-down).
@@ -197,7 +198,7 @@ export function ElementBar({ editor, host, space, skip = [] }: { editor: Editor;
       const follow = (p: number) => {
         const before = transaction.mapping.map(p, -1);
         const after = transaction.mapping.map(p, 1);
-        return before !== after && transaction.doc.nodeAt(before) && elementKind(transaction.doc.nodeAt(before)!.type.name) ? before : after;
+        return before !== after && nodeAtSafe(transaction.doc, before) && elementKind(nodeAtSafe(transaction.doc, before)!.type.name) ? before : after;
       };
       if (transaction.docChanged) setPanel((p) => (p === null ? p : follow(p)));
       // An element just added here (from Add to the task, say) is selected: show its bar, even
@@ -254,7 +255,7 @@ export function ElementBar({ editor, host, space, skip = [] }: { editor: Editor;
     };
     const open = (e: Event) => {
       const p = Number((e as CustomEvent<number>).detail);
-      if (!Number.isFinite(p) || !editor.state.doc.nodeAt(p)) return;
+      if (!Number.isFinite(p) || !nodeAtSafe(editor.state.doc, p)) return;
       setAway(false);
       setPanel(p);
     };
@@ -273,7 +274,7 @@ export function ElementBar({ editor, host, space, skip = [] }: { editor: Editor;
       const sel = editor.state.selection;
       e.preventDefault();
       e.stopPropagation();
-      const n = editor.state.doc.nodeAt(p);
+      const n = nodeAtSafe(editor.state.doc, p);
       if (n && sel instanceof NodeSelection) {
         try {
           view.dispatch(editor.state.tr.setSelection(TextSelection.near(editor.state.doc.resolve(p + n.nodeSize))));
@@ -348,7 +349,7 @@ export function ElementBar({ editor, host, space, skip = [] }: { editor: Editor;
       return setPlace(null);
     }
     tries.current = 0;
-    const node0 = editor.state.doc.nodeAt(p);
+    const node0 = nodeAtSafe(editor.state.doc, p);
     const line = dom && !node0?.isBlock ? listedLine(dom) : null;
     if (line) r = line.getBoundingClientRect();
     const inline = !node0?.isBlock && !line;
@@ -438,7 +439,7 @@ export function ElementBar({ editor, host, space, skip = [] }: { editor: Editor;
 
   if (pos === null || !node || !kind) return null;
   const update = (attrs: Record<string, unknown>) => {
-    const now = editor.state.doc.nodeAt(pos);
+    const now = nodeAtSafe(editor.state.doc, pos);
     if (!now) return;
     const was = editor.state.selection;
     const tr = editor.state.tr.setNodeMarkup(pos, undefined, { ...now.attrs, ...attrs });
@@ -465,7 +466,7 @@ export function ElementBar({ editor, host, space, skip = [] }: { editor: Editor;
   };
   const restart = (key: string) => {
     const made = presetsHere(node).find((p) => p.key === key)?.make();
-    const now = editor.state.doc.nodeAt(pos);
+    const now = nodeAtSafe(editor.state.doc, pos);
     if (!made || !now) return;
     const next = editor.schema.nodeFromJSON(made);
     const tr = editor.state.tr.replaceWith(pos, pos + now.nodeSize, next);
@@ -478,32 +479,8 @@ export function ElementBar({ editor, host, space, skip = [] }: { editor: Editor;
   // Listed under its sentence, a multiple choice is a block to the eye: its six dots go in the margin.
   const listed = !block && !!listedLine(editor.view.nodeDOM(pos) as HTMLElement | null);
   const keep = (e: React.MouseEvent) => {
-    // Clicks in the bar keep the cursor and the selection where they are. Not on a block's grip:
-    // a mousedown with its default prevented never starts the browser's drag, so the grip wouldn't move it.
-    if (!(e.target as HTMLElement).closest('input, textarea, .el-grip[draggable="true"]')) e.preventDefault();
-  };
-  const startDrag = (e: React.DragEvent) => {
-    const view = editor.view;
-    const saved = view.state.selection.getBookmark();
-    const sel = NodeSelection.create(view.state.doc, pos);
-    view.dispatch(view.state.tr.setSelection(sel));
-    const slice = sel.content();
-    const { dom, text } = view.serializeForClipboard(slice);
-    e.dataTransfer.clearData();
-    e.dataTransfer.setData('text/html', dom.innerHTML);
-    e.dataTransfer.setData('text/plain', text);
-    e.dataTransfer.effectAllowed = 'copyMove';
-    const blockDom = view.nodeDOM(pos) as HTMLElement | null;
-    if (blockDom) e.dataTransfer.setDragImage(blockDom, 0, 0);
-    (view as unknown as { dragging: unknown }).dragging = { slice, move: true };
-    const end = () => {
-      window.removeEventListener('dragend', end);
-      if ((view as unknown as { dragging: unknown }).dragging) {
-        (view as unknown as { dragging: unknown }).dragging = null;
-        restoreSelection(editor, saved);
-      }
-    };
-    window.addEventListener('dragend', end);
+    // Clicks in the bar keep the cursor and the selection where they are.
+    if (!(e.target as HTMLElement).closest('input, textarea')) e.preventDefault();
   };
   const Panel = kind.Panel && (kind.hasPanel?.(node) ?? true) ? kind.Panel : undefined;
   const grip = (
@@ -511,13 +488,11 @@ export function ElementBar({ editor, host, space, skip = [] }: { editor: Editor;
       className="el-grip"
       role="button"
       tabIndex={0}
-      draggable={block}
       aria-label={`Move ${inSentence(name)}: drag, or press Enter for the menu`}
       data-tip="Drag to move · click for the menu"
-      onDragStart={block ? startDrag : undefined}
       onPointerDown={
         block
-          ? undefined
+          ? (e) => { if (e.button === 0) dragBlock(editor, pos, e); }
           : (e) => {
               if (e.button !== 0) return;
               e.preventDefault();
@@ -571,14 +546,14 @@ export function ElementBar({ editor, host, space, skip = [] }: { editor: Editor;
       </button>
     ),
   ].filter(Boolean);
-  // One window for every element: its name and “Only you see this”, its main choices, then the rest of its
+  // One window for every element: its name, its main choices, then the rest of its
   // settings. Nothing to press when you're done: click away, or press Escape.
   const win = (
     <div
       ref={barRef}
       className={'el-win' + (block || listed ? ' is-block' : ' is-inline') + (place ? ' at-' + place.side : '')}
       role="dialog"
-      aria-label={`${name}: only you see this`}
+      aria-label={`${name} settings window`}
       style={place ? { top: place.top, left: place.left, maxHeight: place.maxHeight, visibility: place.hide || pressing ? 'hidden' : undefined, pointerEvents: pressing ? 'none' : undefined, ['--el-arrow' as string]: `${place.arrow}px` } : { visibility: 'hidden', top: 0, left: 0 }}
       onMouseDown={keep}
       onKeyDown={(e) => e.key !== 'Escape' && (e.target as HTMLElement).closest('.el-panel') && e.stopPropagation()}
@@ -586,7 +561,6 @@ export function ElementBar({ editor, host, space, skip = [] }: { editor: Editor;
       <div className="el-win-head">
         {!block && !listed && grip}
         <span className="el-name">{name}</span>
-        <span className="el-only">Only you see this</span>
         <button type="button" className="ne-btn el-more" aria-label={`More for ${inSentence(name)}: duplicate, copy, move or delete`} aria-haspopup="menu" aria-expanded={!!menu} data-tip="Duplicate, copy, move or delete" onClick={(e) => setMenu(menu ? null : e.currentTarget.getBoundingClientRect())}>
           ⋯
         </button>

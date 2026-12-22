@@ -1,5 +1,6 @@
 import type { JSONContent } from '@tiptap/react';
 import { iconOf, iconSvg } from './identityIcons';
+import { strongAccent } from './lessonStyle';
 
 // Activity identities and inline references.
 //
@@ -145,9 +146,10 @@ export function refHtml(v: RefView): string {
   return `<span class="aref${v.icon ? ' has-icon' : ''}"${style}>${v.icon ? iconSvg(v.icon, '1.05em', 2.1) : ''}<span class="aref-t">${esc(v.label)}${v.n ? ` <b>${v.n}</b>` : ''}</span></span>`;
 }
 
-// The identity above an exercise on paper: icon in its colour and the name in small capitals.
+// The activity type on paper: a small filled label straight after the task number, on the instruction's
+// own line. White on its colour, darkened when it has to be so the words stay easy to read.
 export const identityHtml = (id: ActivityIdentity | null | undefined) =>
-  id ? `<span class="ex-aid" style="--aid:${esc(id.colour)}">${id.icon ? iconSvg(id.icon, '1.15em', 2) : ''}<span>${esc(id.name)}</span></span>` : '';
+  id ? `<span class="ex-aid" style="--aid:${strongAccent(id.colour)}">${esc(id.name)}</span> ` : '';
 
 // CSS for paper. Sizes in em so it sits at the size of the surrounding text, like a question number.
 export const identityCss = `
@@ -158,8 +160,7 @@ export const identityCss = `
 .vsign { display: inline-block; min-width: 1.25em; padding: .1em .16em; margin-right: .25em; border-radius: .28em; font: 800 .82em/1 Karla, sans-serif; text-align: center; vertical-align: .06em; box-sizing: border-box; background: var(--accent, #262420); color: #fff; border: .09em solid var(--accent, #262420); }
 .vsign[data-v="B"] { background: #fff; color: var(--accent-ink, #262420); }
 .vsign:not([data-v="A"]):not([data-v="B"]) { background: #fff; color: var(--accent-ink, #262420); box-shadow: inset 0 0 0 .12em #fff, inset 0 0 0 .2em var(--accent, #262420); }
-.ex-aid { display: flex; align-items: center; gap: 1.2mm; margin: 0 0 1mm; font: 800 7.4pt/1 Karla, sans-serif; letter-spacing: .12em; text-transform: uppercase; color: var(--aid); }
-.ex-aid .aid-svg { flex: none; }
+.ex-aid { display: inline-block; margin-right: .6mm; padding: .75mm 1.7mm .7mm; border: .25mm solid var(--aid); border-radius: .8mm; background: var(--aid); color: #fff; font: 800 7.2pt/1 Karla, sans-serif; letter-spacing: .07em; text-transform: uppercase; white-space: nowrap; vertical-align: .12em; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
 .pa-role .vsign, .ws-vsign .vsign { font-size: 1em; }
 .ws-vsign { margin-right: 1.5mm; }
 `;

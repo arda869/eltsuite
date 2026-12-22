@@ -50,7 +50,7 @@ function blocksOf(content: JSONContent, gapChars: number): Block[] {
   const visit = (node: JSONContent, prefix = '') => {
     if (node.type === 'subTask') {
       const letter = String.fromCharCode(97 + subTaskIndex++);
-      const instruction = String(node.attrs?.paperInstr || node.attrs?.instr || '').trim();
+      const instruction = String(node.attrs?.instr || node.attrs?.paperInstr || '').trim();
       blocks.push({ kind: 'text', runs: [{ text: `${letter}. ${instruction}`.trim() }] });
       node.content?.forEach(child => visit(child));
       return;
@@ -208,7 +208,7 @@ export async function makeEditorResourcePdf({ activity, collection, learnerIds, 
   const draw = (section: Section, placement: 'full' | 'top' | 'bottom' = 'full') => {
     begin(section, placement);
     if (hasDigitalOnlyItems(section.content)) lines('DIGITAL ONLY CONTENT · This print page does not reproduce every interactive or visual item. Use the Class activity for the complete task.', 9.5, true, 6);
-    const paperOverride = !!section.printInstructions?.trim() || !!section.printInstrDoc;
+    const paperOverride = !section.instructions.trim() && !section.instrDoc; // older sections with words for paper only
     const instruction = paperOverride ? section.printInstructions?.trim() ?? '' : section.instructions.trim();
     const instructionDoc = paperOverride ? section.printInstrDoc : section.instrDoc;
     if (instructionDoc) richLines(runsOf(instructionDoc, gapChars), 10.5, true);
@@ -231,7 +231,7 @@ export async function makeEditorResourcePdf({ activity, collection, learnerIds, 
       const answers = generatedAnswerLinesForSection(section);
       if (!answers.length) continue;
       lines(section.versionLabel ? `${section.title} · ${section.versionLabel}` : section.title, 13, true, 4);
-      const paperOverride = !!section.printInstructions?.trim() || !!section.printInstrDoc;
+      const paperOverride = !section.instructions.trim() && !section.instrDoc; // older sections with words for paper only
       const instruction = paperOverride ? section.printInstructions?.trim() ?? '' : section.instructions.trim();
       const instructionDoc = paperOverride ? section.printInstrDoc : section.instrDoc;
       if (instructionDoc) richLines(runsOf(instructionDoc, gapChars), 10.5);

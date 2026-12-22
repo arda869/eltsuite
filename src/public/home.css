@@ -114,7 +114,7 @@
 .pub-live-task ul { display: grid; gap: 8px; margin: 4px 0 0; padding: 0; list-style: none; }
 .pub-live-task li { display: grid; grid-template-columns: 24px 1fr; gap: 10px; align-items: start; padding: 10px 12px; border: 1px solid var(--hair-strong); border-radius: 10px; font-size: 14.5px; line-height: 1.4; transition: background-color 0.3s, border-color 0.3s; }
 .pub-live-task li b { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--selected); font-size: 12px; }
-.pub-live-task li.on { border-color: var(--accent); background: var(--tint); box-shadow: inset 3px 0 0 var(--accent); }
+.pub-live-task li.on { border-color: var(--accent); background: var(--tint); }
 .pub-live-task li.on b { background: var(--accent-btn); color: var(--on-accent); }
 .pub-live-sent { font-size: 13px; color: var(--muted); }
 .pub-live-sent.on { color: var(--right); font-weight: 700; }

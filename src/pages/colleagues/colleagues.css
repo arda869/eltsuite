@@ -30,7 +30,6 @@
 .clg-row { --clg-row: var(--clg-side-bg); position: relative; display: flex; align-items: center; border-radius: 14px; transition: background 0.12s; }
 .clg-row:hover { --clg-row: color-mix(in srgb, var(--ink) 4%, var(--clg-side-bg)); background: var(--clg-row); }
 .clg-row.on { --clg-row: color-mix(in srgb, var(--accent) 11%, var(--card, #fff)); background: var(--clg-row); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 26%, transparent); }
-.clg-row.on::before { content: ''; position: absolute; left: -6px; top: 14px; bottom: 14px; width: 3px; border-radius: 0 3px 3px 0; background: var(--accent); }
 .clg-row-main { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; padding: 8px 10px; border: 0; border-radius: 14px; background: none; text-align: left; cursor: pointer; color: var(--ink); font-family: var(--sans); }
 .clg-row-main:focus-visible { outline-offset: -2px; }
 .clg-row-t { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.3; }
@@ -287,8 +286,7 @@
   .clg-row, .clg-row:hover { --clg-row: var(--card, #fff); background: var(--clg-row); box-shadow: 0 0 0 1px var(--hair); }
   .clg-row.on, :root[data-theme='dark'] .clg-row.on { --clg-row: color-mix(in srgb, var(--accent) 9%, var(--card, #fff)); }
   :root[data-theme='dark'] .clg-row:hover { --clg-row: var(--card); }
-  .clg-row.on::before { display: none; }
-  .clg-row-main { padding: 11px 6px 11px 12px; }
+    .clg-row-main { padding: 11px 6px 11px 12px; }
   .clg-row-acts { padding-right: 6px; }
   .clg-reach .icon-btn { width: 36px; height: 36px; }
   .clg-face .pz { box-shadow: 0 0 0 2px var(--card, #fff); }

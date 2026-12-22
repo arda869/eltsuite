@@ -31,7 +31,6 @@ import { ask, askText, tell } from '../lib/ask';
 import { usePhone } from '../lib/useMedia';
 import { PresenterNotes, usePresenterNotes } from '../components/PresenterNotes';
 import { InstrEditor, InstrView } from '../editor/InstrEditor';
-import { InstructionPair } from '../editor/InstructionPair';
 import { Loader } from '../components/Loader';
 import { Fragment, lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -1430,10 +1429,10 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
                   {lessonStyleOf(c) === 'young' ? (
                     <div className="yl-instr-edit">
                       <YoungIconPicker value={task.ylIcon} content={draft.content} instructions={draft.instructions} onChange={(ylIcon) => void setTaskFlags(classId, itemId, task.id, { ylIcon })} />
-                      <InstructionPair screen={<InstrEditor classId={media} lessonId={itemId} key={editorKey} pictures={INSTR_PICTURES} places={linkPlaces} onSuiteScriptTask={task.kind !== 'section' ? () => openSuiteStructure('task') : undefined} doc={draft.instrDoc} text={draft.instructions} suiteScriptEnabled suiteScriptLearnerSeat={Math.max(0, fam.findIndex(version => version.id === task.id))} onChange={(instrDoc, instructions) => change({ instrDoc, instructions })} />} paperDoc={task.print?.instrDoc} paperText={task.print?.instr} onPaper={(instrDoc, instr) => void setTaskFlags(classId, itemId, task.id, { print: { ...(task.print ?? {}), instrDoc, instr } })} editable={task.kind !== 'section'} paperEditor={{ classId: media, lessonId: itemId, suiteScriptEnabled: true, places: linkPlaces, pictures: INSTR_PICTURES }} forPaper={{ instruction: draft.instructions ?? '', content: draft.content, level: c?.level }} />
+                      <InstrEditor classId={media} lessonId={itemId} key={editorKey} pictures={INSTR_PICTURES} places={linkPlaces} onSuiteScriptTask={task.kind !== 'section' ? () => openSuiteStructure('task') : undefined} doc={draft.instrDoc} text={draft.instructions} suiteScriptEnabled suiteScriptLearnerSeat={Math.max(0, fam.findIndex(version => version.id === task.id))} onChange={(instrDoc, instructions) => change({ instrDoc, instructions })} />
                     </div>
                   ) : (
-                    <InstructionPair screen={<InstrEditor classId={media} lessonId={itemId} key={editorKey} pictures={INSTR_PICTURES} places={linkPlaces} onSuiteScriptTask={task.kind !== 'section' ? () => openSuiteStructure('task') : undefined} doc={draft.instrDoc} text={draft.instructions} suiteScriptEnabled suiteScriptLearnerSeat={Math.max(0, fam.findIndex(version => version.id === task.id))} onChange={(instrDoc, instructions) => change({ instrDoc, instructions })} />} paperDoc={task.print?.instrDoc} paperText={task.print?.instr} onPaper={(instrDoc, instr) => void setTaskFlags(classId, itemId, task.id, { print: { ...(task.print ?? {}), instrDoc, instr } })} editable={task.kind !== 'section'} paperEditor={{ classId: media, lessonId: itemId, suiteScriptEnabled: true, places: linkPlaces, pictures: INSTR_PICTURES }} forPaper={{ instruction: draft.instructions ?? '', content: draft.content, level: c?.level }} />
+                    <InstrEditor classId={media} lessonId={itemId} key={editorKey} pictures={INSTR_PICTURES} places={linkPlaces} onSuiteScriptTask={task.kind !== 'section' ? () => openSuiteStructure('task') : undefined} doc={draft.instrDoc} text={draft.instructions} suiteScriptEnabled suiteScriptLearnerSeat={Math.max(0, fam.findIndex(version => version.id === task.id))} onChange={(instrDoc, instructions) => change({ instrDoc, instructions })} />
                   )}
                 </div>
                 <div className="frame-body">

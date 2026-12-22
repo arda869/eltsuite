@@ -34,7 +34,7 @@ import './hubPreview.css';
 type View = 'learner' | 'notes' | 'answers';
 type Zoom = 'width' | 'page' | '50' | '75' | '100';
 const paperContent = (node: JSONContent): JSONContent => ({ ...node,
-  ...(node.type === 'subTask' ? { attrs: { ...node.attrs, instr: node.attrs?.paperInstr?.trim() || node.attrs?.instr || '' } } : {}),
+  ...(node.type === 'subTask' ? { attrs: { ...node.attrs, instr: node.attrs?.instr?.trim() || node.attrs?.paperInstr || '' } } : {}),
   ...(node.content ? { content: node.content.map(paperContent) } : {}),
 });
 const textLine = (text: string): JSONContent => ({ type: 'paragraph', content: [{ type: 'text', text }] });

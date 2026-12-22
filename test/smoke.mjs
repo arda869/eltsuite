@@ -948,74 +948,135 @@ const J = {
     if (!/width:min\(100%,36\.8mm\)/.test((await printed()).style)) throw Error('“Same as screen” did not bring back the screen size on paper: ' + JSON.stringify(await printed()));
     return s;
   },
-  'Write it for paper: AI suggests the paper instruction from the instruction, kinds and level, and nothing changes until it is kept': async b => {
+  'Lesson editors: one instruction serves screen and paper, and older paper words print only when there is no other': async b => {
     const s = await session(b);
-    await s.p.setViewportSize({ width: 1440, height: 900 });
-    await s.p.evaluate(({ c, item }) => {
+    const { p, demo } = s;
+    await p.setViewportSize({ width: 1440, height: 900 });
+    await p.evaluate(({ c, item }) => {
       const fs = JSON.parse(localStorage.getItem('mockfs'));
-      fs['aiPilot/teacher1'] = { enabled: true };
-      fs[`classes/${c}/items/paper-ai`] = { ...fs[`classes/${c}/items/${item}`], title: 'Paper words', type: 'lesson', order: 92, hidden: false, locked: false, taskCount: 1 };
-      // A task that already has its own paper line (Differentiate instruction is gone from the task).
-      fs[`classes/${c}/items/paper-ai/tasks/t1`] = { kind: 'task', title: 'Choose the word', instructions: 'Click the right word.', order: 0, hidden: false, locked: false, print: { instr: 'Choose the word.' },
-        content: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Private sentence about Mia. ' }, { type: 'gap', attrs: { id: 'g1', answers: ['went'] } }] }] } };
+      fs[`classes/${c}/items/one-instr`] = { ...fs[`classes/${c}/items/${item}`], title: 'One instruction', type: 'lesson', order: 92, hidden: false, locked: false, taskCount: 1 };
+      fs[`classes/${c}/items/one-instr/tasks/t1`] = { kind: 'task', title: 'Choose the word', instructions: 'Choose the right word.', order: 0, hidden: false, locked: false, print: { instr: 'Older paper words.' },
+        content: { type: 'doc', content: [{ type: 'subTask', attrs: { id: 'st1', instr: 'Complete the line.', paperInstr: 'Older part words.' }, content: [{ type: 'paragraph', content: [{ type: 'text', text: 'I went ' }, { type: 'gap', attrs: { id: 'g1', answers: ['home'] } }] }] }] } };
       localStorage.setItem('mockfs', JSON.stringify(fs));
-    }, { c: s.demo.classId, item: s.demo.itemId });
-    await s.p.goto(`${BASE}/class/${s.demo.classId}/lesson/paper-ai`);
-    await s.p.getByRole('button', { name: 'Write it for paper' }).click();
-    const suggestion = s.p.locator('.instr-pair__suggest');
-    await see(s.p, '.instr-pair__suggest', 'the paper suggestion');
-    if (!(await suggestion.innerText()).includes('Circle the right word.')) throw Error('The suggestion does not show the paper instruction.');
-    const sent = await s.p.evaluate(() => JSON.parse(localStorage.getItem('mockPaperInstruction') || '{}'));
-    if (JSON.stringify(Object.keys(sent).sort()) !== JSON.stringify(['instruction', 'kinds', 'level'])) throw Error('Write it for paper sent more than the instruction, kinds and level: ' + JSON.stringify(sent));
-    if (!sent.kinds.includes('gap') || /Mia|Private/.test(JSON.stringify(sent))) throw Error('Write it for paper sent the wrong things: ' + JSON.stringify(sent));
-    const saved = () => s.p.evaluate((c) => JSON.stringify(JSON.parse(localStorage.getItem('mockfs'))[`classes/${c}/items/paper-ai/tasks/t1`]?.print ?? null), s.demo.classId);
-    await s.p.waitForTimeout(800);
-    if ((await saved()).includes('Circle')) throw Error('The paper instruction changed before the teacher kept it.');
-    await suggestion.getByRole('button', { name: 'Discard' }).click();
-    await suggestion.waitFor({ state: 'detached' });
-    if ((await saved()).includes('Circle')) throw Error('Discard kept the suggestion.');
-    await s.p.getByRole('button', { name: 'Write it for paper' }).click();
-    await s.p.locator('.instr-pair__suggest').getByRole('button', { name: 'Keep it' }).click();
-    await s.p.waitForFunction((c) => /Circle the right word/.test(JSON.stringify(JSON.parse(localStorage.getItem('mockfs'))[`classes/${c}/items/paper-ai/tasks/t1`]?.print ?? null)), s.demo.classId, { timeout: 15000 });
-    if (!(await s.p.locator('.instr-pair__paper').innerText()).includes('Circle the right word.')) throw Error('The kept instruction does not show on the paper line.');
+    }, { c: demo.classId, item: demo.itemId });
+    await p.goto(`${BASE}/class/${demo.classId}/lesson/one-instr`);
+    const sub = p.locator('.task-editor .subtask-node');
+    await sub.waitFor();
+    if (await p.locator('.instr-pair, .st-paper-row').count() || /Older/.test(await p.locator('.task-frame').innerText())) throw Error('The editor still shows a separate instruction for paper.');
+    // The sub-task has no setting for one either.
+    await sub.locator('.st-l').click();
+    await p.locator('.el-win').waitFor();
+    if (/on paper/i.test(await p.locator('.el-win').innerText())) throw Error('The sub-task still offers an instruction for paper.');
+    const print = (task) => p.evaluate(async (t) => { const { flattenTask } = await import('/src/lib/worksheet.ts'); const r = flattenTask(t, 'adult'); return { instructions: r.instructions, sub: r.blocks.find((x) => x.kind === 'subtask')?.text }; }, task);
+    const content = (attrs) => ({ type: 'doc', content: [{ type: 'subTask', attrs, content: [{ type: 'paragraph', content: [{ type: 'text', text: 'I went home.' }] }] }] });
+    const both = await print({ title: 'A', kind: 'task', instructions: 'Choose the right word.', print: { instr: 'Older paper words.' }, content: content({ id: 'a', instr: 'Complete the line.', paperInstr: 'Older part words.' }) });
+    if (both.instructions !== 'Choose the right word.' || both.sub !== 'Complete the line.') throw Error('Paper does not use the one instruction: ' + JSON.stringify(both));
+    const only = await print({ title: 'A', kind: 'task', instructions: '', print: { instr: 'Older paper words.' }, content: content({ id: 'a', instr: '', paperInstr: 'Older part words.' }) });
+    if (only.instructions !== 'Older paper words.' || only.sub !== 'Older part words.') throw Error('Words written only for paper no longer print: ' + JSON.stringify(only));
     return s;
   },
-  'Lesson editors: the paper instruction is written under the screen instruction': async b => {
+  'Lesson editor: holding Backspace to the start of a task never breaks the page': async b => {
     const s = await session(b);
-    await s.p.setViewportSize({ width: 1440, height: 900 });
-    await s.p.goto(`${BASE}/class/${s.demo.classId}/lesson/${s.demo.itemId}`);
-    await s.p.locator('.frame-body .ProseMirror').first().waitFor();
-    await s.p.waitForTimeout(1500);
-    // Nothing about the instruction is left in the right-hand panel.
-    if (await s.p.getByText('A different instruction on paper').count()) throw Error('The paper instruction is still in the right-hand panel.');
-    // One instruction by default, and no Differentiate instruction button any more (owner, December).
-    if (await s.p.locator('.instr-pair__paper').count()) throw Error('A paper line shows before it was asked for.');
-    if (await s.p.getByRole('button', { name: 'Differentiate instruction', exact: true }).count()) throw Error('Differentiate instruction should be gone from the task.');
-    // A task that has its own paper instruction shows it right under the screen one, labelled. Lesson
-    // files use the same control.
-    const lessonId = 'paper-instruction-file';
-    await s.p.evaluate(id => {
+    const { p, demo } = s;
+    const t = (text) => ({ type: 'text', text });
+    const para = (...c) => ({ type: 'paragraph', content: c });
+    await p.evaluate(({ d, content }) => {
       const fs = JSON.parse(localStorage.getItem('mockfs'));
-      fs[`sharedDocs/${id}`] = { owner: 'teacher1', ownerName: 'Arda', title: 'Paper instruction', kind: 'lesson', standaloneLesson: true, docKey: 'paper-doc-key', members: {}, memberIds: [], createdAt: Date.now(), updatedAt: Date.now() };
-      fs[`sharedDocs/${id}/tasks/t1`] = { order: 0, kind: 'task', title: 'Gaps', instructions: 'Type the missing words.', content: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'I have been to Paris.' }] }] }, print: { instr: 'Write the missing words.' } };
+      const key = Object.keys(fs).find((k) => k.startsWith(`classes/${d.classId}/items/${d.itemId}/tasks/`) && fs[k].title === 'Talk about it');
+      fs[key].content = content;
       localStorage.setItem('mockfs', JSON.stringify(fs));
-    }, lessonId);
-    await s.p.goto(`${BASE}/doc/${lessonId}`);
-    await s.p.locator('.instr-pair__paper').filter({ hasText: 'Write the missing words.' }).waitFor();
-    const labels = await s.p.locator('.frame-head .instr-pair__label').allInnerTexts();
-    if (labels.map(l => l.trim().toLowerCase()).join(',') !== 'screen,paper') throw Error('The two instructions are not labelled Screen and Paper: ' + labels);
-    const [screenBox, paperBox] = await Promise.all([s.p.locator('.frame-head .instr-pair__line').first().boundingBox(), s.p.locator('.frame-head .instr-pair__paper').boundingBox()]);
-    if (!screenBox || !paperBox || paperBox.y < screenBox.y + screenBox.height - 1 || paperBox.y - (screenBox.y + screenBox.height) > 12 || Math.abs(paperBox.x - screenBox.x) > 2) throw Error('The paper instruction is not right under the screen one.');
-    await s.p.locator('.instr-pair__paper .ProseMirror').click();
-    await s.p.keyboard.press('End');
-    await s.p.keyboard.type(' Write your answers in the gaps.');
-    await s.p.waitForFunction(() => JSON.stringify(localStorage.getItem('mockfs')).includes('Write your answers in the gaps.'), null, { timeout: 15000 });
-    await s.p.reload();
-    await s.p.locator('.instr-pair__paper').filter({ hasText: 'Write your answers in the gaps.' }).waitFor();
-    // Going back to one instruction asks first, then clears the paper line.
-    await s.p.getByRole('button', { name: 'Same on paper', exact: true }).click();
-    await s.p.getByRole('button', { name: 'Use the same', exact: true }).click();
-    await s.p.locator('.instr-pair__paper').waitFor({ state: 'detached' });
+    }, { d: demo, content: { type: 'doc', content: [para(t('One line.')), para({ type: 'gap', attrs: { id: 'g1', answers: ['went'] } }), para(t('Then a '), { type: 'choice', attrs: { id: 'c1', options: ['choice', 'chance'], correct: 0, display: 'letters' } }), para(t('The end.'))] } });
+    const broken = () => p.locator('.app-err').count();
+    // The pointer rests on a line lower down, as it does when a teacher has just clicked there.
+    for (const [name, keys, times] of [['one at a time', 'Backspace', 45], ['a word at a time', 'ControlOrMeta+Backspace', 14], ['all at once', 'Backspace', 3]]) {
+      await p.goto(`${BASE}/class/${demo.classId}/lesson/${demo.itemId}`);
+      const pm = p.locator('.task-editor .ProseMirror').first();
+      await pm.locator('.choice-chip').waitFor();
+      await pm.getByText('The end.').click();
+      await p.locator('.block-handle').waitFor();
+      await p.keyboard.press(name === 'all at once' ? 'ControlOrMeta+a' : 'ControlOrMeta+End');
+      for (let i = 0; i < times; i++) { await p.keyboard.press(keys); if (i % 5 === 4 && await broken()) throw Error(`Backspace ${name} broke the page after ${i + 1} presses.`); }
+      await p.waitForTimeout(200);
+      if (await broken()) throw Error(`Backspace ${name} broke the page.`);
+      await p.keyboard.type('Still here');
+      if (!(await pm.innerText()).includes('Still here')) throw Error(`Typing stopped working after Backspace ${name}.`);
+      await p.waitForTimeout(900);
+      await p.evaluate(({ d, content }) => {
+        const fs = JSON.parse(localStorage.getItem('mockfs'));
+        const key = Object.keys(fs).find((k) => k.startsWith(`classes/${d.classId}/items/${d.itemId}/tasks/`) && fs[k].title === 'Talk about it');
+        fs[key].content = content;
+        localStorage.setItem('mockfs', JSON.stringify(fs));
+      }, { d: demo, content: { type: 'doc', content: [para(t('One line.')), para({ type: 'choice', attrs: { id: 'c1', options: ['choice', 'chance'], correct: 0, display: 'letters' } }), para(t('The end.'))] } });
+    }
+    return s;
+  },
+  'Lesson editor: anything can be picked up without clicking it first, and Escape puts it back': async b => {
+    const s = await session(b);
+    const { p, demo } = s;
+    await p.setViewportSize({ width: 1440, height: 900 });
+    const t = (text) => ({ type: 'text', text });
+    const para = (...c) => ({ type: 'paragraph', content: c });
+    await p.evaluate(({ d, content }) => {
+      const fs = JSON.parse(localStorage.getItem('mockfs'));
+      const key = Object.keys(fs).find((k) => k.startsWith(`classes/${d.classId}/items/${d.itemId}/tasks/`) && fs[k].title === 'Talk about it');
+      fs[key].content = content;
+      localStorage.setItem('mockfs', JSON.stringify(fs));
+    }, { d: demo, content: { type: 'doc', content: [
+      para(t('First line here.')),
+      { type: 'subTask', attrs: { id: 's1', instr: 'Part one.' }, content: [para(t('Inside '), { type: 'gap', attrs: { id: 'g1', answers: ['one'] } }, t(' and on.'))] },
+      { type: 'subTask', attrs: { id: 's2', instr: 'Part two.' }, content: [para(t('Inside two.'))] },
+      { type: 'match', attrs: { id: 'm1', pairs: [{ left: 'miss', right: 'a flight' }, { left: 'win', right: 'a prize' }] } },
+    ] } });
+    await p.goto(`${BASE}/class/${demo.classId}/lesson/${demo.itemId}`);
+    const pm = p.locator('.task-editor .ProseMirror').first();
+    await pm.locator('.node-match').waitFor();
+    const types = () => pm.evaluate((e) => e.editor.getJSON().content.map((n) => n.type === 'subTask' ? n.attrs.id : n.type).filter((x, i, l) => !(x === 'paragraph' && i === l.length - 1)).join(','));
+    if (await types() !== 's1,s2,match' && await types() !== 'paragraph,s1,s2,match') throw Error('The task did not open as written: ' + await types());
+    // The words of the task start where its title and instruction do.
+    const left = (l) => l.evaluate((e) => { const r = document.createRange(); r.selectNodeContents(e); return r.getBoundingClientRect().left; });
+    const [head, line] = await Promise.all([left(p.locator('.frame-head .ProseMirror p').first()), left(pm.locator('> p').first())]);
+    if (Math.abs(head - line) > 2) throw Error(`The task's words do not line up with its instruction: ${head} and ${line}`);
+    const handle = p.locator('.block-handle:not(.is-away)');
+    const pick = async (over) => { const r = await over.boundingBox(); await p.mouse.move(r.x + 140, r.y + 12); await p.mouse.move(r.x + 144, r.y + 14); await handle.waitFor(); const h = await handle.boundingBox(); const at = { x: h.x + h.width / 2, y: h.y + h.height / 2 }; await p.mouse.move(at.x, at.y); await p.mouse.down(); return at; };
+    const go = async (a, z) => { for (let i = 1; i <= 12; i++) { await p.mouse.move(a.x + (z.x - a.x) * i / 12, a.y + (z.y - a.y) * i / 12); await p.waitForTimeout(20); } };
+    // A sub-task never clicked: a card follows the pointer and its old place stays marked.
+    const top = await pm.locator('> p').first().boundingBox();
+    let at = await pick(pm.locator('.subtask-node').nth(1));
+    await go(at, { x: top.x + 200, y: top.y + 2 });
+    await p.locator('.drag-card').waitFor();
+    if (!await p.locator('.drag-hole').isVisible() || !await p.locator('.block-drop-line.is-on').count()) throw Error('Dragging does not show the old place and the landing place.');
+    if (await p.locator('.el-win').isVisible()) throw Error('The settings window is in the way of the drag.');
+    // Escape puts it back.
+    await p.keyboard.press('Escape');
+    await p.mouse.up();
+    if (await p.locator('.drag-card, .drag-hole, .block-drop-line').count() || await types() !== 'paragraph,s1,s2,match') throw Error('Escape did not put the sub-task back: ' + await types());
+    await p.waitForTimeout(400); // the parts settle back first
+    at = await pick(pm.locator('.subtask-node').nth(1));
+    await go(at, { x: top.x + 200, y: top.y + 2 });
+    await p.mouse.up();
+    if (await types() !== 's2,paragraph,s1,match') throw Error('An unclicked sub-task did not move: ' + await types());
+    await p.keyboard.press('Escape');
+    await p.keyboard.press('Escape');
+    // Matching never clicked, from the dots beside it.
+    await p.waitForTimeout(400);
+    const first = await pm.locator('> *').first().boundingBox();
+    at = await pick(pm.locator('.node-match'));
+    await go(at, { x: first.x + 200, y: first.y - 2 });
+    await p.mouse.up();
+    if (await types() !== 'match,s2,paragraph,s1') throw Error('Unclicked matching did not move: ' + await types());
+    await p.keyboard.press('Escape');
+    await p.keyboard.press('Escape');
+    // A gap never clicked, by the gap itself, into another line.
+    await p.waitForTimeout(400);
+    const gap = await pm.locator('.gap-chip').boundingBox();
+    const words = await pm.getByText('First line here.').boundingBox();
+    at = { x: gap.x + gap.width / 2, y: gap.y + gap.height / 2 };
+    await p.mouse.move(at.x, at.y);
+    await p.mouse.down();
+    await go(at, { x: words.x + 3, y: words.y + words.height / 2 });
+    await p.mouse.up();
+    const where = await pm.evaluate((e) => e.editor.getJSON().content.find((n) => n.type === 'paragraph').content?.some((n) => n.type === 'gap'));
+    if (!where) throw Error('An unclicked gap did not move to another line.');
     return s;
   },
   'Monday navigation: sidebar hover stays stable and app search works': async b=>{
@@ -2073,9 +2134,11 @@ const J = {
     await paragraph.hover();
     const line=s.p.getByRole('button',{name:'Add a line below',exact:true});
     await line.waitFor();
-    // The + sits on the line's first row, just before its six-dot handle, never on top of it.
-    const aligned=await line.evaluate(el=>{const h=el.parentElement.querySelector('.block-handle');if(!h)return false;const a=el.getBoundingClientRect(),b=h.getBoundingClientRect();return Math.abs(a.top+a.height/2-(b.top+b.height/2))<2&&a.right<=b.left+0.5;});
-    if(!aligned)throw Error('Line plus is not beside the block handle on the same line');
+    // The + stands under the line's six dots, where the new line goes, never on top of them.
+    const aligned=await line.evaluate(el=>{const h=el.parentElement.querySelector('.block-handle');if(!h)return false;const a=el.getBoundingClientRect(),b=h.getBoundingClientRect();return Math.abs(a.left-b.left)<2&&a.top>=b.bottom-1.5;});
+    if(!aligned)throw Error('Line plus is not under the block handle');
+    const edges=await s.p.evaluate(()=>['.frame-head .instr','.task-editor .ProseMirror > p'].map(q=>{const e=document.querySelector(q);const r=document.createRange();if(e)r.selectNodeContents(e);return e?r.getBoundingClientRect().left:null;}));
+    if(edges[0]!==null&&Math.abs(edges[0]-edges[1])>2)throw Error('The task words do not line up with its instruction: '+edges.join(', '));
     const before=await s.p.locator('.task-editor .ProseMirror > p').count();
     await line.click();
     if(await s.p.locator('.task-editor .ProseMirror > p').count()<=before)throw Error('Line plus was not clickable');
@@ -2288,6 +2351,52 @@ const J = {
         if (violations.length) throw Error(`Companion Send contrast failed with a bright accent in ${theme} mode: ${violations.join(', ')}`);
       }
     }
+    return s;
+  },
+  'A misspelt word has one right-click menu, with its suggestions first': async (b) => {
+    const s = await session(b);
+    await s.p.goto(BASE + '/dev.html?seed&as=teacher');
+    await s.p.waitForFunction(async () => { if (!window.__mockReady) return false; await window.__mockReady; return true; }, null, { timeout: 180000 });
+    const demo = await s.p.evaluate(() => JSON.parse(localStorage.mockdemo));
+    await s.p.goto(`${BASE}/class/${demo.classId}/lesson/${demo.itemId}?as=teacher`);
+    const field = s.p.locator('.task-editor .ProseMirror').first();
+    await field.waitFor();
+    await field.locator('p').last().click();
+    await s.p.keyboard.press('ControlOrMeta+End');
+    await s.p.keyboard.press('Enter');
+    await s.p.keyboard.press('ControlOrMeta+b');
+    await s.p.keyboard.type('Then I deckded to go');
+    // Underlined means the dictionary has answered.
+    await s.p.waitForFunction(() => [...(CSS.highlights?.get('elt-spelling') ?? [])].some((r) => r.toString() === 'deckded'), null, { timeout: 120000 });
+    const rightClick = async () => {
+      const at = await s.p.evaluate(() => { const r = [...CSS.highlights.get('elt-spelling')].find((x) => x.toString() === 'deckded').getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; });
+      await s.p.mouse.click(at.x, at.y, { button: 'right' });
+      await s.p.locator('.editor-ctx .ctx-spell').waitFor();
+    };
+    await rightClick();
+    if (await s.p.locator('[role=menu]:visible').count() !== 1) throw new Error('A misspelt word opened more than one menu.');
+    const menu = s.p.locator('.editor-ctx');
+    await menu.getByRole('menuitem', { name: /^Copy/ }).first().waitFor();
+    if (process.env.SPELLING_SCREENSHOT) await s.p.screenshot({ path: process.env.SPELLING_SCREENSHOT });
+    await menu.getByRole('menuitem', { name: 'decided', exact: true }).click();
+    await field.locator('strong', { hasText: 'Then I decided to go' }).waitFor();
+    if (await s.p.locator('[role=menu]:visible').count()) throw new Error('The menu stayed open after a suggestion was chosen.');
+    await s.p.keyboard.press('ControlOrMeta+z');
+    await field.locator('strong', { hasText: 'Then I deckded to go' }).waitFor();
+    await s.p.waitForFunction(() => [...(CSS.highlights?.get('elt-spelling') ?? [])].some((r) => r.toString() === 'deckded'), null, { timeout: 30000 });
+    await rightClick();
+    await menu.getByRole('menuitem', { name: /^Ignore/ }).click();
+    await s.p.waitForFunction(() => ![...(CSS.highlights?.get('elt-spelling') ?? [])].some((r) => r.toString() === 'deckded'));
+    // A plain field has the same: the suggestions are in its own menu.
+    const title = s.p.locator('.lesson-title-input, .task-title input, input.task-title, .te-title').first();
+    if (await title.count() && await title.evaluate((e) => e.tagName === 'INPUT' && e.spellcheck)) {
+      await title.fill('Holidey');
+      await s.p.waitForTimeout(2500);
+      const box = await title.boundingBox();
+      await s.p.mouse.click(box.x + 20, box.y + box.height / 2, { button: 'right' });
+      await s.p.locator('.ctx-menu .ctx-spell').getByRole('menuitem', { name: 'Holiday', exact: true }).click();
+      if (await title.inputValue() !== 'Holiday') throw new Error('The suggestion did not replace the word in a field: ' + await title.inputValue());
+    } else console.log('   no plain title field here');
     return s;
   },
   'Class spelling and a saved question exception apply to the learner answer': async b => {
@@ -3996,7 +4105,7 @@ const J = {
     await p.locator('.lesson-tools-row .toolbar.tb-field').waitFor();
     await p.locator('.lesson-tools-row').getByRole('button',{name:/^Refer to another activity or to Learner A or B/}).click();
     // The new reference opens its edit window; what it refers to is chosen in the window's top row.
-    const pop=p.getByRole('dialog',{name:'Reference: only you see this'});await pop.waitFor();
+    const pop=p.getByRole('dialog',{name:'Reference settings window'});await pop.waitFor();
     await p.locator('.el-bar').getByRole('radio',{name:'A learner version'}).click();
     await pop.getByRole('button',{name:/Learner B/}).first().waitFor({timeout:4000}).catch(()=>{throw Error('Refer to does not offer Learner B in a task without versions')});
     if(s.errors.length)throw Error(s.errors.join('; '));

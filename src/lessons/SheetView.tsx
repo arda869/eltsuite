@@ -616,7 +616,6 @@ export function PaperBar({ look, onChange, gaps, writing, online, young = false 
           </NSelect>
         </label>
       )}
-      {/* A different instruction on paper is written with the task, under its screen instruction. */}
       {online.length > 0 && <span className="sh-pb-online">Online only, not printed: {online.join(', ')}</span>}
     </div>
   );

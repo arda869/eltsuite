@@ -100,7 +100,6 @@ const TASK_STARTER = '@task(\n  title: "‹Task title›",\n  kind: "task"\n)\n@
 const STRUCTURE: Suggestion[] = [
   { key: 'task', label: '@task (a new task)', body: TASK_STARTER, kind: 'command' },
   { key: 'instructions', label: '@instructions', body: '@instructions()\n‹Instruction›', kind: 'command' },
-  { key: 'paperInstructions', label: '@paperInstructions', body: '@paperInstructions()\n‹Instruction on paper›', kind: 'command' },
   { key: 'content', label: '@content', body: '@content()\n‹Task content›', kind: 'command' },
   { key: 'teacherNotes', label: '@teacherNotes', body: '@teacherNotes()\n‹Notes only you see›', kind: 'command' },
   { key: 'endtask', label: '@endtask', body: '@endtask()', kind: 'command' },
