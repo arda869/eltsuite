@@ -6,7 +6,7 @@ export type Line = { letters: Letter[]; text: string; u0: number; u1: number; v:
 export type Align = 'left' | 'center' | 'right' | 'justify';
 export type Para = { lines: Line[]; align: Align; lead: number; size: number; left: number; right: number; indent: number; width: number };
 
-export const MARKER = /^(?:[•●○◦▪■□▸►➢✓✔–—-]|\(?(?:\d{1,3}|[a-zA-Z]|[ivx]{1,4})[.)]|\d{1,3})$/;
+export const MARKER = /^(?:[•●○◦▪■□\u25b8►➢✓✔–—-]|\(?(?:\d{1,3}|[a-zA-Z]|[ivx]{1,4})[.)]|\d{1,3})$/;
 const med = (a: number[]) => { const s = [...a].sort((x, y) => x - y); return s.length ? s[s.length >> 1] : 0; };
 
 // Lines: letters on one baseline, with no wide gap between them.
