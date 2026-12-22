@@ -14,7 +14,8 @@ export function fitActivity(unit: ParentNode, fits: (() => boolean) | null): voi
     let used = 0, over = false;
     list(sq, ':scope > *').forEach(function (c) {
       const own = getComputedStyle(c);
-      if (own.position === 'absolute' || own.display === 'none' || c.tagName.toLowerCase() === 'svg') return;
+      if (own.position === 'absolute' || own.display === 'none') return;
+      if (c.tagName.toLowerCase() === 'svg') { used += parseFloat(own.height) + parseFloat(own.marginBottom); return; }
       used += c.offsetHeight;
       if (Math.max(c.scrollWidth, c.offsetWidth) > wide + 2) over = true;
     });

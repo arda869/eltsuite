@@ -1,4 +1,4 @@
-import { type ActivityConfig, type ActivityKind } from './model';
+import { boardStyleOf, type ActivityConfig, type ActivityKind } from './model';
 
 // How each communicative activity prints. The teacher chooses the place:
 //  - An activity starts in the lesson, in a compact design, in its own task. The teacher can move it to a worksheet
@@ -69,7 +69,7 @@ const SHEETS: Record<ActivityKind, PaperKind & { cut?: boolean; stay?: boolean; 
   speaking: { form: 'none', line: '', each: '' },
 };
 
-type Placed = Pick<ActivityConfig, 'kind' | 'items'>;
+type Placed = Pick<ActivityConfig, 'kind' | 'items'> & Partial<Pick<ActivityConfig, 'settings'>>;
 /** Whether the teacher can choose where this activity prints. */
 export const canMove = (c: Placed) => !SHEETS[c.kind].cut && !SHEETS[c.kind].stay && SHEETS[c.kind].form !== 'teacher' && SHEETS[c.kind].form !== 'none';
 /** Partners have different halves of it. */
@@ -77,7 +77,9 @@ export const isPairSheet = (kind: ActivityKind) => !!SHEETS[kind].pair;
 /** Where an activity prints, and the words about it. place: the task's print.place, which always wins. */
 export function paperKind(c: Placed, place?: string | null): PaperKind {
   const inLesson = SHEETS[c.kind].stay || canMove(c) && (place ? place === 'lesson' : c.kind !== 'cue' || c.items.length < 2);
-  return inLesson ? { ...SHEETS[c.kind], form: 'inline' } : SHEETS[c.kind];
+  if (inLesson) return { ...SHEETS[c.kind], form: 'inline' };
+  // Snakes and ladders stand upright; the other boards are turned.
+  return c.kind === 'board' && boardStyleOf(c.settings?.boardStyle) === 'ladders' ? { ...SHEETS.board, form: 'portrait' } : SHEETS[c.kind];
 }
 /** Kinds that need the page's whole width in Dense, when they print in the lesson. */
 export const WIDE_KINDS: ActivityKind[] = ['board', 'counters', 'languageMaze', 'guessChart', 'sealedBids', 'hangman', 'survey', 'caseConference', 'formFill', 'logicGrid', 'pairedCrossword'];

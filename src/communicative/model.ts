@@ -1,3 +1,4 @@
+import { laddersCols, laddersPieces } from './ladders';
 import type { JSONContent } from '@tiptap/react';
 import { layoutOf, mazeProblems, neighbours, openKey, type MazeLayout, type MazeSettings } from './maze';
 import { PAIR_KEYED, PAIR_KINDS, PAIR_LABELS, validatePairActivity, type PairItemFields, type PairSettings } from './pairModel';
@@ -283,7 +284,7 @@ export function boardLayout(count: number, style: ActivitySettings['boardStyle']
   // big grid board spreads sideways too, so the whole board fits without scrolling. Ladders keep their
   // layout, because the ladders and snakes are drawn on it.
   const spread = style === 'spiral' ? 1.5 : wide && style !== 'ladders' && count > 16 ? 1.7 : 1;
-  const cols = Math.ceil(Math.sqrt(count * spread)), rows = Math.ceil(count / cols);
+  const cols = style === 'ladders' ? laddersCols(count) : Math.ceil(Math.sqrt(count * spread)), rows = Math.ceil(count / cols);
   const cells: { row: number; col: number }[] = [];
   if (style === 'spiral') {
     let left = 1, right = cols, top = 1, bottom = rows;
@@ -378,18 +379,8 @@ export function boardSpots(count: number, style: BoardStyle): BoardSpot[] {
 }
 
 // Snakes and ladders: the same fixed jumps for every board of this size, so the board, the print and the
-// server agree. Square numbers are 0-based. Ladders go up about one row and a bit; snakes come down.
-export function boardJumps(count: number): Record<number, number> {
-  const { cols, cells } = boardLayout(count, 'snake'), jumps: Record<number, number> = {}, used = new Set([0, count - 1]);
-  const pairs = count < 20 ? 1 : count < 36 ? 2 : 3;
-  const at = (row: number, col: number) => cells.findIndex(c => c.row === row && c.col === Math.max(1, Math.min(cols, col)));
-  const free = (n: number, dir: number) => { while (used.has(n) && n > 0 && n < count - 1) n += dir; return n; };
-  const add = (from: number, to: number) => { if (from > 0 && from < count - 1 && to > 0 && to < count - 1 && Math.abs(to - from) >= cols - 1 && !used.has(from) && !used.has(to)) { jumps[from] = to; used.add(from); used.add(to); } };
-  // Ladders climb one or two rows, leaning a column; snakes slide down one or two rows the other way.
-  [.12, .45, .7].slice(0, pairs).forEach((f, k) => { const from = free(Math.max(1, Math.round(f * (count - 1))), 1), c = cells[from]; if (c) add(from, at(c.row - 1 - k % 2, c.col + (k % 2 ? 1 : -1))); });
-  [.58, .88, .32].slice(0, pairs).forEach((f, k) => { const from = free(Math.min(count - 2, Math.round(f * (count - 1))), -1), c = cells[from]; if (c) add(from, at(c.row + 1 + (k + 1) % 2, c.col + (k % 2 ? -1 : 1))); });
-  return jumps;
-}
+// server agree. Square numbers are 0-based.
+export const boardJumps = (count: number): Record<number, number> => Object.fromEntries(laddersPieces(count).map(p => [p.from, p.to]));
 
 // The drawing for the board: the spiral track, or the snakes and ladders. Spaces and lines are drawn here;
 // the words sit on top in the page's own text.
@@ -414,7 +405,7 @@ export function boardArt(count: number, style?: string): string {
     return `<svg class="board-art board-art-spiral" viewBox="0 0 ${cols} ${rows}" preserveAspectRatio="none" aria-hidden="true">${edge}${spaces}${caps}${lines}</svg>`;
   }
   if (kind !== 'ladders') return '';
-  const { cols, rows, cells } = boardLayout(count, 'snake');
+  const { cols, rows, cells } = boardLayout(count, 'ladders');
   const at = (n: number) => ({ x: cells[n].col - .5, y: cells[n].row - .5 });
   let ladders = '', snakes = '';
   for (const [a, b] of Object.entries(boardJumps(count))) {

@@ -1,4 +1,41 @@
 // Generated from src/communicative. Run node scripts/sync-communicative-engine.mjs.
+// src/communicative/ladders.ts
+var laddersCols = (count) => count <= 16 ? 4 : count <= 40 ? 5 : count <= 54 ? 6 : count <= 70 ? 7 : count <= 88 ? 8 : 9;
+function laddersLayout(count) {
+  const cols = laddersCols(count), rows = Math.ceil(count / cols);
+  const cells = Array.from({ length: count }, (_, n) => {
+    const up = Math.floor(n / cols), k = n % cols;
+    return { up, col: up % 2 ? cols - 1 - k : k };
+  });
+  return { rows, cols, cells };
+}
+function laddersPieces(count) {
+  const { rows, cols, cells } = laddersLayout(count), at = (up, col) => cells.findIndex((c) => c.up === up && c.col === col);
+  const out = [], used = /* @__PURE__ */ new Set([0, count - 1]);
+  const place = (kind, lo, hi, g, aSide, bSide) => {
+    const aUp = kind === "snake" ? hi : lo, bUp = kind === "snake" ? lo : hi, a = at(aUp, g + aSide), b = at(bUp, g + bSide);
+    if (a < 0 || b < 0 || used.has(a) || used.has(b) || (kind === "snake" ? a <= b : a >= b)) return false;
+    if (out.some((t) => t.g === g && lo <= t.hi && hi >= t.lo)) return false;
+    if (kind === "snake" && out.some((t) => Math.abs(t.g - g) === 1 && (t.a.up === aUp || t.b.up === aUp)) && out.some((t) => Math.abs(t.g - g) === 1 && t.kind === "snake")) return false;
+    used.add(a);
+    used.add(b);
+    out.push({ kind, g, lo, hi, from: a, to: b, a: { up: aUp, side: aSide ? -1 : 1 }, b: { up: bUp, side: bSide ? -1 : 1 } });
+    return true;
+  };
+  const want = (kind, most, spans, lines) => {
+    const sides = kind === "snake" ? [[-1, 0], [0, -1], [-1, -1], [0, 0]] : [[-1, 0], [0, -1], [0, 0], [-1, -1]];
+    for (const [lo, hi] of spans) {
+      if (out.filter((p) => p.kind === kind).length >= most) return;
+      const g = lines.find((line) => line >= 1 && line < cols && sides.some(([a, b]) => place(kind, lo, hi, line, a, b)));
+      if (g !== void 0) lines = [...lines.filter((q) => q !== g), g];
+    }
+  };
+  const top = rows - 1, many = rows >= 6 ? 3 : rows >= 4 ? 2 : 1, mid = Math.ceil(cols / 2);
+  want("snake", many, [[Math.max(0, top - 3), top], [0, Math.min(2, top - 1)], [Math.max(0, top - 4), top - 2], [1, 3]].filter(([l, h]) => h > l), [mid, 1, cols - 1, mid - 1]);
+  want("ladder", many, [[0, 1], [top - 2, top - 1], [1, 3], [2, 3], [top - 3, top - 1], [1, 2]].filter(([l, h]) => l >= 0 && h > l && h <= top), [cols - 1, mid + 1, mid - 1, 1, mid]);
+  return out;
+}
+
 // src/communicative/maze.ts
 var SOUND_TURNS = { "/j/": -1, "/w/": 0, "/r/": 1 };
 var curly = (text) => `\u2018${text}\u2019`;
@@ -1241,7 +1278,7 @@ function oppositePairs(values) {
 }
 function boardLayout(count, style = "snake", wide = false) {
   const spread = style === "spiral" ? 1.5 : wide && style !== "ladders" && count > 16 ? 1.7 : 1;
-  const cols = Math.ceil(Math.sqrt(count * spread)), rows = Math.ceil(count / cols);
+  const cols = style === "ladders" ? laddersCols(count) : Math.ceil(Math.sqrt(count * spread)), rows = Math.ceil(count / cols);
   const cells = [];
   if (style === "spiral") {
     let left = 1, right = cols, top = 1, bottom = rows;
@@ -1355,31 +1392,7 @@ function boardSpots(count, style) {
     return { x: p.x, y: p.y, w: size, h: size, angle: 0, round: true };
   }).slice(0, count);
 }
-function boardJumps(count) {
-  const { cols, cells } = boardLayout(count, "snake"), jumps = {}, used = /* @__PURE__ */ new Set([0, count - 1]);
-  const pairs = count < 20 ? 1 : count < 36 ? 2 : 3;
-  const at = (row, col) => cells.findIndex((c) => c.row === row && c.col === Math.max(1, Math.min(cols, col)));
-  const free = (n, dir) => {
-    while (used.has(n) && n > 0 && n < count - 1) n += dir;
-    return n;
-  };
-  const add = (from, to) => {
-    if (from > 0 && from < count - 1 && to > 0 && to < count - 1 && Math.abs(to - from) >= cols - 1 && !used.has(from) && !used.has(to)) {
-      jumps[from] = to;
-      used.add(from);
-      used.add(to);
-    }
-  };
-  [0.12, 0.45, 0.7].slice(0, pairs).forEach((f, k) => {
-    const from = free(Math.max(1, Math.round(f * (count - 1))), 1), c = cells[from];
-    if (c) add(from, at(c.row - 1 - k % 2, c.col + (k % 2 ? 1 : -1)));
-  });
-  [0.58, 0.88, 0.32].slice(0, pairs).forEach((f, k) => {
-    const from = free(Math.min(count - 2, Math.round(f * (count - 1))), -1), c = cells[from];
-    if (c) add(from, at(c.row + 1 + (k + 1) % 2, c.col + (k % 2 ? -1 : 1)));
-  });
-  return jumps;
-}
+var boardJumps = (count) => Object.fromEntries(laddersPieces(count).map((p) => [p.from, p.to]));
 function boardArt(count, style) {
   const kind = boardStyleOf(style);
   if (kind === "spiral") {
@@ -1400,7 +1413,7 @@ function boardArt(count, style) {
     return `<svg class="board-art board-art-spiral" viewBox="0 0 ${cols2} ${rows2}" preserveAspectRatio="none" aria-hidden="true">${edge}${spaces}${caps}${lines}</svg>`;
   }
   if (kind !== "ladders") return "";
-  const { cols, rows, cells } = boardLayout(count, "snake");
+  const { cols, rows, cells } = boardLayout(count, "ladders");
   const at = (n) => ({ x: cells[n].col - 0.5, y: cells[n].row - 0.5 });
   let ladders = "", snakes = "";
   for (const [a, b] of Object.entries(boardJumps(count))) {
