@@ -254,7 +254,8 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
     });
     return { sources: out, project: { ...p, tracks } };
   }, [p, srcVer, rate]);
-  const { mix, settled, mixer } = useLiveMix(heard, rate);
+  const [dragId, setDragId] = useState(''); // the clip being moved: lifted, so it reads as in the hand
+  const { mix, settled, mixer } = useLiveMix(heard, rate, !!dragId);
   const total = Math.max(projectLen(p), 0.2);
 
   // ------------------------------------------------------------ playing
@@ -1354,7 +1355,6 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
     window.addEventListener('pointerup', up);
   };
   // Dragging a clip: the middle moves it; the sides trim it; the top corners set its fades.
-  const [dragId, setDragId] = useState(''); // the clip being moved: lifted, so it reads as in the hand
   const clipDown = (tr: Track, c: Clip, mode: 'move' | 'l' | 'r' | 'fi' | 'fo') => (e: React.PointerEvent) => {
     if (e.button !== 0) return;
     if (silMode) return silenceDown(e, tr.kind === 'voice' ? tr.id : undefined);

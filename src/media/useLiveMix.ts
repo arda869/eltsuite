@@ -6,7 +6,8 @@ type Heard = { project: Project; sources: Record<string, Float32Array> };
 
 // The sound of an open recording. The page shows an edit at once and the mix follows from its worker; while one is
 // being worked out only the newest edit waits. settled() is the mix of the project as it is now.
-export function useLiveMix(heard: Heard, rate: number) {
+// hold: a clip is being dragged, so only the place it is let go is worked out.
+export function useLiveMix(heard: Heard, rate: number, hold = false) {
   const [mix, setMix] = useState<Float32Array | null>(null);
   const made = useRef<Mixer | null>(null);
   const mixer = useCallback(() => (made.current ??= openMixer(rate)), [rate]);
@@ -37,7 +38,7 @@ export function useLiveMix(heard: Heard, rate: number) {
     n.gone = false;
     return () => { n.gone = true; n.run++; n.line = null; n.done = null; made.current?.close(); made.current = null; };
   }, []);
-  useEffect(() => { void follow().catch(() => {}); }, [heard, follow]);
+  useEffect(() => { if (!hold) void follow().catch(() => {}); }, [heard, follow, hold]);
   const settled = useCallback(async () => {
     while (now.current.done !== now.current.heard) await follow();
     return now.current.mix!;

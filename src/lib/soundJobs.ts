@@ -105,7 +105,7 @@ export function openMixer(rate: number) {
   };
   const used = (tracks: Project['tracks'], sources: Record<string, Float32Array>) =>
     Promise.all([...new Set(tracks.flatMap((t) => t.clips.map((c) => c.src)))].filter((id) => id !== 'silence' && sources[id]).map((id) => send(id, sources[id])));
-  const ask = async (op: 'mix' | 'once', project: Project, sources: Record<string, Float32Array>) => {
+  const work = async (op: 'mix' | 'once', project: Project, sources: Record<string, Float32Array>) => {
     if (h) try {
       await used(project.tracks, sources);
       if (h) return await (h as Helper).run<Float32Array>({ op, project, rate });
@@ -113,9 +113,9 @@ export function openMixer(rate: number) {
     return mixdown(project, sources, rate);
   };
   return {
-    mix: (project: Project, sources: Record<string, Float32Array>) => ask('mix', project, sources),
+    mix: (project: Project, sources: Record<string, Float32Array>) => work('mix', project, sources),
     // Another version of the same project (a song’s backing, one track), without touching the kept mix.
-    once: (project: Project, sources: Record<string, Float32Array>) => ask('once', project, sources),
+    once: (project: Project, sources: Record<string, Float32Array>) => work('once', project, sources),
     // A clip with its voice effect, for drawing it.
     wave: async (clip: Clip, sources: Record<string, Float32Array>): Promise<Wave> => {
       if (h) try {
