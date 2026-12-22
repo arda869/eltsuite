@@ -4,13 +4,13 @@ import assert from 'node:assert/strict';
 // sides (16 px on tablets and phones) and use all the width inside; pages to read or fill in stay in a middle
 // column, 1080 px at most; screens to work in reach the edges. The top bar is in the same place on all of them.
 const BROWSE = (d) => [['/', '.hm-page'], ['/classes', '.home'], [`/class/${d.classId}`, '.cw-page'], ['/lessons', '.af'], ['/collab', '.af'], ['/pdf', '.af'], ['/recordings', '.af'], ['/reading', '.af'],
-  ['/my-files', '.lib-shell > .ma'], ['/resource-hub', '.hb-frame'], ['/resource-hub/admin', '.rhe-main'], ['/messages', '.shell > .msg'], ['/colleagues', '.shell > .clg'], ['/admin', '.page-frame']];
+  ['/my-files', '.lib-shell > .ma'], ['/resource-hub', '.hb-frame'], ['/resource-hub/admin', '.rhe-main'], ['/people', '.shell > .msg'], ['/people?show=colleagues', '.shell > .msg'], ['/admin', '.page-frame']];
 const READ = [['/settings', '.page-frame']];
 
 // The clear space at both sides of what the page shows. A frame without a panel has it as padding, inside its scroll bar.
 const sides = (sel) => {
   const el = document.querySelector(sel), r = el.getBoundingClientRect(), c = getComputedStyle(el), w = innerWidth;
-  const padded = !el.matches('.is-panel, .msg, .clg');
+  const padded = !el.matches('.is-panel, .msg');
   const left = r.left + (padded ? parseFloat(c.paddingLeft) : 0);
   const right = padded ? w - (r.left + el.clientLeft + el.clientWidth - parseFloat(c.paddingRight)) : w - r.right;
   const bar = document.querySelector('.topbar').getBoundingClientRect(), icon = document.querySelector('.topbar .app-logo, .topbar .suite-mark')?.getBoundingClientRect();
