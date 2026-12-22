@@ -102,7 +102,8 @@ export function useFitFrame(ref: RefObject<HTMLElement | null>, on = true) {
     const view = el.ownerDocument.defaultView ?? window;
     let frame: HTMLElement | null = null;
     for (let up = el.parentElement; up && up !== el.ownerDocument.documentElement; up = up.parentElement) {
-      if (/(auto|scroll)/.test(view.getComputedStyle(up).overflowY)) { frame = up; break; }
+      // The look in the lesson editor has a frame of its own, also while nothing in it needs scrolling.
+      if (up.classList.contains('ca-typing-frame') || /(auto|scroll)/.test(view.getComputedStyle(up).overflowY)) { frame = up; break; }
     }
     // The frame gives the activity its room: less padding under it while it fits (players.css).
     frame?.classList.add('ca-fit-frame');

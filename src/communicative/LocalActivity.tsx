@@ -10,7 +10,7 @@ export const LocalActivityMode=createContext(false);
 export const EditorRestMode=createContext(false);
 const ActivityAtRest=lazy(()=>import('./ActivityTyping'));
 // Kept in step with TYPED_KINDS in activityParts.ts by test/communicative-way.test.mjs; named here so learners' pages don't load the editor.
-export const REST_LOOK_KINDS=['bingo','taboo','dominoes','memory'];
+export const REST_LOOK_KINDS=['bingo','taboo','dominoes','memory','findSomeone','survey','cue','strips','ranking'];
 /** An editor learner preview can project one seat without exposing teacher controls. */
 export const LocalLearnerPreviewMode=createContext<number|null>(null);
 type LocalActivityProps={node:JSONContent;classId?:string;renderItem?:(item:ActivityItem)=>React.ReactNode};

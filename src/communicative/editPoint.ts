@@ -8,3 +8,5 @@ export function takeEditPoint(): { x: number; y: number } | null {
   return p && Date.now() - p.at < 2000 ? p : null;
 }
 export const hasEditPoint = () => !!point && Date.now() - point.at < 2000;
+/** The point, left in place: the look may still be settling into its size, and its words are not yet where they will be. */
+export const peekEditPoint = (): { x: number; y: number } | null => (hasEditPoint() ? point : null);

@@ -522,7 +522,8 @@ export function ElementBar({ editor, host, space, skip = [] }: { editor: Editor;
   const listed = !block && !!listedLine(editor.view.nodeDOM(pos) as HTMLElement | null);
   const keep = (e: React.MouseEvent) => {
     // Clicks in the bar keep the cursor and the selection where they are.
-    if (!(e.target as HTMLElement).closest('input, textarea')) e.preventDefault();
+    // A table in the window (an activity's list) is typed in like a field: its cells take the cursor.
+    if (!(e.target as HTMLElement).closest('input, textarea, .ig')) e.preventDefault();
   };
   const Panel = kind.Panel && (kind.hasPanel?.(node) ?? true) ? kind.Panel : undefined;
   const grip = (

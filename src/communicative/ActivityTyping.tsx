@@ -1,8 +1,8 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { ActivityStage } from './ActivityStage';
-import { learnerLook, LIST_KEYS, listWords, locateParts, ONE_CARD_KINDS, partNoun, textColumns, useChosenPart, type Part, type Spot, type Wanted } from './activityParts';
+import { learnerLook, listOf, listWords, locateParts, ONE_CARD_KINDS, partNoun, textColumns, useChosenPart, type Part, type Spot, type Wanted } from './activityParts';
 import './activity-typing.css';
-import { hasEditPoint, takeEditPoint } from './editPoint';
+import { hasEditPoint, peekEditPoint, takeEditPoint } from './editPoint';
 import type { ActivityConfig } from './model';
 
 // Any activity in the lesson editor, drawn as a learner sees it, at rest and while editing. Clicked, the words
@@ -14,9 +14,10 @@ const near = (a: number, b: number) => Math.abs(a - b) < 1;
 const same = (a: Box[], b: Box[]) => a.length === b.length && a.every((x, i) => { const y = b[i]; return x.row === y.row && x.key === y.key && x.i === y.i && near(x.top, y.top) && near(x.left, y.left) && near(x.width, y.width) && near(x.height, y.height) && near(x.room.left, y.room.left) && near(x.room.width, y.room.width) && near(x.pad.top, y.pad.top) && x.font === y.font && x.align === y.align && x.label === y.label; });
 const isSpot = (a: Spot | null | undefined, b: Spot) => !!a && a.row === b.row && a.key === b.key && a.i === b.i;
 const spotId = (s: Spot) => `${s.row}:${s.key}` + (s.i === undefined ? '' : `:${s.i}`);
-const MOST_WORDS = 5;
 /** The smallest a look is drawn, next to its live teaching size. */
-const LEAST_DRAWN = 0.7;
+const LEAST_DRAWN = 0.6;
+/** How large a look is drawn when it shows a page at a time. */
+const PAGED_DRAWN = 0.8;
 
 /**
  * The room the look has: from its top to the foot of the task's frame, less a fixed space under it (the
@@ -24,6 +25,21 @@ const LEAST_DRAWN = 0.7;
  * it, as it does in a live lesson (players.tsx: useFitFrame, FitBox). Off on a phone and where nothing bounds
  * the height: the look takes the height it needs.
  */
+/** Nothing on the look is played or tabbed to in the editor, except its page arrows where it shows a page at a time. */
+function useStillLook(ref: RefObject<HTMLElement | null>) {
+  useEffect(() => {
+    const el = ref.current; if (!el) return;
+    const still = () => { for (const part of el.querySelectorAll<HTMLElement>('.fb-view, .as-side, .ca-stage-main > :not(.fb), .ca-typing-frame > .ca > :not(.ca-fit-main)')) if (!part.hasAttribute('inert')) part.setAttribute('inert', ''); };
+    // Where the look is longer than its frame (a narrow window), the frame scrolls, so the keyboard can reach it to scroll.
+    const reach = () => { const f = el.querySelector<HTMLElement>('.ca-typing-frame'); if (!f) return; const over = f.scrollHeight - f.clientHeight, scrolls = over > 2, want = scrolls ? '' : 'hidden'; /* A pixel or two of rounding is not something to scroll. */ if (f.style.overflowY !== want) f.style.overflowY = want; if (scrolls) { f.tabIndex = 0; f.setAttribute('role', 'group'); f.setAttribute('aria-label', 'The activity as learners see it'); } else { f.removeAttribute('tabindex'); f.removeAttribute('role'); f.removeAttribute('aria-label'); } };
+    const both = () => { still(); reach(); };
+    both();
+    const mo = new MutationObserver(both); mo.observe(el, { childList: true, subtree: true, attributes: true, attributeFilter: ['style'] });
+    const ro = new ResizeObserver(reach); ro.observe(el);
+    return () => { mo.disconnect(); ro.disconnect(); };
+  }, [ref]);
+}
+
 function useLookRoom(ref: RefObject<HTMLElement | null>, under: number) {
   useLayoutEffect(() => {
     const el = ref.current; if (!el) return;
@@ -42,7 +58,7 @@ function useLookRoom(ref: RefObject<HTMLElement | null>, under: number) {
       const top = el.getBoundingClientRect().top - lift - frame.getBoundingClientRect().top + frame.scrollTop - frame.clientTop;
       const room = Math.max(260, Math.floor(frame.clientHeight - top - under));
       // The largest size at which all of it fits: laid out in a taller room, step by step, and drawn that much
-      // smaller. Past LEAST_DRAWN it is not made smaller: the activity shows a page at a time (FitBox).
+      // smaller. What does not fit even at LEAST_DRAWN shows a page at a time (FitBox), drawn at PAGED_DRAWN.
       const holder = el.querySelector<HTMLElement>('.ca-typing-frame'), stage = holder?.querySelector<HTMLElement>(':scope > .ca[data-fit]') ?? null;
       const apply = (tall: number) => { el.style.height = room + 'px'; el.style.setProperty('--look-z', String(room / tall)); el.style.setProperty('--look-tall', tall + 'px'); el.setAttribute('data-room', ''); };
       let tall = room;
@@ -54,7 +70,9 @@ function useLookRoom(ref: RefObject<HTMLElement | null>, under: number) {
           tall = Math.round(room / z);
           apply(tall); stage.style.setProperty('--ca-fit', tall - pad + 'px');
           // What the activity's own fitting takes up is allowed for (FitBox draws up to an eighth smaller).
-          if (inners.every(i => i.offsetHeight * 0.885 <= (i.parentElement?.clientHeight ?? 0) + 1) || z - 0.04 < LEAST_DRAWN) break;
+          if (inners.every(i => i.offsetHeight * 0.885 <= (i.parentElement?.clientHeight ?? 0) + 1)) break;
+          // Too much for one screen at any size worth reading: a page at a time, at a size that reads well.
+          if (z - 0.04 < LEAST_DRAWN) { tall = Math.round(room / PAGED_DRAWN); break; }
         }
         inners.forEach((i, n) => { i.style.cssText = saved[n]; });
         if (fit) stage.style.setProperty('--ca-fit', fit); else stage.style.removeProperty('--ca-fit');
@@ -97,9 +115,10 @@ export function ActivityTyping({ c, half, classId, active, chosen, select, onCho
   const key = JSON.stringify(c);
   const look = useMemo(() => learnerLook(c, { half, row: oneCard ? row : 0 }), [key, half, oneCard ? row : 0]); // eslint-disable-line react-hooks/exhaustive-deps
   const whole = (p: Part) => { const item = c.items[p.row], col = cols.find(x => x.key === p.key); return item && col ? col.get(item) : ''; };
-  const textOf = (p: Spot) => (p.i === undefined ? whole(p) : listWords(whole(p))[p.i] ?? '');
+  const textOf = (p: Spot) => (p.i === undefined ? whole(p) : listWords(p.key, whole(p))[p.i] ?? '');
   const noun = partNoun(c.kind);
   useLookRoom(stage, UNDER_LOOK);
+  useStillLook(stage);
 
   // Where each part's words are, inside this box. Measured again whenever the look changes size or content.
   useLayoutEffect(() => {
@@ -108,14 +127,15 @@ export function ActivityTyping({ c, half, classId, active, chosen, select, onCho
     let raf = 0;
     const measure = () => {
       const a = frame.getBoundingClientRect(), seen = root.getBoundingClientRect();
-      const wanted = c.items.flatMap((item, n) => (oneCard && n !== row ? [] : cols.flatMap((col): Wanted[] => (LIST_KEYS.includes(col.key) ? listWords(col.get(item)).map((text, i) => ({ row: n, key: col.key, i, text })) : [{ row: n, key: col.key, text: col.get(item) }]))));
+      const wanted = c.items.flatMap((item, n) => (oneCard && n !== row ? [] : cols.flatMap((col): Wanted[] => (listOf(col.key) ? listWords(col.key, col.get(item)).map((text, i) => ({ row: n, key: col.key, i, text })) : [{ row: n, key: col.key, text: col.get(item) }]))));
       const next = locateParts(root, wanted).flatMap((f): Box[] => {
         const r = f.rect(), room = f.room(), t = f.text(), cs = getComputedStyle(f.words);
         // Drawn smaller than its own measures (a short room): the typing box's type is as large as it looks.
         const k = f.words.offsetHeight ? f.words.getBoundingClientRect().height / f.words.offsetHeight : 1, sized = (v: string) => (parseFloat(v) ? parseFloat(v) * k + 'px' : v);
         // Not on show (a later page of a long activity): it is edited in the list.
         const mx = (r.left + r.right) / 2, my = (r.top + r.bottom) / 2;
-        if (mx < seen.left || mx > seen.right || my < seen.top || my > seen.bottom) return [];
+        const page = f.words.closest('.fb-view')?.getBoundingClientRect() ?? seen;
+        if (mx < seen.left || mx > seen.right || my < seen.top || my > seen.bottom || mx < page.left || mx > page.right || my < page.top || my > page.bottom) return [];
         const col = cols.find(x => x.key === f.key);
         // The words keep their place: the same side, the same first line.
         const before = t.left - room.left, after = room.right - t.right;
@@ -123,7 +143,7 @@ export function ActivityTyping({ c, half, classId, active, chosen, select, onCho
         const line = (parseFloat(cs.lineHeight) || 0) * k, lines = Math.max(1, Math.round(t.height / (line || t.height || 1)));
         const lead = line ? Math.max(0, (line * lines - t.height) / 2) : 0;
         const text = col?.get(c.items[f.row]) ?? '';
-        const label = f.i === undefined ? `${col?.label ?? 'Words'}, ${noun} ${f.row + 1}: ${text}. Press Enter to type on it.` : `${col?.label ?? 'Words'}, word ${f.i + 1}, ${noun} ${f.row + 1}: ${listWords(text)[f.i] ?? ''}. Press Enter to type on it.`;
+        const label = f.i === undefined ? `${col?.label ?? 'Words'}, ${noun} ${f.row + 1}: ${text}. Press Enter to type on it.` : `${col?.label ?? 'Words'}, ${listOf(f.key)?.one ?? 'word'} ${f.i + 1}, ${noun} ${f.row + 1}: ${listWords(f.key, text)[f.i] ?? ''}. Press Enter to type on it.`;
         return [{ row: f.row, key: f.key, i: f.i, top: r.top - a.top, left: r.left - a.left, width: r.width, height: r.height,
           room: { top: room.top - a.top, left: room.left - a.left, width: room.width, height: room.height },
           pad: { top: Math.max(0, t.top - room.top - lead), left: Math.max(0, before), right: Math.max(0, after) },
@@ -137,15 +157,22 @@ export function ActivityTyping({ c, half, classId, active, chosen, select, onCho
     measure();
     const ro = new ResizeObserver(soon); ro.observe(frame); ro.observe(root);
     const mo = new MutationObserver(soon); mo.observe(root, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['style', 'data-fit'] });
-    return () => { cancelAnimationFrame(raf); ro.disconnect(); mo.disconnect(); };
+    // Another page of a long activity: its words are the ones that take typing now.
+    const turned = () => { window.setTimeout(soon, 60); window.setTimeout(soon, 400); };
+    root.addEventListener('scroll', turned, true); root.addEventListener('click', turned);
+    // A card that arrives with a movement is measured where it comes to rest.
+    root.addEventListener('animationend', soon, true); root.addEventListener('transitionend', soon, true);
+    // A picture that loads late, a font, the look settling into its size: the places are kept true without waiting for a change in the page.
+    const tick = window.setInterval(measure, 500);
+    return () => { window.clearInterval(tick); cancelAnimationFrame(raf); ro.disconnect(); mo.disconnect(); root.removeEventListener('scroll', turned, true); root.removeEventListener('click', turned); root.removeEventListener('animationend', soon, true); root.removeEventListener('transitionend', soon, true); };
   }, [active, key, half, row, oneCard]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // A word of a list is written back into its list; an empty one goes away.
   const commit = () => {
     if (!editing || draft.trim() === textOf(editing).trim()) return;
     if (editing.i === undefined) return onText(editing, draft.trim());
-    const words = listWords(whole(editing)); words[Math.min(editing.i, words.length)] = draft.trim();
-    onText({ row: editing.row, key: editing.key }, words.filter(Boolean).join(', '));
+    const words = listWords(editing.key, whole(editing)); words[Math.min(editing.i, words.length)] = draft.trim();
+    onText({ row: editing.row, key: editing.key }, words.filter(Boolean).join(listOf(editing.key)?.join ?? ', '));
   };
   const open = (p: Spot, text?: string) => { if (editing) commit(); select(); onChoose({ row: p.row, key: p.key }); setEditing(p); setDraft(text ?? textOf(p)); };
   const close = () => { commit(); setEditing(null); };
@@ -161,11 +188,11 @@ export function ActivityTyping({ c, half, classId, active, chosen, select, onCho
     if (!editing) return;
     if (editing.i !== undefined) {
       // In a list: the next word, or a new one after the last. An emptied word goes, and the ones after it move up.
-      const words = listWords(whole(editing)), gone = !draft.trim() && editing.i < words.length, here = draft.trim() ? editing.i + 1 : editing.i;
+      const words = listWords(editing.key, whole(editing)), gone = !draft.trim() && editing.i < words.length, here = draft.trim() ? editing.i + 1 : editing.i;
       const to = by > 0 ? (gone ? editing.i : editing.i + 1) : editing.i - 1;
       const text = by > 0 ? words[editing.i + 1] : words[to];
       if (to >= 0 && text !== undefined) return open({ ...editing, i: to }, text);
-      if (by > 0 && add && draft.trim() && here < MOST_WORDS) return open({ ...editing, i: here }, '');
+      if (by > 0 && add && draft.trim() && here < (listOf(editing.key)?.most ?? 5)) return open({ ...editing, i: here }, '');
     }
     const i = boxes.findIndex(b => isSpot(editing, b));
     const from = i >= 0 ? i : by > 0 ? boxes.length : -1, next = boxes[from + by];
@@ -175,16 +202,16 @@ export function ActivityTyping({ c, half, classId, active, chosen, select, onCho
   // The click that started editing the task opens the words under it.
   useEffect(() => {
     if (!active || !boxes.length || !hasEditPoint() || !host.current) return;
-    const a = host.current.getBoundingClientRect(), p = takeEditPoint();
+    const a = host.current.getBoundingClientRect(), p = peekEditPoint();
     const hit = p && boxes.find(b => p.x >= a.left + b.left && p.x <= a.left + b.left + b.width && p.y >= a.top + b.top - 4 && p.y <= a.top + b.top + b.height + 4);
-    if (hit) open(hit);
+    if (hit) { takeEditPoint(); open(hit); }
   }, [active, boxes]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!look) return null;
-  const fieldLabel = editing ? `${cols.find(x => x.key === editing.key)?.label ?? 'Words'}${editing.i === undefined ? '' : `, word ${editing.i + 1}`}, ${noun} ${editing.row + 1}` : '';
+  const fieldLabel = editing ? `${cols.find(x => x.key === editing.key)?.label ?? 'Words'}${editing.i === undefined ? '' : `, ${listOf(editing.key)?.one ?? 'word'} ${editing.i + 1}`}, ${noun} ${editing.row + 1}` : '';
   return (
     <div ref={host} className={'ca-typing' + (active ? ' is-active' : '')} data-kind={c.kind}>
-      <div ref={stage} className="ca-typing-look ca-rest-stage" {...{ inert: '' }}>
+      <div ref={stage} className="ca-typing-look ca-rest-stage">
         <div className="ca-typing-zoom"><div className="ca-typing-frame">
           <ActivityStage fit classId={classId} teacher={look.teacher} config={look.config} state={look.state} selfId={look.selfId} send={() => {}} />
         </div></div>
@@ -196,10 +223,10 @@ export function ActivityTyping({ c, half, classId, active, chosen, select, onCho
       ))}
       {active && editing && at && (
         <textarea ref={field} rows={1} data-autogrow="off" data-own-escape="" className="ca-part-edit" aria-label={fieldLabel} value={draft}
-          placeholder={editing.i === undefined ? cols.find(x => x.key === editing.key)?.placeholder : 'Another word'}
+          placeholder={editing.i === undefined ? cols.find(x => x.key === editing.key)?.placeholder : `Another ${listOf(editing.key)?.one ?? 'word'}`}
           style={{ top: at.room.top, left: at.room.left, width: at.room.width, minHeight: at.room.height, font: at.font, letterSpacing: at.spacing, textTransform: at.transform as 'none', textAlign: at.align,
             paddingTop: at.pad.top, paddingLeft: at.align === 'left' ? at.pad.left : at.align === 'center' ? Math.min(at.pad.left, 4) : 4, paddingRight: at.align === 'right' ? at.pad.right : at.align === 'center' ? Math.min(at.pad.right, 4) : 4 }}
-          onChange={e => setDraft(editing.i === undefined ? e.target.value : e.target.value.replace(/[,;\n]/g, ''))}
+          onChange={e => setDraft(editing.i === undefined ? e.target.value : e.target.value.replace(new RegExp(listOf(editing.key)?.split.source ?? '\\n', 'g'), editing.key === 'useful' ? ' ' : ''))}
           onBlur={() => commit()}
           onKeyDown={e => {
             if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); step(1, true); }
@@ -219,10 +246,11 @@ export default function ActivityAtRest({ c, half, classId }: { c: ActivityConfig
   const look = useMemo(() => learnerLook(c, { half, row }), [key, half, row]); // eslint-disable-line react-hooks/exhaustive-deps
   const stage = useRef<HTMLDivElement>(null);
   useLookRoom(stage, UNDER_LOOK);
+  useStillLook(stage);
   if (!look) return null;
   return (
     <div className="ca ca-typed"><div className="ca-typing" data-kind={c.kind}>
-      <div ref={stage} className="ca-typing-look ca-rest-stage" {...{ inert: '' }}>
+      <div ref={stage} className="ca-typing-look ca-rest-stage">
         <div className="ca-typing-zoom"><div className="ca-typing-frame">
           <ActivityStage fit classId={classId} teacher={look.teacher} config={look.config} state={look.state} selfId={look.selfId} send={() => {}} />
         </div></div>

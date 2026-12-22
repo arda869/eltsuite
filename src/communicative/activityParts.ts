@@ -9,7 +9,7 @@ import type { ActivityConfig, ActivityKind } from './model';
 // each part is on the screen.
 
 /** The kinds edited on their own look. The others still open the older form. */
-export const TYPED_KINDS: readonly ActivityKind[] = ['bingo', 'taboo', 'dominoes', 'memory'];
+export const TYPED_KINDS: readonly ActivityKind[] = ['bingo', 'taboo', 'dominoes', 'memory', 'findSomeone', 'survey', 'cue', 'strips', 'ranking'];
 export const isTypedKind = (kind: ActivityKind) => TYPED_KINDS.includes(kind);
 
 /** Kinds that show a learner one card at a time: the look shows the card that is chosen. */
@@ -53,7 +53,7 @@ export type Look = { config: ActivityConfig; state: ActivityState; selfId: strin
 
 /** The activity as a learner sees it once it has started. `row` is the card to show where learners see one at a
  * time; `half` is Learner A or B where each has their own. Before it can start, the teacher's ready screen. */
-export function learnerLook(c: ActivityConfig, opts: { half?: 'A' | 'B'; row?: number } = {}): Look | null {
+export function learnerLook(c: ActivityConfig, opts: { half?: 'A' | 'B'; row?: number; dotted?: boolean } = {}): Look | null {
   let ready: ActivityState;
   // The same shuffle every time, so nothing moves while the teacher types.
   let seed = 20261222;
@@ -72,13 +72,26 @@ export function learnerLook(c: ActivityConfig, opts: { half?: 'A' | 'B'; row?: n
     if (c.kind === 'taboo') { run.cardIndex = row; const describer = currentPerson(run)?.id ?? seat; return { config: configForLearner(c, run, describer), state: stateForLearner(c, run, describer), selfId: describer, teacher: false }; }
     return { config: configForLearner(c, run, seat), state: stateForLearner(c, run, seat), selfId: seat, teacher: false };
   } catch {
-    return { config: c, state: ready, selfId: 'teacher', teacher: true };
+    // Not ready to start (a new one with nothing written): still the learner's look, with “…” where words are missing.
+    if (!opts.dotted && c.items.some(it => !it.title.trim())) {
+      const look = learnerLook({ ...c, items: c.items.map(it => (it.title.trim() ? it : { ...it, title: '…' })) }, { ...opts, dotted: true });
+      if (look && !look.teacher) return look;
+    }
+    // Still not ready (too few prompts, say): what a learner sees before it starts, never the teacher's controls.
+    try { const seat = opts.half === 'B' ? 'preview-b' : 'preview-a'; return { config: configForLearner(c, ready, seat), state: stateForLearner(c, ready, seat), selfId: seat, teacher: false }; }
+    catch { return { config: c, state: ready, selfId: 'teacher', teacher: true }; }
   }
 }
 
-/** Columns that hold a short list (taboo words): each word is drawn on a line of its own and typed there. */
-export const LIST_KEYS: readonly string[] = ['taboo'];
-export const listWords = (text: string) => text.split(/,|;|\n/).map(x => x.trim()).filter(Boolean);
+/** Columns that hold a short list (taboo words, a survey's answers, useful language): each is drawn on a line of
+ * its own and typed there. How the column's text splits into them, how they join again, and how many it takes. */
+const LISTS: Record<string, { split: RegExp; join: string; most: number; one: string }> = {
+  taboo: { split: /,|;|\n/, join: ', ', most: 5, one: 'word' },
+  options: { split: /;|\n/, join: '; ', most: 8, one: 'answer' },
+  useful: { split: /\s*·\s*|\n/, join: ' · ', most: 8, one: 'line' },
+};
+export const listOf = (key: string) => LISTS[key];
+export const listWords = (key: string, text: string) => text.split(LISTS[key]?.split ?? /\n/).map(x => x.trim()).filter(Boolean);
 /** A part of a part: one word of a list. */
 export type Spot = Part & { i?: number };
 
@@ -93,7 +106,7 @@ export type Found = Spot & { rect: () => DOMRect; room: () => DOMRect; text: () 
 // The width words in a line have to grow into: the inside of the block they sit in, never past their card.
 function roomFor(el: HTMLElement, tight: () => DOMRect, root: HTMLElement, words: () => DOMRect): () => DOMRect {
   return () => {
-    const r = tight(), wide = Math.min(r.width, words().width);
+    const r = tight(), w = words(), wide = Math.min(r.width, w.width);
     let block: HTMLElement = el;
     const px = (v: string) => parseFloat(v) || 0;
     // The inside of a box, in screen pixels (the look may be drawn smaller than its own measures).
@@ -104,8 +117,9 @@ function roomFor(el: HTMLElement, tight: () => DOMRect, root: HTMLElement, words
     // Only a line with nothing beside it: a card in a row of cards keeps its own width.
     const beside = (e: HTMLElement) => { const me = e.getBoundingClientRect(); return [...(e.parentElement?.children ?? [])].some(o => { if (o === e) return false; const or = o.getBoundingClientRect(); return or.width > 0 && or.top < me.bottom - 2 && or.bottom > me.top + 2; }); };
     while (Math.max(b.right - b.left, r.width) - wide < 24 && !beside(block) && block !== root && block.parentElement && block.parentElement !== root) { block = block.parentElement; b = inside(block); }
-    const left = Math.min(r.left, b.left), right = Math.max(r.right, b.right);
-    return new DOMRect(left, r.top, right - left, r.height);
+    // Always around the words themselves, wherever their box says it is.
+    const left = Math.min(r.left, b.left, w.left), right = Math.max(r.right, b.right, w.right), top = Math.min(r.top, w.top), bottom = Math.max(r.bottom, w.bottom);
+    return new DOMRect(left, top, right - left, bottom - top);
   };
 }
 

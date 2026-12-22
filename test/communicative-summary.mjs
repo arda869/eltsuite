@@ -1,7 +1,7 @@
-// Tracker 4.07 in the mock app: Find someone who, surveys and cue cards show a short summary inside the task
-// (board 10). At rest: one header with chips, Preview, Edit and •••, the items in two columns and the useful
-// language. Editing: the items first, then the settings in a grid, then what is left to do. Then each kind is
-// taught live: the teacher's controls and each learner's own view still work.
+// Find someone who, surveys and cue cards in the mock app. In the lesson editor each is shown as learners see
+// it, at rest and while editing (editing an activity never changes its look): its words are typed on it, and
+// the edit window beside it has the chosen part, the whole activity, More settings and everything as a list,
+// with Try it, See it on paper and the Hub's ideas at its foot. Then each kind is taught live: the teacher's controls and each learner's own view still work.
 // node test/communicative-summary.mjs               starts its own mock app
 // BASE=http://127.0.0.1:5305 SHOTS=dir node test/communicative-summary.mjs   uses a running one and saves screenshots
 import assert from 'node:assert/strict';
@@ -67,107 +67,90 @@ try {
   });
   await t.goto(`${base}/class/${demo.classId}/lesson/${demo.itemId}?as=teacher`);
 
+  const win = t.locator('.el-win');
   for (const k of KINDS) {
     await t.getByRole('button', { name: k.task }).first().click();
     const node = t.locator(`.ca-editor-node.ca-editing-${k.kind}`).first();
     await node.waitFor();
-    // At rest: a summary, not the game. The header names it and how it is set up.
-    await node.locator('.ca-rest.ca-sum').waitFor();
-    assert.equal(await node.locator('.ca-rest-stage').count(), 0, `${k.label}: at rest it is a summary, not the game`);
-    assert.equal(await node.locator('.ca-sum-name').innerText(), k.label);
-    assert.deepEqual(await node.locator('.ca-sum-chips > span').allInnerTexts(), k.chips);
-    const items = node.locator('.ca-sum-items > li');
-    assert.equal(await items.count(), Math.min(8, Number(k.chips[0].split(' ')[0])));
-    assert.match(await items.first().innerText(), new RegExp(`^1\\s+${k.first.replace(/[?]/g, '\\?')}`));
-    // Two columns: the second item sits beside the first.
-    const [one, two] = [await items.nth(0).boundingBox(), await items.nth(1).boundingBox()];
-    assert.ok(Math.abs(one.y - two.y) < 2 && two.x > one.x + 100, `${k.label}: items in two columns`);
-    if (k.more) assert.equal(await node.locator('.ca-sum-more').innerText(), k.more);
-    assert.equal((await node.locator('.ca-sum-useful span').innerText()).trim(), k.useful);
+    // The activity is shown as learners see it, at rest and while editing: never a summary in its place.
+    const look = node.locator('.ca-typing-look');
+    await look.waitFor();
+    assert.equal(await node.locator('.ca-sum, .ca-grid-wrap').count(), 0, `${k.label}: the activity is its own look, not a summary or a table`);
+    await look.getByText(k.first, { exact: false }).first().waitFor();
     // No Start, Reset or learner picker while editing: those live in Teaching.
     assert.equal(await node.getByRole('button', { name: /Start|Reset|Try the activity/ }).count(), 0);
-    // The header's buttons are one height.
-    const heights = await node.locator('.ca-sum-actions button').evaluateAll(buttons => buttons.map(button => Math.round(button.getBoundingClientRect().height)));
-    assert.ok(heights.every(height => height === 30), `${k.label}: header buttons are 30 px (${heights})`);
+    // Nothing left to do on a finished activity.
+    assert.equal(await node.locator('.ca-rest-missing').count(), 0, `${k.label}: a finished activity says something is still to do`);
+    // A click on its words chooses it: the edit window opens beside it, named after the activity.
+    await node.locator('.ca-part').first().click();
+    await win.waitFor();
+    assert.equal(await win.getAttribute('aria-label'), `${k.label} settings window`);
+    const sections = await win.locator('.el-sec').evaluateAll(list => list.map(sec => sec.getAttribute('aria-label') ?? sec.querySelector('.el-more-toggle')?.textContent?.trim() ?? ''));
+    // The chosen part first, then the whole activity, More settings, and everything as a list.
+    assert.match(sections[0], /^This /); assert.equal(sections[1], 'The whole activity'); assert.equal(sections[2], 'More settings');
+    // Same words for the same thing: the list is counted in the activity's own noun (“10 prompts”, not “10 items”).
+    assert.equal(sections[3], `See all ${k.chips[0]} as a list`, `${k.label}: the list's count`);
+    assert.equal(await win.locator('.el-sec-more .el-more-toggle').first().getAttribute('aria-expanded'), 'false', 'More settings is closed until needed');
+    // Who plays is not one of the settings (it is the task's Interaction), and the window never says who sees it.
+    assert.equal(await win.getByText('Play with', { exact: true }).count(), 0, `${k.label}: the editor still asks who plays`);
+    assert.equal(await win.getByText(/Only you (can )?see this/).count(), 0);
+    // The window's buttons at its foot are one height.
+    const heights = await win.locator('.ca-panel-foot button').evaluateAll(buttons => buttons.map(button => Math.round(button.getBoundingClientRect().height)));
+    assert.ok(heights.length >= 2 && heights.every(height => height === heights[0]), `${k.label}: the window's foot buttons are one height (${heights})`);
     await node.scrollIntoViewIfNeeded();
-    await shot(node, `4.07-${k.slug}-summary`);
-    await axe(t, `.ca-editor-node.ca-editing-${k.kind}`, `${k.label}: the summary`);
+    await shot(t, `4.07-${k.slug}-editing`);
+    await axe(t, `.ca-editor-node.ca-editing-${k.kind}`, `${k.label}: the look`);
+    await axe(t, '.el-win', `${k.label}: the edit window`);
 
-    // Preview opens the same window as before, on screen or on paper.
-    await node.getByRole('button', { name: 'Preview', exact: true }).click();
-    await t.getByRole('menuitem', { name: 'Preview on screen' }).click();
-    const preview = t.getByRole('dialog', { name: `Preview: ${k.label}` });
-    await preview.waitFor();
-    await preview.getByRole('button', { name: 'Close', exact: true }).click();
-    assert.ok(await node.evaluate(element => element.classList.contains('ca-at-rest')), 'previewing does not open the card');
+    // Try it opens the same window as Preview did, on screen; See it on paper, on paper.
+    for (const name of ['Try it', 'See it on paper']) {
+      if ((await win.count()) === 0) { await node.locator('.ca-part').first().click(); await win.waitFor(); }
+      await win.getByRole('button', { name, exact: true }).click();
+      const preview = t.getByRole('dialog', { name: `Preview: ${k.label}` });
+      await preview.waitFor();
+      await preview.getByRole('button', { name: 'Close', exact: true }).click();
+      await preview.waitFor({ state: 'detached' });
+    }
     // ••• holds Delete.
-    await node.getByRole('button', { name: `More for this ${k.label.toLowerCase()}` }).click();
+    if ((await win.count()) === 0) { await node.locator('.ca-part').first().click(); await win.waitFor(); }
+    await win.locator('.el-more').click();
     await t.getByRole('menuitem', { name: 'Delete' }).waitFor();
     await t.keyboard.press('Escape');
-
-    // Edit: the items first, then the settings, then what is left to do.
-    await node.getByRole('button', { name: 'Edit', exact: true }).click();
-    await node.locator('.ca-grid-wrap').waitFor();
-    const order = await node.evaluate(element => [...element.children].map(child => child.className.split(' ')[0]).filter(name => ['ca-sum-head', 'ca-grid-wrap', 'ca-editor', 'ca-more-fold', 'ca-sum-ready'].includes(name)));
-    assert.deepEqual(order, ['ca-sum-head', 'ca-grid-wrap', 'ca-editor', 'ca-more-fold', 'ca-sum-ready']);
-    assert.equal(await node.locator('.ca-grid-head b').textContent(), k.grid);
-    // Same words for the same thing: the count over the items says what the header chip says (“10 prompts”, not “10 items”).
-    assert.equal(await node.locator('.ca-grid-head .hint').textContent(), k.chips[0], `${k.label}: the items' count matches the header`);
-    // The Settings heading looks like the items' heading above it: same type, same letter-spacing.
-    const look = selector => node.locator(selector).first().evaluate(element => { const style = getComputedStyle(element); return [style.font, style.letterSpacing, style.textTransform, style.color].join(' | '); });
-    assert.equal(await look('.ca-sum-section'), await look('.ca-grid-head b'), `${k.label}: the Settings heading matches the items' heading`);
-    assert.equal(await node.locator('.ca-more-fold').evaluate(fold => fold.open), false, 'More for each card is closed until needed');
-    assert.equal(await node.locator('.ca-sum-ready .ok').innerText(), 'Ready to start');
-    assert.equal((await node.locator('.ca-sum-ready').innerText()).replace('Ready to start', '').trim(), k.ready);
-    for (const name of ['Preview on screen', 'Preview on paper', 'Done']) await node.getByRole('button', { name, exact: true }).waitFor();
-    // Settings in a grid: the first two share a row. Who plays is no longer one of them (it is the task's Interaction).
-    assert.equal(await node.getByText('Play with', { exact: true }).count(), 0, `${k.label}: the editor still asks who plays`);
-    const tiles = node.locator('.ca-editor-side > .ca-setting');
-    if (await tiles.count() > 1) { const [one, two] = [await tiles.nth(0).boundingBox(), await tiles.nth(1).boundingBox()]; assert.ok(Math.abs(one.y - two.y) < 4, `${k.label}: settings sit in a grid`); }
-    // Two pictures of editing: the header with the items, then the settings down to what is left to do.
-    // The text toolbar stays at the top of the task as it scrolls, so the activity starts just under it.
-    await node.evaluate(element => { const scroller = element.closest('.frame-body'); const bar = scroller?.querySelector('.toolbar')?.getBoundingClientRect().bottom ?? 0; scroller?.scrollBy(0, element.getBoundingClientRect().top - bar - 12); });
-    await t.waitForTimeout(200);
-    const head = await node.locator('.ca-sum-head').boundingBox();
-    const covered = await t.evaluate(({ x, y }) => !document.elementFromPoint(x, y)?.closest('.ca-sum-head'), { x: head.x + 60, y: head.y + head.height / 2 });
-    assert.equal(covered, false, `${k.label}: the header shows while editing`);
-    await shot(t, `4.07-${k.slug}-editing`);
-    await node.locator('.ca-sum-ready').scrollIntoViewIfNeeded();
-    await t.waitForTimeout(200);
-    await shot(t, `4.07-${k.slug}-editing-settings`);
-    await axe(t, `.ca-editor-node.ca-editing-${k.kind}`, `${k.label}: editing`);
-    // A change in the grid shows in the summary when you're done.
+    // A change in the list shows on the look straight away.
     if (k.kind === 'survey') {
-      await node.locator('.ig [data-cell="0:0"]').fill('How do you usually get to class?');
-      await t.waitForTimeout(300);
+      if ((await win.count()) === 0) { await node.locator('.ca-part').first().click(); await win.waitFor(); }
+      await win.locator('.ca-panel-list .el-more-toggle').click();
+      await win.locator('.ig [data-cell="0:0"]').fill('How do you usually get to class?');
+      await look.getByText('How do you usually get to class?').first().waitFor();
     }
-    await node.getByRole('button', { name: 'Done', exact: true }).click();
-    await node.locator('.ca-rest.ca-sum').waitFor();
-    if (k.kind === 'survey') assert.match(await items.first().innerText(), /How do you usually get to class\?/);
+    await t.keyboard.press('Escape');
   }
-  // One nobody has written yet opens ready to edit, says what is left, and rests as a summary that says how to fill it.
+  // One nobody has written yet: its look is there to type on, it says what is left to do, and the window offers ideas.
   await t.getByRole('button', { name: 'New mingle' }).first().click();
   const fresh = t.locator('.ca-editor-node.ca-editing-findSomeone').first();
-  await fresh.locator('.ca-grid-wrap').waitFor();
-  assert.equal(await fresh.evaluate(element => element.classList.contains('ca-at-rest')), false, 'an empty activity opens ready to edit');
-  assert.equal(await fresh.locator('.ca-sum-ready .warm').innerText(), 'Still to do');
-  await fresh.getByRole('button', { name: 'Done', exact: true }).click();
-  await fresh.locator('.ca-rest.ca-sum').waitFor();
-  assert.equal(await fresh.locator('.ca-rest-stage').count(), 0);
+  await fresh.locator('.ca-typing-look').waitFor();
+  assert.equal(await fresh.locator('.ca-sum, .ca-grid-wrap').count(), 0);
+  assert.match(await fresh.locator('.ca-rest-missing').innerText(), /^Still to do: /);
+  // Still what learners will see, not the teacher's controls.
+  assert.equal(await fresh.getByRole('button', { name: /Start|Reset/ }).count(), 0, 'an empty activity shows the teacher’s controls in the editor');
+  assert.equal(await fresh.getByText('Class summary').count(), 0);
+  await fresh.locator('.ca-typing').click({ position: { x: 40, y: 40 } });
+  await win.waitFor();
   // The Hub has a Find someone who, so its ideas are a way to start.
-  await fresh.locator('.ca-sum-empty', { hasText: 'Resource Hub' }).waitFor({ timeout: 20000 });
-  assert.equal(await fresh.locator('.ca-sum-empty').innerText(), 'Nothing written yet. Choose Edit to add your prompts, or start from Ideas from the Resource Hub.');
+  await win.locator('.ca-panel-ideas', { hasText: 'Ideas from the Resource Hub' }).waitFor({ timeout: 20000 });
+  await win.getByRole('button', { name: 'Add a prompt', exact: true }).waitFor();
   await fresh.scrollIntoViewIfNeeded();
-  await shot(fresh, '4.07-find-someone-empty');
+  await shot(t, '4.07-find-someone-empty');
   await axe(t, '.ca-editor-node.ca-editing-findSomeone', 'An empty Find someone who');
+  await t.keyboard.press('Escape');
   // The edit is saved with the lesson (an activity's cards are kept in the task's private part).
   await t.waitForFunction(({ classId, itemId, taskId }) => Object.entries(JSON.parse(localStorage.mockfs)).some(([key, value]) => key.startsWith(`classes/${classId}/items/${itemId}/tasks/${taskId}`) && JSON.stringify(value).includes('How do you usually get to class?')), { classId: demo.classId, itemId: demo.itemId, taskId: demo.tasks.survey }, { timeout: 15000 });
 
   // A narrow window (teachers edit on a computer or tablet; a phone opens the lesson to teach): nothing spills sideways.
   await t.setViewportSize({ width: 768, height: 1000 });
   await t.waitForTimeout(300);
-  const overflow = await t.locator('.ca-editor-node.ca-sum-kind').evaluateAll(nodes => nodes.filter(node => node.scrollWidth > node.getBoundingClientRect().width + 2).length);
-  assert.equal(overflow, 0, 'the summary fits a narrow window');
+  const overflow = await t.locator('.ca-editor-node.ca-typed').evaluateAll(nodes => nodes.filter(node => node.scrollWidth > node.getBoundingClientRect().width + 2).length);
+  assert.equal(overflow, 0, 'the activity fits a narrow window');
   await t.setViewportSize({ width: 1440, height: 900 });
 
   // Teaching: the teacher's controls and each learner's own view, for each kind.

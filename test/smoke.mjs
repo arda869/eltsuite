@@ -735,11 +735,11 @@ const J = {
       // A new activity stays open to edit until you click somewhere else.
       await s.p.locator('.frame-body .ProseMirror > p', { hasText: 'Next line' }).last().click();
       const node = s.p.locator('.ca-editor-node').last();
-      // Cue cards rest as a short summary inside the task (tracker 4.07): it stays when the cursor moves on.
+      // Cue cards are shown as the learner's card, at rest and while editing: it stays when the cursor moves on.
       if (kind === 'Cue cards') {
-        await node.locator('.ca-rest.ca-sum').waitFor();
-        if (!(await node.locator('.ca-sum-name').isVisible())) throw Error(`${kind}: the summary went when the cursor moved on.`);
-        if (await node.locator('.ca-sum-chips .warm, .ca-sum-empty').count()) throw Error(`${kind}: a new one should start filled, with nothing still to do.`);
+        await node.locator('.ca-typing-look .ca-cue').waitFor();
+        if (!(await node.locator('.ca-typing-look .ca-cue-text').innerText()).trim()) throw Error(`${kind}: the card went when the cursor moved on.`);
+        if (await node.locator('.ca-rest-missing, .ca-sum').count()) throw Error(`${kind}: a new one should start filled, with nothing still to do, as its own look.`);
         continue;
       }
       // A board game starts from a filled example and keeps the learners' board in place (SOW-029 item 12).
@@ -1649,6 +1649,8 @@ const J = {
     await host.getByText('each learner in a group gets a different card', { exact: false }).first().waitFor();
     made = await nodes();
     if (made[0].cards !== 2) throw Error(`“Add a version” should make card B: ${JSON.stringify(made)}`);
+    // The cards are listed in the edit window (“See all 2 cards as a list”).
+    { const toggle = s.p.locator('.el-win .ca-panel-list .el-more-toggle'); if (await toggle.count() && await toggle.getAttribute('aria-expanded') !== 'true') await toggle.click(); }
     await host.locator('.ig-num, .cv-n').first().waitFor();
     const letters = await host.locator('.ig-num, .cv-n').allInnerTexts();
     if (letters.slice(0, 2).join('') !== 'AB') throw Error(`The two cards should be lettered A and B: ${JSON.stringify(letters)}`);
@@ -9010,7 +9012,12 @@ const J = {
     const add = p.getByRole('dialog', { name: 'Add to the task' });
     await add.getByRole('searchbox', { name: 'Search what you can add' }).fill('find someone who');
     await add.getByRole('option', { name: 'Add find someone who', exact: true }).click();
-    const ca = p.locator('.ca-editor-node').last();
+    // The activity is its own look now; its table is “See all … as a list” in the edit window beside it.
+    const look = p.locator('.ca-editor-node').last();
+    await look.locator('.ca-typing-look').waitFor();
+    if (!(await p.locator('.el-win .ca-panel-list').isVisible().catch(() => false))) await look.locator('.ca-typing').click({ position: { x: 4, y: 4 } });
+    const ca = p.locator('.el-win .ca-panel-list');
+    await ca.locator('.el-more-toggle').click();
     await ca.locator('.ig').waitFor();
     // Its rows start as examples: write over them.
     for (let i = 0; i < 3; i++) { await ca.locator(`.ig [data-cell="${i}:0"]`).click(); await p.keyboard.press('Control+a'); await p.keyboard.type('Row ' + (i + 1)); }

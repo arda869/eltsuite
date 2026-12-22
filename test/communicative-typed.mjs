@@ -28,7 +28,7 @@ try {
  const shows=(words)=>node.locator('.ca-typing-look').filter({hasText:words}).waitFor();
  const doc=()=>p.locator('.task-editor .ProseMirror').first().evaluate(el=>JSON.stringify(el.editor.getJSON()));
  for(const kind of d.kinds){
-  const noun=d.nouns[kind],one=d.oneCard.includes(kind),word=d.words[kind][one?0:1];
+  const noun=d.nouns[kind],one=d.oneCard.includes(kind);let word=d.words[kind][one?0:1];
   // At rest: the task shows what a learner sees, not a form and not the try-out.
   const row=p.locator('.task-row:not(.variant-row):not(.half-row)',{hasText:'Typed '+kind});
   await row.getByRole('button').first().click();await p.locator('.ca-typing-look:visible').first().waitFor();
@@ -37,10 +37,12 @@ try {
   assert.equal(await rest.getByText('Activity preview',{exact:false}).count(),0,kind+': the task at rest shows the try-out');
   assert.equal(await rest.locator('.ca-editor, .ig').count(),0,kind+': the task at rest shows a form');
   // What is on the look: its buttons, whether it shows a page at a time, and how large it is drawn. The same at rest and while editing.
-  const drawn=look=>look.evaluate(el=>({buttons:[...el.querySelectorAll('.ca-stage-main button, .as-side button')].filter(b=>!b.closest('.fb-pager')&&b.getBoundingClientRect().width>0).map(b=>b.textContent.trim()).join(' | '),pager:el.querySelectorAll('.fb-pager').length,size:Number(el.style.getPropertyValue('--look-z')||1).toFixed(2),tall:el.style.getPropertyValue('--look-tall')}));
+  const drawn=look=>look.evaluate(el=>({buttons:[...el.querySelectorAll('.ca-stage-main button, .as-side button')].filter(b=>!b.closest('.fb-pager')&&b.getBoundingClientRect().width>0).map(b=>b.textContent.trim()).join(' | '),pager:el.querySelectorAll('.fb-pager').length,size:Number(el.style.getPropertyValue('--look-z')||1).toFixed(2),tall:el.style.getPropertyValue('--look-tall'),inner:[...el.querySelectorAll('.fb-inner')].map(i=>(i.style.zoom||'1')+' '+i.offsetHeight+' in '+i.parentElement.clientHeight).join(', ')}));
   const settled=async look=>{let was='';for(let i=0;i<20;i++){const now=JSON.stringify(await drawn(look));if(now===was)return JSON.parse(now);was=now;await p.waitForTimeout(250);}return JSON.parse(was);};
   const drawnAtRest=await settled(rest.locator('.ca-typing-look'));
-  const atRest=await rest.locator('.ca-typing-look').boundingBox(),target=await rectOf(rest.locator('.ca-typing-look'),word);
+  const atRest=await rest.locator('.ca-typing-look').boundingBox(),none=null;
+  // The second one, or the first where there is one only or the second is on a later page.
+  let target=word?await rectOf(rest.locator('.ca-typing-look'),word):none;if(!target||target.x>atRest.x+atRest.width||target.y>atRest.y+atRest.height){word=d.words[kind][0];target=await rectOf(rest.locator('.ca-typing-look'),word);}
   assert.ok(target,kind+': “'+word+'” is not on the look at rest');
   // One click on a word starts typing on it, and nothing moves (the chosen block lifts by 2 px, as every element does).
   await p.mouse.click(target.x+target.width/2,target.y+target.height/2);
@@ -49,12 +51,16 @@ try {
   assert.ok(Math.abs(editing.x-atRest.x)<=1&&Math.abs(editing.y-atRest.y)<=2.5&&Math.abs(editing.width-atRest.width)<=1&&Math.abs(editing.height-atRest.height)<=1,kind+': the look moved or changed size when editing began: '+JSON.stringify({atRest,editing}));
   assert.equal(await node.locator('.ca-editor, .ig').count(),0,kind+': editing shows the older form');
   assert.deepEqual(await settled(node.locator('.ca-typing-look')),drawnAtRest,kind+': the look is not the same at rest and while editing');
-  assert.equal(drawnAtRest.pager,0,kind+': the sample activity shows a page at a time, though all of it fits');
+  // These samples fit on one screen. Longer ones (ten prompts, nine things to rank) show a page at a time, never smaller than six tenths.
+  if(['bingo','taboo','dominoes','memory','cue','strips'].includes(kind))assert.equal(drawnAtRest.pager,0,kind+': the sample activity shows a page at a time, though all of it fits');
+  assert.ok(Number(drawnAtRest.size)>=0.6,kind+': the look is drawn too small: '+drawnAtRest.size);
   // The typing box is inside its card, over the words it replaces: never past the look, and no wider than the card.
-  {const b=await box.boundingBox();
+  {let b=await box.boundingBox();for(let i=0;i<12;i++){await p.waitForTimeout(200);const n=await box.boundingBox();if(Math.abs(n.x-b.x)<0.5&&Math.abs(n.y-b.y)<0.5&&Math.abs(n.width-b.width)<0.5){b=n;break;}b=n;}
    assert.ok(b.x>=editing.x-1&&b.x+b.width<=editing.x+editing.width+1&&b.y>=editing.y-3,kind+': the typing box leaves the look: '+JSON.stringify(b));
-   assert.ok(b.x<=target.x+1&&b.x+b.width>=target.x+target.width-1&&Math.abs((b.y+b.height/2)-(target.y+target.height/2-(atRest.y-editing.y)))<=Math.max(6,b.height/2),kind+': the typing box is not over its words: '+JSON.stringify({b,target}));
-   assert.ok(b.width<=editing.width*0.6,kind+': the typing box is wider than a card: '+JSON.stringify(b));}
+   assert.ok(b.x<=target.x+1&&b.x+b.width>=target.x+target.width-1&&Math.abs((b.y+b.height/2)-(target.y+target.height/2-(atRest.y-editing.y)))<=Math.max(6,b.height/2),kind+': the typing box is not over its words: '+JSON.stringify({b,target,now:await node.locator('.ca-typing-look').evaluate((el,w)=>[...el.querySelectorAll('*')].filter(e=>e.children.length===0&&e.textContent.trim()===w).map(e=>{const r=e.getBoundingClientRect();return e.tagName+'.'+e.className+' '+Math.round(r.x)+','+Math.round(r.y)+' '+Math.round(r.width)+'x'+Math.round(r.height)+' '+getComputedStyle(e).fontSize+' vis '+getComputedStyle(e).visibility+' op '+getComputedStyle(e).opacity}),word),part:await p.locator('.ca-part').evaluateAll(l=>l.map(e=>e.dataset.part+' '+e.style.left+','+e.style.top+' '+e.style.width)).then(l=>l.slice(0,4))}));
+   // A card is a small part of the look. A strip, a question or a thing to rank is a row of the activity's own column: the box stays inside that row, beside the side column, never across it.
+   if(['findSomeone','survey','strips','ranking'].includes(kind)){const view=await node.locator('.ca-typing-look .fb-view').first().boundingBox();assert.ok(b.x>=view.x-1&&b.x+b.width<=view.x+view.width+1,kind+': the typing box is wider than its row: '+JSON.stringify({b,view}));}
+   else assert.ok(b.width<=editing.width*0.6,kind+': the typing box is wider than a card: '+JSON.stringify(b));}
   // All of the activity is on show: nothing is cut and nothing scrolls inside the look (the owner's rule for every activity).
   {const cut=await node.locator('.ca-typing-look').evaluate(look=>{const a=look.getBoundingClientRect(),f=look.querySelector('.ca-typing-frame');const out=[...look.querySelectorAll('.ca-stage-main *, .as-side *')].filter(e=>{const r=e.getBoundingClientRect();return r.width>0&&r.height>0&&!e.closest('[hidden]')&&(r.bottom>a.bottom+1||(r.right>a.right+1&&!e.closest('.fb-paged')));}).slice(0,3).map(e=>e.className.toString().slice(0,40)+' '+Math.round(e.getBoundingClientRect().bottom-a.bottom));return {out,scroll:f?f.scrollHeight-f.clientHeight:0,pages:look.querySelectorAll('.fb-pages, .fb-pager').length};});
    assert.deepEqual(cut.out,[],kind+': part of the activity is cut off: '+JSON.stringify(cut));assert.ok(cut.scroll<=1,kind+': the look scrolls: '+JSON.stringify(cut));}
@@ -74,8 +80,10 @@ try {
   await shows(word+' two');
   const focused=()=>p.evaluate(()=>document.activeElement?.getAttribute('data-part')??document.activeElement?.className??'');
   const part=await focused();assert.match(part,/^\d+:\w+$/,kind+': after Escape the words do not have the keyboard: '+part);
+  // Tab goes on in reading order; from the last words on the look (a story's strips are shuffled) Shift+Tab goes back.
+  const order=await node.locator('.ca-part').evaluateAll(l=>l.map(e=>e.dataset.part)),last=order.length>1&&order[order.length-1]===part;
   await p.keyboard.press('Enter');await box.waitFor();assert.equal(await box.inputValue(),word+' two');
-  if(await node.locator('.ca-part').count()){await box.press('Tab');await box.waitFor();assert.notEqual(await box.inputValue(),word+' two',kind+': Tab did not go to the next words');}
+  if(await node.locator('.ca-part').count()){await box.press(last?'Shift+Tab':'Tab');await box.waitFor();assert.notEqual(await box.inputValue(),word+' two',kind+': Tab did not go to the next words');}
   await box.press('Escape');await box.waitFor({state:'detached'});
   // One undo in the lesson takes the typing back.
   await p.locator('.task-editor .ProseMirror').first().focus();await p.keyboard.press(UNDO);
@@ -85,6 +93,12 @@ try {
   await node.locator('.ca-typing').click({position:{x:4,y:4}});await win.locator('.ca-panel-all').waitFor();
   const toggle=win.locator('.ca-panel-list .el-more-toggle');await toggle.click();await win.locator('.ca-panel-list .ig').waitFor();
   assert.equal(await win.locator('.ig-row:not(.ig-head):not(.ig-ghost)').count(),d.counts[kind],kind+': the list does not hold every '+noun);
+  // A click in a line of the list puts the cursor there: what is typed next goes in the list, not in the lesson.
+  await win.locator('.ig [data-cell="0:0"]').click();
+  assert.ok(await p.evaluate(()=>!!document.activeElement?.closest('.el-win .ig')),kind+': a click in the list does not put the cursor in it');
+  await p.keyboard.press('End');await p.keyboard.type(' x');await node.locator('.ca-typing-look').waitFor();
+  assert.equal(await p.locator('.ca-editor-node.ca-editing-'+kind).count(),1,kind+': typing in the list replaced the activity');
+  await p.keyboard.press('Backspace');await p.keyboard.press('Backspace');
   const w2=await win.boundingBox();assert.ok(w2.x>=0&&w2.x+w2.width<=view.width&&w2.y+w2.height<=view.height,kind+': the edit window leaves the screen with the list open');
   if(kind==='taboo'){
    // The words not to say are typed where they are, one a line, in their own type: Enter goes on to the next or adds one, and an empty word goes away.

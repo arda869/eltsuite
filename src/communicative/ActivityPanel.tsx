@@ -13,7 +13,7 @@ import { ItemGrid, gridColumns, richColumns } from './ItemGrid';
 import { moveChild } from './moveChild';
 import { ownTitle } from './richFields';
 import { changeWithUndo } from '../editor/rowKeys';
-import { isBlankMaze, configFromNode, type ActivityItem, type ActivitySettings } from './model';
+import { isBlankMaze, configFromNode, versionLetter, type ActivityItem, type ActivitySettings } from './model';
 import { PairItemSettings } from './PairActivitySettings';
 import { savePrivateActivityPicture } from './privatePictures';
 import { savedSettings, wayOfSettings } from './way';
@@ -40,7 +40,9 @@ function ActivityPanel({ editor, node, pos, update }: ElementProps) {
   const file = useRef<HTMLInputElement>(null);
   const cols = gridColumns(c.kind), words = textColumns(c.kind), main = words[0];
   const noun = partNoun(c.kind), nouns = partNoun(c.kind, true);
-  const n = chosen && chosen.row < c.items.length ? chosen.row : ONE_CARD_KINDS.includes(c.kind) && c.items.length ? 0 : null;
+  // Nothing chosen: the first one with no words yet, which has nothing on the look to click, so a new activity can be filled from here.
+  const blank = main ? c.items.findIndex(it => !main.get(it).trim()) : -1;
+  const n = chosen && chosen.row < c.items.length ? chosen.row : ONE_CARD_KINDS.includes(c.kind) && c.items.length ? 0 : blank >= 0 ? blank : null;
   const item = n === null ? undefined : c.items[n];
   const cell = (row: number, key: string, value: string) => applyGridAt(editor, pos, c.kind, [{ row, key, value }], 0);
   const attrs = (row: number, patch: Record<string, unknown>) => { const at = cardPos(editor, pos, row); if (at !== null) editor.commands.command(({ tr }) => { tr.setNodeMarkup(at, undefined, { ...node.child(row).attrs, ...patch }); return true; }); };
@@ -63,7 +65,7 @@ function ActivityPanel({ editor, node, pos, update }: ElementProps) {
       {item && n !== null && (
         <section className="el-sec ca-panel-part" aria-label={`This ${noun}`}>
           <div className="ca-panel-which">
-            <h4 className="el-sec-title">This {noun}{c.items.length > 1 ? ` (${n + 1} of ${c.items.length})` : ''}</h4>
+            <h4 className="el-sec-title">{c.kind === 'cue' && c.items.length > 1 ? `Card ${versionLetter(n)} (${n + 1} of ${c.items.length})` : `This ${noun}${c.items.length > 1 ? ` (${n + 1} of ${c.items.length})` : ''}`}</h4>
             {c.items.length > 1 && <span role="group" aria-label={`Choose another ${noun}`}>
               <button type="button" className="ne-btn" aria-label={`The ${noun} before`} disabled={n <= 0} onClick={() => choosePart(c.id, { row: n - 1, key: main?.key ?? 'title' })}><Chevron className="ca-chev-before" /></button>
               <button type="button" className="ne-btn" aria-label={`The next ${noun}`} disabled={n >= c.items.length - 1} onClick={() => choosePart(c.id, { row: n + 1, key: main?.key ?? 'title' })}><Chevron className="ca-chev-next" /></button>
@@ -82,8 +84,9 @@ function ActivityPanel({ editor, node, pos, update }: ElementProps) {
               </div>
             )}
             {note && <p className={note.endsWith('…') ? 'el-hint' : 'error small'} role="status">{note}</p>}
+            {c.kind === 'cue' && <PHint>{c.items.length > 1 ? `Versions ${c.items.map((_, i) => versionLetter(i)).join(', ')}: each learner in a group gets a different card.` : 'One card, the same for everyone. Add a version and each learner in a group gets a different card.'}</PHint>}
             <div className="ca-panel-acts">
-              <button type="button" className="ne-btn ca-panel-add" onClick={() => { applyGridAt(editor, pos, c.kind, [], 1); choosePart(c.id, { row: c.items.length, key: cols[0]?.key ?? 'title' }); }}>Add a {noun}</button>
+              <button type="button" className="ne-btn ca-panel-add" onClick={() => { applyGridAt(editor, pos, c.kind, [], 1); choosePart(c.id, { row: c.items.length, key: cols[0]?.key ?? 'title' }); }}>{c.kind === 'cue' ? 'Add a version' : `Add ${/^[aeiou]/.test(noun) ? 'an' : 'a'} ${noun}`}</button>
               {c.items.length > 1 && <button type="button" className="ne-btn ca-panel-remove" onClick={() => remove(n)}>Remove this {noun}</button>}
             </div>
           </div>

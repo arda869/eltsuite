@@ -1,6 +1,8 @@
 /* An activity edited on its own look (ActivityTyping.tsx) and its edit window (ActivityPanel.tsx). */
 .ca-typing { position: relative; }
 .ca-typed .ca-typing-look { pointer-events: none; }
+/* A long activity shows a page at a time: its page arrows work here too. */
+.ca-typed .ca-typing-look .fb-pager { pointer-events: auto; position: relative; z-index: 4; }
 /* The words that take typing: a quiet outline on hover, a clear one when chosen or reached with the keyboard. */
 .ca-part { position: absolute; z-index: 2; box-sizing: border-box; margin: 0; padding: 0; border: 0; border-radius: 8px; background: transparent; cursor: text; }
 .ca-part:hover { box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 45%, transparent); }
@@ -53,3 +55,8 @@
 .el-panel .ca-panel-settings .ca-colour-setting .ca-swatches { flex-wrap: nowrap; gap: 4px; }
 /* A bingo card takes its size from the screen's height in a lesson; here, from the room the look has. */
 .ca-typing-look .ca[data-fit]:not(:has(.ca-call)) .ca-bingo { width: min(100%, 440px, calc(var(--ca-fit) - 100px)); }
+/* A paragraph on the look has the space under it that it has in a lesson, not the editor's own. */
+.doc .ProseMirror .ca-typing-look p { margin-bottom: 12px; }
+.doc .ProseMirror .ca-typing-look .ca-agreement-card p { margin: 0; }
+/* Not ready to start: the box learners wait at, which never scrolls. */
+.ca-typing-look[data-room] > .ca-typing-zoom > .ca-typing-frame:has(.gb-table) { overflow: hidden; }

@@ -20,7 +20,7 @@ try {
  async function preview(node){if(await node.locator('.ca-typing').count()){await choose(node);await p.locator('.el-win').getByRole('button',{name:'Try it',exact:true}).click();}else{if(await node.locator('.ca-rest').isVisible())await node.locator('.ca-rest').dispatchEvent('mousedown');await node.getByRole('button',{name:'Preview on screen',exact:true}).click();}const dialog=p.getByRole('dialog',{name:/Preview:/});await dialog.getByRole('button',{name:'Try the activity',exact:true}).click();await dialog.getByRole('radio',{name:'As Learner A'}).click();return dialog;}
  // Kinds edited on their own look (TYPED_KINDS, src/communicative/activityParts.ts): the words are typed on the activity, and the
  // table is “See all … as a list” in the edit window. The same table checks as before run there.
- const TYPED=['bingo','taboo','dominoes','memory'];
+ const TYPED=['bingo','taboo','dominoes','memory','findSomeone','survey','cue','strips','ranking'];
  const choose=async node=>{if(!await p.locator('.el-win .ca-panel-all').isVisible().catch(()=>false)||!await node.evaluate(e=>e.classList.contains('ProseMirror-selectednode')||!!e.closest('.ProseMirror-selectednode'))){await node.locator('.ca-typing').click({position:{x:4,y:4}});}await p.locator('.el-win .ca-panel-all').waitFor();};
  const tableOf=async node=>{if(!await node.locator('.ca-typing').count())return node;await choose(node);const list=p.locator('.el-win .ca-panel-list'),toggle=list.locator('.el-more-toggle');if(await toggle.getAttribute('aria-expanded')!=='true')await toggle.click();await list.locator('.ig').waitFor();return list;};
  await open();
@@ -53,7 +53,8 @@ try {
   console.log('CHECK',kind);
   await insert(label);const node=p.locator('.ca-editor-node').last();await node.waitFor();
   // A strip story is the “Right order” choice of Order and rank.
-  if(kind==='strips'){await node.getByLabel('Order and rank').click();await p.getByRole('option',{name:'Right order'}).click();await node.getByText('Strips, in the correct order',{exact:true}).waitFor();}
+  // It is chosen in the edit window now, and the list there is then named for strips.
+  if(kind==='strips'){await choose(node);const w=p.locator('.el-win');await w.getByLabel('Order and rank').click();await p.getByRole('option',{name:'Right order'}).click();await w.locator('.ca-panel-list .el-more-toggle',{hasText:/strips as a list/}).waitFor();await p.locator('.ca-editor-node.ca-editing-strips').last().waitFor();}
   if(kind!=='spot'&&kind!=='speaking'){
    const table=await tableOf(node);
    const first=gridCell(table,0),lines=Array.from({length:kind==='survey'?3:count},(_,n)=>['dominoes','memory'].includes(kind)?`Word ${n+1}\tMeaning ${n+1}`:kind==='survey'?`Prompt ${n+1}\tBus; Tram`:`Prompt ${n+1}`);
@@ -85,7 +86,7 @@ try {
  await p.waitForTimeout(1600);await open();assert.equal(await p.locator('.ca-editor-node').count(),13);
  for(let n=0;n<13;n++){const node=p.locator('.ca-editor-node').nth(n);if(n===0){/* The board game shows the learners’ board in the editor itself: no preview to open. */assert.equal(await node.locator('.ca-board-typing [data-sq]').count(),12);continue;}const dialog=await preview(node);await dialog.getByRole('button',{name:'Close',exact:true}).click();}
  assert.equal(await cellValue((await tableOf(p.locator('.ca-editor-node').nth(2))).locator('.ig [data-cell="0:1"]')),'Meaning 1');console.log('PASS all 13 activities saved, reopened and previewed again with persisted grid cells and spot pictures');
- await p.setViewportSize({width:768,height:1000});await p.locator('.ca-editor-node').first().waitFor();const sizes=await p.locator('.ca-editor-node').evaluateAll(nodes=>nodes.map(n=>({kind:n.querySelector('.block-label')?.textContent,width:n.getBoundingClientRect().width,scroll:n.scrollWidth})));assert.equal(sizes.length,13);const overflow=sizes.filter(n=>n.scroll>n.width+2);assert.deepEqual(overflow,[]);console.log('PASS768px authoring: all13 activities fit without horizontal overflow');
+ await p.setViewportSize({width:768,height:1000});await p.locator('.ca-editor-node').first().waitFor();const sizes=await p.locator('.ca-editor-node').evaluateAll(nodes=>nodes.map(n=>({kind:n.querySelector('.block-label')?.textContent??(n.className.match(/ca-editing-(\w+)/)||[])[1],wide:[...n.querySelectorAll('*')].filter(e=>e.getBoundingClientRect().right>n.getBoundingClientRect().right+2).slice(0,4).map(e=>e.className+' '+Math.round(e.getBoundingClientRect().width)).join(' | '),width:n.getBoundingClientRect().width,scroll:n.scrollWidth})));assert.equal(sizes.length,13);const overflow=sizes.filter(n=>n.scroll>n.width+2);assert.deepEqual(overflow,[]);console.log('PASS768px authoring: all13 activities fit without horizontal overflow');
  await p.addScriptTag({content:readFileSync(require.resolve('axe-core/axe.min.js'),'utf8')});const violations=await p.evaluate(async()=>{const r=await window.axe.run('.ca-editor-node',{runOnly:['wcag2a','wcag2aa']});return r.violations.map(v=>({id:v.id,impact:v.impact,count:v.nodes.length,targets:v.nodes.slice(0,3).map(n=>n.target)}))});assert.deepEqual(violations,[]);console.log('PASS scoped activity axe WCAG2A/2AA: no violations');await p.setViewportSize({width:390,height:844});await p.locator('.ca-editor-node').first().waitFor({state:'hidden'});await p.locator('.ca-kind-board').first().waitFor();console.log('PASS390px uses the app’s phone preview; authoring remains a computer/tablet feature');await p.setViewportSize({width:1440,height:1000});
 
  }
