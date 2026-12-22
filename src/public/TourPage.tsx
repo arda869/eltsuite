@@ -10,7 +10,7 @@ import './home-rest.css';
 import './tour.css';
 
 // 2.16 The Tour: the apps by what a teacher does. Every part and every app has its own anchor
-// (/tour#designer), so a post can link straight to it.
+// (/tour#recordings), so a post can link straight to it.
 type Entry = { id: string; name: string; app?: string; lines: string[] };
 type Part = { id: string; menu: string; heading: string; shots: Shot[]; entries: Entry[] };
 
@@ -22,8 +22,7 @@ const PARTS: Part[] = [
     { id: 'timetable', app: 'timetable', name: 'Timetable', lines: ['Your classes and meetings, week by week.'] },
     { id: 'home', app: 'home', name: 'Home', lines: ['Your day at a glance, and the work you last opened.'] },
   ] },
-  { id: 'make', menu: 'Make materials', heading: 'Make materials that fit your lesson.', shots: [SHOTS.r3, SHOTS.t5, SHOTS.t2], entries: [
-    { id: 'designer', app: 'design', name: 'Design', lines: ['Make posters, flashcards, labelled pictures and classroom games.', 'Free pictures from Wikimedia Commons come with their credit line.'] },
+  { id: 'make', menu: 'Make materials', heading: 'Make materials that fit your lesson.', shots: [SHOTS.t5, SHOTS.t2], entries: [
     { id: 'recordings', app: 'recordings', name: 'Recordings', lines: ['Record and edit the listening for your lesson, with its script.', 'Each speaker can have their own track and voice.'] },
     { id: 'video-editor', app: 'video', name: 'Video editor', lines: ['Edit classroom clips and add captions.'] },
     { id: 'pdf', app: 'pdf', name: 'PDF', lines: ['Write on PDFs, alone or with colleagues.', 'Scanned pages become searchable, on your own computer.'] },

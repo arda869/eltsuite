@@ -134,6 +134,7 @@ html:root body:has(.wn-back) :is(.sel-list, .ask-scrim) { z-index: 1470; }
 .wn-ri-t { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .wn-ri-t b { font: 600 14px/1.3 var(--sans); }
 .wn-ri-t small { font: 12px/1.35 var(--sans); color: var(--muted); }
+.wn-ri:hover:not(:disabled) .wn-ri-t small { color: var(--ink); }
 /* A slim rail: an icon over a short name, for an editor's tools. */
 .wn-rail-slim { width: 76px; padding: 8px; }
 .wn-rail-slim .wn-ri { flex-direction: column; align-items: center; gap: 4px; padding: 8px 4px; text-align: center; }

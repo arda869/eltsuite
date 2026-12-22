@@ -3,20 +3,18 @@ import { NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from '@tip
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { newId } from '../lib/tasks';
-import { drawFigure, type ChartFigure, type Figure, type MapFigure } from '../design/figures';
-import { blankChart, blankMap, CHART_PRESETS, cloneFigure, MAP_PRESETS } from '../design/figureTemplates';
-import { ChartEditor } from '../design/FigureProps';
-import MapEditor from '../design/MapEditor';
-import type { El } from '../design/model';
-import type { Ctx } from '../design/Editor';
-import '../design/figures.css';
+import { drawFigure, type ChartFigure, type Figure, type MapFigure } from '../figures/figures';
+import { blankChart, blankMap, CHART_PRESETS, cloneFigure, MAP_PRESETS } from '../figures/figureTemplates';
+import { ChartEditor } from '../figures/ChartEditor';
+import MapEditor from '../figures/MapEditor';
+import '../figures/figures.css';
 import './figure-nodes.css';
 import { elementAct, registerElement, useElementAct } from './elementKinds';
 import { RichAttrField } from './RichAttrField';
 import { AttrWords } from '../communicative/richText';
 
 // Charts and maps as their own elements in a task, a lesson, a Collab document or a Resource Hub
-// resource. They use the same drawing as Design, so they are sharp on screen and on paper.
+// resource. They are drawn by src/figures, so they are sharp on screen and on paper.
 // A chart and a map are two different elements, each with its own SuiteScript command.
 
 export type ChartAttrs = { id: string; figure: ChartFigure; caption: string };
@@ -70,17 +68,13 @@ export function FigureBlock({ figure, caption, attrs }: { figure?: Figure; capti
   );
 }
 
-// The Design editors expect a design element; here the element is the node itself.
-const asEl = (figure: Figure) => ({ id: 'inline', t: 'figure', figure } as unknown as El);
-const inlineCtx = { d: { id: '' }, imgs: new Map() } as unknown as Ctx;
-
 function FigureView({ node, updateAttributes, editor, getPos, selected }: NodeViewProps) {
   const kind = node.type.name as 'chart' | 'map';
   const figure = node.attrs.figure as Figure | undefined;
   const fig = figure && figure.kind === kind ? figure : kind === 'chart' ? blankChart() : blankMap();
   const [editing, setEditing] = useState(false);
   useElementAct(getPos, { edit: () => setEditing(true) });
-  const set = (patch: Partial<El>) => { if (patch.figure) updateAttributes({ figure: cloneFigure(patch.figure as Figure) }); };
+  const save = (next: Figure) => updateAttributes({ figure: cloneFigure(next) });
   return (
     <NodeViewWrapper className={'block-node fig-node' + (selected ? ' is-selected' : '')} contentEditable={false}>
       <button type="button" className="fig-preview" onClick={() => editor.isEditable && setEditing(true)} aria-label={`Edit this ${kind}`}>
@@ -90,8 +84,8 @@ function FigureView({ node, updateAttributes, editor, getPos, selected }: NodeVi
       {editing && createPortal(
         <div className="fig-modal-host">
           {kind === 'chart'
-            ? <ChartEditor e={asEl(fig)} set={set} onClose={() => setEditing(false)} />
-            : <MapEditor cx={inlineCtx} e={asEl(fig)} set={set} onClose={() => setEditing(false)} allowImage={false} />}
+            ? <ChartEditor figure={fig as ChartFigure} onSave={save} onClose={() => setEditing(false)} />
+            : <MapEditor figure={fig as MapFigure} onSave={save} onClose={() => setEditing(false)} />}
         </div>,
         document.body,
       )}

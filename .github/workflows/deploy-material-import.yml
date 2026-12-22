@@ -32,7 +32,7 @@ jobs:
       - name: AI regression checks
         run: node --test test/ai/*.test.mjs
       - name: Real callable and database import checks (model simulated)
-        run: npx --yes firebase-tools@14 emulators:exec --only firestore --config firebase.ai-usage.json --project demo-material-import "node test/ai/materials-integration.mjs && node test/ai/definitions-integration.mjs && node test/designer/integration.mjs"
+        run: npx --yes firebase-tools@14 emulators:exec --only firestore --config firebase.ai-usage.json --project demo-material-import "node test/ai/materials-integration.mjs && node test/ai/definitions-integration.mjs"
       - name: Build
         env:
           VITE_ELT_AI_PILOT: 'true'
@@ -61,7 +61,7 @@ jobs:
           fs.writeFileSync('functions/.env.lesson-lit','ELT_AI_ENABLED=true\nELT_AI_MODEL=gpt-6.1-sol\n');
           JS
           set -o pipefail
-          npx --yes firebase-tools@14 deploy --only functions:lessonAssistant,functions:prepareLessonMedia,functions:teachingDefinition,functions:helpAssistant,functions:designerImage --project lesson-lit --non-interactive 2>&1 | tee "$RUNNER_TEMP/import-backend.log"
+          npx --yes firebase-tools@14 deploy --only functions:lessonAssistant,functions:prepareLessonMedia,functions:teachingDefinition,functions:helpAssistant --project lesson-lit --non-interactive 2>&1 | tee "$RUNNER_TEMP/import-backend.log"
           grep -q 'Deploy complete!' "$RUNNER_TEMP/import-backend.log"
       - name: Verify deployed assistant secret binding
         env:

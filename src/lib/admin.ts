@@ -550,7 +550,6 @@ export const APP_LIST: { k: string; name: string; about: string }[] = [
   { k: 'files', name: 'My Files', about: 'Lessons, documents, flashcards and reading' },
   { k: 'messages', name: 'Messages', about: 'Chats with learners and other teachers' },
   { k: 'colleagues', name: 'Colleagues', about: 'Sharing lessons and files with other teachers' },
-  { k: 'design', name: 'Design', about: 'Posters, flashcards and labelled pictures. Early: off unless you turn it on' },
 ];
 
 export type OrgClass = ClassDocLike & { id: string };

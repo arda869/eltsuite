@@ -497,34 +497,16 @@ export const httpsCallable = (_app: unknown, name: string) => async (d: any) => 
   if(name==='adminAiCosts')return (await import('./ai-costs')).aiCosts(d);
   if(name==='appliedLinguistics')return (await import('./linguistics')).linguistics(d);
   if (d.action === 'activities' && localStorage.getItem('mockAiPause')) await new Promise<void>(resolve => { const timer=setInterval(()=>{if(!localStorage.getItem('mockAiPause')) {clearInterval(timer);resolve();}},50); });
-  if(name==='designerImage') {
-    if(d.action==='connection')return {data:{ready:true}};
-    if(d.action==='status')return {data:{status:'completed',resultId:d.requestId}};
-    if(d.action==='quote')return {data:{limit:10,used:Number(localStorage.getItem('mockDesignerUsed')||3),left:10-Number(localStorage.getItem('mockDesignerUsed')||3)}};
-    if(d.action==='variant') {
-      // A structured variation of a saved character: made once, kept with the character.
-      localStorage.setItem('lastDesignerRequest',JSON.stringify(d));
-      localStorage.setItem('mockDesignerUsed',String(Number(localStorage.getItem('mockDesignerUsed')||3)+1));
-      const {getDoc:gd}=await import('./firestore');
-      const parent=(await gd(doc(db,'videoAssets',d.characterId))).data();if(!parent)throw Error('A character is no longer available to you.');
-      const variantId=`${d.characterId}_${String(d.variant).replace(/\./g,'-')}`;
-      const canvas=document.createElement('canvas');canvas.width=120;canvas.height=200;
-      const g=canvas.getContext('2d')!;g.fillStyle='#d9a23a';g.fillRect(0,0,120,200);g.fillStyle='#262420';g.font='bold 18px sans-serif';g.fillText(String(d.variant).split('.')[0],10,100);
-      const data=canvas.toDataURL('image/png').split(',')[1],size=Math.floor(data.length*3/4)-(data.endsWith('==')?2:data.endsWith('=')?1:0);
-      await setDoc(doc(db,'videoAssets',variantId),{kind:'character-variant',parent:d.characterId,variant:d.variant,owner:parent.owner,ownerName:parent.ownerName||'',org:parent.org||'',readers:parent.readers||[],name:parent.name+' · '+d.variant,description:'',type:'image/png',size,parts:1,ready:true,createdAt:Date.now()});
-      await setDoc(doc(db,'videoAssets',variantId,'parts','0'),{data,size});
-      await setDoc(doc(db,'videoAssets',d.characterId),{variants:{...(parent.variants||{}),[d.variant]:variantId}},{merge:true});
-      return {data:{status:'completed',variantId,cached:false}};
-    }
-    if(localStorage.getItem('mockDesignerDelayMs'))await new Promise(r=>setTimeout(r,Number(localStorage.getItem('mockDesignerDelayMs'))));
-    localStorage.setItem('lastDesignerRequest',JSON.stringify(d));
-    if(d.action!=='restyle'&&!d.prompt?.trim())throw Error('Add a description.');
-    const canvas=document.createElement('canvas');canvas.width=160;canvas.height=120;
-    const g=canvas.getContext('2d')!;g.fillStyle=d.action==='create'?'#5383aa':'#52966d';g.fillRect(0,0,160,120);
-    const data=canvas.toDataURL('image/png').split(',')[1];
-    await setDoc(doc(db,'sharedDocs',d.fileId,'designerResults',d.requestId+'_0'),{data});
-    await setDoc(doc(db,'sharedDocs',d.fileId,'designerResults',d.requestId),{ready:true,parts:1,type:'image/png'});
-    return {data:{status:'completed',resultId:d.requestId}};
+  // A picture from a description: a small drawing, or a problem when the words say FAIL_TEST.
+  if(name==='briefImage') {
+    localStorage.setItem('mockBriefImage',JSON.stringify([...JSON.parse(localStorage.getItem('mockBriefImage')||'[]'),d.brief]));
+    if(localStorage.getItem('mockBriefImageDelayMs'))await new Promise(r=>setTimeout(r,Number(localStorage.getItem('mockBriefImageDelayMs'))));
+    if(d.brief.scene.includes('FAIL_TEST'))throw Object.assign(Error('internal'),{code:'functions/unavailable'});
+    if(d.brief.scene.includes('LIMIT_TEST'))throw Object.assign(Error('Lesson images: you have used your 12 daily uses.'),{code:'functions/resource-exhausted'});
+    const canvas=document.createElement('canvas');canvas.width=480;canvas.height=320;
+    const g=canvas.getContext('2d')!;g.fillStyle='#bcd8e6';g.fillRect(0,0,480,320);g.fillStyle='#8fb27f';g.fillRect(0,210,480,110);
+    g.fillStyle='#f0c14b';g.beginPath();g.arc(390,70,34,0,7);g.fill();g.fillStyle='#c8764a';g.fillRect(150,170,180,70);
+    return {data:{data:canvas.toDataURL('image/jpeg',0.9),alt:d.brief.alt}};
   }
   if(name==='teachingDefinition') {
     const canvas=document.createElement('canvas');canvas.width=100;canvas.height=100;canvas.getContext('2d')!.fillRect(0,0,100,100);

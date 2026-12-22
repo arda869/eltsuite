@@ -47,7 +47,7 @@ export async function backgroundSongAudit(s,base,out,axe) {
 }
 export async function suiteCohesionAudit(s,base,out,axe) {
   const p=s.p, demo=s.demo;await mkdir('outputs/cohesion',{recursive:true});const result=[];
-  const routes=['/','/classes','/timetable','/rooms','/archive','/games','/collab','/pdf','/design','/recordings','/reading','/linguistics','/messages','/colleagues','/settings',`/class/${demo.classId}`,`/class/${demo.classId}/lesson/${demo.itemId}`,`/class/${demo.classId}/assistant`];
+  const routes=['/','/classes','/timetable','/rooms','/archive','/games','/collab','/pdf','/recordings','/reading','/linguistics','/messages','/colleagues','/settings',`/class/${demo.classId}`,`/class/${demo.classId}/lesson/${demo.itemId}`,`/class/${demo.classId}/assistant`];
   // Load each route once, then audit its responsive/theme states in the same document.
   // This exercises resizing as a teacher would, without 96 full reloads of Vite's module graph.
   for(const route of routes) {

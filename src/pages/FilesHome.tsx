@@ -261,7 +261,6 @@ export function FilePreview({ p }: { p: Preview }) {
           </span>
         </span>
       );
-    case 'design':
     case 'image':
     case 'storyboard':
       return (

@@ -57,7 +57,7 @@ test('knowledge base covers teacher apps with searchable questions and a bounded
  assert(JSON.stringify(routingIndex).length<65000);
  for(const [q,id]of [['How do I generate images?','ai-images'],['Why does my video not move?','animate-image'],['Can I make a song without linking a lesson?','songs'],['Can I import a scanned PDF or Word document?','material-formats']])assert(exactArticles(library.articles,q).some(x=>x.id===id));
  assert.equal(normalise('How DO I generate images?!'),'how do i generate images');
- assert.equal(searchArticles(library.articles,'magic eraser')[0].id,'image-erase');
+ assert.equal(searchArticles(library.articles,'black and white worksheet pictures')[0].id,'image-styles');
  assert(searchArticles(library.articles,'six selected pages').some(a=>a.id==='material-formats'));
  assert.equal(exactArticles(library.articles,'Please delete every learner for me').length,0);
 });

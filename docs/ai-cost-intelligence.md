@@ -28,7 +28,7 @@ Prices reviewed 3 November 2026 in `functions/costs/pricing.js`, with official O
 | videoPlan | videoStudio plan |
 | videoScene | videoStudio Runway generation and existing polling/recovery |
 | videoImage | videoStudio character/scene reference images |
-| designerImage | Designer images/edits and dictionary illustration generation |
+| designerImage | Definition picture generation (the key keeps its old name so saved limits still apply) |
 | definitions | teachingDefinition text |
 | linguistics | appliedLinguisticsAnalysis |
 | lessonImage | background lesson images, visual verification, imported picture recreation |

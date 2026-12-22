@@ -4,7 +4,7 @@ import { FILE_MARKS } from './FileMarks';
 // One look for every kind of thing you keep: a small page with a folded corner, its own colour
 // and symbol, and a label. Folders are folders. Used in the archive, in shares and in messages.
 
-export type FileKind = 'game' | 'lesson' | 'task' | 'doc' | 'slides' | 'flash' | 'pd' | 'pdf' | 'storyboard' | 'file' | 'design' | 'image' | 'audio' | 'video' | 'link' | 'media';
+export type FileKind = 'game' | 'lesson' | 'task' | 'doc' | 'slides' | 'flash' | 'pd' | 'pdf' | 'storyboard' | 'file' | 'image' | 'audio' | 'video' | 'link' | 'media';
 
 const LOOK: Record<FileKind, { icon: string; label: string }> = {
   game: { icon: 'pick', label: 'Game' },
@@ -17,7 +17,6 @@ const LOOK: Record<FileKind, { icon: string; label: string }> = {
   pdf: { icon: 'annotate', label: 'PDF' },
   storyboard: { icon: 'storyboard', label: 'Story' },
   file: { icon: 'archive', label: 'File' },
-  design: { icon: 'design', label: 'Design' },
   image: { icon: 'picture', label: 'Picture' },
   audio: { icon: 'music', label: 'Recording' },
   video: { icon: 'video', label: 'Video' },
@@ -36,7 +35,7 @@ const LESSON_SUB: Record<string, { icon: string; label: string }> = {
   printouts: { icon: 'lessonF2f', label: 'Lesson' },
 };
 export function FileIcon({ kind, size = 40, label = true, sub }: { kind: FileKind; size?: number; label?: boolean; sub?: string }) {
-  const l = (kind === 'lesson' && sub && LESSON_SUB[sub]) || (kind === 'file' && sub ? { icon: 'archive', label: sub.toUpperCase().slice(0, 5) } : null) || LOOK[kind] || LOOK.media;
+  const l = (kind === 'lesson' && sub && LESSON_SUB[sub]) || (kind === 'file' && sub ? { icon: 'archive', label: sub.toUpperCase().slice(0, 5) } : null) || LOOK[kind] || LOOK.file;
   const symbol = kind === 'lesson' && sub && FILE_MARKS[sub] ? FILE_MARKS[sub] : FILE_MARKS[kind];
   // The symbol sits in the middle of the page itself (not the box around it): across the page's width,
   // and down the space between the top edge and the label (or the bottom edge when there is no label).
@@ -80,7 +79,7 @@ export function FolderIcon({ size = 40, open, locked }: { size?: number; open?: 
 }
 
 // The tab's icon, drawn like the file's icon in Files: the page in the kind's colour and its symbol.
-const FK: Partial<Record<FileKind, string>> = { game: '#996525', lesson: '#c8764a', task: '#8b6f4e', doc: '#7c6aa6', slides: '#b7791f', flash: '#8a4f9e', pd: '#3c7c8c', pdf: '#b64a3c', storyboard: '#4f7a55', file: '#5d6b7a', design: '#6d5bd0', image: '#b8873a', audio: '#a3607f', video: '#4f7192', link: '#6b7480', media: '#b8873a' };
+const FK: Partial<Record<FileKind, string>> = { game: '#996525', lesson: '#c8764a', task: '#8b6f4e', doc: '#7c6aa6', slides: '#b7791f', flash: '#8a4f9e', pd: '#3c7c8c', pdf: '#b64a3c', storyboard: '#4f7a55', file: '#5d6b7a', image: '#b8873a', audio: '#a3607f', video: '#4f7192', link: '#6b7480', media: '#b8873a' };
 // A kind's own colour, the same as its icon's: for small previews of a file (My Files' Home).
 export const kindColour = (kind: FileKind) => FK[kind] ?? '#c8764a';
 export function setFileFavicon(kind: FileKind) {

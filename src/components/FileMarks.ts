@@ -14,7 +14,6 @@ export const FILE_MARKS: Record<string, string> = {
   "pdf": "<path d=\"M6.5 3.5h7.6L18.5 8v11a1.5 1.5 0 0 1-1.5 1.5H6.5A1.5 1.5 0 0 1 5 19V5a1.5 1.5 0 0 1 1.5-1.5z\"/><path d=\"M13.8 3.7V8.2h4.5\"/><path d=\"M8.3 12.2h7.4M8.3 15.6h4.6\"/><path d=\"M7.6 15.6h8.8\" stroke-width=\"3.4\" stroke-opacity=\".3\"/>",
   "storyboard": "<rect x=\"3\" y=\"5.5\" width=\"8\" height=\"7\" rx=\"1.2\"></rect><rect x=\"13\" y=\"5.5\" width=\"8\" height=\"7\" rx=\"1.2\"></rect><path d=\"M3.5 16h7M13.5 16h7M3.5 19h4.5M13.5 19h4.5\"></path>",
   "file": "<path d=\"M16.6 8.4l-6.9 6.9a2 2 0 0 1-2.8-2.8l7.3-7.3a3.4 3.4 0 0 1 4.8 4.8l-7.6 7.6a4.8 4.8 0 0 1-6.8-6.8L11.2 4.2\"></path>",
-  "design": "<circle cx=\"8.3\" cy=\"8.3\" r=\"3.8\"/><rect x=\"12.7\" y=\"12.7\" width=\"7.3\" height=\"7.3\" rx=\"1.4\"/><path d=\"M8.3 13.4l3.9 6.6H4.4z\"/><path d=\"M16.4 3.6v5.4M13.7 6.3h5.4\"/>",
   "image": "<rect x=\"3.5\" y=\"5\" width=\"17\" height=\"14\" rx=\"2\"></rect><circle cx=\"9\" cy=\"10\" r=\"1.8\"></circle><path d=\"M4 17.5l5-4.3 3.4 2.9 2.6-2.1 4.5 3.8\"></path>",
   "audio": "<rect x=\"8.8\" y=\"3.5\" width=\"6.4\" height=\"10.5\" rx=\"3.2\"/><path d=\"M5.8 11.3a6.2 6.2 0 0 0 12.4 0M12 17.5v3M9 20.5h6\"/>",
   "video": "<rect x=\"3.5\" y=\"3.8\" width=\"17\" height=\"11.4\" rx=\"2.2\"/><path d=\"M10.6 7.3v4.4l3.7-2.2z\" fill=\"currentColor\"/><path d=\"M3.5 19.5h17\"/><path d=\"M9 17.6v3.8\"/>",

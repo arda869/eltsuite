@@ -2,8 +2,9 @@ import { BriefDialog } from './MediaBrief';
 import { briefOf } from '../lib/mediaBrief';
 import {insideCommunicativeActivity} from '../communicative/pictureContext';
 import {savePrivateActivityPicture,copyPrivateActivityPicture} from '../communicative/privatePictures';
-import { InlineAiImage } from '../design/InlineAiImage';
-import { DesignerImages, CommonsImages } from '../design/InlineImages';
+import { MakePicture } from './MakePicture';
+import { isProxyTab } from '../lib/proxy';
+import { CommonsImages } from './CommonsImages';
 import { zoomOf } from '../lib/zoom';
 import { mergeAttributes, Node } from '@tiptap/core';
 import { NodeViewContent, NodeViewWrapper, ReactNodeViewRenderer, type Editor, type JSONContent, type NodeViewProps } from '@tiptap/react';
@@ -24,6 +25,7 @@ import { imageToData } from '../lib/flash';
 import { audioUrl as mediaUrl } from '../lib/media';
 import { UiIcon } from '../components/UiIcon';
 import { AddWindow } from '../components/AddWindow';
+import { PictureViewer } from '../components/PictureViewer';
 import { FileBrowser } from '../components/FileBrowser';
 import { leaveSelection } from './fromWords';
 import { NodeSelection } from '@tiptap/pm/state';
@@ -52,13 +54,6 @@ export const PIC_MARKS: { k: PicMark; label: string }[] = [
   { k: 'A', label: 'A, B, C' },
   { k: 'i', label: 'i, ii, iii' },
 ];
-
-function designerSourceUrl(id: string) {
-  const match = window.location.pathname.match(/^\/class\/[A-Za-z0-9_-]+\/lesson\/[A-Za-z0-9_-]+$/);
-  const task = document.querySelector<HTMLElement>('[data-open-task-id]')?.dataset.openTaskId || '';
-  const returnTo = match && /^[A-Za-z0-9_-]{1,100}$/.test(task) ? match[0] + '?task=' + encodeURIComponent(task) : '';
-  return '/doc/' + id + (returnTo ? '?returnTo=' + encodeURIComponent(returnTo) : '');
-}
 
 // The label of the picture at pos: it counts the pictures with the same kind of label before it.
 export function pictureLabel(doc: { descendants: (f: (n: { type: { name: string }; attrs: Record<string, unknown> }, p: number) => boolean | void) => void }, pos: number, mark: string) {
@@ -118,88 +113,22 @@ export function PicFrame({ tagAttrs, src, alt, size, label, classId, crop, ar, f
       {(tags ?? []).map((t) => (tagEdit ? <EditTag key={t.id} t={t} edit={tagEdit} /> : <span key={t.id} className="pic-tag" style={{ left: `${t.x}%`, top: `${t.y}%` }}><AttrWords attrs={tagAttrs} field={`tags.${t.id}`} text={t.text} /></span>))}
       {canEnlarge && <span className="pic-enlarge-cue" aria-hidden="true"><UiIcon name="zoomIn" size={17} /><span>View larger</span></span>}
       {children}
-      {canEnlarge && viewerOpen && createPortal(<PictureViewer url={url} alt={alt || 'Picture'} crop={crop} ar={ar} filter={filter} tags={tags} tagAttrs={tagAttrs} label={label} onClose={() => { setViewerOpen(false); requestAnimationFrame(() => opener.current?.focus()); }} />, document.body)}
+      {canEnlarge && viewerOpen && createPortal(<LessonPictureViewer url={url} alt={alt || 'Picture'} crop={crop} ar={ar} filter={filter} tags={tags} tagAttrs={tagAttrs} label={label} onClose={() => { setViewerOpen(false); requestAnimationFrame(() => opener.current?.focus()); }} />, document.body)}
     </span>
   );
 }
 
-const PICTURE_ZOOMS = [1, 1.5, 2, 2.5, 3, 4];
-
-function PictureViewer({ url, alt, crop, ar, filter, tags, tagAttrs, label, onClose }: { url: string; alt: string; crop?: string; ar?: number; filter?: string; tags?: PicTag[]; tagAttrs?: Record<string, unknown>; label?: string; onClose: () => void }) {
-  const [zoomIndex, setZoomIndex] = useState(() => window.innerWidth <= 640 ? 4 : 0);
-  const [dragging, setDragging] = useState(false);
-  const stage = useRef<HTMLDivElement>(null);
-  const dialog = useRef<HTMLElement>(null);
-  const close = useRef<HTMLButtonElement>(null);
-  const onCloseRef = useRef(onClose);
-  onCloseRef.current = onClose;
-  const drag = useRef<{ x: number; y: number; left: number; top: number } | null>(null);
+// A lesson's picture in the shared viewer, with its crop, corner label and the words placed on it.
+function LessonPictureViewer({ url, alt, crop, ar, filter, tags, tagAttrs, label, onClose }: { url: string; alt: string; crop?: string; ar?: number; filter?: string; tags?: PicTag[]; tagAttrs?: Record<string, unknown>; label?: string; onClose: () => void }) {
   const cs = cropStyles(crop, ar);
   const image = <img src={url} alt={alt} draggable={false} style={{ ...cs.img, filter: filterCss(filter) }} />;
-
-  useEffect(() => {
-    const previous = document.activeElement as HTMLElement | null;
-    const oldOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-    close.current?.focus();
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') { e.preventDefault(); onCloseRef.current(); return; }
-      if (e.key !== 'Tab') return;
-      const focusable = [...(dialog.current?.querySelectorAll<HTMLElement>('button:not(:disabled), [tabindex="0"]') ?? [])];
-      if (!focusable.length) return;
-      const first = focusable[0], last = focusable[focusable.length - 1];
-      if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
-      else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
-    };
-    document.addEventListener('keydown', onKey);
-    return () => { document.removeEventListener('keydown', onKey); document.body.style.overflow = oldOverflow; previous?.focus(); };
-  }, []);
-
-  const zoomTo = (next: number) => {
-    const area = stage.current;
-    const x = area?.scrollWidth ? (area.scrollLeft + area.clientWidth / 2) / area.scrollWidth : .5;
-    const y = area?.scrollHeight ? (area.scrollTop + area.clientHeight / 2) / area.scrollHeight : .5;
-    setZoomIndex(next);
-    requestAnimationFrame(() => {
-      if (!area) return;
-      area.scrollLeft = x * area.scrollWidth - area.clientWidth / 2;
-      area.scrollTop = y * area.scrollHeight - area.clientHeight / 2;
-    });
-  };
-  const onPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (e.pointerType !== 'mouse' || PICTURE_ZOOMS[zoomIndex] === 1) return;
-    const area = stage.current;
-    if (!area) return;
-    drag.current = { x: e.clientX, y: e.clientY, left: area.scrollLeft, top: area.scrollTop };
-    setDragging(true);
-    area.setPointerCapture(e.pointerId);
-  };
-  const onPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
-    const start = drag.current, area = stage.current;
-    if (!start || !area) return;
-    area.scrollLeft = start.left + start.x - e.clientX;
-    area.scrollTop = start.top + start.y - e.clientY;
-  };
-  const endDrag = () => { drag.current = null; setDragging(false); };
-  return <div className="picture-viewer-backdrop" onClick={(e) => { e.stopPropagation(); if (e.target === e.currentTarget) onClose(); }}>
-    <section ref={dialog} className="picture-viewer" role="dialog" aria-modal="true" aria-label={`Enlarged picture: ${alt}`} onClick={(e) => e.stopPropagation()}>
-      <div className="picture-viewer-head"><strong title={alt}>{alt}</strong><button ref={close} type="button" className="icon-tool" aria-label="Close enlarged picture" onClick={onClose}><UiIcon name="videoClose" /></button></div>
-      <div className="picture-viewer-tools" aria-label="Picture size">
-        <button type="button" className="btn" aria-label="Zoom out" disabled={zoomIndex === 0} onClick={() => zoomTo(zoomIndex - 1)}><UiIcon name="zoomOut" /></button>
-        <span className="picture-viewer-percent" aria-live="polite">{Math.round(PICTURE_ZOOMS[zoomIndex] * 100)}%</span>
-        <button type="button" className="btn" aria-label="Zoom in" disabled={zoomIndex === PICTURE_ZOOMS.length - 1} onClick={() => zoomTo(zoomIndex + 1)}><UiIcon name="zoomIn" /></button>
-        <button type="button" className="btn picture-viewer-fit" onClick={() => zoomTo(0)}>Fit picture</button>
-        <span className="picture-viewer-hint">Drag or scroll to see more</span>
-      </div>
-      <div ref={stage} className="picture-viewer-stage" data-dragging={dragging || undefined} data-zoomed={zoomIndex > 0 || undefined} tabIndex={0} aria-label="Enlarged picture; scroll to see more" onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={endDrag} onPointerCancel={endDrag}>
-        <div className="picture-viewer-art" style={{ width: `${PICTURE_ZOOMS[zoomIndex] * 100}%` }}>
-          {cs.box ? <span className="pic-crop" style={cs.box}>{image}</span> : image}
-          {label && <span className="pic-label">{label}</span>}
-          {(tags ?? []).map((t) => <span key={t.id} className="pic-tag" style={{ left: `${t.x}%`, top: `${t.y}%` }}><AttrWords attrs={tagAttrs} field={`tags.${t.id}`} text={t.text} /></span>)}
-        </div>
-      </div>
-    </section>
-  </div>;
+  return (
+    <PictureViewer name={alt} label={`Enlarged picture: ${alt}`} onClose={onClose}>
+      {cs.box ? <span className="pic-crop" style={cs.box}>{image}</span> : image}
+      {label && <span className="pic-label">{label}</span>}
+      {(tags ?? []).map((t) => <span key={t.id} className="pic-tag" style={{ left: `${t.x}%`, top: `${t.y}%` }}><AttrWords attrs={tagAttrs} field={`tags.${t.id}`} text={t.text} /></span>)}
+    </PictureViewer>
+  );
 }
 
 // A label while editing: drag it to move it (it may sit a little outside the picture), type to change it.
@@ -321,7 +250,7 @@ function picWhere(editor: Editor, pos: number) {
 
 function PictureView({ node, updateAttributes, selected, editor, getPos }: NodeViewProps) {
   const { classId } = useEditorClass();
-  const a = node.attrs as { w: number; h: number; src: string; alt: string; credit?:string; designerId?:string; size: PicSize; mark: PicMark; crop: string; ar: number; filter: string; cover: CoverMode; grid: number; coverBy: string; pid: string; tags: PicTag[]; bw?: string; generatedBrief?: Record<string, unknown>; align?: string };
+  const a = node.attrs as { w: number; h: number; src: string; alt: string; credit?:string; size: PicSize; mark: PicMark; crop: string; ar: number; filter: string; cover: CoverMode; grid: number; coverBy: string; pid: string; tags: PicTag[]; bw?: string; generatedBrief?: Record<string, unknown>; align?: string };
   const [briefOpen, setBriefOpen] = useState(false);
   const replacementFile = useRef<HTMLInputElement>(null);
   const [replacementError, setReplacementError] = useState('');
@@ -445,7 +374,7 @@ function PictureView({ node, updateAttributes, selected, editor, getPos }: NodeV
 // black-and-white version and crop under More.
 function PicturePanel({ editor, node, pos, update }: ElementProps) {
   const { classId } = useEditorClass();
-  const a = node.attrs as { w: number; h: number; alt: string; designerId?: string; size: PicSize; mark: PicMark; cover: CoverMode; grid: number; coverBy: string; pid: string; tags: PicTag[]; bw?: string };
+  const a = node.attrs as { w: number; h: number; alt: string; size: PicSize; mark: PicMark; cover: CoverMode; grid: number; coverBy: string; pid: string; tags: PicTag[]; bw?: string };
   const [sizeFor, setSizeFor] = useState<'screen' | 'paper'>('screen');
   const paper = (node.attrs.print ?? null) as { mm: number; hmm?: number } | null;
   // The size the picture shows at now, so the fields start from what the teacher sees.
@@ -523,13 +452,6 @@ function PicturePanel({ editor, node, pos, update }: ElementProps) {
           <span className="el-row">
             <button type="button" className="btn" onClick={() => picAct(pos, 'crop')}>Crop and colour</button>
           </span>
-          {!!a.designerId && /^[A-Za-z0-9_-]{1,100}$/.test(a.designerId) && (
-            <div className="el-field">
-              <span className="el-label">Original design</span>
-              <span className="el-row"><a className="btn" href={designerSourceUrl(a.designerId)} target="_blank" rel="noopener noreferrer">Edit source in Design</a></span>
-              <PHint>Insert the picture again to use later changes.</PHint>
-            </div>
-          )}
         </>
       }
     />
@@ -600,7 +522,6 @@ export const Picture = Node.create({
     // A picture only for decoration: screen readers skip it and the accessibility check accepts no description.
     decorative: { default: false, parseHTML: (element: HTMLElement) => element.hasAttribute('data-decorative'), renderHTML: (attrs: Record<string, unknown>) => (attrs.decorative ? { 'data-decorative': '' } : {}) },
     credit: { default: '' },
-    designerId: { default: '', parseHTML: (element: HTMLElement) => element.getAttribute('data-designer-id') || '', renderHTML: (attrs: Record<string, unknown>) => attrs.designerId ? { 'data-designer-id': attrs.designerId } : {} },
     size: { default: 'm' },
     mark: { default: '' },
     crop: { default: '' }, // "x y w h" fractions
@@ -632,7 +553,7 @@ export const Picture = Node.create({
 // The task instruction holds pictures too (pasted with Ctrl+V), saved as in the task.
 export const INSTR_PICTURES: InstrPictures = { node: Picture, upload: (classId, file) => uploadPicture(classId, file) };
 
-export function insertPictures(editor: Editor, srcs: string[], opts: { size?: PicSize; mark?: PicMark; alt?: string; caption?: string; credit?: string; designerId?: string; designerIds?: string[] } = {}) {
+export function insertPictures(editor: Editor, srcs: string[], opts: { size?: PicSize; mark?: PicMark; alt?: string; caption?: string; credit?: string } = {}) {
   let mark: PicMark = opts.mark ?? '';
   if (opts.mark === undefined)
     editor.state.doc.descendants((n) => {
@@ -642,7 +563,7 @@ export function insertPictures(editor: Editor, srcs: string[], opts: { size?: Pi
   editor
     .chain()
     .focus()
-    .insertContent(srcs.map((src, i) => ({ type: 'picture', attrs: { src, alt: opts.alt ?? '', credit:opts.credit??'', size: opts.size ?? 'm', mark, designerId: opts.designerIds?.[i] ?? opts.designerId ?? '' }, ...(opts.caption?.trim() ? { content: [{ type: 'text', text: opts.caption.trim() }] } : {}) })))
+    .insertContent(srcs.map((src) => ({ type: 'picture', attrs: { src, alt: opts.alt ?? '', credit:opts.credit??'', size: opts.size ?? 'm', mark }, ...(opts.caption?.trim() ? { content: [{ type: 'text', text: opts.caption.trim() }] } : {}) })))
     .run();
 }
 
@@ -669,9 +590,11 @@ const savedQuality = (): PicQuality => {
 // onPick in place of the task, kept private to the activity, and the card's own options (where the
 // picture goes) take the place of size and label.
 export type PicturePick = { title: string; options: ReactNode; onPick: (src: string, about: { alt: string; credit: string }) => void };
-export function PictureDialog({ editor, classId, onClose, initialDesignId = '', returnTo = '', pick }: { editor?: Editor; classId: string; onClose: () => void; initialDesignId?: string; returnTo?: string; pick?: PicturePick }) {
-  const { user } = useAuth();
-  const [tab, setTab] = useState<'new' | 'archive' | 'designer' | 'commons' | 'ai'>(initialDesignId ? 'designer' : 'archive');
+export function PictureDialog({ editor, classId, onClose, pick }: { editor?: Editor; classId: string; onClose: () => void; pick?: PicturePick }) {
+  const { user, profile } = useAuth();
+  // Learners can add pictures to a document they may edit, but AI is for teachers.
+  const canMake = profile?.role === 'teacher' && !isProxyTab();
+  const [tab, setTab] = useState<'new' | 'archive' | 'commons' | 'ai'>('archive');
   const [alt, setAlt] = useState('');
   const [size, setSize] = useState<PicSize>('m');
   const [quality, setQualityState] = useState<PicQuality>(savedQuality);
@@ -724,23 +647,34 @@ export function PictureDialog({ editor, classId, onClose, initialDesignId = '', 
     setBusy(items.length > 1 ? `Adding ${items.length} pictures…` : 'Adding…');
     try {
       const srcs: string[] = [];
-      const designerIds: string[] = [];
       for (const it of items) {
         let src = '';
         if (it.link) src = it.link;
         else if (classId) src = inActivity()?await copyPrivateActivityPicture(classId,it):'media:'+(await mediaIn(user.uid,it,classId));
         else if (it.home) src = await imageToData(await (await fetch(await mediaUrl(it.home.classId, it.home.mediaId))).blob(), 1100);
-        if (src) { srcs.push(src); designerIds.push(it.designerId || ''); }
+        if (src) srcs.push(src);
       }
-      place(srcs, { size, mark, alt, caption: alt, designerIds });
+      place(srcs, { size, mark, alt, caption: alt });
       onClose();
     } catch {
       setBusy('We couldn’t add that picture.');
     }
   };
-  const fromDesign = async (blob:Blob,title:string,credit='',designerId='') => {
-    const src=classId?(inActivity()?await savePrivateActivityPicture(classId,await preparePicture(blob,quality)):await uploadPicture(classId,blob,quality,title,'',designerId)):await imageToData(blob,1100);
-    place([src],{size,mark,alt:alt||title,caption:alt,credit,designerId});onClose();
+  const fromCommons = async (blob: Blob, title: string, credit = '') => {
+    const src=classId?(inActivity()?await savePrivateActivityPicture(classId,await preparePicture(blob,quality)):await uploadPicture(classId,blob,quality,title)):await imageToData(blob,1100);
+    place([src],{size,mark,alt:alt||title,caption:alt,credit});onClose();
+  };
+  // A picture made with AI is stored as an uploaded one is, with a copy in My Files; its description is its alt text.
+  const useMade = async (blob: Blob, about: string) => {
+    const name = about.length > 80 ? about.slice(0, 79) + '…' : about;
+    let src: string;
+    if (classId) src = inActivity() ? await savePrivateActivityPicture(classId, await preparePicture(blob, quality)) : await uploadPicture(classId, blob, quality, name);
+    else {
+      src = await imageToData(blob, 1100);
+      if (user) void uploadPicture('user:' + user.uid, blob, quality, name).catch(() => {});
+    }
+    place([src], { size, mark, alt: about, caption: alt });
+    onClose();
   };
   // A picture copied anywhere (a screenshot, a map, a page) can be pasted while this is open.
   const uploadRef = useRef(upload);
@@ -774,8 +708,7 @@ export function PictureDialog({ editor, classId, onClose, initialDesignId = '', 
   const SOURCES = [
     { k: 'archive' as const, label: 'My Files', icon: 'folder', about: 'Pictures you have used before, in your folders. Opens where you were last time.' },
     { k: 'new' as const, label: 'Upload', icon: 'upload', about: 'From your computer or phone. Each picture is kept in My Files too.' },
-    { k: 'ai' as const, label: 'Make with AI', icon: 'ai', about: 'Describe the picture you need.' },
-    { k: 'designer' as const, label: 'Design', icon: 'design', about: 'Posters, flashcards and pictures you made in Design.' },
+    ...(canMake ? [{ k: 'ai' as const, label: 'Make a picture with AI', icon: 'ai', about: 'Describe it, then check what we make.' }] : []),
     { k: 'commons' as const, label: 'Wikimedia Commons', icon: 'search', about: 'Free photos and drawings, with a credit line added for you.' },
   ];
   return (
@@ -813,10 +746,11 @@ export function PictureDialog({ editor, classId, onClose, initialDesignId = '', 
             <span className="hint">{PIC_QUALITY.find((q) => q.k === quality)?.about}. Smaller pictures leave more space for the rest of your media.</span>
           </div>
         </>
-      ) : tab === 'ai' ? <InlineAiImage onPick={fromDesign} />
-        : tab === 'designer' ? <DesignerImages uid={user?.uid} initialSelectedId={initialDesignId} returnTo={returnTo} onPick={fromDesign} />
-        : tab === 'commons' ? <CommonsImages onPick={fromDesign} />
+      ) : tab === 'ai' ? null
+        : tab === 'commons' ? <CommonsImages onPick={fromCommons} />
         : <ArchivePicker uid={user?.uid} kind="image" multiple={!pick} onPick={fromArchive} busy={!!busy} onUpload={() => setTab('new')} />}
+      {/* Kept while the window is open, so a description or a picture being made isn’t lost by looking elsewhere. */}
+      {canMake && <div hidden={tab !== 'ai'}><MakePicture onUse={useMade} /></div>}
     </AddWindow>
   );
 }
