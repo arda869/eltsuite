@@ -7217,6 +7217,54 @@ const J = {
     if (await pairs() !== 'cat=kitten dog=puppy cow=calf sheep=lamb') throw Error('Undo should put the pair back: ' + await pairs());
     return s;
   },
+  'Select a word, then add a gap: the word becomes the answer, from Questions, Add, “/” and right-click': async (b) => {
+    const s = await session(b);
+    const { p } = s;
+    await p.goto(`${BASE}/class/${s.demo.classId}/lesson/${s.demo.itemId}`);
+    await p.locator('.frame-body .ProseMirror').first().waitFor();
+    // The task again, with “goes” selected.
+    const start = () => p.evaluate(() => {
+      const e = [...document.querySelectorAll('.frame-body .ProseMirror')].map((x) => x.editor).find((x) => x?.schema.nodes.gap);
+      e.commands.setContent({ type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'She goes home early.' }] }, { type: 'paragraph' }] });
+      e.chain().focus().setTextSelection({ from: 5, to: 9 }).run();
+    });
+    const now = () => p.evaluate(() => {
+      const e = [...document.querySelectorAll('.frame-body .ProseMirror')].map((x) => x.editor).find((x) => x?.schema.nodes.gap);
+      const say = (n) => n.isText ? n.text : n.type.name === 'paragraph' ? n.content.content.map(say).join('') + '|' : `[${n.type.name} ${n.attrs.answers ?? n.attrs.options ?? ''}]`;
+      return e.state.doc.content.content.map(say).join('').replace(/\|+$/, '');
+    });
+    const pick = async (words) => {
+      const d = p.getByRole('dialog', { name: /^Add/ }).last();
+      await d.getByRole('searchbox').fill(words);
+      await d.getByRole('option').first().waitFor();
+      await p.keyboard.press('Enter');
+    };
+    const ways = {
+      'the Questions menu': async () => { await p.locator('.lesson-tools-row .toolbar button', { hasText: 'Questions' }).first().click(); await pick('gap'); },
+      'the Add button': async () => { await p.locator('.lesson-tools-row .tb-add').first().click(); await pick('gap'); },
+      'the “/” menu': async () => { await p.keyboard.type('/gap', { delay: 30 }); await see(p, '.slash-float', 'the “/” menu'); await p.waitForTimeout(400); await p.keyboard.press('Enter'); },
+    };
+    for (const [way, add] of Object.entries(ways)) {
+      await start();
+      await add();
+      await p.waitForTimeout(500);
+      if (await now() !== 'She [gap goes] home early.') throw Error(`A gap from ${way} should take the selected word as its answer: ${await now()}`);
+    }
+    // A question that can't be made from a word goes after it: the words stay.
+    await start();
+    await p.locator('.lesson-tools-row .tb-add').first().click();
+    await pick('matching');
+    await p.waitForTimeout(500);
+    if (!(await now()).startsWith('She goes home early.|[match')) throw Error('Adding matching should leave the selected words alone: ' + await now());
+    // “/” and then Escape gives the words back, still selected.
+    await start();
+    await p.keyboard.type('/ga', { delay: 30 });
+    await see(p, '.slash-float', 'the “/” menu');
+    await p.keyboard.press('Escape');
+    await p.waitForTimeout(300);
+    if (await now() !== 'She goes home early.' || await p.evaluate(() => getSelection().toString()) !== 'goes') throw Error('Escape from “/” should leave the words as they were: ' + await now());
+    return s;
+  },
   'An invitation that is gone': async (b) => {
     const s = await session(b);
     await s.p.goto(`${BASE}/invite/nothing-here`);

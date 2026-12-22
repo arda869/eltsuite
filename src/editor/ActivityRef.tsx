@@ -1,3 +1,4 @@
+import { leaveSelection } from './fromWords';
 import { mergeAttributes, Node } from '@tiptap/core';
 import { Glyph } from '../components/CommandIcons';
 import { NodeViewWrapper, ReactNodeViewRenderer, type Editor, type NodeViewProps } from '@tiptap/react';
@@ -131,7 +132,7 @@ export const ActivityRefNode = Node.create({
   addNodeView: () => ReactNodeViewRenderer(ActivityRefView),
 });
 
-export const insertActivityRef = (editor: Editor) => editor.chain().focus().insertContent({ type: 'activityRef', attrs: { fresh: true } }).run();
+export const insertActivityRef = (editor: Editor) => { leaveSelection(editor, 'ref'); return editor.chain().focus().insertContent({ type: 'activityRef', attrs: { fresh: true } }).run(); };
 
 // A task number with an arrow: “go to task 2”.
 export const REF_TOOL_FACE = <Glyph icon="refTask" />;
