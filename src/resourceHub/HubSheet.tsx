@@ -20,7 +20,7 @@ export function HubSheet({ title, level, lessonStyle, sections, collection, focu
   const tasks = useMemo<SheetTask[]>(() => sections.filter(s => s.audience === 'learner').map(s => {
     // A task has one instruction now. A paper instruction saved before that still prints in its place.
     const { instructions, instrDoc } = hubInstructionOnPaper(s);
-    return { id: s.id, kind: 'task', title: s.versionLabel ? `${s.title} · ${s.versionLabel}` : s.title, instructions, instrDoc, content: paperContent(s.content) };
+    return { id: s.id, kind: 'task', title: s.versionLabel ? `${s.title} · ${s.versionLabel}` : s.title, instructions, instrDoc, ...(s.suiteScriptTaskMeta?.paper?.place ? { print: { place: s.suiteScriptTaskMeta.paper.place } } : {}), content: paperContent(s.content) };
   }), [sections]);
   const sheet = useSheet(title, tasks, {
     classId: '', accent: collection?.paperAccent || collection?.accent || '#c96b4a', className: collection?.title ?? '', level,
