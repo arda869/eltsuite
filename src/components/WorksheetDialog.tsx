@@ -169,13 +169,13 @@ export function WorksheetDialog({ classId, itemId, letter: startLetter = 'A', le
     const rows: { id: string; no: number; title: string; letters: string[]; keys: string[] }[] = [];
     if (!lesson) return { sheetRows: rows, words: false };
     const parts = all ? versionsNow().map((v) => v.items) : [chosen()];
-    for (const w of parts.flatMap((items) => worksheetsOf(items))) {
+    for (const w of parts.flatMap((items) => worksheetsOf(items, { density, paper }))) {
       const row = rows.find((r) => r.no === w.no);
       if (row) row.keys.push(w.key);
       else rows.push({ id: String(w.no), no: w.no, title: w.title, letters: w.letters, keys: [w.key] });
     }
     return { sheetRows: rows, words: parts.flat().some((x) => x.kind === 'task' && x.task.activities?.some(teacherWords)) };
-  }, [lesson, letter, [...ids].join(), mine, cls]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [lesson, letter, [...ids].join(), mine, cls, density, paper]); // eslint-disable-line react-hooks/exhaustive-deps
   const flip = (id: string) => setOff((o) => { const n = new Set(o); if (n.has(id)) n.delete(id); else n.add(id); return n; });
   const nothing = !ids.size || (off.has('lesson') && sheetRows.every((r) => off.has(r.id)) && !withKey && !notes);
 
@@ -342,7 +342,7 @@ export function WorksheetDialog({ classId, itemId, letter: startLetter = 'A', le
                     </label>
                   ))}
                 </div>
-                {!learner && <span className="hint">Worksheets come after the lesson, each on its own page.{words && !notes ? ' The words to call or explain print with the teacher’s notes. Tick them below.' : ''} The Word file has no boards or activity cards. Use PDF for those.</span>}
+                {!learner && <span className="hint">{density === 'dense' ? 'In Dense, every activity is a worksheet after the lesson.' : 'What learners cut out is a worksheet after the lesson. Other activities print in the lesson.'} How to play prints with the teacher’s notes.{words && !notes ? ' The words to call or explain print with the teacher’s notes. Tick them below.' : ''} The Word file has no activities. Use PDF for those.</span>}
               </div>
             )}
             {!learner && <DensityControl value={density} onChange={setDensity} />}

@@ -977,8 +977,8 @@ export async function lessonDocx(title: string, items: WsItem[], opts: Options):
   // The lesson's pages, with the same worksheet and listening numbers as the PDF. A task in versions prints them
   // after the lesson, each on a page of its own (Worksheet 2A, 2B), and so do the cards to cut out. Boards and an
   // activity's own cards need the PDF: the lesson says which worksheet they are.
-  const { worksheetsOf, worksheetLine } = await import('./worksheetHtml');
-  const sheets = worksheetsOf(items), numbers = mediaNumbers(items);
+  const { worksheetsOf, worksheetLine, printsInLesson } = await import('./worksheetHtml');
+  const sheets = worksheetsOf(items, opts), numbers = mediaNumbers(items);
   const inVersions = new Map<string, WsTask[]>();
   for (const w of sheets.filter((x) => x.key.endsWith(':versions'))) {
     const family = w.key.slice(0, -':versions'.length);
@@ -1249,6 +1249,8 @@ export async function lessonDocx(title: string, items: WsItem[], opts: Options):
     } else
     body.push(new Paragraph({ keepNext: true, keepLines: true, spacing: { before: 160, after: 80 }, children: [new TextRun({ text: `${num}  `, bold: true, font: SERIF, size: S(23), color: ACC_INK }), ...(t.instrRuns ? runsToDocx(t.instrRuns) : [new TextRun({ text: t.instructions?.trim() || t.title, font: SERIF, size: S(23) })])] }));
     for (const w of sheets.filter((x) => x.taskNo === num)) body.push(new Paragraph({ keepNext: true, keepLines: true, shading: { fill: ACC_TINT, color: 'auto', type: 'clear' as never }, spacing: { after: 100 }, children: [new TextRun({ text: `Worksheet ${w.no}   `, bold: true, font: SANS, color: ACC_INK }), new TextRun({ text: worksheetLine(w), font: SERIF })] }));
+    // An activity that prints in the lesson needs the PDF: one line says so, so nobody hands out a page with a hole.
+    if (printsInLesson(t)) body.push(new Paragraph({ keepLines: true, spacing: { after: 100 }, children: [new TextRun({ text: 'This activity is in the PDF of this lesson.', font: SANS, italics: true })] }));
     body.push(...toParas(t.blocks, true));
     body.push(new Paragraph({ alignment: AlignmentType.RIGHT, spacing: { after: 160 }, children: opts.marks && t.marks ? [markRun(t.marks)] : [] }));
   }

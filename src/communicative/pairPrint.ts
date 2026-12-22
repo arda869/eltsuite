@@ -5,61 +5,51 @@ import { isGameKind } from './gameModel';
 import { printTeamGame } from './teamGamePrint';
 
 // Paper versions of sealed bids, compare two accounts, find your partner and case conference, in the
-// worksheet house style (pair-print.css): Karla labels, Fraunces learner text, one accent, drawn answer space.
+// worksheet house style (print.css): Karla labels, Fraunces learner text, one accent, drawn answer space.
 // Nothing here prints an answer: verdicts and corrections stay with the teacher.
 
 export type PairPrintKit = {
   piece: (html: string, label: string, cutout?: boolean) => ActivityPrintPiece;
-  card: (content: string, cls?: string, label?: string) => string;
-  grid: (cards: string[], cols: number) => string;
+  card: (content: string, cls?: string) => string;
+  grid: (cards: string[], cols: number, tall?: number) => string;
+  how: (...steps: string[]) => ActivityPrintPiece;
   picture: (item: ActivityItem, o: ActivityPrintOptions) => string;
   text: (item: ActivityItem, o: ActivityPrintOptions) => string;
   shuffle: <T>(items: T[]) => T[];
 };
 const esc = (value: unknown) => String(value ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]!);
 const lines = (n: number) => `<div class="pa-summary-lines pa-pair-lines">${'<span></span>'.repeat(n)}</div>`;
-const chunks = <T,>(items: T[], size: number): T[][] => Array.from({ length: Math.ceil(items.length / size) }, (_, n) => items.slice(n * size, (n + 1) * size));
+// The budget as coins to cross out, when it makes between 8 and 30 of them; else lines to keep count on.
+function budgetHtml(budget: number) {
+  const coin = [1, 2, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000].find(v => budget % v === 0 && budget / v <= 30 && budget / v >= 8);
+  if (coin) return `<div class="pa-budget"><p><b>${budget} points</b>Each coin is ${coin}. Cross them out as you pay.</p><div class="pa-coins">${`<i>${coin}</i>`.repeat(budget / coin)}</div></div>`;
+  return `<div class="pa-budget"><p><b>${budget} points</b>Write what you pay and what is left.</p><table class="pa-table pa-ledger"><tr><th>Paid</th>${'<td></td>'.repeat(8)}</tr><tr><th>Left</th>${'<td></td>'.repeat(8)}</tr></table></div>`;
+}
 
 export function printPairActivity(c: ActivityConfig, o: ActivityPrintOptions, k: PairPrintKit): ActivityPrintPiece[] {
   if (isGameKind(c.kind)) return printTeamGame(c, o, k);
   switch (c.kind as PairKind) {
     case 'sealedBids': {
-      // The team's budget sheet: the sentences, a bid, what was paid and what is left.
-      const budget = budgetOf(c);
-      const rows = c.items.map((item, n) => `<tr><td class="n">${n + 1}</td><td class="s">${k.picture(item, o)}${k.text(item, o)}</td><td class="w"></td><td class="w"></td><td class="w"></td></tr>`).join('');
-      const sheet = `<div class="pa-pair-sheet">
-        <div class="pa-pair-head"><span class="pa-label">Team</span><span class="pa-pair-name"></span><span class="pa-label">Opening balance</span><span class="pa-chip">${budget}</span></div>
-        <p class="pa-pair-rule">You have ${budget} points. Buy the sentences you think are correct. Write a whole number for each bid, or 0 to pass. Keep your bid covered until your teacher reveals all the bids.</p>
-        <table class="pa-pair-budget"><thead><tr><th class="n">Lot</th><th>Sentence</th><th class="w">Bid</th><th class="w">Paid</th><th class="w">Left</th></tr></thead><tbody>${rows}</tbody></table>
-        <h3 class="pa-pair-h">Check your purchases</h3>
-        <p class="pa-pair-rule">The highest bid buys the sentence. A tie goes to the team that bid first. Each correct sentence you buy earns one star.</p>
-        <p class="pa-pair-rule">Choose an incorrect sentence you bought. Write it correctly.</p>${lines(2)}
-        <p class="pa-pair-stars"><span class="pa-label">Stars earned</span><span class="pa-answer-line"></span></p>
-      </div>`;
-      return [k.piece(sheet, 'Team budget sheet')];
+      // A bidding paddle for each sentence, with room for the bid and the price, and the team's points.
+      const paddle = (n: number) => `<svg class="pa-paddle" viewBox="0 0 26 36" aria-hidden="true"><rect x="10.5" y="22" width="5" height="13" rx="2.2"/><circle cx="13" cy="13" r="12"/><circle class="q" cx="13" cy="13" r="9.8"/><text x="13" y="17.3">${n}</text></svg>`;
+      return [k.piece(`<div class="pa-auction"><p class="pa-line-label"><span>Team</span><i></i></p><div class="pa-lots">${c.items.map((item, n) => `<section class="pa-lot">${paddle(n + 1)}<div><div class="pa-lot-s">${k.picture(item, o)}${k.text(item, o)}</div><p><span>Our bid</span><span>We paid</span></p></div></section>`).join('')}</div>${budgetHtml(budgetOf(c))}<p class="pa-line-label"><span>Choose a wrong sentence. Write it correctly.</span><i></i></p></div>`, 'Team budget sheet'),
+        k.how(`Each team has ${budgetOf(c)} points. They buy the sentences they think are correct.`, 'They write a whole number for each bid, or 0 to pass, and keep it covered until you reveal all the bids.', 'The highest bid buys the sentence. A tie goes to the team that bid first. Each correct sentence a team buys earns one star.')];
     }
-    case 'compareAccounts': {
+    case 'compareAccounts':
       // Two note sheets: each partner writes their own account, then compares.
-      return ['A', 'B'].map(letter => ({ ...k.piece(`<div class="pa-pair-sheet pa-pair-account">
-        <div class="pa-pair-head"><span class="pa-role"><b>${letter}</b>Your account</span><span class="pa-label">Name</span><span class="pa-pair-name"></span></div>
-        <p class="pa-pair-rule">Answer on your own. Don’t show your partner.</p>
-        <ol class="pa-pair-questions">${c.items.map((item, n) => `<li><span class="n">${n + 1}</span><div>${k.picture(item, o)}<p>${k.text(item, o)}</p>${lines(2)}</div></li>`).join('')}</ol>
-        <p class="pa-pair-rule">Now compare your answers with your partner. Underline everything that is different.</p>
-      </div>`, 'Compare two accounts'), letter }));
-    }
+      return [...['A', 'B'].map(letter => ({ ...k.piece(`<ol class="pa-questions">${c.items.map((item, n) => `<li><b class="n">${n + 1}</b><div>${k.picture(item, o)}<p>${k.text(item, o)}</p>${'<i></i>'.repeat(c.items.length <= 4 ? 3 : c.items.length <= 6 ? 2 : 1)}</div></li>`).join('')}</ol>`, 'Compare two accounts'), letter })),
+        k.how('Partners answer on their own and don’t show each other.', 'Then they compare their answers and underline everything that is different.')];
     case 'findPartner': {
-      // Cut-out cards: every half on its own card, mixed up.
-      const halves = k.shuffle(c.items.flatMap(item => [
-        k.card(`${k.picture(item, o)}<span>${k.text(item, o)}</span>`, 'pa-pair-half'),
-        k.card(`${item.matchPicture?.src ? k.picture({ ...item, picture: item.matchPicture }, o) : ''}<span>${esc(item.match)}</span>`, 'pa-pair-half'),
-      ]));
-      return chunks(halves, 15).map(group => k.piece(k.grid(group, 3), 'Partner cards', true));
+      // Cut-out cards: the first halves, then the second halves in other letters and another line, each mixed up.
+      const half = (pic: ActivityItem['picture'], item: ActivityItem, words: string, side: string) => k.card(`${pic?.src ? k.picture({ ...item, picture: pic }, o) : ''}<span>${words}</span>`, `pa-pair-half pa-word pa-of-${side}`);
+      const first = k.shuffle(c.items).map(item => half(item.picture, item, k.text(item, o), 'a')), second = k.shuffle(c.items).map(item => half(item.matchPicture, item, esc(item.match), 'b'));
+      return [k.piece(`<h3 class="pa-group">First halves</h3>${k.grid(first, 3, 52)}`, 'Partner cards', true), k.piece(`<h3 class="pa-group">Second halves</h3>${k.grid(second, 3, 52)}`, 'Partner cards', true)];
     }
     case 'caseConference': {
       const evidence = c.items.filter(isEvidence), roles = c.items.filter(item => !isEvidence(item)), options = c.settings.caseOptions ?? [];
       const question = c.settings.caseQuestion ? `<p class="pa-pair-question">${esc(c.settings.caseQuestion)}</p>` : '';
       const evidenceSheet = k.piece(`<div class="pa-pair-sheet">${question}<span class="pa-label">Evidence for everyone</span>${evidence.map(item => `<section class="pa-pair-evidence">${item.title && item.title !== plainText(item.content) ? `<h3>${esc(item.title)}</h3>` : ''}${k.picture(item, o)}<div>${esc(plainText(item.content))}</div></section>`).join('')}</div>`, 'Evidence');
-      const roleCards = chunks(roles, 4).map(group => k.piece(k.grid(group.map(item => k.card(`<span class="pa-role">Role</span><h3>${esc(item.title)}</h3>${k.picture(item, o)}<div class="pa-cue-text">${esc(plainText(item.content))}</div><p class="pa-soft">Keep your role to yourself. Use it in the discussion.</p>`, 'pa-cue pa-pair-role')), 2), 'Role cards', true));
+      const roleCards = roles.length ? [k.piece(k.grid(roles.map((item, n) => k.card(`<header class="pa-role-head"><div><small>Role</small><h3>${esc(item.title)}</h3></div><b class="pa-letter">${String.fromCharCode(65 + n % 26)}</b></header><div class="pa-role-body">${k.picture(item, o)}<div class="pa-role-text"><p>${esc(plainText(item.content))}</p></div></div>`, 'pa-cue pa-pair-role')), 2, 100), 'Role cards', true)] : [];
       const record = k.piece(`<div class="pa-pair-sheet pa-pair-record">
         <h3 class="pa-pair-h">Our decision</h3>${question}
         ${options.length ? `<ul class="pa-pair-options">${options.map(option => `<li><i class="pa-tick-box"></i>${esc(option)}</li>`).join('')}</ul>` : lines(1)}
@@ -67,7 +57,7 @@ export function printPairActivity(c: ActivityConfig, o: ActivityPrintOptions, k:
         <h3 class="pa-pair-h">Who agrees</h3>
         <ul class="pa-pair-agree">${Array.from({ length: 5 }, () => '<li><span class="pa-pair-name"></span><i class="pa-tick-box"></i></li>').join('')}</ul>
       </div>`, 'Record sheet');
-      return [evidenceSheet, ...roleCards, record];
+      return [evidenceSheet, ...roleCards, record, k.how('Learners keep their roles to themselves and use them in the discussion.')];
     }
   }
   return [];

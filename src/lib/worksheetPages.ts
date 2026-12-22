@@ -11,6 +11,8 @@ export function layoutWorksheets(sources: HTMLElement[], into: HTMLElement, foot
   const doc = into.ownerDocument;
   const list = function (from: ParentNode, sel: string) { return Array.prototype.slice.call(from.querySelectorAll(sel)) as HTMLElement[]; };
   const over = function (col: HTMLElement) { return col.scrollHeight > col.clientHeight + 1; };
+  // The Paper view shows its pages smaller or larger; what is measured on them is too.
+  const scaleOf = function (el: HTMLElement) { return el.offsetHeight ? el.getBoundingClientRect().height / el.offsetHeight : 1; };
   const div = function (cls: string) { const d = doc.createElement('div'); d.className = cls; return d; };
   // What is never cut in two when a worksheet runs on to a second page.
   const SOLID = 'svg, img, figure, p, li, tr, .pa-board-page, .pa-ct-page, .pa-tg-grid, .pa-tg-clues, .pa-pass, .pa-pair-evidence, .pa-version, .pa-summary-lines, .pa-diamond, .qr-block, .tl, .dgw, .wordbox, .ws-lines, .ws-snk';
@@ -118,9 +120,90 @@ export function layoutWorksheets(sources: HTMLElement[], into: HTMLElement, foot
       page.insertBefore(line, footer);
       return true;
     };
+    // Cards to cut out: every card of a deck has one size, whole rows on each page, and they grow to fill it. Two
+    // groups of cards share a page when both fit. A small deck is printed again on the same page.
+    const deckPages = function (decks: HTMLElement[], letter: string) {
+      const start = function (bit: HTMLElement) { return place(newPage(' cut-page', letter, bit.querySelector(':scope > .band')), bit, true); };
+      const gridsOf = function (box: ParentNode) { return list(box, '.pa-cut-grid'); };
+      const faces = function (box: ParentNode) { return list(box, '.pa-cut-grid > .cut-card > .pa-face'); };
+      const wide = function (f: HTMLElement) { return f.scrollWidth > f.clientWidth + 1; };
+      const type = function (boxes: HTMLElement[], by: number) { boxes.forEach(function (b) { b.style.setProperty('--pa-fs', by.toFixed(2)); }); };
+      // No word wider than its card.
+      const narrow = function (box: HTMLElement) { let by = 1; for (; by >= 0.55; by -= 0.05) { type([box], by); if (!faces(box).some(wide)) break; } return by; };
+      const colsOf = function (g: HTMLElement) { return Number(g.style.getPropertyValue('--pa-cols')) || 1; };
+      const rowsOf = function (g: HTMLElement) { return Math.ceil(g.children.length / colsOf(g)); };
+      const tallest = function (g: HTMLElement) { g.style.gridAutoRows = 'auto'; return Math.max.apply(null, Array.prototype.map.call(g.children, function (c: HTMLElement) { return c.offsetHeight; }) as number[]); };
+      const setRows = function (g: HTMLElement, h: number) { g.style.gridAutoRows = Math.floor(h) + 'px'; };
+      const mm = function (n: number) { return n * 96 / 25.4; };
+      const mostOf = function (g: HTMLElement) { return mm(Number(g.dataset.max) || 0); };
+      // Larger type while every card still holds its words.
+      const grow = function (boxes: HTMLElement[], from: number) {
+        for (let by = 1.25; by > from; by -= 0.05) {
+          type(boxes, by);
+          if (!boxes.some(function (b) { return faces(b).some(function (f) { return wide(f) || f.scrollHeight > f.clientHeight + 1; }); })) return;
+        }
+        type(boxes, from);
+      };
+      // What is on one page, its rows as high as the page lets them be.
+      const fill = function (at: { col: HTMLElement; body: HTMLElement }, h0: number) {
+        const grids = gridsOf(at.body), rows = grids.reduce(function (n, g) { return n + rowsOf(g); }, 0), most = mostOf(grids[0]);
+        const spare = at.col.clientHeight - (at.body.getBoundingClientRect().bottom - at.col.getBoundingClientRect().top) / scaleOf(at.col) - 3;
+        const h = most ? Math.min(Math.max(h0, most), h0 + Math.max(0, spare) / rows) : h0;
+        grids.forEach(function (g) { setRows(g, h); });
+        return h;
+      };
+      const first = start(decks[0]);
+      if (decks.length > 1) {
+        decks.slice(1).forEach(function (d) { list(d, CONTENT).forEach(function (c) { first.body.appendChild(c.cloneNode(true)); }); });
+        const by = narrow(first.body), h0 = Math.max.apply(null, gridsOf(first.body).map(tallest));
+        gridsOf(first.body).forEach(function (g) { setRows(g, h0); });
+        if (!over(first.col)) { fill(first, h0); grow([first.body], by); return; }
+        // Too many for one page: each group on pages of its own.
+        while (first.body.firstChild) first.body.removeChild(first.body.firstChild);
+        list(decks[0], CONTENT).forEach(function (c) { first.body.appendChild(c.cloneNode(true)); });
+      }
+      decks.forEach(function (deck, d) {
+        const here = d ? place(newPage(' cut-page', letter, null), deck, true) : first;
+        const grid = gridsOf(here.body)[0];
+        let by = narrow(here.body), h0 = tallest(grid);
+        const top = function (at: { col: HTMLElement }, g: HTMLElement) { return at.col.clientHeight - (g.getBoundingClientRect().top - at.col.getBoundingClientRect().top) / scaleOf(at.col) - 4; };
+        let room = top(here, grid);
+        if (h0 > room && colsOf(grid) > 1) { grid.style.setProperty('--pa-cols', '1'); by = narrow(here.body); h0 = tallest(grid); room = top(here, grid); }
+        setRows(grid, h0);
+        if (h0 > room) { fit(here.unit, function () { return !over(here.col); }); return; }
+        const total = rowsOf(grid), cols = colsOf(grid), one = Math.max(1, Math.floor(room / h0));
+        if (total <= one) {
+          if (decks.length === 1 && src.dataset.repeat === '1') repeat(here.col, here.body);
+          fill(here, h0);
+          grow([here.body], by);
+          return;
+        }
+        // The rows shared out evenly, so the last page is not nearly empty.
+        const cards = Array.prototype.slice.call(grid.children) as HTMLElement[], more = Math.max(one, Math.floor((here.col.clientHeight - 4) / h0));
+        const count = 1 + Math.ceil((total - one) / more), at = [here], per = [Math.min(one, Math.floor(total / count))];
+        for (let n = 1, left = total - per[0]; n < count; n++) { const k = Math.min(more, Math.ceil(left / (count - n))); per.push(k); left -= k; }
+        let from = per[0] * cols;
+        const shells = [grid];
+        for (let n = 1; n < count; n++) {
+          const page = place(newPage(' cut-page', letter, null), deck, false), wrap = div('pa-activity'), shell = grid.cloneNode(false) as HTMLElement;
+          wrap.appendChild(shell); page.body.appendChild(wrap);
+          cards.slice(from, from + per[n] * cols).forEach(function (c) { shell.appendChild(c); });
+          from += per[n] * cols;
+          at.push(page); shells.push(shell);
+        }
+        const most = mostOf(grid);
+        let h = most ? Math.max(h0, most) : h0;
+        shells.forEach(function (g, n) { h = Math.min(h, top(at[n], g) / per[n]); });
+        shells.forEach(function (g) { setRows(g, Math.max(h, h0)); });
+        grow(at.map(function (x) { return x.body; }), by);
+      });
+    };
     const pages = function (own: HTMLElement[], letter: string) {
       let at: { col: HTMLElement; unit: HTMLElement; body: HTMLElement } | null = null;
+      // An activity's cards go on their pages all together.
+      const decks = own.filter(function (b) { return b.dataset.form === 'cards' && b.querySelector('.pa-cut-grid'); });
       own.forEach(function (bit) {
+        if (decks.indexOf(bit) >= 0) { if (bit === decks[0]) { deckPages(decks, letter); at = null; } return; }
         const land = bit.dataset.form === 'landscape', cards = bit.dataset.form === 'cards';
         const cls = land ? ' land' : cards ? ' cut-page' : '';
         const next = function () { return place(newPage(cls, letter, null), bit, false); };
@@ -130,27 +213,6 @@ export function layoutWorksheets(sources: HTMLElement[], into: HTMLElement, foot
         let here = at!;
         const set = here.body.querySelector<HTMLElement>('.cut-set');
         if (set) { evenCards(here.col, set, next, here.body, src.dataset.repeat === '1'); at = null; return; }
-        let grid = here.body.querySelector<HTMLElement>('.pa-cut-grid');
-        if (cards && grid) {
-          // As many whole cards as the page takes; the rest go on to the next page.
-          for (let guard = 0; grid && guard < 200 && over(here.col); guard++) {
-            const rest: HTMLElement[] = [];
-            while (over(here.col) && grid.children.length > 1) rest.unshift(grid.removeChild(grid.lastElementChild!) as HTMLElement);
-            // Whole rows only, so a page never ends with half a row.
-            const cols = Number(grid.style.getPropertyValue('--pa-cols')) || 1;
-            while (rest.length && grid.children.length > cols && grid.children.length % cols) rest.unshift(grid.removeChild(grid.lastElementChild!) as HTMLElement);
-            if (over(here.col)) { if (grid.style.getPropertyValue('--pa-cols') === '1') fit(here.unit, (function (c) { return function () { return !over(c); }; })(here.col)); grid.style.setProperty('--pa-cols', '1'); }
-            if (!rest.length) break;
-            const shell = grid.cloneNode(false) as HTMLElement;
-            here = next();
-            const wrap = div('pa-activity'); wrap.appendChild(shell); here.body.appendChild(wrap);
-            rest.forEach(function (c) { shell.appendChild(c); });
-            grid = shell;
-          }
-          if (own.length === 1 && src.dataset.repeat === '1' && made.length === 1) repeat(here.col, here.body);
-          at = null;
-          return;
-        }
         const fits = function () { return !over(here.col); };
         if (land) { fit(here.unit, fits); at = null; return; }
         fit(here.unit, null);
