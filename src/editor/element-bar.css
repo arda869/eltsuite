@@ -14,6 +14,8 @@
 .el-win::before { content: ''; position: absolute; width: 10px; height: 10px; box-sizing: border-box; background: var(--paper); border: 1px solid var(--hair-strong); border-right: 0; border-bottom: 0; pointer-events: none; }
 .el-win.at-below::before { top: -6px; left: var(--el-arrow, 24px); transform: rotate(45deg); background: color-mix(in srgb, var(--accent) 6%, var(--paper)); }
 .el-win.at-above::before { bottom: -6px; left: var(--el-arrow, 24px); transform: rotate(225deg); }
+.el-win.at-over::before { display: none; }
+.el-win.at-left::before { right: -6px; top: var(--el-arrow, 16px); transform: rotate(135deg); background: color-mix(in srgb, var(--accent) 6%, var(--paper)); }
 .el-win.at-right::before { left: -6px; top: var(--el-arrow, 16px); transform: rotate(-45deg); background: color-mix(in srgb, var(--accent) 6%, var(--paper)); }
 /* The main choices: one row of 30 px buttons (36 px with its padding), wrapping when there are many. */
 .el-win .el-bar { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 2px 4px; min-height: 36px; box-sizing: border-box; padding: 3px 8px; border-bottom: 1px solid var(--hair); }

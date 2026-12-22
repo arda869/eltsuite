@@ -9,7 +9,7 @@ import { TopBar } from '../components/TopBar';
 import { MainNav } from './ColleaguesPage';
 import { Loader } from '../components/Loader';
 import { FileIcon, type FileKind } from '../components/FileIcon';
-import { openMenu, type MenuItem } from '../components/ContextMenu';
+import { openMenu, openMenuAt, type MenuItem } from '../components/ContextMenu';
 import { ask, tell } from '../lib/ask';
 import { libName, useAppOn, useDrive, useMyOrg } from '../lib/admin';
 import { KIND_LABEL, newSharedDoc, removeSharedDoc, useMyDocs, type DocKind, type SharedDoc } from '../lib/sharedDocs';
@@ -18,16 +18,21 @@ import { useStars, setStar } from '../lib/stars';
 import { MediaDialog } from '../media/MediaDialog';
 import { MAX_PDF, openPdf, pageSizes, saveFilePdf } from '../pdf/pdfData';
 import { useLibrary, type LibDoc } from './ArchiveLibrary';
+import { useClassLessons, type ClassLesson } from '../lib/classFiles';
+import { KIND_LABEL as LESSON_LABEL, kindOfItem, type KindKey } from '../lib/itemKind';
+import { KindTile, kindChoices } from '../components/LessonModeSwitch';
+import type { LessonMode } from '../lib/lessonMode';
 
-// Collab, Reading Journal, PDF and Recordings as apps of their own, the way Docs and Slides are
+// Lessons, Collab, Reading Journal, PDF and Recordings as apps of their own, the way Docs and Slides are
 // apps in Google's suite as well as being in Drive: each lists the teacher's own files of that
-// kind, the ones shared with them, the ones in their organisation's library, and the starred ones.
+// kind (with those that live in a class), the ones shared with them, the ones in their organisation's library, and the starred ones.
 
-export type AppKey = 'collab' | 'reading' | 'pdf' | 'recordings' | 'design';
+export type AppKey = 'lessons' | 'collab' | 'reading' | 'pdf' | 'recordings' | 'design';
 type Tab = 'mine' | 'shared' | 'library' | 'starred';
-type Entry = { id: string; star: string; title: string; kind: FileKind; who: string; where?: string; at: number; to: string; doc?: SharedDoc };
+type Entry = { id: string; star: string; title: string; kind: FileKind; who: string; where?: string; at: number; to: string; doc?: SharedDoc; lesson?: KindKey };
 
 const APP: Record<AppKey, { name: string; kinds: DocKind[]; color: string; empty: string }> = {
+  lessons: { name: 'Lessons', kinds: ['lesson'], color: '#3f7a50', empty: 'Lessons you make in your classes or on their own will appear here. Choose New lesson to start one.' },
   collab: { name: 'Collab', kinds: ['doc'], color: '#2f6f9f', empty: 'Documents you write together, live, with colleagues or learners.' },
   reading: { name: 'Reading Journal', kinds: ['pd'], color: '#6b5a8a', empty: 'The books and articles you read, with your notes and citations.' },
   design: { name: 'Design', kinds: ['design'], color: '#6d5bd0', empty: 'Posters, cards, labelled pictures and games you design will appear here. Make a design or start from a template above.' },
@@ -35,7 +40,7 @@ const APP: Record<AppKey, { name: string; kinds: DocKind[]; color: string; empty
   recordings: { name: 'Recordings', kinds: [], color: '#a8473a', empty: 'Recordings you make or upload, with scripts, to use in any lesson.' },
 };
 // The box on the page only narrows the list; the one in the bar looks everywhere.
-const FILTER: Record<AppKey, string> = { collab: 'Filter these documents', reading: 'Filter these journals', design: 'Filter these designs', pdf: 'Filter these PDFs', recordings: 'Filter these recordings' };
+const FILTER: Record<AppKey, string> = { lessons: 'Filter these lessons', collab: 'Filter these documents', reading: 'Filter these journals', design: 'Filter these designs', pdf: 'Filter these PDFs', recordings: 'Filter these recordings' };
 const ms = (d: SharedDoc) => d.updatedAt?.toMillis?.() ?? 0;
 const when = (t: number) => (t ? new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: new Date(t).getFullYear() === new Date().getFullYear() ? undefined : 'numeric' }) : '');
 
@@ -49,6 +54,8 @@ export function AppFiles({ app, embedded = false }: { app: AppKey; embedded?: bo
   const archive = useArchive(app === 'recordings' ? uid : null);
   // Documents and slides written inside a class's lessons live with the class, not in your files.
   const { lib } = useLibrary(app === 'collab' ? uid : undefined);
+  // Lessons made in a class live with the class too.
+  const { list: inClass, withMe: classWithMe } = useClassLessons(app === 'lessons' ? uid : undefined);
   const org = useMyOrg();
   const drives = useDrive(org);
   const stars = useStars(uid);
@@ -62,12 +69,13 @@ export function AppFiles({ app, embedded = false }: { app: AppKey; embedded?: bo
   const inLib = useMemo(() => new Set((drives ?? []).map((f) => f.id)), [drives]);
 
   const lists = useMemo(() => {
-    const ofDoc = (d: SharedDoc): Entry => ({ id: d.id, star: d.id, title: d.title, kind: d.kind as FileKind, who: d.owner === uid ? '' : d.ownerName, at: ms(d), to: `/doc/${d.id}`, doc: d });
+    const ofDoc = (d: SharedDoc): Entry => ({ id: d.id, star: d.id, title: d.title, kind: d.kind as FileKind, who: d.owner === uid ? '' : d.ownerName, at: ms(d), to: `/doc/${d.id}`, doc: d, ...(d.kind === 'lesson' ? { lesson: kindOfItem({ type: d.ltype, mode: d.mode }) } : {}) });
+    const ofLesson = (l: ClassLesson): Entry => ({ id: `l:${l.classId}/${l.itemId}`, star: `l:${l.classId}/${l.itemId}`, title: l.title, kind: 'lesson', who: l.owner ?? '', where: l.topic ? `${l.className}, ${l.topic}` : l.className, at: l.at, to: `/class/${l.classId}/lesson/${l.itemId}`, lesson: kindOfItem(l) });
     const ofRec = (r: ArchiveItem): Entry => ({ id: 'a:' + r.id, star: 'a:' + r.id, title: r.name, kind: 'audio', who: '', at: r.updatedAt ?? r.createdAt, to: r.home && !r.link ? `/studio/sound/${r.id}` : `/my-files?show=files&q=${encodeURIComponent(r.name)}` });
     const ofClass = (d: LibDoc): Entry => ({ id: 'k:' + d.key, star: 'k:' + d.key, title: d.title, kind: d.kind, who: '', where: d.className, at: d.updated, to: `/doc/k/${encodeURIComponent(d.key)}?kind=${d.kind}&t=${encodeURIComponent(d.title)}&c=${encodeURIComponent(d.classId)}&m=edit,suggest,comment` });
     const fit = (d: SharedDoc) => a.kinds.includes(d.kind) || (app==='design' && isImageFile(d));
-    const own = app === 'recordings' ? (archive ?? []).filter((r) => r.kind === 'audio').map(ofRec) : [...(mine ?? []).filter((d) => fit(d) && !(d.folder && inLib.has(d.folder))).map(ofDoc), ...(app === 'collab' ? (lib?.docs ?? []).map(ofClass) : [])];
-    const shared = (withMe ?? []).filter((d) => fit(d) && !(d.folder && inLib.has(d.folder))).map(ofDoc);
+    const own = app === 'recordings' ? (archive ?? []).filter((r) => r.kind === 'audio').map(ofRec) : [...(mine ?? []).filter((d) => fit(d) && !(d.folder && inLib.has(d.folder))).map(ofDoc), ...(app === 'collab' ? (lib?.docs ?? []).map(ofClass) : []), ...(app === 'lessons' ? (inClass ?? []).map(ofLesson) : [])];
+    const shared = [...(withMe ?? []).filter((d) => fit(d) && !(d.folder && inLib.has(d.folder))).map(ofDoc), ...(app === 'lessons' ? classWithMe.map(ofLesson) : [])];
     const library = [...(mine ?? []), ...(withMe ?? [])].filter((d) => fit(d) && !!d.folder && inLib.has(d.folder)).map(ofDoc);
     const every = new Map([...own, ...shared, ...library].map((e) => [e.star, e]));
     const starred = Object.entries(stars)
@@ -76,13 +84,13 @@ export function AppFiles({ app, embedded = false }: { app: AppKey; embedded?: bo
       .filter((e): e is Entry => !!e);
     const by = (l: Entry[]) => l.sort((x, y) => y.at - x.at);
     return { mine: by(own), shared: by(shared), library: by(library), starred };
-  }, [mine, withMe, archive, lib, stars, inLib, a, app, uid]);
+  }, [mine, withMe, archive, lib, inClass, classWithMe, stars, inLib, a, app, uid]);
 
-  const loading = app === 'recordings' ? archive === null : mine === null || withMe === null || (app === 'collab' && tab === 'mine' && lib === null && !lists.mine.length);
+  const loading = app === 'recordings' ? archive === null : mine === null || withMe === null || (app === 'collab' && tab === 'mine' && lib === null && !lists.mine.length) || (app === 'lessons' && tab === 'mine' && inClass === null && !lists.mine.length);
   const s = q.trim().toLowerCase();
-  const shown = lists[tab].filter((e) => !s || `${e.title} ${e.who} ${e.where ?? ""}`.toLowerCase().includes(s));
+  const shown = lists[tab].filter((e) => !s || `${e.title} ${e.who} ${e.where ?? ''} ${e.lesson ? LESSON_LABEL[e.lesson] : ''}`.toLowerCase().includes(s));
   const tabs: [Tab, string][] = [
-    ['mine', 'My Files'],
+    ['mine', app === 'lessons' ? 'My lessons' : 'My Files'],
     ['shared', 'Shared with me'],
     ...(org ? ([['library', libName(org)]] as [Tab, string][]) : []),
     ['starred', 'Starred'],
@@ -94,6 +102,12 @@ export function AppFiles({ app, embedded = false }: { app: AppKey; embedded?: bo
     starred: 'M12 3.8l2.5 5.1 5.6.8-4 3.9.9 5.6-5-2.6-5 2.6.9-5.6-4-3.9 5.6-.8z',
   };
 
+  const makeLesson = async (mode: LessonMode) => {
+    if (!uid) return;
+    try {
+      open(`/doc/${await newSharedDoc({ uid, name: user?.displayName || 'Teacher' }, 'lesson', '', '', { mode })}`);
+    } catch { void tell('We couldn’t make the lesson just now. Check your connection and try again.'); }
+  };
   const make = async (k: DocKind, designerType?: 'image') => {
     if (!uid) return;
     try {
@@ -132,8 +146,10 @@ export function AppFiles({ app, embedded = false }: { app: AppKey; embedded?: bo
       setBusy('');
     }
   };
-  const news: { label: string; run: () => void }[] =
-    app === 'collab'
+  const news: { label: string; run: (el: HTMLElement) => void; menu?: boolean }[] =
+    app === 'lessons'
+      ? [{ label: 'New lesson', menu: true, run: (el) => openMenuAt(el, kindChoices(null, (k) => k !== 'self' && void makeLesson(k))) }]
+      : app === 'collab'
       ? [
           { label: 'New document', run: () => void make('doc') },
         ]
@@ -178,7 +194,7 @@ export function AppFiles({ app, embedded = false }: { app: AppKey; embedded?: bo
           </span>
           <span className="af-grow" />
           {news.map((n, i) => (
-            <button key={n.label} type="button" className={'btn ' + (i < news.length - 1 ? 'ghost' : 'primary')} onClick={n.run}>
+            <button key={n.label} type="button" className={'btn ' + (i < news.length - 1 ? 'ghost' : 'primary')} aria-haspopup={n.menu ? 'menu' : undefined} onClick={(e) => n.run(e.currentTarget)}>
               {/^New/.test(n.label) ? '+ ' : ''}{n.label}
             </button>
           ))}
@@ -212,11 +228,11 @@ export function AppFiles({ app, embedded = false }: { app: AppKey; embedded?: bo
             {shown.map((e) => (
               <li key={e.id} className="af-row" onContextMenu={(ev) => openMenu(ev, menuFor(e))}>
                 <FileLink to={e.to} className="af-open">
-                  <FileIcon kind={e.kind} size={30} label={false} />
+                  {e.lesson ? <KindTile kind={e.lesson} /> : <FileIcon kind={e.kind} size={30} label={false} />}
                   <span className="af-t">
                     <b>{e.title}</b>
                     <span>
-                      {e.kind === 'audio' ? 'Recording' : KIND_LABEL[e.kind as DocKind]}
+                      {e.lesson ? LESSON_LABEL[e.lesson] : e.kind === 'audio' ? 'Recording' : KIND_LABEL[e.kind as DocKind]}
                       {e.who ? ` · From ${e.who}` : ''}
                       {e.where ? ` · In ${e.where}` : ''}
                     </span>

@@ -35,7 +35,7 @@ import { LiveWho } from '../components/LiveWho';
 import { AvatarPicker } from '../components/AvatarPicker';
 import { ItemTile } from '../components/LessonModeSwitch';
 import { GROUP_LABEL, groupOf, isSelfPractice, type Group } from '../lib/itemKind';
-import { learnersOpenIt, modeOfItem } from '../lib/lessonMode';
+import { hasVideoRoom, learnersOpenIt, modeOfItem } from '../lib/lessonMode';
 import { itemResult, STATUS_LABEL, useMyAnswersState } from '../lib/reports';
 
 function dueText(ms: number) {
@@ -238,7 +238,7 @@ export function LearnerHome({ classId, name }: { classId: string; name: string }
                   Join call
                 </a>
               )}
-              {c?.video?.url && <VideoButton c={c} name={name} />}
+              {hasVideoRoom(modeOfItem(liveNow)) && c?.video?.url && <VideoButton c={c} name={name} />}
               <Link className="btn primary" to={`/learn/${liveNow.id}`}>
                 Join lesson
               </Link>
