@@ -396,11 +396,12 @@ const J = {
       const tint = getComputedStyle(top).backgroundColor;
       return { where, off, right, h: Math.round(top.getBoundingClientRect().height), menuRow: !!top.querySelector('.suite-menu-row'), spill, pill: pill && { w: Math.round(pill.width), h: Math.round(pill.height), mid: Math.round(pill.left + pill.width / 2 - (top.getBoundingClientRect().left + top.getBoundingClientRect().width / 2)) }, tint };
     }, where);
-    const check = (r, oneLine = true, file = false) => {
+    // apps: false for a start page in the newer shell (My Files' Home, SOW-029 14), which has no apps grid.
+    const check = (r, oneLine = true, file = false, apps = !file) => {
       if (r.off.length) throw Error(`${r.where}: every control in the top bar should be 36 px (the menus in their own row 30 px): ${r.off.join(', ')}`);
       // An app's start page: Search in the middle (560 px), then Messages, Help, the apps grid and you. Inside a file
       // or lesson, only Messages, Help and you (Ctrl+K still searches): never the apps grid.
-      if (r.right.join(' ') !== (file ? 'pml help-menu account-anchor' : 'pml help-menu apps-grid-anchor account-anchor')) throw Error(`${r.where}: the right of the bar should be Messages, Help, ${file ? '' : 'the apps grid, '}you: ${r.right.join(' ')}`);
+      if (r.right.join(' ') !== (!apps ? 'pml help-menu account-anchor' : 'pml help-menu apps-grid-anchor account-anchor')) throw Error(`${r.where}: the right of the bar should be Messages, Help, ${!apps ? '' : 'the apps grid, '}you: ${r.right.join(' ')}`);
       if (!file && (!r.pill || r.pill.w !== 560 || r.pill.h !== 36 || Math.abs(r.pill.mid) > 1)) throw Error(`${r.where}: Search should be a 560 px pill in the middle of the bar: ${JSON.stringify(r.pill)}`);
       if (file && r.pill) throw Error(`${r.where}: a file has no Search pill.`);
       // Every app's bar is a light tint of its colour, never plain white or the page.
@@ -411,7 +412,7 @@ const J = {
     };
     await s.p.goto(`${BASE}/`); await s.p.locator('.suite-topbar .avatar').waitFor(); check(await bar('Home'));
     for (const [path, name] of [['/classes', 'Classes'], ['/my-files', 'My Files'], ['/collab', 'Collab']]) {
-      await s.p.goto(BASE + path); await s.p.locator('.suite-topbar .sp-pill').waitFor(); check(await bar(name));
+      await s.p.goto(BASE + path); await s.p.locator('.suite-topbar .sp-pill').waitFor(); check(await bar(name), true, false, path !== '/my-files');
       if (await s.p.locator('.sp-pill').getAttribute('aria-label') !== `Search ${name}`) throw Error(`${name}: the pill should say “Search ${name}”.`);
     }
     // The apps grid: this app's tile full, the others lighter; it opens the same apps as your menu.
@@ -2558,7 +2559,7 @@ const J = {
     const [download]=await Promise.all([image.waitForEvent('download'),image.getByRole('menuitem',{name:/Picture \(PNG\)/}).click()]);
     if(!download.suggestedFilename().endsWith('.png'))throw Error('Image export missing');
     const downloaded=await download.path();
-    await s.p.goto(`${BASE}/archive`);
+    await s.p.goto(`${BASE}/archive?show=files`);
     await s.p.locator('input[type="file"][multiple]:not([accept])').setInputFiles({name:'Designer upload.png',mimeType:'image/png',buffer:readFileSync(downloaded)});
     const uploaded=s.p.getByRole('button',{name:/Designer upload/}).first();await uploaded.waitFor();
     const [opened]=await Promise.all([s.ctx.waitForEvent('page'),uploaded.dblclick()]);
@@ -3796,7 +3797,7 @@ const J = {
     if (await s.p.locator('.menu-apps-list a[href="/library"]').count()) throw new Error('Organisation library still appears as a separate app.');
     if (await s.p.locator('.menu-apps-list a[href="/my-files"]').innerText().then((text) => !text.includes('My Files'))) throw new Error('The My Files app still has its old name.');
     await s.p.keyboard.press('Escape');
-    await see(s.p, 'nav[aria-label="My Files"] button:has-text("Personal Files")', 'personal files in the sidebar').catch(async (e) => { throw new Error(e.message + ' ' + s.errors.join(';') + ' ' + (await s.p.locator('body').innerText()).slice(0, 1000)); });
+    await see(s.p, 'nav[aria-label="My Files"] button:has-text("My Files")', 'My Files in the sidebar').catch(async (e) => { throw new Error(e.message + ' ' + s.errors.join(';') + ' ' + (await s.p.locator('body').innerText()).slice(0, 1000)); });
     await s.p.getByRole('button', { name: 'Recycle bin', exact: true }).click();
     await see(s.p, 'h1:has-text("Recycle bin")', 'the recycle bin');
     await s.p.locator('.file-bin-list li').filter({ hasText: 'Restore me' }).getByRole('button', { name: 'Restore', exact: true }).click();
@@ -3805,7 +3806,7 @@ const J = {
     await s.p.getByRole('button', { name: 'Delete permanently', exact: true }).click();
     await see(s.p, 'text=Your recycle bin is empty', 'restored and permanently queued files removed from the bin');
     await axe(s.p, 'Recycle bin', A11Y_FOUND);
-    await s.p.locator('nav[aria-label="My Files"] button:has-text("Personal Files")').click();
+    await s.p.locator('nav[aria-label="My Files"] button:has-text("My Files")').click();
     await s.p.locator('[data-sel]').filter({ hasText: 'Restore me' }).first().click({ button: 'right' });
     await s.p.getByRole('menuitem', { name: 'Star', exact: true }).click();
     await s.p.getByRole('button', { name: /^Starred/ }).click();
@@ -3817,7 +3818,7 @@ const J = {
     await s.p.getByRole('menuitem', { name: 'Remove star', exact: true }).click();
     await see(s.p, 'text=Nothing starred yet', 'the empty Starred view');
     await axe(s.p, 'Starred files', A11Y_FOUND);
-    await s.p.locator('nav[aria-label="My Files"] button:has-text("Personal Files")').click();
+    await s.p.locator('nav[aria-label="My Files"] button:has-text("My Files")').click();
     await s.p.locator('[data-sel]').filter({ hasText: 'Restore me' }).first().click({ button: 'right' });
     await s.p.getByRole('menuitem', { name: /^(Delete|Remove from the library)$/ }).click();
     const undoToast = s.p.locator('.undo-toast');
@@ -3852,7 +3853,8 @@ const J = {
       localStorage.setItem('mockfs', JSON.stringify(fs));
     });
     await s.p.setViewportSize({ width: 390, height: 844 });
-    await s.p.goto(BASE + '/my-files');
+    // My Files opens on Home; the files themselves are ?show=files.
+    await s.p.goto(BASE + '/my-files?show=files');
     await see(s.p, '.ma-list.ma-phone', 'the list on a phone');
     if (await s.p.locator('.ma-views:visible').count()) throw new Error('Phones should not offer the view switch.');
     if (await s.p.locator('.ma-add').count()) throw new Error('Phones use the round + button, not + New.');
@@ -3913,7 +3915,7 @@ const J = {
     await f2f.locator('.lesson-mode-line').getByRole('button', { name: 'Change to online', exact: true }).click();
     await see(f2f, '.lf-topbar-actions button[aria-label="As a learner"]', 'As a learner after switching to online');
     await f2f.close();
-    await s.p.goto(`${BASE}/my-files`);
+    await s.p.goto(`${BASE}/my-files?show=files`);
     await s.p.getByRole('radio', { name: 'List', exact: true }).click();
     await see(s.p, '.ma-lrow:has-text("Online lesson") .file-ic.ls-online', 'the online lesson icon in My Files');
     await axe(s.p, 'Lesson modes in My Files', A11Y_FOUND);
@@ -5087,7 +5089,8 @@ const J = {
       await see(tab, sel, `a new ${label}`);
       await tab.close();
     }
-    await s.p.goto(`${BASE}/archive`);
+    // My Files opens on Home; the files themselves are ?show=files (old /archive links keep their options).
+    await s.p.goto(`${BASE}/archive?show=files`);
     await see(s.p, '.ma-card', 'the files in Files');
     await axe(s.p, 'Files', A11Y_FOUND);
     // Opening a file again, by double-clicking it.

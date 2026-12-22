@@ -213,7 +213,7 @@ try {
   pass('New message: people grouped by class, chosen count, Escape, focus back');
 
   // 6. Move files: the files moving as chips under the title, the folders, the place at the foot.
-  await p.goto(base + '/archive');
+  await p.goto(base + '/archive?show=files');
   await p.locator('.ma-card').first().waitFor({ timeout: 60000 });
   // The first of your own files (a class's lessons can't be moved).
   const moveItem = p.getByRole('menuitem', { name: 'Move to…', exact: true });

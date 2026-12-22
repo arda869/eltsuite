@@ -58,7 +58,9 @@ export function hereApp(pathname: string, appKey?: string): { k?: string; name: 
 // An app's start page: its first page, with nothing after the app's name.
 const isStartPage = (pathname: string, app: { to: string }, here: Here) => !here.file && !here.path && here.title === undefined && (pathname === '/' || pathname === app.to.split('?')[0]);
 
-export function TopBar({ children, className, ...here }: { children?: ReactNode; className?: string } & Here) {
+// apps={false}: a start page that follows the newer shell (My Files' Home) has no apps grid: Home, Search and
+// the apps in your menu reach every app.
+export function TopBar({ children, className, apps = true, ...here }: { children?: ReactNode; className?: string; apps?: boolean } & Here) {
   const { user, profile } = useAuth();
   const { pathname } = useLocation();
   const app = hereApp(pathname, here.app);
@@ -90,7 +92,7 @@ export function TopBar({ children, className, ...here }: { children?: ReactNode;
         {user && profile && !here.file && !start && <SearchLauncher />}
         <MessagesButton />
         <HelpMenu />
-        {start && <AppsGridButton current={app.k} />}
+        {start && apps && <AppsGridButton current={app.k} />}
         <AccountMenu />
       </div>
     </header>

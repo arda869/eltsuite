@@ -80,6 +80,8 @@ export function FolderIcon({ size = 40, open, locked }: { size?: number; open?: 
 
 // The tab's icon, drawn like the file's icon in Files: the page in the kind's colour and its symbol.
 const FK: Partial<Record<FileKind, string>> = { game: '#996525', lesson: '#c8764a', task: '#8b6f4e', doc: '#7c6aa6', slides: '#b7791f', flash: '#8a4f9e', pd: '#3c7c8c', pdf: '#b64a3c', storyboard: '#4f7a55', file: '#5d6b7a', design: '#6d5bd0', image: '#b8873a', audio: '#a3607f', video: '#4f7192', link: '#6b7480', media: '#b8873a' };
+// A kind's own colour, the same as its icon's: for small previews of a file (My Files' Home).
+export const kindColour = (kind: FileKind) => FK[kind] ?? '#c8764a';
 export function setFileFavicon(kind: FileKind) {
   const c = FK[kind] ?? '#c8764a';
   // The symbol comes from the same icon set, drawn off screen and copied in.
