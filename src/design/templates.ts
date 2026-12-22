@@ -15,7 +15,7 @@ const lines = (x: number, y: number, w: number, h: number, gap = 44): TplEl => (
 
 const A4 = { w: 794, h: 1123 }, A4L = { w: 1123, h: 794 }, SLIDE = { w: 1280, h: 720 }, CARD = { w: 559, h: 397 }, BANNER = { w: 1500, h: 500 };
 const cut = (x: number, y: number, w: number, h: number, o: Partial<TplEl> = {}): TplEl => box(x, y, w, h, { dash: 'dash', radius: 14, stroke: '#a9a49d', ...o });
-// Worksheets are made in Lesson, which prints them in the house style; Designer's templates are for
+// Worksheets are made in Lesson, which prints them in the house style; Design's templates are for
 // things a lesson can't make: posters, cards to cut out, games, displays and things for the wall.
 
 const TEACH: Tpl[] = [

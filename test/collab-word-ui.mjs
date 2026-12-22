@@ -71,7 +71,7 @@ try {
   await p.waitForFunction(() => !!localStorage.getItem('mockdemo'), null, { timeout: 30000 });
   await p.goto(base + '/archive');
   await p.locator('text=+ New').first().click();
-  [d] = await Promise.all([ctx.waitForEvent('page'), p.click('[role=menuitem]:has-text("Collab document")')]);
+  await p.click('[role=menuitem]:has-text("Collab document")'); await p.waitForURL(/\/doc\//); d = p; // it opens in this tab
   d.on('pageerror', (e) => errors.push(e.message));
   d.setDefaultTimeout(30000);
   await d.waitForFunction(() => document.querySelector('.ProseMirror')?.editor);

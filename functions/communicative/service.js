@@ -88,6 +88,7 @@ async function pairsOnTheSpot(a, people, now) {
 // them the run no longer matches, and it is regrouped (at once if nobody has played yet).
 const basisOf = (way, set, versions) => JSON.stringify([way, set?.id ?? null, (set?.groups ?? []).map(g => [g.id, [...(g.members ?? [])].sort()]), versions ?? null]);
 
+const OWN_WORK_KINDS = ['languageMaze', 'logicGrid', 'formFill'];
 // Starts the run: works out the way from the task, makes the rooms and gives every learner their view.
 // With `only: 'basis'` nothing is written: it answers what a run started now would be built from.
 async function startRun(db, a, data, now, replace, only) {
@@ -99,8 +100,14 @@ async function startRun(db, a, data, now, replace, only) {
   if (issues.length) throw new HttpsError('failed-precondition', issues[0].message, { issues });
   if (new TextEncoder().encode(JSON.stringify(config)).length > 650000) throw new HttpsError('failed-precondition', 'The activity is too large to play live. Use uploaded pictures instead of pasted picture data.');
   const [roster, live] = await Promise.all([a.root.collection('learners').get(), a.root.collection('live').doc('state').get()]);
-  const people = roster.docs.map(d => ({ id: d.get('authUid'), learnerId: d.id, name: String(d.get('displayName') || 'Learner') })).filter(p => validId(p.id));
+  let people = roster.docs.map(d => ({ id: d.get('authUid'), learnerId: d.id, name: String(d.get('displayName') || 'Learner') })).filter(p => validId(p.id));
   if (!people.length) throw new HttpsError('failed-precondition', 'Add learners to the class before starting.');
+  // A maze, logic grid or form in a version only some learners have: its rooms hold those learners only, so
+  // nobody is given another version's content. (Each learner's work there is their own.)
+  if (task.get('restricted') && OWN_WORK_KINDS.includes(config.kind)) {
+    const has = people.filter(p => (task.get('allowed') ?? []).includes(p.learnerId));
+    if (has.length) people = has;
+  }
   if (people.length > 100) throw new HttpsError('failed-precondition', 'Use a class of up to 100 learners for this activity.');
   const layout = layoutOf(config.kind, wayOfSettings(config.kind, config.settings));
   // The turn order starts as the class list (older lessons kept one in the activity); the teacher changes it while the game runs.

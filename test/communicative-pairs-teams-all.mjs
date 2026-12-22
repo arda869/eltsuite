@@ -10,7 +10,7 @@ import { newImportElement } from '../functions/ai/import-types.js';
 import { nativeImportedElements } from '../functions/ai/import-elements.js';
 import { checkImportElements } from '../functions/ai/import-validation.js';
 // The Add window (SOW-016) lists search matches by the name of what they add; look-alikes are kinds of one card.
-const ADD_NAME = { 'Sealed bids': 'Add sealed bids', 'Compare two accounts': 'Add role cards · compare two accounts', 'Case conference': 'Add role cards · case conference', 'Find your partner': 'Add find your partner', 'Crossword': 'Add crossword', 'Back to the board': 'Add taboo · back to the board', 'Paired crossword': 'Add crossword · paired', 'Hangman': 'Add hangman' };
+const ADD_NAME = { 'Sealed bids': 'Add sealed bids', 'Compare two accounts': 'Add cue cards · compare two accounts', 'Find your partner': 'Add find your partner', 'Crossword': 'Add crossword', 'Back to the board': 'Add taboo · back to the board', 'Paired crossword': 'Add crossword · paired', 'Hangman': 'Add hangman' };
 
 const BASE = process.env.BASE_URL ?? 'http://localhost:5197';
 const SHOTS = process.env.SHOTS_DIR ?? 'outputs/communicative';
@@ -29,7 +29,8 @@ const IMPORTED = {
   hangman: { lives: 8, cards: [card('airport', { clue: 'A place where planes land.' }), card('ice cream', { clue: '' })] },
 };
 const importedNode = kind => {
-  const element = newImportElement('ca-' + kind, '');
+  // Import never offers a retired kind; an older lesson file that names one is read as cue cards.
+  const element = kind === 'caseConference' ? { kind: 'ca-caseConference', prompt: '', reason: 'From an older lesson file.', feedback: '', example: false, needs: [], data: {} } : newImportElement('ca-' + kind, '');
   element.data = { ...element.data, instruction: '', ...IMPORTED[kind] };
   checkImportElements([element], false);
   return Object.values(nativeImportedElements([element], 'all').activities)[0];
@@ -73,7 +74,8 @@ const PLAN = [
     await both(p => p.getByText('Only you can see this card', { exact: false }).waitFor());
     await t.getByText(/0 of \d+ pairs? found/).first().waitFor();
   } },
-  { kind: 'caseConference', label: 'Case conference', groups: 'pairs-all', paper: '.pa-pair-evidence, .pa-pair-record', live: async () => {
+  // No longer offered: this one stands for an older lesson's, which still opens, goes to SuiteScript, prints and plays.
+  { kind: 'caseConference', label: 'Case conference', retired: true, groups: 'pairs-all', paper: '.pa-pair-evidence, .pa-pair-record', live: async () => {
     await both(p => p.locator('.ca-private').first().waitFor());
     assert.notEqual(await a.locator('.ca-private').first().innerText(), await b.locator('.ca-private').first().innerText(), 'each learner has their own role');
   } },
@@ -125,7 +127,7 @@ try {
   await t.goto(`${BASE}/class/${d.classId}/lesson/${d.itemId}?as=teacher`);
   await t.locator('.mode-btn').click(); await t.getByRole('menuitemradio', { name: /Editing/ }).click();
   const made = {};
-  for (const [n, { kind, label }] of PLAN.entries()) {
+  for (const [n, { kind, label, retired }] of PLAN.entries()) {
     current = 'adding ' + kind;
     await taskButton(t, n).click();
     await t.locator('.task-editor').first().waitFor(); await t.waitForLoadState('networkidle');
@@ -133,7 +135,14 @@ try {
     const trigger = t.locator('.lesson-tools-row .tb-add').first(), dialog = t.getByRole('dialog', { name: 'Add to the task' });
     await trigger.click(); if (!await dialog.isVisible()) await trigger.click();
     await dialog.getByRole('searchbox', { name: 'Search what you can add' }).fill(label);
-    await dialog.getByRole('option', { name: ADD_NAME[label], exact: true }).click();
+    if (retired) {
+      await t.waitForTimeout(400);
+      assert.equal(await dialog.getByRole('option', { name: new RegExp(label, 'i') }).count(), 0, `the gallery no longer offers a ${label}`);
+      for (let n = 0; n < 3 && await dialog.isVisible(); n++) { await t.keyboard.press('Escape'); await t.waitForTimeout(300); }
+      await dialog.waitFor({ state: 'hidden' });
+      // As an older lesson holds it.
+      await t.evaluate(async kind => { const { pairFixture } = await import('/test/communicative-pair-fixtures.ts'); const editor = document.querySelector('.task-editor .ProseMirror').editor; editor.view.dispatch(editor.state.tr.replaceWith(0, editor.state.doc.content.size, editor.schema.nodeFromJSON({ type: 'doc', content: [pairFixture(kind)] }).content)); }, kind);
+    } else await dialog.getByRole('option', { name: ADD_NAME[label], exact: true }).click();
     await t.locator('.ca-editor-node').last().waitFor();
     // The cards a teacher would type are put in through the editor itself, so the lesson's own saving stores them.
     made[kind] = await t.evaluate(async kind => {
@@ -145,7 +154,7 @@ try {
       const saved = editor.getJSON().content.find(x => x.type === 'communicativeActivity');
       return { added: kind, id: saved.attrs.id, node: saved, issues: validateActivity(configFromNode(saved)).map(i => i.message) };
     }, kind);
-    assert.equal(made[kind].added, kind, `the gallery’s ${label} card adds a ${label} activity`);
+    assert.equal(made[kind].added, kind, retired ? `an older ${label} is in the task` : `the gallery’s ${label} card adds a ${label} activity`);
     assert.deepEqual(made[kind].issues, [], `${label} is ready to start once its cards are filled in`);
     await t.locator('.save-state').filter({ hasText: /^Saved/ }).first().waitFor();
     // The lesson's own save has stored it, and learners can't read the cards from the lesson: they are sealed away.
@@ -167,10 +176,11 @@ try {
     }
     return out;
   }, { nodes: Object.fromEntries(PLAN.map(p => [p.kind, made[p.kind].node])), starters: Object.fromEntries(PLAN.map(p => [p.kind, starters.find(s => s.key === 'activity-' + p.kind)?.body ?? ''])) });
-  for (const { kind, label } of PLAN) {
+  for (const { kind, label, retired } of PLAN) {
     const s = script[kind];
     assert.match(s.text, new RegExp(`@question\\(\\s*type: "${label}"`), `${label} is written as its own SuiteScript question`);
     assert.deepEqual(s.errors, [], label); assert.ok(s.same, `${label} comes back from SuiteScript unchanged`); assert.deepEqual(s.issues, [], label);
+    if (retired) { assert.ok(!starters.some(x => x.key === 'activity-' + kind), `${label} has no starter any more`); continue; }
     assert.deepEqual(s.starterErrors, [], label + ' starter'); assert.equal(s.starterKind, kind, `the ${label} starter makes a ${label} activity`);
   }
   pass('all seven go to SuiteScript and back unchanged, and each has a starter');
@@ -188,7 +198,7 @@ try {
     }
     return out;
   }, imported);
-  for (const { kind, label } of PLAN) assert.deepEqual(importCheck[kind], { kind, schema: '', issues: [] }, `an imported ${label} opens in the editor ready to start`);
+  for (const { kind, label, retired } of PLAN) assert.deepEqual(importCheck[kind], { kind: retired ? 'cue' : kind, schema: '', issues: [] }, retired ? `an imported ${label} becomes cue cards, ready to start` : `an imported ${label} opens in the editor ready to start`);
   pass('all seven come through import ready to start');
 
   // 4. Paper: each one prints, made in the editor or imported, with nothing running off a page.
@@ -208,18 +218,19 @@ try {
   }), Object.fromEntries(PLAN.map(p => [p.kind, p.paper])));
   await out.close();
   // Two of each at least: the one made in the editor and the imported one.
-  for (const { kind, label } of PLAN) assert.ok(paper.sheets[kind] >= 2, `${label} prints its own paper, made in the editor and imported (${paper.sheets[kind]} on ${paper.pages} pages)`);
+  for (const { kind, label, retired } of PLAN) assert.ok(paper.sheets[kind] >= (retired ? 1 : 2), `${label} prints its own paper, made in the editor and imported (${paper.sheets[kind]} on ${paper.pages} pages)`);
   assert.equal(paper.overflow, 0, 'nothing runs off a page');
   pass('all seven print, made in the editor or imported');
 
   // 5. Teach live: each one starts, reaches both phones, answers to the teacher's controls and ends.
   current = 'live';
-  const groups = id => t.evaluate(async ({ classId, id }) => { const fs = await import('/test/mock/firestore.ts'); await fs.setDoc(fs.doc({}, `classes/${classId}/live/state`), { groupSetId: id }, { merge: true }); }, { classId: d.classId, id });
+  // Rooms come from the task's own grouping (the Teach pane's “Who works together”), so that is where each one is chosen.
+  const groups = (id, n) => t.evaluate(async ({ classId, itemId, taskId, id }) => { const fs = await import('/test/mock/firestore.ts'); await fs.setDoc(fs.doc({}, `classes/${classId}/live/state`), { groupSetId: id }, { merge: true }); await fs.setDoc(fs.doc({}, `classes/${classId}/items/${itemId}/tasks/${taskId}`), { grouping: id }, { merge: true }); }, { classId: d.classId, itemId: d.itemId, taskId: d.tasks[n], id });
   await Promise.all([t.goto(`${BASE}/class/${d.classId}/lesson/${d.itemId}?as=teacher`), a.goto(`${BASE}/learn/${d.itemId}?as=Mia`), b.goto(`${BASE}/learn/${d.itemId}?as=Leo`)]);
   await t.locator('.mode-btn').click(); await t.getByRole('menuitemradio', { name: /Teaching/ }).click();
   for (const [n, step] of PLAN.entries()) {
     current = 'live ' + step.kind;
-    await groups(step.groups);
+    await groups(step.groups, n);
     for (const p of [t, a, b]) {
       // On a phone the task list folds away once a task is open.
       const toggle = p.locator('.mobile-task-toggle[aria-expanded="false"]');

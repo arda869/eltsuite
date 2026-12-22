@@ -1,0 +1,28 @@
+import { isAnswered, questionIds } from './questions';
+import type { AnswerDoc, Task } from './tasks';
+
+// The end of a lesson: which tasks are done, from the answers that are saved.
+//   none   nothing to answer, so it is never counted or missing
+//   done   checked, handed in, or (when a task has no Check) every answer saved
+//   check  every question answered, the Check or Hand in button not pressed yet
+//   part   some questions answered
+//   todo   not started
+export type TaskEnd = { state: 'none' | 'done' | 'check' | 'part' | 'todo'; answered: number; total: number; handIn: boolean };
+
+export function taskEnd(task: Pick<Task, 'content' | 'afterCheck' | 'exam'> & { needsLevel?: boolean }, answer: Pick<AnswerDoc, 'responses' | 'checked'> | undefined, examHandedIn = false): TaskEnd {
+  const responses = answer?.responses ?? {};
+  const qs = questionIds(task.content ?? null, responses);
+  const answered = qs.filter((q) => isAnswered(responses[q.id])).length;
+  const handIn = !!task.exam || (qs.length > 0 && qs.every((q) => q.type === 'writing' || q.type === 'reflect'));
+  const end = (state: TaskEnd['state']): TaskEnd => ({ state, answered, total: qs.length, handIn });
+  if (!qs.length) return end('none');
+  if (answer?.checked || (task.exam && examHandedIn)) return end('done');
+  if (!answered || task.needsLevel) return end('todo');
+  if (answered < qs.length) return end('part');
+  // These save by themselves: the learner has no button to press.
+  const savesItself = !task.exam && (task.afterCheck === 'none' || qs.every((q) => q.type === 'reflect'));
+  return end(savesItself ? 'done' : 'check');
+}
+
+export const endLabel = (e: TaskEnd) =>
+  e.state === 'part' ? `${e.answered} of ${e.total} answered` : e.state === 'check' ? (e.handIn ? 'Ready to hand in' : 'Ready to check') : e.state === 'todo' ? 'Not started' : 'Done';

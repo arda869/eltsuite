@@ -1,10 +1,9 @@
-import { LessonTaskSurface, LessonEditorShell, LessonSettingsTabs, LessonSetting as Fold, useLessonPaperSplit, LessonPaperDivider, LessonSuiteScriptMenu } from '../editor/LessonEditorShell';
+import { LessonTaskSurface, LessonEditorShell, useLessonPaperSplit, LessonPaperDivider, LessonSuiteScriptMenu } from '../editor/LessonEditorShell';
 import { useHideMessages } from '../components/messagesList';
 import { hasUnresolvedActivities } from '../lib/questions';
 import { FlashItemTeacher } from '../flash/FlashItem';
 import { LocalActivityMode, LocalLearnerPreviewMode } from '../communicative/LocalActivity';
 import { TeacherVersionComparison } from '../communicative/VersionComparison';
-import { questionAcceptsTypedAnswer } from '../lib/questions';
 import { dockOpen } from '../components/ChatDock';
 import { AiMark } from '../components/AiMark';
 import { TaskInsert } from '../components/TaskInsert';
@@ -76,7 +75,6 @@ import { theme } from '../lib/themes';
 import { useLiveAudioSetup } from '../lib/liveAudio';
 import { isLive, liveRef, revealedCount, revealedSingles, revealedSubset, setLive, type LiveState } from '../lib/live';
 import { TEXT_SCALE } from '../lib/auth';
-import {questionSpellingOverride,withQuestionSpellingOverride} from '../lib/questions';
 import { resolveSpelling } from '../spelling/model';
 import { NoticeToasts } from '../components/NoticeToasts';
 import { PickedBanner, SpotlightCard, TimerChip, TimerMenu } from '../components/LiveExtras';
@@ -153,7 +151,9 @@ import { drawShared, useSharedPicks } from '../lib/picks';
 import { useClassmates } from '../lib/learners';
 import { applyAccess, familyOf, isVariant, makeVariant, roleOf, ROLE_NAMES, unlinkVariant, useClassLevels, useGroupSets, useTaskBodies } from '../lib/groups';
 import { GroupsDialog } from '../components/GroupsDialog';
-import { TaskAudience } from '../components/TaskAudience';
+import { TaskPane } from '../components/TaskPane';
+import { TaskVersionsDialog, WhoSeesDialog } from '../components/TaskDialogs';
+import { paneParts } from '../lib/taskPane';
 import { ExamSettings } from '../components/ExamSettings';
 import { PollDialog } from '../components/Poll';
 import { endQuiz } from '../lib/quiz';
@@ -212,8 +212,8 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
   const [loadedTaskScope, setLoadedTaskScope] = useState('');
   const [groupsOpen, setGroupsOpen] = useState(false);
   const [groupsStart, setGroupsStart] = useState<string | undefined>(undefined);
-  // The task's spelling exceptions, open under the spelling line (null: open when there are any).
-  const [spellOpen, setSpellOpen] = useState<boolean | null>(null);
+  // Who sees this and Versions: small windows from the Teach menu.
+  const [taskDialog, setTaskDialog] = useState<'who' | 'versions' | null>(null);
   const [selected, setSelected] = useState<string>('');
   const [draft, setDraft] = useState<Draft | null>(null);
   const [editorKey, setEditorKey] = useState('');
@@ -257,6 +257,8 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
   const suiteStamps = useRef(new Map<string, { task: number; notes: number }>());
   const suiteItemStamp = useRef(0);
   const suiteValidate = useRef<((doc: JSONContent) => void) | null>(null);
+  // As a learner stays open from task to task, until the teacher leaves it. Another lesson opens for editing.
+  useEffect(() => { if (!viewer) setPreview(false); }, [classId, itemId]); // eslint-disable-line react-hooks/exhaustive-deps
   const phone = usePhone(); // on a phone, lessons are taught and looked at, not built
   useEffect(() => {
     if (viewer) setPreview(true);
@@ -513,21 +515,6 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
     setActivity({ cls: c.name });
     return () => setActivity({ cls: null });
   }, [teachingHere, c?.name]);
-  const [fold, setFoldS] = useState<string>(() => {
-    try {
-      return localStorage.getItem('ll.taskFold') ?? 'who';
-    } catch {
-      return 'who';
-    }
-  });
-  const setFold = (v: string) => {
-    setFoldS(v);
-    try {
-      localStorage.setItem('ll.taskFold', v);
-    } catch {
-      /* fine */
-    }
-  };
   useLiveAudioSetup(cls, teachingHere, true);
   // While this screen teaches, it checks in every minute, so the lesson stays live for the class.
   const mineLive = teachingHere && (!live?.teacherUid || live.teacherUid === user?.uid);
@@ -706,14 +693,8 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
       return false;
     }
   });
-  const closedForPaper = useRef(false);
   const setSheet = (on: boolean) => {
     setSheetState(on);
-    // Room for the page and the editor side by side: the task settings fold away (one click brings them back).
-    if (on && panels.right) { panels.toggleRight(); closedForPaper.current = true; }
-    // Back on screen, the task settings the paper view folded away come back.
-    if (!on && closedForPaper.current && !panels.right) panels.toggleRight();
-    if (!on) closedForPaper.current = false;
     try {
       localStorage.setItem('ll.sheetView', on ? '1' : '');
     } catch {
@@ -734,6 +715,8 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
     setSheetState(on);
     try { localStorage.setItem('ll.sheetView', on ? '1' : ''); } catch { /* fine */ }
   }, [lessonMode]);
+  // The Paper view, from the View menu: any lesson as it is, online or face-to-face, for this look only.
+  const showPaper = (on: boolean) => { if (on && mode === 'preview') void changeMode('edit').then(() => setSheet(true)); else setSheet(on); };
   const [recapOpen, setRecapOpen] = useState(false);
   const [cardDrafts, setCardDrafts] = useState<{ heading: string; drafts: CardDraft[] } | null>(null);
   const navigate = useNavigate();
@@ -888,6 +871,9 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
         void flush().then(ok => { if (ok) setPreview(v => !v); });
         return;
       }
+      if (e.code === 'KeyP' && e.altKey && !e.shiftKey && (isMacKeys ? e.metaKey : e.ctrlKey) && !phone && !viewer && (mode === 'edit' || mode === 'preview')) { e.preventDefault(); showPaper(!(sheet && mode === 'edit')); return; }
+      // Escape leaves As a learner, also from an answer box, unless it is closing something on top.
+      if (e.key === 'Escape' && preview && !viewer && !phone && !e.defaultPrevented && !document.querySelector('.scrim, [role=menu], [role=listbox], [role=dialog]')) { e.preventDefault(); void changeMode('edit'); return; }
       if (t.closest('input, textarea, select, [contenteditable="true"]') || e.metaKey || e.ctrlKey || e.altKey) return;
       // ? opens the app's shortcuts panel (components/Shortcuts), on the teaching keys here.
       if (e.key === '?') return;
@@ -937,8 +923,14 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
       .then(id => setSelected(id))
       .catch(() => { startMade.current = ''; });
   }, [viewer, mode, item, itemId, classId, loadedTaskScope, rawTasks.length]);
+  // One press starts the lesson with the class's usual settings. The only thing asked first: whether to
+  // take the class from a colleague who is teaching it now.
   async function startTeaching() {
-    if (!teachingHere && item?.type === 'lesson') await toggleTeaching();
+    if (teachingHere || item?.type !== 'lesson') return true;
+    if (isLive(live) && live?.teacherUid && live.teacherUid !== user?.uid
+      && !(await ask(`${live.teacherName || 'A colleague'} is teaching this class now. Start this lesson instead? Learners will follow you here, and the other lesson ends.`, { ok: 'Start teaching' }))) return false;
+    await toggleTeaching();
+    return true;
   }
   async function endTeaching() {
     setPresent(false);
@@ -956,7 +948,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
       setPresent(false);
       setPreview(true);
     } else {
-      await startTeaching();
+      if (!(await startTeaching())) return;
       setPreview(false);
       setEditWhileTeaching(false);
       setPresent(m === 'present');
@@ -988,6 +980,12 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
   // answer key this tab has already read (see prefetchKeys) opens before the screen is painted, with no
   // veil; its key is read again behind it and replaces the copy only if it changed and nothing was typed.
   const [opening, setOpening] = useState('');
+  // A task open in the editor stays open when its words move apart (versions given to partners, or only some
+  // learners see it): the task's own copy is empty for a moment, but the draft on screen is the same words.
+  const openedTask = useRef('');
+  const contentHere = !!task && (!task.restricted || task.content !== null);
+  if (contentHere && task) openedTask.current = task.id;
+  const contentIn = contentHere || (!!task && openedTask.current === task.id);
   useLayoutEffect(() => {
     setTaskErr('');
     if (!task) {
@@ -1023,7 +1021,6 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
       try { open(cached); shown = true; setOpening(''); } catch { /* Read it again below. */ }
     }
     if (!shown && draftRef.current) setOpening(task.id);
-    setPreview(false);
     setPreviewResponses({});
     setPreviewChecked(false);
     loadKey(classId, itemId, task.id).then((key: AnswerKey) => {
@@ -1044,7 +1041,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
     // Only when the selection changes, not on every remote update of the same task.
     // (A task whose content is kept apart waits until that content has arrived.)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selected, !!task && (!task.restricted || task.content !== null), taskTry]);
+  }, [selected, contentIn, taskTry]);
 
   // Once the open task is in, read the other tasks' keys quietly, so clicking one shows it at once.
   const taskIds = tasks.filter((t) => t.kind !== 'section' && !(t.restricted && t.content === null)).map((t) => t.id).join(' ');
@@ -1231,8 +1228,19 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
   async function newBlankTask() {
     if (!(await flush())) return;
     const id = await addTask(classId, itemId, tasks.length ? Math.max(...tasks.map((t) => t.order)) + 1 : 0);
+    nameTask.current = id;
     await finishInserted([id]);
   }
+  // A new task opens with the cursor in its title, and its stand-in name selected, so typing names it.
+  const nameTask = useRef<string | null>(null);
+  useEffect(() => {
+    if (!nameTask.current || task?.id !== nameTask.current || !editorKey.startsWith(task.id + ':')) return;
+    const title = frameInner.current?.querySelector<HTMLInputElement>('.task-title');
+    if (!title) return;
+    nameTask.current = null;
+    title.focus();
+    title.select();
+  });
 
   async function newSection() {
     const id=await addTask(classId, itemId, tasks.length ? Math.max(...tasks.map((t) => t.order)) + 1 : 0, 'section');await finishInserted([id],false);
@@ -1330,7 +1338,6 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
   // by clicking a task (here or in the list).
   const [sheetEdit, setSheetEdit] = useState(true);
   useEffect(() => setSheetEdit(true), [task?.id]);
-  useEffect(() => setSpellOpen(null), [task?.id]);
   const suitePreviewTask = suiteStructure === 'task' && suiteTaskPreview?.kind === 'task' ? suiteTaskPreview.task : null;
   // The page shows the version you select in the list: Learner B selected, Learner B on the page.
   const shownVariant = task && isVariant(task) ? task : null;
@@ -1427,8 +1434,9 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
                   )}
                 </div>
                 <div className="frame-body">
-                  <LessonTaskSurface content={draft.content} classId={media} layout={task.layout} colScroll={task.colScroll} onExit={flush} after={!viewer && rawTasks.length === 1 && item?.type === 'lesson' && <LessonStart
-                    lesson={isFile ? 'file/' + itemId : `${classId}/${itemId}`}
+                  <LessonTaskSurface content={draft.content} classId={media} layout={task.layout} colScroll={task.colScroll} onExit={flush} after={!viewer && task.kind !== 'section' && item?.type === 'lesson' && <LessonStart
+                    lesson={(isFile ? 'file/' + itemId : `${classId}/${itemId}`) + (rawTasks.length > 1 ? '/' + task.id : '')}
+                    task={rawTasks.length > 1}
                     blank={isBlankTask({ ...draft, kind: task.kind, identity: task.identity })}
                     onAi={aiPilot ? () => { replaceBlank.current = task.id; void insertAt(task.id, 'ai'); } : undefined}
                     onImport={aiPilot && !isFile ? () => { replaceBlank.current = task.id; void insertAt(task.id, 'import'); } : undefined}
@@ -1487,7 +1495,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
                     {inLesson.length} of {c?.learnerCount ?? 0} in this lesson
                   </span>
                   <span className="session-people">
-                    {online.length === 0 && <span className="hint">No learners online yet. Share the class code {c?.classCode}.</span>}
+                    {online.length === 0 && <span className="hint">{c?.learnerCount === 0 ? 'No learners yet. Add their names in the class first.' : `No learners online yet. They sign in with the class code ${c?.classCode}, their name and their PIN.`}</span>}
                     {online.map((p) => (
                       <span key={p.id} className={'person' + (p.itemId === itemId ? '' : ' elsewhere') + (signals[p.id]?.hand ? ' hand' : '') + (signals[p.id]?.stuck ? ' stuck' : '')} data-tip={p.itemId === itemId ? (!seeLearners ? `${p.name} · in this lesson` : `${p.name} · ${tasks.find((t) => t.id === p.taskId)?.title ?? 'in this lesson'}`) + (signals[p.id]?.hand ? ' · hand up' : '') + (signals[p.id]?.stuck ? ' · stuck' : '') : `${p.name} · online, not in this lesson`}>
                         <Avatar k={p.avatar} name={p.name} size={24} className="avatar-24" />
@@ -1656,6 +1664,15 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
     } catch(e) { void tell(e instanceof Error ? e.message : 'The offline lesson could not be downloaded. Please try again.'); }
     finally { setOfflineBusy(false); }
   };
+  // The task pane (TaskPane): what it holds follows where you are and what the task holds. With nothing
+  // to hold it isn't shown, nor is the button that opens it.
+  const paperView = sheet && mode === 'edit' && !preview;
+  const paneContent = draft?.content ?? null;
+  // Not a hook: this is below the early returns above.
+  const pane = paneParts({ live: item?.type === 'lesson', paper: paperView, content: task?.kind === 'section' ? null : paneContent, versions: fam.length, exam: !!item && task?.kind !== 'section' && (item.type === 'exam' || !!task?.exam) });
+  const settingsHere = !!task && !!draft && suiteStructure !== 'task' && !viewer && !preview && !(teachingHere && !editWhileTeaching);
+  const settingsOpen = settingsHere && pane.any;
+  const settingsEmpty = settingsHere && !pane.any;
   // The menus under the top bar (File, Edit, View…): only while building the lesson.
   const menuBar = item && !viewer && !phone && !teachScreen && !present && !boardView && suiteStructure !== 'activity' ? <LessonMenus
     api={taskApi}
@@ -1665,7 +1682,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
     canPrint={canPrint(lessonMode)}
     canTryAsLearner={canTryAsLearner(lessonMode)}
     isLesson={item.type === 'lesson'}
-    view={{ editing: mode === 'edit', learner: mode === 'preview', paper: sheet, taskList: panels.left, settings: panels.right, notes: notesPane.open }}
+    view={{ editing: mode === 'edit', learner: mode === 'preview', paper: sheet && mode === 'edit', taskList: panels.left, settings: panels.right && !settingsEmpty, noSettings: settingsEmpty, notes: notesPane.open }}
     hasTask={!!task && task.kind !== 'section'}
     newTask={() => void insertAt(null, 'blank')}
     switchMode={lessonMode ? (to) => void switchLessonMode(file ? { fileId: file.id } : { classId, itemId }, lessonMode, to).then(() => { if (mode === 'edit') setSheet(to === 'f2f'); }).catch(() => tell('We couldn’t switch the lesson just now. Check your connection and try again. Nothing in it has changed.')) : undefined}
@@ -1677,7 +1694,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
     suiteScriptTask={() => openSuiteStructure('task')}
     edit={() => void changeMode('edit')}
     asLearner={() => void changeMode('preview')}
-    paper={(on) => setSheet(on)}
+    paper={showPaper}
     toggleTaskList={panels.toggleLeft}
     toggleSettings={panels.toggleRight}
     toggleNotes={notesPane.toggle}
@@ -1702,7 +1719,8 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
     kind={!isFile ? { value: item.type, set: (type) => { if (type !== item.type) void updateItem(classId, itemId, { type }); } } : undefined}
     versions={task && task.kind !== 'section' ? fam.map(t => ({ id: t.id, label: vLabel(t), on: t.id === task.id })) : undefined}
     openVersion={(id) => void select(id)}
-    makeVersion={!isFile && task && task.kind !== 'section' ? { label: fam.length > 1 ? 'Make another version' : 'Make version B', run: () => void newVersion(String.fromCharCode(65 + fam.length)) } : undefined}
+    whoSees={!isFile && task && task.kind !== 'section' ? () => setTaskDialog('who') : undefined}
+    taskVersions={task && task.kind !== 'section' ? { label: fam.length > 1 ? 'Versions…' : 'Make a version…', run: () => setTaskDialog('versions') } : undefined}
     afterCheck={task && task.kind !== 'section' ? { value: task.afterCheck ?? 'reveal', set: (afterCheck) => void setTaskFlags(classId, itemId, task.id, { afterCheck }) } : undefined}
     videoRoom={!isFile && c?.video?.url && !c.video.paused ? () => void joinClassVideo(c, true) : undefined}
     videoNote={!isFile && c && !c.video?.url ? 'Video room on its way' : !isFile && c?.video?.paused ? 'Video paused until next month' : undefined}
@@ -1878,7 +1896,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
       {item === null && <p className="placeholder">We couldn’t find this lesson.</p>}
 
       {item && (
-        <LessonEditorShell context={isFile ? 'lesson' : 'class'} fileId={file?.id} panels={panels} resizeLeft={!present} resizeRight={suiteStructure !== 'task' && !present && !preview && !!task && !!draft} className={'lesson-layout' + (teachScreen ? ' teaching' : '') + (present ? ' present' : '') + (fullscreen && present ? ' fullscreen' : '') + panels.cls + (suiteStructure === 'task' ? ' suite-task-mode no-right' : '')} outline={<nav className="task-list" aria-label="Tasks">
+        <LessonEditorShell context={isFile ? 'lesson' : 'class'} fileId={file?.id} panels={panels} resizeLeft={!present} resizeRight={suiteStructure !== 'task' && !present && !preview && !!task && !!draft && !settingsEmpty} className={'lesson-layout' + (teachScreen ? ' teaching' : '') + (present ? ' present' : '') + (fullscreen && present ? ' fullscreen' : '') + panels.cls + (suiteStructure === 'task' ? ' suite-task-mode no-right' : settingsEmpty && panels.right ? ' no-right' : '')} outline={<nav className="task-list" aria-label="Tasks">
             {panels.compact && <button className="btn small-btn compact-panel-close" onClick={panels.toggleLeft}>Close task list</button>}
             {/* The lesson's title is in the top bar only (renamed there). */}
             {/* How the lesson is taught: one quiet line with Change. Nothing in the lesson changes, only the
@@ -1991,73 +2009,34 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
               <span className="hint">{tr('You have view-only access to this class, so you see the lesson as learners do. Nothing here is saved.')}</span>
             </aside>
           )}
-{task && draft && suiteStructure !== 'task' && !viewer && !preview && !(teachingHere && !editWhileTeaching) && (
-            <aside className="task-side folds" aria-label="Task settings"><LessonSettingsTabs>
-              {panels.compact && <button className="btn small-btn compact-panel-close" onClick={panels.toggleRight}>Close task settings</button>}
-              <Fold id="who" title="Groupings" open={fold} setOpen={setFold}>
-              {<TaskAudience classId={classId} itemId={itemId} task={task} tasks={tasks} sets={groupSets} roster={classmates} choices={choices} onMakeVersion={newVersion} onOpen={select} onOpenGroups={(start) => { setGroupsStart(start); setGroupsOpen(true); }} file={isFile} />}
-              </Fold>
-              <Fold id="check" title="Checking" open={fold} setOpen={setFold}>
-              <div className="field" style={{ gap: 8 }}>
-                <span>After checking</span>
-                <span className="check-choices" role="radiogroup" aria-label="After checking">
-                  {([['reveal', 'check', 'Show answers'], ['retry', 'tryAgain', 'Try again'], ['none', 'noCheck', 'No checking']] as const).map(([k, icon, label]) => {
-                    const on = (task.afterCheck ?? 'reveal') === k;
-                    return <button key={k} type="button" role="radio" aria-checked={on} className={'check-choice' + (on ? ' on' : '')} onClick={() => setTaskFlags(classId, itemId, task.id, { afterCheck: k })}><UiIcon name={icon} size={18} /><span>{label}</span></button>;
-                  })}
-                </span>
-                <span className="hint">
-                  {task.afterCheck === 'retry' ? tr('Learners only see which answers are right or wrong, then try the wrong ones again.') : task.afterCheck === 'none' ? tr('Learners don’t check this task. Their answers are saved for you to see.') : tr('Learners see the correct answers after they check.')}
-                </span>
-              </div>
-              {task.afterCheck !== 'none' && <label className="switch-row">
-                <span>
-                  Show the score after checking
-                  <span className="hint">{tr('Learners see how many they got right')}</span>
-                </span>
-                <input type="checkbox" checked={task.showScore !== false} onChange={() => setTaskFlags(classId, itemId, task.id, { showScore: task.showScore === false })} />
-              </label>}
-              {(() => {
-                // Spelling help while learners type answers: the class setting, and this task's exceptions.
-                const typed = questionIds(draft.content).filter(q => questionAcceptsTypedAnswer(q.type));
-                if (!typed.length) return null;
-                const classChecks = resolveSpelling(c?.spelling, item?.spelling).enabled;
-                const changed = typed.filter(q => questionSpellingOverride(draft.content, q.id)).length;
-                const open = spellOpen ?? changed > 0;
-                return <div className="spell-line">
-                  <p>
-                    {classChecks ? 'Your class checks spelling.' : 'Your class doesn’t check spelling.'}
-                    {changed > 0 && ` ${changed === typed.length ? (typed.length === 1 ? 'This task’s question' : 'All the questions in this task') : `${changed} of ${typed.length} questions here`} ${classChecks ? (changed === 1 && typed.length === 1 ? 'doesn’t' : 'don’t') : (changed === 1 && typed.length === 1 ? 'does' : 'do')}.`}
-                    {' '}<button type="button" className="btn link small" aria-expanded={open} onClick={() => setSpellOpen(!open)}>Change it for this task</button>
-                  </p>
-                  {open && <div className="spell-line__list">
-                    <span className="hint">{classChecks ? 'Tick a question to turn spelling help off for its answer.' : 'Tick a question to turn spelling help on for its answer.'}</span>
-                    {questionIds(draft.content).map((q,i)=>questionAcceptsTypedAnswer(q.type)&&<label className="question-spelling-toggle" key={q.id}><input type="checkbox" aria-label={`Override class spelling for question ${i+1}`} checked={questionSpellingOverride(draft.content,q.id)} onChange={e=>{const content=withQuestionSpellingOverride(draft.content,q.id,e.target.checked);change({content});setEditorKey(task.id+':'+Date.now()+':spelling');}}/><span>Question {i+1} <small>{q.type.replace('pq:','')}</small></span></label>)}
-                  </div>}
-                </div>;
-              })()}
-              </Fold>
-              {/* Only in an exam. A task already in exam mode elsewhere keeps it, so it can be turned off. */}
-              {item && (item.type === 'exam' || !!task.exam) && (
-                <Fold id="exam" title="Exam" open={fold} setOpen={setFold}>
-                  <ExamSettings classId={classId} item={item} task={task} />
-                </Fold>
-              )}
-              <Fold id="paper" title="On paper" open={fold} setOpen={setFold}>
-                <PaperBar key={task.id} look={task.print ?? {}} onChange={print => void setTaskFlags(classId, itemId, task.id, { print })} gaps={JSON.stringify(draft.content).includes('"type":"gap"') || JSON.stringify(draft.content).includes('"type":"dropgap"')} writing={JSON.stringify(draft.content).includes('"type":"writing"')} online={sheetData?.byId[task.id]?.online ?? []} young={lessonStyleOf(c) === 'young'} />
-              </Fold>
-              <Fold id="more" title="History" open={fold} setOpen={setFold}>
-                <button type="button" className="btn small-btn" style={{ alignSelf: 'flex-start' }} onClick={() => void flush().then(ok => { if (ok) setVersionsOpen(true); })}>
-                  Version history
-                </button>
-              </Fold>
-            </LessonSettingsTabs></aside>
+{task && draft && settingsOpen && (
+            <aside className="task-side folds" aria-label="Task settings">
+              <TaskPane
+                liveGrouping={live?.groupSetId ?? null}
+                parts={pane}
+                live={item?.type === 'lesson'}
+                file={isFile}
+                classId={classId}
+                itemId={itemId}
+                task={task}
+                tasks={tasks}
+                content={draft.content}
+                sets={groupSets}
+                roster={classmates}
+                onOpenGroups={(start) => { setGroupsStart(start); setGroupsOpen(true); }}
+                classChecksSpelling={resolveSpelling(c?.spelling, item?.spelling).enabled}
+                onContent={(content) => { change({ content }); setEditorKey(task.id + ':' + Date.now() + ':spelling'); }}
+                before={panels.compact && <button className="btn small-btn compact-panel-close" onClick={panels.toggleRight}>Close task settings</button>}
+                // Only in an exam. A task already in exam mode elsewhere keeps it, so it can be turned off.
+                exam={item && pane.exam ? <ExamSettings classId={classId} item={item} task={task} /> : undefined}
+              />
+            </aside>
           )}</>}>
 <div className="center-col">
           {teachOverTask && <div className="teach-bar teach-over-task">{teachTools}<span className="tb-status">{teachStatus}</span></div>}
           <div className="panel-toggles">
             <PanelToggle side="left" open={panels.left} onClick={panels.toggleLeft} label="the task list" />
-            {!preview && suiteStructure !== 'task' && <PanelToggle side="right" open={panels.right} onClick={panels.toggleRight} label={teachingHere ? 'the live answers' : 'the task settings'} />}
+            {!preview && suiteStructure !== 'task' && !settingsEmpty && <PanelToggle side="right" open={panels.right} onClick={panels.toggleRight} label={teachingHere ? 'the live answers' : 'the task settings'} />}
           </div>
           <main data-lesson-style={lessonStyleOf(c)} data-density={sheet && sheetData && !preview && !(teachingHere && !editWhileTeaching) ? undefined : density} data-activity-number={tasks.filter(t => t.kind !== 'section').findIndex(t => t.id === task?.id) + 1 || undefined} className={'task-frame' + (opening ? ' is-opening' : '')} style={{ ['--ts' as string]: TEXT_SCALE[profile?.textSize ?? 'M'] }} aria-busy={!!opening}>
             {opening && !(sheet && mode === 'edit') && (
@@ -2268,6 +2247,8 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
           </div>
 </LessonEditorShell>
       )}
+      {taskDialog === 'who' && task && !isFile && <WhoSeesDialog title={task.title} onClose={() => setTaskDialog(null)} classId={classId} itemId={itemId} task={task} tasks={tasks} sets={groupSets} roster={classmates} onOpenGroups={(start) => { setGroupsStart(start); setGroupsOpen(true); }} />}
+      {taskDialog === 'versions' && task && <TaskVersionsDialog title={task.title} onClose={() => setTaskDialog(null)} classId={classId} itemId={itemId} task={task} tasks={tasks} sets={groupSets} roster={classmates} choices={choices} onMakeVersion={(label) => void newVersion(label)} onOpen={(id) => void select(id)} onOpenGroups={(start) => { setGroupsStart(start); setGroupsOpen(true); }} file={isFile} />}
       {versionsOpen && task && draft && (
         <VersionsDialog
           classId={classId}
@@ -2339,6 +2320,3 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
     </ClassAvatarsContext.Provider>
   );
 }
-
-
-// One part of the task settings; one opens at a time.

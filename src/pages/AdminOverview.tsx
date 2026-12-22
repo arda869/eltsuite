@@ -127,7 +127,7 @@ export function OrgOverview({ d, go }: { d: OrgData; go: Go }) {
         items={[
           { n: teachers.length, icon: 'person', label: 'Teachers', sub: [plural(org.adminEmails.length, 'admin'), org.allow?.trainers ? plural(trainers, 'trainer') : ''].filter(Boolean).join(', '), go: () => go({ tab: 'teachers' }) },
           { n: d.loading ? '…' : active.length, icon: 'classes', label: 'Classes', sub: !active.length ? 'None yet' : !learners ? 'No learners yet' : `About ${Math.round(learners / active.length)} learners a class`, go: () => go({ tab: 'classes' }) },
-          { n: d.loading ? '…' : learners, icon: 'groups', label: 'Learners', sub: teachers.length && learners ? `About ${Math.round(learners / teachers.length)} for each teacher` : learners ? undefined : 'Share a class code to start' },
+          { n: d.loading ? '…' : learners, icon: 'groups', label: 'Learners', sub: teachers.length && learners ? `About ${Math.round(learners / teachers.length)} for each teacher` : learners ? undefined : 'Teachers add their names in a class' },
           { n: fmtBytes(used), icon: 'archive', label: 'Space used', sub: `${fmtGb(given)} given out of ${fmtGb(org.limitGb)}`, go: () => go({ tab: 'space' }) },
           { n: waiting, icon: 'message', label: 'Invitations waiting', sub: waiting ? (old ? `${old} for more than a week` : 'All sent this week') : 'Nobody is waiting', go: () => go({ tab: 'invites' }) },
         ]}

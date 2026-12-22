@@ -1,0 +1,143 @@
+// What the task pane beside a lesson's task shows, and the versions each learner or pair gets.
+// No tabs: the pane's parts follow where the teacher is (a lesson taught live, homework, the Paper view)
+// and what the task holds. Everything here is worked out from the task, so the editor and its tests agree.
+import type { JSONContent } from '@tiptap/core';
+import { questionAcceptsTypedAnswer, questionIds, scoreQuestion, splitKey } from './questions';
+import { offersInteraction } from './interaction';
+import type { Dist, Group, GroupSet } from './groups';
+
+/** A question learners can get right or wrong: one whose saved answer is worth a mark. Text, a speaking
+ *  prompt, writing the teacher marks and questions set as “no correct answer” have none. */
+export function hasCorrectAnswer(content: JSONContent | null | undefined): boolean {
+  if (!content) return false;
+  // Asked on every draw of the editor: one answer for each content, which is a new object when it changes.
+  const known = CORRECT.get(content);
+  if (known !== undefined) return known;
+  const found = findCorrect(content);
+  CORRECT.set(content, found);
+  return found;
+}
+const CORRECT = new WeakMap<JSONContent, boolean>();
+function findCorrect(content: JSONContent): boolean {
+  const { content: open, key } = splitKey(content, true);
+  return questionIds(open).some((q) => {
+    try { return scoreQuestion(key[q.id], undefined).max > 0; } catch { return false; }
+  });
+}
+/** Questions learners type an answer to: the ones spelling help applies to. */
+export const typedQuestions = (content: JSONContent | null | undefined) => questionIds(content ?? null).filter((q) => questionAcceptsTypedAnswer(q.type));
+
+export type PaneParts = { interaction: boolean; versions: boolean; checking: boolean; spelling: boolean; exam: boolean; any: boolean };
+/**
+ * The parts of the task pane.
+ * live: a lesson that is taught live (a class lesson or a lesson file), so it has a Teach live part.
+ * paper: the Paper view, where the paper settings sit with the task and the pane has nothing to add.
+ * versions: how many versions the task has (1 when it has none).
+ */
+export function paneParts(o: { live: boolean; paper: boolean; content: JSONContent | null | undefined; versions: number; exam: boolean }): PaneParts {
+  if (o.paper) return { interaction: false, versions: false, checking: false, spelling: false, exam: false, any: false };
+  const interaction = o.live && offersInteraction(o.content);
+  const versions = o.live && o.versions > 1;
+  const checking = hasCorrectAnswer(o.content);
+  const spelling = typedQuestions(o.content).length > 0;
+  return { interaction, versions, checking, spelling, exam: o.exam, any: interaction || versions || checking || spelling || o.exam };
+}
+
+// Versions ----------------------------------------------------------------------------------------
+
+/** How versions are shared out, as the pane names it. “The same version” is one version for everyone
+ *  (`same`) or one for each pair (`room`). */
+export type VersionWay = 'role' | 'same' | 'choose' | 'random';
+export const versionWayOf = (d: Dist | null | undefined): VersionWay => (d?.mode === 'role' ? 'role' : d?.mode === 'choose' ? 'choose' : d?.mode === 'random' ? 'random' : 'same');
+
+type Version = { id: string; variant?: string | null };
+/** The full name of a version: “Version B”, “Challenge”, or the name the teacher gave it. */
+export const versionName = (v: Version) => (v.variant && /^[A-Z]$/.test(v.variant) ? `Version ${v.variant}` : v.variant || 'Version A');
+/** One letter for each version's chip: its own letter (A, “Version B” → B), else its initial; when two
+ *  would share a letter, A, B, C in order. */
+export function versionLetters(fam: Version[]): Record<string, string> {
+  const own = fam.map((v) => {
+    const name = (v.variant || 'A').trim();
+    return (/^(?:version\s+)?([a-z])$/i.exec(name)?.[1] ?? name[0] ?? 'A').toUpperCase();
+  });
+  const letters = new Set(own).size === own.length ? own : fam.map((_, i) => String.fromCharCode(65 + i));
+  return Object.fromEntries(fam.map((v, i) => [v.id, letters[i]]));
+}
+/** The versions partners take in turn (role cards): the saved order, else every version once. */
+export const rolesOf = (d: Dist | null | undefined, fam: Version[]) => (d?.roleMap?.length ? d.roleMap : fam.map((v) => v.id));
+
+/** The version each member of a group gets, by learner id. */
+export function groupVersions(d: Dist | null | undefined, fam: Version[], g: Group): Record<string, string> {
+  const main = fam[0]?.id ?? '';
+  const known = (id: string | undefined) => (id && fam.some((v) => v.id === id) ? id : main);
+  if (d?.mode === 'role') {
+    const roles = rolesOf(d, fam);
+    return Object.fromEntries(g.members.map((m, i) => [m, known(roles[i % roles.length])]));
+  }
+  const one = d?.mode === 'room' ? known(d.roomMap?.[g.id]) : known(d?.sameId);
+  return Object.fromEntries(g.members.map((m) => [m, one]));
+}
+/** The pair's one version (“The same version”). */
+export const roomVersion = (d: Dist | null | undefined, fam: Version[], g: Group) => {
+  const id = d?.mode === 'room' ? d.roomMap?.[g.id] : d?.sameId;
+  return id && fam.some((v) => v.id === id) ? id : fam[0]?.id ?? '';
+};
+const after = (fam: Version[], id: string) => fam[(Math.max(0, fam.findIndex((v) => v.id === id)) + 1) % fam.length].id;
+
+/** A click on a pair's letter (“The same version”): that pair moves on to the next version. One version
+ *  for everyone becomes one for each pair, the others keeping the version they had. */
+export function nextRoomVersion(d: Dist | null | undefined, fam: Version[], set: GroupSet, groupId: string): Dist {
+  const now = Object.fromEntries(set.groups.map((g) => [g.id, roomVersion(d, fam, g)]));
+  return { ...(d ?? {}), mode: 'room', groupSetId: set.id, roomMap: { ...now, [groupId]: after(fam, now[groupId] ?? fam[0].id) } };
+}
+/** A click on the one letter everyone has: everyone moves on to the next version. */
+export const nextSameVersion = (d: Dist | null | undefined, fam: Version[]): Dist => ({ ...(d ?? {}), mode: 'same', sameId: after(fam, d?.sameId && fam.some((v) => v.id === d.sameId) ? d.sameId : fam[0].id) });
+
+/** A click on a partner's letter (“Different versions”): they swap places with the next partner who has
+ *  another version, so the two swap versions. Roles follow the order inside the group, so this is the
+ *  group's new order; null when everyone in it has the same version. */
+export function swapRole(d: Dist | null | undefined, fam: Version[], g: Group, learnerId: string): string[] | null {
+  const gets = groupVersions(d, fam, g);
+  const at = g.members.indexOf(learnerId);
+  if (at < 0) return null;
+  for (let step = 1; step < g.members.length; step++) {
+    const other = (at + step) % g.members.length;
+    if (gets[g.members[other]] === gets[learnerId]) continue;
+    const next = [...g.members];
+    [next[at], next[other]] = [next[other], next[at]];
+    return next;
+  }
+  return null;
+}
+
+/** Versions no one gets, the way they are shared out now. */
+export function unusedVersions(d: Dist | null | undefined, fam: Version[], set: GroupSet | undefined): string[] {
+  if (fam.length < 2 || !set || !(d?.mode === 'role' || d?.mode === 'room')) return [];
+  const used = new Set(set.groups.flatMap((g) => Object.values(groupVersions(d, fam, g))));
+  // Learners who aren't in a group get the first version.
+  used.add(fam[0].id);
+  return fam.filter((v) => !used.has(v.id)).map((v) => v.id);
+}
+
+// Who works together ------------------------------------------------------------------------------
+
+const first = (name: string) => name.trim().split(/\s+/)[0] || name;
+/** “Ana and Ken”, “Ana, Ken and Leo”, “Ana, Ken and 2 more”. */
+export function namesLine(names: string[]): string {
+  const n = names.map(first);
+  if (n.length <= 1) return n[0] ?? '';
+  if (n.length <= 3) return `${n.slice(0, -1).join(', ')} and ${n.at(-1)}`;
+  return `${n.slice(0, 2).join(', ')} and ${n.length - 2} more`;
+}
+/** A grouping of twos (a three is fine when the class is odd) is “pairs”; bigger ones are “groups”. */
+export const isPairs = (set: GroupSet | undefined) => !!set && set.groups.length > 0 && set.groups.filter((g) => g.members.length > 2).length <= 1 && set.groups.every((g) => g.members.length <= 3);
+/** The same groups, with their learners dealt out again at random. Ids and names stay, so each pair keeps its version. */
+export function shuffleGroups(groups: Group[], random: () => number = Math.random): Group[] {
+  const pool = groups.flatMap((g) => g.members);
+  for (let i = pool.length - 1; i > 0; i--) {
+    const j = Math.floor(random() * (i + 1));
+    [pool[i], pool[j]] = [pool[j], pool[i]];
+  }
+  let at = 0;
+  return groups.map((g) => ({ ...g, members: pool.slice(at, (at += g.members.length)) }));
+}

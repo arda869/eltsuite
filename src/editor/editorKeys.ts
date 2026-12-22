@@ -1,8 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { Selection } from '@tiptap/pm/state';
 import type { Editor } from '@tiptap/react';
-import { inField, keyLabel } from '../lib/keys';
-import { tell } from '../lib/ask';
+import { inField } from '../lib/keys';
 
 // The editor shortcuts every rich editor shares (lessons, shared documents, PD notes, messages):
 // Mod+K links the selected words, Alt+↑/↓ moves the paragraph or box the cursor is in.
@@ -16,10 +15,8 @@ export function useEditorKeys(editor: Editor | null, onLink?: () => boolean, mov
     const key = (e: KeyboardEvent) => {
       if (e.defaultPrevented || inField(e)) return;
       if ((e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'k') {
-        // In the text, Ctrl/⌘K always means a link (Search everything keeps it everywhere else).
-        if (!link.current) return;
-        e.preventDefault();
-        if (!link.current()) void tell('Select the words to link first, then press ' + keyLabel('Mod+K') + '.');
+        // With words selected (or the cursor in a link), Ctrl/⌘K means a link. Otherwise it opens Search, as everywhere.
+        if (link.current?.()) e.preventDefault();
         return;
       }
       if (move && e.altKey && !e.metaKey && !e.ctrlKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {

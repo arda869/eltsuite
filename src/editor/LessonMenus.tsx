@@ -1,3 +1,4 @@
+import { keyLabel } from '../lib/keys';
 import { DocumentMenuBar, type DocumentMenuItem } from '../components/DocumentMenuBar';
 import { command } from '../lib/editorCommands';
 import { MODE_LABEL, type LessonMode } from '../lib/lessonMode';
@@ -24,7 +25,8 @@ export type LessonMenuContext = {
   canPrint: boolean;
   canTryAsLearner: boolean;
   isLesson: boolean;
-  view: { editing: boolean; learner: boolean; paper: boolean; taskList: boolean; settings: boolean; notes: boolean };
+  // noSettings: this task has nothing in the task pane here (the Paper view, a task with nothing to check).
+  view: { editing: boolean; learner: boolean; paper: boolean; taskList: boolean; settings: boolean; noSettings?: boolean; notes: boolean };
   hasTask: boolean;
   newTask: () => void;
   switchMode?: (to: LessonMode) => void;
@@ -61,10 +63,12 @@ export type LessonMenuContext = {
   deleteLesson?: () => void;
   deleteTask?: () => void;
   kind?: { value: KindKey; set: (k: KindKey) => void };
-  // The task's versions (the right pane's Versions), and how learners check it (its Checking).
+  // The task's versions and who sees it (small windows, built from TaskAudience), and how learners check it
+  // (the task pane's Checking).
   versions?: { id: string; label: string; on: boolean }[];
   openVersion?: (id: string) => void;
-  makeVersion?: { label: string; run: () => void };
+  whoSees?: () => void;
+  taskVersions?: { label: string; run: () => void };
   afterCheck?: { value: 'reveal' | 'retry' | 'none'; set: (v: 'reveal' | 'retry' | 'none') => void };
   videoRoom?: () => void;
   // The class's video room isn't ready (or is paused): the note the top bar used to show.
@@ -154,12 +158,13 @@ export function LessonMenus(c: LessonMenuContext) {
     ] },
     { label: 'View', items: [
       { label: 'Editing', checked: c.view.editing && !c.view.learner, run: c.edit },
-      ...(c.canTryAsLearner ? [{ label: 'As a learner', checked: c.view.learner, run: c.asLearner }] : []),
-      ...(c.canPrint ? [{ label: 'On paper', checked: c.view.paper, disabled: c.view.learner, run: () => c.paper(!c.view.paper) }] : []),
+      ...(c.canTryAsLearner ? [{ label: 'As a learner', checked: c.view.learner, hint: keyLabel('Mod+Shift+P'), keys: ['preview'], run: c.asLearner }] : []),
+      // Any lesson can be looked at on paper, online or face-to-face: it only changes what you see.
+      { label: 'Paper view', checked: c.view.paper, hint: keyLabel('Mod+Alt+P'), keys: ['on paper', 'worksheet', 'print preview', 'pages'], run: () => c.paper(!c.view.paper) },
       ...(c.versions && c.versions.length > 1 && c.openVersion ? ['sep' as const, { label: 'Learner versions', icon: 'group', items: c.versions.map((v) => ({ label: v.label, checked: v.on, run: () => c.openVersion!(v.id) })) }] : []),
       'sep',
       { label: 'Task list', checked: c.view.taskList, run: c.toggleTaskList },
-      { label: 'Task settings', checked: c.view.settings, run: c.toggleSettings },
+      { label: 'Task settings', checked: c.view.settings, disabled: c.view.noSettings, run: c.toggleSettings },
       { label: 'Notes', checked: c.view.notes, keys: ['teacher’s notes'], run: c.toggleNotes },
       'sep',
       command('fullscreen', fullScreen),
@@ -224,7 +229,8 @@ export function LessonMenus(c: LessonMenuContext) {
       ...(c.kind ? ['sep' as const, { label: 'Kind', icon: 'date', keys: ['set as homework', 'exam', 'practice'], disabled: !c.canEdit, items: KINDS.map(([k, label]) => ({ label, checked: c.kind!.value === k, run: () => c.kind!.set(k) })) }] : []),
       ...(c.groups ? [{ label: 'Groups and breakout rooms…', icon: 'group', keys: ['groupings'], run: c.groups }] : []),
       'sep',
-      ...(c.makeVersion ? [{ label: c.makeVersion.label, icon: 'copy', keys: ['version b', 'learner versions'], disabled: !c.canEdit || !c.hasTask, run: c.makeVersion.run }] : []),
+      ...(c.whoSees ? [{ label: 'Who sees this…', icon: 'person', keys: ['audience', 'only some learners', 'groups', 'hide from'], disabled: !c.canEdit || !c.hasTask, run: c.whoSees }] : []),
+      ...(c.taskVersions ? [{ label: c.taskVersions.label, icon: 'copy', keys: ['make version b', 'learner a', 'learner b', 'learner versions', 'level versions', 'give out versions', 'role cards'], disabled: !c.canEdit || !c.hasTask, run: c.taskVersions.run }] : []),
       ...(c.differentiate ? [{ label: 'Differentiate the activity…', icon: 'group', disabled: !c.hasTask, run: c.differentiate }] : []),
       ...(c.afterCheck ? ['sep' as const, { label: 'After checking', icon: 'answers', keys: ['show answers', 'try again'], disabled: !c.canEdit || !c.hasTask, items: ([['reveal', 'Show answers'], ['retry', 'Try again'], ['none', 'No checking']] as const).map(([k, label]) => ({ label, checked: c.afterCheck!.value === k, run: () => c.afterCheck!.set(k) })) }] : []),
     ] as DocumentMenuItem[] }] : []),

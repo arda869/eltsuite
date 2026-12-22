@@ -57,7 +57,7 @@
 
 /* Files for this week, as a list */
 .fh-table { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1.05fr) minmax(0, .55fr) minmax(0, .8fr) 40px; }
-.fh-tr { display: contents; }
+.fh-tr { display: contents; cursor: pointer; }
 .fh-tr > span { display: flex; align-items: center; gap: 8px; min-width: 0; height: 48px; padding: 0 8px 0 0; border-bottom: 1px solid #ecebe7; font-size: 13.5px; color: #4b4741; }
 .fh-tr > span:first-child { padding-left: 2px; }
 .fh-th > span { height: 40px; border-bottom-color: #e6e3de; font: 700 10.5px var(--sans); letter-spacing: .12em; text-transform: uppercase; color: #6b6b6b; }
@@ -76,7 +76,7 @@
 
 /* Files for this week, as cards with a small preview */
 .fh-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 16px; }
-.fh-card { display: flex; flex-direction: column; min-width: 0; padding: 0 8px 0; border-radius: 12px; background: var(--paper); border: 1px solid rgba(51, 48, 44, .1); }
+.fh-card { cursor: pointer; display: flex; flex-direction: column; min-width: 0; padding: 0 8px 0; border-radius: 12px; background: var(--paper); border: 1px solid rgba(51, 48, 44, .1); }
 .fh-card:hover { border-color: rgba(51, 48, 44, .2); }
 .fh-card-h { display: flex; align-items: center; gap: 10px; height: 40px; padding: 0 0 0 4px; }
 .fh-card-h .fh-link { flex: 1; }

@@ -99,7 +99,7 @@ export function ResourceCopy({ activity, onClose, preferredClassId }: { activity
         {result ? <div className="rh-copy-success">
           <div className="rh-success-mark" aria-hidden="true">✓</div>
           <h3>Ready to edit in {selectedClass?.name}</h3>
-          <p>{selectedCount} task{selectedCount === 1 ? '' : 's'} copied to “{result.title}”. The answer key and teaching notes are stored in the lesson’s private teacher area. For A/B versions, choose how to give them to learners in the Class task’s “Who sees this” settings.</p>
+          <p>{selectedCount} task{selectedCount === 1 ? '' : 's'} copied to “{result.title}”. The answer key and teaching notes are stored in the lesson’s private teacher area. For A/B versions, choose how to give them to learners under Versions, beside the task in the Class lesson.</p>
           <div className="rh-dialog-actions"><button type="button" className="rh-secondary" onClick={onClose}>Done</button><a className="rh-primary" href={`/class/${result.classId}/lesson/${result.itemId}`}>Open editable lesson ↗</a></div>
         </div> : <>
           <div className="rh-copy-body">

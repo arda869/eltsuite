@@ -10,7 +10,7 @@ import { Avatar } from '../components/avatars';
 import { PanelToggle, usePanels } from '../components/PanelToggles';
 import { IconBtn } from '../components/UiIcon';
 import { Icon } from '../editor/Icons';
-import { REACTIONS } from '../components/LiveExtras';
+import { LiveDock, REACTIONS } from '../components/LiveExtras';
 import { lessonLiveApi, loadLessonSeat, saveLessonSeat, type LessonLearnerState, type LessonSeat } from './lessonLiveApi';
 import './resourceLessonLive.css';
 import './learner-live-bar.css';
@@ -68,13 +68,6 @@ export function ResourceLessonLiveLearner() {
   const finished = state?.run.status === 'ended' || state?.run.expired;
   return <div className="shell wide lesson-shell rll-session" data-lesson-style={lessonStyleOf(state?.run)}>
     <header className="rll-compact-live-bar"><span className={'rll-live-state' + (finished ? ' ended' : '')}><i aria-hidden="true"/>{finished ? 'Ended' : 'Live'}</span><strong>{state?.run.title || 'Your lesson'}</strong><span className="rll-task-count">{task ? `Task ${(state?.tasks.findIndex(item => item.id === task.id) ?? -1) + 1} of ${state?.tasks.length || 0}` : 'Waiting for your teacher'}</span><span className="rll-session-user"><Avatar name={seat.name} size={26}/><span>{seat.name}</span><button type="button" className="btn small-btn" onClick={leave}>Leave lesson</button></span></header>
-    {!finished && <div className="live-float rll-live-float"><div className="signal-bar" role="group" aria-label="Tell your teacher">
-      <IconBtn icon="hand" label={state?.signal?.hand ? 'Lower your hand' : 'Raise your hand'} active={!!state?.signal?.hand} onClick={() => void signal('hand', !state?.signal?.hand)} />
-      <IconBtn icon="stuck" label={state?.signal?.stuck ? 'I am OK now' : 'I’m stuck: tell your teacher'} active={!!state?.signal?.stuck} onClick={() => void signal('stuck', !state?.signal?.stuck)} />
-      <span className="sig-react"><IconBtn icon="react" label="Send a reaction" active={reactionsOpen} aria-expanded={reactionsOpen} onClick={() => setReactionsOpen(open => !open)} />
-        {reactionsOpen && <span className="sig-pop">{REACTIONS.map(reaction => <button key={reaction.key} type="button" aria-label={reaction.label} title={reaction.label} onClick={() => { void signal('reaction', reaction.key); setReactionsOpen(false); }}><Icon name={reaction.icon} size="22" tone="accent" /></button>)}</span>}
-      </span>
-    </div></div>}
     <div className={'lesson-layout learner rll-session-layout' + panels.cls}>
       <button type="button" className="mobile-task-toggle" aria-expanded={taskListOpen} aria-controls="rll-task-list" onClick={() => setTaskListOpen(open => !open)}><span><strong>Tasks</strong><span>{task?.title || 'Waiting for your teacher'}</span></span><Chevron open={taskListOpen} /></button>
       <nav id="rll-task-list" className={'task-list' + (taskListOpen ? ' mobile-open' : '')} aria-label="Tasks"><span className="eyebrow rll-session-list-title">{state?.run.title || 'Your lesson'}</span>{state?.tasks.map(item => <div key={item.id} className={'task-row' + (item.id === task?.id ? ' on' : '')}><button type="button" className="task-pick" disabled={item.id !== task?.id || finished} title={item.id !== task?.id ? 'Your teacher will open this task' : undefined}><span>{item.title}</span>{item.id === task?.id && <span className="teacher-here"><span className="live-dot" aria-hidden="true" />Live now</span>}</button></div>)}</nav>
@@ -83,6 +76,13 @@ export function ResourceLessonLiveLearner() {
         <main className="task-frame" data-lesson-style={lessonStyleOf(state?.run)} data-activity-number={task ? (state?.tasks.findIndex(item => item.id === task.id) ?? -1) + 1 : undefined}>
           {!state ? <div className="frame-inner" role="status"><h1 className="task-title">Loading your lesson…</h1></div> : finished ? <div className="frame-inner rll-session-message"><h1 className="task-title">Lesson complete</h1><p>Thanks for taking part, {seat.name}.</p></div> : !task ? <div className="frame-inner rll-session-message" role="status"><h1 className="task-title">You’re in!</h1><p>Waiting for your teacher to start the next task.</p></div> : <div className="frame-inner"><div className="frame-head">{task.identity && <div className="aid-row"><IdentityMark identity={task.identity} /></div>}<h1 className="task-title">{task.title}</h1><InstrView doc={task.instrDoc} text={task.instructions} /></div><div className="frame-body"><LocalLearnerPreviewMode.Provider value={0}><LocalActivityMode.Provider value={true}><TaskRenderer content={splitKey(task.content, true).content} responses={responses} onChange={(id, value) => { setResponses(old => ({ ...old, [id]: value })); setSubmittedTask(''); }} disabled={busy} hideAnswers layout={task.layout ?? 'single'} colScroll={task.colScroll ?? 'separate'} /></LocalActivityMode.Provider></LocalLearnerPreviewMode.Provider></div><div className="frame-foot"><span className="hint foot-status">{submittedTask === task.id ? 'Answer sent. You can edit and send it again.' : 'Your teacher will see your answer when you send it.'}</span><span className="foot-acts"><button type="button" className="btn primary" onClick={() => void submit()} disabled={busy}>{busy ? 'Sending…' : submittedTask === task.id ? 'Send updated answer' : 'Send answer'}</button></span></div></div>}
         </main>
+        {!finished && <LiveDock className="rll-live-float"><div className="signal-bar" role="group" aria-label="Tell your teacher">
+          <IconBtn icon="hand" label={state?.signal?.hand ? 'Lower your hand' : 'Raise your hand'} active={!!state?.signal?.hand} onClick={() => void signal('hand', !state?.signal?.hand)} />
+          <IconBtn icon="stuck" label={state?.signal?.stuck ? 'I am OK now' : 'I’m stuck: tell your teacher'} active={!!state?.signal?.stuck} onClick={() => void signal('stuck', !state?.signal?.stuck)} />
+          <span className="sig-react"><IconBtn icon="react" label="Send a reaction" active={reactionsOpen} aria-expanded={reactionsOpen} onClick={() => setReactionsOpen(open => !open)} />
+            {reactionsOpen && <span className="sig-pop">{REACTIONS.map(reaction => <button key={reaction.key} type="button" aria-label={reaction.label} title={reaction.label} onClick={() => { void signal('reaction', reaction.key); setReactionsOpen(false); }}><Icon name={reaction.icon} size="22" tone="accent" /></button>)}</span>}
+          </span>
+        </div></LiveDock>}
       </div>
     </div>
   </div>;

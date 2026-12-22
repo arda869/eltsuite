@@ -16,14 +16,14 @@ type Part = { id: string; menu: string; heading: string; shots: Shot[]; entries:
 
 const PARTS: Part[] = [
   { id: 'plan', menu: 'Plan', heading: 'Plan with a clear purpose.', shots: [SHOTS.r1, SHOTS.d1After], entries: [
-    { id: 'classes', app: 'classes', name: 'Classes', lines: ['Keep each class with its lessons, learners and work.', 'Learners join with your class code.'] },
+    { id: 'classes', app: 'classes', name: 'Classes', lines: ['Keep each class with its lessons, learners and work.', 'Add your learners’ names. They sign in with the class code and a PIN.'] },
     { id: 'lesson-editor', name: 'Lesson editor', lines: ['Bring text, questions, pictures and recordings together, with your notes beside each activity.', 'Mark stress and phonemic symbols as you would on the board.', 'See it on Screen and on Paper as you write.'] },
     { id: 'resource-hub', app: 'resourcehub', name: 'Resource Hub', lines: ['Find a ready activity and look through every page.', 'Adapt it for your class, or copy it straight into a lesson.'] },
     { id: 'timetable', app: 'timetable', name: 'Timetable', lines: ['Your classes and meetings, week by week.'] },
     { id: 'home', app: 'home', name: 'Home', lines: ['Your day at a glance, and the work you last opened.'] },
   ] },
   { id: 'make', menu: 'Make materials', heading: 'Make materials that fit your lesson.', shots: [SHOTS.r3, SHOTS.t5, SHOTS.t2], entries: [
-    { id: 'designer', app: 'design', name: 'Designer', lines: ['Make posters, flashcards, labelled pictures and classroom games.', 'Free pictures from Wikimedia Commons come with their credit line.'] },
+    { id: 'designer', app: 'design', name: 'Design', lines: ['Make posters, flashcards, labelled pictures and classroom games.', 'Free pictures from Wikimedia Commons come with their credit line.'] },
     { id: 'recordings', app: 'recordings', name: 'Recordings', lines: ['Record and edit the listening for your lesson, with its script.', 'Each speaker can have their own track and voice.'] },
     { id: 'video-editor', app: 'video', name: 'Video editor', lines: ['Edit classroom clips and add captions.'] },
     { id: 'pdf', app: 'pdf', name: 'PDF', lines: ['Write on PDFs, alone or with colleagues.', 'Scanned pages become searchable, on your own computer.'] },

@@ -72,6 +72,11 @@ function Wait({ title, children }: { title: string; children: ReactNode }) { ret
 // it is for; anyone with it on their screen can start it. Each screen keeps its own time, so a learner's
 // or a group's timer never waits for the network.
 function fmt(total: number) { const t = Math.max(0, Math.round(total)); return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`; }
+// The timer is a classroom tool, not an activity: just the timer and its own controls, with no game box,
+// players or progress, and nothing started for the class.
+export function TimerTool({ config: c, teacher }: { config: ActivityConfig; teacher: boolean }) {
+  return <section className={`ca ca-kind-speaking ${c.settings.timerSize === 'inline' ? 'ca-inline' : 'ca-timer-only'} ca-pal-${c.settings.colours ?? 'class'}`} aria-label={ACTIVITY_LABELS[c.kind]}><SimpleTimer config={c} teacher={teacher} /></section>;
+}
 export function SimpleTimer({ config: c, teacher }: { config: ActivityConfig; teacher: boolean }) {
   const down = c.settings.timerDirection !== 'up', total = c.settings.seconds ?? 60;
   const scope = c.settings.timerFor ?? (c.settings.mode === 'individual' ? 'individual' : c.settings.mode === 'groups' ? 'group' : 'class');
@@ -392,8 +397,8 @@ export function ActivityStage({ config: c, state: s, selfId, teacher = false, se
       inner = <PairStage c={c} s={s} selfId={selfId} teacher={teacher} canAct={canAct} send={send} body={body} picture={picture => <SpotPicture picture={picture} />} avatar={avatar} Private={Private} Wait={Wait} />;
       break;
   }
-  // A one-line timer is just the timer: no frame, no header, no waiting for the teacher to press Start.
-  if (c.kind === 'speaking' && c.settings.timerSize === 'inline') return <section className={`ca ca-kind-speaking ca-inline ca-pal-${c.settings.colours ?? 'class'}`} aria-label={ACTIVITY_LABELS[c.kind]}><SimpleTimer config={c} teacher={teacher} /></section>;
+  // A timer is just the timer, large or in the line: no game box, no header, no waiting for the teacher to press Start.
+  if (c.kind === 'speaking') return <TimerTool config={c} teacher={teacher} />;
   // The teacher's commands: the one next step, then Reset and End. In a lesson taught live they sit in the
   // right-hand pane with the learners; in a preview, with no pane, they stay in a bar above the activity.
   const nextStep: PaneCommand | undefined = (!running||['cue','spot','opinion','strips','dominoes','memory','bingo','ranking','languageMaze','logicGrid','formFill','passWrite','tiles','snap'].includes(c.kind)||c.kind in PAIR_REVEAL_LABEL) ? { label: s.phase === 'ready' ? 'Start' : running ? (['cue','spot'].includes(c.kind)?'Compare versions':c.kind==='opinion'?'Reveal positions':['strips','dominoes'].includes(c.kind)?'Show correct order':c.kind==='memory'?'Reveal cards':c.kind==='bingo'?'Reveal calls':c.kind==='ranking'?'Compare rankings':c.kind==='passWrite'?'Show the stories':c.kind==='tiles'?'Show the answer':c.kind==='snap'?'Show the groups':PAIR_REVEAL_LABEL[c.kind as keyof typeof PAIR_REVEAL_LABEL]??'Show results') : 'Play again', disabled: busy, onClick: () => send({ type: s.phase === 'ready' ? 'start' : running ? 'reveal' : 'reset' }) } : undefined;

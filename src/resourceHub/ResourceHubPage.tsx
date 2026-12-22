@@ -319,7 +319,7 @@ export function ResourceHubPage() {
       : place === 'mine' ? <div className="hb-empty"><h2>Nothing added yet</h2><p>Activities you add to one of your classes from here appear in this list, so you can find them again.</p></div>
       : place === 'recent' ? <div className="hb-empty"><h2>Nothing opened yet</h2><p>Activities you open appear here, newest first.</p></div>
       : place === 'list' ? <div className="hb-empty"><h2>Nothing here yet</h2><p>{route.list === 'popular' ? 'This fills in as teachers print, copy and teach activities.' : route.list === 'picked' ? 'Nothing in the Hub fits this class yet. Try another class, or look through the collections.' : `Activities published in the last ${NEW_DAYS} days appear here.`}</p></div>
-      : place === 'collection' ? <div className="hb-empty"><h2>No activities here yet</h2><p>The ELT Suite team is writing them. They’ll appear here as they’re published.</p></div>
+      : place === 'collection' ? <div className="hb-empty"><h2>Coming soon</h2><p>We’re writing the first activities for this collection. They’ll appear here as they’re published.</p></div>
       : null;
     body = <section className="hb-row first" aria-labelledby="hb-place-title">
       {place === 'collection' && selectedCollection ? <header className="hb-coll-head">
@@ -335,20 +335,20 @@ export function ResourceHubPage() {
   const navItem = (key: string, label: string, icon: string, on: boolean, onClick: () => void, count?: number) => <li key={key}><button type="button" className={on ? 'on' : ''} aria-current={on ? 'page' : undefined} onClick={onClick}><UiIcon name={icon} size={17} /><span>{label}</span>{count ? <em>{count}</em> : null}</button></li>;
   const side = <nav className="hb-side" aria-label="Resource Hub">
     <ul>
-      {navItem('home', 'Home', 'home', place === 'home' || place === 'search', () => go({}))}
+      {navItem('home', 'Start', 'home', place === 'home' || place === 'search', () => go({}))}
       {navItem('saved', 'Saved', 'bookmark', place === 'saved', () => go({ saved: '1' }), savedList.length)}
       {navItem('mine', 'In my classes', 'classes', place === 'mine', () => go({ mine: '1' }), addedList.length)}
       {navItem('recent', 'Recently opened', 'history', place === 'recent', () => go({ recent: '1' }), recentList.length)}
     </ul>
     <h2 className="hb-side-kick">Collections</h2>
-    <ul>{collections.map(collection => { const count = activities.filter(item => item.collectionId === collection.id).length; return <li key={collection.id}><button type="button" className={'is-coll' + (route.collection === collection.id ? ' on' : '')} aria-current={route.collection === collection.id ? 'page' : undefined} onClick={() => openCollection(collection.id)}><img src={collectionArt(collection)} alt="" /><span>{collection.title}</span><em>{count}</em></button></li>; })}</ul>
+    <ul>{collections.map(collection => { const count = activities.filter(item => item.collectionId === collection.id).length; return <li key={collection.id}><button type="button" className={'is-coll' + (route.collection === collection.id ? ' on' : '')} aria-current={route.collection === collection.id ? 'page' : undefined} onClick={() => openCollection(collection.id)}><img src={collectionArt(collection)} alt="" /><span>{collection.title}</span><em>{count || (published.items && !published.error ? 'Soon' : '')}</em></button></li>; })}</ul>
     <h2 className="hb-side-kick" id="hb-side-levels">Levels</h2>
     <div className="hb-side-levels" role="group" aria-labelledby="hb-side-levels">{SHOWN_LEVELS.map(item => <button key={item} type="button" aria-pressed={route.level === item} className={route.level === item ? 'on' : ''} style={{ '--lv': collectionLevelColour(item) } as CSSProperties} onClick={() => change({ level: route.level === item ? '' : item })}>{item}</button>)}</div>
     {isSuper === true && <Link className="hb-side-admin" to="/resource-hub/admin">Publishing</Link>}
   </nav>;
 
   const at = selectedActivity ? order.get(selectedActivity.id) : undefined;
-  return <div className="shell rh-app-shell hb-shell"><TopBar apps={false} />
+  return <div className="shell rh-app-shell hb-shell"><TopBar />
     <main className="rh-main">
       <div className="rh-content">
         {published.error && <p className="hb-disclosure" role="status">We couldn’t load the activities just now. Check your connection and reload the page.</p>}

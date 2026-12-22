@@ -1,0 +1,21 @@
+/* The end of a lesson (LessonEnd.tsx). Lesson styles give it their own type through the frame. */
+.le { box-sizing: border-box; width: min(480px, 100%); margin: 0 auto; padding: 32px 0 24px; display: flex; flex-direction: column; align-items: center; gap: 16px; text-align: center; }
+.le h1 { margin: 0; font: 500 32px/1.2 var(--serif); color: var(--ink); outline: none; text-wrap: balance; overflow-wrap: anywhere; }
+.le-say p { margin: 0; text-wrap: balance; font: 17px/1.5 var(--serif); color: var(--ink); }
+.le-say p.hint { margin-top: 8px; font: 14px/1.5 var(--sans); color: var(--muted); }
+.le-ring { position: relative; display: grid; place-items: center; width: 104px; height: 104px; color: var(--accent-text); }
+.le-ring > svg:first-child { position: absolute; inset: 0; transform: rotate(-90deg); }
+.le-ring circle { fill: none; stroke-width: 8; }
+.le-ring-bg { stroke: color-mix(in srgb, var(--accent) 16%, transparent); }
+.le-ring-fg { stroke: var(--accent); stroke-linecap: round; }
+.le-ring b { font: 700 24px/1 var(--sans); font-variant-numeric: tabular-nums; }
+.le-todo { width: 100%; margin-top: 8px; text-align: left; }
+.le-todo h2 { margin: 0 0 8px; font: 700 14px/1.4 var(--sans); color: var(--ink); }
+.le-todo ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.le-todo li { margin: 0; }
+.le-todo a { box-sizing: border-box; display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 8px 16px; border: 1px solid var(--hair-strong); border-radius: 12px; background: var(--paper); color: var(--ink); text-decoration: none; }
+.le-todo a:hover { border-color: var(--accent); }
+.le-t { flex: 1; min-width: 0; font: 600 15px/1.35 var(--serif); overflow-wrap: anywhere; }
+.le-todo .hint { flex: none; font: 13px var(--sans); color: var(--muted); }
+.le-acts { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin-top: 8px; }
+@media (max-width: 640px) { .le { padding-top: 24px; } .le h1 { font-size: 28px; } .le-acts { width: 100%; flex-direction: column; } .le-acts .btn { width: 100%; justify-content: center; } }

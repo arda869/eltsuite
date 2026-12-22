@@ -1,3 +1,4 @@
+import { changeWithUndo } from './rowKeys';
 import { mergeAttributes, Node } from '@tiptap/core';
 import { NodeViewContent, NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from '@tiptap/react';
 import { newId } from '../lib/tasks';
@@ -153,7 +154,7 @@ function RandomPickView(props: NodeViewProps) {
       </div>
       <div className="ca-grid-wrap" contentEditable={false}>
         <div className="ca-grid-head"><b>Cards</b><span className="hint">{node.childCount} {node.childCount === 1 ? 'card' : 'cards'}</span><ViewSwitch view={view} onView={showView} /></div>
-        {!showCards && <ItemGrid columns={PICK_COLUMNS(mode)} items={items} label="Cards" minRows={1} onChange={applyGrid} onRemove={removeRows} onMove={(from, to) => { const pos = here(); if (typeof pos === 'number') moveChild(editor, pos, from, to); }} noun="card" />}
+        {!showCards && <ItemGrid columns={PICK_COLUMNS(mode)} items={items} label="Cards" minRows={1} onChange={applyGrid} onRemove={rows => changeWithUndo(editor, rows.length > 1 ? 'Cards removed.' : 'Card removed.', () => removeRows(rows))} onMove={(from, to) => { const pos = here(); if (typeof pos === 'number') moveChild(editor, pos, from, to); }} noun="card" />}
       </div>
       <NodeViewContent className="pick-cards" />
       {showCards && <div className="pick-foot" contentEditable={false}>
@@ -172,7 +173,7 @@ function PickCardView({ node, updateAttributes, deleteNode, editor, getPos }: No
   const only = parent?.type.name === 'randomPick' && parent.childCount <= 1;
   const mode = parent?.attrs.mode ?? 'cards';
   const activity = parent?.type.name === 'communicativeActivity';
-  const titleLabel = activity ? 'Item text (optional with a picture)' : mode === 'wheel' ? 'Label on the wheel (optional)' : 'Card name (optional, shown after it’s drawn)';
+  const titleLabel = activity ? (parent?.attrs.kind === 'spot' ? 'Text with the picture (optional)' : 'Item text (optional with a picture)') : mode === 'wheel' ? 'Label on the wheel (optional)' : 'Card name (optional, shown after it’s drawn)';
   return (
     <NodeViewWrapper className="pick-card-node">
       <div className="pick-card-head" contentEditable={false}>

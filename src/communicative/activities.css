@@ -579,7 +579,9 @@ button.ca-die.ready:hover { transform: translateY(-2px) rotate(-4deg); }
 .ca-paper.is-full { position: fixed; inset: 16px; z-index: 400; padding: 14px 16px 16px; border-radius: 16px; background: var(--paper); box-shadow: 0 0 0 100vmax rgba(30, 26, 20, .45), 0 24px 64px rgba(30, 26, 20, .3); }
 .ca-paper.is-full .ca-paper-frame { flex: 1; min-height: 0; }
 /* At rest (clicked away): the activity as it looks when teaching; click to edit again. */
-.ca-editor-node.ca-at-rest > :not(.ca-rest):not(.mcq-tools):not(.ca-sum-head) { display: none !important; }
+.ca-editor-node.ca-at-rest > :not(.ca-rest):not(.mcq-tools):not(.ca-sum-head):not(.ca-retired) { display: none !important; }
+/* Kept for older lessons: an activity that is no longer offered says so, open or at rest. */
+.ca-editor-node > .ca-retired { order: 1; margin: 4px 0 8px; }
 .ca-rest { position: relative; cursor: pointer; border-radius: 16px; }
 .ca-rest-stage { pointer-events: none; }
 .ca-rest-edit { position: absolute; top: 10px; right: 10px; padding: 4px 10px; border-radius: 99px; background: var(--ink); color: var(--paper); font: 600 12px var(--sans); opacity: 0; transition: opacity .15s; }
@@ -676,3 +678,6 @@ details.ca-validation > summary { cursor: pointer; font-weight: 600; }
 [data-pic][data-pic='beside'] { display: flex; flex-direction: row; align-items: center; gap: 8px; }
 .ca-pic.pl-beside { width: 40%; flex: none; }
 [data-pic][data-pic='only'] > :not(.ca-pic):not(.n):not(.ca-n) { display: none; }
+
+/* Spot the difference has two pictures, named as learners meet them: Picture A and Picture B. */
+.ca-editing-spot .pick-card-n::before { content: 'Picture ' counter(pkcard, upper-alpha); }

@@ -6,7 +6,8 @@ import { DOTS } from '../editor/nodes';
 import { YOUNG_ICONS, type YoungAction } from './young';
 import { openMenu, type MenuItem } from '../components/ContextMenu';
 import { keyLabel } from '../lib/keys';
-import { SHARE_GAP_MM, SHARE_OUT_MM, type SheetLayout } from '../lib/worksheetHtml';
+import { PART_PAGE_MM, SHARE_GAP_MM, SHARE_OUT_MM, type SheetLayout } from '../lib/worksheetHtml';
+import { fitActivity } from '../lib/activityFit';
 import type { PaperBreak } from '../lib/worksheet';
 
 // Worksheet view of a lesson: the same tasks, on A4 pages, in one column (Cozy) or two (Dense), in the printed house style
@@ -99,14 +100,33 @@ export function SheetView({ parts, blocks, after, zoom = 'width', focus, onMove,
   const G = useMemo(() => {
     const side = L.side * MM, gap = L.gap * MM;
     const colW = (PAGE.w - 2 * side - (L.cols - 1) * gap) / L.cols;
-    // Each column is laid out as if it were a page of its own (its "slot"), then drawn where it is:
-    // slot s is column s % cols of page s / cols.
-    const top = (s: number) => s * P + L.band * MM + L.pad * MM;
-    const bottom = (s: number) => s * P + PAGE.h - L.foot * MM;
-    const page = (s: number) => Math.floor(s / L.cols);
+    // Each column is laid out as if it were a page of its own (its "slot"), then drawn where it is. A page has
+    // a slot for each column; a wide task (a board, a grid) has one across the page, and what follows it has
+    // columns under it. The slots are made as the tasks are laid out.
+    const pageTop = (L.band + L.pad) * MM, pageBottom = PAGE.h - L.foot * MM, fullW = PAGE.w - 2 * side;
+    const slots: { page: number; x: number; w: number; top: number; bottom: number }[] = [];
+    const add = (page: number, wide: boolean, top = pageTop) => {
+      if (wide) slots.push({ page, x: side, w: fullW, top, bottom: pageBottom });
+      else for (let c = 0; c < L.cols; c++) slots.push({ page, x: side + c * (colW + gap), w: colW, top, bottom: pageBottom });
+    };
+    const at = (s: number) => { while (slots.length <= s) add(slots.length ? slots[slots.length - 1].page + 1 : 0, false); return slots[s]; };
+    const top = (s: number) => s * P + at(s).top;
+    const bottom = (s: number) => s * P + at(s).bottom;
+    const page = (s: number) => at(s).page;
     const dy = (s: number) => (page(s) - s) * P;
-    const dx = (s: number) => side + (s % L.cols) * (colW + gap);
-    return { cols: L.cols, colW, top, bottom, page, dy, dx, inner: bottom(0) - top(0), unitGap: L.unitGap * MM, sectionGap: L.sectionGap * MM };
+    const dx = (s: number) => at(s).x;
+    return {
+      cols: L.cols, colW, fullW, top, bottom, page, dy, dx, inner: pageBottom - pageTop, unitGap: L.unitGap * MM, sectionGap: L.sectionGap * MM,
+      width: (s: number) => at(s).w,
+      part: (s: number) => at(s).top > pageTop,
+      reset: () => void (slots.length = 0),
+      /** The first slot of the page after slot s's. */
+      nextPage: (s: number, wide = false) => { const pg = page(s); let k = s; while (k < slots.length && slots[k].page === pg) k++; if (k === slots.length) add(pg + 1, wide); return k; },
+      /** Under what is in the slots up to s: y from the top of the page. Nothing is in the slots after s. */
+      under: (s: number, y: number, wide: boolean) => { const pg = page(s); slots.length = s + 1; add(pg, wide, y); return s + 1; },
+      /** The page of slot s, empty, as one wide slot. */
+      makeWide: (s: number) => { const pg = page(s); while (s > 0 && page(s - 1) === pg) s--; slots.length = s; add(pg, true); return s; },
+    };
   }, [L.cols, L.side, L.gap, L.band, L.pad, L.foot, L.unitGap, L.sectionGap]);
   // Moving a task on the page: drag its six-dot handle in the margin (or use the arrow keys on it).
   const [drag, setDrag] = useState<string | null>(null);
@@ -177,19 +197,23 @@ export function SheetView({ parts, blocks, after, zoom = 'width', focus, onMove,
   // Push the parts of a long block that would cross the end of a column to the top of the next one.
   // Returns the block's new height. Parts are the exercise's paragraphs, boxes and sub-tasks' parts; one
   // taller than a column runs on, as it does on paper.
-  const breakInside = (k: HTMLElement, at: number, slot: number) => {
+  const breakInside = (k: HTMLElement, at: number, slot: number, wide = false) => {
     const root = pieceOf(k);
     if (!root) return k.offsetHeight;
     const parts = [...root.querySelectorAll<HTMLElement>('.ex-body > *, .subex > .subex-h, .subex-b > *')].filter((e) => !e.querySelector('.subex-h, .subex-b > *'));
     const box = () => k.getBoundingClientRect();
     const ratio = box().height / Math.max(1, k.offsetHeight) || 1;
     let s = slot;
+    // A wide task goes on across the next page; another in the next column.
+    const after = (n: number) => (wide ? G.nextPage(n, true) : n + 1);
     for (const e of parts) {
       const r = e.getBoundingClientRect();
       const top = at + (r.top - box().top) / ratio;
       const bottom = top + r.height / ratio;
-      while (top >= G.bottom(s)) s++;
-      if (bottom > G.bottom(s) && top > G.top(s) + 1) {
+      while (top >= G.bottom(s)) s = after(s);
+      // A page break in the task (each learner's sheet of an activity) starts a new page, too.
+      const forced = e.previousElementSibling?.classList.contains('ws-pb');
+      if ((forced || bottom > G.bottom(s)) && top > G.top(s) + 1) {
         // As on paper, the rest starts under the exercise's own line again, marked as continued.
         const head = root.querySelector<HTMLElement>('.ex-head');
         const again = head ? (head.cloneNode(true) as HTMLElement) : null;
@@ -201,12 +225,12 @@ export function SheetView({ parts, blocks, after, zoom = 'width', focus, onMove,
           again.setAttribute('data-sh-push', 'clone');
           again.style.marginLeft = `${-(r.left - box().left) / ratio}px`;
           e.parentElement.insertBefore(again, e);
-          again.style.marginTop = `${G.top(s + 1) - top}px`;
+          again.style.marginTop = `${G.top(after(s)) - top}px`;
         } else {
-          e.style.marginTop = `${(parseFloat(getComputedStyle(e).marginTop) || 0) + G.top(s + 1) - top}px`;
+          e.style.marginTop = `${(parseFloat(getComputedStyle(e).marginTop) || 0) + G.top(after(s)) - top}px`;
           e.setAttribute('data-sh-push', '');
         }
-        s++;
+        s = after(s);
       }
     }
     return k.offsetHeight;
@@ -216,6 +240,7 @@ export function SheetView({ parts, blocks, after, zoom = 'width', focus, onMove,
     if (!el) return;
     const lay = () => {
       const kids = [...el.querySelectorAll<HTMLElement>(':scope > .sh-block')];
+      G.reset();
       // Undo the page breaks made inside long tasks last time, so their heights are their own again.
       kids.forEach((k) => pieceOf(k)?.querySelectorAll<HTMLElement>('[data-sh-push]').forEach((e) => {
         if (e.getAttribute('data-sh-push') === 'clone') return void e.remove();
@@ -229,6 +254,20 @@ export function SheetView({ parts, blocks, after, zoom = 'width', focus, onMove,
         if (!b.breakBefore || b.heading) return;
         brk[i > 0 && blocks[i - 1]?.heading ? i - 1 : i] = b.breakBefore;
       });
+      // A wide task (a board, a grid, a table) takes the full width of its page, also in Dense, and it is
+      // made to fit the page, never cut: the same as the print.
+      const wide = kids.map((k) => G.cols > 1 && !!pieceOf(k)?.querySelector('[data-wide]'));
+      const across = kids.map((_, i) => wide[i] || (!!blocks[i]?.heading && !!wide[i + 1]));
+      kids.forEach((k, i) => {
+        k.style.width = `${across[i] ? G.fullW : G.colW}px`;
+        const root = pieceOf(k);
+        const unit = root?.querySelector<HTMLElement>('.unit');
+        if (unit) fitActivity(unit, () => unit.offsetHeight <= G.inner);
+      });
+      const pageUsed = (s: number) => placed.some((p) => G.page(p.slot) === G.page(s));
+      // Where the tasks above end on the page of slot s, from the top of the page.
+      const endOn = (s: number) => Math.max(0, ...placed.filter((p) => G.page(p.slot) === G.page(s)).map((p) => p.top + p.h + p.gap - p.slot * P));
+      let wideNow = false;
       const placed: Placed[] = [];
       const left: { slot: number; kind: PaperBreak | null; to: number; at: number }[] = []; // columns ended early
       const noop: { at: number; kind: PaperBreak }[] = []; // breaks with nothing before them
@@ -240,7 +279,7 @@ export function SheetView({ parts, blocks, after, zoom = 'width', focus, onMove,
       const leave = (kind: PaperBreak | null, to: number, at: number) => {
         // A page break is drawn in the last column with something in it.
         let s = slot;
-        while (kind && s > G.page(slot) * G.cols && !used(s)) s--;
+        while (kind && s > 0 && G.page(s - 1) === G.page(slot) && !used(s)) s--;
         const had = left.find((l) => l.slot === s);
         if (!had) left.push({ slot: s, kind, to, at });
         else if (kind) Object.assign(had, { kind, to, at });
@@ -255,14 +294,29 @@ export function SheetView({ parts, blocks, after, zoom = 'width', focus, onMove,
         const heading = k.classList.contains('is-heading');
         const gap = heading ? G.sectionGap : G.unitGap;
         const b = brk[i];
+        const nextPage = (kind: PaperBreak | null) => leave(kind, G.nextPage(slot), i);
         if (b) {
-          if (b === 'page' || G.cols === 1) {
-            const first = G.page(slot) * G.cols;
-            if (Array.from({ length: G.cols }, (_, c) => used(first + c)).some(Boolean)) leave(b, first + G.cols, i);
+          if (b === 'page' || G.cols === 1 || wideNow) {
+            if (pageUsed(slot)) (nextPage(b), (wideNow = false));
             else noop.push({ at: i, kind: b });
           } else if (used(slot)) leave(b, slot + 1, i);
           else noop.push({ at: i, kind: b });
         }
+        // A wide task goes across the page: under what is there if it fits, else on a page of its own. What
+        // follows goes on in columns under it.
+        const toWide = (on: boolean) => {
+          if (pageUsed(slot)) {
+            const end = endOn(slot);
+            let last = slot;
+            while (last > 0 && !used(last)) last--;
+            if (G.bottom(slot) - slot * P - end < PART_PAGE_MM * MM) (leave(null, G.nextPage(slot), i), on && (slot = G.makeWide(slot)));
+            else slot = G.under(last, end, on);
+          } else if (on) slot = G.makeWide(slot);
+          y = G.top(slot);
+          filled = false;
+          wideNow = on;
+        };
+        if (across[i] !== wideNow) toWide(across[i]);
         // A section heading goes with the task after it.
         const next = kids[i + 1];
         const nextH = heading && next ? (next.querySelector<HTMLElement>(':scope > .sh-measure')?.offsetHeight ?? next.offsetHeight) + G.unitGap : 0;
@@ -270,7 +324,10 @@ export function SheetView({ parts, blocks, after, zoom = 'width', focus, onMove,
         // As on paper: what doesn't fit moves to the next column, unless only headings are above it
         // there, when it runs on from here.
         if (y < G.top(slot)) y = G.top(slot);
-        if (filled && y + needs > G.bottom(slot) + 1) leave(null, slot + 1, i);
+        const room = () => y + needs - gap <= G.bottom(slot) + 1;
+        if (filled && !room()) { leave(null, slot + 1, i); if (wideNow) slot = G.makeWide(slot); }
+        // Only a part of a page, and it doesn't fit there: the next page.
+        if (!filled && G.part(slot) && !room()) { leave(null, G.nextPage(slot), i); if (wideNow) (slot = G.makeWide(slot), y = G.top(slot)); }
         if (!heading) filled = true;
         const at = y;
         if (m) {
@@ -284,10 +341,10 @@ export function SheetView({ parts, blocks, after, zoom = 'width', focus, onMove,
         }
         // A task longer than the room left: as on paper, it goes on at the top of the next column,
         // broken between its paragraphs, never under the footer or the next page's band.
-        if (at + h > G.bottom(slot)) h = breakInside(k, at, slot);
+        if (at + h > G.bottom(slot) || pieceOf(k)?.querySelector('.ex-body > .ws-pb')) h = breakInside(k, at, slot, wideNow);
         placed.push({ slot, top: at, h, gap });
         y = at + h + gap;
-        while (y > G.bottom(slot) + gap) (slot++, (filled = true));
+        while (y > G.bottom(slot) + gap) ((slot = wideNow ? G.nextPage(slot, true) : slot + 1), (filled = true));
       });
       // Share out: a column that ended early with 30 mm or less left shares the space between the
       // tasks and headings in it (each gap 8 mm more at most). Never inside a task, never the last column.
@@ -322,7 +379,7 @@ export function SheetView({ parts, blocks, after, zoom = 'width', focus, onMove,
         const top = p.top + shift[i];
         k.style.top = `${top + G.dy(p.slot) + extraFor(p.slot)}px`;
         k.style.left = `${G.dx(p.slot)}px`;
-        k.style.width = `${G.colW}px`;
+        k.style.width = `${across[i] ? G.fullW : G.colW}px`;
         // With two columns, a task longer than its column goes on at the top of the next one: the rest
         // of it is drawn there.
         const end = top + p.h;
@@ -333,7 +390,7 @@ export function SheetView({ parts, blocks, after, zoom = 'width', focus, onMove,
           const g = document.createElement('div');
           g.className = 'sh-ghost';
           g.setAttribute('aria-hidden', 'true');
-          g.style.cssText = `top:${top + G.dy(s) + extraFor(s)}px;left:${G.dx(s)}px;width:${G.colW}px;height:${p.h}px;clip-path:inset(${G.top(s) - top}px 0 ${Math.max(0, end - G.bottom(s))}px 0)`;
+          g.style.cssText = `top:${top + G.dy(s) + extraFor(s)}px;left:${G.dx(s)}px;width:${G.width(s)}px;height:${p.h}px;clip-path:inset(${G.top(s) - top}px 0 ${Math.max(0, end - G.bottom(s))}px 0)`;
           g.attachShadow({ mode: 'open' }).innerHTML = root.innerHTML;
           g.addEventListener('click', () => k.querySelector<HTMLElement>(':scope > .sh-hit')?.click());
           ghostBox?.appendChild(g);
@@ -362,8 +419,8 @@ export function SheetView({ parts, blocks, after, zoom = 'width', focus, onMove,
         const sh = shared[s];
         const room = G.bottom(s) - at;
         const where = l.kind === 'page' || G.cols === 1 ? 'a new page' : 'the next column';
-        next.push({ key: `b${l.at}`, kind: l.kind, left: G.dx(s), top: at + G.dy(s) + extraFor(s), width: G.colW, height: room, note: room > 12 * MM ? `Not printed · what comes next starts ${where}` : '', title: sh ? `Not printed. ${Math.round(sh / MM)} mm shared out between the tasks above.` : `Not printed. What comes next starts ${where}.` });
-        for (let e = s + 1; e < l.to; e++) next.push({ key: `b${l.at}-${e}`, kind: null, left: G.dx(e), top: G.top(e) + G.dy(e) + extraFor(e), width: G.colW, height: G.bottom(e) - G.top(e), note: '', title: '' });
+        next.push({ key: `b${l.at}`, kind: l.kind, left: G.dx(s), top: at + G.dy(s) + extraFor(s), width: G.width(s), height: room, note: room > 12 * MM ? `Not printed · what comes next starts ${where}` : '', title: sh ? `Not printed. ${Math.round(sh / MM)} mm shared out between the tasks above.` : `Not printed. What comes next starts ${where}.` });
+        for (let e = s + 1; e < l.to; e++) next.push({ key: `b${l.at}-${e}`, kind: null, left: G.dx(e), top: G.top(e) + G.dy(e) + extraFor(e), width: G.width(e), height: G.bottom(e) - G.top(e), note: '', title: '' });
       }
       for (const n of noop) {
         const p = placed[n.at];

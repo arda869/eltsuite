@@ -5,7 +5,7 @@ import { chromium } from 'playwright';
 import assert from 'node:assert/strict';
 import { mkdirSync } from 'node:fs';
 // The Add window (SOW-016) lists search matches by the name of what they add; look-alikes are kinds of one card.
-const ADD_NAME = { 'Sealed bids': 'Add sealed bids', 'Compare two accounts': 'Add role cards · compare two accounts', 'Case conference': 'Add role cards · case conference', 'Find your partner': 'Add find your partner', 'Crossword': 'Add crossword', 'Back to the board': 'Add taboo · back to the board', 'Paired crossword': 'Add crossword · paired', 'Hangman': 'Add hangman' };
+const ADD_NAME = { 'Sealed bids': 'Add sealed bids', 'Compare two accounts': 'Add cue cards · compare two accounts', 'Find your partner': 'Add find your partner', 'Crossword': 'Add crossword', 'Back to the board': 'Add taboo · back to the board', 'Paired crossword': 'Add crossword · paired', 'Hangman': 'Add hangman' };
 
 const BASE = process.env.BASE_URL ?? 'http://localhost:5197';
 const SHOTS = process.env.SHOTS_DIR ?? 'outputs/communicative';

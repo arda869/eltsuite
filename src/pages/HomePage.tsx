@@ -1,3 +1,4 @@
+import { FileLink, useOpenFile } from '../lib/openFile';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { isNow, occurrences, saveMyZone, useTeacherSessions } from '../lib/sessions';
@@ -53,7 +54,7 @@ const ago = (ms: number) => {
 // One look for everything you can make: the colour and symbol it has across ELT Suite.
 const MAKE: { label: string; colour: string; glyph: string; make?: DocKind; to?: string }[] = [
   { label: 'Lesson', colour: '#c8764a', glyph: FILE_MARKS.lesson, make: 'lesson' },
-  { label: 'Document', colour: '#2f6f9f', glyph: APP_MARKS.collab, make: 'doc' },
+  { label: 'Collab document', colour: '#2f6f9f', glyph: APP_MARKS.collab, make: 'doc' },
   { label: 'Flashcards', colour: '#8a4f9e', glyph: FILE_MARKS.flash, make: 'flash' },
   { label: 'Reading Journal', colour: '#3c7c8c', glyph: APP_MARKS.reading, make: 'pd' },
   { label: 'Recording', colour: '#a8473a', glyph: APP_MARKS.recordings, to: '/studio/sound/new' },
@@ -70,6 +71,7 @@ export function HomePage() {
   const org = useMyOrg();
   const { classes, error: classesError, retry: retryClasses } = useTeacherClasses(uid);
   const active = useMemo(() => (classes ?? []).filter((c) => c.status === 'active'), [classes]);
+  const addTo = active.find((c) => !c.learnerCount) ?? active[0];
   const { items, live } = useClassDetails(active.map((c) => c.id));
   const docs = useMyDocs(uid);
   const chats = useChats(uid);
@@ -104,12 +106,11 @@ export function HomePage() {
   const liveNow = active.filter((c) => isLive(live[c.id] ?? null));
   const date = new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
 
+  const open = useOpenFile();
   const make = async (k: DocKind) => {
     if (!user) return;
-    const w = window.open('about:blank', '_blank');
     const id = await newSharedDoc({ uid: user.uid, name: user.displayName || 'Teacher' }, k);
-    if (w) w.location.href = `/doc/${id}`;
-    else window.location.href = `/doc/${id}`;
+    open(`/doc/${id}`);
   };
 
   // What needs the teacher now: unread chats, work handed in, homework due soon.
@@ -260,18 +261,18 @@ export function HomePage() {
         })}
       </div>
     ) : (
-      <p className="hm-empty">No classes yet. <Link to="/classes">Make your first class</Link> and share its code. Your learners appear as they join.</p>
+      <p className="hm-empty">No classes yet. <Link to="/classes">Make your first class</Link>, then add your learners’ names. Each one gets a PIN to sign in with.</p>
     ), <Link to="/classes" className="hm-more">All classes</Link>),
     files: tile('files', docs.mine === null || docs.withMe === null ? <p className="hm-empty" role="status">One moment…</p> : recent.length ? (
       <div className="hm-files">
         {recent.map((d) => (
-          <a key={d.id} href={`/doc/${d.id}`} target="_blank" rel="noopener" className="hm-file">
+          <FileLink key={d.id} to={`/doc/${d.id}`} className="hm-file">
             <FileIcon kind={d.kind as FileKind} sub={d.ltype} size={34} label={false} />
             <span>
               <b>{d.title}</b>
               <span className="hint">{KIND_LABEL[d.kind]}{d.updatedAt?.toMillis ? ` · ${ago(d.updatedAt.toMillis())}` : ''}{d.owner !== uid ? ` · ${d.ownerName}` : ''}</span>
             </span>
-          </a>
+          </FileLink>
         ))}
       </div>
     ) : (
@@ -341,7 +342,7 @@ export function HomePage() {
           </p>
         </section>
 
-        <GetStarted auto={{
+        <GetStarted addLearnersTo={addTo ? `/class/${addTo.id}?tab=learners&add=1` : undefined} auto={{
           class: (classes?.length ?? 0) > 0,
           learners: learners > 0,
           lesson: lessons > 0,

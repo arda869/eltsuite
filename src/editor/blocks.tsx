@@ -1,3 +1,4 @@
+import { RowRemove } from './rowKeys';
 import { NSelect } from '../components/Select';
 import { withRest } from './AtRest';
 import { mergeAttributes, Node } from '@tiptap/core';
@@ -200,9 +201,9 @@ function MatchView(props: NodeViewProps) {
   };
   return (
     <NodeViewWrapper className="block-node q-block" style={{ ['--rows' as string]: Math.max(1, pairs.length) }} contentEditable={false}>
-      <div className="match-edit">
+      <div className="match-edit" data-rows>
         {pairs.map((p, i) => (
-          <div key={i} className="match-row">
+          <div key={i} className="match-row" data-row>
             <span className="match-n">{i + 1}</span>
             <RichWordField attrs={node.attrs} list="left" text={p.left} others={pairs.filter((_, k) => k !== i).map((x) => x.left)} className="match-in" label={`Pair ${i + 1}, left side`} placeholder="Left side" set={(words, richWords) => setPair(i, { left: words }, richWords)} />
             <span className="match-arrow" aria-hidden="true">
@@ -223,12 +224,10 @@ function MatchView(props: NodeViewProps) {
                   return true;
                 }} />
             </span>
-            <button type="button" className="icon-btn" aria-label="Remove pair" disabled={pairs.length <= 2} onClick={() => removePair(i)}>
-              ×
-            </button>
+            <RowRemove name="pair" disabled={pairs.length <= 2} onRemove={() => removePair(i)} />
           </div>
         ))}
-        <button type="button" className="btn link small" style={{ alignSelf: 'flex-start' }} onClick={() => updateAttributes({ pairs: [...pairs, { left: '', right: '' }] })}>
+        <button type="button" className="btn link small" data-row-add style={{ alignSelf: 'flex-start' }} onClick={() => updateAttributes({ pairs: [...pairs, { left: '', right: '' }] })}>
           + Add pair
         </button>
       </div>
@@ -362,15 +361,13 @@ function WritingView(props: NodeViewProps) {
         </label>
       </div>
       {node.attrs.rubric === 'custom' && (
-        <div className="rubric-edit">
+        <div className="rubric-edit" data-rows>
           {(node.attrs.criteria ?? []).map((c: Criterion, i: number) => (
-            <span key={i} className="pq-line">
+            <span key={i} className="pq-line" data-row>
               <input value={c.name} placeholder="Criterion, for example: Task achievement" aria-label={`Criterion ${i + 1}`} onKeyDown={(e) => e.stopPropagation()} onChange={(e) => { const next = node.attrs.criteria.map((x: Criterion, k: number) => (k === i ? { ...x, name: e.target.value } : x)); updateAttributes({ criteria: next }); }} />
               <span className="hint">0 to</span>
               <input inputMode="numeric" aria-label={`Points for criterion ${i + 1}`} style={{ width: 44 }} value={c.max} onChange={(e) => { const next = node.attrs.criteria.map((x: Criterion, k: number) => (k === i ? { ...x, max: Math.max(1, Math.min(20, Number(e.target.value.replace(/\D/g, '')) || 1)) } : x)); updateAttributes({ criteria: next, points: maxOf(next) }); }} />
-              <button type="button" className="icon-btn" aria-label="Remove criterion" disabled={node.attrs.criteria.length <= 1} onClick={() => { const next = node.attrs.criteria.filter((_: Criterion, k: number) => k !== i); updateAttributes({ criteria: next, points: maxOf(next) }); }}>
-                ×
-              </button>
+              <RowRemove name="criterion" disabled={node.attrs.criteria.length <= 1} onRemove={() => { const next = node.attrs.criteria.filter((_: Criterion, k: number) => k !== i); updateAttributes({ criteria: next, points: maxOf(next) }); }} />
             </span>
           ))}
           <button type="button" className="btn link small" style={{ alignSelf: 'flex-start' }} onClick={() => { const next = [...(node.attrs.criteria ?? []), { name: '', max: 5 }]; updateAttributes({ criteria: next, points: maxOf(next) }); }}>

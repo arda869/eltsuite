@@ -25,10 +25,25 @@ export function activitiesIn(content: JSONContent | null | undefined): { kind: s
   return found;
 }
 
+/** The timer is a classroom tool built as an activity (kind `speaking`): it is not a communicative activity,
+ *  so it brings no Interaction choice and no versions of its own. */
+export const TIMER_KIND = 'speaking';
+/** The communicative activities in a task, without its timers. */
+export const communicativeIn = (content: JSONContent | null | undefined) => activitiesIn(content).filter(a => a.kind !== TIMER_KIND);
+/** Activities whose versions are inside the one activity, one for each partner (a card, a picture). */
+export const OWN_VERSIONS: Record<string, string> = {
+  cue: 'Each partner gets a different card, so they have to talk to finish.',
+  spot: 'Each partner sees a different picture, so they have to talk to finish.',
+};
+/** The sentence for a task whose activity always gives partners different versions, else nothing. */
+export const ownVersionsLine = (content: JSONContent | null | undefined): string | undefined => communicativeIn(content).map(a => OWN_VERSIONS[a.kind]).find(Boolean);
+
 /** The ways this task can be done: every way for an ordinary task, the activity's own rule when it holds one,
  *  and only the ways all of them share when it holds several. */
 export function interactionRule(content: JSONContent | null | undefined): InteractionRule {
-  const rules = activitiesIn(content).map(a => KIND_INTERACTION[a.kind]).filter(Boolean);
+  // A timer follows the rest of the task; alone, it has its own rule.
+  const all = activitiesIn(content), talk = all.filter(a => a.kind !== TIMER_KIND);
+  const rules = (talk.length ? talk : all).map(a => KIND_INTERACTION[a.kind]).filter(Boolean);
   if (!rules.length) return ANY_INTERACTION;
   if (rules.length === 1) return rules[0];
   const allowed = INTERACTIONS.filter(w => rules.every(r => r.allowed.includes(w)));
@@ -52,4 +67,4 @@ export function interactionOf(task: { interaction?: Interaction | null; content:
  *  Until they exist, the pane offers Interaction only for tasks that hold a communicative activity, so it never
  *  promises a shared copy that isn't there. The step that builds shared copies removes this. */
 export const ORDINARY_TASKS_SHARE = false;
-export const offersInteraction = (content: JSONContent | null | undefined): boolean => ORDINARY_TASKS_SHARE || activitiesIn(content).length > 0;
+export const offersInteraction = (content: JSONContent | null | undefined): boolean => ORDINARY_TASKS_SHARE || communicativeIn(content).length > 0;

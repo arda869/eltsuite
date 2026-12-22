@@ -25,7 +25,7 @@ import { audioUrl as mediaUrl } from '../lib/media';
 import { UiIcon } from '../components/UiIcon';
 import { AddWindow } from '../components/AddWindow';
 import { FileBrowser } from '../components/FileBrowser';
-import { leaveSelectedNode } from './insertAfter';
+import { leaveSelection } from './fromWords';
 import { NodeSelection } from '@tiptap/pm/state';
 import { registerElement, type ElementProps } from './elementKinds';
 import { ElementPanel, PCheck, PField, PHint, PSeg } from './ElementPanel';
@@ -526,7 +526,7 @@ function PicturePanel({ editor, node, pos, update }: ElementProps) {
           {!!a.designerId && /^[A-Za-z0-9_-]{1,100}$/.test(a.designerId) && (
             <div className="el-field">
               <span className="el-label">Original design</span>
-              <span className="el-row"><a className="btn" href={designerSourceUrl(a.designerId)} target="_blank" rel="noopener noreferrer">Edit source in Designer</a></span>
+              <span className="el-row"><a className="btn" href={designerSourceUrl(a.designerId)} target="_blank" rel="noopener noreferrer">Edit source in Design</a></span>
               <PHint>Insert the picture again to use later changes.</PHint>
             </div>
           )}
@@ -638,7 +638,7 @@ export function insertPictures(editor: Editor, srcs: string[], opts: { size?: Pi
     editor.state.doc.descendants((n) => {
       if (n.type.name === 'picture') mark = (n.attrs.mark as PicMark) ?? '';
     });
-  leaveSelectedNode(editor);
+  leaveSelection(editor, 'image');
   editor
     .chain()
     .focus()
@@ -775,7 +775,7 @@ export function PictureDialog({ editor, classId, onClose, initialDesignId = '', 
     { k: 'archive' as const, label: 'My Files', icon: 'folder', about: 'Pictures you have used before, in your folders. Opens where you were last time.' },
     { k: 'new' as const, label: 'Upload', icon: 'upload', about: 'From your computer or phone. Each picture is kept in My Files too.' },
     { k: 'ai' as const, label: 'Make with AI', icon: 'ai', about: 'Describe the picture you need.' },
-    { k: 'designer' as const, label: 'Designer', icon: 'design', about: 'Posters, flashcards and pictures you made in Designer.' },
+    { k: 'designer' as const, label: 'Design', icon: 'design', about: 'Posters, flashcards and pictures you made in Design.' },
     { k: 'commons' as const, label: 'Wikimedia Commons', icon: 'search', about: 'Free photos and drawings, with a credit line added for you.' },
   ];
   return (

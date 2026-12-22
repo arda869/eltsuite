@@ -4,6 +4,7 @@ import { PageBreak } from '../collab/DocumentStructure';
 import { dropSourceNumbers } from '../lib/olNumbers';
 import {savePrivateActivityPicture} from '../communicative/privatePictures';
 import { CommunicativeActivity, ActivityCardAttributes, COMMUNICATIVE_INSERTS } from '../communicative/ActivityEditor';
+import { ACTIVITY_LABELS, RETIRED_KINDS } from '../communicative/model';
 import { ElementRichWords } from './richWords';
 import { PairCardAttributes } from '../communicative/PairActivitySettings';
 import { GameNode } from '../quiz/LegacyGameNode';
@@ -121,6 +122,7 @@ import { openMenu } from '../components/ContextMenu';
 import { currentOrg } from '../lib/admin';
 import { PdfPick } from '../pdf/PdfPick';
 import { leaveSelectedNode } from './insertAfter';
+import { canUseWords, clearSlash, holdWordsForSlash, leaveSelection, questionFromWords, runAdd, selectedWords, wordsHeld } from './fromWords';
 import { presetMaker } from './startAs';
 import { upgradeOldChoices } from './oldChoice';
 import { QuestionNumbering } from './questionNumbering';
@@ -322,8 +324,12 @@ const ALL_COMMANDS: Cmd[] = [
   { key: 'quote', label: 'Quote', hint: 'Set a passage apart', group: 'Text', run: (e) => e.chain().focus().toggleBlockquote().run() },
   ...BLOCK_CMDS,
 ];
-// Every way of adding (the Add window, /, the question list) adds after a selected part, never in its place.
-export const COMMANDS: Cmd[] = ALL_COMMANDS.map((c) => ({ ...c, run: (e: Editor) => { leaveSelectedNode(e); c.run(e); } }));
+// Every way of adding (the Add window, /, the question list) makes its question from the selected words
+// when it can (fromWords.ts), and adds after a selected part or words, never in their place, when it can't.
+// No longer offered in the menus: the older Cue cards element (Cue cards is now the communicative activity).
+// Lessons that hold one still open, play and print, and SuiteScript still reads it.
+const NOT_OFFERED = new Set(['cuecards']);
+export const COMMANDS: Cmd[] = ALL_COMMANDS.map((c) => ({ ...c, run: (e: Editor) => runAdd(e, c.key, c.run) }));
 // The names come from the same registry as the teacher's insertion menu.
 const suiteCommandLabel = (key: string) => COMMANDS.find(command => command.key === key)?.label;
 export const SUITE_TYPES: SuiteScriptTypes = Object.fromEntries([
@@ -334,7 +340,9 @@ export const SUITE_TYPES: SuiteScriptTypes = Object.fromEntries([
   ['clock:set', 'clock'], ['clock:show', 'clock-show'], ['reflect:self', 'reflect'], ['reflect:peer', 'peer'], ['board:board', 'board'], ['board:postits', 'postits'],
   ...COMMUNICATIVE_INSERTS.map(command => [`communicativeActivity:${command.key.slice('activity-'.length)}`, command.key]),
   ...COMMANDS.filter(command => command.key.startsWith('pq-')).map(command => [`pq:${command.key.slice(3)}`, command.key]),
-].map(([nodeType, commandKey]) => [nodeType, suiteCommandLabel(commandKey)]).filter((entry): entry is [string, string] => !!entry[1]));
+].map(([nodeType, commandKey]) => [nodeType, suiteCommandLabel(commandKey)]).filter((entry): entry is [string, string] => !!entry[1])
+  // Kept for older lessons: an activity that is no longer offered still reads and writes as SuiteScript.
+  .concat(RETIRED_KINDS.map(kind => [`communicativeActivity:${kind}`, ACTIVITY_LABELS[kind]] as [string, string])));
 // The questions that can sit on a PDF page, in a box of their own.
 export const PDF_Q_KEYS = ['gap', 'lettergap', 'wordform', 'radio', 'dropdown', 'truefalse', 'notgiven', 'match', 'drop', 'order', 'writing'];
 setPdfQuestions(PDF_Q_KEYS.map((k) => COMMANDS.find((c) => c.key === k)).filter((c): c is Cmd => !!c).map((c) => ({ ...c, label: addName(c.key, c.label) })));
@@ -353,6 +361,9 @@ export function useSlash(editor: Editor | null, extra: Cmd[] = [], textOnly = fa
   const [all, setAll] = useState(false);
   const startRef = useRef(-1);
   const dismissed = useRef(-1);
+
+  // “/” over selected words keeps them, to make the question from. In messages it is only a character.
+  useEffect(() => (editor && !textOnly ? holdWordsForSlash(editor) : undefined), [editor, textOnly]);
 
   useEffect(() => {
     if (!editor) return;
@@ -396,7 +407,7 @@ export function useSlash(editor: Editor | null, extra: Cmd[] = [], textOnly = fa
       const $sel = editor.state.selection.$from;
       let inActivity = false;
       for (let d = 1; d <= $sel.depth; d++) if ($sel.node(d).type.name === 'communicativeActivity') inActivity = true;
-      const fit = (only ? extra.filter(only) : [...COMMANDS, ...extra]).filter((c) => training || !c.key.startsWith('tt-')).filter((c) => !textOnly || TEXT_ONLY.includes(c.key)).filter((c) => !(c.key === 'column' && (hasColumns || nested)) && !(['drawcard', 'wheel', 'boxes', 'board', 'postits', 'reveal', 'linkcard', 'dictcut'].includes(c.key) && nested) && !(c.group === 'Blocks' && nested));
+      const fit = (only ? extra.filter(only) : [...COMMANDS, ...extra]).filter((c) => !NOT_OFFERED.has(c.key)).filter((c) => training || !c.key.startsWith('tt-')).filter((c) => !textOnly || TEXT_ONLY.includes(c.key)).filter((c) => !(c.key === 'column' && (hasColumns || nested)) && !(['drawcard', 'wheel', 'boxes', 'board', 'postits', 'reveal', 'linkcard', 'dictcut'].includes(c.key) && nested) && !(c.group === 'Blocks' && nested));
       const CARD_KEYS = ['gap', 'lettergap', 'wordform', 'dropdown', 'drop', 'truefalse', 'subst', 'phonchart', 'phoncard', 'phonhow', 'stress', 'ipa', 'list', 'numbered', 'image', 'picture', 'linkcard'];
       if (inActivity) fit.splice(0, fit.length, ...fit.filter((c) => CARD_KEYS.includes(c.key) || c.key.startsWith('b-') || c.group === 'Language'));
       const q = state.query.trim();
@@ -433,19 +444,19 @@ export function useSlash(editor: Editor | null, extra: Cmd[] = [], textOnly = fa
         return;
       }
       // The typed word goes with it, into the window's search.
-      editor.chain().focus().deleteRange({ from: state.from, to: state.to }).run();
+      clearSlash(editor, state.from, state.to);
       setState(null);
       onAll(state.query);
       return;
     }
     noteSlash(c.key);
     noteAdd(c.key);
-    editor.chain().focus().deleteRange({ from: state.from, to: state.to }).run();
+    clearSlash(editor, state.from, state.to);
     c.run(editor);
     setState(null);
   };
 
-  return { state: items.length ? state : null, items, index, setIndex, choose, close: () => ((dismissed.current = state?.from ?? -1), setState(null)) };
+  return { state: items.length ? state : null, items, index, setIndex, choose, close: () => { if (editor && state && wordsHeld(editor)) clearSlash(editor, state.from, state.to); else dismissed.current = state?.from ?? -1; setState(null); } };
 }
 
 const ICON = (d: React.ReactNode) => (
@@ -506,7 +517,7 @@ const INLINE_KEYS = ['subst', 'phonchart', 'phoncard', 'phonhow', 'dialogue', 'g
 const TOP_ONLY = ['pdf', 'chart', 'map', 'calendar', 'clock', 'clock-show', 'cuecards', 'panels', 'panels-bubbles', 'calendar-q', 'calendar-pair', 'tt-analysis', 'tt-plan', 'tt-observe', 'tt-loop', 'tt-rehearsal', 'tt-exam', 'tt-reflection', 'tt-org', 'column', 'dictcut', 'drawcard', 'wheel', 'boxes', 'board', 'postits', 'reveal', 'linkcard', 'drawboard', 'media', 'upload', 'collab', 'timeline', 'storyboard', ...DG_KINDS.map((k) => 'dg-' + k)];
 export function placeForBlock(e: Editor, c: { key: string; group: string }) {
   leaveSelectedNode(e);
-  if (INLINE_KEYS.includes(c.key)) return;
+  if (INLINE_KEYS.includes(c.key) || (canUseWords(c.key) && selectedWords(e))) return;
   const { $from } = e.state.selection;
   let target = 0;
   for (let d = 1; d <= $from.depth; d++) {
@@ -595,7 +606,7 @@ export function formatTools(editor: Editor, o: FormatOpts): [string, React.React
     ['numbers', BTN('Numbered list', !f && editor.isActive('orderedList'), () => editor.chain().focus().toggleOrderedList().run(), TOOL_FACE.numbers, commandTip('numberedList')), f],
     ['link', BTN(linked ? 'Change the link' : 'Link the selected words to another task or a web page', linked, () => o.link?.(), TOOL_FACE.link, commandTip('link', 'Link')), !words || !o.link],
     ['ref', BTN('Refer to another activity or to Learner A or B, inside the sentence', editor.isActive('activityRef'), () => void insertActivityRef(editor), REF_TOOL_FACE, 'Refer to a task: a task number learners can click'), !hasRef],
-    ['table', BTN('Insert a table', !f && editor.isActive('table'), () => (leaveSelectedNode(editor), editor.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run()), TOOL_FACE.table, 'Table'), f],
+    ['table', BTN('Insert a table', !f && editor.isActive('table'), () => (leaveSelection(editor), editor.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run()), TOOL_FACE.table, 'Table'), f],
     ['definition', BTN(editor.isActive('definition') ? 'Edit the definition' : 'Add a definition to the selected word', editor.isActive('definition'), () => o.definition?.(), TOOL_FACE.definition, 'Definition: select a word, then add its meaning'), !words || !o.definition],
     ['sep', <span key="sep" className="tool-sep" />, false],
     ...(!o.textOnly
@@ -966,7 +977,7 @@ export function TaskEditor({ row = false, upgradeOld = false, content, onChange,
     const slice = ed.state.selection.empty ? (ed.getJSON().content ?? []) : (ed.state.selection.content().content.toJSON() as JSONContent[]);
     try {
       const nodes = guide || !auth.currentUser ? slice : await suiteScriptCopyNodes(slice, auth.currentUser.uid, classRef.current);
-      const value = guide ? suiteScriptGuide(COMMANDS) : toSuiteScript(nodes, SUITE_TYPES);
+      const value = guide ? suiteScriptGuide(COMMANDS.filter(c => !NOT_OFFERED.has(c.key))) : toSuiteScript(nodes, SUITE_TYPES);
       await navigator.clipboard.writeText(value);
       setCopyToast(guide ? 'AI instructions copied' : 'SuiteScript copied');
     } catch (error) { void tell(error instanceof Error ? error.message : 'Your browser could not copy SuiteScript. Try again or allow clipboard access.'); }
@@ -1137,7 +1148,7 @@ export function TaskEditor({ row = false, upgradeOld = false, content, onChange,
     <div ref={boxRef} className={'task-editor' + (handles ? ' with-handles' : '') + (sourceMode ? ' is-source' : '')}>
       {inRow && rowHost ? createPortal(toolbar, rowHost) : toolbar}
       {!sourceMode && picOpen && editor && <PictureDialog editor={editor} classId={classId} initialDesignId={initialDesignId} returnTo={designerReturnTo} onClose={() => { setPicOpen(false); if (initialDesignId) onDesignHandoffDone?.(); }} />}
-      {!sourceMode && pdfOpen && editor && <PdfPick classId={classId} onClose={() => setPdfOpen(false)} onPick={(n) => (setPdfOpen(false), leaveSelectedNode(editor), editor.chain().focus().insertContent([n, { type: 'paragraph' }]).run())} />}
+      {!sourceMode && pdfOpen && editor && <PdfPick classId={classId} onClose={() => setPdfOpen(false)} onPick={(n) => (setPdfOpen(false), leaveSelection(editor), editor.chain().focus().insertContent([n, { type: 'paragraph' }]).run())} />}
       {!sourceMode && gallery && (
         <InsertGallery
           commands={COMMANDS.filter(c=>!classId.startsWith('chat:')||!c.key.startsWith('activity-')).filter((c) => training || !c.key.startsWith('tt-'))}
@@ -1187,21 +1198,10 @@ export function TaskEditor({ row = false, upgradeOld = false, content, onChange,
             } },
           ] : []}
           actions={{
-            gap: (t) => editor.chain().focus().insertContent({ ...newGap(), attrs: { ...newGap().attrs, answers: [t] } }).run(),
-            drop: (t) => {
-              const d = newDropGap();
-              let hasBank = false;
-              editor.state.doc.descendants((n) => {
-                if (n.type.name === 'wordbank') hasBank = true;
-              });
-              editor.chain().focus().insertContent({ ...d, attrs: { ...d.attrs, answer: t } }).run();
-              if (!hasBank) editor.chain().insertContentAt(editor.state.selection.$from.before(1), newWordBank()).run();
-            },
-            choice: (t) => {
-              const c = newChoice('dropdown', [t, '', '']);
-              editor.chain().focus().insertContent({ ...c, attrs: { ...c.attrs, correct: 0 } }).run();
-            },
-            stress: (t) => editor.chain().focus().insertContent({ ...newStress('box'), attrs: { ...newStress('box').attrs, syllables: [t] } }).run(),
+            gap: () => questionFromWords(editor, 'gap'),
+            drop: () => questionFromWords(editor, 'drop'),
+            choice: () => questionFromWords(editor, 'dropdown'),
+            stress: () => questionFromWords(editor, 'stress'),
             ipa: () => {
               let last: Accent | undefined;
               editor.state.doc.descendants((n) => {

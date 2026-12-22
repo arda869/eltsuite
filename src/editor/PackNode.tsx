@@ -1,3 +1,4 @@
+import { RowRemove } from './rowKeys';
 import { RichAttrField, RichListField, RichWordField } from './RichAttrField';
 import { keepRichWords, withRichWords } from './richWords';
 import type { JSONContent } from '@tiptap/react';
@@ -181,9 +182,9 @@ function Lines({ items, onChange, placeholder, numbered, min = 1, rich }: { item
     else onChange(next);
   };
   return (
-    <div className="pq-lines">
+    <div className="pq-lines" data-rows>
       {items.map((x, i) => (
-        <span key={i} className="pq-line">
+        <span key={i} className="pq-line" data-row>
           {numbered && <span className="pq-n">{numbered(i)}</span>}
           {rich ? (
             <RichWordField attrs={rich.attrs} list={rich.list} text={x} others={[...items.filter((_, k) => k !== i), ...also]} className="el-field-box pq-line-in" label={placeholder} placeholder={placeholder}
@@ -206,12 +207,10 @@ function Lines({ items, onChange, placeholder, numbered, min = 1, rich }: { item
               }
             }}
           />}
-          <button type="button" className="icon-btn" aria-label="Remove" disabled={items.length <= min} onClick={() => remove(i)}>
-            ×
-          </button>
+          <RowRemove name="line" disabled={items.length <= min} onRemove={() => remove(i)} />
         </span>
       ))}
-      <button type="button" className="btn link small" style={{ alignSelf: 'flex-start' }} onClick={() => onChange([...items, ''])}>
+      <button type="button" className="btn link small" data-row-add style={{ alignSelf: 'flex-start' }} onClick={() => onChange([...items, ''])}>
         + Add
       </button>
     </div>
@@ -252,15 +251,13 @@ function LabelPoints({ d, set, attrs, setR }: { d: Data; set: (p: Data) => void;
         <span className="hint">Add a picture, then click on it to place each label point.</span>
       )}
       {pts.length > 0 && (
-        <div className="pq-lines">
+        <div className="pq-lines" data-rows>
           {pts.map((p, i) => (
-            <span key={i} className="pq-line">
+            <span key={i} className="pq-line" data-row>
               <span className="pq-n">{i + 1}</span>
               <RichWordField attrs={attrs} list="label" text={p.label} others={[...pts.filter((_, k) => k !== i).map((q) => q.label), ...extras]} className="el-field-box pq-line-in" label={`Label for point ${i + 1}`} placeholder="Label for this point"
                 set={(words, richWords) => setR({ points: pts.map((q, k) => (k === i ? { ...q, label: words } : q)) }, richWords)} />
-              <button type="button" className="icon-btn" aria-label="Remove point" onClick={() => { const next = pts.filter((_, k) => k !== i); setR({ points: next }, keepRichWords(attrs, 'label', [...next.map((q) => q.label), ...extras])); }}>
-                ×
-              </button>
+              <RowRemove name="point" onRemove={() => { const next = pts.filter((_, k) => k !== i); setR({ points: next }, keepRichWords(attrs, 'label', [...next.map((q) => q.label), ...extras])); }} />
             </span>
           ))}
         </div>
@@ -312,14 +309,12 @@ function Editor({ kind, d, set, attrs, update }: { kind: PackKind; d: Data; set:
       const words = (i: number) => cats.filter((_, k) => k !== i).flatMap((c) => c.items ?? []);
       return (
         <>
-          <div className="pq-cats">
+          <div className="pq-cats" data-rows>
             {cats.map((c, i) => (
-              <div key={i} className="pq-cat">
+              <div key={i} className="pq-cat" data-row>
                 <span className="pq-cat-head">
                   <RichWordField attrs={attrs} list="cat" text={c.name} others={names(i)} className="el-field-box pq-cat-name" label="Column name" placeholder="Column name" set={(words, richWords) => put(i, { name: words }, richWords)} />
-                  <button type="button" className="icon-btn" aria-label="Remove column" disabled={cats.length <= 2} onClick={() => { const next = cats.filter((_, k) => k !== i); setR({ cats: next }, keepRichWords({ richWords: keepRichWords(attrs, 'cat', next.map((x) => x.name)) }, 'item', next.flatMap((x) => x.items ?? []))); }}>
-                    ×
-                  </button>
+                  <RowRemove name="column" disabled={cats.length <= 2} onRemove={() => { const next = cats.filter((_, k) => k !== i); setR({ cats: next }, keepRichWords({ richWords: keepRichWords(attrs, 'cat', next.map((x) => x.name)) }, 'item', next.flatMap((x) => x.items ?? []))); }} />
                 </span>
                 <RichListField attrs={attrs} list="item" parts={c.items ?? []} others={words(i)} className="el-field-box pq-cat-items" label="Words in this column" placeholder="apple, chair, idea" set={(v, richWords) => put(i, { items: v }, richWords)} />
               </div>
@@ -373,16 +368,16 @@ function Editor({ kind, d, set, attrs, update }: { kind: PackKind; d: Data; set:
       const ws: string[] = d.words ?? [];
       return (
         <>
-          <div className="pq-odd">
+          <div className="pq-odd" data-rows>
             {ws.map((w, i) => (
-              <span key={i} className={'pq-odd-word' + (d.odd === i ? ' on' : '')}>
+              <span key={i} data-row className={'pq-odd-word' + (d.odd === i ? ' on' : '')}>
                 <RichWordField attrs={attrs} list="word" text={w} others={ws.filter((_, k) => k !== i)} className="el-field-box pq-odd-in" label={`Word ${i + 1}`} placeholder={`Word ${i + 1}`} set={(words, richWords) => setR({ words: ws.map((x, k) => (k === i ? words : x)) }, richWords)} />
-                <button type="button" className="pq-odd-pick" title="This is the odd one out" aria-pressed={d.odd === i} onClick={() => set({ odd: i })}>
+                <button type="button" className="pq-odd-pick" tabIndex={-1} title="This is the odd one out" aria-pressed={d.odd === i} onClick={() => set({ odd: i })}>
                   {d.odd === i ? 'Odd one' : 'Mark'}
                 </button>
               </span>
             ))}
-            <button type="button" className="btn link small" onClick={() => set({ words: [...ws, ''] })}>
+            <button type="button" className="btn link small" data-row-add onClick={() => set({ words: [...ws, ''] })}>
               + Word
             </button>
           </div>
@@ -416,7 +411,7 @@ function Editor({ kind, d, set, attrs, update }: { kind: PackKind; d: Data; set:
           <span className="pq-lab">Texts or people</span>
           <div className="pq-opts">
             {opts.map((o, i) => (
-              <span key={i} className="pq-line">
+              <span key={i} className="pq-line" data-row>
                 <span className="pq-n">{o}</span>
                 <RichAttrField attrs={attrs} field={`names.${i}`} text={names[i] ?? ''} update={update} className="el-field-box pq-line-in" label={`Name for ${o} (optional)`} placeholder="Name (optional), for example: Anna"
                   set={(words, richWords) => setR({ names: opts.map((_, k) => (k === i ? words : names[k] ?? '')) }, richWords)} />
@@ -432,9 +427,9 @@ function Editor({ kind, d, set, attrs, update }: { kind: PackKind; d: Data; set:
             </span>
           </div>
           <span className="pq-lab">Statements</span>
-          <div className="pq-lines">
+          <div className="pq-lines" data-rows>
             {st.map((s, i) => (
-              <span key={i} className="pq-line">
+              <span key={i} className="pq-line" data-row>
                 <span className="pq-n">{i + 1}</span>
                 <RichWordField attrs={attrs} list="st" text={s.text} others={st.filter((_, k) => k !== i).map((x) => x.text)} className="el-field-box pq-line-in" label={`Statement ${i + 1}`} placeholder="Which person mentions moving abroad?"
                   set={(words, richWords) => setR({ statements: st.map((x, k) => (k === i ? { ...x, text: words } : x)) }, richWords)} />
@@ -445,12 +440,10 @@ function Editor({ kind, d, set, attrs, update }: { kind: PackKind; d: Data; set:
                     </option>
                   ))}
                 </NSelect>
-                <button type="button" className="icon-btn" aria-label="Remove" disabled={st.length <= 1} onClick={() => { const next = st.filter((_, k) => k !== i); setR({ statements: next }, keepRichWords(attrs, 'st', next.map((x) => x.text))); }}>
-                  ×
-                </button>
+                <RowRemove name="statement" disabled={st.length <= 1} onRemove={() => { const next = st.filter((_, k) => k !== i); setR({ statements: next }, keepRichWords(attrs, 'st', next.map((x) => x.text))); }} />
               </span>
             ))}
-            <button type="button" className="btn link small" style={{ alignSelf: 'flex-start' }} onClick={() => set({ statements: [...st, { text: '', answer: 0 }] })}>
+            <button type="button" className="btn link small" data-row-add style={{ alignSelf: 'flex-start' }} onClick={() => set({ statements: [...st, { text: '', answer: 0 }] })}>
               + Statement
             </button>
           </div>
@@ -530,9 +523,9 @@ function Editor({ kind, d, set, attrs, update }: { kind: PackKind; d: Data; set:
       const items: { say: string; options: string[] }[] = d.items ?? [];
       return (
         <>
-          <div className="pq-lines">
+          <div className="pq-lines" data-rows>
             {items.map((it, i) => (
-              <span key={i} className="pq-line pq-pair">
+              <span key={i} className="pq-line pq-pair" data-row>
                 <span className="pq-n">{i + 1}</span>
                 <PipeField value={it.options ?? []} placeholder="ship | sheep" onChange={(v) => set({ items: items.map((x, k) => (k === i ? { ...x, options: v, say: v.includes(x.say) ? x.say : v[0] ?? '' } : x)) })} />
                 <NSelect value={it.say} aria-label="The word learners hear" onChange={(e) => set({ items: items.map((x, k) => (k === i ? { ...x, say: e.target.value } : x)) })}>
@@ -543,12 +536,10 @@ function Editor({ kind, d, set, attrs, update }: { kind: PackKind; d: Data; set:
                 <button type="button" className="icon-btn" aria-label="Listen" onClick={() => speak(it.say, d.accent ?? 'RP')}>
                   ♪
                 </button>
-                <button type="button" className="icon-btn" aria-label="Remove" disabled={items.length <= 1} onClick={() => set({ items: items.filter((_, k) => k !== i) })}>
-                  ×
-                </button>
+                <RowRemove name="pair" disabled={items.length <= 1} onRemove={() => set({ items: items.filter((_, k) => k !== i) })} />
               </span>
             ))}
-            <button type="button" className="btn link small" style={{ alignSelf: 'flex-start' }} onClick={() => set({ items: [...items, { say: '', options: [] }] })}>
+            <button type="button" className="btn link small" data-row-add style={{ alignSelf: 'flex-start' }} onClick={() => set({ items: [...items, { say: '', options: [] }] })}>
               + Add a pair
             </button>
           </div>
@@ -586,15 +577,15 @@ function SnakeEditor({ d, set }: { d: Data; set: (p: Data) => void }) {
   }
   return (
     <>
-      <div className="pq-lines">
+      <div className="pq-lines" data-rows>
         {words.map((w, i) => (
-          <span key={i} className="pq-line pq-wordclue">
+          <span key={i} className="pq-line pq-wordclue" data-row>
             <input value={w.word} placeholder="word to find" aria-label="Word to find" onKeyDown={(e) => e.stopPropagation()} onChange={(e) => set({ words: words.map((x, k) => (k === i ? { ...x, word: e.target.value } : x)) })} />
             <input value={w.clue} placeholder="clue (optional)" aria-label="Clue" onKeyDown={(e) => e.stopPropagation()} onChange={(e) => set({ words: words.map((x, k) => (k === i ? { ...x, clue: e.target.value } : x)) })} />
-            <button type="button" className="icon-btn" aria-label="Remove" disabled={words.length <= 1} onClick={() => set({ words: words.filter((_, k) => k !== i) })}>×</button>
+            <RowRemove name="word" disabled={words.length <= 1} onRemove={() => set({ words: words.filter((_, k) => k !== i) })} />
           </span>
         ))}
-        <button type="button" className="btn link small" style={{ alignSelf: 'flex-start' }} onClick={() => set({ words: [...words, { word: '', clue: '' }] })}>+ Add a word</button>
+        <button type="button" className="btn link small" data-row-add style={{ alignSelf: 'flex-start' }} onClick={() => set({ words: [...words, { word: '', clue: '' }] })}>+ Add a word</button>
       </div>
       <label className="inline-field">
         Other words to hide them among (optional)
@@ -615,18 +606,16 @@ function WordGridEditor({ kind, d, set, classId }: { kind: 'crossword' | 'wordse
   const preview = kind === 'crossword' ? layoutCrossword(words) : null;
   return (
     <>
-      <div className="pq-lines">
+      <div className="pq-lines" data-rows>
         {words.map((w, i) => (
-          <span key={i} className="pq-line pq-wordclue">
+          <span key={i} className="pq-line pq-wordclue" data-row>
             <input value={w.word} placeholder="word" aria-label="Word" onKeyDown={(e) => e.stopPropagation()} onChange={(e) => set({ words: words.map((x, k) => (k === i ? { ...x, word: e.target.value } : x)) })} />
             <input value={w.clue} placeholder="clue (the meaning)" aria-label="Clue" onKeyDown={(e) => e.stopPropagation()} onChange={(e) => set({ words: words.map((x, k) => (k === i ? { ...x, clue: e.target.value } : x)) })} />
-            <button type="button" className="icon-btn" aria-label="Remove" disabled={words.length <= 1} onClick={() => set({ words: words.filter((_, k) => k !== i) })}>
-              ×
-            </button>
+            <RowRemove name="word" disabled={words.length <= 1} onRemove={() => set({ words: words.filter((_, k) => k !== i) })} />
           </span>
         ))}
         <span style={{ display: 'flex', gap: 10 }}>
-          <button type="button" className="btn link small" onClick={() => set({ words: [...words, { word: '', clue: '' }] })}>
+          <button type="button" className="btn link small" data-row-add onClick={() => set({ words: [...words, { word: '', clue: '' }] })}>
             + Add a word
           </button>
         </span>

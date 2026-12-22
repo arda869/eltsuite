@@ -1,0 +1,368 @@
+import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import type { JSONContent } from '@tiptap/core';
+import { Chevron } from './Chevron';
+import { Avatar } from './avatars';
+import { useClassAvatars } from '../lib/avatars';
+import { definedFields } from '../lib/definedFields';
+import { addGroupSet, autoGroups, familyOf, saveGroupSet, type Audience, type Dist, type GroupSet } from '../lib/groups';
+import { INTERACTIONS, INTERACTION_NAME, INTERACTION_WHAT, interactionOf, interactionRule, ownVersionsLine, type Interaction } from '../lib/interaction';
+import { questionIds, questionAcceptsTypedAnswer, questionSpellingOverride, withQuestionSpellingOverride } from '../lib/questions';
+import { groupVersions, isPairs, namesLine, nextRoomVersion, nextSameVersion, roomVersion, rolesOf, shuffleGroups, swapRole, typedQuestions, unusedVersions, versionLetters, versionName, versionWayOf, type PaneParts, type VersionWay } from '../lib/taskPane';
+import { setTaskFlags, type Task } from '../lib/tasks';
+import { tr } from '../lib/terms';
+import { tell } from '../lib/ask';
+import './task-pane.css';
+
+// The pane beside a lesson's task. No tabs: in a lesson taught live it is “Teach live” (Interaction, who
+// works together, the versions partners get, then Checking); in homework, practice and exams only Checking;
+// in the Paper view nothing, because the paper settings sit with the task there (lib/taskPane.ts decides).
+// Every choice is the same picker, like a sharing window: an icon, the choice, one line that says what
+// learners get, and one list to choose from.
+
+type Person = { id: string; name: string };
+
+const svg = (inner: ReactNode, size = 20) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{inner}</svg>
+);
+const ICON = {
+  own: svg(<><circle cx="12" cy="8" r="3.6" /><path d="M4.8 20c1-3.9 3.8-5.9 7.2-5.9s6.2 2 7.2 5.9" /></>),
+  groups: svg(<><circle cx="8" cy="9" r="3.2" /><circle cx="16" cy="9" r="3.2" /><path d="M2 19.5c.8-3.3 3.1-5 6-5 1.600 0 3 .5 4 1.500 1-1 2.400-1.500 4-1.500 2.900 0 5.200 1.700 6 5" /></>),
+  class: svg(<><rect x="3" y="3.5" width="18" height="9" rx="1.8" /><circle cx="6.5" cy="17.5" r="1.7" /><circle cx="12" cy="17.5" r="1.7" /><circle cx="17.5" cy="17.5" r="1.7" /><path d="M7.5 8h9" /></>),
+  different: svg(<><rect x="3.5" y="6.5" width="11" height="13" rx="2" /><path d="M9.5 6.5V5.5a2 2 0 0 1 2-2h7a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-4" /><path d="M7 15.500l2-5 2 5M7.700 14h2.600" /></>),
+  same: svg(<><rect x="5" y="4.5" width="14" height="15" rx="2" /><path d="M9.500 15.500l2.500-6.500 2.500 6.500M10.400 13.300h3.200" /></>),
+  random: svg(<><path d="M3 7h3.500c3.500 0 5.500 10 9 10H21" /><path d="M3 17h3.500c1.300 0 2.400-1.400 3.400-3.200M14 8.600c.5-.9 1-1.600 1.500-1.600H21" /><path d="M18.500 4.500 21 7l-2.500 2.500M18.500 14.500 21 17l-2.500 2.500" /></>),
+  show: svg(<path d="M5 12.5l4.500 4.500L19 7.500" />),
+  retry: svg(<><path d="M19 12a7 7 0 1 1-2.100-5" /><path d="M19 4v4h-4" /></>),
+  none: svg(<path d="M6 12h12" />),
+};
+const TICK = (
+  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12.5l4.500 4.500L19 7.500" /></svg>
+);
+
+export type Choice<T extends string> = { v: T; name: string; what: string; icon?: ReactNode; /** Why this one can't be chosen: shown in place of `what`, greyed out. */ off?: string };
+
+/**
+ * One picker for every choice in the pane. The button says the choice; the list (a listbox) has each
+ * choice with its icon and one line; the chosen one is ticked; one that makes no sense here is greyed
+ * out with its reason. Arrow keys, Home, End, Enter and Escape work, and focus goes back to the button.
+ * `fixed`: there is nothing to choose, so the name and this sentence, with no list.
+ * `small`: only the button, for a picker at the end of a heading (the class's groupings).
+ */
+export function ChoicePicker<T extends string>({ label, value, options, onChange, fixed, small, tile, disabled }: { label: string; value: T; options: Choice<T>[]; onChange: (v: T) => void; fixed?: string; small?: boolean; tile?: ReactNode; disabled?: boolean }) {
+  const [open, setOpen] = useState(false);
+  const cur = options.find((o) => o.v === value) ?? options[0];
+  const button = useRef<HTMLButtonElement>(null);
+  const list = useRef<HTMLDivElement>(null);
+  const uid = useId();
+  const close = (focus = true) => { setOpen(false); if (focus) button.current?.focus(); };
+  useEffect(() => {
+    if (!open) return;
+    const rows = Array.from(list.current?.querySelectorAll<HTMLElement>('[role="option"]:not([aria-disabled="true"])') ?? []);
+    (rows.find((r) => r.getAttribute('aria-selected') === 'true') ?? rows[0])?.focus({ preventScroll: true });
+    list.current?.scrollIntoView({ block: 'nearest' });
+    const away = (e: PointerEvent) => { if (!list.current?.contains(e.target as Node) && !button.current?.contains(e.target as Node)) setOpen(false); };
+    document.addEventListener('pointerdown', away);
+    return () => document.removeEventListener('pointerdown', away);
+  }, [open]);
+  const keys = (e: KeyboardEvent<HTMLDivElement>) => {
+    const rows = Array.from(e.currentTarget.querySelectorAll<HTMLElement>('[role="option"]:not([aria-disabled="true"])'));
+    const at = rows.indexOf(document.activeElement as HTMLElement);
+    const go = (to: number) => { e.preventDefault(); rows[(to + rows.length) % rows.length]?.focus(); };
+    if (e.key === 'ArrowDown') go(at + 1);
+    else if (e.key === 'ArrowUp') go(at - 1);
+    else if (e.key === 'Home') go(0);
+    else if (e.key === 'End') go(rows.length - 1);
+    else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); (document.activeElement as HTMLElement | null)?.click(); }
+    else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); }
+    else if (e.key === 'Tab') close(false);
+  };
+  const pick = (o: Choice<T>) => { if (o.off) return; close(); if (o.v !== value) onChange(o.v); };
+  const one = !!fixed || options.length < 2;
+  const trigger = one ? (
+    <span className={'tp-pick is-fixed' + (small ? ' is-small' : '')}>{cur?.name}</span>
+  ) : (
+    <button ref={button} type="button" className={'tp-pick' + (small ? ' is-small' : '') + (open ? ' is-open' : '')} aria-haspopup="listbox" aria-expanded={open} aria-controls={open ? uid : undefined} aria-label={`${label}: ${cur?.name ?? ''}`} disabled={disabled}
+      onClick={() => setOpen((v) => !v)}
+      onKeyDown={(e) => { if (!open && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) { e.preventDefault(); setOpen(true); } }}>
+      <span>{cur?.name}</span><Chevron open={open} size={14} className="tp-chev" />
+    </button>
+  );
+  const menu = open && (
+    <div ref={list} id={uid} className="tp-menu" role="listbox" aria-label={label} onKeyDown={keys}>
+      {options.map((o) => (
+        <div key={o.v} role="option" tabIndex={-1} aria-selected={o.v === value} aria-disabled={o.off ? true : undefined} className={'tp-opt' + (o.v === value ? ' is-on' : '') + (o.off ? ' is-off' : '')} onClick={() => pick(o)}>
+          {o.icon && <span className="tp-tile" aria-hidden="true">{o.icon}</span>}
+          <span className="tp-opt-text"><b>{o.name}</b><span>{o.off ?? o.what}</span></span>
+          {o.v === value && <span className="tp-tick">{TICK}</span>}
+        </div>
+      ))}
+    </div>
+  );
+  if (small) return <>{trigger}{menu}</>;
+  return (
+    <div className="tp-row">
+      <span className="tp-tile" aria-hidden="true">{tile ?? cur?.icon}</span>
+      <span className="tp-main">
+        {trigger}
+        <span className="tp-sub">{fixed ?? cur?.what}</span>
+      </span>
+      {menu}
+    </div>
+  );
+}
+
+const CHECKS: Choice<'reveal' | 'retry' | 'none'>[] = [
+  { v: 'reveal', name: 'Show answers', what: 'Learners see the correct answers after they check.', icon: ICON.show },
+  { v: 'retry', name: 'Try again', what: 'Learners see which answers are wrong, then try those again.', icon: ICON.retry },
+  { v: 'none', name: 'No checking', what: 'Answers are saved for you to see. Learners don’t check.', icon: ICON.none },
+];
+
+export type TaskPaneProps = {
+  parts: PaneParts;
+  /** A lesson that is taught live: the pane is “Teach live”. */
+  live: boolean;
+  /** A lesson file (My Files): no class, so no groups. */
+  file: boolean;
+  /** The grouping chosen in the Teach live bar, if any: a task with none of its own starts from it. */
+  liveGrouping?: string | null;
+  classId: string;
+  itemId: string;
+  task: Task;
+  tasks: Task[];
+  /** The open task as it is being edited, with its answers. */
+  content: JSONContent;
+  sets: GroupSet[];
+  roster: Person[];
+  onOpenGroups: (start?: string) => void;
+  classChecksSpelling: boolean;
+  /** Saves the task's content with a question's spelling setting changed. */
+  onContent: (content: JSONContent) => void;
+  exam?: ReactNode;
+  before?: ReactNode;
+};
+
+export function TaskPane({ parts, live, file, liveGrouping, classId, itemId, task, tasks, content, sets, roster, onOpenGroups, classChecksSpelling, onContent, exam, before }: TaskPaneProps) {
+  const fam = familyOf(tasks, task);
+  const main = fam[0] ?? task;
+  const d: Dist = main.dist ?? { mode: 'same', sameId: main.id };
+  const rule = interactionRule(content);
+  const way = interactionOf({ interaction: task.interaction ?? main.interaction, content });
+  const share = versionWayOf(d);
+  // Who works together: needed for pairs and groups, and for versions given to partners or pairs.
+  const inGroups = (parts.interaction && way === 'groups') || (parts.versions && (d.mode === 'role' || d.mode === 'room'));
+  const saved = sets.find((s) => s.id === main.grouping) ?? (d.mode === 'role' || d.mode === 'room' ? sets.find((s) => s.id === d.groupSetId) : undefined);
+  // The same order the server uses: the task's own grouping, then the one chosen in the Teach live bar.
+  const set = file ? undefined : saved ?? sets.find((s) => s.id === liveGrouping) ?? sets[0];
+  const all = (patch: Parameters<typeof setTaskFlags>[3]) => Promise.all(fam.map((f) => setTaskFlags(classId, itemId, f.id, patch)));
+  const failed = () => void tell('We couldn’t save that just now. Check your connection and try again.');
+  const setDist = (next: Dist) => setTaskFlags(classId, itemId, main.id, { dist: definedFields(next) }).catch(failed);
+
+  // One grouping a task: choosing it also moves who sees the task and its versions to the same groups.
+  const pickGrouping = (id: string) => {
+    const a: Audience | undefined = main.audience;
+    return Promise.all([
+      ...fam.filter((f) => f.id !== main.id).map((f) => setTaskFlags(classId, itemId, f.id, { grouping: id })),
+      setTaskFlags(classId, itemId, main.id, definedFields({
+        grouping: id,
+        audience: a && a.mode === 'groups' && a.groupSetId !== id ? definedFields({ ...a, groupSetId: id, groupIds: [] }) : undefined,
+        dist: (d.mode === 'room' || d.mode === 'role') && d.groupSetId !== id ? definedFields({ ...d, groupSetId: id, roomMap: {} }) : undefined,
+      })),
+    ]).catch(failed);
+  };
+  // What the pane shows is what is saved: a task done in groups with no grouping chosen yet takes the one
+  // chosen in the Teach live bar, or the class's first, so the rooms learners get are the pairs listed here.
+  const whoId = useId();
+  const kept = useRef('');
+  useEffect(() => {
+    if (!inGroups || !set) return;
+    const versionsFollow = (d.mode === 'role' || d.mode === 'room') && d.groupSetId !== set.id;
+    if (fam.every((f) => f.grouping === set.id) && !versionsFollow) return;
+    const mark = `${task.id}:${set.id}`;
+    if (kept.current === mark) return;
+    kept.current = mark;
+    void pickGrouping(set.id);
+  });
+
+  const letters = versionLetters(fam);
+  const lettered = fam.every((f) => /^[A-Z]$/.test(letters[f.id]) && versionName(f) === `Version ${letters[f.id]}`);
+  const pairs = isPairs(set) || !set;
+  const tint = (id: string) => 'tp-v v' + (Math.max(0, fam.findIndex((f) => f.id === id)) % 4);
+  const nameOf = (id: string) => roster.find((r) => r.id === id)?.name ?? '';
+  // Names keep their place in a row; the letters beside them are what changes.
+  const byName = (ids: string[]) => [...ids].sort((x, y) => nameOf(x).localeCompare(nameOf(y)));
+
+  // “The same version” is one for each pair when the task is done in pairs, else one for everyone.
+  const perPair = !file && (d.mode === 'room' || (parts.interaction && way === 'groups' && !!set));
+  const versionChoices: Choice<VersionWay>[] = [
+    { v: 'role', name: 'Different versions', what: lettered ? `Partners get ${namesLine(fam.map((f) => letters[f.id]))}, so they have to talk to finish.` : 'Partners get different versions, so they have to talk to finish.', icon: ICON.different },
+    { v: 'same', name: 'The same version', what: perPair ? (pairs ? 'Each pair works on one version.' : 'Each group works on one version.') : tr('Everyone works on one version.'), icon: ICON.same },
+    { v: 'choose', name: tr('Learners choose'), what: tr('Each learner picks a version when they open the task.'), icon: ICON.own },
+    { v: 'random', name: 'Mixed at random', what: tr('Each learner gets one version. The class is split evenly.'), icon: ICON.random },
+  ];
+  const pickShare = (to: VersionWay) => {
+    if (to === 'role') return setDist({ ...d, mode: 'role', groupSetId: set?.id ?? d.groupSetId, roleMap: rolesOf(d, fam) });
+    if (to === 'same') return setDist(parts.interaction && way === 'groups' && set ? { ...d, mode: 'room', groupSetId: set.id, roomMap: d.groupSetId === set.id ? d.roomMap ?? {} : {} } : { ...d, mode: 'same', sameId: d.sameId ?? main.id });
+    return setDist({ ...d, mode: to });
+  };
+  const unused = parts.versions ? unusedVersions(d, fam, set) : [];
+  const ownVersions = ownVersionsLine(content);
+  // Different versions in a group with more learners than versions: the letters come round again.
+  const repeats = parts.versions && d.mode === 'role' && !!set && set.groups.some((g) => g.members.length > rolesOf(d, fam).length);
+  const everyone = roomVersion(d, fam, { id: '', name: '', members: [] });
+
+  const setInteraction = (to: Interaction) => {
+    void all({ interaction: to }).catch(failed);
+  };
+
+  const typed = typedQuestions(content);
+  const changed = typed.filter((q) => questionSpellingOverride(content, q.id)).length;
+  // The task's own spelling, question by question: open once it has any, or when the teacher chooses it.
+  const [ownSpelling, setOwnSpelling] = useState<{ task: string; open: boolean } | null>(null);
+  const spellOwn = ownSpelling?.task === task.id ? ownSpelling.open : changed > 0;
+  const spelling = typed.length > 0 && (
+    <>
+      <ChoicePicker label="Spelling" tile={<span className="tp-tile-text">Aa</span>} value={spellOwn ? 'own' : 'class'} onChange={(v) => {
+        setOwnSpelling({ task: task.id, open: v === 'own' });
+        if (v === 'class' && changed) onContent(typed.reduce((c, q) => withQuestionSpellingOverride(c, q.id, false), content));
+      }} options={[
+        { v: 'class', name: classChecksSpelling ? 'Spelling is checked' : 'Spelling isn’t checked', what: 'The same as the rest of your class.' },
+        { v: 'own', name: 'Its own spelling', what: changed ? `${changed === typed.length ? (typed.length === 1 ? 'This task’s question' : 'All the questions here') : `${changed} of ${typed.length} questions here`} ${classChecksSpelling ? (changed === 1 && typed.length === 1 ? 'doesn’t' : 'don’t') : (changed === 1 && typed.length === 1 ? 'does' : 'do')} check spelling.` : 'Choose question by question.' },
+      ]} />
+      {spellOwn && (
+        <div className="tp-spell">
+          <span className="tp-note">{classChecksSpelling ? 'Your class checks spelling. Tick a question to turn spelling help off for its answer.' : 'Your class doesn’t check spelling. Tick a question to turn spelling help on for its answer.'}</span>
+          {questionIds(content).map((q, i) => questionAcceptsTypedAnswer(q.type) && (
+            <label className="question-spelling-toggle" key={q.id}>
+              <input type="checkbox" aria-label={`Override class spelling for question ${i + 1}`} checked={questionSpellingOverride(content, q.id)} onChange={(e) => onContent(withQuestionSpellingOverride(content, q.id, e.target.checked))} />
+              <span>Question {i + 1} <small>{q.type.replace('pq:', '')}</small></span>
+            </label>
+          ))}
+        </div>
+      )}
+    </>
+  );
+
+  return (
+    <div className="lesson-settings task-pane">
+      {before}
+      {live && <h2 className="tp-title"><i aria-hidden="true" />Teach live</h2>}
+      <div className="lesson-settings__panel">
+        {(parts.interaction || parts.versions) && (
+          <section className="lesson-setting" data-setting="who">
+            <h3>{parts.interaction ? 'Interaction' : 'Versions'}</h3>
+            {parts.interaction && (
+              <ChoicePicker label="Interaction" value={way} onChange={setInteraction}
+                fixed={rule.allowed.length === 1 ? rule.fixed ?? 'This task is always done this way.' : undefined}
+                options={INTERACTIONS.map((w) => ({ v: w, name: INTERACTION_NAME[w], what: tr(INTERACTION_WHAT[w]), icon: ICON[w], off: rule.allowed.includes(w) ? undefined : tr(rule.why?.[w] ?? 'This task can’t be done this way.') }))} />
+            )}
+            {/* Cue cards and Spot the difference hold their versions themselves, one for each partner. */}
+            {parts.interaction && !parts.versions && ownVersions && (
+              <ChoicePicker label="Versions" value="role" onChange={() => {}} fixed={tr(ownVersions)} options={versionChoices.filter((c) => c.v === 'role')} />
+            )}
+            {parts.versions && (file ? (
+              <ChoicePicker label="Versions" value="same" onChange={() => {}} fixed={tr('Everyone works on one version. In a class, partners can get different versions.')} options={versionChoices.filter((c) => c.v === 'same')} />
+            ) : (
+              <ChoicePicker label="Versions" value={share} onChange={(v) => void pickShare(v)} options={versionChoices} />
+            ))}
+            {parts.versions && share === 'same' && !(inGroups && set) && (
+              <div className="tp-everyone">
+                <span>{tr('Everyone gets')}</span>
+                <button type="button" className={tint(everyone)} aria-label={`${tr('Everyone gets')} ${versionName(fam.find((f) => f.id === everyone) ?? main)}. Change it`} title="Click to change" onClick={() => void setDist(nextSameVersion(d, fam))}>{letters[everyone]}</button>
+              </div>
+            )}
+            {inGroups && (
+              <div className="tp-who">
+                <div className="tp-who-head">
+                  <span id={whoId}>Who works together</span>
+                  {set && <ChoicePicker small label={tr('Who works together')} value={set.id} onChange={(id) => void pickGrouping(id)} options={sets.map((s) => ({ v: s.id, name: s.name, what: `${s.groups.length} ${isPairs(s) ? (s.groups.length === 1 ? 'pair' : 'pairs') : s.groups.length === 1 ? 'group' : 'groups'}`, icon: ICON.groups }))} />}
+                </div>
+                {file ? (
+                  <p className="tp-note">Groups are chosen when you add this lesson to a class.</p>
+                ) : !set ? (
+                  <>
+                    <p className="tp-note">{roster.length < 2 ? tr('No learners to pair yet. Share your class code and they’ll appear here as they join.') : tr('No pairs yet. Make them now, or learners are put in pairs when the task opens.')}</p>
+                    <div className="tp-acts">
+                      <button type="button" className="tp-btn" disabled={roster.length < 2} onClick={() => void addGroupSet(classId, { name: 'Pairs', groups: autoGroups(roster.map((r) => r.id), 2, 'Pair') }).then((ref) => pickGrouping(ref.id)).catch(failed)}>Make pairs</button>
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    <ul className="tp-groups" aria-labelledby={whoId}>
+                      {set.groups.filter((g) => g.members.length).map((g) => (
+                        <GroupRow key={g.id} members={byName(g.members)} nameOf={nameOf} chips={!parts.versions ? null : d.mode === 'role' ? (() => {
+                          const gets = groupVersions(d, fam, g);
+                          return byName(g.members).map((m) => (
+                            <button key={m} type="button" className={tint(gets[m])} aria-label={`${nameOf(m)}: ${versionName(fam.find((f) => f.id === gets[m]) ?? main)}. Change it`} title={`${nameOf(m).split(' ')[0]}: click to change`}
+                              onClick={() => { const next = swapRole(d, fam, g, m); if (next) void saveGroupSet(classId, set.id, { groups: set.groups.map((x) => (x.id === g.id ? { ...x, members: next } : x)) }).catch(failed); }}>{letters[gets[m]]}</button>
+                          ));
+                        })() : share === 'same' ? (() => {
+                          const v = roomVersion(d, fam, g);
+                          return <button type="button" className={tint(v)} aria-label={`${namesLine(g.members.map(nameOf))}: ${versionName(fam.find((f) => f.id === v) ?? main)}. Change it`} title="Click to change" onClick={() => void setDist(nextRoomVersion(d, fam, set, g.id))}>{letters[v]}</button>;
+                        })() : null} />
+                      ))}
+                    </ul>
+                    {(() => {
+                      const placed = new Set(set.groups.flatMap((g) => g.members));
+                      const left = roster.filter((r) => !placed.has(r.id));
+                      return left.length > 0 && <p className="tp-note">{namesLine(left.map((r) => r.name))} {left.length === 1 ? 'isn’t' : 'aren’t'} in a {pairs ? 'pair' : 'group'} yet.</p>;
+                    })()}
+                    {repeats && <p className="tp-note">{tr('Some groups have more learners than versions, so a version is used twice there.')}</p>}
+                    {unused.length > 0 && <p className="tp-note">{namesLine(unused.map((id) => versionName(fam.find((f) => f.id === id)!)))} {unused.length === 1 ? 'isn’t' : 'aren’t'} used{d.mode === 'role' ? `: no ${pairs ? 'pair' : 'group'} has enough ${tr('learners')} for ${unused.length === 1 ? 'it' : 'them'}.` : ' yet. Click a letter to change it.'}</p>}
+                    <div className="tp-acts">
+                      <button type="button" className="tp-btn" onClick={() => void saveGroupSet(classId, set.id, { groups: shuffleGroups(set.groups) }).catch(failed)}>Shuffle</button>
+                      <button type="button" className="tp-btn" onClick={() => onOpenGroups(set.id)}>{pairs ? 'Edit pairs' : 'Edit groups'}</button>
+                    </div>
+                    <p className="tp-note tp-foot">{pairs ? 'Pairs' : 'Groups'} belong to the class, so a change here shows in every task that uses them.</p>
+                  </>
+                )}
+              </div>
+            )}
+          </section>
+        )}
+        {parts.checking && (
+          <section className="lesson-setting" data-setting="check">
+            <h3>Checking</h3>
+            <ChoicePicker label="Checking" value={task.afterCheck ?? 'reveal'} onChange={(afterCheck) => void setTaskFlags(classId, itemId, task.id, { afterCheck }).catch(failed)} options={CHECKS.map((c) => ({ ...c, what: tr(c.what) }))} />
+            {task.afterCheck !== 'none' && (
+              <label className="tp-row tp-switch">
+                <span className="tp-tile" aria-hidden="true"><span className="tp-tile-text">4/5</span></span>
+                <span className="tp-main">
+                  <span className="tp-label">Show the score</span>
+                  <span className="tp-sub">{tr('Learners see how many they got right.')}</span>
+                </span>
+                <input type="checkbox" className="switch" checked={task.showScore !== false} onChange={() => void setTaskFlags(classId, itemId, task.id, { showScore: task.showScore === false }).catch(failed)} />
+              </label>
+            )}
+            {spelling}
+          </section>
+        )}
+        {!parts.checking && parts.spelling && (
+          <section className="lesson-setting" data-setting="spelling">
+            <h3>Spelling</h3>
+            {spelling}
+          </section>
+        )}
+        {parts.exam && exam && <section className="lesson-setting" data-setting="exam">{exam}</section>}
+      </div>
+    </div>
+  );
+}
+
+// A learner with no picture yet: their initials on one of six colours, always the same one for them.
+const FACE = ['#b5574a', '#2f7473', '#4d6aa3', '#a8502f', '#7a5a9a', '#52702f'];
+const hash = (id: string) => [...id].reduce((n, ch) => (n * 31 + ch.charCodeAt(0)) >>> 0, 7);
+const initials = (name: string) => (name.trim().split(/\s+/).map((w) => w[0]).slice(0, 2).join('') || '?').toUpperCase();
+
+// One group: its learners' pictures, their first names, and the versions they get.
+function GroupRow({ members, nameOf, chips }: { members: string[]; nameOf: (id: string) => string; chips?: ReactNode }) {
+  const { byLearner } = useClassAvatars();
+  return (
+    <li className="tp-group">
+      <span className="tp-faces" aria-hidden="true">
+        {members.slice(0, 4).map((m) => <span key={m} className="tp-face">{byLearner[m] ? <Avatar k={byLearner[m]} name={nameOf(m) || '?'} size={26} /> : <span className="tp-initials" style={{ background: FACE[hash(m) % FACE.length] }}>{initials(nameOf(m))}</span>}</span>)}
+      </span>
+      <span className="tp-names" title={members.map(nameOf).join(', ')}>{namesLine(members.map(nameOf))}</span>
+      {chips && <span className="tp-vs">{chips}</span>}
+    </li>
+  );
+}

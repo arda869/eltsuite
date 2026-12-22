@@ -1,6 +1,6 @@
 import {captureFieldSelection,editFieldClipboard} from '../lib/fieldClipboard';
 import { copyText } from '../lib/copyText';
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { keyLabel } from '../lib/keys';
 import { tell } from '../lib/ask';
 import { useMenuKeys } from './menuKeys';
@@ -11,7 +11,8 @@ import { placeAtPointer } from './placeMenu';
 // Right-click menus, the same everywhere: openMenu(event, items) from any onContextMenu.
 // <MenuHost/> is mounted once, next to the dialogs.
 
-export type MenuItem = { label: string; icon?: string; onClick: () => void; danger?: boolean; disabled?: boolean; hint?: string } | 'sep';
+// icon: a name in UiIcon; drawn: an icon of its own, in its place. checked: a setting that is on (or off) now.
+export type MenuItem = { label: string; icon?: string; drawn?: ReactNode; checked?: boolean; onClick: () => void; danger?: boolean; disabled?: boolean; hint?: string } | 'sep';
 type Open = { x: number; y: number; items: MenuItem[]; kbd?: boolean; anchorTop?: number; sheet?: boolean; onClose?: () => void } | null;
 // On phones a menu is an action sheet: it rises from the bottom, with big rows and Cancel.
 const phoneSheet = () => typeof window !== 'undefined' && window.matchMedia('(max-width: 640px)').matches;
@@ -67,7 +68,7 @@ export function MenuHost() {
       if (link) items.push(...(items.length ? (['sep'] as MenuItem[]) : []), { label: 'Open in a new tab', icon: 'open', onClick: () => window.open(link.href, '_blank', 'noopener') }, { label: 'Copy the link', icon: 'link', onClick: () => copy(link.href) });
       if (!items.length)
         items.push(
-          ...(document.querySelector('.sp-launch') ? [{ label: 'Search everything', icon: 'search', hint: keyLabel('Mod+K'), onClick: () => window.dispatchEvent(new CustomEvent('elt-open-search', { detail: '' })) } as MenuItem, 'sep' as MenuItem] : []),
+          ...(document.querySelector('.sp-launch, .sp-pill') ? [{ label: 'Search ELT Suite', icon: 'search', hint: keyLabel('Mod+K'), onClick: () => window.dispatchEvent(new CustomEvent('elt-open-search', { detail: '' })) } as MenuItem, 'sep' as MenuItem] : []),
           { label: 'Back', icon: 'back', disabled: window.history.length < 2, onClick: () => window.history.back() },
           { label: 'Reload', icon: 'sync', onClick: () => window.location.reload() },
           { label: 'Print this page', icon: 'print', hint: keyLabel('Mod+P'), onClick: () => window.print() },
@@ -130,7 +131,8 @@ export function MenuHost() {
           <button
             key={i}
             type="button"
-            role="menuitem"
+            role={it.checked === undefined ? 'menuitem' : 'menuitemradio'}
+            aria-checked={it.checked}
             className={'ctx-item' + (it.danger ? ' danger' : '')}
             disabled={it.disabled}
             onClick={() => {
@@ -138,7 +140,7 @@ export function MenuHost() {
               it.onClick();
             }}
           >
-            <span className="ctx-ic">{it.icon ? <UiIcon name={it.icon} size={15} /> : null}</span>
+            <span className="ctx-ic">{it.drawn ?? (it.icon ? <UiIcon name={it.icon} size={15} /> : null)}</span>
             <span className="ctx-l">{it.label}</span>
             {it.hint && <span className="ctx-hint">{it.hint}</span>}
           </button>

@@ -481,7 +481,7 @@ function CallSomeone({ me, dir, chats, calling, onCall, onJoin }: { me: Person; 
       </div>
       <label className="rm-search">
         <UiIcon name="search" size={16} />
-        <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search colleagues and learners" aria-label="Search people to call" />
+        <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Find someone to call" aria-label="Find someone to call" />
       </label>
       {label && <span className="rm-label">{label}</span>}
       {list.length > 0 ? (

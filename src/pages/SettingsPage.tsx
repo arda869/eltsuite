@@ -98,7 +98,7 @@ function SettingsNav({ group, setGroup, q, setSearch, me }: { group: string; set
       {me}
       <label className="set-search">
         <UiIcon name="search" size={15} />
-        <input value={q} onChange={(e) => setSearch(e.target.value)} placeholder="Search settings" aria-label="Search settings" onKeyDown={(e) => e.key === 'Escape' && setSearch('')} />
+        <input value={q} onChange={(e) => setSearch(e.target.value)} placeholder="Find a setting" aria-label="Find a setting" onKeyDown={(e) => e.key === 'Escape' && setSearch('')} />
         {q && (
           <button type="button" onClick={() => setSearch('')} aria-label="Clear the search">
             ×

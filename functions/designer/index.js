@@ -72,7 +72,7 @@ async function variant(db,uid,auth,d) {
 
 export const designerImage=onCall({region:'us-central1',secrets:[],timeoutSeconds:300,maxInstances:2,concurrency:4},async req=>{
  const uid=await authorizeTeacher(req),db=getFirestore(),d=req.data??{};
- if(!validId(d.fileId))throw new HttpsError('invalid-argument','Choose a Designer file.');
+ if(!validId(d.fileId))throw new HttpsError('invalid-argument','Choose a design.');
  const file=await db.doc(`sharedDocs/${d.fileId}`).get(),f=file.data();
  if(!f||f.deletedAt||f.purgeRequestedAt||(f.owner!==uid&&f.members?.[uid]?.role!=='edit'))throw new HttpsError('permission-denied','You need editing access to this file.');
  if(d.action==='connection') {

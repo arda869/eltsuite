@@ -100,6 +100,36 @@ try{
  assert.ok((await rooms(noTeams)).every(r=>r.config.settings.teamScoring===false&&r.state.people.every(p=>!p.teamId)));
  check('Teams are the task’s groups when the class plays one game; in pairs or groups there are no teams inside a group');
 
+ // A maze, a logic grid and a form: on their own in one room, or in the task's groups, each learner's work their own.
+ for(const kind of ['languageMaze','logicGrid','formFill']){
+  const own=await make(kind,{},node=>{node.attrs.id='own-'+kind;});await call(own,auth('a'),{op:'open'});made=await rooms(own);
+  assert.deepEqual(made.map(r=>[r.id,r.config.settings.way,r.state.people.length]),[['class','own',5]],kind);
+  const grouped=await make(kind,{interaction:'groups',grouping:'tables'},node=>{node.attrs.id='groups-'+kind;});await call(grouped,auth('a'),{op:'open'});made=await rooms(grouped);
+  assert.deepEqual(made.map(r=>[r.id,r.config.settings.way,r.state.people.map(p=>p.id)]),[['t1','groups',['a','b']],['t2','groups',['c','d']]],kind);
+  assert.deepEqual((await view(grouped,'a')).state.people.map(p=>p.name),['Amina','Ben'],kind);
+ }
+ check('A maze, a logic grid and a form start on their own in one room, and in the task’s groups when it says pairs or groups; a learner sees who is in their group');
+ let gridRoom;const grid=await make('logicGrid',{interaction:'groups',grouping:'tables'},node=>{node.attrs.id='grid-same';});await call(grid,auth('a'),{op:'open'});gridRoom=(await rooms(grid))[0];
+ await call(grid,auth('a'),{op:'command',roomId:'t1',expectedSeq:gridRoom.state.seq,command:{type:'logicMark',row:0,col:0}});gridRoom=(await rooms(grid))[0];
+ assert.deepEqual(gridRoom.state.logicMarks,{a:{'0:0':'x'}});assert.deepEqual((await view(grid,'a')).state.logicMarks,{a:{'0:0':'x'}});assert.deepEqual((await view(grid,'b')).state.logicMarks,{});
+ await assert.rejects(()=>call(grid,auth('c'),{op:'command',roomId:'t1',expectedSeq:gridRoom.state.seq,command:{type:'logicMark',row:0,col:1}}));
+ check('In a group with the same version each learner keeps a grid of their own: a partner’s marks never reach them, and another group cannot write there');
+ // Different versions: each version is a task only its learners have. Amina and Chen have A, Ben and Dara have B.
+ const mark=(node,word)=>{node.attrs.instruction=word+' version';};
+ const versionA=await make('logicGrid',{interaction:'groups',grouping:'tables',restricted:true,allowed:['la','lc']},node=>{node.attrs.id='grid-a';mark(node,'ALPHA');});
+ const versionB=await make('logicGrid',{interaction:'groups',grouping:'tables',restricted:true,allowed:['lb','ld']},node=>{node.attrs.id='grid-b';mark(node,'BRAVO');});
+ await call(versionA,auth('a'),{op:'open'});await call(versionB,auth('b'),{op:'open'});
+ await assert.rejects(()=>call(versionA,auth('b'),{op:'open'}),/not available/);await assert.rejects(()=>call(versionB,auth('a'),{op:'open'}),/not available/);
+ made=await rooms(versionA);assert.deepEqual(made.map(r=>[r.id,r.state.people.map(p=>p.id)]),[['t1',['a']],['t2',['c']]]);
+ assert.deepEqual((await rooms(versionB)).map(r=>[r.id,r.state.people.map(p=>p.id)]),[['t1',['b']],['t2',['d']]]);
+ const seen=async(d,uid)=>JSON.stringify((await view(d,uid))??null);
+ assert.match(await seen(versionA,'a'),/ALPHA/);assert.match(await seen(versionB,'b'),/BRAVO/);
+ for(const uid of ['b','d'])assert.equal(await seen(versionA,uid),'null');for(const uid of ['a','c'])assert.equal(await seen(versionB,uid),'null');
+ const every=[];for(const d of [versionA,versionB])for(const s of (await runOf(d).collection('views').get()).docs)every.push([d===versionA?'A':'B',s.id,JSON.stringify(s.data())]);
+ for(const [version,uid,text] of every){assert.ok(!text.includes(version==='A'?'BRAVO':'ALPHA'));assert.ok((version==='A'?['a','c']:['b','d']).includes(uid),uid+' was given version '+version);}
+ gridRoom=(await rooms(versionA))[0];await assert.rejects(()=>call(versionA,auth('b'),{op:'command',roomId:'t1',expectedSeq:gridRoom.state.seq,command:{type:'logicMark',row:0,col:0}}),/not available/);
+ check('With a different version each, a learner is given only their own version: no view of another version is written for them, and they cannot open or answer it');
+
  // Homework and practice keep the teacher's Start; nothing starts by itself there.
  await item.update({type:'homework'});const home=await make('survey');
  assert.deepEqual(await call(home,auth('a'),{op:'open'}),{started:false,auto:false});assert.deepEqual(await call(home,teacher,{op:'open'}),{started:false,auto:false});assert.equal((await runOf(home).get()).exists,false);

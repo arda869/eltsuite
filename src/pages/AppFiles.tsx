@@ -4,6 +4,7 @@ import { lazy, Suspense, useMemo, useRef, useState } from 'react';
 import type { Tpl } from '../design/templates';
 const StartRow = lazy(() => import('../design/StartRow').then((m) => ({ default: m.StartRow })));
 import { useAuth } from '../lib/auth';
+import { FileLink, useOpenFile } from '../lib/openFile';
 import { TopBar } from '../components/TopBar';
 import { MainNav } from './ColleaguesPage';
 import { Loader } from '../components/Loader';
@@ -24,18 +25,19 @@ import { useLibrary, type LibDoc } from './ArchiveLibrary';
 
 export type AppKey = 'collab' | 'reading' | 'pdf' | 'recordings' | 'design';
 type Tab = 'mine' | 'shared' | 'library' | 'starred';
-type Entry = { id: string; star: string; title: string; kind: FileKind; who: string; where?: string; at: number; open: () => void; doc?: SharedDoc };
+type Entry = { id: string; star: string; title: string; kind: FileKind; who: string; where?: string; at: number; to: string; doc?: SharedDoc };
 
 const APP: Record<AppKey, { name: string; kinds: DocKind[]; color: string; empty: string }> = {
   collab: { name: 'Collab', kinds: ['doc'], color: '#2f6f9f', empty: 'Documents you write together, live, with colleagues or learners.' },
   reading: { name: 'Reading Journal', kinds: ['pd'], color: '#6b5a8a', empty: 'The books and articles you read, with your notes and citations.' },
-  design: { name: 'Designer', kinds: ['design'], color: '#6d5bd0', empty: 'Posters, cards, labelled pictures and games you design will appear here. Make a design or start from a template above.' },
+  design: { name: 'Design', kinds: ['design'], color: '#6d5bd0', empty: 'Posters, cards, labelled pictures and games you design will appear here. Make a design or start from a template above.' },
   pdf: { name: 'PDF', kinds: ['pdf'], color: '#a6463a', empty: 'PDFs to write on, on your own or with others.' },
   recordings: { name: 'Recordings', kinds: [], color: '#a8473a', empty: 'Recordings you make or upload, with scripts, to use in any lesson.' },
 };
+// The box on the page only narrows the list; the one in the bar looks everywhere.
+const FILTER: Record<AppKey, string> = { collab: 'Filter these documents', reading: 'Filter these journals', design: 'Filter these designs', pdf: 'Filter these PDFs', recordings: 'Filter these recordings' };
 const ms = (d: SharedDoc) => d.updatedAt?.toMillis?.() ?? 0;
 const when = (t: number) => (t ? new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: new Date(t).getFullYear() === new Date().getFullYear() ? undefined : 'numeric' }) : '');
-const openDoc = (id: string) => window.open(`/doc/${id}`, '_blank');
 
 export function AppFiles({ app, embedded = false }: { app: AppKey; embedded?: boolean }) {
   const { user } = useAuth();
@@ -55,13 +57,14 @@ export function AppFiles({ app, embedded = false }: { app: AppKey; embedded?: bo
   const [recording, setRecording] = useState(false);
   const [characters, setCharacters] = useState(false);
   const [busy, setBusy] = useState('');
+  const open = useOpenFile();
   const pdfIn = useRef<HTMLInputElement>(null);
   const inLib = useMemo(() => new Set((drives ?? []).map((f) => f.id)), [drives]);
 
   const lists = useMemo(() => {
-    const ofDoc = (d: SharedDoc): Entry => ({ id: d.id, star: d.id, title: d.title, kind: d.kind as FileKind, who: d.owner === uid ? '' : d.ownerName, at: ms(d), open: () => openDoc(d.id), doc: d });
-    const ofRec = (r: ArchiveItem): Entry => ({ id: 'a:' + r.id, star: 'a:' + r.id, title: r.name, kind: 'audio', who: '', at: r.updatedAt ?? r.createdAt, open: () => (r.home && !r.link ? window.open(`/studio/sound/${r.id}`, '_blank') : void window.open('/my-files', '_self')) });
-    const ofClass = (d: LibDoc): Entry => ({ id: 'k:' + d.key, star: 'k:' + d.key, title: d.title, kind: d.kind, who: '', where: d.className, at: d.updated, open: () => void window.open(`/doc/k/${encodeURIComponent(d.key)}?kind=${d.kind}&t=${encodeURIComponent(d.title)}&c=${encodeURIComponent(d.classId)}&m=edit,suggest,comment`, '_blank') });
+    const ofDoc = (d: SharedDoc): Entry => ({ id: d.id, star: d.id, title: d.title, kind: d.kind as FileKind, who: d.owner === uid ? '' : d.ownerName, at: ms(d), to: `/doc/${d.id}`, doc: d });
+    const ofRec = (r: ArchiveItem): Entry => ({ id: 'a:' + r.id, star: 'a:' + r.id, title: r.name, kind: 'audio', who: '', at: r.updatedAt ?? r.createdAt, to: r.home && !r.link ? `/studio/sound/${r.id}` : `/my-files?show=files&q=${encodeURIComponent(r.name)}` });
+    const ofClass = (d: LibDoc): Entry => ({ id: 'k:' + d.key, star: 'k:' + d.key, title: d.title, kind: d.kind, who: '', where: d.className, at: d.updated, to: `/doc/k/${encodeURIComponent(d.key)}?kind=${d.kind}&t=${encodeURIComponent(d.title)}&c=${encodeURIComponent(d.classId)}&m=edit,suggest,comment` });
     const fit = (d: SharedDoc) => a.kinds.includes(d.kind) || (app==='design' && isImageFile(d));
     const own = app === 'recordings' ? (archive ?? []).filter((r) => r.kind === 'audio').map(ofRec) : [...(mine ?? []).filter((d) => fit(d) && !(d.folder && inLib.has(d.folder))).map(ofDoc), ...(app === 'collab' ? (lib?.docs ?? []).map(ofClass) : [])];
     const shared = (withMe ?? []).filter((d) => fit(d) && !(d.folder && inLib.has(d.folder))).map(ofDoc);
@@ -79,7 +82,7 @@ export function AppFiles({ app, embedded = false }: { app: AppKey; embedded?: bo
   const s = q.trim().toLowerCase();
   const shown = lists[tab].filter((e) => !s || `${e.title} ${e.who} ${e.where ?? ""}`.toLowerCase().includes(s));
   const tabs: [Tab, string][] = [
-    ['mine', 'Personal files'],
+    ['mine', 'My Files'],
     ['shared', 'Shared with me'],
     ...(org ? ([['library', libName(org)]] as [Tab, string][]) : []),
     ['starred', 'Starred'],
@@ -93,24 +96,21 @@ export function AppFiles({ app, embedded = false }: { app: AppKey; embedded?: bo
 
   const make = async (k: DocKind, designerType?: 'image') => {
     if (!uid) return;
-    const w = window.open('about:blank', '_blank');
     try {
       const id = await newSharedDoc({ uid, name: user?.displayName || 'Teacher' }, k, designerType ? 'Untitled '+designerType : '');
       if(designerType) await startDesigner(id,designerType);
-      if (w) w.location.href = `/doc/${id}`;
-    }catch{w?.close();void tell('Could not create the file. Please check your connection and try again.');}
+      open(`/doc/${id}`);
+    }catch{void tell('We couldn’t make the file just now. Check your connection and try again.');}
   };
-  // A new design from a template, opened in a new tab.
+  // A new design from a template.
   const makeFrom = async (t: Tpl) => {
     if (!uid) return;
-    const w = window.open('about:blank', '_blank');
     setBusy('Making your design…');
     try {
       const id = await newSharedDoc({ uid, name: user?.displayName || 'Teacher' }, 'design', t.group === 'teach' ? t.name : 'Untitled design');
       await startDesigner(id, 'image', t);
-      if (w) w.location.href = `/doc/${id}`;
+      open(`/doc/${id}`);
     } catch {
-      w?.close();
       void tell('We couldn’t make the design just now. Check your connection and try again.');
     } finally {
       setBusy('');
@@ -119,16 +119,14 @@ export function AppFiles({ app, embedded = false }: { app: AppKey; embedded?: bo
   const makePdf = async (f: File) => {
     if (!uid) return;
     if (f.size > MAX_PDF) return void tell('That PDF is over 30 MB. Make it smaller first, for example by saving it with smaller pictures.');
-    const w = window.open('about:blank', '_blank');
     setBusy('Uploading ' + f.name + '…');
     try {
       const bytes = new Uint8Array(await f.arrayBuffer());
       const pages = await pageSizes(await openPdf(bytes));
       const id = await newSharedDoc({ uid, name: user?.displayName || 'Teacher' }, 'pdf', f.name.replace(/\.pdf$/i, ''));
       await saveFilePdf(id, bytes, pages);
-      if (w) w.location.href = `/doc/${id}`;
+      open(`/doc/${id}`);
     } catch {
-      w?.close();
       void tell('We couldn’t open that file as a PDF.');
     } finally {
       setBusy('');
@@ -142,15 +140,15 @@ export function AppFiles({ app, embedded = false }: { app: AppKey; embedded?: bo
       : app === 'reading'
         ? [{ label: 'New Reading Journal', run: () => void make('pd') }]
         : app === 'design'
-          ? [{ label: 'Make a design', run: () => void make('design', 'image') }, { label: 'Characters', run: () => setCharacters(true) }]
+          ? [{ label: 'Characters', run: () => setCharacters(true) }, { label: 'New design', run: () => void make('design', 'image') }]
           : app === 'pdf'
-          ? [{ label: 'Upload a PDF', run: () => pdfIn.current?.click() }]
+          ? [{ label: 'New PDF', run: () => pdfIn.current?.click() }]
           : [
-              { label: 'Record', run: () => setRecording(true) },
+              { label: 'New recording', run: () => setRecording(true) },
             ];
 
   const menuFor = (e: Entry): MenuItem[] => [
-    { label: 'Open', icon: 'open', onClick: e.open },
+    { label: 'Open', icon: 'open', onClick: () => open(e.to) },
     { label: stars[e.star] ? 'Remove the star' : 'Star', icon: 'star', onClick: () => void setStar(uid, e.star, !stars[e.star]) },
     ...(e.doc && e.doc.owner === uid && !(e.doc.folder && inLib.has(e.doc.folder))
       ? ['sep' as const, { label: 'Delete', icon: 'trash', danger: true, onClick: () => void ask(`Delete “${e.title}” to the recycle bin? It can be restored for 30 days.`).then((ok) => void (ok && removeSharedDoc(e.doc!.id))) }]
@@ -161,7 +159,7 @@ export function AppFiles({ app, embedded = false }: { app: AppKey; embedded?: bo
   if (!appOn(app === 'reading' ? 'development' : app))
     return (
       <div className={embedded ? "af-embedded" : "shell af-shell"} style={{ ['--app' as string]: a.color }}>
-        {!embedded && <TopBar><MainNav on="" /></TopBar>}
+        {!embedded && <TopBar {...(app === 'reading' ? { title: a.name, path: [{ label: 'My Files', to: '/my-files' }] } : {})}><MainNav on="" /></TopBar>}
         <Content className="af" aria-label={a.name}>
           <div className="af-empty">
             <strong>{a.name} isn’t turned on for you yet</strong>
@@ -172,23 +170,21 @@ export function AppFiles({ app, embedded = false }: { app: AppKey; embedded?: bo
     );
   return (
     <div className={embedded ? "af-embedded" : "shell af-shell"} style={{ ['--app' as string]: a.color }}>
-      {!embedded && <TopBar><MainNav on="" /></TopBar>}
+      {!embedded && <TopBar {...(app === 'reading' ? { title: a.name, path: [{ label: 'My Files', to: '/my-files' }] } : {})}><MainNav on="" /></TopBar>}
       <Content className="af" aria-label={a.name}>
-        {app !== 'recordings' && <header className="af-head">
-          
+        <header className="af-head">
           <span className="af-title">
             {embedded ? <h2 className="page-title">Reading Journal</h2> : <h1 className="sr-only">{a.name}</h1>}
           </span>
           <span className="af-grow" />
           {news.map((n, i) => (
-            <button key={n.label} type="button" className={'btn ' + (i ? 'ghost' : 'primary')} onClick={n.run}>
-              {/^(New|Make|Upload|Record)/.test(n.label) ? '+ ' : ''}{n.label}
+            <button key={n.label} type="button" className={'btn ' + (i < news.length - 1 ? 'ghost' : 'primary')} onClick={n.run}>
+              {/^New/.test(n.label) ? '+ ' : ''}{n.label}
             </button>
           ))}
-        </header>}
+        </header>
         {app === 'design' && <Suspense fallback={<div className="dz-row dz-row-wait" />}><StartRow busy={!!busy} onPick={(t) => void makeFrom(t)} /></Suspense>}
-        {app === 'recordings' && <h1 className="sr-only">Recordings</h1>}
-        <div className={'af-bar' + (app === 'recordings' ? ' af-bar-recordings' : '')}>
+        <div className="af-bar">
           <span className="af-tabs" role="tablist" aria-label="Which files">
             {tabs.map(([k, label]) => (
               <button key={k} type="button" role="tab" aria-selected={tab === k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>
@@ -205,9 +201,8 @@ export function AppFiles({ app, embedded = false }: { app: AppKey; embedded?: bo
               <circle cx="11" cy="11" r="6.5" />
               <path d="M16 16l4.5 4.5" />
             </svg>
-            <input type="search" placeholder={`Search ${a.name}`} aria-label={`Search ${a.name}`} value={q} onChange={(e) => setQ(e.target.value)} />
+            <input type="search" placeholder={FILTER[app]} aria-label={FILTER[app]} value={q} onChange={(e) => setQ(e.target.value)} />
           </label>
-          {app === 'recordings' && <button type="button" className="btn primary af-record-action" onClick={() => setRecording(true)}>+ Record</button>}
         </div>
         {busy && <span className="hint" role="status">{busy}</span>}
         {loading ? (
@@ -216,7 +211,7 @@ export function AppFiles({ app, embedded = false }: { app: AppKey; embedded?: bo
           <ul className="af-list">
             {shown.map((e) => (
               <li key={e.id} className="af-row" onContextMenu={(ev) => openMenu(ev, menuFor(e))}>
-                <button type="button" className="af-open" onClick={e.open}>
+                <FileLink to={e.to} className="af-open">
                   <FileIcon kind={e.kind} size={30} label={false} />
                   <span className="af-t">
                     <b>{e.title}</b>
@@ -227,7 +222,7 @@ export function AppFiles({ app, embedded = false }: { app: AppKey; embedded?: bo
                     </span>
                   </span>
                   <span className="af-when">{when(e.at)}</span>
-                </button>
+                </FileLink>
                 <button type="button" className={'af-star' + (stars[e.star] ? ' on' : '')} aria-pressed={!!stars[e.star]} aria-label={stars[e.star] ? `Remove the star from ${e.title}` : `Star ${e.title}`} data-tip={stars[e.star] ? 'Starred' : 'Star'} onClick={() => void setStar(uid, e.star, !stars[e.star])}>
                   <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
                     <path d="M12 3.8l2.5 5.1 5.6.8-4 3.9.9 5.6-5-2.6-5 2.6.9-5.6-4-3.9 5.6-.8z" fill={stars[e.star] ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" />
@@ -241,7 +236,7 @@ export function AppFiles({ app, embedded = false }: { app: AppKey; embedded?: bo
             <span className="af-empty-ico">
               <FileIcon kind={app === 'recordings' ? 'audio' : (a.kinds[0] as FileKind)} size={44} label={false} />
             </span>
-            <strong>{s ? 'Nothing matches' : tab === 'starred' ? 'Nothing starred yet' : tab === 'shared' ? 'Nothing shared with you yet' : tab === 'library' ? 'Nothing in the library yet' : `No ${a.name} files yet`}</strong>
+            <strong>{s ? 'Nothing matches' : tab === 'starred' ? 'Nothing starred yet' : tab === 'shared' ? 'Nothing shared with you yet' : tab === 'library' ? 'Nothing in the library yet' : `No ${FILTER[app].replace('Filter these ', '')} yet`}</strong>
             <span className="hint">{s ? 'Try other words.' : tab === 'starred' ? 'Star a file to find it here quickly.' : tab === 'library' && app === 'recordings' ? 'Recordings aren’t kept in the library yet.' : a.empty}</span>
           </div>
         )}

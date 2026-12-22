@@ -989,11 +989,12 @@ var KIND_INTERACTION = {
   opinion: { allowed: ["groups", "class"], start: "class", why: { own: "An opinion line needs other opinions." } },
   spot: { allowed: ["groups"], start: "groups", fixed: "Each partner sees a different picture, so it\u2019s always done in pairs." },
   taboo: { allowed: ["groups", "class"], start: "groups", why: { own: "Taboo needs someone to guess." } },
-  speaking: { allowed: ["own", "groups", "class"], start: "groups" },
+  // The timer: a classroom tool, not a communicative activity. Alone in a task it is the class's timer.
+  speaking: { allowed: ["own", "groups", "class"], start: "class" },
   guessChart: { allowed: ["groups"], start: "groups", fixed: "Learners guess each other\u2019s chart, so it\u2019s always done in pairs or groups." },
-  languageMaze: { allowed: ["own"], start: "own", fixed: "Each learner finds their own way through the maze.", rooms: { own: "class" } },
-  logicGrid: { allowed: ["own"], start: "own", fixed: "Each learner works the puzzle out on their own grid.", rooms: { own: "class" } },
-  formFill: { allowed: ["own"], start: "own", fixed: "Each learner fills in their own form.", rooms: { own: "class" } },
+  languageMaze: { allowed: ["own", "groups"], start: "own", why: { class: "Each learner has their own maze, so there is no one copy for the class." }, rooms: { own: "class" } },
+  logicGrid: { allowed: ["own", "groups"], start: "own", why: { class: "Each learner has their own grid, so there is no one copy for the class." }, rooms: { own: "class" } },
+  formFill: { allowed: ["own", "groups"], start: "own", why: { class: "Each learner has their own form, so there is no one copy for the class." }, rooms: { own: "class" } },
   passWrite: { allowed: ["groups", "class"], start: "groups", why: { own: "The story has to be passed to someone." } },
   tiles: { allowed: ["own", "groups"], start: "groups", why: { class: "Tiles work best in small groups." } },
   snap: { allowed: ["groups"], start: "groups", fixed: "Snap is a race between partners, so it\u2019s always played in pairs or groups." },
@@ -1062,6 +1063,15 @@ function savedSettings(settings, saved) {
 
 // src/communicative/model.ts
 var ACTIVITY_KINDS = ["board", "bingo", "dominoes", "memory", "strips", "cue", "survey", "findSomeone", "ranking", "opinion", "spot", "taboo", "speaking", "guessChart", "languageMaze", "logicGrid", "formFill", "passWrite", "tiles", "snap", "counters", ...PAIR_KINDS];
+var RETIRED_KINDS = ["caseConference"];
+var RETIRED_NOTE = "This activity is no longer offered. It still works in this lesson.";
+var TOOL_KINDS = ["speaking"];
+var OFFERED_KINDS = ACTIVITY_KINDS.filter((k) => !RETIRED_KINDS.includes(k));
+var COMMUNICATIVE_KINDS = OFFERED_KINDS.filter((k) => !TOOL_KINDS.includes(k));
+var VERSIONED_KINDS = ["cue", "spot"];
+var MIN_VERSIONS = 2;
+var MIN_VERSIONS_NOTE = "This activity needs at least two versions.";
+var versionLetter = (n) => String.fromCharCode(65 + n % 26);
 var ACTIVITY_LABELS = {
   board: "Board game",
   bingo: "Bingo",
@@ -1102,7 +1112,7 @@ function validateActivity(c) {
   if (new Set(c.items.map((i) => i.id)).size !== c.items.length || c.items.some((i) => !i.id)) issue("items", "Give each item its own identifier.");
   c.items.forEach((i, n) => {
     const hasRichPicture = (nodes = []) => nodes.some((n2) => ["picture", "image"].includes(n2.type ?? "") && !!n2.attrs?.src || ["phonCard", "ipa"].includes(n2.type ?? "") && !!(n2.attrs?.sound || n2.attrs?.text) || hasRichPicture(n2.content));
-    if (c.kind !== "speaking" && c.kind !== "passWrite" && c.kind !== "snap" && c.kind !== "counters" && !i.title.trim() && !plainText(i.content) && !hasRichPicture(i.content) && !i.picture?.src) issue(`items.${n}`, `Add text or a picture to item ${n + 1}.`);
+    if (c.kind !== "speaking" && c.kind !== "passWrite" && c.kind !== "snap" && c.kind !== "counters" && !i.title.trim() && !plainText(i.content) && !hasRichPicture(i.content) && !i.picture?.src) issue(`items.${n}`, c.kind === "cue" ? `Card ${versionLetter(n)} is empty. Add text or a picture to it, so each partner has their own card.` : `Add text or a picture to item ${n + 1}.`);
     if (i.matchPicture?.src && !i.matchPicture.alt.trim()) issue(`items.${n}.matchPicture`, `Describe the matching picture in pair ${n + 1}.`);
     if (i.picture?.src && !i.picture.alt.trim()) issue(`items.${n}.picture`, `Describe the picture in item ${n + 1}.`);
   });
@@ -3238,13 +3248,21 @@ export {
   BOARD_SQUARES,
   BOARD_W,
   CHART_SHAPES,
+  COMMUNICATIVE_KINDS,
   DOMINO_PLAYS,
   FREE_BOARDS,
   KIND_INTERACTION,
+  MIN_VERSIONS,
+  MIN_VERSIONS_NOTE,
+  OFFERED_KINDS,
   PAIR_PERSONAL_COMMANDS,
   PAIR_REVEAL_LABEL,
   PAIR_STALE,
+  RETIRED_KINDS,
+  RETIRED_NOTE,
   ROLES,
+  TOOL_KINDS,
+  VERSIONED_KINDS,
   WAYS,
   WAY_NAME,
   WAY_NAME_LEARNER,
@@ -3332,6 +3350,7 @@ export {
   transition,
   unsealRoomState,
   validateActivity,
+  versionLetter,
   wayOf,
   wayOfSettings,
   withRoll

@@ -59,11 +59,12 @@
       "id": "learners",
       "title": "Help learners join",
       "keywords": "learner join code pin invite student login",
-      "summary": "Learners join with a class code and their own PIN. They don’t need an email address.",
+      "summary": "Add your learners’ names to the class first. Each one gets a PIN. They sign in with the class code, their name and their PIN. They don’t need an email address.",
       "steps": [
-        "Open Classes and choose the class.",
-        "Find the class code and the learner’s PIN in the class’s learner controls.",
-        "Give the learner their sign-in details privately. They can join at learn.eltsuite.com."
+        "Open Classes, choose the class and open its Learners tab.",
+        "Choose Add learners and write their names, one on each line. Each one gets a PIN. Only names on this list can sign in.",
+        "Give each learner the class code and their own PIN privately, or use Print PIN cards. They sign in at learn.eltsuite.com with the class code, their name as you typed it and their PIN.",
+        "If they can’t sign in, check that their name is on the list and spelt the same way."
       ],
       "href": "/classes",
       "action": "Open Classes",
@@ -1031,7 +1032,7 @@
       "steps": [
         "Open Classes and create a class. Choose the class kind, name and the available level or course settings.",
         "Open the class’s Class actions → Class settings to update its details, learning profile, theme colour or lesson style.",
-        "Check the class code and add learners in the Learners tab. Review audience and level before using AI creation."
+        "Add your learners’ names in the Learners tab. Each one gets a PIN to sign in with, together with the class code and their name. Review audience and level before using AI creation."
       ],
       "source": "src/pages/TeacherHome.tsx; src/pages/ClassPage.tsx; src/components/ClassSettingsDialog.tsx",
       "href": "/classes",
@@ -1906,10 +1907,10 @@
         "Why was an answer marked wrong?"
       ],
       "keywords": "control answer checking and retries can learners try wrong answers again? how do i stop learners seeing correct answers? why was an answer marked wrong?",
-      "summary": "Task settings include After checking and score options. Correct answers depend on the saved question key.",
+      "summary": "Checking, beside the task, sets what learners see after they check, and whether they see their score. Correct answers depend on the saved question key.",
       "steps": [
-        "Open task settings and find After checking.",
-        "Choose the reveal behaviour to show correct answers after checking, or retry behaviour to show right/wrong feedback and let learners try wrong ones again.",
+        "Open the task. Checking is in the pane on the right, once the task has a question with a correct answer. It is also in Teach, After checking.",
+        "Choose Show answers to show the correct answers after checking, Try again to show which answers are wrong so learners try those again, or No checking.",
         "Check the saved key and any accepted alternatives when a valid response is rejected. Preview correct and incorrect examples before teaching."
       ],
       "source": "src/pages/LessonEditor.tsx; src/editor/nodes.tsx",
@@ -2111,7 +2112,7 @@
       "keywords": "use groups and differentiated task versions how do i put learners into groups? can different learners get different tasks? how do i create a task version?",
       "summary": "Lesson controls include group management and task versions for differentiated work.",
       "steps": [
-        "Open the lesson’s More controls to find groups and the task settings for versions.",
+        "In the Teach menu, Groups and breakout rooms keeps the class’s groupings, and Make a version or Versions keeps a task’s versions. In a lesson you teach live, Interaction beside the task sets who works together and which version each partner gets.",
         "Prepare and review each task version before assigning it to the intended group or learners using the available assignment controls.",
         "Use learner preview and the teacher’s group view to check content. Group assignment in a lesson and membership of a video breakout room are separate controls."
       ],

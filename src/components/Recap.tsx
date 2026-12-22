@@ -191,7 +191,7 @@ export function RecapDialog({ c, item, items, onClose }: { c: ClassDoc; item: It
         {!drafts ? (
           <span className="hint">Putting the recaps together…</span>
         ) : !list.length ? (
-          <span className="hint">No learners in this class yet. Share your class code and they’ll appear here as they join.</span>
+          <span className="hint">No learners in this class yet. Add their names in the class, under Learners, and they’ll appear here.</span>
         ) : (
           <>
             <ul className="recap-people" role="tablist" aria-label="Learners">

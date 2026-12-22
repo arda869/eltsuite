@@ -21,6 +21,10 @@ function lastCode() {
   }
 }
 
+// The code, the name or the PIN was wrong. The learner sees one message for all of them, so nobody can
+// find out from this page which names or codes are real.
+const NO_MATCH = new Set(['functions/not-found', 'functions/invalid-argument', 'auth/invalid-credential', 'auth/invalid-login-credentials', 'auth/wrong-password', 'auth/user-not-found', 'auth/invalid-email', 'auth/user-disabled']);
+
 // The learners' home page (learn.eltsuite.com): join your class with its code and your PIN.
 export function LearnerJoin({ home = false }: { home?: boolean }) {
   const [code, setCode] = useState(lastCode());
@@ -29,10 +33,21 @@ export function LearnerJoin({ home = false }: { home?: boolean }) {
   const [usePassword, setUsePassword] = useState(false);
   const [password, setPassword] = useState('');
   const secret = usePassword ? password : pin.join('');
-  const ready = usePassword ? password.length >= 8 : pin.join('').length === 4;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const pinRefs = useRef<(HTMLInputElement | null)[]>([]);
+  const codeRef = useRef<HTMLInputElement>(null);
+  const nameRef = useRef<HTMLInputElement>(null);
+  const passwordRef = useRef<HTMLInputElement>(null);
+  // What is still missing, said beside each box once the learner has pressed the button.
+  const [tried, setTried] = useState(false);
+  const gaps = {
+    code: !code ? 'Type your class code.' : !/^[A-Z]{3}-\d{3}$/.test(code) ? 'A class code has 3 letters and 3 numbers, like ABC-123.' : '',
+    name: name.trim().length < 2 ? 'Type your name.' : '',
+    secret: usePassword ? (password.length < 8 ? 'Type your password. It has 8 letters or numbers, or more.' : '') : secret.length < 4 ? 'Type the 4 numbers of your PIN.' : '',
+  };
+  const missing = tried ? gaps : { code: '', name: '', secret: '' };
+  const wrong = (k: keyof typeof gaps, hint = '') => ({ 'aria-invalid': !!missing[k] || undefined, 'aria-describedby': [missing[k] && `lj-${k}`, hint].filter(Boolean).join(' ') || undefined });
 
   function setDigit(i: number, v: string) {
     const d = v.replace(/\D/g, '');
@@ -50,7 +65,14 @@ export function LearnerJoin({ home = false }: { home?: boolean }) {
 
   async function submit(e: FormEvent) {
     e.preventDefault();
-    if (!/^[A-Z]{3}-\d{3}$/.test(code) || name.trim().length < 2 || !ready) return;
+    if (busy) return;
+    setTried(true);
+    if (gaps.code || gaps.name || gaps.secret) {
+      setError('');
+      const box = gaps.code ? codeRef.current : gaps.name ? nameRef.current : usePassword ? passwordRef.current : pinRefs.current[pin.findIndex((d) => !d)];
+      box?.focus();
+      return;
+    }
     setBusy(true);
     setError('');
     try {
@@ -65,18 +87,17 @@ export function LearnerJoin({ home = false }: { home?: boolean }) {
       const c = (err as { code?: string }).code ?? '';
       setError(
         c === 'functions/resource-exhausted' || c === 'auth/too-many-requests'
-          ? 'Too many tries. Wait a minute, or ask your teacher for your PIN.'
+          ? 'Too many tries. Wait a few minutes, then try again. Your teacher can check your PIN.'
           : c === 'auth/network-request-failed' || c === 'functions/unavailable'
             ? 'No connection. Check your internet and try again.'
-            : c === 'functions/not-found'
-              ? 'We couldn’t match that class code and name. Check with your teacher.'
-            : usePassword
-              ? 'That password doesn’t match. Try again.'
-              : 'That PIN doesn’t match. Try again, or ask your teacher.',
+            : NO_MATCH.has(c)
+              ? `We couldn’t sign you in. Your teacher needs to add your name first. If they have, check your class code, your name and your ${usePassword ? 'password' : 'PIN'}.`
+              : 'We couldn’t sign you in just now. Try again.',
       );
       setPin(['', '', '', '']);
       setPassword('');
-      if (!usePassword) pinRefs.current[0]?.focus();
+      setTried(false);
+      (usePassword ? passwordRef.current : pinRefs.current[0])?.focus();
       setBusy(false);
     }
   }
@@ -86,7 +107,7 @@ export function LearnerJoin({ home = false }: { home?: boolean }) {
       <div className="intro lj-intro">
         <Wordmark big />
         {home && <span className="lj-kicker">For learners</span>}
-        <p>Enter the class code your teacher gave you, then follow the steps to join.</p>
+        <p>Type your class code, your name and your PIN. Your teacher gives you the code and the PIN.</p>
         {home && (
           <ul className="lj-points">
             <li>
@@ -107,64 +128,71 @@ export function LearnerJoin({ home = false }: { home?: boolean }) {
         <span className="eyebrow">No email needed</span>
       </div>
 
-      <form className="card" onSubmit={submit}>
+      <form className="card" onSubmit={submit} noValidate>
         <h1>Join your class</h1>
-        <label className="field">
-          Class code
-          <input
-            value={code}
-            onChange={(e) => setCode(normalise(e.target.value))}
-            placeholder="ABC-123"
-            autoComplete="off"
-            autoCapitalize="characters"
-            spellCheck={false}
-            style={{ letterSpacing: '0.08em' }}
-          />
-        </label>
-
-        {/^[A-Z]{3}-\d{3}$/.test(code) && (
+        <div className="lj-field">
           <label className="field">
-            Your full name
-            <input aria-label="Your full name" value={name} autoComplete="name" onChange={(e) => setName(e.target.value)} />
+            Class code
+            <input
+              ref={codeRef}
+              value={code}
+              onChange={(e) => setCode(normalise(e.target.value))}
+              placeholder="ABC-123"
+              autoComplete="off"
+              autoCapitalize="characters"
+              spellCheck={false}
+              style={{ letterSpacing: '0.08em' }}
+              {...wrong('code')}
+            />
           </label>
-        )}
+          {missing.code && <span id="lj-code" className="error">{missing.code}</span>}
+        </div>
 
-        {/^[A-Z]{3}-\d{3}$/.test(code) && name.trim().length >= 2 && usePassword && (
+        <div className="lj-field">
           <label className="field">
-            Your password
-            <input type="password" value={password} autoFocus autoComplete="current-password" onChange={(e) => setPassword(e.target.value)} />
+            Your name
+            <input ref={nameRef} value={name} autoComplete="name" onChange={(e) => setName(e.target.value)} {...wrong('name', 'lj-name-hint')} />
           </label>
-        )}
-        {/^[A-Z]{3}-\d{3}$/.test(code) && name.trim().length >= 2 && (
-          <button type="button" className="btn link small" style={{ alignSelf: 'flex-start' }} onClick={() => (setUsePassword((v) => !v), setError(''))}>
+          <span id="lj-name-hint" className="hint">Write it the same way as your teacher.</span>
+          {missing.name && <span id="lj-name" className="error">{missing.name}</span>}
+        </div>
+
+        <div className="lj-field">
+          {usePassword ? (
+            <label className="field">
+              Your password
+              <input ref={passwordRef} type="password" value={password} autoComplete="current-password" onChange={(e) => setPassword(e.target.value)} {...wrong('secret')} />
+            </label>
+          ) : (
+            <fieldset className="pin-field">
+              <legend>PIN</legend>
+              <div className="pin-boxes">
+                {pin.map((d, i) => (
+                  <input
+                    key={i}
+                    ref={(el) => (pinRefs.current[i] = el)}
+                    aria-label={`PIN digit ${i + 1}`}
+                    inputMode="numeric"
+                    autoComplete="one-time-code"
+                    value={d}
+                    onChange={(e) => setDigit(i, e.target.value)}
+                    onKeyDown={(e) => e.key === 'Backspace' && !d && i > 0 && pinRefs.current[i - 1]?.focus()}
+                    maxLength={4}
+                    {...wrong('secret')}
+                  />
+                ))}
+              </div>
+            </fieldset>
+          )}
+          {missing.secret && <span id="lj-secret" className="error">{missing.secret}</span>}
+          <button type="button" className="btn link small lj-swap" onClick={() => (setUsePassword((v) => !v), setError(''))}>
             {usePassword ? 'Use my PIN instead' : 'I use a password'}
           </button>
-        )}
-        {/^[A-Z]{3}-\d{3}$/.test(code) && name.trim().length >= 2 && !usePassword && (
-          <fieldset className="pin-field">
-            <legend>PIN</legend>
-            <div className="pin-boxes">
-              {pin.map((d, i) => (
-                <input
-                  key={i}
-                  ref={(el) => (pinRefs.current[i] = el)}
-                  aria-label={`PIN digit ${i + 1}`}
-                  inputMode="numeric"
-                  autoComplete="one-time-code"
-                  value={d}
-                  onChange={(e) => setDigit(i, e.target.value)}
-                  onKeyDown={(e) => e.key === 'Backspace' && !d && i > 0 && pinRefs.current[i - 1]?.focus()}
-                  maxLength={4}
-                />
-              ))}
-            </div>
-          </fieldset>
-        )}
+        </div>
 
         {error && <span className="error" role="alert">{error}</span>}
 
-        {!busy && (!/^[A-Z]{3}-\d{3}$/.test(code) || name.trim().length < 2 || !ready) && <span className="hint">Enter your class code, full name and {usePassword ? 'password' : 'four-digit PIN'} to join.</span>}
-        <button className="btn primary tall block" disabled={busy || !/^[A-Z]{3}-\d{3}$/.test(code) || name.trim().length < 2 || !ready}>
+        <button className="btn primary tall block" aria-disabled={busy || undefined}>
           {busy ? 'Joining…' : 'Join class'}
         </button>
         <div className="row-between small">

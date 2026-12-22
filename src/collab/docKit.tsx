@@ -44,7 +44,7 @@ import { DictCut } from '../editor/DictCut';
 import { TTNode } from '../training/Training';
 import { LessonLink } from '../editor/LessonLink';
 import { COMMANDS, cellAttrs, type Cmd } from '../editor/TaskEditor';
-import { leaveSelectedNode } from '../editor/insertAfter';
+import { runAdd } from '../editor/fromWords';
 import { Choice, Gap, Mcq } from '../editor/nodes';
 import { DropGap, Match, Order, WordBank, Writing } from '../editor/blocks';
 import { PackNode } from '../editor/PackNode';
@@ -202,7 +202,7 @@ const DOC_ALL: (Cmd | null)[] = [
   from('info', 'Basic', { label: 'Callout', hint: 'A coloured box for a rule, a tip or useful language' }),
   from('textbox', 'Basic'),
   from('reveal', 'Basic', { label: 'Toggle', hint: 'Hidden until someone opens it' }),
-  { key: 'image', label: 'Picture', hint: 'Upload, paste or choose from Personal files', group: 'Media', run: (e) => pickPictures(e) },
+  { key: 'image', label: 'Picture', hint: 'Upload, paste or choose from My Files', group: 'Media', run: (e) => pickPictures(e) },
   from('inline-video', 'Media'),
   from('linkcard', 'Media', { label: 'Video or web page', hint: 'A YouTube video, a sound file or a web page' }),
   { key: 'cite', label: 'Citation', hint: 'Cite a source from your Reading Journal', group: 'Writing', run: () => void window.dispatchEvent(new CustomEvent('ll:cite')) },
@@ -241,8 +241,8 @@ const DOC_ALL: (Cmd | null)[] = [
   from('tt-loop', 'Training'),
   from('tt-org', 'Training'),
 ];
-// Adding while a whole part is selected puts the new part after it, never in its place.
-return cachedCommands=DOC_ALL.filter((c): c is Cmd => !!c).map(c=>({...c,run:(e:Editor)=>{leaveSelectedNode(e);c.run(e);}}));
+// Adding while words or a whole part are selected uses the words, or puts the new part after them (fromWords.ts).
+return cachedCommands=DOC_ALL.filter((c): c is Cmd => !!c).map(c=>({...c,run:(e:Editor)=>runAdd(e,c.key,c.run)}));
 }
 
 export const DOC_GROUPS: { k: Cmd['group']; label: string }[] = [
