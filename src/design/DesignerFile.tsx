@@ -11,7 +11,7 @@ import type { Tpl } from './templates';
 import { isImageFile } from './files';
 export { isImageFile } from './files';
 
-// Designer files are pictures and pages. Storyboards were removed from ELT Suite; one that has
+// Design files are pictures and pages. Storyboards were removed from ELT Suite; one that has
 // not been cleaned up yet says so instead of opening.
 export async function startDesigner(id: string, _type: 'image' = 'image', tpl?: Tpl) {
   void _type;
@@ -80,5 +80,5 @@ export function DesignerFile({ d, canEdit, canComment = canEdit, toolSlot }: { d
   if (pages === null || busy) return <div className="dp-msg" role="status">One moment…</div>;
   if (pages.length) return <DesignFile d={d} canEdit={canEdit} canComment={canComment} toolSlot={toolSlot} />;
   if (!canEdit && isImageFile(d)) return original ? <img src={original} alt={d.title} style={{ maxWidth: '100%', maxHeight: '85vh', objectFit: 'contain' }} /> : <div className="dp-msg">One moment…</div>;
-  return <div className="dp-msg">This Designer file is empty.</div>;
+  return <div className="dp-msg">This design is empty.</div>;
 }

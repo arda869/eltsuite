@@ -23,7 +23,7 @@ const PARTS: Part[] = [
     { id: 'home', app: 'home', name: 'Home', lines: ['Your day at a glance, and the work you last opened.'] },
   ] },
   { id: 'make', menu: 'Make materials', heading: 'Make materials that fit your lesson.', shots: [SHOTS.r3, SHOTS.t5, SHOTS.t2], entries: [
-    { id: 'designer', app: 'design', name: 'Designer', lines: ['Make posters, flashcards, labelled pictures and classroom games.', 'Free pictures from Wikimedia Commons come with their credit line.'] },
+    { id: 'designer', app: 'design', name: 'Design', lines: ['Make posters, flashcards, labelled pictures and classroom games.', 'Free pictures from Wikimedia Commons come with their credit line.'] },
     { id: 'recordings', app: 'recordings', name: 'Recordings', lines: ['Record and edit the listening for your lesson, with its script.', 'Each speaker can have their own track and voice.'] },
     { id: 'video-editor', app: 'video', name: 'Video editor', lines: ['Edit classroom clips and add captions.'] },
     { id: 'pdf', app: 'pdf', name: 'PDF', lines: ['Write on PDFs, alone or with colleagues.', 'Scanned pages become searchable, on your own computer.'] },

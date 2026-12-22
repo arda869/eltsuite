@@ -176,7 +176,7 @@ export function MessagesPage() {
                 </button>
               </span>
             </div>
-            <input aria-label="Search conversations and people" className="ma-search" type="search" value={q} placeholder="Search conversations and people" onChange={(e) => { setQ(e.target.value); setPersonError(''); }} />
+            <input aria-label="Find a chat or a person" className="ma-search" type="search" value={q} placeholder="Find a chat or a person" onChange={(e) => { setQ(e.target.value); setPersonError(''); }} />
             <div className="msg-list" role={shown.length||contactResults.length||teacher ? 'listbox' : undefined} aria-label="Conversations and people">
               {teacher&&(!q||/companion|teacher|coach/i.test(q))&&<button type="button" role="option" aria-selected={coachOpen} className={'msg-row'+(coachOpen?' on':'')} onClick={()=>pick('teaching-coach')}><span className="msg-av"><AiMark/></span><span className="msg-row-t"><span className="msg-row-top"><b>Teacher’s Companion</b><span className="hint">Pinned</span></span><span className="msg-row-last">Reflect, plan and talk through your teaching.</span></span></button>}
               {shown.length === 0 && contactResults.length === 0 && <span className="hint msg-none" role={chats === null || dir?.loading ? 'status' : undefined}>{chats === null ? 'Loading conversations…' : dir?.loading && q.trim() ? 'Finding people…' : q.trim() ? 'No conversations or people match.' : teacher ? 'No messages yet. Write to a learner, a group or a colleague.' : dir?.mode === 'free' || !dir?.mode ? 'No messages yet. Write to a classmate or your teacher.' : 'No messages yet. Write to your teacher.'}</span>}
@@ -217,7 +217,7 @@ export function MessagesPage() {
                 <UiIcon name="discuss" size={30} />
                 <strong>Choose a chat, or start a new one</strong>
                 <span className="hint">{teacher ? 'Write to one learner, a group from a class, or colleagues. Send task elements learners answer right in the chat, and materials colleagues copy into their own classes.' : dir?.mode === 'free' || !dir?.mode ? 'Write to a classmate, a group, or your teacher.' : 'Write to your teacher.'}</span>
-                <button type="button" className="btn primary" onClick={() => setCreating('chat')}>
+                <button type="button" className="btn" onClick={() => setCreating('chat')}>
                   New message
                 </button>
               </div>

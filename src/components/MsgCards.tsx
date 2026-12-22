@@ -1,4 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useLocation } from 'react-router-dom';
+import { FileLink } from '../lib/openFile';
+import { useEffect, useState, type ReactNode } from 'react';
 import { callOn, openCall, type ChatCall } from '../lib/calls';
 import { chatTitle, type Chat, type Msg, type Person } from '../lib/chat';
 import { KIND_LABEL, useSharedDoc, type DocKind } from '../lib/sharedDocs';
@@ -65,6 +67,12 @@ export function fileOf(m: Msg): string | null {
   const x = /\/doc\/([A-Za-z0-9_-]{8,})(?![\w/])/.exec(m.text ?? '');
   return x ? x[1] : null;
 }
+// In Messages a file opens in this tab, like everywhere. A chat beside something else (a recording being made
+// together) opens it in a new one, so nothing there stops.
+function FileAway({ to, className, children }: { to: string; className: string; children: ReactNode }) {
+  const { pathname } = useLocation();
+  return pathname.startsWith('/messages') ? <FileLink to={to} className={className}>{children}</FileLink> : <a className={className} href={to} target="_blank" rel="noopener">{children}</a>;
+}
 export function FileCard({ id, hint }: { id: string; hint?: Msg['file'] }) {
   const d = useSharedDoc(id);
   const kind = (d?.kind ?? hint?.kind ?? 'doc') as DocKind;
@@ -80,7 +88,7 @@ export function FileCard({ id, hint }: { id: string; hint?: Msg['file'] }) {
   const what = kind === 'file' && d?.file ? `${fileKindName(d.file.name)} · ${sizeText(d.file.bytes)}` : KIND_LABEL[kind] ?? 'File';
   const sub = kind === 'file' && d?.file ? extOf(d.file.name) : undefined;
   return (
-    <a className={'msg-file k-' + kind} href={`/doc/${id}`} target="_blank" rel="noopener">
+    <FileAway className={'msg-file k-' + kind} to={`/doc/${id}`}>
       <span className="msg-file-prev" aria-hidden="true">
         {kind === 'pdf' && page ? <PdfThumb src={'file:' + id} n={0} size={page} /> : <FileIcon kind={kind as FileKind} size={54} sub={sub} />}
       </span>
@@ -94,6 +102,6 @@ export function FileCard({ id, hint }: { id: string; hint?: Msg['file'] }) {
       <span className="msg-file-open">
         Open <UiIcon name="next" size={13} />
       </span>
-    </a>
+    </FileAway>
   );
 }

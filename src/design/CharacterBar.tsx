@@ -102,10 +102,10 @@ export function CharacterBar({ cx, e }: { cx: Ctx; e: El }) {
   const costNote = useMemo(() => {
     if (have || same) return '';
     if (quoteError) return 'We couldn’t check your remaining images. Please reopen this character to try again.';
-    if (!quote) return 'This view isn’t drawn yet. Making it uses one of your Designer images.';
-    if (quote.limit === null) return 'This view isn’t drawn yet. Making it uses one Designer image (no daily limit on your account).';
-    if (quote.left === 0) return 'This view isn’t drawn yet, and you’ve used all your Designer images for today.';
-    return `This view isn’t drawn yet. Making it uses 1 of your Designer images (${quote.left} of ${quote.limit} left today).`;
+    if (!quote) return 'This view isn’t drawn yet. Making it uses one of your Design images.';
+    if (quote.limit === null) return 'This view isn’t drawn yet. Making it uses one Design image (no daily limit on your account).';
+    if (quote.left === 0) return 'This view isn’t drawn yet, and you’ve used all your Design images for today.';
+    return `This view isn’t drawn yet. Making it uses 1 of your Design images (${quote.left} of ${quote.limit} left today).`;
   }, [have, same, quote, quoteError]);
 
   if (asset === null) return <span className="dz-float-t">This character is no longer in your library. The picture stays as it is.</span>;

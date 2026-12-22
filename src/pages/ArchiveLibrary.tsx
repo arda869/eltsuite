@@ -1,3 +1,4 @@
+import { FileLink, useOpenFile } from '../lib/openFile';
 import { copyText } from '../lib/copyText';
 import { NSelect } from '../components/Select';
 import { ask, tell } from '../lib/ask';
@@ -232,7 +233,6 @@ export function ArchiveTasks({ uid }: { uid: string }) {
 }
 
 // Documents, slides, flashcards and reading in the teacher's own files, and shared folders.
-// Each file opens in its own tab.
 function DocCard({ d, shared, folders }: { d: SharedDoc; shared: boolean; folders?: SharedFolder[] }) {
   const menu: MenuItem[] = [
     { label: 'Open in a new tab', icon: 'open', onClick: () => void window.open(`/doc/${d.id}`, '_blank', 'noopener') },
@@ -243,7 +243,7 @@ function DocCard({ d, shared, folders }: { d: SharedDoc; shared: boolean; folder
     ...(!shared ? ['sep' as MenuItem, { label: 'Delete', icon: 'trash', danger: true, onClick: () => void removeSharedDoc(d.id).then(() => showUndo(`Deleted “${d.title}”.`, () => restoreSharedDoc(d)), () => tell('We couldn’t delete that just now. Check your connection and try again.')) } as MenuItem] : []),
   ];
   return (
-    <a href={`/doc/${d.id}`} target="_blank" rel="noopener" className={'al-doc fd-doc k-' + d.kind} onContextMenu={(e) => menu.length && openMenu(e, menu)}>
+    <FileLink to={`/doc/${d.id}`} label={shared ? 'Shared with me' : 'Shared folders'} className={'al-doc fd-doc k-' + d.kind} onContextMenu={(e) => menu.length && openMenu(e, menu)}>
       <span className={'al-doc-art k-' + d.kind}>
         {d.kind === 'flash' || d.kind === 'pd' || d.kind === 'lesson' ? (
           <DocIcon kind={d.kind} sub={d.kind === 'lesson' ? modeOfItem(d) ?? undefined : undefined} />
@@ -265,7 +265,7 @@ function DocCard({ d, shared, folders }: { d: SharedDoc; shared: boolean; folder
           {d.classes && Object.keys(d.classes).length > 0 && ` · ${Object.values(d.classes).map((c) => c.name).join(', ')}`}
         </span>
       </span>
-    </a>
+    </FileLink>
   );
 }
 
@@ -280,12 +280,6 @@ function NewButtons({ make }: { make: (k: DocKind) => void }) {
     </span>
   );
 }
-const openNew = async (p: Promise<string>) => {
-  const w = window.open('about:blank', '_blank');
-  const id = await p;
-  if (w) w.location.href = `/doc/${id}`;
-  else window.location.href = `/doc/${id}`;
-};
 
 function FolderView({ f, uid, onBack, folders }: { f: SharedFolder; uid: string; onBack: () => void; folders: SharedFolder[] }) {
   const { user } = useAuth();
@@ -293,6 +287,7 @@ function FolderView({ f, uid, onBack, folders }: { f: SharedFolder; uid: string;
   const docs = useFolderDocs(f, uid);
   const [sharing, setSharing] = useState(false);
   const [name, setName] = useState(f.name);
+  const open = useOpenFile(f.name);
   const own = f.owner === uid;
   const canAdd = own || f.members?.[uid]?.role === 'edit';
   const others = Object.keys(f.members ?? {}).length;
@@ -316,7 +311,7 @@ function FolderView({ f, uid, onBack, folders }: { f: SharedFolder; uid: string;
         {own ? (others ? `Shared with ${others} ${others === 1 ? 'person' : 'people'}. ` : 'Only you so far. ') : `${f.ownerName}’s folder. `}
         Everything in it is shared with everyone in it{own ? ', and uses your space' : `, and uses ${f.ownerName.split(' ')[0]}’s space`}.
       </span>
-      {canAdd && <NewButtons make={(k) => void openNew(newDocInFolder(f, { uid, name: user?.displayName || 'Teacher' }, k))} />}
+      {canAdd && <NewButtons make={(k) => void newDocInFolder(f, { uid, name: user?.displayName || 'Teacher' }, k).then((id) => open(`/doc/${id}`), () => tell('We couldn’t make the file just now. Check your connection and try again.'))} />}
       {docs && docs.length > 0 ? <div className="al-grid">{docs.map((d) => <DocCard key={d.id} d={d} shared={d.owner !== uid} folders={folders} />)}</div> : <span className="hint fd-none">{docs ? 'Nothing in this folder yet.' : ''}</span>}
       {own && (
         <button type="button" className="btn link small set-danger fd-del" onClick={() => { const inside = docs ?? []; void Promise.all(inside.map((d) => moveToFolder(d, null))).then(() => removeFolder(f)).then(() => (onBack(), showUndo(`Deleted the folder “${f.name}”. The files in it stay in your documents.`, () => restoreFolder(f, inside))), () => tell('We couldn’t delete that folder just now. Check your connection and try again.')); }}>
@@ -420,7 +415,7 @@ export function ArchiveDocs({ uid }: { uid: string }) {
     <>
 
       <div className="ma-bar-row">
-        <input aria-label="Search names, classes and lessons" className="ma-search" type="search" value={q} placeholder="Search names, classes and lessons" onChange={(e) => setQ(e.target.value)} />
+        <input aria-label="Filter these documents" className="ma-search" type="search" value={q} placeholder="Filter these documents" onChange={(e) => setQ(e.target.value)} />
         <span className="seg small-seg" role="radiogroup" aria-label="Kind" hidden={!(lib?.docs ?? []).some((d) => d.kind === 'slides')}>
           {(
             [

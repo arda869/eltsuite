@@ -10,7 +10,7 @@ import { drawPage, pageCanvas } from './render';
 import { drawnImages, searchPictures, type WebPic } from './assets';
 import { preparePageImage } from './trimArtwork';
 
-// Designer pictures in a lesson: a page or panel, or a whole story as one strip. The lesson gets
+// Design pictures in a lesson: a page or panel, or a whole story as one strip. The lesson gets
 // its own copy of the picture, so changing the design later doesn't change lessons already made.
 
 async function imagesFor(id: string, pages: DPage[], els: El[], accent: string) {
@@ -112,7 +112,7 @@ export function DesignerImages({ uid, onPick, initialSelectedId = '', returnTo =
     const match = docs.find(d => d.id === initialSelectedId);
     if (match) setSelected(match);
   }, [initialSelectedId, selected, mine, withMe]);
-  // A new design opens in Designer in a new tab; when it is saved it appears in this list, ready to insert.
+  // A new design opens in Design in a new tab; when it is saved it appears in this list, ready to insert.
   const make = async () => {
     if (!user) return;
     setMaking('Making it…');
@@ -138,7 +138,7 @@ export function DesignerImages({ uid, onPick, initialSelectedId = '', returnTo =
       )}
       {making && <p className="hint" role="status">{making}</p>}
       <label>
-        Search Designer
+        Search Design
         <input value={q} onChange={(e) => setQ(e.target.value)} />
       </label>
       {selected ? (
@@ -157,7 +157,7 @@ export function DesignerImages({ uid, onPick, initialSelectedId = '', returnTo =
               </button>
             ))
           )}
-          {mine !== null && withMe !== null && !shown.length && <p>No matching designs. Saved Designer files appear here automatically.</p>}
+          {mine !== null && withMe !== null && !shown.length && <p>No matching designs. Saved designs appear here automatically.</p>}
         </div>
       )}
     </section>
@@ -212,11 +212,11 @@ function DesignPages({ d, onPick }: { d: SharedDoc; onPick: Pick }) {
         <p role="status">Loading pages…</p>
       ) : pages.length ? (
         <>
-          <div className="inline-image-fit" role="group" aria-label="Insert Designer page as">
+          <div className="inline-image-fit" role="group" aria-label="Insert Design page as">
             <button type="button" aria-pressed={pageFit === 'artwork'} className={pageFit === 'artwork' ? 'on' : ''} onClick={() => setPageFit('artwork')}>Fit artwork</button>
             <button type="button" aria-pressed={pageFit === 'page'} className={pageFit === 'page' ? 'on' : ''} onClick={() => setPageFit('page')}>Whole page</button>
           </div>
-          <p className="hint">Fit artwork removes empty margins. Whole page keeps the original Designer layout.</p>
+          <p className="hint">Fit artwork removes empty margins. Whole page keeps the original Design layout.</p>
           <div className="inline-image-pages">
             {pages.map((p, i) => (
               <button type="button" className="inline-image-page" key={p.id} disabled={busy} onClick={() => void run(async () => onPick(await designPageImage(d.id, p, els, accent, 1.6, pageFit === 'artwork'), p.caption || d.title, '', d.id))} aria-label={`Insert ${p.name || `page ${i + 1}`}`}>

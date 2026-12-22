@@ -130,8 +130,8 @@ html:root .apps-grid-anchor > .menu { top: calc(100% + 6px); right: 0; min-width
 html:root .apps-grid-menu > .menu-apps-list { border-bottom: 0; margin-bottom: 0; padding-bottom: 4px; }
 
 /* Start pages: the main button in the deep shade, and the open item in a side list filled with it */
-html:root[data-app-bar] :is(.classes-shell .th-head .btn.primary, .af-shell .af-head .btn.primary, .af-shell .af-record-action, .lib-shell .ma-add .btn.primary) { height: 36px; min-height: 36px; box-sizing: border-box; padding: 0 16px; border: 1px solid var(--app-deep); border-radius: 18px; background: var(--app-deep); color: #fff; }
-html:root[data-app-bar] :is(.classes-shell .th-head .btn.primary, .af-shell .af-head .btn.primary, .af-shell .af-record-action, .lib-shell .ma-add .btn.primary):hover { filter: brightness(.94); }
+html:root[data-app-bar] :is(.classes-shell .th-head .btn.primary, .af-shell .af-head .btn.primary, .lib-shell .ma-add .btn.primary, .msg-side-top .btn.primary) { height: 36px; min-height: 36px; box-sizing: border-box; padding: 0 16px; border: 1px solid var(--app-deep); border-radius: 18px; background: var(--app-deep); color: #fff; }
+html:root[data-app-bar] :is(.classes-shell .th-head .btn.primary, .af-shell .af-head .btn.primary, .lib-shell .ma-add .btn.primary, .msg-side-top .btn.primary):hover { filter: brightness(.94); }
 html:root[data-app-bar] .lib-shell .ma-fab { background: var(--app-deep); color: #fff; }
 html:root[data-app-bar] .lib-shell .ma-nav button.on { background: var(--app-deep); color: #fff; }
 html:root[data-app-bar] .lib-shell .ma-nav button.on :is(.ui-icon, b) { color: #fff; }

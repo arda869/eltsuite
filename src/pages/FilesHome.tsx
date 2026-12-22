@@ -6,6 +6,7 @@ import { openMenuAt, type MenuItem } from '../components/ContextMenu';
 import { UiIcon } from '../components/UiIcon';
 import { formatBytes } from '../lib/archive';
 import { useDismiss } from '../lib/useDismiss';
+import type { Click } from '../lib/openFile';
 import './files-home.css';
 
 // My Files' Home (SOW-029, 14): the start page. Folders you use, then the files for this week, each with
@@ -130,13 +131,20 @@ export type HomeFile = {
   key: string; name: string; kindLabel: string; kind: FileKind; sub?: string;
   reason: string; owner: string; ownerInitials: string; mine: boolean; location: string;
   preview: Preview; starred: boolean;
-  onOpen: () => void; onMenu: (el: HTMLElement) => void; onContext: (e: React.MouseEvent) => void;
+  onOpen: (e: Click) => void; onMenu: (el: HTMLElement) => void; onContext: (e: React.MouseEvent) => void;
 };
 
 export function HomeView({ head, tools, folders, files, view, ready, empty }: { head: ReactNode; tools: ReactNode; folders: HomeFolder[]; files: HomeFile[]; view: 'grid' | 'list'; ready: boolean; empty: ReactNode }) {
-  // A name opens its file with one click; a double click (a habit from folders) still opens it once.
+  // A click anywhere on a file but its ⋮ opens it; a double click (a habit from folders) still opens it once.
   const last = useRef({ key: '', at: 0 });
-  const open = (f: HomeFile) => { const t = Date.now(); if (last.current.key === f.key && t - last.current.at < 800) return; last.current = { key: f.key, at: t }; f.onOpen(); };
+  const open = (f: HomeFile, e: React.MouseEvent) => {
+    if ((e.target as HTMLElement).closest('.fh-more')) return;
+    const t = Date.now();
+    if (last.current.key === f.key && t - last.current.at < 800) return;
+    last.current = { key: f.key, at: t };
+    f.onOpen(e);
+  };
+  const opens = (f: HomeFile) => ({ onClick: (e: React.MouseEvent) => open(f, e), onAuxClick: (e: React.MouseEvent) => e.button === 1 && open(f, e) });
   return (
     <>
       {head}
@@ -176,10 +184,10 @@ export function HomeView({ head, tools, folders, files, view, ready, empty }: { 
               <span role="columnheader" aria-label="More" />
             </div>
             {files.map((f) => (
-              <div key={f.key} className="fh-tr" role="row" tabIndex={0} onDoubleClick={(e) => !(e.target as HTMLElement).closest('button') && open(f)} onKeyDown={(e) => e.key === 'Enter' && e.target === e.currentTarget && open(f)} onContextMenu={f.onContext}>
+              <div key={f.key} className="fh-tr" role="row" tabIndex={0} {...opens(f)} onKeyDown={(e) => e.key === 'Enter' && e.target === e.currentTarget && f.onOpen(e.ctrlKey || e.metaKey ? { metaKey: true, ctrlKey: true, button: 0 } : null)} onContextMenu={f.onContext}>
                 <span role="cell" className="fh-name">
                   <FileIcon kind={f.kind} size={24} label={false} sub={f.sub} />
-                  <button type="button" className="fh-link" onClick={() => open(f)}>{f.name}</button>
+                  <button type="button" className="fh-link">{f.name}</button>
                   {f.starred && <span className="ma-star" aria-label="Starred" role="img"><UiIcon name="star" size={13} /></span>}
                   <em>{f.kindLabel}</em>
                 </span>
@@ -197,15 +205,15 @@ export function HomeView({ head, tools, folders, files, view, ready, empty }: { 
         ) : (
           <div className="fh-cards">
             {files.map((f) => (
-              <article key={f.key} className="fh-card" onContextMenu={f.onContext} onDoubleClick={(e) => !(e.target as HTMLElement).closest('button') && open(f)}>
+              <article key={f.key} className="fh-card" onContextMenu={f.onContext} {...opens(f)}>
                 <div className="fh-card-h">
                   <FileIcon kind={f.kind} size={20} label={false} sub={f.sub} />
-                  <button type="button" className="fh-link" onClick={() => open(f)} title={f.name}>{f.name}</button>
+                  <button type="button" className="fh-link" title={f.name}>{f.name}</button>
                   <button type="button" className="fh-more" aria-label={`More for ${f.name}`} aria-haspopup="menu" onClick={(e) => f.onMenu(e.currentTarget)}>
                     <UiIcon name="more" size={16} />
                   </button>
                 </div>
-                <button type="button" className="fh-prev-btn" tabIndex={-1} aria-hidden="true" onClick={() => open(f)}>
+                <button type="button" className="fh-prev-btn" tabIndex={-1} aria-hidden="true">
                   <FilePreview p={f.preview} />
                 </button>
                 <div className="fh-card-f">
