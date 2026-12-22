@@ -1281,6 +1281,18 @@ const J = {
       const pieces = [...ca.querySelectorAll('.bp-pawns .plp')];
       if (!pieces.length) out.push('no pieces on the board');
       for (const piece of pieces) { const r = piece.getBoundingClientRect(); if (Math.abs(r.width - r.height) > 1 || r.width < 28) out.push('a piece is not a circle of 28 px or more'); }
+      // A piece has a place of its own: it never lies on a square's number or words.
+      const read = [];
+      for (const el of stage?.querySelectorAll('[data-sq] :is(.ca-sq-n, .ca-sq-text, .sf-word)') ?? []) {
+        const cs = getComputedStyle(el);
+        if (cs.display === 'none' || cs.visibility === 'hidden' || el.closest('.sr-only')) continue;
+        for (const n of el.childNodes) if (n.nodeType === 3 && n.textContent.trim()) { const range = document.createRange(); range.selectNodeContents(n); for (const r of range.getClientRects()) if (r.width > 0) read.push({ r, text: n.textContent.trim().slice(0, 16) }); }
+      }
+      for (const piece of pieces) {
+        const p = piece.getBoundingClientRect(), cx = p.left + p.width / 2, cy = p.top + p.height / 2, rad = p.width / 2 - 1;
+        for (const { r, text } of read) { const dx = Math.max(r.left - cx, 0, cx - r.right), dy = Math.max(r.top + 2 - cy, 0, cy - (r.bottom - 2)); if (Math.hypot(dx, dy) < rad) { out.push(`a piece lies on “${text}”`); break; } }
+      }
+      if ((ca.querySelector('.prc-card .prc-kicker')?.textContent ?? '').includes('Square') && !ca.querySelector('.prc-card .prc-num .sr-only')) out.push('the question card still says “Square”');
       return out;
     });
     for (const { style, taskId } of demo.boards) {

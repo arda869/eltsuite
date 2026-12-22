@@ -26,16 +26,31 @@ export function BoardIcon({ special }: { special: NonNullable<ActivityItem['spec
 export function Pieces({ stage, people, positions, colours, activeId }: {
   stage: RefObject<HTMLElement | null>; people: Player[]; positions: Record<string, number>; colours: Record<string, number>; activeId?: string;
 }) {
-  const [spots, setSpots] = useState<{ x: number; y: number; w: number; side: number }[]>([]);
+  // Where the pieces of a square stand: a band of the square kept for them (a board on a grid), or just inside
+  // the path, towards the middle of the board (a board drawn freely). Never on the square's number or words.
+  const [spots, setSpots] = useState<{ x: number; y: number; w: number; h: number; side: number; dir?: [number, number]; reach?: number; corner?: boolean }[]>([]);
   useEffect(() => {
     const host = stage.current; if (!host) return;
     const measure = () => {
       const base = host.getBoundingClientRect();
       setSpots([...host.querySelectorAll<HTMLElement>('[data-sq]')].sort((a, b) => Number(a.dataset.sq) - Number(b.dataset.sq)).map((el) => {
         const slot = el.querySelector<HTMLElement>('[data-counter-slot]') ?? el;
+        const side = Math.min(el.offsetWidth, el.offsetHeight);
+        const box = el.closest<HTMLElement>('.bp-spot'), board = box?.closest<HTMLElement>('.bp-free');
+        if (box && board) {
+          // From the square's middle towards the board's middle, as far as the square's inner edge.
+          const b = box.getBoundingClientRect(), f = board.getBoundingClientRect();
+          const cx = b.left + b.width / 2, cy = b.top + b.height / 2, vx = f.left + f.width / 2 - cx, vy = f.top + f.height / 2 - cy, len = Math.hypot(vx, vy) || 1;
+          // Squares round the edge: straight in from a side, and along the diagonal from a corner.
+          const u = -vx / (f.width / 2), v = -vy / (f.height / 2), edge = board.classList.contains('bp-border');
+          const ex = edge && Math.abs(u) > 0.75 ? -Math.sign(u) : 0, ey = edge && Math.abs(v) > 0.7 ? -Math.sign(v) : 0, el2 = Math.hypot(ex, ey);
+          const dir: [number, number] = el2 ? [ex / el2, ey / el2] : [vx / len, vy / len], corner = el2 > 1.1, turn = (parseFloat(box.style.getPropertyValue('--turn')) || 0) * Math.PI / 180;
+          const reach = Math.abs(dir[0] * Math.cos(turn) + dir[1] * Math.sin(turn)) * box.offsetWidth / 2 + Math.abs(-dir[0] * Math.sin(turn) + dir[1] * Math.cos(turn)) * box.offsetHeight / 2;
+          return { x: cx - base.left, y: cy - base.top, w: 0, h: 0, side, dir, reach, corner };
+        }
         const r = slot.getBoundingClientRect();
         // Sizes without a turn or a lift (offset sizes ignore transforms).
-        return { x: r.left - base.left + r.width / 2, y: r.top - base.top + r.height / 2, w: slot.offsetWidth, side: Math.min(el.offsetWidth, el.offsetHeight) };
+        return { x: r.left - base.left + r.width / 2, y: r.top - base.top + r.height / 2, w: slot.offsetWidth, h: slot.offsetHeight, side };
       }));
     };
     measure();
@@ -57,16 +72,23 @@ export function Pieces({ stage, people, positions, colours, activeId }: {
         const at = Math.min(spots.length - 1, positions[p.id] ?? 0), spot = spots[at];
         // The one playing stands last in the fan, so it is in front.
         const here = [...(bySquare.get(at) ?? [p.id])].sort((a, b) => Number(a === activeId) - Number(b === activeId)), k = here.indexOf(p.id), n = here.length;
-        // Large enough to know the face (40 px on an ordinary board), never under 28 px; smaller in a crowd.
-        const full = Math.round(Math.max(28, Math.min(44, spot.side * 0.42)));
-        const size = n > 3 ? Math.max(28, Math.round(full * 0.8)) : full;
-        const perRow = n > 4 ? Math.ceil(n / 2) : n, row = Math.floor(k / perRow), inRow = Math.min(perRow, n - row * perRow), col = k - row * perRow;
-        const step = inRow > 1 ? Math.max(size * 0.5, Math.min(size * 0.78, (Math.max(spot.w, size) - size) / (inRow - 1))) : 0;
-        const dx = (col - (inRow - 1) / 2) * step, dy = row * size * 0.62;
+        // Large enough to know the face, never under 28 px, and never larger than the place kept for it.
+        let size: number, dx: number, dy: number;
+        if (spot.dir) {
+          size = Math.round(Math.max(28, Math.min(36, spot.side * 0.5)));
+          // Side by side along the path; a second row further in when there are many.
+          const perRow = n > 3 ? Math.ceil(n / 2) : n, row = Math.floor(k / perRow), inRow = Math.min(perRow, n - row * perRow), col = k - row * perRow;
+          const out = (spot.reach ?? 0) + size / 2 - 2 + row * size * 0.7 + (spot.corner ? (inRow - 1) * size * 0.31 : 0), along = (col - (inRow - 1) / 2) * size * 0.62;
+          dx = spot.dir[0] * out - spot.dir[1] * along; dy = spot.dir[1] * out + spot.dir[0] * along;
+        } else {
+          size = Math.round(Math.max(28, Math.min(44, spot.h || spot.side * 0.42)));
+          const step = n > 1 ? Math.max(8, Math.min(size * 0.78, (Math.max(spot.w, size) - size) / (n - 1))) : 0;
+          dx = (k - (n - 1) / 2) * step; dy = 0;
+        }
         const now = p.id === activeId;
         return (
-          <span key={p.id} className="bp-at" style={{ left: spot.x + dx, top: spot.y + dy, zIndex: 2 + row * 10 + k + (now ? 50 : 0) }}>
-            <span key={at} className="bp-hop"><PlayerPiece player={p} colour={colours[p.id]} size={now ? Math.round(size * 1.12) : size} token now={now} label={`${p.name}: square ${at + 1}`} /></span>
+          <span key={p.id} className="bp-at" style={{ left: spot.x + dx, top: spot.y + dy, zIndex: 2 + k + (now ? 50 : 0) }}>
+            <span key={at} className="bp-hop"><PlayerPiece player={p} colour={colours[p.id]} size={size} token now={now} label={`${p.name}: square ${at + 1}`} /></span>
           </span>
         );
       })}

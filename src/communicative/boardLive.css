@@ -143,3 +143,44 @@
 .ca .ca-board-wrap.bg .bp-ring .ca-sq.sf-sq[data-tight='true'] :is(.sf-line, .sf-arrow, .sf-small, .sf-chequer) { display: none; }
 .ca .ca-board-wrap.bg .bp-ring .ca-sq.sf-sq[data-tight='true'] .ca-sq-text.sf-text { position: static; flex: none; margin: auto; transform: rotate(calc(-1 * var(--turn, 0deg))); }
 .ca .ca-board-wrap.bg .bp-ring .ca-sq.sf-sq[data-tight='true'] .sf-word { padding: 2px 4px; border-radius: 4px; background: color-mix(in srgb, var(--paper) 88%, transparent); color: var(--ink); }
+
+/* ---- A place of their own for the pieces ----
+   On a grid, the top band of every square is kept for them (--band): the number stands at its left when the
+   words show, and under it when the square shows its number. Pieces are never larger than the band, and
+   several on one square overlap each other, not the number or the words. On a board drawn freely they stand
+   just inside the path (BoardPieces places them), so those squares need no band. */
+.ca .ca-board-wrap.bg .ca-board { --band: 32px; }
+.ca .ca-board-wrap.bg [data-words='short'] .ca-board { --band: clamp(32px, calc(var(--sq) * .38), 44px); }
+.ca .ca-board-wrap.bg .ca-board .ca-sq .ca-counter-slot { top: 2px; left: 26px; right: 4px; width: auto; height: calc(var(--band) - 4px); }
+.ca .ca-board-wrap.bg .ca-board .ca-sq.sf-sq .ca-counter-slot, .ca .ca-board-wrap.bg [data-words='short'] .ca-board .ca-sq .ca-counter-slot { left: 4px; }
+.ca .ca-board-wrap.bg .ca-board .ca-sq:not(.sf-sq) > .ca-sq-n { height: var(--band); line-height: var(--band); }
+.ca .ca-board-wrap.bg [data-words='short'] .ca-board .ca-sq:not(.sf-sq):nth-child(n) { padding-top: var(--band); }
+.ca .ca-board-wrap.bg [data-words='short'] .ca-board .ca-sq:not(.sf-sq, .back, .again, .miss) > .ca-sq-n { height: auto; line-height: 1; }
+.ca .ca-board-wrap.bg[class] [data-words='short'] .ca-board .ca-sq:is(.back, .again, .miss):nth-child(n) .ca-sq-n { display: none; }
+.ca .ca-board-wrap.bg .ca-board.ca-board-spiral .ca-sq .ca-counter-slot { top: calc(var(--sq) * .1 + 2px); left: calc(var(--sq) * .1 + 26px); right: calc(var(--sq) * .1 + 4px); }
+.ca .ca-board-wrap.bg .ca-board.ca-board-spiral .ca-sq.sf-sq .ca-counter-slot, .ca .ca-board-wrap.bg [data-words='short'] .ca-board.ca-board-spiral .ca-sq .ca-counter-slot { left: calc(var(--sq) * .1 + 4px); }
+.ca .ca-board-wrap.bg [data-words='short'] .ca-board.ca-board-spiral .ca-sq:not(.sf-sq):nth-child(n) { padding-top: calc(var(--sq) * .1 + var(--band)); }
+.ca .ca-board-wrap.bg .ca-board.ca-board-ladders .ca-sq > .ca-sq-n { margin-top: 0; }
+
+/* Snakes and ladders. A snake's head, its tail and the ends of a ladder are at the middle of their squares,
+   so a square with a sign keeps its sign and words along its foot, clear of them. The board itself is a
+   hatched ground: a cell with no square on it reads as part of the board, not as a square to land on. */
+.ca .ca-board-wrap.bg .ca-board-stage .ca-board.ca-board-ladders { background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--accent) 22%, var(--paper)) 0 2px, color-mix(in srgb, var(--accent) 9%, var(--paper)) 2px 9px); }
+.ca .ca-board-wrap.bg [data-words='short'] .ca-board.ca-board-ladders .ca-sq:is(.back, .again, .miss):nth-child(n) { flex-direction: row; align-items: flex-end; justify-content: flex-start; gap: 2px; padding: var(--band) 2px 2px; text-align: left; }
+.ca .ca-board-wrap.bg [data-words='short'] .ca-board.ca-board-ladders .ca-sq:is(.back, .again, .miss):nth-child(n) > :is(.ca-sq-text, .ca-sq-icon) { align-self: flex-end; margin: 0; }
+.ca .ca-board-wrap.bg [data-words='short'] .ca-board.ca-board-ladders .ca-sq:is(.back, .again, .miss):nth-child(n) > .ca-sq-icon { flex: none; width: 16px; height: 16px; padding: 3px; }
+.ca .ca-board-wrap.bg [data-words='short'] .ca-board.ca-board-ladders .ca-sq:is(.back, .again, .miss):nth-child(n) > .ca-sq-text { flex: 0 1 auto; min-width: 0; white-space: nowrap; padding: 2px 3px; font: 600 14px/1.25 var(--sans); }
+/* The words Start and Finish are never cut by a small or round square: they lie over its edge on their chip. */
+.ca .ca-board-wrap.bg :is(.bp-track, .bp-circles) .ca-sq.sf-sq { overflow: visible; }
+.ca .ca-board-wrap.bg :is(.bp-track, .bp-circles) .bp-spot:has(> .ca-sq.sf-sq) { z-index: 1; }
+.ca .ca-board-wrap.bg :is(.bp-track, .bp-circles) .ca-sq.sf-sq :is(.sf-line, .sf-arrow, .sf-small) { display: none; }
+.ca .ca-board-wrap.bg .bp-free .bp-spot:has(.ca-sq.sf-sq) { z-index: 1; }
+.ca .ca-board-wrap.bg.bg-border .bp-free .ca-sq.sf-sq { overflow: visible; }
+.ca .ca-board-wrap.bg.bg-border .bp-free .ca-sq.sf-sq[data-tight='true'] :is(.sf-arrow, .sf-small, .sf-line) { display: none; }
+.ca .ca-board-wrap.bg.bg-border .bp-free .ca-sq.sf-sq[data-tight='true'] .ca-sq-text.sf-text { position: static; flex: none; margin: auto; }
+.ca .ca-board-wrap.bg.bg-border .bp-free .ca-sq.sf-sq[data-tight='true'] .sf-word { padding: 2px 4px; border-radius: 4px; background: color-mix(in srgb, var(--paper) 88%, transparent); color: var(--ink); }
+.ca .ca-board-wrap.bg :not([data-words='short']) > .ca-board .ca-sq:not(.sf-sq) .ca-counter-slot { top: 0; }
+.ca .ca-board-wrap.bg :not([data-words='short']) > .ca-board .ca-sq:not(.sf-sq, .back, .again, .miss) > .ca-sq-text { padding-top: 2px; }
+.ca .ca-board-wrap.bg .ca-board.ca-board-spiral .ca-sq.sf-sq .ca-sq-text.sf-text { margin: auto auto calc(var(--sq) * .1 + 2px); }
+.ca .ca-board-wrap.bg .ca-board.ca-board-spiral .ca-sq.sf-sq .sf-word { padding: 2px 8px; }
+.ca .ca-board-wrap.bg[class] .ca-board.ca-board-spiral .ca-sq:nth-child(n) .ca-counter-slot { top: 6px; }

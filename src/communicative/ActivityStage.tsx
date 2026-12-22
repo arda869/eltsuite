@@ -243,7 +243,7 @@ export function ActivityStage({ config: c, state: s, selfId, teacher = false, se
       if (!moving && active) lastSquare.current = { who: active.id, at: s.positions[active.id] ?? 0 };
       const shown = lastSquare.current ?? { who: active?.id ?? '', at: 0 }, square = c.items[shown.at];
       const special = square?.special;
-      const card = square ? <PromptCard number={shown.at + 1} kicker="Square" quiet={s.die === null} changeKey={`${shown.who}:${shown.at}:${s.die === null ? '' : rollKey}`} icon={special ? <BoardIcon special={special} /> : undefined}>
+      const card = square ? <PromptCard number={shown.at + 1} numberLabel="Square" quiet={s.die === null} changeKey={`${shown.who}:${shown.at}:${s.die === null ? '' : rollKey}`} icon={special ? <BoardIcon special={special} /> : undefined}>
         {special ? <span>{boardSpecialLabel(square)}{(special === 'start' || special === 'finish') && <small>{startFinishLine(square)}</small>}</span> : body(square)}
       </PromptCard> : null;
       const rollerPerson = s.people.find(p => p.id === roller);

@@ -63,7 +63,7 @@ export function PlayersRow({ people, colours, activeId, selfId, max = 7, label =
  * The card in the middle of an activity: the question, prompt or card the learner is on, in large
  * type. `changeKey` changes when what it shows changes, and the card comes in softly.
  */
-export function PromptCard({ kicker, number, icon, changeKey, children, quiet = false }: { kicker?: ReactNode; number?: ReactNode; icon?: ReactNode; changeKey?: string | number; children: ReactNode; quiet?: boolean }) {
+export function PromptCard({ kicker, number, numberLabel, icon, changeKey, children, quiet = false }: { kicker?: ReactNode; number?: ReactNode; numberLabel?: string; icon?: ReactNode; changeKey?: string | number; children: ReactNode; quiet?: boolean }) {
   const text = useRef<HTMLDivElement>(null);
   // The words are as large as the card allows, and never smaller than a learner can read (14 px).
   useLayoutEffect(() => {
@@ -74,7 +74,7 @@ export function PromptCard({ kicker, number, icon, changeKey, children, quiet = 
     return () => ro.disconnect();
   });
   return <div className={`prc-card ${quiet ? 'quiet' : ''}`} key={changeKey}>
-    {(kicker || number !== undefined) && <span className="prc-kicker">{number !== undefined && <b className="prc-num">{number}</b>}{kicker}</span>}
+    {(kicker || number !== undefined) && <span className="prc-kicker">{number !== undefined && <b className="prc-num">{numberLabel && <span className="sr-only">{numberLabel} </span>}{number}</b>}{kicker}</span>}
     {icon && <span className="prc-icon" aria-hidden="true">{icon}</span>}
     <div className="prc-text" ref={text}>{children}</div>
   </div>;
