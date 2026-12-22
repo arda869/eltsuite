@@ -178,6 +178,15 @@ export async function quickEdits(s, base, axe, out) {
   for (const [how, more, less] of [['the keys', () => p.keyboard.press('+'), () => p.keyboard.press('-')], ['the buttons', () => button(p, 'Zoom in').click(), () => button(p, 'Zoom out').click()]])
     for (const step of [more, more, more, less, less, less]) { await step(); await p.waitForTimeout(80); assert(Math.abs(await x() - from) <= 2, `${how}: the playhead moved ${(await x() - from).toFixed(1)} px`); }
 
+  // The same in a recording of eight minutes, with the playhead in the middle.
+  const long = { ...DIALOGUE, lines: [], tracks: [track('m', 'Maya', [clip('m1', 0, 4), clip('m2', 476, 4)])] };
+  await openSaved(p, base, demo, long, { name: 'Long talk' });
+  const ruler = await p.locator('.sx-ruler .sx-lane').boundingBox(), shown = await p.locator('.sx-tl').boundingBox();
+  await p.mouse.click(ruler.x + (shown.x + shown.width - ruler.x) / 2, ruler.y + 12); const mid = await x(), when = await head(p);
+  for (const step of ['+', '+', '+', '-', '-', '-']) { await p.keyboard.press(step); await p.waitForTimeout(80); assert(Math.abs(await x() - mid) <= 2, `eight minutes, ${step}: the playhead moved ${(await x() - mid).toFixed(1)} px`); }
+  assert.equal(await head(p), when);
+  await openSaved(p, base, demo); await playhead(p, 11);
+
   // Effects: type to find one, Enter adds it at the playhead.
   await p.evaluate(() => document.activeElement?.blur()); await button(p, '+ Effect').focus(); await p.keyboard.press('Enter');
   const find = p.getByRole('combobox', { name: 'Search the sounds' }); await find.waitFor(); assert(await find.evaluate((e) => e === document.activeElement));
@@ -261,4 +270,41 @@ export async function takes(s, base, axe, out) {
   assert.equal(await live(p), 0, 'the start screen asks before it opens the microphone'); await button(p, 'Check the microphone').click(); await p.locator('.sx-level', { hasText: 'Good level' }).waitFor(); await axe(p, 'Recording editor: the start screen with the microphone checked', out);
   await count.click(); await p.evaluate(() => document.activeElement?.blur()); await p.keyboard.press('r'); await button(p, 'Stop recording').first().waitFor({ timeout: 1500 }); await p.waitForTimeout(600); await p.keyboard.press('r');
   await p.locator('.sx-clip').first().waitFor({ timeout: 15000 }); await p.waitForFunction(() => window.mic.live() === 0);
+}
+
+// ------------------------------------------------------------ speech and songs at the playhead
+export async function atThePlayhead(s, base, axe, out, ai) {
+  const { p, demo } = s;
+  await p.setViewportSize({ width: 1440, height: 900 });
+  await openSaved(p, base, demo); await p.evaluate(() => ['speech', 'song'].forEach((k) => localStorage.removeItem('ll.addAt.' + k)));
+  const before = await names(p), menu = async (name) => { await button(p, 'Make with AI').click(); await p.getByRole('menuitem', { name, exact: true }).click(); };
+  const added = async () => (await names(p)).filter((n) => !before.includes(n));
+  const speak = async (words, where) => {
+    await menu('Make speech'); await p.getByLabel('Dialogue line 1', { exact: true }).fill(words);
+    await button(p, 'Regenerate line 1').click(); await ai.review(p, 'Speech and dialogue'); await button(p, 'Listen to line 1').waitFor();
+    if (where) await p.getByRole('radio', { name: where }).check();
+    await axe(p, 'Make speech: where it goes', out);
+    await button(p, 'Add to timeline').click(); await p.getByRole('radio', { name: 'At the end' }).waitFor({ state: 'detached' });
+  };
+  await playhead(p, 14.4); await menu('Make speech');
+  assert(await p.getByRole('radio', { name: 'At the playhead · 0:14.4' }).isChecked(), 'the playhead is chosen to start with');
+  await p.keyboard.press('Escape'); await p.getByRole('radio', { name: 'At the end' }).waitFor({ state: 'detached' });
+  await speak('Two tickets, please.'); await p.waitForFunction((n) => document.querySelectorAll('.sx-clip, .sx-line').length === n + 2, before.length);
+  let now = await added(); assert.equal(now.length, 2, `only the new clip and its line are new: ${now.join(' | ')}`);
+  assert.match(now.find((n) => n.includes(', clip,')), /, clip, 0:14\.4 to /); assert.match(now.find((n) => n.includes(', line,')), /, line, 0:14\.4 to .*: Two tickets, please\.$/);
+  await p.keyboard.press('Control+z'); await p.waitForFunction((n) => document.querySelectorAll('.sx-clip, .sx-line').length === n, before.length);
+  await speak('See you there.', 'At the end'); await p.waitForFunction((n) => document.querySelectorAll('.sx-clip, .sx-line').length === n + 2, before.length);
+  now = await added(); assert.equal(now.length, 2); for (const n of now) assert.match(n, /, 0:22\.\d to /);
+  await menu('Make speech'); assert(await p.getByRole('radio', { name: 'At the end' }).isChecked(), 'the last choice is the one chosen next time'); await p.keyboard.press('Escape');
+  await p.getByRole('radio', { name: 'At the end' }).waitFor({ state: 'detached' }); await p.keyboard.press('Control+z');
+
+  // A song has the same choice, of its own: left alone, it goes at the playhead.
+  await p.evaluate(() => document.activeElement?.blur()); await playhead(p, 5);
+  await menu('Make song'); const d = p.getByRole('dialog', { name: 'Make a song for your class' });
+  await d.getByRole('radio', { name: 'Adults', exact: true }).check(); await d.getByRole('button', { name: 'Next: music' }).click(); await d.getByRole('radio', { name: 'Pop', exact: true }).check(); await d.getByRole('radio', { name: '30 seconds', exact: true }).check(); await d.getByRole('button', { name: 'Next: lyrics' }).click();
+  await d.getByLabel('Lyrics', { exact: true }).fill('Hello, hello, sing with me.'); await d.getByLabel('I’ve reviewed the lyrics. Use these exact words.').check(); await d.getByRole('button', { name: 'Make song', exact: true }).click(); await ai.back(p, 'Classroom song');
+  assert(await d.getByRole('radio', { name: 'At the playhead · 0:05.0' }).isChecked()); await axe(p, 'Make song: where it goes', out);
+  await p.waitForFunction(() => [...document.querySelectorAll('dialog button')].some((b) => /Add song to timeline/.test(b.textContent) && !b.disabled), null, { timeout: 60000 });
+  await d.getByRole('button', { name: 'Add song to timeline' }).click(); await d.waitFor({ state: 'hidden' });
+  const song = (await added()).filter((n) => n.includes(', clip,')); assert(song.length > 0 && song.every((n) => /, clip, 0:05\.0 to /.test(n)), song.join(' | '));
 }

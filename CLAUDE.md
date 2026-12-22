@@ -296,6 +296,10 @@ the file leads back to its project. The browser records the MP4 when it can; if 
 (`functions/video/convert.js`) makes it on our servers and deletes its copies within a day. If that fails the
 teacher gets a WebM. A recording shows no video controls.
 
+The mix is kept up to date in a worker (`src/lib/liveMix.ts`, `src/media/useLiveMix.ts`): only the part an edit
+changes is added up again, and it matches `mixdown` in `mix.ts`. The count of three, the microphone check and the
+script to read are shared parts (`src/media/TakeCheck.tsx`), as is the effects list (`EffectMenu.tsx`).
+
 ## Record together
 
 `src/pages/StudioSession.tsx`, `src/lib/studio.ts`: a WebRTC call (microphone and camera) between the

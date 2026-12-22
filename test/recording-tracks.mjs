@@ -1,13 +1,18 @@
 // A recording saved from the sound editor keeps its tracks: each raw sound is stored on its own and
 // the project lists them, so opening it again gives back two separate tracks, lined up in time.
-// Run with the mock dev server on BASE (npm run smoke starts one).
+// Starts its own dev server, unless BASE says where one is.
 import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
 import { chromium } from 'playwright';
-const BASE = process.env.BASE || 'http://localhost:5197';
+const port = process.env.TRACKS_PORT || 5658, BASE = process.env.BASE || `http://127.0.0.1:${port}`;
+const up = () => fetch(BASE + '/dev.html').then((r) => r.ok, () => false);
+const vite = process.env.BASE ? null : spawn(process.execPath, ['node_modules/vite/bin/vite.js', '--config', 'test/vite.config.ts', '--port', String(port), '--strictPort', '--host', '127.0.0.1'], { stdio: 'ignore' });
+process.on('exit', () => vite?.kill());
+for (let i = 0; vite && !(await up()); i++) { if (i > 240) throw Error('The test server did not start'); await new Promise((r) => setTimeout(r, 250)); }
 const b = await chromium.launch();
 const p = await b.newPage();
 await p.goto(BASE + '/dev.html?seed&as=teacher');
-await p.waitForTimeout(2000);
+await p.waitForFunction(() => !!window.__mockDone, null, { timeout: 180000 });
 const r = await p.evaluate(async () => {
   const T = await import('/src/media/trackStore.ts');
   const { auth } = await import('/src/lib/firebase.ts');
@@ -33,3 +38,4 @@ assert.ok(Math.abs(r.lens[0] - 2) < 0.01 && Math.abs(r.lens[1] - 1) < 0.01, 'tra
 assert.ok(Math.abs(r.at - 0.5) < 0.01, 'a track starts where it did, not late by the MP3 lead-in: ' + r.at);
 assert.ok(r.reused, 'saving again does not upload the same tracks twice');
 console.log('recording tracks: ok');
+vite?.kill();
