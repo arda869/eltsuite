@@ -64,8 +64,10 @@ Every new or changed screen follows these. Change them only when the owner asks.
   own actions, the main one last (Share, or Teach live in a class lesson).
 - **Same height in a row:** 36 px in bars and panels, 30 px when small. Icons are centred in their tiles.
   Spacing comes from 4, 8, 12, 16, 24, 32, 48 and 64 px.
-- **Paper settings live with the task.** The instruction pair, gaps and writing space are set in the
-  task, not in a separate bar or fold.
+- **Paper settings live with the task.** Gaps and writing space are set in the task, not in a separate
+  bar or fold. A task has one instruction, for screen and paper. An older separate paper instruction
+  still prints until the teacher removes it (“Use the same on paper”, under the instruction).
+  Nothing adds one (`src/lib/paperInstruction.ts`).
 
 ## How printed worksheets look
 

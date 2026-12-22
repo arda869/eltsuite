@@ -1,0 +1,8 @@
+/* A paper instruction saved before tasks had one instruction: a quiet line under the instruction. */
+.paper-instr { display: flex; align-items: center; gap: 12px; min-width: 0; min-height: 30px; font: 500 13px/1.4 var(--sans); color: var(--muted); }
+.paper-instr--sub { margin: 0 0 4px 32px; }
+.paper-instr__text { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+.paper-instr__k { font-weight: 700; }
+.paper-instr__same { flex: none; height: 30px; padding: 0 8px; border: 1px solid var(--hair-strong); border-radius: 8px; background: var(--paper); color: var(--muted); font: 600 12px var(--sans); white-space: nowrap; cursor: pointer; }
+.paper-instr__same:hover { color: var(--ink); border-color: var(--ink); }
+.paper-instr__same:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
