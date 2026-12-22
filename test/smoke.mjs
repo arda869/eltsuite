@@ -11,6 +11,7 @@ import {standaloneLinksGone} from './standalone-links-gone.mjs';
 import {startPagesLook,startPagesFiles,startPagesTemplates} from './start-pages.mjs';
 import {resourcesLayout,fieldCut} from './resources-layout.mjs';
 import { editRefused, editTogether, editWords } from './pdf-edit-journey.mjs';
+import { boxDrawn } from './pdf-box-drawn.mjs';
 import {chooseSelect} from './select.mjs';
 import {neverLost,controlsInReach,replacing} from './recording-editor.mjs';
 import {oneList,waysIn,oldAddresses,inLessons} from './media-editor.mjs';
@@ -1823,6 +1824,7 @@ const J = {
   'PDF: change the page’s own words, undo, download and go back to the original': async b => { const s = await session(b); return editWords(s, BASE, A11Y && axe, A11Y_FOUND); },
   'PDF: two teachers change words at once, and pages turn under them': async b => { const s = await session(b); return editTogether(s, BASE); },
   'PDF: pages whose words can’t be changed say why': async b => { const s = await session(b); return editRefused(s, BASE, A11Y && axe, A11Y_FOUND); },
+  'PDF: a text box is seen in the download, where it stands on the page': async b => { const s = await session(b); return boxDrawn(s, BASE); },
   'SuiteScript PDF picker uses an authorised Organisation File': async b => {
     const s = await session(b);
     const { PDFDocument, StandardFonts, rgb } = await import('pdf-lib');
