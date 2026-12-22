@@ -114,7 +114,7 @@ async function learner(viewport, scale, extra = {}) {
   const store = await p.evaluate(() => JSON.stringify(localStorage));
   await ctx.addInitScript((store) => { if (!sessionStorage.getItem('shots-copied')) { for (const [k, v] of Object.entries(JSON.parse(store))) localStorage.setItem(k, v); sessionStorage.setItem('shots-copied', '1'); } }, store);
   const q = await ctx.newPage();
-  await q.goto(BASE + '/dev.html?as=Maya'); await q.waitForFunction(async () => !!window.__mockReady && (await window.__mockReady, sessionStorage.getItem('mockuid') !== 'teacher1'));
+  await q.goto(BASE + '/dev.html?as=Maya'); await q.waitForFunction(() => !!window.__mockDone && sessionStorage.getItem('mockuid') !== 'teacher1');
   return { ctx, q };
 }
 
@@ -127,7 +127,7 @@ const shots = {
     const store = await p.evaluate(() => JSON.stringify(localStorage));
     await phone.addInitScript((store) => { if (!sessionStorage.getItem('shots-copied')) { for (const [k, v] of Object.entries(JSON.parse(store))) localStorage.setItem(k, v); sessionStorage.setItem('shots-copied', '1'); } }, store);
     const q = await phone.newPage();
-    await q.goto(BASE + '/dev.html?as=Maya'); await q.waitForFunction(async () => !!window.__mockReady && (await window.__mockReady, sessionStorage.getItem('mockuid') !== 'teacher1'));
+    await q.goto(BASE + '/dev.html?as=Maya'); await q.waitForFunction(() => !!window.__mockDone && sessionStorage.getItem('mockuid') !== 'teacher1');
     await go(`/learn/${demo.itemId}?task=${demo.taskIds[0]}`, 3000, q);
     await q.locator('input.gap-input').first().fill('opinion').catch(() => {});
     await q.locator('input.gap-input').nth(1).fill('think').catch(() => {});

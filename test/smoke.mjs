@@ -96,7 +96,7 @@ async function session(browser, { as = 'teacher', owner = false } = {}) {
   const p = await ctx.newPage();
   await p.goto(`${BASE}/dev.html?seed&as=teacher`);
   await p.waitForFunction(() => !!window.__mockReady, null, { timeout: 30000 });
-  await p.waitForFunction(async()=>{if(!window.__mockReady)return false;await window.__mockReady;return true;},null,{timeout:180000});
+  await p.waitForFunction(()=>{if (!window.__mockDone) return false;return true;},null,{timeout:180000});
   // The seeded app can keep background listeners open; readiness is the mock seed below.
   await p.waitForLoadState('domcontentloaded');
   await p.waitForFunction(() => !!localStorage.getItem('mockdemo'), null, { timeout: 30000 });
@@ -105,9 +105,8 @@ async function session(browser, { as = 'teacher', owner = false } = {}) {
     await p.goto(`${BASE}/dev.html?as=${as}`);
     // The switch is asynchronous. Tests that seed answers immediately need the
     // learner's uid, otherwise they may save those answers under the teacher.
-    await p.waitForFunction(async () => {
-      if (!window.__mockReady) return false;
-      await window.__mockReady;
+    await p.waitForFunction(() => {
+      if (!window.__mockDone) return false;
       return !['teacher1', null, ''].includes(sessionStorage.getItem('mockuid'));
     }, null, { timeout: 30000 });
   }
@@ -308,7 +307,7 @@ const J = {
 
     // Learners see the same numbers.
     await s.p.goto(`${BASE}/dev.html?as=Mia`);
-    await s.p.waitForFunction(async () => !!window.__mockReady && (await window.__mockReady, !['teacher1', null, ''].includes(sessionStorage.getItem('mockuid'))));
+    await s.p.waitForFunction(() => !!window.__mockDone && !['teacher1', null, ''].includes(sessionStorage.getItem('mockuid')));
     for (const title of tasks) {
       const id = tasksAt.find(([t]) => t === title)?.[1];
       await s.p.goto(`${BASE}/learn/${itemId}?task=${id}`);
@@ -352,7 +351,7 @@ const J = {
 
     // Learners see the lesson in its Density too.
     await s.p.goto(`${BASE}/dev.html?as=Mia`);
-    await s.p.waitForFunction(async () => !!window.__mockReady && (await window.__mockReady, !['teacher1', null, ''].includes(sessionStorage.getItem('mockuid'))));
+    await s.p.waitForFunction(() => !!window.__mockDone && !['teacher1', null, ''].includes(sessionStorage.getItem('mockuid')));
     const learner = {};
     for (const density of ['cozy', 'dense']) {
       await setDensity(density);
@@ -777,7 +776,7 @@ const J = {
     await s.p.goto(`${BASE}/class/${s.demo.classId}/lesson/blank-start-b`);
     await see(s.p, '.lesson-start', 'the ways to start lesson B', 30000);
     await s.p.goto(`${BASE}/dev.html?as=Mia`);
-    await s.p.waitForFunction(async () => !!window.__mockReady && (await window.__mockReady, !['teacher1', null, ''].includes(sessionStorage.getItem('mockuid'))));
+    await s.p.waitForFunction(() => !!window.__mockDone && !['teacher1', null, ''].includes(sessionStorage.getItem('mockuid')));
     await s.p.goto(`${BASE}/learn/blank-start-a`);
     await s.p.locator('.task-row').first().waitFor({ timeout: 30000 });
     await s.p.goto(`${BASE}/learn/blank-start-b`);
@@ -1388,7 +1387,7 @@ const J = {
     if (demo.kinds.length < 20) throw Error(`Expected every offered kind, found ${demo.kinds.length}.`);
     const learner = await s.p.context().newPage();
     await learner.goto(`${BASE}/dev.html?as=Mia`);
-    await learner.waitForFunction(async () => { if (!window.__mockReady) return false; await window.__mockReady; return sessionStorage.getItem('mockuid') !== 'teacher1'; });
+    await learner.waitForFunction(() => { if (!window.__mockDone) return false; return sessionStorage.getItem('mockuid') !== 'teacher1'; });
     await s.p.setViewportSize({ width: 1440, height: 900 }); await learner.setViewportSize({ width: 1440, height: 900 });
     await s.p.goto(`${BASE}/class/${demo.classId}/lesson/${demo.itemId}?as=teacher`);
     await learner.goto(`${BASE}/learn/${demo.itemId}?as=Mia`);
@@ -1472,7 +1471,7 @@ const J = {
     }, styles);
     const learner = await s.p.context().newPage();
     await learner.goto(`${BASE}/dev.html?as=Mia`);
-    await learner.waitForFunction(async () => { if (!window.__mockReady) return false; await window.__mockReady; return !['teacher1', null, ''].includes(sessionStorage.getItem('mockuid')); });
+    await learner.waitForFunction(() => { if (!window.__mockDone) return false; return !['teacher1', null, ''].includes(sessionStorage.getItem('mockuid')); });
     await s.p.setViewportSize({ width: 1440, height: 900 }); await learner.setViewportSize({ width: 1440, height: 900 });
     await s.p.goto(`${BASE}/class/${demo.classId}/lesson/${demo.itemId}?as=teacher`);
     await learner.goto(`${BASE}/learn/${demo.itemId}?as=Mia`);
@@ -1837,7 +1836,7 @@ const J = {
     if (await s.p.locator('.ss-source__gutter-error').count()) throw Error('Reopening the copied Organisation PDF lost its reference.');
     await s.p.getByRole('button', { name: 'Return to rich text editor' }).click();
     await s.p.goto(`${BASE}/dev.html?as=Mia`);
-    await s.p.waitForFunction(async () => !!window.__mockReady && (await window.__mockReady, !['teacher1', null, ''].includes(sessionStorage.getItem('mockuid'))));
+    await s.p.waitForFunction(() => !!window.__mockDone && !['teacher1', null, ''].includes(sessionStorage.getItem('mockuid')));
     await s.p.goto(`${BASE}/learn/${demo.itemId}`);
     await s.p.locator('.task-row').last().locator('button').first().click();
     await s.p.waitForFunction(() => {
@@ -1893,7 +1892,7 @@ const J = {
     if (await s.p.locator('.ss-source__gutter-error').count()) throw Error('Reopening the copied Organisation picture lost its reference.');
     await s.p.getByRole('button', { name: 'Return to rich text editor' }).click();
     await s.p.goto(`${BASE}/dev.html?as=Mia`);
-    await s.p.waitForFunction(async () => !!window.__mockReady && (await window.__mockReady, !['teacher1', null, ''].includes(sessionStorage.getItem('mockuid'))));
+    await s.p.waitForFunction(() => !!window.__mockDone && !['teacher1', null, ''].includes(sessionStorage.getItem('mockuid')));
     await s.p.goto(`${BASE}/learn/${demo.itemId}`);
     await s.p.locator('.task-row').last().locator('button').first().click();
     await s.p.waitForFunction(() => {
@@ -1950,7 +1949,7 @@ const J = {
     if (await s.p.locator('.ss-source__gutter-error').count()) throw Error('Reopening the copied Organisation recording lost its reference.');
     await s.p.getByRole('button', { name: 'Return to rich text editor' }).click();
     await s.p.goto(`${BASE}/dev.html?as=Mia`);
-    await s.p.waitForFunction(async () => !!window.__mockReady && (await window.__mockReady, !['teacher1', null, ''].includes(sessionStorage.getItem('mockuid'))));
+    await s.p.waitForFunction(() => !!window.__mockDone && !['teacher1', null, ''].includes(sessionStorage.getItem('mockuid')));
     await s.p.goto(`${BASE}/learn/${demo.itemId}`);
     await s.p.locator('.task-row').last().locator('button').first().click();
     const play = s.p.locator('.frame-body .mp-play').first();
@@ -2504,7 +2503,7 @@ const J = {
     if(!await savedException.count())throw Error('Question spelling control disappeared after reload: '+(await s.p.locator('.task-side').innerText()).slice(0,800));
     if(!await savedException.isChecked())throw Error('Question spelling exception was not saved');
     await s.p.goto(`${BASE}/dev.html?as=Mia`);
-    await s.p.waitForFunction(async()=>{if(!window.__mockReady)return false;await window.__mockReady;const uid=sessionStorage.getItem('mockuid');return !!uid&&JSON.parse(localStorage.getItem('mockfs')||'{}')['users/'+uid]?.displayName?.startsWith('Mia');},null,{timeout:180000});
+    await s.p.waitForFunction(()=>{if (!window.__mockDone) return false;const uid=sessionStorage.getItem('mockuid');return !!uid&&JSON.parse(localStorage.getItem('mockfs')||'{}')['users/'+uid]?.displayName?.startsWith('Mia');},null,{timeout:180000});
     await s.p.waitForLoadState('networkidle');
     await s.p.goto(`${BASE}/learn/${s.demo.itemId}?task=${taskId}`);
     const answer=s.p.getByRole('textbox',{name:'Question 1',exact:true});
@@ -2776,14 +2775,14 @@ const J = {
     const until=(test,what)=>s.p.waitForFunction(({classId,itemId,test})=>new Function('t','return '+test)(JSON.parse(localStorage.getItem('mockfs'))[`classes/${classId}/items/${itemId}/tasks/pane-gap`]),{...s.demo,test},{timeout:10000}).catch(()=>{throw Error(what);});
     const asLearner=async()=>{
       await s.p.goto(`${BASE}/dev.html?as=Mia`);
-      await s.p.waitForFunction(async()=>{if(!window.__mockReady)return false;await window.__mockReady;const uid=sessionStorage.getItem('mockuid');return !!uid&&JSON.parse(localStorage.getItem('mockfs')||'{}')['users/'+uid]?.displayName?.startsWith('Mia');},null,{timeout:180000});
+      await s.p.waitForFunction(()=>{if (!window.__mockDone) return false;const uid=sessionStorage.getItem('mockuid');return !!uid&&JSON.parse(localStorage.getItem('mockfs')||'{}')['users/'+uid]?.displayName?.startsWith('Mia');},null,{timeout:180000});
       await s.p.waitForLoadState('networkidle');
       await s.p.goto(`${BASE}/learn/${s.demo.itemId}?task=pane-gap`);
       await s.p.getByRole('textbox',{name:'Question 1',exact:true}).waitFor();
     };
     const asTeacher=async()=>{
       await s.p.goto(`${BASE}/dev.html?as=teacher`);
-      await s.p.waitForFunction(async()=>{if(!window.__mockReady)return false;await window.__mockReady;return sessionStorage.getItem('mockuid')==='teacher1';},null,{timeout:180000});
+      await s.p.waitForFunction(()=>{if (!window.__mockDone) return false;return sessionStorage.getItem('mockuid')==='teacher1';},null,{timeout:180000});
       await s.p.waitForLoadState('networkidle');
       await open();
     };
@@ -3900,7 +3899,7 @@ const J = {
     if(paper.anchors)throw Error('The instruction’s links print as links, not as their words');
     // Learners follow a link to another task from the instruction, as from the task.
     await p.goto(`${BASE}/dev.html?as=Mia`);
-    await p.waitForFunction(async()=>!!window.__mockReady&&(await window.__mockReady,sessionStorage.getItem('mockuid')!=='teacher1'));
+    await p.waitForFunction(()=>!!window.__mockDone && sessionStorage.getItem('mockuid')!=='teacher1');
     await p.goto(`${BASE}/learn/${demo.itemId}`);
     await p.locator('.task-row',{hasText:'Reading'}).first().click();
     const link=p.locator('.frame-head .task-instr .lesson-link').first();await link.waitFor();
@@ -4232,7 +4231,7 @@ const J = {
         const store=await s.p.evaluate(()=>JSON.stringify(localStorage));
         await ctx.addInitScript((store)=>{if(!sessionStorage.getItem('copied')){for(const [k,v] of Object.entries(JSON.parse(store)))localStorage.setItem(k,v);sessionStorage.setItem('copied','1');}},store);
         const q=await ctx.newPage();q.on('pageerror',e=>s.errors.push('Crash: '+e.message));
-        await q.goto(BASE+'/dev.html?as=Maya');await q.waitForFunction(async()=>!!window.__mockReady&&(await window.__mockReady,sessionStorage.getItem('mockuid')!=='teacher1'));
+        await q.goto(BASE+'/dev.html?as=Maya');await q.waitForFunction(()=>!!window.__mockDone && sessionStorage.getItem('mockuid')!=='teacher1');
         await q.goto(`${BASE}/learn/${demo.itemId}?task=${demo.taskIds[0]}`);
         const gap=q.locator('input.gap-input').first();await gap.waitFor();
         const m=await gap.evaluate(i=>{const r=i.getBoundingClientRect(),p=i.closest('p').getBoundingClientRect();return {h:r.height,line:p.height,font:parseFloat(getComputedStyle(i).fontSize),border:getComputedStyle(i).borderTopWidth};});
@@ -5317,7 +5316,7 @@ const J = {
     await axe(p, 'A lesson with printouts, for the teacher', A11Y_FOUND);
     // The learner sees its name and date, and no tasks to open.
     await p.goto(`${BASE}/dev.html?as=Mia`);
-    await p.waitForFunction(async () => !!window.__mockReady && (await window.__mockReady, !['teacher1', null, ''].includes(sessionStorage.getItem('mockuid'))));
+    await p.waitForFunction(() => !!window.__mockDone && !['teacher1', null, ''].includes(sessionStorage.getItem('mockuid')));
     await p.goto(`${BASE}/`);
     await p.getByText('On paper in class', { exact: false }).first().waitFor({ timeout: 30000 });
     if (await p.locator(`a[href*="/learn/${itemId}"]`).count()) throw Error('A lesson with printouts should not open for learners.');
@@ -5351,7 +5350,7 @@ const J = {
     if (/\bhomework\b/i.test((await p.locator('.lessons').innerText()).replace('Older homework', ''))) throw Error('The class page still says homework.');
     // The learner: the homework opens and checks; the exam is handed in and its answers stay locked.
     await p.goto(`${BASE}/dev.html?as=Mia`);
-    await p.waitForFunction(async () => !!window.__mockReady && (await window.__mockReady, !['teacher1', null, ''].includes(sessionStorage.getItem('mockuid'))));
+    await p.waitForFunction(() => !!window.__mockDone && !['teacher1', null, ''].includes(sessionStorage.getItem('mockuid')));
     await p.goto(`${BASE}/learn/old-homework`);
     await p.getByRole('textbox', { name: 'Question 1', exact: true }).fill('went', { timeout: 30000 });
     await p.getByRole('button', { name: /^Check/ }).first().click();
@@ -5924,7 +5923,8 @@ const J = {
     await text.press('ControlOrMeta+a');
     await d.getByRole('menuitem', { name: 'Edit', exact: true }).click();
     await d.getByRole('menuitem', { name: /^Copy(?:\s+Ctrl\+C|\s+⌘C)?$/i }).click();
-    await d.waitForFunction(async () => (await navigator.clipboard.readText()) === 'Clipboard sample');
+    for (let i = 0; i < 100 && await d.evaluate(() => navigator.clipboard.readText()) !== 'Clipboard sample'; i++) await d.waitForTimeout(100);
+    if (await d.evaluate(() => navigator.clipboard.readText()) !== 'Clipboard sample') throw Error('The copied text did not reach the clipboard.');
     await d.getByRole('menuitem', { name: 'Edit', exact: true }).click();
     await d.getByRole('menuitem', { name: /^Cut/ }).click();
     await d.waitForFunction(() => document.querySelector('.ProseMirror').textContent.trim() === '');
@@ -6157,7 +6157,7 @@ const J = {
     const s = await session(b);
     await s.p.goto(BASE + '/dev.html?as=teacher&friday');
     await s.p.waitForFunction(() => !!window.__mockReady);
-    await s.p.waitForFunction(async()=>{if(!window.__mockReady)return false;await window.__mockReady;return true;},null,{timeout:180000});await s.p.waitForLoadState('networkidle');
+    await s.p.waitForFunction(()=>{if (!window.__mockDone) return false;return true;},null,{timeout:180000});await s.p.waitForLoadState('networkidle');
     await s.p.goto(BASE + '/');
     await see(s.p, '.ht-hello', 'the fixture session');
     const d = await newFile(s, 'Collab document');
@@ -6230,7 +6230,7 @@ const J = {
     await see(d, '.cite:has-text("Thornbury, 2006, p. 24")', 'the saved citation');
     await s.p.goto(BASE + '/dev.html?as=teacher&friday-brand');
     await s.p.waitForFunction(() => !!window.__mockReady);
-    await s.p.waitForFunction(async()=>{if(!window.__mockReady)return false;await window.__mockReady;return true;},null,{timeout:180000});await s.p.waitForLoadState('networkidle');
+    await s.p.waitForFunction(()=>{if (!window.__mockDone) return false;return true;},null,{timeout:180000});await s.p.waitForLoadState('networkidle');
     await s.p.goto(BASE + '/');
     await see(s.p, '.ht-hello', 'the organisation-brand fixture');
     await d.reload();
@@ -6411,7 +6411,7 @@ const J = {
       localStorage.setItem('mockfs', JSON.stringify(fs));
     }, s.demo);
     await s.p.goto(`${BASE}/dev.html?as=Mia`);
-    await s.p.waitForFunction(async () => { if (!window.__mockReady) return false; await window.__mockReady; return !['teacher1', null, ''].includes(sessionStorage.getItem('mockuid')); });
+    await s.p.waitForFunction(() => { if (!window.__mockDone) return false; return !['teacher1', null, ''].includes(sessionStorage.getItem('mockuid')); });
     await s.p.setViewportSize({ width: 390, height: 844 });
     await s.p.goto(`${BASE}/`);
     await see(s.p, '.lh-hero', 'the learner’s start page', 30000);
@@ -6693,7 +6693,7 @@ const J = {
     const asMia = async () => {
       const page = await s.ctx.newPage();
       await page.goto(`${BASE}/dev.html?as=Mia`);
-      await page.waitForFunction(async () => !!window.__mockReady && (await window.__mockReady, !['teacher1', null, ''].includes(sessionStorage.getItem('mockuid'))));
+      await page.waitForFunction(() => !!window.__mockDone && !['teacher1', null, ''].includes(sessionStorage.getItem('mockuid')));
       await page.goto(`${BASE}/learn/${itemId}`);
       return page;
     };
@@ -6708,7 +6708,7 @@ const J = {
     const savedOf = (page) => page.evaluate(({ c, i }) => Object.entries(JSON.parse(localStorage.getItem('mockfs'))).find(([k]) => k.startsWith(`classes/${c}/deckProgress/i_${i}_`))?.[1], { c: s.demo.classId, i: itemId });
     const asTeacher = async () => {
       await s.p.goto(`${BASE}/dev.html?as=teacher`);
-      await s.p.waitForFunction(async () => !!window.__mockReady && (await window.__mockReady, sessionStorage.getItem('mockuid') === 'teacher1'));
+      await s.p.waitForFunction(() => !!window.__mockDone && sessionStorage.getItem('mockuid') === 'teacher1');
       await s.p.goto(`${BASE}/class/${s.demo.classId}/lesson/${itemId}`);
     };
     let learner = await asMia();
@@ -7412,7 +7412,7 @@ const J = {
     await s.p.goto(`${BASE}/library`);
     await see(s.p, 'text=Level 1 lessons', 'the library folder');
     await s.p.click('button:has-text("+ New")');
-    await s.p.click('[role=menuitem]:has-text("Exam")');
+    await s.p.click('[role=menuitem]:has-text("Self-practice")');
     const t = await toItsOwnTab(s, /\/doc\//);
     await t.locator('.task-insert summary[aria-label="Add a task at the end"]').waitFor();
     await t.locator('.task-insert summary[aria-label="Add a task at the end"]').click();
@@ -7426,7 +7426,7 @@ const J = {
     if (await t.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1)) throw Error('The standalone lesson overflows a phone screen');
     await t.screenshot({ path: 'outputs/standalone-lesson-phone.png' });
     await t.close();
-    await see(s.p, '.ma-card', 'the exam in the library');
+    await see(s.p, '.ma-card', 'the self-practice in the library');
     await axe(s.p, 'Organisation library', A11Y_FOUND);
     await s.p.click('.ma-card', { button: 'right' });
     await s.p.getByRole('menuitem', { name: 'Copy to a class…' }).click();
@@ -7434,7 +7434,9 @@ const J = {
     const addWin = s.p.getByRole('dialog', { name: /to a class/ });
     await addWin.getByRole('radio', { name: /Demo/ }).click();
     const [c] = await Promise.all([s.ctx.waitForEvent('page', { timeout: 15000 }), addWin.getByRole('button', { name: /^Add to Demo/ }).click()]);
-    await see(c, 'text=Exam', 'the exam in the class');
+    await c.locator('.wysiwyg, .ProseMirror').first().waitFor();
+    if (!c.url().includes('/class/')) throw Error('The copy did not open in the class: ' + c.url());
+    if (await lessonTypeNow(c) !== 'Self-practice') throw Error('The copy in the class is not self-practice.');
     return s;
   },
   'Super admins: one made by another opens Super Admin': async (b) => {
@@ -8730,7 +8732,7 @@ const J = {
     if (await lessonTypeNow(p) !== 'Online lesson') throw Error('The lesson should start as an online lesson.');
     await menuPick(p, 'View', 'Paper view');
     await p.locator('.sh-sheet').first().waitFor();
-    await see(p, 'text=Online lesson', 'the lesson is still online');
+    if (await lessonTypeNow(p) !== 'Online lesson') throw Error('Looking at the paper changed the lesson type.');
     if (await mode() !== was) throw Error('Looking at a lesson on paper changed the lesson: ' + await mode());
     await p.keyboard.press('Control+Alt+KeyP');
     await p.waitForFunction(() => !document.querySelector('.sh-sheet'), null, { timeout: 6000 });
@@ -9064,7 +9066,7 @@ if(!LIVE_PUBLIC && ONLY !== 'Public homepage') {
   const p = await c.newPage();
   await p.goto(`${BASE}/dev.html?seed&as=teacher`, { timeout: 180000 });
   await p.waitForFunction(() => !!window.__mockReady, null, { timeout: 180000 });
-  await p.waitForFunction(async()=>{if(!window.__mockReady)return false;await window.__mockReady;return true;},null,{timeout:180000});
+  await p.waitForFunction(()=>{if (!window.__mockDone) return false;return true;},null,{timeout:180000});
   await p.waitForFunction(() => !!localStorage.getItem('mockdemo'), null, { timeout: 180000 });
   for (const u of ['/archive', '/admin', '/messages', '/settings']) await p.goto(BASE + u, { timeout: 120000 }).catch(() => {});
   await p.waitForTimeout(1500);

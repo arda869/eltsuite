@@ -8,7 +8,7 @@ for(const p of [t,a,b])p.on('pageerror',e=>errors.push(e.message));
 mkdirSync('outputs/communicative',{recursive:true});
 let current='setup',checks=0;
 try{
- await t.goto(BASE+'/dev.html?seed&as=teacher');await t.waitForFunction(async()=>{if(!window.__mockReady)return false;await window.__mockReady;return !!localStorage.getItem('mockdemo');},null,{timeout:180000});await t.waitForLoadState('networkidle');
+ await t.goto(BASE+'/dev.html?seed&as=teacher');await t.waitForFunction(()=>{if (!window.__mockDone) return false;return !!localStorage.getItem('mockdemo');},null,{timeout:180000});await t.waitForLoadState('networkidle');
  const d=await t.evaluate(async()=>{
   const d=JSON.parse(localStorage.getItem('mockdemo')),fs=await import('/test/mock/firestore.ts'),{addTask}=await import('/src/lib/tasks.ts'),{communicativeFixture,ACTIVITY_KINDS}=await import('/test/communicative-fixtures.ts');
   const prefix=`classes/${d.classId}/items/${d.itemId}/tasks/`,store=JSON.parse(localStorage.getItem('mockfs'));

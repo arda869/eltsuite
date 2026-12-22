@@ -17,7 +17,7 @@ try {
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
   await page.goto(base + '/dev.html?seed&as=teacher');
-  await page.waitForFunction(async () => { if (!window.__mockReady) return false; await window.__mockReady; return !!localStorage.mockdemo; }, null, { timeout: 180000 });
+  await page.waitForFunction(() => { if (!window.__mockDone) return false; return !!localStorage.mockdemo; }, null, { timeout: 180000 });
   await page.waitForFunction(() => !!localStorage.getItem('mockdemo'), null, { timeout: 180000 });
   const scene = await page.evaluate(async () => {
     const demo = JSON.parse(localStorage.mockdemo);

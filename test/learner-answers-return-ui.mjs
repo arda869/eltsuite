@@ -13,7 +13,7 @@ const up = () => fetch(base + '/dev.html').then((r) => r.ok, () => false);
 // The mock is seeded and the page has settled. On a cold start Vite reloads the page once while it
 // prepares its modules, which would cut off a seeding step that started too early.
 const ready = async (p) => {
-  const seeded = () => p.waitForFunction(async () => { if (!window.__mockReady) return false; await window.__mockReady; return true; }, null, { timeout: 180000 });
+  const seeded = () => p.waitForFunction(() => { if (!window.__mockDone) return false; return true; }, null, { timeout: 180000 });
   await seeded();
   await p.waitForLoadState('networkidle', { timeout: 60000 }).catch(() => {});
   await seeded();

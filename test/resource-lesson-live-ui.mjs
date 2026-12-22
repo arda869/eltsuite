@@ -22,9 +22,8 @@ try {
   const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
   const teacher = await context.newPage();
   await teacher.goto(`${base}/dev.html?seed&as=teacher`);
-  await teacher.waitForFunction(async () => {
-    if (!window.__mockReady) return false;
-    await window.__mockReady;
+  await teacher.waitForFunction(() => {
+    if (!window.__mockDone) return false;
     return !!localStorage.getItem('mockdemo');
   }, null, { timeout: 180000 });
   await teacher.waitForLoadState('networkidle');

@@ -111,6 +111,10 @@ version of a question type must keep to it. Change these rules only when the own
   sheets, scissors in the accent.
 - **Footer:** the class and lesson in Karla 6.8pt on the left, the page number in a solid accent chip on
   the right. The answer key and teacher's notes are numbered apart; cut-outs are not numbered.
+- **Communicative activities:** white with outlines, no large shaded areas. One that needs no cutting prints compact in
+  the lesson, and the teacher can move it to a worksheet of its own. One that needs cutting always has a worksheet.
+  Worksheets carry the header band and come after the lesson, before the answer key. How to play prints only with
+  teacher's notes. A printed lesson has one QR code for all its sound and video.
 - **Colour prints exactly** (`print-color-adjust: exact`) and pages have no browser margins.
 
 ## Lesson styles

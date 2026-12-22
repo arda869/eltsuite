@@ -43,7 +43,7 @@ async function seeded({ pilot = true, superAdmin = false, phone = false, ideas =
   const p = await context.newPage();
   p.on('pageerror', error => errors.push(error.message));
   await p.goto(`${base}/dev.html?seed&as=teacher`);
-  await p.waitForFunction(async () => { if (!window.__mockReady) return false; await window.__mockReady; return !!localStorage.mockdemo; }, null, { timeout: 180000 });
+  await p.waitForFunction(() => { if (!window.__mockDone) return false; return !!localStorage.mockdemo; }, null, { timeout: 180000 });
   await p.waitForLoadState('networkidle');
   await p.waitForFunction(() => !!localStorage.mockdemo);
   const demo = await p.evaluate(async ({ pilot, ideas }) => {
