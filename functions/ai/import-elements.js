@@ -117,6 +117,8 @@ export function nativeImportedElements(elements=[],prefix='import',{addBank=true
   else if(e.kind.startsWith('ca-')){
    const kind=e.kind.slice(3),settings={...(kind==='compareAccounts'?{noCorrectAnswer:true}:{})};
    for(const field of ['boardStyle','boardCentre','mover','learnerCalls','gridSize','layout','lowLabel','highLabel','seconds','timerDirection','timerFor','timerSize','colours','pinsVisible','pinMove','memoryLayout','mazeCols','mazeDiagonal','logicRows','logicColumns','logicSolution','formTitle','formColumns','budget','teamScoring','caseQuestion','caseOptions','lives','passLines','tileRows','tileCols','snapPenalty','counterCols','counterOccupied','counterWin','counterAccept'])if(d[field]!==undefined)settings[field]=d[field];
+   // Three board shapes are offered; a shape from before opens as the nearest one (boardStyleOf in src/communicative/model.ts).
+   if(kind==='board'&&settings.boardStyle)settings.boardStyle=({spiral:'snake',path:'snake',track:'ring',circles:'ring',border:'ring'})[settings.boardStyle]??settings.boardStyle;
    if(kind==='languageMaze')settings.mazePath=(d.mazePath??[]).map(n=>id+'_card'+n);
    if(kind==='spot')settings.differences=(d.differences??[]).map((difference,n)=>({id:id+'_difference'+n,...difference}));
    nodes=[...(FROM_RETIRED.has(e)?paragraphs(e.prompt):[]),{type:'communicativeActivity',attrs:{id,kind,instruction:d.instruction,settings},content:d.cards.map((card,n)=>communicativeCard(card,id,kind,n))}];

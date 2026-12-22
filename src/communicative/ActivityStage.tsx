@@ -154,7 +154,7 @@ export function ActivityStage({ config: c, state: s, selfId, teacher = false, se
   useFitFrame(flipBox, fit && FITS.has(c.kind));
   const colours = playerColours(s.people);
   // A board's words are one size on every square, or give way to the numbers when they can't be read.
-  useBoardWords(boardStage, c.kind === 'board' ? `${c.settings.boardStyle}:${c.items.map(i => i.title).join('|')}` : '');
+  useBoardWords(boardStage, c.kind === 'board' ? `${boardStyleOf(c.settings.boardStyle)}:${c.items.map(i => i.title).join('|')}` : '');
   const lastSquare = useRef<{ who: string; at: number } | null>(null);
   const lastRects = useRef(new Map<string, DOMRect>());
   useLayoutEffect(() => {
@@ -260,7 +260,7 @@ export function ActivityStage({ config: c, state: s, selfId, teacher = false, se
         <div className="bg-board"><div className="ca-board-stage" ref={boardStage} style={vars({ '--cols': cols, '--rows': rows })}>
         {free
           ? <FreeBoard style={style} count={c.items.length} items={c.items} centre={c.settings.boardCentre} renderSquare={(n) => { const item = c.items[n]; return item ? <div data-sq={n} className={`ca-sq ${item.special ?? ''} ${item.special === 'start' || item.special === 'finish' ? 'sf-sq sf-' + item.special : ''} ${n === landedAt ? 'landed' : ''}`}>{squareBody(item, n)}</div> : null; }} />
-          : <div className={`ca-board ca-board-${style}`} style={vars({ '--cols': cols, '--rows': rows })}>{style === 'spiral' && art && <div className="ca-board-art" dangerouslySetInnerHTML={{ __html: art }} />}{c.items.map((item, n) => <div key={item.id} data-sq={n} className={`ca-sq ${item.special ?? ''} ${item.special === 'start' || item.special === 'finish' ? 'sf-sq sf-' + item.special : ''} ${n === landedAt ? 'landed' : ''}`} style={layout(n)}>{squareBody(item, n)}</div>)}{style === 'ladders' && art && <div className="ca-board-art" dangerouslySetInnerHTML={{ __html: art }} />}</div>}
+          : <div className={`ca-board ca-board-${style}`} style={vars({ '--cols': cols, '--rows': rows })}>{c.items.map((item, n) => <div key={item.id} data-sq={n} className={`ca-sq ${item.special ?? ''} ${item.special === 'start' || item.special === 'finish' ? 'sf-sq sf-' + item.special : ''} ${n === landedAt ? 'landed' : ''}`} style={layout(n)}>{squareBody(item, n)}</div>)}{style === 'ladders' && art && <div className="ca-board-art" dangerouslySetInnerHTML={{ __html: art }} />}</div>}
         <Pieces key={`${style}:${c.items.length}`} stage={boardStage} people={s.people} positions={positions} colours={colours} activeId={active?.id} />
         </div></div>
         <ActivitySide label="This turn" players={<PlayersRow people={s.people} colours={colours} activeId={running ? active?.id : undefined} selfId={teacher ? undefined : selfId} />} card={card} action={action} />
