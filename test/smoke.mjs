@@ -967,7 +967,7 @@ const J = {
     if (!/width:min\(100%,36\.8mm\)/.test((await printed()).style)) throw Error('“Same as screen” did not bring back the screen size on paper: ' + JSON.stringify(await printed()));
     return s;
   },
-  'Lesson editors: one instruction serves screen and paper, and older paper words print only when there is no other': async b => {
+  'Lesson editors: a task has one instruction, and a paper instruction saved before still prints until the teacher takes it away': async b => {
     const s = await session(b);
     const { p, demo } = s;
     await p.setViewportSize({ width: 1440, height: 900 });
@@ -981,17 +981,34 @@ const J = {
     await p.goto(`${BASE}/class/${demo.classId}/lesson/one-instr`);
     const sub = p.locator('.task-editor .subtask-node');
     await sub.waitFor();
-    if (await p.locator('.instr-pair, .st-paper-row').count() || /Older/.test(await p.locator('.task-frame').innerText())) throw Error('The editor still shows a separate instruction for paper.');
-    // The sub-task has no setting for one either.
-    await sub.locator('.st-l').click();
-    await p.locator('.el-win').waitFor();
-    if (/on paper/i.test(await p.locator('.el-win').innerText())) throw Error('The sub-task still offers an instruction for paper.');
+    // The saved paper instructions print, so the editor shows them: a quiet line under each instruction, with one button.
+    if (await p.locator('.instr-pair, .st-paper-row').count()) throw Error('The editor still has the instruction pair.');
+    const taskLine = p.locator('.frame-head .paper-instr'), subLine = sub.locator('.paper-instr');
+    await taskLine.waitFor();
+    if (!/^On paper: Older paper words\.\s*Use the same on paper$/.test((await taskLine.innerText()).replace(/\s+/g, ' ').trim())) throw Error('The task does not show its saved paper instruction: ' + await taskLine.innerText());
+    if (!/^On paper: Older part words\.\s*Use the same on paper$/.test((await subLine.innerText()).replace(/\s+/g, ' ').trim())) throw Error('The sub-task does not show its saved paper instruction: ' + await subLine.innerText());
     const print = (task) => p.evaluate(async (t) => { const { flattenTask } = await import('/src/lib/worksheet.ts'); const r = flattenTask(t, 'adult'); return { instructions: r.instructions, sub: r.blocks.find((x) => x.kind === 'subtask')?.text }; }, task);
     const content = (attrs) => ({ type: 'doc', content: [{ type: 'subTask', attrs, content: [{ type: 'paragraph', content: [{ type: 'text', text: 'I went home.' }] }] }] });
     const both = await print({ title: 'A', kind: 'task', instructions: 'Choose the right word.', print: { instr: 'Older paper words.' }, content: content({ id: 'a', instr: 'Complete the line.', paperInstr: 'Older part words.' }) });
-    if (both.instructions !== 'Choose the right word.' || both.sub !== 'Complete the line.') throw Error('Paper does not use the one instruction: ' + JSON.stringify(both));
+    if (both.instructions !== 'Older paper words.' || both.sub !== 'Older part words.') throw Error('A saved paper instruction no longer prints in place of the instruction: ' + JSON.stringify(both));
+    const one = await print({ title: 'A', kind: 'task', instructions: 'Choose the right word.', print: { instr: '', instrDoc: null }, content: content({ id: 'a', instr: 'Complete the line.', paperInstr: '' }) });
+    if (one.instructions !== 'Choose the right word.' || one.sub !== 'Complete the line.') throw Error('Paper does not use the one instruction: ' + JSON.stringify(one));
     const only = await print({ title: 'A', kind: 'task', instructions: '', print: { instr: 'Older paper words.' }, content: content({ id: 'a', instr: '', paperInstr: 'Older part words.' }) });
     if (only.instructions !== 'Older paper words.' || only.sub !== 'Older part words.') throw Error('Words written only for paper no longer print: ' + JSON.stringify(only));
+    // “Use the same on paper” takes it away: the sub-task's at once, the task's after it asks.
+    await subLine.getByRole('button', { name: 'Use the same on paper', exact: true }).click();
+    await subLine.waitFor({ state: 'detached' });
+    await taskLine.getByRole('button', { name: 'Use the same on paper', exact: true }).click();
+    const sure = p.getByRole('dialog', { name: 'Use the same instruction on paper?' });
+    if (!/The separate paper instruction goes\. You can’t undo this\./.test(await sure.innerText())) throw Error('The question does not say what goes: ' + await sure.innerText());
+    await sure.getByRole('button', { name: 'Use the same on paper', exact: true }).click();
+    await taskLine.waitFor({ state: 'detached' });
+    await p.waitForFunction((c) => { const t = JSON.parse(localStorage.getItem('mockfs'))[`classes/${c}/items/one-instr/tasks/t1`]; return t.print?.instr === '' && t.print?.instrDoc === null && t.instructions === 'Choose the right word.' && !/Older part words/.test(JSON.stringify(t.content)); }, demo.classId, { timeout: 15000 });
+    // Nothing adds one: no line now, and the sub-task has no setting for it.
+    if (await p.locator('.paper-instr').count() || /Older|On paper/.test(await p.locator('.task-frame').innerText())) throw Error('The editor still shows a paper instruction after it was taken away.');
+    await sub.locator('.st-l').click();
+    await p.locator('.el-win').waitFor();
+    if (/on paper/i.test(await p.locator('.el-win').innerText())) throw Error('The sub-task still offers an instruction for paper.');
     return s;
   },
   'Lesson editor: holding Backspace to the start of a task never breaks the page': async b => {

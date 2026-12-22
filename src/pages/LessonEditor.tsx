@@ -30,6 +30,8 @@ import { ask, askText, tell } from '../lib/ask';
 import { usePhone } from '../lib/useMedia';
 import { PresenterNotes, usePresenterNotes } from '../components/PresenterNotes';
 import { InstrEditor, InstrView } from '../editor/InstrEditor';
+import { PaperInstrLine } from '../editor/PaperInstrLine';
+import { savedPaperInstruction, withoutPaperInstruction } from '../lib/paperInstruction';
 import { Loader } from '../components/Loader';
 import { Fragment, lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -1431,6 +1433,12 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
                     </div>
                   ) : (
                     <InstrEditor classId={media} lessonId={itemId} key={editorKey} pictures={INSTR_PICTURES} places={linkPlaces} onSuiteScriptTask={task.kind !== 'section' ? () => openSuiteStructure('task') : undefined} doc={draft.instrDoc} text={draft.instructions} suiteScriptEnabled suiteScriptLearnerSeat={Math.max(0, fam.findIndex(version => version.id === task.id))} onChange={(instrDoc, instructions) => change({ instrDoc, instructions })} />
+                  )}
+                  {/* A paper instruction saved before tasks had one instruction still prints, so it is shown. Nothing adds one. */}
+                  {task.kind !== 'section' && savedPaperInstruction(task.print) !== null && (
+                    <PaperInstrLine text={savedPaperInstruction(task.print) ?? ''} onSame={viewer ? undefined : async () => {
+                      if (await ask('Use the same instruction on paper? The separate paper instruction goes. You can’t undo this.', { ok: 'Use the same on paper', danger: true })) void setTaskFlags(classId, itemId, task.id, { print: withoutPaperInstruction(task.print) });
+                    }} />
                   )}
                 </div>
                 <div className="frame-body">
