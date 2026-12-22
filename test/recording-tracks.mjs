@@ -18,7 +18,7 @@ for (let i = 0; ; i++) try {
   await p.evaluate(() => import('/src/media/trackStore.ts').then(() => 1));
   await p.waitForTimeout(3000);
   if (await p.evaluate(() => !!window.__mockDone)) break;
-} catch (e) { if (i >= 5) throw e; }
+} catch (e) { if (i >= 5) throw e; await new Promise((r) => setTimeout(r, 1500)); }
 const r = await p.evaluate(async () => {
   const T = await import('/src/media/trackStore.ts');
   const { auth } = await import('/src/lib/firebase.ts');
