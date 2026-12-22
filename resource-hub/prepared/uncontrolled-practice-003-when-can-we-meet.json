@@ -510,31 +510,7 @@
           },
           {
            "type": "text",
-           "text": "Are you free on "
-          },
-          {
-           "type": "gap",
-           "attrs": {
-            "id": "wcwmag1",
-            "answers": [],
-            "noCorrectAnswer": true
-           }
-          },
-          {
-           "type": "text",
-           "text": " at "
-          },
-          {
-           "type": "gap",
-           "attrs": {
-            "id": "wcwmag2",
-            "answers": [],
-            "noCorrectAnswer": true
-           }
-          },
-          {
-           "type": "text",
-           "text": "?"
+           "text": "Are you free on ______ at ______?"
           }
          ]
         },
@@ -552,19 +528,7 @@
           },
           {
            "type": "text",
-           "text": "Yes, I am. / No, I’m not. I’m at "
-          },
-          {
-           "type": "gap",
-           "attrs": {
-            "id": "wcwmag3",
-            "answers": [],
-            "noCorrectAnswer": true
-           }
-          },
-          {
-           "type": "text",
-           "text": "."
+           "text": "Yes, I am. / No, I’m not. I’m at ______."
           }
          ]
         }
@@ -581,8 +545,9 @@
          "type": "gap",
          "attrs": {
           "id": "wcwmag4",
-          "answers": [],
-          "noCorrectAnswer": true
+          "answers": [
+           "Thursday"
+          ]
          }
         },
         {
@@ -593,8 +558,15 @@
          "type": "gap",
          "attrs": {
           "id": "wcwmag5",
-          "answers": [],
-          "noCorrectAnswer": true
+          "answers": [
+           "4 p.m.",
+           "4",
+           "four",
+           "4pm",
+           "4 pm",
+           "4.00",
+           "4:00"
+          ]
          }
         },
         {
@@ -1562,31 +1534,7 @@
           },
           {
            "type": "text",
-           "text": "Are you free on "
-          },
-          {
-           "type": "gap",
-           "attrs": {
-            "id": "wcwmbg1",
-            "answers": [],
-            "noCorrectAnswer": true
-           }
-          },
-          {
-           "type": "text",
-           "text": " at "
-          },
-          {
-           "type": "gap",
-           "attrs": {
-            "id": "wcwmbg2",
-            "answers": [],
-            "noCorrectAnswer": true
-           }
-          },
-          {
-           "type": "text",
-           "text": "?"
+           "text": "Are you free on ______ at ______?"
           }
          ]
         },
@@ -1604,19 +1552,7 @@
           },
           {
            "type": "text",
-           "text": "Yes, I am. / No, I’m not. I’m at "
-          },
-          {
-           "type": "gap",
-           "attrs": {
-            "id": "wcwmbg3",
-            "answers": [],
-            "noCorrectAnswer": true
-           }
-          },
-          {
-           "type": "text",
-           "text": "."
+           "text": "Yes, I am. / No, I’m not. I’m at ______."
           }
          ]
         }
@@ -1633,8 +1569,9 @@
          "type": "gap",
          "attrs": {
           "id": "wcwmbg4",
-          "answers": [],
-          "noCorrectAnswer": true
+          "answers": [
+           "Thursday"
+          ]
          }
         },
         {
@@ -1645,8 +1582,15 @@
          "type": "gap",
          "attrs": {
           "id": "wcwmbg5",
-          "answers": [],
-          "noCorrectAnswer": true
+          "answers": [
+           "4 p.m.",
+           "4",
+           "four",
+           "4pm",
+           "4 pm",
+           "4.00",
+           "4:00"
+          ]
          }
         },
         {

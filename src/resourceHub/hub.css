@@ -255,6 +255,9 @@ html:root .shell.rh-app-shell > .topbar.suite-topbar { width:calc(100% + var(--s
 :root[data-theme='dark'] .rh-app-shell :is(.hb-panel, .hb-side, .hb-card, .hb-rows, .hb-pick, .hb-btn, .hb-filter-btn, .sel.hb-filter, .hb-search, .hb-icon-btn, .hb-save-mark) { background:var(--paper); border-color:var(--hair); color:var(--ink); }
 :root[data-theme='dark'] .rh-app-shell :is(.hb-head p, .hb-pick-note, .hb-meta, .hb-card-do, .hb-lrow-main small, .hb-uses, .hb-coll-head p, .hb-row-sub, .hb-side li button em) { color:var(--muted); }
 :root[data-theme='dark'] .rh-app-shell .hb-side li button { color:var(--ink); }
+:root[data-theme='dark'] .rh-app-shell :is(.hb-side-levels button, .hb-level) { background:color-mix(in srgb, var(--lv) 26%, var(--paper)); color:color-mix(in srgb, var(--lv) 45%, #fff); }
+:root[data-theme='dark'] .rh-app-shell .hb-side-levels button:hover { background:color-mix(in srgb, var(--lv) 38%, var(--paper)); }
+:root[data-theme='dark'] .rh-app-shell .hb-side-levels button.on { background:color-mix(in srgb, var(--lv) 70%, var(--paper)); color:#fff; }
 :root[data-theme='dark'] .rh-app-shell .hb-side li button.on, :root[data-theme='dark'] .rh-app-shell .hb-btn.primary { background:var(--hb-olive); border-color:var(--hb-olive); color:#fff; }
 :root[data-theme='dark'] .rh-app-shell .hb-seg button.on { background:var(--paper); color:var(--ink); }
 :root[data-theme='dark'] .rh-app-shell .hb-lrow { border-color:var(--hair); }
