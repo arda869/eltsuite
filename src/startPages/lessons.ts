@@ -387,9 +387,10 @@ Tell the class what your group decided, and why.
 - What was last?
 [[/speaking]]
 ## Look at the language
-instructions: Which sentence sounds better in a group discussion? Choose one in each pair.
-You’re wrong. / {{?radio:*I’m not sure I agree.|You’re wrong.}}
-Next! / {{?radio:Next!|*Shall we go on to the next one?}}
+instructions: Choose the sentence that sounds better in a group discussion.
+When you don’t agree: {{?radio:*I’m not sure I agree.|You’re wrong.}}
+When it’s time to move on: {{?radio:We’ve finished this one.|*Shall we go on to the next one?}}
+When you want an idea from someone quiet: {{?radio:*What do you think, Sam?|Say something, Sam.}}
 [[notes]]
 Add sentences you heard during the task: some that worked well and some to make better.
 [[/notes]]
@@ -462,10 +463,12 @@ The room was {{too noisy for us}} to hear.
 [[/transform]]
 ## Match the speakers
 instructions: Three people talk about learning. Read what they say. Then choose the right person for each question.
+[[box style=box label="Three speakers"]]
+**A  Mina:** I learn best with other people. If I study alone, I stop after ten minutes.
+**B  Tom:** I like to see my progress, so I write down what I’ve done at the end of each week.
+**C  Ada:** I never study at a desk. I listen to something new on the way to work.
+[[/box]]
 [[matching options=A,B,C]]
-A: Mina: “I learn best with other people. If I study alone, I stop after ten minutes.”
-B: Tom: “I like to see my progress, so I write down what I’ve done at the end of each week.”
-C: Ada: “I never study at a desk. I listen to something new on the way to work.”
 Who keeps a record of their work? = B
 Who learns while travelling? = C
 Who needs company to study? = A
@@ -517,7 +520,7 @@ export const LESSON_TEMPLATES: LessonTemplate[] = [
   { app: 'lessons', id: 'grammar', group: 'Language', name: 'Grammar lesson', about: 'Notice, work out, practise, use', text: grammar },
   { app: 'lessons', id: 'vocabulary', group: 'Language', name: 'Vocabulary lesson', about: 'Meet new words, then use them', text: vocabulary },
   { app: 'lessons', id: 'speaking', group: 'Skills', name: 'Speaking lesson', about: 'Think, talk to a partner, look back', text: speaking },
-  { app: 'lessons', id: 'listening', group: 'Skills', name: 'Listening lesson', about: 'With a message you can read aloud', text: listening },
+  { app: 'lessons', id: 'listening', group: 'Skills', name: 'Listening lesson', about: 'A message to read aloud', text: listening },
   { app: 'lessons', id: 'writing', group: 'Skills', name: 'Writing lesson', about: 'Example, plan, write, check', text: writing },
   { app: 'lessons', id: 'exam', group: 'Exams and tests', name: 'Exam practice', about: 'Six parts in the Exam Prep style', style: 'exam', text: exam },
   { app: 'lessons', id: 'test', group: 'Exams and tests', name: 'Short test', about: '20 marks, with an answer key', text: test },

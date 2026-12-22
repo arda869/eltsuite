@@ -332,7 +332,7 @@ export function AppFiles({ app, embedded = false }: { app: AppKey; embedded?: bo
                     {icon(e)}
                     <span className="af-t">
                       <b title={e.title}>{e.title}</b>
-                      <span>{[kindWord(e), people(e.doc)].filter(Boolean).join(' · ')}</span>
+                      <span>{[kindWord(e), people(e.doc)].filter(Boolean).join(' · ')}{e.at ? <i className="af-when-phone"> · {ago(e.at)}</i> : null}</span>
                     </span>
                     <span className="af-where">{whereText(e)}</span>
                     <span className="af-who">{e.who || 'Me'}</span>

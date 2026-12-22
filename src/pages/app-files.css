@@ -6,7 +6,7 @@ html:root .af > * { flex: none; }
 .af.dropping { outline: 2px dashed var(--app-deep, var(--app)); outline-offset: -8px; }
 
 .af-head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
-.sp-make-h .af-head { flex: none; }
+.mk-make-h .af-head { flex: none; }
 .af-head .page-title { font: 500 28px/1.1 var(--serif); margin: 0; }
 .af-grow { flex: 1; }
 .af-head .btn.primary { background: color-mix(in srgb, var(--app) 85%, #000); border-color: transparent; }
@@ -55,6 +55,8 @@ html:root .af > .af-busy:not(.on) { position: absolute; width: 1px; height: 1px;
 .af-star.on { color: #a8700f; }
 :root[data-theme='dark'] .af-star.on { color: #e0b05a; }
 
+.af-when-phone { display: none; font-style: normal; }
+
 /* The same files as cards */
 .af-cards { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 16px; }
 .af-card { position: relative; display: flex; flex-direction: column; min-width: 0; border: 1px solid var(--hair); border-radius: 12px; background: var(--paper); }
@@ -74,12 +76,12 @@ html:root .af > .af-busy:not(.on) { position: absolute; width: 1px; height: 1px;
   .af-who, .af-th button:nth-child(3) { display: none; }
 }
 @media (max-width: 640px) {
-  .af-table { --af-cols: minmax(0, 1fr) auto; }
+  .af-table { --af-cols: minmax(0, 1fr); }
   .af-th { display: none; }
   .af-list { border-top: 1px solid var(--hair); }
   .af-open { height: 60px; padding-left: 0; column-gap: 8px; }
-  .af-where { display: none; }
-  .af-when { font-size: 12.5px; }
+  .af-where, .af-when { display: none; }
+  .af-when-phone { display: inline; }
   .af-acts { width: 76px; padding: 0; gap: 0; }
   .af-q { flex: 1 1 0; width: auto; min-width: 0; }
   .af-tabs { flex: 1 0 100%; margin-inline: -16px; padding-inline: 16px; }

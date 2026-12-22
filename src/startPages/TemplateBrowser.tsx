@@ -35,34 +35,34 @@ export function TemplateBrowser({ kicker, list, makeLabel, menu, busy, onMake, o
     if (first && on.group !== g) setOn(first);
   };
   return (
-    <Window size="xl" steady kicker={kicker} title="More templates" onClose={onClose} className={'sp-win' + (looking ? ' looking' : '')} bodyClassName="wn-split sp-win-b"
+    <Window size="xl" steady kicker={kicker} title="More templates" onClose={onClose} className={'mk-win' + (looking ? ' looking' : '')} bodyClassName="wn-split mk-win-b"
       note={busy || undefined}
       actions={<>
-        <button type="button" className="btn ghost sp-back" onClick={() => setLooking(false)}><UiIcon name="back" size={16} /> All templates</button>
+        <button type="button" className="btn ghost mk-back" onClick={() => setLooking(false)}><UiIcon name="back" size={16} /> All templates</button>
         <button type="button" className="btn primary" disabled={!!busy} aria-haspopup={menu?.(on) ? 'menu' : undefined} onClick={(e) => onMake(on, e.currentTarget)}>{makeLabel(on)}{menu?.(on) && <Chevron />}</button>
       </>}>
-      <div className="sp-list">
-        <div className="sp-groups" role="group" aria-label="Kinds of template">
+      <div className="mk-list">
+        <div className="mk-groups" role="group" aria-label="Kinds of template">
           {['', ...groups.map((g) => g.name)].map((g) => <button key={g} type="button" aria-pressed={group === g} onClick={() => pickGroup(g)}>{g || 'All'}</button>)}
         </div>
         {shown.map((g) => (
           <section key={g.name} aria-label={g.name}>
             <h3>{g.name}</h3>
-            <div className="sp-grid">
+            <div className="mk-grid">
               {g.items.map((t) => (
-                <button key={t.app + t.id} type="button" className="sp-card" style={tint(t)} aria-pressed={t.id === on.id && t.app === on.app} onDoubleClick={(e) => !menu?.(t) && !busy && onMake(t, e.currentTarget)} onClick={() => { setOn(t); setLooking(true); side.current?.scrollTo(0, 0); }}>
-                  <span className="sp-tile"><TemplatePage t={t} /></span>
+                <button key={t.app + t.id} type="button" className="mk-card" style={tint(t)} aria-pressed={t.id === on.id && t.app === on.app} onDoubleClick={(e) => !menu?.(t) && !busy && onMake(t, e.currentTarget)} onClick={() => { setOn(t); setLooking(true); side.current?.scrollTo(0, 0); }}>
+                  <span className="mk-tile"><TemplatePage t={t} /></span>
                   <b>{t.name}</b>
-                  <span className="sp-about">{t.about}</span>
+                  <span className="mk-about">{t.about}</span>
                 </button>
               ))}
             </div>
           </section>
         ))}
       </div>
-      <div className="sp-look" ref={side} style={tint(on)}>
-        <div className="sp-look-t" aria-live="polite"><h3>{on.name}</h3><p>{on.about}. {on.app === 'pdf' ? 'Print it, or write on it here.' : 'Change anything you like after you make it.'}</p></div>
-        <div className="sp-look-p"><TemplatePage key={on.app + on.id} t={on} /></div>
+      <div className="mk-look" ref={side} style={tint(on)}>
+        <div className="mk-look-t" aria-live="polite"><h3>{on.name}</h3><p>{on.about}. {on.app === 'pdf' ? 'Print it, or write on it here.' : 'Change anything you like after you make it.'}</p></div>
+        <div className="mk-look-p"><TemplatePage key={on.app + on.id} t={on} /></div>
       </div>
     </Window>
   );

@@ -6,6 +6,7 @@ async function blankTask(p){const gap=p.locator('.task-insert').last();await gap
 import {documentChrome,highlightJourney} from './tuesday-latest.mjs';
 import {documentSharing} from './document-sharing.mjs';
 import {standaloneLinksGone} from './standalone-links-gone.mjs';
+import {startPagesLook,startPagesFiles,startPagesTemplates} from './start-pages.mjs';
 import {resourcesLayout,fieldCut} from './resources-layout.mjs';
 import {chooseSelect} from './select.mjs';
 import {tuesdayForms,tuesdayCoach,tuesdayLinks} from './tuesday.mjs';
@@ -1977,6 +1978,11 @@ const J = {
   'Tuesday wishlist: available inline forms and separate sheets':async b=>{const s=await session(b,{owner:true});await tuesdayForms(s,BASE,newFile,axe,A11Y_FOUND);return s;},
   'Tuesday wishlist: internal document and classroom links persist':async b=>{const s=await session(b,{owner:true});await tuesdayLinks(s,BASE,newFile,axe,A11Y_FOUND);return s;},
   'Document sharing: organisation links, revocation and signed-out return':async b=>{const s=await session(b,{owner:true});await documentSharing(s,BASE,axe,A11Y_FOUND);return s;},
+  'Start pages: templates at the top, the same edges at every width, and folded away for good':async b=>{const s=await session(b);return startPagesLook(s,BASE,axe,A11Y_FOUND);},
+  'Start pages: recent files, sorting, filtering, cards and the menu, with delete undone':async b=>{const s=await session(b);return startPagesFiles(s,BASE,axe,A11Y_FOUND);},
+  'Start pages: every lesson template opens in the lesson editor and on paper':async b=>{const s=await session(b);return startPagesTemplates(s,BASE,axe,A11Y_FOUND,'lessons');},
+  'Start pages: every Collab template opens as its preview shows it':async b=>{const s=await session(b);return startPagesTemplates(s,BASE,axe,A11Y_FOUND,'collab');},
+  'Start pages: every page to write on opens as a PDF':async b=>{const s=await session(b);return startPagesTemplates(s,BASE,axe,A11Y_FOUND,'pdf');},
   'Old standalone tasks gone: a lesson task that was linked to one opens with its content in the editor, on paper, in Teaching, as a learner, in a lesson file, in the Resource Hub copy, in a shared copy and from search':async b=>{const s=await session(b);await standaloneLinksGone(s,BASE);return s;},
   'Tuesday wishlist: text-only Teacher’s Companion':async b=>{const s=await session(b,{owner:true});await tuesdayCoach(s,BASE,axe,A11Y_FOUND);return s;},
   'Tuesday latest: document menus, citation style and matching controls':async b=>{const s=await session(b,{owner:true});await documentChrome(s,BASE,newFile,axe,A11Y_FOUND);return s;},

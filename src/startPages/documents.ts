@@ -7,6 +7,15 @@ import type { DocTemplate } from './types';
 // template starts under it.
 
 const list = (items: string[], ordered = false): JSONContent => ({ type: ordered ? 'orderedList' : 'bulletList', content: items.map((t) => ({ type: 'listItem', content: [p(t)] })) });
+/** A table with room to write in: its columns' widths in px, 700 in all, so empty ones don't close up. */
+const sized = (t: JSONContent): JSONContent => {
+  const heads = t.content?.[0]?.content ?? [];
+  const small = (i: number) => /^(Week|Time|Day|Done|Date|Cost|By when|Interaction|Skill|Part|Who)$/.test(heads[i]?.content?.[0]?.content?.[0]?.text ?? '');
+  const few = heads.filter((_, i) => small(i)).length, room = few === heads.length ? 700 / few : 100;
+  const width = (i: number) => Math.round(small(i) ? room : (700 - few * room) / (heads.length - few));
+  return { ...t, content: t.content?.map((r) => ({ ...r, content: r.content?.map((c, i) => ({ ...c, attrs: { ...c.attrs, colwidth: [width(i)] } })) })) };
+};
+const roomy = (make: () => JSONContent[]) => () => make().map((n) => (n.type === 'table' ? sized(n) : n));
 /** A building block without the heading that would repeat the document's title. */
 const block = (key: string) => () => (BUILDING_BLOCKS.find((b) => b.key === key)?.content() ?? []).filter((n, i) => i || n.type !== 'heading');
 
@@ -84,16 +93,16 @@ const group = () => [
 ];
 
 export const DOC_TEMPLATES: DocTemplate[] = [
-  { app: 'collab', id: 'plan', group: 'Planning', name: 'Lesson plan', about: 'Aims, stages and timings', content: block('plan') },
-  { app: 'collab', id: 'scheme', group: 'Planning', name: 'Scheme of work', about: 'Eight weeks on one page', content: scheme },
-  { app: 'collab', id: 'meeting', group: 'Working together', name: 'Meeting notes', about: 'Agenda, decisions and actions', content: block('meeting') },
-  { app: 'collab', id: 'comments', group: 'Learners and families', name: 'Report comments', about: 'With phrases to start from', content: comments },
-  { app: 'collab', id: 'letter', group: 'Learners and families', name: 'Letter home', about: 'With a slip to sign and send back', content: letter },
-  { app: 'collab', id: 'group', group: 'Learners and families', name: 'Group writing', about: 'Learners plan and write together', content: group },
-  { app: 'collab', id: 'week', group: 'Planning', name: 'Week plan', about: 'Five days and a to-do list', content: week },
-  { app: 'collab', id: 'cover', group: 'Planning', name: 'Cover lesson', about: 'Notes for whoever takes your class', content: cover },
-  { app: 'collab', id: 'observation', group: 'Working together', name: 'Observation notes', about: 'Timed notes and next steps', content: block('observation') },
-  { app: 'collab', id: 'progress', group: 'Learners and families', name: 'Progress notes', about: 'One learner, over time', content: progress },
-  { app: 'collab', id: 'event', group: 'Working together', name: 'Event or trip', about: 'Jobs, times, costs and checks', content: event },
-  { app: 'collab', id: 'reflection', group: 'Working together', name: 'Lesson reflection', about: 'What worked and what to change', content: block('reflection') },
+  { app: 'collab', id: 'plan', group: 'Planning', name: 'Lesson plan', about: 'Aims, stages and timings', content: roomy(block('plan')) },
+  { app: 'collab', id: 'scheme', group: 'Planning', name: 'Scheme of work', about: 'Eight weeks on one page', content: roomy(scheme) },
+  { app: 'collab', id: 'meeting', group: 'Working together', name: 'Meeting notes', about: 'Agenda, decisions and actions', content: roomy(block('meeting')) },
+  { app: 'collab', id: 'comments', group: 'Learners and families', name: 'Report comments', about: 'With phrases to start from', content: roomy(comments) },
+  { app: 'collab', id: 'letter', group: 'Learners and families', name: 'Letter home', about: 'With a slip to sign and send back', content: roomy(letter) },
+  { app: 'collab', id: 'group', group: 'Learners and families', name: 'Group writing', about: 'Learners plan and write together', content: roomy(group) },
+  { app: 'collab', id: 'week', group: 'Planning', name: 'Week plan', about: 'Five days and a to-do list', content: roomy(week) },
+  { app: 'collab', id: 'cover', group: 'Planning', name: 'Cover lesson', about: 'Notes for whoever takes your class', content: roomy(cover) },
+  { app: 'collab', id: 'observation', group: 'Working together', name: 'Observation notes', about: 'Timed notes and next steps', content: roomy(block('observation')) },
+  { app: 'collab', id: 'progress', group: 'Learners and families', name: 'Progress notes', about: 'One learner, over time', content: roomy(progress) },
+  { app: 'collab', id: 'event', group: 'Working together', name: 'Event or trip', about: 'Jobs, times, costs and checks', content: roomy(event) },
+  { app: 'collab', id: 'reflection', group: 'Working together', name: 'Lesson reflection', about: 'What worked and what to change', content: roomy(block('reflection')) },
 ];

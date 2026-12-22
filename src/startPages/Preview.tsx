@@ -40,7 +40,7 @@ function LessonPage({ t }: { t: LessonTemplate }) {
     sheetOf(t).then((s) => on && setSheet(s), () => {});
     return () => void (on = false);
   }, [t]);
-  return sheet ? <LessonSheet sheet={sheet} /> : <span className="sp-wait"><i /><i /><i /><i /><i /></span>;
+  return sheet ? <LessonSheet sheet={sheet} /> : <span className="mk-wait"><i /><i /><i /><i /><i /></span>;
 }
 function LessonSheet({ sheet }: { sheet: Sheet }) {
   const css = useShadowCss(sheet.css);
@@ -53,9 +53,9 @@ function LessonSheet({ sheet }: { sheet: Sheet }) {
 }
 
 function DocPagePreview({ t }: { t: DocTemplate }) {
-  const html = useMemo(() => docHtml(t.content()).replace(/<input[^>]*>/g, '<i class="sp-check"></i>'), [t]); // a tick box in a picture isn’t one
+  const html = useMemo(() => docHtml(t.content()).replace(/<input[^>]*>/g, '<i class="mk-check"></i>'), [t]); // a tick box in a picture isn’t one
   return (
-    <div className="sp-doc cd-doc doc">
+    <div className="mk-doc cd-doc doc">
       <div className="dp-h1">{t.name}</div>
       <div className="ProseMirror" dangerouslySetInnerHTML={{ __html: html }} />
     </div>
@@ -64,7 +64,7 @@ function DocPagePreview({ t }: { t: DocTemplate }) {
 
 function PageArt({ d }: { d: PageDrawing }) {
   return (
-    <svg className="sp-page" viewBox={`0 0 ${A4.w} ${A4.h}`} width={PAGE_W} height={PAGE_H}>
+    <svg className="mk-page" viewBox={`0 0 ${A4.w} ${A4.h}`} width={PAGE_W} height={PAGE_H}>
       {d.lines.map((l, i) => <line key={i} x1={l.x1} y1={l.y1} x2={l.x2} y2={l.y2} stroke={INK[l.ink ?? 'line']} strokeWidth={(l.weight ?? WEIGHT) * 1.4} strokeDasharray={l.dots ? `0 ${l.dots}` : l.dash ? DASH.join(' ') : undefined} strokeLinecap={l.dots ? 'round' : undefined} />)}
       {d.words?.map((w, i) => <path key={i} d={PAGE_WORDS[w.word]} transform={`translate(${w.x} ${w.y})`} fill={INK.word} />)}
     </svg>
@@ -83,14 +83,14 @@ export function TemplatePage({ t }: { t: StartTemplate }) {
     return () => ro.disconnect();
   }, []);
   return (
-    <span className="sp-paper" ref={box} aria-hidden="true" {...{ inert: '' }}>
-      <span className="sp-sheet" style={{ width: PAGE_W, height: PAGE_H, transform: `scale(${width / PAGE_W || 0.15})` }}>
+    <span className="mk-paper" data-light-ok="" ref={box} aria-hidden="true" {...{ inert: '' }}>
+      <span className="mk-sheet" style={{ width: PAGE_W, height: PAGE_H, transform: `scale(${width / PAGE_W || 0.15})` }}>
         {t.app === 'lessons' ? <LessonPage t={t} /> : t.app === 'collab' ? <DocPagePreview t={t} /> : <PageArt d={t.draw} />}
       </span>
     </span>
   );
 }
 /** An empty page with a plus: a blank file. */
-export const BlankPage = () => <span className="sp-paper sp-blank" aria-hidden="true"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round"><path d="M12 5v14M5 12h14" /></svg></span>;
+export const BlankPage = () => <span className="mk-paper mk-blank" data-light-ok="" aria-hidden="true"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round"><path d="M12 5v14M5 12h14" /></svg></span>;
 /** A page going up: bring your own file. */
-export const UploadPage = () => <span className="sp-paper sp-blank" aria-hidden="true"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"><path d="M12 15.5V5M8 8.8l4-3.8 4 3.8M5 15.5V19h14v-3.5" /></svg></span>;
+export const UploadPage = () => <span className="mk-paper mk-blank" data-light-ok="" aria-hidden="true"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"><path d="M12 15.5V5M8 8.8l4-3.8 4 3.8M5 15.5V19h14v-3.5" /></svg></span>;

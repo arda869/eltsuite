@@ -19,31 +19,31 @@ export function MakeRow({ app, title, cards, more, actions, busy }: { app: strin
   useLayoutEffect(() => {
     const el = row.current;
     if (!el) return;
-    const read = () => setFit(window.matchMedia('(max-width: 640px)').matches ? cards.length : cardsThatFit(el.clientWidth));
+    const read = () => setFit(window.matchMedia('(max-width: 640px)').matches ? cards.length : cardsThatFit(el.clientWidth, el.querySelector('li')?.offsetWidth || undefined));
     read();
     const ro = new ResizeObserver(read);
     ro.observe(el);
     return () => ro.disconnect();
   }, [folded, cards.length]);
   return (
-    <section className={'sp-make' + (folded ? ' folded' : '')} aria-labelledby={id}>
-      <header className="sp-make-h">
+    <section className={'mk-make' + (folded ? ' folded' : '')} aria-labelledby={id}>
+      <header className="mk-make-h">
         <h2 id={id}>{title}</h2>
-        <button type="button" className="sp-fold" aria-expanded={!folded} aria-controls={id + 'r'} onClick={() => setStartPrefs({ fold: [app, !folded] })}>
+        <button type="button" className="mk-fold" aria-expanded={!folded} aria-controls={id + 'r'} onClick={() => setStartPrefs({ fold: [app, !folded] })}>
           {folded ? 'Show templates' : 'Hide templates'}<Chevron open={!folded} />
         </button>
-        <span className="sp-grow" />
-        {more && <button type="button" className="btn ghost sp-more" aria-haspopup="dialog" onClick={more}>More templates</button>}
+        <span className="mk-grow" />
+        {more && <button type="button" className="btn ghost mk-more" aria-haspopup="dialog" onClick={more}>More templates</button>}
         {actions}
       </header>
       {!folded && (
-        <ul className={'sp-cards' + (fit < cards.length ? ' full' : '')} id={id + 'r'} ref={row}>
+        <ul className={'mk-cards' + (fit < cards.length ? ' full' : '')} id={id + 'r'} ref={row}>
           {cards.slice(0, fit).map((c) => (
             <li key={c.id} style={c.colour ? { ['--app' as string]: c.colour } : undefined}>
-              <button type="button" className="sp-card" disabled={busy} aria-haspopup={c.menu ? 'menu' : undefined} onClick={(e) => c.onPick(e.currentTarget)}>
-                <span className="sp-tile">{c.art}</span>
+              <button type="button" className="mk-card" disabled={busy} aria-haspopup={c.menu ? 'menu' : undefined} onClick={(e) => c.onPick(e.currentTarget)}>
+                <span className="mk-tile">{c.art}</span>
                 <b>{c.name}</b>
-                <span className="sp-about">{c.about}</span>
+                <span className="mk-about">{c.about}</span>
               </button>
             </li>
           ))}

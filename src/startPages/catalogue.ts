@@ -15,6 +15,6 @@ export function groupsOf<T extends { group: string }>(list: T[]): { name: string
   return [...by].map(([name, items]) => ({ name, items }));
 }
 
-/** How many cards of one width fit in the row: whole cards only, and at least two. */
+/** How many cards of one width (200 px; 176 px on a tablet) fit in the row: whole cards only, and at least two. */
 export const CARD = 200, CARD_GAP = 16;
 export const cardsThatFit = (width: number, card = CARD, gap = CARD_GAP) => Math.max(2, Math.floor((width + gap) / (card + gap)));
