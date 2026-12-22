@@ -4,7 +4,8 @@ import { NodeViewContent, NodeViewWrapper, ReactNodeViewRenderer, type NodeViewP
 import { TextSelection } from '@tiptap/pm/state';
 import { useEditorClass } from '../editor/context';
 import { openMenuAt } from '../components/ContextMenu';
-import { PdfStack, fromStack, toStack, useSpread } from './PdfStack';
+import { BOX_W, PdfStack, fromStack, toStack, useSpread } from './PdfStack';
+import { nearest, rowsBetween, sizeNear, wordsOn } from './markWords';
 import type { PageSize } from './pdfData';
 import { newMedia } from '../editor/MediaNode';
 
@@ -28,6 +29,9 @@ export const setPdfQuestions = (list: QCmd[]) => void (QUESTIONS = list);
 const markBg = (k: string) => MARK_COLORS.find((c) => c.k === k)?.bg ?? MARK_COLORS[0].bg;
 
 type Store = { tool: PdfTool; color: string; ink: string; shape?: ShapeKind; pending?: QCmd | null };
+// Once a pen has been used, only the pen writes: a finger or a resting hand moves the page.
+let penUsed = false;
+export const PEN_USED = 'll:pdf-pen';
 export const pdfStore = (e: Editor): Store => (e.storage as unknown as { pdfBlock: Store }).pdfBlock;
 export function setPdfTool(e: Editor, tool: PdfTool, color?: string, pending?: QCmd | null) {
   const s = pdfStore(e);
@@ -73,11 +77,14 @@ function BlockView({ node, editor, getPos }: NodeViewProps) {
   const pages = (node.attrs.pages as PageSize[]) ?? [];
   const [draft, setDraft] = useState<{ x: number; y: number; w: number; h: number } | null>(null);
   const [line, setLine] = useState<{ page: number; pts: [number, number][]; color: string } | null>(null);
+  const [rows, setRows] = useState<{ page: number; x: number; y: number; w: number; h: number }[]>([]);
   const [shapeDraft, setShapeDraft] = useState<ShapeAttrs | null>(null);
   const editable = editor.isEditable;
   const tool = editable ? store.tool : 'select';
   const down = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (e.pointerType === 'pen' && !penUsed) { penUsed = true; window.dispatchEvent(new CustomEvent(PEN_USED)); }
     if (!editable || tool === 'select' || tool === 'edit' || e.button !== 0) return;
+    if (e.pointerType === 'touch' && (tool === 'draw' || tool === 'erase' || tool === 'mark') && (penUsed || !e.isPrimary)) return moveByFinger(e);
     if ((e.target as HTMLElement).closest('.pdf-box, .pdf-mark, .pdf-tools')) return;
     const r = e.currentTarget.getBoundingClientRect();
     if (tool === 'erase') {
@@ -88,7 +95,7 @@ function BlockView({ node, editor, getPos }: NodeViewProps) {
         if (c.type.name !== 'pdfInk') return;
         const at = toStack(pages, c.attrs.page, 0, 0);
         for (const [px, py] of (c.attrs.pts ?? []) as [number, number][]) {
-          const x = r.left + px * r.width;
+          const x = r.left + ((at.pageLeft + px * at.pageW) / 100) * r.width;
           const y = r.top + ((at.top + py * at.pageH) / 100) * r.height;
           const d = Math.hypot(x - e.clientX, y - e.clientY);
           if (!best || d < best.d) best = { pos: start + off, size: c.nodeSize, d };
@@ -98,7 +105,7 @@ function BlockView({ node, editor, getPos }: NodeViewProps) {
       node.forEach((c, off) => {
         if (c.type.name !== 'pdfShape') return;
         const at = toStack(pages, c.attrs.page, 0, 0);
-        const xs = [c.attrs.x1, c.attrs.x2].map((v: number) => r.left + v * r.width), ys = [c.attrs.y1, c.attrs.y2].map((v: number) => r.top + ((at.top + v * at.pageH) / 100) * r.height);
+        const xs = [c.attrs.x1, c.attrs.x2].map((v: number) => r.left + ((at.pageLeft + v * at.pageW) / 100) * r.width), ys = [c.attrs.y1, c.attrs.y2].map((v: number) => r.top + ((at.top + v * at.pageH) / 100) * r.height);
         const inside = e.clientX >= Math.min(...xs) - 8 && e.clientX <= Math.max(...xs) + 8 && e.clientY >= Math.min(...ys) - 8 && e.clientY <= Math.max(...ys) + 8;
         if (inside && (!best || best.d > 0)) best = { pos: start + off, size: c.nodeSize, d: 0 };
       });
@@ -113,10 +120,14 @@ function BlockView({ node, editor, getPos }: NodeViewProps) {
     const fy = (e.clientY - r.top) / r.height;
     e.preventDefault();
     const end = (getPos() ?? 0) + node.nodeSize - 1;
+    // A place on the screen, in the measures of one page.
+    const on = (page: number, cx: number, cy: number): [number, number] => { const s = toStack(pages, page, 0, 0); return [(((cx - r.left) / r.width) * 100 - s.pageLeft) / s.pageW, (((cy - r.top) / r.height) * 100 - s.top) / s.pageH]; };
+    const lim = (v: number) => Math.max(0, Math.min(1, v));
+    const wrapOf = (page: number) => stackOf(e.currentTarget)?.querySelectorAll<HTMLElement>('.pdf-pagewrap')[page];
     if (tool === 'text') {
       const at = fromStack(pages, fx, fy);
       const { schema } = editor.state;
-      const box = schema.nodes.pdfBox.create({ page: at.page, x: Math.min(at.x, 0.7), y: at.y, w: store.pending?.key === 'media' ? 0.46 : 0.3, tone: 'paper' }, schema.nodes.paragraph.create());
+      const box = schema.nodes.pdfBox.create(newBox(at, { w: store.pending?.key === 'media' ? 0.46 : 0.3, question: !!store.pending, fs: pages[at.page] ? sizeNear(wrapOf(at.page), e.clientX, e.clientY, ((toStack(pages, at.page, 0, 0).pageW / 100) * r.width) / pages[at.page].w) : 12 }), schema.nodes.paragraph.create());
       const tr = editor.state.tr.insert(end, box);
       tr.setSelection(TextSelection.create(tr.doc, end + 2));
       editor.view.dispatch(tr.scrollIntoView());
@@ -153,8 +164,7 @@ function BlockView({ node, editor, getPos }: NodeViewProps) {
         return;
       }
       // Lines, arrows, boxes and circles: drag from one corner (or end) to the other, on one page.
-      const pageTop = toStack(pages, a0.page, 0, 0).top / 100, pageH = toStack(pages, a0.page, 0, 0).pageH / 100;
-      const at = (cx: number, cy: number) => ({ x: Math.max(0, Math.min(1, (cx - r.left) / r.width)), y: Math.max(0, Math.min(1, ((cy - r.top) / r.height - pageTop) / pageH)) });
+      const at = (cx: number, cy: number) => { const [x, y] = on(a0.page, cx, cy); return { x: lim(x), y: lim(y) }; };
       let cur = { x1: a0.x, y1: a0.y, x2: a0.x, y2: a0.y };
       const move = (ev: PointerEvent) => { const b = at(ev.clientX, ev.clientY); cur = { ...cur, x2: b.x, y2: b.y }; setShapeDraft({ page: a0.page, kind, ...cur, color: store.ink }); };
       const up = () => {
@@ -172,26 +182,47 @@ function BlockView({ node, editor, getPos }: NodeViewProps) {
       // Free drawing: the line follows the pointer, kept in the page's own measures.
       const at0 = fromStack(pages, fx, fy);
       const pts: [number, number][] = [];
-      const pageTop = toStack(pages, at0.page, 0, 0).top / 100;
-      const pageH = toStack(pages, at0.page, 0, 0).pageH / 100;
-      const add = (cx: number, cy: number) => pts.push([+((cx - r.left) / r.width).toFixed(4), +(((cy - r.top) / r.height - pageTop) / pageH).toFixed(4)]);
+      const id = e.pointerId;
+      const add = (cx: number, cy: number) => { const [x, y] = on(at0.page, cx, cy); pts.push([+x.toFixed(4), +y.toFixed(4)]); };
       add(e.clientX, e.clientY);
       const move = (ev: PointerEvent) => {
+        if (ev.pointerId !== id) return; // a hand resting beside the pen
         add(ev.clientX, ev.clientY);
         setLine({ page: at0.page, pts: [...pts], color: store.ink });
       };
-      const up = () => {
+      const up = (ev: PointerEvent) => {
+        if (ev.pointerId !== id) return;
         window.removeEventListener('pointermove', move);
         window.removeEventListener('pointerup', up);
+        window.removeEventListener('pointercancel', up);
         setLine(null);
         if (pts.length < 2) return;
         editor.view.dispatch(editor.state.tr.insert(end, editor.state.schema.nodes.pdfInk.create({ page: at0.page, pts: thin(pts), color: store.ink })));
       };
       window.addEventListener('pointermove', move);
       window.addEventListener('pointerup', up);
+      window.addEventListener('pointercancel', up);
       return;
     }
-    // A highlight: drag across the page.
+    // A highlight: across the words, line by line, when the page has words where it starts.
+    const from = fromStack(pages, fx, fy).page, words = wrapOf(from) ? wordsOn(wrapOf(from)!) : [], first = nearest(words, e.clientX, e.clientY);
+    if (first.at >= 0 && first.d < 40) {
+      let rows: ReturnType<typeof rowsBetween> = [];
+      const part = (w: (typeof rows)[number]) => { const [x, y] = on(from, w.l, w.t), [x2, y2] = on(from, w.r, w.b); return { x: lim(x), y: lim(y), w: lim(x2) - lim(x), h: lim(y2) - lim(y) }; };
+      const move = (ev: PointerEvent) => { rows = rowsBetween(words, first.at, nearest(words, ev.clientX, ev.clientY).at); setRows(rows.map((w) => ({ page: from, ...part(w) }))); };
+      const up = () => {
+        window.removeEventListener('pointermove', move);
+        window.removeEventListener('pointerup', up);
+        setRows([]);
+        if (!rows.length) return;
+        const g = rows.length > 1 ? Math.random().toString(36).slice(2, 9) : '', { schema } = editor.state;
+        editor.view.dispatch(editor.state.tr.insert(end, rows.map((w) => schema.nodes.pdfMark.create({ page: from, ...part(w), color: store.color, g }))));
+      };
+      window.addEventListener('pointermove', move);
+      window.addEventListener('pointerup', up);
+      return;
+    }
+    // On a photo, or away from any words, it is a box.
     const move = (ev: PointerEvent) => {
       const x2 = (ev.clientX - r.left) / r.width;
       const y2 = (ev.clientY - r.top) / r.height;
@@ -224,11 +255,26 @@ function BlockView({ node, editor, getPos }: NodeViewProps) {
         <NodeViewContent className="pdf-layer" />
         {line && <InkSvg pages={pages} page={line.page} pts={line.pts} color={line.color} />}
         {shapeDraft && <ShapeSvg pages={pages} a={shapeDraft} />}
+        {rows.map((w, i) => { const at = toStack(pages, w.page, w.x, w.y); return <span key={i} className="pdf-mark draft" style={{ left: `${at.left}%`, top: `${at.top}%`, width: `${w.w * at.pageW}%`, height: `${w.h * at.pageH}%`, background: markBg(store.color) }} />; })}
         {draft && <span className="pdf-mark draft" style={{ left: `${draft.x * 100}%`, top: `${draft.y * 100}%`, width: `${draft.w * 100}%`, height: `${draft.h * 100}%`, background: markBg(store.color) }} />}
       </PdfStack>
     </NodeViewWrapper>
   );
 }
+
+function moveByFinger(e: React.PointerEvent) {
+  const box = e.currentTarget.closest<HTMLElement>('.pdff-page'), id = e.pointerId;
+  if (!box || !e.isPrimary) return;
+  let x = e.clientX, y = e.clientY;
+  const move = (ev: PointerEvent) => { if (ev.pointerId !== id) return; box.scrollBy(x - ev.clientX, y - ev.clientY); x = ev.clientX; y = ev.clientY; };
+  const up = (ev: PointerEvent) => { if (ev.pointerId !== id) return; window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); window.removeEventListener('pointercancel', up); };
+  window.addEventListener('pointermove', move);
+  window.addEventListener('pointerup', up);
+  window.addEventListener('pointercancel', up);
+}
+// A new box: words go straight on the page, as big as those round them; a question has a white box, so
+// its answer lines can be read.
+const newBox = (at: { page: number; x: number; y: number }, o: { w: number; question: boolean; fs: number }) => ({ page: at.page, x: Math.min(at.x, 1 - o.w), y: at.y, w: o.w, tone: o.question ? 'paper' : 'clear', fs: o.fs });
 
 export const myColor = (e: Editor): string => ((e.storage as unknown as { collaborationCursor?: { user?: { color?: string } } }).collaborationCursor?.user?.color ?? '');
 // The tools, with an icon, a short name and a key to press for each.
@@ -253,7 +299,8 @@ export const toolHint = (e: Editor) => {
   return TOOLS.find((t) => t.k === s.tool)?.hint ?? '';
 };
 export const usePdfTool = useTool;
-const RECORDING: QCmd = { key: 'media', label: 'Recording', run: (e) => void e.chain().focus().insertContent(newMedia()).run() };
+export const pdfQuestions = () => QUESTIONS.map((q) => ({ ...q, icon: Q_ICON[q.key] }));
+export const RECORDING: QCmd = { key: 'media', label: 'Recording', run: (e) => void e.chain().focus().insertContent(newMedia()).run() };
 
 export function ToolButtons({ editor, options = true, labels = true, words = false }: { editor: Editor; options?: boolean; labels?: boolean; words?: boolean }) {
   const store = useTool(editor);
@@ -328,7 +375,7 @@ export function ToolOptions({ editor }: { editor: Editor }) {
 function BoxView({ node, editor, getPos, updateAttributes, deleteNode, selected }: NodeViewProps) {
   const ref = useRef<HTMLDivElement>(null);
   const pages = usePagesOf(editor, getPos);
-  const a = node.attrs as { page: number; x: number; y: number; w: number; tone: string; key?: boolean };
+  const a = node.attrs as { page: number; x: number; y: number; w: number; tone: string; key?: boolean; fs?: number };
   useSpread();
   const at = toStack(pages, a.page, a.x, a.y);
   const editable = editor.isEditable;
@@ -343,7 +390,7 @@ function BoxView({ node, editor, getPos, updateAttributes, deleteNode, selected 
     const y0 = e.clientY;
     const start = { left: (at.left / 100) * r.width, top: (at.top / 100) * r.height, w: a.w };
     const move = (ev: PointerEvent) => {
-      if (mode === 'size') return updateAttributes({ w: Math.max(0.08, Math.min(1 - a.x, start.w + (ev.clientX - x0) / r.width)) });
+      if (mode === 'size') return updateAttributes({ w: Math.max(0.08, Math.min(1 - a.x, start.w + (ev.clientX - x0) / ((r.width * at.pageW) / 100))) });
       const p = fromStack(pages, (start.left + ev.clientX - x0) / r.width, (start.top + ev.clientY - y0) / r.height);
       updateAttributes({ page: p.page, x: Math.min(p.x, 1 - a.w), y: p.y });
     };
@@ -355,7 +402,7 @@ function BoxView({ node, editor, getPos, updateAttributes, deleteNode, selected 
     window.addEventListener('pointerup', up);
   };
   return (
-    <NodeViewWrapper ref={ref} className={'pdf-box tone-' + (a.tone || 'paper') + (a.key ? ' is-key' : '') + (selected ? ' on' : '')} style={{ left: `${at.left}%`, top: `${at.top}%`, width: `${a.w * 100}%`, ['--pdf-col' as string]: at.pageW / 100 }}>
+    <NodeViewWrapper ref={ref} data-page={a.page} className={'pdf-box tone-' + (a.tone || 'paper') + (a.key ? ' is-key' : '') + (a.fs ? ' sized' : '') + (selected ? ' on' : '')} style={{ left: `${at.left}%`, top: `${at.top}%`, width: `${a.w * 100}%`, ['--pdf-w' as string]: `${a.w * BOX_W}px`, ['--pdf-col' as string]: at.pageW / 100, ...(a.fs ? { fontSize: (a.fs * BOX_W) / (pages[a.page]?.w ?? 595) } : {}) }}>
       {editable && (
         <span className="pdf-box-bar" contentEditable={false}>
           <span className="pdf-grip" onPointerDown={drag('move')} data-tip="Drag to move" aria-label="Move">
@@ -383,7 +430,15 @@ function BoxView({ node, editor, getPos, updateAttributes, deleteNode, selected 
   );
 }
 
-function MarkView({ node, editor, getPos, deleteNode, selected }: NodeViewProps) {
+function MarkView({ node, editor, getPos, deleteNode: deleteOne, selected }: NodeViewProps) {
+  const deleteNode = () => {
+    const g = String(node.attrs.g || ''), block = editor.state.doc.resolve(getPos() ?? 0);
+    if (!g) return deleteOne();
+    const tr = editor.state.tr, at: [number, number][] = [];
+    block.parent.forEach((n, off) => { if (n.type.name === 'pdfMark' && n.attrs.g === g) at.push([block.start() + off, n.nodeSize]); });
+    at.reverse().forEach(([p, n]) => tr.delete(p, p + n));
+    editor.view.dispatch(tr);
+  };
   const pages = usePagesOf(editor, getPos);
   useSpread();
   const a = node.attrs as { page: number; x: number; y: number; w: number; h: number; color: string };
@@ -429,7 +484,7 @@ export const PdfBox = Node.create({
   content: 'block+',
   isolating: true,
   defining: true,
-  addAttributes: () => ({ page: { default: 0 }, x: { default: 0.1 }, y: { default: 0.1 }, w: { default: 0.3 }, tone: { default: 'paper' }, key: { default: false } }),
+  addAttributes: () => ({ page: { default: 0 }, x: { default: 0.1 }, y: { default: 0.1 }, w: { default: 0.3 }, tone: { default: 'paper' }, key: { default: false }, fs: { default: null }, box: { default: null } }), // fs: the size of its words, in the page's points · box: the word box of an exercise (screen/MakeGaps)
   parseHTML: () => [{ tag: 'div[data-pdfbox]' }],
   renderHTML: ({ HTMLAttributes }) => ['div', mergeAttributes(HTMLAttributes, { 'data-pdfbox': '' }), 0],
   addNodeView: () => ReactNodeViewRenderer(BoxView),
@@ -439,7 +494,7 @@ export const PdfMark = Node.create({
   name: 'pdfMark',
   atom: true,
   selectable: true,
-  addAttributes: () => ({ page: { default: 0 }, x: { default: 0 }, y: { default: 0 }, w: { default: 0.2 }, h: { default: 0.02 }, color: { default: 'yellow' } }),
+  addAttributes: () => ({ page: { default: 0 }, x: { default: 0 }, y: { default: 0 }, w: { default: 0.2 }, h: { default: 0.02 }, color: { default: 'yellow' }, g: { default: '' } }), // g: one highlight over several lines
   parseHTML: () => [{ tag: 'span[data-pdfmark]' }],
   renderHTML: ({ HTMLAttributes }) => ['span', mergeAttributes(HTMLAttributes, { 'data-pdfmark': '' })],
   addNodeView: () => ReactNodeViewRenderer(MarkView),
@@ -488,7 +543,7 @@ export const PdfInk = Node.create({
 
 // Shapes and stamps, kept in the page's own measures (fractions of its width and height).
 export type ShapeAttrs = { page: number; kind: ShapeKind; x1: number; y1: number; x2: number; y2: number; color: string };
-const SHAPES: { k: ShapeKind; label: string; icon: string }[] = [
+export const SHAPES: { k: ShapeKind; label: string; icon: string }[] = [
   { k: 'arrow', label: 'Arrow', icon: '<path d="M5 19 19 5M10 5h9v9"/>' },
   { k: 'line', label: 'Line', icon: '<path d="M5 19 19 5"/>' },
   { k: 'rect', label: 'Box', icon: '<rect x="4" y="6" width="16" height="12" rx="1"/>' },

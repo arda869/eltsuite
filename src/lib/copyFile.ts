@@ -17,7 +17,8 @@ export async function copyFile(d: SharedDoc, me: { uid: string; name: string }, 
   await copyState(d.docKey, made.docKey).catch(() => false);
   for (const p of PARTS) {
     const rows = await getDocs(collection(db, 'sharedDocs', d.id, p)).catch(() => null);
-    await Promise.all((rows?.docs ?? []).map((r) => setDoc(doc(db, 'sharedDocs', id, p, r.id), r.data())));
+    // A PDF's older versions (kept for Undo) stay with the file they belong to.
+    await Promise.all((rows?.docs ?? []).filter((r) => p !== 'pdf' || !/^v\d/.test(r.id)).map((r) => setDoc(doc(db, 'sharedDocs', id, p, r.id), r.data())));
   }
   return id;
 }

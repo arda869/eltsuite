@@ -4,9 +4,10 @@ import { toLines, toParas, toRuns, type Letter, type Para } from './blocks';
 import { closest, fromFile, fromOurs, shipped, type Shipped } from './fontChoice';
 import type { PdfFont } from './fonts';
 import { FontBook, readPageText, rgbHex, type Box, type Glyph, type PageModel } from './pageText';
+import { HOLE, answerOf, regap, withAnswers, withGaps } from './gaps';
 import { TrueType, subsetTrueType } from './sfnt';
 import { fitScale, wrap, type Cell, type Laid } from './wrap';
-import type { Block, BlockStyle, Change, Clash, EditRun, FontNote, Made, PageBlocks, PagePicture, PdfEdit, PictureEdit, Range, Refusal, TextEdit, ViewBox } from './types';
+import type { Block, BlockStyle, Change, Clash, EditRun, FontNote, Gap, Made, PageBlocks, PagePicture, PageWords, PdfEdit, PictureEdit, Range, Refusal, Stamp, TextEdit, ViewBox, WordBlock } from './types';
 
 // The editing engine: reads a PDF's own words as paragraphs, and writes changed ones back into the
 // page as real text. Letters that change are cut out of the page's instructions and new ones written
@@ -178,7 +179,7 @@ export class PdfEditor {
   }
   // Which font draws each part. `own` letters come first; otherwise one of ours for the whole paragraph.
   private async faces(m: PageModel, runs: EditRun[]): Promise<{ faces: Face[]; note: FontNote | null; noLetters: string[] }> {
-    const want = runs.map((r) => { const g = m.glyphs[r.s], f = g.font.info, it = f.italic || Math.abs(g.skew) > 0.1; return { g, text: r.t.replace(/[\n\t]/g, ' ').normalize('NFC'), bold: r.b ?? f.bold, italic: r.i ?? it, skewed: !f.italic && Math.abs(g.skew) > 0.1 && (r.i ?? true) }; });
+    const want = runs.map((r) => { const g = m.glyphs[r.s], f = g.font.info, it = f.italic || Math.abs(g.skew) > 0.1; return { g, text: r.gw ? '' : r.t.replace(/[\n\t]/g, ' ').normalize('NFC'), bold: r.b ?? f.bold, italic: r.i ?? it, skewed: !f.italic && Math.abs(g.skew) > 0.1 && (r.i ?? true) }; });
     const picked = runs.find((r) => r.f)?.f;
     if (!picked) {
       const parts = want.map((w) => {
@@ -230,6 +231,7 @@ return { faces: got.map((c) => ({ pdf: c.f, ours: null, bold: false, italic: fal
         c += ch.length;
         if (i < e.from || i >= e.to) continue;
         let w = 0, gap = 0;
+        if (r.gw) { cells.push({ ch: HOLE, w: r.gw * scale, run: k, size, gap: 0 }); continue; }
         if (ch === '\u00ad') { const w = face.pdf ? (face.pdf.encode('-')?.w ?? 0) * size * g.hs : (face.ours!.ttf.width(face.ours!.ttf.unicode().get(45) ?? 0) / face.ours!.ttf.upm) * size; cells.push({ ch, w: 0, hyphen: w, run: k, size, gap: 0 }); continue; }
         if (ch !== '\n') {
           const isSpace = ch === ' ' || ch === '\t';
@@ -300,6 +302,7 @@ return { faces: got.map((c) => ({ pdf: c.f, ours: null, bold: false, italic: fal
     const first = await this.faces(m, runs);
     if (first.noLetters.length) return { edit: null, note: null, clash: null, noLetters: first.noLetters };
     if (same && !first.note) e = await this.keepLines(pg, p, blank, orig);
+    if (had?.gaps?.length && had.full) { const g = regap(e.runs, had.full, had.gaps); if (g.gaps.length) Object.assign(e, g); }
     const { note } = await this.faces(m, e.runs);
     return { edit: e, note, face: first.faces.find((f) => f.ours)?.ours?.ship.key, clash: await this.clash(pg, p, e, edits) };
   }
@@ -378,36 +381,81 @@ return { faces: got.map((c) => ({ pdf: c.f, ours: null, bold: false, italic: fal
     return s === null ? null : ok.get(s)!;
   }
 
-  // Call 2 for other screens: take chosen words out of a block and leave a gap to write in. The gap
-  // is as long as the words, or `length` (in points). Returns the words, for an answer key.
-  async replaceWithGap(n: number, id: string, from: number, to: number, length: 'same' | number, base: number, edits: PdfEdit[] = []): Promise<Made & { removed: string }> {
-    const pg = this.page(n), p = this.find(n, id), m = pg.model;
+  // The gaps of a block: every one it should have now, counted in its whole words. Each is as long as
+  // its words, or `length` points; one that would push the line too far keeps the length of its words.
+  async setGaps(n: number, id: string, gaps: Gap[], length: 'same' | number, base: number, edits: PdfEdit[] = []): Promise<Made> {
+    const pg = this.page(n), p = this.find(n, id);
     const had = current(edits, n).find((e): e is TextEdit => e.k === 'text' && e.id === id);
-    const runs = had?.runs ?? this.runsOf(p), text = textOf(runs);
-    while (from < to && /\s/.test(text[from])) from++;
-    while (to > from && /\s/.test(text[to - 1])) to--;
-    const removed = text.slice(from, to);
-    if (!removed) return { edit: null, note: null, clash: null, removed: '' };
-    let c = 0;
-    const at0 = runs.findIndex((r) => { c += r.t.length; return from < c; }), r0 = runs[at0], g = m.glyphs[r0.s];
-    const { faces } = await this.faces(m, [{ ...r0, t: '_' }]);
-    const f = faces[0], size = r0.z ?? g.size;
-    const one = f?.pdf ? (f.pdf.encode('_')?.w ?? 0.5) * size * g.hs : f?.ours ? (f.ours.ttf.width(f.ours.ttf.unicode().get(95) ?? 0) / f.ours.ttf.upm) * size : size / 2;
-    let long = 0;
-    if (length === 'same') { const { cells } = await this.lay(pg, { ...blankOf(n, id, base, pg, p), runs, from, to }); long = cells.reduce((k, x) => k + x.w, 0); } else long = length;
-    const blanks = '_'.repeat(Math.max(2, Math.round(long / one)));
-    const next: EditRun[] = [];
-    let k = 0;
-    runs.forEach((r, i) => {
-      const a = k, z = k + r.t.length;
-      k = z;
-      const head = r.t.slice(0, Math.max(0, from - a)), tail = r.t.slice(Math.min(r.t.length, Math.max(0, to - a)));
-      if (i === at0) { if (head) next.push({ ...r, t: head }); next.push({ ...r, t: blanks, u: false }); if (tail) next.push({ ...r, t: tail }); }
-      else { const t = z <= from || a >= to ? r.t : head + tail; if (t) next.push({ ...r, t }); }
-    });
-    const made = await this.makeEdit(n, id, { runs: next }, base, edits);
-    if (made.edit) made.edit.gap = true;
-    return { ...made, removed };
+    const full = had?.full ?? had?.runs ?? this.runsOf(p);
+    const own = new Map<string, number>();
+    for (const g of gaps) {
+      const { cells } = await this.lay(pg, { ...blankOf(n, id, base, pg, p), runs: full, from: g.first ? g.from + [...answerOf(full, g)][0].length : g.from, to: g.to });
+      own.set(g.id, Math.max(18, cells.reduce((k, x) => k + x.w, 0)));
+    }
+    const make = async (wide: (g: Gap) => number) => {
+      const made = await this.makeEdit(n, id, { runs: withGaps(full, gaps, wide) }, base, edits.map((e) => (e.id === id && e.k === 'text' ? { ...e, gaps: undefined, full: undefined } : e)));
+      if (made.edit && gaps.length) Object.assign(made.edit, { gaps, full });
+      return made;
+    };
+    const plain = (g: Gap) => own.get(g.id)!;
+    if (length === 'same') return make(plain);
+    const made = await make((g) => (g.first ? Math.max(18, length - 6) : length));
+    return made.clash ? make(plain) : made;
+  }
+  // One page's changes with the answers in the gaps.
+  async answersIn(n: number, edits: PdfEdit[]): Promise<PdfEdit[]> {
+    const out: PdfEdit[] = [];
+    for (const e of current(edits, n)) {
+      if (e.k !== 'text' || !e.gaps?.length || !e.full) { out.push(e); continue; }
+      const { edit } = await this.makeEdit(n, e.id, { runs: withAnswers(e.full, e.gaps) }, e.base, [{ ...e, gaps: undefined, full: undefined }]);
+      if (edit) out.push(edit);
+    }
+    return out;
+  }
+  // Every word of a page and where it is, and the gaps made in it.
+  async listWords(n: number, edits: PdfEdit[] = []): Promise<PageWords> {
+    const pg = this.page(n), m = pg.model, all = await this.listBlocks(n, edits), mine = current(edits, n), blocks: WordBlock[] = [];
+    for (const p of pg.paras) {
+      const id = this.idOf(n, p), b = all.blocks.find((x) => x.id === id);
+      if (!b) continue;
+      const e = mine.find((x): x is TextEdit => x.k === 'text' && x.id === id), ang = pg.dirs.get(p)!;
+      const orig = textOf(this.runsOf(p)), runs = e?.runs ?? this.runsOf(p), text = textOf(runs);
+      // Where each character is: letters left alone keep their places, the rest is where it was laid out.
+      const at: { o: number; n: number; u: number; w: number; v: number; size: number }[] = [], kept = e ? new Set(idsOf(e.keep)) : null, moved = text.length - orig.length;
+      let c = 0;
+      for (const l of p.lines) {
+        while (orig[c] === ' ') c++;
+        for (const x of l.letters) {
+          if (c >= orig.length) break;
+          if (x.i >= 0 && (!kept || kept.has(x.i))) at.push({ o: e && c >= e.from ? c + moved : c, n: x.uni.length, u: x.u, w: x.w, v: l.v, size: x.size });
+          c += x.uni.length;
+        }
+        if (orig[c - 1] === ' ') c--;
+      }
+      if (e) {
+        const { lines, cells } = await this.lay(pg, e), off = [e.from];
+        for (const x of cells) off.push(off[off.length - 1] + x.ch.length);
+        for (const { laid, v } of lines) { let u = e.u + laid.x; for (let k = laid.from; k < laid.to; k++) { const x = cells[k], w = x.w + (x.ch === ' ' ? laid.stretch : 0); at.push({ o: off[k], n: x.ch.length, u, w, v, size: x.size }); u += w; } }
+      }
+      const boxes = (from: number, to: number): ViewBox[] => {
+        const rows = new Map<number, { u0: number; u1: number; size: number }>();
+        for (const x of at) if (x.o < to && x.o + x.n > from) { const k = Math.round(x.v * 2) / 2, r = rows.get(k); if (r) { r.u0 = Math.min(r.u0, x.u); r.u1 = Math.max(r.u1, x.u + x.w); } else rows.set(k, { u0: x.u, u1: x.u + x.w, size: x.size }); }
+        return [...rows].map(([v, r]) => this.view(m, ang, r.u0, v + UP * r.size + 0.06 * r.size, r.u1 - r.u0, r.size * (UP + DOWN + 0.06)));
+      };
+      // Places in the words as shown, and in the whole words with every gap filled in.
+      const gaps = e?.gaps ?? [], spans: { id: string; from: number; to: number }[] = [];
+      let k = 0;
+      for (const r of runs) { const from = k; k += r.t.length; if (!r.k) continue; const l = spans[spans.length - 1]; if (l?.id === r.k) l.to = k; else spans.push({ id: r.k, from, to: k }); }
+      const whole = (o: number) => { let d = 0; for (const s of spans) { const g = gaps.find((x) => x.id === s.id); if (g && s.to <= o) d += g.to - g.from - (s.to - s.from); } return o + d; };
+      const words = [...text.matchAll(/[\p{L}\p{N}](?:[\p{L}\p{N}\p{M}\u00ad]|[’'\-](?=\p{L}))*/gu)].map((w) => ({ from: w.index!, to: w.index! + w[0].length, t: w[0] })).filter((w) => !spans.some((s) => w.from < s.to && w.to > s.from));
+      const st = m.glyphs[this.glyphIds(p)[0]];
+      blocks.push({
+        id, text: e?.full ? textOf(e.full) : text, bold: st.font.info.bold, size: p.size, marker: b.marker ?? '', view: b.view, locked: b.locked, clash: b.clash ?? null,
+        words: b.locked ? [] : words.map((w) => ({ from: whole(w.from), to: whole(w.to), t: w.t.replace(/\u00ad/g, ''), views: boxes(w.from, w.to) })).filter((w) => w.views.length),
+        gaps: spans.flatMap((s) => { const g = gaps.find((x) => x.id === s.id), view = boxes(s.from, s.to).pop(); return g && view ? [{ ...g, block: id, answer: answerOf(e!.full!, g), view }] : []; }),
+      });
+    }
+    return { page: n, kind: all.kind, blocks };
   }
 
   // The page's own letters, for the browser to type with.
@@ -485,6 +533,13 @@ return { faces: got.map((c) => ({ pdf: c.f, ours: null, bold: false, italic: fal
         let u = e.u + laid.x;
         for (let k = laid.from; k < laid.to;) {
           const run = cells[k].run, r = e.runs[run], g = m.glyphs[r.s], face = faces[run], size = cells[k].size;
+          if (r.gw) {
+            // A gap: a line to write on and nothing else.
+            const w = cells[k++].w, pad = Math.min(1.2, w * 0.06), t = Math.max(0.5, size * 0.05), dy = size * 0.14, q = (a: number, b: number) => at(toStream, ...unrot(e.ang, a, b)).map(num).join(' ');
+            under.push(`${hexRg(g.st.rgb)} ${q(u + pad, v - dy)} m ${q(u + w - pad, v - dy)} l ${q(u + w - pad, v - dy - t)} l ${q(u + pad, v - dy - t)} l h f`);
+            u += w;
+            continue;
+          }
           const u0 = u, items: (number[] | number)[] = [];
           let shift = 0;
           for (; k < laid.to && cells[k].run === run; k++) {
@@ -667,6 +722,35 @@ return { faces: got.map((c) => ({ pdf: c.f, ours: null, bold: false, italic: fal
     }
     void N;
   }
+  // Words, lines and boxes on top of the pages, where the page as shown has them.
+  async stamp(stamps: Stamp[]): Promise<void> {
+    const { PDFName: N } = this.lib, karla = shipped('karla')!;
+    for (const n of new Set(stamps.map((s) => s.page))) {
+      if (n < 0 || n >= this.count) continue;
+      const page = this.doc.getPage(n), b = page.getCropBox(), r = ((page.getRotation().angle % 360) + 360) % 360, W = r % 180 ? b.height : b.width, H = r % 180 ? b.width : b.height, out: string[] = [];
+      // From the page as shown (up from its bottom left) to the page's own numbers.
+      const m = r === 90 ? [0, 1, -1, 0, b.x + b.width, b.y] : r === 180 ? [-1, 0, 0, -1, b.x + b.width, b.y + b.height] : r === 270 ? [0, -1, 1, 0, b.x, b.y + b.height] : [1, 0, 0, 1, b.x, b.y];
+      void W;
+      for (const s of stamps.filter((x) => x.page === n)) {
+        if (!('t' in s)) {
+          const { x, w, h } = s, y = H - s.y - h, q = Math.min(s.r ?? 0, w / 2, h / 2), k = q * 0.448, p = (...v: number[]) => v.map(num).join(' ');
+          out.push(q ? `${hexRg(s.c)} ${p(x + q, y)} m ${p(x + w - q, y)} l ${p(x + w - k, y, x + w, y + k, x + w, y + q)} c ${p(x + w, y + h - q)} l ${p(x + w, y + h - k, x + w - k, y + h, x + w - q, y + h)} c ${p(x + q, y + h)} l ${p(x + k, y + h, x, y + h - k, x, y + h - q)} c ${p(x, y + q)} l ${p(x, y + k, x + k, y, x + q, y)} c h f` : `${hexRg(s.c)} ${p(x, y, w, h)} re f`);
+          continue;
+        }
+        const f = await this.loadOurs(karla, s.bold ? 1 : 0), u = f.ttf.unicode();
+        f.ref ??= this.doc.context.nextRef();
+        const ids = [...s.t.normalize('NFC')].map((ch) => { const gid = u.get(ch.codePointAt(0)!) ?? 0; if (!f.ids.has(gid)) { f.ids.set(gid, f.ids.size + 1); f.used.set(gid, ch); } return gid; });
+        const w = ids.reduce((k, g) => k + f.ttf.width(g), 0) / f.ttf.upm * s.size, x = s.x - (s.al === 'right' ? w : s.al === 'center' ? w / 2 : 0);
+        page.node.normalize();
+        const res = page.node.Resources()!, fonts = (res.lookup(N.of('Font')) as PDFDict | undefined) ?? (() => { const d = this.doc.context.obj({}) as PDFDict; res.set(N.of('Font'), d); return d; })(), name = s.bold ? 'EltKb' : 'EltK';
+        fonts.set(N.of(name), f.ref);
+        out.push(`BT /${name} ${num(s.size)} Tf ${hexRg(s.c)} 1 0 0 1 ${num(x)} ${num(H - s.y)} Tm <${ids.map((g) => f.ids.get(g)!.toString(16).padStart(4, '0')).join('')}> Tj ET`);
+      }
+      page.node.normalize(); // what was there before can't move or colour what comes now
+      page.node.addContentStream(this.doc.context.register(this.doc.context.flateStream(`q ${m.map(num).join(' ')} cm ${out.join('\n')} Q`)));
+    }
+    await this.writeOurs();
+  }
   // The file, without anything no page uses any more (the old pages' instructions among it).
   async save(): Promise<Uint8Array> {
     for (let k = 0; k < 6; k++) { sweep(this.lib, this.doc); if (!prune(this.lib, this.doc, this.loose)) break; }
@@ -730,7 +814,7 @@ export const pictureBox = (m: M6): [number, number, number, number] => { const p
 const hexRg = (h: string) => { const v = parseInt(h.slice(1), 16) || 0; return `${num(((v >> 16) & 255) / 255)} ${num(((v >> 8) & 255) / 255)} ${num((v & 255) / 255)} rg`; };
 const num6 = (v: number) => { const s = v.toFixed(8).replace(/\.?0+$/, ''); return s === '-0' || s === '' ? '0' : s; };
 const esc = (n: string) => n.replace(/[^A-Za-z0-9_.+-]/g, (c) => '#' + c.charCodeAt(0).toString(16).padStart(2, '0'));
-const styleKey = (r: EditRun) => [r.s, r.b, r.i, r.z, r.c, r.f, !!r.u, r.r].join('|');
+const styleKey = (r: EditRun) => [r.s, r.b, r.i, r.z, r.c, r.f, !!r.u, r.r, r.k, r.gw].join('|');
 const styled = (runs: EditRun[]) => runs.flatMap((r) => { const k = styleKey(r); return Array.from({ length: r.t.length }, (_, i) => r.t[i] + '\u0001' + k); });
 const sameRuns = (a: EditRun[], b: EditRun[]) => { const x = styled(a), y = styled(b); return x.length === y.length && x.every((v, i) => v === y[i]); };
 function tidy(runs: EditRun[]): EditRun[] {
@@ -751,3 +835,16 @@ function grow(e: TextEdit, m: PageModel, p: Para, ang: number) {
   if (p.align === 'center') { e.u = mid - half; e.w = half * 2; }
 }
 export { rgbHex };
+// A copy to give away: the pages asked for, in a file of their own. Nothing else of the first file
+// comes along: not its other pages, its outline, its details or a second copy of its words.
+export async function finish(lib: Lib, bytes: Uint8Array, keep: number[] | null, stamps: Stamp[], assets: Assets): Promise<Uint8Array> {
+  let doc = await lib.PDFDocument.load(bytes, { ignoreEncryption: true, updateMetadata: false, parseSpeed: Infinity, throwOnInvalidObject: false });
+  if (keep) {
+    const out = await lib.PDFDocument.create({ updateMetadata: false });
+    (await out.copyPages(doc, keep)).forEach((p) => { ['StructParents', 'PieceInfo', 'Thumb', 'Metadata'].forEach((k) => p.node.delete(lib.PDFName.of(k))); out.addPage(p); });
+    doc = out;
+  }
+  const ed = new PdfEditor(lib, doc, assets);
+  await ed.stamp(stamps);
+  return ed.save();
+}

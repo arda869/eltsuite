@@ -38,7 +38,7 @@ export function TextLayer({ te, pages, active }: { te: TextEditing; pages: PageS
   const { close } = te;
   useEffect(() => {
     if (!active) return;
-    const f = (e: PointerEvent) => { const t = e.target as HTMLElement; if (t.closest('.pdff-page') && !t.closest('.pte-open, .pte-pic, .pte-block')) void close(); };
+    const f = (e: PointerEvent) => { const t = e.target as HTMLElement; if (t.closest('.pdff-page') && !t.closest('.pte-keep') && !t.closest('.pte-open, .pte-pic, .pte-block')) void close(); };
     window.addEventListener('pointerdown', f, true);
     return () => window.removeEventListener('pointerdown', f, true);
   }, [active, close]);
@@ -53,13 +53,13 @@ export function TextLayer({ te, pages, active }: { te: TextEditing; pages: PageS
   return (
     <div ref={ref} className="pte-layer" style={at0 ?? { display: 'none' }}>
       {shown.map((n) => {
-        const pg = te.pages[n], at = toStack(pages, n, 0, 0);
+        const pg = te.pages[n], at = toStack(pages, n, 0, 0), wide = (width * at.pageW) / 100;
         if (!pg) return null;
         return (
-          <div key={n} className="pte-page" style={{ left: 0, width: '100%', top: `${at.top}%`, height: `${at.pageH}%` }}>
-            {active && <Outlines te={te} pg={pg} px={width / pg.width} />}
-            {te.ghost?.page === n && <Words key="ghost" te={te} pg={pg} block={te.ghost.block} draft={te.ghost.draft} grow={te.ghost.made} px={width / pg.width} />}
-            {active && te.chosen?.page === n && te.block && te.draft && <Words key={te.block.id} te={te} pg={pg} block={te.block} draft={te.draft} grow={te.made} px={width / pg.width} live />}
+          <div key={n} className="pte-page" style={{ left: `${at.pageLeft}%`, width: `${at.pageW}%`, top: `${at.top}%`, height: `${at.pageH}%` }}>
+            {active && <Outlines te={te} pg={pg} px={wide / pg.width} />}
+            {te.ghost?.page === n && <Words key="ghost" te={te} pg={pg} block={te.ghost.block} draft={te.ghost.draft} grow={te.ghost.made} px={wide / pg.width} />}
+            {active && te.chosen?.page === n && te.block && te.draft && <Words key={te.block.id} te={te} pg={pg} block={te.block} draft={te.draft} grow={te.made} px={wide / pg.width} live />}
           </div>
         );
       })}
@@ -77,7 +77,7 @@ function Outlines({ te, pg, px }: { te: TextEditing; pg: PageBlocks; px: number 
       {pg.blocks.filter((b) => b.id !== te.chosen?.id).map((b) => {
         const who = te.others[b.id], crowded = b.edit && b.clash ? CLASH[b.clash] : '', why = b.locked ? LOCKED[b.locked] : who ? `${who} is changing these words` : '';
         return (
-          <button key={b.id} type="button" className={'pte-block' + (b.locked ? ' locked' : '') + (who ? ' busy' : '') + (crowded ? ' crowded' : b.edit ? ' changed' : '')} style={boxAt(b.view, 3)} data-block={b.id} aria-label={b.locked === 'unreadable' ? 'Words that can’t be changed' : `${b.locked ? 'Words that can’t be changed' : 'Change these words'}: ${b.text.replace(/\u00ad/g, '').slice(0, 60)}`} data-tip={why || (crowded ? `${crowded} Click to put it right` : 'Click to change these words')} onClick={() => (why ? void tell(who && !b.locked ? `${who} is changing these words now. Try again when they’ve finished.` : why) : void te.open(pg.page, b))}>
+          <button key={b.id} type="button" className={'pte-block' + (b.locked ? ' locked' : '') + (who ? ' busy' : '') + (crowded ? ' crowded' : b.edit ? ' changed' : '')} style={boxAt(b.view, 3)} data-block={b.id} aria-label={b.locked === 'unreadable' ? 'Words that can’t be changed' : `${b.locked ? 'Words that can’t be changed' : 'Change these words'}: ${b.text.replace(/\u00ad/g, '').replace(/\ufffc/g, ' … ').slice(0, 60)}`} data-tip={why || (crowded ? `${crowded} Click to put it right` : 'Click to change these words')} onClick={() => (why ? void tell(who && !b.locked ? `${who} is changing these words now. Try again when they’ve finished.` : why) : void te.open(pg.page, b))}>
             {who && <span className="pte-who">{who}</span>}
           </button>
         );
@@ -127,7 +127,7 @@ function Words({ te, pg, block: b, draft: d, grow, px, live }: { te: TextEditing
     if (!el) return;
     const had = document.activeElement === el || first.current;
     looks.current = d.runs;
-    el.replaceChildren(...d.runs.map((r, i) => { const s = document.createElement('span'); s.dataset.r = String(i); s.textContent = r.t; s.style.cssText = look(r, b, css, k); return s; }));
+    el.replaceChildren(...d.runs.map((r, i) => { const s = document.createElement('span'); s.dataset.r = String(i); s.textContent = r.t; s.style.cssText = look(r, b, css, k); if (r.gw) { s.contentEditable = 'false'; s.className = 'pte-gap'; s.style.width = `${r.gw * k}px`; } return s; }));
     if (/\n$/.test(d.runs[d.runs.length - 1]?.t ?? '')) el.append(document.createElement('br'));
     if (live && had) {
       el.focus({ preventScroll: true });

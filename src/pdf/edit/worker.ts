@@ -1,7 +1,7 @@
 // The engine, away from the page so typing never waits for it. It loads only when a teacher chooses
 // Edit text, or opens a PDF whose words have been changed. The PDF stays on this computer.
 import * as lib from 'pdf-lib/dist/pdf-lib.esm.js';
-import { PdfEditor, Refused, type Assets } from './engine';
+import { PdfEditor, Refused, finish, type Assets } from './engine';
 import type { Ask } from './types';
 
 type Lib = typeof import('pdf-lib');
@@ -29,13 +29,16 @@ async function answer(m: Ask): Promise<unknown> {
     for (const k of [...files.keys()].slice(0, -3)) files.delete(k);
     return (await ed).count;
   }
+  if (m.kind === 'finish') return finish(L, m.bytes, m.keep, m.stamps, assets);
   const file = files.get(m.key);
   if (!file) throw new Error('closed');
   const ed = await file.ed;
   if (m.kind === 'blocks') return ed.listBlocks(m.page, m.edits);
   if (m.kind === 'edit') return ed.makeEdit(m.page, m.block, m.change, m.base, m.edits);
   if (m.kind === 'fit') return ed.makeFit(m.page, m.block, m.change, m.base, m.edits);
-  if (m.kind === 'gap') return ed.replaceWithGap(m.page, m.block, m.from, m.to, m.length, m.base, m.edits);
+  if (m.kind === 'gaps') return ed.setGaps(m.page, m.block, m.gaps, m.length, m.base, m.edits);
+  if (m.kind === 'words') return ed.listWords(m.page, m.edits);
+  if (m.kind === 'answers') return ed.answersIn(m.page, m.edits);
   if (m.kind === 'font') return ed.browserFont(m.page, m.letter);
   if (m.kind !== 'page' && m.kind !== 'apply') return;
   pictures = m.pictures;

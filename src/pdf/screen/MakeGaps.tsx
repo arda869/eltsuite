@@ -1,0 +1,163 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import type { Editor } from '@tiptap/core';
+import { yUndoPluginKey } from 'y-prosemirror';
+import { tell } from '../../lib/ask';
+import { showUndo } from '../../components/UndoToast';
+import { liveEdits, type EditStore } from '../edit/records';
+import { EditError, listWords, setGaps, type PdfRef } from '../edit/client';
+import { CLASH } from '../edit/TextLayer';
+import type { Gap, GapBox, PdfEdit, WordBlock } from '../edit/types';
+import type { PageSize } from '../pdfData';
+import { toStack, useSpread } from '../PdfStack';
+import { boxWords, exercisesOf, titleOf, type Exercise } from './exercises';
+import { usePageWords, type Setup } from './setup';
+import { Ic, Panel, Seg, Switch, apart, useStack } from './ui';
+
+// Make gaps: click a word and it is a gap. The word leaves the page itself, so a copy for learners never
+// holds it, and the key is filled from what was there.
+const plain = (g: Gap): Gap => ({ id: g.id, from: g.from, to: g.to, ...(g.also?.length ? { also: g.also } : {}), ...(g.first ? { first: true } : {}) });
+const LOCKED = 'We can’t read these words well enough to change them.';
+export type Gaps = ReturnType<typeof useGaps>;
+type BoxOf = { ex: string; order: 'mixed' | 'az' };
+
+export function useGaps({ file, pages, cur, active, all, edits, store, editor, setup }: { file: PdfRef; pages: PageSize[]; cur: number; active: boolean; all: boolean; edits: PdfEdit[]; store: EditStore | null; editor: Editor | null; setup: Setup }) {
+  const near = [cur, cur - 1, cur + 1].filter((n) => n >= 0 && n < pages.length);
+  const used = edits.flatMap((e) => (e.k === 'text' && e.gaps?.length ? [e.page] : []));
+  const want = !active && !all ? [] : [...new Set(all ? [...near, ...pages.map((_, i) => i)] : [...near, ...used])];
+  const words = usePageWords(file, edits, want);
+  const list = useMemo(() => Object.values(words).sort((a, b) => a.page - b.page).flatMap((p) => exercisesOf(p)), [words]);
+  const titles = useMemo(() => Object.fromEntries(Object.values(words).map((p) => [p.page, titleOf(p)])), [words]);
+  const [chosen, setChosen] = useState<string | null>(null);
+  const [last, setLast] = useState('');
+  const [note, setNote] = useState('');
+  const line = useRef<Promise<unknown>>(Promise.resolve());
+  const same = setup.sameLength !== false;
+  const step = () => { if (editor && !editor.isDestroyed) yUndoPluginKey.getState(editor.state)?.undoManager?.stopCapturing(); };
+  // One change after another, each from the words as they are then: ten quick clicks are ten gaps.
+  const change = (page: number, block: string, f: (gaps: Gap[]) => Gap[], sameNow = same) => {
+    const run = line.current.then(async () => {
+      if (!store) return;
+      const had = liveEdits(file.src).filter((e) => e.page === page), b = (await listWords(file, page, had)).blocks.find((x) => x.id === block);
+      if (!b) return;
+      const made = await setGaps(file, page, block, f(b.gaps.map(plain)), sameNow ? Math.round(5 * b.size) : 'same', had);
+      if (made.edit) store.save(made.edit); else store.remove(block);
+      setNote(made.clash ? CLASH[made.clash] : '');
+    }).catch((e) => { console.error('gaps', e); void tell(e instanceof EditError && e.why === 'locked' ? LOCKED : 'We couldn’t make that gap just now. Try again. Your PDF is safe.'); });
+    line.current = run;
+    return run;
+  };
+  const exOf = (block: string) => list.find((e) => e.blocks.some((b) => b.id === block));
+  const add = (page: number, b: WordBlock, from: number, to: number) => { if (b.locked) return void tell(LOCKED); step(); setChosen(null); setLast(exOf(b.id)?.key ?? ''); void change(page, b.id, (g) => (g.some((x) => x.from < to && x.to > from) ? g : [...g, { id: Math.random().toString(36).slice(2, 8), from, to }])); };
+  const remove = (page: number, g: GapBox) => { step(); setChosen(null); void change(page, g.block, (l) => l.filter((x) => x.id !== g.id)).then(() => showUndo(`“${g.answer}” is back on the page.`, () => { editor?.commands.undo(); })); };
+  const patch = (page: number, g: GapBox, more: Partial<Gap>) => { step(); void change(page, g.block, (l) => l.map((x) => (x.id === g.id ? { ...x, ...more } : x))); };
+  const relength = (v: boolean) => { step(); const at = edits.flatMap((e) => (e.k === 'text' && e.gaps?.length ? [[e.page, e.id] as const] : [])); at.forEach(([p, id]) => void change(p, id, (g) => g, v)); };
+
+  // Word boxes: a note like any other, so it can be moved and dressed. Its words follow the gaps.
+  const boxes = () => { const out: { pos: number; of: BoxOf; text: string }[] = []; editor?.state.doc.firstChild?.forEach((n, off) => { if (n.type.name === 'pdfBox' && n.attrs.box) out.push({ pos: off + 1, of: n.attrs.box as BoxOf, text: n.textContent }); }); return out; };
+  const boxOf = (ex: string) => boxes().find((b) => b.of.ex === ex);
+  const lineOf = (ex: Exercise, order: BoxOf['order']) => boxWords(ex.gaps, order).join('     ');
+  const setBox = (ex: Exercise, order: BoxOf['order'] | 'none') => {
+    if (!editor) return;
+    const had = boxOf(ex.key), { state } = editor, tr = state.tr;
+    step();
+    if (order === 'none') { if (had) editor.view.dispatch(tr.delete(had.pos, had.pos + state.doc.nodeAt(had.pos)!.nodeSize)); return; }
+    const para = state.schema.nodes.paragraph.create({ textAlign: 'center' }, state.schema.text(lineOf(ex, order) || ' '));
+    if (had) { const n = state.doc.nodeAt(had.pos)!; editor.view.dispatch(tr.replaceWith(had.pos, had.pos + n.nodeSize, n.type.create({ ...n.attrs, box: { ex: ex.key, order } }, para))); return; }
+    const size = ex.blocks[ex.blocks.length - 1].size, p = pages[ex.page], h = (size * 3.4) / p.h, w = Math.max(0.3, Math.min(0.9, ex.view.w - 0.03)), end = 1 + state.doc.firstChild!.content.size;
+    // Under the exercise when there is room there, and over its foot when there isn't: the teacher can move it.
+    editor.view.dispatch(tr.insert(end, state.schema.nodes.pdfBox.create({ page: ex.page, x: Math.min(1 - w, ex.view.x + 0.03), y: Math.min(0.97 - h, ex.view.y + ex.view.h), w, tone: 'paper', fs: size, box: { ex: ex.key, order } }, para)));
+  };
+  useEffect(() => {
+    if (!editor?.isEditable || !active) return;
+    for (const b of boxes()) {
+      const ex = list.find((e) => e.key === b.of.ex);
+      if (!ex || !ex.gaps.length || b.text === lineOf(ex, b.of.order)) continue;
+      const n = editor.state.doc.nodeAt(b.pos)!, { tr, schema } = editor.state;
+      editor.view.dispatch(tr.replaceWith(b.pos + 1, b.pos + n.nodeSize - 1, schema.nodes.paragraph.create({ textAlign: 'center' }, schema.text(lineOf(ex, b.of.order)))));
+    }
+  }, [list, active]); // eslint-disable-line react-hooks/exhaustive-deps
+  return { words, list, titles, near, chosen, setChosen, last, note, same, add, remove, patch, relength, boxOf, setBox, ready: want.every((n) => words[n]) };
+}
+
+const isWordBox = (ex: Exercise) => ex.blocks.some((b, i) => i > 0 && !b.gaps.length && !b.marker && b.words.length >= 3 && b.words.length <= 20 && !/[.?!:]/.test(b.text) && (/ {2,}|\s[/•·|]\s|,/.test(b.text) || (b.view.w > 0.15 && b.words.every((w) => /^[a-z’'-]+$/.test(w.t)))));
+
+export function GapsPanel({ gaps, cur, show, setShow, setup, put, onClose, copies }: { gaps: Gaps; cur: number; show: boolean; setShow: (v: boolean) => void; setup: Setup; put: (p: Setup) => void; onClose: () => void; copies: () => void }) {
+  const mine = gaps.list.filter((e) => e.gaps.length), ex = mine.find((e) => e.key === gaps.last) ?? mine.find((e) => e.page === cur) ?? mine[0], order = (ex && gaps.boxOf(ex.key)?.of.order) ?? 'none';
+  const many = new Set(mine.map((e) => e.page)).size > 1, here = gaps.words[cur];
+  return (
+    <Panel icon="gap" title="Make gaps" onClose={onClose} foot={mine.length > 0 && <button type="button" className="btn primary pds-big" onClick={copies}><Ic n="copies" /> Make the two copies</button>}>
+      <p className="pds-lead">{here?.kind === 'scan' ? 'This page is a picture of a page, so its words can’t be made into gaps yet.' : here && !here.blocks.length ? 'There are no words on this page.' : 'Click a word to make a gap. Click it again to change or remove it.'}</p>
+      {gaps.note && <p className="pte-warn" role="status">{gaps.note} Move or shorten it with Edit text.</p>}
+      <Switch label="Show the answers" hint="Only you see them here" on={show} set={setShow} />
+      <Switch label="All gaps the same length" hint="So the length gives nothing away" on={setup.sameLength !== false} set={(v) => { put({ sameLength: v }); gaps.relength(v); }} />
+      {ex && <div className="pds-f"><span>Word box{mine.length > 1 ? ` for ${ex.name}${many && ex.n ? `, page ${ex.page + 1}` : ''}` : ''}</span><Seg label="Word box" value={order} set={(o) => gaps.setBox(ex, o)} options={[{ k: 'none', label: 'None' }, { k: 'mixed', label: 'Mixed up' }, { k: 'az', label: 'A to Z' }]} /><small>{order !== 'none' ? 'Drag it where you want it on the page.' : isWordBox(ex) ? 'This exercise already has a word box.' : 'The answers in a box, for learners to choose from.'}</small></div>}
+      <h3>Answer key</h3>
+      {!mine.length && <p className="hint">No gaps yet. The key fills itself as you make them.</p>}
+      {mine.map((e) => (
+        <div key={e.key} className="pds-key">
+          <b>{e.name}{many && e.n ? ` · page ${e.page + 1}` : ''}</b>
+          <ol>{e.gaps.map((g, i) => <li key={g.id}><button type="button" className={gaps.chosen === g.id ? 'on' : ''} onClick={() => { gaps.setChosen(g.id); document.querySelector(`[data-gap="${g.id}"]`)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }}><i>{i + 1}</i><span>{[g.answer, ...(g.also ?? [])].join(' / ')}</span><Ic n="draw" size={14} /></button></li>)}</ol>
+        </div>
+      ))}
+      {mine.length > 0 && <p className="hint">Give learners the learner’s copy, not this file. People who can open this file could find the answers.</p>}
+    </Panel>
+  );
+}
+
+export function GapLayer({ gaps, pages, show, focus }: { gaps: Gaps; pages: PageSize[]; show: boolean; focus: () => void }) {
+  const stack = useStack(pages.length);
+  useSpread();
+  if (!stack) return null;
+  return createPortal(
+    <span className="gap-layer" {...apart}>
+      {Object.values(gaps.words).filter((p) => gaps.near.includes(p.page) || p.blocks.some((b) => b.gaps.length)).map((p) => {
+        const at = toStack(pages, p.page, 0, 0), size = pages[p.page], ex = gaps.list.filter((e) => e.page === p.page);
+        let first = true;
+        const key = (e: React.KeyboardEvent) => {
+          const d = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
+          if (!d) return;
+          e.preventDefault();
+          const all = [...e.currentTarget.querySelectorAll<HTMLElement>('.gap-w, .gap-chip')], n = all[all.indexOf(document.activeElement as HTMLElement) + d];
+          n?.focus();
+        };
+        return (
+          <span key={p.page} className="gap-page" role="group" aria-label={`Words on page ${p.page + 1}. Use the arrow keys to move between them.`} style={{ left: `${at.pageLeft}%`, top: `${at.top}%`, width: `${at.pageW}%`, height: `${at.pageH}%` }} onKeyDown={key}>
+            {p.blocks.flatMap((b) => [
+              ...b.words.filter((w) => /[\p{L}\p{N}]/u.test(w.t) && !b.gaps.some((g) => g.from < w.to && g.to > w.from)).flatMap((w) => w.views.map((v, i) => {
+                const tab = first ? 0 : -1;
+                first = false;
+                return <button key={`${b.id}-${w.from}-${i}`} type="button" tabIndex={i ? -1 : tab} className="gap-w" aria-hidden={i ? true : undefined} aria-label={i ? undefined : `Make a gap: ${w.t}`} style={{ left: `${v.x * 100}%`, top: `${v.y * 100}%`, width: `${v.w * 100}%`, height: `${v.h * 100}%`, ...(v.turn ? { transform: `rotate(${v.turn}deg)`, transformOrigin: '0 0' } : {}) }} onClick={() => gaps.add(p.page, b, w.from, w.to)} />;
+              })),
+            ])}
+            {ex.flatMap((e) => e.gaps.map((g, i) => {
+              const b = e.blocks.find((x) => x.id === g.block)!, wide = g.view.w * size.w, fs = Math.min(b.size, wide / Math.max(1, g.answer.length * 0.56));
+              return (
+                <span key={g.id} data-gap={g.id} className={'gap-at' + (gaps.chosen === g.id ? ' on' : '')} style={{ left: `${g.view.x * 100}%`, top: `${g.view.y * 100}%`, width: `${g.view.w * 100}%`, height: `${g.view.h * 100}%`, ...(g.view.turn ? { transform: `rotate(${g.view.turn}deg)`, transformOrigin: '0 0' } : {}) }}>
+                  <button type="button" className="gap-chip" tabIndex={-1} aria-label={`Gap ${i + 1}: ${g.answer}`} aria-expanded={gaps.chosen === g.id} style={{ fontSize: `${(fs / size.w) * 100}cqw` }} onClick={() => gaps.setChosen(gaps.chosen === g.id ? null : g.id)}>{show || gaps.chosen === g.id ? g.answer : ''}</button>
+                  {gaps.chosen === g.id && <GapPop n={i + 1} g={g} right={g.view.x + g.view.w > 0.55} low={g.view.y > 0.8} close={() => (gaps.setChosen(null), focus())} save={(m) => gaps.patch(p.page, g, m)} remove={() => gaps.remove(p.page, g)} />}
+                </span>
+              );
+            }))}
+          </span>
+        );
+      })}
+    </span>,
+    stack,
+  );
+}
+function GapPop({ n, g, right, low, close, save, remove }: { n: number; g: GapBox; right: boolean; low: boolean; close: () => void; save: (m: Partial<Gap>) => void; remove: () => void }) {
+  const [also, setAlso] = useState((g.also ?? []).join(', ')), box = useRef<HTMLInputElement>(null), ref = useRef<HTMLSpanElement>(null);
+  const [shift, setShift] = useState(0);
+  // Inside the window, whatever size the page is.
+  useEffect(() => { box.current?.focus({ preventScroll: true }); const r = ref.current?.getBoundingClientRect(), s = ref.current?.closest('.pdff-page')?.getBoundingClientRect(); if (r && s) setShift(r.right > s.right - 8 ? s.right - 8 - r.right : r.left < s.left + 8 ? s.left + 8 - r.left : 0); }, []);
+  const keep = () => { const list = [...new Set(also.split(/[,/]/).map((x) => x.trim()).filter((x) => x && x !== g.answer))]; if (list.join() !== (g.also ?? []).join()) save({ also: list }); };
+  return (
+    <span ref={ref} className={'gap-pop' + (right ? ' right' : '') + (low ? ' low' : '')} style={{ marginLeft: shift }} role="dialog" aria-label={`Gap ${n}`} onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); close(); } }}>
+      <span className="gap-pop-h"><Ic n="gap" /><b>Gap {n}</b><button type="button" className="pds-ib" aria-label="Remove the gap" data-tip="Remove the gap" onClick={remove}><Ic n="bin" size={17} /></button><button type="button" className="pds-ib" aria-label="Close" onClick={() => { keep(); close(); }}><Ic n="close" size={16} /></button></span>
+      <span className="gap-pop-r"><span>Answer</span><b className="gap-ans">{g.answer}</b></span>
+      <label className="gap-pop-r"><span>Also right</span><input ref={box} value={also} placeholder="Add another answer" onChange={(e) => setAlso(e.target.value)} onBlur={keep} onKeyDown={(e) => { if (e.key === 'Enter') { keep(); close(); } }} /></label>
+      <Switch label="Show the first letter" on={!!g.first} set={(first) => save({ first })} />
+    </span>
+  );
+}

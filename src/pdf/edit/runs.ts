@@ -3,7 +3,7 @@ import type { EditRun } from './types';
 
 export const textOf = (runs: EditRun[]) => runs.map((r) => r.t).join('');
 type Look = Partial<Pick<EditRun, 'b' | 'i' | 'u' | 'z' | 'c' | 'f'>>;
-const same = (a: EditRun, b: EditRun) => a.s === b.s && a.b === b.b && a.i === b.i && !!a.u === !!b.u && a.z === b.z && a.c === b.c && a.f === b.f && a.r === b.r;
+const same = (a: EditRun, b: EditRun) => a.s === b.s && a.b === b.b && a.i === b.i && !!a.u === !!b.u && a.z === b.z && a.c === b.c && a.f === b.f && a.r === b.r && a.k === b.k && a.gw === b.gw;
 export function join(runs: EditRun[]): EditRun[] {
   const out: EditRun[] = [];
   for (const r of runs) { const l = out[out.length - 1]; if (!r.t) continue; if (l && same(l, r)) l.t += r.t; else out.push({ ...r }); }

@@ -150,17 +150,31 @@ test('a scan says it is a picture; protected PDFs are refused, with the reason',
   await assert.rejects(async () => open(await fixture('restricted')), (e) => e.why === 'restricted');
   await assert.rejects(async () => open(await fixture('locked')), (e) => ['restricted', 'encrypted'].includes(e.why));
 });
-test('a gap instead of words: the same length or a set one, and the words come back for the answer key', async () => {
-  const bytes = await fixture('worksheet'), ed = await open(bytes), b = (await ed.listBlocks(0)).blocks.find((x) => x.text.startsWith('Maria'));
-  const from = b.text.indexOf('quick breakfast');
-  const r = await ed.replaceWithGap(0, b.id, from, from + 'quick breakfast'.length, 'same', 0);
-  assert.equal(r.removed, 'quick breakfast'); assert.equal(r.clash, null);
-  const long = r.edit.runs.map((x) => x.t).join('').match(/_+/)[0].length;
-  const s = await ed.replaceWithGap(0, b.id, from, from + 5, 120, 0);
-  assert.equal(s.removed, 'quick'); assert.ok(s.edit.runs.map((x) => x.t).join('').match(/_+/)[0].length > 15);
-  assert.ok(long >= 10 && long <= 18, `about as long as the words: ${long}`);
-  const after = await textOf(await saveWith(bytes, [r.edit]));
-  assert.ok(!after.includes('quick breakfast')); assert.match(after, /has a _{8,} with her brother/);
+test('gaps: the words leave the file, and come back exactly when the gap is taken away', async () => {
+  const bytes = await fixture('worksheet'), ed = await open(bytes), b = (await ed.listWords(0)).blocks.find((x) => x.text.startsWith('Maria'));
+  const from = b.text.indexOf('quick breakfast'), gap = { id: 'g1', from, to: from + 'quick breakfast'.length };
+  assert.deepEqual(b.words.filter((w) => w.from >= gap.from && w.to <= gap.to).map((w) => w.t), ['quick', 'breakfast']);
+  const same = await ed.setGaps(0, b.id, [gap], 'same', 0), set = await ed.setGaps(0, b.id, [gap], 120, 0);
+  const wide = (r) => r.edit.runs.find((x) => x.gw).gw;
+  assert.equal(same.clash, null); assert.equal(wide(set), 120); assert.ok(wide(same) > 40 && wide(same) < 110, `about as long as the words: ${wide(same)}`);
+  const saved = await saveWith(bytes, [same.edit]);
+  assert.ok(!(await textOf(saved)).includes('quick'));
+  assert.match((await textOf(saved)).replace(/\s+/g, ' '), /has a with her brother/);
+  assert.equal((await ed.setGaps(0, b.id, [], 'same', 0, [same.edit])).edit, null, 'no gaps: nothing left to change');
+  const [g] = (await ed.listWords(0, [same.edit])).blocks.find((x) => x.id === b.id).gaps;
+  assert.equal(g.answer, 'quick breakfast'); assert.ok(g.view.w > 0);
+});
+test('gaps: the teacher’s copy has the answers, a first letter shows, and words round a gap can still be changed', async () => {
+  const bytes = await fixture('worksheet'), ed = await open(bytes), b = (await ed.listWords(0)).blocks.find((x) => x.text.startsWith('Maria'));
+  const from = b.text.indexOf('quick'), gap = { id: 'g1', from, to: from + 5, also: ['small'], first: true };
+  const { edit } = await ed.setGaps(0, b.id, [gap], 90, 0);
+  const pupil = (await textOf(await saveWith(bytes, [edit]))).replace(/\s+/g, ' ');
+  assert.ok(!pupil.includes('quick') && !pupil.includes('small')); assert.match(pupil, /has a q\s?breakfast/);
+  assert.match((await textOf(await saveWith(bytes, await ed.answersIn(0, [edit])))).replace(/\s+/g, ' '), /has a quick \/ small breakfast/);
+  const block = (await ed.listBlocks(0, [edit])).blocks.find((x) => x.id === b.id);
+  const next = await ed.makeEdit(0, b.id, { runs: block.runs.map((r) => ({ ...r, t: r.t.replace('Maria', 'Marianna') })) }, 0, [edit]);
+  const again = (await ed.listWords(0, [next.edit])).blocks.find((x) => x.id === b.id);
+  assert.match(again.text, /^Marianna .*has a quick breakfast/); assert.deepEqual(again.gaps.map((x) => [x.answer, x.also, x.first]), [['quick', ['small'], true]]);
 });
 test('too long: it says what it touches, and Make it fit ends that', async () => {
   const ed = await open(await fixture('worksheet')), b = (await ed.listBlocks(0)).blocks.find((x) => x.text.startsWith('Maria'));

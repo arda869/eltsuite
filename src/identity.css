@@ -178,8 +178,8 @@ html:root:has(.suite-mark.has-menus) { --suite-header-height: 92px; --pill-base:
 html:root[data-theme='dark']:has(.suite-mark.has-menus) { --pill-base: var(--page); }
 html:root[data-app-bar]:has(.suite-mark.has-menus) { --app-line: var(--row-rule); }
 html:root[data-theme='dark']:has(.suite-mark.has-menus) { --row-rule: rgba(255, 255, 255, .07); }
-html:root[data-app-bar]:has(.dp.k-doc) { --accent: var(--app-c); --accent-text: var(--app-deep); --accent-strong: var(--app-deep); }
-html:root[data-theme='dark'][data-app-bar]:has(.dp.k-doc) .btn.primary:not(:disabled) { background: var(--app-deep); border-color: var(--app-deep); color: #fff; }
+html:root[data-app-bar]:has(:is(.dp.k-doc, .dp.k-pdf)) { --accent: var(--app-c); --accent-text: var(--app-deep); --accent-strong: var(--app-deep); }
+html:root[data-theme='dark'][data-app-bar]:has(:is(.dp.k-doc, .dp.k-pdf)) .btn.primary:not(:disabled) { background: var(--app-deep); border-color: var(--app-deep); color: #fff; }
 html:root .suite-mark.has-menus, html:root :is(.topbar.suite-topbar, .dp-bar) > .suite-mark.has-menus { --id-icon: 32px; gap: 14px; align-self: center; }
 html:root .suite-mark.has-menus > .suite-icon > :is(.app-logo, svg:first-child) { width: 32px !important; height: 32px !important; }
 /* The title and menus stay on a narrower screen, where a lesson's bar otherwise keeps only its icon. */
@@ -199,7 +199,7 @@ html:root .suite-line .save-state { flex: none; display: inline-flex; align-item
 html:root .suite-line .suite-note { flex: 0 1 auto; min-width: 0; font: 500 12px/24px var(--sans); color: var(--soft); white-space: nowrap; }
 html:root .suite-slot { display: contents; }
 html:root .suite-menus:has(> .suite-slot:empty) { display: none; }
-html:root .suite-menus .document-menubar, html:root .dp.k-doc .suite-menus .document-menubar { position: relative; top: auto !important; z-index: 1; display: flex; flex-wrap: nowrap; gap: 0; width: auto; height: 30px; min-height: 30px; margin: 0; padding: 0; border: 0; background: transparent; box-shadow: none; }
+html:root .suite-menus .document-menubar, html:root .dp:is(.k-doc, .k-pdf) .suite-menus .document-menubar { position: relative; top: auto !important; z-index: 1; display: flex; flex-wrap: nowrap; gap: 0; width: auto; height: 30px; min-height: 30px; margin: 0; padding: 0; border: 0; background: transparent; box-shadow: none; }
 html:root .suite-menus .document-menu-trigger { height: 30px; padding: 0 10px; border-radius: 8px; font: 500 13.5px/30px var(--sans); color: var(--ink); }
 html:root .suite-menus .document-menu-trigger:is(:hover, .on) { background: var(--menu-hover); }
 

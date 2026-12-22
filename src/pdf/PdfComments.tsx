@@ -5,24 +5,29 @@ import { db } from '../lib/firebase';
 import { ago } from '../lib/activity';
 import { fromStack, toStack } from './PdfStack';
 import type { PageSize } from './pdfData';
+import { firstRev, follow, type Trail } from './pagePlan';
+import { colorOf } from '../collab/CollabDoc';
 
 // Comments pinned to a spot on a page. They are the file's comments (sharedDocs/{id}/comments), with
 // a `spot` on a page; replies carry `parent`. So they also show in the Comments panel, and anyone
 // who can comment on the file can place one, not only people who can edit it.
 
-export type PdfComment = { id: string; by: string; name: string; text: string; at: number; done?: boolean; spot?: { page: number; x: number; y: number }; parent?: string };
+export type PdfComment = { id: string; by: string; name: string; text: string; at: number; done?: boolean; rev?: number; spot?: { page: number; x: number; y: number }; parent?: string };
 export const GOTO_SPOT = 'll:pdf-goto-spot';
 
+// Where a comment is now: the pages may have moved since it was made (null: its page was deleted).
+export const spotNow = (c: PdfComment, trail: Trail, rev: number) => (c.spot ? follow(trail, c.rev ?? firstRev(trail, rev), rev, c.spot) : null);
+export const initials = (n: string) => n.trim().split(/\s+/).map((w) => w[0]).slice(0, 2).join('').toUpperCase() || '?';
 export function usePdfComments(fileId: string) {
   const [list, setList] = useState<PdfComment[]>([]);
   useEffect(() => onSnapshot(query(collection(db, 'sharedDocs', fileId, 'comments'), orderBy('at', 'asc')), (s) => setList(s.docs.map((x) => ({ id: x.id, ...(x.data() as Omit<PdfComment, 'id'>) }))), () => setList([])), [fileId]);
   return list;
 }
 
-type Props = { fileId: string; pages: PageSize[]; me: { uid: string; name: string }; canWrite: boolean; canResolve: boolean; owner: boolean; placing: boolean; onPlaced: () => void; showDone: boolean };
+type Props = { fileId: string; pages: PageSize[]; me: { uid: string; name: string }; canWrite: boolean; canResolve: boolean; owner: boolean; trail: Trail; rev: number; list: PdfComment[]; placing: boolean; onPlaced: () => void; showDone: boolean };
 
-export function PdfCommentPins({ fileId, pages, me, canWrite, canResolve, owner, placing, onPlaced, showDone }: Props) {
-  const list = usePdfComments(fileId);
+export function PdfCommentPins({ fileId, pages, me, canWrite, canResolve, owner, trail, rev, list: all, placing, onPlaced, showDone }: Props) {
+  const list = all.map((c) => (c.spot ? { ...c, spot: spotNow(c, trail, rev) ?? undefined } : c));
   const [stack, setStack] = useState<HTMLElement | null>(null);
   const [open, setOpen] = useState<string | null>(null); // a thread, or 'new'
   const [draft, setDraft] = useState<{ page: number; x: number; y: number } | null>(null);
@@ -50,7 +55,7 @@ export function PdfCommentPins({ fileId, pages, me, canWrite, canResolve, owner,
     if (!t) return;
     setText('');
     try {
-      const ref = await addDoc(collection(db, 'sharedDocs', fileId, 'comments'), { by: me.uid, name: me.name || 'Someone', text: t.slice(0, 2000), at: Date.now(), ...(spot ? { spot } : {}), ...(parent ? { parent } : {}) });
+      const ref = await addDoc(collection(db, 'sharedDocs', fileId, 'comments'), { by: me.uid, name: me.name || 'Someone', text: t.slice(0, 2000), at: Date.now(), ...(spot ? { spot, rev } : {}), ...(parent ? { parent } : {}) });
       if (spot) { setDraft(null); setOpen(ref.id); }
     } catch {
       setText(t);
@@ -81,7 +86,7 @@ export function PdfCommentPins({ fileId, pages, me, canWrite, canResolve, owner,
         const replies = repliesOf(c.id);
         return (
           <span key={c.id} className={'pcm-pin' + (c.done ? ' done' : '') + (open === c.id ? ' on' : '')} style={pos(c.spot!)} data-pin={c.id}>
-            <button type="button" className="pcm-dot" aria-label={`Comment ${i + 1} by ${c.name}${c.done ? ', done' : ''}`} aria-expanded={open === c.id} onClick={() => { setOpen(open === c.id ? null : c.id); setText(''); }}>{i + 1}</button>
+            <button type="button" className="pcm-dot" aria-label={`Comment ${i + 1} by ${c.name}${c.done ? ', done' : ''}`} aria-expanded={open === c.id} style={{ background: c.done ? undefined : colorOf(c.by) }} onClick={() => { setOpen(open === c.id ? null : c.id); setText(''); }}>{initials(c.name)}</button>
             {open === c.id && (
               <span className="pcm-pop" role="dialog" aria-label={`Comment ${i + 1}`}>
                 {[c, ...replies].map((m) => (

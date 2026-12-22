@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { keyLabel } from '../../lib/keys';
 import { INK_COLORS } from '../colours';
 import { SHIPPED } from './fontChoice';
+import { regap } from './gaps';
 import { textOf, wordChanges } from './runs';
 import { CLASH, toggle } from './TextLayer';
 import type { Align } from './blocks';
@@ -66,7 +67,7 @@ function Paragraph({ te }: { te: TextEditing }) {
     te.dress({ z });
     if (from >= to || (from === 0 && to >= textOf(d.runs).length)) te.shape({ lead: (d.lead * z) / r.size });
   };
-  const changes = old === null ? [] : wordChanges(old, textOf(d.runs));
+  const changes = old === null ? [] : wordChanges(old, textOf(b.edit?.gaps && b.edit.full ? regap(d.runs, b.edit.full, b.edit.gaps).full : d.runs));
   const note = te.made?.note, clash = te.made?.clash, none = te.made?.noLetters ?? [];
   return (
     <>

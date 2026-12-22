@@ -6688,11 +6688,6 @@ button.cd-avatar { border: 0; cursor: pointer; padding: 0; }
 .ma-lrow:not(.ma-lfolder) .ma-lname { padding-left: calc(var(--depth, 0) * 22px + 22px); }
 /* A PDF in Files */
 .dp.k-pdf { --dp: #b64a3c; }
-.pdff { display: flex; flex-direction: column; gap: 12px; max-width: 1000px; width: 100%; margin: 0 auto; }
-.pdff-bar { position: sticky; top: 61px; z-index: 12; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; padding: 6px 10px; border-radius: 14px; background: var(--paper); box-shadow: 0 0 0 1px var(--hair), 0 8px 20px -14px rgba(0, 0, 0, .3); }
-.pdff-fmt { display: inline-flex; align-items: center; gap: 2px; }
-.pdff-fmt .ne-btn { min-width: 30px; height: 30px; border-radius: 7px; }
-.pdff-fmt .ne-btn:disabled { opacity: .35; }
 .pb-sep { width: 1px; height: 22px; margin: 0 6px; background: var(--hair); }
 .pdff-page .pdf-block { margin: 0; }
 .pdf-doc { outline: none; }
@@ -7201,11 +7196,7 @@ input.dg-cell-label:focus { outline: none; }
 .pdf-stack.tool-erase { cursor: cell; }
 .pdf-sw.ink { width: 18px; height: 18px; border-radius: 50%; }
 /* The PDF tools: room between the groups and below the bar. */
-.pdff-bar { gap: 10px; padding: 8px 12px; }
 .pdf-tool-seg { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; }
-.pdff-fmt { gap: 4px; }
-.pdff { gap: 18px; }
-.pdff-bar:has(.pdf-sw) .pdff-fmt { display: none; }
 
 .ck-o.blocked { cursor: not-allowed; background: var(--surface); }
 .ck-o.blocked b { color: var(--muted); }
@@ -7927,22 +7918,11 @@ html { touch-action: manipulation; }
 .co-acts { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; margin-top: 6px; }
 
 /* PDF app: pages rail, zoom, answer key */
-.pdff-body { display: flex; gap: 12px; align-items: flex-start; }
-.pdff-rail { position: sticky; top: 124px; display: flex; flex-direction: column; gap: 4px; max-height: calc(100vh - 150px); overflow-y: auto; padding: 4px; }
-.pdff-rail button { width: 38px; height: 46px; border: 1px solid var(--hair-strong); border-radius: 6px; background: var(--paper); color: var(--muted); font: 600 12px var(--sans); cursor: pointer; }
-.pdff-rail button.on { border-color: var(--accent); color: var(--ink); box-shadow: 0 0 0 1px var(--accent); }
-.pdff-page { flex: 1; min-width: 0; overflow-x: auto; overflow-y: hidden; } /* one scrollbar: the page's own */
-.pdff-page .pdf-block { width: calc(100% * var(--pdf-zoom, 1)); margin: 0 auto; }
-.pdff-zoom { display: inline-flex; align-items: center; gap: 2px; }
-.pdff-zoom .ne-btn { min-width: 30px; height: 30px; border-radius: 7px; }
-.pdff-zv { min-width: 52px !important; font: 600 12px var(--sans); }
-.pdff-bar .btn.on { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, var(--paper)); }
 .pdf-box.is-key { outline: 2px dashed #c0392b; outline-offset: 2px; }
 .pdf-keytag { position: absolute; left: 0; bottom: calc(100% + 4px); padding: 1px 6px; border-radius: 5px; background: #c0392b; color: #fff; font: 600 10px var(--sans); white-space: nowrap; pointer-events: none; }
 .no-key .pdf-box.is-key { display: none; }
 .pdf-keybtn { height: 22px; padding: 0 6px; border: 1px solid var(--hair-strong); border-radius: 6px; background: var(--paper); color: var(--muted); font: 600 11px var(--sans); cursor: pointer; }
 .pdf-keybtn.on { border-color: #c0392b; background: #c0392b; color: #fff; }
-@media (max-width: 700px) { .pdff-rail { display: none; } }
 
 /* The page dimensions come from the PDF metadata, not the canvas's pixel buffer.
    This keeps worksheet layout steady while pdf.js redraws at new resolutions. */
@@ -7957,12 +7937,6 @@ html { touch-action: manipulation; }
 .textLayer .endOfContent { display: block; position: absolute; inset: 100% 0 0; z-index: -1; cursor: default; user-select: none; }
 .pdf-sw.mine { outline: 2px solid var(--paper); box-shadow: 0 0 0 3px currentColor; }
 /* PDF: units, and choosing pages for a lesson */
-.pdff-rail-i { display: flex; flex-direction: column; gap: 4px; }
-.pdff-unit { position: relative; display: block; width: 38px; padding: 3px 2px; border-radius: 5px; background: color-mix(in srgb, #a6463a 14%, var(--paper)); color: #7d2f25; font: 700 9px/1.15 var(--sans); text-align: center; word-break: break-word; }
-.pdff-unit-x { position: absolute; top: -6px; right: -6px; width: 16px; height: 16px; padding: 0; border: 0; border-radius: 50%; background: var(--paper); box-shadow: 0 0 0 1px var(--hair-strong); color: var(--muted); font-size: 11px; line-height: 16px; cursor: pointer; display: none; }
-.pdff-unit:hover .pdff-unit-x { display: block; }
-.pdff-rail button.in-unit { border-left: 3px solid #a6463a; }
-.pdff-unit-add { width: 38px; padding: 6px 0; border: 1px dashed var(--hair-strong); border-radius: 6px; background: none; color: var(--muted); font: 600 10px var(--sans); cursor: pointer; }
 .pdf-pick-pages { display: flex; flex-direction: column; gap: 10px; padding: 12px; border-radius: 12px; background: var(--surface); }
 .pdf-pick-opts { display: flex; flex-wrap: wrap; gap: 6px; }
 .pdf-pick-range { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 14px; }
@@ -8314,12 +8288,6 @@ button.sbl-card:hover { border-color: var(--hair-strong); }
 /* ------------------------------------------------------------------ PDF editor, redesigned
    One calm bar that never changes height: the tools on the left (icon and name, a key for each),
    what the tool in use needs in the middle, and the page, zoom and file actions on the right. */
-.pdff { max-width: none; gap: 14px; }
-.pdff-bar { flex-wrap: nowrap; gap: 4px; min-height: 52px; padding: 6px 8px; border-radius: 14px; overflow-x: auto; scrollbar-width: none; }
-.pdff-bar::-webkit-scrollbar { display: none; }
-.pdff-bar > * { flex: none; }
-.pdff-grow { flex: 1 1 0 !important; min-width: 8px; }
-.pdff-bar .pb-sep { display: inline-block; width: 1px; height: 22px; margin: 0 6px; background: var(--hair); }
 .pdf-tool-seg { flex-wrap: nowrap; gap: 2px; padding: 3px; border-radius: 11px; background: var(--surface); }
 .pdf-tb { display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 11px; border: 0; border-radius: 8px; background: transparent; color: var(--muted); font: 600 13px var(--sans); white-space: nowrap; transition: background .12s, color .12s; }
 .pdf-tb:hover { background: color-mix(in srgb, var(--ink) 6%, transparent); color: var(--ink); }
@@ -8327,45 +8295,15 @@ button.sbl-card:hover { border-color: var(--hair-strong); }
 .pdf-tb:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .pdf-tb-caret { margin-left: -2px; font-size: 10px; opacity: .6; }
 .pdf-tools .pdf-tool-seg { flex-wrap: wrap; }
-.pdff-ctx { display: inline-flex; align-items: center; gap: 4px; min-width: 0; }
-.pdff-ctx-t { color: var(--muted); font: 13px var(--sans); white-space: nowrap; }
-.pdff-fmt { display: inline-flex; align-items: center; gap: 2px; }
-.pdff-fmt .ne-btn, .pdff-grp .ne-btn { min-width: 32px; height: 32px; border-radius: 8px; display: inline-grid; place-items: center; }
-.pdff-grp { display: inline-flex; align-items: center; gap: 2px; padding-left: 6px; margin-left: 2px; border-left: 1px solid var(--hair); }
-.pdff-grp .ne-btn:disabled { opacity: .3; cursor: default; }
-.pdff-pgn { min-width: 56px; text-align: center; font: 600 13px var(--sans); color: var(--ink); font-variant-numeric: tabular-nums; }
-.pdff-of { color: var(--muted); font-weight: 500; }
-.pdff-zv { min-width: 48px !important; font: 600 12.5px var(--sans) !important; font-variant-numeric: tabular-nums; }
-.pdff-act { display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 10px; border: 0; border-radius: 8px; background: none; color: var(--ink); font: 600 13px var(--sans); white-space: nowrap; cursor: pointer; }
-.pdff-act:hover { background: var(--surface); }
-.pdff-act.on { background: color-mix(in srgb, var(--accent) 12%, var(--paper)); color: var(--accent-text, var(--accent)); }
 .pdf-opts { display: inline-flex; align-items: center; gap: 6px; padding: 0 4px; }
 .pdf-sw, .pdf-sw.ink { width: 24px; height: 24px; border-radius: 50%; border: 2px solid var(--paper); box-shadow: 0 0 0 1px var(--hair-strong); cursor: pointer; padding: 0; transition: transform .1s; }
 .pdf-sw:hover { transform: scale(1.1); }
 .pdf-sw.on { box-shadow: 0 0 0 2px var(--ink); }
 .pdf-sw.mine { outline: 0; }
 /* What to do with the tool in use */
-.pdff-hint { position: sticky; top: 126px; z-index: 11; align-self: center; display: flex; align-items: center; gap: 12px; margin: -6px auto -8px; padding: 7px 8px 7px 16px; border-radius: 999px; background: var(--ink); color: var(--paper); font: 500 13.5px var(--sans); box-shadow: 0 10px 24px -10px rgba(0, 0, 0, .45); animation: pdff-in .16s ease-out; }
-.pdff-hint button { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; border: 0; border-radius: 999px; background: color-mix(in srgb, var(--paper) 16%, transparent); color: var(--paper); font: 600 12.5px var(--sans); cursor: pointer; }
-.pdff-hint kbd { padding: 0 5px; border-radius: 4px; background: color-mix(in srgb, var(--paper) 20%, transparent); font: 600 10.5px var(--sans); }
 @keyframes pdff-in { from { opacity: 0; transform: translateY(-4px); } }
 /* The pages, and the list of them */
-.pdff-body { gap: 18px; }
-.pdff .pdf-page { scroll-margin-top: 132px; }
-.pdff-rail { top: 128px; gap: 10px; width: 96px; padding: 4px 6px 4px 2px; max-height: calc(100vh - 150px); }
-.pdff-rail-i { gap: 6px; }
-.pdff-rail .pdff-th { position: relative; display: block; width: 100%; height: auto; padding: 0; border: 0; border-radius: 6px; background: none; cursor: pointer; }
 .pdf-thumb { display: block; width: 100%; height: auto; border-radius: 5px; background: #fff; box-shadow: 0 0 0 1px var(--hair-strong), 0 3px 8px -5px rgba(0, 0, 0, .3); transition: box-shadow .12s; }
-.pdff-th:hover .pdf-thumb { box-shadow: 0 0 0 1px var(--muted), 0 3px 8px -5px rgba(0, 0, 0, .3); }
-.pdff-th.on .pdf-thumb { box-shadow: 0 0 0 2.5px var(--accent), 0 4px 10px -5px rgba(0, 0, 0, .35); }
-.pdff-th-n { display: block; margin-top: 4px; text-align: center; font: 600 11.5px var(--sans); color: var(--muted); }
-.pdff-th.on .pdff-th-n { color: var(--ink); }
-.pdff-rail .pdff-th.in-unit { border-left: 0; }
-.pdff-th.in-unit .pdf-thumb { box-shadow: -3px 0 0 #a6463a, 0 0 0 1px var(--hair-strong); }
-.pdff-th.in-unit.on .pdf-thumb { box-shadow: -3px 0 0 #a6463a, 0 0 0 2.5px var(--accent); }
-.pdff-unit { width: auto; padding: 4px 6px; font: 700 10.5px/1.2 var(--sans); text-align: left; }
-.pdff-unit-add { width: 100%; padding: 8px 4px; font: 600 11.5px var(--sans); line-height: 1.25; }
-.pdff-unit-add:hover { border-color: var(--accent); color: var(--ink); }
 /* A box's own tools */
 .pdf-box-bar { top: -42px; gap: 2px; padding: 4px; border-radius: 10px; }
 .pdf-grip { width: 30px; height: 30px; border-radius: 7px; touch-action: none; }
@@ -8379,26 +8317,13 @@ button.sbl-card:hover { border-color: var(--hair-strong); }
 .pdf-x:hover { background: color-mix(in srgb, #c0392b 12%, var(--paper)); color: #a8473a; }
 .pdf-mark .pdf-x { width: 24px; height: 24px; }
 /* Smaller screens: the same bar, names hidden, swipe it sideways if it is still too wide */
-@media (max-width: 920px) { .pdf-tb-l, .pdff-of { display: none; } .pdf-tb { padding: 0 9px; } .pdff-rail { width: 70px; } }
-@media (max-width: 700px) { .pdff-bar { top: 56px; border-radius: 0; margin: 0 -12px; } .pdff-hint { top: 116px; font-size: 13px; } }
+@media (max-width: 920px) { .pdf-tb-l { display: none; } .pdf-tb { padding: 0 9px; } }
 
 .pdf-words.off { pointer-events: none; visibility: hidden; }
-.pdff-rail .pdff-th, .pdff-rail .pdff-th.on { width: 100%; height: auto; border: 0; box-shadow: none; }
-.pdff-rail .pdff-unit-add { width: 100%; height: auto; }
-.pdff-rail .pdff-unit-x { width: 16px; height: 16px; }
 /* the file's actions are icons, named in their tips, so the bar fits */
-.pdff-act-l { display: none; }
-.pdff-act { padding: 0; width: 34px; justify-content: center; }
-@media (max-width: 1340px) { .pdff-ctx-t { display: none; } }
 @media (max-width: 1240px) { .pdf-tb-l { display: none; } .pdf-tb { padding: 0 9px; } .pdf-tb.q .pdf-tb-l { display: none; } }
 
 /* Pages and zoom: a small bar floating at the bottom of the pages, out of the way of the tools */
-.pdff-float { position: sticky; bottom: 18px; z-index: 11; align-self: center; display: flex; align-items: center; gap: 4px; margin-top: -6px; padding: 5px 6px; border-radius: 14px; background: color-mix(in srgb, var(--paper) 94%, transparent); backdrop-filter: blur(8px); box-shadow: 0 0 0 1px var(--hair), 0 12px 28px -12px rgba(0, 0, 0, .35); }
-.pdff-float .ne-btn { min-width: 32px; height: 32px; border-radius: 8px; display: inline-grid; place-items: center; }
-.pdff-float .ne-btn:disabled { opacity: .3; cursor: default; }
-.pdff-float .pdff-pg, .pdff-float .pdff-zoom { display: inline-flex; align-items: center; gap: 2px; }
-.pdff-float .pdff-zoom { padding-left: 6px; margin-left: 2px; border-left: 1px solid var(--hair); }
-@media (max-width: 1240px) { .pdff-float .pdff-of { display: inline; } }
 
 /* The extra tools: after a thin line, with the arrow at the very end (› shows them, ‹ hides them) */
 .tb-more-arrow { display: inline-flex; align-items: center; gap: 2px; padding: 0 6px; color: var(--muted); }
@@ -8962,32 +8887,17 @@ body .dp .cd-main.has-nav.has-nav .dn { padding-left: max(12px, calc(var(--page-
 .pdff-ocr .btn { height: 32px; min-height: 32px; }
 .pdff-ocr-bar { flex: 0 0 160px; height: 6px; border-radius: 99px; background: var(--surface, #eee); overflow: hidden; }
 .pdff-ocr-bar i { display: block; height: 100%; background: var(--accent, #c8764a); transition: width .3s; }
-.pdff-err { margin: 8px 16px 0; }
 /* While scanned pages are read for a download: what is happening, and the way to download now. */
-.pdff-reading { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 
 /* PDF search. Every control in the row is 32px high. */
-.pdff-find { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin: 8px 16px 0; padding: 6px 10px; border: 1px solid var(--hair); border-radius: 12px; background: var(--paper); color: var(--muted); }
-.pdff-find > svg { flex: none; }
-.pdff-find-in { flex: 1 1 220px; height: 32px; padding: 0 10px; border: 1px solid var(--hair-strong); border-radius: 8px; background: var(--paper); color: var(--ink); font: 14px var(--sans); box-sizing: border-box; }
-.pdff-find .ne-btn { height: 32px; min-height: 32px; }
-.pdff-find-n { min-width: 72px; font: 600 12.5px var(--sans); color: var(--muted); }
-.pdff-find-snip, .pdff-find-note { flex-basis: 100%; font: 12.5px var(--sans); color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .textLayer span.pdf-hit { background: rgba(255, 196, 0, .35); border-radius: 2px; }
 .textLayer span.pdf-hit-on { background: rgba(255, 140, 0, .55); border-radius: 2px; box-shadow: 0 0 0 2px rgba(255, 140, 0, .55); }
 .textLayer.off span.pdf-hit, .textLayer.off span.pdf-hit-on { opacity: 1; }
-.pdff-find { position: sticky; top: 122px; z-index: 11; box-shadow: 0 8px 20px -16px rgba(0, 0, 0, .35); }
 .pdf-shape-opts { display: inline-flex; align-items: center; gap: 10px; }
 .pdf-sh { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; border: 0; border-radius: 8px; background: none; color: var(--ink); cursor: pointer; }
 .pdf-sh:hover { background: var(--hover, rgba(0, 0, 0, .05)); }
 .pdf-sh.on { background: color-mix(in srgb, var(--accent, #c8764a) 16%, var(--paper)); color: color-mix(in srgb, var(--accent, #c8764a) 70%, black); }
 .pdf-sh:focus-visible { outline: 2px solid var(--accent, #c8764a); outline-offset: 1px; }
-.pdff-rail-i { position: relative; }
-.pdff-th-more { position: absolute; top: 4px; right: 4px; display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; border: 0; border-radius: 999px; background: var(--paper); color: var(--ink); box-shadow: 0 1px 4px rgba(0, 0, 0, .2); opacity: 0; cursor: pointer; }
-.pdff-rail-i:hover .pdff-th-more, .pdff-th-more:focus-visible, .pdff-th-more[aria-expanded="true"] { opacity: 1; }
-.pdff-th-more:focus-visible { outline: 2px solid var(--accent, #c8764a); outline-offset: 1px; }
-@media (hover: none) { .pdff-th-more { opacity: 1; } }
-.pdff-busy { display: block; padding: 6px 4px; font-size: 12.5px; }
 
 /* PDF: comments pinned to a spot on a page. */
 .pcm-catch { position: absolute; inset: 0; z-index: 25; cursor: crosshair; }
@@ -9015,8 +8925,6 @@ body .dp .cd-main.has-nav.has-nav .dn { padding-left: max(12px, calc(var(--page-
 .rtt-layer { position: absolute; inset: 0; z-index: 30; }
 .rtt-catch { position: absolute; inset: 0; cursor: crosshair; background: rgba(38, 36, 32, .06); }
 .rtt-box { position: absolute; border: 2px dashed var(--accent, #c8764a); background: color-mix(in srgb, var(--accent, #c8764a) 10%, transparent); pointer-events: none; }
-.pdff-picking { position: fixed; left: 50%; top: 150px; transform: translateX(-50%); z-index: 60; display: flex; align-items: center; gap: 10px; margin: 0; padding: 8px 14px; border-radius: 999px; background: var(--ink); color: var(--paper); font: 600 13px var(--sans); }
-.pdff-picking .btn { color: var(--paper); }
 
 /* Home, second edition: a wider page in three columns, the next class beside the greeting, one
    search for everything, what needs the teacher, and tiles to make things. */
@@ -9355,16 +9263,6 @@ body .dp .cd-main.has-nav.has-nav .dn { padding-left: max(12px, calc(var(--page-
 /* PDF (Monday wishes): the toolbar sits right under the header and stays exactly there while the
    pages scroll, with no gap above it. */
 .dp.k-pdf .dp-main { padding-top: 0; }
-html:root .dp.k-pdf .pdff-bar { position: sticky; top: var(--suite-header-height); margin: 0; border-radius: 0 0 14px 14px; z-index: 12; }
-@media (max-width: 700px) { html:root .dp.k-pdf .pdff-bar { top: var(--suite-header-height); margin: 0 -12px; border-radius: 0; } }
-.pdff.spread { max-width: min(1480px, 100%); }
-.pdff.spread .pdff-bar .pdf-tool-seg { opacity: .38; pointer-events: none; }
-.pdff-view { display: inline-flex; gap: 2px; padding: 2px; margin-right: 4px; border-radius: 10px; background: var(--surface); }
-.pdff-view button { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 10px; border: 0; border-radius: 8px; background: none; color: var(--muted); font: 600 12.5px var(--sans); cursor: pointer; }
-.pdff-view button:hover { color: var(--ink); }
-.pdff-view button.on { background: var(--paper); color: var(--ink); box-shadow: 0 1px 3px rgba(38, 36, 32, .14); }
-.pdff-view button:focus-visible { outline: 2px solid var(--accent-text); outline-offset: 1px; }
-@media (max-width: 700px) { .pdff-view span { display: none; } }
 
 /* While a PDF opens: quiet shapes where the toolbar and pages will be, and a small status. */
 .pdff-wait { align-self: center; display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px 6px 10px; border-radius: 999px; background: var(--paper); box-shadow: 0 0 0 1px var(--hair); font: 600 12.5px var(--sans); color: var(--muted); text-align: left; }
@@ -9378,7 +9276,6 @@ html:root .dp.k-pdf .pdff-bar { position: sticky; top: var(--suite-header-height
 .sk-page { position: relative; overflow: hidden; width: min(100%, 860px); aspect-ratio: 1 / 1.414; border-radius: 6px; background: #fff; box-shadow: 0 0 0 1px var(--hair), 0 10px 30px -18px rgba(40, 30, 20, .35); }
 .sk-page::after, .pdf-stack .pdf-wait::after { content: ''; position: absolute; inset: 0; background: linear-gradient(100deg, transparent 30%, rgba(38, 36, 32, .06) 50%, transparent 70%); background-size: 250% 100%; animation: pdf-sk 1.4s ease infinite; }
 .pdf-stack .pdf-wait { position: relative; overflow: hidden; background: #fff; }
-@media (prefers-reduced-motion: reduce) { .pdff-spin, .pdff-skel .sk, .sk-page::after, .pdf-stack .pdf-wait::after { animation: none; } }
 /* My Files on a phone or narrow window: one column, each part as tall as it needs.
    (The single minmax(0, 1fr) row above is for the wide layout; stacked, it squeezed
    the places to nothing and laid the files over the info pane.) */
