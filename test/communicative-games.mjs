@@ -105,13 +105,14 @@ test('Snap: results, print and the answer key', () => {
   s = turnUntil(c, s, true); s = act(c, s, { type: 'snap', at: s.snapTurned }, as('c'));
   const result = activityResult(c, s, 'c');
   assert.ok(result.details.some(x => x.label === 'Cards won' && Number(x.value) >= 2));
-  const pieces = printActivity(c);
+  const all = printActivity(c), pieces = all.filter(x => !x.teacher), rules = all.filter(x => x.teacher).map(x => x.html).join('');
   assert.equal(pieces.length, 1); assert.equal(pieces[0].cutout, true);
-  assert.equal((pieces[0].html.match(/class="cut-card pa-snap-card"/g) ?? []).length, 11);
+  assert.equal((pieces[0].html.match(/class="cut-card [^"]*\bpa-snap-card\b/g) ?? []).length, 11);
   for (const word of GROUPS.flat()) assert.ok(pieces[0].html.includes(`<span>${word}</span>`), word);
-  assert.match(pieces[0].html, /A wrong call|a wrong Snap|wrong/i);
+  assert.match(rules, /wrong/i, 'the rules go with the teacher’s notes'); assert.doesNotMatch(pieces[0].html, /How to play/);
   assert.equal(m.snapKeyText(c), 'big = large = huge; small = little = tiny; happy = glad; fast = quick = rapid');
-  assert.equal(printActivity(snap({}, Array.from({ length: 12 }, (_, n) => [`w${n}a`, `w${n}b`]))).length, 2, 'more than 20 cards go on a second sheet');
+  // Every card is in the sheet; the page engine starts a new page when one is full (communicative-print.mjs checks no card is cut).
+  assert.equal((printActivity(snap({}, Array.from({ length: 12 }, (_, n) => [`w${n}a`, `w${n}b`])))[0].html.match(/class="cut-card /g) ?? []).length, 24);
 });
 
 const SPACES = ['Start', 'Ask about a hobby', 'Say what you did yesterday', 'Describe your street', 'Make a polite request', 'Finish'];
@@ -213,12 +214,12 @@ test('Counters: the first to Finish, all counters home or a number of accepted m
 
 test('Counters: print the board with its lines and rules, and coins for counters', () => {
   const c = board({ counterOccupied: 'bump', counterCount: 2 });
-  const pieces = printActivity(c), [sheet] = pieces;
+  const all = printActivity(c), pieces = all.filter(x => !x.teacher), rules = all.filter(x => x.teacher).map(x => x.html).join(''), [sheet] = pieces;
   assert.equal(pieces.length, 1, 'no counters to cut out'); assert.equal(sheet.cutout, false);
-  assert.match(sheet.html, /Use 2 coins as your counters\./, 'the rules say what to use');
-  assert.equal((sheet.html.match(/<line /g) ?? []).length, 7);
+  assert.match(rules, /2 coins or small objects as counters/, 'the rules say what to use');
+  assert.equal((/class="road" d="([^"]+)"/.exec(sheet.html)?.[1].match(/M/g) ?? []).length, 7);
   assert.equal((sheet.html.match(/class="pa-ct-space/g) ?? []).length, 6);
-  for (const rule of m.counterRules(c)) assert.ok(sheet.html.includes(rule.replace(/’/g, '’')), rule);
+  for (const rule of m.counterRules(c)) assert.ok(rules.includes(rule.replace(/’/g, '’')) && !sheet.html.includes(rule), rule);
   assert.match(sheet.html, />Start</); assert.match(sheet.html, />Finish</);
 });
 
