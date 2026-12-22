@@ -11,7 +11,12 @@
 /* The look has the room its task's frame gives it (useLookRoom), and fits itself to it: nothing scrolls. */
 .ca-typing-look[data-room] { overflow: hidden; }
 .ca-typing-look[data-room] > .ca-typing-zoom { zoom: var(--look-z, 1); }
-.ca-typing-look[data-room] > .ca-typing-zoom > .ca-typing-frame { height: var(--look-tall); overflow-y: auto; overflow-x: hidden; }
+.ca-typing-look[data-room] > .ca-typing-zoom > .ca-typing-frame { height: var(--look-tall); overflow-y: auto; overflow-x: hidden; padding: 8px; }
+/* A number on a tile's corner stands a little outside it: it is not cut where the activity is not paged. */
+.ca-typing-look .fb-on:not(.fb-paged) > .fb-view { overflow: clip; overflow-clip-margin: 12px; }
+/* The stage inside fits its room, though the block around it (also a .ca) has none: the side column is as tall as the stage. */
+.ca-typing-look .ca[data-fit] .ca-fit-main.ca-with-side > .as-side { align-self: stretch; }
+.ca-typing-look .ca[data-fit] .ca-with-side > .as-side .as-card { flex: 1; }
 /* Which card is on show, where learners see one at a time. */
 .ca-typing-cards { display: flex; align-items: center; gap: 4px; height: 36px; margin-top: 8px; font: 600 13px var(--sans); color: var(--muted); }
 .ca-typing-cards .ne-btn { height: 30px; min-width: 30px; padding: 0 8px; border: 0; border-radius: 6px; background: transparent; font: 600 13px var(--sans); color: var(--ink); cursor: pointer; }
@@ -46,3 +51,5 @@
 .el-panel .ca-panel-foot { position: sticky; bottom: -12px; z-index: 1; display: flex; flex-wrap: wrap; gap: 8px; margin: 12px -16px -12px; padding: 12px 16px; border-top: 1px solid var(--hair); background: var(--paper); }
 .el-panel .ca-panel-foot .ne-btn { height: 30px; padding: 0 8px; border: 1px solid var(--hair-strong); border-radius: 8px; background: var(--paper); font: 600 12px var(--sans); color: var(--ink); cursor: pointer; }
 .el-panel .ca-panel-settings .ca-colour-setting .ca-swatches { flex-wrap: nowrap; gap: 4px; }
+/* A bingo card takes its size from the screen's height in a lesson; here, from the room the look has. */
+.ca-typing-look .ca[data-fit]:not(:has(.ca-call)) .ca-bingo { width: min(100%, 440px, calc(var(--ca-fit) - 100px)); }

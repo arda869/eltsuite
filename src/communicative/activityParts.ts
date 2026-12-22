@@ -101,7 +101,9 @@ function roomFor(el: HTMLElement, tight: () => DOMRect, root: HTMLElement, words
     while (block !== root && block.parentElement && getComputedStyle(block).display.startsWith('inline')) block = block.parentElement;
     // A box as narrow as its words (a line of a centred list) leaves no room to type: the box around it.
     let b = inside(block);
-    while (Math.max(b.right - b.left, r.width) - wide < 24 && block !== root && block.parentElement && block.parentElement !== root) { block = block.parentElement; b = inside(block); }
+    // Only a line with nothing beside it: a card in a row of cards keeps its own width.
+    const beside = (e: HTMLElement) => { const me = e.getBoundingClientRect(); return [...(e.parentElement?.children ?? [])].some(o => { if (o === e) return false; const or = o.getBoundingClientRect(); return or.width > 0 && or.top < me.bottom - 2 && or.bottom > me.top + 2; }); };
+    while (Math.max(b.right - b.left, r.width) - wide < 24 && !beside(block) && block !== root && block.parentElement && block.parentElement !== root) { block = block.parentElement; b = inside(block); }
     const left = Math.min(r.left, b.left), right = Math.max(r.right, b.right);
     return new DOMRect(left, r.top, right - left, r.height);
   };

@@ -36,6 +36,10 @@ try {
   await rest.locator('.ca-typing-look').waitFor();
   assert.equal(await rest.getByText('Activity preview',{exact:false}).count(),0,kind+': the task at rest shows the try-out');
   assert.equal(await rest.locator('.ca-editor, .ig').count(),0,kind+': the task at rest shows a form');
+  // What is on the look: its buttons, whether it shows a page at a time, and how large it is drawn. The same at rest and while editing.
+  const drawn=look=>look.evaluate(el=>({buttons:[...el.querySelectorAll('.ca-stage-main button, .as-side button')].filter(b=>!b.closest('.fb-pager')&&b.getBoundingClientRect().width>0).map(b=>b.textContent.trim()).join(' | '),pager:el.querySelectorAll('.fb-pager').length,size:Number(el.style.getPropertyValue('--look-z')||1).toFixed(2),tall:el.style.getPropertyValue('--look-tall')}));
+  const settled=async look=>{let was='';for(let i=0;i<20;i++){const now=JSON.stringify(await drawn(look));if(now===was)return JSON.parse(now);was=now;await p.waitForTimeout(250);}return JSON.parse(was);};
+  const drawnAtRest=await settled(rest.locator('.ca-typing-look'));
   const atRest=await rest.locator('.ca-typing-look').boundingBox(),target=await rectOf(rest.locator('.ca-typing-look'),word);
   assert.ok(target,kind+': “'+word+'” is not on the look at rest');
   // One click on a word starts typing on it, and nothing moves (the chosen block lifts by 2 px, as every element does).
@@ -44,6 +48,8 @@ try {
   const editing=await node.locator('.ca-typing-look').boundingBox();
   assert.ok(Math.abs(editing.x-atRest.x)<=1&&Math.abs(editing.y-atRest.y)<=2.5&&Math.abs(editing.width-atRest.width)<=1&&Math.abs(editing.height-atRest.height)<=1,kind+': the look moved or changed size when editing began: '+JSON.stringify({atRest,editing}));
   assert.equal(await node.locator('.ca-editor, .ig').count(),0,kind+': editing shows the older form');
+  assert.deepEqual(await settled(node.locator('.ca-typing-look')),drawnAtRest,kind+': the look is not the same at rest and while editing');
+  assert.equal(drawnAtRest.pager,0,kind+': the sample activity shows a page at a time, though all of it fits');
   // The typing box is inside its card, over the words it replaces: never past the look, and no wider than the card.
   {const b=await box.boundingBox();
    assert.ok(b.x>=editing.x-1&&b.x+b.width<=editing.x+editing.width+1&&b.y>=editing.y-3,kind+': the typing box leaves the look: '+JSON.stringify(b));

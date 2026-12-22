@@ -15,8 +15,8 @@ const same = (a: Box[], b: Box[]) => a.length === b.length && a.every((x, i) => 
 const isSpot = (a: Spot | null | undefined, b: Spot) => !!a && a.row === b.row && a.key === b.key && a.i === b.i;
 const spotId = (s: Spot) => `${s.row}:${s.key}` + (s.i === undefined ? '' : `:${s.i}`);
 const MOST_WORDS = 5;
-/** The least height a look is laid out in. In a shorter room it is drawn smaller, never cut. */
-const LOOK_TALL = 520;
+/** The smallest a look is drawn, next to its live teaching size. */
+const LEAST_DRAWN = 0.7;
 
 /**
  * The room the look has: from its top to the foot of the task's frame, less a fixed space under it (the
@@ -41,17 +41,35 @@ function useLookRoom(ref: RefObject<HTMLElement | null>, under: number) {
       for (let up: HTMLElement | null = el; up && up !== frame; up = up.parentElement) if (up.classList.contains('el-lift')) lift += parseFloat(view.getComputedStyle(up).top) || 0;
       const top = el.getBoundingClientRect().top - lift - frame.getBoundingClientRect().top + frame.scrollTop - frame.clientTop;
       const room = Math.max(260, Math.floor(frame.clientHeight - top - under));
-      // A short room: the look is laid out as in a room of LOOK_TALL and drawn that much smaller, all of it on show.
-      const tall = Math.max(room, LOOK_TALL), z = room / tall;
-      if (room !== last) { last = room; el.style.height = room + 'px'; el.style.setProperty('--look-z', String(z)); el.style.setProperty('--look-tall', tall + 'px'); el.setAttribute('data-room', ''); }
+      // The largest size at which all of it fits: laid out in a taller room, step by step, and drawn that much
+      // smaller. Past LEAST_DRAWN it is not made smaller: the activity shows a page at a time (FitBox).
+      const holder = el.querySelector<HTMLElement>('.ca-typing-frame'), stage = holder?.querySelector<HTMLElement>(':scope > .ca[data-fit]') ?? null;
+      const apply = (tall: number) => { el.style.height = room + 'px'; el.style.setProperty('--look-z', String(room / tall)); el.style.setProperty('--look-tall', tall + 'px'); el.setAttribute('data-room', ''); };
+      let tall = room;
+      if (stage && holder) {
+        const inners = [...el.querySelectorAll<HTMLElement>('.fb-inner')], saved = inners.map(i => i.style.cssText), fit = stage.style.getPropertyValue('--ca-fit');
+        for (const i of inners) { i.style.zoom = ''; i.style.height = ''; i.style.columnWidth = ''; i.style.columnGap = ''; i.style.columnFill = ''; }
+        const pad = parseFloat(view.getComputedStyle(holder).paddingTop) + parseFloat(view.getComputedStyle(holder).paddingBottom) || 0;
+        for (let z = 1; ; z -= 0.04) {
+          tall = Math.round(room / z);
+          apply(tall); stage.style.setProperty('--ca-fit', tall - pad + 'px');
+          // What the activity's own fitting takes up is allowed for (FitBox draws up to an eighth smaller).
+          if (inners.every(i => i.offsetHeight * 0.885 <= (i.parentElement?.clientHeight ?? 0) + 1) || z - 0.04 < LEAST_DRAWN) break;
+        }
+        inners.forEach((i, n) => { i.style.cssText = saved[n]; });
+        if (fit) stage.style.setProperty('--ca-fit', fit); else stage.style.removeProperty('--ca-fit');
+      }
+      last = room * 10000 + tall; apply(tall);
     };
     const ask = () => { if (!raf) raf = view.requestAnimationFrame(measure); };
     measure();
     const ro = new ResizeObserver(ask);
     if (frame) { ro.observe(frame); for (let up = el.parentElement; up && up !== frame; up = up.parentElement) ro.observe(up); }
+    // The activity's own words and cards change its size; so does the stage starting to fit (data-fit).
+    const mo = new MutationObserver(ask); mo.observe(el, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['data-fit'] });
     view.addEventListener('resize', ask);
     const late = view.setTimeout(ask, 400);
-    return () => { ro.disconnect(); view.removeEventListener('resize', ask); view.clearTimeout(late); if (raf) view.cancelAnimationFrame(raf); };
+    return () => { ro.disconnect(); mo.disconnect(); view.removeEventListener('resize', ask); view.clearTimeout(late); if (raf) view.cancelAnimationFrame(raf); };
   }, [ref, under]);
 }
 /** The space kept under the look: the line a teacher can type on after it, and the frame's foot. */
