@@ -394,7 +394,7 @@ export function Reports({ c, items: all, learners, initialItem }: { c: ClassDoc;
         <>
           <MistakeAreas learners={roster} items={items} mistakes={mistakes} />
           <span className="rp-foot">
-            <span className="hint">Wrong answers in homework and practice, still in each learner’s review deck.</span>
+            <span className="hint">Wrong answers in self-practice, still in each learner’s review deck.</span>
             <ReportDownload make={mistakesReport} />
           </span>
         </>
@@ -445,7 +445,7 @@ function MistakeAreas({ learners, items, mistakes }: { learners: Learner[]; item
   const name = (id: string) => items.find((i) => i.id === id)?.title ?? 'a lesson';
   return (
     <div className="rp-mist">
-      {open.length === 0 && <p className="hint">No mistakes recorded yet. Wrong answers in homework and practice go into each learner’s review deck.</p>}
+      {open.length === 0 && <p className="hint">No mistakes recorded yet. Wrong answers in self-practice go into each learner’s review deck.</p>}
       {open.length > 0 && (
         <div className="rp-mist-cols">
           <div>

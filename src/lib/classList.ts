@@ -24,7 +24,8 @@ export const topicForNew = (topics: Topic[], folded: (t: Topic) => boolean): str
   ([...topics].reverse().find((t) => !folded(t)) ?? topics[topics.length - 1])?.id ?? null;
 
 const day = (at: number, now: number) => {
-  const d = new Date(at), year = d.getFullYear() !== new Date(now).getFullYear();
+  const d = new Date(at);
+  const year = Math.abs(at - now) > 250 * 86400000; // the year only when it could be mistaken
   return d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'long', ...(year ? { year: 'numeric' } : {}) }).replace(',', '');
 };
 export const time = (at: number) => new Date(at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });

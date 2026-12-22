@@ -33,9 +33,11 @@ import { AnnouncementCards } from '../components/LiveExtras';
 import { Avatar } from '../components/avatars';
 import { LiveWho } from '../components/LiveWho';
 import { AvatarPicker } from '../components/AvatarPicker';
+import { ItemTile } from '../components/LessonModeSwitch';
+import { GROUP_LABEL, groupOf, isSelfPractice, type Group } from '../lib/itemKind';
+import { learnersOpenIt, modeOfItem } from '../lib/lessonMode';
 import { itemResult, STATUS_LABEL, useMyAnswersState } from '../lib/reports';
 
-const SECTION_LABEL: Record<Item['type'], string> = { lesson: 'Lessons', homework: 'Homework', exam: 'Exams', practice: 'Practice', flashcards: 'Flashcards' };
 function dueText(ms: number) {
   const d = new Date(ms);
   const days = Math.round((d.setHours(0, 0, 0, 0) - new Date().setHours(0, 0, 0, 0)) / 86400000);
@@ -103,8 +105,11 @@ export function LearnerHome({ classId, name }: { classId: string; name: string }
 
   const t = theme(c?.themeColor);
   const visible = items.filter((i) => !i.hidden && (!i.topicId || topics.some((tp) => tp.id === i.topicId)));
+  // A lesson with printouts is done on paper in class: it shows its name and date, and doesn't open. A
+  // learner who answered it on screen before can still open their answers.
+  const onPaper = (i: Item) => !learnersOpenIt(modeOfItem(i)) && !answers.some((a) => a.itemId === i.id) && !(isLive(live) && live!.itemId === i.id);
   const lockedItem = (i: Item) => i.locked || !!topics.find((tp) => tp.id === i.topicId)?.locked;
-  const [section, setSection] = useState<Item['type']>('lesson');
+  const [section, setSection] = useState<Group>('lesson');
   const [practising, setPractising] = useState(false);
   const { list: answers, loaded: answersLoaded, error: answersError } = useMyAnswersState(classId, user?.uid);
   const recaps = useMyRecaps(classId, user?.uid);
@@ -113,23 +118,24 @@ export function LearnerHome({ classId, name }: { classId: string; name: string }
     const seen = readSeen(classId);
     return threads.filter((t) => t.approved && !t.hidden && t.by !== user?.uid && isUnread(t, seen)).length;
   }, [threads, classId, user?.uid]);
-  const inSection = visible.filter((i) => i.type === section);
+  const inSection = visible.filter((i) => groupOf(i.type) === section);
   const groups = [
     ...[...topics].filter((tp) => !tp.hidden).sort((a, b) => a.order - b.order).map((tp) => ({ tp, list: inSection.filter((i) => i.topicId === tp.id).sort((a, b) => a.order - b.order) })),
     { tp: { id: '_none', name: 'Other', order: 9999 } as Topic, list: inSection.filter((i) => !i.topicId || !topics.some((tp) => tp.id === i.topicId)).sort((a, b) => a.order - b.order) },
   ].filter((g) => g.list.length > 0);
-  // Homework and exams that still need doing, soonest first; done ones stay for a week.
+  // Self-practice with a date (older homework without one too) and exams that still need doing,
+  // soonest first; done ones stay for a week, and practice and flashcards leave a week after their date.
   const todo = visible
-    .filter((i) => i.type === 'homework' || i.type === 'exam')
+    .filter((i) => i.type === 'homework' || i.type === 'exam' || (isSelfPractice(i.type) && !!i.due && i.due > Date.now() - 7 * 86400000))
     .map((i) => ({ i, r: itemResult(i, answers) }))
     .filter(({ i, r }) => r.status !== 'marked' && !(r.status === 'submitted' && (!i.due || Date.now() - i.due > 7 * 86400000) && i.type !== 'exam'))
     .sort((a, b) => (a.i.due ?? Infinity) - (b.i.due ?? Infinity));
   const firstName = name.split(' ')[0];
   // Progress: lessons worked on and where to carry on. Scores stay in teacher reports.
-  const lessons = visible.filter((i) => i.type === 'lesson');
+  const lessons = visible.filter((i) => i.type === 'lesson' && !onPaper(i));
   const lessonsDone = lessons.filter((i) => answers.some((a) => a.itemId === i.id && (a.checked || a.examSubmittedMs || Object.keys(a.responses ?? {}).length))).length;
   const lastAnswer = [...answers].filter((a) => visible.some((i) => i.id === a.itemId)).sort((a, b) => (b.updatedAt?.toMillis?.() ?? 0) - (a.updatedAt?.toMillis?.() ?? 0))[0];
-  const carryOn = lastAnswer ? visible.find((i) => i.id === lastAnswer.itemId) : undefined;
+  const carryOn = lastAnswer ? visible.find((i) => i.id === lastAnswer.itemId && !lockedItem(i)) : undefined;
   const latestThreads = threads.filter((x) => x.approved && !x.hidden).slice(0, 3);
   const liveNow = isLive(live) ? items.find((i) => i.id === live!.itemId) : undefined;
   // The next scheduled lesson (within the last hour counts as now). Times are shown in the learner's own time zone.
@@ -321,7 +327,7 @@ export function LearnerHome({ classId, name }: { classId: string; name: string }
               <ul className="todo-list">
                 {todo.map(({ i, r }) => (
                   <li key={i.id} className={'todo-item s-' + r.status + (lockedItem(i) ? ' is-locked' : '')}>
-                    <span className="type">{i.type}</span>
+                    <ItemTile item={i} size="sm" label />
                     {lockedItem(i) ? (
                       <span className="title locked-title">{i.title}</span>
                     ) : (
@@ -345,12 +351,12 @@ export function LearnerHome({ classId, name }: { classId: string; name: string }
           )}
 
           <nav className="tabs home-tabs" aria-label="Sections">
-            {(['lesson', 'homework', 'exam', 'practice', 'flashcards'] as const).map((t) => {
-              const n = visible.filter((i) => i.type === t).length;
-              if (t === 'flashcards' && !n) return null;
+            {(['lesson', 'self', 'exam'] as const).map((t) => {
+              const n = visible.filter((i) => groupOf(i.type) === t).length;
+              if (t === 'exam' && !n) return null;
               return (
                 <button key={t} className={section === t ? 'on' : ''} onClick={() => setSection(t)}>
-                  {SECTION_LABEL[t]} {n > 0 && <span className="count">{n}</span>}
+                  {GROUP_LABEL[t]} {n > 0 && <span className="count">{n}</span>}
                 </button>
               );
             })}
@@ -358,7 +364,7 @@ export function LearnerHome({ classId, name }: { classId: string; name: string }
           <section style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
             {groups.length === 0 ? (
               <p className="sub" style={{ margin: 0 }}>
-                {section === 'lesson' ? tr('Your teacher hasn’t shared any lessons yet. They will appear here.') : `No ${SECTION_LABEL[section].toLowerCase()} yet.`}
+                {section === 'lesson' ? tr('Your teacher hasn’t shared any lessons yet. They will appear here.') : `No ${GROUP_LABEL[section].toLowerCase()} yet.`}
               </p>
             ) : (
               groups.map(({ tp, list }) => (
@@ -373,8 +379,10 @@ export function LearnerHome({ classId, name }: { classId: string; name: string }
                       const r = itemResult(i, answers);
                       return (
                         <li key={i.id} className={'item' + (lockedItem(i) ? ' is-locked' : '')}>
-                          <span className="type">{i.type}</span>
-                          {lockedItem(i) ? (
+                          <ItemTile item={i} size="sm" label />
+                          {onPaper(i) ? (
+                            <span className="title paper-title">{i.title}</span>
+                          ) : lockedItem(i) ? (
                             <span className="title locked-title" title={tr('Your teacher will open this soon')}>
                               {i.title}
                               <svg className="lock-icon" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-label="locked">
@@ -388,6 +396,7 @@ export function LearnerHome({ classId, name }: { classId: string; name: string }
                             </Link>
                           )}
                           <span className="status">
+                            {i.type === 'lesson' && i.schedule?.at ? new Date(i.schedule.at).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }) + (onPaper(i) ? ' · On paper in class' : r.status !== 'not-started' ? ' · ' : '') : onPaper(i) ? 'On paper in class' : ''}
                             {i.type === 'practice' && r.pct !== null ? `Last: ${r.pct}%` : r.status !== 'not-started' ? STATUS_LABEL[r.status] : ''}
                             {i.due ? ` · ${dueText(i.due)}` : ''}
                           </span>

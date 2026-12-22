@@ -1,8 +1,9 @@
 import { updateItem, type Item } from '../lib/classes';
 import { setTaskFlags, type Task } from '../lib/tasks';
+import { ask } from '../lib/ask';
 import { useRuns, examScope } from '../lib/exam';
 
-// Task settings: exam mode, the time limit, and releasing the results.
+// Task settings for an exam made before exams went: its time limit, and releasing the results.
 export function ExamSettings({ classId, item, task }: { classId: string; item: Item; task: Task }) {
   const whole = item.type === 'exam';
   const scope = examScope(item, task);
@@ -12,6 +13,10 @@ export function ExamSettings({ classId, item, task }: { classId: string; item: I
   const setMinutes = (m: number | null) => (whole ? updateItem(classId, item.id, { exam: { minutes: m } }) : setTaskFlags(classId, item.id, task.id, { exam: { ...(task.exam ?? {}), minutes: m } }));
   const released = !!scope?.released;
   const release = (v: boolean) => (whole ? updateItem(classId, item.id, { examReleased: v }) : setTaskFlags(classId, item.id, task.id, { examReleased: v }));
+  // A task keeps exam mode until the teacher takes it off. It can't be put on a task any more.
+  const stop = async () => {
+    if (await ask('Take exam mode off this task? Learners can then check their answers and see the right ones. You can’t undo this.', { ok: 'Take it off' })) await setTaskFlags(classId, item.id, task.id, { exam: null, examReleased: false });
+  };
   return (
     <div className="exam-set">
       <h2>Exam</h2>
@@ -23,7 +28,7 @@ export function ExamSettings({ classId, item, task }: { classId: string; item: I
             Exam mode for this task
             <span className="hint">A Start button and a timer. No checking, and answers lock once they’re handed in</span>
           </span>
-          <input type="checkbox" checked={!!task.exam} onChange={() => setTaskFlags(classId, item.id, task.id, { exam: task.exam ? null : { minutes: 20 }, examReleased: false })} />
+          <input type="checkbox" checked={!!task.exam} onChange={() => void stop()} />
         </label>
       )}
       {scope && (

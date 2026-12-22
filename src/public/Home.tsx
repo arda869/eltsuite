@@ -152,7 +152,7 @@ function Ways() {
       <div className="pub-band-head">
         <span className="pub-kicker">Teach your way</span>
         <h2 id="pub-ways-h">You decide how you use it.</h2>
-        <p>Every class and every room is different. Use ELT Suite online, in the classroom or on paper, and mix them as you like: print the worksheet for the lesson, then set the practice online for homework.</p>
+        <p>Every class and every room is different. Use ELT Suite online, in the classroom or on paper, and mix them as you like: print the worksheet for the lesson, then set the practice online for them to do at home.</p>
       </div>
       <figure className="pub-same" aria-labelledby="pub-same-cap">
         <figcaption id="pub-same-cap"><strong>The same lesson, three ways.</strong> One lesson, “Expressing and justifying opinions”, as you edit it, as a learner sees it on their phone, and as it comes out of the printer.</figcaption>

@@ -57,7 +57,7 @@ export function ModeMenu({ mode, live, online = 0, onMode, onEnd, endLabel, view
           </button>
           )}
 
-          {/* Only lessons are taught live; homework, tests and practice are done on learners' own time. */}
+          {/* Only lessons are taught live; self-practice is done in learners' own time. */}
           {(!noTeach || live) && (
           <div className={'mode-row' + (mode === 'teach' || mode === 'present' ? ' on' : '')}>
             <button role="menuitemradio" aria-checked={mode === 'teach' || mode === 'present'} className="mode-main" onClick={() => pick('teach')}>

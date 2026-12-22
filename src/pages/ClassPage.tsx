@@ -15,6 +15,7 @@ import { InviteLearnersWindow } from '../components/InviteLearners';
 import { UiIcon } from '../components/UiIcon';
 import { joinClassVideo } from '../components/VideoCall';
 import { useOpenCall } from '../lib/calls';
+import { openSearch } from '../search/SearchLauncher';
 import { usePhone } from '../lib/useMedia';
 import { DeleteClassDialog } from '../components/DeleteClassDialog';
 import { AnnounceDialog } from '../components/AnnounceDialog';
@@ -116,10 +117,10 @@ export function ClassPage() {
   }
 
   const goLearners = (add = false) => { setAddNow(add); setLearnerOpen(''); setTab('learners'); };
-  // Everything about the class that isn't one of its tabs. On a phone it sits in the bar, with
-  // Invite learners in it.
+  // Everything about the class that isn't one of its tabs. On a phone it sits in the bar, and
+  // holds Invite learners, Search and Help too, so the class's name has room.
   const actions = (k: ClassDoc): MenuItem[] => [
-    ...(phone ? [{ label: tr('Invite learners'), icon: 'person', onClick: () => setInviting(true) }, 'sep' as const] : []),
+    ...(phone ? [{ label: tr('Invite learners'), icon: 'person', onClick: () => setInviting(true) }, { label: 'Search', icon: 'search', onClick: () => openSearch() }, { label: 'Help', icon: 'help', onClick: () => void window.dispatchEvent(new Event('elt-open-help')) }, 'sep' as const] : []),
     { label: 'Class settings', icon: 'settings', onClick: () => setSettings(true) },
     { label: 'Send an announcement', icon: 'announce', onClick: () => setAnnouncing(true) },
     k.video?.url
@@ -136,7 +137,7 @@ export function ClassPage() {
   return (
     <div className="shell classes-shell class-page" style={style}>
       <TopBar title={c?.name ?? '…'} path={[{ label: 'Classes', to: '/classes' }]}>
-        {c && phone && <span className="cp-bar-more"><MoreButton label="Class actions" items={() => actions(c)} /></span>}
+        {c && phone && <span className="cw-bar-more"><MoreButton label="Class actions" items={() => actions(c)} /></span>}
       </TopBar>
 
       {c === null && (
@@ -172,8 +173,8 @@ export function ClassPage() {
       {c && contentReady && (
         <>
           <h1 className="sr-only">{c.name}</h1>
-          <div className="cp-top">
-            <nav className="tabs cp-tabs" aria-label="Class sections">
+          <div className="cw-top">
+            <nav className="tabs cw-tabs" aria-label="Class sections">
               {([['lessons', 'Lessons'], ['learners', tr('Learners')], ['discussion', 'Discussion'], ['reports', 'Reports']] as const).map(([k, label]) => (
                 <button key={k} type="button" className={tab === k ? 'on' : ''} aria-current={tab === k ? 'page' : undefined} onClick={() => (k === 'learners' ? goLearners() : k === 'reports' ? (setResultsItem(null), setTab(k)) : setTab(k))}>
                   {label}{k === 'learners' && <> <span className="count">{learners.length}</span></>}
@@ -181,14 +182,14 @@ export function ClassPage() {
               ))}
             </nav>
             {!phone && (
-              <div className="cp-acts">
+              <div className="cw-acts">
                 <button type="button" className="btn" onClick={() => setInviting(true)}><UiIcon name="person" size={16} /> {tr('Invite learners')}</button>
                 <MoreButton label="Class actions" items={() => actions(c)} />
               </div>
             )}
           </div>
           {c.status === 'archived' && (
-            <p className="cp-archived">This class is archived. <button type="button" className="btn link" onClick={() => void updateClass(c, { status: 'active' })}>Restore class</button></p>
+            <p className="cw-archived">This class is archived. <button type="button" className="btn link" onClick={() => void updateClass(c, { status: 'active' })}>Restore class</button></p>
           )}
 
           {inviting && <InviteLearnersWindow c={c} learners={learners.length} onClose={() => setInviting(false)} onAdd={() => (setInviting(false), goLearners(true))} onQr={() => (setInviting(false), setProjectQr(true))} />}

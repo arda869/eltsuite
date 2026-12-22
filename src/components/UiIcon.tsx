@@ -39,8 +39,8 @@ const P: Record<string, ReactNode> = {
   task: <><rect x="5" y="3.5" width="14" height="17" rx="1.5" /><path d="M8.5 8.5h7M8.5 12h7M8.5 15.5h4" /></>,
   groups: <><circle cx="9" cy="8" r="2.7" /><circle cx="16.5" cy="9" r="2.2" /><path d="M3.8 18.5a5.2 5.2 0 0 1 10.4 0" /><path d="M14 13.6a4.4 4.4 0 0 1 6.2 4.4" /></>,
   present: <><rect x="3.5" y="4.5" width="17" height="12" rx="1.5" /><path d="M12 16.5V20M8.5 20h7" /><path d="M10.5 8.3v4.4l3.8-2.2z" strokeLinejoin="round" /></>,
-  // Lesson modes (lib/lessonMode), as on the lesson files' icons (FileMarks): online is a screen with a
-  // play mark on its stand; face-to-face is the classroom board on its easel, with written lines.
+  // What a class holds (lib/lessonMode, lib/itemKind), as on the lesson files' icons (FileMarks): a laptop
+  // with a person on it, a tablet and a phone, a printer, and an open book for self-practice.
   lessonOnline: <g transform="scale(.75)" strokeWidth="2.2" strokeLinejoin="round"><rect x="5" y="6" width="22" height="15" rx="2.5" /><path d="M2.5 26h27" /><circle cx="16" cy="11.6" r="2.3" /><path d="M11.8 18c.6-2.2 2.2-3.2 4.2-3.2s3.6 1 4.2 3.2" /></g>,
   lessonDevices: <g transform="scale(.75)" strokeWidth="2.2" strokeLinejoin="round"><rect x="4" y="5" width="16" height="22" rx="2.5" /><path d="M10.5 23.5h3" /><path d="M24 12h2.5a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H24" /><path d="M25 23.5h.5" /></g>,
   lessonF2f: <g transform="scale(.75)" strokeWidth="2.2" strokeLinejoin="round"><path d="M9 12V4.5h14V12" /><path d="M9 23H6a2.5 2.5 0 0 1-2.5-2.5v-6A2.5 2.5 0 0 1 6 12h20a2.5 2.5 0 0 1 2.5 2.5v6A2.5 2.5 0 0 1 26 23h-3" /><rect x="9" y="18.5" width="14" height="9" rx="1" /><path d="M12.5 22.2h7M12.5 24.8h4" /></g>,
@@ -136,6 +136,8 @@ const P: Record<string, ReactNode> = {
   bank: <><path d="M4 9.5 12 5l8 4.5M5 10v7M9.5 10v7M14.5 10v7M19 10v7M3.5 19.5h17" /></>,
   plainPaste: <><path d="M8.5 4.5h7v3h-7z" /><path d="M15.5 6h2A1.5 1.5 0 0 1 19 7.5v11.5a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 5 19V7.5A1.5 1.5 0 0 1 6.5 6h2M9 12h6M12 12v5" /></>,
   suite: <><path d="M8.5 7 4 12l4.5 5M15.5 7l4.5 5-4.5 5" /><path d="M13.5 5.5l-3 13" /></>,
+  moveUp: <path d="M12 19V5M6 11l6-6 6 6" />,
+  moveDown: <path d="M12 5v14M6 13l6 6 6-6" />,
   layerUp: <><path d="M12 4 3.5 8.5 12 13l8.5-4.5z" strokeLinejoin="round" /><path d="M3.5 12.5 12 17l8.5-4.5" strokeOpacity=".45" /><path d="M3.5 16 12 20.5l8.5-4.5" strokeOpacity=".45" /></>,
   layerDown: <><path d="M12 4 3.5 8.5 12 13l8.5-4.5z" strokeOpacity=".45" strokeLinejoin="round" /><path d="M3.5 12.5 12 17l8.5-4.5" strokeOpacity=".45" /><path d="M3.5 16 12 20.5l8.5-4.5" /></>,
   ground: <><path d="M3.5 19.5h17" /><path d="M5.5 22l2-2.5M10 22l2-2.5M14.5 22l2-2.5" strokeOpacity=".55" /><circle cx="12" cy="7" r="2.5" /><path d="M12 9.5v6M9 12h6M12 15.5l-2.5 4M12 15.5l2.5 4" /></>,

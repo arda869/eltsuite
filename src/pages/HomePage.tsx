@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { isNow, occurrences, saveMyZone, useTeacherSessions } from '../lib/sessions';
 import { startSession } from './TimetablePage';
+import { kindLabel } from '../lib/itemKind';
 import { useAuth } from '../lib/auth';
 import { TopBar } from '../components/TopBar';
 import { MainNav } from './ColleaguesPage';
@@ -113,11 +114,11 @@ export function HomePage() {
     else window.location.href = `/doc/${id}`;
   };
 
-  // What needs the teacher now: unread chats, work handed in, homework due soon.
+  // What needs the teacher now: unread chats, work handed in, self-practice due soon.
   const needs = [
     ...unread.slice(0, 4).map((c) => ({ key: 'c' + c.id, icon: 'message', title: c.title || c.members.filter((m) => m !== uid).map((m) => c.names[m]).join(', ') || 'Chat', sub: c.last ? `${c.last.name.split(' ')[0]}: ${c.last.text}` : 'New message', at: c.lastAt, to: `/messages?c=${c.id}`, verb: 'Reply' })),
     ...handIns.map((h) => ({ key: 'h' + h.classId + h.id, icon: 'upload', title: `${h.learner} handed in ${h.name}`, sub: h.className, at: h.at, to: `/class/${h.classId}`, verb: 'Look' })),
-    ...due.filter(({ at }) => at < Date.now() + 2 * 864e5).map(({ c, i, at }) => ({ key: 'd' + c.id + i.id, icon: 'timer', title: `${i.title} is due ${when(at).replace(/, .*$/, '').toLowerCase()}`, sub: `${c.name} · homework`, at: 0, to: `/class/${c.id}/lesson/${i.id}`, verb: 'Open' })),
+    ...due.filter(({ at }) => at < Date.now() + 2 * 864e5).map(({ c, i, at }) => ({ key: 'd' + c.id + i.id, icon: 'timer', title: `${i.title} is due ${when(at).replace(/, .*$/, '').toLowerCase()}`, sub: `${c.name} · ${kindLabel(i).toLowerCase()}`, at: 0, to: `/class/${c.id}/lesson/${i.id}`, verb: 'Open' })),
   ];
   const next = upcoming[0];
   const nextClass = next ? active.find((x) => x.id === next.s.classId) : undefined;
@@ -240,7 +241,7 @@ export function HomePage() {
         ))}
       </ul>
     ) : (
-      <p className="hm-empty hm-done"><UiIcon name="check" size={16} /> You’re up to date. New messages, work handed in and homework due soon show here.</p>
+      <p className="hm-empty hm-done"><UiIcon name="check" size={16} /> You’re up to date. New messages, work handed in and self-practice due soon show here.</p>
     ), undefined, needs.length),
     classes: tile('classes', classesError && classes === null ? (
       <p className="hm-empty" role="alert">{classesError} <button type="button" className="btn link" onClick={retryClasses}>Try again</button></p>

@@ -38,7 +38,7 @@ const failed = (what: string) => void tell(`We couldn’t ${what} just now. Chec
 export function MoreButton({ label, items }: { label: string; items: (button: HTMLElement) => MenuItem[] }) {
   const [open, setOpen] = useState(false);
   return (
-    <button type="button" className={'icon-btn cl-more' + (open ? ' on' : '')} aria-label={label} aria-haspopup="menu" aria-expanded={open} onClick={(e) => { const b = e.currentTarget; setOpen(true); openMenuAt(b, items(b), () => setOpen(false)); }}>
+    <button type="button" className={'icon-btn cw-more' + (open ? ' on' : '')} aria-label={label} aria-haspopup="menu" aria-expanded={open} onClick={(e) => { const b = e.currentTarget; setOpen(true); openMenuAt(b, items(b), () => setOpen(false)); }}>
       <UiIcon name="more" size={18} />
     </button>
   );
@@ -88,14 +88,14 @@ function ItemRow({ c, item, list, items, topics, onResults, data }: { c: ClassDo
   const menu = (b: HTMLElement): MenuItem[] => [
     { label: item.type === 'lesson' ? (item.schedule?.at ? 'Change the date' : 'Set a date') : item.due ? 'Change the due date' : 'Set a due date', icon: 'calendar', onClick: () => setWin('date') },
     { label: item.hidden ? 'Show to learners' : 'Hide from learners', icon: item.hidden ? 'eye' : 'hide', onClick: () => save({ hidden: !item.hidden }, 'change it') },
-    { label: item.locked ? 'Unlock' : 'Lock', icon: item.locked ? 'unlock' : 'lock', hint: item.locked ? undefined : 'Learners see it but can’t open it', onClick: () => save({ locked: !item.locked }, 'change it') },
+    { label: item.locked ? 'Unlock' : 'Lock', icon: item.locked ? 'unlock' : 'lock', hint: item.locked ? undefined : 'It can’t be opened', onClick: () => save({ locked: !item.locked }, 'change it') },
     'sep',
     ...(topics.length ? [{ label: 'Move to topic…', icon: 'folder', onClick: further(b, [...topics.map((t) => ({ label: t.name, checked: item.topicId === t.id, onClick: () => item.topicId !== t.id && toTopic(t.id) })), { label: 'Not in a topic', checked: !topics.some((t) => t.id === item.topicId), onClick: () => item.topicId && toTopic(null) }]) }] : []),
-    { label: 'Move up', icon: 'layerUp', disabled: at <= 0, onClick: () => move(-1) },
-    { label: 'Move down', icon: 'layerDown', disabled: at < 0 || at >= list.length - 1, onClick: () => move(1) },
+    { label: 'Move up', icon: 'moveUp', disabled: at <= 0, onClick: () => move(-1) },
+    { label: 'Move down', icon: 'moveDown', disabled: at < 0 || at >= list.length - 1, onClick: () => move(1) },
     'sep',
     // A flashcard set is always self-practice.
-    ...(item.type !== 'flashcards' ? [{ label: 'Change type…', icon: 'tryAgain', onClick: further(b, kindChoices(kind, (to) => void changeKind(c.id, item, to).catch(() => failed('change it')), true)) }] : []),
+    ...(item.type !== 'flashcards' ? [{ label: 'Change type…', icon: 'sync', onClick: further(b, kindChoices(kind, (to) => void changeKind(c.id, item, to).catch(() => failed('change it')), true)) }] : []),
     ...(item.type !== 'flashcards' && hasReports(mode) ? [{ label: 'Results', icon: 'answers', onClick: () => onResults?.(item) }] : []),
     ...(item.type === 'lesson' && hasReports(mode) ? [{ label: 'Lesson recap…', icon: 'notebook', onClick: () => setWin('recap') }] : []),
     ...(item.type === 'lesson' && canPrint(mode) ? [{ label: 'Print…', icon: 'print', onClick: () => setWin('print') }] : []),
@@ -114,22 +114,22 @@ function ItemRow({ c, item, list, items, topics, onResults, data }: { c: ClassDo
   const here = canTrack(mode) ? data.online.filter((p) => p.itemId === item.id) : [];
   const progress = item.type === 'lesson' || item.type === 'flashcards' ? null : itemProgress(item, data.byLearner, data.learnerIds);
   const waits = `${open}${need.taskId ? `?task=${encodeURIComponent(need.taskId)}` : ''}`;
-  const note: ReactNode = here.length ? <span className="cl-note" data-note="here"><span className="online-dot" aria-hidden="true" />{here.length} in it now<span className="sr-only">: {here.map((p) => p.name).join(', ')}</span></span>
-    : need.mark || need.corrections ? <Link className="cl-note wait" data-note="wait" to={waits}>{need.mark ? `${need.mark} to mark` : countOf(need.corrections, 'correction')}</Link>
-    : item.hidden ? <span className="cl-note" data-note="hidden">Hidden</span>
-    : item.locked ? <span className="cl-note" data-note="locked">Locked</span>
-    : progress && progress.of > 0 ? <span className="cl-note" data-note="done">{progress.done} of {progress.of} done</span>
+  const note: ReactNode = here.length ? <span className="cw-note" data-note="here"><span className="online-dot" aria-hidden="true" />{here.length} in it now<span className="sr-only">: {here.map((p) => p.name).join(', ')}</span></span>
+    : need.mark || need.corrections ? <Link className="cw-note wait" data-note="wait" to={waits}>{need.mark ? `${need.mark} to mark` : countOf(need.corrections, 'correction')}</Link>
+    : item.hidden ? <span className="cw-note" data-note="hidden">Hidden</span>
+    : item.locked ? <span className="cw-note" data-note="locked">Locked</span>
+    : progress && progress.of > 0 ? <span className="cw-note" data-note="done">{progress.done} of {progress.of} done</span>
     : null;
   const date = dateOnRow(item);
   return (
-    <li id={'item-' + item.id} className={'cl-row' + (item.hidden ? ' is-hidden' : '')} data-type={item.type} data-kind={kind}>
+    <li id={'item-' + item.id} className={'cw-row' + (item.hidden ? ' is-hidden' : '')} data-type={item.type} data-kind={kind}>
       <ItemTile item={item} label />
-      <span className="cl-what">
+      <span className="cw-what">
         <Link to={open} className="title">{item.title}</Link>
         {note}
-        {msg && <span className="cl-msg" role="status">{msg}</span>}
+        {msg && <span className="cw-msg" role="status">{msg}</span>}
       </span>
-      {date && <span className="cl-date" data-tip={item.type === 'lesson' ? dayAndTime(item.schedule!.at) : dayAndTime(item.due!)}>{date}</span>}
+      {date && <span className="cw-date" data-tip={item.type === 'lesson' ? dayAndTime(item.schedule!.at) : dayAndTime(item.due!)}>{date}</span>}
       <MoreButton label={`More for ${item.title}`} items={menu} />
       {win === 'date' && <ItemDateWindow c={c} item={item} onClose={() => setWin('')} />}
       {win === 'copy' && <CopyDialog kind="lesson" fromClass={c.id} itemId={item.id} title={item.title} onClose={() => setWin('')} onDone={say} />}
@@ -171,15 +171,15 @@ function TopicHead({ c, t, list, folded, onFold, menu, taught }: { c: ClassDoc; 
   };
   const note = [t.hidden ? 'Hidden' : '', t.locked ? 'Locked' : ''].filter(Boolean).join(', ');
   return (
-    <div className="cl-topic-head">
+    <div className="cw-topic-head">
       {editing ? (
         <input className="topic-input" autoFocus aria-label="Topic name" maxLength={120} value={name} onChange={(e) => setName(e.target.value)} onBlur={() => save(true)} onKeyDown={(e) => { if (e.key === 'Enter') save(true); if (e.key === 'Escape') { e.stopPropagation(); save(false); } }} />
       ) : (
-        <button type="button" className="cl-fold" aria-expanded={!folded} onClick={onFold}>
+        <button type="button" className="cw-fold" aria-expanded={!folded} onClick={onFold}>
           <Chevron side open={!folded} size={16} />
           <span className="topic-name">{t.name}</span>
-          {note && <span className="cl-note">{note}</span>}
-          <span className="cl-date">{folded ? (taught ? `${countOf(taught, 'lesson')}, all taught` : list.length ? countOf(list.length, 'item') : 'Empty') : ''}</span>
+          {note && <span className="cw-note">{note}</span>}
+          <span className="cw-date">{folded ? (taught ? `${countOf(taught, 'lesson')}, all taught` : list.length ? countOf(list.length, 'item') : 'Empty') : ''}</span>
         </button>
       )}
       <MoreButton label={`More for the topic ${t.name}`} items={(b) => menu(b, start)} />
@@ -233,8 +233,8 @@ export function LessonsTab({ c, topics, items, learners, onTab, onResults }: { c
       { label: t.hidden ? 'Show to learners' : 'Hide from learners', icon: t.hidden ? 'eye' : 'hide', onClick: () => save({ hidden: !t.hidden }) },
       { label: t.locked ? 'Unlock' : 'Lock', icon: t.locked ? 'unlock' : 'lock', hint: t.locked ? undefined : 'Everything in it', onClick: () => save({ locked: !t.locked }) },
       'sep',
-      { label: 'Move up', icon: 'layerUp', disabled: n <= 0, onClick: () => moveTopic(t, -1) },
-      { label: 'Move down', icon: 'layerDown', disabled: n >= sortedTopics.length - 1, onClick: () => moveTopic(t, 1) },
+      { label: 'Move up', icon: 'moveUp', disabled: n <= 0, onClick: () => moveTopic(t, -1) },
+      { label: 'Move down', icon: 'moveDown', disabled: n >= sortedTopics.length - 1, onClick: () => moveTopic(t, 1) },
       'sep',
       // Only an empty topic can go: learners can't see lessons whose topic is gone.
       { label: 'Delete topic', icon: 'trash', danger: true, disabled: list.length > 0, hint: list.length ? 'Move what’s in it first' : undefined, onClick: () => void ask(`Delete the topic “${t.name}”? You can’t undo this.`, { ok: 'Delete topic' }).then((ok) => { if (ok) void deleteTopic(c.id, t.id).catch(() => failed('delete the topic')); }) },
@@ -249,23 +249,23 @@ export function LessonsTab({ c, topics, items, learners, onTab, onResults }: { c
       <NeedsLine classId={c.id} answers={answers} items={items} />
       {!nothing && (
         <>
-          <div className="cl-head">
+          <div className="cw-head">
             <h2>Lessons</h2>
             <AddButton onOpen={add} />
           </div>
           {sortedTopics.map((t) => {
             const list = byTopic(t.id), shut = folded(t);
             return (
-              <section key={t.id} className={'cl-topic' + (shut ? ' folded' : '')} aria-label={t.name}>
+              <section key={t.id} className={'cw-topic' + (shut ? ' folded' : '')} aria-label={t.name}>
                 <TopicHead c={c} t={t} list={list} folded={shut} taught={allTaught(list)} onFold={() => folds.set(t.id, !shut)} menu={topicMenu(t, list)} />
-                {!shut && (list.length ? <ul className="cl-items">{rows(list)}</ul> : <p className="cl-empty">Nothing in this topic yet. Choose + Add and it goes here.</p>)}
+                {!shut && (list.length ? <ul className="cw-items">{rows(list)}</ul> : <p className="cw-empty">Nothing in this topic yet. Choose + Add and it goes here.</p>)}
               </section>
             );
           })}
           {loose.length > 0 && (
-            <section className="cl-topic" aria-label={sortedTopics.length ? 'Not in a topic' : 'Lessons'}>
-              {sortedTopics.length > 0 && <div className="cl-topic-head"><span className="topic-name">Not in a topic</span></div>}
-              <ul className="cl-items">{rows(loose)}</ul>
+            <section className="cw-topic" aria-label={sortedTopics.length ? 'Not in a topic' : 'Lessons'}>
+              {sortedTopics.length > 0 && <div className="cw-topic-head"><span className="topic-name">Not in a topic</span></div>}
+              <ul className="cw-items">{rows(loose)}</ul>
             </section>
           )}
         </>
@@ -276,22 +276,22 @@ export function LessonsTab({ c, topics, items, learners, onTab, onResults }: { c
 }
 
 function AddButton({ onOpen, primary, label = 'Add' }: { onOpen: (b: HTMLElement) => void; primary?: boolean; label?: string }) {
-  return <button type="button" className={'btn cl-add' + (primary ? ' primary' : '')} aria-haspopup="menu" onClick={(e) => onOpen(e.currentTarget)}><UiIcon name="plus" size={16} /> {label}</button>;
+  return <button type="button" className={'btn cw-add' + (primary ? ' primary' : '')} aria-haspopup="menu" onClick={(e) => onOpen(e.currentTarget)}><UiIcon name="plus" size={16} /> {label}</button>;
 }
 
 // A new class: what to do first. Each step goes once it is done.
 function FirstSteps({ learners, lessons, onLearners, onAdd }: { learners: number; lessons: number; onLearners: () => void; onAdd: (b: HTMLElement) => void }) {
   return (
-    <section className="cl-first" aria-label="What to do first">
+    <section className="cw-first" aria-label="What to do first">
       {!learners && (
-        <div className="cl-step">
+        <div className="cw-step">
           <UiIcon name="groups" size={24} />
           <span><h2>{tr('Add your learners’ names')}</h2><p>{tr(HOW_LEARNERS_JOIN)}</p></span>
           <button type="button" className="btn primary" onClick={onLearners}>{tr('Add learners')}</button>
         </div>
       )}
       {!lessons && (
-        <div className="cl-step">
+        <div className="cw-step">
           <UiIcon name="classes" size={24} />
           <span><h2>Add a lesson</h2><p>Online, face-to-face with devices, or face-to-face with printouts. Or add self-practice, or bring a lesson from the Resource Hub.</p></span>
           <AddButton onOpen={onAdd} primary={!!learners} />
@@ -310,13 +310,13 @@ function NextLesson({ c, items }: { c: ClassDoc; items: Item[] }) {
   const tasks = next.taskCount ?? 0;
   const link = next.schedule!.url || (c.video?.url ? '' : c.meeting?.url);
   return (
-    <section className="cl-next" aria-label="Next lesson">
-      <CoverArt cover={c.cover} classId={c.id} className="cl-next-art" />
-      <div className="cl-next-text">
-        <p className="cl-next-when">Next lesson · {dayAndTime(at)}</p>
+    <section className="cw-next" aria-label="Next lesson">
+      <CoverArt cover={c.cover} classId={c.id} className="cw-next-art" />
+      <div className="cw-next-text">
+        <p className="cw-next-when">Next lesson · {dayAndTime(at)}</p>
         <h2>{next.title}</h2>
-        <p className="cl-next-what"><ItemTile item={next} size="sm" />{kindLabel(next)} · {tasks ? countOf(tasks, 'task') : 'no tasks yet'}{next.hidden ? ' · hidden from learners' : ''}</p>
-        <div className="cl-next-acts">
+        <p className="cw-next-what"><ItemTile item={next} size="sm" />{kindLabel(next)} · {tasks ? countOf(tasks, 'task') : 'no tasks yet'}{next.hidden ? ' · hidden from learners' : ''}</p>
+        <div className="cw-next-acts">
           {canTeachLive(mode) ? <Link className="btn primary" to={`${to}?teach=1`}>Teach live</Link> : <button type="button" className="btn primary" onClick={() => setPrinting(true)}>Print</button>}
           <Link className="btn" to={to}>Open the lesson</Link>
           {hasVideoRoom(mode) && (link ? <a className="btn" href={link} target="_blank" rel="noopener noreferrer"><UiIcon name="video" size={16} /> Open the call</a> : c.video?.url ? <VideoButton c={c} teacher /> : null)}
@@ -337,10 +337,10 @@ function NeedsLine({ classId, answers, items }: { classId: string; answers: Answ
   const where = waiting.length === 1 ? `in “${first.i.title}”` : `in ${waiting.length} lessons`;
   const mark = all.mark === 1 ? 'answer to mark' : 'answers to mark', fix = all.corrections === 1 ? 'correction waiting' : 'corrections waiting';
   return (
-    <Link className="cl-needs" to={`/class/${classId}/lesson/${first.i.id}${first.n.taskId ? `?task=${encodeURIComponent(first.n.taskId)}` : ''}`}>
+    <Link className="cw-needs" to={`/class/${classId}/lesson/${first.i.id}${first.n.taskId ? `?task=${encodeURIComponent(first.n.taskId)}` : ''}`}>
       <b>{all.mark || all.corrections}</b>
       <span>{all.mark ? mark : fix}{all.mark && all.corrections ? ` and ${all.corrections} ${fix}` : ''} {where}</span>
-      <span className="cl-needs-go">{all.mark ? 'Mark them' : 'Look at them'}</span>
+      <span className="cw-needs-go">{all.mark ? 'Mark them' : 'Look at them'}</span>
     </Link>
   );
 }

@@ -5,7 +5,7 @@ import { db } from './firebase';
 import { isCorrect, scoreQuestion, type AnswerKey, type QRef, type Responses } from './questions';
 import { packAnswerText } from './pack';
 
-// Mistake bank: every question a learner gets wrong in homework or practice goes to their
+// Mistake bank: every question a learner gets wrong in self-practice goes to their
 // personal review deck with the right answer. It leaves the deck after being answered
 // correctly on two separate days. The teacher sees each learner's most frequent areas.
 

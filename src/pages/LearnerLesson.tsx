@@ -40,6 +40,9 @@ import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { doc, getDoc, onSnapshot, query, setDoc, where } from 'firebase/firestore';
 import { WorksheetDialog, type LearnerCopy } from '../components/WorksheetDialog';
 import { learnerPaper, learnerPrinting, paperAnswers } from '../lib/learnerPrint';
+import { learnersOpenIt, modeOfItem } from '../lib/lessonMode';
+import { ItemTile } from '../components/LessonModeSwitch';
+import { useMyAnswersState } from '../lib/reports';
 import { mergeKey } from '../lib/questions';
 import type { ExportTask } from '../lib/textformat';
 import { db } from '../lib/firebase';
@@ -242,7 +245,7 @@ export function LearnerLesson() {
   usePresenceBeat(classId, user?.uid, { name: profile?.role === 'learner' ? profile.displayName : '', learnerId, itemId, taskId: current, avatar: profile?.avatar, live: isLive(live) && live?.itemId === itemId });
   const myRoom = live?.groupSetId ? roomOf(groupSets.find((g) => g.id === live.groupSetId), learnerId) : undefined;
   const roomTarget = isLive(live) && live?.itemId === itemId && myRoom ? live.roomTask?.[myRoom.id] : undefined;
-  // Homework and practice are self-paced: the class never pulls a learner along.
+  // Self-practice is self-paced: the class never pulls a learner along.
   const selfPaced = item?.type === 'homework' || item?.type === 'practice';
   const synced = !selfPaced && ((isSynced(live, itemId) && !live?.syncRoom) || !!roomTarget);
   const syncTo = entryFor(roomTarget ?? live?.taskId)?.id;
@@ -337,6 +340,10 @@ export function LearnerLesson() {
   }, [classId, itemId, current, user, saves]);
 
   const task = item?.locked ? undefined : tasks.find((t) => t.id === current);
+  // A lesson with printouts has no tasks to open here, except for a learner who answered it on screen
+  // before it became one: their answers stay open to them.
+  const onPaper = !!item && !learnersOpenIt(modeOfItem(item)) && !liveHere;
+  const before = useMyAnswersState(onPaper ? classId : '', user?.uid);
   // Printing a lesson as a worksheet, when the class lets learners (Class settings → Printing).
   const printing = learnerPrinting(c, item);
   const [printOpen, setPrintOpen] = useState(false);
@@ -614,6 +621,27 @@ export function LearnerLesson() {
   // The task's number in the lesson, sections not counted: the same number on screen and on paper.
   const taskNo = tasks.filter((t) => t.kind !== 'section').findIndex((t) => t.id === task?.id) + 1;
   if (item?.type === 'flashcards') return <FlashItemLearner c={c} item={item} />;
+  if (onPaper && item && !item.locked) {
+    if (!before.loaded) return <Loader full label="Opening the lesson" />;
+    if (!before.list.some((a) => a.itemId === itemId)) {
+      return (
+        <div className="shell paper-lesson" style={{ ['--accent' as string]: th.accent, ['--accent-text' as string]: th.text }}>
+          <header className="topbar"><Link to="/" style={{ textDecoration: 'none' }}><Wordmark /></Link></header>
+          <main className="paper-lesson-card">
+            <ItemTile item={item} />
+            <h1 className="page-title">{item.title}</h1>
+            {item.schedule?.at && <p className="hint">{new Date(item.schedule.at).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}</p>}
+            <p>{tr('This lesson is on paper. Your teacher gives you the pages in class.')}</p>
+            <span className="paper-lesson-acts">
+              <Link className="btn primary" to="/">Back to your class</Link>
+              {printing.print && <button type="button" className="btn" disabled={tasksLoading} onClick={() => setPrintOpen(true)}>Print this lesson</button>}
+            </span>
+          </main>
+          {printOpen && printing.print && <WorksheetDialog classId={classId} itemId={itemId} learner={printCopy} onClose={() => setPrintOpen(false)} />}
+        </div>
+      );
+    }
+  }
   return (
     <ClassAvatarsContext.Provider value={classAvatars}>
     <RefsContext.Provider value={refsValue}>

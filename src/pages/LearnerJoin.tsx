@@ -116,7 +116,7 @@ export function LearnerJoin({ home = false }: { home?: boolean }) {
             </li>
             <li>
               <span className="lj-ico"><UiIcon name="task" size={18} /></span>
-              <span><b>Homework.</b> Do it here and see your answers.</span>
+              <span><b>Self-practice.</b> Do it here and see your answers.</span>
             </li>
             <li>
               <span className="lj-ico"><UiIcon name="message" size={18} /></span>

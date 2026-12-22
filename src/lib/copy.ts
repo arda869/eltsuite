@@ -3,6 +3,8 @@ import { db } from './firebase';
 import { keyRef, notesRef, tasksCol } from './tasks';
 import { carryMedia, remap } from './fullcopy';
 import { newId } from './tasks';
+import { NEW_SELF_PRACTICE } from './itemKind';
+import type { LessonMode } from './lessonMode';
 
 // Shared documents and slides in a copied task: keep working on the same ones, start with a
 // copy of what has been written so far, or start empty.
@@ -48,7 +50,7 @@ export async function copyTask(fromClass: string, fromItem: string, taskId: stri
   const ref = doc(tasksCol(toClass, toItem));
   const batch = writeBatch(db);
   const { data: d0, key } = await withMedia(fromClass, toClass, t.data() as DocumentData, k.exists() ? k.data() : {});
-  const data: DocumentData = { ...d0, content: await rewriteCollab(d0.content, collab) };
+  const data: DocumentData = { ...withoutExam(d0), content: await rewriteCollab(d0.content, collab) };
   // Keep its anchor in another lesson, so references copied with it still find it; a second copy
   // in the same lesson is a new activity with its own.
   data.anchor = fromClass === toClass && fromItem === toItem ? ref.id : data.anchor || taskId;
@@ -59,13 +61,22 @@ export async function copyTask(fromClass: string, fromItem: string, taskId: stri
   return ref.id;
 }
 
+// New exams can't be made, so a copy of one is self-practice and a copied task has no exam mode. The
+// exam that was copied keeps both.
+function withoutExam(data: DocumentData): DocumentData {
+  const { exam: _exam, examReleased: _released, ...rest } = data;
+  return rest;
+}
+
 // Copies a whole lesson with all its tasks into a class (the same one for "Duplicate").
-export async function copyLesson(fromClass: string, itemId: string, toClass: string, opts: { title?: string; topicId?: string | null; type?: 'lesson' | 'homework' | 'exam' | 'practice'; collab?: CollabCopy } = {}) {
+export async function copyLesson(fromClass: string, itemId: string, toClass: string, opts: { title?: string; topicId?: string | null; type?: 'lesson' | 'homework' | 'exam' | 'practice'; mode?: LessonMode; collab?: CollabCopy } = {}) {
   const item = await getDoc(doc(db, 'classes', fromClass, 'items', itemId));
   if (!item.exists()) throw new Error('missing');
   const all = await getDocs(collection(db, 'classes', toClass, 'items'));
   const order = all.docs.reduce((m, d) => Math.max(m, (d.data().order as number) ?? 0), -1) + 1;
   const data = item.data() as DocumentData;
+  const asked = opts.type ?? (data.type === 'exam' ? 'exam' : undefined);
+  const type = asked === 'exam' ? NEW_SELF_PRACTICE : asked;
   const newRef = doc(collection(db, 'classes', toClass, 'items'));
   const tasks = await getDocs(query(tasksCol(fromClass, itemId), orderBy('order')));
   // Prepare every task before creating the lesson. If private media cannot be
@@ -74,13 +85,14 @@ export async function copyLesson(fromClass: string, itemId: string, toClass: str
   for (const t of tasks.docs) {
     const [k, n] = await Promise.all([getDoc(keyRef(fromClass, itemId, t.id)), getDoc(notesRef(fromClass, itemId, t.id))]);
     const { data: d0, key } = await withMedia(fromClass, toClass, t.data(), k.exists() ? k.data() : {});
-    prepared.push({ data: { ...d0, anchor: d0.anchor || t.id, content: await rewriteCollab(d0.content, opts.collab ?? 'same') }, key, ...(n.exists() ? { notes: n.data() } : {}) });
+    prepared.push({ data: { ...withoutExam(d0), anchor: d0.anchor || t.id, content: await rewriteCollab(d0.content, opts.collab ?? 'same') }, key, ...(n.exists() ? { notes: n.data() } : {}) });
   }
   const batch = writeBatch(db);
   batch.set(newRef, {
     ...data,
     title: opts.title ?? data.title,
-    ...(opts.type ? { type: opts.type, exam: opts.type === 'exam' ? { minutes: null } : null, examReleased: false, due: null, boardPages: [] } : {}),
+    ...(type ? { type, exam: null, examReleased: false, due: null, boardPages: [] } : {}),
+    ...(opts.mode ? { mode: opts.mode } : {}),
     topicId: toClass === fromClass ? (opts.topicId !== undefined ? opts.topicId : data.topicId ?? null) : opts.topicId ?? null,
     order,
     hidden: true, // a copy starts hidden so learners don't see it before it is ready

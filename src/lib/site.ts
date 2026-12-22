@@ -1,5 +1,5 @@
 // Two addresses for one app: eltsuite.com for teachers, learn.eltsuite.com for learners (their
-// home, live lessons, homework, recaps, the pages their worksheets' QR codes open). Both serve
+// home, live lessons, self-practice, recaps, the pages their worksheets' QR codes open). Both serve
 // the same site; which one you are on decides the home page and where learners and teachers are
 // sent. On a test server, ?site=learn shows the learners' site (and ?site=main goes back).
 

@@ -1652,6 +1652,10 @@ a.lc:hover { transform: translateY(-2px); box-shadow: 0 14px 28px -16px rgba(0,0
 .tbox .tbox-body ul, .tbox .tbox-body ol { margin: 4px 0 8px; }
 .tbox.s-info .reveal-body { background: rgba(255,255,255,0.7); }
 .locked-title { color: var(--soft); display: inline-flex; align-items: center; gap: 6px; }
+.paper-lesson-card { display: flex; flex-direction: column; align-items: center; gap: 12px; width: 100%; max-width: 480px; margin: 48px auto; padding: 32px 24px; box-sizing: border-box; border: 1px solid var(--hair); border-radius: 16px; background: var(--paper); text-align: center; }
+.paper-lesson-card > :is(h1, p) { margin: 0; }
+.paper-lesson-acts { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 8px; }
+.item .paper-title { color: var(--ink); }
 .locked-lesson { padding: 10px 14px; border-radius: 10px; background: var(--paper-soft); font: 13px var(--sans); color: var(--muted); margin-bottom: 10px; }
 /* Media + questions */
 .task-columns.media .col:first-child { flex: 1.1; }
