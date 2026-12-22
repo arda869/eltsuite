@@ -1605,7 +1605,7 @@ const J = {
     await s.p.waitForFunction(() => !document.body.textContent.includes('One moment'));
     // Let the lesson finish loading before typing, as a teacher would.
     await s.p.waitForTimeout(1500);
-    const atEnd = () => s.p.evaluate(() => { const e = document.querySelector('.frame-body .ProseMirror').editor; e.chain().insertContentAt(e.state.doc.content.size, { type: 'paragraph' }).focus('end').run(); });
+    const atEnd = async () => { await s.p.evaluate(() => { const e = document.querySelector('.frame-body .ProseMirror').editor; e.chain().insertContentAt(e.state.doc.content.size, { type: 'paragraph' }).focus('end').run(); }); await s.p.waitForFunction(() => document.querySelector('.frame-body .ProseMirror').editor.view.hasFocus()); };
     const nodes = () => s.p.evaluate(() => { const out = []; document.querySelector('.frame-body .ProseMirror').editor.state.doc.descendants(n => { if (n.type.name === 'communicativeActivity') out.push({ kind: n.attrs.kind, cards: n.childCount }); }); return out; });
     const add = async name => {
       const before = await s.p.locator('.ca-editor-node').count();
