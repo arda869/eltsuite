@@ -95,7 +95,7 @@ function useJustAdded(p: NodeViewProps, on: boolean) {
       const pos = p.getPos();
       const dom = typeof pos === 'number' ? p.editor.view.nodeDOM(pos) : null;
       // Its element bar and settings belong to it: working there keeps it open.
-      if ((e.target as Element | null)?.closest?.('.el-win, .el-rail, .el-bar, .el-panel')) return;
+      if ((e.target as Element | null)?.closest?.('.el-win, .el-rail, .el-strip, .el-bar, .el-panel')) return;
       if (!(dom instanceof Element && dom.contains(e.target as Node))) setHeld(false);
     };
     const t = window.setTimeout(() => { document.addEventListener('mousedown', leave, true); document.addEventListener('keydown', leave, true); }, 0);

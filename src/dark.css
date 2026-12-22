@@ -372,6 +372,5 @@
 
 
 /* By hand: colours set from variables that have no dark value. */
-:root[data-theme='dark'] .cd-pagebar .pb-insert { color: color-mix(in srgb, var(--dp, var(--accent)) 50%, #fff); border-color: color-mix(in srgb, var(--dp, var(--accent)) 45%, var(--hair)); }
 :root[data-theme='dark'] .rh-app-shell { --rh-olive: #b8bd7c; --app-ink: #c9cc93; }
 :root[data-theme='dark'] .rhe-identity-step h3 span { color: #1b1a18; }

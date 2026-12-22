@@ -723,15 +723,16 @@ const J = {
       await s.p.keyboard.type('/' + kind);
       await s.p.locator('#slash-list').getByText(kind, { exact: true }).last().click();
       await s.p.waitForFunction(n => document.querySelectorAll('.ca-editor-node').length > n, before);
-      // A new activity still has empty items; moving on must not swap its picture for a line of text.
+      // A new activity starts from a filled example (src/communicative/examples.ts); moving on must not swap its picture for a line of text.
       await atEnd('Next line');
+      // A new activity stays open to edit until you click somewhere else.
+      await s.p.locator('.frame-body .ProseMirror > p', { hasText: 'Next line' }).last().click();
       const node = s.p.locator('.ca-editor-node').last();
-      // Cue cards rest as a short summary inside the task (tracker 4.07): it stays when the cursor moves on, and names what is left.
+      // Cue cards rest as a short summary inside the task (tracker 4.07): it stays when the cursor moves on.
       if (kind === 'Cue cards') {
         await node.locator('.ca-rest.ca-sum').waitFor();
         if (!(await node.locator('.ca-sum-name').isVisible())) throw Error(`${kind}: the summary went when the cursor moved on.`);
-        if (!/to finish$/.test(await node.locator('.ca-sum-chips .warm').innerText())) throw Error(`${kind}: what is missing is not named in the summary.`);
-        if (!(await node.locator('.ca-sum-empty').innerText()).startsWith('Nothing written yet.')) throw Error(`${kind}: an empty summary should say how to fill it.`);
+        if (await node.locator('.ca-sum-chips .warm, .ca-sum-empty').count()) throw Error(`${kind}: a new one should start filled, with nothing still to do.`);
         continue;
       }
       // A board game starts from a filled example and keeps the learners' board in place (SOW-029 item 12).
@@ -743,7 +744,7 @@ const J = {
       }
       await node.locator('.ca-rest .ca-rest-stage').waitFor();
       if (!(await node.locator('.ca-rest-stage').isVisible())) throw Error(`${kind}: the picture went when the cursor moved on.`);
-      if (!(await node.locator('.ca-rest-missing').innerText()).startsWith('Still to do:')) throw Error(`${kind}: what is missing is not named under the picture.`);
+      if (await node.locator('.ca-rest-missing').count()) throw Error(`${kind}: a new one should start filled, with nothing still to do.`);
     }
     return s;
   },
@@ -1643,6 +1644,20 @@ const J = {
     await host.locator('.ig-num, .cv-n').first().waitFor();
     const letters = await host.locator('.ig-num, .cv-n').allInnerTexts();
     if (letters.slice(0, 2).join('') !== 'AB') throw Error(`The two cards should be lettered A and B: ${JSON.stringify(letters)}`);
+    // Card A starts as a filled example (src/communicative/examples.ts); empty it, so its grey example text shows too.
+    await s.p.evaluate(() => {
+      const e = document.querySelector('.frame-body .ProseMirror').editor;
+      e.commands.command(({ tr, state }) => {
+        state.doc.descendants((n, pos) => {
+          if (n.type.name !== 'communicativeActivity') return true;
+          const card = n.child(0), blank = state.schema.nodes.pickCard.create({ id: card.attrs.id }, state.schema.nodes.paragraph.create());
+          tr.replaceWith(pos + 1, pos + 1 + card.nodeSize, blank);
+          return false;
+        });
+        return true;
+      });
+    });
+    await s.p.waitForTimeout(300);
     // The grey example text fits its cell, and rows A and B show it alike.
     const examples = await host.locator('.ig-row:not(.ig-head)').evaluateAll(rows => rows.slice(0, 2).map(row => [...row.querySelectorAll('p.is-editor-empty, input[placeholder]')].map(el => { const text = el.getAttribute('data-placeholder') ?? el.getAttribute('placeholder') ?? ''; const probe = document.createElement('span'); probe.style.cssText = 'position:absolute;visibility:hidden;white-space:nowrap;font:' + getComputedStyle(el, el.tagName === 'P' ? '::before' : '::placeholder').font; probe.textContent = text; document.body.append(probe); const fits = probe.offsetWidth <= el.clientWidth + 1; probe.remove(); return { text, fits }; })));
     if (examples.length < 2 || JSON.stringify(examples[0].map(e => e.text)) !== JSON.stringify(examples[1].map(e => e.text)) || !examples[0].some(e => e.text)) throw Error(`Rows A and B should show the same example text: ${JSON.stringify(examples)}`);
@@ -6764,16 +6779,16 @@ const J = {
     await s.p.locator('.deck-node').getByLabel(/^Cards/).fill('sunny - lots of sun\nwindy, lots of wind\nfoggy\thard to see\nstormy = thunder and rain');
     if (process.env.DECK_SHOTS) await s.p.locator('.deck-node').screenshot({ path: process.env.DECK_SHOTS + '/make.png' });
     await s.p.locator('.deck-node').getByRole('button', { name: 'Make the set and bring it in', exact: true }).click();
-    await see(s.p, '.deck-node .deck-head:has-text("Weather words"):has-text("4 cards")', 'the new set in the lesson');
+    // With a set, its setup is in the edit window and the element shows what learners get.
+    await see(s.p, '.el-win .deck-head:has-text("Weather words"):has-text("4 cards")', 'the new set in the lesson');
     const made = await s.p.evaluate(() => { const fs = JSON.parse(localStorage.getItem('mockfs')); const set = Object.entries(fs).find(([k, v]) => /^sharedDocs\/[^/]+$/.test(k) && v.kind === 'flash' && v.title === 'Weather words'); return set ? Object.keys(fs).filter(k => k.startsWith(set[0] + '/cards/')).map(k => fs[k].f) : null; });
     if (!made || made.length !== 4 || !made.some(f => f.word === 'windy' && f.meaning === 'lots of wind') || !made.some(f => f.word === 'stormy' && f.meaning === 'thunder and rain')) throw Error('The new set was not saved in Files with its cards: ' + JSON.stringify(made));
-    await s.p.locator('.deck-node').getByRole('radio', { name: 'Whole class', exact: true }).click();
-    await s.p.locator('.deck-node').getByRole('checkbox', { name: /A short test/ }).check();
+    await s.p.locator('.el-win').getByRole('radio', { name: 'Whole class', exact: true }).click();
+    await s.p.locator('.el-win').getByRole('checkbox', { name: /A short test/ }).check();
     if (process.env.DECK_SHOTS) await s.p.locator('.deck-node').screenshot({ path: process.env.DECK_SHOTS + '/node.png' });
     const node = await editor.evaluate(el => el.editor.getJSON().content.find(n => n.type === 'flashDeck')?.attrs);
     if (node?.deck?.cards?.length !== 4 || node.deck.title !== 'Weather words' || node.use?.who !== 'class' || !node.use.ways.includes('test')) throw Error('The lesson element did not keep the set and choices: ' + JSON.stringify(node?.use));
-    // “As a learner” is in the flashcards’ bar, which shows while you work in them.
-    await s.p.locator('.el-bar').getByRole('button', { name: 'As a learner', exact: true }).click();
+    if (await s.p.locator('.el-win').getByRole('button', { name: 'As a learner', exact: true }).count()) throw Error('The flashcards’ window still has a preview button.');
     await see(s.p, '.deck-node .deck-grid .fc', 'the learner’s view of whole-class cards in the editor');
     await axe(s.p, 'Flashcards in a lesson', A11Y_FOUND);
     return s;
@@ -8589,7 +8604,8 @@ const J = {
     await add.getByRole('option', { name: 'Add find someone who', exact: true }).click();
     const ca = p.locator('.ca-editor-node').last();
     await ca.locator('.ig').waitFor();
-    for (let i = 0; i < 3; i++) { await ca.locator(`.ig [data-cell="${i}:0"]`).click(); await p.keyboard.type('Row ' + (i + 1)); }
+    // Its rows start as examples: write over them.
+    for (let i = 0; i < 3; i++) { await ca.locator(`.ig [data-cell="${i}:0"]`).click(); await p.keyboard.press('Control+a'); await p.keyboard.type('Row ' + (i + 1)); }
     const rows = ca.locator('.ig-row:not(.ig-head):not(.ig-ghost)');
     const cells = () => rows.evaluateAll((l) => l.slice(0, 3).map((r) => r.querySelector('[data-cell]')?.textContent || r.querySelector('[data-cell]')?.value));
     const third = await rows.nth(2).boundingBox();

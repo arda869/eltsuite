@@ -66,7 +66,7 @@ export function openElementSettings(editor: Editor, pos: number) {
   window.setTimeout(() => editor.view.dom.dispatchEvent(new CustomEvent(OPEN_SETTINGS, { detail: pos })), 0);
 }
 
-// Some bar choices change what the element's own view shows (“As a learner”, a crop window). The bar
+// Some bar choices open something in the element's own view (its data, its brief). The bar
 // asks the view by this event; the view answers with useElementAct and tells the bar what it shows
 // with data-el-* attributes on its wrapper, so a pressed button stays in step.
 const ELEMENT_ACT = 'll:element-act';
@@ -89,11 +89,4 @@ export function useElementAct(getPos: (() => number | undefined) | boolean | und
     window.dispatchEvent(new Event(ELEMENT_STATE));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, shown);
-}
-/** What the element's view shows now, from its data-el-<key> attribute. */
-export function viewState(editor: Editor, pos: number, key: string) {
-  const dom = editor.view.nodeDOM(pos) as HTMLElement | null;
-  if (!dom || !(dom instanceof HTMLElement)) return '';
-  const w = dom.hasAttribute('data-el-' + key) ? dom : dom.querySelector<HTMLElement>('[data-el-' + key + ']');
-  return w?.getAttribute('data-el-' + key) ?? '';
 }

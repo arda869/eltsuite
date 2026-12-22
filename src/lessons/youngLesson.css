@@ -20,7 +20,7 @@
 [data-lesson-style='young'] .yl-activity-number { color: var(--accent-text); margin-right: .6em; font-size: 1.2em; }
 [data-lesson-style='young'] .task-instr { font-family: Karla, sans-serif; font-weight: 700; line-height: 1.5; }
 [data-lesson-style='young'] :is(.task-body, .ProseMirror) > :is(.para, p) { margin-block: .7em; }
-[data-lesson-style='young'] :is(.subtask, .subtask-node) { border-color: var(--yl-edge); }
+[data-lesson-style='young'] .subtask { border-color: var(--yl-edge); }
 [data-lesson-style='young'] .tbox:is(.s-info, .s-box, .s-email, .s-browser) { border-color: var(--yl-edge); background: var(--yl-panel); }
 [data-lesson-style='young'] .tbox:is(.s-email, .s-browser) .tbox-body { background: var(--paper); }
 [data-lesson-style='young'] .tbox.s-sticky {

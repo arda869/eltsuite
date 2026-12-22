@@ -18,11 +18,12 @@ const inSentence = (name: string) => name.split(' ').map((w) => (w.length > 1 &&
 
 // One edit window for every element in a task. Click an element (a gap, a picture, a table, a text
 // box, matching…) and it stays as learners see it, lifted like a card picked up from the desk, and this
-// window opens beside it: a header with its name (with the six dots, for an
-// element in a line), its main choices (Example and No correct answer where they apply), then all its
+// window opens beside it: a header with its name and “Only you
+// see this”, its main choices (Example and No correct answer where they apply), then all its
 // settings (built from src/editor/ElementPanel.tsx), and ⋯ (Duplicate, Copy, Cut, Delete). Changes are
-// kept as they are made: click away, or press Escape, to finish. A block's six dots stand in the margin,
-// outside its ring (the `el-lift` decoration below).
+// kept as they are made: click away, or press Escape, to finish. Its six dots stand at its left edge:
+// a block's in the margin outside its ring (the `el-lift` decoration below), and one in a line has a small
+// strip on the edge itself, grey while you point at it and in the class colour when it is chosen.
 
 
 // The room above the page that bars and panels keep clear of: under the app's top bar.
@@ -82,7 +83,7 @@ function fromSelection(editor: Editor, skip: readonly string[]): number | null {
 }
 
 const inside = (el: EventTarget | null, sel: string) => el instanceof Element && !!el.closest(sel);
-const OURS = '.el-win, .el-rail, .el-bar, .el-panel, .block-menu, .menu, .sel-list, .nsel-pop, [role="listbox"], .modal, .win, .ask, [role="dialog"], .lesson-tools-row';
+const OURS = '.el-win, .el-rail, .el-strip, .el-bar, .el-panel, .block-menu, .menu, .sel-list, .nsel-pop, [role="listbox"], .modal, .win, .ask, [role="dialog"], .lesson-tools-row';
 
 // The element with the bar is lifted (element-bar.css): a node decoration, so ProseMirror draws the class
 // itself and nobody else's edits take it away.
@@ -148,6 +149,7 @@ export function ElementBar({ editor, host, space, skip = [] }: { editor: Editor;
     return fromSelection(editor, skip);
   };
   const pos = target();
+  const hover = useHoverStrip(editor, host, skip, pos);
   const node = pos === null ? null : nodeAtSafe(editor.state.doc, pos);
   const kind = node ? elementKind(node.type.name) : undefined;
 
@@ -423,7 +425,7 @@ export function ElementBar({ editor, host, space, skip = [] }: { editor: Editor;
     next.maxHeight = Math.min(next.maxHeight, floor - next.top);
     next.left = Math.max(8, Math.min(next.left, wide - w - 8));
     // A block's six dots: a rail outside its ring, in the margin, as tall as the block (at most 28 px).
-    const rail = inline ? null : { left: Math.round(box.left - 8 - RAIL_W), top: Math.round(Math.max(box.top, Math.min(box.bottom - 28, (box.top + box.bottom) / 2 - 14))), height: 28 };
+    const rail = inline ? stripAt(dom!) : { left: Math.round(box.left - 8 - RAIL_W), top: Math.round(Math.max(box.top, Math.min(box.bottom - 28, (box.top + box.bottom) / 2 - 14))), height: 28 };
     setPlace({ ...next, top: Math.round(next.top), left: Math.round(next.left), maxHeight: Math.round(next.maxHeight), arrow: Math.round(next.arrow), hide, rail });
   }, [editor]);
   useLayoutEffect(() => {
@@ -455,7 +457,17 @@ export function ElementBar({ editor, host, space, skip = [] }: { editor: Editor;
     if (fresh && kind?.empty?.(node) && kind.Panel) setPanel(pos);
   }, [node, pos, kind]);
 
-  if (pos === null || !node || !kind) return null;
+  // Pointing at an element in a line shows its strip; pressing the strip chooses it or drags it.
+  const pointed = hover && (
+    <div className="el-strip" style={{ top: hover.top, left: hover.left, height: hover.height }} data-tip="Drag to move · click to choose" onPointerDown={(e) => {
+      if (e.button !== 0) return;
+      e.preventDefault();
+      dragInline(editor, hover.pos, e, () => setAway(false));
+    }}>
+      {DOTS}
+    </div>
+  );
+  if (pos === null || !node || !kind) return pointed ? createPortal(pointed, document.body) : null;
   const update = (attrs: Record<string, unknown>) => {
     const now = nodeAtSafe(editor.state.doc, pos);
     if (!now) return;
@@ -577,7 +589,6 @@ export function ElementBar({ editor, host, space, skip = [] }: { editor: Editor;
       onKeyDown={(e) => e.key !== 'Escape' && (e.target as HTMLElement).closest('.el-panel') && e.stopPropagation()}
     >
       <div className="el-win-head">
-        {!block && !listed && grip}
         <span className="el-name">{name}</span>
         <button type="button" className="ne-btn el-more" aria-label={`More for ${inSentence(name)}: duplicate, copy, move or delete`} aria-haspopup="menu" aria-expanded={!!menu} data-tip="Duplicate, copy, move or delete" onClick={(e) => setMenu(menu ? null : e.currentTarget.getBoundingClientRect())}>
           ⋯
@@ -597,9 +608,9 @@ export function ElementBar({ editor, host, space, skip = [] }: { editor: Editor;
       )}
     </div>
   );
-  // A block's six dots stand outside its ring, in the margin: drag them to move it, click them for the menu.
-  const rail = (block || listed) && place?.rail && (
-    <div ref={railRef} className="el-rail" style={{ top: place.rail.top, left: place.rail.left, height: place.rail.height, visibility: place.hide ? 'hidden' : undefined }} onMouseDown={keep}>
+  // Its six dots: drag them to move it, click them for the menu.
+  const rail = place?.rail && (
+    <div ref={railRef} className={'el-rail' + (block || listed ? '' : ' is-inline')} style={{ top: place.rail.top, left: place.rail.left, height: place.rail.height, visibility: place.hide ? 'hidden' : undefined }} onMouseDown={keep}>
       {grip}
     </div>
   );
@@ -607,9 +618,49 @@ export function ElementBar({ editor, host, space, skip = [] }: { editor: Editor;
     <>
       {createPortal(win, document.body)}
       {rail && createPortal(rail, document.body)}
+      {pointed && createPortal(pointed, document.body)}
       {menu && <BlockMenu editor={editor} pos={pos} anchor={menu} space={space} actionsOnly onClose={() => setMenu(null)} />}
     </>
   );
+}
+
+// Where the strip of an element in a line goes: across the left edge of what it draws (not of its question
+// number, which stands in the same box).
+function stripAt(dom: HTMLElement) {
+  const r = (dom.querySelector('.gap-chip, .drop-chip, .choice-chip, .pic, .ipa-chip, .stress-chip, .subs, .im-chip') ?? dom.querySelector('[data-node-view-wrapper]') ?? dom).getBoundingClientRect();
+  const height = Math.round(Math.max(16, Math.min(28, r.height - 4)));
+  return { left: Math.round(r.left - 2), top: Math.round((r.top + r.bottom - height) / 2), height };
+}
+
+// The element in a line of text under the pointer, and where its strip goes. The strip stays while the
+// pointer is on it, and goes when the page scrolls, the text changes or a button is held down.
+function useHoverStrip(editor: Editor, host: HTMLElement | null, skip: readonly string[], chosen: number | null) {
+  const [at, setAt] = useState<{ pos: number; left: number; top: number; height: number } | null>(null);
+  useEffect(() => {
+    if (!host) return;
+    let last: Node | null = null;
+    const hide = () => { last = null; setAt((o) => (o ? null : o)); };
+    const move = (e: PointerEvent) => {
+      const t = e.target as Element;
+      if (e.pointerType === 'touch' || t === last || inside(t, '.el-strip')) return;
+      last = t;
+      if (e.buttons || !editor.isEditable || !editor.view.dom.contains(t)) return hide();
+      const pos = elementAt(editor, t, skip);
+      const node = pos === null ? null : nodeAtSafe(editor.state.doc, pos);
+      const dom = node?.isInline ? editor.view.nodeDOM(pos!) : null;
+      if (!(dom instanceof HTMLElement) || listedLine(dom)) return setAt((o) => (o ? null : o));
+      setAt({ pos: pos!, ...stripAt(dom) });
+    };
+    document.addEventListener('pointermove', move);
+    document.addEventListener('scroll', hide, true);
+    editor.on('update', hide);
+    return () => {
+      document.removeEventListener('pointermove', move);
+      document.removeEventListener('scroll', hide, true);
+      editor.off('update', hide);
+    };
+  }, [editor, host, skip]);
+  return at && at.pos !== chosen ? at : null;
 }
 
 const WIN_W = 340;
