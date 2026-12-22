@@ -935,8 +935,14 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
       .then(id => setSelected(id))
       .catch(() => { startMade.current = ''; });
   }, [viewer, mode, item, itemId, classId, loadedTaskScope, rawTasks.length]);
+  // One press starts the lesson with the class's usual settings. The only thing asked first: whether to
+  // take the class from a colleague who is teaching it now.
   async function startTeaching() {
-    if (!teachingHere && item?.type === 'lesson') await toggleTeaching();
+    if (teachingHere || item?.type !== 'lesson') return true;
+    if (isLive(live) && live?.teacherUid && live.teacherUid !== user?.uid
+      && !(await ask(`${live.teacherName || 'A colleague'} is teaching this class now. Start this lesson instead? Learners will follow you here, and the other lesson ends.`, { ok: 'Start teaching' }))) return false;
+    await toggleTeaching();
+    return true;
   }
   async function endTeaching() {
     setPresent(false);
@@ -954,7 +960,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
       setPresent(false);
       setPreview(true);
     } else {
-      await startTeaching();
+      if (!(await startTeaching())) return;
       setPreview(false);
       setEditWhileTeaching(false);
       setPresent(m === 'present');

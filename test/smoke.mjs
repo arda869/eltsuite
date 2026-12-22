@@ -7289,6 +7289,27 @@ const J = {
     await p.locator('.frame-body .ProseMirror[contenteditable=true]').first().waitFor({ timeout: 6000 }).catch(() => { throw Error('The same button should leave As a learner.'); });
     return s;
   },
+  'Teach live starts teaching in one press, and the arrow beside it has the choices': async (b) => {
+    const s = await session(b);
+    const { p } = s;
+    await p.goto(`${BASE}/class/${s.demo.classId}/lesson/${s.demo.itemId}`);
+    await p.locator('.frame-body .ProseMirror').first().waitFor();
+    await p.getByRole('button', { name: 'Other ways to use this lesson' }).click();
+    await see(p, '.mode-list [role=menuitemradio]:has-text("As a learner")', 'the choices beside Teach live');
+    await p.keyboard.press('Escape');
+    await p.getByRole('button', { name: 'Teach live', exact: true }).click();
+    await p.locator('.mode-btn.live').first().waitFor({ timeout: 10000 }).catch(() => { throw Error('Pressing Teach live should start teaching, with nothing else to choose.'); });
+    if (await p.locator('.mode-list').count()) throw Error('Pressing Teach live should not open the menu.');
+    // Back to editing while the class stays live, and one press returns to teaching.
+    await p.locator('.mode-btn.live').first().click();
+    await p.locator('.mode-list').getByRole('menuitemradio', { name: /^Editing/ }).click();
+    await p.getByRole('button', { name: 'Back to teaching live' }).click();
+    await p.locator('.mode-btn.live[aria-haspopup]').first().click();
+    if (!await p.locator('.mode-list').getByRole('switch', { name: 'Finish teaching' }).count()) throw Error('Teaching live should say so, and end from its menu.');
+    await p.locator('.mode-list').getByRole('switch', { name: 'Finish teaching' }).click();
+    await p.waitForFunction(() => !document.querySelector('.mode-menu .live'), null, { timeout: 10000 });
+    return s;
+  },
   'An invitation that is gone': async (b) => {
     const s = await session(b);
     await s.p.goto(`${BASE}/invite/nothing-here`);
