@@ -72,7 +72,7 @@ export const FROM_EDITS = 'pdf-edits'; // the origin of these changes, so Undo k
 const mirror = (fileId: string) => doc(db, 'sharedDocs', fileId, 'pdf', 'edits');
 const inForce = (m: Y.Map<PdfEdit>, rev: number) => [...m.values()].filter((e) => e && e.base === rev && (e.k === 'text' || e.k === 'picture'));
 
-export type EditStore = { save: (e: PdfEdit) => void; remove: (id: string) => void; clear: () => void; stop: () => void };
+export type EditStore = { save: (e: PdfEdit) => void; saveAll: (l: [string, PdfEdit | null][]) => void; remove: (id: string) => void; clear: () => void; stop: () => void };
 export function bindEdits(d: Y.Doc, fileId: string, revOf: () => number, by: string, write: boolean): EditStore {
   const src = 'file:' + fileId, m = editsMap(d);
   let timer = 0, dirty = false;
@@ -116,6 +116,7 @@ export function bindEdits(d: Y.Doc, fileId: string, revOf: () => number, by: str
   const act = (f: () => void) => { if (write) d.transact(f, FROM_EDITS); };
   return {
     save: (e) => act(() => m.set(e.id, { ...e, at: Date.now(), by })),
+    saveAll: (l) => act(() => l.forEach(([id, e]) => (e ? m.set(id, { ...e, at: Date.now(), by }) : m.delete(id)))),
     remove: (id) => act(() => m.delete(id)),
     clear: () => act(() => { for (const k of [...m.keys()]) m.delete(k); }),
     stop: () => { copy(); window.clearTimeout(timer); window.clearTimeout(later); window.removeEventListener('pagehide', copy); m.unobserve(changed); d.off('update', read); },

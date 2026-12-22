@@ -12,7 +12,7 @@ import type { PageSize } from '../pdfData';
 import { toStack, useSpread } from '../PdfStack';
 import { boxWords, exercisesOf, titleOf, type Exercise } from './exercises';
 import { usePageWords, type Setup } from './setup';
-import { Ic, Panel, Seg, Switch, apart, useStack } from './ui';
+import { Ic, Panel, Seg, Switch, apart, toView, useStack } from './ui';
 
 // Make gaps: click a word and it is a gap. The word leaves the page itself, so a copy for learners never
 // holds it, and the key is filled from what was there.
@@ -37,10 +37,30 @@ export function useGaps({ file, pages, cur, active, all, edits, store, editor, s
   const change = (page: number, block: string, f: (gaps: Gap[]) => Gap[], sameNow = same) => {
     const run = line.current.then(async () => {
       if (!store) return;
-      const had = liveEdits(file.src).filter((e) => e.page === page), b = (await listWords(file, page, had)).blocks.find((x) => x.id === block);
+      const had = liveEdits(file.src).filter((e) => e.page === page), page0 = await listWords(file, page, had), b = page0.blocks.find((x) => x.id === block);
       if (!b) return;
-      const made = await setGaps(file, page, block, f(b.gaps.map(plain)), sameNow ? Math.round(5 * b.size) : 'same', had);
-      if (made.edit) store.save(made.edit); else store.remove(block);
+      const next = f(b.gaps.map(plain)), out = new Map<string, PdfEdit | null>();
+      let now = had;
+      const set = async (x: WordBlock, gaps: Gap[], length: number | 'same') => {
+        const { edit } = await setGaps(file, page, x.id, gaps, length, now);
+        out.set(x.id, edit); now = [...now.filter((e) => e.id !== x.id), ...(edit ? [edit] : [])];
+        return edit?.gl ?? Infinity;
+      };
+      if (!sameNow) await set(b, next, 'same');
+      else {
+        // The gaps of one exercise are all as long as its fullest paragraph allows.
+        const ex = exercisesOf(page0).find((e) => e.blocks.some((x) => x.id === block)), mates = [b, ...(ex?.blocks ?? []).filter((x) => x.id !== block && x.gaps.length)], of = (x: WordBlock) => (x === b ? next : x.gaps.map(plain));
+        let long = Math.round(5 * b.size);
+        for (let k = 0; k < 4; k++) {
+          const got: number[] = [];
+          for (const x of mates) got.push(await set(x, of(x), long));
+          const least = Math.min(long, ...got);
+          if (least === long || got.every((g) => g === Infinity || Math.abs(g - least) < 0.1)) break;
+          long = least;
+        }
+      }
+      // Only what is different is saved.
+      store.saveAll([...out].filter(([id, e]) => id === block || JSON.stringify({ ...e, at: 0, by: 0 }) !== JSON.stringify({ ...had.find((x) => x.id === id), at: 0, by: 0 })));
     }).catch((e) => { console.error('gaps', e); void tell(e instanceof EditError && e.why === 'locked' ? LOCKED : 'We couldn’t make that gap just now. Try again. Your PDF is safe.'); });
     line.current = run;
     return run;
@@ -79,7 +99,7 @@ export function useGaps({ file, pages, cur, active, all, edits, store, editor, s
     }
   }, [list, active]); // eslint-disable-line react-hooks/exhaustive-deps
   // What the teacher should look at: paragraphs that no longer fit, also after a reload.
-  const notes = list.flatMap((e) => e.blocks.filter((b) => b.gaps.length && (b.clash || b.long)).map((b) => ({ id: b.id, gap: b.gaps[0].id, text: `${e.name}: ${b.clash ? CLASH[b.clash].replace('This', 'a paragraph with gaps') : 'a paragraph is a line longer now, because its gaps don’t fit in the lines it had.'}` })));
+  const notes = list.flatMap((e) => e.blocks.filter((b) => b.gaps.length && (b.clash || b.long)).map((b) => ({ id: b.id, gap: b.gaps[0].id, text: `${e.name}${b.clash && !b.long ? ': ' : ' is '}${b.clash && !b.long ? CLASH[b.clash].replace('This', 'a paragraph with gaps') : 'too full. Its gaps don’t fit in the space it has.'}` })));
   return { words, list, titles, near, chosen, setChosen, last, notes, same, add, remove, patch, relength, boxOf, setBox, ready: want.every((n) => words[n]) };
 }
 
@@ -93,14 +113,14 @@ export function GapsPanel({ gaps, cur, show, setShow, setup, put, onClose, copie
       <p className="pds-lead">{here?.kind === 'scan' ? 'This page is a picture of a page, so its words can’t be made into gaps yet.' : here && !here.blocks.length ? 'There are no words on this page.' : 'Click a word to make a gap. Click it again to change or remove it.'}</p>
       {gaps.notes.map((n) => <p key={n.id} className="pte-warn" role="status">{n.text} Take a gap out, or shorten it with Edit text.</p>)}
       <Switch label="Show the answers" hint="Off shows the page as a learner sees it" on={show} set={setShow} />
-      <Switch label="All gaps the same length" hint="So the length gives nothing away. Shorter where a paragraph is full." on={setup.sameLength !== false} set={(v) => { put({ sameLength: v }); gaps.relength(v); }} />
-      {ex && <div className="pds-f"><span>Word box{mine.length > 1 ? ` for ${ex.name}${many && ex.n ? `, page ${ex.page + 1}` : ''}` : ''}</span><Seg label="Word box" value={order} set={(o) => gaps.setBox(ex, o)} options={[{ k: 'none', label: 'None' }, { k: 'mixed', label: 'Mixed up' }, { k: 'az', label: 'A to Z' }]} /><small>{order !== 'none' ? 'Drag it where you want it on the page.' : isWordBox(ex) ? 'This exercise already has a word box.' : 'The answers in a box, for learners to choose from.'}</small></div>}
+      <Switch label="All gaps the same length" hint="So the length gives nothing away." on={setup.sameLength !== false} set={(v) => { put({ sameLength: v }); gaps.relength(v); }} />
+      {ex && <div className="pds-f"><span>Word box{mine.length > 1 ? ` for ${ex.name}${many && ex.n ? `, page ${ex.page + 1}` : ''}` : ''}</span><Seg label="Word box" value={order} set={(o) => gaps.setBox(ex, o)} options={[{ k: 'none', label: 'None' }, { k: 'mixed', label: 'Mixed up' }, { k: 'az', label: 'A to Z' }]} /><small>{order !== 'none' ? 'Drag it where you want it on the page.' : isWordBox(ex) ? 'This exercise already has a word box.' : 'The answers in a box, for learners to choose from.'}</small>{order !== 'none' && <button type="button" className="btn small-btn" onClick={() => toView(`.pdf-box[data-ex="${ex.key}"]`)}>Show it on the page</button>}</div>}
       <h3>Answer key</h3>
       {!mine.length && <p className="hint">No gaps yet. The key fills itself as you make them.</p>}
       {mine.map((e) => (
         <div key={e.key} className="pds-key">
           <b>{e.name}{many && e.n ? ` · page ${e.page + 1}` : ''}</b>
-          <ol>{e.gaps.map((g, i) => <li key={g.id}><button type="button" className={gaps.chosen === g.id ? 'on' : ''} onClick={() => { gaps.setChosen(g.id); document.querySelector(`[data-gap="${g.id}"]`)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }}><i>{i + 1}</i><span>{[g.answer, ...(g.also ?? [])].join(' / ')}</span><Ic n="draw" size={14} /></button></li>)}</ol>
+          <ol>{e.gaps.map((g, i) => <li key={g.id}><button type="button" className={gaps.chosen === g.id ? 'on' : ''} onClick={() => { gaps.setChosen(g.id); toView(`[data-gap="${g.id}"]`); }}><i>{i + 1}</i><span>{[g.answer, ...(g.also ?? [])].join(' / ')}</span><Ic n="draw" size={14} /></button></li>)}</ol>
         </div>
       ))}
       {mine.length > 0 && <p className="hint">Give learners the learner’s copy, not this file. People who can open this file could find the answers.</p>}

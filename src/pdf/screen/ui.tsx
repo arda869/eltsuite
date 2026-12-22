@@ -46,5 +46,12 @@ export function useStack(dep: unknown) {
   }, [dep]);
   return stack;
 }
+// Brings something on a page into view. Only the pages move, never the screen round them.
+export function toView(what: string) {
+  const el = document.querySelector<HTMLElement>('.pdff ' + what), box = el?.closest<HTMLElement>('.pdff-page');
+  if (!el || !box) return;
+  const r = el.getBoundingClientRect(), b = box.getBoundingClientRect();
+  if (r.top < b.top + 24 || r.bottom > b.bottom - 24) box.scrollBy({ top: r.top - b.top - (b.height - r.height) / 2, behavior: 'smooth' });
+}
 // Kept apart from the PDF's own editor: clicks and typing in a tool never reach it.
 export const apart = { contentEditable: false, suppressContentEditableWarning: true, onMouseDown: (e: React.SyntheticEvent) => e.stopPropagation(), onPointerDown: (e: React.SyntheticEvent) => e.stopPropagation(), onKeyDown: (e: React.SyntheticEvent) => e.stopPropagation(), onBeforeInput: (e: React.SyntheticEvent) => e.stopPropagation(), onInput: (e: React.SyntheticEvent) => e.stopPropagation() } as const;

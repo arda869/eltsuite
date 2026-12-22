@@ -16,7 +16,7 @@ export type TextEdit = {
   u: number; v: number; w: number; // left edge, first new line, width, along and across the text
   fit?: number; // “Make it fit”: a share of the size
   gaps?: Gap[]; full?: EditRun[]; // gaps made in it, and its words with nothing taken out
-  fit0?: number; long?: boolean; // the size it had before the gaps · they made it a line longer
+  fit0?: number; lead0?: number; gl?: number; long?: boolean; // the size and line spacing it had before the gaps · how long they are, in points · too full for them
 };
 export type PictureEdit = { k: 'picture'; id: string; page: number; base: number; at?: number; by?: string; n: number; del?: boolean; m?: [number, number, number, number]; src?: string }; // m: left, bottom, right, top in points
 export type PdfEdit = TextEdit | PictureEdit;

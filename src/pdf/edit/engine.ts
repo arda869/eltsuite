@@ -382,46 +382,76 @@ return { faces: got.map((c) => ({ pdf: c.f, ours: null, bold: false, italic: fal
   }
 
   // The gaps of a block: every one it should have now, counted in its whole words. Each is as long as
-  // its words, or `length` points. The paragraph keeps the lines it had, so it never comes closer to what
-  // follows: its gaps get shorter together, then its letters a little smaller. `long`: even that wasn't enough.
+  // its words, or `length` points, and never too short to write in. When they don't fit in the lines the
+  // paragraph had: one line more, if there is room under it; then shorter gaps, all of them alike; then
+  // letters a little smaller. `long`: even that wasn't enough. `gl`: how long they became.
   async setGaps(n: number, id: string, gaps: Gap[], length: 'same' | number, base: number, edits: PdfEdit[] = []): Promise<Made> {
     const pg = this.page(n), p = this.find(n, id);
     const had = current(edits, n).find((e): e is TextEdit => e.k === 'text' && e.id === id);
-    const full = had?.full ?? had?.runs ?? this.runsOf(p), fit0 = had?.gaps ? had.fit0 : had?.fit;
+    const full = had?.full ?? had?.runs ?? this.runsOf(p), fit0 = had?.gaps ? had.fit0 : had?.fit, lead0 = had?.gaps ? had.lead0 : had?.lead;
     const own = new Map<string, number>();
     for (const g of gaps) {
       const { cells } = await this.lay(pg, { ...blankOf(n, id, base, pg, p), runs: full, from: g.first ? g.from + [...answerOf(full, g)][0].length : g.from, to: g.to });
-      own.set(g.id, Math.max(18, cells.reduce((k, x) => k + x.w, 0)));
+      own.set(g.id, Math.max(MIN_GAP, cells.reduce((k, x) => k + x.w, 0)));
     }
-    const rest = edits.map((e) => (e.id === id && e.k === 'text' ? { ...e, gaps: undefined, full: undefined } : e)), col = this.columnOf(pg, p);
-    // One line alone may run on past its column; with gaps it stays in it.
-    const w = col === null || (had && had.w !== p.width && had.w !== col) ? undefined : gaps.length ? col : p.width;
+    const rest = edits.map((e) => (e.id === id && e.k === 'text' ? { ...e, gaps: undefined, full: undefined, fit: fit0, lead: lead0 ?? p.lead } : e)), col = this.columnOf(pg, p);
+    // One line alone may run on past its column; with gaps it stays in it, and wraps as the lines round it do.
+    const w = col === null || (had && had.w !== p.width && had.w !== col.w) ? undefined : gaps.length ? col.w : p.width, lead1 = lead0 ?? col?.lead ?? p.lead;
     const lines = async (e: TextEdit | null) => (e ? (await this.boxOf(pg, e)).lines : p.lines.length);
-    const make = async (wide: (g: Gap) => number, fit: number | undefined) => {
-      const made = await this.makeEdit(n, id, { runs: withGaps(full, gaps, wide), width: w, ...(fit && fit !== 1 ? { fit } : {}) }, base, rest);
-      if (made.edit && gaps.length) Object.assign(made.edit, { gaps, full, ...(fit0 ? { fit0 } : {}) });
+    const make = async (wide: (g: Gap) => number, fit: number | undefined, lead = lead1) => {
+      const made = await this.makeEdit(n, id, { runs: withGaps(full, gaps, wide), width: w, ...(gaps.length ? { lead } : {}), ...(fit && fit !== 1 ? { fit } : {}) }, base, rest);
+      if (made.edit && gaps.length) Object.assign(made.edit, { gaps, full, ...(fit0 ? { fit0 } : {}), ...(lead0 ? { lead0 } : {}) });
       return made;
     };
-    const plain = (g: Gap) => own.get(g.id)!;
-    if (!gaps.length) return make(plain, fit0);
+    if (!gaps.length) return make(() => 0, fit0);
     const was = await lines((await this.makeEdit(n, id, { runs: full, width: w, ...(fit0 ? { fit: fit0 } : {}) }, base, rest)).edit);
-    let best: Made | null = null;
-    for (const s of [1, 0.98, 0.96, 0.94]) for (const k of length === 'same' ? [1] : [1, 0.85, 0.7, 0.55, 0.45]) {
-      const made = await make(length === 'same' ? plain : (g) => Math.max(18, length * k - (g.first ? 6 : 0)), s * (fit0 ?? 1));
+    const top = length === 'same' ? 0 : Math.max(MIN_GAP, length), sizes = length === 'same' ? [0] : [1, 0.8, 0.6, 0.4, 0.2, 0].map((k) => MIN_GAP + (top - MIN_GAP) * k).filter((v, i, l) => !i || v < l[i - 1] - 0.5);
+    let made!: Made;
+    for (const s of [1, 0.98, 0.96, 0.94]) for (const gl of sizes) {
+      made = await make((g) => (length === 'same' ? own.get(g.id)! : gl), s * (fit0 ?? 1));
       if (!made.edit) return made;
-      if (!made.clash && (await lines(made.edit)) <= was) return made;
-      if (!best || (best.clash && !made.clash)) best = made;
+      if (gl) made.edit.gl = gl;
+      const now = await lines(made.edit);
+      if (!made.clash && now <= was) return made;
+      if (now !== was + 1) continue;
+      // Room for the line, or nearly: then the lines stand a very little closer.
+      const short = (CLEAR - (await this.roomUnder(pg, p, made.edit, edits))) / (now - 1);
+      if (short > 0.1 * lead1) continue;
+      if (short > 0) { made = await make((g) => (length === 'same' ? own.get(g.id)! : gl), s * (fit0 ?? 1), lead1 - short - 0.05); if (gl) made.edit!.gl = gl; }
+      if (!made.clash && (await this.roomUnder(pg, p, made.edit!, edits)) >= CLEAR) return made;
     }
-    // Too tight for that: as long as the words they stand for, taken together, so one gap never tells its word's length.
-    if (best!.clash) { const even = [...own.values()].reduce((a, b) => a + b, 0) / gaps.length; best = await make(length === 'same' ? plain : () => even, fit0); }
-    if ((await lines(best!.edit)) > was) best!.edit!.long = true;
-    return best!;
+    // Too full: gaps you can still write in, in letters of the size they were.
+    made = await make((g) => (length === 'same' ? own.get(g.id)! : MIN_GAP), fit0);
+    if (length !== 'same') made.edit!.gl = MIN_GAP;
+    made.edit!.long = true;
+    return made;
   }
-  // How wide the column of a single line is, from the paragraphs it lines up with; null when it can't be told.
-  private columnOf(pg: Page, p: Para): number | null {
+  // The column of a single line, from the paragraphs it lines up with; null when it can't be told.
+  private columnOf(pg: Page, p: Para): { w: number; lead: number } | null {
     if (p.lines.length > 1 || p.align !== 'left') return null;
-    const right = Math.max(...pg.paras.filter((o) => o.lines.length > 1 && pg.dirs.get(o) === pg.dirs.get(p) && Math.abs(o.left - p.left) < 0.5 * p.size && Math.abs(o.size - p.size) < 0.12 * p.size).map((o) => o.left + o.width));
-    return right >= p.right && right - p.left < p.width ? right - p.left : null;
+    const mates = pg.paras.filter((o) => o.lines.length > 1 && pg.dirs.get(o) === pg.dirs.get(p) && Math.abs(o.left - p.left) < 0.5 * p.size && Math.abs(o.size - p.size) < 0.12 * p.size), right = Math.max(...mates.map((o) => o.left + o.width));
+    const near = [...mates].sort((a, b) => Math.abs(a.lines[0].v - p.lines[0].v) - Math.abs(b.lines[0].v - p.lines[0].v))[0];
+    return right >= p.right && right - p.left < p.width ? { w: right - p.left + 0.2 * p.size, lead: near.lead } : null;
+  }
+  // The free space under a changed paragraph, down to the next words, picture or line.
+  private async roomUnder(pg: Page, p: Para, e: TextEdit, edits: PdfEdit[]): Promise<number> {
+    const box = await this.boxOf(pg, e), mine = current(edits, pg.n), m = pg.model;
+    let free = Infinity;
+    const next = (x0: number, x1: number, y1: number) => { if (Math.min(box.x1, x1) - Math.max(box.x0, x0) > 1 && y1 < box.y1 - 0.5 * p.size) free = Math.min(free, box.y0 - y1); };
+    for (const o of pg.paras) {
+      if (o === p || pg.dirs.get(o) !== e.ang) continue;
+      const oe = mine.find((x): x is TextEdit => x.k === 'text' && x.id === this.idOf(pg.n, o));
+      if (oe && !oe.runs.length) continue;
+      const b = oe ? await this.boxOf(pg, oe) : this.paraBox(o);
+      next(b.x0, b.x1, b.y1 - 0.2 * o.size); // the top of its capitals
+    }
+    if (e.ang === 0) {
+      for (const r of m.rules) if (!this.underline(m, r)) next(r.x0, r.x1, r.y);
+      for (const f of m.frames) { next(f.x0, f.x1, f.y1); next(f.x0, f.x1, f.y0); }
+      for (const q of m.pictures) { const [x0, , x1, y1] = pictureBox(q.ctm); next(x0, x1, y1); }
+      next(m.view.box.x0, m.view.box.x1, m.view.box.y0);
+    }
+    return free;
   }
   // One page's changes with the answers in the gaps, in as many lines as the gaps take.
   async answersIn(n: number, edits: PdfEdit[]): Promise<PdfEdit[]> {
@@ -837,6 +867,8 @@ export function sweep(lib: Lib, doc: PDFDocument) {
   for (const [ref] of ctx.enumerateIndirectObjects()) if (!seen.has(ref)) ctx.delete(ref);
 }
 
+// Just over 15 mm: a gap someone can write in. 1.5 mm: how clear the next thing stays of a line added to a paragraph.
+const MIN_GAP = 42.6, CLEAR = (1.5 * 72) / 25.4;
 export const pictureBox = (m: M6): [number, number, number, number] => { const p = [at(m, 0, 0), at(m, 1, 0), at(m, 0, 1), at(m, 1, 1)], x = p.map((q) => q[0]), y = p.map((q) => q[1]); return [Math.min(...x), Math.min(...y), Math.max(...x), Math.max(...y)]; };
 const hexRg = (h: string) => { const v = parseInt(h.slice(1), 16) || 0; return `${num(((v >> 16) & 255) / 255)} ${num(((v >> 8) & 255) / 255)} ${num((v & 255) / 255)} rg`; };
 const num6 = (v: number) => { const s = v.toFixed(8).replace(/\.?0+$/, ''); return s === '-0' || s === '' ? '0' : s; };

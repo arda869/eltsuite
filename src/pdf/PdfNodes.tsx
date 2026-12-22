@@ -378,7 +378,7 @@ export function ToolOptions({ editor }: { editor: Editor }) {
 function BoxView({ node, editor, getPos, updateAttributes, deleteNode, selected }: NodeViewProps) {
   const ref = useRef<HTMLDivElement>(null);
   const pages = usePagesOf(editor, getPos);
-  const a = node.attrs as { page: number; x: number; y: number; w: number; tone: string; key?: boolean; fs?: number };
+  const a = node.attrs as { page: number; x: number; y: number; w: number; tone: string; key?: boolean; fs?: number; box?: { ex: string } | null };
   useSpread();
   const at = toStack(pages, a.page, a.x, a.y);
   const editable = editor.isEditable;
@@ -405,7 +405,7 @@ function BoxView({ node, editor, getPos, updateAttributes, deleteNode, selected 
     window.addEventListener('pointerup', up);
   };
   return (
-    <NodeViewWrapper ref={ref} data-page={a.page} className={'pdf-box tone-' + (a.tone || 'paper') + (a.key ? ' is-key' : '') + (a.fs ? ' sized' : '') + (selected ? ' on' : '')} style={{ left: `${at.left}%`, top: `${at.top}%`, width: `${a.w * 100}%`, ['--pdf-w' as string]: `${a.w * BOX_W}px`, ['--pdf-col' as string]: at.pageW / 100, ...(a.fs ? { fontSize: (a.fs * BOX_W) / (pages[a.page]?.w ?? 595) } : {}) }}>
+    <NodeViewWrapper ref={ref} data-page={a.page} data-ex={a.box?.ex} className={'pdf-box tone-' + (a.tone || 'paper') + (a.key ? ' is-key' : '') + (a.fs ? ' sized' : '') + (selected ? ' on' : '')} style={{ left: `${at.left}%`, top: `${at.top}%`, width: `${a.w * 100}%`, ['--pdf-w' as string]: `${a.w * BOX_W}px`, ['--pdf-col' as string]: at.pageW / 100, ...(a.fs ? { fontSize: (a.fs * BOX_W) / (pages[a.page]?.w ?? 595) } : {}) }}>
       {editable && (
         <span className="pdf-box-bar" contentEditable={false}>
           <span className="pdf-grip" onPointerDown={drag('move')} data-tip="Drag to move" aria-label="Move">
