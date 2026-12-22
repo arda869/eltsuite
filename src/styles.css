@@ -3726,6 +3726,13 @@ p:has(> .pic-node.pic-align-right, > .react-renderer > .pic-node.pic-align-right
 .play-main .mp { max-width: none; padding: 18px; }
 .play-main .kl { max-height: 55vh; }
 .play-main .kl-line { font-size: 19px; }
+/* The page a printed lesson's one QR code opens: a plain list, each with its player. */
+.play-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 24px; }
+.play-item { display: flex; flex-direction: column; gap: 12px; }
+.play-item h2 { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; font: 500 19px/1.35 var(--serif); color: var(--ink); }
+.play-no { padding: 4px 12px; border-radius: 99px; background: color-mix(in srgb, var(--accent) 14%, var(--page)); color: var(--accent-text); font: 700 15px/1.4 var(--sans); white-space: nowrap; }
+.play-note { margin: 0; padding: 16px; border: 1px solid var(--hair); border-radius: 12px; color: var(--muted); font-size: 16px; line-height: 1.5; }
+.play-error { display: flex; flex-direction: column; align-items: center; gap: 16px; text-align: center; font-size: 17px; }
 
 /* ---------------------------------------------------------------- media archive page */
 .ma { display: grid; grid-template-columns: 250px minmax(0, 1fr) auto; gap: 28px; padding: 18px 28px 48px; align-items: start; }

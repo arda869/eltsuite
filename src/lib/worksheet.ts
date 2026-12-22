@@ -121,7 +121,10 @@ export type PaperBreak = 'column' | 'page';
 export type MediaMap = Record<string, { data: string; w: number; h: number }>;
 // Sounds and videos: a QR code that opens them, and their script for the answer key.
 export type MediaInfo = { url: string; svg: string; png: string; title: string; video: boolean; script: string[] };
-export type Options = { lessonStyle?: import('./lessonStyle').LessonStyle; header: boolean; collectionName?: string; fitReportId?: string; mono?: boolean; key: boolean; notes?: boolean; media?: MediaMap; sounds?: Record<string, MediaInfo>; qr?: boolean; taskIds?: string[]; paper?: Paper; accent?: string; className?: string; level?: string; columns?: 1 | 2; density?: Density; marks?: boolean; exam?: boolean; cover?: string; origin?: string; size?: 'standard' | 'large' | 'xl'; clear?: boolean; learner?: boolean; sheets?: string[]; lesson?: boolean }; // sheets: which worksheets to print, by key (all when left out); lesson: false leaves the lesson's own pages out; learner: a learner's own copy (its key pages are not "for the teacher")
+// The one QR code of a printed lesson (src/lib/lessonCode.ts). Without an address it is only a drawing of one:
+// the Paper view shows where it goes, and the code is made when the lesson prints.
+export type LessonCode = { url: string; svg: string; png: string };
+export type Options = { code?: LessonCode | null; lessonStyle?: import('./lessonStyle').LessonStyle; header: boolean; collectionName?: string; fitReportId?: string; mono?: boolean; key: boolean; notes?: boolean; media?: MediaMap; sounds?: Record<string, MediaInfo>; qr?: boolean; taskIds?: string[]; paper?: Paper; accent?: string; className?: string; level?: string; columns?: 1 | 2; density?: Density; marks?: boolean; exam?: boolean; cover?: string; origin?: string; size?: 'standard' | 'large' | 'xl'; clear?: boolean; learner?: boolean; sheets?: string[]; lesson?: boolean }; // sheets: which worksheets to print, by key (all when left out); lesson: false leaves the lesson's own pages out; learner: a learner's own copy (its key pages are not "for the teacher")
 
 const abc = (x: string, y: string) => x.localeCompare(y, undefined, { sensitivity: 'base' });
 // The same order every time for the same words (a jumbled sentence stays jumbled the same way).
@@ -971,7 +974,16 @@ export const withFreshRefs = <T extends ExportTask>(tasks: T[]): T[] => refreshR
 // ---------------------------------------------------------------- DOCX
 
 export async function lessonDocx(title: string, items: WsItem[], opts: Options): Promise<Blob> {
-  if (items.some(item => item.kind === 'task' && item.task.activities?.length)) throw new Error('Choose PDF to export these communicative activities with their cards, boards and cut lines. Word export for these elements is not available yet.');
+  // The lesson's pages, with the same worksheet and listening numbers as the PDF. A task in versions prints them
+  // after the lesson, each on a page of its own (Worksheet 2A, 2B), and so do the cards to cut out. Boards and an
+  // activity's own cards need the PDF: the lesson says which worksheet they are.
+  const { worksheetsOf, worksheetLine } = await import('./worksheetHtml');
+  const sheets = worksheetsOf(items), numbers = mediaNumbers(items);
+  const inVersions = new Map<string, WsTask[]>();
+  for (const w of sheets.filter((x) => x.key.endsWith(':versions'))) {
+    const family = w.key.slice(0, -':versions'.length);
+    inVersions.set(family, items.flatMap((x) => (x.kind === 'task' && x.task.family === family ? [x.task] : [])));
+  }
   // Word keeps the same look as the print version: serif text, the class colour for numbers and
   // labels, tinted boxes. Fonts that ship with Word and Google Docs are used so it looks right anywhere.
   const ACC = (opts.accent ?? '#d98f63').replace('#', '').toUpperCase();
@@ -1085,36 +1097,8 @@ export async function lessonDocx(title: string, items: WsItem[], opts: Options):
         });
         if (b.score) for (const l of scorePaperLines(b.score)) out.push(new Paragraph({ keepNext: kn, keepLines: true, spacing: l.heading ? { before: 160, after: 40 } : { after: 30 }, children: [new TextRun({ text: l.text, bold: !!l.heading, font: l.heading ? SANS : SERIF, ...(l.heading ? { size: S(16) } : {}) })] }));
       } else if (b.kind === 'media') {
-        const info = opts.sounds?.[b.id];
-        const kind = b.game ? 'Scan to play · Sign in with your class account' : b.video ? 'Scan to watch' : 'Scan to listen';
-        if ((b.game || opts.qr !== false) && info?.png) {
-          const bytes = Uint8Array.from(atob(info.png.split(',')[1] ?? ''), (c) => c.charCodeAt(0));
-          const none = { style: BorderStyle.NONE, size: 0, color: 'FFFFFF' };
-          out.push(
-            new Table({
-              width: { size: 70, type: WidthType.PERCENTAGE },
-              borders: { top: none, bottom: none, left: none, right: none, insideHorizontal: none, insideVertical: none },
-              rows: [
-                new TableRow({
-                  cantSplit: true,
-                  children: [
-                    new TableCell({ width: { size: 1500, type: WidthType.DXA }, margins: { top: 60, bottom: 60, left: 0, right: 120 }, children: [new Paragraph({ children: [new ImageRun({ type: 'png', data: bytes, transformation: { width: 76, height: 76 }, altText: { name: 'QR code', description: `${kind}: ${b.title}`, title: b.title } })] })] }),
-                    new TableCell({
-                      verticalAlign: 'center' as never,
-                      margins: { top: 60, bottom: 60, left: 120, right: 0 },
-                      children: [
-                        new Paragraph({ children: [new TextRun({ text: kind.toUpperCase(), bold: true, font: SANS, size: S(14), color: ACC, characterSpacing: 30 })] }),
-                        new Paragraph({ children: [new TextRun({ text: b.title, bold: true, font: SERIF, size: S(22) })] }),
-                        new Paragraph({ children: [new TextRun({ text: info.url.replace(/^https?:\/\//, '').split('/')[0], font: SANS, size: S(14), color: '8A847D' })] }),
-                      ],
-                    }),
-                  ],
-                }),
-              ],
-            }),
-            new Paragraph({ keepNext: kn, text: '' }),
-          );
-        } else out.push(new Paragraph({ keepNext: kn, keepLines: true, children: [new TextRun({ text: (b.video ? 'VIDEO  ' : 'LISTENING  '), bold: true, font: SANS, size: S(14), color: ACC, characterSpacing: 30 }), new TextRun({ text: b.title, bold: true, font: SERIF })] }));
+        const n = numbers[b.id];
+        out.push(new Paragraph({ keepNext: kn, keepLines: true, children: [new TextRun({ text: (n?.label ?? (b.video ? 'Video' : 'Listening')) + '  ', bold: true, font: SANS, size: S(18), color: ACC_INK }), new TextRun({ text: n?.title ?? b.title, bold: true, font: SERIF })] }));
       } else if (b.kind === 'draw') {
         if (b.prompt) out.push(new Paragraph({ keepNext: kn, keepLines: true, children: [new TextRun({ text: b.prompt, font: SERIF })] }));
         const dash = { style: BorderStyle.DASHED, size: 4, color: 'B8B2AA' };
@@ -1215,7 +1199,16 @@ export async function lessonDocx(title: string, items: WsItem[], opts: Options):
   const children: (Paragraph | Table)[] = [];
   const tasks = items.flatMap((i) => (i.kind === 'task' ? [i.task] : []));
   children.push(new Paragraph({ shading: { fill: 'ECEBE7', color: 'auto', type: 'clear' as never }, children: [new TextRun({ text: opts.header ? 'NAME ________________________________' : ' ', font: SANS, size: S(15), bold: true, color: '3D3A36' }), new TextRun({ text: '\tELT Suite', font: SERIF, size: S(26), bold: true, color: '262420' })], tabStops: [{ type: 'right' as never, position: 9600 }], spacing: { after: 0 } }));
-  children.push(new Paragraph({ shading: { fill: 'ECEBE7', color: 'auto', type: 'clear' as never }, children: [new TextRun({ text: title, font: SANS, size: S(30), bold: true, color: '4B4843' }), new TextRun({ text: '\t' + [opts.className, opts.level].filter(Boolean).join(' · '), font: SANS, size: S(15), bold: true, color: ACC })], tabStops: [{ type: 'right' as never, position: 9600 }], spacing: { after: 280 } }));
+  children.push(new Paragraph({ shading: { fill: 'ECEBE7', color: 'auto', type: 'clear' as never }, children: [new TextRun({ text: title, font: SANS, size: S(30), bold: true, color: '4B4843' }), new TextRun({ text: '\t' + [opts.className, opts.level].filter(Boolean).join(' · '), font: SANS, size: S(15), bold: true, color: ACC })], tabStops: [{ type: 'right' as never, position: 9600 }], spacing: { after: opts.code && opts.qr !== false && Object.keys(numbers).length ? 80 : 280 } }));
+  // The lesson's one QR code: every recording and video opens from it.
+  if (opts.code?.png && opts.qr !== false && Object.keys(numbers).length) {
+    const bytes = Uint8Array.from(atob(opts.code.png.split(',')[1] ?? ''), (c) => c.charCodeAt(0));
+    children.push(new Paragraph({ alignment: AlignmentType.RIGHT, spacing: { after: 200 }, children: [
+      new TextRun({ text: 'Listen and watch  ', bold: true, font: SANS, size: S(16), color: ACC_INK }),
+      new TextRun({ text: opts.code.url.replace(/^https?:\/\//, '') + '   ', font: SANS, size: S(14), color: '6F6A64' }),
+      new ImageRun({ type: 'png', data: bytes, transformation: { width: 82, height: 82 }, altText: { name: 'QR code', description: 'Listen and watch: every recording and video in this lesson', title: 'Listen and watch' } }),
+    ] }));
+  }
   const body: (Paragraph | Table)[] = [];
   const markRun = (n: number) => new TextRun({ text: `   _____ / ${n}`, font: SANS, size: S(17), bold: true, color: '57534D' });
   let num = 0;
@@ -1242,6 +1235,9 @@ export async function lessonDocx(title: string, items: WsItem[], opts: Options):
       continue;
     }
     let t = it.task;
+    const family = t.family ? inVersions.get(t.family) : undefined;
+    if (family && family[0] !== t) { secMarks += t.marks; continue; } // printed with its first version
+    if (family) t = { ...t, blocks: [] };
     num++;
     secMarks += t.marks;
     const leadIndex=t.blocks.findIndex(b=>b.kind==='subtask');
@@ -1252,6 +1248,7 @@ export async function lessonDocx(title: string, items: WsItem[], opts: Options):
       t = { ...t, blocks: [...t.blocks.slice(0,leadIndex), ...lead.blocks, ...t.blocks.slice(leadIndex+1)] };
     } else
     body.push(new Paragraph({ keepNext: true, keepLines: true, spacing: { before: 160, after: 80 }, children: [new TextRun({ text: `${num}  `, bold: true, font: SERIF, size: S(23), color: ACC_INK }), ...(t.instrRuns ? runsToDocx(t.instrRuns) : [new TextRun({ text: t.instructions?.trim() || t.title, font: SERIF, size: S(23) })])] }));
+    for (const w of sheets.filter((x) => x.taskNo === num)) body.push(new Paragraph({ keepNext: true, keepLines: true, shading: { fill: ACC_TINT, color: 'auto', type: 'clear' as never }, spacing: { after: 100 }, children: [new TextRun({ text: `Worksheet ${w.no}   `, bold: true, font: SANS, color: ACC_INK }), new TextRun({ text: worksheetLine(w), font: SERIF })] }));
     body.push(...toParas(t.blocks, true));
     body.push(new Paragraph({ alignment: AlignmentType.RIGHT, spacing: { after: 160 }, children: opts.marks && t.marks ? [markRun(t.marks)] : [] }));
   }
@@ -1267,16 +1264,23 @@ export async function lessonDocx(title: string, items: WsItem[], opts: Options):
   if (hasTeacherContent) {
     keyParas.push(new Paragraph({ children: [new TextRun({ text: 'FOR THE TEACHER', font: SANS, size: S(15), bold: true, color: ACC, characterSpacing: 40 })] }));
     keyParas.push(new Paragraph({ children: [new TextRun({ text: opts.key && withNotes ? 'Answer key and notes' : opts.key ? 'Answer key' : 'Teacher’s notes', font: SERIF, size: S(40), bold: true })], border: { bottom: { style: BorderStyle.SINGLE, size: 12, color: ACC, space: 6 } }, spacing: { after: 200 } }));
-    tasks.forEach((t, ti) => {
+    let keyNo = 0;
+    const numbered = new Set<string>();
+    tasks.forEach((t) => {
+      const again = !!t.family && inVersions.has(t.family) && numbered.has(t.family);
+      if (!again) keyNo++;
+      if (t.family) numbered.add(t.family);
+      const ti = keyNo - 1;
+      const which = t.family && inVersions.has(t.family) && t.variant ? ` · ${t.variant}` : '';
       const answers = opts.key ? t.answers : [];
       const notes = withNotes ? t.notes?.trim() ?? '' : '';
-      const scripts = opts.key ? (t.media ?? []).map((id) => opts.sounds?.[id]).filter((m): m is MediaInfo => !!m && m.script.length > 0) : [];
+      const scripts = opts.key ? (t.media ?? []).filter((id) => opts.sounds?.[id]?.script.length).map((id) => ({ ...opts.sounds![id], label: numbers[id]?.label ?? '' })) : [];
       if (!answers.length && !notes && !scripts.length) return;
-      keyParas.push(new Paragraph({ keepNext: true, spacing: { before: 160, after: 60 }, children: [new TextRun({ text: `${ti + 1}  `, bold: true, color: ACC, font: SANS }), new TextRun({ text: t.title, bold: true, font: SERIF })] }));
+      keyParas.push(new Paragraph({ keepNext: true, spacing: { before: 160, after: 60 }, children: [new TextRun({ text: `${ti + 1}  `, bold: true, color: ACC, font: SANS }), new TextRun({ text: t.title + which, bold: true, font: SERIF })] }));
       answers.forEach((a) => keyParas.push(new Paragraph({ children: [new TextRun({ text: `${a.label ?? a.n}   `, bold: true, font: SANS, size: S(18), color: ACC }), new TextRun({ text: a.text, font: SERIF })] })));
       scripts.forEach((m) =>
         keyParas.push(
-          new Paragraph({ spacing: { before: 60, after: 20 }, children: [new TextRun({ text: (m.video ? 'VIDEO SCRIPT' : 'AUDIOSCRIPT') + '  ', bold: true, font: SANS, size: S(14), color: ACC, characterSpacing: 30 }), new TextRun({ text: m.title, font: SANS, size: S(16), color: '8A847D' })] }),
+          new Paragraph({ spacing: { before: 60, after: 20 }, children: [new TextRun({ text: (m.label ? m.label.toUpperCase() + ' · ' : '') + (m.video ? 'VIDEO SCRIPT' : 'AUDIOSCRIPT') + '  ', bold: true, font: SANS, size: S(14), color: ACC, characterSpacing: 30 }), new TextRun({ text: m.title, font: SANS, size: S(16), color: '8A847D' })] }),
           ...m.script.map((l) => new Paragraph({ spacing: { after: 20 }, children: [new TextRun({ text: l, font: SERIF, size: S(20) })] })),
         ),
       );
@@ -1287,8 +1291,16 @@ export async function lessonDocx(title: string, items: WsItem[], opts: Options):
         );
     });
   }
-  // Cut-out cards: a two-column table with dashed cut lines, on its own page.
-  const cutCards = items.flatMap((i, k) => (i.kind === 'task' ? (i.task.cutouts ?? []).flatMap((set) => set.cards.map((c) => ({ ...c, ex: items.slice(0, k + 1).filter((x) => x.kind === 'task').length }))) : []));
+  // A task in versions, after the lesson: Worksheet 2A, then 2B, each on its own page.
+  const versionParas: (Paragraph | Table)[] = [];
+  for (const w of sheets.filter((x) => x.key.endsWith(':versions'))) inVersions.get(w.key.slice(0, -':versions'.length))!.forEach((t, k) => {
+    versionParas.push(new Paragraph({ pageBreakBefore: versionParas.length > 0, spacing: { after: 160 }, children: [new TextRun({ text: `Worksheet ${w.no}${w.letters[k]}`, font: SANS, size: S(20), bold: true, color: ACC_INK }), new TextRun({ text: `   Learner ${w.letters[k]}`, font: SANS, size: S(28), bold: true }), new TextRun({ text: `   Task ${w.taskNo} · ${w.title}`, font: SANS, size: S(16), color: '6F6A64' })] }));
+    versionParas.push(new Paragraph({ spacing: { after: 100 }, children: t.instrRuns ? runsToDocx(t.instrRuns) : [new TextRun({ text: t.instructions?.trim() || t.title, font: SERIF, size: S(23) })] }));
+    versionParas.push(...toParas(t.blocks));
+  });
+  // Cut-out cards: a two-column table with dashed cut lines, on its own page, with its worksheet's number.
+  const numberOf = (t: WsTask, set: number) => sheets.find((w) => w.key === `${t.id || `task-${tasks.indexOf(t) + 1}`}:cards${set || ''}`)?.no;
+  const cutCards = tasks.flatMap((t) => (t.cutouts ?? []).flatMap((set, k) => set.cards.map((c) => ({ ...c, ex: numberOf(t, k) }))));
   const cardParas: (Paragraph | Table)[] = [];
   if (cutCards.length) {
     const dash = { style: BorderStyle.DASHED, size: 6, color: '8D8983' };
@@ -1304,7 +1316,7 @@ export async function lessonDocx(title: string, items: WsItem[], opts: Options):
             return new TableCell({
               width: { size: 50, type: WidthType.PERCENTAGE },
               margins: { top: 240, bottom: 240, left: 240, right: 240 },
-              children: c ? [new Paragraph({ spacing: { after: 120 }, children: [new TextRun({ text: c.title.toUpperCase(), font: SANS, size: S(18), bold: true, color: ACC, characterSpacing: 20 }), new TextRun({ text: `\tEx. ${c.ex}`, font: SANS, size: S(13), color: '8D8983' })], tabStops: [{ type: 'right' as never, position: 4200 }] }), ...(toParas(c.blocks).filter((x) => x instanceof Paragraph) as Paragraph[])] : [new Paragraph('')],
+              children: c ? [new Paragraph({ spacing: { after: 120 }, children: [new TextRun({ text: c.title.toUpperCase(), font: SANS, size: S(18), bold: true, color: ACC, characterSpacing: 20 }), new TextRun({ text: `\tWorksheet ${c.ex}`, font: SANS, size: S(13), color: '8D8983' })], tabStops: [{ type: 'right' as never, position: 4200 }] }), ...(toParas(c.blocks).filter((x) => x instanceof Paragraph) as Paragraph[])] : [new Paragraph('')],
             });
           }),
         }),
@@ -1323,9 +1335,10 @@ export async function lessonDocx(title: string, items: WsItem[], opts: Options):
     sections: [
       { properties: { page: { size: SIZES[opts.paper ?? 'A4'], margin: { top: 800, bottom: 1000, left: 1000, right: 1000 } } }, children },
       { properties: { type: SectionType.CONTINUOUS, column: { count: opts.columns ?? 2, space: 500 }, page: { size: SIZES[opts.paper ?? 'A4'], margin: { top: 800, bottom: 1000, left: 1000, right: 1000 } } }, children: body },
-      ...(keyParas.length ? [{ properties: { type: SectionType.NEXT_PAGE, column: { count: 2, space: 500 }, page: { size: SIZES[opts.paper ?? 'A4'], margin: { top: 800, bottom: 1000, left: 1000, right: 1000 } } }, children: keyParas }] : []),
-      // Cards to cut out always come last, after the answer key.
+      ...(versionParas.length ? [{ properties: { type: SectionType.NEXT_PAGE, page: { size: SIZES[opts.paper ?? 'A4'], margin: { top: 800, bottom: 1000, left: 1000, right: 1000 } } }, children: versionParas }] : []),
+      // The cards to cut out, then the answer key: the worksheets come before the teacher's pages.
       ...(cardParas.length ? [{ properties: { type: SectionType.NEXT_PAGE, page: { size: SIZES[opts.paper ?? 'A4'], margin: { top: 800, bottom: 1000, left: 1000, right: 1000 } } }, children: cardParas }] : []),
+      ...(keyParas.length ? [{ properties: { type: SectionType.NEXT_PAGE, column: { count: 2, space: 500 }, page: { size: SIZES[opts.paper ?? 'A4'], margin: { top: 800, bottom: 1000, left: 1000, right: 1000 } } }, children: keyParas }] : []),
     ],
   });
   return Packer.toBlob(doc);
@@ -1354,9 +1367,33 @@ export function collectMedia(items: WsItem[]): { id: string; mode: string; taskI
   items.forEach(it => {
     if (it.kind !== 'task') return;
     walk(it.task.blocks,it.task.id);
+    Object.values(it.task.activityBlocks ?? {}).forEach((blocks) => walk(blocks, it.task.id));
     it.task.cutouts?.forEach(set => set.cards.forEach(card => walk(card.blocks,it.task.id)));
   });
   return [...out].map(([id, {mode,taskId}]) => ({ id, mode, taskId }));
+}
+
+// What there is to play in a printed lesson, in its order, each kind counted apart: Listening 1, Listening 2,
+// Video 1. One used again keeps its number. Its label is all that prints in the tasks: they all open from the
+// lesson's one QR code. Every print, the Paper view, the answer key and the Word file take their numbers here.
+export type MediaNumber = { id: string; label: string; title: string; video: boolean; taskId: string };
+export function mediaNumbers(items: WsItem[]): Record<string, MediaNumber> {
+  const out: Record<string, MediaNumber> = {};
+  const tasks = new Map(collectMedia(items).map((m) => [m.id, m.taskId ?? '']));
+  let listening = 0, videos = 0;
+  const walk = (list: Block[]) => list.forEach((b) => {
+    if (b.kind === 'media' && !b.game && !out[b.id]) out[b.id] = { id: b.id, label: b.video ? `Video ${++videos}` : `Listening ${++listening}`, title: /^(listening|video)$/i.test(b.title.trim()) ? '' : b.title.trim(), video: b.video, taskId: tasks.get(b.id) ?? '' };
+    if (b.kind === 'callout' || b.kind === 'subtask') walk(b.blocks);
+    if (b.kind === 'panels') b.panels.forEach((p) => walk(p.blocks));
+    if (b.kind === 'diagram') b.cells.forEach((cell) => walk(cell.blocks));
+  });
+  for (const it of items) {
+    if (it.kind !== 'task') continue;
+    walk(it.task.blocks);
+    Object.values(it.task.activityBlocks ?? {}).forEach(walk);
+    it.task.cutouts?.forEach((set) => set.cards.forEach((card) => walk(card.blocks)));
+  }
+  return out;
 }
 
 // A picture with its crop and colour, as one key.

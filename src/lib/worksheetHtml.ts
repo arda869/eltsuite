@@ -38,7 +38,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { Icon } from '../editor/Icons';
 import { Sym } from '../editor/Symbols';
-import type { Block, FormItem, Options, Run, WsItem, WsTask } from './worksheet';
+import { mediaNumbers, type Block, type FormItem, type MediaNumber, type Options, type Run, type WsItem, type WsTask } from './worksheet';
 import { layoutOf } from '../editor/diagramTree';
 
 // The printed worksheet or test, laid out like a coursebook photocopiable: a grey header band
@@ -81,6 +81,8 @@ function denseCss(opts: Options) {
 .namebox { height: 8mm; }
 .brand, .pchip { bottom: 2.4mm; }
 .org-logo { max-height: 28pt; }
+.band.has-qr { grid-template-columns: 1fr 41mm 34%; }
+.band-qr { display: grid; grid-template-columns: 18mm auto; column-gap: 1.6mm; row-gap: 0; padding: 0; text-align: left; } .band-qr .qr-code { grid-row: 1 / 3; width: 18mm; height: 18mm; padding: 1mm; } .band-qr b { align-self: end; white-space: normal; } .band-qr > span:last-child { align-self: start; }
 .cols { padding-top: 5mm; }
 .unit { padding-bottom: 4.5mm; }
 .section { padding-bottom: 2mm; }
@@ -239,14 +241,11 @@ function block(b: Block): string {
     case 'draw':
       return `${b.prompt ? `<p>${esc(b.prompt)}</p>` : ''}<div class="draw-box"></div>`;
     case 'media': {
-      // A recording used again: its number at the start of the exercise is enough.
-      if (!b.game && MEDIA_SEEN.has(b.id)) return '';
-      MEDIA_SEEN.add(b.id);
       const info = SOUNDS[b.id];
-      const no = MEDIA_NO[b.id] ? `${b.video ? 'Video' : 'Recording'} ${MEDIA_NO[b.id]} · ` : '';
-      const kind = b.game ? 'Scan to play' : no + (b.video ? 'Scan to watch' : 'Scan to listen');
-      if ((b.game || QR_ON) && info?.svg) return `<div class="qr-block"><span class="qr-code">${info.svg}</span><span class="qr-text"><span class="qr-kind">${kind}</span><strong>${esc(b.title)}</strong>${b.game ? '<span>Sign in with your class account.</span>' : ''}<span class="qr-url">${esc(info.url.replace(/^https?:\/\//, '').split('/')[0])}</span></span></div>`;
-      return `<p class="qr-plain"><span class="qr-kind">${no || (b.video ? 'Video' : 'Listening')}</span> <strong>${esc(b.title)}</strong></p>`;
+      // A Collab document prints a code for each recording; a lesson has one code for them all, on its first page.
+      if ((b.game || QR_ON) && info?.svg) return `<div class="qr-block"><span class="qr-code">${info.svg}</span><span class="qr-text"><span class="qr-kind">${b.game ? 'Scan to play' : b.video ? 'Scan to watch' : 'Scan to listen'}</span><strong>${esc(b.title)}</strong>${b.game ? '<span>Sign in with your class account.</span>' : ''}<span class="qr-url">${esc(info.url.replace(/^https?:\/\//, '').split('/')[0])}</span></span></div>`;
+      const n = MEDIA_NO[b.id];
+      return `<p class="qr-plain"><span class="qr-kind">${PLAY}${n?.label ?? (b.video ? 'Video' : 'Listening')}</span>${n?.title || (!n && b.title) ? ` <strong>${esc(n?.title || b.title)}</strong>` : ''}</p>`;
     }
     case 'dict':
       return `<div class="dcut-wrap">${renderToStaticMarkup(createElement(DictCutout, { word: b.word, d: {...b.d,image:b.d.image?MEDIA[b.d.image]?.data??(b.d.image.startsWith('media:')?'':b.d.image):''} }))}</div>`;
@@ -433,10 +432,13 @@ function wholeTask(t: WsTask, num: number, marks: boolean, sheets: Worksheet[]):
   const lines = (t.activities ?? []).filter((c) => PAPER_KINDS[c.kind].form === 'none').flatMap((c) => activityPieces(t, c)).map((p) => `<div class="pa-piece">${p.html}</div>`).join('');
   return taskUnit(t, num, marks, worksheetLines(t, sheets, num), lines);
 }
+// A task in versions: its instruction once, and who takes which worksheet.
+const familyTask = (t: WsTask, num: number, sheets: Worksheet[]) => taskUnit({ ...t, variant: undefined, blocks: [] }, num, false, worksheetLines(t, sheets, num));
 // A worksheet's sheets, each with its head, for layoutWorksheets.
-function worksheetSource(w: Worksheet, alone = false): string {
-  const head = (letter = '') => `<header class="wsh"><span class="wsh-no">Worksheet${alone ? '' : ` ${w.no}`}${esc(letter)}<i></i></span><h2>${letter ? `Learner ${esc(letter)}` : esc(w.title)}</h2><p>${[alone ? '' : `Task ${w.taskNo}`, letter ? w.title : '', w.each].filter(Boolean).map(esc).join(' · ')}</p></header>`;
-  return `<section class="ws-src" data-form="${w.form}" data-count="${w.copies ?? 0}" data-key="${esc(w.key)}" data-task="${esc(w.taskId)}">${w.sheets().map((b) => `<div class="ws-bit" data-form="${b.form}"${b.letter ? ` data-letter="${esc(b.letter)}"` : ''}${b.own ? ' data-own="1"' : ''}>${head(b.letter)}${b.html}</div>`).join('')}</section>`;
+// tile: the lesson's code, when the lesson's own pages don't print with it.
+function worksheetSource(w: Worksheet, alone = false, tile = ''): string {
+  const head = (letter = '', html = '') => `<header class="wsh"><span class="wsh-no">Worksheet${alone ? '' : ` ${w.no}`}${esc(letter)}<i></i></span><h2>${letter ? `Learner ${esc(letter)}` : esc(w.title)}</h2><p>${[alone ? '' : `Task ${w.taskNo}`, letter ? w.title : '', w.each].filter(Boolean).map(esc).join(' · ')}</p>${html.includes('qr-plain') ? tile : ''}</header>`;
+  return `<section class="ws-src" data-form="${w.form}" data-count="${w.copies ?? 0}" data-key="${esc(w.key)}" data-task="${esc(w.taskId)}">${w.sheets().map((b) => `<div class="ws-bit" data-form="${b.form}"${b.letter ? ` data-letter="${esc(b.letter)}"` : ''}${b.own ? ' data-own="1"' : ''}>${head(b.letter, b.html)}${b.html}</div>`).join('')}</section>`;
 }
 // What only the teacher sees: the words to explain or to call. They print with the teacher's notes.
 const teacherPieces = (t: WsTask) => (t.activities ?? []).flatMap((c) => activityPieces(t, c)).filter((p) => p.teacher);
@@ -456,26 +458,16 @@ let QR_ON = true;
 let STYLE: Options['lessonStyle'] = 'adult';
 // Printing in black and white: pictures with a black-and-white version use it.
 let MONO = false;
-// Recordings and videos are numbered in the order they first come in the worksheet. One used again
-// keeps its number, and its QR code is printed only the first time.
-let MEDIA_NO: Record<string, number> = {};
-let MEDIA_SEEN = new Set<string>();
-function numberMedia(items: WsItem[]) {
-  MEDIA_NO = {};
-  MEDIA_SEEN = new Set();
-  let k = 0;
-  for (const it of items) if (it.kind === 'task') for (const id of it.task.media ?? []) if (!(id in MEDIA_NO)) MEDIA_NO[id] = ++k;
-}
+// The number of each recording and video (mediaNumbers in worksheet.ts).
+let MEDIA_NO: Record<string, MediaNumber> = {};
 const PLAY = '<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M4 2.6v6.8L9.6 6z" fill="currentColor"/></svg>';
 const CARDS = '<svg viewBox="0 0 12 12" aria-hidden="true"><rect x="2.2" y="3.4" width="5.4" height="7" rx=".8" fill="none" stroke="currentColor" stroke-width="1.1"/><path d="M4.6 3.2V2.4a.8.8 0 0 1 .8-.8h3.8a.8.8 0 0 1 .8.8v5.4a.8.8 0 0 1-.8.8h-1.4" fill="none" stroke="currentColor" stroke-width="1.1"/></svg>';
-// Small square icons at the start of an exercise: a play sign with the recording's number, or cards
-// for an exercise with cards to cut out.
+// Small square icons at the start of an exercise: its Young learner icon, or cards for an exercise with cards
+// to cut out.
 function exIcons(t: WsTask) {
   const taskIcon = (t.icons ?? (t.icon ? [t.icon] : [])).map((a) => `<span class="ex-task-icon" title="${esc(youngIconLabel(a))}">${renderToStaticMarkup(createElement(YoungArt, { action: a, size: 28 }))}</span>`).join('');
-  const ids = [...new Set(t.media ?? [])];
-  const play = ids.map((id) => `<span class="ex-ic" title="Recording ${MEDIA_NO[id] ?? ''}"><i>${PLAY}</i><b>${MEDIA_NO[id] ?? ''}</b></span>`).join('');
   const cards = t.cutouts?.some((c) => c.cards.length) ? `<span class="ex-ic" title="Cards to cut out"><i>${CARDS}</i></span>` : '';
-  return taskIcon + play + cards;
+  return taskIcon + cards;
 }
 
 // The worksheet's styles: the house style (see "How printed worksheets look" in CLAUDE.md).
@@ -699,7 +691,14 @@ svg.sym-mont { width: 1.05em; height: 1.05em; vertical-align: -.15em; }
 .qr-kind { font: 700 6.4pt Karla, sans-serif; letter-spacing: .12em; text-transform: uppercase; color: var(--accent-ink); }
 .qr-text strong { font: 600 10.5pt/1.25 Fraunces, Georgia, serif; color: #2b2a28; }
 .qr-url { font: 7pt Karla, sans-serif; color: #8a847d; }
-.qr-plain { margin: 1mm 0 2mm; } .qr-plain strong { font-family: Fraunces, Georgia, serif; }
+.qr-plain { display: flex; align-items: center; gap: 2mm; margin: 1mm 0 2mm; break-inside: avoid; } .qr-plain strong { font: 600 1em/1.35 Fraunces, Georgia, serif; }
+.qr-plain .qr-kind { flex: none; display: inline-flex; align-items: center; gap: .8mm; padding: .7mm 2mm .7mm 1.4mm; border-radius: 9mm; background: var(--tint); font: 800 7.6pt/1.3 Karla, sans-serif; letter-spacing: 0; text-transform: none; white-space: nowrap; } .qr-plain .qr-kind svg { width: 2.8mm; height: 2.8mm; }
+.band.has-qr { grid-template-columns: 1fr 31mm 34%; }
+.band-qr { align-self: center; justify-self: center; display: flex; flex-direction: column; align-items: center; gap: .35mm; padding-top: .8mm; text-align: center; }
+.band-qr .qr-code { width: 20mm; height: 20mm; padding: 1.3mm; box-shadow: none; }
+.band-qr b { font: 800 6.6pt/1.15 Karla, sans-serif; color: var(--accent-ink); white-space: nowrap; }
+.band-qr > span:last-child { font: 500 5.6pt/1.15 Karla, sans-serif; color: #57534d; }
+.wsh .band-qr { margin-left: auto; padding: 0; } .wsh .band-qr .qr-code { box-shadow: 0 0 0 .3mm #d8d4cd; }
 
 /* Self-reflection, peer feedback and surveys on paper */
 .form { margin: 1mm 0 2mm; }
@@ -838,7 +837,7 @@ const YOUNG_MONO_CSS = `
 // The pieces of a worksheet for the worksheet view in the lesson editor: its styles, the header band,
 // the footer, and each item (a section or a task) printed on its own, in order.
 export function inlineWorksheetHtml(task: WsTask, pictures: Options['media'] = {}, sounds: Options['sounds'] = {}) {
-  MEDIA = pictures; SOUNDS = sounds; QR_ON = true; MONO = false; MEDIA_SEEN.clear();
+  MEDIA = pictures; SOUNDS = sounds; QR_ON = true; MONO = false; MEDIA_NO = {};
   const cards = (task.cutouts ?? []).flatMap(set => set.cards.map(card =>
     `<section class="paper-card"><strong>${card.titleRuns ? runs(card.titleRuns) : esc(card.title)}</strong>${card.blocks.map(block).join('')}</section>`
   ));
@@ -848,7 +847,7 @@ export function inlineWorksheetHtml(task: WsTask, pictures: Options['media'] = {
 // IPA, grammar labels, symbols…), drawn the way a worksheet draws them, and only the styles those marks
 // need, for printed flashcards (src/flash/ImportPrint.tsx) in the same house style.
 export function marksHtml(task: WsTask): string {
-  MEDIA = {}; SOUNDS = {}; QR_ON = false; MONO = false; MEDIA_SEEN.clear();
+  MEDIA = {}; SOUNDS = {}; QR_ON = false; MONO = false; MEDIA_NO = {};
   return task.blocks.map((b) => (b.kind === 'p' ? runs(b.runs) : '')).filter(Boolean).join('<br>');
 }
 export function marksCss(accent: string) {
@@ -863,9 +862,14 @@ export function sheetParts(title: string, items: WsItem[], opts: Options) {
   QR_ON = opts.qr !== false;
   STYLE = opts.lessonStyle ?? 'adult';
   const marks = !!opts.marks;
-  numberMedia(items);
+  MEDIA_NO = mediaNumbers(items);
   const numbers = taskNumbers(items), sheets = worksheetsOf(items);
-  const pieces = items.map((it) => (it.kind === 'section' ? `<div class="unit section"><h2>${esc(it.title)}</h2></div>` : wholeTask(it.task, numbers.get(it.task)!, marks, sheets)));
+  const families = versionFamilies(items.flatMap((i) => (i.kind === 'task' ? [i.task] : [])));
+  const pieces = items.map((it) => {
+    if (it.kind === 'section') return `<div class="unit section"><h2>${esc(it.title)}</h2></div>`;
+    const t = it.task, num = numbers.get(t)!, family = t.family ? families.get(t.family) : undefined;
+    return !family ? wholeTask(t, num, marks, sheets) : family[0] === t ? familyTask(t, num, sheets) : '';
+  });
   const html = worksheetHtml(title, items, opts);
   const pick = (id: string) => html.match(new RegExp(`<template id="${id}">([\\s\\S]*?)</template>`))?.[1] ?? '';
   return { css: sheetCss(opts), band: pick('band-main'), foot: pick('foot'), pieces, credit: '', layout: sheetLayout(opts), worksheets: pick('worksheets') };
@@ -888,6 +892,7 @@ function sheetDocument(docTitle: string, parts: { title: string; items: WsItem[]
   MONO = !!opts.mono;
   SOUNDS = opts.sounds ?? {};
   QR_ON = opts.qr !== false;
+  MEDIA_NO = mediaNumbers(parts.flatMap((x) => x.items));
   STYLE = opts.lessonStyle ?? 'adult';
   // An organisation's teachers print with its logo and colour.
   const org = currentOrg();
@@ -903,12 +908,15 @@ function sheetDocument(docTitle: string, parts: { title: string; items: WsItem[]
   const kicker = [opts.className, opts.level].filter(Boolean).join(' · ');
   // A published pack: no class name; the pack, “by ELT Suite” and the level on the chip.
   const packChip = pack ? `<div class="pchip" style="--pc:${packColour(opts.level, !!opts.mono)}">${level ? `<span class="lvl">${esc(level)}</span>` : ''}<span class="nm"><span class="pk">${esc(collectionName)}</span><span class="by">by ${MARK(opts.mono ? '#3b3833' : '#d98f63')}<b>ELT Suite</b></span></span></div>` : '';
-  const band = (heading: string) => `
-    <header class="band" style="--level:${collectionLevelColour(opts.level)}">
+  // The lesson's one QR code, on its first page: every recording and video opens from it.
+  const codeTile = opts.code && opts.qr !== false && Object.keys(MEDIA_NO).length
+    ? `<div class="band-qr"><span class="qr-code">${opts.code.svg}</span><b>Listen and watch</b><span>${opts.code.url ? esc(opts.code.url.replace(/^https?:\/\//, '')).replace('/p/', '<br>/p/') : 'Your code goes here<br>when you print'}</span></div>` : '';
+  const band = (heading: string, QR = '') => `
+    <header class="band${QR ? ' has-qr' : ''}" style="--level:${collectionLevelColour(opts.level)}">
       <div class="band-left">
         ${opts.header ? `<div class="namebox"><span>Name</span></div>` : '<div class="namebox empty"></div>'}
         <div class="band-title">${collectionName && !pack ? `<span class="collection-name">${esc(collectionName)}</span>` : ''}<h1>${esc(heading)}</h1></div>
-      </div>
+      </div>${QR}
       <div class="band-right">
         <div class="band-cover">${collectionArt || plainColours(opts.cover ?? '', accent)}</div>
         ${packChip || `<div class="brand">${collectionName && level ? `<span class="collection-level">${esc(level)}</span>` : ''}${brandLogo ? `<img class="org-logo" src="${brandLogo}" alt="${esc(brandName)}">` : logo(opts.mono ? '#1d1b18' : accent)}<span class="kicker">${esc(kicker || 'Worksheet')}</span></div>`}
@@ -922,7 +930,6 @@ function sheetDocument(docTitle: string, parts: { title: string; items: WsItem[]
   const paired = new Set([...versionFamilies(tasks).values()].flat());
 
   // Units in reading order. Section totals (exams) follow the last task of each section.
-  numberMedia(items);
   const units: string[] = [];
   const numOf = taskNumbers(items);
   const allSheets = worksheetsOf(items);
@@ -949,7 +956,7 @@ function sheetDocument(docTitle: string, parts: { title: string; items: WsItem[]
       secMarks += it.task.marks;
       if (alone && (allSheets.length || teacherPieces(it.task).length)) continue;
       if (!again) {
-        let unit = family ? taskUnit({ ...it.task, variant: undefined, blocks: [] }, num, false, worksheetLines(it.task, allSheets, num)) : wholeTask(it.task, num, marks, allSheets);
+        let unit = family ? familyTask(it.task, num, allSheets) : wholeTask(it.task, num, marks, allSheets);
         // A paper break: this task starts in the next column or on a new page. Its section heading
         // goes with it.
         const br = it.task.breakBefore;
@@ -972,11 +979,11 @@ function sheetDocument(docTitle: string, parts: { title: string; items: WsItem[]
           .map((t, i) => {
             const answers = opts.key ? t.answers : [];
             const notes = opts.notes ? t.notes ?? '' : '';
-            const scripts = opts.key ? (t.media ?? []).map((id) => SOUNDS[id]).filter((m) => m && m.script.length) : [];
+            const scripts = opts.key ? (t.media ?? []).filter((id) => SOUNDS[id]?.script.length).map((id) => ({ ...SOUNDS[id], label: MEDIA_NO[id]?.label ?? '' })) : [];
             // The words to call or explain are only ever here, with the teacher's notes.
             const callWords = (opts.notes && !opts.learner) || alone ? teacherPieces(t).map((p) => `<div class="tcalls">${p.html}</div>`).join('') : '';
             if (!answers.length && !notes && !scripts.length && !callWords) return '';
-            const sc = scripts.map((m) => `<div class="tscript"><span class="tnotes-h">${m.video ? 'Video script' : 'Audioscript'} <i>${esc(m.title)}</i></span>${m.script.map((l) => `<p>${esc(l)}</p>`).join('')}</div>`).join('');
+            const sc = scripts.map((m) => `<div class="tscript"><span class="tnotes-h">${m.label ? `${m.label} · ` : ''}${m.video ? 'Video script' : 'Audioscript'} <i>${esc(m.title)}</i></span>${m.script.map((l) => `<p>${esc(l)}</p>`).join('')}</div>`).join('');
             return `<div class="unit key"><div class="ex-head"><b class="ex-n">${numOf.get(t) ?? i + 1}</b><span class="ex-text">${esc(t.instructions?.trim() || t.title || t.activities?.map((c) => ACTIVITY_LABELS[c.kind]).join(', ') || '')}</span></div><div class="ex-body">${answers.map((a) => `<p><b class="qn">${esc(String(a.label ?? a.n))}</b>${esc(a.text)}</p>`).join('')}${sc}${callWords}${notes ? `<div class="tnotes"><span class="tnotes-h">Notes</span>${notes.split('\n').filter((l) => l.trim()).map((l) => `<p>${esc(l)}</p>`).join('')}</div>` : ''}</div></div>`;
           })
           .filter(Boolean)
@@ -986,9 +993,9 @@ function sheetDocument(docTitle: string, parts: { title: string; items: WsItem[]
   // is only the tool, small, as a footnote.
   const foot = `<footer class="foot"><span class="foot-l"><span>${esc([opts.className, title].filter(Boolean).join(' · '))} · ${esc(credit().by)}</span><span class="foot-note">${esc(credit().note)}</span></span><span class="pn"></span></footer>`;
   return `<template id="u-main${sfx}">${opts.lesson === false ? '' : units.join('')}</template>
-<template id="worksheets${sfx}">${sheets.map((w) => worksheetSource(w, alone)).join('')}</template>
+<template id="worksheets${sfx}">${sheets.map((w) => worksheetSource(w, alone, opts.lesson === false ? codeTile : '')).join('')}</template>
 <template id="u-key${sfx}">${keyUnits.join('')}</template>
-<template id="band-main${sfx}">${band(title)}</template>
+<template id="band-main${sfx}">${band(title, codeTile)}</template>
 <template id="band-key${sfx}">${band(title + (opts.key && opts.notes ? ' · Answer key and notes' : opts.key ? ' · Answer key' : ' · Teacher’s notes'))}</template>
 <template id="foot${sfx}">${foot}</template>`;
   };
@@ -1179,6 +1186,8 @@ ${templates}
     if (PARTS.length > 1) { pagesEl = document.createElement('div'); pagesEl.className = 'ws-part'; pagesEl.setAttribute('data-version', SFX.slice(1)); rootEl.appendChild(pagesEl); }
     // The lesson, then the worksheets it uses, in order, then the teacher's pages.
     flow('u-main', 'band-main');
+    // The lesson's QR code is on its first page only.
+    Array.prototype.slice.call(pagesEl.querySelectorAll('.page:not(:first-child) > .band .band-qr')).forEach(function (q) { q.parentNode.classList.remove('has-qr'); q.remove(); });
     layoutWorksheets(Array.prototype.slice.call(byId('worksheets').content.children), pagesEl, byId('foot').innerHTML, fitActivity, [pagesEl]);
     flow('u-key', 'band-key');
     ${opts.lessonStyle === 'young' ? `// A final split may advance to an unused column. Do not print an empty trailing sheet.

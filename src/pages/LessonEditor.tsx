@@ -1389,7 +1389,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
     const { breakBefore: _old, ...rest } = t.print ?? {};
     void setTaskFlags(classId, itemId, id, { print: kind ? { ...rest, breakBefore: kind } : rest }).catch(() => setCopyMsg('We couldn’t save the break just now. Check your connection and try again.'));
   };
-  const sheetData = useSheet(item?.title ?? '', sheetTasks, { classId: media, itemId, accent: th.accent, className: c?.name, level: c?.level, cover: c?.cover, lessonStyle: lessonStyleOf(c), density }, sheet && mode === 'edit');
+  const sheetData = useSheet(item?.title ?? '', sheetTasks, { classId: media, itemId, accent: th.accent, className: c?.name, level: c?.level, cover: c?.cover, lessonStyle: lessonStyleOf(c), density }, sheet && mode === 'edit', lessonLetter === 'A' && !shownVariant ? tasks : undefined);
   // In the Paper view, with a task selected and not while typing: Ctrl+Shift+Enter starts it in the
   // next column, Ctrl+Enter on a new page (again to take the break away). In a task's text the keys
   // keep doing what they do there.

@@ -8,6 +8,7 @@ import { flattenWithSections, lessonDocx, saveBlob, type Density, type Paper, ty
 import { densityOf, saveDensity } from '../lib/density';
 import { DensityControl } from './DensityControl';
 import { sheetPictures, sheetSounds } from '../lib/sheetMedia';
+import { hasLessonCode, makeLessonCode } from '../lib/lessonCode';
 import { lessonStyleOf } from '../lib/lessonStyle';
 import { allVersionsHtml, worksheetHtml, worksheetsOf } from '../lib/worksheetHtml';
 import { teacherWords } from '../communicative/paperKinds';
@@ -135,7 +136,7 @@ export function WorksheetDialog({ classId, itemId, letter: startLetter = 'A', le
   // tasks ticked below count for every version: an activity ticked in one version is in them all.
   const ALL = 'all';
   const all = versioned && letter === ALL, together = versioned && letter === TOGETHER;
-  const ids = picked ?? (together ? new Set(visible.map((x) => x.i)) : versioned ? idsFor(all ? 'A' : letter) : new Set(visible.filter(({t}) => !isVar(t)).map((x) => x.i)));
+  const ids = picked ?? (together ? new Set(visible.filter(({ t }) => !isVar(t) || versionLetter(t.variant)).map((x) => x.i)) : versioned ? idsFor(all ? 'A' : letter) : new Set(visible.filter(({t}) => !isVar(t)).map((x) => x.i)));
   const wsTitle = lesson ? (all ? `${lesson.title} · All versions` : versioned && !together ? `${lesson.title} · Worksheet ${letter}` : lesson.title) : '';
   // A learner prints their answers only when they choose to.
   const source = () => (learner && !mine ? lesson!.tasks.map((t) => ({ ...t, mine: null })) : lesson!.tasks);
@@ -183,24 +184,36 @@ export function WorksheetDialog({ classId, itemId, letter: startLetter = 'A', le
     if (cls) coverMarkup(cls.cover, media).then(setCover, () => setCover(''));
   }, [cls, media]);
   const pictures = (items: WsItem[]) => sheetPictures(media, items);
-  const sounds = (items: WsItem[]) => sheetSounds(media, items, theme(cls?.themeColor).accent, itemId);
+  const sounds = (items: WsItem[]) => sheetSounds(media, items);
+  // The lesson's one QR code. Without it the pages still print: each task says Listening 1, Video 1.
+  const lessonCode = async (items: WsItem[]) => {
+    if (!qr || !hasMedia || !hasLessonCode(media)) return null;
+    try {
+      return await makeLessonCode({ classId: media, itemId, title: lesson!.title, accent: theme(cls?.themeColor).accent, items });
+    } catch (e) {
+      console.error(e);
+      setExportError('We couldn’t make the QR code just now, so these pages don’t have one. Check your connection and try again.');
+      return null;
+    }
+  };
   const hasMedia = !!lesson && /"type":"(media|inlineMedia)"/.test(JSON.stringify(lesson.tasks));
   // The pages to print or make a PDF of: this worksheet, or every version of it one after another.
   const sheetHtml = async () => {
     if (all) {
       const versions = versionsNow();
       const every = versions.flatMap((v) => v.items);
-      const [media, snd] = await Promise.all([pictures(every), sounds(every)]);
-      return allVersionsHtml(lesson!.title, versions, { ...look(), cover, origin: location.origin, media, sounds: snd });
+      const [media, snd, code] = await Promise.all([pictures(every), sounds(every), lessonCode(every)]);
+      return allVersionsHtml(lesson!.title, versions, { ...look(), cover, origin: location.origin, media, sounds: snd, code });
     }
     const tasks = chosen();
-    const [media, snd] = await Promise.all([pictures(tasks), sounds(tasks)]);
-    return worksheetHtml(wsTitle, tasks, { ...look(), cover, origin: location.origin, media, sounds: snd });
+    const [media, snd, code] = await Promise.all([pictures(tasks), sounds(tasks), lessonCode(tasks)]);
+    return worksheetHtml(wsTitle, tasks, { ...look(), cover, origin: location.origin, media, sounds: snd, code });
   };
   const print = async () => {
     // Open the window straight away (inside the click), then fill it once the pictures are read.
     const w = window.open('', '_blank');
     if (!w) return setBusy('Your browser blocked the print window. Allow pop-ups for this site.');
+    setExportError('');
     const html = await sheetHtml();
     (w as unknown as { __autoPrint: boolean }).__autoPrint = true; // the page prints itself once it is laid out
     w.document.write(html);
@@ -227,7 +240,7 @@ export function WorksheetDialog({ classId, itemId, letter: startLetter = 'A', le
     setBusy('Making the Word file…');
     try {
       const items = chosen();
-      saveBlob(`${wsTitle.replace(/[^\w\- ]+/g, '').trim() || 'Worksheet'}.docx`, await lessonDocx(wsTitle, items, { ...look(), media: await pictures(items), sounds: await sounds(items) }));
+      saveBlob(`${wsTitle.replace(/[^\w\- ]+/g, '').trim() || 'Worksheet'}.docx`, await lessonDocx(wsTitle, items, { ...look(), media: await pictures(items), sounds: await sounds(items), code: await lessonCode(items) }));
       setBusy('');
     } catch (e) {
       setExportError('We couldn’t make the Word file. ' + (e as Error).message);
@@ -329,7 +342,7 @@ export function WorksheetDialog({ classId, itemId, letter: startLetter = 'A', le
                     </label>
                   ))}
                 </div>
-                {!learner && <span className="hint">Worksheets come after the lesson, each on its own page.{words && !notes ? ' The words to call or explain print with the teacher’s notes. Tick them below.' : ''} The Word file has the lesson only. Use PDF for the worksheets.</span>}
+                {!learner && <span className="hint">Worksheets come after the lesson, each on its own page.{words && !notes ? ' The words to call or explain print with the teacher’s notes. Tick them below.' : ''} The Word file has no boards or activity cards. Use PDF for those.</span>}
               </div>
             )}
             {!learner && <DensityControl value={density} onChange={setDensity} />}
@@ -381,7 +394,8 @@ export function WorksheetDialog({ classId, itemId, letter: startLetter = 'A', le
                 Teacher’s notes with each exercise in the answer key (numbered separately, after the worksheet)
               </label>
             )}
-            {hasMedia && (
+            {hasMedia && !hasLessonCode(media) && <span className="hint">This lesson is in My Files, so its sounds and videos have no QR code. Add it to a class to print one.</span>}
+            {hasMedia && hasLessonCode(media) && (
               <label className="pop-check">
                 <input type="checkbox" checked={qr} onChange={() => setQr(!qr)} />
                 {learner ? 'One QR code for the lesson’s sounds and videos, so you can play them on a phone' : 'One QR code for the lesson’s sounds and videos, so learners can play them on a phone'}
