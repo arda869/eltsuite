@@ -9679,6 +9679,7 @@ html[data-theme='dark'] .live-chip b { color: #f0a998; }
 @media (max-width: 640px) {
   html:root .suite-topbar:has(.tb-teach) :is(.live-chip, .help-menu, .mode-btn .ui-chevron) { display: none; }
   html:root .suite-topbar:has(.tb-teach) .mode-btn { width: 36px; padding: 0; justify-content: center; }
+  html:root .suite-topbar:has(.tb-teach) .suite-mark .suite-names { display: none; }
 }
 /* A lesson's bar on a phone has room for its name, not the way to it. */
 @media (max-width: 700px) { html:root .suite-topbar.is-file .suite-mark .suite-path { display: none; } }

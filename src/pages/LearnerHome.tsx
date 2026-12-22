@@ -54,7 +54,7 @@ function whenText(at: number) {
 }
 
 export function LearnerHome({ classId, name }: { classId: string; name: string }) {
-  const { signOutNow, user, profile } = useAuth();
+  const { user, profile } = useAuth();
   useClassTerms(classId);
   usePresenceBeat(classId, user?.uid, { name, learnerId: profile?.role === 'learner' ? profile.learnerId : '', itemId: '', taskId: '', avatar: profile?.avatar });
   const [c, setC] = useState<ClassDoc | null | undefined>(undefined);
