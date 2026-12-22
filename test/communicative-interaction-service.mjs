@@ -145,5 +145,31 @@ try{
  assert.deepEqual(room.state.people.map(p=>p.id),['e','d','c','b','a']);assert.equal(room.state.people[room.state.turn].id,'a');
  await assert.rejects(()=>call(turns,auth('a'),{op:'command',roomId:'class',expectedSeq:room.state.seq,command:{type:'turnOrder',ids:['a','b','c','d','e']}}),/teacher/i);
  check('The turn order starts as the class list and the teacher changes it while the game runs; a learner cannot');
+ // The teacher changes the Interaction or the groups after the activity has started by itself.
+ const moved=await make('board',{interaction:'class'},node=>{node.attrs.id='board-moved';});await call(moved,auth('a'),{op:'open'});
+ assert.deepEqual((await rooms(moved)).map(r=>r.id),['class']);
+ await assert.rejects(()=>call(moved,auth('a'),{op:'regroup'}),/teacher|not available|permission/i);
+ assert.deepEqual(await call(moved,teacher,{op:'regroup'}),{regrouped:false,same:true});
+ await moved.ref.update({interaction:'groups',grouping:'tables'});
+ assert.deepEqual(await call(moved,teacher,{op:'regroup'}),{regrouped:true});
+ assert.deepEqual((await rooms(moved)).map(r=>[r.id,r.state.people.map(p=>p.id)]),[['t1',['a','b']],['t2',['c','d']]]);assert.equal((await view(moved,'c')).roomId,'t2');
+ await root.collection('groupSets').doc('tables').update({groups:[{id:'t1',name:'Table 1',members:['la','lc']},{id:'t2',name:'Table 2',members:['lb','ld']}]});
+ assert.deepEqual(await call(moved,teacher,{op:'regroup'}),{regrouped:true});
+ assert.deepEqual((await rooms(moved)).map(r=>[r.id,r.state.people.map(p=>p.id)]),[['t1',['a','c']],['t2',['b','d']]]);
+ // A learner who joins late is not a move: the groups still follow the teacher.
+ await root.collection('groupSets').doc('tables').update({groups:[{id:'t1',name:'Table 1',members:['la','lc','le']},{id:'t2',name:'Table 2',members:['lb','ld']}]});
+ await call(moved,auth('e'),{op:'open'});assert.equal((await view(moved,'e')).roomId,'t1');
+ await moved.ref.update({interaction:'class'});assert.deepEqual(await call(moved,teacher,{op:'regroup'}),{regrouped:true});
+ assert.deepEqual((await rooms(moved)).map(r=>r.id),['class']);
+ check('While nobody has played, the activity regroups by itself when the teacher changes the Interaction or the groups');
+ let played=(await rooms(moved))[0];const first=played.state.people[played.state.turn%played.state.people.length].id;
+ await call(moved,auth(first),{op:'command',roomId:'class',expectedSeq:played.state.seq,command:{type:'roll',die:0}});played=(await rooms(moved))[0];
+ await moved.ref.update({interaction:'groups',grouping:'tables'});
+ assert.deepEqual(await call(moved,teacher,{op:'regroup'}),{regrouped:false,played:true});
+ assert.deepEqual((await rooms(moved)).map(r=>[r.id,r.state.seq]),[['class',played.state.seq]]);assert.deepEqual((await rooms(moved))[0].state.positions,played.state.positions);
+ await call(moved,teacher,{op:'prepare',replace:true});
+ assert.deepEqual((await rooms(moved)).map(r=>r.id),['t1','t2']);assert.ok((await rooms(moved)).every(r=>Object.values(r.state.positions).every(x=>x===0)));
+ assert.deepEqual(await call(moved,teacher,{op:'regroup'}),{regrouped:false,same:true});
+ check('Once someone has played the game is kept; the teacher restarts it with the new groups, which clears the answers so far');
  console.log(`${checks} Interaction and auto-start checks passed against real Firestore transactions.`);
 }finally{await db.recursiveDelete(root);await deleteApp(app);}

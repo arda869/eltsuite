@@ -1,0 +1,84 @@
+/* ELT Suite – communicative activities: the shared parts (src/communicative/players.tsx).
+   .plp a learner's piece · .pl-row the players · .prc-card the card in the middle · .mact the main action ·
+   .as-side the composed side · .ca-fit an activity that fits its frame. Spacing: 4 8 12 16 24 32. */
+
+:root {
+  /* Player colours: eight, told apart from each other, from a class colour and from the squares.
+     Each is dark enough for a white initial (4.5:1 or more). */
+  --pp-1: #2f6fb5; --pp-2: #b93a72; --pp-3: #17786c; --pp-4: #7b53a6;
+  --pp-5: #9a6700; --pp-6: #c2412d; --pp-7: #3d7d2c; --pp-8: #3d5066;
+}
+
+/* ---------- The piece ---------- */
+.plp { --pc: var(--pp-1); --ps: 32px; --pr: 2px; position: relative; display: inline-grid; place-items: center; flex: none; box-sizing: border-box;
+  width: var(--ps); height: var(--ps); min-width: var(--ps); padding: var(--pr); border-radius: 50%; background: var(--pc); line-height: 1; }
+.plp-face { display: grid; place-items: center; width: calc(var(--ps) - 2 * var(--pr)); height: calc(var(--ps) - 2 * var(--pr)); border-radius: 50%; overflow: hidden; background: var(--pc); }
+.plp-face > :is(svg, img, .avatar-fallback) { display: block; width: 100%; height: 100%; object-fit: cover; }
+.plp .plp-initial { color: #fff; font: 700 max(14px, calc(var(--ps) * .44))/1 var(--sans); }
+/* The playing piece: a glossy token that stands on the board. */
+.plp.token {
+  background: linear-gradient(150deg, color-mix(in srgb, var(--pc) 62%, #fff) 0%, var(--pc) 44%, color-mix(in srgb, var(--pc) 70%, #000) 100%);
+  box-shadow: inset 0 1px 1px rgba(255, 255, 255, .7), inset 0 -1.5px 2px rgba(0, 0, 0, .3),
+    0 calc(var(--ps) * .07) 0 color-mix(in srgb, var(--pc) 58%, #000),
+    0 calc(var(--ps) * .2) calc(var(--ps) * .2) calc(var(--ps) * -.05) rgba(24, 18, 12, .45); }
+.plp.token::before { content: ''; position: absolute; left: 15%; top: 5%; width: 32%; height: 13%; border-radius: 50%; background: rgba(255, 255, 255, .78); filter: blur(.6px); transform: rotate(-34deg); pointer-events: none; z-index: 2; }
+.plp.token::after { content: ''; position: absolute; inset: var(--pr); border-radius: 50%; box-shadow: inset 0 2px 3px rgba(0, 0, 0, .3), inset 0 -1px 1px rgba(255, 255, 255, .35); pointer-events: none; }
+.plp.token.now { box-shadow: inset 0 1px 1px rgba(255, 255, 255, .7), inset 0 -1.5px 2px rgba(0, 0, 0, .3),
+    0 calc(var(--ps) * .07) 0 color-mix(in srgb, var(--pc) 58%, #000),
+    0 0 0 3px color-mix(in srgb, var(--pc) 38%, transparent),
+    0 calc(var(--ps) * .24) calc(var(--ps) * .26) calc(var(--ps) * -.05) rgba(24, 18, 12, .5); }
+
+/* ---------- The players, in a row ---------- */
+.pl-row { display: flex; align-items: flex-start; gap: 8px; margin: 0; padding: 0; list-style: none; min-height: 68px; }
+.pl-row > li { display: grid; justify-items: center; flex: none; padding-top: 8px; }
+.pl-row > li .plp { opacity: .92; }
+.pl-row > .pl-now { gap: 4px; padding-top: 0; margin-right: 4px; }
+.pl-row > .pl-now .plp { opacity: 1; outline: 2px solid var(--accent); outline-offset: 2px; margin: 4px; }
+.pl-row > .pl-now > b { max-width: 72px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 700 14px/1.2 var(--sans); color: var(--ink); }
+.pl-more { align-self: flex-start; display: grid; place-items: center; height: 28px; min-width: 28px; margin-top: 8px; padding: 0 !important; border-radius: 14px; background: var(--track); color: var(--muted); font: 700 12px var(--sans); }
+
+/* ---------- The card in the middle ---------- */
+.prc-card { position: relative; display: flex; flex-direction: column; gap: 8px; min-height: 0; height: 100%; box-sizing: border-box; padding: 16px; border-radius: 16px;
+  background: var(--tint); animation: pc-in .42s cubic-bezier(.2, .8, .25, 1); }
+.prc-card.quiet { background: transparent; box-shadow: inset 0 0 0 1.5px var(--hair); }
+.prc-kicker { display: flex; align-items: center; gap: 8px; font: 600 14px/1 var(--sans); color: var(--muted); }
+.prc-num { display: inline-grid; place-items: center; min-width: 24px; height: 24px; padding: 0 4px; box-sizing: border-box; border-radius: 12px; background: var(--accent-text); color: #fff; font: 700 14px/1 var(--sans); letter-spacing: 0; }
+:root[data-theme='dark'] .prc-num { color: #1d1b19; }
+.prc-icon { display: grid; place-items: center; width: 48px; height: 48px; border-radius: 50%; background: var(--paper); color: var(--accent-text); }
+.prc-icon svg { width: 26px; height: 26px; }
+.prc-text { flex: 1; min-height: 0; overflow: hidden; display: flex; flex-direction: column; justify-content: safe center; gap: 8px; font: 500 26px/1.24 var(--serif); color: var(--ink); overflow-wrap: break-word; text-wrap: pretty; }
+.prc-text > :is(p, span) { margin: 0; }
+.prc-text .ca-pic { max-height: 46%; max-width: 100%; object-fit: contain; border-radius: 12px; align-self: flex-start; }
+.prc-text small { font: 500 14px/1.35 var(--sans); color: var(--muted); }
+@keyframes pc-in { from { opacity: 0; transform: translateY(8px) scale(.98); } to { opacity: 1; transform: none; } }
+
+/* ---------- The main action ---------- */
+.mact { display: flex; align-items: center; gap: 16px; min-height: 84px; }
+.mact-label { font: 700 18px/1.2 var(--sans); color: var(--accent-text); }
+.mact-rest { margin: 0; font: 500 14px/1.35 var(--sans); color: var(--muted); }
+.mact-rest b { color: var(--ink); font-weight: 700; }
+
+/* ---------- The composed side ---------- */
+.as-side { display: flex; flex-direction: column; gap: 16px; min-height: 0; box-sizing: border-box; padding: 16px; border-radius: 20px; background: var(--paper); border: 1px solid var(--hair); }
+.as-card { flex: 1; min-height: 0; }
+
+/* ---------- An activity that fits its frame ---------- */
+.ca[data-fit] { margin-block: 0; height: var(--ca-fit); display: flex; flex-direction: column; min-height: 0; }
+.ca[data-fit] > .ca-fit-main { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.ca[data-fit] .ca-stage-main { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+
+@media (prefers-reduced-motion: reduce) { .prc-card { animation: none; } }
+/* A frame whose activity fits it keeps less room under the activity. */
+.ca-fit-frame.frame-body { padding-bottom: 16px; }
+.ca-fit-frame .ca-live-host { margin-bottom: 0; }
+.prc-card .prc-text small { display: block; margin-top: 8px; font: 500 14px/1.4 var(--sans); color: var(--muted); }
+/* A side with little height (a laptop at 1280x720): everything keeps its place and takes less room,
+   so the card still has its words whole. Only where the activity fits its frame: there the side has a height. */
+.ca[data-fit] .as-side { container: as-side / size; }
+@container as-side (max-height: 420px) {
+  .pl-row { min-height: 0; }
+  .prc-card { padding: 12px; gap: 4px; border-radius: 12px; }
+  .prc-icon { width: 32px; height: 32px; } .prc-icon svg { width: 18px; height: 18px; }
+  .mact { min-height: 0; gap: 12px; }
+  .mact .bp-die, .mact .ca-coin { zoom: .72; }
+}

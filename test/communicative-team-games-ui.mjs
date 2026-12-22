@@ -129,7 +129,8 @@ try {
   await shotAt(page[other[first]], '4.12-back-to-the-board-explainer-phone', '.ca-kind-backToBoard');
   await shotAt(t, '4.12-back-to-the-board-teacher', '.ca-kind-backToBoard');
   // Sharing a screen with the class would put it on the guesser's phone too, so only the guesser's own screen can be shared.
-  const shareButton = t.getByRole('button', { name: 'Share screen with class', exact: true }), screenOf = name => t.getByLabel('Learner’s screen').selectOption({ label: name === 'Mia' ? 'Mia Chan' : 'Leo Wong' });
+  // A learner's row in the right-hand pane opens their detail, with the button that shows their screen to the class.
+  const shareButton = t.getByRole('button', { name: 'Show this screen to the class', exact: true }), screenOf = async name => { const row = t.locator('.live-panel .lr-row', { hasText: name }); if (await row.getAttribute('aria-expanded') !== 'true') await row.click(); await shareButton.waitFor(); };
   await screenOf(other[first]);
   assert.ok(await shareButton.isDisabled(), 'an explainer’s screen shows the word, so it can’t be shared');
   await t.getByText('This screen shows the word on the board, so the guesser would see it.', { exact: false }).waitFor();
@@ -195,7 +196,7 @@ try {
   assert.ok(!before.includes(`"${wordsOn('across')[0].word}"`), 'B still has no across word while A is writing');
   await page[A].getByRole('button', { name: 'We’ve finished', exact: true }).click(); await stable(page[A]);
   await t.getByText(`${wordsOn('down').length} of ${wordsOn('down').length} words right`, { exact: false }).first().waitFor();
-  for (const who of [A, B]) { await t.getByLabel('Learner’s screen').selectOption({ label: who === 'Mia' ? 'Mia Chan' : 'Leo Wong' }); assert.ok(await t.getByRole('button', { name: 'Share screen with class', exact: true }).isDisabled(), `${who}’s half can’t be shared with the class yet`); }
+  for (const who of [A, B]) { await screenOf(who); assert.ok(await shareButton.isDisabled(), `${who}’s half can’t be shared with the class yet`); }
   await t.getByText('This screen shows one learner’s half of the crossword. Choose Show both halves first.', { exact: true }).waitFor();
   await shotAt(t, '4.13-paired-crossword-teacher', '.ca-kind-pairedCrossword');
   await t.getByRole('button', { name: 'Show both halves', exact: true }).click(); await stable(t);
@@ -204,7 +205,7 @@ try {
     const seen = await page[who].locator('body').innerText();
     for (const w of full) assert.match(seen, new RegExp(w.word, 'i'), `${who} sees ${w.word} after the reveal`);
   }
-  assert.ok(await t.getByRole('button', { name: 'Share screen with class', exact: true }).isEnabled(), 'after the reveal a screen can be shared');
+  assert.ok(await shareButton.isEnabled(), 'after the reveal a screen can be shared');
   await shotAt(page[B], '4.13-paired-crossword-revealed-phone', '.ca-kind-pairedCrossword');
   pass('4.13 each half stays private until the teacher shows both halves');
 

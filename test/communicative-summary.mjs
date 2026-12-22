@@ -198,12 +198,17 @@ try {
       assert.equal(await mia.locator('.ca-cues .ca-private').count(), 1);
       assert.equal(await leo.locator('.ca-cues .ca-private').count(), 1);
     }
-    // The live controls are the same as before: share a learner's screen, and the run bar (state, Reset, End).
-    await t.getByRole('button', { name: /Share (private )?screen with class/ }).first().waitFor();
-    const run = t.locator('.ca-run').filter({ has: t.locator('.ca-state') }).first();
-    await run.locator('.ca-state.live').waitFor();
-    await run.getByRole('button', { name: 'Reset', exact: true }).waitFor();
-    await run.getByRole('button', { name: 'End', exact: true }).waitFor();
+    // The live controls are in the right-hand pane: a learner's row offers to show their screen, the header
+    // says the activity is live, and Reset and End are in its commands.
+    const pane = t.locator('.live-panel .lr');
+    await pane.locator('.lr-head .lr-dot.live').waitFor();
+    await pane.locator('.lr-row').first().click();
+    await pane.getByRole('button', { name: 'Show this screen to the class', exact: true }).waitFor();
+    await pane.locator('.lr-row').first().click();
+    await pane.getByRole('button', { name: 'Activity commands' }).click();
+    await t.getByRole('menuitem', { name: 'Reset', exact: true }).waitFor();
+    await t.getByRole('menuitem', { name: 'End', exact: true }).waitFor();
+    await t.keyboard.press('Escape');
     // Show the finished state, after the box has opened.
     for (const page of [t, mia]) await page.locator('.gb-is-opening').waitFor({ state: 'detached', timeout: 10000 });
     await shot(t, `4.07-${k.slug}-teaching-running`);

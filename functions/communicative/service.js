@@ -84,9 +84,14 @@ async function pairsOnTheSpot(a, people, now) {
   return { id: a.root.collection('groupSets').doc().id, name, groups, made: true };
 }
 
+// What a run was built from: the way, who is with whom and the task's versions. When the teacher changes one of
+// them the run no longer matches, and it is regrouped (at once if nobody has played yet).
+const basisOf = (way, set, versions) => JSON.stringify([way, set?.id ?? null, (set?.groups ?? []).map(g => [g.id, [...(g.members ?? [])].sort()]), versions ?? null]);
+
 const OWN_WORK_KINDS = ['languageMaze', 'logicGrid', 'formFill'];
 // Starts the run: works out the way from the task, makes the rooms and gives every learner their view.
-async function startRun(db, a, data, now, replace) {
+// With `only: 'basis'` nothing is written: it answers what a run started now would be built from.
+async function startRun(db, a, data, now, replace, only) {
   const [source, task] = await Promise.all([a.taskRef.collection('private').doc('activities').get(), a.taskRef.get()]);
   const node = source.get('nodes')?.[data.activityId];
   if (!node) throw new HttpsError('failed-precondition', 'Save the activity before starting.');
@@ -115,6 +120,7 @@ async function startRun(db, a, data, now, replace) {
     for (const p of people) { const team=set.groups.find(g=>(g.members??[]).includes(p.learnerId)); if (team) p.teamId=team.id; }
   }
   let rooms;
+  if (only === 'basis' && layout === 'groups' && !set) return null;
   if (layout === 'groups') {
     set ??= await pairsOnTheSpot(a, people, now);
     const used = new Set();
@@ -122,6 +128,9 @@ async function startRun(db, a, data, now, replace) {
   } else if (layout === 'solo') rooms = people.map(p => ({ id: `solo-${p.learnerId}`, name: p.name, people: [p] }));
   else rooms = [{ id: 'class', name: 'Whole class', people }];
   const distributed = new Set(rooms.flatMap(r => r.people.map(p => p.id)));
+  const basis = basisOf(config.settings.way, set, task.get('dist'));
+  if (only === 'basis') return basis;
+  const startSeqs = {};
   await db.runTransaction(async tx => {
     const existing = await tx.get(a.run);
     if (existing.exists && !replace) throw new HttpsError('already-exists', 'This activity has already started. Open its current run.');
@@ -132,6 +141,7 @@ async function startRun(db, a, data, now, replace) {
     for (const room of rooms) {
       let state = initialActivity(config, room.people);
       state = transition(config, state, { type: 'start' }, { id: a.uid, teacher: true }, now);
+      startSeqs[room.id] = state.seq;
       const value = { name: room.name, config, state };
       writeRoom(tx, a.run.collection('rooms').doc(room.id), a.run, room.id, value, a.context);
     }
@@ -140,7 +150,7 @@ async function startRun(db, a, data, now, replace) {
       tx.set(a.root.collection('groupSets').doc(set.id), { name: set.name, groups: set.groups, createdAt: FieldValue.serverTimestamp() });
       tx.set(a.taskRef, { grouping: set.id }, { merge: true });
     }
-    tx.set(a.run, { itemId: data.itemId, taskId: data.taskId, activityId: data.activityId, groupSetId: set?.id ?? null, autoPairs: set?.made === true, roomIds: rooms.map(r => r.id), unassigned: people.filter(p => !distributed.has(p.id)), updatedAt: FieldValue.serverTimestamp() });
+    tx.set(a.run, { itemId: data.itemId, taskId: data.taskId, activityId: data.activityId, groupSetId: set?.id ?? null, autoPairs: set?.made === true, basis, startSeqs, roomIds: rooms.map(r => r.id), unassigned: people.filter(p => !distributed.has(p.id)), updatedAt: FieldValue.serverTimestamp() });
   });
 }
 
@@ -181,7 +191,7 @@ async function joinRun(db, a, learnerUid, askedRoomId, now, byLearner = false) {
       const state = transition(config, initialActivity(config, [learner]), { type: 'start' }, { id: a.uid, teacher: true }, now);
       const value = { name: learner.name, config, state };
       tx.set(ref, clone(value)); writeViews(tx, a.run, roomId, value, a.context);
-      tx.update(a.run, { roomIds: [...roomIds, roomId], unassigned: (meta.get('unassigned') ?? []).filter(p => p.id !== learnerUid), updatedAt: FieldValue.serverTimestamp() });
+      tx.update(a.run, { roomIds: [...roomIds, roomId], [`startSeqs.${roomId}`]: state.seq, unassigned: (meta.get('unassigned') ?? []).filter(p => p.id !== learnerUid), updatedAt: FieldValue.serverTimestamp() });
       return;
     }
     if (snapshots.some(s => s.get('state.people')?.some(p => p.id === learnerUid))) throw new HttpsError('failed-precondition', 'This learner already has a group. Reset the activity to change its groups.');
@@ -212,8 +222,16 @@ async function joinRun(db, a, learnerUid, askedRoomId, now, byLearner = false) {
     pairJoin(room.config, room.state, p);
     room.state.seq++; writeRoom(tx, to.ref, a.run, roomId, room, a.context);
     // Pairs made on the spot keep the class's grouping true: the learner is added to the pair they joined.
-    if (joinedPair && teams?.exists) tx.set(teams.ref, { groups: (teams.get('groups') ?? []).map(g => g.id === joinedPair ? { ...g, members: [...new Set([...(g.members ?? []), person.id])] } : g) }, { merge: true });
-    tx.update(a.run, { unassigned: (meta.get('unassigned') ?? []).filter(p => p.id !== learnerUid), updatedAt: FieldValue.serverTimestamp() });
+    const changes = { unassigned: (meta.get('unassigned') ?? []).filter(p => p.id !== learnerUid), updatedAt: FieldValue.serverTimestamp() };
+    // Joining is not a move: a room nobody has played in yet still counts as not played.
+    if (meta.get('startSeqs')?.[roomId] === room.state.seq - 1) changes[`startSeqs.${roomId}`] = room.state.seq;
+    if (joinedPair && teams?.exists) {
+      const groups = (teams.get('groups') ?? []).map(g => g.id === joinedPair ? { ...g, members: [...new Set([...(g.members ?? []), person.id])] } : g);
+      tx.set(teams.ref, { groups }, { merge: true });
+      let was = []; try { was = JSON.parse(meta.get('basis') ?? '[]'); } catch { was = []; }
+      changes.basis = basisOf(was[0] ?? room.config.settings.way, { id: teams.id, groups }, was[3]);
+    }
+    tx.update(a.run, changes);
   });
 }
 
@@ -230,6 +248,20 @@ export async function runCommunicativeActivity(db, auth, data, now = Date.now())
     if (!a.teacher) throw deny();
     await startRun(db, a, data, now, data.replace === true);
     return { started: true };
+  }
+  if (op === 'regroup') {
+    // The teacher changed the Interaction, the groups or the versions. If nobody has made a move the activity is
+    // regrouped by itself; once someone has played the game is kept, and the teacher is offered a restart.
+    if (!a.teacher) throw deny();
+    const meta = await a.run.get();
+    if (!meta.exists) return { regrouped: false };
+    const basis = await startRun(db, a, data, now, true, 'basis');
+    if (basis !== null && basis === meta.get('basis')) return { regrouped: false, same: true };
+    const ids = meta.get('roomIds') ?? [];
+    const rooms = ids.length ? await db.getAll(...ids.map(id => a.run.collection('rooms').doc(id))) : [];
+    if (rooms.some(r => r.exists && r.get('state.seq') !== meta.get('startSeqs')?.[r.id])) return { regrouped: false, played: true };
+    await startRun(db, a, data, now, true);
+    return { regrouped: true };
   }
   if (op === 'open') {
     // In a lesson taught live there is no Start step: the activity starts when the first person opens its task,
@@ -273,7 +305,7 @@ export async function runCommunicativeActivity(db, auth, data, now = Date.now())
         const privateStill=pairShareBlocked(room.config,room.state,selected.id);
         if(privateStill)throw new HttpsError('failed-precondition',privateStill);
         const config=projectPictures(configForLearner(room.config,room.state,selected.id),a.context),state=stateForLearner(room.config,room.state,selected.id);
-        const spotlight={taskId:data.taskId,qid:data.activityId,text:room.name,at:now,activity:{config,state,selfId:room.config.kind==='opinion'&&room.config.settings.showNames===false?'':selected.id,classId:data.classId}};
+        const spotlight={taskId:data.taskId,qid:data.activityId,text:room.name,at:now,roomId:data.roomId,who:typeof data.learnerUid==='string'?selected.id:null,activity:{config,state,selfId:room.config.kind==='opinion'&&room.config.settings.showNames===false?'':selected.id,classId:data.classId}};
         if(new TextEncoder().encode(JSON.stringify(spotlight)).length>850000)throw new HttpsError('resource-exhausted','This screen is too large to share. Use uploaded pictures or shorter cards.');
         tx.set(a.root.collection('live').doc('state'), {spotlight}, {merge:true});
         return { shown: true };

@@ -1266,6 +1266,115 @@ const J = {
     if (state !== 'running') throw Error(`The activity should be running for the whole class; it is ${state}.`);
     return s;
   },
+  'Teach live: a board game fits its frame on every board, with its controls in the right-hand pane': async b => {
+    const s = await session(b);
+    const styles = ['snake', 'spiral', 'ladders', 'track', 'ring', 'circles', 'border'];
+    const demo = await s.p.evaluate(async styles => {
+      const d = JSON.parse(localStorage.mockdemo), store = JSON.parse(localStorage.mockfs);
+      const fsm = await import('/test/mock/firestore.ts');
+      const { addTask } = await import('/src/lib/tasks.ts');
+      const { communicativeFixture } = await import('/test/communicative-fixtures.ts');
+      const prefix = `classes/${d.classId}/items/${d.itemId}/tasks/`;
+      for (const k of Object.keys(store)) if (k.startsWith(prefix)) await fsm.deleteDoc(fsm.doc({}, k));
+      // One learner has chosen a profile picture; the others play with their initial.
+      const mia = Object.entries(store).find(([k, v]) => k.startsWith(`classes/${d.classId}/learners/`) && String(v.displayName).startsWith('Mia'));
+      await fsm.setDoc(fsm.doc({}, `classes/${d.classId}/avatars/fox`), { uid: mia[1].authUid, name: mia[1].displayName, learnerId: mia[0].split('/').pop() });
+      const questions = ['Have you ever missed a train or a bus? What happened?', 'Describe the best meal you’ve had this year.', 'What’s one thing you’ve always wanted to learn?', 'Tell us about a time you got lost.', 'Have you ever met someone famous?', 'What’s the longest journey you’ve ever made?'];
+      d.boards = [];
+      for (const [n, style] of styles.entries()) {
+        const node = communicativeFixture('board'); node.attrs.id = 'fit-' + style; node.attrs.settings = { ...node.attrs.settings, boardStyle: style }; delete node.attrs.settings.mode;
+        const originals = node.content;
+        node.content = Array.from({ length: 24 }, (_, i) => { const item = structuredClone(originals[i % originals.length]); item.attrs.activityItemId = `fit-${style}-${i}`; item.attrs.special = i === 0 ? 'start' : i === 23 ? 'finish' : i === 7 ? 'back' : i === 13 ? 'again' : i === 18 ? 'miss' : null; if (i === 7) item.attrs.move = 2; item.attrs.title = i === 0 ? 'Start' : i === 23 ? 'Finish' : i === 7 ? 'Go back 2' : i === 13 ? 'Roll again' : i === 18 ? 'Miss a turn' : questions[i % questions.length]; return item; });
+        const id = await addTask(d.classId, d.itemId, n, 'task', { title: `Board ${style}`, instructions: 'Roll and move.', content: { type: 'doc', content: [node] } });
+        await fsm.updateDoc(fsm.doc({}, prefix + id), { interaction: 'class' });
+        d.boards.push({ style, taskId: id });
+      }
+      return d;
+    }, styles);
+    const learner = await s.p.context().newPage();
+    await learner.goto(`${BASE}/dev.html?as=Mia`);
+    await learner.waitForFunction(async () => { if (!window.__mockReady) return false; await window.__mockReady; return sessionStorage.getItem('mockuid') !== 'teacher1'; });
+    await s.p.setViewportSize({ width: 1440, height: 900 }); await learner.setViewportSize({ width: 1440, height: 900 });
+    await s.p.goto(`${BASE}/class/${demo.classId}/lesson/${demo.itemId}?as=teacher`);
+    await learner.goto(`${BASE}/learn/${demo.itemId}?as=Mia`);
+    await s.p.locator('.mode-btn').click();
+    await s.p.getByRole('menuitemradio', { name: /Teaching/ }).click();
+    // What must hold on a screen with a board game on it: nothing scrolls, nothing readable is under 14 px,
+    // and none of the strips that used to stand above the board is there.
+    const faults = page => page.evaluate(() => {
+      const out = [], ca = document.querySelector('.ca-kind-board');
+      if (!ca) return ['no board game on the screen'];
+      for (let el = ca.parentElement; el; el = el.parentElement) {
+        const cs = getComputedStyle(el), over = el.scrollHeight - el.clientHeight;
+        if ((/(auto|scroll)/.test(cs.overflowY) || el === document.documentElement) && over > 1) out.push(`${el.className || el.tagName} scrolls by ${over} px`);
+      }
+      for (const old of ['.ca-run', '.ca-turn', '.ca-head', '.ca-rooms', '.ca-share-screen', '.ca-player', '.ca-move-rule', '.ca-move-result', '.bp-pawn']) if (document.querySelector(old)) out.push(`the old ${old} is still drawn`);
+      const words = (document.querySelector('.frame')?.innerText ?? '') + (document.querySelector('.frame-foot')?.innerText ?? '');
+      for (const old of ['Teacher view', 'Share screen with class', 'Learner’s screen', 'View room', 'Roll the die. Move', 'You rolled', '’s turn', 'click a question to show its answer']) if (words.includes(old)) out.push(`“${old}” is still on the screen`);
+      for (const el of ca.querySelectorAll('*')) {
+        if (![...el.childNodes].some(n => n.nodeType === 3 && n.textContent.trim()) || el.closest('.sr-only, [hidden]')) continue;
+        const cs = getComputedStyle(el), r = el.getBoundingClientRect();
+        if (cs.display !== 'none' && cs.visibility !== 'hidden' && r.width > 0 && parseFloat(cs.fontSize) < 14) out.push(`“${el.textContent.trim().slice(0, 20)}” is ${cs.fontSize}`);
+      }
+      const stage = ca.querySelector('.ca-board-stage'), board = ca.querySelector('.bg-board')?.getBoundingClientRect(), side = ca.querySelector('.as-side')?.getBoundingClientRect();
+      if (!side || !board) out.push('the board has no side beside it');
+      else if (innerWidth >= 760 && (Math.abs(side.height - board.height) > 2 || side.left < board.right)) out.push('the side is not beside the board at the board’s height');
+      if (stage?.dataset.words === 'full') for (const t of stage.querySelectorAll('[data-sq] .ca-sq-text:not(.sf-text)')) if (t.scrollHeight > t.clientHeight + 1 || t.scrollWidth > t.clientWidth + 1) out.push(`square text is cut off: ${t.textContent.slice(0, 20)}`);
+      const pieces = [...ca.querySelectorAll('.bp-pawns .plp')];
+      if (!pieces.length) out.push('no pieces on the board');
+      for (const piece of pieces) { const r = piece.getBoundingClientRect(); if (Math.abs(r.width - r.height) > 1 || r.width < 28) out.push('a piece is not a circle of 28 px or more'); }
+      // A piece has a place of its own: it never lies on a square's number or words.
+      const read = [];
+      for (const el of stage?.querySelectorAll('[data-sq] :is(.ca-sq-n, .ca-sq-text, .sf-word)') ?? []) {
+        const cs = getComputedStyle(el);
+        if (cs.display === 'none' || cs.visibility === 'hidden' || el.closest('.sr-only')) continue;
+        for (const n of el.childNodes) if (n.nodeType === 3 && n.textContent.trim()) { const range = document.createRange(); range.selectNodeContents(n); for (const r of range.getClientRects()) if (r.width > 0) read.push({ r, text: n.textContent.trim().slice(0, 16) }); }
+      }
+      for (const piece of pieces) {
+        const p = piece.getBoundingClientRect(), cx = p.left + p.width / 2, cy = p.top + p.height / 2, rad = p.width / 2 - 1;
+        for (const { r, text } of read) { const dx = Math.max(r.left - cx, 0, cx - r.right), dy = Math.max(r.top + 2 - cy, 0, cy - (r.bottom - 2)); if (Math.hypot(dx, dy) < rad) { out.push(`a piece lies on “${text}”`); break; } }
+      }
+      if ((ca.querySelector('.prc-card .prc-kicker')?.textContent ?? '').includes('Square') && !ca.querySelector('.prc-card .prc-num .sr-only')) out.push('the question card still says “Square”');
+      return out;
+    });
+    for (const { style, taskId } of demo.boards) {
+      for (const page of [s.p, learner]) await page.locator('button:visible', { hasText: `Board ${style}` }).first().click();
+      await see(s.p, '.ca-live-host .ca-kind-board .bg-board [data-sq]', `the ${style} board in Teach live`, 30000);
+      await see(learner, '.ca-kind-board .bg-board [data-sq]', `the ${style} board on the learner’s screen`, 30000);
+      // The controls are in the right-hand pane: the header with its commands, and the players as a list.
+      const pane = s.p.locator('.live-panel .lr');
+      await see(s.p, '.live-panel .lr .lr-head', 'the activity’s header in the right-hand pane');
+      if (await pane.locator('.lr-row').count() < 2) throw Error(`${style}: the pane should list the players.`);
+      if (style === 'snake') {
+        await pane.getByRole('button', { name: 'Activity commands' }).click();
+        for (const name of ['Reset', 'End']) await s.p.getByRole('menuitem', { name, exact: true }).waitFor();
+        await s.p.keyboard.press('Escape');
+        await pane.locator('.lr-row').first().click();
+        await pane.getByRole('button', { name: 'Show this screen to the class', exact: true }).waitFor();
+        await pane.locator('.lr-row').first().click();
+        // The die is the button. The piece moves, its square is marked and the card shows the square's words.
+        const at = () => s.p.evaluate(d => Object.values(JSON.parse(localStorage.mockfs)[`classes/${d.classId}/activities/${d.taskId}_fit-snake/rooms/class`].state.positions).reduce((a, n) => a + n, 0), { classId: demo.classId, taskId });
+        const before = await at();
+        await s.p.locator('.ca-kind-board .as-side .bp-die').click();
+        await s.p.waitForFunction(() => !!document.querySelector('.ca-kind-board .ca-sq.landed'), null, { timeout: 15000 });
+        if (await at() <= before) throw Error('Rolling the die did not move a piece.');
+        await learner.waitForFunction(() => !!document.querySelector('.ca-kind-board .ca-sq.landed') && (document.querySelector('.ca-kind-board .prc-card .prc-text')?.textContent ?? '').trim().length > 0, null, { timeout: 15000 });
+        // Mia chose a picture: it is her piece on the board, in the players row and in the teacher's list.
+        for (const [page, where] of [[learner, '.bp-pawns'], [learner, '.pl-row'], [s.p, '.live-panel .lr-list']]) if (!await page.locator(`${where} .plp svg, ${where} .plp img`).count()) throw Error(`Mia’s profile picture is missing in ${where}.`);
+      }
+      for (const [w, h] of [[1440, 900], [1280, 720]]) {
+        for (const [who, page] of [['teacher', s.p], ['learner', learner]]) {
+          await page.setViewportSize({ width: w, height: h });
+          await page.waitForTimeout(700);
+          const found = await faults(page);
+          if (found.length) throw Error(`${style}, ${who}, ${w}x${h}: ${found.slice(0, 4).join('; ')}`);
+        }
+      }
+      await s.p.setViewportSize({ width: 1440, height: 900 }); await learner.setViewportSize({ width: 1440, height: 900 });
+    }
+    await learner.close();
+    return s;
+  },
   // Owner, December: cue cards and spot the difference always have an A and a B; the timer is a tool of its
   // own; case conference is no longer offered but an older one still works.
   'Cue cards and spot the difference start with A and B, and each partner gets a different one': async b => {

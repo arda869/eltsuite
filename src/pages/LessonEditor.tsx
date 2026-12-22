@@ -827,7 +827,12 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
   const [notesDoc, setNotesDoc] = useState<JSONContent | null>(null);
   const [notesFor, setNotesFor] = useState('');
   const [notesEditing, setNotesEditing] = useState(false);
-  const notesPane = usePresenterNotes();
+  const ordinaryNotes = usePresenterNotes();
+  // While a communicative activity runs in Teach live its notes start folded, so the activity has the height.
+  // The teacher can open them; their choice for ordinary tasks is kept apart.
+  const activityNotes = usePresenterNotes('ll.notesPane.activity', 150, false);
+  const runsActivity = useMemo(() => teachingHere && JSON.stringify(draft?.content ?? '').includes('"communicativeActivity"'), [teachingHere, draft?.content]);
+  const notesPane = runsActivity ? activityNotes : ordinaryNotes;
   const notesTimer = useRef<number>();
   // A note typed just before moving to another task (or leaving) is saved then, not dropped.
   const notesPending = useRef<(() => void) | null>(null);
@@ -2151,7 +2156,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
                       </YoungScore>
                     ) : !previewChecked ? <YoungProgress done={qs.filter((q) => isAnswered(previewResponses[q.id])).length} total={qs.length} /> : null;
                   })()}
-                  <span className="hint">{preview ? <><span className="foot-long">Preview · answers here aren’t saved</span><span className="foot-short">Answers aren’t saved</span></> : 'Teaching · click a question to show its answer to the class'}</span>
+                  <span className="hint">{preview ? <><span className="foot-long">Preview · answers here aren’t saved</span><span className="foot-short">Answers aren’t saved</span></> : runsActivity ? '' : 'Teaching · click a question to show its answer to the class'}</span>
                   <span className="foot-acts">
                     {!preview && qCount > 0 && (
                       <span className="reveal-ctl foot-reveal" aria-label="Answers">

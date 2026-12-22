@@ -1,32 +1,107 @@
-import { useState } from 'react';
-import { Avatar } from '../components/avatars';
-import { useClassAvatars } from '../lib/avatars';
-import { hasActivityKey, type ActivityConfig } from './model';
-import type { ActivityState } from './state';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { ACTIVITY_LABELS, hasActivityKey, type ActivityConfig } from './model';
+import { currentPerson, type ActivityState } from './state';
 import { activityResult, type ActivityResult } from './results';
-import '../components/joinProjector.css';
+import { PlayerPiece, firstName, playerColours } from './players';
+import './livePane.css';
 
-// Learner progress for a running activity. It shows only in the live teaching pane, and it is built
-// from the same pieces as the pane's live answers: the three status tiles, the list, one response.
-const labels = { finished: 'Finished', playing: 'Playing', notStarted: 'Not started' };
-const tone = { finished: 's-answered', playing: 's-working', notStarted: 's-waiting' };
-export function ProgressPanel({ config: c, state: s, selected, onSelect }: { config: ActivityConfig; state: ActivityState; selected: string; onSelect: (id: string) => void }) {
-  const [filter, setFilter] = useState<'all' | ActivityResult['status']>('all');
-  const avatars = useClassAvatars();
-  const people = s.people.map(p => ({ ...p, result: activityResult(c, s, p.id) }));
-  const inspected = people.find(p => p.id === selected) ?? people[0];
+// The teacher's side of a running activity, in the live teaching pane: the activity's name and its
+// commands, one line of progress, and the learners as a list that reads like a race. Pressing a
+// learner opens what they have done under their row. The task frame keeps only the activity.
+
+export type PaneCommand = { label: string; onClick: () => void; disabled?: boolean; note?: string };
+export type PaneGroup = { id: string; name: string; people: { id: string; name: string; learnerId?: string }[]; progress: number; done: boolean };
+export type PaneExtras = {
+  /** The one next step for this activity, when it has one (“Compare versions”, “Play again”). */
+  next?: PaneCommand;
+  /** Everything else, by section, in the ••• menu. */
+  menu?: { title?: string; items: PaneCommand[] }[];
+  /** Something the teacher should see first: an error, a screen being shown, groups that changed. */
+  notices?: ReactNode;
+  groups?: PaneGroup[]; groupId?: string; onGroup?: (id: string) => void;
+  /** What goes under an open learner's answers: “Show this screen to the class”. */
+  detail?: (personId: string) => ReactNode;
+  /** After the list: learners without a place, what the groups decided. */
+  after?: ReactNode;
+};
+
+const DOTS = <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.8" fill="currentColor" /><circle cx="12" cy="12" r="1.8" fill="currentColor" /><circle cx="19" cy="12" r="1.8" fill="currentColor" /></svg>;
+const DIE = <svg className="lr-now" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="4" /><path d="M9 9h.01M15 15h.01M12 12h.01" strokeWidth="3" /></svg>;
+const PLAY = <svg className="lr-now" width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5z" fill="currentColor" /></svg>;
+const TURN_KINDS = ['board', 'memory', 'taboo', 'snap', 'counters'];
+const stateWord = (s: ActivityState) => (s.phase === 'ready' ? 'Ready' : s.phase === 'running' ? 'Running' : s.phase === 'revealed' ? 'Comparing' : 'Ended');
+
+/** The ••• menu of a running activity: Reset, End and the commands for groups. */
+function PaneMenu({ sections }: { sections: NonNullable<PaneExtras['menu']> }) {
+  const [open, setOpen] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const view = box.current?.ownerDocument.defaultView ?? window;
+    const away = (e: Event) => { if (!box.current?.contains(e.target as Node)) setOpen(false); };
+    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') { setOpen(false); box.current?.querySelector<HTMLElement>('.lr-more')?.focus(); } };
+    view.addEventListener('pointerdown', away); view.addEventListener('keydown', key);
+    return () => { view.removeEventListener('pointerdown', away); view.removeEventListener('keydown', key); };
+  }, [open]);
+  const shown = sections.filter(x => x.items.length);
+  if (!shown.length) return null;
+  return <div className="lr-menu-box" ref={box}>
+    <button type="button" className="lr-more" aria-haspopup="menu" aria-expanded={open} aria-label="Activity commands" title="Activity commands" onClick={() => setOpen(v => !v)}>{DOTS}</button>
+    {open && <div className="lr-menu" role="menu" aria-label="Activity commands">{shown.map((section, n) => <div key={n} role="group" aria-label={section.title}>
+      {section.title && <span className="lr-menu-title">{section.title}</span>}
+      {section.items.map(item => <button key={item.label} type="button" role="menuitem" disabled={item.disabled} onClick={() => { setOpen(false); item.onClick(); }}>{item.label}{item.note && <small>{item.note}</small>}</button>)}
+    </div>)}</div>}
+  </div>;
+}
+
+export function ProgressPanel({ config: c, state: s, selected, onSelect, extras = {} }: { config: ActivityConfig; state: ActivityState; selected: string; onSelect: (id: string) => void; extras?: PaneExtras }) {
+  const [open, setOpen] = useState('');
+  const colours = playerColours(s.people);
+  const turn = TURN_KINDS.includes(c.kind) && s.phase === 'running' ? currentPerson(s)?.id : undefined;
+  const people = s.people.map((p, n) => ({ ...p, n, result: activityResult(c, s, p.id) }));
+  const share = (r: ActivityResult) => Math.max(0, Math.min(1, r.total ? r.done / r.total : 0));
+  // A race: whoever is furthest is first. People level with each other keep the order they play in.
+  const ranked = [...people].sort((a, b) => share(b.result) - share(a.result) || a.n - b.n);
   const count = (k: ActivityResult['status']) => people.filter(p => p.result.status === k).length;
-  const shown = people.filter(p => filter === 'all' || p.result.status === filter);
-  return <section className="ca-progress ca-live-progress" aria-label="Learner progress">
-    <div className="lp-status" role="group" aria-label="Show learners">
-      {(['finished', 'playing', 'notStarted'] as const).map(k => <button key={k} type="button" className={'lp-stat ' + tone[k] + (filter === k ? ' on' : '')} aria-pressed={filter === k} onClick={() => setFilter(filter === k ? 'all' : k)}><b>{count(k)}</b><span><i aria-hidden="true" />{labels[k]}</span></button>)}
-    </div>
-    <span className="hint lp-status-note">{count('finished')} of {people.length} finished{filter !== 'all' && <> · <button type="button" className="btn link small" onClick={() => setFilter('all')}>Show everyone</button></>}</span>
-    {people.length === 0 ? <p className="hint lp-none">No learners yet. They appear here as they join the activity.</p> :
-    <div className="ca-progress-people">{shown.map(p => <button type="button" key={p.id} className={'st-' + p.result.status + (p.id === inspected?.id ? ' selected' : '')} aria-pressed={p.id === inspected?.id} onClick={() => onSelect(p.id)}><Avatar k={avatars.byLearner[p.learnerId ?? p.id]} name={p.name} size={20} /><b>{p.name}</b><small>{p.result.done}/{p.result.total}</small><span className={`ca-progress-result ${p.result.correct === true ? 'correct' : p.result.correct === false ? 'wrong' : ''}`}>{p.result.correct === true ? '✓' : p.result.correct === false ? 'Review' : p.result.status === 'finished' ? 'Saved' : ''}</span></button>)}</div>}
-    {inspected && <section className="lp-response ca-progress-response" aria-label={`${inspected.name}’s response`}>
-      <header><Avatar k={avatars.byLearner[inspected.learnerId ?? inspected.id]} name={inspected.name} size={28} /><span><b>{inspected.name}</b><small>{labels[inspected.result.status]}{hasActivityKey(c) ? '' : ' · no right or wrong answer'}</small></span></header>
-      {inspected.result.details.length ? <dl>{inspected.result.details.map((d, n) => <div key={n} className={d.correct === true ? 'correct' : d.correct === false ? 'wrong' : ''}><dt>{d.label}</dt><dd>{d.value}{d.correct !== undefined && <span className="sr-only">{d.correct ? ' Correct' : ' Check this answer'}</span>}</dd></div>)}</dl> : <p className="hint">No response yet. It appears here as soon as they play.</p>}
-    </section>}
+  const finished = count('finished'), waiting = count('notStarted'), playing = people.length - finished - waiting;
+  const parts = [playing || (!finished && !waiting) ? `${playing} playing` : '', finished ? `${finished} finished` : '', waiting && (playing || finished) ? `${waiting} not started` : waiting ? `${waiting} not started yet` : ''].filter(Boolean);
+  const overall = people.length ? people.reduce((sum, p) => sum + share(p.result), 0) / people.length : 0;
+  const value = (r: ActivityResult) => (c.kind === 'board' ? String(r.done + 1) : r.total > 1 ? `${r.done}/${r.total}` : r.status === 'finished' ? 'Done' : '');
+  const press = (id: string) => { onSelect(id); setOpen(open === id ? '' : id); };
+  return <section className="lr ca-live-progress" aria-label="Learner progress">
+    <header className="lr-head">
+      <i className={`lr-dot ${s.phase === 'running' ? 'live' : ''}`} aria-hidden="true" />
+      <h3>{ACTIVITY_LABELS[c.kind]}<span className="sr-only">: {stateWord(s)}</span></h3>
+      {s.phase !== 'running' && <span className="lr-state">{stateWord(s)}</span>}
+      {extras.menu && <PaneMenu sections={extras.menu} />}
+    </header>
+    {extras.notices}
+    {extras.next && <button type="button" className="btn primary lr-next" disabled={extras.next.disabled} onClick={extras.next.onClick}>{extras.next.label}</button>}
+    <div className="lr-line"><span>{parts.join(' · ')}</span><span className="lr-meter" role="progressbar" aria-label="The group’s progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(overall * 100)}><i style={{ width: `${overall * 100}%` }} /></span></div>
+    {extras.groups && extras.groups.length > 1 && <ul className="lr-groups" aria-label="Groups">{extras.groups.map(g => <li key={g.id}>
+      <button type="button" className={g.id === extras.groupId ? 'on' : ''} aria-pressed={g.id === extras.groupId} onClick={() => extras.onGroup?.(g.id)} title={`Show ${g.name}’s game`}>
+        <b>{g.name}</b><span className="lr-faces">{g.people.slice(0, 4).map(p => <PlayerPiece key={p.id} player={p} colour={playerColours(g.people)[p.id]} size={20} />)}{g.people.length > 4 && <small>+{g.people.length - 4}</small>}</span>
+        <span className="lr-bar" aria-hidden="true"><i style={{ width: `${g.progress}%` }} /></span>{g.done && <span className="sr-only">Finished</span>}
+      </button></li>)}</ul>}
+    {people.length === 0 ? <p className="hint lr-none">No learners yet. They appear here as they join the activity.</p> :
+    <ol className="lr-list" aria-label="Learners">{ranked.map(p => {
+      const isOpen = open === p.id, now = p.id === turn;
+      return <li key={p.id} className={`${now ? 'now' : ''} ${isOpen ? 'open' : ''} st-${p.result.status}`}>
+        <button type="button" className={'lr-row' + (p.id === selected ? ' selected' : '')} aria-expanded={isOpen} onClick={() => press(p.id)} title={p.name}>
+          <PlayerPiece player={p} colour={colours[p.id]} size={28} />
+          <b>{firstName(p.name)}</b>
+          {now && <span className="lr-now-mark" title="Playing now">{c.kind === 'board' ? DIE : PLAY}<span className="sr-only">Playing now</span></span>}
+          {p.result.correct !== null && <span className={`lr-mark ${p.result.correct ? 'correct' : 'wrong'}`}>{p.result.correct ? '✓' : 'Review'}</span>}
+          <span className="lr-value">{c.kind === 'board' && <span className="sr-only">Square </span>}{value(p.result)}</span>
+          <span className="lr-bar" aria-hidden="true"><i style={{ width: `${share(p.result) * 100}%`, background: `var(--pp-${(colours[p.id] ?? 0) + 1})` }} /></span>
+        </button>
+        {isOpen && <div className="lr-detail" role="region" aria-label={`${p.name}’s response`}>
+          <small className="lr-detail-state">{p.result.status === 'finished' ? 'Finished' : p.result.status === 'playing' ? 'Playing' : 'Not started'}{hasActivityKey(c) ? '' : ' · no right or wrong answer'}</small>
+          {p.result.details.length ? <dl>{p.result.details.map((d, n) => <div key={n} className={d.correct === true ? 'correct' : d.correct === false ? 'wrong' : ''}><dt>{d.label}</dt><dd>{d.value}{d.correct !== undefined && <span className="sr-only">{d.correct ? ' Correct' : ' Check this answer'}</span>}</dd></div>)}</dl> : <p className="hint">No response yet. It appears here as soon as they play.</p>}
+          {extras.detail?.(p.id)}
+        </div>}
+      </li>;
+    })}</ol>}
+    {extras.after}
   </section>;
 }

@@ -5,16 +5,17 @@ import { Chevron } from './Chevron';
 // to make it taller, or fold it away. Only the teacher sees it.
 const KEY = 'll.notesPane';
 type Pane = { open: boolean; h: number };
-const read = (key = KEY, defaultHeight = 150): Pane => {
+const read = (key = KEY, defaultHeight = 150, open = true): Pane => {
   try {
-    return { open: true, h: defaultHeight, ...JSON.parse(localStorage.getItem(key) ?? '{}') };
+    return { open, h: defaultHeight, ...JSON.parse(localStorage.getItem(key) ?? '{}') };
   } catch {
-    return { open: true, h: defaultHeight };
+    return { open, h: defaultHeight };
   }
 };
 
-export function usePresenterNotes(key = KEY, defaultHeight = 150) {
-  const [pane, setPane] = useState<Pane>(() => read(key, defaultHeight));
+/** `startOpen` is how the pane is before the teacher has chosen: open, or folded to its one-line bar. */
+export function usePresenterNotes(key = KEY, defaultHeight = 150, startOpen = true) {
+  const [pane, setPane] = useState<Pane>(() => read(key, defaultHeight, startOpen));
   useEffect(() => {
     try {
       localStorage.setItem(key, JSON.stringify(pane));
