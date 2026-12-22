@@ -2586,7 +2586,9 @@ const J = {
     await s.p.getByRole('textbox',{name:'Task title',exact:true}).waitFor();
     mkdirSync('outputs/friday',{recursive:true});
     // A task with something to check, so it has task settings (a task with none has no pane and no handle).
-    const withSettings=async()=>{await s.p.getByRole('button',{name:/Your experiences/}).click();await s.p.waitForFunction(()=>document.querySelector('[aria-label="Task title"]')?.value==='Your experiences');};
+    const withSettings=async()=>{await s.p.getByRole('button',{name:/Your experiences/}).click();await s.p.waitForFunction(()=>document.querySelector('[aria-label="Task title"]')?.value==='Your experiences');
+      // A task slides 4 px into place as it opens: measure when it has landed.
+      await s.p.evaluate(()=>Promise.allSettled(document.getAnimations().filter(a=>a.effect?.getTiming().iterations!==Infinity).map(a=>a.finished)));};
     for(const theme of ['light','dark'])for(const width of [1280,1100,900,785,390]){
       if(width===1280){await s.p.setViewportSize({width,height:900});await s.p.reload();await s.p.getByRole('textbox',{name:'Task title',exact:true}).waitFor();await withSettings();}
       await s.p.setViewportSize({width,height:900});
