@@ -71,7 +71,7 @@ jobs:
       - name: Assessment, roster, invitation and call security boundaries
         run: npx --yes firebase-tools@14 emulators:exec --only firestore --project demo-phase2-security 'node test/security-phase2-firestore.mjs && node test/deck-access.mjs'
       - name: Class recording script privacy, QR access and migration
-        run: npx --yes firebase-tools@14 emulators:exec --only firestore --project demo-ordinary-media-script-privacy 'node test/media-script-access.mjs'
+        run: npx --yes firebase-tools@14 emulators:exec --only firestore --project demo-ordinary-media-script-privacy 'node test/media-script-access.mjs && node test/lesson-code-access.mjs'
       - name: Learner discussion timeline and access
         run: npx --yes firebase-tools@14 emulators:exec --only firestore --project demo-learning-timeline 'node functions/test/learner-discussion-timeline.mjs'
       - name: Communicative activity contracts and server boundaries
