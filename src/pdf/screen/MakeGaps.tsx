@@ -121,7 +121,7 @@ export function GapLayer({ gaps, pages, show, focus }: { gaps: Gaps; pages: Page
           const d = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
           if (!d) return;
           e.preventDefault();
-          const all = [...e.currentTarget.querySelectorAll<HTMLElement>('.gap-w, .gap-chip')], n = all[all.indexOf(document.activeElement as HTMLElement) + d];
+          const all = [...e.currentTarget.querySelectorAll<HTMLElement>('.gap-w, .pds-gap-chip')], n = all[all.indexOf(document.activeElement as HTMLElement) + d];
           n?.focus();
         };
         return (
@@ -137,7 +137,7 @@ export function GapLayer({ gaps, pages, show, focus }: { gaps: Gaps; pages: Page
               const b = e.blocks.find((x) => x.id === g.block)!, wide = g.view.w * size.w, fs = Math.min(b.size, wide / Math.max(1, g.answer.length * 0.56));
               return (
                 <span key={g.id} data-gap={g.id} className={'gap-at' + (gaps.chosen === g.id ? ' on' : '')} style={{ left: `${g.view.x * 100}%`, top: `${g.view.y * 100}%`, width: `${g.view.w * 100}%`, height: `${g.view.h * 100}%`, ...(g.view.turn ? { transform: `rotate(${g.view.turn}deg)`, transformOrigin: '0 0' } : {}) }}>
-                  <button type="button" className="gap-chip" tabIndex={-1} aria-label={`Gap ${i + 1}: ${g.answer}`} aria-expanded={gaps.chosen === g.id} style={{ fontSize: `${(fs / size.w) * 100}cqw` }} onClick={() => gaps.setChosen(gaps.chosen === g.id ? null : g.id)}>{show || gaps.chosen === g.id ? g.answer : ''}</button>
+                  <button type="button" className="pds-gap-chip" tabIndex={-1} aria-label={`Gap ${i + 1}: ${g.answer}`} aria-expanded={gaps.chosen === g.id} style={{ fontSize: `${(fs / size.w) * 100}cqw` }} onClick={() => gaps.setChosen(gaps.chosen === g.id ? null : g.id)}>{show || gaps.chosen === g.id ? g.answer : ''}</button>
                   {gaps.chosen === g.id && <GapPop n={i + 1} g={g} right={g.view.x + g.view.w > 0.55} close={() => (gaps.setChosen(null), focus())} save={(m) => gaps.patch(p.page, g, m)} remove={() => gaps.remove(p.page, g)} />}
                 </span>
               );
@@ -156,10 +156,10 @@ function GapPop({ n, g, right, close, save, remove }: { n: number; g: GapBox; ri
   useEffect(() => { box.current?.focus({ preventScroll: true }); const r = ref.current?.getBoundingClientRect(), s = ref.current?.closest('.pdff-page')?.getBoundingClientRect(); if (r && s) { setLow(r.bottom > s.bottom - 8 && r.top - r.height - 48 > s.top); setShift(r.right > s.right - 8 ? s.right - 8 - r.right : r.left < s.left + 8 ? s.left + 8 - r.left : 0); } }, []);
   const keep = () => { const list = [...new Set(also.split(/[,/]/).map((x) => x.trim()).filter((x) => x && x !== g.answer))]; if (list.join() !== (g.also ?? []).join()) save({ also: list }); };
   return (
-    <span ref={ref} className={'gap-pop' + (right ? ' right' : '') + (low ? ' low' : '')} style={{ marginLeft: shift }} role="dialog" aria-label={`Gap ${n}`} onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); close(); } }}>
-      <span className="gap-pop-h"><Ic n="gap" /><b>Gap {n}</b><button type="button" className="pds-ib" aria-label="Remove the gap" data-tip="Remove the gap" onClick={remove}><Ic n="bin" size={17} /></button><button type="button" className="pds-ib" aria-label="Close" onClick={() => { keep(); close(); }}><Ic n="close" size={16} /></button></span>
-      <span className="gap-pop-r"><span>Answer</span><b className="gap-ans">{g.answer}</b></span>
-      <label className="gap-pop-r"><span>Also right</span><input ref={box} value={also} placeholder="Add another answer" onChange={(e) => setAlso(e.target.value)} onBlur={keep} onKeyDown={(e) => { if (e.key === 'Enter') { keep(); close(); } }} /></label>
+    <span ref={ref} className={'pds-gap-pop' + (right ? ' right' : '') + (low ? ' low' : '')} style={{ marginLeft: shift }} role="dialog" aria-label={`Gap ${n}`} onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); close(); } }}>
+      <span className="pds-gap-pop-h"><Ic n="gap" /><b>Gap {n}</b><button type="button" className="pds-ib" aria-label="Remove the gap" data-tip="Remove the gap" onClick={remove}><Ic n="bin" size={17} /></button><button type="button" className="pds-ib" aria-label="Close" onClick={() => { keep(); close(); }}><Ic n="close" size={16} /></button></span>
+      <span className="pds-gap-pop-r"><span>Answer</span><b className="gap-ans">{g.answer}</b></span>
+      <label className="pds-gap-pop-r"><span>Also right</span><input ref={box} value={also} placeholder="Add another answer" onChange={(e) => setAlso(e.target.value)} onBlur={keep} onKeyDown={(e) => { if (e.key === 'Enter') { keep(); close(); } }} /></label>
       <Switch label="Show the first letter" on={!!g.first} set={(first) => save({ first })} />
     </span>
   );
