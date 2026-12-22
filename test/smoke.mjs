@@ -7964,7 +7964,9 @@ const J = {
     await pv.waitFor({ state: 'hidden' });
     // Only Worksheet 1.
     for (const name of ['The lesson’s pages', /^Worksheet 2/, /^Worksheet 3/]) await ws.locator('.ws-what label').filter({ hasText: name }).locator('input').uncheck();
-    await ws.getByText(/^Teacher’s notes/).click();
+    // The answer key and the notes have ticks of their own.
+    await ws.getByLabel('Answer key on a separate page', { exact: true }).uncheck();
+    await ws.getByLabel(/^Teacher’s notes/).uncheck();
     const one = await print();
     const only = await one.locator('.page').evaluateAll((all) => all.map((x) => x.innerText.replace(/\s+/g, ' ')));
     if (only.length !== 1 || !/^Worksheet 1 Task 2 · One for each group Weekend talk/.test(only[0])) throw Error('Ticking only Worksheet 1 prints something else: ' + only.map((x) => x.slice(0, 80)).join(' | '));

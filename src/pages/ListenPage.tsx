@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { getFunctions, httpsCallable } from 'firebase/functions';
+import { strongAccent } from '../lib/lessonStyle';
 import { app } from '../lib/firebase';
 import { useManifest } from '../lib/archive';
 import { Wordmark } from '../components/Wordmark';
@@ -33,7 +34,7 @@ export function ListenPage() {
   }, [lesson]);
   const c = lesson?.accent ?? '';
   return (
-    <div className="play-page" style={c.length === 6 ? ({ ['--accent' as string]: '#' + c, ['--accent-text' as string]: `color-mix(in srgb, #${c} 80%, var(--ink))` } as React.CSSProperties) : undefined}>
+    <div className="play-page" style={c.length === 6 ? ({ ['--accent' as string]: '#' + c, ['--accent-text' as string]: `color-mix(in srgb, ${strongAccent(c)} 75%, var(--ink))` } as React.CSSProperties) : undefined}>
       <header className="play-top">
         <Wordmark />
       </header>
