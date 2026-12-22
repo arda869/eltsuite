@@ -3612,14 +3612,20 @@ const J = {
     await s.p.goto(BASE + '/');
     await openAssistant(s.p);
     const panel = s.p.getByRole('dialog', { name: 'ELT Suite assistant' });
+    // A question the library answers word for word is answered at once: recording a lesson has its own answer now.
     await panel.getByRole('button', { name: 'How do I record a lesson?', exact: true }).click();
+    await panel.getByRole('heading', { name: 'Record an online lesson' }).waitFor();
+    if (!await panel.getByText(/It’s off until ELT Suite and your organisation’s admins turn it on/).isVisible()) throw Error('Help should say that recording a lesson is off until it is turned on.');
+    await panel.getByRole('button', { name: 'Clear chat' }).click();
+    await panel.getByLabel('Ask how to use ELT Suite', { exact: true }).fill('I want to record some listening');
+    await panel.getByRole('button', { name: 'Send help question' }).click();
     await panel.locator('.help-thinking .ai-mark.is-working').waitFor();
     await panel.getByRole('heading', { name: 'Make a listening recording' }).waitFor();
     await panel.getByRole('heading', { name: 'Turn a script into AI speech' }).waitFor();
     await panel.locator('.help-suggestion summary').click();
     await panel.getByText(/choose Draft with AI/).waitFor();
     if (await s.p.locator('.help-launch, .discovery-launch').count()) throw Error('Floating launchers still cover page content.');
-    if (!await panel.getByText(/video-lesson recording.*not confirmed/).isVisible()) throw Error('Recording limitation was lost.');
+    if (!await panel.getByText(/To record a lesson you teach online/).isVisible()) throw Error('The way to recording a lesson was lost.');
     await panel.getByRole('button', { name: 'Yes, this helped' }).click();
     await panel.getByText('Feedback saved', { exact: true }).waitFor();
     await panel.getByLabel('Ask how to use ELT Suite', { exact: true }).fill('FAIL_TEST');
@@ -7211,7 +7217,9 @@ const J = {
     await card.getByRole('button', { name: 'Start teaching' }).click();
     await s.p.waitForURL(`**/class/${demo.classId}/lesson/${demo.itemId}?teach=1`);
     if (!(await s.p.evaluate(async () => !!(await import('/src/lib/calls.ts')).openCallNow()))) throw Error('An online lesson should open its video.');
-    // Face to face: teaching, no video.
+    // Face to face: teaching, no video. The online lesson is over first: while it is on, going live in
+    // this lesson opens its video, as it should.
+    const onNow = await s.p.evaluate(async () => { const { doc, getDoc, deleteDoc } = await import('/test/mock/firestore.ts'); const d = doc({}, 'sessions', 'on-now'); const was = (await getDoc(d)).data(); await deleteDoc(d); return was; });
     await s.p.goto(`${BASE}/timetable`);
     await s.p.locator('.ttb-room').first().waitFor();
     await s.p.keyboard.press('a');
@@ -7222,6 +7230,7 @@ const J = {
     await s.p.waitForURL(`**/class/${demo.classId}/lesson/${demo.itemId}?teach=1`);
     await s.p.waitForTimeout(500);
     if (await s.p.evaluate(async () => !!(await import('/src/lib/calls.ts')).openCallNow())) throw Error('A face-to-face lesson should open no video.');
+    await s.p.evaluate(async (was) => { const { doc, setDoc } = await import('/test/mock/firestore.ts'); await setDoc(doc({}, 'sessions', 'on-now'), was); }, onNow);
     // 24 px at the sides, 16 px from 1024 px down, and no widest size: the week and Call history alike.
     for (const [path, inner] of [['/timetable', '.ttb-main'], ['/timetable?history', '.ttc-head']]) {
       await s.p.goto(BASE + path); await s.p.locator(inner).first().waitFor();
