@@ -32,11 +32,10 @@ const communicativeFields={
  formFill:{cards:list(obj({...cardBase,fieldKind:choice('short','long','tick','choice','rating','date'),options:list(word,0,12),accepted:list(short,0,8),required:bool,fullWidth:bool,question:short}),1,30),formTitle:short,formColumns:{...integer(1,2),enum:[1,2]}},
  guessChart:{cards:list(obj({...cardBase,title:text(1,160)}),4,12)},
  speaking:{cards:list(obj(cardBase),1,30),seconds:integer(5,3600),timerDirection:choice('down','up'),timerFor:choice('class','individual','group'),timerSize:choice('large','inline')},
- // Pairs, groups and teams: a sentence auction, two accounts to compare, halves to match by mingling, and a case with private roles.
+ // Pairs, groups and teams: a sentence auction, two accounts to compare and halves to match by mingling.
  sealedBids:{cards:list(obj({...cardBase,verdict:choice('correct','incorrect'),correction:short,note:short}),1,30),budget:integer(1,100000),teamScoring:bool},
  compareAccounts:{cards:list(obj(cardBase),1,20)},
  findPartner:{cards:list(obj({...cardBase,match:short,matchPicture:short,matchAlt:short}),2,50)},
- caseConference:{cards:list(obj({...cardBase,cardType:choice('evidence','role')}),3,30),caseQuestion:short,caseOptions:list(word,0,8)},
  // Team games: words the class explains to a guesser, a crossword in two halves, and hangman. The word is the card's title.
  backToBoard:{cards:list(obj(cardBase),1,30),teamScoring:bool},
  pairedCrossword:{cards:list(obj({...cardBase,clue:short}),1,30)},
@@ -49,7 +48,7 @@ const communicativeFields={
  snap:{cards:list(obj({...cardBase,match:short}),4,24),snapPenalty:choice('card','wait','none')},
  counters:{cards:list(obj({...cardBase,special:choice('','start','finish','back','miss','again'),move:integer(1,99)}),4,100),counterCols:integer(2,6),counterOccupied:choice('block','share','bump'),counterWin:choice('finish','all','points'),counterAccept:choice('most','all','teacher')},
 };
-const communicativeLabels={board:'Board game',bingo:'Bingo',dominoes:'Dominoes',memory:'Pelmanism',strips:'Strip story',cue:'Cue cards',survey:'Communicative survey',findSomeone:'Find someone who',ranking:'Ranking',opinion:'Opinion line',spot:'Spot the difference',taboo:'Taboo cards',speaking:'Speaking timer',guessChart:'Guess my answers',languageMaze:'Language maze',logicGrid:'Logic grid',formFill:'Real-world form completion',sealedBids:'Sealed bids',compareAccounts:'Compare two accounts',findPartner:'Find your partner',caseConference:'Case conference',backToBoard:'Back to the board',pairedCrossword:'Paired crossword',hangman:'Hangman',passWrite:'Pass and write',tiles:'Four-sided tiles',snap:'Snap',counters:'Counters on a board'};
+const communicativeLabels={board:'Board game',bingo:'Bingo',dominoes:'Dominoes',memory:'Pelmanism',strips:'Strip story',cue:'Cue cards',survey:'Communicative survey',findSomeone:'Find someone who',ranking:'Ranking',opinion:'Opinion line',spot:'Spot the difference',taboo:'Taboo cards',speaking:'Speaking timer',guessChart:'Guess my answers',languageMaze:'Language maze',logicGrid:'Logic grid',formFill:'Real-world form completion',sealedBids:'Sealed bids',compareAccounts:'Compare two accounts',findPartner:'Find your partner',backToBoard:'Back to the board',pairedCrossword:'Paired crossword',hangman:'Hangman',passWrite:'Pass and write',tiles:'Four-sided tiles',snap:'Snap',counters:'Counters on a board'};
 const entries=[
  ['text','Text or reading','Keep a passage or instruction in its original place.',{text:required}],
  ['boxedText','Boxed text','Preserve a visibly bordered or shaded group of source text as an editable box, including its instructions and bullets.',{style:choice('box','info'),tone:choice('grey','mist','sand','sage','sky','rose'),label:short,text:required}],

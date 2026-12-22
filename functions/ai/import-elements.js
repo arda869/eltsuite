@@ -25,8 +25,25 @@ function communicativeCard(card,id,kind,index){
 const noSourceNumber=t=>String(t).replace(/\s*(?:[⁰¹²³⁴⁵⁶⁷⁸⁹]+|\(\d{1,3}\))\s*$/,' ');
 const gapLine=(prompt,node)=>{const [rawBefore,after]=prompt.includes('___')?prompt.split('___'):[prompt+' ',''];const before=noSourceNumber(rawBefore);return {type:'paragraph',content:[...textNodes(before),node,...textNodes(after)]};};
 function letterPattern(answer,firstLetter){let start=true;return Array.from(answer.trim()).map(ch=>{const letter=/[\p{L}\p{N}]/u.test(ch),out=letter?(firstLetter&&start?ch:'_'):ch;start=!letter&&!/['’-]/.test(ch)?true:letter?false:start;return out;}).join('');}
+// Case conference is no longer offered. A lesson file or older draft that names one becomes cue cards: one
+// card for each role, with the evidence and the question as text before the cards. Nothing is lost.
+const FROM_RETIRED=new WeakSet();
+export function withoutRetiredKinds(elements=[]){
+ return elements.map(e=>{
+  if(e?.kind!=='ca-caseConference')return e;
+  const d=e.data??{},cards=Array.isArray(d.cards)?d.cards:[];
+  const line=card=>[card.title,card.text].map(x=>String(x??'').trim()).filter(Boolean).join(': ');
+  const evidence=cards.filter(card=>card.cardType==='evidence').map(line).filter(Boolean);
+  const question=[String(d.caseQuestion??'').trim(),(d.caseOptions??[]).length?'Options: '+d.caseOptions.join(', ')+'.':''].filter(Boolean).join(' ');
+  const roles=cards.filter(card=>card.cardType!=='evidence').map(({cardType,...card})=>({title:'',text:'',picture:'',alt:'',...card,cardType:'character',useful:''}));
+  const {caseQuestion,caseOptions,...rest}=d;
+  const cue={...e,kind:'ca-cue',prompt:[e.prompt,...evidence,question].map(x=>String(x??'').trim()).filter(Boolean).join('\n\n'),data:{...rest,cards:roles.length?roles:[{title:'',text:'',picture:'',alt:'',cardType:'',useful:''}]}};
+  FROM_RETIRED.add(cue);
+  return cue;
+ });
+}
 export function importRequirements(elements=[]){
- return [...new Set(elements.flatMap(e=>{
+ return [...new Set(withoutRetiredKinds(elements).flatMap(e=>{
   const explicit=(e.needs??[]).map(kind=>({picture:'Attach the source picture before making this task visible.',recording:'Attach the original recording before making this task visible.',transcript:'Add the missing source transcript before making this task visible.',classroomSetup:'Complete the Classroom setup before making this task visible.'})[kind]).filter(Boolean);
   const d=e.data??{};
   const missingKey=['gap','shortAnswer','lettergap','wordform'].includes(e.kind)&&!d.answers?.some(a=>a.trim())
@@ -55,7 +72,6 @@ export function importRequirements(elements=[]){
    if(kind==='formFill'&&cards.some(card=>['tick','choice'].includes(card.fieldKind)&&card.options?.length<2))return [...explicit,'Form completion: give choice and tick-box fields at least two options.'];
    if(kind==='survey'&&cards.some(card=>card.options.length<2||card.options.some(option=>!option.trim())))return [...explicit,'Give each survey question at least two answers before starting.'];
    if(kind==='sealedBids'&&cards.some(card=>card.verdict==='incorrect'&&!card.correction?.trim()))return [...explicit,'Sealed bids: give the correct version of each incorrect sentence before starting.'];
-   if(kind==='caseConference'&&(!cards.some(card=>card.cardType==='evidence')||cards.filter(card=>card.cardType!=='evidence').length<2))return [...explicit,'Case conference: add the evidence and at least two roles before starting.'];
    if(kind==='pairedCrossword'&&cards.filter(card=>String(card.title??'').replace(/[^\p{L}]/gu,'').length>=2).length<2)return [...explicit,'Paired crossword: add at least two words that share a letter before starting.'];
    if(kind==='hangman'&&cards.some(card=>!/[a-z]/i.test(String(card.title??'').normalize('NFD'))))return [...explicit,'Hangman: write a word on each card before starting.'];
   }
@@ -66,7 +82,7 @@ export function importRequirements(elements=[]){
 }
 export function nativeImportedElements(elements=[],prefix='import',{addBank=true}={}){
  const content=[],notes=[];
- for(const [i,e] of elements.entries()){
+ for(const [i,e] of withoutRetiredKinds(elements).entries()){
   const id=prefix+'_e'+i,d=e.data,attrs={id,feedback:e.feedback||'',example:e.example===true};
   notes.push(`${IMPORT_TYPE_BY_KIND.get(e.kind)?.label||e.kind}: ${e.reason}${e.feedback?'\nFeedback: '+e.feedback:''}`);
   let nodes=[];
@@ -99,11 +115,11 @@ export function nativeImportedElements(elements=[],prefix='import',{addBank=true
   else if(['drawcard','wheel','boxes'].includes(e.kind))nodes=[...paragraphs(e.prompt),{type:'randomPick',attrs:{id,mode:e.kind==='drawcard'?'cards':e.kind,repeat:d.repeat,play:'own',whoDraws:'teacher'},content:d.cards.map(c=>({type:'pickCard',attrs:{title:c.title},content:paragraphs(c.text)}))}];
   else if(e.kind==='speaking')nodes=[...paragraphs(e.prompt),{type:'speakingPractice',attrs:{id,...d,contextSeeded:true,contextApplied:true,feedbackMode:'task',focusOptions:[d.focus],lessonId:''}}];
   else if(e.kind.startsWith('ca-')){
-   const kind=e.kind.slice(3),settings={...(['compareAccounts','caseConference'].includes(kind)?{noCorrectAnswer:true}:{})};
+   const kind=e.kind.slice(3),settings={...(kind==='compareAccounts'?{noCorrectAnswer:true}:{})};
    for(const field of ['boardStyle','boardCentre','mover','learnerCalls','gridSize','layout','lowLabel','highLabel','seconds','timerDirection','timerFor','timerSize','colours','pinsVisible','pinMove','memoryLayout','mazeCols','mazeDiagonal','logicRows','logicColumns','logicSolution','formTitle','formColumns','budget','teamScoring','caseQuestion','caseOptions','lives','passLines','tileRows','tileCols','snapPenalty','counterCols','counterOccupied','counterWin','counterAccept'])if(d[field]!==undefined)settings[field]=d[field];
    if(kind==='languageMaze')settings.mazePath=(d.mazePath??[]).map(n=>id+'_card'+n);
    if(kind==='spot')settings.differences=(d.differences??[]).map((difference,n)=>({id:id+'_difference'+n,...difference}));
-   nodes=[{type:'communicativeActivity',attrs:{id,kind,instruction:d.instruction,settings},content:d.cards.map((card,n)=>communicativeCard(card,id,kind,n))}];
+   nodes=[...(FROM_RETIRED.has(e)?paragraphs(e.prompt):[]),{type:'communicativeActivity',attrs:{id,kind,instruction:d.instruction,settings},content:d.cards.map((card,n)=>communicativeCard(card,id,kind,n))}];
   }
   else if(e.kind.startsWith('tt-')){
    const kind=e.kind.slice(3);

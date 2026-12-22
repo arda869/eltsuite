@@ -1,8 +1,9 @@
 import { validate } from './contract.js';
 import { IMPORT_ELEMENT_SCHEMA } from './import-types.js';
-import { nativeImportedElements, importRequirements } from './import-elements.js';
+import { nativeImportedElements, importRequirements, withoutRetiredKinds } from './import-elements.js';
 const validImage=s=>{if(!s||/^picture:[a-zA-Z0-9_-]{1,60}$/.test(s))return true;try{const u=new URL(s);return u.protocol==='https:'&&!u.username&&!u.password&&!/[<>\s]/.test(s)&&s.length<=1000;}catch{return false;}};
 export function checkImportElements(elements,training){
+ elements=withoutRetiredKinds(elements);
  validate({type:'array',items:IMPORT_ELEMENT_SCHEMA,minItems:0,maxItems:60},elements);
  for(const e of elements){const d=e.data;
   if(e.kind==='picture'&&(!/^[a-zA-Z0-9_-]{1,60}$/.test(d.ref)||d.x+d.width>100.01||d.y+d.height>100.01||d.asset&&!/^[a-f0-9]{64}$/.test(d.asset)))throw Error('Choose a valid source illustration reference and crop within its page.');
