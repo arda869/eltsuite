@@ -79,6 +79,7 @@ const PLACES: Place[] = [
       [['A'], 'New announcement'],
       [['F'], 'Full screen, or back'],
       [['Mod+Shift+P'], 'See it as a learner'],
+      [['Esc'], 'Leave As a learner'],
     ],
   },
   {

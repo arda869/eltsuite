@@ -7265,6 +7265,30 @@ const J = {
     if (await now() !== 'She goes home early.' || await p.evaluate(() => getSelection().toString()) !== 'goes') throw Error('Escape from “/” should leave the words as they were: ' + await now());
     return s;
   },
+  'As a learner stays open from task to task until the teacher leaves it': async (b) => {
+    const s = await session(b);
+    const { p } = s;
+    await p.goto(`${BASE}/class/${s.demo.classId}/lesson/${s.demo.itemId}`);
+    await p.locator('.frame-body .ProseMirror').first().waitFor();
+    const eye = p.locator('.suite-topbar, .topbar').first().getByRole('button', { name: 'As a learner', exact: true });
+    const editing = () => p.locator('.frame-body .ProseMirror[contenteditable=true]').count();
+    await eye.click();
+    await p.locator('.frame-body .task-body').first().waitFor();
+    for (const task of ['Practice', 'Your experiences', 'Notice the rule']) {
+      await p.locator('.task-pick', { hasText: task }).click();
+      await p.waitForFunction((t) => document.querySelector('main.task-frame')?.textContent.includes(t), task);
+      await p.waitForTimeout(400);
+      if (await editing()) throw Error(`“${task}” opened for editing: As a learner should stay open.`);
+      if (await eye.getAttribute('aria-pressed') !== 'true') throw Error('The As a learner button should stay on.');
+    }
+    await p.keyboard.press('Escape');
+    await p.locator('.frame-body .ProseMirror[contenteditable=true]').first().waitFor({ timeout: 6000 }).catch(() => { throw Error('Escape should leave As a learner.'); });
+    await eye.click();
+    await p.waitForFunction(() => !document.querySelector('.frame-body .ProseMirror[contenteditable=true]'));
+    await eye.click();
+    await p.locator('.frame-body .ProseMirror[contenteditable=true]').first().waitFor({ timeout: 6000 }).catch(() => { throw Error('The same button should leave As a learner.'); });
+    return s;
+  },
   'An invitation that is gone': async (b) => {
     const s = await session(b);
     await s.p.goto(`${BASE}/invite/nothing-here`);

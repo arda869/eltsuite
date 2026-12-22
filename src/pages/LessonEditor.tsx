@@ -256,6 +256,8 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
   const suiteStamps = useRef(new Map<string, { task: number; notes: number }>());
   const suiteItemStamp = useRef(0);
   const suiteValidate = useRef<((doc: JSONContent) => void) | null>(null);
+  // As a learner stays open from task to task, until the teacher leaves it. Another lesson opens for editing.
+  useEffect(() => { if (!viewer) setPreview(false); }, [classId, itemId]); // eslint-disable-line react-hooks/exhaustive-deps
   const phone = usePhone(); // on a phone, lessons are taught and looked at, not built
   useEffect(() => {
     if (viewer) setPreview(true);
@@ -882,6 +884,8 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
         void flush().then(ok => { if (ok) setPreview(v => !v); });
         return;
       }
+      // Escape leaves As a learner, also from an answer box, unless it is closing something on top.
+      if (e.key === 'Escape' && preview && !viewer && !phone && !e.defaultPrevented && !document.querySelector('.scrim, [role=menu], [role=listbox], [role=dialog]')) { e.preventDefault(); void changeMode('edit'); return; }
       if (t.closest('input, textarea, select, [contenteditable="true"]') || e.metaKey || e.ctrlKey || e.altKey) return;
       // ? opens the app's shortcuts panel (components/Shortcuts), on the teaching keys here.
       if (e.key === '?') return;
@@ -1017,7 +1021,6 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
       try { open(cached); shown = true; setOpening(''); } catch { /* Read it again below. */ }
     }
     if (!shown && draftRef.current) setOpening(task.id);
-    setPreview(false);
     setPreviewResponses({});
     setPreviewChecked(false);
     loadKey(classId, itemId, task.id).then((key: AnswerKey) => {
