@@ -59,7 +59,7 @@ export function printTeamGame(c: ActivityConfig, o: ActivityPrintOptions, k: Pai
         const dashes = wordOf(item).normalize('NFC').split(' ').map(part => `<span class="word">${[...part].map(ch => /\p{L}/u.test(ch) ? '<span class="dash"></span>' : `<span class="mark">${esc(ch)}</span>`).join('')}</span>`).join('');
         return `<section class="pa-tg-hang"><b class="n">${n + 1}</b>${gallows}<div class="pa-tg-dashes">${dashes}</div>${item.clue?.trim() || item.picture?.src ? `<div class="pa-tg-clue">${k.picture(item, o)}${esc(item.clue?.trim())}</div>` : ''}<p class="pa-line-label"><span>Letters tried</span><i></i></p></section>`;
       };
-      return [k.piece(`<div class="pa-hangs">${c.items.map(panel).join('')}</div>`, 'Hangman'),
+      return [k.piece(`<div class="pa-hangs${c.items.length === 4 ? ' two' : ''}">${c.items.map(panel).join('')}</div>`, 'Hangman'),
         k.how(`Learners guess a letter at a time. Each wrong letter adds a line to the drawing. They have ${lives} wrong guesses for each word.`)];
     }
   }

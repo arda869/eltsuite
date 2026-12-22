@@ -91,10 +91,11 @@ export function layoutWorksheets(sources: HTMLElement[], into: HTMLElement, foot
     if (form === 'end') {
       let at = lessonPages, col: HTMLElement | null = null;
       const open = function () {
-        const page = div('page end-page'), cols = div('cols'), c = div('col');
+        const first = !col;
+        const page = div('page end-page' + (first ? '' : ' later')), cols = div('cols'), c = div('col');
         page.innerHTML = foot;
         const band = src.querySelector(':scope > .band');
-        if (band) page.insertBefore(band.cloneNode(true), page.firstChild);
+        if (band && first) page.insertBefore(band.cloneNode(true), page.firstChild);
         cols.style.gridTemplateColumns = '1fr';
         cols.appendChild(c);
         page.insertBefore(cols, page.querySelector('.foot'));

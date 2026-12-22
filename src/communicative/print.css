@@ -119,9 +119,7 @@
 :is(.pa-face, .pa-up):has(> .pa-picture.pl-beside) > .pa-picture + * { grid-column: 2; }
 .pa-face:has(> .pa-picture.pl-only) > :not(.pa-picture), .pa-up:has(> .pa-picture.pl-only) > span, td:has(> .pa-picture.pl-only) > :not(.pa-picture) { display: none; }
 .pa-face > .pa-picture.pl-only { width: 100%; height: 100%; }
-/* A die to make */
-.pa-die { padding: 4mm; }
-.pa-die h3 { margin: 0 0 1mm; font: 800 12pt/1.3 Karla, sans-serif; color: var(--pa-edge); }
+
 
 /* ---------------------------------------------------------------- Boards: a winding path, a ring, snakes and ladders,
    and counters on a board. The road runs under white squares; the words on every square share one size (activityFit.ts). */
@@ -189,14 +187,6 @@
 .pa-table small { display: block; font: 500 9pt/1.35 Karla, sans-serif; color: var(--muted); }
 .pa-table .n { width: 9mm; padding-right: 0; font: 800 1em/1.36 Karla, sans-serif; color: var(--pa-edge); }
 /* Survey: a column for each person asked */
-.pa-survey { table-layout: fixed; }
-.pa-survey thead th:first-child { width: 34%; }
-.pa-survey thead .who span { display: block; padding-bottom: 3mm; font: 500 8pt/1.2 Karla, sans-serif; color: var(--muted); }
-.pa-survey .q th { padding: 1.5mm 2.4mm .9mm; font: 600 1em/1.3 Fraunces, serif; break-after: avoid; }
-.pa-survey .q .n { display: inline-block; width: auto; margin-right: 2.4mm; }
-.pa-survey tbody + tbody .q th { border-top: var(--pa-line) solid var(--pa-edge); }
-.pa-survey tbody th[scope] { padding-left: 7mm; } .pa-survey tbody :is(td, th[scope]) { padding-block: .9mm; } .pa-survey tbody td { text-align: center; }
-.pa-survey .pa-picture { margin: 0 0 1.4mm; }
 /* Find someone who, with ten prompts or more */
 .pa-fsw td { height: 8.4mm; padding-block: 1mm; } .pa-fsw th:nth-child(3) { width: 27%; } .pa-fsw th:nth-child(4) { width: 31%; }
 .pa-fsw td.write { vertical-align: top; }
@@ -216,9 +206,28 @@
 .pa-badge-line { height: 7.6mm; border-bottom: var(--pa-thin) solid var(--pa-quiet); }
 .pa-badge .pa-picture { width: 100%; height: 18mm; margin-bottom: 1.6mm; }
 /* Guess my answers: a list to fold back, then things on paper to write on */
+/* Survey: five people as badges, then a card for each question with a ring for each of them. */
+.pa-people, .pa-ask-row { display: grid; grid-template-columns: minmax(0, 1fr) repeat(5, min(19mm, 11.6%)); align-items: center; }
+.pa-people { align-items: end; margin-bottom: 2.4mm; padding: 0 var(--pa-line); }
+.pa-people > b { padding: 0 3mm 1mm 0; font: 800 1em/1.3 Karla, sans-serif; color: var(--pa-edge); }
+.pa-person { position: relative; margin: 0 .7mm; height: 13mm; display: flex; flex-direction: column; align-items: center; justify-content: space-between; padding: 2.4mm 1.4mm 1.8mm; box-sizing: border-box; border: var(--pa-line) solid var(--pa-edge); border-radius: 2mm; }
+.pa-person::before { content: ''; position: absolute; top: .9mm; width: 4.6mm; height: .9mm; border: .7pt solid var(--pa-edge); border-radius: 9mm; box-sizing: border-box; }
+.pa-person b { font: 800 9pt/1.1 Karla, sans-serif; color: var(--pa-edge); }
+.pa-person i { align-self: stretch; border-bottom: var(--pa-thin) solid var(--pa-quiet); }
+.pa-ask { border: var(--pa-line) solid var(--pa-edge); border-radius: var(--pa-r); padding-bottom: 1mm; break-inside: avoid; }
+.pa-ask + .pa-ask { margin-top: 2.4mm; }
+.pa-ask header { display: flex; align-items: center; min-height: 7.4mm; padding: 1.2mm 0; }
+.pa-ask-n { flex: none; display: grid; place-items: center; width: 5.8mm; height: 5.8mm; margin-left: 2mm; box-sizing: border-box; border: 1.2pt solid var(--pa-edge); border-radius: 50%; font: 800 9pt/1 Karla, sans-serif; color: var(--pa-edge); }
+.pa-ask header > div { padding: 0 2.4mm; font-weight: 650; } .pa-ask header > div > .pa-picture { margin: 0 0 1mm; }
+.pa-ask-row { min-height: 6mm; margin: 0; } .pa-ask-row > span { padding: .5mm 2.4mm .5mm 10.2mm; } .pa-ask:not(:has(.pa-ask-n)) .pa-ask-row > span { padding-left: 2.4mm; }
+.pa-ask-row { border-top: .5pt solid #d6d3cd; }
+.pa-ask-row > i { justify-self: center; box-sizing: border-box; display: grid; place-items: center; width: 4.8mm; height: 4.8mm; border: var(--pa-line) solid var(--ink); border-radius: 50%; font: 600 7pt/1 Karla, sans-serif; color: var(--muted); }
+.pa-ask-most { display: flex; align-items: flex-end; gap: 2.4mm; font: 700 10pt/1.3 Karla, sans-serif; color: var(--pa-edge); } .pa-ask-most i { flex: 1; border-bottom: var(--pa-thin) solid var(--pa-quiet); }
+.pa-things.more { margin-top: 0; justify-content: flex-start; }
+.pa-piece + .pa-piece:has(> .pa-in > .pa-ask) { margin-top: 2.4mm; }
 .pa-chart-steps { list-style: none; margin: 0; padding: 0; columns: 2; column-gap: 8mm; }
 .pa-chart-steps li { display: flex; gap: 2.4mm; margin: 0 0 1mm; break-inside: avoid; }
-.pa-chart-steps .n { min-width: 4.4mm; }
+.pa-chart-steps .n { min-width: 5.6mm; }
 .pa-things { display: flex; flex-wrap: wrap; justify-content: center; gap: 4mm 3.4%; margin-top: 5mm; }
 .pa-things svg { display: block; width: calc((100% - (var(--pa-across, 3) - 1) * 3.4%) / var(--pa-across, 3) - .1mm); height: auto; overflow: visible; fill: none; stroke: var(--pa-edge); stroke-width: .42; stroke-linejoin: round; stroke-linecap: round; }
 .pa-things .q { stroke: var(--accent); stroke-dasharray: 1.4 1.2; } .pa-things .b { stroke-width: 1.5; }
@@ -311,7 +320,7 @@
 .pa-tg-grid i { position: absolute; top: .5mm; left: .7mm; font: 700 7pt/1 Karla, sans-serif; color: var(--pa-edge); }
 .pa-tg-grid b { font: 600 calc(var(--pa-cell) * .54)/1 Fraunces, serif; }
 .pa-tg-clues { display: grid; gap: 3.4mm; } .pa-tg-clues ol { list-style: none; margin: 0; padding: 0; } .pa-tg-clues li { display: flex; gap: 2.4mm; margin: 0 0 .8mm; break-inside: avoid; }
-.pa-tg-clues .n { width: 4.4mm; } .pa-tg-clues b { font-weight: 600; letter-spacing: .03em; }
+.pa-tg-clues .n { width: 4.4mm; } .pa-tg-clues b { font: 800 .94em/1.4 Karla, sans-serif; margin-right: .8mm; }
 .pa-tg-clues section + section ol { display: flex; flex-wrap: wrap; gap: 0 6mm; }
 /* Hangman: a panel for each word */
 .pa-hangs { display: grid; grid-template-columns: repeat(auto-fit, minmax(54mm, 1fr)); gap: 3mm; }
@@ -334,18 +343,23 @@
 /* ---------------------------------------------------------------- On a worksheet of its own: the page is filled. */
 .pa-sheet .pa-useful { font-size: 12pt; } .pa-sheet .pa-table small, .pa-sheet .pa-label { font-size: 10.4pt; }
 .pa-sheet .pa-fsw { height: min(calc(var(--pa-rows) * 24mm), calc(var(--pa-h) - 16mm)); } .pa-sheet .pa-fsw thead { height: 9mm; }
-.pa-sheet .pa-survey { height: min(calc(var(--pa-rows) * 17mm), calc(var(--pa-h) - 6mm)); } .pa-sheet .pa-survey thead { height: 20mm; } .pa-sheet .pa-tick-box { width: 6mm; height: 6mm; border-radius: 1.2mm; }
+.pa-sheet .pa-tick-box { width: 6mm; height: 6mm; border-radius: 1.2mm; }
 .pa-sheet .pa-badge header { height: 18mm; } .pa-sheet .pa-badge header b { font-size: 23pt; } .pa-sheet .pa-badge-ask, .pa-sheet .pa-badge-more { font-size: 11.4pt; } .pa-sheet .pa-badge-line { height: 9mm; }
+.pa-sheet .pa-people { margin-bottom: 4mm; } .pa-sheet .pa-person { height: 19mm; padding: 3.6mm 1.8mm 2.6mm; } .pa-sheet .pa-person::before { top: 1.2mm; width: 6mm; height: 1.2mm; } .pa-sheet .pa-person b { font-size: 13pt; } .pa-sheet .pa-people > b { font-size: 12pt; }
+.pa-sheet :is(.pa-people, .pa-ask-row) { grid-template-columns: minmax(0, 1fr) repeat(5, min(22mm, 11.6%)); } .pa-sheet .pa-ask header { min-height: 11mm; font-size: 13.6pt; }
+.pa-sheet .pa-asks { flex: 1; display: flex; flex-direction: column; gap: 4mm; } .pa-sheet .pa-ask { flex: 0 1 auto; margin: 0; padding-bottom: 3mm; display: flex; flex-direction: column; } .pa-sheet .pa-ask-n { width: 8mm; height: 8mm; margin-left: 3mm; font-size: 12pt; }
+.pa-sheet .pa-ask-row { min-height: var(--pa-row, 8.4mm); } .pa-sheet .pa-ask-row > span { padding-left: 13.6mm; font-size: 12pt; } .pa-sheet .pa-ask-row > i { width: 6.4mm; height: 6.4mm; font-size: 9pt; }
+.pa-sheet .pa-ask-most { margin: 0 3.4mm; min-height: 10mm; padding-top: 2mm; border-top: .5pt solid #d6d3cd; } .pa-sheet .pa-ask-most i { margin-bottom: .6mm; }
+.pa-sheet .pa-things.more { flex: none; justify-content: flex-start; gap: 8mm 3.4%; }
 .pa-sheet .pa-chart { flex: 1; display: flex; flex-direction: column; } .pa-sheet .pa-chart-steps { margin-bottom: 3.6mm; font-size: 12pt; }
 .pa-sheet .pa-things { flex: 1; align-content: space-evenly; margin-top: 3mm; }
 .pa-sheet .pa-auction { flex: 1; display: flex; flex-direction: column; } .pa-sheet .pa-lots { flex: 1; grid-auto-rows: minmax(32mm, 60mm); } .pa-sheet .pa-coins { grid-template-columns: repeat(var(--pa-n), minmax(0, 9.4mm)); } .pa-sheet .pa-coins i { font-size: 9pt; } .pa-sheet .pa-paddle { width: 22mm; height: 30mm; }
-.pa-sheet .pa-rank { flex: 1; grid-template-columns: 1fr; grid-auto-rows: minmax(12mm, 32mm); gap: 4mm; } .pa-sheet .pa-rank li { gap: 5mm; padding: 0 5mm; border: var(--pa-line) solid var(--pa-edge); border-radius: var(--pa-r); font-size: 15pt; } .pa-sheet .pa-rank-box { width: 13mm; height: 13mm; border-radius: 2.4mm; }
-.pa-sheet .pa-rank-diamond { flex: 1; grid-template-columns: 1fr; align-content: space-between; } .pa-sheet .pa-rank-diamond .pa-rank { grid-template-columns: 1fr 1fr; grid-auto-rows: auto; gap: 3mm 6mm; } .pa-sheet .pa-rank-diamond li { padding: 1.6mm 3mm; font-size: 12.4pt; } .pa-sheet .pa-diamond { gap: 3mm; } .pa-sheet .pa-diamond > div { gap: 3mm; } .pa-sheet .pa-diamond span { width: 46mm; height: 25mm; border-radius: var(--pa-r); }
 .pa-sheet .pa-opinion { flex: 1; max-height: 78mm; display: flex; flex-direction: column; justify-content: center; gap: 3mm; padding: 4mm 0; border-bottom: var(--pa-thin) solid var(--pa-quiet); } .pa-sheet .pa-opinion:last-child { border-bottom: 0; } .pa-sheet .pa-opinion-line i { width: 8mm; height: 8mm; } .pa-sheet .pa-opinion-why i { height: 8.4mm; } .pa-sheet .pa-opinion-scale { font-size: 10.4pt; }
 .pa-sheet .pa-maze-frame { flex: 1; display: flex; } .pa-sheet .pa-maze-frame > * { flex: 1; grid-auto-rows: minmax(16mm, 1fr); max-height: calc(var(--maze-rows) * 44mm); } .pa-sheet .pa-maze-frame { padding-inline: 13mm; } .pa-sheet .pa-mz-arrow { width: 10.6mm; height: 10.6mm; }
 .pa-sheet .pa-logic { flex: 1; grid-template-columns: 1fr; align-content: space-evenly; } .pa-sheet .pa-logic :is(th, td), .pa-sheet .pa-logic thead th { height: 22mm; font-size: clamp(9pt, calc(((100cqw - 4mm) / var(--pa-n, 4) - 3.4mm) / (var(--pa-word, 6) * .6)), 13pt); } .pa-sheet .pa-clues { font-size: 14pt; } .pa-sheet .pa-clues li { margin-bottom: 4.4mm; }
 .pa-sheet .pa-form-title { font-size: 17pt; margin-bottom: 4mm; } .pa-sheet .pa-form { flex: 1; align-content: space-evenly; gap: 5mm 8mm; padding: 6mm 7mm; } .pa-sheet .pa-form-field > b { font-size: 11.4pt; } .pa-sheet .pa-form-answer { height: 12mm; } .pa-sheet .pa-form-answer.long { height: 52mm; } .pa-sheet .pa-form-answer > span { padding: 3.6mm 3mm; } .pa-sheet .pa-rating { width: 9.4mm; height: 9.4mm; font-size: 11pt; }
 .pa-sheet .pa-pass { flex: 1; display: flex; flex-direction: column; } .pa-sheet .pa-pass-starter { margin-bottom: 4mm !important; font-size: 15pt; } .pa-sheet .pa-pass-band { flex: 1; min-height: 16mm; max-height: 46mm; padding-bottom: 4mm; } .pa-sheet .pa-pass-lines i { height: 9.4mm; }
+.pa-in .pa-hangs.two { grid-template-columns: 1fr 1fr; }
 .pa-sheet .pa-hangs { flex: 1; grid-template-columns: 1fr 1fr; grid-auto-rows: minmax(50mm, 96mm); gap: 5mm; } .pa-sheet .pa-tg-hang { padding: 4mm 5mm 5mm; justify-content: space-evenly; } .pa-sheet .pa-tg-gallows { width: 42mm; height: 37mm; } .pa-sheet .pa-tg-dash, .pa-sheet .pa-tg-dashes .dash { width: 5.4mm; height: 6.4mm; }
 .pa-sheet .pa-summary-lines > span { height: 9.6mm; } .pa-sheet .pa-pair-evidence h3 { font-size: 12pt; } .pa-sheet .pa-pair-h { font-size: 12pt; }
 

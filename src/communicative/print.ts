@@ -28,13 +28,6 @@ const card = (content: string, cls = '') => `<article class="cut-card ${cls}"><d
 // tall: how high a card may grow, in mm, to fill its page.
 const grid = (cards: string[], cols: number, tall = 60) => `<div class="pa-cut-grid" data-max="${tall}" style="--pa-cols:${cols}">${cards.join('')}</div>`;
 const section = (html: string, place: string) => `<div class="pa-activity${place}">${html}</div>`;
-function dieNet() {
-  const faces=[{x:30,y:5,n:2},{x:5,y:30,n:3},{x:30,y:30,n:1},{x:55,y:30,n:4},{x:30,y:55,n:5},{x:30,y:80,n:6}];
-  const pips: Record<number,number[]>={1:[4],2:[0,8],3:[0,4,8],4:[0,2,6,8],5:[0,2,4,6,8],6:[0,2,3,5,6,8]};
-  const tiles=faces.map(f=>`<rect x="${f.x}" y="${f.y}" width="25" height="25" fill="white" stroke="#555" stroke-width=".4" stroke-dasharray="1 1"/>${pips[f.n].map(p=>`<circle cx="${f.x+6+(p%3)*6.5}" cy="${f.y+6+Math.floor(p/3)*6.5}" r="1.8" fill="#222"/>`).join('')}`).join('');
-  const tabs=['30,5 34,1 51,1 55,5','5,30 1,34 1,51 5,55','5,30 9,26 26,26 30,30','55,30 59,26 76,26 80,30','80,30 84,34 84,51 80,55','30,55 26,59 26,76 30,80','55,55 59,59 59,76 55,80','30,80 26,84 26,101 30,105','55,80 59,84 59,101 55,105','30,105 34,109 51,109 55,105'];
-  return `<div class="pa-die"><h3>A die to make</h3><p>Cut around the outside. Fold the dotted lines. Glue the tabs inside.</p><svg role="img" aria-label="A net for a six-sided die, with glue tabs" viewBox="0 0 86 111" style="width:86mm;height:111mm">${tabs.map(points=>`<polygon points="${points}" fill="#fff" stroke="#555" stroke-width=".3"/>`).join('')}${tiles}</svg></div>`;
-}
 // A big arrow into the maze at Start and out of it at Finish, at the side of the maze the square is on.
 function mazeArrow(end: 'Start' | 'Finish' | '', i: number, cols: number, rows: number) {
   if (!end) return '';
@@ -91,7 +84,7 @@ export function printActivity(c: ActivityConfig, o: ActivityPrintOptions = {}): 
     case 'board': {
       const mover = boardMoverOf(c.settings.mover);
       const board = printBoard(c, sheet, item => `${picture(item, o)}<span>${words(item, o, '', item.title || plainText(item.content))}</span>`);
-      return [piece(board, 'Board game'), ...(mover === 'die' && c.settings.printDie ? [piece(dieNet(), 'Die to make', true)] : []),
+      return [piece(board, 'Board game'),
         how(mover === 'coin' ? 'Each group needs a coin to flip, and another coin or a small object for each learner as a counter.' : 'Each group needs a die, and a coin or a small object for each learner as a counter.', BOARD_RULE[mover], 'Learners answer the question on their square. The first to reach Finish wins.')];
     }
     case 'bingo': {
@@ -146,12 +139,20 @@ export function printActivity(c: ActivityConfig, o: ActivityPrintOptions = {}): 
       return [piece(`<table class="pa-table pa-fsw" style="--pa-rows:${c.items.length}"><thead><tr><th></th><th>Find someone who …</th><th>Name</th>${sheet || c.items.some(i => i.followUp) ? '<th>More</th>' : ''}</tr></thead><tbody>${c.items.map((item, n) => `<tr><td class="n">${n + 1}</td><td>${picture(item, o)}${prompt(item)}${item.question ? `<small>${words(item, o, 'question', item.question)}</small>` : ''}</td><td class="write"></td>${sheet || c.items.some(i => i.followUp) ? `<td class="write">${item.followUp ? `<small>${esc(item.followUp)}</small>` : ''}</td>` : ''}</tr>`).join('')}</tbody></table>${once}${useful(c.settings.useful)}`, 'Find someone who')];
     }
     case 'survey': {
-      // One table: a column for each person asked. A long survey goes on in another, between two questions.
-      const parts: ActivityItem[][] = [[]];
-      let rows = 0;
-      for (const item of c.items) { const n = 1.3 + (item.options ?? []).length; if (rows + n > 26 && rows) { parts.push([]); rows = 0; } parts[parts.length - 1].push(item); rows += n; }
-      const people = Array.from({ length: 5 }, () => '<th class="who"><span>Name</span></th>').join(''), first = new Map(c.items.map((item, n) => [item, n]));
-      return parts.map(part => piece(`<table class="pa-table pa-survey" style="--pa-rows:${part.reduce((n, i) => n + 1.4 + (i.options ?? []).length, 1)}"><thead><tr><th></th>${people}</tr></thead>${part.map(item => `<tbody><tr class="q"><th colspan="6">${c.items.length > 1 ? `<b class="n">${first.get(item)! + 1}</b>` : ''}${picture(item, o)}${words(item, o, '', item.title)}</th></tr>${(item.options ?? []).map((option, n) => `<tr><th scope="row">${words(item, o, `options.${n}`, option)}</th>${'<td><i class="pa-tick-box"></i></td>'.repeat(5)}</tr>`).join('')}</tbody>`).join('')}</table>`, 'Survey'));
+      // Five people as badges with a line for a name, then a card for each question. A ring for each person
+      // has their number in it, so a tick is easy to place far down the page or on the next.
+      const FIVE = [1, 2, 3, 4, 5];
+      const people = `<div class="pa-people"><b>People I asked</b>${FIVE.map(n => `<div class="pa-person"><b>${n}</b><i></i></div>`).join('')}</div>`;
+      const cardOf = (item: ActivityItem, n: number) => `<section class="pa-ask"><header>${c.items.length > 1 ? `<b class="pa-ask-n">${n + 1}</b>` : ''}<div>${picture(item, o)}${words(item, o, '', item.title)}</div></header>${(item.options ?? []).map((option, at) => `<div class="pa-ask-row"><span>${words(item, o, `options.${at}`, option)}</span>${FIVE.map(x => `<i>${x}</i>`).join('')}</div>`).join('')}${sheet ? '<p class="pa-ask-most">Most people<i></i></p>' : ''}</section>`;
+      const cards = c.items.map(cardOf);
+      // In the lesson a long one goes on to the next page between two questions; on a worksheet, to another page.
+      const rows = c.items.map(item => 1.6 + (item.options ?? []).reduce((sum, option) => sum + (option.length > 40 ? 1.6 : 1), 0) + Math.floor(item.title.length / 72) + (item.picture?.src ? 5 : 0));
+      if (!sheet) return rows.reduce((a, b) => a + b, 0) <= 30 ? [piece(people + cards.join(''), 'Survey')] : cards.map((card, n) => piece((n ? '' : people) + card, 'Survey'));
+      const pages: number[][] = [[]];
+      let used = 0;
+      rows.forEach((n, at) => { if (used && used + n + 2.2 > (pages.length === 1 ? 27 : 30)) { pages.push([]); used = 0; } pages[pages.length - 1].push(at); used += n + 2.2; });
+      const air = (page: number[]) => Math.min(12.4, 8.4 * 27 / page.reduce((n, at) => n + rows[at] + 2.2, 0)).toFixed(1);
+      return pages.map(page => piece(`${people}<div class="pa-asks" style="--pa-row:${air(page)}mm">${page.map(at => cards[at]).join('')}</div>`, 'Survey'));
     }
     case 'ranking': {
       // The ideas once, each with a box for its place. A Diamond 9 stands beside them, to write their letters in.
@@ -162,10 +163,28 @@ export function printActivity(c: ActivityConfig, o: ActivityPrintOptions = {}): 
     case 'opinion':
       return [piece(c.items.map((item, n) => `<div class="pa-opinion"><p class="pa-opinion-s">${c.items.length > 1 ? `<b class="n">${n + 1}</b>` : ''}<span>${picture(item, o)}${words(item, o, '', item.title)}</span></p><div class="pa-opinion-scale"><span>${esc(c.settings.lowLabel || 'Strongly disagree')}</span><div class="pa-opinion-line">${'<i></i>'.repeat(5)}</div><span>${esc(c.settings.highLabel || 'Strongly agree')}</span></div>${c.settings.askReason ? `<p class="pa-opinion-why">Because<i></i></p>${sheet ? '<p class="pa-opinion-why"><i></i></p>' : ''}` : ''}</div>`).join(''), 'Opinion line')];
     case 'guessChart': {
-      // What to write, then one thing on paper for each answer. On a sheet the list folds back out of sight.
-      const across = sheet ? (c.items.length <= 6 ? 2 : 3) : c.items.length <= 5 ? c.items.length : c.items.length <= 8 ? 4 : c.items.length <= 10 ? 5 : 6;
-      const things = c.items.map((_, n) => { const sh = PAPER_SHAPES[n % PAPER_SHAPES.length]; return `<svg viewBox="-1 -1 68 48" style="transform:rotate(${sh.tilt}deg)" aria-hidden="true">${sh.art}<circle class="num" cx="${sh.n[0]}" cy="${sh.n[1]}" r="${sheet ? 4 : 5}"/><text x="${sh.n[0]}" y="${sh.n[1] + (sheet ? 1.65 : 2.1)}">${n + 1}</text></svg>`; }).join('');
-      return [piece(`<div class="pa-chart" style="--pa-across:${across}"><ol class="pa-chart-steps">${c.items.map((item, n) => `<li><b class="n">${n + 1}</b><span>${esc(thingToWrite(item.title))}</span></li>`).join('')}</ol>${sheet ? '<div class="pa-foldline"><span>Fold</span></div>' : ''}<div class="pa-things">${things}</div></div>`, 'Guess my answers'),
+      // What to write, then one thing on paper for each answer. On a sheet the list folds back out of sight. There can
+      // be any number: the shapes come round again, and whole rows of them go on to the next page.
+      const total = c.items.length;
+      const across = sheet ? (total <= 6 ? 2 : total <= 12 ? 3 : 4) : total <= 5 ? total : total <= 8 ? 4 : total <= 10 ? 5 : 6;
+      const ring = sheet ? (across > 3 ? 4.8 : 4) : across > 4 ? 6.8 : 5; // round its number: never too small to read
+      const thing = (n: number) => { const sh = PAPER_SHAPES[n % PAPER_SHAPES.length]; return `<svg viewBox="-1 -1 68 48" style="transform:rotate(${sh.tilt}deg)" aria-hidden="true">${sh.art}<circle class="num" cx="${sh.n[0]}" cy="${sh.n[1]}" r="${ring}"/><text x="${sh.n[0]}" y="${(sh.n[1] + ring * .42).toFixed(2)}" style="font-size:${(ring * (ring > 5 ? 1.1 : 1)).toFixed(1)}px">${n + 1}</text></svg>`; };
+      const things = (from: number, to: number, more = false) => `<div class="pa-things${more ? ' more' : ''}">${c.items.slice(from, to).map((_, n) => thing(from + n)).join('')}</div>`;
+      const steps = (from: number, to: number) => `<ol class="pa-chart-steps">${c.items.slice(from, to).map((item, n) => `<li><b class="n">${from + n + 1}</b><span>${esc(thingToWrite(item.title))}</span></li>`).join('')}</ol>`;
+      const chart = (html: string) => piece(`<div class="pa-chart" style="--pa-across:${across}">${html}</div>`, 'Guess my answers');
+      const pages: ActivityPrintPiece[] = [];
+      if (sheet) {
+        const row = total <= 6 ? 64 : total <= 12 ? 46 : 36;
+        const list = c.items.reduce((mm, item) => mm + Math.ceil(thingToWrite(item.title).length / 36) * 7, 0) / 2 + 16;
+        let at = Math.min(total, Math.max(1, Math.floor((240 - list) / row)) * across);
+        pages.push(chart(`${steps(0, total)}<div class="pa-foldline"><span>Fold</span></div>${things(0, at)}`));
+        for (const rows = Math.floor(240 / row) * across; at < total; at += rows) pages.push(chart(things(at, at + rows, true)));
+      } else if (total <= 18) pages.push(chart(steps(0, total) + things(0, total)));
+      else {
+        for (let at = 0; at < total; at += 20) pages.push(chart(steps(at, at + 20)));
+        for (let at = 0; at < total; at += across) pages.push(chart(things(at, at + across, true)));
+      }
+      return [...pages,
         how('Learners write one or two words on each thing, not in the list.', sheet ? 'They fold the list back along the line and swap sheets with a partner.' : 'They cover the list with a book and show a partner their answers.', 'The partner chooses an answer, guesses what it is about, and asks one more question.')];
     }
     case 'languageMaze': {

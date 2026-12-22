@@ -89,7 +89,6 @@ export function BoardPanel({ editor, node, pos, update }: ElementProps) {
             <PHint>{BOARD_RULE[mover]} Learners see this beside the board.</PHint>
             <PSeg label="Turn order" value={s.turnOrder ?? 'fixed'} options={[['fixed', 'Set order'], ['random', 'Random']] as const} set={(turnOrder) => set({ turnOrder })} />
             <PCheck on={!!s.teamScoring} set={(teamScoring) => set({ teamScoring })}>Score the current groups as teams</PCheck>
-            {mover === 'die' && <PCheck on={!!s.printDie} set={(printDie) => set({ printDie })}>Include a die net in print</PCheck>}
           </div>
         )}
       </section>

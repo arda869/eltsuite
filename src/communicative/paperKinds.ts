@@ -5,6 +5,7 @@ import { type ActivityConfig, type ActivityKind } from './model';
 //    of its own, which has a spacious design, and back (print.place on the task, set in the Paper view).
 //  - What learners cut into cards or strips is always a worksheet. Cue cards are one from the second card on, because
 //    each learner has a different one, unless the teacher moves them back to the lesson.
+//  - A ranking is short, so it only ever prints in the lesson.
 //  - Where partners have different halves, learner A's prints in the lesson and learner B's on the last page, so
 //    nobody sees the other's. On a worksheet they are half a page each, cut in the middle.
 //  - The task then says which worksheet to take (“Worksheet 2 · One each”) or which page to go to.
@@ -32,8 +33,8 @@ const EACH = { line: 'One each', each: 'One for each learner' };
 const GROUP = { line: 'One for your group', each: 'One for each group' };
 const SET = { line: 'One set for your group', each: 'One set for each group' };
 const PAIR = { line: 'One each: ', each: 'One set for each pair' };
-// Each kind as a sheet of its own. cut: it always is one. pair: learner B's half goes on the last page of the lesson.
-const SHEETS: Record<ActivityKind, PaperKind & { cut?: boolean; pair?: boolean }> = {
+// Each kind as a sheet of its own. cut: it always is one. stay: it never is. pair: learner B's half goes on the last page of the lesson.
+const SHEETS: Record<ActivityKind, PaperKind & { cut?: boolean; stay?: boolean; pair?: boolean }> = {
   dominoes: { form: 'cards', cut: true, ...SET },
   memory: { form: 'cards', cut: true, ...SET },
   strips: { form: 'cards', cut: true, ...SET },
@@ -60,7 +61,7 @@ const SHEETS: Record<ActivityKind, PaperKind & { cut?: boolean; pair?: boolean }
   languageMaze: { form: 'portrait', ...EACH },
   logicGrid: { form: 'portrait', ...EACH },
   formFill: { form: 'portrait', ...EACH },
-  ranking: { form: 'portrait', ...EACH },
+  ranking: { form: 'portrait', stay: true, ...EACH },
   hangman: { form: 'portrait', ...EACH },
   opinion: { form: 'portrait', ...EACH },
 
@@ -70,12 +71,12 @@ const SHEETS: Record<ActivityKind, PaperKind & { cut?: boolean; pair?: boolean }
 
 type Placed = Pick<ActivityConfig, 'kind' | 'items'>;
 /** Whether the teacher can choose where this activity prints. */
-export const canMove = (c: Placed) => !SHEETS[c.kind].cut && SHEETS[c.kind].form !== 'teacher' && SHEETS[c.kind].form !== 'none';
+export const canMove = (c: Placed) => !SHEETS[c.kind].cut && !SHEETS[c.kind].stay && SHEETS[c.kind].form !== 'teacher' && SHEETS[c.kind].form !== 'none';
 /** Partners have different halves of it. */
 export const isPairSheet = (kind: ActivityKind) => !!SHEETS[kind].pair;
 /** Where an activity prints, and the words about it. place: the task's print.place, which always wins. */
 export function paperKind(c: Placed, place?: string | null): PaperKind {
-  const inLesson = canMove(c) && (place ? place === 'lesson' : c.kind !== 'cue' || c.items.length < 2);
+  const inLesson = SHEETS[c.kind].stay || canMove(c) && (place ? place === 'lesson' : c.kind !== 'cue' || c.items.length < 2);
   return inLesson ? { ...SHEETS[c.kind], form: 'inline' } : SHEETS[c.kind];
 }
 /** Kinds that need the page's whole width in Dense, when they print in the lesson. */

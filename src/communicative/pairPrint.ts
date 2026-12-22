@@ -52,13 +52,16 @@ export function printPairActivity(c: ActivityConfig, o: ActivityPrintOptions, k:
       const question = c.settings.caseQuestion ? `<p class="pa-pair-question">${esc(c.settings.caseQuestion)}</p>` : '';
       const evidenceSheet = k.piece(`<div class="pa-pair-sheet">${question}<span class="pa-label">Evidence for everyone</span>${evidence.map(item => `<section class="pa-pair-evidence">${item.title && item.title !== plainText(item.content) ? `<h3>${esc(item.title)}</h3>` : ''}${k.picture(item, o)}<div>${esc(plainText(item.content))}</div></section>`).join('')}</div>`, 'Evidence');
       const roleCards = roles.length ? [k.piece(k.grid(roles.map((item, n) => k.card(`<header class="pa-role-head"><div><small>Role</small><h3>${esc(item.title)}</h3></div><b class="pa-letter">${String.fromCharCode(65 + n % 26)}</b></header><div class="pa-role-body">${k.picture(item, o)}<div class="pa-role-text"><p>${esc(plainText(item.content))}</p></div></div>`, 'pa-cue pa-pair-role')), 2, 100), 'Role cards', true)] : [];
+      // A short case and the group's decision share a worksheet.
+      const short = o.sheet && evidence.every(item => !item.picture?.src) && evidence.reduce((n, item) => n + 160 + plainText(item.content).length, c.settings.caseQuestion?.length ?? 0) < 1100;
       const record = k.piece(`<div class="pa-pair-sheet pa-pair-record">
-        <h3 class="pa-pair-h">Our decision</h3>${o.sheet ? question : ''}
+        <h3 class="pa-pair-h">Our decision</h3>${o.sheet && !short ? question : ''}
         ${options.length ? `<ul class="pa-pair-options">${options.map(option => `<li><i class="pa-tick-box"></i>${esc(option)}</li>`).join('')}</ul>` : lines(1)}
         <h3 class="pa-pair-h">Our reasons</h3>${lines(o.sheet ? 10 : 4)}
         <h3 class="pa-pair-h">Who agrees</h3>
         <ul class="pa-pair-agree">${Array.from({ length: 5 }, () => '<li><span class="pa-pair-name"></span><i class="pa-tick-box"></i></li>').join('')}</ul>
       </div>`, 'Record sheet');
+      if (short) return [{ ...evidenceSheet, html: evidenceSheet.html.replace(/<\/div>$/, '') + record.html.replace(/^<div[^>]*>/, '') }, ...roleCards, k.how('Learners keep their roles to themselves and use them in the discussion.')];
       return [evidenceSheet, ...roleCards, record, k.how('Learners keep their roles to themselves and use them in the discussion.')];
     }
   }

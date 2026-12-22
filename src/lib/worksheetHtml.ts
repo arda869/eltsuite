@@ -384,7 +384,7 @@ const isInline = (t: WsTask, c: ActivityConfig) => ['none', 'inline'].includes(k
 const activityPieces = (t: WsTask, c: ActivityConfig) => printActivity(c, { mono: MONO, media: MEDIA, sheet: !isInline(t, c), renderItem: (item) => (t.activityBlocks?.[item.id] ?? []).map(block).join(''), words: cardWords(t) });
 // An activity in several parts is several sheets, so each starts a page of its own.
 const sheetPieces = (pieces: ActivityPrintPiece[], form: PaperForm) => pieces.filter((p) => !p.teacher).map((p, i) => ({ html: p.html, form: p.cutout ? ('cards' as const) : form === 'landscape' ? ('landscape' as const) : ('portrait' as const), letter: p.letter, own: i > 0 && !p.cutout }));
-// What learners cut out of an activity that prints in the lesson: a die to make, the role cards of a case conference.
+// What learners cut out of an activity that prints in the lesson: the role cards of a case conference.
 const cutPieces = (t: WsTask, c: ActivityConfig) => isInline(t, c) ? activityPieces(t, c).filter((p) => p.cutout) : [];
 
 /** The worksheets a lesson prints, in order, with their numbers. */
@@ -411,7 +411,7 @@ export function worksheetsOf(items: WsItem[], alone = false): Worksheet[] {
     // The teacher's own name for the task, when this is its only worksheet; else what the activity is.
     const name = own.length + cards.length === 1 && !/^(untitled )?task\s*\d*$/i.test(t.title.trim()) ? t.title.trim() : '';
     if (!family) for (const c of own) {
-      const cut = cutPieces(t, c), kind = cut.length ? { ...CARDS_PAPER, line: c.kind === 'board' ? 'A die to make' : 'One role card each' } : kindOf(t, c);
+      const cut = cutPieces(t, c), kind = cut.length ? { ...CARDS_PAPER, line: 'One role card each' } : kindOf(t, c);
       const letters = kind.form !== 'halves' ? [] : c.kind === 'spot' ? (c.settings.versions ?? []).map((_, n) => String.fromCharCode(65 + n)) : ['A', 'B'];
       add({ ...base, key: `${id}:${c.id}`, title: (cut.length ? cut[0].label : name || c.settings.formTitle?.trim()) || ACTIVITY_LABELS[c.kind], form: kind.form, letters, line: kind.line, each: letters.length > 2 ? 'One set for each group' : kind.each, repeat: !cut.length && kind.form === 'cards' && kind.each === CARDS_PAPER.each,
         sheets: () => sheetPieces(cut.length ? cut : activityPieces(t, c), kind.form) });
@@ -565,6 +565,7 @@ h1 { margin: 0 0 ${small ? 2.5 : 3.2}mm; font: 800 ${small ? 12.5 : 15.5}pt/1.12
 
 /* Body: one or two columns of fixed height, filled by the layout script */
 .cols { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(${cols}, 1fr); column-gap: ${L.gap}mm; padding: ${L.pad}mm var(--side) 0; }
+.later > .cols { padding-top: var(--side); }
 .col { height: 100%; overflow: hidden; }
 .ws-credit { margin-top: 6mm; padding-top: 2.5mm; border-top: .5pt solid #d6d3cd; display: flex; flex-direction: column; gap: .6mm; font: 7.5pt/1.4 Karla, sans-serif; color: #6f6a64; break-inside: avoid; } .ws-credit b { font-weight: 700; color: #4b4843; }
 .foot { flex: none; display: flex; justify-content: space-between; align-items: center; height: ${small ? 11 : 14}mm; padding-left: var(--side); font: 500 6.8pt Karla, sans-serif; color: #4b4843; }
@@ -1032,7 +1033,10 @@ ${templates}
   function newPage(bandId) {
     var page = document.createElement('div');
     page.className = bandId === 'band-key' ? 'page key-page' : 'page';
-    page.innerHTML = byId(bandId).innerHTML + '<div class="cols"></div>' + byId('foot').innerHTML;
+    // The header band is on the first page of each part; the next ones start under a plain margin.
+    var first = !pagesEl.querySelector(bandId === 'band-key' ? '.key-page' : '.page:not(.key-page)');
+    if (!first) page.className += ' later';
+    page.innerHTML = (first ? byId(bandId).innerHTML : '') + '<div class="cols"></div>' + byId('foot').innerHTML;
     var wrap = page.querySelector('.cols');
     var cols = [];
     for (var i = 0; i < COLS; i++) { var c = document.createElement('div'); c.className = 'col'; wrap.appendChild(c); cols.push(c); }
@@ -1232,8 +1236,6 @@ ${templates}
     if (PARTS.length > 1) { pagesEl = document.createElement('div'); pagesEl.className = 'ws-part'; pagesEl.setAttribute('data-version', SFX.slice(1)); rootEl.appendChild(pagesEl); }
     // The lesson, then the worksheets it uses, in order, then the teacher's pages.
     flow('u-main', 'band-main');
-    // The lesson's QR code is on its first page only.
-    Array.prototype.slice.call(pagesEl.querySelectorAll('.page:not(:first-child) > .band .band-qr')).forEach(function (q) { q.parentNode.classList.remove('has-qr'); q.remove(); });
     layoutWorksheets(Array.prototype.slice.call(byId('worksheets').content.children), pagesEl, byId('foot').innerHTML, fitActivity, [pagesEl], pagesEl.querySelectorAll('.page').length);
     flow('u-key', 'band-key');
     ${opts.lessonStyle === 'young' ? `// A final split may advance to an unused column. Do not print an empty trailing sheet.

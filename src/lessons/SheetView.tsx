@@ -137,9 +137,11 @@ export function SheetView({ parts, blocks, after, zoom = 'width', focus, onMove,
     // Each column is laid out as if it were a page of its own (its "slot"), then drawn where it is. A page has
     // a slot for each column; a wide task (a board, a grid) has one across the page, and what follows it has
     // columns under it. The slots are made as the tasks are laid out.
-    const pageTop = (L.band + L.pad) * MM, pageBottom = PAGE.h - L.foot * MM, fullW = PAGE.w - 2 * side;
+    const firstTop = (L.band + L.pad) * MM, laterTop = L.side * MM, pageBottom = PAGE.h - L.foot * MM, fullW = PAGE.w - 2 * side;
+    // The header band is on the first page only.
+    const topOf = (page: number) => (page ? laterTop : firstTop);
     const slots: { page: number; x: number; w: number; top: number; bottom: number }[] = [];
-    const add = (page: number, wide: boolean, top = pageTop) => {
+    const add = (page: number, wide: boolean, top = topOf(page)) => {
       if (wide) slots.push({ page, x: side, w: fullW, top, bottom: pageBottom });
       else for (let c = 0; c < L.cols; c++) slots.push({ page, x: side + c * (colW + gap), w: colW, top, bottom: pageBottom });
     };
@@ -150,9 +152,9 @@ export function SheetView({ parts, blocks, after, zoom = 'width', focus, onMove,
     const dy = (s: number) => (page(s) - s) * P;
     const dx = (s: number) => at(s).x;
     return {
-      cols: L.cols, colW, fullW, top, bottom, page, dy, dx, inner: pageBottom - pageTop, unitGap: L.unitGap * MM, sectionGap: L.sectionGap * MM,
+      cols: L.cols, colW, fullW, top, bottom, page, dy, dx, inner: pageBottom - firstTop, unitGap: L.unitGap * MM, sectionGap: L.sectionGap * MM,
       width: (s: number) => at(s).w,
-      part: (s: number) => at(s).top > pageTop,
+      part: (s: number) => at(s).top > topOf(at(s).page),
       reset: () => void (slots.length = 0),
       /** The first slot of the page after slot s's. */
       nextPage: (s: number, wide = false) => { const pg = page(s); let k = s; while (k < slots.length && slots[k].page === pg) k++; if (k === slots.length) add(pg + 1, wide); return k; },
@@ -498,7 +500,7 @@ export function SheetView({ parts, blocks, after, zoom = 'width', focus, onMove,
       <div className="sh-paper" style={{ width: PAGE.w, height: pages * P - PAGE.gap + stretch.extra, transform: scale !== 1 ? `scale(${scale})` : undefined, ['--k' as string]: scale }}>
         {Array.from({ length: pages }, (_, i) => (
           <div key={i} className={'sh-sheet' + (i === stretch.page && stretch.extra > 0 ? ' stretched' : '')} style={{ top: i * P + (i > stretch.page ? stretch.extra : 0), height: PAGE.h + (i === stretch.page ? stretch.extra : 0) }} aria-hidden="true">
-            <Piece css={css} html={i ? parts.band.replace(/<div class="band-qr">[\s\S]*?<\/div>/, '').replace('band has-qr', 'band') : parts.band} />
+            {i === 0 && <Piece css={css} html={parts.band} />}
             <Piece css={css} className="sh-pagefoot" html={parts.foot.replace('<span class="pn"></span>', `<span class="pn">${i + 1}</span>`)} />
           </div>
         ))}

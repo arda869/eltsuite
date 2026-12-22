@@ -41,7 +41,7 @@ export type ActivitySettings = {
   seconds?: number; timerDirection?: 'down' | 'up'; timerFor?: 'class' | 'individual' | 'group'; timerSize?: 'large' | 'inline'; pinsVisible?: 'reveal' | 'after' | 'always'; pinMove?: boolean; colours?: ActivityColours; scoring?: boolean; useful?: string; listenerTask?: string;
   nameOnce?: boolean; showFollowUp?: boolean; layout?: 'list' | 'grid' | 'diamond';
   noCorrectAnswer?: boolean; showNames?: boolean; lowLabel?: string; highLabel?: string; askReason?: boolean;
-  versions?: { name: string; picture: ActivityPicture }[]; differences?: Difference[]; printCards?: number; printDie?: boolean;
+  versions?: { name: string; picture: ActivityPicture }[]; differences?: Difference[]; printCards?: number;
   mover?: 'die' | 'coin'; // board: a six-sided die (move 1 to 6), or a coin (the 1 side moves 1 square, the head 2). Die when not set.
   memoryLayout?: 'single' | 'two';
   mazeCols?: number; mazePath?: string[]; mazeStart?: string; mazeFinish?: string; mazeDiagonal?: boolean;
@@ -94,7 +94,7 @@ export function validateActivity(c: ActivityConfig): ActivityIssue[] {
   }
   if (c.kind === 'findSomeone' && (c.items.length < 6 || c.items.length > 16)) issue('items', 'Use between 6 and 16 prompts.');
   if (c.kind === 'guessChart') {
-    if (c.items.length < 4 || c.items.length > 12) issue('items', 'Use between 4 and 12 things to write.');
+    if (c.items.length < 4) issue('items', 'Add at least 4 things to write.');
     c.items.forEach((item, n) => { if (!item.title.trim()) issue(`items.${n}.title`, `Write a prompt for thing ${n + 1}.`); });
   }
   if (['cue', 'taboo', 'survey', 'opinion'].includes(c.kind) && !c.items.length) issue('items', 'Add at least one item.');

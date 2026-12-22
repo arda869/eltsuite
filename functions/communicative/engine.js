@@ -1056,7 +1056,7 @@ function validateActivity(c) {
   }
   if (c.kind === "findSomeone" && (c.items.length < 6 || c.items.length > 16)) issue("items", "Use between 6 and 16 prompts.");
   if (c.kind === "guessChart") {
-    if (c.items.length < 4 || c.items.length > 12) issue("items", "Use between 4 and 12 things to write.");
+    if (c.items.length < 4) issue("items", "Add at least 4 things to write.");
     c.items.forEach((item, n) => {
       if (!item.title.trim()) issue(`items.${n}.title`, `Write a prompt for thing ${n + 1}.`);
     });
