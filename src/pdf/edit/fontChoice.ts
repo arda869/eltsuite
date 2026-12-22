@@ -7,8 +7,8 @@ export type Shipped = { key: string; label: string; kind: Family; like: RegExp; 
 export const SHIPPED: Shipped[] = [
   { key: 'carlito', label: 'Carlito', kind: 'sans', like: /calibri|carlito/, files: ['edit/Carlito-Regular.ttf', 'edit/Carlito-Bold.ttf', 'edit/Carlito-Italic.ttf', 'edit/Carlito-BoldItalic.ttf'], licence: 'OFL 1.1' },
   { key: 'caladea', label: 'Caladea', kind: 'serif', like: /cambria|caladea/, files: ['edit/Caladea-Regular.ttf', 'edit/Caladea-Bold.ttf', 'edit/Caladea-Italic.ttf', 'edit/Caladea-BoldItalic.ttf'], licence: 'OFL 1.1' },
-  { key: 'karla', label: 'Karla', kind: 'sans', like: /karla/, files: ['Karla-Regular.ttf'], licence: 'OFL 1.1' },
-  { key: 'fraunces', label: 'Fraunces', kind: 'serif', like: /fraunces/, files: ['Fraunces-Regular.ttf'], licence: 'OFL 1.1' },
+  { key: 'karla', label: 'Karla', kind: 'sans', like: /karla/, files: ['Karla-Regular.ttf', 'edit/Karla-Bold.ttf'], licence: 'OFL 1.1' },
+  { key: 'fraunces', label: 'Fraunces', kind: 'serif', like: /fraunces/, files: ['Fraunces-Regular.ttf', 'edit/Fraunces-Bold.ttf'], licence: 'OFL 1.1' },
   { key: 'atkinson', label: 'Atkinson Hyperlegible', kind: 'sans', like: /atkinson/, files: ['atkinson/Regular.ttf', 'atkinson/Bold.ttf', 'atkinson/Italic.ttf'], licence: 'OFL 1.1' },
   { key: 'sans', label: 'Liberation Sans', kind: 'sans', like: /arial|helvetica|liberationsans/, files: ['liberation/LiberationSans-Regular.ttf', 'liberation/LiberationSans-Bold.ttf', 'liberation/LiberationSans-Italic.ttf', 'liberation/LiberationSans-BoldItalic.ttf'], licence: 'OFL 1.1' },
   { key: 'serif', label: 'Liberation Serif', kind: 'serif', like: /times|liberationserif/, files: ['edit/LiberationSerif-Regular.ttf', 'edit/LiberationSerif-Bold.ttf', 'edit/LiberationSerif-Italic.ttf', 'edit/LiberationSerif-BoldItalic.ttf'], licence: 'OFL 1.1' },

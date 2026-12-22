@@ -24,7 +24,7 @@ export type BlockStyle = { font: string; label: string; key: string; size: numbe
 export type Block = {
   id: string; page: number; text: string; runs: EditRun[]; styles: Record<number, BlockStyle>;
   align: Align; lead: number; size: number; indent: number; lines: number; width: number;
-  view: ViewBox; room: number; locked: '' | 'unreadable' | 'vertical' | 'rtl';
+  view: ViewBox; room: number; locked: '' | 'unreadable' | 'vertical' | 'rtl' | 'script';
   marker?: string; markerView?: ViewBox; edit?: TextEdit; clash?: Clash;
 };
 export type Clash = 'text' | 'picture' | 'box' | 'page' | null;
@@ -33,4 +33,4 @@ export type PageBlocks = { page: number; kind: 'text' | 'scan' | 'empty'; ocr: b
 export type FontNote = { from: string; to: string; missing: string[] };
 export type Change = { runs: EditRun[]; align?: Align; width?: number; moveX?: number; moveY?: number; lead?: number; fit?: number };
 export type Made = { edit: TextEdit | null; note: FontNote | null; clash: Clash; noLetters?: string[] };
-export type Refusal = 'password' | 'restricted' | 'encrypted' | 'damaged';
+export type Refusal = 'password' | 'restricted' | 'encrypted' | 'damaged' | 'locked';

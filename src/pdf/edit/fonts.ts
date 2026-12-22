@@ -1,7 +1,7 @@
 import type { PDFDict, PDFObject, PDFRef } from 'pdf-lib';
-import { parseContent, latin1 } from './content';
+import { at, mul, parseContent, latin1, type M6 } from './content';
 import { baseEncoding, nameToUnicode } from './glyphNames';
-import { TrueType, browserFont, hasName, readCff, readType1Names, type CffInfo } from './sfnt';
+import { STEMS, TrueType, browserFont, hasName, readCff, readType1Names, stemOf, type CffInfo } from './sfnt';
 
 // A font inside a PDF: what each code on the page says and how wide it is, and which letters the
 // font can really draw. Fonts in PDFs usually hold only the letters the page uses.
@@ -100,19 +100,47 @@ export class PdfFont {
         if (df instanceof lib.PDFArray) for (let i = 0; i < df.size(); i++) { const v = df.lookup(i); if (v instanceof lib.PDFNumber) c = v.asNumber(); else if (v instanceof lib.PDFName) diff.set(c++, v.decodeText()); }
       }
       base ??= !this.info.embedded || !this.symbolic ? baseEncoding('StandardEncoding') : null;
-      const cm = !base && !map && this.ttf ? this.ttf.unicode() : null;
+      // No table says what the codes mean: only the letter's own number in the font can tell, if it is there.
+      let back: Map<number, string> | null = null;
+      if (!base && !map && this.ttf) { back = new Map(); for (const t of this.ttf.cmaps()) if (t.platform === 3 && t.encoding === 1) t.map.forEach((g, ch) => { if (!back!.has(g)) back!.set(g, String.fromCodePoint(ch)); }); }
       const first = nu(dict, 'FirstChar'), ws = dict.lookup(lib.PDFName.of('Widths'));
       this.dw = nu(fd, 'MissingWidth');
       if (ws instanceof lib.PDFArray) for (let k = 0; k < ws.size(); k++) { const v = ws.lookup(k); if (v instanceof lib.PDFNumber) this.widths.set(first + k, v.asNumber()); }
       this.names = Array.from({ length: 256 }, (_, c) => diff.get(c) ?? '');
       for (let c = 0; c < 256; c++) {
-        const u = map?.uni.get(c) ?? (diff.has(c) ? nameToUnicode(diff.get(c)!) : base ? base[c] : cm?.has(c) ? String.fromCharCode(c) : '');
+        const u = map?.uni.get(c) ?? (diff.has(c) ? nameToUnicode(diff.get(c)!) : base ? base[c] : back?.get(this.gidOf(c)) ?? '');
         if (u) this.uni.set(c, u);
         if (!this.widths.size || !(ws instanceof lib.PDFArray)) { const w = u ? std14(name, u) : null; if (w !== null) this.widths.set(c, w); }
       }
       if (!this.uni.size) this.unreadable = true;
     }
     for (const [c, u] of this.uni) if (/[\ufb00-\ufb06]/.test(u)) this.uni.set(c, u.normalize('NFKC')); // “ﬁ” is read as f and i
+    this.weigh(fd, dict);
+  }
+  // Bold that isn't in the font's name: from its description, or from how thick its letters are drawn.
+  private weigh(fd: PDFDict | undefined, dict: PDFDict) {
+    const { PDFName: N, PDFNumber: Nu, PDFDict: D, PDFRawStream: RS, PDFArray: A } = this.lib;
+    const named = this.info.bold || (/light|thin|regular|roman|book/i.test(this.info.name) && !this.type3);
+    const v = fd?.lookup(N.of('FontWeight'));
+    if (v instanceof Nu && v.asNumber() >= 600) this.info.bold = true;
+    const all: number[] = [], feet: number[] = [];
+    const cp = this.type3 ? dict.lookup(N.of('CharProcs')) : undefined, fm = dict.lookup(N.of('FontMatrix'));
+    for (const [code, u] of this.uni) {
+      if (!STEMS.includes(u) || all.length > 8) continue;
+      let w: number | null = null;
+      const shape = this.ttf ? this.ttf.outline(this.gidOf(code)) : null;
+      if (this.ttf && shape) { w = stemOf(shape, this.ttf.upm); const f = 'lIihnmkTHFPrf'.includes(u) ? stemOf(shape, this.ttf.upm, 0.012) : null; if (w && f) feet.push(f / w); }
+      else if (cp instanceof D && fm instanceof A) {
+        const s = cp.lookup(N.of(this.names[code]));
+        if (s instanceof RS) try { w = stemOf(drawn(this.lib.decodePDFRawStream(s).decode(), fm.asArray().map((x) => (x as unknown as { asNumber(): number }).asNumber()) as M6), 1); } catch { /* drawn some other way */ }
+      }
+      if (w && w > 0.02 && w < 0.35) all.push(w);
+    }
+    // Feet on its letters: a serif font, whatever its name says.
+    if (this.info.kind === 'sans' && feet.length > 2 && feet.sort((a, b) => a - b)[feet.length >> 1] > 1.7) this.info.kind = 'serif';
+    if (named || this.info.bold) return;
+    if (all.length) this.info.bold = all.sort((a, b) => a - b)[all.length >> 1] > (this.info.kind === 'serif' ? 0.13 : 0.108);
+    else { const sv = fd?.lookup(N.of('StemV')); if (sv instanceof Nu && sv.asNumber() >= 130) this.info.bold = true; }
   }
   private readCMap(s: PDFObject) {
     const uni = new Map<number, string>();
@@ -138,10 +166,12 @@ export class PdfFont {
     for (let i = 0; i + n <= b.length; i += n) {
       const code = n === 2 ? (b[i] << 8) | b[i + 1] : b[i];
       this.seen.add(code);
-      out.push({ code, len: n, uni: this.uni.get(code) ?? '', w: this.widthOf(code) });
+      out.push({ code, len: n, uni: this.uni.get(code) ?? (this.blank(code) ? ' ' : ''), w: this.widthOf(code) });
     }
     return out;
   }
+  // A code nobody explains that draws nothing is a space.
+  private blank(code: number) { const g = this.ttf ? this.gidOf(code) : 0; return g > 0 && !!this.ttf && g < this.ttf.glyphs && !this.ttf.drawn(g); }
   widthOf(code: number) { return (this.widths.get(code) ?? this.dw) * this.scale; }
   bytes(c: Code): number[] { return c.len === 2 ? [c.code >> 8, c.code & 255] : [c.code]; }
 
@@ -203,7 +233,7 @@ export class PdfFont {
   }
   private joined: string[] | null = null;
   missing(text: string): string[] {
-    return [...new Set(this.letters(text.normalize('NFC')))].filter((c) => c.trim() && !this.encode(c));
+    return [...new Set(this.letters(text.normalize('NFC')))].filter((c) => c.trim() && c !== '\u00ad' && !this.encode(c));
   }
   // The same letters for the browser, so typing looks like the page.
   forBrowser(): Uint8Array | null {
@@ -222,6 +252,25 @@ export class PdfFont {
       return browserFont(this.file.kind, this.file.b, map, (g) => back.get(g) ?? 500, this.cff?.count ?? 0);
     } catch { return null; }
   }
+}
+// What a letter kept as a drawing looks like, as straight pieces.
+function drawn(b: Uint8Array, m0: M6): [number, number][][] {
+  const out: [number, number][][] = [], stack: M6[] = [];
+  let m = m0, p: [number, number] = [0, 0];
+  const n = (v: unknown) => (typeof v === 'number' ? v : 0), put = (x: number, y: number) => out[out.length - 1]?.push(at(m, x, y));
+  for (const { op, args: a } of parseContent(b)) {
+    if (op === 'q') stack.push(m); else if (op === 'Q') m = stack.pop() ?? m;
+    else if (op === 'cm') m = mul(a.map(n) as M6, m);
+    else if (op === 'm') { out.push([]); put(n(a[0]), n(a[1])); p = [n(a[0]), n(a[1])]; }
+    else if (op === 'l') { put(n(a[0]), n(a[1])); p = [n(a[0]), n(a[1])]; }
+    else if (op === 're') { const [x, y, w, h] = a.map(n); out.push([]); put(x, y); put(x + w, y); put(x + w, y + h); put(x, y + h); }
+    else if (op === 'c' || op === 'v' || op === 'y') {
+      const v = a.map(n), [x1, y1, x2, y2, x3, y3] = op === 'c' ? v : op === 'v' ? [...p, ...v] : [...v, v[2], v[3]];
+      for (const t of [0.25, 0.5, 0.75, 1]) { const u = 1 - t; put(u ** 3 * p[0] + 3 * u * u * t * x1 + 3 * u * t * t * x2 + t ** 3 * x3, u ** 3 * p[1] + 3 * u * u * t * y1 + 3 * u * t * t * y2 + t ** 3 * y3); }
+      p = [x3, y3];
+    }
+  }
+  return out;
 }
 // Letters that may stand in for each other when a font has only one of them.
 const ALIKE: Record<string, string[]> = { '’': ["'"], '‘': ["'"], "'": ['’'], '“': ['"'], '”': ['"'], '"': ['”'], '‑': ['-'], '\u00ad': ['-'] };

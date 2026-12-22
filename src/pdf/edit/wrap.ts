@@ -2,7 +2,7 @@
 // from the font that will draw it.
 import type { Align } from './blocks';
 
-export type Cell = { ch: string; w: number };
+export type Cell = { ch: string; w: number; hyphen?: number }; // hyphen: the width of a soft hyphen when a line ends with it
 export type Laid = { from: number; to: number; x: number; width: number; stretch: number; last: boolean };
 const space = (c: string) => c === ' ' || c === '\t';
 
@@ -14,6 +14,7 @@ export function wrap(cells: Cell[], width: number, o: { align: Align; indent?: n
     let end = to;
     while (end > from && space(cells[end - 1].ch)) end--;
     let w = 0, gaps = 0;
+    if (!last && end > from) w += cells[end - 1].hyphen ?? 0;
     for (let k = from; k < end; k++) { w += cells[k].w; if (space(cells[k].ch)) gaps++; }
     const room = width - ind - w;
     const stretch = o.align === 'justify' && !last && gaps && room > 0 ? room / gaps : 0;
@@ -28,7 +29,7 @@ export function wrap(cells: Cell[], width: number, o: { align: Align; indent?: n
       if (c.ch === '\n') { forced = true; break; }
       if (!space(c.ch) && w + c.w > width - ind + slack && k > i) break;
       w += c.w;
-      if (space(c.ch)) brk = k + 1;
+      if (space(c.ch) || (c.hyphen !== undefined && w + c.hyphen <= width - ind + slack)) brk = k + 1;
       else if (/[-–—/]/.test(c.ch) && k + 1 < cells.length && !space(cells[k + 1].ch) && k > i && /\p{L}/u.test(cells[k - 1].ch) && /\p{L}/u.test(cells[k + 1].ch)) brk = k + 1;
     }
     if (k >= cells.length) { push(i, k, !o.openEnd, ind); break; }

@@ -1,7 +1,7 @@
 // From letters at exact spots to lines and paragraphs: a PDF only says where each letter goes, so
 // this works out what belongs together, as a reader would. No PDF code here, only positions.
 
-export type Letter = { i: number; uni: string; u: number; v: number; w: number; size: number; look: string; under?: boolean; bold?: boolean };
+export type Letter = { i: number; uni: string; u: number; v: number; w: number; size: number; look: string; under?: boolean; bold?: boolean; silent?: boolean }; // silent: part of the letter beside it
 export type Line = { letters: Letter[]; text: string; u0: number; u1: number; v: number; size: number; marker?: Letter[]; markerText?: string; look: string };
 export type Align = 'left' | 'center' | 'right' | 'justify';
 export type Para = { lines: Line[]; align: Align; lead: number; size: number; left: number; right: number; indent: number; width: number };
@@ -26,7 +26,7 @@ export function toLines(letters: Letter[]): Line[] {
   }
   for (const r of rows) {
     if (!r.ls.length) continue;
-    const ls = r.ls.sort((a, b) => a.u - b.u);
+    const ls = joinAccents(r.ls.sort((a, b) => a.u - b.u));
     const parts: Letter[][] = [[ls[0]]];
     for (let k = 1; k < ls.length; k++) {
       const p = parts[parts.length - 1], q = p[p.length - 1], l = ls[k];
@@ -43,8 +43,19 @@ export function toLines(letters: Letter[]): Line[] {
   }
   return segs;
 }
+// An accent drawn over its letter (“´” and “e”), as older typesetting programs do: read as one, “é”.
+const OVER: Record<string, string> = { '´': '\u0301', '`': '\u0300', '¨': '\u0308', 'ˆ': '\u0302', '^': '\u0302', '˜': '\u0303', '~': '\u0303', '¸': '\u0327', 'ˇ': '\u030c', '˘': '\u0306', '˚': '\u030a', '¯': '\u0304', '˛': '\u0328', '˙': '\u0307', '˝': '\u030b' };
+function joinAccents(ls: Letter[]): Letter[] {
+  return ls.map((l, k) => {
+    const near = (o: Letter | undefined): o is Letter => !!o && /^\p{L}$/u.test(o.uni) && Math.min(o.u + o.w, l.u + l.w) - Math.max(o.u, l.u) > 0.5 * Math.min(o.w, l.w);
+    if (OVER[l.uni] && (near(ls[k + 1]) || near(ls[k - 1]))) return { ...l, uni: '', silent: true };
+    const a = [ls[k - 1], ls[k + 1]].find((o) => o && OVER[o.uni] && /^\p{L}$/u.test(l.uni) && Math.min(o.u + o.w, l.u + l.w) - Math.max(o.u, l.u) > 0.5 * Math.min(o.w, l.w));
+    return a ? { ...l, uni: ((l.uni === 'ı' ? 'i' : l.uni) + OVER[a.uni]).normalize('NFC') } : l;
+  });
+}
 function seg(ls: Letter[], v: number): Line | null {
   // Bold faked by drawing a letter twice: one letter, both of its drawings.
+  ls = ls.map((l) => (l.uni || l.silent ? l : { ...l, uni: '\ufffd' }));
   const kept: Letter[] = [];
   const twin = new Map<Letter, Letter[]>();
   for (const l of ls) {
@@ -60,9 +71,11 @@ function seg(ls: Letter[], v: number): Line | null {
   const out: Letter[] = [];
   let text = '';
   kept.forEach((l, k) => {
-    const p = kept[k - 1];
-    if (p && p.uni.trim() && l.uni.trim() && gaps[k - 1] > usual + 0.17) { out.push({ ...l, i: -1, uni: ' ', u: p.u + p.w, w: l.u - p.u - p.w, look: p.look, under: p.under && l.under }); text += ' '; }
-    const uni = l.uni === '\u00a0' ? ' ' : l.uni || '\ufffd';
+    let j = k - 1;
+    while (j >= 0 && kept[j].silent) j--;
+    const p = kept[j], gap = p ? (l.u - p.u - p.w) / l.size : 0;
+    if (p && p.uni.trim() && l.uni.trim() && gap > usual + 0.17) { out.push({ ...l, i: -1, uni: ' ', u: p.u + p.w, w: l.u - p.u - p.w, look: p.look, under: p.under && l.under }); text += ' '; }
+    const uni = l.uni === '\u00a0' ? ' ' : l.uni || (l.silent ? '' : '\ufffd');
     out.push(uni === l.uni ? l : { ...l, uni });
     text += uni;
     for (const t of twin.get(l) ?? []) out.push({ ...t, uni: '' });
@@ -163,7 +176,8 @@ function finish(lines: Line[], page: Around): Para {
 
 // The paragraph as one text to type in, and which letter each part looks like.
 export type Run = { t: string; s: number; u?: boolean };
-export function toRuns(p: Para): Run[] {
+// `known` holds the page's words: “infor-” and “mation” are one word when “information” is among them.
+export function toRuns(p: Para, known?: Set<string>): Run[] {
   const out: Run[] = [];
   const add = (t: string, l: Letter) => {
     const last = out[out.length - 1];
@@ -175,7 +189,11 @@ export function toRuns(p: Para): Run[] {
     if (k < p.lines.length - 1) {
       const end = line.text.trimEnd(), last = out[out.length - 1];
       last.t = last.t.trimEnd();
-      if (!/[\p{L}][-\u00ad]$/u.test(end)) last.t += ' ';
+      if (!/[\p{L}][-\u2010\u00ad]$/u.test(end)) last.t += ' ';
+      else if (/[-\u2010]$/.test(last.t)) {
+        const a = /\p{L}+(?=.$)/u.exec(end)?.[0] ?? '', b = /^\p{Ll}+/u.exec(p.lines[k + 1].text.trimStart())?.[0];
+        if (b && known?.has((a + b).toLowerCase())) last.t = last.t.slice(0, -1) + '\u00ad'; // a hyphen that shows only at the end of a line
+      }
     }
   });
   const last = out[out.length - 1];

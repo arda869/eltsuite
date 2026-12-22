@@ -123,8 +123,7 @@ export class PdfEditor {
       const ids = this.glyphIds(p), runs = this.runsOf(p);
       const edit = mine.find((e): e is TextEdit => e.k === 'text' && e.id === id);
       if (edit && !edit.runs.length) continue;
-      const text = textOf(runs), known = [...text].filter((c) => c === '\ufffd').length;
-      const locked = m.glyphs[ids[0]].font.vertical ? 'vertical' : known > 0.15 * text.length ? 'unreadable' : /[\u0590-\u08ff]/.test(text) ? 'rtl' : '';
+      const text = textOf(runs), locked = lockOf(text, m.glyphs[ids[0]].font);
       const styles: Record<number, BlockStyle> = {};
       for (const r of [...runs, ...(edit?.runs ?? [])]) if (r.s >= 0) styles[r.s] ??= this.styleOf(m, r.s);
       const box = edit ? await this.boxOf(pg, edit) : this.paraBox(p);
@@ -148,10 +147,18 @@ export class PdfEditor {
     const seen = m.glyphs.length - pg.skipped;
     return { page: n, kind: covers && seen < 20 ? 'scan' : m.glyphs.length || m.pictures.length ? 'text' : 'empty', ocr: pg.skipped > 0, blocks, pictures, width: turned ? H : W, height: turned ? W : H };
   }
+  private wordCache = new WeakMap<Para, Set<string>>();
+  private wordsOf(p: Para): Set<string> {
+    for (const pg of this.pages.values()) if (!this.wordCache.has(p) && pg.paras.includes(p)) {
+      const w = new Set(pg.paras.flatMap((x) => x.lines.flatMap((l) => l.text.toLowerCase().match(/\p{L}{4,}/gu) ?? [])));
+      pg.paras.forEach((x) => this.wordCache.set(x, w));
+    }
+    return this.wordCache.get(p) ?? new Set();
+  }
   private runsOf(p: Para): EditRun[] {
     const v = new Map<number, number>();
     p.lines.forEach((l) => l.letters.forEach((x) => { const d = x.v - l.v; if (x.i >= 0 && Math.abs(d) > 0.03 * l.size) v.set(x.i, +d.toFixed(2)); }));
-    return toRuns(p).map((r) => ({ ...r, ...(v.has(r.s) ? { r: v.get(r.s) } : {}) }));
+    return toRuns(p, this.wordsOf(p)).map((r) => ({ ...r, ...(v.has(r.s) ? { r: v.get(r.s) } : {}) }));
   }
   private paraBox(p: Para): Box & { lines: number } {
     return { x0: p.left, x1: Math.max(...p.lines.map((l) => l.u1)), y1: p.lines[0].v + UP * p.lines[0].size + 0.12 * p.size, y0: p.lines[p.lines.length - 1].v - DOWN * p.size, lines: p.lines.length };
@@ -182,9 +189,7 @@ export class PdfEditor {
       });
       const got = fromFile(parts);
       if (got) {
-        // Letters kept as drawings (Type 3) say nothing about their weight: tell the teacher.
-        const k = got.findIndex((c, i) => want[i].g.font.type3 && c.f !== want[i].g.font);
-        return { faces: got.map((c) => ({ pdf: c.f, ours: null, bold: false, italic: false })), note: k < 0 ? null : { from: this.styleOf(m, runs[k].s).label, to: got[k].f.info.name, missing: want[k].g.font.missing(want[k].text) }, noLetters: [] };
+return { faces: got.map((c) => ({ pdf: c.f, ours: null, bold: false, italic: false })), note: null, noLetters: [] };
       }
     }
     const lead = want.reduce((a, w) => (w.text.length > a.text.length ? w : a), want[0]);
@@ -196,7 +201,7 @@ export class PdfEditor {
     for (const s of list) {
       const f = await this.loadOurs(s, 0);
       loaded.set(s.key, f);
-      const r = fromOurs([s], all, (_, t) => [...new Set([...t])].filter((c) => c.trim() && !f.ttf.unicode().get(c.codePointAt(0)!)));
+      const r = fromOurs([s], all, (_, t) => [...new Set([...t])].filter((c) => c.trim() && c !== '\u00ad' && !f.ttf.unicode().get(c.codePointAt(0)!)));
       if (r.font) { font = r.font; missing = []; break; }
       if (!missing.length || r.missing.length < missing.length) missing = r.missing;
     }
@@ -204,7 +209,7 @@ export class PdfEditor {
     const chosen = font;
     const faces = await Promise.all(want.map(async (w) => { const style = (w.bold ? 1 : 0) + (w.italic ? 2 : 0); const f = await this.loadOurs(chosen, style); return { pdf: null, ours: f, bold: w.bold && !(f.style & 1), italic: w.italic && !(f.style & 2) }; }));
     const lacks = [...new Set(want.flatMap((w) => w.g.font.missing(w.text)))];
-    return { faces, note: picked === chosen.key ? null : { from: this.styleOf(m, lead.g.i).label, to: chosen.label, missing: lacks }, noLetters: [] };
+    return { faces, note: picked === chosen.key || (chosen.like.test(plain(lead.g.font.info.name)) && !faces.some((f) => f.bold || f.italic)) ? null : { from: this.styleOf(m, lead.g.i).label, to: chosen.label, missing: lacks }, noLetters: [] };
   }
 
   // ---- laying out -----------------------------------------------------------------------------
@@ -225,6 +230,7 @@ export class PdfEditor {
         c += ch.length;
         if (i < e.from || i >= e.to) continue;
         let w = 0, gap = 0;
+        if (ch === '\u00ad') { const w = face.pdf ? (face.pdf.encode('-')?.w ?? 0) * size * g.hs : (face.ours!.ttf.width(face.ours!.ttf.unicode().get(45) ?? 0) / face.ours!.ttf.upm) * size; cells.push({ ch, w: 0, hyphen: w, run: k, size, gap: 0 }); continue; }
         if (ch !== '\n') {
           const isSpace = ch === ' ' || ch === '\t';
           if (face.pdf) { const code = face.pdf.encode(isSpace ? ' ' : ch); w = (code ? code.w : isSpace ? 0.25 : 0) * size * g.hs; if (isSpace) { if (face.pdf === g.font && habits.space) w = habits.space * size; else w += g.st.tw * Math.abs(unit) * g.hs * (code?.len === 1 ? 1 : 0); } }
@@ -248,7 +254,8 @@ export class PdfEditor {
     if (!p) return { pair: new Map<string, number>(), track: 0, space: 0 };
     if (!this.habitCache.has(p)) {
       const pair = new Map<string, number>(), all: number[] = [], spaces: number[] = [];
-      for (const l of p.lines) l.letters.forEach((b, k) => {
+      // A justified line is spread out on purpose; its last line shows how the letters really sit.
+      for (const l of p.align === 'justify' ? p.lines.slice(-1) : p.lines) l.letters.forEach((b, k) => {
         const a = l.letters[k - 1];
         if (a && a.uni && b.uni && a.i >= 0 && b.i >= 0 && a.look === b.look && a.uni.trim() && b.uni.trim()) { const d = (b.u - a.u - a.w) / b.size; if (Math.abs(d) < 0.5) { pair.set(a.uni + b.uni, d); all.push(d); } }
         if (b.uni === ' ') { const n = l.letters[k + 1]; if (n && a) spaces.push((n.u - a.u - a.w) / a.size); }
@@ -273,6 +280,7 @@ export class PdfEditor {
     const pg = this.page(n), p = this.find(n, id), m = pg.model, ang = pg.dirs.get(p)!;
     const had = current(edits, n).find((e): e is TextEdit => e.k === 'text' && e.id === id);
     const runs = tidy(ch.runs);
+    if (lockOf(textOf(this.runsOf(p)), m.glyphs[this.glyphIds(p)[0]].font)) throw new Refused('locked');
     const all = this.glyphIds(p);
     const blank: TextEdit = { k: 'text', id, page: n, base, g: rangesOf(all), runs, from: 0, to: textOf(runs).length, al: ch.align ?? had?.al ?? p.align, lead: ch.lead ?? had?.lead ?? p.lead, ind: p.indent, ang, u: p.left, v: p.lines[0].v, w: ch.width ?? had?.w ?? p.width, ...(ch.fit ? { fit: ch.fit } : {}) };
     if (!textOf(runs).trim()) return { edit: { ...blank, g: rangesOf([...all, ...this.markerIds(p)]), runs: [], from: 0, to: 0 }, note: null, clash: null };
@@ -310,12 +318,14 @@ export class PdfEditor {
     const { lines, cells } = await this.lay(pg, out);
     // Lines after the change that came out as they were: leave those alone too.
     let tail = 0;
+    const chars = [0];
+    for (const x of cells) chars.push(chars[chars.length - 1] + x.ch.length);
     if (k + lines.length === p.lines.length) {
       while (tail < lines.length - 1) {
         const l = lines[lines.length - 1 - tail].laid, li = p.lines[p.lines.length - 1 - tail];
         const now = cells.slice(l.from, l.to).map((x) => x.ch).join(''), startB = b.length - (a.length - at0[p.lines.length - 1 - tail]);
         const j = at0[p.lines.length - 1 - tail];
-        if (now !== li.letters.map((x) => x.uni).join('').trimEnd() || a.slice(j).join('') !== b.slice(startB).join('') || out.from + l.from !== startB) break;
+        if (now !== li.letters.map((x) => x.uni).join('').trimEnd() || a.slice(j).join('') !== b.slice(startB).join('') || out.from + chars[l.from] !== startB) break;
         tail++;
       }
     }
@@ -452,7 +462,8 @@ export class PdfEditor {
           const u0 = u, items: (number[] | number)[] = [];
           let shift = 0;
           for (; k < laid.to && cells[k].run === run; k++) {
-            const c = cells[k], isSpace = c.ch === ' ' || c.ch === '\t';
+            const soft = cells[k].hyphen !== undefined, c = soft ? { ...cells[k], ch: '-', w: cells[k].hyphen! } : cells[k], isSpace = c.ch === ' ' || c.ch === '\t';
+            if (soft && (k < laid.to - 1 || laid.last)) continue;
             const w = c.w + (isSpace ? laid.stretch : 0);
             let drawn = 0, b: number[] | null = null;
             if (face.pdf) { const code = face.pdf.encode(isSpace ? ' ' : c.ch); if (code) { b = face.pdf.bytes(code); drawn = code.w * size * g.hs; } }
@@ -636,6 +647,15 @@ export class PdfEditor {
     return this.doc.save({ addDefaultPage: false, updateFieldAppearances: false, objectsPerTick: Infinity });
   }
 }
+// Why a block can't be changed safely, or '' when it can. One letter we can't read is enough.
+function lockOf(text: string, font: PdfFont): Block['locked'] {
+  if (font.vertical) return 'vertical';
+  if (/[\ufffd\u0000-\u0008]/.test(text) || (text.match(/[\ue000-\uf8ff]/g)?.length ?? 0) > 0.3 * text.length) return 'unreadable';
+  if (/[\u0590-\u08ff\ufb1d-\ufdff\ufe70-\ufefc]/.test(text)) return 'rtl';
+  if (/[\u0900-\u109f\u1780-\u17ff\u1a20-\u1aaf\ua8e0-\ua8ff]/.test(text)) return 'script'; // letters that change shape together
+  return '';
+}
+const plain = (n: string) => n.toLowerCase().replace(/[^a-z]/g, '');
 const COPIED = new WeakSet<object>();
 
 // Only the latest change to each block, of the present original.

@@ -16,6 +16,7 @@ export const CASES = {
   press: [['GRAMMAR', ['FOCUS', 'PRACTICE']], ['No, I have', null], ['We use the present', 'We use the present perfect for news, too. Someone has just arrived, or a team has won. We often add just, already or yet to these sentences.']],
   ipa: [['think', ['think /θɪŋk/', 'thinking /ˈθɪŋkɪŋ/']], ['measure', null], ['Çağla', 'Çağla and Zoë drank coffee near the Vistula, and Şule wrote to José in Łódź.'], ['The schwa', ['most common', 'most frequent']]],
   rotated: [['A page saved', ['page saved', 'handout that was saved']], ['Fold along', null], ['This page is turned', 'This page is still turned in the file. New words must follow the same direction as the old ones, on the screen and on paper.']],
+  hard: [['The first flight', ['a final form', 'the last form of the week']], ['A new reading', ['open until ten', 'open for the whole evening']], ['Plain Windows', ['can still be read', 'are still safe to change']], ['At the station', ['At the station', 'By the sea']]],
   forms: [['Green Lane', ['Language School', 'School of English']], ['Page 1 has', null], ['Our summer course', 'Our winter course starts on the third of January. Lessons are in the evening, and there is a film every Friday. Please bring a dictionary.']],
 };
 const nice = (s) => s.replace(/\s+/g, ' ');

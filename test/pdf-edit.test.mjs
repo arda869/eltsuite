@@ -7,6 +7,7 @@ import { CASES, editFor, everything } from './pdf-edit-proof.mjs';
 const B = await bundle('src/pdf/edit/blocks.ts'), Wr = await bundle('src/pdf/edit/wrap.ts'), F = await bundle('src/pdf/edit/fontChoice.ts');
 
 // Letters set in lines, each 0.5 of the size wide.
+const squash = (t) => t.replace(/[\s\u00ad-]/g, '');
 let id = 0;
 const line = (t, u, v, o = {}) => [...t].map((c, k) => ({ i: id++, uni: c, u: u + k * (o.size ?? 10) * 0.5, v, w: (o.size ?? 10) * 0.5, size: o.size ?? 10, look: o.look ?? 'a' })).filter((l) => !(o.noSpaces && l.uni === ' '));
 const paras = (...ls) => B.toParas(B.toLines(ls.flat()), { left: 0, right: 600 });
@@ -76,9 +77,9 @@ test('font choice: the page’s own, then the same family, then ours for the who
 });
 
 for (const name of Object.keys(CASES)) test(`${name}: old words leave the file, new ones are real text, the rest reads as before`, async () => {
-  const r = await editFor(name), before = await textOf(r.bytes), after = await textOf(r.saved), all = name === 'forms' ? '' : await everything(r.saved);
+  const r = await editFor(name), before = name === 'hard' ? (await (await open(r.bytes)).listBlocks(0)).blocks.map((b) => b.text).join(' ') : await textOf(r.bytes), after = (await textOf(r.saved)) + (name === 'hard' ? ' ' + (await (await open(r.saved)).listBlocks(0)).blocks.map((b) => b.text).join(' ') : ''), all = name === 'forms' ? '' : await everything(r.saved);
   for (const g of r.gone) { assert.ok(before.includes(g), `the test looks for words that were there: ${g}`); assert.ok(!after.includes(g), `“${g}” can still be read`); assert.ok(!all.includes(g), `“${g}” is still in the file`); }
-  for (const e of r.edits) for (const w of e.runs.map((x) => x.t).join('').split(/\s+/)) assert.ok(after.replace(/\s/g, '').includes(w), `“${w}” is on the page`);
+  for (const e of r.edits) for (const w of e.runs.map((x) => x.t).join('').split(/\s+/)) assert.ok(squash(after).includes(squash(w)), `“${w}” is on the page`);
   const ed = await open(r.saved), again = await ed.listBlocks(0);
   assert.ok(again.blocks.length > 0, 'the saved page can be edited again');
 });
@@ -120,6 +121,23 @@ test('hidden second copies of the words (for screen readers) go too', async () =
   const back = await lib.PDFDocument.load(await saveWith(bytes, [edit]));
   const tagged = [...back.context.enumerateIndirectObjects()].filter(([, o]) => o instanceof lib.PDFDict && o.get(N.of('ActualText')));
   assert.ok(tagged.length <= put - 1, 'and in the structure of the page');
+});
+test('a block that can’t be changed safely says why and is left alone; the rest of its page can be edited', async () => {
+  const ed = await open(await fixture('hard')), { blocks } = await ed.listBlocks(0);
+  assert.deepEqual(blocks.map((b) => b.locked).sort(), ['', '', '', '', '', '', 'rtl', 'script', 'unreadable', 'unreadable']);
+  for (const b of blocks.filter((x) => x.locked)) await assert.rejects(ed.makeEdit(0, b.id, { runs: [] }, 0), (e) => e.why === 'locked');
+});
+test('hyphens at line ends: gone when the word is one word, kept when it is two', async () => {
+  const t = (await (await open(await fixture('hard'))).listBlocks(0)).blocks.map((b) => b.text).join('\n');
+  assert.match(t, /sum\u00admer/); assert.match(t, /infor\u00admation/); assert.match(t, /well-known/); assert.match(t, /The café was .*Zoë in June/);
+});
+test('a bold heading stays bold, also when the font’s name doesn’t say so', async () => {
+  const bytes = await fixture('coursebook'), ed = await open(bytes), b = (await ed.listBlocks(0)).blocks.find((x) => x.text.startsWith('Think'));
+  assert.equal(Object.values(b.styles)[0].bold, true);
+  const { edit, note } = await ed.makeEdit(0, b.id, { runs: [{ ...b.runs[0], t: 'Talk about it' }] }, 0);
+  assert.equal(note, null, 'the same design: nothing to tell');
+  const after = (await (await open(await saveWith(bytes, [edit]))).listBlocks(0)).blocks.find((x) => x.text === 'Talk about it');
+  assert.equal(Object.values(after.styles)[0].bold, true);
 });
 test('a scan says it is a picture; protected PDFs are refused, with the reason', async () => {
   assert.equal((await (await open(await fixture('scan'))).listBlocks(0)).kind, 'scan');

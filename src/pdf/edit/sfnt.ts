@@ -42,6 +42,32 @@ export class TrueType {
     const n = Math.max(1, u16(hhea, 34));
     return u16(hmtx, Math.min(gid, n - 1) * 4) || 0;
   }
+  // The outline of a simple letter, as straight pieces; [] for one built from others.
+  outline(gid: number): [number, number][][] {
+    const g = this.glyph(gid), n = g.length ? i16(g, 0) : 0;
+    if (n <= 0) return [];
+    const ends = Array.from({ length: n }, (_, k) => u16(g, 10 + k * 2)), count = ends[n - 1] + 1;
+    let o = 10 + n * 2;
+    o += 2 + u16(g, o);
+    const flags: number[] = [];
+    while (flags.length < count && o < g.length) { const f = g[o++]; flags.push(f); if (f & 8) for (let r = g[o++]; r > 0; r--) flags.push(f); }
+    const read = (short: number, same: number) => { let v = 0; return flags.map((f) => { if (f & short) v += f & same ? g[o++] : -g[o++]; else if (!(f & same)) { v += i16(g, o); o += 2; } return v; }); };
+    const xs = read(2, 16), ys = read(4, 32), out: [number, number][][] = [];
+    let a = 0;
+    for (const z of ends) {
+      const p = Array.from({ length: z - a + 1 }, (_, k) => ({ x: xs[a + k], y: ys[a + k], on: !!(flags[a + k] & 1) })), full: typeof p = [];
+      p.forEach((q, k) => { const r = p[(k + 1) % p.length]; full.push(q); if (!q.on && !r.on) full.push({ x: (q.x + r.x) / 2, y: (q.y + r.y) / 2, on: true }); });
+      const s = Math.max(0, full.findIndex((q) => q.on)), line: [number, number][] = [];
+      for (let k = 0; k < full.length; k++) {
+        const q = full[(s + k) % full.length], r = full[(s + k + 1) % full.length], b = line[line.length - 1];
+        if (q.on) line.push([q.x, q.y]);
+        else if (b) for (const t of [0.25, 0.5, 0.75]) line.push([(1 - t) ** 2 * b[0] + 2 * t * (1 - t) * q.x + t * t * r.x, (1 - t) ** 2 * b[1] + 2 * t * (1 - t) * q.y + t * t * r.y]);
+      }
+      out.push(line);
+      a = z + 1;
+    }
+    return out;
+  }
   cmaps(): CmapTable[] {
     if (this.cmapsRead) return this.cmapsRead;
     const t = this.tables.get('cmap'), out: CmapTable[] = [];
@@ -71,6 +97,18 @@ export class TrueType {
     return all.sort((a, b) => b.map.size - a.map.size)[0]?.map ?? new Map();
   }
 }
+
+// How thick the first upright of a letter is, a quarter of the size above the line. Bold is about
+// 0.14 of the size, regular about 0.09.
+export function stemOf(shape: [number, number][][], em: number, height = 0.25): number | null {
+  const y = height * em + 0.00013 * em, xs: [number, number][] = [];
+  for (const c of shape) c.forEach((p, k) => { const q = c[(k + 1) % c.length]; if (p[1] <= y !== q[1] <= y) xs.push([p[0] + ((y - p[1]) / (q[1] - p[1])) * (q[0] - p[0]), q[1] > p[1] ? 1 : -1]); });
+  xs.sort((a, b) => a[0] - b[0]);
+  let inside = 0;
+  for (const [x, d] of xs) if (!(inside += d)) return (x - xs[0][0]) / em;
+  return null;
+}
+export const STEMS = 'lIihnmrkbTtHEFLPRDB';
 
 // The names (or CIDs) of the letters in a CFF font, in glyph order; null where it can't be read.
 export type CffInfo = { cid: boolean; names: string[]; cids: number[]; count: number };
