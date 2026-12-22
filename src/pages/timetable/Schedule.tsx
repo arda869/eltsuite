@@ -97,7 +97,7 @@ export function MiniMonth({ anchor, from, to, busy, onPick }: { anchor: number; 
           const band = !!to && d >= from && d < to;
           const dow = (new Date(d).getDay() + 6) % 7;
           return (
-            <button key={d} type="button" className={'ttb-mini-d' + (new Date(d).getMonth() !== m ? ' out' : '') + (isToday(d) ? ' today' : '') + (band ? ' in' : '') + (band && (d === from || dow === 0) ? ' in-a' : '') + (band && (addDays(d, 1) >= to || dow === 6) ? ' in-b' : '') + (sameDay(d, anchor) ? ' sel' : '') + (busy(d) ? ' busy' : '')} onClick={() => onPick(d)} aria-label={new Date(d).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })} aria-current={isToday(d) ? 'date' : undefined}>
+            <button key={d} type="button" className={'ttb-mini-d' + (new Date(d).getMonth() !== m ? ' out' : '') + (isToday(d) ? ' today' : '') + (band ? ' in' : '') + (band && (d === from || dow === 0) ? ' in-a' : '') + (band && (addDays(d, 1) >= to || dow === 6) ? ' in-b' : '') + (sameDay(d, anchor) ? ' picked' : '') + (busy(d) ? ' busy' : '')} onClick={() => onPick(d)} aria-label={new Date(d).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })} aria-current={isToday(d) ? 'date' : undefined}>
               <span>{new Date(d).getDate()}</span>
             </button>
           );

@@ -32,7 +32,7 @@
 .ttb-mini-d.in-a { border-radius: 15px 0 0 15px; }
 .ttb-mini-d.in-b { border-radius: 0 15px 15px 0; }
 .ttb-mini-d.in-a.in-b { border-radius: 15px; }
-.ttb-mini-d.sel > span { box-shadow: inset 0 0 0 1.5px var(--accent-text); }
+.ttb-mini-d.picked > span { box-shadow: inset 0 0 0 1.5px var(--accent-text); }
 .ttb-mini-d.today > span { background: var(--accent-text); color: var(--paper); font-weight: 700; box-shadow: none; }
 .ttb-mini-d.busy::after { content: ''; position: absolute; bottom: 2px; left: 50%; width: 4px; height: 4px; margin-left: -2px; border-radius: 50%; background: color-mix(in srgb, var(--accent) 80%, var(--ink)); }
 .ttb-mini-d.today.busy::after { bottom: 3px; background: var(--paper); }
