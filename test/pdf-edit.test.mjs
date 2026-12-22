@@ -253,6 +253,17 @@ test('pictures: moved, made smaller, deleted', async () => {
   assert.ok((await images(bytes)) > 0); assert.equal(await images(gone), 0, 'and its data leaves the file');
 });
 void assets; void engine;
+test('the clearer font: every paragraph that can be edited, gaps kept, and nothing on top of its neighbours', async () => {
+  const bytes = await fixture('worksheet'), ed = await open(bytes), words = await ed.listWords(0), b = words.blocks.find((x) => /quick breakfast/.test(x.text)), w = b.words.find((x) => x.t === 'quick');
+  const gap = (await ed.setGaps(0, b.id, [{ id: 'g', from: w.from, to: w.to }], 60, 0)).edit, { edits, left } = await ed.clearer(0, [gap]);
+  assert.ok(edits.length >= 8, `${edits.length} changed, ${left} left`);
+  const after = await ed.listBlocks(0, edits), before = await ed.listBlocks(0, [gap]);
+  assert.deepEqual(after.blocks.map((x) => x.text.replace(/\n/g, ' ')), before.blocks.map((x) => x.text.replace(/\n/g, ' ')), 'the same words');
+  assert.ok(after.blocks.every((x) => x.lines <= before.blocks.find((y) => y.id === x.id).lines + 1)); assert.ok(after.blocks.every((x) => !x.clash || x.clash === before.blocks.find((y) => y.id === x.id).clash));
+  assert.equal(edits.find((e) => e.id === b.id).gaps.length, 1);
+  const out = await saveWith(bytes, edits), text = await textOf(out); assert.match(text, /walks to the station/); assert.doesNotMatch(text, /quick/);
+  const doc = await lib.PDFDocument.load(out); assert.ok(doc.context.enumerateIndirectObjects().some(([, o]) => /Atkinson/.test(String(o))), 'drawn in Atkinson');
+});
 test('a copy of some pages holds nothing of the others, also when a link leads to one', async () => {
   const d = await lib.PDFDocument.create(), f = await d.embedFont('Helvetica'), one = d.addPage([400, 400]), two = d.addPage([400, 400]);
   one.drawText('For learners', { x: 40, y: 300, size: 14, font: f }); two.drawText('SECRETKEY', { x: 40, y: 300, size: 14, font: f });

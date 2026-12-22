@@ -141,3 +141,32 @@ export async function pictureAndCode(s, base, axe, found) {
   await p.goto(base + url.path); await p.locator('.play-title').waitFor(); assert.equal(await p.locator('.play-title').innerText(), 'At the station');
   return known(s);
 }
+
+export async function largerPrint(s, base, axe, found) {
+  const { p } = s;
+  await size(p);
+  await openDoc(p, base, await seedPdf(p, 'worksheet', 'Daily routines'));
+  await tool(p, 'Larger print').click();
+  const ready = () => p.locator('.sv[aria-busy="false"] canvas[data-drawn]').first().waitFor({ timeout: 120000 }), said = () => p.locator('.sv-n').innerText();
+  await ready();
+  const m = /(\d+) pages? of A4\. Most words are (\d+) pt in the PDF and (\d+) pt here/.exec(await said()); assert.ok(m, await said()); assert.ok(+m[3] >= +m[2] * 1.4, m[0]);
+  if (axe) await axe(p, 'PDF: Larger print', found);
+  await shot(p, 'larger');
+  const save = async () => { const [f] = await Promise.all([p.waitForEvent('download', { timeout: 60000 }), tool(p, 'Download').click()]); return new Uint8Array(await readFile(await f.path())); };
+  const big = await save(), before = await textOf(await fixture('worksheet')), after = await textOf(big);
+  for (const w of new Set(before.match(/\p{L}{4,}/gu))) assert.ok(after.includes(w), `“${w}” is in the larger copy`);
+  // As much ink as the page had, by area: nothing was cut off.
+  const ink = await p.evaluate(async ([a, b]) => {
+    const { openPdf } = await import('/src/pdf/pdfData.ts'), out = [];
+    for (const b64 of [a, b]) { const pdf = await openPdf(Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))); let n = 0; for (let i = 1; i <= pdf.numPages; i++) { const pg = await pdf.getPage(i), vp = pg.getViewport({ scale: 2 }), c = document.createElement('canvas'); c.width = vp.width; c.height = vp.height; const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); await pg.render({ canvasContext: g, viewport: vp }).promise; const d = g.getImageData(0, 0, c.width, c.height).data; for (let k = 0; k < d.length; k += 4) n += 255 - d[k + 1]; } out.push(n); }
+    return out;
+  }, [Buffer.from(await fixture('worksheet')).toString('base64'), Buffer.from(big).toString('base64')]);
+  const k = Math.sqrt(ink[1] / ink[0]); assert.ok(k > (+m[3] / +m[2]) * 0.93 && k < (+m[3] / +m[2]) * 1.07, `the ink grew as the words did: ${k}`);
+  // The clearer font, then A3.
+  await p.getByLabel('Clearer font').click(); await p.locator('.sv[aria-busy="true"]').waitFor(); await ready();
+  const { PDFDocument } = await import('pdf-lib'), clear = await PDFDocument.load(await save());
+  assert.ok(clear.context.enumerateIndirectObjects().some(([, o]) => /Atkinson/.test(String(o))), 'in the clearer font');
+  await p.getByRole('radio', { name: 'A3' }).click(); await p.waitForFunction(() => /of A3/.test(document.querySelector('.sv-n')?.textContent ?? ''), null, { timeout: 60000 });
+  const a3 = await PDFDocument.load(await save()); assert.equal(Math.round(a3.getPage(0).getWidth()), 842); assert.equal(a3.getPageCount(), 1);
+  return known(s);
+}

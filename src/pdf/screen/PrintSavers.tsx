@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { savePdf } from '../pdfExport';
 import { PageCanvas } from './ArrangePages';
 import { learnersCopy, printMade, teachersCopy, type CopyOf } from './copies';
-import { made, useMade } from './made';
+import { made, useMade, type Made } from './made';
 import { sheetsOf, sidesOf, type Layout } from './impose';
 import { blackAndWhite, impose, type PaperSize } from './savers';
 import { Ic, Panel, Seg, Switch } from './ui';
@@ -42,8 +42,9 @@ export function SaversPanel({ s, title, scanned, onClose }: { s: SaversState; ti
     </Panel>
   );
 }
-export function SheetsView({ s }: { s: SaversState }) {
-  const o = s.out, name = (i: number) => { const n = s.both ? Math.floor(i / 2) + 1 : i + 1; return `Sheet ${n}${s.both ? (i % 2 ? ', back' : ', front') : ''}`; };
+type Laid = { out: (Made & { how: Layout }) | null; both: boolean; busy: boolean; error: boolean; retry: () => void };
+export function SheetsView({ s, one = 'Sheet' }: { s: Laid; one?: string }) {
+  const o = s.out, name = (i: number) => { const n = s.both ? Math.floor(i / 2) + 1 : i + 1; return `${one} ${n}${s.both ? (i % 2 ? ', back' : ', front') : ''}`; };
   return (
     <div className="arr sv" aria-busy={s.busy}>
       <ol className="sv-list" aria-label="The sheets as they will print">{o?.sizes.map((z, i) => <li key={i} style={{ aspectRatio: `${z.w} / ${z.h}`, ['--r' as string]: z.w / z.h }}><span className="sv-sheet"><PageCanvas pdf={o.pdf} n={i} size={z} wide={560} />{o.how !== 'one' && <i className={z.w > z.h ? 'v' : 'h'} aria-hidden="true" />}</span><b>{name(i)}</b></li>)}</ol>

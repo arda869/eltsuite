@@ -19,6 +19,11 @@ export function dress(runs: EditRun[], from: number, to: number, look: Look): Ed
     return [{ ...r, t: r.t.slice(0, x) }, { ...r, ...look, t: r.t.slice(x, y) }, { ...r, t: r.t.slice(y) }];
   }));
 }
+// The space before each of these places becomes the end of a line.
+export function breakAt(runs: EditRun[], at: number[]): EditRun[] {
+  let k = 0;
+  return runs.map((r) => { const t = [...r.t].map((c, i) => (c === ' ' && at.includes(k + i + 1) ? '\n' : c)).join(''); k += r.t.length; return { ...r, t }; });
+}
 // The pieces in a stretch of the words.
 export function within(runs: EditRun[], from: number, to: number): EditRun[] {
   let k = 0;

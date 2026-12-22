@@ -38,6 +38,7 @@ async function answer(m: Ask): Promise<unknown> {
   if (m.kind === 'fit') return ed.makeFit(m.page, m.block, m.change, m.base, m.edits);
   if (m.kind === 'gaps') return ed.setGaps(m.page, m.block, m.gaps, m.length, m.base, m.edits);
   if (m.kind === 'words') return ed.listWords(m.page, m.edits);
+  if (m.kind === 'clearer') return ed.clearer(m.page, m.edits);
   if (m.kind === 'answers') return ed.answersIn(m.page, m.edits);
   if (m.kind === 'font') return ed.browserFont(m.page, m.letter);
   if (m.kind !== 'page' && m.kind !== 'apply') return;

@@ -46,7 +46,7 @@ export type Ask =
   | { kind: 'open'; key: string; bytes: Uint8Array }
   | { kind: 'blocks'; key: string; page: number; edits: PdfEdit[] }
   | { kind: 'edit' | 'fit'; key: string; page: number; block: string; change: Change; base: number; edits: PdfEdit[] }
-  | { kind: 'words' | 'answers'; key: string; page: number; edits: PdfEdit[] }
+  | { kind: 'words' | 'answers' | 'clearer'; key: string; page: number; edits: PdfEdit[] }
   | { kind: 'gaps'; key: string; page: number; block: string; gaps: Gap[]; length: 'same' | number; base: number; edits: PdfEdit[] }
   | { kind: 'finish'; bytes: Uint8Array; keep: number[] | null; stamps: Stamp[] }
   | { kind: 'font'; key: string; page: number; letter: number }

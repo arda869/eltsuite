@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { bundle } from './pdf-edit-lib.mjs';
-const P = await bundle('src/pdf/pagePlan.ts'), X = await bundle('src/pdf/screen/exercises.ts'), H = await bundle('src/pdf/screen/header.ts'), Ab = await bundle('src/pdf/screen/abPlan.ts'), Im = await bundle('src/pdf/screen/impose.ts');
+const P = await bundle('src/pdf/pagePlan.ts'), X = await bundle('src/pdf/screen/exercises.ts'), H = await bundle('src/pdf/screen/header.ts'), Ab = await bundle('src/pdf/screen/abPlan.ts'), Im = await bundle('src/pdf/screen/impose.ts'), L = await bundle('src/pdf/screen/largerPlan.ts');
 const order = (n, op) => P.plan(n, op).map((s) => ('old' in s ? s.old + 1 + (s.copy ? 'c' : '') : 'blank' in s ? '-' : `f${s.from + 1}`)).join(' ');
 
 test('pages: delete, move, copy, blank and pages from another file', () => {
@@ -45,6 +45,34 @@ test('print savers: every page once, a booklet in the order it is folded, and ho
   assert.equal(one(Im.sidesOf(5, 'booklet')), '- 1 | 2 - | - 3 | 4 5');
   for (const n of [1, 2, 3, 4, 7, 12, 33]) for (const how of ['one', 'two', 'booklet']) assert.deepEqual(Im.sidesOf(n, how).flat().filter((x) => x !== null).sort((a, b) => a - b), Array.from({ length: n }, (_, i) => i));
   assert.deepEqual([Im.sheetsOf(3, 'two', false), Im.sheetsOf(3, 'two', true), Im.sheetsOf(4, 'booklet', false)], [3, 2, 2]);
+});
+// A page drawn as boxes: [x, y, w, h] in points.
+const maskOf = (boxes, w = 595, h = 842) => { const on = new Uint8Array(w * h); for (const [x, y, bw, bh] of boxes) for (let j = y; j < y + bh; j++) on.fill(1, j * w + x, j * w + x + bw); return { w, h, on }; };
+const column = (x, w, y, n) => Array.from({ length: n }, (_, i) => [x, y + i * 16 + Math.floor(i / 6) * 14, w, 10]);
+const shown = (boxes, sheets) => boxes.every(([x, y, w, h]) => sheets.sets.some((s) => s.from.x <= x && s.from.y <= y && s.from.x + s.from.w >= x + w && s.from.y + s.from.h >= y + h));
+test('larger print: columns are read in order, every piece is on a page, and nothing is cut or on top of another', () => {
+  const boxes = [[43, 50, 508, 30], ...column(43, 230, 110, 30), ...column(310, 240, 113, 28)], parts = L.partsOf(maskOf(boxes));
+  assert.deepEqual(parts.map((p) => [p.x, p.w, p.rows.length]), [[43, 508, 1], [43, 230, 30], [310, 240, 28]]);
+  for (const k of [1.25, 1.5, 2]) {
+    const plan = L.largerPlan([parts], k), s = plan.pages[0];
+    assert.ok(shown(boxes, s), `${k}: every line is there whole`); assert.ok(s.least >= Math.min(k, 1.5), `${k}: larger by ${s.least}`);
+    const put = s.sets.map((q) => ({ page: q.page, x0: q.x, y0: q.y, x1: q.x + q.from.w * q.k, y1: q.y + q.from.h * q.k }));
+    for (const a of put) { assert.ok(a.x0 >= 27 && a.x1 <= plan.W - 27 && a.y0 >= 27 && a.y1 <= plan.H - 27, `${k}: on the page ${JSON.stringify(a)}`); for (const b of put) if (a !== b && a.page === b.page) assert.ok(a.x1 <= b.x0 + 0.1 || b.x1 <= a.x0 + 0.1 || a.y1 <= b.y0 + 0.1 || b.y1 <= a.y0 + 0.1, `${k}: apart`); }
+    // The first column is finished before the second starts.
+    const lefts = s.sets.map((q) => q.from.x); assert.ok(lefts.lastIndexOf(43) < lefts.indexOf(310));
+  }
+});
+test('larger print: a heading goes with what is under it', () => {
+  // A paragraph, a heading alone with wide white on both sides, and lines to write on.
+  const boxes = [...column(43, 508, 60, 11), [43, 270, 300, 12], ...Array.from({ length: 9 }, (_, i) => [43, 318 + i * 22, 508, 1])], s = L.largerPlan([L.partsOf(maskOf(boxes))], 1.5).pages[0];
+  const at = (y) => s.sets.find((q) => q.from.y <= y && q.from.y + q.from.h > y).page;
+  assert.equal(at(272), at(318), 'the heading and its first line'); assert.ok(shown(boxes, s));
+});
+test('larger print: a page that is one big box says it can’t be larger, and a page number at the foot is left out', () => {
+  assert.ok(L.largerPlan([L.partsOf(maskOf([[30, 30, 535, 780]]))], 1.5).pages[0].least < L.WELL);
+  const m = maskOf([...column(43, 508, 50, 20), [500, 800, 20, 8]]), p = L.partsOf(L.withoutFoot(m));
+  assert.equal(p[0].rows.length, 20); assert.equal(L.partsOf(m)[0].rows.length, 21);
+  const note = maskOf([...column(43, 508, 50, 40), [43, 760, 300, 30]]); assert.equal(L.withoutFoot(note), note, 'a footnote stays');
 });
 test('a comment finds its page through later changes, on its spot when the page turns, and says when the page went', () => {
   const trail = { 2: P.stepOf(4, { kind: 'move', pages: [0], to: 4 }, 1), 3: P.stepOf(4, { kind: 'rotate', pages: [3], dir: 1 }, 2), 4: P.stepOf(4, { kind: 'delete', pages: [0] }, 3) };

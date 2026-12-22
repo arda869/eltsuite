@@ -1,3 +1,4 @@
+import { breakAt, dress } from './runs';
 import type { PDFDict, PDFDocument, PDFObject, PDFRawStream, PDFRef } from 'pdf-lib';
 import { at, hexOf, inv, isDict, isName, mul, num, parseContent, splice, type M6, type Splice } from './content';
 import { toLines, toParas, toRuns, type Letter, type Para } from './blocks';
@@ -452,6 +453,38 @@ return { faces: got.map((c) => ({ pdf: c.f, ours: null, bold: false, italic: fal
       next(m.view.box.x0, m.view.box.x1, m.view.box.y0);
     }
     return free;
+  }
+  // Where a line of a paragraph ends although the next word would have fitted: places in its words.
+  private shortLines(p: Para): number[] {
+    const text = textOf(this.runsOf(p)), out: number[] = [];
+    let c = 0;
+    p.lines.forEach((l, i) => {
+      while (text[c] === ' ') c++;
+      if (i) { const before = p.lines[i - 1], word = /^\S*/.exec(text.slice(c))![0].length, w = l.letters.slice(0, word).reduce((k, x) => k + x.w, 0); if (p.width - (before.u1 - before.u0) > w + 0.6 * p.size) out.push(c); }
+      c += l.letters.map((x) => x.uni).join('').trimEnd().length;
+    });
+    return out;
+  }
+  // A page's changes with every word that can be edited in our clearer font. What doesn't fit, or has
+  // letters the font lacks, keeps its own; `left` counts those.
+  async clearer(n: number, edits: PdfEdit[]): Promise<{ edits: PdfEdit[]; left: number }> {
+    let all = current(edits, n), left = 0;
+    for (const b of (await this.listBlocks(n, all)).blocks) {
+      if (!/\p{L}/u.test(b.text)) continue;
+      const had = all.find((e): e is TextEdit => e.k === 'text' && e.id === b.id), pg = this.page(n), p = this.find(n, b.id), ends = this.shortLines(p);
+      const runs = dress(ends.length ? breakAt(b.runs, ends) : b.runs, 0, 0, { f: 'atkinson' }), lines = async (e: TextEdit | null) => (e ? (await this.boxOf(pg, e)).lines : p.lines.length), was = had ? await lines(had) : p.lines.length;
+      let done: TextEdit | null = null;
+      // Lines that end early on purpose (a list, an address) stay lines; in words changed already, they can't be told.
+      if (!b.locked && !(had && ends.length)) for (const s of [1, 0.98, 0.96, 0.94, 0.92, 0.9]) {
+        const fit = s * (had?.fit ?? 1), list = had?.full ? all.map((e) => (e === had ? { ...had, full: dress(had.full!, 0, 0, { f: 'atkinson' }) } : e)) : all;
+        const r = await this.makeEdit(n, b.id, { runs, ...(fit !== 1 ? { fit } : {}) }, had?.base ?? 0, list);
+        if (!r.edit || r.face !== 'atkinson') break;
+        const now = await lines(r.edit);
+        if ((!r.clash || r.clash === b.clash) && (now <= was || (!ends.length && now === was + 1 && (await this.roomUnder(pg, p, r.edit, list)) >= 2 * CLEAR))) { done = r.edit; break; }
+      }
+      if (done) all = [...all.filter((e) => e !== had), done]; else left++;
+    }
+    return { edits: all, left };
   }
   // One page's changes with the answers in the gaps, in as many lines as the gaps take.
   async answersIn(n: number, edits: PdfEdit[]): Promise<PdfEdit[]> {

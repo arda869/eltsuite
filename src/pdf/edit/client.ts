@@ -56,6 +56,8 @@ export const listWords = async (p: PdfRef, page: number, edits: PdfEdit[] = []) 
 export const setGaps = async (p: PdfRef, page: number, block: string, gaps: Gap[], length: 'same' | number, edits: PdfEdit[] = []) => send<Made>({ kind: 'gaps', key: await ready(p), page, block, gaps, length, base: p.rev, edits });
 // The same changes with the answers in the gaps, for the teacher's copy.
 export const withAnswersIn = async (p: PdfRef, page: number, edits: PdfEdit[]) => send<PdfEdit[]>({ kind: 'answers', key: await ready(p), page, edits });
+// A page's changes with its words in the clearer font, where they can be.
+export const clearerPage = async (p: PdfRef, page: number, edits: PdfEdit[]) => { const r = await send<{ edits: PdfEdit[]; left: number }>({ kind: 'clearer', key: await ready(p), page, edits }); return { ...r, edits: r.edits.map((e) => (e.base ? e : { ...e, base: p.rev })) }; };
 export const letterFont = async (p: PdfRef, page: number, letter: number) => send<Uint8Array | null>({ kind: 'font', key: await ready(p), page, letter });
 export const editedPage = async (p: PdfRef, page: number, edits: PdfEdit[]) => send<Uint8Array>({ kind: 'page', key: await ready(p), page, edits, pictures: await picturesFor(p, edits) });
 export const editedFile = async (p: PdfRef, edits: PdfEdit[]) => send<Uint8Array>({ kind: 'apply', key: await ready(p), page: 0, edits, pictures: await picturesFor(p, edits) });
