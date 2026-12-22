@@ -107,7 +107,7 @@ try {
   await d.waitForTimeout(800);
 
   // 3. The accessibility check passes, and the menu order is the one agreed.
-  assert.deepEqual(await d.locator('.document-menubar > span > [role=menuitem]').allInnerTexts(), ['File', 'Edit', 'View', 'Insert', 'Format', 'Tools', 'Table', 'Window', 'Help']);
+  assert.deepEqual(await d.locator('.document-menubar > span > [role=menuitem]').allInnerTexts(), ['File', 'Edit', 'View', 'Insert', 'Format', 'Language', 'Tools', 'Table', 'Window', 'Help']);
   await menuPick(d, 'Tools', 'Check accessibility…');
   const check = d.getByRole('dialog', { name: 'Accessibility check' });
   await check.getByText(/^Nothing to fix in this tab/).waitFor();
