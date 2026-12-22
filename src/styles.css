@@ -6412,7 +6412,7 @@ input.fd-name:hover { box-shadow: 0 0 0 1px var(--hair); }
 .sx.sil-mode .sx-lane, .sx.sil-mode .sx-clip { cursor: col-resize !important; }
 .sx .btn.sx-on { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 26%, var(--studio-field)); color: #fff; }
 /* Effects menu: above everything, in the studio's colours */
-.sx-sfxpop { position: fixed; z-index: 200; top: auto; width: min(480px, calc(100vw - 16px)); max-height: min(440px, 54vh); background: #24221f; box-shadow: 0 0 0 1px #3a3733, 0 18px 40px rgba(0, 0, 0, .55); color: var(--studio-ink, #ece7e1); --studio-dim: rgba(236, 231, 225, .55); }
+.sx-sfxpop { position: fixed; z-index: 200; top: auto; width: min(480px, calc(100vw - 16px)); max-height: 440px; background: #24221f; box-shadow: 0 0 0 1px #3a3733, 0 18px 40px rgba(0, 0, 0, .55); color: var(--studio-ink, #ece7e1); --studio-dim: rgba(236, 231, 225, .55); }
 .sx-sfxpop .sx-sfxh { color: #e9a77d; }
 .sx-sfxpop .sx-pick { color: #ece7e1; }
 .sx-sfxpop .sx-sfxrow:hover .sx-pick { background: #2f2d29; }

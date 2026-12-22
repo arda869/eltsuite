@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { useEffect, useId, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { SFX } from '../lib/mix';
 import { findEffects, usedLately } from '../lib/effectSearch';
@@ -18,12 +18,20 @@ export function EffectMenu({ onAdd, onHear, mine = [], more = [], chips }: { onA
   const [q, setQ] = useState('');
   const [at, setAt] = useState(0);
   const [recent, setRecent] = useState<string[]>([]);
-  const [place, setPlace] = useState<{ left: number; top?: number; bottom?: number }>({ left: 0 });
+  const [place, setPlace] = useState<CSSProperties>({ left: 0 });
   const opener = useRef<HTMLButtonElement>(null), pop = useRef<HTMLDivElement>(null), field = useRef<HTMLInputElement>(null);
   const id = useId();
+  // On the side of the button with more room, never over the bars at the top nor outside the window. Its list scrolls.
+  const put = () => {
+    const r = opener.current!.getBoundingClientRect(), left = Math.max(8, Math.min(r.left, window.innerWidth - 488)), end = window.innerHeight - 8;
+    const start = Math.max(0, opener.current!.closest('.sx')?.querySelector('.daw-transport')?.getBoundingClientRect().bottom ?? 0) + 8;
+    const above = r.top - 6 - start, below = end - r.bottom - 6, room = Math.max(above, below);
+    // In a very low window neither side is enough for the list, so it takes the whole height under the bars.
+    if (room < 240) setPlace({ left, top: start, maxHeight: end - start });
+    else setPlace(above > below ? { left, bottom: window.innerHeight - r.top + 6, maxHeight: Math.min(440, room) } : { left, top: r.bottom + 6, maxHeight: Math.min(440, room) });
+  };
   const show = () => {
-    const r = opener.current!.getBoundingClientRect(), left = Math.max(8, Math.min(r.left, window.innerWidth - 488));
-    setPlace(r.bottom > window.innerHeight * 0.55 ? { left, bottom: window.innerHeight - r.top + 6 } : { left, top: r.bottom + 6 });
+    put();
     setQ('');
     setAt(0);
     setRecent(lately());
@@ -35,8 +43,9 @@ export function EffectMenu({ onAdd, onHear, mine = [], more = [], chips }: { onA
     field.current?.focus();
     const away = (e: MouseEvent) => !opener.current?.contains(e.target as Node) && !pop.current?.contains(e.target as Node) && setOpen(false);
     document.addEventListener('mousedown', away);
-    return () => document.removeEventListener('mousedown', away);
-  }, [open]);
+    window.addEventListener('resize', put);
+    return () => { document.removeEventListener('mousedown', away); window.removeEventListener('resize', put); };
+  }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const groups = useMemo<Group[]>(() => {
     const own = (everyone: boolean) => mine.filter((s) => !!s.everyone === everyone).map((s) => ({ k: 'u:' + s.id, label: s.label, dur: s.dur }));

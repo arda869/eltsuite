@@ -203,6 +203,16 @@ export async function quickEdits(s, base, axe, out) {
   await find.fill('zebra'); assert.equal(await p.locator('.sx-sfxnone').innerText(), 'No sounds match “zebra”. Try another word, or add your own with Bring in sounds.'); await axe(p, 'Recording editor: no effect found', out);
   await p.keyboard.press('Escape'); await find.waitFor({ state: 'detached' }); assert.equal(await focused(p), '+ Effect');
 
+  // Whatever the window, the list is inside it and under the transport, its search box is seen and its rows scroll.
+  for (const [width, height] of [[1440, 900], [1024, 768], [1024, 560], [1440, 420]]) {
+    await p.setViewportSize({ width, height }); await p.waitForTimeout(150); await button(p, '+ Effect').scrollIntoViewIfNeeded(); await button(p, '+ Effect').click(); await find.waitFor();
+    const at = () => p.evaluate(() => { const b = (s) => document.querySelector(s).getBoundingClientRect(), l = document.querySelector('.sx-sfxlist'); return { pop: b('.sx-sfxpop'), bar: b('.daw-transport').bottom, find: b('.sx-sfxfind'), scrolls: l.scrollHeight > l.clientHeight, list: l.clientHeight }; });
+    const inside = (g, when) => { const said = `${width} by ${height}, ${when}: ${JSON.stringify(g)}`; assert(g.pop.top >= g.bar && g.pop.bottom <= height && g.pop.left >= 0 && g.pop.right <= width, 'the effects list is outside its place at ' + said); assert(g.find.top >= g.pop.top && g.find.bottom <= g.pop.bottom && g.list >= 60 && g.scrolls, 'its search box or its list can’t be used at ' + said); };
+    inside(await at(), 'opened'); for (let i = 0; i < 20; i++) await p.keyboard.press('ArrowDown'); await p.waitForTimeout(100); inside(await at(), 'further down');
+    await p.keyboard.press('Escape'); await find.waitFor({ state: 'detached' });
+  }
+  await p.setViewportSize({ width: 1440, height: 900 });
+
   // A change while it plays: the sound goes on, with the new mix from the same place.
   await p.keyboard.press('Escape'); await p.evaluate(() => document.activeElement?.blur()); await playhead(p, 1); await p.keyboard.press('Space'); await button(p, 'Stop').waitFor(); await p.waitForTimeout(700);
   await p.evaluate(() => performance.clearMarks('recording-mix')); await p.getByRole('slider', { name: 'Maya volume' }).press('ArrowLeft'); await p.waitForFunction(() => performance.getEntriesByName('recording-mix').length > 0); await p.waitForTimeout(300);
