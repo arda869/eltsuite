@@ -5,13 +5,14 @@ import { counterCols, counterCount, counterLabel, counterLines, counterRules } f
 import { solvedTiles, tileGrid, turned } from './tiles';
 import { BOARD_RULE, mazeStart, mazeFinish, bingoCards, boardMoverOf, dominoTiles, plainText, shuffled, type ActivityConfig, type ActivityItem, type Participant } from './model';
 import { printPairActivity } from './pairPrint';
-import { printBoard, squareInside } from './boardPrint';
+import { printBoard, roadLines, squareInside } from './boardPrint';
 
 const esc = (value: unknown) => String(value ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]!);
 // cutout: cards to cut out. letter: whose half it is (A, B). teacher: it prints only with the teacher's notes.
 // Which page a piece prints on is in paperKinds.ts. How a game works prints only with the teacher's notes.
 export type ActivityPrintPiece = { html: string; cutout: boolean; label: string; letter?: string; teacher?: boolean };
-// sheet: the activity has a page of its own, not a place in the lesson.
+// sheet: the activity has a page of its own, so it is spacious and fills the page. Without it, it is compact, like the
+// other tasks of the lesson.
 export type ActivityPrintOptions = { cards?: number; seed?: number; renderItem?: (item: ActivityItem) => string; media?: Record<string, { data: string }>; mono?: boolean; sheet?: boolean; words?: (item: ActivityItem, key: string) => string };
 const source = (src: string, o: ActivityPrintOptions) => o.media?.[src]?.data ?? (/^(https?:|data:image\/)/.test(src) ? src : '');
 const picture = (item: ActivityItem, o: ActivityPrintOptions) => {
@@ -26,7 +27,7 @@ const useful = (value?: string, item?: ActivityItem, o?: ActivityPrintOptions) =
 const card = (content: string, cls = '') => `<article class="cut-card ${cls}"><div class="pa-face">${content}</div></article>`;
 // tall: how high a card may grow, in mm, to fill its page.
 const grid = (cards: string[], cols: number, tall = 60) => `<div class="pa-cut-grid" data-max="${tall}" style="--pa-cols:${cols}">${cards.join('')}</div>`;
-const section = (html: string) => `<div class="pa-activity">${html}</div>`;
+const section = (html: string, place: string) => `<div class="pa-activity${place}">${html}</div>`;
 function dieNet() {
   const faces=[{x:30,y:5,n:2},{x:5,y:30,n:3},{x:30,y:30,n:1},{x:55,y:30,n:4},{x:30,y:55,n:5},{x:30,y:80,n:6}];
   const pips: Record<number,number[]>={1:[4],2:[0,8],3:[0,4,8],4:[0,2,6,8],5:[0,2,4,6,8],6:[0,2,3,5,6,8]};
@@ -82,7 +83,7 @@ export function printActivity(c: ActivityConfig, o: ActivityPrintOptions = {}): 
   let seed = o.seed ?? 8191;
   const random = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296);
   // No instruction inside the activity: the teacher writes any words above it, in the task.
-  const piece = (html: string, label: string, cutout = false): ActivityPrintPiece => ({ html: section(html).replace('pa-activity', `pa-activity${o.mono ? ' pa-mono' : ''}`), label, cutout });
+  const piece = (html: string, label: string, cutout = false): ActivityPrintPiece => ({ html: section(html, cutout ? '' : o.sheet ? ' pa-sheet' : ' pa-in').replace('pa-activity', `pa-activity${o.mono ? ' pa-mono' : ''}`), label, cutout });
   // How the activity works, for the teacher's notes only.
   const how = (...steps: string[]): ActivityPrintPiece => ({ ...piece(`<div class="pa-how"><span class="tnotes-h">How to play</span><ol>${steps.map(x => `<li>${esc(x)}</li>`).join('')}</ol></div>`, 'How to play'), teacher: true });
   const sheet = !!o.sheet;
@@ -122,6 +123,11 @@ export function printActivity(c: ActivityConfig, o: ActivityPrintOptions = {}): 
     case 'cue': {
       // A role card: what kind of card it is, its name and a letter in a ring, then what the teacher wrote.
       const kinds: Record<string, string> = { secret: 'Secret objective', opinion: 'Opinion', problem: 'Problem', character: 'Character' };
+      if (!sheet) {
+        // In the lesson: one card for everyone, or short boxes to choose from.
+        const box = (item: ActivityItem, n: number) => `<div class="pa-card">${c.items.length > 1 ? `<b class="pa-letter">${String.fromCharCode(65 + n % 26)}</b>` : ''}<div>${item.title.trim() ? `<h3>${words(item, o, 'title', item.title)}</h3>` : ''}${picture(item, o)}<div class="pa-role-text">${text(item, o) === esc(item.title) ? '' : text(item, o)}</div>${useful(item.useful || (n ? '' : c.settings.useful), item, o)}</div></div>`;
+        return [piece(`${c.items.length > 1 ? '<p class="pa-choose">Choose a card.</p>' : ''}${c.items.map(box).join('')}`, 'Cue cards')];
+      }
       return [piece(grid(c.items.map((item, n) => card(`<header class="pa-role-head"><svg class="pa-arcs" viewBox="0 0 60 28" preserveAspectRatio="xMaxYMid slice" aria-hidden="true">${[13, 17, 21, 25].map(r => `<circle cx="44" cy="${n % 2 ? 0 : 28}" r="${r}"/>`).join('')}</svg><div><small>${esc(kinds[item.cardType ?? 'character'] ?? item.cardType)}</small><h3>${words(item, o, 'title', item.title)}</h3></div><b class="pa-letter">${String.fromCharCode(65 + n % 26)}</b></header><div class="pa-role-body">${picture(item, o)}<div class="pa-role-text">${text(item, o) === esc(item.title) ? '' : text(item, o)}</div>${useful(item.useful || c.settings.useful, item, o)}</div>`, 'pa-cue')), 2, 126), 'Cue cards', true)];
     }
     case 'taboo':
@@ -133,11 +139,11 @@ export function printActivity(c: ActivityConfig, o: ActivityPrintOptions = {}): 
       return [piece(`<p class="pa-timer-line"><span class="pa-label">Timer</span> ${esc(long)}</p>`, 'Timer')];
     }
     case 'findSomeone': {
-      // Nine prompts or fewer are name badges, three across. More are numbered rows.
+      // On a sheet, nine prompts or fewer are name badges, three across. In the lesson, and with more, they are rows.
       const prompt = (item: ActivityItem) => words(item, o, '', item.title).replace(/^((?:\s|<[^>]+>)*)find someone who\s*(?:…|\.\.\.)?\s*/i, '$1');
       const once = c.settings.nameOnce ? '<p class="pa-soft">Use each name once.</p>' : '';
-      if (c.items.length <= 9) return [piece(`<div class="pa-badges">${c.items.map((item, n) => `<section class="pa-badge"><header><i></i><b>${n + 1}</b><small>Find someone who …</small></header><div>${picture(item, o)}<p class="pa-badge-prompt">${prompt(item)}</p>${item.question ? `<p class="pa-badge-ask">${words(item, o, 'question', item.question)}</p>` : ''}<p class="pa-badge-name"><span>Name</span></p>${item.followUp ? `<p class="pa-badge-more">${esc(item.followUp)}</p>` : ''}<p class="pa-badge-line"></p></div></section>`).join('')}</div>${once}${useful(c.settings.useful)}`, 'Find someone who')];
-      return [piece(`<table class="pa-table pa-fsw"><thead><tr><th></th><th>Find someone who …</th><th>Name</th><th>More</th></tr></thead><tbody>${c.items.map((item, n) => `<tr><td class="n">${n + 1}</td><td>${picture(item, o)}${prompt(item)}${item.question ? `<small>${words(item, o, 'question', item.question)}</small>` : ''}</td><td class="write"></td><td class="write">${item.followUp ? `<small>${esc(item.followUp)}</small>` : ''}</td></tr>`).join('')}</tbody></table>${once}${useful(c.settings.useful)}`, 'Find someone who')];
+      if (sheet && c.items.length <= 9) return [piece(`<div class="pa-badges">${c.items.map((item, n) => `<section class="pa-badge"><header><i></i><b>${n + 1}</b><small>Find someone who …</small></header><div>${picture(item, o)}<p class="pa-badge-prompt">${prompt(item)}</p>${item.question ? `<p class="pa-badge-ask">${words(item, o, 'question', item.question)}</p>` : ''}<p class="pa-badge-name"><span>Name</span></p>${item.followUp ? `<p class="pa-badge-more">${esc(item.followUp)}</p>` : ''}<p class="pa-badge-line"></p></div></section>`).join('')}</div>${once}${useful(c.settings.useful)}`, 'Find someone who')];
+      return [piece(`<table class="pa-table pa-fsw" style="--pa-rows:${c.items.length}"><thead><tr><th></th><th>Find someone who …</th><th>Name</th>${sheet || c.items.some(i => i.followUp) ? '<th>More</th>' : ''}</tr></thead><tbody>${c.items.map((item, n) => `<tr><td class="n">${n + 1}</td><td>${picture(item, o)}${prompt(item)}${item.question ? `<small>${words(item, o, 'question', item.question)}</small>` : ''}</td><td class="write"></td>${sheet || c.items.some(i => i.followUp) ? `<td class="write">${item.followUp ? `<small>${esc(item.followUp)}</small>` : ''}</td>` : ''}</tr>`).join('')}</tbody></table>${once}${useful(c.settings.useful)}`, 'Find someone who')];
     }
     case 'survey': {
       // One table: a column for each person asked. A long survey goes on in another, between two questions.
@@ -145,7 +151,7 @@ export function printActivity(c: ActivityConfig, o: ActivityPrintOptions = {}): 
       let rows = 0;
       for (const item of c.items) { const n = 1.3 + (item.options ?? []).length; if (rows + n > 26 && rows) { parts.push([]); rows = 0; } parts[parts.length - 1].push(item); rows += n; }
       const people = Array.from({ length: 5 }, () => '<th class="who"><span>Name</span></th>').join(''), first = new Map(c.items.map((item, n) => [item, n]));
-      return parts.map(part => piece(`<table class="pa-table pa-survey"><thead><tr><th></th>${people}</tr></thead>${part.map(item => `<tbody><tr class="q"><th colspan="6">${c.items.length > 1 ? `<b class="n">${first.get(item)! + 1}</b>` : ''}${picture(item, o)}${words(item, o, '', item.title)}</th></tr>${(item.options ?? []).map((option, n) => `<tr><th scope="row">${words(item, o, `options.${n}`, option)}</th>${'<td><i class="pa-tick-box"></i></td>'.repeat(5)}</tr>`).join('')}</tbody>`).join('')}</table>`, 'Survey'));
+      return parts.map(part => piece(`<table class="pa-table pa-survey" style="--pa-rows:${part.reduce((n, i) => n + 1.4 + (i.options ?? []).length, 1)}"><thead><tr><th></th>${people}</tr></thead>${part.map(item => `<tbody><tr class="q"><th colspan="6">${c.items.length > 1 ? `<b class="n">${first.get(item)! + 1}</b>` : ''}${picture(item, o)}${words(item, o, '', item.title)}</th></tr>${(item.options ?? []).map((option, n) => `<tr><th scope="row">${words(item, o, `options.${n}`, option)}</th>${'<td><i class="pa-tick-box"></i></td>'.repeat(5)}</tr>`).join('')}</tbody>`).join('')}</table>`, 'Survey'));
     }
     case 'ranking': {
       // The ideas once, each with a box for its place. A Diamond 9 stands beside them, to write their letters in.
@@ -154,12 +160,13 @@ export function printActivity(c: ActivityConfig, o: ActivityPrintOptions = {}): 
       return [piece(`${diamond ? `<div class="pa-rank-diamond">${ideas}${diamond}</div>` : ideas}${useful(c.settings.useful)}`, 'Ranking')];
     }
     case 'opinion':
-      return [piece(c.items.map((item, n) => `<div class="pa-opinion"><p class="pa-opinion-s">${c.items.length > 1 ? `<b class="n">${n + 1}</b>` : ''}<span>${picture(item, o)}${words(item, o, '', item.title)}</span></p><div class="pa-opinion-scale"><span>${esc(c.settings.lowLabel || 'Strongly disagree')}</span><div class="pa-opinion-line">${'<i></i>'.repeat(5)}</div><span>${esc(c.settings.highLabel || 'Strongly agree')}</span></div>${c.settings.askReason ? '<p class="pa-opinion-why">Because<i></i></p>' : ''}</div>`).join(''), 'Opinion line')];
+      return [piece(c.items.map((item, n) => `<div class="pa-opinion"><p class="pa-opinion-s">${c.items.length > 1 ? `<b class="n">${n + 1}</b>` : ''}<span>${picture(item, o)}${words(item, o, '', item.title)}</span></p><div class="pa-opinion-scale"><span>${esc(c.settings.lowLabel || 'Strongly disagree')}</span><div class="pa-opinion-line">${'<i></i>'.repeat(5)}</div><span>${esc(c.settings.highLabel || 'Strongly agree')}</span></div>${c.settings.askReason ? `<p class="pa-opinion-why">Because<i></i></p>${sheet ? '<p class="pa-opinion-why"><i></i></p>' : ''}` : ''}</div>`).join(''), 'Opinion line')];
     case 'guessChart': {
-      // What to write at the top, to fold back; under it, one thing on paper for each answer.
-      const things = c.items.map((_, n) => { const sh = PAPER_SHAPES[n % PAPER_SHAPES.length]; return `<svg viewBox="-1 -1 68 48" style="transform:rotate(${sh.tilt}deg)" aria-hidden="true">${sh.art}<circle class="num" cx="${sh.n[0]}" cy="${sh.n[1]}" r="4"/><text x="${sh.n[0]}" y="${sh.n[1] + 1.65}">${n + 1}</text></svg>`; }).join('');
-      return [piece(`<div class="pa-chart"><ol class="pa-chart-steps">${c.items.map((item, n) => `<li><b class="n">${n + 1}</b><span>${esc(thingToWrite(item.title))}</span></li>`).join('')}</ol><div class="pa-foldline"><span>Fold</span></div><div class="pa-things">${things}</div></div>`, 'Guess my answers'),
-        how('Learners write one or two words on each thing, not in the list.', 'They fold the list back along the line and swap sheets with a partner.', 'They choose an answer on their partner’s sheet, guess what it is about, and ask one more question.')];
+      // What to write, then one thing on paper for each answer. On a sheet the list folds back out of sight.
+      const across = sheet ? (c.items.length <= 6 ? 2 : 3) : c.items.length <= 5 ? c.items.length : c.items.length <= 8 ? 4 : c.items.length <= 10 ? 5 : 6;
+      const things = c.items.map((_, n) => { const sh = PAPER_SHAPES[n % PAPER_SHAPES.length]; return `<svg viewBox="-1 -1 68 48" style="transform:rotate(${sh.tilt}deg)" aria-hidden="true">${sh.art}<circle class="num" cx="${sh.n[0]}" cy="${sh.n[1]}" r="${sheet ? 4 : 5}"/><text x="${sh.n[0]}" y="${sh.n[1] + (sheet ? 1.65 : 2.1)}">${n + 1}</text></svg>`; }).join('');
+      return [piece(`<div class="pa-chart" style="--pa-across:${across}"><ol class="pa-chart-steps">${c.items.map((item, n) => `<li><b class="n">${n + 1}</b><span>${esc(thingToWrite(item.title))}</span></li>`).join('')}</ol>${sheet ? '<div class="pa-foldline"><span>Fold</span></div>' : ''}<div class="pa-things">${things}</div></div>`, 'Guess my answers'),
+        how('Learners write one or two words on each thing, not in the list.', sheet ? 'They fold the list back along the line and swap sheets with a partner.' : 'They cover the list with a book and show a partner their answers.', 'The partner chooses an answer, guesses what it is about, and asks one more question.')];
     }
     case 'languageMaze': {
       if (c.settings.maze) return [piece(walledMaze(c, o), 'Language maze'), how(c.settings.maze.kind === 'sounds' ? 'Learners say each phrase. The sound that links the words tells them the way: /j/ turn left, /w/ straight on, /r/ turn right. At Start, they face the way the small arrow points.' : 'Learners draw a line from Start to Finish through the gaps in the walls. They can go up, down, left or right.')];
@@ -176,12 +183,12 @@ export function printActivity(c: ActivityConfig, o: ActivityPrintOptions = {}): 
         return `<div class="pa-form-field ${item.fullWidth || kind === 'long' ? 'full' : ''}">${picture(item, o)}<b>${words(item, o, '', item.title)}${item.required === false ? ' (optional)' : ''}</b>${item.question ? `<small>${words(item, o, 'question', item.question)}</small>` : ''}${field}</div>`;
       }).join('')}</div>`, c.settings.formTitle || 'Form completion'));
     case 'passWrite': {
-      // A folded-paper sheet for each opening line: numbered writing bands with a fold line between them.
-      const count = passLines(c), rows = count > 8 ? 1 : 2;
+      // For each opening line, numbered lines to write on. On a sheet there is a fold between them.
+      const count = passLines(c), rows = !sheet || count > 8 ? 1 : 2;
       const starters = c.items.map(item => item.title.trim()).filter(Boolean);
-      const story = (starter: string) => `<div class="pa-pass">${starter ? `<p class="pa-pass-starter">${esc(starter)}</p>` : ''}${Array.from({ length: count }, (_, n) => `${n || starter ? '<div class="pa-foldline"><span>Fold</span></div>' : ''}<div class="pa-pass-band"><b class="n">${n + 1}</b><span class="pa-pass-lines">${'<i></i>'.repeat(rows)}</span></div>`).join('')}</div>`;
+      const story = (starter: string) => `<div class="pa-pass">${starter ? `<p class="pa-pass-starter">${esc(starter)}</p>` : ''}${Array.from({ length: count }, (_, n) => `${sheet && (n || starter) ? '<div class="pa-foldline"><span>Fold</span></div>' : ''}<div class="pa-pass-band"><b class="n">${n + 1}</b><span class="pa-pass-lines">${'<i></i>'.repeat(rows)}</span></div>`).join('')}</div>`;
       return [...(starters.length ? starters : ['']).map(starter => piece(story(starter), 'Pass and write')),
-        how('Learners read the last line and write the next one.', 'They fold the paper back so that only their line shows, then pass it on.')];
+        how('Learners read the last line and write the next one.', sheet ? 'They fold the paper back so that only their line shows, then pass it on.' : 'They cover the lines above it, then pass it on.')];
     }
     case 'tiles': {
       // Square tiles with a word on each edge, mixed up and turned, to cut out. The outside edges stay blank.
@@ -197,12 +204,12 @@ export function printActivity(c: ActivityConfig, o: ActivityPrintOptions = {}): 
     }
     case 'counters': {
       // The same squares and roads as a board game, joined the way the teacher joined them.
-      const cols = counterCols(c), rows = Math.ceil(c.items.length / cols), W = cols * 40, tall = sheet ? Math.max(20, Math.min(34, (W * 0.55) / rows)) : 32, H = rows * tall;
+      const cols = counterCols(c), rows = Math.ceil(c.items.length / cols), W = cols * 40, tall = sheet ? Math.max(20, Math.min(34, (W * 0.58) / rows)) : Math.max(20, Math.min(30, (W * 0.62) / rows)), H = rows * tall;
       const at = (n: number) => ({ x: (n % cols) * 40 + 20, y: (Math.floor(n / cols) + 0.5) * tall });
       const index = new Map(c.items.map((item, n) => [item.id, n]));
       const lines = counterLines(c).map(([a, b]) => { const p = at(index.get(a)!), q = at(index.get(b)!); return `M${p.x} ${p.y}L${q.x} ${q.y}`; }).join('');
       const spaces = c.items.map((item, n) => { const p = at(n); return `<div class="pa-ct-space pa-sq${item.special ? ` special ${esc(item.special)}` : ''}" style="left:${((p.x - 17.5) / W * 100).toFixed(3)}%;top:${((p.y - tall / 2 + 2.6) / H * 100).toFixed(3)}%;width:${(35 / W * 100).toFixed(3)}%;height:${((tall - 5.2) / H * 100).toFixed(3)}%">${squareInside(item, n, `${picture(item, o)}<span>${words(item, o, '', counterLabel(item) || plainText(item.content))}</span>`)}</div>`; }).join('');
-      const board = `<div class="pa-ct${sheet ? ' is-sheet' : ''}" style="aspect-ratio:${W}/${H.toFixed(2)};--pa-ct-ratio:${(W / H).toFixed(4)};--pa-ct-font:14pt"><svg class="pa-ct-lines" viewBox="0 0 ${W} ${H.toFixed(2)}" aria-hidden="true"><path class="edge" d="${lines}"/><path class="road" d="${lines}"/><path class="mid" d="${lines}"/></svg>${spaces}</div>`;
+      const board = `<div class="pa-ct${sheet ? ' is-sheet' : ''}" style="aspect-ratio:${W}/${H.toFixed(2)};--pa-ct-ratio:${(W / H).toFixed(4)};--pa-ct-font:${sheet ? 15 : 10.4}pt">${roadLines(lines, W, H)}${spaces}</div>`;
       return [piece(`<div class="pa-ct-page">${board}</div>`, 'Counters on a board'),
         how(counterCount(c) > 1 ? `Each learner needs ${counterCount(c)} coins or small objects as counters.` : 'Each learner needs a coin or a small object as a counter.', ...counterRules(c))];
     }

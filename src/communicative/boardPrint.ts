@@ -3,7 +3,7 @@ import { boardArt, boardLayout, boardSpecialLabel, boardStyleOf, type ActivityCo
 // A board game on paper: a winding path, a ring, or snakes and ladders. They have one dress: white rounded squares
 // on an outlined road with a dashed middle, Start and Finish as double rings, a number in the corner and a dashed
 // ring for a counter. Special squares have a thicker line and a small drawing. Nothing is filled, so a board costs
-// little ink. In the lesson the board is upright and as wide as the text; on a sheet of its own it is landscape.
+// little ink. In the lesson the board is compact, about half a page; on a sheet of its own it fills the page, turned.
 
 const esc = (value: unknown) => String(value ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]!);
 type Cell = { row: number; col: number; span: number };
@@ -15,7 +15,7 @@ const shapeOf = (style?: string): 'snake' | 'ring' | 'ladders' => {
   return shape === 'ladders' ? 'ladders' : ['ring', 'track', 'circles', 'border'].includes(shape) ? 'ring' : 'snake';
 };
 // The room for a board, in mm, only to choose how many squares go in a row. The page sets its real size.
-const room = (sheet: boolean) => sheet ? { w: 271, h: 150, tall: 50 } : { w: 184, h: 214, tall: 40 };
+const room = (sheet: boolean) => sheet ? { w: 271, h: 166, tall: 50 } : { w: 178, h: 118, tall: 29 };
 const squareSize = (cols: number, rows: number, sheet: boolean) => { const r = room(sheet); return Math.min(r.w / cols, Math.min(r.tall, r.h / rows) * 1.2); };
 
 // A winding path: rows from the bottom up, left to right and back. The last row's squares are wider when it has
@@ -34,7 +34,25 @@ function winding(count: number, sheet: boolean): Plan {
   return { cols, rows, tracks: cols * last, cells };
 }
 
-// A ring round the board's question, from the top left. A long game goes round twice, so its words can still be read.
+// A ring round the board's question, clockwise from the top. In a drawing of the board's room, 1 unit to a mm: where
+// each square's middle stands, and how big they are so that no two touch. Null when they would be too small to read.
+type Oval = { W: number; H: number; w: number; h: number; at: { x: number; y: number }[]; road: string };
+function oval(count: number, sheet: boolean): Oval | null {
+  const [W, H, least] = sheet ? [271, 166, 29] : [178, count > 10 ? 124 : 112, 25.5];
+  for (let w = 46; w >= least; w -= 0.5) {
+    const h = w * (sheet ? 0.92 : 0.86), a = (W - w) / 2 - 0.5, b = (H - h) / 2 - 0.5;
+    const points = Array.from({ length: 721 }, (_, k) => { const t = (k / 360 - 0.5) * Math.PI; return { x: W / 2 + a * Math.cos(t), y: H / 2 + b * Math.sin(t) }; });
+    // Each square just clear of the last one, sideways or up and down, all along the ring.
+    const far = [0];
+    for (let k = 1; k < points.length; k++) far.push(far[k - 1] + Math.max(Math.abs(points[k].x - points[k - 1].x) / (w + 2.4), Math.abs(points[k].y - points[k - 1].y) / (h + 2.4)));
+    const spots = Array.from({ length: count }, (_, n) => far.findIndex(d => d >= (far[720] * n) / count)), at = spots.map(k => points[k]);
+    if (at.some((p, n) => at.some((q, m) => m > n && Math.abs(p.x - q.x) < w + 1 && Math.abs(p.y - q.y) < h + 1))) continue;
+    return { W, H, w, h, at, road: points.slice(0, spots[count - 1] + 1).map((p, k) => `${k ? 'L' : 'M'}${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join('') };
+  }
+  return null;
+}
+// With more squares, the ring follows the edge of the board, with round corners. A long game goes round twice, so
+// its words can still be read.
 function ring(count: number, sheet: boolean, centre: boolean): Plan {
   let best: Plan | null = null, top = -Infinity;
   for (let cols = 3; cols <= 13; cols++) for (let rows = 3; rows <= 13; rows++) for (const turns of [1, 2]) {
@@ -57,6 +75,8 @@ function ring(count: number, sheet: boolean, centre: boolean): Plan {
   return best ?? winding(count, sheet);
 }
 
+/** The road, drawn along a path. */
+export const roadLines = (d: string, W: number, H: number) => `<svg class="pa-ct-lines" viewBox="0 0 ${W} ${H.toFixed(2)}" aria-hidden="true"><path class="edge" d="${d}"/><path class="road" d="${d}"/><path class="mid" d="${d}"/></svg>`;
 const line = (d: string) => `<svg class="pa-special-icon" viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
 const ICONS: Record<string, string> = {
   back: line('<path d="M21 18.5V13q0-4-4-4H4M9.5 3.5 4 9l5.5 5.5"/>'),
@@ -72,7 +92,13 @@ export function squareInside(item: ActivityItem, n: number, words: string): stri
 }
 
 export function printBoard(c: ActivityConfig, sheet: boolean, words: (item: ActivityItem) => string): string {
-  const shape = shapeOf(c.settings.boardStyle), count = c.items.length, centre = c.settings.boardCentre?.trim() ?? '';
+  const type = sheet ? '15pt' : '10.4pt', shape = shapeOf(c.settings.boardStyle), count = c.items.length, centre = c.settings.boardCentre?.trim() ?? '';
+  const round = shape === 'ring' ? oval(count, sheet) : null;
+  if (round) {
+    const pct = (n: number, of: number) => `${((n / of) * 100).toFixed(2)}%`;
+    const squares = c.items.map((item, n) => `<div class="pa-sq${item.special ? ` special ${esc(item.special)}` : ''}" style="position:absolute;left:${pct(round.at[n].x - round.w / 2, round.W)};top:${pct(round.at[n].y - round.h / 2, round.H)};width:${pct(round.w, round.W)};height:${pct(round.h, round.H)}">${squareInside(item, n, words(item))}</div>`).join('');
+    return `<div class="pa-board-page"><div class="pa-ct pa-board-ring${sheet ? ' is-sheet' : ''}" style="aspect-ratio:${round.W}/${round.H};--pa-ct-ratio:${(round.W / round.H).toFixed(4)};--pa-ct-font:${type}">${roadLines(round.road, round.W, round.H)}${squares}${centre ? `<div class="pa-board-centre">${esc(centre)}</div>` : ''}</div></div>`;
+  }
   const ladders = boardLayout(count, 'snake');
   const plan: Plan = shape === 'ladders' ? { ...ladders, tracks: ladders.cols, cells: ladders.cells.map(x => ({ ...x, span: 1 })) } : shape === 'ring' ? ring(count, sheet, !!centre) : winding(count, sheet);
   // The road from each square to the next, under both.
@@ -85,8 +111,10 @@ export function printBoard(c: ActivityConfig, sheet: boolean, words: (item: Acti
   // The ring's outer corners are round.
   const corner = (x: Cell) => shape === 'ring' ? `${x.row === 1 ? ' t' : x.row === plan.rows ? ' b' : ''}${x.col === 1 ? ' l' : x.col === plan.cols ? ' r' : ''}` : '';
   const squares = c.items.map((item, n) => { const x = plan.cells[n]; return `<div class="pa-sq${item.special ? ` special ${esc(item.special)}` : ''}${corner(x)}" style="grid-row:${x.row};grid-column:${x.col}/span ${x.span}">${squareInside(item, n, words(item))}</div>`; }).join('');
+  // On snakes and ladders the words stand over the drawings, and the empty squares under them.
+  const backs = shape === 'ladders' ? plan.cells.map((x, n) => c.items[n].special ? '' : `<i class="pa-sq-back" style="grid-row:${x.row};grid-column:${x.col}"></i>`).join('') : '';
   const h = plan.hole;
   const middle = centre && h ? `<div class="pa-board-centre" style="grid-row:${h.row}/span ${h.rows};grid-column:${h.col}/span ${h.cols}">${esc(centre)}</div>` : '';
   const art = shape === 'ladders' ? `<div class="pa-board-art">${boardArt(count, 'ladders')}</div>` : '';
-  return `<div class="pa-board-page"><div class="pa-board pa-board-${shape}${sheet ? ' is-sheet' : ''}" style="grid-template-columns:repeat(${plan.tracks},minmax(0,1fr));grid-template-rows:repeat(${plan.rows},minmax(0,1fr));--pa-cols-n:${plan.cols};--pa-rows-n:${plan.rows};--pa-board-font:13pt">${roads}${squares}${middle}${art}</div></div>`;
+  return `<div class="pa-board-page"><div class="pa-board pa-board-${shape}${sheet ? ' is-sheet' : ''}" style="grid-template-columns:repeat(${plan.tracks},minmax(0,1fr));grid-template-rows:repeat(${plan.rows},minmax(0,1fr));--pa-cols-n:${plan.cols};--pa-rows-n:${plan.rows};--pa-board-font:${type}">${roads}${backs}${squares}${middle}${art}</div></div>`;
 }

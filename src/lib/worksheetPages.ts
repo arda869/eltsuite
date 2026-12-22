@@ -7,7 +7,11 @@
 // worksheet, each with its header band (.band) first. The band is on a worksheet's first page only; the next ones
 // say which worksheet they belong to at the foot. Pages go into `into`. Lines in the lesson that say
 // "One each: A or B" (refs) become "Half a page each: A or B" when the halves fit on one page.
-export function layoutWorksheets(sources: HTMLElement[], into: HTMLElement, foot: string, fit: (unit: ParentNode, fits: (() => boolean) | null) => void, refs: ParentNode[]): void {
+//
+// data-form="end" is not a worksheet: it holds learner B's half of the activities whose half A is in the lesson. They
+// go on the lesson's own last pages, after every worksheet, numbered on from lessonPages, and the lesson's lines
+// (.ab-page) get the true number.
+export function layoutWorksheets(sources: HTMLElement[], into: HTMLElement, foot: string, fit: (unit: ParentNode, fits: (() => boolean) | null) => void, refs: ParentNode[], lessonPages = 0): void {
   const doc = into.ownerDocument;
   const list = function (from: ParentNode, sel: string) { return Array.prototype.slice.call(from.querySelectorAll(sel)) as HTMLElement[]; };
   const over = function (col: HTMLElement) { return col.scrollHeight > col.clientHeight + 1; };
@@ -84,6 +88,34 @@ export function layoutWorksheets(sources: HTMLElement[], into: HTMLElement, foot
   sources.forEach(function (src) {
     const form = src.dataset.form || 'portrait';
     const bits = list(src, ':scope > .ws-bit');
+    if (form === 'end') {
+      let at = lessonPages, col: HTMLElement | null = null;
+      const open = function () {
+        const page = div('page end-page'), cols = div('cols'), c = div('col');
+        page.innerHTML = foot;
+        const band = src.querySelector(':scope > .band');
+        if (band) page.insertBefore(band.cloneNode(true), page.firstChild);
+        cols.style.gridTemplateColumns = '1fr';
+        cols.appendChild(c);
+        page.insertBefore(cols, page.querySelector('.foot'));
+        into.appendChild(page);
+        at++;
+        const pn = page.querySelector('.foot .pn');
+        if (pn) pn.textContent = String(at);
+        return c;
+      };
+      bits.forEach(function (bit) {
+        const unit = bit.firstElementChild!.cloneNode(true) as HTMLElement;
+        unit.dataset.task = bit.dataset.task || '';
+        let here = col || (col = open());
+        here.appendChild(unit);
+        fit(unit, null);
+        if (over(here) && here.children.length > 1) { here.removeChild(unit); here = col = open(); here.appendChild(unit); }
+        if (over(here)) fit(unit, function () { return !over(here); });
+        refs.forEach(function (root) { list(root, '.ab-page').forEach(function (r) { if (r.dataset.half === bit.dataset.half) r.textContent = String(at); }); });
+      });
+      return;
+    }
     const CONTENT = ':scope > *:not(.band):not(.ws-who)';
     const made: { page: HTMLElement; letter: string }[] = [];
     const newPage = function (cls: string, letter: string, band: Element | null) {

@@ -1,11 +1,16 @@
 import { type ActivityConfig, type ActivityKind } from './model';
 
-// How each communicative activity prints. The rule follows the lesson's Density:
-//  - Cozy: only what learners cut (cards, or a sheet cut in half) is a worksheet of its own after the lesson.
-//    Everything else, a board game too, prints in the lesson, in its own task.
-//  - Dense: every activity is a worksheet of its own, and the task says which one (“Worksheet 2 · One each”).
+// How each communicative activity prints. The teacher chooses the place:
+//  - An activity starts in the lesson, in a compact design, in its own task. The teacher can move it to a worksheet
+//    of its own, which has a spacious design, and back (print.place on the task, set in the Paper view).
+//  - What learners cut into cards or strips is always a worksheet. Cue cards are one from the second card on, because
+//    each learner has a different one, unless the teacher moves them back to the lesson.
+//  - Where partners have different halves, learner A's prints in the lesson and learner B's on the last page, so
+//    nobody sees the other's. On a worksheet they are half a page each, cut in the middle.
+//  - The task then says which worksheet to take (“Worksheet 2 · One each”) or which page to go to.
 // paperKind() is the one place that decides it: the print engine (worksheetHtml.ts), the Paper view, the Print
-// window and the Word file all read it.
+// window, the Word file and the page for phones all read it.
+export type PaperPlace = 'sheet' | 'lesson';
 export type PaperForm =
   | 'inline' // in the lesson, under its instruction, never cut in two
   | 'landscape' // a sheet of its own: the whole page, turned, because a board needs the width
@@ -27,26 +32,26 @@ const EACH = { line: 'One each', each: 'One for each learner' };
 const GROUP = { line: 'One for your group', each: 'One for each group' };
 const SET = { line: 'One set for your group', each: 'One set for each group' };
 const PAIR = { line: 'One each: ', each: 'One set for each pair' };
-// Each kind as a sheet of its own. cut: learners cut it, so it is one in Cozy too.
-const SHEETS: Record<ActivityKind, PaperKind & { cut?: boolean }> = {
+// Each kind as a sheet of its own. cut: it always is one. pair: learner B's half goes on the last page of the lesson.
+const SHEETS: Record<ActivityKind, PaperKind & { cut?: boolean; pair?: boolean }> = {
   dominoes: { form: 'cards', cut: true, ...SET },
   memory: { form: 'cards', cut: true, ...SET },
   strips: { form: 'cards', cut: true, ...SET },
-  cue: { form: 'cards', cut: true, ...SET },
+  cue: { form: 'cards', ...SET },
   taboo: { form: 'cards', cut: true, ...SET },
   snap: { form: 'cards', cut: true, ...SET },
   tiles: { form: 'cards', cut: true, ...SET },
   findPartner: { form: 'cards', cut: true, line: 'One card each', each: 'One set for the class' },
   bingo: { form: 'cards', cut: true, line: 'One card each', each: 'One card for each learner' },
 
-  spot: { form: 'halves', cut: true, ...PAIR },
-  pairedCrossword: { form: 'halves', cut: true, ...PAIR },
-  compareAccounts: { form: 'halves', cut: true, ...PAIR },
+  spot: { form: 'halves', pair: true, ...PAIR },
+  pairedCrossword: { form: 'halves', pair: true, ...PAIR },
+  compareAccounts: { form: 'halves', pair: true, ...PAIR },
 
   board: { form: 'landscape', ...GROUP },
   counters: { form: 'landscape', ...GROUP },
   passWrite: { form: 'portrait', ...SET },
-  // Its role cards are cut out, so they are a worksheet in Cozy too (cutPieces in worksheetHtml.ts).
+  // Its role cards are cut out, so they are always a worksheet (cutPieces in worksheetHtml.ts).
   caseConference: { form: 'portrait', ...SET },
   sealedBids: { form: 'portrait', line: 'One for your team', each: 'One for each team' },
   survey: { form: 'portrait', ...EACH },
@@ -63,11 +68,18 @@ const SHEETS: Record<ActivityKind, PaperKind & { cut?: boolean }> = {
   speaking: { form: 'none', line: '', each: '' },
 };
 
-/** Where a kind of activity prints, and the words about it. dense: the lesson's Density. */
-export function paperKind(kind: ActivityKind, dense: boolean): PaperKind {
-  const sheet = SHEETS[kind];
-  return dense || sheet.cut || sheet.form === 'teacher' || sheet.form === 'none' ? sheet : { ...sheet, form: 'inline' };
+type Placed = Pick<ActivityConfig, 'kind' | 'items'>;
+/** Whether the teacher can choose where this activity prints. */
+export const canMove = (c: Placed) => !SHEETS[c.kind].cut && SHEETS[c.kind].form !== 'teacher' && SHEETS[c.kind].form !== 'none';
+/** Partners have different halves of it. */
+export const isPairSheet = (kind: ActivityKind) => !!SHEETS[kind].pair;
+/** Where an activity prints, and the words about it. place: the task's print.place, which always wins. */
+export function paperKind(c: Placed, place?: string | null): PaperKind {
+  const inLesson = canMove(c) && (place ? place === 'lesson' : c.kind !== 'cue' || c.items.length < 2);
+  return inLesson ? { ...SHEETS[c.kind], form: 'inline' } : SHEETS[c.kind];
 }
+/** Kinds that need the page's whole width in Dense, when they print in the lesson. */
+export const WIDE_KINDS: ActivityKind[] = ['board', 'counters', 'languageMaze', 'guessChart', 'sealedBids', 'hangman', 'survey', 'caseConference', 'formFill', 'logicGrid', 'pairedCrossword'];
 
 /** A task written in two or more versions, and an ordinary task's own cards to cut out. */
 export const VERSIONS_PAPER: PaperKind = { form: 'halves', line: 'One each: ', each: 'One set for each pair' };

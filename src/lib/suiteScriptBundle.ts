@@ -16,7 +16,7 @@ export type SuiteScriptTaskDraft = {
   hidden?: boolean;
   locked?: boolean;
   colScroll?: 'separate' | 'together';
-  paper?: Pick<PaperLook, 'gap' | 'lines' | 'show' | 'icon'>;
+  paper?: Pick<PaperLook, 'gap' | 'lines' | 'show' | 'icon' | 'place'>;
   anchor?: string;
   identity?: ActivityIdentity;
   audience?: Audience;
@@ -174,12 +174,13 @@ export function parseSuiteScriptBundle(source: string, labels: SuiteScriptTypes 
       const colScroll = marker.named.colScroll;
       if (colScroll !== undefined && colScroll !== 'separate' && colScroll !== 'together') throw new Error(`Line ${at + 1}: Unsupported column scrolling.`);
       const paper = marker.named.paper;
-      if (paper !== undefined && (typeof paper !== 'object' || paper === null || Array.isArray(paper) || Object.keys(paper).some(key => !['gap', 'lines', 'show', 'icon'].includes(key)))) throw new Error(`Line ${at + 1}: Unsupported paper settings.`);
+      if (paper !== undefined && (typeof paper !== 'object' || paper === null || Array.isArray(paper) || Object.keys(paper).some(key => !['gap', 'lines', 'show', 'icon', 'place'].includes(key)))) throw new Error(`Line ${at + 1}: Unsupported paper settings.`);
       if (paper !== undefined) {
         const value = paper as Record<string, unknown>;
         if ((value.gap !== undefined && !['fit', 'short', 'medium', 'long'].includes(String(value.gap)))
           || (value.lines !== undefined && value.lines !== null && (!Number.isInteger(value.lines) || Number(value.lines) < 0 || Number(value.lines) > 50))
           || (value.show !== undefined && !['both', 'paper', 'screen'].includes(String(value.show)))
+          || (value.place !== undefined && value.place !== null && !['sheet', 'lesson'].includes(String(value.place)))
           || (value.icon !== undefined && (typeof value.icon !== 'string' || value.icon.length > 80))) throw new Error(`Line ${at + 1}: Invalid paper settings.`);
       }
       const anchor = marker.named.anchor;

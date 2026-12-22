@@ -14,6 +14,12 @@
   --pa-cut: .9pt dashed #6f6a64;
 }
 .pa-activity { font: 400 10.6pt/1.42 Fraunces, serif; color: var(--ink); }
+/* In the lesson an activity is compact, in the lesson's own type and between its other tasks. On a worksheet of its
+   own it is spacious: larger type, more room to write, and it fills the page. */
+.pa-in { font-size: 1em; line-height: 1.4; }
+.ex-body > .pa-piece > .pa-in { font-size: inherit; }
+.pa-sheet:not(:has(.pa-board-page, .pa-ct-page, .pa-version, .pa-questions, .pa-tg-cross)) { display: flex; flex-direction: column; min-height: calc(var(--pa-h) - 3mm); font-size: 13pt; }
+.pa-sheet > * { flex: none; }
 .pa-activity p { margin: 0; }
 .pa-activity .n { flex: none; font: 800 1em/1.42 Karla, sans-serif; color: var(--pa-edge); }
 .pa-picture { display: block; width: min(100%, 40mm); height: 30mm; object-fit: cover; border-radius: 2mm; margin: 0 auto; }
@@ -72,6 +78,12 @@
 .pa-role-body > .pa-useful { margin-top: auto; }
 .pa-role-body .pa-picture { width: 100%; height: 34mm; }
 .pa-role-text p, .pa-role-text .li { margin: 0 0 1.5mm; }
+/* In the lesson: one box, or short boxes to choose from */
+.pa-card { display: flex; gap: 3.4mm; padding: 2.4mm 3.6mm 2.6mm; border: var(--pa-line) solid var(--pa-edge); border-radius: var(--pa-r); break-inside: avoid; } .pa-card + .pa-card { margin-top: 2.4mm; }
+.pa-card > div { flex: 1; min-width: 0; } .pa-card h3 { margin: 0 0 .4mm; font: 800 1.08em/1.3 Karla, sans-serif; color: var(--pa-edge); }
+.pa-card .pa-letter { width: 8.6mm; height: 8.6mm; border-width: .9pt; outline: 0; font-size: 11pt; } .pa-card .pa-role-text > :last-child { margin-bottom: 0; } .pa-card .pa-picture { float: right; width: 30mm; height: 22mm; margin: 0 0 1mm 3mm; }
+.pa-card .pa-useful { margin-top: 1.6mm; padding: 0; border: 0; } .pa-card .pa-useful b, .pa-card .pa-useful span { display: inline; margin-right: 2.4mm; }
+.pa-choose { margin: 0 0 1.6mm !important; font: 700 1em/1.4 Karla, sans-serif; color: var(--pa-edge); }
 /* Taboo cards */
 .pa-cut-grid > .pa-taboo { min-height: 54mm; }
 .pa-taboo .pa-face { align-items: center; padding: 0 5mm 3mm; text-align: center; }
@@ -115,7 +127,7 @@
    and counters on a board. The road runs under white squares; the words on every square share one size (activityFit.ts). */
 .pa-board-page, .pa-ct-page { width: 100%; break-inside: avoid; }
 .pa-board { --gap: calc(var(--pa-w) * .024); --road: calc(var(--pa-w) * .043); position: relative; box-sizing: border-box; display: grid; gap: var(--gap); padding: calc(var(--gap) / 2); width: 100%;
-  height: calc(min(calc(var(--pa-rows-n) * var(--pa-w) / var(--pa-cols-n) * .86), calc(var(--pa-rows-n) * 40mm), calc(var(--pa-h) - 24mm)) * var(--pa-squash, 1)); }
+  height: calc(min(calc(var(--pa-rows-n) * 29mm), calc(var(--pa-rows-n) * var(--pa-w) / var(--pa-cols-n) * .84)) * var(--pa-squash, 1)); }
 .pa-board.is-sheet { height: calc(var(--pa-bh) * var(--pa-squash, 1)); }
 .pa-sq { position: relative; z-index: 1; box-sizing: border-box; min-width: 0; min-height: 0; container-type: size; border: var(--pa-line) solid var(--pa-edge); border-radius: min(3.6mm, 12%); background: #fff; font: 500 var(--pa-board-font, 11pt)/1.2 Fraunces, serif; color: var(--ink); }
 .pa-up { position: absolute; inset: 0; box-sizing: border-box; display: flex; flex-direction: column; justify-content: flex-end; padding: max(5.4mm, 26cqh) 2.2mm 1.8mm; }
@@ -143,20 +155,25 @@
 .pa-board-ring > .pa-sq.t.l .n { left: 24%; } .pa-board-ring > .pa-sq.t.l:not(.special) .n { top: 2.6mm; }
 .pa-board-ring > .pa-sq.t.r :is(.pa-counter-slot, .pa-special-icon) { right: 20%; }
 .pa-board-ring > .pa-sq.b.l .pa-up { padding-left: 18%; } .pa-board-ring > .pa-sq.b.r .pa-up { padding-right: 18%; }
-.pa-board-centre { display: grid; place-items: center; padding: 2mm; text-align: center; text-wrap: balance; font: 700 21pt/1.12 Fraunces, serif; color: var(--pa-edge); }
+.pa-ct > .pa-board-centre { position: absolute; inset: 30%; }
+.pa-board-centre { display: grid; place-items: center; padding: 2mm; text-align: center; text-wrap: balance; font: 700 17pt/1.12 Fraunces, serif; color: var(--pa-edge); }
 /* Snakes and ladders: drawn as outlines over the squares, under their words. */
-.pa-board-art { position: absolute; inset: 0; z-index: 2; pointer-events: none; }
+/* a little higher than the squares' middles, so the words at the bottom stay clear of them */
+.pa-board-art { position: absolute; inset: 0; transform: translateY(calc(-17% / var(--pa-rows-n, 5))); z-index: 2; pointer-events: none; }
 .pa-board-art svg { display: block; width: 100%; height: 100%; overflow: visible; }
 .pa-board-ladders { --road: calc(var(--pa-w) * .026); }
-.pa-board-ladders .pa-up > *:not(.pa-counter-slot, .pa-special-icon) { z-index: 3; }
+.pa-sq-back { z-index: 1; border: var(--pa-line) solid var(--pa-edge); border-radius: 3.6mm; background: #fff; }
+.pa-board-ladders > .pa-sq { z-index: 3; } .pa-board-ladders > .pa-sq:not(.special) { border-color: transparent; background: none; }
+.pa-board-ladders .pa-up > span:not(.pa-special-word) { align-self: flex-start; background: #fff; box-shadow: 0 0 0 .7mm #fff; border-radius: .6mm; }
 .pa-board-art .lad-out { stroke: var(--pa-edge); stroke-width: .07; stroke-linecap: round; }
 .pa-board-art .lad-in { stroke: #fff; stroke-width: .045; stroke-linecap: round; }
 .pa-board-art :is(.sn-body, .sn-head) { fill: #fff; stroke: var(--pa-edge); stroke-width: .02; }
 .pa-board-art .sn-back { fill: none; stroke: var(--accent); stroke-width: .035; stroke-dasharray: .06 .07; }
 .pa-board-art .sn-eye { fill: var(--pa-edge); } .pa-board-art .sn-tongue { fill: none; stroke: var(--pa-edge); stroke-width: .02; }
 /* Counters on a board */
-.pa-ct { position: relative; width: min(100%, calc((var(--pa-h) - 24mm) * var(--pa-ct-ratio, 1.4))); margin: 0 auto; }
-.pa-ct.is-sheet { width: min(100%, calc(var(--pa-bh) * var(--pa-ct-ratio, 1.4))); }
+.is-sheet > .pa-board-centre { font-size: 28pt; }
+.pa-ct { position: relative; width: calc(min(100%, calc(124mm * var(--pa-ct-ratio, 1.4))) * var(--pa-squash, 1)); margin: 0 auto; }
+.pa-ct.is-sheet { width: calc(min(100%, calc(var(--pa-bh) * var(--pa-ct-ratio, 1.4))) * var(--pa-squash, 1)); }
 .pa-ct-lines { position: absolute; inset: 0; width: 100%; height: 100%; }
 .pa-ct-lines path { fill: none; }
 .pa-ct-lines .edge { stroke: var(--pa-edge); stroke-width: 7; } .pa-ct-lines .road { stroke: #fff; stroke-width: 6.5; }
@@ -174,19 +191,19 @@
 /* Survey: a column for each person asked */
 .pa-survey { table-layout: fixed; }
 .pa-survey thead th:first-child { width: 34%; }
-.pa-survey thead .who span { display: block; padding-bottom: 5mm; font: 500 8pt/1.2 Karla, sans-serif; color: var(--muted); }
-.pa-survey .q th { padding: 2.6mm 2.4mm 1.4mm; font: 600 1.02em/1.3 Fraunces, serif; break-after: avoid; }
+.pa-survey thead .who span { display: block; padding-bottom: 3mm; font: 500 8pt/1.2 Karla, sans-serif; color: var(--muted); }
+.pa-survey .q th { padding: 1.5mm 2.4mm .9mm; font: 600 1em/1.3 Fraunces, serif; break-after: avoid; }
 .pa-survey .q .n { display: inline-block; width: auto; margin-right: 2.4mm; }
 .pa-survey tbody + tbody .q th { border-top: var(--pa-line) solid var(--pa-edge); }
-.pa-survey tbody th[scope] { padding-left: 7mm; } .pa-survey tbody td { text-align: center; padding-block: 1.4mm; }
+.pa-survey tbody th[scope] { padding-left: 7mm; } .pa-survey tbody :is(td, th[scope]) { padding-block: .9mm; } .pa-survey tbody td { text-align: center; }
 .pa-survey .pa-picture { margin: 0 0 1.4mm; }
 /* Find someone who, with ten prompts or more */
-.pa-fsw td { height: 12.6mm; } .pa-fsw th:nth-child(3) { width: 27%; } .pa-fsw th:nth-child(4) { width: 31%; }
+.pa-fsw td { height: 8.4mm; padding-block: 1mm; } .pa-fsw th:nth-child(3) { width: 27%; } .pa-fsw th:nth-child(4) { width: 31%; }
 .pa-fsw td.write { vertical-align: top; }
 .pa-fsw .pa-picture { float: left; width: 16mm; height: 11mm; margin: 0 2.4mm 0 0; }
 /* Find someone who: name badges */
-.pa-badges { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4mm; }
-.pa-badge { display: flex; flex-direction: column; min-height: 58mm; border: var(--pa-line) solid var(--pa-edge); border-radius: 4mm; break-inside: avoid; }
+.pa-badges { flex: 1 !important; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4mm; }
+.pa-badge { display: flex; flex-direction: column; min-height: 54mm; border: var(--pa-line) solid var(--pa-edge); border-radius: 4mm; break-inside: avoid; }
 .pa-badge header { position: relative; display: flex; align-items: flex-end; gap: 2.4mm; height: 14.5mm; padding: 0 3.4mm 1.8mm; border-bottom: var(--pa-line) solid var(--pa-edge); color: var(--pa-edge); }
 .pa-badge header i { position: absolute; left: 50%; top: 1.8mm; width: 12mm; height: 2.4mm; margin-left: -6mm; box-sizing: border-box; border: .7pt solid var(--pa-edge); border-radius: 99px; }
 .pa-badge header b { font: 800 19pt/.95 Karla, sans-serif; }
@@ -199,11 +216,11 @@
 .pa-badge-line { height: 7.6mm; border-bottom: var(--pa-thin) solid var(--pa-quiet); }
 .pa-badge .pa-picture { width: 100%; height: 18mm; margin-bottom: 1.6mm; }
 /* Guess my answers: a list to fold back, then things on paper to write on */
-.pa-chart-steps { list-style: none; margin: 0 0 3.6mm; padding: 2.8mm 4.4mm 1.8mm; columns: 2; column-gap: 8mm; border: .7pt solid var(--pa-quiet); border-radius: var(--pa-r); }
+.pa-chart-steps { list-style: none; margin: 0; padding: 0; columns: 2; column-gap: 8mm; }
 .pa-chart-steps li { display: flex; gap: 2.4mm; margin: 0 0 1mm; break-inside: avoid; }
 .pa-chart-steps .n { min-width: 4.4mm; }
 .pa-things { display: flex; flex-wrap: wrap; justify-content: center; gap: 4mm 3.4%; margin-top: 5mm; }
-.pa-things svg { display: block; width: 30.6%; height: auto; overflow: visible; fill: none; stroke: var(--pa-edge); stroke-width: .42; stroke-linejoin: round; stroke-linecap: round; }
+.pa-things svg { display: block; width: calc((100% - (var(--pa-across, 3) - 1) * 3.4%) / var(--pa-across, 3) - .1mm); height: auto; overflow: visible; fill: none; stroke: var(--pa-edge); stroke-width: .42; stroke-linejoin: round; stroke-linecap: round; }
 .pa-things .q { stroke: var(--accent); stroke-dasharray: 1.4 1.2; } .pa-things .b { stroke-width: 1.5; }
 .pa-things .num { fill: #fff; stroke-width: .55; }
 .pa-things text { fill: var(--pa-edge); stroke: none; text-anchor: middle; font: 800 4.6px Karla, sans-serif; }
@@ -217,34 +234,36 @@
 .pa-lot-s { font: 600 1.08em/1.28 Fraunces, serif; } .pa-lot-s p { margin: 0; } .pa-lot-s .pa-picture { width: 24mm; height: 16mm; margin: 0 0 1.4mm; }
 .pa-lot > div > p { display: flex; gap: 3mm; font: 700 9pt/1.4 Karla, sans-serif; color: var(--muted); }
 .pa-lot > div > p span { flex: 1; border-bottom: var(--pa-thin) solid var(--pa-quiet); }
+.pa-bids { margin-bottom: 2.4mm; } .pa-bids td { height: 7.4mm; padding-block: .8mm; } .pa-bids th:nth-child(n + 3) { width: 20mm; } .pa-bids p { margin: 0; }
+.pa-in .pa-budget { grid-template-columns: 38mm minmax(0, 1fr); margin: 0; padding: 0; border: 0; } .pa-in .pa-coins { grid-template-columns: repeat(var(--pa-n), minmax(0, 6.8mm)); gap: 1mm; }
 .pa-budget { display: grid; grid-template-columns: 42mm minmax(0, 1fr); gap: 5mm; align-items: center; margin-bottom: 3mm; padding: 3mm 4.4mm; border: var(--pa-line) solid var(--pa-edge); border-radius: var(--pa-r); break-inside: avoid; }
 .pa-budget p { font-size: .94em; line-height: 1.35; } .pa-budget b { display: block; font: 800 12.5pt/1.25 Karla, sans-serif; color: var(--pa-edge); }
 .pa-coins { display: grid; grid-template-columns: repeat(auto-fill, minmax(7.2mm, 1fr)); gap: 1.4mm; }
 .pa-coins i { display: grid; place-items: center; aspect-ratio: 1; border: .8pt solid var(--pa-edge); border-radius: 50%; font: 800 8pt/1 Karla, sans-serif; color: var(--pa-edge); outline: .5pt solid var(--tint-line); outline-offset: -1.2mm; }
 .pa-ledger { table-layout: fixed; } .pa-ledger td { height: 7.4mm; } .pa-ledger th { width: 14mm; font: 700 9pt/1.3 Karla, sans-serif; }
 /* Ranking */
-.pa-rank { list-style: none; margin: 0; padding: 0 4mm; border: var(--pa-line) solid var(--pa-edge); border-radius: var(--pa-r); }
-.pa-rank li { display: flex; align-items: center; gap: 4mm; padding: 1.9mm 0; border-bottom: var(--pa-thin) solid var(--pa-quiet); break-inside: avoid; }
-.pa-rank li:last-child { border-bottom: 0; }
+.pa-rank { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 1.6mm 6mm; }
+.pa-rank li { display: flex; align-items: center; gap: 2.6mm; break-inside: avoid; }
 .pa-rank li > b { flex: none; width: 5mm; font: 800 1em/1.3 Karla, sans-serif; color: var(--pa-edge); }
-.pa-rank-box { flex: none; box-sizing: border-box; width: 8.6mm; height: 8.6mm; border: var(--pa-line) solid var(--pa-edge); border-radius: 1.6mm; }
+.pa-rank-box { flex: none; box-sizing: border-box; width: 6.4mm; height: 6.4mm; border: var(--pa-line) solid var(--pa-edge); border-radius: 1.6mm; }
 .pa-rank .pa-picture { width: 24mm; height: 16mm; margin: 0 0 1mm; }
+.pa-rank-diamond .pa-rank { grid-template-columns: 1fr; }
 .pa-rank-diamond { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8mm; align-items: center; }
 .pa-diamond { display: grid; gap: 2mm; } .pa-diamond > div { display: flex; justify-content: center; gap: 2mm; }
-.pa-diamond span { box-sizing: border-box; width: 24mm; height: 15mm; border: var(--pa-line) solid var(--pa-edge); border-radius: 2.4mm; }
+.pa-diamond span { box-sizing: border-box; width: 17mm; height: 10mm; border: var(--pa-line) solid var(--pa-edge); border-radius: 2.4mm; }
 /* Opinion line: a long line with both ends named, and a ring to mark */
-.pa-opinion { padding: 2.6mm 0 3.4mm; border-bottom: var(--pa-thin) solid #d6d3cd; break-inside: avoid; } .pa-opinion:first-child { padding-top: 0; } .pa-opinion:last-child { border-bottom: 0; }
+.pa-opinion { padding: 0 0 2.6mm; break-inside: avoid; }
 .pa-opinion-s { display: flex; gap: 2.4mm; font: 600 1.08em/1.35 Fraunces, serif; }
-.pa-opinion-scale { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 3.4mm; margin: 2.6mm 0 0 6.6mm; font: 700 9pt/1.3 Karla, sans-serif; color: var(--muted); }
+.pa-opinion-scale { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 3.4mm; margin: 1.2mm 0 0 6.6mm; font: 700 9pt/1.3 Karla, sans-serif; color: var(--muted); }
 .pa-opinion:only-child .pa-opinion-scale { margin-left: 0; }
 .pa-opinion-line { position: relative; display: flex; align-items: center; justify-content: space-between; }
 .pa-opinion-line::before { content: ''; position: absolute; left: 1mm; right: 1mm; top: 50%; border-top: 1.2pt solid var(--pa-edge); }
-.pa-opinion-line i { position: relative; box-sizing: border-box; width: 6mm; height: 6mm; border: var(--pa-line) solid var(--pa-edge); border-radius: 50%; background: #fff; }
-.pa-opinion-why { display: flex; align-items: flex-end; gap: 2.4mm; margin: 2.4mm 0 0 6.6mm !important; } .pa-opinion-why i { flex: 1; height: 6mm; border-bottom: var(--pa-thin) solid var(--pa-quiet); }
+.pa-opinion-line i { position: relative; box-sizing: border-box; width: 4.6mm; height: 4.6mm; border: var(--pa-line) solid var(--pa-edge); border-radius: 50%; background: #fff; }
+.pa-opinion-why { display: flex; align-items: flex-end; gap: 2.4mm; margin: .6mm 0 0 6.6mm !important; } .pa-opinion-why i { flex: 1; height: 5.6mm; border-bottom: var(--pa-thin) solid var(--pa-quiet); }
 .pa-opinion:only-child .pa-opinion-why { margin-left: 0 !important; }
 /* Language maze: big arrows in and out */
 .pa-maze-frame { padding: 0 11mm; } .pa-maze-frame:has(.pa-mz-arrow.top) { padding-top: 11mm; } .pa-maze-frame:has(.pa-mz-arrow.bottom) { padding-bottom: 11mm; }
-.pa-maze-walled, .pa-maze { display: grid; grid-template-columns: repeat(var(--maze-cols, 5), minmax(0, 1fr)); grid-auto-rows: minmax(min(calc((var(--pa-w) - 22mm) / var(--maze-cols, 5) * .72), calc((var(--pa-h) - 40mm) / var(--maze-rows, 4))), auto); break-inside: avoid; }
+.pa-maze-walled, .pa-maze { display: grid; grid-template-columns: repeat(var(--maze-cols, 5), minmax(0, 1fr)); grid-auto-rows: minmax(14mm, auto); break-inside: avoid; }
 .pa-mz, .pa-maze > div { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .4mm; min-width: 0; padding: 1.6mm 2mm; text-align: center; font: 500 1em/1.28 Fraunces, serif; overflow-wrap: break-word; }
 .pa-maze { gap: 1.6mm; } .pa-maze > div { border: var(--pa-line) solid var(--pa-edge); border-radius: 2.4mm; }
 .pa-mz.w-t { border-top: 2pt solid var(--pa-edge); } .pa-mz.o-t { border-top: .6pt dotted var(--pa-quiet); }
@@ -260,22 +279,22 @@
 :is(.pa-mz, .pa-maze) .pa-picture { width: 100%; height: 12mm; }
 /* Logic grid */
 .pa-logic { container-type: inline-size; display: grid; grid-template-columns: 11fr 9fr; gap: 7mm; align-items: start; }
-.pa-logic table { table-layout: fixed; } .pa-logic :is(th, td), .pa-logic thead th { height: 12mm; padding: 1.4mm; text-align: center; font: 700 clamp(8pt, calc(((52cqw - 4mm) / var(--pa-n, 4) - 3.4mm) / (var(--pa-word, 6) * .6)), 10pt)/1.2 Karla, sans-serif; }
+.pa-logic table { table-layout: fixed; } .pa-logic :is(th, td), .pa-logic thead th { height: 8.6mm; padding: 1.4mm; text-align: center; font: 700 clamp(8pt, calc(((52cqw - 4mm) / var(--pa-n, 4) - 3.4mm) / (var(--pa-word, 6) * .6)), 10pt)/1.2 Karla, sans-serif; }
 .pa-logic .pa-soft { margin-top: 1.6mm; }
 .pa-clues { list-style: none; margin: 0; padding: 0; } .pa-clues li { display: flex; gap: 2.4mm; margin-bottom: 2mm; break-inside: avoid; } .pa-clues p { margin: 0; }
 .pa-clues .pa-picture, .pa-form-field .pa-picture { width: 24mm; height: 16mm; margin: 0 0 1.4mm; }
 /* A real-world form */
-.pa-form-title { margin: 0 0 3.4mm; font: 700 15pt/1.2 Fraunces, serif; }
-.pa-form { display: grid; grid-template-columns: repeat(var(--form-cols, 1), minmax(0, 1fr)); gap: 3.6mm 6mm; padding: 4.4mm 5mm 5mm; border: var(--pa-line) solid var(--pa-edge); border-radius: var(--pa-r); }
+.pa-form-title { margin: 0 0 1.6mm; font: 700 12.5pt/1.2 Fraunces, serif; }
+.pa-form { display: grid; grid-template-columns: repeat(var(--form-cols, 1), minmax(0, 1fr)); gap: 2.4mm 6mm; padding: 3mm 4mm 3.6mm; border: var(--pa-line) solid var(--pa-edge); border-radius: var(--pa-r); }
 .pa-form-field { min-width: 0; break-inside: avoid; } .pa-form-field.full { grid-column: 1 / -1; }
 .pa-form-field > b { display: block; margin-bottom: 1.2mm; font: 700 9.6pt/1.35 Karla, sans-serif; } .pa-form-field > small { display: block; margin-bottom: 1.2mm; font: 500 9pt/1.35 Karla, sans-serif; color: var(--muted); }
-.pa-form-answer { box-sizing: border-box; height: 9mm; border: var(--pa-thin) solid var(--ink); border-radius: 1.4mm; } .pa-form-answer.long { height: 24mm; background: repeating-linear-gradient(to bottom, transparent 0 7.4mm, #d6d3cd 7.4mm 7.6mm); }
-.pa-form-answer > span { display: block; padding: 2.2mm; font: 500 9pt/1.2 Karla, sans-serif; color: var(--pa-quiet); }
+.pa-form-answer { box-sizing: border-box; height: 7mm; border: var(--pa-thin) solid var(--ink); border-radius: 1.4mm; } .pa-form-answer.long { height: 16mm; background: repeating-linear-gradient(to bottom, transparent 0 7.4mm, #d6d3cd 7.4mm 7.6mm); }
+.pa-form-answer > span { display: block; padding: 1.5mm 2mm; font: 500 9pt/1.2 Karla, sans-serif; color: var(--pa-quiet); }
 .pa-form-options { display: flex; flex-wrap: wrap; gap: 1.8mm 4.4mm; } .pa-form-options > span { display: inline-flex; align-items: center; gap: 1.8mm; }
 .pa-form-options > .pa-rating { justify-content: center; box-sizing: border-box; width: 7mm; height: 7mm; border: var(--pa-line) solid var(--ink); border-radius: 50%; font: 700 9pt/1 Karla, sans-serif; }
 /* Pass and write */
-.pa-pass { break-inside: avoid; } .pa-pass-starter { margin-bottom: 3mm !important; font: 600 1.12em/1.4 Fraunces, serif; }
-.pa-pass-band { display: flex; align-items: flex-end; gap: 3mm; margin: 0 0 3.6mm; break-inside: avoid; } .pa-pass-band > .n { width: 5mm; }
+.pa-pass { break-inside: avoid; } .pa-pass-starter { font: 600 1.04em/1.4 Fraunces, serif; }
+.pa-pass-band { display: flex; align-items: flex-end; gap: 3mm; margin: 0; break-inside: avoid; } .pa-pass-band > .n { width: 5mm; }
 .pa-pass-lines { flex: 1; } .pa-pass-lines i { display: block; height: 8.4mm; border-bottom: var(--pa-thin) solid var(--pa-quiet); }
 
 /* ---------------------------------------------------------------- Learner A and Learner B */
@@ -284,21 +303,22 @@
 .pa-questions { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 5mm 9mm; }
 .pa-questions li { display: flex; gap: 2.4mm; break-inside: avoid; } .pa-questions li > div { flex: 1; min-width: 0; } .pa-questions p { margin: 0; }
 .pa-questions i { display: block; height: 8.4mm; border-bottom: var(--pa-thin) solid var(--pa-quiet); } .pa-questions .pa-picture { width: 24mm; height: 16mm; margin: 0 0 1.4mm; }
+.pa-in .pa-version-frame { --pa-pic: 80mm; } .pa-in .pa-questions { gap: 1.6mm 8mm; } .pa-in .pa-questions i { height: 6.6mm; } .pa-in .pa-questions i + i { display: none; }
 /* Paired crossword */
 .pa-tg-cross { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4mm 9mm; align-items: start; }
 .pa-tg-grid { border-collapse: collapse; break-inside: avoid; }
 .pa-tg-grid td { position: relative; box-sizing: border-box; width: var(--pa-cell); height: var(--pa-cell); padding: 0; text-align: center; vertical-align: middle; } .pa-tg-grid td.on { border: var(--pa-line) solid var(--pa-edge); }
-.pa-tg-grid i { position: absolute; top: .5mm; left: .7mm; font: 700 6pt/1 Karla, sans-serif; color: var(--pa-edge); }
+.pa-tg-grid i { position: absolute; top: .5mm; left: .7mm; font: 700 7pt/1 Karla, sans-serif; color: var(--pa-edge); }
 .pa-tg-grid b { font: 600 calc(var(--pa-cell) * .54)/1 Fraunces, serif; }
 .pa-tg-clues { display: grid; gap: 3.4mm; } .pa-tg-clues ol { list-style: none; margin: 0; padding: 0; } .pa-tg-clues li { display: flex; gap: 2.4mm; margin: 0 0 .8mm; break-inside: avoid; }
 .pa-tg-clues .n { width: 4.4mm; } .pa-tg-clues b { font-weight: 600; letter-spacing: .03em; }
 .pa-tg-clues section + section ol { display: flex; flex-wrap: wrap; gap: 0 6mm; }
 /* Hangman: a panel for each word */
-.pa-hangs { display: grid; grid-template-columns: 1fr 1fr; gap: 4mm; }
-.pa-tg-hang { position: relative; display: flex; flex-direction: column; gap: 2mm; min-height: 50mm; padding: 2.6mm 4mm 3.4mm; border: var(--pa-line) solid var(--pa-edge); border-radius: var(--pa-r); break-inside: avoid; } .pa-tg-hang > .n { position: absolute; left: 4mm; top: 2.6mm; }
-.pa-tg-gallows { align-self: center; width: 27mm; height: 24mm; } .pa-tg-gallows path { fill: none; stroke: var(--pa-edge); stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
-.pa-tg-dashes { display: flex; flex-wrap: wrap; justify-content: center; gap: 1.6mm 5mm; } .pa-tg-dashes .word { display: flex; align-items: flex-end; gap: 1.5mm; }
-.pa-tg-dashes .dash { width: 4.8mm; height: 5.4mm; border-bottom: 1.1pt solid var(--ink); } .pa-tg-dashes .mark { font: 600 13pt/1 Fraunces, serif; }
+.pa-hangs { display: grid; grid-template-columns: repeat(auto-fit, minmax(54mm, 1fr)); gap: 3mm; }
+.pa-tg-hang { position: relative; display: flex; flex-direction: column; gap: 2mm; min-height: 38mm; padding: 2mm 3mm 2.4mm; border: var(--pa-line) solid var(--pa-edge); border-radius: var(--pa-r); break-inside: avoid; } .pa-tg-hang > .n { position: absolute; left: 4mm; top: 2.6mm; }
+.pa-tg-gallows { align-self: center; width: 18mm; height: 16mm; } .pa-tg-gallows path { fill: none; stroke: var(--pa-edge); stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
+.pa-tg-dashes { display: flex; flex-wrap: wrap; justify-content: center; gap: 1.6mm 4mm; } .pa-tg-dashes .word { display: flex; align-items: flex-end; gap: 1.2mm; }
+.pa-tg-dashes .dash { width: 3.6mm; height: 4mm; border-bottom: 1.1pt solid var(--ink); } .pa-tg-dashes .mark { font: 600 13pt/1 Fraunces, serif; }
 .pa-tg-clue { text-align: center; line-height: 1.32; } .pa-tg-clue .pa-picture { width: 26mm; height: 18mm; margin-bottom: 1.4mm; } .pa-tg-hang .pa-line-label { margin-top: auto; }
 
 /* ---------------------------------------------------------------- Case conference */
@@ -310,6 +330,24 @@
 .pa-pair-options { list-style: none; margin: 0 0 2mm; padding: 0; display: flex; flex-wrap: wrap; gap: 2mm 8mm; } .pa-pair-options li { display: flex; align-items: center; gap: 2mm; }
 .pa-pair-agree { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 2mm 8mm; } .pa-pair-agree li { display: flex; align-items: flex-end; gap: 2mm; }
 .pa-pair-name { flex: 1; min-width: 30mm; height: 6mm; border-bottom: var(--pa-thin) solid var(--pa-quiet); }
+
+/* ---------------------------------------------------------------- On a worksheet of its own: the page is filled. */
+.pa-sheet .pa-useful { font-size: 12pt; } .pa-sheet .pa-table small, .pa-sheet .pa-label { font-size: 10.4pt; }
+.pa-sheet .pa-fsw { height: min(calc(var(--pa-rows) * 24mm), calc(var(--pa-h) - 16mm)); } .pa-sheet .pa-fsw thead { height: 9mm; }
+.pa-sheet .pa-survey { height: min(calc(var(--pa-rows) * 17mm), calc(var(--pa-h) - 6mm)); } .pa-sheet .pa-survey thead { height: 20mm; } .pa-sheet .pa-tick-box { width: 6mm; height: 6mm; border-radius: 1.2mm; }
+.pa-sheet .pa-badge header { height: 18mm; } .pa-sheet .pa-badge header b { font-size: 23pt; } .pa-sheet .pa-badge-ask, .pa-sheet .pa-badge-more { font-size: 11.4pt; } .pa-sheet .pa-badge-line { height: 9mm; }
+.pa-sheet .pa-chart { flex: 1; display: flex; flex-direction: column; } .pa-sheet .pa-chart-steps { margin-bottom: 3.6mm; font-size: 12pt; }
+.pa-sheet .pa-things { flex: 1; align-content: space-evenly; margin-top: 3mm; }
+.pa-sheet .pa-auction { flex: 1; display: flex; flex-direction: column; } .pa-sheet .pa-lots { flex: 1; grid-auto-rows: minmax(32mm, 60mm); } .pa-sheet .pa-coins { grid-template-columns: repeat(var(--pa-n), minmax(0, 9.4mm)); } .pa-sheet .pa-coins i { font-size: 9pt; } .pa-sheet .pa-paddle { width: 22mm; height: 30mm; }
+.pa-sheet .pa-rank { flex: 1; grid-template-columns: 1fr; grid-auto-rows: minmax(12mm, 32mm); gap: 4mm; } .pa-sheet .pa-rank li { gap: 5mm; padding: 0 5mm; border: var(--pa-line) solid var(--pa-edge); border-radius: var(--pa-r); font-size: 15pt; } .pa-sheet .pa-rank-box { width: 13mm; height: 13mm; border-radius: 2.4mm; }
+.pa-sheet .pa-rank-diamond { flex: 1; grid-template-columns: 1fr; align-content: space-between; } .pa-sheet .pa-rank-diamond .pa-rank { grid-template-columns: 1fr 1fr; grid-auto-rows: auto; gap: 3mm 6mm; } .pa-sheet .pa-rank-diamond li { padding: 1.6mm 3mm; font-size: 12.4pt; } .pa-sheet .pa-diamond { gap: 3mm; } .pa-sheet .pa-diamond > div { gap: 3mm; } .pa-sheet .pa-diamond span { width: 46mm; height: 25mm; border-radius: var(--pa-r); }
+.pa-sheet .pa-opinion { flex: 1; max-height: 78mm; display: flex; flex-direction: column; justify-content: center; gap: 3mm; padding: 4mm 0; border-bottom: var(--pa-thin) solid var(--pa-quiet); } .pa-sheet .pa-opinion:last-child { border-bottom: 0; } .pa-sheet .pa-opinion-line i { width: 8mm; height: 8mm; } .pa-sheet .pa-opinion-why i { height: 8.4mm; } .pa-sheet .pa-opinion-scale { font-size: 10.4pt; }
+.pa-sheet .pa-maze-frame { flex: 1; display: flex; } .pa-sheet .pa-maze-frame > * { flex: 1; grid-auto-rows: minmax(16mm, 1fr); max-height: calc(var(--maze-rows) * 44mm); } .pa-sheet .pa-maze-frame { padding-inline: 13mm; } .pa-sheet .pa-mz-arrow { width: 10.6mm; height: 10.6mm; }
+.pa-sheet .pa-logic { flex: 1; grid-template-columns: 1fr; align-content: space-evenly; } .pa-sheet .pa-logic :is(th, td), .pa-sheet .pa-logic thead th { height: 22mm; font-size: clamp(9pt, calc(((100cqw - 4mm) / var(--pa-n, 4) - 3.4mm) / (var(--pa-word, 6) * .6)), 13pt); } .pa-sheet .pa-clues { font-size: 14pt; } .pa-sheet .pa-clues li { margin-bottom: 4.4mm; }
+.pa-sheet .pa-form-title { font-size: 17pt; margin-bottom: 4mm; } .pa-sheet .pa-form { flex: 1; align-content: space-evenly; gap: 5mm 8mm; padding: 6mm 7mm; } .pa-sheet .pa-form-field > b { font-size: 11.4pt; } .pa-sheet .pa-form-answer { height: 12mm; } .pa-sheet .pa-form-answer.long { height: 52mm; } .pa-sheet .pa-form-answer > span { padding: 3.6mm 3mm; } .pa-sheet .pa-rating { width: 9.4mm; height: 9.4mm; font-size: 11pt; }
+.pa-sheet .pa-pass { flex: 1; display: flex; flex-direction: column; } .pa-sheet .pa-pass-starter { margin-bottom: 4mm !important; font-size: 15pt; } .pa-sheet .pa-pass-band { flex: 1; min-height: 16mm; max-height: 46mm; padding-bottom: 4mm; } .pa-sheet .pa-pass-lines i { height: 9.4mm; }
+.pa-sheet .pa-hangs { flex: 1; grid-template-columns: 1fr 1fr; grid-auto-rows: minmax(50mm, 96mm); gap: 5mm; } .pa-sheet .pa-tg-hang { padding: 4mm 5mm 5mm; justify-content: space-evenly; } .pa-sheet .pa-tg-gallows { width: 42mm; height: 37mm; } .pa-sheet .pa-tg-dash, .pa-sheet .pa-tg-dashes .dash { width: 5.4mm; height: 6.4mm; }
+.pa-sheet .pa-summary-lines > span { height: 9.6mm; } .pa-sheet .pa-pair-evidence h3 { font-size: 12pt; } .pa-sheet .pa-pair-h { font-size: 12pt; }
 
 /* ---------------------------------------------------------------- With the teacher's notes */
 .pa-how ol { margin: 0; padding-left: 5mm; } .pa-how li { margin: 0 0 .6mm; }

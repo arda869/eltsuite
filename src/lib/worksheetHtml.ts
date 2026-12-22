@@ -3,7 +3,7 @@ import { worksheetMeasurementScript } from './worksheetMeasure';
 import { collectionLevel, collectionLevelColour, openFloorSvg, packArtOf, packColour, packSvg, usesOpenFloor } from './collectionHeader';
 import { identityCss, identityHtml, refHtml, versionLetter, versionSignHtml } from './identity';
 import { printActivity, type ActivityPrintPiece } from '../communicative/print';
-import { CARDS_PAPER, lettersLine, paperKind, VERSIONS_PAPER, type PaperForm } from '../communicative/paperKinds';
+import { CARDS_PAPER, lettersLine, paperKind, VERSIONS_PAPER, WIDE_KINDS, isPairSheet, type PaperForm } from '../communicative/paperKinds';
 import { ACTIVITY_LABELS } from '../communicative/model';
 import { layoutWorksheets } from './worksheetPages';
 import activityPrintCss from '../communicative/print.css?raw';
@@ -340,9 +340,9 @@ function taskUnit(t: WsTask, num: number, marks: boolean, lead = '', more = '', 
 
 // ---------------------------------------------------------------- Worksheets
 // An activity on a sheet of its own is a worksheet after the lesson: Worksheet 1, Worksheet 2, in the order of the
-// lesson. The task says which one to take ("Worksheet 2 · One for your group"). In Cozy only what learners cut is a
-// worksheet; in Dense every activity is (src/communicative/paperKinds.ts). A task in versions is Worksheets 2A, 2B…,
-// and an ordinary task's own cards to cut out are a worksheet in the same series.
+// lesson. The task says which one to take ("Worksheet 2 · One for your group"). The teacher moves an activity there;
+// what learners cut, and Learner A and B's sheets, always are one (src/communicative/paperKinds.ts). A task in
+// versions is Worksheets 2A, 2B…, and an ordinary task's own cards to cut out are a worksheet in the same series.
 export type Worksheet = {
   key: string; // the same every time, so a teacher can choose which to print
   no: number;
@@ -378,17 +378,18 @@ function taskNumbers(items: WsItem[]) {
   return out;
 }
 type ActivityConfig = NonNullable<WsTask['activities']>[number];
-const kindOf = (c: ActivityConfig) => paperKind(c.kind, DENSE);
-const isInline = (c: ActivityConfig) => ['none', 'inline'].includes(kindOf(c).form);
-const activityPieces = (t: WsTask, c: ActivityConfig) => printActivity(c, { mono: MONO, media: MEDIA, sheet: !isInline(c), renderItem: (item) => (t.activityBlocks?.[item.id] ?? []).map(block).join(''), words: cardWords(t) });
+// One activity printed on its own is always on its sheet.
+const kindOf = (t: WsTask, c: ActivityConfig) => paperKind(c, ALONE ? 'sheet' : t.place);
+const isInline = (t: WsTask, c: ActivityConfig) => ['none', 'inline'].includes(kindOf(t, c).form);
+const activityPieces = (t: WsTask, c: ActivityConfig) => printActivity(c, { mono: MONO, media: MEDIA, sheet: !isInline(t, c), renderItem: (item) => (t.activityBlocks?.[item.id] ?? []).map(block).join(''), words: cardWords(t) });
 // An activity in several parts is several sheets, so each starts a page of its own.
 const sheetPieces = (pieces: ActivityPrintPiece[], form: PaperForm) => pieces.filter((p) => !p.teacher).map((p, i) => ({ html: p.html, form: p.cutout ? ('cards' as const) : form === 'landscape' ? ('landscape' as const) : ('portrait' as const), letter: p.letter, own: i > 0 && !p.cutout }));
 // What learners cut out of an activity that prints in the lesson: a die to make, the role cards of a case conference.
-const cutPieces = (t: WsTask, c: ActivityConfig) => isInline(c) ? activityPieces(t, c).filter((p) => p.cutout) : [];
+const cutPieces = (t: WsTask, c: ActivityConfig) => isInline(t, c) ? activityPieces(t, c).filter((p) => p.cutout) : [];
 
 /** The worksheets a lesson prints, in order, with their numbers. */
-export function worksheetsOf(items: WsItem[], opts: Pick<Options, 'density' | 'paper'>): Worksheet[] {
-  DENSE = isDense(opts);
+export function worksheetsOf(items: WsItem[], alone = false): Worksheet[] {
+  ALONE = alone;
   const tasks = items.flatMap((i) => (i.kind === 'task' ? [i.task] : []));
   const families = versionFamilies(tasks), numbers = taskNumbers(items);
   const out: Worksheet[] = [];
@@ -405,12 +406,12 @@ export function worksheetsOf(items: WsItem[], opts: Pick<Options, 'density' | 'p
       add({ ...base, key: `${t.family}:versions`, title: t.title.trim() || 'Versions', form: VERSIONS_PAPER.form, letters, line: VERSIONS_PAPER.line, each: letters.length > 2 ? 'One set for each group' : VERSIONS_PAPER.each,
         sheets: () => family.map((v, n) => ({ html: `${taskUnit({ ...v, variant: undefined }, base.taskNo, false)}${(v.activities ?? []).flatMap((c) => activityPieces(v, c)).filter((p) => !p.teacher).map((p) => p.html).join('')}`, form: 'portrait' as const, letter: letters[n] })) });
     }
-    const own = (t.activities ?? []).filter((c) => (isInline(c) ? cutPieces(t, c).length > 0 : kindOf(c).form !== 'teacher'));
+    const own = (t.activities ?? []).filter((c) => (isInline(t, c) ? cutPieces(t, c).length > 0 : kindOf(t, c).form !== 'teacher'));
     const cards = (t.cutouts ?? []).filter((c) => c.cards.length);
     // The teacher's own name for the task, when this is its only worksheet; else what the activity is.
     const name = own.length + cards.length === 1 && !/^(untitled )?task\s*\d*$/i.test(t.title.trim()) ? t.title.trim() : '';
     if (!family) for (const c of own) {
-      const cut = cutPieces(t, c), kind = cut.length ? CARDS_PAPER : kindOf(c);
+      const cut = cutPieces(t, c), kind = cut.length ? { ...CARDS_PAPER, line: c.kind === 'board' ? 'A die to make' : 'One role card each' } : kindOf(t, c);
       const letters = kind.form !== 'halves' ? [] : c.kind === 'spot' ? (c.settings.versions ?? []).map((_, n) => String.fromCharCode(65 + n)) : ['A', 'B'];
       add({ ...base, key: `${id}:${c.id}`, title: (cut.length ? cut[0].label : name || c.settings.formTitle?.trim()) || ACTIVITY_LABELS[c.kind], form: kind.form, letters, line: kind.line, each: letters.length > 2 ? 'One set for each group' : kind.each, repeat: !cut.length && kind.form === 'cards' && kind.each === CARDS_PAPER.each,
         sheets: () => sheetPieces(cut.length ? cut : activityPieces(t, c), kind.form) });
@@ -429,17 +430,24 @@ export const worksheetLine = (w: Worksheet) => w.line + (w.letters.length ? lett
 function worksheetLines(t: WsTask, sheets: Worksheet[], num: number): string {
   const mine = sheets.filter((w) => w.taskNo === num);
   const own = mine.map((w) => `<p class="ws-ref" data-key="${esc(w.key)}"><b>Worksheet ${w.no}</b>${mine.length > 1 ? `<span class="ws-ref-what">${esc(w.title)}</span>` : ''}<span>${w.letters.length ? `<span class="ws-ref-each">${esc(w.line)}</span>${esc(lettersLine(w.letters))}` : esc(w.line)}</span></p>`);
-  const words = (t.activities ?? []).filter((c) => kindOf(c).form === 'teacher').map((c) => `<p class="ws-ref ws-ref-plain"><b>${esc(ACTIVITY_LABELS[c.kind])}</b><span>${esc(kindOf(c).line)}</span></p>`);
+  const words = (t.activities ?? []).filter((c) => kindOf(t, c).form === 'teacher').map((c) => `<p class="ws-ref ws-ref-plain"><b>${esc(ACTIVITY_LABELS[c.kind])}</b><span>${esc(kindOf(t, c).line)}</span></p>`);
   return [...own, ...words].join('');
 }
-// The activities that print here, in their task. They need the page's whole width.
-const inLesson = (t: WsTask) => (t.activities ?? []).filter(isInline).flatMap((c) => activityPieces(t, c).filter((p) => !p.cutout && !p.teacher).map((p) => p.html));
-/** Whether an activity of this task prints in the lesson itself (after worksheetsOf, which knows the Density). */
-export const printsInLesson = (t: WsTask) => (t.activities ?? []).some((c) => isInline(c) && c.kind !== 'speaking');
+// The activities that print here, in their task.
+const inLesson = (t: WsTask) => (t.activities ?? []).filter((c) => isInline(t, c)).flatMap((c) => activityPieces(t, c).filter((p) => !p.cutout && !p.teacher && (!p.letter || p.letter === 'A')).map((p) => p.html));
+// Learner A's half is in the task; the others' are on the last page of the lesson, and the task says which page.
+const halves = (t: WsTask) => (t.activities ?? []).filter((c) => isInline(t, c) && isPairSheet(c.kind)).flatMap((c) => activityPieces(t, c).filter((p) => p.letter && p.letter !== 'A').map((p) => ({ ...p, key: `${t.id ?? ''}:${c.id}:${p.letter}` })));
+const whoIsWhere = (t: WsTask) => { const others = halves(t); return others.length ? `<p class="ws-ref ab-ref"><span><b>Learner A</b> This is yours.</span>${others.map((h) => `<span><b>Learner ${esc(h.letter ?? '')}</b> Go to page <b class="ab-page" data-half="${esc(h.key)}">…</b>.</span>`).join('')}</p>` : ''; };
+function halvesSource(tasks: WsTask[], numbers: Map<WsTask, number>, band: string): string {
+  const bits = tasks.flatMap((t) => halves(t).map((h) => `<div class="ws-bit" data-half="${esc(h.key)}" data-task="${esc(t.id ?? '')}">${taskUnit({ ...t, blocks: [], activities: [] }, numbers.get(t)!, false, `<p class="ws-ref"><span><b>Learner ${esc(h.letter ?? '')}</b> This is yours. Don’t show it to learner A.</span></p>`, `<div class="pa-piece">${h.html}</div>`)}</div>`));
+  return bits.length ? `<section class="ws-src" data-form="end">${band}${bits.join('')}</section>` : '';
+}
+/** Whether an activity of this task prints in the lesson itself. */
+export const printsInLesson = (t: WsTask) => (t.activities ?? []).some((c) => isInline(t, c) && c.kind !== 'speaking');
 function wholeTask(t: WsTask, num: number, marks: boolean, sheets: Worksheet[]): string {
   const pieces = inLesson(t);
-  const attrs = (printsInLesson(t) ? ' data-wide="1"' : '') + (pieces.length > 1 ? ' data-flow="1"' : '');
-  return taskUnit(t, num, marks, worksheetLines(t, sheets, num), pieces.map((html) => `<div class="pa-piece">${html}</div>`).join(''), attrs);
+  const attrs = ((t.activities ?? []).some((c) => isInline(t, c) && WIDE_KINDS.includes(c.kind)) ? ' data-wide="1"' : '') + (pieces.length > 1 ? ' data-flow="1"' : '');
+  return taskUnit(t, num, marks, worksheetLines(t, sheets, num) + whoIsWhere(t), pieces.map((html) => `<div class="pa-piece">${html}</div>`).join(''), attrs);
 }
 // A task in versions: its instruction once, and who takes which worksheet.
 const familyTask = (t: WsTask, num: number, sheets: Worksheet[]) => taskUnit({ ...t, variant: undefined, blocks: [] }, num, false, worksheetLines(t, sheets, num));
@@ -471,8 +479,8 @@ let QR_ON = true;
 let STYLE: Options['lessonStyle'] = 'adult';
 // Printing in black and white: pictures with a black-and-white version use it.
 let MONO = false;
-// Dense: every activity is a worksheet of its own.
-let DENSE = false;
+// Printing one activity on its own, from its own menu.
+let ALONE = false;
 // The number of each recording and video (mediaNumbers in worksheet.ts).
 let MEDIA_NO: Record<string, MediaNumber> = {};
 const PLAY = '<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M4 2.6v6.8L9.6 6z" fill="currentColor"/></svg>';
@@ -618,13 +626,14 @@ table.puzzle td i { position: absolute; top: .2mm; left: .5mm; font: 700 5pt Kar
 
 /* Which worksheet to take, under a task's instruction. */
 .ws-ref { display: flex; flex-wrap: wrap; align-items: baseline; gap: .4mm 3mm; width: fit-content; min-width: min(100%, 78mm); margin: 0 0 ${small ? 2 : 2.6}mm; padding: 1.5mm 3.4mm 1.6mm 3mm; border: .8pt solid var(--accent-ink); border-radius: 2mm; font: 400 1em/1.4 Fraunces, serif; break-inside: avoid; }
+.ab-ref { gap: .4mm 8mm; }
 .ws-ref + .ws-ref { margin-top: -1mm; }
 .ws-ref b { font: 800 .95em/1.4 Karla, sans-serif; color: var(--accent-ink); }
 .ws-ref .ws-ref-what { font: 600 .9em/1.4 Karla, sans-serif; }
 /* An activity in its task (a survey, a maze, a grid): as wide as the page, not indented under the instruction. */
-.ex-body > .pa-piece { margin: 1mm 0 0 ${opts.lessonStyle === 'young' ? '-11mm' : opts.lessonStyle === 'exam' ? '0' : '-5.8mm'}; }
+.ex-body > .pa-piece { margin: 1mm 0 0; --pa-w: ${room(pw - 2 * L.side - (opts.lessonStyle === 'young' ? 11 : opts.lessonStyle === 'exam' ? 0 : 6))}mm; }
 .ex-body > .pa-piece:has(.pa-timer-line) { margin-left: 0; }
-.ex-body > .pa-piece + .pa-piece { margin-top: 5mm; }
+.ex-body > .pa-piece:not(:first-child) { margin-top: 3mm; } .ex-body > .pa-piece + .pa-piece { margin-top: 5mm; }
 
 /* A worksheet of its own: the lesson's header band on its first page, with its number, its task and how many to
    print above the title. */
@@ -859,7 +868,7 @@ export function sheetParts(title: string, items: WsItem[], opts: Options) {
   STYLE = opts.lessonStyle ?? 'adult';
   const marks = !!opts.marks;
   MEDIA_NO = mediaNumbers(items);
-  const numbers = taskNumbers(items), sheets = worksheetsOf(items, opts);
+  const numbers = taskNumbers(items), sheets = worksheetsOf(items);
   const families = versionFamilies(items.flatMap((i) => (i.kind === 'task' ? [i.task] : [])));
   const pieces = items.map((it) => {
     if (it.kind === 'section') return `<div class="unit section"><h2>${esc(it.title)}</h2></div>`;
@@ -929,10 +938,10 @@ function sheetDocument(docTitle: string, parts: { title: string; items: WsItem[]
   // Units in reading order. Section totals (exams) follow the last task of each section.
   const units: string[] = [];
   const numOf = taskNumbers(items);
-  const allSheets = worksheetsOf(items, opts);
-  const sheets = opts.sheets ? allSheets.filter((w) => opts.sheets!.includes(w.key)) : allSheets;
   // An activity on its own (the paper preview in its editor) is only itself: its worksheet, or its part of a lesson's page.
   const alone = !opts.header && tasks.length === 1 && !tasks[0].title.trim() && !tasks[0].instructions?.trim() && !tasks[0].blocks.length;
+  const allSheets = worksheetsOf(items, alone);
+  const sheets = opts.sheets ? allSheets.filter((w) => opts.sheets!.includes(w.key)) : allSheets;
   const first = new Set<string>();
   let secTitle = '';
   let secMarks = 0;
@@ -991,7 +1000,7 @@ function sheetDocument(docTitle: string, parts: { title: string; items: WsItem[]
   // is only the tool, small, as a footnote.
   const foot = `<footer class="foot"><span class="foot-l"><span>${esc([opts.className, title].filter(Boolean).join(' · '))} · ${esc(credit().by)}</span><span class="foot-note">${esc(credit().note)}</span></span><span class="pn"></span></footer>`;
   return `<template id="u-main${sfx}">${opts.lesson === false ? '' : units.join('')}</template>
-<template id="worksheets${sfx}">${sheets.map((w) => worksheetSource(w, band, { alone, name: !!opts.header, tile: opts.lesson === false ? codeTile : '' })).join('')}</template>
+<template id="worksheets${sfx}">${sheets.map((w) => worksheetSource(w, band, { alone, name: !!opts.header, tile: opts.lesson === false ? codeTile : '' })).join('')}${alone || opts.lesson === false ? '' : halvesSource(tasks, numOf, band(`${title} · Learner B`))}</template>
 <template id="u-key${sfx}">${keyUnits.join('')}</template>
 <template id="band-main${sfx}">${band(title, codeTile)}</template>
 <template id="band-key${sfx}">${band(title + (opts.key && opts.notes ? ' · Answer key and notes' : opts.key ? ' · Answer key' : ' · Teacher’s notes'))}</template>
@@ -1225,7 +1234,7 @@ ${templates}
     flow('u-main', 'band-main');
     // The lesson's QR code is on its first page only.
     Array.prototype.slice.call(pagesEl.querySelectorAll('.page:not(:first-child) > .band .band-qr')).forEach(function (q) { q.parentNode.classList.remove('has-qr'); q.remove(); });
-    layoutWorksheets(Array.prototype.slice.call(byId('worksheets').content.children), pagesEl, byId('foot').innerHTML, fitActivity, [pagesEl]);
+    layoutWorksheets(Array.prototype.slice.call(byId('worksheets').content.children), pagesEl, byId('foot').innerHTML, fitActivity, [pagesEl], pagesEl.querySelectorAll('.page').length);
     flow('u-key', 'band-key');
     ${opts.lessonStyle === 'young' ? `// A final split may advance to an unused column. Do not print an empty trailing sheet.
     Array.prototype.slice.call(pagesEl.querySelectorAll('.page:not(.ws-sheet)')).forEach(function (page) {

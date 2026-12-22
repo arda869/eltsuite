@@ -93,7 +93,7 @@ export function SheetTaskPreview({ parts, html }: { parts: SheetParts; html: str
 // The activities' worksheets, after the lesson's pages: whole pages, laid out by the print's own function. A
 // landscape page stands the right way round, as wide as the pages above it. Click one to edit its task.
 // host: the lesson's own pages, whose lines say who takes which half.
-function WorksheetPages({ css, html, foot, scale, host, lines, onPick }: { css: string; html: string; foot: string; scale: number; host: React.RefObject<HTMLDivElement | null>; lines: string; onPick: (task: string) => void }) {
+function WorksheetPages({ css, html, foot, scale, host, lines, lessonPages, onPick }: { lessonPages: number; css: string; html: string; foot: string; scale: number; host: React.RefObject<HTMLDivElement | null>; lines: string; onPick: (task: string) => void }) {
   const ref = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const el = ref.current;
@@ -106,16 +106,16 @@ function WorksheetPages({ css, html, foot, scale, host, lines, onPick }: { css: 
       if (off) return;
       pages.style.zoom = '1';
       pages.replaceChildren();
-      layoutWorksheets([...template.content.children] as HTMLElement[], pages, foot, fitActivity, [...(host.current?.querySelectorAll<HTMLElement>('.sh-hit > div') ?? [])].flatMap((x) => (x.shadowRoot ? [x.shadowRoot] : [])));
+      layoutWorksheets([...template.content.children] as HTMLElement[], pages, foot, fitActivity, [...(host.current?.querySelectorAll<HTMLElement>('.sh-hit > div') ?? [])].flatMap((x) => (x.shadowRoot ? [x.shadowRoot] : [])), lessonPages);
       pages.style.zoom = '';
     };
     lay();
     // Again once the pictures and the fonts have their sizes.
     void Promise.all([document.fonts.ready, ...[...pages.querySelectorAll('img')].map((img) => img.decode().catch(() => {}))]).then(lay);
     return () => void (off = true);
-  }, [css, html, foot, host, lines]);
+  }, [css, html, foot, host, lines, lessonPages]);
   return <div ref={ref} className="sh-worksheets" style={{ ['--sheet-zoom' as string]: scale }} onClick={(e) => {
-    const page = (e.nativeEvent.composedPath() as HTMLElement[]).find((x) => x instanceof HTMLElement && x.classList.contains('ws-sheet'));
+    const page = (e.nativeEvent.composedPath() as HTMLElement[]).find((x) => x instanceof HTMLElement && !!x.dataset.task);
     if (page) (e.stopPropagation(), onPick(page.dataset.task ?? ''));
   }} />;
 }
@@ -597,7 +597,7 @@ export function SheetView({ parts, blocks, after, zoom = 'width', focus, onMove,
         </div>
       </div>
       </div>
-      {parts.worksheets && <WorksheetPages css={css} html={parts.worksheets} foot={parts.foot} scale={scale} host={host} lines={blocks.map((b) => (b.html?.includes('ws-ref-each') ? b.html : '')).join('')} onPick={(id) => blocks.find((b) => b.id === id)?.onClick?.()} />}
+      {parts.worksheets && <WorksheetPages css={css} html={parts.worksheets} foot={parts.foot} scale={scale} host={host} lessonPages={pages} lines={blocks.map((b) => (b.html?.includes('ws-ref-each') || b.html?.includes('ab-page') ? b.html : '')).join('')} onPick={(id) => blocks.find((b) => b.id === id)?.onClick?.()} />}
     </div>
   );
 }
