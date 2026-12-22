@@ -40,8 +40,10 @@ test('import type selection can choose every native kind and narrows the generat
 });
 // Import drafts are kept for 24 hours, so one made before a kind or shape was retired can still be added afterwards.
 const oldCase={kind:'ca-caseConference',prompt:'Read the case.',reason:'From the source.',feedback:'',example:false,needs:[],data:{instruction:'Agree on one decision.',caseQuestion:'Who should get the job?',caseOptions:['Hire Maya','Hire Tom'],cards:[['Interview notes','Maya has café work. Tom speaks three languages.','evidence'],['Café owner','You need weekend staff.','role'],['Head chef','You want someone calm.','role']].map(([title,text,cardType])=>({title,text,picture:'',alt:'',cardType}))}};
-const oldBoard=boardStyle=>({...structuredClone(importElements['ca-board']),data:{...structuredClone(importElements['ca-board'].data),boardStyle}});
+// A ring takes 8 to 24 squares, so the example's four are used twice.
+const oldBoard=(boardStyle,times=2)=>{const board=structuredClone(importElements['ca-board']);board.data={...board.data,boardStyle,cards:Array.from({length:times},()=>structuredClone(board.data.cards)).flat()};return board;};
 const oldCue=()=>{const cue=structuredClone(importElements['ca-cue']);cue.data.cards=cue.data.cards.slice(0,1);return cue;};
+const twoCues=()=>{const cue=oldCue();cue.data.cards.push({...cue.data.cards[0],title:'Card 2'});return cue;};
 const made=task=>Object.values(nativeTask(task,0,'old').activities);
 // The draft goes back as it was sent, so the hashes kept by its source check still match and no second check is needed.
 const added=draft=>{const sent=structuredClone(draft),checked=checkRebuild(draft,'item',{training:false});assert.deepEqual(checked.tasks,sent.tasks);assert.equal(importTaskHash(checked.tasks[0]),importTaskHash(sent.tasks[0]));return checked;};
@@ -50,21 +52,23 @@ test('a draft with a board shape from before the three shapes is added with the 
   const checked=added(importLesson([importElements.gap,oldBoard(old)]));
   assert.deepEqual(checked.warnings,[],old);
   const [board]=made(checked.tasks[0]);
-  assert.deepEqual([board.attrs.kind,board.attrs.settings.boardStyle,board.content.length],['board',now,importElements['ca-board'].data.cards.length],old);
+  assert.deepEqual([board.attrs.kind,board.attrs.settings.boardStyle,board.content.length],['board',now,importElements['ca-board'].data.cards.length*2],old);
  }
+ // Too few squares for a ring: a winding path instead.
+ assert.equal(made(added(importLesson([oldBoard('track',1)])).tasks[0])[0].attrs.settings.boardStyle,'snake');
  for(const shape of ['snake','ring','ladders'])assert.equal(made(added(importLesson([oldBoard(shape)])).tasks[0])[0].attrs.settings.boardStyle,shape);
  for(const bad of ['zigzag','constructor','',['spiral'],7])assert.throws(()=>checkRebuild(importLesson([oldBoard(bad)]),'item',{training:false}),/boardStyle/,String(bad));
 });
-test('a draft with one cue card is added with an empty card B for the teacher to finish',()=>{
+test('a draft with one cue card keeps its one card, the same for everyone',()=>{
  const checked=added(importLesson([importElements.gap,oldCue()]));
- assert.deepEqual(checked.warnings,['Task 1: Complete the empty communicative cards before starting.']);
+ assert.deepEqual(checked.warnings,[]);
  const [cue]=made(checked.tasks[0]);
  assert.equal(cue.attrs.kind,'cue');
- assert.deepEqual(cue.content.map(card=>card.attrs.title),['Card 1','']);
+ assert.deepEqual(cue.content.map(card=>card.attrs.title),['Card 1']);
  // A set with two cards or more is left as it is, and a set with none is still refused.
- const two=added(importLesson([importElements['ca-cue']]));
+ const two=added(importLesson([twoCues()]));
  assert.deepEqual(two.warnings,[]);
- assert.equal(made(two.tasks[0])[0].content.length,importElements['ca-cue'].data.cards.length);
+ assert.equal(made(two.tasks[0])[0].content.length,2);
  const none=oldCue();none.data.cards=[];
  assert.throws(()=>checkRebuild(importLesson([none]),'item',{training:false}),/cards has an invalid number of entries/);
 });
