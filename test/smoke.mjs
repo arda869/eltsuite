@@ -42,6 +42,8 @@ const BASE = process.env.SMOKE_BASE_URL || `http://localhost:${process.env.SMOKE
 const LIVE_PUBLIC = BASE === 'https://eltsuite.com';
 const A11Y = process.argv.includes('--a11y');
 const ONLY = process.argv.find((a) => a.startsWith('--only='))?.slice(7);
+// SMOKE_LANE=2/3 runs every third journey, starting with the second, so the whole suite can run side by side.
+const LANE = /^(\d+)\/(\d+)$/.exec(process.env.SMOKE_LANE ?? '')?.slice(1).map(Number);
 if(process.env.SMOKE_BASE_URL && (!LIVE_PUBLIC || ONLY !== 'Public homepage')) throw Error('Live checks only support the isolated public homepage journey on eltsuite.com.');
 const OWNER = 'ardanurioglu@gmail.com';
 
@@ -8691,7 +8693,8 @@ if(!LIVE_PUBLIC && ONLY !== 'Public homepage') {
 }
 const results = [];
 try {
-  for (const [name, run] of Object.entries(J)) {
+  for (const [i, [name, run]] of Object.entries(J).entries()) {
+    if (LANE && i % LANE[1] !== LANE[0] - 1) continue;
     if (ONLY && !name.toLowerCase().includes(ONLY.toLowerCase())) continue;
     const t = Date.now();
     let s;
