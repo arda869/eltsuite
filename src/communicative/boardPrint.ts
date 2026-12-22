@@ -103,7 +103,7 @@ function ladderBoard(c: ActivityConfig, sheet: boolean, words: (item: ActivityIt
     // Finish has the rest of the last row.
     const from = last && back ? 0 : cell.col, to = last && !back ? cols : cell.col + 1, wide = (to - from) * W, cq = (mm: number) => `${((mm / wide) * 100).toFixed(2)}cqw`;
     const place = `left:${pc(from * W, right)};top:${pc((rows - 1 - cell.up) * H, bottom)};width:${pc(wide, right)};height:${pc(H, bottom)}`;
-    const left = Math.max(Math.min(2.2, W * 0.07), k.l + 1), edge = Math.max(1.8, k.r + 0.8), under = !!k.t && W < 30, head = (k.t || 6) + (under ? 3.6 : 0);
+    const left = Math.max(Math.min(2.2, W * 0.07), k.l + 1), edge = Math.max(1.8, k.r + 0.8), under = !!k.t && W < 30, head = (k.t || 6) + (under ? 4 : 0);
     return `<div class="pa-sq${item.special ? ` special ${esc(item.special)}` : ''}${under ? ' n-u' : heads.has(n) ? ' n-r' : ''}" style="${place};--l:${cq(left)};--r:${cq(edge)};--t:${cq(head)};--b:${cq(k.b || 1.8)};--ring:${cq(Math.min(23, H * 0.8, W - k.l - k.r - 2))};--shift:${cq((k.l - k.r) / 2)}">${squareInside(item, n, words(item))}</div>`;
   }).join('');
   const svg = (cls: string, inside: string) => `<svg class="${cls}" viewBox="0 0 ${right} ${bottom.toFixed(2)}" aria-hidden="true">${inside}</svg>`;

@@ -9,6 +9,7 @@ import { keyLabel } from '../lib/keys';
 import { PART_PAGE_MM, SHARE_GAP_MM, SHARE_OUT_MM, type SheetLayout } from '../lib/worksheetHtml';
 import { fitActivity } from '../lib/activityFit';
 import { layoutWorksheets } from '../lib/worksheetPages';
+import { placeChoice, placeLabel, type PlaceChoice } from '../communicative/paperKinds';
 import type { PaperBreak } from '../lib/worksheet';
 
 // Worksheet view of a lesson: the same tasks, on A4 pages, in one column (Cozy) or two (Dense), in the printed house style
@@ -26,7 +27,7 @@ const P = PAGE.h + PAGE.gap;
 const COZY: SheetLayout = { dense: false, cols: 1, side: 13, band: 30, pad: 7, foot: 14, gap: 0, unitGap: 5, sectionGap: 3 };
 // worksheets: the sheets of their own (boards, cards, Learner A and B), which follow the lesson.
 export type SheetParts = { css: string; band: string; foot: string; layout?: SheetLayout; worksheets?: string };
-export type SheetBlock = { breakBefore?: PaperBreak | null; measure?: string; note?: string; id: string; html?: string; node?: ReactNode; on?: boolean; onClick?: () => void; heading?: boolean; label?: string; onDelete?: () => void; deleteLabel?: string; title?: string };
+export type SheetBlock = { breakBefore?: PaperBreak | null; place?: PlaceChoice | null; measure?: string; note?: string; id: string; html?: string; node?: ReactNode; on?: boolean; onClick?: () => void; heading?: boolean; label?: string; onDelete?: () => void; deleteLabel?: string; title?: string };
 
 // The print styles, for a shadow root: our own copies of the two typefaces under their own names, so
 // the app's own fonts stay as they are.
@@ -125,7 +126,7 @@ export type Zoom = 'width' | 'page';
 // A paper break drawn on the page: where a column or page ends early, with the space after it shaded.
 type Mark = { key: string; kind: PaperBreak | null; left: number; top: number; width: number; height: number; note: string; title: string };
 type Placed = { slot: number; top: number; h: number; gap: number };
-export function SheetView({ parts, blocks, after, zoom = 'width', focus, onMove, onBlank, onBreak }: { parts: SheetParts; blocks: SheetBlock[]; after?: ReactNode; zoom?: Zoom; focus?: string; onMove?: (id: string, before: string | null) => void; onBlank?: () => void; onBreak?: (id: string, kind: PaperBreak | null) => void }) {
+export function SheetView({ parts, blocks, after, zoom = 'width', focus, onMove, onBlank, onBreak, onPlace }: { onPlace?: (id: string, place: PlaceChoice['on']) => void; parts: SheetParts; blocks: SheetBlock[]; after?: ReactNode; zoom?: Zoom; focus?: string; onMove?: (id: string, before: string | null) => void; onBlank?: () => void; onBreak?: (id: string, kind: PaperBreak | null) => void }) {
   const css = useShadowCss(parts.css);
   // Young learner pages say “(continued)” after a split exercise's line; the others “(cont.)” after its number.
   const young = parts.css.includes('.ex-cont {');
@@ -491,6 +492,7 @@ export function SheetView({ parts, blocks, after, zoom = 'width', focus, onMove,
       { label: 'Start in the next column', icon: now === 'column' ? 'check' : 'columnBreak', hint: keyLabel('Mod+Shift+Enter'), onClick: () => onBreak(b.id, now === 'column' ? null : 'column') },
       { label: 'Start on a new page', icon: now === 'page' ? 'check' : 'pageBreak', hint: keyLabel('Mod+Enter'), onClick: () => onBreak(b.id, now === 'page' ? null : 'page') },
       ...(now ? (['sep', { label: 'Remove break', icon: 'trash', onClick: () => onBreak(b.id, null) }] as MenuItem[]) : []),
+      ...(b.place && !b.place.cut && onPlace ? (['sep', { label: placeLabel(b.place.on), icon: 'file', onClick: () => onPlace(b.id, b.place!.on === 'sheet' ? 'lesson' : 'sheet') }] as MenuItem[]) : []),
     ]);
   };
 
@@ -605,9 +607,21 @@ export function SheetView({ parts, blocks, after, zoom = 'width', focus, onMove,
 }
 
 // How the task being edited looks on paper: its gaps, its writing space and an instruction for paper.
-export type Paper = { gap?: 'fit' | 'short' | 'medium' | 'long'; lines?: number | null; instr?: string; instrDoc?: JSONContent | null; show?: 'both' | 'paper' | 'screen'; icon?: YoungAction | 'same' | 'none' };
-export function PaperBar({ look, onChange, gaps, writing, online, young = false }: { look: Paper; onChange: (p: Paper) => void; gaps: boolean; writing: boolean; online: string[]; young?: boolean }) {
+export type Paper = { place?: 'lesson' | 'sheet' | null; gap?: 'fit' | 'short' | 'medium' | 'long'; lines?: number | null; instr?: string; instrDoc?: JSONContent | null; show?: 'both' | 'paper' | 'screen'; icon?: YoungAction | 'same' | 'none' };
+/** Where a communicative activity prints: in the lesson, or on a worksheet of its own. */
+export function PlaceControl({ choice, onPlace }: { choice: PlaceChoice; onPlace: (place: PlaceChoice['on']) => void }) {
+  if (choice.cut) return <p className="sh-pb-place">This one is cut out, so it prints on its own worksheet.</p>;
+  return (
+    <div className="sh-pb-place">
+      <span>{choice.on === 'sheet' ? 'Prints on its own worksheet.' : choice.tight ? 'Prints in the lesson. This board has more room on a worksheet.' : 'Prints in the lesson.'}</span>
+      <button type="button" className="btn small-btn" onClick={() => onPlace(choice.on === 'sheet' ? 'lesson' : 'sheet')}>{placeLabel(choice.on)}</button>
+    </div>
+  );
+}
+
+export function PaperBar({ look, onChange, gaps, writing, online, content, young = false }: { content?: JSONContent | null; look: Paper; onChange: (p: Paper) => void; gaps: boolean; writing: boolean; online: string[]; young?: boolean }) {
   const set = (p: Partial<Paper>) => onChange({ ...look, ...p });
+  const choice = placeChoice(content, look.place);
   return (
     <div className="sh-paperbar" aria-label="On paper">
       <b className="sh-pb-k">On paper</b>
@@ -654,6 +668,7 @@ export function PaperBar({ look, onChange, gaps, writing, online, young = false 
           </NSelect>
         </label>
       )}
+      {choice && <PlaceControl choice={choice} onPlace={(place) => set({ place })} />}
       {/* A different instruction on paper is written with the task, under its screen instruction. */}
       {online.length > 0 && <span className="sh-pb-online">Online only, not printed: {online.join(', ')}</span>}
     </div>

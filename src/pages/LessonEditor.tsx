@@ -137,6 +137,7 @@ import { DOTS } from '../editor/nodes';
 import { TaskRenderer } from '../components/TaskRenderer';
 import { IdentityDialog, IdentityMark, RefsContext, VersionSign } from '../components/Identity';
 import { anchorOf, lessonIdentities, refTargets, versionLetter, type ActivityIdentity } from '../lib/identity';
+import { placeChoice } from '../communicative/paperKinds';
 import { PaperBar, SheetTaskPreview, type Zoom } from '../lessons/SheetView';
 import { PaperPane } from '../lessons/PaperPane';
 import { densityOf, saveDensity } from '../lib/density';
@@ -1389,6 +1390,10 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
     const { breakBefore: _old, ...rest } = t.print ?? {};
     void setTaskFlags(classId, itemId, id, { print: kind ? { ...rest, breakBefore: kind } : rest }).catch(() => setCopyMsg('We couldn’t save the break just now. Check your connection and try again.'));
   };
+  const setPaperPlace = (id: string, place: 'lesson' | 'sheet') => {
+    const t = tasks.find((x) => x.id === id);
+    if (t) void setTaskFlags(classId, itemId, id, { print: { ...t.print, place } }).catch(() => setCopyMsg('We couldn’t save that just now. Check your connection and try again.'));
+  };
   const sheetData = useSheet(item?.title ?? '', sheetTasks, { classId: media, itemId, accent: th.accent, className: c?.name, level: c?.level, cover: c?.cover, lessonStyle: lessonStyleOf(c), density }, sheet && mode === 'edit', lessonLetter === 'A' && !shownVariant ? tasks : undefined);
   // In the Paper view, with a task selected and not while typing: Ctrl+Shift+Enter starts it in the
   // next column, Ctrl+Enter on a new page (again to take the break away). In a task's text the keys
@@ -2060,7 +2065,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
                 </Fold>
               )}
               <Fold id="paper" title="On paper" open={fold} setOpen={setFold}>
-                <PaperBar key={task.id} look={task.print ?? {}} onChange={print => void setTaskFlags(classId, itemId, task.id, { print })} gaps={JSON.stringify(draft.content).includes('"type":"gap"') || JSON.stringify(draft.content).includes('"type":"dropgap"')} writing={JSON.stringify(draft.content).includes('"type":"writing"')} online={sheetData?.byId[task.id]?.online ?? []} young={lessonStyleOf(c) === 'young'} />
+                <PaperBar key={task.id} content={draft.content} look={task.print ?? {}} onChange={print => void setTaskFlags(classId, itemId, task.id, { print })} gaps={JSON.stringify(draft.content).includes('"type":"gap"') || JSON.stringify(draft.content).includes('"type":"dropgap"')} writing={JSON.stringify(draft.content).includes('"type":"writing"')} online={sheetData?.byId[task.id]?.online ?? []} young={lessonStyleOf(c) === 'young'} />
               </Fold>
               <Fold id="more" title="History" open={fold} setOpen={setFold}>
                 <button type="button" className="btn small-btn" style={{ alignSelf: 'flex-start' }} onClick={() => void flush().then(ok => { if (ok) setVersionsOpen(true); })}>
@@ -2229,13 +2234,14 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
                     density={density}
                     onDensity={viewer ? undefined : chooseDensity}
                     onBreak={viewer ? undefined : setPaperBreak}
+                    onPlace={viewer ? undefined : setPaperPlace}
                     blocks={sheetTasks.map((t) => {
                       const p = sheetData.byId[t.id];
                       const on = t.id === task.id && sheetEdit;
                       const pick = () => (setSheetEdit(true), void select(t.id));
                       const del = t.kind === 'section' ? { onDelete: () => void deleteTask(classId, itemId, t.id), deleteLabel: 'Remove this heading (its tasks stay)' } : { onDelete: () => void remove(t), deleteLabel: `Delete the task “${t.title || 'Untitled task'}”` };
                       if (!p) return { id: t.id, title: t.title, ...del, on, onClick: pick, label: `Edit ${t.title}`, node: <div className="sh-hidden">{t.hidden ? `${t.title || 'Task'} · hidden from learners, so not printed` : t.print?.show === 'screen' ? `${t.title || 'Task'} · only on screen, so not printed` : 'One moment…'}</div> };
-                      return { id: t.id, title: t.title, ...del, breakBefore: t.kind === 'section' ? null : t.print?.breakBefore ?? null, on: on && t.kind !== 'section', html: p.html, heading: t.kind === 'section', onClick: t.kind === 'section' ? undefined : pick, label: `Edit ${t.title}`, note: p.online.length ? `Online only, not printed: ${p.online.join(', ')}` : undefined };
+                      return { id: t.id, title: t.title, ...del, breakBefore: t.kind === 'section' ? null : t.print?.breakBefore ?? null, place: t.kind === 'section' ? null : placeChoice(t.content, t.print?.place), on: on && t.kind !== 'section', html: p.html, heading: t.kind === 'section', onClick: t.kind === 'section' ? undefined : pick, label: `Edit ${t.title}`, note: p.online.length ? `Online only, not printed: ${p.online.join(', ')}` : undefined };
                     })}
                     after={
                       <button type="button" className="sh-add" onClick={() => void newTask()}>
@@ -2248,6 +2254,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
                   {suiteStructure !== 'task' && task.kind !== 'section' && (
                     <PaperBar
                       key={task.id}
+                      content={draft.content}
                       look={task.print ?? {}}
                       onChange={(print) => void setTaskFlags(classId, itemId, task.id, { print })}
                       gaps={JSON.stringify(draft.content).includes('"type":"gap"') || JSON.stringify(draft.content).includes('"type":"dropgap"')}

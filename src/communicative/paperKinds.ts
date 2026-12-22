@@ -1,4 +1,5 @@
-import { boardStyleOf, type ActivityConfig, type ActivityKind } from './model';
+import type { JSONContent } from '@tiptap/react';
+import { boardStyleOf, configFromNode, type ActivityConfig, type ActivityKind } from './model';
 
 // How each communicative activity prints. The teacher chooses the place:
 //  - An activity starts in the lesson, in a compact design, in its own task. The teacher can move it to a worksheet
@@ -81,6 +82,20 @@ export function paperKind(c: Placed, place?: string | null): PaperKind {
   // Snakes and ladders stand upright; the other boards are turned.
   return c.kind === 'board' && boardStyleOf(c.settings?.boardStyle) === 'ladders' ? { ...SHEETS.board, form: 'portrait' } : SHEETS[c.kind];
 }
+/** What the teacher can choose about where a task's activities print. cut: they are cut out, so there is no choice. tight: a big board, still in the lesson. */
+export type PlaceChoice = { on: 'lesson' | 'sheet'; cut: boolean; tight: boolean };
+/** Null when there is nothing to say: no activity, or one that only prints in the lesson. */
+export function placeChoice(content?: JSONContent | null, place?: string | null): PlaceChoice | null {
+  const found: ActivityConfig[] = [];
+  const look = (node: JSONContent) => { if (node.type === 'communicativeActivity') found.push(configFromNode(node)); else node.content?.forEach(look); };
+  if (content) look(content);
+  const free = found.filter(canMove);
+  if (!free.length) return found.some(c => SHEETS[c.kind].cut) ? { on: 'sheet', cut: true, tight: false } : null;
+  const on = free.every(c => paperKind(c, place).form === 'inline') ? 'lesson' : 'sheet';
+  return { on, cut: false, tight: on === 'lesson' && free.some(c => (c.kind === 'board' || c.kind === 'counters') && c.items.length > 16) };
+}
+export const placeLabel = (on: PlaceChoice['on']) => on === 'sheet' ? 'Move back to the lesson' : 'Move to a worksheet';
+
 /** Kinds that need the page's whole width in Dense, when they print in the lesson. */
 export const WIDE_KINDS: ActivityKind[] = ['board', 'counters', 'languageMaze', 'guessChart', 'sealedBids', 'hangman', 'survey', 'caseConference', 'formFill', 'logicGrid', 'pairedCrossword'];
 
