@@ -65,10 +65,13 @@ async function call(p) {
   await p.locator('.rm-host .rm-pane').waitFor();
 }
 async function learner(s, BASE, name, phone = true) {
-  const l = await s.ctx.newPage();
+  // Opened from the teacher's tab, so both share one process: the stand-in database saves all of itself
+  // at once, and two processes doing that at the same moment lose each other's changes. Firestore doesn't.
+  const [l] = await Promise.all([s.ctx.waitForEvent('page'), s.p.evaluate(() => void window.open('about:blank'))]);
+  await l.evaluate(() => sessionStorage.clear()); // a new tab starts as a copy of the teacher's
   await l.setViewportSize(phone ? { width: 390, height: 844 } : { width: 1440, height: 900 });
   await l.goto(`${BASE}/dev.html?as=${name}`);
-  await l.waitForFunction(async () => { if (!window.__mockReady) return false; await window.__mockReady; return sessionStorage.getItem('mockuid') !== 'teacher1'; });
+  await l.waitForFunction(() => !!sessionStorage.getItem('mockuid') && sessionStorage.getItem('mockuid') !== 'teacher1'); // signed in as the learner
   return l;
 }
 // Any button, menu or notice about the video, wherever it is in a lesson.
@@ -193,7 +196,7 @@ export const roomsJourneys = ({ session, axe, BASE, out }) => ({
     await teach(p, s.at); await call(p);
     const l = await learner(s, BASE, 'Mia', false);
     await l.goto(`${BASE}/learn/${d.itemId}?task=meet-a`); await l.getByRole('button', { name: 'Join the video' }).click(); await l.locator('.rm-strip').waitFor();
-    await here(p, d, { Leo: {} });
+    await here(p, d, { Leo: {} }); await p.locator('.rm-pane').getByText('Not here yet · 5').waitFor(); // the groups are made from who is here
     // The group's room won't open, for the learner or the teacher. Both are back with the class.
     await p.evaluate(() => localStorage.setItem('mockcallbad', 'mock:/r-1 mock:/r-2 mock:/r-3 mock:/r-4 mock:/r-5 mock:/r-6'));
     await p.getByRole('tab', { name: 'Groups', exact: true }).click(); await p.getByRole('button', { name: 'Start groups' }).click(); await p.locator('.rm-board').waitFor({ timeout: 30000 });
