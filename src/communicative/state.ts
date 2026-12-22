@@ -50,6 +50,7 @@ export type ActivityState = {
 export type ActivityAction =
   | { type: 'start' | 'reveal' | 'end' | 'reset' | 'settle' | 'nextTurn' | 'claim' | 'agree' | 'check' | 'skip' | 'gotIt' | 'swap' | 'timerElapsed' }
   | { type: 'roll'; die: number; coin?: 'heads' | 'tails' }
+  | { type: 'turnOrder'; ids: string[] }
   | { type: 'call'; itemId: string }
   | { type: 'mark'; itemId: string }
   | { type: 'flip'; cardId: string }
@@ -376,6 +377,16 @@ export function transition(c: ActivityConfig, state: ActivityState, a: ActivityA
       const keyed = Object.keys(fields).length > 0, correct = keyed ? Object.values(fields).every(Boolean) : null;
       s.responseChecks = { ...s.responseChecks, [actor.id]: { correct, fields, message: correct === true ? 'All keyed answers are correct.' : correct === false ? 'Check the marked answers and try again.' : 'Your response is saved for your teacher.' } };
       if (correct !== false) s.completed = [...new Set([...(s.completed ?? []), actor.id])]; break;
+    }
+    case 'turnOrder': {
+      // The teacher changes who plays after whom while the game runs. The learner whose turn it is keeps it.
+      teacherOnly();
+      if (!['board', 'memory', 'taboo'].includes(c.kind)) throw new Error('This activity has no turn order.');
+      if (!Array.isArray(a.ids) || !sameIds(a.ids, s.people.map(p => p.id))) throw new Error('The learners in this game have changed. Try again.');
+      const now_ = currentPerson(s)?.id;
+      s.people = a.ids.map(id => s.people.find(p => p.id === id)!);
+      s.turn = Math.max(0, s.people.findIndex(p => p.id === now_));
+      break;
     }
     case 'gotIt': case 'skip': {
       running(); ownTurn();

@@ -37,9 +37,9 @@ const shot = async (target, name) => {
   if (tall) await page.setViewportSize(view);
 };
 const KINDS = [
-  { kind: 'findSomeone', label: 'Find someone who', task: 'Weekend mingle', slug: 'find-someone', chips: ['10 prompts', 'Whole class', 'List', 'Extra detail'], first: 'went to the cinema', more: 'and 2 more', useful: 'Did you…? · Yes, I did. · No, I didn’t.', grid: 'Prompts', ready: 'Learners need 6 to 16 prompts. You have 10.' },
-  { kind: 'survey', label: 'Survey', task: 'After class survey', slug: 'survey', chips: ['3 questions', 'Whole class'], first: 'How do you get to class?', more: '', useful: 'Most of us… · Some people… · Nobody…', grid: 'Questions', ready: 'All 3 questions have at least two answers to choose from.' },
-  { kind: 'cue', label: 'Cue cards', task: 'Phone shop role play', slug: 'cue-cards', chips: ['3 cards', 'Whole class'], first: 'You are a customer in a shop', more: '', useful: 'Could I…? · I’m afraid… · Would you like…?', grid: 'Cards', ready: '3 cards to share out. Each learner sees only their own.' },
+  { kind: 'findSomeone', label: 'Find someone who', task: 'Weekend mingle', slug: 'find-someone', chips: ['10 prompts', 'As a class', 'List', 'Extra detail'], first: 'went to the cinema', more: 'and 2 more', useful: 'Did you…? · Yes, I did. · No, I didn’t.', grid: 'Prompts', ready: 'Learners need 6 to 16 prompts. You have 10.' },
+  { kind: 'survey', label: 'Survey', task: 'After class survey', slug: 'survey', chips: ['3 questions', 'As a class'], first: 'How do you get to class?', more: '', useful: 'Most of us… · Some people… · Nobody…', grid: 'Questions', ready: 'All 3 questions have at least two answers to choose from.' },
+  { kind: 'cue', label: 'Cue cards', task: 'Phone shop role play', slug: 'cue-cards', chips: ['3 cards', 'As a class'], first: 'You are a customer in a shop', more: '', useful: 'Could I…? · I’m afraid… · Would you like…?', grid: 'Cards', ready: '3 cards to share out. Each learner sees only their own.' },
 ];
 
 try {
@@ -120,9 +120,10 @@ try {
     assert.equal(await node.locator('.ca-sum-ready .ok').innerText(), 'Ready to start');
     assert.equal((await node.locator('.ca-sum-ready').innerText()).replace('Ready to start', '').trim(), k.ready);
     for (const name of ['Preview on screen', 'Preview on paper', 'Done']) await node.getByRole('button', { name, exact: true }).waitFor();
-    // Settings in a grid: Play with and Colours share a row.
-    const [play, colours] = [await node.locator('.ca-editor-side > label.ca-setting').first().boundingBox(), await node.locator('.ca-colour-setting').boundingBox()];
-    assert.ok(Math.abs(play.y - colours.y) < 4, `${k.label}: settings sit in a grid`);
+    // Settings in a grid: the first two share a row. Who plays is no longer one of them (it is the task's Interaction).
+    assert.equal(await node.getByText('Play with', { exact: true }).count(), 0, `${k.label}: the editor still asks who plays`);
+    const tiles = node.locator('.ca-editor-side > .ca-setting');
+    if (await tiles.count() > 1) { const [one, two] = [await tiles.nth(0).boundingBox(), await tiles.nth(1).boundingBox()]; assert.ok(Math.abs(one.y - two.y) < 4, `${k.label}: settings sit in a grid`); }
     // Two pictures of editing: the header with the items, then the settings down to what is left to do.
     // The text toolbar stays at the top of the task as it scrolls, so the activity starts just under it.
     await node.evaluate(element => { const scroller = element.closest('.frame-body'); const bar = scroller?.querySelector('.toolbar')?.getBoundingClientRect().bottom ?? 0; scroller?.scrollBy(0, element.getBoundingClientRect().top - bar - 12); });
@@ -178,11 +179,9 @@ try {
   await Promise.all([mia.goto(`${base}/learn/${demo.itemId}?as=Mia`), leo.goto(`${base}/learn/${demo.itemId}?as=Leo`)]);
   for (const k of KINDS) {
     for (const page of [t, mia, leo]) await page.getByRole('button', { name: new RegExp(`^(\\d+\\s*)?${k.task}`) }).first().click();
-    const start = t.getByRole('button', { name: 'Start the activity', exact: true });
-    await start.waitFor();
-    await t.locator('.ca-live-host, .ca').first().scrollIntoViewIfNeeded();
+    // No Start step: the activity starts when the task is opened.
+    await t.locator('.ca-live-host .ca-stage-main, .ca-live-host .ca-inline').first().waitFor({ timeout: 60000 });
     await shot(t, `4.07-${k.slug}-teaching-ready`);
-    await start.click();
     await mia.locator(`.ca-kind-${k.kind}`).waitFor();
     await leo.locator(`.ca-kind-${k.kind}`).waitFor();
     await mia.locator('.ca-wait').waitFor({ state: 'hidden' });

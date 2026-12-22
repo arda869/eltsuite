@@ -36,7 +36,8 @@ test('4.12–4.14 the three games are registered activity kinds with their label
 
 test('4.12 back to the board is for the whole class and needs a word on every card', () => {
   assert.deepEqual(validateActivity(board()), []);
-  assert.ok(validateActivity(board({ mode: 'groups' })).some(issue => issue.field === 'mode'));
+  // The way is the task's Interaction now, worked out for the kind, so a way the kind can't be done falls back.
+  assert.equal(m.wayOf('backToBoard', 'groups', 'groups'), 'class'); assert.equal(m.settingsForWay('backToBoard', { mode: 'groups' }, 'class').mode, 'class');
   const empty = board(); empty.items[1].title = '';
   assert.ok(validateActivity(empty).some(issue => issue.field === 'items.1'));
 });
@@ -148,7 +149,8 @@ test('4.13 a paired crossword needs words across and down', () => {
   assert.ok(validateActivity(flat).some(issue => /across and down/.test(issue.message)));
   const twice = crossword(); twice.items[2].title = 'airport';
   assert.ok(validateActivity(twice).some(issue => /each word once/.test(issue.message)));
-  assert.ok(validateActivity(crossword({ mode: 'individual' })).some(issue => issue.field === 'mode'));
+  // The way is the task's Interaction now, worked out for the kind, so a way the kind can't be done falls back.
+  assert.equal(m.wayOf('pairedCrossword', 'own', 'individual'), 'groups'); assert.equal(m.wayOf('pairedCrossword', 'class', 'individual'), 'class');
   const layout = crosswordOf(crossword().items);
   assert.ok(layout.slots.some(x => x.dir === 'across') && layout.slots.some(x => x.dir === 'down'));
 });

@@ -37,7 +37,10 @@ try {
   });
   await page.goto(`${base}/class/${scene.classId}/lesson/${scene.lessonId}?as=teacher`);
   await page.getByRole('button', { name: 'Partner exchange', exact: false }).first().click();
-  await page.getByRole('button', { name: 'SuiteScript', exact: true }).click();
+  // SuiteScript is in the lesson's Edit menu.
+  await page.getByRole('menubar', { name: 'Lesson menus' }).getByRole('menuitem', { name: 'Edit', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'SuiteScript', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Edit the lesson as SuiteScript', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: 'Edit activity as SuiteScript' });
   await dialog.getByRole('textbox', { name: 'SuiteScript source' }).waitFor();
   await dialog.getByRole('button', { name: 'Versions', exact: true }).click();

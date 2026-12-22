@@ -6,7 +6,7 @@ import { build } from 'esbuild';
 
 Error.stackTraceLimit = 0;
 const bundle = await build({ stdin: { contents: "export * from './src/communicative/engine.ts'; export * from './src/communicative/results.ts'; export { printActivity } from './src/communicative/print.ts';", resolveDir: process.cwd() }, bundle: true, write: false, format: 'esm', platform: 'node' });
-const { initialActivity, transition, validateActivity, stateForLearner, configForLearner, activityResult, sealRoomState, unsealRoomState, accountWords, sameAccount, dealPartners, pairJoin, pairShareBlocked, ACTIVITY_KINDS, PAIR_PERSONAL_COMMANDS, auctionOutcome, printActivity } = await import('data:text/javascript;base64,' + Buffer.from(bundle.outputFiles[0].text).toString('base64'));
+const { initialActivity, transition, validateActivity, stateForLearner, configForLearner, activityResult, sealRoomState, unsealRoomState, accountWords, sameAccount, dealPartners, pairJoin, pairShareBlocked, ACTIVITY_KINDS, PAIR_PERSONAL_COMMANDS, auctionOutcome, printActivity, wayOf, settingsForWay } = await import('data:text/javascript;base64,' + Buffer.from(bundle.outputFiles[0].text).toString('base64'));
 
 const teacher = { id: 'teacher', teacher: true };
 const as = id => ({ id, teacher: false });
@@ -37,7 +37,8 @@ test('4.08 a sealed-bids lot needs a verdict and a correction when it is incorre
   const bad = auction({ budget: 0 }); bad.items[0].correction = ''; bad.items[2].verdict = null;
   const fields = validateActivity(bad).map(issue => issue.field);
   assert.ok(fields.includes('budget')); assert.ok(fields.includes('items.0.correction')); assert.ok(fields.includes('items.2.verdict'));
-  assert.ok(validateActivity(auction({ mode: 'groups' })).some(issue => issue.field === 'mode'));
+  // The way is the task's Interaction now, worked out for the kind, so a way the kind can't be done falls back.
+  assert.equal(wayOf('sealedBids', 'groups', 'groups'), 'class'); assert.equal(settingsForWay('sealedBids', { mode: 'groups' }, wayOf('sealedBids', 'groups', 'groups')).mode, 'class');
 });
 
 test('4.08 bids stay private: no amount reaches another team or the host before the reveal', () => {
@@ -164,7 +165,8 @@ const pair = [{ id: 'a', name: 'Amina' }, { id: 'b', name: 'Ben' }];
 test('4.09 partners answer separately; nobody sees the other account until both hand in', () => {
   const c = accounts();
   assert.deepEqual(validateActivity(c), []);
-  assert.ok(validateActivity({ ...c, settings: { mode: 'class' } }).some(issue => issue.field === 'mode'));
+  // The way is the task's Interaction now, worked out for the kind, so a way the kind can't be done falls back.
+  assert.equal(wayOf('compareAccounts', 'class', 'class'), 'groups'); assert.equal(settingsForWay('compareAccounts', { mode: 'class' }, 'groups').mode, 'groups');
   let s = start(c, pair);
   s = act(c, s, { type: 'account', itemId: 'q1', value: 'At half past seven.' }, as('a'));
   assert.throws(() => act(c, s, { type: 'handIn' }, as('a')), /every question/);
@@ -350,3 +352,6 @@ test('4.09–4.11 a learner’s own answers, card or role can’t be shared with
   assert.equal(pairShareBlocked(b, shared, 'red1'), null);
   assert.doesNotMatch(json(stateForLearner(b, shared, 'red1')), /120/, 'the screen that would be shared holds no bid');
 });
+
+// The way an activity is done (from the task's Interaction) has its own file, run with this one.
+await import('./communicative-way.test.mjs');

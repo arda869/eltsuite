@@ -1224,6 +1224,33 @@ const J = {
     if (await s.p.locator('.ss-source__preview').count()) throw Error('Source editor still contains a separate learner preview.');
     return s;
   },
+  'Teach live: a communicative activity starts by itself, and its editor has no “Play with”': async b => {
+    const s = await session(b);
+    const demo = await s.p.evaluate(async () => {
+      const d = JSON.parse(localStorage.mockdemo);
+      const { addTask } = await import('/src/lib/tasks.ts');
+      const { communicativeFixture } = await import('/test/communicative-fixtures.ts');
+      const survey = communicativeFixture('survey'); survey.attrs.id = 'auto-survey'; delete survey.attrs.settings.mode;
+      d.taskId = await addTask(d.classId, d.itemId, 195, 'task', { title: 'Starts by itself', content: { type: 'doc', content: [survey] } });
+      return d;
+    });
+    await s.p.goto(`${BASE}/class/${demo.classId}/lesson/${demo.itemId}?as=teacher`);
+    await s.p.getByRole('button', { name: 'Starts by itself', exact: false }).first().click();
+    // In the editor the way it is done is not a setting of the activity any more: it comes from the task.
+    await s.p.locator('.ca-editor-node, .ca-rest').first().click();
+    await see(s.p, '.ca-editor-node', 'the activity in the lesson editor');
+    for (const old of ['Play with', 'Who plays', 'Timer for']) if (await s.p.locator('.ca-editor-node, .el-panel').getByText(old, { exact: true }).count()) throw Error(`The activity still has its own “${old}” setting.`);
+    const run = () => s.p.evaluate(d => Object.keys(JSON.parse(localStorage.mockfs)).filter(k => k.startsWith(`classes/${d.classId}/activities/${d.taskId}_auto-survey`)).length, demo);
+    if (await run()) throw Error('The activity started while the teacher was only editing the lesson.');
+    // Teach live: opening the task is what starts it. There is no Start step.
+    await s.p.locator('.mode-btn').click();
+    await s.p.getByRole('menuitemradio', { name: /Teaching/ }).click();
+    await see(s.p, '.ca-live-host .ca-stage-main', 'the activity running in Teach live without a Start step', 30000);
+    if (await s.p.getByRole('button', { name: 'Start the activity', exact: true }).count()) throw Error('Teach live still asks the teacher to start the activity.');
+    const state = await s.p.evaluate(d => { const store = JSON.parse(localStorage.mockfs); return store[`classes/${d.classId}/activities/${d.taskId}_auto-survey/rooms/class`]?.state?.phase; }, demo);
+    if (state !== 'running') throw Error(`The activity should be running for the whole class; it is ${state}.`);
+    return s;
+  },
   'SuiteScript PDF picker uses an authorised Organisation File': async b => {
     const s = await session(b);
     const { PDFDocument, StandardFonts, rgb } = await import('pdf-lib');
@@ -1631,6 +1658,10 @@ const J = {
     }
     const median=[...times].sort((a,b)=>a-b)[1];
     if(median>200)throw Error(`A clicked task took ${median} ms to show its title (${times.join(', ')} ms), not 200 ms or less`);
+    // A :has() on no particular element makes the browser restyle the whole page at every change.
+    const loose=await s.p.evaluate(()=>{const found=[];const walk=rules=>{for(const r of rules){if(/(^|[\s>+~,])(\*)?:has\(/.test(r.selectorText??''))found.push(r.selectorText);if(r.cssRules?.length)walk(r.cssRules);}};
+      for(const sheet of document.styleSheets)walk(sheet.cssRules);return found;});
+    if(loose.length)throw Error(`Anchor these :has() rules to a class: ${loose.slice(0,3).join(' | ')}`);
     // The task's content comes in with one short animation, and none for less motion.
     const anim=await s.p.evaluate(()=>new Promise(done=>{const pick=[...document.querySelectorAll('.task-row .task-pick')].find(b=>b.textContent.includes('Practice'));pick.click();
       requestAnimationFrame(()=>done(document.querySelector('main.task-frame .frame-inner')?.getAnimations().map(a=>a.effect.getTiming().duration)??[]));}));

@@ -17,8 +17,6 @@ export type GameSettings = { lives?: number; guesserChange?: 'each' | 'teacher' 
 export const DEFAULT_LIVES = 6;
 export const MIN_LIVES = 3, MAX_LIVES = 10;
 export const livesOf = (c: Pick<ActivityConfig, 'settings'>) => c.settings.lives ?? DEFAULT_LIVES;
-/** The ways each game can be played. Back to the board needs a board everyone faces but the guesser. */
-export const GAME_MODES: Record<GameKind, ('class' | 'groups' | 'individual')[]> = { backToBoard: ['class'], pairedCrossword: ['groups', 'class'], hangman: ['class', 'groups', 'individual'] };
 /** Games with an answer to check. Back to the board is scored by the teacher instead. */
 export const GAME_KEYED: readonly string[] = ['pairedCrossword', 'hangman'];
 
@@ -67,11 +65,9 @@ export function gameAnswerKey(c: Pick<ActivityConfig, 'kind' | 'items'>): { labe
 
 export function validateTeamGame(c: ActivityConfig, issue: (field: string, message: string) => void): void {
   if (!isGameKind(c.kind)) return;
-  const modes: readonly string[] = GAME_MODES[c.kind];
   if (c.kind === 'backToBoard') {
     if (c.items.length < 1 || c.items.length > 100) issue('items', 'Use between 1 and 100 words.');
     c.items.forEach((item, n) => { if (!wordOf(item)) issue(`items.${n}`, `Write the word for card ${n + 1}. The guesser never sees it.`); });
-    if (c.settings.mode !== 'class') issue('mode', 'Back to the board is played by the whole class. Choose Whole class.');
   }
   if (c.kind === 'pairedCrossword') {
     if (c.items.length < 2 || c.items.length > 30) issue('items', 'Use between 2 and 30 words.');
@@ -80,7 +76,6 @@ export function validateTeamGame(c: ActivityConfig, issue: (field: string, messa
     if (new Set(keys).size !== keys.length) issue('items', 'Use each word once.');
     const { slots } = crosswordOf(c.items);
     if (c.items.length >= 2 && (!slots.some(s => s.dir === 'across') || !slots.some(s => s.dir === 'down'))) issue('items', 'Add words that share letters, so the crossword has words across and down. Learner A explains the across words, learner B the down words.');
-    if (!modes.includes(c.settings.mode)) issue('mode', 'A paired crossword is for partners. Choose Pairs or groups, or Whole class.');
   }
   if (c.kind === 'hangman') {
     if (c.items.length < 1 || c.items.length > 50) issue('items', 'Use between 1 and 50 words.');

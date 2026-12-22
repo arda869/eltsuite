@@ -671,7 +671,8 @@ details.ca-validation > summary { cursor: pointer; font-weight: 600; }
 @keyframes ca-result-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .ca-die.rolling, .ca-coin.rolling, .ca-move-result { animation: none; filter: none; } }
 
-/* Learners' side: a picture beside the words, or the picture only (the layout chosen in the card editor). */
-:has(> .ca-pic.pl-beside) { display: flex; flex-direction: row; align-items: center; gap: 8px; }
+/* Learners' side: a picture beside the words, or the picture only (the layout chosen in the card editor).
+   Picture marks its card with data-pic: a bare :has() here makes the browser restyle the whole page. */
+[data-pic][data-pic='beside'] { display: flex; flex-direction: row; align-items: center; gap: 8px; }
 .ca-pic.pl-beside { width: 40%; flex: none; }
-:has(> .ca-pic.pl-only) > :not(.ca-pic):not(.n):not(.ca-n) { display: none; }
+[data-pic][data-pic='only'] > :not(.ca-pic):not(.n):not(.ca-n) { display: none; }

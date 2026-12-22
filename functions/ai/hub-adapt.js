@@ -108,7 +108,7 @@ const EXPERIENCES = [
 export function otp002FindSomeoneNode() {
   return {
     type: 'communicativeActivity',
-    attrs: { id: OTP002_FIND_SOMEONE, kind: 'findSomeone', instruction: 'Walk around and ask. When someone says “Yes, I have”, write their name and ask one more question.', settings: { mode: 'class', nameOnce: true, showFollowUp: true, layout: 'list', noCorrectAnswer: true, useful: 'Have you ever…? · Yes, I have. · No, I haven’t. · When did you…? · Where did you…?' } },
+    attrs: { id: OTP002_FIND_SOMEONE, kind: 'findSomeone', instruction: 'Walk around and ask. When someone says “Yes, I have”, write their name and ask one more question.', settings: { nameOnce: true, showFollowUp: true, layout: 'list', noCorrectAnswer: true, useful: 'Have you ever…? · Yes, I have. · No, I haven’t. · When did you…? · Where did you…?' } },
     content: EXPERIENCES.map(([title, followUp], n) => ({ type: 'pickCard', attrs: { activityItemId: `otp002-fs-${n + 1}`, title: `has ${title}`, question: `Have you ever ${title}?`, followUp }, content: [{ type: 'paragraph' }] })),
   };
 }
