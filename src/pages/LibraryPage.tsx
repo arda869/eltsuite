@@ -82,7 +82,7 @@ export function FolderPane({ f, uid, me }: { f: DriveFolder; uid: string; me: { 
         const to = pick && ids.includes(pick) ? stepFrom(ids, pick, e.key) : ids[0];
         setPick(to);
         document.querySelector(`[data-sel="${CSS.escape(to)}"]`)?.scrollIntoView({ block: 'nearest' });
-      } else if (e.key === 'Enter' && chosen) open(`/doc/${chosen.id}`, e.ctrlKey ? { ctrlKey: true, metaKey: false, button: 0 } : null);
+      } else if (e.key === 'Enter' && chosen && !(e.target as HTMLElement).closest('.lb-pick')) open(`/doc/${chosen.id}`, e.ctrlKey ? { ctrlKey: true, metaKey: false, button: 0 } : null);
       else if (e.key === 'Escape') setPick('');
     };
     window.addEventListener('keydown', key);

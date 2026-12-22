@@ -1437,7 +1437,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
                   {/* A paper instruction saved before tasks had one instruction still prints, so it is shown. Nothing adds one. */}
                   {task.kind !== 'section' && savedPaperInstruction(task.print) !== null && (
                     <PaperInstrLine text={savedPaperInstruction(task.print) ?? ''} onSame={viewer ? undefined : async () => {
-                      if (await ask('Use the same instruction on paper? The separate paper instruction goes. You can’t undo this.', { ok: 'Use the same on paper', danger: true })) void setTaskFlags(classId, itemId, task.id, { print: withoutPaperInstruction(task.print) });
+                      if (await ask('Use the same instruction on paper? The separate paper instruction goes. You can’t undo this.', { ok: 'Use the same on paper', danger: true })) void setTaskFlags(classId, itemId, task.id, { print: withoutPaperInstruction(task.print) }).catch(() => setCopyMsg('We couldn’t save that just now. Check your connection and try again.'));
                     }} />
                   )}
                 </div>
