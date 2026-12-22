@@ -9,6 +9,7 @@ import {standaloneLinksGone} from './standalone-links-gone.mjs';
 import {resourcesLayout,fieldCut} from './resources-layout.mjs';
 import {chooseSelect} from './select.mjs';
 import {tuesdayForms,tuesdayCoach,tuesdayLinks} from './tuesday.mjs';
+import {neverLost,controlsInReach,replacing} from './recording-editor.mjs';
 import {reviewAi,returnDuringAi,backgroundSongAudit,suiteCohesionAudit} from './cohesion.mjs';
 // Smoke tests: the journeys teachers and learners take most, run in a real browser against the
 // app with stand-ins for Firebase (test/vite.config.ts). Run with: npm run smoke
@@ -1974,6 +1975,9 @@ const J = {
   },
   'Tuesday wishlist: Resources columns, full width and cut move':async b=>{const s=await session(b,{owner:true});await resourcesLayout(s,BASE,axe,A11Y_FOUND);return s;},
   'Tuesday wishlist: Cut in ordinary fields preserves text':async b=>{const s=await session(b,{owner:true});await fieldCut(s,BASE,axe,A11Y_FOUND);return s;},
+  'Recording editor: unsaved work is asked about, kept as a draft and offered again':async b=>{const s=await session(b);await neverLost(s,BASE,axe,A11Y_FOUND);return s;},
+  'Recording editor: Delete, volume, lines, script, dragging, menus and Ctrl S':async b=>{const s=await session(b);await controlsInReach(s,BASE,axe,A11Y_FOUND);return s;},
+  'Recording editor: replacing a recording that lessons use':async b=>{const s=await session(b);await replacing(s,BASE,axe,A11Y_FOUND);return s;},
   'Tuesday wishlist: available inline forms and separate sheets':async b=>{const s=await session(b,{owner:true});await tuesdayForms(s,BASE,newFile,axe,A11Y_FOUND);return s;},
   'Tuesday wishlist: internal document and classroom links persist':async b=>{const s=await session(b,{owner:true});await tuesdayLinks(s,BASE,newFile,axe,A11Y_FOUND);return s;},
   'Document sharing: organisation links, revocation and signed-out return':async b=>{const s=await session(b,{owner:true});await documentSharing(s,BASE,axe,A11Y_FOUND);return s;},
