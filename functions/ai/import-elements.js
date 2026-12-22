@@ -37,7 +37,7 @@ export function withoutRetiredKinds(elements=[]){
   const question=[String(d.caseQuestion??'').trim(),(d.caseOptions??[]).length?'Options: '+d.caseOptions.join(', ')+'.':''].filter(Boolean).join(' ');
   const roles=cards.filter(card=>card.cardType!=='evidence').map(({cardType,...card})=>({title:'',text:'',picture:'',alt:'',...card,cardType:'character',useful:''}));
   const {caseQuestion,caseOptions,...rest}=d;
-  const cue={...e,kind:'ca-cue',prompt:[e.prompt,...evidence,question].map(x=>String(x??'').trim()).filter(Boolean).join('\n\n'),data:{...rest,cards:roles.length?roles:[{title:'',text:'',picture:'',alt:'',cardType:'',useful:''}]}};
+  const cue={...e,kind:'ca-cue',prompt:[e.prompt,...evidence,question].map(x=>String(x??'').trim()).filter(Boolean).join('\n\n'),data:{...rest,cards:[...roles,...Array.from({length:Math.max(0,2-roles.length)},()=>({title:'',text:'',picture:'',alt:'',cardType:'',useful:''}))]}};
   FROM_RETIRED.add(cue);
   return cue;
  });

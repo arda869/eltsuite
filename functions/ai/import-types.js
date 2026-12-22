@@ -20,7 +20,8 @@ const communicativeFields={
  dominoes:{cards:list(obj({...cardBase,match:short,matchPicture:short,matchAlt:short}),2,30)},
  memory:{cards:list(obj({...cardBase,match:short,matchPicture:short,matchAlt:short}),2,30),memoryLayout:choice('single','two')},
  strips:{cards:list(obj(cardBase),2,30)},
- cue:{cards:list(obj({...cardBase,cardType:choice('','character','secret','opinion','problem'),useful:short}),1,30)},
+ // Cue cards: each partner has a card of their own, so there are at least A and B.
+ cue:{cards:list(obj({...cardBase,cardType:choice('','character','secret','opinion','problem'),useful:short}),2,30)},
  survey:{cards:list(obj({...cardBase,question:short,followUp:short,options:list(word,2,12)}),1,20)},
  findSomeone:{cards:list(obj({...cardBase,question:short,followUp:short}),6,16)},
  ranking:{cards:list(obj(cardBase),4,12),layout:choice('list','grid','diamond')},
