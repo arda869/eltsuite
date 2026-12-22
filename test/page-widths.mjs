@@ -43,6 +43,8 @@ export async function pageWidths(s, BASE) {
   // A learner reads: a middle column too.
   await p.goto(`${BASE}/dev.html?as=Mia`);
   await p.waitForFunction(() => !!window.__mockDone && !['teacher1', null, ''].includes(sessionStorage.getItem('mockuid')));
+  // Let this page finish loading, so moving on doesn’t cut its parts short.
+  await p.waitForLoadState('networkidle');
   for (const width of [1440, 390]) for (const path of ['/', '/discuss']) {
     await p.setViewportSize({ width, height: 900 }); await p.goto(BASE + path); await p.locator('.page-frame.is-read').waitFor({ timeout: 60000 });
     const m = await p.evaluate(sides, '.page-frame'), side = Math.max(16, (width - 1080) / 2);
