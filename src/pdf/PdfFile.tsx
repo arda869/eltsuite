@@ -199,6 +199,7 @@ function Inner({ d, canEdit, canComment, me, session }: { d: SharedDoc; canEdit:
       if (t.closest('input, textarea, select, [role=dialog], [role=menu]')) return;
       const writing = !!t.closest('.pdf-doc') && editor.isActive('pdfBox');
       if (e.key === 'Escape') {
+        if (closeEdit.current) return closeEdit.current();
         if (pdfStore(editor).tool !== 'select' || pdfStore(editor).pending) return void setPdfTool(editor, 'select');
         if (writing) return void (editor.commands.blur(), window.getSelection()?.removeAllRanges());
         return;
@@ -250,6 +251,8 @@ function Inner({ d, canEdit, canComment, me, session }: { d: SharedDoc; canEdit:
   };
   const undoRef = useRef(undoAll);
   undoRef.current = undoAll;
+  const closeEdit = useRef<(() => void) | null>(null);
+  closeEdit.current = te.chosen ? () => void te.close() : null;
   useEffect(() => {
     if (!editingText) return;
     const key = (e: KeyboardEvent) => {

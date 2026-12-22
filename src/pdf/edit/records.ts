@@ -93,25 +93,32 @@ export function bindEdits(d: Y.Doc, fileId: string, revOf: () => number, by: str
     l.version++;
     ring(src);
   };
+  // The kept copy says what the shared document says. Two people saving in the same moment could each
+  // leave out the other's change, so whoever saved here looks again once things are quiet.
+  const check = () => void getDoc(mirror(fileId)).then((s) => {
+    const rev = revOf(), now = inForce(m, rev), kept = s.exists() ? (s.data() as { rev: number; edits: string }) : null, had = kept ? (JSON.parse(kept.edits) as PdfEdit[]) : [];
+    const flat = (l: PdfEdit[]) => l.map((e) => JSON.stringify(e)).sort().join();
+    if (kept ? kept.rev !== rev || flat(had) !== flat(now) : now.length) { dirty = true; copy(); }
+  }).catch(() => {});
+  let wrote = false, later = 0;
   const changed = (_: unknown, tr: Y.Transaction) => {
     read();
-    if (write && tr.local) { dirty = true; window.clearTimeout(timer); timer = window.setTimeout(copy, 1200); }
+    if (!write) return;
+    if (tr.local) { wrote = dirty = true; window.clearTimeout(timer); timer = window.setTimeout(copy, 1200); }
+    if (wrote) { window.clearTimeout(later); later = window.setTimeout(check, 4000 + Math.random() * 2000); }
   };
   m.observe(changed);
   d.on('update', read); // the file's rev is in the notes
   read();
   // A copy left behind (a tab closed too soon) is put right by the next person who can change it.
-  if (write) void getDoc(mirror(fileId)).then((s) => {
-    const rev = revOf(), now = inForce(m, rev), kept = s.exists() ? (s.data() as { rev: number; edits: string }) : null;
-    if (kept ? kept.rev !== rev || kept.edits !== JSON.stringify(now) : now.length) { dirty = true; copy(); }
-  }).catch(() => {});
+  if (write) check();
   window.addEventListener('pagehide', copy);
   const act = (f: () => void) => { if (write) d.transact(f, FROM_EDITS); };
   return {
     save: (e) => act(() => m.set(e.id, { ...e, at: Date.now(), by })),
     remove: (id) => act(() => m.delete(id)),
     clear: () => act(() => { for (const k of [...m.keys()]) m.delete(k); }),
-    stop: () => { copy(); window.clearTimeout(timer); window.removeEventListener('pagehide', copy); m.unobserve(changed); d.off('update', read); },
+    stop: () => { copy(); window.clearTimeout(timer); window.clearTimeout(later); window.removeEventListener('pagehide', copy); m.unobserve(changed); d.off('update', read); },
   };
 }
 export function moveEdits(d: Y.Doc, map: (number | null)[], from: number, rev: number) {

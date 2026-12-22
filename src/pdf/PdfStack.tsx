@@ -245,11 +245,12 @@ export function PdfThumb({ src, classId = '', n, size, rev = 0 }: { src: string;
     void pdf.getPage(page).then((pg) => {
       if (!live || !ref.current) return;
       const vp = pg.getViewport({ scale: (120 / pg.getViewport({ scale: 1 }).width) * Math.min(2, window.devicePixelRatio || 1) });
-      const c = ref.current;
+      // Drawn aside, so a page whose words changed keeps its old picture until the new one is ready.
+      const c = document.createElement('canvas');
       c.width = Math.round(vp.width);
       c.height = Math.round(vp.height);
       task = pg.render({ canvasContext: c.getContext('2d')!, viewport: vp }) as unknown as typeof task;
-      task?.promise.catch(() => {});
+      task?.promise.then(() => { const to = ref.current; if (!live || !to) return; to.width = c.width; to.height = c.height; to.getContext('2d')!.drawImage(c, 0, 0); }).catch(() => {});
     });
     return () => {
       live = false;

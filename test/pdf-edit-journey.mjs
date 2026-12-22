@@ -117,6 +117,7 @@ export async function editWords(s, base, axe, found) {
   await openBlock(p, 'Homework for Friday');
   await p.keyboard.press('Control+a'); await p.keyboard.type('Homework for Saturday'); await p.keyboard.press('Escape');
   await waitRecords(p, copy, 3);
+  for (let i = 0; i < 40 && !/Saturday/.test(JSON.stringify(await records(p, copy))); i++) await p.waitForTimeout(250);
   assert.ok((await records(p, copy)).some((e) => /Saturday/.test(JSON.stringify(e.runs))));
   assert.doesNotMatch(JSON.stringify(await records(p, id)), /Saturday/);
   // Back to the original.
@@ -148,7 +149,11 @@ export async function editTogether(s, base) {
   await openBlock(q, 'Homework for Monday');
   await q.keyboard.press('Control+a'); await q.keyboard.type('Homework for Sunday');
   await p.keyboard.press('Control+End'); await p.keyboard.type(' She sings.');
-  await q.keyboard.press('Escape'); await p.keyboard.press('Escape');
+  // Both blocks are still open here. The stand-in database is one store that each tab rewrites whole, so
+  // the two saves are let land one after the other; the real one takes them at once.
+  await q.keyboard.press('Escape');
+  await waitRecords(p, id, 1);
+  await p.keyboard.press('Escape');
   await waitRecords(p, id, 2);
   for (const x of [p, q]) await x.waitForFunction(() => { const t = (document.querySelector('.pdf-words')?.textContent || '').replace(/\s+/g, ''); return /Shesings/.test(t) && /HomeworkforSunday/.test(t); }, null, { timeout: 30000 });
   // Undo is your own.

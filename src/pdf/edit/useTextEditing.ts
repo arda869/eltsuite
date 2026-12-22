@@ -157,7 +157,7 @@ export function useTextEditing({ src, rev, pageCount, cur, active, store, editor
   useEffect(() => { if (!active) void close(); }, [active, close]);
   useEffect(() => () => { window.clearTimeout(timer.current); setOpenBlock(src, null); awareness.setLocalStateField('pdfEdit', null); }, [src, awareness]);
   // The words just typed stay in view until the page is drawn with them.
-  useEffect(() => { if (!ghost) return; const t = window.setTimeout(() => setGhost(null), 2500); return () => window.clearTimeout(t); }, [ghost]);
+  useEffect(() => { if (!ghost) return; const t = window.setTimeout(() => setGhost(null), 20000); return () => window.clearTimeout(t); }, [ghost]);
 
   const open = async (page: number, b: Block) => {
     if (b.locked || others[b.id] || !store) return;

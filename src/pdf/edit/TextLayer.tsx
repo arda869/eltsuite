@@ -116,7 +116,7 @@ function Words({ te, pg, block: b, draft: d, grow, px, live }: { te: TextEditing
     if (!live) return;
     const f = (e: Event) => { const { page, sig } = (e as CustomEvent<{ page: number; sig: string }>).detail; if (page === pg.page && sig === pageNow(te.src, page)) setClean(true); };
     window.addEventListener(PAGE_DRAWN, f);
-    const t = window.setTimeout(() => setClean(true), 2000);
+    const t = window.setTimeout(() => setClean(true), 20000);
     return () => { window.removeEventListener(PAGE_DRAWN, f); window.clearTimeout(t); };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   // The words go in when the block opens, and after a change from the panel or Undo; typing leaves them alone.
