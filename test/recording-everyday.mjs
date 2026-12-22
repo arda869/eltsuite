@@ -320,3 +320,4 @@ export async function atThePlayhead(s, base, axe, out, ai) {
   await d.getByRole('button', { name: 'Add song to timeline' }).click(); await d.waitFor({ state: 'hidden' });
   const song = (await added()).filter((n) => n.includes(', clip,')); assert(song.length > 0 && song.every((n) => /, clip, 0:05\.0 to /.test(n)), song.join(' | '));
 }
+export { openSaved, playhead, select, button, clip, track, line, DIALOGUE, has, at, focused };

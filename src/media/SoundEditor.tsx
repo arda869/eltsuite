@@ -18,7 +18,7 @@ import { CountIn, letGo as letMicGo, MicInput, MicMeter, micError, openMic, Prom
 import { addTime, closeGap, cutTime, fitStretch, keepPlace, takeSilence } from '../lib/timelineEdits';
 import { addRepeats, MOST_POINTS, nextMarker, pausePoints, savedPoints, shortenPauses, slower, slowName, type Span } from '../lib/listening';
 import { evenGain } from '../lib/loudness';
-import { fileName, scriptFile, srtFile, vttFile, wavFile } from '../lib/soundFiles';
+import { exactMp3, fileName, scriptFile, srtFile, vttFile, wavFile } from '../lib/soundFiles';
 import { BeforeAfter, canEven, DipLine, DownloadCard, lengthWords, Levels, levelKey, ListeningTools, MarkerCard, NoiseFiner, SlowerWindow, type FileKind, type Level, type Sample } from './ListeningTools';
 import { speechTimeline, type SpeechInsertion } from '../lib/speechTimeline';
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
@@ -28,7 +28,7 @@ import { bufferOf, decodeSound, reduceEcho, toMono, type NoiseLevel, type PeakIn
 import { samplesOf, sfxSamples, useMySfx } from '../lib/sfxAudio';
 import { clipEnd, clipLen, DIPS, dipDb, mixdown, projectLen, SFX, speechDips, stackRows, VOICE_FX, type Clip, type Dip, type Line, type Marker, type Project, type Track, type VoiceFx } from '../lib/mix';
 import { encodeMp3, SOUND_QUALITY, storedPerMinute, type SoundQuality } from '../lib/audioEncode';
-import { cleanNoise, cleanPart, openMixer, stretched, type Mixer, type Wave } from '../lib/soundJobs';
+import { backgroundOf, cleanNoise, cleanPart, openMixer, stretched, type Mixer, type Wave } from '../lib/soundJobs';
 import { useLiveMix } from './useLiveMix';
 import { MixPlayer } from './mixPlayer';
 import { drawWave, sourcePeaks } from './wave';
@@ -1022,6 +1022,12 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
       const mod = e.metaKey || e.ctrlKey;
       const k = e.key.toLowerCase();
       // While it counts in, Escape stops it and nothing else happens.
+      if (e.key === 'Escape' && (card || files) && !document.querySelector('.sel-list')) {
+        e.preventDefault(), e.stopPropagation();
+        if (card) return closeCard();
+        setFiles(false);
+        return root.current?.querySelector<HTMLElement>('.sx-tools [aria-label^="More"]')?.focus();
+      }
       if (el.closest('.sx-card, .lt-files') && !mod) return; // a card on top has its own keys
       if (count.left) return e.preventDefault(), e.stopPropagation(), void (e.key === 'Escape' && count.stop());
       if (mod && k === 's') return e.preventDefault(), void (e.repeat || quickSave());
@@ -1309,7 +1315,7 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
       if (k === 'mp3' || k === 'wav') {
         await soundReady();
         const out = await settled();
-        blob = k === 'mp3' ? await encodeMp3(out, rate, quality) : wavFile(out, rate);
+        blob = k === 'mp3' ? await exactMp3(await encodeMp3(out, rate, quality), out.length / rate) : wavFile(out, rate);
       } else if (k === 'txt') blob = text(scriptFile({ title: title.trim() || 'Recording', place, seconds: total, lines }), 'text/plain');
       else if (k === 'vtt') blob = text(vttFile(lines, total, p.markers), 'text/vtt');
       else blob = text(srtFile(lines, total), 'application/x-subrip');
@@ -2145,7 +2151,7 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
                     </span>
                   </span>
                   <NoiseFiner value={pickedTrack.noise} onSet={(v) => setTrack(pickedTrack.id, { noise: v })} />
-                  <BeforeAfter key={`${pickedTrack.id}|${pickedTrack.noise}|${pickedTrack.echo}`} off={pickedTrack.noise ? '' : 'Choose Reduce or More, then hear the difference here.'} load={() => sample(pickedTrack)} ctx={ac} rate={rate} onStart={stop} />
+                  <BeforeAfter key={`${pickedTrack.id}|${pickedTrack.noise}|${pickedTrack.echo}`} off={pickedTrack.noise ? '' : 'Choose Reduce or More, then hear the difference here.'} ready={() => new Set(pickedTrack.clips.map((c) => c.src)).forEach((src) => { if (src !== 'silence' && sources.current[src]) void backgroundOf(sources.current[src], rate); })} load={() => sample(pickedTrack)} ctx={ac} rate={rate} onStart={stop} />
                   <span className="daw-row col">
                     <span className="daw-lab">Room echo</span>
                     <span className="seg small-seg" role="group" aria-label="Room echo">

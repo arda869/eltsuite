@@ -659,7 +659,7 @@ export function LessonCall(p: Props) {
           return (
             <article key={x.id} className="rm-card" aria-label={`${name(x.id)}’s sheet`}>
               <header>{face(x.id, 28)}<b>{name(x.id)}</b><Sheet n={x.sheet} /><span className="g" /><span className="rm-soft">{people[x.id]?.lost ? 'Lost connection' : w.at ? `Typed ${ago(now - w.at)}` : 'Nothing typed yet'}</span></header>
-              <TaskRenderer content={parts[x.sheet ?? 0]?.content ?? null} responses={docOf(x.id, x.sheet)?.responses ?? {}} results={null} disabled />
+              <TaskRenderer content={parts[x.sheet ?? 0]?.content ?? null} responses={docOf(x.id, x.sheet)?.responses ?? {}} results={null} disabled classId={c.id} />
             </article>
           );
         })}

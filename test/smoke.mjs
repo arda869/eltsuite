@@ -15,6 +15,7 @@ import { boxDrawn } from './pdf-box-drawn.mjs';
 import {chooseSelect} from './select.mjs';
 import {neverLost,controlsInReach,replacing} from './recording-editor.mjs';
 import { atThePlayhead, keyboardOnly, quickEdits, takes } from './recording-everyday.mjs';
+import { downloads, evenAndSlower, gapsAndMusic, learnerStops, markers, noiseHeard } from './recording-listening.mjs';
 import {oneList,waysIn,oldAddresses,inLessons} from './media-editor.mjs';
 import {saving,features,finishing,again,onlySound} from './video-mode.mjs';
 import {tuesdayForms,tuesdayLinks} from './tuesday.mjs';
@@ -2150,6 +2151,12 @@ const J = {
   'Recording editor: Delete, volume, lines, script, dragging, menus and Ctrl S':async b=>{const s=await session(b);await controlsInReach(s,BASE,axe,A11Y_FOUND);return s;},
   'Recording editor: the whole of an edit from the keyboard':async b=>{const s=await session(b);await keyboardOnly(s,BASE,axe,A11Y_FOUND);return s;},
   'Recording editor: Shift Delete, zoom that keeps its place, and effects to search':async b=>{const s=await session(b);await quickEdits(s,BASE,axe,A11Y_FOUND);return s;},
+  'Recording editor: markers and pause points':async b=>{const s=await session(b);await markers(s,BASE,axe,A11Y_FOUND);return s;},
+  'A lesson’s player stops at a recording’s pause points, and the QR page doesn’t':async b=>{const s=await session(b);await learnerStops(s,BASE,axe,A11Y_FOUND);return s;},
+  'Recording editor: the sound, the script and captions as files':async b=>{const s=await session(b);await downloads(s,BASE,axe,A11Y_FOUND);return s;},
+  'Recording editor: even voices and a slower version':async b=>{const s=await session(b);await evenAndSlower(s,BASE,axe,A11Y_FOUND);return s;},
+  'Recording editor: gaps to repeat, shorter pauses and music under speech':async b=>{const s=await session(b);await gapsAndMusic(s,BASE,axe,A11Y_FOUND);return s;},
+  'Recording editor: noise before and after':async b=>{const s=await session(b);await noiseHeard(s,BASE,axe,A11Y_FOUND);return s;},
   'Recording editor: speech and songs go in at the playhead':async b=>{const s=await session(b);await atThePlayhead(s,BASE,axe,A11Y_FOUND,{review:reviewAi,back:returnDuringAi});return s;},
   'Recording editor: reading from a script on any take, the count-in and the microphone':async b=>{const s=await session(b);await takes(s,BASE,axe,A11Y_FOUND);return s;},
   'Recording editor: replacing a recording that lessons use':async b=>{const s=await session(b);await replacing(s,BASE,axe,A11Y_FOUND);return s;},

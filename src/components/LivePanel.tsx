@@ -193,6 +193,8 @@ export function LivePanel({ classId, taskId, content, answerKey, presence, revea
   // Who has handed in, who is still working, who hasn't started: easy to scan, and a filter.
   const statusOf = (learnerId: string): Exclude<Status, 'all'> => { const a = byLearner[learnerId]; return a?.checked ? 'answered' : a && Object.values(a.responses ?? {}).some(isAnswered) ? 'working' : 'waiting'; };
   const counts = roster.reduce((c, l) => { c[statusOf(l.id)]++; return c; }, { answered: 0, working: 0, waiting: 0 } as Record<Exclude<Status, 'all'>, number>);
+  // One line written at a recording's pause point (media/PausePoints): not a question of the task, and never marked.
+  const wrote = (l: Learner) => Object.entries(byLearner[l.id]?.responses ?? {}).some(([id, r]) => id.startsWith('pause_') && isAnswered(r));
   const shown = place.status === 'all' ? roster : roster.filter((l) => statusOf(l.id) === place.status);
   const open = place.open && roster.some((l) => l.id === place.open!.learnerId) && qs.some((q) => q.id === place.open!.qid) ? place.open : null;
   const openLearner = open ? roster.find((l) => l.id === open.learnerId)! : null;
@@ -255,7 +257,12 @@ export function LivePanel({ classId, taskId, content, answerKey, presence, revea
       </span>
       </>}
 
-      {qs.length === 0 ? (
+      {qs.length === 0 && roster.some(wrote) ? (
+        <div className="lp-wrote">
+          <span className="hint">Learners who wrote an answer at a pause point</span>
+          {roster.filter(wrote).map((l) => <button key={l.id} type="button" className="btn small-btn" onClick={() => setDetail(l)}>{l.displayName}</button>)}
+        </div>
+      ) : qs.length === 0 ? (
         <p className="hint" style={{ margin: 0 }}>
           This task has no questions.
         </p>

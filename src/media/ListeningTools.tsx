@@ -177,7 +177,7 @@ export function SlowerWindow({ p, title, speed: first, onMake, onClose }: { p: P
 export const WAITS = [{ s: 0, label: 'Until they press Play on' }, { s: 5, label: '5 seconds' }, { s: 10, label: '10 seconds' }, { s: 20, label: '20 seconds' }];
 export function MarkerCard({ marker: m, at, full, onChange, onDelete, onClose }: { marker: Marker; at: () => DOMRect | undefined; full: boolean; onChange: (patch: Partial<Marker>, group?: string) => void; onDelete: () => void; onClose: () => void }) {
   const card = useRef<HTMLDivElement>(null);
-  const [place, setPlace] = useState<CSSProperties>({ visibility: 'hidden' });
+  const [place, setPlace] = useState<CSSProperties>({ opacity: 0 });
   const id = useId();
   const put = () => {
     const r = at(), w = card.current?.offsetWidth ?? 320;
@@ -272,13 +272,14 @@ export function NoiseFiner({ value, onSet }: { value: number; onSet: (v: number)
 
 // A few seconds of one track, round and round, with Before and After to switch between while it plays.
 export type Sample = { before: Float32Array; after: Float32Array };
-export function BeforeAfter({ off, load, ctx, rate, onStart }: { off: string; load: () => Promise<Sample | null>; ctx: () => AudioContext; rate: number; onStart: () => void }) {
+export function BeforeAfter({ off, load, ctx, rate, onStart, ready }: { /** What can be worked out before it is asked for. */ ready: () => void; off: string; load: () => Promise<Sample | null>; ctx: () => AudioContext; rate: number; onStart: () => void }) {
   const [state, setState] = useState<'' | 'wait' | 'on'>('');
   const [after, setAfter] = useState(true);
   const [error, setError] = useState('');
   const on = useRef<{ stop: () => void; show: (after: boolean) => void } | null>(null);
   const turn = useRef(0);
   const stop = () => { turn.current++; on.current?.stop(); on.current = null; setState(''); };
+  useEffect(() => { if (!off) ready(); }, [off]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => () => { turn.current++; on.current?.stop(); on.current = null; }, []);
   const start = async () => {
     onStart();

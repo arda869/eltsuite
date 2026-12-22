@@ -7,7 +7,8 @@ import { noiseOf, peakIndex, reduceNoise } from './sound';
 import { stretch } from './stretch';
 
 type Job =
-  | { id: number; op: 'noise'; x: Float32Array; rate: number; level: number; from?: number; to?: number }
+  | { id: number; op: 'noise'; x: Float32Array; rate: number; level: number; noise?: Float64Array }
+  | { id: number; op: 'background'; x: Float32Array; rate: number }
   | { id: number; op: 'stretch'; x: Float32Array; rate: number; speed: number }
   | { id: number; op: 'loud'; track: Track; rate: number }
   | { id: number; op: 'mp3'; x: Float32Array; rate: number; kbps: number }
@@ -50,9 +51,12 @@ self.onmessage = async (ev: MessageEvent<Job>) => {
       const y = await stretch(job.x, job.rate, job.speed, progress);
       return post({ result: y }, [y.buffer]);
     }
+    if (job.op === 'background') {
+      const y = noiseOf(job.x, job.rate);
+      return post({ result: y }, [y.buffer as ArrayBuffer]);
+    }
     if (job.op === 'noise') {
-      // Only a stretch of it, cleaned with the background of the whole sound.
-      const y = job.from === undefined ? await reduceNoise(job.x, job.rate, job.level, progress) : await reduceNoise(job.x.slice(job.from, job.to), job.rate, job.level, progress, noiseOf(job.x, job.rate));
+      const y = await reduceNoise(job.x, job.rate, job.level, progress, job.noise);
       return post({ result: y }, [y.buffer]);
     }
     const enc = new Mp3Encoder(1, job.rate, job.kbps);

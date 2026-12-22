@@ -75,13 +75,22 @@ export async function cleanNoise(x: Float32Array, rate: number, level: number, p
   }
 }
 
-// A stretch of a sound cleaned as the whole of it would be, without cleaning the rest.
+// The steady background of a whole sound, found once and kept with it.
+const backgrounds = new WeakMap<Float32Array, Promise<Float64Array>>();
+export function backgroundOf(x: Float32Array, rate: number): Promise<Float64Array> {
+  let y = backgrounds.get(x);
+  if (!y) backgrounds.set(x, (y = run<Float64Array>(async () => { const copy = await copyOf(x); return [{ op: 'background', x: copy, rate }, [copy.buffer]]; }).catch(() => noiseOf(x, rate))));
+  return y;
+}
+// A stretch of a sound cleaned with the background of all of it, without cleaning the rest.
 export async function cleanPart(x: Float32Array, rate: number, level: number, from: number, to: number): Promise<Float32Array> {
-  if (!level) return x.slice(from, to);
+  const part = x.slice(from, to);
+  if (!level) return part;
+  const noise = await backgroundOf(x, rate);
   try {
-    return await run<Float32Array>(async () => { const copy = await copyOf(x); return [{ op: 'noise', x: copy, rate, level, from, to }, [copy.buffer]]; });
+    return await run<Float32Array>(async () => { const copy = part.slice(); return [{ op: 'noise', x: copy, rate, level, noise }, [copy.buffer]]; });
   } catch {
-    return reduceNoise(x.slice(from, to), rate, level, undefined, noiseOf(x, rate));
+    return reduceNoise(part, rate, level, undefined, noise);
   }
 }
 

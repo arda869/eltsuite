@@ -75,3 +75,39 @@ export function srtFile(lines: ScriptLine[], total: number): string {
   return captions(lines, total, (who) => `${who}: `).map((c, i) => `${i + 1}\r\n${stamp(c.a, ',')} --> ${stamp(c.b, ',')}\r\n${c.rows.join('\r\n')}\r\n`).join('\r\n');
 }
 export const fileName = (title: string) => (title.trim() || 'Recording').replace(/[\\/:*?"<>|]/g, '');
+
+// An MP3 is made of whole frames with a little silence before the sound. A first frame that says how much is extra
+// lets players leave it out, so the file is as long as the recording. Anything unexpected keeps the file as it is.
+const KBPS1 = [0, 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320], KBPS2 = [0, 8, 16, 24, 32, 40, 48, 56, 64, 80, 96, 112, 128, 144, 160];
+export async function exactMp3(mp3: Blob, seconds: number): Promise<Blob> {
+  const b = new Uint8Array(await mp3.arrayBuffer());
+  let frames = 0, i = 0, size = 0, rate = 0, one = false, first = 0;
+  while (i + 4 <= b.length) {
+    if (b[i] !== 0xff || (b[i + 1] & 0xe6) !== 0xe2) return mp3;
+    one = ((b[i + 1] >> 3) & 3) === 3;
+    rate = [44100, 48000, 32000][(b[i + 2] >> 2) & 3] / (one ? 1 : 2);
+    const kbps = (one ? KBPS1 : KBPS2)[b[i + 2] >> 4];
+    if (!rate || !kbps) return mp3;
+    size = Math.floor(((one ? 144000 : 72000) * kbps) / rate) + ((b[i + 2] >> 1) & 1);
+    first ||= size;
+    i += size;
+    frames++;
+  }
+  const mono = b[3] >> 6 === 3, at = 4 + (one ? (mono ? 17 : 32) : mono ? 9 : 17), before = 576;
+  const after = frames * (one ? 1152 : 576) - before - Math.round(seconds * rate);
+  if (!frames || first < at + 41 || after < 0 || after > 4095) return mp3;
+  const head = new Uint8Array(first), v = new DataView(head.buffer), say = (o: number, s: string) => [...s].forEach((c, k) => { head[o + k] = c.charCodeAt(0); });
+  head.set(b.subarray(0, 4));
+  head[2] &= ~2; // no padding byte
+  head[1] |= 1; // no checksum
+  const whole = head.subarray(0, first - ((b[2] >> 1) & 1));
+  say(at, 'Info');
+  v.setUint32(at + 4, 3); // frames and bytes follow
+  v.setUint32(at + 8, frames);
+  v.setUint32(at + 12, b.length + whole.length);
+  say(at + 16, 'LAME3.100');
+  head[at + 16 + 21] = before >> 4;
+  head[at + 16 + 22] = ((before & 15) << 4) | (after >> 8);
+  head[at + 16 + 23] = after & 255;
+  return new Blob([whole, b], { type: 'audio/mpeg' });
+}
