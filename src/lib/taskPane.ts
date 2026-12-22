@@ -33,13 +33,14 @@ export type PaneParts = { interaction: boolean; versions: boolean; checking: boo
  * live: a lesson that is taught live (a class lesson or a lesson file), so it has a Teach live part.
  * paper: the Paper view, where the paper settings sit with the task and the pane has nothing to add.
  * versions: how many versions the task has (1 when it has none).
+ * checks: false in a lesson with printouts, which is marked with the answer key, not on screen.
  */
-export function paneParts(o: { live: boolean; paper: boolean; content: JSONContent | null | undefined; versions: number; exam: boolean }): PaneParts {
+export function paneParts(o: { live: boolean; paper: boolean; content: JSONContent | null | undefined; versions: number; exam: boolean; checks?: boolean }): PaneParts {
   if (o.paper) return { interaction: false, versions: false, checking: false, spelling: false, exam: false, any: false };
   const interaction = o.live && offersInteraction(o.content);
   const versions = o.live && o.versions > 1;
-  const checking = hasCorrectAnswer(o.content);
-  const spelling = typedQuestions(o.content).length > 0;
+  const checking = o.checks !== false && hasCorrectAnswer(o.content);
+  const spelling = o.checks !== false && typedQuestions(o.content).length > 0;
   return { interaction, versions, checking, spelling, exam: o.exam, any: interaction || versions || checking || spelling || o.exam };
 }
 

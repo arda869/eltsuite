@@ -1,7 +1,8 @@
 import { keyLabel } from '../lib/keys';
 import { DocumentMenuBar, type DocumentMenuItem } from '../components/DocumentMenuBar';
 import { command } from '../lib/editorCommands';
-import { MODE_LABEL, type LessonMode } from '../lib/lessonMode';
+import { MODES, type LessonMode } from '../lib/lessonMode';
+import { KIND_ICON, KIND_LABEL, type KindKey } from '../lib/itemKind';
 import { ask, tell } from '../lib/ask';
 import { documentClipboard } from '../collab/documentClipboard';
 import { wordCount } from '../collab/export';
@@ -21,15 +22,16 @@ export type LessonMenuContext = {
   api: TaskEditorApi | null;
   canEdit: boolean;
   isFile: boolean;
-  lessonMode: LessonMode | null;
   canPrint: boolean;
+  canSendPdf: boolean;
   canTryAsLearner: boolean;
   isLesson: boolean;
   // noSettings: this task has nothing in the task pane here (the Paper view, a task with nothing to check).
   view: { editing: boolean; learner: boolean; paper: boolean; taskList: boolean; settings: boolean; noSettings?: boolean; notes: boolean };
   hasTask: boolean;
   newTask: () => void;
-  switchMode?: (to: LessonMode) => void;
+  // What it is: one of the three lesson types or, in a class, self-practice.
+  type?: { value: KindKey; inClass: boolean; set: (to: LessonMode | 'self') => void };
   worksheet: () => void;
   offline?: () => void;
   recap?: () => void;
@@ -62,7 +64,6 @@ export type LessonMenuContext = {
   versionHistory?: () => void;
   deleteLesson?: () => void;
   deleteTask?: () => void;
-  kind?: { value: KindKey; set: (k: KindKey) => void };
   // The task's versions and who sees it (small windows, built from TaskAudience), and how learners check it
   // (the task pane's Checking).
   versions?: { id: string; label: string; on: boolean }[];
@@ -79,8 +80,6 @@ export type LessonMenuContext = {
   teachExtra?: DocumentMenuItem[];
   formatExtra?: DocumentMenuItem[];
 };
-export type KindKey = 'lesson' | 'homework' | 'exam' | 'practice';
-const KINDS: [KindKey, string][] = [['lesson', 'Lesson'], ['homework', 'Homework'], ['exam', 'Exam'], ['practice', 'Practice']];
 
 const fullScreen = () => {
   if (document.fullscreenElement) void document.exitFullscreen();
@@ -94,11 +93,11 @@ export function LessonMenus(c: LessonMenuContext) {
   const selEmpty = !ed || ed.state.selection.empty;
   const chain = () => ed!.chain().focus();
   // An online lesson isn't printed (lib/lessonMode). Rather than a greyed row, say so, and offer the
-  // switch to face-to-face that File › Lesson mode makes: nothing in the lesson changes, only the view.
+  // type that is taught on screen and printed: nothing in the lesson changes.
   const printable = (run: () => void) => () => {
     if (c.canPrint) { run(); return; }
-    if (!c.canEdit || !c.switchMode) { void tell('Online lessons aren’t printed. To print this one, make it face-to-face under its title.'); return; }
-    void ask('Online lessons aren’t printed. Make this lesson face-to-face to print it? Nothing in it changes, only how you see it.', { ok: 'Make it face-to-face' }).then((ok) => { if (ok) { c.switchMode!('f2f'); window.setTimeout(run, 300); } });
+    if (!c.canEdit || !c.type) { void tell('Online lessons aren’t printed. To print this one, make it face-to-face first.'); return; }
+    void ask('Online lessons aren’t printed. Make this lesson face-to-face, with devices, to print it? You can still teach it live, and nothing in it changes.', { ok: 'Make it face-to-face' }).then((ok) => { if (ok) { c.type!.set('devices'); window.setTimeout(run, 300); } });
   };
   // A text box in a chosen style: added where the toolbar's Add puts one, then given the style.
   const addBox = (style: BoxStyle) => {
@@ -117,12 +116,12 @@ export function LessonMenus(c: LessonMenuContext) {
       ...(c.copyLesson ? [{ label: 'Make a copy of this lesson', icon: 'copy', keys: ['duplicate'], disabled: !c.canEdit, run: c.copyLesson }] : []),
       'sep',
       ...(c.rename ? [{ label: 'Rename lesson', icon: 'info', keys: ['title', 'lesson details'], disabled: !c.canEdit, run: c.rename }] : []),
-      ...(c.lessonMode && c.switchMode ? [{ label: 'Lesson mode', icon: 'paper', disabled: !c.canEdit, items: (['online', 'f2f'] as const).map((m) => ({ label: MODE_LABEL[m], checked: c.lessonMode === m, run: () => c.switchMode!(m) })) }] : []),
+      ...(c.type ? [{ label: 'Lesson type', icon: KIND_ICON[c.type.value], keys: ['lesson mode', 'kind', 'online', 'face-to-face', 'homework', 'self-practice'], disabled: !c.canEdit, items: [...MODES, ...(c.type.inClass ? ['self' as const] : [])].map((k) => ({ label: KIND_LABEL[k], checked: c.type!.value === k, run: () => { if (c.type!.value !== k) c.type!.set(k); } })) }] : []),
       ...(c.copyToClass ? [{ label: 'Copy to another class…', icon: 'copy', keys: ['move to another class'], run: c.copyToClass }] : []),
       ...(c.share ? [{ label: 'Share with colleagues…', icon: 'person', keys: ['share with a colleague', 'send'], run: c.share }] : []),
       'sep',
       { label: 'Download', icon: 'download', items: [
-        { label: 'Worksheet as PDF or Word…', icon: 'pdf', run: printable(c.worksheet) },
+        { label: 'Worksheet as PDF or Word…', icon: 'pdf', run: c.canSendPdf ? c.worksheet : printable(c.worksheet) },
         ...(c.offline ? [{ label: 'Offline lesson', icon: 'download', keys: ['html', 'without internet'], run: printable(c.offline) }] : []),
       ] },
       { label: 'Print', icon: 'print', items: [
@@ -226,7 +225,6 @@ export function LessonMenus(c: LessonMenuContext) {
       ...(c.teachExtra ?? []),
       ...(c.videoRoom ? [{ label: 'Open the video room', icon: 'video', keys: ['call', 'video'], run: c.videoRoom }] : []),
       ...(c.videoNote ? [{ label: c.videoNote, icon: 'video', keys: ['call', 'video room'], disabled: true, run: () => {} }] : []),
-      ...(c.kind ? ['sep' as const, { label: 'Kind', icon: 'date', keys: ['set as homework', 'exam', 'practice'], disabled: !c.canEdit, items: KINDS.map(([k, label]) => ({ label, checked: c.kind!.value === k, run: () => c.kind!.set(k) })) }] : []),
       ...(c.groups ? [{ label: 'Groups and breakout rooms…', icon: 'group', keys: ['groupings'], run: c.groups }] : []),
       'sep',
       ...(c.whoSees ? [{ label: 'Who sees this…', icon: 'person', keys: ['audience', 'only some learners', 'groups', 'hide from'], disabled: !c.canEdit || !c.hasTask, run: c.whoSees }] : []),

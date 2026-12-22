@@ -4745,7 +4745,7 @@ const J = {
     // Switch again with the keyboard: Change opens the three types, with the arrows and Enter.
     await change.focus();
     await ed.keyboard.press('Enter');
-    await ed.getByRole('menuitemradio', { name: 'Online lesson', exact: true }).waitFor();
+    await ed.waitForFunction(() => document.activeElement?.getAttribute('role') === 'menuitemradio');
     await ed.keyboard.press('ArrowDown');
     await ed.keyboard.press('ArrowDown');
     await ed.keyboard.press('Enter');
@@ -4950,6 +4950,28 @@ const J = {
     const all = (await p.getByRole('menuitem').allInnerTexts()).map((t) => t.split('\n')[0].trim());
     if (!all.includes('Print…') || all.some((t) => /Results|recap|PDF to send|live/i.test(t))) throw Error('A lesson with printouts offers ' + all.join(', '));
     await p.keyboard.press('Escape');
+    // In the lesson: Print is the main action, nothing starts teaching (a teaching link neither), and there
+    // are no recap, results, checking choices or view as a learner. Its type is in the File menu.
+    await p.goto(`${BASE}/class/${classId}/lesson/${itemId}?teach=1`);
+    const bar = p.getByRole('menubar', { name: 'Lesson menus' });
+    await bar.waitFor({ timeout: 30000 });
+    await p.locator('.topbar-right').getByRole('button', { name: 'Print', exact: true }).waitFor();
+    if (await p.getByRole('button', { name: /^(Teach live|As a learner)$/ }).count()) throw Error('A lesson with printouts should not offer Teach live or As a learner.');
+    await p.waitForTimeout(800);
+    if (await p.evaluate((c) => JSON.parse(localStorage.getItem('mockfs'))[`classes/${c}/live/state`]?.teaching === true, classId)) throw Error('A teaching link should not start a lesson with printouts.');
+    for (const [menu, not] of [['Teach', /Teach live|After checking|video room/i], ['File', /recap/i], ['Tools', /How learners are doing/]]) {
+      await bar.getByRole('menuitem', { name: menu, exact: true }).click();
+      const rows = (await p.getByRole('menu', { name: menu, exact: true }).locator('[role="menuitem"]').allInnerTexts()).join('|');
+      if (not.test(rows)) throw Error(`In a lesson with printouts, ${menu} offers ${rows}`);
+      if (menu === 'File') {
+        await p.getByRole('menu', { name: 'File', exact: true }).getByRole('menuitem', { name: 'Lesson type', exact: true }).click();
+        const types = (await p.getByRole('menu', { name: 'Lesson type', exact: true }).locator('[role^="menuitem"]').allInnerTexts()).map((t) => t.trim()).join('|');
+        if (types !== 'Online lesson|Face-to-face, with devices|Face-to-face, with printouts|Self-practice') throw Error('Lesson type offers ' + types);
+        await p.keyboard.press('Escape');
+      }
+      await p.keyboard.press('Escape');
+    }
+    await axe(p, 'A lesson with printouts, for the teacher', A11Y_FOUND);
     // The learner sees its name and date, and no tasks to open.
     await p.goto(`${BASE}/dev.html?as=Mia`);
     await p.waitForFunction(async () => !!window.__mockReady && (await window.__mockReady, sessionStorage.getItem('mockuid') !== 'teacher1'));

@@ -1,4 +1,4 @@
-import { canTryAsLearner, modeOfItem, type LessonMode } from '../lib/lessonMode';
+import { canTeachLive, modeOfItem, type LessonMode } from '../lib/lessonMode';
 import { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import type { DocumentMenuItem } from '../components/DocumentMenuBar';
 import type { JSONContent } from '@tiptap/react';
@@ -30,12 +30,6 @@ import { Window } from '../components/Window';
 // A small QR mark for "Invite learners".
 export const QrGlyph = () => <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true" style={{ verticalAlign: '-2px', marginRight: 4 }}><rect x="3.5" y="3.5" width="6.5" height="6.5" rx="1" /><rect x="14" y="3.5" width="6.5" height="6.5" rx="1" /><rect x="3.5" y="14" width="6.5" height="6.5" rx="1" /><path d="M14 14h2.5v2.5H14zM18 18h2.5v2.5H18zM14 20.5h2M20.5 14v2" /></svg>;
 
-export const LESSON_TYPES: { v: Exclude<Item['type'], 'flashcards'>; label: string; hint: string }[] = [
-  { v: 'lesson', label: 'Lesson', hint: 'Taught in class' },
-  { v: 'practice', label: 'Practice', hint: 'Learners work through it on their own' },
-  { v: 'homework', label: 'Homework', hint: 'With a due date' },
-  { v: 'exam', label: 'Exam', hint: 'Timed, with results released later' },
-];
 export type LessonRow = { id: string; order: number; kind: 'task' | 'section'; title: string; instructions: string; instrDoc?: JSONContent | null; content: JSONContent; print?: Paper | null; layout?: 'single' | 'two' | 'two-wide' | 'media'; colScroll?: 'separate' | 'together'; interaction?: import('../lib/interaction').Interaction | null; teacherNotes?: string; teacherNotesDoc?: JSONContent | null; anchor?: string; identity?: ActivityIdentity | null };
 const rowsCol = (id: string) => collection(db, 'sharedDocs', id, 'tasks');
 const notesCol = (id: string) => collection(db, 'sharedDocs', id, 'taskNotes');
@@ -208,7 +202,7 @@ export function FileLessonMenu({ d, canEdit, hasTasks, hasCommunicative, beforeL
   }, [teachNow, standaloneLive, hasTasks]); // eslint-disable-line react-hooks/exhaustive-deps
   const rows: MenuItem[] = [
       // Online or face-to-face is switched under the lesson's title, in the editor (one control).
-      ...(standaloneLive && canTryAsLearner(modeOfItem(d)) ? [{ label: liveBusy ? 'Starting…' : 'Invite learners', icon: 'groups', hint: hasCommunicative && !liveInvite ? 'Learners do the other tasks; play games from a Class lesson' : 'live, with a code or QR code', disabled: liveBusy || !hasTasks, onClick: () => void startLive() }, { label: 'Teaching history', icon: 'history', onClick: () => navigate(`/lesson-file/${encodeURIComponent(d.id)}/history`) }, 'sep' as const] : []),
+      ...(standaloneLive && canTeachLive(modeOfItem(d)) ? [{ label: liveBusy ? 'Starting…' : 'Invite learners', icon: 'groups', hint: hasCommunicative && !liveInvite ? 'Learners do the other tasks; play games from a Class lesson' : 'live, with a code or QR code', disabled: liveBusy || !hasTasks, onClick: () => void startLive() }, { label: 'Teaching history', icon: 'history', onClick: () => navigate(`/lesson-file/${encodeURIComponent(d.id)}/history`) }, 'sep' as const] : []),
       ...(onWorksheet ? [{ label: 'Worksheet…', icon: 'print', hint: 'Print, PDF or Word, with an answer key', disabled: !hasTasks, onClick: onWorksheet }] : []),
       { label: 'Visual style…', icon: 'design', hint: { adult: 'Adult', exam: 'Exam Prep', young: 'Young learner' }[style], disabled: !canEdit, onClick: () => setStyling(true) },
   ];
