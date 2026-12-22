@@ -45,11 +45,10 @@ const FILTER: Record<AppKey, string> = { lessons: 'Filter these lessons', collab
 const ms = (d: SharedDoc) => d.updatedAt?.toMillis?.() ?? 0;
 const when = (t: number) => (t ? new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: new Date(t).getFullYear() === new Date().getFullYear() ? undefined : 'numeric' }) : '');
 
-export function AppFiles({ app, embedded = false }: { app: AppKey; embedded?: boolean }) {
+export function AppFiles({ app }: { app: AppKey }) {
   const { user } = useAuth();
   const uid = user?.uid ?? '';
   const a = APP[app];
-  const Content = embedded ? 'section' : 'main';
   const appOn = useAppOn();
   const { mine, withMe } = useMyDocs(uid || undefined);
   const archive = useArchive(app === 'recordings' ? uid : null);
@@ -173,25 +172,25 @@ export function AppFiles({ app, embedded = false }: { app: AppKey; embedded?: bo
   ];
 
   // An app that isn't turned on for this teacher.
-  if (!appOn(app === 'reading' ? 'development' : app))
+  if (!appOn(app === 'reading' ? 'files' : app))
     return (
-      <div className={embedded ? "af-embedded" : "shell af-shell"} style={{ ['--app' as string]: a.color }}>
-        {!embedded && <TopBar {...(app === 'reading' ? { title: a.name, path: [{ label: 'My Files', to: '/my-files' }] } : {})}><MainNav on="" /></TopBar>}
-        <Content className="af" aria-label={a.name}>
+      <div className="shell af-shell" style={{ ['--app' as string]: a.color }}>
+        <TopBar {...(app === 'reading' ? { title: a.name, path: [{ label: 'My Files', to: '/my-files' }] } : {})}><MainNav on="" /></TopBar>
+        <main className="af" aria-label={a.name}>
           <div className="af-empty">
             <strong>{a.name} isn’t turned on for you yet</strong>
             <span className="hint">It’s new, and only some teachers have it for now.</span>
           </div>
-        </Content>
+        </main>
       </div>
     );
   return (
-    <div className={embedded ? "af-embedded" : "shell af-shell"} style={{ ['--app' as string]: a.color }}>
-      {!embedded && <TopBar {...(app === 'reading' ? { title: a.name, path: [{ label: 'My Files', to: '/my-files' }] } : {})}><MainNav on="" /></TopBar>}
-      <Content className="af" aria-label={a.name}>
+    <div className="shell af-shell" style={{ ['--app' as string]: a.color }}>
+      <TopBar {...(app === 'reading' ? { title: a.name, path: [{ label: 'My Files', to: '/my-files' }] } : {})}><MainNav on="" /></TopBar>
+      <main className="af" aria-label={a.name}>
         <header className="af-head">
           <span className="af-title">
-            {embedded ? <h2 className="page-title">Reading Journal</h2> : <h1 className="sr-only">{a.name}</h1>}
+            <h1 className="sr-only">{a.name}</h1>
           </span>
           <span className="af-grow" />
           {news.map((n, i) => (
@@ -257,7 +256,7 @@ export function AppFiles({ app, embedded = false }: { app: AppKey; embedded?: bo
             <span className="hint">{s ? 'Try other words.' : tab === 'starred' ? 'Star a file to find it here quickly.' : tab === 'library' && app === 'recordings' ? 'Recordings aren’t kept in the library yet.' : a.empty}</span>
           </div>
         )}
-      </Content>
+      </main>
       <input ref={pdfIn} type="file" accept="application/pdf,.pdf" hidden onChange={(e) => (e.target.files?.[0] && void makePdf(e.target.files[0]), (e.target.value = ''))} />
       {characters && <CharacterLibrary onClose={() => setCharacters(false)} />}
       {recording && uid && <MediaDialog classId={'user:' + uid} tab="record" noArchive onClose={() => setRecording(false)} onPick={() => setRecording(false)} />}

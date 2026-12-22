@@ -47,8 +47,8 @@ test('material jobs preserve their established action instructions without the b
  }
 });
 
-test('answer checking and coaching retain only their narrow guidance',async()=>{
- for(const name of ['task_keys','teaching_coach']) {
+test('answer checking and dialogue drafts retain only their narrow guidance',async()=>{
+ for(const name of ['task_keys','teaching_dialogue']) {
   const sent=await request(name);
   assert.ok(materialGuidanceFor(name,{}));
   assert.equal(sent.instructions,'Keep this action and output contract.\n'+materialGuidanceFor(name,{}));
@@ -65,7 +65,7 @@ test('faithful import, public research and unrelated jobs keep their own contrac
 });
 
 test('private hub containers are rejected before token counting or provider delivery',async()=>{
- for(const name of [...materialJobs,'task_keys','teaching_coach','rebuild']) {
+ for(const name of [...materialJobs,'task_keys','teaching_dialogue','rebuild']) {
   const calls=[];
   await assert.rejects(generate({apiKey:'test',name,schema,instructions:'Action only.',input:{padding:'x'.repeat(130000),nested:[{knowledgeHub:{title:'PRIVATE-CANARY',url:'https://example.invalid/private'}}]},fetchImpl:async(...args)=>{calls.push(args);throw Error('Must never call provider');}}),error=>{
    assert.equal(error.reason,'guidance_privacy');
@@ -86,7 +86,7 @@ test('selected lesson evidence and required public attribution survive the bound
 });
 
 test('runtime guidance is static and contains no research identifiers or origin claims',()=>{
- const all=[...materialJobs,'task_keys','teaching_coach'].flatMap(name=>[materialGuidanceFor(name,{}),materialGuidanceFor(name,{trainingProfile:{programme:'Development'}})]).join('\n');
+ const all=[...materialJobs,'task_keys','teaching_dialogue'].flatMap(name=>[materialGuidanceFor(name,{}),materialGuidanceFor(name,{trainingProfile:{programme:'Development'}})]).join('\n');
  assert.doesNotMatch(all,/https?:\/\/|drive\.google|docs\.google|libfile_|ISBN|source[_-]?(?:id|title|book)|trained on|reference books inform|publisher samples/i);
  const module=readFileSync(new URL('../../functions/ai/material-guidance.js',import.meta.url),'utf8');
  assert.doesNotMatch(module,/\bimport\s|\bfetch\s*\(|readFile|knowledgeHub|sourceDossier/);

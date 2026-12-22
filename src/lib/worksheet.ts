@@ -7,7 +7,7 @@ import { snapKeyText } from '../communicative/snap';
 import { richParts, splitInline, LIST_FIELDS, inlineOf } from '../communicative/richFields';
 import { richWordOf, richWordsOf } from '../editor/richWords';
 import { CRITERIA, DEVELOPMENT_FORMS, RATINGS, TT_KINDS, type TTKind, type TTField } from '../training/formDefinitions';
-import { studioDefinition } from '../coach/studioForms';
+import { studioDefinition } from '../collab/studioForms';
 import { credit } from './brand';
 import type { TlAttrs } from '../editor/Timeline';
 import { cueAttrs, cueCardText, cueField } from './cueCards';

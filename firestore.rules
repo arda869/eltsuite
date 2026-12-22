@@ -155,25 +155,21 @@ service cloud.firestore {
       allow read, create, update, delete: if isSelf(uid) && isTeacher();
     }
 
-    // Coaching stays private from admins and view-as sessions.
-    match /teachingCoach/{uid}/conversations/{conversationId} {
-      allow read: if isSelf(uid) && isTeacher() && request.auth.token.get('proxyBy', null) == null;
-      // Only the authenticated coaching service writes conversation records.
+    // What teachers saved in the retired Teacher's Companion (conversations, journal, goals and
+    // settings) and its observation notes. Nothing writes here any more. Each teacher can still read
+    // and delete their own; admins and view-as sessions can't.
+    function ownRetired(uid) { return isSelf(uid) && isTeacher() && request.auth.token.get('proxyBy', null) == null; }
+    match /teachingCoach/{uid}/{kind}/{id} {
+      allow read, delete: if ownRetired(uid) && kind in ['settings', 'reflections', 'inquiries', 'goals', 'conversations'];
       match /turns/{turnId} {
-        allow read: if isSelf(uid) && isTeacher() && request.auth.token.get('proxyBy', null) == null;
+        allow read, delete: if ownRetired(uid) && kind == 'conversations';
       }
     }
-    match /teachingCoach/{uid}/{kind}/{id} {
-      function ownCoach() { return isSelf(uid) && isTeacher() && request.auth.token.get('proxyBy', null) == null; }
-      allow read, delete: if ownCoach() && kind in ['settings', 'reflections', 'inquiries', 'goals'];
-      function validContext() { return kind != 'settings' || id != 'context' || (request.resource.data.keys().hasOnly(['profile','beliefs','reflections','inquiries','forms','games','lessons','mode','version']) && request.resource.data.profile is bool && request.resource.data.beliefs is bool && request.resource.data.reflections is bool && request.resource.data.inquiries is bool && request.resource.data.get('forms',true) is bool && request.resource.data.get('games',true) is bool && request.resource.data.get('lessons',true) is bool && request.resource.data.get('mode','Reflect with me') in ['Reflect with me','Challenge my thinking','Help me experiment','Teacher trainer mode']); }
-      allow create: if ownCoach() && kind in ['settings', 'reflections', 'inquiries', 'goals']
-        && (kind != 'settings' || id in ['profile', 'context'])
-        && validContext() && request.resource.data.size() < 30 && request.resource.data.version == 1;
-      allow update: if ownCoach() && kind in ['settings', 'reflections', 'inquiries', 'goals']
-        && (kind != 'settings' || id in ['profile', 'context'])
-        && validContext() && request.resource.data.size() < 30 && request.resource.data.version is int
-        && request.resource.data.version == resource.data.version + 1;
+    match /classroomObservations/{id} {
+      allow read, delete: if ownRetired(resource.data.owner);
+      match /notes/{noteId} {
+        allow read, delete: if ownRetired(get(/databases/$(database)/documents/classroomObservations/$(id)).data.owner);
+      }
     }
 
     // Profiles: teachers create their own; teachers create learner profiles for their class
@@ -500,7 +496,7 @@ service cloud.firestore {
         }
       }
 
-      // Evidence and coaching reports are server-written and teacher-only.
+      // Evidence and learning reports are server-written and teacher-only.
       match /learningEvidence/{id} { allow read: if teachesClass(classId); }
       match /learningReports/{id} { allow read: if teachesClass(classId); }
 
@@ -1083,13 +1079,7 @@ service cloud.firestore {
         && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['density'])
           || request.resource.data.get('density', 'cozy') in ['cozy', 'dense'])
         && (resource.data.owner == request.auth.uid
-        || (resource.data.get('deletedAt', 0) == 0 && resource.data.members[request.auth.uid].role == 'edit' && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['title', 'updatedAt', 'flash', 'pd', 'size', 'citeStyle', 'ltype', 'lessonStyle', 'density', 'designType', 'coachIndex', 'searchAt'])
-            && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['coachIndex'])
-              || (request.resource.data.coachIndex is map
-                && request.resource.data.coachIndex.keys().hasOnly(['version', 'preview', 'forms'])
-                && request.resource.data.coachIndex.version == 1
-                && request.resource.data.coachIndex.preview is string && request.resource.data.coachIndex.preview.size() <= 1800
-                && request.resource.data.coachIndex.forms is string && request.resource.data.coachIndex.forms.size() <= 4200)))
+        || (resource.data.get('deletedAt', 0) == 0 && resource.data.members[request.auth.uid].role == 'edit' && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['title', 'updatedAt', 'flash', 'pd', 'size', 'citeStyle', 'ltype', 'lessonStyle', 'density', 'designType', 'searchAt']))
         // in an organisation's shared drive, its admins decide who has the files
         || (resource.data.get('folder', null) is string && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['members', 'memberIds'])
             && get(/databases/$(database)/documents/sharedFolders/$(resource.data.folder)).data.get('org', null) is string

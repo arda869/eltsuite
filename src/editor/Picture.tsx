@@ -55,7 +55,7 @@ export const PIC_MARKS: { k: PicMark; label: string }[] = [
 
 function designerSourceUrl(id: string) {
   const match = window.location.pathname.match(/^\/class\/[A-Za-z0-9_-]+\/lesson\/[A-Za-z0-9_-]+$/);
-  const task = document.querySelector<HTMLElement>('[data-coach-task-id]')?.dataset.coachTaskId || '';
+  const task = document.querySelector<HTMLElement>('[data-open-task-id]')?.dataset.openTaskId || '';
   const returnTo = match && /^[A-Za-z0-9_-]{1,100}$/.test(task) ? match[0] + '?task=' + encodeURIComponent(task) : '';
   return '/doc/' + id + (returnTo ? '?returnTo=' + encodeURIComponent(returnTo) : '');
 }

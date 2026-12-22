@@ -41,8 +41,7 @@ const PARTS: Part[] = [
     { id: 'messages', app: 'messages', name: 'Messages', lines: ['Chat with learners and colleagues, next to the work you’re talking about.'] },
   ] },
   { id: 'grow', menu: 'Grow', heading: 'Keep your own learning close.', shots: [SHOTS.d4After], entries: [
-    { id: 'teachers-companion', app: 'development', name: 'Teacher’s Companion', lines: ['Reflect, plan and talk through your teaching.', 'It asks good questions. You decide what to try.'] },
-    { id: 'reading-journal', name: 'Reading Journal', lines: ['Keep notes on what you read about teaching, and bring them to the Companion.'] },
+    { id: 'reading-journal', name: 'Reading Journal', lines: ['Keep notes on what you read about teaching.'] },
     { id: 'collab', app: 'collab', name: 'Collab', lines: ['Write documents together, live, with comments and suggestions.', 'Pronunciation marks work there too.'] },
     { id: 'colleagues', app: 'colleagues', name: 'Colleagues', lines: ['The teachers you work with, and what you share with them.'] },
   ] },

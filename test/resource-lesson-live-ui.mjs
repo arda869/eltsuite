@@ -155,7 +155,7 @@ try {
   await openLessonMenu(teacher, 'Teach');
   await teacher.getByRole('menuitem', { name: /Invite learners/ }).waitFor();
   await teacher.keyboard.press('Escape');
-  await (await openLessonMenu(teacher, 'Tools')).getByRole('menuitem', { name: 'Discuss with Teacher’s Companion', exact: true }).waitFor();
+  await (await openLessonMenu(teacher, 'Tools')).getByRole('menuitem', { name: 'Use your own AI…', exact: true }).waitFor();
   await teacher.keyboard.press('Escape');
   await teacher.evaluate(()=>(localStorage.setItem('ll.sheetView','1'),window.dispatchEvent(new CustomEvent('elt:lesson-view',{detail:'paper'}))));
   await teacher.locator('.lesson-file-shell .sh-split').waitFor();

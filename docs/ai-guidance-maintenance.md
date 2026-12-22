@@ -22,7 +22,6 @@ Material creation, editing and review use the established pedagogy and action co
 | Task text edit | Established permitted-field editing contract, preserving structure and unrelated material. |
 | Resource adaptation | Established adaptation contract and teacher request. |
 | Answer keys | Use the narrow answer-validity and evidence checks; do not redesign the lesson. |
-| Teaching Coach | Use concise, conversational, evidence-focused checks without producing an unsolicited full lesson or assessing the teacher globally. |
 | Teacher training | Established trainer-session standard. No new broad trainer block; do not treat teaching expertise as English proficiency. |
 | Dialogue creation | Use concise checks for responsive turns, appropriate register, natural follow-ups and a listening purpose within the dialogue request. Do not add full lesson stages. |
 | Contextual definitions | Match the intended sense, learner level and surrounding sentence. Keep the definition, example and optional model consistent; do not add a lesson or unsupported claims. |

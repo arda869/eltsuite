@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { initializeApp, deleteApp } from 'firebase/app';
-import { getFirestore, connectFirestoreEmulator, collection, doc, setDoc, updateDoc, getDoc, getDocs, query, where, terminate, increment, serverTimestamp, runTransaction, writeBatch } from 'firebase/firestore';
+import { getFirestore, connectFirestoreEmulator, collection, doc, setDoc, updateDoc, getDoc, getDocs, query, where, terminate, increment, serverTimestamp, runTransaction, writeBatch, deleteDoc } from 'firebase/firestore';
 import { assessTaskForLearner, resubmitCorrectionForLearner, runExamForLearner } from '../functions/learning/assessment.js';
 import { checkSubTaskForLearner } from '../functions/learning/check-subtask.js';
 import { syncClassAccess } from '../functions/learning/class-access.js';
@@ -346,6 +346,22 @@ try {
   await admin.doc('classes/c1').update({ printing: { learners: false, key: false } });
   await denied('turning printing off closes the key again', () => getDoc(printKey));
   console.log('Waiting work and learner printing checks passed.');
+  // The retired Teacher's Companion: what a teacher saved is theirs to read and delete, and nobody can add to it.
+  for (const path of ['teachingCoach/teacher/conversations/c1', 'teachingCoach/teacher/conversations/c1/turns/t1', 'teachingCoach/teacher/reflections/r1', 'teachingCoach/teacher/inquiries/q1', 'teachingCoach/teacher/goals/g1', 'teachingCoach/teacher/settings/context'])
+    await admin.doc(path).set({ text: 'private' });
+  await admin.doc('classroomObservations/o1').set({ owner: 'teacher', title: 'Mine' });
+  await admin.doc('classroomObservations/o1/notes/n1').set({ text: 'private' });
+  for (const path of ['teachingCoach/teacher/conversations/c1/turns/t1', 'teachingCoach/teacher/conversations/c1', 'teachingCoach/teacher/reflections/r1', 'teachingCoach/teacher/inquiries/q1', 'teachingCoach/teacher/goals/g1', 'teachingCoach/teacher/settings/context', 'classroomObservations/o1/notes/n1', 'classroomObservations/o1']) {
+    await denied(`another teacher cannot read ${path}`, () => getDoc(doc(viewer, path)));
+    await denied(`another teacher cannot delete ${path}`, () => deleteDoc(doc(viewer, path)));
+    await denied(`its owner cannot change ${path}`, () => updateDoc(doc(teacher, path), { text: 'changed' }));
+    assert.equal((await getDoc(doc(teacher, path))).exists(), true, `its owner can read ${path}`);
+    await deleteDoc(doc(teacher, path));
+    assert.equal((await admin.doc(path).get()).exists, false, `its owner can delete ${path}`);
+  }
+  await denied('nobody can add a Companion entry', () => setDoc(doc(teacher, 'teachingCoach/teacher/reflections/new'), { text: 'new' }));
+  await denied('nobody can add an observation', () => setDoc(doc(teacher, 'classroomObservations/new'), { owner: 'teacher', title: 'New' }));
+  console.log('Retired Companion data checks passed.');
   console.log('Phase 2 Firestore security rules passed.');
 } finally {
   for (const { app, db } of clients) { await terminate(db); await deleteApp(app); }
