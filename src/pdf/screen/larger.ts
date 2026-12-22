@@ -3,6 +3,7 @@ import { openPdf } from '../pdfData';
 import { clearerPage, finishPdf } from '../edit/client';
 import type { PdfEdit, Stamp } from '../edit/types';
 import { learnersCopy, type CopyOf } from './copies';
+import { scaleOf } from './explain';
 import { WELL, largerPlan, partsOf, withoutFoot, type Mask } from './largerPlan';
 import { impose, placed } from './savers';
 
@@ -26,7 +27,7 @@ export async function largerCopy(of: CopyOf, keep: number[], o: Large): Promise<
     }
     const { PDFDocument, pushGraphicsState, popGraphicsState, rectangle, clip, endPath } = await import('pdf-lib/dist/pdf-lib.esm.js');
     const parts = [];
-    for (let i = 0; i < keep.length; i++) parts.push(partsOf(withoutFoot(await maskOf(pdf, i))));
+    for (let i = 0; i < keep.length; i++) { const m = await maskOf(pdf, i), s = of.pages[keep[i]]; if (of.words?.end === null && of.words.foot[keep[i]]) m.on.fill(0, m.w * Math.floor(s.h - 33 * scaleOf(s))); parts.push(partsOf(of.words && (of.words.end === keep[i] || of.words.foot[keep[i]]) ? m : withoutFoot(m))); }
     const plan = largerPlan(parts, o.k), doc = await PDFDocument.load(copy), out = await PDFDocument.create(), stamps: Stamp[] = [];
     let n = 0;
     for (const [i, sheets] of plan.pages.entries()) {
@@ -44,7 +45,7 @@ export async function largerCopy(of: CopyOf, keep: number[], o: Large): Promise<
   } finally { void (pdf as unknown as { loadingTask?: { destroy: () => Promise<void> } }).loadingTask?.destroy(); }
 }
 // Where there is something on the page: anything that isn’t the paper’s own colour.
-async function maskOf(pdf: PDFDocumentProxy, i: number): Promise<Mask> {
+export async function maskOf(pdf: PDFDocumentProxy, i: number): Promise<Mask> {
   const pg = await pdf.getPage(i + 1), S = 3, vp = pg.getViewport({ scale: S }), c = document.createElement('canvas'), w = Math.ceil(vp.width / S), h = Math.ceil(vp.height / S);
   c.width = w * S; c.height = h * S;
   const g = c.getContext('2d', { willReadFrequently: true })!;

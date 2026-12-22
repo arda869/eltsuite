@@ -59,6 +59,8 @@ import { QrWindow } from './screen/QrWindow';
 import { PictureDialog } from '../editor/Picture';
 import { placeArt, readPicture } from './Art';
 import { LargerPanel, useLarger } from './screen/LargerPrint';
+import { ExplainPanel, PickLayer, WordsLayer, useExplain } from './screen/ExplainWords';
+import { wordStamps } from './screen/explain';
 import { SmallerPanel } from './screen/SmallerFile';
 import { ShowInClass } from './screen/ShowInClass';
 import { isTeachersPage, type Exercise } from './screen/exercises';
@@ -86,7 +88,7 @@ export function PdfFile({ canComment, ...p }: Props) {
   return <Inner {...p} canComment={canComment ?? p.canEdit} session={session} />;
 }
 
-type Open = 'gaps' | 'header' | 'arrange' | 'copies' | 'ab' | 'savers' | 'larger' | 'smaller' | 'task' | 'scan' | null;
+type Open = 'gaps' | 'header' | 'arrange' | 'copies' | 'ab' | 'savers' | 'larger' | 'smaller' | 'words' | 'task' | 'scan' | null;
 function Inner({ d, canEdit, canComment, me, share, menuSlot, besideSlot, toolSlot, session }: Props & { canComment: boolean; session: CollabSession }) {
   const nav = useNavigate();
   const wide = useWide('(min-width: 1181px)'), side = useWide('(min-width: 1101px)'), phone = useWide('(max-width: 700px)');
@@ -255,10 +257,10 @@ function Inner({ d, canEdit, canComment, me, share, menuSlot, besideSlot, toolSl
   const isFile = srcNow === 'file:' + d.id;
   const fileRef = useMemo(() => ({ src: srcNow || 'file:' + d.id, rev: revNow }), [srcNow, revNow, d.id]);
   const edges = useEdges(fileRef, pagesNow, te.edits, ocr, isFile && (hasHeader(setup.header) || open === 'header' || open === 'copies'));
-  const gaps = useGaps({ file: fileRef, pages: pagesNow, cur, active: isFile && open === 'gaps', all: isFile && (open === 'copies' || open === 'ab' || open === 'savers' || open === 'larger' || open === 'arrange' || open === 'task' || showing), edits: te.edits, store, editor, setup });
+  const gaps = useGaps({ file: fileRef, pages: pagesNow, cur, active: isFile && open === 'gaps', all: isFile && (open === 'copies' || open === 'ab' || open === 'savers' || open === 'larger' || open === 'arrange' || open === 'task' || open === 'words' || showing), edits: te.edits, store, editor, setup });
   const scan = useScan(srcNow, revNow, cur, isFile && open === 'scan' && !!scanned?.includes(cur));
-  const copyOf = editor && isFile && (open === 'copies' || open === 'ab' || open === 'savers' || open === 'larger') ? { file: { src: srcNow, rev: revNow }, editor, edits: te.edits, pages: pagesNow, ocr, header: setup.header } : null;
-  const forCopies = copyOf ? JSON.stringify([revNow, te.edits.map((e) => [e.id, e.at]), docSig(editor!)]) : '';
+  const copyOf = editor && isFile && (open === 'copies' || open === 'ab' || open === 'savers' || open === 'larger' || open === 'words') ? { file: { src: srcNow, rev: revNow }, editor, edits: te.edits, pages: pagesNow, ocr, header: setup.header, words: setup.words } : null;
+  const forCopies = copyOf ? JSON.stringify([revNow, te.edits.map((e) => [e.id, e.at]), setup.words, docSig(editor!)]) : '';
   const copies = useCopies(open === 'copies' ? copyOf : null, gaps.titles, gaps.ready, forCopies, edges);
   const abGone = useMemo(() => pagesNow.map((_, i) => i).filter((i) => isTeachersPage(gaps.titles[i] ?? '')), [pagesNow, gaps.titles]);
   const ab = useAb({ of: open === 'ab' ? copyOf : null, ab: setup.ab, put: (v) => put({ ab: v }), titles: gaps.titles, gone: abGone, ready: gaps.ready, sig: forCopies, words: gaps.words });
@@ -344,6 +346,7 @@ function Inner({ d, canEdit, canComment, me, share, menuSlot, besideSlot, toolSl
     catch (e) { console.error(e); void tell(e instanceof Error && /at least one page/.test(e.message) ? e.message : 'We couldn’t change the pages just now. Check your connection and try again. Your PDF is unchanged.'); return false; }
     finally { setPageBusy(''); }
   };
+  const explain = useExplain({ of: open === 'words' ? copyOf : null, words: setup.words, put: (words) => put({ words }), pageOp, empty: (n) => { let none = true; editor?.state.doc.firstChild?.forEach((x) => { if (x.attrs.page === n) none = false; }); return none; }, active: open === 'words' });
   const cleanUp = async (these: number[]) => {
     if (pageBusy || undoing) return;
     const made: Uint8Array[] = [];
@@ -430,7 +433,7 @@ function Inner({ d, canEdit, canComment, me, share, menuSlot, besideSlot, toolSl
         }
       }
       let bytes = await annotatedPdf(await loadPdf(src, '', revNow), editor, { answers: !hasKey || showKey, ocr: words });
-      if (hasHeader(setup.header)) bytes = await (await import('./edit/client')).finishPdf(bytes, null, headerStamps(setup.header, pages, undefined, await edgesOf(fileRef, pages, te.edits)));
+      if (hasHeader(setup.header) || setup.words) bytes = await (await import('./edit/client')).finishPdf(bytes, null, [...headerStamps(setup.header, pages, undefined, await edgesOf(fileRef, pages, te.edits)), ...wordStamps(setup.words, pages)]);
       if (how === 'download') savePdf(bytes, d.title || 'PDF');
       else openForPrint(bytes);
     } catch (e) {
@@ -482,7 +485,7 @@ function Inner({ d, canEdit, canComment, me, share, menuSlot, besideSlot, toolSl
   const toggle = (k: NonNullable<Open>) => () => void openTool(open === k ? null : k);
   const groups: Group[] = [
     ...(canEdit && pageEdit ? [{ k: 'prepare', label: 'Prepare', icon: 'prepare' as const, tools: [...(phone ? [] : [T('edit', 'Edit text', 'draw', () => pick(editingText ? 'select' : 'edit'))]), T('arrange', 'Arrange pages', 'pages', toggle('arrange')), ...(phone ? [] : [T('scan', 'Clean up a scan', 'scan', toggle('scan'))]), T('header', 'Header and footer', 'header', toggle('header'))] }] : []),
-    ...(teacher && isFile ? [{ k: 'teach', label: 'Teach', icon: 'show' as const, tools: [...(canEdit && !phone ? [T('gaps', 'Make gaps', 'gap', toggle('gaps'))] : []), T('task', 'Make a lesson task', 'task', toggle('task')), T('show', 'Show in class', 'show', () => void teach())] }] : []),
+    ...(teacher && isFile ? [{ k: 'teach', label: 'Teach', icon: 'show' as const, tools: [...(canEdit && !phone ? [T('gaps', 'Make gaps', 'gap', toggle('gaps')), T('words', 'Explain words', 'words', toggle('words'))] : []), T('task', 'Make a lesson task', 'task', toggle('task')), T('show', 'Show in class', 'show', () => void teach())] }] : []),
     { k: 'share', label: 'Print and copies', icon: 'print' as const, tools: [...(teacher && isFile ? [T('copies', 'Copies for learners', 'copies', toggle('copies')), ...(canEdit && !phone ? [T('ab', 'Learner A and B', 'ab', toggle('ab'))] : [])] : []), ...(teacher && isFile ? [T('savers', 'Print savers', 'savers', toggle('savers')), T('larger', 'Larger print', 'larger', toggle('larger'))] : []), ...(teacher && isFile && canEdit ? [T('smaller', 'Smaller file', 'smaller', toggle('smaller'))] : []), T('print', exporting === 'print' ? 'Preparing…' : 'Print', 'print', () => void exportPdf('print'), !!exporting || !src), T('download', exporting === 'download' ? 'Preparing…' : 'Download PDF', 'download', () => void exportPdf('download'), !!exporting || !src)] },
   ];
   const pageMenu = (i: number): MenuItem[] => [
@@ -498,7 +501,7 @@ function Inner({ d, canEdit, canComment, me, share, menuSlot, besideSlot, toolSl
   ];
   const C = (id: Parameters<typeof command>[0], run: () => void, disabled = false) => command(id, run, { disabled });
   const clip = (k: 'cut' | 'copy' | 'paste') => () => { if (k === 'paste') { void navigator.clipboard?.readText().then((t) => { if (te.block) document.execCommand('insertText', false, t); else if (inBox) editor.chain().focus().insertContent(t).run(); }).catch(() => tell('Your browser didn’t allow that. Press Ctrl+V instead.')); } else document.execCommand(k); };
-  const fromList = (k: string) => groups.flatMap((g) => g.tools).filter((t) => t.k === k).map((t) => ({ label: t.label, icon: ({ arrange: 'pages', header: 'headerFooter', print: 'print', download: 'download', gaps: 'gap', task: 'task', copies: 'groups', ab: 'groups', savers: 'print', larger: 'print', smaller: 'download', edit: 'pen', show: 'present' } as Record<string, string>)[k], disabled: t.disabled, run: t.run }));
+  const fromList = (k: string) => groups.flatMap((g) => g.tools).filter((t) => t.k === k).map((t) => ({ label: t.label, icon: ({ arrange: 'pages', header: 'headerFooter', print: 'print', download: 'download', gaps: 'gap', words: 'script', task: 'task', copies: 'groups', ab: 'groups', savers: 'print', larger: 'print', smaller: 'download', edit: 'pen', show: 'present' } as Record<string, string>)[k], disabled: t.disabled, run: t.run }));
   const comment = () => pick('comment');
   const menus = [
     { label: 'File', items: [...(share ? [{ label: 'Share…', icon: 'groups', run: share }, 'sep' as const] : []), ...(pageEdit ? [{ label: 'Save some pages as a new PDF…', icon: 'copy', run: () => void openTool('arrange') }] : []), ...fromList('download'), ...fromList('print'), ...fromList('savers'), ...fromList('larger'), ...fromList('smaller')] },
@@ -506,7 +509,7 @@ function Inner({ d, canEdit, canComment, me, share, menuSlot, besideSlot, toolSl
     { label: 'View', items: [{ label: 'Size', icon: 'search', items: zoomItems(zoom).map((z) => ({ label: z.label, checked: z.checked, run: z.onClick })) }, { label: 'One page', checked: !spread, run: () => setSpread(false) }, { label: 'Two pages side by side', checked: spread, run: () => setSpread(true) }, 'sep' as const, { label: 'Pages', icon: 'pages', run: () => { void openTool(null).then(() => { setTab('pages'); setDrawer(true); }); } }, { label: 'Comments', icon: 'comment', run: () => { void openTool(null).then(() => { setTab('comments'); setDrawer(true); }); } }, ...(teacher && hasKey ? [{ label: 'Show the answer key boxes', checked: showKey, run: () => setShowKey((v) => !v) }] : []), 'sep' as const, { ...command('fullscreen', () => {}), run: () => { if (document.fullscreenElement) void document.exitFullscreen(); else void document.documentElement.requestFullscreen?.().catch(() => tell('Your browser didn’t allow full screen.')); } }] },
     ...(canEdit || canComment ? [{ label: 'Insert', items: [...(canEdit ? [{ label: 'Text box', icon: 'textBox', run: () => pick('text') }] : []), ...(canComment ? [{ label: 'Comment', icon: 'comment', run: comment }] : []), ...(canEdit ? addItems(editor, pick, teacher && isFile ? addArt : undefined).map((m) => (m === 'sep' ? m : { label: m.label, icon: m.icon, run: m.onClick })) : []), ...(pageEdit ? ['sep' as const, { label: 'Pages from another PDF, or photos…', icon: 'pages', run: () => void openTool('arrange') }] : [])] }] : []),
     ...(canEdit ? [{ label: 'Format', items: [...(['bold', 'italic', 'underline'] as const).map((k) => C(k, () => { if (te.block) { const l = te.look(); te.dress(k === 'bold' ? { b: !l?.bold } : k === 'italic' ? { i: !l?.italic } : { u: !l?.u }); } else editor.chain().focus().toggleMark(k).run(); }, !inBox && !te.block))] }] : []),
-    ...(groups.some((g) => g.k === 'teach') ? [{ label: 'Teach', items: [...fromList('gaps'), ...fromList('task'), ...fromList('show'), 'sep' as const, ...fromList('copies'), ...fromList('ab')] }] : []),
+    ...(groups.some((g) => g.k === 'teach') ? [{ label: 'Teach', items: [...fromList('gaps'), ...fromList('words'), ...fromList('task'), ...fromList('show'), 'sep' as const, ...fromList('copies'), ...fromList('ab')] }] : []),
     ...(canEdit ? [{ label: 'Tools', items: [...fromList('edit'), ...fromList('arrange'), ...fromList('scan'), ...fromList('header'), ...(toRead.length ? ['sep' as const, { label: 'Read the words on scanned pages', icon: 'script', disabled: !!ocrRun, run: () => void runOcr() }] : [])] }] : []),
   ];
   const toolOn = !placingComment && !['select', 'edit'].includes(st.tool);
@@ -518,6 +521,7 @@ function Inner({ d, canEdit, canComment, me, share, menuSlot, besideSlot, toolSl
     : open === 'copies' ? <CopiesPanel c={copies} title={d.title || 'PDF'} count={pages.length} titles={gaps.titles} me={me.uid} onClose={() => void openTool(null)} />
     : open === 'ab' ? <AbPanel s={ab} cur={cur} title={d.title || 'PDF'} onClose={() => void openTool(null)} />
     : open === 'larger' ? <LargerPanel s={larger} title={d.title || 'PDF'} onClose={() => void openTool(null)} />
+    : open === 'words' ? <ExplainPanel s={explain} words={setup.words} gaps={gaps} cur={cur} many={pages.length > 1} onClose={() => void openTool(null)} />
     : open === 'smaller' ? <SmallerPanel id={d.id} rev={revNow} scanned={!!scanned?.length} note={setup.smaller} put={put} busy={!!pageBusy || undoing} onClose={() => void openTool(null)}
       apply={(bytes, note, done) => pageOp({ kind: 'smaller', bytes, note }, note ? 'Making the file smaller…' : 'Bringing the original back…', done)}
       saveOriginal={async (bytes) => { try { nav(`/doc/${await newPdf(me, `${d.title || 'PDF'} (original)`, bytes)}`); } catch (e) { console.error(e); void tell('We couldn’t make the new PDF just now. Try again. This PDF is unchanged.'); } }} />
@@ -544,6 +548,8 @@ function Inner({ d, canEdit, canComment, me, share, menuSlot, besideSlot, toolSl
               {missing && !pages.length && <div className="dp-msg" role="alert">We couldn’t find the pages of this PDF. Its upload may not have finished. Upload the PDF again in the PDF app.</div>}
               <EditorContent editor={editor} />
               {pages.length > 0 && <HeaderLayer header={setup.header} pages={pages} edges={edges} />}
+              {pages.length > 0 && <WordsLayer words={setup.words} pages={pages} />}
+              {pages.length > 0 && open === 'words' && <PickLayer s={explain} gaps={gaps} pages={pages} />}
               {pages.length > 0 && <RegionPicker pages={pages} active={open === 'task'} exercises={toShow} onExercise={(e) => { setRegionEx(e); setRegion({ page: e.page, ...e.view }); }} onPick={(r) => { setRegionEx(undefined); setRegion(r); }} />}
               {pages.length > 0 && open === 'ab' && !ab.see && <AbLayer s={ab} pages={pages} exercises={toShow} />}
               {pages.length > 0 && open === 'scan' && <ScanLayer scan={scan} pages={pages} />}

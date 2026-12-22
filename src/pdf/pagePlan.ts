@@ -1,4 +1,5 @@
 import type { PageSize } from './pdfData';
+import type { Words } from './screen/explain';
 
 // What a change to a PDF's pages does, as an order of old and new pages. Only numbers here: the file is
 // made in pageTools.ts, and everything on the pages (notes, words, comments) follows the same plan.
@@ -8,8 +9,8 @@ export type PageOp =
   | { kind: 'rotate'; pages: number[]; dir: 1 | -1 }
   | { kind: 'move'; pages: number[]; to: number } // to: before this page, counted before the move
   | { kind: 'copy'; pages: number[] }
-  | { kind: 'delete'; pages: number[] }
-  | { kind: 'blank'; after: number; paper?: Paper }
+  | { kind: 'delete'; pages: number[]; words?: Words | null } // words: what Explain words has after it
+  | { kind: 'blank'; after: number; paper?: Paper; words?: Words }
   | { kind: 'insert'; after: number; bytes: Uint8Array; pages: number[] }
   | { kind: 'replace'; pages: number[]; bytes: Uint8Array } // these pages, made again: a cleaned scan
   | { kind: 'smaller'; bytes: Uint8Array; note: { was: number; from: number; to: number } | null }; // the same pages with lighter pictures, or the original back (null)

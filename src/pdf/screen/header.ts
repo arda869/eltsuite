@@ -12,7 +12,7 @@ export const hasHeader = (h: Header | undefined) => !!h && (!!h.name || !!h.cls?
 const SOFT = '#66615b', INK = '#262420', LINE = '#a9a49d', RED = '#a6463a';
 
 let ctx: CanvasRenderingContext2D | null | undefined;
-function wide(t: string, size: number) {
+export function wide(t: string, size: number) {
   ctx ??= typeof document === 'undefined' ? null : document.createElement('canvas').getContext('2d');
   if (!ctx) return t.length * size * 0.52;
   ctx.font = `100px Karla`;

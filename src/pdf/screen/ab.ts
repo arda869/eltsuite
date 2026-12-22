@@ -49,7 +49,9 @@ function round(g: CanvasRenderingContext2D, x: number, y: number, w: number, h: 
 export async function abCopy(of: CopyOf, who: Who, ab: Ab | undefined, titles: Record<number, string>, pages: number[]): Promise<Uint8Array> {
   const { keep, hide } = shareOf(who, ab, titles, pages);
   if (!keep.length) throw new Error(`${learnerName(who)} has no pages.`);
-  let bytes = await learnersCopy(of, keep);
+  // The meaning of a word that only the other learner sees would give it away.
+  const w = of.words, words = w && { ...w, list: w.list.filter((x) => keep.includes(x.page) && !(hide[x.page] ?? []).some((p) => (x.x ?? -1) >= p.x - 0.005 && (x.x ?? -1) < p.x + p.w && (x.y ?? -1) >= p.y - 0.005 && (x.y ?? -1) < p.y + p.h)) };
+  let bytes = await learnersCopy({ ...of, words }, keep);
   const sizes = keep.map((n) => of.pages[n]), cut = keep.flatMap((n, i) => (hide[n] ? [i] : []));
   if (cut.length) {
     const { PDFDocument, StandardFonts } = await import('pdf-lib/dist/pdf-lib.esm.js'), pdf = await openPdf(bytes.slice()), from = await PDFDocument.load(bytes), out = await PDFDocument.create(), whole = keep.map((_, i) => i).filter((i) => !cut.includes(i)), took = await out.copyPages(from, whole);

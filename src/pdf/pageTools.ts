@@ -10,6 +10,7 @@ import { forgetPdf, loadOriginalPdf, loadPdf, openPdf, pageSizes, saveFilePdf, t
 import { copyEdits, moveEdits, takeEditsAlong } from './edit/records';
 import { follow, moveUnits, plan, stepOf, turnNote, type PageOp, type Paper, type Step, type Trail, type Unit } from './pagePlan';
 import { moveAb, type Ab } from './screen/abPlan';
+import { moveWords, type Words } from './screen/explain';
 import { bringBack, keepVersion, newRev, tidyVersions } from './versions';
 
 // Changing a PDF's pages: turn, move, copy, add, delete; and pages of other files, or a new PDF.
@@ -104,6 +105,8 @@ export async function changePages(editor: Editor, fileId: string, op: PageOp) {
     const setup = shared.getMap<{ pages?: number[] | null }>('pdfSetup'), head = setup.get('header');
     if (head?.pages) setup.set('header', { ...head, pages: head.pages.map((p) => step.map[p]).filter((p): p is number => typeof p === 'number') });
     const ab = shared.getMap<Ab>('pdfSetup').get('ab'), extra = slots.flatMap((s, to) => ('old' in s && s.copy ? [{ from: s.old, to }] : []));
+    const said = shared.getMap<Words>('pdfSetup'), w = said.get('words'), then = (op.kind === 'blank' || op.kind === 'delete') && op.words !== undefined ? op.words : w && moveWords(w, step, extra);
+    if (then) said.set('words', then); else if (w) said.delete('words');
     if (op.kind === 'smaller') { const m = shared.getMap<SmallerNote>('pdfSetup'); if (op.note) m.set('smaller', { ...op.note, rev: next }); else m.delete('smaller'); }
     if (ab) shared.getMap<Ab>('pdfSetup').set('ab', moveAb(ab, step, extra));
     const twins = copyEdits(shared, extra, rev, next);

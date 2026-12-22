@@ -8,9 +8,10 @@ import { listWords, type PdfRef } from '../edit/client';
 import type { PageWords, PdfEdit } from '../edit/types';
 import type { Header } from './header';
 import type { Ab } from './abPlan';
+import type { Words } from './explain';
 
 // What the teacher tools remember with the PDF, shared live and part of Undo.
-export type Setup = { header?: Header; sameLength?: boolean; ab?: Ab;
+export type Setup = { header?: Header; sameLength?: boolean; ab?: Ab; words?: Words;
   // Made smaller: `was` is the version with the pictures as they were, `rev` the one made from it.
   smaller?: { was: number; rev: number; from: number; to: number } };
 export const setupMap = (d: Y.Doc) => d.getMap<Setup[keyof Setup]>('pdfSetup');

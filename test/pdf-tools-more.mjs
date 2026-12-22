@@ -210,3 +210,42 @@ export async function smallerFile(s, base, axe, found) {
   assert.equal(await textOf(await grab(p)), words);
   return known(s);
 }
+
+export async function explainWords(s, base, axe, found) {
+  const { p } = s, { PDFDocument } = await import('pdf-lib');
+  await size(p);
+  await openDoc(p, base, await seedPdf(p, 'worksheet', 'Daily routines'));
+  await tool(p, 'Explain words').click();
+  const word = (w) => p.getByRole('button', { name: `Explain: ${w}`, exact: true }).first(), put = p.locator('.pds-panel .btn.primary');
+  await word('station').click({ timeout: 60000 }); await p.getByLabel('Meaning of station').fill('the place where trains stop');
+  await word('expensive').click(); await p.getByLabel('Meaning of expensive').fill('it costs a lot of money');
+  await word('breakfast').click(); // no meaning yet, so not on the page
+  await p.getByText('One word has no meaning yet, so it stays off the page.').waitFor();
+  if (axe) await axe(p, 'PDF: Explain words', found);
+  assert.equal(await p.locator('[data-words]').count(), 0, 'nothing goes on the page by itself');
+  await put.click(); await p.locator('[data-words="0"]').waitFor({ timeout: 60000 });
+  await shot(p, 'explain');
+  assert.equal(await p.getByLabel('Meaning of breakfast').count(), 1, 'the word still being written stays in the list');
+  // In the download, clear of everything the page had.
+  const own = await textOf(await fixture('worksheet')), made = await grab(p), words = await textOf(made);
+  assert.match(words, /the place where trains stop/); assert.match(words, /it costs a lot of money/); assert.ok(!/breakfast/.test(words.slice(own.length)), 'not the unfinished one');
+  const clash = await p.evaluate(async (b64) => {
+    const { openPdf } = await import('/src/pdf/pdfData.ts'), pdf = await openPdf(Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))), items = (await (await pdf.getPage(1)).getTextContent()).items.filter((i) => i.str.trim()), at = items.findIndex((i) => /^station$/.test(i.str.trim()) && i.transform[5] < 300), top = Math.max(...items.slice(at).map((i) => i.transform[5])) + 9;
+    return { at, over: items.slice(0, at).filter((i) => i.transform[5] < top && i.transform[5] > 40).map((i) => i.str) };
+  }, Buffer.from(made).toString('base64'));
+  assert.ok(clash.at > 0); assert.deepEqual(clash.over, [], 'under the page’s own words');
+  // Undo and Redo, then a page of their own; one Undo takes page and words back.
+  const undo = p.getByRole('button', { name: /^Undo \(/ });
+  await undo.click(); await p.locator('[data-words]').waitFor({ state: 'detached' }); await p.getByRole('button', { name: /^Redo/ }).first().click(); await p.locator('[data-words="0"]').waitFor();
+  await p.getByRole('radio', { name: 'A page at the end' }).click(); await put.click(); await p.locator('[data-words="1"]').waitFor({ timeout: 60000 }); assert.equal(await p.locator('[data-words="0"]').count(), 0);
+  await p.waitForFunction(() => document.querySelectorAll('.pdf-page').length === 2);
+  await shot(p, 'explain-end');
+  const two = await grab(p); assert.equal((await PDFDocument.load(two)).getPageCount(), 2); assert.match(await textOf(two, 2), /Words.*station.*the place where trains stop/s);
+  await undo.click(); await p.locator('[data-words="0"]').waitFor({ timeout: 60000 }); await p.waitForFunction(() => document.querySelectorAll('.pdf-page').length === 1);
+  // Too much for the foot: we say so and offer a page.
+  await p.getByLabel('Meaning of breakfast').fill('x'); for (let i = 0; i < 40; i++) { await p.getByRole('button', { name: 'Add a word' }).click(); const li = p.locator('.wds-list li').last(); await li.getByLabel('Word', { exact: true }).fill(`extra ${i}`); await li.locator('input').nth(1).fill('a meaning that takes up a little room of its own'); }
+  await p.getByRole('radio', { name: 'Foot of the page' }).click(); await put.click();
+  await p.getByText('There’s no room for the words at the foot of page 1.').waitFor({ timeout: 60000 }); await p.getByRole('button', { name: 'Cancel' }).click();
+  assert.equal(await p.locator('.wds-list li').count(), 43, 'the list is still here');
+  return known(s);
+}

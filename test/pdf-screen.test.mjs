@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { bundle } from './pdf-edit-lib.mjs';
 const P = await bundle('src/pdf/pagePlan.ts'), X = await bundle('src/pdf/screen/exercises.ts'), H = await bundle('src/pdf/screen/header.ts'), Ab = await bundle('src/pdf/screen/abPlan.ts'), Im = await bundle('src/pdf/screen/impose.ts'), L = await bundle('src/pdf/screen/largerPlan.ts');
+const E = await bundle('src/pdf/screen/explain.ts');
 const order = (n, op) => P.plan(n, op).map((s) => ('old' in s ? s.old + 1 + (s.copy ? 'c' : '') : 'blank' in s ? '-' : `f${s.from + 1}`)).join(' ');
 
 test('pages: delete, move, copy, blank and pages from another file', () => {
@@ -67,6 +68,29 @@ test('larger print: a heading goes with what is under it', () => {
   const boxes = [...column(43, 508, 60, 11), [43, 270, 300, 12], ...Array.from({ length: 9 }, (_, i) => [43, 318 + i * 22, 508, 1])], s = L.largerPlan([L.partsOf(maskOf(boxes))], 1.5).pages[0];
   const at = (y) => s.sets.find((q) => q.from.y <= y && q.from.y + q.from.h > y).page;
   assert.equal(at(272), at(318), 'the heading and its first line'); assert.ok(shown(boxes, s));
+});
+test('explain words: they go in the white at the foot, above the page’s own number, or there is no room', () => {
+  const s = { w: 595, h: 842 }, list = [['volunteer', 'a person who works for no money'], ['tool', 'a thing you use to do a job, for example a hammer or a brush'], ['wire', 'a thin piece of metal']].map(([word, meaning], i) => ({ id: String(i), page: 0, word, meaning, x: 0.1, y: 0.1 * i }));
+  const m = maskOf([...column(60, 475, 60, 30), [290, 800, 12, 8]]), room = E.footRoom(m, s), p = E.placeAt(list, room, s), last = 590;
+  assert.ok(room.y > last && room.y + room.h <= 800, JSON.stringify(room));
+  const st = E.wordStamps({ list, end: null, foot: { 0: p } }, [s]), text = st.filter((x) => x.t).map((x) => x.t).join(' ');
+  for (const w of list) for (const t of `${w.word} ${w.meaning}`.split(' ')) assert.ok(text.includes(t), t);
+  for (const x of st) assert.ok(x.y > last && x.y < 800 && x.x >= 40 && x.x < 555, JSON.stringify(x));
+  assert.equal(E.placeAt(list, E.footRoom(maskOf(column(60, 475, 40, 43)), s), s), null, 'a full page');
+  assert.equal(E.footRoom(maskOf([[20, 20, 555, 2], [20, 820, 555, 2], [20, 20, 2, 800], [573, 20, 2, 800]]), s), null, 'a page in a frame');
+});
+test('explain words: they follow their page, and a page of their own fills its rows', () => {
+  const list = [0, 1, 1].map((page, i) => ({ id: 'w' + i, page, word: 'w' + i, meaning: 'm' + i })), foot = { 0: { x: 1 }, 1: { x: 2 } }, w = { list, end: null, foot };
+  const go = (op, words = w, n = 3) => E.moveWords(words, P.stepOf(n, op, 1), P.plan(n, op).flatMap((s, to) => (s.copy ? [{ from: s.old, to }] : [])));
+  let r = go({ kind: 'delete', pages: [0] }); assert.deepEqual(r.list.map((x) => x.page), [0, 0]); assert.deepEqual(r.foot, { 0: { x: 2 } });
+  r = go({ kind: 'copy', pages: [1] }); assert.equal(r.list.length, 5); assert.equal(new Set(r.list.map((x) => x.id)).size, 5); assert.deepEqual(r.foot[2], { x: 2 });
+  r = go({ kind: 'rotate', pages: [1], dir: 1 }); assert.deepEqual(E.notPlaced(r), [1], 'a turned page asks for its place again');
+  assert.equal(go({ kind: 'delete', pages: [2] }, { list, end: 2, foot: {} }), undefined, 'they go with their page');
+  assert.equal(go({ kind: 'move', pages: [2], to: 0 }, { list, end: 2, foot: {} }).end, 0);
+  const s = { w: 595, h: 842 }, many = (n) => Array.from({ length: n }, (_, i) => ({ id: String(i), page: 0, word: 'word ' + i, meaning: 'a meaning of some length '.repeat(3) }));
+  assert.ok(E.fitsOnPage(many(20), s)); assert.ok(!E.fitsOnPage(many(80), s));
+  const st = E.wordStamps({ list: many(20), end: 1, foot: {} }, [s, s]); assert.ok(st.every((x) => x.page === 1 && x.y < 810)); assert.equal(st.filter((x) => /^word \d+$/.test(x.t ?? '')).length, 20);
+  assert.equal(E.wordStamps({ list: many(2), end: 1, foot: {} }, [s, s], [1])[0].page, 0, 'its place in a copy');
 });
 test('larger print: a page that is one big box says it can’t be larger, and a page number at the foot is left out', () => {
   assert.ok(L.largerPlan([L.partsOf(maskOf([[30, 30, 535, 780]]))], 1.5).pages[0].least < L.WELL);

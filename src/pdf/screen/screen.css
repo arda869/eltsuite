@@ -216,6 +216,11 @@
 .sv-sheet i { position: absolute; border: 0 dashed #a9a49d; } .sv-sheet i.v { inset: 0 auto 0 50%; border-left-width: 1px; } .sv-sheet i.h { inset: 50% 0 auto 0; border-top-width: 1px; }
 .sv-list b { font: 500 13px var(--sans); color: var(--soft); text-align: center; }
 .sv-n { margin: 0; font-size: 14px; }
+/* Explain words: the ones chosen on the page, and their list. */
+.gap-w.on { background: color-mix(in srgb, #a6463a 14%, transparent); box-shadow: 0 1.5px 0 #a6463a; }
+.wds-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; } .wds-list:empty { display: none; }
+.wds-list li { display: grid; gap: 4px; } .wds-page { color: var(--soft); font-size: 12.5px; padding-top: 4px; }
+.wds-list input { flex: 1; min-width: 0; width: 100%; height: 36px; box-sizing: border-box; padding: 0 10px; border: 1px solid var(--hair-strong); border-radius: 10px; background: var(--paper); color: var(--ink); font: 14px var(--sans); } .wds-list .pds-row input { font-weight: 600; }
 /* Smaller file: now and after. */
 .sf-sizes { display: grid; gap: 8px; padding: 16px; border-radius: 12px; background: var(--accent-soft, rgba(166, 70, 58, .08)); } .sf-sizes p { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin: 0; }
 .sf-sizes b { font: 500 17px var(--serif); } .sf-sizes .sf-to { font-size: 26px; line-height: 32px; }
@@ -300,7 +305,7 @@
 @media (hover: none) { .pdff-th-more { opacity: 1; } }
 @media (pointer: coarse) {
   .pds-quick { height: 52px; border-radius: 26px; }
-  .qb-i, .qb-t, .qb-add, .qb-z, .pds .btn, .pds-seg button, .pds-tool, .pds-ib, .pds-f input, .arr-bar .btn, .pdff-th-more { min-width: 44px; min-height: 44px; }
+  .qb-i, .qb-t, .qb-add, .qb-z, .pds .btn, .pds-seg button, .pds-tool, .pds-ib, .pds-f input, .wds-list input, .arr-bar .btn, .pdff-th-more { min-width: 44px; min-height: 44px; }
   .pds-switch, .pds-key button { min-height: 44px; }
 }
 @media (max-width: 700px) {
@@ -343,3 +348,4 @@ body:has(.undo-toast) .pds-foot { bottom: 72px; }
 /* The page stays white in the dark, and so does what lies on it. */
 html:root[data-theme='dark'] .gap-layer .pds-gap-chip.pds-gap-chip { background: #f5e9e7; color: #a6463a; }
 html:root[data-theme='dark'] :is(.gap-layer .gap-w, .rtt-ex):not(:hover, :focus-visible) { background: transparent; }
+.pds .btn.primary:disabled:hover { background: var(--surface); }
