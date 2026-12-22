@@ -101,7 +101,7 @@ jobs:
       - name: Video editor and storyboard checks
         run: node --test test/video-model.test.mjs test/video-provider.test.mjs test/video-inline.test.mjs
       - name: Recording edits, the zoom, the effects search and the mix
-        run: node --test test/recording-everyday.test.mjs
+        run: node --test test/recording-everyday.test.mjs test/recording-listening.test.mjs
       - name: Lesson mode rules
         run: node --test test/lesson-modes.test.mjs
       - name: White text on every app's deep shade reaches 4.5:1

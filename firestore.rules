@@ -720,10 +720,12 @@ service cloud.firestore {
         // Audio/video metadata and chunks are readable for learners and printed QR codes.
         // Scripts are stored separately and released according to the saved task's setting.
         allow read: if resource.data.get('public', false) == true || viewsClass(classId) || memberOf(classId);
+        // Pause points (pauses): where the learner's player stops, fifty at most.
+        function pausesFit() { return !('pauses' in request.resource.data) || (request.resource.data.pauses is list && request.resource.data.pauses.size() <= 50); }
         allow create: if teachesClass(classId) && hasRoom(classData(classId).teacherId) && request.resource.data.size < 700000
-          && !('script' in request.resource.data);
+          && !('script' in request.resource.data) && pausesFit();
         allow update: if teachesClass(classId) && request.resource.data.get('size', 0) < 700000
-          && !('script' in request.resource.data);
+          && !('script' in request.resource.data) && pausesFit();
         allow delete: if teachesClass(classId);
       }
 
