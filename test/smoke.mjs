@@ -145,7 +145,6 @@ async function slash(p, words) {
   await p.keyboard.press('Enter');
   await p.waitForTimeout(800);
 }
-// New charts and maps live in lessons. Open persisted figures to exercise legacy Designer files.
 // Tasks for the task pane journeys: a gap task, plain text, a board game, bingo, a task in versions A and B,
 // and the class in pairs and in threes.
 async function seedPaneTasks(p, demo) {
@@ -169,33 +168,32 @@ async function seedPaneTasks(p, demo) {
     localStorage.setItem('mockfs', JSON.stringify(fs));
   }, demo);
 }
-async function seedLegacyFigures(design, blank = false) {
-  await design.getByRole('button', { name: 'Layers', exact: true }).waitFor();
-  await design.evaluate(async blank => {
-    const { doc, setDoc, getDocs, collection } = await import('/test/mock/firestore.ts');
-    const { blankMap, CHART_PRESETS, MAP_PRESETS, MAP_COMPARISONS, CHART_COMBINATIONS } = await import('/src/design/figureTemplates.ts');
-    const root = 'sharedDocs/' + location.pathname.split('/').at(-1);
-    const pages = await getDocs(collection({}, root + '/dpages'));
-    const first = pages.docs[0].id;
-    async function figures(page, parts) {
-      for (const [index, figure] of parts.entries()) {
-        await setDoc(doc({}, root + '/dels/' + page + '-' + index), {
-          page, t: 'figure', name: figure.kind === 'chart' ? 'Chart' : 'Map', figure, z: index + 1,
-          x: 50, y: 45 + (page === first ? 0 : index * 360), w: 500, h: 340,
-        });
-      }
-    }
-    if (blank) return figures(first, [blankMap()]);
-    await figures(first, [CHART_PRESETS.find(p => p.id === 'grouped-bars').figure, MAP_PRESETS.find(p => p.id === 'recreation').figure]);
-    const pair = MAP_COMPARISONS.find(p => p.id.startsWith('airport'));
-    const charts = CHART_COMBINATIONS.find(p => p.name.startsWith('Budget'));
-    for (const [page, order, parts] of [['charts', 2, [charts.top, charts.bottom]], ['maps', 3, [pair.now, pair.after]]]) {
-      await setDoc(doc({}, root + '/dpages/' + page), { order, w: 1123, h: 1587, bg: '#ffffff' });
-      await figures(page, parts);
-    }
-  }, blank);
-  await design.getByRole('button', { name: 'Layers', exact: true }).click();
+// A task of a chart and a map (or a blank map), opened in the lesson editor.
+async function seedFigureTask(s, blank = false) {
+  const { classId, itemId } = s.demo;
+  await s.p.evaluate(async ({ classId, itemId, blank }) => {
+    const { blankMap, CHART_PRESETS, MAP_PRESETS } = await import('/src/figures/figureTemplates.ts');
+    const fs = JSON.parse(localStorage.getItem('mockfs')), root = `classes/${classId}/items/${itemId}/tasks/`;
+    for (const k of Object.keys(fs)) if (k.startsWith(root)) delete fs[k];
+    const figure = (type, id, figure) => ({ type, attrs: { id, figure, caption: '' } });
+    const content = blank ? [figure('map', 'm1', blankMap())] : [figure('chart', 'c1', CHART_PRESETS.find((p) => p.id === 'grouped-bars').figure), figure('map', 'm1', MAP_PRESETS.find((p) => p.id === 'recreation').figure)];
+    fs[root + 'figures'] = { kind: 'task', title: 'Describe the figures', instructions: '', order: 0, hidden: false, locked: false, content: { type: 'doc', content: [...content, { type: 'paragraph' }] } };
+    localStorage.setItem('mockfs', JSON.stringify(fs));
+  }, { classId, itemId, blank });
 }
+async function openFigure(s, kind) {
+  const p = s.p, node = p.getByRole('button', { name: `Edit this ${kind}` });
+  if (!await node.count()) {
+    await p.locator('.task-pick').first().waitFor();
+    await p.locator('.lesson-task-surface__preview').click();
+  }
+  const dialog = p.getByRole('dialog', { name: 'Edit ' + kind });
+  await node.first().click();
+  await dialog.waitFor({ timeout: 3000 }).catch(() => p.locator('.el-bar').getByRole('button', { name: `Edit the ${kind}`, exact: true }).click());
+  await dialog.waitFor();
+  return dialog;
+}
+const savedFigures = (s) => s.p.evaluate(({ classId, itemId }) => (JSON.parse(localStorage.getItem('mockfs'))[`classes/${classId}/items/${itemId}/tasks/figures`].content.content).filter((n) => n.attrs?.figure).map((n) => n.attrs.figure), s.demo);
 
 async function openRecordingComposer(page, name) {
   await page.getByRole('button', { name: 'Make with AI', exact: true }).click();
@@ -3065,14 +3063,11 @@ const J = {
     await phone.close();
     return s;
   },
-  'Designer charts and maps: edit, import visual, reopen and export': async b => {
-    const s = await session(b, { owner: true });
-    await s.p.goto(BASE + '/design');
-    await s.p.getByRole('button', { name: /New design/ }).click(); const design = await toItsOwnTab(s, /\/doc\//);
-    await seedLegacyFigures(design);
-    await design.locator('.dz-lname').filter({hasText: 'Chart'}).click();
-    await design.getByRole('button', { name: 'Edit chart data and style' }).click();
-    const chart = design.getByRole('dialog', { name: 'Edit chart' });
+  'Charts and maps in a lesson: edit, save, reopen, print and as a learner': async b => {
+    const s = await session(b, { owner: true }), design = s.p;
+    await seedFigureTask(s);
+    await design.goto(`${BASE}/class/${s.demo.classId}/lesson/${s.demo.itemId}`);
+    const chart = await openFigure(s, 'chart');
     await chart.getByRole('textbox', { name: 'Category 1' }).fill('Hong Kong');
     await chooseSelect(design, chart.getByRole('button', { name: 'Type', exact: true }), 'pie');
     await chart.getByLabel('Hong Kong slice colour').fill('#506a8f');
@@ -3084,31 +3079,26 @@ const J = {
     await decimal.press('Tab');
     const type = chart.getByRole('button', { name: 'Type', exact: true });
     await type.click();
-    await axe(design, 'Designer chart dropdown open', A11Y_FOUND);
+    await axe(design, 'Chart dropdown open', A11Y_FOUND);
     if (process.env.DROPDOWN_SCREENSHOT_DIR) {
       mkdirSync(process.env.DROPDOWN_SCREENSHOT_DIR, { recursive: true });
-      await design.screenshot({ path: `${process.env.DROPDOWN_SCREENSHOT_DIR}/designer-desktop-light.png` });
+      await design.screenshot({ path: `${process.env.DROPDOWN_SCREENSHOT_DIR}/chart-desktop-light.png` });
       await type.press('Escape');
       await design.setViewportSize({ width: 390, height: 844 });
       await design.evaluate(() => { document.documentElement.dataset.theme = 'dark'; });
       await type.click();
-      await design.screenshot({ path: `${process.env.DROPDOWN_SCREENSHOT_DIR}/designer-phone-dark.png` });
+      await design.screenshot({ path: `${process.env.DROPDOWN_SCREENSHOT_DIR}/chart-phone-dark.png` });
       await type.press('Escape');
       await design.setViewportSize({ width: 1300, height: 900 });
       await design.evaluate(() => { document.documentElement.dataset.theme = 'light'; });
     }
     else await type.press('Escape');
-    await axe(design, 'Designer chart editor', A11Y_FOUND);
+    await axe(design, 'Chart editor', A11Y_FOUND);
     await chart.getByRole('button', { name: 'Done' }).click();
-    await design.locator('.dz-lname').filter({hasText: 'Map'}).click();
-    await design.getByRole('button', { name: 'Edit map and symbols' }).click();
-    const map = design.getByRole('dialog', { name: 'Edit map' });
+    const map = await openFigure(s, 'map');
     // The map editor's tools are a rail down the left; each opens its section beside it (board 08, row 36).
     await map.getByRole('tab', { name: 'Layout', exact: true }).click();
-    await map.locator('input[type=file]').setInputFiles({ name: 'reference.png', mimeType: 'image/png', buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFgAI/ScLbtAAAAABJRU5ErkJggg==', 'base64') });
-    await map.getByRole('button', { name: 'Remove image' }).waitFor();
-    await chooseSelect(design, map.getByRole('button', { name: 'Fit', exact: true }), 'cover');
-    await axe(design, 'Designer map editor', A11Y_FOUND);
+    await axe(design, 'Map editor', A11Y_FOUND);
     await map.getByRole('tab', { name: 'Symbols', exact: true }).click();
     await map.getByRole('searchbox', { name: 'Search map symbols' }).fill('café');
     await map.getByRole('button', { name: 'Café, drag onto map or click to select' }).click();
@@ -3119,143 +3109,39 @@ const J = {
     if (await symbolPicker.getByRole('button', { name: 'Plain' }).getAttribute('aria-pressed') !== 'true') throw Error('New map symbol should use plain artwork');
     await symbolPicker.getByLabel('Selected symbol colour').fill('#286c7d');
     await map.getByRole('button', { name: 'Save map' }).click();
-    await design.locator('.dz-saved:not(.bad)').waitFor();
-    const id = new URL(design.url()).pathname.split('/').at(-1);
-    const saved = await design.evaluate(fileId => Object.entries(JSON.parse(localStorage.getItem('mockfs'))).filter(([path]) => path.startsWith(`sharedDocs/${fileId}/dels/`)).map(([, value]) => value), id);
-    if (!saved.some(v => v.figure?.kind === 'chart' && v.figure.categories[0] === 'Hong Kong')) throw Error('Edited chart data did not save');
-    if (!saved.some(v => v.figure?.kind === 'chart' && v.figure.series[0]?.values[0] === 0.81)) throw Error('Typed chart decimal did not save');
-    if (!saved.some(v => v.figure?.kind === 'chart' && v.figure.palette?.[0] === '#506a8f')) throw Error('Edited pie slice colour did not save');
-    if (!saved.some(v => v.figure?.kind === 'map' && v.figure.backgroundImage)) throw Error('Imported map visual did not save');
-    if (!saved.some(v => v.figure?.kind === 'map' && v.figure.backgroundFit === 'cover')) throw Error('Map image fit choice did not save');
-    if (!saved.some(v => v.figure?.kind === 'map' && v.figure.items.some(item => item.icon === 'café' && item.iconStyle === 'plain' && item.iconColor === '#286c7d'))) throw Error('Map symbol drawer did not save the chosen plain colour');
+    await design.waitForFunction(({ classId, itemId }) => {
+      const figures = (JSON.parse(localStorage.getItem('mockfs'))[`classes/${classId}/items/${itemId}/tasks/figures`].content.content).map((n) => n.attrs?.figure).filter(Boolean);
+      return figures.some((f) => f.kind === 'map' && f.items.some((item) => item.icon === 'café'));
+    }, s.demo);
+    const saved = await savedFigures(s);
+    if (!saved.some(f => f.kind === 'chart' && f.categories[0] === 'Hong Kong')) throw Error('Edited chart data did not save');
+    if (!saved.some(f => f.kind === 'chart' && f.series[0]?.values[0] === 0.81)) throw Error('Typed chart decimal did not save');
+    if (!saved.some(f => f.kind === 'chart' && f.palette?.[0] === '#506a8f')) throw Error('Edited pie slice colour did not save');
+    if (!saved.some(f => f.kind === 'map' && f.items.some(item => item.icon === 'café' && item.iconStyle === 'plain' && item.iconColor === '#286c7d'))) throw Error('Map symbol drawer did not save the chosen plain colour');
     await design.reload();
-    await design.getByRole('button', { name: 'Download' }).click();
-    const [pdf] = await Promise.all([design.waitForEvent('download'), design.getByRole('menuitem', { name: /PDF/ }).click()]);
-    if (!pdf.suggestedFilename().endsWith('.pdf')) throw Error('Design did not export as PDF');
-    const title = await design.evaluate(fileId => JSON.parse(localStorage.getItem('mockfs'))[`sharedDocs/${fileId}`].title, id);
-    await design.getByRole('button', { name: 'Page 2' }).click();
-    const chartPair = await design.evaluate(fileId => Object.entries(JSON.parse(localStorage.getItem('mockfs'))).filter(([path, value]) => path.startsWith(`sharedDocs/${fileId}/dels/`) && value.figure?.kind === 'chart').map(([, value]) => value.page), id);
-    if (!chartPair.some(page => chartPair.filter(other => other === page).length >= 2)) throw Error('Related charts were not placed together on one page');
-    await design.getByRole('button', { name: 'Page 3' }).click();
-    const mapPair = await design.evaluate(fileId => Object.entries(JSON.parse(localStorage.getItem('mockfs'))).filter(([path, value]) => path.startsWith(`sharedDocs/${fileId}/dels/`) && value.figure?.kind === 'map').map(([, value]) => value.page), id);
-    if (!mapPair.some(page => mapPair.filter(other => other === page).length >= 2)) throw Error('Related maps were not placed together on one page');
-    await s.p.goto(`${BASE}/class/${s.demo.classId}/lesson/${s.demo.itemId}`);
-    await s.p.locator('.task-insert').last().waitFor();
-    await blankTask(s.p);
-    await s.p.locator('.lesson-tools-row .tb-add').first().click();
-    const gallery = s.p.getByRole('dialog', { name: 'Add to the task' });
-    await gallery.getByRole('searchbox', { name: 'Search what you can add' }).fill('picture');
-    await gallery.getByRole('option', { name: 'Add picture', exact: true }).first().click();
-    const pictures = s.p.getByRole('dialog', { name: 'Add pictures' });
-    await pictures.getByRole('tab', { name: 'Design' }).click();
-    await pictures.getByRole('radio', { name: 'Large' }).click();
-    await pictures.getByLabel('Search Design').fill(title);
-    await pictures.locator('.inline-image-list button').filter({ hasText: title }).first().click();
-    await pictures.getByRole('button', { name: /Insert page 1/i }).waitFor();
-    const pagePicker = pictures.getByRole('group', { name: 'Insert Design page as' });
-    const fitArtwork = pagePicker.getByRole('button', { name: 'Fit artwork' });
-    const wholePage = pagePicker.getByRole('button', { name: 'Whole page' });
-    if (await fitArtwork.getAttribute('aria-pressed') !== 'true') throw Error('Designer page picker did not default to fitting the artwork');
-    await fitArtwork.focus();
-    await fitArtwork.press('Tab');
-    if (!await wholePage.evaluate(el => el === document.activeElement)) throw Error('The whole-page choice is not reachable by keyboard');
-    await wholePage.click();
-    if (await wholePage.getAttribute('aria-pressed') !== 'true') throw Error('The whole-page choice was not selected');
-    await fitArtwork.click();
-    await s.p.evaluate(() => { document.documentElement.dataset.theme = 'dark'; });
-    const cardColours = await pictures.locator('.inline-image-page').first().evaluate(el => {
-      const style = getComputedStyle(el);
-      return { background: style.backgroundColor, text: style.color };
-    });
-    if (cardColours.background === 'rgb(255, 255, 255)' || cardColours.text === cardColours.background) throw Error(`Designer page picker has unreadable dark-mode colours: ${JSON.stringify(cardColours)}`);
-    await pictures.locator('.inline-image-page img').first().waitFor({ timeout: 10000 });
-    if (process.env.DESIGNER_PICKER_SCREENSHOT_DIR) {
-      mkdirSync(process.env.DESIGNER_PICKER_SCREENSHOT_DIR, { recursive: true });
-      await s.p.screenshot({ path: `${process.env.DESIGNER_PICKER_SCREENSHOT_DIR}/designer-page-picker-desktop-dark.png` });
-    }
-    await axe(s.p, 'Designer page picker in dark mode', A11Y_FOUND);
-    await pictures.getByRole('button', { name: /Insert page 1/i }).click();
-    await pictures.waitFor({ state: 'detached' });
-    await s.p.evaluate(() => { document.documentElement.dataset.theme = 'light'; });
-    await s.p.locator('.pic-node').first().waitFor();
-    const fitted = await s.p.locator('.pic-node img').first().evaluate(img => ({ width: img.naturalWidth, height: img.naturalHeight }));
-    if (fitted.width <= fitted.height * 1.2) throw Error('Figure-only Designer page kept excessive square-page margins');
-    if (!await s.p.locator('.pic-node .pic-l').first().count()) throw Error('Designer visual did not use the selected Large size');
-    await s.p.locator('.pic-node .pic').first().click();
-    const sizeSettings = s.p.locator('.el-panel');
-    const widthField = sizeSettings.getByRole('group', { name: 'Size on screen' }).getByRole('spinbutton', { name: 'Width' });
-    await widthField.fill('180');
-    await widthField.press('Enter');
-    await s.p.waitForFunction(() => document.querySelector('.pic-node .pic')?.style.width === '180px');
-    await s.p.locator('.save-state.saved').waitFor();
-    await s.p.reload();
-    await s.p.locator('.task-pick').last().click();
-    await s.p.locator('.pic-node').first().waitFor();
-    if (await s.p.locator('.pic-node .pic').first().evaluate(el => el.style.width) !== '180px') throw Error('Changed visual size did not survive teacher reload');
-    const handoffTaskId = await s.p.locator('[data-coach-task-id]').getAttribute('data-coach-task-id');
-    if (!handoffTaskId) throw Error('Could not identify the task for Designer handoff');
-    await s.p.goto(`${BASE}/dev.html?as=Mia`);
-    await s.p.waitForFunction(async () => {
-      if (!window.__mockReady) return false;
-      await window.__mockReady;
-      const uid = sessionStorage.getItem('mockuid');
-      return !!uid && uid !== 'teacher1';
-    });
-    await s.p.goto(`${BASE}/learn/${s.demo.itemId}`);
-    await s.p.locator('.task-row').last().waitFor();
-    await s.p.locator('.task-row').last().locator('button').first().click();
-    await s.p.locator('.pic-rendered img').first().waitFor();
-    if (await s.p.locator('.pic-rendered .pic').first().evaluate(el => el.style.width) !== '180px') throw Error('Learner does not see the teacher-selected visual size');
-    const returnTo = `/class/${s.demo.classId}/lesson/${s.demo.itemId}?task=${handoffTaskId}`;
-    await design.goto(`${BASE}/doc/${id}?returnTo=${encodeURIComponent(returnTo)}`);
-    await design.getByRole('button', { name: 'Use in Classes' }).click();
-    await design.getByRole('dialog', { name: 'Add pictures' }).waitFor();
-    if (new URL(design.url()).pathname !== `/class/${s.demo.classId}/lesson/${s.demo.itemId}`) throw Error('Designer did not return to the originating lesson');
-    const returned = design.getByRole('dialog', { name: 'Add pictures' });
-    await returned.getByRole('tab', { name: 'Design' }).waitFor();
-    await returned.getByRole('radio', { name: 'Medium' }).click();
-    await returned.getByRole('button', { name: /Insert page 1/i }).click();
-    await returned.waitFor({ state: 'detached' });
-    // The Designer source is in the picture’s Settings, under More.
-    const pictureMore = async () => { await design.locator('.pic-node .pic').last().click(); await design.locator('.el-panel').getByRole('button', { name: 'More' }).click(); };
-    await pictureMore();
-    const editSource = design.getByRole('link', { name: 'Edit source in Design' });
-    await editSource.waitFor();
-    const sourceUrl = new URL(await editSource.getAttribute('href'), BASE);
-    if (sourceUrl.pathname !== `/doc/${id}` || !sourceUrl.searchParams.get('returnTo')?.includes(handoffTaskId)) throw Error('Inserted picture lost its editable Designer source or return task');
-    await design.locator('.save-state.saved').waitFor();
-    const content = await design.evaluate(({ classId, itemId, taskId }) => JSON.stringify(JSON.parse(localStorage.getItem('mockfs'))[`classes/${classId}/items/${itemId}/tasks/${taskId}`]?.content || {}), { classId: s.demo.classId, itemId: s.demo.itemId, taskId: handoffTaskId });
-    if (!content.includes(`"designerId":"${id}"`)) throw Error('Designer source was not saved with the Class picture');
-    await design.reload();
-    await design.locator('.task-pick').last().click();
-    await pictureMore();
-    await design.getByRole('link', { name: 'Edit source in Design' }).last().waitFor();
-    const printedHandoff = await design.evaluate(async value => {
+    const again = await openFigure(s, 'chart');
+    if (await again.getByRole('textbox', { name: 'Category 1' }).inputValue() !== 'Hong Kong') throw Error('The chart reopened without its changes');
+    await again.getByRole('button', { name: 'Done' }).click();
+    // On paper, both figures are drawn.
+    const printed = await design.evaluate(async (figures) => {
       const { flattenTask } = await import('/src/lib/worksheet.ts');
-      const { inlineWorksheetHtml } = await import('/src/lib/worksheetHtml.ts');
-      const html = inlineWorksheetHtml(flattenTask({ title: 'Designer handoff', instruction: '', content: JSON.parse(value) }));
-      return new DOMParser().parseFromString(html, 'text/html').querySelectorAll('.ws-picture.pic-m').length;
-    }, content);
-    if (!printedHandoff) throw Error('Printed worksheet lost the inserted Designer picture or its chosen Medium size');
-    await design.goto(`${BASE}/dev.html?as=Mia`);
-    await design.waitForFunction(async () => { if (!window.__mockReady) return false; await window.__mockReady; return sessionStorage.getItem('mockuid') !== 'teacher1'; });
+      return flattenTask({ title: 'Figures', instruction: '', content: { type: 'doc', content: figures.map((figure) => ({ type: figure.kind, attrs: { figure, caption: '' } })) } }).filter((x) => x.kind === 'figure').length;
+    }, saved);
+    if (printed !== 2) throw Error('The worksheet lost a figure');
+    await design.evaluate(() => { const fs = JSON.parse(localStorage.getItem('mockfs')); sessionStorage.setItem('mockuid', Object.keys(fs).find((k) => k.startsWith('users/') && fs[k].role === 'learner').split('/')[1]); });
     await design.goto(`${BASE}/learn/${s.demo.itemId}`);
-    await design.locator('.task-row').last().waitFor();
-    await design.locator('.task-row').last().locator('button').first().click();
-    await design.locator('.pic-rendered .pic-m img').last().waitFor();
+    await design.locator('.task-row').first().locator('button').first().click();
+    await design.locator('.fig-block-chart canvas').first().waitFor();
+    await design.locator('.fig-block-map canvas').first().waitFor();
     return s;
   },
 
-  'Designer map editing: blank map, places, route and saved adjustments': async b => {
-    const s = await session(b, { owner: true });
-    await s.p.goto(BASE + '/design');
-    await s.p.getByRole('button', { name: /New design/ }).click(); const design = await toItsOwnTab(s, /\/doc\//);
+  'Map editing in a lesson: blank map, places, route and saved adjustments': async b => {
+    const s = await session(b, { owner: true }), design = s.p;
     await design.setViewportSize(process.env.MAP_PHONE_SCREENSHOT ? { width: 390, height: 844 } : { width: 1280, height: 800 });
-    await seedLegacyFigures(design, true);
-    await design.locator('.dz-lname').filter({hasText: 'Map'}).click();
-    if (process.env.MAP_PHONE_SCREENSHOT) await design.getByRole('button', { name: 'Settings', exact: true }).click();
-    await design.getByRole('button', { name: 'Edit map and symbols' }).click();
-    const map = design.getByRole('dialog', { name: 'Edit map' });
+    await seedFigureTask(s, true);
+    await design.goto(`${BASE}/class/${s.demo.classId}/lesson/${s.demo.itemId}`);
+    const map = await openFigure(s, 'map');
     if (await map.getByRole('tab', { name: 'Select', exact: true }).count() !== 1 || await map.getByRole('button', { name: 'Save map' }).count() !== 1) throw Error('Map tools and Save are not immediately available');
     await map.getByRole('status').filter({ hasText: 'No changes to save' }).waitFor();
     // The tools are a rail down the left; each opens its section beside it (board 08, row 36).
@@ -3284,7 +3170,7 @@ const J = {
     if (process.env.MAP_PHONE_SCREENSHOT) await map.screenshot({ path: process.env.MAP_PHONE_SCREENSHOT.replace(/\.png$/, '-fit.png') });
     await map.getByRole('tab', { name: 'Layout', exact: true }).click();
     const starterNames = await map.locator('.dz-map-start-list button b').allTextContents();
-    const presets = await design.evaluate(async () => (await import('/src/design/figureTemplates.ts')).MAP_PRESETS.map(p => p.name));
+    const presets = await design.evaluate(async () => (await import('/src/figures/figureTemplates.ts')).MAP_PRESETS.map(p => p.name));
     if (presets.length !== 13) throw Error('Expected thirteen ready-made maps');
     for (const name of ['Blank map', ...presets]) {
       if (!starterNames.includes(name)) throw Error(`Ready-made map layout is missing: ${name}`);
@@ -3379,7 +3265,7 @@ const J = {
     if (process.env.MAP_DARK_SCREENSHOT) {
       await design.evaluate(() => { document.documentElement.dataset.theme = 'dark'; });
       await map.screenshot({ path: process.env.MAP_DARK_SCREENSHOT });
-      await axe(design, 'Designer map editing in dark mode', A11Y_FOUND);
+      await axe(design, 'Map editing in dark mode', A11Y_FOUND);
     }
     await map.getByRole('button', { name: 'Hide Café' }).click();
     if (!await map.locator('.dz-layer-main').filter({ hasText: 'Café' }).isDisabled()) throw Error('A hidden symbol can still be selected');
@@ -3390,181 +3276,120 @@ const J = {
     if (process.env.MAP_PHONE_SCREENSHOT) await map.screenshot({ path: process.env.MAP_PHONE_SCREENSHOT });
     await map.getByRole('button', { name: 'Phone', exact: true }).click();
     if (!await map.locator('.dz-map-preview-phone').count()) throw Error('Phone preview was not shown');
-    await axe(design, 'Designer map editing', A11Y_FOUND);
+    await axe(design, 'Map editing', A11Y_FOUND);
     await map.getByRole('button', { name: 'Save map' }).click();
-    const id = new URL(design.url()).pathname.split('/').at(-1);
-    await design.waitForFunction(fileId => Object.entries(JSON.parse(localStorage.getItem('mockfs'))).some(([path, value]) => {
-      if (!path.startsWith(`sharedDocs/${fileId}/dels/`) || value.figure?.kind !== 'map') return false;
+    await design.waitForFunction(({ classId, itemId }) => (JSON.parse(localStorage.getItem('mockfs'))[`classes/${classId}/items/${itemId}/tasks/figures`].content.content).some(({ attrs: value }) => {
+      if (value?.figure?.kind !== 'map') return false;
       const library = value.figure.items.find(item => item.label === 'Library');
       const road = value.figure.items.find(item => item.kind === 'road');
       const footpath = value.figure.items.find(item => item.kind === 'footpath');
       return library?.w >= .24 && library.rotation === 20 && library.x > .34 && library.groupId && road?.points?.length === 3 && road.points[0].x > .2 && road.rotation === 40 && road.groupId === library.groupId && footpath?.points?.length === 2 && Math.abs(footpath.points[0].y - footpath.points[1].y) < .002 && value.figure.items.some(item => item.kind === 'marker' && item.label === 'A') && value.figure.items.some(item => item.kind === 'label' && item.label === 'North gate' && item.rotation === 15) && value.figure.items.some(item => item.kind === 'icon' && item.icon === 'café' && item.rotation === 30 && item.iconStyle === 'plain' && item.iconColor === '#187a68') && value.figure.items.some(item => item.kind === 'icon' && item.icon === 'hospital' && item.iconStyle === 'shaded' && item.iconColor === '#9b6a40') && value.figure.items.every(item => !Object.hasOwn(item, 'keyText'));
-    }), id);
-    const savedMap = await design.evaluate(fileId => Object.entries(JSON.parse(localStorage.getItem('mockfs'))).filter(([path, value]) => path.startsWith(`sharedDocs/${fileId}/dels/`) && value.figure?.kind === 'map').map(([, value]) => value)[0], id);
+    }), s.demo);
     await design.reload();
-    await design.getByRole('button', { name: 'Download' }).waitFor();
-    const pageCanvas = design.getByRole('img', { name: 'Page 1' });
-    const pageSize = await design.evaluate(({ fileId, pageId }) => { const page = JSON.parse(localStorage.getItem('mockfs'))[`sharedDocs/${fileId}/dpages/${pageId}`]; return { width: page.w, height: page.h }; }, { fileId: id, pageId: savedMap.page });
-    const pageBox = await pageCanvas.boundingBox();
-    if (!pageBox) throw Error('Saved map page is not visible');
-    await design.mouse.click(pageBox.x + (savedMap.x + savedMap.w / 2) / pageSize.width * pageBox.width, pageBox.y + (savedMap.y + savedMap.h / 2) / pageSize.height * pageBox.height);
-    if (process.env.MAP_PHONE_SCREENSHOT) await design.getByRole('button', { name: 'Settings', exact: true }).click();
-    await design.getByRole('button', { name: 'Edit map and symbols' }).click();
-    const reopened = design.getByRole('dialog', { name: 'Edit map' });
+    const reopened = await openFigure(s, 'map');
     await reopened.locator('.dz-layer-main').filter({ hasText: 'Library' }).waitFor();
     await reopened.getByRole('button', { name: 'Cancel' }).click();
-    await design.getByRole('button', { name: 'Download' }).click();
-    const [pdf] = await Promise.all([design.waitForEvent('download'), design.getByRole('menuitem', { name: /PDF/ }).click()]);
-    if (!pdf.suggestedFilename().endsWith('.pdf') || readFileSync(await pdf.path()).length < 10000) throw Error('Saved map did not export as a usable PDF');
-    if (process.env.MAP_PDF) await pdf.saveAs(process.env.MAP_PDF);
     return s;
   },
-  'Designer keeps a failed element edit through reload and retry': async b => {
+  'Pictures from Wikimedia Commons keep their credit, in a document and a lesson, for learners too': async (b) => {
     const s = await session(b, { owner: true });
-    await s.p.goto(BASE + '/design');
-    await s.p.getByRole('button', { name: /New design/ }).click(); const design = await toItsOwnTab(s, /\/doc\//);
-    await design.getByRole('button', { name: 'Text', exact: true }).waitFor();
-    const id = new URL(design.url()).pathname.split('/').at(-1);
-    await design.evaluate(fileId => sessionStorage.setItem('mockfs-faults', JSON.stringify([{ op: 'set', path: `sharedDocs/${fileId}/dels/`, count: 3, code: 'unavailable' }])), id);
-    await design.getByRole('button', { name: 'Text', exact: true }).click();
-    await design.getByRole('button', { name: 'Add a title', exact: true }).click();
-    await see(design, '.dz-saved.bad', 'failed Designer save');
-    const recovery = await design.evaluate(fileId => localStorage.getItem(`elt.designElementsDraft:${fileId}`), id);
-    if (!recovery) throw Error('Designer edit was not kept locally');
-    await design.reload();
-    await see(design, '.dz-saved.bad', 'recovered Designer edit');
-    await design.evaluate(() => sessionStorage.removeItem('mockfs-faults'));
-    await design.getByRole('button', { name: 'Retry save' }).click();
-    await see(design, '.dz-saved:not(.bad)', 'Designer save after retry');
-    await design.waitForFunction(fileId => Object.keys(JSON.parse(localStorage.getItem('mockfs'))).some(path => path.startsWith(`sharedDocs/${fileId}/dels/`)), id);
-    s.errors.length = 0; // The injected write failure is expected.
-    return s;
-  },
-  'Designer: create, edit and reopen images with optional fields blank': async (b) => {
-    const s=await session(b,{owner:true});await s.p.goto(`${BASE}/design`);
-    await s.p.getByRole('heading',{name:'Design',exact:true}).waitFor();
-    await s.p.getByRole('button',{name:'Characters',exact:true}).click();
-    const library=s.p.getByRole('dialog',{name:'Character library'});
-    await library.getByRole('button',{name:'Add character',exact:true}).click();
-    await library.getByText('Give your character a name.').waitFor();
-    await library.getByLabel('Character name').fill('Pip');
-    await library.getByLabel('Reference image').setInputFiles({name:'pip.png',mimeType:'image/png',buffer:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFgAI/ScLbtAAAAABJRU5ErkJggg==','base64')});
-    await library.getByRole('button',{name:'Add character',exact:true}).click();
-    await library.getByText('Pip saved to your character library.').waitFor();
-    await library.getByRole('button',{name:'Close character library'}).click();
-    await s.p.reload();
-    await s.p.getByRole('button',{name:/New design/}).click(); const image = await toItsOwnTab(s, /\/doc\//);
-    await image.getByRole('button',{name:'AI images',exact:true}).click();
-    const checkDesignerViewport=async()=>{
-      const size=await image.evaluate(()=>({page:document.documentElement.scrollHeight,viewport:innerHeight,canvas:!!document.querySelector('.dz-scroll')}));
-      if(!size.canvas||size.page>size.viewport+1)throw Error(`Designer page scrolls outside the canvas (${size.page}px in ${size.viewport}px).`);
+    const png = readFileSync('public/icons/icon-192.png');
+    const free = async (p) => {
+      await p.route('https://commons.wikimedia.org/w/api.php**', (route) => route.fulfill({ json: { query: { pages: { 1: { pageid: 1, title: 'File:Market.png', imageinfo: [{ url: 'https://upload.wikimedia.org/test/500px-test-market.png', thumburl: 'https://upload.wikimedia.org/test/500px-test-market.png', width: 4000, height: 3000, mime: 'image/png', extmetadata: { Artist: { value: 'Test artist' }, LicenseShortName: { value: 'CC BY 4.0' }, LicenseUrl: { value: 'https://creativecommons.org/licenses/by/4.0/' } } }] } } } } }));
+      await p.route('https://upload.wikimedia.org/test/500px-test-market.png', (route) => route.fulfill({ body: png, contentType: 'image/png' }));
     };
-    await checkDesignerViewport();
-    const desktopSize=image.viewportSize();
-    await image.setViewportSize({width:390,height:844});
-    await checkDesignerViewport();
-    await image.setViewportSize(desktopSize);
-    await image.getByRole('button',{name:'Generate preview'}).waitFor();
-    await image.getByRole('button',{name:'What would you like to do?'}).click();
-    await image.getByRole('option',{name:'Change an image'}).click();
-    await image.getByText('Select one image on the canvas.',{exact:true}).waitFor();
-    await image.getByRole('button',{name:'Generate preview'}).click();
-    if(await image.evaluate(()=>localStorage.getItem('lastDesignerRequest')))throw Error('Image change started without a selected source');
-    await image.getByRole('button',{name:'What would you like to do?'}).click();
-    await image.getByRole('option',{name:'Make an image'}).click();
-    await image.getByLabel('Describe your image').fill('Pip running in an original blue classroom scene');
-    await image.getByText('Using references: Pip',{exact:true}).waitFor();
-    await image.evaluate(()=>localStorage.setItem('mockDesignerDelayMs','2000'));
-    await image.getByRole('button',{name:'Generate preview'}).click();
-    await image.getByRole('button',{name:'Elements',exact:true}).click();
-    await reviewAi(image,'Design image');
-    if(await image.getByLabel('Describe your image').inputValue()!=='Pip running in an original blue classroom scene')throw Error('Switching tools lost the image brief');
-    await image.evaluate(()=>localStorage.removeItem('mockDesignerDelayMs'));
-    await image.getByAltText('Generated preview').waitFor();
-    await image.getByRole('button',{name:'Apply to canvas'}).click();
-    await image.getByAltText('Generated preview').waitFor({state:'detached'});
-    const characterRequest=await image.evaluate(()=>JSON.parse(localStorage.getItem('lastDesignerRequest')));
-    if(characterRequest.characters?.length!==1)throw Error('Named character reference not sent');
-    await image.getByRole('button',{name:'Add or edit characters'}).click();
-    const inside=image.getByRole('dialog',{name:'Character library'});
-    await inside.getByRole('button',{name:'Pip Edit character'}).click();
-    await inside.getByLabel('Character name').fill('Pip the fox');
-    await inside.getByRole('button',{name:'Save character',exact:true}).click();
-    await inside.getByText('Pip the fox saved to your character library.').waitFor();
-    await inside.getByRole('button',{name:'Close character library'}).click();
-    await s.p.reload();await s.p.getByRole('button',{name:'Characters',exact:true}).click();
-    await s.p.getByRole('dialog',{name:'Character library'}).getByRole('button',{name:'Pip the fox Edit character'}).waitFor();
-    await s.p.getByRole('button',{name:'Close character library'}).click();
-    const fileId=new URL(image.url()).pathname.split('/').pop();
-    await image.waitForFunction(id=>Object.entries(JSON.parse(localStorage.getItem('mockfs'))).some(([k,v])=>k.startsWith('sharedDocs/'+id+'/dels/')&&v.t==='image'&&v.img),fileId);
-    await image.getByRole('button',{name:'What would you like to do?'}).click();
-    await image.getByRole('option',{name:'Magic eraser · remove an object'}).click();
-    await image.getByLabel('What should be removed?').fill('Remove the bag');
-    await image.getByRole('button',{name:'Generate preview'}).click();
-    await image.getByRole('button',{name:'Apply to canvas'}).click();
-    await image.getByAltText('Generated preview').waitFor({state:'detached'});
-    await image.getByRole('button',{name:'What would you like to do?'}).click();
-    await image.getByRole('option',{name:'Change an image'}).click();
-    await image.getByLabel('What should change?').fill('Change the sky to orange');
-    await image.getByRole('button',{name:'Generate preview'}).click();
-    await image.getByAltText('Generated preview').waitFor();
-    const changeRequest=await image.evaluate(()=>JSON.parse(localStorage.getItem('lastDesignerRequest')));
-    if(changeRequest.action!=='edit'||!changeRequest.imageId||changeRequest.prompt!=='Change the sky to orange')throw Error('Image change did not use the selected source');
-    await image.getByRole('button',{name:'Apply to canvas'}).click();
-    await image.getByAltText('Generated preview').waitFor({state:'detached'});
-    await image.getByRole('button',{name:'What would you like to do?'}).click();
-    await image.getByRole('option',{name:'Restyle an image'}).click();
-    await image.getByRole('button',{name:/Black & white/}).click();
-    await image.getByLabel('Extra changes (optional)').fill('');
-    const ref=await image.evaluate(id=>Object.entries(JSON.parse(localStorage.getItem('mockfs'))).find(([k,v])=>k.startsWith('sharedDocs/'+id+'/dels/')&&v.t==='image'&&v.img)?.[1].img,fileId);
-    if(!ref)throw Error('Designer image reference was not saved');
-    await image.getByRole('button',{name:'Match an existing illustration'}).click();
-    await image.getByRole('listbox',{name:'Match an existing illustration'}).getByRole('option').nth(1).click();
-    await image.getByRole('button',{name:'Generate preview'}).click();
-    await image.getByRole('button',{name:'Apply to canvas'}).click();
-    await image.getByAltText('Generated preview').waitFor({state:'detached'});
-    const req=await image.evaluate(()=>JSON.parse(localStorage.getItem('lastDesignerRequest')));
-    if(req.action!=='restyle'||req.style!=='ink'||req.prompt!==''||req.referenceId!==ref)throw Error('Restyling did not send the style, reference and blank optional prompt');
-    await image.getByRole('button',{name:'Black and white',exact:true}).click();
-    await image.getByRole('button',{name:'Crop',exact:true}).click();
-    const handle=await image.locator('.dz-ch').first().boundingBox();
-    await image.mouse.move(handle.x+handle.width/2,handle.y+handle.height/2);await image.mouse.down();await image.mouse.move(handle.x+handle.width/2+10,handle.y+handle.height/2+10,{steps:4});await image.mouse.up();
-    await image.getByRole('button',{name:'Done',exact:true}).click();
-    await image.getByRole('button',{name:'Text',exact:true}).click();await image.getByRole('button',{name:'Add a title',exact:true}).click();
-    await image.getByRole('textbox',{name:'Text',exact:true}).fill('My edited image');await image.getByRole('textbox',{name:'Text',exact:true}).press('ControlOrMeta+Enter');
-    await image.waitForFunction(id=>{const fs=JSON.parse(localStorage.getItem('mockfs'));const els=Object.entries(fs).filter(([k])=>k.startsWith('sharedDocs/'+id+'/dels/')).map(([,v])=>v);return els.some(e=>e.text==='My edited image')&&els.some(e=>e.fx?.gray===100&&e.crop?.w<1);},fileId);
-    await image.reload();await image.getByRole('button',{name:'Download',exact:true}).waitFor();
-    await image.getByRole('button',{name:'Download',exact:true}).click();
-    const [download]=await Promise.all([image.waitForEvent('download'),image.getByRole('menuitem',{name:/Picture \(PNG\)/}).click()]);
-    if(!download.suggestedFilename().endsWith('.png'))throw Error('Image export missing');
-    const downloaded=await download.path();
-    await s.p.goto(`${BASE}/archive?show=files`);
-    await s.p.locator('input[type="file"][multiple]:not([accept])').setInputFiles({name:'Designer upload.png',mimeType:'image/png',buffer:readFileSync(downloaded)});
-    const uploaded=s.p.getByRole('button',{name:/Designer upload/}).first();await uploaded.waitFor();
-    await uploaded.click();const opened=await toItsOwnTab(s,/\/doc\//);
-    await opened.getByRole('button',{name:'Download',exact:true}).waitFor();await opened.getByRole('img',{name:'Page 1',exact:true}).waitFor();await opened.close();
-    const d=await newFile(s,'Collab document');
-    await d.getByRole('menuitem',{name:'Insert',exact:true}).click();
-    await d.getByRole('menuitem',{name:'Picture…',exact:true}).click();
-    await d.getByRole('tab',{name:'Design',exact:true}).click();
-    await d.getByLabel('Search Design').waitFor();
-    await d.locator('.inline-image-list button').filter({hasText:'Untitled image'}).first().click();
-    await d.getByRole('button',{name:/Insert page|Insert the image/}).first().click();
-    await d.getByRole('dialog',{name:'Add pictures'}).waitFor({state:'detached'});
-    if(!await d.locator('.pic-node').count())throw Error('Designer image was not inserted');
-    await d.route('https://commons.wikimedia.org/w/api.php**',route=>route.fulfill({json:{query:{pages:{1:{pageid:1,title:'File:Market.png',imageinfo:[{url:'https://upload.wikimedia.org/test/500px-test-market.png',thumburl:'https://upload.wikimedia.org/test/500px-test-market.png',width:4000,height:3000,mime:'image/png',extmetadata:{Artist:{value:'Test artist'},LicenseShortName:{value:'CC BY 4.0'},LicenseUrl:{value:'https://creativecommons.org/licenses/by/4.0/'}}}]}}}}}));
-    await d.route('https://upload.wikimedia.org/test/500px-test-market.png',route=>route.fulfill({body:readFileSync(downloaded),contentType:'image/png'}));
-    await d.getByRole('menuitem',{name:'Insert',exact:true}).click();
-    await d.getByRole('menuitem',{name:'Picture…',exact:true}).click();
-    await d.getByRole('tab',{name:'Wikimedia Commons',exact:true}).click();
-    await d.getByLabel('Search Wikimedia Commons').fill('market');
-    await d.getByRole('button',{name:'Search',exact:true}).click();
-    await d.locator('.inline-image-list button').filter({hasText:'Market'}).click();
-    await d.locator('.pic-credit').filter({hasText:'Test artist'}).waitFor();
-    await d.reload();await d.locator('.pic-credit').filter({hasText:'CC BY 4.0'}).waitFor();
-    await image.close();return s;
+    const choose = async (p) => {
+      await p.getByRole('tab', { name: 'Wikimedia Commons', exact: true }).click();
+      await p.getByLabel('Search Wikimedia Commons').fill('market');
+      await p.getByRole('button', { name: 'Search', exact: true }).click();
+      await p.locator('.inline-image-list button').filter({ hasText: 'Market' }).click();
+      await p.getByRole('dialog', { name: 'Add pictures' }).waitFor({ state: 'detached' });
+    };
+    const d = await newFile(s, 'Collab document');
+    await free(d);
+    await d.getByRole('menuitem', { name: 'Insert', exact: true }).click();
+    await d.getByRole('menuitem', { name: 'Picture…', exact: true }).click();
+    await choose(d);
+    await d.locator('.pic-credit').filter({ hasText: 'Test artist' }).waitFor();
+    await d.reload(); await d.locator('.pic-credit').filter({ hasText: 'CC BY 4.0' }).waitFor();
+    await d.close();
+    // The same in a lesson, at a size the teacher sets, which stays for learners.
+    await free(s.p);
+    await s.p.goto(`${BASE}/class/${s.demo.classId}/lesson/${s.demo.itemId}`);
+    await s.p.locator('.task-insert').last().waitFor();
+    await blankTask(s.p);
+    await s.p.locator('.lesson-tools-row .tb-add').first().click();
+    const gallery = s.p.getByRole('dialog', { name: 'Add to the task' });
+    await gallery.getByRole('searchbox', { name: 'Search what you can add' }).fill('picture');
+    await gallery.getByRole('option', { name: 'Add picture', exact: true }).first().click();
+    const pictures = s.p.getByRole('dialog', { name: 'Add pictures' });
+    if (await pictures.getByRole('tab', { name: 'Design' }).count()) throw Error('The picture window still offers Design');
+    await pictures.getByRole('radio', { name: 'Large' }).click();
+    await choose(s.p);
+    if (!await s.p.locator('.pic-node .pic-l').first().count()) throw Error('The picture did not use the chosen Large size');
+    await s.p.locator('.pic-node .pic').first().click();
+    const widthField = s.p.locator('.el-panel').getByRole('group', { name: 'Size on screen' }).getByRole('spinbutton', { name: 'Width' });
+    await widthField.fill('180');
+    await widthField.press('Enter');
+    await s.p.waitForFunction(() => document.querySelector('.pic-node .pic')?.style.width === '180px');
+    await s.p.locator('.save-state.saved').waitFor();
+    await s.p.reload();
+    await s.p.locator('.task-pick').last().click();
+    await s.p.locator('.pic-node').first().waitFor();
+    if (await s.p.locator('.pic-node .pic').first().evaluate((el) => el.style.width) !== '180px') throw Error('Changed picture size did not survive a reload');
+    await s.p.evaluate(() => { const fs = JSON.parse(localStorage.getItem('mockfs')); sessionStorage.setItem('mockuid', Object.keys(fs).find((k) => k.startsWith('users/') && fs[k].role === 'learner').split('/')[1]); });
+    await s.p.goto(`${BASE}/learn/${s.demo.itemId}`);
+    await s.p.locator('.task-row').last().locator('button').first().click();
+    await s.p.locator('.pic-rendered img').first().waitFor();
+    if (await s.p.locator('.pic-rendered .pic').first().evaluate((el) => el.style.width) !== '180px') throw Error('The learner does not see the size the teacher set');
+    return s;
   },
 
+  'Design has gone: old addresses, old files and pictures already in lessons': async (b) => {
+    const s = await session(b, { owner: true }), p = s.p;
+    // Files of kinds ELT Suite no longer has, and a picture in a lesson that came from a design.
+    await p.evaluate(({ classId, itemId }) => {
+      const fs = JSON.parse(localStorage.getItem('mockfs'));
+      for (const kind of ['design', 'storyboard']) fs['sharedDocs/old-' + kind] = { kind, title: 'Old ' + kind, owner: 'teacher1', ownerName: 'Arda', members: {}, memberIds: [], docKey: 'old-' + kind, createdAt: 1, updatedAt: 2 };
+      fs['sharedDocs/their-design'] = { kind: 'design', title: 'Their design', owner: 'colleague1', ownerName: 'Elif', members: { teacher1: { role: 'view', name: 'Arda', kind: 'teacher' } }, memberIds: ['teacher1'], docKey: 'their-design', createdAt: 1, updatedAt: 2 };
+      const root = `classes/${classId}/items/${itemId}/tasks/`;
+      for (const k of Object.keys(fs)) if (k.startsWith(root)) delete fs[k];
+      const src = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFgAI/ScLbtAAAAABJRU5ErkJggg==';
+      fs[root + 'old'] = { kind: 'task', title: 'The poster', instructions: '', order: 0, hidden: false, locked: false, content: { type: 'doc', content: [{ type: 'picture', attrs: { src, alt: 'A poster made in Design', size: 'm', mark: '', designerId: 'old-design' } }, { type: 'paragraph' }] } };
+      localStorage.setItem('mockfs', JSON.stringify(fs));
+    }, s.demo);
+    await p.goto(`${BASE}/design`);
+    await p.waitForURL(`${BASE}/my-files`);
+    await p.getByRole('button', { name: 'Old design', exact: true }).first().waitFor();
+    for (const layout of ['Icons', 'List', 'Timeline']) {
+      await p.goto(`${BASE}/my-files?show=files`);
+      await p.getByRole('radiogroup', { name: 'View' }).getByRole('radio', { name: layout }).click();
+      await p.getByText('Old design', { exact: true }).first().waitFor();
+      await p.getByText('Old storyboard', { exact: true }).first().waitFor();
+    }
+    await p.goto(`${BASE}/my-files?show=shared`);
+    await p.getByRole('link', { name: /Their design/ }).waitFor();
+    for (const id of ['old-design', 'their-design']) {
+      await p.goto(`${BASE}/doc/${id}`);
+      await p.getByText('This kind of file is no longer part of ELT Suite.').waitFor();
+    }
+    await p.goto(`${BASE}/`);
+    await p.locator('.ht-grid').waitFor();
+    await p.keyboard.press('ControlOrMeta+k');
+    await p.getByRole('combobox', { name: 'Search ELT Suite' }).fill('Old design');
+    await p.getByRole('option', { name: /Old design/ }).first().waitFor();
+    await p.getByRole('combobox', { name: 'Search ELT Suite' }).fill('Designer');
+    await p.waitForTimeout(300);
+    if (await p.getByRole('option', { name: /^Design\b/ }).count()) throw Error('Search still finds Design');
+    await p.keyboard.press('Escape');
+    await p.goto(`${BASE}/class/${s.demo.classId}/lesson/${s.demo.itemId}`);
+    await p.locator('.lesson-task-surface__preview').getByRole('img', { name: 'A poster made in Design' }).first().waitFor();
+    await p.evaluate(() => { const fs = JSON.parse(localStorage.getItem('mockfs')); sessionStorage.setItem('mockuid', Object.keys(fs).find((k) => k.startsWith('users/') && fs[k].role === 'learner').split('/')[1]); });
+    await p.goto(`${BASE}/learn/${s.demo.itemId}`);
+    await p.locator('.task-row').first().locator('button').first().click();
+    await p.locator('.pic-rendered img').first().waitFor();
+    return s;
+  },
 
   'Full-lesson AI stays hidden while task-level AI remains available': async (b) => {
     const s=await session(b);
@@ -4099,7 +3924,7 @@ const J = {
     await p.getByRole('button',{name:'Show all apps'}).click();
     await p.getByRole('button',{name:'Show fewer apps'}).waitFor();
     if(await p.locator('.ws-more').evaluate(e=>e.inert))throw Error('The other apps stay hidden after Show all apps');
-    if(await p.locator('.ws-app[href="/tour#designer"]').count()!==1)throw Error('Designer does not link to its part of the Tour');
+    if(await p.locator('.ws-app[href="/tour#recordings"]').count()!==1)throw Error('Recordings does not link to its part of the Tour');
     // 2.11: closing.
     await p.getByText('I built ELT Suite for teachers like you. I’d love to hear what you think. — Arda').waitFor();
     if(await p.getByRole('link',{name:'Read my story'}).getAttribute('href')!=='/about')throw Error('Read my story does not go to About');
@@ -4139,9 +3964,9 @@ const J = {
     await p.getByText('This activity is part of the full Resource Hub. Make a free account to use up to 10 activities, and keep them.').waitFor();
     if(await p.getByRole('tab').count())throw Error('A locked activity shows its pages');
     // 2.16: the Tour, its menu and an anchor per app.
-    await p.goto(BASE+'/tour#designer');
+    await p.goto(BASE+'/tour#recordings');
     await p.getByRole('heading',{name:'Take a look around.',level:1}).waitFor();
-    for(const id of ['plan','make','teach','follow-up','grow','designer','classes','teachers-companion'])if(!await p.locator('#'+id).count())throw Error('The Tour has no #'+id);
+    for(const id of ['plan','make','teach','follow-up','grow','recordings','classes','teachers-companion'])if(!await p.locator('#'+id).count())throw Error('The Tour has no #'+id);
     await axe(p,'Public Tour',A11Y_FOUND);
     // Phone: the path runs straight down the left; with reduced motion there is no pointer.
     const ph=await b.newContext({viewport:{width:390,height:844},reducedMotion:'reduce'}),q=await ph.newPage();
@@ -4951,8 +4776,8 @@ const J = {
   },
   'One product: names, Search, the apps grid and the main button are the same from app to app': async (b) => {
     const s = await session(b); const p = s.p; await p.setViewportSize({ width: 1440, height: 900 });
-    await p.evaluate(async () => { const m = await import('/src/lib/sharedDocs.ts'); for (const kind of ['doc', 'design']) await m.newSharedDoc({ uid: 'teacher1', name: 'Arda' }, kind, `Market day ${kind}`); });
-    const APPS = [['/classes', 'Classes', '+ New class'], ['/my-files', 'My Files', '+ New'], ['/resource-hub', 'Resource Hub', ''], ['/collab', 'Collab', '+ New document'], ['/reading', 'Reading Journal', '+ New Reading Journal'], ['/design', 'Design', '+ New design'], ['/pdf', 'PDF', '+ New PDF'], ['/recordings', 'Recordings', '+ New recording'], ['/linguistics', 'Development Studio', '']];
+    await p.evaluate(async () => { const m = await import('/src/lib/sharedDocs.ts'); await m.newSharedDoc({ uid: 'teacher1', name: 'Arda' }, 'doc', 'Market day doc'); });
+    const APPS = [['/classes', 'Classes', '+ New class'], ['/my-files', 'My Files', '+ New'], ['/resource-hub', 'Resource Hub', ''], ['/collab', 'Collab', '+ New document'], ['/reading', 'Reading Journal', '+ New Reading Journal'], ['/pdf', 'PDF', '+ New PDF'], ['/recordings', 'Recordings', '+ New recording'], ['/linguistics', 'Development Studio', '']];
     for (const [path, name, main] of APPS) {
       await p.goto(BASE + path); await p.locator('.suite-topbar .sp-pill').waitFor(); await p.locator('.suite-topbar').getByText(name, { exact: true }).waitFor();
       if (!(await p.locator('.sp-pill').innerText()).includes('Search ELT Suite')) throw Error(`${name}: the box in the bar should say “Search ELT Suite”.`);
@@ -4970,12 +4795,12 @@ const J = {
     for (const path of ['/my-files', '/resource-hub']) { await p.goto(BASE + path); await p.getByRole('button', { name: 'Start', exact: true }).first().waitFor(); }
     // This app’s results first, and old names still find an app.
     const search = async (words) => { await p.locator('.sp-pill').click(); await p.locator('.sp-input').fill(words); await p.locator('.sp-row').first().waitFor(); };
-    for (const [path, group, first] of [['/design', 'In Design', 'Market day design'], ['/collab', 'In Collab', 'Market day doc']]) {
+    for (const [path, group, first] of [['/collab', 'In Collab', 'Market day doc']]) {
       await p.goto(BASE + path); await p.locator('.af-open').first().waitFor(); await search('Market day');
       await p.waitForFunction(([g, t]) => document.querySelector('.sp-group')?.ariaLabel === g && document.querySelector('.sp-title')?.textContent === t, [group, first]);
       await p.keyboard.press('Escape');
     }
-    for (const [old, now] of [['Designer', 'Design'], ['Personal files', 'My Files']]) { await search(old); await p.waitForFunction((n) => document.querySelector('.sp-title')?.textContent === n, now); await p.keyboard.press('Escape'); }
+    for (const [old, now] of [['Personal files', 'My Files']]) { await search(old); await p.waitForFunction((n) => document.querySelector('.sp-title')?.textContent === n, now); await p.keyboard.press('Escape'); }
     // Ctrl+K in a document: a link with words selected, Search without. The apps grid is there too.
     await p.locator('.af-open', { hasText: 'Market day doc' }).click(); const text = p.locator('.ProseMirror').first(); await text.click(); await p.keyboard.type('Bring a list');
     if (await p.locator('.apps-grid-btn').count() !== 1) throw Error('A file should have the apps grid.');

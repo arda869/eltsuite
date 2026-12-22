@@ -1,8 +1,4 @@
-import { CharacterLibrary } from '../design/Characters';
-import { startDesigner, isImageFile } from '../design/DesignerFile';
-import { lazy, Suspense, useMemo, useRef, useState } from 'react';
-import type { Tpl } from '../design/templates';
-const StartRow = lazy(() => import('../design/StartRow').then((m) => ({ default: m.StartRow })));
+import { useMemo, useRef, useState } from 'react';
 import { useAuth } from '../lib/auth';
 import { FileLink, useOpenFile } from '../lib/openFile';
 import { TopBar } from '../components/TopBar';
@@ -27,7 +23,7 @@ import type { LessonMode } from '../lib/lessonMode';
 // apps in Google's suite as well as being in Drive: each lists the teacher's own files of that
 // kind (with those that live in a class), the ones shared with them, the ones in their organisation's library, and the starred ones.
 
-export type AppKey = 'lessons' | 'collab' | 'reading' | 'pdf' | 'recordings' | 'design';
+export type AppKey = 'lessons' | 'collab' | 'reading' | 'pdf' | 'recordings';
 type Tab = 'mine' | 'shared' | 'library' | 'starred';
 type Entry = { id: string; star: string; title: string; kind: FileKind; who: string; where?: string; at: number; to: string; doc?: SharedDoc; lesson?: KindKey };
 
@@ -35,12 +31,11 @@ const APP: Record<AppKey, { name: string; kinds: DocKind[]; color: string; empty
   lessons: { name: 'Lessons', kinds: ['lesson'], color: '#3f7a50', empty: 'Lessons you make in your classes or on their own will appear here. Choose New lesson to start one.' },
   collab: { name: 'Collab', kinds: ['doc'], color: '#2f6f9f', empty: 'Documents you write together, live, with colleagues or learners.' },
   reading: { name: 'Reading Journal', kinds: ['pd'], color: '#6b5a8a', empty: 'The books and articles you read, with your notes and citations.' },
-  design: { name: 'Design', kinds: ['design'], color: '#6d5bd0', empty: 'Posters, cards, labelled pictures and games you design will appear here. Make a design or start from a template above.' },
   pdf: { name: 'PDF', kinds: ['pdf'], color: '#a6463a', empty: 'PDFs to write on, on your own or with others.' },
   recordings: { name: 'Recordings', kinds: [], color: '#a8473a', empty: 'Recordings you make or upload, with scripts, to use in any lesson.' },
 };
 // The box on the page only narrows the list; the one in the bar looks everywhere.
-const FILTER: Record<AppKey, string> = { lessons: 'Filter these lessons', collab: 'Filter these documents', reading: 'Filter these journals', design: 'Filter these designs', pdf: 'Filter these PDFs', recordings: 'Filter these recordings' };
+const FILTER: Record<AppKey, string> = { lessons: 'Filter these lessons', collab: 'Filter these documents', reading: 'Filter these journals', pdf: 'Filter these PDFs', recordings: 'Filter these recordings' };
 const ms = (d: SharedDoc) => d.updatedAt?.toMillis?.() ?? 0;
 const when = (t: number) => (t ? new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: new Date(t).getFullYear() === new Date().getFullYear() ? undefined : 'numeric' }) : '');
 
@@ -62,7 +57,6 @@ export function AppFiles({ app, embedded = false }: { app: AppKey; embedded?: bo
   const [tab, setTab] = useState<Tab>('mine');
   const [q, setQ] = useState('');
   const [recording, setRecording] = useState(false);
-  const [characters, setCharacters] = useState(false);
   const [busy, setBusy] = useState('');
   const open = useOpenFile();
   const pdfIn = useRef<HTMLInputElement>(null);
@@ -73,7 +67,7 @@ export function AppFiles({ app, embedded = false }: { app: AppKey; embedded?: bo
     const ofLesson = (l: ClassLesson): Entry => ({ id: `l:${l.classId}/${l.itemId}`, star: `l:${l.classId}/${l.itemId}`, title: l.title, kind: 'lesson', who: l.owner ?? '', where: l.topic ? `${l.className}, ${l.topic}` : l.className, at: l.at, to: `/class/${l.classId}/lesson/${l.itemId}`, lesson: kindOfItem(l) });
     const ofRec = (r: ArchiveItem): Entry => ({ id: 'a:' + r.id, star: 'a:' + r.id, title: r.name, kind: 'audio', who: '', at: r.updatedAt ?? r.createdAt, to: r.home && !r.link ? `/studio/sound/${r.id}` : `/my-files?show=files&q=${encodeURIComponent(r.name)}` });
     const ofClass = (d: LibDoc): Entry => ({ id: 'k:' + d.key, star: 'k:' + d.key, title: d.title, kind: d.kind, who: '', where: d.className, at: d.updated, to: `/doc/k/${encodeURIComponent(d.key)}?kind=${d.kind}&t=${encodeURIComponent(d.title)}&c=${encodeURIComponent(d.classId)}&m=edit,suggest,comment` });
-    const fit = (d: SharedDoc) => a.kinds.includes(d.kind) || (app==='design' && isImageFile(d));
+    const fit = (d: SharedDoc) => a.kinds.includes(d.kind);
     const own = app === 'recordings' ? (archive ?? []).filter((r) => r.kind === 'audio').map(ofRec) : [...(mine ?? []).filter((d) => fit(d) && !(d.folder && inLib.has(d.folder))).map(ofDoc), ...(app === 'collab' ? (lib?.docs ?? []).map(ofClass) : []), ...(app === 'lessons' ? (inClass ?? []).map(ofLesson) : [])];
     const shared = [...(withMe ?? []).filter((d) => fit(d) && !(d.folder && inLib.has(d.folder))).map(ofDoc), ...(app === 'lessons' ? classWithMe.map(ofLesson) : [])];
     const library = [...(mine ?? []), ...(withMe ?? [])].filter((d) => fit(d) && !!d.folder && inLib.has(d.folder)).map(ofDoc);
@@ -108,27 +102,12 @@ export function AppFiles({ app, embedded = false }: { app: AppKey; embedded?: bo
       open(`/doc/${await newSharedDoc({ uid, name: user?.displayName || 'Teacher' }, 'lesson', '', '', { mode })}`);
     } catch { void tell('We couldn’t make the lesson just now. Check your connection and try again.'); }
   };
-  const make = async (k: DocKind, designerType?: 'image') => {
+  const make = async (k: DocKind) => {
     if (!uid) return;
     try {
-      const id = await newSharedDoc({ uid, name: user?.displayName || 'Teacher' }, k, designerType ? 'Untitled '+designerType : '');
-      if(designerType) await startDesigner(id,designerType);
+      const id = await newSharedDoc({ uid, name: user?.displayName || 'Teacher' }, k);
       open(`/doc/${id}`);
     }catch{void tell('We couldn’t make the file just now. Check your connection and try again.');}
-  };
-  // A new design from a template.
-  const makeFrom = async (t: Tpl) => {
-    if (!uid) return;
-    setBusy('Making your design…');
-    try {
-      const id = await newSharedDoc({ uid, name: user?.displayName || 'Teacher' }, 'design', t.group === 'teach' ? t.name : 'Untitled design');
-      await startDesigner(id, 'image', t);
-      open(`/doc/${id}`);
-    } catch {
-      void tell('We couldn’t make the design just now. Check your connection and try again.');
-    } finally {
-      setBusy('');
-    }
   };
   const makePdf = async (f: File) => {
     if (!uid) return;
@@ -155,9 +134,7 @@ export function AppFiles({ app, embedded = false }: { app: AppKey; embedded?: bo
         ]
       : app === 'reading'
         ? [{ label: 'New Reading Journal', run: () => void make('pd') }]
-        : app === 'design'
-          ? [{ label: 'Characters', run: () => setCharacters(true) }, { label: 'New design', run: () => void make('design', 'image') }]
-          : app === 'pdf'
+        : app === 'pdf'
           ? [{ label: 'New PDF', run: () => pdfIn.current?.click() }]
           : [
               { label: 'New recording', run: () => setRecording(true) },
@@ -199,7 +176,6 @@ export function AppFiles({ app, embedded = false }: { app: AppKey; embedded?: bo
             </button>
           ))}
         </header>
-        {app === 'design' && <Suspense fallback={<div className="dz-row dz-row-wait" />}><StartRow busy={!!busy} onPick={(t) => void makeFrom(t)} /></Suspense>}
         <div className="af-bar">
           <span className="af-tabs" role="tablist" aria-label="Which files">
             {tabs.map(([k, label]) => (
@@ -258,7 +234,6 @@ export function AppFiles({ app, embedded = false }: { app: AppKey; embedded?: bo
         )}
       </Content>
       <input ref={pdfIn} type="file" accept="application/pdf,.pdf" hidden onChange={(e) => (e.target.files?.[0] && void makePdf(e.target.files[0]), (e.target.value = ''))} />
-      {characters && <CharacterLibrary onClose={() => setCharacters(false)} />}
       {recording && uid && <MediaDialog classId={'user:' + uid} tab="record" noArchive onClose={() => setRecording(false)} onPick={() => setRecording(false)} />}
     </div>
   );

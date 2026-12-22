@@ -1,11 +1,11 @@
 import { HttpsError } from 'firebase-functions/v2/https';
 import { onCall } from '../costs/callable.js';
 import { routedImageResponse } from './image-provider.js';
-import { styleDirection } from '../designer/styles.js';
+import { styleDirection } from './picture-styles.js';
 import { authorizeTeacher, reserveSpeech } from '../speech/access.js';
 
 // A picture from a SuiteScript brief (@make kind "image"), made only when the teacher clicks Generate
-// in the placeholder's brief. The brief's style name picks the same art direction Designer uses.
+// in the placeholder's brief. The brief's style name picks its art direction (picture-styles.js).
 const STYLES = { 'suite photo': 'photo', 'suite bright': 'bright', 'suite storybook': 'storybook', 'suite editorial': 'editorial', 'suite ink': 'ink' };
 const SIZES = { '1:1': '1024x1024', '4:3': '1536x1024', '3:2': '1536x1024', '16:9': '1536x1024', '3:4': '1024x1536', '2:3': '1024x1536' };
 const text = (v, max) => typeof v === 'string' ? v.trim().slice(0, max) : '';

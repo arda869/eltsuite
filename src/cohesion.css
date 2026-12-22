@@ -4,12 +4,11 @@
    showing an empty scroll bar on pages that fit the screen. */
 :root:has(.suite-topbar) { overflow-y:auto; }
 .sr-only { position:absolute!important; width:1px!important; height:1px!important; padding:0!important; margin:-1px!important; overflow:hidden!important; clip-path:inset(50%)!important; white-space:nowrap!important; border:0!important; }
-.dz-drawer[hidden] { display:none!important; }
 .vx [hidden] { display:none!important; }
 :root .dp.k-doc .cd-top { top:var(--suite-header-height); }
 :root[data-standalone] .topbar.suite-topbar { top:env(safe-area-inset-top); }
-:is(.ai-assistant,.mi-dialog,.lesson-tool-dialog,.dz-ai,.ling-fields,.coach) select { min-height:36px; border:1px solid var(--hair-strong); border-radius:10px; color:var(--ink); background:var(--paper); padding:7px 12px; font:inherit; }
-:root :is(.sx>.sx-bar,.vx>.sx-bar,.dp>.dp-bar,.dz>.dz-top,.studio-bar) { box-sizing:border-box; height:var(--suite-header-height); min-height:var(--suite-header-height); flex-shrink:0; padding-block:8px; padding-inline:var(--suite-gutter); }
+:is(.ai-assistant,.mi-dialog,.lesson-tool-dialog,.ling-fields,.coach) select { min-height:36px; border:1px solid var(--hair-strong); border-radius:10px; color:var(--ink); background:var(--paper); padding:7px 12px; font:inherit; }
+:root :is(.sx>.sx-bar,.vx>.sx-bar,.dp>.dp-bar,.studio-bar) { box-sizing:border-box; height:var(--suite-header-height); min-height:var(--suite-header-height); flex-shrink:0; padding-block:8px; padding-inline:var(--suite-gutter); }
 .song-header>.ai-minimise { margin-left:auto; }
 @media(max-width:700px) { .song-header,.speech-head { flex-wrap:wrap; } .song-header>.ai-minimise,.speech-head>.ai-minimise { font-size:12px; } }
 :root .shell.shell { width:100%; max-width:var(--suite-width); margin:0 auto; padding:0 var(--suite-gutter) 12px; gap:var(--suite-space); }
@@ -264,8 +263,8 @@ body:has(.dock-bar) .development-shell{height:calc(100dvh - var(--suite-dock-spa
    same distance from the left edge and the same size, so it doesn't move when you go from app to app.
    html:root beats the page stylesheets that load later. */
 html:root .shell > .topbar.suite-topbar { width:calc(100% + 2 * var(--suite-gutter)); max-width:none; margin-inline:calc(-1 * var(--suite-gutter)); padding-inline:var(--suite-gutter); translate:none; }
-html:root :is(.topbar.suite-topbar, .sx-bar, .dp-bar, .dz-top, .studio-bar, .rhe-top) > .suite-mark,
-html:root :is(.topbar.suite-topbar, .sx-bar, .dp-bar, .dz-top, .studio-bar, .rhe-top) > a > .suite-mark { margin:0; padding:0; border:0; gap:10px; flex:none; }
+html:root :is(.topbar.suite-topbar, .sx-bar, .dp-bar, .studio-bar, .rhe-top) > .suite-mark,
+html:root :is(.topbar.suite-topbar, .sx-bar, .dp-bar, .studio-bar, .rhe-top) > a > .suite-mark { margin:0; padding:0; border:0; gap:10px; flex:none; }
 html:root .suite-mark > :is(.app-logo, svg:first-child) { width:28px !important; height:28px !important; flex:none; }
 html:root .suite-mark .suite-k { font:800 9.5px/1 var(--sans); letter-spacing:.14em; }
 html:root .suite-mark b, html:root .suite-mark b[style], html:root .suite-mark.dark b { font:500 20px/1.05 var(--serif); letter-spacing:-.01em; }

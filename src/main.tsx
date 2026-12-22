@@ -331,7 +331,7 @@ createRoot(document.getElementById('root')!).render(
           <Route path="/game-results/:runId" element={<TeacherOnly><QuizResultsPage /></TeacherOnly>} />
           <Route path="/quiz-results/:runId" element={<TeacherOnly><QuizResultsPage /></TeacherOnly>} />
           <Route path="/games" element={<TeacherOnly><GamesRetiredPage /></TeacherOnly>} />
-          <Route path="/design" element={<TeacherOnly><AppFiles app="design" /></TeacherOnly>} />
+          <Route path="/design" element={<Navigate to="/my-files" replace />} />
           <Route path="/recordings" element={<TeacherOnly><AppFiles app="recordings" /></TeacherOnly>} />
           <Route path="/s/:id" element={<SharedPage />} />
           <Route path="/call/:code" element={<CallPage />} />

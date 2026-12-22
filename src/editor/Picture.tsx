@@ -4,7 +4,7 @@ import {insideCommunicativeActivity} from '../communicative/pictureContext';
 import {savePrivateActivityPicture,copyPrivateActivityPicture} from '../communicative/privatePictures';
 import { MakePicture } from './MakePicture';
 import { isProxyTab } from '../lib/proxy';
-import { DesignerImages, CommonsImages } from '../design/InlineImages';
+import { CommonsImages } from './CommonsImages';
 import { zoomOf } from '../lib/zoom';
 import { mergeAttributes, Node } from '@tiptap/core';
 import { NodeViewContent, NodeViewWrapper, ReactNodeViewRenderer, type Editor, type JSONContent, type NodeViewProps } from '@tiptap/react';
@@ -54,13 +54,6 @@ export const PIC_MARKS: { k: PicMark; label: string }[] = [
   { k: 'A', label: 'A, B, C' },
   { k: 'i', label: 'i, ii, iii' },
 ];
-
-function designerSourceUrl(id: string) {
-  const match = window.location.pathname.match(/^\/class\/[A-Za-z0-9_-]+\/lesson\/[A-Za-z0-9_-]+$/);
-  const task = document.querySelector<HTMLElement>('[data-coach-task-id]')?.dataset.coachTaskId || '';
-  const returnTo = match && /^[A-Za-z0-9_-]{1,100}$/.test(task) ? match[0] + '?task=' + encodeURIComponent(task) : '';
-  return '/doc/' + id + (returnTo ? '?returnTo=' + encodeURIComponent(returnTo) : '');
-}
 
 // The label of the picture at pos: it counts the pictures with the same kind of label before it.
 export function pictureLabel(doc: { descendants: (f: (n: { type: { name: string }; attrs: Record<string, unknown> }, p: number) => boolean | void) => void }, pos: number, mark: string) {
@@ -257,7 +250,7 @@ function picWhere(editor: Editor, pos: number) {
 
 function PictureView({ node, updateAttributes, selected, editor, getPos }: NodeViewProps) {
   const { classId } = useEditorClass();
-  const a = node.attrs as { w: number; h: number; src: string; alt: string; credit?:string; designerId?:string; size: PicSize; mark: PicMark; crop: string; ar: number; filter: string; cover: CoverMode; grid: number; coverBy: string; pid: string; tags: PicTag[]; bw?: string; generatedBrief?: Record<string, unknown>; align?: string };
+  const a = node.attrs as { w: number; h: number; src: string; alt: string; credit?:string; size: PicSize; mark: PicMark; crop: string; ar: number; filter: string; cover: CoverMode; grid: number; coverBy: string; pid: string; tags: PicTag[]; bw?: string; generatedBrief?: Record<string, unknown>; align?: string };
   const [briefOpen, setBriefOpen] = useState(false);
   const replacementFile = useRef<HTMLInputElement>(null);
   const [replacementError, setReplacementError] = useState('');
@@ -381,7 +374,7 @@ function PictureView({ node, updateAttributes, selected, editor, getPos }: NodeV
 // black-and-white version and crop under More.
 function PicturePanel({ editor, node, pos, update }: ElementProps) {
   const { classId } = useEditorClass();
-  const a = node.attrs as { w: number; h: number; alt: string; designerId?: string; size: PicSize; mark: PicMark; cover: CoverMode; grid: number; coverBy: string; pid: string; tags: PicTag[]; bw?: string };
+  const a = node.attrs as { w: number; h: number; alt: string; size: PicSize; mark: PicMark; cover: CoverMode; grid: number; coverBy: string; pid: string; tags: PicTag[]; bw?: string };
   const [sizeFor, setSizeFor] = useState<'screen' | 'paper'>('screen');
   const paper = (node.attrs.print ?? null) as { mm: number; hmm?: number } | null;
   // The size the picture shows at now, so the fields start from what the teacher sees.
@@ -459,13 +452,6 @@ function PicturePanel({ editor, node, pos, update }: ElementProps) {
           <span className="el-row">
             <button type="button" className="btn" onClick={() => picAct(pos, 'crop')}>Crop and colour</button>
           </span>
-          {!!a.designerId && /^[A-Za-z0-9_-]{1,100}$/.test(a.designerId) && (
-            <div className="el-field">
-              <span className="el-label">Original design</span>
-              <span className="el-row"><a className="btn" href={designerSourceUrl(a.designerId)} target="_blank" rel="noopener noreferrer">Edit source in Design</a></span>
-              <PHint>Insert the picture again to use later changes.</PHint>
-            </div>
-          )}
         </>
       }
     />
@@ -536,7 +522,6 @@ export const Picture = Node.create({
     // A picture only for decoration: screen readers skip it and the accessibility check accepts no description.
     decorative: { default: false, parseHTML: (element: HTMLElement) => element.hasAttribute('data-decorative'), renderHTML: (attrs: Record<string, unknown>) => (attrs.decorative ? { 'data-decorative': '' } : {}) },
     credit: { default: '' },
-    designerId: { default: '', parseHTML: (element: HTMLElement) => element.getAttribute('data-designer-id') || '', renderHTML: (attrs: Record<string, unknown>) => attrs.designerId ? { 'data-designer-id': attrs.designerId } : {} },
     size: { default: 'm' },
     mark: { default: '' },
     crop: { default: '' }, // "x y w h" fractions
@@ -568,7 +553,7 @@ export const Picture = Node.create({
 // The task instruction holds pictures too (pasted with Ctrl+V), saved as in the task.
 export const INSTR_PICTURES: InstrPictures = { node: Picture, upload: (classId, file) => uploadPicture(classId, file) };
 
-export function insertPictures(editor: Editor, srcs: string[], opts: { size?: PicSize; mark?: PicMark; alt?: string; caption?: string; credit?: string; designerId?: string; designerIds?: string[] } = {}) {
+export function insertPictures(editor: Editor, srcs: string[], opts: { size?: PicSize; mark?: PicMark; alt?: string; caption?: string; credit?: string } = {}) {
   let mark: PicMark = opts.mark ?? '';
   if (opts.mark === undefined)
     editor.state.doc.descendants((n) => {
@@ -578,7 +563,7 @@ export function insertPictures(editor: Editor, srcs: string[], opts: { size?: Pi
   editor
     .chain()
     .focus()
-    .insertContent(srcs.map((src, i) => ({ type: 'picture', attrs: { src, alt: opts.alt ?? '', credit:opts.credit??'', size: opts.size ?? 'm', mark, designerId: opts.designerIds?.[i] ?? opts.designerId ?? '' }, ...(opts.caption?.trim() ? { content: [{ type: 'text', text: opts.caption.trim() }] } : {}) })))
+    .insertContent(srcs.map((src) => ({ type: 'picture', attrs: { src, alt: opts.alt ?? '', credit:opts.credit??'', size: opts.size ?? 'm', mark }, ...(opts.caption?.trim() ? { content: [{ type: 'text', text: opts.caption.trim() }] } : {}) })))
     .run();
 }
 
@@ -605,11 +590,11 @@ const savedQuality = (): PicQuality => {
 // onPick in place of the task, kept private to the activity, and the card's own options (where the
 // picture goes) take the place of size and label.
 export type PicturePick = { title: string; options: ReactNode; onPick: (src: string, about: { alt: string; credit: string }) => void };
-export function PictureDialog({ editor, classId, onClose, initialDesignId = '', returnTo = '', pick }: { editor?: Editor; classId: string; onClose: () => void; initialDesignId?: string; returnTo?: string; pick?: PicturePick }) {
+export function PictureDialog({ editor, classId, onClose, pick }: { editor?: Editor; classId: string; onClose: () => void; pick?: PicturePick }) {
   const { user, profile } = useAuth();
   // Learners can add pictures to a document they may edit, but AI is for teachers.
   const canMake = profile?.role === 'teacher' && !isProxyTab();
-  const [tab, setTab] = useState<'new' | 'archive' | 'designer' | 'commons' | 'ai'>(initialDesignId ? 'designer' : 'archive');
+  const [tab, setTab] = useState<'new' | 'archive' | 'commons' | 'ai'>('archive');
   const [alt, setAlt] = useState('');
   const [size, setSize] = useState<PicSize>('m');
   const [quality, setQualityState] = useState<PicQuality>(savedQuality);
@@ -662,23 +647,22 @@ export function PictureDialog({ editor, classId, onClose, initialDesignId = '', 
     setBusy(items.length > 1 ? `Adding ${items.length} pictures…` : 'Adding…');
     try {
       const srcs: string[] = [];
-      const designerIds: string[] = [];
       for (const it of items) {
         let src = '';
         if (it.link) src = it.link;
         else if (classId) src = inActivity()?await copyPrivateActivityPicture(classId,it):'media:'+(await mediaIn(user.uid,it,classId));
         else if (it.home) src = await imageToData(await (await fetch(await mediaUrl(it.home.classId, it.home.mediaId))).blob(), 1100);
-        if (src) { srcs.push(src); designerIds.push(it.designerId || ''); }
+        if (src) srcs.push(src);
       }
-      place(srcs, { size, mark, alt, caption: alt, designerIds });
+      place(srcs, { size, mark, alt, caption: alt });
       onClose();
     } catch {
       setBusy('We couldn’t add that picture.');
     }
   };
-  const fromDesign = async (blob:Blob,title:string,credit='',designerId='') => {
-    const src=classId?(inActivity()?await savePrivateActivityPicture(classId,await preparePicture(blob,quality)):await uploadPicture(classId,blob,quality,title,'',designerId)):await imageToData(blob,1100);
-    place([src],{size,mark,alt:alt||title,caption:alt,credit,designerId});onClose();
+  const fromCommons = async (blob: Blob, title: string, credit = '') => {
+    const src=classId?(inActivity()?await savePrivateActivityPicture(classId,await preparePicture(blob,quality)):await uploadPicture(classId,blob,quality,title)):await imageToData(blob,1100);
+    place([src],{size,mark,alt:alt||title,caption:alt,credit});onClose();
   };
   // A picture made with AI is stored as an uploaded one is, with a copy in My Files; its description is its alt text.
   const useMade = async (blob: Blob, about: string) => {
@@ -725,7 +709,6 @@ export function PictureDialog({ editor, classId, onClose, initialDesignId = '', 
     { k: 'archive' as const, label: 'My Files', icon: 'folder', about: 'Pictures you have used before, in your folders. Opens where you were last time.' },
     { k: 'new' as const, label: 'Upload', icon: 'upload', about: 'From your computer or phone. Each picture is kept in My Files too.' },
     ...(canMake ? [{ k: 'ai' as const, label: 'Make a picture with AI', icon: 'ai', about: 'Describe it, then check what we make.' }] : []),
-    { k: 'designer' as const, label: 'Design', icon: 'design', about: 'Posters, flashcards and pictures you made in Design.' },
     { k: 'commons' as const, label: 'Wikimedia Commons', icon: 'search', about: 'Free photos and drawings, with a credit line added for you.' },
   ];
   return (
@@ -764,8 +747,7 @@ export function PictureDialog({ editor, classId, onClose, initialDesignId = '', 
           </div>
         </>
       ) : tab === 'ai' ? null
-        : tab === 'designer' ? <DesignerImages uid={user?.uid} initialSelectedId={initialDesignId} returnTo={returnTo} onPick={fromDesign} />
-        : tab === 'commons' ? <CommonsImages onPick={fromDesign} />
+        : tab === 'commons' ? <CommonsImages onPick={fromCommons} />
         : <ArchivePicker uid={user?.uid} kind="image" multiple={!pick} onPick={fromArchive} busy={!!busy} onUpload={() => setTab('new')} />}
       {/* Kept while the window is open, so a description or a picture being made isn’t lost by looking elsewhere. */}
       {canMake && <div hidden={tab !== 'ai'}><MakePicture onUse={useMade} /></div>}

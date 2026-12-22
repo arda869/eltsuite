@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { arrangeMapItems, mapItemBounds } from '../src/design/mapLayout.ts';
+import { arrangeMapItems, mapItemBounds } from '../src/figures/mapLayout.ts';
 
 const icon = (id, x, y = .5, w = .1, h = .1) => ({ id, kind: 'icon', icon: 'tree', x, y, w, h });
 const left = item => mapItemBounds(item).left;

@@ -154,13 +154,13 @@ export function nativeImportedElements(elements=[],prefix='import',{addBank=true
   else if(e.kind==='phoncard')nodes=[...paragraphs(e.prompt),{type:'paragraph',content:[{type:'phonCard',attrs:{sound:d.sound.replace(/^\/|\/$/g,''),accent:d.accent,kind:d.show,by:''}}]}];
   else if(e.kind==='dictcut')nodes=[...paragraphs(e.prompt),{type:'dictCut',attrs:{word:d.word,data:Object.fromEntries(Object.entries({pos:d.pos,meaning:d.meaning,example:d.example,ipa:d.ipa}).filter(([,v])=>v))}}];
   else if(e.kind==='chart'){
-   // The same chart model as Designer and the task editor; colours come from the house chart palette.
+   // The same chart model as the task editor; colours come from the house chart palette.
    const palette=['#443a40','#9b86b5','#6e9aa0','#d69b68','#b9c0ad','#c76d6d'];const n=d.categories.length;
    const series=d.series.map((s,k)=>({name:s.name,values:Array.from({length:n},(_,i)=>Number(s.values[i])||0),color:palette[k%palette.length]}));
    nodes=[...paragraphs(e.prompt),{type:'chart',attrs:{id:id+'_chart',figure:{kind:'chart',chart:d.chart,title:d.title,categories:d.categories,series,...(d.unit?{unit:d.unit}:{}),...(d.xLabel?{xLabel:d.xLabel}:{}),...(d.yLabel?{yLabel:d.yLabel}:{})},caption:d.caption||''}}];
   }
   else if(e.kind==='map'){
-   // Drawn like an exam plan (src/design/mapRender.ts). Lines and areas keep their points; places their box.
+   // Drawn like an exam plan (src/figures/mapRender.ts). Lines and areas keep their points; places their box.
    const lines=new Set(['road','river','footpath','wall','fence','bridge','area']);
    const pair=(d.panels??[]).length===2;
    const extra=item=>({...(item.label?{label:item.label}:{}),...(item.style?{style:item.style}:{}),...(['hatch','cross','dots','grey'].includes(item.pattern)?{pattern:item.pattern}:{}),...(item.icon&&item.kind==='icon'?{icon:item.icon}:{}),...(item.dashed?{dashed:true}:{}),...(item.rotation?{rotation:item.rotation}:{}),...(pair?{panel:item.panel===1?1:0}:{}),...(item.kind==='key'&&item.entries?.length?{entries:item.entries}:{})});

@@ -41,7 +41,7 @@ try {
   await page.waitForLoadState('networkidle');
   const demo = await page.evaluate(async () => {
     const d = JSON.parse(localStorage.getItem('mockdemo')), fs = await import('/test/mock/firestore.ts');
-    const { addTask } = await import('/src/lib/tasks.ts'), { MAP_PRESETS, cloneFigure } = await import('/src/design/figureTemplates.ts');
+    const { addTask } = await import('/src/lib/tasks.ts'), { MAP_PRESETS, cloneFigure } = await import('/src/figures/figureTemplates.ts');
     const prefix = `classes/${d.classId}/items/${d.itemId}/tasks/`, store = JSON.parse(localStorage.getItem('mockfs'));
     for (const k of Object.keys(store)) if (k.startsWith(prefix)) await fs.deleteDoc(fs.doc({}, k));
     const figure = cloneFigure(MAP_PRESETS.find(p => p.id === 'recreation').figure);

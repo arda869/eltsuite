@@ -551,7 +551,6 @@ export const APP_LIST: { k: string; name: string; about: string }[] = [
   { k: 'messages', name: 'Messages', about: 'Chats with learners and other teachers' },
   { k: 'colleagues', name: 'Colleagues', about: 'Sharing lessons and files with other teachers' },
   { k: 'guide', name: 'Guide', about: 'How ELT Suite works, with things to try' },
-  { k: 'design', name: 'Design', about: 'Posters, flashcards and labelled pictures. Early: off unless you turn it on' },
 ];
 
 export type OrgClass = ClassDocLike & { id: string };

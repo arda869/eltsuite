@@ -22,7 +22,6 @@ export const APP_MARKS = {
   rooms: "<rect x=\"3\" y=\"6.3\" width=\"12.6\" height=\"11.4\" rx=\"2.6\"/><path d=\"M15.6 10.6 21 7.7v8.6l-5.4-2.9z\"/>",
   lessons: "<rect x=\"4.5\" y=\"3.5\" width=\"15\" height=\"17\" rx=\"2\"/><path d=\"M8 8h.01M8 12h.01M8 16h.01\" stroke-width=\"2.6\"/><path d=\"M11 8h5M11 12h5M11 16h3\"/>",
   collab: "<path d=\"M13.5 20.5H6.5A1.5 1.5 0 0 1 5 19V5a1.5 1.5 0 0 1 1.5-1.5h9A1.5 1.5 0 0 1 17 5v4.5\"/><path d=\"M8.3 8h5.4M8.3 11.4h3.4\"/><circle cx=\"17.3\" cy=\"14.2\" r=\"2.2\"/><path d=\"M13.4 20.5a3.9 3.9 0 0 1 7.8 0\"/>",
-  design: "<circle cx=\"8.3\" cy=\"8.3\" r=\"3.8\"/><rect x=\"12.7\" y=\"12.7\" width=\"7.3\" height=\"7.3\" rx=\"1.4\"/><path d=\"M8.3 13.4l3.9 6.6H4.4z\"/><path d=\"M16.4 3.6v5.4M13.7 6.3h5.4\"/>",
   pdf: "<path d=\"M6.5 3.5h7.6L18.5 8v11a1.5 1.5 0 0 1-1.5 1.5H6.5A1.5 1.5 0 0 1 5 19V5a1.5 1.5 0 0 1 1.5-1.5z\"/><path d=\"M13.8 3.7V8.2h4.5\"/><path d=\"M8.3 12.2h7.4M8.3 15.6h4.6\"/><path d=\"M7.6 15.6h8.8\" stroke-width=\"3.4\" stroke-opacity=\".3\"/>",
   recordings: "<rect x=\"8.8\" y=\"3.5\" width=\"6.4\" height=\"10.5\" rx=\"3.2\"/><path d=\"M5.8 11.3a6.2 6.2 0 0 0 12.4 0M12 17.5v3M9 20.5h6\"/>",
   video: "<rect x=\"3.5\" y=\"3.8\" width=\"17\" height=\"11.4\" rx=\"2.2\"/><path d=\"M10.6 7.3v4.4l3.7-2.2z\" fill=\"currentColor\"/><path d=\"M3.5 19.5h17\"/><path d=\"M9 17.6v3.8\"/>",
@@ -41,7 +40,6 @@ export const APP_MARKS = {
 } as const;
 
 export function appMark(k: string) {
-  if (k === 'storyboard') return APP_MARKS.design;
   if (k === 'reading') return APP_MARKS.reading;
   return APP_MARKS[k as keyof typeof APP_MARKS];
 }
@@ -57,7 +55,6 @@ const APPS: App[] = [
   { k: 'collab', group: 'make', name: 'Collab', about: 'Documents written together, live', to: '/collab', teacher: true, color: '#2f6f9f', glyph: APP_MARKS.collab, icon: I(APP_MARKS.collab) },
   { k: 'development', group: 'develop', name: 'Teacher’s Companion', about: 'Reflect, plan and talk through your teaching', to: '/coach', teacher: true, color: '#a56748', glyph: APP_MARKS.development, icon: I(APP_MARKS.development) },
   { k: 'pdf', group: 'make', name: 'PDF', about: 'PDFs to write on, alone or together', to: '/pdf', teacher: true, color: '#a6463a', glyph: APP_MARKS.pdf, icon: I(APP_MARKS.pdf) },
-  { k: 'design', group: 'make', name: 'Design', about: 'Posters, cards, labelled pictures and classroom games', to: '/design', teacher: true, color: '#6d5bd0', glyph: APP_MARKS.design, icon: I(APP_MARKS.design) },
   { k: 'video', group: 'make', name: 'Video editor', about: 'Edit classroom videos and reuse characters', to: '/studio/video', teacher: true, color: '#487d87', glyph: APP_MARKS.video, icon: I(APP_MARKS.video) },
   { k: 'recordings', group: 'make', name: 'Recordings', about: 'Recordings with scripts, to use in any lesson', to: '/recordings', teacher: true, color: '#a8473a', glyph: APP_MARKS.recordings, icon: I(APP_MARKS.recordings) },
   { k: 'messages', group: 'share', name: 'Messages', about: 'Chats with learners and colleagues', to: '/messages', color: '#7a4fa3', glyph: APP_MARKS.messages, icon: I(APP_MARKS.messages) },
@@ -77,7 +74,7 @@ export const SUITE_APPS: readonly Pick<App, 'k' | 'name' | 'about' | 'color' | '
 export const appLogoStroke = (size: number) => size <= 22 ? 1.8 : size <= 30 ? 1.5 : 1.4;
 
 export function AppLogo({ k, size = 30 }: { k: string; size?: number }) {
-  const a = APPS.find((x) => x.k === (k === 'storyboard' ? 'design' : k));
+  const a = APPS.find((x) => x.k === k);
   if (!a) return null;
   return (
     <span className="app-logo" style={{ width: size, height: size, ['--app' as string]: a.color }} aria-hidden="true">
@@ -88,7 +85,7 @@ export function AppLogo({ k, size = 30 }: { k: string; size?: number }) {
 
 // Teaching first, then the apps you make and keep materials in, then where ideas come from, then people.
 // Help and running ELT Suite come last.
-const ORDER = ['home', 'classes', 'lessons', 'timetable', 'rooms', 'collab', 'design', 'pdf', 'recordings', 'video', 'files', 'resourcehub', 'development', 'messages', 'colleagues', 'guide', 'superadmin', 'orgadmin'];
+const ORDER = ['home', 'classes', 'lessons', 'timetable', 'rooms', 'collab', 'pdf', 'recordings', 'video', 'files', 'resourcehub', 'development', 'messages', 'colleagues', 'guide', 'superadmin', 'orgadmin'];
 const rank = (k: string) => (ORDER.indexOf(k) + 1 || 99);
 
 // Fetch an app's code as the pointer reaches its tile, before navigation starts.
@@ -100,7 +97,6 @@ const appModules: Record<string, () => Promise<unknown>> = {
   rooms: () => import('../pages/RoomsPage'),
   lessons: () => import('../pages/AppFiles'),
   collab: () => import('../pages/AppFiles'),
-  design: () => import('../pages/AppFiles'),
   pdf: () => import('../pages/AppFiles'),
   development: () => import('../coach/TeacherCompanionPage'),
   recordings: () => import('../pages/AppFiles'),

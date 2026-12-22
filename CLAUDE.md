@@ -20,7 +20,7 @@ Every word on the site, in emails and in notifications follows this. Read it bef
 - **Short sentences, everyday words.** Say what a thing does and what to do next. One idea per sentence.
 - **British English:** organisation, colour, centre, programme, licence (noun), enrol, practise (verb).
 - **Sentence case** everywhere: buttons, headings, tabs, menus. Only names keep capitals (Classes,
-  Studio, Rooms, Collab, Slides, Print, Files, Design, Teach live, Super Admin).
+  Studio, Rooms, Collab, Slides, Print, Files, Teach live, Super Admin).
 - **Buttons are verbs** that say what happens: "Make a class", "Save", "Send invitation". Not "OK",
   "Submit" or "Click here". Use "make" over "create" in everyday copy.
 - **Errors:** say what happened, then what to do, and reassure if work is safe. Never blame the teacher.
@@ -152,15 +152,15 @@ recounted every 15 minutes by `scripts/space.mjs`; call minutes come from Daily 
 which also pauses the organisation's class rooms past the limit (`video.paused`); the rules stop new
 calls (`callRooms`), new teachers joining and codes being made past the limits.
 
-## Design
+## Pictures
 
-Design (`src/design/`, kind `design` in `sharedDocs`) makes posters, flashcards, labelled pictures and
-worksheets. Pages are `dpages`, every thing on a page is its own record in `dels` (so people editing
-together see each other's changes at once), the accent colour is `dmeta/main`, and pictures are the file's
-own media (`doc:<id>`). `src/design/render.ts` draws a page on a canvas, the same way on screen and for
-downloads. Teaching tools: numbered labels with a learners' copy (words become lines), a word bank, covers
-(blur, pixels, a plain cover, a mystery card), learner A / learner B things, cut-out cards, background
-removal and print-friendly pictures. Free pictures come from Wikimedia Commons, with a credit line.
+A picture is added from one window everywhere (`src/editor/Picture.tsx`): My Files, Upload, Make a
+picture with AI (`MakePicture.tsx`, teachers only) and Wikimedia Commons (`src/lib/commons.ts`, with a
+credit line). Pictures in My Files open over the page (`src/lib/pictures.ts`,
+`src/components/FilePictureViewer.tsx`): it is not an app and edits nothing. Lessons use the same viewer
+(`PictureViewer.tsx`). Charts and maps are drawn and edited in `src/figures/`, in lessons only. The
+Design app was removed in December 2026: a leftover file of a kind that isn't in `KIND_LABEL` shows as a
+plain file that can only be deleted.
 
 ## AI models
 

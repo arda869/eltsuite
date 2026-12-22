@@ -13,8 +13,8 @@ function dbWith(getData) { return { doc(path) { assert.equal(path, LIVE_ROUTING_
 
 test('every registered action has an explicit default and compatible model choices', () => {
   assert.equal(TEXT_ACTIONS.length, 31); // one more: flashcard drafts
-  assert.equal(MEDIA_ACTIONS.length, 14);
-  assert.equal(AI_ACTIONS.length, 45);
+  assert.equal(MEDIA_ACTIONS.length, 12);
+  assert.equal(AI_ACTIONS.length, 43);
   assert.deepEqual(TEXT_ACTIONS.map(action => action.id).sort(), Object.keys(JOB_MODEL).sort());
   for (const action of TEXT_ACTIONS) {
     assert.equal(action.defaultModel, JOB_MODEL[action.id]);
@@ -96,10 +96,10 @@ test('media actions keep compatible provider choices and their deployed defaults
     assert.ok(action.models.includes(action.defaultModel));
     for (const id of action.models) assert.equal(ALL_MODELS[id].modality, action.modality);
   }
-  const db = dbWith(() => ({ routes: { designer_image: 'gemini-3.1-flash-image', recording_speech: 'eleven_v4' } }));
-  assert.equal(await liveMediaModelFor('designer_image', 'gpt-image-2.5-sunburst', { db }), 'gemini-3.1-flash-image');
+  const db = dbWith(() => ({ routes: { brief_image: 'gemini-3.1-flash-image', recording_speech: 'eleven_v4' } }));
+  assert.equal(await liveMediaModelFor('brief_image', 'gpt-image-2.5-sunburst', { db }), 'gemini-3.1-flash-image');
   assert.equal(await liveMediaModelFor('recording_speech', 'gpt-realtime-2.1-mini', { db }), 'eleven_v4');
-  assert.throws(() => mediaModelFor('designer_image', null, { designer_image: 'scribe_v3' }));
+  assert.throws(() => mediaModelFor('brief_image', null, { brief_image: 'scribe_v3' }));
   assert.throws(() => mediaModelFor('plan', 'gpt-6.1-sol'));
   assert.throws(() => mediaModelFor('recording_speech', null, { recording_speech: null }));
   assert.equal(Object.values(TEXT_MODELS).filter(model => model.family === 'DeepSeek' && model.provider === 'Google Cloud').length, 2);

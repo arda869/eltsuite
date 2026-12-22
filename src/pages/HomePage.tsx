@@ -60,7 +60,6 @@ const MAKE: { label: string; colour: string; glyph: string; make?: DocKind; to?:
   { label: 'Flashcards', colour: '#8a4f9e', glyph: FILE_MARKS.flash, make: 'flash' },
   { label: 'Reading Journal', colour: '#3c7c8c', glyph: APP_MARKS.reading, make: 'pd' },
   { label: 'Recording', colour: '#a8473a', glyph: APP_MARKS.recordings, to: '/studio/sound/new' },
-  { label: 'Design', colour: '#6d5bd0', glyph: APP_MARKS.design, to: '/design' },
   { label: 'PDF', colour: '#a6463a', glyph: APP_MARKS.pdf, to: '/pdf' },
 ];
 
@@ -349,7 +348,6 @@ export function HomePage() {
           learners: learners > 0,
           lesson: lessons > 0,
           doc: (docs.mine ?? []).some((d) => d.kind === 'doc'),
-          design: (docs.mine ?? []).some((d) => d.kind === 'design'),
         }} />
 
         <div className={'ht-grid' + (editing ? ' is-editing' : '')}>

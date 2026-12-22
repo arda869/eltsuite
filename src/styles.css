@@ -8231,7 +8231,6 @@ button.sbl-card:hover { border-color: var(--hair-strong); }
 .sh-block[data-drop=after]::after { bottom: -2.5mm; }
 .fk-storyboard { --fk: #4f7a55; }
 .fk-file { --fk: #5d6b7a; }
-.fk-design { --fk: #6d5bd0; }
 .dp.k-file { --dp: #5d6b7a; }
 .anyf { flex: 1; display: grid; place-items: center; padding: 40px 16px; }
 .anyf-card { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 10px; max-width: 460px; padding: 36px 32px 32px; background: var(--card, #fff); border: 1px solid var(--hair); border-radius: 18px; box-shadow: 0 10px 30px -18px rgba(38, 36, 32, 0.35); }
@@ -8838,7 +8837,7 @@ html:has(.msg), body:has(.msg) { overflow: hidden; overscroll-behavior: none; he
 /* The closed Messages launcher has its own bottom strip, outside app canvases. */
 /* Messages live in the top bar now: nothing at the bottom takes room from the page. */
 body:has(.dock-bar){--suite-dock-space:0px}
-body:has(.dock-bar) :is(.shell.wide,.lib-shell,.dp.k-doc,.dp.k-slide,.dp.k-flash,.dp.k-pd,.dp.k-design){height:calc(100dvh - var(--proxy-h,0px) - var(--suite-dock-space));min-height:0}
+body:has(.dock-bar) :is(.shell.wide,.lib-shell,.dp.k-doc,.dp.k-slide,.dp.k-flash,.dp.k-pd){height:calc(100dvh - var(--proxy-h,0px) - var(--suite-dock-space));min-height:0}
 body:has(.dock-bar) .shell:not(.wide){min-height:calc(100dvh - var(--suite-dock-space))}
 body:has(.dock-bar) .dp{min-height:calc(100dvh - var(--suite-dock-space))}
 @media(max-width:760px){.shell{padding-inline:8px;gap:10px}.coach:not(.dock-coach){padding:18px 12px}.set-page{width:calc(100% - 20px)}}
