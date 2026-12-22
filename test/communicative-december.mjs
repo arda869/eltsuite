@@ -98,7 +98,7 @@ test('new kinds import, seal and round-trip through SuiteScript with private ans
 });
 
 test('print revisions remove redundant answer spaces and preserve ring/bubble compatibility', () => {
-  const ranking = printActivity(config('ranking', 4)); assert.equal(ranking.length, 1); assert.ok(ranking[0].html.includes('--pa-cols:1')); assert.ok(!ranking[0].html.includes('pa-ranking-list'));
+  const ranking = printActivity(config('ranking', 4)); assert.equal(ranking.length, 1); assert.equal(ranking[0].cutout, false, 'the ideas are listed, not cut out'); assert.equal((ranking[0].html.match(/pa-rank-box/g) ?? []).length, 4); assert.ok(!ranking[0].html.includes('pa-ranking-list'));
   const survey = config('survey', 1); survey.items[0].options = ['Walk', 'Bus']; const surveyHtml = printActivity(survey)[0].html; assert.ok(!surveyHtml.includes('Tally')); assert.equal((surveyHtml.match(/pa-tick-box/g) ?? []).length, 10);
   assert.ok(!printActivity(config('guessChart', 4))[0].html.includes('pa-chart-rays'));
   assert.ok(!printActivity(config('findSomeone', 6))[0].html.includes('pa-answer-line'));

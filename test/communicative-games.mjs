@@ -211,15 +211,15 @@ test('Counters: the first to Finish, all counters home or a number of accepted m
   assert.deepEqual(m.counterRules(c).at(-1), 'The first player to get all their counters to Finish wins.');
 });
 
-test('Counters: print the board with its lines and rules, and counters to cut out', () => {
+test('Counters: print the board with its lines and rules, and coins for counters', () => {
   const c = board({ counterOccupied: 'bump', counterCount: 2 });
-  const [sheet, counters] = printActivity(c);
-  assert.equal(sheet.cutout, false); assert.equal(counters.cutout, true);
+  const pieces = printActivity(c), [sheet] = pieces;
+  assert.equal(pieces.length, 1, 'no counters to cut out'); assert.equal(sheet.cutout, false);
+  assert.match(sheet.html, /Use 2 coins as your counters\./, 'the rules say what to use');
   assert.equal((sheet.html.match(/<line /g) ?? []).length, 7);
   assert.equal((sheet.html.match(/class="pa-ct-space/g) ?? []).length, 6);
   for (const rule of m.counterRules(c)) assert.ok(sheet.html.includes(rule.replace(/’/g, '’')), rule);
   assert.match(sheet.html, />Start</); assert.match(sheet.html, />Finish</);
-  assert.equal((counters.html.match(/class="pa-ct-counter /g) ?? []).length, 12);
 });
 
 test('Import makes both games, with their settings and review notes', () => {

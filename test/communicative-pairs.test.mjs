@@ -116,9 +116,9 @@ test('4.08 a tie reads the same for the teacher and the learners: two sentences,
   assert.equal(auctionOutcome(c, s, none), 'Nobody bought this sentence.');
 });
 
-test('4.08 one team budget sheet per team prints the lot table and the rewrite line, with no answers', () => {
+test('4.08 the team budget sheet prints once, in the lesson, with the lot table and the rewrite line, with no answers', () => {
   const pieces = printActivity(auction({ printCards: 3 }));
-  assert.equal(pieces.length, 3, 'one sheet for each team');
+  assert.equal(pieces.length, 1, 'one sheet, however many teams: learners who need more print the page again');
   for (const { html, label } of pieces) {
     assert.equal(label, 'Team budget sheet');
     const headings = [...html.matchAll(/<th[^>]*>([^<]*)<\/th>/g)].map(m => m[1]);

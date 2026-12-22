@@ -196,7 +196,7 @@ try {
   const html = await t.evaluate(async ({ plan, made, imported }) => {
     const { flattenTask } = await import('/src/lib/worksheet.ts'), { worksheetHtml } = await import('/src/lib/worksheetHtml.ts');
     const items = plan.flatMap(({ kind, label }) => [[label, made[kind]], [label + ' (imported)', imported[kind]]]).map(([title, node]) => ({ kind: 'task', task: flattenTask({ title, instructions: 'Work with your partner.', content: { type: 'doc', content: [node] } }) }));
-    return worksheetHtml('Activities for pairs, groups and teams', items, { media: {}, header: true, key: false, paper: 'A4', columns: 1, accent: '#5b8881', className: 'Synthetic test class', level: 'B1' });
+    return worksheetHtml('Activities for pairs, groups and teams', items, { media: {}, header: true, key: false, notes: true, paper: 'A4', columns: 1, accent: '#5b8881', className: 'Synthetic test class', level: 'B1' });
   }, { plan: PLAN.map(({ kind, label }) => ({ kind, label })), made: Object.fromEntries(PLAN.map(p => [p.kind, made[p.kind].node])), imported });
   const out = await ctx.newPage(); out.on('pageerror', e => errors.push(e.message));
   await out.setViewportSize({ width: 900, height: 1200 });
