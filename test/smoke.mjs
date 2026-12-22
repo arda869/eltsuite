@@ -5090,12 +5090,202 @@ const J = {
     await s.p.goto(joinLink);
     await see(s.p, 'h1:has-text("Join your class")', 'learner joining from the copied link');
     if (await s.p.getByLabel('Class code').inputValue() !== classCode) throw Error('The class code was not filled in for the learner.');
-    await s.p.getByRole('textbox', { name: 'Your full name' }).fill('Mia Chan');
+    await s.p.getByRole('textbox', { name: 'Your name' }).fill('Mia Chan');
     const mia = s.demo.pins.find((entry) => entry.name === 'Mia Chan');
     if (!mia?.pin) throw Error('The demo learner PIN was not available.');
     await s.p.getByLabel('PIN digit 1').fill(mia.pin);
     await s.p.getByRole('button', { name: 'Join class' }).click();
     await see(s.p, 'text=Demo class', 'the class after the learner joins');
+    return s;
+  },
+  'Joining: teachers are told to add names first, and the join form shows every box and says what is missing': async (b) => {
+    const s = await session(b);
+    // A class with no learners yet.
+    await s.p.evaluate((id) => {
+      const fs = JSON.parse(localStorage.getItem('mockfs'));
+      const { classCode, ...rest } = fs[`classes/${id}`];
+      fs['classes/empty-class'] = { ...rest, name: 'Empty class', classCode: 'EMP-101', learnerCount: 0 };
+      fs['classCodes/EMP-101'] = { classId: 'empty-class', className: 'Empty class', teacherId: 'teacher1', roster: [] };
+      localStorage.setItem('mockfs', JSON.stringify(fs));
+    }, s.demo.classId);
+    await s.p.goto(`${BASE}/`);
+    const step = s.p.locator('.gs-step', { hasText: 'Add your learners' });
+    await step.waitFor({ timeout: 30000 });
+    if (await s.p.getByText('They join with the class code').count()) throw Error('Get started still says learners join with only the class code.');
+    await step.click();
+    await s.p.waitForURL(/\/class\/empty-class\?tab=learners&add=1/);
+    const box = s.p.locator('.side-form textarea');
+    await box.waitFor();
+    await s.p.waitForFunction(() => document.activeElement?.matches('.side-form textarea'), null, { timeout: 5000 });
+    await s.p.goto(`${BASE}/class/empty-class`);
+    const rail = s.p.locator('.class-rail');
+    await rail.getByText('Add your learners’ names and each one gets a PIN.', { exact: false }).waitFor();
+    await s.p.getByRole('button', { name: 'Add your learners’ names first' }).waitFor();
+    await s.p.getByRole('button', { name: 'Project QR' }).click();
+    const projector = s.p.getByRole('dialog', { name: 'Invite learners to Empty class' });
+    await projector.getByText('Add your learners’ names', { exact: false }).waitFor();
+    await projector.getByRole('button', { name: 'Close learner invitation' }).click();
+    await rail.getByRole('button', { name: 'Add learners', exact: true }).click();
+    await box.waitFor();
+    await axe(s.p, 'Class with no learners', A11Y_FOUND);
+    // The learner's side.
+    await s.p.evaluate(() => { sessionStorage.removeItem('mockuid'); localStorage.removeItem('mockuid'); });
+    await s.p.setViewportSize({ width: 390, height: 844 });
+    await s.p.goto(`${BASE}/join`);
+    const join = s.p.getByRole('button', { name: 'Join class' });
+    await join.waitFor({ timeout: 30000 });
+    for (const label of ['Class code', 'Your name', 'PIN digit 1', 'PIN digit 4']) if (!await s.p.getByLabel(label).isVisible()) throw Error(`The join form hides “${label}” at the start.`);
+    await join.click();
+    for (const words of ['Type your class code.', 'Type your name.', 'Type the 4 numbers of your PIN.']) await s.p.getByText(words, { exact: true }).waitFor();
+    if (!await s.p.getByLabel('Class code').evaluate((el) => el === document.activeElement)) throw Error('The first missing box should be ready to type in.');
+    await axe(s.p, 'Join form, missing boxes', A11Y_FOUND);
+    // A wrong code, a wrong name and a wrong PIN all get the same words.
+    const code = await s.p.evaluate((id) => JSON.parse(localStorage.getItem('mockfs'))[`classes/${id}`].classCode, s.demo.classId);
+    const said = [];
+    for (const [c, name, pin] of [['ZZZ-999', 'Mia Chan', '1234'], [code, 'Nobody Here', '1234'], [code, 'Mia Chan', '0000']]) {
+      await s.p.goto(`${BASE}/join`);
+      await s.p.getByLabel('Class code').fill(c);
+      await s.p.getByLabel('Your name').fill(name);
+      await s.p.getByLabel('PIN digit 1').fill(pin);
+      await join.click();
+      said.push(await s.p.getByRole('alert').innerText());
+    }
+    if (new Set(said).size !== 1 || !said[0].includes('Your teacher needs to add your name first')) throw Error('The join form should say the same thing whichever part is wrong: ' + said.join(' | '));
+    return s;
+  },
+  'Live bar on a phone: it never covers a control or the task, on any task, and the start page keeps its bar clear': async (b) => {
+    const s = await session(b);
+    await s.p.evaluate(({ classId, itemId }) => {
+      const fs = JSON.parse(localStorage.getItem('mockfs'));
+      fs[`classes/${classId}/live/state`] = { teaching: true, itemId, taskId: '', teacherName: 'Arda', timer: { endsAt: Date.now() + 600000, total: 600000 }, picked: null };
+      localStorage.setItem('mockfs', JSON.stringify(fs));
+    }, s.demo);
+    await s.p.goto(`${BASE}/dev.html?as=Mia`);
+    await s.p.waitForFunction(async () => { if (!window.__mockReady) return false; await window.__mockReady; return sessionStorage.getItem('mockuid') !== 'teacher1'; });
+    await s.p.setViewportSize({ width: 390, height: 844 });
+    await s.p.goto(`${BASE}/`);
+    await see(s.p, '.lh-hero', 'the learner’s start page', 30000);
+    await s.p.keyboard.press('Escape');
+    const start = await s.p.evaluate(() => {
+      const card = document.querySelector('.lh-hero').getBoundingClientRect();
+      const over = [...document.querySelectorAll('.learner-bar :is(a, button)')].filter((el) => el.getClientRects().length && el.getBoundingClientRect().bottom > card.top).map((el) => el.outerHTML.slice(0, 80));
+      const unnamed = [...document.querySelectorAll('.learner-bar a')].filter((el) => el.getClientRects().length && !(el.getAttribute('aria-label') || el.innerText.trim())).length;
+      return { over, unnamed };
+    });
+    if (start.over.length || start.unnamed) throw Error('The start page’s bar lies on the class card, or a link has no name: ' + JSON.stringify(start));
+    for (const id of [s.demo.itemId, s.demo.packId]) {
+      await s.p.evaluate(({ classId, id }) => {
+        const fs = JSON.parse(localStorage.getItem('mockfs'));
+        fs[`classes/${classId}/live/state`].itemId = id;
+        localStorage.setItem('mockfs', JSON.stringify(fs));
+      }, { classId: s.demo.classId, id });
+      await s.p.goto(`${BASE}/learn/${id}`);
+      await see(s.p, '.live-float .signal-bar', 'the live bar', 30000);
+      for (let i = 0; i < 30; i++) {
+        await see(s.p, '.frame-foot', 'the task’s bottom row');
+        const wrong = await s.p.evaluate(async () => {
+          const bar = document.querySelector('.live-float'), foot = document.querySelector('.frame-foot'), out = [];
+          const scroller = document.scrollingElement;
+          const meet = (a, b) => a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1;
+          for (const at of [0, 1e6]) {
+            for (const el of [scroller, document.body]) el.scrollTop = at;
+            await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+            const r = bar.getBoundingClientRect();
+            if (r.bottom > innerHeight + 1 || r.top < 0) out.push('the live bar is off the screen');
+            if (meet(r, foot.getBoundingClientRect())) out.push('the live bar covers the bottom row');
+          }
+          // Scrolled to the end, everything in the task is clear of both rows.
+          const r = bar.getBoundingClientRect(), f = foot.getBoundingClientRect();
+          for (const el of document.querySelectorAll('.frame-body :is(button, input, textarea, a, p)')) {
+            const x = el.getBoundingClientRect();
+            if (x.width > 2 && x.height > 2 && getComputedStyle(el).position !== 'absolute' && (meet(x, r) || meet(x, f))) { out.push('covered: ' + el.outerHTML.slice(0, 90)); break; }
+          }
+          return out;
+        });
+        const title = await s.p.locator('.task-title').innerText();
+        if (wrong.length) throw Error(`“${title}”: ${wrong.join('; ')}`);
+        const next = s.p.locator('.foot-next');
+        if (!await next.count() || await next.isDisabled()) break;
+        await next.click();
+        await s.p.waitForFunction((t) => { const h = document.querySelector('.task-title'); return h && h.textContent !== t; }, title);
+      }
+    }
+    // With the keyboard open both rows stop floating.
+    const open = await s.p.evaluate(() => { document.documentElement.toggleAttribute('data-keyboard', true); const out = ['.live-float', '.frame-foot'].map((q) => getComputedStyle(document.querySelector(q)).position); document.documentElement.toggleAttribute('data-keyboard', false); return out; });
+    if (open.some((x) => x !== 'static')) throw Error('With the keyboard open the bottom rows should not float: ' + open);
+    await axe(s.p, 'Live lesson on a phone', A11Y_FOUND);
+    return s;
+  },
+  'The end of a lesson: Finish shows what is done and still to do, waits for saving, and stays away while the teacher leads': async (b) => {
+    const s = await session(b, { as: 'Mia' });
+    const text = (t) => ({ type: 'paragraph', content: [{ type: 'text', text: t }] });
+    const gap = (id) => ({ type: 'paragraph', content: [{ type: 'text', text: 'She ' }, { type: 'gap', attrs: { id } }, { type: 'text', text: ' here.' }] });
+    await s.p.evaluate(({ classId, itemId, tasks }) => {
+      const fs = JSON.parse(localStorage.getItem('mockfs'));
+      const base = fs[`classes/${classId}/items/${itemId}`];
+      const add = (id, item, list) => {
+        fs[`classes/${classId}/items/${id}`] = { ...base, title: 'Ending check', hidden: false, locked: false, taskCount: list.length, ...item };
+        list.forEach((t, order) => {
+          fs[`classes/${classId}/items/${id}/tasks/${id}-${t.id}`] = { kind: 'task', instructions: '', hidden: false, locked: false, order, ...t, id: undefined };
+          fs[`classes/${classId}/items/${id}/tasks/${id}-${t.id}/private/key`] = { [t.id]: { kind: 'gap', answers: ['lives'] } };
+        });
+      };
+      add('end-lesson', { type: 'lesson' }, tasks);
+      add('end-one', { type: 'homework' }, [tasks[1]]);
+      add('end-exam', { type: 'exam', exam: { minutes: null } }, [tasks[1]]);
+      localStorage.setItem('mockfs', JSON.stringify(fs));
+    }, { ...s.demo, tasks: [{ id: 'read', title: 'Just read', content: { type: 'doc', content: [text('Read this.')] } }, { id: 'g1', title: 'First gap', content: { type: 'doc', content: [gap('g1')] } }, { id: 'g2', title: 'Second gap', content: { type: 'doc', content: [gap('g2')] } }] });
+    const finish = s.p.getByRole('button', { name: 'Finish', exact: true });
+    await s.p.goto(`${BASE}/learn/end-lesson`);
+    await see(s.p, '.task-title:has-text("Just read")', 'the first task', 30000);
+    if (await finish.count()) throw Error('Finish belongs on the last task only.');
+    await s.p.goto(`${BASE}/learn/end-lesson?task=end-lesson-g2`);
+    await see(s.p, '.task-title:has-text("Second gap")', 'the last task', 30000);
+    await s.p.locator('.frame-body input').first().fill('lives');
+    // No connection: it must not say the lesson is done.
+    await s.ctx.setOffline(true);
+    await s.p.locator('.frame-body input').first().fill('lives ');
+    await finish.click();
+    await s.p.getByRole('heading', { name: 'Your last answers aren’t saved yet' }).waitFor();
+    await s.ctx.setOffline(false);
+    await s.p.getByRole('heading', { name: 'You’ve reached the end, Mia' }).waitFor({ timeout: 15000 });
+    await s.p.getByText('0 of 2 tasks are done.', { exact: false }).waitFor();
+    const todo = s.p.locator('.le-todo');
+    if (await todo.getByText('Just read').count()) throw Error('A task with nothing to answer is not missing work.');
+    if (await todo.getByRole('link').count() !== 2 || !await todo.getByRole('link', { name: /Second gap.*Ready to check/ }).count() || !await todo.getByRole('link', { name: /First gap.*Not started/ }).count()) throw Error('The end screen lists the wrong tasks: ' + await todo.innerText());
+    await axe(s.p, 'End of a lesson', A11Y_FOUND);
+    await todo.getByRole('link', { name: /First gap/ }).click();
+    await see(s.p, '.task-title:has-text("First gap")', 'the task opened from the end screen');
+    if (!await s.p.locator('.frame-body input').first().isEnabled()) throw Error('Finishing must not lock a task.');
+    // Everything checked.
+    await s.p.evaluate((d) => {
+      const fs = JSON.parse(localStorage.getItem('mockfs')), uid = sessionStorage.getItem('mockuid');
+      for (const g of ['g1', 'g2']) fs[`classes/${d.classId}/answers/end-lesson-${g}_${uid}`] = { learnerUid: uid, learnerId: fs['users/' + uid].learnerId, itemId: 'end-lesson', taskId: 'end-lesson-' + g, responses: { [g]: 'lives' }, checked: true };
+      localStorage.setItem('mockfs', JSON.stringify(fs));
+    }, s.demo);
+    await s.p.goto(`${BASE}/learn/end-lesson?task=end-lesson-g2`);
+    await finish.click({ timeout: 30000 });
+    await s.p.getByRole('heading', { name: 'Well done, Mia' }).waitFor();
+    await s.p.getByText('All 2 tasks are done.', { exact: false }).waitFor();
+    // A teacher who is leading: no Finish, and the end screen gives way to the lesson.
+    const live = (patch) => s.p.evaluate(({ classId, patch }) => { const fs = JSON.parse(localStorage.getItem('mockfs')); fs[`classes/${classId}/live/state`] = { itemId: 'end-lesson', taskId: 'end-lesson-g2', teacherName: 'Arda', ...patch }; localStorage.setItem('mockfs', JSON.stringify(fs)); }, { classId: s.demo.classId, patch });
+    await live({ teaching: true, sync: true });
+    await s.p.goto(`${BASE}/learn/end-lesson?end=1`);
+    await see(s.p, '.sync-banner', 'the lesson the teacher is leading', 30000);
+    if (await finish.count() || await s.p.locator('.le').count()) throw Error('Finish must stay away while the teacher is leading.');
+    await live({ teaching: false, sync: false });
+    await s.p.reload();
+    await s.p.goto(`${BASE}/learn/end-lesson?task=end-lesson-g2`);
+    await finish.waitFor({ timeout: 30000 });
+    // Homework with one task, then an exam, which has its own hand-in.
+    await s.p.goto(`${BASE}/learn/end-one`);
+    await finish.click({ timeout: 30000 });
+    await s.p.getByText('Your task isn’t done yet.', { exact: false }).waitFor();
+    await s.p.getByRole('link', { name: 'Back to my class' }).click();
+    await see(s.p, '.lh', 'the class after Back to my class');
+    await s.p.goto(`${BASE}/learn/end-exam`);
+    await see(s.p, '.exam-start', 'the exam', 30000);
+    if (await finish.count()) throw Error('An exam keeps its own hand-in.');
     return s;
   },
   'Locked task title stays visible without its content': async (b) => {
