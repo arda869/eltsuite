@@ -1266,6 +1266,83 @@ const J = {
     if (state !== 'running') throw Error(`The activity should be running for the whole class; it is ${state}.`);
     return s;
   },
+  'Teach live: every communicative activity fits its frame, with who is playing and what to do beside it': async b => {
+    const s = await session(b);
+    const demo = await s.p.evaluate(async () => {
+      const d = JSON.parse(localStorage.mockdemo), store = JSON.parse(localStorage.mockfs);
+      const fsm = await import('/test/mock/firestore.ts');
+      const { addTask } = await import('/src/lib/tasks.ts');
+      const { communicativeFixture } = await import('/test/communicative-fixtures.ts');
+      const { OFFERED_KINDS, ACTIVITY_LABELS } = await import('/src/communicative/model.ts');
+      const prefix = `classes/${d.classId}/items/${d.itemId}/tasks/`;
+      for (const k of Object.keys(store)) if (k.startsWith(prefix)) await fsm.deleteDoc(fsm.doc({}, k));
+      d.kinds = [];
+      // The board game has its own journey (below); the timer is a tool, not an activity.
+      for (const [n, kind] of OFFERED_KINDS.filter(k => k !== 'board' && k !== 'speaking').entries()) {
+        const node = communicativeFixture(kind); node.attrs.id = 'all-' + kind; delete node.attrs.settings?.mode;
+        await addTask(d.classId, d.itemId, n, 'task', { title: `Fits: ${ACTIVITY_LABELS[kind]}`, instructions: 'Work together.', content: { type: 'doc', content: [node] } });
+        d.kinds.push({ kind, title: `Fits: ${ACTIVITY_LABELS[kind]}` });
+      }
+      return d;
+    });
+    if (demo.kinds.length < 20) throw Error(`Expected every offered kind, found ${demo.kinds.length}.`);
+    const learner = await s.p.context().newPage();
+    await learner.goto(`${BASE}/dev.html?as=Mia`);
+    await learner.waitForFunction(async () => { if (!window.__mockReady) return false; await window.__mockReady; return sessionStorage.getItem('mockuid') !== 'teacher1'; });
+    await s.p.setViewportSize({ width: 1440, height: 900 }); await learner.setViewportSize({ width: 1440, height: 900 });
+    await s.p.goto(`${BASE}/class/${demo.classId}/lesson/${demo.itemId}?as=teacher`);
+    await learner.goto(`${BASE}/learn/${demo.itemId}?as=Mia`);
+    await s.p.locator('.mode-btn').click();
+    await s.p.getByRole('menuitemradio', { name: /Teaching/ }).click();
+    await s.p.getByRole('group', { name: 'Teaching tools' }).waitFor();
+    // What must hold for every kind: nothing scrolls, nothing a learner reads is under 14 px, none of the old
+    // head, turn strip or score strip is drawn, and a learner has the side: players, what to do, the main action.
+    const faults = (page, kind, who) => page.evaluate(({ kind, who }) => {
+      const out = [], ca = document.querySelector('.ca-kind-' + kind) ?? document.querySelector('.frame-body .ca, .frame-body .cal-pair');
+      if (!ca) return ['no activity on the screen'];
+      for (let el = ca.parentElement; el; el = el.parentElement) {
+        const cs = getComputedStyle(el), over = el.scrollHeight - el.clientHeight;
+        if ((/(auto|scroll)/.test(cs.overflowY) || el === document.documentElement) && over > 1) out.push(`${(typeof el.className === 'string' && el.className) || el.tagName} scrolls by ${over} px`);
+      }
+      for (const el of ca.querySelectorAll('*')) {
+        const cs = getComputedStyle(el);
+        if (/(auto|scroll)/.test(cs.overflowY) && el.scrollHeight - el.clientHeight > 1) out.push(`${String(el.className).split(' ')[0]} scrolls inside the activity`);
+      }
+      for (const old of ['.ca-run', '.ca-turn', '.ca-head', '.ca-rooms', '.ca-share-screen', '.ca-player', '.ca-players', '.tq-board']) if (document.querySelector('.frame ' + old)) out.push(`the old ${old} is still drawn`);
+      if ((document.querySelector('.frame')?.innerText ?? '').includes('Teacher view')) out.push('“Teacher view” is still on the screen');
+      for (const el of ca.querySelectorAll('*')) {
+        if (![...el.childNodes].some(n => n.nodeType === 3 && n.textContent.trim()) || el.closest('.sr-only, [hidden], svg')) continue;
+        const cs = getComputedStyle(el), r = el.getBoundingClientRect();
+        if (cs.display !== 'none' && cs.visibility !== 'hidden' && r.width > 0 && r.height > 0 && parseFloat(cs.fontSize) * (parseFloat(cs.zoom) || 1) < 13.9) out.push(`“${el.textContent.trim().slice(0, 20)}” is ${cs.fontSize}`);
+      }
+      const frame = ca.closest('.frame-body')?.getBoundingClientRect(), box = ca.getBoundingClientRect();
+      if (frame && box.bottom > frame.bottom + 1) out.push(`the activity reaches ${Math.round(box.bottom - frame.bottom)} px below its frame`);
+      if (who === 'learner' && ca.matches('.ca') && !ca.querySelector('.fb')) out.push('the activity has not started on the learner’s screen');
+      if (who === 'learner' && ca.matches('.ca') && !ca.querySelector('.as-side .pl-row')) out.push('the learner has no side with the players');
+      return out;
+    }, { kind, who });
+    for (const { kind, title } of demo.kinds) {
+      await s.p.locator('.task-list .task-row', { hasText: title }).first().click();
+      await learner.locator('button:visible', { hasText: title }).first().click();
+      const there = learner.locator(`.ca-kind-${kind}, .cal-pair`).first(), start = s.p.getByRole('button', { name: 'Start the activity', exact: true });
+      await Promise.race([there.waitFor({ timeout: 30000 }), start.waitFor({ timeout: 30000 }).then(() => start.click())]).catch(() => {});
+      await there.waitFor({ timeout: 30000 });
+      await learner.waitForFunction(() => !document.querySelector('.gb-is-opening'), null, { timeout: 15000 }).catch(() => {});
+      // The teacher's commands move into the pane as soon as it is ready; if they never do, the check below says so.
+      await s.p.waitForFunction(k => !!document.querySelector('.ca-kind-' + k + ', .cal-pair') && !document.querySelector('.frame .ca-run'), kind, { timeout: 15000 }).catch(() => {});
+      for (const [w, h] of [[1440, 900], [1280, 720]]) {
+        for (const [who, page] of [['teacher', s.p], ['learner', learner]]) {
+          await page.setViewportSize({ width: w, height: h });
+          await page.waitForTimeout(600);
+          const found = await faults(page, kind, who);
+          if (found.length) throw Error(`${kind}, ${who}, ${w}x${h}: ${found.slice(0, 4).join('; ')}`);
+        }
+      }
+      await s.p.setViewportSize({ width: 1440, height: 900 }); await learner.setViewportSize({ width: 1440, height: 900 });
+    }
+    await learner.close();
+    return s;
+  },
   'Teach live: a board game fits its frame on every board, with its controls in the right-hand pane': async b => {
     const s = await session(b);
     // Three shapes are offered. A board saved with a shape from before opens as the nearest one, as it was saved.
@@ -1378,7 +1455,13 @@ const J = {
           const state = JSON.parse(localStorage.mockfs)[`classes/${classId}/activities/${taskId}_fit-ladders/rooms/class`].state, jumps = model.boardJumps(24);
           const from = Number(Object.keys(jumps).find(k => Number(k) >= 1 && Number(k) <= 6 && jumps[k] > Number(k))), who = state.people[state.turn % state.people.length];
           if (!from || Object.values(state.positions).some(n => n > 0)) return { error: `no ladder within one roll of Start, or the game has moved: ${JSON.stringify(jumps)}` };
-          await runCommunicativeActivity(adminDb, { uid: 'teacher1', token: {} }, { classId, itemId, taskId, activityId: 'fit-ladders', op: 'command', roomId: 'class', expectedSeq: state.seq, command: { type: 'roll', die: from } });
+          // The service rolls its own die. For this one roll it is given the number that lands on the ladder.
+          const real = crypto.getRandomValues;
+          crypto.getRandomValues = buffer => { buffer[0] = from - 1; return buffer; };
+          try { await runCommunicativeActivity(adminDb, { uid: 'teacher1', token: {} }, { classId, itemId, taskId, activityId: 'fit-ladders', op: 'command', roomId: 'class', expectedSeq: state.seq, command: { type: 'roll', die: from } }); }
+          finally { crypto.getRandomValues = real; }
+          const after = JSON.parse(localStorage.mockfs)[`classes/${classId}/activities/${taskId}_fit-ladders/rooms/class`].state;
+          if (after.die !== from || after.positions[who.id] !== jumps[from]) return { error: `a roll of ${from} from Start should climb the ladder to square ${jumps[from] + 1}: die ${after.die}, now on square ${after.positions[who.id] + 1}` };
           return { name: who.name, square: jumps[from] + 1 };
         }, { classId: demo.classId, itemId: demo.itemId, taskId });
         if (jump.error) throw Error(jump.error);
@@ -1407,7 +1490,7 @@ const J = {
   },
   // Owner, December: cue cards and spot the difference always have an A and a B; the timer is a tool of its
   // own; case conference is no longer offered but an older one still works.
-  'Cue cards and spot the difference start with A and B, and each partner gets a different one': async b => {
+  'Cue cards start with one card and spot the difference with A and B, and each partner gets a different version': async b => {
     const s = await session(b);
     await s.p.setViewportSize({ width: 1440, height: 900 });
     const demo = await s.p.evaluate(async () => {
@@ -1444,15 +1527,21 @@ const J = {
     await s.p.locator('#slash-list').getByText('Cue cards', { exact: true }).click();
     await s.p.locator('.ca-editor-node').first().waitFor();
     let made = await nodes();
-    if (made.length !== 1 || made[0].kind !== 'cue' || made[0].cards !== 2) throw Error(`New cue cards should start with cards A and B: ${JSON.stringify(made)}`);
-    // Open the activity: its rows are lettered A and B, it says why, and neither can be deleted.
+    if (made.length !== 1 || made[0].kind !== 'cue' || made[0].cards !== 1) throw Error(`New cue cards should start with one card, the same for everyone: ${JSON.stringify(made)}`);
+    // Open the activity: one card with no letter, and it says what adding a version does.
     const cue = s.p.locator('.ca-editor-node').first();
     await cue.click();
     const host = s.p.locator('.ca-editor-node, .el-panel');
+    await host.getByText('One card, the same for everyone.', { exact: false }).first().waitFor();
+    if (await host.getByText('This activity needs at least two versions.', { exact: false }).count()) throw Error('Cue cards no longer need two versions.');
+    // “Add a version” makes card B: the cards are lettered A and B, and each learner in a group gets a different one.
+    await host.getByRole('button', { name: 'Add a version', exact: true }).first().click();
+    await host.getByText('each learner in a group gets a different card', { exact: false }).first().waitFor();
+    made = await nodes();
+    if (made[0].cards !== 2) throw Error(`“Add a version” should make card B: ${JSON.stringify(made)}`);
     await host.locator('.ig-num, .cv-n').first().waitFor();
     const letters = await host.locator('.ig-num, .cv-n').allInnerTexts();
     if (letters.slice(0, 2).join('') !== 'AB') throw Error(`The two cards should be lettered A and B: ${JSON.stringify(letters)}`);
-    await host.getByText('This activity needs at least two versions.', { exact: false }).first().waitFor();
     // The grey example text fits its cell, and rows A and B show it alike.
     const examples = await host.locator('.ig-row:not(.ig-head)').evaluateAll(rows => rows.slice(0, 2).map(row => [...row.querySelectorAll('p.is-editor-empty, input[placeholder]')].map(el => { const text = el.getAttribute('data-placeholder') ?? el.getAttribute('placeholder') ?? ''; const probe = document.createElement('span'); probe.style.cssText = 'position:absolute;visibility:hidden;white-space:nowrap;font:' + getComputedStyle(el, el.tagName === 'P' ? '::before' : '::placeholder').font; probe.textContent = text; document.body.append(probe); const fits = probe.offsetWidth <= el.clientWidth + 1; probe.remove(); return { text, fits }; })));
     if (examples.length < 2 || JSON.stringify(examples[0].map(e => e.text)) !== JSON.stringify(examples[1].map(e => e.text)) || !examples[0].some(e => e.text)) throw Error(`Rows A and B should show the same example text: ${JSON.stringify(examples)}`);

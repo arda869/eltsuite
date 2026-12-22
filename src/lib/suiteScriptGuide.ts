@@ -124,7 +124,7 @@ Survey (each question needs at least two different answers):
     ]
   }
 )
-Cue cards (title is the card’s name; the paragraph is what the learner reads):
+Cue cards (title is the card’s name; the paragraph is what the learner reads). One card is the same for everyone; with two or more, each learner in a group gets a different card:
 @element(
   data: {
     "type": "communicativeActivity",

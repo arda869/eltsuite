@@ -1068,7 +1068,7 @@ var RETIRED_NOTE = "This activity is no longer offered. It still works in this l
 var TOOL_KINDS = ["speaking"];
 var OFFERED_KINDS = ACTIVITY_KINDS.filter((k) => !RETIRED_KINDS.includes(k));
 var COMMUNICATIVE_KINDS = OFFERED_KINDS.filter((k) => !TOOL_KINDS.includes(k));
-var VERSIONED_KINDS = ["cue", "spot"];
+var VERSIONED_KINDS = ["spot", "compareAccounts", "pairedCrossword"];
 var MIN_VERSIONS = 2;
 var MIN_VERSIONS_NOTE = "This activity needs at least two versions.";
 var versionLetter = (n) => String.fromCharCode(65 + n % 26);
@@ -1112,7 +1112,7 @@ function validateActivity(c) {
   if (new Set(c.items.map((i) => i.id)).size !== c.items.length || c.items.some((i) => !i.id)) issue("items", "Give each item its own identifier.");
   c.items.forEach((i, n) => {
     const hasRichPicture = (nodes = []) => nodes.some((n2) => ["picture", "image"].includes(n2.type ?? "") && !!n2.attrs?.src || ["phonCard", "ipa"].includes(n2.type ?? "") && !!(n2.attrs?.sound || n2.attrs?.text) || hasRichPicture(n2.content));
-    if (c.kind !== "speaking" && c.kind !== "passWrite" && c.kind !== "snap" && c.kind !== "counters" && !i.title.trim() && !plainText(i.content) && !hasRichPicture(i.content) && !i.picture?.src) issue(`items.${n}`, c.kind === "cue" ? `Card ${versionLetter(n)} is empty. Add text or a picture to it, so each partner has their own card.` : `Add text or a picture to item ${n + 1}.`);
+    if (c.kind !== "speaking" && c.kind !== "passWrite" && c.kind !== "snap" && c.kind !== "counters" && !i.title.trim() && !plainText(i.content) && !hasRichPicture(i.content) && !i.picture?.src) issue(`items.${n}`, c.kind === "cue" ? c.items.length > 1 ? `Card ${versionLetter(n)} is empty. Add text or a picture to it, so each learner in a group has their own card.` : "The card is empty. Add text or a picture to it." : `Add text or a picture to item ${n + 1}.`);
     if (i.matchPicture?.src && !i.matchPicture.alt.trim()) issue(`items.${n}.matchPicture`, `Describe the matching picture in pair ${n + 1}.`);
     if (i.picture?.src && !i.picture.alt.trim()) issue(`items.${n}.picture`, `Describe the picture in item ${n + 1}.`);
   });
@@ -3016,7 +3016,10 @@ function configForLearner(c, s, learnerId) {
   if (c.kind === "strips" && s.phase !== "revealed") out.items = s.order.map((id) => out.items.find((item) => item.id === id)).filter(Boolean);
   pairConfigForLearner(c, s, learnerId, out);
   if (s.phase === "revealed") return out;
-  if (c.kind === "cue") out.items = out.items.filter((i) => s.assignments[learnerId]?.includes(i.id));
+  if (c.kind === "cue") {
+    if (c.items.length === 1) out.settings = { ...out.settings, sameCard: true };
+    out.items = out.items.filter((i) => c.items.length === 1 || s.assignments[learnerId]?.includes(i.id));
+  }
   if (c.kind === "taboo") out.items = currentPerson(s)?.id === learnerId ? out.items.slice(s.cardIndex, s.cardIndex + 1) : [];
   if (c.kind === "spot") {
     const version = Number(s.assignments[learnerId]?.[0]);

@@ -3,7 +3,8 @@ import { Avatar } from '../components/avatars';
 import { PeoplePicker, WinHead, type PersonOption } from '../components/Window';
 import { useClassAvatars } from '../lib/avatars';
 import { ProgressPanel, type PaneCommand, type PaneExtras } from './ProgressPanel';
-import { ActivitySide, MainAction, PlayersRow, PromptCard, firstName, playerColours, useFitFrame } from './players';
+import { ActivitySide, FitBox, MainAction, PlayersRow, PromptCard, firstName, playerColours, useFitFrame } from './players';
+import { whatNow } from './whatNow';
 import { useActivitySideSlot } from './sideSlot';
 import { createPortal } from 'react-dom';
 import { LanguageMaze, LogicGrid, FormCompletion } from './ResponseActivities';
@@ -130,8 +131,6 @@ export function CoinFace({ face }: { face: 'heads' | 'tails' }) {
   </svg>;
 }
 
-// The kinds that lay themselves out in the room their frame has (players.tsx, useFitFrame).
-const FITS = new Set<ActivityConfig['kind']>(['board']);
 // How long a square's words are, so the type can shrink to fit a small square or a long question.
 const squareLength = (text: string) => (text.length <= 24 ? 's' : text.length <= 48 ? 'm' : text.length <= 80 ? 'l' : 'xl');
 
@@ -151,7 +150,8 @@ export function ActivityStage({ config: c, state: s, selfId, teacher = false, se
   useEffect(() => setLocalOrder(null), [s.order.join('|')]); // eslint-disable-line react-hooks/exhaustive-deps
   const flipBox = useRef<HTMLElement>(null);
   const boardStage = useRef<HTMLDivElement>(null);
-  useFitFrame(flipBox, fit && FITS.has(c.kind));
+  // Every kind lays itself out in the room its frame has (players.tsx: useFitFrame, FitBox).
+  useFitFrame(flipBox, fit);
   const colours = playerColours(s.people);
   // A board's words are one size on every square, or give way to the numbers when they can't be read.
   useBoardWords(boardStage, c.kind === 'board' ? `${boardStyleOf(c.settings.boardStyle)}:${c.items.map(i => i.title).join('|')}` : '');
@@ -218,7 +218,8 @@ export function ActivityStage({ config: c, state: s, selfId, teacher = false, se
     return <div key={id} data-flip={id} className={`ca-rank-item ${dragging === id ? 'lift' : ''} ${dropAt === n && dragging !== id ? 'drop' : ''}`} draggable={canAct} onDragStart={e => { e.dataTransfer.setData('text/plain', id); e.dataTransfer.effectAllowed = 'move'; setDragging(id); }} onDragEnd={() => { setDragging(''); setDropAt(-1); }} onDragOver={e => { e.preventDefault(); if (dropAt !== n) setDropAt(n); }} onDrop={e => { e.preventDefault(); move(order.indexOf(e.dataTransfer.getData('text/plain')), n); setDragging(''); setDropAt(-1); }}><span className="ca-rank-n">{n + 1}</span><span>{body(item)}</span>{orderControls(n, item.title || `item ${n + 1}`)}</div>;
   })}</div>;
   const agreement = <div className="ca-agreement-card"><div className="ca-agree">{s.people.map(p => <span key={p.id} className={s.agreed.includes(p.id) ? 'yes' : 'wait'} title={`${p.name}: ${s.agreed.includes(p.id) ? 'agrees' : 'waiting'}`}>{avatar(p)}</span>)}</div><p role="status">{s.submitted ? 'Everyone has agreed.' : `${s.agreed.length} of ${s.people.length} have agreed.`}</p>{!teacher && <button type="button" className="btn primary small-btn" disabled={!canAct || s.agreed.includes(selfId)} onClick={() => send({ type: 'agree' })}>{s.agreed.includes(selfId) ? 'Agreed' : 'We agree'}</button>}</div>;
-  const turn = (['board', 'memory', 'taboo', 'snap', 'counters'].includes(c.kind) || (c.kind === 'dominoes' && c.settings.dominoPlay === 'hands')) && active ? <div className={`ca-turn ${active.id === selfId ? 'mine' : 'theirs'}`} style={vars({ '--c': colour(s.turn) })}>{avatar(active)}<span className="ca-turn-who">{active.id === selfId ? 'Your turn' : `${active.name}’s turn`}</span>{remaining !== null && <span className="timer-chip" role="timer" aria-label={`${remaining} seconds remaining`}>{remaining}s</span>}</div> : null;
+  // Whose turn it is shows in the side (the players row and the line under the card), never in a strip above.
+  const takesTurns = ['memory', 'taboo', 'snap', 'counters'].includes(c.kind) || (c.kind === 'dominoes' && c.settings.dominoPlay === 'hands');
 
   let inner: ReactNode;
   switch (c.kind) {
@@ -324,14 +325,14 @@ export function ActivityStage({ config: c, state: s, selfId, teacher = false, se
       break;
     }
     case 'cue':
-      inner = c.items.length ? <>{teacher && <div className="ca-deal">
+      inner = c.items.length ? <>{teacher && c.items.length > 1 && <div className="ca-deal">
         <div className="ca-deal-head"><b>Who gets which card</b><span className="ca-deal-acts">
           <button type="button" className="btn small-btn" disabled={busy || !s.people.length} onClick={() => send({ type: 'assign', assignments: Object.fromEntries(s.people.map((p, i) => [p.id, [c.items[i % c.items.length].id]])) })}>Deal in turn</button>
           <button type="button" className="btn small-btn" disabled={busy || !s.people.length} onClick={() => { const ids = c.items.map((it) => it.id).sort(() => Math.random() - .5); send({ type: 'assign', assignments: Object.fromEntries(s.people.map((p, i) => [p.id, [ids[i % ids.length]]])) }); }}>Shuffle and deal</button>
           <NSelect className="ca-deal-all" value="" disabled={busy} aria-label="Give everyone the same card" onChange={e => { if (e.target.value) send({ type: 'assign', assignments: Object.fromEntries(s.people.map(p => [p.id, [e.target.value]])) }); }}><option value="">Same card for everyone…</option>{c.items.map((item, n) => <option key={item.id} value={item.id}>{item.title || item.picture?.alt || `Card ${n + 1}`}</option>)}</NSelect>
         </span></div>
         {s.people.length ? <div className="ca-deal-rows">{s.people.map((p, pi) => <div key={p.id} className="ca-deal-row"><span className="avatar c" style={vars({ '--c': colour(pi) })}>{initials(p.name)}</span><b className="ca-deal-name">{p.name}</b><span className="ca-deal-cards" role="radiogroup" aria-label={`Card for ${p.name}`}>{c.items.map((item, n) => { const on = s.assignments[p.id]?.[0] === item.id; return <button key={item.id} type="button" role="radio" aria-checked={on} className={`ca-deal-chip ${on ? 'on' : ''}`} disabled={busy} onClick={() => send({ type: 'assign', assignments: { ...s.assignments, [p.id]: [item.id] } })}><small>{item.cardType === 'secret' ? 'Secret' : item.cardType ?? 'Character'}</small>{item.title || item.picture?.alt || `Card ${n + 1}`}</button>; })}</span></div>)}</div> : <p className="hint">Learners appear here as they join. Then deal the cards.</p>}
-      </div>}<div className="ca-cues">{c.items.map(item => <Private key={item.id} label={teacher ? `${s.people.filter(p => s.assignments[p.id]?.includes(item.id)).map(p => p.name).join(', ') || 'Not assigned'} · ${item.cardType ?? 'character'}` : 'Only you can see this'}><div className="ca-cue"><span className="eyebrow accent">{item.cardType === 'secret' ? 'Secret objective' : item.cardType ?? 'Character'}</span><div className="ca-cue-title"><FieldWords item={item} field="title" text={item.title} classId={classId} /></div><div className="ca-cue-text"><Picture item={item}/>{renderItem ? renderItem(item) : <p><MainWords item={item} text={plainText(item.content)} classId={classId} /></p>}</div><Useful text={item.useful || c.settings.useful} item={item.useful ? item : undefined} /></div></Private>)}</div></> : <Wait title="Your card is on its way">Your teacher will give you a role.</Wait>;
+      </div>}{(() => { const one = c.items.length === 1 && (teacher || c.settings.sameCard); const face = (item: ActivityItem) => <div className="ca-cue"><span className="eyebrow accent">{item.cardType === 'secret' ? 'Secret objective' : item.cardType ?? 'Character'}</span><div className="ca-cue-title"><FieldWords item={item} field="title" text={item.title} classId={classId} /></div><div className="ca-cue-text"><Picture item={item}/>{renderItem ? renderItem(item) : <p><MainWords item={item} text={plainText(item.content)} classId={classId} /></p>}</div><Useful text={item.useful || c.settings.useful} item={item.useful ? item : undefined} /></div>; return <div className={'ca-cues' + (one ? ' ca-cues-one' : '')}>{c.items.map(item => one ? <div key={item.id} className="ca-cue-open">{face(item)}</div> : <Private key={item.id} label={teacher ? `${s.people.filter(p => s.assignments[p.id]?.includes(item.id)).map(p => p.name).join(', ') || 'Not assigned'} · ${item.cardType ?? 'character'}` : 'Only you can see this'}>{face(item)}</Private>)}</div>; })()}</> : <Wait title="Your card is on its way">Your teacher will give you a role.</Wait>;
       break;
     case 'ranking':
       inner = <>{ranked()}<Useful text={c.settings.useful} />{agreement}</>;
@@ -369,7 +370,7 @@ export function ActivityStage({ config: c, state: s, selfId, teacher = false, se
       const versions = c.settings.versions ?? [], version = versions[pictureTab] ?? versions[0];
       const comparing = s.phase === 'revealed';
       const showPicture = (v: NonNullable<typeof version>, n: number) => <Private key={n} label={teacher || comparing ? v.name : 'Only you can see this'}>{comparing ? <div className="ca-spot"><SpotPicture picture={v.picture} />{c.settings.differences?.map(d => <span key={d.id} className="ca-ring answer" style={{ left: `${d.x}%`, top: `${d.y}%` }}><span className="sr-only">{d.label}</span></span>)}</div> : <SpotSurface label={v.picture.alt || v.name} enabled={canAct && !teacher} points={s.foundPoints?.[respondent] ?? {}} onMark={(x, y) => send({ type: 'found', x, y })}><SpotPicture picture={v.picture} /></SpotSurface>}</Private>;
-      inner = <>{!comparing && versions.length > 1 && <div className="seg" aria-label="Picture version">{versions.map((v, n) => <button type="button" key={n} className={pictureTab === n ? 'on' : ''} onClick={() => setPictureTab(n)}>{v.name}</button>)}</div>}{comparing ? <div className="ca-picture-comparison">{versions.map(showPicture)}</div> : version ? showPicture(version, pictureTab) : <Wait title="Your picture is on its way">Your teacher will give you a version.</Wait>}<p className="ca-found" role="status">{plural(Object.keys(s.foundPoints?.[respondent] ?? {}).length, 'mark')} · {plural(s.found[respondent]?.length ?? 0, 'difference')} found</p>{!teacher && !comparing && <p className="hint">Tap the picture to mark a difference. Tap a circle to remove it. With a keyboard, use the arrow keys and Enter. Hold Shift for smaller steps.</p>}</>;
+      inner = <>{!comparing && versions.length > 1 && <div className="seg" aria-label="Picture version">{versions.map((v, n) => <button type="button" key={n} className={pictureTab === n ? 'on' : ''} onClick={() => setPictureTab(n)}>{v.name}</button>)}</div>}{comparing ? <div className="ca-picture-comparison">{versions.map(showPicture)}</div> : version ? showPicture(version, pictureTab) : <Wait title="Your picture is on its way">Your teacher will give you a version.</Wait>}<p className="ca-found" role="status">{plural(Object.keys(s.foundPoints?.[respondent] ?? {}).length, 'mark')} · {plural(s.found[respondent]?.length ?? 0, 'difference')} found</p>{!teacher && !comparing && <p className="sr-only">Tap the picture to mark a difference. Tap a circle to remove it. With a keyboard, use the arrow keys and Enter. Hold Shift for smaller steps.</p>}</>;
       break;
     }
     case 'taboo': {
@@ -401,19 +402,31 @@ export function ActivityStage({ config: c, state: s, selfId, teacher = false, se
   if (c.kind === 'speaking') return <TimerTool config={c} teacher={teacher} />;
   // The teacher's commands: the one next step, then Reset and End. In a lesson taught live they sit in the
   // right-hand pane with the learners; in a preview, with no pane, they stay in a bar above the activity.
-  const nextStep: PaneCommand | undefined = (!running||['cue','spot','opinion','strips','dominoes','memory','bingo','ranking','languageMaze','logicGrid','formFill','passWrite','tiles','snap'].includes(c.kind)||c.kind in PAIR_REVEAL_LABEL) ? { label: s.phase === 'ready' ? 'Start' : running ? (['cue','spot'].includes(c.kind)?'Compare versions':c.kind==='opinion'?'Reveal positions':['strips','dominoes'].includes(c.kind)?'Show correct order':c.kind==='memory'?'Reveal cards':c.kind==='bingo'?'Reveal calls':c.kind==='ranking'?'Compare rankings':c.kind==='passWrite'?'Show the stories':c.kind==='tiles'?'Show the answer':c.kind==='snap'?'Show the groups':PAIR_REVEAL_LABEL[c.kind as keyof typeof PAIR_REVEAL_LABEL]??'Show results') : 'Play again', disabled: busy, onClick: () => send({ type: s.phase === 'ready' ? 'start' : running ? 'reveal' : 'reset' }) } : undefined;
+  const nextStep: PaneCommand | undefined = (c.kind === 'cue' && c.items.length < 2 && running) ? undefined : (!running||['cue','spot','opinion','strips','dominoes','memory','bingo','ranking','languageMaze','logicGrid','formFill','passWrite','tiles','snap'].includes(c.kind)||c.kind in PAIR_REVEAL_LABEL) ? { label: s.phase === 'ready' ? 'Start' : running ? (['cue','spot'].includes(c.kind)?'Compare versions':c.kind==='opinion'?'Reveal positions':['strips','dominoes'].includes(c.kind)?'Show correct order':c.kind==='memory'?'Reveal cards':c.kind==='bingo'?'Reveal calls':c.kind==='ranking'?'Compare rankings':c.kind==='passWrite'?'Show the stories':c.kind==='tiles'?'Show the answer':c.kind==='snap'?'Show the groups':PAIR_REVEAL_LABEL[c.kind as keyof typeof PAIR_REVEAL_LABEL]??'Show results') : 'Play again', disabled: busy, onClick: () => send({ type: s.phase === 'ready' ? 'start' : running ? 'reveal' : 'reset' }) } : undefined;
   const commands: PaneCommand[] = [{ label: 'Reset', disabled: busy, onClick: () => send({ type: 'reset' }) }, ...(running ? [{ label: 'End', disabled: busy, onClick: () => send({ type: 'end' }) }] : []), ...(c.kind === 'taboo' && s.phase !== 'ready' ? [{ label: 'Swap roles', disabled: busy, onClick: () => send({ type: 'swap' }) }] : [])];
   const inPane = teacher && !!side;
-  // The board game shows who is playing in its own side, so it has no line or strip above it.
-  const plain = inPane || c.kind === 'board';
+  // One shell for every kind: the activity itself, and beside it who is playing, what to do now and the one
+  // main action. No line of labels and no turn strip above it. The board game draws its own side.
+  const isBoard = c.kind === 'board';
+  const waiting = !teacher && s.phase === 'ready';
+  const showScores = Object.keys(s.scores).length > 0 && c.settings.scoring !== false && !['snap', 'counters', 'board'].includes(c.kind);
+  const withSide = !isBoard && !waiting && (!teacher || (takesTurns && !!active && s.phase !== 'ready'));
+  const what = withSide ? whatNow(c, s, selfId, teacher) : null;
+  const finished = s.completed?.includes(selfId);
+  const sideRest = !running ? undefined : takesTurns && active ? (active.id === selfId ? <><b>Your turn</b></> : <><b>{firstName(active.name)}</b> is playing</>) : finished ? <>Wait for your teacher.</> : undefined;
+  const sideTime = remaining !== null && running ? <span className="as-time" role="timer" aria-label={`${remaining} seconds remaining`}>{remaining}s</span> : null;
+  const sideGo = !teacher && c.kind === 'cue' && running ? <button type="button" className="btn primary as-go" disabled={busy || finished} onClick={() => send({ type: 'finishResponse' })}>{finished ? 'Finished' : 'I’ve finished'}</button> : null;
+  const sideAction = sideRest || sideTime || sideGo ? <MainAction rest={sideRest}>{sideTime}{sideGo}</MainAction> : undefined;
+  const stageSide = withSide && what ? <ActivitySide label="Your activity"
+    players={<PlayersRow people={s.people} colours={colours} activeId={takesTurns && running ? active?.id : undefined} selfId={selfId} />}
+    card={<PromptCard kicker={what.kicker} quiet guide changeKey={what.text}><span>{what.text}</span>{showScores && <ul className="as-scores" aria-label="Scores">{Object.entries(s.scores).map(([id, score]) => <li key={id}><span>{s.people.find(p => p.id === id)?.name ?? c.settings.teamNames?.[id] ?? id}</span><b>{score}</b></li>)}</ul>}</PromptCard>}
+    action={sideAction} /> : null;
   return <MediaClass.Provider value={classId}><section ref={flipBox} className={`ca ca-kind-${c.kind} ca-pal-${c.settings.colours ?? 'class'}`} aria-label={ACTIVITY_LABELS[c.kind]}>
     {teacher && !inPane && <div className="ca-run"><span className={`ca-state ${running ? 'live' : ''}`}><i aria-hidden="true" />{s.phase === 'ready' ? 'Ready' : running ? 'Running' : s.phase === 'revealed' ? 'Comparing' : 'Ended'}</span>{commands.filter(x => x.label !== 'Swap roles').map(x => <button type="button" className="btn small-btn" key={x.label} disabled={x.disabled} onClick={x.onClick}>{x.label}</button>)}{nextStep && <button type="button" className="btn primary ca-next" disabled={nextStep.disabled} onClick={nextStep.onClick}>{nextStep.label}</button>}{commands.filter(x => x.label === 'Swap roles').map(x => <button type="button" className="btn" key={x.label} disabled={x.disabled} onClick={x.onClick}>{x.label}</button>)}</div>}
-    {!plain && <div className="ca-head ca-head-row"><span className="eyebrow accent">{ACTIVITY_LABELS[c.kind]}</span><span className="ca-you">{teacher ? 'Teacher view' : <>With {s.people.filter(p => p.id !== selfId).map(p => p.name).join(', ') || 'your class'}</>}</span>{c.settings.noCorrectAnswer && <span className="ca-nca">No correct answer</span>}</div>}
-        {error && <p role="alert" className="ca-error">{error}</p>}
-    {!plain && turn}
-    <div ref={progressRoot} className="ca-fit-main"><div className={'ca-stage-main gb-host' + (opening ? ' gb-is-opening' : '')}>{opening && <GameBoxOpening config={c} />}{!teacher && s.phase === 'ready' ? <GameBox config={c} note="Keep this activity open. It will start here."><GameBoxWaiting>Waiting for your teacher to start</GameBoxWaiting></GameBox> : inner}{!teacher && ['cue', 'speaking'].includes(c.kind) && running && <button type="button" className="btn small-btn ca-go" disabled={busy || s.completed?.includes(selfId)} onClick={() => send({ type: 'finishResponse' })}>{s.completed?.includes(selfId) ? 'Finished' : 'I’ve finished'}</button>}</div>{teacher && side && createPortal(<ProgressPanel config={c} state={s} selected={respondent} onSelect={setInspected} extras={{ ...pane, next: nextStep, menu: [{ items: commands }, ...(pane?.menu ?? [])] }} />, side)}</div>
-    {s.phase === 'ended' && (c.kind === 'board' ? <p role="status" className="sr-only">This activity has ended.</p> : <p role="status">This activity has ended.</p>)}
-    {Object.keys(s.scores).length > 0 && c.settings.scoring !== false && c.kind !== 'snap' && c.kind !== 'counters' && c.kind !== 'board' && <div className="tq-board" aria-label="Scores">{Object.entries(s.scores).map(([id, score]) => <p key={id}>{s.people.find(p => p.id === id)?.name ?? c.settings.teamNames?.[id] ?? id}: <b>{score}</b></p>)}</div>}
+    {error && <p role="alert" className="ca-error">{error}</p>}
+    <div ref={progressRoot} className={'ca-fit-main' + (stageSide ? ' ca-with-side' : '')}><div className={'ca-stage-main gb-host' + (opening ? ' gb-is-opening' : '')}>{opening && <GameBoxOpening config={c} />}{waiting ? <GameBox config={c} note="Keep this activity open. It will start here."><GameBoxWaiting>Waiting for your teacher to start</GameBoxWaiting></GameBox> : isBoard ? inner : <FitBox on={fit} className={teacher ? 'fb-teacher' : 'fb-learner'}>{inner}</FitBox>}</div>{stageSide}{teacher && side && createPortal(<ProgressPanel config={c} state={s} selected={respondent} onSelect={setInspected} extras={{ ...pane, next: nextStep, menu: [{ items: commands }, ...(pane?.menu ?? [])] }} />, side)}</div>
+    {s.phase === 'ended' && (isBoard || stageSide ? <p role="status" className="sr-only">This activity has ended.</p> : <p role="status" className="ca-ended">This activity has ended.</p>)}
+    {showScores && !stageSide && <ul className="as-scores as-scores-foot" aria-label="Scores">{Object.entries(s.scores).map(([id, score]) => <li key={id}><span>{s.people.find(p => p.id === id)?.name ?? c.settings.teamNames?.[id] ?? id}</span><b>{score}</b></li>)}</ul>}
     <span className="sr-only" aria-live="polite">{s.phase}. {active && !['passWrite', 'tiles'].includes(c.kind) ? `${active.name}’s turn.` : ''}{c.kind === 'board' && s.die !== null && active ? ` ${active.name} ${boardMoverOf(c.settings.mover) === 'coin' ? `got ${s.coin === 'tails' ? 'tails and moves 2' : 'heads and moves 1'}` : `rolled ${s.die}`}.` : ''}{s.submitted ? 'Everyone has agreed.' : ''}</span>
 
   </section></MediaClass.Provider>;

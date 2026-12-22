@@ -19,10 +19,34 @@ test('All board layouts use each square once, whatever name the shape was saved 
  }
 });
 test('paste preserves a phrase with = unless it is a spaced separator', () => assert.deepEqual(parseItemList('x=y\nlook up = find information\nhello\tbonjour'), [{ title: 'x=y' }, { title: 'look up', match: 'find information' }, { title: 'hello', match: 'bonjour' }]));
-// Cue cards made now start with A and B; one saved earlier with a single card still starts live as it did.
-test('An older cue activity with one card is still ready to start', () => {
+// Cue cards start as one card, the same for everyone. Adding a version gives each learner in a group their own.
+test('Cue cards with one card, and with two or more, are ready to start', () => {
   assert.deepEqual(validateActivity(config('cue', 1)).map(i => i.message), []);
   assert.deepEqual(validateActivity(config('cue', 2)).map(i => i.message), []);
+  const empty = config('cue', 1); empty.items[0].title = '';
+  assert.deepEqual(validateActivity(empty).map(i => i.message), ['The card is empty. Add text or a picture to it.']);
+});
+test('One cue card live: everyone has the same card at once, and nobody waits for a role', () => {
+  const c = config('cue', 1);
+  let s = transition(c, initialActivity(c, people, random), { type: 'start' }, teacher, 1000, random);
+  for (const p of people) {
+    const mine = configForLearner(c, s, p.id);
+    assert.deepEqual(mine.items.map(i => i.id), ['i0'], p.name + ' has the card');
+    assert.equal(mine.settings.sameCard, true, 'the screen is told the card is not private');
+  }
+  // A learner who joins after the start has the card too, before anything is dealt to them.
+  assert.deepEqual(configForLearner(c, { ...s, assignments: {} }, 'late').items.map(i => i.id), ['i0']);
+  assert.equal(c.settings.sameCard, undefined, 'the saved activity is not changed');
+  s = transition(c, s, { type: 'finishResponse' }, learner, 2000, random);
+  assert.deepEqual(s.completed, ['a']);
+});
+test('A second cue card added: each learner in a pair gets a different card, and only their own', () => {
+  const c = config('cue', 2), pair = people.slice(0, 2);
+  const s = transition(c, initialActivity(c, pair, random), { type: 'start' }, teacher, 1000, random);
+  const [a, b] = pair.map(p => configForLearner(c, s, p.id));
+  assert.equal(a.items.length, 1); assert.equal(b.items.length, 1);
+  assert.notEqual(a.items[0].id, b.items[0].id, 'partners have different cards');
+  assert.equal(a.settings.sameCard, undefined); assert.equal(b.settings.sameCard, undefined);
 });
 test('Bingo validates pool size and centre position', () => {
   assert.ok(validateActivity(config('bingo', 16)).some(i => i.field === 'items'));

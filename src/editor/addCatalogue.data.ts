@@ -942,7 +942,7 @@ export const CARD_DATA: AddCardData[] = [
   "id": "role-cards",
   "group": "communicative",
   "name": "Cue cards",
-  "line": "Each learner gets a private card: a role, facts or a goal.",
+  "line": "A card to talk about: a role, facts or a goal. Add versions to give each learner their own.",
   "who": "In pairs or groups",
   "paper": "",
   "onPaper": "As on screen.",
@@ -965,7 +965,7 @@ export const CARD_DATA: AddCardData[] = [
    {
     "key": "activity-cue",
     "name": "Cue cards",
-    "line": "Learners talk to their partners and keep their own card hidden."
+    "line": "One card for everyone to start. Add a version and each learner in a group gets a different card."
    },
    {
     "key": "activity-compareAccounts",

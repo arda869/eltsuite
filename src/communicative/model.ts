@@ -19,8 +19,9 @@ export const TOOL_KINDS: readonly ActivityKind[] = ['speaking'];
 export const OFFERED_KINDS = ACTIVITY_KINDS.filter(k => !RETIRED_KINDS.includes(k));
 /** The communicative activities teachers can add (the count shown anywhere comes from here). */
 export const COMMUNICATIVE_KINDS = OFFERED_KINDS.filter(k => !TOOL_KINDS.includes(k));
-/** Each learner has their own version inside the one activity (a card, a picture): there are always at least two. */
-export const VERSIONED_KINDS: readonly ActivityKind[] = ['cue', 'spot'];
+/** Each partner has their own half inside the one activity (learner A, learner B): there are always two.
+ *  Cue cards are not here: they start as one card for everyone, and the teacher can add versions. */
+export const VERSIONED_KINDS: readonly ActivityKind[] = ['spot', 'compareAccounts', 'pairedCrossword'];
 export const MIN_VERSIONS = 2;
 export const MIN_VERSIONS_NOTE = 'This activity needs at least two versions.';
 /** A, B, C … for the versions inside an activity. */
@@ -59,6 +60,8 @@ export type ActivitySettings = {
   learnerCalls?: 'none' | 'current' | 'list';
   seconds?: number; timerDirection?: 'down' | 'up'; timerFor?: 'class' | 'individual' | 'group'; timerSize?: 'large' | 'inline'; pinsVisible?: 'reveal' | 'after' | 'always'; pinMove?: boolean; colours?: ActivityColours; scoring?: boolean; useful?: string; listenerTask?: string;
   nameOnce?: boolean; showFollowUp?: boolean; layout?: 'list' | 'grid' | 'diamond';
+  /** Set for a learner's screen only: the one cue card is the same for everyone, so it is not private. */
+  sameCard?: boolean;
   noCorrectAnswer?: boolean; showNames?: boolean; lowLabel?: string; highLabel?: string; askReason?: boolean;
   versions?: { name: string; picture: ActivityPicture }[]; differences?: Difference[]; printCards?: number; printDie?: boolean;
   mover?: 'die' | 'coin'; // board: a six-sided die (move 1 to 6), or a coin (the 1 side moves 1 square, the head 2). Die when not set.
@@ -89,7 +92,7 @@ export function validateActivity(c: ActivityConfig): ActivityIssue[] {
   if (new Set(c.items.map(i => i.id)).size !== c.items.length || c.items.some(i => !i.id)) issue('items', 'Give each item its own identifier.');
   c.items.forEach((i, n) => {
     const hasRichPicture=(nodes:JSONContent[]=[]):boolean=>nodes.some(n=>(['picture','image'].includes(n.type??'')&&!!n.attrs?.src)||(['phonCard','ipa'].includes(n.type??'')&&!!(n.attrs?.sound||n.attrs?.text))||hasRichPicture(n.content));
-    if (c.kind !== 'speaking' && c.kind !== 'passWrite' && c.kind !== 'snap' && c.kind !== 'counters' && !i.title.trim() && !plainText(i.content) && !hasRichPicture(i.content) && !i.picture?.src) issue(`items.${n}`, c.kind === 'cue' ? `Card ${versionLetter(n)} is empty. Add text or a picture to it, so each partner has their own card.` : `Add text or a picture to item ${n + 1}.`);
+    if (c.kind !== 'speaking' && c.kind !== 'passWrite' && c.kind !== 'snap' && c.kind !== 'counters' && !i.title.trim() && !plainText(i.content) && !hasRichPicture(i.content) && !i.picture?.src) issue(`items.${n}`, c.kind === 'cue' ? (c.items.length > 1 ? `Card ${versionLetter(n)} is empty. Add text or a picture to it, so each learner in a group has their own card.` : 'The card is empty. Add text or a picture to it.') : `Add text or a picture to item ${n + 1}.`);
     if (i.matchPicture?.src && !i.matchPicture.alt.trim()) issue(`items.${n}.matchPicture`, `Describe the matching picture in pair ${n + 1}.`);
     if (i.picture?.src && !i.picture.alt.trim()) issue(`items.${n}.picture`, `Describe the picture in item ${n + 1}.`);
   });
