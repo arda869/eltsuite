@@ -1,10 +1,11 @@
 import { norm, tokens } from '../search/engine';
-import { ADD_CARDS, ADD_GOTO, groupOf, liveKinds, realKinds, startKinds, type AddCard, type AddGoTo, type AddGroupId, type AddKind } from './addCatalogue';
+import { ADD_CARDS, ADD_GOTO, addName, groupOf, liveKinds, realKinds, startKinds, type AddCard, type AddGoTo, type AddGroupId, type AddKind } from './addCatalogue';
 
 // Search in the Add window and the "/" menu (SOW-016 item 7), with the words and rules of Search
 // everything (src/search/engine.ts): every word must be found, at the start of a word or inside a
 // longer one, names count more than other words, accents and case don't matter. It reads names,
-// kinds, the words teachers use (with every old name), the tags and the one line. Small words are
+// kinds, the words teachers use (with every old name), the tags and the one line. A thing whose name
+// is exactly what was typed comes first, then names that start with it, then the rest. Small words are
 // skipped, plurals match, and when nothing matches one wrong letter is forgiven. Nothing typed is kept.
 
 export type AddHit =
@@ -27,13 +28,17 @@ const wordAt = (hay: string, t: string) => {
   return -1;
 };
 
+// What was typed against a name, every word of both: the name itself, a name that starts so, or neither.
+const plain = (s: string) => norm(s).replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+const nameRank = (typed: string, ...names: string[]) => Math.max(0, ...names.map(plain).map((n) => (n === typed ? 2 : n.startsWith(typed) ? 1 : 0)));
+
 // Pinned words settle ties (“video” is Sound or video, not a video in a line).
 const PINS: Record<string, string[]> = {
   video: ['card:sound-or-video'], line: ['card:writing'], photo: ['card:picture'], 'word bank': ['kind:drop'],
   listen: ['card:sound-or-video', 'card:dictation'], listening: ['card:sound-or-video', 'card:dictation'],
   cloze: ['card:gap-fill'], flashcard: ['card:flashcards'], note: ['goto:teacher-s-notes'], picture: ['card:picture'],
   'speaking pair': ['card:speaking-prompt'], table: ['card:table'], heading: ['card:heading'],
-  phonemic: ['card:sounds'], 'phonemic chart': ['card:sounds'],
+  match: ['card:matching'], phonemic: ['card:sounds'], 'phonemic chart': ['card:sounds'],
 };
 
 type Fields = { name: string; kinds: string; words: string[]; line: string };
@@ -79,18 +84,22 @@ const vocabulary = () => (vocab ??= [...new Set(ADD_CARDS.flatMap((c) => [c.name
 export function searchAdds(q: string, { has, goto = [], hide = [] }: { has: (key: string) => boolean; goto?: string[]; hide?: AddGroupId[] }): AddFound {
   const first = queryWords(q);
   if (!first.length) return { hits: [], notHere: [], words: [] };
-  const run = (ws: string[]) => {
+  const run = (ws: string[], typed: string) => {
     const phrase = ws.join(' ');
     const hits: AddHit[] = [];
+    const named = new Map<AddHit, number>(); // how well each one's own name fits
+    const put = (h: AddHit, rank: number) => { hits.push(h); named.set(h, rank); };
     const notHere: AddCard[] = [];
     for (const c of ADD_CARDS) {
       if (hide.includes(c.group)) continue;
       const r = score(ws, cardFields.get(c.id)!, phrase);
-      if (r.s < 0) continue;
+      const ranks = new Map([...realKinds(c), ...startKinds(c)].map((k) => [k, nameRank(typed, k.name, addName(k.key))]));
+      const cardRank = nameRank(typed, c.name);
+      if (r.s < 0 && !cardRank && ![...ranks.values()].some(Boolean)) continue;
       const live = liveKinds(c, has);
       if (!live.length) { if (realKinds(c).length) notHere.push(c); continue; }
       const hidden = !ws.every((t) => wordAt(cardFields.get(c.id)!.name, t) >= 0 || cardFields.get(c.id)!.name.includes(t));
-      hits.push({ type: 'card', card: c, key: live[0].key, score: r.s, also: hidden ? r.also : undefined, group: c.group });
+      put({ type: 'card', card: c, key: live[0].key, score: Math.max(0, r.s), also: hidden ? r.also : undefined, group: c.group }, Math.max(cardRank * 2, ranks.get(live[0]) === 2 ? 3 : 0));
       // A kind your words name is its own row, and so is a way to start one (“word formation”).
       const starts = startKinds(c).filter((k) => has(k.key));
       if (live.length > 1 || starts.length) {
@@ -99,31 +108,34 @@ export function searchAdds(q: string, { has, goto = [], hide = [] }: { has: (key
           const kn = norm(k.name);
           const kw = (k.words ?? []).map(norm);
           // Only when your words name the kind, not just the card.
+          const rank = ranks.get(k) ?? 0;
           const own = ws.filter((t) => (wordAt(kn, t) >= 0 || kw.some((x) => wordAt(x, t) >= 0)) && wordAt(f.name, t) < 0);
-          if (!own.length || k.key === live[0].key) continue;
-          if (!ws.every((t) => wordAt(kn, t) >= 0 || kw.some((x) => wordAt(x, t) >= 0) || wordAt(f.name, t) >= 0)) continue;
+          if (k.key === live[0].key || (!own.length && rank < 2)) continue;
+          if (!rank && !ws.every((t) => wordAt(kn, t) >= 0 || kw.some((x) => wordAt(x, t) >= 0) || wordAt(f.name, t) >= 0)) continue;
           const ks = score(ws, { name: kn + ' ' + f.name, kinds: '', words: [...kw, ...f.words], line: norm(k.line) }, phrase);
-          if (ks.s < 0) continue;
-          hits.push({ type: 'card', card: c, kind: k, key: k.key, score: ks.s + 6 * own.length + (kn.includes(phrase) ? 30 : 0), group: c.group });
+          if (ks.s < 0 && !rank) continue;
+          put({ type: 'card', card: c, kind: k, key: k.key, score: Math.max(0, ks.s) + 6 * own.length + (kn.includes(phrase) ? 30 : 0), group: c.group }, rank * 2 - 1);
         }
       }
     }
     for (const g of ADD_GOTO) {
       if (!goto.includes(g.id)) continue;
       const r = score(ws, { name: norm(g.name), kinds: '', words: g.words.map(norm), line: norm(g.line) }, phrase);
-      if (r.s >= 0) hits.push({ type: 'goto', goto: g, score: r.s - 10, group: 'boxes' });
+      if (r.s >= 0) put({ type: 'goto', goto: g, score: r.s - 10, group: 'boxes' }, nameRank(typed, g.name) * 2 - 1);
     }
-    // Pinned words come first, in their order.
+    // Pinned words come first, in their order, after a card of that very name.
     const pins = PINS[phrase] ?? [];
     for (const h of hits) {
       const id = h.type === 'goto' ? 'goto:' + h.goto.id : h.kind ? 'kind:' + h.key : 'card:' + h.card.id;
       const at = pins.indexOf(id);
-      if (at >= 0) h.score += 1000 - at * 100;
+      if (at >= 0) { h.score += 1000 - at * 100; if (typed.split(' ').length === ws.length) named.set(h, Math.max(named.get(h) ?? 0, 3.5)); }
     }
-    hits.sort((a, b) => b.score - a.score);
+    // The name itself, then names that start with what was typed (a card before one of its kinds), then the best of the rest.
+    const rankOf = (h: AddHit) => Math.max(0, named.get(h) ?? 0);
+    hits.sort((a, b) => rankOf(b) - rankOf(a) || b.score - a.score);
     return { hits, notHere };
   };
-  let found = run(first);
+  let found = run(first, plain(q));
   let didYouMean: string | undefined;
   let words = first;
   if (!found.hits.length) {
@@ -131,7 +143,7 @@ export function searchAdds(q: string, { has, goto = [], hide = [] }: { has: (key
     const v = vocabulary();
     const fixed = first.map((t) => (t.length > 3 && !v.some((w) => w.startsWith(t)) ? v.find((w) => lev1(t, w)) ?? t : t));
     if (fixed.some((t, i) => t !== first[i])) {
-      const again = run(fixed);
+      const again = run(fixed, fixed.join(' '));
       if (again.hits.length) { found = again; words = fixed; didYouMean = fixed.join(' '); }
     }
   }

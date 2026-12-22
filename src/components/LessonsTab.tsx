@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { HOW_LEARNERS_JOIN } from '../lib/joining';
-import { canPrint, canTeachLive, canTrack, hasReports, hasVideoRoom, modeOfItem } from '../lib/lessonMode';
+import { canPrint, canSendPdf, canTeachLive, canTrack, hasReports, hasVideoRoom, modeOfItem } from '../lib/lessonMode';
 import { GROUP_ONE, groupOf, kindLabel, KIND_LABEL, kindOfItem, NEW_SELF_PRACTICE } from '../lib/itemKind';
 import { changeKind } from '../lib/lessonModeSwitch';
 import { allTaught, dateOnRow, dayAndTime, nextLesson, topicForNew } from '../lib/classList';
@@ -98,7 +98,7 @@ function ItemRow({ c, item, list, items, topics, onResults, data }: { c: ClassDo
     ...(item.type !== 'flashcards' ? [{ label: 'Change type…', icon: 'sync', onClick: further(b, kindChoices(kind, (to) => void changeKind(c.id, item, to).catch(() => failed('change it')), true)) }] : []),
     ...(item.type !== 'flashcards' && hasReports(mode) ? [{ label: 'Results', icon: 'answers', onClick: () => onResults?.(item) }] : []),
     ...(item.type === 'lesson' && hasReports(mode) ? [{ label: 'Lesson recap…', icon: 'notebook', onClick: () => setWin('recap') }] : []),
-    ...(item.type === 'lesson' && canPrint(mode) ? [{ label: 'Print…', icon: 'print', onClick: () => setWin('print') }] : []),
+    ...(item.type === 'lesson' && (canPrint(mode) || canSendPdf(mode)) ? [{ label: canPrint(mode) ? 'Print…' : 'PDF to send…', icon: canPrint(mode) ? 'print' : 'download', onClick: () => setWin('print') }] : []),
     'sep',
     { label: 'Duplicate', icon: 'duplicate', onClick: () => void copyAs(kind, `${item.title} (copy)`, kind === 'exam' ? 'Copied as self-practice' : 'Duplicated') },
     ...(item.type !== 'flashcards' ? [{ label: 'Copy as…', icon: 'copyall', onClick: further(b, kindChoices(null, (to) => void copyAs(to, item.title, `Copied as ${KIND_LABEL[to].toLowerCase()}`), true)) }] : []),
@@ -217,8 +217,11 @@ export function LessonsTab({ c, topics, items, learners, onTab, onResults }: { c
   const data = useMemo<RowData>(() => ({ ...work, online }), [work, onlineKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const add = (b: HTMLElement, topicId?: string) => openAddMenu(b, c, topicId ?? topicForNew(sortedTopics, folded), setAdding, navigate, topicId !== undefined);
-  const added = (id: string, topicId: string | null) => {
+  // A new lesson, or self-practice made of tasks, opens straight away, ready to write in. A topic and a
+  // flashcard set stay in the list.
+  const added = (id: string, topicId: string | null, opens: boolean) => {
     setAdding(null);
+    if (opens) return navigate(`/class/${c.id}/lesson/${id}`);
     if (topicId) folds.set(topicId, false);
     // Once it is in the list, bring it into view.
     window.setTimeout(() => document.getElementById('item-' + id)?.scrollIntoView({ block: 'nearest' }), 400);
@@ -293,8 +296,8 @@ function FirstSteps({ learners, lessons, onLearners, onAdd }: { learners: number
       {!lessons && (
         <div className="cw-step">
           <UiIcon name="classes" size={24} />
-          <span><h2>Add a lesson</h2><p>Online, face-to-face with devices, or face-to-face with printouts. Or add self-practice, or bring a lesson from the Resource Hub.</p></span>
-          <AddButton onOpen={onAdd} primary={!!learners} />
+          <span><h2>Make your first lesson</h2><p>It opens ready to write in. It can be online, or face-to-face with devices or printouts. You can group lessons into topics now or later.</p></span>
+          <AddButton onOpen={onAdd} primary={!!learners} label="Make a lesson" />
         </div>
       )}
     </section>

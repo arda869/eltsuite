@@ -256,6 +256,8 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
   const suiteStamps = useRef(new Map<string, { task: number; notes: number }>());
   const suiteItemStamp = useRef(0);
   const suiteValidate = useRef<((doc: JSONContent) => void) | null>(null);
+  // As a learner stays open from task to task, until the teacher leaves it. Another lesson opens for editing.
+  useEffect(() => { if (!viewer) setPreview(false); }, [classId, itemId]); // eslint-disable-line react-hooks/exhaustive-deps
   const phone = usePhone(); // on a phone, lessons are taught and looked at, not built
   useEffect(() => {
     if (viewer) setPreview(true);
@@ -733,6 +735,8 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
     setSheetState(on);
     try { localStorage.setItem('ll.sheetView', on ? '1' : ''); } catch { /* fine */ }
   }, [lessonMode]);
+  // The Paper view, from the View menu: any lesson as it is, online or face-to-face, for this look only.
+  const showPaper = (on: boolean) => { if (on && mode === 'preview') void changeMode('edit').then(() => setSheet(true)); else setSheet(on); };
   const [recapOpen, setRecapOpen] = useState(false);
   const [cardDrafts, setCardDrafts] = useState<{ heading: string; drafts: CardDraft[] } | null>(null);
   const navigate = useNavigate();
@@ -882,6 +886,9 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
         void flush().then(ok => { if (ok) setPreview(v => !v); });
         return;
       }
+      if (e.code === 'KeyP' && e.altKey && !e.shiftKey && (isMacKeys ? e.metaKey : e.ctrlKey) && !phone && !viewer && (mode === 'edit' || mode === 'preview')) { e.preventDefault(); showPaper(!(sheet && mode === 'edit')); return; }
+      // Escape leaves As a learner, also from an answer box, unless it is closing something on top.
+      if (e.key === 'Escape' && preview && !viewer && !phone && !e.defaultPrevented && !document.querySelector('.scrim, [role=menu], [role=listbox], [role=dialog]')) { e.preventDefault(); void changeMode('edit'); return; }
       if (t.closest('input, textarea, select, [contenteditable="true"]') || e.metaKey || e.ctrlKey || e.altKey) return;
       // ? opens the app's shortcuts panel (components/Shortcuts), on the teaching keys here.
       if (e.key === '?') return;
@@ -931,8 +938,14 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
       .then(id => setSelected(id))
       .catch(() => { startMade.current = ''; });
   }, [viewer, mode, item, itemId, classId, loadedTaskScope, rawTasks.length]);
+  // One press starts the lesson with the class's usual settings. The only thing asked first: whether to
+  // take the class from a colleague who is teaching it now.
   async function startTeaching() {
-    if (!teachingHere && item?.type === 'lesson') await toggleTeaching();
+    if (teachingHere || item?.type !== 'lesson') return true;
+    if (isLive(live) && live?.teacherUid && live.teacherUid !== user?.uid
+      && !(await ask(`${live.teacherName || 'A colleague'} is teaching this class now. Start this lesson instead? Learners will follow you here, and the other lesson ends.`, { ok: 'Start teaching' }))) return false;
+    await toggleTeaching();
+    return true;
   }
   async function endTeaching() {
     setPresent(false);
@@ -950,7 +963,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
       setPresent(false);
       setPreview(true);
     } else {
-      await startTeaching();
+      if (!(await startTeaching())) return;
       setPreview(false);
       setEditWhileTeaching(false);
       setPresent(m === 'present');
@@ -1017,7 +1030,6 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
       try { open(cached); shown = true; setOpening(''); } catch { /* Read it again below. */ }
     }
     if (!shown && draftRef.current) setOpening(task.id);
-    setPreview(false);
     setPreviewResponses({});
     setPreviewChecked(false);
     loadKey(classId, itemId, task.id).then((key: AnswerKey) => {
@@ -1225,8 +1237,19 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
   async function newBlankTask() {
     if (!(await flush())) return;
     const id = await addTask(classId, itemId, tasks.length ? Math.max(...tasks.map((t) => t.order)) + 1 : 0);
+    nameTask.current = id;
     await finishInserted([id]);
   }
+  // A new task opens with the cursor in its title, and its stand-in name selected, so typing names it.
+  const nameTask = useRef<string | null>(null);
+  useEffect(() => {
+    if (!nameTask.current || task?.id !== nameTask.current || !editorKey.startsWith(task.id + ':')) return;
+    const title = frameInner.current?.querySelector<HTMLInputElement>('.task-title');
+    if (!title) return;
+    nameTask.current = null;
+    title.focus();
+    title.select();
+  });
 
   async function newSection() {
     const id=await addTask(classId, itemId, tasks.length ? Math.max(...tasks.map((t) => t.order)) + 1 : 0, 'section');await finishInserted([id],false);
@@ -1421,8 +1444,9 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
                   )}
                 </div>
                 <div className="frame-body">
-                  <LessonTaskSurface content={draft.content} classId={media} layout={task.layout} colScroll={task.colScroll} onExit={flush} after={!viewer && rawTasks.length === 1 && item?.type === 'lesson' && <LessonStart
-                    lesson={isFile ? 'file/' + itemId : `${classId}/${itemId}`}
+                  <LessonTaskSurface content={draft.content} classId={media} layout={task.layout} colScroll={task.colScroll} onExit={flush} after={!viewer && task.kind !== 'section' && item?.type === 'lesson' && <LessonStart
+                    lesson={(isFile ? 'file/' + itemId : `${classId}/${itemId}`) + (rawTasks.length > 1 ? '/' + task.id : '')}
+                    task={rawTasks.length > 1}
                     blank={isBlankTask({ ...draft, kind: task.kind, identity: task.identity })}
                     onAi={aiPilot ? () => { replaceBlank.current = task.id; void insertAt(task.id, 'ai'); } : undefined}
                     onImport={aiPilot && !isFile ? () => { replaceBlank.current = task.id; void insertAt(task.id, 'import'); } : undefined}
@@ -1659,7 +1683,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
     canPrint={canPrint(lessonMode)}
     canTryAsLearner={canTryAsLearner(lessonMode)}
     isLesson={item.type === 'lesson'}
-    view={{ editing: mode === 'edit', learner: mode === 'preview', paper: sheet, taskList: panels.left, settings: panels.right, notes: notesPane.open }}
+    view={{ editing: mode === 'edit', learner: mode === 'preview', paper: sheet && mode === 'edit', taskList: panels.left, settings: panels.right, notes: notesPane.open }}
     hasTask={!!task && task.kind !== 'section'}
     newTask={() => void insertAt(null, 'blank')}
     switchMode={lessonMode ? (to) => void switchLessonMode(file ? { fileId: file.id } : { classId, itemId }, lessonMode, to).then(() => { if (mode === 'edit') setSheet(to === 'f2f'); }).catch(() => tell('We couldn’t switch the lesson just now. Check your connection and try again. Nothing in it has changed.')) : undefined}
@@ -1671,7 +1695,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
     suiteScriptTask={() => openSuiteStructure('task')}
     edit={() => void changeMode('edit')}
     asLearner={() => void changeMode('preview')}
-    paper={(on) => setSheet(on)}
+    paper={showPaper}
     toggleTaskList={panels.toggleLeft}
     toggleSettings={panels.toggleRight}
     toggleNotes={notesPane.toggle}

@@ -82,6 +82,40 @@ test('search finds things by teachers’ words', () => {
   assert.equal(first('/table'), 'Table');
 });
 
+// The very name typed comes first, whatever else it matches: “Put in order” is not “Order and rank · put
+// a story in order”. A name two things share (“Studio form”) may be either of them.
+const nameOf = (h) => (h?.type === 'goto' ? h.goto.name : h?.kind ? h.kind.name : h?.card.name);
+const allKeys = new Set(ADD_CARDS.flatMap((c) => c.kinds.map((k) => k.key).filter(Boolean)));
+const hitsFor = (q) => searchAdds(q, { has: (k) => allKeys.has(k) }).hits;
+test('typing the name of any card or kind finds it first', () => {
+  assert.equal(first('put in order'), 'Put in order');
+  assert.equal(first('Put in or'), 'Put in order');
+  const wrong = [];
+  for (const c of ADD_CARDS) {
+    if (!realKinds(c).length) continue;
+    if (nameOf(hitsFor(c.name)[0]) !== c.name) wrong.push(`${c.name}: ${nameOf(hitsFor(c.name)[0])}`);
+    for (const k of [...realKinds(c), ...startKinds(c)])
+      for (const q of [k.name, addName(k.key), k.name.toLowerCase()]) {
+        const h = hitsFor(q)[0];
+        const same = h && (h.key === k.key || nameOf(h).toLowerCase() === k.name.toLowerCase());
+        // “Match” is a way to use flashcards, but whoever types it wants Matching: it is pinned.
+        if (!same && q.toLowerCase() !== 'match') wrong.push(`${q}: ${nameOf(h)}`);
+      }
+  }
+  assert.deepEqual(wrong, []);
+});
+
+test('after the very name come names that start with the words, then the rest', () => {
+  for (const c of ADD_CARDS) {
+    if (!realKinds(c).length || c.name.length < 6) continue;
+    const typed = c.name.slice(0, -2).trim();
+    const at = hitsFor(typed).findIndex((h) => h.type === 'card' && !h.kind && h.card === c);
+    const ahead = hitsFor(typed).slice(0, Math.max(0, at)).filter((h) => !nameOf(h).toLowerCase().startsWith(typed.toLowerCase()));
+    assert.ok(at >= 0, `“${typed}” finds ${c.name}`);
+    assert.deepEqual(ahead.map(nameOf), [], `“${typed}” puts ${c.name} before things that only mention it`);
+  }
+});
+
 test('search says why something matched', () => {
   const h = searchAdds('cloze', { has }).hits[0];
   assert.ok(h.also && /cloze/i.test(h.also));

@@ -1,3 +1,4 @@
+import { canPrint, modeOfItem } from '../lib/lessonMode';
 import { versionLetter } from '../lib/identity';
 import { useEffect, useState } from 'react';
 import { gatherLesson } from '../lib/transfer';
@@ -110,7 +111,7 @@ export function WorksheetDialog({ classId, itemId, letter: startLetter = 'A', le
   useEffect(() => {
     // A lesson file has no class: its own style, and the lesson type it becomes in a class.
     if (classId.startsWith('file:')) {
-      getDoc(doc(db, 'sharedDocs', classId.slice(5))).then((d) => d.exists() && (setMedia('user:' + String(d.get('owner') ?? '')), setDensityState(densityOf(d.data())), setCls({ id: classId, lessonStyle: d.get('lessonStyle') } as unknown as ClassDoc), setItem({ id: d.id, title: String(d.get('title') ?? ''), type: d.get('ltype') ?? 'lesson' } as Item)), () => {});
+      getDoc(doc(db, 'sharedDocs', classId.slice(5))).then((d) => d.exists() && (setMedia('user:' + String(d.get('owner') ?? '')), setDensityState(densityOf(d.data())), setCls({ id: classId, lessonStyle: d.get('lessonStyle') } as unknown as ClassDoc), setItem({ id: d.id, title: String(d.get('title') ?? ''), type: d.get('ltype') ?? 'lesson', mode: d.get('mode') } as Item)), () => {});
       return;
     }
     getDoc(doc(db, 'classes', classId)).then((d) => d.exists() && setCls({ id: d.id, ...(d.data() as Omit<ClassDoc, 'id'>) }), () => {});
@@ -355,9 +356,12 @@ export function WorksheetDialog({ classId, itemId, letter: startLetter = 'A', le
                   Word file (.docx)
                 </button>
               )}
-              <button type="button" className="btn" disabled={!ids.size || !!busy} onClick={print}>
-                Print
-              </button>
+              {/* An online lesson has a PDF to send, and nothing to print (lib/lessonMode). */}
+              {(learner || canPrint(modeOfItem(item))) && (
+                <button type="button" className="btn" disabled={!ids.size || !!busy} onClick={print}>
+                  Print
+                </button>
+              )}
               <button type="button" className="btn primary" disabled={!ids.size || !!busy} onClick={() => void makePdf()}>
                 PDF
               </button>

@@ -46,6 +46,9 @@ const PLACES: Place[] = [
       [['@'], 'Tag someone'],
       [['Up', 'Down'], 'Move in the list'],
       [['Enter'], 'Choose'],
+      [['Tab'], 'Next box in a list of pairs, words or options, then a new row'],
+      [['Right'], 'At the end of a row, go to its buttons'],
+      [['Mod+Shift+Backspace'], 'Remove the row you’re typing in'],
       [['Esc'], 'Close the list'],
     ],
   },
@@ -76,6 +79,7 @@ const PLACES: Place[] = [
       [['A'], 'New announcement'],
       [['F'], 'Full screen, or back'],
       [['Mod+Shift+P'], 'See it as a learner'],
+      [['Esc'], 'Leave As a learner'],
     ],
   },
   {
@@ -122,8 +126,9 @@ const PLACES: Place[] = [
   {
     id: 'paper',
     title: 'Lessons on paper',
-    note: 'In the Paper view of a lesson, with a task selected and not while typing in it.',
+    note: 'The breaks work in the Paper view, with a task selected and not while typing in it.',
     rows: [
+      [['Mod+Alt+P'], 'Paper view, or back to the screen'],
       [['Mod+Shift+Enter'], 'Start the task in the next column'],
       [['Mod+Enter'], 'Start the task on a new page'],
     ],

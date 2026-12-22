@@ -44,7 +44,7 @@ import { suggestFor } from '../editor/addCatalogue';
 import { docCommands, DOC_GROUPS, DOC_NODES, PRON_KEYS, PIC_EVENT, addPictures, pickPictures } from './docKit';
 import { PictureDialog } from '../editor/Picture';
 import { SlashMenu, useSlash, SUITE_TYPES } from '../editor/TaskEditor';
-import { leaveSelectedNode } from '../editor/insertAfter';
+import { leaveSelection, questionFromWords } from '../editor/fromWords';
 import { clickOnPage } from './pageClick';
 import { isSuiteScript, parseSuiteScript, suiteScriptMessageSafe, toSuiteScript } from '../lib/suiteScript';
 import { suiteScriptCopyNodes } from '../lib/suiteScriptCopy';
@@ -60,7 +60,6 @@ import { openMenuAt } from '../components/ContextMenu';
 import { TextColorTool } from '../editor/TextColor';
 import { DefinitionPop } from '../editor/Definition';
 import { newIpa } from '../editor/Ipa';
-import { newStress } from '../editor/Stress';
 import { IconTool } from '../editor/Icons';
 import { SymbolTool } from '../editor/Symbols';
 import { EditorClassContext } from '../editor/context';
@@ -620,7 +619,7 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
   );
   const writing = eff === 'edit' || eff === 'suggest';
   // Insert → Table and Table → Insert table: one list of sizes.
-  const tableSizes = [2, 3, 4, 5].map((cols) => ({ label: `${cols} columns × 3 rows`, icon: 'table', run: () => { (leaveSelectedNode(editor), editor).chain().focus().insertTable({ rows: 3, cols, withHeaderRow: true }).run(); } }));
+  const tableSizes = [2, 3, 4, 5].map((cols) => ({ label: `${cols} columns × 3 rows`, icon: 'table', run: () => { (leaveSelection(editor), editor).chain().focus().insertTable({ rows: 3, cols, withHeaderRow: true }).run(); } }));
   // The table the cursor is in, for the Table menu.
   const table = (() => { const $f = editor.state.selection.$from; for (let d = $f.depth; d > 0; d--) if ($f.node(d).type.name === 'table') return $f.node(d); return null; })();
   const headingRow = !!table && table.childCount > 0 && table.child(0).childCount > 0 && Array.from({ length: table.child(0).childCount }, (_, i) => table.child(0).child(i)).every((c) => c.type.name === 'tableHeader');
@@ -676,7 +675,7 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
       <span className="pb-g">
         {B(<Glyph icon="link" size={16} />, editor.isActive('link'), () => setLinkOpen(true), commandTip('link', 'Link'), editor.state.selection.empty && !editor.isActive('link'))}
         {B(<Glyph icon="picture" size={16} />, false, () => pickPictures(editor), 'Picture')}
-        {B(<Glyph icon="table" size={16} />, editor.isActive('table'), () => (leaveSelectedNode(editor), editor).chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run(), 'Table')}
+        {B(<Glyph icon="table" size={16} />, editor.isActive('table'), () => (leaveSelection(editor), editor).chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run(), 'Table')}
       </span>
       <span className="pb-g">
         {gate('definition') !== 'hide' && B(<Glyph icon="definition" size={16} />, editor.isActive('definition'), () => setDefOpen(true), 'Definition: select a word, then add its meaning', editor.state.selection.empty && !editor.isActive('definition'))}
@@ -1005,7 +1004,7 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
               { left: 'Align left', center: 'Centre', right: 'Align right', justify: 'Justify' }[a],
             ),
           )}
-          {gate('table') !== 'hide' && B(<UiIcon name="task" size={14} />, editor.isActive('table'), () => (leaveSelectedNode(editor), editor).chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run(), 'Insert a table')}
+          {gate('table') !== 'hide' && B(<UiIcon name="task" size={14} />, editor.isActive('table'), () => (leaveSelection(editor), editor).chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run(), 'Insert a table')}
           {B(<UiIcon name="picture" size={14} />, false, () => pickPictures(editor), 'Insert a picture')}
           {profileTeacher && <CiteTool editor={editor} />}
           <span className="ne-sep" aria-hidden="true" />
@@ -1299,7 +1298,7 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
           onDefinition={() => setDefOpen(true)}
           onLink={() => setLinkOpen(true)}
           actions={{
-            stress: (t) => editor.chain().focus().insertContent({ ...newStress('box'), attrs: { ...newStress('box').attrs, syllables: [t] } }).run(),
+            stress: () => questionFromWords(editor, 'stress'),
             ipa: () => editor.chain().focus().insertContent([{ type: 'text', text: ' ' }, newIpa('RP')]).run(),
           }}
           extra={[

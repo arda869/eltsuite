@@ -1,3 +1,4 @@
+import { keyLabel } from '../lib/keys';
 import { DocumentMenuBar, type DocumentMenuItem } from '../components/DocumentMenuBar';
 import { command } from '../lib/editorCommands';
 import { MODE_LABEL, type LessonMode } from '../lib/lessonMode';
@@ -154,8 +155,9 @@ export function LessonMenus(c: LessonMenuContext) {
     ] },
     { label: 'View', items: [
       { label: 'Editing', checked: c.view.editing && !c.view.learner, run: c.edit },
-      ...(c.canTryAsLearner ? [{ label: 'As a learner', checked: c.view.learner, run: c.asLearner }] : []),
-      ...(c.canPrint ? [{ label: 'On paper', checked: c.view.paper, disabled: c.view.learner, run: () => c.paper(!c.view.paper) }] : []),
+      ...(c.canTryAsLearner ? [{ label: 'As a learner', checked: c.view.learner, hint: keyLabel('Mod+Shift+P'), keys: ['preview'], run: c.asLearner }] : []),
+      // Any lesson can be looked at on paper, online or face-to-face: it only changes what you see.
+      { label: 'Paper view', checked: c.view.paper, hint: keyLabel('Mod+Alt+P'), keys: ['on paper', 'worksheet', 'print preview', 'pages'], run: () => c.paper(!c.view.paper) },
       ...(c.versions && c.versions.length > 1 && c.openVersion ? ['sep' as const, { label: 'Learner versions', icon: 'group', items: c.versions.map((v) => ({ label: v.label, checked: v.on, run: () => c.openVersion!(v.id) })) }] : []),
       'sep',
       { label: 'Task list', checked: c.view.taskList, run: c.toggleTaskList },

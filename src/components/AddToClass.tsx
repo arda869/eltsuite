@@ -27,7 +27,7 @@ export function openAddMenu(el: HTMLElement, c: ClassDoc, topicId: string | null
 
 const nextOrder = (list: { order: number }[]) => (list.length ? Math.max(...list.map((x) => x.order)) + 1 : 0);
 
-export function AddToClassWindow({ c, adding, topics, items, onClose, onAdded }: { c: ClassDoc; adding: Adding; topics: Topic[]; items: Item[]; onClose: () => void; onAdded: (id: string, topicId: string | null) => void }) {
+export function AddToClassWindow({ c, adding, topics, items, onClose, onAdded }: { c: ClassDoc; adding: Adding; topics: Topic[]; items: Item[]; onClose: () => void; onAdded: (id: string, topicId: string | null, opens: boolean) => void }) {
   const { what } = adding;
   const [name, setName] = useState('');
   const [topicId, setTopicId] = useState(adding.topicId ?? '');
@@ -45,12 +45,12 @@ export function AddToClassWindow({ c, adding, topics, items, onClose, onAdded }:
     setError('');
     const title = name.trim(), when = at ? new Date(at).getTime() : null, into = topicId || null;
     try {
-      if (what === 'topic') return onAdded(await addTopic(c.id, title, nextOrder(topics)), null);
+      if (what === 'topic') return onAdded(await addTopic(c.id, title, nextOrder(topics)), null, false);
       const order = nextOrder(items.filter((i) => (i.topicId ?? null) === into));
       const id = what === 'self'
         ? await addItem(c.id, into, title, order, cards ? 'flashcards' : NEW_SELF_PRACTICE, when, cards && deck ? { deck, deckUse } : {})
         : await addItem(c.id, into, title, order, 'lesson', null, { mode: what, ...(when ? { schedule: { at: when } } : {}) });
-      onAdded(id, into);
+      onAdded(id, into, !(self && cards));
     } catch {
       setError('We couldn’t add this just now. Check your connection and try again. Your details are still here.');
       setBusy(false);

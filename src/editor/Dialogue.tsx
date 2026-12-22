@@ -1,3 +1,4 @@
+import { RowRemove } from './rowKeys';
 import { mergeAttributes, Node } from '@tiptap/core';
 import { NodeViewContent, NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from '@tiptap/react';
 import { TextSelection } from '@tiptap/pm/state';
@@ -36,14 +37,12 @@ function DialogueView({ node, updateAttributes, editor }: NodeViewProps) {
     <NodeViewWrapper className={'dialogue-node'}>
       {editor.isEditable && (
         <div className="dlg-tools" contentEditable={false}>
-          <span className="dlg-names">
+          <span className="dlg-names" data-rows>
             {speakers.map((s, i) => (
-              <span key={i} className="dlg-name">
+              <span key={i} className="dlg-name" data-row>
                 <input value={s} size={Math.max(2, s.length + 1)} aria-label={`Speaker ${i + 1}`} placeholder={String.fromCharCode(65 + i)} onChange={(e) => setSpeaker(i, e.target.value)} onKeyDown={(e) => e.stopPropagation()} />
                 {speakers.length > 2 && (
-                  <button type="button" aria-label="Remove this speaker" onClick={() => updateAttributes({ speakers: speakers.filter((_, k) => k !== i) })}>
-                    ×
-                  </button>
+                  <RowRemove name="speaker" label="Remove this speaker" className="" onRemove={() => updateAttributes({ speakers: speakers.filter((_, k) => k !== i) })} />
                 )}
               </span>
             ))}
