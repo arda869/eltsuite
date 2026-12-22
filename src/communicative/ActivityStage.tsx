@@ -41,8 +41,17 @@ const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
 export function Picture({ item }: { item: ActivityItem }) {
   const src = useImageSrc(useContext(MediaClass), item.picture?.src ?? '');
-  const layout = item.picture?.layout && item.picture.layout !== 'above' ? ` pl-${item.picture.layout}` : '';
-  return src ? <img className={`ca-pic${layout}`} src={src} alt={item.picture?.alt} style={{ objectFit: item.picture?.fit ?? 'cover', objectPosition: item.picture?.position ?? '50% 50%' }} /> : null;
+  const layout = item.picture?.layout && item.picture.layout !== 'above' ? item.picture.layout : '';
+  const img = useRef<HTMLImageElement>(null);
+  // The card holding the picture is marked, so its style needs no :has() rule. An unanchored one made
+  // the browser restyle every element on the page at each change, which slowed opening any task.
+  useLayoutEffect(() => {
+    const card = img.current?.parentElement;
+    if (!card || !layout) return;
+    card.dataset.pic = layout;
+    return () => { delete card.dataset.pic; };
+  }, [layout, src]);
+  return src ? <img ref={img} className={`ca-pic${layout && ` pl-${layout}`}`} src={src} alt={item.picture?.alt} style={{ objectFit: item.picture?.fit ?? 'cover', objectPosition: item.picture?.position ?? '50% 50%' }} /> : null;
 }
 function SpotPicture({ picture }: { picture: ActivityPicture }) { const url = useImageSrc(useContext(MediaClass), picture.src); return url ? <img className="pic" src={url} alt={picture.alt} style={{width:'100%',height:'100%',maxWidth:'none',maxHeight:'none',margin:0,objectFit:picture.fit ?? 'cover',objectPosition:picture.position ?? '50% 50%'}} /> : <p role="status">Loading your picture…</p>; }
 function Useful({ text, item }: { text?: string; item?: ActivityItem }) {

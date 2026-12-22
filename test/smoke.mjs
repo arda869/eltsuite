@@ -1604,6 +1604,10 @@ const J = {
     }
     const median=[...times].sort((a,b)=>a-b)[1];
     if(median>200)throw Error(`A clicked task took ${median} ms to show its title (${times.join(', ')} ms), not 200 ms or less`);
+    // A :has() on no particular element makes the browser restyle the whole page at every change.
+    const loose=await s.p.evaluate(()=>{const found=[];const walk=rules=>{for(const r of rules){if(/(^|[\s>+~,])(\*)?:has\(/.test(r.selectorText??''))found.push(r.selectorText);if(r.cssRules?.length)walk(r.cssRules);}};
+      for(const sheet of document.styleSheets)walk(sheet.cssRules);return found;});
+    if(loose.length)throw Error(`Anchor these :has() rules to a class: ${loose.slice(0,3).join(' | ')}`);
     // The task's content comes in with one short animation, and none for less motion.
     const anim=await s.p.evaluate(()=>new Promise(done=>{const pick=[...document.querySelectorAll('.task-row .task-pick')].find(b=>b.textContent.includes('Practice'));pick.click();
       requestAnimationFrame(()=>done(document.querySelector('main.task-frame .frame-inner')?.getAnimations().map(a=>a.effect.getTiming().duration)??[]));}));
