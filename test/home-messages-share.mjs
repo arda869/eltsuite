@@ -30,7 +30,7 @@ try {
   console.log('PASS Message saves and is visible after reload');
 
   await page.goto(`${base}/`);
-  await page.getByRole('button', { name: /Collab document/i }).click();
+  await page.getByRole('button', { name: 'Collab document', exact: true }).click();
   const docPage = page; // it opens in this tab
   await docPage.waitForURL(/\/doc\//);
   await docPage.getByRole('button', { name: 'Share', exact: true }).click();
