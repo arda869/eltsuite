@@ -251,8 +251,8 @@ html:root .tb-add.tb-box > svg { width: 14px; height: 14px; }
 /* `translate` and `scale` (not `transform`), so a pop-up placed with a transform keeps its place; only the
    start is filled, so nothing stays set once it has opened. Pop-ups that open upwards come up from below. */
 @keyframes suite-pop-in { from { opacity: 0; translate: 0 var(--pop-from, -4px); scale: .98; } }
-html:root :is(.menu, .ctx-menu, .block-menu, .hl-pop, .el-win, .lesson-support-actions, .apps-pop, .sel-list, [role='menu']) { animation: suite-pop-in 120ms ease-out backwards; }
-html:root :is(.sel-list.up, .ctx-menu.up) { --pop-from: 4px; }
+html:root :is(.menu, .ctx-menu, .block-menu, .hl-pop, .el-win, .lesson-support-actions, .apps-pop, .sel-list, .slash-float, [role='menu']) { animation: suite-pop-in 120ms ease-out backwards; }
+html:root :is(.sel-list.up, .ctx-menu.up, .slash-float.up) { --pop-from: 4px; }
 html:root :is(.menu, .ctx-menu, .block-menu, .hl-pop, .el-win) :is(.menu, .ctx-menu, [role='menu']) { animation: none; }
 html:root .ctx-menu.document-submenu { animation: suite-pop-in 120ms ease-out backwards; --pop-from: 0px; }
 /* Menus move the focus with the pointer, so the focused row is the one under it. When the keys move on
@@ -269,7 +269,7 @@ html:root :is(.wn-back, .scrim) { animation: suite-fade-in 120ms ease-out backwa
 /* A phone's action sheet keeps its own rise from the bottom edge. */
 html:root .ctx-menu.ctx-sheet { animation: ctx-rise .18s ease-out; }
 @media (prefers-reduced-motion: reduce) {
-  html:root :is(.menu, .ctx-menu, .block-menu, .hl-pop, .el-win, .lesson-support-actions, .apps-pop, .sel-list, [role='menu'], .wn, .dialog, .vx-share, .def-pop, .def-card, .dx-pop, .doc-fn-pop, .tip-float, .wn-back, .scrim), html:root .ctx-menu.ctx-sheet { animation: none; }
+  html:root :is(.menu, .ctx-menu, .block-menu, .hl-pop, .el-win, .lesson-support-actions, .apps-pop, .sel-list, .slash-float, [role='menu'], .wn, .dialog, .vx-share, .def-pop, .def-card, .dx-pop, .doc-fn-pop, .tip-float, .wn-back, .scrim), html:root .ctx-menu.ctx-sheet { animation: none; }
 }
 
 /* One highlight for "this one" in every menu and dropdown list: a faint ink pill, 8 px round, with the
@@ -283,7 +283,7 @@ html:root :is(
   .menu :is(button, a, [role^='menuitem']),
   :is(.ctx-menu, .sx-menu, .fm-menu, .lt-menu, .document-menu-popup, .block-menu) [role^='menuitem'],
   .ctx-item, .sel-o, .slash-item, .mention-item, .sp-row, .ms-hit, .add-result, .wpp-opt, .sm-o,
-  :is(.ks-menu, .vs-menu, .timer-menu, .lb-menu, .mp-speed-menu, .cd-dl-menu, .sl-menu, .cm-menu, .ss-source__suggest-list) button,
+  :is(.ks-menu, .vs-menu, .timer-menu, .lb-menu, .mp-speed-menu, .cd-dl-menu, .sl-menu, .ss-source__suggest-list) button,
   .ma-add-menu > button, .help-menu-pop > :is(button, a), .tour-menu a
 ):is(:hover, :focus-visible, .ctx-item:focus, .ctx-sub.open, .hi, .slash-item.on, .mention-item.on, .ms-hit.on, .add-result.on, .ss-source__suggest-list button.on, [aria-selected='true']:is(.sp-row, .ms-hit, .slash-item, .mention-item, .add-result)):not(:disabled, [aria-disabled='true'], .off) {
   background: var(--menu-hover); border-radius: 8px; box-shadow: none; outline: none;

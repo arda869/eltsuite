@@ -597,7 +597,9 @@ const cases = {
     await node.click({ position: { x: 4, y: 4 } });
     await s.p.locator('.el-win .el-name', { hasText: 'Match the cards' }).waitFor();
     await node.locator('.deck-pick-b', { hasText: 'Inline words' }).click();
-    await node.locator('.deck-head', { hasText: '6 cards' }).waitFor();
+    // With a set, the element shows what learners get and its setup is in the edit window.
+    await s.p.locator('.el-win .deck-head', { hasText: '6 cards' }).waitFor();
+    assert.equal(await node.locator('.deck-setup').count(), 0, 'the element keeps its learner look while it is chosen');
     const attrs = await editor.evaluate((el) => el.editor.getJSON().content.filter((n) => n.type === 'flashDeck').pop()?.attrs);
     assert.deepEqual(attrs.use.ways, ['match'], 'the element starts with Match only');
     assert.equal(attrs.use.who, 'individual');

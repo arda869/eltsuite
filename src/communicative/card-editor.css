@@ -134,10 +134,11 @@
 .el-rich .cf strong, .cf.el-field-box strong { font-weight: 700; }
 .el-rich .cf .instr-bar .tool { width: 30px; min-width: 30px; padding: 0; }
 .el-rich .cf .instr-bar.instr-bar-above { gap: 0; }
-/* A sub-task's instruction and a reveal box's button text: the same quiet line as before. */
+/* A sub-task's instruction and a reveal box's button text: the same quiet line as before. A sub-task's
+   looks as the task's own instruction does (.task-instr). */
 .cf.st-instr-input { flex: 1; min-width: 0; height: auto; min-height: 30px; padding: 4px 8px; display: flex; justify-content: center; }
 .cf.st-instr-input:hover, .cf.st-instr-input:focus-within { border-color: var(--hair-strong); background: var(--paper); }
-.cf.st-instr-input .cf-words.task-instr { font: 600 15px/1.4 var(--serif); }
+.cf.st-instr-input .cf-words.task-instr { font: 600 16px/1.5 var(--sans); color: var(--accent-text); }
 .cf.reveal-label-input { flex: 1; min-width: 0; padding: 2px 0; }
 .cf.reveal-label-input:focus-within { border-bottom-color: var(--accent); }
 .cf.reveal-label-input .cf-words.task-instr { font: 13px/1.45 var(--sans); }
