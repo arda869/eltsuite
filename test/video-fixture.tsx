@@ -96,7 +96,7 @@ function Fixture() {
         Make test media
       </button>
       <p role="status">{status}</p>
-      <a href="/studio/video/new">Open video editor</a>
+      <a href="/media/video/new">Open video editor</a>
     </main>
   );
 }

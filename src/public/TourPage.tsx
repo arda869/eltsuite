@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { AppLogo } from '../components/AppGrid';
 import { DeviceFrame } from './DeviceFrame';
 import { Closing } from './HomeRest';
@@ -23,8 +23,7 @@ const PARTS: Part[] = [
     { id: 'home', app: 'home', name: 'Home', lines: ['Your day at a glance, and the work you last opened.'] },
   ] },
   { id: 'make', menu: 'Make materials', heading: 'Make materials that fit your lesson.', shots: [SHOTS.t5, SHOTS.t2], entries: [
-    { id: 'recordings', app: 'recordings', name: 'Recordings', lines: ['Record and edit the listening for your lesson, with its script.', 'Each speaker can have their own track and voice.'] },
-    { id: 'video-editor', app: 'video', name: 'Video editor', lines: ['Edit classroom clips and add captions.'] },
+    { id: 'media-editor', app: 'media', name: 'Media Editor', lines: ['Record and edit the listening for your lesson, with its script.', 'Each speaker can have their own track and voice.', 'Edit classroom clips and add captions.'] },
     { id: 'pdf', app: 'pdf', name: 'PDF', lines: ['Write on PDFs, alone or with colleagues.', 'Scanned pages become searchable, on your own computer.'] },
     { id: 'communicative-activities', name: 'Communicative activities', lines: ['Board games, bingo, cards and dominoes, ready to fill with your language.', 'Play them on screen or print them to cut out.'] },
     { id: 'my-files', app: 'files', name: 'My Files', lines: ['Your lessons, documents, flashcards and recordings, in folders you choose.'] },
@@ -46,7 +45,13 @@ const PARTS: Part[] = [
   ] },
 ];
 
+// Parts of the tour that were two apps before Media Editor: links to them still land on it.
+const MOVED: Record<string, string> = { '#recordings': '#media-editor', '#video-editor': '#media-editor' };
+
 export function TourPage() {
+  const { hash } = useLocation();
+  const navigate = useNavigate();
+  useEffect(() => { if (MOVED[hash]) navigate('/tour' + MOVED[hash], { replace: true }); }, [hash]); // eslint-disable-line react-hooks/exhaustive-deps
   const [at, setAt] = useState('plan');
   useEffect(() => {
     const io = new IntersectionObserver((rows) => rows.forEach((r) => { if (r.isIntersecting) setAt(r.target.id); }), { rootMargin: '-30% 0px -60% 0px' });

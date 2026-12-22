@@ -13,6 +13,7 @@ import { useOrgs, useSuper, useTeachers } from '../lib/admin';
 import { useColleagues } from '../lib/sharing';
 import { usePublishedHubResources } from '../resourceHub/usePublishedHubResources';
 import { kvGet, kvSet } from './kv';
+import { classScriptText, needsClassScript } from '../lib/classScripts';
 import { indexed, type Entry, type Indexed } from './engine';
 import { MODE_ICON, modeOfItem, type LessonMode } from '../lib/lessonMode';
 import { isSelfPractice, KIND_ICON } from '../lib/itemKind';
@@ -31,7 +32,7 @@ const lessonIcon = (x: { type?: unknown; ltype?: unknown; mode?: unknown }, othe
 };
 const modeKeys = (icon: string) => (icon === MODE_ICON.online ? 'online lesson' : icon === MODE_ICON.devices ? 'face-to-face f2f devices' : icon === MODE_ICON.printouts ? 'face-to-face f2f printouts paper' : icon === KIND_ICON.self ? 'self-practice homework practice' : undefined);
 // Names an app had before, or goes by elsewhere: searching for one still finds it.
-const OLD_NAMES: Record<string, string> = { timetable: 'Rooms Room Video rooms Video call Audio call Phone call someone Calendar Schedule', collab: 'Document Documents Docs', files: 'Personal files Archive Resources library', resourcehub: 'Hub', video: 'Video studio', recordings: 'Recording Sound editor', orgadmin: 'Organisation', people: 'Messages Colleagues chats' };
+const OLD_NAMES: Record<string, string> = { timetable: 'Rooms Room Video rooms Video call Audio call Phone call someone Calendar Schedule', collab: 'Document Documents Docs', files: 'Personal files Archive Resources library', resourcehub: 'Hub', media: 'Recordings Recording Sound editor Videos Video editor Video studio Record together', orgadmin: 'Organisation', people: 'Messages Colleagues chats' };
 const DOC_ICON: Record<string, string> = { doc: 'collab', flash: 'cards', pd: 'reading', lesson: 'classes', pdf: 'pdf', game: 'games', file: 'archive' };
 // Each setting, opening straight to its part of Settings.
 const SETTINGS: [string, string, string][] = [
@@ -141,27 +142,22 @@ export function useSearchIndex(active: boolean): { entries: Indexed[]; status: s
   // Scripts kept with a class's sound or video (mediaScripts), and the words in video projects.
   const [scriptOf, setScriptOf] = useState<Record<string, string>>({});
   const [videoEntries, setVideoEntries] = useState<Entry[]>([]);
-  const mediaKey = (archive ?? []).filter((a) => (a.kind === 'audio' || a.kind === 'video') && !a.script?.length && a.home && !a.home.classId.startsWith('user:')).map((a) => a.id + ':' + (a.updatedAt || a.createdAt)).join();
+  // Changes once the archive is read, even with no scripts to fetch, so video projects are always looked in.
+  const mediaKey = archive ? 'read,' + archive.filter((a) => a.kind === 'video' || needsClassScript(a)).map((a) => a.id + ':' + (a.updatedAt || a.createdAt)).join() : '';
   useEffect(() => {
     if (!active || !archive || !uid) return;
     let live = true;
     work('scripts', true);
     const next: Record<string, string> = {};
-    const list = archive.filter((a) => (a.kind === 'audio' || a.kind === 'video') && !a.script?.length && a.home && !a.home.classId.startsWith('user:'));
-    void each(list, 6, async (a) => {
-      const key = `s:${a.id}`, u = a.updatedAt || a.createdAt;
-      const cached = await kvGet<TextCache>(key);
-      if (cached && cached.u === u) { next[a.id] = cached.text; return; }
-      const d = await getDoc(doc(db, 'classes', a.home!.classId, 'mediaScripts', a.home!.mediaId)).catch(() => null);
-      const text = ((d?.get('script') ?? []) as { text?: string }[]).map((l) => l.text ?? '').join(' ');
-      next[a.id] = text;
-      void kvSet(key, { u, text });
-    }).then(async () => {
+    void each(archive.filter(needsClassScript), 6, async (a) => { next[a.id] = await classScriptText(a); }).then(async () => {
       const projects = await getDocs(collection(db, 'users', uid, 'videoProjects')).catch(() => null);
-      const vids: Entry[] = (projects?.docs ?? []).map((p) => {
+      const vids: Entry[] = (projects?.docs ?? []).flatMap((p) => {
         const pr = p.get('project') as { title?: string; tracks?: { clips?: { text?: string; description?: string; name?: string }[] }[] } | undefined;
         const words = (pr?.tracks ?? []).flatMap((t) => t.clips ?? []).map((c) => [c.text, c.description, c.name].filter(Boolean).join(' ')).join('\n');
-        return { key: 'vid:' + p.id, group: 'Files', title: pr?.title || 'Video', sub: 'Video editor', text: words, to: `/studio/video/${p.id}`, at: Number(p.get('updatedAt')) || undefined, icon: 'video' };
+        // A finished video and the project it is edited in are one thing: its captions find the video.
+        const of = p.id.startsWith('file-') ? archive.find((a) => 'file-' + a.id === p.id) : undefined;
+        if (of) { next[of.id] = [next[of.id], words].filter(Boolean).join('\n'); return []; }
+        return { key: 'vid:' + p.id, group: 'Files' as const, title: pr?.title || 'Video', sub: 'Media Editor · Video', text: words, to: `/media/video/${p.id}`, at: Number(p.get('updatedAt')) || undefined, icon: 'video' };
       });
       if (live) { setScriptOf(next); setVideoEntries(vids); work('scripts', false); }
     });
@@ -215,7 +211,7 @@ export function useSearchIndex(active: boolean): { entries: Indexed[]; status: s
         for (const [tuid, t] of Object.entries(o.teachers)) out.push({ key: `oat:${o.id}:${tuid}`, group: 'Admin', title: t.name || t.email, sub: `Teacher at ${o.name}`, keys: [t.email, t.title].filter(Boolean).join(' '), to: `/org-admin?org=${encodeURIComponent(o.id)}&tab=teachers&q=${encodeURIComponent(t.email || t.name)}`, icon: 'person' });
       }
       for (const d of allDocs) out.push({ key: 'doc:' + d.id, group: 'Files', title: d.title || 'Untitled', sub: [KIND_LABEL[d.kind] ?? 'File', d.owner !== uid ? `from ${d.ownerName}` : '', d.path || d.folder || ''].filter(Boolean).join(' · '), text: [textOf[d.id], d.file?.name].filter(Boolean).join('\n'), to: `/doc/${d.id}`, at: ms(d.updatedAt) || ms(d.createdAt), icon: d.kind === 'lesson' ? lessonIcon(d, DOC_ICON.lesson) : DOC_ICON[d.kind] ?? 'archive', keys: d.kind === 'lesson' ? modeKeys(lessonIcon(d, '')) : undefined, picture: isImageFile(d) ? pictureOfDoc(d) : undefined });
-      for (const a of archive ?? []) if (!a.deletedAt) out.push({ key: 'arc:' + a.id, group: 'Files', title: a.name, sub: ['My Files', a.kind === 'audio' ? 'Recording' : a.kind === 'image' ? 'Picture' : 'Video', a.folder].filter(Boolean).join(' · '), text: [a.tags.join(' '), (a.script ?? []).map((l) => l.text).join(' '), scriptOf[a.id]].filter(Boolean).join('\n'), to: a.kind === 'audio' && a.home && !a.link ? `/studio/sound/${a.id}` : a.kind === 'video' && a.home && !a.link ? `/studio/video/file-${a.id}` : `/my-files?show=files&q=${encodeURIComponent(a.name)}`, at: a.updatedAt || a.createdAt, icon: a.kind === 'audio' ? 'recordings' : a.kind === 'video' ? 'video' : 'archive', picture: a.kind === 'image' ? pictureOfItem(a) : undefined });
+      for (const a of archive ?? []) if (!a.deletedAt) out.push({ key: 'arc:' + a.id, group: 'Files', title: a.name, sub: [...(a.kind === 'audio' ? ['Media Editor', 'Recording'] : a.kind === 'video' ? ['Media Editor', 'Video'] : ['My Files', 'Picture']), a.folder].filter(Boolean).join(' · '), text: [a.tags.join(' '), (a.script ?? []).map((l) => l.text).join(' '), scriptOf[a.id]].filter(Boolean).join('\n'), to: a.kind === 'audio' && a.home && !a.link ? `/media/recording/${a.id}` : a.kind === 'video' && a.home && !a.link ? `/media/video/file-${a.id}` : `/my-files?show=files&q=${encodeURIComponent(a.name)}`, at: a.updatedAt || a.createdAt, icon: a.kind === 'audio' ? 'recordings' : a.kind === 'video' ? 'video' : 'archive', picture: a.kind === 'image' ? pictureOfItem(a) : undefined });
       const hubList = (hub.items ?? []).filter((a) => a.status === 'ready');
       const seen = new Set<string>();
       for (const a of hubList) {

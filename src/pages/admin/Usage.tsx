@@ -56,7 +56,7 @@ const PAGES: [RegExp, string][] = [
   [/^\/collab/, 'Collab'],
   [/^\/reading/, 'Reading Journal'],
   [/^\/pdf/, 'PDF'],
-  [/^\/recordings/, 'Recordings'],
+  [/^\/(media|recordings|studio)/, 'Media Editor'],
   [/^\/doc\//, 'A file'],
   [/^\/studio\//, 'Studio'],
   [/^\/(people|messages|colleagues)/, 'People'],

@@ -84,3 +84,9 @@ html:root .mk-win { --wn-w: 1120px; --wn-h: 780px; }
 /* In My Files, under its heading */
 .fh-main .mk-make { margin-top: 16px; padding-bottom: 16px; }
 .fh-main .mk-make-h h2 { font-size: 18px; }
+
+/* Media Editor's cards: a drawing of the editor in place of a page */
+.mk-media { --mk-deep: color-mix(in srgb, var(--app) 88%, #000); display: block; width: 100%; height: 100%; padding-bottom: 12px; box-sizing: border-box; }
+.mk-media-card { fill: var(--paper); stroke: color-mix(in srgb, var(--app) 26%, var(--hair)); stroke-width: 1; }
+.mk-media-line { fill: none; stroke: var(--hair-strong); stroke-width: 3; stroke-linecap: round; }
+:root[data-theme='dark'] .mk-media { --mk-deep: color-mix(in srgb, var(--app) 80%, #fff); }

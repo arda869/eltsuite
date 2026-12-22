@@ -1,4 +1,5 @@
 import { lazy, Suspense, useMemo, useRef, useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../lib/auth';
 import { FileLink, useOpenFile } from '../lib/openFile';
 import { TopBar } from '../components/TopBar';
@@ -10,14 +11,19 @@ import { Chevron } from '../components/Chevron';
 import { PageFrame } from '../components/PageFrame';
 import { UiIcon } from '../components/UiIcon';
 import { showUndo } from '../components/UndoToast';
-import { askText, tell } from '../lib/ask';
+import { ask, askChoice, askText, tell } from '../lib/ask';
 import { copyFile } from '../lib/copyFile';
 import { libName, useAppOn, useDrive, useMyOrg } from '../lib/admin';
 import { KIND_LABEL, newSharedDoc, removeSharedDoc, renameDoc, restoreSharedDoc, useMyDocs, type DocKind, type SharedDoc } from '../lib/sharedDocs';
-import { useArchive, type ArchiveItem } from '../lib/archive';
+import { archiveRemove, archiveRestore, archiveUpdate, downloadItem, findUses, useArchive, type ArchiveItem } from '../lib/archive';
 import { useStars, setStar } from '../lib/stars';
 import { lessonStar } from '../lib/starKey';
-import { MediaDialog } from '../media/MediaDialog';
+import { useSharedWithMe, type Share } from '../lib/sharing';
+import { fmtTime } from '../lib/sound';
+import { NewMedia, type NewKind } from '../media/NewMedia';
+import { RecordingArt, SongArt, SpeechArt, TogetherArt, VideoArt } from '../media/startCards';
+import { SHOWS, fileMedia, keepShow, lineOf, projectLength, projectLine, projectWords, showNow, useClassScripts, useVideoProjects, type Show } from '../media/mediaList';
+import { removeProject, saveProject, type SavedProject } from '../video/library';
 import { useLibrary, type LibDoc } from './ArchiveLibrary';
 import { useClassLessons, type ClassLesson } from '../lib/classFiles';
 import { KIND_LABEL as LESSON_LABEL, kindOfItem, type KindKey } from '../lib/itemKind';
@@ -31,30 +37,33 @@ import { setStartPrefs, useStartPrefs } from '../startPages/prefs';
 import { asksFirst, makeLabel, useMake } from '../startPages/useMake';
 import type { MakingApp } from '../startPages/types';
 import './app-files.css';
+const RecordTogether = lazy(() => import('./StudioSession').then((m) => ({ default: m.RecordTogether })));
 const ShareDialog = lazy(() => import('./DocPage').then((m) => ({ default: m.ShareDialog })));
 const CopyToClass = lazy(() => import('../lessons/LessonFile').then((m) => ({ default: m.CopyToClass })));
 
-// Lessons, Collab, Reading Journal, PDF and Recordings as apps of their own, the way Docs and Slides are
+// Lessons, Collab, Reading Journal, PDF and Media Editor as apps of their own, the way Docs and Slides are
 // apps in Google's suite as well as being in Drive: each lists the teacher's own files of that
 // kind (with those that live in a class), the ones shared with them, the ones in their organisation's library, and the starred ones.
-// Lessons, Collab and PDF start with a row of things to make (src/startPages): blank, then templates.
+// Lessons, Collab, PDF and Media Editor start with a row of things to make (src/startPages): blank, then templates.
 
-export type AppKey = 'lessons' | 'collab' | 'reading' | 'pdf' | 'recordings';
+export type AppKey = 'lessons' | 'collab' | 'reading' | 'pdf' | 'media';
 type Tab = 'recent' | 'mine' | 'shared' | 'library' | 'starred';
-type Sort = { by: 'name' | 'where' | 'who' | 'at'; up: boolean };
-type Entry = { id: string; star: string; title: string; kind: FileKind; who: string; where?: string; at: number; to: string; doc?: SharedDoc; lesson?: KindKey };
+type Sort = { by: 'name' | 'where' | 'length' | 'who' | 'at'; up: boolean };
+type Entry = { id: string; star: string; title: string; kind: FileKind; who: string; where?: string; at: number; to: string; doc?: SharedDoc; lesson?: KindKey; media?: Media };
+// Media Editor's rows: a recording or a finished video (item), or a video being made (project).
+type Media = { is: 'audio' | 'video'; line: string; length: number; words: string; item?: ArchiveItem; project?: SavedProject };
 
 const APP: Record<AppKey, { name: string; kinds: DocKind[]; color: string; empty: string }> = {
   lessons: { name: 'Lessons', kinds: ['lesson'], color: APP_COLOUR.lessons, empty: 'Lessons you make in your classes or on their own will appear here. Choose New lesson to start one.' },
   collab: { name: 'Collab', kinds: ['doc'], color: APP_COLOUR.collab, empty: 'Documents you write, on your own or with others, will appear here. Choose New document to start one.' },
   reading: { name: 'Reading Journal', kinds: ['pd'], color: '#6b5a8a', empty: 'The books and articles you read will appear here, with your notes and citations. Choose New Reading Journal to start one.' },
   pdf: { name: 'PDF', kinds: ['pdf'], color: APP_COLOUR.pdf, empty: 'PDFs you add will appear here, ready to write on. Upload one, or drop it on this page.' },
-  recordings: { name: 'Recordings', kinds: [], color: '#a8473a', empty: 'Recordings you make or upload will appear here, ready for any lesson. Choose New recording to start one.' },
+  media: { name: 'Media Editor', kinds: [], color: '#a8473a', empty: 'Recordings and videos you make or add to My Files will appear here. Choose New to make one.' },
 };
 // The box on the page only narrows the list; the one in the bar looks everywhere.
-const FILTER: Record<AppKey, string> = { lessons: 'Filter these lessons', collab: 'Filter these documents', reading: 'Filter these journals', pdf: 'Filter these PDFs', recordings: 'Filter these recordings' };
-const MINE: Record<AppKey, string> = { lessons: 'My lessons', collab: 'My documents', reading: 'My journals', pdf: 'My PDFs', recordings: 'My recordings' };
-const MAKE: Record<MakingApp, string> = { lessons: 'Make a lesson', collab: 'Make a document', pdf: 'Start a PDF' };
+const FILTER: Record<AppKey, string> = { lessons: 'Filter these lessons', collab: 'Filter these documents', reading: 'Filter these journals', pdf: 'Filter these PDFs', media: 'Filter this list' };
+const MINE: Record<AppKey, string> = { lessons: 'My lessons', collab: 'My documents', reading: 'My journals', pdf: 'My PDFs', media: 'My Files' };
+const MAKE: Record<MakingApp | 'media', string> = { lessons: 'Make a lesson', collab: 'Make a document', pdf: 'Start a PDF', media: 'Make a recording or a video' };
 const ms = (d: SharedDoc) => d.updatedAt?.toMillis?.() ?? 0;
 const full = (t: number) => (t ? new Date(t).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' }) : '');
 /** Where a file is, when it isn't simply in the teacher's files. */
@@ -67,7 +76,17 @@ export function AppFiles({ app }: { app: AppKey }) {
   const a = APP[app];
   const appOn = useAppOn();
   const { mine, withMe, failed, retry } = useMyDocs(uid || undefined);
-  const archive = useArchive(app === 'recordings' ? uid : null);
+  const archive = useArchive(app === 'media' ? uid : null, true);
+  const projects = useVideoProjects(app === 'media' ? uid : null);
+  const shares = useSharedWithMe(app === 'media' ? uid : undefined);
+  const [params, setParams] = useSearchParams();
+  const show = showNow(params.get('show'));
+  const choose = (k: Show) => {
+    keepShow(k);
+    const next = new URLSearchParams(params), at = SHOWS.find((x) => x.k === k)!.param;
+    if (at) next.set('show', at); else next.delete('show');
+    setParams(next, { replace: true });
+  };
   // Documents and slides written inside a class's lessons live with the class, not in your files.
   const { lib } = useLibrary(app === 'collab' ? uid : undefined);
   // Lessons made in a class live with the class too.
@@ -85,22 +104,32 @@ export function AppFiles({ app }: { app: AppKey }) {
   const [adding, setAdding] = useState<SharedDoc | null>(null);
   const [dropping, setDropping] = useState(false);
   const starter = useMake();
-  const [recording, setRecording] = useState(false);
+  const [making, setMaking] = useState<'ask' | 'together' | null>(null);
   const [doing, setBusy] = useState('');
   const busy = starter.busy || doing;
   const open = useOpenFile();
   const pdfIn = useRef<HTMLInputElement>(null);
+  const scripts = useClassScripts(archive, !!q.trim());
   const inLib = useMemo(() => new Set((drives ?? []).map((f) => f.id)), [drives]);
 
   const lists = useMemo(() => {
     const ofDoc = (d: SharedDoc): Entry => ({ id: d.id, star: d.id, title: d.title, kind: d.kind as FileKind, who: d.owner === uid ? '' : d.ownerName, at: ms(d), to: `/doc/${d.id}`, doc: d, ...(d.kind === 'lesson' ? { lesson: kindOfItem({ type: d.ltype, mode: d.mode }) } : {}) });
     const ofLesson = (l: ClassLesson): Entry => ({ id: lessonStar(l.classId, l.itemId), star: lessonStar(l.classId, l.itemId), title: l.title, kind: 'lesson', who: l.owner ?? '', where: l.topic ? `${l.className}, ${l.topic}` : l.className, at: l.at, to: `/class/${l.classId}/lesson/${l.itemId}`, lesson: kindOfItem(l) });
-    const ofRec = (r: ArchiveItem): Entry => ({ id: 'a:' + r.id, star: 'a:' + r.id, title: r.name, kind: 'audio', who: '', at: r.updatedAt ?? r.createdAt, to: r.home && !r.link ? `/studio/sound/${r.id}` : `/my-files?show=files&q=${encodeURIComponent(r.name)}` });
+    const ofItem = (r: ArchiveItem): Entry => {
+      const is = r.kind as 'audio' | 'video';
+      return { id: 'a:' + r.id, star: 'a:' + r.id, title: r.name, kind: is, who: '', at: r.updatedAt ?? r.createdAt, to: !r.home || r.link ? `/my-files?show=files&q=${encodeURIComponent(r.name)}` : is === 'audio' ? `/media/recording/${r.id}` : `/media/video/file-${r.id}`, media: { is, line: lineOf(r), length: r.duration ?? 0, words: (r.script ?? []).map((l) => l.text).join(' '), item: r } };
+    };
+    const ofProject = (p: SavedProject): Entry => ({ id: 'v:' + p.id, star: 'v:' + p.id, title: p.project.title || 'Video', kind: 'video', who: '', at: p.updatedAt, to: `/media/video/${p.id}`, media: { is: 'video', line: `Being made · ${projectLine(p.project)}`, length: projectLength(p.project), words: projectWords(p.project), project: p } });
+    const ofShare = (x: Partial<Share> & { id: string }): Entry => ({ id: 's:' + x.id, star: 's:' + x.id, title: x.title ?? '', kind: x.archive!.kind as FileKind, who: x.ownerName ?? '', at: x.updated || x.at || 0, to: `/s/${x.id}`, media: { is: x.archive!.kind as 'audio' | 'video', line: '', length: x.archive!.duration ?? 0, words: (x.archive!.script ?? []).map((l) => l.text).join(' ') } });
+    const ofFile = (d: SharedDoc): Entry => ({ ...ofDoc(d), kind: fileMedia(d)!, media: { is: fileMedia(d)!, line: '', length: 0, words: '' } });
     const ofClass = (d: LibDoc): Entry => ({ id: 'k:' + d.key, star: 'k:' + d.key, title: d.title, kind: d.kind, who: '', where: d.className, at: d.updated, to: `/doc/k/${encodeURIComponent(d.key)}?kind=${d.kind}&t=${encodeURIComponent(d.title)}&c=${encodeURIComponent(d.classId)}&m=edit,suggest,comment` });
     const fit = (d: SharedDoc) => a.kinds.includes(d.kind);
-    const own = app === 'recordings' ? (archive ?? []).filter((r) => r.kind === 'audio').map(ofRec) : [...(mine ?? []).filter((d) => fit(d) && !(d.folder && inLib.has(d.folder))).map(ofDoc), ...(app === 'collab' ? (lib?.docs ?? []).map(ofClass) : []), ...(app === 'lessons' ? (inClass ?? []).map(ofLesson) : [])];
-    const shared = [...(withMe ?? []).filter((d) => fit(d) && !(d.folder && inLib.has(d.folder))).map(ofDoc), ...(app === 'lessons' ? classWithMe.map(ofLesson) : [])];
-    const library = [...(mine ?? []), ...(withMe ?? [])].filter((d) => fit(d) && !!d.folder && inLib.has(d.folder)).map(ofDoc);
+    // A finished video is edited in a project of its own (file-…): one row for the two of them.
+    const finished = new Set((archive ?? []).map((r) => 'file-' + r.id));
+    const own = app === 'media' ? [...(archive ?? []).filter((r) => !r.deletedAt && (r.kind === 'audio' || r.kind === 'video')).map(ofItem), ...(projects ?? []).filter((p) => !finished.has(p.id)).map(ofProject)] : [...(mine ?? []).filter((d) => fit(d) && !(d.folder && inLib.has(d.folder))).map(ofDoc), ...(app === 'collab' ? (lib?.docs ?? []).map(ofClass) : []), ...(app === 'lessons' ? (inClass ?? []).map(ofLesson) : [])];
+    const shared = app === 'media' ? (shares ?? []).filter((x) => x.kind === 'media' && (x.archive?.kind === 'audio' || x.archive?.kind === 'video')).map(ofShare) : [...(withMe ?? []).filter((d) => fit(d) && !(d.folder && inLib.has(d.folder))).map(ofDoc), ...(app === 'lessons' ? classWithMe.map(ofLesson) : [])];
+    const inFolders = [...(mine ?? []), ...(withMe ?? [])].filter((d) => !!d.folder && inLib.has(d.folder));
+    const library = app === 'media' ? inFolders.filter(fileMedia).map(ofFile) : inFolders.filter(fit).map(ofDoc);
     const every = new Map([...own, ...shared, ...library].map((e) => [e.star, e]));
     const starred = Object.entries(stars)
       .sort((x, y) => y[1] - x[1])
@@ -108,17 +137,19 @@ export function AppFiles({ app }: { app: AppKey }) {
       .filter((e): e is Entry => !!e);
     const by = (l: Entry[]) => l.sort((x, y) => y.at - x.at);
     return { recent: by([...every.values()]), mine: by(own), shared: by(shared), library: by(library), starred };
-  }, [mine, withMe, archive, lib, inClass, classWithMe, stars, inLib, a, app, uid]);
+  }, [mine, withMe, archive, projects, shares, lib, inClass, classWithMe, stars, inLib, a, app, uid]);
 
-  const loading = app === 'recordings' ? archive === null : mine === null || withMe === null || ((tab === 'mine' || tab === 'recent') && !lists[tab].length && ((app === 'collab' && lib === null) || (app === 'lessons' && inClass === null)));
+  const loading = app === 'media' ? archive === null || projects === null || (tab === 'shared' && shares === null) : mine === null || withMe === null || ((tab === 'mine' || tab === 'recent') && !lists[tab].length && ((app === 'collab' && lib === null) || (app === 'lessons' && inClass === null)));
   const s = q.trim().toLowerCase();
-  const kindWord = (e: Entry) => (e.lesson ? LESSON_LABEL[e.lesson] : e.kind === 'audio' ? 'Recording' : KIND_LABEL[e.kind as DocKind]);
-  const found = lists[tab].filter((e) => !s || `${e.title} ${e.who} ${e.where ?? ''} ${e.lesson ? LESSON_LABEL[e.lesson] : ''}`.toLowerCase().includes(s));
+  const kindWord = (e: Entry) => (e.lesson ? LESSON_LABEL[e.lesson] : e.media ? (e.media.is === 'video' ? 'Video' : 'Recording') : KIND_LABEL[e.kind as DocKind]);
+  const wordsOf = (e: Entry) => (e.media ? `${e.media.words} ${e.media.item ? scripts[e.media.item.id] ?? '' : ''}` : '');
+  const found = lists[tab].filter((e) => !s || `${e.title} ${e.who} ${e.where ?? ''} ${e.lesson ? LESSON_LABEL[e.lesson] : ''} ${wordsOf(e)}`.toLowerCase().includes(s));
+  const listed = app === 'media' && show !== 'all' ? found.filter((e) => e.media?.is === show) : found;
   const cell = (e: Entry) => (sort!.by === 'name' ? e.title : sort!.by === 'where' ? whereOf(e) : e.who);
   // A missing place or owner goes last, whichever way round.
-  const shown = !sort ? found : [...found].sort((x, y) => {
-    const [a1, b1] = sort.by === 'at' ? ['', ''] : [cell(x), cell(y)];
-    const c = sort.by === 'at' ? x.at - y.at : !a1 || !b1 ? 0 : words.compare(a1, b1);
+  const shown = !sort ? listed : [...listed].sort((x, y) => {
+    const [a1, b1] = sort.by === 'at' || sort.by === 'length' ? ['', ''] : [cell(x), cell(y)];
+    const c = sort.by === 'at' ? x.at - y.at : sort.by === 'length' ? (x.media?.length ?? 0) - (y.media?.length ?? 0) : !a1 || !b1 ? 0 : words.compare(a1, b1);
     return a1 !== b1 && (!a1 || !b1) ? (a1 ? -1 : 1) : (sort.up ? c : -c) || y.at - x.at;
   });
   const sortBy = (by: Sort['by']) => setSort((o) => (o?.by === by ? { by, up: !o.up } : { by, up: by !== 'at' }));
@@ -156,16 +187,28 @@ export function AppFiles({ app }: { app: AppKey }) {
           : app === 'pdf'
           ? [{ label: 'New PDF', run: () => pdfIn.current?.click() }]
           : [
-              { label: 'New recording', run: () => setRecording(true) },
+              { label: 'New', run: () => setMaking('ask') },
             ];
 
-  // The row at the top, for the apps that have templates.
-  const making = app === 'lessons' || app === 'collab' || app === 'pdf' ? app : null;
-  const cards: MakeCard[] = !making ? [] : [
-    making === 'lessons' ? { id: 'new', name: 'Blank lesson', about: 'Start from nothing', art: <BlankPage />, menu: true, onPick: starter.blankLesson }
-      : making === 'collab' ? { id: 'new', name: 'Blank document', about: 'Start from nothing', art: <BlankPage />, onPick: starter.blankDoc }
+  const makeMedia = (k: NewKind) => {
+    if (k === 'together') return setMaking('together');
+    setMaking(null);
+    open(k === 'video' ? '/media/video/new' : '/media/recording/new');
+  };
+
+  // The row at the top: blank first, then what is ready to change. Media Editor's are ways to start.
+  const starts = app === 'lessons' || app === 'collab' || app === 'pdf' ? app : null;
+  const cards: MakeCard[] = app === 'media' ? [
+    { id: 'recording', name: 'Blank recording', about: 'Record your voice or add sounds', art: <RecordingArt />, onPick: () => makeMedia('recording') },
+    { id: 'video', name: 'Blank video', about: 'Pictures, video, sound and captions', art: <VideoArt />, onPick: () => makeMedia('video') },
+    { id: 'speech', name: 'Speech from a script', about: 'AI voices read your dialogue', art: <SpeechArt />, onPick: () => open('/media/recording/new?start=speech') },
+    { id: 'song', name: 'Song', about: 'AI sings the words you choose', art: <SongArt />, onPick: () => open('/media/recording/new?start=song') },
+    { id: 'together', name: 'Record together', about: 'On a call with colleagues', art: <TogetherArt />, onPick: () => makeMedia('together') },
+  ] : !starts ? [] : [
+    starts === 'lessons' ? { id: 'new', name: 'Blank lesson', about: 'Start from nothing', art: <BlankPage />, menu: true, onPick: starter.blankLesson }
+      : starts === 'collab' ? { id: 'new', name: 'Blank document', about: 'Start from nothing', art: <BlankPage />, onPick: starter.blankDoc }
         : { id: 'new', name: 'Upload a PDF', about: 'Then write on it', art: <UploadPage />, onPick: () => pdfIn.current?.click() },
-    ...TEMPLATES[making].map((t) => starter.card(t)),
+    ...TEMPLATES[starts].map((t) => starter.card(t)),
   ];
 
   const say = (what: string) => () => void tell(`We couldn’t ${what} just now. Check your connection and try again.`);
@@ -179,11 +222,43 @@ export function AppFiles({ app }: { app: AppKey }) {
     await copyFile(d, { uid, name: user?.displayName || 'Teacher' }, null, `${d.title} (copy)`).catch(say(`copy “${d.title}”`));
     setBusy('');
   };
+  const renameMedia = async (e: Entry) => {
+    const { item, project } = e.media!, was = e.title;
+    const name = (await askText(e.media!.is === 'video' ? 'Name the video' : 'Name the recording', was, { ok: 'Rename' }))?.trim();
+    if (!name || name === was) return;
+    try {
+      if (item) await archiveUpdate(uid, item, { name });
+      else if (project) await saveProject(uid, project.id, { ...project.project, title: name.slice(0, 160) });
+    } catch { void tell('We couldn’t rename that just now. Check your connection and try again.'); }
+  };
+  // Deleting: a recording or a finished video goes to My Files' recycle bin, with Undo. When lessons use
+  // it, they are named first. A video being made has no bin, so it always asks.
+  const removeMedia = async (e: Entry) => {
+    const { item, project, is } = e.media!, ok = is === 'video' ? 'Delete video' : 'Delete recording';
+    try {
+      if (project) {
+        if (await ask(`Delete “${e.title}”? The video you’re making goes. A finished video made from it stays. You can’t undo this.`, { ok, danger: true })) await removeProject(uid, project.id);
+        return;
+      }
+      if (!item) return;
+      const uses = await findUses(item);
+      const lessons = [...new Set(uses.map((u) => `${u.lesson} (${u.cls})`))];
+      if (lessons.length && (await askChoice(`Delete “${e.title}”? ${lessons.length === 1 ? 'A lesson uses it' : `${lessons.length} lessons use it`}:`, { list: lessons, after: `It goes to the recycle bin in My Files for 30 days. After that it goes from ${lessons.length === 1 ? 'that lesson' : 'those lessons'} too.`, ok, danger: true })) !== 'ok') return;
+      await archiveRemove(uid, item.id, item);
+      showUndo(`Deleted “${e.title}”.`, () => archiveRestore(uid, item));
+    } catch { void tell(`We couldn’t delete “${e.title}” just now. Check your connection and try again.`); }
+  };
   const menuFor = (e: Entry): MenuItem[] => {
-    const d = e.doc, own = !!d && d.owner === uid, inLibrary = !!d?.folder && inLib.has(d.folder);
+    const m = e.media, d = m ? undefined : e.doc, own = !!d && d.owner === uid, inLibrary = !!d?.folder && inLib.has(d.folder);
     return [
       { label: 'Open', icon: 'open', onClick: () => open(e.to) },
       { label: stars[e.star] ? 'Remove the star' : 'Star', icon: 'star', onClick: () => void setStar(uid, e.star, !stars[e.star]) },
+      ...(m?.item || m?.project ? [
+        { label: 'Rename…', icon: 'rename', onClick: () => void renameMedia(e) },
+        ...(m.item ? [{ label: m.item.link ? 'Open the link' : 'Download', icon: m.item.link ? 'link' : 'import', onClick: () => void downloadItem(m.item!).catch(() => void tell('We couldn’t download it just now. Check your connection and try again.')) }] : []),
+        'sep' as const,
+        { label: 'Delete…', icon: 'trash', danger: true, onClick: () => void removeMedia(e) },
+      ] : []),
       ...(own && !inLibrary ? [
         { label: 'Share…', icon: 'person', onClick: () => setSharing(d) },
         { label: 'Rename…', icon: 'rename', onClick: () => void rename(d) },
@@ -197,6 +272,7 @@ export function AppFiles({ app }: { app: AppKey }) {
       ] : []),
     ];
   };
+  const longOf = (e: Entry) => (e.media && e.media.length >= 0.5 ? fmtTime(e.media.length) : '');
   const whereText = (e: Entry) => whereOf(e) || (e.doc && e.doc.owner === uid ? 'My Files' : '');
   const people = (d?: SharedDoc) => (d && d.owner === uid && d.memberIds?.length ? `Shared with ${d.memberIds.length}` : '');
 
@@ -244,8 +320,8 @@ export function AppFiles({ app }: { app: AppKey }) {
       <TopBar {...(app === 'reading' ? { title: a.name, path: [{ label: 'My Files', to: '/my-files' }] } : {})}><MainNav on="" /></TopBar>
       <PageFrame className={'af' + (dropping ? ' dropping' : '')} label={a.name} {...drop}>
         <h1 className="sr-only">{a.name}</h1>
-        {making ? (
-          <MakeRow app={making} title={MAKE[making]} cards={cards} busy={!!busy} more={() => setBrowsing(true)} actions={<span className="af-head">{buttons}</span>} />
+        {starts || app === 'media' ? (
+          <MakeRow app={app} title={MAKE[starts ?? 'media']} cards={cards} busy={!!busy} {...(starts ? { more: () => setBrowsing(true) } : { things: 'ways to start' })} actions={<span className="af-head">{buttons}</span>} />
         ) : (
           <header className="af-head">
             <span className="af-grow" />
@@ -277,6 +353,23 @@ export function AppFiles({ app }: { app: AppKey }) {
             ))}
           </span>
         </div>
+        {app === 'media' && !loading && (
+          <span className="seg af-show" role="radiogroup" aria-label="Show">
+            {SHOWS.map((k, i) => (
+              <button key={k.k} type="button" role="radio" aria-checked={show === k.k} tabIndex={show === k.k ? 0 : -1} className={show === k.k ? 'on' : ''} onClick={() => choose(k.k)}
+                onKeyDown={(e) => {
+                  const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
+                  if (!step) return;
+                  e.preventDefault();
+                  const to = (i + step + SHOWS.length) % SHOWS.length;
+                  choose(SHOWS[to].k);
+                  (e.currentTarget.parentElement?.children[to] as HTMLElement | undefined)?.focus();
+                }}>
+                {k.label} <span className="af-show-n">{found.filter((e) => k.k === 'all' || e.media?.is === k.k).length}</span>
+              </button>
+            ))}
+          </span>
+        )}
         <span className={'af-busy' + (busy ? ' on' : '')} role="status">{busy}</span>
         {loading ? (
           <Loader label={`Opening ${a.name}`} />
@@ -292,7 +385,7 @@ export function AppFiles({ app }: { app: AppKey }) {
               <li key={e.id} className="af-card" onContextMenu={(ev) => openMenu(ev, menuFor(e))}>
                 <FileLink to={e.to} className="af-open">
                   <FilePreview p={{ kind: e.kind, title: e.title, colour: a.color }} />
-                  <span className="af-t"><b title={e.title}>{e.title}</b><span>{[e.who ? `From ${e.who}` : '', ago(e.at)].filter(Boolean).join(' · ')}</span></span>
+                  <span className="af-t"><b title={e.title}>{e.title}</b><span>{[e.who ? `From ${e.who}` : '', longOf(e), ago(e.at)].filter(Boolean).join(' · ')}</span></span>
                 </FileLink>
                 <span className="af-acts">{star(e)}{more(e)}</span>
               </li>
@@ -300,7 +393,7 @@ export function AppFiles({ app }: { app: AppKey }) {
           </ul>
         ) : shown.length ? (
           <div className="af-table">
-            <div className="af-th">{heading('name', 'Name')}{heading('where', 'Where')}{heading('who', 'Owner')}{heading('at', 'Changed')}</div>
+            <div className="af-th">{heading('name', 'Name')}{app === 'media' ? heading('length', 'Length') : heading('where', 'Where')}{heading('who', 'Owner')}{heading('at', 'Changed')}</div>
             <ul className="af-list">
               {shown.map((e) => (
                 <li key={e.id} className="af-row" onContextMenu={(ev) => openMenu(ev, menuFor(e))}>
@@ -308,9 +401,9 @@ export function AppFiles({ app }: { app: AppKey }) {
                     {icon(e)}
                     <span className="af-t">
                       <b title={e.title}>{e.title}</b>
-                      <span>{[kindWord(e), people(e.doc)].filter(Boolean).join(' · ')}{e.at ? <i className="af-when-phone"> · {ago(e.at)}</i> : null}</span>
+                      <span>{[kindWord(e), e.media?.line, people(e.doc)].filter(Boolean).join(' · ')}{longOf(e) && <i className="af-when-phone"> · {longOf(e)}</i>}{e.at ? <i className="af-when-phone"> · {ago(e.at)}</i> : null}</span>
                     </span>
-                    <span className="af-where">{whereText(e)}</span>
+                    {e.media ? <span className="af-where af-long">{longOf(e) && <><span className="sr-only">Length </span>{longOf(e)}</>}</span> : <span className="af-where">{whereText(e)}</span>}
                     <span className="af-who">{e.who || 'Me'}</span>
                     <span className="af-when" title={full(e.at)}>{e.at ? ago(e.at) : ''}</span>
                   </FileLink>
@@ -322,18 +415,33 @@ export function AppFiles({ app }: { app: AppKey }) {
         ) : (
           <div className="af-empty">
             <span className="af-empty-ico">
-              <FileIcon kind={app === 'recordings' ? 'audio' : (a.kinds[0] as FileKind)} size={44} label={false} />
+              <FileIcon kind={app === 'media' ? (show === 'video' ? 'video' : 'audio') : (a.kinds[0] as FileKind)} size={44} label={false} />
             </span>
+            {app === 'media' ? <MediaEmpty tab={tab} show={show} searching={!!s} library={libName(org)} onNew={() => (show === 'all' ? setMaking('ask') : makeMedia(show === 'video' ? 'video' : 'recording'))} /> : <>
             <strong>{s ? 'Nothing matches' : tab === 'starred' ? 'Nothing starred yet' : tab === 'shared' ? 'Nothing shared with you yet' : tab === 'library' ? 'Nothing in the library yet' : `No ${things} yet`}</strong>
-            <span className="hint">{s ? 'Try other words, or look in all your files with Search at the top.' : tab === 'starred' ? 'Star a file to find it here quickly.' : tab === 'shared' ? `When someone shares ${app === 'lessons' ? 'a lesson' : 'a file'} with you, it appears here.` : tab === 'library' && app !== 'recordings' ? 'What your organisation’s teachers add to it appears here.' : tab === 'library' && app === 'recordings' ? 'Recordings aren’t kept in the library yet.' : a.empty}</span>
+            <span className="hint">{s ? 'Try other words, or look in all your files with Search at the top.' : tab === 'starred' ? 'Star a file to find it here quickly.' : tab === 'shared' ? `When someone shares ${app === 'lessons' ? 'a lesson' : 'a file'} with you, it appears here.` : tab === 'library' ? 'What your organisation’s teachers add to it appears here.' : a.empty}</span>
+            </>}
           </div>
         )}
       </PageFrame>
       <input ref={pdfIn} type="file" accept="application/pdf,.pdf" hidden onChange={(e) => (e.target.files?.[0] && void starter.uploadPdf(e.target.files[0]), (e.target.value = ''))} />
-      {browsing && making && <TemplateBrowser kicker={a.name} list={TEMPLATES[making]} makeLabel={makeLabel} menu={asksFirst} busy={busy} onMake={starter.fromTemplate} onClose={() => setBrowsing(false)} />}
+      {browsing && starts && <TemplateBrowser kicker={a.name} list={TEMPLATES[starts]} makeLabel={makeLabel} menu={asksFirst} busy={busy} onMake={starter.fromTemplate} onClose={() => setBrowsing(false)} />}
       {sharing && <Suspense fallback={null}><ShareDialog d={sharing} onClose={() => setSharing(null)} /></Suspense>}
       {adding && <Suspense fallback={null}><CopyToClass docId={adding.id} title={adding.title} type={adding.ltype} mode={adding.mode} onClose={() => setAdding(null)} /></Suspense>}
-      {recording && uid && <MediaDialog classId={'user:' + uid} tab="record" noArchive onClose={() => setRecording(false)} onPick={() => setRecording(false)} />}
+      {making === 'ask' && <NewMedia onPick={makeMedia} onClose={() => setMaking(null)} />}
+      {making === 'together' && <Suspense fallback={null}><RecordTogether onClose={() => setMaking(null)} /></Suspense>}
     </div>
   );
+}
+
+// An empty tab of Media Editor says what will appear there and how to fill it.
+function MediaEmpty({ tab, show, searching, library, onNew }: { tab: Tab; show: Show; searching: boolean; library: string; onNew: () => void }) {
+  const what = show === 'audio' ? 'recordings' : show === 'video' ? 'videos' : 'recordings or videos';
+  const one = show === 'audio' ? 'a recording' : show === 'video' ? 'a video' : 'a recording or a video';
+  if (searching) return <><strong>Nothing matches</strong><span className="hint">Try other words. Titles, scripts and captions are all searched.</span></>;
+  if (tab === 'starred') return <><strong>No starred {what} yet</strong><span className="hint">Choose the star beside {one} to find it here quickly.</span></>;
+  const files = <Link className="btn" to="/my-files">Open My Files</Link>;
+  if (tab === 'shared') return <><strong>No {what} shared with you yet</strong><span className="hint">When a colleague shares {one} with you, it appears here. They choose Share… on it in My Files and add your name.</span>{files}</>;
+  if (tab === 'library') return <><strong>No {what} in {library} yet</strong><span className="hint">Sound and video files uploaded to its folders appear here. To share {one} from your own list, choose Share… on it in My Files.</span>{files}</>;
+  return <><strong>No {what} yet</strong><span className="hint">Make one here, or add one to My Files. It can go in any of your lessons.</span><button type="button" className="btn" onClick={onNew}>{show === 'audio' ? 'Make a recording' : show === 'video' ? 'Make a video' : 'Make a recording or a video'}</button></>;
 }

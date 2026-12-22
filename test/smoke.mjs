@@ -12,6 +12,8 @@ import {startPagesLook,startPagesFiles,startPagesTemplates} from './start-pages.
 import {resourcesLayout,fieldCut} from './resources-layout.mjs';
 import { editRefused, editTogether, editWords } from './pdf-edit-journey.mjs';
 import {chooseSelect} from './select.mjs';
+import {neverLost,controlsInReach,replacing} from './recording-editor.mjs';
+import {oneList,waysIn,oldAddresses,inLessons} from './media-editor.mjs';
 import {tuesdayForms,tuesdayLinks} from './tuesday.mjs';
 import {reviewAi,returnDuringAi,backgroundSongAudit,suiteCohesionAudit} from './cohesion.mjs';
 import {pageWidths} from './page-widths.mjs';
@@ -2130,6 +2132,13 @@ const J = {
   },
   'Tuesday wishlist: Resources columns, full width and cut move':async b=>{const s=await session(b,{owner:true});await resourcesLayout(s,BASE,axe,A11Y_FOUND);return s;},
   'Tuesday wishlist: Cut in ordinary fields preserves text':async b=>{const s=await session(b,{owner:true});await fieldCut(s,BASE,axe,A11Y_FOUND);return s;},
+  'Recording editor: unsaved work is asked about, kept as a draft and offered again':async b=>{const s=await session(b);await neverLost(s,BASE,axe,A11Y_FOUND);return s;},
+  'Recording editor: Delete, volume, lines, script, dragging, menus and Ctrl S':async b=>{const s=await session(b);await controlsInReach(s,BASE,axe,A11Y_FOUND);return s;},
+  'Recording editor: replacing a recording that lessons use':async b=>{const s=await session(b);await replacing(s,BASE,axe,A11Y_FOUND);return s;},
+  'Media Editor: one list of recordings and videos, with a filter, search, stars, rename and delete':async b=>{const s=await session(b);await oneList(s,BASE,axe,A11Y_FOUND);return s;},
+  'Media Editor: New, Home, the shortcuts and My Files all lead to it':async b=>{const s=await session(b);await waysIn(s,BASE,axe,A11Y_FOUND);return s;},
+  'Media Editor: every old address opens the same thing':async b=>{const s=await session(b);await oldAddresses(s,BASE);return s;},
+  'Media Editor: a lesson’s sound or video block, an old Record together link and a printed QR link':async b=>{const s=await session(b);await inLessons(s,BASE,axe,A11Y_FOUND);return s;},
   'Tuesday wishlist: available inline forms and separate sheets':async b=>{const s=await session(b,{owner:true});await tuesdayForms(s,BASE,newFile,axe,A11Y_FOUND);return s;},
   'Tuesday wishlist: internal document and classroom links persist':async b=>{const s=await session(b,{owner:true});await tuesdayLinks(s,BASE,newFile,axe,A11Y_FOUND);return s;},
   'Document sharing: organisation links, revocation and signed-out return':async b=>{const s=await session(b,{owner:true});await documentSharing(s,BASE,axe,A11Y_FOUND);return s;},
@@ -4589,7 +4598,7 @@ const J = {
     await d.getByRole('button',{name:'Back',exact:true}).click();await d.getByLabel('Custom music style',{exact:true}).fill('Jazz');await d.getByRole('button',{name:'Next: lyrics'}).click();await d.getByLabel('I’ve reviewed the lyrics. Use these exact words.').check();await d.getByRole('button',{name:'Make song',exact:true}).click();await reviewAi(s.p,'Classroom song');await d.locator('audio').waitFor();
     await s.p.waitForFunction(()=>Object.keys(sessionStorage).some(k=>k.startsWith('ll.songDraft:')&&JSON.parse(sessionStorage.getItem(k)).savedSong));
     await d.getByRole('button',{name:'Back',exact:true}).click();await d.getByRole('radio',{name:'Folk',exact:true}).check();await d.getByRole('button',{name:'Next: lyrics'}).click();
-    await s.p.reload();await openRecordingComposer(s.p, 'Make song');d=s.p.getByRole('dialog',{name:'Make a song for your class'});await d.getByRole('button',{name:'Recover creation'}).click();await reviewAi(s.p,'Classroom song');await d.locator('audio').waitFor();
+    await s.p.reload();await openRecordingComposer(s.p, 'Make song');d=s.p.getByRole('dialog',{name:'Make a song for your class'});await d.getByRole('button',{name:'Get my song back'}).click();await reviewAi(s.p,'Classroom song');await d.locator('audio').waitFor();
     if(!await d.locator('.song-brief-strip').getByText('Folk',{exact:true}).count())throw Error('Recovery overwrote a newer brief');
     await d.getByRole('button',{name:'Use this song’s settings'}).click();await d.getByRole('button',{name:'Back',exact:true}).click();if(await d.getByLabel('Custom music style',{exact:true}).inputValue()!=='Jazz')throw Error('Preview settings were not restored');
     await s.p.setViewportSize({width:390,height:844});await s.p.evaluate(()=>document.documentElement.dataset.theme='dark');
@@ -4847,7 +4856,7 @@ const J = {
   },
   'Recordings and video have an address, and leaving saves what is not saved yet': async (b) => {
     const s = await session(b); const p = s.p;
-    await p.goto(`${BASE}/recordings`); await see(p, '.af-list, .af-empty', 'Recordings');
+    await p.goto(`${BASE}/media`); await see(p, '.af-list, .af-empty', 'Media Editor');
     const id = await p.evaluate(async () => {
       const { saveSound, archiveAdd } = await import('/src/lib/archive.ts'); const { encodeMp3 } = await import('/src/lib/audioEncode.ts');
       const wave = new Float32Array(44100 * 2).map((_, i) => Math.sin(i / 20) * 0.3); const blob = await encodeMp3(wave, 44100, 'standard', () => {});
@@ -4857,21 +4866,21 @@ const J = {
     const row = p.locator('.af-open', { hasText: 'Station' }), name = p.locator('.daw').getByLabel('Name', { exact: true });
     const mute = p.getByRole('button', { name: /^Mute/ }).first();
     // Nothing changed: Back just goes back.
-    await row.click(); await p.waitForURL(`**/studio/sound/${id}`); await name.waitFor(); await mute.waitFor(); await p.goBack(); await row.waitFor();
+    await row.click(); await p.waitForURL(`**/media/recording/${id}`); await name.waitFor(); await mute.waitFor(); await p.goBack(); await row.waitFor();
     // Something changed: it asks, stays when told to, and saves before it leaves.
     await row.click(); await name.waitFor(); await mute.click(); await p.goBack();
     await p.getByRole('button', { name: 'Keep editing' }).click(); await name.waitFor();
-    if (!p.url().includes(`/studio/sound/${id}`)) throw Error('Keep editing should stay in the editor, at its address.');
-    await p.goBack(); await p.getByRole('button', { name: 'Save and leave' }).click(); await p.waitForURL('**/recordings', { timeout: 60000 }); await row.waitFor();
+    if (!p.url().includes(`/media/recording/${id}`)) throw Error('Keep editing should stay in the editor, at its address.');
+    await p.goBack(); await p.getByRole('button', { name: 'Save and leave' }).click(); await p.waitForURL('**/media', { timeout: 60000 }); await row.waitFor();
     // Video: its project is saved on the way out.
-    await p.getByRole('button', { name: 'All apps', exact: true }).click(); await p.getByRole('menuitem', { name: 'Video editor', exact: true }).click(); await p.getByLabel('Video name').fill('Holiday clip'); await see(p, '.vx-status:has-text("Unsaved")', 'unsaved work'); await p.goBack(); await row.waitFor();
-    await p.goto(`${BASE}/studio/video/new`); await p.locator('.vx').getByRole('button', { name: /Open a saved project|Choose a project/ }).first().click(); await p.getByRole('option', { name: /Holiday clip/ }).waitFor();
+    await p.getByRole('button', { name: '+ New', exact: true }).click(); await p.getByRole('button', { name: /^A video/ }).click(); await p.getByLabel('Video name').fill('Holiday clip'); await see(p, '.ed-line [role=status]:has-text("Unsaved")', 'unsaved work'); await p.goBack(); await row.waitFor();
+    await p.goto(`${BASE}/media/video/new`); await p.locator('.vx').getByRole('button', { name: /Open a saved project|Choose a project/ }).first().click(); await p.getByRole('option', { name: /Holiday clip/ }).waitFor();
     return s;
   },
   'One product: names, Search, the apps grid and the main button are the same from app to app': async (b) => {
     const s = await session(b); const p = s.p; await p.setViewportSize({ width: 1440, height: 900 });
     await p.evaluate(async () => { const m = await import('/src/lib/sharedDocs.ts'); await m.newSharedDoc({ uid: 'teacher1', name: 'Arda' }, 'doc', 'Market day doc'); });
-    const APPS = [['/classes', 'Classes', 'Make a class'], ['/my-files', 'My Files', '+ New'], ['/resource-hub', 'Resource Hub', ''], ['/collab', 'Collab', '+ New document'], ['/reading', 'Reading Journal', '+ New Reading Journal'], ['/pdf', 'PDF', '+ New PDF'], ['/recordings', 'Recordings', '+ New recording'], ['/linguistics', 'Language investigations', '']];
+    const APPS = [['/classes', 'Classes', 'Make a class'], ['/my-files', 'My Files', '+ New'], ['/resource-hub', 'Resource Hub', ''], ['/collab', 'Collab', '+ New document'], ['/reading', 'Reading Journal', '+ New Reading Journal'], ['/pdf', 'PDF', '+ New PDF'], ['/media', 'Media Editor', '+ New'], ['/linguistics', 'Language investigations', '']];
     for (const [path, name, main] of APPS) {
       await p.goto(BASE + path); await p.locator('.suite-topbar .sp-pill').waitFor(); await p.locator('.suite-topbar').getByText(name, { exact: true }).waitFor();
       if (!(await p.locator('.sp-pill').innerText()).includes('Search ELT Suite')) throw Error(`${name}: the box in the bar should say “Search ELT Suite”.`);
@@ -5416,7 +5425,7 @@ const J = {
     const zones = () => p.evaluate(() => {
       const bar = document.querySelector('.sx-bar'), x = (sel) => bar.querySelector(sel)?.getBoundingClientRect();
       const tools = [...bar.querySelectorAll('.sx-tools > .sx-tool')].map((t) => ({ name: t.getAttribute('aria-label'), h: Math.round(t.getBoundingClientRect().height), primary: t.classList.contains('primary'), menu: t.getAttribute('aria-haspopup') === 'menu' }));
-      return { mark: x('.suite-mark')?.left, name: x('.sx-name')?.left, tools: x('.sx-tools')?.left, dv: x('.sx-dv')?.left, yours: x('.sx-yours')?.left, right: x('.sx-yours')?.right, w: innerWidth, app: bar.querySelector('.suite-mark b')?.textContent, list: tools, yoursN: bar.querySelectorAll('.sx-yours > *').length };
+      return { mark: x('.ed-mark .suite-icon')?.left, name: x('.sx-name')?.left, tools: x('.sx-tools')?.left, dv: x('.sx-dv')?.left, yours: x('.sx-yours')?.left, right: x('.sx-yours')?.right, w: innerWidth, app: bar.querySelector('.ed-line')?.textContent, icon: x('.ed-mark .app-logo')?.width, list: tools, yoursN: bar.querySelectorAll('.sx-yours > *').length };
     });
     const check = (z, what) => {
       if (![z.mark, z.name, z.tools, z.dv, z.yours].every((v, i, a) => typeof v === 'number' && (!i || v > a[i - 1]))) throw Error(`${what}: the bar is not in board order: ${JSON.stringify(z)}`);
@@ -5424,29 +5433,23 @@ const J = {
       if (z.list.some((t) => t.h !== 36)) throw Error(`${what}: every tool should be 36 px high: ${JSON.stringify(z.list)}`);
       if (z.list.filter((t) => t.primary).length !== 1) throw Error(`${what}: one main action is filled`);
     };
-    await p.goto(`${BASE}/studio/video/new`);
+    await p.goto(`${BASE}/media/video/new`);
     await p.locator('.sx-tools').waitFor();
     const video = await zones();
     check(video, 'Video editor');
-    if (video.app !== 'Video editor' || video.list.map((t) => t.name).join('|') !== 'Shortcuts|Save project|Export' || !video.list[2].primary || !video.list[2].menu) throw Error('Video editor tools: ' + JSON.stringify(video));
-    // Where you are: the save state sits by the video's name, not halfway across the bar.
-    const statusGap = await p.evaluate(() => {
-      const input = document.querySelector('.sx-bar .sx-name'), cs = getComputedStyle(input), c = document.createElement('canvas').getContext('2d');
-      c.font = `${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
-      const textEnd = input.getBoundingClientRect().left + parseFloat(cs.paddingLeft) + c.measureText(input.value).width;
-      const next = (document.querySelector('.sx-bar .vx-test-badge') ?? document.querySelector('.sx-bar .vx-status')).getBoundingClientRect();
-      return Math.round(next.left - textEnd);
-    });
-    if (statusGap > 24) throw Error(`The Video editor's save state is ${statusGap} px from the video's name, not beside it`);
+    if (video.app !== 'Video · Being made · Not saved yet' || video.icon !== 28 || video.list.map((t) => t.name).join('|') !== 'Shortcuts|Save project|Export' || !video.list[2].primary || !video.list[2].menu) throw Error('Video editor tools: ' + JSON.stringify(video));
+    // Where you are: the kind and the save state sit right under the video's name (SOW-017).
+    const under = await p.evaluate(() => { const n = document.querySelector('.sx-bar .sx-name').getBoundingClientRect(), l = document.querySelector('.sx-bar .ed-line').getBoundingClientRect(); return { gap: Math.round(l.top - n.bottom), left: Math.round(l.left - n.left) }; });
+    if (under.gap < 0 || under.gap > 6 || under.left > 8) throw Error("The video's save state does not sit under its name: " + JSON.stringify(under));
     await p.getByRole('button', { name: 'Shortcuts', exact: true }).click();
     await p.getByRole('dialog', { name: /keyboard shortcuts/i }).waitFor();
     await p.keyboard.press('Escape');
     await axe(p, 'Video editor top bar', A11Y_FOUND);
-    await p.goto(`${BASE}/studio/sound/x?class=${demo.classId}&media=${demo.mediaId}`);
+    await p.goto(`${BASE}/media/recording/x?class=${demo.classId}&media=${demo.mediaId}`);
     await p.locator('.sx-tools').waitFor({ timeout: 30000 });
     const sound = await zones();
     check(sound, 'Recording editor');
-    if (sound.app !== 'Recordings' || sound.list.map((t) => t.name).join('|') !== 'Shortcuts|Script|Record|Make with AI|Save|More: save as, save the script, discard') throw Error('Recording editor tools: ' + JSON.stringify(sound.list));
+    if (!/^Recording · .+ · Saved$/.test(sound.app) || sound.icon !== 28 || sound.list.map((t) => t.name).join('|') !== 'Shortcuts|Script|Record|Make with AI|Save|More: save as, save the script, discard') throw Error('Recording editor tools: ' + JSON.stringify(sound.list));
     // Record ▾ opens under its button, its chevron turns, and nothing in it is lost.
     const record = p.locator('.sx-tools').getByRole('button', { name: 'Record', exact: true });
     await record.click();
@@ -5466,7 +5469,7 @@ const J = {
         const z = await zones();
         check(z, `${what} at ${width} px`);
         const bad = await p.evaluate(() => {
-          const all = [...document.querySelectorAll('.sx-bar .suite-mark, .sx-bar .sx-name, .sx-bar .sx-tools > *, .sx-bar .sx-yours > *')].filter((e) => e.getBoundingClientRect().width > 0);
+          const all = [...document.querySelectorAll('.sx-bar .ed-mark .suite-icon, .sx-bar .sx-name, .sx-bar .sx-tools > *, .sx-bar .sx-yours > *')].filter((e) => e.getBoundingClientRect().width > 0);
           const box = all.map((e) => { const r = e.getBoundingClientRect(); return { what: e.getAttribute('aria-label') || e.className, left: Math.round(r.left), right: Math.round(r.right) }; });
           return box.filter((r, i) => r.left < 0 || r.right > innerWidth || (i && r.left < box[i - 1].right - 1));
         });
@@ -5474,14 +5477,18 @@ const J = {
       }
       // A phone says the editor needs a bigger screen. Opened anyway, the bar wraps and nothing is out of reach.
       await p.setViewportSize({ width: 390, height: 844 });
-      await p.getByRole('button', { name: 'Open it anyway', exact: true }).click();
+      // One app now: opening a recording anyway opens videos too, until the tab closes.
+      const anyway = p.getByRole('button', { name: 'Open it anyway', exact: true });
+      await anyway.or(p.locator('.sx-tools')).first().waitFor({ timeout: 30000 });
+      if (await anyway.count()) await anyway.click();
+      else if (what === 'Recording editor') throw Error('A phone should be told the editor needs a bigger screen');
       await p.locator('.sx-tools').waitFor({ timeout: 30000 });
-      const off = await p.evaluate(() => [...document.querySelectorAll('.sx-bar .suite-mark, .sx-bar .sx-name, .sx-bar .sx-tools > *, .sx-bar .sx-yours > *')].filter((e) => e.getBoundingClientRect().width > 0).map((e) => { const r = e.getBoundingClientRect(); return { what: e.getAttribute('aria-label') || e.className, left: Math.round(r.left), right: Math.round(r.right), covered: !e.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)) }; }).filter((r) => r.left < 0 || r.right > innerWidth || r.covered));
+      const off = await p.evaluate(() => [...document.querySelectorAll('.sx-bar .ed-mark .suite-icon, .sx-bar .sx-name, .sx-bar .sx-tools > *, .sx-bar .sx-yours > *')].filter((e) => e.getBoundingClientRect().width > 0).map((e) => { const r = e.getBoundingClientRect(); return { what: e.getAttribute('aria-label') || e.className, left: Math.round(r.left), right: Math.round(r.right), covered: !e.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)) }; }).filter((r) => r.left < 0 || r.right > innerWidth || r.covered));
       if (off.length) throw Error(`${what} on a phone: controls are out of reach: ${JSON.stringify(off)}`);
       await p.setViewportSize({ width: 1440, height: 900 });
     };
     await fits('Recording editor');
-    await p.goto(`${BASE}/studio/video/new`);
+    await p.goto(`${BASE}/media/video/new`);
     await p.locator('.sx-tools').waitFor();
     await fits('Video editor');
     return s;

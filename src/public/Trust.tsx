@@ -160,6 +160,7 @@ export const TRUST: TrustDoc[] = [
         <tr><td>Your start pages</td><td>Whether the row of templates in Lessons, Collab and PDF is open or folded, and whether your files show as a list or as cards. Also kept with your account, so they follow you.</td><td>Until you change them or clear site data</td></tr>
         <tr><td>What you add most</td><td>The things you starred in the Add window and the last six you added, so they come first. Also kept with your account, so they follow you.</td><td>Until you change them or clear site data</td></tr>
         <tr><td>Drafts and recovery</td><td>Keeps unsaved work safe if your connection drops</td><td>Until the work is saved</td></tr>
+        <tr><td>Recording drafts</td><td>A recording you haven’t saved yet, with its tracks, script and title, so you can carry on if the tab closes. Kept in this browser on this computer only, and never sent to us until you save.</td><td>Until you save, discard or start again, or for 30 days</td></tr>
         <tr><td>Search</td><td>Words from your messages and documents, so search is quick. Kept on this device only.</td><td>Updated as you work</td></tr>
         <tr><td>Flashcard progress</td><td>Which cards you know and which you’re still learning, your last few answers to each card, your best time in Match and your last Test score, so you can carry on where you stopped. When a teacher runs a flashcards race, the answers stay in that browser tab until it’s closed. On a shared device, each person’s progress is kept apart, and practice in pairs or groups stays on that device. In a class, your own progress is also kept with the class so the teacher can see it.</td><td>Until you start the set again or clear site data</td></tr>
         <tr><td>Notifications</td><td>A small background script that shows message and call notifications, if you allow them</td><td>Until you turn them off</td></tr>
@@ -182,7 +183,7 @@ export const TRUST: TrustDoc[] = [
       </ul> },
       { id: 'test', h: 'How we test', body: <p>Every change runs through journeys that use the main screens as teachers and learners do. They check accessibility with axe in light and dark appearance. We also check new screens by keyboard.</p> },
       { id: 'known', h: 'What we know isn’t fully accessible yet', body: <ul>
-        <li>The video editor, sound editor, recording studio and task editor need a computer. They work best with a mouse or trackpad.</li>
+        <li>Media Editor, Record together and the task editor need a computer. They work best with a mouse or trackpad.</li>
         <li>Drawing and placing things freely on PDFs and maps needs a pointer.</li>
         <li>Some older uploaded PDFs and pictures don’t have text descriptions. Scanned PDFs can be read with OCR to add a text layer.</li>
       </ul> },

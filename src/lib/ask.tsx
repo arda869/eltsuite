@@ -9,7 +9,10 @@ if (typeof document !== 'undefined') queueMicrotask(installDialogFocus);
 // The app's own "are you sure?", notice and question boxes, in place of the browser's grey ones.
 // ask() resolves true or false, tell() when it is closed, askText() with the text or null.
 
-type Req = { kind: 'ask' | 'tell' | 'text'; message: string; ok: string; cancel: string; danger: boolean; value: string; check?: (v: string) => string; resolve: (v: unknown) => void };
+// alt: a third answer, between Cancel and the main button. list and after: the things a question is about, one to
+// a line, and what comes after them. foot: a small line under the buttons.
+type More = { alt?: string; list?: string[]; after?: string; foot?: string };
+type Req = More & { kind: 'ask' | 'tell' | 'text'; message: string; ok: string; cancel: string; danger: boolean; value: string; check?: (v: string) => string; resolve: (v: unknown) => void };
 type Opts = { ok?: string; cancel?: string; danger?: boolean; title?: string };
 // check: what is wrong with the text as it stands, said under the box (it stays open); '' when it is fine.
 type TextOpts = Opts & { check?: (v: string) => string };
@@ -50,6 +53,12 @@ function open(r: Omit<Req, 'resolve'>) {
 export function ask(message: string, o: Opts = {}) {
   const verb = VERBS.find(([re]) => re.test(message))?.[1];
   return open({ kind: 'ask', message, ok: o.ok ?? verb ?? 'Yes', cancel: o.cancel ?? 'Cancel', danger: o.danger ?? DANGER.test(message), value: '' }) as Promise<boolean>;
+}
+// A question with up to three answers: 'ok' (the main button), 'alt' (the other one), or 'cancel' (Cancel, Escape
+// or a click outside). With cancel: '' there is no Cancel button, but the box can still be closed.
+export async function askChoice(message: string, o: Opts & More & { ok: string }): Promise<'ok' | 'alt' | 'cancel'> {
+  const v = await open({ kind: 'ask', message, ok: o.ok, cancel: o.cancel ?? 'Cancel', danger: !!o.danger, value: '', alt: o.alt, list: o.list, after: o.after, foot: o.foot });
+  return v === 'alt' ? 'alt' : v ? 'ok' : 'cancel';
 }
 export function tell(message: string) {
   return open({ kind: 'tell', message, ok: 'Got it', cancel: '', danger: false, value: '' }) as Promise<void>;
@@ -170,6 +179,8 @@ function AskBox({ r, done }: { r: Req; done: (v: unknown) => void }) {
         </span>
         <p className="ask-head">{head}</p>
         {rest && <p className="ask-rest">{rest}</p>}
+        {!!r.list?.length && <ul className="ask-list">{r.list.map((x, i) => <li key={i}>{x}</li>)}</ul>}
+        {r.after && <p className="ask-rest">{r.after}</p>}
         {r.kind === 'text' && <input ref={inRef} className="ask-input" aria-label={head} enterKeyHint="done" value={text} aria-invalid={wrong ? true : undefined} aria-describedby={wrong ? 'ask-wrong' : undefined} onChange={(e) => (setText(e.target.value), setWrong(''))} onKeyDown={(e) => {
           if (e.key !== 'Enter') return;
           // One press is one answer: a key held down neither answers a box that has just opened nor, once
@@ -181,15 +192,17 @@ function AskBox({ r, done }: { r: Req; done: (v: unknown) => void }) {
         }} />}
         {wrong && <p className="error" id="ask-wrong" role="alert">{wrong}</p>}
         <span className="ask-acts">
-          {r.kind !== 'tell' && (
+          {r.kind !== 'tell' && r.cancel && (
             <button type="button" className="btn" onClick={no}>
               {r.cancel}
             </button>
           )}
+          {r.alt && <button type="button" className="btn" onClick={() => done('alt')}>{r.alt}</button>}
           <button ref={okRef} type="button" className={'btn primary' + (r.danger ? ' danger-btn' : '')} onClick={yes}>
             {r.ok}
           </button>
         </span>
+        {r.foot && <p className="ask-foot">{r.foot}</p>}
       </div>
     </div>
   );

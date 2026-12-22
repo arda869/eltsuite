@@ -16,7 +16,7 @@ export function pathApp(pathname: string): { k?: string; name: string; color: st
   if (under('/reading')) return at('files', 'Reading Journal', '/reading');
   if (under('/linguistics')) return at('files', 'Language investigations', '/linguistics');
   if (under('/pdf')) return at('pdf');
-  if (under('/recordings', '/studio/sound')) return at('recordings');
+  if (under('/media', '/recordings', '/studio')) return at('media');
   // Any other app in the app list (Games, say) shows its own name and logo rather than "Classes".
   const listed = appAt(pathname);
   if (listed && !['classes', 'home'].includes(listed.k) && !under('/class')) return at(listed.k);

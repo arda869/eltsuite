@@ -17,15 +17,13 @@ import {
   useNavigate,
   useParams,
   useSearchParams,
-  Link,
 } from "react-router-dom";
 import { updateDoc } from "firebase/firestore";
 import { useAuth } from "../lib/auth";
 import { useMyOrg } from "../lib/admin";
 import { useColleagues } from "../lib/sharing";
 import { appAt, setAppFavicon } from "../components/AppGrid";
-import { SuiteMark } from "../components/Wordmark";
-import { EditorBarYours, EditorTool } from "../media/EditorBar";
+import { EditorBarYours, EditorMark, EditorTool, useMediaPlace } from "../media/EditorBar";
 import { mediaDoc } from "../lib/media";
 import {
   archiveAdd,
@@ -74,8 +72,8 @@ type Props = {
 export function VideoEditor({ initialFile, classId, onSaved, onBack }: Props) {
   useEffect(() => {
     const previous = document.title;
-    document.title = "Video editor · ELT Suite";
-    setAppFavicon(appAt("/studio/video"));
+    document.title = "Media Editor · ELT Suite";
+    setAppFavicon(appAt("/media"));
     return () => {
       document.title = previous;
       setAppFavicon(null);
@@ -85,11 +83,14 @@ export function VideoEditor({ initialFile, classId, onSaved, onBack }: Props) {
     uid = user?.uid || "",
     org = useMyOrg(),
     colleagues = useColleagues(uid);
-  const { id: routeId } = useParams();
+  // Inside a lesson (onSaved) the address belongs to the lesson, not to a video.
+  const { id: addressId } = useParams();
+  const routeId = onSaved ? undefined : addressId;
   const [search] = useSearchParams();
   const [importArchive, setImportArchive] = useState<string | null>(null);
   const navigate = useNavigate();
   // A video from My Files keeps one project, at its own address: file-<its id>.
+  const place = useMediaPlace(classId ?? "");
   const fromFile = !initialFile && routeId?.startsWith("file-") ? routeId.slice(5) : search.get("archive");
   const from = (useLocation().state as { from?: From } | null)?.from;
   const clipboard = useRef<{
@@ -387,7 +388,7 @@ export function VideoEditor({ initialFile, classId, onSaved, onBack }: Props) {
       await saveProject(uid, projectId, snapshot);
       if (projectRef.current === snapshot) setDirty(false);
       if (move && !onBack && routeId === "new")
-        navigate(`/studio/video/${projectId}`, { replace: true });
+        navigate(`/media/video/${projectId}`, { replace: true });
       setProjects(await listProjects(uid));
       return true;
     } catch {
@@ -764,7 +765,7 @@ export function VideoEditor({ initialFile, classId, onSaved, onBack }: Props) {
   const exit = () => {
     if (goBack.current) goBack.current();
     else if (onBack) onBack();
-    else navigate(from?.to ?? "/", { state: from?.state });
+    else navigate(from?.to ?? "/media", { state: from?.state });
   };
   // Leaving saves the project first. Only if that fails is there something to decide.
   const goBack = useRef<(() => void) | null>(null);
@@ -777,22 +778,28 @@ export function VideoEditor({ initialFile, classId, onSaved, onBack }: Props) {
   const timelineWidth = Math.max(900, (duration(p) + 10) * zoom);
   const locked = !!busy || exportProgress !== null;
   return (
-    <div className="daw sx vx" aria-label="Video editor" style={panels.style}>
+    <div className="daw sx vx" aria-label="Media Editor: video" data-own-keys="" style={panels.style}>
       <header className="sx-bar">
-        <Link
-          to={from?.to ?? "/"}
-          state={from?.state}
-          className="sx-suite"
-          aria-label={`Back to ${from?.label ?? "Home"}`}
-          data-tip={`Back to ${from?.label ?? "Home"}`}
-          onClick={(e) => {
-            e.preventDefault();
-            void finish();
+        <EditorMark
+          kind="video"
+          where={onBack ? place : fromFile ? "My Files" : "Being made"}
+          saved={
+            dirty
+              ? "Unsaved changes"
+              : routeId === "new" || (!routeId && !!onBack && !projects.some((x) => x.id === projectId))
+                ? "Not saved yet"
+                : "Saved"
+          }
+          back={{
+            to: from?.to ?? "/media",
+            state: from?.state,
+            label: `Back to ${onBack ? "where you were" : from?.label ?? "Media Editor"}`,
+            onClick: (e) => {
+              e.preventDefault();
+              void finish();
+            },
           }}
         >
-          <SuiteMark app="Video editor" color="#487d87" iconKey="video" dark path={from?.label ?? "ELT Suite"} back />
-        </Link>
-        <span className="sx-sep" />
         <input
           className="sx-name"
           aria-label="Video name"
@@ -801,6 +808,7 @@ export function VideoEditor({ initialFile, classId, onSaved, onBack }: Props) {
           maxLength={160}
           onChange={(e) => edit({ ...p, title: e.target.value })}
         />
+        </EditorMark>
         {simulated && (
           <span
             className="vx-test-badge"
@@ -809,13 +817,6 @@ export function VideoEditor({ initialFile, classId, onSaved, onBack }: Props) {
             Test preview
           </span>
         )}
-        <span className="vx-status" role="status">
-          {dirty
-            ? "Unsaved changes"
-            : routeId === "new"
-              ? "New project"
-              : "Saved"}
-        </span>
         <span className="sx-fill" />
         {/* What you can do here: Shortcuts, Save, Export (Export, Add to library). The mark at the left leaves. */}
         <span className="sx-tools">
@@ -908,7 +909,7 @@ export function VideoEditor({ initialFile, classId, onSaved, onBack }: Props) {
                     disabled={dirty || locked}
                     onChange={(e) => {
                       if (e.target.value)
-                        window.location.href = `/studio/video/${e.target.value}`;
+                        window.location.href = `/media/video/${e.target.value}`;
                     }}
                   >
                     <option value="">Choose a project</option>
@@ -1532,7 +1533,7 @@ export function VideoEditor({ initialFile, classId, onSaved, onBack }: Props) {
       )}
       {showShortcuts && (
         <VideoDialog
-          name="Video editor keyboard shortcuts"
+          name="Keyboard shortcuts for video"
           onClose={() => setShowShortcuts(false)}
         >
           <h2>Keyboard shortcuts</h2>

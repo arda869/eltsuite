@@ -18,7 +18,7 @@ const OUTER = available([
   [pick('classes'), 62],
   [pick('timetable'), 44],
   [pick('collab'), 56],
-  [pick('recordings'), 46],
+  [pick('media'), 46],
   [pick('pdf'), 52],
   [pick('messages'), 40],
   [MONEY, 42],

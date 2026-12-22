@@ -449,7 +449,7 @@ export function PeoplePicker({ options, picked = [], onPick, onUnpick, label = '
   }
   const optionId = (p: PersonOption) => `${listId}-${p.key.replace(/[^\w-]/g, '_')}`;
   const list = (
-    <div className={'wpp-list' + (popup ? ' wpp-pop' : '')} id={listId} role="listbox" aria-label={label} aria-multiselectable={!single && !popup ? true : undefined}>
+    <div className={'wpp-list' + (popup ? ' wpp-pop' : '')} id={listId} role={found.length ? 'listbox' : undefined} aria-label={found.length ? label : undefined} aria-multiselectable={found.length && !single && !popup ? true : undefined}>
       {loading && !found.length && <p className="wpp-empty" role="status">One moment…</p>}
       {!loading && !found.length && <p className="wpp-empty">{s ? <>No one found for “{q.trim()}”.{emails ? ' Type a whole email address to add someone new.' : ''}</> : empty ?? 'No one to choose yet.'}</p>}
       {groups.map((g, gi) => (

@@ -354,7 +354,7 @@ const SHOWCASES: Showcase[] = [
     details: [{ name: 'portfolio', alt: 'A learner’s portfolio: her average, lessons completed and pieces of work kept.', at: { x: 0.195, y: 0.555, w: 0.805, h: 0.215 }, caption: 'One learner’s portfolio' }],
   },
   {
-    id: 'audio', kicker: 'Recordings', title: 'Make recordings for your class.',
+    id: 'audio', kicker: 'Media Editor', title: 'Make recordings for your class.',
     body: ['Record and edit audio, or make a dialogue with different voices from a script you write.', 'You can also make a short song for a lesson, at your learners’ level.'],
     points: ['A recording editor with the script and timings.', 'Dialogues with two or more voices.', 'Classroom songs for young learners, teenagers and adults.'],
     main: { name: 'sound', alt: 'The recording editor: a dialogue between Flo and Dan as a waveform, their lines on separate script tracks and the script with timings.' },

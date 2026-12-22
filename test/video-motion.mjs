@@ -23,7 +23,7 @@ try {
     const part=await import('/test/mock/firestore.ts').then(m=>m.getDoc(m.doc({},'videoAssets',a.id,'parts','0')));
     await setDoc(doc({},'videoAssets','still','parts','0'),part.data());
   });
-  await p.goto(base+'/studio/video/new');
+  await p.goto(base+'/media/video/new');
   const canvasChoice=p.getByRole('button',{name:'Canvas',exact:true});
   await canvasChoice.click();
   const canvasMenu=p.locator('.vx .sel-list:visible').last();
@@ -41,7 +41,7 @@ try {
   assert.equal(await p.getByRole('tab',{name:'Make with AI',exact:true}).count(),0);
   await image.getByRole('button',{name:'Add still image',exact:true}).click();
   await p.getByRole('button',{name:'Save project',exact:true}).click();
-  await p.getByText('Saved',{exact:true}).waitFor();
+  await p.locator('.ed-line [role="status"]').filter({hasText:/^ · Saved$/}).waitFor();
   const saved=await p.evaluate(()=>Object.entries(JSON.parse(localStorage.getItem('mockfs'))).find(([k])=>k.startsWith('users/teacher1/videoProjects/')));
   assert(saved);
   const clips=saved[1].project.tracks.flatMap(t=>t.clips);

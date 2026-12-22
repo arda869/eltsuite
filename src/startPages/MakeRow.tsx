@@ -11,7 +11,7 @@ import './start-pages.css';
 
 export type MakeCard = { id: string; name: string; about: string; art: ReactNode; /** It opens a menu first. */ menu?: boolean; /** The app it is for, on a page with several. */ colour?: string; onPick: (el: HTMLElement) => void };
 
-export function MakeRow({ app, title, cards, more, actions, busy }: { app: string; title: string; cards: MakeCard[]; /** Opens every template. */ more?: () => void; /** The app's own buttons, at the right. */ actions?: ReactNode; busy?: boolean }) {
+export function MakeRow({ app, title, cards, more, actions, busy, things = 'templates' }: { app: string; title: string; /** What Show and Hide are about, when the cards aren’t templates. */ things?: string; cards: MakeCard[]; /** Opens every template. */ more?: () => void; /** The app's own buttons, at the right. */ actions?: ReactNode; busy?: boolean }) {
   const folded = !!useStartPrefs().folded[app];
   const id = useId();
   const row = useRef<HTMLUListElement>(null);
@@ -30,7 +30,7 @@ export function MakeRow({ app, title, cards, more, actions, busy }: { app: strin
       <header className="mk-make-h">
         <h2 id={id}>{title}</h2>
         <button type="button" className="mk-fold" aria-expanded={!folded} aria-controls={id + 'r'} onClick={() => setStartPrefs({ fold: [app, !folded] })}>
-          {folded ? 'Show templates' : 'Hide templates'}<Chevron open={!folded} />
+          {folded ? `Show ${things}` : `Hide ${things}`}<Chevron open={!folded} />
         </button>
         <span className="mk-grow" />
         {more && <button type="button" className="btn ghost mk-more" aria-haspopup="dialog" onClick={more}>More templates</button>}
