@@ -729,6 +729,8 @@ a.btn.primary { color: #ffffff; }
 .tbox-node .tbox.s-speech .speaker, .tbox-node .tbox.s-message .speaker { min-width: 180px; }
 .tbox-node .tbox.side-right .speaker input { text-align: right; }
 .pop-type { font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--soft); }
+/* The word a learner is dragging from a word bank (TaskRenderer): a pill made off the screen for the drag picture */
+.drag-ghost { position: fixed; top: -100px; left: -100px; padding: 3px 12px; border-radius: 999px; border: 1.5px solid var(--accent, #d98f63); background: var(--paper); font-family: 'Fraunces', Georgia, serif; font-size: 16px; line-height: 1.4; color: var(--ink); box-shadow: 0 6px 16px rgba(51,48,44,0.15); white-space: nowrap; }
 .drop-slot.ready { border-style: dashed; border-color: var(--accent); }
 
 /* Lesson pages fill the screen; the task frame uses the full height */
@@ -3741,6 +3743,8 @@ p:has(> .pic-node.pic-align-right, > .react-renderer > .pic-node.pic-align-right
 .ma-pick[aria-checked=true] { background: var(--app-deep, var(--accent)); border-color: var(--app-deep, var(--accent)); }
 :is(.ma-cardw, .ma-lrow):is(:hover, :focus-within) .ma-pick, .ma-pick[aria-checked=true], .ma-pick:focus-visible { opacity: 1; }
 .ma-lrow .ma-pick { top: 50%; left: 8px; transform: translateY(-50%); }
+/* An organisation library folder has no other way to choose a file on a touch screen, so its box stays in view there */
+@media (hover: none) { .lb-pick { opacity: 1; } }
 .ma-list:not(.ma-phone) .ma-lrow { position: relative; padding-left: 36px; }
 .ma-dur { position: absolute; right: 8px; bottom: 8px; padding: 3px 7px; border-radius: 99px; background: rgba(28, 27, 25, .72); color: #fff; font: 600 11px var(--sans); font-variant-numeric: tabular-nums; }
 .ma-badge { position: absolute; left: 8px; bottom: 8px; width: 22px; height: 22px; display: grid; place-items: center; border-radius: 99px; background: var(--paper); color: var(--accent-text); box-shadow: 0 1px 4px rgba(0, 0, 0, .1); }

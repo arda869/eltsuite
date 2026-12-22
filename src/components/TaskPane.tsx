@@ -4,10 +4,10 @@ import { Chevron } from './Chevron';
 import { Avatar } from './avatars';
 import { useClassAvatars } from '../lib/avatars';
 import { definedFields } from '../lib/definedFields';
-import { addGroupSet, autoGroups, familyOf, saveGroupSet, type Audience, type Dist, type GroupSet } from '../lib/groups';
+import { addGroupSet, autoGroups, familyOf, saveGroupSet, type Dist, type GroupSet } from '../lib/groups';
 import { INTERACTIONS, INTERACTION_NAME, INTERACTION_WHAT, interactionOf, interactionRule, ownVersionsLine, type Interaction } from '../lib/interaction';
 import { questionIds, questionAcceptsTypedAnswer, questionSpellingOverride, withQuestionSpellingOverride } from '../lib/questions';
-import { groupVersions, isPairs, namesLine, nextRoomVersion, nextSameVersion, roomVersion, rolesOf, shuffleGroups, swapRole, typedQuestions, unusedVersions, versionLetters, versionName, versionWayOf, type PaneParts, type VersionWay } from '../lib/taskPane';
+import { groupVersions, groupingPatch, groupingToFill, isPairs, namesLine, nextRoomVersion, nextSameVersion, roomVersion, rolesOf, shuffleGroups, swapRole, typedQuestions, unusedVersions, versionLetters, versionName, versionWayOf, type PaneParts, type VersionWay } from '../lib/taskPane';
 import { setTaskFlags, type Task } from '../lib/tasks';
 import { tr } from '../lib/terms';
 import { tell } from '../lib/ask';
@@ -157,15 +157,16 @@ export function TaskPane({ parts, live, file, liveGrouping, classId, itemId, tas
   const failed = () => void tell('We couldn’t save that just now. Check your connection and try again.');
   const setDist = (next: Dist) => setTaskFlags(classId, itemId, main.id, { dist: definedFields(next) }).catch(failed);
 
-  // One grouping a task: choosing it also moves who sees the task and its versions to the same groups.
-  const pickGrouping = (id: string) => {
-    const a: Audience | undefined = main.audience;
+  // One grouping a task: the teacher choosing it also moves who sees the task and its versions to the same
+  // groups. Filled in by the pane itself (byTeacher false), only the grouping is saved (groupingPatch).
+  const pickGrouping = (id: string, byTeacher = true) => {
+    const patch = groupingPatch({ audience: main.audience, dist: d }, id, byTeacher, sets.map((s) => s.id));
     return Promise.all([
       ...fam.filter((f) => f.id !== main.id).map((f) => setTaskFlags(classId, itemId, f.id, { grouping: id })),
       setTaskFlags(classId, itemId, main.id, definedFields({
         grouping: id,
-        audience: a && a.mode === 'groups' && a.groupSetId !== id ? definedFields({ ...a, groupSetId: id, groupIds: [] }) : undefined,
-        dist: (d.mode === 'room' || d.mode === 'role') && d.groupSetId !== id ? definedFields({ ...d, groupSetId: id, roomMap: {} }) : undefined,
+        audience: patch.audience ? definedFields(patch.audience) : undefined,
+        dist: patch.dist ? definedFields(patch.dist) : undefined,
       })),
     ]).catch(failed);
   };
@@ -175,12 +176,12 @@ export function TaskPane({ parts, live, file, liveGrouping, classId, itemId, tas
   const kept = useRef('');
   useEffect(() => {
     if (!inGroups || !set) return;
-    const versionsFollow = (d.mode === 'role' || d.mode === 'room') && d.groupSetId !== set.id;
-    if (fam.every((f) => f.grouping === set.id) && !versionsFollow) return;
+    if (!groupingToFill(fam, d, set.id, sets.map((s) => s.id))) return;
     const mark = `${task.id}:${set.id}`;
     if (kept.current === mark) return;
     kept.current = mark;
-    void pickGrouping(set.id);
+    // Not the teacher's choice: who sees the task is left as it is.
+    void pickGrouping(set.id, false);
   });
 
   const letters = versionLetters(fam);

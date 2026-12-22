@@ -106,4 +106,42 @@ test('shuffle keeps every learner, each group’s size and its id', () => {
   assert.deepEqual(next.map((g) => [g.id, g.members.length]), [['p1', 2], ['p2', 3]]);
   assert.deepEqual(next.flatMap((g) => g.members).sort(), ['ana', 'ken', 'leo', 'mia', 'tom']);
 });
+test('a grouping the pane fills in never changes who sees the task', () => {
+  // Saved before the pane kept a grouping: shown to two groups of the class's second grouping.
+  const audience = { mode: 'groups', groupSetId: 'B', groupIds: ['b1', 'b2'] };
+  assert.deepEqual(pane.groupingPatch({ audience }, 'A', false, ['A', 'B']), { grouping: 'A' });
+  assert.deepEqual(pane.groupingPatch({ audience: { mode: 'learners', learnerIds: ['ana'] } }, 'A', false, ['A', 'B']), { grouping: 'A' });
+  // Versions given by pair in another grouping that still exists keep their pairs' versions.
+  const dist = { mode: 'room', groupSetId: 'B', roomMap: { b1: 'a', b2: 'b' } };
+  assert.deepEqual(pane.groupingPatch({ audience, dist }, 'A', false, ['A', 'B']), { grouping: 'A' });
+  assert.deepEqual(pane.groupingPatch({ dist: { mode: 'role', groupSetId: 'B', roleMap: ['b', 'a'] } }, 'A', false, ['A', 'B']), { grouping: 'A' });
+  // Their grouping is gone: they move to the one the pane shows, as before.
+  assert.deepEqual(pane.groupingPatch({ audience, dist: { ...dist, groupSetId: 'gone' } }, 'A', false, ['A', 'B']), { grouping: 'A', dist: { mode: 'room', groupSetId: 'A', roomMap: {} } });
+  assert.deepEqual(pane.groupingPatch({ dist: { mode: 'role', roleMap: ['b', 'a'] } }, 'A', false, ['A']), { grouping: 'A', dist: { mode: 'role', roleMap: ['b', 'a'], groupSetId: 'A', roomMap: {} } });
+  // Versions that are not given by pair are never touched.
+  assert.deepEqual(pane.groupingPatch({ dist: { mode: 'random', groupSetId: 'gone' } }, 'A', false, ['A']), { grouping: 'A' });
+});
+test('the teacher choosing a grouping moves who sees the task and its versions to it', () => {
+  const audience = { mode: 'groups', groupSetId: 'B', groupIds: ['b1', 'b2'] };
+  const dist = { mode: 'room', groupSetId: 'B', roomMap: { b1: 'a', b2: 'b' } };
+  assert.deepEqual(pane.groupingPatch({ audience, dist }, 'A', true, ['A', 'B']), {
+    grouping: 'A',
+    audience: { mode: 'groups', groupSetId: 'A', groupIds: [] },
+    dist: { mode: 'room', groupSetId: 'A', roomMap: {} },
+  });
+  // The same grouping again changes nothing but the grouping.
+  assert.deepEqual(pane.groupingPatch({ audience, dist }, 'B', true, ['A', 'B']), { grouping: 'B' });
+  assert.deepEqual(pane.groupingPatch({ audience: { mode: 'all' }, dist: { mode: 'same', sameId: 'a' } }, 'A', true, ['A']), { grouping: 'A' });
+  assert.deepEqual(audience.groupIds, ['b1', 'b2']);
+});
+test('the pane fills in a grouping only when one is missing', () => {
+  const none = [{ id: 'a' }, { id: 'b', grouping: 'A' }];
+  const both = [{ id: 'a', grouping: 'A' }, { id: 'b', grouping: 'A' }];
+  assert.equal(pane.groupingToFill(none, { mode: 'same' }, 'A', ['A', 'B']), true);
+  assert.equal(pane.groupingToFill(both, { mode: 'same' }, 'A', ['A', 'B']), false);
+  assert.equal(pane.groupingToFill(both, undefined, 'A', ['A', 'B']), false);
+  // Versions in another grouping that exists are left alone, so there is nothing to save.
+  assert.equal(pane.groupingToFill(both, { mode: 'room', groupSetId: 'B', roomMap: { b1: 'b' } }, 'A', ['A', 'B']), false);
+  assert.equal(pane.groupingToFill(both, { mode: 'room', groupSetId: 'gone' }, 'A', ['A', 'B']), true);
+});
 console.log(`${checks} task pane checks passed`);
