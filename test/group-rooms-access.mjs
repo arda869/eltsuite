@@ -7,7 +7,7 @@ import { collection, deleteDoc, doc, getDoc, getDocs, query, serverTimestamp, se
 if (!process.env.FIRESTORE_EMULATOR_HOST) throw Error('A disposable Firestore emulator is required.');
 const env = await initializeTestEnvironment({ projectId: process.env.GROUPS_TEST_PROJECT || 'demo-group-rooms', firestore: { rules: readFileSync('firestore.rules', 'utf8') } });
 const room = (group, sheet) => ({ group, name: 'Group ' + group.slice(1), url: 'https://example.daily.co/r-' + group, itemId: 'i1', taskId: 't1', sheet, third: false, mates: [], listening: null, at: 1 });
-const ready = (learnerId, more = {}) => ({ learnerId, voice: 'ok', mic: true, net: 'good', inCall: true, at: serverTimestamp(), ...more });
+const ready = (learnerId, more = {}) => ({ learnerId, voice: 'ok', mic: true, net: 'good', inCall: true, away: [], at: serverTimestamp(), ...more });
 try {
   await env.withSecurityRulesDisabled(async (context) => {
     const db = context.firestore();
@@ -56,6 +56,8 @@ try {
   await assertFails(setDoc(at(mia, 'ready/ken'), ready('l-ken')));
   await assertFails(setDoc(at(mia, 'ready/mia'), ready('l-ken')));
   await assertFails(setDoc(at(mia, 'ready/mia'), ready('l-mia', { score: 3 })));
+  await assertFails(setDoc(at(mia, 'ready/mia'), ready('l-mia', { away: Array.from({ length: 9 }, (_, i) => 'x' + i) })));
+  await assertFails(setDoc(at(mia, 'ready/mia'), ready('l-mia', { at: new Date(0) })));
   await assertFails(setDoc(at(mia, 'ready/mia'), ready('l-mia', { voice: 'nervous' })));
   await assertFails(setDoc(at(outsider, 'ready/outsider'), ready('l-out')));
   await assertFails(deleteDoc(at(mia, 'ready/ken')));

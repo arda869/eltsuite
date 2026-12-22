@@ -810,11 +810,13 @@ service cloud.firestore {
       match /ready/{uid} {
         allow read: if teachesClass(classId) || (isSelf(uid) && memberOf(classId));
         allow create, update: if isSelf(uid) && memberOf(classId)
-          && request.resource.data.keys().hasOnly(['learnerId', 'voice', 'mic', 'net', 'inCall', 'at'])
+          && request.resource.data.keys().hasOnly(['learnerId', 'voice', 'mic', 'net', 'inCall', 'away', 'at'])
+          && request.resource.data.away is list && request.resource.data.away.size() <= 8
           && request.resource.data.learnerId == myLearnerId()
           && request.resource.data.voice in ['ok', 'blocked', 'listening', 'unknown']
           && request.resource.data.net in ['good', 'weak', 'lost']
-          && request.resource.data.mic is bool && request.resource.data.inCall is bool;
+          && request.resource.data.mic is bool && request.resource.data.inCall is bool
+          && request.resource.data.at == request.time;
         allow delete: if (isSelf(uid) && memberOf(classId)) || teachesClass(classId);
       }
 

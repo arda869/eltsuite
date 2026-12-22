@@ -15,6 +15,11 @@ import '../lessons/themeLayers.css';
 import '../lessons/density.css';
 import { densityOf } from '../lib/density';
 import { LearnerLiveVideo } from '../components/LiveVideo';
+import { LearnerCall } from '../components/rooms/LearnerCall';
+import { Safe } from '../components/rooms/parts';
+import { joinClassVideo } from '../components/VideoCall';
+import { openCallNow } from '../lib/calls';
+import { useLessonScreen } from '../lib/roomsSwitch';
 import { tr, useClassTerms } from '../lib/terms';
 import { ask } from '../lib/ask';
 import { InstrView } from '../editor/InstrEditor';
@@ -252,6 +257,13 @@ export function LearnerLesson() {
   const liveHere = isLive(live) && live?.itemId === itemId;
   // A Flashcards race the teacher started in this live lesson: the questions come to this screen.
   const race = useRace(classId);
+  const callScreenOn = useLessonScreen() !== false;
+  const [callFailed, setCallFailed] = useState(false);
+  const [callStrip, setCallStrip] = useState(false); // the call's strip is on: it has the hand and the group's time
+  // The lesson has ended while this learner was in a group's room: back to the class's room.
+  useEffect(() => {
+    if (live && !liveHere && c && openCallNow()?.classId === c.id && openCallNow()?.group) void joinClassVideo(c, false);
+  }, [!live, liveHere, !c]); // eslint-disable-line react-hooks/exhaustive-deps
   const boardOpen = liveHere && !!live?.board?.open;
   const [onBoard, setOnBoard] = useState(false);
   const [boardNote, setBoardNote] = useState(false);
@@ -668,7 +680,9 @@ export function LearnerLesson() {
 
       <AnnouncementCards classId={classId} learnerId={learnerId} />
       {live?.liveQuiz && Date.now() - (live.liveQuiz.at || 0) < 4 * 3600 * 1000 && <LearnerQuizBanner quiz={live.liveQuiz} />}
-      {item && hasVideoRoom(modeOfItem(item)) && <LearnerLiveVideo c={c} live={live} myRoomId={myRoom?.id} itemId={itemId} />}
+      {item && hasVideoRoom(modeOfItem(item)) && (callScreenOn && !callFailed && c && learnerId
+        ? liveHere && <Safe onFail={() => { setCallFailed(true); setCallStrip(false); }}><LearnerCall c={c} live={live} itemId={itemId} uid={user?.uid} learnerId={learnerId} name={profile?.role === 'learner' ? profile.displayName : ''} openTask={(id) => { const t = entryFor(id); if (t && !t.locked) setCurrent(t.id); }} onStrip={setCallStrip} /></Safe>
+        : <LearnerLiveVideo c={c} live={live} myRoomId={myRoom?.id} itemId={itemId} />)}
       {NOTEBOOK && nbMe && <NotebookDrawer open={nbOpen} onClose={() => (setNbOpen(false), setNbPrefill(null), setNbFocus(null))} classId={classId} c={c} me={nbMe} items={nbItems.filter((i) => !i.topicId || nbTopics.some((t) => t.id === i.topicId))} topics={nbTopics} prefill={nbPrefill} onPrefillDone={() => setNbPrefill(null)} focus={nbFocus} context={{ itemId, taskId: current }} />}
       {liveHere && race && user && learnerId && <RacePhone classId={classId} race={race} uid={user.uid} learnerId={learnerId} />}
       {liveHere && live?.poll && user && <PollCard classId={classId} poll={live.poll} me={{ uid: user.uid, learnerId, name: profile?.role === 'learner' ? profile.displayName : '' }} />}
@@ -978,9 +992,9 @@ export function LearnerLesson() {
         </main>
         {liveHere && (
           <LiveDock>
-            <TimerChip timer={live?.timer} />
+            {!(callStrip && live?.groupsOn) && <TimerChip timer={live?.timer} />}
             <PickedBanner picked={live?.picked} me={learnerId} />
-            <SignalBar classId={classId} uid={user?.uid} name={profile?.role === 'learner' ? profile.displayName : ''} learnerId={learnerId} />
+            <SignalBar classId={classId} uid={user?.uid} name={profile?.role === 'learner' ? profile.displayName : ''} learnerId={learnerId} noHand={callStrip} />
           </LiveDock>
         )}
         </div>

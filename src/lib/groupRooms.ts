@@ -116,7 +116,7 @@ export async function startGroups(l: Lesson, plan: Plan, progress: (n: number, o
     throw e;
   }
   const secs = plan.minutes * 60;
-  await setLive(l.classId, { groupSetId: LIVE_SET, groupsOn: { at: Date.now(), taskId: l.fam[0].id }, syncRoom: null, roomTask: null, videoRooms: null, compare: null, timer: secs ? { endsAt: Date.now() + secs * 1000, total: secs } : null });
+  await setLive(l.classId, { groupSetId: LIVE_SET, groupsOn: { at: Date.now(), taskId: l.fam[0].id }, sync: false, syncRoom: null, roomTask: null, compare: null, timer: secs ? { endsAt: Date.now() + secs * 1000, total: secs } : null });
 }
 // While groups work: someone joins one, or moves to another.
 export async function changeGroups(l: Lesson, groups: PlanGroup[], now: Record<string, MyRoom>) {
@@ -129,7 +129,7 @@ export async function endGroups(classId: string, now: Record<string, MyRoom>) {
   const b = writeBatch(db);
   Object.keys(now).forEach((id) => b.delete(roomDoc(classId, id)));
   await b.commit();
-  await setLive(classId, { groupsOn: null, videoRooms: null, timer: null });
+  await setLive(classId, { groupsOn: null, timer: null });
   [...new Set(Object.values(now).map((r) => r.url))].forEach(finishReservedRoom);
 }
 // The group sees that the teacher is there, and only that group.
@@ -146,7 +146,7 @@ export async function tellGroup(classId: string, now: Record<string, MyRoom>, gr
 }
 
 // Readiness ------------------------------------------------------------------
-export type Ready = { learnerId: string; voice: Voice; mic: boolean; net: 'good' | 'weak' | 'lost'; inCall: boolean; at?: { toMillis?: () => number } };
+export type Ready = { learnerId: string; voice: Voice; mic: boolean; net: 'good' | 'weak' | 'lost'; inCall: boolean; away: string[]; at?: { toMillis?: () => number } };
 const readyRef = (classId: string, uid: string) => doc(db, 'classes', classId, 'ready', uid);
 export function useSayReady(classId: string, uid: string | undefined, r: Omit<Ready, 'at'> | null) {
   const sig = r ? JSON.stringify(r) : '';

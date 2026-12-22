@@ -163,7 +163,10 @@ export function AnswerLine({ content, responses }: { content: JSONContent | null
   const lines = answerLines(publicOf(content));
   if (lines.length && lines.length <= 3) {
     const nodes = nodesById(publicOf(content));
-    return <span className="rm-line">{lines[lines.length - 1].map((t, i) => (typeof t === 'string' ? <span key={i}>{t}</span> : <b key={i} className="rm-gap">{answerLabel(nodes[t.id], responses?.[t.id]) || '\u00a0'}</b>))}</span>;
+    // A full stop after the last gap would only wrap on its own.
+    const line = lines[lines.length - 1];
+    const last = line[line.length - 1];
+    return <span className="rm-line">{(typeof last === 'string' && /^\s*[.!?]?\s*$/.test(last) ? line.slice(0, -1) : line).map((t, i) => (typeof t === 'string' ? <span key={i}>{t}</span> : <b key={i} className="rm-gap">{answerLabel(nodes[t.id], responses?.[t.id]) || '\u00a0'}</b>))}</span>;
   }
   const w = workOf(content, undefined, responses);
   const text = answerText(content, responses);
