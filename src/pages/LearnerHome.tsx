@@ -3,22 +3,18 @@ import { isNow, occurrences, useClassSessions, whenText as sessionWhen } from '.
 import { external, joinText, joinUrl, videoLabel } from '../lib/meetings';
 import { tr, useClassTerms } from '../lib/terms';
 import { AccountNudge } from './SettingsPage';
-import { ThemeChoice } from '../lib/theme';
 import { useEffect, useMemo, useState } from 'react';
-import { useDismiss } from '../lib/useDismiss';
 import { Link } from 'react-router-dom';
 import { collection, doc, onSnapshot, query, where } from 'firebase/firestore';
 import { db } from '../lib/firebase';
 import { useAuth } from '../lib/auth';
 import { AnnouncementBoard } from '../components/AnnouncementBoard';
 import { useMyRecaps } from '../lib/recap';
-import { MessagesButton } from '../components/MessagesButton';
+import { LearnerBar } from '../components/LearnerBar';
 import { LearnerNav } from './ColleaguesPage';
 import { useUnread } from '../lib/chat';
-import { AppSetupDialog } from '../components/AppSetup';
 import { CoverArt } from '../components/Covers';
 import { isProxyTab } from '../lib/proxy';
-import { MySecretDialog } from '../components/MySecretDialog';
 import { isUnread, readSeen, useThreads } from '../lib/discussion';
 import type { ClassDoc, Item, Topic } from '../lib/classes';
 import { theme } from '../lib/themes';
@@ -26,7 +22,6 @@ import { isLive, liveRef, type LiveState } from '../lib/live';
 import { useMyNotes, useNotebook } from '../lib/notebook';
 import { Practise, dueWordCount, useFlash } from '../components/Practise';
 import { usePresenceBeat } from '../lib/presence';
-import { Wordmark } from '../components/Wordmark';
 import { initials } from '../components/TopBar';
 import { NoticeToasts } from '../components/NoticeToasts';
 import { AnnouncementCards } from '../components/LiveExtras';
@@ -70,12 +65,7 @@ export function LearnerHome({ classId, name }: { classId: string; name: string }
   const [loadError, setLoadError] = useState(false);
   const topics = topicsData ?? [];
   const items = itemsData ?? [];
-  const [menu, setMenu] = useState(false);
-  const menuRef = useDismiss<HTMLDivElement>(menu, () => setMenu(false));
-  const [picking, setPicking] = useState(false);
-  const [appOpen, setAppOpen] = useState(false);
   const unreadMsgs = useUnread(profile?.role === 'learner' ? profile.learnerId : undefined);
-  const [secretOpen, setSecretOpen] = useState(false);
   // First visit: invite the learner to choose a picture.
   const [askPicture, setAskPicture] = useState(() => {
     if (isProxyTab()) return false; // a teacher viewing as the learner is not asked to choose their picture
@@ -84,7 +74,6 @@ export function LearnerHome({ classId, name }: { classId: string; name: string }
   });
   const closePicture = () => {
     try { sessionStorage.setItem(`ll.pictureLater:${user?.uid ?? ''}`, '1'); } catch { /* keep the choice for this screen */ }
-    setPicking(false);
     setAskPicture(false);
   };
   const [live, setLiveState] = useState<LiveState | null>(null);
@@ -149,8 +138,10 @@ export function LearnerHome({ classId, name }: { classId: string; name: string }
   // The next class in the timetable, with its video room when it is online.
   const sessions = useClassSessions(classId);
   const nextSession = occurrences(sessions, Date.now() - 3 * 3600e3, Date.now() + 21 * 864e5).find((o) => o.end > Date.now());
-  const showCall = !!c?.meeting?.url && (c.meeting.visibility === 'always' || !!liveNow || (c.meeting.visibility === 'before15' && soon));
-  const nextLink = nextLesson?.schedule?.url || (c?.meeting?.url && (c.meeting.visibility === 'always' || soon) ? c.meeting.url : '');
+  const showCall = !!c?.meeting?.url && (c.meeting.visibility === 'always' || (!!liveNow && hasVideoRoom(modeOfItem(liveNow))) || (c.meeting.visibility === 'before15' && soon && !!nextLesson && hasVideoRoom(modeOfItem(nextLesson))));
+  // Only an online lesson has a call; a link the teacher typed for one lesson always shows.
+  const nextOnline = !!nextLesson && hasVideoRoom(modeOfItem(nextLesson));
+  const nextLink = nextLesson?.schedule?.url || (nextOnline && c?.meeting?.url && (c.meeting.visibility === 'always' || soon) ? c.meeting.url : '');
 
   if (loadError || answersError || c === null) {
     return <main className="shell" role="alert" style={{ padding: '40px' }}>We couldn’t load your class. Check your connection and refresh this page.</main>;
@@ -163,47 +154,8 @@ export function LearnerHome({ classId, name }: { classId: string; name: string }
     <div className="shell" style={{ ['--accent' as string]: t.accent, ['--accent-text' as string]: t.text }}>
       <AnnouncementCards classId={classId} learnerId={profile?.role === 'learner' ? profile.learnerId : ''} />
       <NoticeToasts classId={classId} to={profile?.role === 'learner' ? profile.learnerId : ''} link={(i, tk) => (i === 'disc' ? `/discuss/${tk}` : `/learn/${i}?task=${tk}`)} />
-      <header className="topbar learner-bar">
-        <Link to="/" style={{ textDecoration: 'none' }}>
-          <Wordmark />
-        </Link>
-        <span className="sub">{c?.name ?? ''}</span>
-        <LearnerNav on="home" unreadMsgs={unreadMsgs} unreadThreads={unreadThreads} />
-        <span className="icon-row">
-          <MessagesButton />
-        </span>
-        <div className="right" ref={menuRef}>
-          <button className="avatar" style={{ background: 'var(--tint)', color: 'var(--accent-text)' }} aria-label="Account" aria-expanded={menu} onClick={() => setMenu((m) => !m)}>
-            {profile?.avatar ? <Avatar k={profile.avatar} size={32} /> : initials(name)}
-          </button>
-          {menu && (
-            <div className="menu" role="menu">
-              <div className="who">
-                <strong>{name}</strong>
-                <span className="hint">{c?.name}</span>
-              </div>
-              <button role="menuitem" onClick={() => (setPicking(true), setMenu(false))}>
-                Choose a profile picture
-              </button>
-              <button role="menuitem" onClick={() => (setAppOpen(true), setMenu(false))}>
-                App and notifications
-              </button>
-              {!isProxyTab() && (
-                <button role="menuitem" onClick={() => (setSecretOpen(true), setMenu(false))}>
-                  Change my PIN or password
-                </button>
-              )}
-              <ThemeChoice />
-              <button role="menuitem" onClick={signOutNow}>
-                Sign out
-              </button>
-            </div>
-          )}
-        </div>
-      </header>
-      {secretOpen && c && profile?.role === 'learner' && <MySecretDialog classId={classId} classCode={c.classCode} learnerId={profile.learnerId} onClose={() => setSecretOpen(false)} />}
-      {appOpen && <AppSetupDialog onClose={() => setAppOpen(false)} />}
-      {(picking || (profile && !profile.avatar && askPicture)) && <AvatarPicker classIds={[classId]} onClose={closePicture} />}
+      <LearnerBar classId={classId} c={c} places={<LearnerNav on="home" unreadMsgs={unreadMsgs} unreadThreads={unreadThreads} />} />
+      {profile && !profile.avatar && askPicture && <AvatarPicker classIds={[classId]} onClose={closePicture} />}
 
       {c === null || c?.status === 'deleted' ? (
         <p className="placeholder">{tr('You’re no longer in this class. Ask your teacher if this is a mistake.')}</p>

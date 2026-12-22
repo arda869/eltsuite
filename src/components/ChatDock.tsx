@@ -182,18 +182,22 @@ export function ChatDock() {
   phoneRef.current = phone;
   const bannerEl = banner && phone && !loc.pathname.startsWith('/messages') ? <MsgBanner key={banner.at} b={banner} onDone={() => setBanner(null)} /> : null;
 
+  // Teaching live: only chats opened here since the lesson began show.
   const away = useMessagesHidden();
-  const hidden = !me || isProxyTab() || (phone && !gameExpanded) || loc.pathname.startsWith('/messages') || /^\/(quiz|game)(\/|-host\/|$)/.test(loc.pathname) || loc.pathname.startsWith('/play/') || loc.pathname.startsWith('/r/') || loc.pathname.startsWith('/studio') || loc.pathname.startsWith('/call/') || away;
+  const [openedLive, setOpenedLive] = useState<string[]>([]);
+  useEffect(() => { if (!away) setOpenedLive([]); }, [away]);
+  const hidden = !me || isProxyTab() || (phone && !gameExpanded) || loc.pathname.startsWith('/messages') || /^\/(quiz|game)(\/|-host\/|$)/.test(loc.pathname) || loc.pathname.startsWith('/play/') || loc.pathname.startsWith('/r/') || loc.pathname.startsWith('/studio') || loc.pathname.startsWith('/call/');
   if (hidden) return bannerEl;
   const list = chats ?? [];
   const unread = list.filter((c) => unreadIn(c, me!)).length;
-  const wins = st.wins.filter((w) => w.id !== 'list').filter((w) => list.some((c) => c.id === w.id) || !chats || Date.now() - (w.at ?? 0) < 20000);
+  const wins = st.wins.filter((w) => w.id !== 'list' && (!away || openedLive.includes(w.id))).filter((w) => list.some((c) => c.id === w.id) || !chats || Date.now() - (w.at ?? 0) < 20000);
   const big = wins.find((w) => w.max && !w.min);
   const faces = wins.filter((w) => w.min);
   const listWin: DockWin = { id: 'list' };
   // From the list: a chat opens in its own window and the list closes.
   const openFromList = (id: string) => {
     setListAt(null);
+    setOpenedLive((o) => [...o, id]);
     dockOpen(id);
   };
   const more = (el: HTMLElement) =>
@@ -226,7 +230,7 @@ export function ChatDock() {
           <DockWindow me={me!} w={big} chats={list} onNew={() => setCreating(big.id)} onGroup={() => (setGrouping(true), setCreating(big.id))} />
         </div>
       )}
-      {creating !== false && dirAll && <NewChat dir={dirAll} group={grouping} onClose={() => (setCreating(false), setGrouping(false))} onOpen={(id) => (setCreating(false), setGrouping(false), creating ? replaceWin(creating, id) : dockOpen(id))} />}
+      {creating !== false && dirAll && <NewChat dir={dirAll} group={grouping} onClose={() => (setCreating(false), setGrouping(false))} onOpen={(id) => (setCreating(false), setGrouping(false), setOpenedLive((o) => [...o, id]), creating ? replaceWin(creating, id) : dockOpen(id))} />}
     </>
   );
 }

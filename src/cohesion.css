@@ -223,7 +223,9 @@ html { touch-action:manipulation; }
 .compact-panel-close { align-self:flex-end; margin-bottom:12px; }
 @media (max-width:1100px) {
   :root .classes-shell .suite-topbar { gap:8px; }
-  :root .classes-shell .suite-topbar .suite-mark > span:not(.app-logo) { display:none; }
+  /* A place's name is in the crumbs here; a lesson has only its own, so it stays. */
+  :root .classes-shell .suite-topbar:not(.is-file) .suite-mark > span:not(.app-logo) { display:none; }
+  :root .classes-shell .suite-topbar.is-file .suite-mark { flex:1 1 auto; min-width:0; }
   :root .classes-shell .suite-topbar nav.crumbs { min-width:0; flex:1; overflow:hidden; }
   :root .classes-shell .suite-topbar nav.crumbs > :not(.here) { display:none; }
   :root .classes-shell .suite-topbar nav.crumbs .here { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }

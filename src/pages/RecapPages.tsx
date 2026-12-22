@@ -6,8 +6,7 @@ import { useAuth } from '../lib/auth';
 import type { ClassDoc } from '../lib/classes';
 import { theme } from '../lib/themes';
 import { Wordmark } from '../components/Wordmark';
-import { TextSizeControl } from '../components/TextSizeControl';
-import { MessagesButton } from '../components/MessagesButton';
+import { LearnerBar } from '../components/LearnerBar';
 import { RecapView } from '../components/Recap';
 import { loadRecap, readShared, recapId, type Recap } from '../lib/recap';
 
@@ -30,20 +29,7 @@ export function LearnerRecap() {
   if (!user || profile?.role !== 'learner') return null;
   return (
     <div className="shell narrow" style={{ ['--accent' as string]: t.accent, ['--accent-text' as string]: t.text }}>
-      <header className="topbar">
-        <Link to="/" style={{ textDecoration: 'none' }}>
-          <Wordmark />
-        </Link>
-        <nav aria-label="Breadcrumb" className="crumbs">
-          <Link to="/">{c?.name ?? 'Home'}</Link>
-          <span aria-hidden="true">/</span>
-          <span className="here">Recap</span>
-        </nav>
-        <span className="right">
-          <MessagesButton />
-          <TextSizeControl />
-        </span>
-      </header>
+      <LearnerBar classId={classId} c={c} here="Recap" />
       <main>
         {r === undefined ? <p className="hint">Loading…</p> : r === null || r.status !== 'shared' ? <p className="placeholder">This recap isn’t ready yet.</p> : <RecapView r={r} learnerLinks />}
       </main>

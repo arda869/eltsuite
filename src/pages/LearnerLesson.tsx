@@ -67,8 +67,7 @@ import {
 import { theme } from '../lib/themes';
 import { useLiveAudioSetup } from '../lib/liveAudio';
 import { isLive, isSynced, liveRef, revealedCount, revealedSingles, revealedSubset, type LiveState } from '../lib/live';
-import { TextSizeControl } from '../components/TextSizeControl';
-import { MessagesButton } from '../components/MessagesButton';
+import { LearnerBar } from '../components/LearnerBar';
 import { NoticeToasts } from '../components/NoticeToasts';
 import { AnnouncementCards, LiveDock, PickedBanner, SignalBar, SpotlightCard, TimerChip } from '../components/LiveExtras';
 import { DEFAULT_CODES, useAnnotations } from '../lib/annotations';
@@ -646,25 +645,13 @@ export function LearnerLesson() {
     <ClassAvatarsContext.Provider value={classAvatars}>
     <RefsContext.Provider value={refsValue}>
     <div className="shell wide lesson-shell" data-lesson-style={lessonStyleOf(c)} data-spelling={JSON.stringify([c?.spelling])} style={{ ['--accent' as string]: th.accent, ['--accent-text' as string]: th.text, ['--accent-strong' as string]: strongAccent(th.accent) }}>
-      <header className="topbar">
-        <Link to="/" style={{ textDecoration: 'none' }}>
-          <Wordmark />
-        </Link>
-        <nav aria-label="Breadcrumb" className="crumbs">
-          <Link to="/">{c?.name ?? 'Home'}</Link>
-          <span aria-hidden="true">/</span>
-          <span className="here">{item?.title ?? '…'}</span>
-        </nav>
-        <span className="right-push icon-row">
+      <LearnerBar classId={classId} c={c} here={item?.title ?? '…'}>
           {lessonStyleOf(c) === 'young' && <YoungSoundToggle />}
-          {c?.meeting?.url && c.meeting.visibility === 'always' && <IconLink icon="call" label="Join the call" href={c.meeting.url} />}
+          {hasVideoRoom(modeOfItem(item)) && c?.meeting?.url && c.meeting.visibility === 'always' && <IconLink icon="call" label="Join the call" href={c.meeting.url} />}
           <IconLink icon="discuss" label="Class discussion" to="/discuss" />
           {NOTEBOOK && <IconBtn icon="notebook" label="Notebook" active={nbOpen} onClick={() => setNbOpen(true)} />}
           {printing.print && <IconBtn icon="print" label="Print this lesson" onClick={() => setPrintOpen(true)} />}
-          <MessagesButton />
-          <TextSizeControl />
-        </span>
-      </header>
+      </LearnerBar>
 
       <AnnouncementCards classId={classId} learnerId={learnerId} />
       {live?.liveQuiz && Date.now() - (live.liveQuiz.at || 0) < 4 * 3600 * 1000 && <LearnerQuizBanner quiz={live.liveQuiz} />}
@@ -679,9 +666,6 @@ export function LearnerLesson() {
           <Chevron open={taskListOpen} />
         </button>
         <nav id="learner-task-list" className={'task-list' + (taskListOpen ? ' mobile-open' : '')} aria-label="Tasks">
-          <span className="eyebrow" style={{ padding: '0 10px 6px', fontSize: 11 }}>
-            {item?.title}
-          </span>
           {taskList.map((t) =>
             t.kind === 'section' ? (
               <span key={t.id} className="section-label">

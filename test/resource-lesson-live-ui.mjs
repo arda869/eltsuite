@@ -74,8 +74,8 @@ try {
   if (screenshots) await learner.screenshot({ path: `${screenshots}/live-lesson-learner-task.png` });
   await learner.getByRole('button', { name: 'Send answer' }).click();
   await teacher.getByText('0 / 1').waitFor({ timeout: 10000 });
-  await teacher.getByRole('button', { name: 'End lesson' }).click();
-  await teacher.getByRole('dialog', { name: 'Finish this session?' }).getByRole('button', { name: 'End and save results' }).click();
+  await teacher.getByRole('button', { name: 'End the lesson' }).click();
+  await teacher.getByRole('dialog', { name: 'End the lesson?' }).getByRole('button', { name: 'End the lesson' }).click();
   await teacher.getByRole('heading', { name: 'Lesson finished' }).waitFor();
   await teacher.getByRole('link', { name: 'View results' }).click();
   await teacher.getByRole('heading', { name: 'Previous live lessons' }).waitFor();

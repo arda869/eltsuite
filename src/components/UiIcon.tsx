@@ -104,6 +104,7 @@ const P: Record<string, ReactNode> = {
   reply: <><path d="M9.5 7 5 11.5 9.5 16" strokeLinejoin="round" /><path d="M5.5 11.5h8a5 5 0 0 1 5 5V18" /></>,
   storyboard: <><rect x="3.5" y="8" width="7.5" height="6.5" rx="1" /><rect x="13" y="8" width="7.5" height="6.5" rx="1" /><path d="M5 18h4M14.5 18h4" /><path d="M14 3.5h5.5a1 1 0 0 1 1 1v1.5a1 1 0 0 1-1 1h-3.5l-2 1.5z" strokeLinejoin="round" /></>,
   person: <><circle cx="12" cy="8.5" r="3.5" /><path d="M5 20c.8-3.6 3.6-5.5 7-5.5s6.2 1.9 7 5.5" /></>,
+  signOut: <><path d="M13.5 4.5H7A1.5 1.5 0 0 0 5.5 6v12A1.5 1.5 0 0 0 7 19.5h6.5" /><path d="M10.5 12h9m-3.5-3.5 3.5 3.5-3.5 3.5" strokeLinejoin="round" /></>,
   lock: <><rect x="5" y="10.5" width="14" height="10" rx="2" /><path d="M8.5 10.5V7.5a3.5 3.5 0 0 1 7 0v3" /></>,
   unlock: <><rect x="5" y="10.5" width="14" height="10" rx="2" /><path d="M8.5 10.5V7.5a3.5 3.5 0 0 1 6.8-1.2" /></>,
   // Menu icons (Tuesday wishes: every important action in a right-click menu has its own picture).

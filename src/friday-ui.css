@@ -23,8 +23,8 @@
 /* Printed pages stay light in either app theme; their text and embedded
    controls must use the paper palette rather than the surrounding dark UI. */
 .pg-paper {
-  --ink: #23211d;
-  --muted: #69645c;
+  --ink: #262420;
+  --muted: #66615b;
   --soft: #777168;
   --faint: #817a70;
   --paper: #ffffff;
@@ -33,8 +33,8 @@
   --surface: #f4f4f3;
   --selected: #efefee;
   --track: #ececeb;
-  --hair: rgba(35, 33, 29, .12);
-  --hair-strong: rgba(35, 33, 29, .2);
+  --hair: rgba(38, 36, 32, .12);
+  --hair-strong: #d6d3cd;
   --on-ink: #ffffff;
   color: var(--ink);
   caret-color: var(--ink);
@@ -80,7 +80,7 @@
   --on-ink: #191816;
   background: transparent; color: var(--ink); color-scheme: dark;
 }
-@media print { .pg-paper { --ink: #23211d !important; --muted: #69645c !important; background: #fff !important; color: #23211d !important; } .document-menubar { display: none; } }
+@media print { .pg-paper { --ink: #262420 !important; --muted: #66615b !important; background: #fff !important; color: #262420 !important; } .document-menubar { display: none; } }
 .cd { position: relative; }
 .document-page-setup { position: absolute; top: 38px; left: 24px; z-index: 30; }
 .document-page-setup .pg-btn { display: none; }

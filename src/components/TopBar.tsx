@@ -47,6 +47,7 @@ export type Here = {
   // place of the path, and what sits beside the title (Saved). The icon still goes back up the path.
   menus?: ReactNode;
   beside?: ReactNode;
+  end?: ReactNode; // teaching live: “End the lesson”, between Help and you
 };
 
 // The app a bar belongs to: its key, name, colour and start page. An app's own key (a file in /doc/…)
@@ -91,6 +92,7 @@ export function TopBar({ children, className, ...here }: { children?: ReactNode;
         <MessagesButton />
         <HelpMenu />
         {teacher && !!user && !here.noApps && <AppsGridButton current={app.k} />}
+        {here.end}
         <AccountMenu />
       </div>
     </header>
@@ -253,7 +255,8 @@ export function AccountMenu() {
               </span>
             )}
             <ThemeChoice inMenu />
-            <button role="menuitem" onClick={async () => { await signOutNow(); navigate('/', { replace: true }); }}>
+            <button role="menuitem" onClick={async () => { await signOutNow(); navigate('/', { replace: true }); }} className="menu-link">
+              <UiIcon name="signOut" size={15} />
               Sign out
             </button>
             {/* Everything in a menu is a menu item, the legal links too. */}
