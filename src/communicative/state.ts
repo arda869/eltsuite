@@ -529,7 +529,8 @@ export function configForLearner(c: ActivityConfig, s: ActivityState, learnerId:
   if (c.kind==='strips'&&s.phase!=='revealed') out.items=s.order.map(id=>out.items.find(item=>item.id===id)!).filter(Boolean);
   pairConfigForLearner(c, s, learnerId, out);
   if (s.phase === 'revealed') return out;
-  if (c.kind === 'cue') out.items = out.items.filter(i => s.assignments[learnerId]?.includes(i.id));
+  // One card is the same for everyone, so it is not private: the learner's screen says so (`sameCard`).
+  if (c.kind === 'cue') { if (c.items.length === 1) out.settings = { ...out.settings, sameCard: true }; out.items = out.items.filter(i => c.items.length === 1 || s.assignments[learnerId]?.includes(i.id)); }
   if (c.kind === 'taboo') out.items = currentPerson(s)?.id === learnerId ? out.items.slice(s.cardIndex, s.cardIndex + 1) : [];
   if (c.kind === 'spot') {
     const version = Number(s.assignments[learnerId]?.[0]);

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { NSelect } from '../components/Select';
 import { collection, onSnapshot } from 'firebase/firestore';
 import { db } from '../lib/firebase';
 import { UiIcon } from '../components/UiIcon';
@@ -189,7 +190,7 @@ export function StudyHub({ set, cfg, cards, owner, start = null, modes, at, scop
             <label className="st-check"><input type="checkbox" checked={opts.starred} onChange={(e) => setOpts({ starred: e.target.checked })} disabled={!counts.starred && !opts.starred} /> Starred cards only</label>
             {canSpeak() && <label className="st-check"><input type="checkbox" checked={opts.audio} onChange={(e) => setOpts({ audio: e.target.checked })} /> Read each card aloud</label>}
             {canSpeak() && <label>Accent
-              <select className="sel" value={opts.accent} onChange={(e) => setOpts({ accent: e.target.value as Accent })}><option value="en-GB">British</option><option value="en-US">American</option><option value="en-AU">Australian</option></select>
+              <NSelect value={opts.accent} onChange={(e) => setOpts({ accent: e.target.value as Accent })}><option value="en-GB">British</option><option value="en-US">American</option><option value="en-AU">Australian</option></NSelect>
             </label>}
             <button type="button" className="btn link small" onClick={() => void ask('Start again with this set? Your known and still learning cards are cleared. Starred cards stay starred. You can’t undo this.', { ok: 'Start again', danger: true }).then((ok) => ok && study.reset(cards.map((c) => c.id)))}>Start again</button>
           </div>
@@ -594,10 +595,10 @@ function Test({ cfg, cards, all, study, opts }: ModeProps) {
                 {q.left.map((l) => (
                   <label key={l.id} className="st-tmatch-r">
                     <span className="st-tmatch-l">{l.pic && <img src={l.pic} alt="" />}<Words t={l.text} /></span>
-                    <select className="sel" value={matchPick[l.id] ?? ''} disabled={done} onChange={(e) => setMatchPick({ ...matchPick, [l.id]: e.target.value })} aria-label={`Match for ${l.text || 'the picture'}`}>
+                    <NSelect value={matchPick[l.id] ?? ''} disabled={done} onChange={(e) => setMatchPick({ ...matchPick, [l.id]: e.target.value })} aria-label={`Match for ${l.text || 'the picture'}`}>
                       <option value="">Choose…</option>
                       {q.right.map((r) => <option key={r.id} value={r.id}>{r.text}</option>)}
-                    </select>
+                    </NSelect>
                     {done && matchPick[l.id] !== l.id && <span className="st-right-a">{q.right.find((r) => r.id === l.id)?.text}</span>}
                   </label>
                 ))}

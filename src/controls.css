@@ -9,6 +9,10 @@
 @media (max-width: 600px) { :root { --control-h: 44px; } }
 :where(.dp-bar, .dp.k-doc .dp-acts, .ps-dialog, .set-card, .ic-form, .teacher-password-actions, .dx-dialog-head, .ps-foot) { --control-h: 36px; }
 :where(.cd-pagebar.single-toolbar.ne-bar, .pg-run-opts, .pg-run-line, .ca-paper-bar, .dx-pop-row, .pdff-ocr, .pcm-acts) { --control-h: 32px; }
+@media (min-width: 601px) {
+  :where(.lib-shell, .rh-app-shell, .rhe-shell, .hq, .learners, .rp-bar, .ht-tile) { --control-h: 36px; }
+}
+:where(.hb-pv-tools) { --control-h: 30px; }
 
 /* Text boxes and drop-downs. Answer boxes inside tasks are part of the text and are left alone. */
 :where(input:not([type=checkbox],[type=radio],[type=range],[type=color],[type=file],[type=hidden],[type=image],[type=submit],[type=button],[type=reset]), select:not([multiple])):not(:where(.task-content *, .task-body *, .ProseMirror *)),
@@ -26,7 +30,7 @@
 /* Search boxes, tag boxes and composers draw the box themselves: the text box inside is bare, so no
    second box shows inside the first. */
 :is(.set-search, .hq-search, .clg-search, .dock-find, .fb-search, .jh-search, .rh-search, .dz-symbol-search,
-    .ma-tag-edit, .bd-compose, .coach-chat-composer, .help-searchbox, .box-host, label:has(> svg + input), label:has(> .ui-icon + input))
+    .ma-tag-edit, .bd-compose, .help-searchbox, .box-host, label:has(> svg + input), label:has(> .ui-icon + input))
   > :is(input:not([type=checkbox],[type=radio],[type=range],[type=color],[type=file]), textarea) {
   border: 0; background: none; box-shadow: none; outline: none; border-radius: 0; min-height: 0; height: 100%; padding-left: 0; padding-right: 0;
 }

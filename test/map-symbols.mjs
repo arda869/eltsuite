@@ -4,10 +4,10 @@ import { test } from 'node:test';
 import { build } from 'esbuild';
 import { chromium } from 'playwright';
 
-const result = await build({ entryPoints: ['src/design/mapSymbols.ts'], bundle: true, write: false, platform: 'node', format: 'esm' });
+const result = await build({ entryPoints: ['src/figures/mapSymbols.ts'], bundle: true, write: false, platform: 'node', format: 'esm' });
 const { MAP_SYMBOLS, MAP_SYMBOL_CATEGORIES, mapSymbolGlyph } = await import('data:text/javascript;base64,' + Buffer.from(result.outputFiles[0].text).toString('base64'));
 const LEGACY_KEYS = ['tree', 'café', 'toilets', 'parking', 'playground', 'school', 'medical', 'shop', 'atm', 'train', 'car', 'plane', 'checkin', 'baggage', 'tower', 'castle', 'museum', 'factory', 'house', 'field', 'tennis', 'gym', 'flower', 'pond', 'bridge', 'gate', 'bus', 'information', 'sculpture', 'food', 'office', 'reception', 'restaurant', 'picnic', 'hotel', 'camping', 'warehouse', 'bank', 'post', 'library', 'pharmacy', 'hospital', 'police', 'fire', 'security', 'passport', 'customs', 'arrival', 'departure', 'ticket', 'ferry', 'rail', 'tram', 'bike', 'charging', 'petrol', 'taxi', 'walkway', 'stairs', 'lift', 'accessible', 'entrance', 'exit', 'emergency', 'firstaid', 'drinking', 'garden', 'forest', 'lake', 'river', 'beach', 'mountain', 'waterfall', 'fountain', 'bench', 'bin', 'notice', 'viewpoint', 'maze', 'skate', 'cricket', 'football', 'basketball', 'pool', 'stadium', 'zoo', 'aquarium', 'cinema', 'theatre', 'gallery', 'temple', 'church', 'monument', 'exhibit', 'meeting', 'boardroom', 'coffee', 'classroom', 'lab', 'courtyard', 'roundabout', 'north'];
-const source = await readFile('src/design/mapSymbolInventory.tsv', 'utf8');
+const source = await readFile('src/figures/mapSymbolInventory.tsv', 'utf8');
 const inventory = source.trim().split('\n').slice(1).filter(line => line && !line.startsWith('#')).map(line => line.split('\t'));
 
 test('the reviewed symbol inventory stays in sync with its documentation', async () => {

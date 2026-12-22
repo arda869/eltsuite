@@ -11,8 +11,8 @@ import { isMac, keyLabel } from './keys';
 // (Chrome and Edge, Keyboard Lock) they do in full screen, so a teacher can give a shortcut one of
 // them and it works in full screen only. Keys the computer itself keeps (quit, F11…) can't be used.
 
-export type CmdId = 'go-home' | 'go-classes' | 'go-files' | 'go-messages' | 'go-timetable' | 'go-hub' | 'go-collab' | 'go-design' | 'go-recordings' | 'go-settings'
-  | 'new-doc' | 'new-lesson' | 'new-recording' | 'new-design' | 'search' | 'copy-suite-script';
+export type CmdId = 'go-home' | 'go-classes' | 'go-files' | 'go-messages' | 'go-timetable' | 'go-hub' | 'go-collab' | 'go-recordings' | 'go-settings'
+  | 'new-doc' | 'new-lesson' | 'new-recording' | 'search' | 'copy-suite-script';
 export type Cmd = { id: CmdId; group: 'Go to' | 'Make' | 'Everywhere'; label: string; def: string; to?: string; make?: 'doc' | 'lesson' };
 
 export const COMMANDS: Cmd[] = [
@@ -23,13 +23,11 @@ export const COMMANDS: Cmd[] = [
   { id: 'go-timetable', group: 'Go to', label: 'Timetable', def: 'G T', to: '/timetable' },
   { id: 'go-hub', group: 'Go to', label: 'Resource Hub', def: 'G R', to: '/resource-hub' },
   { id: 'go-collab', group: 'Go to', label: 'Collab documents', def: 'G D', to: '/collab' },
-  { id: 'go-design', group: 'Go to', label: 'Design', def: 'G P', to: '/design' },
   { id: 'go-recordings', group: 'Go to', label: 'Recordings', def: 'G A', to: '/recordings' },
   { id: 'go-settings', group: 'Go to', label: 'Settings', def: 'G S', to: '/settings' },
   { id: 'new-doc', group: 'Make', label: 'A new Collab document', def: 'N D', make: 'doc' },
   { id: 'new-lesson', group: 'Make', label: 'A new lesson file', def: 'N L', make: 'lesson' },
   { id: 'new-recording', group: 'Make', label: 'A new recording', def: 'N R', to: '/studio/sound/new' },
-  { id: 'new-design', group: 'Make', label: 'A new design', def: 'N P', to: '/design' },
   { id: 'search', group: 'Everywhere', label: 'Search ELT Suite', def: 'Mod+K' },
   { id: 'copy-suite-script', group: 'Everywhere', label: 'Copy as SuiteScript', def: isMac ? 'Ctrl+Shift+C' : 'Mod+Shift+C' },
 ];

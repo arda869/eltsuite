@@ -245,7 +245,7 @@ export function MazeMaker({ start, where, mode, onAdd, onCancel }: { start: Maze
         </section>
       </div>
       <div className="dialog-actions mm-foot">
-        <span className="hint">Online, learners choose the way with arrows. On paper, they draw it.</span>
+        <span className="hint">On screen, learners choose the way with arrows. On paper, they draw it.</span>
         <button type="button" className="btn" onClick={onCancel}>Cancel</button>
         <button type="button" className="btn primary" disabled={!ok} onClick={() => ok && draft.layout && onAdd({ ...draft, layout: draft.layout })}>{mode === 'new' ? 'Add the maze' : 'Save the maze'}</button>
       </div>

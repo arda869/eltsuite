@@ -27,9 +27,13 @@ const gapLine=(prompt,node)=>{const [rawBefore,after]=prompt.includes('___')?pro
 function letterPattern(answer,firstLetter){let start=true;return Array.from(answer.trim()).map(ch=>{const letter=/[\p{L}\p{N}]/u.test(ch),out=letter?(firstLetter&&start?ch:'_'):ch;start=!letter&&!/['’-]/.test(ch)?true:letter?false:start;return out;}).join('');}
 // Case conference is no longer offered. A lesson file or older draft that names one becomes cue cards: one
 // card for each role, with the evidence and the question as text before the cards. Nothing is lost.
+// A draft made before the board shapes were cut to three is brought up to date the same way: the nearest shape
+// (boardStyleOf in src/communicative/model.ts). A single cue card stays single: it is the same for everyone.
 const FROM_RETIRED=new WeakSet();
+const OLD_BOARD_STYLE={spiral:'snake',path:'snake',track:'ring',circles:'ring',border:'ring'};
 export function withoutRetiredKinds(elements=[]){
  return elements.map(e=>{
+  if(e?.kind==='ca-board'&&typeof e.data?.boardStyle==='string'&&Object.hasOwn(OLD_BOARD_STYLE,e.data.boardStyle))return {...e,data:{...e.data,boardStyle:OLD_BOARD_STYLE[e.data.boardStyle]}};
   if(e?.kind!=='ca-caseConference')return e;
   const d=e.data??{},cards=Array.isArray(d.cards)?d.cards:[];
   const line=card=>[card.title,card.text].map(x=>String(x??'').trim()).filter(Boolean).join(': ');
@@ -119,6 +123,8 @@ export function nativeImportedElements(elements=[],prefix='import',{addBank=true
    for(const field of ['boardStyle','boardCentre','mover','learnerCalls','gridSize','layout','lowLabel','highLabel','seconds','timerDirection','timerFor','timerSize','colours','pinsVisible','pinMove','memoryLayout','mazeCols','mazeDiagonal','logicRows','logicColumns','logicSolution','formTitle','formColumns','budget','teamScoring','caseQuestion','caseOptions','lives','passLines','tileRows','tileCols','snapPenalty','counterCols','counterOccupied','counterWin','counterAccept'])if(d[field]!==undefined)settings[field]=d[field];
    // Three board shapes are offered; a shape from before opens as the nearest one (boardStyleOf in src/communicative/model.ts).
    if(kind==='board'&&settings.boardStyle)settings.boardStyle=({spiral:'snake',path:'snake',track:'ring',circles:'ring',border:'ring'})[settings.boardStyle]??settings.boardStyle;
+   // A new ring takes 8 to 24 squares; a longer or shorter game is a winding path.
+   if(kind==='board'&&settings.boardStyle==='ring'&&(d.cards.length<8||d.cards.length>24))settings.boardStyle='snake';
    if(kind==='languageMaze')settings.mazePath=(d.mazePath??[]).map(n=>id+'_card'+n);
    if(kind==='spot')settings.differences=(d.differences??[]).map((difference,n)=>({id:id+'_difference'+n,...difference}));
    nodes=[...(FROM_RETIRED.has(e)?paragraphs(e.prompt):[]),{type:'communicativeActivity',attrs:{id,kind,instruction:d.instruction,settings},content:d.cards.map((card,n)=>communicativeCard(card,id,kind,n))}];
@@ -154,13 +160,13 @@ export function nativeImportedElements(elements=[],prefix='import',{addBank=true
   else if(e.kind==='phoncard')nodes=[...paragraphs(e.prompt),{type:'paragraph',content:[{type:'phonCard',attrs:{sound:d.sound.replace(/^\/|\/$/g,''),accent:d.accent,kind:d.show,by:''}}]}];
   else if(e.kind==='dictcut')nodes=[...paragraphs(e.prompt),{type:'dictCut',attrs:{word:d.word,data:Object.fromEntries(Object.entries({pos:d.pos,meaning:d.meaning,example:d.example,ipa:d.ipa}).filter(([,v])=>v))}}];
   else if(e.kind==='chart'){
-   // The same chart model as Designer and the task editor; colours come from the house chart palette.
+   // The same chart model as the task editor; colours come from the house chart palette.
    const palette=['#443a40','#9b86b5','#6e9aa0','#d69b68','#b9c0ad','#c76d6d'];const n=d.categories.length;
    const series=d.series.map((s,k)=>({name:s.name,values:Array.from({length:n},(_,i)=>Number(s.values[i])||0),color:palette[k%palette.length]}));
    nodes=[...paragraphs(e.prompt),{type:'chart',attrs:{id:id+'_chart',figure:{kind:'chart',chart:d.chart,title:d.title,categories:d.categories,series,...(d.unit?{unit:d.unit}:{}),...(d.xLabel?{xLabel:d.xLabel}:{}),...(d.yLabel?{yLabel:d.yLabel}:{})},caption:d.caption||''}}];
   }
   else if(e.kind==='map'){
-   // Drawn like an exam plan (src/design/mapRender.ts). Lines and areas keep their points; places their box.
+   // Drawn like an exam plan (src/figures/mapRender.ts). Lines and areas keep their points; places their box.
    const lines=new Set(['road','river','footpath','wall','fence','bridge','area']);
    const pair=(d.panels??[]).length===2;
    const extra=item=>({...(item.label?{label:item.label}:{}),...(item.style?{style:item.style}:{}),...(['hatch','cross','dots','grey'].includes(item.pattern)?{pattern:item.pattern}:{}),...(item.icon&&item.kind==='icon'?{icon:item.icon}:{}),...(item.dashed?{dashed:true}:{}),...(item.rotation?{rotation:item.rotation}:{}),...(pair?{panel:item.panel===1?1:0}:{}),...(item.kind==='key'&&item.entries?.length?{entries:item.entries}:{})});

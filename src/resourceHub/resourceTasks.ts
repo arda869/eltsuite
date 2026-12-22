@@ -21,7 +21,10 @@ export function publishedTasks(activity: HubActivity, selected: Set<string>): Im
     content: structuredClone(section.content),
     // Class export prints these answers from the private key directly after this task.
     hidden: false, locked: false,
-    ...(section.printInstructions?.trim() || section.printInstrDoc ? { print: { instr: section.printInstructions?.trim() ?? '', instrDoc: section.printInstrDoc ?? null } } : {}),
+    ...(section.printInstructions?.trim() || section.printInstrDoc || section.suiteScriptTaskMeta?.paper?.place ? { print: {
+      ...(section.printInstructions?.trim() || section.printInstrDoc ? { instr: section.printInstructions?.trim() ?? '', instrDoc: section.printInstrDoc ?? null } : {}),
+      ...(section.suiteScriptTaskMeta?.paper?.place ? { place: section.suiteScriptTaskMeta.paper.place } : {}),
+    } } : {}),
   }));
   return [...standaloneNotes, ...learnerTasks].map((task, index) => ({ ...task, line: index + 1 }));
 }

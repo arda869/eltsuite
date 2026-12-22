@@ -6,7 +6,7 @@
    with their pages. New windows: use `.scrim > .dialog` and <WinHead> (components/Window.tsx). */
 
 /* 1. The window itself */
-html:root :is(dialog.speech-dialog, dialog.ms-dialog, dialog.dx-dialog, dialog.ps-dialog, dialog.aid-dialog, dialog.coach-journal-review, .rh-dialog, .rll-invite-dialog, .rll-dialog, .dz-figure-dialog) {
+html:root :is(dialog.speech-dialog, dialog.ms-dialog, dialog.dx-dialog, dialog.ps-dialog, dialog.aid-dialog, .rh-dialog, .rll-invite-dialog, .rll-dialog, .dz-figure-dialog) {
   background: var(--paper); color: var(--ink); border: 0; border-radius: 20px;
   box-shadow: 0 0 0 1px var(--hair), 0 2px 6px rgba(38, 36, 32, .06), 0 28px 64px -12px rgba(38, 36, 32, .34);
   font-family: var(--sans);
@@ -16,7 +16,7 @@ html:root :is(dialog.speech-dialog, dialog.ms-dialog, dialog.dx-dialog, dialog.p
 html:root :is(.rh-overlay, .cd-overlay, .rll-dialog-backdrop, .rll-invite-scrim, .hq-scrim, .sg-scrim, .dz-figure-modal, .rhe-preview-overlay) {
   background: rgba(38, 36, 32, .34); backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px);
 }
-html:root :is(dialog.speech-dialog, dialog.ms-dialog, dialog.dx-dialog, dialog.ps-dialog, dialog.aid-dialog, dialog.coach-journal-review)::backdrop {
+html:root :is(dialog.speech-dialog, dialog.ms-dialog, dialog.dx-dialog, dialog.ps-dialog, dialog.aid-dialog)::backdrop {
   background: rgba(38, 36, 32, .34); backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px);
 }
 
@@ -134,6 +134,7 @@ html:root body:has(.wn-back) :is(.sel-list, .ask-scrim) { z-index: 1470; }
 .wn-ri-t { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .wn-ri-t b { font: 600 14px/1.3 var(--sans); }
 .wn-ri-t small { font: 12px/1.35 var(--sans); color: var(--muted); }
+.wn-ri:hover:not(:disabled) .wn-ri-t small { color: var(--ink); }
 /* A slim rail: an icon over a short name, for an editor's tools. */
 .wn-rail-slim { width: 76px; padding: 8px; }
 .wn-rail-slim .wn-ri { flex-direction: column; align-items: center; gap: 4px; padding: 8px 4px; text-align: center; }

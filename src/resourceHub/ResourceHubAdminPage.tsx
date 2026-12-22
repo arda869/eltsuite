@@ -43,7 +43,7 @@ export function ResourceHubAdminPage() {
   const { id } = useParams<{ id?: string }>();
   const [params] = useSearchParams();
   if (isSuper === null) return <Loader full label="Checking Resource Hub access" />;
-  if (!user || !isSuper) return <div className="shell rhe-shell"><TopBar /><main className="rhe-denied"><h1>Resource Hub</h1><p>Only ELT Suite super admins can publish to the Resource Hub.</p><Link to="/resource-hub">Back to the Resource Hub</Link></main></div>;
+  if (!user || !isSuper) return <div className="shell rhe-shell"><TopBar title="Publishing" path={[{ label: 'Resource Hub', to: '/resource-hub' }]} /><main className="rhe-denied"><h1>Resource Hub</h1><p>Only ELT Suite super admins can publish to the Resource Hub.</p><Link to="/resource-hub">Back to the Resource Hub</Link></main></div>;
   return <div className="shell rhe-shell"><TopBar title="Publishing" path={[{ label: 'Resource Hub', to: '/resource-hub' }]} /><main className="rhe-main">{id ? <LinkedResource key={id} id={id} uid={user.uid} /> : params.get('collection') ? <CollectionEditor id={params.get('collection') as HubCollectionId} uid={user.uid} /> : <EditorIndex uid={user.uid} name={profile?.displayName || user.displayName || 'Teacher'} />}</main></div>;
 }
 

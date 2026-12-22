@@ -27,7 +27,7 @@ test('picture style uses course audience, never language level; training and no 
  assert.equal(definitionStyle({ageGroup:'Young learners'},'training'),'editorial');
  assert.equal(definitionStyle(),'editorial');
 });
-test('definition images reuse exact Designer art directions and never trust a model image URL',async()=>{
+test('definition images reuse the exact art directions and never trust a model image URL',async()=>{
  const bytes=Buffer.alloc(150);bytes[0]=255;bytes[1]=216;
  for(const style of ['bright','editorial']){
   let body;const data=await generateDefinitionPicture('test-only',{prompt:'A plane taking off.',alt:'A plane taking off.'},style,async(url,opts)=>{body=JSON.parse(opts.body);return {ok:true,json:async()=>({data:[{b64_json:bytes.toString('base64')}]})};});

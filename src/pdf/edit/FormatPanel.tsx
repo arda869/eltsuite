@@ -44,10 +44,10 @@ export function FormatPanel({ te, onClose, onReadText, onTextBox }: { te: TextEd
           </div>
         ) : !here.blocks.length ? <p className="pte-lead">There are no words to change on this page.</p>
         : <p className="pte-lead">Click any words on the page and type. The lines move to make room.</p>}
-      {te.edits.length > 0 && !te.problem && (
+      {!te.problem && here?.kind !== 'scan' && (
         <footer>
-          <button type="button" className="btn small-btn" onClick={() => void te.revert()}>Go back to the original</button>
-          <p className="hint">The PDF you uploaded is kept as it was.</p>
+          {te.edits.length > 0 && <button type="button" className="btn small-btn" onClick={() => void te.revert()}>Go back to the original</button>}
+          <p className="hint">The PDF you uploaded is kept as it was, and people you share this file with may still be able to get it. Don’t use Edit text to hide private details.</p>
         </footer>
       )}
     </aside>

@@ -24,7 +24,7 @@ b = await chromium.launch(); const ctx = await b.newContext({ viewport: { width:
 p.on('pageerror', e => console.log('PAGEERROR', e.message.slice(0,300)));
 p.on('console', m => m.type()==='error' && console.log('CONSOLE', m.text().slice(0,200)));
 await p.goto(`${base}/dev.html?seed&as=teacher`);
-await p.waitForFunction(async () => { if (!window.__mockReady) return false; await window.__mockReady; return !!localStorage.getItem('mockdemo'); }, null, { timeout: 180000 });
+await p.waitForFunction(() => { if (!window.__mockDone) return false; return !!localStorage.getItem('mockdemo'); }, null, { timeout: 180000 });
 await p.waitForLoadState('networkidle');
 const jpg = await p.evaluate(() => {
   // A scan: a picture of a page of text, with no text of its own.

@@ -3,7 +3,7 @@ import { useAuth } from '../lib/auth';
 import { useUnread } from '../lib/chat';
 import { isProxyTab } from '../lib/proxy';
 import { usePhone } from '../lib/useMedia';
-import { toggleMessagesList, useListAt, useMessagesHidden } from './messagesList';
+import { toggleMessagesList, useListAt } from './messagesList';
 import { IconBtn, IconLink } from './UiIcon';
 
 // Messages in the top bar, next to Search and Help, with the number of new chats. On a computer it
@@ -21,9 +21,8 @@ function MessagesButtonAt({ path, routed = true }: { path: string; routed?: bool
   const me = profile?.role === 'learner' ? profile.learnerId : profile?.role === 'teacher' ? user?.uid : undefined;
   const unread = useUnread(!isProxyTab() ? me : undefined);
   const open = !!useListAt();
-  const away = useMessagesHidden();
   const here = path.startsWith('/messages');
-  if (!me || (away && !here) || isProxyTab()) return null;
+  if (!me || isProxyTab()) return null;
   const label = unread ? `Messages · ${unread} new` : 'Messages';
   const badge = unread ? <span className="icon-badge">{unread}</span> : null;
   return (

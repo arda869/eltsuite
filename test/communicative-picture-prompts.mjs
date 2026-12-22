@@ -6,7 +6,7 @@ const browser=await chromium.launch({headless:true,...(process.platform==='darwi
 const ctx=await browser.newContext({viewport:{width:1440,height:1000}}),t=await ctx.newPage(),a=await ctx.newPage();
 let current='setup';
 try {
- await t.goto(BASE+'/dev.html?seed&as=teacher');await t.waitForFunction(async()=>{if(!window.__mockReady)return false;await window.__mockReady;return !!localStorage.getItem('mockdemo');},null,{timeout:180000});await t.waitForLoadState('networkidle');
+ await t.goto(BASE+'/dev.html?seed&as=teacher');await t.waitForFunction(()=>{if (!window.__mockDone) return false;return !!localStorage.getItem('mockdemo');},null,{timeout:180000});await t.waitForLoadState('networkidle');
  const d=await t.evaluate(async()=>{
   const d=JSON.parse(localStorage.getItem('mockdemo')),fs=await import('/test/mock/firestore.ts'),{addTask}=await import('/src/lib/tasks.ts'),{communicativeFixture,ACTIVITY_KINDS}=await import('/test/communicative-fixtures.ts'),{configFromNode,validateActivity}=await import('/src/communicative/model.ts'),{printActivity}=await import('/src/communicative/print.ts');
   const prefix=`classes/${d.classId}/items/${d.itemId}/tasks/`;for(const k of Object.keys(JSON.parse(localStorage.getItem('mockfs'))))if(k.startsWith(prefix))await fs.deleteDoc(fs.doc({},k));

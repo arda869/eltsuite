@@ -1,4 +1,5 @@
 import { MediaBlockSchema, InlineMediaSchema } from './mediaSchema';
+import { NSelect } from '../components/Select';
 import { NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps, type Editor } from '@tiptap/react';
 import { useEffect, useRef, useState } from 'react';
 import type { Node as PMNode } from '@tiptap/pm/model';
@@ -140,18 +141,18 @@ function MediaPanel({ node, update }: ElementProps) {
           <PField label="Name" value={a.title} placeholder={a.kind === 'video' ? 'Video' : 'Recording'} set={(v) => update({ title: v })} />
           <label className="el-field">
             <span className="el-label">Script</span>
-            <select value={a.scriptMode} onChange={(e) => update({ scriptMode: e.target.value })}>
+            <NSelect value={a.scriptMode} onChange={(e) => update({ scriptMode: e.target.value })}>
               {SCRIPT_MODES.map((m) => <option key={m.k} value={m.k}>{m.label}</option>)}
-            </select>
+            </NSelect>
           </label>
           <label className="el-field">
             <span className="el-label">Learners can play it</span>
-            <select value={a.plays} onChange={(e) => update({ plays: Number(e.target.value) })}>
+            <NSelect value={a.plays} onChange={(e) => update({ plays: Number(e.target.value) })}>
               <option value={0}>As often as they like</option>
               <option value={1}>Once</option>
               <option value={2}>Twice</option>
               <option value={3}>Three times</option>
-            </select>
+            </NSelect>
           </label>
         </>
       }

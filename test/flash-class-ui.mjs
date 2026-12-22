@@ -49,7 +49,7 @@ async function teacher(browser, viewport = { width: 1440, height: 900 }) {
   for (let i = 0; ; i++) {
     try {
       await p.goto(`${base}/dev.html?seed&as=teacher`);
-      await p.waitForFunction(async () => { if (!window.__mockReady) return false; await window.__mockReady; return true; }, null, { timeout: 180000 });
+      await p.waitForFunction(() => { if (!window.__mockDone) return false; return true; }, null, { timeout: 180000 });
       await p.waitForFunction(() => !!localStorage.getItem('mockdemo'), null, { timeout: 30000 });
       demo = await p.evaluate(() => JSON.parse(localStorage.getItem('mockdemo')));
       break;
@@ -65,7 +65,7 @@ async function teacher(browser, viewport = { width: 1440, height: 900 }) {
   for (let i = 0; ; i++) {
     try {
       await p.goto(`${base}/dev.html?as=teacher`);
-      await p.waitForFunction(async () => !!window.__mockReady && (await window.__mockReady, true));
+      await p.waitForFunction(() => !!window.__mockDone && true);
       demo = await p.evaluate(() => JSON.parse(localStorage.getItem('mockdemo')));
       await p.goto(`${base}/class/${demo.classId}`);
       await p.getByRole('button', { name: 'Add', exact: true }).waitFor({ timeout: 60000 });
@@ -189,7 +189,8 @@ const startRaceUi = async (s, who) => {
   const dlg = s.p.getByRole('dialog', { name: 'Flashcards race' });
   await dlg.waitFor();
   await dlg.getByRole('radio', { name: who, exact: true }).click();
-  await dlg.getByLabel('Teams').selectOption('2');
+  await dlg.getByRole('button', { name: 'Teams', exact: true }).click();
+  await s.p.getByRole('option', { name: '2', exact: true }).click();
   return dlg;
 };
 
@@ -213,7 +214,8 @@ const cases = {
     // A Test score: choosing it turns Test on, and the teacher sets the score.
     await done.getByRole('radio', { name: 'A Test score', exact: true }).click();
     assert.ok(await form.getByRole('checkbox', { name: /A short test/ }).isChecked(), 'choosing a Test score turns on the test');
-    await form.getByLabel('Score to reach').selectOption('80');
+    await form.getByRole('button', { name: 'Score to reach', exact: true }).click();
+  await s.p.getByRole('option', { name: '80%', exact: true }).click();
     await form.getByText('A learner is done when they get 80% or more').waitFor();
     // One sentence, and no more: the box stops at 140 characters.
     const goal = form.getByLabel(/^Goal for learners/);

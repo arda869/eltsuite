@@ -60,12 +60,12 @@ const both = fn => Promise.all([a, b].map(fn));
 
 // Each activity: its name in the gallery, the saved groups it is played in, what marks its paper, and the first thing that happens live.
 const PLAN = [
-  { kind: 'sealedBids', label: 'Sealed bids', groups: 'teams-all', paper: '.pa-pair-budget', live: async () => {
+  { kind: 'sealedBids', label: 'Sealed bids', groups: 'teams-all', paper: '.pa-bids', live: async () => {
     await both(p => p.getByText('Bidding isn’t open yet', { exact: true }).waitFor());
     await t.getByRole('button', { name: 'Open bidding', exact: true }).click();
     await both(p => p.getByLabel(/^Your (team’s )?bid$/).waitFor());
   } },
-  { kind: 'compareAccounts', label: 'Compare two accounts', groups: 'pairs-all', paper: '.pa-pair-account, .pa-pair-questions', live: async () => {
+  { kind: 'compareAccounts', label: 'Compare two accounts', groups: 'pairs-all', paper: '.pa-questions', live: async () => {
     await both(p => p.locator('.ca-pair-acc-form textarea').first().waitFor());
     await a.locator('.ca-pair-acc-form textarea').first().fill('At half past seven.');
     assert.doesNotMatch(await b.locator('.ca').first().innerText(), /half past seven/, 'a partner’s account stays private until both hand in');
@@ -103,7 +103,7 @@ const PLAN = [
 
 try {
   await t.goto(BASE + '/dev.html?seed&as=teacher');
-  await t.waitForFunction(async () => { if (!window.__mockReady) return false; await window.__mockReady; return !!localStorage.getItem('mockdemo'); }, null, { timeout: 180000 });
+  await t.waitForFunction(() => { if (!window.__mockDone) return false; return !!localStorage.getItem('mockdemo'); }, null, { timeout: 180000 });
   await t.waitForLoadState('networkidle');
   // A lesson with seven empty tasks and two learners, who are one pair and two teams.
   const d = await t.evaluate(async labels => {
@@ -206,7 +206,7 @@ try {
   const html = await t.evaluate(async ({ plan, made, imported }) => {
     const { flattenTask } = await import('/src/lib/worksheet.ts'), { worksheetHtml } = await import('/src/lib/worksheetHtml.ts');
     const items = plan.flatMap(({ kind, label }) => [[label, made[kind]], [label + ' (imported)', imported[kind]]]).map(([title, node]) => ({ kind: 'task', task: flattenTask({ title, instructions: 'Work with your partner.', content: { type: 'doc', content: [node] } }) }));
-    return worksheetHtml('Activities for pairs, groups and teams', items, { media: {}, header: true, key: false, paper: 'A4', columns: 1, accent: '#5b8881', className: 'Synthetic test class', level: 'B1' });
+    return worksheetHtml('Activities for pairs, groups and teams', items, { media: {}, header: true, key: false, notes: true, paper: 'A4', columns: 1, accent: '#5b8881', className: 'Synthetic test class', level: 'B1' });
   }, { plan: PLAN.map(({ kind, label }) => ({ kind, label })), made: Object.fromEntries(PLAN.map(p => [p.kind, made[p.kind].node])), imported });
   const out = await ctx.newPage(); out.on('pageerror', e => errors.push(e.message));
   await out.setViewportSize({ width: 900, height: 1200 });

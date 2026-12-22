@@ -27,7 +27,7 @@ async function up() {
   }
   throw Error('The test server did not start');
 }
-const ready = (p) => p.waitForFunction(async () => { if (!window.__mockReady) return false; await window.__mockReady; return true; }, null, { timeout: 180000 });
+const ready = (p) => p.waitForFunction(() => { if (!window.__mockDone) return false; return true; }, null, { timeout: 180000 });
 
 // A fresh mock with a signed-in teacher, for each case.
 async function teacher(browser) {
@@ -54,7 +54,7 @@ async function teacher(browser) {
   await ready(p);
   // Leave the page that seeds, so a later reload can't start the mock afresh under the test.
   await p.goto(`${base}/`);
-  await p.waitForFunction(async () => { if (!window.__mockReady) return false; await window.__mockReady; return true; }, null, { timeout: 60000 });
+  await p.waitForFunction(() => { if (!window.__mockDone) return false; return true; }, null, { timeout: 60000 });
   // A reload that came first seeded a new class: read the class again once the seeding page is left.
   demo = await p.evaluate(() => JSON.parse(localStorage.getItem('mockdemo')));
   return { ctx, p, errors, demo };

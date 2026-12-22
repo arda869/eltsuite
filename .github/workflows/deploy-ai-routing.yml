@@ -35,7 +35,7 @@ jobs:
       - name: Verify explicit provider key binding removal in SDK manifests
         run: node scripts/verify-ai-routing-release.mjs manifests
       - name: AI guidance, providers, media and routing regression checks
-        run: node --test functions/ai/*.test.mjs functions/linguistics/deployment.test.mjs functions/test/task-creation.mjs test/ai/*.test.mjs test/coach/*.test.mjs test/speech/*.test.mjs test/video*.test.mjs
+        run: node --test functions/ai/*.test.mjs functions/linguistics/deployment.test.mjs functions/test/task-creation.mjs test/ai/*.test.mjs test/speech/*.test.mjs test/video*.test.mjs
       - name: Build and type check the release
         env:
           VITE_ELT_AI_PILOT: 'true'

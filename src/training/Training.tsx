@@ -62,7 +62,7 @@ export function Analysis({ v, set, ro }: { v: Data; set: (k: string, x: string) 
     <div className="tt-grid analysis">
       <label className="tt-f wide">
         <span>Target language</span>
-        <Area label="Target language" v={v.target ?? ''} k="target" set={(x) => set('target', x)} ph="I've been to Paris (present perfect for experience)" rows={1} ro={ro} />
+        <Area label="Target language" v={v.target ?? ''} k="target" set={(x) => set('target', x)} ph="I’ve been to Paris (present perfect for experience)" rows={1} ro={ro} />
       </label>
       <label className="tt-f wide">
         <span>Context and model sentence</span>
@@ -112,7 +112,7 @@ export function Analysis({ v, set, ro }: { v: Data; set: (k: string, x: string) 
             </tbody>
           </table>
         ) : (
-          <Area label="Anticipated problems and solutions" v={v.problems ?? ''} set={(x) => set('problems', x)} ph={tr('Learners say "I have been to Paris last year" | Timeline: finished time needs the past simple')} rows={3} />
+          <Area label="Anticipated problems and solutions" v={v.problems ?? ''} set={(x) => set('problems', x)} ph={tr('Learners say “I have been to Paris last year” | Timeline: finished time needs the past simple')} rows={3} />
         )}
         {!ro && <span className="hint">One per line: the problem, then | and the solution.</span>}
       </div>

@@ -17,7 +17,7 @@ try {
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
   await page.goto(base + '/dev.html?seed&as=teacher');
-  await page.waitForFunction(async () => { if (!window.__mockReady) return false; await window.__mockReady; return !!localStorage.mockdemo; }, null, { timeout: 180000 });
+  await page.waitForFunction(() => { if (!window.__mockDone) return false; return !!localStorage.mockdemo; }, null, { timeout: 180000 });
   await page.waitForFunction(() => !!localStorage.getItem('mockdemo'), null, { timeout: 180000 });
   const scene = await page.evaluate(async () => {
     const demo = JSON.parse(localStorage.mockdemo);
@@ -46,7 +46,8 @@ try {
   await dialog.getByRole('button', { name: 'Versions', exact: true }).click();
   mkdirSync('outputs/suite-script', { recursive: true });
   await page.screenshot({ path: 'outputs/suite-script/structure-version-scope.png' });
-  await dialog.getByRole('combobox').selectOption({ label: 'Learner B' });
+  await dialog.locator('.sss-scope-menu .nsel button').click();
+  await page.getByRole('option', { name: 'Learner B', exact: true }).click();
 
   const source = dialog.getByRole('textbox', { name: 'SuiteScript source' });
   await source.waitFor();

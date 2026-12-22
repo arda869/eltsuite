@@ -1,5 +1,7 @@
 # Applied Linguistics implementation audit
 
+> Teacher’s Companion (the Teaching Coach and Development Studio) and its research inquiries were removed in December 2026. What this page says about them is history.
+
 The supplied email is the target specification, not evidence of existing functionality.
 
 ## Reuse

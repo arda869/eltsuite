@@ -1,4 +1,4 @@
-import { STUDIO_FORMS } from '../coach/studioForms';
+import { STUDIO_FORMS } from '../collab/studioForms';
 import { Fragment, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react';
 import { favAdds, onFavs, recentAdds, noteAdd, toggleFav } from '../lib/slashUse';
 import { Chevron } from '../components/Chevron';

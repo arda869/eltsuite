@@ -96,10 +96,12 @@ export async function changePages(editor: Editor, fileId: string, op: PageOp) {
   }).filter(Boolean);
   const next = node.type.create({ ...node.attrs, pages, units, rev: rev + 1 }, kids);
   editor.view.dispatch(editor.state.tr.replaceWith(pos, pos + node.nodeSize, next));
-  // So do the changes made to the PDF's own words, and none of them can be undone across this: the
-  // file underneath is a different one now.
+  // So do the changes made to the PDF's own words.
   const shared = ySyncPluginKey.getState(editor.state)?.doc as import('yjs').Doc | undefined;
   if (shared) moveEdits(shared, map, rev, rev + 1);
+  // The file has changed for good, so Undo starts afresh here, for notes and words alike. It would only
+  // bring back the page list, which then no longer matches the file: a blank page, or a page drawn at
+  // the wrong shape.
   yUndoPluginKey.getState(editor.state)?.undoManager?.clear();
   // OCR words move with their pages; a turned page is read again later.
   const col = collection(db, 'sharedDocs', fileId, 'ocr');

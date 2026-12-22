@@ -1,0 +1,58 @@
+/* A picture, larger, over the page (PictureViewer.tsx). */
+.picture-viewer-backdrop{position:fixed;inset:0;z-index:10001;display:grid;place-items:center;padding:max(8px,env(safe-area-inset-top)) max(8px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left));background:rgba(17,16,15,.78);backdrop-filter:blur(7px);-webkit-backdrop-filter:blur(7px);}
+.picture-viewer{box-sizing:border-box;display:flex;flex-direction:column;width:min(1120px,100%);height:min(92dvh,920px);min-height:0;overflow:hidden;border:1px solid var(--hair-strong);border-radius:20px;background:var(--paper);color:var(--ink);box-shadow:0 20px 70px #0007;font-family:var(--sans);}
+.picture-viewer-head{display:flex;align-items:center;gap:12px;min-height:58px;padding:8px 12px 8px 20px;border-bottom:1px solid var(--hair);}
+.picture-viewer-head strong{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:700 18px/1.25 var(--serif);}
+.picture-viewer-head .icon-tool{flex:none;}
+.picture-viewer-tools{display:flex;align-items:center;gap:8px;min-height:52px;padding:7px 16px;border-bottom:1px solid var(--hair);}
+.picture-viewer-tools .btn{display:inline-flex;align-items:center;justify-content:center;min-width:40px;min-height:38px;padding:7px 10px;}
+.picture-viewer-percent{min-width:45px;text-align:center;font:700 13px var(--sans);font-variant-numeric:tabular-nums;}
+.picture-viewer-hint{margin-left:auto;color:var(--muted);font:12px/1.3 var(--sans);}
+.picture-viewer-stage{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;background:color-mix(in srgb,var(--paper) 70%,var(--ink) 9%);touch-action:auto;}
+.picture-viewer-stage[data-zoomed]{cursor:grab;}
+.picture-viewer-stage[data-dragging]{cursor:grabbing;user-select:none;}
+.picture-viewer-stage:focus-visible{outline:3px solid var(--accent);outline-offset:-4px;}
+.picture-viewer-art{position:relative;box-sizing:border-box;min-width:100%;margin:0 auto;background:#fff;line-height:0;}
+.picture-viewer-art>img,.picture-viewer-art>.pic-crop img{display:block;width:100%;height:auto;max-width:none;}
+.picture-viewer-art .pic-tag{font-size:clamp(12px,1.25vw,18px);}
+@media(max-width:640px){.picture-viewer{height:100%;border-radius:16px;}.picture-viewer-head{min-height:52px;padding:7px 10px 7px 14px;}.picture-viewer-head strong{font-size:16px;}.picture-viewer-tools{flex-wrap:wrap;gap:6px;padding:6px 10px;}.picture-viewer-tools .btn{min-height:42px;}.picture-viewer-hint{flex:1 1 100%;margin:0 2px 2px;}}
+@media print{.picture-viewer-backdrop{display:none!important;}}
+
+/* Pictures in My Files (FilePictureViewer.tsx): as large as fits on a plain dark backdrop, the same in light and dark mode. */
+.picture-viewer-backdrop.is-dark { z-index: 1440; padding: 0; background: #1a1917; backdrop-filter: none; -webkit-backdrop-filter: none; animation: picture-viewer-in .16s ease-out; }
+@keyframes picture-viewer-in { from { opacity: 0; } }
+.is-dark .picture-viewer { position: relative; width: 100%; height: 100%; border: 0; border-radius: 0; background: none; box-shadow: none; color: #fff; }
+.is-dark .picture-viewer-head { flex: none; gap: 8px; min-height: 60px; padding: 12px 16px 12px 24px; border: 0; }
+.is-dark .picture-viewer-head strong { flex: 0 1 auto; font: 600 16px/1.3 var(--serif); }
+.is-dark .picture-viewer-place { flex: 1; white-space: nowrap; font: 13px/1.3 var(--sans); color: #d6d3cd; }
+.is-dark .picture-viewer-head strong:has(+ .picture-viewer-tools) { flex: 1; }
+.is-dark .picture-viewer-tools { min-height: 0; gap: 4px; padding: 0; border: 0; }
+.is-dark .picture-viewer .btn { flex: none; display: inline-flex; align-items: center; justify-content: center; gap: 8px; box-sizing: border-box; min-width: 36px; min-height: 36px; height: 36px; padding: 0 10px; border: 1px solid rgba(255, 255, 255, .28); border-radius: 10px; background: rgba(38, 36, 32, .72); color: #fff; font: 600 13.5px var(--sans); box-shadow: none; }
+.is-dark .picture-viewer .btn:hover:not(:disabled) { background: #4a463f; }
+.is-dark .picture-viewer .btn:disabled { opacity: .4; }
+.is-dark .picture-viewer :is(.btn, .picture-viewer-stage):focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.is-dark .picture-viewer .picture-viewer-stage:focus-visible { outline-offset: -2px; }
+.is-dark .picture-viewer-stage { display: grid; margin: 0 16px 16px; background: none; }
+.is-dark .picture-viewer-stage:not([data-zoomed]) { overflow: hidden; }
+.is-dark .picture-viewer-art { min-width: 0; margin: auto; background: none; cursor: zoom-in; }
+:root .is-dark .picture-viewer-art > img { width: 100%; height: 100%; filter: none; opacity: 1; }
+.is-dark [data-zoomed] .picture-viewer-art { cursor: zoom-out; }
+.is-dark [data-dragging] .picture-viewer-art { cursor: grabbing; }
+.is-dark .picture-viewer .btn:is(.picture-viewer-prev, .picture-viewer-next) { position: absolute; top: 50%; width: 44px; height: 44px; margin-top: -8px; padding: 0; border-radius: 50%; }
+.picture-viewer-prev { left: 16px; }
+.picture-viewer-next { right: 16px; }
+.picture-viewer-msg { position: absolute; inset: 60px 24px 24px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; text-align: center; font: 15px/1.5 var(--sans); color: #fff; pointer-events: none; }
+.picture-viewer-note { position: absolute; z-index: 1; top: 64px; left: 50%; transform: translateX(-50%); box-sizing: border-box; width: max-content; max-width: calc(100% - 32px); margin: 0; padding: 8px 16px; border-radius: 12px; background: #fff; color: #262420; font: 14px/1.4 var(--sans); }
+.picture-viewer-msg .btn { pointer-events: auto; }
+@media (max-width: 640px) {
+  .is-dark .picture-viewer-head { padding: 8px 8px 8px 16px; }
+  .is-dark .picture-viewer-head .btn span { display: none; }
+  /* The name and the buttons at the top; larger and smaller at the foot, between the arrows. */
+  .is-dark .picture-viewer-tools { position: absolute; z-index: 1; left: 0; right: 0; bottom: max(16px, env(safe-area-inset-bottom)); justify-content: center; pointer-events: none; }
+  .is-dark .picture-viewer-tools > * { pointer-events: auto; }
+  .is-dark .picture-viewer-tools .btn { min-width: 44px; height: 44px; }
+  .is-dark .picture-viewer-stage { margin: 0 8px calc(76px + env(safe-area-inset-bottom)); }
+  .is-dark .picture-viewer .btn:is(.picture-viewer-prev, .picture-viewer-next) { top: auto; bottom: max(16px, env(safe-area-inset-bottom)); margin: 0; z-index: 2; }
+}
+@media (prefers-reduced-motion: reduce) { .picture-viewer-backdrop.is-dark { animation: none; } }
+:root:has(.picture-viewer-backdrop.is-dark) { overflow: hidden; scrollbar-gutter: auto; }

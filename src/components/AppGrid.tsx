@@ -22,7 +22,6 @@ export const APP_MARKS = {
   rooms: "<rect x=\"3\" y=\"6.3\" width=\"12.6\" height=\"11.4\" rx=\"2.6\"/><path d=\"M15.6 10.6 21 7.7v8.6l-5.4-2.9z\"/>",
   lessons: "<rect x=\"4.5\" y=\"3.5\" width=\"15\" height=\"17\" rx=\"2\"/><path d=\"M8 8h.01M8 12h.01M8 16h.01\" stroke-width=\"2.6\"/><path d=\"M11 8h5M11 12h5M11 16h3\"/>",
   collab: "<path d=\"M13.5 20.5H6.5A1.5 1.5 0 0 1 5 19V5a1.5 1.5 0 0 1 1.5-1.5h9A1.5 1.5 0 0 1 17 5v4.5\"/><path d=\"M8.3 8h5.4M8.3 11.4h3.4\"/><circle cx=\"17.3\" cy=\"14.2\" r=\"2.2\"/><path d=\"M13.4 20.5a3.9 3.9 0 0 1 7.8 0\"/>",
-  design: "<circle cx=\"8.3\" cy=\"8.3\" r=\"3.8\"/><rect x=\"12.7\" y=\"12.7\" width=\"7.3\" height=\"7.3\" rx=\"1.4\"/><path d=\"M8.3 13.4l3.9 6.6H4.4z\"/><path d=\"M16.4 3.6v5.4M13.7 6.3h5.4\"/>",
   pdf: "<path d=\"M6.5 3.5h7.6L18.5 8v11a1.5 1.5 0 0 1-1.5 1.5H6.5A1.5 1.5 0 0 1 5 19V5a1.5 1.5 0 0 1 1.5-1.5z\"/><path d=\"M13.8 3.7V8.2h4.5\"/><path d=\"M8.3 12.2h7.4M8.3 15.6h4.6\"/><path d=\"M7.6 15.6h8.8\" stroke-width=\"3.4\" stroke-opacity=\".3\"/>",
   recordings: "<rect x=\"8.8\" y=\"3.5\" width=\"6.4\" height=\"10.5\" rx=\"3.2\"/><path d=\"M5.8 11.3a6.2 6.2 0 0 0 12.4 0M12 17.5v3M9 20.5h6\"/>",
   video: "<rect x=\"3.5\" y=\"3.8\" width=\"17\" height=\"11.4\" rx=\"2.2\"/><path d=\"M10.6 7.3v4.4l3.7-2.2z\" fill=\"currentColor\"/><path d=\"M3.5 19.5h17\"/><path d=\"M9 17.6v3.8\"/>",
@@ -31,7 +30,6 @@ export const APP_MARKS = {
   resourcehub: "<path d=\"M4 6.2A1.2 1.2 0 0 1 5.2 5h13.6A1.2 1.2 0 0 1 20 6.2v2.3H4z\"/><path d=\"M5 8.5h14v10.3a1.7 1.7 0 0 1-1.7 1.7H6.7A1.7 1.7 0 0 1 5 18.8z\"/><path d=\"M9.8 12h4.4\"/><path d=\"M8 3.2h8\"/>",
   messages: "<path d=\"M5.5 5h13A2 2 0 0 1 20.5 7v8a2 2 0 0 1-2 2H11l-4.5 3.3V17H5.5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z\"/><path d=\"M8.2 11h.01M12 11h.01M15.8 11h.01\" stroke-width=\"2.8\"/>",
   colleagues: "<circle cx=\"9\" cy=\"8.6\" r=\"3.1\"/><path d=\"M3.4 19.6a5.6 5.6 0 0 1 11.2 0\"/><circle cx=\"16.5\" cy=\"9.4\" r=\"2.5\"/><path d=\"M15.9 14.2a4.6 4.6 0 0 1 4.7 5.4\"/>",
-  development: "<path d=\"M9.3 17.2h5.4M10.3 20.5h3.4\"/><path d=\"M12 3.5a6 6 0 0 0-3.7 10.7c.6.5 1 1.3 1 2.1v.9h5.4v-.9c0-.8.4-1.6 1-2.1A6 6 0 0 0 12 3.5z\"/><path d=\"M12 13.6v-3.3M10.2 8.9 12 10.3l1.8-1.4\"/>",
   linguistics: "<path d=\"M4 18.5 8.3 5.5h.4l4.3 13M5.7 14h5.6\"/><path d=\"M17.4 18.7c-1.9 0-3.4-1.4-3.4-3.3s1.5-3.4 3.4-3.4 3.2 1.4 3.2 3.4v3.3M20.6 12.2v2\"/>",
   superadmin: "<path d=\"M12 3.3 19 6v5.4c0 4.3-3 7.6-7 8.8-4-1.2-7-4.5-7-8.8V6z\"/><path d=\"M9.2 12.1l2 2 3.7-3.9\"/>",
   orgadmin: "<path d=\"M4.5 20.5V8.8L12 4.5l7.5 4.3v11.7\"/><path d=\"M3 20.5h18M10 20.5v-4.2h4v4.2\"/><path d=\"M8.3 11.5h1.6M14.1 11.5h1.6\"/>",
@@ -40,13 +38,14 @@ export const APP_MARKS = {
 } as const;
 
 export function appMark(k: string) {
-  if (k === 'storyboard') return APP_MARKS.design;
   if (k === 'reading') return APP_MARKS.reading;
   return APP_MARKS[k as keyof typeof APP_MARKS];
 }
 
 // Home has its own colour, used by the top bar's mark on the home page too.
 export const HOME_COLOR = '#8b3d6b';
+// Settings has a bar but isn't in the app list.
+export const SETTINGS_COLOR = '#6b6560';
 const APPS: App[] = [
   { k: 'home', group: 'teach', name: 'Home', about: 'Your day at a glance', to: '/', color: HOME_COLOR, glyph: APP_MARKS.home, icon: I(APP_MARKS.home) },
   { k: 'classes', group: 'teach', name: 'Classes', about: 'Classes, lessons and live teaching', to: '/classes', teacher: true, color: '#c8764a', glyph: APP_MARKS.classes, icon: I(APP_MARKS.classes) },
@@ -54,9 +53,7 @@ const APPS: App[] = [
   { k: 'resourcehub', group: 'develop', name: 'Resource Hub', about: 'Curated teaching activities and printable resources', to: '/resource-hub', teacher: true, color: '#74762f', glyph: APP_MARKS.resourcehub, icon: I(APP_MARKS.resourcehub) },
   { k: 'lessons', group: 'teach', name: 'Lessons', about: 'Every lesson you make, in your classes and on its own', to: '/lessons', teacher: true, color: '#3f7a50', glyph: APP_MARKS.lessons, icon: I(APP_MARKS.lessons) },
   { k: 'collab', group: 'make', name: 'Collab', about: 'Documents written together, live', to: '/collab', teacher: true, color: '#2f6f9f', glyph: APP_MARKS.collab, icon: I(APP_MARKS.collab) },
-  { k: 'development', group: 'develop', name: 'Teacher’s Companion', about: 'Reflect, plan and talk through your teaching', to: '/coach', teacher: true, color: '#a56748', glyph: APP_MARKS.development, icon: I(APP_MARKS.development) },
   { k: 'pdf', group: 'make', name: 'PDF', about: 'PDFs to write on, alone or together', to: '/pdf', teacher: true, color: '#a6463a', glyph: APP_MARKS.pdf, icon: I(APP_MARKS.pdf) },
-  { k: 'design', group: 'make', name: 'Design', about: 'Posters, cards, labelled pictures and classroom games', to: '/design', teacher: true, color: '#6d5bd0', glyph: APP_MARKS.design, icon: I(APP_MARKS.design) },
   { k: 'video', group: 'make', name: 'Video editor', about: 'Edit classroom videos and reuse characters', to: '/studio/video', teacher: true, color: '#487d87', glyph: APP_MARKS.video, icon: I(APP_MARKS.video) },
   { k: 'recordings', group: 'make', name: 'Recordings', about: 'Recordings with scripts, to use in any lesson', to: '/recordings', teacher: true, color: '#a8473a', glyph: APP_MARKS.recordings, icon: I(APP_MARKS.recordings) },
   { k: 'messages', group: 'share', name: 'Messages', about: 'Chats with learners and colleagues', to: '/messages', color: '#7a4fa3', glyph: APP_MARKS.messages, icon: I(APP_MARKS.messages) },
@@ -75,7 +72,7 @@ export const SUITE_APPS: readonly Pick<App, 'k' | 'name' | 'about' | 'color' | '
 export const appLogoStroke = (size: number) => size <= 22 ? 1.8 : size <= 30 ? 1.5 : 1.4;
 
 export function AppLogo({ k, size = 30 }: { k: string; size?: number }) {
-  const a = APPS.find((x) => x.k === (k === 'storyboard' ? 'design' : k));
+  const a = APPS.find((x) => x.k === k);
   if (!a) return null;
   return (
     <span className="app-logo" style={{ width: size, height: size, ['--app' as string]: a.color }} aria-hidden="true">
@@ -86,7 +83,7 @@ export function AppLogo({ k, size = 30 }: { k: string; size?: number }) {
 
 // Teaching first, then the apps you make and keep materials in, then where ideas come from, then people.
 // Running ELT Suite comes last.
-const ORDER = ['home', 'classes', 'lessons', 'timetable', 'rooms', 'collab', 'design', 'pdf', 'recordings', 'video', 'files', 'resourcehub', 'development', 'messages', 'colleagues', 'superadmin', 'orgadmin'];
+const ORDER = ['home', 'classes', 'lessons', 'timetable', 'rooms', 'collab', 'pdf', 'recordings', 'video', 'files', 'resourcehub', 'messages', 'colleagues', 'superadmin', 'orgadmin'];
 const rank = (k: string) => (ORDER.indexOf(k) + 1 || 99);
 
 // Fetch an app's code as the pointer reaches its tile, before navigation starts.
@@ -98,9 +95,7 @@ const appModules: Record<string, () => Promise<unknown>> = {
   rooms: () => import('../pages/RoomsPage'),
   lessons: () => import('../pages/AppFiles'),
   collab: () => import('../pages/AppFiles'),
-  design: () => import('../pages/AppFiles'),
   pdf: () => import('../pages/AppFiles'),
-  development: () => import('../coach/TeacherCompanionPage'),
   recordings: () => import('../pages/AppFiles'),
   files: () => import('../pages/MediaArchive'),
   resourcehub: () => import('../resourceHub/ResourceHubPage'),
@@ -121,7 +116,6 @@ const warmApp = (key: string) => {
 
 // The app a page belongs to, for the tab's icon.
 export function appAt(pathname: string) {
-  if (pathname === '/observations') return APPS.find(a => a.k === 'collab') ?? null;
   return APPS.filter((a) => a.to && a.to !== '/' && (pathname === a.to || pathname.startsWith(a.to + '/'))).sort((a, b) => b.to!.length - a.to!.length)[0] ?? null;
 }
 // The tab's icon: the app's own symbol, white on its colour.

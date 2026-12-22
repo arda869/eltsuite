@@ -29,7 +29,7 @@ export function startViewport() {
 }
 
 // Browser zoom works everywhere (pinch, Ctrl/Cmd and the wheel, Ctrl/Cmd and + or −): people with low
-// vision rely on it. The exception is a surface that zooms itself (Collab's pages, Design, the
+// vision rely on it. The exception is a surface that zooms itself (Collab's pages, the
 // whiteboard, anything with touch-action: none): there a pinch or Ctrl+wheel zooms that surface, not
 // the whole page. Double-tap zoom is off through touch-action in cohesion.css, so fast taps still work.
 const zoomsItself = (t: EventTarget | null) => {

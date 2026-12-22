@@ -13,7 +13,7 @@ try{
  for(let attempt=0;attempt<3&&!demo;attempt++){
   await p.goto(base+'/dev.html?seed&as=teacher&materials');
   try{
-   await p.waitForFunction(async()=>{if(!window.__mockReady)return false;await window.__mockReady;const saved=JSON.parse(localStorage.getItem('mockdemo')||'null');return !!saved?.classId&&!!saved?.itemId;},null,{timeout:30000});
+   await p.waitForFunction(()=>{if (!window.__mockDone) return false;const saved=JSON.parse(localStorage.getItem('mockdemo')||'null');return !!saved?.classId&&!!saved?.itemId;},null,{timeout:30000});
    await p.waitForLoadState('networkidle');
    demo=await p.evaluate(()=>JSON.parse(localStorage.getItem('mockdemo')||'null'));
   }catch(error){if(attempt===2)throw error;}
@@ -27,8 +27,8 @@ try{
  await d.locator('.mi-native-preview > summary').click();const preview=d.locator('.mi-native-preview');
  await preview.locator('.pq-hl-text').getByRole('button',{name:'red',exact:true}).click();await preview.locator('.pq-hl-text').getByRole('button',{name:'big',exact:true}).click();await preview.getByRole('button',{name:'Check preview answers',exact:true}).click();assert.equal(await preview.locator('.pq-tok.right').count(),2,'native highlight keys work in learner preview');
  await preview.getByRole('button',{name:'Reset preview',exact:true}).click();assert.equal(await preview.locator('.pq-tok.on').count(),0);
- await d.locator('.mi-inline-element').first().locator('summary').click();await d.getByRole('button',{name:'Task 1 · Inline Elements 1 · Inline task type',exact:true}).click();await p.getByRole('option',{name:'Multiple choice in line',exact:false}).click();
- await d.getByLabel('Task 1 · Inline Elements 1 · Prompt',{exact:true}).fill('Yesterday, we ___ to school.');assert.equal(await d.getByLabel('Task 1 · Inline Elements 1 · Answer and settings · Answer',{exact:true}).inputValue(),'went','compatible private answer survives type change');
+ await d.locator('.mi-inline-element').first().locator('summary').click();await d.getByRole('button',{name:'Task 1 · Inline elements 1 · Inline task type',exact:true}).click();await p.getByRole('option',{name:'Multiple choice in line',exact:false}).click();
+ await d.getByLabel('Task 1 · Inline elements 1 · Prompt',{exact:true}).fill('Yesterday, we ___ to school.');assert.equal(await d.getByLabel('Task 1 · Inline elements 1 · Answer and settings · Answer',{exact:true}).inputValue(),'went','compatible private answer survives type change');
  await d.getByText('Source check needed after your edits',{exact:true}).waitFor();
  await mkdir('outputs',{recursive:true});await d.locator('.mi-inline-element').first().locator('summary').click();await d.locator('.mi-native-preview').scrollIntoViewIfNeeded();await p.screenshot({path:'outputs/material-import-native-preview.png'});
  await p.addScriptTag({path:require.resolve('axe-core/axe.min.js')});const violations=await p.evaluate(async()=>{const r=await axe.run(document,{runOnly:['wcag2a','wcag2aa']});return r.violations.map(v=>({id:v.id,targets:v.nodes.map(n=>n.target)}));});assert.deepEqual(violations,[]);

@@ -23,7 +23,7 @@ export const BOARD_SHAPES: readonly (readonly [BoardStyle, string])[] = [['snake
 export function resizeBoardAt(editor: Editor, pos: number, node: PMNode, count: number): string {
   const c = configFromNode(node.toJSON());
   const range = boardSquares(c.settings.boardStyle);
-  if (!Number.isInteger(count) || count < range.min || count > range.max) return `This board style takes ${range.min} to ${range.max} squares.`;
+  if (!Number.isInteger(count) || count < range.min || (count > range.max && count > c.items.length)) return `This board style takes ${range.min} to ${range.max} squares.`;
   const original = node.toJSON().content ?? [];
   const cards = Array.from({ length: count }, (_, n) => {
     const card = structuredClone((n === count - 1 ? original.at(-1) : original[n] && n < original.length - 1 ? original[n] : null) ?? { type: 'pickCard', attrs: { title: '', activityItemId: newId() }, content: [{ type: 'paragraph' }] });
@@ -87,7 +87,6 @@ export function BoardPanel({ editor, node, pos, update }: ElementProps) {
             <PHint>{BOARD_RULE[mover]} Learners see this beside the board.</PHint>
             <PSeg label="Turn order" value={s.turnOrder ?? 'fixed'} options={[['fixed', 'Set order'], ['random', 'Random']] as const} set={(turnOrder) => set({ turnOrder })} />
             {way === 'class' && <PCheck on={!!s.teamScoring} set={(teamScoring) => set({ teamScoring })}>{TEAMS_LABEL}</PCheck>}
-            {mover === 'die' && <PCheck on={!!s.printDie} set={(printDie) => set({ printDie })}>Include a die net in print</PCheck>}
           </div>
         )}
       </section>

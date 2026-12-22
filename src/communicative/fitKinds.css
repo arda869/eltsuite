@@ -1,0 +1,52 @@
+/* Each kind in the room its frame gives it (players.tsx: FitBox). 100cqh is that room's height, so a picture,
+   a grid or a set of cards is as large as fits and nothing scrolls. Type stays at 14 px or more.
+   Off a fitted frame (a phone) none of this applies and the page scrolls. */
+
+/* Spot the difference: the picture is as tall as the room, and both pictures sit side by side to compare. */
+.fb-on .ca-private:has(> .ca-spot) { width: min(100%, calc((100cqh - 38px - 34px) * 4 / 3)); margin-inline: auto; }
+.fb-on.fb-teacher .ca-private:has(> .ca-spot) { width: min(100%, calc((100cqh - 38px - 34px - 38px) * 4 / 3)); }
+.fb-on .ca-picture-comparison { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.fb-on .ca-picture-comparison .ca-private:has(> .ca-spot) { width: min(100%, calc((100cqh - 38px - 34px) * 4 / 3)); }
+.fb-on .ca-found { margin: 8px 0 0; text-align: center; }
+.fb-on .seg { max-width: 420px; margin: 0 auto 12px; }
+
+/* Compare two accounts: the questions in two columns, the button under them. */
+.fb-on .ca-pair-acc-form { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 24px; align-items: start; }
+.fb-on .ca-pair-acc-form > :is(.hint, .ca-go) { grid-column: 1 / -1; margin: 0; }
+.fb-on .ca-pair-acc-form > .ca-go { width: auto; justify-self: start; min-width: 240px; }
+.fb-on .ca-pair-acc-form .ca-pair-field { margin: 0; }
+.fb-on .ca-pair-acc-form textarea { width: 100%; box-sizing: border-box; }
+
+/* Paired crossword: the squares are as large as the room's height and width allow, the clues beside them. */
+.fb-on .ca-tg-cw .pq-cw-wrap { flex-wrap: nowrap; }
+.fb-on .ca-tg-cw .pq-cw-grid { flex: none; --cw-cell: clamp(16px, min(calc((100cqh - 72px) / var(--cw-rows, 10) - 2px), calc(56cqw / var(--cw-cols, 10) - 2px)), 40px); overflow: visible; }
+.fb-on.fb-teacher .ca-tg-cw .pq-cw-grid { --cw-cell: clamp(16px, min(calc((100cqh - 112px) / var(--cw-rows, 10) - 2px), calc(56cqw / var(--cw-cols, 10) - 2px)), 40px); }
+.fb-on .ca-tg-cw .pq-cw-cell :is(input, b) { font-size: max(14px, calc(var(--cw-cell) * .58)); }
+.fb-on .ca-tg-cw .pq-cw-clues { flex: 1; min-width: 0; max-width: none; gap: 8px; }
+.fb-on .ca-tg-cw-host > :is(.hint, .ca-tg-cw-lead) { display: none; }
+.fb-on .ca-tg-cw-host > .ca-pair-foot { margin: 8px 0 0; padding: 0; min-height: 0; }
+.fb-on .ca-tg-cw-host .ca-tg-cw-people { margin: 8px 0; }
+.fb-on .ca-tg-cw-host .ca-tg-cw-people li { padding-block: 4px; }
+
+/* Cue cards for the teacher: who has which card, then the cards side by side. */
+.fb-on.fb-teacher .ca-cues { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; align-items: start; }
+.fb-on.fb-teacher .ca-cues > .ca-private { margin: 0; }
+.fb-on .ca-tg-cw { padding-block: 8px; }
+.fb-on .ca-tg-cw .pq-cw-grid { gap: 1px; }
+.fb-on .ca-tg-cw-host.learner { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 16px; align-items: center; }
+.fb-on .ca-tg-cw-host.learner > .ca-pair-bar { grid-area: 1 / 1; margin: 0; }
+.fb-on .ca-tg-cw-host.learner > .ca-pair-foot { grid-area: 1 / 2; margin: 0; gap: 12px; }
+.fb-on .ca-tg-cw-host.learner > .ca-tg-cw { grid-column: 1 / -1; margin: 0; }
+.fb-on .ca-tg-cw .pq-cw-clues { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 16px; align-content: start; }
+.fb-on .ca-tg-cw-host.learner > .ca-pair-foot { display: flex; flex-direction: row; flex-wrap: nowrap; align-items: center; padding: 0; border: 0; background: none; }
+.fb-on .ca-tg-cw-host.learner > .ca-pair-foot > p { margin: 0; white-space: nowrap; }
+/* For the teacher each partner, their half and their score take one line. */
+.fb-on.fb-teacher .ca-tg-cw-host .ca-tg-cw-people { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 4px 0; }
+.fb-on.fb-teacher .ca-tg-cw-host .ca-tg-cw-people li { display: flex; align-items: center; gap: 8px; padding: 0; border: 0; background: none; box-shadow: none; min-width: 0; width: auto; }
+
+/* One cue card, the same for everyone: an open card, with no private band. */
+.ca-cue-open { border-radius: 16px; background: var(--paper); border: 1.5px solid var(--hair); padding: 16px 20px; }
+.fb-on .ca-cues-one { max-width: 720px; margin-inline: auto; }
+/* In a small square the clue number keeps its corner and the letter moves clear of it. */
+.fb-on .ca-tg-cw .pq-cw-n { font-size: 8px; line-height: 1; top: 1px; left: 2px; }
+.fb-on .ca-tg-cw .pq-cw-cell:has(.pq-cw-n) :is(input, b) { padding: 6px 0 0 7px; box-sizing: border-box; }

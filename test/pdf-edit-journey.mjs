@@ -61,6 +61,7 @@ export async function editWords(s, base, axe, found) {
   await openDoc(p, base, id);
   await p.keyboard.press('w');
   assert.equal(await editTool(p).getAttribute('aria-checked'), 'true', 'W chooses Edit text');
+  await p.locator('.pte-panel').getByText('Don’t use Edit text to hide private details.').waitFor();
   await openBlock(p, 'Maria gets up');
   await p.keyboard.press('Control+End');
   await p.keyboard.type(' She always buys a pączek.');

@@ -66,9 +66,9 @@
 .ss-bar .ss-bar__slot > button { display: inline-grid; place-items: center; width: 30px; padding: 0; }
 .ss-bar__more { position: relative; flex: none; }
 .ss-source__toolbar.ss-bar .ss-bar__more > button { display: inline-grid; place-items: center; width: 30px; padding: 0; }
-.ss-bar__menu { position: absolute; top: calc(100% + 4px); right: 0; z-index: 30; display: grid; min-width: 300px; padding: 4px; border: 1px solid #3a4652; border-radius: 12px; background: #1f262e; box-shadow: 0 16px 40px #0008; }
-.ss-source__toolbar.ss-bar .ss-bar__menu button { display: flex; align-items: center; gap: 8px; width: 100%; height: 36px; padding: 0 8px; border: 0; border-radius: 8px; background: transparent; color: #e6edf0; font: 500 13px var(--sans, Karla, Arial, sans-serif); text-align: left; }
-.ss-source__toolbar.ss-bar .ss-bar__menu button:hover, .ss-source__toolbar.ss-bar .ss-bar__menu button:focus-visible { background: #2c3742; box-shadow: none; }
+.ss-bar__menu { --menu-hover: var(--menu-hover-dark); position: absolute; top: calc(100% + 4px); right: 0; z-index: 30; display: grid; min-width: 300px; padding: 4px; border: 1px solid #3a4652; border-radius: 12px; background: #1f262e; box-shadow: 0 16px 40px #0008; }
+.ss-source__toolbar.ss-bar .ss-bar__menu button { display: flex; align-items: center; gap: 8px; width: 100%; height: 32px; padding: 0 8px; border: 0; border-radius: 8px; background: transparent; color: #e6edf0; font: 500 13px var(--sans, Karla, Arial, sans-serif); text-align: left; }
+.ss-source__toolbar.ss-bar .ss-bar__menu button:hover, .ss-source__toolbar.ss-bar .ss-bar__menu button:focus-visible { background: var(--menu-hover); box-shadow: none; }
 .ss-source__toolbar.ss-bar .ss-bar__menu button > span { display: inline; }
 .ss-bar__menu button > span:first-of-type { flex: 1; }
 .ss-source__toolbar.ss-bar .ss-bar__menu button { justify-content: flex-start; }

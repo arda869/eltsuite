@@ -22,9 +22,8 @@ try {
   const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
   const teacher = await context.newPage();
   await teacher.goto(`${base}/dev.html?seed&as=teacher`);
-  await teacher.waitForFunction(async () => {
-    if (!window.__mockReady) return false;
-    await window.__mockReady;
+  await teacher.waitForFunction(() => {
+    if (!window.__mockDone) return false;
     return !!localStorage.getItem('mockdemo');
   }, null, { timeout: 180000 });
   await teacher.waitForLoadState('networkidle');
@@ -46,7 +45,7 @@ try {
   if (screenshots) await learner.screenshot({ path: `${screenshots}/live-lesson-learner-join.png` });
   await learner.getByLabel('Your name').fill('Mia');
   await learner.getByRole('button', { name: 'Join lesson' }).click();
-  await learner.getByRole('heading', { name: 'You’re in!' }).waitFor();
+  await learner.getByRole('heading', { name: 'You’re in.' }).waitFor();
   assert.equal(await learner.getByRole('group', { name: 'Tell your teacher' }).getByRole('button').count(), 3);
   await learner.getByRole('button', { name: 'Raise your hand' }).click();
   await teacher.getByText('Hand raised').waitFor({ timeout: 10000 });
@@ -74,8 +73,8 @@ try {
   if (screenshots) await learner.screenshot({ path: `${screenshots}/live-lesson-learner-task.png` });
   await learner.getByRole('button', { name: 'Send answer' }).click();
   await teacher.getByText('0 / 1').waitFor({ timeout: 10000 });
-  await teacher.getByRole('button', { name: 'End lesson' }).click();
-  await teacher.getByRole('dialog', { name: 'Finish this session?' }).getByRole('button', { name: 'End and save results' }).click();
+  await teacher.getByRole('button', { name: 'End the lesson' }).click();
+  await teacher.getByRole('dialog', { name: 'End the lesson?' }).getByRole('button', { name: 'End the lesson' }).click();
   await teacher.getByRole('heading', { name: 'Lesson finished' }).waitFor();
   await teacher.getByRole('link', { name: 'View results' }).click();
   await teacher.getByRole('heading', { name: 'Previous live lessons' }).waitFor();
@@ -155,7 +154,7 @@ try {
   await openLessonMenu(teacher, 'Teach');
   await teacher.getByRole('menuitem', { name: /Invite learners/ }).waitFor();
   await teacher.keyboard.press('Escape');
-  await (await openLessonMenu(teacher, 'Tools')).getByRole('menuitem', { name: 'Discuss with Teacher’s Companion', exact: true }).waitFor();
+  await (await openLessonMenu(teacher, 'Tools')).getByRole('menuitem', { name: 'Use your own AI…', exact: true }).waitFor();
   await teacher.keyboard.press('Escape');
   await teacher.evaluate(()=>(localStorage.setItem('ll.sheetView','1'),window.dispatchEvent(new CustomEvent('elt:lesson-view',{detail:'paper'}))));
   await teacher.locator('.lesson-file-shell .sh-split').waitFor();

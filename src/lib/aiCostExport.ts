@@ -51,7 +51,7 @@ export async function buildCostWorkbook(meta:ExportMeta,calls:ExportRow[],genera
   }
  };
  const info:ExportRow[]=[
-  {item:'Dataset',value:'ELT Suite AI Cost Intelligence'},{item:'Schema version',value:meta.schemaVersion},{item:'Scope',value:scope},{item:'Workbook part',value:part},
+  {item:'Dataset',value:'ELT Suite AI costs'},{item:'Schema version',value:meta.schemaVersion},{item:'Scope',value:scope},{item:'Workbook part',value:part},
   {item:'Filter start UTC (inclusive)',value:meta.start},{item:'Filter end UTC (inclusive)',value:meta.end},{item:'Export cutoff UTC',value:new Date(meta.asOf).toISOString()},
   {item:'Workbook created UTC',value:new Date().toISOString()},{item:'Call rows in this workbook',value:calls.length},{item:'Summary call rows',value:summary.calls},{item:'Linked distinct generations in summary',value:summary.generations.size},
   {item:'Known calculated USD',value:summary.calculatedMicroUsd/1e6},{item:'Known estimated USD',value:summary.estimatedMicroUsd/1e6},{item:'Unknown-cost calls',value:summary.unknownCalls},
@@ -118,7 +118,7 @@ export async function createAiCostDownload(fetchPage:FetchExportPage,{start,end,
  onProgress?.(`Preparing complete summary · ${summary.calls.toLocaleString()} calls`);
  files['Summary.xlsx']=await buildCostWorkbook(meta!,[],[],summary,{scope:'Complete selected range across all numbered parts',summaryOnly:true});check();
  const {zipSync,strToU8}=await import('fflate');
- files['README.txt']=strToU8(`ELT Suite AI Cost Intelligence\nUTC date range: ${start} to ${end}, inclusive\nProvider calls: ${summary.calls}\nData workbooks: ${part}\nAll requested pages completed. Calls appear in exactly one numbered part. Use Summary.xlsx for complete totals. Generation metadata may repeat across parts; deduplicate by generationId. Unknown means unavailable, not zero. No invoice reconciliation is connected. See each workbook's Read me and Data dictionary.\n`);
+ files['README.txt']=strToU8(`ELT Suite AI costs\nUTC date range: ${start} to ${end}, inclusive\nProvider calls: ${summary.calls}\nData workbooks: ${part}\nAll requested pages completed. Calls appear in exactly one numbered part. Use Summary.xlsx for complete totals. Generation metadata may repeat across parts; deduplicate by generationId. Unknown means unavailable, not zero. No invoice reconciliation is connected. See each workbook's Read me and Data dictionary.\n`);
  return {name:base+'.zip',bytes:zipSync(files,{level:0}),type:'application/zip',calls:summary.calls,parts:part};
 }
 export function saveAiCostDownload(file:{name:string;bytes:Uint8Array;type:string}) {

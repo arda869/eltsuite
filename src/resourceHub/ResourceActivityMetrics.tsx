@@ -1,4 +1,5 @@
 import { Fragment, useEffect, useMemo, useState } from 'react';
+import { NSelect } from '../components/Select';
 import { collection, getDocs, type Timestamp } from 'firebase/firestore';
 import { db } from '../lib/firebase';
 import { HUB_COLLECTIONS } from './catalog';
@@ -223,7 +224,7 @@ export function ResourceActivityMetrics({ published }: { published: HubResourceE
         <div>
           <span className="rh-kicker">ACTIVITY INSIGHTS</span>
           <h2 id="ram-title">What teachers use most</h2>
-          <p>An open is a teacher looking at a resource’s page. “Used” means they printed it, copied it to a Class, taught it live or adapted it. We keep no names or emails, only counts.</p>
+          <p>An open is a teacher looking at a resource’s page. “Used” means they printed it, copied it to a class, taught it live or adapted it. We keep no names or emails, only counts.</p>
         </div>
         <div className="ram-acts">
           <div className="ram-seg" role="group" aria-label="Period">{PERIODS.map((p) => <button key={p.k} type="button" aria-pressed={period === p.k} onClick={() => setPeriod(p.k)}>{p.label}</button>)}</div>
@@ -297,7 +298,7 @@ export function ResourceActivityMetrics({ published }: { published: HubResourceE
             <h3>What teachers did after opening <small>{fmt(used(totals))} uses in all</small></h3>
             <ul className="ram-bars">{(['downloads', 'copies', 'lives', 'adapts'] as Field[]).map((f) => {
               const top = Math.max(1, totals.downloads, totals.copies, totals.lives, totals.adapts);
-              return <li key={f}><span className="ram-bar-name">{f === 'downloads' ? 'Made a PDF' : f === 'copies' ? 'Copied to a Class' : f === 'lives' ? 'Taught it live' : 'Adapted it with AI'}</span><span className="ram-bar-track" aria-hidden="true"><i style={{ width: `${(totals[f] / top) * 100}%` }} /></span><span className="ram-bar-val">{fmt(totals[f])}</span></li>;
+              return <li key={f}><span className="ram-bar-name">{f === 'downloads' ? 'Made a PDF' : f === 'copies' ? 'Copied to a class' : f === 'lives' ? 'Taught it live' : 'Adapted it with AI'}</span><span className="ram-bar-track" aria-hidden="true"><i style={{ width: `${(totals[f] / top) * 100}%` }} /></span><span className="ram-bar-val">{fmt(totals[f])}</span></li>;
             })}</ul>
           </div>
           <div className="ram-grid3">
@@ -319,7 +320,7 @@ export function ResourceActivityMetrics({ published }: { published: HubResourceE
             <div className="ram-table-head">
               <h3>Every resource, {periodName}</h3>
               <input type="search" className="ram-find" value={find} onChange={(e) => setFind(e.target.value)} placeholder="Find a resource…" aria-label="Find a resource" />
-              <select className="ram-find" value={coll} onChange={(e) => setColl(e.target.value)} aria-label="Collection"><option value="">All collections</option>{HUB_COLLECTIONS.map((c) => <option key={c.id} value={c.id}>{c.title}</option>)}</select>
+              <NSelect className="ram-find" value={coll} onChange={(e) => setColl(e.target.value)} aria-label="Collection"><option value="">All collections</option>{HUB_COLLECTIONS.map((c) => <option key={c.id} value={c.id}>{c.title}</option>)}</NSelect>
             </div>
             <div className="ram-table-scroll">
               <table>

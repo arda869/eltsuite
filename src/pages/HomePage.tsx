@@ -1,4 +1,5 @@
 import { FileLink, useOpenFile } from '../lib/openFile';
+import { openDocPicture } from '../lib/pictures';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { isNow, occurrences, saveMyZone, useTeacherSessions } from '../lib/sessions';
@@ -59,7 +60,6 @@ const MAKE: { label: string; colour: string; glyph: string; make?: DocKind; to?:
   { label: 'Flashcards', colour: '#8a4f9e', glyph: FILE_MARKS.flash, make: 'flash' },
   { label: 'Reading Journal', colour: '#3c7c8c', glyph: APP_MARKS.reading, make: 'pd' },
   { label: 'Recording', colour: '#a8473a', glyph: APP_MARKS.recordings, to: '/studio/sound/new' },
-  { label: 'Design', colour: '#6d5bd0', glyph: APP_MARKS.design, to: '/design' },
   { label: 'PDF', colour: '#a6463a', glyph: APP_MARKS.pdf, to: '/pdf' },
 ];
 
@@ -267,7 +267,7 @@ export function HomePage() {
     files: tile('files', docs.mine === null || docs.withMe === null ? <p className="hm-empty" role="status">One moment…</p> : recent.length ? (
       <div className="hm-files">
         {recent.map((d) => (
-          <FileLink key={d.id} to={`/doc/${d.id}`} className="hm-file">
+          <FileLink key={d.id} to={`/doc/${d.id}`} className="hm-file" onClick={(e) => openDocPicture(d, recent, e) && e.preventDefault()}>
             <FileIcon kind={d.kind as FileKind} sub={d.ltype} size={34} label={false} />
             <span>
               <b>{d.title}</b>
@@ -348,7 +348,6 @@ export function HomePage() {
           learners: learners > 0,
           lesson: lessons > 0,
           doc: (docs.mine ?? []).some((d) => d.kind === 'doc'),
-          design: (docs.mine ?? []).some((d) => d.kind === 'design'),
         }} />
 
         <div className={'ht-grid' + (editing ? ' is-editing' : '')}>

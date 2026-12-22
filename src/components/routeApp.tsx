@@ -1,27 +1,34 @@
 import { useEffect } from 'react';
 import { useLocation } from 'react-router-dom';
-import { HOME_COLOR, appAt, setAppFavicon } from './AppGrid';
+import { SETTINGS_COLOR, SUITE_APPS, appAt, setAppFavicon } from './AppGrid';
 
 // Which app a page belongs to: its name, colour and (where it has one) its logo. The top bar's mark,
 // the tab's title and the tab's icon all come from here, so they always agree.
 export function pathApp(pathname: string): { k?: string; name: string; color: string; to: string } {
-  const own = pathname.startsWith('/development') || pathname.startsWith('/coach') ? { k: 'development', name: 'Teacher’s Companion', color: '#a56748', to: '/coach' } : pathname.startsWith('/lessons') ? { k: 'lessons', name: 'Lessons', color: '#3f7a50', to: '/lessons' } : pathname.startsWith('/collab') ? { k: 'collab', name: 'Collab', color: '#2f6f9f', to: '/collab' } : pathname.startsWith('/reading') ? { k: 'files', name: 'Reading Journal', color: '#3667a6', to: '/reading' } : pathname.startsWith('/linguistics') ? { k: 'development', name: 'Development Studio', color: '#a56748', to: '/linguistics' } : pathname.startsWith('/pdf') ? { k: 'pdf', name: 'PDF', color: '#a6463a', to: '/pdf' } : pathname === '/storyboard' || pathname.startsWith('/design') ? { k: 'design', name: 'Design', color: '#6d5bd0', to: '/design' } : pathname.startsWith('/recordings') || pathname.startsWith('/studio/sound') ? { k: 'recordings', name: 'Recordings', color: '#a8473a', to: '/recordings' } : null;
-  if (own) return own;
+  const at = (k: string, name?: string, to?: string) => {
+    const a = SUITE_APPS.find((x) => x.k === k) ?? SUITE_APPS.find((x) => x.k === 'classes')!;
+    return { k: a.k, name: name ?? a.name, color: a.color, to: to ?? a.to ?? '/' };
+  };
+  const under = (...starts: string[]) => starts.some((x) => pathname.startsWith(x));
+  if (under('/lessons', '/lesson-file')) return at('lessons');
+  if (under('/collab')) return at('collab');
+  if (under('/reading')) return at('files', 'Reading Journal', '/reading');
+  if (under('/linguistics')) return at('files', 'Language investigations', '/linguistics');
+  if (under('/pdf')) return at('pdf');
+  if (under('/recordings', '/studio/sound')) return at('recordings');
   // Any other app in the app list (Games, say) shows its own name and logo rather than "Classes".
   const listed = appAt(pathname);
-  if (listed && !['classes', 'home'].includes(listed.k) && !pathname.startsWith('/class')) return { k: listed.k, name: listed.name, color: listed.color, to: listed.to ?? '/' };
-  const at = (name: string, color: string, to: string, k?: string) => ({ name, color, to, k });
-  if (pathname.startsWith('/my-files') || pathname.startsWith('/archive') || pathname.startsWith('/doc') || pathname.startsWith('/library')) return at('My Files', '#3667a6', '/my-files', 'files');
-  if (pathname.startsWith('/messages')) return at('Messages', '#7a4fa3', '/messages', 'messages');
-  if (pathname.startsWith('/colleague')) return at('Colleagues', '#4f6b7a', '/colleagues', 'colleagues');
-  if (pathname.startsWith('/admin')) return at('Super Admin', '#2f2e2d', '/admin', 'superadmin');
-  if (pathname.startsWith('/org-admin')) return at('Organisation admin', '#5d6f80', '/org-admin', 'orgadmin');
-  if (pathname.startsWith('/timetable')) return at('Timetable', '#8a6a4a', '/timetable', 'timetable');
-  if (pathname.startsWith('/rooms')) return at('Rooms', '#3b7f7a', '/rooms', 'rooms');
-  if (pathname.startsWith('/settings')) return at('Settings', '#6b6560', '/settings', 'settings');
-  if (pathname.startsWith('/notebook')) return at('Notebook', '#a8701f', '/notebook', 'notebook');
-  if (pathname === '/') return at('Home', HOME_COLOR, '/', 'home');
-  return at('Classes', '#c8764a', '/classes', 'classes');
+  if (listed && !['classes', 'home'].includes(listed.k) && !under('/class')) return at(listed.k);
+  if (under('/my-files', '/archive', '/doc', '/library')) return at('files');
+  if (under('/messages')) return at('messages');
+  if (under('/colleague')) return at('colleagues');
+  if (under('/admin')) return at('superadmin');
+  if (under('/org-admin')) return at('orgadmin');
+  if (under('/timetable')) return at('timetable');
+  if (under('/rooms')) return at('rooms');
+  if (under('/settings')) return { k: 'settings', name: 'Settings', color: SETTINGS_COLOR, to: '/settings' };
+  if (pathname === '/') return at('home');
+  return at('classes');
 }
 
 // Each new page starts with its app's name and icon on the tab. A page with a more specific title (a

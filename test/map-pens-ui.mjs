@@ -37,11 +37,11 @@ try {
 
   step = 'seed';
   await page.goto(`${base}/dev.html?seed&as=teacher`);
-  await page.waitForFunction(async () => { if (!window.__mockReady) return false; await window.__mockReady; return !!localStorage.getItem('mockdemo'); }, null, { timeout: 180000 });
+  await page.waitForFunction(() => { if (!window.__mockDone) return false; return !!localStorage.getItem('mockdemo'); }, null, { timeout: 180000 });
   await page.waitForLoadState('networkidle');
   const demo = await page.evaluate(async () => {
     const d = JSON.parse(localStorage.getItem('mockdemo')), fs = await import('/test/mock/firestore.ts');
-    const { addTask } = await import('/src/lib/tasks.ts'), { MAP_PRESETS, cloneFigure } = await import('/src/design/figureTemplates.ts');
+    const { addTask } = await import('/src/lib/tasks.ts'), { MAP_PRESETS, cloneFigure } = await import('/src/figures/figureTemplates.ts');
     const prefix = `classes/${d.classId}/items/${d.itemId}/tasks/`, store = JSON.parse(localStorage.getItem('mockfs'));
     for (const k of Object.keys(store)) if (k.startsWith(prefix)) await fs.deleteDoc(fs.doc({}, k));
     const figure = cloneFigure(MAP_PRESETS.find(p => p.id === 'recreation').figure);

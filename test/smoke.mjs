@@ -9,7 +9,7 @@ import {standaloneLinksGone} from './standalone-links-gone.mjs';
 import {resourcesLayout,fieldCut} from './resources-layout.mjs';
 import { editRefused, editTogether, editWords } from './pdf-edit-journey.mjs';
 import {chooseSelect} from './select.mjs';
-import {tuesdayForms,tuesdayCoach,tuesdayLinks} from './tuesday.mjs';
+import {tuesdayForms,tuesdayLinks} from './tuesday.mjs';
 import {reviewAi,returnDuringAi,backgroundSongAudit,suiteCohesionAudit} from './cohesion.mjs';
 // Smoke tests: the journeys teachers and learners take most, run in a real browser against the
 // app with stand-ins for Firebase (test/vite.config.ts). Run with: npm run smoke
@@ -43,6 +43,8 @@ const BASE = process.env.SMOKE_BASE_URL || `http://localhost:${process.env.SMOKE
 const LIVE_PUBLIC = BASE === 'https://eltsuite.com';
 const A11Y = process.argv.includes('--a11y');
 const ONLY = process.argv.find((a) => a.startsWith('--only='))?.slice(7);
+// SMOKE_LANE=2/3 runs every third journey, starting with the second, so the whole suite can run side by side.
+const LANE = /^(\d+)\/(\d+)$/.exec(process.env.SMOKE_LANE ?? '')?.slice(1).map(Number);
 if(process.env.SMOKE_BASE_URL && (!LIVE_PUBLIC || ONLY !== 'Public homepage')) throw Error('Live checks only support the isolated public homepage journey on eltsuite.com.');
 const OWNER = 'ardanurioglu@gmail.com';
 
@@ -95,7 +97,7 @@ async function session(browser, { as = 'teacher', owner = false } = {}) {
   const p = await ctx.newPage();
   await p.goto(`${BASE}/dev.html?seed&as=teacher`);
   await p.waitForFunction(() => !!window.__mockReady, null, { timeout: 30000 });
-  await p.waitForFunction(async()=>{if(!window.__mockReady)return false;await window.__mockReady;return true;},null,{timeout:180000});
+  await p.waitForFunction(()=>{if (!window.__mockDone) return false;return true;},null,{timeout:180000});
   // The seeded app can keep background listeners open; readiness is the mock seed below.
   await p.waitForLoadState('domcontentloaded');
   await p.waitForFunction(() => !!localStorage.getItem('mockdemo'), null, { timeout: 30000 });
@@ -104,10 +106,9 @@ async function session(browser, { as = 'teacher', owner = false } = {}) {
     await p.goto(`${BASE}/dev.html?as=${as}`);
     // The switch is asynchronous. Tests that seed answers immediately need the
     // learner's uid, otherwise they may save those answers under the teacher.
-    await p.waitForFunction(async () => {
-      if (!window.__mockReady) return false;
-      await window.__mockReady;
-      return sessionStorage.getItem('mockuid') !== 'teacher1';
+    await p.waitForFunction(() => {
+      if (!window.__mockDone) return false;
+      return !['teacher1', null, ''].includes(sessionStorage.getItem('mockuid'));
     }, null, { timeout: 30000 });
   }
   const demo = await p.evaluate(() => JSON.parse(localStorage.getItem('mockdemo')));
@@ -146,7 +147,6 @@ async function slash(p, words) {
   await p.keyboard.press('Enter');
   await p.waitForTimeout(800);
 }
-// New charts and maps live in lessons. Open persisted figures to exercise legacy Designer files.
 // Tasks for the task pane journeys: a gap task, plain text, a board game, bingo, a task in versions A and B,
 // and the class in pairs and in threes.
 async function seedPaneTasks(p, demo) {
@@ -170,33 +170,32 @@ async function seedPaneTasks(p, demo) {
     localStorage.setItem('mockfs', JSON.stringify(fs));
   }, demo);
 }
-async function seedLegacyFigures(design, blank = false) {
-  await design.getByRole('button', { name: 'Layers', exact: true }).waitFor();
-  await design.evaluate(async blank => {
-    const { doc, setDoc, getDocs, collection } = await import('/test/mock/firestore.ts');
-    const { blankMap, CHART_PRESETS, MAP_PRESETS, MAP_COMPARISONS, CHART_COMBINATIONS } = await import('/src/design/figureTemplates.ts');
-    const root = 'sharedDocs/' + location.pathname.split('/').at(-1);
-    const pages = await getDocs(collection({}, root + '/dpages'));
-    const first = pages.docs[0].id;
-    async function figures(page, parts) {
-      for (const [index, figure] of parts.entries()) {
-        await setDoc(doc({}, root + '/dels/' + page + '-' + index), {
-          page, t: 'figure', name: figure.kind === 'chart' ? 'Chart' : 'Map', figure, z: index + 1,
-          x: 50, y: 45 + (page === first ? 0 : index * 360), w: 500, h: 340,
-        });
-      }
-    }
-    if (blank) return figures(first, [blankMap()]);
-    await figures(first, [CHART_PRESETS.find(p => p.id === 'grouped-bars').figure, MAP_PRESETS.find(p => p.id === 'recreation').figure]);
-    const pair = MAP_COMPARISONS.find(p => p.id.startsWith('airport'));
-    const charts = CHART_COMBINATIONS.find(p => p.name.startsWith('Budget'));
-    for (const [page, order, parts] of [['charts', 2, [charts.top, charts.bottom]], ['maps', 3, [pair.now, pair.after]]]) {
-      await setDoc(doc({}, root + '/dpages/' + page), { order, w: 1123, h: 1587, bg: '#ffffff' });
-      await figures(page, parts);
-    }
-  }, blank);
-  await design.getByRole('button', { name: 'Layers', exact: true }).click();
+// A task of a chart and a map (or a blank map), opened in the lesson editor.
+async function seedFigureTask(s, blank = false) {
+  const { classId, itemId } = s.demo;
+  await s.p.evaluate(async ({ classId, itemId, blank }) => {
+    const { blankMap, CHART_PRESETS, MAP_PRESETS } = await import('/src/figures/figureTemplates.ts');
+    const fs = JSON.parse(localStorage.getItem('mockfs')), root = `classes/${classId}/items/${itemId}/tasks/`;
+    for (const k of Object.keys(fs)) if (k.startsWith(root)) delete fs[k];
+    const figure = (type, id, figure) => ({ type, attrs: { id, figure, caption: '' } });
+    const content = blank ? [figure('map', 'm1', blankMap())] : [figure('chart', 'c1', CHART_PRESETS.find((p) => p.id === 'grouped-bars').figure), figure('map', 'm1', MAP_PRESETS.find((p) => p.id === 'recreation').figure)];
+    fs[root + 'figures'] = { kind: 'task', title: 'Describe the figures', instructions: '', order: 0, hidden: false, locked: false, content: { type: 'doc', content: [...content, { type: 'paragraph' }] } };
+    localStorage.setItem('mockfs', JSON.stringify(fs));
+  }, { classId, itemId, blank });
 }
+async function openFigure(s, kind) {
+  const p = s.p, node = p.getByRole('button', { name: `Edit this ${kind}` });
+  if (!await node.count()) {
+    await p.getByRole('button', { name: /Describe the figures/ }).first().click();
+    await p.locator('.lesson-task-surface__preview').click();
+  }
+  const dialog = p.getByRole('dialog', { name: 'Edit ' + kind });
+  await node.first().click();
+  await dialog.waitFor({ timeout: 3000 }).catch(() => p.locator('.el-bar').getByRole('button', { name: `Edit the ${kind}`, exact: true }).click());
+  await dialog.waitFor();
+  return dialog;
+}
+const savedFigures = (s) => s.p.evaluate(({ classId, itemId }) => (JSON.parse(localStorage.getItem('mockfs'))[`classes/${classId}/items/${itemId}/tasks/figures`].content.content).filter((n) => n.attrs?.figure).map((n) => n.attrs.figure), s.demo);
 
 async function openRecordingComposer(page, name) {
   await page.getByRole('button', { name: 'Make with AI', exact: true }).click();
@@ -309,7 +308,7 @@ const J = {
 
     // Learners see the same numbers.
     await s.p.goto(`${BASE}/dev.html?as=Mia`);
-    await s.p.waitForFunction(async () => !!window.__mockReady && (await window.__mockReady, sessionStorage.getItem('mockuid') !== 'teacher1'));
+    await s.p.waitForFunction(() => !!window.__mockDone && !['teacher1', null, ''].includes(sessionStorage.getItem('mockuid')));
     for (const title of tasks) {
       const id = tasksAt.find(([t]) => t === title)?.[1];
       await s.p.goto(`${BASE}/learn/${itemId}?task=${id}`);
@@ -353,7 +352,7 @@ const J = {
 
     // Learners see the lesson in its Density too.
     await s.p.goto(`${BASE}/dev.html?as=Mia`);
-    await s.p.waitForFunction(async () => !!window.__mockReady && (await window.__mockReady, sessionStorage.getItem('mockuid') !== 'teacher1'));
+    await s.p.waitForFunction(() => !!window.__mockDone && !['teacher1', null, ''].includes(sessionStorage.getItem('mockuid')));
     const learner = {};
     for (const density of ['cozy', 'dense']) {
       await setDensity(density);
@@ -572,9 +571,12 @@ const J = {
     await list.waitFor();
     const [bb, lb] = [await button.boundingBox(), await list.boundingBox()];
     if (lb.y < bb.y + bb.height || lb.y > bb.y + bb.height + 16) throw Error('The list should open just under the Messages button.');
-    await list.getByRole('button', { name: /Teacher’s Companion/ }).click();
+    // The Companion has gone: the list holds people and groups only.
+    if (await list.getByText(/Companion/).count()) throw Error('Teacher’s Companion is still in Messages.');
+    await list.getByRole('searchbox', { name: 'Find someone to message' }).fill('Mia');
+    await list.getByRole('button', { name: /Mia Chan/ }).click();
     await list.waitFor({ state: 'hidden' });
-    const win = s.p.locator('.dock-bar .dock-win[data-win="teaching-coach"]');
+    const win = s.p.locator('.dock-bar .dock-win').filter({ hasText: 'Mia Chan' });
     await win.waitFor();
     await win.evaluate(el => Promise.all(el.getAnimations().map(a => a.finished)));
     // The right edge fixed things measure from (the page keeps a scrollbar gutter).
@@ -582,7 +584,7 @@ const J = {
     const wb = await win.boundingBox();
     if (Math.abs(edge.x - (wb.x + wb.width) - 16) > 1 || Math.abs(edge.y - (wb.y + wb.height) - 16) > 1) throw Error(`An open chat floats 16 px from the bottom right, got ${JSON.stringify(wb)}.`);
     await win.getByRole('button', { name: 'Minimise', exact: true }).click();
-    const face = s.p.getByRole('button', { name: 'Open Teacher’s Companion' });
+    const face = s.p.getByRole('button', { name: 'Open Mia Chan' });
     await face.waitFor();
     const fb = await face.boundingBox();
     if (fb.width !== 44 || Math.abs(edge.x - (fb.x + fb.width) - 16) > 1) throw Error(`A minimised chat is a 44 px face on the right edge, got ${JSON.stringify(fb)}.`);
@@ -600,7 +602,7 @@ const J = {
     await win.waitFor({ state: 'hidden' });
     await face.waitFor();
     await s.p.getByRole('button', { name: 'Cancel' }).click();
-    // Teaching live and Rooms hide Messages: no button, no chats, no faces.
+    // Teaching live keeps the Messages button in the bar, and hides open chats and faces.
     await s.p.evaluate(({ classId, itemId }) => {
       const fs = JSON.parse(localStorage.getItem('mockfs'));
       fs[`classes/${classId}/live/state`] = { teaching: true, itemId };
@@ -609,7 +611,8 @@ const J = {
     await s.p.goto(`${BASE}/class/${s.demo.classId}/lesson/${s.demo.itemId}`);
     await s.p.locator('.frame-body').first().waitFor();
     await s.p.waitForTimeout(500);
-    if (await s.p.locator('.msgs-btn, .dock-faces, .dock-bar .dock-win').count()) throw Error('Messages should hide while you teach live.');
+    await s.p.locator('.suite-topbar .msgs-btn').waitFor({ timeout: 10000 }).catch(() => { throw Error('Teaching live should keep the Messages button in its bar.'); });
+    if (await s.p.locator('.dock-faces, .dock-bar .dock-win').count()) throw Error('Open chats and faces should hide while you teach live.');
     await s.p.goto(`${BASE}/rooms`);
     await s.p.waitForLoadState('networkidle');
     // Rooms is a place like any other: Messages is in its bar.
@@ -619,7 +622,7 @@ const J = {
   'Confirmations name what goes, end “You can’t undo this.” and the button names the action': async b => {
     const s = await session(b);
     await s.p.goto(`${BASE}/class/${s.demo.classId}`);
-    const more = s.p.getByRole('button', { name: 'More', exact: true }).first();
+    const more = s.p.getByRole('button', { name: 'More for Present perfect: experiences', exact: true });
     await more.waitFor();
     await more.click();
     await s.p.getByRole('menuitem', { name: 'Delete', exact: true }).click();
@@ -682,9 +685,9 @@ const J = {
     const under = row.locator('xpath=following-sibling::*[1]');
     if (!(await under.evaluate(el => el.classList.contains('task-insert')))) throw Error('No + under the task.');
     await under.locator('summary').evaluate(el => new Promise((done, fail) => { const t0 = Date.now(); const tick = () => getComputedStyle(el).opacity === '1' ? done() : Date.now() - t0 > 2000 ? fail(Error('Pointing at a task does not show the + under it.')) : requestAnimationFrame(tick); tick(); }));
-    // Tasks have a little room between them.
+    // Tasks sit close together, as the owner asked, but never touch.
     const gaps = await s.p.locator('.task-list').evaluate(list => { const rows = [...list.querySelectorAll(':scope > .task-row')].map(r => r.getBoundingClientRect()); return rows.slice(1).map((r, i) => Math.round(r.top - rows[i].bottom)); });
-    if (!gaps.length || Math.min(...gaps) < 8) throw Error('Tasks touch in the task list: ' + JSON.stringify(gaps));
+    if (!gaps.length || Math.min(...gaps) < 2 || Math.max(...gaps) > 8) throw Error('Tasks in the list touch, or sit too far apart: ' + JSON.stringify(gaps));
     // The buttons that hide the side panels sit in the middle of the editor, on screen, at any window height.
     for (const height of [900, 640]) {
       await s.p.setViewportSize({ width: 1440, height });
@@ -775,7 +778,7 @@ const J = {
     await s.p.goto(`${BASE}/class/${s.demo.classId}/lesson/blank-start-b`);
     await see(s.p, '.lesson-start', 'the ways to start lesson B', 30000);
     await s.p.goto(`${BASE}/dev.html?as=Mia`);
-    await s.p.waitForFunction(async () => !!window.__mockReady && (await window.__mockReady, sessionStorage.getItem('mockuid') !== 'teacher1'));
+    await s.p.waitForFunction(() => !!window.__mockDone && !['teacher1', null, ''].includes(sessionStorage.getItem('mockuid')));
     await s.p.goto(`${BASE}/learn/blank-start-a`);
     await s.p.locator('.task-row').first().waitFor({ timeout: 30000 });
     await s.p.goto(`${BASE}/learn/blank-start-b`);
@@ -965,7 +968,7 @@ const J = {
     if (!/width:min\(100%,36\.8mm\)/.test((await printed()).style)) throw Error('“Same as screen” did not bring back the screen size on paper: ' + JSON.stringify(await printed()));
     return s;
   },
-  'Lesson editors: one instruction serves screen and paper, and older paper words print only when there is no other': async b => {
+  'Lesson editors: a task has one instruction, and a paper instruction saved before still prints until the teacher takes it away': async b => {
     const s = await session(b);
     const { p, demo } = s;
     await p.setViewportSize({ width: 1440, height: 900 });
@@ -979,17 +982,34 @@ const J = {
     await p.goto(`${BASE}/class/${demo.classId}/lesson/one-instr`);
     const sub = p.locator('.task-editor .subtask-node');
     await sub.waitFor();
-    if (await p.locator('.instr-pair, .st-paper-row').count() || /Older/.test(await p.locator('.task-frame').innerText())) throw Error('The editor still shows a separate instruction for paper.');
-    // The sub-task has no setting for one either.
-    await sub.locator('.st-l').click();
-    await p.locator('.el-win').waitFor();
-    if (/on paper/i.test(await p.locator('.el-win').innerText())) throw Error('The sub-task still offers an instruction for paper.');
+    // The saved paper instructions print, so the editor shows them: a quiet line under each instruction, with one button.
+    if (await p.locator('.instr-pair, .st-paper-row').count()) throw Error('The editor still has the instruction pair.');
+    const taskLine = p.locator('.frame-head .paper-instr'), subLine = sub.locator('.paper-instr');
+    await taskLine.waitFor();
+    if (!/^On paper: Older paper words\.\s*Use the same on paper$/.test((await taskLine.innerText()).replace(/\s+/g, ' ').trim())) throw Error('The task does not show its saved paper instruction: ' + await taskLine.innerText());
+    if (!/^On paper: Older part words\.\s*Use the same on paper$/.test((await subLine.innerText()).replace(/\s+/g, ' ').trim())) throw Error('The sub-task does not show its saved paper instruction: ' + await subLine.innerText());
     const print = (task) => p.evaluate(async (t) => { const { flattenTask } = await import('/src/lib/worksheet.ts'); const r = flattenTask(t, 'adult'); return { instructions: r.instructions, sub: r.blocks.find((x) => x.kind === 'subtask')?.text }; }, task);
     const content = (attrs) => ({ type: 'doc', content: [{ type: 'subTask', attrs, content: [{ type: 'paragraph', content: [{ type: 'text', text: 'I went home.' }] }] }] });
     const both = await print({ title: 'A', kind: 'task', instructions: 'Choose the right word.', print: { instr: 'Older paper words.' }, content: content({ id: 'a', instr: 'Complete the line.', paperInstr: 'Older part words.' }) });
-    if (both.instructions !== 'Choose the right word.' || both.sub !== 'Complete the line.') throw Error('Paper does not use the one instruction: ' + JSON.stringify(both));
+    if (both.instructions !== 'Older paper words.' || both.sub !== 'Older part words.') throw Error('A saved paper instruction no longer prints in place of the instruction: ' + JSON.stringify(both));
+    const one = await print({ title: 'A', kind: 'task', instructions: 'Choose the right word.', print: { instr: '', instrDoc: null }, content: content({ id: 'a', instr: 'Complete the line.', paperInstr: '' }) });
+    if (one.instructions !== 'Choose the right word.' || one.sub !== 'Complete the line.') throw Error('Paper does not use the one instruction: ' + JSON.stringify(one));
     const only = await print({ title: 'A', kind: 'task', instructions: '', print: { instr: 'Older paper words.' }, content: content({ id: 'a', instr: '', paperInstr: 'Older part words.' }) });
     if (only.instructions !== 'Older paper words.' || only.sub !== 'Older part words.') throw Error('Words written only for paper no longer print: ' + JSON.stringify(only));
+    // “Use the same on paper” takes it away: the sub-task's at once, the task's after it asks.
+    await subLine.getByRole('button', { name: 'Use the same on paper', exact: true }).click();
+    await subLine.waitFor({ state: 'detached' });
+    await taskLine.getByRole('button', { name: 'Use the same on paper', exact: true }).click();
+    const sure = p.getByRole('dialog', { name: 'Use the same instruction on paper?' });
+    if (!/The separate paper instruction goes\. You can’t undo this\./.test(await sure.innerText())) throw Error('The question does not say what goes: ' + await sure.innerText());
+    await sure.getByRole('button', { name: 'Use the same on paper', exact: true }).click();
+    await taskLine.waitFor({ state: 'detached' });
+    await p.waitForFunction((c) => { const t = JSON.parse(localStorage.getItem('mockfs'))[`classes/${c}/items/one-instr/tasks/t1`]; return t.print?.instr === '' && t.print?.instrDoc === null && t.instructions === 'Choose the right word.' && !/Older part words/.test(JSON.stringify(t.content)); }, demo.classId, { timeout: 15000 });
+    // Nothing adds one: no line now, and the sub-task has no setting for it.
+    if (await p.locator('.paper-instr').count() || /Older|On paper/.test(await p.locator('.task-frame').innerText())) throw Error('The editor still shows a paper instruction after it was taken away.');
+    await sub.locator('.st-l').click();
+    await p.locator('.el-win').waitFor();
+    if (/on paper/i.test(await p.locator('.el-win').innerText())) throw Error('The sub-task still offers an instruction for paper.');
     return s;
   },
   'Lesson editor: holding Backspace to the start of a task never breaks the page': async b => {
@@ -1116,7 +1136,8 @@ const J = {
     if(!accountHit.hit)throw Error('Your menu is obscured at tablet width: '+JSON.stringify(accountHit));
     await s.p.locator('.suite-topbar .avatar').click();
     const apps=s.p.getByRole('group',{name:'Apps',exact:true});
-    await apps.getByRole('menuitem',{name:'Teacher’s Companion',exact:true}).waitFor();
+    await apps.getByRole('menuitem',{name:'Resource Hub',exact:true}).waitFor();
+    if(await apps.getByRole('menuitem',{name:/Companion/}).count())throw Error('Teacher’s Companion is still in your menu');
     await axe(s.p,'Apps in your menu',A11Y_FOUND);
     await s.p.keyboard.press('Escape');
     await s.p.goto(BASE+'/');
@@ -1346,6 +1367,83 @@ const J = {
     if (state !== 'running') throw Error(`The activity should be running for the whole class; it is ${state}.`);
     return s;
   },
+  'Teach live: every communicative activity fits its frame, with who is playing and what to do beside it': async b => {
+    const s = await session(b);
+    const demo = await s.p.evaluate(async () => {
+      const d = JSON.parse(localStorage.mockdemo), store = JSON.parse(localStorage.mockfs);
+      const fsm = await import('/test/mock/firestore.ts');
+      const { addTask } = await import('/src/lib/tasks.ts');
+      const { communicativeFixture } = await import('/test/communicative-fixtures.ts');
+      const { OFFERED_KINDS, ACTIVITY_LABELS } = await import('/src/communicative/model.ts');
+      const prefix = `classes/${d.classId}/items/${d.itemId}/tasks/`;
+      for (const k of Object.keys(store)) if (k.startsWith(prefix)) await fsm.deleteDoc(fsm.doc({}, k));
+      d.kinds = [];
+      // The board game has its own journey (below); the timer is a tool, not an activity.
+      for (const [n, kind] of OFFERED_KINDS.filter(k => k !== 'board' && k !== 'speaking').entries()) {
+        const node = communicativeFixture(kind); node.attrs.id = 'all-' + kind; delete node.attrs.settings?.mode;
+        await addTask(d.classId, d.itemId, n, 'task', { title: `Fits: ${ACTIVITY_LABELS[kind]}`, instructions: 'Work together.', content: { type: 'doc', content: [node] } });
+        d.kinds.push({ kind, title: `Fits: ${ACTIVITY_LABELS[kind]}` });
+      }
+      return d;
+    });
+    if (demo.kinds.length < 20) throw Error(`Expected every offered kind, found ${demo.kinds.length}.`);
+    const learner = await s.p.context().newPage();
+    await learner.goto(`${BASE}/dev.html?as=Mia`);
+    await learner.waitForFunction(() => { if (!window.__mockDone) return false; return sessionStorage.getItem('mockuid') !== 'teacher1'; });
+    await s.p.setViewportSize({ width: 1440, height: 900 }); await learner.setViewportSize({ width: 1440, height: 900 });
+    await s.p.goto(`${BASE}/class/${demo.classId}/lesson/${demo.itemId}?as=teacher`);
+    await learner.goto(`${BASE}/learn/${demo.itemId}?as=Mia`);
+    await s.p.locator('.mode-btn').click();
+    await s.p.getByRole('menuitemradio', { name: /Teaching/ }).click();
+    await s.p.getByRole('group', { name: 'Teaching tools' }).waitFor();
+    // What must hold for every kind: nothing scrolls, nothing a learner reads is under 14 px, none of the old
+    // head, turn strip or score strip is drawn, and a learner has the side: players, what to do, the main action.
+    const faults = (page, kind, who) => page.evaluate(({ kind, who }) => {
+      const out = [], ca = document.querySelector('.ca-kind-' + kind) ?? document.querySelector('.frame-body .ca, .frame-body .cal-pair');
+      if (!ca) return ['no activity on the screen'];
+      for (let el = ca.parentElement; el; el = el.parentElement) {
+        const cs = getComputedStyle(el), over = el.scrollHeight - el.clientHeight;
+        if ((/(auto|scroll)/.test(cs.overflowY) || el === document.documentElement) && over > 1) out.push(`${(typeof el.className === 'string' && el.className) || el.tagName} scrolls by ${over} px`);
+      }
+      for (const el of ca.querySelectorAll('*')) {
+        const cs = getComputedStyle(el);
+        if (/(auto|scroll)/.test(cs.overflowY) && el.scrollHeight - el.clientHeight > 1) out.push(`${String(el.className).split(' ')[0]} scrolls inside the activity`);
+      }
+      for (const old of ['.ca-run', '.ca-turn', '.ca-head', '.ca-rooms', '.ca-share-screen', '.ca-player', '.ca-players', '.tq-board']) if (document.querySelector('.frame ' + old)) out.push(`the old ${old} is still drawn`);
+      if ((document.querySelector('.frame')?.innerText ?? '').includes('Teacher view')) out.push('“Teacher view” is still on the screen');
+      for (const el of ca.querySelectorAll('*')) {
+        if (![...el.childNodes].some(n => n.nodeType === 3 && n.textContent.trim()) || el.closest('.sr-only, [hidden], svg')) continue;
+        const cs = getComputedStyle(el), r = el.getBoundingClientRect();
+        if (cs.display !== 'none' && cs.visibility !== 'hidden' && r.width > 0 && r.height > 0 && parseFloat(cs.fontSize) * (parseFloat(cs.zoom) || 1) < 13.9) out.push(`“${el.textContent.trim().slice(0, 20)}” is ${cs.fontSize}`);
+      }
+      const frame = ca.closest('.frame-body')?.getBoundingClientRect(), box = ca.getBoundingClientRect();
+      if (frame && box.bottom > frame.bottom + 1) out.push(`the activity reaches ${Math.round(box.bottom - frame.bottom)} px below its frame`);
+      if (who === 'learner' && ca.matches('.ca') && !ca.querySelector('.fb')) out.push('the activity has not started on the learner’s screen');
+      if (who === 'learner' && ca.matches('.ca') && !ca.querySelector('.as-side .pl-row')) out.push('the learner has no side with the players');
+      return out;
+    }, { kind, who });
+    for (const { kind, title } of demo.kinds) {
+      await s.p.locator('.task-list .task-row', { hasText: title }).first().click();
+      await learner.locator('button:visible', { hasText: title }).first().click();
+      const there = learner.locator(`.ca-kind-${kind}, .cal-pair`).first(), start = s.p.getByRole('button', { name: 'Start the activity', exact: true });
+      await Promise.race([there.waitFor({ timeout: 30000 }), start.waitFor({ timeout: 30000 }).then(() => start.click())]).catch(() => {});
+      await there.waitFor({ timeout: 30000 });
+      await learner.waitForFunction(() => !document.querySelector('.gb-is-opening'), null, { timeout: 15000 }).catch(() => {});
+      // The teacher's commands move into the pane as soon as it is ready; if they never do, the check below says so.
+      await s.p.waitForFunction(k => !!document.querySelector('.ca-kind-' + k + ', .cal-pair') && !document.querySelector('.frame .ca-run'), kind, { timeout: 15000 }).catch(() => {});
+      for (const [w, h] of [[1440, 900], [1280, 720]]) {
+        for (const [who, page] of [['teacher', s.p], ['learner', learner]]) {
+          await page.setViewportSize({ width: w, height: h });
+          await page.waitForTimeout(600);
+          const found = await faults(page, kind, who);
+          if (found.length) throw Error(`${kind}, ${who}, ${w}x${h}: ${found.slice(0, 4).join('; ')}`);
+        }
+      }
+      await s.p.setViewportSize({ width: 1440, height: 900 }); await learner.setViewportSize({ width: 1440, height: 900 });
+    }
+    await learner.close();
+    return s;
+  },
   'Teach live: a board game fits its frame on every board, with its controls in the right-hand pane': async b => {
     const s = await session(b);
     // Three shapes are offered. A board saved with a shape from before opens as the nearest one, as it was saved.
@@ -1375,7 +1473,7 @@ const J = {
     }, styles);
     const learner = await s.p.context().newPage();
     await learner.goto(`${BASE}/dev.html?as=Mia`);
-    await learner.waitForFunction(async () => { if (!window.__mockReady) return false; await window.__mockReady; return sessionStorage.getItem('mockuid') !== 'teacher1'; });
+    await learner.waitForFunction(() => { if (!window.__mockDone) return false; return !['teacher1', null, ''].includes(sessionStorage.getItem('mockuid')); });
     await s.p.setViewportSize({ width: 1440, height: 900 }); await learner.setViewportSize({ width: 1440, height: 900 });
     await s.p.goto(`${BASE}/class/${demo.classId}/lesson/${demo.itemId}?as=teacher`);
     await learner.goto(`${BASE}/learn/${demo.itemId}?as=Mia`);
@@ -1450,6 +1548,34 @@ const J = {
         // Mia chose a picture: it is her piece on the board, in the players row and in the teacher's list.
         for (const [page, where] of [[learner, '.bp-pawns'], [learner, '.pl-row'], [s.p, '.live-panel .lr-list']]) if (!await page.locator(`${where} .plp svg, ${where} .plp img`).count()) throw Error(`Mia’s profile picture is missing in ${where}.`);
       }
+      if (style === 'ladders') {
+        // A roll onto the foot of a ladder: once the pieces have settled, the teacher's list, both boards and the
+        // question card all show the square at the top of the ladder.
+        const jump = await s.p.evaluate(async ({ classId, itemId, taskId }) => {
+          const [{ runCommunicativeActivity }, { adminDb }, model] = await Promise.all([import('/functions/communicative/service.js'), import('/test/mock/quiz-admin.ts'), import('/src/communicative/model.ts')]);
+          const state = JSON.parse(localStorage.mockfs)[`classes/${classId}/activities/${taskId}_fit-ladders/rooms/class`].state, jumps = model.boardJumps(24);
+          const from = Number(Object.keys(jumps).find(k => Number(k) >= 1 && Number(k) <= 6 && jumps[k] > Number(k))), who = state.people[state.turn % state.people.length];
+          if (!from || Object.values(state.positions).some(n => n > 0)) return { error: `no ladder within one roll of Start, or the game has moved: ${JSON.stringify(jumps)}` };
+          // The service rolls its own die. For this one roll it is given the number that lands on the ladder.
+          const real = crypto.getRandomValues;
+          crypto.getRandomValues = buffer => { buffer[0] = from - 1; return buffer; };
+          try { await runCommunicativeActivity(adminDb, { uid: 'teacher1', token: {} }, { classId, itemId, taskId, activityId: 'fit-ladders', op: 'command', roomId: 'class', expectedSeq: state.seq, command: { type: 'roll', die: from } }); }
+          finally { crypto.getRandomValues = real; }
+          const after = JSON.parse(localStorage.mockfs)[`classes/${classId}/activities/${taskId}_fit-ladders/rooms/class`].state;
+          if (after.die !== from || after.positions[who.id] !== jumps[from]) return { error: `a roll of ${from} from Start should climb the ladder to square ${jumps[from] + 1}: die ${after.die}, now on square ${after.positions[who.id] + 1}` };
+          return { name: who.name, square: jumps[from] + 1 };
+        }, { classId: demo.classId, itemId: demo.itemId, taskId });
+        if (jump.error) throw Error(jump.error);
+        const seen = page => page.evaluate(name => {
+          const first = name.split(' ')[0], num = t => Number((/(\d+)\s*$/.exec(t ?? '') ?? [])[1]);
+          const piece = [...document.querySelectorAll('.ca-kind-board .bp-pawns .plp')].find(p => (p.getAttribute('title') ?? '').startsWith(name));
+          const row = [...document.querySelectorAll('.live-panel .lr-row')].find(r => r.textContent.includes(first));
+          return { piece: num(piece?.getAttribute('title')), card: num(document.querySelector('.ca-kind-board .prc-card .prc-num')?.textContent), ...(row ? { list: num(row.textContent) } : {}) };
+        }, jump.name);
+        let last = {};
+        for (let n = 0; n < 60; n++) { last = { teacher: await seen(s.p), learner: await seen(learner) }; if ([last.teacher.piece, last.teacher.card, last.teacher.list, last.learner.piece, last.learner.card].every(v => v === jump.square)) break; await s.p.waitForTimeout(250); }
+        if (![last.teacher.piece, last.teacher.card, last.teacher.list, last.learner.piece, last.learner.card].every(v => v === jump.square)) throw Error(`After a ladder to square ${jump.square}, the list, the boards and the card should agree, and show ${JSON.stringify(last)}.`);
+      }
       for (const [w, h] of [[1440, 900], [1280, 720]]) {
         for (const [who, page] of [['teacher', s.p], ['learner', learner]]) {
           await page.setViewportSize({ width: w, height: h });
@@ -1465,7 +1591,7 @@ const J = {
   },
   // Owner, December: cue cards and spot the difference always have an A and a B; the timer is a tool of its
   // own; case conference is no longer offered but an older one still works.
-  'Cue cards and spot the difference start with A and B, and each partner gets a different one': async b => {
+  'Cue cards start with one card and spot the difference with A and B, and each partner gets a different version': async b => {
     const s = await session(b);
     await s.p.setViewportSize({ width: 1440, height: 900 });
     const demo = await s.p.evaluate(async () => {
@@ -1480,7 +1606,7 @@ const J = {
     await s.p.waitForFunction(() => !document.body.textContent.includes('One moment'));
     // Let the lesson finish loading before typing, as a teacher would.
     await s.p.waitForTimeout(1500);
-    const atEnd = () => s.p.evaluate(() => { const e = document.querySelector('.frame-body .ProseMirror').editor; e.chain().insertContentAt(e.state.doc.content.size, { type: 'paragraph' }).focus('end').run(); });
+    const atEnd = async () => { await s.p.evaluate(() => { const e = document.querySelector('.frame-body .ProseMirror').editor; e.chain().insertContentAt(e.state.doc.content.size, { type: 'paragraph' }).focus('end').run(); }); await s.p.waitForFunction(() => document.querySelector('.frame-body .ProseMirror').editor.view.hasFocus()); };
     const nodes = () => s.p.evaluate(() => { const out = []; document.querySelector('.frame-body .ProseMirror').editor.state.doc.descendants(n => { if (n.type.name === 'communicativeActivity') out.push({ kind: n.attrs.kind, cards: n.childCount }); }); return out; });
     const add = async name => {
       const before = await s.p.locator('.ca-editor-node').count();
@@ -1502,15 +1628,21 @@ const J = {
     await s.p.locator('#slash-list').getByText('Cue cards', { exact: true }).click();
     await s.p.locator('.ca-editor-node').first().waitFor();
     let made = await nodes();
-    if (made.length !== 1 || made[0].kind !== 'cue' || made[0].cards !== 2) throw Error(`New cue cards should start with cards A and B: ${JSON.stringify(made)}`);
-    // Open the activity: its rows are lettered A and B, it says why, and neither can be deleted.
+    if (made.length !== 1 || made[0].kind !== 'cue' || made[0].cards !== 1) throw Error(`New cue cards should start with one card, the same for everyone: ${JSON.stringify(made)}`);
+    // Open the activity: one card with no letter, and it says what adding a version does.
     const cue = s.p.locator('.ca-editor-node').first();
     await cue.click();
     const host = s.p.locator('.ca-editor-node, .el-panel');
+    await host.getByText('One card, the same for everyone.', { exact: false }).first().waitFor();
+    if (await host.getByText('This activity needs at least two versions.', { exact: false }).count()) throw Error('Cue cards no longer need two versions.');
+    // “Add a version” makes card B: the cards are lettered A and B, and each learner in a group gets a different one.
+    await host.getByRole('button', { name: 'Add a version', exact: true }).first().click();
+    await host.getByText('each learner in a group gets a different card', { exact: false }).first().waitFor();
+    made = await nodes();
+    if (made[0].cards !== 2) throw Error(`“Add a version” should make card B: ${JSON.stringify(made)}`);
     await host.locator('.ig-num, .cv-n').first().waitFor();
     const letters = await host.locator('.ig-num, .cv-n').allInnerTexts();
     if (letters.slice(0, 2).join('') !== 'AB') throw Error(`The two cards should be lettered A and B: ${JSON.stringify(letters)}`);
-    await host.getByText('This activity needs at least two versions.', { exact: false }).first().waitFor();
     // The grey example text fits its cell, and rows A and B show it alike.
     const examples = await host.locator('.ig-row:not(.ig-head)').evaluateAll(rows => rows.slice(0, 2).map(row => [...row.querySelectorAll('p.is-editor-empty, input[placeholder]')].map(el => { const text = el.getAttribute('data-placeholder') ?? el.getAttribute('placeholder') ?? ''; const probe = document.createElement('span'); probe.style.cssText = 'position:absolute;visibility:hidden;white-space:nowrap;font:' + getComputedStyle(el, el.tagName === 'P' ? '::before' : '::placeholder').font; probe.textContent = text; document.body.append(probe); const fits = probe.offsetWidth <= el.clientWidth + 1; probe.remove(); return { text, fits }; })));
     if (examples.length < 2 || JSON.stringify(examples[0].map(e => e.text)) !== JSON.stringify(examples[1].map(e => e.text)) || !examples[0].some(e => e.text)) throw Error(`Rows A and B should show the same example text: ${JSON.stringify(examples)}`);
@@ -1709,7 +1841,7 @@ const J = {
     if (await s.p.locator('.ss-source__gutter-error').count()) throw Error('Reopening the copied Organisation PDF lost its reference.');
     await s.p.getByRole('button', { name: 'Return to rich text editor' }).click();
     await s.p.goto(`${BASE}/dev.html?as=Mia`);
-    await s.p.waitForFunction(async () => !!window.__mockReady && (await window.__mockReady, sessionStorage.getItem('mockuid') !== 'teacher1'));
+    await s.p.waitForFunction(() => !!window.__mockDone && !['teacher1', null, ''].includes(sessionStorage.getItem('mockuid')));
     await s.p.goto(`${BASE}/learn/${demo.itemId}`);
     await s.p.locator('.task-row').last().locator('button').first().click();
     await s.p.waitForFunction(() => {
@@ -1765,7 +1897,7 @@ const J = {
     if (await s.p.locator('.ss-source__gutter-error').count()) throw Error('Reopening the copied Organisation picture lost its reference.');
     await s.p.getByRole('button', { name: 'Return to rich text editor' }).click();
     await s.p.goto(`${BASE}/dev.html?as=Mia`);
-    await s.p.waitForFunction(async () => !!window.__mockReady && (await window.__mockReady, sessionStorage.getItem('mockuid') !== 'teacher1'));
+    await s.p.waitForFunction(() => !!window.__mockDone && !['teacher1', null, ''].includes(sessionStorage.getItem('mockuid')));
     await s.p.goto(`${BASE}/learn/${demo.itemId}`);
     await s.p.locator('.task-row').last().locator('button').first().click();
     await s.p.waitForFunction(() => {
@@ -1822,7 +1954,7 @@ const J = {
     if (await s.p.locator('.ss-source__gutter-error').count()) throw Error('Reopening the copied Organisation recording lost its reference.');
     await s.p.getByRole('button', { name: 'Return to rich text editor' }).click();
     await s.p.goto(`${BASE}/dev.html?as=Mia`);
-    await s.p.waitForFunction(async () => !!window.__mockReady && (await window.__mockReady, sessionStorage.getItem('mockuid') !== 'teacher1'));
+    await s.p.waitForFunction(() => !!window.__mockDone && !['teacher1', null, ''].includes(sessionStorage.getItem('mockuid')));
     await s.p.goto(`${BASE}/learn/${demo.itemId}`);
     await s.p.locator('.task-row').last().locator('button').first().click();
     const play = s.p.locator('.frame-body .mp-play').first();
@@ -1982,7 +2114,6 @@ const J = {
   'Tuesday wishlist: internal document and classroom links persist':async b=>{const s=await session(b,{owner:true});await tuesdayLinks(s,BASE,newFile,axe,A11Y_FOUND);return s;},
   'Document sharing: organisation links, revocation and signed-out return':async b=>{const s=await session(b,{owner:true});await documentSharing(s,BASE,axe,A11Y_FOUND);return s;},
   'Old standalone tasks gone: a lesson task that was linked to one opens with its content in the editor, on paper, in Teaching, as a learner, in a lesson file, in the Resource Hub copy, in a shared copy and from search':async b=>{const s=await session(b);await standaloneLinksGone(s,BASE);return s;},
-  'Tuesday wishlist: text-only Teacher’s Companion':async b=>{const s=await session(b,{owner:true});await tuesdayCoach(s,BASE,axe,A11Y_FOUND);return s;},
   'Tuesday latest: document menus, citation style and matching controls':async b=>{const s=await session(b,{owner:true});await documentChrome(s,BASE,newFile,axe,A11Y_FOUND);return s;},
   'Tuesday latest: highlight dialogue authoring, save and learner feedback':async b=>{const s=await session(b);await highlightJourney(s,BASE,axe,A11Y_FOUND);return s;},
   'New task: empty lesson opens a blank editor even with AI enabled':async b=>{
@@ -2266,121 +2397,47 @@ const J = {
     await s.p.getByRole('dialog',{name:'Control example'}).waitFor({state:'detached'});
     return s;
   },
-  'Discuss with Teacher’s Companion carries saved lesson evidence without optional profile fields': async b => {
+  'Each chat window keeps its own size': async b => {
     const s=await session(b,{owner:true});
+    await s.p.setViewportSize({width:1600,height:900});
     await s.p.goto(`${BASE}/class/${s.demo.classId}/lesson/${s.demo.itemId}`);
-    await openPlanning(s.p);await aiJob(s.p,'How learners are doing…').click();
-    const dialog=s.p.getByRole('dialog',{name:'How your learners are doing'});
-    await dialog.getByRole('radio',{name:'Activity',exact:true}).click();await dialog.getByRole('button',{name:'Check this activity',exact:true}).click();await reviewAi(s.p,'How your learners are doing');
-    const discuss=dialog.getByRole('button',{name:'Discuss with Teacher’s Companion',exact:true});
-    await discuss.waitFor({timeout:12000}).catch(async()=>{throw Error('Saved report discussion missing: '+(await dialog.innerText()).slice(0,1000));});
-    await discuss.click();
-    await dialog.waitFor({state:'hidden'});
-    await s.p.getByRole('link',{name:'Open selected lesson'}).waitFor();
-    if(await s.p.getByText('This activity is attached.').count())throw Error('The intrusive lesson-context notice is visible');
-    if(await s.p.getByText('Let’s start with your teaching',{exact:true}).count())throw Error('Optional profile blocked selected-lesson discussion');
-    await s.p.getByLabel('Message Teacher’s Companion').fill('How could I support learners with this activity?');
-    await s.p.getByRole('button',{name:'Send',exact:true}).click();
-    await see(s.p,'.coach-message:has-text("What did you notice")','contextual coaching reply');
-    const request=await s.p.evaluate(()=>JSON.parse(localStorage.getItem('mockCoachLastRequest')));
-    if(request.lessonContext.classId!==s.demo.classId||request.lessonContext.itemId!==s.demo.itemId||!request.lessonContext.reportId||!request.lessonContext.taskId)throw Error('Selected report and activity were not passed');
-    await s.p.getByText('Sources used (1)',{exact:true}).click();
-    await s.p.getByRole('link',{name:'Selected activity',exact:true}).waitFor();
-    await s.p.getByRole('button',{name:'Remove lesson context',exact:true}).click();
-    await s.p.getByLabel('Message Teacher’s Companion').waitFor();
-    if(await s.p.locator('.coach-message').count())throw Error('Previous lesson conversation retained after context removal');
-    return s;
-  },
-  'Teacher’s Companion opens as a small message with the current activity': async b => {
-    const s=await session(b,{owner:true});
-    await s.p.goto(`${BASE}/class/${s.demo.classId}/lesson/${s.demo.itemId}`);
-    await s.p.waitForFunction(()=>!!document.querySelector('[data-coach-task-id]')?.getAttribute('data-coach-task-id'));
-    const taskId=await s.p.locator('[data-coach-task-id]').getAttribute('data-coach-task-id');
-    await s.p.locator('.suite-topbar .msgs-btn').click();
-    const list=s.p.locator('.dock-win[data-win="list"]');
-    await list.waitFor();
-    const width=await list.evaluate(el=>parseFloat(getComputedStyle(el).width));
-    await list.getByRole('button',{name:/Teacher’s Companion/}).click();
-    const coach=s.p.locator('.dock-win[data-win="teaching-coach"]');
-    await coach.waitFor();
-    const coachWidth=await coach.evaluate(el=>parseFloat(getComputedStyle(el).width));
-    if(Math.abs(coachWidth-width)>1)throw Error(`Companion opened at a different width from person messages: ${width}px → ${coachWidth}px`);
-    await s.p.evaluate(async()=>{const {dockOpen}=await import('/src/components/ChatDock.tsx');dockOpen('list');});
-    await list.waitFor();
+    const openChat=async name=>{
+      await s.p.locator('.suite-topbar .msgs-btn').click();
+      const list=s.p.locator('.dock-pop');
+      await list.waitFor();
+      const width=await list.locator('.dock-win').evaluate(el=>parseFloat(getComputedStyle(el).width));
+      await list.getByRole('searchbox',{name:'Find someone to message'}).fill(name);
+      await list.getByRole('button',{name:new RegExp(name)}).first().click();
+      const win=s.p.locator('.dock-bar .dock-win').filter({has:s.p.locator('.dock-title',{hasText:name})});
+      await win.waitFor();
+      return {win,width};
+    };
+    const {win:first,width}=await openChat('Mia Chan');
+    const firstWidth=await first.evaluate(el=>parseFloat(getComputedStyle(el).width));
+    if(Math.abs(firstWidth-width)>1)throw Error(`The chat opened at a different width from the list: ${width}px → ${firstWidth}px`);
+    const other=s.demo.pins.find(x=>x.name!=='Mia Chan').name;
+    const {win:second}=await openChat(other);
     await s.p.waitForTimeout(500); // Let the opening animation settle before using the corner handle.
-    const otherWidth=await list.evaluate(el=>el.getBoundingClientRect().width);
-    const corner=await coach.locator('.dock-size').boundingBox();
+    const otherWidth=await second.evaluate(el=>el.getBoundingClientRect().width);
+    const corner=await first.locator('.dock-size').boundingBox();
     await s.p.mouse.move(corner.x+8,corner.y+8);
     await s.p.mouse.down();
     await s.p.mouse.move(corner.x-65,corner.y-35,{steps:4});
     await s.p.mouse.up();
     await s.p.waitForTimeout(200);
-    const coachAfter=await coach.evaluate(el=>el.getBoundingClientRect().width);
-    if(coachAfter<=coachWidth+40)throw Error(`Dragging Companion corner did not resize it: ${coachWidth}px → ${coachAfter}px`);
-    const listAfter=await list.evaluate(el=>el.getBoundingClientRect().width);
-    if(Math.abs(listAfter-otherWidth)>1)throw Error(`Resizing Companion also resized the Messages window: ${otherWidth}px → ${listAfter}px`);
-    if(await s.p.locator('.coach-floating').count())throw Error('Companion opened a separate floating panel');
-    await coach.getByRole('link',{name:'Open selected lesson'}).waitFor();
-    if(await coach.getByText('This activity is attached.').count())throw Error('The intrusive lesson-context notice is visible');
-    await coach.getByRole('textbox',{name:'Message Teacher’s Companion'}).fill('What is your advice on this activity?');
-    await coach.getByRole('button',{name:'Send',exact:true}).click();
-    await coach.getByRole('log').getByText('What is your advice on this activity?',{exact:true}).waitFor();
-    await s.p.waitForFunction(()=>JSON.parse(localStorage.getItem('mockCoachLastRequest')||'null')?.prompt==='What is your advice on this activity?');
-    const request=await s.p.evaluate(()=>JSON.parse(localStorage.getItem('mockCoachLastRequest')));
-    if(request.lessonContext?.classId!==s.demo.classId||request.lessonContext?.itemId!==s.demo.itemId||request.lessonContext?.taskId!==taskId)throw Error('The current activity was not included in the conversation');
-    await s.p.waitForFunction(()=>document.querySelectorAll('.dock-win[data-win="teaching-coach"] .coach-chat-message-coach').length>=2);
-    await s.p.getByRole('button',{name:'2 Notice the rule'}).click();
-    await coach.getByRole('complementary',{name:'Attached activity'}).getByText('This conversation is still using the activity you attached earlier.').waitFor();
-    const nextTaskId=await s.p.locator('[data-coach-task-id]').getAttribute('data-coach-task-id');
-    if(nextTaskId===taskId)throw Error('The lesson did not switch to its second activity');
-    await coach.getByRole('button',{name:'Use the activity on this page'}).click();
-    await coach.getByRole('complementary',{name:'Attached activity'}).waitFor({state:'hidden'});
-    await coach.getByRole('textbox',{name:'Message Teacher’s Companion'}).fill('Now consider the second activity.');
-    await coach.getByRole('button',{name:'Send',exact:true}).click();
-    await s.p.waitForFunction(()=>JSON.parse(localStorage.getItem('mockCoachLastRequest')||'null')?.prompt==='Now consider the second activity.');
-    const switched=await s.p.evaluate(()=>JSON.parse(localStorage.getItem('mockCoachLastRequest')));
-    if(switched.lessonContext?.taskId!==nextTaskId)throw Error('Switching activities in the same lesson did not update the attachment');
-    await s.p.waitForFunction(()=>document.querySelectorAll('.dock-win[data-win="teaching-coach"] .coach-chat-message-coach').length>=3);
-    await s.p.goto(`${BASE}/class/${s.demo.classId}/lesson/${s.demo.packId}`);
-    await coach.getByRole('complementary',{name:'Attached activity'}).getByText('This conversation is still using the activity you attached earlier.').waitFor();
-    await coach.getByRole('textbox',{name:'Message Teacher’s Companion'}).fill('What about the attached activity?');
-    await coach.getByRole('button',{name:'Send',exact:true}).click();
-    await s.p.waitForFunction(()=>JSON.parse(localStorage.getItem('mockCoachLastRequest')||'null')?.prompt==='What about the attached activity?');
-    const kept=await s.p.evaluate(()=>JSON.parse(localStorage.getItem('mockCoachLastRequest')));
-    if(kept.lessonContext?.itemId!==s.demo.itemId||kept.pageContext!==null)throw Error('Navigating silently replaced the attached activity or leaked the new page text');
-    await s.p.waitForFunction(()=>document.querySelectorAll('.dock-win[data-win="teaching-coach"] .coach-chat-message-coach').length>=3);
-    await coach.getByRole('button',{name:'Use the activity on this page'}).click();
-    await coach.getByRole('complementary',{name:'Attached activity'}).waitFor({state:'hidden'});
-    await coach.getByRole('textbox',{name:'Message Teacher’s Companion'}).fill('Now use this activity.');
-    await coach.getByRole('button',{name:'Send',exact:true}).click();
-    await s.p.waitForFunction(()=>JSON.parse(localStorage.getItem('mockCoachLastRequest')||'null')?.prompt==='Now use this activity.');
-    const changed=await s.p.evaluate(()=>JSON.parse(localStorage.getItem('mockCoachLastRequest')));
-    if(changed.lessonContext?.itemId!==s.demo.packId)throw Error('Explicit attachment change did not use the activity on screen');
-    await s.p.waitForFunction(()=>document.querySelectorAll('.dock-win[data-win="teaching-coach"] .coach-chat-message-coach').length>=4);
-    await coach.getByRole('button',{name:'Minimise',exact:true}).click();
-    await s.p.getByRole('button',{name:'Open Teacher’s Companion'}).click();
-    await s.p.locator('.dock-win[data-win="teaching-coach"] .coach-chat-message-teacher').filter({hasText:'What is your advice on this activity?'}).waitFor();
-    await axe(s.p,'Teacher’s Companion in small Messages',A11Y_FOUND);
-    if (A11Y) {
-      await coach.getByRole('textbox',{name:'Message Teacher’s Companion'}).fill('Contrast check');
-      await coach.evaluate(el => el.style.setProperty('--accent', '#fff'));
-      for (const theme of ['light', 'dark']) {
-        await s.p.evaluate(value => { document.documentElement.dataset.theme = value; }, theme);
-        const violations = await s.p.evaluate(async () => {
-          const button = document.querySelector('.dock-win[data-win="teaching-coach"] .coach-chat-composer .btn.primary');
-          return (await window.axe.run(button, { runOnly: ['color-contrast'] })).violations.map(v => v.help);
-        });
-        if (violations.length) throw Error(`Companion Send contrast failed with a bright accent in ${theme} mode: ${violations.join(', ')}`);
-      }
-    }
+    const after=await first.evaluate(el=>el.getBoundingClientRect().width);
+    if(after<=firstWidth+40)throw Error(`Dragging the corner did not resize the chat: ${firstWidth}px → ${after}px`);
+    const otherAfter=await second.evaluate(el=>el.getBoundingClientRect().width);
+    if(Math.abs(otherAfter-otherWidth)>1)throw Error(`Resizing one chat also resized the other: ${otherWidth}px → ${otherAfter}px`);
+    await first.getByRole('button',{name:'Minimise',exact:true}).click();
+    await s.p.getByRole('button',{name:'Open Mia Chan'}).click();
+    await first.waitFor();
+    await axe(s.p,'Two chats in small windows',A11Y_FOUND);
     return s;
   },
   'A misspelt word has one right-click menu, with its suggestions first': async (b) => {
     const s = await session(b);
-    await s.p.goto(BASE + '/dev.html?seed&as=teacher');
-    await s.p.waitForFunction(async () => { if (!window.__mockReady) return false; await window.__mockReady; return true; }, null, { timeout: 180000 });
-    const demo = await s.p.evaluate(() => JSON.parse(localStorage.mockdemo));
-    await s.p.goto(`${BASE}/class/${demo.classId}/lesson/${demo.itemId}?as=teacher`);
+    await s.p.goto(`${BASE}/class/${s.demo.classId}/lesson/${s.demo.itemId}`);
     const field = s.p.locator('.task-editor .ProseMirror').first();
     await field.waitFor();
     await field.locator('p').last().click();
@@ -2433,7 +2490,7 @@ const J = {
     await s.p.waitForFunction(id=>JSON.parse(localStorage.getItem('mockfs'))['classes/'+id]?.spelling?.enabled===false,s.demo.classId);
     await s.p.goto(`${BASE}/class/${s.demo.classId}/lesson/${s.demo.itemId}`);
     await s.p.getByRole('button',{name:/Your experiences/}).click();
-    const taskId=await s.p.locator('[data-coach-task-id]').getAttribute('data-coach-task-id');
+    const taskId=await s.p.locator('[data-open-task-id]').getAttribute('data-open-task-id');
     const editor=s.p.locator('.frame-inner .ProseMirror').first();
     await editor.click();
     await s.p.waitForFunction(()=>document.querySelector('.frame-inner .ProseMirror')?.getAttribute('spellcheck')==='true');
@@ -2451,7 +2508,7 @@ const J = {
     if(!await savedException.count())throw Error('Question spelling control disappeared after reload: '+(await s.p.locator('.task-side').innerText()).slice(0,800));
     if(!await savedException.isChecked())throw Error('Question spelling exception was not saved');
     await s.p.goto(`${BASE}/dev.html?as=Mia`);
-    await s.p.waitForFunction(async()=>{if(!window.__mockReady)return false;await window.__mockReady;const uid=sessionStorage.getItem('mockuid');return !!uid&&JSON.parse(localStorage.getItem('mockfs')||'{}')['users/'+uid]?.displayName?.startsWith('Mia');},null,{timeout:180000});
+    await s.p.waitForFunction(()=>{if (!window.__mockDone) return false;const uid=sessionStorage.getItem('mockuid');return !!uid&&JSON.parse(localStorage.getItem('mockfs')||'{}')['users/'+uid]?.displayName?.startsWith('Mia');},null,{timeout:180000});
     await s.p.waitForLoadState('networkidle');
     await s.p.goto(`${BASE}/learn/${s.demo.itemId}?task=${taskId}`);
     const answer=s.p.getByRole('textbox',{name:'Question 1',exact:true});
@@ -2723,14 +2780,14 @@ const J = {
     const until=(test,what)=>s.p.waitForFunction(({classId,itemId,test})=>new Function('t','return '+test)(JSON.parse(localStorage.getItem('mockfs'))[`classes/${classId}/items/${itemId}/tasks/pane-gap`]),{...s.demo,test},{timeout:10000}).catch(()=>{throw Error(what);});
     const asLearner=async()=>{
       await s.p.goto(`${BASE}/dev.html?as=Mia`);
-      await s.p.waitForFunction(async()=>{if(!window.__mockReady)return false;await window.__mockReady;const uid=sessionStorage.getItem('mockuid');return !!uid&&JSON.parse(localStorage.getItem('mockfs')||'{}')['users/'+uid]?.displayName?.startsWith('Mia');},null,{timeout:180000});
+      await s.p.waitForFunction(()=>{if (!window.__mockDone) return false;const uid=sessionStorage.getItem('mockuid');return !!uid&&JSON.parse(localStorage.getItem('mockfs')||'{}')['users/'+uid]?.displayName?.startsWith('Mia');},null,{timeout:180000});
       await s.p.waitForLoadState('networkidle');
       await s.p.goto(`${BASE}/learn/${s.demo.itemId}?task=pane-gap`);
       await s.p.getByRole('textbox',{name:'Question 1',exact:true}).waitFor();
     };
     const asTeacher=async()=>{
       await s.p.goto(`${BASE}/dev.html?as=teacher`);
-      await s.p.waitForFunction(async()=>{if(!window.__mockReady)return false;await window.__mockReady;return sessionStorage.getItem('mockuid')==='teacher1';},null,{timeout:180000});
+      await s.p.waitForFunction(()=>{if (!window.__mockDone) return false;return sessionStorage.getItem('mockuid')==='teacher1';},null,{timeout:180000});
       await s.p.waitForLoadState('networkidle');
       await open();
     };
@@ -2764,7 +2821,7 @@ const J = {
     return s;
   },
 
-  'Friday wishes: AI edit review, spelling scope and companion window': async(b)=>{
+  'Friday wishes: AI edit review and spelling scope': async(b)=>{
     const s=await session(b,{owner:true});
     // An offline lesson is for teaching in the room, so this one is face-to-face. Only a lesson with devices checks
     // answers: one with printouts has no spelling setting.
@@ -2774,10 +2831,6 @@ const J = {
     await s.p.getByRole('complementary',{name:'Task settings',exact:true}).getByRole('button',{name:/^Spelling:/}).click();
     await s.p.getByRole('complementary',{name:'Task settings',exact:true}).getByRole('option',{name:/^Its own spelling/}).click();
     if(await s.p.locator('.question-spelling-toggle').count()!==1)throw Error('Choice question has an irrelevant spelling setting');
-    await openPlanning(s.p);
-    await aiJob(s.p,'Discuss with Teacher’s Companion').click();
-    await s.p.locator('.dock-coach').waitFor();if(!s.p.url().includes('/lesson/'))throw Error('Companion navigated away from lesson');
-    await s.p.locator('.dock-win[data-win="teaching-coach"]').getByRole('button',{name:/Close/}).click();
     await openPlanning(s.p);await aiJob(s.p,'Edit with AI').click();
     const dialog=s.p.getByRole('dialog',{name:'Edit with AI',exact:true});
     if(await dialog.getByRole('button',{name:'Preview changes',exact:true}).isEnabled())throw Error('Blank required direction should not submit');
@@ -2856,14 +2909,224 @@ const J = {
     return s;
   },
 
-  'Designer charts and maps: edit, import visual, reopen and export': async b => {
-    const s = await session(b, { owner: true });
-    await s.p.goto(BASE + '/design');
-    await s.p.getByRole('button', { name: /New design/ }).click(); const design = await toItsOwnTab(s, /\/doc\//);
-    await seedLegacyFigures(design);
-    await design.locator('.dz-lname').filter({hasText: 'Chart'}).click();
-    await design.getByRole('button', { name: 'Edit chart data and style' }).click();
-    const chart = design.getByRole('dialog', { name: 'Edit chart' });
+  'Make a picture with AI: the same in a lesson and in a Collab document, kept to teachers': async b => {
+    const s = await session(b), shots = process.env.AI_PICTURE_SCREENSHOT_DIR;
+    const asked = (p) => p.evaluate(() => JSON.parse(localStorage.getItem('mockBriefImage') || '[]'));
+    // Describe, choose a look, see it, then use it. A problem keeps the description.
+    const makeOne = async (p, where, words, look) => {
+      const box = p.getByRole('dialog', { name: 'Add pictures', exact: true });
+      const before = (await asked(p)).length;
+      await box.getByRole('tab', { name: 'Make a picture with AI', exact: true }).click();
+      const make = box.getByRole('button', { name: /^Make the picture/ }), about = box.getByRole('textbox', { name: /Describe the picture/ });
+      if (await make.isEnabled()) throw Error(`${where}: a picture can be asked for with nothing described.`);
+      await about.fill('FAIL_TEST ' + words);
+      await make.click();
+      await box.getByRole('alert').filter({ hasText: 'Your description is still here.' }).waitFor();
+      if (await about.inputValue() !== 'FAIL_TEST ' + words) throw Error(`${where}: a problem lost the description.`);
+      await about.fill('LIMIT_TEST ' + words);
+      await make.click();
+      await box.getByRole('alert').filter({ hasText: 'you have used your 12 daily uses' }).waitFor();
+      await about.fill(words);
+      await box.getByRole('radio', { name: new RegExp('^' + look) }).check();
+      if (shots) await p.screenshot({ path: `${shots}/${where === 'Lesson' ? 'ai-1' : 'ai-3'}.png` });
+      await axe(p, `${where}: make a picture with AI`, A11Y_FOUND);
+      await p.evaluate(() => localStorage.setItem('mockBriefImageDelayMs', '900'));
+      await make.click();
+      await box.getByText('One moment…').waitFor();
+      // Looking at another place to add from loses neither the description nor the picture on its way.
+      await box.getByRole('tab', { name: 'Upload', exact: true }).click();
+      await box.getByRole('tab', { name: 'Make a picture with AI', exact: true }).click();
+      const picture = box.getByRole('img', { name: words, exact: true });
+      await picture.waitFor();
+      const first = await picture.getAttribute('src');
+      await axe(p, `${where}: a picture made with AI, to check`, A11Y_FOUND);
+      await box.getByRole('button', { name: 'Try again', exact: true }).click();
+      await p.waitForFunction((src) => { const im = document.querySelector('.mkp-made img'); return im && im.getAttribute('src') !== src; }, first);
+      const briefs = (await asked(p)).slice(before);
+      if (briefs.length !== 4 || briefs.some((x) => 'fileId' in x) || briefs.at(-1).style !== { Photo: 'photo', Bright: 'bright', Ink: 'ink' }[look] || briefs.at(-1).scene !== words) throw Error(`${where}: the request was wrong: ${JSON.stringify(briefs)}`);
+      if (shots) await p.screenshot({ path: `${shots}/${where === 'Lesson' ? 'ai-2' : 'ai-4'}.png` });
+      await box.getByRole('button', { name: 'Use this picture', exact: true }).click();
+      await box.waitFor({ state: 'detached' });
+      await p.locator('.pic-node img[alt="' + words + '"]').waitFor();
+    };
+    const saved = (p, words) => p.waitForFunction((w) => Object.entries(JSON.parse(localStorage.getItem('mockfs'))).some(([k, v]) => k.includes('/archive/') && v.kind === 'image' && v.name === w), words, { timeout: 20000 });
+
+    // In a class lesson: + Add, Picture.
+    await s.p.goto(`${BASE}/class/${s.demo.classId}/lesson/${s.demo.itemId}`);
+    await s.p.locator('.lesson-task-surface').first().waitFor();
+    if (await s.p.locator('.lesson-task-surface:not(.is-editing)').count()) await s.p.getByRole('button', { name: 'Edit task', exact: true }).click();
+    await s.p.locator('.lesson-tools-row .tb-add').first().click();
+    const gallery = s.p.getByRole('dialog', { name: 'Add to the task', exact: true });
+    await gallery.getByRole('searchbox', { name: 'Search what you can add', exact: true }).fill('AI picture');
+    await gallery.getByRole('option', { name: 'Add picture', exact: true }).first().click();
+    const lessonWords = 'A family having a picnic by a lake';
+    await makeOne(s.p, 'Lesson', lessonWords, 'Bright');
+    await saved(s.p, lessonWords);
+    await s.p.waitForFunction((w) => Object.entries(JSON.parse(localStorage.getItem('mockfs'))).some(([k, v]) => /^classes\/.*\/tasks\//.test(k) && JSON.stringify(v.content ?? '').includes(w)), lessonWords, { timeout: 30000 });
+    await s.p.reload();
+    await s.p.locator('.pic-node img[alt="' + lessonWords + '"]').waitFor();
+
+    // In a Collab document: the "/" menu, Picture. The same window, the same words.
+    const d = await newFile(s, 'Collab document');
+    await d.locator('.ProseMirror').first().click();
+    await d.keyboard.type('Look at this. ');
+    await slash(d, 'picture');
+    const docWords = 'Two friends waiting for a bus in the rain';
+    await makeOne(d, 'Collab', docWords, 'Ink');
+    await saved(d, docWords);
+    const at = new URL(d.url()).pathname, docId = at.split('/').pop();
+    await d.waitForTimeout(2500);
+    await d.reload();
+    await d.locator('.pic-node img[alt="' + docWords + '"]').waitFor();
+
+    // A learner who may edit the document can add a picture, but isn’t offered AI.
+    await d.evaluate(({ id, classId }) => {
+      const fs = JSON.parse(localStorage.getItem('mockfs'));
+      const learner = Object.entries(fs).find(([k, v]) => k.startsWith('users/') && v.role === 'learner' && v.displayName?.startsWith('Mia'));
+      const f = fs['sharedDocs/' + id], uid = learner[0].split('/')[1];
+      f.members = { ...f.members, [uid]: { role: 'edit', name: 'Mia', kind: 'learner', classId } };
+      f.memberIds = [...(f.memberIds ?? []), uid];
+      localStorage.setItem('mockfs', JSON.stringify(fs));
+      sessionStorage.setItem('mockuid', uid);
+    }, { id: docId, classId: s.demo.classId });
+    await d.goto(BASE + at);
+    await d.locator('.pic-node img[alt="' + docWords + '"]').waitFor();
+    await d.locator('.ProseMirror').first().click();
+    await slash(d, 'picture');
+    const learners = d.getByRole('dialog', { name: 'Add pictures', exact: true });
+    await learners.getByRole('tab', { name: 'Upload', exact: true }).waitFor();
+    if (await learners.getByRole('tab', { name: /AI/ }).count()) throw Error('A learner is offered pictures made with AI.');
+    return s;
+  },
+  'Pictures in My Files open over the page: next, larger, download, share, close, and on a phone': async b => {
+    const s = await session(b), p = s.p, shots = process.env.VIEW_SCREENSHOT_DIR;
+    // Four pictures of different shapes, drawn here, added as a teacher does; one more kept as a file, and one from a colleague.
+    const drawn = await p.evaluate(() => {
+      const draw = (w, h, sky, land, sun) => { const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'); g.fillStyle = sky; g.fillRect(0, 0, w, h); g.fillStyle = land; g.beginPath(); g.moveTo(0, h * .7); g.quadraticCurveTo(w * .3, h * .45, w * .6, h * .68); g.quadraticCurveTo(w * .8, h * .8, w, h * .6); g.lineTo(w, h); g.lineTo(0, h); g.fill(); g.fillStyle = sun; g.beginPath(); g.arc(w * .75, h * .25, Math.min(w, h) * .1, 0, 7); g.fill(); return c.toDataURL('image/png').split(',')[1]; };
+      return [['At the beach', 1600, 1000, '#a9d4ea', '#ead9a8', '#f3c34d'], ['Mountain walk', 1000, 1500, '#cfe0ea', '#6f9a78', '#f6d884'], ['Sunset in the park', 1500, 1000, '#f2b38a', '#6d5a6e', '#fbe3a4']].map(([name, ...x]) => ({ name, data: draw(...x) }));
+    });
+    await p.goto(`${BASE}/my-files?show=files`);
+    await p.locator('input[type="file"][accept="image/*"][multiple]').setInputFiles(drawn.map((d) => ({ name: d.name + '.png', mimeType: 'image/png', buffer: Buffer.from(d.data, 'base64') })));
+    await p.waitForFunction(() => Object.entries(JSON.parse(localStorage.getItem('mockfs'))).filter(([k, v]) => k.includes('/archive/') && v.kind === 'image').length >= 3);
+    await p.evaluate((data) => {
+      const fs = JSON.parse(localStorage.getItem('mockfs')), bytes = atob(data).length;
+      for (const [id, owner, title] of [['pic-own', 'teacher1', 'Poster for the wall'], ['pic-theirs', 'colleague1', 'Market in Izmir']]) {
+        fs['sharedDocs/' + id] = { kind: 'file', title, owner, ownerName: owner === 'teacher1' ? 'Arda' : 'Elif', members: owner === 'teacher1' ? {} : { teacher1: { role: 'view', name: 'Arda', kind: 'teacher' } }, memberIds: owner === 'teacher1' ? [] : ['teacher1'], docKey: id, createdAt: 1, updatedAt: 2, uploadStatus: 'ready', file: { name: title + '.png', type: 'image/png', bytes, parts: 1 } };
+        fs['sharedDocs/' + id + '/blob/p0'] = { part: 0, data };
+      }
+      localStorage.setItem('mockfs', JSON.stringify(fs));
+      localStorage.setItem('ll.maSort', '"name"');
+    }, drawn[0].data);
+    await p.goto(`${BASE}/my-files?show=files`);
+    const view = (name) => p.getByRole('dialog', { name: 'Picture: ' + name, exact: true });
+    const at = p.url();
+    for (const layout of ['Icons', 'List']) {
+      await p.getByRole('radiogroup', { name: 'View' }).getByRole('radio', { name: layout }).click();
+      const row = p.locator('[data-sel]').filter({ hasText: 'At the beach' }).first();
+      await row.click();
+      await view('At the beach').getByRole('img', { name: 'At the beach' }).waitFor();
+      if (p.url() !== at || s.ctx.pages().length !== 1) throw Error(`${layout}: the picture opened somewhere else.`);
+      // As large as fits, and all of it.
+      const size = await view('At the beach').getByRole('img').evaluate((im) => { const b = im.getBoundingClientRect(), r = im.closest('.picture-viewer-stage').getBoundingClientRect(); return { w: b.width, h: b.height, rw: r.width, rh: r.height, ratio: im.naturalWidth / im.naturalHeight }; });
+      if (size.w > size.rw + 1 || size.h > size.rh + 1 || (size.w < size.rw - 3 && size.h < size.rh - 3) || Math.abs(size.w / size.h - size.ratio) > .02) throw Error(`${layout}: the picture isn’t fitted: ${JSON.stringify(size)}`);
+      await p.keyboard.press('Escape');
+      await view('At the beach').waitFor({ state: 'detached' });
+      if (!await row.evaluate((el) => el.contains(document.activeElement) || el === document.activeElement)) throw Error(`${layout}: focus didn’t go back to the picture’s row.`);
+    }
+    // The pictures in the list, either side: the buttons and the arrow keys.
+    await p.locator('[data-sel]').filter({ hasText: 'At the beach' }).first().click();
+    await view('At the beach').getByText('1 of 4').waitFor();
+    await axe(p, 'A picture from My Files', A11Y_FOUND);
+    if (!await view('At the beach').getByRole('button', { name: 'Previous picture' }).isDisabled()) throw Error('There is a picture before the first.');
+    if (await view('At the beach').getByRole('button', { name: 'Share' }).count()) throw Error('A picture that can’t be shared offers Share.');
+    await view('At the beach').getByRole('button', { name: 'Next picture' }).click();
+    const tall = view('Mountain walk');
+    await tall.getByRole('img').waitFor();
+    const width = () => tall.getByRole('img').evaluate((im) => im.getBoundingClientRect().width);
+    const fitted = await width();
+    await p.keyboard.press('+');
+    if (await width() < fitted * 1.4) throw Error('+ didn’t make the picture larger.');
+    await p.keyboard.press('-');
+    if (Math.abs(await width() - fitted) > 2) throw Error('- didn’t make it fit again.');
+    await tall.getByRole('img').click();
+    if (await width() < fitted * 1.9) throw Error('A click didn’t make the picture larger.');
+    await tall.getByRole('img').click();
+    if (Math.abs(await width() - fitted) > 2) throw Error('A second click didn’t fit the picture again.');
+    const [file] = await Promise.all([p.waitForEvent('download'), tall.getByRole('button', { name: 'Download' }).click()]);
+    if (!/Mountain walk\.(png|jpg)/.test(file.suggestedFilename())) throw Error('The download has the wrong name: ' + file.suggestedFilename());
+    await p.keyboard.press('ArrowRight');
+    const own = view('Poster for the wall');
+    await own.getByRole('img').waitFor();
+    // A file of your own has the Share window every file has; Escape there closes only that.
+    await own.getByRole('button', { name: 'Share' }).click();
+    await p.getByRole('dialog', { name: 'Share “Poster for the wall”' }).waitFor();
+    await p.keyboard.press('Escape');
+    await p.getByRole('dialog', { name: 'Share “Poster for the wall”' }).waitFor({ state: 'detached' });
+    await own.waitFor();
+    await p.keyboard.press('ArrowLeft'); await tall.waitFor(); await p.keyboard.press('ArrowLeft');
+    if (shots) { await view('At the beach').getByRole('img').waitFor(); await p.waitForTimeout(300); await p.screenshot({ path: shots + '/view-1.png' }); }
+    // A click beside the picture closes it.
+    await p.keyboard.press('ArrowRight'); await tall.getByRole('img').waitFor();
+    await p.mouse.click(200, 450);
+    await tall.waitFor({ state: 'detached' });
+
+    // My Files’ start page, Shared with me, and Search.
+    await p.goto(`${BASE}/my-files`);
+    await p.getByRole('button', { name: 'Sunset in the park', exact: true }).first().click();
+    await view('Sunset in the park').getByRole('img').waitFor();
+    await p.keyboard.press('Escape');
+    await p.goto(`${BASE}/my-files?show=shared`);
+    await p.getByRole('link', { name: /Market in Izmir/ }).click();
+    await view('Market in Izmir').getByRole('img').waitFor();
+    if (await view('Market in Izmir').getByRole('button', { name: 'Share' }).count()) throw Error('A colleague’s picture offers Share.');
+    await p.keyboard.press('Escape');
+    if (!await p.getByRole('link', { name: /Market in Izmir/ }).evaluate((el) => el === document.activeElement)) throw Error('Focus didn’t go back to the shared picture.');
+    await p.keyboard.press('ControlOrMeta+k');
+    await p.getByRole('combobox', { name: 'Search ELT Suite' }).fill('Mountain walk');
+    await p.getByRole('option', { name: /Mountain walk/ }).first().click();
+    await tall.getByRole('img').waitFor();
+    if (!p.url().includes('show=shared')) throw Error('A picture found by Search left the page.');
+    await tall.getByRole('button', { name: 'Close' }).click();
+    // Its own address (a link in a message) shows it too.
+    await p.goto(`${BASE}/doc/pic-own`);
+    await p.getByRole('button', { name: 'See Poster for the wall.png larger' }).click();
+    await own.getByRole('img').waitFor();
+
+    // On a phone, in dark mode: the same, with a swipe.
+    const phone = await b.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, colorScheme: 'dark', reducedMotion: 'reduce' });
+    const kept = await p.evaluate(() => [{ ...localStorage }, { ...sessionStorage }]);
+    await phone.addInitScript(([l, x]) => { for (const k in l) localStorage.setItem(k, l[k]); for (const k in x) sessionStorage.setItem(k, x[k]); localStorage.setItem('ll.theme', 'dark'); }, kept);
+    const f = await phone.newPage();
+    f.on('pageerror', (e) => s.errors.push('Phone crash: ' + e.message));
+    await f.goto(`${BASE}/my-files?show=files`);
+    await f.evaluate(() => { document.documentElement.dataset.theme = 'dark'; });
+    await f.locator('[data-sel]').filter({ hasText: 'At the beach' }).first().tap();
+    const small = f.getByRole('dialog', { name: 'Picture: At the beach', exact: true });
+    await small.getByRole('img').waitFor();
+    const wide = await f.evaluate(() => [document.documentElement.scrollWidth, document.querySelector('.picture-viewer').scrollWidth]);
+    if (wide.some((w) => w > 391)) throw Error('The picture is wider than the phone: ' + wide);
+    if (await f.evaluate(() => getComputedStyle(document.querySelector('.picture-viewer-backdrop')).animationName) !== 'none') throw Error('The picture still fades in with reduced motion.');
+    await axe(f, 'A picture from My Files on a phone', A11Y_FOUND);
+    if (shots) await f.screenshot({ path: shots + '/view-2.png' });
+    const swipe = (from, to) => f.evaluate(([a, z]) => {
+      const el = document.querySelector('.picture-viewer-stage'), touch = (x) => new Touch({ identifier: 1, target: el, clientX: x, clientY: 400 });
+      el.dispatchEvent(new TouchEvent('touchstart', { bubbles: true, touches: [touch(a)], changedTouches: [touch(a)] }));
+      el.dispatchEvent(new TouchEvent('touchend', { bubbles: true, touches: [], changedTouches: [touch(z)] }));
+    }, [from, to]);
+    await swipe(320, 80);
+    await f.getByRole('dialog', { name: 'Picture: Mountain walk', exact: true }).getByRole('img').waitFor();
+    await swipe(80, 320);
+    await small.getByRole('img').waitFor();
+    await small.getByRole('button', { name: 'Close' }).tap();
+    await small.waitFor({ state: 'detached' });
+    await phone.close();
+    return s;
+  },
+  'Charts and maps in a lesson: edit, save, reopen, print and as a learner': async b => {
+    const s = await session(b, { owner: true }), design = s.p;
+    await seedFigureTask(s);
+    await design.goto(`${BASE}/class/${s.demo.classId}/lesson/${s.demo.itemId}`);
+    const chart = await openFigure(s, 'chart');
     await chart.getByRole('textbox', { name: 'Category 1' }).fill('Hong Kong');
     await chooseSelect(design, chart.getByRole('button', { name: 'Type', exact: true }), 'pie');
     await chart.getByLabel('Hong Kong slice colour').fill('#506a8f');
@@ -2875,31 +3138,26 @@ const J = {
     await decimal.press('Tab');
     const type = chart.getByRole('button', { name: 'Type', exact: true });
     await type.click();
-    await axe(design, 'Designer chart dropdown open', A11Y_FOUND);
+    await axe(design, 'Chart dropdown open', A11Y_FOUND);
     if (process.env.DROPDOWN_SCREENSHOT_DIR) {
       mkdirSync(process.env.DROPDOWN_SCREENSHOT_DIR, { recursive: true });
-      await design.screenshot({ path: `${process.env.DROPDOWN_SCREENSHOT_DIR}/designer-desktop-light.png` });
+      await design.screenshot({ path: `${process.env.DROPDOWN_SCREENSHOT_DIR}/chart-desktop-light.png` });
       await type.press('Escape');
       await design.setViewportSize({ width: 390, height: 844 });
       await design.evaluate(() => { document.documentElement.dataset.theme = 'dark'; });
       await type.click();
-      await design.screenshot({ path: `${process.env.DROPDOWN_SCREENSHOT_DIR}/designer-phone-dark.png` });
+      await design.screenshot({ path: `${process.env.DROPDOWN_SCREENSHOT_DIR}/chart-phone-dark.png` });
       await type.press('Escape');
       await design.setViewportSize({ width: 1300, height: 900 });
       await design.evaluate(() => { document.documentElement.dataset.theme = 'light'; });
     }
     else await type.press('Escape');
-    await axe(design, 'Designer chart editor', A11Y_FOUND);
+    await axe(design, 'Chart editor', A11Y_FOUND);
     await chart.getByRole('button', { name: 'Done' }).click();
-    await design.locator('.dz-lname').filter({hasText: 'Map'}).click();
-    await design.getByRole('button', { name: 'Edit map and symbols' }).click();
-    const map = design.getByRole('dialog', { name: 'Edit map' });
+    const map = await openFigure(s, 'map');
     // The map editor's tools are a rail down the left; each opens its section beside it (board 08, row 36).
     await map.getByRole('tab', { name: 'Layout', exact: true }).click();
-    await map.locator('input[type=file]').setInputFiles({ name: 'reference.png', mimeType: 'image/png', buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFgAI/ScLbtAAAAABJRU5ErkJggg==', 'base64') });
-    await map.getByRole('button', { name: 'Remove image' }).waitFor();
-    await chooseSelect(design, map.getByRole('button', { name: 'Fit', exact: true }), 'cover');
-    await axe(design, 'Designer map editor', A11Y_FOUND);
+    await axe(design, 'Map editor', A11Y_FOUND);
     await map.getByRole('tab', { name: 'Symbols', exact: true }).click();
     await map.getByRole('searchbox', { name: 'Search map symbols' }).fill('café');
     await map.getByRole('button', { name: 'Café, drag onto map or click to select' }).click();
@@ -2910,143 +3168,39 @@ const J = {
     if (await symbolPicker.getByRole('button', { name: 'Plain' }).getAttribute('aria-pressed') !== 'true') throw Error('New map symbol should use plain artwork');
     await symbolPicker.getByLabel('Selected symbol colour').fill('#286c7d');
     await map.getByRole('button', { name: 'Save map' }).click();
-    await design.locator('.dz-saved:not(.bad)').waitFor();
-    const id = new URL(design.url()).pathname.split('/').at(-1);
-    const saved = await design.evaluate(fileId => Object.entries(JSON.parse(localStorage.getItem('mockfs'))).filter(([path]) => path.startsWith(`sharedDocs/${fileId}/dels/`)).map(([, value]) => value), id);
-    if (!saved.some(v => v.figure?.kind === 'chart' && v.figure.categories[0] === 'Hong Kong')) throw Error('Edited chart data did not save');
-    if (!saved.some(v => v.figure?.kind === 'chart' && v.figure.series[0]?.values[0] === 0.81)) throw Error('Typed chart decimal did not save');
-    if (!saved.some(v => v.figure?.kind === 'chart' && v.figure.palette?.[0] === '#506a8f')) throw Error('Edited pie slice colour did not save');
-    if (!saved.some(v => v.figure?.kind === 'map' && v.figure.backgroundImage)) throw Error('Imported map visual did not save');
-    if (!saved.some(v => v.figure?.kind === 'map' && v.figure.backgroundFit === 'cover')) throw Error('Map image fit choice did not save');
-    if (!saved.some(v => v.figure?.kind === 'map' && v.figure.items.some(item => item.icon === 'café' && item.iconStyle === 'plain' && item.iconColor === '#286c7d'))) throw Error('Map symbol drawer did not save the chosen plain colour');
+    await design.waitForFunction(({ classId, itemId }) => {
+      const figures = (JSON.parse(localStorage.getItem('mockfs'))[`classes/${classId}/items/${itemId}/tasks/figures`].content.content).map((n) => n.attrs?.figure).filter(Boolean);
+      return figures.some((f) => f.kind === 'map' && f.items.some((item) => item.icon === 'café'));
+    }, s.demo);
+    const saved = await savedFigures(s);
+    if (!saved.some(f => f.kind === 'chart' && f.categories[0] === 'Hong Kong')) throw Error('Edited chart data did not save');
+    if (!saved.some(f => f.kind === 'chart' && f.series[0]?.values[0] === 0.81)) throw Error('Typed chart decimal did not save');
+    if (!saved.some(f => f.kind === 'chart' && f.palette?.[0] === '#506a8f')) throw Error('Edited pie slice colour did not save');
+    if (!saved.some(f => f.kind === 'map' && f.items.some(item => item.icon === 'café' && item.iconStyle === 'plain' && item.iconColor === '#286c7d'))) throw Error('Map symbol drawer did not save the chosen plain colour');
     await design.reload();
-    await design.getByRole('button', { name: 'Download' }).click();
-    const [pdf] = await Promise.all([design.waitForEvent('download'), design.getByRole('menuitem', { name: /PDF/ }).click()]);
-    if (!pdf.suggestedFilename().endsWith('.pdf')) throw Error('Design did not export as PDF');
-    const title = await design.evaluate(fileId => JSON.parse(localStorage.getItem('mockfs'))[`sharedDocs/${fileId}`].title, id);
-    await design.getByRole('button', { name: 'Page 2' }).click();
-    const chartPair = await design.evaluate(fileId => Object.entries(JSON.parse(localStorage.getItem('mockfs'))).filter(([path, value]) => path.startsWith(`sharedDocs/${fileId}/dels/`) && value.figure?.kind === 'chart').map(([, value]) => value.page), id);
-    if (!chartPair.some(page => chartPair.filter(other => other === page).length >= 2)) throw Error('Related charts were not placed together on one page');
-    await design.getByRole('button', { name: 'Page 3' }).click();
-    const mapPair = await design.evaluate(fileId => Object.entries(JSON.parse(localStorage.getItem('mockfs'))).filter(([path, value]) => path.startsWith(`sharedDocs/${fileId}/dels/`) && value.figure?.kind === 'map').map(([, value]) => value.page), id);
-    if (!mapPair.some(page => mapPair.filter(other => other === page).length >= 2)) throw Error('Related maps were not placed together on one page');
-    await s.p.goto(`${BASE}/class/${s.demo.classId}/lesson/${s.demo.itemId}`);
-    await s.p.locator('.task-insert').last().waitFor();
-    await blankTask(s.p);
-    await s.p.locator('.lesson-tools-row .tb-add').first().click();
-    const gallery = s.p.getByRole('dialog', { name: 'Add to the task' });
-    await gallery.getByRole('searchbox', { name: 'Search what you can add' }).fill('picture');
-    await gallery.getByRole('option', { name: 'Add picture', exact: true }).first().click();
-    const pictures = s.p.getByRole('dialog', { name: 'Add pictures' });
-    await pictures.getByRole('tab', { name: 'Design' }).click();
-    await pictures.getByRole('radio', { name: 'Large' }).click();
-    await pictures.getByLabel('Search Design').fill(title);
-    await pictures.locator('.inline-image-list button').filter({ hasText: title }).first().click();
-    await pictures.getByRole('button', { name: /Insert page 1/i }).waitFor();
-    const pagePicker = pictures.getByRole('group', { name: 'Insert Design page as' });
-    const fitArtwork = pagePicker.getByRole('button', { name: 'Fit artwork' });
-    const wholePage = pagePicker.getByRole('button', { name: 'Whole page' });
-    if (await fitArtwork.getAttribute('aria-pressed') !== 'true') throw Error('Designer page picker did not default to fitting the artwork');
-    await fitArtwork.focus();
-    await fitArtwork.press('Tab');
-    if (!await wholePage.evaluate(el => el === document.activeElement)) throw Error('The whole-page choice is not reachable by keyboard');
-    await wholePage.click();
-    if (await wholePage.getAttribute('aria-pressed') !== 'true') throw Error('The whole-page choice was not selected');
-    await fitArtwork.click();
-    await s.p.evaluate(() => { document.documentElement.dataset.theme = 'dark'; });
-    const cardColours = await pictures.locator('.inline-image-page').first().evaluate(el => {
-      const style = getComputedStyle(el);
-      return { background: style.backgroundColor, text: style.color };
-    });
-    if (cardColours.background === 'rgb(255, 255, 255)' || cardColours.text === cardColours.background) throw Error(`Designer page picker has unreadable dark-mode colours: ${JSON.stringify(cardColours)}`);
-    await pictures.locator('.inline-image-page img').first().waitFor({ timeout: 10000 });
-    if (process.env.DESIGNER_PICKER_SCREENSHOT_DIR) {
-      mkdirSync(process.env.DESIGNER_PICKER_SCREENSHOT_DIR, { recursive: true });
-      await s.p.screenshot({ path: `${process.env.DESIGNER_PICKER_SCREENSHOT_DIR}/designer-page-picker-desktop-dark.png` });
-    }
-    await axe(s.p, 'Designer page picker in dark mode', A11Y_FOUND);
-    await pictures.getByRole('button', { name: /Insert page 1/i }).click();
-    await pictures.waitFor({ state: 'detached' });
-    await s.p.evaluate(() => { document.documentElement.dataset.theme = 'light'; });
-    await s.p.locator('.pic-node').first().waitFor();
-    const fitted = await s.p.locator('.pic-node img').first().evaluate(img => ({ width: img.naturalWidth, height: img.naturalHeight }));
-    if (fitted.width <= fitted.height * 1.2) throw Error('Figure-only Designer page kept excessive square-page margins');
-    if (!await s.p.locator('.pic-node .pic-l').first().count()) throw Error('Designer visual did not use the selected Large size');
-    await s.p.locator('.pic-node .pic').first().click();
-    const sizeSettings = s.p.locator('.el-panel');
-    const widthField = sizeSettings.getByRole('group', { name: 'Size on screen' }).getByRole('spinbutton', { name: 'Width' });
-    await widthField.fill('180');
-    await widthField.press('Enter');
-    await s.p.waitForFunction(() => document.querySelector('.pic-node .pic')?.style.width === '180px');
-    await s.p.locator('.save-state.saved').waitFor();
-    await s.p.reload();
-    await s.p.locator('.task-pick').last().click();
-    await s.p.locator('.pic-node').first().waitFor();
-    if (await s.p.locator('.pic-node .pic').first().evaluate(el => el.style.width) !== '180px') throw Error('Changed visual size did not survive teacher reload');
-    const handoffTaskId = await s.p.locator('[data-coach-task-id]').getAttribute('data-coach-task-id');
-    if (!handoffTaskId) throw Error('Could not identify the task for Designer handoff');
-    await s.p.goto(`${BASE}/dev.html?as=Mia`);
-    await s.p.waitForFunction(async () => {
-      if (!window.__mockReady) return false;
-      await window.__mockReady;
-      const uid = sessionStorage.getItem('mockuid');
-      return !!uid && uid !== 'teacher1';
-    });
-    await s.p.goto(`${BASE}/learn/${s.demo.itemId}`);
-    await s.p.locator('.task-row').last().waitFor();
-    await s.p.locator('.task-row').last().locator('button').first().click();
-    await s.p.locator('.pic-rendered img').first().waitFor();
-    if (await s.p.locator('.pic-rendered .pic').first().evaluate(el => el.style.width) !== '180px') throw Error('Learner does not see the teacher-selected visual size');
-    const returnTo = `/class/${s.demo.classId}/lesson/${s.demo.itemId}?task=${handoffTaskId}`;
-    await design.goto(`${BASE}/doc/${id}?returnTo=${encodeURIComponent(returnTo)}`);
-    await design.getByRole('button', { name: 'Use in Classes' }).click();
-    await design.getByRole('dialog', { name: 'Add pictures' }).waitFor();
-    if (new URL(design.url()).pathname !== `/class/${s.demo.classId}/lesson/${s.demo.itemId}`) throw Error('Designer did not return to the originating lesson');
-    const returned = design.getByRole('dialog', { name: 'Add pictures' });
-    await returned.getByRole('tab', { name: 'Design' }).waitFor();
-    await returned.getByRole('radio', { name: 'Medium' }).click();
-    await returned.getByRole('button', { name: /Insert page 1/i }).click();
-    await returned.waitFor({ state: 'detached' });
-    // The Designer source is in the picture’s Settings, under More.
-    const pictureMore = async () => { await design.locator('.pic-node .pic').last().click(); await design.locator('.el-panel').getByRole('button', { name: 'More' }).click(); };
-    await pictureMore();
-    const editSource = design.getByRole('link', { name: 'Edit source in Design' });
-    await editSource.waitFor();
-    const sourceUrl = new URL(await editSource.getAttribute('href'), BASE);
-    if (sourceUrl.pathname !== `/doc/${id}` || !sourceUrl.searchParams.get('returnTo')?.includes(handoffTaskId)) throw Error('Inserted picture lost its editable Designer source or return task');
-    await design.locator('.save-state.saved').waitFor();
-    const content = await design.evaluate(({ classId, itemId, taskId }) => JSON.stringify(JSON.parse(localStorage.getItem('mockfs'))[`classes/${classId}/items/${itemId}/tasks/${taskId}`]?.content || {}), { classId: s.demo.classId, itemId: s.demo.itemId, taskId: handoffTaskId });
-    if (!content.includes(`"designerId":"${id}"`)) throw Error('Designer source was not saved with the Class picture');
-    await design.reload();
-    await design.locator('.task-pick').last().click();
-    await pictureMore();
-    await design.getByRole('link', { name: 'Edit source in Design' }).last().waitFor();
-    const printedHandoff = await design.evaluate(async value => {
+    const again = await openFigure(s, 'chart');
+    if (await again.getByRole('textbox', { name: 'Category 1' }).inputValue() !== 'Hong Kong') throw Error('The chart reopened without its changes');
+    await again.getByRole('button', { name: 'Done' }).click();
+    // On paper, both figures are drawn.
+    const printed = await design.evaluate(async (figures) => {
       const { flattenTask } = await import('/src/lib/worksheet.ts');
-      const { inlineWorksheetHtml } = await import('/src/lib/worksheetHtml.ts');
-      const html = inlineWorksheetHtml(flattenTask({ title: 'Designer handoff', instruction: '', content: JSON.parse(value) }));
-      return new DOMParser().parseFromString(html, 'text/html').querySelectorAll('.ws-picture.pic-m').length;
-    }, content);
-    if (!printedHandoff) throw Error('Printed worksheet lost the inserted Designer picture or its chosen Medium size');
-    await design.goto(`${BASE}/dev.html?as=Mia`);
-    await design.waitForFunction(async () => { if (!window.__mockReady) return false; await window.__mockReady; return sessionStorage.getItem('mockuid') !== 'teacher1'; });
+      return flattenTask({ title: 'Figures', instruction: '', content: { type: 'doc', content: figures.map((figure) => ({ type: figure.kind, attrs: { figure, caption: '' } })) } }).blocks.filter((x) => x.kind === 'figure').length;
+    }, saved);
+    if (printed !== 2) throw Error('The worksheet lost a figure');
+    await design.evaluate(() => { const fs = JSON.parse(localStorage.getItem('mockfs')); sessionStorage.setItem('mockuid', Object.keys(fs).find((k) => k.startsWith('users/') && fs[k].role === 'learner').split('/')[1]); });
     await design.goto(`${BASE}/learn/${s.demo.itemId}`);
-    await design.locator('.task-row').last().waitFor();
-    await design.locator('.task-row').last().locator('button').first().click();
-    await design.locator('.pic-rendered .pic-m img').last().waitFor();
+    await design.locator('.task-row').first().locator('button').first().click();
+    await design.locator('.fig-block-chart canvas').first().waitFor();
+    await design.locator('.fig-block-map canvas').first().waitFor();
     return s;
   },
 
-  'Designer map editing: blank map, places, route and saved adjustments': async b => {
-    const s = await session(b, { owner: true });
-    await s.p.goto(BASE + '/design');
-    await s.p.getByRole('button', { name: /New design/ }).click(); const design = await toItsOwnTab(s, /\/doc\//);
+  'Map editing in a lesson: blank map, places, route and saved adjustments': async b => {
+    const s = await session(b, { owner: true }), design = s.p;
     await design.setViewportSize(process.env.MAP_PHONE_SCREENSHOT ? { width: 390, height: 844 } : { width: 1280, height: 800 });
-    await seedLegacyFigures(design, true);
-    await design.locator('.dz-lname').filter({hasText: 'Map'}).click();
-    if (process.env.MAP_PHONE_SCREENSHOT) await design.getByRole('button', { name: 'Settings', exact: true }).click();
-    await design.getByRole('button', { name: 'Edit map and symbols' }).click();
-    const map = design.getByRole('dialog', { name: 'Edit map' });
+    await seedFigureTask(s, true);
+    await design.goto(`${BASE}/class/${s.demo.classId}/lesson/${s.demo.itemId}`);
+    const map = await openFigure(s, 'map');
     if (await map.getByRole('tab', { name: 'Select', exact: true }).count() !== 1 || await map.getByRole('button', { name: 'Save map' }).count() !== 1) throw Error('Map tools and Save are not immediately available');
     await map.getByRole('status').filter({ hasText: 'No changes to save' }).waitFor();
     // The tools are a rail down the left; each opens its section beside it (board 08, row 36).
@@ -3075,7 +3229,7 @@ const J = {
     if (process.env.MAP_PHONE_SCREENSHOT) await map.screenshot({ path: process.env.MAP_PHONE_SCREENSHOT.replace(/\.png$/, '-fit.png') });
     await map.getByRole('tab', { name: 'Layout', exact: true }).click();
     const starterNames = await map.locator('.dz-map-start-list button b').allTextContents();
-    const presets = await design.evaluate(async () => (await import('/src/design/figureTemplates.ts')).MAP_PRESETS.map(p => p.name));
+    const presets = await design.evaluate(async () => (await import('/src/figures/figureTemplates.ts')).MAP_PRESETS.map(p => p.name));
     if (presets.length !== 13) throw Error('Expected thirteen ready-made maps');
     for (const name of ['Blank map', ...presets]) {
       if (!starterNames.includes(name)) throw Error(`Ready-made map layout is missing: ${name}`);
@@ -3170,7 +3324,7 @@ const J = {
     if (process.env.MAP_DARK_SCREENSHOT) {
       await design.evaluate(() => { document.documentElement.dataset.theme = 'dark'; });
       await map.screenshot({ path: process.env.MAP_DARK_SCREENSHOT });
-      await axe(design, 'Designer map editing in dark mode', A11Y_FOUND);
+      await axe(design, 'Map editing in dark mode', A11Y_FOUND);
     }
     await map.getByRole('button', { name: 'Hide Café' }).click();
     if (!await map.locator('.dz-layer-main').filter({ hasText: 'Café' }).isDisabled()) throw Error('A hidden symbol can still be selected');
@@ -3181,181 +3335,121 @@ const J = {
     if (process.env.MAP_PHONE_SCREENSHOT) await map.screenshot({ path: process.env.MAP_PHONE_SCREENSHOT });
     await map.getByRole('button', { name: 'Phone', exact: true }).click();
     if (!await map.locator('.dz-map-preview-phone').count()) throw Error('Phone preview was not shown');
-    await axe(design, 'Designer map editing', A11Y_FOUND);
+    await axe(design, 'Map editing', A11Y_FOUND);
     await map.getByRole('button', { name: 'Save map' }).click();
-    const id = new URL(design.url()).pathname.split('/').at(-1);
-    await design.waitForFunction(fileId => Object.entries(JSON.parse(localStorage.getItem('mockfs'))).some(([path, value]) => {
-      if (!path.startsWith(`sharedDocs/${fileId}/dels/`) || value.figure?.kind !== 'map') return false;
+    await design.waitForFunction(({ classId, itemId }) => (JSON.parse(localStorage.getItem('mockfs'))[`classes/${classId}/items/${itemId}/tasks/figures`].content.content).some(({ attrs: value }) => {
+      if (value?.figure?.kind !== 'map') return false;
       const library = value.figure.items.find(item => item.label === 'Library');
       const road = value.figure.items.find(item => item.kind === 'road');
       const footpath = value.figure.items.find(item => item.kind === 'footpath');
       return library?.w >= .24 && library.rotation === 20 && library.x > .34 && library.groupId && road?.points?.length === 3 && road.points[0].x > .2 && road.rotation === 40 && road.groupId === library.groupId && footpath?.points?.length === 2 && Math.abs(footpath.points[0].y - footpath.points[1].y) < .002 && value.figure.items.some(item => item.kind === 'marker' && item.label === 'A') && value.figure.items.some(item => item.kind === 'label' && item.label === 'North gate' && item.rotation === 15) && value.figure.items.some(item => item.kind === 'icon' && item.icon === 'café' && item.rotation === 30 && item.iconStyle === 'plain' && item.iconColor === '#187a68') && value.figure.items.some(item => item.kind === 'icon' && item.icon === 'hospital' && item.iconStyle === 'shaded' && item.iconColor === '#9b6a40') && value.figure.items.every(item => !Object.hasOwn(item, 'keyText'));
-    }), id);
-    const savedMap = await design.evaluate(fileId => Object.entries(JSON.parse(localStorage.getItem('mockfs'))).filter(([path, value]) => path.startsWith(`sharedDocs/${fileId}/dels/`) && value.figure?.kind === 'map').map(([, value]) => value)[0], id);
+    }), s.demo);
     await design.reload();
-    await design.getByRole('button', { name: 'Download' }).waitFor();
-    const pageCanvas = design.getByRole('img', { name: 'Page 1' });
-    const pageSize = await design.evaluate(({ fileId, pageId }) => { const page = JSON.parse(localStorage.getItem('mockfs'))[`sharedDocs/${fileId}/dpages/${pageId}`]; return { width: page.w, height: page.h }; }, { fileId: id, pageId: savedMap.page });
-    const pageBox = await pageCanvas.boundingBox();
-    if (!pageBox) throw Error('Saved map page is not visible');
-    await design.mouse.click(pageBox.x + (savedMap.x + savedMap.w / 2) / pageSize.width * pageBox.width, pageBox.y + (savedMap.y + savedMap.h / 2) / pageSize.height * pageBox.height);
-    if (process.env.MAP_PHONE_SCREENSHOT) await design.getByRole('button', { name: 'Settings', exact: true }).click();
-    await design.getByRole('button', { name: 'Edit map and symbols' }).click();
-    const reopened = design.getByRole('dialog', { name: 'Edit map' });
+    const reopened = await openFigure(s, 'map');
     await reopened.locator('.dz-layer-main').filter({ hasText: 'Library' }).waitFor();
     await reopened.getByRole('button', { name: 'Cancel' }).click();
-    await design.getByRole('button', { name: 'Download' }).click();
-    const [pdf] = await Promise.all([design.waitForEvent('download'), design.getByRole('menuitem', { name: /PDF/ }).click()]);
-    if (!pdf.suggestedFilename().endsWith('.pdf') || readFileSync(await pdf.path()).length < 10000) throw Error('Saved map did not export as a usable PDF');
-    if (process.env.MAP_PDF) await pdf.saveAs(process.env.MAP_PDF);
     return s;
   },
-  'Designer keeps a failed element edit through reload and retry': async b => {
+  'Pictures from Wikimedia Commons keep their credit, in a document and a lesson, for learners too': async (b) => {
     const s = await session(b, { owner: true });
-    await s.p.goto(BASE + '/design');
-    await s.p.getByRole('button', { name: /New design/ }).click(); const design = await toItsOwnTab(s, /\/doc\//);
-    await design.getByRole('button', { name: 'Text', exact: true }).waitFor();
-    const id = new URL(design.url()).pathname.split('/').at(-1);
-    await design.evaluate(fileId => sessionStorage.setItem('mockfs-faults', JSON.stringify([{ op: 'set', path: `sharedDocs/${fileId}/dels/`, count: 3, code: 'unavailable' }])), id);
-    await design.getByRole('button', { name: 'Text', exact: true }).click();
-    await design.getByRole('button', { name: 'Add a title', exact: true }).click();
-    await see(design, '.dz-saved.bad', 'failed Designer save');
-    const recovery = await design.evaluate(fileId => localStorage.getItem(`elt.designElementsDraft:${fileId}`), id);
-    if (!recovery) throw Error('Designer edit was not kept locally');
-    await design.reload();
-    await see(design, '.dz-saved.bad', 'recovered Designer edit');
-    await design.evaluate(() => sessionStorage.removeItem('mockfs-faults'));
-    await design.getByRole('button', { name: 'Retry save' }).click();
-    await see(design, '.dz-saved:not(.bad)', 'Designer save after retry');
-    await design.waitForFunction(fileId => Object.keys(JSON.parse(localStorage.getItem('mockfs'))).some(path => path.startsWith(`sharedDocs/${fileId}/dels/`)), id);
-    s.errors.length = 0; // The injected write failure is expected.
-    return s;
-  },
-  'Designer: create, edit and reopen images with optional fields blank': async (b) => {
-    const s=await session(b,{owner:true});await s.p.goto(`${BASE}/design`);
-    await s.p.getByRole('heading',{name:'Design',exact:true}).waitFor();
-    await s.p.getByRole('button',{name:'Characters',exact:true}).click();
-    const library=s.p.getByRole('dialog',{name:'Character library'});
-    await library.getByRole('button',{name:'Add character',exact:true}).click();
-    await library.getByText('Give your character a name.').waitFor();
-    await library.getByLabel('Character name').fill('Pip');
-    await library.getByLabel('Reference image').setInputFiles({name:'pip.png',mimeType:'image/png',buffer:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFgAI/ScLbtAAAAABJRU5ErkJggg==','base64')});
-    await library.getByRole('button',{name:'Add character',exact:true}).click();
-    await library.getByText('Pip saved to your character library.').waitFor();
-    await library.getByRole('button',{name:'Close character library'}).click();
-    await s.p.reload();
-    await s.p.getByRole('button',{name:/New design/}).click(); const image = await toItsOwnTab(s, /\/doc\//);
-    await image.getByRole('button',{name:'AI images',exact:true}).click();
-    const checkDesignerViewport=async()=>{
-      const size=await image.evaluate(()=>({page:document.documentElement.scrollHeight,viewport:innerHeight,canvas:!!document.querySelector('.dz-scroll')}));
-      if(!size.canvas||size.page>size.viewport+1)throw Error(`Designer page scrolls outside the canvas (${size.page}px in ${size.viewport}px).`);
+    const png = readFileSync('public/icons/icon-192.png');
+    const free = async (p) => {
+      await p.route('https://commons.wikimedia.org/w/api.php**', (route) => route.fulfill({ json: { query: { pages: { 1: { pageid: 1, title: 'File:Market.png', imageinfo: [{ url: 'https://upload.wikimedia.org/test/500px-test-market.png', thumburl: 'https://upload.wikimedia.org/test/500px-test-market.png', width: 4000, height: 3000, mime: 'image/png', extmetadata: { Artist: { value: 'Test artist' }, LicenseShortName: { value: 'CC BY 4.0' }, LicenseUrl: { value: 'https://creativecommons.org/licenses/by/4.0/' } } }] } } } } }));
+      await p.route('https://upload.wikimedia.org/test/500px-test-market.png', (route) => route.fulfill({ body: png, contentType: 'image/png' }));
     };
-    await checkDesignerViewport();
-    const desktopSize=image.viewportSize();
-    await image.setViewportSize({width:390,height:844});
-    await checkDesignerViewport();
-    await image.setViewportSize(desktopSize);
-    await image.getByRole('button',{name:'Generate preview'}).waitFor();
-    await image.getByRole('button',{name:'What would you like to do?'}).click();
-    await image.getByRole('option',{name:'Change an image'}).click();
-    await image.getByText('Select one image on the canvas.',{exact:true}).waitFor();
-    await image.getByRole('button',{name:'Generate preview'}).click();
-    if(await image.evaluate(()=>localStorage.getItem('lastDesignerRequest')))throw Error('Image change started without a selected source');
-    await image.getByRole('button',{name:'What would you like to do?'}).click();
-    await image.getByRole('option',{name:'Make an image'}).click();
-    await image.getByLabel('Describe your image').fill('Pip running in an original blue classroom scene');
-    await image.getByText('Using references: Pip',{exact:true}).waitFor();
-    await image.evaluate(()=>localStorage.setItem('mockDesignerDelayMs','2000'));
-    await image.getByRole('button',{name:'Generate preview'}).click();
-    await image.getByRole('button',{name:'Elements',exact:true}).click();
-    await reviewAi(image,'Design image');
-    if(await image.getByLabel('Describe your image').inputValue()!=='Pip running in an original blue classroom scene')throw Error('Switching tools lost the image brief');
-    await image.evaluate(()=>localStorage.removeItem('mockDesignerDelayMs'));
-    await image.getByAltText('Generated preview').waitFor();
-    await image.getByRole('button',{name:'Apply to canvas'}).click();
-    await image.getByAltText('Generated preview').waitFor({state:'detached'});
-    const characterRequest=await image.evaluate(()=>JSON.parse(localStorage.getItem('lastDesignerRequest')));
-    if(characterRequest.characters?.length!==1)throw Error('Named character reference not sent');
-    await image.getByRole('button',{name:'Add or edit characters'}).click();
-    const inside=image.getByRole('dialog',{name:'Character library'});
-    await inside.getByRole('button',{name:'Pip Edit character'}).click();
-    await inside.getByLabel('Character name').fill('Pip the fox');
-    await inside.getByRole('button',{name:'Save character',exact:true}).click();
-    await inside.getByText('Pip the fox saved to your character library.').waitFor();
-    await inside.getByRole('button',{name:'Close character library'}).click();
-    await s.p.reload();await s.p.getByRole('button',{name:'Characters',exact:true}).click();
-    await s.p.getByRole('dialog',{name:'Character library'}).getByRole('button',{name:'Pip the fox Edit character'}).waitFor();
-    await s.p.getByRole('button',{name:'Close character library'}).click();
-    const fileId=new URL(image.url()).pathname.split('/').pop();
-    await image.waitForFunction(id=>Object.entries(JSON.parse(localStorage.getItem('mockfs'))).some(([k,v])=>k.startsWith('sharedDocs/'+id+'/dels/')&&v.t==='image'&&v.img),fileId);
-    await image.getByRole('button',{name:'What would you like to do?'}).click();
-    await image.getByRole('option',{name:'Magic eraser · remove an object'}).click();
-    await image.getByLabel('What should be removed?').fill('Remove the bag');
-    await image.getByRole('button',{name:'Generate preview'}).click();
-    await image.getByRole('button',{name:'Apply to canvas'}).click();
-    await image.getByAltText('Generated preview').waitFor({state:'detached'});
-    await image.getByRole('button',{name:'What would you like to do?'}).click();
-    await image.getByRole('option',{name:'Change an image'}).click();
-    await image.getByLabel('What should change?').fill('Change the sky to orange');
-    await image.getByRole('button',{name:'Generate preview'}).click();
-    await image.getByAltText('Generated preview').waitFor();
-    const changeRequest=await image.evaluate(()=>JSON.parse(localStorage.getItem('lastDesignerRequest')));
-    if(changeRequest.action!=='edit'||!changeRequest.imageId||changeRequest.prompt!=='Change the sky to orange')throw Error('Image change did not use the selected source');
-    await image.getByRole('button',{name:'Apply to canvas'}).click();
-    await image.getByAltText('Generated preview').waitFor({state:'detached'});
-    await image.getByRole('button',{name:'What would you like to do?'}).click();
-    await image.getByRole('option',{name:'Restyle an image'}).click();
-    await image.getByRole('button',{name:/Black & white/}).click();
-    await image.getByLabel('Extra changes (optional)').fill('');
-    const ref=await image.evaluate(id=>Object.entries(JSON.parse(localStorage.getItem('mockfs'))).find(([k,v])=>k.startsWith('sharedDocs/'+id+'/dels/')&&v.t==='image'&&v.img)?.[1].img,fileId);
-    if(!ref)throw Error('Designer image reference was not saved');
-    await image.getByRole('button',{name:'Match an existing illustration'}).click();
-    await image.getByRole('listbox',{name:'Match an existing illustration'}).getByRole('option').nth(1).click();
-    await image.getByRole('button',{name:'Generate preview'}).click();
-    await image.getByRole('button',{name:'Apply to canvas'}).click();
-    await image.getByAltText('Generated preview').waitFor({state:'detached'});
-    const req=await image.evaluate(()=>JSON.parse(localStorage.getItem('lastDesignerRequest')));
-    if(req.action!=='restyle'||req.style!=='ink'||req.prompt!==''||req.referenceId!==ref)throw Error('Restyling did not send the style, reference and blank optional prompt');
-    await image.getByRole('button',{name:'Black and white',exact:true}).click();
-    await image.getByRole('button',{name:'Crop',exact:true}).click();
-    const handle=await image.locator('.dz-ch').first().boundingBox();
-    await image.mouse.move(handle.x+handle.width/2,handle.y+handle.height/2);await image.mouse.down();await image.mouse.move(handle.x+handle.width/2+10,handle.y+handle.height/2+10,{steps:4});await image.mouse.up();
-    await image.getByRole('button',{name:'Done',exact:true}).click();
-    await image.getByRole('button',{name:'Text',exact:true}).click();await image.getByRole('button',{name:'Add a title',exact:true}).click();
-    await image.getByRole('textbox',{name:'Text',exact:true}).fill('My edited image');await image.getByRole('textbox',{name:'Text',exact:true}).press('ControlOrMeta+Enter');
-    await image.waitForFunction(id=>{const fs=JSON.parse(localStorage.getItem('mockfs'));const els=Object.entries(fs).filter(([k])=>k.startsWith('sharedDocs/'+id+'/dels/')).map(([,v])=>v);return els.some(e=>e.text==='My edited image')&&els.some(e=>e.fx?.gray===100&&e.crop?.w<1);},fileId);
-    await image.reload();await image.getByRole('button',{name:'Download',exact:true}).waitFor();
-    await image.getByRole('button',{name:'Download',exact:true}).click();
-    const [download]=await Promise.all([image.waitForEvent('download'),image.getByRole('menuitem',{name:/Picture \(PNG\)/}).click()]);
-    if(!download.suggestedFilename().endsWith('.png'))throw Error('Image export missing');
-    const downloaded=await download.path();
-    await s.p.goto(`${BASE}/archive?show=files`);
-    await s.p.locator('input[type="file"][multiple]:not([accept])').setInputFiles({name:'Designer upload.png',mimeType:'image/png',buffer:readFileSync(downloaded)});
-    const uploaded=s.p.getByRole('button',{name:/Designer upload/}).first();await uploaded.waitFor();
-    await uploaded.click();const opened=await toItsOwnTab(s,/\/doc\//);
-    await opened.getByRole('button',{name:'Download',exact:true}).waitFor();await opened.getByRole('img',{name:'Page 1',exact:true}).waitFor();await opened.close();
-    const d=await newFile(s,'Collab document');
-    await d.getByRole('menuitem',{name:'Insert',exact:true}).click();
-    await d.getByRole('menuitem',{name:'Picture…',exact:true}).click();
-    await d.getByRole('tab',{name:'Design',exact:true}).click();
-    await d.getByLabel('Search Design').waitFor();
-    await d.locator('.inline-image-list button').filter({hasText:'Untitled image'}).first().click();
-    await d.getByRole('button',{name:/Insert page|Insert the image/}).first().click();
-    await d.getByRole('dialog',{name:'Add pictures'}).waitFor({state:'detached'});
-    if(!await d.locator('.pic-node').count())throw Error('Designer image was not inserted');
-    await d.route('https://commons.wikimedia.org/w/api.php**',route=>route.fulfill({json:{query:{pages:{1:{pageid:1,title:'File:Market.png',imageinfo:[{url:'https://upload.wikimedia.org/test/500px-test-market.png',thumburl:'https://upload.wikimedia.org/test/500px-test-market.png',width:4000,height:3000,mime:'image/png',extmetadata:{Artist:{value:'Test artist'},LicenseShortName:{value:'CC BY 4.0'},LicenseUrl:{value:'https://creativecommons.org/licenses/by/4.0/'}}}]}}}}}));
-    await d.route('https://upload.wikimedia.org/test/500px-test-market.png',route=>route.fulfill({body:readFileSync(downloaded),contentType:'image/png'}));
-    await d.getByRole('menuitem',{name:'Insert',exact:true}).click();
-    await d.getByRole('menuitem',{name:'Picture…',exact:true}).click();
-    await d.getByRole('tab',{name:'Wikimedia Commons',exact:true}).click();
-    await d.getByLabel('Search Wikimedia Commons').fill('market');
-    await d.getByRole('button',{name:'Search',exact:true}).click();
-    await d.locator('.inline-image-list button').filter({hasText:'Market'}).click();
-    await d.locator('.pic-credit').filter({hasText:'Test artist'}).waitFor();
-    await d.reload();await d.locator('.pic-credit').filter({hasText:'CC BY 4.0'}).waitFor();
-    await image.close();return s;
+    const choose = async (p) => {
+      await p.getByRole('tab', { name: 'Wikimedia Commons', exact: true }).click();
+      await p.getByLabel('Search Wikimedia Commons').fill('market');
+      await p.getByRole('button', { name: 'Search', exact: true }).click();
+      await p.locator('.inline-image-list button').filter({ hasText: 'Market' }).click();
+      await p.getByRole('dialog', { name: 'Add pictures' }).waitFor({ state: 'detached' });
+    };
+    const d = await newFile(s, 'Collab document');
+    await free(d);
+    await d.getByRole('menuitem', { name: 'Insert', exact: true }).click();
+    await d.getByRole('menuitem', { name: 'Picture…', exact: true }).click();
+    await choose(d);
+    await d.locator('.pic-credit').filter({ hasText: 'Test artist' }).waitFor();
+    await d.reload(); await d.locator('.pic-credit').filter({ hasText: 'CC BY 4.0' }).waitFor();
+    await d.close();
+    // The same in a lesson, at a size the teacher sets, which stays for learners.
+    await free(s.p);
+    await s.p.goto(`${BASE}/class/${s.demo.classId}/lesson/${s.demo.itemId}`);
+    await s.p.locator('.task-insert').last().waitFor();
+    await blankTask(s.p);
+    await s.p.locator('.lesson-tools-row .tb-add').first().click();
+    const gallery = s.p.getByRole('dialog', { name: 'Add to the task' });
+    await gallery.getByRole('searchbox', { name: 'Search what you can add' }).fill('picture');
+    await gallery.getByRole('option', { name: 'Add picture', exact: true }).first().click();
+    const pictures = s.p.getByRole('dialog', { name: 'Add pictures' });
+    if (await pictures.getByRole('tab', { name: 'Design' }).count()) throw Error('The picture window still offers Design');
+    await pictures.getByRole('radio', { name: 'Large' }).click();
+    await choose(s.p);
+    if (!await s.p.locator('.pic-node .pic-l').first().count()) throw Error('The picture did not use the chosen Large size');
+    await s.p.locator('.pic-node .pic').first().click();
+    const widthField = s.p.locator('.el-panel').getByRole('group', { name: 'Size on screen' }).getByRole('spinbutton', { name: 'Width' });
+    await widthField.fill('180');
+    await widthField.press('Enter');
+    await s.p.waitForFunction(() => document.querySelector('.pic-node .pic')?.style.width === '180px');
+    await s.p.locator('.save-state.saved').waitFor();
+    await s.p.reload();
+    await s.p.locator('.task-pick').last().click();
+    await s.p.locator('.pic-node').first().waitFor();
+    if (await s.p.locator('.pic-node .pic').first().evaluate((el) => el.style.width) !== '180px') throw Error('Changed picture size did not survive a reload');
+    await s.p.evaluate(() => { const fs = JSON.parse(localStorage.getItem('mockfs')); sessionStorage.setItem('mockuid', Object.keys(fs).find((k) => k.startsWith('users/') && fs[k].role === 'learner').split('/')[1]); });
+    await s.p.goto(`${BASE}/learn/${s.demo.itemId}`);
+    await s.p.locator('.task-row').last().locator('button').first().click();
+    await s.p.locator('.pic-rendered img').first().waitFor();
+    if (await s.p.locator('.pic-rendered .pic').first().evaluate((el) => el.style.width) !== '180px') throw Error('The learner does not see the size the teacher set');
+    return s;
   },
 
+  'Design has gone: old addresses, old files and pictures already in lessons': async (b) => {
+    const s = await session(b, { owner: true }), p = s.p;
+    // Files of kinds ELT Suite no longer has, and a picture in a lesson that came from a design.
+    await p.evaluate(({ classId, itemId }) => {
+      const fs = JSON.parse(localStorage.getItem('mockfs'));
+      for (const kind of ['design', 'storyboard']) fs['sharedDocs/old-' + kind] = { kind, title: 'Old ' + kind, owner: 'teacher1', ownerName: 'Arda', members: {}, memberIds: [], docKey: 'old-' + kind, createdAt: Date.now(), updatedAt: Date.now() };
+      fs['sharedDocs/their-design'] = { kind: 'design', title: 'Their design', owner: 'colleague1', ownerName: 'Elif', members: { teacher1: { role: 'view', name: 'Arda', kind: 'teacher' } }, memberIds: ['teacher1'], docKey: 'their-design', createdAt: Date.now(), updatedAt: Date.now() };
+      const root = `classes/${classId}/items/${itemId}/tasks/`;
+      for (const k of Object.keys(fs)) if (k.startsWith(root)) delete fs[k];
+      const src = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFgAI/ScLbtAAAAABJRU5ErkJggg==';
+      fs[root + 'old'] = { kind: 'task', title: 'The poster', instructions: '', order: 0, hidden: false, locked: false, content: { type: 'doc', content: [{ type: 'picture', attrs: { src, alt: 'A poster made in Design', size: 'm', mark: '', designerId: 'old-design' } }, { type: 'paragraph' }] } };
+      localStorage.setItem('mockfs', JSON.stringify(fs));
+    }, s.demo);
+    await p.goto(`${BASE}/design`);
+    await p.waitForURL(`${BASE}/my-files`);
+    await p.getByText('+ New', { exact: true }).first().waitFor();
+    for (const layout of ['Icons', 'List', 'Timeline']) {
+      await p.goto(`${BASE}/my-files?show=files`);
+      await p.getByRole('radiogroup', { name: 'View' }).getByRole('radio', { name: layout }).click();
+      await p.getByText('Old design', { exact: true }).first().waitFor();
+      await p.getByText('Old storyboard', { exact: true }).first().waitFor();
+    }
+    await p.goto(`${BASE}/my-files?show=shared`);
+    await p.getByRole('link', { name: /Their design/ }).waitFor();
+    for (const id of ['old-design', 'their-design']) {
+      await p.goto(`${BASE}/doc/${id}`);
+      await p.getByText('This kind of file is no longer part of ELT Suite.').waitFor();
+    }
+    await p.goto(`${BASE}/`);
+    await p.locator('.ht-grid').waitFor();
+    await p.keyboard.press('ControlOrMeta+k');
+    await p.getByRole('combobox', { name: 'Search ELT Suite' }).fill('Old design');
+    await p.getByRole('option', { name: /Old design/ }).first().waitFor();
+    await p.getByRole('combobox', { name: 'Search ELT Suite' }).fill('Designer');
+    await p.waitForTimeout(300);
+    if (await p.getByRole('option', { name: /^Design\b/ }).count()) throw Error('Search still finds Design');
+    await p.keyboard.press('Escape');
+    await p.goto(`${BASE}/class/${s.demo.classId}/lesson/${s.demo.itemId}`);
+    await p.getByRole('button', { name: /The poster/ }).first().click();
+    await p.locator('.lesson-task-surface__preview').getByRole('img', { name: 'A poster made in Design' }).first().waitFor();
+    await p.evaluate(() => { const fs = JSON.parse(localStorage.getItem('mockfs')); sessionStorage.setItem('mockuid', Object.keys(fs).find((k) => k.startsWith('users/') && fs[k].role === 'learner').split('/')[1]); });
+    await p.goto(`${BASE}/learn/${s.demo.itemId}`);
+    await p.locator('.task-row').first().locator('button').first().click();
+    await p.locator('.pic-rendered img').first().waitFor();
+    return s;
+  },
 
   'Full-lesson AI stays hidden while task-level AI remains available': async (b) => {
     const s=await session(b);
@@ -3506,7 +3600,7 @@ const J = {
     await panel.getByRole('button', { name: 'Browse topics', exact: true }).click();
     await panel.getByRole('searchbox').fill('files');
     await panel.locator('summary').filter({ hasText: 'Keep your resources together' }).click();
-    await panel.getByRole('link', { name: /Open Resources/ }).waitFor();
+    await panel.getByRole('link', { name: /Open My Files/ }).waitFor();
     await panel.getByRole('button', { name: 'Ask a question', exact: true }).click();
     await panel.getByRole('button', { name: 'Clear chat' }).click();
     await panel.getByRole('heading', { name: 'How can I help?' }).waitFor();
@@ -3810,7 +3904,7 @@ const J = {
     if(paper.anchors)throw Error('The instruction’s links print as links, not as their words');
     // Learners follow a link to another task from the instruction, as from the task.
     await p.goto(`${BASE}/dev.html?as=Mia`);
-    await p.waitForFunction(async()=>!!window.__mockReady&&(await window.__mockReady,sessionStorage.getItem('mockuid')!=='teacher1'));
+    await p.waitForFunction(()=>!!window.__mockDone && sessionStorage.getItem('mockuid')!=='teacher1');
     await p.goto(`${BASE}/learn/${demo.itemId}`);
     await p.locator('.task-row',{hasText:'Reading'}).first().click();
     const link=p.locator('.frame-head .task-instr .lesson-link').first();await link.waitFor();
@@ -3890,7 +3984,7 @@ const J = {
     await p.getByRole('button',{name:'Show all apps'}).click();
     await p.getByRole('button',{name:'Show fewer apps'}).waitFor();
     if(await p.locator('.ws-more').evaluate(e=>e.inert))throw Error('The other apps stay hidden after Show all apps');
-    if(await p.locator('.ws-app[href="/tour#designer"]').count()!==1)throw Error('Designer does not link to its part of the Tour');
+    if(await p.locator('.ws-app[href="/tour#recordings"]').count()!==1)throw Error('Recordings does not link to its part of the Tour');
     // 2.11: closing.
     await p.getByText('I built ELT Suite for teachers like you. I’d love to hear what you think. — Arda').waitFor();
     if(await p.getByRole('link',{name:'Read my story'}).getAttribute('href')!=='/about')throw Error('Read my story does not go to About');
@@ -3930,9 +4024,9 @@ const J = {
     await p.getByText('This activity is part of the full Resource Hub. Make a free account to use up to 10 activities, and keep them.').waitFor();
     if(await p.getByRole('tab').count())throw Error('A locked activity shows its pages');
     // 2.16: the Tour, its menu and an anchor per app.
-    await p.goto(BASE+'/tour#designer');
+    await p.goto(BASE+'/tour#recordings');
     await p.getByRole('heading',{name:'Take a look around.',level:1}).waitFor();
-    for(const id of ['plan','make','teach','follow-up','grow','designer','classes','teachers-companion'])if(!await p.locator('#'+id).count())throw Error('The Tour has no #'+id);
+    for(const id of ['plan','make','teach','follow-up','grow','recordings','classes','reading-journal'])if(!await p.locator('#'+id).count())throw Error('The Tour has no #'+id);
     await axe(p,'Public Tour',A11Y_FOUND);
     // Phone: the path runs straight down the left; with reduced motion there is no pointer.
     const ph=await b.newContext({viewport:{width:390,height:844},reducedMotion:'reduce'}),q=await ph.newPage();
@@ -4045,7 +4139,7 @@ const J = {
         tasks:tasks.map(t=>({id:t.id,title:t.title,family:t.family,variant:t.variant,variants:t.variants,hidden:t.hidden,words:text(t.content)})),notes};});
     if(made.drafts!==1||made.published!==0||made.d.state!=='draft'||made.d.publishedAt!==null||made.d.publishedRevision!==null)throw Error('Loading should leave one unpublished draft: '+JSON.stringify({...made,d:undefined,tasks:undefined}));
     for(const [key,value] of Object.entries({resourceType:'activity',collectionId:'upr',number:'003',title:'When can we meet?',summary:good.hub.summary,focus:good.hub.focus,level:'A1',minutes:good.hub.minutes,interaction:'Pairs',prep:'Print and cut',mode:'Face-to-face and online',energy:1,description:good.hub.description,leadIn:good.hub.leadIn}))if(made.d[key]!==value)throw Error(`The draft’s ${key} is ${JSON.stringify(made.d[key])}, not ${JSON.stringify(value)}`);
-    if(JSON.stringify(made.file)!==JSON.stringify({owner:'teacher1',kind:'lesson',standalone:true,mode:'f2f',title:'When can we meet?'}))throw Error('The lesson in My Files: '+JSON.stringify(made.file));
+    if(JSON.stringify(made.file)!==JSON.stringify({owner:'teacher1',kind:'lesson',standalone:true,mode:'devices',title:'When can we meet?'}))throw Error('The lesson in My Files: '+JSON.stringify(made.file));
     const [a,bTask]=made.tasks;
     if(made.tasks.length!==2||a.family!==a.id||a.variant!=='A'||a.variants?.join()!==bTask.id||bTask.family!==a.id||bTask.variant!=='B'||a.hidden||bTask.hidden)throw Error('The two versions: '+JSON.stringify(made.tasks.map(t=>({...t,words:undefined}))));
     if(!a.words.includes('at the gym')||a.words.includes('at the pool')||!bTask.words.includes('at my mum’s')||bTask.words.includes('at the gym'))throw Error('Each learner should have only their own calendar');
@@ -4070,7 +4164,7 @@ const J = {
     await p.setViewportSize({width:1500,height:950});
     const demo=await p.evaluate(async()=>(await import('/test/public-shots-seed.ts')).seedPublicShots());
     // Printing is for face-to-face lessons: older lessons are online now (SOW-002), so this one is face-to-face.
-    await p.evaluate(({classId,itemId})=>{const fs=JSON.parse(localStorage.getItem('mockfs'));const pre=`classes/${classId}/items/${itemId}/tasks/`;fs[`classes/${classId}/items/${itemId}`].mode='f2f';
+    await p.evaluate(({classId,itemId})=>{const fs=JSON.parse(localStorage.getItem('mockfs'));const pre=`classes/${classId}/items/${itemId}/tasks/`;fs[`classes/${classId}/items/${itemId}`].mode='printouts';
       const keys=Object.keys(fs).filter(k=>k.startsWith(pre)&&k.split('/').length===6&&fs[k].kind!=='section'&&!fs[k].family).sort((a,b)=>fs[a].order-fs[b].order);
       const main=keys[0].split('/').pop();const m=fs[keys[0]];m.family=main;m.variant='A';m.variants=['vB'];
       fs[pre+'vB']={...m,variants:undefined,variant:'B',family:main,order:m.order+0.5,instructions:'Learner B reads this one.',content:{type:'doc',content:[{type:'paragraph',content:[{type:'text',text:'Only learner B sees this sentence.'}]}]}};
@@ -4142,7 +4236,7 @@ const J = {
         const store=await s.p.evaluate(()=>JSON.stringify(localStorage));
         await ctx.addInitScript((store)=>{if(!sessionStorage.getItem('copied')){for(const [k,v] of Object.entries(JSON.parse(store)))localStorage.setItem(k,v);sessionStorage.setItem('copied','1');}},store);
         const q=await ctx.newPage();q.on('pageerror',e=>s.errors.push('Crash: '+e.message));
-        await q.goto(BASE+'/dev.html?as=Maya');await q.waitForFunction(async()=>!!window.__mockReady&&(await window.__mockReady,sessionStorage.getItem('mockuid')!=='teacher1'));
+        await q.goto(BASE+'/dev.html?as=Maya');await q.waitForFunction(()=>!!window.__mockDone && sessionStorage.getItem('mockuid')!=='teacher1');
         await q.goto(`${BASE}/learn/${demo.itemId}?task=${demo.taskIds[0]}`);
         const gap=q.locator('input.gap-input').first();await gap.waitFor();
         const m=await gap.evaluate(i=>{const r=i.getBoundingClientRect(),p=i.closest('p').getBoundingClientRect();return {h:r.height,line:p.height,font:parseFloat(getComputedStyle(i).fontSize),border:getComputedStyle(i).borderTopWidth};});
@@ -4742,8 +4836,8 @@ const J = {
   },
   'One product: names, Search, the apps grid and the main button are the same from app to app': async (b) => {
     const s = await session(b); const p = s.p; await p.setViewportSize({ width: 1440, height: 900 });
-    await p.evaluate(async () => { const m = await import('/src/lib/sharedDocs.ts'); for (const kind of ['doc', 'design']) await m.newSharedDoc({ uid: 'teacher1', name: 'Arda' }, kind, `Market day ${kind}`); });
-    const APPS = [['/classes', 'Classes', '+ New class'], ['/my-files', 'My Files', '+ New'], ['/resource-hub', 'Resource Hub', ''], ['/collab', 'Collab', '+ New document'], ['/reading', 'Reading Journal', '+ New Reading Journal'], ['/design', 'Design', '+ New design'], ['/pdf', 'PDF', '+ New PDF'], ['/recordings', 'Recordings', '+ New recording'], ['/linguistics', 'Development Studio', '']];
+    await p.evaluate(async () => { const m = await import('/src/lib/sharedDocs.ts'); await m.newSharedDoc({ uid: 'teacher1', name: 'Arda' }, 'doc', 'Market day doc'); });
+    const APPS = [['/classes', 'Classes', 'Make a class'], ['/my-files', 'My Files', '+ New'], ['/resource-hub', 'Resource Hub', ''], ['/collab', 'Collab', '+ New document'], ['/reading', 'Reading Journal', '+ New Reading Journal'], ['/pdf', 'PDF', '+ New PDF'], ['/recordings', 'Recordings', '+ New recording'], ['/linguistics', 'Language investigations', '']];
     for (const [path, name, main] of APPS) {
       await p.goto(BASE + path); await p.locator('.suite-topbar .sp-pill').waitFor(); await p.locator('.suite-topbar').getByText(name, { exact: true }).waitFor();
       if (!(await p.locator('.sp-pill').innerText()).includes('Search ELT Suite')) throw Error(`${name}: the box in the bar should say “Search ELT Suite”.`);
@@ -4761,12 +4855,12 @@ const J = {
     for (const path of ['/my-files', '/resource-hub']) { await p.goto(BASE + path); await p.getByRole('button', { name: 'Start', exact: true }).first().waitFor(); }
     // This app’s results first, and old names still find an app.
     const search = async (words) => { await p.locator('.sp-pill').click(); await p.locator('.sp-input').fill(words); await p.locator('.sp-row').first().waitFor(); };
-    for (const [path, group, first] of [['/design', 'In Design', 'Market day design'], ['/collab', 'In Collab', 'Market day doc']]) {
+    for (const [path, group, first] of [['/collab', 'In Collab', 'Market day doc']]) {
       await p.goto(BASE + path); await p.locator('.af-open').first().waitFor(); await search('Market day');
       await p.waitForFunction(([g, t]) => document.querySelector('.sp-group')?.ariaLabel === g && document.querySelector('.sp-title')?.textContent === t, [group, first]);
       await p.keyboard.press('Escape');
     }
-    for (const [old, now] of [['Designer', 'Design'], ['Personal files', 'My Files']]) { await search(old); await p.waitForFunction((n) => document.querySelector('.sp-title')?.textContent === n, now); await p.keyboard.press('Escape'); }
+    for (const [old, now] of [['Personal files', 'My Files']]) { await search(old); await p.waitForFunction((n) => document.querySelector('.sp-title')?.textContent === n, now); await p.keyboard.press('Escape'); }
     // Ctrl+K in a document: a link with words selected, Search without. The apps grid is there too.
     await p.locator('.af-open', { hasText: 'Market day doc' }).click(); const text = p.locator('.ProseMirror').first(); await text.click(); await p.keyboard.type('Bring a list');
     if (await p.locator('.apps-grid-btn').count() !== 1) throw Error('A file should have the apps grid.');
@@ -4944,7 +5038,7 @@ const J = {
       delete fs[`classes/${classId}/items/${itemId}`].mode;
       const share = (id, owner, item, people, src = {}) => ({ owner, ownerName: owner === 'teacher1' ? 'Arda' : 'Lena Park', kind: 'lesson', title: item.title, mode: 'people', people, src, item, count: 3, at: Date.now() - 6e4, updated: Date.now() - 6e4 });
       fs['shares/sh-older'] = share('sh-older', 't-lena', { title: 'An older shared lesson', type: 'lesson' }, ['teacher1']);
-      fs['shares/sh-room'] = share('sh-room', 't-lena', { title: 'A face-to-face shared lesson', type: 'lesson', mode: 'f2f' }, ['teacher1']);
+      fs['shares/sh-room'] = share('sh-room', 't-lena', { title: 'A face-to-face shared lesson', type: 'lesson', mode: 'printouts' }, ['teacher1']);
       fs['shares/sh-own'] = share('sh-own', 'teacher1', { title, type: 'lesson' }, ['t-lena'], { classId, itemId });
       localStorage.setItem('mockfs', JSON.stringify(fs));
     }, { classId, itemId, title });
@@ -4996,9 +5090,9 @@ const J = {
     await openLessonTypes(ed);
     await ed.getByRole('menu', { name: 'Lesson type', exact: true }).locator('[role^="menuitem"]', { hasText: 'Face-to-face, with printouts' }).focus();
     await ed.keyboard.press('Enter');
-    await savedAs('f2f');
+    await savedAs('printouts');
     const after = await ed.evaluate(({ classId, itemId }) => { const fs = JSON.parse(localStorage.getItem('mockfs')); return { mode: fs[`classes/${classId}/items/${itemId}`].mode, tasks: Object.keys(fs).filter((k) => k.startsWith(`classes/${classId}/items/${itemId}/tasks/`)).length, share: fs['shares/sh-own']?.item?.mode }; }, { classId, itemId });
-    if (after.mode !== 'f2f') throw new Error('The lesson should be saved as face-to-face: ' + JSON.stringify(after));
+    if (after.mode !== 'printouts') throw new Error('The lesson should be saved as face-to-face: ' + JSON.stringify(after));
     if (after.tasks !== tasksBefore) throw new Error(`Switching should keep every task (${tasksBefore} before, ${after.tasks} after).`);
     // The search already open in the first tab shows the board straight away.
     await see(s.p, `${hit} .sp-ico[data-icon="lessonF2f"]`, 'the face-to-face icon in the open search, at once');
@@ -5007,12 +5101,12 @@ const J = {
     // Shared with me: the older share is online, the other face-to-face; my own share follows the switch.
     await s.p.goto(`${BASE}/my-files?show=shared`);
     await see(s.p, '.al-row:has-text("An older shared lesson") .file-ic.ls-online', 'the online icon on an older shared lesson');
-    await see(s.p, '.al-row:has-text("A face-to-face shared lesson") .file-ic.ls-f2f', 'the face-to-face icon on a shared lesson');
+    await see(s.p, '.al-row:has-text("A face-to-face shared lesson") .file-ic.ls-printouts', 'the face-to-face icon on a shared lesson');
     // The row says it in words too, as My Files does, for anyone who cannot see the icon.
     await see(s.p, '.al-row:has-text("An older shared lesson") .al-meta:has-text("Online lesson")', 'the words Online lesson on an older shared lesson');
     await see(s.p, '.al-row:has-text("A face-to-face shared lesson") .al-meta:has-text("Face-to-face, with printouts")', 'the words Face-to-face, with printouts on a shared lesson');
     await s.p.getByRole('tab', { name: /^Shared by me/ }).click();
-    await see(s.p, `.al-row:has-text("${title}") .file-ic.ls-f2f`, 'my shared lesson shows face-to-face after the switch', 20000);
+    await see(s.p, `.al-row:has-text("${title}") .file-ic.ls-printouts`, 'my shared lesson shows face-to-face after the switch', 20000);
     await axe(s.p, 'Shared with me lesson icons', A11Y_FOUND);
     return s;
   },
@@ -5039,8 +5133,8 @@ const J = {
     if (await p.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1)) throw new Error('The class page scrolls sideways on a phone with the types open.');
     await paper.click();
     await see(p, '.undo-toast:has-text("This is a face-to-face lesson with printouts now")', 'the changed message with Undo, on a phone');
-    await see(p, `#item-${itemId} .kind-tile[data-kind="f2f"]`, 'the printouts icon as soon as the lesson changes, on a phone');
-    if ((await p.evaluate((k) => JSON.parse(localStorage.getItem('mockfs'))[k]?.mode, `classes/${classId}/items/${itemId}`)) !== 'f2f') throw new Error('The lesson should be saved as face-to-face with printouts.');
+    await see(p, `#item-${itemId} .kind-tile[data-kind="printouts"]`, 'the printouts icon as soon as the lesson changes, on a phone');
+    if ((await p.evaluate((k) => JSON.parse(localStorage.getItem('mockfs'))[k]?.mode, `classes/${classId}/items/${itemId}`)) !== 'printouts') throw new Error('The lesson should be saved as face-to-face with printouts.');
     await axe(p, 'The class page on a phone after a lesson changes type', A11Y_FOUND);
     await p.locator('.undo-toast-btn').click();
     await see(p, `#item-${itemId} .kind-tile[data-kind="online"]`, 'the online icon again after Undo, on a phone');
@@ -5167,7 +5261,7 @@ const J = {
     await box.getByLabel('Name', { exact: true }).fill('Added topic'); await p.keyboard.press('Enter');
     await p.locator('.topic-name', { hasText: 'Added topic' }).waitFor();
     const topic = await found('Added topic');
-    for (const [label, mode, kind] of [['Online lesson', 'online', 'online'], ['Face-to-face, with devices', 'devices', 'devices'], ['Face-to-face, with printouts', 'f2f', 'f2f'], ['Self-practice', undefined, 'self']]) {
+    for (const [label, mode, kind] of [['Online lesson', 'online', 'online'], ['Face-to-face, with devices', 'devices', 'devices'], ['Face-to-face, with printouts', 'printouts', 'printouts'], ['Self-practice', undefined, 'self']]) {
       box = await add(label);
       // The name is ready to type and the topic is chosen already: Enter adds it, and it opens.
       await p.waitForFunction(() => document.activeElement?.matches('.add-to-class input'));
@@ -5192,7 +5286,7 @@ const J = {
     await p.evaluate(({ classId, itemId }) => {
       const fs = JSON.parse(localStorage.getItem('mockfs')), root = `classes/${classId}/items/`;
       for (const k of Object.keys(fs)) if (k.startsWith(root) && k.split('/').length === 4 && k !== root + itemId) fs[k] = { ...fs[k], schedule: null };
-      fs[root + itemId] = { ...fs[root + itemId], title: 'Pages for class', type: 'lesson', mode: 'f2f', hidden: false, locked: false, schedule: { at: Date.now() + 86400000 } };
+      fs[root + itemId] = { ...fs[root + itemId], title: 'Pages for class', type: 'lesson', mode: 'printouts', hidden: false, locked: false, schedule: { at: Date.now() + 86400000 } };
       localStorage.setItem('mockfs', JSON.stringify(fs));
     }, { classId, itemId });
     await p.goto(`${BASE}/class/${classId}`);
@@ -5227,7 +5321,7 @@ const J = {
     await axe(p, 'A lesson with printouts, for the teacher', A11Y_FOUND);
     // The learner sees its name and date, and no tasks to open.
     await p.goto(`${BASE}/dev.html?as=Mia`);
-    await p.waitForFunction(async () => !!window.__mockReady && (await window.__mockReady, sessionStorage.getItem('mockuid') !== 'teacher1'));
+    await p.waitForFunction(() => !!window.__mockDone && !['teacher1', null, ''].includes(sessionStorage.getItem('mockuid')));
     await p.goto(`${BASE}/`);
     await p.getByText('On paper in class', { exact: false }).first().waitFor({ timeout: 30000 });
     if (await p.locator(`a[href*="/learn/${itemId}"]`).count()) throw Error('A lesson with printouts should not open for learners.');
@@ -5261,7 +5355,7 @@ const J = {
     if (/\bhomework\b/i.test((await p.locator('.lessons').innerText()).replace('Older homework', ''))) throw Error('The class page still says homework.');
     // The learner: the homework opens and checks; the exam is handed in and its answers stay locked.
     await p.goto(`${BASE}/dev.html?as=Mia`);
-    await p.waitForFunction(async () => !!window.__mockReady && (await window.__mockReady, sessionStorage.getItem('mockuid') !== 'teacher1'));
+    await p.waitForFunction(() => !!window.__mockDone && !['teacher1', null, ''].includes(sessionStorage.getItem('mockuid')));
     await p.goto(`${BASE}/learn/old-homework`);
     await p.getByRole('textbox', { name: 'Question 1', exact: true }).fill('went', { timeout: 30000 });
     await p.getByRole('button', { name: /^Check/ }).first().click();
@@ -5374,9 +5468,10 @@ const J = {
       const h = await c.evaluate((e) => Math.round(e.getBoundingClientRect().height));
       if (h !== 36) throw Error(`${name} is ${h} px high in the top bar, not 36`);
     }
-    await bar.getByText(/^\d+ of \d+ in this lesson$/).waitFor();
+    await bar.locator('.live-chip', { hasText: 'Live' }).getByText(/^\d+ of \d+ here$/).waitFor();
+    await bar.getByRole('button', { name: 'End the lesson' }).waitFor();
     // Zones: where you are, then the class's tools, then the mode menu, then your things.
-    const order = await p.evaluate(() => { const x = (sel) => document.querySelector('.suite-topbar ' + sel)?.getBoundingClientRect().left ?? -1; return [x('.suite-mark'), x('.tb-online'), x('.tb-sync'), x('.timer-ctl'), x('.tb-teach .menu-anchor'), x('.mode-btn'), x('.help-menu')]; });
+    const order = await p.evaluate(() => { const x = (sel) => document.querySelector('.suite-topbar ' + sel)?.getBoundingClientRect().left ?? -1; return [x('.suite-mark'), x('.live-chip'), x('.tb-sync'), x('.timer-ctl'), x('.tb-teach .menu-anchor'), x('.mode-btn'), x('.msgs-btn'), x('.help-menu'), x('.end-lesson')]; });
     if (order.some((v) => v < 0) || order.some((v, i) => i && v <= order[i - 1])) throw Error('The teaching bar is not in board order: ' + order.join(', '));
     const overflow = await p.evaluate(() => [...document.querySelector('.suite-topbar').querySelectorAll('*')].filter((e) => { const r = e.getBoundingClientRect(); return r.width && r.right > innerWidth + 1; }).map((e) => e.className).slice(0, 3));
     if (overflow.length) throw Error('The teaching bar runs off the screen: ' + overflow.join(', '));
@@ -5400,7 +5495,8 @@ const J = {
     // AI tools move into ••• while teaching.
     if (await bar.locator('.lesson-support-tools').count()) throw Error('AI tools should move into ••• while teaching');
     await bar.getByRole('button', { name: /^More/ }).click();
-    await p.getByRole('menuitem', { name: /Discuss with Teacher’s Companion/ }).waitFor();
+    await p.getByRole('menu').getByRole('menuitem').first().waitFor();
+    if (await p.getByRole('menuitem', { name: /Companion/ }).count()) throw Error('Teacher’s Companion is still in the ••• menu');
     await p.keyboard.press('Escape');
     // Show: Project QR, full screen and the live answers' window, with keys.
     await bar.getByRole('button', { name: 'Show', exact: true }).click();
@@ -5460,7 +5556,7 @@ const J = {
       const h = await c.evaluate((e) => Math.round(e.getBoundingClientRect().height));
       if (h !== 36) throw Error(`${name} is ${h} px high in full screen, not 36`);
     }
-    if (!await p.getByText(/^\d+ of \d+ in this lesson$/).isVisible()) throw Error('Full screen no longer says how many learners are in the lesson');
+    if (!await p.getByText(/^\d+ of \d+ here$/).isVisible()) throw Error('Full screen no longer says how many learners are in the lesson');
     const liveKey = `classes/${s.demo.classId}/live/state`;
     await tools.getByRole('button', { name: 'Sync class', exact: true }).click();
     await p.waitForFunction((k) => JSON.parse(localStorage.getItem('mockfs'))[k]?.sync === true, liveKey, { timeout: 5000 }).catch(() => { throw Error('Sync class does nothing in full screen'); });
@@ -5605,7 +5701,7 @@ const J = {
     });
     await s.p.setViewportSize({ width: 390, height: 844 });
     await s.p.goto(`${BASE}/classes`);
-    await s.p.getByRole('button', { name: '+ New class' }).first().click();
+    await s.p.getByRole('button', { name: 'Make a class' }).first().click();
     await s.p.getByRole('radio', { name: /Teacher training/ }).click();
     const course = s.p.getByRole('combobox', { name: 'Course' });
     await course.click();
@@ -5833,7 +5929,8 @@ const J = {
     await text.press('ControlOrMeta+a');
     await d.getByRole('menuitem', { name: 'Edit', exact: true }).click();
     await d.getByRole('menuitem', { name: /^Copy(?:\s+Ctrl\+C|\s+⌘C)?$/i }).click();
-    await d.waitForFunction(async () => (await navigator.clipboard.readText()) === 'Clipboard sample');
+    for (let i = 0; i < 100 && await d.evaluate(() => navigator.clipboard.readText()) !== 'Clipboard sample'; i++) await d.waitForTimeout(100);
+    if (await d.evaluate(() => navigator.clipboard.readText()) !== 'Clipboard sample') throw Error('The copied text did not reach the clipboard.');
     await d.getByRole('menuitem', { name: 'Edit', exact: true }).click();
     await d.getByRole('menuitem', { name: /^Cut/ }).click();
     await d.waitForFunction(() => document.querySelector('.ProseMirror').textContent.trim() === '');
@@ -6066,7 +6163,7 @@ const J = {
     const s = await session(b);
     await s.p.goto(BASE + '/dev.html?as=teacher&friday');
     await s.p.waitForFunction(() => !!window.__mockReady);
-    await s.p.waitForFunction(async()=>{if(!window.__mockReady)return false;await window.__mockReady;return true;},null,{timeout:180000});await s.p.waitForLoadState('networkidle');
+    await s.p.waitForFunction(()=>{if (!window.__mockDone) return false;return true;},null,{timeout:180000});await s.p.waitForLoadState('networkidle');
     await s.p.goto(BASE + '/');
     await see(s.p, '.ht-hello', 'the fixture session');
     const d = await newFile(s, 'Collab document');
@@ -6139,7 +6236,7 @@ const J = {
     await see(d, '.cite:has-text("Thornbury, 2006, p. 24")', 'the saved citation');
     await s.p.goto(BASE + '/dev.html?as=teacher&friday-brand');
     await s.p.waitForFunction(() => !!window.__mockReady);
-    await s.p.waitForFunction(async()=>{if(!window.__mockReady)return false;await window.__mockReady;return true;},null,{timeout:180000});await s.p.waitForLoadState('networkidle');
+    await s.p.waitForFunction(()=>{if (!window.__mockDone) return false;return true;},null,{timeout:180000});await s.p.waitForLoadState('networkidle');
     await s.p.goto(BASE + '/');
     await see(s.p, '.ht-hello', 'the organisation-brand fixture');
     await d.reload();
@@ -6320,7 +6417,7 @@ const J = {
       localStorage.setItem('mockfs', JSON.stringify(fs));
     }, s.demo);
     await s.p.goto(`${BASE}/dev.html?as=Mia`);
-    await s.p.waitForFunction(async () => { if (!window.__mockReady) return false; await window.__mockReady; return sessionStorage.getItem('mockuid') !== 'teacher1'; });
+    await s.p.waitForFunction(() => { if (!window.__mockDone) return false; return !['teacher1', null, ''].includes(sessionStorage.getItem('mockuid')); });
     await s.p.setViewportSize({ width: 390, height: 844 });
     await s.p.goto(`${BASE}/`);
     await see(s.p, '.lh-hero', 'the learner’s start page', 30000);
@@ -6602,7 +6699,7 @@ const J = {
     const asMia = async () => {
       const page = await s.ctx.newPage();
       await page.goto(`${BASE}/dev.html?as=Mia`);
-      await page.waitForFunction(async () => !!window.__mockReady && (await window.__mockReady, sessionStorage.getItem('mockuid') !== 'teacher1'));
+      await page.waitForFunction(() => !!window.__mockDone && !['teacher1', null, ''].includes(sessionStorage.getItem('mockuid')));
       await page.goto(`${BASE}/learn/${itemId}`);
       return page;
     };
@@ -6617,7 +6714,7 @@ const J = {
     const savedOf = (page) => page.evaluate(({ c, i }) => Object.entries(JSON.parse(localStorage.getItem('mockfs'))).find(([k]) => k.startsWith(`classes/${c}/deckProgress/i_${i}_`))?.[1], { c: s.demo.classId, i: itemId });
     const asTeacher = async () => {
       await s.p.goto(`${BASE}/dev.html?as=teacher`);
-      await s.p.waitForFunction(async () => !!window.__mockReady && (await window.__mockReady, sessionStorage.getItem('mockuid') === 'teacher1'));
+      await s.p.waitForFunction(() => !!window.__mockDone && sessionStorage.getItem('mockuid') === 'teacher1');
       await s.p.goto(`${BASE}/class/${s.demo.classId}/lesson/${itemId}`);
     };
     let learner = await asMia();
@@ -6875,12 +6972,7 @@ const J = {
     await s.p.getByRole('searchbox', { name: 'Find a chat or a person' }).fill('Mia');
     await s.p.getByRole('option', { name: /Mia Chan/ }).click();
     await see(s.p, '[aria-label="Message history"]', 'a conversation started from the main search');
-    await s.p.getByRole('option', { name: /Teacher’s Companion/ }).click();
-    await see(s.p, '.coach-chat-tools', 'Companion actions in the message view');
-    for(const name of ['History','New chat'])if(!(await s.p.getByRole('button',{name,exact:true}).count()))throw Error('Missing Companion action: '+name);
-    if(await s.p.getByRole('button',{name:'Voice conversation',exact:true}).count())throw Error('Removed Companion voice action is still visible.');
-    if(!(await s.p.getByRole('link',{name:'Settings',exact:true}).count()))throw Error('Missing Companion settings action.');
-    if(await s.p.getByText('The page name is available; its content is not automatically shared.').count())throw Error('The old page-context warning is still visible.');
+    if (await s.p.getByText(/Companion/).count()) throw Error('Teacher’s Companion is still in Messages.');
     await axe(s.p, 'Messages', A11Y_FOUND);
     return s;
   },
@@ -7117,7 +7209,7 @@ const J = {
     const { scan, sweep } = await import('./dark.mjs');
     await s.p.evaluate(() => localStorage.setItem('ll.theme', 'dark'));
     const found = [];
-    for (const r of ['/', '/classes', '/resource-hub', '/settings', '/admin', '/timetable', '/collab', '/coach']) {
+    for (const r of ['/', '/classes', '/resource-hub', '/settings', '/admin', '/timetable', '/collab', '/linguistics']) {
       await s.p.goto(BASE + r); await s.p.waitForTimeout(1200);
       found.push(...await scan(s.p, r), ...await sweep(s.p, r + ' hover', 'main button:visible, nav a:visible, nav button:visible', 20));
     }
@@ -7303,7 +7395,7 @@ const J = {
     await see(s.p, '.hq-table:has-text("priya@school.org")', 'the new invitation');
     await axe(s.p, 'Organisation admin: invitations', A11Y_FOUND);
     await s.p.click('.hq-nav-i:has-text("Classes")');
-    await s.p.click('.hq-head button:has-text("New class")');
+    await s.p.click('.hq-head button:has-text("Make a class")');
     await s.p.fill('.hq-sheet input[placeholder^="For example"]', 'Saturday FCE');
     await s.p.click('.hq-sheet .field:has-text("Teacher") .sel');
     await s.p.click('.sel-list .sel-o:has-text("Sofia Rossi")');
@@ -7326,7 +7418,7 @@ const J = {
     await s.p.goto(`${BASE}/library`);
     await see(s.p, 'text=Level 1 lessons', 'the library folder');
     await s.p.click('button:has-text("+ New")');
-    await s.p.click('[role=menuitem]:has-text("Exam")');
+    await s.p.click('[role=menuitem]:has-text("Self-practice")');
     const t = await toItsOwnTab(s, /\/doc\//);
     await t.locator('.task-insert summary[aria-label="Add a task at the end"]').waitFor();
     await t.locator('.task-insert summary[aria-label="Add a task at the end"]').click();
@@ -7340,7 +7432,7 @@ const J = {
     if (await t.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1)) throw Error('The standalone lesson overflows a phone screen');
     await t.screenshot({ path: 'outputs/standalone-lesson-phone.png' });
     await t.close();
-    await see(s.p, '.ma-card', 'the exam in the library');
+    await see(s.p, '.ma-card', 'the self-practice in the library');
     await axe(s.p, 'Organisation library', A11Y_FOUND);
     await s.p.click('.ma-card', { button: 'right' });
     await s.p.getByRole('menuitem', { name: 'Copy to a class…' }).click();
@@ -7348,7 +7440,9 @@ const J = {
     const addWin = s.p.getByRole('dialog', { name: /to a class/ });
     await addWin.getByRole('radio', { name: /Demo/ }).click();
     const [c] = await Promise.all([s.ctx.waitForEvent('page', { timeout: 15000 }), addWin.getByRole('button', { name: /^Add to Demo/ }).click()]);
-    await see(c, 'text=Exam', 'the exam in the class');
+    await c.locator('.wysiwyg, .ProseMirror').first().waitFor();
+    if (!c.url().includes('/class/')) throw Error('The copy did not open in the class: ' + c.url());
+    if (await lessonTypeNow(c) !== 'Self-practice') throw Error('The copy in the class is not self-practice.');
     return s;
   },
   'Super admins: one made by another opens Super Admin': async (b) => {
@@ -7911,7 +8005,7 @@ const J = {
     await chooseSelect(s.p, s.p.getByRole('button',{name:'Songs release state',exact:true}), 'testing');
     await s.p.getByRole('button',{name:'Save feature states',exact:true}).click();
     await s.p.getByText('Feature states saved. New requests use these settings.',{exact:true}).waitFor();
-    await s.p.getByRole('button',{name:'AI allowances for user',exact:true}).click({timeout:15000}).catch(async e=>{throw Error(e.message+'\n'+s.errors.join('\n')+'\n'+await s.p.locator('body').innerText());});
+    await s.p.getByRole('button',{name:'AI allowances for a teacher',exact:true}).click({timeout:15000}).catch(async e=>{throw Error(e.message+'\n'+s.errors.join('\n')+'\n'+await s.p.locator('body').innerText());});
     await s.p.getByRole('option').filter({hasText:'Allowance learner'}).click();
     await see(s.p,'.ai-usage-row','per-feature allowances');
     if(await s.p.locator('.ai-usage-row').count()!==AI_FEATURES.length)throw Error('Missing AI features');
@@ -7923,7 +8017,7 @@ const J = {
     await s.p.getByRole('button',{name:'Save AI allowances',exact:true}).click();
     await see(s.p,'text=AI allowances saved.','saved confirmation');
     await s.p.reload();
-    await s.p.getByRole('button',{name:'AI allowances for user',exact:true}).click();
+    await s.p.getByRole('button',{name:'AI allowances for a teacher',exact:true}).click();
     await s.p.getByRole('option').filter({hasText:'Allowance learner'}).click();
     await s.p.getByRole('spinbutton',{name:'Songs uses per day',exact:true}).waitFor();
     if(await s.p.getByRole('spinbutton',{name:'Songs uses per day',exact:true}).inputValue()!=='0')throw Error('Saved zero limit missing');
@@ -7937,14 +8031,14 @@ const J = {
     await see(s.p,'text=AI allowances saved.','unlimited saved');
     await s.p.setViewportSize({width:390,height:844});
     await s.p.getByRole('button',{name:'Open it anyway',exact:true}).click();
-    await s.p.getByRole('button',{name:'AI allowances for user',exact:true}).click();
+    await s.p.getByRole('button',{name:'AI allowances for a teacher',exact:true}).click();
     await s.p.getByRole('option').filter({hasText:'Allowance learner'}).click();
     await see(s.p,'.ai-usage-row','phone allowance controls');
     if(await s.p.evaluate(()=>document.documentElement.scrollWidth>window.innerWidth))throw Error('AI allowance page overflows phone');
     await axe(s.p,'Super Admin: per-user AI allowances',A11Y_FOUND);
-    await s.p.getByRole('button',{name:'AI allowances for user',exact:true}).click();
+    await s.p.getByRole('button',{name:'AI allowances for a teacher',exact:true}).click();
     await s.p.getByRole('option').filter({hasText:'teacher@example.com'}).click();
-    await see(s.p,'text=This user is a super admin.','unlimited super admin');
+    await see(s.p,'text=This teacher is a super admin.','unlimited super admin');
     if(await s.p.locator('.ai-usage-number').count())throw Error('Super admin should not have editable caps');
     return s;
   },
@@ -8386,56 +8480,28 @@ const J = {
     await axe(s.p, 'Get started teacher home', A11Y_FOUND);
     return s;
   },
-  'Teacher’s Companion replaces the old studio and its profile lives in Settings': async b => {
+  'The addresses of the retired Teacher’s Companion open Home, and nothing links to it': async b => {
     const s = await session(b);
-    await s.p.evaluate(() => { const fs=JSON.parse(localStorage.getItem('mockfs')); fs['aiPilot/teacher1']={enabled:true}; localStorage.setItem('mockfs',JSON.stringify(fs)); });
-    await s.p.goto(BASE + '/coach');
-    await see(s.p, 'nav[aria-label="Teacher’s Companion"]', 'Companion navigation').catch(async e => { throw Error(e.message + ' at ' + s.p.url() + ' · ' + (await s.p.locator('body').innerText()).slice(0, 1200) + ' · ' + s.errors.slice(0, 3).join('; ')); });
-    await see(s.p, 'h1:has-text("Hello")', 'Companion Today page');
-    await s.p.getByRole('navigation', { name: 'Teacher’s Companion' }).getByRole('button', { name: 'Talk', exact: true }).click();
-    await see(s.p, 'textarea[aria-label="Message Teacher’s Companion"]', 'chat with blank optional profile');
-    await s.p.getByLabel('Message Teacher’s Companion').fill('My lesson changed direction.');
-    await s.p.getByLabel('Message Teacher’s Companion').press('Enter');
-    await see(s.p, '.coach-message:has-text("What did you notice")', 'chat reply');
-    const companionSettings = s.p.getByRole('navigation',{name:'Teacher’s Companion'}).getByRole('link',{name:'Settings',exact:true});
-    if (await companionSettings.getAttribute('href') !== '/settings#set-teacher-s-companion') throw Error('Companion settings gear points to the old section');
-    await companionSettings.click();
-    await see(s.p, '#coach-profile-settings', 'profile inside Settings');
-    await s.p.getByRole('textbox',{name:'Your learners and teaching context'}).fill('Adult beginners');
-    await s.p.getByRole('button',{name:'Save teaching profile'}).click();
-    await s.p.waitForFunction(()=>JSON.parse(localStorage.getItem('mockfs'))['teachingCoach/teacher1/settings/profile']?.context==='Adult beginners');
-    await s.p.reload();
-    await see(s.p, '#coach-profile-settings', 'saved profile after reload');
-    if(await s.p.getByRole('textbox',{name:'Your learners and teaching context'}).inputValue()!=='Adult beginners') throw Error('Profile edit was not retained');
-    await s.p.goto(BASE+'/development?section=profile');
-    await see(s.p,'#coach-profile-settings','legacy profile link redirects to Settings');
-    await s.p.goto(BASE+'/development?section=research');
-    await see(s.p,'nav[aria-label="Teacher’s Companion"]','legacy studio link opens Companion');
+    for (const old of ['/coach', '/coach?s=journal', '/development', '/development?section=research', '/observations']) {
+      await s.p.goto(BASE + old);
+      await s.p.waitForURL((u) => u.pathname === '/' && !u.search).catch(() => { throw Error(`${old} should open Home, not ${s.p.url()}`); });
+      await s.p.locator('.suite-topbar .avatar').waitFor();
+    }
+    if (await s.p.getByText(/Companion/).count()) throw Error('Home still mentions Teacher’s Companion');
     await s.p.locator('.suite-topbar .avatar').click();
-    await s.p.getByRole('menuitem',{name:'Teacher’s Companion',exact:true}).waitFor();
-    if(await s.p.getByRole('menuitem',{name:'Development Studio',exact:true}).count()) throw Error('Old studio remains in Apps');
-    if(await s.p.getByRole('menuitem',{name:'Reading Journal',exact:true}).count()) throw Error('Reading Journal remains a separate app');
-    return s;
-  },
-  'Teacher’s Companion saves an experiment and a goal with optional fields blank': async b => {
-    const s = await session(b);
-    await s.p.goto(BASE + '/coach?s=try');
-    await s.p.getByRole('button', { name: 'Start an experiment' }).click();
-    await s.p.getByRole('textbox', { name: 'Your question' }).fill('Will one minute of planning help pair talk?');
-    await s.p.getByRole('button', { name: 'Save', exact: true }).click();
-    await see(s.p, '[role="status"]:has-text("Saved")', 'experiment saved with only its required question');
-    await s.p.getByRole('button', { name: 'All experiments' }).click();
-    await see(s.p, '.ex-item:has-text("Will one minute of planning help pair talk?")', 'experiment in the list');
-    await s.p.goto(BASE + '/coach?s=growth');
-    await s.p.getByRole('button', { name: 'A new goal' }).click();
-    await s.p.getByRole('dialog', { name: 'Your goal' }).getByRole('textbox', { name: 'What do you want to get better at?' }).fill('Clearer instructions');
-    await s.p.getByRole('button', { name: 'Save goal' }).click();
-    await see(s.p, '.gr-goal:has-text("Clearer instructions")', 'goal saved with optional context and steps blank');
-    await s.p.reload();
-    await see(s.p, '.gr-goal:has-text("Clearer instructions")', 'goal persists after reload');
-    await s.p.goto(BASE + '/coach?s=try');
-    await see(s.p, '.ex-item:has-text("Will one minute of planning help pair talk?")', 'experiment persists after reload');
-    await axe(s.p, 'Companion experiments', A11Y_FOUND);
+    await s.p.getByRole('group',{name:'Apps',exact:true}).getByRole('menuitem',{name:'Resource Hub',exact:true}).waitFor();
+    for (const gone of [/Companion/, 'Development Studio', 'Reading Journal']) if (await s.p.getByRole('menuitem',{name:gone,exact:true}).count()) throw Error(`${gone} is in your menu`);
+    await s.p.keyboard.press('Escape');
+    await s.p.goto(BASE + '/settings');
+    await see(s.p, '.set-card', 'Settings');
+    if (await s.p.getByText(/Companion/).count()) throw Error('Settings still mentions Teacher’s Companion');
+    // A saved link to the chat in Messages opens Messages, with no empty window left behind.
+    await s.p.goto(BASE + '/messages?c=teaching-coach');
+    await see(s.p, '.msg-empty', 'Messages with no chat open');
+    await s.p.locator('.suite-topbar .sp-pill').click();
+    await s.p.getByRole('dialog').getByRole('combobox').or(s.p.getByRole('dialog').getByRole('searchbox')).first().fill('Companion');
+    await s.p.waitForTimeout(800);
+    if (await s.p.getByRole('dialog').getByRole('option', { name: /Companion/ }).count()) throw Error('Search still finds Teacher’s Companion');
     return s;
   },
   'Observation entry points hidden while existing lessons remain usable': async (b) => {
@@ -8443,9 +8509,9 @@ const J = {
     await s.p.goto(`${BASE}/class/${s.demo.classId}/lesson/${s.demo.itemId}`);
     await openPlanning(s.p);
     if (await s.p.getByRole('link',{name:'Observe this lesson'}).count()) throw Error('Lesson observation is still available');
-    await aiJob(s.p,'Discuss with Teacher’s Companion').waitFor();await s.p.keyboard.press('Escape');
+    await aiJob(s.p,'Edit with AI').waitFor();await s.p.keyboard.press('Escape');
     await s.p.goto(BASE+'/observations');
-    await s.p.waitForURL(/\/coach$/);
+    await s.p.waitForURL(u=>u.pathname==='/');
     if (await s.p.getByRole('link',{name:'Observations',exact:true}).count()) throw Error('Observation navigation is still visible');
     return s;
   },
@@ -8656,8 +8722,9 @@ const J = {
     await p.locator('.mode-list').getByRole('menuitemradio', { name: /^Editing/ }).click();
     await p.getByRole('button', { name: 'Back to teaching live' }).click();
     await p.locator('.mode-btn.live[aria-haspopup]').first().click();
-    if (!await p.locator('.mode-list').getByRole('switch', { name: 'Finish teaching' }).count()) throw Error('Teaching live should say so, and end from its menu.');
-    await p.locator('.mode-list').getByRole('switch', { name: 'Finish teaching' }).click();
+    if (await p.locator('.mode-list').getByRole('switch').count()) throw Error('Ending the lesson has its own button, not a switch in the menu.');
+    await p.keyboard.press('Escape');
+    await p.locator('.suite-topbar').getByRole('button', { name: 'End the lesson' }).click();
     await p.waitForFunction(() => !document.querySelector('.mode-menu .live'), null, { timeout: 10000 });
     return s;
   },
@@ -8669,10 +8736,10 @@ const J = {
     await p.locator('.frame-body .ProseMirror').first().waitFor();
     const mode = () => p.evaluate(([c, i]) => { const x = JSON.parse(localStorage.getItem('mockfs'))[`classes/${c}/items/${i}`]; return JSON.stringify([x.mode, x.lessonMode]); }, [classId, itemId]);
     const was = await mode();
-    await see(p, 'text=Online lesson', 'the lesson is online');
+    if (await lessonTypeNow(p) !== 'Online lesson') throw Error('The lesson should start as an online lesson.');
     await menuPick(p, 'View', 'Paper view');
     await p.locator('.sh-sheet').first().waitFor();
-    await see(p, 'text=Online lesson', 'the lesson is still online');
+    if (await lessonTypeNow(p) !== 'Online lesson') throw Error('Looking at the paper changed the lesson type.');
     if (await mode() !== was) throw Error('Looking at a lesson on paper changed the lesson: ' + await mode());
     await p.keyboard.press('Control+Alt+KeyP');
     await p.waitForFunction(() => !document.querySelector('.sh-sheet'), null, { timeout: 6000 });
@@ -8686,41 +8753,272 @@ const J = {
     await p.locator('.sh-sheet').first().waitFor();
     return s;
   },
-  'Printed worksheets: a wide board is never cut or turned, and every task keeps its number': async (b) => {
+  'Printed worksheets: a board starts in the lesson and can have a page of its own, a survey stays in its task, and the lesson says which worksheet to take': async (b) => {
     const s = await session(b);
     const { p } = s;
-    const made = (paper, boardStyle) => p.evaluate(async ({ paper, boardStyle }) => {
+    const made = (paper, boardStyle, place) => p.evaluate(async ({ paper, boardStyle, place }) => {
       const { communicativeFixture } = await import('/test/communicative-fixtures.ts');
       const { flattenTask } = await import('/src/lib/worksheet.ts');
       const { worksheetHtml } = await import('/src/lib/worksheetHtml.ts');
       const line = (text) => ({ type: 'paragraph', content: [{ type: 'text', text }] });
-      const task = (title, content) => ({ kind: 'task', task: flattenTask({ id: title, title, instructions: `${title}.`, content: { type: 'doc', content } }) });
+      const task = (title, content, place) => ({ kind: 'task', task: flattenTask({ id: title, title, instructions: `${title}.`, print: { place }, content: { type: 'doc', content } }) });
       const board = communicativeFixture('board'), first = board.content;
       board.attrs.settings = { ...board.attrs.settings, boardStyle };
       board.content = Array.from({ length: 24 }, (_, i) => { const it = structuredClone(first[i % first.length]); it.attrs.activityItemId = 'sq' + i; it.attrs.special = i === 0 ? 'start' : i === 23 ? 'finish' : null; it.attrs.title = i % 2 ? 'Talk about your best friend' : 'Describe a place you visited last year'; return it; });
-      const items = [task('Warm up', [line('She goes home early.')]), task('Tell the story', [communicativeFixture('strips')]), task('Play the game', [board]), task('Write', [line('It was cold.')])];
-      return worksheetHtml('Board', items, { header: true, key: false, paper, density: 'dense', columns: 2, accent: '#5b8881', className: 'B1', level: 'B1', origin: location.origin });
-    }, { paper, boardStyle });
-    for (const [paper, boardStyle] of [['A4', 'snake'], ['A4', 'track'], ['A5', 'spiral'], ['Letter', 'ladders'], ['A4', 'circles'], ['A4', 'ring'], ['A4', 'border']]) {
-      const out = await b.newPage({ viewport: { width: 1000, height: 1200 } }); // its own page: a used one still says it is laid out
-      await out.setContent(await made(paper, boardStyle), { waitUntil: 'domcontentloaded' });
+      const items = [task('Warm up', [line('She goes home early.')]), task('Tell the story', [communicativeFixture('strips')]), task('Ask your class', [communicativeFixture('survey')]), task('Play the game', [board], place), task('Write', [line('It was cold.')])];
+      return worksheetHtml('Board', items, { header: true, key: true, paper, density: 'dense', columns: 2, accent: '#5b8881', className: 'B1', level: 'B1', origin: location.origin });
+    }, { paper, boardStyle, place });
+    // Until the teacher moves it, the board is in its task, on an upright page, whole.
+    for (const boardStyle of ['snake', 'ring', 'ladders']) {
+      const out = await b.newPage({ viewport: { width: 1300, height: 1200 } });
+      await out.setContent(await made('A4', boardStyle), { waitUntil: 'domcontentloaded' });
       await out.waitForFunction(() => window.__laidOut, null, { timeout: 40000 });
-      const saw = await out.evaluate(() => {
-        const board = document.querySelector('.page .pa-board, .page .pa-free'), page = board.closest('.page'), r = board.getBoundingClientRect(), pr = page.getBoundingClientRect();
-        const heads = [...document.querySelectorAll('.page .ex-n')].map((e) => e.textContent);
-        const shown = [...document.querySelectorAll('.page')].map((x) => x.querySelector('.pn')).filter((e) => e && e.style.display !== 'none').map((e) => e.textContent);
-        const strips = [...document.querySelectorAll('.page .unit')].find((u) => /Tell the story/.test(u.textContent) && u.querySelector('.ex-n'));
-        return { wide: r.width / pr.width, inside: r.left >= pr.left && r.right <= pr.right && r.bottom <= pr.bottom, upright: r.width > 0 && !board.closest('.pa-rot'), withHead: !!board.closest('.unit')?.querySelector('.ex-n'), heads, shown, pointer: strips?.querySelector('.cut-note')?.textContent ?? '' };
-      });
-      const at = `${boardStyle} on ${paper}: ${JSON.stringify(saw)}`;
-      if (saw.wide < 0.8) throw Error('The board is not the width of the page, ' + at);
-      if (!saw.inside || !saw.upright) throw Error('The board is cut or turned, ' + at);
-      if (!saw.withHead) throw Error('The board is away from its heading, ' + at);
-      if (saw.heads.join() !== '1,2,3,4') throw Error('The task numbers have a gap, ' + at);
-      if (!/marked 2/.test(saw.pointer)) throw Error('The task does not say where its cut-outs are, ' + at);
-      if (!saw.shown.length || saw.shown.some((x, i) => x.replace(/\s/g, '') !== `${i + 1}/${saw.shown.length}`)) throw Error('The pages are counted wrongly, ' + at);
+      const at = await out.evaluate(() => { const board = document.querySelector('.page .pa-board'), page = board.closest('.page'), r = board.getBoundingClientRect(), pr = page.getBoundingClientRect(), foot = page.querySelector('.foot').getBoundingClientRect(); return { lesson: !page.matches('.ws-sheet'), upright: pr.height > pr.width, inside: r.left >= pr.left && r.right <= pr.right && r.bottom <= foot.top + 1, half: r.height / pr.height, sheets: document.querySelectorAll('.page.ws-sheet').length }; });
+      if (!at.lesson || !at.upright || !at.inside || at.half > 0.62 || at.sheets !== 1) throw Error(`A ${boardStyle} board does not start in the lesson, whole and compact: ` + JSON.stringify(at));
       await out.close();
     }
+    for (const [paper, boardStyle] of [['A4', 'snake'], ['A4', 'track'], ['A5', 'spiral'], ['Letter', 'ladders'], ['A4', 'circles'], ['A4', 'ring'], ['A4', 'border']]) {
+      const out = await b.newPage({ viewport: { width: 1300, height: 1200 } }); // its own page: a used one still says it is laid out
+      await out.setContent(await made(paper, boardStyle, 'sheet'), { waitUntil: 'domcontentloaded' });
+      await out.waitForFunction(() => window.__laidOut, null, { timeout: 40000 });
+      const saw = await out.evaluate(() => {
+        const pages = [...document.querySelectorAll('.page')], lesson = pages.filter((x) => !x.matches('.ws-sheet, .key-page')), sheets = pages.filter((x) => x.matches('.ws-sheet'));
+        const board = document.querySelector('.page .pa-board, .page .pa-free'), page = board.closest('.page'), r = board.getBoundingClientRect(), pr = page.getBoundingClientRect(), foot = page.querySelector('.foot').getBoundingClientRect(), band = page.querySelector('.band').getBoundingClientRect();
+        const survey = document.querySelector('.page .pa-ask').getBoundingClientRect(), on = document.querySelector('.page .pa-ask').closest('.page');
+        return {
+          land: pr.width > pr.height && getComputedStyle(page).page === 'land', inside: r.left >= pr.left && r.right <= pr.right && r.top >= band.bottom && r.bottom <= foot.top + 1, upright: r.width > r.height,
+          heads: lesson.flatMap((x) => [...x.querySelectorAll('.ex-n')].map((e) => e.textContent)), shown: lesson.map((x) => x.querySelector('.pn').textContent.replace(/\s/g, '')),
+          refs: lesson.flatMap((x) => [...x.querySelectorAll('.ws-ref')].map((e) => e.textContent)), sheets: sheets.map((x) => x.querySelector('.ws-band .band-title')?.innerText.replace(/\s+/g, ' ').trim()),
+          boardInLesson: lesson.some((x) => x.querySelector('.pa-board, .pa-free, .cut-card')), surveyInLesson: lesson.includes(on), surveyWide: survey.width / on.getBoundingClientRect().width,
+          sameBand: new Set(pages.filter((x) => x.querySelector('.band')).map((x) => Math.round(x.querySelector('.band').getBoundingClientRect().height))).size, spill: [...document.querySelectorAll('.page .col')].some((c) => c.scrollHeight > c.clientHeight + 2),
+        };
+      });
+      const at = `${boardStyle} on ${paper}: ${JSON.stringify(saw)}`;
+      // Snakes and ladders stand upright; the other boards have a landscape page.
+      if (saw.land !== (boardStyle !== 'ladders')) throw Error('The board’s page is turned the wrong way, ' + at);
+      if (!saw.inside || saw.upright !== (boardStyle !== 'ladders') || saw.spill) throw Error('Something is cut or turned, ' + at);
+      if (saw.heads.join() !== '1,2,3,4,5') throw Error('The task numbers have a gap, ' + at);
+      if (saw.refs.join('|') !== 'Worksheet 1One set for your group|Worksheet 2One for your group') throw Error('The tasks do not say which worksheet to take, ' + at);
+      if (saw.sheets.length !== 2 || !/^Worksheet 1 Task 2 · One set for each group.* Tell the story$/.test(saw.sheets[0]) || !/^Worksheet 2 Task 4 · One for each group Play the game$/.test(saw.sheets[1])) throw Error('The worksheets do not follow the lesson with their number and title in the header band, ' + at);
+      if (saw.boardInLesson || !saw.surveyInLesson || saw.surveyWide < 0.8) throw Error('Only what is cut out or shared has a sheet of its own; a survey stays in its task, across the page, ' + at);
+      if (saw.sameBand !== 1) throw Error('A worksheet has another header band, ' + at);
+      if (!saw.shown.length || saw.shown.some((x, i) => x !== `${i + 1}/${saw.shown.length}`)) throw Error('The pages are counted wrongly, ' + at);
+      await out.close();
+    }
+    return s;
+  },
+  'Paper view after a long task that goes on over the page: a page break is kept, and a board stands under the end of the task, as in the print': async (b) => {
+    const s = await session(b);
+    const { p } = s, { classId } = s.demo;
+    await p.setViewportSize({ width: 1440, height: 900 });
+    for (const [density, lines] of [['cozy', 60], ['dense', 108]]) {
+      const itemId = 'longtask' + density;
+      const print = await p.evaluate(async ({ classId, itemId, density, lines }) => {
+        const { doc, setDoc } = await import('/test/mock/firestore.ts');
+        const { communicativeFixture } = await import('/test/communicative-fixtures.ts');
+        const { flattenTask } = await import('/src/lib/worksheet.ts');
+        const { worksheetHtml } = await import('/src/lib/worksheetHtml.ts');
+        const line = (text) => ({ type: 'paragraph', content: [{ type: 'text', text }] });
+        const board = communicativeFixture('board'), first = board.content;
+        board.attrs.settings = { ...board.attrs.settings, boardStyle: 'snake' };
+        board.content = Array.from({ length: 12 }, (_, i) => { const it = structuredClone(first[i % first.length]); it.attrs.activityItemId = 'lb' + i; it.attrs.special = i === 0 ? 'start' : i === 11 ? 'finish' : null; it.attrs.title = 'Talk about a friend'; return it; });
+        const tasks = [
+          { id: 'long', title: 'Long', instructions: 'Read the long text.', content: [...Array.from({ length: lines }, (_, i) => line(`Line ${i + 1}. She went home.`)), line('The very last line.')] },
+          density === 'cozy' ? { id: 'next', title: 'Next', instructions: 'Write about it.', print: { breakBefore: 'page' }, content: [line('It was cold.')] } : { id: 'next', title: 'Next', instructions: 'Play the game.', content: [board] },
+        ];
+        await setDoc(doc({}, 'classes', classId, 'items', itemId), { type: 'lesson', title: 'Long and short', order: 501, hidden: false, locked: false, mode: 'f2f', density, createdAt: Date.now() });
+        for (const [n, t] of tasks.entries()) await setDoc(doc({}, 'classes', classId, 'items', itemId, 'tasks', t.id), { order: n + 1, title: t.title, instructions: t.instructions, kind: 'task', hidden: false, locked: false, content: { type: 'doc', content: t.content }, ...(t.print ? { print: t.print } : {}) });
+        return worksheetHtml('Long and short', tasks.map((t) => ({ kind: 'task', task: flattenTask({ ...t, content: { type: 'doc', content: t.content } }) })), { header: true, key: false, paper: 'A4', density, columns: density === 'dense' ? 2 : 1, accent: '#5b8881', className: 'Demo class', level: 'B1', origin: location.origin });
+      }, { classId, itemId, density, lines });
+      const out = await b.newPage({ viewport: { width: 1300, height: 1200 } });
+      await out.setContent(print, { waitUntil: 'domcontentloaded' });
+      await out.waitForFunction(() => window.__laidOut, null, { timeout: 40000 });
+      const paper = await out.evaluate(() => { const on = (words) => [...document.querySelectorAll('.page')].findIndex((x) => x.textContent.includes(words)) + 1; return { end: on('The very last line.'), next: on(document.body.textContent.includes('Play the game.') ? 'Play the game.' : 'Write about it.') }; });
+      await out.close();
+      if (paper.end < 2) throw Error(`The long ${density} task should go on over the page: ` + JSON.stringify(paper));
+      await p.goto(`${BASE}/class/${classId}/lesson/${itemId}`);
+      await p.locator('.task-row').first().waitFor();
+      await p.evaluate(() => (localStorage.setItem('ll.sheetView', '1'), window.dispatchEvent(new CustomEvent('elt:lesson-view', { detail: 'paper' }))));
+      const measure = () => p.evaluate(() => {
+        // The end of the long task is drawn by its own block, or by a copy of it in a later column.
+        const task = document.querySelector('.sh-block[data-b="long"]'), next = document.querySelector('.sh-block[data-b="next"]');
+        const sheets = [...document.querySelectorAll('.sh-sheet')].map((x) => x.getBoundingClientRect()), pageOf = (y) => sheets.findIndex((x) => y >= x.top - 1 && y < x.bottom + 1) + 1;
+        const last = (root) => [...(root?.querySelectorAll('p') ?? [])].find((x) => x.textContent.includes('The very last line.'))?.getBoundingClientRect();
+        const ghosts = [...document.querySelectorAll('.sh-ghost')], end = last(ghosts.length ? ghosts.at(-1).shadowRoot : task.querySelector(':scope > .sh-hit > div').shadowRoot), top = next.getBoundingClientRect().top;
+        return { end: pageOf(end.top), next: pageOf(top + 4), under: top - end.bottom };
+      });
+      await p.waitForFunction(() => document.querySelectorAll('.sh-block').length === 2 && document.querySelectorAll('.sh-sheet').length > 1, null, { timeout: 20000 });
+      let saw = await measure();
+      for (let i = 0; i < 20 && (saw.end !== paper.end || saw.next !== paper.next); i++) (await p.waitForTimeout(250), saw = await measure());
+      if (saw.end !== paper.end || saw.next !== paper.next) throw Error(`The Paper view puts the task after a long one on another page than the print (${density}): ` + JSON.stringify({ paper, saw }));
+      if (density === 'cozy' && await p.locator('.sh-break[title^="Nothing comes before it"]').count()) throw Error('A page break after a task that goes on over the page is not one with nothing before it.');
+      if (saw.end === saw.next && saw.under < 0) throw Error('The board is drawn over the end of the long task: ' + JSON.stringify(saw));
+      if (density === 'dense' && saw.end !== saw.next) throw Error('This check needs the board on the page where the long task ends: ' + JSON.stringify(saw));
+    }
+    return s;
+  },
+  'Where an activity prints: the teacher moves it to a worksheet and back, in the task’s paper settings or with a right-click in the Paper view': async (b) => {
+    const s = await session(b);
+    const { p } = s, { classId } = s.demo;
+    await p.setViewportSize({ width: 1440, height: 900 });
+    const itemId = await p.evaluate(async (c) => (await import('/test/paper-lesson-seed.ts')).seedPaperLesson(c), classId);
+    const saved = () => p.evaluate(({ c, i }) => JSON.parse(localStorage.getItem('mockfs'))[`classes/${c}/items/${i}/tasks/pl2`].print?.place, { c: classId, i: itemId });
+    const until = (place) => p.waitForFunction(({ c, i, place }) => JSON.parse(localStorage.getItem('mockfs'))[`classes/${c}/items/${i}/tasks/pl2`].print?.place === place, { c: classId, i: itemId, place }, { timeout: 10000 }).catch(async () => { throw Error(`The board should be kept in the ${place}, got ${await saved()}`); });
+    const sheets = (n) => p.waitForFunction((n) => (document.querySelector('.sh-worksheets')?.shadowRoot?.querySelectorAll('.ws-sheet').length ?? 0) === n, n, { timeout: 20000 }).catch(() => { throw Error(`The Paper view should have ${n} worksheets`); });
+    await p.goto(`${BASE}/class/${classId}/lesson/${itemId}`);
+    await p.locator('.task-row').first().waitFor();
+    await p.evaluate(() => (localStorage.setItem('ll.sheetView', '1'), window.dispatchEvent(new CustomEvent('elt:lesson-view', { detail: 'paper' }))));
+    await sheets(3);
+    const task = (words) => p.locator('.sh-hit').filter({ hasText: words }).first();
+    await p.locator('.task-row').filter({ hasText: 'Weekend talk' }).first().click();
+    const place = p.locator('.sh-right .sh-pb-place');
+    await place.getByRole('button', { name: 'Move back to the lesson', exact: true }).click();
+    await until('lesson');
+    // One step back with Undo, and again.
+    await p.locator('.undo-toast').getByRole('button', { name: /^Undo/ }).click();
+    await until('sheet');
+    await place.getByRole('button', { name: 'Move back to the lesson', exact: true }).click();
+    await until('lesson');
+    await place.getByText('This board has more room on a worksheet.').waitFor();
+    await sheets(2);
+    await axe(p, 'Where an activity prints', A11Y_FOUND);
+    await task('Play in groups of three or four').click({ button: 'right' });
+    await p.getByRole('menuitem', { name: 'Move to a worksheet', exact: true }).click();
+    await until('sheet');
+    await sheets(3);
+    // What is cut out has no choice, and says why.
+    await p.locator('.task-row').filter({ hasText: 'The late train' }).first().click();
+    await place.getByText('This one is cut out, so it prints on its own worksheet.').waitFor();
+    if (await place.getByRole('button').count()) throw Error('Strips to cut out should not offer to print in the lesson');
+    // A task with no activity says nothing about it.
+    await p.locator('.task-row').filter({ hasText: 'What did they do?' }).first().click();
+    await place.waitFor({ state: 'hidden' });
+    if (s.errors.length) throw Error(s.errors.join('; '));
+    return s;
+  },
+  'Printing a lesson: Learner A and B half a page each, print only the worksheets you tick, and one QR code opens every sound and video on a phone': async (b) => {
+    const s = await session(b);
+    const { p } = s, { classId } = s.demo;
+    await p.setViewportSize({ width: 1440, height: 900 });
+    const itemId = await p.evaluate(async (c) => (await import('/test/paper-lesson-seed.ts')).seedPaperLesson(c), classId);
+    await p.goto(`${BASE}/class/${classId}/lesson/${itemId}`);
+    await p.locator('.task-row').first().waitFor();
+    await p.evaluate(() => (localStorage.setItem('ll.sheetView', '1'), window.dispatchEvent(new CustomEvent('elt:lesson-view', { detail: 'paper' }))));
+    // The Paper view: the same numbers in the tasks, and the worksheets after the lesson, the board right way round.
+    await p.waitForFunction(() => document.querySelector('.sh-worksheets')?.shadowRoot?.querySelectorAll('.ws-sheet').length === 3, null, { timeout: 20000 });
+    const view = await p.evaluate(() => {
+      const lesson = [...document.querySelectorAll('.sh-hit > div')].map((e) => e.shadowRoot?.textContent ?? '').join(' '), root = document.querySelector('.sh-worksheets').shadowRoot, land = root.querySelector('.page.land').getBoundingClientRect(), sheet = document.querySelector('.sh-sheet').getBoundingClientRect();
+      return { lesson, land: land.width > land.height, asWide: Math.abs(land.width - sheet.width) < 3, codes: document.querySelectorAll('.sh-sheet').length };
+    });
+    for (const word of ['Listening 1', 'Listening 2', 'Video 1', 'Worksheet 1', 'Worksheet 2', 'Worksheet 3', 'Half a page each: ']) if (!view.lesson.includes(word)) throw Error(`The Paper view does not say “${word}”: ${view.lesson}`);
+    if (!view.land || !view.asWide) throw Error('The Paper view does not show the board on a landscape page: ' + JSON.stringify(view));
+    await p.getByRole('menubar', { name: 'Lesson menus' }).getByRole('menuitem', { name: 'File', exact: true }).click();
+    await p.getByRole('menu', { name: 'File', exact: true }).getByRole('menuitem', { name: 'Print', exact: true }).click();
+    await p.getByRole('menu', { name: 'Print', exact: true }).getByRole('menuitem', { name: /^Worksheet/ }).click();
+    const ws = p.getByRole('dialog', { name: 'Worksheet' });
+    await ws.waitFor();
+    await ws.getByText(/^Teacher’s notes/).click();
+    const what = await ws.locator('.ws-what label').allInnerTexts();
+    if (what.join('|') !== 'The lesson’s pages|Worksheet 1 · Weekend talk|Worksheet 2 · Journey plans · A and B|Worksheet 3 · The late train') throw Error('The print window lists other things to print: ' + what.join('|'));
+    await axe(p, 'Print window', A11Y_FOUND);
+    await p.evaluate(() => { window.open = () => ({ document: { write(h) { window.__printed = h; }, close() {} }, focus() {} }); });
+    const print = async () => {
+      await p.evaluate(() => { window.__printed = ''; });
+      await ws.getByRole('button', { name: 'Print', exact: true }).click();
+      await p.waitForFunction(() => window.__printed, null, { timeout: 60000 });
+      const out = await b.newPage({ viewport: { width: 1300, height: 1200 } });
+      await out.setContent(await p.evaluate(() => window.__printed), { waitUntil: 'domcontentloaded' });
+      await out.waitForFunction(() => window.__laidOut, null, { timeout: 40000 });
+      return out;
+    };
+    const out = await print();
+    const saw = await out.evaluate(() => {
+      const pages = [...document.querySelectorAll('.page')], halves = document.querySelector('.page.halves'), box = halves.getBoundingClientRect(), cut = halves.querySelector('.ws-cut').getBoundingClientRect();
+      const [a, c] = [...halves.querySelectorAll('.ws-half')].map((x) => x.innerText.replace(/\s+/g, ' '));
+      const code = document.querySelector('.band-qr'), tile = code?.querySelector('.qr-code').getBoundingClientRect();
+      const svg = code?.querySelector('svg').getBoundingClientRect(), page = pages[0].getBoundingClientRect();
+      return {
+        order: pages.map((x) => (x.matches('.key-page') ? 'teacher' : x.matches('.land') ? 'landscape' : x.matches('.halves') ? 'halves' : x.matches('.cut-page') ? 'cards' : 'lesson')).join(),
+        middle: Math.abs(cut.top + cut.height / 2 - (box.top + box.height / 2)), edge: cut.width / box.width, a, c,
+        words: pages.map((x) => (/umbrella/.test(x.textContent) ? x.className : '')).filter(Boolean),
+        codes: document.querySelectorAll('.page .qr-code').length, onFirst: !!pages[0].querySelector('.band .band-qr'), size: tile ? (tile.width / page.width) * 210 : 0, address: code?.lastElementChild.innerText.replace(/\s/g, ''), svg: svg && { x: svg.x, y: svg.y, width: svg.width, height: svg.height },
+        media: [...pages[0].querySelectorAll('.qr-plain')].map((x) => x.innerText.replace(/\s+/g, ' ').trim()), key: pages.at(-1).innerText.toLowerCase(),
+      };
+    });
+    if (saw.order !== 'lesson,landscape,halves,cards,teacher') throw Error('The pages come in another order: ' + saw.order);
+    if (saw.middle > 1 || saw.edge < 0.99) throw Error('The cut line is not across the exact middle of the page: ' + JSON.stringify(saw));
+    if (!/Learner A/.test(saw.a) || !/from platform 4/.test(saw.a) || /Learner B|7\.20|Garden Street/.test(saw.a)) throw Error('Learner A’s half shows the wrong words: ' + saw.a);
+    if (!/Learner B/.test(saw.c) || !/7\.20/.test(saw.c) || /Learner A|platform 4|10\.55/.test(saw.c)) throw Error('Learner B’s half shows the wrong words: ' + saw.c);
+    if (saw.words.length !== 1 || !saw.words[0].includes('key-page')) throw Error('The words to explain are not only on the teacher’s page: ' + saw.words);
+    if (saw.codes !== 1 || !saw.onFirst || Math.abs(saw.size - 20) > 1) throw Error('There should be one 20 mm code, in the first page’s header: ' + JSON.stringify([saw.codes, saw.onFirst, saw.size]));
+    if (saw.media.join('|') !== 'Listening 1 Weekend plans|Listening 2 At the airport|Video 1 Street interviews|Listening 1 Weekend plans') throw Error('The tasks number the recordings and videos wrongly: ' + saw.media.join('|'));
+    for (const word of ['listening 1 · audioscript', 'listening 2 · audioscript', 'video 1 · video script', 'give each team two minutes']) if (!saw.key.includes(word)) throw Error(`The teacher’s page does not have “${word}”: ${saw.key}`);
+    // Read the code off the drawn page, square by square, against the address printed under it.
+    const { PNG } = require('pngjs'), QR = require('qrcode');
+    const [, code] = /\/p\/([a-z0-9]{12})$/.exec(saw.address) ?? [];
+    if (!code) throw Error('The address under the code is not a short one: ' + saw.address);
+    const want = QR.create(`${BASE}/p/${code}`, { errorCorrectionLevel: 'M' }).modules, shot = PNG.sync.read(await out.screenshot({ clip: saw.svg }));
+    let wrong = 0;
+    for (let y = 0; y < want.size; y++) for (let x = 0; x < want.size; x++) { const at = (Math.floor(((y + 0.5) / want.size) * shot.height) * shot.width + Math.floor(((x + 0.5) / want.size) * shot.width)) * 4; if (shot.data[at] < 128 !== !!want.get(y, x)) wrong++; }
+    if (wrong) throw Error(`The code on the page does not read as ${saw.address}: ${wrong} squares differ`);
+    // A real print mixes the directions: only the board's page is landscape.
+    const sizes = async (bytes) => p.evaluate(async (d) => { const pdf = await (await import('/src/pdf/pdfData.ts')).openPdf(new Uint8Array(d)); const all = []; for (let n = 1; n <= pdf.numPages; n++) { const v = (await pdf.getPage(n)).getViewport({ scale: 1 }); all.push(v.width > v.height ? 'L' : 'P'); } return all.join(''); }, [...bytes]);
+    const printed = await sizes(await out.pdf({ preferCSSPageSize: true, printBackground: true }));
+    if (printed !== 'PLPPP') throw Error('The browser’s own print has other page directions: ' + printed);
+    await out.close();
+    // The app's PDF has the same pages.
+    await ws.getByRole('button', { name: 'PDF', exact: true }).click();
+    const pv = p.locator('.pv');
+    await pv.waitFor({ timeout: 90000 });
+    const [dl] = await Promise.all([p.waitForEvent('download'), pv.getByRole('button', { name: 'Download', exact: true }).click()]);
+    const file = await sizes(readFileSync(await dl.path()));
+    if (file !== 'PLPPP') throw Error('The PDF has other page directions: ' + file);
+    await pv.getByRole('button', { name: 'Close', exact: true }).click();
+    await p.getByRole('button', { name: 'Close without saving', exact: true }).click();
+    await pv.waitFor({ state: 'hidden' });
+    // Only Worksheet 1.
+    for (const name of ['The lesson’s pages', /^Worksheet 2/, /^Worksheet 3/]) await ws.locator('.ws-what label').filter({ hasText: name }).locator('input').uncheck();
+    // The answer key and the notes have ticks of their own.
+    await ws.getByLabel('Answer key on a separate page', { exact: true }).uncheck();
+    await ws.getByLabel(/^Teacher’s notes/).uncheck();
+    const one = await print();
+    const only = await one.locator('.page').evaluateAll((all) => all.map((x) => x.innerText.replace(/\s+/g, ' ')));
+    if (only.length !== 1 || !/^Worksheet 1 Task 2 · One for each group Weekend talk/.test(only[0])) throw Error('Ticking only Worksheet 1 prints something else: ' + only.map((x) => x.slice(0, 80)).join(' | '));
+    await one.close();
+    // The same list printed again has the same code.
+    const saved = await p.evaluate(() => Object.keys(JSON.parse(localStorage.getItem('mockfs'))).filter((k) => k.startsWith('lessonCodes/')));
+    if (saved.join() !== `lessonCodes/${code}`) throw Error('Printing again made another code: ' + saved);
+
+    // The page it opens, on a phone, for someone who isn't signed in.
+    const phone = await s.ctx.newPage();
+    await phone.setViewportSize({ width: 390, height: 844 });
+    await phone.addInitScript(() => sessionStorage.setItem('mockuid', ''));
+    await phone.goto(`${BASE}/p/${code}`);
+    await phone.locator('.play-item').nth(2).waitFor();
+    const list = await phone.evaluate(() => ({ title: document.querySelector('h1').textContent, items: [...document.querySelectorAll('.play-item h2')].map((x) => [...x.children].map((e) => e.textContent).join(' ')), text: document.body.innerText, wide: document.documentElement.scrollWidth }));
+    if (list.title !== 'Present perfect' || list.items.join('|') !== 'Listening 1 Weekend plans|Listening 2 At the airport|Video 1 Street interviews') throw Error('The phone page lists other things: ' + JSON.stringify(list));
+    if (/Demo class|Mia|Journey plans|missed a flight/.test(list.text)) throw Error('The phone page shows more than the names of the sounds and videos: ' + list.text);
+    if (list.wide > 390) throw Error('The phone page is wider than a phone: ' + list.wide);
+    await axe(phone, 'Listen and watch page', A11Y_FOUND);
+    // One plays at a time.
+    const plays = phone.locator('.play-item').getByRole('button', { name: 'Play', exact: true });
+    await plays.first().click();
+    await phone.locator('.play-item').nth(0).getByRole('button', { name: 'Pause', exact: true }).waitFor();
+    await phone.locator('.play-item').nth(1).getByRole('button', { name: 'Play', exact: true }).click();
+    await phone.locator('.play-item').nth(1).getByRole('button', { name: 'Pause', exact: true }).waitFor();
+    await phone.locator('.play-item').nth(0).getByRole('button', { name: 'Play', exact: true }).waitFor();
+    // A locked task and a deleted recording say so, and keep their numbers. An address nobody has says so too.
+    await p.evaluate(async ({ classId, itemId }) => {
+      const { doc, updateDoc, deleteDoc } = await import('/test/mock/firestore.ts');
+      await updateDoc(doc({}, 'classes', classId, 'items', itemId, 'tasks', 'pl5'), { locked: true });
+      await deleteDoc(doc({}, 'classes', classId, 'media', 'mPlans'));
+    }, { classId, itemId });
+    await phone.reload();
+    await phone.getByText('Your teacher hasn’t opened this yet.').first().waitFor();
+    const after = await phone.locator('.play-item').allInnerTexts();
+    if (after.length !== 3 || !/^Listening 1[\s\S]*This isn’t here any more\. Ask your teacher\./.test(after[0]) || !/^Listening 2\s*Your teacher hasn’t opened this yet\.$/.test(after[1].trim())) throw Error('Locked and removed items do not say so: ' + JSON.stringify(after));
+    await phone.goto(`${BASE}/p/aaaaaaaaaaaa`);
+    await phone.getByText('This page isn’t here any more. Ask your teacher.').waitFor();
     return s;
   },
   'A class with nothing in it: make a lesson without a topic, and it opens': async (b) => {
@@ -8732,7 +9030,8 @@ const J = {
       for (const kind of ['items', 'topics']) for (const d of (await getDocs(collection({}, 'classes', c, kind))).docs) await deleteDoc(d.ref);
     }, classId);
     await p.goto(`${BASE}/class/${classId}`);
-    await p.locator('.empty').getByRole('button', { name: 'Make a lesson', exact: true }).click();
+    await see(p, 'text=Make your first lesson', 'how to start in an empty class');
+    await p.getByRole('button', { name: 'Make a lesson', exact: true }).click();
     await p.getByRole('textbox', { name: 'Title', exact: true }).fill('My first lesson');
     await p.keyboard.press('Enter');
     await p.waitForURL(/\/class\/[^/]+\/lesson\/[^/]+/);
@@ -8774,7 +9073,7 @@ if(!LIVE_PUBLIC && ONLY !== 'Public homepage') {
   const p = await c.newPage();
   await p.goto(`${BASE}/dev.html?seed&as=teacher`, { timeout: 180000 });
   await p.waitForFunction(() => !!window.__mockReady, null, { timeout: 180000 });
-  await p.waitForFunction(async()=>{if(!window.__mockReady)return false;await window.__mockReady;return true;},null,{timeout:180000});
+  await p.waitForFunction(()=>{if (!window.__mockDone) return false;return true;},null,{timeout:180000});
   await p.waitForFunction(() => !!localStorage.getItem('mockdemo'), null, { timeout: 180000 });
   for (const u of ['/archive', '/admin', '/messages', '/settings']) await p.goto(BASE + u, { timeout: 120000 }).catch(() => {});
   await p.waitForTimeout(1500);
@@ -8782,7 +9081,8 @@ if(!LIVE_PUBLIC && ONLY !== 'Public homepage') {
 }
 const results = [];
 try {
-  for (const [name, run] of Object.entries(J)) {
+  for (const [i, [name, run]] of Object.entries(J).entries()) {
+    if (LANE && i % LANE[1] !== LANE[0] - 1) continue;
     if (ONLY && !name.toLowerCase().includes(ONLY.toLowerCase())) continue;
     const t = Date.now();
     let s;

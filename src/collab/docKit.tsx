@@ -1,5 +1,5 @@
-import {StudioFormNode,newStudioForm} from '../coach/StudioFormNode';
-import {STUDIO_FORMS} from '../coach/studioForms';
+import {StudioFormNode,newStudioForm} from './StudioFormNode';
+import {STUDIO_FORMS} from './studioForms';
 import { InvestigationNode } from '../linguistics/InvestigationNode';
 import { auth } from '../lib/firebase';
 import { isLearnerEmail } from '../lib/learners';
@@ -202,7 +202,7 @@ const DOC_ALL: (Cmd | null)[] = [
   from('info', 'Basic', { label: 'Callout', hint: 'A coloured box for a rule, a tip or useful language' }),
   from('textbox', 'Basic'),
   from('reveal', 'Basic', { label: 'Toggle', hint: 'Hidden until someone opens it' }),
-  { key: 'image', label: 'Picture', hint: 'Upload, paste or choose from My Files', group: 'Media', run: (e) => pickPictures(e) },
+  { key: 'image', label: 'Picture', hint: 'Upload, choose from My Files or make one with AI', group: 'Media', run: (e) => pickPictures(e) },
   from('inline-video', 'Media'),
   from('linkcard', 'Media', { label: 'Video or web page', hint: 'A YouTube video, a sound file or a web page' }),
   { key: 'cite', label: 'Citation', hint: 'Cite a source from your Reading Journal', group: 'Writing', run: () => void window.dispatchEvent(new CustomEvent('ll:cite')) },

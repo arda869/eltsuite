@@ -23,12 +23,10 @@
 .tp-switch input.switch { align-self: center; }
 
 /* The list: one for each picker, opening over what is under it, with the suite's soft pop. */
-.tp-menu { position: absolute; left: 0; right: 0; top: 36px; z-index: 20; display: flex; flex-direction: column; gap: 4px; padding: 8px; border: 1px solid var(--hair); border-radius: 12px; background: var(--paper); box-shadow: 0 12px 32px var(--shadow), 0 2px 8px var(--shadow); transform-origin: top left; animation: top-menu-enter 160ms cubic-bezier(.2, .75, .3, 1) both; }
-@media (prefers-reduced-motion: reduce) { .tp-menu { animation: none; } }
+.tp-menu { position: absolute; left: 0; right: 0; top: 36px; z-index: 20; display: flex; flex-direction: column; gap: 4px; border: 1px solid var(--hair); border-radius: 12px; background: var(--paper); box-shadow: 0 12px 32px var(--shadow), 0 2px 8px var(--shadow); transform-origin: top left; }
 .tp-opt { display: flex; align-items: flex-start; gap: 12px; padding: 8px; border-radius: 8px; cursor: pointer; outline: none; }
-.tp-opt.is-on { background: var(--surface); }
-/* The suite's one menu highlight. */
-.tp-opt:is(:hover, :focus-visible):not(.is-off) { background: var(--menu-hover); }
+/* The suite's one menu highlight, on the chosen one too. */
+.tp-opt.is-on, .tp-opt:is(:hover, :focus-visible):not(.is-off) { background: var(--menu-hover); }
 .tp-opt.is-off { opacity: .5; cursor: default; }
 .tp-opt .tp-tile { width: 30px; height: 30px; background: var(--track); color: var(--ink); }
 .tp-opt .tp-tile svg { width: 18px; height: 18px; }

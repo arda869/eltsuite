@@ -14,7 +14,7 @@ from collections import Counter
 root = pathlib.Path(__file__).resolve().parent.parent
 source = pathlib.Path(sys.argv[1]) if len(sys.argv) > 1 else pathlib.Path('/tmp/elt-lucide-173/package')
 icons = source / 'icons'
-rows = [r for r in csv.DictReader((root / 'src/design/mapSymbolInventory.tsv').open(), delimiter='\t') if r['key'] and not r['key'].startswith('#')]
+rows = [r for r in csv.DictReader((root / 'src/figures/mapSymbolInventory.tsv').open(), delimiter='\t') if r['key'] and not r['key'].startswith('#')]
 assert len(rows) >= 200, f'Only {len(rows)} symbols'
 keys = [r['key'] for r in rows]
 assert len(keys) == len(set(keys)), [k for k, n in Counter(keys).items() if n > 1]
@@ -48,7 +48,7 @@ metadata = [
 for r in rows:
     metadata.append('  ' + json.dumps([r[k] for k in ('key', 'name', 'category', 'glyph', 'recognisable feature')], ensure_ascii=False) + ',')
 metadata += ['] as const;', '']
-(root / 'src/design/mapSymbolCatalog.ts').write_text('\n'.join(metadata))
+(root / 'src/figures/mapSymbolCatalog.ts').write_text('\n'.join(metadata))
 
 
 def shape_to_path(e):
@@ -88,9 +88,9 @@ out = ['// Converted from lucide-static v1.73.0 SVGs. See MAP_SYMBOL_LUCIDE_LICE
 for key, paths in lucide.items():
     out.append('  ' + json.dumps(key, ensure_ascii=False) + ': ' + json.dumps(paths, ensure_ascii=False) + ',')
 out += ['};', '']
-(root / 'src/design/mapSymbolLucide.ts').write_text('\n'.join(out))
+(root / 'src/figures/mapSymbolLucide.ts').write_text('\n'.join(out))
 
-inventory = ['# Designer map symbols', '', 'The picker, canvas and exported images use the same vector paths. Lucide SVGs come from `lucide-static` v1.73.0 and are covered by [Lucide’s licence](../src/design/MAP_SYMBOL_LUCIDE_LICENSE.txt). Bespoke icons were drawn for ELT Suite.', '', '| # | Category | Symbol | Glyph source | Recognisable feature |', '|---:|---|---|---|---|']
+inventory = ['# Map symbols', '', 'The picker, canvas and exported images use the same vector paths. Lucide SVGs come from `lucide-static` v1.73.0 and are covered by [Lucide’s licence](../src/figures/MAP_SYMBOL_LUCIDE_LICENSE.txt). Bespoke icons were drawn for ELT Suite.', '', '| # | Category | Symbol | Glyph source | Recognisable feature |', '|---:|---|---|---|---|']
 for i, r in enumerate(rows, 1):
     inventory.append(f"| {i} | {r['category']} | {r['name']} (`{r['key']}`) | {r['glyph']} | {r['recognisable feature']} |")
 (root / 'docs/map-symbol-inventory.md').write_text('\n'.join(inventory) + '\n')

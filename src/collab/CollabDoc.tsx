@@ -87,7 +87,6 @@ import { addTab, allTabsJSON, fieldOf, tabFragments, useDocTabs } from './tabs';
 import { yXmlFragmentToProsemirrorJSON } from 'y-prosemirror';
 import { PdfPreview } from '../components/PdfPreview';
 import { splitKey, type Responses } from '../lib/questions';
-import { documentSearchCard } from '../coach/documentIndex';
 
 // Tables and lists keep a document's own tools.
 const DOC_OWN_TOOLS = ['table', 'orderedList'] as const;
@@ -162,7 +161,7 @@ export type CollabProps = {
   heading?: ReactNode; // the page title, at the top of the canvas
   onCitationStyle?: () => void;
   toolSlot?: HTMLElement | null; // on its own page: the tools go up into the page's top bar
-  besideSlot?: HTMLElement | null; // on a narrow screen: whether it is saved, beside the title
+  besideSlot?: HTMLElement | null; // whether it is saved, beside the title
   menuSlot?: HTMLElement | null; // on its own page: the menus go up under the title in the top bar
 };
 
@@ -353,20 +352,18 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
     if (!editor || !synced || !mediaSpace?.startsWith('doc:') || eff !== 'edit') return;
     const docId = mediaSpace.slice(4);
     let timer = 0;
-    let last = '';
-    const saveCard = () => {
+    let last: string | null = null;
+    const saveWords = () => {
       if (session.provider.saveStatus !== 'saved') return;
-      const card = documentSearchCard(editor.getJSON());
-      const serialized = JSON.stringify(card);
-      if (serialized === last) return;
-      last = serialized;
       // Every tab's words, for search everywhere (src/search).
       const words = (n: JSONContent): string => (n.text ?? '') + (n.content ?? []).map(words).join('') + (['paragraph', 'heading', 'listItem', 'tableRow', 'tableCell'].includes(n.type ?? '') ? '\n' : '');
       const text = words(allTabsJSON(session.doc, (f) => yXmlFragmentToProsemirrorJSON(f)) as JSONContent).replace(/\n{3,}/g, '\n\n').slice(0, 200_000);
+      if (text === last) return;
+      last = text;
       void setDoc(fsDoc(db, 'sharedDocs', docId, 'index', 'text'), { text, at: Date.now() }).catch(() => {});
-      void updateDoc(fsDoc(db, 'sharedDocs', docId), { coachIndex: card, searchAt: Date.now() }).catch(() => { last = ''; });
+      void updateDoc(fsDoc(db, 'sharedDocs', docId), { searchAt: Date.now() }).catch(() => { last = null; });
     };
-    const schedule = () => { window.clearTimeout(timer); timer = window.setTimeout(saveCard, 1800); };
+    const schedule = () => { window.clearTimeout(timer); timer = window.setTimeout(saveWords, 1800); };
     editor.on('update', schedule);
     const stop = session.provider.watchSave(status => { if (status === 'saved') schedule(); });
     schedule();
@@ -556,7 +553,7 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
       const bytes = await htmlToPdf(docBodyHtml(content, title, o), o.layout?.runLogo ? await orgMark() : null, o.layout, title);
       setPdfPrev({ bytes, name: title || 'Document' });
     } catch (e) {
-      setPdfError('The PDF could not be created. Please try the download again.');
+      setPdfError('We couldn’t make the PDF just now. Try the download again.');
       console.error(e);
     }
   };
@@ -729,7 +726,7 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
     </OverflowToolbar>
   );
   // The menus go into the top bar, under the document's name, as in Google Docs.
-  const savedNote = besideSlot && narrow ? createPortal(<span className={'save-state cd-saved ' + saveStatus} role="status">{saveStatus === 'saved' ? 'Saved' : saveStatus === 'error' ? 'Not saved' : 'Saving…'}</span>, besideSlot) : null;
+  const savedNote = besideSlot ? createPortal(<span className={'save-state cd-saved ' + saveStatus} role="status">{saveStatus === 'saved' ? 'Saved' : saveStatus === 'error' ? 'Not saved' : 'Saving…'}</span>, besideSlot) : null;
   const inBar = (menus: ReactNode) => (menuSlot ? createPortal(menus, menuSlot) : menus);
   const pageTools0 = page && toolSlot
     ? createPortal(
