@@ -10,6 +10,15 @@ import type { Dist, Group, GroupSet } from './groups';
  *  prompt, writing the teacher marks and questions set as “no correct answer” have none. */
 export function hasCorrectAnswer(content: JSONContent | null | undefined): boolean {
   if (!content) return false;
+  // Asked on every draw of the editor: one answer for each content, which is a new object when it changes.
+  const known = CORRECT.get(content);
+  if (known !== undefined) return known;
+  const found = findCorrect(content);
+  CORRECT.set(content, found);
+  return found;
+}
+const CORRECT = new WeakMap<JSONContent, boolean>();
+function findCorrect(content: JSONContent): boolean {
   const { content: open, key } = splitKey(content, true);
   return questionIds(open).some((q) => {
     try { return scoreQuestion(key[q.id], undefined).max > 0; } catch { return false; }

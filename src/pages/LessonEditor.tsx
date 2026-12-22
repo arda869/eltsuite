@@ -1632,7 +1632,8 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
   // to hold it isn't shown, nor is the button that opens it.
   const paperView = sheet && mode === 'edit' && !preview;
   const paneContent = draft?.content ?? null;
-  const pane = useMemo(() => paneParts({ live: item?.type === 'lesson', paper: paperView, content: task?.kind === 'section' ? null : paneContent, versions: fam.length, exam: !!item && task?.kind !== 'section' && (item.type === 'exam' || !!task?.exam) }), [item?.type, paperView, paneContent, task?.kind, task?.exam, fam.length]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Not a hook: this is below the early returns above.
+  const pane = paneParts({ live: item?.type === 'lesson', paper: paperView, content: task?.kind === 'section' ? null : paneContent, versions: fam.length, exam: !!item && task?.kind !== 'section' && (item.type === 'exam' || !!task?.exam) });
   const settingsHere = !!task && !!draft && suiteStructure !== 'task' && !viewer && !preview && !(teachingHere && !editWhileTeaching);
   const settingsOpen = settingsHere && pane.any;
   const settingsEmpty = settingsHere && !pane.any;
