@@ -558,13 +558,16 @@ function Editor({ initialFile, classId, onSaved, onBack, routeId, becomes, reope
 
   // ---- Saving
   // address: whether this page takes the video's own address (not when it is about to close).
-  const save = async (address = true, as: { id: string; project: VideoProject } = { id: projectId, project: p }) => {
+  const busySaving = useRef(false), saveAgain = useRef<() => void>();
+  const save = async (address = true, as: { id: string; project: VideoProject } = { id: projectId, project: projectRef.current }) => {
     if (!ready || !uid) return false;
+    busySaving.current = true;
+    const now = projectRef.current;
     say("");
     setSaving(true);
     try {
       await saveProject(uid, as.id, as.project);
-      if (projectRef.current === p) setDirty(false);
+      if (projectRef.current === now) setDirty(false);
       setKept(true);
       if (address && !onSaved && routeId !== as.id) {
         becomes(as.id);
@@ -576,7 +579,14 @@ function Editor({ initialFile, classId, onSaved, onBack, routeId, becomes, reope
       return false;
     } finally {
       setSaving(false);
+      busySaving.current = false;
     }
+  };
+  // Ctrl S while the last Save is still going: what changed since is saved straight after it.
+  saveAgain.current = () => void save();
+  const saveKey = async () => {
+    for (let i = 0; busySaving.current && i < 300; i++) await new Promise((ok) => setTimeout(ok, 100));
+    if (alive.current && dirtyRef.current) saveAgain.current?.();
   };
   const saveAsNew = async () => {
     const title = (await askText("Save as a new video. The new video goes to My Files. This one stays as it is.", nextVersion(p.title), { ok: "Save as a new video" }))?.trim().slice(0, 160);
@@ -677,7 +687,9 @@ function Editor({ initialFile, classId, onSaved, onBack, routeId, becomes, reope
       const mod = e.metaKey || e.ctrlKey, k = e.key.toLowerCase(), field = on.closest("input:not([type=range]),textarea,select,[contenteditable=true]");
       if (mod && k === "s") {
         e.preventDefault();
-        if (!locked && !saving) void save();
+        if (locked) return;
+        if (busySaving.current) void saveKey();
+        else void save();
         return;
       }
       if (mod && k === "e") {

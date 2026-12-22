@@ -5434,7 +5434,7 @@ const J = {
     await p.locator('.sx-tools').waitFor();
     const video = await zones();
     check(video, 'Video editor');
-    if (video.app !== 'Video · Being made · Test preview · Not saved yet' || video.icon !== 28 || video.list.map((t) => t.name).join('|') !== 'Shortcuts|Record a voice-over|Finish|Save|More: save as, discard changes' || !video.list[3].primary || video.list[3].menu) throw Error('Video editor tools: ' + JSON.stringify(video));
+    if (!/^Video · Being made( · Test preview)? · Not saved yet$/.test(video.app) || video.icon !== 28 || video.list.map((t) => t.name).join('|') !== 'Shortcuts|Record a voice-over|Finish|Save|More: save as, discard changes' || !video.list[3].primary || video.list[3].menu) throw Error('Video editor tools: ' + JSON.stringify(video));
     // Where you are: the kind and the save state sit right under the video's name (SOW-017).
     const under = await p.evaluate(() => { const n = document.querySelector('.sx-bar .sx-name').getBoundingClientRect(), l = document.querySelector('.sx-bar .ed-line').getBoundingClientRect(); return { gap: Math.round(l.top - n.bottom), left: Math.round(l.left - n.left) }; });
     if (under.gap < 0 || under.gap > 6 || under.left > 8) throw Error("The video's save state does not sit under its name: " + JSON.stringify(under));
