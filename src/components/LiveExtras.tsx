@@ -2,7 +2,7 @@ import { TaskRenderer } from './TaskRenderer';
 import { ActivityStage } from '../communicative/ActivityStage';
 import { IconBtn } from './UiIcon';
 import { useDismiss } from '../lib/useDismiss';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { acknowledge, chime, useAnnouncements } from '../lib/announce';
 import { setSignal, useMySignal, type Reaction } from '../lib/session';
 import type { LiveState } from '../lib/live';
@@ -218,6 +218,22 @@ export function SpotlightCard({ spotlight, taskId, onClose }: { spotlight?: Live
 }
 
 // Learner: raise a hand, say "I'm stuck", or send a quick reaction.
+// The live bar's place: bottom left on a computer. On a phone it is a row of the lesson, under
+// Previous, Check and Next, so it never lies over them. --live-h tells that row how high to sit.
+export function LiveDock({ className = '', children }: { className?: string; children: ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const el = ref.current, column = el?.parentElement;
+    if (!el || !column) return;
+    const measure = () => column.style.setProperty('--live-h', `${el.offsetHeight}px`);
+    const watch = new ResizeObserver(measure);
+    watch.observe(el);
+    measure();
+    return () => { watch.disconnect(); column.style.removeProperty('--live-h'); };
+  }, []);
+  return <div ref={ref} className={'live-float' + (className ? ' ' + className : '')}>{children}</div>;
+}
+
 export function SignalBar({ classId, uid, name, learnerId }: { classId: string; uid?: string; name: string; learnerId: string }) {
   const me = useMySignal(classId, uid);
   const [open, setOpen] = useState(false);

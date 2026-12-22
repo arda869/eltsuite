@@ -66,7 +66,7 @@ import { isLive, isSynced, liveRef, revealedCount, revealedSingles, revealedSubs
 import { TextSizeControl } from '../components/TextSizeControl';
 import { MessagesButton } from '../components/MessagesButton';
 import { NoticeToasts } from '../components/NoticeToasts';
-import { AnnouncementCards, PickedBanner, SignalBar, SpotlightCard, TimerChip } from '../components/LiveExtras';
+import { AnnouncementCards, LiveDock, PickedBanner, SignalBar, SpotlightCard, TimerChip } from '../components/LiveExtras';
 import { DEFAULT_CODES, useAnnotations } from '../lib/annotations';
 import { AnnotationLayer } from '../components/AnnotationLayer';
 import { ClassAvatarsContext, useLearnerAvatars } from '../lib/avatars';
@@ -632,13 +632,6 @@ export function LearnerLesson() {
       {NOTEBOOK && nbMe && <NotebookDrawer open={nbOpen} onClose={() => (setNbOpen(false), setNbPrefill(null), setNbFocus(null))} classId={classId} c={c} me={nbMe} items={nbItems.filter((i) => !i.topicId || nbTopics.some((t) => t.id === i.topicId))} topics={nbTopics} prefill={nbPrefill} onPrefillDone={() => setNbPrefill(null)} focus={nbFocus} context={{ itemId, taskId: current }} />}
       {liveHere && race && user && learnerId && <RacePhone classId={classId} race={race} uid={user.uid} learnerId={learnerId} />}
       {liveHere && live?.poll && user && <PollCard classId={classId} poll={live.poll} me={{ uid: user.uid, learnerId, name: profile?.role === 'learner' ? profile.displayName : '' }} />}
-      {liveHere && (
-        <div className="live-float">
-          <TimerChip timer={live?.timer} />
-          <PickedBanner picked={live?.picked} me={learnerId} />
-          <SignalBar classId={classId} uid={user?.uid} name={profile?.role === 'learner' ? profile.displayName : ''} learnerId={learnerId} />
-        </div>
-      )}
       <NoticeToasts classId={classId} to={learnerId} link={(i, t) => (i === 'disc' ? `/discuss/${t}` : `/learn/${i}?task=${t}`)} />
       <div className={'lesson-layout learner' + panels.cls}>
         <button type="button" className="mobile-task-toggle" aria-expanded={taskListOpen} aria-controls="learner-task-list" onClick={() => setTaskListOpen((open) => !open)}>
@@ -947,3 +940,10 @@ export function LearnerLesson() {
     </ClassAvatarsContext.Provider>
   );
 }
+        {liveHere && (
+          <LiveDock>
+            <TimerChip timer={live?.timer} />
+            <PickedBanner picked={live?.picked} me={learnerId} />
+            <SignalBar classId={classId} uid={user?.uid} name={profile?.role === 'learner' ? profile.displayName : ''} learnerId={learnerId} />
+          </LiveDock>
+        )}
