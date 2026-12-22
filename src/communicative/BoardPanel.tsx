@@ -16,8 +16,7 @@ import { ACTIVITY_COLOURS, BOARD_RULE, BOARD_SQUARES, boardMoverOf, boardSquares
 // colour, and its rules, folded. Who plays is the task's Interaction (Teach live); the turn order is changed
 // there while the game runs.
 
-export const BOARD_SHAPES: readonly (readonly [BoardStyle, string])[] = [['snake', 'Winding path'], ['spiral', 'Spiral'], ['ladders', 'Snakes and ladders'], ['track', 'Race track'], ['ring', 'Circular ring'], ['circles', 'Ring of bubbles'], ['border', 'Squares round the edge']];
-const FREE: BoardStyle[] = ['track', 'circles', 'ring', 'border'];
+export const BOARD_SHAPES: readonly (readonly [BoardStyle, string])[] = [['snake', 'Winding path'], ['ring', 'Circular ring'], ['ladders', 'Snakes and ladders']];
 
 /** Gives the board at `pos` this many squares, as one step: squares are kept from the start, Finish stays last.
  * Returns what went wrong, or ''. */
@@ -68,7 +67,7 @@ export function BoardPanel({ editor, node, pos, update }: ElementProps) {
             </label>
           </div>
           {error ? <p className="error small" role="alert">{error}</p> : <PHint>{range.min} to {range.max} squares for this shape, with Start and Finish.</PHint>}
-          {FREE.includes(style) && <PField label="In the middle of the board" value={s.boardCentre ?? ''} placeholder="For example: Tell us about…" set={(v) => set({ boardCentre: v.trim() ? v.slice(0, 60) : undefined })} />}
+          {style === 'ring' && <PField label="In the middle of the board" value={s.boardCentre ?? ''} placeholder="For example: Tell us about…" set={(v) => set({ boardCentre: v.trim() ? v.slice(0, 60) : undefined })} />}
           <div className="el-field">
             <span className="el-label">Colour</span>
             <span className="ca-swatches" role="radiogroup" aria-label="Colours">

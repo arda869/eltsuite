@@ -1327,30 +1327,14 @@ function oppositePairs(values) {
   return pairs;
 }
 function boardLayout(count, style = "snake", wide = false) {
-  const spread = style === "spiral" ? 1.5 : wide && style !== "ladders" && count > 16 ? 1.7 : 1;
+  const spread = wide && boardStyleOf(style) !== "ladders" && count > 16 ? 1.7 : 1;
   const cols = Math.ceil(Math.sqrt(count * spread)), rows = Math.ceil(count / cols);
   const cells = [];
-  if (style === "spiral") {
-    let left = 1, right = cols, top = 1, bottom = rows;
-    while (left <= right && top <= bottom) {
-      for (let col = left; col <= right; col++) cells.push({ row: top, col });
-      top++;
-      for (let row = top; row <= bottom; row++) cells.push({ row, col: right });
-      right--;
-      if (top <= bottom) {
-        for (let col = right; col >= left; col--) cells.push({ row: bottom, col });
-        bottom--;
-      }
-      if (left <= right) {
-        for (let row = bottom; row >= top; row--) cells.push({ row, col: left });
-        left++;
-      }
-    }
-  } else for (let n = 0; n < count; n++) {
+  for (let n = 0; n < count; n++) {
     const row = Math.floor(n / cols), col = n % cols;
     cells.push({ row: rows - row, col: row % 2 === 0 ? col + 1 : cols - col });
   }
-  return { cols, rows, cells: cells.slice(0, count) };
+  return { cols, rows, cells };
 }
 var boardMoverOf = (mover) => mover === "coin" ? "coin" : "die";
 var BOARD_RULE = {
@@ -1359,88 +1343,21 @@ var BOARD_RULE = {
 };
 var BOARD_SQUARES = {
   snake: { min: 4, max: 100 },
-  ladders: { min: 10, max: 100 },
-  spiral: { min: 12, max: 40 },
-  track: { min: 12, max: 36 },
-  ring: { min: 12, max: 36 },
-  circles: { min: 8, max: 24 },
-  border: { min: 12, max: 36 }
+  ring: { min: 8, max: 36 },
+  ladders: { min: 10, max: 100 }
 };
 var boardSquares = (style) => BOARD_SQUARES[boardStyleOf(style)];
-var boardStyleOf = (style) => style === "spiral" || style === "ladders" || style === "track" || style === "circles" || style === "ring" || style === "border" ? style : "snake";
-var FREE_BOARDS = ["track", "circles", "ring", "border"];
+var OLD_BOARD_STYLES = { spiral: "snake", path: "snake", track: "ring", circles: "ring", border: "ring" };
+var boardStyleOf = (style) => style === "snake" || style === "ring" || style === "ladders" ? style : OLD_BOARD_STYLES[style ?? ""] ?? "snake";
+var FREE_BOARDS = ["ring"];
 var BOARD_W = 1e3;
 var BOARD_H = 680;
-function boardSpots(count, style) {
+function boardSpots(count, _style) {
   const n = Math.max(2, count);
-  if (style === "border") {
-    let cols = 4, rows = 3;
-    for (cols = 4; cols < 30; cols++) {
-      rows = Math.max(3, Math.round(cols * BOARD_H / BOARD_W));
-      if (2 * cols + 2 * (rows - 2) >= n) break;
-    }
-    const cw = BOARD_W / cols, ch = BOARD_H / rows, out = [];
-    const push = (c, r) => out.push({ x: c * cw + cw / 2, y: r * ch + ch / 2, w: cw - 6, h: ch - 6, angle: 0, round: false });
-    for (let c = 0; c < cols; c++) push(c, 0);
-    for (let r = 1; r < rows; r++) push(cols - 1, r);
-    for (let c = cols - 2; c >= 0; c--) push(c, rows - 1);
-    for (let r = rows - 2; r >= 1; r--) push(0, r);
-    return out.slice(0, count);
-  }
-  if (style === "ring") return Array.from({ length: n }, (_, i) => {
+  return Array.from({ length: n }, (_, i) => {
     const angle = -Math.PI / 2 + (i + 0.5) / n * Math.PI * 2;
     return { x: 500 + 360 * Math.cos(angle), y: 340 + 230 * Math.sin(angle), w: Math.hypot(233 * Math.cos(angle), 176 * Math.sin(angle)) * 0.68, h: Math.min(88, Math.hypot(360 * Math.sin(angle), 230 * Math.cos(angle)) * Math.PI * 2 / n * 0.68), angle: Math.atan2(176 * Math.sin(angle), 233 * Math.cos(angle)) * 180 / Math.PI, round: false };
   });
-  const cx = BOARD_W / 2, cy = BOARD_H / 2;
-  const R = style === "track" ? 230 : 0, straight = style === "track" ? 400 : 0;
-  const pts = [];
-  if (style === "track") {
-    const per = 2 * straight + 2 * Math.PI * R;
-    for (let i = 0; i < n; i++) {
-      let d2 = i / n * per - straight / 2;
-      if (d2 < 0) d2 += per;
-      let x, y, a;
-      if (d2 < straight) {
-        x = cx - straight / 2 + d2;
-        y = cy - R;
-        a = 0;
-      } else if (d2 < straight + Math.PI * R) {
-        const t = (d2 - straight) / R - Math.PI / 2;
-        x = cx + straight / 2 + R * Math.cos(t);
-        y = cy + R * Math.sin(t);
-        a = t + Math.PI / 2;
-      } else if (d2 < 2 * straight + Math.PI * R) {
-        x = cx + straight / 2 - (d2 - straight - Math.PI * R);
-        y = cy + R;
-        a = Math.PI;
-      } else {
-        const t = (d2 - 2 * straight - Math.PI * R) / R + Math.PI / 2;
-        x = cx - straight / 2 + R * Math.cos(t);
-        y = cy + R * Math.sin(t);
-        a = t + Math.PI / 2;
-      }
-      pts.push({ x, y, a });
-    }
-    const len = per / n;
-    return pts.map((p) => ({ x: p.x, y: p.y, w: Math.max(40, len - 6), h: 118, angle: p.a * 180 / Math.PI, round: false }));
-  }
-  const rx = 400, ry = 250;
-  const perim = Math.PI * (3 * (rx + ry) - Math.sqrt((3 * rx + ry) * (rx + 3 * ry)));
-  const samples = 720, acc = [];
-  let d = 0, prev = { x: cx, y: cy - ry };
-  for (let k = 0; k <= samples; k++) {
-    const t = -Math.PI / 2 + k / samples * Math.PI * 2;
-    const p = { x: cx + rx * Math.cos(t), y: cy + ry * Math.sin(t) };
-    d += Math.hypot(p.x - prev.x, p.y - prev.y);
-    acc.push({ ...p, d });
-    prev = p;
-  }
-  const size = Math.min(132, perim / n * 0.92);
-  return Array.from({ length: n }, (_, i) => {
-    const target = i / n * perim;
-    const p = acc.find((q) => q.d >= target) ?? acc[0];
-    return { x: p.x, y: p.y, w: size, h: size, angle: 0, round: true };
-  }).slice(0, count);
 }
 function boardJumps(count) {
   const { cols, cells } = boardLayout(count, "snake"), jumps = {}, used = /* @__PURE__ */ new Set([0, count - 1]);
@@ -1469,23 +1386,6 @@ function boardJumps(count) {
 }
 function boardArt(count, style) {
   const kind = boardStyleOf(style);
-  if (kind === "spiral") {
-    const { cols: cols2, rows: rows2, cells: cells2 } = boardLayout(count, "spiral"), n = cells2.length;
-    const c = cells2.map((p) => ({ x: p.col - 0.5, y: p.row - 0.5 }));
-    const mid = (a, b) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
-    const back = (a, b) => ({ x: a.x + (a.x - b.x) * 0.02, y: a.y + (a.y - b.y) * 0.02 });
-    const pt = (p) => `${p.x.toFixed(3)} ${p.y.toFixed(3)}`;
-    const first = n > 1 ? back(c[0], c[1]) : c[0], last = n > 1 ? back(c[n - 1], c[n - 2]) : c[0];
-    const edge = `<polyline class="sp-edge" points="${[first, ...c, last].map(pt).join(" ")}" stroke-width=".845"/>`;
-    const kind2 = (i) => i === 0 ? "start" : i === n - 1 ? "finish" : i % 2 ? "even" : "odd";
-    const spaces = c.map((p, i) => `<polyline class="sp-cell ${kind2(i)}" points="${[i ? mid(c[i - 1], p) : p, p, i < n - 1 ? mid(p, c[i + 1]) : p].map(pt).join(" ")}" stroke-width=".8"/>`).join("");
-    const caps = n > 1 ? `<polyline class="sp-cell sp-cap start" points="${pt(c[0])} ${pt(first)}" stroke-width=".8"/><polyline class="sp-cell sp-cap finish" points="${pt(c[n - 1])} ${pt(last)}" stroke-width=".8"/>` : "";
-    const lines = c.slice(1).map((p, i) => {
-      const m = mid(c[i], p), dx = Math.sign(p.x - c[i].x), dy = Math.sign(p.y - c[i].y);
-      return `<line class="sp-div" x1="${(m.x - dy * 0.4).toFixed(3)}" y1="${(m.y + dx * 0.4).toFixed(3)}" x2="${(m.x + dy * 0.4).toFixed(3)}" y2="${(m.y - dx * 0.4).toFixed(3)}"/>`;
-    }).join("");
-    return `<svg class="board-art board-art-spiral" viewBox="0 0 ${cols2} ${rows2}" preserveAspectRatio="none" aria-hidden="true">${edge}${spaces}${caps}${lines}</svg>`;
-  }
   if (kind !== "ladders") return "";
   const { cols, rows, cells } = boardLayout(count, "snake");
   const at = (n) => ({ x: cells[n].col - 0.5, y: cells[n].row - 0.5 });

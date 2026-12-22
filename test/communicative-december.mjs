@@ -102,9 +102,9 @@ test('print revisions remove redundant answer spaces and preserve ring/bubble co
   const survey = config('survey', 1); survey.items[0].options = ['Walk', 'Bus']; const surveyHtml = printActivity(survey)[0].html; assert.ok(!surveyHtml.includes('Tally')); assert.equal((surveyHtml.match(/pa-tick-box/g) ?? []).length, 10);
   assert.ok(!printActivity(config('guessChart', 4))[0].html.includes('pa-chart-rays'));
   assert.ok(!printActivity(config('findSomeone', 6))[0].html.includes('pa-answer-line'));
-  const c = config('board', 30, { boardStyle: 'ring' }); assert.equal(boardStyleOf('ring'), 'ring'); assert.equal(boardStyleOf('circles'), 'circles'); assert.equal(boardSpots(30, 'ring').length, 30);
+  const c = config('board', 30, { boardStyle: 'ring' }); assert.equal(boardStyleOf('ring'), 'ring'); assert.equal(boardStyleOf('circles'), 'ring'); assert.equal(boardSpots(30, 'ring').length, 30);
   const html = printActivity(c)[0].html; assert.equal((html.match(/class="pa-sector /g) ?? []).length, 30); assert.ok(html.includes(ringSector(3, 30)));
-  assert.ok(printActivity(c, { mono: true })[0].html.includes('pa-mono')); assert.ok(boardSpots(30, 'circles').every(s => s.round));
+  assert.ok(printActivity(c, { mono: true })[0].html.includes('pa-mono')); assert.ok(boardSpots(30, 'ring').every(s => !s.round));
 });
 
 
@@ -116,4 +116,35 @@ test('copying a maze remaps its private path and endpoints without changing the 
   assert.deepEqual(copied.settings.mazePath, [0, 1, 2, 5].map(n => copied.items[n].id));
   assert.equal(copied.settings.mazeStart, copied.items[0].id); assert.equal(copied.settings.mazeFinish, copied.items[5].id);
   assert.deepEqual(validateActivity(copied), []);
+});
+
+test('a board saved with a shape no longer offered opens as the nearest shape, with every square, word and a game in progress kept', () => {
+  const now = { spiral: 'snake', path: 'snake', track: 'ring', circles: 'ring', border: 'ring', snake: 'snake', ring: 'ring', ladders: 'ladders', '': 'snake' };
+  for (const [old, shape] of Object.entries(now)) assert.equal(boardStyleOf(old || undefined), shape);
+  const four = [{ id: 'a', name: 'Amina', learnerId: 'la' }, { id: 'b', name: 'Ben', learnerId: 'lb' }, { id: 'c', name: 'Chen', learnerId: 'lc' }, { id: 'd', name: 'Dana', learnerId: 'ld' }];
+  for (const [old, shape] of [['spiral', 'snake'], ['track', 'ring'], ['circles', 'ring'], ['border', 'ring']]) {
+    // 24 squares suit every old shape (circles took 8 to 24) and the shape each opens as.
+    const board = style => { const c = config('board', 24, { boardStyle: style, boardCentre: 'Have you ever…?' }); c.items[0].special = 'start'; c.items[23].special = 'finish'; c.items[7].special = 'back'; c.items[7].move = 2; c.items[13].special = 'again'; c.items[18].special = 'miss'; return c; };
+    const saved = board(old), same = board(shape);
+    assert.deepEqual(validateActivity(saved), [], `${old} is still a valid board`);
+    // A game in progress: the same rolls give the same places and the same turn, on the old name and the new.
+    const who = s => (s.people[s.turn % s.people.length] ?? s.people[0]).id;
+    const play = c => { let s = transition(c, initialActivity(c, four), { type: 'start' }, teacher, 1000); for (let n = 0; n < 9; n++) s = transition(c, s, { type: 'roll', die: (n * 5) % 6 + 1 }, teacher, 2000 + n); return s; };
+    const a = play(saved), b = play(same);
+    assert.ok(Object.values(a.positions).some(p => p > 0), 'the game moved');
+    assert.deepEqual(a.positions, b.positions); assert.equal(a.turn, b.turn); assert.deepEqual(a.skip, b.skip);
+    // Opening it changes nothing in the game: the state is read as it is, and the learner gets every square and word.
+    const seen = configForLearner(saved, a, 'a'), view = stateForLearner(saved, a, 'a');
+    assert.deepEqual(view.positions, a.positions); assert.equal(view.turn, a.turn);
+    assert.deepEqual(seen.items.map(i => i.title), saved.items.map(i => i.title)); assert.equal(seen.settings.boardCentre, 'Have you ever…?'); assert.equal(seen.settings.boardStyle, old);
+    // The next roll moves by the die alone: only snakes and ladders has jumps, and no old shape opens as it.
+    const next = transition(saved, a, { type: 'roll', die: 3 }, teacher, 3000), mover = who(next), before = a.positions[mover] ?? 0, landed = Math.min(23, before + 3);
+    assert.equal(next.positions[mover], saved.items[landed].special === 'back' ? landed - 2 : landed, `${old}: a roll moves by the die alone`);
+    assert.equal(printActivity(saved)[0].html.length > 0, true);
+  }
+  // Snakes and ladders keeps its jumps, mid-game too.
+  assert.equal(boardStyleOf('ladders'), 'ladders');
+  // The circular ring takes the 8 squares the ring of bubbles took.
+  assert.deepEqual(validateActivity({ ...config('board', 8, { boardStyle: 'circles' }) }).filter(e => e.field === 'items' && /squares/.test(e.message)), []);
+  assert.ok(validateActivity(config('board', 7, { boardStyle: 'ring' })).some(e => /8 to 36/.test(e.message)));
 });

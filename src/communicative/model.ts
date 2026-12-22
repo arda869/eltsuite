@@ -54,7 +54,7 @@ export type ActivitySettings = {
   dominoPlay?: 'chain' | 'hands' | 'team' | 'solo'; // dominoes: order the whole line, take turns from your own tiles, place your own tiles as a team (no turns), or build the whole line on your own
   // mode (how the rooms are laid out) and way (how the task is done) are worked out from the task's Interaction
   // (way.ts). Older activities saved a mode of their own; it is read only when the task has no Interaction.
-  mode: 'class' | 'groups' | 'individual'; way?: Interaction; teamScoring?: boolean; teamNames?: Record<string,string>; turnOrderIds?: string[]; boardStyle?: 'snake' | 'spiral' | 'ladders' | 'track' | 'circles' | 'ring' | 'border'; turnOrder?: 'fixed' | 'random';
+  mode: 'class' | 'groups' | 'individual'; way?: Interaction; teamScoring?: boolean; teamNames?: Record<string,string>; turnOrderIds?: string[]; boardStyle?: string; /* a BoardStyle, or the name of a shape no longer offered: always read it with boardStyleOf */ turnOrder?: 'fixed' | 'random';
   gridSize?: 3 | 4 | 5; freeCentre?: boolean; winRule?: 'line' | 'twoLines' | 'full'; showCalls?: boolean;
   learnerCalls?: 'none' | 'current' | 'list';
   seconds?: number; timerDirection?: 'down' | 'up'; timerFor?: 'class' | 'individual' | 'group'; timerSize?: 'large' | 'inline'; pinsVisible?: 'reveal' | 'after' | 'always'; pinMove?: boolean; colours?: ActivityColours; scoring?: boolean; useful?: string; listenerTask?: string;
@@ -297,34 +297,22 @@ export function oppositePairs(values: readonly { id: string; value: number }[]):
   return pairs;
 }
 
-// One layout for the live board and its printed counterpart. Coordinates are
-// one-based CSS grid lines; the spiral remains contiguous for partial rows.
-export function boardLayout(count: number, style: ActivitySettings['boardStyle'] = 'snake', wide = false) {
-  // The spiral is a landscape board (about 3:2); the others are about square. On a screen (wide), a
-  // big grid board spreads sideways too, so the whole board fits without scrolling. Ladders keep their
-  // layout, because the ladders and snakes are drawn on it.
-  const spread = style === 'spiral' ? 1.5 : wide && style !== 'ladders' && count > 16 ? 1.7 : 1;
+// One layout for the live board and its printed counterpart. Coordinates are one-based CSS grid lines.
+export function boardLayout(count: number, style: string = 'snake', wide = false) {
+  // The boards are about square. On a screen (wide), a big winding path spreads sideways too, so the whole
+  // board fits without scrolling. Snakes and ladders keep their layout, because they are drawn on it.
+  const spread = wide && boardStyleOf(style) !== 'ladders' && count > 16 ? 1.7 : 1;
   const cols = Math.ceil(Math.sqrt(count * spread)), rows = Math.ceil(count / cols);
   const cells: { row: number; col: number }[] = [];
-  if (style === 'spiral') {
-    let left = 1, right = cols, top = 1, bottom = rows;
-    while (left <= right && top <= bottom) {
-      for (let col = left; col <= right; col++) cells.push({ row: top, col });
-      top++;
-      for (let row = top; row <= bottom; row++) cells.push({ row, col: right });
-      right--;
-      if (top <= bottom) { for (let col = right; col >= left; col--) cells.push({ row: bottom, col }); bottom--; }
-      if (left <= right) { for (let row = bottom; row >= top; row--) cells.push({ row, col: left }); left++; }
-    }
-  } else for (let n = 0; n < count; n++) {
+  for (let n = 0; n < count; n++) {
     const row = Math.floor(n / cols), col = n % cols;
     cells.push({ row: rows - row, col: row % 2 === 0 ? col + 1 : cols - col });
   }
-  return { cols, rows, cells: cells.slice(0, count) };
+  return { cols, rows, cells };
 }
 
-// Board styles. Old boards saved as 'path' (a grid read left to right) now show as the winding path.
-export type BoardStyle = 'snake' | 'spiral' | 'ladders' | 'track' | 'circles' | 'ring' | 'border';
+// Board shapes: the winding path, the circular ring, and snakes and ladders.
+export type BoardStyle = 'snake' | 'ring' | 'ladders';
 // How learners move on a board. Games saved before the choice existed use the die.
 export type BoardMover = 'die' | 'coin';
 export const boardMoverOf = (mover?: string): BoardMover => mover === 'coin' ? 'coin' : 'die';
@@ -333,69 +321,32 @@ export const BOARD_RULE: Record<BoardMover, string> = {
   coin: 'Flip the coin. Heads moves 1 square. Tails moves 2 squares.',
 };
 // How many squares each board takes, Start and Finish included. The winding path and snakes and ladders
-// grow as far as a lesson needs; the drawn boards are capped so they stay good-looking and readable.
+// grow as far as a lesson needs; the ring is capped so it stays good-looking and readable.
 export const BOARD_SQUARES: Record<BoardStyle, { min: number; max: number }> = {
-  snake: { min: 4, max: 100 }, ladders: { min: 10, max: 100 }, spiral: { min: 12, max: 40 },
-  track: { min: 12, max: 36 }, ring: { min: 12, max: 36 }, circles: { min: 8, max: 24 }, border: { min: 12, max: 36 },
+  snake: { min: 4, max: 100 }, ring: { min: 8, max: 36 }, ladders: { min: 10, max: 100 },
 };
 export const boardSquares = (style?: string) => BOARD_SQUARES[boardStyleOf(style)];
-export const boardStyleOf = (style?: string): BoardStyle => style === 'spiral' || style === 'ladders' || style === 'track' || style === 'circles' || style === 'ring' || style === 'border' ? style : 'snake';
-/** Boards drawn freely rather than on a grid: a race track, a ring of bubbles, or squares round the edge. */
-export const FREE_BOARDS: BoardStyle[] = ['track', 'circles', 'ring', 'border'];
+// The one place that knows the shapes no longer offered. A board saved with one of them opens as the shape
+// nearest to it, with every square and word kept; its saved content is not rewritten. 'path' (the first
+// boards, a grid read left to right) and anything unknown are the winding path.
+const OLD_BOARD_STYLES: Record<string, BoardStyle> = { spiral: 'snake', path: 'snake', track: 'ring', circles: 'ring', border: 'ring' };
+export const boardStyleOf = (style?: string): BoardStyle => style === 'snake' || style === 'ring' || style === 'ladders' ? style : OLD_BOARD_STYLES[style ?? ''] ?? 'snake';
+/** Boards drawn freely rather than on a grid: the circular ring. */
+export const FREE_BOARDS: readonly string[] = ['ring'];
 export type BoardSpot = { x: number; y: number; w: number; h: number; angle: number; round: boolean };
 export const BOARD_W = 1000, BOARD_H = 680;
 /**
- * Where each space is on a free board (in a 1000 × 680 board), in order from Start.
- * track: rounded tiles round a stadium-shaped race track, turned to follow it.
- * circles: bubbles round an oval, like a speaking game.
- * border: squares round the edge of the board, as in a classic board game.
+ * Where each space is on the circular ring (in a 1000 × 680 board), in order from Start.
  * The middle stays free for the board's question (boardCentre).
  */
-export function boardSpots(count: number, style: BoardStyle): BoardSpot[] {
+export function boardSpots(count: number, _style?: string): BoardSpot[] {
   const n = Math.max(2, count);
-  if (style === 'border') {
-    let cols = 4, rows = 3;
-    for (cols = 4; cols < 30; cols++) { rows = Math.max(3, Math.round(cols * BOARD_H / BOARD_W)); if (2 * cols + 2 * (rows - 2) >= n) break; }
-    const cw = BOARD_W / cols, ch = BOARD_H / rows, out: BoardSpot[] = [];
-    const push = (c: number, r: number) => out.push({ x: c * cw + cw / 2, y: r * ch + ch / 2, w: cw - 6, h: ch - 6, angle: 0, round: false });
-    for (let c = 0; c < cols; c++) push(c, 0);
-    for (let r = 1; r < rows; r++) push(cols - 1, r);
-    for (let c = cols - 2; c >= 0; c--) push(c, rows - 1);
-    for (let r = rows - 2; r >= 1; r--) push(0, r);
-    return out.slice(0, count);
-  }
-  if (style === 'ring') return Array.from({ length: n }, (_, i) => {
+  return Array.from({ length: n }, (_, i) => {
     const angle = -Math.PI / 2 + (i + .5) / n * Math.PI * 2;
     // Words run along each sector's radius. A narrow column across the ring
     // would force every word onto a new line and collide with its neighbours.
     return { x: 500 + 360 * Math.cos(angle), y: 340 + 230 * Math.sin(angle), w: Math.hypot(233 * Math.cos(angle), 176 * Math.sin(angle)) * .68, h: Math.min(88, Math.hypot(360 * Math.sin(angle), 230 * Math.cos(angle)) * Math.PI * 2 / n * .68), angle: Math.atan2(176 * Math.sin(angle), 233 * Math.cos(angle)) * 180 / Math.PI, round: false };
   });
-  // A loop: a stadium (track) or an oval (circles), sampled at equal steps along it.
-  const cx = BOARD_W / 2, cy = BOARD_H / 2;
-  const R = style === 'track' ? 230 : 0, straight = style === 'track' ? 400 : 0;
-  const pts: { x: number; y: number; a: number }[] = [];
-  if (style === 'track') {
-    const per = 2 * straight + 2 * Math.PI * R;
-    for (let i = 0; i < n; i++) {
-      let d = (i / n) * per - straight / 2; if (d < 0) d += per;
-      let x: number, y: number, a: number;
-      if (d < straight) { x = cx - straight / 2 + d; y = cy - R; a = 0; }
-      else if (d < straight + Math.PI * R) { const t = (d - straight) / R - Math.PI / 2; x = cx + straight / 2 + R * Math.cos(t); y = cy + R * Math.sin(t); a = t + Math.PI / 2; }
-      else if (d < 2 * straight + Math.PI * R) { x = cx + straight / 2 - (d - straight - Math.PI * R); y = cy + R; a = Math.PI; }
-      else { const t = (d - 2 * straight - Math.PI * R) / R + Math.PI / 2; x = cx - straight / 2 + R * Math.cos(t); y = cy + R * Math.sin(t); a = t + Math.PI / 2; }
-      pts.push({ x, y, a });
-    }
-    const len = per / n;
-    return pts.map((p) => ({ x: p.x, y: p.y, w: Math.max(40, len - 6), h: 118, angle: (p.a * 180) / Math.PI, round: false }));
-  }
-  // circles: an oval, with bubbles as big as the spacing allows.
-  const rx = 400, ry = 250;
-  const perim = Math.PI * (3 * (rx + ry) - Math.sqrt((3 * rx + ry) * (rx + 3 * ry)));
-  const samples = 720, acc: { x: number; y: number; d: number }[] = [];
-  let d = 0, prev = { x: cx, y: cy - ry };
-  for (let k = 0; k <= samples; k++) { const t = -Math.PI / 2 + (k / samples) * Math.PI * 2; const p = { x: cx + rx * Math.cos(t), y: cy + ry * Math.sin(t) }; d += Math.hypot(p.x - prev.x, p.y - prev.y); acc.push({ ...p, d }); prev = p; }
-  const size = Math.min(132, (perim / n) * 0.92);
-  return Array.from({ length: n }, (_, i) => { const target = (i / n) * perim; const p = acc.find((q) => q.d >= target) ?? acc[0]; return { x: p.x, y: p.y, w: size, h: size, angle: 0, round: true }; }).slice(0, count);
 }
 
 // Snakes and ladders: the same fixed jumps for every board of this size, so the board, the print and the
@@ -412,28 +363,10 @@ export function boardJumps(count: number): Record<number, number> {
   return jumps;
 }
 
-// The drawing for the board: the spiral track, or the snakes and ladders. Spaces and lines are drawn here;
+// The drawing for the board: the snakes and ladders. Spaces and lines are drawn here;
 // the words sit on top in the page's own text.
 export function boardArt(count: number, style?: string): string {
   const kind = boardStyleOf(style);
-  if (kind === 'spiral') {
-    // One continuous track through the spaces in spiral order. Each ring is one space wide, with a thin gap
-    // between rings so the spiral shows; corners are rounded; Start and Finish are filled in the accent.
-    const { cols, rows, cells } = boardLayout(count, 'spiral'), n = cells.length;
-    const c = cells.map(p => ({ x: p.col - .5, y: p.row - .5 }));
-    const mid = (a: { x: number; y: number }, b: { x: number; y: number }) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
-    // The two ends stop just inside their space, so their rounded caps stay on the board.
-    const back = (a: { x: number; y: number }, b: { x: number; y: number }) => ({ x: a.x + (a.x - b.x) * .02, y: a.y + (a.y - b.y) * .02 });
-    const pt = (p: { x: number; y: number }) => `${p.x.toFixed(3)} ${p.y.toFixed(3)}`;
-    const first = n > 1 ? back(c[0], c[1]) : c[0], last = n > 1 ? back(c[n - 1], c[n - 2]) : c[0];
-    const edge = `<polyline class="sp-edge" points="${[first, ...c, last].map(pt).join(' ')}" stroke-width=".845"/>`;
-    const kind = (i: number) => i === 0 ? 'start' : i === n - 1 ? 'finish' : i % 2 ? 'even' : 'odd';
-    const spaces = c.map((p, i) => `<polyline class="sp-cell ${kind(i)}" points="${[i ? mid(c[i - 1], p) : p, p, i < n - 1 ? mid(p, c[i + 1]) : p].map(pt).join(' ')}" stroke-width=".8"/>`).join('');
-    // Start and Finish have rounded outer ends.
-    const caps = n > 1 ? `<polyline class="sp-cell sp-cap start" points="${pt(c[0])} ${pt(first)}" stroke-width=".8"/><polyline class="sp-cell sp-cap finish" points="${pt(c[n - 1])} ${pt(last)}" stroke-width=".8"/>` : '';
-    const lines = c.slice(1).map((p, i) => { const m = mid(c[i], p), dx = Math.sign(p.x - c[i].x), dy = Math.sign(p.y - c[i].y); return `<line class="sp-div" x1="${(m.x - dy * .4).toFixed(3)}" y1="${(m.y + dx * .4).toFixed(3)}" x2="${(m.x + dy * .4).toFixed(3)}" y2="${(m.y - dx * .4).toFixed(3)}"/>`; }).join('');
-    return `<svg class="board-art board-art-spiral" viewBox="0 0 ${cols} ${rows}" preserveAspectRatio="none" aria-hidden="true">${edge}${spaces}${caps}${lines}</svg>`;
-  }
   if (kind !== 'ladders') return '';
   const { cols, rows, cells } = boardLayout(count, 'snake');
   const at = (n: number) => ({ x: cells[n].col - .5, y: cells[n].row - .5 });

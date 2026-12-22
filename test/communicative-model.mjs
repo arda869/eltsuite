@@ -12,10 +12,10 @@ const config = (kind, count = 12, settings = {}) => ({ id: 'fixture', kind, inst
 let checks = 0;
 const test = (name, fn) => { fn(); checks++; console.log('PASS', name); };
 
-test('All board layouts use each square once; spiral squares stay adjacent', () => {
- for(let count=12;count<=48;count++)for(const style of ['snake','spiral','path']){
+test('All board layouts use each square once, whatever name the shape was saved with', () => {
+ for(let count=12;count<=48;count++)for(const style of ['snake','spiral','path','ladders']){
   const {cols,rows,cells}=boardLayout(count,style);assert.equal(cells.length,count);assert.equal(new Set(cells.map(p=>p.row+':'+p.col)).size,count);assert.ok(cells.every(p=>p.row>=1&&p.row<=rows&&p.col>=1&&p.col<=cols));
-  if(style==='spiral')for(let n=1;n<cells.length;n++)assert.equal(Math.abs(cells[n].row-cells[n-1].row)+Math.abs(cells[n].col-cells[n-1].col),1);
+  for(let n=1;n<cells.length;n++)assert.equal(Math.abs(cells[n].row-cells[n-1].row)+Math.abs(cells[n].col-cells[n-1].col),1);
  }
 });
 test('paste preserves a phrase with = unless it is a spaced separator', () => assert.deepEqual(parseItemList('x=y\nlook up = find information\nhello\tbonjour'), [{ title: 'x=y' }, { title: 'look up', match: 'find information' }, { title: 'hello', match: 'bonjour' }]));

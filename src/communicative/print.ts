@@ -63,7 +63,7 @@ export function printActivity(c: ActivityConfig, o: ActivityPrintOptions = {}): 
   const itemCards = (items: ActivityItem[], cls: string, perPage: number, cols: number, render: (item: ActivityItem, n: number) => string) => chunks(items.map((item, n) => card(render(item, n), cls)), perPage).map(cards => piece(grid(cards, cols), ACTIVITY_LABELS[c.kind], true));
   switch (c.kind) {
     case 'board': {
-      const style = boardStyleOf(c.settings.boardStyle);
+      const style: string = boardStyleOf(c.settings.boardStyle);
       const { cols, rows, cells } = boardLayout(c.items.length, style);
       const art = boardArt(c.items.length, style);
       const at = (n: number) => `grid-row:${cells[n].row};grid-column:${cells[n].col}`;

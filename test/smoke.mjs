@@ -1268,7 +1268,9 @@ const J = {
   },
   'Teach live: a board game fits its frame on every board, with its controls in the right-hand pane': async b => {
     const s = await session(b);
-    const styles = ['snake', 'spiral', 'ladders', 'track', 'ring', 'circles', 'border'];
+    // Three shapes are offered. A board saved with a shape from before opens as the nearest one, as it was saved.
+    const styles = ['snake', 'ring', 'ladders', 'spiral', 'track', 'circles', 'border'];
+    const shapeOf = { snake: 'snake', ring: 'ring', ladders: 'ladders', spiral: 'snake', track: 'ring', circles: 'ring', border: 'ring' };
     const demo = await s.p.evaluate(async styles => {
       const d = JSON.parse(localStorage.mockdemo), store = JSON.parse(localStorage.mockfs);
       const fsm = await import('/test/mock/firestore.ts');
@@ -1341,6 +1343,12 @@ const J = {
       for (const page of [s.p, learner]) await page.locator('button:visible', { hasText: `Board ${style}` }).first().click();
       await see(s.p, '.ca-live-host .ca-kind-board .bg-board [data-sq]', `the ${style} board in Teach live`, 30000);
       await see(learner, '.ca-kind-board .bg-board [data-sq]', `the ${style} board on the learner’s screen`, 30000);
+      for (const [who, page] of [['teacher', s.p], ['learner', learner]]) {
+        const shown = await page.evaluate(() => { const wrap = document.querySelector('.ca-kind-board .ca-board-wrap'); return { shape: [...wrap.classList].find(c => /^bg-./.test(c))?.slice(3), squares: wrap.querySelectorAll('[data-sq]').length, words: wrap.closest('.ca').textContent }; });
+        if (shown.shape !== shapeOf[style] || shown.squares !== 24) throw Error(`${style}, ${who}: it should open as ${shapeOf[style]} with its 24 squares, and showed ${JSON.stringify({ shape: shown.shape, squares: shown.squares })}.`);
+      }
+      const saved = await s.p.evaluate(id => { const d = JSON.parse(localStorage.mockdemo), task = Object.entries(JSON.parse(localStorage.mockfs)).filter(([k]) => k.includes(id) && !k.includes('/activities/')).map(([, v]) => v); const text = JSON.stringify(task).replace(/\\"/g, '"'); return { style: /"boardStyle":"([a-z]+)"/.exec(text)?.[1], titles: (text.match(/"title":"[^"]+"/g) ?? []).length }; }, taskId);
+      if (saved.style !== style || saved.titles < 5) throw Error(`${style}: the saved board should keep its own shape name and words, and has ${JSON.stringify(saved)}.`);
       // The controls are in the right-hand pane: the header with its commands, and the players as a list.
       const pane = s.p.locator('.live-panel .lr');
       await see(s.p, '.live-panel .lr .lr-head', 'the activity’s header in the right-hand pane');

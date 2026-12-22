@@ -478,7 +478,6 @@
 .ca-board-wrap .ca-pins { margin-top: auto; }
 /* The three board styles look different, not only run differently. */
 .ca-board-snake .ca-sq:nth-child(odd) { background: color-mix(in srgb, var(--accent) 6%, var(--paper)); }
-.ca-board-spiral .ca-sq { border-radius: 22px; }
 .ca-board-path .ca-sq { border-radius: 4px; }
 .ca-board-side { position: sticky; top: 8px; display: flex; flex-direction: column; gap: 12px; }
 .ca-dice-row { display: flex; align-items: center; gap: 12px; }

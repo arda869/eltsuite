@@ -12,7 +12,7 @@ try {
     await window.__mockReady;
     return !!localStorage.getItem('mockdemo');
   }, null, {timeout: 180000});
-  for (const style of ['snake', 'spiral', 'ladders']) {
+  for (const style of ['snake', 'ring', 'ladders']) {
     for (const mono of [false, true]) {
       const html = await source.evaluate(async ({style, mono}) => {
         const {communicativeFixture} = await import('/test/communicative-fixtures.ts');
@@ -37,7 +37,7 @@ try {
       const page = await browser.newPage();
       await page.setContent(html, {waitUntil: 'domcontentloaded'});
       await page.waitForFunction(() => window.__laidOut, {timeout: 30000});
-      const board = page.locator('.page .pa-board');
+      const board = page.locator('.page :is(.pa-board, .pa-free)');
       if (await board.count() !== 1) throw new Error(`Expected one ${style} board`);
       const filename = `outputs/communicative/board-${style}-${mono ? 'bw' : 'colour'}.png`;
       await page.locator('.page').first().screenshot({path: filename});

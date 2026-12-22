@@ -5,8 +5,7 @@ import './boardLive.css';
 import { PlayerPiece, type Player } from './players';
 
 // The pieces of a board game that make it feel real: pawns that hop from square to square, a die that
-// tumbles in 3D and lands on its face, and boards drawn freely (a race track, a ring of bubbles,
-// squares round the edge) with the game's question in the middle.
+// tumbles in 3D and lands on its face, and the circular ring with the game's question in the middle.
 
 /** The drawn sign of a special square: go back, roll again, miss a turn, start, finish. */
 export function BoardIcon({ special }: { special: NonNullable<ActivityItem['special']> }) {
@@ -28,7 +27,7 @@ export function Pieces({ stage, people, positions, colours, activeId }: {
 }) {
   // Where the pieces of a square stand: a band of the square kept for them (a board on a grid), or just inside
   // the path, towards the middle of the board (a board drawn freely). Never on the square's number or words.
-  const [spots, setSpots] = useState<{ x: number; y: number; w: number; h: number; side: number; dir?: [number, number]; reach?: number; corner?: boolean }[]>([]);
+  const [spots, setSpots] = useState<{ x: number; y: number; w: number; h: number; side: number; dir?: [number, number]; reach?: number }[]>([]);
   useEffect(() => {
     const host = stage.current; if (!host) return;
     const measure = () => {
@@ -41,12 +40,9 @@ export function Pieces({ stage, people, positions, colours, activeId }: {
           // From the square's middle towards the board's middle, as far as the square's inner edge.
           const b = box.getBoundingClientRect(), f = board.getBoundingClientRect();
           const cx = b.left + b.width / 2, cy = b.top + b.height / 2, vx = f.left + f.width / 2 - cx, vy = f.top + f.height / 2 - cy, len = Math.hypot(vx, vy) || 1;
-          // Squares round the edge: straight in from a side, and along the diagonal from a corner.
-          const u = -vx / (f.width / 2), v = -vy / (f.height / 2), edge = board.classList.contains('bp-border');
-          const ex = edge && Math.abs(u) > 0.75 ? -Math.sign(u) : 0, ey = edge && Math.abs(v) > 0.7 ? -Math.sign(v) : 0, el2 = Math.hypot(ex, ey);
-          const dir: [number, number] = el2 ? [ex / el2, ey / el2] : [vx / len, vy / len], corner = el2 > 1.1, turn = (parseFloat(box.style.getPropertyValue('--turn')) || 0) * Math.PI / 180;
+          const dir: [number, number] = [vx / len, vy / len], turn = (parseFloat(box.style.getPropertyValue('--turn')) || 0) * Math.PI / 180;
           const reach = Math.abs(dir[0] * Math.cos(turn) + dir[1] * Math.sin(turn)) * box.offsetWidth / 2 + Math.abs(-dir[0] * Math.sin(turn) + dir[1] * Math.cos(turn)) * box.offsetHeight / 2;
-          return { x: cx - base.left, y: cy - base.top, w: 0, h: 0, side, dir, reach, corner };
+          return { x: cx - base.left, y: cy - base.top, w: 0, h: 0, side, dir, reach };
         }
         const r = slot.getBoundingClientRect();
         // Sizes without a turn or a lift (offset sizes ignore transforms).
@@ -78,7 +74,7 @@ export function Pieces({ stage, people, positions, colours, activeId }: {
           size = Math.round(Math.max(28, Math.min(36, spot.side * 0.5)));
           // Side by side along the path; a second row further in when there are many.
           const perRow = n > 3 ? Math.ceil(n / 2) : n, row = Math.floor(k / perRow), inRow = Math.min(perRow, n - row * perRow), col = k - row * perRow;
-          const out = (spot.reach ?? 0) + size / 2 - 2 + row * size * 0.7 + (spot.corner ? (inRow - 1) * size * 0.31 : 0), along = (col - (inRow - 1) / 2) * size * 0.62;
+          const out = (spot.reach ?? 0) + size / 2 - 2 + row * size * 0.7, along = (col - (inRow - 1) / 2) * size * 0.62;
           dx = spot.dir[0] * out - spot.dir[1] * along; dy = spot.dir[1] * out + spot.dir[0] * along;
         } else {
           size = Math.round(Math.max(28, Math.min(44, spot.h || spot.side * 0.42)));
@@ -160,24 +156,17 @@ export function Die3D({ face, rollKey, onRoll, disabled, label }: { face: number
 // A tile on the far side of the track would read upside down: turn it round.
 const upsideDown = (angle: number) => { const a = ((angle % 360) + 360) % 360; return a > 95 && a < 265; };
 
-/** A board drawn freely: the track or ring under the squares, the squares, and the question in the middle. */
+/** The circular ring: its sectors under the squares, the squares, and the question in the middle. */
 export function FreeBoard({ style, count, centre, renderSquare, picture, items }: { items?: ActivityItem[]; style: BoardStyle; count: number; centre?: string; picture?: ReactNode; renderSquare: (n: number, spot: { angle: number; round: boolean }) => ReactNode }) {
   const spots = boardSpots(count, style);
   const pct = (v: number, of: number) => `${(v / of) * 100}%`;
   return (
     <div className={`bp-free bp-${style}`}>
       <svg className="bp-under" viewBox={`0 0 ${BOARD_W} ${BOARD_H}`} preserveAspectRatio="none" aria-hidden="true">
-        {style === 'track' && <>
-          <rect x="11" y="51" width="978" height="578" rx="289" className="bp-lane" />
-          <rect x="129" y="169" width="742" height="342" rx="171" className="bp-infield" />
-        </>}
         {style === 'ring' && spots.map((_, n) => <path key={n} d={ringSector(n, count)} className={`bp-sector ${items?.[n]?.special ?? ''}`} />)}
         {style === 'ring' && <path className="bp-direction" d="M415 12Q480 -2 550 12m-13-10 13 10-16 5" />}
-        {style === 'circles' && <ellipse cx={BOARD_W / 2} cy={BOARD_H / 2} rx="400" ry="250" className="bp-ring" />}
-        {style === 'border' && <rect x="0" y="0" width={BOARD_W} height={BOARD_H} rx="18" className="bp-edge" />}
       </svg>
-      {style === 'border' && <svg className="bp-arrows" viewBox={`0 0 ${BOARD_W} ${BOARD_H}`} aria-hidden="true">{spots.slice(0, -1).map((spot, n) => { const next = spots[n + 1], angle = Math.atan2(next.y - spot.y, next.x - spot.x) * 180 / Math.PI; return <path key={n} d="M-6-4 1 0-6 4M-10 0H1" transform={`translate(${(spot.x + next.x) / 2} ${(spot.y + next.y) / 2}) rotate(${angle})`} />; })}</svg>}
-      {(centre || picture) && <div className={`bp-centre ${style === 'circles' ? 'bubble' : ''}`}>{picture}{centre && <span>{centre}</span>}</div>}
+      {(centre || picture) && <div className="bp-centre">{picture}{centre && <span>{centre}</span>}</div>}
       {spots.map((spot, n) => (
         <div key={n} className={`bp-spot ${spot.round ? 'round' : ''}`} style={{ left: pct(spot.x - spot.w / 2, BOARD_W), top: pct(spot.y - spot.h / 2, BOARD_H), width: pct(spot.w, BOARD_W), height: pct(spot.h, BOARD_H), transform: spot.angle ? `rotate(${spot.angle}deg)` : undefined, ['--turn' as string]: `${spot.angle + (upsideDown(spot.angle) ? 180 : 0)}deg` }}>
           <div className={`bp-upright ${upsideDown(spot.angle) ? 'flipped' : ''}`} style={upsideDown(spot.angle) ? { transform: 'rotate(180deg)' } : undefined}>{renderSquare(n, spot)}</div>
