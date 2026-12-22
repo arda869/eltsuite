@@ -121,11 +121,15 @@ function Words({ te, pg, block: b, draft: d, grow, px, live }: { te: TextEditing
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   // The words go in when the block opens, and after a change from the panel or Undo; typing leaves them alone.
   const fill = JSON.stringify([te.redraw, grow?.face ?? '', ready, k]);
-  const first = useRef(true);
+  const first = useRef(true), filled = useRef(te.redraw);
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;
     const had = document.activeElement === el || first.current;
+    // A change of font can come between two letters. The browser may not have told us yet where the
+    // typing point is, so ask it. After Undo or the panel, the place is the one they set.
+    if (filled.current === te.redraw && !first.current) { const at = placeIn(el); if (at) te1.current.range.current = at; }
+    filled.current = te.redraw;
     looks.current = d.runs;
     el.replaceChildren(...d.runs.map((r, i) => { const s = document.createElement('span'); s.dataset.r = String(i); s.textContent = r.t; s.style.cssText = look(r, b, css, k); return s; }));
     if (/\n$/.test(d.runs[d.runs.length - 1]?.t ?? '')) el.append(document.createElement('br'));
@@ -168,9 +172,9 @@ function Words({ te, pg, block: b, draft: d, grow, px, live }: { te: TextEditing
     const newLine = () => { const [a, z] = te1.current.range.current; const text: EditRun[] = []; let c = 0; for (const r of te1.current.draft?.runs ?? []) { const from = c, to = (c += r.t.length), x = Math.max(0, Math.min(r.t.length, a - from)), y = Math.max(0, Math.min(r.t.length, z - from)); const here = a >= from && (a < to || c === textLen(te1.current.draft!.runs)) && !text.some((q) => q.t.includes('\u0000')); text.push({ ...r, t: r.t.slice(0, x) + (here ? '\u0000' : '') + r.t.slice(y) }); } te1.current.range.current = [a + 1, a + 1]; te1.current.typed(text.map((r) => ({ ...r, t: r.t.replace('\u0000', '\n') })), true); };
     const all = [...Object.keys(on), 'keyup', 'compositionstart', 'compositionupdate', 'compositionend', 'copy', 'cut', 'dragstart', 'mousedown', 'pointerdown', 'focusin'];
     // Nothing typed here reaches the editor of the PDF's boxes round it.
-    const f = (e: Event) => { e.stopPropagation(); on[e.type]?.(e); };
+    const f = (e: Event) => { e.stopPropagation(); if (/^(keydown|beforeinput|input|paste)$/.test(e.type)) sel(); on[e.type]?.(e); };
     all.forEach((t) => el.addEventListener(t, f));
-    const sel = () => { const s = getSelection(); if (!s?.rangeCount || !el.contains(s.anchorNode) || !el.contains(s.focusNode)) return; const r = s.getRangeAt(0); te1.current.select(offset(el, r.startContainer, r.startOffset), offset(el, r.endContainer, r.endOffset)); };
+    const sel = () => { const at = placeIn(el); if (at) te1.current.select(...at); };
     document.addEventListener('selectionchange', sel);
     return () => { all.forEach((t) => el.removeEventListener(t, f)); document.removeEventListener('selectionchange', sel); };
   }, [live]);
@@ -218,6 +222,12 @@ function offset(el: HTMLElement, node: Node, at: number): number {
   r.selectNodeContents(el);
   r.setEnd(node, at);
   return r.cloneContents().textContent?.length ?? 0;
+}
+function placeIn(el: HTMLElement): [number, number] | null {
+  const s = getSelection();
+  if (!s?.rangeCount || !el.contains(s.anchorNode) || !el.contains(s.focusNode)) return null;
+  const r = s.getRangeAt(0);
+  return [offset(el, r.startContainer, r.startOffset), offset(el, r.endContainer, r.endOffset)];
 }
 function select(el: HTMLElement, from: number, to: number) {
   const find = (n: number): [Node, number] => { const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT); let last: Text | null = null; while (w.nextNode()) { last = w.currentNode as Text; if (n <= last.length) return [last, n]; n -= last.length; } return last ? [last, last.length] : [el, 0]; };
