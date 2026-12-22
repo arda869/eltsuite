@@ -7350,8 +7350,8 @@ const J = {
       const items = [task('Warm up', [line('She goes home early.')]), task('Tell the story', [communicativeFixture('strips')]), task('Play the game', [board]), task('Write', [line('It was cold.')])];
       return worksheetHtml('Board', items, { header: true, key: false, paper, density: 'dense', columns: 2, accent: '#5b8881', className: 'B1', level: 'B1', origin: location.origin });
     }, { paper, boardStyle });
-    const out = await b.newPage({ viewport: { width: 1000, height: 1200 } });
     for (const [paper, boardStyle] of [['A4', 'snake'], ['A4', 'track'], ['A5', 'spiral'], ['Letter', 'ladders'], ['A4', 'circles'], ['A4', 'ring'], ['A4', 'border']]) {
+      const out = await b.newPage({ viewport: { width: 1000, height: 1200 } }); // its own page: a used one still says it is laid out
       await out.setContent(await made(paper, boardStyle), { waitUntil: 'domcontentloaded' });
       await out.waitForFunction(() => window.__laidOut, null, { timeout: 40000 });
       const saw = await out.evaluate(() => {
@@ -7368,8 +7368,8 @@ const J = {
       if (saw.heads.join() !== '1,2,3,4') throw Error('The task numbers have a gap, ' + at);
       if (!/marked 2/.test(saw.pointer)) throw Error('The task does not say where its cut-outs are, ' + at);
       if (!saw.shown.length || saw.shown.some((x, i) => x.replace(/\s/g, '') !== `${i + 1}/${saw.shown.length}`)) throw Error('The pages are counted wrongly, ' + at);
+      await out.close();
     }
-    await out.close();
     return s;
   },
   'A class with nothing in it: make a lesson without a topic, and it opens': async (b) => {
