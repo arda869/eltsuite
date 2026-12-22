@@ -100,8 +100,8 @@ instructions: Listen again. Write one word or a number in each gap.
 | Next lesson | |
 | --- | --- |
 | Day | {{Thursday}} |
-| Time | {{6.30|6:30|half past six}} |
-| Room | {{12|twelve}} |
+| Time | {{6.30\\|6:30\\|half past six}} |
+| Room | {{12\\|twelve}} |
 | What to bring | a {{notebook}} and something to write with |
 | Send a message before | {{Tuesday}} |
 [[notes]]
@@ -524,7 +524,7 @@ export const LESSON_TEMPLATES: LessonTemplate[] = [
   { app: 'lessons', id: 'writing', group: 'Skills', name: 'Writing lesson', about: 'Example, plan, write, check', text: writing },
   { app: 'lessons', id: 'exam', group: 'Exams and tests', name: 'Exam practice', about: 'Six parts in the Exam Prep style', style: 'exam', text: exam },
   { app: 'lessons', id: 'test', group: 'Exams and tests', name: 'Short test', about: '20 marks, with an answer key', text: test },
-  { app: 'lessons', id: 'first', group: 'Whole lessons', name: 'First lesson', about: 'Meet your class and what they need', text: first },
+  { app: 'lessons', id: 'first', group: 'Whole lessons', name: 'First lesson', about: 'Get to know your class', text: first },
   { app: 'lessons', id: 'review', group: 'Whole lessons', name: 'Review lesson', about: 'Go back over the last few lessons', text: review },
   { app: 'lessons', id: 'task', group: 'Whole lessons', name: 'Task and report', about: 'Agree, report, then the language', text: task },
 ];

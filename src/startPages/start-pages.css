@@ -60,6 +60,8 @@ html:root .mk-win { --wn-w: 1120px; --wn-h: 780px; }
 
 @media (max-width: 1024px) { .mk-cards > li { width: 176px; } .mk-tile { height: 168px; } .mk-look { width: 320px; padding: 16px; } }
 @media (max-width: 640px) {
+  /* The heading keeps to one line, so the buttons move to the next. */
+  .mk-make-h h2 { white-space: nowrap; }
   .mk-make { gap: 12px; }
   .mk-make-h { gap: 8px; }
   .mk-make-h h2 { flex: 1; }

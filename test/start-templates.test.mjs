@@ -44,6 +44,12 @@ test('every lesson template reads without a mistake and has a title, sections an
     for (const k of tasks) {
       assert.ok(k.title && k.instructions, `${t.id}: “${k.title}” needs its instruction`);
       assert.ok(k.content?.content?.length, `${t.id}: “${k.title}” is empty`);
+      // Nothing of the text format is left showing, and every row of a table has the same number of cells.
+      (function look(n) {
+        if (n.text) assert.doesNotMatch(n.text, /\{\{|\}\}|\[\[|\]\]|\*\*/, `${t.id}: “${k.title}” shows its markup: ${n.text}`);
+        if (n.type === 'table') assert.equal(new Set(n.content.map((r) => r.content.length)).size, 1, `${t.id}: “${k.title}” has an uneven table`);
+        n.content?.forEach(look);
+      })(k.content);
     }
     assert.ok(tasks.some((k) => k.notes), `${t.id} has no notes for the teacher`);
   }

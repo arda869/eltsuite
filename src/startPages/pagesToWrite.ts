@@ -43,7 +43,7 @@ const words: PageDrawing = {
 export const PAGE_TEMPLATES: PageTemplate[] = [
   { app: 'pdf', id: 'blank', group: 'Paper', name: 'Blank page', about: 'An empty A4 page', draw: { lines: [] } },
   { app: 'pdf', id: 'lined', group: 'Paper', name: 'Lined page', about: 'Lines 8 mm apart, with a margin', draw: lined },
-  { app: 'pdf', id: 'squared', group: 'Paper', name: 'Squared page', about: '5 mm squares, for charts and grids', draw: squared },
+  { app: 'pdf', id: 'squared', group: 'Paper', name: 'Squared page', about: '5 mm squares, for charts', draw: squared },
   { app: 'pdf', id: 'dotted', group: 'Paper', name: 'Dotted page', about: 'Dots 5 mm apart, for diagrams', draw: dotted },
   { app: 'pdf', id: 'writing', group: 'For learners', name: 'Writing page', about: 'Name, date, title and lines', draw: writing },
   { app: 'pdf', id: 'handwriting', group: 'For learners', name: 'Handwriting page', about: 'Four lines for new writers', draw: handwriting },

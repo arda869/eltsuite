@@ -27,6 +27,7 @@ export async function startPagesLook(s, base, axe, found) {
         const e = await edges(p), space = width === 390 ? 16 : 24;
         if (e.left !== space || e.right !== space || e.wide) throw Error(`${name} at ${width} px should have ${space} px at both sides: ${JSON.stringify(e)}`);
         if (path === '/lessons') await p.waitForFunction(() => document.querySelectorAll('.mk-tile .mk-wait').length === 0);
+        if (await p.getByRole('heading', { name: title, exact: true }).evaluate((h) => h.getBoundingClientRect().height > parseFloat(getComputedStyle(h).fontSize) * 1.8)) throw Error(`${name} at ${width} px: its heading should stay on one line.`);
         await axe(p, `${name} start page, ${width} px, ${theme}`, found);
         if (path === '/pdf' || theme === 'dark') continue;
         await p.getByRole('button', { name: 'More templates', exact: true }).click();
@@ -52,6 +53,9 @@ export async function startPagesLook(s, base, axe, found) {
     const f = await p.evaluate(() => { const w = document.documentElement.clientWidth, a = [...document.querySelectorAll('.fh-panel, .fh-main')].filter((x) => x.offsetWidth).map((x) => x.getBoundingClientRect()); return [Math.min(...a.map((r) => r.left)), w - Math.max(...a.map((r) => r.right))].map(Math.round); });
     if (f.join() !== [space, space].join()) throw Error(`My Files at ${width} px should have the same edges: ${f}`);
   }
+  await p.setViewportSize({ width: 1440, height: 900 }); await p.goto(base + '/lessons'); await p.locator('.mk-cards > li').first().waitFor();
+  await p.getByRole('button', { name: /^Messages/ }).first().click(); await p.locator('.dock-win').first().waitFor();
+  const dock = await edges(p); if (dock.left !== 24 || dock.right !== 24 || dock.wide) throw Error(`Lessons with Messages open: ${JSON.stringify(dock)}`);
   if (seen.some((n, i) => i && n <= seen[i - 1])) throw Error(`A wider page should show more templates: ${seen}`);
   // Folded away, it stays that way: after a reload, and on another device (the profile, not the browser).
   await p.setViewportSize({ width: 1440, height: 900 }); await p.goto(base + '/lessons');
