@@ -1,4 +1,5 @@
 import { classJoinLink } from '../lib/site';
+import { HOW_LEARNERS_JOIN } from '../lib/joining';
 import { tr } from '../lib/terms';
 import { LimitError } from '../lib/limitError';
 import { openMenu } from './ContextMenu';
@@ -18,11 +19,11 @@ import { useMyOrg, useSuper } from '../lib/admin';
 import { openChat, sendMsg, type Chat } from '../lib/chat';
 
 // manage: an organisation admin's view: add and remove learners and their PINs, nothing of their work.
-export function LearnersTab({ c, learners, pins, own = {}, items = [], openId = '', onOpen, manage = false }: { c: ClassDoc; learners: Learner[]; pins: Record<string, string>; own?: Record<string, string>; items?: Item[]; openId?: string; onOpen?: (id: string) => void; manage?: boolean }) {
+export function LearnersTab({ c, learners, pins, own = {}, items = [], openId = '', onOpen, manage = false, startAdding = false }: { c: ClassDoc; learners: Learner[]; pins: Record<string, string>; own?: Record<string, string>; items?: Item[]; openId?: string; onOpen?: (id: string) => void; manage?: boolean; startAdding?: boolean }) {
   const isSuper = !!useSuper();
   const presence = usePresence(manage ? '' : c.id);
   const [shown, setShown] = useState<Record<string, boolean>>({});
-  const [adding, setAdding] = useState(false);
+  const [adding, setAdding] = useState(startAdding);
   const [names, setNames] = useState('');
   const [busy, setBusy] = useState('');
   const [error, setError] = useState('');
@@ -167,7 +168,7 @@ export function LearnersTab({ c, learners, pins, own = {}, items = [], openId = 
         <div className="table-wrap">
           {learners.length === 0 ? (
             <p className="sub" style={{ margin: '8px 0' }}>
-              No learners yet. Add their names and each one gets a PIN. They sign in with the class code <strong>{c.classCode}</strong>, their name and the PIN.
+              {tr('No learners yet.')} {tr(HOW_LEARNERS_JOIN)} {tr('Your class code is')} <strong>{c.classCode}</strong>.
             </p>
           ) : (
             <table>
@@ -287,7 +288,7 @@ export function LearnersTab({ c, learners, pins, own = {}, items = [], openId = 
                 <textarea rows={org ? 3 : 6} value={names} onChange={(e) => setNames(e.target.value)} placeholder={'Sofia Rossi\nTariq Aziz'} />
               </label>
             )}
-            <span className="hint">{tr('Each learner gets a 4-digit PIN. They sign in with the class code, their name and the PIN. No email needed.')}</span>
+            <span className="hint">{tr('Each learner gets a 4-digit PIN. They sign in with the class code, their name and their PIN. No email needed.')}</span>
             <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
               <button type="button" className="btn" disabled={busy === 'add'} onClick={() => setAdding(false)}>
                 Cancel

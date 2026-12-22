@@ -1,7 +1,7 @@
 import { packSvg, type PackArt } from '../lib/collectionHeader';
 
 /** The Hub's collections. At launch there are two (the owner's choice, December 2026). */
-export type HubCollectionId = 'upr' | 'otg';
+export type HubCollectionId = 'upr' | 'otg' | 'ust';
 export type HubActivityStatus = 'ready' | 'outline';
 
 export interface HubPage {
@@ -74,6 +74,7 @@ const pack = (art: PackArt, artLevel: string) => ({ art, artLevel, cover: collec
 export const HUB_COLLECTIONS: HubCollection[] = [
   { id: 'upr', title: 'Uncontrolled Practice', promise: 'Free speaking practice. Learners use the language their own way, with a real reason to talk.', ...pack('tangle', 'B1'), accent: '#529c9b', level: 'A1–C1', status: 'available' },
   { id: 'otg', title: 'Outside the gap', promise: 'Each task starts as a gap-fill. Then the answer leaves the gap and becomes a real conversation.', ...pack('breakout', 'B2'), accent: '#738dc0', level: 'A1–C1', status: 'available' },
+  { id: 'ust', title: 'Unstressed', promise: 'Complete listening lessons. Learners practise hearing the words that almost disappear in natural speech.', ...pack('beats', 'C1'), accent: '#a07bac', level: 'A1–C1', status: 'coming-soon' },
 ];
 
 export const HUB_COLLECTION_IDS = HUB_COLLECTIONS.map(collection => collection.id);

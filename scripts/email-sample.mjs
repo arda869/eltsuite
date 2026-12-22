@@ -31,7 +31,7 @@ export const sample = {
         rule() +
         kicker('Steps') +
         h2('Getting started takes three steps') +
-        list(['Make a class and give it a name.', 'Share the class code with your learners.', 'Add your first lesson from Studio.']) +
+        list(['Make a class and give it a name.', 'Add your learners’ names. Each one gets a PIN to sign in with.', 'Add your first lesson from Studio.']) +
         rule() +
         kicker('A listening task') +
         h2('Listen, then answer one question') +

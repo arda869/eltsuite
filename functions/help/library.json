@@ -59,11 +59,12 @@
       "id": "learners",
       "title": "Help learners join",
       "keywords": "learner join code pin invite student login",
-      "summary": "Learners join with a class code and their own PIN. They don’t need an email address.",
+      "summary": "Add your learners’ names to the class first. Each one gets a PIN. They sign in with the class code, their name and their PIN. They don’t need an email address.",
       "steps": [
-        "Open Classes and choose the class.",
-        "Find the class code and the learner’s PIN in the class’s learner controls.",
-        "Give the learner their sign-in details privately. They can join at learn.eltsuite.com."
+        "Open Classes, choose the class and open its Learners tab.",
+        "Choose Add learners and write their names, one on each line. Each one gets a PIN. Only names on this list can sign in.",
+        "Give each learner the class code and their own PIN privately, or use Print PIN cards. They sign in at learn.eltsuite.com with the class code, their name as you typed it and their PIN.",
+        "If they can’t sign in, check that their name is on the list and spelt the same way."
       ],
       "href": "/classes",
       "action": "Open Classes",
@@ -1031,7 +1032,7 @@
       "steps": [
         "Open Classes and create a class. Choose the class kind, name and the available level or course settings.",
         "Open the class’s Class actions → Class settings to update its details, learning profile, theme colour or lesson style.",
-        "Check the class code and add learners in the Learners tab. Review audience and level before using AI creation."
+        "Add your learners’ names in the Learners tab. Each one gets a PIN to sign in with, together with the class code and their name. Review audience and level before using AI creation."
       ],
       "source": "src/pages/TeacherHome.tsx; src/pages/ClassPage.tsx; src/components/ClassSettingsDialog.tsx",
       "href": "/classes",

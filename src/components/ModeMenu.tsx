@@ -5,6 +5,8 @@ import { Chevron } from './Chevron';
 // Like the mode switch in Google Docs: one button at the top right says what you are doing,
 // and the menu changes it. Editing is the default; Teaching has a switch that starts and ends
 // the live lesson; As a learner tries the lesson, or opens it as one of your learners.
+// In a lesson's bar it is the main action, in two parts: Teach live starts teaching when pressed, and
+// the small arrow beside it opens the menu. While you teach, the button opens the menu, where teaching ends.
 export type Mode = 'edit' | 'teach' | 'present' | 'preview';
 const LABEL: Record<Mode, { icon: string; label: string }> = {
   edit: { icon: 'edit', label: 'Editing' },
@@ -27,21 +29,36 @@ export function ModeMenu({ mode, live, online = 0, onMode, onEnd, endLabel, view
     return () => (document.removeEventListener('mousedown', close), document.removeEventListener('keydown', esc));
   }, [open]);
   const cur = LABEL[mode];
+  // Homework, exams and practice are not taught live: there the button is only the menu, named after what you are doing.
+  const main = !!primary && (!noTeach || live);
+  const split = main && !(live && (mode === 'teach' || mode === 'present'));
   const pick = (m: Mode) => (setOpen(false), onMode(m));
   const finish = () => (setOpen(false), setConfirm(false), onEnd());
   const toggle = () => (live ? (online > 0 ? setConfirm(true) : finish()) : pick('teach'));
   return (
-    <div className="menu-anchor mode-menu" ref={ref}>
-      <button type="button" className={'mode-btn m-' + mode + (live ? ' live' : '') + (primary ? ' is-primary' : '')} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
+    <div className={'menu-anchor mode-menu' + (split ? ' is-split' : '')} ref={ref}>
+      {split && (
+        <button type="button" className={'mode-go' + (live ? ' live' : '')} aria-label={live ? 'Back to teaching live' : 'Teach live'} onClick={() => pick('teach')}>
+          {live && <span className="live-dot" aria-hidden="true" />}
+          <UiIcon name="sync" />
+          <span className="mode-label">{live ? 'Teaching live' : 'Teach live'}</span>
+        </button>
+      )}
+      {split ? (
+        <button type="button" className={'mode-btn mode-more' + (live ? ' live' : '') + ' is-primary'} aria-haspopup="menu" aria-expanded={open} aria-label="Other ways to use this lesson" data-tip="Editing, teaching or as a learner" onClick={() => setOpen((v) => !v)}>
+          <Chevron open={open} className="mode-caret" />
+        </button>
+      ) :
+      <button type="button" className={'mode-btn m-' + mode + (live ? ' live' : '') + (main ? ' is-primary' : '')} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
         {live && <span className="live-dot" aria-hidden="true" />}
-        <UiIcon name={primary ? 'sync' : cur.icon} />
+        <UiIcon name={main ? 'sync' : cur.icon} />
         {/* In a lesson's bar the button is the lesson's main action: Teach live. Editing and As a learner have their own places. */}
         <span className="mode-label">
-          {primary ? (live ? 'Teaching live' : 'Teach live') : cur.label}
-          {!primary && live && mode === 'edit' ? ' · live' : ''}
+          {main ? (live ? 'Teaching live' : 'Teach live') : cur.label}
+          {!main && live && mode === 'edit' ? ' · live' : ''}
         </span>
         <Chevron open={open} className="mode-caret" />
-      </button>
+      </button>}
       {open && (
         <div className="menu mode-list" role="menu">
           {noEdit ? (

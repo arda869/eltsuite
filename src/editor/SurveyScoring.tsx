@@ -1,3 +1,4 @@
+import { RowRemove } from './rowKeys';
 import { newId } from '../lib/tasks';
 import type { SurveyQ } from '../lib/survey';
 import { FACES, MAX_PROFILES, POINTS, THUMBS, isScoredType, pointAt, profileIssues, scoreBounds, spreadProfiles, type SurveyProfile } from '../lib/surveyScore';
@@ -53,7 +54,7 @@ export function ScoreRanges({ questions, profiles, onChange }: { questions: Surv
       </div>
       {!profiles.length && <p className="hint sv-ranges-empty">No score ranges yet. Add one for each result, for example 5 to 8: The free spirit. Learners see the name and description of the range their score is in.</p>}
       {profiles.map((p, i) => (
-        <div key={p.id} className="sv-range">
+        <div key={p.id} className="sv-range" data-row>
           <div className="sv-range-row">
             <label>
               <span>From</span>
@@ -64,9 +65,7 @@ export function ScoreRanges({ questions, profiles, onChange }: { questions: Surv
               <input type="number" inputMode="numeric" step={1} aria-label={`Range ${i + 1}: to`} value={p.to} onKeyDown={stop} onChange={(e) => set(i, { to: clamp(e.target.value, p.to) })} />
             </label>
             <input className="sv-range-name" aria-label={`Range ${i + 1}: name`} value={p.name} placeholder="Name, for example: The planner" onKeyDown={stop} onChange={(e) => set(i, { name: e.target.value })} />
-            <button type="button" className="icon-btn" aria-label={`Remove range ${i + 1}`} onClick={() => onChange(profiles.filter((_, k) => k !== i))}>
-              ×
-            </button>
+            <RowRemove name="range" label={`Remove range ${i + 1}`} onRemove={() => onChange(profiles.filter((_, k) => k !== i))} />
           </div>
           <textarea rows={2} aria-label={`Range ${i + 1}: description`} value={p.text} placeholder="Description learners read, for example: You like to know what’s coming." onKeyDown={stop} onChange={(e) => set(i, { text: e.target.value })} />
         </div>

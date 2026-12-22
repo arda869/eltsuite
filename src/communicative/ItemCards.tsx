@@ -39,7 +39,7 @@ export function ItemCards({ columns, items, noun, onChange, onPicture, onRemove,
                 onPicture={tools === 'card' && col.picture ? p => onPicture(r, col.picture!, p) : undefined} />
             </div>;
           })}
-          {removable && !fixed(r) && <button type="button" className="cv-x" aria-label={`Delete ${place}`} title={`Delete ${place}`} onClick={() => onRemove(r)}>×</button>}
+          {removable && !fixed(r) && <button type="button" className="cv-x" tabIndex={-1} aria-label={`Delete ${place}`} title={`Delete ${place}`} onClick={() => onRemove(r)}>×</button>}
         </div>;
       })}
     </div>

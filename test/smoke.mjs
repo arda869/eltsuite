@@ -3683,6 +3683,17 @@ const J = {
     if(s.errors.length)throw Error(s.errors.join('; '));
     return s;
   },
+  'Resource Hub: Unstressed is a collection with its own artwork, coming soon until its first activity': async (b) => {
+    const s=await session(b);const p=s.p;
+    await p.goto(`${BASE}/resource-hub`);
+    const item=p.locator('.hb-side button.is-coll',{hasText:'Unstressed'});
+    await item.locator('em',{hasText:'Soon'}).waitFor({timeout:15000});
+    await item.click();
+    await p.getByRole('heading',{name:'Coming soon'}).waitFor({timeout:8000});
+    if(!decodeURIComponent(await p.locator('.hb-coll-head img').getAttribute('src')).includes('cy="50" r="6.2"'))throw Error('Unstressed does not show its own artwork');
+    if(s.errors.length)throw Error(s.errors.join('; '));
+    return s;
+  },
   'Resource Hub: a super admin links a lesson from My Files, publishes its tasks and notes with the Hub details, sees when it changes, and clears old drafts': async (b) => {
     const s=await session(b);const p=s.p;
     await p.setViewportSize({width:1440,height:900});
@@ -3734,7 +3745,7 @@ const J = {
     await p.getByLabel('Prepared lesson file').setInputFiles({name:'wrong.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify({...good,lesson:{...good.lesson,tasks:[{...good.lesson.tasks[0],content:'words'},good.lesson.tasks[1]]},hub:{...good.hub,minutes:0,collectionId:'nowhere'}}))});
     const alert=p.getByRole('alert').filter({hasText:'wrong.json'});await alert.waitFor();
     const said=await alert.innerText();
-    for(const part of ['Task 1’s content is not editor content','The collection should be one of “upr”, “otg”.','The time should be from 1 to 240 minutes.','Nothing was made.'])if(!said.includes(part))throw Error(`A wrong file does not say “${part}”: ${said}`);
+    for(const part of ['Task 1’s content is not editor content','The collection should be one of “upr”, “otg”, “ust”.','The time should be from 1 to 240 minutes.','Nothing was made.'])if(!said.includes(part))throw Error(`A wrong file does not say “${part}”: ${said}`);
     if(await count()!==before)throw Error('A wrong file made a lesson or a draft');
     // The real file: Learner A and Learner B, each with their own calendar.
     await p.getByLabel('Prepared lesson file').setInputFiles('resource-hub/prepared/uncontrolled-practice-003-when-can-we-meet.json');
@@ -5516,12 +5527,210 @@ const J = {
     await s.p.goto(joinLink);
     await see(s.p, 'h1:has-text("Join your class")', 'learner joining from the copied link');
     if (await s.p.getByLabel('Class code').inputValue() !== classCode) throw Error('The class code was not filled in for the learner.');
-    await s.p.getByRole('textbox', { name: 'Your full name' }).fill('Mia Chan');
+    await s.p.getByRole('textbox', { name: 'Your name' }).fill('Mia Chan');
     const mia = s.demo.pins.find((entry) => entry.name === 'Mia Chan');
     if (!mia?.pin) throw Error('The demo learner PIN was not available.');
     await s.p.getByLabel('PIN digit 1').fill(mia.pin);
     await s.p.getByRole('button', { name: 'Join class' }).click();
     await see(s.p, 'text=Demo class', 'the class after the learner joins');
+    return s;
+  },
+  'Joining: teachers are told to add names first, and the join form shows every box and says what is missing': async (b) => {
+    const s = await session(b);
+    // A class with no learners yet.
+    await s.p.evaluate((id) => {
+      const fs = JSON.parse(localStorage.getItem('mockfs'));
+      const { classCode, ...rest } = fs[`classes/${id}`];
+      fs['classes/empty-class'] = { ...rest, name: 'Empty class', classCode: 'EMP-101', learnerCount: 0 };
+      fs['classCodes/EMP-101'] = { classId: 'empty-class', className: 'Empty class', teacherId: 'teacher1', roster: [] };
+      localStorage.setItem('mockfs', JSON.stringify(fs));
+    }, s.demo.classId);
+    await s.p.goto(`${BASE}/`);
+    const step = s.p.locator('.gs-step', { hasText: 'Add your learners' });
+    await step.waitFor({ timeout: 30000 });
+    if (await s.p.getByText('They join with the class code').count()) throw Error('Get started still says learners join with only the class code.');
+    await step.click();
+    await s.p.waitForURL(/\/class\/empty-class\?tab=learners&add=1/);
+    const box = s.p.locator('.side-form textarea');
+    await box.waitFor();
+    await s.p.waitForFunction(() => document.activeElement?.matches('.side-form textarea'), null, { timeout: 5000 });
+    await s.p.goto(`${BASE}/class/empty-class`);
+    const rail = s.p.locator('.class-rail');
+    await rail.getByText('Add your learners’ names and each one gets a PIN.', { exact: false }).waitFor();
+    await s.p.getByRole('button', { name: 'Add your learners’ names first' }).waitFor();
+    await s.p.getByRole('button', { name: 'Project QR' }).click();
+    const projector = s.p.getByRole('dialog', { name: 'Invite learners to Empty class' });
+    await projector.getByText('Add your learners’ names', { exact: false }).waitFor();
+    await projector.getByRole('button', { name: 'Close learner invitation' }).click();
+    await rail.getByRole('button', { name: 'Add learners', exact: true }).click();
+    await box.waitFor();
+    await axe(s.p, 'Class with no learners', A11Y_FOUND);
+    // The learner's side.
+    await s.p.evaluate(() => { sessionStorage.removeItem('mockuid'); localStorage.removeItem('mockuid'); });
+    await s.p.setViewportSize({ width: 390, height: 844 });
+    await s.p.goto(`${BASE}/join`);
+    const join = s.p.getByRole('button', { name: 'Join class' });
+    await join.waitFor({ timeout: 30000 });
+    for (const label of ['Class code', 'Your name', 'PIN digit 1', 'PIN digit 4']) if (!await s.p.getByLabel(label).isVisible()) throw Error(`The join form hides “${label}” at the start.`);
+    await join.click();
+    for (const words of ['Type your class code.', 'Type your name.', 'Type the 4 numbers of your PIN.']) await s.p.getByText(words, { exact: true }).waitFor();
+    if (!await s.p.getByLabel('Class code').evaluate((el) => el === document.activeElement)) throw Error('The first missing box should be ready to type in.');
+    await axe(s.p, 'Join form, missing boxes', A11Y_FOUND);
+    // A wrong code, a wrong name and a wrong PIN all get the same words.
+    const code = await s.p.evaluate((id) => JSON.parse(localStorage.getItem('mockfs'))[`classes/${id}`].classCode, s.demo.classId);
+    const said = [];
+    for (const [c, name, pin] of [['ZZZ-999', 'Mia Chan', '1234'], [code, 'Nobody Here', '1234'], [code, 'Mia Chan', '0000']]) {
+      await s.p.goto(`${BASE}/join`);
+      await s.p.getByLabel('Class code').fill(c);
+      await s.p.getByLabel('Your name').fill(name);
+      await s.p.getByLabel('PIN digit 1').fill(pin);
+      await join.click();
+      said.push(await s.p.getByRole('alert').innerText());
+    }
+    if (new Set(said).size !== 1 || !said[0].includes('Your teacher needs to add your name first')) throw Error('The join form should say the same thing whichever part is wrong: ' + said.join(' | '));
+    return s;
+  },
+  'Live bar on a phone: it never covers a control or the task, on any task, and the start page keeps its bar clear': async (b) => {
+    const s = await session(b);
+    await s.p.evaluate(({ classId, itemId }) => {
+      const fs = JSON.parse(localStorage.getItem('mockfs'));
+      fs[`classes/${classId}/live/state`] = { teaching: true, itemId, taskId: '', teacherName: 'Arda', timer: { endsAt: Date.now() + 600000, total: 600000 }, picked: null };
+      localStorage.setItem('mockfs', JSON.stringify(fs));
+    }, s.demo);
+    await s.p.goto(`${BASE}/dev.html?as=Mia`);
+    await s.p.waitForFunction(async () => { if (!window.__mockReady) return false; await window.__mockReady; return sessionStorage.getItem('mockuid') !== 'teacher1'; });
+    await s.p.setViewportSize({ width: 390, height: 844 });
+    await s.p.goto(`${BASE}/`);
+    await see(s.p, '.lh-hero', 'the learner’s start page', 30000);
+    await s.p.keyboard.press('Escape');
+    const start = await s.p.evaluate(() => {
+      const card = document.querySelector('.lh-hero').getBoundingClientRect();
+      const over = [...document.querySelectorAll('.topbar :is(a, button)')].filter((el) => el.getClientRects().length && el.getBoundingClientRect().bottom > card.top).map((el) => el.outerHTML.slice(0, 80));
+      const unnamed = [...document.querySelectorAll('.topbar a')].filter((el) => el.getClientRects().length && !(el.getAttribute('aria-label') || el.innerText.trim())).length;
+      return { over, unnamed };
+    });
+    if (start.over.length || start.unnamed) throw Error('The start page’s bar lies on the class card, or a link has no name: ' + JSON.stringify(start));
+    // Every kind of activity, each a task of one lesson.
+    await s.p.evaluate(async ({ classId, itemId }) => {
+      const { ACTIVITY_KINDS } = await import('/src/communicative/model.ts'), { newCommunicativeActivity: newActivity } = await import('/src/communicative/ActivityEditor.tsx');
+      const fs = JSON.parse(localStorage.getItem('mockfs'));
+      fs[`classes/${classId}/items/all-activities`] = { ...fs[`classes/${classId}/items/${itemId}`], title: 'Every activity', taskCount: ACTIVITY_KINDS.length };
+      ACTIVITY_KINDS.forEach((kind, order) => { fs[`classes/${classId}/items/all-activities/tasks/act-${kind}`] = { kind: 'task', title: `Activity ${kind}`, instructions: '', hidden: false, locked: false, order, content: { type: 'doc', content: [newActivity(kind)] } }; });
+      localStorage.setItem('mockfs', JSON.stringify(fs));
+    }, s.demo);
+    for (const id of [s.demo.itemId, s.demo.packId, 'all-activities']) {
+      await s.p.evaluate(({ classId, id }) => {
+        const fs = JSON.parse(localStorage.getItem('mockfs'));
+        fs[`classes/${classId}/live/state`].itemId = id;
+        localStorage.setItem('mockfs', JSON.stringify(fs));
+      }, { classId: s.demo.classId, id });
+      await s.p.goto(`${BASE}/learn/${id}`);
+      await see(s.p, '.live-float .signal-bar', 'the live bar', 30000);
+      for (let i = 0; i < 60; i++) {
+        await see(s.p, '.frame-foot', 'the task’s bottom row');
+        const wrong = await s.p.evaluate(async () => {
+          const bar = document.querySelector('.live-float'), foot = document.querySelector('.frame-foot'), out = [];
+          const scroller = document.scrollingElement;
+          const meet = (a, b) => a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1;
+          for (const at of [0, 1e6]) {
+            for (const el of [scroller, document.body]) el.scrollTop = at;
+            await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+            const r = bar.getBoundingClientRect();
+            if (r.bottom > innerHeight + 1 || r.top < 0) out.push('the live bar is off the screen');
+            if (meet(r, foot.getBoundingClientRect())) out.push('the live bar covers the bottom row');
+          }
+          // Scrolled to the end, everything in the task is clear of both rows.
+          const r = bar.getBoundingClientRect(), f = foot.getBoundingClientRect();
+          for (const el of document.querySelectorAll('.frame-body :is(button, input, textarea, a, p)')) {
+            const x = el.getBoundingClientRect();
+            if (x.width > 2 && x.height > 2 && getComputedStyle(el).position !== 'absolute' && (meet(x, r) || meet(x, f))) { out.push('covered: ' + el.outerHTML.slice(0, 90)); break; }
+          }
+          return out;
+        });
+        const title = await s.p.locator('.task-title').innerText();
+        if (wrong.length) throw Error(`“${title}”: ${wrong.join('; ')}`);
+        const next = s.p.locator('.foot-next');
+        if (!await next.count() || await next.isDisabled()) break;
+        await next.click();
+        await s.p.waitForFunction((t) => { const h = document.querySelector('.task-title'); return h && h.textContent !== t; }, title);
+      }
+    }
+    // With the keyboard open both rows stop floating.
+    const open = await s.p.evaluate(() => { document.documentElement.toggleAttribute('data-keyboard', true); const out = ['.live-float', '.frame-foot'].map((q) => getComputedStyle(document.querySelector(q)).position); document.documentElement.toggleAttribute('data-keyboard', false); return out; });
+    if (open.some((x) => x !== 'static')) throw Error('With the keyboard open the bottom rows should not float: ' + open);
+    await axe(s.p, 'Live lesson on a phone', A11Y_FOUND);
+    return s;
+  },
+  'The end of a lesson: Finish shows what is done and still to do, waits for saving, and stays away while the teacher leads': async (b) => {
+    const s = await session(b, { as: 'Mia' });
+    const text = (t) => ({ type: 'paragraph', content: [{ type: 'text', text: t }] });
+    const gap = (id) => ({ type: 'paragraph', content: [{ type: 'text', text: 'She ' }, { type: 'gap', attrs: { id } }, { type: 'text', text: ' here.' }] });
+    await s.p.evaluate(({ classId, itemId, tasks }) => {
+      const fs = JSON.parse(localStorage.getItem('mockfs'));
+      const base = fs[`classes/${classId}/items/${itemId}`];
+      const add = (id, item, list) => {
+        fs[`classes/${classId}/items/${id}`] = { ...base, title: 'Ending check', hidden: false, locked: false, taskCount: list.length, ...item };
+        list.forEach((t, order) => {
+          fs[`classes/${classId}/items/${id}/tasks/${id}-${t.id}`] = { kind: 'task', instructions: '', hidden: false, locked: false, order, ...t, id: undefined };
+          fs[`classes/${classId}/items/${id}/tasks/${id}-${t.id}/private/key`] = { [t.id]: { kind: 'gap', answers: ['lives'] } };
+        });
+      };
+      add('end-lesson', { type: 'lesson' }, tasks);
+      add('end-one', { type: 'homework' }, [tasks[1]]);
+      add('end-exam', { type: 'exam', exam: { minutes: null } }, [tasks[1]]);
+      localStorage.setItem('mockfs', JSON.stringify(fs));
+    }, { ...s.demo, tasks: [{ id: 'read', title: 'Just read', content: { type: 'doc', content: [text('Read this.')] } }, { id: 'g1', title: 'First gap', content: { type: 'doc', content: [gap('g1')] } }, { id: 'g2', title: 'Second gap', content: { type: 'doc', content: [gap('g2')] } }] });
+    const finish = s.p.getByRole('button', { name: 'Finish', exact: true });
+    await s.p.goto(`${BASE}/learn/end-lesson`);
+    await see(s.p, '.task-title:has-text("Just read")', 'the first task', 30000);
+    if (await finish.count()) throw Error('Finish belongs on the last task only.');
+    await s.p.goto(`${BASE}/learn/end-lesson?task=end-lesson-g2`);
+    await see(s.p, '.task-title:has-text("Second gap")', 'the last task', 30000);
+    await s.p.locator('.frame-body input').first().fill('lives');
+    // No connection: it must not say the lesson is done.
+    await s.ctx.setOffline(true);
+    await s.p.locator('.frame-body input').first().fill('lives ');
+    await finish.click();
+    await s.p.getByRole('heading', { name: 'Your last answers aren’t saved yet' }).waitFor();
+    await s.ctx.setOffline(false);
+    await s.p.getByRole('heading', { name: 'You’ve reached the end, Mia' }).waitFor({ timeout: 15000 });
+    await s.p.getByText('0 of 2 tasks are done.', { exact: false }).waitFor();
+    const todo = s.p.locator('.le-todo');
+    if (await todo.getByText('Just read').count()) throw Error('A task with nothing to answer is not missing work.');
+    if (await todo.getByRole('link').count() !== 2 || !await todo.getByRole('link', { name: /Second gap.*Ready to check/ }).count() || !await todo.getByRole('link', { name: /First gap.*Not started/ }).count()) throw Error('The end screen lists the wrong tasks: ' + await todo.innerText());
+    await axe(s.p, 'End of a lesson', A11Y_FOUND);
+    await todo.getByRole('link', { name: /First gap/ }).click();
+    await see(s.p, '.task-title:has-text("First gap")', 'the task opened from the end screen');
+    if (!await s.p.locator('.frame-body input').first().isEnabled()) throw Error('Finishing must not lock a task.');
+    // Everything checked.
+    await s.p.evaluate((d) => {
+      const fs = JSON.parse(localStorage.getItem('mockfs')), uid = sessionStorage.getItem('mockuid');
+      for (const g of ['g1', 'g2']) fs[`classes/${d.classId}/answers/end-lesson-${g}_${uid}`] = { learnerUid: uid, learnerId: fs['users/' + uid].learnerId, itemId: 'end-lesson', taskId: 'end-lesson-' + g, responses: { [g]: 'lives' }, checked: true };
+      localStorage.setItem('mockfs', JSON.stringify(fs));
+    }, s.demo);
+    await s.p.goto(`${BASE}/learn/end-lesson?task=end-lesson-g2`);
+    await finish.click({ timeout: 30000 });
+    await s.p.getByRole('heading', { name: 'Well done, Mia' }).waitFor();
+    await s.p.getByText('All 2 tasks are done.', { exact: false }).waitFor();
+    // A teacher who is leading: no Finish, and the end screen gives way to the lesson.
+    const live = (patch) => s.p.evaluate(({ classId, patch }) => { const fs = JSON.parse(localStorage.getItem('mockfs')); fs[`classes/${classId}/live/state`] = { itemId: 'end-lesson', taskId: 'end-lesson-g2', teacherName: 'Arda', ...patch }; localStorage.setItem('mockfs', JSON.stringify(fs)); }, { classId: s.demo.classId, patch });
+    await live({ teaching: true, sync: true });
+    await s.p.goto(`${BASE}/learn/end-lesson?end=1`);
+    await see(s.p, '.sync-banner', 'the lesson the teacher is leading', 30000);
+    if (await finish.count() || await s.p.locator('.le').count()) throw Error('Finish must stay away while the teacher is leading.');
+    await live({ teaching: false, sync: false });
+    await s.p.reload();
+    await s.p.goto(`${BASE}/learn/end-lesson?task=end-lesson-g2`);
+    await finish.waitFor({ timeout: 30000 });
+    // Homework with one task, then an exam, which has its own hand-in.
+    await s.p.goto(`${BASE}/learn/end-one`);
+    await finish.click({ timeout: 30000 });
+    await s.p.getByText('Your task isn’t done yet.', { exact: false }).waitFor();
+    await s.p.getByRole('link', { name: 'Back to my class' }).click();
+    await see(s.p, '.lh', 'the class after Back to my class');
+    await s.p.goto(`${BASE}/learn/end-exam`);
+    await see(s.p, '.exam-start', 'the exam', 30000);
+    if (await finish.count()) throw Error('An exam keeps its own hand-in.');
     return s;
   },
   'Locked task title stays visible without its content': async (b) => {
@@ -7605,6 +7814,230 @@ const J = {
     await drag(rows.nth(0).locator('.ig-n'), { x: third.x + 20, y: third.y + third.height - 4 });
     const moved = await cells();
     if (moved.join(',') !== 'Row 2,Row 3,Row 1') throw Error('Dragging a row by its grip in the activity table did not move it: ' + moved.join(', '));
+    return s;
+  },
+  'Matching: Tab goes from word to word and on to a new pair, and a removed pair can be put back': async (b) => {
+    const s = await session(b);
+    const { p } = s;
+    await p.goto(`${BASE}/class/${s.demo.classId}/lesson/${s.demo.itemId}`);
+    await p.locator('.frame-body .ProseMirror').first().waitFor();
+    const pairs = () => p.evaluate(() => {
+      const e = [...document.querySelectorAll('.frame-body .ProseMirror')].map((x) => x.editor).find((x) => x?.schema.nodes.match);
+      let out = []; e.state.doc.descendants((n) => { if (n.type.name === 'match') out = n.attrs.pairs.map((x) => x.left + '=' + x.right); }); return out.join(' ');
+    });
+    await p.evaluate(() => {
+      const e = [...document.querySelectorAll('.frame-body .ProseMirror')].map((x) => x.editor).find((x) => x?.schema.nodes.match);
+      e.commands.setContent({ type: 'doc', content: [{ type: 'paragraph' }, { type: 'match', attrs: { id: 'tabs', pairs: [{ left: '', right: '' }, { left: '', right: '' }], extras: [] } }, { type: 'paragraph' }] });
+    });
+    const node = p.locator('.frame-body .node-match, .frame-body .match-node').last();
+    if (!await p.locator('.frame-body .match-in [contenteditable=true]').first().isVisible()) await node.click();
+    await p.locator('.frame-body .match-in [contenteditable=true]').first().focus();
+    for (const [i, w] of ['cat', 'kitten', 'dog', 'puppy', 'cow', 'calf', 'sheep', 'lamb'].entries()) {
+      if (i) {
+        await p.keyboard.press('Tab');
+        await p.waitForFunction((n) => { const l = [...document.querySelectorAll('.frame-body .match-in [contenteditable=true]')]; return l.indexOf(document.activeElement) === n; }, i, { timeout: 4000 })
+          .catch(async () => { throw Error(`Tab ${i} should go to the next word, it is on “${await p.evaluate(() => document.activeElement.getAttribute('aria-label') || document.activeElement.textContent)}”.`); });
+      }
+      await p.keyboard.type(w);
+    }
+    if (await pairs() !== 'cat=kitten dog=puppy cow=calf sheep=lamb') throw Error('Typing pairs with Tab lost words: ' + await pairs());
+    // The row's × is reached with the right arrow, and comes back to the words with the left one.
+    await p.keyboard.press('ArrowRight');
+    if (!await p.evaluate(() => document.activeElement.matches('[data-row-remove]'))) throw Error('The right arrow after the last word should go to Remove pair.');
+    await p.keyboard.press('Enter');
+    await see(p, '.undo-toast:has-text("Pair removed.")', 'the message that a pair is gone');
+    if (await pairs() !== 'cat=kitten dog=puppy cow=calf') throw Error('Remove pair should take away that pair only: ' + await pairs());
+    await p.locator('.undo-toast-btn').click();
+    await p.waitForTimeout(300);
+    if (await pairs() !== 'cat=kitten dog=puppy cow=calf sheep=lamb') throw Error('Undo should put the pair back: ' + await pairs());
+    return s;
+  },
+  'Select a word, then add a gap: the word becomes the answer, from Questions, Add, “/” and right-click': async (b) => {
+    const s = await session(b);
+    const { p } = s;
+    await p.goto(`${BASE}/class/${s.demo.classId}/lesson/${s.demo.itemId}`);
+    await p.locator('.frame-body .ProseMirror').first().waitFor();
+    // The task again, with “goes” selected.
+    const start = () => p.evaluate(() => {
+      const e = [...document.querySelectorAll('.frame-body .ProseMirror')].map((x) => x.editor).find((x) => x?.schema.nodes.gap);
+      e.commands.setContent({ type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'She goes home early.' }] }, { type: 'paragraph' }] });
+      e.chain().focus().setTextSelection({ from: 5, to: 9 }).run();
+    });
+    const now = () => p.evaluate(() => {
+      const e = [...document.querySelectorAll('.frame-body .ProseMirror')].map((x) => x.editor).find((x) => x?.schema.nodes.gap);
+      const say = (n) => n.isText ? n.text : n.type.name === 'paragraph' ? n.content.content.map(say).join('') + '|' : `[${n.type.name} ${n.attrs.answers ?? n.attrs.options ?? ''}]`;
+      return e.state.doc.content.content.map(say).join('').replace(/\|+$/, '');
+    });
+    const pick = async (words) => {
+      const d = p.getByRole('dialog', { name: /^Add/ }).last();
+      await d.getByRole('searchbox').fill(words);
+      await d.getByRole('option').first().waitFor();
+      await p.keyboard.press('Enter');
+    };
+    const ways = {
+      'the Questions menu': async () => { await p.locator('.lesson-tools-row .toolbar button', { hasText: 'Questions' }).first().click(); await pick('gap'); },
+      'the Add button': async () => { await p.locator('.lesson-tools-row .tb-add').first().click(); await pick('gap'); },
+      'the “/” menu': async () => { await p.keyboard.type('/gap', { delay: 30 }); await see(p, '.slash-float', 'the “/” menu'); await p.waitForTimeout(400); await p.keyboard.press('Enter'); },
+    };
+    for (const [way, add] of Object.entries(ways)) {
+      await start();
+      await add();
+      await p.waitForTimeout(500);
+      if (await now() !== 'She [gap goes] home early.') throw Error(`A gap from ${way} should take the selected word as its answer: ${await now()}`);
+    }
+    // A question that can't be made from a word goes after it: the words stay.
+    await start();
+    await p.locator('.lesson-tools-row .tb-add').first().click();
+    await pick('matching');
+    await p.waitForTimeout(500);
+    if (!(await now()).startsWith('She goes home early.|[match')) throw Error('Adding matching should leave the selected words alone: ' + await now());
+    // “/” and then Escape gives the words back, still selected.
+    await start();
+    await p.keyboard.type('/ga', { delay: 30 });
+    await see(p, '.slash-float', 'the “/” menu');
+    await p.keyboard.press('Escape');
+    await p.waitForTimeout(300);
+    if (await now() !== 'She goes home early.' || await p.evaluate(() => getSelection().toString()) !== 'goes') throw Error('Escape from “/” should leave the words as they were: ' + await now());
+    return s;
+  },
+  'As a learner stays open from task to task until the teacher leaves it': async (b) => {
+    const s = await session(b);
+    const { p } = s;
+    await p.goto(`${BASE}/class/${s.demo.classId}/lesson/${s.demo.itemId}`);
+    await p.locator('.frame-body .ProseMirror').first().waitFor();
+    const eye = p.locator('.suite-topbar, .topbar').first().getByRole('button', { name: 'As a learner', exact: true });
+    const editing = () => p.locator('.frame-body .ProseMirror[contenteditable=true]').count();
+    await eye.click();
+    await p.locator('.frame-body .task-body').first().waitFor();
+    for (const task of ['Practice', 'Your experiences', 'Notice the rule']) {
+      await p.locator('.task-pick', { hasText: task }).click();
+      await p.waitForFunction((t) => document.querySelector('main.task-frame')?.textContent.includes(t), task);
+      await p.waitForTimeout(400);
+      if (await editing()) throw Error(`“${task}” opened for editing: As a learner should stay open.`);
+      if (await eye.getAttribute('aria-pressed') !== 'true') throw Error('The As a learner button should stay on.');
+    }
+    await p.keyboard.press('Escape');
+    await p.locator('.frame-body .ProseMirror[contenteditable=true]').first().waitFor({ timeout: 6000 }).catch(() => { throw Error('Escape should leave As a learner.'); });
+    await eye.click();
+    await p.waitForFunction(() => !document.querySelector('.frame-body .ProseMirror[contenteditable=true]'));
+    await eye.click();
+    await p.locator('.frame-body .ProseMirror[contenteditable=true]').first().waitFor({ timeout: 6000 }).catch(() => { throw Error('The same button should leave As a learner.'); });
+    return s;
+  },
+  'Teach live starts teaching in one press, and the arrow beside it has the choices': async (b) => {
+    const s = await session(b);
+    const { p } = s;
+    await p.goto(`${BASE}/class/${s.demo.classId}/lesson/${s.demo.itemId}`);
+    await p.locator('.frame-body .ProseMirror').first().waitFor();
+    await p.getByRole('button', { name: 'Other ways to use this lesson' }).click();
+    await see(p, '.mode-list [role=menuitemradio]:has-text("As a learner")', 'the choices beside Teach live');
+    await p.keyboard.press('Escape');
+    await p.getByRole('button', { name: 'Teach live', exact: true }).click();
+    await p.locator('.mode-btn.live').first().waitFor({ timeout: 10000 }).catch(() => { throw Error('Pressing Teach live should start teaching, with nothing else to choose.'); });
+    if (await p.locator('.mode-list').count()) throw Error('Pressing Teach live should not open the menu.');
+    // Back to editing while the class stays live, and one press returns to teaching.
+    await p.locator('.mode-btn.live').first().click();
+    await p.locator('.mode-list').getByRole('menuitemradio', { name: /^Editing/ }).click();
+    await p.getByRole('button', { name: 'Back to teaching live' }).click();
+    await p.locator('.mode-btn.live[aria-haspopup]').first().click();
+    if (!await p.locator('.mode-list').getByRole('switch', { name: 'Finish teaching' }).count()) throw Error('Teaching live should say so, and end from its menu.');
+    await p.locator('.mode-list').getByRole('switch', { name: 'Finish teaching' }).click();
+    await p.waitForFunction(() => !document.querySelector('.mode-menu .live'), null, { timeout: 10000 });
+    return s;
+  },
+  'Paper view is in every lesson’s View menu, with its keys, and changes only what you see': async (b) => {
+    const s = await session(b);
+    const { p } = s;
+    const { classId, itemId } = s.demo;
+    await p.goto(`${BASE}/class/${classId}/lesson/${itemId}`);
+    await p.locator('.frame-body .ProseMirror').first().waitFor();
+    const mode = () => p.evaluate(([c, i]) => { const x = JSON.parse(localStorage.getItem('mockfs'))[`classes/${c}/items/${i}`]; return JSON.stringify([x.mode, x.lessonMode]); }, [classId, itemId]);
+    const was = await mode();
+    await see(p, 'text=Online lesson', 'the lesson is online');
+    await menuPick(p, 'View', 'Paper view');
+    await p.locator('.sh-sheet').first().waitFor();
+    await see(p, 'text=Online lesson', 'the lesson is still online');
+    if (await mode() !== was) throw Error('Looking at a lesson on paper changed the lesson: ' + await mode());
+    await p.keyboard.press('Control+Alt+KeyP');
+    await p.waitForFunction(() => !document.querySelector('.sh-sheet'), null, { timeout: 6000 });
+    await p.keyboard.press('Control+Alt+KeyP');
+    await p.locator('.sh-sheet').first().waitFor();
+    // From As a learner, too.
+    await p.keyboard.press('Control+Alt+KeyP');
+    await p.keyboard.press('Control+Shift+KeyP');
+    await p.locator('.frame-body .task-body').first().waitFor();
+    await menuPick(p, 'View', 'Paper view');
+    await p.locator('.sh-sheet').first().waitFor();
+    return s;
+  },
+  'Printed worksheets: a wide board is never cut or turned, and every task keeps its number': async (b) => {
+    const s = await session(b);
+    const { p } = s;
+    const made = (paper, boardStyle) => p.evaluate(async ({ paper, boardStyle }) => {
+      const { communicativeFixture } = await import('/test/communicative-fixtures.ts');
+      const { flattenTask } = await import('/src/lib/worksheet.ts');
+      const { worksheetHtml } = await import('/src/lib/worksheetHtml.ts');
+      const line = (text) => ({ type: 'paragraph', content: [{ type: 'text', text }] });
+      const task = (title, content) => ({ kind: 'task', task: flattenTask({ id: title, title, instructions: `${title}.`, content: { type: 'doc', content } }) });
+      const board = communicativeFixture('board'), first = board.content;
+      board.attrs.settings = { ...board.attrs.settings, boardStyle };
+      board.content = Array.from({ length: 24 }, (_, i) => { const it = structuredClone(first[i % first.length]); it.attrs.activityItemId = 'sq' + i; it.attrs.special = i === 0 ? 'start' : i === 23 ? 'finish' : null; it.attrs.title = i % 2 ? 'Talk about your best friend' : 'Describe a place you visited last year'; return it; });
+      const items = [task('Warm up', [line('She goes home early.')]), task('Tell the story', [communicativeFixture('strips')]), task('Play the game', [board]), task('Write', [line('It was cold.')])];
+      return worksheetHtml('Board', items, { header: true, key: false, paper, density: 'dense', columns: 2, accent: '#5b8881', className: 'B1', level: 'B1', origin: location.origin });
+    }, { paper, boardStyle });
+    for (const [paper, boardStyle] of [['A4', 'snake'], ['A4', 'track'], ['A5', 'spiral'], ['Letter', 'ladders'], ['A4', 'circles'], ['A4', 'ring'], ['A4', 'border']]) {
+      const out = await b.newPage({ viewport: { width: 1000, height: 1200 } }); // its own page: a used one still says it is laid out
+      await out.setContent(await made(paper, boardStyle), { waitUntil: 'domcontentloaded' });
+      await out.waitForFunction(() => window.__laidOut, null, { timeout: 40000 });
+      const saw = await out.evaluate(() => {
+        const board = document.querySelector('.page .pa-board, .page .pa-free'), page = board.closest('.page'), r = board.getBoundingClientRect(), pr = page.getBoundingClientRect();
+        const heads = [...document.querySelectorAll('.page .ex-n')].map((e) => e.textContent);
+        const shown = [...document.querySelectorAll('.page')].map((x) => x.querySelector('.pn')).filter((e) => e && e.style.display !== 'none').map((e) => e.textContent);
+        const strips = [...document.querySelectorAll('.page .unit')].find((u) => /Tell the story/.test(u.textContent) && u.querySelector('.ex-n'));
+        return { wide: r.width / pr.width, inside: r.left >= pr.left && r.right <= pr.right && r.bottom <= pr.bottom, upright: r.width > 0 && !board.closest('.pa-rot'), withHead: !!board.closest('.unit')?.querySelector('.ex-n'), heads, shown, pointer: strips?.querySelector('.cut-note')?.textContent ?? '' };
+      });
+      const at = `${boardStyle} on ${paper}: ${JSON.stringify(saw)}`;
+      if (saw.wide < 0.8) throw Error('The board is not the width of the page, ' + at);
+      if (!saw.inside || !saw.upright) throw Error('The board is cut or turned, ' + at);
+      if (!saw.withHead) throw Error('The board is away from its heading, ' + at);
+      if (saw.heads.join() !== '1,2,3,4') throw Error('The task numbers have a gap, ' + at);
+      if (!/marked 2/.test(saw.pointer)) throw Error('The task does not say where its cut-outs are, ' + at);
+      if (!saw.shown.length || saw.shown.some((x, i) => x.replace(/\s/g, '') !== `${i + 1}/${saw.shown.length}`)) throw Error('The pages are counted wrongly, ' + at);
+      await out.close();
+    }
+    return s;
+  },
+  'A class with nothing in it: make a lesson without a topic, and it opens': async (b) => {
+    const s = await session(b);
+    const { p } = s;
+    const { classId } = s.demo;
+    await p.evaluate(async (c) => {
+      const { collection, getDocs, deleteDoc } = await import('/test/mock/firestore.ts');
+      for (const kind of ['items', 'topics']) for (const d of (await getDocs(collection({}, 'classes', c, kind))).docs) await deleteDoc(d.ref);
+    }, classId);
+    await p.goto(`${BASE}/class/${classId}`);
+    await p.locator('.empty').getByRole('button', { name: 'Make a lesson', exact: true }).click();
+    await p.getByRole('textbox', { name: 'Title', exact: true }).fill('My first lesson');
+    await p.keyboard.press('Enter');
+    await p.waitForURL(/\/class\/[^/]+\/lesson\/[^/]+/);
+    await p.getByRole('textbox', { name: 'Task title', exact: true }).waitFor();
+    return s;
+  },
+  'New task: a later empty task has the same ways to start, and typing names it': async (b) => {
+    const s = await session(b);
+    const { p } = s;
+    await p.goto(`${BASE}/class/${s.demo.classId}/lesson/${s.demo.itemId}`);
+    await p.locator('.frame-body .ProseMirror').first().waitFor();
+    if (await p.locator('.lesson-start').count()) throw Error('A task with something in it shows ways to start');
+    await p.locator('.task-insert').last().locator('summary').click();
+    await p.getByRole('dialog', { name: 'Add a task' }).getByRole('button', { name: 'New task', exact: true }).click();
+    const start = p.getByRole('group', { name: 'Ways to start this task' });
+    await start.waitFor();
+    await p.waitForFunction(() => document.activeElement?.getAttribute('aria-label') === 'Task title');
+    await p.waitForTimeout(500);
+    await p.keyboard.type('Match the words');
+    if (await p.getByRole('textbox', { name: 'Task title', exact: true }).inputValue() !== 'Match the words') throw Error('Typing did not name the new task');
+    await start.waitFor({ state: 'detached' });
     return s;
   },
   'An invitation that is gone': async (b) => {
