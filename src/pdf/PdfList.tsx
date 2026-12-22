@@ -1,64 +1,58 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { auth } from '../lib/firebase';
-import { FileLink } from '../lib/openFile';
-import { ago } from '../lib/activity';
 import { kvGet, kvSet } from '../search/kv';
 import { Window } from '../components/Window';
-import { openMenu, openMenuAt, type MenuItem } from '../components/ContextMenu';
+import { openMenuAt, type MenuItem } from '../components/ContextMenu';
 import { MAX_PDF, filePdfInfo, forgetPdf, loadPdf, openPdf } from './pdfData';
-import { blankPdf, joinPdfs, newPdf, photosToPdf, type Paper } from './pageTools';
+import type { MakeCard } from '../startPages/MakeRow';
+import { BlankPage, UploadPage } from '../startPages/Preview';
+import { TEMPLATES } from '../startPages/catalogue';
+import { tooBig, type useMake } from '../startPages/useMake';
+import { joinPdfs, newPdf, photosToPdf } from './pageTools';
 import { Ic, type IconName } from './screen/ui';
 import './screen/list.css';
 
-// The PDF app's own part of the shared file list: ways to start, dropping a file anywhere, and each
-// PDF as a picture of its first page.
-export function useView(): ['pictures' | 'list', (v: 'pictures' | 'list') => void] {
-  const [v, set] = useState<'pictures' | 'list'>(() => { try { return localStorage.getItem('pdf.view') === 'list' ? 'list' : 'pictures'; } catch { return 'pictures'; } });
-  return [v, (n) => { set(n); try { localStorage.setItem('pdf.view', n); } catch { /* it still changes */ } }];
-}
-const TOO_BIG = (n: string) => `“${n}” is over 30 MB, the most a PDF here can be. Make it smaller first, for example by saving it with smaller pictures.`;
+// The PDF app's own part of the shared start page: its ways to start, dropping a file anywhere, and the
+// picture of a PDF's first page on its card.
 const isPdf = (f: File) => f.type === 'application/pdf' || /\.pdf$/i.test(f.name), isPhoto = (f: File) => /^image\//.test(f.type);
 const nameOf = (f: File) => f.name.replace(/\.[^.]+$/, '') || 'PDF';
+const PAPER = ['blank', 'lined', 'squared', 'dotted'].map((id) => TEMPLATES.pdf.find((t) => t.id === id)!);
+const Art = ({ n }: { n: IconName }) => <span className="mk-paper mk-blank" data-light-ok="" aria-hidden="true"><Ic n={n} size={34} w={1.5} /></span>;
 
-export function usePdfMaking(me: { uid: string; name: string } | null, setBusy: (s: string) => void, open: (to: string) => void) {
-  const [error, setError] = useState(''), [joining, setJoining] = useState<'' | 'pdfs' | 'photos'>(''), [chosen, setChosen] = useState<File[]>([]);
+export function usePdfMaking(starter: ReturnType<typeof useMake>) {
+  const [joining, setJoining] = useState<'' | 'pdfs' | 'photos'>(''), [chosen, setChosen] = useState<File[]>([]);
   const up = useRef<HTMLInputElement>(null), photo = useRef<HTMLInputElement>(null);
-  const run = async (saying: string, wrong: string, f: () => Promise<[string, Uint8Array]>): Promise<boolean> => {
-    if (!me) return false;
-    setError(''); setBusy(saying);
-    try {
-      const [title, bytes] = await f();
-      if (bytes.length > MAX_PDF) { setError(TOO_BIG(title)); return false; }
-      const id = await newPdf(me, title, bytes);
-      open(`/doc/${id}`);
-      return true;
-    } catch (e) { if (!(e instanceof Error && /^(InvalidPDF|Password)Exception$/.test(e.name))) console.error('new pdf', e); setError(e instanceof Error && e.name === 'PasswordException' ? 'That PDF has a password. Save a copy without the password, then upload it.' : wrong); return false; }
-    finally { setBusy(''); }
-  };
-  const upload = (f: File) => (f.size > MAX_PDF ? setError(TOO_BIG(f.name)) : void run(`Uploading ${f.name}…`, `We couldn’t open “${f.name}” as a PDF. It may be damaged. Try saving it again, then upload it.`, async () => [nameOf(f), new Uint8Array(await f.arrayBuffer())]));
-  const photos = (l: File[]) => { setChosen(l); setJoining('photos'); };
-  const fromPhotos = (l: File[], title: string, clean: boolean) => run(clean ? 'Cleaning up the photos…' : 'Making the pages…', 'We couldn’t use one of those photos. Try JPG or PNG pictures.', async () => [title, await photosToPdf(l, clean ? (await import('./screen/CleanScan')).cleanPicture : undefined)]);
-  const blank = (p: Paper) => void run('Making the page…', 'We couldn’t make the PDF just now. Check your connection and try again.', async () => [p === 'plain' ? 'Blank page' : p === 'lined' ? 'Lined page' : 'Squared page', await blankPdf(p)]);
-  const join = async (files: File[], title: string) => {
+  const run = (doing: string, wrong: string, title: string, make: () => Promise<Uint8Array>) => starter.run(doing, wrong, async (me) => {
+    const bytes = await make();
+    if (bytes.length > MAX_PDF) throw new Error(tooBig(title), { cause: 'say' });
+    return newPdf(me, title, bytes);
+  });
+  const photos = (l: File[]) => { setChosen(l); setJoining('photos'); }, joinPick = () => { setChosen([]); setJoining('pdfs'); };
+  const fromPhotos = (l: File[], title: string, clean: boolean) => run(clean ? 'Cleaning up the photos…' : 'Making the pages…', 'We couldn’t use one of those photos. Try JPG or PNG pictures.', title, async () => photosToPdf(l, clean ? (await import('./screen/CleanScan')).cleanPicture : undefined));
+  const join = (files: File[], title: string) => run('Joining the PDFs…', 'We couldn’t join those PDFs. One of them may be damaged or have a password.', title, async () => {
     const big = files.find((f) => f.size > MAX_PDF);
-    if (big) { setError(TOO_BIG(big.name)); return false; }
-    return run('Joining the PDFs…', 'We couldn’t join those PDFs. One of them may be damaged or have a password.', async () => [title, await joinPdfs(await Promise.all(files.map(async (f) => new Uint8Array(await f.arrayBuffer()))))]);
-  };
+    if (big) throw new Error(tooBig(big.name), { cause: 'say' });
+    return joinPdfs(await Promise.all(files.map(async (f) => new Uint8Array(await f.arrayBuffer()))));
+  });
   const drop = (l: File[]) => {
     const pdfs = l.filter(isPdf), pics = l.filter(isPhoto);
-    if (pdfs.length > 1) { setChosen(pdfs); setJoining('pdfs'); } else if (pdfs.length) upload(pdfs[0]); else if (pics.length) photos(pics); else setError('Drop a PDF or photos here. Other files go in My Files.');
+    if (pdfs.length > 1) { setChosen(pdfs); setJoining('pdfs'); } else if (!pdfs.length && pics.length) photos(pics); else if (l.length) void starter.uploadPdf(pdfs[0] ?? l[0]);
   };
-  const paper: MenuItem[] = [{ label: 'Plain', drawn: <Ic n="blank" />, onClick: () => blank('plain') }, { label: 'Lined', drawn: <Ic n="lined" />, onClick: () => blank('lined') }, { label: 'Squared', drawn: <Ic n="pages" />, onClick: () => blank('squared') }];
-  const menu: MenuItem[] = [{ label: 'Upload a PDF', drawn: <Ic n="upload" />, onClick: () => up.current?.click() }, { label: 'Make one from photos', drawn: <Ic n="photo" />, onClick: () => photo.current?.click() }, { label: 'Join PDFs', drawn: <Ic n="copy" />, onClick: () => (setChosen([]), setJoining('pdfs')) }, 'sep', ...paper.map((p) => (p === 'sep' ? p : { ...p, label: `${p.label} page` }))];
-  const inputs = <><input ref={up} type="file" accept="application/pdf,.pdf" hidden aria-label="Upload a PDF" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) upload(f); }} /><input ref={photo} type="file" accept="image/*" multiple hidden aria-label="Choose photos" onChange={(e) => { const l = [...(e.target.files ?? [])]; e.target.value = ''; if (l.length) photos(l); }} /></>;
-  return { error, forget: () => setError(''), joining, setJoining, chosen, setChosen, join, fromPhotos, drop, paper, menu, inputs, upload: () => up.current?.click(), photos: () => photo.current?.click() };
+  const paper = (one = ''): MenuItem[] => PAPER.map((t) => ({ label: one ? t.name : t.name.replace(/ page$/, ''), drawn: <Ic n={t.id === 'blank' ? 'blank' : t.id === 'lined' ? 'lined' : 'pages'} />, onClick: () => starter.fromTemplate(t, document.body) }));
+  const menu: MenuItem[] = [{ label: 'Upload a PDF', drawn: <Ic n="upload" />, onClick: () => up.current?.click() }, { label: 'Make one from photos', drawn: <Ic n="photo" />, onClick: () => photo.current?.click() }, { label: 'Join PDFs', drawn: <Ic n="copy" />, onClick: joinPick }, 'sep', ...paper('page')];
+  // Four ways to start, then pages ready to write on.
+  const cards: MakeCard[] = [
+    { id: 'new', name: 'Upload a PDF', about: 'Or drop it anywhere here', art: <UploadPage />, onPick: () => up.current?.click() },
+    { id: 'photos', name: 'Make one from photos', about: 'Worksheets, the board, homework', art: <Art n="photo" />, onPick: () => photo.current?.click() },
+    { id: 'join', name: 'Join PDFs', about: 'Put two or more together', art: <Art n="copy" />, onPick: joinPick },
+    { id: 'blank', name: 'Blank page', about: 'Plain, lined, squared or dotted', art: <BlankPage />, menu: true, onPick: (el) => openMenuAt(el, paper()) },
+    ...TEMPLATES.pdf.filter((t) => !PAPER.includes(t)).map((t) => starter.card(t)),
+  ];
+  const inputs = <><input ref={up} type="file" accept="application/pdf,.pdf" hidden aria-label="Upload a PDF" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void starter.uploadPdf(f); }} /><input ref={photo} type="file" accept="image/*" multiple hidden aria-label="Choose photos" onChange={(e) => { const l = [...(e.target.files ?? [])]; e.target.value = ''; if (l.length) photos(l); }} /></>;
+  return { joining, setJoining, chosen, join, fromPhotos, drop, menu, cards, inputs };
 }
 export type Making = ReturnType<typeof usePdfMaking>;
 
-export function PdfStarts({ making, busy }: { making: Making; busy: boolean }) {
-  const list: [IconName, string, string, (el: HTMLElement) => void, boolean?][] = [['upload', 'Upload a PDF', 'Or drop it anywhere on this page', making.upload], ['photo', 'Make one from photos', 'Paper worksheets, the board or homework', making.photos], ['copy', 'Join PDFs', 'Put two or more files together', () => (making.setChosen([]), making.setJoining('pdfs'))], ['blank', 'Start with a blank page', 'Plain, lined or squared', (el) => openMenuAt(el, making.paper), true]];
-  return <div className="pl-starts">{list.map(([n, t, about, run, menu]) => <button key={t} type="button" disabled={busy} aria-haspopup={menu ? 'menu' : undefined} onClick={(e) => run(e.currentTarget)}><i><Ic n={n} size={20} /></i><span><b>{t}</b><span>{about}</span></span></button>)}</div>;
-}
 export function PdfDrop({ onDrop }: { onDrop: (l: File[]) => void }) {
   const [on, setOn] = useState(false), f = useRef(onDrop);
   f.current = onDrop;
@@ -90,7 +84,6 @@ export function JoinPdfs({ making, photos, onClose }: { making: Making; photos: 
       <button type="button" className="btn" onClick={() => pick.current?.click()}>{files.length ? 'Add more' : 'Choose'} {one}s</button>
       {photos && <label className="pds-switch"><span>Clean them up<small>Straightens each page, and takes away the desk and the shadows. It happens on your computer.</small></span><input type="checkbox" className="switch" checked={clean} onChange={(e) => setClean(e.target.checked)} /></label>}
       {!few && <label className="field"><span>Name</span><input value={title} maxLength={120} placeholder={plain} onChange={(e) => setTitle(e.target.value)} /></label>}
-      {making.error && <p className="error" role="alert">{making.error}</p>}
       <input ref={pick} type="file" accept={photos ? 'image/*' : 'application/pdf,.pdf'} multiple hidden aria-label={`Choose ${one}s`} onChange={(e) => { const l = [...(e.target.files ?? [])]; e.target.value = ''; setFiles((o) => [...o, ...l]); }} />
     </Window>
   );
@@ -114,8 +107,9 @@ async function shot(id: string): Promise<Omit<Shot, 'at'> | null> {
     return { url: c.toDataURL('image/jpeg', 0.82), pages: info.pages.length };
   } finally { void (pdf as unknown as { loadingTask?: { destroy: () => Promise<void> } }).loadingTask?.destroy(); forgetPdf(src); }
 }
-export function PdfCard({ id, at, to, title, who, people, star, setStar, menu }: { id: string; at: number; to: string; title: string; who: string; people: number; star: boolean; setStar: () => void; menu: MenuItem[] }) {
-  const ref = useRef<HTMLLIElement>(null), [s, set] = useState<Shot | null>(null), [none, setNone] = useState(false);
+/** A PDF's first page on its card; `instead` (the drawn page) until it is ready, and when it can't be made. */
+export function PdfPicture({ id, at, instead }: { id: string; at: number; instead: ReactNode }) {
+  const ref = useRef<HTMLSpanElement>(null), [s, set] = useState<Shot | null>(null);
   useEffect(() => {
     let live = true;
     const key = `pdf-first:${auth.currentUser?.uid ?? ''}:${id}`, io = new IntersectionObserver((es) => {
@@ -125,25 +119,12 @@ export function PdfCard({ id, at, to, title, who, people, star, setStar, menu }:
         if (!live) return;
         if (k) set(k);
         if (k?.at === at) return;
-        line.push(async () => { if (!live) return; const made = await shot(id).catch(() => null); if (!made) { if (live && !k) setNone(true); return; } await kvSet(key, { ...made, at }); if (live) set({ ...made, at }); });
+        line.push(async () => { if (!live) return; const made = await shot(id).catch(() => null); if (!made) return; await kvSet(key, { ...made, at }); if (live) set({ ...made, at }); });
         next();
       });
     }, { rootMargin: '200px' });
     if (ref.current) io.observe(ref.current);
     return () => { live = false; io.disconnect(); };
   }, [id, at]);
-  return (
-    <li ref={ref} className="pl-card" onContextMenu={(e) => openMenu(e, menu)}>
-      <FileLink to={to} className="pl-open">
-        <span className="pl-pic">{s ? <img src={s.url} alt="" /> : <span className={none ? 'pl-none' : 'pl-wait'}>{none && <Ic n="file" size={32} />}</span>}</span>
-        <b>{title}</b>
-        <span className="pl-about">{s ? `${s.pages} ${s.pages === 1 ? 'page' : 'pages'}` : ''}{s && at ? ' · ' : ''}{at ? ago(at) : ''}</span>
-        {(who || people > 0) && <span className={'pl-chip' + (people ? ' shared' : '')}>{who ? `From ${who}` : `Shared with ${people} ${people === 1 ? 'person' : 'people'}`}</span>}
-      </FileLink>
-      <span className="pl-acts">
-        <button type="button" className={star ? 'on' : ''} aria-pressed={star} aria-label={star ? `Remove the star from ${title}` : `Star ${title}`} data-tip={star ? 'Starred' : 'Star'} onClick={setStar}><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.8l2.5 5.1 5.6.8-4 3.9.9 5.6-5-2.6-5 2.6.9-5.6-4-3.9 5.6-.8z" fill={star ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" /></svg></button>
-        <button type="button" aria-label={`More for ${title}`} data-tip="More" aria-haspopup="menu" onClick={(e) => openMenuAt(e.currentTarget, menu)}><Ic n="more" size={18} /></button>
-      </span>
-    </li>
-  );
+  return <span ref={ref} className="pl-pic">{s ? <><img src={s.url} alt="" draggable={false} /><span className="pl-n">{s.pages} {s.pages === 1 ? 'page' : 'pages'}</span></> : instead}</span>;
 }

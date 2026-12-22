@@ -3,13 +3,12 @@ import { useEffect, useState } from 'react';
 import { NSelect } from '../components/Select';
 import { useLessonMode } from '../lib/lessonModeContext';
 import { playsOnScreen } from '../lib/lessonMode';
-import { newId } from '../lib/tasks';
 import { plainText, type ActivityConfig, type ActivityItem, type ActivitySettings } from './model';
-import { DEFAULT_BUDGET, isPairKind, type PairKind } from './pairModel';
+import { DEFAULT_BUDGET, type PairKind } from './pairModel';
 import { TEAMS_LABEL } from './wayWords';
 import type { GridColumn } from './ItemGrid';
-import { isGameKind } from './gameModel';
-import { GAME_DEFAULTS, GameActivitySettings, gameGridColumns, gameNewActivity } from './TeamGameSettings';
+import { GAME_DEFAULTS, GameActivitySettings, gameGridColumns } from './TeamGameSettings';
+export { pairNewActivity } from './newActivity';
 import './pair-activities.css';
 
 // The editor's part for sealed bids, compare two accounts, find your partner and case conference:
@@ -32,18 +31,6 @@ export const PAIR_DEFAULTS: Record<PairKind, string> = {
 };
 
 
-/** A new activity's first cards, ready to fill in. */
-export function pairNewActivity<T extends { attrs: Record<string, unknown> & { settings: Record<string, unknown> }; content: unknown[] }>(kind: string, node: T): T {
-  if (!isPairKind(kind)) return node;
-  if (isGameKind(kind)) return gameNewActivity(kind, node);
-  const card = (attrs: Record<string, unknown> = {}) => ({ type: 'pickCard', attrs: { title: '', activityItemId: newId(), ...attrs }, content: [{ type: 'paragraph' }] });
-  const settings = { ...node.attrs.settings, noCorrectAnswer: kind === 'compareAccounts' || kind === 'caseConference' };
-  const content = kind === 'sealedBids' ? Array.from({ length: 6 }, () => card({ verdict: null }))
-    : kind === 'compareAccounts' ? Array.from({ length: 4 }, () => card())
-    : kind === 'findPartner' ? Array.from({ length: 4 }, () => card({ match: '' }))
-    : [card({ cardType: 'evidence', title: 'Evidence' }), ...Array.from({ length: 3 }, (_, n) => card({ cardType: 'role', title: `Role ${n + 1}` }))];
-  return { ...node, attrs: { ...node.attrs, settings: { ...settings, ...(kind === 'sealedBids' ? { budget: DEFAULT_BUDGET, printCards: 4 } : {}) } }, content };
-}
 
 const text = (key: string, label: string, placeholder = '', width = '1fr'): GridColumn => ({ key, label, placeholder, width, get: i => String((i as Record<string, unknown>)[key] ?? '') });
 const main = (label: string, placeholder: string): GridColumn => ({ key: 'title', label, placeholder, width: '1.4fr', get: i => i.title ?? '' });

@@ -6,7 +6,7 @@ import test from 'node:test';
 import { readFile } from 'node:fs/promises';
 import { build } from 'esbuild';
 
-const bundle = await build({ stdin: { contents: "export * from './src/communicative/engine.ts'; export * from './src/communicative/summary.ts'; export * from './test/communicative-fixtures.ts'; export { ADD_CARDS } from './src/editor/addCatalogue.ts';", resolveDir: process.cwd(), loader: 'ts' }, bundle: true, write: false, format: 'esm', platform: 'node', logLevel: 'silent' });
+const bundle = await build({ stdin: { contents: "export * from './src/communicative/engine.ts'; export * from './src/communicative/summary.ts'; export * from './test/communicative-fixtures.ts'; export { HALVES_KINDS, OWN_VERSIONS, hasHalves } from './src/lib/interaction.ts'; export { VERSIONED_KINDS } from './src/communicative/model.ts'; export { ADD_CARDS } from './src/editor/addCatalogue.ts';", resolveDir: process.cwd(), loader: 'ts' }, bundle: true, write: false, format: 'esm', platform: 'node', logLevel: 'silent' });
 const m = await import('data:text/javascript;base64,' + Buffer.from(bundle.outputFiles[0].text).toString('base64'));
 const { ACTIVITY_KINDS, KIND_INTERACTION, wayOf, layoutOf, settingsForWay, savedSettings, configFromNode, communicativeFixture, initialActivity, transition, validateActivity, randomPairs, WAY_NAME, WAY_NAME_LEARNER } = m;
 const teacher = { id: 't', teacher: true };
@@ -113,4 +113,15 @@ test('the words: one set for teachers, one for learners, and the Add window agre
     const text = await readFile(`src/communicative/${file}`, 'utf8');
     for (const old of ['Play with<', '"Who plays"', 'Individual learners', 'Start the activity\'}</button></GameBox></div> :']) assert.ok(!text.includes(old), `${file} still says ${old}`);
   }
+});
+
+test('activities made as two halves: the task switcher and the engine name the same kinds', () => {
+  assert.deepEqual([...m.HALVES_KINDS].sort(), [...m.VERSIONED_KINDS].sort());
+  for (const kind of m.HALVES_KINDS) {
+    assert.ok(m.OWN_VERSIONS[kind], `${kind} says why partners get different versions`);
+    // An activity saved before the switcher has its halves with nothing rewritten.
+    assert.equal(m.hasHalves({ type: 'doc', content: [communicativeFixture(kind)] }), true, kind);
+  }
+  for (const kind of ['cue', 'board', 'speaking']) assert.equal(m.hasHalves({ type: 'doc', content: [communicativeFixture(kind)] }), false, kind);
+  assert.equal(m.hasHalves(null), false);
 });

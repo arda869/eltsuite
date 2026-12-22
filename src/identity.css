@@ -73,10 +73,24 @@ html:root .as-learner-btn.on { background: #2f2c29; color: #fff; border-color: #
 html:root .mode-btn.is-primary:not(.live) { background: var(--accent-strong, var(--accent)); border-color: var(--accent-strong, var(--accent)); color: var(--on-accent, #fff); }
 html:root .mode-btn.is-primary:not(.live):hover { filter: brightness(.95); }
 
-/* The recording studio */
+/* Media Editor: a recording, a video, Record together and the pages around them (EditorMark in
+   src/media/EditorBar.tsx). The app's icon goes back, a 32 px tile shows the kind, then the title above
+   the kind, where it lives and whether it is saved. --ed-* follow the bar it sits in: dark or light. */
 html:root .studio-bar { gap: var(--id-gap); }
-html:root .studio-bar > .studio-brand { flex: none; text-decoration: none; color: inherit; }
-html:root .studio-bar > .studio-where { margin-left: 4px; padding-left: 16px; border-left: 1px solid var(--hair); height: 28px; font-size: 14px; color: var(--ink); }
+html:root .ed-mark { --ed-ink: var(--ink); --ed-dim: var(--muted); --ed-tile: color-mix(in srgb, #a8473a 12%, var(--paper)); --ed-glyph: color-mix(in srgb, #a8473a 80%, var(--ink)); --app: #a8473a; display: flex; align-items: center; gap: var(--id-gap); flex: 0 1 auto; min-width: 0; color: var(--ed-ink); }
+html:root .sx-bar .ed-mark { --ed-ink: var(--studio-ink); --ed-dim: var(--studio-dim); --ed-tile: rgba(255, 255, 255, .09); --ed-glyph: var(--studio-ink); }
+html:root .ed-mark .suite-icon .app-logo { width: 28px !important; height: 28px !important; }
+html:root .ed-kind { display: grid; place-items: center; flex: none; width: 32px; height: 32px; border-radius: 8px; background: var(--ed-tile); color: var(--ed-glyph); }
+html:root .ed-names { display: flex; flex-direction: column; justify-content: center; gap: 2px; min-width: 0; }
+html:root .ed-line { display: flex; min-width: 0; height: 14px; font: 600 11.5px/14px var(--sans); letter-spacing: .01em; color: var(--ed-dim); white-space: nowrap; }
+html:root .ed-line > span:first-child { overflow: hidden; text-overflow: ellipsis; }
+html:root .ed-line > [role='status'] { flex: none; white-space: pre; }
+html:root .ed-names input.sx-name { height: 26px; min-height: 0; margin: 0 0 0 -7px; padding: 0 6px; border: 1px solid transparent; border-radius: 6px; background: transparent; box-shadow: none; font: 500 20px/24px var(--serif); letter-spacing: -.01em; }
+html:root .ed-names input.sx-name:hover { border-color: var(--studio-line); }
+html:root .ed-names input.sx-name:focus { outline: none; border-color: var(--accent); background: #22201e; }
+html:root .ed-title { display: block; min-width: 0; max-width: 420px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 500 20px/24px var(--serif); letter-spacing: -.01em; }
+/* A phone that opens an editor anyway: the top left keeps a line of its own, the tools sit under it. */
+@media (max-width: 640px) { html:root .ed-mark { flex: 1 1 0; } html:root .ed-kind { display: none; } }
 
 @media (max-width: 700px) {
   html:root { --id-gap: 8px; }

@@ -8,9 +8,10 @@ import { db } from '../lib/firebase';
 import { BACKGROUNDS, callMe, clearAsk, clearError, host, raiseHand, removeOther, setBackground, setNoise, toggleCam, toggleMic, toggleShare, turnOn, useDevice, useEngine, type EngineState, type HostCmd, type Tile } from '../lib/callEngine';
 import { Avatar } from './avatars';
 import { useDismiss } from '../lib/useDismiss';
+import { RecordButton, RecordingNotice } from './LessonRecording';
 import './call.css';
 
-// Rooms: our own call screen. A window you can move and size anywhere, a small strip in the
+// Calls: our own call screen. A window you can move and size anywhere, a small strip in the
 // corner, the whole screen, or a page of its own. Video tiles, names and pictures as in ELT Suite,
 // and the controls a class needs: hands, and for teachers, everyone's microphone and camera.
 
@@ -57,7 +58,7 @@ const P: Record<string, ReactNode> = {
   blur: <><circle cx="12" cy="9" r="3.5" /><path d="M5.5 20c.8-3.4 3.4-5.5 6.5-5.5s5.7 2.1 6.5 5.5" /><path d="M2.5 6v2M2.5 12v2M21.5 6v2M21.5 12v2" /></>,
   check: <path d="M5 12.5l4.5 4.5L19 7.5" />,
 };
-const I = ({ n, s = 20 }: { n: string; s?: number }) => (
+export const I = ({ n, s = 20 }: { n: string; s?: number }) => (
   <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
     {P[n]}
   </svg>
@@ -71,7 +72,7 @@ const clock = (ms: number) => {
 };
 
 // A video track, drawn. Our own camera is mirrored, as in a mirror; a shared screen is not.
-function Video({ track, mirror, fit = 'cover' }: { track?: MediaStreamTrack; mirror?: boolean; fit?: 'cover' | 'contain' }) {
+export function Video({ track, mirror, fit = 'cover' }: { track?: MediaStreamTrack; mirror?: boolean; fit?: 'cover' | 'contain' }) {
   const ref = useRef<HTMLVideoElement>(null);
   useEffect(() => {
     const v = ref.current;
@@ -82,7 +83,7 @@ function Video({ track, mirror, fit = 'cover' }: { track?: MediaStreamTrack; mir
   return <video ref={ref} className={'ks-v' + (mirror ? ' mirror' : '')} style={{ objectFit: fit }} autoPlay playsInline muted />;
 }
 // The others' voices: a call object leaves playing them to us.
-function Voices({ tiles }: { tiles: Tile[] }) {
+export function Voices({ tiles }: { tiles: Tile[] }) {
   return (
     <>
       {tiles
@@ -113,7 +114,7 @@ function TileView({ t, s, big, teacher, small }: { t: Tile; s: EngineState; big?
       {t.video && t.videoTrack ? <Video track={t.videoTrack} mirror={t.local} /> : <Face t={t} big={big} />}
       <span className="ks-name">
         {!t.audio && (
-          <span className="ks-muted" aria-label="Microphone off">
+          <span className="ks-muted" role="img" aria-label="Microphone off">
             <I n="micOff" s={13} />
           </span>
         )}
@@ -122,7 +123,7 @@ function TileView({ t, s, big, teacher, small }: { t: Tile; s: EngineState; big?
         {t.role === 'guest' && <i className="ks-role">Guest</i>}
       </span>
       {hand && (
-        <span className="ks-hand" aria-label="Hand raised">
+        <span className="ks-hand" role="img" aria-label="Hand raised">
           <I n="hand" s={15} />
         </span>
       )}
@@ -369,10 +370,10 @@ function People({ s, teacher, onClose, call }: { s: EngineState; teacher: boolea
                 <I n="hand" s={16} />
               </span>
             )}
-            <span className={'ks-p-st' + (t.audio ? '' : ' off')} aria-label={t.audio ? 'Microphone on' : 'Microphone off'}>
+            <span className={'ks-p-st' + (t.audio ? '' : ' off')} role="img" aria-label={t.audio ? 'Microphone on' : 'Microphone off'}>
               <I n={t.audio ? 'mic' : 'micOff'} s={16} />
             </span>
-            <span className={'ks-p-st' + (t.video ? '' : ' off')} aria-label={t.video ? 'Camera on' : 'Camera off'}>
+            <span className={'ks-p-st' + (t.video ? '' : ' off')} role="img" aria-label={t.video ? 'Camera on' : 'Camera off'}>
               <I n={t.video ? 'cam' : 'camOff'} s={16} />
             </span>
             {teacher && !t.local && (
@@ -405,14 +406,80 @@ function People({ s, teacher, onClose, call }: { s: EngineState; teacher: boolea
   );
 }
 
+// Devices, noise, backgrounds and the call's link: the same menu in the call window and inside a lesson.
+export function MoreMenu({ s, call, close, children }: { s: EngineState; call: OpenCall; close: () => void; children?: ReactNode }) {
+  const ownRef = useRef<HTMLInputElement>(null);
+  const mics = s.devices.filter((d) => d.kind === 'audioinput');
+  const cams = s.devices.filter((d) => d.kind === 'videoinput');
+  return (
+    <span className="ks-menu up" role="menu">
+      {children}
+      {mics.length > 0 && <span className="ks-k">Microphone</span>}
+      {mics.map((d) => (
+        <button key={d.id} role="menuitemradio" aria-checked={s.mics === d.id} onClick={() => void useDevice('audioinput', d.id)}>
+          <span className="ks-tick">{s.mics === d.id && <I n="check" s={14} />}</span>
+          {d.label}
+        </button>
+      ))}
+      {cams.length > 0 && <span className="ks-k">Camera</span>}
+      {cams.map((d) => (
+        <button key={d.id} role="menuitemradio" aria-checked={s.cams === d.id} onClick={() => void useDevice('videoinput', d.id)}>
+          <span className="ks-tick">{s.cams === d.id && <I n="check" s={14} />}</span>
+          {d.label}
+        </button>
+      ))}
+      <span className="ks-k">Sound</span>
+      <button role="menuitemcheckbox" aria-checked={s.noise} onClick={() => void setNoise(!s.noise)}>
+        <span className="ks-tick">{s.noise && <I n="check" s={14} />}</span>
+        Reduce background noise
+      </button>
+      <span className="ks-k">Background</span>
+      <div className="ks-bgs" role="radiogroup" aria-label="Background">
+        <button type="button" role="radio" aria-checked={s.bg === 'none'} className={'ks-bg none' + (s.bg === 'none' ? ' on' : '')} onClick={() => void setBackground('none')} data-tip="No background">
+          <span>None</span>
+        </button>
+        <button type="button" role="radio" aria-checked={s.bg === 'blur'} className={'ks-bg blur' + (s.bg === 'blur' ? ' on' : '')} onClick={() => void setBackground('blur')} data-tip="Blur">
+          <span>Blur</span>
+        </button>
+        {BACKGROUNDS.map((b) => (
+          <button key={b.k} type="button" role="radio" aria-checked={s.bg === b.k} aria-label={b.label} data-tip={b.label} className={'ks-bg' + (s.bg === b.k ? ' on' : '')} style={{ backgroundImage: `url(/backgrounds/${b.k}.jpg)` }} onClick={() => void setBackground(b.k)} />
+        ))}
+        <button type="button" role="radio" aria-checked={s.bg === 'own'} className={'ks-bg own' + (s.bg === 'own' ? ' on' : '')} onClick={() => ownRef.current?.click()} data-tip="A picture of your own">
+          <span>+</span>
+        </button>
+        <input
+          ref={ownRef}
+          type="file"
+          accept="image/jpeg,image/png"
+          hidden
+          onChange={(e) => {
+            const f = e.target.files?.[0];
+            e.target.value = '';
+            if (f) void f.arrayBuffer().then((buf) => setBackground('own', buf));
+          }}
+        />
+      </div>
+      {!s.cam && <span className="ks-bg-hint">Turn on your camera to see it.</span>}
+      {call.code && (
+        <>
+          <span className="ks-k">Link</span>
+          <button role="menuitem" onClick={() => (void copyText(callLinkUrl(call.code!)), close())}>
+            <span className="ks-tick">
+              <I n="link" s={14} />
+            </span>
+            Copy the call’s link
+          </button>
+        </>
+      )}
+    </span>
+  );
+}
+
 function Controls({ s, call, people, setPeople, compact }: { s: EngineState; call: OpenCall; people: boolean; setPeople: (v: boolean) => void; compact?: boolean }) {
   const [more, setMore] = useState(false);
-  const ownRef = useRef<HTMLInputElement>(null);
   const moreRef = useDismiss<HTMLSpanElement>(more, () => setMore(false));
   const me = s.tiles.find((t) => t.local);
   const hand = !!(me && s.hands[me.id]);
-  const mics = s.devices.filter((d) => d.kind === 'audioinput');
-  const cams = s.devices.filter((d) => d.kind === 'videoinput');
   const canShare = !!navigator.mediaDevices?.getDisplayMedia && !phoneNow();
   return (
     <div className="ks-ctrl" role="toolbar" aria-label="Call controls">
@@ -444,74 +511,42 @@ function Controls({ s, call, people, setPeople, compact }: { s: EngineState; cal
             <I n="more" />
           </button>
           {more && (
-            <span className="ks-menu up" role="menu">
-              {mics.length > 0 && <span className="ks-k">Microphone</span>}
-              {mics.map((d) => (
-                <button key={d.id} role="menuitemradio" aria-checked={s.mics === d.id} onClick={() => void useDevice('audioinput', d.id)}>
-                  <span className="ks-tick">{s.mics === d.id && <I n="check" s={14} />}</span>
-                  {d.label}
-                </button>
-              ))}
-              {cams.length > 0 && <span className="ks-k">Camera</span>}
-              {cams.map((d) => (
-                <button key={d.id} role="menuitemradio" aria-checked={s.cams === d.id} onClick={() => void useDevice('videoinput', d.id)}>
-                  <span className="ks-tick">{s.cams === d.id && <I n="check" s={14} />}</span>
-                  {d.label}
-                </button>
-              ))}
-              <span className="ks-k">Sound</span>
-              <button role="menuitemcheckbox" aria-checked={s.noise} onClick={() => void setNoise(!s.noise)}>
-                <span className="ks-tick">{s.noise && <I n="check" s={14} />}</span>
-                Reduce background noise
-              </button>
-              <span className="ks-k">Background</span>
-              <div className="ks-bgs" role="radiogroup" aria-label="Background">
-                <button type="button" role="radio" aria-checked={s.bg === 'none'} className={'ks-bg none' + (s.bg === 'none' ? ' on' : '')} onClick={() => void setBackground('none')} data-tip="No background">
-                  <span>None</span>
-                </button>
-                <button type="button" role="radio" aria-checked={s.bg === 'blur'} className={'ks-bg blur' + (s.bg === 'blur' ? ' on' : '')} onClick={() => void setBackground('blur')} data-tip="Blur">
-                  <span>Blur</span>
-                </button>
-                {BACKGROUNDS.map((b) => (
-                  <button key={b.k} type="button" role="radio" aria-checked={s.bg === b.k} aria-label={b.label} data-tip={b.label} className={'ks-bg' + (s.bg === b.k ? ' on' : '')} style={{ backgroundImage: `url(/backgrounds/${b.k}.jpg)` }} onClick={() => void setBackground(b.k)} />
-                ))}
-                <button type="button" role="radio" aria-checked={s.bg === 'own'} className={'ks-bg own' + (s.bg === 'own' ? ' on' : '')} onClick={() => ownRef.current?.click()} data-tip="A picture of your own">
-                  <span>+</span>
-                </button>
-                <input
-                  ref={ownRef}
-                  type="file"
-                  accept="image/jpeg,image/png"
-                  hidden
-                  onChange={(e) => {
-                    const f = e.target.files?.[0];
-                    e.target.value = '';
-                    if (f) void f.arrayBuffer().then((buf) => setBackground('own', buf));
-                  }}
-                />
-              </div>
-              {!s.cam && <span className="ks-bg-hint">Turn on your camera to see it.</span>}
-              {call.code && (
-                <>
-                  <span className="ks-k">Link</span>
-                  <button role="menuitem" onClick={() => (void copyText(callLinkUrl(call.code!)), setMore(false))}>
-                    <span className="ks-tick">
-                      <I n="link" s={14} />
-                    </span>
-                    Copy the call’s link
-                  </button>
-                </>
-              )}
-            </span>
+            <MoreMenu s={s} call={call} close={() => setMore(false)} />
           )}
         </span>
       )}
+      <RecordButton call={call} compact={compact} />
       <button type="button" className="ks-b ks-leave" onClick={() => leaveCall()} aria-label="Leave the call" data-tip="Leave the call">
         <I n="leave" />
         {!compact && <span>Leave</span>}
       </button>
     </div>
   );
+}
+
+// Shared by the call window and a lesson that shows its call inside the page.
+export function useCallKeys(call: OpenCall | null, s: EngineState) {
+  // Ctrl or Cmd + D: microphone; + E: camera (as in Google Meet), except while typing.
+  useEffect(() => {
+    if (!call) return;
+    const key = (e: KeyboardEvent) => {
+      if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey) return;
+      // Not while typing (a chat message, a note): the keys then belong to the text and the browser.
+      if (typingIn(e.target)) return;
+      const k = e.key.toLowerCase();
+      if (k === 'd') (e.preventDefault(), toggleMic());
+      if (k === 'e') (e.preventDefault(), toggleCam());
+    };
+    window.addEventListener('keydown', key);
+    return () => window.removeEventListener('keydown', key);
+  }, [call]);
+  const note = s.note;
+  useEffect(() => {
+    if (!note) return;
+    const t = window.setTimeout(() => clearAsk(), 4500);
+    return () => window.clearTimeout(t);
+  }, [note]);
+  return note;
 }
 
 // The whole call screen. In the app it floats; on its own page (mode 'page') it fills the page.
@@ -542,26 +577,7 @@ export function CallScreen({ page }: { page?: boolean }) {
     window.addEventListener('resize', fit);
     return () => window.removeEventListener('resize', fit);
   }, []);
-  // Ctrl or Cmd + D: microphone; + E: camera (as in Google Meet), except while typing.
-  useEffect(() => {
-    if (!call) return;
-    const key = (e: KeyboardEvent) => {
-      if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey) return;
-      // Not while typing (a chat message, a note): the keys then belong to the text and the browser.
-      if (typingIn(e.target)) return;
-      const k = e.key.toLowerCase();
-      if (k === 'd') (e.preventDefault(), toggleMic());
-      if (k === 'e') (e.preventDefault(), toggleCam());
-    };
-    window.addEventListener('keydown', key);
-    return () => window.removeEventListener('keydown', key);
-  }, [call]);
-  const note = s.note;
-  useEffect(() => {
-    if (!note) return;
-    const t = window.setTimeout(() => clearAsk(), 4500);
-    return () => window.clearTimeout(t);
-  }, [note]);
+  const note = useCallKeys(call, s);
   const dragFrom = (e: React.PointerEvent, how: string) => {
     if (mode !== 'float' || e.button !== 0) return;
     if (how === 'move' && (e.target as HTMLElement).closest('button, a, input')) return;
@@ -604,6 +620,7 @@ export function CallScreen({ page }: { page?: boolean }) {
   const ui = (
     <div className={'ks ks-' + m + (people && m !== 'mini' ? ' with-people' : '')} style={style} role="dialog" aria-label={`Call: ${call.title}`}>
       <Voices tiles={s.tiles} />
+      <RecordingNotice call={call} />
       {m === 'mini' ? (
         <div className="ks-minibar" onDoubleClick={() => setMode('float')}>
           <span className="ks-live" aria-hidden="true" />

@@ -1,5 +1,7 @@
 import type { Project, Track, Line } from './mix';
 export type TranscriptSegment = { text: string; speaker: string; start: number; end: number };
+// The next “Speaker N” in a recording: carries on from the highest there is, so two takes never share a name.
+export const nextSpeaker = (tracks: Pick<Track, 'name'>[]) => 1 + Math.max(0, ...tracks.map((t) => Number(/^Speaker (\d+)$/.exec(t.name.trim())?.[1] ?? 0)));
 // Keep the original audio exactly once: diarization labels turns, it cannot isolate
 // simultaneous voices. Split at speaker boundaries without dropping inter-turn silence.
 export function transcriptTimeline(p: Project, clipId: string, segments: TranscriptSegment[], id: () => string, expected?: {src:string;a:number;b:number}): Project {
@@ -11,9 +13,12 @@ export function transcriptTimeline(p: Project, clipId: string, segments: Transcr
   const duration = clip.b - clip.a;
   const rows = segments.filter(s => s.end > 0 && s.start < duration).map(s => ({ ...s, start: Math.max(0,s.start), end: Math.min(duration,s.end) })).sort((a,b) => a.start-b.start);
   if (!rows.length) return p;
+  // The take's own track goes once its turns have moved, unless it holds something else; then its number is taken.
+  const homeStays = home.clips.length > 1 || p.lines.some(l => l.track === home.id);
+  const firstNew = nextSpeaker(p.tracks.filter(t => t.id !== home.id || homeStays));
   const bySpeaker = new Map<string, Track>();
   rows.forEach(s => {
-    if (!bySpeaker.has(s.speaker)) bySpeaker.set(s.speaker, { ...home, id: id(), name: `Speaker ${bySpeaker.size + 1}`, clips: [] });
+    if (!bySpeaker.has(s.speaker)) bySpeaker.set(s.speaker, { ...home, id: id(), name: `Speaker ${firstNew + bySpeaker.size}`, clips: [] });
   });
   rows.forEach((s, i) => {
     const from = i === 0 ? 0 : s.start;

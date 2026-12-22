@@ -1,4 +1,6 @@
+import { PageFrame } from '../components/PageFrame';
 import { VideoButton } from '../components/VideoCall';
+import { SharedRecordings } from '../components/Recordings';
 import { isNow, occurrences, useClassSessions, whenText as sessionWhen } from '../lib/sessions';
 import { external, joinText, joinUrl, videoLabel } from '../lib/meetings';
 import { tr, useClassTerms } from '../lib/terms';
@@ -158,7 +160,7 @@ export function LearnerHome({ classId, name }: { classId: string; name: string }
       {c === null || c?.status === 'deleted' ? (
         <p className="placeholder">{tr('You’re no longer in this class. Ask your teacher if this is a mistake.')}</p>
       ) : (
-        <main className="lh">
+        <PageFrame kind="read" className="lh">
           {user && <AccountNudge uid={user.uid} required={c?.accounts?.email === 'required'} />}
           <section className="lh-hero">
             <div className="lh-hello">
@@ -371,6 +373,7 @@ export function LearnerHome({ classId, name }: { classId: string; name: string }
               </span>
             </section>
             {profile?.role === 'learner' && <AnnouncementBoard classId={classId} learnerId={profile.learnerId} />}
+          {profile?.role === 'learner' && <SharedRecordings classId={classId} />}
           {recaps.length > 0 && (
             <section className="recaps lh-card">
               <h2 style={{ fontSize: 16 }}>Lesson recaps</h2>
@@ -416,7 +419,7 @@ export function LearnerHome({ classId, name }: { classId: string; name: string }
             </section>
           </aside>
           </div>
-        </main>
+        </PageFrame>
       )}
     </div>
   );

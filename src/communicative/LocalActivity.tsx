@@ -1,7 +1,8 @@
 import {createContext,useContext,useState,type KeyboardEvent} from 'react';
 import type {JSONContent} from '@tiptap/react';
 import {ActivityStage} from './ActivityStage';
-import {configFromNode, type ActivityItem} from './model';
+import {configFromNode, VERSIONED_KINDS, type ActivityItem} from './model';
+import {useActivityHalf} from './wayContext';
 import {configForLearner,initialActivity,stateForLearner,transition,withRoll,type ActivityAction} from './state';
 declare const __BUILD__: string;
 export const LocalActivityMode=createContext(false);
@@ -10,7 +11,9 @@ export const LocalLearnerPreviewMode=createContext<number|null>(null);
 type LocalActivityProps={node:JSONContent;classId?:string;renderItem?:(item:ActivityItem)=>React.ReactNode};
 export function LocalActivity(props:LocalActivityProps){
  if(props.node.attrs?.sealed)return <p className="hint" role="note">This activity is not available in this live lesson. Your teacher can use it from a Class lesson.</p>;
- return <PlayableLocalActivity {...props}/>;
+ // In the lesson editor, an activity made as two halves shows the half chosen in the task's version switcher.
+ const half=useActivityHalf(),seat=half&&VERSIONED_KINDS.includes(props.node.attrs?.kind)?(half==='B'?1:0):null;
+ return seat===null?<PlayableLocalActivity {...props}/>:<LocalLearnerPreviewMode.Provider value={seat}><div className="ca-half" data-half={half}><PlayableLocalActivity key={half} {...props}/></div></LocalLearnerPreviewMode.Provider>;
 }
 function PlayableLocalActivity({node,renderItem,classId=''}:LocalActivityProps) {
  const config=configFromNode(node),learnerSeat=useContext(LocalLearnerPreviewMode);

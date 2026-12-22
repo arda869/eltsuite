@@ -181,7 +181,7 @@ const shots = {
   // T4: the A4 page on the left, the editor on the right.
   async t4() { await editor(); await paper(); return p.screenshot(); },
   // T5: the Recording editor with Flo's and Dan's tracks.
-  async t5() { await go(`/studio/sound/x?class=${demo.classId}&media=${demo.mediaId}`, 7000); return p.screenshot(); },
+  async t5() { await go(`/media/recording/x?class=${demo.classId}&media=${demo.mediaId}`, 7000); return p.screenshot(); },
   // T6: the lesson assistant with the A2 request and its proposal, before anything changes.
   async t6() {
     const L = await p.evaluate(async () => { const m = await import('/test/public-shots-lesson.js'); return { reply: m.ADAPT_REPLY, ask: m.ADAPT_REQUEST }; });
@@ -230,9 +230,9 @@ const shots = {
     }, demo);
     await report(); return p.screenshot();
   },
-  // Tour: R1 a class, R7 Rooms, R8 a learner’s answers.
+  // Tour: R1 a class, R7 the Timetable, R8 a learner’s answers.
   async r1() { await go(`/class/${demo.classId}`, 2500); return p.screenshot(); },
-  async r7() { await go('/rooms', 2500); return p.screenshot(); },
+  async r7() { await go('/timetable', 2500); return p.screenshot(); },
   async r8() { await shots['d5-after'](); await p.getByRole('button', { name: 'One learner' }).click().catch(() => {}); await p.waitForTimeout(800); await p.getByRole('button', { name: 'Maya Patel' }).first().click(); await p.waitForTimeout(1500); await quiet(); return p.screenshot(); },
 };
 

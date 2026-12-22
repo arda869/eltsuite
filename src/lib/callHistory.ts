@@ -4,7 +4,7 @@ import { db } from './firebase';
 import type { CallLog, LogPerson } from './callEngine';
 
 // Call history: the attendance records the call engine keeps (callLogs), read by the teachers in
-// each record's readers. Rooms shows the latest few; its history view, more; one call, in detail.
+// each record's readers. The timetable opens them: /timetable?history, and one call, /timetable?call=….
 
 export type LogDoc = CallLog & { id: string };
 

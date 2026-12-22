@@ -1,7 +1,7 @@
 import { writeNamedFile } from './fileNames';
 import { permissionUid } from './shareIdentity';
 import { noteFeature } from '../discovery/store';
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { addDoc, collection, deleteDoc, deleteField, doc, getDoc, onSnapshot, query, serverTimestamp, setDoc, updateDoc, where, type Timestamp } from 'firebase/firestore';
 import { app, db } from './firebase';
 import { getFunctions, httpsCallable } from 'firebase/functions';
@@ -92,21 +92,26 @@ export async function newSharedDoc(owner: { uid: string; name: string }, kind: D
 export function useMyDocs(uid?: string, includeDeleted = false) {
   const [mine, setMine] = useState<SharedDoc[] | null>(null);
   const [withMe, setWithMe] = useState<SharedDoc[] | null>(null);
+  // The list couldn't be read: say so and offer to try again, rather than show an empty one.
+  const [failed, setFailed] = useState(false);
+  const [round, setRound] = useState(0);
   useEffect(() => {
     setMine(null);
     setWithMe(null);
+    setFailed(false);
     if (!uid) return;
     const map = (s: { docs: { id: string; data: () => unknown }[] }) => s.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<SharedDoc, 'id'>) })).sort((a, b) => (b.updatedAt?.toMillis?.() ?? 0) - (a.updatedAt?.toMillis?.() ?? 0));
     const a = onSnapshot(query(col, where('owner', '==', uid)), { includeMetadataChanges: true }, (s) => {
       if (!s.empty || !s.metadata.fromCache) setMine(map(s));
-    }, () => setMine([]));
+    }, () => (setMine([]), setFailed(true)));
     const b = onSnapshot(query(col, where('memberIds', 'array-contains', uid)), { includeMetadataChanges: true }, (s) => {
       if (!s.empty || !s.metadata.fromCache) setWithMe(map(s));
-    }, () => setWithMe([]));
+    }, () => (setWithMe([]), setFailed(true)));
     return () => (a(), b());
-  }, [uid]);
+  }, [uid, round]);
+  const retry = useCallback(() => setRound((n) => n + 1), []);
   const ready = (d: SharedDoc) => d.kind !== 'file' || d.uploadStatus !== 'uploading';
-  return useMemo(() => ({ mine: includeDeleted ? mine : mine?.filter((d) => !d.deletedAt && ready(d)) ?? null, withMe: withMe?.filter((d) => !d.deletedAt && ready(d)) ?? null }), [mine, withMe, includeDeleted]);
+  return useMemo(() => ({ mine: includeDeleted ? mine : mine?.filter((d) => !d.deletedAt && ready(d)) ?? null, withMe: withMe?.filter((d) => !d.deletedAt && ready(d)) ?? null, failed, retry }), [mine, withMe, includeDeleted, failed, retry]);
 }
 
 export function useSharedDoc(id?: string, retry = 0) {

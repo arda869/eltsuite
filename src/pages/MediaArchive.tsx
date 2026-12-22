@@ -7,6 +7,7 @@ import { useAccount, useSpaceLimit, noteSpace, useMyOrg, useDrive, libName, type
 import { copyFile } from '../lib/copyFile';
 import { NSelect } from '../components/Select';
 import { newSharedDoc, removeSharedDoc, restoreSharedDoc, renameDoc, setDocPath, useMyDocs, KIND_LABEL, type DocKind, type SharedDoc } from '../lib/sharedDocs';
+import { MyFilesRow } from '../startPages/MyFilesRow';
 import { ShareDialog as DocShareDialog, SharePeople as DocSharePeople } from './DocPage';
 import { shareLesson, unshareLesson, useClassLessons, useHandIns, type ClassLesson, type HandIn } from '../lib/classFiles';
 import { useDirectory } from '../lib/directory';
@@ -615,8 +616,8 @@ export function MediaArchive() {
     if (en.hand) return openHand(en.hand);
     if (en.cls) return open(`/class/${en.cls.classId}/lesson/${en.cls.itemId}`, e);
     if (en.doc) return open(`/doc/${en.doc.id}`, e);
-    if (en.item?.kind === 'video' && en.item.home && !en.item.link) return open(`/studio/video/file-${en.item.id}`, e);
-    if (en.item?.kind === 'audio' && en.item.home && !en.item.link) return open(`/studio/sound/${en.item.id}`, e);
+    if (en.item?.kind === 'video' && en.item.home && !en.item.link) return open(`/media/video/file-${en.item.id}`, e);
+    if (en.item?.kind === 'audio' && en.item.home && !en.item.link) return open(`/media/recording/${en.item.id}`, e);
     setSel(new Set([en.key]));
   };
   const saveFile = (en: Entry) => void downloadAnyFile(en.doc!.id, en.doc!.file ? { ...en.doc!.file, name: dlName(en.doc!) } : undefined, en.doc!.title).catch((error) => void tell(error instanceof Error ? error.message : 'We couldn’t download the file just now. Try again.'));
@@ -770,9 +771,10 @@ export function MediaArchive() {
     { label: 'PDF…', icon: 'annotate', hint: 'write on it with others', onClick: () => pdfIn.current?.click() },
     { label: 'Upload a file…', icon: 'upload', hint: 'Word, Excel or any other kind', onClick: () => anyIn.current?.click() },
     'sep',
-    { label: 'Video editor', icon: 'video', hint: 'edit clips and reuse characters', onClick: () => open('/studio/video/new') },
-    { label: 'Recording', icon: 'mic', onClick: () => setDialog({ tab: 'record' }) },
-    { label: 'Recording, with colleagues', icon: 'person', onClick: () => setTogether(true) },
+    { label: 'Recording', icon: 'mic', group: 'Media Editor', hint: 'sound with a script', onClick: () => setDialog({ tab: 'record' }) },
+    { label: 'Video', icon: 'video', hint: 'pictures, sound, captions', onClick: () => open('/media/video/new') },
+    { label: 'Record together', icon: 'groups', hint: 'with colleagues', onClick: () => setTogether(true) },
+    'sep',
     { label: 'Pictures…', icon: 'picture', hint: 'or paste one here', onClick: () => picIn.current?.click() },
     { label: 'Recordings or videos…', icon: 'upload', onClick: () => setDialog({ tab: 'upload' }) },
   ];
@@ -1139,6 +1141,7 @@ export function MediaArchive() {
             {(upBusy || busy) && <BusyToast text={upBusy || busy} onClose={() => (setBusy(''), setUpBusy(''))} />}
             <HomeView
               head={<div className="ma-head fh-head"><h1 className="page-title">Start</h1>{addNew}</div>}
+              make={<MyFilesRow onUploadPdf={() => pdfIn.current?.click()} />}
               tools={<>
                 {acct?.over && <div className="ma-full" role="status"><b>Your space is full.</b> You can’t add new pictures, recordings or files until you delete some, or {quota.org ? `${quota.org} gives you more` : 'ask for more space'}.</div>}
                 <div className="ma-bar-row ma-tools fh-tools">{filters}<span style={{ flex: 1 }} />{sortSelect}{!phone && viewSwitch(['icons', 'list'])}</div>
@@ -1199,7 +1202,7 @@ export function MediaArchive() {
             <FileDocs uid={uid} mode="folders" />
           </main>
         )}
-        {section === 'colleagues' && <Navigate to="/colleagues" replace />}
+        {section === 'colleagues' && <Navigate to="/people?show=colleagues" replace />}
         {section === 'media' && (
           <main className="ma-main">
             <div className="ma-head">
@@ -1720,10 +1723,9 @@ function Detail({ uid, item, folders, shared, onOpen, onClose }: { uid: string; 
         >
           <UiIcon name={item.link ? 'link' : 'import'} size={14} /> {item.link ? 'Open the link' : 'Download'}
         </button>
-        {item.kind === 'video' && !item.link && item.home && !phone && (<button type="button" className="btn small-btn" onClick={(e) => onOpen(`/studio/video/file-${item.id}`, e)}><UiIcon name="video" size={14} /> Video editor</button>)}
-        {item.kind === 'audio' && !item.link && item.home && !phone && (
-          <button type="button" className="btn small-btn" onClick={(e) => onOpen(`/studio/sound/${item.id}`, e)}>
-            <UiIcon name="edit" size={14} /> Recording editor
+        {item.kind !== 'image' && !item.link && item.home && !phone && (
+          <button type="button" className="btn small-btn" onClick={(e) => onOpen(item.kind === 'video' ? `/media/video/file-${item.id}` : `/media/recording/${item.id}`, e)}>
+            <UiIcon name="edit" size={14} /> Open in Media Editor
           </button>
         )}
         <button type="button" className="btn small-btn" onClick={() => setSharing(true)}>

@@ -1,0 +1,39 @@
+/* Recording an online lesson: the button and the notice in the call, and the list of recordings. */
+.lrec-dot { flex: none; display: inline-block; width: 18px; height: 18px; box-sizing: border-box; border: 1.7px solid currentColor; border-radius: 50%; background: radial-gradient(circle, currentColor 0 4px, transparent 4.6px); }
+.lrec-dot.busy { opacity: .5; }
+.lrec-dot.on { width: 9px; height: 9px; border: 0; background: #fff; animation: lrec-pulse 1.8s ease-in-out infinite; }
+@keyframes lrec-pulse { 50% { opacity: .35; } }
+:is(.ks, .rm-ctl) .lrec-stop.lrec-stop { display: inline-flex; align-items: center; width: auto; gap: 8px; padding: 0 14px; border-radius: 99px; background: #b3261e; color: #fff; font: 600 13px var(--sans); }
+:is(.ks, .rm-ctl) .lrec-stop.lrec-stop:hover:not(:disabled) { background: #96201a; }
+.lrec-square { flex: none; width: 11px; height: 11px; border-radius: 2px; background: #fff; }
+.lrec-time { font-variant-numeric: tabular-nums; }
+.lrec-notice { flex: none; display: flex; align-items: center; justify-content: center; gap: 8px; margin: 0; padding: 6px 12px; background: #b3261e; color: #fff; font: 600 13px/1.35 var(--sans); text-align: center; }
+@media (prefers-reduced-motion: reduce) { .lrec-dot.on { animation: none; } }
+
+.rm-ctl.small .lrec-stop.lrec-stop { gap: 6px; padding: 0 10px; }
+:is(.rm-pane, .rm-strip) > .lrec-notice { border-radius: 10px; }
+.rm-pane > .lrec-notice { margin: 0 0 8px; }
+
+.lrec-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.lrec-row { display: flex; align-items: center; gap: 12px; padding: 12px 0; border-top: 1px solid var(--hair); }
+.lrec-row:first-child { border-top: 0; }
+.lrec-row-t { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.lrec-row-t b { font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
+.lrec-row-acts { flex: none; display: flex; align-items: center; gap: 8px; }
+.lrec-share { display: inline-flex; align-items: center; gap: 8px; font: 13px var(--sans); color: var(--ink); cursor: pointer; }
+.lrec-panel { margin-top: 24px; padding: 16px 20px; border: 1px solid var(--hair); border-radius: 16px; background: var(--paper); }
+.lrec-panel > h2 { margin: 0 0 4px; font: 600 18px/1.3 var(--serif); }
+.dialog.lrec-watch { width: min(960px, calc(100vw - 32px)); max-width: none; }
+.lrec-watch video { display: block; width: 100%; max-height: 68vh; border-radius: 12px; background: #1d1b19; }
+.lrec-watch-h { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
+.lrec-watch-h h2 { flex: 1; min-width: 0; margin: 0; overflow-wrap: anywhere; }
+@media (max-width: 640px) {
+  .lrec-row { flex-direction: column; align-items: stretch; gap: 8px; }
+  .lrec-row-acts { flex-wrap: wrap; }
+  .lrec-share { flex: 1; min-height: 36px; }
+}
+.lrec-open { display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px 0; border: 0; background: transparent; color: var(--ink); text-align: left; font: inherit; cursor: pointer; }
+.lrec-open:hover b { text-decoration: underline; }
+
+/* In a small call window the notice takes a line, so the list of people scrolls instead of covering the controls. */
+.ks .ks-people { overflow-y: auto; }

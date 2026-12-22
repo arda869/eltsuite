@@ -91,15 +91,6 @@
   gap: 10px;
   padding: 10px 16px;
 }
-.vx .sx-name {
-  flex: 1;
-  min-width: 150px;
-  max-width: 350px;
-}
-.vx-status {
-  font-size: 12px;
-  color: var(--studio-dim);
-}
 .vx-workspace {
   display: grid;
   grid-template-columns: 300px minmax(300px, 1fr) 220px;
@@ -523,9 +514,6 @@
   .vx-inspector .vx-fields {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  .vx .sx-bar .sx-suite {
-    width: 100%;
-  }
   .vx-preview {
     min-height: 180px;
   }
@@ -748,9 +736,6 @@
 .vx-workspace.no-selection .vx-inspector {
   display: none;
 }
-.vx-status {
-  white-space: nowrap;
-}
 .vx-message {
   font-size: 12px;
   padding: 6px 16px;
@@ -788,27 +773,6 @@
   gap: 12px;
   background: #1b1a18;
   border-bottom: 1px solid var(--studio-line);
-}
-/* The name is as wide as its words, so the save state sits beside it (board 09: where you are). */
-.vx .sx-name {
-  flex: 0 1 auto;
-  width: auto;
-  min-width: 8ch;
-  max-width: min(420px, 40vw);
-  height: 36px;
-  padding: 0 10px;
-  background: transparent;
-  border: 1px solid transparent;
-  border-radius: 8px;
-  font: 500 19px var(--serif);
-  color: var(--studio-ink);
-}
-.vx .sx-name:hover {
-  border-color: var(--studio-line);
-}
-.vx .sx-name:focus {
-  border-color: var(--accent);
-  background: #22201e;
 }
 .vx .sx-acts {
   margin-left: auto;
@@ -981,9 +945,6 @@
   }
   .vx .sx-acts {
     flex-wrap: wrap;
-  }
-  .vx .sx-name {
-    font-size: 17px;
   }
 }
 .vx-lane:focus-visible {

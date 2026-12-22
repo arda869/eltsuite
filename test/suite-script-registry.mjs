@@ -9,6 +9,12 @@ const catalog = JSON.parse(await readFile(new URL('../src/editor/suiteScriptStar
 for (const key of ['pq-snake', 'activity-guessChart', 'dg-steps', 'cuecards', 'panels', 'panels-bubbles']) {
   assert.ok(catalog.some(entry => entry.key === key), 'Missing starter: ' + key);
 }
+// The activity starters are written from what Add inserts (scripts/sync-suitescript-starters.mjs); a stale file fails here.
+{
+  const { spawnSync } = await import('node:child_process');
+  const sync = spawnSync(process.execPath, [new URL('../scripts/sync-suitescript-starters.mjs', import.meta.url).pathname, '--check'], { encoding: 'utf8' });
+  assert.equal(sync.status, 0, 'SuiteScript activity starters are out of date:\n' + sync.stderr);
+}
 const questionCatalog = JSON.parse(await readFile(new URL('../src/editor/suiteScriptQuestionCatalog.json', import.meta.url), 'utf8'));
 const browser = await chromium.launch({ executablePath: process.env.SMOKE_BROWSER_PATH || undefined });
 const page = await browser.newPage();
@@ -110,11 +116,12 @@ try {
         const actual = withoutGeneratedIds(withoutTrailingLine(editor.getJSON().content));
         // Apply the real editor schema defaults to older authored starters.
         const starter = withoutGeneratedIds(withoutTrailingLine(editor.schema.nodeFromJSON({ type: 'doc', content: parsed.content }).toJSON().content));
-        // These two starters intentionally include classroom examples in the blank Add element.
-        if (item.key === 'activity-guessChart' || item.key === 'pq-snake') {
+        // Every activity's starter is its Add example, field for field (checked below with the rest).
+        if (item.key === 'activity-guessChart' && !starter[0].content.every(card => card.attrs.title.trim())) throw Error('missing chart prompt');
+        // The word snake's starter has its own classroom example.
+        if (item.key === 'pq-snake') {
           if (!same(actual.map(n => [n.type, n.attrs.kind]), starter.map(n => [n.type, n.attrs.kind]))) throw Error('wrong native starter type');
-          if (item.key === 'activity-guessChart' && !starter[0].content.every(card => card.attrs.title.trim())) throw Error('missing chart prompt');
-          if (item.key === 'pq-snake' && !starter[0].attrs.data.words.length) throw Error('missing snake words');
+          if (!starter[0].attrs.data.words.length) throw Error('missing snake words');
           gallery.passed.push(item.key);
           continue;
         }

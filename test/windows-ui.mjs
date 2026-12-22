@@ -195,10 +195,11 @@ try {
   await person.waitFor({ state: 'detached' });
   pass('Add a person: search, Escape twice');
 
-  // 5. New message and New group in Messages: the shared people picker, grouped by class.
+  // 5. New message and New group in People: the shared people picker, grouped by class.
   await p.goto(base + '/messages');
-  const newButton = p.getByRole('button', { name: '+ New', exact: true });
-  await newButton.click();
+  const newButton = p.getByRole('button', { name: 'New', exact: true });
+  const newChat = async () => { await newButton.click(); await p.getByRole('menuitem', { name: 'New chat', exact: true }).click(); };
+  await newChat();
   const chat = p.getByRole('dialog', { name: 'New message' });
   await chat.getByRole('combobox', { name: 'Search names' }).waitFor();
   await chat.getByRole('button', { name: /Notes to self/ }).waitFor();
@@ -209,7 +210,7 @@ try {
   await tabStaysInside(p, 10);
   await p.keyboard.press('Escape');
   await chat.waitFor({ state: 'detached' });
-  assert.equal(await newButton.evaluate((el) => el === document.activeElement), true, 'Focus goes back to + New');
+  assert.equal(await newButton.evaluate((el) => el === document.activeElement), true, 'Focus goes back to New');
   pass('New message: people grouped by class, chosen count, Escape, focus back');
 
   // 6. Move files: the files moving as chips under the title, the folders, the place at the foot.
@@ -236,7 +237,7 @@ try {
 
   // 7. Forward in Messages: the shared people picker for chats, a note, and how it will look.
   await p.goto(base + '/messages');
-  await newButton.click();
+  await newChat();
   await p.getByRole('dialog', { name: 'New message' }).getByRole('button', { name: /Notes to self/ }).click();
   await p.locator('[contenteditable="true"], textarea').last().click();
   await p.keyboard.type('Room 4 is free on Thursday at 10.');

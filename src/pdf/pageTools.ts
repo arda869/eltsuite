@@ -207,11 +207,6 @@ export async function joinPdfs(files: Uint8Array[]): Promise<Uint8Array> {
   for (const f of files) { const from = await PDFDocument.load(f, { ignoreEncryption: true }); (await out.copyPages(from, from.getPageIndices())).forEach((p) => out.addPage(p)); }
   return out.save();
 }
-export async function blankPdf(paper: Paper): Promise<Uint8Array> {
-  const { PDFDocument, rgb } = await lib(), out = await PDFDocument.create();
-  rule(out.addPage([595.28, 841.89]), paper, rgb);
-  return out.save();
-}
 // Photos as pages: each fills an A4 page, upright or on its side, whichever suits it.
 export async function photosToPdf(files: Blob[], ready?: (c: HTMLCanvasElement) => Promise<HTMLCanvasElement>): Promise<Uint8Array> {
   const { PDFDocument } = await lib(), out = await PDFDocument.create();

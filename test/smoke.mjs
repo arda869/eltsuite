@@ -3,14 +3,20 @@ import { deleteHubResource, liveAnswerMemory } from './wishes-live.mjs';
 async function openPlanning(p){const menu=p.getByRole('menu',{name:'Tools',exact:true});if(await menu.isVisible().catch(()=>false))return;await p.getByRole('menubar',{name:'Lesson menus'}).getByRole('menuitem',{name:'Tools',exact:true}).click();await menu.waitFor();}
 const aiJob=(p,name)=>p.getByRole('menu',{name:'Tools',exact:true}).getByRole('menuitem',{name,exact:true});
 async function blankTask(p){const gap=p.locator('.task-insert').last();await gap.locator('summary').click();await p.getByRole('dialog',{name:'Add a task'}).getByRole('button',{name:'New task',exact:true}).click();}
+import {seedPeople} from './people-seed.mjs';
 import {documentChrome,highlightJourney} from './tuesday-latest.mjs';
 import {documentSharing} from './document-sharing.mjs';
+import {roomsJourneys} from './rooms-journeys.mjs';
 import {standaloneLinksGone} from './standalone-links-gone.mjs';
+import {startPagesLook,startPagesFiles,startPagesTemplates} from './start-pages.mjs';
 import {resourcesLayout,fieldCut} from './resources-layout.mjs';
 import { cleanScan, editRefused, editTogether, editWords, pdfList, teacherTools } from './pdf-edit-journey.mjs';
 import {chooseSelect} from './select.mjs';
+import {neverLost,controlsInReach,replacing} from './recording-editor.mjs';
+import {oneList,waysIn,oldAddresses,inLessons} from './media-editor.mjs';
 import {tuesdayForms,tuesdayLinks} from './tuesday.mjs';
 import {reviewAi,returnDuringAi,backgroundSongAudit,suiteCohesionAudit} from './cohesion.mjs';
+import {pageWidths} from './page-widths.mjs';
 // Smoke tests: the journeys teachers and learners take most, run in a real browser against the
 // app with stand-ins for Firebase (test/vite.config.ts). Run with: npm run smoke
 // Each journey fails on a crash in the page, a missing screen, or something that does not stay.
@@ -615,8 +621,9 @@ const J = {
     if (await s.p.locator('.dock-faces, .dock-bar .dock-win').count()) throw Error('Open chats and faces should hide while you teach live.');
     await s.p.goto(`${BASE}/rooms`);
     await s.p.waitForLoadState('networkidle');
-    // Rooms is a place like any other: Messages is in its bar.
-    await s.p.locator('.suite-topbar .msgs-btn').waitFor({ timeout: 10000 }).catch(() => { throw Error('Rooms should have the Messages button in its bar.'); });
+    // Rooms is part of the Timetable, a place like any other: Messages is in its bar.
+    await s.p.waitForURL('**/timetable');
+    await s.p.locator('.suite-topbar .msgs-btn').waitFor({ timeout: 10000 }).catch(() => { throw Error('The Timetable should have the Messages button in its bar.'); });
     return s;
   },
   'Confirmations name what goes, end “You can’t undo this.” and the button names the action': async b => {
@@ -2128,9 +2135,21 @@ const J = {
   },
   'Tuesday wishlist: Resources columns, full width and cut move':async b=>{const s=await session(b,{owner:true});await resourcesLayout(s,BASE,axe,A11Y_FOUND);return s;},
   'Tuesday wishlist: Cut in ordinary fields preserves text':async b=>{const s=await session(b,{owner:true});await fieldCut(s,BASE,axe,A11Y_FOUND);return s;},
+  'Recording editor: unsaved work is asked about, kept as a draft and offered again':async b=>{const s=await session(b);await neverLost(s,BASE,axe,A11Y_FOUND);return s;},
+  'Recording editor: Delete, volume, lines, script, dragging, menus and Ctrl S':async b=>{const s=await session(b);await controlsInReach(s,BASE,axe,A11Y_FOUND);return s;},
+  'Recording editor: replacing a recording that lessons use':async b=>{const s=await session(b);await replacing(s,BASE,axe,A11Y_FOUND);return s;},
+  'Media Editor: one list of recordings and videos, with a filter, search, stars, rename and delete':async b=>{const s=await session(b);await oneList(s,BASE,axe,A11Y_FOUND);return s;},
+  'Media Editor: New, Home, the shortcuts and My Files all lead to it':async b=>{const s=await session(b);await waysIn(s,BASE,axe,A11Y_FOUND);return s;},
+  'Media Editor: every old address opens the same thing':async b=>{const s=await session(b);await oldAddresses(s,BASE);return s;},
+  'Media Editor: a lesson’s sound or video block, an old Record together link and a printed QR link':async b=>{const s=await session(b);await inLessons(s,BASE,axe,A11Y_FOUND);return s;},
   'Tuesday wishlist: available inline forms and separate sheets':async b=>{const s=await session(b,{owner:true});await tuesdayForms(s,BASE,newFile,axe,A11Y_FOUND);return s;},
   'Tuesday wishlist: internal document and classroom links persist':async b=>{const s=await session(b,{owner:true});await tuesdayLinks(s,BASE,newFile,axe,A11Y_FOUND);return s;},
   'Document sharing: organisation links, revocation and signed-out return':async b=>{const s=await session(b,{owner:true});await documentSharing(s,BASE,axe,A11Y_FOUND);return s;},
+  'Start pages: templates at the top, the same edges at every width, and folded away for good':async b=>{const s=await session(b);return startPagesLook(s,BASE,axe,A11Y_FOUND);},
+  'Start pages: recent files, sorting, filtering, cards and the menu, with delete undone':async b=>{const s=await session(b);return startPagesFiles(s,BASE,axe,A11Y_FOUND);},
+  'Start pages: every lesson template opens in the lesson editor and on paper':async b=>{const s=await session(b);return startPagesTemplates(s,BASE,axe,A11Y_FOUND,'lessons');},
+  'Start pages: every Collab template opens as its preview shows it':async b=>{const s=await session(b);return startPagesTemplates(s,BASE,axe,A11Y_FOUND,'collab');},
+  'Start pages: every page to write on opens as a PDF':async b=>{const s=await session(b);return startPagesTemplates(s,BASE,axe,A11Y_FOUND,'pdf');},
   'Old standalone tasks gone: a lesson task that was linked to one opens with its content in the editor, on paper, in Teaching, as a learner, in a lesson file, in the Resource Hub copy, in a shared copy and from search':async b=>{const s=await session(b);await standaloneLinksGone(s,BASE);return s;},
   'Tuesday latest: document menus, citation style and matching controls':async b=>{const s=await session(b,{owner:true});await documentChrome(s,BASE,newFile,axe,A11Y_FOUND);return s;},
   'Tuesday latest: highlight dialogue authoring, save and learner feedback':async b=>{const s=await session(b);await highlightJourney(s,BASE,axe,A11Y_FOUND);return s;},
@@ -2369,6 +2388,7 @@ const J = {
     await axe(s.p,'Visual question and picture editing',A11Y_FOUND);
     return s;
   },
+  'Page widths: the same clear space at both sides of every page, and the bar in one place':async b=>{const s=await session(b,{owner:true});return pageWidths(s,BASE);},
   'Suite cohesion: all app headers, menus, light and dark phone layouts': async b=>{const s=await session(b,{owner:true});await suiteCohesionAudit(s,BASE,A11Y_FOUND,axe);return s;},
   'Shared control gallery: states, choices, narrow screens and 200% zoom': async b=>{
     const s=await session(b,{owner:true});await s.p.goto(BASE+'/test/control-gallery.html');
@@ -2609,7 +2629,9 @@ const J = {
     await s.p.getByRole('textbox',{name:'Task title',exact:true}).waitFor();
     mkdirSync('outputs/friday',{recursive:true});
     // A task with something to check, so it has task settings (a task with none has no pane and no handle).
-    const withSettings=async()=>{await s.p.getByRole('button',{name:/Your experiences/}).click();await s.p.getByRole('textbox',{name:'Task title',exact:true}).waitFor();};
+    const withSettings=async()=>{await s.p.getByRole('button',{name:/Your experiences/}).click();await s.p.waitForFunction(()=>document.querySelector('[aria-label="Task title"]')?.value==='Your experiences');
+      // A task slides 4 px into place as it opens: measure when it has landed.
+      await s.p.evaluate(()=>Promise.allSettled(document.getAnimations().filter(a=>a.effect?.getTiming().iterations!==Infinity).map(a=>a.finished)));};
     for(const theme of ['light','dark'])for(const width of [1280,1100,900,785,390]){
       if(width===1280){await s.p.setViewportSize({width,height:900});await s.p.reload();await s.p.getByRole('textbox',{name:'Task title',exact:true}).waitFor();await withSettings();}
       await s.p.setViewportSize({width,height:900});
@@ -3602,14 +3624,20 @@ const J = {
     await s.p.goto(BASE + '/');
     await openAssistant(s.p);
     const panel = s.p.getByRole('dialog', { name: 'ELT Suite assistant' });
+    // A question the library answers word for word is answered at once: recording a lesson has its own answer now.
     await panel.getByRole('button', { name: 'How do I record a lesson?', exact: true }).click();
+    await panel.getByRole('heading', { name: 'Record an online lesson' }).waitFor();
+    if (!await panel.getByText(/It’s off until ELT Suite and your organisation’s admins turn it on/).isVisible()) throw Error('Help should say that recording a lesson is off until it is turned on.');
+    await panel.getByRole('button', { name: 'Clear chat' }).click();
+    await panel.getByLabel('Ask how to use ELT Suite', { exact: true }).fill('I want to record some listening');
+    await panel.getByRole('button', { name: 'Send help question' }).click();
     await panel.locator('.help-thinking .ai-mark.is-working').waitFor();
     await panel.getByRole('heading', { name: 'Make a listening recording' }).waitFor();
     await panel.getByRole('heading', { name: 'Turn a script into AI speech' }).waitFor();
     await panel.locator('.help-suggestion summary').click();
     await panel.getByText(/choose Draft with AI/).waitFor();
     if (await s.p.locator('.help-launch, .discovery-launch').count()) throw Error('Floating launchers still cover page content.');
-    if (!await panel.getByText(/video-lesson recording.*not confirmed/).isVisible()) throw Error('Recording limitation was lost.');
+    if (!await panel.getByText(/To record a lesson you teach online/).isVisible()) throw Error('The way to recording a lesson was lost.');
     await panel.getByRole('button', { name: 'Yes, this helped' }).click();
     await panel.getByText('Feedback saved', { exact: true }).waitFor();
     await panel.getByLabel('Ask how to use ELT Suite', { exact: true }).fill('FAIL_TEST');
@@ -4271,7 +4299,7 @@ const J = {
     p.on('pageerror',e=>errors.push(e.message));
     await p.goto(BASE+'/');
     const shots=await p.evaluate(async()=>(await import('/src/public/shots.ts')).SHOTS);
-    const want=['h1Laptop','h1Phone','h1Paper','t1','t2','t3','t4','t5','t6','d1Before','d1After','d2Before','d2After','d3Screen','d3Paper','d4Before','d4After','d5Before','d5After','r1','r3','r7','r8'];
+    const want=['h1Laptop','h1Phone','h1Paper','t1','t2','t3','t4','t5','t6','d1Before','d1After','d2Before','d2After','d3Screen','d3Paper','d4Before','d4After','d5Before','d5After','r1','r7','r8'];
     if(Object.keys(shots).join('|')!==want.join('|'))throw Error('The shots are not the agreed set: H1, T1–T6, D1–D5 before and after, and the Tour’s own');
     for(const [key,shot] of Object.entries(shots)){
       if(!/^\/shots\/[a-z0-9-]+\.webp$/.test(shot.src))throw Error(key+' is not a WebP in /shots');
@@ -4573,7 +4601,7 @@ const J = {
     await d.getByRole('button',{name:'Back',exact:true}).click();await d.getByLabel('Custom music style',{exact:true}).fill('Jazz');await d.getByRole('button',{name:'Next: lyrics'}).click();await d.getByLabel('I’ve reviewed the lyrics. Use these exact words.').check();await d.getByRole('button',{name:'Make song',exact:true}).click();await reviewAi(s.p,'Classroom song');await d.locator('audio').waitFor();
     await s.p.waitForFunction(()=>Object.keys(sessionStorage).some(k=>k.startsWith('ll.songDraft:')&&JSON.parse(sessionStorage.getItem(k)).savedSong));
     await d.getByRole('button',{name:'Back',exact:true}).click();await d.getByRole('radio',{name:'Folk',exact:true}).check();await d.getByRole('button',{name:'Next: lyrics'}).click();
-    await s.p.reload();await openRecordingComposer(s.p, 'Make song');d=s.p.getByRole('dialog',{name:'Make a song for your class'});await d.getByRole('button',{name:'Recover creation'}).click();await reviewAi(s.p,'Classroom song');await d.locator('audio').waitFor();
+    await s.p.reload();await openRecordingComposer(s.p, 'Make song');d=s.p.getByRole('dialog',{name:'Make a song for your class'});await d.getByRole('button',{name:'Get my song back'}).click();await reviewAi(s.p,'Classroom song');await d.locator('audio').waitFor();
     if(!await d.locator('.song-brief-strip').getByText('Folk',{exact:true}).count())throw Error('Recovery overwrote a newer brief');
     await d.getByRole('button',{name:'Use this song’s settings'}).click();await d.getByRole('button',{name:'Back',exact:true}).click();if(await d.getByLabel('Custom music style',{exact:true}).inputValue()!=='Jazz')throw Error('Preview settings were not restored');
     await s.p.setViewportSize({width:390,height:844});await s.p.evaluate(()=>document.documentElement.dataset.theme='dark');
@@ -4831,7 +4859,7 @@ const J = {
   },
   'Recordings and video have an address, and leaving saves what is not saved yet': async (b) => {
     const s = await session(b); const p = s.p;
-    await p.goto(`${BASE}/recordings`); await see(p, '.af-list, .af-empty', 'Recordings');
+    await p.goto(`${BASE}/media`); await see(p, '.af-list, .af-empty', 'Media Editor');
     const id = await p.evaluate(async () => {
       const { saveSound, archiveAdd } = await import('/src/lib/archive.ts'); const { encodeMp3 } = await import('/src/lib/audioEncode.ts');
       const wave = new Float32Array(44100 * 2).map((_, i) => Math.sin(i / 20) * 0.3); const blob = await encodeMp3(wave, 44100, 'standard', () => {});
@@ -4841,21 +4869,21 @@ const J = {
     const row = p.locator('.af-open', { hasText: 'Station' }), name = p.locator('.daw').getByLabel('Name', { exact: true });
     const mute = p.getByRole('button', { name: /^Mute/ }).first();
     // Nothing changed: Back just goes back.
-    await row.click(); await p.waitForURL(`**/studio/sound/${id}`); await name.waitFor(); await mute.waitFor(); await p.goBack(); await row.waitFor();
+    await row.click(); await p.waitForURL(`**/media/recording/${id}`); await name.waitFor(); await mute.waitFor(); await p.goBack(); await row.waitFor();
     // Something changed: it asks, stays when told to, and saves before it leaves.
     await row.click(); await name.waitFor(); await mute.click(); await p.goBack();
     await p.getByRole('button', { name: 'Keep editing' }).click(); await name.waitFor();
-    if (!p.url().includes(`/studio/sound/${id}`)) throw Error('Keep editing should stay in the editor, at its address.');
-    await p.goBack(); await p.getByRole('button', { name: 'Save and leave' }).click(); await p.waitForURL('**/recordings', { timeout: 60000 }); await row.waitFor();
+    if (!p.url().includes(`/media/recording/${id}`)) throw Error('Keep editing should stay in the editor, at its address.');
+    await p.goBack(); await p.getByRole('button', { name: 'Save and leave' }).click(); await p.waitForURL('**/media', { timeout: 60000 }); await row.waitFor();
     // Video: its project is saved on the way out.
-    await p.getByRole('button', { name: 'All apps', exact: true }).click(); await p.getByRole('menuitem', { name: 'Video editor', exact: true }).click(); await p.getByLabel('Video name').fill('Holiday clip'); await see(p, '.vx-status:has-text("Unsaved")', 'unsaved work'); await p.goBack(); await row.waitFor();
-    await p.goto(`${BASE}/studio/video/new`); await p.locator('.vx').getByRole('button', { name: /Open a saved project|Choose a project/ }).first().click(); await p.getByRole('option', { name: /Holiday clip/ }).waitFor();
+    await p.getByRole('button', { name: '+ New', exact: true }).click(); await p.getByRole('button', { name: /^A video/ }).click(); await p.getByLabel('Video name').fill('Holiday clip'); await see(p, '.ed-line [role=status]:has-text("Unsaved")', 'unsaved work'); await p.goBack(); await row.waitFor();
+    await p.goto(`${BASE}/media/video/new`); await p.locator('.vx').getByRole('button', { name: /Open a saved project|Choose a project/ }).first().click(); await p.getByRole('option', { name: /Holiday clip/ }).waitFor();
     return s;
   },
   'One product: names, Search, the apps grid and the main button are the same from app to app': async (b) => {
     const s = await session(b); const p = s.p; await p.setViewportSize({ width: 1440, height: 900 });
     await p.evaluate(async () => { const m = await import('/src/lib/sharedDocs.ts'); await m.newSharedDoc({ uid: 'teacher1', name: 'Arda' }, 'doc', 'Market day doc'); });
-    const APPS = [['/classes', 'Classes', 'Make a class'], ['/my-files', 'My Files', '+ New'], ['/resource-hub', 'Resource Hub', ''], ['/collab', 'Collab', '+ New document'], ['/reading', 'Reading Journal', '+ New Reading Journal'], ['/pdf', 'PDF', '+ New PDF'], ['/recordings', 'Recordings', '+ New recording'], ['/linguistics', 'Language investigations', '']];
+    const APPS = [['/classes', 'Classes', 'Make a class'], ['/my-files', 'My Files', '+ New'], ['/resource-hub', 'Resource Hub', ''], ['/collab', 'Collab', '+ New document'], ['/reading', 'Reading Journal', '+ New Reading Journal'], ['/pdf', 'PDF', '+ New PDF'], ['/media', 'Media Editor', '+ New'], ['/linguistics', 'Language investigations', '']];
     for (const [path, name, main] of APPS) {
       await p.goto(BASE + path); await p.locator('.suite-topbar .sp-pill').waitFor(); await p.locator('.suite-topbar').getByText(name, { exact: true }).waitFor();
       if (!(await p.locator('.sp-pill').innerText()).includes('Search ELT Suite')) throw Error(`${name}: the box in the bar should say “Search ELT Suite”.`);
@@ -4938,7 +4966,7 @@ const J = {
     const fits = async (w, least, what) => { const g = await p.evaluate(() => { const r = document.querySelector('.cd-doc .ProseMirror p').getBoundingClientRect(); return { w: r.width, left: r.left, over: document.documentElement.scrollWidth - document.documentElement.clientWidth }; }); if (g.w < least || g.left < 0 || g.over > 1) throw Error(`${what} at ${w} px: the text is ${Math.round(g.w)} px wide, and the page runs ${g.over} px over`); };
     for (const [w, h] of [[360, 740], [390, 844], [430, 932]]) {
       await p.setViewportSize({ width: w, height: h }); await p.goto(`${BASE}/doc/${id}`); await p.locator('.cd-doc .ProseMirror h2').first().waitFor(); await fits(w, w - 60, 'A document');
-      const bar = await p.evaluate(() => { const r = (q) => document.querySelector(q)?.getBoundingClientRect(); const tools = document.querySelector('.cd-pagebar'); return { bar: r('.dp-bar').bottom, tools: [r('.cd-pagebar').top, r('.cd-pagebar').height, new Set([...tools.querySelectorAll('.ne-btn')].map((x) => Math.round(x.getBoundingClientRect().top))).size], out: [...document.querySelectorAll('.dp-bar :is(button, .cd-saved)')].filter((x) => x.getClientRects().length && (x.getBoundingClientRect().right > innerWidth || x.getBoundingClientRect().bottom > r('.dp-bar').bottom + 1)).map((x) => x.textContent || x.ariaLabel) }; });
+      const bar = await p.evaluate(() => { const r = (q) => document.querySelector(q)?.getBoundingClientRect(); const tools = document.querySelector('.cd-pagebar'); return { bar: r('.dp-bar').bottom, tools: [r('.cd-pagebar').top, r('.cd-pagebar').height, new Set([...tools.querySelectorAll('.tool')].map((x) => Math.round(x.getBoundingClientRect().top))).size], out: [...document.querySelectorAll('.dp-bar :is(button, .cd-saved)')].filter((x) => x.getClientRects().length && (x.getBoundingClientRect().right > innerWidth || x.getBoundingClientRect().bottom > r('.dp-bar').bottom + 1)).map((x) => x.textContent || x.ariaLabel) }; });
       if (bar.tools[0] < bar.bar - 1 || bar.tools[1] > 48 || bar.tools[2] !== 1 || bar.out.length) throw Error(`At ${w} px the bars are wrong: ${JSON.stringify(bar)}`);
       await p.getByRole('button', { name: 'Share', exact: true }).waitFor(); await p.locator('.cd-saved', { hasText: 'Saved' }).waitFor();
     }
@@ -4951,7 +4979,7 @@ const J = {
     await p.locator('.document-menu-one').click(); await p.getByRole('menuitem', { name: 'View', exact: true }).click(); await p.getByRole('menuitem', { name: 'Page layout', exact: true }).click(); await p.getByRole('menuitemradio', { name: 'Pages', exact: true }).click();
     await p.waitForTimeout(500); await fits(430, 370, 'A document set out in pages');
     // Writing, then a comment in a sheet at the foot of the screen.
-    await p.locator('.cd-doc .ProseMirror p').first().click(); await p.keyboard.press('Home'); await p.keyboard.type('Now. '); await p.keyboard.press('Shift+Home');
+    await p.locator('.cd-doc .ProseMirror p').first().click({ position: { x: 3, y: 8 } }); await p.keyboard.press('Home'); await p.keyboard.type('Now. '); await p.keyboard.press('Shift+Home');
     await p.locator('.cd-pagebar').getByRole('button', { name: 'Comment on the selection' }).click(); await p.keyboard.type('Say when');
     const sheet = await p.locator('.cd-side').evaluate((e) => { const r = e.getBoundingClientRect(); return [Math.round(r.left), Math.round(document.querySelector('.dp-bar').getBoundingClientRect().right - r.right), Math.round(innerHeight - r.bottom), getComputedStyle(e).position]; });
     if (sheet.join() !== '0,0,0,fixed') throw Error('Comments aren’t a sheet: ' + sheet);
@@ -5400,7 +5428,7 @@ const J = {
     const zones = () => p.evaluate(() => {
       const bar = document.querySelector('.sx-bar'), x = (sel) => bar.querySelector(sel)?.getBoundingClientRect();
       const tools = [...bar.querySelectorAll('.sx-tools > .sx-tool')].map((t) => ({ name: t.getAttribute('aria-label'), h: Math.round(t.getBoundingClientRect().height), primary: t.classList.contains('primary'), menu: t.getAttribute('aria-haspopup') === 'menu' }));
-      return { mark: x('.suite-mark')?.left, name: x('.sx-name')?.left, tools: x('.sx-tools')?.left, dv: x('.sx-dv')?.left, yours: x('.sx-yours')?.left, right: x('.sx-yours')?.right, w: innerWidth, app: bar.querySelector('.suite-mark b')?.textContent, list: tools, yoursN: bar.querySelectorAll('.sx-yours > *').length };
+      return { mark: x('.ed-mark .suite-icon')?.left, name: x('.sx-name')?.left, tools: x('.sx-tools')?.left, dv: x('.sx-dv')?.left, yours: x('.sx-yours')?.left, right: x('.sx-yours')?.right, w: innerWidth, app: bar.querySelector('.ed-line')?.textContent, icon: x('.ed-mark .app-logo')?.width, list: tools, yoursN: bar.querySelectorAll('.sx-yours > *').length };
     });
     const check = (z, what) => {
       if (![z.mark, z.name, z.tools, z.dv, z.yours].every((v, i, a) => typeof v === 'number' && (!i || v > a[i - 1]))) throw Error(`${what}: the bar is not in board order: ${JSON.stringify(z)}`);
@@ -5408,29 +5436,23 @@ const J = {
       if (z.list.some((t) => t.h !== 36)) throw Error(`${what}: every tool should be 36 px high: ${JSON.stringify(z.list)}`);
       if (z.list.filter((t) => t.primary).length !== 1) throw Error(`${what}: one main action is filled`);
     };
-    await p.goto(`${BASE}/studio/video/new`);
+    await p.goto(`${BASE}/media/video/new`);
     await p.locator('.sx-tools').waitFor();
     const video = await zones();
     check(video, 'Video editor');
-    if (video.app !== 'Video editor' || video.list.map((t) => t.name).join('|') !== 'Shortcuts|Save project|Export' || !video.list[2].primary || !video.list[2].menu) throw Error('Video editor tools: ' + JSON.stringify(video));
-    // Where you are: the save state sits by the video's name, not halfway across the bar.
-    const statusGap = await p.evaluate(() => {
-      const input = document.querySelector('.sx-bar .sx-name'), cs = getComputedStyle(input), c = document.createElement('canvas').getContext('2d');
-      c.font = `${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
-      const textEnd = input.getBoundingClientRect().left + parseFloat(cs.paddingLeft) + c.measureText(input.value).width;
-      const next = (document.querySelector('.sx-bar .vx-test-badge') ?? document.querySelector('.sx-bar .vx-status')).getBoundingClientRect();
-      return Math.round(next.left - textEnd);
-    });
-    if (statusGap > 24) throw Error(`The Video editor's save state is ${statusGap} px from the video's name, not beside it`);
+    if (video.app !== 'Video · Being made · Not saved yet' || video.icon !== 28 || video.list.map((t) => t.name).join('|') !== 'Shortcuts|Save project|Export' || !video.list[2].primary || !video.list[2].menu) throw Error('Video editor tools: ' + JSON.stringify(video));
+    // Where you are: the kind and the save state sit right under the video's name (SOW-017).
+    const under = await p.evaluate(() => { const n = document.querySelector('.sx-bar .sx-name').getBoundingClientRect(), l = document.querySelector('.sx-bar .ed-line').getBoundingClientRect(); return { gap: Math.round(l.top - n.bottom), left: Math.round(l.left - n.left) }; });
+    if (under.gap < 0 || under.gap > 6 || under.left > 8) throw Error("The video's save state does not sit under its name: " + JSON.stringify(under));
     await p.getByRole('button', { name: 'Shortcuts', exact: true }).click();
     await p.getByRole('dialog', { name: /keyboard shortcuts/i }).waitFor();
     await p.keyboard.press('Escape');
     await axe(p, 'Video editor top bar', A11Y_FOUND);
-    await p.goto(`${BASE}/studio/sound/x?class=${demo.classId}&media=${demo.mediaId}`);
+    await p.goto(`${BASE}/media/recording/x?class=${demo.classId}&media=${demo.mediaId}`);
     await p.locator('.sx-tools').waitFor({ timeout: 30000 });
     const sound = await zones();
     check(sound, 'Recording editor');
-    if (sound.app !== 'Recordings' || sound.list.map((t) => t.name).join('|') !== 'Shortcuts|Script|Record|Make with AI|Save|More: save as, save the script, discard') throw Error('Recording editor tools: ' + JSON.stringify(sound.list));
+    if (!/^Recording · .+ · Saved$/.test(sound.app) || sound.icon !== 28 || sound.list.map((t) => t.name).join('|') !== 'Shortcuts|Script|Record|Make with AI|Save|More: save as, save the script, discard') throw Error('Recording editor tools: ' + JSON.stringify(sound.list));
     // Record ▾ opens under its button, its chevron turns, and nothing in it is lost.
     const record = p.locator('.sx-tools').getByRole('button', { name: 'Record', exact: true });
     await record.click();
@@ -5450,7 +5472,7 @@ const J = {
         const z = await zones();
         check(z, `${what} at ${width} px`);
         const bad = await p.evaluate(() => {
-          const all = [...document.querySelectorAll('.sx-bar .suite-mark, .sx-bar .sx-name, .sx-bar .sx-tools > *, .sx-bar .sx-yours > *')].filter((e) => e.getBoundingClientRect().width > 0);
+          const all = [...document.querySelectorAll('.sx-bar .ed-mark .suite-icon, .sx-bar .sx-name, .sx-bar .sx-tools > *, .sx-bar .sx-yours > *')].filter((e) => e.getBoundingClientRect().width > 0);
           const box = all.map((e) => { const r = e.getBoundingClientRect(); return { what: e.getAttribute('aria-label') || e.className, left: Math.round(r.left), right: Math.round(r.right) }; });
           return box.filter((r, i) => r.left < 0 || r.right > innerWidth || (i && r.left < box[i - 1].right - 1));
         });
@@ -5458,14 +5480,18 @@ const J = {
       }
       // A phone says the editor needs a bigger screen. Opened anyway, the bar wraps and nothing is out of reach.
       await p.setViewportSize({ width: 390, height: 844 });
-      await p.getByRole('button', { name: 'Open it anyway', exact: true }).click();
+      // One app now: opening a recording anyway opens videos too, until the tab closes.
+      const anyway = p.getByRole('button', { name: 'Open it anyway', exact: true });
+      await anyway.or(p.locator('.sx-tools')).first().waitFor({ timeout: 30000 });
+      if (await anyway.count()) await anyway.click();
+      else if (what === 'Recording editor') throw Error('A phone should be told the editor needs a bigger screen');
       await p.locator('.sx-tools').waitFor({ timeout: 30000 });
-      const off = await p.evaluate(() => [...document.querySelectorAll('.sx-bar .suite-mark, .sx-bar .sx-name, .sx-bar .sx-tools > *, .sx-bar .sx-yours > *')].filter((e) => e.getBoundingClientRect().width > 0).map((e) => { const r = e.getBoundingClientRect(); return { what: e.getAttribute('aria-label') || e.className, left: Math.round(r.left), right: Math.round(r.right), covered: !e.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)) }; }).filter((r) => r.left < 0 || r.right > innerWidth || r.covered));
+      const off = await p.evaluate(() => [...document.querySelectorAll('.sx-bar .ed-mark .suite-icon, .sx-bar .sx-name, .sx-bar .sx-tools > *, .sx-bar .sx-yours > *')].filter((e) => e.getBoundingClientRect().width > 0).map((e) => { const r = e.getBoundingClientRect(); return { what: e.getAttribute('aria-label') || e.className, left: Math.round(r.left), right: Math.round(r.right), covered: !e.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)) }; }).filter((r) => r.left < 0 || r.right > innerWidth || r.covered));
       if (off.length) throw Error(`${what} on a phone: controls are out of reach: ${JSON.stringify(off)}`);
       await p.setViewportSize({ width: 1440, height: 900 });
     };
     await fits('Recording editor');
-    await p.goto(`${BASE}/studio/video/new`);
+    await p.goto(`${BASE}/media/video/new`);
     await p.locator('.sx-tools').waitFor();
     await fits('Video editor');
     return s;
@@ -6280,7 +6306,7 @@ const J = {
     await s.p.setViewportSize({ width: 1440, height: 900 });
     await s.p.goto(BASE + '/');
     await see(s.p, '.ht-hello', 'the greeting');
-    const order = ['Up next', 'Today', 'Needs you', 'Classes', 'My Files', 'Messages', 'Resource Hub', 'Make something'];
+    const order = ['Up next', 'Today', 'Needs you', 'Classes', 'My Files', 'People', 'Resource Hub', 'Make something'];
     const tiles = async () => s.p.locator('.ht-tile h2').allInnerTexts();
     await s.p.waitForFunction(() => document.querySelectorAll('.ht-tile').length === 8);
     if ((await tiles()).join('|') !== order.join('|')) throw Error('Home tiles: ' + (await tiles()).join('|'));
@@ -6289,18 +6315,18 @@ const J = {
     // Change Home: dashed outlines, a size button and Remove on each tile, and it is kept on the profile.
     await s.p.getByRole('button', { name: 'Change Home', exact: true }).click();
     if (await s.p.locator('.ht-tile').first().evaluate(e => getComputedStyle(e).outlineStyle) !== 'dashed') throw Error('Tiles should have dashed outlines while changing Home.');
-    await s.p.getByRole('button', { name: 'Remove Messages', exact: true }).click();
+    await s.p.getByRole('button', { name: 'Remove People', exact: true }).click();
     await s.p.getByRole('button', { name: /^Change the size of Today/ }).click();
     await s.p.getByRole('button', { name: 'Done', exact: true }).click();
     await s.p.waitForFunction(() => Object.entries(JSON.parse(localStorage.getItem('mockfs'))).some(([k, v]) => k === 'users/teacher1' && Array.isArray(v.homeTiles) && v.homeTiles.length === 7), null, { timeout: 8000 }).catch(() => { throw Error('The changed Home was not saved on the profile'); });
     await s.p.reload();
     await see(s.p, '.ht-hello', 'Home after a reload');
-    await s.p.waitForFunction(() => document.querySelectorAll('.ht-tile').length === 7).catch(() => { throw Error('Messages came back after a reload'); });
+    await s.p.waitForFunction(() => document.querySelectorAll('.ht-tile').length === 7).catch(() => { throw Error('People came back after a reload'); });
     if (!await s.p.locator('.ht-today.ht-w2').count()) throw Error('Today should keep its new size after a reload.');
     // Add a tile brings a removed one back; “Put it back as it was” restores the default.
     await s.p.getByRole('button', { name: 'Change Home', exact: true }).click();
     await s.p.getByRole('button', { name: 'Add a tile', exact: true }).click();
-    await s.p.getByRole('group', { name: 'Add a tile' }).getByRole('button', { name: 'Messages' }).click();
+    await s.p.getByRole('group', { name: 'Add a tile' }).getByRole('button', { name: 'People' }).click();
     await s.p.waitForFunction(() => document.querySelectorAll('.ht-tile').length === 8);
     await axe(s.p, 'Changing Home', A11Y_FOUND);
     await s.p.getByRole('button', { name: 'Put it back as it was', exact: true }).click();
@@ -6987,7 +7013,7 @@ const J = {
     const s = await session(b);
     await s.p.goto(`${BASE}/messages`);
     await see(s.p, 'main, .msg, [class*=msg]', 'Messages');
-    await s.p.getByRole('searchbox', { name: 'Find a chat or a person' }).fill('Mia');
+    await s.p.getByRole('searchbox', { name: 'Find a person, group or message' }).fill('Mia');
     await s.p.getByRole('option', { name: /Mia Chan/ }).click();
     await see(s.p, '[aria-label="Message history"]', 'a conversation started from the main search');
     if (await s.p.getByText(/Companion/).count()) throw Error('Teacher’s Companion is still in Messages.');
@@ -7024,7 +7050,7 @@ const J = {
     await s.p.setViewportSize({ width: 390, height: 844 });
     await s.p.evaluate(() => localStorage.setItem('ll.theme', 'dark'));
     await s.p.goto(`${BASE}/messages`);
-    await s.p.getByRole('searchbox', { name: 'Find a chat or a person' }).fill('Mia');
+    await s.p.getByRole('searchbox', { name: 'Find a person, group or message' }).fill('Mia');
     await s.p.getByRole('option', { name: /Mia Chan/ }).click();
     await see(s.p, '[aria-label="Message history"]', 'the conversation');
     const chatId = new URL(s.p.url()).searchParams.get('c');
@@ -7062,7 +7088,7 @@ const J = {
   'Message composer keeps focus after Enter': async (b) => {
     const s = await session(b);
     await s.p.goto(`${BASE}/messages`);
-    await s.p.getByRole('searchbox', { name: 'Find a chat or a person' }).fill('Mia');
+    await s.p.getByRole('searchbox', { name: 'Find a person, group or message' }).fill('Mia');
     await s.p.getByRole('option', { name: /Mia Chan/ }).click();
     const editor = s.p.locator('.chat-box .ProseMirror');
     await editor.click();
@@ -7093,7 +7119,7 @@ const J = {
     await s.p.route('https://media.giphy.com/**', route => route.fulfill({ status: 200, contentType: 'image/gif', body: Buffer.from('R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=', 'base64') }));
     await s.p.setViewportSize({ width: 390, height: 844 });
     await s.p.goto(`${BASE}/messages`);
-    await s.p.getByRole('searchbox', { name: 'Find a chat or a person' }).fill('Mia');
+    await s.p.getByRole('searchbox', { name: 'Find a person, group or message' }).fill('Mia');
     await s.p.getByRole('option', { name: /Mia Chan/ }).click();
     await s.p.getByRole('button', { name: 'GIF', exact: true }).click();
     const picker = s.p.getByRole('dialog', { name: 'GIFs' });
@@ -7112,7 +7138,7 @@ const J = {
     await s.p.waitForFunction(() => Object.values(JSON.parse(localStorage.getItem('mockfs'))).some(m => m?.text === 'GIF' && JSON.stringify(m.content).includes('media.giphy.com/media/cat-one/giphy.gif')));
     return s;
   },
-  'Timetable: a class added, and Rooms': async (b) => {
+  'Timetable: a class added, its video rooms and calls': async (b) => {
     const s = await session(b);
     await s.p.goto(`${BASE}/timetable`);
     await see(s.p, '.ttb-grid, .ttb-sched', 'the timetable');
@@ -7153,8 +7179,231 @@ const J = {
     await axe(s.p, 'Timetable card', A11Y_FOUND);
     await s.p.keyboard.press('Escape');
     await s.p.goto(`${BASE}/rooms`);
-    await see(s.p, 'text=Class video rooms', 'Rooms');
-    await axe(s.p, 'Rooms', A11Y_FOUND);
+    await s.p.waitForURL('**/timetable');
+    await see(s.p, '.ttb-side h2:has-text("Video rooms")', 'the video rooms beside the week');
+    await s.p.getByRole('button', { name: 'Call a colleague or learner' }).click();
+    const call = s.p.getByRole('dialog', { name: 'Call a person' });
+    await call.getByRole('searchbox').fill('Mia');
+    await call.getByRole('button', { name: /^Video call with Mia/ }).waitFor();
+    await s.p.waitForTimeout(500);
+    await axe(s.p, 'Call a person', A11Y_FOUND);
+    await call.getByRole('link', { name: 'Call history' }).click();
+    await s.p.waitForURL('**/timetable?history');
+    await see(s.p, 'h1:has-text("Call history")', 'the call history');
+    await axe(s.p, 'Call history', A11Y_FOUND);
+    return s;
+  },
+  'Timetable video rooms: who is waiting, Start teaching with video only online, a call with a link, and old Rooms links': async (b) => {
+    const s = await session(b);
+    const { demo } = s;
+    // An online lesson on now with a learner waiting; the same class in the classroom tomorrow.
+    await s.p.evaluate(async ({ classId, itemId }) => {
+      const { doc, setDoc, getDoc, Timestamp } = await import('/test/mock/firestore.ts');
+      const c = await getDoc(doc({}, 'classes', classId));
+      const owner = c.data().teacherId, at = Date.now() - 5 * 60000;
+      const base = { owner, ownerName: 'Arda', kind: 'class', classId, title: c.data().name, mins: 60, weeks: 1, live: null, at: 1 };
+      await setDoc(doc({}, 'classes', classId), { video: { url: 'mock:class?n=1', room: 'c-demo' } }, { merge: true });
+      await setDoc(doc({}, 'sessions', 'on-now'), { ...base, itemId, start: at, online: true });
+      await setDoc(doc({}, 'sessions', 'in-room'), { ...base, itemId, start: at + 864e5, online: false, place: 'Room 4' });
+      await setDoc(doc({}, 'classes', classId, 'presence', 'mia'), { name: 'Mia Chan', learnerId: 'mia', itemId: '', taskId: '', at: Timestamp.fromMillis(Date.now() + 36e5), video: true });
+      await setDoc(doc({}, 'classes', classId, 'presence', 'leo'), { name: 'Leo Wong', learnerId: 'leo', itemId: '', taskId: '', at: Timestamp.fromMillis(Date.now() + 36e5) });
+    }, demo);
+    await s.p.goto(`${BASE}/rooms?view=old#now`);
+    await s.p.waitForURL((u) => u.pathname === '/timetable' && u.search === '?view=old' && u.hash === '#now');
+    await s.p.locator('.ttb-room', { hasText: '1 waiting' }).getByRole('button', { name: /^Open / }).waitFor();
+    if (!(await s.p.title()).includes('Timetable')) throw Error('Old Rooms links should open the Timetable.');
+    // Its card: the lesson, the groups, who is waiting. A learner only in the lesson is not waiting.
+    await s.p.keyboard.press('a');
+    await s.p.locator('.ttb-srow').first().click();
+    const card = s.p.locator('.ttb-card');
+    await card.getByText('1 learner is waiting in the room').waitFor();
+    await card.getByText('Mia', { exact: true }).waitFor();
+    await card.getByRole('button', { name: /^(Make|Change)( the)? groups$/ }).click();
+    await s.p.getByRole('dialog', { name: 'Groupings' }).waitFor();
+    await s.p.keyboard.press('Escape');
+    await card.waitFor();
+    await s.p.waitForTimeout(400);
+    await axe(s.p, 'Class card in the timetable', A11Y_FOUND);
+    await card.getByRole('button', { name: 'Start teaching' }).click();
+    await s.p.waitForURL(`**/class/${demo.classId}/lesson/${demo.itemId}?teach=1`);
+    if (!(await s.p.evaluate(async () => !!(await import('/src/lib/calls.ts')).openCallNow()))) throw Error('An online lesson should open its video.');
+    // Face to face: teaching, no video. The online lesson is over first: while it is on, going live in
+    // this lesson opens its video, as it should.
+    const onNow = await s.p.evaluate(async () => { const { doc, getDoc, deleteDoc } = await import('/test/mock/firestore.ts'); const d = doc({}, 'sessions', 'on-now'); const was = (await getDoc(d)).data(); await deleteDoc(d); return was; });
+    await s.p.goto(`${BASE}/timetable`);
+    await s.p.locator('.ttb-room').first().waitFor();
+    await s.p.keyboard.press('a');
+    await s.p.locator('.ttb-srow', { hasText: 'Room 4' }).first().click();
+    await card.getByText('Face to face, so there’s no video').waitFor();
+    if (await card.getByText(/waiting/).count()) throw Error('A face-to-face lesson should say nothing about a video room.');
+    await card.getByRole('button', { name: 'Start teaching' }).click();
+    await s.p.waitForURL(`**/class/${demo.classId}/lesson/${demo.itemId}?teach=1`);
+    await s.p.waitForTimeout(500);
+    if (await s.p.evaluate(async () => !!(await import('/src/lib/calls.ts')).openCallNow())) throw Error('A face-to-face lesson should open no video.');
+    await s.p.evaluate(async (was) => { const { doc, setDoc } = await import('/test/mock/firestore.ts'); await setDoc(doc({}, 'sessions', 'on-now'), was); }, onNow);
+    // 24 px at the sides, 16 px from 1024 px down, and no widest size: the week and Call history alike.
+    for (const [path, inner] of [['/timetable', '.ttb-main'], ['/timetable?history', '.ttc-head']]) {
+      await s.p.goto(BASE + path); await s.p.locator(inner).first().waitFor();
+      for (const [width, side] of [[1920, 24], [1440, 24], [1024, 16], [390, 16]]) {
+        await s.p.setViewportSize({ width, height: 900 });
+        await s.p.waitForFunction(([inner, side]) => { const r = document.querySelector(inner).getBoundingClientRect(); const page = document.querySelector('.shell').getBoundingClientRect(); return page.width >= innerWidth - 16 && Math.abs(page.right - r.right - side) <= 1; }, [inner, side], { timeout: 5000 }).catch(() => { throw Error(`${path} should end ${side} px from the edge at ${width} px.`); });
+      }
+    }
+    // On a phone: what is on now sits above the days, the rest is in the drawer.
+    await s.p.setViewportSize({ width: 390, height: 844 });
+    await s.p.goto(`${BASE}/timetable`);
+    await s.p.locator('.ttb-onnow', { hasText: '1 waiting' }).waitFor();
+    if (await s.p.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1)) throw Error('The timetable scrolls sideways on a phone.');
+    await axe(s.p, 'Timetable with a room open on a phone', A11Y_FOUND);
+    // Rooms is gone from the apps, and its words still find the Timetable.
+    await s.p.setViewportSize({ width: 1440, height: 900 });
+    for (const words of ['rooms', 'video call']) {
+      await s.p.keyboard.press('Control+k');
+      const find = s.p.getByRole('combobox').or(s.p.locator('.sp-input, .sp input')).first();
+      await find.fill(words);
+      await s.p.getByRole('option', { name: /^Timetable/ }).first().waitFor();
+      await s.p.keyboard.press('Escape');
+    }
+    // A call anyone can join with its link.
+    await s.p.evaluate(async () => { const { doc, setDoc } = await import('/test/mock/firestore.ts'); await setDoc(doc({}, 'callRooms', 'r-smoke'), { state: 'free', url: 'mock:instant?n=1' }); });
+    await s.p.getByRole('button', { name: 'Call a colleague or learner' }).click();
+    await s.p.getByRole('button', { name: 'Start a call with a link' }).click();
+    await s.p.locator('.ttb-calllink code').waitFor();
+    return s;
+  },
+  'Recording a lesson: off until it is turned on, everyone is told, and learners see it only once it is shared': async (b) => {
+    const s = await session(b);
+    const { demo } = s;
+    const T = s.p;
+    await T.setViewportSize({ width: 1440, height: 900 });
+    const put = (path, data) => T.evaluate(async ([path, data]) => { const { doc, setDoc } = await import('/test/mock/firestore.ts'); await setDoc(doc({}, path), data, { merge: true }); }, [path, data]);
+    const get = (path) => T.evaluate(async (path) => { const { doc, getDoc } = await import('/test/mock/firestore.ts'); return (await getDoc(doc({}, path))).data(); }, path);
+    const room = { url: 'mock:class?n=4', title: 'B1 Evening', sub: 'Class video room', kind: 'video', classId: demo.classId };
+    const openRoom = async (p, call = room) => { await p.waitForFunction(() => !!window.__openCall); await p.evaluate((c) => window.__openCall(c), call); };
+    const me = await T.evaluate(() => sessionStorage.getItem('mockuid') || 'teacher1');
+    await put(`classes/${demo.classId}`, { video: { url: room.url, room: 'c-demo' } });
+    await put('orgs/rec-org', { name: 'Harbour School', plan: 'school', limitGb: 50, adminEmails: ['teacher@example.com'], teachers: { [me]: { name: 'Arda', email: 'teacher@example.com' } }, policy: {} });
+    await put(`accounts/${me}`, { org: 'rec-org' });
+    // First with the earlier call window; the call inside the lesson comes at the end.
+    await put('publicSettings/rooms', { lessonScreen: false });
+    const teach = `${BASE}/class/${demo.classId}/lesson/${demo.itemId}?teach=1`;
+    await T.goto(teach);
+    await T.waitForFunction((c) => JSON.parse(localStorage.mockfs)[`classes/${c}/live/state`]?.teaching === true, demo.classId);
+    await openRoom(T);
+    await T.locator('.ks .ks-leave').waitFor();
+    // Off: no button, and asking the server directly starts nothing.
+    const askServer = () => T.evaluate(async (classId) => { try { await (await import('/src/lib/recordings.ts')).askRecording({ action: 'start', classId, id: 'sneaky' }); return 'started'; } catch (e) { return e.message; } }, demo.classId);
+    const record = T.getByRole('button', { name: 'Record the lesson' });
+    for (const [on, rule] of [[false, true], [true, false]]) {
+      await put('admin/recording', { on }); await put('orgs/rec-org', { policy: { recordLessons: rule } });
+      await T.waitForTimeout(300);
+      if (await record.count()) throw Error('Recording should not be offered while it is off.');
+      const said = await askServer();
+      if (!/Recording is off for your organisation/.test(said)) throw Error('Recording started while it was off: ' + said);
+    }
+    if (await get('lessonRecordings/sneaky') || await T.evaluate(() => localStorage.getItem('mockDaily'))) throw Error('Nothing should reach Daily while recording is off.');
+    // On: a group room never offers it; the main room does, and says what will happen first.
+    await put('orgs/rec-org', { policy: { recordLessons: true } });
+    await record.waitFor();
+    await openRoom(T, { ...room, url: 'mock:/r-abc?n=3', title: 'Group 1' });
+    await record.waitFor({ state: 'detached' });
+    await openRoom(T);
+    await record.click();
+    const sure = T.getByRole('dialog', { name: 'Record this lesson?' });
+    await sure.getByText(/anyone who joins later/).waitFor();
+    await sure.getByText(/30 days/).waitFor();
+    await axe(T, 'The question before recording', A11Y_FOUND);
+    await sure.getByRole('button', { name: 'Start recording' }).click();
+    const stop = T.getByRole('button', { name: 'Stop recording' });
+    await stop.waitFor();
+    await T.locator('.lrec-notice', { hasText: 'This lesson is being recorded' }).waitFor();
+    await axe(T, 'A call being recorded', A11Y_FOUND);
+    // A learner who joins now, on a phone, is told; and can see no recording.
+    const L = await s.ctx.newPage();
+    await L.setViewportSize({ width: 390, height: 844 });
+    await L.goto(`${BASE}/dev.html?as=Mia`);
+    await L.waitForFunction(() => window.__mockDone && sessionStorage.getItem('mockuid') !== 'teacher1');
+    await L.goto(`${BASE}/learn/${demo.itemId}`);
+    await openRoom(L);
+    await L.locator('.lrec-notice', { hasText: 'This lesson is being recorded' }).waitFor();
+    if (await L.getByRole('button', { name: /Stop recording|Record the lesson/ }).count()) throw Error('A learner should have no recording controls.');
+    if (await L.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1)) throw Error('The call scrolls sideways on a phone.');
+    await axe(L, 'A learner’s call being recorded on a phone', A11Y_FOUND);
+    await openRoom(L, { ...room, url: 'mock:/r-abc?n=3', title: 'Group 1' });
+    await L.locator('.lrec-notice', { hasText: 'This room isn’t' }).waitFor();
+    // Leaving the call stops it, and the notice comes down for everyone.
+    await openRoom(T); await T.locator('.ks .ks-leave').click();
+    const over = () => T.waitForFunction((c) => JSON.parse(localStorage.mockfs)[`classes/${c}/live/recording`]?.on === false, demo.classId);
+    await over();
+    await openRoom(L); await L.locator('.ks .ks-leave').waitFor(); await L.waitForTimeout(300);
+    if (await L.locator('.lrec-notice').count()) throw Error('The notice should come down when recording stops.');
+    await L.locator('.ks .ks-leave').click();
+    // The lesson and the class list it. Learners have nothing until it is shared.
+    await L.goto(`${BASE}/`);
+    await L.getByText('Present perfect: experiences').first().waitFor(); await L.getByRole('dialog', { name: 'Choose a profile picture' }).getByRole('button', { name: 'Later' }).click();
+    if (await L.getByText('Lesson recordings').count()) throw Error('A learner should not see a recording that isn’t shared.');
+    await T.goto(`${BASE}/class/${demo.classId}?tab=reports`);
+    const panel = T.locator('.lrec-panel');
+    await panel.getByRole('button', { name: /^Watch / }).waitFor();
+    await panel.getByText(/^Will be deleted on /).waitFor();
+    await axe(T, 'A class’s recordings', A11Y_FOUND);
+    await panel.getByRole('button', { name: /^Watch / }).click();
+    await T.locator('.lrec-watch video').waitFor();
+    await T.locator('.lrec-watch').getByRole('button', { name: 'Close' }).click();
+    await panel.getByRole('switch', { name: 'Shared with the class' }).click();
+    await T.getByRole('button', { name: 'Share', exact: true }).last().click();
+    await L.getByRole('heading', { name: 'Lesson recordings' }).waitFor();
+    await L.locator('.lrec-open').click();
+    await L.locator('.lrec-watch video').waitFor();
+    await axe(L, 'A learner watching a shared recording on a phone', A11Y_FOUND);
+    if (await L.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1)) throw Error('The recording scrolls sideways on a phone.');
+    await L.locator('.lrec-watch').getByRole('button', { name: 'Close' }).click();
+    // On the teacher’s phone, then deleted for everyone.
+    await T.setViewportSize({ width: 390, height: 844 });
+    await panel.scrollIntoViewIfNeeded();
+    if (await T.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1)) throw Error('The recordings scroll sideways on a phone.');
+    await panel.getByRole('button', { name: 'Delete the recording' }).click();
+    await T.getByText(/You can’t undo this/).waitFor();
+    await T.getByRole('button', { name: 'Delete recording', exact: true }).click();
+    await panel.getByText(/No recordings yet/).waitFor();
+    await L.getByRole('heading', { name: 'Lesson recordings' }).waitFor({ state: 'detached' });
+    const calls = await T.evaluate(() => JSON.parse(localStorage.getItem('mockDaily')));
+    if (calls.filter((c) => c.endsWith('/recordings/start')).length !== 1 || !calls.some((c) => c.startsWith('DELETE /recordings/')) || calls.some((c) => c.includes('/rooms/r-'))) throw Error('What reached Daily was not right: ' + calls.join(', '));
+    // The call inside the lesson: the same button in its controls, and the notice at the top for everyone.
+    await put('publicSettings/rooms', { lessonScreen: true });
+    await T.setViewportSize({ width: 1440, height: 900 });
+    await T.goto(teach);
+    await openRoom(T);
+    const pane = T.locator('.rm-pane');
+    await pane.getByRole('button', { name: 'Record the lesson' }).click();
+    await sure.getByRole('button', { name: 'Start recording' }).click();
+    await pane.locator('.lrec-notice', { hasText: 'This lesson is being recorded' }).waitFor();
+    await pane.getByRole('button', { name: 'Stop recording' }).waitFor();
+    await axe(T, 'Recording inside the lesson', A11Y_FOUND);
+    await L.goto(`${BASE}/learn/${demo.itemId}`);
+    await openRoom(L);
+    for (const [width, height] of [[390, 844], [1440, 900]]) {
+      await L.setViewportSize({ width, height });
+      await L.locator('.rm-strip .lrec-notice', { hasText: 'This lesson is being recorded' }).waitFor();
+      if (await L.getByRole('button', { name: /Stop recording|Record the lesson/ }).count()) throw Error('A learner should have no recording controls.');
+      if (await L.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1)) throw Error(`The call scrolls sideways at ${width}.`);
+      await axe(L, `A learner in a recorded lesson at ${width}`, A11Y_FOUND);
+    }
+    // The teacher’s phone: the notice and Stop are in the strip.
+    await openRoom(T);
+    await T.setViewportSize({ width: 390, height: 844 });
+    await T.locator('.rm-strip.teacher .lrec-notice').waitFor();
+    await T.locator('.rm-strip.teacher').getByRole('button', { name: 'Stop recording' }).click();
+    await over();
+    await T.locator('.lrec-notice').waitFor({ state: 'detached' });
+    // The switches: the organisation’s rule, there only once ELT Suite has turned recording on.
+    await T.setViewportSize({ width: 1440, height: 900 });
+    await T.goto(`${BASE}/org-admin?org=rec-org&tab=rules`);
+    const rule = T.getByRole('switch', { name: 'Teachers can record online lessons' });
+    await rule.waitFor();
+    if (await rule.getAttribute('aria-checked') === 'false') throw Error('The organisation’s rule should be on.');
+    await put('admin/recording', { on: false });
+    await rule.waitFor({ state: 'detached' });
     return s;
   },
   'Account deletion confirmation': async (b) => {
@@ -7268,29 +7517,177 @@ const J = {
   },
   'Colleagues': async (b) => {
     const s = await session(b);
-    // No colleagues yet: the invitation.
+    // No colleagues yet: how to invite one. The old address opens the same thing in People.
     await s.p.goto(`${BASE}/colleagues`);
-    await see(s.p, 'h1:has-text("Colleagues")', 'Colleagues').catch(async e => { throw Error(e.message + ' at ' + s.p.url() + ' · ' + (await s.p.locator('body').innerText()).slice(0, 900)); });
+    await see(s.p, '.pp-chips button.on:has-text("Colleagues")', 'Colleagues in People').catch(async e => { throw Error(e.message + ' at ' + s.p.url() + ' · ' + (await s.p.locator('body').innerText()).slice(0, 900)); });
+    await see(s.p, '.pp-side:has-text("No colleagues yet")', 'what to do when there are no colleagues');
+    await s.p.getByRole('button', { name: 'New', exact: true }).click();
+    await s.p.getByRole('menuitem', { name: 'Invite a colleague…' }).click();
     await see(s.p, 'button:has-text("Make an invitation link")', 'the invitation when there are no colleagues');
+    await axe(s.p, 'People: inviting a colleague', A11Y_FOUND);
     // With an organisation and colleagues (test/mock/colleagues.ts).
     await s.p.goto(`${BASE}/dev.html?seed&colleagues&as=teacher`);
     await s.p.waitForFunction(() => !!localStorage.getItem('mockcolleagues'), null, { timeout: 30000 });
     await s.p.goto(`${BASE}/colleagues`);
-    await see(s.p, '.clg-group-h:has-text("Harbour School")', 'the organisation group');
-    await see(s.p, '.clg-around .clg-card:has-text("Lena Park")', 'who is around now');
+    const group = (name) => s.p.getByRole('group', { name });
+    await group(/^Harbour School · 6$/).waitFor();
+    await group('Around now').getByRole('option', { name: /Lena Park/ }).waitFor();
+    await group(/^Elsewhere · 2$/).getByRole('option', { name: /Yuki Tanaka/ }).waitFor();
     await axe(s.p, 'Colleagues', A11Y_FOUND);
-    await s.p.click('.clg-row-main:has-text("Lena Park")');
+    await s.p.getByRole('option', { name: /Lena Park/ }).click();
     await see(s.p, 'h3:has-text("About Lena")', 'her profile');
-    await see(s.p, '.clg-thing:has-text("Speaking rubric")', 'what she shared');
-    await see(s.p, '.clg-tiles button[aria-label="Video call"]', 'the call buttons');
+    await see(s.p, '.pp-thing:has-text("Speaking rubric")', 'what she shared');
+    await see(s.p, '.pp-thing:has-text("B2 Evening")', 'the class you teach together');
+    await see(s.p, '.chat-head button[aria-label="Video call"]', 'the call buttons');
     await axe(s.p, 'Colleague', A11Y_FOUND);
-    await s.p.fill('.clg-search input', 'spanish');
-    await see(s.p, '.clg-row:has-text("Tomás Rivera") .clg-mark', 'a search by language');
-    await s.p.click('.clg-row-main:has-text("Tomás Rivera")');
-    // Message opens the chat in a window from the bottom, on the same page.
-    await s.p.click('.clg-tiles .clg-tile-msg');
-    await see(s.p, '.dock-win[data-win^="dm_"]', 'the chat window from the bottom');
-    if (!new URL(s.p.url()).pathname.startsWith('/colleagues')) throw new Error('Message left the Colleagues page');
+    // Everything shared, each way, and a way to stop sharing what is yours.
+    await s.p.getByRole('button', { name: /^See all/ }).click();
+    await s.p.locator('.pp-thing', { hasText: 'Present perfect: experiences' }).getByRole('button', { name: /Stop sharing/ }).waitFor();
+    await s.p.getByRole('searchbox', { name: 'Find a person, group or message' }).fill('spanish');
+    await see(s.p, '.pp-row:has-text("Tomás Rivera") .pp-mark', 'a search by language');
+    await s.p.click('.pp-row:has-text("Tomás Rivera")');
+    // Writing opens the chat with them in the same place.
+    await s.p.getByRole('button', { name: 'Write to Tomás' }).click();
+    await see(s.p, '[aria-label="Message history"]', 'the chat with him');
+    if (!new URL(s.p.url()).pathname.startsWith('/people')) throw new Error('Writing left People');
+    return s;
+  },
+  'People: home': async (b) => {
+    const s = await session(b); const d = await seedPeople(s.p, BASE);
+    await s.p.goto(`${BASE}/people`);
+    await s.p.getByRole('heading', { level: 1, name: 'People' }).waitFor();
+    await see(s.p, '.pp-home h2:has-text(", Arda")', 'the greeting');
+    await see(s.p, '.pp-home header p:has-text("Two people are waiting for you")', 'who is waiting');
+    await see(s.p, '.pp-card:has-text("Lena Park"):has-text("Online")', 'who is around');
+    await see(s.p, '.pp-box:has-text("Speaking rubric, B2")', 'what was shared lately');
+    await see(s.p, '.pp-box:has-text("Teachers’ team")', 'your groups');
+    const wait = s.p.getByRole('group', { name: 'Waiting for you' });
+    await wait.getByRole('option', { name: /Lena Park.*2 new/ }).waitFor();
+    if (await wait.getByRole('option').count() !== 2) throw Error('Only unread chats belong under Waiting for you');
+    await s.p.getByRole('group', { name: 'Recent' }).getByRole('option', { name: /Demo class/ }).waitFor();
+    await axe(s.p, 'People: home', A11Y_FOUND);
+    await s.p.evaluate(() => { document.documentElement.dataset.theme = 'dark'; });
+    await axe(s.p, 'People: home, dark', A11Y_FOUND);
+    // The filters, words inside messages, and the keys.
+    await s.p.getByRole('button', { name: 'Groups', exact: true }).click();
+    if (await s.p.getByRole('option', { name: /Mia Chan/ }).count()) throw Error('Groups shows a learner');
+    await s.p.getByRole('button', { name: 'Learners', exact: true }).click();
+    await s.p.getByRole('option', { name: /Mia Chan/ }).waitFor();
+    await s.p.locator('body').press('/');
+    await s.p.keyboard.type('two turns');
+    await s.p.getByRole('group', { name: 'Messages' }).getByRole('option', { name: /turns/ }).waitFor();
+    await s.p.keyboard.press('ArrowDown'); await s.p.keyboard.press('Enter');
+    await s.p.waitForURL((u) => u.searchParams.get('c') === d.lenaChat && !!u.searchParams.get('m'));
+    await see(s.p, '.bub-doc:has-text("nobody waits more than two turns")', 'the message that was found');
+    // One People in the apps list, and neither of the two it took over.
+    await s.p.locator('.apps-grid-anchor button').first().click();
+    const apps = await s.p.getByRole('group', { name: 'Apps', exact: true }).innerText();
+    if (!/People/.test(apps) || /Messages|Colleagues/.test(apps)) throw Error('The apps should have one People: ' + apps.replace(/\s+/g, ' '));
+    return s;
+  },
+  'People: a colleague’s chat': async (b) => {
+    const s = await session(b); const d = await seedPeople(s.p, BASE);
+    await s.p.setViewportSize({ width: 1440, height: 900 });
+    await s.p.goto(`${BASE}/people`);
+    await s.p.getByRole('option', { name: /Lena Park/ }).click();
+    await s.p.waitForURL((u) => u.pathname === '/people' && u.searchParams.get('c') === d.lenaChat);
+    const pane = s.p.getByRole('complementary', { name: 'About Lena' });
+    await pane.getByText('Speaking rubric, B2').waitFor();
+    await pane.getByText('B2 Evening').waitFor();
+    await pane.getByText('Head of English').waitFor();
+    await see(s.p, '.chat-head:has-text("Online")', 'whether she is around');
+    if (!await s.p.getByRole('group', { name: 'Waiting for you' }).getByRole('option', { name: /Lena Park/ }).count()) throw Error('The open chat jumped down the list');
+    await axe(s.p, 'People: a colleague’s chat', A11Y_FOUND);
+    const box = s.p.locator('.chat-box .ProseMirror');
+    await box.click(); await s.p.keyboard.type('I’ll read it tonight.'); await s.p.keyboard.press('Enter');
+    await see(s.p, '.bub.mine .bub-doc:has-text("I’ll read it tonight.")', 'the message');
+    await s.p.getByRole('button', { name: 'Add', exact: true }).click();
+    for (const name of ['Share material…', 'Record together…']) await s.p.getByRole('menuitem', { name }).waitFor();
+    await s.p.getByRole('menuitemradio', { name: 'Formatting and questions' }).click();
+    await see(s.p, '.chat-editor:not(.plain) .toolbar', 'the formatting tools');
+    // Narrower: the person opens from a button, and Escape closes it and gives focus back.
+    await s.p.setViewportSize({ width: 1024, height: 768 });
+    if (await pane.isVisible()) throw Error('Two panes should not leave room for the person');
+    await s.p.getByRole('button', { name: 'About Lena' }).click();
+    await pane.waitFor();
+    await axe(s.p, 'People: the person over the chat', A11Y_FOUND);
+    await s.p.keyboard.press('Escape'); await pane.waitFor({ state: 'hidden' });
+    if (!await s.p.getByRole('button', { name: 'About Lena' }).evaluate((el) => el === document.activeElement)) throw Error('Focus did not go back to About Lena');
+    return s;
+  },
+  'People: a learner’s chat': async (b) => {
+    const s = await session(b); const d = await seedPeople(s.p, BASE);
+    await s.p.setViewportSize({ width: 1440, height: 900 });
+    await s.p.goto(`${BASE}/people?c=${d.miaChat}`);
+    await see(s.p, '.chat-head:has-text("Learner in Demo class")', 'the learner’s class');
+    const pane = s.p.getByRole('complementary', { name: 'About Mia' });
+    await pane.getByRole('heading', { name: 'Mia’s work' }).waitFor();
+    await pane.locator('.pp-thing', { hasText: '7 of 8' }).waitFor();
+    await pane.locator('.pp-thing', { hasText: 'Due tomorrow' }).or(pane.locator('.pp-thing', { hasText: 'Due on' })).waitFor();
+    await axe(s.p, 'People: a learner’s chat', A11Y_FOUND);
+    await pane.getByRole('link', { name: 'Open Mia in Demo class' }).click();
+    await s.p.waitForURL((u) => u.pathname === `/class/${d.classId}` && u.searchParams.get('learner') === d.mia);
+    return s;
+  },
+  'People: the old addresses': async (b) => {
+    const s = await session(b); const d = await seedPeople(s.p, BASE);
+    const at = async (from, want) => {
+      await s.p.goto(BASE + from);
+      await s.p.waitForURL((u) => u.pathname === '/people' && Object.entries(want).every(([k, v]) => u.searchParams.get(k) === v)).catch(() => { throw Error(`${from} led to ${s.p.url()}`); });
+    };
+    await at(`/messages?c=${d.lenaChat}&m=${d.lenaChat}-2`, { c: d.lenaChat, m: d.lenaChat + '-2' });
+    await see(s.p, '[aria-label="Message history"]', 'the chat from an old link');
+    await at('/messages', {}); await see(s.p, '.pp-home', 'People’s home');
+    await at('/colleagues', { show: 'colleagues' });
+    await at('/colleagues?p=t-lena', { show: 'colleagues', p: 't-lena' }); await see(s.p, '.chat-head:has-text("Lena Park")', 'the person from an old link');
+    await at('/colleagues?invite', { invite: '' }); await see(s.p, 'h2:has-text("Invite a colleague")', 'the invitation from an old link');
+    // The list in the top bar opens the whole chat in People.
+    await s.p.goto(BASE + '/');
+    await s.p.locator('.suite-topbar').getByRole('button', { name: /^Messages/ }).click();
+    await s.p.getByRole('link', { name: 'Open in People' }).first().click();
+    await s.p.waitForURL((u) => u.pathname === '/people');
+    return s;
+  },
+  'People: what a learner sees': async (b) => {
+    const s = await session(b); const d = await seedPeople(s.p, BASE);
+    await s.p.goto(`${BASE}/dev.html?as=Mia`);
+    await s.p.waitForFunction(() => !!window.__mockDone && !['teacher1', null, ''].includes(sessionStorage.getItem('mockuid')), null, { timeout: 30000 });
+    await s.p.goto(`${BASE}/messages`);
+    await s.p.getByRole('heading', { level: 1, name: 'Messages' }).waitFor();
+    await s.p.getByRole('option', { name: /Arda/ }).click();
+    await s.p.waitForURL((u) => u.pathname === '/people' && u.searchParams.get('c') === d.miaChat);
+    await see(s.p, '.bub-doc:has-text("Your survey questions are clear")', 'the teacher’s message');
+    if (await s.p.locator('.pp-chips, .pp-pan, .chat-about, .pp-home').count()) throw Error('A learner sees the teacher’s parts');
+    if (/colleague/i.test(await s.p.locator('.pp-shell').innerText())) throw Error('A learner reads about colleagues');
+    await axe(s.p, 'Messages for a learner', A11Y_FOUND);
+    await s.p.getByRole('button', { name: 'New', exact: true }).click();
+    if (await s.p.getByRole('menuitem', { name: /Invite/ }).count()) throw Error('A learner can invite a colleague');
+    return s;
+  },
+  'People: on a phone': async (b) => {
+    const s = await session(b); const d = await seedPeople(s.p, BASE);
+    await s.p.setViewportSize({ width: 390, height: 844 });
+    await s.p.goto(`${BASE}/people`);
+    const one = async (what) => {
+      const shown = await s.p.evaluate(() => ['.pp-side', '.pp-main', '.pp-pan'].filter((q) => { const el = document.querySelector(q); return el && el.getClientRects().length > 0; }));
+      if (shown.length !== 1 && !(shown.length === 2 && shown[1] === '.pp-pan')) throw Error(`${what}: one pane at a time, not ${shown.join(', ')}`);
+      if (await s.p.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1)) throw Error(`${what} scrolls sideways`);
+    };
+    await s.p.getByRole('option', { name: /Mia Chan/ }).waitFor(); await one('The list');
+    await axe(s.p, 'People: the list on a phone', A11Y_FOUND);
+    await s.p.getByRole('option', { name: /Mia Chan/ }).click();
+    await see(s.p, '[aria-label="Message history"]', 'the chat'); await one('The chat');
+    await s.p.getByRole('button', { name: 'About Mia' }).click();
+    const pane = s.p.getByRole('complementary', { name: 'About Mia' });
+    await pane.getByRole('link', { name: 'Open Mia in Demo class' }).waitFor(); await one('The person');
+    await axe(s.p, 'People: a person on a phone', A11Y_FOUND);
+    await pane.getByRole('button', { name: /^Close/ }).click(); await pane.waitFor({ state: 'hidden' });
+    await s.p.getByRole('button', { name: 'All chats' }).click();
+    await s.p.getByRole('option', { name: /Lena Park/ }).waitFor(); await one('The list again');
+    await s.p.getByRole('button', { name: /Who’s around/ }).click();
+    await see(s.p, '.pp-home h2', 'the home on a phone'); await one('The home');
+    await s.p.getByRole('button', { name: 'People', exact: true }).click();
+    await s.p.getByRole('option', { name: /Lena Park/ }).waitFor();
     return s;
   },
   'Shared menu stays usable in a short phone viewport': async (b) => {
@@ -7631,8 +8028,8 @@ const J = {
     if (await p.locator('button[id^="routing-model-"]').count() !== 1) throw Error('Search did not narrow the actions');
     await chooseSelect(p, outline, 'gpt-6.1-terra');
     await see(p, '.routing-savebar:has-text("1 unsaved change")', 'the pending choice');
-    p.once('dialog', dialog => dialog.dismiss());
     await p.locator('.hq-nav-i:has-text("Overview")').click();
+    await p.getByRole('dialog').filter({ hasText: 'Leave AI routing?' }).getByRole('button', { name: 'Keep editing', exact: true }).click();
     await see(p, '#routing-model-outline', 'unsaved choices protected when leaving');
     await p.getByRole('button', { name: 'Discard', exact: true }).click();
     if (!await showsModel(outline, 'gpt-6.1-sol')) throw Error('Discard did not restore the saved route');
@@ -8479,7 +8876,7 @@ const J = {
     await see(s.p, '.hm', 'an old Guide bookmark opens Home');
     if (new URL(s.p.url()).pathname !== '/') throw Error('An old Guide bookmark stayed at ' + s.p.url());
     await s.p.locator('.suite-topbar .avatar').click();
-    await see(s.p, '.menu-apps-list a[role=menuitem]:has-text("Colleagues")', 'the apps in the menu');
+    await see(s.p, '.menu-apps-list a[role=menuitem]:has-text("People")', 'the apps in the menu');
     if (await s.p.locator('.menu-apps-list a', { hasText: 'Guide' }).count()) throw Error('The Guide is still in the apps');
     await s.p.keyboard.press('Escape');
     await see(s.p, '.gs', 'Get started list appears on Home');
@@ -8513,9 +8910,9 @@ const J = {
     await s.p.goto(BASE + '/settings');
     await see(s.p, '.set-card', 'Settings');
     if (await s.p.getByText(/Companion/).count()) throw Error('Settings still mentions Teacher’s Companion');
-    // A saved link to the chat in Messages opens Messages, with no empty window left behind.
+    // A saved link to the chat opens People at its home, with no empty window left behind.
     await s.p.goto(BASE + '/messages?c=teaching-coach');
-    await see(s.p, '.msg-empty', 'Messages with no chat open');
+    await see(s.p, '.pp-home', 'People with no chat open');
     await s.p.locator('.suite-topbar .sp-pill').click();
     await s.p.getByRole('dialog').getByRole('combobox').or(s.p.getByRole('dialog').getByRole('searchbox')).first().fill('Companion');
     await s.p.waitForTimeout(800);
@@ -8925,6 +9322,8 @@ const J = {
     await p.evaluate(() => (localStorage.setItem('ll.sheetView', '1'), window.dispatchEvent(new CustomEvent('elt:lesson-view', { detail: 'paper' }))));
     // The Paper view: the same numbers in the tasks, and the worksheets after the lesson, the board right way round.
     await p.waitForFunction(() => document.querySelector('.sh-worksheets')?.shadowRoot?.querySelectorAll('.ws-sheet').length === 3, null, { timeout: 20000 });
+    // The tasks are drawn one after another: read the page when the last worksheet is named in its task.
+    await p.waitForFunction(() => [...document.querySelectorAll('.sh-hit > div')].some((e) => e.shadowRoot?.textContent.includes('Worksheet 3')), null, { timeout: 20000 }).catch(() => {});
     const view = await p.evaluate(() => {
       const lesson = [...document.querySelectorAll('.sh-hit > div')].map((e) => e.shadowRoot?.textContent ?? '').join(' '), root = document.querySelector('.sh-worksheets').shadowRoot, land = root.querySelector('.page.land').getBoundingClientRect(), sheet = document.querySelector('.sh-sheet').getBoundingClientRect();
       return { lesson, land: land.width > land.height, asWide: Math.abs(land.width - sheet.width) < 3, codes: document.querySelectorAll('.sh-sheet').length };
@@ -9051,7 +9450,8 @@ const J = {
     await p.goto(`${BASE}/class/${classId}`);
     await see(p, 'text=Make your first lesson', 'how to start in an empty class');
     await p.getByRole('button', { name: 'Make a lesson', exact: true }).click();
-    await p.getByRole('textbox', { name: 'Title', exact: true }).fill('My first lesson');
+    await p.getByRole('menuitem', { name: 'Online lesson', exact: true }).click();
+    await p.getByRole('dialog', { name: 'Online lesson', exact: true }).getByLabel('Name', { exact: true }).fill('My first lesson');
     await p.keyboard.press('Enter');
     await p.waitForURL(/\/class\/[^/]+\/lesson\/[^/]+/);
     await p.getByRole('textbox', { name: 'Task title', exact: true }).waitFor();
@@ -9074,6 +9474,7 @@ const J = {
     await start.waitFor({ state: 'detached' });
     return s;
   },
+  ...roomsJourneys({ session, axe, BASE, out: A11Y_FOUND }),
   'An invitation that is gone': async (b) => {
     const s = await session(b);
     await s.p.goto(`${BASE}/invite/nothing-here`);
@@ -9094,7 +9495,7 @@ if(!LIVE_PUBLIC && ONLY !== 'Public homepage') {
   await p.waitForFunction(() => !!window.__mockReady, null, { timeout: 180000 });
   await p.waitForFunction(()=>{if (!window.__mockDone) return false;return true;},null,{timeout:180000});
   await p.waitForFunction(() => !!localStorage.getItem('mockdemo'), null, { timeout: 180000 });
-  for (const u of ['/archive', '/admin', '/messages', '/settings']) await p.goto(BASE + u, { timeout: 120000 }).catch(() => {});
+  for (const u of ['/archive', '/admin', '/people', '/settings']) await p.goto(BASE + u, { timeout: 120000 }).catch(() => {});
   await p.waitForTimeout(1500);
   await c.close();
 }

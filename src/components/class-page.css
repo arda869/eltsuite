@@ -1,6 +1,8 @@
 /* A class's page: one row (its tabs, Invite learners and ⋯), the next lesson, what waits for you, then
-   the lessons by topic. One column, centred. */
-.class-page > :not(.topbar) { width: 100%; max-width: 1080px; margin-inline: auto; box-sizing: border-box; flex-shrink: 0; }
+   the lessons by topic, in the page frame (PageFrame.tsx). */
+.cw-page { display: flex; flex-direction: column; gap: 16px; }
+.cw-page > * { flex-shrink: 0; }
+.class-missing { width: 100%; max-width: 1080px; margin-inline: auto; box-sizing: border-box; }
 .cw-top { display: flex; align-items: center; justify-content: space-between; gap: 16px; border-bottom: 1px solid var(--hair); }
 .cw-top .cw-tabs { gap: 24px; margin: 0 0 -1px; border-bottom: 0; min-width: 0; }
 .cw-top .cw-tabs > button { min-height: 48px; font-size: 15px; }

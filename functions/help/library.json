@@ -115,17 +115,17 @@
     {
       "id": "calls",
       "title": "Join a video class",
-      "keywords": "video call room camera microphone teams zoom meet",
-      "summary": "Rooms brings together your class video rooms. You can also keep using your own Zoom, Teams or Meet link.",
+      "keywords": "video call room rooms camera microphone teams zoom meet",
+      "summary": "The Timetable lists your class video rooms. You can also keep using your own Zoom, Teams or Meet link.",
       "steps": [
-        "Open Rooms and choose the class’s room.",
+        "Open the Timetable and find the class under Video rooms, then choose Open.",
         "Allow microphone and camera access when your browser asks.",
         "If you can’t connect, check your browser permissions and connection. An organisation’s call-minute limit can also pause its rooms."
       ],
-      "href": "/rooms",
-      "action": "Open Rooms",
-      "source": "src/pages/RoomsPage.tsx; src/components/LiveVideo.tsx",
-      "app": "rooms",
+      "href": "/timetable",
+      "action": "Open Timetable",
+      "source": "src/pages/timetable/VideoRooms.tsx; src/components/LiveVideo.tsx",
+      "app": "timetable",
       "requiresPilot": false,
       "requiresAi": false,
       "related": [
@@ -141,19 +141,49 @@
       "verification": "Source reviewed; availability depends on account and device."
     },
     {
+      "id": "record-lesson",
+      "title": "Record an online lesson",
+      "keywords": "record recording lesson video call watch again share absent 30 days delete",
+      "summary": "If recording is turned on for you, you can record an online lesson while you teach it. It’s off until ELT Suite and your organisation’s admins turn it on.",
+      "steps": [
+        "Start teaching the online lesson and open its video room. In the call, choose Record the lesson.",
+        "Everyone in the call sees “This lesson is being recorded” the whole time. Only the main room is recorded, never group rooms.",
+        "Choose Stop when you’ve finished. It also stops when the lesson ends or you leave the call.",
+        "Find it on the class, in Reports, or in the lesson’s menu. Watch it, share it with the class or delete it there. It’s deleted after 30 days."
+      ],
+      "href": "/classes",
+      "action": "Open Classes",
+      "source": "src/components/LessonRecording.tsx; src/components/Recordings.tsx; functions/learning/recording-core.js",
+      "app": "classes",
+      "requiresPilot": false,
+      "requiresAi": false,
+      "related": [
+        "calls"
+      ],
+      "benefit": "Let learners who missed the lesson watch it later.",
+      "category": "Calls and timetable",
+      "questions": [
+        "How do I record a lesson?",
+        "Where are my lesson recordings?",
+        "Who can watch a recording?"
+      ],
+      "reviewedAt": "2026-12-22",
+      "verification": "Source reviewed; availability depends on account and device."
+    },
+    {
       "id": "recordings",
       "title": "Make a listening recording",
       "keywords": "record recording audio sound microphone studio dialogue mp3 text to speech tts artificial intelligence ai voices script listening",
-      "summary": "Make listening audio by recording your voice, recording with colleagues, or turning a script into AI speech. Whole video-lesson recording is a separate feature and is not confirmed here.",
+      "summary": "Make listening audio by recording your voice, recording with colleagues, or turning a script into AI speech. To record a lesson you teach online, see “Record an online lesson”.",
       "steps": [
-        "Open Recordings and make or open an audio recording.",
-        "Record your own voice in Studio, or use Make speech to turn a script into AI voices.",
+        "Open Media Editor, choose New, then A recording. Or open one you made before.",
+        "Record your own voice, or use Make speech to turn a script into AI voices.",
         "Edit the audio, use it in a lesson or download it as an MP3. The AI option below explains how to make speech and dialogues."
       ],
-      "href": "/recordings",
-      "action": "Open Recordings",
+      "href": "/media",
+      "action": "Open Media Editor",
       "source": "src/pages/StudioSession.tsx; src/media/SoundEditor.tsx; src/media/SpeechComposer.tsx",
-      "app": "recordings",
+      "app": "media",
       "requiresPilot": false,
       "requiresAi": false,
       "related": [
@@ -334,14 +364,14 @@
       "keywords": "ai audio recording text to speech tts voices create speech generate dialogue listening accent",
       "summary": "Make speech turns your script into editable AI voices. You can also ask AI to draft a dialogue, then review the words before making the audio.",
       "steps": [
-        "Open Recordings, make or open a recording, then choose Make speech in the recording editor.",
+        "Open Media Editor, make or open a recording, then choose Make speech in the recording editor.",
         "Choose your speakers and voices. Write or import the script. For a new script, choose Draft with AI, describe the situation, level and language focus, then choose Make dialogue.",
         "Review the script. Choose Make missing takes, listen to the dialogue, then choose Add to timeline. You can edit or regenerate individual lines."
       ],
-      "href": "/recordings",
-      "action": "Open Recordings",
+      "href": "/media",
+      "action": "Open Media Editor",
       "source": "src/media/SoundEditor.tsx; src/media/SpeechComposer.tsx; functions/speech/access.js",
-      "app": "recordings",
+      "app": "media",
       "requiresPilot": false,
       "requiresAi": true,
       "related": [
@@ -475,20 +505,20 @@
       "title": "Upload and edit a video",
       "questions": [
         "How do I edit a video?",
-        "Where is the video editor?",
+        "Where is Media Editor?",
         "Can I upload my own video?"
       ],
-      "keywords": "upload and edit a video how do i edit a video? where is the video editor? can i upload my own video?",
-      "summary": "The video editor has video, audio and caption tracks. AI generation is optional.",
+      "keywords": "upload and edit a video how do i edit a video? where is the video editor? media editor can i upload my own video?",
+      "summary": "Media Editor has video, audio and caption tracks for a video.",
       "steps": [
-        "Open Video editor from the apps menu on a supported computer. Choose Upload media and a video, audio or image file.",
+        "On a computer, open Media Editor from the apps menu, choose New, then A video. Choose Upload media and a video, audio or image file.",
         "Add the required media to the timeline, select a clip and use its settings and timeline controls.",
-        "Save project to keep editable work. Export video downloads a finished file; Save finished video saves a rendered copy in your libraries."
+        "Save project to keep editable work. Export video downloads a finished file. Add to library puts the finished video in My Files, ready for a lesson."
       ],
       "source": "src/video/VideoEditor.tsx; src/video/library.ts; src/main.tsx",
-      "href": "/studio/video",
-      "action": "Open Video editor",
-      "app": "video",
+      "href": "/media/video/new",
+      "action": "Open Media Editor",
+      "app": "media",
       "requiresPilot": false,
       "requiresAi": false,
       "related": [
@@ -501,27 +531,26 @@
     {
       "id": "ai-video",
       "category": "Video creation and editing",
-      "title": "Make a classroom video from a brief",
+      "title": "Make a classroom video",
       "questions": [
-        "How do I create a video with AI?",
-        "Can AI suggest scenes and a script?",
-        "Can I edit the video script before generating?"
+        "How do I create a video?",
+        "Can AI make a video for me?",
+        "What can I put in a video?"
       ],
-      "keywords": "create a classroom video from a brief how do i create a video with ai? can ai suggest scenes and a script? can i edit the video script before generating?",
-      "summary": "Brief → video drafts scenes and a complete script for review before creating media.",
+      "keywords": "make a classroom video create video ai brief scenes script pictures voice-over captions",
+      "summary": "Media Editor makes a video from your own pictures, clips, voice and captions. It doesn’t make videos with AI at the moment.",
       "steps": [
-        "Open Video editor, then Make with AI → Brief → video. Describe your video and choose learners, level, length and style. Saved character references are optional.",
-        "Choose Suggest scenes and script. Review every scene’s visual action and full spoken script. Edit the words, questions, suggested answers and scene order before generating.",
-        "Choose Generate video from this script. Completed scenes, narration and silent question cards are assembled on the timeline. Review playback and save your project. Narration does not guarantee matching mouth movements."
+        "Open Media Editor, choose New, then A video. Choose Upload media to add pictures, video or sound, then put them on the tracks.",
+        "Choose Record voice-over to add your voice, and Add caption for words on the screen. For AI voices, make a recording with Make speech, download it and upload it here.",
+        "Choose Save to keep working on it later. When it’s ready, open Export and choose Add to library to use it in a lesson."
       ],
-      "source": "src/video/VideoBrief.tsx; src/video/AIVideo.tsx",
-      "href": "/studio/video",
-      "action": "Open Video editor",
-      "app": "video",
+      "source": "src/video/VideoEditor.tsx; src/media/NewMedia.tsx",
+      "href": "/media/video/new",
+      "action": "Open Media Editor",
+      "app": "media",
       "requiresPilot": false,
-      "requiresAi": true,
+      "requiresAi": false,
       "related": [
-        "video-styles",
         "video-export"
       ],
       "benefit": "",
@@ -531,86 +560,25 @@
     {
       "id": "animate-image",
       "category": "Video creation and editing",
-      "title": "Turn a still image into a moving video",
+      "title": "Why a picture stays still in a video",
       "questions": [
-        "How do I animate an image?",
         "Why does my video not move?",
-        "My video is just a still picture."
+        "My video is just a still picture.",
+        "How do I animate an image?"
       ],
-      "keywords": "turn a still image into a moving video how do i animate an image? why does my video not move? my video is just a still picture.",
-      "summary": "A picture added to the timeline stays still. Generate a moving video to animate it.",
+      "keywords": "animate an image moving picture still video does not move",
+      "summary": "A picture on a video’s timeline stays still. Media Editor doesn’t turn pictures into moving clips.",
       "steps": [
-        "In the video Media library, pictures are labelled Still image · no motion. Choose Animate image on the picture you want to use.",
-        "Describe visible movement under What happens. For a collage or storyboard, choose Make still preview to create one full-frame scene first.",
-        "Choose Generate moving video, wait for completion, then Add scene to timeline. Play it, save the project and export a finished video when ready."
+        "Pictures are labelled Still image · no motion in the Media list. Use a video clip when you want movement.",
+        "To keep a still picture interesting, use several pictures one after another, with captions or your voice over them."
       ],
-      "source": "src/video/AIVideo.tsx; src/video/VideoEditor.tsx",
-      "href": "/studio/video",
-      "action": "Open Video editor",
-      "app": "video",
+      "source": "src/video/VideoEditor.tsx",
+      "href": "/media/video/new",
+      "action": "Open Media Editor",
+      "app": "media",
       "requiresPilot": false,
-      "requiresAi": true,
-      "related": [
-        "video-recovery"
-      ],
-      "benefit": "",
-      "reviewedAt": "2026-11-01",
-      "verification": "Source reviewed; availability depends on account and device."
-    },
-    {
-      "id": "video-characters",
-      "category": "Video creation and editing",
-      "title": "Make and reuse video characters",
-      "questions": [
-        "How do I keep the same character across videos?",
-        "Can I upload a character reference?",
-        "How do I create a character?"
-      ],
-      "keywords": "create and reuse video characters how do i keep the same character across videos? can i upload a character reference? how do i create a character?",
-      "summary": "The Characters library holds reusable character references for AI video creation.",
-      "steps": [
-        "Open Characters in the video editor. Upload a reference or create an original character with AI using its appearance description and style.",
-        "Save the character, then select it in a scene’s Saved characters or a brief’s Reuse saved characters section.",
-        "For several character references, prepare a single scene image first, then animate it. References guide appearance but do not guarantee identical details in every generation."
-      ],
-      "source": "src/video/CharacterLibrary.tsx; src/video/AIVideo.tsx; src/video/VideoBrief.tsx",
-      "href": "/studio/video",
-      "action": "Open Video editor",
-      "app": "video",
-      "requiresPilot": false,
-      "requiresAi": true,
-      "related": [
-        "video-sharing"
-      ],
-      "benefit": "",
-      "reviewedAt": "2026-11-01",
-      "verification": "Source reviewed; availability depends on account and device."
-    },
-    {
-      "id": "video-styles",
-      "category": "Video creation and editing",
-      "title": "Choose a visual style for an AI video",
-      "questions": [
-        "What visual styles can I choose?",
-        "Can I make a 3D cartoon video?",
-        "Can I make realistic classroom videos?"
-      ],
-      "keywords": "choose a visual style for an ai video what visual styles can i choose? can i make a 3d cartoon video? can i make realistic classroom videos?",
-      "summary": "Presets include 3D cartoon, 2D cartoon, illustrated storybook, clay animation, paper cut-out and realistic video.",
-      "steps": [
-        "Choose Visual style in the brief or scene controls.",
-        "Describe original characters, the setting and what visibly happens. Use a general visual description rather than relying on a named studio’s characters.",
-        "Review the scene image and video before teaching. Changing a scene’s settings requires a new generation to show those changes."
-      ],
-      "source": "src/video/AIVideo.tsx; src/video/VideoBrief.tsx; functions/video/styles.js",
-      "href": "/studio/video",
-      "action": "Open Video editor",
-      "app": "video",
-      "requiresPilot": false,
-      "requiresAi": true,
-      "related": [
-        "video-characters"
-      ],
+      "requiresAi": false,
+      "related": [],
       "benefit": "",
       "reviewedAt": "2026-11-01",
       "verification": "Source reviewed; availability depends on account and device."
@@ -632,9 +600,9 @@
         "More tools includes additional editing actions such as Ripple delete, Duplicate and Detach audio. Check the timeline and play the join after editing."
       ],
       "source": "src/video/VideoEditor.tsx; src/video/operations.ts; src/video/VideoButton.tsx",
-      "href": "/studio/video",
-      "action": "Open Video editor",
-      "app": "video",
+      "href": "/media/video/new",
+      "action": "Open Media Editor",
+      "app": "media",
       "requiresPilot": false,
       "requiresAi": false,
       "related": [
@@ -661,9 +629,9 @@
         "Set volumes and clip timing, then play through the complete sequence. AI voice-over is separate from guaranteed lip sync."
       ],
       "source": "src/video/VideoEditor.tsx; src/video/VideoBrief.tsx",
-      "href": "/studio/video",
-      "action": "Open Video editor",
-      "app": "video",
+      "href": "/media/video/new",
+      "action": "Open Media Editor",
+      "app": "media",
       "requiresPilot": false,
       "requiresAi": false,
       "related": [
@@ -676,13 +644,13 @@
     {
       "id": "video-panels",
       "category": "Video creation and editing",
-      "title": "Resize video editor panels",
+      "title": "Resize the panels in a video",
       "questions": [
         "How do I make the video preview bigger?",
         "Can I resize the timeline?",
         "How do I resize the media panel?"
       ],
-      "keywords": "resize video editor panels how do i make the video preview bigger? can i resize the timeline? how do i resize the media panel?",
+      "keywords": "resize panels video editor how do i make the video preview bigger? can i resize the timeline? how do i resize the media panel?",
       "summary": "Drag the dividers between the library, preview, timeline and clip settings.",
       "steps": [
         "Drag the relevant panel divider to make the adjoining areas bigger or smaller.",
@@ -690,9 +658,9 @@
         "The editor keeps minimum space for the preview; very large panel sizes are clamped to the available screen."
       ],
       "source": "src/video/StudioPanels.tsx; src/video/VideoEditor.tsx",
-      "href": "/studio/video",
-      "action": "Open Video editor",
-      "app": "video",
+      "href": "/media/video/new",
+      "action": "Open Media Editor",
+      "app": "media",
       "requiresPilot": false,
       "requiresAi": false,
       "related": [],
@@ -703,13 +671,13 @@
     {
       "id": "video-shortcuts",
       "category": "Video creation and editing",
-      "title": "Use video editor keyboard shortcuts",
+      "title": "Use keyboard shortcuts in a video",
       "questions": [
         "What are the video editing shortcuts?",
         "How do I split a clip with the keyboard?",
         "How do I undo a video edit?"
       ],
-      "keywords": "use video editor keyboard shortcuts what are the video editing shortcuts? how do i split a clip with the keyboard? how do i undo a video edit?",
+      "keywords": "use keyboard shortcuts video editor what are the video editing shortcuts? how do i split a clip with the keyboard? how do i undo a video edit?",
       "summary": "Open Shortcuts or press ? to see the current shortcut list.",
       "steps": [
         "Use Space to play or pause, and Home to return to the start.",
@@ -717,9 +685,9 @@
         "Cmd/Ctrl S saves the project and Cmd/Ctrl E exports. Text fields keep their normal typing behaviour; select a clip for clip-specific actions."
       ],
       "source": "src/video/VideoButton.tsx; src/video/VideoEditor.tsx",
-      "href": "/studio/video",
-      "action": "Open Video editor",
-      "app": "video",
+      "href": "/media/video/new",
+      "action": "Open Media Editor",
+      "app": "media",
       "requiresPilot": false,
       "requiresAi": false,
       "related": [
@@ -736,19 +704,19 @@
       "questions": [
         "What is the difference between Save and Export?",
         "How do I download my finished video?",
-        "Where does Save finished video put it?"
+        "Where does Add to library put it?"
       ],
-      "keywords": "save an editable project and a finished video what is the difference between save and export? how do i download my finished video? where does save finished video put it?",
+      "keywords": "save an editable project and a finished video what is the difference between save and export? how do i download my finished video? where does add to library put it?",
       "summary": "A saved project keeps your timeline editable. A finished video is a rendered playback file.",
       "steps": [
         "Choose Save project and check for Saved. Reopen it using Open a saved project in Media.",
         "Choose Export video to download the rendered file. Keep the tab visible during export.",
-        "Choose Save finished video to place a rendered copy in My Files and the video library. The filename extension depends on the browser’s supported video format; do not assume every export is MP4. Play the finished file before sharing."
+        "Choose Add to library to put the finished video in My Files. The filename extension depends on the browser’s supported video format; do not assume every export is MP4. Play the finished file before sharing."
       ],
       "source": "src/video/VideoEditor.tsx; src/video/engine.ts",
-      "href": "/studio/video",
-      "action": "Open Video editor",
-      "app": "video",
+      "href": "/media/video/new",
+      "action": "Open Media Editor",
+      "app": "media",
       "requiresPilot": false,
       "requiresAi": false,
       "related": [
@@ -759,54 +727,25 @@
       "verification": "Source reviewed; availability depends on account and device."
     },
     {
-      "id": "video-recovery",
-      "category": "Troubleshooting",
-      "title": "Continue or troubleshoot AI video creation",
-      "questions": [
-        "Why is video generation unavailable?",
-        "How do I recover a generated scene?",
-        "Will continuing generate the same scenes again?"
-      ],
-      "keywords": "continue or troubleshoot ai video creation why is video generation unavailable? how do i recover a generated scene? will continuing generate the same scenes again?",
-      "summary": "Video generation needs the server connection and an available AI allowance. Completed media is kept for reuse.",
-      "steps": [
-        "Read the message beside generation. Add a visual action before generating; a brief must have an approved script. Several references may require a scene image first.",
-        "In Brief → video, Continue generation reuses saved scenes. A submitted scene can finish in the library even if you pause the editor.",
-        "If a scene fails, keep the error message and completed media. Contact support for connection failures; never post API keys or repeatedly replace credentials. Replay saved media without starting a new generation."
-      ],
-      "source": "src/video/AIVideo.tsx; src/video/VideoBrief.tsx; functions/video/index.js",
-      "href": "/studio/video",
-      "action": "Open Video editor",
-      "app": "video",
-      "requiresPilot": false,
-      "requiresAi": false,
-      "related": [
-        "animate-image"
-      ],
-      "benefit": "",
-      "reviewedAt": "2026-11-01",
-      "verification": "Source reviewed; availability depends on account and device."
-    },
-    {
       "id": "video-sharing",
       "category": "Video creation and editing",
-      "title": "Share video assets and character references",
+      "title": "Share the media in your videos",
       "questions": [
-        "Can colleagues reuse my characters?",
-        "How do I share an AI video with my organisation?",
+        "Can colleagues use my clips?",
+        "How do I share a clip with my organisation?",
         "Can I keep my videos private?"
       ],
-      "keywords": "share video assets and character references can colleagues reuse my characters? how do i share an ai video with my organisation? can i keep my videos private?",
+      "keywords": "share video assets clips media colleagues organisation private",
       "summary": "Video assets have sharing controls; a saved project and a shared asset are different things.",
       "steps": [
-        "Find the asset in the video Media or Characters library and choose Share.",
+        "Open a video in Media Editor. Find the clip, sound or picture in its Media list and choose Share.",
         "Choose the organisation or colleagues who should have access. Review the selection before saving sharing changes.",
         "Only share material you have permission to use. Sharing a reference does not transfer ownership of another creator’s work."
       ],
       "source": "src/video/VideoEditor.tsx; src/video/CharacterLibrary.tsx; src/video/library.ts",
-      "href": "/studio/video",
-      "action": "Open Video editor",
-      "app": "video",
+      "href": "/media/video/new",
+      "action": "Open Media Editor",
+      "app": "media",
       "requiresPilot": false,
       "requiresAi": false,
       "related": [
@@ -2082,16 +2021,16 @@
         "How do I edit multiple speakers?"
       ],
       "keywords": "edit a recording on the timeline how do i cut an audio recording? can i change volume or add sound effects? how do i edit multiple speakers?",
-      "summary": "The sound editor arranges clips on tracks with timing, volume and effects controls.",
+      "summary": "Media Editor arranges clips on tracks with timing, volume and effects controls.",
       "steps": [
         "Open a recording in its editor and select a clip on the timeline.",
         "Use the editing tools and clip settings to split, trim, move or adjust the clip. Keep speaker tracks separate when that helps editing.",
         "Play the full result, save your recording and use its download or lesson insertion controls. Check joins and overall volume before teaching."
       ],
       "source": "src/media/SoundEditor.tsx",
-      "href": "/recordings",
-      "action": "Open Recordings",
-      "app": "recordings",
+      "href": "/media",
+      "action": "Open Media Editor",
+      "app": "media",
       "requiresPilot": false,
       "requiresAi": false,
       "related": [
@@ -2115,12 +2054,12 @@
       "steps": [
         "Open the recording editor and choose the recording controls. Select the microphone and allow browser permission.",
         "Record a short test and check its playback level before recording the complete take.",
-        "Enable Generate script after recording when you want automatic transcription, then review the generated words and timings. Recording audio is not the same as recording the whole video lesson."
+        "Turn on Make a script after recording when you want automatic transcription, then review the generated words and timings. Recording audio is not the same as recording the whole video lesson."
       ],
       "source": "src/media/SoundEditor.tsx; src/pages/StudioSession.tsx",
-      "href": "/recordings",
-      "action": "Open Recordings",
-      "app": "recordings",
+      "href": "/media",
+      "action": "Open Media Editor",
+      "app": "media",
       "requiresPilot": false,
       "requiresAi": false,
       "related": [
@@ -2142,14 +2081,14 @@
       "keywords": "draft and voice a dialogue with ai can ai write a listening dialogue? can i choose different voices or accents? can i regenerate one spoken line?",
       "summary": "Make speech separates script drafting, speaker choices and individual audio takes.",
       "steps": [
-        "Open Make speech in the sound editor, add speakers and choose voices and the available accent/direction settings.",
+        "Open Make speech in a recording, add speakers and choose voices and the available accent/direction settings.",
         "Use Draft with AI to describe the situation and language focus, or enter your own script. Review every line before creating takes.",
         "Choose Make missing takes, listen to individual lines and regenerate only those that need changes. Add the approved result to the timeline."
       ],
       "source": "src/media/SpeechComposer.tsx; src/media/SoundEditor.tsx",
-      "href": "/recordings",
-      "action": "Open Recordings",
-      "app": "recordings",
+      "href": "/media",
+      "action": "Open Media Editor",
+      "app": "media",
       "requiresPilot": false,
       "requiresAi": true,
       "related": [
@@ -2176,9 +2115,9 @@
         "Play the audio against the script before sharing. Editing transcript text does not change the spoken words already recorded."
       ],
       "source": "src/media/RecordingTranscript.tsx; src/media/ScriptEditor.tsx; src/media/SoundEditor.tsx",
-      "href": "/recordings",
-      "action": "Open Recordings",
-      "app": "recordings",
+      "href": "/media",
+      "action": "Open Media Editor",
+      "app": "media",
       "requiresPilot": false,
       "requiresAi": false,
       "related": [
@@ -2205,9 +2144,9 @@
         "Choose Use these lyrics if you want the draft, edit the Lyrics field and confirm you have reviewed the exact words. Make the song, listen to the preview, then choose Add song to timeline and save."
       ],
       "source": "src/media/SongComposer.tsx; src/media/SoundEditor.tsx",
-      "href": "/recordings",
-      "action": "Open Recordings",
-      "app": "recordings",
+      "href": "/media",
+      "action": "Open Media Editor",
+      "app": "media",
       "requiresPilot": false,
       "requiresAi": true,
       "related": [
@@ -2235,9 +2174,9 @@
         "Select I’ve reviewed the lyrics. Use these exact words. Changing the brief or lyrics clears approval and may require a new generated version. Listen for pronunciation and suitability before adding it."
       ],
       "source": "src/media/SongComposer.tsx",
-      "href": "/recordings",
-      "action": "Open Recordings",
-      "app": "recordings",
+      "href": "/media",
+      "action": "Open Media Editor",
+      "app": "media",
       "requiresPilot": false,
       "requiresAi": true,
       "related": [
@@ -2260,13 +2199,13 @@
       "summary": "Lyrics, settings and a pending creation can be kept while the song is prepared. Recovery checks the saved request.",
       "steps": [
         "Check required audience/style, a topic or focus for lyric drafting, the actual Lyrics field and the review checkbox for music creation. A title and lesson link can stay blank.",
-        "Keep the window open while AI works. If an interrupted request is pending, use Recover creation rather than starting a duplicate.",
+        "Keep the window open while AI works. If an interrupted request is pending, use Get my song back rather than starting a duplicate.",
         "When the preview appears, listen before Add to timeline. If you changed the brief, use the preview’s settings or create a new version intentionally; an old preview does not include new edits."
       ],
       "source": "src/media/SongComposer.tsx",
-      "href": "/recordings",
-      "action": "Open Recordings",
-      "app": "recordings",
+      "href": "/media",
+      "action": "Open Media Editor",
+      "app": "media",
       "requiresPilot": false,
       "requiresAi": false,
       "related": [
@@ -2293,9 +2232,9 @@
         "Check playback and the script with As a learner. Reusing saved media does not create a new AI take, but generating or regenerating speech does."
       ],
       "source": "src/media/SoundEditor.tsx; src/editor/MediaNode.tsx; src/pages/MediaArchive.tsx",
-      "href": "/recordings",
-      "action": "Open Recordings",
-      "app": "recordings",
+      "href": "/media",
+      "action": "Open Media Editor",
+      "app": "media",
       "requiresPilot": false,
       "requiresAi": false,
       "related": [
@@ -2458,18 +2397,19 @@
       "questions": [
         "How do I add a colleague?",
         "Can I share with teachers outside my school?",
-        "Where are my colleague profiles?"
+        "Where are my colleague profiles?",
+        "Where did the Colleagues app go?"
       ],
-      "keywords": "connect with colleagues how do i add a colleague? can i share with teachers outside my school? where are my colleague profiles?",
-      "summary": "Colleagues keeps your teacher connections and shared work together.",
+      "keywords": "connect with colleagues how do i add a colleague? can i share with teachers outside my school? where are my colleague profiles? where did the colleagues app go? people",
+      "summary": "Your colleagues are in People, with your chats and what you share.",
       "steps": [
-        "Open Colleagues and use the available connection or invitation controls.",
-        "Confirm the intended person before sharing private teaching resources.",
-        "Use Messages or the relevant file-sharing controls to work together. A colleague connection does not automatically give access to all your classes and files."
+        "Open People from the apps list and choose Colleagues above the list. Teachers in your organisation are already there. The ones around now come first.",
+        "To add someone else, choose + and then Invite a colleague. Make a link and send it to them. They become your colleague when they say yes.",
+        "Choose a colleague to write to them. Beside the chat you’ll see what you’ve shared with each other, the classes you teach together and their profile. On a smaller screen, open it with the About button. Being colleagues doesn’t give anyone your classes or files until you share them."
       ],
-      "source": "src/pages/ColleaguesPage.tsx; src/pages/colleagues/Colleagues.tsx; src/pages/colleagues/Person.tsx",
-      "href": "/colleagues",
-      "action": "Open Colleagues",
+      "source": "src/pages/people/PeoplePage.tsx; src/pages/people/PersonPane.tsx; src/pages/people/Invite.tsx",
+      "href": "/people?show=colleagues",
+      "action": "Open People",
       "app": "colleagues",
       "requiresPilot": false,
       "requiresAi": false,
@@ -2487,18 +2427,19 @@
       "questions": [
         "How do I message a learner?",
         "Can I send a resource to a colleague?",
-        "How do I start a group chat?"
+        "How do I start a group chat?",
+        "Where did the Messages app go?"
       ],
-      "keywords": "send messages and share a resource in chat how do i message a learner? can i send a resource to a colleague? how do i start a group chat?",
-      "summary": "Messages supports conversations with your available learners and colleagues and sharing controls within chat.",
+      "keywords": "send messages and share a resource in chat how do i message a learner? can i send a resource to a colleague? how do i start a group chat? where did the messages app go? people find a message",
+      "summary": "Your chats with learners, colleagues and groups are in People.",
       "steps": [
-        "Open Messages and choose an existing conversation or the new-conversation controls.",
-        "Select the intended recipients, write your message and use the available attachment/resource controls when needed.",
-        "Check whether recipients also have access to the shared resource. Adjust Enter to send, message sounds and unread summaries in Settings."
+        "Open People from the apps list, or choose Messages in the top bar for the short list. New messages are under Waiting for you. Use + to start a chat or a group.",
+        "Choose a person and write to them. The + in the writing box adds formatting and questions. With colleagues it also shares material or starts a recording together. GIF adds a GIF.",
+        "To find something you wrote, type a word from it in the find box above the list. Turn Enter to send, sounds and email summaries on or off with the bell there, or in Settings."
       ],
-      "source": "src/pages/MessagesPage.tsx; src/pages/SettingsPage.tsx; src/pages/DocPage.tsx",
-      "href": "/messages",
-      "action": "Open Messages",
+      "source": "src/pages/people/PeoplePage.tsx; src/pages/MessagesPage.tsx; src/pages/SettingsPage.tsx",
+      "href": "/people",
+      "action": "Open People",
       "app": "messages",
       "requiresPilot": false,
       "requiresAi": false,
@@ -2523,7 +2464,7 @@
       "steps": [
         "Open Settings → This device → App and notifications and follow the device setup instructions.",
         "Allow browser notifications. On supported iPhone/iPad setups, use the installed home-screen app; device/browser permissions can still block notifications.",
-        "In Settings → Messages, adjust sounds, Enter to send and unread-message email summaries. Verify your email settings separately from push notifications."
+        "In Settings → People, adjust sounds, Enter to send and unread-message email summaries. Verify your email settings separately from push notifications."
       ],
       "source": "src/pages/SettingsPage.tsx; src/lib/push.ts",
       "href": "/settings",
@@ -3057,10 +2998,10 @@
         "Check that your browser or operating system has not blocked the device or reserved it for another app.",
         "If room access is limited or unavailable, read the message and ask the organisation admin or support to check it. Timetable links to external Zoom/Teams/Meet rooms are separate from ELT Suite’s built-in rooms."
       ],
-      "source": "src/pages/RoomsPage.tsx; src/components/LiveVideo.tsx; src/components/VideoCall.tsx",
-      "href": "/rooms",
-      "action": "Open Rooms",
-      "app": "rooms",
+      "source": "src/pages/timetable/VideoRooms.tsx; src/components/LiveVideo.tsx; src/components/VideoCall.tsx",
+      "href": "/timetable",
+      "action": "Open Timetable",
+      "app": "timetable",
       "requiresPilot": false,
       "requiresAi": false,
       "related": [

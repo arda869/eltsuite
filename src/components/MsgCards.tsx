@@ -9,6 +9,7 @@ import { PdfThumb } from '../pdf/PdfStack';
 import { FileIcon, type FileKind } from './FileIcon';
 import { UiIcon } from './UiIcon';
 import { extOf, fileKindName, sizeText } from '../lib/fileStore';
+import { onPeople } from './messagesList';
 
 // Messages that are more than words: a call (on now, or how long it was) and a file from Files
 // (a preview of it, to open with one tap).
@@ -71,7 +72,7 @@ export function fileOf(m: Msg): string | null {
 // together) opens it in a new one, so nothing there stops.
 function FileAway({ to, className, children }: { to: string; className: string; children: ReactNode }) {
   const { pathname } = useLocation();
-  return pathname.startsWith('/messages') ? <FileLink to={to} className={className}>{children}</FileLink> : <a className={className} href={to} target="_blank" rel="noopener">{children}</a>;
+  return onPeople(pathname) ? <FileLink to={to} className={className}>{children}</FileLink> : <a className={className} href={to} target="_blank" rel="noopener">{children}</a>;
 }
 export function FileCard({ id, hint }: { id: string; hint?: Msg['file'] }) {
   const d = useSharedDoc(id);

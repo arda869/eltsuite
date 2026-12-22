@@ -95,12 +95,14 @@ export function DocPage() {
   const [start, setStart] = useState<string | null | undefined>(undefined);
   const startN = !lesson && d?.kind === 'doc' ? d.start ?? 0 : 0;
   useEffect(() => {
+    // Until the file is here, whether it has a starting text isn't known: saying “none” would open it empty.
+    if (!lesson && d === undefined) return setStart(undefined);
     if (!startN || !d) return setStart(null);
     let on = true;
     loadStart(d.id, startN).then((h) => on && setStart(h || null), () => on && setStart(null));
     return () => void (on = false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [d?.id, startN]);
+  }, [d?.id, d === undefined, startN]);
   useEffect(() => {
     if (d && d.owner === uid && d.kind !== 'file') {
       // A PDF's pages, and the ones kept for Undo, take most of its space.

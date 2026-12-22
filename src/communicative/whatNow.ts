@@ -2,6 +2,7 @@
 // Learner-facing: short words, nothing a B1 learner would stumble on.
 import type { ActivityConfig } from './model';
 import type { ActivityState } from './state';
+import { allHandedIn } from './pairActivities';
 
 const RUNNING: Partial<Record<ActivityConfig['kind'], string>> = {
   spot: 'Don’t show your picture. Describe it and find the differences. Tap each one you find.',
@@ -30,13 +31,32 @@ const RUNNING: Partial<Record<ActivityConfig['kind'], string>> = {
   caseConference: 'Read your notes. Then agree what to do with your group.',
 };
 
+// Sealed bids: the steps round each sentence.
+const STEP: Record<string, string> = {
+  ready: 'Read the sentence. Wait for your teacher to open the bidding.',
+  closed: 'Bidding has closed. Wait to see the bids.',
+  revealed: 'See who bought the sentence, and if it was correct.',
+};
+
 export function whatNow(c: ActivityConfig, s: ActivityState, selfId: string, teacher = false): { kicker: string; text: string } {
   if (s.phase === 'ended') return { kicker: 'Finished', text: 'Well done. Wait for your teacher.' };
   if (s.phase === 'revealed') return { kicker: 'Together', text: c.kind === 'spot' ? 'Look at both pictures together. Did you find every difference?' : 'Look at the answers together.' };
-  if (teacher) return { kicker: 'Now', text: RUNNING[c.kind] ?? 'Your learners are working.' };
+  if (teacher) return { kicker: 'Now', text: c.kind === 'guessChart' && s.round === 0 ? 'Learners write their answers. Then swap the charts.' : RUNNING[c.kind] ?? 'Your learners are working.' };
   const kicker = 'What to do';
   if (c.kind === 'cue') return { kicker, text: s.completed?.includes(selfId) ? 'You’ve finished.' : 'Read your card. Then start talking.' };
   if (c.kind === 'taboo') { const mine = s.people[s.turn % Math.max(1, s.people.length)]?.id === selfId; return { kicker, text: mine ? 'Explain the word at the top. Don’t say the words under it.' : 'Listen and guess the word.' }; }
+  // Guess my answers has two stages: everyone writes, then the charts are swapped and partners guess.
+  if (c.kind === 'guessChart') return { kicker, text: s.round === 0 ? 'Write a short answer on each piece of paper. Don’t show your partner yet.' : 'Guess what each answer is about. Then ask your partner about it.' };
+  const done = !!s.completed?.includes(selfId);
+  // Compare accounts: write alone, wait, then read the two side by side.
+  if (c.kind === 'compareAccounts') {
+    const together = allHandedIn(s) || s.people.some(p => p.id !== selfId && s.answers?.[p.id]);
+    return { kicker, text: together ? 'Read both accounts. Find what is different and talk about it.' : done ? 'You’ve handed in. Wait for your partner.' : RUNNING.compareAccounts! };
+  }
+  if (c.kind === 'pairedCrossword' && done) return { kicker, text: 'You’ve finished. Help your partner with their words.' };
+  if (c.kind === 'passWrite' && s.passed?.includes(selfId)) return { kicker, text: 'You’ve passed it on. Wait for the next story.' };
+  if (c.kind === 'sealedBids' && s.auction && s.auction.step !== 'open') return { kicker, text: STEP[s.auction.step] ?? RUNNING.sealedBids! };
+  if (done && ['survey', 'findSomeone', 'formFill', 'logicGrid', 'languageMaze'].includes(c.kind)) return { kicker, text: 'You’ve finished. Wait for your teacher.' };
   if (c.kind === 'dominoes' && c.settings.dominoPlay === 'hands') return { kicker, text: 'Take turns. Add a card that matches one end.' };
   return { kicker, text: RUNNING[c.kind] ?? 'Work with your group.' };
 }

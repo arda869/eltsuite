@@ -1,14 +1,14 @@
 import '../media/session-window.css';
 import { copyText } from '../lib/copyText';
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
-import { useParams } from 'react-router-dom';
+import { useNavigate, useParams } from 'react-router-dom';
 import { doc, getDoc, onSnapshot } from 'firebase/firestore';
 import { db } from '../lib/firebase';
 import { useAuth } from '../lib/auth';
 import { Loader } from '../components/Loader';
 import { UiIcon } from '../components/UiIcon';
-import { SuiteMark } from '../components/Wordmark';
-import { AppLogo } from '../components/AppGrid';
+import { ask } from '../lib/ask';
+import { EditorMark } from '../media/EditorBar';
 import { connectAudio, DEFAULT_STUDIO_MINUTES, endSession, joinSession, LIVE_RATE, loadTake, saveLive, sessionLink, setSession, uploadTake, watchLive, watchPeers, watchSession, watchStudioLimit, watchTakes, type Live, type Peer, type Session, type Take } from '../lib/studio';
 import { decodeSound } from '../lib/sound';
 import { SoundEditor, type SoundSource } from '../media/SoundEditor';
@@ -33,6 +33,7 @@ const levelOf = (an: AnalyserNode, buf: Float32Array) => {
 
 export function StudioSession() {
   const { id = '' } = useParams();
+  const navigate = useNavigate();
   const { user } = useAuth();
   const me = useMemo(() => (user ? { uid: user.uid, name: user.displayName || user.email?.split('@')[0] || 'Teacher' } : null), [user]);
   const [s, setS] = useState<Session | null | undefined>(undefined);
@@ -60,9 +61,6 @@ export function StudioSession() {
   useEffect(() => watchTakes(id, setTakes), [id]);
   useEffect(() => watchLive(id, setLive), [id]);
   useEffect(() => watchStudioLimit(setLimitMin), []);
-  useEffect(() => {
-    document.title = 'Recording studio · ELT Suite';
-  }, []);
 
   // The microphone (echo cancelling helps if someone has no headphones).
   useEffect(() => {
@@ -265,7 +263,7 @@ export function StudioSession() {
     return (
       <div className="studio">
         <header className="studio-bar">
-          <SuiteMark app="Recording studio" color="#a8473a" iconKey="recordings" />
+          <EditorMark kind="audio" kindName="Record together" back={{ to: '/media', label: 'Back to Media Editor' }}><b className="ed-title">Recording session</b></EditorMark>
         </header>
         <p className="hint studio-missing">This recording session has ended, or you’re not invited to it.</p>
       </div>
@@ -283,14 +281,14 @@ export function StudioSession() {
                   Back to the studio
                 </button>
                 {host && (
-                  <button type="button" className="btn primary" onClick={() => void endSession(id).then(() => (window.location.href = s.chatId ? `/messages?c=${encodeURIComponent(s.chatId)}` : '/recordings'))}>
+                  <button type="button" className="btn primary" onClick={() => void endSession(id).then(() => (window.location.href = s.chatId ? `/people?c=${encodeURIComponent(s.chatId)}` : '/media'))}>
                     Finish the session
                   </button>
                 )}
               </span>
             </div>
           ) : (
-            <SoundEditor source={editing} classId={'user:' + me.uid} backLabel="Back to the studio" onBack={() => setEditing(null)} onSaved={() => setSaved(true)} />
+            <SoundEditor rec={'together:' + id} source={editing} classId={'user:' + me.uid} backLabel="Back to the studio" onBack={() => setEditing(null)} onSaved={() => setSaved(true)} />
           )}
         </main>
       </div>
@@ -307,9 +305,13 @@ export function StudioSession() {
   return (
     <div className={'rt' + (chatOpen && s.chatId ? ' with-chat' : '')}>
       <header className="sx-bar rt-bar">
-        <span className="rt-mark"><AppLogo k="recordings" size={24} /><span><span className="rt-k">ELT Suite</span><b>Record together</b></span></span>
-        <span className="sx-sep" aria-hidden="true" />
-        <span className="rt-title">{s.title || 'Recording session'}</span>
+        <EditorMark kind="audio" kindName="Record together" back={{ to: '/media', label: 'Back to Media Editor', onClick: (e) => {
+          // Your voice is sent when the round stops, so leaving in the middle of one loses it.
+          if (e.metaKey || e.ctrlKey) return;
+          e.preventDefault();
+          if (!recording) return navigate('/media');
+          void ask('Leave while you’re recording? Your voice in this round goes. The others can carry on. You can’t undo this.', { ok: 'Leave the session', danger: true }).then((yes) => { if (yes) navigate('/media'); });
+        } }}><b className="ed-title">{s.title || 'Recording session'}</b></EditorMark>
         <span className="rt-session-time" aria-label="Recording time used and limit">{mmss(elapsed)} <small>/ {mmss(limitMs)}</small></span>
         {host && recording && <button type="button" className="rt-session-stop" onClick={() => void stopRound()}><span aria-hidden="true">■</span> Stop</button>}
         {recording && !count && <span className="rt-onair" role="status"><i aria-hidden="true" /> Recording</span>}
@@ -406,7 +408,7 @@ export function StudioSession() {
         </main>
         {chatOpen && s.chatId && (
           <aside className="rt-chat" aria-label="Session chat">
-            <header><span><b>Chat</b><span>{recording ? 'Quiet while you record: no sounds or notifications' : `${s.members.length} people · it stays in Messages afterwards`}</span></span><a className="rt-pill ghost" href={`/messages?c=${encodeURIComponent(s.chatId)}`} target="_blank" rel="noopener">Open in Messages</a></header>
+            <header><span><b>Chat</b><span>{recording ? 'Quiet while you record: no sounds or notifications' : `${s.members.length} people · it stays in People afterwards`}</span></span><a className="rt-pill ghost" href={`/people?c=${encodeURIComponent(s.chatId)}`} target="_blank" rel="noopener">Open in Messages</a></header>
             <div className="rt-chat-body">{chat && dir ? <Suspense fallback={<Loader label="Opening the chat" />}><ChatView c={chat} me={dir.me} dir={dir} teacher onBack={() => setChatOpen(false)} /></Suspense> : <Loader label="Opening the chat" />}</div>
           </aside>
         )}
@@ -429,7 +431,7 @@ export async function startSessionWith(me: Person, guests: Person[], title: stri
     blocks: 0,
     mentions: guests.map((g) => g.key),
   });
-  window.open(`/studio/session/${id}`, '_blank');
+  window.open(`/media/together/${id}`, '_blank');
   return id;
 }
 
@@ -482,7 +484,7 @@ export function RecordTogether({ onClose }: { onClose: () => void }) {
         picked={picked.map((p) => ({ key: p.key, name: p.name }))}
         onPick={(o) => { const p = list.find((x) => x.key === o.key); if (p) setPicked((x) => (x.some((y) => y.key === p.key) ? x : [...x, p])); }}
         onUnpick={(k) => setPicked((x) => x.filter((y) => y.key !== k))}
-        empty="No colleagues yet. Invite one from Colleagues and they’ll appear here."
+        empty="No colleagues yet. Invite one from People and they’ll appear here."
       />
     </Window>
   );

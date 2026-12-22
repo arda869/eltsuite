@@ -11,7 +11,7 @@ import { ToastHost } from './components/Window';
 import { MenuHost } from './components/ContextMenu';
 import { startServiceWorker } from './lib/push';
 import { startTheme } from './lib/theme';
-import { startViewport, stopPinchZoom } from './lib/viewport';
+import { measureScrollBar, startViewport, stopPinchZoom } from './lib/viewport';
 import { startAutogrow } from './lib/autogrow';
 import { startOutsideClose } from './lib/outsideClose';
 import { AFTER_SIGN_IN } from './lib/afterSignIn';
@@ -43,6 +43,7 @@ import './ui-polish.css';
 import './controls.css';
 import './windows.css';
 import './frame.css';
+import './components/page-frame.css';
 import './identity.css';
 import './dark.css';
 import { AiActivityDock } from './components/AiActivity';
@@ -69,7 +70,6 @@ const QuizResultsPage = lazy(() => import('./quiz/ResultsPage').then((m) => ({ d
 const GamesRetiredPage = lazy(() => import('./quiz/GamesRetiredPage').then((m) => ({ default: m.GamesRetiredPage })));
 const DocPage = lazy(() => import('./pages/DocPage').then((m) => ({ default: m.DocPage })));
 const TimetablePage = lazy(() => import('./pages/TimetablePage').then((m) => ({ default: m.TimetablePage })));
-const RoomsPage = lazy(() => import('./pages/RoomsPage').then((m) => ({ default: m.RoomsPage })));
 const LiveStartWatch = lazy(() => import('./components/LiveVideo').then((m) => ({ default: m.LiveStartWatch })));
 const CallPage = lazy(() => import('./pages/CallPage').then((m) => ({ default: m.CallPage })));
 const CallHost = lazy(() => import('./components/Rooms').then((m) => ({ default: m.CallHost })));
@@ -78,8 +78,8 @@ const ChatDock = lazy(() => import('./components/ChatDock').then((m) => ({ defau
 const UsageWatch = lazy(() => import('./lib/usage').then((m) => ({ default: m.UsageWatch })));
 const ColleagueJoin = lazy(() => import('./pages/SharedPage').then((m) => ({ default: m.ColleagueJoin })));
 const SharedPage = lazy(() => import('./pages/SharedPage').then((m) => ({ default: m.SharedPage })));
-const ColleaguesPage = lazy(() => import('./pages/ColleaguesPage').then((m) => ({ default: m.ColleaguesPage })));
-const MessagesPage = lazy(() => import('./pages/MessagesPage').then((m) => ({ default: m.MessagesPage })));
+const PeoplePage = lazy(() => import('./pages/people/PeoplePage'));
+const OldPeopleAddress = lazy(() => import('./pages/people/PeoplePage').then((m) => ({ default: m.OldPeopleAddress })));
 const SettingsPage = lazy(() => import('./pages/SettingsPage').then((m) => ({ default: m.SettingsPage })));
 const VideoEditor = lazy(() => import('./video/VideoEditor').then(m => ({ default: m.VideoEditor })));
 const SoundStudio = lazy(() => import('./pages/Studio').then((m) => ({ default: m.SoundStudio })));
@@ -121,6 +121,28 @@ const FeatureDiscovery = lazy(() => import('./discovery/FeatureDiscovery').then(
 function OldFilesAddress() {
   const { search, hash } = useLocation();
   return <Navigate to={'/my-files' + search + hash} replace />;
+}
+
+// Rooms is part of the Timetable: old links keep what they pointed at (?history, ?call=…).
+function RoomsRedirect() {
+  const { search, hash } = useLocation();
+  return <Navigate to={{ pathname: '/timetable', search, hash }} replace />;
+}
+
+// Recordings, the Video editor and Record together became Media Editor. Their addresses, kept in messages,
+// bookmarks and emails, open the same thing with its id, its options and its place.
+const MEDIA_MOVED: [string, string][] = [
+  ['/recordings', '/media'],
+  ['/studio/sound/:id', '/media/recording/'],
+  ['/studio/video', '/media/video/new'],
+  ['/studio/video/:id', '/media/video/'],
+  ['/studio/session/:id', '/media/together/'],
+];
+function MediaMoved({ to }: { to: string }) {
+  const { pathname, search, hash, state } = useLocation();
+  // The id as it stands in the address, so nothing in it is decoded and encoded again.
+  const id = to.endsWith('/') ? pathname.replace(/\/+$/, '').split('/').pop() : '';
+  return <Navigate to={to + id + search + hash} state={state} replace />;
 }
 
 function ClassAssistantRedirect() {
@@ -246,6 +268,7 @@ startOutsideClose();
 watchChunkErrors();
 watchFirestoreCacheFailures();
 
+measureScrollBar();
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <FirestoreRecovery />
@@ -275,7 +298,7 @@ createRoot(document.getElementById('root')!).render(
           <Route path="/coach" element={<Navigate to="/" replace />} />
           <Route path="/classes" element={<TeacherOnly><TeacherHome /></TeacherOnly>} />
           <Route path="/timetable" element={<TeacherOnly><TimetablePage /></TeacherOnly>} />
-          <Route path="/rooms" element={<TeacherOnly><RoomsPage /></TeacherOnly>} />
+          <Route path="/rooms/*" element={<RoomsRedirect />} />
           <Route path="/tour" element={<TourPage />} />
           <Route path="/explore" element={<Navigate to="/tour" replace />} />
           <Route path="/resources" element={<ResourcesPage />} />
@@ -331,20 +354,23 @@ createRoot(document.getElementById('root')!).render(
           <Route path="/quiz-results/:runId" element={<TeacherOnly><QuizResultsPage /></TeacherOnly>} />
           <Route path="/games" element={<TeacherOnly><GamesRetiredPage /></TeacherOnly>} />
           <Route path="/design" element={<Navigate to="/my-files" replace />} />
-          <Route path="/recordings" element={<TeacherOnly><AppFiles app="recordings" /></TeacherOnly>} />
+          <Route path="/media" element={<TeacherOnly><AppFiles app="media" /></TeacherOnly>} />
+          <Route path="/media/recording/new" element={<TeacherOnly><ComputerOnly what="Media Editor"><SoundUploadStudio /></ComputerOnly></TeacherOnly>} />
+          <Route path="/media/recording/:id" element={<TeacherOnly><ComputerOnly what="Media Editor"><SoundStudio /></ComputerOnly></TeacherOnly>} />
+          <Route path="/media/video" element={<Navigate to="/media/video/new" replace />} />
+          <Route path="/media/video/:id" element={<TeacherOnly><ComputerOnly what="Media Editor"><VideoEditor /></ComputerOnly></TeacherOnly>} />
+          <Route path="/media/together/:id" element={<TeacherOnly><ComputerOnly what="Media Editor"><StudioSession /></ComputerOnly></TeacherOnly>} />
+          {/* Media Editor's addresses before it was one app. Links kept anywhere open the same thing. */}
+          {MEDIA_MOVED.map(([path, to]) => <Route key={path} path={path} element={<MediaMoved to={to} />} />)}
           <Route path="/s/:id" element={<SharedPage />} />
           <Route path="/call/:code" element={<CallPage />} />
           <Route path="/studio/task/:id" element={<TeacherOnly><ComputerOnly what="The task editor"><TaskStudio /></ComputerOnly></TeacherOnly>} />
-          <Route path="/studio/session/:id" element={<TeacherOnly><ComputerOnly what="The recording studio"><StudioSession /></ComputerOnly></TeacherOnly>} />
-          <Route path="/studio/video" element={<Navigate to="/studio/video/new" replace />} />
-          <Route path="/studio/video/:id" element={<TeacherOnly><ComputerOnly what="The video editor"><VideoEditor /></ComputerOnly></TeacherOnly>} />
-          <Route path="/studio/sound/new" element={<TeacherOnly><ComputerOnly what="The sound editor"><SoundUploadStudio /></ComputerOnly></TeacherOnly>} />
-          <Route path="/studio/sound/:id" element={<TeacherOnly><ComputerOnly what="The sound editor"><SoundStudio /></ComputerOnly></TeacherOnly>} />
           <Route path="/doc/:id" element={<SignedIn><DocPage /></SignedIn>} />
           <Route path="/doc/k/:key" element={<SignedIn><DocPage /></SignedIn>} />
           <Route path="/settings" element={<SignedIn><SettingsPage /></SignedIn>} />
-          <Route path="/messages" element={<SignedIn><MessagesPage /></SignedIn>} />
-          <Route path="/colleagues" element={<TeacherOnly><ColleaguesPage /></TeacherOnly>} />
+          <Route path="/people" element={<SignedIn><PeoplePage /></SignedIn>} />
+          <Route path="/messages" element={<OldPeopleAddress />} />
+          <Route path="/colleagues" element={<TeacherOnly><OldPeopleAddress show="colleagues" /></TeacherOnly>} />
           <Route path="/colleague/:token" element={<ColleagueJoin />} />
           <Route path="/trust" element={<TrustHub />} />
           {['/privacy', '/privacy/learners', '/terms', '/acceptable-use', '/cookies', '/accessibility', '/security', '/services-we-use', '/data-processing'].map((path) => <Route key={path} path={path} element={<TrustPage path={path} />} />)}
@@ -374,3 +400,5 @@ createRoot(document.getElementById('root')!).render(
   </StrictMode>,
 );
 startServiceWorker();
+// Unsaved recordings kept in this browser go after 30 days, even if no recording is opened.
+try { if (localStorage.getItem('ll.recordingDrafts')) window.setTimeout(() => void import('./media/draftStore').then((m) => m.sweepDrafts()).catch(() => {}), 8000); } catch { /* no storage here */ }
