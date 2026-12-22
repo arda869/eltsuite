@@ -3,7 +3,7 @@
    It scrolls inside itself when the screen is short. A small point turns to the element it edits. */
 .el-win { position: fixed; z-index: 61; box-sizing: border-box; width: 340px; max-width: calc(100vw - 16px); display: flex; flex-direction: column; border: 1px solid var(--hair-strong); border-radius: 12px; background: var(--paper); box-shadow: 0 12px 32px -8px rgba(30, 26, 20, .22), 0 2px 6px rgba(30, 26, 20, .08); font: 400 13px var(--sans); color: var(--ink); text-align: left; white-space: normal; }
 .el-win-head { --el-head: color-mix(in srgb, var(--accent) 6%, var(--paper)); flex: none; display: flex; align-items: center; gap: 4px; height: 44px; box-sizing: border-box; padding: 0 6px 0 12px; border-bottom: 1px solid var(--hair); border-radius: 11px 11px 0 0; background: var(--el-head); }
-.el-win .el-name { flex: none; padding: 0 4px; font: 700 13.5px var(--sans); color: var(--ink); }
+.el-win .el-name { flex: 1 1 auto; min-width: 0; padding: 0 4px; font: 700 13.5px var(--sans); color: var(--ink); }
 .el-win .ne-btn { height: 30px; min-width: 30px; padding: 0 8px; display: inline-flex; align-items: center; justify-content: center; gap: 4px; flex: none; border-radius: 6px; font: 600 12px var(--sans); color: var(--muted); }
 .el-win .ne-btn:hover:not(:disabled) { background: var(--surface); color: var(--ink); }
 .el-win .ne-btn.on { background: var(--tint, var(--surface)); color: var(--accent-text, var(--ink)); }
