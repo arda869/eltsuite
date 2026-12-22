@@ -50,7 +50,9 @@ export function footRoom(m: Mask, s: PageSize): { x: number; y: number; w: numbe
   if (!best) return null;
   let l = m.w, r = 0;
   for (let y = 0; y < best.a; y++) for (let x = 0; x < m.w; x++) if (m.on[y * m.w + x]) { if (x < l) l = x; if (x > r) r = x; }
-  const x = l < r ? Math.max(28 * k, Math.min(l, 0.25 * s.w)) : 42 * k, right = l < r ? Math.min(s.w - 28 * k, Math.max(r, 0.7 * s.w)) : s.w - 42 * k, top = best.a + (best.a ? 10 * k : 28 * k), bottom = best.b - (best.b < low ? 15 * k : 0);
+  // The page's own last line keeps its distance.
+  let own = best.b; while (own < m.h && !full(own)) own++;
+  const x = l < r ? Math.max(28 * k, Math.min(l, 0.25 * s.w)) : 42 * k, right = l < r ? Math.min(s.w - 28 * k, Math.max(r, 0.7 * s.w)) : s.w - 42 * k, top = best.a + (best.a ? 10 * k : 28 * k), bottom = own < m.h ? Math.min(best.b, own - 15 * k) : best.b;
   return bottom - top > 12 * k ? { x, y: top, w: right - x, h: bottom - top } : null;
 }
 export function placeAt(list: Word[], room: { x: number; y: number; w: number; h: number } | null, s: PageSize): Place | null {

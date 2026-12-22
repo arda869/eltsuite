@@ -2896,6 +2896,70 @@
       "verification": "Source reviewed; availability depends on account and device."
     },
     {
+      "id": "pdf-print-copies",
+      "category": "Documents and PDFs",
+      "title": "Learner A and B, larger print and smaller files from a PDF",
+      "questions": [
+        "How do I make Learner A and Learner B copies of a PDF?",
+        "How do I print a PDF in larger print?",
+        "How do I make a PDF file smaller?",
+        "How do I print a PDF as a booklet?"
+      ],
+      "keywords": "pdf learner a b information gap pair work larger print big font low vision a3 clearer font booklet two pages on a sheet save paper black and white ink smaller file size",
+      "summary": "Under Print and copies, a PDF can become pair work copies, larger print, a booklet or a smaller file.",
+      "steps": [
+        "Open the PDF on a computer or tablet. For pair work, choose Learner A and B and mark the parts only one learner sees. Each copy leaves out the other learner’s part.",
+        "Choose Print savers for two pages on a sheet, a booklet to fold, or black and white.",
+        "Choose Larger print for a copy with bigger words, on more A4 pages or on A3. You can also use the clearer font. We tell you if a page can’t be made larger well.",
+        "Choose Smaller file to make the pictures lighter. You see the size before and after, and can bring the original back."
+      ],
+      "source": "src/pdf/screen/AbCopies.tsx; src/pdf/screen/PrintSavers.tsx; src/pdf/screen/LargerPrint.tsx; src/pdf/screen/SmallerFile.tsx",
+      "href": "/pdf",
+      "action": "Open PDF",
+      "app": "pdf",
+      "requiresPilot": false,
+      "requiresAi": false,
+      "related": [
+        "pdf-gaps-copies",
+        "pdf-explain-words"
+      ],
+      "benefit": "",
+      "reviewedAt": "2026-12-22",
+      "verification": "Source reviewed; availability depends on account and device."
+    },
+    {
+      "id": "pdf-explain-words",
+      "category": "Documents and PDFs",
+      "title": "Explain words and add pictures or QR codes to a PDF",
+      "questions": [
+        "How do I add meanings to a PDF?",
+        "How do I add a glossary to a worksheet?",
+        "How do I put a QR code for a recording on a PDF?",
+        "How do I add a picture to a PDF?"
+      ],
+      "keywords": "pdf explain words meaning glossary vocabulary foot of the page word list picture image qr code sound recording video link add",
+      "summary": "Write short meanings for words in a PDF, and add pictures or a QR code for a sound or video.",
+      "steps": [
+        "Open the PDF on a computer or tablet and choose Explain words. Click a word and write what it means.",
+        "Choose Foot of the page or A page at the end, then choose Put them on the page. If there’s no room at the foot, we offer a new page.",
+        "To add a picture or a QR code, choose Add in the bar over the page. Drag it where you want it.",
+        "The meanings, pictures and codes are in the copies for learners, on paper and in the download."
+      ],
+      "source": "src/pdf/screen/ExplainWords.tsx; src/pdf/screen/QrWindow.tsx; src/pdf/Art.tsx",
+      "href": "/pdf",
+      "action": "Open PDF",
+      "app": "pdf",
+      "requiresPilot": false,
+      "requiresAi": false,
+      "related": [
+        "pdf-work",
+        "pdf-gaps-copies"
+      ],
+      "benefit": "",
+      "reviewedAt": "2026-12-22",
+      "verification": "Source reviewed; availability depends on account and device."
+    },
+    {
       "id": "reading-citations",
       "category": "Professional development",
       "title": "Add reading sources and cite them in writing",
