@@ -5718,7 +5718,7 @@ const J = {
     await tiles.first().waitFor();
     if (await s.p.locator('.cw-row .sel.type-pick').count()) throw new Error('A type dropdown is still on a lesson row.');
     const sizes = await tiles.evaluateAll((els) => els.map((el) => { const r = el.getBoundingClientRect(); return [Math.round(r.width), Math.round(r.height)]; }));
-    if (sizes.some(([w, h]) => w !== 36 || h !== 36)) throw new Error('Kind tiles are not all 36 px: ' + JSON.stringify(sizes));
+    if (sizes.some(([w, h]) => w !== 40 || h !== 40)) throw new Error('Kind tiles are not all 40 px: ' + JSON.stringify(sizes));
     await s.p.locator('.cw-row').first().getByRole('button', { name: /^More for / }).click();
     await s.p.getByRole('menuitem', { name: 'Change type…', exact: true }).click();
     const kinds = s.p.getByRole('menuitemradio');
