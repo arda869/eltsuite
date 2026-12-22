@@ -5,7 +5,8 @@ import { Toast } from '../components/Window';
 import { DocumentMenuBar } from '../components/DocumentMenuBar';
 import { Glyph } from '../components/CommandIcons';
 import { Chevron } from '../components/Chevron';
-import { command, commandTip } from '../lib/editorCommands';
+import { ADD_TIP, EDITOR_COMMANDS, command, commandHint, commandName, commandTip, type EditorCommandId } from '../lib/editorCommands';
+import { ToolButton } from '../components/ToolButton';
 import { clearTextFormatting, textColourItems } from '../editor/formatKeys';
 import { moveBlock } from '../editor/editorKeys';
 import { useDocumentTools } from './DocumentEditingTools';
@@ -87,9 +88,10 @@ import { addTab, allTabsJSON, fieldOf, tabFragments, useDocTabs } from './tabs';
 import { yXmlFragmentToProsemirrorJSON } from 'y-prosemirror';
 import { PdfPreview } from '../components/PdfPreview';
 import { splitKey, type Responses } from '../lib/questions';
-import { documentSearchCard } from '../coach/documentIndex';
 
 // Tables and lists keep a document's own tools.
+// Comment on the selection: the key the document runs itself.
+const COMMENT_KEY = keyLabel('Mod+Alt+M');
 const DOC_OWN_TOOLS = ['table', 'orderedList'] as const;
 
 // A document the class writes together, live: everyone's cursor and name, editing,
@@ -162,7 +164,7 @@ export type CollabProps = {
   heading?: ReactNode; // the page title, at the top of the canvas
   onCitationStyle?: () => void;
   toolSlot?: HTMLElement | null; // on its own page: the tools go up into the page's top bar
-  besideSlot?: HTMLElement | null; // on a narrow screen: whether it is saved, beside the title
+  besideSlot?: HTMLElement | null; // whether it is saved, beside the title
   menuSlot?: HTMLElement | null; // on its own page: the menus go up under the title in the top bar
 };
 
@@ -353,20 +355,18 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
     if (!editor || !synced || !mediaSpace?.startsWith('doc:') || eff !== 'edit') return;
     const docId = mediaSpace.slice(4);
     let timer = 0;
-    let last = '';
-    const saveCard = () => {
+    let last: string | null = null;
+    const saveWords = () => {
       if (session.provider.saveStatus !== 'saved') return;
-      const card = documentSearchCard(editor.getJSON());
-      const serialized = JSON.stringify(card);
-      if (serialized === last) return;
-      last = serialized;
       // Every tab's words, for search everywhere (src/search).
       const words = (n: JSONContent): string => (n.text ?? '') + (n.content ?? []).map(words).join('') + (['paragraph', 'heading', 'listItem', 'tableRow', 'tableCell'].includes(n.type ?? '') ? '\n' : '');
       const text = words(allTabsJSON(session.doc, (f) => yXmlFragmentToProsemirrorJSON(f)) as JSONContent).replace(/\n{3,}/g, '\n\n').slice(0, 200_000);
+      if (text === last) return;
+      last = text;
       void setDoc(fsDoc(db, 'sharedDocs', docId, 'index', 'text'), { text, at: Date.now() }).catch(() => {});
-      void updateDoc(fsDoc(db, 'sharedDocs', docId), { coachIndex: card, searchAt: Date.now() }).catch(() => { last = ''; });
+      void updateDoc(fsDoc(db, 'sharedDocs', docId), { searchAt: Date.now() }).catch(() => { last = null; });
     };
-    const schedule = () => { window.clearTimeout(timer); timer = window.setTimeout(saveCard, 1800); };
+    const schedule = () => { window.clearTimeout(timer); timer = window.setTimeout(saveWords, 1800); };
     editor.on('update', schedule);
     const stop = session.provider.watchSave(status => { if (status === 'saved') schedule(); });
     schedule();
@@ -556,7 +556,7 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
       const bytes = await htmlToPdf(docBodyHtml(content, title, o), o.layout?.runLogo ? await orgMark() : null, o.layout, title);
       setPdfPrev({ bytes, name: title || 'Document' });
     } catch (e) {
-      setPdfError('The PDF could not be created. Please try the download again.');
+      setPdfError('We couldn’t make the PDF just now. Try the download again.');
       console.error(e);
     }
   };
@@ -582,7 +582,7 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
       { id: 'person', run: go(() => { personTrigger.current = null; const at = editor.view.coordsAtPos(editor.state.selection.from); setPersonAnchor({ left: at.left, top: at.top, bottom: at.bottom }); setPersonOpen(true); }) },
       { id: 'special-characters', run: go(() => setCharsOpen(true)) },
       { id: 'symbols-and-grammar-labels', run: tool('Grammar') },
-      { id: 'emoji', run: tool('Add an emoji') },
+      { id: 'emoji', run: tool('Add an icon') },
     ];
     if (page && eff === 'edit' && !locked) rows.push({ id: 'header-and-footer', run: go(() => writeRunning('header')) }, { id: 'page-numbers', run: go(() => writeRunning('footer')) });
     if (eff === 'edit' && !locked) rows.push({ id: 'tab', run: go(() => { openTab(addTab(session.doc, undefined, tabId)); setNavCollapsed(false); }) });
@@ -627,10 +627,9 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
     // The sheet of comments covers the lower part of a narrow screen: the words go above it.
     if (narrow && page) requestAnimationFrame(() => window.scrollBy({ top: editor.view.coordsAtPos(from).top - 200 }));
   };
-  const B = (label: ReactNode, on: boolean, run: () => void, tip: string, disabled = false) => (
-    <button type="button" className={'ne-btn' + (on ? ' on' : '')} data-tip={tip} aria-label={tip} aria-pressed={on} disabled={disabled} onMouseDown={(e) => e.preventDefault()} onClick={run}>
-      {label}
-    </button>
+  // A tool that is one of the shared commands: its name, icon and shortcut come from the one list.
+  const T = (id: EditorCommandId, run: () => void, on?: boolean, disabled = false) => (
+    <ToolButton label={commandName(id)} tip={commandTip(id)} on={on} disabled={disabled} onClick={run}><Glyph icon={EDITOR_COMMANDS[id].icon} /></ToolButton>
   );
   const writing = eff === 'edit' || eff === 'suggest';
   // Insert → Table and Table → Insert table: one list of sizes.
@@ -650,59 +649,83 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
   const showSide = side !== 'none' || !!draft || (!page && (sugg.length > 0 || open.length > 0));
   const counts = side === 'people' ? contributions(session.doc, session.pud) : null;
 
-  const SV = ({ d, size = 16 }: { d: string; size?: number }) => (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path d={d} />
-    </svg>
+  const ALIGN = [['left', 'Left', 'alignLeft', 'L'], ['center', 'Centre', 'alignCentre', 'E'], ['right', 'Right', 'alignRight', 'R'], ['justify', 'Justify', 'alignJustify', 'J']] as const;
+  const alignNow = ALIGN.find(([a]) => a !== 'left' && editor.isActive({ textAlign: a })) ?? ALIGN[0];
+  // The writing tools, once each: the bar of a document and the smaller one of a class document inside a
+  // lesson are made of the same tools, in the same order.
+  const undoTools = (<>
+    {T('undo', () => editor.chain().focus().undo().run(), undefined, !editor.can().undo())}
+    {T('redo', () => editor.chain().focus().redo().run(), undefined, !editor.can().redo())}
+    <span className="tool-sep" aria-hidden="true" />
+  </>);
+  const textTools = (<>
+    {T('bold', () => editor.chain().focus().toggleBold().run(), editor.isActive('bold'))}
+    {T('italic', () => editor.chain().focus().toggleItalic().run(), editor.isActive('italic'))}
+    {T('underline', () => editor.chain().focus().toggleUnderline().run(), editor.isActive('underline'))}
+    <TextColorTool editor={editor} />
+    <HighlightTool editor={editor} />
+  </>);
+  const listTools = (<>
+    {T('bulletList', () => editor.chain().focus().toggleBulletList().run(), editor.isActive('bulletList'))}
+    {T('numberedList', () => editor.chain().focus().toggleOrderedList().run(), editor.isActive('orderedList'))}
+  </>);
+  const alignTool = (
+    <ToolButton label="Alignment" onClick={(e) => openMenuAt(e.currentTarget, ALIGN.map(([a, label, icon, key]) => ({ label, icon, hint: keyLabel(`Mod+Shift+${key}`), onClick: () => editor.chain().focus().setTextAlign(a).run() })))}>
+      <Glyph icon={alignNow[2]} />
+    </ToolButton>
   );
-  const alignNow = (['center', 'right', 'justify'] as const).find((a) => editor.isActive({ textAlign: a })) ?? 'left';
-  const ALIGN_D = { left: 'M4 6h16M4 10h10M4 14h16M4 18h10', center: 'M4 6h16M7 10h10M4 14h16M7 18h10', right: 'M4 6h16M10 10h10M4 14h16M10 18h10', justify: 'M4 6h16M4 10h16M4 14h16M4 18h16' };
+  const pictureTool = <ToolButton label="Picture" onClick={() => pickPictures(editor)}><Glyph icon="picture" /></ToolButton>;
+  const tableTool = <ToolButton label="Table" on={editor.isActive('table')} onClick={() => (leaveSelection(editor), editor).chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run()}><Glyph icon="table" /></ToolButton>;
+  // Each language tool only where the class allows it (learners write in these bars too).
+  const languageTools = (<>
+    {gate('definition') !== 'hide' && <ToolButton label="Definition" tip="Definition: select a word, then add its meaning" on={editor.isActive('definition')} disabled={editor.state.selection.empty && !editor.isActive('definition')} onClick={() => setDefOpen(true)}><Glyph icon="definition" /></ToolButton>}
+    {gate('pron') !== 'hide' && <ProsodyTool editor={editor} />}
+    {gate('symbols') !== 'hide' && <SymbolTool editor={editor} />}
+    {gate('icons') !== 'hide' && <IconTool editor={editor} />}
+  </>);
+  const addPhonemic = () => editor.chain().focus().insertContent([{ type: 'text', text: ' ' }, newIpa('RP')]).run();
+  const pressTool = (label: string) => () => host?.closest('.dp')?.querySelector<HTMLButtonElement>(`.cd-pagebar [aria-label="${label}"]`)?.click();
+  const languageRows = [
+    ...(gate('pron') !== 'hide' ? [
+      { label: 'Phonemic symbols (IPA)', icon: 'ipa', disabled: !writing, run: () => { addPhonemic(); } },
+      { label: 'Word stress', icon: 'stress', disabled: !writing, run: () => { questionFromWords(editor, 'stress'); } },
+      { label: 'Pronunciation marks…', icon: 'ipa', keys: ['intonation', 'linking', 'sounds'], disabled: !writing, run: pressTool('Pronunciation') },
+    ] : []),
+    ...(gate('symbols') !== 'hide' ? [{ label: 'Symbols and grammar labels…', icon: 'labels', disabled: !writing, run: pressTool('Grammar') }] : []),
+    ...(gate('definition') !== 'hide' ? [{ label: 'Definition…', icon: 'definition', disabled: !writing, run: () => { if (editor.state.selection.empty && !editor.isActive('definition')) return void tell('Select a word or phrase first, then add its definition.'); setDefOpen(true); } }] : []),
+  ];
+  const commentTool = canComment && <ToolButton label="Comment on the selection" tip={quote ? `Comment on the selection (${COMMENT_KEY})` : 'Select some text to comment on it'} disabled={!quote} onClick={startComment}><Glyph icon="comment" /></ToolButton>;
+  const addTool = (
+    <button type="button" className="tb-box tb-add" aria-haspopup="dialog" onMouseDown={(e) => e.preventDefault()} onClick={() => setGallery({})} data-tip={ADD_TIP}>
+      <Glyph icon="add" size={14} /> Add
+    </button>
+  );
   // The writing tools on a document page, in groups: history, style, text, lists, layout, language, writing, then comment and insert.
   const PageBar = () => (
     <OverflowToolbar>
+      <span className="pb-g">{undoTools}</span>
       <span className="pb-g">
-        {B(<Glyph icon="undo" size={16} />, false, () => editor.chain().focus().undo().run(), commandTip('undo'), !editor.can().undo())}
-        {B(<Glyph icon="redo" size={16} />, false, () => editor.chain().focus().redo().run(), commandTip('redo'), !editor.can().redo())}
+        <PageTools editor={editor} layout={layout} setLayout={setLayout} part="fonts" />
       </span>
-      {(
-        <span className="pb-g">
-          <PageTools editor={editor} layout={layout} setLayout={setLayout} part="fonts" />
-        </span>
-      )}
       <span className="pb-g">
         <StyleMenu editor={editor} />
       </span>
+      <span className="pb-g">{textTools}</span>
       <span className="pb-g">
-        {B(<Glyph icon="bold" size={16} />, editor.isActive('bold'), () => editor.chain().focus().toggleBold().run(), commandTip('bold'))}
-        {B(<Glyph icon="italic" size={16} />, editor.isActive('italic'), () => editor.chain().focus().toggleItalic().run(), commandTip('italic'))}
-        {B(<Glyph icon="underline" size={16} />, editor.isActive('underline'), () => editor.chain().focus().toggleUnderline().run(), commandTip('underline'))}
-        <TextColorTool editor={editor} />
-        <HighlightTool editor={editor} />
+        {listTools}
+        {T('checklist', () => editor.chain().focus().toggleTaskList().run(), editor.isActive('taskList'))}
+        {alignTool}
       </span>
       <span className="pb-g">
-        {B(<Glyph icon="bulletList" size={16} />, editor.isActive('bulletList'), () => editor.chain().focus().toggleBulletList().run(), commandTip('bulletList'))}
-        {B(<Glyph icon="numberedList" size={16} />, editor.isActive('orderedList'), () => editor.chain().focus().toggleOrderedList().run(), commandTip('numberedList'))}
-        {B(<Glyph icon="checklist" size={16} />, editor.isActive('taskList'), () => editor.chain().focus().toggleTaskList().run(), commandTip('checklist'))}
-        <button type="button" className="ne-btn" data-tip="Alignment" aria-label="Alignment" onMouseDown={(e) => e.preventDefault()} onClick={(e) => openMenuAt(e.currentTarget, (['left', 'center', 'right', 'justify'] as const).map((a) => ({ label: { left: 'Left', center: 'Centre', right: 'Right', justify: 'Justify' }[a], icon: 'align' + a[0].toUpperCase() + a.slice(1), onClick: () => editor.chain().focus().setTextAlign(a).run() })))}>
-          <SV d={ALIGN_D[alignNow]} />
-        </button>
+        {T('link', () => setLinkOpen(true), editor.isActive('link'), editor.state.selection.empty && !editor.isActive('link'))}
+        {pictureTool}
+        {tableTool}
       </span>
+      <span className="pb-g">{languageTools}</span>
       <span className="pb-g">
-        {B(<Glyph icon="link" size={16} />, editor.isActive('link'), () => setLinkOpen(true), commandTip('link', 'Link'), editor.state.selection.empty && !editor.isActive('link'))}
-        {B(<Glyph icon="picture" size={16} />, false, () => pickPictures(editor), 'Picture')}
-        {B(<Glyph icon="table" size={16} />, editor.isActive('table'), () => (leaveSelection(editor), editor).chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run(), 'Table')}
-      </span>
-      <span className="pb-g">
-        {gate('definition') !== 'hide' && B(<Glyph icon="definition" size={16} />, editor.isActive('definition'), () => setDefOpen(true), 'Definition: select a word, then add its meaning', editor.state.selection.empty && !editor.isActive('definition'))}
-        {gate('pron') !== 'hide' && <ProsodyTool editor={editor} />}
-        {gate('symbols') !== 'hide' && <SymbolTool editor={editor} />}
-        {gate('icons') !== 'hide' && <IconTool editor={editor} />}
-      </span>
-      <span className="pb-g">
-        {B(<span className="ws-ic">¶</span>, !!marksKey.getState(editor.state), () => editor.view.dispatch(editor.state.tr.setMeta(marksKey, !marksKey.getState(editor.state))), 'Show spaces and paragraph marks')}
-        {!page && profileTeacher && <CiteTool editor={editor} />}
+        <ToolButton label="Show spaces and paragraph marks" on={!!marksKey.getState(editor.state)} onClick={() => editor.view.dispatch(editor.state.tr.setMeta(marksKey, !marksKey.getState(editor.state)))}><Glyph icon="marks" /></ToolButton>
         <span className="cd-wc-wrap">
-          {B(<span className="cd-wc-ic">123</span>, wcOpen, () => setWcOpen((v) => !v), 'Word count')}
+          <ToolButton label="Word count" on={wcOpen} onClick={() => setWcOpen((v) => !v)}><Glyph icon="wordCount" /></ToolButton>
           {wcOpen && (
             <span className="cd-wc" role="status">
               <b>Word count</b>
@@ -721,15 +744,14 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
         </span>
       </span>
       <span className="pb-g pb-end">
-        {canComment && B(<UiIcon name="discuss" size={15} />, false, startComment, quote ? 'Comment on the selection' : 'Select some text to comment on it', !quote)}
-        <button type="button" className="tb-box pb-insert" aria-haspopup="dialog" onMouseDown={(e) => e.preventDefault()} onClick={() => setGallery({})} data-tip="Everything you can add. You can also type / in the text.">
-          <UiIcon name="plus" size={14} /> Add
-        </button>
+        <span className="tool-sep" aria-hidden="true" />
+        {commentTool}
+        {addTool}
       </span>
     </OverflowToolbar>
   );
   // The menus go into the top bar, under the document's name, as in Google Docs.
-  const savedNote = besideSlot && narrow ? createPortal(<span className={'save-state cd-saved ' + saveStatus} role="status">{saveStatus === 'saved' ? 'Saved' : saveStatus === 'error' ? 'Not saved' : 'Saving…'}</span>, besideSlot) : null;
+  const savedNote = besideSlot ? createPortal(<span className={'save-state cd-saved ' + saveStatus} role="status">{saveStatus === 'saved' ? 'Saved' : saveStatus === 'error' ? 'Not saved' : 'Saving…'}</span>, besideSlot) : null;
   const inBar = (menus: ReactNode) => (menuSlot ? createPortal(menus, menuSlot) : menus);
   const pageTools0 = page && toolSlot
     ? createPortal(
@@ -737,7 +759,7 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
           <PeopleHere people={people} me={me.uid} label="In the document now" />
           {narrow && (
             <button type="button" className={'dp-ib cd-navbtn' + (navOver ? ' on' : '')} onClick={() => setNavOver(!navOver)} aria-expanded={navOver} aria-label="Tabs and outline" data-tip="Tabs and outline">
-              <SV d="M4 6h16M4 12h11M4 18h13" size={17} />
+              <Glyph icon="toc" size={17} />
             </button>
           )}
           <button type="button" className={'dp-ib cd-cmt' + (showSide ? ' on' : '')} onClick={() => setSide(showSide ? 'none' : 'notes')} aria-label="Comments and suggestions" data-tip="Comments and suggestions">
@@ -868,7 +890,7 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
           command('picture', () => pickPictures(editor), { disabled: !writing }),
           { label: 'Table', icon: 'table', disabled: !writing, items: tableSizes },
           command('link', () => setLinkOpen(true), { disabled: !writing || editor.state.selection.empty }),
-          ...(canComment ? [{ label: 'Comment', icon: 'comment', disabled: !quote, run: startComment }] : []),
+          ...(canComment ? [{ label: 'Comment', icon: 'comment', hint: COMMENT_KEY, disabled: !quote, run: startComment }] : []),
           'sep',
           { label: 'Break', icon: 'breaks', disabled: !writing, items: [
             command('pageBreak', () => { editor.chain().focus().insertContent({ type: 'docPageBreak' }).run(); }),
@@ -943,6 +965,8 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
           command('applyFormat', documentTools.applyFormatting, { disabled: !writing || !documentTools.hasFormatting }),
           command('clearFormat', () => { clearTextFormatting(editor); }, { disabled: !writing }),
         ] },
+        // As in a lesson: each row is there when its tool is, and opens the same panel.
+        ...(languageRows.length ? [{ label: 'Language', items: languageRows }] : []),
         { label: 'Tools', items: [
           { label: 'Word count', icon: 'wordCount', run: () => { const s = documentStats(editor.getJSON()); void tell(`Document: ${s.words} words. Selection: ${selWords} words. ${s.characters} characters (${s.charactersNoSpaces} without spaces), ${s.paragraphs} paragraphs. About ${s.readingMinutes} minutes to read. Reference list excluded.`); } },
           { label: isReading() ? 'Stop reading aloud' : 'Read aloud', icon: 'readAloud', run: () => { if (!readAloud(editor)) void tell('Select some text, or put the cursor where reading should start.'); } },
@@ -991,14 +1015,11 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
       {writing && page && PageBar()}
       {writing && !page && (
         <div className="ne-bar cd-bar" role="toolbar" aria-label="Formatting">
-          {B(<Glyph icon="bold" size={16} />, editor.isActive('bold'), () => editor.chain().focus().toggleBold().run(), 'Bold')}
-          {B(<Glyph icon="italic" size={16} />, editor.isActive('italic'), () => editor.chain().focus().toggleItalic().run(), 'Italic')}
-          {B(<Glyph icon="underline" size={16} />, editor.isActive('underline'), () => editor.chain().focus().toggleUnderline().run(), 'Underline')}
-          <TextColorTool editor={editor} />
-          <HighlightTool editor={editor} />
+          {undoTools}
+          {textTools}
           {gate('heading') !== 'hide' && (
             <NSelect
-              className="ne-style"
+              className="ne-style tb-box"
               aria-label="Paragraph style"
               value={editor.isActive('heading', { level: 1 }) ? 'h1' : editor.isActive('heading', { level: 2 }) ? 'h2' : editor.isActive('heading', { level: 3 }) ? 'h3' : 'p'}
               onChange={(e) => {
@@ -1013,66 +1034,16 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
               <option value="h3">Heading 3</option>
             </NSelect>
           )}
-          {B('•', editor.isActive('bulletList'), () => editor.chain().focus().toggleBulletList().run(), 'List')}
-          {B('1.', editor.isActive('orderedList'), () => editor.chain().focus().toggleOrderedList().run(), 'Numbered list')}
-          {(['left', 'center', 'right', 'justify'] as const).map((a) =>
-            B(
-              <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" aria-hidden="true">
-                <path d={a === 'left' ? 'M2 3h12M2 6.5h8M2 10h12M2 13.5h8' : a === 'center' ? 'M2 3h12M4 6.5h8M2 10h12M4 13.5h8' : a === 'right' ? 'M2 3h12M6 6.5h8M2 10h12M6 13.5h8' : 'M2 3h12M2 6.5h12M2 10h12M2 13.5h12'} />
-              </svg>,
-              editor.isActive({ textAlign: a }),
-              () => editor.chain().focus().setTextAlign(a).run(),
-              { left: 'Align left', center: 'Centre', right: 'Align right', justify: 'Justify' }[a],
-            ),
-          )}
-          {gate('table') !== 'hide' && B(<UiIcon name="task" size={14} />, editor.isActive('table'), () => (leaveSelection(editor), editor).chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run(), 'Insert a table')}
-          {B(<UiIcon name="picture" size={14} />, false, () => pickPictures(editor), 'Insert a picture')}
+          {listTools}
+          {alignTool}
+          {gate('table') !== 'hide' && tableTool}
+          {pictureTool}
           {profileTeacher && <CiteTool editor={editor} />}
-          <span className="ne-sep" aria-hidden="true" />
-          {gate('definition') !== 'hide' && B(
-            <span className="ne-def">Aa</span>,
-            editor.isActive('definition'),
-            () => {
-              if (editor.state.selection.empty && !editor.isActive('definition')) return;
-              setDefOpen(true);
-            },
-            'Definition: select a word, then add its meaning',
-            editor.state.selection.empty && !editor.isActive('definition'),
-          )}
-          {gate('icons') !== 'hide' && <IconTool editor={editor} />}
-          {gate('symbols') !== 'hide' && <SymbolTool editor={editor} />}
-          {gate('pron') !== 'hide' && <ProsodyTool editor={editor} />}
-          <span className="ne-sep" aria-hidden="true" />
-          {B('↶', false, () => editor.chain().focus().undo().run(), 'Undo')}
-          {B('↷', false, () => editor.chain().focus().redo().run(), 'Redo')}
-          {page && (
-            <>
-              <span className="ne-sep" aria-hidden="true" />
-              <PageTools editor={editor} layout={layout} setLayout={setLayout} />
-            </>
-          )}
+          {languageTools}
           <span style={{ flex: 1 }} />
-          {B(<span className="ti-row"><UiIcon name="plus" size={14} /><span>Add</span></span>, false, () => setGallery({}), 'Everything you can add. You can also type / in the text.')}
-          {page && (
-            <span className="cd-wc-wrap">
-              {B(<span className="ti-row"><span className="cd-wc-ic">123</span><span>Word count</span></span>, wcOpen, () => setWcOpen((v) => !v), 'How many words, in all and in the selection')}
-              {wcOpen && (
-                <span className="cd-wc" role="status">
-                  <b>Word count</b>
-                  <span className="cd-wc-row">
-                    <span>Document</span>
-                    <b>{wordCount(editor.getJSON())}</b>
-                  </span>
-                  <span className="cd-wc-row">
-                    <span>Selected</span>
-                    <b>{anySel ? selWords : '–'}</b>
-                  </span>
-                  <span className="hint">Without the reference list, as assignments count them.</span>
-                </span>
-              )}
-            </span>
-          )}
-          {canComment && B(<UiIcon name="discuss" size={15} />, false, startComment, quote ? 'Comment on the selection' : 'Select some text to comment on it', !quote)}
+          <span className="tool-sep" aria-hidden="true" />
+          {commentTool}
+          {addTool}
         </div>
       )}
       {!writing && canComment && (
@@ -1107,7 +1078,7 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
           {!page && heads.length > 0 && (
             <div className={'cd-toc' + (toc ? ' open' : '')}>
               <button type="button" className="cd-toc-btn" onClick={() => setToc((v) => !v)} aria-expanded={toc} aria-label={toc ? 'Hide the contents' : 'Show the contents'} data-tip={toc ? 'Hide the contents' : 'Contents'}>
-                <SV d="M4 6h16M4 12h11M4 18h13" size={16} />
+                <Glyph icon="toc" size={16} />
               </button>
               {toc && (
                 <nav className="cd-toc-list" aria-label="Contents">
@@ -1183,7 +1154,7 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
           </EditorClassContext.Provider>
         </div>
         {canComment && <MarginComment editor={editor} onComment={startComment} />}
-        {(activeComment || hoverComment) && <style>{[activeComment, hoverComment].filter(Boolean).map((id) => `.cm-mark[data-comment="${String(id).replace(/[^\w-]/g, '')}"]`).join(',')}{'{ background: color-mix(in srgb, #f2b84b 52%, transparent) !important; box-shadow: 0 2px 0 #e2a32e; }'}</style>}
+        {(activeComment || hoverComment) && <style>{[activeComment, hoverComment].filter(Boolean).map((id) => `.cm-mark[data-comment="${String(id).replace(/[^\w-]/g, '')}"]`).join(',')}{'{ background: color-mix(in srgb, var(--accent) 30%, transparent) !important; box-shadow: 0 2px 0 var(--accent); }'}</style>}
         {(!page || showSide) && <aside className={'cd-side' + (side === 'none' && !sugg.length && !open.length ? ' empty' : '')}>
           {page && narrow && <button type="button" className="win-btn cd-side-x" aria-label="Close comments and suggestions" onClick={() => (setSide('none'), setDraft(null))}><UiIcon name="close" size={17} /></button>}
           <span className="seg small-seg cd-tabs">
@@ -1322,20 +1293,20 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
           onLink={() => setLinkOpen(true)}
           actions={{
             stress: () => questionFromWords(editor, 'stress'),
-            ipa: () => editor.chain().focus().insertContent([{ type: 'text', text: ' ' }, newIpa('RP')]).run(),
+            ipa: addPhonemic,
           }}
           extra={[
-            { label: 'Comment', icon: 'comment', hint: 'on the selection', run: startComment, show: !!quote && canComment },
-            { label: 'Footnote', icon: 'footnote', run: () => { editor.chain().focus().setTextSelection(editor.state.selection.to).insertContent({ type: 'footnote', attrs: { text: '' } }).run(); }, show: eff === 'edit' },
+            { label: 'Comment', icon: 'comment', hint: COMMENT_KEY, run: startComment, show: !!quote && canComment },
+            { label: 'Footnote', icon: 'footnote', hint: commandHint('footnote'), run: () => { editor.chain().focus().setTextSelection(editor.state.selection.to).insertContent({ type: 'footnote', attrs: { text: '' } }).run(); }, show: eff === 'edit' },
             { label: 'Paragraph', icon: 'styles', items: [
-              { label: 'Normal text', icon: 'text', run: () => editor.chain().focus().setParagraph().run(), show: !editor.isActive('paragraph') },
-              { label: 'Heading 1', icon: 'heading', run: () => editor.chain().focus().setHeading({ level: 1 }).run(), show: !editor.isActive('heading', { level: 1 }) },
-              { label: 'Heading 2', icon: 'heading', run: () => editor.chain().focus().setHeading({ level: 2 }).run(), show: !editor.isActive('heading', { level: 2 }) },
-              { label: 'Heading 3', icon: 'heading', run: () => editor.chain().focus().setHeading({ level: 3 }).run(), show: !editor.isActive('heading', { level: 3 }) },
+              { label: 'Normal text', icon: 'text', hint: commandHint('normalText'), run: () => editor.chain().focus().setParagraph().run(), show: !editor.isActive('paragraph') },
+              { label: 'Heading 1', icon: 'heading', hint: commandHint('heading1'), run: () => editor.chain().focus().setHeading({ level: 1 }).run(), show: !editor.isActive('heading', { level: 1 }) },
+              { label: 'Heading 2', icon: 'heading', hint: commandHint('heading2'), run: () => editor.chain().focus().setHeading({ level: 2 }).run(), show: !editor.isActive('heading', { level: 2 }) },
+              { label: 'Heading 3', icon: 'heading', hint: commandHint('heading3'), run: () => editor.chain().focus().setHeading({ level: 3 }).run(), show: !editor.isActive('heading', { level: 3 }) },
               'sep',
-              { label: 'Bulleted list', icon: 'bulletList', run: () => editor.chain().focus().toggleBulletList().run() },
-              { label: 'Numbered list', icon: 'numberedList', run: () => editor.chain().focus().toggleOrderedList().run() },
-              { label: 'Checklist', icon: 'checklist', run: () => editor.chain().focus().toggleTaskList().run() },
+              { label: 'Bulleted list', icon: 'bulletList', hint: commandHint('bulletList'), run: () => editor.chain().focus().toggleBulletList().run() },
+              { label: 'Numbered list', icon: 'numberedList', hint: commandHint('numberedList'), run: () => editor.chain().focus().toggleOrderedList().run() },
+              { label: 'Checklist', icon: 'checklist', hint: commandHint('checklist'), run: () => editor.chain().focus().toggleTaskList().run() },
             ] },
             { label: 'SuiteScript', icon: 'code', show: !!teacher, items: [
               { label: tabs.length > 1 ? 'Edit this tab as SuiteScript' : 'Edit the document as SuiteScript', icon: 'code', run: editDocumentAsSuiteScript, show: eff === 'edit' },
@@ -1569,7 +1540,7 @@ function PersonCard({ p, r, me, onClose }: { p: { name: string; color: string; u
     try {
       const role = (r: string | undefined) => (r === 'learner' ? 'learner' : 'teacher') as 'teacher' | 'learner';
       const id = await openChat({ key: user.uid, name: user.displayName || profile?.displayName || 'Me', role: role(profile?.role) }, [{ key: p.uid, name: p.name, role: role(info?.role) }]);
-      window.open('/messages?c=' + id, '_blank');
+      window.open('/people?c=' + id, '_blank');
       onClose();
     } catch {
       setBusy(false);

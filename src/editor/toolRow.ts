@@ -14,8 +14,9 @@ export const useToolRow = () => useContext(ToolRowContext);
 /** A field the row is acting on: its editor, what it can hold, and its own windows. */
 export type RowField = {
   editor: Editor;
-  /** As InstrEditor's `tools`: 'all' is the task instruction; 'words' adds a definition and a link to the marks. */
-  tools: 'all' | 'marks' | 'words' | 'card';
+  /** As InstrEditor's `tools`: 'all' is the task instruction; 'words' adds a definition and a link to the marks.
+   *  'notes' is the teacher's notes under the task: marks, headings, lists and web links. */
+  tools: 'all' | 'marks' | 'words' | 'card' | 'notes';
   definition?: () => void;
   link?: () => void;
 };

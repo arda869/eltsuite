@@ -10,7 +10,7 @@ import './home-rest.css';
 import './tour.css';
 
 // 2.16 The Tour: the apps by what a teacher does. Every part and every app has its own anchor
-// (/tour#designer), so a post can link straight to it.
+// (/tour#recordings), so a post can link straight to it.
 type Entry = { id: string; name: string; app?: string; lines: string[] };
 type Part = { id: string; menu: string; heading: string; shots: Shot[]; entries: Entry[] };
 
@@ -22,8 +22,7 @@ const PARTS: Part[] = [
     { id: 'timetable', app: 'timetable', name: 'Timetable', lines: ['Your classes and meetings, week by week.'] },
     { id: 'home', app: 'home', name: 'Home', lines: ['Your day at a glance, and the work you last opened.'] },
   ] },
-  { id: 'make', menu: 'Make materials', heading: 'Make materials that fit your lesson.', shots: [SHOTS.r3, SHOTS.t5, SHOTS.t2], entries: [
-    { id: 'designer', app: 'design', name: 'Design', lines: ['Make posters, flashcards, labelled pictures and classroom games.', 'Free pictures from Wikimedia Commons come with their credit line.'] },
+  { id: 'make', menu: 'Make materials', heading: 'Make materials that fit your lesson.', shots: [SHOTS.t5, SHOTS.t2], entries: [
     { id: 'media-editor', app: 'media', name: 'Media Editor', lines: ['Record and edit the listening for your lesson, with its script.', 'Each speaker can have their own track and voice.', 'Edit classroom clips and add captions.'] },
     { id: 'pdf', app: 'pdf', name: 'PDF', lines: ['Write on PDFs, alone or with colleagues.', 'Scanned pages become searchable, on your own computer.'] },
     { id: 'communicative-activities', name: 'Communicative activities', lines: ['Board games, bingo, cards and dominoes, ready to fill with your language.', 'Play them on screen or print them to cut out.'] },
@@ -32,7 +31,7 @@ const PARTS: Part[] = [
   { id: 'teach', menu: 'Teach', heading: 'Teach from the lesson you prepared.', shots: [SHOTS.d3Screen, SHOTS.r7], entries: [
     { id: 'teach-live', name: 'Teach live', lines: ['Open your lesson and teach it live.', 'Reveal each step and see learners’ answers as they arrive.'] },
     { id: 'rooms', app: 'rooms', name: 'Rooms', lines: ['Audio and video calls, and a video room for each class.'] },
-    { id: 'print', name: 'Print', lines: ['Every lesson becomes A4 pages laid out like a coursebook.', 'The answer key and cut-out cards come with it.'] },
+    { id: 'print', name: 'Print', lines: ['Every lesson becomes professionally designed A4 pages.', 'The answer key and cut-out cards come with it.'] },
   ] },
   { id: 'follow-up', menu: 'Follow up', heading: 'Let learner work inform what comes next.', shots: [SHOTS.r8], entries: [
     { id: 'answers', name: 'Answers and feedback', lines: ['Look at each answer, add a mark or a comment.', 'Keep good work in a learner’s portfolio.'] },
@@ -40,11 +39,9 @@ const PARTS: Part[] = [
     { id: 'messages', app: 'messages', name: 'Messages', lines: ['Chat with learners and colleagues, next to the work you’re talking about.'] },
   ] },
   { id: 'grow', menu: 'Grow', heading: 'Keep your own learning close.', shots: [SHOTS.d4After], entries: [
-    { id: 'teachers-companion', app: 'development', name: 'Teacher’s Companion', lines: ['Reflect, plan and talk through your teaching.', 'It asks good questions. You decide what to try.'] },
-    { id: 'reading-journal', name: 'Reading Journal', lines: ['Keep notes on what you read about teaching, and bring them to the Companion.'] },
+    { id: 'reading-journal', name: 'Reading Journal', lines: ['Keep notes on what you read about teaching.'] },
     { id: 'collab', app: 'collab', name: 'Collab', lines: ['Write documents together, live, with comments and suggestions.', 'Pronunciation marks work there too.'] },
     { id: 'colleagues', app: 'colleagues', name: 'Colleagues', lines: ['The teachers you work with, and what you share with them.'] },
-    { id: 'guide', app: 'guide', name: 'Guide', lines: ['How ELT Suite works, with things to try.'] },
   ] },
 ];
 

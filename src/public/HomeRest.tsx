@@ -171,11 +171,11 @@ export function NewInHub() {
 
 // 2.10 The ELT Suite workspace: six apps, and the rest under Show all apps. Each goes to its part of the Tour.
 export const TOUR_ANCHOR: Record<string, string> = {
-  classes: 'classes', resourcehub: 'resource-hub', collab: 'collab', design: 'designer', media: 'media-editor', development: 'teachers-companion',
-  pdf: 'pdf', rooms: 'rooms', timetable: 'timetable', files: 'my-files', messages: 'messages', colleagues: 'colleagues', home: 'home', guide: 'guide',
+  classes: 'classes', resourcehub: 'resource-hub', collab: 'collab', media: 'media-editor',
+  pdf: 'pdf', rooms: 'rooms', timetable: 'timetable', files: 'my-files', messages: 'messages', colleagues: 'colleagues', home: 'home',
 };
-const FIRST = ['classes', 'resourcehub', 'collab', 'design', 'media', 'development'];
-const MORE = ['pdf', 'rooms', 'timetable', 'files', 'messages', 'colleagues', 'home', 'guide'];
+const FIRST = ['classes', 'resourcehub', 'collab', 'pdf', 'media', 'files'];
+const MORE = ['rooms', 'timetable', 'messages', 'colleagues', 'home'];
 const app = (k: string) => SUITE_APPS.find((a) => a.k === k)!;
 
 function AppTile({ k }: { k: string }) {

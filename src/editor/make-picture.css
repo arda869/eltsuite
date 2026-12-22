@@ -1,0 +1,21 @@
+/* Make a picture with AI, in the picture window (MakePicture.tsx). */
+.mkp { display: flex; flex-direction: column; gap: 12px; }
+.mkp > * { flex: none; }
+.mkp .aik-actions, .mkp .aik-notice, .mkp .aik-actions-note, .mkp .aik-field, .mkp .aik-examples { margin: 0; }
+.mkp .aik-actions .aik-actions-note { margin-top: 8px; }
+.mkp textarea { min-height: 72px; width: 100%; box-sizing: border-box; resize: vertical; }
+.mkp-looks { margin: 0; padding: 0; border: 0; min-width: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(148px, 1fr)); gap: 8px; }
+.mkp-looks legend { padding: 0; margin: 0 0 8px; font: 600 13.5px/1.4 var(--sans); color: var(--ink); }
+.mkp-looks label { display: flex; align-items: flex-start; gap: 8px; padding: 8px 12px; border: 1px solid var(--hair-strong); border-radius: 12px; background: var(--paper); cursor: pointer; }
+.mkp-looks label:hover { background: var(--surface); }
+.mkp-looks label.on { border-color: var(--accent-text); box-shadow: inset 0 0 0 1px var(--accent-text); }
+.mkp-looks label:focus-within { outline: 2px solid var(--accent-text); outline-offset: 2px; }
+.mkp-looks input { margin: 4px 0 0; accent-color: var(--accent-text); outline: 0; }
+.mkp-looks b { display: block; font: 600 13.5px/1.4 var(--sans); color: var(--ink); }
+.mkp-looks small { display: block; font: 12.5px/1.4 var(--sans); color: var(--muted); }
+.mkp-looks:disabled label { opacity: .6; cursor: default; }
+.mkp-made { margin: 0; display: flex; flex-direction: column; gap: 12px; }
+.mkp-made img { display: block; max-width: 100%; max-height: 280px; margin: 0 auto; border-radius: 12px; }
+.mkp-made figcaption { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; font: 14px/1.4 var(--sans); color: var(--ink); }
+.mkp-made-acts { display: flex; gap: 8px; }
+.mkp-made-acts .btn { height: 36px; }

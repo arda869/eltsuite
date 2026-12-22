@@ -22,9 +22,8 @@ try {
   const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
   const teacher = await context.newPage();
   await teacher.goto(`${base}/dev.html?seed&as=teacher`);
-  await teacher.waitForFunction(async () => {
-    if (!window.__mockReady) return false;
-    await window.__mockReady;
+  await teacher.waitForFunction(() => {
+    if (!window.__mockDone) return false;
     return !!localStorage.getItem('mockdemo');
   }, null, { timeout: 180000 });
   await teacher.waitForLoadState('networkidle');
@@ -46,7 +45,7 @@ try {
   if (screenshots) await learner.screenshot({ path: `${screenshots}/live-lesson-learner-join.png` });
   await learner.getByLabel('Your name').fill('Mia');
   await learner.getByRole('button', { name: 'Join lesson' }).click();
-  await learner.getByRole('heading', { name: 'You’re in!' }).waitFor();
+  await learner.getByRole('heading', { name: 'You’re in.' }).waitFor();
   assert.equal(await learner.getByRole('group', { name: 'Tell your teacher' }).getByRole('button').count(), 3);
   await learner.getByRole('button', { name: 'Raise your hand' }).click();
   await teacher.getByText('Hand raised').waitFor({ timeout: 10000 });
@@ -74,8 +73,8 @@ try {
   if (screenshots) await learner.screenshot({ path: `${screenshots}/live-lesson-learner-task.png` });
   await learner.getByRole('button', { name: 'Send answer' }).click();
   await teacher.getByText('0 / 1').waitFor({ timeout: 10000 });
-  await teacher.getByRole('button', { name: 'End lesson' }).click();
-  await teacher.getByRole('dialog', { name: 'Finish this session?' }).getByRole('button', { name: 'End and save results' }).click();
+  await teacher.getByRole('button', { name: 'End the lesson' }).click();
+  await teacher.getByRole('dialog', { name: 'End the lesson?' }).getByRole('button', { name: 'End the lesson' }).click();
   await teacher.getByRole('heading', { name: 'Lesson finished' }).waitFor();
   await teacher.getByRole('link', { name: 'View results' }).click();
   await teacher.getByRole('heading', { name: 'Previous live lessons' }).waitFor();
@@ -155,7 +154,7 @@ try {
   await openLessonMenu(teacher, 'Teach');
   await teacher.getByRole('menuitem', { name: /Invite learners/ }).waitFor();
   await teacher.keyboard.press('Escape');
-  await (await openLessonMenu(teacher, 'Tools')).getByRole('menuitem', { name: 'Discuss with Teacher’s Companion', exact: true }).waitFor();
+  await (await openLessonMenu(teacher, 'Tools')).getByRole('menuitem', { name: 'Use your own AI…', exact: true }).waitFor();
   await teacher.keyboard.press('Escape');
   await teacher.evaluate(()=>(localStorage.setItem('ll.sheetView','1'),window.dispatchEvent(new CustomEvent('elt:lesson-view',{detail:'paper'}))));
   await teacher.locator('.lesson-file-shell .sh-split').waitFor();
@@ -168,14 +167,22 @@ try {
     const task = document.querySelector('.lesson-file-shell main.task-frame')?.getBoundingClientRect();
     const notes = document.querySelector('.lesson-file-shell .pn')?.getBoundingClientRect();
     const sidebar = document.querySelector('.lesson-file-shell .task-list')?.getBoundingClientRect();
-    return { task: task && { left: task.left, right: task.right, bottom: task.bottom }, notes: notes && { left: notes.left, right: notes.right, top: notes.top }, sidebar: sidebar && { bottom: sidebar.bottom }, toolbarVisible: !!document.querySelector('.lesson-file-shell .pn .notes-tools'), viewport: innerWidth };
+    return { task: task && { left: task.left, right: task.right, bottom: task.bottom }, notes: notes && { left: notes.left, right: notes.right, top: notes.top }, sidebar: sidebar && { bottom: sidebar.bottom }, ownBar: !!document.querySelector('.lesson-file-shell .pn .notes-tools'), viewport: innerWidth };
   });
   assert.ok(editorLayout.task && editorLayout.notes && Math.abs(editorLayout.task.left - editorLayout.notes.left) <= 1 && Math.abs(editorLayout.task.right - editorLayout.notes.right) <= 1, `task and notes share the same edges: ${JSON.stringify(editorLayout)}`);
   assert.ok(editorLayout.notes.top - editorLayout.task.bottom >= 8 && editorLayout.notes.top - editorLayout.task.bottom <= 12, `notes sit directly below the task: ${JSON.stringify(editorLayout)}`);
-  assert.ok(editorLayout.toolbarVisible, 'the teacher notes toolbar is ready without an extra click');
+  // One row of text tools for the lesson: it acts on the notes while the cursor is in them.
+  assert.equal(editorLayout.ownBar, false, 'the notes have no second text bar');
   assert.equal(await teacher.locator('.dp.k-lesson > .suite-topbar input.dp-title').inputValue(), 'My standalone lesson');
   const notesEditor = teacher.locator('.lesson-file-shell .pn .ProseMirror');
   await notesEditor.fill('Private teaching reminder');
+  const row = teacher.locator('.lesson-tools-row .toolbar.tb-field');
+  await row.waitFor();
+  await teacher.keyboard.press('Control+a');
+  await row.getByRole('button', { name: 'Bold', exact: true }).click();
+  await notesEditor.locator('strong').getByText('Private teaching reminder').waitFor();
+  assert.equal(await row.getByRole('button', { name: 'Heading', exact: true }).isEnabled(), true, 'a heading can be made in the notes');
+  assert.equal(await row.getByRole('button', { name: 'Grammar', exact: true }).isEnabled(), false, 'tools the notes cannot hold are greyed');
   await teacher.waitForFunction(() => JSON.parse(localStorage.getItem('mockfs'))['sharedDocs/standalone-file/taskNotes/task-1']?.text === 'Private teaching reminder');
   await teacher.reload();
   await teacher.locator('.lesson-file-shell .pn .ProseMirror').getByText('Private teaching reminder').waitFor();

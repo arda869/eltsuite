@@ -19,8 +19,8 @@ Every word on the site, in emails and in notifications follows this. Read it bef
   no hype ("amazing", "powerful", "seamless", "unleash", "revolutionise", "journey").
 - **Short sentences, everyday words.** Say what a thing does and what to do next. One idea per sentence.
 - **British English:** organisation, colour, centre, programme, licence (noun), enrol, practise (verb).
-- **Sentence case** everywhere: buttons, headings, tabs, menus. Only names keep capitals (Classes,
-  Studio, Rooms, Collab, Slides, Print, Files, Design, Teach live, Super Admin).
+- **Sentence case** everywhere: buttons, headings, tabs, menus. Only names keep capitals (Classes, People,
+  Studio, Rooms, Collab, Slides, Print, Files, Teach live, Super Admin).
 - **Buttons are verbs** that say what happens: "Make a class", "Save", "Send invitation". Not "OK",
   "Submit" or "Click here". Use "make" over "create" in everyday copy.
 - **Errors:** say what happened, then what to do, and reassure if work is safe. Never blame the teacher.
@@ -64,8 +64,10 @@ Every new or changed screen follows these. Change them only when the owner asks.
   own actions, the main one last (Share, or Teach live in a class lesson).
 - **Same height in a row:** 36 px in bars and panels, 30 px when small. Icons are centred in their tiles.
   Spacing comes from 4, 8, 12, 16, 24, 32, 48 and 64 px.
-- **Paper settings live with the task.** The instruction pair, gaps and writing space are set in the
-  task, not in a separate bar or fold.
+- **Paper settings live with the task.** Gaps and writing space are set in the task, not in a separate
+  bar or fold. A task has one instruction, for screen and paper. An older separate paper instruction
+  still prints until the teacher removes it (“Use the same on paper”, under the instruction).
+  Nothing adds one (`src/lib/paperInstruction.ts`).
 
 ## How printed worksheets look
 
@@ -109,6 +111,10 @@ version of a question type must keep to it. Change these rules only when the own
   sheets, scissors in the accent.
 - **Footer:** the class and lesson in Karla 6.8pt on the left, the page number in a solid accent chip on
   the right. The answer key and teacher's notes are numbered apart; cut-outs are not numbered.
+- **Communicative activities:** white with outlines, no large shaded areas. One that needs no cutting prints compact in
+  the lesson, and the teacher can move it to a worksheet of its own. One that needs cutting always has a worksheet.
+  Worksheets carry the header band and come after the lesson, before the answer key. How to play prints only with
+  teacher's notes. A printed lesson has one QR code for all its sound and video.
 - **Colour prints exactly** (`print-color-adjust: exact`) and pages have no browser margins.
 
 ## Lesson styles
@@ -152,15 +158,15 @@ recounted every 15 minutes by `scripts/space.mjs`; call minutes come from Daily 
 which also pauses the organisation's class rooms past the limit (`video.paused`); the rules stop new
 calls (`callRooms`), new teachers joining and codes being made past the limits.
 
-## Design
+## Pictures
 
-Design (`src/design/`, kind `design` in `sharedDocs`) makes posters, flashcards, labelled pictures and
-worksheets. Pages are `dpages`, every thing on a page is its own record in `dels` (so people editing
-together see each other's changes at once), the accent colour is `dmeta/main`, and pictures are the file's
-own media (`doc:<id>`). `src/design/render.ts` draws a page on a canvas, the same way on screen and for
-downloads. Teaching tools: numbered labels with a learners' copy (words become lines), a word bank, covers
-(blur, pixels, a plain cover, a mystery card), learner A / learner B things, cut-out cards, background
-removal and print-friendly pictures. Free pictures come from Wikimedia Commons, with a credit line.
+A picture is added from one window everywhere (`src/editor/Picture.tsx`): My Files, Upload, Make a
+picture with AI (`MakePicture.tsx`, teachers only) and Wikimedia Commons (`src/lib/commons.ts`, with a
+credit line). Pictures in My Files open over the page (`src/lib/pictures.ts`,
+`src/components/FilePictureViewer.tsx`): it is not an app and edits nothing. Lessons use the same viewer
+(`PictureViewer.tsx`). Charts and maps are drawn and edited in `src/figures/`, in lessons only. The
+Design app was removed in December 2026: a leftover file of a kind that isn't in `KIND_LABEL` shows as a
+plain file that can only be deleted.
 
 ## AI models
 
@@ -204,10 +210,23 @@ currently means anyone signed in to ELT Suite; the sharing screen says this plai
 
 ## GIF search
 
-Messages uses GIPHY's Web SDK fetch API and requests G-rated GIFs. The super admin adds the public Web
+Chats use GIPHY's Web SDK fetch API and request G-rated GIFs. The super admin adds the public Web
 SDK key in the GIF picker; it is stored in `admin/gif.giphyKey` and checked before saving. An old
 Tenor key, if present, stays in use until the GIPHY key is added. The picker also accepts a GIF
 from the teacher's device when no key is set. Keep GIPHY attribution visible.
+
+## People
+
+People (`/people`, `src/pages/people/`) is one app for colleagues, learners and chats. It took over Messages
+and Colleagues: `/messages` and `/colleagues` lead there with everything they were given (`OldPeopleAddress`).
+`?c=` is a chat (`&m=` a message in it), `?p=` a person, `?invite` the invitation page, `?show=` colleagues,
+learners or groups. The list is on the left, the chat or a home in the middle, the person on the right (from
+1180 px; below that a button in the chat's bar opens it, and at 820 px one pane shows at a time). Learners see
+the list and the chat only, and it is still called Messages for them. The chat itself is `ChatView` in
+`src/pages/MessagesPage.tsx`, shared with the small windows (`ChatDock.tsx`) and Record together. The person's
+pane shows only what has a real source; a part with nothing behind it is left out. The Messages and Colleagues
+switches in Super Admin and Organisation admin still work: either one keeps People in the app list, and with
+Colleagues off its parts are not shown. The Messages button in the top bar opens the short list, as before.
 
 ## Collab documents: tabs, outline and page setup
 
@@ -233,7 +252,7 @@ Ctrl+K (⌘K) or Search in the top bar (`src/search/`). `sources.ts` gathers wha
 files and the words in Collab documents (`sharedDocs/{id}/index/text`, written as the document is
 edited, with `searchAt` on the file) and scanned PDFs (`ocr`), recordings' and videos' scripts (also
 `mediaScripts` kept with a class, and the captions in video projects), chats and their
-messages, classes, topics, lessons, learners (also by email or “student”), colleagues, the Resource Hub, apps, the Guide, each setting (opening
+messages, classes, topics, lessons, learners (also by email or “student”), colleagues, the Resource Hub, apps, each setting (opening
 its part of Settings) and, for those who run them, Super Admin and Organisation admin pages and their teachers. Words in an
 entry's `keys` find it without being shown. Message
 and document words are cached in the browser (IndexedDB, `kv.ts`) and topped up with only what is new.

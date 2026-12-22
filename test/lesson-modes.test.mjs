@@ -1,12 +1,13 @@
 // Every lesson is one of three types (src/lib/lessonMode.ts): online, face-to-face with devices,
-// face-to-face with printouts (stored as f2f). An older lesson with no mode is online; self-practice
-// and older exams have no mode and keep every option. What each type can do is one table. Self-practice
+// face-to-face with printouts (stored as printouts). An older lesson with no mode is online, and one
+// stored as f2f (“Face-to-face”, before there were three types) is read as devices, which does all it
+// did. Self-practice and older exams have no mode and keep every option. What each type can do is one table. Self-practice
 // is homework, practice and flashcards (src/lib/itemKind.ts); the class page's dates and folded topics
 // come from src/lib/classList.ts.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
-import { mkdtemp } from 'node:fs/promises';
+import { mkdtemp, readFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -14,9 +15,9 @@ import { pathToFileURL } from 'node:url';
 const require = createRequire(import.meta.url);
 const { build } = createRequire(require.resolve('vite/package.json'))('esbuild');
 const out = await mkdtemp(join(tmpdir(), 'lesson-modes-'));
-await build({ entryPoints: ['src/lib/lessonMode.ts', 'src/lib/itemKind.ts', 'src/lib/classList.ts'], bundle: true, format: 'esm', platform: 'node', outdir: out });
+await build({ entryPoints: ['src/lib/lessonMode.ts', 'src/lib/itemKind.ts', 'src/lib/classList.ts', 'src/components/FileMarks.ts'], bundle: true, format: 'esm', platform: 'node', outdir: out });
 const load = (f) => import(pathToFileURL(join(out, f)));
-const m = await load('lessonMode.js'), k = await load('itemKind.js'), list = await load('classList.js');
+const m = await load('lib/lessonMode.js'), k = await load('lib/itemKind.js'), list = await load('lib/classList.js'), marks = await load('components/FileMarks.js');
 const { creationTypeOf } = await import('../functions/ai/creation-type.js');
 
 test('a lesson with no mode is online', () => {
@@ -29,10 +30,96 @@ test('a lesson with no mode is online', () => {
 });
 
 test('a stored mode is kept, and the first stored one wins', () => {
-  assert.equal(m.lessonModeOf({ mode: 'f2f' }), 'f2f');
-  assert.equal(m.modeOfItem({ type: 'lesson', mode: 'f2f' }), 'f2f');
-  assert.equal(m.lessonModeOf(undefined, { mode: 'f2f' }), 'f2f');
-  assert.equal(m.lessonModeOf({ mode: 'online' }, { mode: 'f2f' }), 'online');
+  assert.equal(m.lessonModeOf({ mode: 'printouts' }), 'printouts');
+  assert.equal(m.modeOfItem({ type: 'lesson', mode: 'printouts' }), 'printouts');
+  assert.equal(m.lessonModeOf(undefined, { mode: 'printouts' }), 'printouts');
+  assert.equal(m.lessonModeOf({ mode: 'online' }, { mode: 'printouts' }), 'online');
+  assert.equal(m.lessonModeOf({ mode: 'f2f' }, { mode: 'printouts' }), 'devices', 'an older f2f is a stored mode too, so it wins when it comes first');
+});
+
+// Every value a saved lesson can hold in `mode`, and the type it is read as.
+const STORED = [['online', 'online'], ['devices', 'devices'], ['printouts', 'printouts'], ['f2f', 'devices']];
+const NOT_STORED = [undefined, null, '', 'paper', 'F2F', 'Printouts', 'face-to-face', 0, 1, true, {}, ['f2f']];
+const ABILITIES = ['plansOnPaper', 'canTryAsLearner', 'canPrint', 'canSendPdf', 'canTeachLive', 'canTrack', 'canInteract', 'hasVideoRoom', 'playsOnScreen', 'checksAnswers', 'hasReports', 'learnersOpenIt'];
+const abilities = (mode) => Object.fromEntries(ABILITIES.map((f) => [f, m[f](mode)]));
+
+test('every stored value, an older one or none at all, is read as the right type', () => {
+  for (const [stored, type] of STORED) {
+    assert.equal(m.storedModeOf({ mode: stored }), type, stored);
+    assert.equal(m.lessonModeOf({ mode: stored }), type, stored);
+    assert.equal(m.modeOrDefault(stored), type, stored);
+    assert.equal(m.modeOfItem({ type: 'lesson', mode: stored }), type, 'a class lesson stored as ' + stored);
+    assert.equal(m.modeOfItem({ ltype: 'lesson', mode: stored }), type, 'a lesson file stored as ' + stored);
+    assert.equal(m.modeOfItem({ mode: stored }), type, 'a lesson with no type written, stored as ' + stored);
+    assert.equal(k.kindOfItem({ type: 'lesson', mode: stored }), type, 'the icon and name of a lesson stored as ' + stored);
+    assert.equal(k.kindLabel({ type: 'lesson', mode: stored }), m.MODE_LABEL[type]);
+    assert.ok(m.MODES.includes(m.storedModeOf({ mode: stored })), 'what is read is always one of the three types');
+    for (const type of ['homework', 'practice', 'exam', 'flashcards']) assert.equal(m.modeOfItem({ type, mode: stored }), null, `${type} has no type, whatever is stored`);
+  }
+  for (const none of NOT_STORED) {
+    assert.equal(m.storedModeOf({ mode: none }), undefined, JSON.stringify(none) + ' is no stored mode');
+    assert.equal(m.lessonModeOf({ mode: none }), 'online', JSON.stringify(none) + ' is online');
+    assert.equal(m.modeOrDefault(none), 'online');
+    assert.equal(m.modeOfItem({ type: 'lesson', mode: none }), 'online');
+  }
+  assert.equal(m.storedModeOf(), undefined);
+  assert.equal(m.storedModeOf(null, undefined, {}), undefined);
+});
+
+test('every stored value has the abilities of its type', () => {
+  for (const [stored, type] of STORED) {
+    assert.deepEqual(abilities(m.modeOfItem({ type: 'lesson', mode: stored })), abilities(type), stored);
+    // Even a value handed over as it was saved, without being read first, never misses the table.
+    assert.deepEqual(abilities(stored), abilities(type), stored + ', as saved');
+  }
+  for (const none of NOT_STORED) assert.deepEqual(abilities(m.modeOfItem({ type: 'lesson', mode: none })), abilities('online'), JSON.stringify(none));
+  assert.notDeepEqual(abilities('printouts'), abilities('devices'));
+  assert.deepEqual(abilities(null), abilities(undefined), 'something that is not a lesson keeps every option, null or not given');
+});
+
+test('a lesson saved as Face-to-face before there were three types does all it did', () => {
+  const saved = { type: 'lesson', title: 'Made last week', mode: 'f2f' };
+  for (const lesson of [saved, { ltype: 'lesson', mode: 'f2f' }, { mode: 'f2f' }]) {
+    const mode = m.modeOfItem(lesson);
+    assert.equal(m.canTeachLive(mode), true, 'it can be taught live');
+    assert.equal(m.learnersOpenIt(mode), true, 'a learner can open it');
+    assert.equal(m.canTrack(mode), true, 'answers and progress are there');
+    assert.equal(m.hasReports(mode), true, 'results and the lesson recap are there');
+    assert.equal(m.checksAnswers(mode), true, 'answers are checked');
+    assert.equal(m.canInteract(mode), true);
+    assert.equal(m.playsOnScreen(mode), true);
+    assert.equal(m.canPrint(mode), true, 'it is printed');
+    assert.equal(m.canSendPdf(mode), true);
+    assert.equal(m.canTryAsLearner(mode), true, 'and it gains As a learner');
+    assert.equal(m.plansOnPaper(mode), false);
+    assert.equal(m.hasVideoRoom(mode), false, 'it is taught in the room');
+  }
+  assert.equal(k.kindLabel(saved), 'Face-to-face, with devices');
+  assert.equal(k.KIND_ICON[k.kindOfItem(saved)], 'lessonDevices');
+  // It is not the printouts type, which has no live lesson and which learners do not open.
+  const paper = m.modeOfItem({ type: 'lesson', mode: 'printouts' });
+  assert.equal(m.canTeachLive(paper), false);
+  assert.equal(m.learnersOpenIt(paper), false);
+  assert.equal(m.hasReports(paper), false);
+});
+
+test('nothing new is stored as f2f, and each type has its icon and colour under its stored value', async () => {
+  assert.ok(!m.MODES.includes('f2f'));
+  for (const table of [m.MODE_LABEL, m.MODE_ABOUT, m.MODE_ICON, k.KIND_LABEL, k.KIND_ICON]) assert.ok(!('f2f' in table));
+  assert.deepEqual(Object.keys(m.MODE_LABEL), m.MODES);
+  assert.deepEqual(Object.keys(m.MODE_ABOUT), m.MODES);
+  assert.deepEqual(Object.keys(m.MODE_ICON), m.MODES);
+  const [tiles, styles, fileIcon] = await Promise.all(['src/components/lessonMode.css', 'src/styles.css', 'src/components/FileIcon.tsx'].map((f) => readFile(f, 'utf8')));
+  for (const mode of m.MODES) {
+    assert.ok(marks.FILE_MARKS[mode], 'a file mark for ' + mode);
+    assert.match(fileIcon, new RegExp(`^  ${mode}: \\{ icon: '${m.MODE_ICON[mode]}'`, 'm'), 'a file icon for ' + mode);
+    if (mode === 'online') continue; // the colour every tile starts with
+    assert.ok(tiles.includes(`.kind-tile[data-kind='${mode}'], [data-tone='${mode}']`), 'a tile colour for ' + mode);
+    assert.ok(tiles.includes(`:is(.kind-tile[data-kind='${mode}'], [data-tone='${mode}'])`), 'a dark tile colour for ' + mode);
+    assert.ok(styles.includes(`.file-ic.ls-${mode} {`), 'a file colour for ' + mode);
+  }
+  assert.equal(marks.FILE_MARKS.f2f, undefined);
+  for (const css of [tiles, styles]) assert.doesNotMatch(css, /['-]f2f\b/, 'no style is left under the older value');
 });
 
 test('homework, exams and practice have no mode and keep every option', () => {
@@ -50,15 +137,15 @@ test('each type offers its own options, and changing back brings them back', () 
   const screen = { canTryAsLearner: true, canSendPdf: true, canTeachLive: true, canTrack: true, canInteract: true, playsOnScreen: true, checksAnswers: true, hasReports: true, learnersOpenIt: true };
   assert.deepEqual(table('online'), { ...screen, hasVideoRoom: true }, 'online: a PDF to send, no Print');
   assert.deepEqual(table('devices'), { ...screen, canPrint: true }, 'devices: live and printed, no video room');
-  assert.deepEqual(table('f2f'), { plansOnPaper: true, canPrint: true, canSendPdf: true }, 'printouts: paper only, nothing live');
+  assert.deepEqual(table('printouts'), { plansOnPaper: true, canPrint: true, canSendPdf: true }, 'printouts: paper only, nothing live');
   assert.deepEqual(table(null), { ...screen, canPrint: true }, 'self-practice and older exams keep every option but video');
 });
 
 test('names, icons and the changed message follow the house style', () => {
-  assert.deepEqual(m.MODES, ['online', 'devices', 'f2f']);
-  assert.deepEqual(m.MODE_LABEL, { online: 'Online lesson', devices: 'Face-to-face, with devices', f2f: 'Face-to-face, with printouts' });
-  assert.deepEqual(m.MODE_ICON, { online: 'lessonOnline', devices: 'lessonDevices', f2f: 'lessonF2f' });
-  assert.match(m.switchedMessage('f2f'), /with printouts now\. You can print it as a worksheet\.$/);
+  assert.deepEqual(m.MODES, ['online', 'devices', 'printouts']);
+  assert.deepEqual(m.MODE_LABEL, { online: 'Online lesson', devices: 'Face-to-face, with devices', printouts: 'Face-to-face, with printouts' });
+  assert.deepEqual(m.MODE_ICON, { online: 'lessonOnline', devices: 'lessonDevices', printouts: 'lessonF2f' });
+  assert.match(m.switchedMessage('printouts'), /with printouts now\. You can print it as a worksheet\.$/);
   assert.match(m.switchedMessage('devices'), /with devices now\. You can teach it live or print it\.$/);
   assert.match(m.switchedMessage('online'), /online lesson now\. You can teach it live\.$/);
   for (const to of m.MODES) assert.doesNotMatch(m.switchedMessage(to), /!|student|user/i);

@@ -110,7 +110,6 @@ export const JOB_MODEL = {
   song_lyrics: 'gpt-6.1-sol', // candidate: Terra
   teaching_dialogue: 'gpt-6.1-sol', // candidate: Terra
   classroom_video_plan: 'gpt-6.1-sol', // candidate: Terra
-  teaching_coach: 'gpt-6.1-sol', // test both
   speaking_feedback: 'gpt-6.1-sol', // test both
   linguistics_analysis: 'gpt-6.1-sol', // test both
 };
@@ -154,7 +153,6 @@ const actions = [
   ['song_lyrics', 'Song lyrics', 'Write lyrics for teaching songs.', 'music'],
   ['teaching_dialogue', 'Teaching dialogues', 'Write dialogue scripts for recordings.', 'suite'],
   ['classroom_video_plan', 'Video planning', 'Prepare the script and scene plan for a video.', 'suite'],
-  ['teaching_coach', 'Teaching coach', 'Support reflective teaching conversations.', 'suite'],
   ['speaking_feedback', 'Speaking feedback', 'Provide feedback on recorded speaking tasks.', 'suite'],
   ['linguistics_analysis', 'Linguistics analysis', 'Analyse language for teaching and learning.', 'suite'],
 ];
@@ -211,8 +209,6 @@ export const MEDIA_ACTIONS = [
     ['lesson_image', 'Lesson illustrations', 'Generate illustrations and fallback pictures for lessons.', 'gpt-image-2.5-flare'],
     ['brief_image', 'SuiteScript pictures', 'Generate pictures from SuiteScript briefs.', 'gpt-image-2.5-sunburst'],
     ['definition_image', 'Definition pictures', 'Generate visual examples for teaching definitions.', 'gpt-image-2.5-sunburst'],
-    ['designer_image', 'Design pictures', 'Create pictures in Design, with optional reference images.', 'gpt-image-2.5-sunburst'],
-    ['designer_image_edit', 'Design picture edits', 'Edit, erase, restyle and create character variations.', 'gpt-image-2.5-sunburst'],
     ['video_character_image', 'Video character pictures', 'Create character reference pictures for videos.', 'gpt-image-2.5-sunburst'],
     ['import_picture', 'Imported picture recreation', 'Recreate illustrations from imported source pages.', 'gpt-image-2.5-flare'],
   ].map(([id, label, detail, defaultModel]) => ({ id, label, detail, defaultModel, group: 'image_generation', modality: 'image', models: [...imageModels] })),

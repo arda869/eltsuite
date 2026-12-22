@@ -19,12 +19,12 @@ try {
   const results = await page.evaluate(async () => {
     const { flattenTask, lessonDocx } = await import('/src/lib/worksheet.ts');
     const { inlineWorksheetHtml } = await import('/src/lib/worksheetHtml.ts');
-    const src = 'media:designer-map-or-chart';
+    const src = 'media:map-or-chart';
     const png = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Y9Zt0cAAAAASUVORK5CYII=';
     const check = async (width, size, columns, imageHeight = 800, paper = 'A4') => {
       const media = { [src]: { data: png, w: 1200, h: imageHeight } };
-      // Designer's rasterised map/chart enters Classes as an ordinary picture node.
-      const task = flattenTask({ title: 'Designer figure', content: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'picture', attrs: { src, alt: 'Designer map or chart', size, w: width } }] }] } });
+      // A map or chart saved as a picture enters Classes as an ordinary picture node.
+      const task = flattenTask({ title: 'Saved figure', content: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'picture', attrs: { src, alt: 'Map or chart', size, w: width } }] }] } });
       const picture = task.blocks.flatMap((block) => block.kind === 'p' ? block.runs : []).find((run) => run.pic)?.pic;
       const html = inlineWorksheetHtml(task, media);
       const word = await lessonDocx('Figure worksheet', [{ kind: 'task', task }], { header: false, key: width === 450, columns, paper, media });
@@ -54,7 +54,7 @@ try {
   assert.equal(wordWidth(results.preset), 200, 'Unresized pictures keep the original Word preset');
   assert.equal(wordWidth(results.tall), 480, 'A tall Letter map shrinks proportionally to fit below the worksheet heading');
   assert.equal(wordHeight(results.tall), 720, 'A tall Letter map leaves space for its heading on the first page');
-  console.log('PASS: Designer map/chart custom width reaches worksheet HTML and Word; presets and two-column fit remain intact');
+  console.log('PASS: map and chart picture custom width reaches worksheet HTML and Word; presets and two-column fit remain intact');
 } finally {
   await browser?.close();
   server.kill('SIGTERM');

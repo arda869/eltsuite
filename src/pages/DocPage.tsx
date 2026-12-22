@@ -1,11 +1,11 @@
 import { AccessRow, AddPeople, GeneralAccess, RoleMenu, ShareShell } from '../components/ShareShell';
 import { HelpMenu } from '../help/HelpMenu';
 import { MessagesButton } from '../components/MessagesButton';
-import { AccountMenu, AppMark, TopBar } from '../components/TopBar';
+import { AccountMenu, AppMark, TopBar, AppsGridButton } from '../components/TopBar';
 import { tell } from '../lib/ask';
 import { OrgLogo } from '../components/OrgLook';
 import { PdfFile } from '../pdf/PdfFile';
-import { lazy, Suspense, useEffect, useMemo, useState, useRef } from 'react';
+import { useEffect, useMemo, useState, useRef } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../lib/auth';
 import { auth } from '../lib/firebase';
@@ -25,15 +25,12 @@ import { useDirectory } from '../lib/directory';
 import type { Person } from '../lib/chat';
 import { UiIcon } from '../components/UiIcon';
 import { FileComments } from '../components/FileComments';
-import { isImageFile } from '../design/files';
 import { FileIcon, setFileFavicon } from '../components/FileIcon';
 import { PersonFace } from '../components/avatars';
 import { AnyFile } from '../components/AnyFile';
-import { NARROW, useMedia } from '../lib/useMedia';
 import '../lessons/lessonFileHeader.css';
 
 import { loadStart } from '../lib/fileStore';
-const DesignFile = lazy(() => import('../design/DesignerFile').then((m) => ({ default: m.DesignerFile })));
 
 // A collaborative document or slides on a page of its own, in its own tab: the title at the top,
 // sharing, and the whole window for writing.
@@ -57,7 +54,6 @@ export function DocPage() {
   const [menuSlot, setMenuSlot] = useState<HTMLSpanElement | null>(null);
   const [besideSlot, setBesideSlot] = useState<HTMLSpanElement | null>(null);
   const [lessonViewSlot, setLessonViewSlot] = useState<HTMLSpanElement | null>(null);
-  const narrow = useMedia(NARROW);
   const [setOpen, setSetOpen] = useState(false);
   const { user, profile } = useAuth();
   const shareToken = qs.get('share') ?? '';
@@ -99,12 +95,14 @@ export function DocPage() {
   const [start, setStart] = useState<string | null | undefined>(undefined);
   const startN = !lesson && d?.kind === 'doc' ? d.start ?? 0 : 0;
   useEffect(() => {
+    // Until the file is here, whether it has a starting text isn't known: saying “none” would open it empty.
+    if (!lesson && d === undefined) return setStart(undefined);
     if (!startN || !d) return setStart(null);
     let on = true;
     loadStart(d.id, startN).then((h) => on && setStart(h || null), () => on && setStart(null));
     return () => void (on = false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [d?.id, startN]);
+  }, [d?.id, d === undefined, startN]);
   useEffect(() => {
     if (d && d.owner === uid && d.kind !== 'file') {
       const m = () => void measureDoc(d);
@@ -134,12 +132,11 @@ export function DocPage() {
   const classId = lesson ? qs.get('c') ?? '' : '';
   const canRename = !lesson && role === 'edit' && (teacher || !!d?.folder);
   const others = d ? Object.keys(d.members ?? {}).length : 0;
-  const inDesigner = kind === 'design' || !!(d && isImageFile(d));
   // The top-left is the app this file belongs to, as on every screen.
-  const home = inDesigner ? { k: 'design', to: '/design', name: 'Design' } : kind === 'doc' ? { k: 'collab', to: '/collab', name: 'Collab' } : kind === 'pdf' ? { k: 'pdf', to: '/pdf', name: 'PDF' } : kind === 'pd' ? { k: 'files', to: '/reading', name: 'Reading Journal' } : kind === 'lesson' ? { k: 'lessons', to: '/lessons', name: 'Lessons' } : { k: 'files', to: '/my-files', name: 'My Files' };
+  const home = kind === 'doc' ? { k: 'collab', to: '/collab', name: 'Collab' } : kind === 'pdf' ? { k: 'pdf', to: '/pdf', name: 'PDF' } : kind === 'pd' ? { k: 'files', to: '/reading', name: 'Reading Journal' } : kind === 'lesson' ? { k: 'lessons', to: '/lessons', name: 'Lessons' } : { k: 'files', to: '/my-files', name: 'My Files' };
   const props = { docKey, title, modes, teacher, me: { uid, name }, classId, mediaSpace: lesson ? classId : 'doc:' + d!.id, display: 'inline' as const, canDownload: true };
   // After the path, for anyone but the owner: whose file it is and what they can do with it.
-  const note = lesson ? `${qs.get('cn') ? qs.get('cn') + ' · ' : ''}Shared with the class` : !teacher && d ? <span className="dp-sub">{`${d.ownerName}’s ${KIND_LABEL[kind].toLowerCase()} · ${ROLES.find((r) => r.k === role)?.label.toLowerCase()}`}</span> : undefined;
+  const note = lesson ? `${qs.get('cn') ? qs.get('cn') + ' · ' : ''}Shared with the class` : !teacher && d ? <span className="dp-sub">{`${d.ownerName}’s ${(KIND_LABEL[kind] ?? 'File').toLowerCase()} · ${ROLES.find((r) => r.k === role)?.label.toLowerCase()}`}</span> : undefined;
   // The page title, large at the top of the canvas, as in Loop.
   const heading = canRename ? (
     <textarea className="dp-h1" rows={1} value={title} placeholder="Untitled" onChange={(e) => setTitle(e.target.value.replace(/\n/g, ''))} onBlur={() => title.trim() !== d!.title && void renameDoc(d!.id, title).catch((e) => { setTitle(d!.title); void tell(e.message); })} onKeyDown={(e) => e.key === 'Enter' && (e.preventDefault(), (e.target as HTMLTextAreaElement).blur())} aria-label="Title" ref={(el) => { if (el) { el.style.height = 'auto'; el.style.height = el.scrollHeight + 'px'; } }} />
@@ -152,7 +149,7 @@ export function DocPage() {
         <TopBar file app={home.k} path={lesson ? [] : [{ label: home.name, to: home.to }]} note={note} menus={role === 'edit' ? <span ref={setMenuSlot} className="suite-slot" /> : undefined} beside={role === 'edit' ? <span ref={setBesideSlot} className="suite-slot" /> : undefined} title={canRename ? (
             <input className="dp-title" size={Math.max(6, title.length + 2)} value={title} onChange={(e) => setTitle(e.target.value)} onBlur={() => title.trim() !== d!.title && void renameDoc(d!.id, title)} onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()} aria-label="Title" />
           ) : (
-            <span className="dp-title ro">{title || KIND_LABEL[kind]}</span>
+            <span className="dp-title ro">{title || (KIND_LABEL[kind] ?? 'File')}</span>
           )}>
           <span ref={setLessonSlot} className="dp-lesson-slot" />
           <span className="lf-topbar-actions">
@@ -164,15 +161,14 @@ export function DocPage() {
       ) : (
       <header className="dp-bar">
         {/* The top left, built as in every bar: the app's icon goes up one step, the path is above the title. */}
-        <AppMark file app={home.k} path={[{ label: home.name, to: home.to }]} note={note} menus={kind === 'doc' ? <span ref={setMenuSlot} className="suite-slot" /> : undefined} beside={kind === 'doc' && narrow ? <span ref={setBesideSlot} className="suite-slot" /> : undefined} title={canRename ? (
+        <AppMark file app={home.k} path={[{ label: home.name, to: home.to }]} note={note} menus={kind === 'doc' ? <span ref={setMenuSlot} className="suite-slot" /> : undefined} beside={kind === 'doc' ? <span ref={setBesideSlot} className="suite-slot" /> : undefined} title={canRename ? (
             <input className="dp-title" size={Math.max(6, title.length + 2)} value={title} onChange={(e) => setTitle(e.target.value)} onBlur={() => title.trim() !== d!.title && void renameDoc(d!.id, title)} onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()} aria-label="Title" />
           ) : (
-            <span className="dp-title ro">{title || KIND_LABEL[kind]}</span>
+            <span className="dp-title ro">{title || (KIND_LABEL[kind] ?? 'File')}</span>
           )} />
         <OrgLogo />
         <span className="dp-acts">
           {kind === 'doc' && <span ref={setSlot} className="dp-slot" />}
-          {kind === 'design' && role === 'edit' && <span ref={setSlot} className="dp-slot dp-dz-slot" />}
           {d && role && ['flash', 'lesson', 'pdf'].includes(kind) && <FileComments d={d} role={role} me={{ uid, name }} />}
           {d && teacher && (
             <button type="button" className="btn primary dp-share" data-shared={others > 0 || !!d.link} onClick={() => setSharing(true)}>
@@ -181,12 +177,13 @@ export function DocPage() {
           )}
           <MessagesButton />
           <HelpMenu />
+          {profile?.role === 'teacher' && <AppsGridButton current={home.k} />}
           <AccountMenu />
         </span>
       </header>
       )}
       <CiteStyleContext.Provider value={cite}>
-        <main className="dp-main">{kind === 'game' && d ? <div className="dp-msg">Standalone Games have moved into lessons. This saved game is still in My Files and can be added to a lesson task.</div> : kind === 'flash' && d ? <FlashSet d={d} canEdit={role === 'edit'} /> : kind === 'pd' && d ? <PdReading d={d} canEdit={role === 'edit'} /> : kind === 'lesson' && d ? <LessonFile d={d} canEdit={role === 'edit'} headerSlot={lessonSlot} viewSlot={lessonViewSlot} menuSlot={menuSlot} besideSlot={besideSlot} /> : kind === 'pdf' && d ? <PdfFile d={d} canEdit={role === 'edit'} canComment={role === 'edit' || role === 'comment' || role === 'suggest'} me={{ uid, name }} /> : kind === ('slides' as string) || kind === ('storyboard' as string) ? <div className="dp-msg">{kind === ('slides' as string) ? 'Slides are' : 'Storyboards are'} no longer part of ELT Suite.</div> : kind === 'file' && d && !isImageFile(d) ? <AnyFile d={d} /> : d && (kind === 'design' || isImageFile(d)) ? <Suspense fallback={<div className="dp-msg">One moment…</div>}><DesignFile d={d} canEdit={role === 'edit'} canComment={role === 'edit' || role === 'comment' || role === 'suggest'} toolSlot={kind === 'design' && role === 'edit' ? slot : undefined} /></Suspense> : <CollabDoc {...props} template={start ?? null} page heading={heading} onCitationStyle={d ? ()=>setSetOpen(true) : undefined} besideSlot={besideSlot} toolSlot={slot} menuSlot={menuSlot} />}</main>
+        <main className="dp-main">{kind === 'game' && d ? <div className="dp-msg">Standalone Games have moved into lessons. This saved game is still in My Files and can be added to a lesson task.</div> : kind === 'flash' && d ? <FlashSet d={d} canEdit={role === 'edit'} /> : kind === 'pd' && d ? <PdReading d={d} canEdit={role === 'edit'} /> : kind === 'lesson' && d ? <LessonFile d={d} canEdit={role === 'edit'} headerSlot={lessonSlot} viewSlot={lessonViewSlot} menuSlot={menuSlot} besideSlot={besideSlot} /> : kind === 'pdf' && d ? <PdfFile d={d} canEdit={role === 'edit'} canComment={role === 'edit' || role === 'comment' || role === 'suggest'} me={{ uid, name }} /> : kind === 'file' && d ? <AnyFile d={d} /> : !lesson && !KIND_LABEL[kind] ? <div className="dp-msg">This kind of file is no longer part of ELT Suite.</div> : <CollabDoc {...props} template={start ?? null} page heading={heading} onCitationStyle={d ? ()=>setSetOpen(true) : undefined} besideSlot={besideSlot} toolSlot={slot} menuSlot={menuSlot} />}</main>
       </CiteStyleContext.Provider>
 
       {setOpen && kind==='doc' && d && <div className="scrim" onClick={()=>setSetOpen(false)} onKeyDown={e=>{if(e.key==='Escape')setSetOpen(false);}}><div className="dialog" role="dialog" aria-modal="true" aria-label="Citation style" onClick={e=>e.stopPropagation()}><h2>Citation style</h2><label className="field"><span>Citation style</span><Select label="Citation style" value={cite} disabled={role!=='edit'} search options={CITE_STYLES.map(c=>({v:c.k,label:c.label,hint:c.about}))} onChange={v=>void updateDoc(fsDoc(db,'sharedDocs',d.id),{citeStyle:v}).catch(e=>void tell(e.message))}/></label><p className="hint">Citations, the reference list and Word and PDF downloads follow this style.{role!=='edit'?' Only people who can edit can change it.':''}</p><button type="button" className="btn" onClick={()=>setSetOpen(false)}>Done</button></div></div>}
@@ -205,7 +202,7 @@ export function ShareDialog({ d, onClose }: { d: SharedDoc; onClose: () => void 
   return (
     <SharePeople
       roles={rolesFor(live.kind)}
-      teachersOnly={!['doc', 'pdf', 'file', 'design'].includes(live.kind)}
+      teachersOnly={!['doc', 'pdf', 'file'].includes(live.kind)}
       title="Share document"
       itemName={live.title}
       ownerId={live.owner}
@@ -293,7 +290,7 @@ export function SharePeople({ title: _title, itemName, ownerId, ownerName, membe
   const me = auth.currentUser?.uid;
   const options = people.filter((p) => !members?.[p.authUid || p.key]).map((p) => ({ key: p.key, name: p.name, sub: `${p.role === 'teacher' ? 'Teacher' : 'Learner'} · ${p.where}`, face: <PersonFace id={p.key} name={p.name} size={36} /> }));
   return (
-    <ShareShell name={itemName || 'this file'} onClose={onClose} link={link} help="/guide#share">
+    <ShareShell name={itemName || 'this file'} onClose={onClose} link={link}>
       <AddPeople
         placeholder={teachersOnly ? 'Add colleagues' : 'Add colleagues, learners and classes'}
         options={options}

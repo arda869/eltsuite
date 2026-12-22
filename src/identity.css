@@ -60,11 +60,6 @@ html:root .dp.k-lesson .lf-header-controls > .save-state { order: 0; }
 html:root .dp.k-lesson .lf-header-controls > .lf-ai-tools { order: 1; }
 html:root .dp.k-lesson .lf-header-controls > .lesson-script-menu { order: 2; }
 html:root .dp.k-lesson .lf-header-controls > .lf-lesson-menu { order: 3; }
-/* A design: Saved by the title, then its tools at the right */
-html:root .dp-bar > .dp-acts:has(> .dp-dz-slot) { flex: 1 1 auto; min-width: 0; }
-html:root .dp-bar .dp-acts > .dp-dz-slot { flex: 1 1 auto; min-width: 0; }
-html:root .dp-bar .dp-dz-slot > .dz-top-in { flex: 1 1 auto; display: flex; align-items: center; gap: 8px; min-width: 0; }
-html:root .dp-bar .dp-dz-slot > .dz-top-in > .dz-grow { display: block; flex: 1 1 auto; }
 
 /* The lesson's own buttons: the eye (As a learner), then Add to a class, beside comments and Share */
 html:root .lf-topbar-actions > .lf-view-slot { display: contents; }
@@ -111,13 +106,16 @@ html:root .ed-title { display: block; min-width: 0; max-width: 420px; overflow: 
 
 /* ----------------------------------------------------------------------------------------------
    Each app's bar in the app's colour (useAppColour in TopBar.tsx sets --app-c and --app-deep on the
-   page root). The bar is the colour mixed with 96% white, its lines and rings with 88% white. The deep
+   page root). The bar is the colour mixed with 97% white, its lines and rings with 88% white. The deep
    shade (strongAccent, white on it reaches 4.5:1) is for the main button and the open item in a side
    list. Learners, the public site and sign-in keep the plain bar.
    ---------------------------------------------------------------------------------------------- */
-html:root[data-app-bar] { --bar-base: #fff; --page-hair: var(--hair); --app-tint: color-mix(in srgb, var(--app-c) 4%, var(--bar-base)); --app-line: color-mix(in srgb, var(--app-c) 12%, var(--bar-base)); }
+html:root[data-app-bar] { --bar-base: #fff; --page-hair: var(--hair); --app-tint: color-mix(in srgb, var(--app-c) 3%, var(--bar-base)); --app-line: color-mix(in srgb, var(--app-c) 12%, var(--bar-base)); }
 html:root[data-app-bar][data-theme='dark'] { --bar-base: var(--page); }
 html:root[data-app-bar] :is(.topbar.suite-topbar, .dp-bar) { --hair: var(--app-line); background: var(--app-tint); border-bottom: 1px solid var(--app-line); }
+/* The bleed behind the bar takes the same tint, and the bar's own line is the only one. */
+html:root[data-app-bar] .topbar.suite-topbar::before { background: var(--app-tint); border-bottom: 0; }
+html:root[data-app-bar] .dp-bar { box-shadow: none; }
 html:root[data-app-bar] :is(.topbar.suite-topbar, .dp-bar) :is(.menu, [role='menu'], [role='dialog']) { --hair: var(--page-hair); }
 
 /* A start page: the app and where you are, Search in the middle, then Messages, Help, the apps and you */
@@ -141,12 +139,12 @@ html:root .apps-grid { display: grid; grid-template-columns: repeat(3, 6px); gri
 html:root .apps-grid > i { display: block; border-radius: 1px; opacity: .55; }
 html:root .apps-grid > i.on { opacity: 1; }
 html:root .apps-grid-anchor > .menu { top: calc(100% + 6px); right: 0; min-width: 360px; max-width: calc(100vw - 16px); box-sizing: border-box; max-height: calc(100vh - 80px); overflow-y: auto; }
-html:root .apps-grid-anchor > .apps-grid-menu { padding: 12px; border-radius: 20px; }
+html:root .apps-grid-anchor > .apps-grid-menu { padding: 12px; border-radius: 12px; }
 html:root .menu-apps-list.is-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; padding: 0; margin: 0; border: 0; }
-html:root .menu-apps-list.is-tiles > .menu-app { flex-direction: column; justify-content: flex-start; gap: 8px; min-height: 104px; padding: 12px 4px 8px; border-radius: 14px; white-space: normal; text-align: center; font-size: 13px; line-height: 1.25; box-sizing: border-box; }
-html:root .menu-apps-list.is-tiles > .menu-app.is-here { background: color-mix(in srgb, var(--accent, #c8764a) 12%, transparent); color: var(--ink); font-weight: 600; }
+html:root .menu-apps-list.is-tiles > .menu-app { flex-direction: column; justify-content: flex-start; gap: 8px; min-height: 104px; padding: 12px 4px 8px; border-radius: 8px; white-space: normal; text-align: center; font-size: 13px; line-height: 1.25; box-sizing: border-box; }
+html:root .menu-apps-list.is-tiles > .menu-app.is-here { background: color-mix(in srgb, var(--app-c, var(--accent)) 12%, transparent); color: var(--ink); font-weight: 600; }
 @media (max-width: 720px) { html:root .apps-grid-anchor > .apps-grid-menu { position: fixed; top: 64px; left: 8px; right: 8px; min-width: 0; max-width: none; max-height: calc(100dvh - 80px); } }
-@media (max-width: 720px) { html:root .suite-topbar.is-file .apps-grid-anchor { display: none; } }
+@media (max-width: 720px) { html:root .suite-topbar.is-file .apps-grid-anchor, html:root .dp-bar .apps-grid-anchor { display: none; } }
 
 /* Start pages: the main button in the deep shade, and the open item in a side list filled with it */
 html:root[data-app-bar] :is(.classes-shell .th-head .btn.primary, .af-shell .af-head .btn.primary, .lib-shell .ma-add .btn.primary, .msg-side-top .btn.primary) { height: 36px; min-height: 36px; box-sizing: border-box; padding: 0 16px; border: 1px solid var(--app-deep); border-radius: 18px; background: var(--app-deep); color: #fff; }
@@ -173,7 +171,7 @@ html:root[data-app-bar] .af-shell .af-tabs button.on .af-n { background: rgba(25
   html:root .topbar.suite-topbar.is-start { column-gap: 4px; }
   html:root .suite-topbar.is-start .suite-mark { width: 100%; }
   html:root .suite-topbar.is-start .suite-names { flex: 1 1 auto; }
-  /* Long names (Development Studio) stay whole on a phone */
+  /* Long names (Language investigations) stay whole on a phone */
   html:root .suite-topbar.is-start .suite-mark b.suite-title, html:root .suite-topbar.is-start .suite-mark b.suite-title[style] { font-size: 15px; }
 }
 @media (max-width: 430px) {
@@ -192,9 +190,10 @@ html:root[data-app-bar] .af-shell .af-tabs button.on .af-n { background: rgba(25
    Collab's accent is its blue everywhere in a document: open menu rows, the chosen tab. */
 html:root:has(.suite-mark.has-menus) { --suite-header-height: 92px; --pill-base: #fff; --tools-pill: color-mix(in srgb, var(--app-c, #8a847c) var(--tools-mix, 14%), var(--pill-base)); --tools-pill-line: color-mix(in srgb, var(--app-c, #8a847c) calc(var(--tools-mix, 14%) * 2.15), var(--pill-base)); --tools-pill-hover: color-mix(in srgb, var(--app-c, #8a847c) calc(var(--tools-mix, 14%) * 1.6), var(--pill-base)); --tools-pill-on: color-mix(in srgb, var(--app-c, #8a847c) calc(var(--tools-mix, 14%) * 2.15), var(--pill-base)); --row-rule: rgba(38, 36, 32, .07); }
 html:root[data-theme='dark']:has(.suite-mark.has-menus) { --pill-base: var(--page); }
-html:root[data-app-bar]:has(.suite-mark.has-menus) { --app-tint: color-mix(in srgb, var(--app-c) 3%, var(--bar-base)); --app-line: var(--row-rule); }
+html:root[data-app-bar]:has(.suite-mark.has-menus) { --app-line: var(--row-rule); }
 html:root[data-theme='dark']:has(.suite-mark.has-menus) { --row-rule: rgba(255, 255, 255, .07); }
 html:root[data-app-bar]:has(.dp.k-doc) { --accent: var(--app-c); --accent-text: var(--app-deep); --accent-strong: var(--app-deep); }
+html:root[data-theme='dark'][data-app-bar]:has(.dp.k-doc) .btn.primary:not(:disabled) { background: var(--app-deep); border-color: var(--app-deep); color: #fff; }
 html:root .suite-mark.has-menus, html:root :is(.topbar.suite-topbar, .dp-bar) > .suite-mark.has-menus { --id-icon: 32px; gap: 14px; align-self: center; }
 html:root .suite-mark.has-menus > .suite-icon > :is(.app-logo, svg:first-child) { width: 32px !important; height: 32px !important; }
 /* The title and menus stay on a narrower screen, where a lesson's bar otherwise keeps only its icon. */
@@ -228,17 +227,18 @@ html:root .lesson-file-shell .lesson-tools-row { margin: -8px 0 0; padding: 0 8p
 html:root .lesson-tools-row .toolbar { height: 40px; }
 html:root .lesson-tools-row .toolbar.tb-compact.open { left: 0; right: 0; border-radius: 20px; border: 0; padding-left: 8px; }
 html:root .lesson-tools-row .row-undo { display: inline-flex; align-items: center; gap: 2px; flex: none; }
-html:root .lesson-tools-row .row-undo .tool:disabled { opacity: .38; cursor: default; }
 html:root .dp.k-doc .ne-bar.cd-pagebar.single-toolbar { box-sizing: border-box; width: auto; max-width: none; height: auto; min-height: 40px; margin: 4px 12px 0; padding: 0 8px; border: 0; border-radius: 20px; background: var(--tools-pill, #efedea); box-shadow: none; }
 html:root .dp.k-doc:has(.suite-mark.has-menus) .ne-bar.cd-pagebar.single-toolbar { top: calc(var(--suite-header-height) + 4px); }
-html:root .dp.k-doc .ne-bar.cd-pagebar.single-toolbar .pb-g + .pb-g { border-left: 1px solid var(--tools-pill-line, #d9d5cf); }
 /* The same buttons in both: 30 px, the same icons, the same hover and pressed tints. */
-html:root :is(.lesson-tools-row .toolbar, .dp.k-doc .cd-pagebar.single-toolbar) :is(.tool, .ne-btn, .hl-tool > .tool) { min-width: 30px; height: 30px; min-height: 30px; max-height: 30px; border-radius: 6px; }
-html:root :is(.lesson-tools-row, .dp.k-doc .cd-pagebar.single-toolbar) :is(.tool, .ne-btn) > svg:not(.ctx-sub-chev) { width: 18px; height: 18px; }
-html:root :is(.lesson-tools-row, .dp.k-doc .cd-pagebar.single-toolbar) :is(.tool, .ne-btn):hover:not(:disabled) { background: var(--tools-pill-hover, #e2dfda); }
-html:root :is(.lesson-tools-row, .dp.k-doc .cd-pagebar.single-toolbar) :is(.tool, .ne-btn).on { background: var(--tools-pill-on, #d9d5cf); }
-html:root :is(.lesson-tools-row, .dp.k-doc .cd-pagebar.single-toolbar) :is(.tool, .ne-btn):not(.tb-box) { color: var(--ink); }
-html:root :is(.lesson-tools-row, .dp.k-doc .cd-pagebar.single-toolbar) .tool-sep { background: var(--tools-pill-line, #d9d5cf); }
+html:root :is(.lesson-tools-row, .dp.k-doc .cd-pagebar.single-toolbar) .tool:not(.tb-box) { min-width: 30px; height: 30px; min-height: 30px; max-height: 30px; border-radius: 6px; }
+html:root :is(.lesson-tools-row, .dp.k-doc .cd-pagebar.single-toolbar) .tool:not(.tb-box, .tb-qs, .tb-more-arrow, .hl-more) { padding: 0 6px; }
+html:root :is(.lesson-tools-row, .dp.k-doc .cd-pagebar.single-toolbar) .hl-more { min-width: 18px; padding: 0 4px; }
+html:root :is(.lesson-tools-row, .dp.k-doc .cd-pagebar.single-toolbar) .tool:disabled { opacity: .38; cursor: default; }
+html:root :is(.lesson-tools-row, .dp.k-doc .cd-pagebar.single-toolbar) .tool:not(.tb-box) > svg:not(.ctx-sub-chev, .ui-chevron) { width: 18px; height: 18px; }
+html:root :is(.lesson-tools-row, .dp.k-doc .cd-pagebar.single-toolbar) .tool:hover:not(:disabled) { background: var(--tools-pill-hover, #e2dfda); }
+html:root :is(.lesson-tools-row, .dp.k-doc .cd-pagebar.single-toolbar) .tool.on { background: var(--tools-pill-on, #d9d5cf); }
+html:root :is(.lesson-tools-row, .dp.k-doc .cd-pagebar.single-toolbar) .tool:not(.tb-box) { color: var(--ink); }
+html:root :is(.lesson-tools-row, .cd-bar) .tool-sep { height: 20px; background: var(--tools-pill-line, #d9d5cf); }
 html:root .lesson-tools-row .tb-more-tools { background: var(--row-bg); box-shadow: -10px 0 10px -2px var(--row-bg); }
 /* Every box in a tools bar (font, size, style, + Add, any field or picker) has one look: .tb-box.
    30 px, radius 8, a white face with a hairline, Karla 500 13 px, the drawn chevron at the right. */
@@ -258,9 +258,9 @@ html:root .tb-box.pg-size-controls > :is(button, input) { height: 28px !importan
 html:root .tb-box.pg-size-controls > input { width: 28px; padding: 0; text-align: center; }
 html:root .tb-box.pg-size-controls > button:hover { background: var(--tools-pill-hover, #eee) !important; }
 /* + Add: the same box, its words and icon in the app's deeper shade. */
-html:root :is(.lesson-tools-row, .cd-pagebar, .toolbar, .ne-bar) :is(.tb-add, .pb-insert).tb-box.tb-box { color: var(--app-deep, var(--accent-strong, var(--accent-text))); }
-html:root[data-theme='dark'] :is(.lesson-tools-row, .cd-pagebar, .toolbar, .ne-bar) :is(.tb-add, .pb-insert).tb-box.tb-box { color: var(--ink); }
-html:root :is(.tb-add, .pb-insert).tb-box > svg { width: 14px; height: 14px; }
+html:root :is(.lesson-tools-row, .cd-pagebar, .toolbar, .ne-bar) .tb-add.tb-box.tb-box { color: var(--app-deep, var(--accent-strong, var(--accent-text))); }
+html:root[data-theme='dark'] :is(.lesson-tools-row, .cd-pagebar, .toolbar, .ne-bar) .tb-add.tb-box.tb-box { color: var(--ink); }
+html:root .tb-add.tb-box > svg { width: 14px; height: 14px; }
 
 /* ----------------------------------------------------------------------------------------------
    Menus and pop-ups open one way everywhere, quietly, as in Google's apps: from nothing to full in
@@ -269,25 +269,25 @@ html:root :is(.tb-add, .pb-insert).tb-box > svg { width: 14px; height: 14px; }
 /* `translate` and `scale` (not `transform`), so a pop-up placed with a transform keeps its place; only the
    start is filled, so nothing stays set once it has opened. Pop-ups that open upwards come up from below. */
 @keyframes suite-pop-in { from { opacity: 0; translate: 0 var(--pop-from, -4px); scale: .98; } }
-html:root :is(.menu, .ctx-menu, .block-menu, .hl-pop, .el-win, .lesson-support-actions, .apps-pop, .sel-list, [role='menu']) { animation: suite-pop-in 120ms ease-out backwards; }
-html:root :is(.sel-list.up, .ctx-menu.up) { --pop-from: 4px; }
+html:root :is(.menu, .ctx-menu, .block-menu, .hl-pop, .el-win, .lesson-support-actions, .apps-pop, .sel-list, [role='menu'], .slash-float, .sm-list, .mention-menu, .mention-picker, .cd-person, .tp-menu, .wpp-pop, .ts-pop:not(.ts-inline), .lang-pop, .timer-menu, .fs-colmenu, .lr-menu, .help-menu-pop) { animation: suite-pop-in 120ms ease-out backwards; }
+html:root :is(.sel-list.up, .ctx-menu.up, .slash-float.up) { --pop-from: 4px; }
 html:root :is(.menu, .ctx-menu, .block-menu, .hl-pop, .el-win) :is(.menu, .ctx-menu, [role='menu']) { animation: none; }
 html:root .ctx-menu.document-submenu { animation: suite-pop-in 120ms ease-out backwards; --pop-from: 0px; }
 /* Menus move the focus with the pointer, so the focused row is the one under it. When the keys move on
    while the pointer rests, only the focused row keeps the pill. */
-html:root :is([role='menu'], .ctx-menu):focus-within :is([role^='menuitem'], .ctx-item):hover:not(:focus, .ctx-sub.open) { background: transparent; }
+html:root:root :is(.ctx-menu, .tb-menu, .help-menu-pop):focus-within :is([role^='menuitem'], .ctx-item):hover:not(:focus, .ctx-sub.open) { background: transparent; }
 /* The same soft opening for every other pop-up: dialogs and windows (confirmations, Share, the Add window),
    the definition, footnote and extras pop-ups, and tooltips. Dialogs rise into place; a tooltip above its
    control comes up, one below comes down. Their backdrops only fade. */
-html:root :is(.wn, .dialog, .vx-share, .def-pop, .def-card, .dx-pop, .doc-fn-pop, .tip-float) { animation: suite-pop-in 120ms ease-out backwards; }
-html:root :is(.wn, .dialog, .vx-share, .tip-float) { --pop-from: 4px; }
+html:root :is(.wn, .dialog, .vx-share, .def-pop, .def-card, .dx-pop, .doc-fn-pop, .tip-float, .sp-back > .sp, .hb-pv, .document-find, .own-ai, .rh-dialog, .rll-dialog, .rll-invite-dialog, dialog:is(.ms-dialog, .speech-dialog, .dx-dialog, .ps-dialog, .aid-dialog)) { animation: suite-pop-in 120ms ease-out backwards; }
+html:root :is(.wn, .dialog, .vx-share, .tip-float, .sp-back > .sp, .hb-pv, .own-ai, .rh-dialog, .rll-dialog, .rll-invite-dialog, dialog) { --pop-from: 4px; }
 html:root .tip-float.below { --pop-from: -4px; }
-html:root :is(.wn-back, .scrim) { animation: suite-fade-in 120ms ease-out backwards; }
+html:root :is(.wn-back, .scrim, .hb-pv-dim) { animation: suite-fade-in 120ms ease-out backwards; }
 @keyframes suite-fade-in { from { opacity: 0; } }
 /* A phone's action sheet keeps its own rise from the bottom edge. */
 html:root .ctx-menu.ctx-sheet { animation: ctx-rise .18s ease-out; }
 @media (prefers-reduced-motion: reduce) {
-  html:root :is(.menu, .ctx-menu, .block-menu, .hl-pop, .el-win, .lesson-support-actions, .apps-pop, .sel-list, [role='menu'], .wn, .dialog, .vx-share, .def-pop, .def-card, .dx-pop, .doc-fn-pop, .tip-float, .wn-back, .scrim), html:root .ctx-menu.ctx-sheet { animation: none; }
+  html:root :is(.menu, .ctx-menu, .block-menu, .hl-pop, .el-win, .lesson-support-actions, .apps-pop, .sel-list, [role='menu'], .wn, .dialog, .vx-share, .def-pop, .def-card, .dx-pop, .doc-fn-pop, .tip-float, .wn-back, .scrim, .hb-pv-dim, .slash-float, .sm-list, .mention-menu, .mention-picker, .cd-person, .tp-menu, .wpp-pop, .ts-pop:not(.ts-inline), .lang-pop, .timer-menu, .fs-colmenu, .lr-menu, .help-menu-pop, .sp-back > .sp, .hb-pv, .document-find, .own-ai, .rh-dialog, .rll-dialog, .rll-invite-dialog, dialog:is(.ms-dialog, .speech-dialog, .dx-dialog, .ps-dialog, .aid-dialog)), html:root .ctx-menu.ctx-sheet { animation: none; }
 }
 
 /* One highlight for "this one" in every menu and dropdown list: a faint ink pill, 8 px round, with the
@@ -301,8 +301,12 @@ html:root :is(
   .menu :is(button, a, [role^='menuitem']),
   :is(.ctx-menu, .sx-menu, .fm-menu, .lt-menu, .document-menu-popup, .block-menu) [role^='menuitem'],
   .ctx-item, .sel-o, .slash-item, .mention-item, .sp-row, .ms-hit, .add-result, .wpp-opt, .sm-o,
-  :is(.ks-menu, .vs-menu, .timer-menu, .lb-menu, .mp-speed-menu, .cd-dl-menu, .sl-menu, .cm-menu, .dz-dl-pop, .ss-source__suggest-list) button,
+  :is(.ks-menu, .vs-menu, .timer-menu, .lb-menu, .mp-speed-menu, .cd-dl-menu, .sl-menu, .ss-source__suggest-list) button,
   .ma-add-menu > button, .help-menu-pop > :is(button, a), .tour-menu a
-):is(:hover, :focus-visible, .ctx-item:focus, .ctx-sub.open, .hi, .slash-item.on, .mention-item.on, .ms-hit.on, .add-result.on, .ss-source__suggest-list button.on, [aria-selected='true']:is(.sp-row, .ms-hit, .slash-item, .mention-item, .add-result)):not(:disabled, [aria-disabled='true'], .off) {
+):is(:hover, :focus-visible, .ctx-item:focus, .ctx-sub.open, .hi, .sel-o.on:not(:has(.sel-box)), .sm-o.on, .menu-status > .on, .slash-item.on, .mention-item.on, .ms-hit.on, .add-result.on, .ss-source__suggest-list button.on, [aria-selected='true']:is(.sp-row, .ms-hit, .slash-item, .mention-item, .add-result)):not(:disabled, [aria-disabled='true'], .off) {
   background: var(--menu-hover); border-radius: 8px; box-shadow: none; outline: none;
 }
+/* The pill sits 4 px from the menu's sides. A phone's action sheet, the apps grid and Messages' settings
+   (a form, not a list) keep their own space. */
+html:root :is(.menu:not(.apps-grid-menu, .msg-set-menu), .ctx-menu:not(.ctx-sheet), .sel-list, .slash, .sm-list, .ms-list, .help-menu-pop, .ma-filter-menu, .tp-menu) { padding: 4px; }
+html:root .sp-results { padding-inline: 4px; }

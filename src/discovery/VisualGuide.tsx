@@ -51,7 +51,7 @@ export function VisualGuide({ feature, onOpen, onBack }: { feature: Feature; onO
     <ol className="discovery-steps discovery-flow-tree" aria-label="Walkthrough steps">{feature.steps.map((body, i) => <li key={body} className={step === i ? 'active' : ''}><button type="button" className="discovery-flow-node" aria-current={step === i ? 'step' : undefined} aria-expanded={step === i} onClick={() => setStep(i)}><span className="discovery-flow-number" aria-hidden="true">{i + 1}</span><span className="discovery-flow-copy"><b>{story.labels[i]}</b>{step === i && <span>{body}</span>}</span><span className="discovery-flow-toggle" aria-hidden="true">{step === i ? '−' : '+'}</span></button></li>)}</ol>
     <div className="discovery-guide-pagination"><span aria-live="polite">Step {step + 1} of 3 · {story.labels[step]}</span><div><button type="button" aria-label="Previous step" disabled={step === 0} onClick={() => setStep(s => s - 1)}><UiIcon name="prev" size={17} /></button><button type="button" aria-label="Next step" disabled={step === 2} onClick={() => setStep(s => s + 1)}><UiIcon name="next" size={17} /></button></div></div>
     </div></div>
-    <div className="discovery-flow-branches"><button className="btn primary tall" onClick={onOpen}>{story.action} <span aria-hidden="true">↗</span></button><a href={'/guide#gu-' + feature.topic} className="btn tall">Read the full guide</a></div>
+    <div className="discovery-guide-open"><button className="btn primary tall" onClick={onOpen}>{story.action} <span aria-hidden="true">↗</span></button></div>
     <p className="discovery-fine">Explore the steps here, then try them with your own work. Reading this guide doesn’t mark the feature as used.</p>
   </article>;
 }

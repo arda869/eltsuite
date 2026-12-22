@@ -9,7 +9,9 @@ import { HIGHLIGHTS, Swatches } from './Highlight';
 import { ColorSwatches, TEXT_COLORS } from './TextColor';
 import { MenuRows, Flyout, type DocumentMenuItem, type SubAt } from '../components/DocumentMenuBar';
 import { changeCase } from '../collab/wordFeatures';
-import { UiIcon } from '../components/UiIcon';
+import { Glyph } from '../components/CommandIcons';
+import { commandHint } from '../lib/editorCommands';
+import { BAR_EDITORS, elementKind } from './elementKinds';
 import { holdSelection } from './holdSelection';
 import { placeAtPointer } from '../components/placeMenu';
 import { SpellingRows, spellingAt, type SpellingOffer } from '../spelling/offer';
@@ -211,6 +213,8 @@ export function EditorContextMenu({
   const $obj = isObject ? editor.state.doc.resolve(objectPos) : null;
   const canUp = !!$obj && $obj.index() > 0;
   const canDown = !!$obj && $obj.index() < $obj.parent.childCount - 1;
+  // An element with its own bar is moved by its six dots (Alt+↑ and Alt+↓ work too), so it has no Move up or Move down.
+  const movable = isObject && !(BAR_EDITORS.has(editor) && elementKind(sel.node!.type.name));
   const pastePlain = async () => {
     editor.view.focus();
     try {
@@ -228,10 +232,10 @@ export function EditorContextMenu({
     { label: 'Paste without formatting', icon: 'pastePlain', hint: keyLabel('Mod+Shift+V'), run: run(pastePlain), show: !isObject },
     'sep',
     { label: 'Duplicate', icon: 'duplicate', run: run(duplicate), show: isObject },
-    { label: 'Move up', icon: 'prev', run: run(() => move(-1)), show: isObject && canUp },
-    { label: 'Move down', icon: 'next', run: run(() => move(1)), show: isObject && canDown },
+    { label: 'Move up', icon: 'prev', hint: commandHint('moveUp'), run: run(() => move(-1)), show: movable && canUp },
+    { label: 'Move down', icon: 'next', hint: commandHint('moveDown'), run: run(() => move(1)), show: movable && canDown },
     'sep',
-    { label: editor.isActive('lessonLink') || editor.isActive('link') ? 'Change link' : linkLabel, icon: 'link', run: run(onLink), show: has || editor.isActive('lessonLink') || editor.isActive('link') },
+    { label: editor.isActive('lessonLink') || editor.isActive('link') ? 'Change link' : linkLabel, icon: 'link', hint: commandHint('link'), run: run(onLink), show: has || editor.isActive('lessonLink') || editor.isActive('link') },
     { label: editor.isActive('definition') ? 'Edit definition' : 'Add a definition', icon: 'definition', hint: short, run: run(onDefinition), show: has || editor.isActive('definition') },
     { label: 'Add to the class notebook', icon: 'notebook', hint: short, run: run(() => actions.notebook?.(text, editor.state.doc.textBetween(editor.state.selection.$from.start(), editor.state.selection.$from.end(), ' '))), show: has && !!actions.notebook },
     { label: 'Make cards from selection', icon: 'cards', run: run(() => actions.flashcards?.(text)), show: has && !!actions.flashcards },
@@ -284,11 +288,11 @@ export function EditorContextMenu({
         {has && (
           <div className="ctx-fmt">
             <div className="ctx-line" role="group" aria-label="Highlight">
-              <span className="ctx-fmt-ic hl" style={{ ['--sw' as string]: HL_SHOWN(editor) }} title="Highlight" aria-hidden="true"><UiIcon name="highlight" size={15} /></span>
+              <span className="ctx-fmt-ic hl" style={{ ['--sw' as string]: HL_SHOWN(editor) }} title="Highlight" aria-hidden="true"><Glyph icon="highlight" size={16} /></span>
               <Swatches compact editor={editor} onDone={() => setAt(null)} />
             </div>
             <div className="ctx-line" role="group" aria-label="Colour">
-              <span className="ctx-fmt-ic tc" style={{ ['--sw' as string]: TC_SHOWN(editor) }} title="Colour" aria-hidden="true">A</span>
+              <span className="ctx-fmt-ic tc" style={{ ['--sw' as string]: TC_SHOWN(editor) }} title="Colour" aria-hidden="true"><Glyph icon="textColour" size={16} /></span>
               <ColorSwatches compact editor={editor} onDone={() => setAt(null)} />
             </div>
           </div>

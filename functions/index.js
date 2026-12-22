@@ -5,7 +5,6 @@ export { deleteLearnerIdentity } from './learners/delete.js';
 export { classroomGameDraft } from './games/index.js';
 export { communicativeActivity } from './communicative/index.js';
 export { quizShow } from './quiz/index.js';
-export { classroomObservation } from './observations/index.js';
 export { observeLearnerResponses } from './learning/observations.js';
 export { checkSubTask } from './learning/check-subtask.js';
 export { submitAnonymousSurvey } from './learning/survey.js';
@@ -16,6 +15,7 @@ export { claimLiveClass, classTeachingAccessChanged } from './learning/class-acc
 export { sharedDocumentAccessChanged, inlineDocumentAccessChanged, sharedClassMemberAccessChanged, sharedClassGroupsChanged } from './collab/access.js';
 export { resolveLearnerSignIn } from './learning/join.js';
 export { mediaScriptAccess, issueMediaScriptQr, clearMediaScriptSessions } from './media/script-access.js';
+export { makeLessonCode, lessonCode, clearLessonCodes } from './media/lesson-code.js';
 export { requestInvitation } from './accounts/invitations.js';
 export { requestAccountEmail, deliverAccountEmail, retryAccountEmails, cleanAccountEmailJobs } from './accounts/auth-email.js';
 export { startCallRoom, endCallRoom } from './learning/call-rooms.js';
@@ -51,7 +51,6 @@ export { recordingSpeech, recordingTranscript, recordingVoiceOptions } from './s
 export { briefImage } from './ai/brief-image.js';
 export { speakingTask, closeSpeakingAtDeadline } from './speaking/index.js';
 export { setSharedDocumentLink, openSharedDocumentLink, organisationDocumentLinksChanged } from './collab/link.js';
-export { manageCoachConversation } from './ai/coach-manage.js';
 const OWNER = 'ardanurioglu@gmail.com';
 
 async function isSuper(token) {
@@ -155,7 +154,6 @@ export { videoStudio, refreshVideoJobs } from './video/index.js';
 
 export { adminAiUsage } from './ai/admin-usage.js';
 
-export { designerImage } from "./designer/index.js";
 
 export { recordingSongStems } from './songs/stems.js';
 

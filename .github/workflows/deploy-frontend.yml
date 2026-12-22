@@ -63,5 +63,3 @@ jobs:
       - name: Remove key
         if: always()
         run: rm -f "$RUNNER_TEMP/sa.json"
-
-# Designer image controls and navigation are verified before publishing.

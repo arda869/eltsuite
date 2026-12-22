@@ -11,7 +11,7 @@ import { ToastHost } from './components/Window';
 import { MenuHost } from './components/ContextMenu';
 import { startServiceWorker } from './lib/push';
 import { startTheme } from './lib/theme';
-import { startViewport, stopPinchZoom } from './lib/viewport';
+import { measureScrollBar, startViewport, stopPinchZoom } from './lib/viewport';
 import { startAutogrow } from './lib/autogrow';
 import { startOutsideClose } from './lib/outsideClose';
 import { AFTER_SIGN_IN } from './lib/afterSignIn';
@@ -43,9 +43,11 @@ import './ui-polish.css';
 import './controls.css';
 import './windows.css';
 import './frame.css';
+import './components/page-frame.css';
 import './identity.css';
 import './dark.css';
 import { AiActivityDock } from './components/AiActivity';
+import { FilePictureViewer } from './components/FilePictureViewer';
 import { RouteTitle } from './components/routeApp';
 
 const PublicHome=lazy(()=>import('./public/DesignPage').then(m=>({default:m.DesignHome})));
@@ -74,12 +76,11 @@ const CallPage = lazy(() => import('./pages/CallPage').then((m) => ({ default: m
 const CallHost = lazy(() => import('./components/Rooms').then((m) => ({ default: m.CallHost })));
 const HelpAssistant = lazy(() => import('./help/HelpAssistant').then(m => ({ default: m.HelpAssistant })));
 const ChatDock = lazy(() => import('./components/ChatDock').then((m) => ({ default: m.ChatDock })));
-const CoachPanel = lazy(() => import('./coach/CoachPanel').then(m=>({default:m.CoachPanel})));
 const UsageWatch = lazy(() => import('./lib/usage').then((m) => ({ default: m.UsageWatch })));
 const ColleagueJoin = lazy(() => import('./pages/SharedPage').then((m) => ({ default: m.ColleagueJoin })));
 const SharedPage = lazy(() => import('./pages/SharedPage').then((m) => ({ default: m.SharedPage })));
-const ColleaguesPage = lazy(() => import('./pages/ColleaguesPage').then((m) => ({ default: m.ColleaguesPage })));
-const MessagesPage = lazy(() => import('./pages/MessagesPage').then((m) => ({ default: m.MessagesPage })));
+const PeoplePage = lazy(() => import('./pages/people/PeoplePage'));
+const OldPeopleAddress = lazy(() => import('./pages/people/PeoplePage').then((m) => ({ default: m.OldPeopleAddress })));
 const SettingsPage = lazy(() => import('./pages/SettingsPage').then((m) => ({ default: m.SettingsPage })));
 const VideoEditor = lazy(() => import('./video/VideoEditor').then(m => ({ default: m.VideoEditor })));
 const SoundStudio = lazy(() => import('./pages/Studio').then((m) => ({ default: m.SoundStudio })));
@@ -99,6 +100,7 @@ const LearnerHome = lazy(() => import('./pages/LearnerHome').then((m) => ({ defa
 const LearnerRecap = lazy(() => import('./pages/RecapPages').then((m) => ({ default: m.LearnerRecap })));
 const SharedRecap = lazy(() => import('./pages/RecapPages').then((m) => ({ default: m.SharedRecap })));
 const LearnerDiscussion = lazy(() => import('./pages/LearnerDiscussion').then((m) => ({ default: m.LearnerDiscussion })));
+const ListenPage = lazy(() => import('./pages/ListenPage').then((m) => ({ default: m.ListenPage })));
 const PlayPage = lazy(() => import('./pages/PlayPage').then((m) => ({ default: m.PlayPage })));
 const MediaArchive = lazy(() => import('./pages/MediaArchive').then((m) => ({ default: m.MediaArchive })));
 const ResourceHubPage = lazy(() => import('./resourceHub/ResourceHubPage'));
@@ -108,12 +110,10 @@ const ResourceLessonHistory = lazy(() => import('./resourceHub/ResourceLessonLiv
 const ResourceLessonLiveLearner = lazy(() => import('./resourceHub/ResourceLessonLiveLearner').then(m => ({ default: m.ResourceLessonLiveLearner })));
 const AdminPage = lazy(() => import('./pages/AdminPage').then((m) => ({ default: m.AdminPage })));
 const LibraryPage = lazy(() => import('./pages/LibraryPage').then((m) => ({ default: m.LibraryPage })));
-const GuidePage = lazy(() => import('./pages/GuidePage').then((m) => ({ default: m.GuidePage })));
 const AppFiles = lazy(() => import('./pages/AppFiles').then((m) => ({ default: m.AppFiles })));
 const InvitePage = lazy(() => import('./pages/InvitePage').then((m) => ({ default: m.InvitePage })));
 
 const AppliedLinguistics = lazy(() => import('./linguistics/AppliedLinguistics').then(m => ({default:m.AppliedLinguistics})));
-const TeacherCompanionPage = lazy(() => import('./coach/TeacherCompanionPage').then(m => ({ default: m.TeacherCompanionPage })));
 const ShortcutRunner = lazy(() => import('./components/ShortcutRunner').then(m => ({ default: m.ShortcutRunner })));
 const StartGuide = lazy(() => import('./start/GetStarted').then(m => ({ default: m.StartGuide })));
 const FeatureDiscovery = lazy(() => import('./discovery/FeatureDiscovery').then(m => ({ default: m.FeatureDiscovery })));
@@ -263,6 +263,7 @@ startOutsideClose();
 watchChunkErrors();
 watchFirestoreCacheFailures();
 
+measureScrollBar();
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <FirestoreRecovery />
@@ -278,6 +279,7 @@ createRoot(document.getElementById('root')!).render(
         <PopupGuard />
         <ConnectionBanner />
         <AiActivityDock />
+        <FilePictureViewer />
         <ProxyGate>
         <PausedGate>
         <RouteErrorBoundary>
@@ -286,9 +288,9 @@ createRoot(document.getElementById('root')!).render(
         <Routes>
           <Route path="/" element={<Home />} />
           <Route path="/linguistics" element={<SignedIn><AppliedLinguistics /></SignedIn>} />
-          <Route path="/observations" element={<Navigate to="/coach" replace />} />
-          <Route path="/development" element={<TeacherOnly><TeacherCompanionPage /></TeacherOnly>} />
-          <Route path="/coach" element={<TeacherOnly><TeacherCompanionPage /></TeacherOnly>} />
+          <Route path="/observations" element={<Navigate to="/" replace />} />
+          <Route path="/development" element={<Navigate to="/" replace />} />
+          <Route path="/coach" element={<Navigate to="/" replace />} />
           <Route path="/classes" element={<TeacherOnly><TeacherHome /></TeacherOnly>} />
           <Route path="/timetable" element={<TeacherOnly><TimetablePage /></TeacherOnly>} />
           <Route path="/rooms" element={<TeacherOnly><RoomsPage /></TeacherOnly>} />
@@ -305,7 +307,7 @@ createRoot(document.getElementById('root')!).render(
           <Route path="/signin" element={<PublicSignIn />} />
           <Route path="/contact" element={<ContactPage />} />
           <Route path="/welcome" element={<Navigate to="/" replace />} />
-          <Route path="/guide" element={<TeacherOnly><GuidePage /></TeacherOnly>} />
+          <Route path="/guide" element={<Navigate to="/" replace />} />
           <Route path="/auth/link" element={<EmailLinkFinish />} />
           <Route path="/join" element={<Join />} />
           <Route path="/invite/:id" element={<InvitePage />} />
@@ -320,6 +322,7 @@ createRoot(document.getElementById('root')!).render(
           <Route path="/discuss" element={<LearnerOnly><LearnerDiscussion /></LearnerOnly>} />
           <Route path="/discuss/:tid" element={<LearnerOnly><LearnerDiscussion /></LearnerOnly>} />
           <Route path="/r/:token" element={<SharedRecap />} />
+          <Route path="/p/:code" element={<ListenPage />} />
           <Route path="/play/:classId/:mediaId" element={<PlayPage />} />
           <Route path="/library" element={<TeacherOnly><LibraryPage /></TeacherOnly>} />
           <Route path="/my-files" element={<TeacherOnly><MediaArchive /></TeacherOnly>} />
@@ -345,7 +348,7 @@ createRoot(document.getElementById('root')!).render(
           <Route path="/game-results/:runId" element={<TeacherOnly><QuizResultsPage /></TeacherOnly>} />
           <Route path="/quiz-results/:runId" element={<TeacherOnly><QuizResultsPage /></TeacherOnly>} />
           <Route path="/games" element={<TeacherOnly><GamesRetiredPage /></TeacherOnly>} />
-          <Route path="/design" element={<TeacherOnly><AppFiles app="design" /></TeacherOnly>} />
+          <Route path="/design" element={<Navigate to="/my-files" replace />} />
           <Route path="/media" element={<TeacherOnly><AppFiles app="media" /></TeacherOnly>} />
           <Route path="/media/recording/new" element={<TeacherOnly><ComputerOnly what="Media Editor"><SoundUploadStudio /></ComputerOnly></TeacherOnly>} />
           <Route path="/media/recording/:id" element={<TeacherOnly><ComputerOnly what="Media Editor"><SoundStudio /></ComputerOnly></TeacherOnly>} />
@@ -360,8 +363,9 @@ createRoot(document.getElementById('root')!).render(
           <Route path="/doc/:id" element={<SignedIn><DocPage /></SignedIn>} />
           <Route path="/doc/k/:key" element={<SignedIn><DocPage /></SignedIn>} />
           <Route path="/settings" element={<SignedIn><SettingsPage /></SignedIn>} />
-          <Route path="/messages" element={<SignedIn><MessagesPage /></SignedIn>} />
-          <Route path="/colleagues" element={<TeacherOnly><ColleaguesPage /></TeacherOnly>} />
+          <Route path="/people" element={<SignedIn><PeoplePage /></SignedIn>} />
+          <Route path="/messages" element={<OldPeopleAddress />} />
+          <Route path="/colleagues" element={<TeacherOnly><OldPeopleAddress show="colleagues" /></TeacherOnly>} />
           <Route path="/colleague/:token" element={<ColleagueJoin />} />
           <Route path="/trust" element={<TrustHub />} />
           {['/privacy', '/privacy/learners', '/terms', '/acceptable-use', '/cookies', '/accessibility', '/security', '/services-we-use', '/data-processing'].map((path) => <Route key={path} path={path} element={<TrustPage path={path} />} />)}
@@ -373,7 +377,6 @@ createRoot(document.getElementById('root')!).render(
         <Suspense fallback={null}>
           <HelpAssistant />
           <ChatDock />
-          <CoachPanel />
           <UsageWatch />
           <FeatureDiscovery />
           <StartGuide />

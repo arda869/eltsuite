@@ -24,7 +24,11 @@ export function useListAt() {
   return at;
 }
 
-// Screens where chats would get in the way (teaching live, presenting, Rooms) hide Messages while open.
+// The page itself: People (for learners, Messages). The list and the small windows step aside there.
+export const onPeople = (path: string) => /^\/people(\/|$)/.test(path);
+
+// While teaching live, open chats and faces would get in the way: they stay hidden, and only a chat the
+// teacher opens from the bar's Messages button shows.
 const hiders = new Set<string>();
 const HIDDEN = 'll-msgs-hidden';
 export function useHideMessages(on = true) {

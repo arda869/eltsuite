@@ -25,8 +25,8 @@ const SOCIAL: Logo[] = [
 const COLOURS = [
   { name: 'Terracotta', hex: '#d98f63', use: 'The brand colour. Logo, main buttons, rules. Use sparingly.' },
   { name: 'Terracotta text', hex: '#975f40', use: 'Links and small coloured text on white.' },
-  { name: 'Ink', hex: '#33302c', use: 'Text. Never pure black.' },
-  { name: 'Grey', hex: '#696969', use: 'Secondary text, captions, footers.' },
+  { name: 'Ink', hex: '#262420', use: 'Text. Never pure black.' },
+  { name: 'Grey', hex: '#66615b', use: 'Secondary text, captions, footers.' },
   { name: 'Surface', hex: '#f4f4f3', use: 'Quiet panels and email backgrounds.' },
   { name: 'Hairline', hex: '#e4e2df', use: 'Borders and dividers.' },
   { name: 'Right', hex: '#4e6b55', use: 'Correct answers only.' },

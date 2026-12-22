@@ -12,8 +12,8 @@ test('castle starter exports a visible bridge and change tables keep their enter
   try {
     const page = await browser.newPage();
     await page.setContent('<canvas width="1000" height="720"></canvas>');
-    await page.addScriptTag({ content: await bundle('src/design/figures.ts', 'Figures') });
-    await page.addScriptTag({ content: await bundle('src/design/figureTemplates.ts', 'Presets') });
+    await page.addScriptTag({ content: await bundle('src/figures/figures.ts', 'Figures') });
+    await page.addScriptTag({ content: await bundle('src/figures/figureTemplates.ts', 'Presets') });
     const result = await page.evaluate(() => {
       const canvas = document.querySelector('canvas');
       const ctx = canvas.getContext('2d');

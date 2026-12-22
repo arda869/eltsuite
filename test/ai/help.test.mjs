@@ -31,7 +31,7 @@ test('catalogue links and source files are verified, recording limitations expli
   const ids = library.articles.map(a => a.id);
   assert.equal(ids.length, new Set(ids).size);
   for (const a of library.articles) {
-    assert.match(a.href, /^\/(guide|classes|rooms|media|archive|collab|timetable|settings|development|linguistics|design|pdf|messages|colleagues|org-admin|media\/video\/new)(#gu-[a-z]+|\?section=(reading|coach))?$/);
+    assert.match(a.href, /^\/(contact|help|privacy|acceptable-use|classes|reading|rooms|media|my-files|collab|timetable|settings|linguistics|pdf|people(\?show=colleagues)?|org-admin|media\/video\/new)$|^\/$/);
     assert.ok(a.steps.length >= 2);
     for (const source of a.source.split('; ')) assert.ok(readFileSync(new URL('../../' + source, import.meta.url), 'utf8').length > 0);
     validate(selectionSchema, { articleIds: [a.id] });
@@ -57,7 +57,7 @@ test('knowledge base covers teacher apps with searchable questions and a bounded
  assert(JSON.stringify(routingIndex).length<65000);
  for(const [q,id]of [['How do I generate images?','ai-images'],['Why does my video not move?','animate-image'],['Can I make a song without linking a lesson?','songs'],['Can I import a scanned PDF or Word document?','material-formats']])assert(exactArticles(library.articles,q).some(x=>x.id===id));
  assert.equal(normalise('How DO I generate images?!'),'how do i generate images');
- assert.equal(searchArticles(library.articles,'magic eraser')[0].id,'image-erase');
+ assert.equal(searchArticles(library.articles,'black and white worksheet pictures')[0].id,'image-styles');
  assert(searchArticles(library.articles,'six selected pages').some(a=>a.id==='material-formats'));
  assert.equal(exactArticles(library.articles,'Please delete every learner for me').length,0);
 });

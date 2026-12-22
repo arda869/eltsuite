@@ -71,7 +71,7 @@ type Pick = { kind: 'clip'; track: string; id: string } | { kind: 'line'; id: st
 const newTrack = (name: string, kind: Track['kind'] = 'voice'): Track => ({ id: newId(), name, kind, clips: [], gain: 1, mute: false, solo: false, noise: 0, echo: 0 });
 
 // rec: which recording this is, for its draft: its media id, or 'new'.
-type EditorProps = { source: SoundSource; classId: string; onSaved: (s: SavedSound, leaving?: boolean) => void; onBack: () => void; backLabel: string; folder?: string; replace?: ReplaceTarget; onSaveScript?: (lines: ScriptLine[]) => Promise<void>; rec?: string };
+type EditorProps = { source: SoundSource; classId: string; onSaved: (s: SavedSound, leaving?: boolean) => void; onBack: () => void; backLabel: string; folder?: string; replace?: ReplaceTarget; onSaveScript?: (lines: ScriptLine[]) => Promise<void>; rec?: string; /** Opens Make speech or Make song at once. */ start?: 'speech' | 'song' };
 
 const lengthOf = (p: Project) => { const t = Math.round(projectLen(p)); return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`; };
 
@@ -98,15 +98,15 @@ export function SoundEditor(props: EditorProps) {
     })().catch(plain); // no drafts in this browser: the editor works as it does without them
   }, [uid]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!ready) return <div className="daw sx" data-own-keys="" />;
-  return <Editor {...props} source={ready.source} draft={ready.draft} rec={rec} />;
+  return <Editor {...props} source={ready.source} draft={ready.draft} rec={rec} start={ready.draft ? undefined : props.start} />;
 }
 
-function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', replace, onSaveScript, rec: recId, draft }: EditorProps & { rec: string; draft?: Draft }) {
+function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', replace, onSaveScript, rec: recId, draft, start }: EditorProps & { rec: string; draft?: Draft }) {
   const { user } = useAuth();
   const rate = source.buffer.sampleRate;
-  const [speechOpen, setSpeechOpen] = useState(false);
+  const [speechOpen, setSpeechOpen] = useState(start === 'speech');
   const [together, setTogether] = useState(false);
-  const [songOpen, setSongOpen] = useState(false);
+  const [songOpen, setSongOpen] = useState(start === 'song');
 
   // ------------------------------------------------------------ sources (the raw sounds)
   const sources = useRef<Record<string, Float32Array>>({});
@@ -1482,7 +1482,7 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
         {transcribing && <span className="sx-transcribing" role="status"><AiMark active size={18} /> Drafting an editable script…</span>}
         {error && <span className="hint warn">{error}</span>}
         <span className="sx-fill" />
-        {/* What you can do here (board 09): Shortcuts, Script, Record ▾, Make with AI ▾, Save, then •••. */}
+        {/* What you can do here (board 09): Shortcuts, Script, Record, Make with AI, Save, then •••. */}
         <span className="sx-tools">
           <EditorTool iconOnly icon="keyboard" label="Shortcuts" tip="Shortcuts (?)" active={keysOpen} expanded={keysOpen} onClick={() => setKeysOpen((v) => !v)} />
           <EditorTool icon="script" label="Script" active={transcriptOpen} expanded={transcriptOpen} onClick={() => (setPick(null), chooseTranscript(!showScript))} />

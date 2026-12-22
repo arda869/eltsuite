@@ -1,5 +1,5 @@
 {
-  "version": "2026-12-13.removals.1",
+  "version": "2026-12-22.words.1",
   "articles": [
     {
       "id": "navigation",
@@ -8,12 +8,12 @@
       "summary": "The nine dots at the top right open ELT Suite’s apps. The name at the top left tells you which app you’re using.",
       "steps": [
         "Open the nine dots at the top right.",
-        "Choose the app you need. Classes holds your lessons and learners. Resources holds your files.",
-        "For a guided introduction, open the ELT Suite guide."
+        "Choose the app you need. Classes holds your lessons and learners. My Files holds your files.",
+        "Home has a short Get started list you can follow. For anything else, ask in Help."
       ],
-      "href": "/guide#gu-start",
-      "action": "Explore the guide",
-      "source": "src/pages/GuidePage.tsx",
+      "href": "/",
+      "action": "Open Home",
+      "source": "src/components/TopBar.tsx; src/components/AppGrid.tsx; src/start/GetStarted.tsx",
       "app": "",
       "requiresPilot": false,
       "requiresAi": false,
@@ -94,9 +94,9 @@
         "Start Teach live from the class’s teaching controls.",
         "Use the lesson controls to move through tasks. For a video call alongside it, open the class’s room."
       ],
-      "href": "/guide#gu-live",
-      "action": "Read the live teaching guide",
-      "source": "src/pages/ClassPage.tsx; src/pages/GuidePage.tsx",
+      "href": "/classes",
+      "action": "Open Classes",
+      "source": "src/pages/ClassPage.tsx",
       "app": "classes",
       "requiresPilot": false,
       "requiresAi": false,
@@ -144,7 +144,7 @@
       "id": "recordings",
       "title": "Make a listening recording",
       "keywords": "record recording audio sound microphone studio dialogue mp3 text to speech tts artificial intelligence ai voices script listening",
-      "summary": "Make listening audio by recording your voice, recording with colleagues, or turning a script into AI speech. Whole video-lesson recording is a separate feature and is not confirmed in this guide.",
+      "summary": "Make listening audio by recording your voice, recording with colleagues, or turning a script into AI speech. Whole video-lesson recording is a separate feature and is not confirmed here.",
       "steps": [
         "Open Media Editor, choose New, then A recording. Or open one you made before.",
         "Record your own voice, or use Make speech to turn a script into AI voices.",
@@ -152,7 +152,7 @@
       ],
       "href": "/media",
       "action": "Open Media Editor",
-      "source": "src/pages/GuidePage.tsx; src/pages/StudioSession.tsx; src/media/SoundEditor.tsx; src/media/SpeechComposer.tsx",
+      "source": "src/pages/StudioSession.tsx; src/media/SoundEditor.tsx; src/media/SpeechComposer.tsx",
       "app": "media",
       "requiresPilot": false,
       "requiresAi": false,
@@ -171,15 +171,15 @@
     {
       "id": "files",
       "title": "Keep your resources together",
-      "keywords": "files folder resources library upload storage space recycle bin",
-      "summary": "Resources brings together your files: lessons, documents, PDFs, pictures and recordings, with your organisation’s libraries alongside your personal files.",
+      "keywords": "resources files folder resources library upload storage space recycle bin",
+      "summary": "My Files brings together your files: lessons, documents, PDFs, pictures and recordings, with your organisation’s libraries alongside your personal files.",
       "steps": [
-        "Open Resources to find your files.",
+        "Open My Files to find your files.",
         "Choose your personal files or an organisation library you can access.",
         "Open a file in its app. If uploads stop, check your storage usage in Settings or ask your organisation’s admin about its limits."
       ],
-      "href": "/archive",
-      "action": "Open Resources",
+      "href": "/my-files",
+      "action": "Open My Files",
       "source": "src/pages/MediaArchive.tsx; src/components/StorageCard.tsx; src/components/AppGrid.tsx",
       "app": "files",
       "requiresPilot": false,
@@ -188,7 +188,7 @@
         "collab"
       ],
       "benefit": "",
-      "category": "Resources and sharing",
+      "category": "Files and sharing",
       "questions": [
         "Keep your resources together?",
         "How do I find my files?"
@@ -208,7 +208,7 @@
       ],
       "href": "/collab",
       "action": "Open Collab",
-      "source": "src/pages/GuidePage.tsx; src/pages/AppFiles.tsx",
+      "source": "src/pages/AppFiles.tsx",
       "app": "collab",
       "requiresPilot": false,
       "requiresAi": false,
@@ -236,7 +236,7 @@
       ],
       "href": "/timetable",
       "action": "Open Timetable",
-      "source": "src/pages/TimetablePage.tsx; src/pages/GuidePage.tsx",
+      "source": "src/pages/TimetablePage.tsx",
       "app": "timetable",
       "requiresPilot": false,
       "requiresAi": false,
@@ -312,8 +312,8 @@
         "Keep a copy of unsaved text before refreshing the page.",
         "Contact support with the app name, what you were trying to do and any error message. Don’t include learner names, PINs or private class material."
       ],
-      "href": "/guide",
-      "action": "Open the guide",
+      "href": "/contact",
+      "action": "Contact us",
       "source": "src/components/ConnectionBanner.tsx; src/pages/SignIn.tsx",
       "app": "",
       "requiresPilot": false,
@@ -385,237 +385,64 @@
     {
       "id": "reading",
       "title": "Keep sources beside your writing",
-      "keywords": "reading journal references citation sources development studio research",
-      "summary": "Reading in Development Studio keeps sources and notes together. You can cite those sources in a Collab document.",
+      "keywords": "reading journal references citation sources professional reading",
+      "summary": "A Reading Journal keeps sources and notes together. You can cite those sources in a Collab document.",
       "steps": [
-        "Open Development Studio and choose Reading.",
+        "Open Reading Journal from My Files.",
         "Make a journal, add a source and write your notes under it.",
         "In Collab, use the citation controls to bring a source into your document."
       ],
-      "href": "/development?section=reading",
-      "action": "Open Development Studio",
-      "source": "src/coach/DevelopmentStudio.tsx; src/discovery/catalog.ts; src/editor/Cite.tsx",
-      "app": "development",
+      "href": "/reading",
+      "action": "Open Reading Journal",
+      "source": "src/pages/AppFiles.tsx; src/pd/PdReading.tsx; src/editor/Cite.tsx",
+      "app": "files",
       "requiresPilot": false,
       "requiresAi": false,
       "related": [
         "collab"
       ],
-      "benefit": "Writing from your professional reading? Keep the sources in Development Studio so you can add citations in Collab without retyping the reference.",
+      "benefit": "Writing from your professional reading? Keep the sources in a Reading Journal so you can add citations in Collab without retyping the reference.",
       "category": "Professional development",
       "questions": [
         "Keep sources beside your writing?",
         "How do I add reading sources?"
       ],
-      "reviewedAt": "2026-11-01",
+      "reviewedAt": "2026-12-22",
       "verification": "Source reviewed; availability depends on account and device."
     },
     {
       "id": "ai-images",
-      "category": "Images and Designer",
-      "title": "Generate an image with AI",
+      "category": "Pictures",
+      "title": "Make a picture with AI",
       "questions": [
         "How do I generate images?",
         "How can I create a picture with AI?",
-        "Where is AI image generation?"
+        "Can I make a picture for a lesson or a document?"
       ],
-      "keywords": "generate an image with ai how do i generate images? how can i create a picture with ai? where is ai image generation?",
-      "summary": "Use Designer to create a picture from a description, review a preview and apply it to your canvas.",
+      "keywords": "make a picture with ai how do i generate images? how can i create a picture with ai? can i make a picture for a lesson or a document?",
+      "summary": "Describe a picture where you add pictures, in a lesson or a Collab document, check it, then use it.",
       "steps": [
-        "Open Designer from the apps menu. Choose Make image and a canvas, or open an existing design.",
-        "Open AI images, choose Make an image and describe the subject and setting. Choose a Visual style, optionally match a previous illustration, then choose Generate preview.",
-        "Wait for the preview, review it, then choose Apply to canvas. Download the image or save it as a picture in Resources to reuse it in lessons."
+        "Open a task in a lesson, or a Collab document. Type / and choose Picture, or add a picture from the bar.",
+        "Choose Make a picture with AI. Say who or what is in the picture, where they are and what’s happening, then choose a look.",
+        "Choose Make the picture. Check the result, change the description if you need to, then use it. The picture is kept in My Files too."
       ],
-      "source": "src/design/AiImages.tsx; src/design/Start.tsx; src/pages/AppFiles.tsx; src/design/Download.tsx",
-      "href": "/design",
-      "action": "Open Designer",
-      "app": "design",
+      "source": "src/editor/MakePicture.tsx; src/editor/Picture.tsx",
+      "href": "/classes",
+      "action": "Open Classes",
+      "app": "classes",
       "requiresPilot": false,
       "requiresAi": true,
       "related": [
-        "image-styles"
+        "image-styles",
+        "lesson-pictures"
       ],
       "benefit": "",
-      "reviewedAt": "2026-11-01",
-      "verification": "Source reviewed; availability depends on account and device."
-    },
-    {
-      "id": "image-edit",
-      "category": "Images and Designer",
-      "title": "Change part of an image with AI",
-      "questions": [
-        "How do I edit a picture with AI?",
-        "Can I change the background of an image?",
-        "How do I alter an existing image?"
-      ],
-      "keywords": "change part of an image with ai how do i edit a picture with ai? can i change the background of an image? how do i alter an existing image?",
-      "summary": "Select one image on the Designer canvas before requesting an AI change.",
-      "steps": [
-        "Open your design and select exactly one picture on the canvas.",
-        "Open AI images and choose Change an image. Describe the change, such as a different background or clothing colour.",
-        "Choose Generate preview. Inspect the result before Apply to canvas; Discard preview leaves the canvas as it was."
-      ],
-      "source": "src/design/AiImages.tsx",
-      "href": "/design",
-      "action": "Open Designer",
-      "app": "design",
-      "requiresPilot": false,
-      "requiresAi": true,
-      "related": [
-        "image-erase"
-      ],
-      "benefit": "",
-      "reviewedAt": "2026-11-01",
-      "verification": "Source reviewed; availability depends on account and device."
-    },
-    {
-      "id": "image-erase",
-      "category": "Images and Designer",
-      "title": "Remove an object from a picture",
-      "questions": [
-        "How do I use the magic eraser?",
-        "Can I remove an object from an image?",
-        "How do I erase an unwanted bag in a picture?"
-      ],
-      "keywords": "remove an object from a picture how do i use the magic eraser? can i remove an object from an image? how do i erase an unwanted bag in a picture?",
-      "summary": "Designer’s AI magic eraser removes an object described in words.",
-      "steps": [
-        "Select one image on your Designer canvas.",
-        "Open AI images, choose Magic eraser · remove an object, then describe what should be removed.",
-        "Generate a preview, check surrounding details, and apply it only when you are happy with the result."
-      ],
-      "source": "src/design/AiImages.tsx",
-      "href": "/design",
-      "action": "Open Designer",
-      "app": "design",
-      "requiresPilot": false,
-      "requiresAi": true,
-      "related": [
-        "image-edit"
-      ],
-      "benefit": "",
-      "reviewedAt": "2026-11-01",
-      "verification": "Source reviewed; availability depends on account and device."
-    },
-    {
-      "id": "image-recovery",
-      "category": "Troubleshooting",
-      "title": "Recover an unfinished image preview",
-      "questions": [
-        "My image is still generating. What do I do?",
-        "How do I recover an AI image?",
-        "Why is Generate preview disabled?"
-      ],
-      "keywords": "recover an unfinished image preview my image is still generating. what do i do? how do i recover an ai image? why is generate preview disabled?",
-      "summary": "A saved preview request can be checked again without starting another image generation.",
-      "steps": [
-        "Read the message beside the action. Create, change and erase modes need a description; Restyle extra changes can stay blank. Editing needs one selected image and the image connection must be ready.",
-        "If a request is pending, choose Recover preview. A still-running message means wait and check again; it does not generate another image.",
-        "When the preview appears, apply or discard it. If the request failed, the panel explains that you can start a new preview. A connection error needs checking; repeatedly generating is not a credential fix."
-      ],
-      "source": "src/design/AiImages.tsx",
-      "href": "/design",
-      "action": "Open Designer",
-      "app": "design",
-      "requiresPilot": false,
-      "requiresAi": false,
-      "related": [
-        "ai-images"
-      ],
-      "benefit": "",
-      "reviewedAt": "2026-11-01",
-      "verification": "Source reviewed; availability depends on account and device."
-    },
-    {
-      "id": "design-start",
-      "category": "Images and Designer",
-      "title": "Start a design",
-      "questions": [
-        "How do I start a new design?",
-        "Can I choose a canvas size?"
-      ],
-      "keywords": "start a design how do i start a new design? can i choose a canvas size?",
-      "summary": "Designer supports image canvases and multi-page designs.",
-      "steps": [
-        "Open Designer and create a new design.",
-        "Choose an image canvas or a blank page size. Add pictures, text or teaching elements from the side tools.",
-        "Name your work and check its save status before leaving. Use Download for a picture or PDF."
-      ],
-      "source": "src/pages/AppFiles.tsx; src/design/Start.tsx; src/design/Editor.tsx",
-      "href": "/design",
-      "action": "Open Designer",
-      "app": "design",
-      "requiresPilot": false,
-      "requiresAi": false,
-      "related": [
-        "ai-images",
-        "design-export"
-      ],
-      "benefit": "",
-      "reviewedAt": "2026-11-01",
-      "verification": "Source reviewed; availability depends on account and device."
-    },
-    {
-      "id": "design-pictures",
-      "category": "Images and Designer",
-      "title": "Add and arrange pictures in Designer",
-      "questions": [
-        "How do I upload a picture into Designer?",
-        "Can I add text over an image?",
-        "How do I move or resize an object?"
-      ],
-      "keywords": "add and arrange pictures in designer how do i upload a picture into designer? can i add text over an image? how do i move or resize an object?",
-      "summary": "Use the Pictures and Text tools to build editable artwork on the canvas.",
-      "steps": [
-        "Open your design and choose Pictures to add an image, or Text for a text element.",
-        "Select an element to use its editing controls. Drag it to reposition it and use its size controls or handles to resize it.",
-        "Use Layers when elements overlap. Download a preview to check that the result fits the intended lesson or screen."
-      ],
-      "source": "src/design/Editor.tsx; src/design/Drawers.tsx; src/design/Panels.tsx",
-      "href": "/design",
-      "action": "Open Designer",
-      "app": "design",
-      "requiresPilot": false,
-      "requiresAi": false,
-      "related": [
-        "design-export"
-      ],
-      "benefit": "",
-      "reviewedAt": "2026-11-01",
-      "verification": "Source reviewed; availability depends on account and device."
-    },
-    {
-      "id": "design-export",
-      "category": "Images and Designer",
-      "title": "Download a design or reuse it in a lesson",
-      "questions": [
-        "How do I download an AI image?",
-        "How do I put my design in a lesson?",
-        "Can I export a design as PNG or PDF?"
-      ],
-      "keywords": "download a design or reuse it in a lesson how do i download an ai image? how do i put my design in a lesson? can i export a design as png or pdf?",
-      "summary": "Designer can export the current page as PNG or JPG, save it as a reusable picture, or export all pages as PDF.",
-      "steps": [
-        "Open Download in Designer.",
-        "Choose Picture (PNG) for a sharp image, Picture (JPG) for a smaller file, or PDF for all pages.",
-        "For lesson use, choose Save as a picture in Resources. Open your lesson’s picture/resource picker and select the saved picture. A saved picture is flattened; keep the original design for editing. You can also select a saved design directly from the lesson picture picker’s Designer tab."
-      ],
-      "source": "src/design/Download.tsx; src/editor/Picture.tsx",
-      "href": "/design",
-      "action": "Open Designer",
-      "app": "design",
-      "requiresPilot": false,
-      "requiresAi": false,
-      "related": [
-        "files"
-      ],
-      "benefit": "",
-      "reviewedAt": "2026-11-01",
+      "reviewedAt": "2026-12-22",
       "verification": "Source reviewed; availability depends on account and device."
     },
     {
       "id": "image-rights",
-      "category": "Images and Designer",
+      "category": "Pictures",
       "title": "Check picture and source-material permissions",
       "questions": [
         "Can I upload copyrighted pictures?",
@@ -630,8 +457,8 @@
         "Third-party rights still apply. AI output may not be unique or protected everywhere. Check suitability and permissions before sharing or publishing it."
       ],
       "source": "src/materials/MaterialImport.tsx; src/public/Trust.tsx",
-      "href": "/guide",
-      "action": "Open the guide",
+      "href": "/acceptable-use",
+      "action": "Read about acceptable use",
       "app": "",
       "requiresPilot": false,
       "requiresAi": false,
@@ -722,35 +549,6 @@
       "requiresPilot": false,
       "requiresAi": false,
       "related": [],
-      "benefit": "",
-      "reviewedAt": "2026-11-01",
-      "verification": "Source reviewed; availability depends on account and device."
-    },
-    {
-      "id": "video-characters",
-      "category": "Video creation and editing",
-      "title": "Use the same character in your pictures and videos",
-      "questions": [
-        "How do I keep the same character across videos?",
-        "Can I upload a character reference?",
-        "How do I make a character?"
-      ],
-      "keywords": "character reuse same character reference picture video design",
-      "summary": "Your characters are kept in Design. A picture of one can go in a video like any other picture.",
-      "steps": [
-        "Open Design and choose Characters. Upload a picture of a character, or make one with its description and style.",
-        "Put the character in a design and download the design as a picture.",
-        "Open your video in Media Editor, choose Upload media and add the picture to a track."
-      ],
-      "source": "src/video/CharacterLibrary.tsx; src/design/Characters.tsx",
-      "href": "/design",
-      "action": "Open Design",
-      "app": "design",
-      "requiresPilot": false,
-      "requiresAi": true,
-      "related": [
-        "video-sharing"
-      ],
       "benefit": "",
       "reviewedAt": "2026-11-01",
       "verification": "Source reviewed; availability depends on account and device."
@@ -968,9 +766,9 @@
       "keywords": "create and configure a class how do i create a class? can i change a class name or level? where are class settings?",
       "summary": "Classes groups your learners, lessons, work and reports.",
       "steps": [
-        "Open Classes and create a class. Choose the class kind, name and the available level or course settings.",
+        "Open Classes and make a class. Choose the class kind, name and the available level or course settings.",
         "Open the class’s Class actions → Class settings to update its details, learning profile, theme colour or lesson style.",
-        "Add your learners’ names in the Learners tab. Each one gets a PIN to sign in with, together with the class code and their name. Review audience and level before using AI creation."
+        "Add your learners’ names in the Learners tab. Each one gets a PIN to sign in with, together with the class code and their name. Review audience and level before you use AI."
       ],
       "source": "src/pages/TeacherHome.tsx; src/pages/ClassPage.tsx; src/components/ClassSettingsDialog.tsx",
       "href": "/classes",
@@ -1028,7 +826,7 @@
       "summary": "Teacher-training classes expose specialised planning, analysis, observation and reflection tools.",
       "steps": [
         "Independent teachers can ask ELT Suite support for teacher-trainer access. A super admin opens People and access → Teachers, selects the teacher, and enables Teacher-trainer access under Teaching privileges. No organisation is needed. Organisation teachers use their organisation’s trainer permission.",
-        "Choose the training class kind when creating the class, or in Class settings. Set the course and training profile.",
+        "Choose the training class kind when you make the class, or in Class settings. Set the course and training profile.",
         "Use the task element picker’s Teacher training section for analysis, planning, observation, rehearsal, exam preparation, reflection or loop-input tools.",
         "Changing the class to a language class hides the training tools; changing back brings them back. Organisation forms are managed separately by the organisation.",
         "Removing independent teacher-trainer access stops new training courses and conversions; existing training courses remain usable."
@@ -1060,7 +858,7 @@
       "steps": [
         "Open Class settings and choose the lesson style and Theme colour appropriate to the class.",
         "In the lesson, open Text size and reading for viewing adjustments. Larger text is a choice rather than a requirement for every learner.",
-        "For print, choose Print or PDF and set worksheet text size separately. Digital viewing choices and printed page settings serve different purposes."
+        "For print, choose Print or PDF and set worksheet text size separately. Screen choices and printed page settings serve different purposes."
       ],
       "source": "src/components/ClassSettingsDialog.tsx; src/pages/LessonEditor.tsx; src/components/WorksheetDialog.tsx",
       "href": "/classes",
@@ -1148,7 +946,7 @@
       "steps": [
         "In the class list, check the topic and item controls for Hide from learners and Lock.",
         "Inside the lesson, check task visibility and locking too. Unlock or show only the content you intend to release.",
-        "Use Learner view to check the presentation, and check the actual learner’s class access if the problem continues. Newly imported AI materials start hidden for review."
+        "Use As a learner to check the presentation, and check the actual learner’s class access if the problem continues. Newly imported AI materials start hidden for review."
       ],
       "source": "src/components/LessonsTab.tsx; src/pages/LessonEditor.tsx; src/materials/MaterialImport.tsx",
       "href": "/classes",
@@ -1356,7 +1154,7 @@
         "Place the cursor where the blank should go and choose Gap from the element picker. Searching “letter gaps” or “word formation” finds it too.",
         "While the new gap is still empty, choose Start as in its bar: Typed, One line per letter or Word formation.",
         "Type the answer in the gap. For word formation, the stem word is under More in its Settings.",
-        "Try the question in Learner view and Check answers. Include legitimate alternative answers using the question’s supported controls."
+        "Try the question with As a learner and Check answers. Include legitimate alternative answers using the question’s supported controls."
       ],
       "source": "src/editor/TaskEditor.tsx; src/editor/nodes.tsx",
       "href": "/classes",
@@ -1472,7 +1270,7 @@
       "steps": [
         "Choose the relevant element: Key word transformation, Gapped text, Multiple matching, Highlight in text or Find and fix the mistake.",
         "Replace the sample content with your passage, prompts, options and answer key. Check the language demands and distractors.",
-        "Use Learner view and check the answers. Open-response tasks may still need teacher marking rather than automatic grading."
+        "Use As a learner and check the answers. Open-response tasks may still need teacher marking rather than automatic grading."
       ],
       "source": "src/editor/TaskEditor.tsx; src/editor/PackNode.tsx",
       "href": "/classes",
@@ -1704,7 +1502,7 @@
       "steps": [
         "Use Text box for a styled reading text, email or note; use Dialogue for speaker turns.",
         "Use an information/lesson box for rules or useful language, and Reveal for content the learner opens when needed.",
-        "Edit the frame’s content and available style controls, then check learner view and print. Putting an answer behind Reveal intentionally makes it available to learners who open it."
+        "Edit the frame’s content and available style controls, then check it with As a learner and in print. Putting an answer behind Reveal intentionally makes it available to learners who open it."
       ],
       "source": "src/editor/TextBox.tsx; src/editor/Dialogue.tsx; src/editor/Reveal.tsx; src/editor/InsertGallery.tsx",
       "href": "/classes",
@@ -1762,7 +1560,7 @@
       "steps": [
         "Use the gallery’s Listening and pronunciation group to insert Dictation, minimal-pair practice or a recording.",
         "Enter or attach the required content and check its answer settings. Add a script to a recording when you want playback-linked text.",
-        "Test playback and checking in learner view. Browser-read speech and uploaded recordings can sound different, so listen before teaching."
+        "Test playback and checking with As a learner. Browser-read speech and uploaded recordings can sound different, so listen before teaching."
       ],
       "source": "src/editor/TaskEditor.tsx; src/editor/InsertGallery.tsx; src/editor/MediaNode.tsx",
       "href": "/classes",
@@ -1820,7 +1618,7 @@
       "steps": [
         "Choose the relevant element and edit its questions or criteria.",
         "For surveys, check the question types and any anonymity setting. For peer feedback, learners choose the classmate to rate.",
-        "Explain who will see responses and check the activity in learner view. Anonymity settings should be checked in the actual element, not assumed for every response type."
+        "Explain who will see responses and check the activity with As a learner. Anonymity settings should be checked in the actual element, not assumed for every response type."
       ],
       "source": "src/editor/SurveyNode.tsx; src/editor/Reflect.tsx; src/editor/TaskEditor.tsx",
       "href": "/classes",
@@ -1878,7 +1676,7 @@
       "steps": [
         "Open the lesson you want the task in.",
         "Choose Copy tasks from another lesson…, pick the lesson and tick the tasks you want. They arrive with their answers.",
-        "Or open the Resource Hub, find an activity and choose Copy to a Class. Check the answers and the instructions in the new lesson."
+        "Or open the Resource Hub, find an activity and choose Copy to a class. Check the answers and the instructions in the new lesson."
       ],
       "source": "src/pages/LessonEditor.tsx; src/resourceHub/ResourceDetail.tsx",
       "href": "/classes",
@@ -1931,11 +1729,11 @@
         "Can I hide an element from printing?",
         "Why is a table cut off in the PDF?"
       ],
-      "keywords": "fix print layout and screen-only content why does my worksheet look different on paper? can i hide an element from printing? why is a table cut off in the pdf?",
-      "summary": "Digital lessons and printed pages have different layout needs. Task print settings can include content on paper, on screen or both.",
+      "keywords": "worksheet digital fix print layout and screen-only content why does my worksheet look different on paper? can i hide an element from printing? why is a table cut off in the pdf?",
+      "summary": "Lessons on screen and on paper have different layout needs. Task print settings can include content on paper, on screen or both.",
       "steps": [
         "Check the task’s Show it/print setting and any separate instruction for paper.",
-        "In Worksheet, choose a suitable paper size and text size. Simplify very wide tables or long unbroken content.",
+        "In the Paper view, choose a suitable paper size and text size. Simplify very wide tables or long unbroken content.",
         "Preview the exported document before distributing it. Interactive controls become printable representations; audio and video need their optional QR codes for playback."
       ],
       "source": "src/pages/LessonEditor.tsx; src/components/WorksheetDialog.tsx",
@@ -1960,10 +1758,10 @@
         "Does learner preview save answers?",
         "Can I test my answer keys?"
       ],
-      "keywords": "preview a lesson without saving learner answers how do i see what a learner sees? does learner preview save answers? can i test my answer keys?",
-      "summary": "Learner view is a teacher preview; answers entered there are not saved as learner work.",
+      "keywords": "learner view learner preview as a learner preview a lesson without saving learner answers how do i see what a learner sees? does learner preview save answers? can i test my answer keys?",
+      "summary": "As a learner is a preview for you; answers entered there are not saved as learner work.",
       "steps": [
-        "Open the lesson’s Editing mode menu and choose Learner view.",
+        "Open View and choose As a learner.",
         "Try the activities and Check answers, including at least one correct and one wrong response.",
         "Return to Editing to fix content or settings. Use an actual learner session when checking learner-specific permissions or saved submission behaviour."
       ],
@@ -2052,7 +1850,7 @@
       "steps": [
         "In the Teach menu, Groups and breakout rooms keeps the class’s groupings, and Make a version or Versions keeps a task’s versions. In a lesson you teach live, Interaction beside the task sets who works together and which version each partner gets.",
         "Prepare and review each task version before assigning it to the intended group or learners using the available assignment controls.",
-        "Use learner preview and the teacher’s group view to check content. Group assignment in a lesson and membership of a video breakout room are separate controls."
+        "Use As a learner and the teacher’s group view to check content. Group assignment in a lesson and membership of a video breakout room are separate controls."
       ],
       "source": "src/pages/LessonEditor.tsx; src/components/GroupsDialog.tsx",
       "href": "/classes",
@@ -2081,7 +1879,7 @@
       "steps": [
         "Open Notes for the task and add teaching guidance, support or challenge notes in the available fields.",
         "Put accepted answers in question keys. Do not type a private answer key into the learner-facing task body or a Reveal box.",
-        "Check learner view and worksheet export settings. Choosing teacher notes or an answer key in an export intentionally puts those details in that file."
+        "Check As a learner and the worksheet export settings. Choosing teacher notes or an answer key in an export intentionally puts those details in that file."
       ],
       "source": "src/pages/LessonEditor.tsx; src/editor/NotesEditor.tsx; src/components/WorksheetDialog.tsx",
       "href": "/classes",
@@ -2113,7 +1911,7 @@
         "Scores from past games stay in the class’s progress."
       ],
       "source": "src/quiz/QuizFile.tsx; src/quiz/HostPage.tsx",
-      "href": "/archive",
+      "href": "/my-files",
       "action": "Open My Files",
       "app": "archive",
       "requiresPilot": false,
@@ -2401,7 +2199,7 @@
       "steps": [
         "Finish editing and save the recording. Use its download controls when you need a local audio file.",
         "Open your lesson task and insert a recording/media element, then choose the saved resource.",
-        "Check playback and the script in learner view. Reusing saved media does not create a new AI take, but generating or regenerating speech does."
+        "Check playback and the script with As a learner. Reusing saved media does not create a new AI take, but generating or regenerating speech does."
       ],
       "source": "src/media/SoundEditor.tsx; src/editor/MediaNode.tsx; src/pages/MediaArchive.tsx",
       "href": "/media",
@@ -2418,23 +2216,23 @@
     },
     {
       "id": "resource-upload",
-      "category": "Resources and sharing",
+      "category": "Files and sharing",
       "title": "Upload, name and organise resources",
       "questions": [
         "How do I upload files?",
         "Can I organise resources into folders?",
         "How do I rename a file?"
       ],
-      "keywords": "upload, name and organise resources how do i upload files? can i organise resources into folders? how do i rename a file?",
-      "summary": "Resources stores personal files and accessible organisation libraries. File types open in their relevant apps.",
+      "keywords": "resources upload, name and organise resources how do i upload files? can i organise resources into folders? how do i rename a file?",
+      "summary": "My Files stores personal files and accessible organisation libraries. File types open in their relevant apps.",
       "steps": [
-        "Open Resources and use New and the available upload/create options.",
-        "Choose or create a folder. Select a file to inspect its details, edit its name or tags, or move it to another folder.",
+        "Open My Files and use New and the available upload options.",
+        "Choose or make a folder. Select a file to inspect its details, edit its name or tags, or move it to another folder.",
         "Open the file to use its app. Check file-size and storage messages if an upload cannot complete."
       ],
       "source": "src/pages/MediaArchive.tsx; src/pages/ArchiveLibrary.tsx",
-      "href": "/archive",
-      "action": "Open Resources",
+      "href": "/my-files",
+      "action": "Open My Files",
       "app": "files",
       "requiresPilot": false,
       "requiresAi": false,
@@ -2448,14 +2246,14 @@
     },
     {
       "id": "resource-sharing",
-      "category": "Resources and sharing",
+      "category": "Files and sharing",
       "title": "Share files and folders with colleagues",
       "questions": [
         "How do I share a folder?",
         "Can I share a lesson with a colleague?",
         "Can I stop sharing a file?"
       ],
-      "keywords": "share files and folders with colleagues how do i share a folder? can i share a lesson with a colleague? can i stop sharing a file?",
+      "keywords": "resources share files and folders with colleagues how do i share a folder? can i share a lesson with a colleague? can i stop sharing a file?",
       "summary": "Sharing depends on the resource type and your ownership or permissions.",
       "steps": [
         "Open the file or folder’s sharing controls and select the intended colleagues or supported link-sharing option.",
@@ -2463,8 +2261,8 @@
         "Return to the sharing controls to change or remove access where you have permission. Do not assume a private file becomes available merely because its URL was copied."
       ],
       "source": "src/pages/ArchiveLibrary.tsx; src/components/ShareDialog.tsx; src/pages/DocPage.tsx",
-      "href": "/archive",
-      "action": "Open Resources",
+      "href": "/my-files",
+      "action": "Open My Files",
       "app": "files",
       "requiresPilot": false,
       "requiresAi": false,
@@ -2477,23 +2275,23 @@
     },
     {
       "id": "resource-copy",
-      "category": "Resources and sharing",
+      "category": "Files and sharing",
       "title": "Copy a saved lesson or task into a class",
       "questions": [
         "How do I use a lesson from the organisation library?",
         "Can I copy a resource into my class?",
         "Will changing my copy alter the original?"
       ],
-      "keywords": "copy a saved lesson or task into a class how do i use a lesson from the organisation library? can i copy a resource into my class? will changing my copy alter the original?",
-      "summary": "Library controls can create a class copy of saved teaching material.",
+      "keywords": "resources copy a saved lesson or task into a class how do i use a lesson from the organisation library? can i copy a resource into my class? will changing my copy alter the original?",
+      "summary": "Library controls can make a class copy of saved teaching material.",
       "steps": [
-        "Open Resources, the appropriate organisation library or task collection, and find the material.",
+        "Open My Files, the appropriate organisation library or task collection, and find the material.",
         "Use its copy/add-to-class control and select a class you can teach.",
         "Open the resulting class item and review its content, answers and media access before teaching. Keep shared live documents distinct from copied lesson material."
       ],
       "source": "src/pages/ArchiveLibrary.tsx; src/components/CopyDialog.tsx; src/pages/LibraryPage.tsx",
-      "href": "/archive",
-      "action": "Open Resources",
+      "href": "/my-files",
+      "action": "Open My Files",
       "app": "files",
       "requiresPilot": false,
       "requiresAi": false,
@@ -2506,23 +2304,23 @@
     },
     {
       "id": "recycle-bin",
-      "category": "Resources and sharing",
+      "category": "Files and sharing",
       "title": "Restore a deleted file or delete it permanently",
       "questions": [
         "How do I restore a deleted file?",
         "How long is a file kept in the recycle bin?",
         "Can I permanently delete a file?"
       ],
-      "keywords": "restore a deleted file or delete it permanently how do i restore a deleted file? how long is a file kept in the recycle bin? can i permanently delete a file?",
-      "summary": "The Resources recycle bin shows deleted files and their remaining retention time, up to 30 days.",
+      "keywords": "resources restore a deleted file or delete it permanently how do i restore a deleted file? how long is a file kept in the recycle bin? can i permanently delete a file?",
+      "summary": "The My Files recycle bin shows deleted files and their remaining retention time, up to 30 days.",
       "steps": [
-        "Open Resources → Recycle bin and find the file.",
+        "Open My Files → Recycle bin and find the file.",
         "Choose Restore to return a recoverable item. Check the displayed days left; expired or permanently deleted files may no longer be recoverable.",
         "Delete permanently requires confirmation and cannot be undone. A deleted class is not necessarily covered by the file recycle-bin workflow."
       ],
       "source": "src/pages/FileBin.tsx",
-      "href": "/archive",
-      "action": "Open Resources",
+      "href": "/my-files",
+      "action": "Open My Files",
       "app": "files",
       "requiresPilot": false,
       "requiresAi": false,
@@ -2535,17 +2333,17 @@
     },
     {
       "id": "storage",
-      "category": "Resources and sharing",
+      "category": "Files and sharing",
       "title": "Understand storage and upload limits",
       "questions": [
         "Why can I not upload more files?",
         "How much storage have I used?",
         "Do deleted files still use space?"
       ],
-      "keywords": "understand storage and upload limits why can i not upload more files? how much storage have i used? do deleted files still use space?",
+      "keywords": "resources understand storage and upload limits why can i not upload more files? how much storage have i used? do deleted files still use space?",
       "summary": "Storage controls show usage, while upload controls can also impose per-file limits.",
       "steps": [
-        "Check Storage in Settings or the usage card in Resources.",
+        "Check Storage in Settings or the usage card in My Files.",
         "Read the specific upload error: a per-file limit, incomplete upload, network problem and account storage limit need different fixes.",
         "Files in the recycle bin still count towards storage for up to 30 days. Permanent deletion is processed by scheduled cleanup, usually within 15 minutes; storage is freed when cleanup completes. Keep permitted backups before deleting."
       ],
@@ -2564,23 +2362,24 @@
     },
     {
       "id": "colleagues",
-      "category": "Resources and sharing",
+      "category": "Files and sharing",
       "title": "Connect with colleagues",
       "questions": [
         "How do I add a colleague?",
         "Can I share with teachers outside my school?",
-        "Where are my colleague profiles?"
+        "Where are my colleague profiles?",
+        "Where did the Colleagues app go?"
       ],
-      "keywords": "connect with colleagues how do i add a colleague? can i share with teachers outside my school? where are my colleague profiles?",
-      "summary": "Colleagues keeps your teacher connections and shared work together.",
+      "keywords": "connect with colleagues how do i add a colleague? can i share with teachers outside my school? where are my colleague profiles? where did the colleagues app go? people",
+      "summary": "Your colleagues are in People, with your chats and what you share.",
       "steps": [
-        "Open Colleagues and use the available connection or invitation controls.",
-        "Confirm the intended person before sharing private teaching resources.",
-        "Use Messages or the relevant file-sharing controls to work together. A colleague connection does not automatically give access to all your classes and files."
+        "Open People from the apps list and choose Colleagues above the list. Teachers in your organisation are already there. The ones around now come first.",
+        "To add someone else, choose + and then Invite a colleague. Make a link and send it to them. They become your colleague when they say yes.",
+        "Choose a colleague to write to them. Beside the chat you’ll see what you’ve shared with each other, the classes you teach together and their profile. On a smaller screen, open it with the About button. Being colleagues doesn’t give anyone your classes or files until you share them."
       ],
-      "source": "src/pages/ColleaguesPage.tsx; src/pages/colleagues/Colleagues.tsx; src/pages/colleagues/Person.tsx",
-      "href": "/colleagues",
-      "action": "Open Colleagues",
+      "source": "src/pages/people/PeoplePage.tsx; src/pages/people/PersonPane.tsx; src/pages/people/Invite.tsx",
+      "href": "/people?show=colleagues",
+      "action": "Open People",
       "app": "colleagues",
       "requiresPilot": false,
       "requiresAi": false,
@@ -2593,23 +2392,24 @@
     },
     {
       "id": "messages",
-      "category": "Resources and sharing",
+      "category": "Files and sharing",
       "title": "Send messages and share a resource in chat",
       "questions": [
         "How do I message a learner?",
         "Can I send a resource to a colleague?",
-        "How do I start a group chat?"
+        "How do I start a group chat?",
+        "Where did the Messages app go?"
       ],
-      "keywords": "send messages and share a resource in chat how do i message a learner? can i send a resource to a colleague? how do i start a group chat?",
-      "summary": "Messages supports conversations with your available learners and colleagues and sharing controls within chat.",
+      "keywords": "send messages and share a resource in chat how do i message a learner? can i send a resource to a colleague? how do i start a group chat? where did the messages app go? people find a message",
+      "summary": "Your chats with learners, colleagues and groups are in People.",
       "steps": [
-        "Open Messages and choose an existing conversation or the new-conversation controls.",
-        "Select the intended recipients, write your message and use the available attachment/resource controls when needed.",
-        "Check whether recipients also have access to the shared resource. Adjust Enter to send, message sounds and unread summaries in Settings."
+        "Open People from the apps list, or choose Messages in the top bar for the short list. New messages are under Waiting for you. Use + to start a chat or a group.",
+        "Choose a person and write to them. The + in the writing box adds formatting and questions. With colleagues it also shares material or starts a recording together. GIF adds a GIF.",
+        "To find something you wrote, type a word from it in the find box above the list. Turn Enter to send, sounds and email summaries on or off with the bell there, or in Settings."
       ],
-      "source": "src/pages/MessagesPage.tsx; src/pages/SettingsPage.tsx; src/pages/DocPage.tsx",
-      "href": "/messages",
-      "action": "Open Messages",
+      "source": "src/pages/people/PeoplePage.tsx; src/pages/MessagesPage.tsx; src/pages/SettingsPage.tsx",
+      "href": "/people",
+      "action": "Open People",
       "app": "messages",
       "requiresPilot": false,
       "requiresAi": false,
@@ -2634,7 +2434,7 @@
       "steps": [
         "Open Settings → This device → App and notifications and follow the device setup instructions.",
         "Allow browser notifications. On supported iPhone/iPad setups, use the installed home-screen app; device/browser permissions can still block notifications.",
-        "In Settings → Messages, adjust sounds, Enter to send and unread-message email summaries. Verify your email settings separately from push notifications."
+        "In Settings → People, adjust sounds, Enter to send and unread-message email summaries. Verify your email settings separately from push notifications."
       ],
       "source": "src/pages/SettingsPage.tsx; src/lib/push.ts",
       "href": "/settings",
@@ -2695,8 +2495,8 @@
         "For mobile work, use the areas available on your device and check actual playback before sharing a result. Report device, browser and exact error if a supported flow fails."
       ],
       "source": "src/main.tsx; src/components/ComputerOnly.tsx",
-      "href": "/guide",
-      "action": "Open the guide",
+      "href": "/help",
+      "action": "Open the help page",
       "app": "",
       "requiresPilot": false,
       "requiresAi": false,
@@ -2775,7 +2575,7 @@
         "Does replaying audio use another AI generation?"
       ],
       "keywords": "understand ai access and allowances why is ai disabled for my account? how do i check my ai allowance? does replaying audio use another ai generation?",
-      "summary": "AI access and usage allowances can be controlled per user and feature by the authorised admin. Saved content and new generation are different operations.",
+      "summary": "AI access and usage allowances can be controlled for each teacher and feature by the authorised admin. Saved content and new generation are different operations.",
       "steps": [
         "Read the feature’s visible allowance or access message. A missing setup, account restriction, daily limit and connection problem are not the same thing.",
         "Ask your authorised admin to review your AI access and allowance when the message indicates a limit or restriction. Do not assume upgrading or replacing a key is the fix.",
@@ -2804,15 +2604,15 @@
         "What does Not yet feedback share?"
       ],
       "keywords": "understand help-assistant privacy and feedback can the help assistant read my learners work? does the assistant save my chat? what does not yet feedback share?",
-      "summary": "Help routes questions to this guide; it does not perform edits or read your class work.",
+      "summary": "Help finds the topic that answers your question. It does not perform edits or read your class work.",
       "steps": [
-        "Ask product-use questions without learner details, PINs, private documents or credentials. Exact documented questions can be answered from the local guide; other questions may be sent to the AI provider.",
+        "Ask product-use questions without learner details, PINs, private documents or credentials. Exact documented questions can be answered from the help topics; other questions may be sent to the AI provider.",
         "The help chat is kept in the current window. Feedback normally records article references and a rating; including your question is an explicit option.",
         "Use Clear chat to clear the window. The assistant can explain actions but cannot perform them or grant access to restricted apps."
       ],
       "source": "src/help/HelpAssistant.tsx; functions/help/index.js; functions/help/core.js",
-      "href": "/guide",
-      "action": "Open the guide",
+      "href": "/privacy",
+      "action": "Read the privacy notice",
       "app": "",
       "requiresPilot": false,
       "requiresAi": false,
@@ -2862,7 +2662,7 @@
         "How do I remove document access?"
       ],
       "keywords": "set document editing, commenting and viewing roles can colleagues edit my document? can learners comment without editing? how do i remove document access?",
-      "summary": "Document sharing has roles; only users with appropriate permission can change sharing.",
+      "summary": "Document sharing has roles; only people with the right permission can change sharing.",
       "steps": [
         "Open the document and choose Share, then select the intended people and supported role.",
         "Choose the available viewing, commenting, suggesting or editing permission appropriate to the work.",
@@ -2962,6 +2762,7 @@
       "requiresPilot": false,
       "requiresAi": false,
       "related": [
+        "pdf-edit-text",
         "material-import"
       ],
       "benefit": "",
@@ -2969,91 +2770,33 @@
       "verification": "Source reviewed; availability depends on account and device."
     },
     {
-      "id": "development",
-      "category": "Professional development",
-      "title": "Use Development Studio",
+      "id": "pdf-edit-text",
+      "category": "Documents and PDFs",
+      "title": "Change the words in a PDF",
       "questions": [
-        "What can I do in Development Studio?",
-        "Where are reflections and classroom research?",
-        "Where is Teacher’s Companion?"
+        "How do I edit the text in a PDF?",
+        "Can I hide private details in a PDF?",
+        "How do I get my original PDF back?"
       ],
-      "keywords": "use development studio what can i do in development studio? where are reflections and classroom research? where is Teacher’s Companion?",
-      "summary": "Development Studio brings together professional reading, reflections, research and coaching.",
+      "keywords": "edit text pdf change words fix typo own words original private details hide remove names scan locked",
+      "summary": "Edit text changes the PDF’s own words. The PDF you uploaded is kept, so this isn’t a way to hide private details.",
       "steps": [
-        "Open Development Studio and choose Reading, Reflections, Research or Teacher’s Companion depending on your goal.",
-        "Use Profile/settings to keep the professional context you want the coach to use up to date.",
-        "Keep personal notes and learner-identifying evidence separate. Check sharing controls before publishing or sharing a reflection or reading journal."
+        "Open the PDF on a computer or tablet, choose Edit text and click the words you want to change. Type, and the lines move to make room.",
+        "Use the panel to change the font, size or colour. Choose Make it fit if the words run into something else, or Put the old words back.",
+        "Don’t use Edit text to hide names, addresses or other private details. People you share the file with may still be able to get the PDF you uploaded.",
+        "Choose Go back to the original to undo every change to the words. A scan or a locked PDF can’t be changed this way, and the panel says why."
       ],
-      "source": "src/coach/DevelopmentStudio.tsx; src/coach/CoachPreferences.tsx",
-      "href": "/development",
-      "action": "Open Development Studio",
-      "app": "development",
+      "source": "src/pdf/edit/FormatPanel.tsx; src/pdf/edit/useTextEditing.ts; src/pdf/PdfFile.tsx",
+      "href": "/pdf",
+      "action": "Open PDF",
+      "app": "pdf",
       "requiresPilot": false,
       "requiresAi": false,
       "related": [
-        "reading",
-        "coach"
+        "pdf-work"
       ],
       "benefit": "",
-      "reviewedAt": "2026-11-01",
-      "verification": "Source reviewed; availability depends on account and device."
-    },
-    {
-      "id": "coach",
-      "category": "Professional development",
-      "title": "Ask Teacher’s Companion and control its context",
-      "questions": [
-        "Can AI help me reflect on my teaching?",
-        "What information does the coach read?",
-        "Can I turn off coach memory sources?"
-      ],
-      "keywords": "ask Teacher’s Companion and control its context can ai help me reflect on my teaching? what information does the companion read? can i turn off memory sources?",
-      "summary": "Teacher’s Companion saves private conversation history and can search relevant lessons in classes you own or co-teach by default. Standalone Reading Journal text and learner records are not read automatically.",
-      "steps": [
-        "Open Teacher’s Companion in Messages or Development Studio and ask a focused professional question.",
-        "Open coach settings to choose sources such as your professional profile, teaching beliefs, reflections, research inquiries and lessons in your classes. Lesson access starts on; source links and Context used show the excerpts actually read.",
-        "Use History to reopen saved conversations. New chat keeps previous conversations. Teacher’s Companion also opens in the small Messages window and can use the lesson activity you are viewing. Changing source settings keeps saved history but excludes earlier context from new AI turns."
-      ],
-      "source": "src/coach/CoachChat.tsx; src/coach/CoachPreferences.tsx",
-      "href": "/development?section=coach",
-      "action": "Open Development Studio",
-      "app": "development",
-      "requiresPilot": false,
-      "requiresAi": true,
-      "related": [
-        "reflections"
-      ],
-      "benefit": "",
-      "reviewedAt": "2026-11-01",
-      "verification": "Source reviewed; availability depends on account and device."
-    },
-    {
-      "id": "reflections",
-      "category": "Professional development",
-      "title": "Keep reflections and research inquiries",
-      "questions": [
-        "How do I save a teaching reflection?",
-        "Can I plan classroom research?",
-        "How do I save a coach conversation?"
-      ],
-      "keywords": "keep reflections and research inquiries how do i save a teaching reflection? can i plan classroom research? how do i save a coach conversation?",
-      "summary": "Reflections and Research help record professional questions, evidence and next steps.",
-      "steps": [
-        "Open Development Studio → Reflections to create or revisit an entry. Use the coach’s save-to-reflection option when offered for a conversation.",
-        "Use Research to frame an inquiry and record the evidence and actions in its available fields.",
-        "Avoid unnecessary learner-identifying information. Choose a concrete next step and revisit the entry after trying it."
-      ],
-      "source": "src/coach/DevelopmentStudio.tsx; src/coach/CoachChat.tsx",
-      "href": "/development",
-      "action": "Open Development Studio",
-      "app": "development",
-      "requiresPilot": false,
-      "requiresAi": false,
-      "related": [
-        "coach"
-      ],
-      "benefit": "",
-      "reviewedAt": "2026-11-01",
+      "reviewedAt": "2026-12-22",
       "verification": "Source reviewed; availability depends on account and device."
     },
     {
@@ -3068,21 +2811,21 @@
       "keywords": "add reading sources and cite them in writing can i keep a reading journal? how do i insert a citation? can i reuse references in a collab document?",
       "summary": "Reading sources can support professional notes and citations in Collab.",
       "steps": [
-        "Open Development Studio → Reading and add a journal/source using the available controls.",
+        "Open Reading Journal from My Files and add a journal/source using the available controls.",
         "Record bibliographic details carefully and keep your notes attached to the relevant source.",
         "Open a Collab document and use its citation controls to select a source. Check the reference details and required citation style before distributing the document."
       ],
-      "source": "src/coach/DevelopmentStudio.tsx; src/editor/Cite.tsx; src/pages/GuidePage.tsx",
-      "href": "/development?section=reading",
-      "action": "Open Development Studio",
-      "app": "development",
+      "source": "src/pages/AppFiles.tsx; src/pd/PdReading.tsx; src/editor/Cite.tsx",
+      "href": "/reading",
+      "action": "Open Reading Journal",
+      "app": "files",
       "requiresPilot": false,
       "requiresAi": false,
       "related": [
         "collab"
       ],
       "benefit": "",
-      "reviewedAt": "2026-11-01",
+      "reviewedAt": "2026-12-22",
       "verification": "Source reviewed; availability depends on account and device."
     },
     {
@@ -3269,9 +3012,9 @@
         "Where are AI usage settings?"
       ],
       "keywords": "manage ai access as an authorised admin how does an admin change ai limits? can ai access be controlled per teacher? where are ai usage settings?",
-      "summary": "The authorised admin AI-usage screen configures per-user feature access and allowances.",
+      "summary": "The authorised admin AI-usage screen sets which features each teacher can use, and their allowances.",
       "steps": [
-        "Open the admin AI-usage controls available to your role and select the intended user.",
+        "Open the admin AI-usage controls available to your role and choose the teacher.",
         "Review feature access and allowance fields, make the intended changes and save. Read validation or recovery messages rather than assuming an unsaved edit applied.",
         "Teachers who lack the required admin role should ask their admin or support. A saved access setting alone is not a test that an external provider connection works."
       ],
@@ -3304,9 +3047,9 @@
         "Use the app’s explicit Save control when required, or wait for its Saved indicator. Reopen the item to check that important changes persisted.",
         "For pending AI media, use its recovery controls before starting over. Do not assume full offline editing or automatic background completion for every feature."
       ],
-      "source": "src/components/ConnectionBanner.tsx; src/video/VideoEditor.tsx; src/materials/MaterialImport.tsx; src/design/AiImages.tsx",
-      "href": "/guide",
-      "action": "Open the guide",
+      "source": "src/components/ConnectionBanner.tsx; src/video/VideoEditor.tsx; src/materials/MaterialImport.tsx; src/editor/MakePicture.tsx",
+      "href": "/contact",
+      "action": "Contact us",
       "app": "",
       "requiresPilot": false,
       "requiresAi": false,
@@ -3334,8 +3077,8 @@
         "If the difference continues, tell support the page, device, browser and visible version/error information. Do not clear saved work or replace credentials as a first guess."
       ],
       "source": "src/components/UpdateBanner.tsx; src/main.tsx",
-      "href": "/guide",
-      "action": "Open the guide",
+      "href": "/contact",
+      "action": "Contact us",
       "app": "",
       "requiresPilot": false,
       "requiresAi": false,
@@ -3360,11 +3103,11 @@
       "steps": [
         "Describe the app/page, what you tried, the expected result and what actually happened.",
         "Include the visible error, device/browser and whether the problem survives saving and reopening. A redacted screenshot can help.",
-        "Do not include learner PINs, passwords, API keys or private student work. Use the help panel’s Email support link; the assistant does not make changes on your behalf."
+        "Do not include learner PINs, passwords, API keys or private learner work. Use the help panel’s Email support link; the assistant does not make changes on your behalf."
       ],
       "source": "src/help/HelpAssistant.tsx; functions/help/core.js",
-      "href": "/guide",
-      "action": "Open the guide",
+      "href": "/contact",
+      "action": "Contact us",
       "app": "",
       "requiresPilot": false,
       "requiresAi": false,
@@ -3441,7 +3184,7 @@
       "summary": "Definitions offer meaning, example, form, pronunciation, usage and learner help. AI fills useful reliable fields and leaves irrelevant or uncertain details blank.",
       "steps": [
         "Use More details in the definition editor for word family, forms, patterns, IPA/stress, register, collocations, common mistakes and other fields.",
-        "Review All suggested fields and the picture preview before applying. AI decides whether a picture helps explain the contextual meaning; abstract or unclear meanings may need text only. Original pictures use the Designer image allowance. AI never invents image URLs or unsupported word-level CEFR ratings.",
+        "Review All suggested fields and the picture preview before applying. AI decides whether a picture helps explain the contextual meaning; abstract or unclear meanings may need text only. Original pictures have an allowance of their own. AI never invents image URLs or unsupported word-level CEFR ratings.",
         "Set learner languages on the class Learners page to make class translation fields available. Check translations against the intended sense. Learners see translations for their own configured languages."
       ],
       "source": "src/editor/Definition.tsx; src/editor/DefinitionAI.tsx; src/lib/langs.ts; functions/definitions/pictures.js; src/editor/DefinitionImage.tsx",
@@ -3521,15 +3264,15 @@
       ],
       "summary": "Flashcard sets are a resource type with editable fields and front/back presentation.",
       "steps": [
-        "Open Resources → New → Flashcards and create a set.",
+        "Open My Files → New → Flashcards and make a set.",
         "Edit the card fields and available layout, image and audio options. Add and review your cards.",
         "Try the study view and turn the cards over before sharing the set through its access controls."
       ],
       "source": "src/pages/MediaArchive.tsx; src/flash/FlashSet.tsx",
-      "category": "Resources and sharing",
-      "href": "/archive",
-      "action": "Open Resources",
-      "keywords": "create and study flashcards how do i make flashcards?~can i put pictures or audio on flashcards?~how do learners turn over a card?",
+      "category": "Files and sharing",
+      "href": "/my-files",
+      "action": "Open My Files",
+      "keywords": "resources create and study flashcards how do i make flashcards?~can i put pictures or audio on flashcards?~how do learners turn over a card?",
       "app": "files",
       "requiresPilot": false,
       "requiresAi": false,
@@ -3546,7 +3289,7 @@
         "How do I turn off classroom memories?",
         "Can I choose examples from previous responses?"
       ],
-      "summary": "Classroom memories in lesson planning are opt-in and selected before generation. They are distinct from Teacher’s Companion context settings.",
+      "summary": "Classroom memories in lesson planning are opt-in and selected before generation.",
       "steps": [
         "Open the lesson assistant’s Classroom memories section and decide whether to enable it.",
         "If enabled, use Read recent responses, review the available text and select only the permitted examples useful for your plan. The interface limits how many can be selected.",
@@ -3567,56 +3310,60 @@
     },
     {
       "id": "image-styles",
-      "category": "Images and Designer",
-      "title": "Keep illustration styles consistent and restyle images",
+      "category": "Pictures",
+      "title": "Choose a look for pictures made with AI",
       "questions": [
         "Can I keep the same image style?",
         "Can I make black and white worksheet pictures?",
-        "How do I restyle an existing image?"
+        "Which look suits young learners?"
       ],
-      "keywords": "keep illustration styles consistent and restyle images can i keep the same image style?~can i make black and white worksheet pictures?~how do i restyle an existing image?",
-      "summary": "Designer offers Photo, Bright & bold, Soft storybook, Editorial and Black & white styles, with an optional existing illustration as a reference.",
+      "keywords": "choose a look for pictures made with ai can i keep the same image style? can i make black and white worksheet pictures? which look suits young learners?",
+      "summary": "Make a picture with AI has five looks. Choose the same one each time and your pictures match.",
       "steps": [
-        "In AI images, choose Make an image or select an image and choose Restyle an image.",
-        "Choose Visual style. For a matching set, choose an existing illustration under Match an existing illustration; upload a previous illustration first if needed.",
-        "Generate and review a preview before applying it. Extra changes are optional for restyling. Black & white requests monochrome outlines; AI consistency still needs visual checking."
+        "When you add a picture, choose Make a picture with AI and describe it.",
+        "Choose a look: Suite Photo, Suite Bright, Suite Storybook, Suite Editorial or Suite Ink. Suite Ink has black outlines on white, for printing.",
+        "Use the same look for the next picture to keep a set together. Check each picture before you use it."
       ],
-      "source": "src/design/AiImages.tsx; functions/designer/styles.js",
-      "href": "/design",
-      "action": "Open Designer",
-      "app": "design",
+      "source": "src/editor/MakePicture.tsx; src/lib/mediaBrief.ts; functions/ai/picture-styles.js",
+      "href": "/classes",
+      "action": "Open Classes",
+      "app": "classes",
       "requiresPilot": false,
       "requiresAi": true,
-      "related": [],
+      "related": [
+        "ai-images"
+      ],
       "benefit": "",
-      "reviewedAt": "2026-11-01",
+      "reviewedAt": "2026-12-22",
       "verification": "Source reviewed; availability depends on account and device."
     },
     {
       "id": "lesson-pictures",
-      "category": "Images and Designer",
-      "title": "Insert a Designer picture or search Commons in a lesson",
+      "category": "Pictures",
+      "title": "Add a picture from My Files, your computer or Wikimedia Commons",
       "questions": [
-        "How do I insert my Designer image directly?",
+        "How do I add a picture to a lesson?",
         "Can I search Wikimedia Commons for pictures?",
-        "Where are my saved designs in the picture picker?"
+        "Can I use a picture I uploaded before?"
       ],
-      "keywords": "insert a designer picture or search commons in a lesson how do i insert my designer image directly?~can i search wikimedia commons for pictures?~where are my saved designs in the picture picker?",
-      "summary": "The lesson picture picker can use uploads, Resources, Designer files and Wikimedia Commons results.",
+      "keywords": "add a picture from my files, your computer or wikimedia commons how do i add a picture to a lesson? can i search wikimedia commons for pictures? can i use a picture i uploaded before?",
+      "summary": "The picture window takes pictures from My Files, your computer, Make a picture with AI and Wikimedia Commons.",
       "steps": [
-        "Insert a picture element in the task and choose the source tab you want.",
-        "In Designer, select a saved design and its page, or insert a storyboard with its storyboard control. For Wikimedia Commons, enter a subject and choose a result.",
-        "Check the picture, its attribution and licence before sharing. A picture inserted from a design is a prepared image; keep the editable Designer original for further editing."
+        "Type / in a task or a Collab document and choose Picture, then choose where the picture comes from.",
+        "For Wikimedia Commons, type a subject and choose a result. Its credit line is added for you.",
+        "Check the picture and its licence before sharing."
       ],
-      "source": "src/editor/Picture.tsx; src/design/InlineImages.tsx",
+      "source": "src/editor/Picture.tsx; src/editor/CommonsImages.tsx",
       "href": "/classes",
       "action": "Open Classes",
       "app": "classes",
       "requiresPilot": false,
       "requiresAi": false,
-      "related": [],
+      "related": [
+        "ai-images"
+      ],
       "benefit": "",
-      "reviewedAt": "2026-11-01",
+      "reviewedAt": "2026-12-22",
       "verification": "Source reviewed; availability depends on account and device."
     },
     {
@@ -3649,62 +3396,58 @@
     {
       "href": "/linguistics",
       "action": "Open language investigations",
-      "app": "development",
+      "app": "files",
       "requiresPilot": false,
       "requiresAi": false,
       "related": [],
-      "benefit": "Reuse reviewed evidence across your teaching and inquiry.",
+      "benefit": "Reuse reviewed evidence across your teaching.",
       "category": "Professional development",
       "id": "linguistics-investigations",
       "title": "Make and reuse a language investigation",
       "keywords": "applied linguistics corpus discourse pragmatics research evidence collab concordance investigate",
-      "summary": "Make language investigations in Applied Linguistics and use them in teacher-training classes and inquiries. Investigations saved earlier in Collab documents, Messages and lessons still show their text and can be turned into ordinary text.",
+      "summary": "Make language investigations in Applied Linguistics and use them in teacher-training classes. Investigations saved earlier in Collab documents, Messages and lessons still show their text and can be turned into ordinary text.",
       "steps": [
         "Open Applied Linguistics and make a private investigation. Give it a title; optional analysis fields may stay blank.",
         "In Corpus Explorer, search for a phrase and keep examples. The concordance centres the search phrase between left and right context. Open a source button to inspect attribution. Counts describe the selected examples only.",
         "Keep source attribution and reuse terms with excerpts. Confirm reuse rights only for examples you may share. Private notes and the introduction remain private.",
         "Open Use and share, then Choose activity and destination to make an activity in an existing teacher-training class session. Ordinary language lessons are excluded.",
-        "An investigation saved earlier in a Collab document, message or lesson still shows its text. Choose Turn into text to keep it as ordinary text. New ones can no longer be added there.",
-        "Open Use and share and Attach to Research Inquiry to link selected evidence to an existing inquiry. Raw learner samples are excluded from inquiry and Coach sharing."
+        "An investigation saved earlier in a Collab document, message or lesson still shows its text. Choose Turn into text to keep it as ordinary text. New ones can no longer be added there."
       ],
       "source": "src/linguistics/AppliedLinguistics.tsx; src/linguistics/InlineInvestigation.tsx; src/linguistics/CreateActivity.tsx; src/linguistics/Notebook.tsx; src/linguistics/Concordance.tsx",
       "questions": [
         "How do I create a corpus investigation?",
         "What happens to investigations already in my documents?",
-        "How do I turn a saved investigation into text?",
-        "How do I attach evidence to a research inquiry?"
+        "How do I turn a saved investigation into text?"
       ],
-      "reviewedAt": "2026-12-13",
+      "reviewedAt": "2026-12-22",
       "verification": "Source reviewed; manual workflow tested with Firebase simulated. Provider access depends on configuration and approved licences."
     },
     {
       "href": "/linguistics",
       "action": "Open language investigations",
-      "app": "development",
+      "app": "files",
       "requiresPilot": false,
       "requiresAi": false,
       "related": [],
-      "benefit": "Reuse reviewed evidence across your teaching and inquiry.",
+      "benefit": "Reuse reviewed evidence across your teaching.",
       "category": "Professional development",
       "id": "linguistics-connections",
       "title": "Corpus connections and reviewed AI analysis",
-      "keywords": "corpus API unavailable licence license sketch engine AI analysis annotation coach evidence privacy Tatoeba example sentences attribution",
+      "keywords": "corpus API unavailable licence license sketch engine AI analysis annotation evidence privacy Tatoeba example sentences attribution",
       "summary": "Search Tatoeba example sentences without an API key, or use teacher-supplied evidence. Optional professional corpora need setup. AI analysis is tentative and needs your review.",
       "steps": [
         "In Corpus Explorer, find example sentences using Tatoeba, select the examples and add them to your evidence. Their contributor, source link and licence credits are retained. Review suitability for your learners; Tatoeba is not a balanced corpus for frequency or register statistics.",
         "To request analysis, save your investigation, choose Select evidence for AI, review the exact preview and confirm. Raw learner records are excluded.",
         "Review the suggested spans, alternative explanations and limitations. Add suggestions as unconfirmed annotations, then confirm individual annotations before sharing.",
-        "For Teacher’s Companion, select an existing inquiry and reviewed evidence, choose Review with Teacher’s Companion, and confirm the exact packet. Existing context preferences still apply.",
         "Revoke an investigation to stop future access through its shared cards. Previously downloaded exports cannot be recalled."
       ],
-      "source": "src/linguistics/CorpusSearch.tsx; src/linguistics/AnalysisReview.tsx; src/linguistics/CoachEvidenceReview.tsx",
+      "source": "src/linguistics/CorpusSearch.tsx; src/linguistics/AnalysisReview.tsx",
       "questions": [
         "Why is corpus search unavailable?",
         "How do I ask AI to analyse selected evidence?",
-        "Can I discuss selected evidence with Teacher’s Companion?",
         "How do I find Tatoeba example sentences?"
       ],
-      "reviewedAt": "2026-11-02",
+      "reviewedAt": "2026-12-22",
       "verification": "Source reviewed; public Tatoeba API search and backend provenance tested. Published teacher journey awaits verification."
     }
   ]

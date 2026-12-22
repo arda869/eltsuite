@@ -67,7 +67,7 @@ try {
   const errors = [];
   p.setDefaultNavigationTimeout(180000);
   await p.goto(base + '/dev.html?seed&as=teacher');
-  await p.waitForFunction(async () => { if (!window.__mockReady) return false; await window.__mockReady; return true; }, null, { timeout: 180000 });
+  await p.waitForFunction(() => { if (!window.__mockDone) return false; return true; }, null, { timeout: 180000 });
   await p.waitForFunction(() => !!localStorage.getItem('mockdemo'), null, { timeout: 30000 });
   await p.goto(base + '/archive');
   await p.locator('text=+ New').first().click();
@@ -107,7 +107,7 @@ try {
   await d.waitForTimeout(800);
 
   // 3. The accessibility check passes, and the menu order is the one agreed.
-  assert.deepEqual(await d.locator('.document-menubar > span > [role=menuitem]').allInnerTexts(), ['File', 'Edit', 'View', 'Insert', 'Format', 'Tools', 'Table', 'Window', 'Help']);
+  assert.deepEqual(await d.locator('.document-menubar > span > [role=menuitem]').allInnerTexts(), ['File', 'Edit', 'View', 'Insert', 'Format', 'Language', 'Tools', 'Table', 'Window', 'Help']);
   await menuPick(d, 'Tools', 'Check accessibility…');
   const check = d.getByRole('dialog', { name: 'Accessibility check' });
   await check.getByText(/^Nothing to fix in this tab/).waitFor();

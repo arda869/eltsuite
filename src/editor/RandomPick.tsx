@@ -122,7 +122,7 @@ function RandomPickView(props: NodeViewProps) {
           <button type="button" role="radio" aria-checked={play === 'own'} className={play === 'own' ? 'on' : ''} onClick={() => updateAttributes({ play: 'own' })} title="Every learner draws on their own screen">
             Each learner plays alone
           </button>
-          <button type="button" role="radio" aria-checked={play === 'class'} className={play === 'class' ? 'on' : ''} onClick={() => updateAttributes({ play: 'class' })} title="One pile for the class; every draw shows on everyone's screen">
+          <button type="button" role="radio" aria-checked={play === 'class'} className={play === 'class' ? 'on' : ''} onClick={() => updateAttributes({ play: 'class' })} title="One pile for the class; every draw shows on everyone’s screen">
             Together, on every screen
           </button>
         </span>

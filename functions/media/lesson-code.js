@@ -1,0 +1,103 @@
+// One QR code for a whole printed lesson. The code opens a page (/p/<code>) with the lesson's name and what
+// there is to play: Listening 1, Listening 2, Video 1. The list is kept as it was printed, so Listening 2 stays
+// Listening 2 after the lesson changes. Everything on it is checked again, one by one, each time it is opened:
+// the page never shows more than a code for each recording did (functions/media/script-access.js). The scripts
+// are not here: the player asks for each with its own grant, as before.
+import { createHash, randomInt } from 'node:crypto';
+import { getFirestore } from 'firebase-admin/firestore';
+import { HttpsError, onCall } from 'firebase-functions/v2/https';
+import { onDocumentDeleted } from 'firebase-functions/v2/firestore';
+import { issueMediaQrGrantForTeacher, savedMediaMode } from './script-access.js';
+
+const id = value => typeof value === 'string' && /^[\w-]{1,150}$/.test(value);
+const denied = () => new HttpsError('permission-denied', 'You can’t make a code for this lesson.');
+const gone = () => new HttpsError('not-found', 'This page isn’t here any more.');
+const MAX = 80;
+
+// Nobody can guess an address or list them: 12 letters and digits, about 59 bits. No letters that look alike,
+// so it can be typed from paper.
+const LETTERS = '23456789abcdefghjkmnpqrstvwxyz';
+export const newCode = () => Array.from({ length: 12 }, () => LETTERS[randomInt(LETTERS.length)]).join('');
+export const isCode = value => typeof value === 'string' && /^[2-9a-z]{12}$/.test(value);
+
+const contentOf = async (ref, task) => (task.restricted ? (await ref.collection('private').doc('body').get()).get('content') : task.content);
+
+/** A teacher of the class, or a learner printing their own copy, asks for the lesson's code. The same list
+ *  printed again gets the code it had. */
+export async function issueLessonCode(db, auth, input) {
+  const { classId, itemId, title = '', accent = '', items } = input || {};
+  if (![classId, itemId].every(id) || typeof title !== 'string' || !Array.isArray(items) || !items.length || items.length > MAX
+    || items.some(x => !x || !id(x.mediaId) || !id(x.taskId) || typeof x.title !== 'string' || typeof x.video !== 'boolean')
+    || new Set(items.map(x => x.mediaId)).size !== items.length)
+    throw new HttpsError('invalid-argument', 'Choose a lesson with a recording or a video.');
+  if (!auth?.uid || auth.token?.proxyBy) throw denied();
+  const cls = db.doc(`classes/${classId}`), itemRef = cls.collection('items').doc(itemId);
+  const [classSnap, itemSnap, memberSnap, accountSnap] = await Promise.all([cls.get(), itemRef.get(), cls.collection('members').doc(auth.uid).get(), db.doc(`accounts/${auth.uid}`).get()]);
+  if (accountSnap.get('suspended') === true || !classSnap.exists || !itemSnap.exists || classSnap.get('status') === 'deleted') throw denied();
+  const teacher = classSnap.get('teacherId') === auth.uid || classSnap.get('coTeachers')?.[auth.uid]?.role === 'co';
+  if (!teacher && !memberSnap.exists) throw denied();
+  if (!teacher && (itemSnap.get('hidden') || itemSnap.get('locked'))) throw denied();
+
+  let listening = 0, video = 0;
+  const entries = [];
+  for (const x of items) {
+    const taskRef = itemRef.collection('tasks').doc(x.taskId), taskSnap = await taskRef.get();
+    const task = taskSnap.data();
+    const mode = task && task.kind !== 'section' ? savedMediaMode(await contentOf(taskRef, task), x.mediaId) : null;
+    // A learner's copy lists only what is in the tasks they have. It carries no grant: without signing in it
+    // plays the sound, and the script stays closed, as a learner's printed codes always did.
+    if (!teacher && (!mode || task.hidden || task.locked || (task.restricted && !(task.allowed ?? []).includes(memberSnap.get('learnerId'))))) throw denied();
+    const grant = teacher && mode && mode !== 'none' ? (await issueMediaQrGrantForTeacher(db, auth, { classId, itemId, taskId: x.taskId, mediaId: x.mediaId })).grant : '';
+    entries.push({ label: x.video ? `Video ${++video}` : `Listening ${++listening}`, title: x.title.trim().slice(0, 200), video: x.video, mediaId: x.mediaId, taskId: x.taskId, grant });
+  }
+  const list = { classId, itemId, title: title.trim().slice(0, 200), accent: /^[0-9a-f]{6}$/i.test(accent) ? accent.toLowerCase() : '', entries };
+  const key = createHash('sha256').update(JSON.stringify(list)).digest('hex');
+  const codes = db.collection('lessonCodes');
+  const old = await codes.where('key', '==', key).limit(1).get();
+  if (!old.empty) return { code: old.docs[0].id };
+  const code = newCode();
+  await codes.doc(code).create({ ...list, key, by: auth.uid, createdAt: new Date() });
+  return { code };
+}
+
+/** What a code opens, without signing in: the lesson's name and its list, each item checked now. */
+export async function openLessonCode(db, input) {
+  const { code } = input || {};
+  if (!isCode(code)) throw gone();
+  const saved = await db.doc(`lessonCodes/${code}`).get();
+  if (!saved.exists) throw gone();
+  const { classId, itemId, title, accent, entries } = saved.data();
+  const cls = db.doc(`classes/${classId}`), itemRef = cls.collection('items').doc(itemId);
+  const [classSnap, itemSnap] = await Promise.all([cls.get(), itemRef.get()]);
+  if (!classSnap.exists || classSnap.get('status') === 'deleted') throw gone();
+  const items = await Promise.all(entries.map(async e => {
+    const said = { label: e.label, video: e.video };
+    const taskRef = itemRef.collection('tasks').doc(e.taskId);
+    const [media, taskSnap] = await Promise.all([cls.collection('media').doc(e.mediaId).get(), taskRef.get()]);
+    if (!media.exists || media.get('public') !== true) return { ...said, state: 'gone' };
+    // A lesson or task the teacher keeps locked: not even its title.
+    if (itemSnap.get('locked') || taskSnap.get('locked')) return { ...said, state: 'locked' };
+    const task = taskSnap.data();
+    const mode = task && task.kind !== 'section' ? savedMediaMode(await contentOf(taskRef, task), e.mediaId) : null;
+    return { ...said, state: 'ready', title: e.title, mediaId: e.mediaId, taskId: e.taskId, mode: mode ?? 'none', ...(e.grant ? { grant: e.grant } : {}) };
+  }));
+  return { title, accent, classId, itemId, items };
+}
+
+// When a class is deleted for good, so are its codes and the grants its codes carry. Printed papers then open
+// a page that says it isn't here any more.
+export async function clearClassCodes(db, classId) {
+  for (const name of ['lessonCodes', 'mediaQrGrants']) {
+    for (;;) {
+      const rows = await db.collection(name).where('classId', '==', classId).limit(400).get();
+      if (rows.empty) break;
+      const batch = db.batch();
+      rows.docs.forEach(d => batch.delete(d.ref));
+      await batch.commit();
+    }
+  }
+}
+
+export const makeLessonCode = onCall({ region: 'us-central1', maxInstances: 10 }, req => issueLessonCode(getFirestore(), req.auth, req.data));
+export const lessonCode = onCall({ region: 'us-central1', maxInstances: 10 }, req => openLessonCode(getFirestore(), req.data));
+export const clearLessonCodes = onDocumentDeleted({ document: 'classes/{classId}', region: 'us-central1', maxInstances: 5, retry: true }, event => clearClassCodes(getFirestore(), event.params.classId));

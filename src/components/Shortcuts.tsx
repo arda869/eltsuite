@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { keyLabel, typingIn } from '../lib/keys';
 import { COMMANDS, fullScreenOnly, useKeys } from '../lib/shortcuts';
+import { onPeople } from './messagesList';
 
 // One "Keyboard shortcuts" panel for the whole app: ? (when not typing) or Ctrl+/ (⌘/ on a Mac)
 // anywhere. It lists what works where, with the keys of this computer, and opens on the place
@@ -184,7 +185,7 @@ function hereFirst(): string {
   if (set && PLACES.some((x) => x.id === set)) return set;
   const p = window.location.pathname;
   if (p.includes('/lesson/')) return 'writing';
-  if (p.startsWith('/messages')) return 'messages';
+  if (onPeople(p)) return 'messages';
   if (p.startsWith('/doc/')) return 'documents';
   return 'go';
 }

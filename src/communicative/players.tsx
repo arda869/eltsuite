@@ -1,7 +1,8 @@
-import { useEffect, useLayoutEffect, useRef, type CSSProperties, type ReactNode, type RefObject } from 'react';
+import { useState, useEffect, useLayoutEffect, useRef, type CSSProperties, type ReactNode, type RefObject } from 'react';
 import { Avatar } from '../components/avatars';
 import { useClassAvatars } from '../lib/avatars';
 import './players.css';
+import './fitKinds.css';
 
 // The parts every communicative activity shares, so a learner looks the same everywhere in a lesson:
 // their piece (their profile picture in their own colour), the row of players, the card in the
@@ -63,17 +64,17 @@ export function PlayersRow({ people, colours, activeId, selfId, max = 7, label =
  * The card in the middle of an activity: the question, prompt or card the learner is on, in large
  * type. `changeKey` changes when what it shows changes, and the card comes in softly.
  */
-export function PromptCard({ kicker, number, numberLabel, icon, changeKey, children, quiet = false }: { kicker?: ReactNode; number?: ReactNode; numberLabel?: string; icon?: ReactNode; changeKey?: string | number; children: ReactNode; quiet?: boolean }) {
+export function PromptCard({ kicker, number, numberLabel, icon, changeKey, children, quiet = false, guide = false }: { kicker?: ReactNode; number?: ReactNode; numberLabel?: string; icon?: ReactNode; changeKey?: string | number; children: ReactNode; quiet?: boolean; /** What to do now, in a calm size: the activity itself is the large thing. */ guide?: boolean }) {
   const text = useRef<HTMLDivElement>(null);
   // The words are as large as the card allows, and never smaller than a learner can read (14 px).
   useLayoutEffect(() => {
     const el = text.current; if (!el) return;
-    const fit = () => { for (const size of [26, 23, 20, 18, 16, 15, 14]) { el.style.fontSize = size + 'px'; if (el.scrollHeight <= el.clientHeight + 1 && el.scrollWidth <= el.clientWidth + 1) break; } };
+    const fit = () => { for (const size of guide ? [18, 16, 15, 14] : [26, 23, 20, 18, 16, 15, 14]) { el.style.fontSize = size + 'px'; if (el.scrollHeight <= el.clientHeight + 1 && el.scrollWidth <= el.clientWidth + 1) break; } };
     fit();
     const ro = new ResizeObserver(fit); ro.observe(el);
     return () => ro.disconnect();
   });
-  return <div className={`prc-card ${quiet ? 'quiet' : ''}`} key={changeKey}>
+  return <div className={`prc-card ${quiet ? 'quiet' : ''} ${guide ? 'prc-guide' : ''}`} key={changeKey}>
     {(kicker || number !== undefined) && <span className="prc-kicker">{number !== undefined && <b className="prc-num">{numberLabel && <span className="sr-only">{numberLabel} </span>}{number}</b>}{kicker}</span>}
     {icon && <span className="prc-icon" aria-hidden="true">{icon}</span>}
     <div className="prc-text" ref={text}>{children}</div>
@@ -136,4 +137,79 @@ export function useFitFrame(ref: RefObject<HTMLElement | null>, on = true) {
     const late = view.setTimeout(ask, 400);
     return () => { ro.disconnect(); view.removeEventListener('resize', ask); view.clearTimeout(late); if (raf) view.cancelAnimationFrame(raf); el.style.removeProperty('--ca-fit'); el.removeAttribute('data-fit'); frame?.classList.remove('ca-fit-frame'); };
   }, [ref, on]);
+}
+
+/**
+ * The room an activity's main part has, and its content made to fit it without scrolling. Type is never
+ * under 14 px on the screen. Content a little too tall is drawn a little smaller (never past the 14 px
+ * floor); content that still does not fit is shown a page at a time, with the page's number and arrows.
+ * Off (a phone, a preview with no frame) it only keeps the 14 px floor and the page scrolls as usual.
+ */
+export function FitBox({ on = true, className = '', children }: { on?: boolean; className?: string; children: ReactNode }) {
+  const outer = useRef<HTMLDivElement>(null), inner = useRef<HTMLDivElement>(null);
+  const [pages, setPages] = useState(1), [page, setPage] = useState(0), [live, setLive] = useState(false);
+  const step = useRef(0);
+  useLayoutEffect(() => {
+    const o = outer.current, i = inner.current; if (!o || !i) return;
+    const doc = o.ownerDocument, view = doc.defaultView ?? window;
+    let raf = 0, seen = '';
+    const floor = (z: number) => {
+      for (const el of i.querySelectorAll<HTMLElement>('[data-min-type]')) { el.style.fontSize = ''; el.removeAttribute('data-min-type'); }
+      const min = 14 / z, walker = doc.createTreeWalker(i, 4 /* text */), done = new Set<Element>(), small: HTMLElement[] = [];
+      for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+        const el = n.parentElement; if (!el || done.has(el) || !n.textContent?.trim()) continue; done.add(el);
+        if (el.closest('svg, .sr-only, [hidden], [data-own-type]')) continue;
+        if (parseFloat(view.getComputedStyle(el).fontSize) < min - 0.05) small.push(el);
+      }
+      for (const el of small) { el.style.fontSize = Math.ceil(min * 10) / 10 + 'px'; el.setAttribute('data-min-type', ''); }
+    };
+    const clear = () => { i.style.zoom = ''; i.style.height = ''; i.style.columnWidth = ''; i.style.columnGap = ''; i.style.columnFill = ''; };
+    const sign = () => `${o.clientHeight}:${o.clientWidth}:${Math.round(i.getBoundingClientRect().height)}:${i.childElementCount}:${i.textContent?.length ?? 0}`;
+    const fit = () => {
+      raf = 0;
+      clear();
+      // Only where the activity has a room of its own (useFitFrame): not on a phone, not in a preview with no frame.
+      const fits = on && view.innerWidth >= 760 && !!o.closest('[data-fit]');
+      setLive(fits);
+      if (!fits) { floor(1); setPages(1); seen = sign(); return; }
+      if (!o.parentElement?.classList.contains('fb-on')) { o.parentElement?.classList.add('fb-on'); }
+      const H = o.clientHeight, W = o.clientWidth; if (!H || !W) return;
+      floor(1);
+      const tall = () => i.getBoundingClientRect().height;
+      let z = 1, n = 1;
+      if (tall() > H + 1) {
+        z = Math.max(0.875, Math.min(1, H / tall())); i.style.zoom = String(z); floor(z);
+        if (tall() > H + 1 && z > 0.875) { z = 0.875; i.style.zoom = String(z); floor(z); }
+      }
+      if (tall() > H + 1) {
+        // Pages: the content flows into columns as wide and as tall as the room, and one shows at a time.
+        const gap = 32, foot = 44;
+        i.style.height = (H - foot) / z + 'px'; i.style.columnWidth = W / z + 'px'; i.style.columnGap = gap + 'px'; i.style.columnFill = 'auto';
+        const range = doc.createRange(); range.selectNodeContents(i);
+        const right = Math.max(...[...range.getClientRects()].map(r => r.right), 0) - o.getBoundingClientRect().left + o.scrollLeft;
+        step.current = W + gap * z; n = Math.max(1, Math.ceil((right - 2) / step.current));
+      }
+      setPages(n); seen = sign();
+    };
+    const ask = (force?: boolean) => { if (!force && sign() === seen) return; if (!raf) raf = view.requestAnimationFrame(fit); };
+    fit();
+    const ro = new ResizeObserver(() => ask()); ro.observe(o); ro.observe(i);
+    const mo = new MutationObserver(() => ask(true)); mo.observe(i, { childList: true, subtree: true, characterData: true });
+    const host = o.closest('.ca'); if (host) mo.observe(host, { attributes: true, attributeFilter: ['data-fit'] });
+    void doc.fonts?.ready.then(() => ask(true));
+    return () => { ro.disconnect(); mo.disconnect(); if (raf) view.cancelAnimationFrame(raf); };
+  }, [on]);
+  const shown = Math.min(page, pages - 1);
+  useLayoutEffect(() => { const o = outer.current; if (o) o.scrollLeft = pages > 1 ? shown * step.current : 0; }, [shown, pages]);
+  // Tabbing to something on another page brings that page in: keep the page number true.
+  useEffect(() => { const o = outer.current; if (!o || pages < 2) return; const sync = () => { const w = step.current || 1, x = o.scrollLeft; if (Math.abs(x - shown * w) < 1) return; /* Whole pages only: a part-way scroll goes on to the page it was heading for. */ const at = Math.max(0, Math.min(pages - 1, x > shown * w ? Math.ceil(x / w - 0.02) : Math.floor(x / w + 0.02))); o.scrollLeft = at * w; if (at !== shown) setPage(at); }; o.addEventListener('scroll', sync); return () => o.removeEventListener('scroll', sync); }, [pages, shown]);
+  const arrow = (d: string) => <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d={d} fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>;
+  return <div className={`fb ${live ? 'fb-on' : ''} ${pages > 1 ? 'fb-paged' : ''} ${className}`}>
+    <div className="fb-view" ref={outer}><div className="fb-inner" ref={inner}>{children}</div></div>
+    {pages > 1 && <div className="fb-pager" role="group" aria-label="Pages">
+      <button type="button" aria-label="Previous page" disabled={shown === 0} onClick={() => setPage(shown - 1)}>{arrow('M10 3 5 8l5 5')}</button>
+      <span aria-live="polite">{shown + 1} of {pages}</span>
+      <button type="button" aria-label="Next page" disabled={shown >= pages - 1} onClick={() => setPage(shown + 1)}>{arrow('m6 3 5 5-5 5')}</button>
+    </div>}
+  </div>;
 }

@@ -518,7 +518,7 @@ function CallSomeone({ me, dir, chats, calling, onCall, onJoin }: { me: Person; 
         <p className="rm-none">Finding the people you work with…</p>
       ) : (
         <p className="rm-none">
-          No one to call yet. Add learners to a class, or <Link to="/colleagues">invite a colleague</Link>.
+          No one to call yet. Add learners to a class, or <Link to="/people?invite">invite a colleague</Link>.
         </p>
       )}
     </section>

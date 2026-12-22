@@ -48,7 +48,7 @@ try {
   const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
   const page = await context.newPage();
   await page.goto(`${base}/dev.html?seed&as=teacher`);
-  await page.waitForFunction(async () => { if (!window.__mockReady) return false; await window.__mockReady; return !!localStorage.getItem('mockdemo'); }, null, { timeout: 120000 });
+  await page.waitForFunction(() => { if (!window.__mockDone) return false; return !!localStorage.getItem('mockdemo'); }, null, { timeout: 120000 });
   await page.waitForFunction(() => !!localStorage.getItem('mockdemo'), null, { timeout: 30000 });
   const demo = await page.evaluate(() => JSON.parse(localStorage.getItem('mockdemo')));
   await page.evaluate(({ demo, task, single }) => {
@@ -131,7 +131,7 @@ try {
     assert.ok(paper.optionLetters > 0, `${style}: no styled option letters on paper`);
     // Numbers run on from one list to the next (olNumbers.ts), so the two-gap line is the third: 3a, 3b.
     assert.ok(paper.key.includes('3a') && paper.key.includes('3b'), `${style}: two-gap key missing 3a/3b. Key: ${paper.key.slice(0, 400)}`);
-    assert.ok(!paper.paperInstruction && paper.screenInstructionOnPaper, `${style}: paper does not use the one instruction`);
+    assert.ok(paper.paperInstruction && !paper.screenInstructionOnPaper, `${style}: a sub-task's saved paper instruction did not print in place of its own`);
     assert.equal(paper.singleNumber, '', `${style}: single question has a number`);
     results.push({ style, paper });
     await print.close();
@@ -145,8 +145,8 @@ try {
     return Array.from(new Uint8Array(await blob.arrayBuffer()));
   }, paperOnly);
   const wordXml = new TextDecoder().decode(unzipSync(Uint8Array.from(wordBytes))['word/document.xml']);
-  assert.match(wordXml, /Tap the answer/);
-  assert.doesNotMatch(wordXml, /Circle the answer/);
+  assert.match(wordXml, /Circle the answer/);
+  assert.doesNotMatch(wordXml, /Tap the answer/);
   writeFileSync(`${out}/paper-instruction.docx`, Buffer.from(wordBytes));
 
   const longTask = { title: 'Long task', instructions: 'Read the complete text.', content: { type: 'doc', content: Array.from({ length: 65 }, (_, i) => p(t(`Paragraph ${i + 1}. The teacher has written a complete section of reading material. The next paragraph must continue on another page without covering the page band or footer.`))) } };

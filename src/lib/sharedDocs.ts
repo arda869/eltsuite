@@ -1,7 +1,7 @@
 import { writeNamedFile } from './fileNames';
 import { permissionUid } from './shareIdentity';
 import { noteFeature } from '../discovery/store';
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { addDoc, collection, deleteDoc, deleteField, doc, getDoc, onSnapshot, query, serverTimestamp, setDoc, updateDoc, where, type Timestamp } from 'firebase/firestore';
 import { app, db } from './firebase';
 import { getFunctions, httpsCallable } from 'firebase/functions';
@@ -36,7 +36,6 @@ export type SharedDoc = {
   ownerName: string;
   title: string;
   kind: DocKind;
-  designType?: 'image' | 'storyboard';
   docKey: string;
   members: Record<string, { role: DocRole; name: string; kind: 'teacher' | 'learner'; linkOnly?: boolean }>;
   memberIds: string[];
@@ -56,7 +55,6 @@ export type SharedDoc = {
   start?: number; // a document made from a Word file: parts of the text it starts with
   createdBy?: string;
   searchAt?: number; // when its words for search (index/text) last changed
-  teamTemplate?: boolean; // a design its owner shares as a team template (Design, 5.02 D06)
   createdAt?: Timestamp;
   updatedAt?: Timestamp;
 };
@@ -64,8 +62,8 @@ export type SharedDoc = {
 const col = collection(db, 'sharedDocs');
 export const docLink = (id: string) => `${window.location.origin}/doc/${id}`;
 
-export type DocKind = 'game' | 'doc' | 'flash' | 'pd' | 'lesson' | 'pdf' | 'file' | 'design';
-export const KIND_LABEL: Record<DocKind, string> = { game: 'Game', doc: 'Collab document', flash: 'Flashcards', pd: 'Reading Journal', lesson: 'Lesson', pdf: 'PDF', file: 'File', design: 'Design' };
+export type DocKind = 'game' | 'doc' | 'flash' | 'pd' | 'lesson' | 'pdf' | 'file';
+export const KIND_LABEL: Record<DocKind, string> = { game: 'Game', doc: 'Collab document', flash: 'Flashcards', pd: 'Reading Journal', lesson: 'Lesson', pdf: 'PDF', file: 'File' };
 export async function newSharedDoc(owner: { uid: string; name: string }, kind: DocKind, title = '', path = '', origin?: { originClassId?: string; originItemId?: string; standaloneLesson?: boolean; mode?: import('./lessonMode').LessonMode }) {
   const r = doc(col);
   await writeNamedFile(r, { owner: owner.uid, path }, title || (kind === 'pd' ? 'Reading Journal' : `Untitled ${KIND_LABEL[kind].toLowerCase()}`), {
@@ -94,21 +92,26 @@ export async function newSharedDoc(owner: { uid: string; name: string }, kind: D
 export function useMyDocs(uid?: string, includeDeleted = false) {
   const [mine, setMine] = useState<SharedDoc[] | null>(null);
   const [withMe, setWithMe] = useState<SharedDoc[] | null>(null);
+  // The list couldn't be read: say so and offer to try again, rather than show an empty one.
+  const [failed, setFailed] = useState(false);
+  const [round, setRound] = useState(0);
   useEffect(() => {
     setMine(null);
     setWithMe(null);
+    setFailed(false);
     if (!uid) return;
     const map = (s: { docs: { id: string; data: () => unknown }[] }) => s.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<SharedDoc, 'id'>) })).sort((a, b) => (b.updatedAt?.toMillis?.() ?? 0) - (a.updatedAt?.toMillis?.() ?? 0));
     const a = onSnapshot(query(col, where('owner', '==', uid)), { includeMetadataChanges: true }, (s) => {
       if (!s.empty || !s.metadata.fromCache) setMine(map(s));
-    }, () => setMine([]));
+    }, () => (setMine([]), setFailed(true)));
     const b = onSnapshot(query(col, where('memberIds', 'array-contains', uid)), { includeMetadataChanges: true }, (s) => {
       if (!s.empty || !s.metadata.fromCache) setWithMe(map(s));
-    }, () => setWithMe([]));
+    }, () => (setWithMe([]), setFailed(true)));
     return () => (a(), b());
-  }, [uid]);
+  }, [uid, round]);
+  const retry = useCallback(() => setRound((n) => n + 1), []);
   const ready = (d: SharedDoc) => d.kind !== 'file' || d.uploadStatus !== 'uploading';
-  return useMemo(() => ({ mine: includeDeleted ? mine : mine?.filter((d) => !d.deletedAt && ready(d)) ?? null, withMe: withMe?.filter((d) => !d.deletedAt && ready(d)) ?? null }), [mine, withMe, includeDeleted]);
+  return useMemo(() => ({ mine: includeDeleted ? mine : mine?.filter((d) => !d.deletedAt && ready(d)) ?? null, withMe: withMe?.filter((d) => !d.deletedAt && ready(d)) ?? null, failed, retry }), [mine, withMe, includeDeleted, failed, retry]);
 }
 
 export function useSharedDoc(id?: string, retry = 0) {
@@ -165,7 +168,7 @@ export const noteClass = (d: SharedDoc, classId: string, name: string, role: Doc
 // A message with the link, to each person (their own chat with you), or into one chat.
 export async function sendDocInChat(d: SharedDoc, me: Person, people: Person[], note = '') {
   const link = docLink(d.id);
-  const what = d.kind === 'flash' ? 'a flashcard set' : d.kind === 'pd' ? 'my reading notes' : d.kind === 'lesson' ? 'a lesson' : d.kind === 'file' ? 'a file' : d.kind === 'design' ? 'a design' : 'a document';
+  const what = d.kind === 'flash' ? 'a flashcard set' : d.kind === 'pd' ? 'my reading notes' : d.kind === 'lesson' ? 'a lesson' : d.kind === 'file' ? 'a file' : 'a document';
   const text = note.trim() || `I shared ${what} with you: ${d.title}.`;
   for (const p of people) {
     const chatId = await openChat(me, [p]);

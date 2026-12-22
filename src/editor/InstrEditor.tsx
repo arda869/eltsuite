@@ -2,7 +2,9 @@ import { keyLabel } from '../lib/keys';
 import { ActivityRefNode, insertActivityRef, REF_TOOL_FACE } from './ActivityRef';
 import { InlineMedia, newInlineMedia } from './MediaNode';
 import { EditorClassContext, useEditorClass } from './context';
-import { UiIcon } from '../components/UiIcon';
+import { Glyph } from '../components/CommandIcons';
+import { ToolButton } from '../components/ToolButton';
+import { commandTip } from '../lib/editorCommands';
 import { useAuth } from '../lib/auth';
 import { tell } from '../lib/ask';
 import { Toast } from '../components/Window';
@@ -282,11 +284,6 @@ export function InstrEditor({ places = [], doc, text, classId: givenClass, lesso
     return true;
   }, false);
   if (!editor) return null;
-  const B = (label: React.ReactNode, on: boolean, run: () => void, title: string) => (
-    <button type="button" className={'ne-btn' + (on ? ' on' : '')} data-tip={title} aria-label={title} aria-pressed={on} onMouseDown={(e) => e.preventDefault()} onClick={run}>
-      {label}
-    </button>
-  );
   const lastAccent = () => {
     let a: Accent | undefined;
     editor.state.doc.descendants((n) => {
@@ -294,6 +291,7 @@ export function InstrEditor({ places = [], doc, text, classId: givenClass, lesso
     });
     return a ?? 'RP';
   };
+  const linked = editor.isActive('lessonLink') || editor.isActive('link');
   // In a lesson task, the instruction's bar sits in the row of the task's own formatting bar while you
   // write the instruction (that bar hides meanwhile), so the two never overlap.
   const overTaskBar = () => {
@@ -340,33 +338,41 @@ export function InstrEditor({ places = [], doc, text, classId: givenClass, lesso
     <EditorClassContext.Provider value={{...ctx,classId:givenClass || ctx.classId,lessonId:givenLesson || ctx.lessonId}}><div className={'instr-wrap' + (inRow ? ' in-row' : '')} ref={setWrap} onFocus={overTaskBar} onContextMenu={openSourceMenu}>
       <EditorContent editor={editor} className={'task-instr input' + (className ? ' ' + className : '')} style={sourceMode ? { display: 'none' } : undefined} />
       {!inRow && <div className={'ne-bar instr-bar' + (bar === 'above' ? ' instr-bar-above' : '')} role="toolbar" aria-label={`${label} formatting`} style={sourceMode ? { display: 'none' } : undefined}>
-        {B('B', editor.isActive('bold'), () => editor.chain().focus().toggleBold().run(), 'Bold')}
-        {B('I', editor.isActive('italic'), () => editor.chain().focus().toggleItalic().run(), 'Italic')}
-        {B('U', editor.isActive('underline'), () => editor.chain().focus().toggleUnderline().run(), 'Underline')}
+        <ToolButton label="Bold" tip={commandTip('bold')} on={editor.isActive('bold')} onClick={() => editor.chain().focus().toggleBold().run()}><Glyph icon="bold" /></ToolButton>
+        <ToolButton label="Italic" tip={commandTip('italic')} on={editor.isActive('italic')} onClick={() => editor.chain().focus().toggleItalic().run()}><Glyph icon="italic" /></ToolButton>
+        <ToolButton label="Underline" tip={commandTip('underline')} on={editor.isActive('underline')} onClick={() => editor.chain().focus().toggleUnderline().run()}><Glyph icon="underline" /></ToolButton>
         <TextColorTool editor={editor} />
-        {all && B(<UiIcon name="video" size={15} />, false, () => editor.chain().focus().insertContent(newInlineMedia()).run(), "Embed a video")}
         <HighlightTool editor={editor} />
-        <span className="ne-sep" aria-hidden="true" />
-        {(all || wordTools) && B(
-          <span className="ne-def">Aa</span>,
-          editor.isActive('definition'),
-          () => {
+        {all && <ToolButton label="Embed a video" onClick={() => editor.chain().focus().insertContent(newInlineMedia()).run()}><Glyph icon="video" /></ToolButton>}
+        <span className="tool-sep" aria-hidden="true" />
+        {(all || wordTools) && <ToolButton
+          label={editor.isActive('definition') ? 'Edit the definition' : 'Definition'}
+          tip={editor.isActive('definition') ? 'Edit the definition' : 'Definition: select a word, then add its meaning'}
+          on={editor.isActive('definition')}
+          onClick={() => {
             if (editor.state.selection.empty && !editor.isActive('definition')) return void tell('Select a word or phrase first, then add its definition.');
             setDefOpen(true);
-          },
-          editor.isActive('definition') ? 'Edit the definition' : 'Definition: select a word, then add its meaning',
-        )}
-        {B(<span className="ne-ipa">/ə/</span>, false, () => editor.chain().focus().insertContent(newIpa(lastAccent())).run(), 'IPA: phonemic symbols, British or American')}
-        {B(<span className="ne-stress">Oo</span>, false, () => editor.chain().focus().insertContent(newStress('box')).run(), 'Word stress: mark the stressed syllable')}
+          }}
+        ><Glyph icon="definition" /></ToolButton>}
+        {/* Pronunciation adds both of these; on their own only where that tool is hidden. */}
+        {gate('pron') === 'hide' && <>
+          <ToolButton label="Phonemic symbols (IPA)" tip="Phonemic symbols (IPA), British or American" onClick={() => editor.chain().focus().insertContent(newIpa(lastAccent())).run()}><Glyph icon="ipa" /></ToolButton>
+          <ToolButton label="Word stress" tip="Word stress: mark the stressed syllable" onClick={() => editor.chain().focus().insertContent(newStress('box')).run()}><Glyph icon="stress" /></ToolButton>
+        </>}
         {gate('symbols') !== 'hide' && <SymbolTool editor={editor} />}
         {gate('pron') !== 'hide' && <ProsodyTool editor={editor} />}
-        {tools === 'card' && onPicture && <><span className="ne-sep" aria-hidden="true" /><button type="button" className={'ne-btn ne-pic' + (pictureOn ? ' on' : '')} data-tip="Add a picture to this card, or paste one" aria-label="Picture" aria-pressed={pictureOn} onMouseDown={(e) => e.preventDefault()} onClick={onPicture}><UiIcon name="picture" size={15} /><span>Picture</span></button></>}
-        {(all || wordTools) && <span className="ne-sep" aria-hidden="true" />}
-        {(all || wordTools) && B(TOOL_FACE.link, editor.isActive('lessonLink') || editor.isActive('link'), () => {
-          if (editor.state.selection.empty && !editor.isActive('lessonLink') && !editor.isActive('link')) return void tell('Select the words to link first.');
-          setLinkOpen(true);
-        }, editor.isActive('lessonLink') || editor.isActive('link') ? 'Change the link' : 'Link the selected words to another task or a web page')}
-        {all && B(REF_TOOL_FACE, editor.isActive('activityRef'), () => void insertActivityRef(editor), 'Refer to another activity or to Learner A or B')}
+        {tools === 'card' && onPicture && <><span className="tool-sep" aria-hidden="true" /><button type="button" className={'tool ne-pic' + (pictureOn ? ' on' : '')} data-tip="Add a picture to this card, or paste one" aria-label="Picture" aria-pressed={pictureOn} onMouseDown={(e) => e.preventDefault()} onClick={onPicture}><Glyph icon="picture" /><span>Picture</span></button></>}
+        {(all || wordTools) && <span className="tool-sep" aria-hidden="true" />}
+        {(all || wordTools) && <ToolButton
+          label={linked ? 'Change the link' : 'Link the selected words to another task or a web page'}
+          tip={commandTip('link', linked ? 'Change the link' : 'Link')}
+          on={linked}
+          onClick={() => {
+            if (editor.state.selection.empty && !linked) return void tell('Select the words to link first.');
+            setLinkOpen(true);
+          }}
+        >{TOOL_FACE.link}</ToolButton>}
+        {all && <ToolButton label="Refer to another activity or to Learner A or B" on={editor.isActive('activityRef')} onClick={() => void insertActivityRef(editor)}>{REF_TOOL_FACE}</ToolButton>}
       </div>}
       <DefinitionPop editor={editor} open={defOpen} onClose={() => setDefOpen(false)} />
       {!sourceMode && <ElementBar editor={editor} host={wrapHost} space={givenClass || ctx.classId} />}

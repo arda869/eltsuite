@@ -20,18 +20,8 @@ function wav() {
 }
 try {
   await lesson.goto(`${base}/dev.html?seed&as=teacher`);
-  // The page can seed the demo more than once as it starts: wait until its lesson stays the same.
-  let demo = null;
-  for (let i = 0, same = 0; i < 60 && same < 4; i++) {
-    await lesson.waitForTimeout(1000);
-    const now = await lesson.evaluate(() => {
-      const d = JSON.parse(localStorage.getItem('mockdemo') || '{}') || {};
-      return JSON.parse(localStorage.getItem('mockfs') || '{}')[`classes/${d.classId}/items/${d.itemId}`] ? d : null;
-    }).catch(() => null);
-    same = now && now.itemId === demo?.itemId ? same + 1 : 0;
-    demo = now;
-  }
-  assert(demo, 'The demo lesson should be ready');
+  await lesson.waitForFunction(() => !!window.__mockDone, null, { timeout: 120000 });
+  const demo = await lesson.evaluate(() => JSON.parse(localStorage.getItem('mockdemo')));
   await lesson.goto(`${base}/class/${demo.classId}/lesson/${demo.itemId}`);
   await lesson.locator('.tb-add:visible').click();
   const add = lesson.getByRole('dialog', { name: 'Add to the task' });

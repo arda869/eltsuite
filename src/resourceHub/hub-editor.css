@@ -38,7 +38,7 @@
   height:calc(100dvh - var(--proxy-h, 0px) - var(--suite-dock-space, 0px));
   min-height:0;
   overflow:hidden;
-  padding:0 var(--page-gutter);
+  padding:0 var(--suite-gutter);
   gap:0;
   background:var(--bg);
   --rh-ink:var(--ink);
@@ -363,9 +363,6 @@ html:root .rhe-head-actions { align-items: center; }
 html:root .rhe-head-actions > :is(a, button) { margin: 0; height: 40px; min-height: 40px; box-sizing: border-box; padding: 0 16px; line-height: 1; }
 html:root .rhl-head-r .rhl-more { width: 36px; padding: 0; display: grid; place-items: center; }
 .rhe-style-field { margin: 20px 0 0; padding: 0; border: 0; min-width: 0; }
-
-/* The Hub editor lines up with the Hub and every other page: 12px at each side, like styles.css .shell. */
-html:root .shell.rhe-shell { padding-inline:12px; }
 
 /* The public site's tick boxes (Open to visitors, Show on the homepage). */
 .rhe-visitor-field { display: grid; gap: 12px; margin: 24px 0 0; padding: 16px 0 0; border: 0; border-top: 1px solid var(--line, #e4e1dc); min-width: 0; }

@@ -6,13 +6,13 @@ import { newDocInFolder, newSharedDoc, type SharedDoc, type SharedFolder } from 
 // A copy of a file, with everything in it: the text written together, the cards, the reading,
 // the lesson's tasks or the PDF's pages. Into My files, or into a folder of the organisation library.
 
-const PARTS = ['cards', 'sources', 'tasks', 'pdf', 'dpages', 'dels', 'dmeta', 'scenes', 'sbitems', 'media', 'blob'];
+const PARTS = ['cards', 'sources', 'tasks', 'pdf', 'scenes', 'sbitems', 'media', 'blob', 'start'];
 export async function copyFile(d: SharedDoc, me: { uid: string; name: string }, to: SharedFolder | null, title = d.title): Promise<string> {
   const lessonOrigin = d.kind === 'lesson' ? { standaloneLesson: d.standaloneLesson === true, originClassId: d.originClassId, originItemId: d.originItemId } : undefined;
   const id = to ? await newDocInFolder(to, me, d.kind, { ltype: d.ltype, title, ...lessonOrigin }) : await newSharedDoc(me, d.kind, title, '', lessonOrigin);
   const made = (await getDoc(doc(db, 'sharedDocs', id))).data() as SharedDoc;
   const src = d as SharedDoc & { flash?: unknown; pd?: unknown; citeStyle?: string; size?: number };
-  const extra = Object.fromEntries(Object.entries({ flash: src.flash, pd: src.pd, citeStyle: src.citeStyle, ltype: d.ltype, size: src.size, file: src.file, designType:d.designType }).filter(([, v]) => v !== undefined));
+  const extra = Object.fromEntries(Object.entries({ flash: src.flash, pd: src.pd, citeStyle: src.citeStyle, ltype: d.ltype, mode: d.mode, lessonStyle: d.lessonStyle, density: d.density, start: d.start, size: src.size, file: src.file }).filter(([, v]) => v !== undefined));
   if (Object.keys(extra).length) await updateDoc(doc(db, "sharedDocs", id), extra as Record<string, string>);
   await copyState(d.docKey, made.docKey).catch(() => false);
   for (const p of PARTS) {

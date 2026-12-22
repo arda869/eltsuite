@@ -21,7 +21,6 @@ const OUTER = available([
   [pick('media'), 46],
   [pick('pdf'), 52],
   [pick('messages'), 40],
-  [pick('development'), 50],
   [MONEY, 42],
 ]);
 const INNER = available([

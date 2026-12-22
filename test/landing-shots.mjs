@@ -61,8 +61,6 @@ const FOCUS = {
   class: { x: 0, y: 72, width: 1440, height: 792 },
   reports: { x: 0, y: 72, width: 1440, height: 816 },
   portfolio: { x: 0, y: 336, width: 1440, height: 564 },
-  development: { x: 0, y: 228, width: 1176, height: 672 },
-  coach: { x: 0, y: 228, width: 1440, height: 672 },
   concordance: { x: 120, y: 36, width: 1008, height: 864 },
   'collab-editor': { x: 0, y: 0, width: 1440, height: 630 },
 };
@@ -129,9 +127,6 @@ const shots = {
     await editor.blur();
     await quiet();
   },
-  async development() { await go('/development', 3000); },
-  async coach() { await go('/development?section=coach', 3000); },
-  async observation() { await go('/observations', 2500); await click('New observation'); await p.waitForTimeout(1500); },
   async games() { await go('/games', 2500); },
   async video() { await go('/media/video/new', 4000); },
   // The same lesson three ways, for the homepage: the worksheet view in the editor, the print preview
@@ -166,7 +161,7 @@ const shots = {
   async print() {
     await p.setViewportSize({ width: 1440, height: 900 });
     // Printing is for face-to-face lessons; older lessons are online.
-    await p.evaluate(({ classId, itemId }) => { const fs = JSON.parse(localStorage.getItem('mockfs')); fs[`classes/${classId}/items/${itemId}`].mode = 'f2f'; localStorage.setItem('mockfs', JSON.stringify(fs)); }, demo);
+    await p.evaluate(({ classId, itemId }) => { const fs = JSON.parse(localStorage.getItem('mockfs')); fs[`classes/${classId}/items/${itemId}`].mode = 'printouts'; localStorage.setItem('mockfs', JSON.stringify(fs)); }, demo);
     await go(`/class/${demo.classId}/lesson/${demo.itemId}`, 5000);
     await p.locator('.task-list').first().waitFor().then(()=>p.evaluate(()=>(localStorage.setItem('ll.sheetView','1'),window.dispatchEvent(new CustomEvent('elt:lesson-view',{detail:'paper'})))));
     await p.waitForTimeout(1500);
@@ -180,16 +175,6 @@ const shots = {
     await p.evaluate((uid) => sessionStorage.setItem('mockuid', uid), l.uid);
     await go(`/learn/${demo.itemId}`, 5000);
     await p.evaluate(() => sessionStorage.setItem('mockuid', 'teacher1'));
-  },
-  // Teacher's Companion with a saved conversation about the same class (seedCompanion).
-  async companion() {
-    await p.evaluate(async () => (await import('/test/landing-seed.ts')).seedCompanion());
-    await go('/messages?c=teaching-coach', 4000);
-    await p.getByRole('button', { name: 'History' }).first().click();
-    await p.getByRole('button', { name: /A quiet opinions discussion/ }).first().click();
-    await p.waitForTimeout(2500);
-    await p.locator('.coach-chat-message').last().scrollIntoViewIfNeeded().catch(() => {});
-    await quiet();
   },
   async learner() {
     const l = demo.learners[0];

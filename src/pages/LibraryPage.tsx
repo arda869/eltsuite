@@ -1,4 +1,5 @@
-import { FileLink, useOpenFile } from '../lib/openFile';
+import { FileLink, useOpenFile, type Click } from '../lib/openFile';
+import { openDocPicture } from '../lib/pictures';
 import { useEffect, useMemo, useState } from 'react';
 import { stepFrom } from './MediaArchive';
 import { Navigate, useSearchParams } from 'react-router-dom';
@@ -52,6 +53,7 @@ export function FolderPane({ f, uid, me }: { f: DriveFolder; uid: string; me: { 
     open(`/doc/${id}`);
   };
   const open = useOpenFile(f.name);
+  const openDoc = (d: SharedDoc, e?: Click) => { if (!openDocPicture(d, shown, e)) open(`/doc/${d.id}`, e); };
   const [note, setNote] = useState('');
   const toMine = async (d: SharedDoc) => {
     setNote(`Copying ${d.title}…`);
@@ -64,7 +66,7 @@ export function FolderPane({ f, uid, me }: { f: DriveFolder; uid: string; me: { 
     }
   };
   const menuFor = (d: SharedDoc): MenuItem[] => [
-    { label: 'Open', icon: 'next', onClick: () => open(`/doc/${d.id}`) },
+    { label: 'Open', icon: 'next', onClick: () => openDoc(d) },
     { label: 'Copy to My Files', icon: 'copyall', onClick: () => void toMine(d) },
     ...(d.kind === 'lesson' ? [{ label: 'Copy to a class…', icon: 'copyall', onClick: () => setCopying(d) }] : []),
     ...(canAdd ? [{ label: 'Rename', icon: 'edit', onClick: () => void askText('New name', d.title, { ok: 'Rename' }).then((v) => typeof v === 'string' && v.trim() && void renameDoc(d.id, v).catch((e) => { void import('../lib/ask').then(({ tell }) => tell(e.message)); })) } as MenuItem] : []),
@@ -82,7 +84,7 @@ export function FolderPane({ f, uid, me }: { f: DriveFolder; uid: string; me: { 
         const to = pick && ids.includes(pick) ? stepFrom(ids, pick, e.key) : ids[0];
         setPick(to);
         document.querySelector(`[data-sel="${CSS.escape(to)}"]`)?.scrollIntoView({ block: 'nearest' });
-      } else if (e.key === 'Enter' && chosen) open(`/doc/${chosen.id}`, e.ctrlKey ? { ctrlKey: true, metaKey: false, button: 0 } : null);
+      } else if (e.key === 'Enter' && chosen && !(e.target as HTMLElement).closest('.lb-pick')) openDoc(chosen, e.ctrlKey ? { ctrlKey: true, metaKey: false, button: 0 } : null);
       else if (e.key === 'Escape') setPick('');
     };
     window.addEventListener('keydown', key);
@@ -117,7 +119,7 @@ export function FolderPane({ f, uid, me }: { f: DriveFolder; uid: string; me: { 
         {chosen && (
           <div className="ma-selbar">
             <b>1 selected</b>
-            <FileLink className="btn small-btn" to={`/doc/${chosen.id}`} label={f.name}>
+            <FileLink className="btn small-btn" to={`/doc/${chosen.id}`} label={f.name} onClick={(e) => openDocPicture(chosen, shown, e) && e.preventDefault()}>
               <UiIcon name="fullscreen" size={14} /> Open
             </FileLink>
             {chosen.kind === 'lesson' && (
@@ -159,21 +161,26 @@ export function FolderPane({ f, uid, me }: { f: DriveFolder; uid: string; me: { 
         ) : shown.length ? (
           <div className="ma-grid">
             {shown.map((d) => (
-              <button
-                key={d.id}
-                type="button"
-                data-sel={d.id}
-                className={'ma-card' + (pick === d.id ? ' chosen' : '')}
-                onClick={(e) => open(`/doc/${d.id}`, e)}
-                onAuxClick={(e) => e.button === 1 && open(`/doc/${d.id}`, e)}
-                onContextMenu={(e) => (setPick(d.id), openMenu(e, menuFor(d)))}
-                title={d.kind === 'lesson' ? kindLabel(d) : KIND_LABEL[d.kind]}
-              >
-                <span className={'ma-thumb k-' + d.kind}>
-                  <FileIcon kind={d.kind as FileKind} sub={d.kind === 'lesson' ? modeOfItem(d) ?? d.ltype : undefined} size={42} />
-                </span>
-                <span className="ma-name">{d.title}</span>
-              </button>
+              <span key={d.id} className="ma-cardw">
+                <button
+                  type="button"
+                  data-sel={d.id}
+                  className={'ma-card' + (pick === d.id ? ' chosen' : '')}
+                  onClick={(e) => openDoc(d, e)}
+                  onAuxClick={(e) => e.button === 1 && openDoc(d, e)}
+                  onContextMenu={(e) => (setPick(d.id), openMenu(e, menuFor(d)))}
+                  title={d.kind === 'lesson' ? kindLabel(d) : KIND_LABEL[d.kind]}
+                >
+                  <span className={'ma-thumb k-' + d.kind}>
+                    <FileIcon kind={d.kind as FileKind} sub={d.kind === 'lesson' ? modeOfItem(d) ?? d.ltype : undefined} size={42} />
+                  </span>
+                  <span className="ma-name">{d.title}</span>
+                </button>
+                {/* A click opens the file, so the box chooses it, as in My Files. It is the only way to choose on a touch screen, so it stays in view there. */}
+                <button type="button" role="checkbox" className="ma-pick lb-pick" aria-checked={pick === d.id} aria-label={`Choose ${d.title}`} onClick={(e) => { e.stopPropagation(); setPick(pick === d.id ? '' : d.id); }}>
+                  {pick === d.id && <UiIcon name="check" size={12} />}
+                </button>
+              </span>
             ))}
           </div>
         ) : (

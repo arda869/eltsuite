@@ -1,3 +1,4 @@
+import { PageFrame } from '../components/PageFrame';
 import { isTrainerIn, useMyOrg } from '../lib/admin';
 import { ask } from '../lib/ask';
 import { useEffect, useMemo, useState } from 'react';
@@ -186,7 +187,7 @@ export function TeacherHome() {
         <MainNav on="classes" />
       </TopBar>
 
-      <div className="home">
+      <PageFrame as="div" kind="plain" className="home">
         <main>
           <div className="th-head">
             <div className="th-hello">
@@ -212,7 +213,7 @@ export function TeacherHome() {
               )}
               {active.length > 0 && canCreate && (
                 <button className="btn primary" onClick={() => setCreating(true)}>
-                  + New class
+                  Make a class
                 </button>
               )}
             </div>
@@ -317,7 +318,7 @@ export function TeacherHome() {
               <p>{canCreate ? 'A class holds your lessons, self-practice and learners. Add your learners’ names and each one gets a PIN. They sign in with the class code, their name and their PIN, so they don’t need an email.' : `${myOrg?.name} makes the classes for its teachers. They’ll appear here as soon as they’re ready.`}</p>
               {canCreate && <span style={{ display: 'flex', gap: 8 }}>
                 <button className="btn primary" onClick={() => setCreating(true)}>
-                  + New class
+                  Make a class
                 </button>
                 <button className="btn" disabled={!!demoStep} onClick={makeDemo}>
                   {demoStep ? demoStep + '…' : 'Try a demo class'}
@@ -430,7 +431,7 @@ export function TeacherHome() {
             <LearnerActivity classes={active} items={items} />
           </aside>
         )}
-      </div>
+      </PageFrame>
 
       {creating && user && (
         <NewClassDialog

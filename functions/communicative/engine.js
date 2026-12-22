@@ -1,4 +1,109 @@
 // Generated from src/communicative. Run node scripts/sync-communicative-engine.mjs.
+// src/communicative/ladders.ts
+var f = (n) => n.toFixed(2);
+var laddersCols = (count) => count <= 16 ? 4 : count <= 40 ? 5 : count <= 54 ? 6 : count <= 70 ? 7 : count <= 88 ? 8 : 9;
+function laddersLayout(count) {
+  const cols = laddersCols(count), rows = Math.ceil(count / cols);
+  const cells = Array.from({ length: count }, (_, n) => {
+    const up = Math.floor(n / cols), k = n % cols;
+    return { up, col: up % 2 ? cols - 1 - k : k };
+  });
+  return { rows, cols, cells };
+}
+function laddersPieces(count) {
+  const { rows, cols, cells } = laddersLayout(count), at = (up, col) => cells.findIndex((c) => c.up === up && c.col === col);
+  const out = [], used = /* @__PURE__ */ new Set([0, count - 1]);
+  const place = (kind, lo, hi, g, aSide, bSide) => {
+    const aUp = kind === "snake" ? hi : lo, bUp = kind === "snake" ? lo : hi, a = at(aUp, g + aSide), b = at(bUp, g + bSide);
+    if (a < 0 || b < 0 || used.has(a) || used.has(b) || (kind === "snake" ? a <= b : a >= b)) return false;
+    if (out.some((t) => t.g === g && lo <= t.hi && hi >= t.lo)) return false;
+    if (kind === "snake" && [at(aUp, g - 1), at(aUp, g)].includes(count - 1)) return false;
+    if (kind === "snake" && out.some((t) => Math.abs(t.g - g) === 1 && (t.a.up === aUp || t.b.up === aUp)) && out.some((t) => Math.abs(t.g - g) === 1 && t.kind === "snake")) return false;
+    used.add(a);
+    used.add(b);
+    out.push({ kind, g, lo, hi, from: a, to: b, a: { up: aUp, side: aSide ? -1 : 1 }, b: { up: bUp, side: bSide ? -1 : 1 } });
+    return true;
+  };
+  const want = (kind, most, spans, lines) => {
+    const sides = kind === "snake" ? [[-1, 0], [0, -1], [-1, -1], [0, 0]] : [[-1, 0], [0, -1], [0, 0], [-1, -1]];
+    for (const [lo, hi] of spans) {
+      if (out.filter((p) => p.kind === kind).length >= most) return;
+      const g = lines.find((line) => line >= 1 && line < cols && sides.some(([a, b]) => place(kind, lo, hi, line, a, b)));
+      if (g !== void 0) lines = [...lines.filter((q) => q !== g), g];
+    }
+  };
+  const top = rows - 1, many = rows >= 6 ? 3 : rows >= 4 ? 2 : 1, mid = Math.ceil(cols / 2);
+  want("snake", many, [[Math.max(0, top - 3), top], [0, Math.min(2, top - 1)], [Math.max(0, top - 4), top - 2], [1, 3]].filter(([l, h]) => h > l), [mid, 1, cols - 1, mid - 1]);
+  want("ladder", many, [[0, 1], [top - 2, top - 1], [1, 3], [2, 3], [top - 3, top - 1], [1, 2]].filter(([l, h]) => l >= 0 && h > l && h <= top), [cols - 1, mid + 1, mid - 1, 1, mid]);
+  return out;
+}
+var smooth = (pts) => {
+  const out = [];
+  for (let i = 0; i < pts.length - 1; i++) {
+    const p0 = pts[Math.max(0, i - 1)], p1 = pts[i], p2 = pts[i + 1], p3 = pts[Math.min(pts.length - 1, i + 2)];
+    for (let k = 0; k < 24; k++) {
+      const t = k / 24, q = (a, b, c, d) => 0.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t * t * t);
+      out.push({ x: q(p0.x, p1.x, p2.x, p3.x), y: q(p0.y, p1.y, p2.y, p3.y) });
+    }
+  }
+  out.push(pts[pts.length - 1]);
+  const len = [0];
+  for (let i = 1; i < out.length; i++) len.push(len[i - 1] + Math.hypot(out[i].x - out[i - 1].x, out[i].y - out[i - 1].y));
+  const L = len[len.length - 1], N = Math.max(40, Math.round(L / 0.8));
+  let j = 0;
+  return { L, pts: Array.from({ length: N + 1 }, (_, i) => {
+    const d = L * i / N;
+    while (j < len.length - 2 && len[j + 1] < d) j++;
+    const t = (d - len[j]) / (len[j + 1] - len[j] || 1);
+    return { x: out[j].x + (out[j + 1].x - out[j].x) * t, y: out[j].y + (out[j + 1].y - out[j].y) * t };
+  }) };
+};
+function snakeArt(p, W, H, rows, u) {
+  const x = p.g * W, yOf = (up) => (rows - 1 - up) * H, s = p.a.side, e = p.b.side;
+  const top = yOf(p.a.up), low = yOf(p.b.up), headY = top + u * 1.25;
+  const pts = [{ x: x + s * W * 0.5, y: headY + u * 0.3 }, { x: x + s * W * 0.27, y: headY - u * 0.12 }, { x: x + s * u * 0.75, y: headY + u * 0.55 }];
+  const y0 = headY + u * 2.2, y1 = low + H - u * 2.5, n = Math.max(2, Math.round((y1 - y0) / (u * 3.6)));
+  for (let i = 0; i <= n; i++) pts.push({ x: x + (i % 2 ? -1 : 1) * s * u * 0.3, y: y0 + (y1 - y0) * i / n });
+  pts.push({ x: x + e * u * 0.9, y: y1 + u * 1.7 }, { x: x + e * u * 2.3, y: y1 + u * 1.75 }, { x: x + e * u * 2.75, y: y1 + u * 0.7 });
+  const { pts: P, L } = smooth(pts), N = P.length - 1;
+  const at = (i) => {
+    const a = P[Math.max(0, i - 1)], b = P[Math.min(N, i + 1)], l = Math.hypot(b.x - a.x, b.y - a.y) || 1;
+    return { x: P[i].x, y: P[i].y, tx: (b.x - a.x) / l, ty: (b.y - a.y) / l };
+  };
+  const half = (k) => u / 2 * (k < 0.06 ? 0.74 + 0.26 * (k / 0.06) : 1) * Math.min(1, Math.pow((1 - k) / 0.3, 0.8) + 0.03);
+  const side = (q) => P.map((_, i) => {
+    const a = at(i), h = half(i / N);
+    return `${f(a.x - a.ty * h * q)} ${f(a.y + a.tx * h * q)}`;
+  });
+  let marks = "";
+  const mm = N / L, step = u * 1.5 * mm;
+  for (let i = u * 2 * mm; i < N * 0.86; i += step) {
+    const c = Math.round(i), a = at(c), w = half(c / N) * 0.56, l = Math.round(u * 0.46 * mm), A = at(Math.max(0, c - l)), B = at(Math.min(N, c + l));
+    marks += `<path class="sn-mark" d="M${f(A.x)} ${f(A.y)}L${f(a.x - a.ty * w)} ${f(a.y + a.tx * w)}L${f(B.x)} ${f(B.y)}L${f(a.x + a.ty * w)} ${f(a.y - a.tx * w)}Z"/>`;
+  }
+  const h0 = at(0), ang = Math.atan2(-h0.ty, -h0.tx) * 180 / Math.PI, flip = -h0.tx > 0 ? 1 : -1;
+  const head = `<g transform="translate(${f(P[0].x)} ${f(P[0].y)}) rotate(${f(ang)}) scale(${f(u)} ${f(u * flip)})"><path class="sn-tongue" d="M1.12 .1C1.3 .1 1.4 .02 1.55 .04M1.55 .04L1.75 -.08M1.55 .04L1.74 .17"/><path class="sn-head" d="M-.3 -.37C-.05 -.4 .1 -.62 .48 -.6C.88 -.58 1.2 -.3 1.2 -.02C1.2 .3 .85 .5 .48 .52C.1 .54 -.05 .4 -.3 .37"/><path class="sn-smile" d="M1.17 .08C.98 .24 .78 .28 .6 .22"/><circle class="sn-eye" cx=".52" cy="-.2" r=".15"/><circle class="sn-pupil" cx=".57" cy="-.19" r=".07"/><circle class="sn-pupil" cx="1.02" cy="-.1" r=".035"/></g>`;
+  return `<g class="snake"><path class="sn-body" d="M${side(1).join("L")}L${side(-1).reverse().join("L")}Z"/>${marks}${head}</g>`;
+}
+function ladderArt(p, W, H, rows, u) {
+  const x = p.g * W, yOf = (up) => (rows - 1 - up) * H, lean = p.a.side === p.b.side ? 0 : 1;
+  const ax = x + p.a.side * (lean ? W * 0.13 : u * 0.2), bx = x + p.b.side * (lean ? W * 0.13 : u * 0.2), ay = yOf(p.a.up) + H * (p.hi - p.lo > 1 ? 0.5 : 0.56), by = yOf(p.b.up) + H * (p.hi - p.lo > 1 ? 0.5 : 0.42);
+  const len = Math.hypot(bx - ax, by - ay), ux = (bx - ax) / len, uy = (by - ay) / len, nx = -uy, ny = ux, w = u * 0.5, r = u * 0.13;
+  const bar = (q) => {
+    const P = (d, z) => `${f(ax + ux * d + nx * (q * w + z))} ${f(ay + uy * d + ny * (q * w + z))}`;
+    return `<path class="lad-rail" d="M${P(0, -r)}L${P(len, -r)}A${f(r)} ${f(r)} 0 0 1 ${P(len, r)}L${P(0, r)}A${f(r)} ${f(r)} 0 0 1 ${P(0, -r)}Z"/>`;
+  };
+  const n = Math.max(3, Math.round(len / (u * 0.78))), rungs = Array.from({ length: n }, (_, i) => {
+    const d = len * (i + 0.5) / n, P = (z, o) => `${f(ax + ux * (d + o) + nx * z)} ${f(ay + uy * (d + o) + ny * z)}`;
+    return `<path class="lad-rung" d="M${P(-w, -r * 0.75)}L${P(w, -r * 0.75)}L${P(w, r * 0.75)}L${P(-w, r * 0.75)}Z"/>`;
+  }).join("");
+  return `<g class="ladder"><path class="lad-gap" d="M${f(ax - nx * w)} ${f(ay - ny * w)}L${f(bx - nx * w)} ${f(by - ny * w)}L${f(bx + nx * w)} ${f(by + ny * w)}L${f(ax + nx * w)} ${f(ay + ny * w)}Z"/>${rungs}${bar(-1)}${bar(1)}</g>`;
+}
+function laddersArt(count, W, H, u) {
+  const { rows } = laddersLayout(count);
+  return [...laddersPieces(count)].sort((a, b) => Number(a.kind === "snake") - Number(b.kind === "snake")).map((p) => p.kind === "snake" ? snakeArt(p, W, H, rows, u) : ladderArt(p, W, H, rows, u * 0.98)).join("");
+}
+
 // src/communicative/maze.ts
 var SOUND_TURNS = { "/j/": -1, "/w/": 0, "/r/": 1 };
 var curly = (text) => `\u2018${text}\u2019`;
@@ -1031,12 +1136,15 @@ var dominoPlayFor = (way, saved) => {
   const play = saved ?? "chain";
   return DOMINO_PLAYS[way].includes(play) ? play : "solo";
 };
-function settingsForWay(kind, settings, way) {
+function settingsForWay(kind, settings, way, known = true) {
   const layout = layoutOf2(kind, way);
   const out = { ...settings, mode: MODE_OF[layout], way };
   if (kind === "dominoes") out.dominoPlay = dominoPlayFor(way, settings.dominoPlay);
   if (settings.teamScoring && layout !== "class") out.teamScoring = false;
-  if (kind === "speaking") out.timerFor = way === "own" ? "individual" : way === "groups" ? "group" : "class";
+  if (kind === "speaking") {
+    const fromWay = way === "own" ? "individual" : way === "groups" ? "group" : "class";
+    out.timerFor = known ? fromWay : settings.timerFor ?? fromWay;
+  }
   return out;
 }
 var wayOfSettings = (kind, settings) => wayOf(kind, settings.way, settings.mode);
@@ -1068,7 +1176,7 @@ var RETIRED_NOTE = "This activity is no longer offered. It still works in this l
 var TOOL_KINDS = ["speaking"];
 var OFFERED_KINDS = ACTIVITY_KINDS.filter((k) => !RETIRED_KINDS.includes(k));
 var COMMUNICATIVE_KINDS = OFFERED_KINDS.filter((k) => !TOOL_KINDS.includes(k));
-var VERSIONED_KINDS = ["cue", "spot"];
+var VERSIONED_KINDS = ["spot", "compareAccounts", "pairedCrossword"];
 var MIN_VERSIONS = 2;
 var MIN_VERSIONS_NOTE = "This activity needs at least two versions.";
 var versionLetter = (n) => String.fromCharCode(65 + n % 26);
@@ -1112,7 +1220,7 @@ function validateActivity(c) {
   if (new Set(c.items.map((i) => i.id)).size !== c.items.length || c.items.some((i) => !i.id)) issue("items", "Give each item its own identifier.");
   c.items.forEach((i, n) => {
     const hasRichPicture = (nodes = []) => nodes.some((n2) => ["picture", "image"].includes(n2.type ?? "") && !!n2.attrs?.src || ["phonCard", "ipa"].includes(n2.type ?? "") && !!(n2.attrs?.sound || n2.attrs?.text) || hasRichPicture(n2.content));
-    if (c.kind !== "speaking" && c.kind !== "passWrite" && c.kind !== "snap" && c.kind !== "counters" && !i.title.trim() && !plainText(i.content) && !hasRichPicture(i.content) && !i.picture?.src) issue(`items.${n}`, c.kind === "cue" ? `Card ${versionLetter(n)} is empty. Add text or a picture to it, so each partner has their own card.` : `Add text or a picture to item ${n + 1}.`);
+    if (c.kind !== "speaking" && c.kind !== "passWrite" && c.kind !== "snap" && c.kind !== "counters" && !i.title.trim() && !plainText(i.content) && !hasRichPicture(i.content) && !i.picture?.src) issue(`items.${n}`, c.kind === "cue" ? c.items.length > 1 ? `Card ${versionLetter(n)} is empty. Add text or a picture to it, so each learner in a group has their own card.` : "The card is empty. Add text or a picture to it." : `Add text or a picture to item ${n + 1}.`);
     if (i.matchPicture?.src && !i.matchPicture.alt.trim()) issue(`items.${n}.matchPicture`, `Describe the matching picture in pair ${n + 1}.`);
     if (i.picture?.src && !i.picture.alt.trim()) issue(`items.${n}.picture`, `Describe the picture in item ${n + 1}.`);
   });
@@ -1121,8 +1229,8 @@ function validateActivity(c) {
     if (item.special === "back" && (!Number.isInteger(item.move ?? 2) || (item.move ?? 2) < 1 || (item.move ?? 2) > 99)) issue(`items.${n}.move`, "Choose between 1 and 99 squares to move back.");
   });
   if (c.kind === "board") {
-    const { min, max } = boardSquares(c.settings.boardStyle);
-    if (c.items.length < min || c.items.length > max) issue("items", `This board style takes ${min} to ${max} squares. You have ${c.items.length}.`);
+    const { min, max, open } = boardSquares(c.settings.boardStyle);
+    if (c.items.length < min || c.items.length > (open ?? max)) issue("items", `This board style takes ${min} to ${max} squares. You have ${c.items.length}.`);
   }
   if (c.kind === "bingo") {
     const size = c.settings.gridSize ?? 4;
@@ -1143,7 +1251,7 @@ function validateActivity(c) {
   }
   if (c.kind === "findSomeone" && (c.items.length < 6 || c.items.length > 16)) issue("items", "Use between 6 and 16 prompts.");
   if (c.kind === "guessChart") {
-    if (c.items.length < 4 || c.items.length > 12) issue("items", "Use between 4 and 12 things to write.");
+    if (c.items.length < 4) issue("items", "Add at least 4 things to write.");
     c.items.forEach((item, n) => {
       if (!item.title.trim()) issue(`items.${n}.title`, `Write a prompt for thing ${n + 1}.`);
     });
@@ -1247,7 +1355,7 @@ function configFromNode(node, interaction) {
     id: String(attrs.id ?? ""),
     kind,
     instruction: String(attrs.instruction ?? ""),
-    settings: settingsForWay(kind, { ...["ranking", "opinion", "cue", "findSomeone", "survey", "speaking", "passWrite"].includes(kind) ? { noCorrectAnswer: true } : {}, ...attrs.settings }, wayOf(kind, interaction, attrs.settings?.mode)),
+    settings: settingsForWay(kind, { ...["ranking", "opinion", "cue", "findSomeone", "survey", "speaking", "passWrite"].includes(kind) ? { noCorrectAnswer: true } : {}, ...attrs.settings }, wayOf(kind, interaction, attrs.settings?.mode), !!interaction),
     items: (node.content ?? []).map((card, n) => ({
       ...card.attrs,
       id: String(card.attrs?.activityItemId ?? `${attrs.id}:${n}`),
@@ -1328,7 +1436,7 @@ function oppositePairs(values) {
 }
 function boardLayout(count, style = "snake", wide = false) {
   const spread = wide && boardStyleOf(style) !== "ladders" && count > 16 ? 1.7 : 1;
-  const cols = Math.ceil(Math.sqrt(count * spread)), rows = Math.ceil(count / cols);
+  const cols = boardStyleOf(style) === "ladders" ? laddersCols(count) : Math.ceil(Math.sqrt(count * spread)), rows = Math.ceil(count / cols);
   const cells = [];
   for (let n = 0; n < count; n++) {
     const row = Math.floor(n / cols), col = n % cols;
@@ -1342,8 +1450,9 @@ var BOARD_RULE = {
   coin: "Flip the coin. Heads moves 1 square. Tails moves 2 squares."
 };
 var BOARD_SQUARES = {
+  // A new ring takes up to 24 squares. Rings saved with up to 36 (`open`) are kept as they are.
   snake: { min: 4, max: 100 },
-  ring: { min: 8, max: 36 },
+  ring: { min: 8, max: 24, open: 36 },
   ladders: { min: 10, max: 100 }
 };
 var boardSquares = (style) => BOARD_SQUARES[boardStyleOf(style)];
@@ -1359,82 +1468,11 @@ function boardSpots(count, _style) {
     return { x: 500 + 360 * Math.cos(angle), y: 340 + 230 * Math.sin(angle), w: Math.hypot(233 * Math.cos(angle), 176 * Math.sin(angle)) * 0.68, h: Math.min(88, Math.hypot(360 * Math.sin(angle), 230 * Math.cos(angle)) * Math.PI * 2 / n * 0.68), angle: Math.atan2(176 * Math.sin(angle), 233 * Math.cos(angle)) * 180 / Math.PI, round: false };
   });
 }
-function boardJumps(count) {
-  const { cols, cells } = boardLayout(count, "snake"), jumps = {}, used = /* @__PURE__ */ new Set([0, count - 1]);
-  const pairs = count < 20 ? 1 : count < 36 ? 2 : 3;
-  const at = (row, col) => cells.findIndex((c) => c.row === row && c.col === Math.max(1, Math.min(cols, col)));
-  const free = (n, dir) => {
-    while (used.has(n) && n > 0 && n < count - 1) n += dir;
-    return n;
-  };
-  const add = (from, to) => {
-    if (from > 0 && from < count - 1 && to > 0 && to < count - 1 && Math.abs(to - from) >= cols - 1 && !used.has(from) && !used.has(to)) {
-      jumps[from] = to;
-      used.add(from);
-      used.add(to);
-    }
-  };
-  [0.12, 0.45, 0.7].slice(0, pairs).forEach((f, k) => {
-    const from = free(Math.max(1, Math.round(f * (count - 1))), 1), c = cells[from];
-    if (c) add(from, at(c.row - 1 - k % 2, c.col + (k % 2 ? 1 : -1)));
-  });
-  [0.58, 0.88, 0.32].slice(0, pairs).forEach((f, k) => {
-    const from = free(Math.min(count - 2, Math.round(f * (count - 1))), -1), c = cells[from];
-    if (c) add(from, at(c.row + 1 + (k + 1) % 2, c.col + (k % 2 ? -1 : 1)));
-  });
-  return jumps;
-}
+var boardJumps = (count) => Object.fromEntries(laddersPieces(count).map((p) => [p.from, p.to]));
 function boardArt(count, style) {
-  const kind = boardStyleOf(style);
-  if (kind !== "ladders") return "";
-  const { cols, rows, cells } = boardLayout(count, "snake");
-  const at = (n) => ({ x: cells[n].col - 0.5, y: cells[n].row - 0.5 });
-  let ladders = "", snakes = "";
-  for (const [a, b] of Object.entries(boardJumps(count))) {
-    const from = at(Number(a)), to = at(b), dx = to.x - from.x, dy = to.y - from.y, len = Math.hypot(dx, dy) || 1, ux = dx / len, uy = dy / len, nx = -uy, ny = ux;
-    if (b > Number(a)) {
-      const w = 0.15, x0 = from.x - ux * 0.25, y0 = from.y - uy * 0.25, x1 = to.x + ux * 0.25, y1 = to.y + uy * 0.25, l = len + 0.5, steps = Math.max(3, Math.round(l / 0.24));
-      const bar = (ax, ay, bx, by) => `<line class="lad-out" x1="${ax.toFixed(3)}" y1="${ay.toFixed(3)}" x2="${bx.toFixed(3)}" y2="${by.toFixed(3)}"/><line class="lad-in" x1="${ax.toFixed(3)}" y1="${ay.toFixed(3)}" x2="${bx.toFixed(3)}" y2="${by.toFixed(3)}"/>`;
-      let rungs = "";
-      for (let i = 1; i < steps; i++) {
-        const k = i / steps, x = x0 + (x1 - x0) * k, y = y0 + (y1 - y0) * k;
-        rungs += bar(x - nx * w, y - ny * w, x + nx * w, y + ny * w);
-      }
-      ladders += `<g class="ladder">${rungs}${[-1, 1].map((sd) => bar(x0 + nx * w * sd, y0 + ny * w * sd, x1 + nx * w * sd, y1 + ny * w * sd)).join("")}</g>`;
-    } else {
-      const N = 48, waves = Math.max(1.2, len * 0.9), spine = [];
-      for (let i = 0; i <= N; i++) {
-        const k = i / N, o = 0.22 * Math.sin(Math.PI * Math.min(1, k * 1.15)) * Math.sin(k * waves * 2 * Math.PI);
-        spine.push({ x: from.x + dx * k + nx * o, y: from.y + dy * k + ny * o });
-      }
-      const left = [], right = [];
-      spine.forEach((p, i) => {
-        const q = spine[Math.min(N, i + 1)], o = spine[Math.max(0, i - 1)], tx = q.x - o.x, ty = q.y - o.y, tl = Math.hypot(tx, ty) || 1, half = 0.095 * (1 - i / N) + 6e-3;
-        left.push(`${(p.x - ty / tl * half).toFixed(3)} ${(p.y + tx / tl * half).toFixed(3)}`);
-        right.unshift(`${(p.x + ty / tl * half).toFixed(3)} ${(p.y - tx / tl * half).toFixed(3)}`);
-      });
-      const hx = spine[0].x, hy = spine[0].y, fx = spine[0].x - spine[2].x, fy = spine[0].y - spine[2].y, fl = Math.hypot(fx, fy) || 1, ang = Math.atan2(fy, fx) * 180 / Math.PI;
-      snakes += `<g class="snake"><polygon class="sn-body" points="${left.concat(right).join(" ")}"/><polyline class="sn-back" points="${spine.slice(2, N - 4).map((p) => `${p.x.toFixed(3)} ${p.y.toFixed(3)}`).join(" ")}"/><path class="sn-tongue" d="M${(hx + fx / fl * 0.14).toFixed(3)} ${(hy + fy / fl * 0.14).toFixed(3)} l${(fx / fl * 0.1).toFixed(3)} ${(fy / fl * 0.1).toFixed(3)} m0 0 l${(fx / fl * 0.04 - fy / fl * 0.03).toFixed(3)} ${(fy / fl * 0.04 + fx / fl * 0.03).toFixed(3)} m${(-fx / fl * 0.04 + fy / fl * 0.03).toFixed(3)} ${(-fy / fl * 0.04 - fx / fl * 0.03).toFixed(3)} l${(fx / fl * 0.04 + fy / fl * 0.03).toFixed(3)} ${(fy / fl * 0.04 - fx / fl * 0.03).toFixed(3)}"/><ellipse class="sn-head" cx="${hx.toFixed(3)}" cy="${hy.toFixed(3)}" rx=".15" ry=".11" transform="rotate(${ang.toFixed(1)} ${hx.toFixed(3)} ${hy.toFixed(3)})"/><circle class="sn-eye" cx="${(hx + fx / fl * 0.05 - fy / fl * 0.055).toFixed(3)}" cy="${(hy + fy / fl * 0.05 + fx / fl * 0.055).toFixed(3)}" r=".022"/><circle class="sn-eye" cx="${(hx + fx / fl * 0.05 + fy / fl * 0.055).toFixed(3)}" cy="${(hy + fy / fl * 0.05 - fx / fl * 0.055).toFixed(3)}" r=".022"/></g>`;
-    }
-  }
-  return `<svg class="board-art board-art-ladders" viewBox="0 0 ${cols} ${rows}" preserveAspectRatio="none" aria-hidden="true">${snakes}${ladders}</svg>`;
-}
-var CHART_SHAPES = ["circle", "triangle", "square"];
-var chartShape = (n) => CHART_SHAPES[n % CHART_SHAPES.length];
-var chartInstruction = (n, prompt) => `In ${chartShape(n)} ${n + 1}, write ${prompt.replace(/^\s*(write\s+)?/i, "").replace(/[.]\s*$/, "")}.`;
-function chartSpots(count) {
-  return Array.from({ length: count }, (_, n) => {
-    const t = -Math.PI / 2 + n / count * Math.PI * 2;
-    return { x: 500 + Math.cos(t) * 360, y: 320 + Math.sin(t) * 230, shape: chartShape(n) };
-  });
-}
-function chartBurst(points = 11) {
-  const out = [];
-  for (let i = 0; i < points * 2; i++) {
-    const t = -Math.PI / 2 + i / (points * 2) * Math.PI * 2, r = i % 2 ? 78 : 118;
-    out.push(`${(500 + Math.cos(t) * r * 1.25).toFixed(1)},${(320 + Math.sin(t) * r).toFixed(1)}`);
-  }
-  return `M${out.join("L")}Z`;
+  if (boardStyleOf(style) !== "ladders") return "";
+  const { cols, rows } = laddersLayout(count), W = 178 / cols, H = W, u = (1.9 + 0.117 * H) * Math.min(1, W / 33);
+  return `<svg class="board-art board-art-ladders" viewBox="0 0 178 ${(rows * H).toFixed(2)}" aria-hidden="true">${laddersArt(count, W, H, u)}</svg>`;
 }
 function ringSector(index, count) {
   const a = -Math.PI / 2 + index / count * Math.PI * 2, b = a + Math.PI * 2 / count;
@@ -3015,7 +3053,10 @@ function configForLearner(c, s, learnerId) {
   if (c.kind === "strips" && s.phase !== "revealed") out.items = s.order.map((id) => out.items.find((item) => item.id === id)).filter(Boolean);
   pairConfigForLearner(c, s, learnerId, out);
   if (s.phase === "revealed") return out;
-  if (c.kind === "cue") out.items = out.items.filter((i) => s.assignments[learnerId]?.includes(i.id));
+  if (c.kind === "cue") {
+    if (c.items.length === 1) out.settings = { ...out.settings, sameCard: true };
+    out.items = out.items.filter((i) => c.items.length === 1 || s.assignments[learnerId]?.includes(i.id));
+  }
   if (c.kind === "taboo") out.items = currentPerson(s)?.id === learnerId ? out.items.slice(s.cardIndex, s.cardIndex + 1) : [];
   if (c.kind === "spot") {
     const version = Number(s.assignments[learnerId]?.[0]);
@@ -3147,7 +3188,6 @@ export {
   BOARD_RULE,
   BOARD_SQUARES,
   BOARD_W,
-  CHART_SHAPES,
   COMMUNICATIVE_KINDS,
   DOMINO_PLAYS,
   FREE_BOARDS,
@@ -3181,10 +3221,6 @@ export {
   boardSquares,
   boardStyleOf,
   calAttrs,
-  chartBurst,
-  chartInstruction,
-  chartShape,
-  chartSpots,
   checkDominoes,
   configForLearner,
   configFromNode,

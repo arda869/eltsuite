@@ -7,7 +7,6 @@ import { ActionsPanel, placeActionsMenu, type ActionTile } from '../ai/ActionsPa
 import { useAiPilot } from '../ai/pilot';
 import { TaskRenderer } from '../components/TaskRenderer';
 import type { AnswerKey } from '../lib/questions';
-import { dockOpen } from '../components/ChatDock';
 import { Select } from '../components/Select';
 import { AssistWindow, creditNote } from '../components/Window';
 import '../ai/review-windows.css';
@@ -101,7 +100,6 @@ export function FileLessonAi({ fileId, selectedTaskId, beforeOpen, onApplied, on
   const tiles: ActionTile[] = [
           ...(Object.keys(labels) as Mode[]).map(key => ({ id: key, icon: tileIcons[key], name: labels[key], what: tileWhat[key], disabled: !enabled || busy || key !== 'next' && !selectedTaskId, why: !enabled ? 'AI needs to be switched on for your account.' : busy ? 'Wait for the draft you started to finish.' : key !== 'next' && !selectedTaskId ? 'Select a task first.' : undefined, onClick: () => open(key) })),
           ...(mode && requestId && !dialogOpen ? [{ id: 'resume', icon: 'history', name: 'Resume AI draft', what: 'Go back to the draft you started.', onClick: () => setDialogOpen(true) }] : []),
-          { id: 'companion', icon: 'discuss', name: 'Discuss with Teacher’s Companion', what: 'Talk this lesson through in a small chat window.', onClick: () => dockOpen('teaching-coach') },
           ...(onOwnAi ? [{ id: 'own-ai', icon: 'copyall', name: 'Use your own AI…', what: 'Copy this task for the AI chat you use, then bring its answer back.', onClick: onOwnAi }] : []),
         ];
   const report = useRef(onTiles); report.current = onTiles;

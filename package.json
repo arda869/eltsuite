@@ -62,6 +62,7 @@
     "yjs": "^13.6.33"
   },
   "devDependencies": {
+    "@embedpdf/pdfium": "2.15.1",
     "@firebase/rules-unit-testing": "^4.0.1",
     "@types/qrcode": "^1.5.6",
     "@types/react": "^18.3.12",

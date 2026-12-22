@@ -1,6 +1,6 @@
 import {trackedFetch} from '../costs/fetch.js';
 import {routedImageResponse} from '../ai/image-provider.js';
-import {styleDirection} from '../designer/styles.js';
+import {styleDirection} from '../ai/picture-styles.js';
 import {chargeFeature} from '../ai/feature-usage.js';
 
 export const definitionStyle=(profile={},kind='')=>kind!=='training'&&profile.ageGroup==='Young learners'?'bright':'editorial';
@@ -25,6 +25,7 @@ export async function prepareDefinitionPicture({db,job,policy,apiKey,result,gene
    const old=(await tx.get(job)).get('result');
    if(old.picture?.status==='ready')return {saved:old};
    if(old.picture?.status==='running')return {saved:old};
+   // This allowance keeps its old name, so limits already saved still apply.
    await chargeFeature(tx,db,policy,'designerImage');
    tx.update(job,{'result.picture':{...old.picture,status:'running'}});return {};
   });

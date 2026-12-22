@@ -7,9 +7,8 @@ mkdirSync('outputs/communicative', {recursive: true});
 try {
   const source = await browser.newPage();
   await source.goto(base + '/dev.html?seed&as=teacher');
-  await source.waitForFunction(async () => {
-    if (!window.__mockReady) return false;
-    await window.__mockReady;
+  await source.waitForFunction(() => {
+    if (!window.__mockDone) return false;
     return !!localStorage.getItem('mockdemo');
   }, null, {timeout: 180000});
   for (const style of ['snake', 'ring', 'ladders']) {

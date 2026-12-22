@@ -32,7 +32,7 @@ export const CITE_STYLES: { k: CiteStyle; label: string; about: string; group: s
   { k: 'apa6', label: 'APA 6', about: 'The older edition, still asked for on some courses', group: 'Author and date' },
   { k: 'harvard', label: 'Harvard', about: 'Cite Them Right, used by many UK universities', group: 'Author and date' },
   { k: 'chicago', label: 'Chicago author-date', about: 'Chicago Manual of Style, 17th edition', group: 'Author and date' },
-  { k: 'turabian', label: 'Turabian author-date', about: 'The student version of Chicago', group: 'Author and date' },
+  { k: 'turabian', label: 'Turabian author-date', about: 'Chicago, in a shorter form for essays and theses', group: 'Author and date' },
   { k: 'unified', label: 'Linguistics (Unified Style Sheet)', about: 'Used by most linguistics journals', group: 'Author and date' },
   { k: 'asa', label: 'ASA', about: 'American Sociological Association', group: 'Author and date' },
   { k: 'cse', label: 'CSE name-year', about: 'Council of Science Editors', group: 'Author and date' },

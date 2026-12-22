@@ -37,13 +37,14 @@
 .hq-nav-h { padding: 16px 8px 4px; font: 700 11.5px var(--sans); letter-spacing: .04em; color: var(--muted); }
 .hq-nav-i { gap: 12px; min-height: 36px; padding: 4px 8px 4px 4px; border-radius: 12px; font-size: 14px;  }
 .hq-nav-i:hover { background: var(--surface); }
-.hq-nav-i.on { background: color-mix(in srgb, var(--accent) 12%, var(--paper)); box-shadow: none; color: var(--ink); }
+/* The open item, as on every start page: the app's deeper shade, or an organisation's colour (AdminPage). */
+.hq-nav-i.on, .hq-nav-i.on:hover { background: var(--hq-deep, var(--app-deep)); box-shadow: none; color: #fff; }
 .hq-nav-ic { flex: none; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 8px; background: var(--surface); color: var(--muted);  }
 .hq-nav-i:hover .hq-nav-ic { background: var(--cc-tile); color: var(--accent-text); }
-.hq-nav-i.on .hq-nav-ic { background: var(--accent); color: var(--hq-on-accent, #fff); box-shadow: 0 4px 10px -4px color-mix(in srgb, var(--accent) 70%, transparent); }
+.hq-nav-i.on .hq-nav-ic, .hq-nav-i.on:hover .hq-nav-ic { background: rgba(255, 255, 255, .22); color: #fff; }
 .hq-nav-i .hq-nav-ic .ui-icon { color: inherit; }
 .hq-nav-n { padding: 0 8px; min-width: 24px; height: 20px; display: grid; place-items: center; border-radius: 10px; background: var(--surface); font-size: 12px; }
-.hq-nav-i.on .hq-nav-n { background: var(--paper); }
+.hq-nav-i.on .hq-nav-n { background: rgba(255, 255, 255, .22); color: #fff; }
 .hq-nav-b { background: var(--hq-chip, var(--accent-text)); color: var(--hq-chip-ink, #fff); }
 
 /* ------------------------------------------------------------------ the top of every page: a calm hero */
@@ -64,12 +65,12 @@
 .hq-table th { background: color-mix(in srgb, var(--accent) 4%, var(--paper)); }
 .hq-table th:first-child { border-top-left-radius: 19px; }
 .hq-table th:last-child { border-top-right-radius: 19px; }
-/* Text on a chosen pill or a count: on the darker app accent, or on an organisation's colour with the text
-   colour that reads on it (AdminPage sets --hq-chip and --hq-chip-ink). */
-.hq-pill.on { background: var(--hq-chip, var(--accent-text)); border-color: var(--hq-chip, var(--accent-text)); color: var(--hq-chip-ink, #fff); }
-.hq-pill.on .hq-pill-n { color: color-mix(in srgb, var(--hq-chip-ink, #fff) 82%, transparent); }
+/* The chosen filter, as in My Files: outlined in the app's deeper shade, or an organisation's colour (AdminPage). */
+.hq-pill.on { background: color-mix(in srgb, var(--hq-deep, var(--app-c)) 8%, var(--paper)); border-color: var(--hq-deep, var(--app-deep)); color: var(--hq-deep, var(--app-deep)); }
+:root[data-theme='dark'] .hq-pill.on { border-color: var(--ink); color: var(--ink); }
 .hq-search { height: 36px; border-radius: 12px; }
-.hq-empty { border-radius: var(--cc-radius); background: color-mix(in srgb, var(--accent) 3%, var(--paper)); }
+.hq-empty { background: var(--paper); box-shadow: 0 0 0 1px var(--hair); }
+:is(.hq-panel, .hq-card, .hq-table-wrap, .dialog) .hq-empty { background: none; box-shadow: none; }
 
 /* ------------------------------------------------------------------ overview: figures as tiles */
 .hq-figs { gap: 12px; border: 0; background: none; overflow: visible; grid-template-columns: repeat(auto-fit, minmax(168px, 1fr)); }
@@ -138,13 +139,18 @@
 .set-rail .set-nav { position: static; margin: 0; gap: 4px; }
 .set-rail .set-nav a.set-group-h { height: auto; min-height: 36px; gap: 12px; padding: 8px; border-radius: 14px; align-items: center; color: var(--ink);  }
 .set-rail .set-nav a.set-group-h:hover { background: var(--surface); }
-.set-rail .set-nav a.set-group-h.on { background: color-mix(in srgb, var(--accent) 10%, var(--paper)); box-shadow: none; color: var(--ink); }
+.set-rail .set-nav a.set-group-h.on, .set-rail .set-nav a.set-group-h.on:hover { background: var(--app-deep); box-shadow: none; color: #fff; }
 .set-group-ic { flex: none; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 12px; background: var(--surface); color: var(--muted);  }
 .set-group-h:hover .set-group-ic { background: var(--cc-tile); color: var(--accent-text); }
-.set-group-h.on .set-group-ic { background: var(--accent); color: var(--hq-on-accent, #fff); box-shadow: 0 6px 14px -6px color-mix(in srgb, var(--accent) 80%, transparent); }
+.set-group-h.on .set-group-ic, .set-group-h.on:hover .set-group-ic { background: rgba(255, 255, 255, .22); color: #fff; }
 .set-group-t { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .set-group-t b { font: 600 14.5px var(--sans); }
 .set-group-t span { color: var(--muted); font: 12.5px/1.35 var(--sans); }
+.set-group-h.on .set-group-t span { color: rgba(255, 255, 255, .85); }
+:root[data-theme='dark'] :is(.hq-nav-i.on, .set-rail .set-nav a.set-group-h.on) { box-shadow: inset 0 0 0 1px var(--hair-strong); }
+/* Main buttons in both admin apps and Settings: the same shade. */
+:root:not([data-theme='dark']) :is(.hq, .set-layout) .btn.primary:not(:disabled) { background: var(--hq-deep, var(--app-deep)); border-color: var(--hq-deep, var(--app-deep)); }
+:root:not([data-theme='dark']) :is(.hq, .set-layout) .btn.primary:not(:disabled):hover { filter: brightness(.94); }
 .set-rail .set-group-parts { margin: 4px 0 8px 26px; padding-left: 16px; }
 .set-rail .set-nav .set-group-parts a { padding: 6px 8px; border-radius: 8px; }
 .set-rail .set-nav .set-group-parts a:hover { color: var(--ink); }

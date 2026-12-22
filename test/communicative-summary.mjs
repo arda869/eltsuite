@@ -54,7 +54,7 @@ try {
   const t = await context.newPage();
   for (const page of [t]) page.on('pageerror', error => errors.push(error.message));
   await t.goto(`${base}/dev.html?seed&as=teacher`);
-  await t.waitForFunction(async () => { if (!window.__mockReady) return false; await window.__mockReady; return !!localStorage.mockdemo; }, null, { timeout: 180000 });
+  await t.waitForFunction(() => { if (!window.__mockDone) return false; return !!localStorage.mockdemo; }, null, { timeout: 180000 });
   await t.waitForLoadState('networkidle');
   await t.waitForFunction(() => !!localStorage.mockdemo);
   const demo = await t.evaluate(async () => {

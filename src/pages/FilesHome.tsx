@@ -114,7 +114,7 @@ export function ago(t: number, now = Date.now()) {
   if (t >= startOf(now)) return `${Math.round(d / 36e5)} ${Math.round(d / 36e5) === 1 ? 'hour' : 'hours'} ago`;
   if (t >= startOf(now) - DAY) return 'Yesterday';
   if (t >= startOf(now) - 6 * DAY) return new Date(t).toLocaleDateString('en-GB', { weekday: 'long' });
-  return new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+  return new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', ...(new Date(t).getFullYear() === new Date(now).getFullYear() ? {} : { year: 'numeric' }) });
 }
 // Coming: today, tomorrow, on Thursday, on 12 Dec.
 export function ahead(t: number, now = Date.now()) {
@@ -134,7 +134,7 @@ export type HomeFile = {
   onOpen: (e: Click) => void; onMenu: (el: HTMLElement) => void; onContext: (e: React.MouseEvent) => void;
 };
 
-export function HomeView({ head, tools, folders, files, view, ready, empty }: { head: ReactNode; tools: ReactNode; folders: HomeFolder[]; files: HomeFile[]; view: 'grid' | 'list'; ready: boolean; empty: ReactNode }) {
+export function HomeView({ head, make, tools, folders, files, view, ready, empty }: { head: ReactNode; make?: ReactNode; tools: ReactNode; folders: HomeFolder[]; files: HomeFile[]; view: 'grid' | 'list'; ready: boolean; empty: ReactNode }) {
   // A click anywhere on a file but its ⋮ opens it; a double click (a habit from folders) still opens it once.
   const last = useRef({ key: '', at: 0 });
   const open = (f: HomeFile, e: React.MouseEvent) => {
@@ -148,6 +148,7 @@ export function HomeView({ head, tools, folders, files, view, ready, empty }: { 
   return (
     <>
       {head}
+      {make}
       {tools}
       {folders.length > 0 && (
         <section className="fh-sec" aria-labelledby="fh-folders">
@@ -261,7 +262,6 @@ export function FilePreview({ p }: { p: Preview }) {
           </span>
         </span>
       );
-    case 'design':
     case 'image':
     case 'storyboard':
       return (

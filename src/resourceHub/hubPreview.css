@@ -1,10 +1,7 @@
 /* The Resource Hub's Preview window (ResourceDetail): over the Hub, 48 px from the sides and 32 px from
    the top and bottom. Pages on the left on a warm grey desk, what to do with it on the right. */
-.hb-pv-dim { position:fixed; inset:0; z-index:60; background:rgba(38,36,32,.42); animation:hb-pv-dim .16s ease-out both; }
-.hb-pv { position:absolute; inset:32px 48px; display:flex; flex-direction:column; overflow:hidden; border-radius:16px; background:#fff; box-shadow:0 24px 64px rgba(38,36,32,.28); color:var(--hb-ink); animation:hb-pv-in .18s ease-out both; }
-@keyframes hb-pv-dim { from { opacity:0; } }
-@keyframes hb-pv-in { from { opacity:0; transform:translateY(8px) scale(.99); } }
-@media (prefers-reduced-motion:reduce) { .hb-pv-dim, .hb-pv { animation:none; } }
+.hb-pv-dim { position:fixed; inset:0; z-index:60; background:rgba(38,36,32,.42); }
+.hb-pv { position:absolute; inset:32px 48px; display:flex; flex-direction:column; overflow:hidden; border-radius:16px; background:#fff; box-shadow:0 24px 64px rgba(38,36,32,.28); color:var(--hb-ink); }
 
 .hb-pv-head { flex:none; display:flex; align-items:center; gap:12px; height:72px; padding:0 16px 0 24px; border-bottom:1px solid rgba(51,48,44,.1); }
 .hb-pv-title { flex:1; min-width:0; }

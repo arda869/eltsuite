@@ -29,7 +29,7 @@ const fits = (dialog) => dialog.evaluate((el) => { const r = el.getBoundingClien
 // Signed in as the simulated teacher, with colleagues and a shared document (test/mock).
 const signIn = async (page) => {
   await page.goto(base + '/dev.html?seed&as=teacher', { timeout: 180000 });
-  await page.waitForFunction(async () => { if (!window.__mockReady) return false; await window.__mockReady; return true; }, null, { timeout: 180000 });
+  await page.waitForFunction(() => { if (!window.__mockDone) return false; return true; }, null, { timeout: 180000 });
   await page.waitForFunction(() => !!localStorage.getItem('mockdemo'), null, { timeout: 30000 });
   await page.goto(base + '/dev.html?colleagues&as=teacher');
   await page.waitForFunction(() => localStorage.getItem('mockcolleagues') === '1', null, { timeout: 180000 });
@@ -195,10 +195,11 @@ try {
   await person.waitFor({ state: 'detached' });
   pass('Add a person: search, Escape twice');
 
-  // 5. New message and New group in Messages: the shared people picker, grouped by class.
+  // 5. New message and New group in People: the shared people picker, grouped by class.
   await p.goto(base + '/messages');
-  const newButton = p.getByRole('button', { name: '+ New', exact: true });
-  await newButton.click();
+  const newButton = p.getByRole('button', { name: 'New', exact: true });
+  const newChat = async () => { await newButton.click(); await p.getByRole('menuitem', { name: 'New chat', exact: true }).click(); };
+  await newChat();
   const chat = p.getByRole('dialog', { name: 'New message' });
   await chat.getByRole('combobox', { name: 'Search names' }).waitFor();
   await chat.getByRole('button', { name: /Notes to self/ }).waitFor();
@@ -209,7 +210,7 @@ try {
   await tabStaysInside(p, 10);
   await p.keyboard.press('Escape');
   await chat.waitFor({ state: 'detached' });
-  assert.equal(await newButton.evaluate((el) => el === document.activeElement), true, 'Focus goes back to + New');
+  assert.equal(await newButton.evaluate((el) => el === document.activeElement), true, 'Focus goes back to New');
   pass('New message: people grouped by class, chosen count, Escape, focus back');
 
   // 6. Move files: the files moving as chips under the title, the folders, the place at the foot.
@@ -236,7 +237,7 @@ try {
 
   // 7. Forward in Messages: the shared people picker for chats, a note, and how it will look.
   await p.goto(base + '/messages');
-  await newButton.click();
+  await newChat();
   await p.getByRole('dialog', { name: 'New message' }).getByRole('button', { name: /Notes to self/ }).click();
   await p.locator('[contenteditable="true"], textarea').last().click();
   await p.keyboard.type('Room 4 is free on Thursday at 10.');
@@ -261,7 +262,7 @@ try {
   await p.goto(base + '/classes');
   const classButton = p.getByRole('button', { name: /New class|Make a class/ }).first();
   await classButton.click();
-  const newClass = p.getByRole('dialog', { name: 'New class', exact: true });
+  const newClass = p.getByRole('dialog', { name: 'Make a class', exact: true });
   await newClass.getByRole('heading', { name: 'Make a class' }).waitFor();
   const steps = newClass.getByRole('tab');
   assert.equal(await steps.count(), 3);
@@ -476,7 +477,7 @@ try {
   await phoneShare.waitFor({ state: 'detached' });
   await q.goto(base + '/classes');
   await q.getByRole('button', { name: /New class|Make a class/ }).first().click();
-  const phoneClass = q.getByRole('dialog', { name: 'New class', exact: true });
+  const phoneClass = q.getByRole('dialog', { name: 'Make a class', exact: true });
   await phoneClass.getByLabel('Class name', { exact: true }).fill('B1 Evening');
   assert.equal(await fits(phoneClass), true, 'New class fits a phone');
   await shot(q, '5.03-new-class-phone');

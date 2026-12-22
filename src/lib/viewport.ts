@@ -29,7 +29,7 @@ export function startViewport() {
 }
 
 // Browser zoom works everywhere (pinch, Ctrl/Cmd and the wheel, Ctrl/Cmd and + or −): people with low
-// vision rely on it. The exception is a surface that zooms itself (Collab's pages, Design, the
+// vision rely on it. The exception is a surface that zooms itself (Collab's pages, the
 // whiteboard, anything with touch-action: none): there a pinch or Ctrl+wheel zooms that surface, not
 // the whole page. Double-tap zoom is off through touch-action in cohesion.css, so fast taps still work.
 const zoomsItself = (t: EventTarget | null) => {
@@ -46,4 +46,14 @@ export function stopPinchZoom() {
   document.addEventListener('touchmove', (e) => { if (e.touches.length > 1) stop(e); }, { passive: false });
   // A trackpad pinch on a computer arrives as a wheel event with Ctrl held.
   window.addEventListener('wheel', (e) => { if (e.ctrlKey) stop(e); }, { passive: false });
+}
+
+// How much room this browser keeps for a scroll bar with our styles (none on a phone), so a page that scrolls keeps the
+// same space at both sides (components/page-frame.css). Called once the styles are in.
+export function measureScrollBar() {
+  const probe = document.createElement('div');
+  probe.style.cssText = 'position:absolute;visibility:hidden;width:60px;height:60px;overflow-y:auto;scrollbar-gutter:stable';
+  document.body.append(probe);
+  document.documentElement.style.setProperty('--scroll-bar', `${probe.offsetWidth - probe.clientWidth}px`);
+  probe.remove();
 }

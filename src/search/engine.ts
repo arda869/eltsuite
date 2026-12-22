@@ -1,9 +1,10 @@
+import type { PictureFile } from '../lib/pictures';
 // Finding things: every word typed must be found (at the start of a word, or anywhere in a longer
 // word), in the name first. Names count more than text, whole names more than parts, and newer
 // things a little more. Accents and case do not matter.
 
-export type Group = 'Apps' | 'Files' | 'Messages' | 'Chats' | 'Classes' | 'Lessons' | 'Learners' | 'Colleagues' | 'Resource Hub' | 'Settings' | 'Admin' | 'Help';
-export type Entry = { key: string; group: Group; title: string; sub?: string; text?: string; to: string; at?: number; icon: string; external?: boolean; keys?: string }; // keys: words that find it but aren’t shown
+export type Group = 'Apps' | 'Files' | 'Messages' | 'Chats' | 'Classes' | 'Lessons' | 'Learners' | 'Colleagues' | 'Resource Hub' | 'Settings' | 'Admin';
+export type Entry = { key: string; group: Group; title: string; sub?: string; text?: string; to: string; at?: number; icon: string; external?: boolean; keys?: string; picture?: PictureFile }; // keys: words that find it but aren’t shown; picture: opens over the page
 export type Indexed = Entry & { nt: string; nx: string };
 export type Hit = { e: Indexed; score: number; snippet?: { before: string; match: string; after: string } };
 

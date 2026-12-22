@@ -6,13 +6,13 @@ import { readFileSync, readdirSync } from 'node:fs';
 const files = readdirSync('src', { recursive: true }).filter((f) => /\.(tsx?|html)$/.test(f)).map((f) => 'src/' + f);
 
 test('nothing in src builds an old Recordings, Video editor or Record together address', () => {
-  const allowed = new Set(['src/main.tsx']);
+  const allowed = new Set(['src/main.tsx', 'src/components/routeApp.tsx']);
   const bad = files.filter((f) => !allowed.has(f)).flatMap((f) => readFileSync(f, 'utf8').split('\n').flatMap((l, i) => (/["'`(}]\/(recordings|studio\/(sound|video|session))\b/.test(l) ? [`${f}:${i + 1}`] : [])));
   assert.deepEqual(bad, []);
 });
 
 test('no screen calls the app Recordings or Video editor any more', () => {
-  const bad = files.filter((f) => !/GuidePage|sources\.ts|catalog/.test(f)).flatMap((f) => readFileSync(f, 'utf8').split('\n').flatMap((l, i) => (/>\s*Video editor\s*<|['"`]Video editor['"`]|Open Recordings|in Recordings\b|iconKey="recordings"|app="Recordings"|reuse characters/i.test(l) && !/^\s*(\/\/|\*|\/\*)/.test(l) ? [`${f}:${i + 1}`] : [])));
+  const bad = files.filter((f) => !/sources\.ts|catalog/.test(f)).flatMap((f) => readFileSync(f, 'utf8').split('\n').flatMap((l, i) => (/>\s*Video editor\s*<|['"`]Video editor['"`]|Open Recordings|in Recordings\b|iconKey="recordings"|app="Recordings"|reuse characters/i.test(l) && !/^\s*(\/\/|\*|\/\*)/.test(l) ? [`${f}:${i + 1}`] : [])));
   assert.deepEqual(bad, []);
 });
 

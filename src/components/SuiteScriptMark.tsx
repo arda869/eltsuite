@@ -1,7 +1,7 @@
 import { useId } from 'react';
 
 // The SuiteScript mark: a glowing S between code brackets, on a deep ink tile. One drawing, used
-// wherever SuiteScript appears (the code editor, the whole-task editor, menus and the guide), so it
+// wherever SuiteScript appears (the code editor, the whole-task editor, and menus), so it
 // always looks the same.
 export function SuiteScriptMark({ size = 28, name = false, label }: { size?: number; name?: boolean; label?: string }) {
   const id = useId().replace(/:/g, '');

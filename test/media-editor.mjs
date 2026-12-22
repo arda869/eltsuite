@@ -81,7 +81,7 @@ export async function oneList(s, base, axe, out) {
   await p.getByRole('button', { name: 'Remove the star from School trip' }).waitFor();
   await p.reload(); await p.getByRole('tab', { name: /^Starred/ }).click(); await row(p, 'School trip').waitFor();
   await p.getByRole('tab', { name: /^Shared with me/ }).click(); await row(p, 'Noor’s interview').waitFor();
-  assert.match(await row(p, 'Noor’s interview').innerText(), /From Noor/);
+  assert.match(await row(p, 'Noor’s interview').innerText(), /Noor\nJust now|Noor\n/);
   assert.equal(await row(p, 'Noor’s photo').count(), 0, 'a shared picture isn’t a recording or a video');
   await p.getByRole('radio', { name: /^Videos/ }).click(); await p.getByText('No videos shared with you yet').waitFor(); await p.getByRole('link', { name: 'Open My Files' }).waitFor();
   await p.getByRole('radio', { name: /^All/ }).click();
@@ -90,7 +90,7 @@ export async function oneList(s, base, axe, out) {
   await p.getByRole('tab', { name: /^My Files/ }).click();
   const menu = (name) => p.getByRole('button', { name: `More for ${name}`, exact: true }).click();
   for (const [was, now] of [['School trip', 'Museum trip'], ['Weather report', 'Weather in May']]) {
-    await menu(was); await item(p, 'Rename').click();
+    await menu(was); await item(p, 'Rename…').click();
     const field = p.locator('.ask-scrim input, .ask input').first(); await field.fill(now); await field.press('Enter');
     await row(p, now).waitFor();
   }
@@ -135,6 +135,13 @@ export async function waysIn(s, base, axe, out) {
   const blankRecording = async (what) => { await p.locator('.sx .sx-main').waitFor({ timeout: 30000 }); assert.equal(await p.getByLabel('Name', { exact: true }).inputValue(), 'Recording', what); assert.match(await p.locator('.ed-line').innerText(), /Recording · My Files\s*· Not saved yet/); };
   const blankVideo = async () => { await p.getByLabel('Video name').waitFor({ timeout: 30000 }); assert.match(await p.locator('.ed-line').innerText(), /Video · Being made\s*· Not saved yet/); };
 
+  // The same start page as Lessons, Collab and PDF: a row of ways to start, that folds away.
+  await p.goto(`${base}/media`); const starts = p.locator('.mk-cards .mk-card'); await starts.first().waitFor();
+  assert.deepEqual(await starts.locator('b').allInnerTexts(), ['Blank recording', 'Blank video', 'Speech from a script', 'Song', 'Record together']);
+  await p.getByRole('button', { name: 'Hide ways to start' }).click(); await starts.first().waitFor({ state: 'detached' });
+  await p.getByRole('button', { name: 'Show ways to start' }).click(); await starts.first().waitFor();
+  await p.getByRole('button', { name: /^Speech from a script/ }).click(); await p.getByRole('dialog', { name: /spoken dialogue/i }).waitFor({ timeout: 30000 });
+  await p.goto(`${base}/media`); await p.getByRole('button', { name: /^Song/ }).click(); await p.getByRole('dialog', { name: /song/i }).waitFor({ timeout: 30000 });
   // New asks one thing, by keyboard alone.
   await p.goto(`${base}/media`); await p.getByRole('button', { name: '+ New', exact: true }).click();
   const win = p.getByRole('dialog', { name: 'A recording or a video?' }); await win.waitFor();
@@ -155,11 +162,12 @@ export async function waysIn(s, base, axe, out) {
 
   // Home: whole rows, and Recording and Video each open a new one.
   await p.goto(base + '/'); const make = p.locator('.hm-make'); await make.waitFor();
-  assert.deepEqual(await make.locator('b').allInnerTexts(), ['Lesson', 'Collab document', 'Flashcards', 'Reading Journal', 'Recording', 'Video', 'Design', 'PDF']);
+  assert.deepEqual(await make.locator('b').allInnerTexts(), ['Lesson', 'Collab document', 'Flashcards', 'Reading Journal', 'Recording', 'Video', 'PDF']);
   for (const width of [390, 1024, 1440]) {
     await p.setViewportSize({ width, height: 900 }); await p.waitForTimeout(200);
-    const rows = await make.locator('.hm-make-it').evaluateAll((l) => Object.values(l.reduce((o, e) => { const y = Math.round(e.getBoundingClientRect().top); o[y] = (o[y] ?? 0) + 1; return o; }, {})));
-    assert.equal(new Set(rows).size, 1, `Make something leaves a gap at ${width} px: ${rows}`);
+    // Every row ends where the card does: seven things in one row, or four and three.
+    const ends = await make.evaluate((m) => { const by = {}; for (const e of m.querySelectorAll('.hm-make-it')) { const r = e.getBoundingClientRect(); by[Math.round(r.top)] = Math.round(r.right); } return Object.values(by).map((x) => Math.round(m.getBoundingClientRect().right) - x); });
+    assert.ok(ends.every((x) => Math.abs(x) <= 1), `Make something leaves a gap at ${width} px: ${ends}`);
   }
   await make.getByRole('link', { name: 'Recording' }).click(); await blankRecording('Home');
   await p.goto(base + '/'); await make.getByRole('link', { name: 'Video' }).click(); await blankVideo();

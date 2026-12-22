@@ -1,4 +1,5 @@
 import { UiIcon } from './UiIcon';
+import { Chevron } from './Chevron';
 import React, { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 
@@ -124,9 +125,7 @@ export function Select<T extends string>({ value, options: all, onChange, label,
     <>
       <button {...triggerProps} ref={btn} id={id} type="button" className={'sel ' + className + (open ? ' open' : '')} aria-haspopup="listbox" aria-expanded={open} aria-controls={open ? uid + '-list' : undefined} aria-label={label} disabled={disabled} onClick={() => setOpen((o) => !o)} onKeyDown={key}>
         {cur?.icon && <UiIcon name={cur.icon} size={16} />}<span className={'sel-v' + (cur ? '' : ' empty')}>{cur?.label ?? placeholder}</span>
-        <svg className="sel-chev" width="10" height="6" viewBox="0 0 10 6" aria-hidden="true">
-          <path d="M1 1l4 4 4-4" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-        </svg>
+        <Chevron open={open} className="sel-chev" />
       </button>
       {open &&
         createPortal(
@@ -251,9 +250,7 @@ export function MultiSelect<T extends string>({ value, options, onChange, label,
     <>
       <button ref={btn} type="button" className={'sel ' + className + (open ? ' open' : '')} aria-haspopup="listbox" aria-expanded={open} aria-controls={open ? uid + '-list' : undefined} aria-label={label} onClick={(e) => (open ? setOpen(false) : e.detail === 0 ? openWith(0) : setOpen(true))} onKeyDown={btnKey}>
         <span className="sel-v">{value.length && !(none === undefined && value.length === options.length) ? <span className="sel-multi-values">{options.filter(o=>value.includes(o.v)).slice(0,2).map(o=><span className="sel-token" key={o.v}>{o.label}</span>)}{value.length>2&&<span className="sel-token">+{value.length-2}</span>}</span> : shown}</span>
-        <svg className="sel-chev" width="10" height="6" viewBox="0 0 10 6" aria-hidden="true">
-          <path d="M1 1l4 4 4-4" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-        </svg>
+        <Chevron open={open} className="sel-chev" />
       </button>
       {open &&
         createPortal(

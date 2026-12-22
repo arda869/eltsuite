@@ -49,7 +49,7 @@ async function teacher(browser, viewport = { width: 1440, height: 900 }) {
   for (let i = 0; ; i++) {
     try {
       await p.goto(`${base}/dev.html?seed&as=teacher`);
-      await p.waitForFunction(async () => { if (!window.__mockReady) return false; await window.__mockReady; return true; }, null, { timeout: 180000 });
+      await p.waitForFunction(() => { if (!window.__mockDone) return false; return true; }, null, { timeout: 180000 });
       await p.waitForFunction(() => !!localStorage.getItem('mockdemo'), null, { timeout: 30000 });
       demo = await p.evaluate(() => JSON.parse(localStorage.getItem('mockdemo')));
       break;
@@ -65,7 +65,7 @@ async function teacher(browser, viewport = { width: 1440, height: 900 }) {
   for (let i = 0; ; i++) {
     try {
       await p.goto(`${base}/dev.html?as=teacher`);
-      await p.waitForFunction(async () => !!window.__mockReady && (await window.__mockReady, true));
+      await p.waitForFunction(() => !!window.__mockDone && true);
       demo = await p.evaluate(() => JSON.parse(localStorage.getItem('mockdemo')));
       await p.goto(`${base}/class/${demo.classId}`);
       await p.getByRole('button', { name: 'Add', exact: true }).waitFor({ timeout: 60000 });
@@ -189,7 +189,8 @@ const startRaceUi = async (s, who) => {
   const dlg = s.p.getByRole('dialog', { name: 'Flashcards race' });
   await dlg.waitFor();
   await dlg.getByRole('radio', { name: who, exact: true }).click();
-  await dlg.getByLabel('Teams').selectOption('2');
+  await dlg.getByRole('button', { name: 'Teams', exact: true }).click();
+  await s.p.getByRole('option', { name: '2', exact: true }).click();
   return dlg;
 };
 
@@ -213,7 +214,8 @@ const cases = {
     // A Test score: choosing it turns Test on, and the teacher sets the score.
     await done.getByRole('radio', { name: 'A Test score', exact: true }).click();
     assert.ok(await form.getByRole('checkbox', { name: /A short test/ }).isChecked(), 'choosing a Test score turns on the test');
-    await form.getByLabel('Score to reach').selectOption('80');
+    await form.getByRole('button', { name: 'Score to reach', exact: true }).click();
+  await s.p.getByRole('option', { name: '80%', exact: true }).click();
     await form.getByText('A learner is done when they get 80% or more').waitFor();
     // One sentence, and no more: the box stops at 140 characters.
     const goal = form.getByLabel(/^Goal for learners/);
@@ -579,7 +581,7 @@ const cases = {
     await s.p.locator('.frame-veil').waitFor({ state: 'hidden' }).catch(() => {});
     await editor.click();
     await editor.press(await s.p.evaluate(() => navigator.platform.startsWith('Mac') ? 'Meta+ArrowDown' : 'Control+End'));
-    await s.p.locator('.task-editor .tb-add').first().click();
+    await s.p.locator('.lesson-tools-row .tb-add').first().click();
     // The Add window (SOW-016): Flashcards is one card in Words and pronunciation. Its ways are
     // ways to start it (Start as in its bar), so only the race is a kind of its own.
     const add = s.p.getByRole('dialog', { name: 'Add to the task', exact: true });
@@ -597,7 +599,9 @@ const cases = {
     await node.click({ position: { x: 4, y: 4 } });
     await s.p.locator('.el-win .el-name', { hasText: 'Match the cards' }).waitFor();
     await node.locator('.deck-pick-b', { hasText: 'Inline words' }).click();
-    await node.locator('.deck-head', { hasText: '6 cards' }).waitFor();
+    // With a set, the element shows what learners get and its setup is in the edit window.
+    await s.p.locator('.el-win .deck-head', { hasText: '6 cards' }).waitFor();
+    assert.equal(await node.locator('.deck-setup').count(), 0, 'the element keeps its learner look while it is chosen');
     const attrs = await editor.evaluate((el) => el.editor.getJSON().content.filter((n) => n.type === 'flashDeck').pop()?.attrs);
     assert.deepEqual(attrs.use.ways, ['match'], 'the element starts with Match only');
     assert.equal(attrs.use.who, 'individual');

@@ -59,8 +59,12 @@ export const EDITOR_COMMANDS: Record<EditorCommandId, Def> = {
 export const commandKeyOf = (id: EditorCommandId) => { const k = EDITOR_COMMANDS[id].key; return typeof k === 'function' ? k() : k; };
 // The shortcut as people read it on this computer ("Ctrl+Shift+H", "⌘⇧H").
 export const commandHint = (id: EditorCommandId) => { const k = commandKeyOf(id); return k ? keyLabel(k) : undefined; };
+// Its plain name on a toolbar, without the “…” of a menu row.
+export const commandName = (id: EditorCommandId) => EDITOR_COMMANDS[id].label.replace(/…$/, '');
 // A toolbar tip: the name and, if it has one, the key ("Bold (Ctrl+B)").
-export const commandTip = (id: EditorCommandId, label = EDITOR_COMMANDS[id].label.replace(/…$/, '')) => { const h = commandHint(id); return h ? `${label} (${h})` : label; };
+export const commandTip = (id: EditorCommandId, label = commandName(id)) => { const h = commandHint(id); return h ? `${label} (${h})` : label; };
+// The tip of the + Add button, the same in every bar.
+export const ADD_TIP = 'Everything you can add (/). You can also type / in the text.';
 // A menu row for a shared command: its name, icon and shortcut, with what it does here.
 export function command(id: EditorCommandId, run: () => void, more: Partial<DocumentMenuCommand> = {}): DocumentMenuCommand {
   const d = EDITOR_COMMANDS[id];

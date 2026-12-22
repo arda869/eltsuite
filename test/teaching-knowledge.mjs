@@ -12,7 +12,7 @@ try {
  browser=await chromium.launch({executablePath:process.env.SMOKE_BROWSER_PATH||undefined});p=await browser.newPage({viewport:{width:1300,height:900}});
  p.setDefaultTimeout(60000);
  const crashes=[];p.on('pageerror',e=>{crashes.push(e.message);console.log('Page error:',e.message);});p.on('console',m=>{if(m.type()==='error')console.log('Browser error:',m.text().slice(0,1000));});
- await p.goto(base+'/dev.html?seed&as=teacher');await p.waitForFunction(()=>!!window.__mockReady);await p.waitForFunction(async()=>{if(!window.__mockReady)return false;await window.__mockReady;return true;},null,{timeout:180000});await p.waitForLoadState('networkidle');
+ await p.goto(base+'/dev.html?seed&as=teacher');await p.waitForFunction(()=>!!window.__mockReady);await p.waitForFunction(()=>{if (!window.__mockDone) return false;return true;},null,{timeout:180000});await p.waitForLoadState('networkidle');
  const demo=await p.evaluate(()=>JSON.parse(localStorage.getItem('mockdemo')));
  await p.evaluate(async({classId,itemId})=>{
   const {doc,setDoc}=await import('/test/mock/firestore.ts');
@@ -56,8 +56,8 @@ try {
  await p.waitForTimeout(1200);await p.reload();
  assert.equal((await p.locator('.def-word').first().textContent()).trim(),'bank');
  await p.getByRole('button',{name:'Help',exact:true}).click();await p.getByRole('menuitem',{name:/Ask ELT Suite/}).click();
- const help=p.getByRole('dialog',{name:'ELT Suite assistant',exact:true});await help.getByRole('button',{name:'How do I generate images?',exact:true}).click();await help.getByRole('heading',{name:'Generate an image with AI',exact:true}).waitFor();
- await help.getByRole('button',{name:'Browse topics',exact:true}).click();await chooseSelect(p, help.getByRole('button',{name:'Category',exact:true}), 'Images and Designer');await help.getByRole('searchbox').fill('magic eraser');await help.locator('summary').filter({hasText:'Remove an object from a picture'}).click();await help.getByRole('link',{name:'Open Designer',exact:true}).waitFor();
+ const help=p.getByRole('dialog',{name:'ELT Suite assistant',exact:true});await help.getByRole('button',{name:'How do I generate images?',exact:true}).click();await help.getByRole('heading',{name:'Make a picture with AI',exact:true}).waitFor();
+ await help.getByRole('button',{name:'Browse topics',exact:true}).click();await chooseSelect(p, help.getByRole('button',{name:'Category',exact:true}), 'Pictures');await help.getByRole('searchbox').fill('black and white');await help.locator('summary').filter({hasText:'Choose a look for pictures made with AI'}).click();await help.getByRole('link',{name:'Open Classes',exact:true}).waitFor();
  await p.addScriptTag({path:require.resolve('axe-core/axe.min.js')});
  const violations=await p.evaluate(async()=>{const r=await axe.run(document,{runOnly:['wcag2a','wcag2aa']});return r.violations.filter(v=>['serious','critical'].includes(v.impact)).map(v=>v.id);});assert.deepEqual(violations,[]);assert.deepEqual(crashes,[]);
  // Outside-course definitions must save pictures with the document, not the teacher's private media.

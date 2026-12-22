@@ -1,11 +1,10 @@
+import { PageFrame } from '../components/PageFrame';
 import { scrollPageTo } from '../lib/pageScroll';
 import { ShortcutSettings } from '../components/ShortcutSettings';
 import { setStartHidden, STEPS, useStart } from '../start/steps';
 import { TeacherPassword } from '../components/TeacherPassword';
 import { ChangeName } from '../components/ChangeName';
 import { SpellingSettings } from '../spelling/SpellingSettings';
-import { CoachPreferences } from '../coach/CoachPreferences';
-import { CoachProfileSettings } from '../coach/CoachProfileSettings';
 import { isLearnerEmail } from '../lib/learners';
 import { NSelect } from '../components/Select';
 import { answerOf, profileFieldsOf, saveProfileAnswer, useMyOrg, useTeacherProfile, type ProfileField } from '../lib/admin';
@@ -54,23 +53,21 @@ const GROUPS: { k: string; label: string; icon: string; about: string }[] = [
   { k: 'you', label: 'You', icon: 'person', about: 'Your picture, your profile and your account.' },
   { k: 'look', label: 'Look and feel', icon: 'design', about: 'How ELT Suite looks and works for you.' },
   { k: 'teaching', label: 'Teaching', icon: 'classes', about: 'Spelling, your calendar, pictures and sounds.' },
-  { k: 'messages', label: 'Messages and tips', icon: 'message', about: 'Messages, notifications and feature tips.' },
-  { k: 'coach', label: 'Teacher’s Companion', icon: 'discuss', about: 'What the Companion can read, and how it talks with you.' },
+  { k: 'messages', label: 'Notifications and tips', icon: 'message', about: 'Messages, notifications and feature tips.' },
 ];
 const groupOf = (title: string) =>
   /^(Profile|Your profile|Sign-in|Account)/.test(title) ? 'you'
   : /^(Appearance|Home|Text toolbar|Keyboard)/.test(title) ? 'look'
-  : /^(Messages|Feature tips)/.test(title) ? 'messages'
-  : /Companion/.test(title) ? 'coach'
+  : /^(People|Messages|Feature tips)/.test(title) ? 'messages'
   : 'teaching';
 const GroupCtx = createContext('');
-function Section({ icon, title, children }: { icon: string; title: string; children: ReactNode }) {
-  const [open0, setOpen] = useState(() => !narrow() || title === 'Profile' || window.location.hash === '#' + slug(title));
+function Section({ icon, title, id = slug(title), children }: { icon: string; title: string; id?: string; children: ReactNode }) {
+  const [open0, setOpen] = useState(() => !narrow() || title === 'Profile' || window.location.hash === '#' + id);
   const q = useContext(SearchCtx);
   const group = useContext(GroupCtx);
   const open = open0 || !!q;
   return (
-    <section className={'set-sec' + (open ? ' open' : '')} id={slug(title)} data-title={title} data-icon={icon} data-group={groupOf(title)} hidden={!q && !!group && groupOf(title) !== group}>
+    <section className={'set-sec' + (open ? ' open' : '')} id={id} data-title={title} data-icon={icon} data-group={groupOf(title)} hidden={!q && !!group && groupOf(title) !== group}>
       <h2 className="set-h">
         <button type="button" className="set-h-btn" onClick={() => narrow() && setOpen((o) => !o)} aria-expanded={open}>
           <span className="set-h-ic" aria-hidden="true"><UiIcon name={icon} size={16} /></span>
@@ -236,6 +233,7 @@ export function SettingsPage() {
   return (
     <div className="shell">
       <TopBar>{teacher ? <MainNav on="" /> : <LearnerNav on={null} phoneOnly />}</TopBar>
+      <PageFrame as="div" kind="read">
       <div className="set-layout">
       <SettingsNav group={group} setGroup={setGroup} q={q} setSearch={setSearch} me={
         <div className="set-rail-me">
@@ -293,7 +291,7 @@ export function SettingsPage() {
           </Row>
         </Section>}
         {user&&<Section icon="edit" title="Spelling"><SpellingSettings uid={user.uid} learner={!teacher} /></Section>}
-        <Section icon="message" title="Messages">
+        <Section icon="message" title={teacher ? 'People' : 'Messages'} id="set-messages">
           <Row title="Enter to send" hint="Off: Enter starts a new line, and you send with the button">
             <Toggle label="Enter to send" on={enter} onChange={(v) => (saveEnterSend(v), setEnter(v))} />
           </Row>
@@ -326,7 +324,6 @@ export function SettingsPage() {
           </Section>
         )}
 
-        {teacher && user && <Section icon="discuss" title="Teacher’s Companion"><CoachPreferences uid={user.uid} /><CoachProfileSettings uid={user.uid} /></Section>}
         {teacher && (
           <Section icon="settings" title="Keyboard shortcuts">
             <ShortcutSettings />
@@ -395,6 +392,7 @@ export function SettingsPage() {
       </SearchCtx.Provider>
       </GroupCtx.Provider>
       </div>
+      </PageFrame>
       {picking && <AvatarPicker classIds={classIds} onClose={() => setPicking(false)} />}
       {appOpen && <AppSetupDialog onClose={() => setAppOpen(false)} />}
       {deleting && <DeleteAccountDialog onClose={() => setDeleting(false)} />}

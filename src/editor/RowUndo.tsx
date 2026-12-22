@@ -1,7 +1,8 @@
 import { useEffect, useReducer } from 'react';
 import type { Editor } from '@tiptap/react';
-import { keyLabel, isMac } from '../lib/keys';
 import { Glyph } from '../components/CommandIcons';
+import { ToolButton } from '../components/ToolButton';
+import { commandTip } from '../lib/editorCommands';
 import { useRowField } from './toolRow';
 
 // Undo and Redo, first in the lesson's row of tools. They act on the text the row is acting on: an
@@ -17,10 +18,9 @@ export function RowUndo({ editor: task }: { editor: Editor | null }) {
   }, [ed]);
   const can = (what: 'undo' | 'redo') => { try { return !!ed?.isEditable && ed.can()[what](); } catch { return false; } };
   const run = (what: 'undo' | 'redo') => { if (!ed) return; const c = ed.chain().focus(); void (what === 'undo' ? c.undo() : c.redo()).run(); };
-  const redoKey = keyLabel(isMac ? 'Mod+Shift+Z' : 'Mod+Y');
   return <span className="row-undo" role="group" aria-label="Undo and redo">
-    <button type="button" className="tool" aria-label="Undo" data-tip={`Undo (${keyLabel('Mod+Z')})`} disabled={!can('undo')} onMouseDown={(e) => e.preventDefault()} onClick={() => run('undo')}><Glyph icon="undo" size={16} /></button>
-    <button type="button" className="tool" aria-label="Redo" data-tip={`Redo (${redoKey})`} disabled={!can('redo')} onMouseDown={(e) => e.preventDefault()} onClick={() => run('redo')}><Glyph icon="redo" size={16} /></button>
+    <ToolButton label="Undo" tip={commandTip('undo')} disabled={!can('undo')} onClick={() => run('undo')}><Glyph icon="undo" /></ToolButton>
+    <ToolButton label="Redo" tip={commandTip('redo')} disabled={!can('redo')} onClick={() => run('redo')}><Glyph icon="redo" /></ToolButton>
     <span className="tool-sep" aria-hidden="true" />
   </span>;
 }

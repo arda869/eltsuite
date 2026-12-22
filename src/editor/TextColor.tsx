@@ -76,7 +76,7 @@ export function TextColorTool({ editor }: { editor: Editor }) {
   const popStyle = usePopPos(ref, open, 260);
   return (
     <span className="hl-tool" ref={ref}>
-      <button type="button" className={'tool' + (cur ? ' on' : '')} title="Text colour" aria-label="Text colour" onMouseDown={(e) => e.preventDefault()} onClick={() => setOpen((o) => !o)}>
+      <button type="button" className={'tool' + (cur ? ' on' : '')} data-tip="Text colour" aria-label="Text colour" onMouseDown={(e) => e.preventDefault()} onClick={() => setOpen((o) => !o)}>
         <Glyph icon="textColour" bar={cur ?? 'var(--accent)'} />
       </button>
       {open && (

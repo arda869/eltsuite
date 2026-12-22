@@ -1,0 +1,45 @@
+/* The chat's writing box, the same in People, the small windows and Record together: + at the left
+   for what else can go in a message, then the words, then GIF and Send. */
+.chat-plus { position: absolute; left: 6px; bottom: 6px; z-index: 2; display: grid; place-items: center; width: 32px; height: 32px; padding: 0; border: 0; border-radius: 9px; background: none; color: var(--muted); cursor: pointer; }
+.chat-plus:hover { background: var(--menu-hover); color: var(--ink); }
+.chat-plus.on { background: color-mix(in srgb, var(--accent) 12%, transparent); color: var(--accent-text); }
+.chat-box:not(.tall) .chat-plus { bottom: 50%; transform: translateY(50%); }
+:root .chat-box:not(.tall) .chat-editor .ProseMirror { padding-left: 44px !important; }
+.chat-box.tall .chat-plus { bottom: 6px; }
+
+/* In People the chat has the room, so it breathes. */
+.pp .chat-head { height: 68px; box-sizing: border-box; flex: none; gap: 12px; padding: 0 16px; background: none; border-color: var(--hair); }
+.pp .chat-head-t b { overflow: hidden; font: 600 17px/1.2 var(--serif); text-overflow: ellipsis; white-space: nowrap; }
+.pp .chat-head-t .hint { font-size: 12px; line-height: 1.35; }
+.pp .chat-acts { display: flex; align-items: center; gap: 8px; flex: none; }
+.pp .chat-acts .icon-btn { display: grid; place-items: center; width: 36px; height: 36px; min-height: 36px; box-sizing: border-box; padding: 0; border: 1px solid var(--hair-strong); border-radius: 10px; background: var(--paper); color: var(--ink); }
+.pp .chat-acts .icon-btn:hover:not(:disabled) { background: var(--menu-hover); }
+.pp .chat-acts .icon-btn.on { border-color: transparent; background: var(--row-on); color: var(--accent-text); }
+.pp .chat-body { padding: 20px 24px; }
+.pp .chat-day-h { background: none; color: var(--muted); font: 400 12px var(--sans); }
+.pp .bub { max-width: min(430px, 84%); }
+@media (max-width: 820px) { .pp .bub { max-width: 90%; } }
+.pp .bub:has(.has-blocks), .pp .bub:has(.bub-share) { max-width: min(520px, 92%); }
+.pp .is-dm .bub-av, .pp .is-dm .bub-av-space, .pp .is-dm .bub-who { display: none; }
+.pp .bub .bub-box { padding: 10px 14px; border-radius: 16px; box-shadow: none; }
+.pp .bub .bub-box:has(> .bub-share), .pp .bub .bub-box:has(> .msg-call) { padding: 0; }
+.pp .bub .bub-doc, .pp .bub .bub-doc p, .pp .bub .bub-doc .para p { font-size: 14.5px; line-height: 1.45 !important; }
+:root .pp .bub-doc:not(.has-blocks) .para:last-child > p::after, :root .pp .bub-doc:not(.has-blocks) > .task-body > :last-child > p::after { width: 32px; }
+:root .pp .bub.mine .bub-doc:not(.has-blocks) .para:last-child > p::after, :root .pp .bub.mine .bub-doc:not(.has-blocks) > .task-body > :last-child > p::after { width: 54px; }
+.pp .bub.theirs.last .bub-box { border-bottom-left-radius: 5px; }
+.pp .bub.mine.last .bub-box { border-bottom-right-radius: 5px; }
+.pp .chat-compose { padding: 8px 16px 16px; border-top: 0; }
+.pp .chat-box .chat-editor { min-height: 48px; box-sizing: border-box; border-radius: 14px; }
+.pp .chat-box:not(.tall) .chat-editor .ProseMirror { padding-block: 13px !important; }
+.pp .chat-box .chat-editor .ProseMirror > p:last-child { margin-bottom: 0; }
+.pp .chat-in { gap: 4px; }
+.pp .chat-in .chat-send { width: 36px; height: 36px; border-radius: 10px; }
+.pp .chat-in .icon-btn { width: 36px; height: 36px; border-radius: 10px; }
+.pp .chat-box .chat-plus { width: 36px; height: 36px; border-radius: 10px; }
+.pp .chat-box.tall .chat-plus, .pp .chat-box.tall .chat-in { bottom: 6px; }
+@media (max-width: 820px) {
+  .pp .chat-head { gap: 8px; padding: 0 12px 0 8px; }
+  .pp .chat-acts { gap: 4px; }
+  .pp .chat-body { padding: 16px; }
+  .pp .chat-compose { padding-inline: 12px; }
+}

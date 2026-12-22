@@ -1,6 +1,3 @@
-import {CoachConversation} from '../coach/CoachConversation';
-import {coachContextOnPage} from '../coach/pageContext';
-import type {CoachContext} from '../coach/conversations';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { autoFocusOk } from '../lib/keys';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
@@ -17,7 +14,7 @@ import { UiIcon } from './UiIcon';
 import { PersonFace } from './avatars';
 import { CallButtons } from './Rooms';
 import { openMenuAt } from './ContextMenu';
-import { getListAt, setListAt, useListAt, useMessagesHidden } from './messagesList';
+import { getListAt, onPeople, setListAt, useListAt, useMessagesHidden } from './messagesList';
 
 // Messages on every screen. The Messages button in the top bar (next to Search and Help) shows how
 // many chats are new and opens a short list. A chat opens in a window that floats at the bottom
@@ -26,7 +23,7 @@ import { getListAt, setListAt, useListAt, useMessagesHidden } from './messagesLi
 // They stay as you move between apps.
 
 const KEY = 'll.dock2';
-export type DockWin = { id: string; min?: boolean; max?: boolean; at?: number; size?: { w: number; h: number }; coachContext?: CoachContext; coachConversationId?: string }; // id: a chat, 'teaching-coach', or 'list'
+export type DockWin = { id: string; min?: boolean; max?: boolean; at?: number; size?: { w: number; h: number } }; // id: a chat, or 'list'
 type DockState = { wins: DockWin[] };
 const read = (): DockState => {
   try {
@@ -57,7 +54,7 @@ export function fitDock() {
   save({ wins: st.wins.map((w) => (fold.includes(w.id) ? { ...w, min: true } : w)) });
 }
 // Open a chat (or the list) in a window; `min` puts it straight in a tab.
-export function dockOpen(id: string, min = false, coachContext?: CoachContext) {
+export function dockOpen(id: string, min = false) {
   if (id === 'list') return setListAt(getListAt() ?? { top: 64, right: 16 });
   const st = read();
   const prev = st.wins.find((w) => w.id === id);
@@ -66,18 +63,18 @@ export function dockOpen(id: string, min = false, coachContext?: CoachContext) {
   // At most a few open side by side: older ones fold into tabs.
   const open = rest.filter((w) => !w.min);
   const fold = min ? [] : open.slice(0, Math.max(0, open.length - (maxOpen() - 1))).map((w) => w.id);
-  save({ wins: [...rest.map((w) => (fold.includes(w.id) ? { ...w, min: true } : w)), { ...prev, id, min, max: false, size, coachContext: coachContext ?? prev?.coachContext, at: Date.now() }] });
+  save({ wins: [...rest.map((w) => (fold.includes(w.id) ? { ...w, min: true } : w)), { ...prev, id, min, max: false, size, at: Date.now() }] });
 }
 // Kept for older callers: open the window with this chat.
 export function setDock(v: { open?: boolean; chat?: string; min?: boolean }) {
   if (v.open) dockOpen(v.chat || 'list', !!v.min);
 }
 // A window shows another chat in its place (picking from the list, or starting a new chat).
-const replaceWin = (from: string, to: string, coachContext?: CoachContext) => {
+const replaceWin = (from: string, to: string) => {
   const wins = read().wins.filter((w) => w.id !== to);
   const at = wins.findIndex((w) => w.id === from);
   if (at < 0) return dockOpen(to);
-  wins[at] = { ...wins[at], id: to, coachContext, min: false, at: Date.now() };
+  wins[at] = { ...wins[at], id: to, min: false, at: Date.now() };
   save({ wins });
 };
 // Larger and smaller: the window moves from where it was to where it goes (no pop-in).
@@ -178,26 +175,30 @@ export function ChatDock() {
     chime('in');
     // On a phone, away from Messages: a banner at the top with the message.
     const c = fresh.sort((a, b) => b.lastAt - a.lastAt)[0];
-    if (phoneRef.current && !location.pathname.startsWith('/messages') && !isProxyTab()) setBanner({ id: c.id, at: c.lastAt, title: chatTitle(c, me), name: c.kind === 'group' ? (c.last?.name ?? '').split(' ')[0] : '', text: c.last?.text ?? '' });
+    if (phoneRef.current && !onPeople(location.pathname) && !isProxyTab()) setBanner({ id: c.id, at: c.lastAt, title: chatTitle(c, me), name: c.kind === 'group' ? (c.last?.name ?? '').split(' ')[0] : '', text: c.last?.text ?? '' });
   }, [chats, me]);
   const [banner, setBanner] = useState<Banner | null>(null);
   const phoneRef = useRef(phone);
   phoneRef.current = phone;
-  const bannerEl = banner && phone && !loc.pathname.startsWith('/messages') ? <MsgBanner key={banner.at} b={banner} onDone={() => setBanner(null)} /> : null;
+  const bannerEl = banner && phone && !onPeople(loc.pathname) ? <MsgBanner key={banner.at} b={banner} onDone={() => setBanner(null)} /> : null;
 
+  // Teaching live: only chats opened here since the lesson began show.
   const away = useMessagesHidden();
-  const hidden = !me || isProxyTab() || (phone && !gameExpanded) || loc.pathname.startsWith('/messages') || /^\/(quiz|game)(\/|-host\/|$)/.test(loc.pathname) || loc.pathname.startsWith('/play/') || loc.pathname.startsWith('/r/') || loc.pathname.startsWith('/studio') || loc.pathname.startsWith('/call/') || away;
+  const [openedLive, setOpenedLive] = useState<string[]>([]);
+  useEffect(() => { if (!away) setOpenedLive([]); }, [away]);
+  const hidden = !me || isProxyTab() || (phone && !gameExpanded) || onPeople(loc.pathname) || /^\/(quiz|game)(\/|-host\/|$)/.test(loc.pathname) || loc.pathname.startsWith('/play/') || loc.pathname.startsWith('/r/') || loc.pathname.startsWith('/studio') || loc.pathname.startsWith('/call/');
   if (hidden) return bannerEl;
   const list = chats ?? [];
   const unread = list.filter((c) => unreadIn(c, me!)).length;
-  const wins = st.wins.filter((w) => w.id !== 'list').filter((w) => (w.id === 'teaching-coach' && profile?.role === 'teacher') || list.some((c) => c.id === w.id) || !chats || Date.now() - (w.at ?? 0) < 20000);
+  const wins = st.wins.filter((w) => w.id !== 'list' && (!away || openedLive.includes(w.id))).filter((w) => list.some((c) => c.id === w.id) || !chats || Date.now() - (w.at ?? 0) < 20000);
   const big = wins.find((w) => w.max && !w.min);
   const faces = wins.filter((w) => w.min);
   const listWin: DockWin = { id: 'list' };
   // From the list: a chat opens in its own window and the list closes.
-  const openFromList = (id: string, coachContext?: CoachContext) => {
+  const openFromList = (id: string) => {
     setListAt(null);
-    dockOpen(id, false, coachContext);
+    setOpenedLive((o) => [...o, id]);
+    dockOpen(id);
   };
   const more = (el: HTMLElement) =>
     openMenuAt(el, [
@@ -229,7 +230,7 @@ export function ChatDock() {
           <DockWindow me={me!} w={big} chats={list} onNew={() => setCreating(big.id)} onGroup={() => (setGrouping(true), setCreating(big.id))} />
         </div>
       )}
-      {creating !== false && dirAll && <NewChat dir={dirAll} group={grouping} onClose={() => (setCreating(false), setGrouping(false))} onOpen={(id) => (setCreating(false), setGrouping(false), creating ? replaceWin(creating, id) : dockOpen(id))} />}
+      {creating !== false && dirAll && <NewChat dir={dirAll} group={grouping} onClose={() => (setCreating(false), setGrouping(false))} onOpen={(id) => (setCreating(false), setGrouping(false), setOpenedLive((o) => [...o, id]), creating ? replaceWin(creating, id) : dockOpen(id))} />}
     </>
   );
 }
@@ -237,7 +238,7 @@ export function ChatDock() {
 // A minimised chat: a small round face on the right edge. A click opens it again. A new message
 // lights it up.
 function DockFace({ me, c, id }: { me: string; c?: Chat; id: string }) {
-  const title = id === 'teaching-coach' ? 'Teacher’s Companion' : c ? chatTitle(c, me) : 'Chat';
+  const title = c ? chatTitle(c, me) : 'Chat';
   const un = c ? unreadIn(c, me) : false;
   return (
     <span className={'dock-face-btn' + (un ? ' has-new' : '')}>
@@ -297,15 +298,14 @@ function sizeWins(e: React.PointerEvent) {
   window.addEventListener('pointerup', up);
 }
 
-function DockWindow({ me, w, chats, onNew, onPick, onMore, onClose }: { me: string; w: DockWin; chats: Chat[]; onNew: () => void; onGroup: () => void; onPick?: (id: string, coachContext?: CoachContext) => void; onMore?: (el: HTMLElement) => void; onClose?: () => void }) {
+function DockWindow({ me, w, chats, onNew, onPick, onMore, onClose }: { me: string; w: DockWin; chats: Chat[]; onNew: () => void; onGroup: () => void; onPick?: (id: string) => void; onMore?: (el: HTMLElement) => void; onClose?: () => void }) {
   const isList = !!onPick;
-  const pick = (id: string, coachContext?: CoachContext) => (onPick ? onPick(id, coachContext) : replaceWin(w.id, id, coachContext));
+  const pick = (id: string) => (onPick ? onPick(id) : replaceWin(w.id, id));
   const dir = useDirectory();
   const { profile } = useAuth();
   const cur = chats.find((c) => c.id === w.id);
   const [leaving, setLeaving] = useState<'' | 'min' | 'close'>('');
-  const coachOpen = w.id === 'teaching-coach' && profile?.role === 'teacher';
-  const title = coachOpen ? 'Teacher’s Companion' : cur ? chatTitle(cur, me) : 'Messages';
+  const title = cur ? chatTitle(cur, me) : 'Messages';
   // Folding away: the window shrinks down into its tab, then becomes the tab.
   const go = (what: 'min' | 'close') => {
     if (onClose) return onClose();
@@ -336,7 +336,7 @@ function DockWindow({ me, w, chats, onNew, onPick, onMore, onClose }: { me: stri
     <div ref={winRef} onKeyDown={(e) => e.key === 'Escape' && !(e.target as HTMLElement).closest('[role=menu]') && go('min')} data-win={w.id} className={'dock-win' + (isList ? ' dock-list-win' : '') + (w.max ? ' max' : '') + (flipping ? ' flipping' : '') + (leaving ? ' leaving-' + leaving : '')} role="dialog" aria-label={title} style={w.size ? { '--dock-w': w.size.w + 'px', '--dock-h': w.size.h + 'px' } as React.CSSProperties : undefined}>
       {!w.max && !isList && <span className="dock-size" onPointerDown={sizeWins} title="Drag to make the windows larger or smaller" aria-hidden="true" />}
       <div className="dock-head">
-        {coachOpen ? <span className="dock-face"><UiIcon name="message" size={18}/></span> : cur ? (
+        {cur ? (
           <span className={'dock-face' + (cur.kind === 'group' ? ' group' : '')}>
             {other ? <PersonFace id={other} name={title} size={28} status /> : <UiIcon name={cur.kind === 'group' ? 'groups' : 'pen'} size={15} />}
           </span>
@@ -363,28 +363,27 @@ function DockWindow({ me, w, chats, onNew, onPick, onMore, onClose }: { me: stri
             <WinIcon d="M5 12h14" />
           </button>
         )}
-        {/* No "larger": the full Messages page (open in a new tab, next) is the big view. A window
+        {/* No "larger": the full page in People (next) is the big view. A window
             left large from before can still go back. */}
         {w.max && (
           <button type="button" className="icon-btn dock-ic" onClick={() => toggleMax(w.id, false)} aria-label="Smaller" data-tip="Smaller">
             <WinIcon d="M4 9h5V4M20 9h-5V4M4 15h5v5M20 15h-5v5" />
           </button>
         )}
-        <Link to={coachOpen ? '/messages?c=teaching-coach' : cur ? `/messages?c=${cur.id}` : '/messages'} state={coachOpen ? {coachContext:w.coachContext} : undefined} className="icon-btn dock-ic" aria-label="Open in Messages" data-tip="Open in Messages" onClick={() => (onClose ? onClose() : closeWin(w.id))}>
+        <Link to={cur ? `/people?c=${cur.id}` : '/people'} className="icon-btn dock-ic" aria-label={`Open in ${dir?.me.role === 'learner' ? 'Messages' : 'People'}`} data-tip={`Open in ${dir?.me.role === 'learner' ? 'Messages' : 'People'}`} onClick={() => (onClose ? onClose() : closeWin(w.id))}>
           <WinIcon d="M14 4h6v6M20 4l-8 8M10 5H6a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-4" />
         </Link>
         <button type="button" className="icon-btn dock-ic" onClick={() => go('close')} aria-label="Close" data-tip="Close">
           <WinIcon d="M6 6l12 12M18 6L6 18" />
         </button>
       </div>
-      {coachOpen ? <div className="dock-chat dock-coach coach"><CoachConversation uid={me} initialConversationId={w.coachConversationId} context={w.coachContext ?? coachContextOnPage()} compact onConversationChange={(id,context)=>patch(w.id,{coachContext:context,coachConversationId:id})}/></div> : cur && dir ? (
+      {cur && dir ? (
         <div className="dock-chat">
           <ChatView key={cur.id} c={cur} me={dir.me} dir={dir} teacher={profile?.role === 'teacher'} onBack={() => closeWin(w.id)} />
         </div>
       ) : (
         <div className="dock-list">
           {dir && <DockFind me={me} dir={dir} chats={chats} onOpen={(id) => pick(id)} q={q} setQ={setQ} />}
-          {profile?.role==='teacher'&&(!q.trim()||/companion|coach|teach/i.test(q))&&<button type="button" className="msg-row" onClick={()=>pick('teaching-coach',coachContextOnPage())}><span className="msg-av"><UiIcon name="message" size={18}/></span><span className="msg-row-t"><b>Teacher’s Companion</b><span className="msg-row-last">Reflect, plan and talk through your teaching.</span></span></button>}
           {!q.trim() && chats.length === 0 && <span className="hint dock-none">No messages yet. Search for someone above.</span>}
           {!q.trim() && chats.map((c) => {
             const un = unreadIn(c, me);
@@ -507,7 +506,7 @@ function MsgBanner({ b, onDone }: { b: Banner; onDone: () => void }) {
         start.current = null;
         if (s0?.moved) return dx > 70 ? leave() : setDx(0);
         onDone();
-        navigate(`/messages?c=${b.id}`);
+        navigate(`/people?c=${b.id}`);
       }}
       onPointerCancel={() => ((start.current = null), setDx(0))}
     >

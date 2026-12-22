@@ -21,8 +21,8 @@ jobs:
       - run: npm ci
       - name: Install backend test dependencies
         run: npm --prefix functions ci --no-audit --no-fund
-      - name: Coach context, access and AI contracts
-        run: node --test test/coach/*.test.mjs test/ai/*.test.mjs
+      - name: AI contracts
+        run: node --test test/ai/*.test.mjs
       - name: Type check and production build
         run: npm run build
       - run: npx playwright install --with-deps chromium
