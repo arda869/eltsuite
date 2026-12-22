@@ -16,11 +16,13 @@ import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactNode } 
 import { FileDocs, ArchiveDocs, ArchiveShared, downloadTask, taskMd } from './ArchiveLibrary';
 import { moveLibTasks, removeLibTask, restoreLibTask, renameLibTask, type LibTask } from '../lib/libtasks';
 import { ChainIcon, FolderDetail, TaskDetail, TaskWindow } from './LibraryParts';
-import { useDismiss } from '../lib/useDismiss';
 import { RecordTogether } from './StudioSession';
 import { ShareDialog } from '../components/ShareDialog';
 import { Link, Navigate } from 'react-router-dom';
-import { TopBar } from '../components/TopBar';
+import { TopBar, initials } from '../components/TopBar';
+import { FileFilters, HomeView, SpaceBox, ago, ahead, changedSince, type Changed, type HomeFile, type HomeFolder } from './FilesHome';
+import { theme } from '../lib/themes';
+import { kindColour } from '../components/FileIcon';
 import { MainNav } from './ColleaguesPage';
 import { UiIcon } from '../components/UiIcon';
 import { Loader } from '../components/Loader';
@@ -71,7 +73,7 @@ const MOVE = 'application/x-ll-media';
 const monthOf = (t: number) => (t ? new Date(t).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' }) : 'Earlier');
 const dayOf = (t: number) => (t ? new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) : '');
 const nItems = (n: number) => (n === 1 ? '1 item' : `${n} items`);
-const kindName = (k: string) => ({ game: 'Game', image: 'Picture', video: 'Video', task: 'Task', audio: 'Recording', lesson: 'Lesson', doc: 'Collab document', pdf: 'PDF', slides: 'Slides', flash: 'Flashcards', pd: 'Reading Journal' })[k] ?? 'File';
+const kindName = (k: string) => ({ game: 'Game', image: 'Picture', video: 'Video', task: 'Task', audio: 'Recording', lesson: 'Lesson', doc: 'Collab document', pdf: 'PDF', slides: 'Slides', flash: 'Flashcards', pd: 'Reading Journal', design: 'Designer file' })[k] ?? 'File';
 const ORDER: Record<Kind, number> = { game: 4.5, lesson: 0, task: 1, doc: 2, slides: 3, flash: 4, pd: 5, pdf: 6, storyboard: 7, image: 8, audio: 9, video: 10, file: 11, design: 7.5 };
 
 // The space an item takes: its size in each class that has a copy.
@@ -94,7 +96,8 @@ const entryOfItem = (i: ArchiveItem): Entry => ({ key: i.id, kind: i.kind, name:
 // eslint-disable-next-line @typescript-eslint/no-unused-vars
 export const entryOfTask = (t: LibTask): Entry => ({ key: 't:' + t.id, kind: 'task', name: t.title, folder: t.folder, at: t.createdAt || t.updatedAt, size: 0, task: t });
 
-type Section = 'media' | 'folders' | 'docs' | 'shared' | 'colleagues' | 'bin' | 'library';
+// home: the start page (FilesHome). media: My Files itself, its folders, Recent and Starred.
+type Section = 'home' | 'media' | 'folders' | 'docs' | 'shared' | 'colleagues' | 'bin' | 'library';
 
 const openVideoStudio = (archiveId: string) => window.open(`/studio/video/new?archive=${encodeURIComponent(archiveId)}`, '_blank');
 const openStudio = (kind: 'task' | 'sound', id: string) => window.open(`/studio/${kind}/${id}`, '_blank');
@@ -125,11 +128,13 @@ export function MediaArchive() {
   const [section, setSection] = useState<Section>(() => {
     const v = new URLSearchParams(window.location.search).get('show');
     if (new URLSearchParams(window.location.search).has('library')) return 'library';
-    return v === 'bin' || v === 'docs' || v === 'shared' || v === 'folders' ? v : new URLSearchParams(window.location.search).get('folder') ? 'folders' : 'media';
+    if (v === 'files' || new URLSearchParams(window.location.search).has('q')) return 'media';
+    return v === 'bin' || v === 'docs' || v === 'shared' || v === 'folders' ? v : new URLSearchParams(window.location.search).get('folder') ? 'folders' : 'home';
   });
+  // My Files opens on Home; My Files itself is ?show=files.
   const pick = (k: Section) => {
     setSection(k);
-    window.history.replaceState(null, '', k === 'media' ? '/my-files' : `/my-files?show=${k}`);
+    window.history.replaceState(null, '', k === 'home' ? '/my-files' : `/my-files?show=${k === 'media' ? 'files' : k}`);
   };
   const allItems = useArchive(uid, true);
   const items = useMemo(() => allItems?.filter((i) => !i.deletedAt) ?? null, [allItems]);
@@ -157,6 +162,10 @@ export function MediaArchive() {
   const [kinds, setKindsS] = useState<Kind[]>(() => stored('ll.maKinds', [] as Kind[])); // none chosen: everything
   const setKinds = (k: Kind[]) => (setKindsS(k), store('ll.maKinds', k));
   const [tag, setTag] = useState<string | null>(null);
+  // The tools row's other filters (FileFilters): someone, when it changed, a class. Kept only while the page is open.
+  const [person, setPerson] = useState('');
+  const [changed, setChanged] = useState<Changed>('');
+  const [clsF, setClsF] = useState('');
   const [q, setQ] = useState(() => new URLSearchParams(window.location.search).get('q') || '');
   const [searching, setSearching] = useState(() => new URLSearchParams(window.location.search).has('q'));
   const [sort, setSortS] = useState<Sort>(() => stored('ll.maSort', 'new' as Sort));
@@ -175,9 +184,7 @@ export function MediaArchive() {
   const [moving, setMoving] = useState<Entry[] | null>(null);
   const [editing, setEditing] = useState<string | null>(null); // a library task open in its window
   const [renaming, setRenaming] = useState<string | null>(null); // an entry key or 'f:' + path
-  const [filterOpen, setFilterOpen] = useState(false);
   const [together, setTogether] = useState(false);
-  const filterRef = useDismiss<HTMLSpanElement>(filterOpen, () => setFilterOpen(false));
   const space = uid ? 'user:' + uid : '';
   const quality = (): PicQuality => {
     const v = stored<string>('ll.picQuality', 'standard');
@@ -222,7 +229,7 @@ export function MediaArchive() {
     if (rest.length) void uploadRef.current(rest);
   };
 
-  const { mine: allDocs } = useMyDocs(uid || undefined, true);
+  const { mine: allDocs, withMe: docsWithMe } = useMyDocs(uid || undefined, true);
   const myDocsTop = useMemo(() => allDocs?.filter((d) => !d.deletedAt) ?? null, [allDocs]);
   const all = items ?? [];
   const tasks = libTasks ?? [];
@@ -263,26 +270,36 @@ export function MediaArchive() {
     all.forEach((i) => i.tags.forEach((t) => m.set(t, (m.get(t) ?? 0) + 1)));
     return [...m].sort((a, b) => a[0].localeCompare(b[0]));
   }, [all]);
-  const filtering = !!q.trim() || kinds.length > 0 || !!tag;
+  // Who else a file is with (its colleagues, its learner), and its classes: for People and Class.
+  const peopleOf = (e: Entry): string[] => [
+    ...Object.entries(e.doc?.members ?? {}).filter(([k]) => k !== uid).map(([, m]) => m.name),
+    ...(e.doc && e.doc.owner !== uid ? [e.doc.ownerName] : []),
+    ...Object.entries(e.cls?.editors ?? {}).filter(([k]) => k !== uid).map(([, n]) => n),
+    ...(e.cls?.owner ? [e.cls.owner] : []),
+    ...(e.hand ? [e.hand.learner] : []),
+  ].filter(Boolean);
+  const classesOf = (e: Entry): string[] => [e.cls?.className, e.hand?.className, ...Object.values(e.doc?.classes ?? {}).map((c) => c.name)].filter(Boolean) as string[];
+  const since = changedSince(changed);
+  const passes = (e: Entry) => (!kinds.length || kinds.includes(e.kind)) && (!person || peopleOf(e).includes(person)) && (!clsF || classesOf(e).includes(clsF)) && (!since || e.at >= since);
+  const filtering = !!q.trim() || kinds.length > 0 || !!tag || !!person || !!changed || !!clsF;
   const shown = useMemo(() => {
     const s = q.trim().toLowerCase();
     // Searching and filtering look through this folder and every folder in it; the timeline too.
     const list = entries
       .filter((e) => (starredView ? starred.includes(e.key) : true))
       .filter((e) => recent || starredView || (filtering || view === 'time' ? inTree(e.folder, folder) : e.folder === folder))
-      .filter((e) => !kinds.length || kinds.includes(e.kind))
+      .filter(passes)
       .filter((e) => !tag || (e.item?.tags ?? []).includes(tag))
       .filter((e) => !s || `${e.name} ${(e.item?.tags ?? []).join(' ')} ${(e.item?.script ?? []).map((l) => l.text).join(' ')} ${e.task?.instructions ?? ''}`.toLowerCase().includes(s));
     const by = sort === 'name' ? (a: Entry, b: Entry) => a.name.localeCompare(b.name) : sort === 'size' ? (a: Entry, b: Entry) => b.size - a.size : sort === 'type' ? (a: Entry, b: Entry) => ORDER[a.kind] - ORDER[b.kind] || a.name.localeCompare(b.name) : (a: Entry, b: Entry) => b.at - a.at;
     if (recent) return [...list].sort((a, b) => b.at - a.at).slice(0, 40);
     return [...list].sort(by);
-  }, [entries, folder, kinds, tag, q, sort, filtering, view, recent, starredView, starred]);
+  }, [entries, folder, kinds, tag, q, sort, filtering, view, recent, starredView, starred, person, changed, clsF]);
   const subFolders = filtering || view === 'time' || recent || starredView ? [] : kidsOf(folder);
   const groups: [string, Entry[]][] = group === 'type' ? ALL_KINDS.map((k) => [k.label, shown.filter((e) => e.kind === k.k)] as [string, Entry[]]).filter(([, l]) => l.length) : [['', shown]];
   const docBytes = (allDocs ?? []).reduce((s, d) => s + (d.size ?? 0), 0);
   // Lessons are measured a few times an hour (scripts/space.mjs) and count too.
   const lessonBytes = acct?.lessonBytes ?? 0;
-  const binBytes = (allItems || []).filter((i) => i.deletedAt).reduce((n, i) => n + spaceOf(i), 0) + (allDocs || []).filter((d) => d.deletedAt).reduce((n, d) => n + (d.size || 0), 0);
   const total = (allItems || []).reduce((s, i) => s + spaceOf(i), 0) + docBytes + lessonBytes;
   useEffect(() => void (uid && allItems !== null && allDocs !== null && noteSpace(uid, total - lessonBytes)), [uid, allItems, allDocs, total, lessonBytes]);
 
@@ -293,7 +310,7 @@ export function MediaArchive() {
   const anchor = useRef<string | null>(null);
   const cursor = useRef<string | null>(null);
   const order = [...subFolders.map((f) => 'f:' + f), ...groups.flatMap(([, l]) => l.map((e) => e.key))];
-  useEffect(() => setSel(new Set()), [folder, kinds.join(), tag, q, section]);
+  useEffect(() => setSel(new Set()), [folder, kinds.join(), tag, q, section, person, changed, clsF]);
   const select = (id: string, e: React.MouseEvent | { shiftKey: boolean; metaKey: boolean; ctrlKey: boolean }) => {
     if (e.shiftKey && anchor.current) {
       const a = order.indexOf(anchor.current);
@@ -824,7 +841,7 @@ export function MediaArchive() {
     <>
       {kidsOf(parent).map((f) => (
         <span key={f} className="ma-folder" style={{ ['--d' as string]: depth }}>
-          <button type="button" className={(folder === f ? 'on' : '') + (dropOn === f ? ' drop' : '')} onClick={() => setFolder(f)} onContextMenu={(e) => openMenu(e, folderMenu(f))} {...folderDrop(f)}>
+          <button type="button" className={(section === 'media' && folder === f ? 'on' : '') + (dropOn === f ? ' drop' : '')} onClick={() => (section !== 'media' && pick('media'), setFolder(f))} onContextMenu={(e) => openMenu(e, folderMenu(f))} {...folderDrop(f)}>
             <FolderIcon size={15} open={folder === f || dropOn === f} locked={inClasses(f)} />
             <span className="ma-fname">{leafOf(f) || 'Untitled folder'}</span> <b>{libraryReady ? countIn(f) : '…'}</b>
           </button>
@@ -834,19 +851,149 @@ export function MediaArchive() {
     </>
   );
 
-  const SECTIONS: { k: Section; label: string; icon: string }[] = [
-    { k: 'media', label: 'Personal Files', icon: 'archive' },
-    { k: 'folders', label: 'Shared folders', icon: 'groups' },
-    { k: 'shared', label: 'Shared with me', icon: 'person' },
-    { k: 'docs', label: 'In my classes', icon: 'classes' },
-    { k: 'bin', label: 'Recycle bin', icon: 'trash' },
-  ];
   const editTask = tasks.find((t) => t.id === editing) ?? null;
   // The pane on the right: whatever is selected (one thing).
   const oneEntry = one && !one.startsWith('f:') ? entries.find((e) => e.key === one) ?? null : null;
   const oneFolder = one?.startsWith('f:') ? one.slice(2) : null;
   const pane = section === 'media' && uid && (oneEntry || oneFolder);
-  const kindsLabel = !kinds.length ? 'Everything' : kinds.length === 1 ? ALL_KINDS.find((k) => k.k === kinds[0])!.label : `${kinds.length} kinds`;
+
+  // ---------------------------------------------------------------- Home and the shared tools row
+  // + New: the same menu on Home and in My Files (a round + on phones). Class folders hold what the classes have.
+  const addNew = inClasses(folder) ? null : phone ? (
+    <button type="button" className="ma-fab" aria-label="New" aria-haspopup="menu" onClick={(e) => openMenuAt(e.currentTarget, newMenu)}>
+      <UiIcon name="plus" size={24} />
+    </button>
+  ) : (
+    <span className="ma-add">
+      <button type="button" className="btn primary" onClick={(e) => openMenu(e, newMenu)} aria-haspopup="menu">
+        + New
+      </button>
+    </span>
+  );
+  const foreignDocs = useMemo(() => (docsWithMe ?? []).filter((d) => d.owner !== uid).map(entryOfDoc), [docsWithMe, uid]);
+  const peopleList = [...new Set([...entries, ...foreignDocs].flatMap(peopleOf))].sort((a, b) => a.localeCompare(b));
+  const classList = [...new Set([...(classLessons.list ?? []).map((l) => l.className), ...(handIns ?? []).map((h) => h.className)])].sort((a, b) => a.localeCompare(b));
+  const filters = (
+    <FileFilters
+      kinds={kinds}
+      kindOptions={ALL_KINDS.map((k) => ({ k: k.k, label: k.label, count: entries.filter((e) => e.kind === k.k && (section === 'home' || inTree(e.folder, folder))).length }))}
+      onKinds={setKinds}
+      person={person} people={peopleList} onPerson={setPerson}
+      changed={changed} onChanged={setChanged}
+      cls={clsF} classes={classList} onCls={setClsF}
+    />
+  );
+  const viewSwitch = (list: View[]) => (
+    <span className="seg small-seg ma-views" role="radiogroup" aria-label="View">
+      {VIEWS.filter((v) => list.includes(v.k)).map((v) => (
+        <button key={v.k} type="button" role="radio" aria-checked={(view === 'time' && !list.includes('time') ? 'icons' : view) === v.k} className={(view === 'time' && !list.includes('time') ? 'icons' : view) === v.k ? 'on' : ''} onClick={() => setView(v.k)} aria-label={v.label} data-tip={v.label}>
+          <ViewGlyph k={v.k} />
+        </button>
+      ))}
+    </span>
+  );
+  const sortSelect = (
+    <NSelect className="ma-sort" value={sort} onChange={(e) => setSort(e.target.value as Sort)} aria-label="Order">
+      <option value="new">Newest first</option>
+      <option value="name">By name</option>
+      <option value="type">By kind</option>
+      <option value="size">Largest first</option>
+    </NSelect>
+  );
+  // Files for this week: each says why it is here, from what the app knows (a lesson's planned date, homework
+  // due, a hand-in, who shared it, when it was made or changed). Coming this week first, then the latest.
+  const now = Date.now();
+  const today0 = new Date(new Date(now).toDateString()).getTime();
+  const whyOf = (e: Entry, foreign: boolean): { reason: string; at: number; soon: boolean } => {
+    if (foreign && e.doc) return { reason: `From ${e.doc.ownerName} · ${ago(e.at, now)}`, at: e.at, soon: false };
+    if (e.cls) {
+      const t = e.cls.schedule, due = e.cls.due;
+      if (t && t >= today0 && t < today0 + 7 * 864e5) return { reason: `Teaching it ${ahead(t, now)} · ${e.cls.className}`, at: t, soon: true };
+      if (due && due >= today0 && due < today0 + 7 * 864e5) return { reason: `Due ${ahead(due, now)} · ${e.cls.className}`, at: due, soon: true };
+      return { reason: `Added to ${e.cls.className} · ${ago(e.at, now)}`, at: e.at, soon: false };
+    }
+    if (e.hand) return { reason: `${e.hand.learner} handed it in · ${ago(e.at, now)}`, at: e.at, soon: false };
+    if (e.doc) {
+      const made = e.doc.createdAt?.toMillis?.() ?? 0;
+      const withOthers = Object.entries(e.doc.members ?? {}).some(([k, m]) => k !== uid && m.role === 'edit');
+      if (made && e.at - made < 6e4) return { reason: `You made it · ${ago(made, now)}`, at: e.at, soon: false };
+      return { reason: `${withOthers ? 'Changed' : 'You changed it'} · ${ago(e.at, now)}`, at: e.at, soon: false };
+    }
+    if (e.item) return { reason: `You added it · ${ago(e.at, now)}`, at: e.at, soon: false };
+    return { reason: `Changed · ${ago(e.at, now)}`, at: e.at, soon: false };
+  };
+  const classColour = new Map((classLessons.list ?? []).map((l) => [l.className, theme(l.themeColor).accent]));
+  const myName = user?.displayName || 'You';
+  // Renaming happens where the file or folder sits, so from Home, Rename opens that folder in My Files first.
+  const renameThere = (items: MenuItem[], at: string, key: string): MenuItem[] => items.map((it) => (it !== 'sep' && it.label === 'Rename' ? { ...it, onClick: () => (pick('media'), setFolder(at), setSel(new Set([key])), setRenaming(key)) } : it));
+  const homeFiles: HomeFile[] = (() => {
+    const s = q.trim().toLowerCase();
+    const list = [...entries.map((e) => ({ e, foreign: false })), ...foreignDocs.map((e) => ({ e, foreign: true }))]
+      .filter(({ e }) => passes(e) && (!s || e.name.toLowerCase().includes(s)))
+      .map((x) => ({ ...x, why: whyOf(x.e, x.foreign) }))
+      .filter(({ why }) => why.soon || why.at >= now - 7 * 864e5);
+    list.sort((a, b) => (a.why.soon !== b.why.soon ? (a.why.soon ? -1 : 1) : a.why.soon ? a.why.at - b.why.at : b.why.at - a.why.at));
+    const top = list.slice(0, 12);
+    if (sort === 'name') top.sort((a, b) => a.e.name.localeCompare(b.e.name));
+    else if (sort === 'type') top.sort((a, b) => ORDER[a.e.kind] - ORDER[b.e.kind] || a.e.name.localeCompare(b.e.name));
+    else if (sort === 'size') top.sort((a, b) => b.e.size - a.e.size);
+    return top.map(({ e, foreign, why }): HomeFile => {
+      const sub = e.cls?.type && e.cls.type !== 'lesson' ? e.cls.type : subOf(e);
+      const owner = foreign ? e.doc!.ownerName : e.hand ? e.hand.learner : myName;
+      const yt = e.item?.link && e.item.kind === 'video' && /youtu/.test(e.item.link) ? `https://img.youtube.com/vi/${/(?:v=|youtu\.be\/|shorts\/|embed\/)([\w-]{11})/.exec(e.item.link)?.[1] ?? ''}/mqdefault.jpg` : undefined;
+      const foreignMenu: MenuItem[] = [{ label: 'Open', icon: 'fullscreen', onClick: () => void window.open(`/doc/${e.doc?.id}`, '_blank') }];
+      return {
+        key: e.key, name: e.name || kindOf(e), kindLabel: kindOf(e), kind: e.kind, sub,
+        reason: why.reason, owner, ownerInitials: initials(owner), mine: !foreign && !e.hand,
+        location: foreign ? 'Shared with me' : e.cls ? e.cls.className : e.hand ? e.hand.className : e.folder ? leafOf(e.folder) : 'My Files',
+        preview: { kind: e.kind, sub, title: e.name || kindOf(e), colour: (e.cls && classColour.get(e.cls.className)) || kindColour(e.kind), img: (e.item?.kind === 'image' ? e.item.thumb || e.item.link : undefined) || yt, caption: e.item?.script?.[0]?.text },
+        starred: starred.includes(e.key),
+        onOpen: () => (foreign ? void window.open(`/doc/${e.doc?.id}`, '_blank') : openE(e)),
+        onMenu: (el) => (foreign ? openMenuAt(el, foreignMenu) : (setSel(new Set([e.key])), openMenuAt(el, renameThere(entryMenu(e), e.folder, e.key)))),
+        onContext: (ev) => (foreign ? openMenu(ev, foreignMenu) : (setSel(new Set([e.key])), openMenu(ev, renameThere(entryMenu(e), e.folder, e.key)))),
+      };
+    });
+  })();
+  // Folders you use: the folders (a class's, or your own at the top) with the latest files in them.
+  const homeFolders: HomeFolder[] = (() => {
+    const latest = new Map<string, number>();
+    for (const e of entries) {
+      const top = inClasses(e.folder) ? e.folder.split('/').slice(0, 2).join('/') : e.folder.split('/')[0];
+      if (!top || top === CLASSES) continue;
+      latest.set(top, Math.max(latest.get(top) ?? 0, e.at));
+    }
+    return [...latest].sort((a, b) => b[1] - a[1]).slice(0, 4).map(([path]) => {
+      const n = countIn(path), files = n === 1 ? '1 file' : `${n} files`, name = leafOf(path);
+      return {
+        path, name, locked: inClasses(path),
+        where: inClasses(path) ? `In my classes · ${files}` : `In My Files · ${files}`,
+        colour: inClasses(path) ? classColour.get(name) ?? '#5d6f80' : 'var(--app-c, #3667a6)',
+        onOpen: () => (pick('media'), setFolder(path)),
+        onMenu: (el) => openMenuAt(el, renameThere(folderMenu(path), parentOf(path), 'f:' + path)),
+      };
+    });
+  })();
+  // The places on the left, with counts where the app has them to hand.
+  const withMeCount = docsWithMe === null ? null : docsWithMe.filter((d) => d.owner !== uid).length + classLessons.withMe.length;
+  const PLACES: { k: string; label: string; icon: string; on: boolean; count?: number | string | null; go: () => void; drop?: ReturnType<typeof folderDrop> }[] = [
+    { k: 'home', label: 'Home', icon: 'home', on: section === 'home', go: () => (pick('home'), setFolder('')) },
+    { k: 'files', label: 'My Files', icon: 'archive', on: section === 'media' && folder === '' && !recent && !starredView, count: libraryReady ? entries.length : '…', go: () => (pick('media'), setFolder('')), drop: folderDrop('') },
+    { k: 'shared', label: 'Shared with me', icon: 'person', on: section === 'shared', count: withMeCount || null, go: () => pick('shared') },
+    { k: 'folders', label: 'Shared folders', icon: 'groups', on: section === 'folders', go: () => pick('folders') },
+    { k: 'docs', label: 'In my classes', icon: 'classes', on: section === 'docs', go: () => pick('docs') },
+    { k: 'recent', label: 'Recent', icon: 'timer', on: section === 'media' && recent, go: () => (pick('media'), setFolderRaw(''), setStarredView(false), setRecent(true)) },
+    { k: 'starred', label: 'Starred', icon: 'star', on: section === 'media' && starredView, count: starred.length || null, go: () => (pick('media'), setFolderRaw(''), setRecent(false), setStarredView(true)) },
+    { k: 'bin', label: 'Recycle bin', icon: 'trash', on: section === 'bin', go: () => pick('bin') },
+  ];
+  // The short space summary: lessons, recordings, pictures and other files; the full breakdown is in Settings.
+  const docBytesOf = (f: (d: SharedDoc) => boolean) => (allDocs ?? []).filter(f).reduce((n, d) => n + (d.size ?? 0), 0);
+  const itemBytesOf = (f: (i: ArchiveItem) => boolean) => (allItems ?? []).filter(f).reduce((n, i) => n + spaceOf(i), 0);
+  const spaceParts = [
+    { label: 'Lessons', bytes: lessonBytes + docBytesOf((d) => d.kind === 'lesson'), colour: '#c8764a' },
+    { label: 'Recordings', bytes: itemBytesOf((i) => i.kind === 'audio' || i.kind === 'video'), colour: '#a8473a' },
+    { label: 'Pictures', bytes: itemBytesOf((i) => i.kind === 'image') + docBytesOf((d) => d.kind === 'design'), colour: '#6d5bd0' },
+    { label: 'Other files', bytes: docBytesOf((d) => d.kind !== 'lesson' && d.kind !== 'design'), colour: '#a9a49d' },
+  ];
 
   const tile = (en: Entry) => <Card key={en.key} entry={en} chosen={sel.has(en.key)} shared={!!en.item && sharedIds.has(en.item.id)} onClick={clickE(en)} onDoubleClick={() => openE(en)} onDragStart={dragE(en)} onMenu={menuE(en)} name={nameOf(en.key, en.name)} />;
   // In the list, a folder opens in place with a click: what is in it shows below, indented.
@@ -911,13 +1058,13 @@ export function MediaArchive() {
 
   return (
     <div className="shell lib-shell">
-      <TopBar>
+      <TopBar apps={false}>
         <MainNav on="archive" />
       </TopBar>
       <div
         className={'ma' + (over ? ' dropping' : '') + (pane ? ' with-detail' : '')}
         onDragOver={(e) => {
-          if (section !== 'media' || !e.dataTransfer.types.includes('Files')) return;
+          if ((section !== 'media' && section !== 'home') || !e.dataTransfer.types.includes('Files')) return;
           e.preventDefault();
           setOver(true);
         }}
@@ -930,33 +1077,18 @@ export function MediaArchive() {
         }}
       >
         {over && <div className="ma-drop">Drop pictures or sounds to add them{folder ? ` to ${leafOf(folder)}` : ''}</div>}
-        <aside className="ma-side">
+        <aside className="ma-side fh-side">
+          <div className="fh-panel">
             <nav className="ma-nav ma-places" aria-label="My Files">
-              {SECTIONS.map((x) => (
-                <span key={x.k} style={{ display: 'contents' }}>
-                <button type="button" className={section === x.k && (x.k !== 'media' || (folder === '' && !recent && !starredView)) ? 'on' : ''} aria-current={section === x.k ? 'page' : undefined} onClick={() => (pick(x.k), x.k === 'media' && setFolder(''))} {...(x.k === 'media' ? folderDrop('') : {})}>
+              {PLACES.map((x) => (
+                <button key={x.k} type="button" className={x.on ? 'on' : ''} aria-current={x.on ? 'page' : undefined} onClick={x.go} {...(x.drop ?? {})}>
                   <UiIcon name={x.icon} size={16} />
                   <span className="ma-fname">{x.label}</span>
-                  {x.k === 'media' && <b>{libraryReady ? entries.length : '…'}</b>}
+                  {x.count !== undefined && x.count !== null && <b>{x.count}</b>}
                 </button>
-                {x.k === 'media' && (
-                  <button type="button" className={section === 'media' && recent ? 'on' : ''} aria-current={section === 'media' && recent ? 'page' : undefined} onClick={() => (pick('media'), setFolderRaw(''), setStarredView(false), setRecent(true))}>
-                    <UiIcon name="timer" size={16} />
-                    <span className="ma-fname">Recent</span>
-                  </button>
-                )}
-                {x.k === 'media' && (
-                  <button type="button" className={section === 'media' && starredView ? 'on' : ''} aria-current={section === 'media' && starredView ? 'page' : undefined} onClick={() => (pick('media'), setFolderRaw(''), setRecent(false), setStarredView(true))}>
-                    <UiIcon name="star" size={16} />
-                    <span className="ma-fname">Starred</span>
-                    {starred.length > 0 && <b>{starred.length}</b>}
-                  </button>
-                )}
-                </span>
               ))}
             </nav>
             {myOrg && <nav className="ma-nav ma-tree" aria-label={libName(myOrg)}><span className="ma-h">{libName(myOrg)}</span>{libraries.map((f) => <button key={f.id} type="button" className={section === 'library' && openLibrary?.id === f.id ? 'on' : ''} aria-current={section === 'library' && openLibrary?.id === f.id ? 'page' : undefined} onClick={() => chooseLibrary(f.id)}><FolderIcon size={16} /><span className="ma-fname">{f.name}</span></button>)}{!libraries.length && <span className="hint small">No folders here yet. Your organisation’s admins add them.</span>}</nav>}
-            {section === 'media' && (
             <nav className="ma-nav ma-tree" aria-label="Folders">
               <span className="ma-h">Folders</span>
               <Tree parent="" depth={1} />
@@ -964,7 +1096,6 @@ export function MediaArchive() {
                 <UiIcon name="plus" size={14} /> New folder
               </button>
             </nav>
-            )}
             {tags.length > 0 && (
               <div className="ma-tags">
                 <span className="ma-h">Tags</span>
@@ -977,48 +1108,29 @@ export function MediaArchive() {
                 </span>
               </div>
             )}
-            {!libraryReady ? <div className="ma-space small" role="status">Loading your space summary…</div> : <div className="ma-space small">
-              <span className="ma-space-row">
-                <b>{formatBytes(total)}</b>
-                <span className="hint">used of {quota.gb} GB</span>
-              </span>
-              <span className="ma-bar" aria-hidden="true">
-                {KINDS.map((k) => {
-                  const bytes = all.filter((i) => i.kind === k.k).reduce((s, i) => s + spaceOf(i), 0);
-                  return <span key={k.k} className={'k-' + k.k} style={{ width: `${Math.max(bytes ? 0.8 : 0, (bytes / quota.bytes) * 100)}%` }} />;
-                })}
-                <span className="k-docs" style={{ width: `${Math.max(docBytes ? 0.8 : 0, (docBytes / quota.bytes) * 100)}%` }} />
-                <span className="k-lesson" style={{ width: `${Math.max(lessonBytes ? 0.8 : 0, (lessonBytes / quota.bytes) * 100)}%` }} />
-              </span>
-              <span className="ma-legend">
-                {KINDS.map((k) => {
-                  const list = all.filter((i) => i.kind === k.k);
-                  return (
-                    <span key={k.k}>
-                      <i className={'k-' + k.k} />
-                      {k.label}
-                      <b>{list.length ? formatBytes(list.reduce((s, i) => s + spaceOf(i), 0)) : '0'}</b>
-                    </span>
-                  );
-                })}
-              </span>
-              <span className="ma-legend">
-                <span>
-                  <i className="k-docs" />
-                  Collaborative files
-                  <b>{docBytes ? formatBytes(docBytes) : '0'}</b>
-                </span>
-                <span>
-                  <i className="k-lesson" />
-                  Lessons
-                  <b>{acct?.lessonBytes === undefined ? 'Measuring' : formatBytes(lessonBytes)}</b>
-                </span>
-              </span>
-              <span className="ma-space-row"><span>Recycle bin</span><b>{binBytes ? formatBytes(binBytes) : '0 KB'}</b></span>
-              <span className="hint small">{quota.org ? `${quota.org} gives you ${quota.gb} GB.` : `Your plan has ${quota.gb} GB for the whole app.`} Lessons, documents, flashcards, reading notes, pictures and recordings all count. Links take no space.</span>
-            </div>}
-          </aside>
+          </div>
+          <SpaceBox ready={libraryReady} total={total} gb={quota.gb} bytes={quota.bytes} parts={spaceParts} />
+        </aside>
 
+        {section === 'home' && (
+          <main className="ma-main fh-main">
+            {(upBusy || busy) && <BusyToast text={upBusy || busy} onClose={() => (setBusy(''), setUpBusy(''))} />}
+            <HomeView
+              head={<div className="ma-head fh-head"><h1 className="page-title">Home</h1>{addNew}</div>}
+              tools={<>
+                {acct?.over && <div className="ma-full" role="status"><b>Your space is full.</b> You can’t add new pictures, recordings or files until you delete some, or {quota.org ? `${quota.org} gives you more` : 'ask for more space'}.</div>}
+                <div className="ma-bar-row ma-tools fh-tools">{filters}<span style={{ flex: 1 }} />{sortSelect}{!phone && viewSwitch(['icons', 'list'])}</div>
+              </>}
+              folders={filtering ? [] : homeFolders}
+              files={homeFiles}
+              view={view === 'list' ? 'list' : 'grid'}
+              ready={libraryReady}
+              empty={filtering
+                ? <div className="ma-empty fh-empty"><strong>Nothing this week matches</strong><span className="hint">Try another type, person, time or class, or choose Everything.</span></div>
+                : <div className="ma-empty fh-empty"><strong>Nothing for this week yet</strong><span className="hint">Files you make, change or teach this week appear here. Make one with + New, or drop files here to add them.</span></div>}
+            />
+          </main>
+        )}
         {section === 'library' && uid && <main className="ma-main">{openLibrary ? <Suspense fallback={<Loader label="Opening the library" />}><FolderPane key={openLibrary.id} f={openLibrary} uid={uid} me={{ uid, name: user?.displayName || 'Teacher' }} /></Suspense> : <div className="ma-empty"><strong>Nothing in {libName(myOrg)} yet</strong><span className="hint">Your organisation’s admins add its folders. They’ll appear here.</span></div>}</main>}
         {section === 'bin' && uid && <main className="ma-main"><FileBin uid={uid} docs={allDocs || []} items={allItems || []} /></main>}
         {section === 'docs' && uid && (
@@ -1072,7 +1184,7 @@ export function MediaArchive() {
               <div className="ma-head-text">
                 <nav className="ma-crumbs" aria-label="Where you are">
                   <button type="button" className={folder ? '' : 'here'} onClick={() => setFolder('')} {...folderDrop('')}>
-                    My files
+                    My Files
                   </button>
                   {crumbs.map((c) => (
                     <span key={c} className="ma-crumb">
@@ -1083,21 +1195,10 @@ export function MediaArchive() {
                     </span>
                   ))}
                 </nav>
-                <h1 className="page-title">{recent ? 'Recent' : starredView ? 'Starred' : folder ? leafOf(folder) : 'Personal files'}</h1>
+                <h1 className="page-title">{recent ? 'Recent' : starredView ? 'Starred' : folder ? leafOf(folder) : 'My Files'}</h1>
               </div>
-              {/* Classes hold what the classes have; new things are made in My files. */}
-              {!inClasses(folder) && phone && (
-                <button type="button" className="ma-fab" aria-label="New" aria-haspopup="menu" onClick={(e) => openMenuAt(e.currentTarget, newMenu)}>
-                  <UiIcon name="plus" size={24} />
-                </button>
-              )}
-              {!inClasses(folder) && !phone && (
-                <span className="ma-add">
-                  <button type="button" className="btn primary" onClick={(e) => openMenu(e, newMenu)} aria-haspopup="menu">
-                    + New
-                  </button>
-                </span>
-              )}
+              {addNew}
+              {/* Classes hold what the classes have; new things are made in My Files. */}
             </div>
             {acct?.over && <div className="ma-full" role="status"><b>Your space is full.</b> You can’t add new pictures, recordings or files until you delete some, or {quota.org ? `${quota.org} gives you more` : 'ask for more space'}.</div>}
             {(upBusy || busy) && <BusyToast text={upBusy || busy} onClose={() => (setBusy(''), setUpBusy(''))} />}
@@ -1146,59 +1247,19 @@ export function MediaArchive() {
                     <UiIcon name="search" size={16} />
                   </button>
                 )}
-                <span className="ma-filter" ref={filterRef}>
-                  <button type="button" className={'ma-tool wide' + (kinds.length ? ' on' : '')} onClick={() => setFilterOpen((v) => !v)} aria-expanded={filterOpen} data-tip="Show only some kinds">
-                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                      <path d="M4 5h16l-6 7.5V19l-4-2v-4.5z" />
-                    </svg>
-                    {kindsLabel}
-                  </button>
-                  {filterOpen && (
-                    <span className="ma-filter-menu menu" role="menu">
-                      <span className="ma-h">Show</span>
-                      {ALL_KINDS.map((k) => (
-                        <label key={k.k} className="ma-filter-row">
-                          <input type="checkbox" checked={!kinds.length || kinds.includes(k.k)} onChange={(e) => {
-                            const now = kinds.length ? kinds : ALL_KINDS.map((x) => x.k);
-                            const next = e.target.checked ? [...new Set([...now, k.k])] : now.filter((x) => x !== k.k);
-                            setKinds(next.length === ALL_KINDS.length ? [] : next);
-                          }} />
-                          <FileIcon kind={k.k} size={16} label={false} />
-                          {k.label}
-                          <span className="hint">{entries.filter((e) => e.kind === k.k && inTree(e.folder, folder)).length}</span>
-                        </label>
-                      ))}
-                      {kinds.length > 0 && (
-                        <button type="button" className="btn link small" onClick={() => setKinds([])}>
-                          Show everything
-                        </button>
-                      )}
-                    </span>
-                  )}
-                </span>
+                {filters}
                 {tag && (
                   <button type="button" className="ap-chip on" onClick={() => setTag(null)}>
                     {tag} ×
                   </button>
                 )}
                 <span style={{ flex: 1 }} />
-                <NSelect className="ma-sort" value={sort} onChange={(e) => setSort(e.target.value as Sort)} aria-label="Order">
-                  <option value="new">Newest first</option>
-                  <option value="name">By name</option>
-                  <option value="type">By kind</option>
-                  <option value="size">Largest first</option>
-                </NSelect>
+                {sortSelect}
                 <NSelect className="ma-sort" value={group} onChange={(e) => setGroup(e.target.value as Group)} aria-label="Group">
                   <option value="none">No groups</option>
                   <option value="type">Group by kind</option>
                 </NSelect>
-                <span className="seg small-seg ma-views" role="radiogroup" aria-label="View">
-                  {VIEWS.map((v) => (
-                    <button key={v.k} type="button" role="radio" aria-checked={view === v.k} className={view === v.k ? 'on' : ''} onClick={() => setView(v.k)} aria-label={v.label} data-tip={v.label}>
-                      <ViewGlyph k={v.k} />
-                    </button>
-                  ))}
-                </span>
+                {viewSwitch(['icons', 'list', 'time'])}
               </div>
             </div>
             <div ref={filesRef} className={'ma-files' + (box ? ' boxing' : '')} onPointerDown={marquee} onContextMenu={(e) => !(e.target as HTMLElement).closest('[data-sel]') && openMenu(e, emptyMenu)}>
@@ -1208,7 +1269,7 @@ export function MediaArchive() {
                 <div className="ma-empty">
                   <UiIcon name="archive" size={28} />
                   <strong>{starredView && !filtering ? 'Nothing starred yet' : entries.length ? (filtering ? 'Nothing matches' : 'This folder is empty') : 'Your resources library is empty'}</strong>
-                  <span className="hint">{starredView && !filtering ? 'Right-click a file and choose Star. It’ll appear here, wherever it is.' : filtering ? 'Try another search, kind or tag.' : entries.length ? 'Drop files here, add media, or make a task. Drag items onto a folder to move them.' : 'Pictures, recordings and videos you add to a task appear here. Save tasks here from any lesson, or make new ones, to use again in other lessons.'}</span>
+                  <span className="hint">{starredView && !filtering ? 'Right-click a file and choose Star. It’ll appear here, wherever it is.' : filtering ? 'Try another search, type, person, time, class or tag.' : entries.length ? 'Drop files here, add media, or make a task. Drag items onto a folder to move them.' : 'Pictures, recordings and videos you add to a task appear here. Save tasks here from any lesson, or make new ones, to use again in other lessons.'}</span>
                 </div>
               ) : view === 'list' ? (
                 <div className={'ma-list' + (phone ? ' ma-phone' : '')} role="table" aria-label="Library" style={phone ? undefined : columns.style}>
@@ -1485,7 +1546,7 @@ function MoveDialog({ uid, folders, names, count, from, onClose, onMove }: { uid
     head={<>{names.slice(0,3).map((n, i) => <span key={i} className="wn-chip ma-move-chip">{n}</span>)}{names.length > 3 && <span className="wn-chip ma-move-chip">and {names.length - 3} more</span>}</>}
     note={<>Move to <b>My Files{to ? ` / ${to}` : ''}</b></>}
     actions={<><button type="button" className="btn" disabled={busy} onClick={onClose}>Cancel</button><button type="button" className="btn primary" disabled={busy || (from !== null && to === from)} onClick={() => onMove(to)}>Move here</button></>}>
-    <DestinationPicker label="Folders" items={[{id:'',label:'Personal files',detail:'My Files',icon:'archive'},...all.map(folder => ({id:folder,label:leafOf(folder),detail:'My Files / ' + folder,icon:'folder'}))]} selected={to} onSelect={setTo} breadcrumbs={<>My Files{to ? ' / ' + to : ''}</>} onNewFolder={() => {setCreating(true);setError('');}}/>
+    <DestinationPicker label="Folders" items={[{id:'',label:'My Files',detail:'My Files',icon:'archive'},...all.map(folder => ({id:folder,label:leafOf(folder),detail:'My Files / ' + folder,icon:'folder'}))]} selected={to} onSelect={setTo} breadcrumbs={<>My Files{to ? ' / ' + to : ''}</>} onNewFolder={() => {setCreating(true);setError('');}}/>
     {creating && <div className="field"><span>New folder in {to || 'My Files'}</span><div className="row-between" style={{gap:8}}><input autoFocus aria-label="New folder name" value={name} maxLength={80} disabled={busy} onChange={event => setName(event.target.value)} onKeyDown={event => {if(event.key === 'Enter'){event.preventDefault();void create();}}}/><button type="button" className="btn" disabled={busy || !name.trim()} onClick={() => void create()}>{busy ? 'Making…' : 'Make folder'}</button></div></div>}
     {error && <p className="error" role="alert">{error}</p>}
   </Window>;
@@ -1593,7 +1654,7 @@ function Detail({ uid, item, folders, shared, onClose }: { uid: string; item: Ar
       <label className="field">
         <span>Folder</span>
         <NSelect value={item.folder} onChange={(e) => save({ folder: e.target.value })}>
-          <option value="">My files</option>
+          <option value="">My Files</option>
           {folders.map((f) => (
             <option key={f} value={f}>
               {'\u00a0\u00a0'.repeat(f.split('/').length - 1)}

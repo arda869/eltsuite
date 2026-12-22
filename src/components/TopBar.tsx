@@ -58,7 +58,8 @@ export function hereApp(pathname: string, appKey?: string): { k?: string; name: 
 // An app's start page: its first page, with nothing after the app's name.
 const isStartPage = (pathname: string, app: { to: string }, here: Here) => !here.file && !here.path && here.title === undefined && (pathname === '/' || pathname === app.to.split('?')[0]);
 
-// apps={false}: no apps grid (the Resource Hub, SOW-029 item 15: Home, Search and your menu reach every app).
+// apps={false}: a start page in the newer shell (My Files' Home, the Resource Hub; SOW-029 items 14 and 15)
+// has no apps grid: Home, Search and the apps in your menu reach every app.
 export function TopBar({ children, className, apps = true, ...here }: { children?: ReactNode; className?: string; apps?: boolean } & Here) {
   const { user, profile } = useAuth();
   const { pathname } = useLocation();
