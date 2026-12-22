@@ -7434,7 +7434,9 @@ const J = {
     const addWin = s.p.getByRole('dialog', { name: /to a class/ });
     await addWin.getByRole('radio', { name: /Demo/ }).click();
     const [c] = await Promise.all([s.ctx.waitForEvent('page', { timeout: 15000 }), addWin.getByRole('button', { name: /^Add to Demo/ }).click()]);
-    await see(c, 'text=Self-practice', 'the self-practice in the class');
+    await c.locator('.wysiwyg, .ProseMirror').first().waitFor();
+    if (!c.url().includes('/class/')) throw Error('The copy did not open in the class: ' + c.url());
+    if (await lessonTypeNow(c) !== 'Self-practice') throw Error('The copy in the class is not self-practice.');
     return s;
   },
   'Super admins: one made by another opens Super Admin': async (b) => {
