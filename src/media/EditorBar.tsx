@@ -1,5 +1,8 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type MouseEvent, type ReactNode } from 'react';
+import { Link } from 'react-router-dom';
+import { APP_MARKS, AppGlyph, AppLogo, appLogoStroke } from '../components/AppGrid';
 import { UiIcon } from '../components/UiIcon';
+import { getClass } from '../lib/classes';
 import { Chevron } from '../components/Chevron';
 import { openMenuAt, type MenuItem } from '../components/ContextMenu';
 import { MessagesButton } from '../components/MessagesButton';
@@ -8,6 +11,49 @@ import { HelpMenu } from '../help/HelpMenu';
 // The top bar of the Recording and Video editors, built the same way as every top bar (board 09):
 // where you are on the left, the tools for this editor next (every one 36 px high, its label beside
 // its icon, the main action filled, menus with the one chevron), then your things on the right.
+
+// The top left of everything Media Editor opens, as src/identity.css builds it for a file: the app's icon,
+// which goes back, then a tile for the kind (a microphone or a screen with a play sign), then the title
+// above one small line: the kind, where it lives and whether it is saved.
+export function EditorMark({ kind, kindName, where, saved, back, children }: {
+  kind: 'audio' | 'video';
+  kindName?: string;
+  where?: string;
+  saved?: string;
+  back: { label: string; to: string; state?: unknown; name?: string; onClick?: (e: MouseEvent) => void };
+  children: ReactNode;
+}) {
+  return (
+    <span className="ed-mark">
+      <Link to={back.to} state={back.state} className="suite-icon can-back" aria-label={back.name ?? back.label} data-tip={back.label} onClick={back.onClick}>
+        <AppLogo k="media" size={28} />
+        <span className="suite-back" aria-hidden="true"><UiIcon name="back" size={16} /></span>
+      </Link>
+      <span className="ed-kind" data-kind={kind} aria-hidden="true"><AppGlyph glyph={kind === 'video' ? APP_MARKS.video : APP_MARKS.recordings} size={17} strokeWidth={appLogoStroke(36)} /></span>
+      <span className="ed-names">
+        {children}
+        <span className="ed-line">
+          <span>{kindName ?? (kind === 'video' ? 'Video' : 'Recording')}{where ? ` · ${where}` : ''}</span>
+          {saved && <span role="status">{' · '}{saved}</span>}
+        </span>
+      </span>
+    </span>
+  );
+}
+
+// Where a recording or a video lives, in words: its class, or My Files.
+export function useMediaPlace(classId: string) {
+  const mine = !classId || classId.startsWith('user:');
+  const [name, setName] = useState('');
+  useEffect(() => {
+    setName('');
+    if (mine) return;
+    let on = true;
+    void getClass(classId).then((c) => on && setName(c?.name ?? ''), () => {});
+    return () => void (on = false);
+  }, [classId, mine]);
+  return mine ? 'My Files' : name;
+}
 
 type ToolProps = {
   label: string;

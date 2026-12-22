@@ -58,7 +58,8 @@ const MAKE: { label: string; colour: string; glyph: string; make?: DocKind; to?:
   { label: 'Collab document', colour: '#2f6f9f', glyph: APP_MARKS.collab, make: 'doc' },
   { label: 'Flashcards', colour: '#8a4f9e', glyph: FILE_MARKS.flash, make: 'flash' },
   { label: 'Reading Journal', colour: '#3c7c8c', glyph: APP_MARKS.reading, make: 'pd' },
-  { label: 'Recording', colour: '#a8473a', glyph: APP_MARKS.recordings, to: '/studio/sound/new' },
+  { label: 'Recording', colour: '#a8473a', glyph: APP_MARKS.recordings, to: '/media/recording/new' },
+  { label: 'Video', colour: '#a8473a', glyph: APP_MARKS.video, to: '/media/video/new' },
   { label: 'Design', colour: '#6d5bd0', glyph: APP_MARKS.design, to: '/design' },
   { label: 'PDF', colour: '#a6463a', glyph: APP_MARKS.pdf, to: '/pdf' },
 ];

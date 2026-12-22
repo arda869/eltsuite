@@ -19,5 +19,5 @@ export function recordingScript(p: Project): ScriptLine[] {
 }
 export function recordingEditorUrl(classId: string, mediaId: string, archiveId = '') {
   const query = new URLSearchParams({ class: classId, media: mediaId });
-  return `/studio/sound/${encodeURIComponent(archiveId || 'lesson')}?${query}`;
+  return `/media/recording/${encodeURIComponent(archiveId || 'lesson')}?${query}`;
 }

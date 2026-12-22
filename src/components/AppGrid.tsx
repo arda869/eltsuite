@@ -25,6 +25,8 @@ export const APP_MARKS = {
   design: "<circle cx=\"8.3\" cy=\"8.3\" r=\"3.8\"/><rect x=\"12.7\" y=\"12.7\" width=\"7.3\" height=\"7.3\" rx=\"1.4\"/><path d=\"M8.3 13.4l3.9 6.6H4.4z\"/><path d=\"M16.4 3.6v5.4M13.7 6.3h5.4\"/>",
   pdf: "<path d=\"M6.5 3.5h7.6L18.5 8v11a1.5 1.5 0 0 1-1.5 1.5H6.5A1.5 1.5 0 0 1 5 19V5a1.5 1.5 0 0 1 1.5-1.5z\"/><path d=\"M13.8 3.7V8.2h4.5\"/><path d=\"M8.3 12.2h7.4M8.3 15.6h4.6\"/><path d=\"M7.6 15.6h8.8\" stroke-width=\"3.4\" stroke-opacity=\".3\"/>",
   recordings: "<rect x=\"8.8\" y=\"3.5\" width=\"6.4\" height=\"10.5\" rx=\"3.2\"/><path d=\"M5.8 11.3a6.2 6.2 0 0 0 12.4 0M12 17.5v3M9 20.5h6\"/>",
+  // A microphone and a play sign in one frame: recordings and videos are made in one app.
+  media: "<rect x=\"5.2\" y=\"4\" width=\"4.6\" height=\"8.6\" rx=\"2.3\"/><path d=\"M3 10.4a4.5 4.5 0 0 0 9 0M7.5 14.9v4.6M5.3 19.5h4.4\"/><path d=\"M12.8 5h5.9a2.1 2.1 0 0 1 2.1 2.1v8.2a2.1 2.1 0 0 1-2.1 2.1h-5.2\"/><path d=\"M14.7 8.8v4.8l3.7-2.4z\" fill=\"currentColor\"/>",
   video: "<rect x=\"3.5\" y=\"3.8\" width=\"17\" height=\"11.4\" rx=\"2.2\"/><path d=\"M10.6 7.3v4.4l3.7-2.2z\" fill=\"currentColor\"/><path d=\"M3.5 19.5h17\"/><path d=\"M9 17.6v3.8\"/>",
   games: "<rect x=\"3\" y=\"7.5\" width=\"18\" height=\"10.5\" rx=\"5.25\"/><path d=\"M7.8 11v3.6M6 12.8h3.6\"/><circle cx=\"15.4\" cy=\"11.6\" r=\"1.05\" fill=\"currentColor\" stroke=\"none\"/><circle cx=\"17.4\" cy=\"13.9\" r=\"1.05\" fill=\"currentColor\" stroke=\"none\"/>",
   files: "<path d=\"M3.5 7.3A1.8 1.8 0 0 1 5.3 5.5h3.9l2 2.3h7.5a1.8 1.8 0 0 1 1.8 1.8v8.6a1.8 1.8 0 0 1-1.8 1.8H5.3a1.8 1.8 0 0 1-1.8-1.8z\"/><path d=\"M3.5 10.8h17\"/>",
@@ -58,8 +60,7 @@ const APPS: App[] = [
   { k: 'development', group: 'develop', name: 'Teacher’s Companion', about: 'Reflect, plan and talk through your teaching', to: '/coach', teacher: true, color: '#a56748', glyph: APP_MARKS.development, icon: I(APP_MARKS.development) },
   { k: 'pdf', group: 'make', name: 'PDF', about: 'PDFs to write on, alone or together', to: '/pdf', teacher: true, color: '#a6463a', glyph: APP_MARKS.pdf, icon: I(APP_MARKS.pdf) },
   { k: 'design', group: 'make', name: 'Design', about: 'Posters, cards, labelled pictures and classroom games', to: '/design', teacher: true, color: '#6d5bd0', glyph: APP_MARKS.design, icon: I(APP_MARKS.design) },
-  { k: 'video', group: 'make', name: 'Video editor', about: 'Edit classroom videos and reuse characters', to: '/studio/video', teacher: true, color: '#487d87', glyph: APP_MARKS.video, icon: I(APP_MARKS.video) },
-  { k: 'recordings', group: 'make', name: 'Recordings', about: 'Recordings with scripts, to use in any lesson', to: '/recordings', teacher: true, color: '#a8473a', glyph: APP_MARKS.recordings, icon: I(APP_MARKS.recordings) },
+  { k: 'media', group: 'make', name: 'Media Editor', about: 'Recordings and videos with scripts, for any lesson', to: '/media', teacher: true, color: '#a8473a', glyph: APP_MARKS.media, icon: I(APP_MARKS.media) },
   { k: 'messages', group: 'share', name: 'Messages', about: 'Chats with learners and colleagues', to: '/messages', color: '#7a4fa3', glyph: APP_MARKS.messages, icon: I(APP_MARKS.messages) },
   { k: 'colleagues', group: 'share', name: 'Colleagues', about: 'The teachers you work with, and what you share', to: '/colleagues', teacher: true, color: '#4f6b7a', glyph: APP_MARKS.colleagues, icon: I(APP_MARKS.colleagues) },
   { k: 'superadmin', group: 'run', name: 'Super Admin', about: 'Every teacher, organisation and app switch', to: '/admin', teacher: true, color: '#2f2e2d', glyph: APP_MARKS.superadmin, icon: I(APP_MARKS.superadmin) },
@@ -88,7 +89,7 @@ export function AppLogo({ k, size = 30 }: { k: string; size?: number }) {
 
 // Teaching first, then the apps you make and keep materials in, then where ideas come from, then people.
 // Help and running ELT Suite come last.
-const ORDER = ['home', 'classes', 'lessons', 'timetable', 'rooms', 'collab', 'design', 'pdf', 'recordings', 'video', 'files', 'resourcehub', 'development', 'messages', 'colleagues', 'guide', 'superadmin', 'orgadmin'];
+const ORDER = ['home', 'classes', 'lessons', 'timetable', 'rooms', 'collab', 'design', 'pdf', 'media', 'files', 'resourcehub', 'development', 'messages', 'colleagues', 'guide', 'superadmin', 'orgadmin'];
 const rank = (k: string) => (ORDER.indexOf(k) + 1 || 99);
 
 // Fetch an app's code as the pointer reaches its tile, before navigation starts.
@@ -103,7 +104,7 @@ const appModules: Record<string, () => Promise<unknown>> = {
   design: () => import('../pages/AppFiles'),
   pdf: () => import('../pages/AppFiles'),
   development: () => import('../coach/TeacherCompanionPage'),
-  recordings: () => import('../pages/AppFiles'),
+  media: () => import('../pages/AppFiles'),
   files: () => import('../pages/MediaArchive'),
   resourcehub: () => import('../resourceHub/ResourceHubPage'),
   messages: () => import('../pages/MessagesPage'),
@@ -111,7 +112,6 @@ const appModules: Record<string, () => Promise<unknown>> = {
   superadmin: () => import('../pages/AdminPage'),
   orgadmin: () => import('../pages/AdminPage'),
   guide: () => import('../pages/GuidePage'),
-  video: () => import('../video/VideoEditor'),
 };
 const warmedApps = new Set<string>();
 const warmApp = (key: string) => {

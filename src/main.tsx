@@ -124,6 +124,22 @@ function OldFilesAddress() {
   return <Navigate to={'/my-files' + search + hash} replace />;
 }
 
+// Recordings, the Video editor and Record together became Media Editor. Their addresses, kept in messages,
+// bookmarks and emails, open the same thing with its id, its options and its place.
+const MEDIA_MOVED: [string, string][] = [
+  ['/recordings', '/media'],
+  ['/studio/sound/:id', '/media/recording/'],
+  ['/studio/video', '/media/video/new'],
+  ['/studio/video/:id', '/media/video/'],
+  ['/studio/session/:id', '/media/together/'],
+];
+function MediaMoved({ to }: { to: string }) {
+  const { pathname, search, hash, state } = useLocation();
+  // The id as it stands in the address, so nothing in it is decoded and encoded again.
+  const id = to.endsWith('/') ? pathname.replace(/\/+$/, '').split('/').pop() : '';
+  return <Navigate to={to + id + search + hash} state={state} replace />;
+}
+
 function ClassAssistantRedirect() {
   const { classId } = useParams();
   return <Navigate to={`/class/${classId}`} replace />;
@@ -330,15 +346,17 @@ createRoot(document.getElementById('root')!).render(
           <Route path="/quiz-results/:runId" element={<TeacherOnly><QuizResultsPage /></TeacherOnly>} />
           <Route path="/games" element={<TeacherOnly><GamesRetiredPage /></TeacherOnly>} />
           <Route path="/design" element={<TeacherOnly><AppFiles app="design" /></TeacherOnly>} />
-          <Route path="/recordings" element={<TeacherOnly><AppFiles app="recordings" /></TeacherOnly>} />
+          <Route path="/media" element={<TeacherOnly><AppFiles app="media" /></TeacherOnly>} />
+          <Route path="/media/recording/new" element={<TeacherOnly><ComputerOnly what="Media Editor"><SoundUploadStudio /></ComputerOnly></TeacherOnly>} />
+          <Route path="/media/recording/:id" element={<TeacherOnly><ComputerOnly what="Media Editor"><SoundStudio /></ComputerOnly></TeacherOnly>} />
+          <Route path="/media/video" element={<Navigate to="/media/video/new" replace />} />
+          <Route path="/media/video/:id" element={<TeacherOnly><ComputerOnly what="Media Editor"><VideoEditor /></ComputerOnly></TeacherOnly>} />
+          <Route path="/media/together/:id" element={<TeacherOnly><ComputerOnly what="Media Editor"><StudioSession /></ComputerOnly></TeacherOnly>} />
+          {/* Media Editor's addresses before it was one app. Links kept anywhere open the same thing. */}
+          {MEDIA_MOVED.map(([path, to]) => <Route key={path} path={path} element={<MediaMoved to={to} />} />)}
           <Route path="/s/:id" element={<SharedPage />} />
           <Route path="/call/:code" element={<CallPage />} />
           <Route path="/studio/task/:id" element={<TeacherOnly><ComputerOnly what="The task editor"><TaskStudio /></ComputerOnly></TeacherOnly>} />
-          <Route path="/studio/session/:id" element={<TeacherOnly><ComputerOnly what="The recording studio"><StudioSession /></ComputerOnly></TeacherOnly>} />
-          <Route path="/studio/video" element={<Navigate to="/studio/video/new" replace />} />
-          <Route path="/studio/video/:id" element={<TeacherOnly><ComputerOnly what="The video editor"><VideoEditor /></ComputerOnly></TeacherOnly>} />
-          <Route path="/studio/sound/new" element={<TeacherOnly><ComputerOnly what="The sound editor"><SoundUploadStudio /></ComputerOnly></TeacherOnly>} />
-          <Route path="/studio/sound/:id" element={<TeacherOnly><ComputerOnly what="The sound editor"><SoundStudio /></ComputerOnly></TeacherOnly>} />
           <Route path="/doc/:id" element={<SignedIn><DocPage /></SignedIn>} />
           <Route path="/doc/k/:key" element={<SignedIn><DocPage /></SignedIn>} />
           <Route path="/settings" element={<SignedIn><SettingsPage /></SignedIn>} />

@@ -1,5 +1,6 @@
 import {
   collection,
+  deleteDoc,
   doc,
   getDoc,
   getDocs,
@@ -159,6 +160,20 @@ export async function listProjects(uid: string) {
     }))
     .sort((a, b) => b.updatedAt - a.updatedAt);
 }
+export type SavedProject = { id: string; project: VideoProject; updatedAt: number };
+// The videos being made, kept up to date (Media Editor's list).
+export const watchProjects = (uid: string, then: (list: SavedProject[]) => void) =>
+  onSnapshot(
+    collection(db, "users", uid, "videoProjects"),
+    (s) =>
+      then(
+        s.docs
+          .filter((d) => Array.isArray(d.data().project?.tracks))
+          .map((d) => ({ id: d.id, project: d.data().project as VideoProject, updatedAt: Number(d.data().updatedAt) || 0 })),
+      ),
+    () => then([]),
+  );
+export const removeProject = (uid: string, id: string) => deleteDoc(doc(db, "users", uid, "videoProjects", id));
 export async function removeAsset(asset: VideoAsset) {
   const batch = writeBatch(db);
   for (let i = 0; i < asset.parts; i++)

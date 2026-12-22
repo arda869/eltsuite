@@ -14,7 +14,8 @@ const VideoEditor = lazy(() => import('../video/VideoEditor').then(m => ({ defau
 // Adding a sound or video: record it here, upload a sound file, use one from the resources library,
 // or link to YouTube or a file on the web.
 
-export type MediaTab = 'record' | 'upload' | 'archive' | 'link';
+// record and video open their editor straight away; the others are pages of the window.
+export type MediaTab = 'record' | 'video' | 'upload' | 'archive' | 'link';
 export type Picked = { mediaId: string; archiveId: string; kind: 'audio' | 'video'; title: string };
 const MAX_MIN = 20;
 
@@ -97,7 +98,7 @@ export function MediaDialog({ classId, tab: start = 'record', onPick, onClose, f
     { k: 'record', label: 'Record', icon: 'mic', about: 'Record your voice here and tidy it up.' },
     { k: 'link', label: 'YouTube or link', icon: 'link', about: 'Nothing is uploaded, so links take no space.' },
   ];
-  if (videoFile) return createPortal(<div className="sx-full" role="dialog" aria-modal="true" aria-label="Video editor"><Suspense fallback={<div role="status">Opening the video editor…</div>}><VideoEditor initialFile={videoFile} classId={classId} onBack={onClose} onSaved={s => onPick({ ...s, kind: 'video' })} /></Suspense></div>, document.body);
+  if (videoFile || start === 'video') return createPortal(<div className="sx-full" role="dialog" aria-modal="true" aria-label="Media Editor: video"><Suspense fallback={<div role="status">Opening your video…</div>}><VideoEditor initialFile={videoFile ?? undefined} classId={classId} onBack={onClose} onSaved={s => onPick({ ...s, kind: 'video' })} /></Suspense></div>, document.body);
   if (source)
     return createPortal(
       <div className="sx-full" role="dialog" aria-modal="true" aria-label="Recording editor" onKeyDown={(e) => e.stopPropagation()}>
@@ -146,7 +147,8 @@ export function MediaDialog({ classId, tab: start = 'record', onPick, onClose, f
             <span className="hint">{onPictures ? `Pictures (JPG, PNG) go straight in. Sounds (MP3, M4A, WAV, up to ${MAX_MIN} minutes) open in the editor to trim and clean up.` : 'You can trim it, clean it up and make it smaller next.'}</span>
             <input ref={file} type="file" accept={onPictures ? 'image/*,audio/*,video/*' : 'audio/*,video/*'} multiple={!!onPictures} hidden onChange={(e) => (e.target.files && take2(e.target.files), (e.target.value = ''))} />
           </div>
-          <span className="hint">Videos open in the Video editor with their pictures and sound. Save the finished video to add it here. Videos can be up to 100 MB; use a link for larger files.</span>
+          <span className="hint">Videos open in Media Editor with their pictures and sound. Save the finished video to add it here. Videos can be up to 100 MB; use a link for larger files.</span>
+          <span className="hint">Want to make one? Make a recording or a video in <a href="/media" target="_blank" rel="noopener">Media Editor</a>. It’s in My Files when you’re done.</span>
         </>
       ) : tab === 'archive' ? (
         <ArchivePicker uid={user?.uid} kind="sound" onPick={fromArchive} busy={!!busy} onUpload={() => setTab('upload')} />

@@ -623,8 +623,8 @@ export function MediaArchive() {
     if (en.cls) return open(`/class/${en.cls.classId}/lesson/${en.cls.itemId}`, e);
     if (en.doc) return open(`/doc/${en.doc.id}`, e);
     if (en.item?.kind === 'image') return void openDesignerImage(en.item, e);
-    if (en.item?.kind === 'video' && en.item.home && !en.item.link) return open(`/studio/video/file-${en.item.id}`, e);
-    if (en.item?.kind === 'audio' && en.item.home && !en.item.link) return open(`/studio/sound/${en.item.id}`, e);
+    if (en.item?.kind === 'video' && en.item.home && !en.item.link) return open(`/media/video/file-${en.item.id}`, e);
+    if (en.item?.kind === 'audio' && en.item.home && !en.item.link) return open(`/media/recording/${en.item.id}`, e);
     setSel(new Set([en.key]));
   };
   const saveFile = (en: Entry) => void downloadAnyFile(en.doc!.id, en.doc!.file ? { ...en.doc!.file, name: dlName(en.doc!) } : undefined, en.doc!.title).catch((error) => void tell(error instanceof Error ? error.message : 'We couldn’t download the file just now. Try again.'));
@@ -780,9 +780,10 @@ export function MediaArchive() {
     { label: 'PDF…', icon: 'annotate', hint: 'write on it with others', onClick: () => pdfIn.current?.click() },
     { label: 'Upload a file…', icon: 'upload', hint: 'Word, Excel or any other kind', onClick: () => anyIn.current?.click() },
     'sep',
-    { label: 'Video editor', icon: 'video', hint: 'edit clips and reuse characters', onClick: () => open('/studio/video/new') },
-    { label: 'Recording', icon: 'mic', onClick: () => setDialog({ tab: 'record' }) },
-    { label: 'Recording, with colleagues', icon: 'person', onClick: () => setTogether(true) },
+    { label: 'Recording', icon: 'mic', group: 'Media Editor', hint: 'sound with a script', onClick: () => setDialog({ tab: 'record' }) },
+    { label: 'Video', icon: 'video', hint: 'pictures, sound, captions', onClick: () => open('/media/video/new') },
+    { label: 'Record together', icon: 'groups', hint: 'with colleagues', onClick: () => setTogether(true) },
+    'sep',
     { label: 'Pictures…', icon: 'picture', hint: 'or paste one here', onClick: () => picIn.current?.click() },
     { label: 'Recordings or videos…', icon: 'upload', onClick: () => setDialog({ tab: 'upload' }) },
   ];
@@ -1728,10 +1729,9 @@ function Detail({ uid, item, folders, shared, onOpen, onClose }: { uid: string; 
         >
           <UiIcon name={item.link ? 'link' : 'import'} size={14} /> {item.link ? 'Open the link' : 'Download'}
         </button>
-        {item.kind === 'video' && !item.link && item.home && !phone && (<button type="button" className="btn small-btn" onClick={(e) => onOpen(`/studio/video/file-${item.id}`, e)}><UiIcon name="video" size={14} /> Video editor</button>)}
-        {item.kind === 'audio' && !item.link && item.home && !phone && (
-          <button type="button" className="btn small-btn" onClick={(e) => onOpen(`/studio/sound/${item.id}`, e)}>
-            <UiIcon name="edit" size={14} /> Recording editor
+        {item.kind !== 'image' && !item.link && item.home && !phone && (
+          <button type="button" className="btn small-btn" onClick={(e) => onOpen(item.kind === 'video' ? `/media/video/file-${item.id}` : `/media/recording/${item.id}`, e)}>
+            <UiIcon name="edit" size={14} /> Open in Media Editor
           </button>
         )}
         <button type="button" className="btn small-btn" onClick={() => setSharing(true)}>

@@ -26,11 +26,8 @@ import { useAuth } from '../lib/auth';
 import { newId } from '../lib/tasks';
 import { askChoice, askText } from '../lib/ask';
 import { useLeaveGuard } from '../lib/leaveGuard';
-import { SuiteMark } from '../components/Wordmark';
-import { SUITE_APPS } from '../components/AppGrid';
-import { EditorBarYours, EditorTool } from './EditorBar';
+import { EditorBarYours, EditorMark, EditorTool, useMediaPlace } from './EditorBar';
 
-const RECORDINGS_COLOR = SUITE_APPS.find((a) => a.k === 'recordings')?.color ?? '#a8473a';
 import { openMenu, type MenuItem } from '../components/ContextMenu';
 import { UiIcon } from '../components/UiIcon';
 import { SuggestionInput } from '../components/SuggestionInput';
@@ -1328,6 +1325,7 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
   // Unsaved work: anything recorded or changed since this opened. A draft that was carried on with is unsaved from the start.
   const opened = useRef(draft ? null : { p: initial, title: source.name });
   const changed = !opened.current || p !== opened.current.p || title !== opened.current.title;
+  const place = useMediaPlace(classId);
   const unsaved = !!rec || changed;
   const letGo = useUnloadWarning(unsaved);
   const root = useRef<HTMLDivElement>(null);
@@ -1474,15 +1472,13 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
       }} />
       {together && <Suspense fallback={null}><RecordTogether onClose={() => setTogether(false)} /></Suspense>}
       <div className="sx-bar">
-        <a href="/recordings" className="sx-suite" aria-label={`Leave the Recording editor: ${backLabel}`} data-tip={backLabel} onClick={(e) => {
+        <EditorMark kind="audio" where={place} saved={unsaved ? 'Unsaved changes' : source.blank || recId === 'new' ? 'Not saved yet' : 'Saved'} back={{ to: '/media', label: backLabel, name: `Leave the Recording editor: ${backLabel}`, onClick: (e) => {
           e.preventDefault();
           if (unsaved) void leaveBy('mark');
           else onBack();
-        }}>
-          <SuiteMark app="Recordings" color={RECORDINGS_COLOR} iconKey="recordings" dark />
-        </a>
-        <span className="sx-sep" aria-hidden="true" />
+        } }}>
         <input ref={nameRef} className="sx-name" size={Math.max(18, title.length + 2)} value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Name the recording" aria-label="Name" />
+        </EditorMark>
         {transcribing && <span className="sx-transcribing" role="status"><AiMark active size={18} /> Drafting an editable script…</span>}
         {error && <span className="hint warn">{error}</span>}
         <span className="sx-fill" />

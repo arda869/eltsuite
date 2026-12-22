@@ -167,7 +167,7 @@ export const TRUST: TrustDoc[] = [
       </ul> },
       { id: 'test', h: 'How we test', body: <p>Every change runs through journeys that use the main screens as teachers and learners do. They check accessibility with axe in light and dark appearance. We also check new screens by keyboard.</p> },
       { id: 'known', h: 'What we know isn’t fully accessible yet', body: <ul>
-        <li>The video editor, sound editor, recording studio and task editor need a computer. They work best with a mouse or trackpad.</li>
+        <li>Media Editor, Record together and the task editor need a computer. They work best with a mouse or trackpad.</li>
         <li>Drawing and placing things freely in Design and on PDFs needs a pointer. You can still move and resize things with the keyboard and the layers panel.</li>
         <li>Some older uploaded PDFs and pictures don’t have text descriptions. Scanned PDFs can be read with OCR to add a text layer.</li>
       </ul> },
