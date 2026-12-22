@@ -120,7 +120,7 @@ export function RecordingNotice({ call }: { call: OpenCall }) {
 
 // The teacher who started it: their screen stops it when the lesson ends, and when they leave.
 // (If their computer goes to sleep, Daily and the scheduled job stop it.)
-const LEFT_MS = 5000;
+const MOVED_MS = 5000;
 function useAutoStop(call: OpenCall, now: RecordingNow | null) {
   const { user } = useAuth();
   const mine = !!now && now.by === user?.uid;
@@ -134,8 +134,11 @@ function useAutoStop(call: OpenCall, now: RecordingNow | null) {
   useEffect(
     () => () => {
       const r = latest.current;
+      if (!r) return;
       // The window may only be changing shape, or the call moving to a group room or another tab.
-      if (r) window.setTimeout(() => (openCallNow() ?? callElsewhere())?.classId !== r.classId && void askRecording({ action: 'stop', ...r }).catch(() => {}), LEFT_MS);
+      const left = () => (openCallNow() ?? callElsewhere())?.classId !== r.classId;
+      const stop = () => void askRecording({ action: 'stop', ...r }).catch(() => {});
+      window.setTimeout(() => (left() ? stop() : window.setTimeout(() => left() && stop(), MOVED_MS)));
     },
     [],
   );

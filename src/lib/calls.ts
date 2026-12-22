@@ -131,8 +131,10 @@ bc?.addEventListener('message', (e) => {
   if (m.tab === tab) return;
   if (m.t === 'claim' && current) {
     // The call moved to another tab: it stops here, without ending it for the others.
+    rset({ call: current, at: Date.now() });
     set(null);
     stopEngine();
+    return;
   }
   if (m.t === 'here' && m.call) rset({ call: m.call, at: Date.now() });
   if (m.t === 'gone' || m.t === 'claim') rset(null);

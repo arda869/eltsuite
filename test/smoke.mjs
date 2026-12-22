@@ -7181,15 +7181,18 @@ const J = {
     await L.locator('.lrec-notice', { hasText: 'This room isn’t' }).waitFor();
     // Leaving the call stops it, and the notice comes down for everyone.
     await openRoom(T); await T.locator('.ks .ks-leave').click();
-    await L.locator('.lrec-notice').waitFor({ state: 'detached', timeout: 20000 });
+    await T.waitForFunction(async (c) => { const { doc, getDoc } = await import('/test/mock/firestore.ts'); return (await getDoc(doc({}, 'classes', c, 'live', 'recording'))).data()?.on === false; }, demo.classId);
+    await openRoom(L); await L.locator('.ks .ks-leave').waitFor(); await L.waitForTimeout(300);
+    if (await L.locator('.lrec-notice').count()) throw Error('The notice should come down when recording stops.');
+    await L.locator('.ks .ks-leave').click();
     // The lesson and the class list it. Learners have nothing until it is shared.
     await L.goto(`${BASE}/`);
-    await L.locator('.lh-card').first().waitFor();
+    await L.getByText('Present perfect: experiences').first().waitFor(); await L.getByRole('dialog', { name: 'Choose a profile picture' }).getByRole('button', { name: 'Later' }).click();
     if (await L.getByText('Lesson recordings').count()) throw Error('A learner should not see a recording that isn’t shared.');
     await T.goto(`${BASE}/class/${demo.classId}?tab=reports`);
     const panel = T.locator('.lrec-panel');
     await panel.getByRole('button', { name: /^Watch / }).waitFor();
-    await panel.getByText(/^Deleted on /).waitFor();
+    await panel.getByText(/^Will be deleted on /).waitFor();
     await axe(T, 'A class’s recordings', A11Y_FOUND);
     await panel.getByRole('button', { name: /^Watch / }).click();
     await T.locator('.lrec-watch video').waitFor();

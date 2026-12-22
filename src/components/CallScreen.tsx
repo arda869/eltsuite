@@ -114,7 +114,7 @@ function TileView({ t, s, big, teacher, small }: { t: Tile; s: EngineState; big?
       {t.video && t.videoTrack ? <Video track={t.videoTrack} mirror={t.local} /> : <Face t={t} big={big} />}
       <span className="ks-name">
         {!t.audio && (
-          <span className="ks-muted" aria-label="Microphone off">
+          <span className="ks-muted" role="img" aria-label="Microphone off">
             <I n="micOff" s={13} />
           </span>
         )}
@@ -123,7 +123,7 @@ function TileView({ t, s, big, teacher, small }: { t: Tile; s: EngineState; big?
         {t.role === 'guest' && <i className="ks-role">Guest</i>}
       </span>
       {hand && (
-        <span className="ks-hand" aria-label="Hand raised">
+        <span className="ks-hand" role="img" aria-label="Hand raised">
           <I n="hand" s={15} />
         </span>
       )}

@@ -30,3 +30,6 @@
 }
 .lrec-open { display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px 0; border: 0; background: transparent; color: var(--ink); text-align: left; font: inherit; cursor: pointer; }
 .lrec-open:hover b { text-decoration: underline; }
+
+/* In a small call window the notice takes a line, so the list of people scrolls instead of covering the controls. */
+.ks .ks-people { overflow-y: auto; }

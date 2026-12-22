@@ -59,7 +59,7 @@ function Row({ r, named, onWatch }: { r: Recording; named: boolean; onWatch: () 
           {named ? `${when(r.startedAt)} · ` : ''}
           {r.status === 'recording' ? 'Recording now' : r.status === 'processing' ? 'Getting ready. This can take a few minutes.' : `${length(r.seconds)} · by ${r.byName}`}
         </span>
-        {r.status !== 'recording' && <span className="hint">Deleted on {day(r.expiresAt)}</span>}
+        {r.status !== 'recording' && <span className="hint">Will be deleted on {day(r.expiresAt)}</span>}
       </span>
       {ready && (
         <span className="lrec-row-acts">
