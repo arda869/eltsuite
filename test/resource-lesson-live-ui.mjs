@@ -15,6 +15,8 @@ if (vite) {
   }
   if (!ready) { process.kill(-vite.pid); throw new Error('The local lesson preview server did not start.'); }
 }
+// The lesson's menus (File, Edit, … Teach, Tools) hold what the More button held; a phone keeps More.
+const openLessonMenu = async (page, name) => { const menu = page.getByRole('menu', { name, exact: true }); if (await menu.isVisible().catch(() => false)) return menu; await page.getByRole('menubar', { name: 'Lesson menus' }).getByRole('menuitem', { name, exact: true }).click(); await menu.waitFor(); return menu; };
 const browser = await chromium.launch({ headless: true, ...(process.platform === 'darwin' ? { channel: 'chrome' } : {}) });
 try {
   const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
@@ -118,7 +120,7 @@ try {
     localStorage.setItem('rll.fixture', JSON.stringify(fixture));
   });
   await teacher.goto(`${base}/doc/standalone-file`);
-  await teacher.getByRole('button', { name: 'More', exact: true }).waitFor();
+  await teacher.getByRole('menubar', { name: 'Lesson menus' }).waitFor();
   await teacher.setViewportSize({ width: 1280, height: 800 });
   const header = await teacher.locator('.dp.k-lesson > .suite-topbar').boundingBox();
   // The Screen and Paper switch left the bar (December top bars); As a learner is the view control there.
@@ -149,12 +151,11 @@ try {
   await teacher.getByRole('button', { name: 'Close task settings' }).click();
   if (screenshots) await teacher.screenshot({ path: `${screenshots}/live-lesson-file-layout-900.png` });
   await teacher.setViewportSize({ width: 1280, height: 850 });
-  await teacher.getByRole('button', { name: 'More', exact: true }).click();
+  await openLessonMenu(teacher, 'Teach');
   await teacher.getByRole('menuitem', { name: /Invite learners/ }).waitFor();
   await teacher.keyboard.press('Escape');
-  await teacher.locator('.lf-ai-tools > summary').click();
-  await teacher.getByRole('button', { name: 'Discuss with Teacher’s Companion' }).waitFor();
-  await teacher.locator('.lf-ai-tools > summary').click();
+  await (await openLessonMenu(teacher, 'Tools')).getByRole('menuitem', { name: 'Discuss with Teacher’s Companion', exact: true }).waitFor();
+  await teacher.keyboard.press('Escape');
   await teacher.evaluate(()=>(localStorage.setItem('ll.sheetView','1'),window.dispatchEvent(new CustomEvent('elt:lesson-view',{detail:'paper'}))));
   await teacher.locator('.lesson-file-shell .sh-split').waitFor();
   await teacher.getByRole('button', { name: 'As a learner', exact: true }).click();
@@ -171,7 +172,7 @@ try {
   assert.ok(editorLayout.task && editorLayout.notes && Math.abs(editorLayout.task.left - editorLayout.notes.left) <= 1 && Math.abs(editorLayout.task.right - editorLayout.notes.right) <= 1, `task and notes share the same edges: ${JSON.stringify(editorLayout)}`);
   assert.ok(editorLayout.notes.top - editorLayout.task.bottom >= 8 && editorLayout.notes.top - editorLayout.task.bottom <= 12, `notes sit directly below the task: ${JSON.stringify(editorLayout)}`);
   assert.ok(editorLayout.toolbarVisible, 'the teacher notes toolbar is ready without an extra click');
-  assert.equal(await teacher.locator('.lesson-file-shell .lesson-title').inputValue(), 'My standalone lesson');
+  assert.equal(await teacher.locator('.dp.k-lesson > .suite-topbar input.dp-title').inputValue(), 'My standalone lesson');
   const notesEditor = teacher.locator('.lesson-file-shell .pn .ProseMirror');
   await notesEditor.fill('Private teaching reminder');
   await teacher.waitForFunction(() => JSON.parse(localStorage.getItem('mockfs'))['sharedDocs/standalone-file/taskNotes/task-1']?.text === 'Private teaching reminder');
@@ -184,7 +185,7 @@ try {
   if (screenshots) await teacher.screenshot({ path: `${screenshots}/live-lesson-file-mobile.png` });
   await teacher.setViewportSize({ width: 1280, height: 850 });
   if (screenshots) await teacher.screenshot({ path: `${screenshots}/live-lesson-file-entry.png` });
-  await teacher.getByRole('button', { name: 'More', exact: true }).click();
+  await openLessonMenu(teacher, 'Teach');
   await teacher.getByRole('menuitem', { name: /Invite learners/ }).click();
   const invite = teacher.getByRole('dialog', { name: 'Invite learners live' });
   await invite.getByText('482193', { exact: true }).waitFor();
@@ -216,12 +217,12 @@ try {
   assert.match(teacher.url(), /\/resource-hub\/lesson\/live\/file-run/);
   await teacher.goto(`${base}/doc/class-origin-file`);
   await teacher.locator('.lesson-file-shell .task-list').waitFor();
-  await teacher.getByRole('button', { name: 'More', exact: true }).click();
+  await openLessonMenu(teacher, 'Teach');
   assert.equal(await teacher.getByRole('menuitem', { name: /Invite learners/ }).count(), 0);
   await teacher.keyboard.press('Escape');
   await teacher.goto(`${base}/doc/legacy-file`);
   await teacher.locator('.lesson-file-shell .task-list').waitFor();
-  await teacher.getByRole('button', { name: 'More', exact: true }).click();
+  await openLessonMenu(teacher, 'Teach');
   assert.equal(await teacher.getByRole('menuitem', { name: /Invite learners/ }).count(), 0);
   await teacher.keyboard.press('Escape');
   await teacher.evaluate(async () => {
@@ -234,11 +235,11 @@ try {
   });
   await teacher.goto(`${base}/doc/standalone-file`);
   await teacher.locator('.lesson-file-shell .task-frame .frame-inner').waitFor();
-  await teacher.getByRole('button', { name: 'More', exact: true }).click();
+  await openLessonMenu(teacher, 'Teach');
   // It still goes live (the game stays sealed for learners, see resource-lesson-live.mjs), and says so.
   const blockedInvite = teacher.getByRole('menuitem', { name: /Invite learners/ });
   assert.equal(await blockedInvite.isDisabled(), false, 'a standalone lesson with communicative cards can still go live');
-  await teacher.getByText('Learners do the other tasks; play games from a Class lesson').waitFor();
+  // The Teach menu keeps its rows short; the note beside the lesson's controls says where games are played live.
   const blockedReason = teacher.locator('.lf-live-limit');
   assert.equal(await blockedReason.textContent(), 'Live games: teach from a Class lesson');
   if (screenshots) await teacher.screenshot({ path: `${screenshots}/standalone-communicative-invite-blocked.png` });

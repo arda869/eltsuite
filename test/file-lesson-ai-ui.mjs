@@ -3,6 +3,7 @@ import { spawn } from 'node:child_process';
 import { chromium } from 'playwright';
 
 const base = process.env.TEST_BASE_URL || 'http://localhost:5186';
+const openTools = async page => { const menu = page.getByRole('menu', { name: 'Tools', exact: true }); if (await menu.isVisible().catch(() => false)) return menu; await page.getByRole('menubar', { name: 'Lesson menus' }).getByRole('menuitem', { name: 'Tools', exact: true }).click(); await menu.waitFor(); return menu; };
 const vite = process.env.TEST_BASE_URL ? null : spawn(process.execPath, ['node_modules/vite/bin/vite.js', '--config', 'test/vite.config.ts', '--port', '5186'], { stdio: 'ignore', detached: true });
 if (vite) {
   let ready = false;
@@ -31,15 +32,13 @@ try {
     localStorage.setItem('fileAi.fixture', JSON.stringify({ result: { title: 'A new question', instructions: 'Choose the answer.', content: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'The answer is ' }, { type: 'gap', attrs: { id: 'new-gap', answers: [] } }] }] }, key: { 'new-gap': { kind: 'gap', answers: ['blue'] } }, notes: 'Ask why blue fits.' } }));
   });
   await page.goto(`${base}/doc/standalone-ai-file`);
-  await page.locator('.lf-ai-tools > summary').click();
-  await page.getByRole('button', { name: 'Make a task with AI' }).click();
+  await (await openTools(page)).getByRole('menuitem', { name: 'Make a task with AI', exact: true }).click();
   await page.getByRole('dialog', { name: 'Make a task with AI' }).getByRole('button', { name: 'Generate draft' }).click();
   await page.getByRole('heading', { name: 'A new question' }).waitFor();
   assert.equal(await page.evaluate(() => Object.hasOwn(JSON.parse(localStorage.getItem('fileAi.request')), 'minutes')), false, 'default duration follows the teacher request, not a forced ten minutes');
   assert.equal(await page.locator('.lesson-file-shell .task-list .task-row').count(), 1, 'reviewing does not add a task');
   await page.getByRole('dialog', { name: 'Make a task with AI' }).getByRole('button', { name: 'Close', exact: true }).click();
-  await page.locator('.lf-ai-tools > summary').click();
-  await page.getByRole('button', { name: 'Resume AI draft' }).click();
+  await (await openTools(page)).getByRole('menuitem', { name: 'Resume AI draft', exact: true }).click();
   await page.getByRole('heading', { name: 'A new question' }).waitFor();
   await page.getByRole('button', { name: 'Add task to lesson' }).click();
   await page.getByRole('button', { name: /A new question/ }).waitFor();
@@ -74,8 +73,7 @@ try {
       notes: 'After checking the evidence, invite learners to compare their recommendations.',
     } }));
   });
-  await page.locator('.lf-ai-tools > summary').click();
-  await page.getByRole('button', { name: 'Make a task with AI' }).click();
+  await (await openTools(page)).getByRole('menuitem', { name: 'Make a task with AI', exact: true }).click();
   const reviewDialog = page.getByRole('dialog', { name: 'Make a task with AI' });
   const request = 'A 60-minute IELTS Academic reading lesson, with a lead-in, True/False/Not Given tasks and final discussion.';
   await reviewDialog.getByRole('textbox', { name: /What would you like/ }).fill(request);
@@ -124,8 +122,7 @@ try {
   assert.ok(!(await page.locator('.lesson-file-shell .task-frame').innerText()).includes('visitor totals before and during the trial'), 'private exit model is absent from the learner page');
   await page.getByRole('button', { name: 'As a learner', exact: true }).click();
   await page.evaluate(()=>(localStorage.setItem('ll.sheetView',''),window.dispatchEvent(new CustomEvent('elt:lesson-view',{detail:'screen'}))));
-  await page.locator('.lf-ai-tools > summary').click();
-  await page.getByRole('button', { name: 'Make a task with AI' }).click();
+  await (await openTools(page)).getByRole('menuitem', { name: 'Make a task with AI', exact: true }).click();
   await reviewDialog.getByRole('textbox', { name: /What would you like/ }).fill(request);
   await reviewDialog.getByRole('button', { name: 'Duration' }).click();
   await page.getByRole('option', { name: '60 minutes', exact: true }).click();
