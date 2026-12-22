@@ -1,4 +1,5 @@
 import { tell } from '../lib/ask';
+import { NSelect } from '../components/Select';
 import { mergeAttributes, Node } from '@tiptap/core';
 import { NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from '@tiptap/react';
 import { useEffect, useRef, useState } from 'react';
@@ -241,16 +242,16 @@ function UploadPanel({ node, update }: ElementProps) {
           </div>
           <label className="el-field">
             <span className="el-label">Largest file</span>
-            <select value={a.maxMB} onChange={(e) => update({ maxMB: Number(e.target.value) })}>
+            <NSelect value={a.maxMB} onChange={(e) => update({ maxMB: Number(e.target.value) })}>
               {SIZES.map((s) => <option key={s} value={s}>{s} MB</option>)}
-            </select>
+            </NSelect>
           </label>
           <PHint>{a.maxMB >= 10 ? 'Large files use up the free space quickly; most work fits in 5 MB.' : 'On the free plan, smaller files are better. Photos shrink to under 1 MB.'}</PHint>
           <label className="el-field">
             <span className="el-label">Files per learner</span>
-            <select value={a.maxFiles} onChange={(e) => update({ maxFiles: Number(e.target.value) })}>
+            <NSelect value={a.maxFiles} onChange={(e) => update({ maxFiles: Number(e.target.value) })}>
               {[1, 2, 3, 4, 5, 10].map((n) => <option key={n} value={n}>{n === 1 ? 'One file' : `Up to ${n}`}</option>)}
-            </select>
+            </NSelect>
           </label>
           <PCheck on={!!a.shrink} set={(v) => update({ shrink: v })}>Make photos smaller before sending</PCheck>
         </>

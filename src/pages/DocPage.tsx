@@ -28,7 +28,6 @@ import { FileComments } from '../components/FileComments';
 import { FileIcon, setFileFavicon } from '../components/FileIcon';
 import { PersonFace } from '../components/avatars';
 import { AnyFile } from '../components/AnyFile';
-import { NARROW, useMedia } from '../lib/useMedia';
 import '../lessons/lessonFileHeader.css';
 
 import { loadStart } from '../lib/fileStore';
@@ -55,7 +54,6 @@ export function DocPage() {
   const [menuSlot, setMenuSlot] = useState<HTMLSpanElement | null>(null);
   const [besideSlot, setBesideSlot] = useState<HTMLSpanElement | null>(null);
   const [lessonViewSlot, setLessonViewSlot] = useState<HTMLSpanElement | null>(null);
-  const narrow = useMedia(NARROW);
   const [setOpen, setSetOpen] = useState(false);
   const { user, profile } = useAuth();
   const shareToken = qs.get('share') ?? '';
@@ -161,7 +159,7 @@ export function DocPage() {
       ) : (
       <header className="dp-bar">
         {/* The top left, built as in every bar: the app's icon goes up one step, the path is above the title. */}
-        <AppMark file app={home.k} path={[{ label: home.name, to: home.to }]} note={note} menus={kind === 'doc' ? <span ref={setMenuSlot} className="suite-slot" /> : undefined} beside={kind === 'doc' && narrow ? <span ref={setBesideSlot} className="suite-slot" /> : undefined} title={canRename ? (
+        <AppMark file app={home.k} path={[{ label: home.name, to: home.to }]} note={note} menus={kind === 'doc' ? <span ref={setMenuSlot} className="suite-slot" /> : undefined} beside={kind === 'doc' ? <span ref={setBesideSlot} className="suite-slot" /> : undefined} title={canRename ? (
             <input className="dp-title" size={Math.max(6, title.length + 2)} value={title} onChange={(e) => setTitle(e.target.value)} onBlur={() => title.trim() !== d!.title && void renameDoc(d!.id, title)} onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()} aria-label="Title" />
           ) : (
             <span className="dp-title ro">{title || (KIND_LABEL[kind] ?? 'File')}</span>
@@ -177,7 +175,7 @@ export function DocPage() {
           )}
           <MessagesButton />
           <HelpMenu />
-          {teacher && <AppsGridButton current={home.k} />}
+          {profile?.role === 'teacher' && <AppsGridButton current={home.k} />}
           <AccountMenu />
         </span>
       </header>

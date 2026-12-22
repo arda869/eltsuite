@@ -52,11 +52,11 @@ export function OrgRules({ d }: { d: OrgData }) {
         <Setting title="Learner email addresses" about="The settings teachers can choose from. Learners always sign in with the class code and their PIN.">
           <MultiSelect value={emailChoicesOf(p)} options={EMAIL_CHOICES} onChange={(v) => set({ emailChoices: v, learnerEmails: undefined }, `Learner emails: ${v.map((x) => EMAIL_CHOICES.find((c) => c.v === x)?.label).join(', ') || 'any'}`)} label="Learner email addresses" all="Each teacher decides" />
         </Setting>
-        <Setting title="Teachers can see learner emails" about="Learners never see each other's email addresses.">
+        <Setting title="Teachers can see learner emails" about="Learners never see each other’s email addresses.">
           <Switch on={p.seeEmails !== false} onChange={(v) => set({ seeEmails: v }, `Teachers see learner emails: ${on(v)}`)} label="Teachers can see learner emails" />
         </Setting>
-        <Setting title="How learners see each other's names" about="The ways teachers can choose from. Teachers always see full names.">
-          <MultiSelect value={nameChoicesOf(p)} options={NAME_CHOICES} onChange={(v) => set({ nameChoices: v, names: undefined }, `Learners' names: ${v.map((x) => NAME_CHOICES.find((c) => c.v === x)?.label).join(', ') || 'any'}`)} label="How learners see each other's names" all="Each teacher decides" />
+        <Setting title="How learners see each other’s names" about="The ways teachers can choose from. Teachers always see full names.">
+          <MultiSelect value={nameChoicesOf(p)} options={NAME_CHOICES} onChange={(v) => set({ nameChoices: v, names: undefined }, `Learners’ names: ${v.map((x) => NAME_CHOICES.find((c) => c.v === x)?.label).join(', ') || 'any'}`)} label="How learners see each other’s names" all="Each teacher decides" />
         </Setting>
       </Panel>
       <Panel title="Teachers">

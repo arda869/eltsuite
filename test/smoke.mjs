@@ -602,7 +602,7 @@ const J = {
     await win.waitFor({ state: 'hidden' });
     await face.waitFor();
     await s.p.getByRole('button', { name: 'Cancel' }).click();
-    // Teaching live hides Messages: no button, no chats, no faces.
+    // Teaching live keeps the Messages button in the bar, and hides open chats and faces.
     await s.p.evaluate(({ classId, itemId }) => {
       const fs = JSON.parse(localStorage.getItem('mockfs'));
       fs[`classes/${classId}/live/state`] = { teaching: true, itemId };
@@ -611,7 +611,8 @@ const J = {
     await s.p.goto(`${BASE}/class/${s.demo.classId}/lesson/${s.demo.itemId}`);
     await s.p.locator('.frame-body').first().waitFor();
     await s.p.waitForTimeout(500);
-    if (await s.p.locator('.msgs-btn, .dock-faces, .dock-bar .dock-win').count()) throw Error('Messages should hide while you teach live.');
+    await s.p.locator('.suite-topbar .msgs-btn').waitFor({ timeout: 10000 }).catch(() => { throw Error('Teaching live should keep the Messages button in its bar.'); });
+    if (await s.p.locator('.dock-faces, .dock-bar .dock-win').count()) throw Error('Open chats and faces should hide while you teach live.');
     await s.p.goto(`${BASE}/rooms`);
     await s.p.waitForLoadState('networkidle');
     // Rooms is part of the Timetable, a place like any other: Messages is in its bar.
@@ -3597,7 +3598,7 @@ const J = {
     await panel.getByRole('button', { name: 'Browse topics', exact: true }).click();
     await panel.getByRole('searchbox').fill('files');
     await panel.locator('summary').filter({ hasText: 'Keep your resources together' }).click();
-    await panel.getByRole('link', { name: /Open Resources/ }).waitFor();
+    await panel.getByRole('link', { name: /Open My Files/ }).waitFor();
     await panel.getByRole('button', { name: 'Ask a question', exact: true }).click();
     await panel.getByRole('button', { name: 'Clear chat' }).click();
     await panel.getByRole('heading', { name: 'How can I help?' }).waitFor();
@@ -4834,7 +4835,7 @@ const J = {
   'One product: names, Search, the apps grid and the main button are the same from app to app': async (b) => {
     const s = await session(b); const p = s.p; await p.setViewportSize({ width: 1440, height: 900 });
     await p.evaluate(async () => { const m = await import('/src/lib/sharedDocs.ts'); await m.newSharedDoc({ uid: 'teacher1', name: 'Arda' }, 'doc', 'Market day doc'); });
-    const APPS = [['/classes', 'Classes', '+ New class'], ['/my-files', 'My Files', '+ New'], ['/resource-hub', 'Resource Hub', ''], ['/collab', 'Collab', '+ New document'], ['/reading', 'Reading Journal', '+ New Reading Journal'], ['/pdf', 'PDF', '+ New PDF'], ['/recordings', 'Recordings', '+ New recording'], ['/linguistics', 'Language investigations', '']];
+    const APPS = [['/classes', 'Classes', 'Make a class'], ['/my-files', 'My Files', '+ New'], ['/resource-hub', 'Resource Hub', ''], ['/collab', 'Collab', '+ New document'], ['/reading', 'Reading Journal', '+ New Reading Journal'], ['/pdf', 'PDF', '+ New PDF'], ['/recordings', 'Recordings', '+ New recording'], ['/linguistics', 'Language investigations', '']];
     for (const [path, name, main] of APPS) {
       await p.goto(BASE + path); await p.locator('.suite-topbar .sp-pill').waitFor(); await p.locator('.suite-topbar').getByText(name, { exact: true }).waitFor();
       if (!(await p.locator('.sp-pill').innerText()).includes('Search ELT Suite')) throw Error(`${name}: the box in the bar should say “Search ELT Suite”.`);
@@ -5465,9 +5466,10 @@ const J = {
       const h = await c.evaluate((e) => Math.round(e.getBoundingClientRect().height));
       if (h !== 36) throw Error(`${name} is ${h} px high in the top bar, not 36`);
     }
-    await bar.getByText(/^\d+ of \d+ in this lesson$/).waitFor();
+    await bar.locator('.live-chip', { hasText: 'Live' }).getByText(/^\d+ of \d+ here$/).waitFor();
+    await bar.getByRole('button', { name: 'End the lesson' }).waitFor();
     // Zones: where you are, then the class's tools, then the mode menu, then your things.
-    const order = await p.evaluate(() => { const x = (sel) => document.querySelector('.suite-topbar ' + sel)?.getBoundingClientRect().left ?? -1; return [x('.suite-mark'), x('.tb-online'), x('.tb-sync'), x('.timer-ctl'), x('.tb-teach .menu-anchor'), x('.mode-btn'), x('.help-menu')]; });
+    const order = await p.evaluate(() => { const x = (sel) => document.querySelector('.suite-topbar ' + sel)?.getBoundingClientRect().left ?? -1; return [x('.suite-mark'), x('.live-chip'), x('.tb-sync'), x('.timer-ctl'), x('.tb-teach .menu-anchor'), x('.mode-btn'), x('.msgs-btn'), x('.help-menu'), x('.end-lesson')]; });
     if (order.some((v) => v < 0) || order.some((v, i) => i && v <= order[i - 1])) throw Error('The teaching bar is not in board order: ' + order.join(', '));
     const overflow = await p.evaluate(() => [...document.querySelector('.suite-topbar').querySelectorAll('*')].filter((e) => { const r = e.getBoundingClientRect(); return r.width && r.right > innerWidth + 1; }).map((e) => e.className).slice(0, 3));
     if (overflow.length) throw Error('The teaching bar runs off the screen: ' + overflow.join(', '));
@@ -5552,7 +5554,7 @@ const J = {
       const h = await c.evaluate((e) => Math.round(e.getBoundingClientRect().height));
       if (h !== 36) throw Error(`${name} is ${h} px high in full screen, not 36`);
     }
-    if (!await p.getByText(/^\d+ of \d+ in this lesson$/).isVisible()) throw Error('Full screen no longer says how many learners are in the lesson');
+    if (!await p.getByText(/^\d+ of \d+ here$/).isVisible()) throw Error('Full screen no longer says how many learners are in the lesson');
     const liveKey = `classes/${s.demo.classId}/live/state`;
     await tools.getByRole('button', { name: 'Sync class', exact: true }).click();
     await p.waitForFunction((k) => JSON.parse(localStorage.getItem('mockfs'))[k]?.sync === true, liveKey, { timeout: 5000 }).catch(() => { throw Error('Sync class does nothing in full screen'); });
@@ -5697,7 +5699,7 @@ const J = {
     });
     await s.p.setViewportSize({ width: 390, height: 844 });
     await s.p.goto(`${BASE}/classes`);
-    await s.p.getByRole('button', { name: '+ New class' }).first().click();
+    await s.p.getByRole('button', { name: 'Make a class' }).first().click();
     await s.p.getByRole('radio', { name: /Teacher training/ }).click();
     const course = s.p.getByRole('combobox', { name: 'Course' });
     await course.click();
@@ -7611,7 +7613,7 @@ const J = {
     await see(s.p, '.hq-table:has-text("priya@school.org")', 'the new invitation');
     await axe(s.p, 'Organisation admin: invitations', A11Y_FOUND);
     await s.p.click('.hq-nav-i:has-text("Classes")');
-    await s.p.click('.hq-head button:has-text("New class")');
+    await s.p.click('.hq-head button:has-text("Make a class")');
     await s.p.fill('.hq-sheet input[placeholder^="For example"]', 'Saturday FCE');
     await s.p.click('.hq-sheet .field:has-text("Teacher") .sel');
     await s.p.click('.sel-list .sel-o:has-text("Sofia Rossi")');
@@ -8221,7 +8223,7 @@ const J = {
     await chooseSelect(s.p, s.p.getByRole('button',{name:'Songs release state',exact:true}), 'testing');
     await s.p.getByRole('button',{name:'Save feature states',exact:true}).click();
     await s.p.getByText('Feature states saved. New requests use these settings.',{exact:true}).waitFor();
-    await s.p.getByRole('button',{name:'AI allowances for user',exact:true}).click({timeout:15000}).catch(async e=>{throw Error(e.message+'\n'+s.errors.join('\n')+'\n'+await s.p.locator('body').innerText());});
+    await s.p.getByRole('button',{name:'AI allowances for a teacher',exact:true}).click({timeout:15000}).catch(async e=>{throw Error(e.message+'\n'+s.errors.join('\n')+'\n'+await s.p.locator('body').innerText());});
     await s.p.getByRole('option').filter({hasText:'Allowance learner'}).click();
     await see(s.p,'.ai-usage-row','per-feature allowances');
     if(await s.p.locator('.ai-usage-row').count()!==AI_FEATURES.length)throw Error('Missing AI features');
@@ -8233,7 +8235,7 @@ const J = {
     await s.p.getByRole('button',{name:'Save AI allowances',exact:true}).click();
     await see(s.p,'text=AI allowances saved.','saved confirmation');
     await s.p.reload();
-    await s.p.getByRole('button',{name:'AI allowances for user',exact:true}).click();
+    await s.p.getByRole('button',{name:'AI allowances for a teacher',exact:true}).click();
     await s.p.getByRole('option').filter({hasText:'Allowance learner'}).click();
     await s.p.getByRole('spinbutton',{name:'Songs uses per day',exact:true}).waitFor();
     if(await s.p.getByRole('spinbutton',{name:'Songs uses per day',exact:true}).inputValue()!=='0')throw Error('Saved zero limit missing');
@@ -8247,14 +8249,14 @@ const J = {
     await see(s.p,'text=AI allowances saved.','unlimited saved');
     await s.p.setViewportSize({width:390,height:844});
     await s.p.getByRole('button',{name:'Open it anyway',exact:true}).click();
-    await s.p.getByRole('button',{name:'AI allowances for user',exact:true}).click();
+    await s.p.getByRole('button',{name:'AI allowances for a teacher',exact:true}).click();
     await s.p.getByRole('option').filter({hasText:'Allowance learner'}).click();
     await see(s.p,'.ai-usage-row','phone allowance controls');
     if(await s.p.evaluate(()=>document.documentElement.scrollWidth>window.innerWidth))throw Error('AI allowance page overflows phone');
     await axe(s.p,'Super Admin: per-user AI allowances',A11Y_FOUND);
-    await s.p.getByRole('button',{name:'AI allowances for user',exact:true}).click();
+    await s.p.getByRole('button',{name:'AI allowances for a teacher',exact:true}).click();
     await s.p.getByRole('option').filter({hasText:'teacher@example.com'}).click();
-    await see(s.p,'text=This user is a super admin.','unlimited super admin');
+    await see(s.p,'text=This teacher is a super admin.','unlimited super admin');
     if(await s.p.locator('.ai-usage-number').count())throw Error('Super admin should not have editable caps');
     return s;
   },
@@ -8938,8 +8940,9 @@ const J = {
     await p.locator('.mode-list').getByRole('menuitemradio', { name: /^Editing/ }).click();
     await p.getByRole('button', { name: 'Back to teaching live' }).click();
     await p.locator('.mode-btn.live[aria-haspopup]').first().click();
-    if (!await p.locator('.mode-list').getByRole('switch', { name: 'Finish teaching' }).count()) throw Error('Teaching live should say so, and end from its menu.');
-    await p.locator('.mode-list').getByRole('switch', { name: 'Finish teaching' }).click();
+    if (await p.locator('.mode-list').getByRole('switch').count()) throw Error('Ending the lesson has its own button, not a switch in the menu.');
+    await p.keyboard.press('Escape');
+    await p.locator('.suite-topbar').getByRole('button', { name: 'End the lesson' }).click();
     await p.waitForFunction(() => !document.querySelector('.mode-menu .live'), null, { timeout: 10000 });
     return s;
   },

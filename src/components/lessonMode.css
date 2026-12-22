@@ -13,8 +13,9 @@
 .kind-tile { flex: none; display: inline-grid; place-items: center; width: 40px; height: 40px; border-radius: 10px; background: var(--kb); color: var(--ki); }
 .kind-tile.small { width: 24px; height: 24px; border-radius: 6px; }
 /* In a menu the icon sits on its tile too. */
-.ctx-menu .ctx-item > .ctx-ic[data-tone] { flex: 0 0 28px; width: 28px; height: 28px; border-radius: 8px; background: var(--kb); color: var(--ki); }
-.ctx-item:has(.ctx-ic[data-tone]) { min-height: 40px; }
-.ctx-item .ctx-tick { flex: none; width: 16px; color: var(--accent-text, var(--accent)); }
+.ctx-menu .ctx-item > .ctx-ic[data-tone] { flex: 0 0 24px; width: 24px; height: 24px; border-radius: 6px; background: var(--kb); color: var(--ki); }
+.ctx-item .ctx-tick { flex: none; width: 16px; color: var(--app-deep, var(--accent-text)); }
+/* The deep shade is for light menus; on dark ones the app's own colour, lightened. */
+:root[data-theme='dark'] :is(.sel-tick:not(.sel-box), .ctx-tick), :root[data-theme='dark'] .menu-status .menu-link.on::after, :is(.sx, .vx) .sel-tick:not(.sel-box) { color: color-mix(in srgb, var(--app-c, var(--accent)) 55%, #fff); }
 
 /* The quiet line under the lesson's title in the editor: the type, then Change. */

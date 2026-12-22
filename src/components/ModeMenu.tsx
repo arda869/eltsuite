@@ -3,10 +3,10 @@ import { UiIcon } from './UiIcon';
 import { Chevron } from './Chevron';
 
 // Like the mode switch in Google Docs: one button at the top right says what you are doing,
-// and the menu changes it. Editing is the default; Teaching has a switch that starts and ends
+// and the menu changes it. Editing is the default; Teaching has a switch that starts
 // the live lesson; As a learner tries the lesson, or opens it as one of your learners.
 // In a lesson's bar it is the main action, in two parts: Teach live starts teaching when pressed, and
-// the small arrow beside it opens the menu. While you teach, the button opens the menu, where teaching ends.
+// the small arrow beside it opens the menu. While you teach, the button opens the menu; “End the lesson” is a button of its own.
 export type Mode = 'edit' | 'teach' | 'present' | 'preview';
 const LABEL: Record<Mode, { icon: string; label: string }> = {
   edit: { icon: 'edit', label: 'Editing' },
@@ -15,13 +15,12 @@ const LABEL: Record<Mode, { icon: string; label: string }> = {
   preview: { icon: 'revealAll', label: 'As a learner' },
 };
 
-export function ModeMenu({ mode, live, online = 0, onMode, onEnd, endLabel, viewAs, children, noEdit, noTeach, noPreview, primary }: { primary?: boolean; noEdit?: boolean; noTeach?: boolean; noPreview?: boolean; mode: Mode; live: boolean; online?: number; onMode: (m: Mode) => void; onEnd: () => void; endLabel?: string; viewAs?: ReactNode; children?: ReactNode }) {
+export function ModeMenu({ mode, live, online = 0, onMode, viewAs, children, noEdit, noTeach, noPreview, primary }: { primary?: boolean; noEdit?: boolean; noTeach?: boolean; noPreview?: boolean; mode: Mode; live: boolean; online?: number; onMode: (m: Mode) => void; viewAs?: ReactNode; children?: ReactNode }) {
   const [open, setOpen] = useState(false);
   const [asOpen, setAsOpen] = useState(false);
-  const [confirm, setConfirm] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    if (!open) return setConfirm(false), setAsOpen(false);
+    if (!open) return setAsOpen(false);
     const close = (e: MouseEvent) => ref.current && !ref.current.contains(e.target as Node) && setOpen(false);
     const esc = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false);
     document.addEventListener('mousedown', close);
@@ -33,8 +32,6 @@ export function ModeMenu({ mode, live, online = 0, onMode, onEnd, endLabel, view
   const main = !!primary && (!noTeach || live);
   const split = main && !(live && (mode === 'teach' || mode === 'present'));
   const pick = (m: Mode) => (setOpen(false), onMode(m));
-  const finish = () => (setOpen(false), setConfirm(false), onEnd());
-  const toggle = () => (live ? (online > 0 ? setConfirm(true) : finish()) : pick('teach'));
   return (
     <div className={'menu-anchor mode-menu' + (split ? ' is-split' : '')} ref={ref}>
       {split && (
@@ -49,12 +46,12 @@ export function ModeMenu({ mode, live, online = 0, onMode, onEnd, endLabel, view
           <Chevron open={open} className="mode-caret" />
         </button>
       ) :
-      <button type="button" className={'mode-btn m-' + mode + (live ? ' live' : '') + (main ? ' is-primary' : '')} aria-label={main ? (live ? 'Teaching live' : 'Teach live') : cur.label} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
-        {live && <span className="live-dot" aria-hidden="true" />}
+      <button type="button" className={'mode-btn m-' + mode + (live ? ' live' : '') + (main ? ' is-primary' : '')} aria-label={main && !live ? undefined : cur.label} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
         <UiIcon name={main ? 'sync' : cur.icon} />
         {/* In a lesson's bar the button is the lesson's main action: Teach live. Editing and As a learner have their own places. */}
         <span className="mode-label">
-          {main ? (live ? 'Teaching live' : 'Teach live') : cur.label}
+          {/* The bar's Live chip already says it is live. */}
+          {main ? (live ? 'Teaching' : 'Teach live') : cur.label}
           {!main && live && mode === 'edit' ? ' · live' : ''}
         </span>
         <Chevron open={open} className="mode-caret" />
@@ -84,28 +81,14 @@ export function ModeMenu({ mode, live, online = 0, onMode, onEnd, endLabel, view
                 <span className="hint">{live ? `Live${online ? ` · ${online} ${online === 1 ? 'learner' : 'learners'} online` : ''}` : 'Go live: learners follow you and you see their answers'}</span>
               </span>
             </button>
-            <button type="button" role="switch" aria-checked={live} aria-label={live ? 'Finish teaching' : 'Start teaching'} className={'mode-switch' + (live ? ' on' : '')} onClick={toggle}>
-              <span />
-            </button>
+            {/* Ending the lesson is a button of its own in the bar (LiveBar.tsx). */}
+            {!live && (
+              <button type="button" role="switch" aria-checked={false} aria-label="Start teaching" className="mode-switch" onClick={() => pick('teach')}>
+                <span />
+              </button>
+            )}
           </div>
           )}
-          {confirm && (
-            <div className="mode-confirm" role="alertdialog" aria-label="Finish teaching?">
-              <strong>
-                {online} {online === 1 ? 'learner is' : 'learners are'} online.
-              </strong>
-              <span className="hint">Finish teaching? They stop following you and the live tools close.</span>
-              <span className="mode-confirm-btns">
-                <button type="button" className="btn small-btn" onClick={() => setConfirm(false)}>
-                  Keep teaching
-                </button>
-                <button type="button" className="btn small-btn danger" onClick={finish}>
-                  Finish teaching
-                </button>
-              </span>
-            </div>
-          )}
-
           {!noPreview && <div className={'mode-row' + (mode === 'preview' ? ' on' : '')}>
             <button role="menuitemradio" aria-checked={mode === 'preview'} className="mode-main" onClick={() => pick('preview')}>
               <UiIcon name="revealAll" />
@@ -122,18 +105,6 @@ export function ModeMenu({ mode, live, online = 0, onMode, onEnd, endLabel, view
           </div>}
           {!noPreview && asOpen && viewAs}
           {children}
-          {endLabel && live && (
-            <>
-              <span className="menu-sep" aria-hidden="true" />
-              <button role="menuitem" className="danger-item" onClick={finish}>
-                <UiIcon name="presentOff" />
-                <span className="mode-text">
-                  <span>{endLabel}</span>
-                  <span className="hint">Learners stop following</span>
-                </span>
-              </button>
-            </>
-          )}
         </div>
       )}
     </div>

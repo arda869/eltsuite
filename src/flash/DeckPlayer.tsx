@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { NSelect } from '../components/Select';
 import { useAuth } from '../lib/auth';
 import { addRows, type Card, type FlashConfig } from '../lib/flash';
 import { newSharedDoc } from '../lib/sharedDocs';
@@ -176,7 +177,7 @@ export function DeckSetup({ deck, use: useIn, onDeck, onUse }: { deck: Deck | nu
                 </span>
                 {rule.k === 'test' && (
                   <label className="deck-done-pct">Score to reach
-                    <select value={rule.pct} onChange={(e) => setRule({ k: 'test', pct: Number(e.target.value) })}>{[...new Set([...TEST_PCTS, rule.pct])].sort((a, b) => a - b).map((p) => <option key={p} value={p}>{p}%</option>)}</select>
+                    <NSelect value={rule.pct} onChange={(e) => setRule({ k: 'test', pct: Number(e.target.value) })}>{[...new Set([...TEST_PCTS, rule.pct])].sort((a, b) => a - b).map((p) => <option key={p} value={p}>{p}%</option>)}</NSelect>
                   </label>
                 )}
               </span>

@@ -10,6 +10,7 @@ import { Select } from '../components/Select';
 import { OrgOverview, SuperOverview } from './AdminOverview';
 import { useSuper, logOrg, useAccounts, useAllClasses, useAllInvites, useDrive, useOrgAccounts, useOrgClasses, useOrgInvites, useOrgLog, useOrgPictures, useOrgs, useTeachers, type Org } from '../lib/admin';
 import { codeState, useCodes } from '../lib/codes';
+import { strongAccent } from '../lib/lessonStyle';
 import { WAIT_DAYS } from './admin/attention';
 import { daysSince, HqKicker, plural } from './admin/ui';
 import type { OrgData, Go, SuperData } from './admin/types';
@@ -102,7 +103,7 @@ export function AdminPage({ mode = 'super' }: { mode?: 'super' | 'org' }) {
     return (
       <Frame>
         <div className="hq-closed">
-          <strong>Organisation admin is for an organisation's admins</strong>
+          <strong>Organisation admin is for an organisation’s admins</strong>
           <span className="hint">Ask the person who runs your organisation in ELT Suite to add you as an admin.</span>
         </div>
       </Frame>
@@ -201,7 +202,7 @@ function SuperArea({ orgs, tab, params, go, mainRef }: { orgs: Org[] | null; tab
     { k: 'codes', label: 'Invitation codes', icon: 'link', n: codes?.filter((c) => codeState(c) === 'open').length || undefined, keys: 'invite join sign up' },
     { k: 'supers', label: 'Super admins', icon: 'lock', keys: 'owner access admins' },
     { k: 'ai', label: 'AI usage and access', icon: 'board', keys: 'allowance credits who can use ai' },
-    { k: 'ai-costs', label: 'AI Cost Intelligence', icon: 'poll', keys: 'money spend price budget' },
+    { k: 'ai-costs', label: 'AI costs', icon: 'poll', keys: 'money spend price budget' },
     { k: 'ai-routing', label: 'AI routing lab', icon: 'sync', keys: 'models providers keys compare' },
     { k: 'apps', label: 'Apps', icon: 'suite', keys: 'features switch on off product rooms video call groups lesson' },
     { k: 'defaults', label: 'Sounds for everyone', icon: 'music', keys: 'quiz music voices studio minutes' },
@@ -307,7 +308,7 @@ function OrgArea({ org, orgs, owner, tab, params, go, mainRef }: { org: Org; org
   // Invitation codes are part of Invitations now; old links still open them.
   const known = tab === 'codes' ? 'invites' : groups.some(([, l]) => l.some((i) => i.k === tab)) ? tab : 'overview';
   const color = org.brand?.color && /^#[0-9a-f]{6}$/i.test(org.brand.color) ? org.brand.color : '';
-  const style = color ? ({ '--accent': color, '--accent-text': `color-mix(in srgb, ${color} 66%, #000)`, '--hq-on-accent': readableTextOn(color), '--hq-chip': color, '--hq-chip-ink': readableTextOn(color) } as React.CSSProperties) : undefined;
+  const style = color ? ({ '--hq-deep': strongAccent(color), '--accent': color, '--accent-text': `color-mix(in srgb, ${color} 66%, #000)`, '--hq-on-accent': readableTextOn(color), '--hq-chip': color, '--hq-chip-ink': readableTextOn(color) } as React.CSSProperties) : undefined;
   return (
     <Frame>
       <div className="hq" style={style}>

@@ -65,7 +65,7 @@ export function OrgClasses({ d, params, go }: { d: OrgData; params: URLSearchPar
               <UiIcon name="export" size={15} /> Export
             </button>
             <button type="button" className="btn primary" onClick={() => go({ tab: 'classes', f: f === 'active' ? '' : f, new: '1' })}>
-              <UiIcon name="plus" size={15} /> New class
+              <UiIcon name="plus" size={15} /> Make a class
             </button>
           </>
         }
@@ -81,7 +81,7 @@ export function OrgClasses({ d, params, go }: { d: OrgData; params: URLSearchPar
       {d.loading ? (
         <p className="hint">Opening the classes…</p>
       ) : !classes.length ? (
-        <Empty title="No classes yet" text={org.policy?.createClasses === false ? 'Make the first class for one of your teachers.' : 'Classes your teachers make show here, with their learners.'} action={<button type="button" className="btn primary" onClick={() => go({ tab: 'classes', new: '1' })}>New class</button>} />
+        <Empty title="No classes yet" text={org.policy?.createClasses === false ? 'Make the first class for one of your teachers.' : 'Classes your teachers make show here, with their learners.'} action={<button type="button" className="btn primary" onClick={() => go({ tab: 'classes', new: '1' })}>Make a class</button>} />
       ) : !shown.length ? (
         <Empty title="No class here" text="No class matches. Try another filter or search." action={<button type="button" className="btn" onClick={() => (setQ(''), setWho(''), setLevel(''), go({ tab: 'classes', replace: true }))}>Show active classes</button>} />
       ) : (
@@ -195,7 +195,7 @@ function NewClass({ d, onClose, onMade }: { d: OrgData; onClose: () => void; onM
     }
   };
   return (
-    <Sheet title="New class" onClose={onClose} wide>
+    <Sheet title="Make a class" onClose={onClose} wide>
       {training && (
         <span className="seg hq-seg" role="radiogroup" aria-label="What kind of class">
           {(

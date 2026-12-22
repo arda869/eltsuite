@@ -23,7 +23,8 @@
 :root :is(main.ai-assistant,main.linguistics) { box-sizing:border-box; width:100%; max-width:var(--suite-width); margin-inline:auto; padding:var(--suite-space) var(--suite-gutter) 16px; }
 :root :is(.ai-hero,.ling-hero) { padding-top:0; margin-top:0; padding-bottom:20px; }
 :root :is(.page-title,.hm h1,.af h1,.ling-hero h1,.ai-hero h1) { font:600 30px/1.2 var(--serif); letter-spacing:-.025em; }
-:root :is(.menu,.apps-pop,.sel-list,.ctx-menu) { border-radius:var(--suite-radius); box-shadow:0 12px 36px #0002; }
+:root :is(.menu,.apps-pop,.sel-list,.ctx-menu) { border-radius:12px; box-shadow:0 12px 36px #0002; }
+:root[data-theme='dark'] :is(.menu,.apps-pop,.sel-list,.ctx-menu) { border:1px solid var(--hair-strong); box-shadow:0 12px 36px var(--shadow); }
 :root :is(.btn,.sel-btn):focus-visible { outline:2px solid var(--accent-text); outline-offset:3px; }
 /* The saved player also fits a narrow Resources inspector. */
 .mp-bar { flex-wrap:wrap; }
@@ -222,7 +223,9 @@ html { touch-action:manipulation; }
 .compact-panel-close { align-self:flex-end; margin-bottom:12px; }
 @media (max-width:1100px) {
   :root .classes-shell .suite-topbar { gap:8px; }
-  :root .classes-shell .suite-topbar .suite-mark > span:not(.app-logo) { display:none; }
+  /* A place's name is in the crumbs here; a lesson has only its own, so it stays. */
+  :root .classes-shell .suite-topbar:not(.is-file) .suite-mark > span:not(.app-logo) { display:none; }
+  :root .classes-shell .suite-topbar.is-file .suite-mark { flex:1 1 auto; min-width:0; }
   :root .classes-shell .suite-topbar nav.crumbs { min-width:0; flex:1; overflow:hidden; }
   :root .classes-shell .suite-topbar nav.crumbs > :not(.here) { display:none; }
   :root .classes-shell .suite-topbar nav.crumbs .here { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }

@@ -228,7 +228,7 @@ function BulkOrg({ d, list, onClose, onDone }: { d: SuperData; list: Teacher[]; 
   };
   return (
     <Sheet title={`Organisation for ${plural(list.length, 'teacher')}`} onClose={onClose}>
-      <p className="hint">They take the organisation's plan and space at once, without being asked. To ask them first, invite them from the organisation instead.</p>
+      <p className="hint">They take the organisation’s plan and space at once, without being asked. To ask them first, invite them from the organisation instead.</p>
       <Select value={to} options={[{ v: '', label: 'None: on their own' }, ...d.orgs.map((o) => ({ v: o.id, label: o.name }))]} onChange={setTo} label="Organisation" search />
       <div className="hq-sheet-f">
         <span style={{ flex: 1 }} />
@@ -274,8 +274,8 @@ function SuperSwitch({ t }: { t: Teacher }) {
 
 function TrainerAccess({t,account,org,go}:{t:Teacher;account:import('../../lib/admin').Account;org:import('../../lib/admin').Org|null;go:Go}) {
  const [busy,setBusy]=useState(false),[error,setError]=useState(''),[saved,setSaved]=useState('');
- async function change(){setBusy(true);setError('');setSaved('');try{await saveAccount(t,{teacherTrainer:!account.teacherTrainer});setSaved(account.teacherTrainer?'Teacher-trainer access removed. Existing courses are kept.':'Teacher-trainer access enabled. They can now create teacher-training courses.');}catch{setError('Could not save teacher-trainer access. Try again.');}finally{setBusy(false);}}
- return <DrawerPart title="Teaching privileges">{account.org?<><p>Teacher-training access is managed by {org?.name||'their organisation'}.</p>{org&&<button type="button" className="btn small-btn" onClick={()=>go({org:org.id,tab:'teachers',t:t.uid})}>Open organisation permissions</button>}</>:<><p>Allow this independent teacher to create teacher-training courses. They keep their own account and plan.</p><p>Removing access stops new training courses; existing courses remain available.</p><button type="button" className={'btn small-btn'+(!account.teacherTrainer?' primary':'')} disabled={busy} onClick={()=>void change()}><UiIcon name="classes" size={16}/>{busy?'Saving…':account.teacherTrainer?'Remove teacher-trainer access':'Enable teacher-trainer access'}</button>{busy&&<p role="status">Saving this teacher’s access…</p>}{saved&&<p role="status">{saved}</p>}{error&&<p role="alert" className="error">{error}</p>}</>}</DrawerPart>;
+ async function change(){setBusy(true);setError('');setSaved('');try{await saveAccount(t,{teacherTrainer:!account.teacherTrainer});setSaved(account.teacherTrainer?'Teacher-trainer access removed. Existing courses are kept.':'Teacher-trainer access enabled. They can now make teacher-training courses.');}catch{setError('Could not save teacher-trainer access. Try again.');}finally{setBusy(false);}}
+ return <DrawerPart title="Teaching privileges">{account.org?<><p>Teacher-training access is managed by {org?.name||'their organisation'}.</p>{org&&<button type="button" className="btn small-btn" onClick={()=>go({org:org.id,tab:'teachers',t:t.uid})}>Open organisation permissions</button>}</>:<><p>Allow this independent teacher to make teacher-training courses. They keep their own account and plan.</p><p>Removing access stops new training courses; existing courses remain available.</p><button type="button" className={'btn small-btn'+(!account.teacherTrainer?' primary':'')} disabled={busy} onClick={()=>void change()}><UiIcon name="classes" size={16}/>{busy?'Saving…':account.teacherTrainer?'Remove teacher-trainer access':'Enable teacher-trainer access'}</button>{busy&&<p role="status">Saving this teacher’s access…</p>}{saved&&<p role="status">{saved}</p>}{error&&<p role="alert" className="error">{error}</p>}</>}</DrawerPart>;
 }
 
 function SuperTeacher({ d, t, go, onClose }: { d: SuperData; t: Teacher; go: Go; onClose: () => void }) {
@@ -345,7 +345,7 @@ function SuperTeacher({ d, t, go, onClose }: { d: SuperData; t: Teacher; go: Go;
               <span>Plan</span>
               <Select value={a.plan ?? 'free'} options={PLANS.map((p) => ({ v: p.k, label: p.label, hint: p.about }))} onChange={(v) => void saveAccount(t, { plan: v as Plan, limitGb: PLANS.find((p) => p.k === v)?.gb })} label="Plan" />
             </div>
-            <Setting title="Space limit" about="The plan's amount, unless you change it here.">
+            <Setting title="Space limit" about="The plan’s amount, unless you change it here.">
               <GbInput value={of} onSave={(v) => void saveAccount(t, { limitGb: v })} label={`Space for ${name} in GB`} />
             </Setting>
           </>
@@ -360,7 +360,7 @@ function SuperTeacher({ d, t, go, onClose }: { d: SuperData; t: Teacher; go: Go;
         </div>
       </DrawerPart>
       <details className="hq-sensitive"><summary>Apps available to this teacher</summary><DrawerPart title="Apps">
-        <p className="hint">Their own switch comes before their organisation's and everyone's.</p>
+        <p className="hint">Their own switch comes before their organisation’s and everyone’s.</p>
         {APP_LIST.map((k) => {
           const on = a.features?.[k.k] ?? appDefault(k.k);
           return (
@@ -532,7 +532,7 @@ export function SuperApps({ d }: { d: SuperData }) {
   const f = useFeatures();
   return (
     <div className="hq-page">
-      <PageHead title="Apps" lede="Turn an app off for everyone. An organisation's plan, or a teacher's own switch, can turn it back on for them." />
+      <PageHead title="Apps" lede="Turn an app off for everyone. An organisation’s plan, or a teacher’s own switch, can turn it back on for them." />
       <Panel>
         {APP_LIST.map((k) => {
           const own = Object.values(d.accounts).filter((a) => a.features?.[k.k] !== undefined).length;

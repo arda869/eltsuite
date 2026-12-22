@@ -42,7 +42,8 @@ export function FileComments({ d, role, me }: { d: SharedDoc; role: DocRole; me:
   );
   useEffect(() => {
     if (!open) return;
-    const away = (e: MouseEvent) => !box.current?.contains(e.target as Node) && !(e.target as HTMLElement).closest('.fcm-toggle') && setOpen(false);
+    // On a wide screen the panel sits beside the page, so it stays while you work.
+    const away = (e: MouseEvent) => window.innerWidth <= 1100 && !box.current?.contains(e.target as Node) && !(e.target as HTMLElement).closest('.fcm-toggle') && setOpen(false);
     document.addEventListener('mousedown', away);
     return () => document.removeEventListener('mousedown', away);
   }, [open]);

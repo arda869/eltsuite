@@ -1316,7 +1316,7 @@ function rulesFor(css: string, keep: (sel: string) => boolean) {
   }
   return out.join('\n');
 }
-const BOX_CSS = `:root { --ink: #33302c; --muted: #696969; --soft: #868686; --faint: #9c9c9c; --hair: rgba(51,48,44,.12); --hair-strong: rgba(51,48,44,.2); --surface: #f4f4f3; --paper: #fff; --paper-soft: #fafaf8; --serif: Fraunces, Georgia, serif; --sans: Karla, Arial, sans-serif; }
+const BOX_CSS = `:root { --ink: #262420; --muted: #66615b; --soft: #868686; --faint: #9c9c9c; --hair: rgba(38,36,32,.12); --hair-strong: rgba(51,48,44,.2); --surface: #f4f4f3; --paper: #fff; --paper-soft: #fafaf8; --serif: Fraunces, Georgia, serif; --sans: Karla, Arial, sans-serif; }
 .ws-box { break-inside: avoid; margin: 1.5mm 0 3mm; font-size: 10pt; } .ws-box .tbox { margin: 0; font-size: 10.5pt; line-height: 1.5; } .ws-box .tbox-body p { margin: 0 0 .8mm; } .ws-box .tbox { padding-top: 2.6mm; padding-bottom: 2.8mm; } .ws-box .tbox-body > :last-child { margin-bottom: 0; }
 .ws-box .tbox { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 ${rulesFor(appCss, (s) => /\.tbox|paper-wrap/.test(s))}

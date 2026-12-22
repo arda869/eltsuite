@@ -1,4 +1,5 @@
 import type { JSONContent } from '@tiptap/core';
+import { NSelect } from '../components/Select';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { auth } from '../lib/firebase';
@@ -519,7 +520,7 @@ export function SuiteScriptStructureEditor({ kind, title, rows, classId, fileId,
           <span className={'ss-save-chip' + (actionError ? ' is-error' : saving ? ' is-busy' : '')} role="status" title="Changes save as you go, so you can close this at any time.">{loading ? 'One moment…' : actionError ? 'Not saved yet' : saving ? 'Saving…' : 'Saved'}</span>
           <SuiteScriptWindowControls popped={!!popout} size={popSize} onSize={resizePop} onPop={() => { if (popout) dock(); else void popOut(); }} onClose={() => void close()} closeLabel="Close SuiteScript" />
         </div>
-        {scopeOpen && <div className="sss-scope-menu">{groups.map(group => <label key={group.id}>{group.title}<select value={choices[group.id] ?? ''} disabled={loading || saving} onChange={event => void changeScope({ ...choices, [group.id]: event.target.value })}>{group.options.map(option => <option key={option.id} value={option.id}>{option.version || option.title}</option>)}</select></label>)}<p>{scopeMessage}</p></div>}
+        {scopeOpen && <div className="sss-scope-menu">{groups.map(group => <label key={group.id}>{group.title}<NSelect value={choices[group.id] ?? ''} disabled={loading || saving} onChange={event => void changeScope({ ...choices, [group.id]: event.target.value })}>{group.options.map(option => <option key={option.id} value={option.id}>{option.version || option.title}</option>)}</NSelect></label>)}<p>{scopeMessage}</p></div>}
         {blocked && <div className="ss-source__inspector" role="status">Your browser blocked the window. Allow popups for this site, then try again.</div>}
         {findOpen && <SuiteScriptFind value={source} from={HEADER.length + 1} focusReplace={findReplace} selection={() => [textarea.current?.selectionStart ?? 0, textarea.current?.selectionEnd ?? 0]} onSelect={reveal} onReplace={(start, end, text) => { setEditorValue(sourceRef.current.slice(0, start) + text + sourceRef.current.slice(end)); reveal(start, start + text.length); }} onReplaceAll={next => setEditorValue(next)} onClose={() => { setFindOpen(false); textarea.current?.focus(); }} />}
         {inspector && <div className="ss-source__inspector" aria-label="SuiteScript outline">{outline.length ? outline.map(row => <button type="button" key={row.line} onClick={() => { goToLine(row.line); setInspector(null); }}><span>{row.line}</span>{row.label}</button>) : <p>No commands yet. Type @ to add one.</p>}</div>}

@@ -261,7 +261,7 @@ try {
   await p.goto(base + '/classes');
   const classButton = p.getByRole('button', { name: /New class|Make a class/ }).first();
   await classButton.click();
-  const newClass = p.getByRole('dialog', { name: 'New class', exact: true });
+  const newClass = p.getByRole('dialog', { name: 'Make a class', exact: true });
   await newClass.getByRole('heading', { name: 'Make a class' }).waitFor();
   const steps = newClass.getByRole('tab');
   assert.equal(await steps.count(), 3);
@@ -476,7 +476,7 @@ try {
   await phoneShare.waitFor({ state: 'detached' });
   await q.goto(base + '/classes');
   await q.getByRole('button', { name: /New class|Make a class/ }).first().click();
-  const phoneClass = q.getByRole('dialog', { name: 'New class', exact: true });
+  const phoneClass = q.getByRole('dialog', { name: 'Make a class', exact: true });
   await phoneClass.getByLabel('Class name', { exact: true }).fill('B1 Evening');
   assert.equal(await fits(phoneClass), true, 'New class fits a phone');
   await shot(q, '5.03-new-class-phone');

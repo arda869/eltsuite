@@ -143,7 +143,7 @@ const CHECK_FAILURE_MESSAGES = Object.freeze({
   model_access: 'Enable this model and give the provider key or backend service account access to it.',
   provider_billing: 'The provider reports that its API account has no available credits or billing quota. Review the billing balance and project linked to this key in the provider account.',
   provider_rate_limit: 'The provider is temporarily limiting requests for this model. Wait before trying again, or review its rate limits in the provider account.',
-  spending_guard: 'The ELT Suite spending safeguard blocked this check. Review the pause setting and daily spending limits in AI Cost Intelligence.',
+  spending_guard: 'The ELT Suite spending safeguard blocked this check. Review the pause setting and daily spending limits in AI costs.',
   provider_connection: 'The provider could not complete the request. Try again shortly.',
   key_update: 'Another provider key update is in progress. Try the model check again shortly.',
   invalid_sample: 'The model did not return a complete valid sample. Review its availability and access.',

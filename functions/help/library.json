@@ -1,5 +1,5 @@
 {
-  "version": "2026-12-22.pictures.2",
+  "version": "2026-12-22.words.1",
   "articles": [
     {
       "id": "navigation",
@@ -8,7 +8,7 @@
       "summary": "The nine dots at the top right open ELT Suite’s apps. The name at the top left tells you which app you’re using.",
       "steps": [
         "Open the nine dots at the top right.",
-        "Choose the app you need. Classes holds your lessons and learners. Resources holds your files.",
+        "Choose the app you need. Classes holds your lessons and learners. My Files holds your files.",
         "Home has a short Get started list you can follow. For anything else, ask in Help."
       ],
       "href": "/",
@@ -201,15 +201,15 @@
     {
       "id": "files",
       "title": "Keep your resources together",
-      "keywords": "files folder resources library upload storage space recycle bin",
-      "summary": "Resources brings together your files: lessons, documents, PDFs, pictures and recordings, with your organisation’s libraries alongside your personal files.",
+      "keywords": "resources files folder resources library upload storage space recycle bin",
+      "summary": "My Files brings together your files: lessons, documents, PDFs, pictures and recordings, with your organisation’s libraries alongside your personal files.",
       "steps": [
-        "Open Resources to find your files.",
+        "Open My Files to find your files.",
         "Choose your personal files or an organisation library you can access.",
         "Open a file in its app. If uploads stop, check your storage usage in Settings or ask your organisation’s admin about its limits."
       ],
-      "href": "/archive",
-      "action": "Open Resources",
+      "href": "/my-files",
+      "action": "Open My Files",
       "source": "src/pages/MediaArchive.tsx; src/components/StorageCard.tsx; src/components/AppGrid.tsx",
       "app": "files",
       "requiresPilot": false,
@@ -218,7 +218,7 @@
         "collab"
       ],
       "benefit": "",
-      "category": "Resources and sharing",
+      "category": "Files and sharing",
       "questions": [
         "Keep your resources together?",
         "How do I find my files?"
@@ -773,7 +773,7 @@
       "steps": [
         "Choose Save project and check for Saved. Reopen it using Open a saved project in Media.",
         "Choose Export video to download the rendered file. Keep the tab visible during export.",
-        "Choose Save finished video to place a rendered copy in Resources and the video library. The filename extension depends on the browser’s supported video format; do not assume every export is MP4. Play the finished file before sharing."
+        "Choose Save finished video to place a rendered copy in My Files and the video library. The filename extension depends on the browser’s supported video format; do not assume every export is MP4. Play the finished file before sharing."
       ],
       "source": "src/video/VideoEditor.tsx; src/video/engine.ts",
       "href": "/studio/video",
@@ -887,9 +887,9 @@
       "keywords": "create and configure a class how do i create a class? can i change a class name or level? where are class settings?",
       "summary": "Classes groups your learners, lessons, work and reports.",
       "steps": [
-        "Open Classes and create a class. Choose the class kind, name and the available level or course settings.",
+        "Open Classes and make a class. Choose the class kind, name and the available level or course settings.",
         "Open the class’s Class actions → Class settings to update its details, learning profile, theme colour or lesson style.",
-        "Add your learners’ names in the Learners tab. Each one gets a PIN to sign in with, together with the class code and their name. Review audience and level before using AI creation."
+        "Add your learners’ names in the Learners tab. Each one gets a PIN to sign in with, together with the class code and their name. Review audience and level before you use AI."
       ],
       "source": "src/pages/TeacherHome.tsx; src/pages/ClassPage.tsx; src/components/ClassSettingsDialog.tsx",
       "href": "/classes",
@@ -947,7 +947,7 @@
       "summary": "Teacher-training classes expose specialised planning, analysis, observation and reflection tools.",
       "steps": [
         "Independent teachers can ask ELT Suite support for teacher-trainer access. A super admin opens People and access → Teachers, selects the teacher, and enables Teacher-trainer access under Teaching privileges. No organisation is needed. Organisation teachers use their organisation’s trainer permission.",
-        "Choose the training class kind when creating the class, or in Class settings. Set the course and training profile.",
+        "Choose the training class kind when you make the class, or in Class settings. Set the course and training profile.",
         "Use the task element picker’s Teacher training section for analysis, planning, observation, rehearsal, exam preparation, reflection or loop-input tools.",
         "Changing the class to a language class hides the training tools; changing back brings them back. Organisation forms are managed separately by the organisation.",
         "Removing independent teacher-trainer access stops new training courses and conversions; existing training courses remain usable."
@@ -979,7 +979,7 @@
       "steps": [
         "Open Class settings and choose the lesson style and Theme colour appropriate to the class.",
         "In the lesson, open Text size and reading for viewing adjustments. Larger text is a choice rather than a requirement for every learner.",
-        "For print, choose Print or PDF and set worksheet text size separately. Digital viewing choices and printed page settings serve different purposes."
+        "For print, choose Print or PDF and set worksheet text size separately. Screen choices and printed page settings serve different purposes."
       ],
       "source": "src/components/ClassSettingsDialog.tsx; src/pages/LessonEditor.tsx; src/components/WorksheetDialog.tsx",
       "href": "/classes",
@@ -1067,7 +1067,7 @@
       "steps": [
         "In the class list, check the topic and item controls for Hide from learners and Lock.",
         "Inside the lesson, check task visibility and locking too. Unlock or show only the content you intend to release.",
-        "Use Learner view to check the presentation, and check the actual learner’s class access if the problem continues. Newly imported AI materials start hidden for review."
+        "Use As a learner to check the presentation, and check the actual learner’s class access if the problem continues. Newly imported AI materials start hidden for review."
       ],
       "source": "src/components/LessonsTab.tsx; src/pages/LessonEditor.tsx; src/materials/MaterialImport.tsx",
       "href": "/classes",
@@ -1275,7 +1275,7 @@
         "Place the cursor where the blank should go and choose Gap from the element picker. Searching “letter gaps” or “word formation” finds it too.",
         "While the new gap is still empty, choose Start as in its bar: Typed, One line per letter or Word formation.",
         "Type the answer in the gap. For word formation, the stem word is under More in its Settings.",
-        "Try the question in Learner view and Check answers. Include legitimate alternative answers using the question’s supported controls."
+        "Try the question with As a learner and Check answers. Include legitimate alternative answers using the question’s supported controls."
       ],
       "source": "src/editor/TaskEditor.tsx; src/editor/nodes.tsx",
       "href": "/classes",
@@ -1391,7 +1391,7 @@
       "steps": [
         "Choose the relevant element: Key word transformation, Gapped text, Multiple matching, Highlight in text or Find and fix the mistake.",
         "Replace the sample content with your passage, prompts, options and answer key. Check the language demands and distractors.",
-        "Use Learner view and check the answers. Open-response tasks may still need teacher marking rather than automatic grading."
+        "Use As a learner and check the answers. Open-response tasks may still need teacher marking rather than automatic grading."
       ],
       "source": "src/editor/TaskEditor.tsx; src/editor/PackNode.tsx",
       "href": "/classes",
@@ -1623,7 +1623,7 @@
       "steps": [
         "Use Text box for a styled reading text, email or note; use Dialogue for speaker turns.",
         "Use an information/lesson box for rules or useful language, and Reveal for content the learner opens when needed.",
-        "Edit the frame’s content and available style controls, then check learner view and print. Putting an answer behind Reveal intentionally makes it available to learners who open it."
+        "Edit the frame’s content and available style controls, then check it with As a learner and in print. Putting an answer behind Reveal intentionally makes it available to learners who open it."
       ],
       "source": "src/editor/TextBox.tsx; src/editor/Dialogue.tsx; src/editor/Reveal.tsx; src/editor/InsertGallery.tsx",
       "href": "/classes",
@@ -1681,7 +1681,7 @@
       "steps": [
         "Use the gallery’s Listening and pronunciation group to insert Dictation, minimal-pair practice or a recording.",
         "Enter or attach the required content and check its answer settings. Add a script to a recording when you want playback-linked text.",
-        "Test playback and checking in learner view. Browser-read speech and uploaded recordings can sound different, so listen before teaching."
+        "Test playback and checking with As a learner. Browser-read speech and uploaded recordings can sound different, so listen before teaching."
       ],
       "source": "src/editor/TaskEditor.tsx; src/editor/InsertGallery.tsx; src/editor/MediaNode.tsx",
       "href": "/classes",
@@ -1739,7 +1739,7 @@
       "steps": [
         "Choose the relevant element and edit its questions or criteria.",
         "For surveys, check the question types and any anonymity setting. For peer feedback, learners choose the classmate to rate.",
-        "Explain who will see responses and check the activity in learner view. Anonymity settings should be checked in the actual element, not assumed for every response type."
+        "Explain who will see responses and check the activity with As a learner. Anonymity settings should be checked in the actual element, not assumed for every response type."
       ],
       "source": "src/editor/SurveyNode.tsx; src/editor/Reflect.tsx; src/editor/TaskEditor.tsx",
       "href": "/classes",
@@ -1797,7 +1797,7 @@
       "steps": [
         "Open the lesson you want the task in.",
         "Choose Copy tasks from another lesson…, pick the lesson and tick the tasks you want. They arrive with their answers.",
-        "Or open the Resource Hub, find an activity and choose Copy to a Class. Check the answers and the instructions in the new lesson."
+        "Or open the Resource Hub, find an activity and choose Copy to a class. Check the answers and the instructions in the new lesson."
       ],
       "source": "src/pages/LessonEditor.tsx; src/resourceHub/ResourceDetail.tsx",
       "href": "/classes",
@@ -1850,11 +1850,11 @@
         "Can I hide an element from printing?",
         "Why is a table cut off in the PDF?"
       ],
-      "keywords": "fix print layout and screen-only content why does my worksheet look different on paper? can i hide an element from printing? why is a table cut off in the pdf?",
-      "summary": "Digital lessons and printed pages have different layout needs. Task print settings can include content on paper, on screen or both.",
+      "keywords": "worksheet digital fix print layout and screen-only content why does my worksheet look different on paper? can i hide an element from printing? why is a table cut off in the pdf?",
+      "summary": "Lessons on screen and on paper have different layout needs. Task print settings can include content on paper, on screen or both.",
       "steps": [
         "Check the task’s Show it/print setting and any separate instruction for paper.",
-        "In Worksheet, choose a suitable paper size and text size. Simplify very wide tables or long unbroken content.",
+        "In the Paper view, choose a suitable paper size and text size. Simplify very wide tables or long unbroken content.",
         "Preview the exported document before distributing it. Interactive controls become printable representations; audio and video need their optional QR codes for playback."
       ],
       "source": "src/pages/LessonEditor.tsx; src/components/WorksheetDialog.tsx",
@@ -1879,10 +1879,10 @@
         "Does learner preview save answers?",
         "Can I test my answer keys?"
       ],
-      "keywords": "preview a lesson without saving learner answers how do i see what a learner sees? does learner preview save answers? can i test my answer keys?",
-      "summary": "Learner view is a teacher preview; answers entered there are not saved as learner work.",
+      "keywords": "learner view learner preview as a learner preview a lesson without saving learner answers how do i see what a learner sees? does learner preview save answers? can i test my answer keys?",
+      "summary": "As a learner is a preview for you; answers entered there are not saved as learner work.",
       "steps": [
-        "Open the lesson’s Editing mode menu and choose Learner view.",
+        "Open View and choose As a learner.",
         "Try the activities and Check answers, including at least one correct and one wrong response.",
         "Return to Editing to fix content or settings. Use an actual learner session when checking learner-specific permissions or saved submission behaviour."
       ],
@@ -1971,7 +1971,7 @@
       "steps": [
         "In the Teach menu, Groups and breakout rooms keeps the class’s groupings, and Make a version or Versions keeps a task’s versions. In a lesson you teach live, Interaction beside the task sets who works together and which version each partner gets.",
         "Prepare and review each task version before assigning it to the intended group or learners using the available assignment controls.",
-        "Use learner preview and the teacher’s group view to check content. Group assignment in a lesson and membership of a video breakout room are separate controls."
+        "Use As a learner and the teacher’s group view to check content. Group assignment in a lesson and membership of a video breakout room are separate controls."
       ],
       "source": "src/pages/LessonEditor.tsx; src/components/GroupsDialog.tsx",
       "href": "/classes",
@@ -2000,7 +2000,7 @@
       "steps": [
         "Open Notes for the task and add teaching guidance, support or challenge notes in the available fields.",
         "Put accepted answers in question keys. Do not type a private answer key into the learner-facing task body or a Reveal box.",
-        "Check learner view and worksheet export settings. Choosing teacher notes or an answer key in an export intentionally puts those details in that file."
+        "Check As a learner and the worksheet export settings. Choosing teacher notes or an answer key in an export intentionally puts those details in that file."
       ],
       "source": "src/pages/LessonEditor.tsx; src/editor/NotesEditor.tsx; src/components/WorksheetDialog.tsx",
       "href": "/classes",
@@ -2032,7 +2032,7 @@
         "Scores from past games stay in the class’s progress."
       ],
       "source": "src/quiz/QuizFile.tsx; src/quiz/HostPage.tsx",
-      "href": "/archive",
+      "href": "/my-files",
       "action": "Open My Files",
       "app": "archive",
       "requiresPilot": false,
@@ -2320,7 +2320,7 @@
       "steps": [
         "Finish editing and save the recording. Use its download controls when you need a local audio file.",
         "Open your lesson task and insert a recording/media element, then choose the saved resource.",
-        "Check playback and the script in learner view. Reusing saved media does not create a new AI take, but generating or regenerating speech does."
+        "Check playback and the script with As a learner. Reusing saved media does not create a new AI take, but generating or regenerating speech does."
       ],
       "source": "src/media/SoundEditor.tsx; src/editor/MediaNode.tsx; src/pages/MediaArchive.tsx",
       "href": "/recordings",
@@ -2337,23 +2337,23 @@
     },
     {
       "id": "resource-upload",
-      "category": "Resources and sharing",
+      "category": "Files and sharing",
       "title": "Upload, name and organise resources",
       "questions": [
         "How do I upload files?",
         "Can I organise resources into folders?",
         "How do I rename a file?"
       ],
-      "keywords": "upload, name and organise resources how do i upload files? can i organise resources into folders? how do i rename a file?",
-      "summary": "Resources stores personal files and accessible organisation libraries. File types open in their relevant apps.",
+      "keywords": "resources upload, name and organise resources how do i upload files? can i organise resources into folders? how do i rename a file?",
+      "summary": "My Files stores personal files and accessible organisation libraries. File types open in their relevant apps.",
       "steps": [
-        "Open Resources and use New and the available upload/create options.",
-        "Choose or create a folder. Select a file to inspect its details, edit its name or tags, or move it to another folder.",
+        "Open My Files and use New and the available upload options.",
+        "Choose or make a folder. Select a file to inspect its details, edit its name or tags, or move it to another folder.",
         "Open the file to use its app. Check file-size and storage messages if an upload cannot complete."
       ],
       "source": "src/pages/MediaArchive.tsx; src/pages/ArchiveLibrary.tsx",
-      "href": "/archive",
-      "action": "Open Resources",
+      "href": "/my-files",
+      "action": "Open My Files",
       "app": "files",
       "requiresPilot": false,
       "requiresAi": false,
@@ -2367,14 +2367,14 @@
     },
     {
       "id": "resource-sharing",
-      "category": "Resources and sharing",
+      "category": "Files and sharing",
       "title": "Share files and folders with colleagues",
       "questions": [
         "How do I share a folder?",
         "Can I share a lesson with a colleague?",
         "Can I stop sharing a file?"
       ],
-      "keywords": "share files and folders with colleagues how do i share a folder? can i share a lesson with a colleague? can i stop sharing a file?",
+      "keywords": "resources share files and folders with colleagues how do i share a folder? can i share a lesson with a colleague? can i stop sharing a file?",
       "summary": "Sharing depends on the resource type and your ownership or permissions.",
       "steps": [
         "Open the file or folder’s sharing controls and select the intended colleagues or supported link-sharing option.",
@@ -2382,8 +2382,8 @@
         "Return to the sharing controls to change or remove access where you have permission. Do not assume a private file becomes available merely because its URL was copied."
       ],
       "source": "src/pages/ArchiveLibrary.tsx; src/components/ShareDialog.tsx; src/pages/DocPage.tsx",
-      "href": "/archive",
-      "action": "Open Resources",
+      "href": "/my-files",
+      "action": "Open My Files",
       "app": "files",
       "requiresPilot": false,
       "requiresAi": false,
@@ -2396,23 +2396,23 @@
     },
     {
       "id": "resource-copy",
-      "category": "Resources and sharing",
+      "category": "Files and sharing",
       "title": "Copy a saved lesson or task into a class",
       "questions": [
         "How do I use a lesson from the organisation library?",
         "Can I copy a resource into my class?",
         "Will changing my copy alter the original?"
       ],
-      "keywords": "copy a saved lesson or task into a class how do i use a lesson from the organisation library? can i copy a resource into my class? will changing my copy alter the original?",
-      "summary": "Library controls can create a class copy of saved teaching material.",
+      "keywords": "resources copy a saved lesson or task into a class how do i use a lesson from the organisation library? can i copy a resource into my class? will changing my copy alter the original?",
+      "summary": "Library controls can make a class copy of saved teaching material.",
       "steps": [
-        "Open Resources, the appropriate organisation library or task collection, and find the material.",
+        "Open My Files, the appropriate organisation library or task collection, and find the material.",
         "Use its copy/add-to-class control and select a class you can teach.",
         "Open the resulting class item and review its content, answers and media access before teaching. Keep shared live documents distinct from copied lesson material."
       ],
       "source": "src/pages/ArchiveLibrary.tsx; src/components/CopyDialog.tsx; src/pages/LibraryPage.tsx",
-      "href": "/archive",
-      "action": "Open Resources",
+      "href": "/my-files",
+      "action": "Open My Files",
       "app": "files",
       "requiresPilot": false,
       "requiresAi": false,
@@ -2425,23 +2425,23 @@
     },
     {
       "id": "recycle-bin",
-      "category": "Resources and sharing",
+      "category": "Files and sharing",
       "title": "Restore a deleted file or delete it permanently",
       "questions": [
         "How do I restore a deleted file?",
         "How long is a file kept in the recycle bin?",
         "Can I permanently delete a file?"
       ],
-      "keywords": "restore a deleted file or delete it permanently how do i restore a deleted file? how long is a file kept in the recycle bin? can i permanently delete a file?",
-      "summary": "The Resources recycle bin shows deleted files and their remaining retention time, up to 30 days.",
+      "keywords": "resources restore a deleted file or delete it permanently how do i restore a deleted file? how long is a file kept in the recycle bin? can i permanently delete a file?",
+      "summary": "The My Files recycle bin shows deleted files and their remaining retention time, up to 30 days.",
       "steps": [
-        "Open Resources → Recycle bin and find the file.",
+        "Open My Files → Recycle bin and find the file.",
         "Choose Restore to return a recoverable item. Check the displayed days left; expired or permanently deleted files may no longer be recoverable.",
         "Delete permanently requires confirmation and cannot be undone. A deleted class is not necessarily covered by the file recycle-bin workflow."
       ],
       "source": "src/pages/FileBin.tsx",
-      "href": "/archive",
-      "action": "Open Resources",
+      "href": "/my-files",
+      "action": "Open My Files",
       "app": "files",
       "requiresPilot": false,
       "requiresAi": false,
@@ -2454,17 +2454,17 @@
     },
     {
       "id": "storage",
-      "category": "Resources and sharing",
+      "category": "Files and sharing",
       "title": "Understand storage and upload limits",
       "questions": [
         "Why can I not upload more files?",
         "How much storage have I used?",
         "Do deleted files still use space?"
       ],
-      "keywords": "understand storage and upload limits why can i not upload more files? how much storage have i used? do deleted files still use space?",
+      "keywords": "resources understand storage and upload limits why can i not upload more files? how much storage have i used? do deleted files still use space?",
       "summary": "Storage controls show usage, while upload controls can also impose per-file limits.",
       "steps": [
-        "Check Storage in Settings or the usage card in Resources.",
+        "Check Storage in Settings or the usage card in My Files.",
         "Read the specific upload error: a per-file limit, incomplete upload, network problem and account storage limit need different fixes.",
         "Files in the recycle bin still count towards storage for up to 30 days. Permanent deletion is processed by scheduled cleanup, usually within 15 minutes; storage is freed when cleanup completes. Keep permitted backups before deleting."
       ],
@@ -2483,7 +2483,7 @@
     },
     {
       "id": "colleagues",
-      "category": "Resources and sharing",
+      "category": "Files and sharing",
       "title": "Connect with colleagues",
       "questions": [
         "How do I add a colleague?",
@@ -2512,7 +2512,7 @@
     },
     {
       "id": "messages",
-      "category": "Resources and sharing",
+      "category": "Files and sharing",
       "title": "Send messages and share a resource in chat",
       "questions": [
         "How do I message a learner?",
@@ -2694,7 +2694,7 @@
         "Does replaying audio use another AI generation?"
       ],
       "keywords": "understand ai access and allowances why is ai disabled for my account? how do i check my ai allowance? does replaying audio use another ai generation?",
-      "summary": "AI access and usage allowances can be controlled per user and feature by the authorised admin. Saved content and new generation are different operations.",
+      "summary": "AI access and usage allowances can be controlled for each teacher and feature by the authorised admin. Saved content and new generation are different operations.",
       "steps": [
         "Read the feature’s visible allowance or access message. A missing setup, account restriction, daily limit and connection problem are not the same thing.",
         "Ask your authorised admin to review your AI access and allowance when the message indicates a limit or restriction. Do not assume upgrading or replacing a key is the fix.",
@@ -2781,7 +2781,7 @@
         "How do I remove document access?"
       ],
       "keywords": "set document editing, commenting and viewing roles can colleagues edit my document? can learners comment without editing? how do i remove document access?",
-      "summary": "Document sharing has roles; only users with appropriate permission can change sharing.",
+      "summary": "Document sharing has roles; only people with the right permission can change sharing.",
       "steps": [
         "Open the document and choose Share, then select the intended people and supported role.",
         "Choose the available viewing, commenting, suggesting or editing permission appropriate to the work.",
@@ -3100,9 +3100,9 @@
         "Where are AI usage settings?"
       ],
       "keywords": "manage ai access as an authorised admin how does an admin change ai limits? can ai access be controlled per teacher? where are ai usage settings?",
-      "summary": "The authorised admin AI-usage screen configures per-user feature access and allowances.",
+      "summary": "The authorised admin AI-usage screen sets which features each teacher can use, and their allowances.",
       "steps": [
-        "Open the admin AI-usage controls available to your role and select the intended user.",
+        "Open the admin AI-usage controls available to your role and choose the teacher.",
         "Review feature access and allowance fields, make the intended changes and save. Read validation or recovery messages rather than assuming an unsaved edit applied.",
         "Teachers who lack the required admin role should ask their admin or support. A saved access setting alone is not a test that an external provider connection works."
       ],
@@ -3191,7 +3191,7 @@
       "steps": [
         "Describe the app/page, what you tried, the expected result and what actually happened.",
         "Include the visible error, device/browser and whether the problem survives saving and reopening. A redacted screenshot can help.",
-        "Do not include learner PINs, passwords, API keys or private student work. Use the help panel’s Email support link; the assistant does not make changes on your behalf."
+        "Do not include learner PINs, passwords, API keys or private learner work. Use the help panel’s Email support link; the assistant does not make changes on your behalf."
       ],
       "source": "src/help/HelpAssistant.tsx; functions/help/core.js",
       "href": "/contact",
@@ -3352,15 +3352,15 @@
       ],
       "summary": "Flashcard sets are a resource type with editable fields and front/back presentation.",
       "steps": [
-        "Open Resources → New → Flashcards and create a set.",
+        "Open My Files → New → Flashcards and make a set.",
         "Edit the card fields and available layout, image and audio options. Add and review your cards.",
         "Try the study view and turn the cards over before sharing the set through its access controls."
       ],
       "source": "src/pages/MediaArchive.tsx; src/flash/FlashSet.tsx",
-      "category": "Resources and sharing",
-      "href": "/archive",
-      "action": "Open Resources",
-      "keywords": "create and study flashcards how do i make flashcards?~can i put pictures or audio on flashcards?~how do learners turn over a card?",
+      "category": "Files and sharing",
+      "href": "/my-files",
+      "action": "Open My Files",
+      "keywords": "resources create and study flashcards how do i make flashcards?~can i put pictures or audio on flashcards?~how do learners turn over a card?",
       "app": "files",
       "requiresPilot": false,
       "requiresAi": false,

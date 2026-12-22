@@ -11,13 +11,13 @@
 .lr-menu-box { position: relative; flex: none; }
 .lr-more { display: grid; place-items: center; width: 30px; height: 30px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--muted); cursor: pointer; }
 .lr-more:hover, .lr-more[aria-expanded='true'] { background: var(--track); color: var(--ink); }
-.lr-more:focus-visible, .lr-row:focus-visible, .lr-groups button:focus-visible, .lr-menu button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.lr-more:focus-visible, .lr-row:focus-visible, .lr-groups button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .lr-menu { position: absolute; right: 0; top: 34px; z-index: 20; width: 232px; max-height: min(70vh, 480px); overflow: auto; box-sizing: border-box; padding: 4px; border-radius: 12px; background: var(--paper); border: 1px solid var(--hair);
   box-shadow: 0 1px 2px rgba(0, 0, 0, .05), 0 16px 36px -12px rgba(0, 0, 0, .28); }
 .lr-menu > div + div { margin-top: 4px; padding-top: 4px; border-top: 1px solid var(--hair); }
 .lr-menu-title { display: block; padding: 8px 12px 4px; font: 700 11px/1 var(--sans); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
 .lr-menu button { display: flex; flex-direction: column; justify-content: center; gap: 2px; width: 100%; min-height: 36px; padding: 4px 12px; border: 0; border-radius: 8px; background: transparent; color: var(--ink); font: 500 14px/1.25 var(--sans); text-align: left; cursor: pointer; }
-.lr-menu button:hover:not(:disabled) { background: var(--surface); }
+.lr-menu button:is(:hover, :focus-visible):not(:disabled) { background: var(--menu-hover); outline: none; }
 .lr-menu button:disabled { color: var(--soft); cursor: default; }
 .lr-menu button small { font: 400 12px/1.3 var(--sans); color: var(--muted); }
 .lr-next { width: 100%; min-height: 36px; justify-content: center; }
@@ -70,7 +70,7 @@
 .lr-after { display: grid; gap: 8px; padding-top: 12px; border-top: 1px solid var(--hair); }
 .lr-after h4 { margin: 0; font: 700 11px/1 var(--sans); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
 .lr-late { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px; min-height: 36px; font: 500 14px/1.2 var(--sans); }
-.lr-late select { height: 30px; max-width: 132px; }
+.lr-late .sel { height: 30px; min-height: 30px; max-width: 132px; }
 .lr-late .btn { min-height: 30px; }
 .lr-fold > summary { display: flex; align-items: center; gap: 8px; min-height: 36px; cursor: pointer; list-style: none; font: 600 14px/1.2 var(--sans); }
 .lr-fold > summary::-webkit-details-marker { display: none; }

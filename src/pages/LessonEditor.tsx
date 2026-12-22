@@ -105,6 +105,7 @@ import { Chevron } from '../components/Chevron';
 import { useMenuKeys } from '../components/menuKeys';
 import { IconBtn, UiIcon } from '../components/UiIcon';
 import { NotesEditor, NotesView } from '../editor/NotesEditor';
+import { EndLesson, LiveChip } from '../components/LiveBar';
 import { ModeMenu, type Mode } from '../components/ModeMenu';
 import { canPrint, canSendPdf, canTeachLive, canTryAsLearner, checksAnswers, hasReports, hasVideoRoom, modeOfItem, plansOnPaper, type LessonMode } from '../lib/lessonMode';
 import { changeKind, switchLessonMode } from '../lib/lessonModeSwitch';
@@ -928,9 +929,12 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
 
   // The mode menu at the top right.
   // A phone shows the learner view instead of the editor.
+  // A window made wide again goes back to editing, unless the teacher chose As a learner themselves.
+  const phoneView = useRef(false);
   useEffect(() => {
-    if (phone && !preview && !(teachingHere && !editWhileTeaching)) (setEditWhileTeaching(false), setPreview(true));
-  }, [phone, preview, teachingHere, editWhileTeaching]);
+    if (phone && !preview && !(teachingHere && !editWhileTeaching)) (phoneView.current = true, setEditWhileTeaching(false), setPreview(true));
+    if (!phone && phoneView.current) { phoneView.current = false; if (!viewer) setPreview(false); }
+  }, [phone, preview, teachingHere, editWhileTeaching, viewer]);
   const mode: Mode = preview ? 'preview' : teachingHere && !editWhileTeaching ? (present ? 'present' : 'teach') : 'edit';
   // Face-to-face lessons have no As a learner view: switching mode leaves it.
   useEffect(() => { if (preview && !canTryAsLearner(lessonMode)) setPreview(false); }, [preview, lessonMode]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -954,6 +958,13 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
       && !(await ask(`${live.teacherName || 'A colleague'} is teaching this class now. Start this lesson instead? Learners will follow you here, and the other lesson ends.`, { ok: 'Start teaching' }))) return false;
     await toggleTeaching();
     return true;
+  }
+  // The button in the bar asks first when learners are here, or when a colleague is the one teaching.
+  async function askEnd() {
+    const others = live?.teacherUid && live.teacherUid !== user?.uid ? live.teacherName : '';
+    const n = inLesson.length;
+    if ((n || others) && !(await ask(`End ${others ? `${others}’s live lesson` : 'the lesson'}? ${n ? `${n} ${n === 1 ? 'learner is' : 'learners are'} here. ` : ''}Learners stop following and the live tools close. Their answers stay.`, { ok: 'End the lesson' }))) return;
+    await endTeaching();
   }
   async function endTeaching() {
     setPresent(false);
@@ -1572,10 +1583,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
   const syncLabel = live?.sync ? (live.syncRoom ? `${activeSet?.groups.find((g) => g.id === live.syncRoom)?.name ?? 'Group'} follows you` : 'Class follows you') : 'Sync class';
   const teachStatus = teachScreen ? (
     <>
-      <span className="save-state tb-online" role="status">
-        <span className="live-dot" aria-hidden="true" />
-        {inLesson.length} of {c?.learnerCount ?? 0} in this lesson
-      </span>
+      <LiveChip here={inLesson.length} of={c?.learnerCount ?? 0} since={live?.startedAt?.toMillis?.()} />
       {(hands.length > 0 || stuckN > 0) && (
         <span className="tb-signals">
           {hands.length > 0 && (
@@ -1810,7 +1818,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
         {canTryAsLearner(lessonMode) && <IconBtn icon="revealAll" label="As a learner" className="as-learner-btn" active={mode === 'preview'} onClick={() => void changeMode(mode === 'preview' ? 'edit' : 'preview')} />}
         {profile?.role === 'teacher' && <AddToClassButton d={file} hasTasks={tasks.some(t => t.kind !== 'section')} />}
       </>, viewSlot)}
-      {!isFile && <TopBar file noApps={teachScreen} title={titleField} path={[{ label: 'Classes', to: '/classes' }, { label: c?.name ?? 'Class', to: `/class/${classId}` }]} menus={menuBar ?? undefined} beside={menuBar ? saveState : undefined}>
+      {!isFile && <TopBar file noApps={teachingHere && !viewer} end={teachingHere && !viewer ? <EndLesson onEnd={() => void askEnd()} /> : undefined} title={titleField} path={[{ label: 'Classes', to: '/classes' }, { label: c?.name ?? 'Class', to: `/class/${classId}` }]} menus={menuBar ?? undefined} beside={menuBar ? saveState : undefined}>
           {menuBar ? null : teachScreen ? <>{!teachOverTask && teachStatus}{status !== 'saved' && saveState}</> : saveState}
         <span className="icon-row tb-icons">
         {/* Building the lesson, the video room's note and button are in Teach; teaching, they stay here. */}
@@ -1884,8 +1892,6 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
               live={teachingHere}
               online={inLesson.length}
               onMode={changeMode}
-              onEnd={endTeaching}
-              endLabel={live?.teacherUid && live.teacherUid !== user?.uid ? `End ${live.teacherName}’s live lesson` : undefined}
               viewAs={task && classmates.length ? <ViewAsLearner list classId={classId} classCode={c?.classCode ?? ''} roster={classmates} path={`/learn/${itemId}?task=${task.id}`} /> : undefined}
             />
           )}
