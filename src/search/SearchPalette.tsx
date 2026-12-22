@@ -18,7 +18,7 @@ const FILTERS: { k: Group | 'all'; label: string }[] = [{ k: 'all', label: 'Ever
 // A lesson's icon says how it is taught; screen readers hear it too.
 const MODE_SAID: Record<string, string> = { lessonOnline: ', online lesson', lessonDevices: ', face-to-face lesson with devices', lessonF2f: ', face-to-face lesson with printouts', selfPractice: ', self-practice' };
 const ICON: Record<string, string> = { collab: 'edit', slides: 'present', cards: 'board', reading: 'notebook', pdf: 'annotate', games: 'quiz', recordings: 'mic', lesson: 'task', lessonOnline: 'lessonOnline', lessonDevices: 'lessonDevices', lessonF2f: 'lessonF2f', selfPractice: 'selfPractice', person: 'person', folder: 'folder', help: 'help', settings: 'settings', lock: 'lock', groups: 'groups', message: 'message', classes: 'classes', archive: 'archive' };
-const APP_KEYS = new Set(['games', 'home', 'classes', 'files', 'lessons', 'resourcehub', 'collab', 'development', 'pdf', 'video', 'recordings', 'messages', 'colleagues', 'superadmin', 'orgadmin', 'timetable', 'rooms']);
+const APP_KEYS = new Set(['games', 'home', 'classes', 'files', 'lessons', 'resourcehub', 'collab', 'pdf', 'video', 'recordings', 'messages', 'colleagues', 'superadmin', 'orgadmin', 'timetable', 'rooms']);
 const PER_GROUP = 5;
 // What belongs to the app you are in, so its own things are listed first.
 const ICONS_OF: Record<string, string[]> = { collab: ['collab'], pdf: ['pdf'], recordings: ['recordings'], video: ['video'] };

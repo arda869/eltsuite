@@ -25,8 +25,8 @@ export const SHOTS = {
   d2After: shot('d2-after', 'The lesson assistant’s simpler version of the same task, ready to preview before anything changes.'),
   d3Screen: shot('d3-screen', 'Teaching “Expressing opinions” live: the task on screen, and who has handed in on the right.'),
   d3Paper: shot('d3-paper', 'The same task as a printed A4 worksheet page.'),
-  d4Before: shot('d4-before', 'Teacher’s Companion with a question typed in: the B1 class were quiet in the opinions board game. What could I try next time?'),
-  d4After: shot('d4-after', 'Teacher’s Companion’s reply: it asks what the teacher noticed about the learners’ responses, and what else might explain it.'),
+  d4Before: shot('d4-before', 'A Collab document with a blank reflective journal page: what happened, what it might mean and what to try next.'),
+  d4After: shot('d4-after', 'The same page filled in after a B1 opinions lesson: two people did most of the talking, so next time there’s a minute to plan with a partner first.'),
   d5Before: shot('d5-before', 'The B1 Adults class report before anyone has handed in “Expressing opinions”: every score is empty.'),
   d5After: shot('d5-after', 'The same report after the lesson, with each learner’s score, from 50% to 100%.'),
   // R1–R9, the Tour (others reuse the shots above).

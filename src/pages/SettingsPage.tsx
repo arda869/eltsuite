@@ -4,8 +4,6 @@ import { setStartHidden, STEPS, useStart } from '../start/steps';
 import { TeacherPassword } from '../components/TeacherPassword';
 import { ChangeName } from '../components/ChangeName';
 import { SpellingSettings } from '../spelling/SpellingSettings';
-import { CoachPreferences } from '../coach/CoachPreferences';
-import { CoachProfileSettings } from '../coach/CoachProfileSettings';
 import { isLearnerEmail } from '../lib/learners';
 import { NSelect } from '../components/Select';
 import { answerOf, profileFieldsOf, saveProfileAnswer, useMyOrg, useTeacherProfile, type ProfileField } from '../lib/admin';
@@ -55,13 +53,11 @@ const GROUPS: { k: string; label: string; icon: string; about: string }[] = [
   { k: 'look', label: 'Look and feel', icon: 'design', about: 'How ELT Suite looks and works for you.' },
   { k: 'teaching', label: 'Teaching', icon: 'classes', about: 'Spelling, your calendar, pictures and sounds.' },
   { k: 'messages', label: 'Messages and tips', icon: 'message', about: 'Messages, notifications and feature tips.' },
-  { k: 'coach', label: 'Teacher’s Companion', icon: 'discuss', about: 'What the Companion can read, and how it talks with you.' },
 ];
 const groupOf = (title: string) =>
   /^(Profile|Your profile|Sign-in|Account)/.test(title) ? 'you'
   : /^(Appearance|Home|Text toolbar|Keyboard)/.test(title) ? 'look'
   : /^(Messages|Feature tips)/.test(title) ? 'messages'
-  : /Companion/.test(title) ? 'coach'
   : 'teaching';
 const GroupCtx = createContext('');
 function Section({ icon, title, children }: { icon: string; title: string; children: ReactNode }) {
@@ -326,7 +322,6 @@ export function SettingsPage() {
           </Section>
         )}
 
-        {teacher && user && <Section icon="discuss" title="Teacher’s Companion"><CoachPreferences uid={user.uid} /><CoachProfileSettings uid={user.uid} /></Section>}
         {teacher && (
           <Section icon="settings" title="Keyboard shortcuts">
             <ShortcutSettings />

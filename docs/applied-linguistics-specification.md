@@ -1,4 +1,6 @@
 # ELT Suite: Applied Linguistics Studio and Unified Inline Tools
+
+> Teacher’s Companion (the Teaching Coach and Development Studio) and its research inquiries were removed in December 2026. What this page says about them is history.
 ## Detailed product architecture, workflows and implementation specification
 2 November 2026
 

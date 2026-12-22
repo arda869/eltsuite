@@ -161,21 +161,26 @@ export function FolderPane({ f, uid, me }: { f: DriveFolder; uid: string; me: { 
         ) : shown.length ? (
           <div className="ma-grid">
             {shown.map((d) => (
-              <button
-                key={d.id}
-                type="button"
-                data-sel={d.id}
-                className={'ma-card' + (pick === d.id ? ' chosen' : '')}
-                onClick={(e) => openDoc(d, e)}
-                onAuxClick={(e) => e.button === 1 && openDoc(d, e)}
-                onContextMenu={(e) => (setPick(d.id), openMenu(e, menuFor(d)))}
-                title={d.kind === 'lesson' ? kindLabel(d) : KIND_LABEL[d.kind]}
-              >
-                <span className={'ma-thumb k-' + d.kind}>
-                  <FileIcon kind={d.kind as FileKind} sub={d.kind === 'lesson' ? modeOfItem(d) ?? d.ltype : undefined} size={42} />
-                </span>
-                <span className="ma-name">{d.title}</span>
-              </button>
+              <span key={d.id} className="ma-cardw">
+                <button
+                  type="button"
+                  data-sel={d.id}
+                  className={'ma-card' + (pick === d.id ? ' chosen' : '')}
+                  onClick={(e) => openDoc(d, e)}
+                  onAuxClick={(e) => e.button === 1 && openDoc(d, e)}
+                  onContextMenu={(e) => (setPick(d.id), openMenu(e, menuFor(d)))}
+                  title={d.kind === 'lesson' ? kindLabel(d) : KIND_LABEL[d.kind]}
+                >
+                  <span className={'ma-thumb k-' + d.kind}>
+                    <FileIcon kind={d.kind as FileKind} sub={d.kind === 'lesson' ? modeOfItem(d) ?? d.ltype : undefined} size={42} />
+                  </span>
+                  <span className="ma-name">{d.title}</span>
+                </button>
+                {/* A click opens the file, so the box chooses it, as in My Files. It is the only way to choose on a touch screen, so it stays in view there. */}
+                <button type="button" role="checkbox" className="ma-pick lb-pick" aria-checked={pick === d.id} aria-label={`Choose ${d.title}`} onClick={(e) => { e.stopPropagation(); setPick(pick === d.id ? '' : d.id); }}>
+                  {pick === d.id && <UiIcon name="check" size={12} />}
+                </button>
+              </span>
             ))}
           </div>
         ) : (

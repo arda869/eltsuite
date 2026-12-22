@@ -18,7 +18,7 @@ Prices reviewed 3 November 2026 in `functions/costs/pricing.js`, with official O
 | lessonPlan | lessonAssistant plan, reviews, editorial repairs |
 | lessonActivities | lessonAssistant activities/task tools; classroomGameDraft |
 | materialImport | material rebuilding, source comparison and repair |
-| coach | teaching coach; background learning reports |
+| coach | background learning reports (the name is kept so earlier costs still add up) |
 | help | AI article selection (local exact matching makes no paid call) |
 | speech | recordingSpeech realtime WebSocket utterances |
 | transcription | recordingTranscript diarisation |

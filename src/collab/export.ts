@@ -4,7 +4,7 @@ import { flowOf, leadsExercise } from './pagination';
 import { fillFields, marginBoxesCss, stylesCss } from './documentLayout';
 import { indentCss, indentsOf } from './DocumentStructure';
 import type { WsItem, WsTask } from '../lib/worksheet';
-import {studioDefinition} from '../coach/studioForms';
+import {studioDefinition} from './studioForms';
 import type { JSONContent } from '@tiptap/react';
 import { textColor } from '../editor/TextColor';
 import { highlightBg } from '../editor/Highlight';

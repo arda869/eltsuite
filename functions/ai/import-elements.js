@@ -27,9 +27,16 @@ const gapLine=(prompt,node)=>{const [rawBefore,after]=prompt.includes('___')?pro
 function letterPattern(answer,firstLetter){let start=true;return Array.from(answer.trim()).map(ch=>{const letter=/[\p{L}\p{N}]/u.test(ch),out=letter?(firstLetter&&start?ch:'_'):ch;start=!letter&&!/['’-]/.test(ch)?true:letter?false:start;return out;}).join('');}
 // Case conference is no longer offered. A lesson file or older draft that names one becomes cue cards: one
 // card for each role, with the evidence and the question as text before the cards. Nothing is lost.
+// A draft made before the board shapes were cut to three, or before cue cards needed A and B, is brought up to
+// date the same way: the nearest shape (boardStyleOf in src/communicative/model.ts), and an empty card B for the
+// teacher to fill in.
 const FROM_RETIRED=new WeakSet();
+const OLD_BOARD_STYLE={spiral:'snake',path:'snake',track:'ring',circles:'ring',border:'ring'};
+const emptyCueCard=()=>({title:'',text:'',picture:'',alt:'',cardType:'',useful:''});
 export function withoutRetiredKinds(elements=[]){
  return elements.map(e=>{
+  if(e?.kind==='ca-board'&&typeof e.data?.boardStyle==='string'&&Object.hasOwn(OLD_BOARD_STYLE,e.data.boardStyle))return {...e,data:{...e.data,boardStyle:OLD_BOARD_STYLE[e.data.boardStyle]}};
+  if(e?.kind==='ca-cue'&&Array.isArray(e.data?.cards)&&e.data.cards.length===1)return {...e,data:{...e.data,cards:[...e.data.cards,emptyCueCard()]}};
   if(e?.kind!=='ca-caseConference')return e;
   const d=e.data??{},cards=Array.isArray(d.cards)?d.cards:[];
   const line=card=>[card.title,card.text].map(x=>String(x??'').trim()).filter(Boolean).join(': ');

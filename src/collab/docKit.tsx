@@ -1,5 +1,5 @@
-import {StudioFormNode,newStudioForm} from '../coach/StudioFormNode';
-import {STUDIO_FORMS} from '../coach/studioForms';
+import {StudioFormNode,newStudioForm} from './StudioFormNode';
+import {STUDIO_FORMS} from './studioForms';
 import { InvestigationNode } from '../linguistics/InvestigationNode';
 import { auth } from '../lib/firebase';
 import { isLearnerEmail } from '../lib/learners';

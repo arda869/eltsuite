@@ -54,13 +54,6 @@ export async function checkCorpusEvidence(db,evidence,{sharing=false,ai=false}={
   e.shareAllowed=e.shareAllowed&&corpus.allowExport;e.source=corpus.attribution;e.licence=corpus.licence;
  }
 }
-export async function coachEvidence(db,uid,id){
- const p=await get(db,'linguisticsCoachPackets/'+idOf(id));if(!p||p.owner!==uid||p.expiresAt<Date.now())denied();
- const source=await get(db,'linguisticsInvestigations/'+p.investigationId);if(!source||source.revoked||source.owner!==uid||source.version!==p.sourceVersion)throw new HttpsError('failed-precondition','The selected evidence changed or was revoked. Review it again before discussing it.');
- if(!await get(db,`teachingCoach/${uid}/inquiries/${p.inquiryId}`))denied();
- const packet=selectedPacket(source,p.selected);await checkCorpusEvidence(db,packet.evidence,{ai:true});if(packet.evidence.some(e=>e.origin==='learner'))denied();
- return {packet,inquiryId:p.inquiryId,purpose:p.purpose};
-}
 export async function resolveEmbed(db,who,id){
  const e=await get(db,'linguisticsEmbeds/'+idOf(id));if(!e||e.revoked||!await targetAccess(db,who,e.target))denied();
  if(e.target.type==='class'&&(await get(db,'classes/'+e.target.id))?.kind!=='training')denied();
@@ -127,20 +120,5 @@ export async function handleLinguistics(db,auth,input,provider={}){
  }
  if(action==='responses'){const e=await resolveEmbed(db,who,d.id);if(e.owner!==who.uid)denied();const s=await db.collection(`linguisticsEmbeds/${e.id}/responses`).limit(200).get();return {responses:await Promise.all(s.docs.map(async x=>({id:x.id,name:(await get(db,'users/'+x.id))?.displayName||'Participant',...x.data()})))};}
  if(action==='revokeEmbed'){const e=await get(db,'linguisticsEmbeds/'+idOf(d.id));if(e?.owner!==who.uid)denied();await db.doc('linguisticsEmbeds/'+d.id).update({revoked:true});await audit(db,who,'revoke-embed',d.id);return {revoked:true};}
- if(action==='inquiries'){const rows=await db.collection(`teachingCoach/${who.uid}/inquiries`).limit(100).get();return {items:rows.docs.map(x=>({id:x.id,title:x.get('title')}))};}
- if(action==='coachPacket')return coachEvidence(db,who.uid,d.id);
- if(action==='prepareCoach'){
-  const source=await owned(db,who,d.id);if(d.confirmed!==true||d.version!==source.version)throw new HttpsError('failed-precondition','Save and review the current evidence before confirming.');
-  const prefs=await get(db,`teachingCoach/${who.uid}/settings/context`);if(prefs?.inquiries===false)throw new HttpsError('failed-precondition','Research inquiry context is disabled in Coach settings. Enable it only if you want to discuss this evidence.');
-  const inquiryId=idOf(d.inquiryId);if(!await get(db,`teachingCoach/${who.uid}/inquiries/${inquiryId}`))denied();
-  const packet=selectedPacket(source,d.selected);if(packet.evidence.some(e=>e.origin==='learner'))throw new HttpsError('failed-precondition','Use an anonymised summary instead of raw learner evidence.');
-  await checkCorpusEvidence(db,packet.evidence,{ai:true});
-  const ref=db.collection('linguisticsCoachPackets').doc();await ref.set({owner:who.uid,investigationId:d.id,sourceVersion:source.version,inquiryId,selected:packet.evidence.map(e=>e.id),purpose:String(d.purpose||'Discuss evidence and alternative explanations').slice(0,1000),expiresAt:Date.now()+3600000});await audit(db,who,'prepare-coach',ref.id);return {id:ref.id};
- }
- if(action==='attachInquiry'){
-  const source=await owned(db,who,d.id);if(d.version!==source.version)throw new HttpsError('failed-precondition','The evidence changed. Review it before attaching.');const packet=selectedPacket(source,d.selected);if(packet.evidence.some(e=>e.origin==='learner'))throw new HttpsError('failed-precondition','Use a reviewed anonymised summary when attaching learner evidence to an inquiry.');
-  const ref=db.doc(`teachingCoach/${who.uid}/inquiries/${idOf(d.inquiryId)}`);
-  await db.runTransaction(async tx=>{const existing=await tx.get(ref);if(!existing.exists)denied();const links=existing.get('evidenceLinks')||[];const link={investigationId:d.id,selected:packet.evidence.map(e=>e.id),purpose:String(d.purpose||'Selected evidence for this inquiry').slice(0,1000),attachedAt:Date.now()};tx.update(ref,{evidenceLinks:[...links.filter(x=>x.investigationId!==d.id),link].slice(-30),version:(existing.get('version')||0)+1});});await audit(db,who,'attach-inquiry',d.id);return {attached:true};
- }
  throw new HttpsError('invalid-argument','Choose a supported investigation action.');
 }

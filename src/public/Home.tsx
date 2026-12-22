@@ -104,7 +104,7 @@ function PicShot({ name, alt, caption, w, h, kind }: { name: string; alt: string
 
 // ------------------------------------------------------------------ hero
 
-const CYCLE = ['Plan', 'Teach', 'See results', 'Reflect', 'Grow with your coach', 'Connect with colleagues'];
+const CYCLE = ['Plan', 'Teach', 'See results', 'Reflect', 'Connect with colleagues'];
 
 function Hero() {
   return (
@@ -115,7 +115,7 @@ function Hero() {
         <ol className="pub-cycle" aria-label="Your teaching cycle in ELT Suite">
           {CYCLE.map((c) => <li key={c}>{c}</li>)}
         </ol>
-        <p>Your whole teaching cycle, in one place: plan the lesson, teach it, see your learners’ results, reflect on it, talk it through with your coach and share ideas with colleagues. And teach it your way: online, on the classroom screen or on paper.</p>
+        <p>Your whole teaching cycle, in one place: plan the lesson, teach it, see your learners’ results, reflect on it and share ideas with colleagues. And teach it your way: online, on the classroom screen or on paper.</p>
         <div className="pub-actions">
           <a className="pub-button" href="#invite">Ask for an invitation</a>
           <Link className="pub-secondary" to="/signin">Sign in</Link>
@@ -127,7 +127,6 @@ function Hero() {
           <Screen name="editor" eager sizes="(min-width: 1100px) 760px, 100vw" alt="The ELT Suite lesson editor with the B1 lesson “Expressing and Justifying Opinions”: lesson aims, a two-person recording with numbered lines, and the teacher’s notes." />
           <div className="pub-hero-pops" aria-hidden="true">
             <span className="pub-pop pub-pop-report"><Crop name="reports" at={{ x: 0, y: 0.475, w: 0.53, h: 0.345 }} alt="" width={320} eager /></span>
-            <span className="pub-pop pub-pop-coach"><Crop name="companion" at={{ x: 0.255, y: 0.47, w: 0.71, h: 0.355 }} alt="" width={340} eager /></span>
             <span className="pub-pop pub-pop-phone"><Phone name="learner-phone" eager /></span>
           </div>
         </div>
@@ -182,7 +181,7 @@ const ALL: { k: string; title: string; text: string; to: string; name: string; a
   { k: '02', title: 'Teaching', text: 'Teach online, on the classroom screen or from printed worksheets.', to: '#your-way', name: 'teach', at: { x: 0.18, y: 0.25, w: 0.62, h: 0.4 } },
   { k: '03', title: 'Learner progress', text: 'Every learner’s answers, results and portfolio, lesson by lesson.', to: '#understand', name: 'reports', at: { x: 0, y: 0.475, w: 0.43, h: 0.344 } },
   { k: '04', title: 'Materials and recordings', text: 'Worksheets, dialogues, recordings and classroom songs.', to: '#audio', name: 'speech', at: { x: 0.12, y: 0.47, w: 0.55, h: 0.44 } },
-  { k: '05', title: 'Your development', text: 'Talk your teaching through with Teacher’s Companion, and reflect with colleagues.', to: '#reflect', name: 'companion', at: { x: 0.255, y: 0.255, w: 0.71, h: 0.568 } },
+  { k: '05', title: 'Your development', text: 'Keep a reflective journal in Collab, and share ideas with colleagues.', to: '#reflect', name: 'collab-editor', at: { x: 0, y: 0, w: 0.71, h: 0.568 } },
   { k: '06', title: 'Language', text: 'Pronunciation marks and real example sentences for your teaching.', to: '#language', name: 'concordance', at: { x: 0.19, y: 0.17, w: 0.6, h: 0.48 } },
 ];
 
@@ -401,7 +400,6 @@ const STEPS = [
   { k: 'Teach', line: 'Teach from your lesson and get every learner involved.', name: 'teach', alt: 'Teaching live, with learners’ answers in the side panel.' },
   { k: 'Understand', line: 'Look at your learners’ answers, results and feedback.', name: 'reports', alt: 'The class report, learner by lesson.' },
   { k: 'Reflect', line: 'Think back on the lesson in Collab, on your own or with colleagues.', name: 'collab', alt: 'Collab: reflect on a lesson or investigate a question.' },
-  { k: 'Grow', line: 'Talk it through with Teacher’s Companion and take your ideas into the next lesson.', name: 'companion', alt: 'Teacher’s Companion: a conversation about a quiet B1 opinions discussion, with a small change to try next lesson.' },
 ];
 
 function Steps() {

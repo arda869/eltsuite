@@ -4,7 +4,7 @@ import { HttpsError } from 'firebase-functions/v2/https';
 import { chargeFeature, usageContext } from './feature-usage.js';
 import { checkModel, reserveBudget, settleBudget } from './budget.js';
 import { generate } from './provider.js';
-import { loadLessonSource } from './coach-lesson-context.js';
+import { loadLessonSource } from './lesson-context.js';
 import { HUB_ADAPT_INSTRUCTIONS, HUB_ADAPT_SCHEMA, OTP002_FIND_SOMEONE, checkHubAdaptation, hubAdaptInput, hubAdaptSections } from './hub-adapt.js';
 
 const text = maxLength => ({ type: 'string', maxLength });
@@ -79,7 +79,7 @@ export async function resourceAdapt(req, { db, uid, cls, apiKey, model, generate
   if (!Array.isArray(d.quickChanges) || d.quickChanges.length > 4 || d.quickChanges.some(choice => !choices.has(choice)) || new Set(d.quickChanges).size !== d.quickChanges.length) throw new HttpsError('invalid-argument', 'Choose supported changes.');
   if (typeof d.instruction !== 'string' || d.instruction.length > 1000 || (!d.quickChanges.length && !d.instruction.trim())) throw new HttpsError('invalid-argument', 'Describe at least one change in up to 1,000 characters.');
   if (d.lessonId !== undefined && (typeof d.lessonId !== 'string' || d.lessonId.length > 128 || /[\/]/.test(d.lessonId))) throw new HttpsError('invalid-argument', 'Choose a lesson from this Class.');
-  const selectedLesson = d.lessonId ? (await loadLessonSource(db, uid, { classId: d.classId, itemId: d.lessonId }, { games: false })).context : null;
+  const selectedLesson = d.lessonId ? (await loadLessonSource(db, uid, { classId: d.classId, itemId: d.lessonId })).context : null;
   checkModel(model);
   const context = await usageContext(db, req.auth);
   const fingerprint = createHash('sha256').update(JSON.stringify({ classId: d.classId, resourceId: d.resourceId, lessonId: d.lessonId || '', quickChanges: d.quickChanges, instruction: d.instruction })).digest('hex');
@@ -152,7 +152,7 @@ async function editionAdapt(req, { db, uid, cls, apiKey, model, generateImpl }) 
   let input;
   try { input = hubAdaptInput(source.sections); }
   catch (error) { throw new HttpsError('failed-precondition', error.message); }
-  const selectedLesson = d.lessonId ? (await loadLessonSource(db, uid, { classId: d.classId, itemId: d.lessonId }, { games: false })).context : null;
+  const selectedLesson = d.lessonId ? (await loadLessonSource(db, uid, { classId: d.classId, itemId: d.lessonId })).context : null;
   checkModel(model);
   const context = await usageContext(db, req.auth);
   const fingerprint = createHash('sha256').update(JSON.stringify({ classId: d.classId, resourceId: d.resourceId ?? '', editionId: d.editionId ?? '', edition: source.edition, nodeId: d.nodeId ?? '', lessonId: d.lessonId || '', quickChanges: d.quickChanges, instruction: d.instruction })).digest('hex');

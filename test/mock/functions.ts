@@ -217,20 +217,6 @@ export const httpsCallable = (_app: unknown, name: string) => async (d: any) => 
     }
     return {data:{mode:'button',script}};
   }
-  if (name === 'manageCoachConversation') {
-    const { getAuth } = await import('./auth');
-    const uid = getAuth().currentUser?.uid;
-    if (!uid) throw Error('Sign in first.');
-    const ref = doc(db, 'teachingCoach', uid, 'conversations', d.conversationId);
-    if (!(await getDoc(ref)).exists()) throw Error('This conversation is no longer in your history.');
-    if (d.action === 'rename') await updateDoc(ref, { title: d.title.trim(), updatedAt: Date.now() });
-    else if (d.action === 'delete') {
-      const turns = await getDocs(collection(db, 'teachingCoach', uid, 'conversations', d.conversationId, 'turns'));
-      for (const turn of turns.docs) await deleteDoc(turn.ref);
-      await deleteDoc(ref);
-    } else throw Error('Choose a conversation action.');
-    return { data: { ok: true } };
-  }
   if (name === 'setSharedDocumentLink' || name === 'openSharedDocumentLink') {
     const { getAuth } = await import('./auth');
     const uid = getAuth().currentUser?.uid;
@@ -670,18 +656,6 @@ export const httpsCallable = (_app: unknown, name: string) => async (d: any) => 
     if(!d.itemId)await setDoc(doc(db,'classes',d.classId,'items',id),{type:job.creationType,title:d.rebuilt.title,topicId:null,order:20,hidden:true,locked:false,taskCount:d.rebuilt.tasks.length});
     for(const [i,t]of d.rebuilt.tasks.entries()){const n=nativeTask(t,i,taskId);await setDoc(doc(db,'classes',d.classId,'items',id,'tasks',taskId+'_'+i),{kind:'task',title:t.title,instructions:t.instructions,content:resolveImportPictures(n.content,plans,assetUrls),order:20,hidden:false,locked:false});await setDoc(doc(db,'classes',d.classId,'items',id,'tasks',taskId+'_'+i,'private','key'),n.key);await setDoc(doc(db,'classes',d.classId,'items',id,'tasks',taskId,'private','notes'),{text:n.notes});}
     jobs[d.requestId]={...job,createdItemId:id,taskId:taskId+'_0'};localStorage.setItem('mockMaterialJobs',JSON.stringify(jobs));return {data:{createdItemId:id,taskId:taskId+'_0'}};
-  }
-  if (d.action === 'coach') {
-    const { contextPermissions } = await import('../../functions/ai/coach-context.js');
-    const current = (await import('firebase/auth')).getAuth().currentUser?.uid ?? 'teacher1';
-    const p = (await getDoc(doc(db,'teachingCoach',current,'settings','profile'))).data();
-    localStorage.setItem('mockCoachLastRequest',JSON.stringify(d));
-    const prefs = contextPermissions((await getDoc(doc(db,'teachingCoach',current,'settings','context'))).data());
-    await new Promise(resolve=>setTimeout(resolve,350));
-    const hasProfile=!!(p&&[p.qualifications,p.experience,p.context,p.goals,...(p.roles||[])].some(v=>typeof v==='string'&&v.trim()));
-    const result={sources:d.lessonContext?[{title:'Selected activity',url:`/class/${d.lessonContext.classId}/lesson/${d.lessonContext.itemId}`}]:[],journalDraft:/draft.*journal|yes.*journal/i.test(d.prompt)?'I noticed a change in participation. I want to consider other explanations before deciding what to try next.':'',reply:'What did you notice about learners’ responses? What other explanation might fit what happened?',basis:[prefs.profile&&hasProfile?'Your professional profile':'',prefs.beliefs&&p?.beliefs?'Your teaching beliefs':''].filter(Boolean)};
-    if(d.conversationId){const ref=doc(db,'teachingCoach',current,'conversations',d.conversationId),old=(await getDoc(ref)).data(),n=(old?.turnCount||0)+1;await setDoc(ref,{title:old?.title||d.prompt.slice(0,100),updatedAt:Date.now(),turnCount:n,context:{lessonContext:d.lessonContext||null,formContext:d.formContext||null,evidencePacketId:d.evidencePacketId||'',reflectionId:d.entryId||''}});await setDoc(doc(db,'teachingCoach',current,'conversations',d.conversationId,'turns',d.requestId),{prompt:d.prompt,status:'completed',at:Date.now(),sequence:n,contextKey:(await import('../../functions/ai/coach-history.js')).coachHistoryKey(p?.version,(await getDoc(doc(db,'teachingCoach',current,'settings','context'))).data()?.version,{...d,reflectionId:d.entryId}),result});}
-    return {data:result};
   }
   localStorage.setItem('mockAiLastRequest',JSON.stringify(d));
   // Adapt for my class on a published Hub activity, or one communicative activity in it (tracker 3.07, 4.03).

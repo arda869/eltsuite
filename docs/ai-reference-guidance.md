@@ -41,7 +41,7 @@ Original guidance covers genre/purpose, textual coherence, adult relevance at be
 
 Teen guidance adds age-respectful contexts, meaning and sound before recall, manageable rehearsal and optional personalisation. School-age assessment guidance checks taught constructs, unscored examples, marks, keys and genuinely comparable parallel forms. Existing pre-reader oral/pointing routes remain separate.
 
-These age and receptive-input standards apply to language outline, plan, activities and advisory review. Teacher-training and Teaching Coach retain their distinct scopes. The newer material-quality guidance also provides concise, scope-specific trainer and coaching checks; it does not turn those requests into language lessons. The outline-only instruction still takes precedence: full texts and scripts belong in later material stages. Request-level tests exercise each age group and scope; they verify delivery of instructions, not the pedagogical quality of model output. No model fine-tuning is performed.
+These age and receptive-input standards apply to language outline, plan, activities and advisory review. Teacher-training retains its distinct scope. The newer material-quality guidance also provides concise, scope-specific trainer checks; it does not turn those requests into language lessons. The outline-only instruction still takes precedence: full texts and scripts belong in later material stages. Request-level tests exercise each age group and scope; they verify delivery of instructions, not the pedagogical quality of model output. No model fine-tuning is performed.
 
 ## Teacher feedback incorporated into generation
 

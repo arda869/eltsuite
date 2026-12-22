@@ -55,7 +55,7 @@ export const TRUST: TrustDoc[] = [
       </ul> },
       { id: 'ai', h: 'AI tools', body: <>
         <p>AI tools are switched on by your organisation or by us, and each one has a clear job. When you use one, we send what that job needs, such as your request, the material you chose and the level of the class. We don’t send learners’ names unless the job is about a learner’s work, such as speaking feedback or a learning report.</p>
-        <p>We ask our AI providers not to store requests, and their business terms say they don’t use them to train their models. Teacher’s Companion only reads what your Companion settings allow. Read more in <Link to="/ai-and-your-teaching">AI and your teaching</Link>.</p>
+        <p>We ask our AI providers not to store requests, and their business terms say they don’t use them to train their models. Read more in <Link to="/ai-and-your-teaching">AI and your teaching</Link>.</p>
         <p>“Use your own AI” copies your request, our SuiteScript guide and the task or lesson you choose, so you can paste them into an AI chat you already use. We don’t send anything to that chat: the links only open it in a new tab. That chat isn’t part of ELT Suite and follows its own terms. Don’t paste learners’ names or answers into it.</p>
       </> },
       { id: 'where', h: 'Where it’s stored', body: <p>ELT Suite runs on Google Cloud (Firebase). Some of our providers are in the United States. When information leaves the UK or the European Economic Area, we rely on the safeguards the law provides, such as the UK–US data bridge, the EU–US Data Privacy Framework or standard contractual clauses.</p> },

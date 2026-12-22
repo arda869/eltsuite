@@ -110,7 +110,6 @@ export const JOB_MODEL = {
   song_lyrics: 'gpt-6.1-sol', // candidate: Terra
   teaching_dialogue: 'gpt-6.1-sol', // candidate: Terra
   classroom_video_plan: 'gpt-6.1-sol', // candidate: Terra
-  teaching_coach: 'gpt-6.1-sol', // test both
   speaking_feedback: 'gpt-6.1-sol', // test both
   linguistics_analysis: 'gpt-6.1-sol', // test both
 };
@@ -154,7 +153,6 @@ const actions = [
   ['song_lyrics', 'Song lyrics', 'Write lyrics for teaching songs.', 'music'],
   ['teaching_dialogue', 'Teaching dialogues', 'Write dialogue scripts for recordings.', 'suite'],
   ['classroom_video_plan', 'Video planning', 'Prepare the script and scene plan for a video.', 'suite'],
-  ['teaching_coach', 'Teaching coach', 'Support reflective teaching conversations.', 'suite'],
   ['speaking_feedback', 'Speaking feedback', 'Provide feedback on recorded speaking tasks.', 'suite'],
   ['linguistics_analysis', 'Linguistics analysis', 'Analyse language for teaching and learning.', 'suite'],
 ];
