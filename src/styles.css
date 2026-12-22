@@ -8505,6 +8505,20 @@ p:has(> .pic ~ .pic ~ .pic ~ .pic) > .pic:not(.pic-full) { max-width: calc(25% -
 .bub-box, .bub-doc, .bub-doc :is(p, li, a, code, pre) { overflow-wrap: anywhere; word-break: break-word; }
 .bub-doc pre { white-space: pre-wrap; }
 /* A call in the chat, as a card. */
+/* The join form: each box with its own message under it. */
+.lj-field { display: flex; flex-direction: column; gap: 4px; }
+.lj-field .pin-boxes { gap: 8px; }
+.lj-field .pin-boxes input { width: 44px; height: 44px; font-size: 18px; }
+.lj-field [aria-invalid] { border-color: var(--wrong); }
+.lj-swap { align-self: flex-start; min-height: 32px; }
+@media (max-width: 640px) {
+  .signin.learner-entry { align-content: flex-start; gap: 20px; padding-top: 24px; }
+  .signin.learner-entry .intro { flex-basis: 100%; gap: 12px; }
+  .signin.learner-entry .wordmark.big .wm-name { font-size: 32px; }
+  .signin.learner-entry .intro p { font-size: 17px; }
+  .signin.learner-entry .lj-intro > :is(.rule, .eyebrow, .lj-points) { display: none; }
+  .signin.learner-entry .card { max-width: none; flex-basis: 100%; }
+}
 .bub-box:has(> .msg-call:only-child), .bub-box:has(> .msg-file):not(:has(> .bub-doc)) { background: transparent !important; box-shadow: none !important; padding: 0 !important; }
 .msg-call { display: flex; align-items: center; gap: 12px; min-width: min(280px, 70vw); padding: 12px 14px; border-radius: 16px; background: var(--paper); color: var(--ink); box-shadow: 0 0 0 1px var(--hair), 0 4px 14px -6px rgba(51, 48, 44, .18); }
 .msg-call-ic { flex: none; width: 40px; height: 40px; display: grid; place-items: center; border-radius: 50%; background: color-mix(in srgb, var(--accent) 14%, var(--paper)); color: var(--accent-text); }

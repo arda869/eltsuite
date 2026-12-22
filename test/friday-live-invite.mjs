@@ -63,7 +63,7 @@ try {
 
   const learner = await ctx.newPage();
   await learner.goto(`${base}/join?code=${encodeURIComponent(klass.classCode)}&class=${encodeURIComponent(demo.classId)}&lesson=${encodeURIComponent(demo.itemId)}`);
-  await learner.getByRole('textbox', { name: 'Your full name' }).fill('Mia Chan');
+  await learner.getByRole('textbox', { name: 'Your name' }).fill('Mia Chan');
   for (const [i, digit] of [...demo.pins.find(p => p.name === 'Mia Chan').pin].entries()) await learner.getByRole('textbox', { name: `PIN digit ${i + 1}` }).fill(digit);
   await learner.getByRole('button', { name: 'Join class' }).click();
   await learner.waitForURL(`${base}/learn/${demo.itemId}`);
@@ -73,7 +73,7 @@ try {
   const manual = await ctx.newPage();
   await manual.goto(`${base}/join`);
   await manual.getByRole('textbox', { name: 'Class code' }).fill(klass.classCode);
-  await manual.getByRole('textbox', { name: 'Your full name' }).fill('Leo Wong');
+  await manual.getByRole('textbox', { name: 'Your name' }).fill('Leo Wong');
   for (const [i, digit] of [...demo.pins.find(p => p.name === 'Leo Wong').pin].entries()) await manual.getByRole('textbox', { name: `PIN digit ${i + 1}` }).fill(digit);
   await manual.getByRole('button', { name: 'Join class' }).click();
   await manual.getByRole('dialog', { name: 'Choose a profile picture' }).getByRole('button', { name: 'Later' }).click();
