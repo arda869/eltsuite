@@ -1,13 +1,15 @@
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
+import { newTab, placeOf, type Click } from '../lib/openFile';
+import { pathApp } from '../components/routeApp';
 import { UiIcon } from '../components/UiIcon';
 import { AppLogo } from '../components/AppGrid';
 import { search, tokens, type Group, type Hit } from './engine';
 import { useSearchIndex } from './sources';
 import './search.css';
 
-// Search everything: one box for files, messages, chats, classes, lessons, learners, the Resource
+// Search ELT Suite: one box for files, messages, chats, classes, lessons, learners, the Resource
 // Hub, apps and help. Ctrl+K (⌘K on a Mac) opens it anywhere.
 
 const ORDER: Group[] = ['Apps', 'Files', 'Lessons', 'Classes', 'Learners', 'Colleagues', 'Chats', 'Messages', 'Resource Hub', 'Settings', 'Admin', 'Help'];
@@ -17,6 +19,10 @@ const MODE_SAID: Record<string, string> = { lessonOnline: ', online lesson', les
 const ICON: Record<string, string> = { collab: 'edit', slides: 'present', cards: 'board', reading: 'notebook', pdf: 'annotate', games: 'quiz', recordings: 'mic', lesson: 'task', lessonOnline: 'lessonOnline', lessonF2f: 'lessonF2f', person: 'person', folder: 'folder', help: 'help', settings: 'settings', lock: 'lock', groups: 'groups', message: 'message', classes: 'classes', design: 'design', archive: 'archive' };
 const APP_KEYS = new Set(['games', 'home', 'classes', 'files', 'resourcehub', 'collab', 'development', 'pdf', 'design', 'video', 'recordings', 'messages', 'colleagues', 'superadmin', 'orgadmin', 'timetable', 'guide', 'rooms']);
 const PER_GROUP = 5;
+// What belongs to the app you are in, so its own things are listed first.
+const ICONS_OF: Record<string, string[]> = { collab: ['collab'], design: ['design'], pdf: ['pdf'], recordings: ['recordings'], video: ['video'] };
+const GROUPS_OF: Record<string, Group[]> = { classes: ['Classes', 'Lessons', 'Learners'], files: ['Files'], messages: ['Chats', 'Messages'], resourcehub: ['Resource Hub'], colleagues: ['Colleagues'], settings: ['Settings'], guide: ['Help'], superadmin: ['Admin'], orgadmin: ['Admin'] };
+const inApp = (k: string | undefined, h: Hit) => !!k && ((h.e.group === 'Files' && !!ICONS_OF[k]?.includes(h.e.icon)) || !!GROUPS_OF[k]?.includes(h.e.group));
 const when = (t?: number) => {
   if (!t) return '';
   const d = new Date(t), now = new Date();
@@ -32,9 +38,11 @@ function Mark({ text, q }: { text: string; q: string[] }) {
 
 export function SearchPalette({ onClose, initial = '' }: { onClose: () => void; initial?: string }) {
   const navigate = useNavigate();
+  const at = useLocation();
+  const app = pathApp(at.pathname);
   const [q, setQ] = useState(initial);
   const [filter, setFilter] = useState<Group | 'all'>('all');
-  const [more, setMore] = useState<Group | null>(null);
+  const [more, setMore] = useState<string | null>(null);
   const [sel, setSel] = useState(0);
   const { entries, status } = useSearchIndex(true);
   const dq = useDeferredValue(q);
@@ -46,30 +54,37 @@ export function SearchPalette({ onClose, initial = '' }: { onClose: () => void; 
   const hits = useMemo(() => search(filter === 'all' ? entries : entries.filter((e) => e.group === filter || (filter === 'Messages' && e.group === 'Chats')), dq), [entries, dq, filter]);
   const groups = useMemo(() => {
     const by = new Map<Group, Hit[]>();
-    for (const h of hits) { const g = by.get(h.e.group) ?? []; g.push(h); by.set(h.e.group, g); }
+    // What this app holds comes first, under its name.
+    const here = filter === 'all' ? hits.filter((h) => inApp(app.k, h)) : [], mine = new Set(here);
+    const first = here.length ? [{ g: `In ${app.name}`, all: here, shown: more === `In ${app.name}` ? here.slice(0, 60) : here.slice(0, PER_GROUP) }] : [];
+    for (const h of hits) { if (mine.has(h)) continue; const g = by.get(h.e.group) ?? []; g.push(h); by.set(h.e.group, g); }
     // The group with the best match goes first; then the usual order.
-    return ORDER.filter((g) => by.has(g)).map((g) => ({ g, all: by.get(g)! })).sort((a, b) => b.all[0].score - a.all[0].score || ORDER.indexOf(a.g) - ORDER.indexOf(b.g)).map(({ g, all }) => ({ g, all, shown: filter !== 'all' || more === g ? all.slice(0, 60) : all.slice(0, PER_GROUP) }));
-  }, [hits, filter, more]);
+    return first.concat(ORDER.filter((g) => by.has(g)).map((g) => ({ g, all: by.get(g)! })).sort((a, b) => b.all[0].score - a.all[0].score || ORDER.indexOf(a.g) - ORDER.indexOf(b.g)).map(({ g, all }) => ({ g, all, shown: filter !== 'all' || more === g ? all.slice(0, 60) : all.slice(0, PER_GROUP) })));
+  }, [hits, filter, more, app.k, app.name]);
   const flat = groups.flatMap((x) => x.shown);
   const words = tokens(dq);
 
-  const go = (h: Hit) => {
+  const go = (h: Hit, e?: Click) => {
+    if (h.e.external) { onClose(); return void window.open(h.e.to, '_blank', 'noopener'); }
+    if (newTab(e)) return void window.open(h.e.to, '_blank');
     onClose();
-    if (h.e.external) window.open(h.e.to, '_blank', 'noopener');
-    else navigate(h.e.to);
+    // Coming back, with the mark on the file or the browser's Back, finds the search as it was.
+    const here = placeOf(at), state = { ...(at.state as object | null), search: q };
+    navigate(here.to, { replace: true, state });
+    navigate(h.e.to, { state: { from: { label: 'Search', to: here.to, state } } });
   };
   useEffect(() => { list.current?.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: 'nearest' }); }, [sel]);
   const key = (e: React.KeyboardEvent) => {
     if (e.key === 'Escape') { e.preventDefault(); onClose(); }
     else if (e.key === 'ArrowDown') { e.preventDefault(); setSel((s) => Math.min(flat.length - 1, s + 1)); }
     else if (e.key === 'ArrowUp') { e.preventDefault(); setSel((s) => Math.max(0, s - 1)); }
-    else if (e.key === 'Enter' && flat[sel]) { e.preventDefault(); go(flat[sel]); }
+    else if (e.key === 'Enter' && flat[sel]) { e.preventDefault(); go(flat[sel], { ctrlKey: e.ctrlKey, metaKey: e.metaKey, button: 0 }); }
   };
 
   let n = -1;
   return createPortal(
     <div className="sp-back" role="presentation" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="sp" role="dialog" aria-modal="true" aria-label="Search everything">
+      <div className="sp" role="dialog" aria-modal="true" aria-label="Search ELT Suite">
         <div className="sp-top">
           <UiIcon name="search" size={20} />
           <input
@@ -80,7 +95,7 @@ export function SearchPalette({ onClose, initial = '' }: { onClose: () => void; 
             onChange={(e) => setQ(e.target.value)}
             onKeyDown={key}
             placeholder="Search files, messages, lessons, learners…"
-            aria-label="Search everything"
+            aria-label="Search ELT Suite"
             role="combobox"
             aria-expanded={flat.length > 0}
             aria-controls="sp-results"
@@ -108,7 +123,7 @@ export function SearchPalette({ onClose, initial = '' }: { onClose: () => void; 
                 n += 1;
                 const i = n;
                 return (
-                  <div key={h.e.key} id={`sp-${i}`} role="option" aria-selected={sel === i} className="sp-row" onMouseMove={() => sel !== i && setSel(i)} onClick={() => go(h)}>
+                  <div key={h.e.key} id={`sp-${i}`} role="option" aria-selected={sel === i} className="sp-row" onMouseMove={() => sel !== i && setSel(i)} onClick={(e) => go(h, e)} onAuxClick={(e) => e.button === 1 && go(h, e)}>
                     <span className="sp-ico" aria-hidden="true" data-icon={h.e.icon}>{APP_KEYS.has(h.e.icon) && (h.e.group === 'Apps' || h.e.group === 'Resource Hub') ? <AppLogo k={h.e.icon} size={26} /> : <UiIcon name={ICON[h.e.icon] ?? 'archive'} size={16} />}</span>
                     <span className="sp-main">
                       <span className="sp-title"><Mark text={h.e.title} q={words} />{MODE_SAID[h.e.icon] && <span className="sr-only">{MODE_SAID[h.e.icon]}</span>}</span>

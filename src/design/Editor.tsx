@@ -168,7 +168,7 @@ export function DesignFile({ d, canEdit, canComment = canEdit, toolSlot }: { d: 
     return () => m.removeEventListener('change', f);
   }, []);
   const [drawer, setDrawer] = useState<DrawerKey | null>(() => (!canEdit || (typeof window !== 'undefined' && window.matchMedia('(max-width: 860px)').matches) ? null : 'templates'));
-  // Scenes, charts and maps are no longer made in Designer (charts and maps are inline elements in lessons
+  // Scenes, charts and maps are no longer made in Design (charts and maps are inline elements in lessons
   // now). Older designs that have them still open and draw them.
   const [propsOpen, setPropsOpen] = useState(false);
   const [hover, setHover] = useState('');
@@ -471,7 +471,7 @@ export function DesignFile({ d, canEdit, canComment = canEdit, toolSlot }: { d: 
 
   // ------------------------------------------------------------------ scenes
 
-  // Storyboards were removed: the Designer is always a design (the panel wording goes with the redesign).
+  // Storyboards were removed: the Design is always a design (the panel wording goes with the redesign).
   const mode = 'design' as 'design' | 'storyboard';
 
   // A person or thing from the library, standing where it is put.

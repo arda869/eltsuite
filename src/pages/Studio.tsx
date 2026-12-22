@@ -1,7 +1,8 @@
 import { ScriptEditor } from '../media/ScriptEditor';
 import { saveScript } from '../editor/MediaNode';
 import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react';
-import { Link, useParams, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import type { From } from '../lib/openFile';
 import { useAuth } from '../lib/auth';
 import { SuiteMark } from '../components/Wordmark';
 import { SUITE_APPS } from '../components/AppGrid';
@@ -20,7 +21,16 @@ const VideoEditor = lazy(() => import('../video/VideoEditor').then(module => ({ 
 // The studios: full-screen editors that open in their own tab, with room to work.
 // Task editor (a task in the resources library) and Sound editor (a sound in the library).
 
+// Where a studio goes when it closes: back to the place the recording was opened from. A lesson opens it in
+// a tab of its own, which closes. Otherwise, Recordings.
+function useFinish() {
+  const navigate = useNavigate();
+  const from = (useLocation().state as { from?: From } | null)?.from;
+  return { from, finish: () => (from ? navigate(from.to, { state: from.state }) : window.opener ? window.close() : navigate('/recordings')) };
+}
+
 function StudioBar({ app, where, status, children }: { app: string; where: ReactNode; status?: ReactNode; children?: ReactNode }) {
+  const { from, finish } = useFinish();
   useEffect(() => {
     const old = document.title;
     document.title = `${app} · ELT Suite`;
@@ -29,7 +39,7 @@ function StudioBar({ app, where, status, children }: { app: string; where: React
   }, [app]);
   return (
     <header className="studio-bar">
-      <Link to="/recordings" className="studio-brand" aria-label={`ELT Suite ${app}: go to the start of Recordings`}>
+      <Link to={from?.to ?? '/recordings'} state={from?.state} className="studio-brand" aria-label={`Back to ${from?.label ?? 'Recordings'}`}>
         <SuiteMark app={app} color={RECORDINGS_COLOR} iconKey="recordings" />
       </Link>
       <span className="studio-where">{where}</span>
@@ -37,7 +47,7 @@ function StudioBar({ app, where, status, children }: { app: string; where: React
       <span style={{ flex: 1 }} />
       {/* Built like every top bar (board 09): where you are, what you can do here, then your things. */}
       {children}
-      <button type="button" className="btn studio-bar-done" onClick={() => (window.opener ? window.close() : (window.location.href = '/my-files'))}>
+      <button type="button" className="btn studio-bar-done" onClick={finish}>
         Done
       </button>
       <EditorBarYours />
@@ -73,7 +83,7 @@ export function SoundStudio() {
   const [error, setError] = useState('');
   const [done, setDone] = useState(false);
   const opened = useRef('');
-  const finish = () => window.opener ? window.close() : (window.location.href = '/recordings');
+  const { from, finish } = useFinish();
   useEffect(() => {
     if (!classId || !mediaId || opened.current === classId + '/' + mediaId) return;
     opened.current = classId + '/' + mediaId;
@@ -118,7 +128,7 @@ export function SoundStudio() {
   if (done) return <div className="studio"><StudioBar app="Recordings" where="Saved" /><div className="studio-done"><strong>Saved</strong><span className="hint">The linked lessons have the updated recording and script.</span><button type="button" className="btn primary" onClick={finish}>Done</button></div></div>;
   if (manifest && (manifest.kind === 'link' || manifest.video)) return <div className="studio"><StudioBar app="Recordings" where={archived?.name || manifest.title || 'Script and timing'} /><ScriptEditor embedded classId={classId} mediaId={mediaId} manifest={manifest} title={archived?.name || manifest.title} onSave={saveLines} onClose={finish} /></div>;
   return <div className="studio studio-dark"><main className="studio-sound">{stemWarning&&<p className="hint" role="status">{stemWarning}</p>}{source && item && uid ? <SoundEditor
-    source={source} classId={classId} folder={item.folder} backLabel="Close without saving" onBack={finish} onSaved={() => setDone(true)} onSaveScript={saveLines}
+    source={source} classId={classId} folder={item.folder} backLabel={`Back to ${from?.label ?? 'Recordings'}`} onBack={finish} onSaved={(_, leaving) => (leaving ? finish() : setDone(true))} onSaveScript={saveLines}
     replace={{ name: item.name, uses: () => findUses(item), run: (blob, meta, progress) => replaceSound(uid, item, blob, meta, progress) }}
   /> : <Loader label="Opening the recording" />}</main></div>;
 }
@@ -160,10 +170,10 @@ export function SoundUploadStudio() {
     setSaved(true);
     if (target) channel.current?.postMessage({ type: 'saved', target, classId, kind, mediaId: result.mediaId, archiveId: result.archiveId, title: result.title });
   };
-  const finish = () => window.opener ? window.close() : (window.location.href = '/recordings');
+  const { finish } = useFinish();
   if (!classId) return <div className="studio"><StudioBar app="Recordings" where="Upload" /><p className="hint studio-missing">Open this from a lesson to add a recording.</p></div>;
   if (saved) return <div className="studio"><StudioBar app="Recordings" where="Saved" /><div className="studio-done"><strong>{videoFile ? 'Video saved' : 'Recording saved'}</strong><span className="hint">{added ? videoFile ? 'The video was added to your lesson.' : 'The recording and its script were added to your lesson.' : 'This file is in My Files. If the lesson tab has closed, add it from there.'}</span><button type="button" className="btn primary" onClick={finish}>Done</button></div></div>;
   if (videoFile) return <div className="sx-full" role="dialog" aria-label="Video editor"><Suspense fallback={<Loader label="Opening the video editor" />}><VideoEditor initialFile={videoFile} classId={classId} onBack={() => setVideoFile(null)} onSaved={result => onSaved(result, 'video')} /></Suspense></div>;
-  if (source) return <div className="studio studio-dark"><main className="studio-sound"><SoundEditor source={source} classId={classId} onSaved={onSaved} onBack={() => setSource(null)} backLabel="Choose another file" /></main></div>;
+  if (source) return <div className="studio studio-dark"><main className="studio-sound"><SoundEditor source={source} classId={classId} onSaved={(r) => onSaved(r)} onBack={() => setSource(null)} backLabel="Choose another file" /></main></div>;
   return <div className="studio"><StudioBar app="Recordings" where="Upload to lesson" /><main className="studio-upload"><h1>Upload sound or video</h1><p>Choose a file. It will open here for editing while your lesson stays open in its tab. For recordings with speech, we’ll draft an editable script.</p><label className="studio-upload-pick btn primary">Choose a file<input type="file" accept="audio/*,video/*,.mp3,.m4a,.wav,.ogg" hidden onChange={event => { void openFile(event.target.files?.[0]); event.target.value = ''; }} /></label><p className="hint">Sound: MP3, M4A, WAV or OGG, up to 20 minutes · Video: up to 100 MB</p>{busy && <p role="status">Opening the recording…</p>}{error && <p role="alert">{error}</p>}</main></div>;
 }

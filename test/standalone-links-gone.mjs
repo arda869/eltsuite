@@ -132,9 +132,9 @@ export async function standaloneLinksGone(s, base) {
   const lesson = (await read(`classes/${classId}/items/${itemId}`))?.title;
   if (!lesson) throw Error('The demo lesson has no title to search for.');
   await p.goto(`${base}/class/${classId}`);
-  await p.getByRole('button', { name: 'Search everything' }).click();
-  await p.getByRole('combobox', { name: 'Search everything' }).fill(lesson);
-  const found = p.locator('.sp-group[aria-label="Lessons"] .sp-row').filter({ hasText: lesson }).first();
+  await p.getByRole('button', { name: 'Search ELT Suite' }).click();
+  await p.getByRole('combobox', { name: 'Search ELT Suite' }).fill(lesson);
+  const found = p.locator('.sp-group:is([aria-label="Lessons"], [aria-label="In Classes"]) .sp-row').filter({ hasText: lesson }).first();
   try { await found.waitFor({ timeout: 20000 }); }
   catch { throw Error(`Search: the lesson “${lesson}” is not found.`); }
   await found.click();

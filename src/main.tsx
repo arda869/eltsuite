@@ -16,6 +16,7 @@ import { startAutogrow } from './lib/autogrow';
 import { startOutsideClose } from './lib/outsideClose';
 import { AFTER_SIGN_IN } from './lib/afterSignIn';
 import { StrictMode, Suspense, lazy, useEffect, useState } from 'react';
+import './lib/leaveGuard'; // before the router, so an editor hears of Back first
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter, Link, Navigate, Route, Routes, useLocation, useParams } from 'react-router-dom';
 import { UpdateBanner } from './components/UpdateBanner';

@@ -23,6 +23,7 @@ import { archiveAdd, formatBytes, resourceFolderForClass, saveSound, saveStemRes
 import { useAuth } from '../lib/auth';
 import { newId } from '../lib/tasks';
 import { askText, ask } from '../lib/ask';
+import { useLeaveGuard } from '../lib/leaveGuard';
 import { SuiteMark } from '../components/Wordmark';
 import { SUITE_APPS } from '../components/AppGrid';
 import { EditorBarYours, EditorTool } from './EditorBar';
@@ -67,7 +68,7 @@ type Pick = { kind: 'clip'; track: string; id: string } | { kind: 'line'; id: st
 
 const newTrack = (name: string, kind: Track['kind'] = 'voice'): Track => ({ id: newId(), name, kind, clips: [], gain: 1, mute: false, solo: false, noise: 0, echo: 0 });
 
-export function SoundEditor({ source, classId, onSaved, onBack, backLabel, folder = '', replace, onSaveScript }: { source: SoundSource; classId: string; onSaved: (s: SavedSound) => void; onBack: () => void; backLabel: string; folder?: string; replace?: ReplaceTarget; onSaveScript?: (lines: ScriptLine[]) => Promise<void> }) {
+export function SoundEditor({ source, classId, onSaved, onBack, backLabel, folder = '', replace, onSaveScript }: { source: SoundSource; classId: string; onSaved: (s: SavedSound, leaving?: boolean) => void; onBack: () => void; backLabel: string; folder?: string; replace?: ReplaceTarget; onSaveScript?: (lines: ScriptLine[]) => Promise<void> }) {
   const { user } = useAuth();
   const rate = source.buffer.sampleRate;
   const [speechOpen, setSpeechOpen] = useState(false);
@@ -770,7 +771,7 @@ export function SoundEditor({ source, classId, onSaved, onBack, backLabel, folde
       if (e.code === 'Space') e.preventDefault(), e.stopPropagation(), rec ? (cueLines.length ? nextCue() : stopRec()) : toggle();
       else if (mod && k === 'z') e.preventDefault(), e.shiftKey ? redo() : undo();
       else if (mod && k === 'y') e.preventDefault(), redo();
-      else if (mod && (k === 'b' || k === 'k')) e.preventDefault(), split();
+      else if (mod && k === 'b') e.preventDefault(), split();
       else if (mod && k === 'd') e.preventDefault(), duplicate();
       else if (mod && k === 'c' && pickedClip && pickedTrack) (clipBoard.current = { clip: pickedClip, kind: pickedTrack.kind });
       else if (mod && k === 'x' && pickedClip && pickedTrack) (clipBoard.current = { clip: pickedClip, kind: pickedTrack.kind }), removePicked();
@@ -814,6 +815,8 @@ export function SoundEditor({ source, classId, onSaved, onBack, backLabel, folde
   const [title, setTitle] = useState(source.name);
   const [error, setError] = useState('');
   const [scriptSaving, setScriptSaving] = useState(false);
+  // How the editor closes once a save asked for on the way out is done.
+  const leaving = useRef<'mark' | (() => void) | null>(null);
   const saveScriptOnly = async () => {
     if (!onSaveScript || scriptSaving) return;
     setScriptSaving(true); setError('');
@@ -822,7 +825,6 @@ export function SoundEditor({ source, classId, onSaved, onBack, backLabel, folde
     finally { setScriptSaving(false); }
   };
   const [saving, setSaving] = useState<Progress | null>(null);
-  const [asking, setAsking] = useState<Use[] | null | 'loading'>(null);
   const est = (total / 60) * storedPerMinute(quality);
   const produce = async () => {
     // wait for any cleaning still going on
@@ -861,7 +863,8 @@ export function SoundEditor({ source, classId, onSaved, onBack, backLabel, folde
       setSaving({ stage: 'Adding it to My Files', p: 0.98 });
       const archiveId = await archiveAdd(user.uid, { kind: 'audio', name, folder:await resourceFolderForClass(user.uid,classId,folder), tags: [], size: Math.round((bytes * 4) / 3), home: { classId, mediaId }, script: sc, duration });
       setSaving({ stage: 'Saved', p: 1 });
-      onSaved({ mediaId, archiveId, title: name, script: sc });
+      onSaved({ mediaId, archiveId, title: name, script: sc }, leaving.current === 'mark');
+      if (typeof leaving.current === 'function') leaving.current();
     } catch (e) {
       console.error(e);
       setSaving(null);
@@ -871,19 +874,25 @@ export function SoundEditor({ source, classId, onSaved, onBack, backLabel, folde
   const askReplace = async () => {
     if (!replace) return;
     stop();
-    setAsking('loading');
-    setAsking(await replace.uses().catch(() => []));
+    // Not known (no connection) is not the same as not used: then it asks too.
+    const uses: Use[] | null = await replace.uses().catch(() => null);
+    if (!(leaving.current && uses && !uses.length)) {
+      const where = (uses ?? []).slice(0, 5).map((u) => `“${u.task}” (${u.lesson}, ${u.cls})`).join(', ') + ((uses?.length ?? 0) > 5 ? ` and ${uses!.length - 5} more` : '');
+      const about = !uses ? 'We couldn’t check which lessons use it.' : uses.length ? `Every task that uses it plays the new version: ${where}.` : 'It isn’t used in any lesson yet.';
+      if (!(await ask(`Replace “${replace.name}” everywhere? ${about} You can’t undo this. To keep the old one, save as a new recording instead.`, { ok: 'Replace everywhere', danger: true }))) { leaving.current = null; return; }
+    }
+    void doReplace();
   };
   const doReplace = async () => {
     if (!replace) return;
-    setAsking(null);
     try {
       const { blob, stems, vocalsOff, duration, sc, base, project } = await produce();
       const stemSource=stems&&user?await saveStemResources(user.uid,classId,title.trim()||replace.name,folder,stems,sc,duration,vocalsOff):undefined;
       setSaving({ stage: 'Replacing it everywhere', p: base });
       await replace.run(blob, { script: sc, duration, ...(stemSource?{stemSource}:{}), ...(project?{project}:{}) }, (q) => setSaving({ stage: 'Replacing it everywhere', p: base + q * (0.99 - base) }));
       setSaving({ stage: 'Saved', p: 1 });
-      onSaved({ mediaId: '', archiveId: '', title: replace.name, script: sc });
+      onSaved({ mediaId: '', archiveId: '', title: replace.name, script: sc }, leaving.current === 'mark');
+      if (typeof leaving.current === 'function') leaving.current();
     } catch (e) {
       console.error(e);
       setSaving(null);
@@ -1190,6 +1199,19 @@ export function SoundEditor({ source, classId, onSaved, onBack, backLabel, folde
     });
   };
 
+  const hasSound = total >= 0.2 && p.tracks.some((t) => t.clips.length);
+  // Leaving with work that isn’t saved: it is saved first. A recording that lessons use still says so before it is replaced.
+  const unsaved = !!rec || (hasSound && (!replace || past.current.length > 0));
+  const saveNow = useRef(() => {});
+  saveNow.current = () => void (replace ? askReplace() : save());
+  const leaveBy = async (how: 'mark' | (() => void)) => {
+    if (rec) stopRec(); // what was being recorded joins the timeline while the question is open
+    if (!(await ask('Save this recording before you leave? You have changes that aren’t saved yet.', { ok: 'Save and leave', cancel: 'Keep editing', danger: false }))) return;
+    leaving.current = how;
+    saveNow.current();
+  };
+  useLeaveGuard(unsaved && !saving, (go) => void leaveBy(go));
+
   if (saving)
     return (
       <div className="sed-saving" role="status" aria-live="polite">
@@ -1206,7 +1228,6 @@ export function SoundEditor({ source, classId, onSaved, onBack, backLabel, folde
 
   const pv = gap && gap.d > 0 ? withSilence(p, gap.t, gap.d, silTrack(gap.track), { id: 'gap', src: 'silence', a: 0, b: gap.d, at: gap.t, gain: 1, fx: '', fadeIn: 0, fadeOut: 0 }) : p;
   const voice = pv.tracks.filter((t) => t.kind === 'voice');
-  const hasSound = total >= 0.2 && p.tracks.some((t) => t.clips.length);
   const fresh = !voice.some((t) => t.clips.length);
   const sfxTracks = pv.tracks.filter((t) => t.kind === 'sfx');
   const pickedLabel = pickedClip ? names.current[pickedClip.src] ?? 'Clip' : '';
@@ -1249,10 +1270,10 @@ export function SoundEditor({ source, classId, onSaved, onBack, backLabel, folde
       }} />
       {together && <Suspense fallback={null}><RecordTogether onClose={() => setTogether(false)} /></Suspense>}
       <div className="sx-bar">
-        <a href="/recordings" className="sx-suite" aria-label={`Leave the Recording editor: ${backLabel}`} data-tip={backLabel} onClick={async (e) => {
+        <a href="/recordings" className="sx-suite" aria-label={`Leave the Recording editor: ${backLabel}`} data-tip={backLabel} onClick={(e) => {
           e.preventDefault();
-          if (hasSound && !(await ask('Leave the Recording editor? Anything you haven’t saved goes.', { ok: 'Leave editor', cancel: 'Keep editing' }))) return;
-          onBack();
+          if (unsaved) void leaveBy('mark');
+          else onBack();
         }}>
           <SuiteMark app="Recordings" color={RECORDINGS_COLOR} iconKey="recordings" dark />
         </a>
@@ -1328,7 +1349,7 @@ export function SoundEditor({ source, classId, onSaved, onBack, backLabel, folde
               <button type="button" className="btn small-btn sx-ghost" onClick={() => setSaveAsk(null)}>
                 Back
               </button>
-              <button type="button" className="btn small-btn primary" onClick={() => (setSaveAsk(null), saveAsk === 'replace' ? askReplace() : save())}>
+              <button type="button" className="btn small-btn primary" onClick={() => (setSaveAsk(null), (leaving.current = null), saveAsk === 'replace' ? askReplace() : save())}>
                 {saveAsk === 'replace' ? 'Save over the old one' : replace ? 'Save as a new recording' : 'Save'}
               </button>
             </span>
@@ -1733,38 +1754,6 @@ export function SoundEditor({ source, classId, onSaved, onBack, backLabel, folde
       </div>
 
       <span className="hint daw-keys">{silMode ? 'Adding silence: press on a track where it should go and drag right. Esc to stop.' : 'Press ? for every shortcut'}</span>
-      {asking && (
-        <div className="sed-replace" role="alertdialog" aria-label="Replace this sound?" ref={(el) => el?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })}>
-          <strong>Replace “{replace?.name}” everywhere?</strong>
-          {asking === 'loading' ? (
-            <span className="hint">Finding where it’s used…</span>
-          ) : asking.length ? (
-            <>
-              <span className="hint">
-                It’s used in {asking.length} {asking.length === 1 ? 'task' : 'tasks'}. All of them will play the new version, and their scripts move to the new timing:
-              </span>
-              <ul className="sed-uses">
-                {asking.map((u, i) => (
-                  <li key={i}>
-                    <b>{u.task}</b> · {u.lesson} · <span className="hint">{u.cls}</span>
-                  </li>
-                ))}
-              </ul>
-            </>
-          ) : (
-            <span className="hint">It isn’t used in any lesson yet.</span>
-          )}
-          <span className="hint warn">You can’t bring the old version back. To keep it, save as a new sound instead.</span>
-          <span className="cd-card-btns">
-            <button type="button" className="btn small-btn" onClick={() => setAsking(null)}>
-              Cancel
-            </button>
-            <button type="button" className="btn small-btn danger" disabled={asking === 'loading'} onClick={doReplace}>
-              Replace everywhere
-            </button>
-          </span>
-        </div>
-      )}
     </div>
   );
 }

@@ -1,4 +1,4 @@
-// Find the marks on a rendered Designer page. The result is used only when a teacher chooses
+// Find the marks on a rendered Design page. The result is used only when a teacher chooses
 // to insert the artwork itself; the original page is always available as a separate choice.
 export type ArtworkBounds = { x: number; y: number; w: number; h: number };
 

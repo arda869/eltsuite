@@ -226,7 +226,7 @@ export const MAP_PRESETS:FigurePreset[]=[
   {id:'airport',name:'Airport: now and after',about:'Terminal, numbered gates and boxed symbols',figure:pair('Northgate Airport','Now','After development',airportNow,airportAfter)},
   {id:'town-centre',name:'Town centre: now and planned',about:'Shops, housing, a ring road and new facilities',figure:pair('Marston town centre','Now','Planned development',centreNow,centrePlan)},
 ];
-// Two separate maps from a before-and-after pair (the Designer places them on one page).
+// Two separate maps from a before-and-after pair (the Design places them on one page).
 const split=(f:MapFigure):[MapFigure,MapFigure]=>[0,1].map(n=>({kind:'map',title:`${f.title} · ${f.panels?.[n]?.title ?? (n?'After':'Before')}`,showBorder:true,items:f.items.filter(i=>(i.panel??0)===n).map(({panel:_,...i})=>i)})) as [MapFigure,MapFigure];
 export const MAP_COMPARISONS=MAP_PRESETS.filter(p=>(p.figure as MapFigure).panels?.length===2).map(p=>{const [now,after]=split(p.figure as MapFigure);return {id:p.id+'-pair',name:p.name,now,after};});
 

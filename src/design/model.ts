@@ -98,7 +98,7 @@ export type El = {
   url?: string;
   // writing lines
   gap?: number;
-  // Editable chart, table or map. Designer owns the visual; Classes owns its questions.
+  // Editable chart, table or map. Design owns the visual; Classes owns its questions.
   figure?: Figure;
   // What a picture shows, for people who can't see it; or that it is only decoration.
   alt?: string;

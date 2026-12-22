@@ -33,7 +33,7 @@ export function initials(name: string) {
 }
 
 // A place on the way to here: a word in the small line above the title, and where it goes.
-export type Crumb = { label: string; to: string };
+export type Crumb = { label: string; to: string; state?: unknown };
 // What the top left says about this place. Left out, it says what the address says: an app's start
 // page is “ELT Suite” above the app's name.
 export type Here = {
@@ -55,19 +55,15 @@ export function hereApp(pathname: string, appKey?: string): { k?: string; name: 
   return own ? { k: own.k, name: own.name, color: own.color, to: own.to ?? '/' } : pathApp(pathname);
 }
 
-// An app's start page: its first page, with nothing after the app's name.
-const isStartPage = (pathname: string, app: { to: string }, here: Here) => !here.file && !here.path && here.title === undefined && (pathname === '/' || pathname === app.to.split('?')[0]);
-
-// apps={false}: a start page in the newer shell (My Files' Home, the Resource Hub; SOW-029 items 14 and 15)
-// has no apps grid: Home, Search and the apps in your menu reach every app.
-export function TopBar({ children, className, apps = true, ...here }: { children?: ReactNode; className?: string; apps?: boolean } & Here) {
+// The apps grid is on every start page and place, never inside a file or a lesson.
+export function TopBar({ children, className, ...here }: { children?: ReactNode; className?: string } & Here) {
   const { user, profile } = useAuth();
   const { pathname } = useLocation();
   const app = hereApp(pathname, here.app);
   const teacher = profile?.role === 'teacher';
-  // Start pages: Search in the middle, then Messages, Help, the apps and you. Places keep Search at the
-  // right; inside a file or lesson, Messages, Help and you (Ctrl+K still searches).
-  const start = !!user && !!profile && teacher && isStartPage(pathname, app, here);
+  // Start pages and places: Search in the middle, then Messages, Help, the apps and you. Inside a file or lesson,
+  // Messages, Help and you (Ctrl+K still searches). Learners have a small Search button.
+  const start = !!user && !!profile && teacher && !here.file;
   return (
     <header className={'topbar suite-topbar' + (here.file ? ' is-file' : '') + (start ? ' is-start' : '') + (className ? ' ' + className : '')}>
       {start ? (
@@ -85,14 +81,14 @@ export function TopBar({ children, className, apps = true, ...here }: { children
       )}
       {start && (
         <div className="bar-search">
-          <SearchPill label={pathname === '/' ? 'Search ELT Suite' : `Search ${app.name}`} />
+          <SearchPill />
         </div>
       )}
       <div className="right">
         {user && profile && !here.file && !start && <SearchLauncher />}
         <MessagesButton />
         <HelpMenu />
-        {start && apps && <AppsGridButton current={app.k} />}
+        {start && <AppsGridButton current={app.k} />}
         <AccountMenu />
       </div>
     </header>
@@ -109,7 +105,7 @@ function AppsList({ onPick }: { onPick: () => void }) {
       {apps.map((a) => (
         <Link key={a.k} role="menuitem" className="menu-link menu-app" to={a.to!} onClick={onPick} onMouseEnter={a.warm} onFocus={a.warm} data-tip={a.about}>
           <AppLogo k={a.k} size={20} />
-          {a.short ?? a.name}
+          {a.name}
         </Link>
       ))}
     </div>
@@ -135,7 +131,7 @@ function useTopMenu(me: string, open: boolean, setOpen: (v: boolean) => void, re
   }, [open, me, setOpen, ref, back]);
 }
 
-// The apps grid, on start pages only (never inside a file or lesson): nine small tiles in the apps'
+// The apps grid, on start pages and places (never inside a file or lesson): nine small tiles in the apps'
 // colours, this app's full and the others lighter. It opens the same list of apps as your menu.
 export function AppsGridButton({ current }: { current?: string }) {
   const apps = useSuiteApps();
@@ -233,7 +229,7 @@ export function AccountMenu() {
                 ))}
               </div>
             )}
-            {/* Every app, one step away from any screen: the same list as the apps grid on start pages. */}
+            {/* Every app, one step away from any screen: the same list as the apps grid. */}
             <AppsList onPick={() => setOpen(false)} />
             <Link role="menuitem" className="menu-link" to="/settings" onClick={() => setOpen(false)}>
               <UiIcon name="settings" size={15} />
@@ -299,7 +295,7 @@ export function AppMark({ title, path, file, app: appKey, note, menus, beside }:
   useAppColour(learner ? null : app.color);
   return (<>
     <div className={'suite-mark' + (home ? ' is-home' : '') + (menus !== undefined ? ' has-menus' : '')} style={{ ['--app' as string]: app.color }}>
-      <Link to={learner ? '/' : up.to} className={'suite-icon' + (back ? ' can-back' : '')} aria-label={home || learner ? 'ELT Suite Home' : `Back to ${up.label}`} data-tip={home ? 'Home' : learner ? 'Home' : `Back to ${up.label}`}>
+      <Link to={learner ? '/' : up.to} state={learner ? undefined : up.state} className={'suite-icon' + (back ? ' can-back' : '')} aria-label={home || learner ? 'ELT Suite Home' : `Back to ${up.label}`} data-tip={home ? 'Home' : learner ? 'Home' : `Back to ${up.label}`}>
         {icon}
         {back && <span className="suite-back" aria-hidden="true"><UiIcon name="back" size={16} /></span>}
       </Link>
@@ -316,7 +312,7 @@ export function AppMark({ title, path, file, app: appKey, note, menus, beside }:
           {trail.length ? trail.map((c, i) => (
             <Fragment key={c.to + i}>
               {i > 0 && <span className="suite-sep" aria-hidden="true">·</span>}
-              <Link to={c.to}>{c.label}</Link>
+              <Link to={c.to} state={c.state}>{c.label}</Link>
             </Fragment>
           )) : home ? <span className="suite-k">ELT Suite</span> : <Link className="suite-k" to="/">ELT Suite</Link>}
           {note && <span className="suite-note">{note}</span>}

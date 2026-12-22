@@ -22,7 +22,7 @@ function AiImagesPanel({cx,onOpen,visible=true,applyLabel='Apply to canvas'}:{cx
  const {items:characters,error:characterError}=useCharacters();
  const [libraryOpen,setLibraryOpen]=useState(false),[picked,setPicked]=useState<string[]>([]);
  const [mode,setMode]=useState<'create'|'edit'|'erase'|'restyle'>('create'),[prompt,setPrompt]=useState(''),[busy,setBusy]=useState(false),[error,setError]=useState(''),[ready,setReady]=useState(false),[preview,setPreview]=useState('');
- useAiActivity({active:busy,title:'Designer image',detail:'Preparing your image preview…',error,retainResult:!visible,inWindow:visible,onOpen});
+ useAiActivity({active:busy,title:'Design image',detail:'Preparing your image preview…',error,retainResult:!visible,inWindow:visible,onOpen});
  const [pending,setPending]=useState<Pending|null>(()=>{try{return JSON.parse(localStorage.getItem(storageKey)??'null');}catch{return null;}});
  const mentioned=mentionedCharacters(prompt,characters);
  const selectedCharacters=characters.filter(a=>picked.includes(a.id)||mentioned.some(m=>m.id===a.id));

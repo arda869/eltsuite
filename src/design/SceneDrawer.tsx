@@ -179,7 +179,7 @@ function Cast({ cx }: { cx: Ctx }) {
       const blob = urls[a.id] ? await fetch(urls[a.id]).then((r) => r.blob()) : await assetBlob(a.id);
       await cx.addPicture(blob, { name: a.name, throwOnError: true, el: { char: a.id, variant: 'ref', ground: true } });
     } catch (error) {
-      console.error('Designer: adding a character failed', error);
+      console.error('Design: adding a character failed', error);
       void tell('We couldn’t add that character. Check your connection and try again.');
     }
   };

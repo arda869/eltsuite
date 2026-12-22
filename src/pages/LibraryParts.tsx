@@ -253,7 +253,7 @@ export function FolderDetail({ path, items, tasks, folders, onOpen, onRename, on
           <UiIcon name="trash" size={14} /> Delete the folder
         </button>
       )}
-      {here && <span className="hint ma-here-tip">Click a file or folder to see it here. Double-click to open it.</span>}
+      {here && <span className="hint ma-here-tip">Click a file or folder to open it. To see more about a file here, tick its box.</span>}
     </aside>
   );
 }

@@ -158,7 +158,7 @@ export default function Colleagues() {
           {!empty && (
             <label className="clg-search">
               <UiIcon name="search" size={16} />
-              <input ref={search} type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Name, job title, language, interest" aria-label="Search colleagues" onKeyDown={(e) => e.key === 'Escape' && setQ('')} />
+              <input ref={search} type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Name, job title, language, interest" aria-label="Find a colleague" onKeyDown={(e) => e.key === 'Escape' && setQ('')} />
               {q ? (
                 <button type="button" className="clg-clear" aria-label="Clear the search" data-tip="Clear" onClick={() => (setQ(''), search.current?.focus())}>
                   <UiIcon name="plus" size={16} />

@@ -1,7 +1,7 @@
 import { TEMPLATES, type Tpl } from './templates';
 import { Thumb } from './Start';
 
-// The Designer's front page: start from a classroom template, or a blank canvas.
+// The Design's front page: start from a classroom template, or a blank canvas.
 export function StartRow({ onPick, busy }: { onPick: (t: Tpl) => void; busy: boolean }) {
   const list = TEMPLATES.filter((t) => t.group === 'teach' || t.group === 'canvas');
   return (
