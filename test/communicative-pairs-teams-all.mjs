@@ -103,7 +103,7 @@ const PLAN = [
 
 try {
   await t.goto(BASE + '/dev.html?seed&as=teacher');
-  await t.waitForFunction(async () => { if (!window.__mockReady) return false; await window.__mockReady; return !!localStorage.getItem('mockdemo'); }, null, { timeout: 180000 });
+  await t.waitForFunction(() => { if (!window.__mockDone) return false; return !!localStorage.getItem('mockdemo'); }, null, { timeout: 180000 });
   await t.waitForLoadState('networkidle');
   // A lesson with seven empty tasks and two learners, who are one pair and two teams.
   const d = await t.evaluate(async labels => {

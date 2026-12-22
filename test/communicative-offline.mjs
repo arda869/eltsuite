@@ -1,7 +1,7 @@
 import {chromium} from 'playwright';import {writeFileSync,mkdirSync} from 'node:fs';import {resolve} from 'node:path';import {pathToFileURL} from 'node:url';import assert from 'node:assert/strict';
 const b=await chromium.launch({headless:true,...(process.platform==='darwin'?{channel:'chrome'}:{})});mkdirSync('outputs/communicative',{recursive:true});
 try{
- const p=await b.newPage();await p.goto('http://localhost:5197/dev.html?seed&as=teacher');await p.waitForFunction(async()=>{if(!window.__mockReady)return false;await window.__mockReady;return !!localStorage.getItem('mockdemo');},null,{timeout:180000});await p.waitForLoadState('networkidle');
+ const p=await b.newPage();await p.goto('http://localhost:5197/dev.html?seed&as=teacher');await p.waitForFunction(()=>{if (!window.__mockDone) return false;return !!localStorage.getItem('mockdemo');},null,{timeout:180000});await p.waitForLoadState('networkidle');
  const file=await p.evaluate(async()=>{
   const {doc,setDoc}=await import('/test/mock/firestore.ts'),{addTask}=await import('/src/lib/tasks.ts'),{communicativeFixture}=await import('/test/communicative-fixtures.ts'),{makeOfflineFile}=await import('/src/offline/export.ts');
   await setDoc(doc({},'classes/offline-communicative'),{teacherId:'teacher1',lessonStyle:'adult'});await setDoc(doc({},'classes/offline-communicative/items/lesson'),{type:'lesson',title:'Synthetic offline activities',hidden:false});

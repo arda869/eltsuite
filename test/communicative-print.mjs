@@ -1,7 +1,7 @@
 import {chromium} from 'playwright';import assert from 'node:assert/strict';import {mkdirSync,writeFileSync} from 'node:fs';
 const b=await chromium.launch({headless:true,...(process.platform==='darwin'?{channel:'chrome'}:{})});const p=await b.newPage();mkdirSync('outputs/communicative',{recursive:true});
 try{
- await p.goto('http://localhost:5197/dev.html?seed&as=teacher');await p.waitForFunction(async()=>{if(!window.__mockReady)return false;await window.__mockReady;return !!localStorage.getItem('mockdemo');},null,{timeout:180000});await p.waitForLoadState('networkidle');
+ await p.goto('http://localhost:5197/dev.html?seed&as=teacher');await p.waitForFunction(()=>{if (!window.__mockDone) return false;return !!localStorage.getItem('mockdemo');},null,{timeout:180000});await p.waitForLoadState('networkidle');
  for(const paper of ['A4']){
  const html=await p.evaluate(async paper=>{
   const {ACTIVITY_KINDS,communicativeFixture,ACTIVITY_LABELS}=await import('/test/communicative-fixtures.ts');const {flattenTask}=await import('/src/lib/worksheet.ts');const {worksheetHtml}=await import('/src/lib/worksheetHtml.ts');

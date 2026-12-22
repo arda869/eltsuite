@@ -48,7 +48,7 @@ try {
   const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
   const page = await context.newPage();
   await page.goto(`${base}/dev.html?seed&as=teacher`);
-  await page.waitForFunction(async () => { if (!window.__mockReady) return false; await window.__mockReady; return !!localStorage.getItem('mockdemo'); }, null, { timeout: 120000 });
+  await page.waitForFunction(() => { if (!window.__mockDone) return false; return !!localStorage.getItem('mockdemo'); }, null, { timeout: 120000 });
   await page.waitForFunction(() => !!localStorage.getItem('mockdemo'), null, { timeout: 30000 });
   const demo = await page.evaluate(() => JSON.parse(localStorage.getItem('mockdemo')));
   await page.evaluate(({ demo, task, single }) => {

@@ -17,9 +17,8 @@ const browser = await chromium.launch({ headless: true, ...(process.platform ===
 try {
   const page = await browser.newPage({ viewport: { width: 1280, height: 850 } });
   await page.goto(`${base}/dev.html?seed&as=teacher`);
-  await page.waitForFunction(async () => {
-    if (!window.__mockReady) return false;
-    await window.__mockReady;
+  await page.waitForFunction(() => {
+    if (!window.__mockDone) return false;
     return !!localStorage.getItem('mockdemo');
   });
   await page.waitForLoadState('networkidle');

@@ -37,7 +37,7 @@ try {
 
   step = 'seed';
   await page.goto(`${base}/dev.html?seed&as=teacher`);
-  await page.waitForFunction(async () => { if (!window.__mockReady) return false; await window.__mockReady; return !!localStorage.getItem('mockdemo'); }, null, { timeout: 180000 });
+  await page.waitForFunction(() => { if (!window.__mockDone) return false; return !!localStorage.getItem('mockdemo'); }, null, { timeout: 180000 });
   await page.waitForLoadState('networkidle');
   const demo = await page.evaluate(async () => {
     const d = JSON.parse(localStorage.getItem('mockdemo')), fs = await import('/test/mock/firestore.ts');

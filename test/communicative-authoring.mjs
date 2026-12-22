@@ -7,7 +7,7 @@ const BASE=process.env.BASE_URL??'http://localhost:5197';
 const browser=await chromium.launch({headless:true,...(process.platform==='darwin'?{channel:'chrome'}:{})}),p=await browser.newPage({viewport:{width:1440,height:1000}}),errors=[];
 p.on('pageerror',e=>errors.push(e.message));
 try {
- await p.goto(BASE+'/dev.html?seed&as=teacher');await p.waitForFunction(async()=>{if(!window.__mockReady)return false;await window.__mockReady;return !!localStorage.mockdemo},null,{timeout:180000});await p.waitForLoadState('networkidle');
+ await p.goto(BASE+'/dev.html?seed&as=teacher');await p.waitForFunction(()=>{if (!window.__mockDone) return false;return !!localStorage.mockdemo},null,{timeout:180000});await p.waitForLoadState('networkidle');
  const d=await p.evaluate(async()=>{const d=JSON.parse(localStorage.mockdemo),{addTask}=await import('/src/lib/tasks.ts');d.authorTask=await addTask(d.classId,d.itemId,100,'task',{title:'Authoring verification',content:{type:'doc',content:[{type:'paragraph'}]}});d.questionTask=await addTask(d.classId,d.itemId,101,'task',{title:'Question settings verification',content:{type:'doc',content:[{type:'paragraph'}]}});const canvas=document.createElement('canvas');canvas.width=120;canvas.height=80;const ctx=canvas.getContext('2d');ctx.fillStyle='teal';ctx.fillRect(0,0,120,80);ctx.fillStyle='white';ctx.fillRect(40,20,40,40);d.png=canvas.toDataURL('image/png');return d;});
  const pictureFile={name:'spot.png',mimeType:'image/png',buffer:Buffer.from(d.png.split(',')[1],'base64')};
  const route=`${BASE}/class/${d.classId}/lesson/${d.itemId}?as=teacher`;

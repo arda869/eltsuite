@@ -25,7 +25,7 @@ const tabStaysInside = async (page, times = 16) => {
 const fits = (box) => box.evaluate((el) => { const r = el.getBoundingClientRect(); return r.left >= -1 && r.right <= innerWidth + 1 && r.bottom <= innerHeight + 1; });
 const focused = (loc) => loc.evaluate((el) => el === document.activeElement);
 const ready = async (page) => {
-  await page.waitForFunction(async () => { if (!window.__mockReady) return false; await window.__mockReady; return true; }, null, { timeout: 180000 });
+  await page.waitForFunction(() => { if (!window.__mockDone) return false; return true; }, null, { timeout: 180000 });
 };
 // The simulated teacher, as the owner (Resource Hub publishing), with AI on and colleagues' shares.
 const signIn = async (page) => {
