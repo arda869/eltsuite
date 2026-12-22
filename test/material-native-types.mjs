@@ -13,7 +13,7 @@ try{
  for(let attempt=0;attempt<3&&!demo;attempt++){
   await p.goto(base+'/dev.html?seed&as=teacher&materials');
   try{
-   await p.waitForFunction(async()=>{if(!window.__mockReady)return false;await window.__mockReady;const saved=JSON.parse(localStorage.getItem('mockdemo')||'null');return !!saved?.classId&&!!saved?.itemId;},null,{timeout:30000});
+   await p.waitForFunction(()=>{if (!window.__mockDone) return false;const saved=JSON.parse(localStorage.getItem('mockdemo')||'null');return !!saved?.classId&&!!saved?.itemId;},null,{timeout:30000});
    await p.waitForLoadState('networkidle');
    demo=await p.evaluate(()=>JSON.parse(localStorage.getItem('mockdemo')||'null'));
   }catch(error){if(attempt===2)throw error;}

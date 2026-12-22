@@ -3,10 +3,10 @@ import { Window } from '../components/Window';
 import {useResourceColumns} from '../components/ResizableColumns';
 import { FileBin } from './FileBin';
 import { createPortal } from 'react-dom';
-import { useAccount, useSpaceLimit, noteSpace, useMyOrg, useDrive, useAppOn, libName, type DriveFolder } from '../lib/admin';
+import { useAccount, useSpaceLimit, noteSpace, useMyOrg, useDrive, libName, type DriveFolder } from '../lib/admin';
 import { copyFile } from '../lib/copyFile';
 import { NSelect } from '../components/Select';
-import { newSharedDoc, removeSharedDoc, restoreSharedDoc, renameDoc, setDocPath, useMyDocs, type DocKind, type SharedDoc } from '../lib/sharedDocs';
+import { newSharedDoc, removeSharedDoc, restoreSharedDoc, renameDoc, setDocPath, useMyDocs, KIND_LABEL, type DocKind, type SharedDoc } from '../lib/sharedDocs';
 import { MyFilesRow } from '../startPages/MyFilesRow';
 import { ShareDialog as DocShareDialog, SharePeople as DocSharePeople } from './DocPage';
 import { shareLesson, unshareLesson, useClassLessons, useHandIns, type ClassLesson, type HandIn } from '../lib/classFiles';
@@ -48,6 +48,7 @@ import { showUndo } from '../components/UndoToast';
 import { kindLabel } from '../lib/itemKind';
 import { canPrint, modeOfItem, MODES, MODE_ICON, MODE_LABEL, type LessonMode } from '../lib/lessonMode';
 import { uploadPicture, type PicQuality } from '../editor/PackNode';
+import { isImageFile, openPictures, pictureOfDoc, pictureOfHandIn, pictureOfItem } from '../lib/pictures';
 
 const FolderPane = lazy(() => import('./LibraryPage').then((m) => ({ default: m.FolderPane })));
 
@@ -61,9 +62,9 @@ const KINDS = [
   { k: 'audio', label: 'Recordings', icon: 'music' },
   { k: 'video', label: 'Videos', icon: 'video' },
 ] as const;
-type Kind = 'game' | 'image' | 'audio' | 'video' | 'task' | 'lesson' | 'doc' | 'slides' | 'flash' | 'pd' | 'pdf' | 'storyboard' | 'file' | 'design';
-const ALL_KINDS: { k: Kind; label: string }[] = [{ k: 'game', label: 'Games' }, { k: 'lesson', label: 'Lessons' }, { k: 'doc', label: 'Collab documents' }, { k: 'flash', label: 'Flashcards' }, { k: 'pd', label: 'Reading Journal' }, { k: 'pdf', label: 'PDFs' }, { k: 'design', label: 'Designs' }, ...KINDS.map((k) => ({ k: k.k as Kind, label: k.label })), { k: 'file', label: 'Other files' }];
-const COLLAB_KINDS: Kind[] = ['doc', 'slides', 'pdf', 'file', 'design'];
+type Kind = 'game' | 'image' | 'audio' | 'video' | 'task' | 'lesson' | 'doc' | 'slides' | 'flash' | 'pd' | 'pdf' | 'storyboard' | 'file';
+const ALL_KINDS: { k: Kind; label: string }[] = [{ k: 'game', label: 'Games' }, { k: 'lesson', label: 'Lessons' }, { k: 'doc', label: 'Collab documents' }, { k: 'flash', label: 'Flashcards' }, { k: 'pd', label: 'Reading Journal' }, { k: 'pdf', label: 'PDFs' }, ...KINDS.map((k) => ({ k: k.k as Kind, label: k.label })), { k: 'file', label: 'Other files' }];
+const COLLAB_KINDS: Kind[] = ['doc', 'slides', 'pdf', 'file'];
 type Sort = 'new' | 'name' | 'size' | 'type';
 type Group = 'none' | 'type';
 type View = 'icons' | 'list' | 'time';
@@ -76,8 +77,8 @@ const MOVE = 'application/x-ll-media';
 const monthOf = (t: number) => (t ? new Date(t).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' }) : 'Earlier');
 const dayOf = (t: number) => (t ? new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) : '');
 const nItems = (n: number) => (n === 1 ? '1 item' : `${n} items`);
-const kindName = (k: string) => ({ game: 'Game', image: 'Picture', video: 'Video', task: 'Task', audio: 'Recording', lesson: 'Lesson', doc: 'Collab document', pdf: 'PDF', slides: 'Slides', flash: 'Flashcards', pd: 'Reading Journal', design: 'Design' })[k] ?? 'File';
-const ORDER: Record<Kind, number> = { game: 4.5, lesson: 0, task: 1, doc: 2, slides: 3, flash: 4, pd: 5, pdf: 6, storyboard: 7, image: 8, audio: 9, video: 10, file: 11, design: 7.5 };
+const kindName = (k: string) => ({ game: 'Game', image: 'Picture', video: 'Video', task: 'Task', audio: 'Recording', lesson: 'Lesson', doc: 'Collab document', pdf: 'PDF', slides: 'Slides', flash: 'Flashcards', pd: 'Reading Journal' })[k] ?? 'File';
+const ORDER: Record<Kind, number> = { game: 4.5, lesson: 0, task: 1, doc: 2, slides: 3, flash: 4, pd: 5, pdf: 6, storyboard: 7, image: 8, audio: 9, video: 10, file: 11 };
 
 // The space an item takes: its size in each class that has a copy.
 const spaceOf = (i: ArchiveItem) => (i.size || 0) * (1 + Object.keys(i.copies ?? {}).filter((c) => c !== i.home?.classId).length) + (i.thumb?.length ?? 0);
@@ -92,9 +93,9 @@ const inClasses = (f: string) => f === CLASSES || f.startsWith(CLASSES + '/');
 const dlName = (d: SharedDoc) => { const x = extOf(d.file?.name ?? ''); return !x || d.title.toLowerCase().endsWith('.' + x) ? d.title : `${d.title}.${x}`; };
 // A lesson is one of three types (online when it was made before types); self-practice and older exams have none.
 const modeOfEntry = (e: Entry) => (e.kind !== 'lesson' ? null : e.cls ? modeOfItem(e.cls) : modeOfItem(e.doc));
-const kindOf = (e: Entry) => { const m = modeOfEntry(e); return m ? MODE_LABEL[m] : e.kind === 'lesson' ? kindLabel(e.cls ?? e.doc) : kindName(e.kind); };
+const kindOf = (e: Entry) => { const m = modeOfEntry(e); return e.doc && isImageFile(e.doc) ? 'Picture' : m ? MODE_LABEL[m] : e.kind === 'lesson' ? kindLabel(e.cls ?? e.doc) : kindName(e.kind); };
 const subOf = (e: Entry) => (e.doc?.kind === 'file' ? extOf(e.doc.file?.name ?? e.doc.title) || 'file' : e.kind === 'lesson' ? modeOfEntry(e) ?? (e.cls?.type ?? e.doc?.ltype) : undefined);
-const entryOfDoc = (d: SharedDoc): Entry => ({ key: 'd:' + d.id, kind: d.kind as Kind, name: d.title, folder: d.path ?? '', at: d.updatedAt?.toMillis?.() ?? d.createdAt?.toMillis?.() ?? 0, size: d.size ?? 0, doc: d });
+const entryOfDoc = (d: SharedDoc): Entry => ({ key: 'd:' + d.id, kind: (d.kind in KIND_LABEL ? d.kind : 'file') as Kind, name: d.title, folder: d.path ?? '', at: d.updatedAt?.toMillis?.() ?? d.createdAt?.toMillis?.() ?? 0, size: d.size ?? 0, doc: d });
 const entryOfItem = (i: ArchiveItem): Entry => ({ key: i.id, kind: i.kind, name: i.name, folder: i.folder, at: i.createdAt, size: spaceOf(i), item: i });
 // eslint-disable-next-line @typescript-eslint/no-unused-vars
 export const entryOfTask = (t: LibTask): Entry => ({ key: 't:' + t.id, kind: 'task', name: t.title, folder: t.folder, at: t.createdAt || t.updatedAt, size: 0, task: t });
@@ -599,31 +600,22 @@ export function MediaArchive() {
   };
   // Every file opens in this tab; Ctrl or ⌘ and a click, or the middle button, opens a new one.
   const open = useOpenFile(section === 'home' ? 'My Files' : section === 'library' ? libName(myOrg) : folder ? leafOf(folder) : PLACE_NAME[recent ? 'recent' : starredView ? 'starred' : section] ?? 'My Files');
-  const openingPicture = useRef(false);
   const openHand = (h: HandIn) => void import('../lib/uploads').then(({ fileUrl }) => fileUrl(h.classId, h).then((u) => window.open(u, '_blank')));
-  const openDesignerImage = async (item: ArchiveItem, e?: Click) => {
-    if(!uid||openingPicture.current)return;
-    if(item.designerId)return open('/doc/'+item.designerId,e);
-    openingPicture.current=true;
-    const w=newTab(e)?window.open('about:blank','_blank'):null;
-    try {
-      const [{audioUrl},{storePicture,pagesCol,elsCol,saveMeta},{doc,writeBatch},{db}]=await Promise.all([import('../lib/media'),import('../design/model'),import('firebase/firestore'),import('../lib/firebase')]);
-      const source=item.home?await audioUrl(item.home.classId,item.home.mediaId):item.link;
-      if(!source)throw Error('No image');
-      const response=await fetch(source);if(!response.ok)throw Error('Image unavailable');
-      const id=await newSharedDoc({uid,name:user?.displayName||'Teacher'},'design',item.name);
-      const picture=await storePicture(id,await response.blob()),b=writeBatch(db);
-      b.set(doc(pagesCol(id),'canvas'),{order:0,w:picture.w,h:picture.h,bg:'#ffffff'});
-      b.set(doc(elsCol(id),'original'),{page:'canvas',t:'image',z:0,x:0,y:0,w:picture.w,h:picture.h,iw:picture.w,ih:picture.h,img:picture.id,name:item.name});
-      await b.commit();await saveMeta(id,{type:'image'});await archiveUpdate(uid,item,{designerId:id});
-      if(w)w.location.href='/doc/'+id;else open('/doc/'+id);
-    }catch{w?.close();void tell('We couldn’t open this picture in Design. Your original is unchanged.');}finally{openingPicture.current=false;}
+  // A picture opens over the page, with the other pictures in the same list either side of it.
+  const pictureOf = (en: Entry) => (en.hand ? (en.kind === 'image' ? pictureOfHandIn(en.hand) : null) : en.doc ? (isImageFile(en.doc) ? pictureOfDoc(en.doc) : null) : en.item?.kind === 'image' ? pictureOfItem(en.item) : null);
+  const openPicture = (en: Entry, among: Entry[]) => {
+    const p = pictureOf(en);
+    if (!p) return false;
+    // A file in a folder opened in place in the list has the pictures of its own folder beside it.
+    const near = among.some((x) => x.key === en.key) ? among : entries.filter((x) => x.folder === en.folder).sort((a, b) => a.name.localeCompare(b.name));
+    openPictures(near.flatMap((x) => pictureOf(x) ?? []), p.key);
+    return true;
   };
-  const openE = (en: Entry, e?: Click): void => {
+  const openE = (en: Entry, e?: Click, among: Entry[] = groups.flatMap(([, list]) => list)): void => {
+    if (!(newTab(e) && en.doc) && openPicture(en, among)) return;
     if (en.hand) return openHand(en.hand);
     if (en.cls) return open(`/class/${en.cls.classId}/lesson/${en.cls.itemId}`, e);
     if (en.doc) return open(`/doc/${en.doc.id}`, e);
-    if (en.item?.kind === 'image') return void openDesignerImage(en.item, e);
     if (en.item?.kind === 'video' && en.item.home && !en.item.link) return open(`/studio/video/file-${en.item.id}`, e);
     if (en.item?.kind === 'audio' && en.item.home && !en.item.link) return open(`/studio/sound/${en.item.id}`, e);
     setSel(new Set([en.key]));
@@ -763,7 +755,6 @@ export function MediaArchive() {
       setPdfBusy('');
     }
   };
-  const appOn = useAppOn();
   const makeDoc = async (k: DocKind, mode?: LessonMode) => {
     if (!uid) return;
     const id = await newSharedDoc({ uid, name: user?.displayName || 'Teacher' }, k, '', inClasses(folder) ? '' : folder, mode ? { mode } : undefined);
@@ -777,7 +768,6 @@ export function MediaArchive() {
     ...MODES.map((m): MenuItem => ({ label: MODE_LABEL[m], icon: MODE_ICON[m], onClick: () => void makeDoc('lesson', m) })),
     { label: 'Flashcards', icon: 'pick', onClick: () => void makeDoc('flash') },
     { label: 'Reading Journal', icon: 'notebook', onClick: () => void makeDoc('pd') },
-    ...(appOn('design') ? [{ label: 'Design', icon: 'design', hint: 'posters, cards and pictures', onClick: () => void makeDoc('design') } as MenuItem] : []),
     { label: 'PDF…', icon: 'annotate', hint: 'write on it with others', onClick: () => pdfIn.current?.click() },
     { label: 'Upload a file…', icon: 'upload', hint: 'Word, Excel or any other kind', onClick: () => anyIn.current?.click() },
     'sep',
@@ -966,18 +956,20 @@ export function MediaArchive() {
     if (sort === 'name') top.sort((a, b) => a.e.name.localeCompare(b.e.name));
     else if (sort === 'type') top.sort((a, b) => ORDER[a.e.kind] - ORDER[b.e.kind] || a.e.name.localeCompare(b.e.name));
     else if (sort === 'size') top.sort((a, b) => b.e.size - a.e.size);
+    const listed = top.map((x) => x.e);
+    const openForeign = (e: Entry, ev?: Click) => { if (newTab(ev) || !openPicture(e, listed)) open(`/doc/${e.doc?.id}`, ev); };
     return top.map(({ e, foreign, why }): HomeFile => {
       const sub = e.cls?.type && e.cls.type !== 'lesson' ? e.cls.type : subOf(e);
       const owner = foreign ? e.doc!.ownerName : e.hand ? e.hand.learner : myName;
       const yt = e.item?.link && e.item.kind === 'video' && /youtu/.test(e.item.link) ? `https://img.youtube.com/vi/${/(?:v=|youtu\.be\/|shorts\/|embed\/)([\w-]{11})/.exec(e.item.link)?.[1] ?? ''}/mqdefault.jpg` : undefined;
-      const foreignMenu: MenuItem[] = [{ label: 'Open', icon: 'fullscreen', onClick: () => open(`/doc/${e.doc?.id}`) }];
+      const foreignMenu: MenuItem[] = [{ label: 'Open', icon: 'fullscreen', onClick: () => openForeign(e) }];
       return {
         key: e.key, name: e.name || kindOf(e), kindLabel: kindOf(e), kind: e.kind, sub,
         reason: why.reason, owner, ownerInitials: initials(owner), mine: !foreign && !e.hand,
         location: foreign ? 'Shared with me' : e.cls ? e.cls.className : e.hand ? e.hand.className : e.folder ? leafOf(e.folder) : 'My Files',
         preview: { kind: e.kind, sub, title: e.name || kindOf(e), colour: (e.cls && classColour.get(e.cls.className)) || kindColour(e.kind), img: (e.item?.kind === 'image' ? e.item.thumb || e.item.link : undefined) || yt, caption: e.item?.script?.[0]?.text },
         starred: starred.includes(e.key),
-        onOpen: (ev) => (foreign ? open(`/doc/${e.doc?.id}`, ev) : openE(e, ev)),
+        onOpen: (ev) => (foreign ? openForeign(e, ev) : openE(e, ev, listed)),
         onMenu: (el) => (foreign ? openMenuAt(el, foreignMenu) : (setSel(new Set([e.key])), openMenuAt(el, renameThere(entryMenu(e), e.folder, e.key)))),
         onContext: (ev) => (foreign ? openMenu(ev, foreignMenu) : (setSel(new Set([e.key])), openMenu(ev, renameThere(entryMenu(e), e.folder, e.key)))),
       };
@@ -1020,8 +1012,8 @@ export function MediaArchive() {
   const spaceParts = [
     { label: 'Lessons', bytes: lessonBytes + docBytesOf((d) => d.kind === 'lesson'), colour: '#c8764a' },
     { label: 'Recordings', bytes: itemBytesOf((i) => i.kind === 'audio' || i.kind === 'video'), colour: '#a8473a' },
-    { label: 'Pictures', bytes: itemBytesOf((i) => i.kind === 'image') + docBytesOf((d) => d.kind === 'design'), colour: '#6d5bd0' },
-    { label: 'Other files', bytes: docBytesOf((d) => d.kind !== 'lesson' && d.kind !== 'design'), colour: '#a9a49d' },
+    { label: 'Pictures', bytes: itemBytesOf((i) => i.kind === 'image'), colour: '#6d5bd0' },
+    { label: 'Other files', bytes: docBytesOf((d) => d.kind !== 'lesson'), colour: '#a9a49d' },
   ];
 
   const tile = (en: Entry) => <Card key={en.key} entry={en} chosen={sel.has(en.key)} shared={!!en.item && sharedIds.has(en.item.id)} onClick={renaming === en.key ? () => {} : clickE(en)} onMiddle={middleE(en)} onDragStart={dragE(en)} onMenu={menuE(en)} name={nameOf(en.key, en.name)} box={pickBox(en.key, en.name)} />;

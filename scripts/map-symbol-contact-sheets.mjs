@@ -2,7 +2,7 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import { build } from 'esbuild';
 import { chromium } from 'playwright';
 
-const result = await build({ entryPoints: ['src/design/mapSymbols.ts'], bundle: true, write: false, platform: 'node', format: 'esm' });
+const result = await build({ entryPoints: ['src/figures/mapSymbols.ts'], bundle: true, write: false, platform: 'node', format: 'esm' });
 const { MAP_SYMBOLS, MAP_SYMBOL_CATEGORIES } = await import('data:text/javascript;base64,' + Buffer.from(result.outputFiles[0].text).toString('base64'));
 const output = process.argv[2] || 'outputs/map-symbols-2026';
 await mkdir(output, { recursive: true });

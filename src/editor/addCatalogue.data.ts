@@ -942,7 +942,7 @@ export const CARD_DATA: AddCardData[] = [
   "id": "role-cards",
   "group": "communicative",
   "name": "Cue cards",
-  "line": "Each learner gets a private card: a role, facts or a goal.",
+  "line": "A card to talk about: a role, facts or a goal. Add versions to give each learner their own.",
   "who": "In pairs or groups",
   "paper": "",
   "onPaper": "As on screen.",
@@ -965,7 +965,7 @@ export const CARD_DATA: AddCardData[] = [
    {
     "key": "activity-cue",
     "name": "Cue cards",
-    "line": "Learners talk to their partners and keep their own card hidden."
+    "line": "One card for everyone to start. Add a version and each learner in a group gets a different card."
    },
    {
     "key": "activity-compareAccounts",
@@ -2534,7 +2534,7 @@ export const CARD_DATA: AddCardData[] = [
    {
     "key": "studio-plan",
     "name": "Studio form",
-    "line": "A form kept in this document for Teacher’s Companion."
+    "line": "A form to fill in and keep in this document."
    },
    {
     "key": "block-plan",
@@ -2567,7 +2567,7 @@ export const CARD_DATA: AddCardData[] = [
    {
     "key": "studio-language",
     "name": "Studio form",
-    "line": "A form kept in this document for Teacher’s Companion."
+    "line": "A form to fill in and keep in this document."
    }
   ]
  },
@@ -2707,7 +2707,7 @@ export const CARD_DATA: AddCardData[] = [
    {
     "key": "studio-reflection",
     "name": "Journal page",
-    "line": "A form kept in this document for Teacher’s Companion."
+    "line": "A form to fill in and keep in this document."
    },
    {
     "key": "block-reflection",
@@ -2736,7 +2736,7 @@ export const CARD_DATA: AddCardData[] = [
    {
     "key": "studio-reading",
     "name": "Studio form",
-    "line": "A form kept in this document for Teacher’s Companion."
+    "line": "A form to fill in and keep in this document."
    },
    {
     "key": "block-reading",

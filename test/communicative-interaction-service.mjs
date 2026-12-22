@@ -135,6 +135,15 @@ try{
  assert.deepEqual(await call(home,auth('a'),{op:'open'}),{started:false,auto:false});assert.deepEqual(await call(home,teacher,{op:'open'}),{started:false,auto:false});assert.equal((await runOf(home).get()).exists,false);
  await assert.rejects(()=>call(home,auth('a'),{op:'prepare'}),/not available/);await call(home,teacher,{op:'prepare'});assert.equal((await rooms(home)).length,1);
  assert.deepEqual(await call(home,auth('a'),{op:'open'}),{started:true,auto:false});
+ // A timer is a tool with nothing shared to hold back, and the teacher's own timer has no Start: in self-practice
+ // it starts for the first learner who opens it, where every other activity still waits for the teacher.
+ const clock=await make('speaking');
+ assert.deepEqual(await call(clock,auth('a'),{op:'open'}),{started:true,auto:true});assert.equal((await runOf(clock).get()).exists,true);
+ assert.equal((await view(clock,'a')).config.kind,'speaking');
+ assert.deepEqual(await call(clock,auth('b'),{op:'open'}),{started:true,auto:false});assert.equal((await view(clock,'b')).config.kind,'speaking');
+ const still=await make('survey');assert.deepEqual(await call(still,auth('a'),{op:'open'}),{started:false,auto:false});assert.equal((await runOf(still).get()).exists,false);
+ await item.update({type:'practice'});const drill=await make('speaking');assert.deepEqual(await call(drill,auth('c'),{op:'open'}),{started:true,auto:true});
+ check('A timer in self-practice starts for the learner who opens it; other activities there still wait for the teacher');
  await item.update({type:'lesson'});
  check('Outside a lesson taught live nothing starts by itself: the teacher starts it, as before');
 
@@ -171,5 +180,20 @@ try{
  assert.deepEqual((await rooms(moved)).map(r=>r.id),['t1','t2']);assert.ok((await rooms(moved)).every(r=>Object.values(r.state.positions).every(x=>x===0)));
  assert.deepEqual(await call(moved,teacher,{op:'regroup'}),{regrouped:false,same:true});
  check('Once someone has played the game is kept; the teacher restarts it with the new groups, which clears the answers so far');
+ // A run saved before runs kept what they were made from (no `basis`, no `startSeqs`): opening it again says
+ // nothing has changed, offers no restart and leaves the rooms, the answers and the views exactly as they were,
+ // whatever the task's Interaction says now.
+ const legacy=await make('board',{interaction:'class'},node=>{node.attrs.id='board-old';});await call(legacy,auth('a'),{op:'open'});
+ let kept=(await rooms(legacy))[0];const mover=kept.state.people[kept.state.turn%kept.state.people.length].id;
+ await call(legacy,auth(mover),{op:'command',roomId:'class',expectedSeq:kept.state.seq,command:{type:'roll',die:0}});
+ await runOf(legacy).update({basis:FieldValue.delete(),startSeqs:FieldValue.delete()});
+ const before=JSON.stringify(await rooms(legacy)),viewBefore=JSON.stringify(await view(legacy,'a')),metaBefore=JSON.stringify((await runOf(legacy).get()).data());
+ assert.deepEqual(await call(legacy,teacher,{op:'regroup'}),{regrouped:false,same:true});
+ await legacy.ref.update({interaction:'groups',grouping:'tables'});
+ assert.deepEqual(await call(legacy,teacher,{op:'regroup'}),{regrouped:false,same:true});
+ assert.equal(JSON.stringify(await rooms(legacy)),before);assert.equal(JSON.stringify(await view(legacy,'a')),viewBefore);assert.equal(JSON.stringify((await runOf(legacy).get()).data()),metaBefore);
+ assert.deepEqual(await call(legacy,auth('b'),{op:'open'}),{started:true,auto:true});assert.equal((await view(legacy,'b')).roomId,'class');
+ assert.equal(JSON.stringify((await rooms(legacy))[0].state.positions),JSON.stringify(JSON.parse(before)[0].state.positions));
+ check('A run started before this release carries on untouched: no notice that the groups changed, nothing cleared, and learners can still open it and play');
  console.log(`${checks} Interaction and auto-start checks passed against real Firestore transactions.`);
 }finally{await db.recursiveDelete(root);await deleteApp(app);}

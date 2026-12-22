@@ -11,9 +11,8 @@ export async function learnerTab(page, base, name, path, { before, ready, tries 
   let last = null;
   for (let i = 0; i < tries; i++) {
     await page.goto(`${base}/dev.html?as=${name}`);
-    const uid = await page.waitForFunction(async () => {
-      if (!window.__mockReady) return false;
-      await window.__mockReady;
+    const uid = await page.waitForFunction(() => {
+      if (!window.__mockDone) return false;
       const u = sessionStorage.getItem('mockuid');
       return !!u && u !== 'teacher1' && u;
     }, null, { timeout: 30000 }).then((h) => h.jsonValue(), (e) => { last = `not signed in on the test page (${e.message.split('\n')[0]})`; return null; });
@@ -21,9 +20,8 @@ export async function learnerTab(page, base, name, path, { before, ready, tries 
     if (before) await before(page);
     if (!path) return uid;
     await page.goto(base + path);
-    const kept = await page.waitForFunction(async (uid) => {
-      if (!window.__mockReady) return false;
-      await window.__mockReady;
+    const kept = await page.waitForFunction((uid) => {
+      if (!window.__mockDone) return false;
       return sessionStorage.getItem('mockuid') === uid;
     }, uid, { timeout: 15000 }).then(() => true, (e) => { last = `signed out on ${path} (${e.message.split('\n')[0]})`; return false; });
     if (kept && !ready) return uid;

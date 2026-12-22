@@ -2,12 +2,12 @@
    type and for self-practice, in every list. --kb is the tile, --ki the icon on it. */
 .kind-tile, [data-tone] { --kb: #fbeee5; --ki: #8f5433; }
 .kind-tile[data-kind='devices'], [data-tone='devices'] { --kb: #e4f1f0; --ki: #2c6766; }
-.kind-tile[data-kind='f2f'], [data-tone='f2f'] { --kb: #e8edf7; --ki: #455f94; }
+.kind-tile[data-kind='printouts'], [data-tone='printouts'] { --kb: #e8edf7; --ki: #455f94; }
 .kind-tile[data-kind='self'], [data-tone='self'] { --kb: #efeaf4; --ki: #6d4f7d; }
 .kind-tile[data-kind='exam'], [data-tone='exam'] { --kb: #ecebe7; --ki: #5b554d; }
 :root[data-theme='dark'] :is(.kind-tile, [data-tone]) { --kb: #40291c; --ki: #f0b894; }
 :root[data-theme='dark'] :is(.kind-tile[data-kind='devices'], [data-tone='devices']) { --kb: #1d3535; --ki: #8fd0ce; }
-:root[data-theme='dark'] :is(.kind-tile[data-kind='f2f'], [data-tone='f2f']) { --kb: #252e42; --ki: #aebfe8; }
+:root[data-theme='dark'] :is(.kind-tile[data-kind='printouts'], [data-tone='printouts']) { --kb: #252e42; --ki: #aebfe8; }
 :root[data-theme='dark'] :is(.kind-tile[data-kind='self'], [data-tone='self']) { --kb: #372c3f; --ki: #d3b6e2; }
 :root[data-theme='dark'] :is(.kind-tile[data-kind='exam'], [data-tone='exam']) { --kb: #38352f; --ki: #d3ccc1; }
 .kind-tile { flex: none; display: inline-grid; place-items: center; width: 40px; height: 40px; border-radius: 10px; background: var(--kb); color: var(--ki); }

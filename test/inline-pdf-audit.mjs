@@ -85,8 +85,19 @@ try{
   const mixed=flattenWithSections([{id:'public-script',title:'Show the script',content:{type:'doc',content:[{type:'media',attrs:{media:'dialogue',scriptMode:'karaoke'}}]}},{id:'hidden-script',title:'Hide the script',content:{type:'doc',content:[{type:'media',attrs:{media:'dialogue',scriptMode:'none'}}]}}]);
   const selected=collectMedia(mixed).find(entry=>entry.id==='dialogue');
   if(selected?.mode!=='none'||selected.taskId!=='hidden-script')throw Error('Printed QR ignored the strictest of two media placements.');
-  const grantUnavailable=await sheetSounds('audit',qrItems,'#975f40','locked-item');
-  if(!grantUnavailable.dialogue?.url.includes('/play/')||!grantUnavailable.dialogue?.url.includes('i=locked-item')||grantUnavailable.dialogue.url.includes('g='))throw Error('A failed QR transcript grant blocked the printable audio link.');
+  // A lesson has one code for everything: no code or address for each recording, and no grant in any address.
+  if(qrSounds.dialogue.url||qrSounds.dialogue.svg)throw Error('A lesson recording still has a code of its own.');
+  const {drawCode,makeLessonCode}=await import('/src/lib/lessonCode.ts');
+  const oneCode=worksheetHtml('One code',qrItems,{...opts,key:true,sounds:qrSounds,code:await drawCode('https://learn.example/p/abcdefghjkmn')});
+  if((oneCode.match(/<div class="band-qr">/g)||[]).length!==1||oneCode.includes('/play/')||!oneCode.includes('Listening 1')||!oneCode.includes('Listening 1 · Audioscript'))throw Error('One QR code, with Listening 1 in the task and the key, expected.');
+  localStorage.setItem('mock.lessonCodeFails','1');
+  const failed=await makeLessonCode({classId:'audit',itemId:'locked-item',title:'One code',accent:'#975f40',items:qrItems}).then(()=>false,()=>true);
+  localStorage.removeItem('mock.lessonCodeFails');
+  const without=worksheetHtml('No code',qrItems,{...opts,key:true,sounds:qrSounds,code:null});
+  if(!failed||without.includes('<div class="band-qr">')||!without.includes('Listening 1'))throw Error('A failed code must leave a sheet that still prints, with its numbers.');
+  // Collab documents keep a code for each recording, with no grant in the address.
+  const each=await sheetSounds('audit',qrItems,'#975f40',true);
+  if(!each.dialogue?.url.includes('/play/')||each.dialogue.url.includes('g=')||!each.dialogue.svg)throw Error('A Collab recording lost its printable link.');
   const qrHtml=worksheetHtml('Games and named speakers',qrItems,{...opts,key:true,qr:false,sounds:qrSounds});
   if(qrHtml.includes('Scan to play')||!qrHtml.includes('Alex: Where shall we go?')||!qrHtml.includes('Sam: Let us go camping.'))throw Error('QR or speakers omitted');
   const unconfigured=worksheetHtml('Unconfigured',flattenWithSections([{title:'Game',content:{type:'doc',content:[{type:'classroomGame',attrs:{}}]}}]),opts);

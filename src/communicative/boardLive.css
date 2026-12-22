@@ -150,3 +150,20 @@
 .ca .ca-board-wrap.bg .bp-free .bp-spot:has(.ca-sq.sf-sq) { z-index: 1; }
 .ca .ca-board-wrap.bg :not([data-words='short']) > .ca-board .ca-sq:not(.sf-sq) .ca-counter-slot { top: 0; }
 .ca .ca-board-wrap.bg :not([data-words='short']) > .ca-board .ca-sq:not(.sf-sq, .back, .again, .miss) > .ca-sq-text { padding-top: 2px; }
+
+/* A ring saved with more than 24 squares (new rings stop at 24): small upright numbers in the middle of
+   their sectors, clear of the lines, and Start and Finish written along their own sectors so they don't meet. */
+.ca .ca-board-wrap.bg .bp-ring[data-dense] .bp-spot .ca-sq:not(.sf-sq):nth-child(n) { display: grid; place-items: center; padding: 0; }
+.ca .ca-board-wrap.bg .bp-ring[data-dense] .bp-spot .ca-sq:not(.sf-sq) .ca-sq-n { position: static; height: auto; margin: 0; font: 700 12px/1 var(--sans); }
+.ca .ca-board-wrap.bg .bp-ring[data-dense] .bp-spot .ca-sq:not(.sf-sq) > :not(.ca-sq-n, .ca-sq-icon, .ca-counter-slot) { display: none; }
+.ca .ca-board-wrap.bg .bp-ring[data-dense] .bp-spot .ca-sq:is(.back, .again, .miss) .ca-sq-icon { width: 14px; height: 14px; padding: 0; transform: rotate(calc(-1 * var(--turn, 0deg))); }
+.ca .ca-board-wrap.bg .bp-ring[data-dense] .ca-sq.sf-sq:nth-child(n) .ca-sq-text.sf-text { position: static; margin: auto; transform: none; }
+.ca .ca-board-wrap.bg .bp-ring[data-dense] .ca-sq.sf-sq:nth-child(n) .sf-word { padding: 0; background: none; font-size: 12px; letter-spacing: 0; color: inherit; }
+.ca .ca-board-wrap.bg .bp-ring[data-dense] .ca-sq.sf-sq :is(.sf-line, .sf-arrow, .sf-small, .sf-chequer) { display: none; }
+
+/* Snakes and ladders: the drawing from the paper board (ladders.ts), in outline, along the lines between squares. */
+.ca .ca-board-art .board-art-ladders :is(.sn-body, .sn-head, .sn-eye, .lad-rail, .lad-rung) { fill: var(--paper); stroke: var(--accent-text); stroke-linejoin: round; }
+.ca .ca-board-art .board-art-ladders .sn-body { stroke-width: .42; } .ca .ca-board-art .board-art-ladders .sn-head { stroke-width: .075; } .ca .ca-board-art .board-art-ladders .sn-eye { stroke-width: .055; }
+.ca .ca-board-art .board-art-ladders :is(.lad-rail, .lad-rung) { stroke-width: .34; } .ca .ca-board-art .board-art-ladders .lad-gap { fill: none; }
+.ca .ca-board-art .board-art-ladders :is(.sn-mark, .sn-pupil) { fill: var(--accent-text); stroke: none; }
+.ca .ca-board-art .board-art-ladders :is(.sn-tongue, .sn-smile) { fill: none; stroke: var(--accent-text); stroke-width: .06; stroke-linecap: round; stroke-linejoin: round; }

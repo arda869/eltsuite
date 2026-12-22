@@ -25,7 +25,7 @@ const tabStaysInside = async (page, times = 16) => {
 const fits = (box) => box.evaluate((el) => { const r = el.getBoundingClientRect(); return r.left >= -1 && r.right <= innerWidth + 1 && r.bottom <= innerHeight + 1; });
 const focused = (loc) => loc.evaluate((el) => el === document.activeElement);
 const ready = async (page) => {
-  await page.waitForFunction(async () => { if (!window.__mockReady) return false; await window.__mockReady; return true; }, null, { timeout: 180000 });
+  await page.waitForFunction(() => { if (!window.__mockDone) return false; return true; }, null, { timeout: 180000 });
 };
 // The simulated teacher, as the owner (Resource Hub publishing), with AI on and colleagues' shares.
 const signIn = async (page) => {
@@ -188,26 +188,23 @@ try {
   await shot(p, '5.03-live-bar');
   pass('Live bar: state, title, code, who joined, Copy link and Leave in one slim bar');
 
-  // 9. Edit map (Designer): a steady window with a slim rail of tools.
-  await p.goto(base + '/design');
-  await p.getByRole('button', { name: /New design/ }).click(); await p.waitForURL(/\/doc\//); // it opens in this tab; the test goes on in a tab of its own
-  const [design] = await Promise.all([ctx.waitForEvent('page'), p.evaluate(() => void window.open(location.href, '_blank'))]); await p.goBack();
+  // 9. Edit map, from a map in a lesson: a steady window with a slim rail of tools.
+  const design = await ctx.newPage(); // the lesson, in a tab of its own
   design.on('pageerror', (e) => errors.push(String(e)));
-  await design.getByRole('button', { name: 'Layers', exact: true }).waitFor({ timeout: 60000 });
-  await design.evaluate(async () => {
-    const { doc, setDoc, getDocs, collection } = await import('/test/mock/firestore.ts');
-    const { MAP_PRESETS } = await import('/src/design/figureTemplates.ts');
-    const root = 'sharedDocs/' + location.pathname.split('/').at(-1);
-    const first = (await getDocs(collection({}, root + '/dpages'))).docs[0].id;
-    await setDoc(doc({}, root + '/dels/' + first + '-0'), { page: first, t: 'figure', name: 'Map', figure: MAP_PRESETS.find((m) => m.id === 'recreation').figure, z: 1, x: 50, y: 45, w: 500, h: 340 });
+  await design.goto(base + '/classes');
+  const lesson = await design.evaluate(async () => {
+    const d = JSON.parse(localStorage.getItem('mockdemo'));
+    const { addTask } = await import('/src/lib/tasks.ts'), { MAP_PRESETS, cloneFigure } = await import('/src/figures/figureTemplates.ts');
+    await addTask(d.classId, d.itemId, 99, 'task', { title: 'The recreation ground', instructions: '', content: { type: 'doc', content: [{ type: 'map', attrs: { id: 'ground', figure: cloneFigure(MAP_PRESETS.find((m) => m.id === 'recreation').figure), caption: '' } }, { type: 'paragraph' }] } });
+    return `/class/${d.classId}/lesson/${d.itemId}`;
   });
-  await design.getByRole('button', { name: 'Layers', exact: true }).click();
+  await design.goto(base + lesson);
+  await design.getByRole('button', { name: /The recreation ground/ }).first().click();
+  await design.locator('.lesson-task-surface__preview').click();
   const openMap = async (page) => {
-    if (await page.locator('.dz-lname').filter({ hasText: 'Map' }).isHidden()) await page.getByRole('button', { name: 'Layers', exact: true }).click();
-    await page.locator('.dz-lname').filter({ hasText: 'Map' }).click();
-    if (await page.getByRole('button', { name: 'Edit map and symbols' }).isHidden()) await page.getByRole('button', { name: 'Settings', exact: true }).click();
-    await page.getByRole('button', { name: 'Edit map and symbols' }).click();
     const map = page.getByRole('dialog', { name: 'Edit map' });
+    await page.getByRole('button', { name: 'Edit this map' }).first().click();
+    await map.waitFor({ timeout: 3000 }).catch(() => page.locator('.el-bar').getByRole('button', { name: 'Edit the map', exact: true }).click());
     await map.getByRole('tab', { name: 'Symbols', exact: true }).waitFor();
     return map;
   };

@@ -49,7 +49,7 @@ async function teacher(browser, viewport = { width: 1440, height: 900 }) {
   for (let i = 0; ; i++) {
     try {
       await p.goto(`${base}/dev.html?seed&as=teacher`);
-      await p.waitForFunction(async () => { if (!window.__mockReady) return false; await window.__mockReady; return true; }, null, { timeout: 180000 });
+      await p.waitForFunction(() => { if (!window.__mockDone) return false; return true; }, null, { timeout: 180000 });
       await p.waitForFunction(() => !!localStorage.getItem('mockdemo'), null, { timeout: 30000 });
       demo = await p.evaluate(() => JSON.parse(localStorage.getItem('mockdemo')));
       break;
@@ -65,7 +65,7 @@ async function teacher(browser, viewport = { width: 1440, height: 900 }) {
   for (let i = 0; ; i++) {
     try {
       await p.goto(`${base}/dev.html?as=teacher`);
-      await p.waitForFunction(async () => !!window.__mockReady && (await window.__mockReady, true));
+      await p.waitForFunction(() => !!window.__mockDone && true);
       demo = await p.evaluate(() => JSON.parse(localStorage.getItem('mockdemo')));
       await p.goto(`${base}/class/${demo.classId}`);
       await p.getByRole('button', { name: 'Add', exact: true }).waitFor({ timeout: 60000 });

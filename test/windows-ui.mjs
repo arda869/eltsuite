@@ -29,7 +29,7 @@ const fits = (dialog) => dialog.evaluate((el) => { const r = el.getBoundingClien
 // Signed in as the simulated teacher, with colleagues and a shared document (test/mock).
 const signIn = async (page) => {
   await page.goto(base + '/dev.html?seed&as=teacher', { timeout: 180000 });
-  await page.waitForFunction(async () => { if (!window.__mockReady) return false; await window.__mockReady; return true; }, null, { timeout: 180000 });
+  await page.waitForFunction(() => { if (!window.__mockDone) return false; return true; }, null, { timeout: 180000 });
   await page.waitForFunction(() => !!localStorage.getItem('mockdemo'), null, { timeout: 30000 });
   await page.goto(base + '/dev.html?colleagues&as=teacher');
   await page.waitForFunction(() => localStorage.getItem('mockcolleagues') === '1', null, { timeout: 180000 });

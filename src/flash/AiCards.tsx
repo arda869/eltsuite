@@ -4,7 +4,7 @@ import { app } from '../lib/firebase';
 import { onBackdrop } from '../lib/ask';
 import { AiButton } from '../components/AiMark';
 import { AiProgress } from '../components/AiSteps';
-import { searchPictures, type WebPic } from '../design/assets';
+import { searchPictures, type WebPic } from '../lib/commons';
 import { imageToData, type Card, type FlashConfig } from '../lib/flash';
 import { draftsFromAi, fillable, fillDrafts, type CardDraft } from './drafts';
 import './modes.css';

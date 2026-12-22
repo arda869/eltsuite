@@ -1,5 +1,5 @@
 {
-  "version": "2026-12-22.help.1",
+  "version": "2026-12-22.pictures.2",
   "articles": [
     {
       "id": "navigation",
@@ -385,237 +385,64 @@
     {
       "id": "reading",
       "title": "Keep sources beside your writing",
-      "keywords": "reading journal references citation sources development studio research",
-      "summary": "Reading in Development Studio keeps sources and notes together. You can cite those sources in a Collab document.",
+      "keywords": "reading journal references citation sources professional reading",
+      "summary": "A Reading Journal keeps sources and notes together. You can cite those sources in a Collab document.",
       "steps": [
-        "Open Development Studio and choose Reading.",
+        "Open Reading Journal from My Files.",
         "Make a journal, add a source and write your notes under it.",
         "In Collab, use the citation controls to bring a source into your document."
       ],
-      "href": "/development?section=reading",
-      "action": "Open Development Studio",
-      "source": "src/coach/DevelopmentStudio.tsx; src/discovery/catalog.ts; src/editor/Cite.tsx",
-      "app": "development",
+      "href": "/reading",
+      "action": "Open Reading Journal",
+      "source": "src/pages/AppFiles.tsx; src/pd/PdReading.tsx; src/editor/Cite.tsx",
+      "app": "files",
       "requiresPilot": false,
       "requiresAi": false,
       "related": [
         "collab"
       ],
-      "benefit": "Writing from your professional reading? Keep the sources in Development Studio so you can add citations in Collab without retyping the reference.",
+      "benefit": "Writing from your professional reading? Keep the sources in a Reading Journal so you can add citations in Collab without retyping the reference.",
       "category": "Professional development",
       "questions": [
         "Keep sources beside your writing?",
         "How do I add reading sources?"
       ],
-      "reviewedAt": "2026-11-01",
+      "reviewedAt": "2026-12-22",
       "verification": "Source reviewed; availability depends on account and device."
     },
     {
       "id": "ai-images",
-      "category": "Images and Designer",
-      "title": "Generate an image with AI",
+      "category": "Pictures",
+      "title": "Make a picture with AI",
       "questions": [
         "How do I generate images?",
         "How can I create a picture with AI?",
-        "Where is AI image generation?"
+        "Can I make a picture for a lesson or a document?"
       ],
-      "keywords": "generate an image with ai how do i generate images? how can i create a picture with ai? where is ai image generation?",
-      "summary": "Use Designer to create a picture from a description, review a preview and apply it to your canvas.",
+      "keywords": "make a picture with ai how do i generate images? how can i create a picture with ai? can i make a picture for a lesson or a document?",
+      "summary": "Describe a picture where you add pictures, in a lesson or a Collab document, check it, then use it.",
       "steps": [
-        "Open Designer from the apps menu. Choose Make image and a canvas, or open an existing design.",
-        "Open AI images, choose Make an image and describe the subject and setting. Choose a Visual style, optionally match a previous illustration, then choose Generate preview.",
-        "Wait for the preview, review it, then choose Apply to canvas. Download the image or save it as a picture in Resources to reuse it in lessons."
+        "Open a task in a lesson, or a Collab document. Type / and choose Picture, or add a picture from the bar.",
+        "Choose Make a picture with AI. Say who or what is in the picture, where they are and what’s happening, then choose a look.",
+        "Choose Make the picture. Check the result, change the description if you need to, then use it. The picture is kept in My Files too."
       ],
-      "source": "src/design/AiImages.tsx; src/design/Start.tsx; src/pages/AppFiles.tsx; src/design/Download.tsx",
-      "href": "/design",
-      "action": "Open Designer",
-      "app": "design",
+      "source": "src/editor/MakePicture.tsx; src/editor/Picture.tsx",
+      "href": "/classes",
+      "action": "Open Classes",
+      "app": "classes",
       "requiresPilot": false,
       "requiresAi": true,
       "related": [
-        "image-styles"
+        "image-styles",
+        "lesson-pictures"
       ],
       "benefit": "",
-      "reviewedAt": "2026-11-01",
-      "verification": "Source reviewed; availability depends on account and device."
-    },
-    {
-      "id": "image-edit",
-      "category": "Images and Designer",
-      "title": "Change part of an image with AI",
-      "questions": [
-        "How do I edit a picture with AI?",
-        "Can I change the background of an image?",
-        "How do I alter an existing image?"
-      ],
-      "keywords": "change part of an image with ai how do i edit a picture with ai? can i change the background of an image? how do i alter an existing image?",
-      "summary": "Select one image on the Designer canvas before requesting an AI change.",
-      "steps": [
-        "Open your design and select exactly one picture on the canvas.",
-        "Open AI images and choose Change an image. Describe the change, such as a different background or clothing colour.",
-        "Choose Generate preview. Inspect the result before Apply to canvas; Discard preview leaves the canvas as it was."
-      ],
-      "source": "src/design/AiImages.tsx",
-      "href": "/design",
-      "action": "Open Designer",
-      "app": "design",
-      "requiresPilot": false,
-      "requiresAi": true,
-      "related": [
-        "image-erase"
-      ],
-      "benefit": "",
-      "reviewedAt": "2026-11-01",
-      "verification": "Source reviewed; availability depends on account and device."
-    },
-    {
-      "id": "image-erase",
-      "category": "Images and Designer",
-      "title": "Remove an object from a picture",
-      "questions": [
-        "How do I use the magic eraser?",
-        "Can I remove an object from an image?",
-        "How do I erase an unwanted bag in a picture?"
-      ],
-      "keywords": "remove an object from a picture how do i use the magic eraser? can i remove an object from an image? how do i erase an unwanted bag in a picture?",
-      "summary": "Designer’s AI magic eraser removes an object described in words.",
-      "steps": [
-        "Select one image on your Designer canvas.",
-        "Open AI images, choose Magic eraser · remove an object, then describe what should be removed.",
-        "Generate a preview, check surrounding details, and apply it only when you are happy with the result."
-      ],
-      "source": "src/design/AiImages.tsx",
-      "href": "/design",
-      "action": "Open Designer",
-      "app": "design",
-      "requiresPilot": false,
-      "requiresAi": true,
-      "related": [
-        "image-edit"
-      ],
-      "benefit": "",
-      "reviewedAt": "2026-11-01",
-      "verification": "Source reviewed; availability depends on account and device."
-    },
-    {
-      "id": "image-recovery",
-      "category": "Troubleshooting",
-      "title": "Recover an unfinished image preview",
-      "questions": [
-        "My image is still generating. What do I do?",
-        "How do I recover an AI image?",
-        "Why is Generate preview disabled?"
-      ],
-      "keywords": "recover an unfinished image preview my image is still generating. what do i do? how do i recover an ai image? why is generate preview disabled?",
-      "summary": "A saved preview request can be checked again without starting another image generation.",
-      "steps": [
-        "Read the message beside the action. Create, change and erase modes need a description; Restyle extra changes can stay blank. Editing needs one selected image and the image connection must be ready.",
-        "If a request is pending, choose Recover preview. A still-running message means wait and check again; it does not generate another image.",
-        "When the preview appears, apply or discard it. If the request failed, the panel explains that you can start a new preview. A connection error needs checking; repeatedly generating is not a credential fix."
-      ],
-      "source": "src/design/AiImages.tsx",
-      "href": "/design",
-      "action": "Open Designer",
-      "app": "design",
-      "requiresPilot": false,
-      "requiresAi": false,
-      "related": [
-        "ai-images"
-      ],
-      "benefit": "",
-      "reviewedAt": "2026-11-01",
-      "verification": "Source reviewed; availability depends on account and device."
-    },
-    {
-      "id": "design-start",
-      "category": "Images and Designer",
-      "title": "Start a design",
-      "questions": [
-        "How do I start a new design?",
-        "Can I choose a canvas size?"
-      ],
-      "keywords": "start a design how do i start a new design? can i choose a canvas size?",
-      "summary": "Designer supports image canvases and multi-page designs.",
-      "steps": [
-        "Open Designer and create a new design.",
-        "Choose an image canvas or a blank page size. Add pictures, text or teaching elements from the side tools.",
-        "Name your work and check its save status before leaving. Use Download for a picture or PDF."
-      ],
-      "source": "src/pages/AppFiles.tsx; src/design/Start.tsx; src/design/Editor.tsx",
-      "href": "/design",
-      "action": "Open Designer",
-      "app": "design",
-      "requiresPilot": false,
-      "requiresAi": false,
-      "related": [
-        "ai-images",
-        "design-export"
-      ],
-      "benefit": "",
-      "reviewedAt": "2026-11-01",
-      "verification": "Source reviewed; availability depends on account and device."
-    },
-    {
-      "id": "design-pictures",
-      "category": "Images and Designer",
-      "title": "Add and arrange pictures in Designer",
-      "questions": [
-        "How do I upload a picture into Designer?",
-        "Can I add text over an image?",
-        "How do I move or resize an object?"
-      ],
-      "keywords": "add and arrange pictures in designer how do i upload a picture into designer? can i add text over an image? how do i move or resize an object?",
-      "summary": "Use the Pictures and Text tools to build editable artwork on the canvas.",
-      "steps": [
-        "Open your design and choose Pictures to add an image, or Text for a text element.",
-        "Select an element to use its editing controls. Drag it to reposition it and use its size controls or handles to resize it.",
-        "Use Layers when elements overlap. Download a preview to check that the result fits the intended lesson or screen."
-      ],
-      "source": "src/design/Editor.tsx; src/design/Drawers.tsx; src/design/Panels.tsx",
-      "href": "/design",
-      "action": "Open Designer",
-      "app": "design",
-      "requiresPilot": false,
-      "requiresAi": false,
-      "related": [
-        "design-export"
-      ],
-      "benefit": "",
-      "reviewedAt": "2026-11-01",
-      "verification": "Source reviewed; availability depends on account and device."
-    },
-    {
-      "id": "design-export",
-      "category": "Images and Designer",
-      "title": "Download a design or reuse it in a lesson",
-      "questions": [
-        "How do I download an AI image?",
-        "How do I put my design in a lesson?",
-        "Can I export a design as PNG or PDF?"
-      ],
-      "keywords": "download a design or reuse it in a lesson how do i download an ai image? how do i put my design in a lesson? can i export a design as png or pdf?",
-      "summary": "Designer can export the current page as PNG or JPG, save it as a reusable picture, or export all pages as PDF.",
-      "steps": [
-        "Open Download in Designer.",
-        "Choose Picture (PNG) for a sharp image, Picture (JPG) for a smaller file, or PDF for all pages.",
-        "For lesson use, choose Save as a picture in Resources. Open your lesson’s picture/resource picker and select the saved picture. A saved picture is flattened; keep the original design for editing. You can also select a saved design directly from the lesson picture picker’s Designer tab."
-      ],
-      "source": "src/design/Download.tsx; src/editor/Picture.tsx",
-      "href": "/design",
-      "action": "Open Designer",
-      "app": "design",
-      "requiresPilot": false,
-      "requiresAi": false,
-      "related": [
-        "files"
-      ],
-      "benefit": "",
-      "reviewedAt": "2026-11-01",
+      "reviewedAt": "2026-12-22",
       "verification": "Source reviewed; availability depends on account and device."
     },
     {
       "id": "image-rights",
-      "category": "Images and Designer",
+      "category": "Pictures",
       "title": "Check picture and source-material permissions",
       "questions": [
         "Can I upload copyrighted pictures?",
@@ -3031,94 +2858,6 @@
       "verification": "Source reviewed; availability depends on account and device."
     },
     {
-      "id": "development",
-      "category": "Professional development",
-      "title": "Use Development Studio",
-      "questions": [
-        "What can I do in Development Studio?",
-        "Where are reflections and classroom research?",
-        "Where is Teacher’s Companion?"
-      ],
-      "keywords": "use development studio what can i do in development studio? where are reflections and classroom research? where is Teacher’s Companion?",
-      "summary": "Development Studio brings together professional reading, reflections, research and coaching.",
-      "steps": [
-        "Open Development Studio and choose Reading, Reflections, Research or Teacher’s Companion depending on your goal.",
-        "Use Profile/settings to keep the professional context you want the coach to use up to date.",
-        "Keep personal notes and learner-identifying evidence separate. Check sharing controls before publishing or sharing a reflection or reading journal."
-      ],
-      "source": "src/coach/DevelopmentStudio.tsx; src/coach/CoachPreferences.tsx",
-      "href": "/development",
-      "action": "Open Development Studio",
-      "app": "development",
-      "requiresPilot": false,
-      "requiresAi": false,
-      "related": [
-        "reading",
-        "coach"
-      ],
-      "benefit": "",
-      "reviewedAt": "2026-11-01",
-      "verification": "Source reviewed; availability depends on account and device."
-    },
-    {
-      "id": "coach",
-      "category": "Professional development",
-      "title": "Ask Teacher’s Companion and control its context",
-      "questions": [
-        "Can AI help me reflect on my teaching?",
-        "What information does the coach read?",
-        "Can I turn off coach memory sources?"
-      ],
-      "keywords": "ask Teacher’s Companion and control its context can ai help me reflect on my teaching? what information does the companion read? can i turn off memory sources?",
-      "summary": "Teacher’s Companion saves private conversation history and can search relevant lessons in classes you own or co-teach by default. Standalone Reading Journal text and learner records are not read automatically.",
-      "steps": [
-        "Open Teacher’s Companion in Messages or Development Studio and ask a focused professional question.",
-        "Open coach settings to choose sources such as your professional profile, teaching beliefs, reflections, research inquiries and lessons in your classes. Lesson access starts on; source links and Context used show the excerpts actually read.",
-        "Use History to reopen saved conversations. New chat keeps previous conversations. Teacher’s Companion also opens in the small Messages window and can use the lesson activity you are viewing. Changing source settings keeps saved history but excludes earlier context from new AI turns."
-      ],
-      "source": "src/coach/CoachChat.tsx; src/coach/CoachPreferences.tsx",
-      "href": "/development?section=coach",
-      "action": "Open Development Studio",
-      "app": "development",
-      "requiresPilot": false,
-      "requiresAi": true,
-      "related": [
-        "reflections"
-      ],
-      "benefit": "",
-      "reviewedAt": "2026-11-01",
-      "verification": "Source reviewed; availability depends on account and device."
-    },
-    {
-      "id": "reflections",
-      "category": "Professional development",
-      "title": "Keep reflections and research inquiries",
-      "questions": [
-        "How do I save a teaching reflection?",
-        "Can I plan classroom research?",
-        "How do I save a coach conversation?"
-      ],
-      "keywords": "keep reflections and research inquiries how do i save a teaching reflection? can i plan classroom research? how do i save a coach conversation?",
-      "summary": "Reflections and Research help record professional questions, evidence and next steps.",
-      "steps": [
-        "Open Development Studio → Reflections to create or revisit an entry. Use the coach’s save-to-reflection option when offered for a conversation.",
-        "Use Research to frame an inquiry and record the evidence and actions in its available fields.",
-        "Avoid unnecessary learner-identifying information. Choose a concrete next step and revisit the entry after trying it."
-      ],
-      "source": "src/coach/DevelopmentStudio.tsx; src/coach/CoachChat.tsx",
-      "href": "/development",
-      "action": "Open Development Studio",
-      "app": "development",
-      "requiresPilot": false,
-      "requiresAi": false,
-      "related": [
-        "coach"
-      ],
-      "benefit": "",
-      "reviewedAt": "2026-11-01",
-      "verification": "Source reviewed; availability depends on account and device."
-    },
-    {
       "id": "reading-citations",
       "category": "Professional development",
       "title": "Add reading sources and cite them in writing",
@@ -3130,21 +2869,21 @@
       "keywords": "add reading sources and cite them in writing can i keep a reading journal? how do i insert a citation? can i reuse references in a collab document?",
       "summary": "Reading sources can support professional notes and citations in Collab.",
       "steps": [
-        "Open Development Studio → Reading and add a journal/source using the available controls.",
+        "Open Reading Journal from My Files and add a journal/source using the available controls.",
         "Record bibliographic details carefully and keep your notes attached to the relevant source.",
         "Open a Collab document and use its citation controls to select a source. Check the reference details and required citation style before distributing the document."
       ],
-      "source": "src/coach/DevelopmentStudio.tsx; src/editor/Cite.tsx",
-      "href": "/development?section=reading",
-      "action": "Open Development Studio",
-      "app": "development",
+      "source": "src/pages/AppFiles.tsx; src/pd/PdReading.tsx; src/editor/Cite.tsx",
+      "href": "/reading",
+      "action": "Open Reading Journal",
+      "app": "files",
       "requiresPilot": false,
       "requiresAi": false,
       "related": [
         "collab"
       ],
       "benefit": "",
-      "reviewedAt": "2026-11-01",
+      "reviewedAt": "2026-12-22",
       "verification": "Source reviewed; availability depends on account and device."
     },
     {
@@ -3366,7 +3105,7 @@
         "Use the app’s explicit Save control when required, or wait for its Saved indicator. Reopen the item to check that important changes persisted.",
         "For pending AI media, use its recovery controls before starting over. Do not assume full offline editing or automatic background completion for every feature."
       ],
-      "source": "src/components/ConnectionBanner.tsx; src/video/VideoEditor.tsx; src/materials/MaterialImport.tsx; src/design/AiImages.tsx",
+      "source": "src/components/ConnectionBanner.tsx; src/video/VideoEditor.tsx; src/materials/MaterialImport.tsx; src/editor/MakePicture.tsx",
       "href": "/contact",
       "action": "Contact us",
       "app": "",
@@ -3503,7 +3242,7 @@
       "summary": "Definitions offer meaning, example, form, pronunciation, usage and learner help. AI fills useful reliable fields and leaves irrelevant or uncertain details blank.",
       "steps": [
         "Use More details in the definition editor for word family, forms, patterns, IPA/stress, register, collocations, common mistakes and other fields.",
-        "Review All suggested fields and the picture preview before applying. AI decides whether a picture helps explain the contextual meaning; abstract or unclear meanings may need text only. Original pictures use the Designer image allowance. AI never invents image URLs or unsupported word-level CEFR ratings.",
+        "Review All suggested fields and the picture preview before applying. AI decides whether a picture helps explain the contextual meaning; abstract or unclear meanings may need text only. Original pictures have an allowance of their own. AI never invents image URLs or unsupported word-level CEFR ratings.",
         "Set learner languages on the class Learners page to make class translation fields available. Check translations against the intended sense. Learners see translations for their own configured languages."
       ],
       "source": "src/editor/Definition.tsx; src/editor/DefinitionAI.tsx; src/lib/langs.ts; functions/definitions/pictures.js; src/editor/DefinitionImage.tsx",
@@ -3608,7 +3347,7 @@
         "How do I turn off classroom memories?",
         "Can I choose examples from previous responses?"
       ],
-      "summary": "Classroom memories in lesson planning are opt-in and selected before generation. They are distinct from Teacher’s Companion context settings.",
+      "summary": "Classroom memories in lesson planning are opt-in and selected before generation.",
       "steps": [
         "Open the lesson assistant’s Classroom memories section and decide whether to enable it.",
         "If enabled, use Read recent responses, review the available text and select only the permitted examples useful for your plan. The interface limits how many can be selected.",
@@ -3629,56 +3368,60 @@
     },
     {
       "id": "image-styles",
-      "category": "Images and Designer",
-      "title": "Keep illustration styles consistent and restyle images",
+      "category": "Pictures",
+      "title": "Choose a look for pictures made with AI",
       "questions": [
         "Can I keep the same image style?",
         "Can I make black and white worksheet pictures?",
-        "How do I restyle an existing image?"
+        "Which look suits young learners?"
       ],
-      "keywords": "keep illustration styles consistent and restyle images can i keep the same image style?~can i make black and white worksheet pictures?~how do i restyle an existing image?",
-      "summary": "Designer offers Photo, Bright & bold, Soft storybook, Editorial and Black & white styles, with an optional existing illustration as a reference.",
+      "keywords": "choose a look for pictures made with ai can i keep the same image style? can i make black and white worksheet pictures? which look suits young learners?",
+      "summary": "Make a picture with AI has five looks. Choose the same one each time and your pictures match.",
       "steps": [
-        "In AI images, choose Make an image or select an image and choose Restyle an image.",
-        "Choose Visual style. For a matching set, choose an existing illustration under Match an existing illustration; upload a previous illustration first if needed.",
-        "Generate and review a preview before applying it. Extra changes are optional for restyling. Black & white requests monochrome outlines; AI consistency still needs visual checking."
+        "When you add a picture, choose Make a picture with AI and describe it.",
+        "Choose a look: Suite Photo, Suite Bright, Suite Storybook, Suite Editorial or Suite Ink. Suite Ink has black outlines on white, for printing.",
+        "Use the same look for the next picture to keep a set together. Check each picture before you use it."
       ],
-      "source": "src/design/AiImages.tsx; functions/designer/styles.js",
-      "href": "/design",
-      "action": "Open Designer",
-      "app": "design",
+      "source": "src/editor/MakePicture.tsx; src/lib/mediaBrief.ts; functions/ai/picture-styles.js",
+      "href": "/classes",
+      "action": "Open Classes",
+      "app": "classes",
       "requiresPilot": false,
       "requiresAi": true,
-      "related": [],
+      "related": [
+        "ai-images"
+      ],
       "benefit": "",
-      "reviewedAt": "2026-11-01",
+      "reviewedAt": "2026-12-22",
       "verification": "Source reviewed; availability depends on account and device."
     },
     {
       "id": "lesson-pictures",
-      "category": "Images and Designer",
-      "title": "Insert a Designer picture or search Commons in a lesson",
+      "category": "Pictures",
+      "title": "Add a picture from My Files, your computer or Wikimedia Commons",
       "questions": [
-        "How do I insert my Designer image directly?",
+        "How do I add a picture to a lesson?",
         "Can I search Wikimedia Commons for pictures?",
-        "Where are my saved designs in the picture picker?"
+        "Can I use a picture I uploaded before?"
       ],
-      "keywords": "insert a designer picture or search commons in a lesson how do i insert my designer image directly?~can i search wikimedia commons for pictures?~where are my saved designs in the picture picker?",
-      "summary": "The lesson picture picker can use uploads, Resources, Designer files and Wikimedia Commons results.",
+      "keywords": "add a picture from my files, your computer or wikimedia commons how do i add a picture to a lesson? can i search wikimedia commons for pictures? can i use a picture i uploaded before?",
+      "summary": "The picture window takes pictures from My Files, your computer, Make a picture with AI and Wikimedia Commons.",
       "steps": [
-        "Insert a picture element in the task and choose the source tab you want.",
-        "In Designer, select a saved design and its page, or insert a storyboard with its storyboard control. For Wikimedia Commons, enter a subject and choose a result.",
-        "Check the picture, its attribution and licence before sharing. A picture inserted from a design is a prepared image; keep the editable Designer original for further editing."
+        "Type / in a task or a Collab document and choose Picture, then choose where the picture comes from.",
+        "For Wikimedia Commons, type a subject and choose a result. Its credit line is added for you.",
+        "Check the picture and its licence before sharing."
       ],
-      "source": "src/editor/Picture.tsx; src/design/InlineImages.tsx",
+      "source": "src/editor/Picture.tsx; src/editor/CommonsImages.tsx",
       "href": "/classes",
       "action": "Open Classes",
       "app": "classes",
       "requiresPilot": false,
       "requiresAi": false,
-      "related": [],
+      "related": [
+        "ai-images"
+      ],
       "benefit": "",
-      "reviewedAt": "2026-11-01",
+      "reviewedAt": "2026-12-22",
       "verification": "Source reviewed; availability depends on account and device."
     },
     {
@@ -3711,62 +3454,58 @@
     {
       "href": "/linguistics",
       "action": "Open language investigations",
-      "app": "development",
+      "app": "files",
       "requiresPilot": false,
       "requiresAi": false,
       "related": [],
-      "benefit": "Reuse reviewed evidence across your teaching and inquiry.",
+      "benefit": "Reuse reviewed evidence across your teaching.",
       "category": "Professional development",
       "id": "linguistics-investigations",
       "title": "Make and reuse a language investigation",
       "keywords": "applied linguistics corpus discourse pragmatics research evidence collab concordance investigate",
-      "summary": "Make language investigations in Applied Linguistics and use them in teacher-training classes and inquiries. Investigations saved earlier in Collab documents, Messages and lessons still show their text and can be turned into ordinary text.",
+      "summary": "Make language investigations in Applied Linguistics and use them in teacher-training classes. Investigations saved earlier in Collab documents, Messages and lessons still show their text and can be turned into ordinary text.",
       "steps": [
         "Open Applied Linguistics and make a private investigation. Give it a title; optional analysis fields may stay blank.",
         "In Corpus Explorer, search for a phrase and keep examples. The concordance centres the search phrase between left and right context. Open a source button to inspect attribution. Counts describe the selected examples only.",
         "Keep source attribution and reuse terms with excerpts. Confirm reuse rights only for examples you may share. Private notes and the introduction remain private.",
         "Open Use and share, then Choose activity and destination to make an activity in an existing teacher-training class session. Ordinary language lessons are excluded.",
-        "An investigation saved earlier in a Collab document, message or lesson still shows its text. Choose Turn into text to keep it as ordinary text. New ones can no longer be added there.",
-        "Open Use and share and Attach to Research Inquiry to link selected evidence to an existing inquiry. Raw learner samples are excluded from inquiry and Coach sharing."
+        "An investigation saved earlier in a Collab document, message or lesson still shows its text. Choose Turn into text to keep it as ordinary text. New ones can no longer be added there."
       ],
       "source": "src/linguistics/AppliedLinguistics.tsx; src/linguistics/InlineInvestigation.tsx; src/linguistics/CreateActivity.tsx; src/linguistics/Notebook.tsx; src/linguistics/Concordance.tsx",
       "questions": [
         "How do I create a corpus investigation?",
         "What happens to investigations already in my documents?",
-        "How do I turn a saved investigation into text?",
-        "How do I attach evidence to a research inquiry?"
+        "How do I turn a saved investigation into text?"
       ],
-      "reviewedAt": "2026-12-13",
+      "reviewedAt": "2026-12-22",
       "verification": "Source reviewed; manual workflow tested with Firebase simulated. Provider access depends on configuration and approved licences."
     },
     {
       "href": "/linguistics",
       "action": "Open language investigations",
-      "app": "development",
+      "app": "files",
       "requiresPilot": false,
       "requiresAi": false,
       "related": [],
-      "benefit": "Reuse reviewed evidence across your teaching and inquiry.",
+      "benefit": "Reuse reviewed evidence across your teaching.",
       "category": "Professional development",
       "id": "linguistics-connections",
       "title": "Corpus connections and reviewed AI analysis",
-      "keywords": "corpus API unavailable licence license sketch engine AI analysis annotation coach evidence privacy Tatoeba example sentences attribution",
+      "keywords": "corpus API unavailable licence license sketch engine AI analysis annotation evidence privacy Tatoeba example sentences attribution",
       "summary": "Search Tatoeba example sentences without an API key, or use teacher-supplied evidence. Optional professional corpora need setup. AI analysis is tentative and needs your review.",
       "steps": [
         "In Corpus Explorer, find example sentences using Tatoeba, select the examples and add them to your evidence. Their contributor, source link and licence credits are retained. Review suitability for your learners; Tatoeba is not a balanced corpus for frequency or register statistics.",
         "To request analysis, save your investigation, choose Select evidence for AI, review the exact preview and confirm. Raw learner records are excluded.",
         "Review the suggested spans, alternative explanations and limitations. Add suggestions as unconfirmed annotations, then confirm individual annotations before sharing.",
-        "For Teacher’s Companion, select an existing inquiry and reviewed evidence, choose Review with Teacher’s Companion, and confirm the exact packet. Existing context preferences still apply.",
         "Revoke an investigation to stop future access through its shared cards. Previously downloaded exports cannot be recalled."
       ],
-      "source": "src/linguistics/CorpusSearch.tsx; src/linguistics/AnalysisReview.tsx; src/linguistics/CoachEvidenceReview.tsx",
+      "source": "src/linguistics/CorpusSearch.tsx; src/linguistics/AnalysisReview.tsx",
       "questions": [
         "Why is corpus search unavailable?",
         "How do I ask AI to analyse selected evidence?",
-        "Can I discuss selected evidence with Teacher’s Companion?",
         "How do I find Tatoeba example sentences?"
       ],
-      "reviewedAt": "2026-11-02",
+      "reviewedAt": "2026-12-22",
       "verification": "Source reviewed; public Tatoeba API search and backend provenance tested. Published teacher journey awaits verification."
     }
   ]

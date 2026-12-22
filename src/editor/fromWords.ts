@@ -7,6 +7,7 @@ import { leaveSelectedNode } from './insertAfter';
 import { newChoice, newGap } from './nodes';
 import { newDropGap, newWordBank } from './blocks';
 import { newStress } from './Stress';
+import { heldAfter, slashToClear, type Held } from './heldSlash';
 
 // Words the teacher selected, then something to add: every way of adding (right-click → Make it a
 // question, the Questions menu, the Add window, Insert and “/”) comes through here. A question made
@@ -80,7 +81,6 @@ export function runAdd(e: Editor, key: string, run: (e: Editor) => void) {
 
 // “/” typed over selected words opens the menu beside them and keeps them, still marked, until a
 // choice is made. Closing the menu takes the “/” away again and selects the words.
-type Held = { from: number; to: number } | null;
 const HELD = new PluginKey<Held>('slashWords');
 export function holdWordsForSlash(e: Editor): () => void {
   e.registerPlugin(new Plugin<Held>({
@@ -90,10 +90,8 @@ export function holdWordsForSlash(e: Editor): () => void {
       apply: (tr, held) => {
         const said = tr.getMeta(HELD) as Held | undefined;
         if (said !== undefined) return said;
-        if (!held) return null;
-        const from = tr.mapping.map(held.from, 1), to = tr.mapping.map(held.to, -1), { $from, empty } = tr.selection;
-        // Only while the caret stays after the “/”, beside the words.
-        return to > from && empty && $from.pos > to && $from.sameParent(tr.doc.resolve(to)) && tr.doc.textBetween(to, $from.pos).startsWith(' /') ? { from, to } : null;
+        // Only while the caret stays after the “/”, beside the words, and the “/” is still being typed.
+        return heldAfter(tr, held);
       },
     },
     props: {
@@ -119,9 +117,9 @@ export function holdWordsForSlash(e: Editor): () => void {
 
 /** Takes the typed “/…” away. With words held for it, the space before it goes too and the words are selected again. */
 export function clearSlash(e: Editor, from: number, to: number) {
-  const held = HELD.getState(e.state);
-  const tr = e.state.tr.delete(held ? held.to : from, to).setMeta(HELD, null);
-  if (held) tr.setSelection(TextSelection.create(tr.doc, held.from, held.to));
+  const gone = slashToClear(HELD.getState(e.state) ?? null, from, to);
+  const tr = e.state.tr.delete(gone.from, gone.to).setMeta(HELD, null);
+  if (gone.select) tr.setSelection(TextSelection.create(tr.doc, gone.select.from, gone.select.to));
   e.view.dispatch(tr);
   e.view.focus();
 }

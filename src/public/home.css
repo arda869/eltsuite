@@ -28,7 +28,6 @@
 .pub-pop .pub-crop { border-radius: 0; }
 .pub-pop img { display: block; width: 100%; height: auto; }
 .pub-pop-report { right: -1%; top: -5%; width: 44%; --z: 70px; transform: translateZ(70px); animation-delay: 0.35s; }
-.pub-pop-coach { right: -3%; bottom: -12%; width: 48%; --z: 110px; transform: translateZ(110px); animation-delay: 0.55s; }
 .pub-pop-phone { left: 3%; bottom: -14%; width: 19%; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; overflow: visible; --z: 140px; transform: translateZ(140px); animation-delay: 0.75s; }
 .pub-pop-phone .pub-device { filter: drop-shadow(0 22px 26px rgba(51, 48, 44, 0.35)); }
 .pub-hero-shot:hover .pub-pop { transform: translateZ(calc(var(--z) + 30px)); }
@@ -39,7 +38,6 @@
   .pub-hero-shot { border-left: 0; border-top: 1px solid var(--hair); padding: 36px 0 56px 20px; }
   .pub-hero-stage .pub-screen { width: 125%; }
   .pub-pop-report { right: 2%; }
-  .pub-pop-coach { right: -4%; bottom: -18%; }
   .pub-pop-phone { width: 22%; bottom: -20%; }
 }
 
@@ -278,7 +276,7 @@
 .pub-frame.pub-frame-crop:hover { box-shadow: none; }
 .pub-frame-crop .pub-crop { background: none; }
 .pub-all-list .pub-crop { border: 0; border-radius: 0; background: none; }
-.pub-pop.pub-pop-report, .pub-pop.pub-pop-coach { border: 0; border-radius: 0; background: none; box-shadow: none; overflow: visible; filter: drop-shadow(0 18px 22px rgba(51, 48, 44, 0.28)); }
+.pub-pop.pub-pop-report { border: 0; border-radius: 0; background: none; box-shadow: none; overflow: visible; filter: drop-shadow(0 18px 22px rgba(51, 48, 44, 0.28)); }
 .pub-pop .pub-crop { background: none; }
 
 /* ------------------------------------------------------------------ the enlarged picture */

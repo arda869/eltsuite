@@ -67,7 +67,7 @@ try {
   const errors = [];
   p.setDefaultNavigationTimeout(180000);
   await p.goto(base + '/dev.html?seed&as=teacher');
-  await p.waitForFunction(async () => { if (!window.__mockReady) return false; await window.__mockReady; return true; }, null, { timeout: 180000 });
+  await p.waitForFunction(() => { if (!window.__mockDone) return false; return true; }, null, { timeout: 180000 });
   await p.waitForFunction(() => !!localStorage.getItem('mockdemo'), null, { timeout: 30000 });
   await p.goto(base + '/archive');
   await p.locator('text=+ New').first().click();

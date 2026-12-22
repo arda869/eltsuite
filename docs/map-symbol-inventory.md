@@ -1,6 +1,6 @@
-# Designer map symbols
+# Map symbols
 
-The picker, canvas and exported images use the same vector paths. Lucide SVGs come from `lucide-static` v1.73.0 and are covered by [Lucide’s licence](../src/design/MAP_SYMBOL_LUCIDE_LICENSE.txt). Bespoke icons were drawn for ELT Suite.
+The picker, canvas and exported images use the same vector paths. Lucide SVGs come from `lucide-static` v1.73.0 and are covered by [Lucide’s licence](../src/figures/MAP_SYMBOL_LUCIDE_LICENSE.txt). Bespoke icons were drawn for ELT Suite.
 
 | # | Category | Symbol | Glyph source | Recognisable feature |
 |---:|---|---|---|---|
@@ -222,3 +222,14 @@ The picker, canvas and exported images use the same vector paths. Lucide SVGs co
 | 216 | education | Music room (`musicroom`) | lucide:music-2 | Pair of musical notes. |
 | 217 | education | Reading room (`reading`) | lucide:book-open | Open book with two visible pages. |
 | 218 | education | Archive (`archive`) | lucide:archive | Archive storage box. |
+| 219 | buildings | Solar panels (`solar`) | bespoke:solar | Tilted solar panel grid on a stand. |
+| 220 | wayfinding | Information board (`infoboard`) | bespoke:infoboard | Board on two legs with crossed lines, as on a site plan. |
+| 221 | food | Table and chairs (`tablechairs`) | bespoke:tablechairs | Round table seen from above with four chairs. |
+| 222 | food | Long table (`longtable`) | bespoke:longtable | Long table seen from above with chairs on both sides. |
+| 223 | leisure | Tent (`tent`) | bespoke:tent | A ridge tent seen from the front. |
+| 224 | nature | Animals (`sheep`) | bespoke:sheep | A woolly sheep in profile. |
+| 225 | nature | Conifer tree (`conifer`) | bespoke:conifer | A tall pointed tree on a short trunk. |
+| 226 | nature | Group of trees (`treegroup`) | bespoke:treegroup | Three round tree canopies together. |
+| 227 | services | Recycling bins (`bins`) | bespoke:bins | Two bins side by side with lids. |
+| 228 | food | Barbecue (`bbq`) | bespoke:bbq | A kettle barbecue on legs. |
+| 229 | buildings | Door (`door`) | bespoke:door | A door opening shown as a plan arc. |

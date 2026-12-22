@@ -7,7 +7,7 @@ import './trust.css';
 // Each page starts with a short version in plain words, then the detail. Keep them true to the
 // code: when a service, a stored item or a retention period changes, change it here too.
 
-export const TRUST_UPDATED = '19 December 2026';
+export const TRUST_UPDATED = '22 December 2026';
 const MAIL = 'arda@eltsuite.com';
 const Mail = ({ subject }: { subject?: string }) => <a href={`mailto:${MAIL}${subject ? `?subject=${encodeURIComponent(subject)}` : ''}`}>{MAIL}</a>;
 
@@ -30,7 +30,7 @@ export const TRUST: TrustDoc[] = [
       { id: 'who', h: 'Who we are', body: <><p>ELT Suite is a teaching space for English language teachers. In this notice “we” means the ELT Suite team.</p><p>For your own account and the materials you make, we decide how information is used, so we’re the controller. For learners’ information, the teacher or organisation that runs the class decides, and we act on their behalf. Our page <Link to="/data-processing">For schools: how we handle data</Link> explains this in more detail.</p></> },
       { id: 'what', h: 'What we keep', body: <>
         <h3>About teachers and admins</h3>
-        <ul><li>Your name, email address and profile picture, and how you sign in.</li><li>Your settings, such as the apps you use, your language and your appearance choices.</li><li>What you make and share: classes, lessons, documents, flashcards, designs, recordings, videos, PDFs, messages and comments.</li><li>Your organisation, your role in it and the invitation you joined with.</li><li>How much space, AI allowance and call time you use, so we can show it to you and keep within limits.</li></ul>
+        <ul><li>Your name, email address and profile picture, and how you sign in.</li><li>Your settings, such as the apps you use, your language and your appearance choices.</li><li>What you make and share: classes, lessons, documents, flashcards, recordings, videos, PDFs, messages and comments.</li><li>If you print a lesson with sound or video, its QR code. The code keeps the lesson’s name and which recordings it opens. Anyone with the paper can play them without signing in.</li><li>Your organisation, your role in it and the invitation you joined with.</li><li>How much space, AI allowance and call time you use, so we can show it to you and keep within limits.</li></ul>
         <h3>About learners</h3>
         <ul><li>The name the teacher enters, and a profile picture if the learner chooses one.</li><li>A PIN or password for signing in to the class.</li><li>Answers, recordings, board posts, messages, feedback and marks.</li><li>Which flashcards they know and which they’re still learning, how they answered (on their own, with help, or by saying they know it), how long they practised and their Test score, when a teacher gives them a set to study on their own. Answers in a flashcards race or a card game are kept apart from this and don’t change which cards they know. When a team shares one device, nothing goes to any one learner.</li><li>Where they are in a live lesson, so the teacher can follow along.</li></ul>
         <h3>About visitors</h3>
@@ -55,7 +55,7 @@ export const TRUST: TrustDoc[] = [
       </ul> },
       { id: 'ai', h: 'AI tools', body: <>
         <p>AI tools are switched on by your organisation or by us, and each one has a clear job. When you use one, we send what that job needs, such as your request, the material you chose and the level of the class. We don’t send learners’ names unless the job is about a learner’s work, such as speaking feedback or a learning report.</p>
-        <p>We ask our AI providers not to store requests, and their business terms say they don’t use them to train their models. Teacher’s Companion only reads what your Companion settings allow. Read more in <Link to="/ai-and-your-teaching">AI and your teaching</Link>.</p>
+        <p>We ask our AI providers not to store requests, and their business terms say they don’t use them to train their models. Read more in <Link to="/ai-and-your-teaching">AI and your teaching</Link>.</p>
         <p>“Use your own AI” copies your request, our SuiteScript guide and the task or lesson you choose, so you can paste them into an AI chat you already use. We don’t send anything to that chat: the links only open it in a new tab. That chat isn’t part of ELT Suite and follows its own terms. Don’t paste learners’ names or answers into it.</p>
       </> },
       { id: 'where', h: 'Where it’s stored', body: <p>ELT Suite runs on Google Cloud (Firebase). Some of our providers are in the United States. When information leaves the UK or the European Economic Area, we rely on the safeguards the law provides, such as the UK–US data bridge, the EU–US Data Privacy Framework or standard contractual clauses.</p> },
@@ -167,7 +167,7 @@ export const TRUST: TrustDoc[] = [
       { id: 'test', h: 'How we test', body: <p>Every change runs through journeys that use the main screens as teachers and learners do. They check accessibility with axe in light and dark appearance. We also check new screens by keyboard.</p> },
       { id: 'known', h: 'What we know isn’t fully accessible yet', body: <ul>
         <li>The video editor, sound editor, recording studio and task editor need a computer. They work best with a mouse or trackpad.</li>
-        <li>Drawing and placing things freely in Design and on PDFs needs a pointer. You can still move and resize things with the keyboard and the layers panel.</li>
+        <li>Drawing and placing things freely on PDFs and maps needs a pointer.</li>
         <li>Some older uploaded PDFs and pictures don’t have text descriptions. Scanned PDFs can be read with OCR to add a text layer.</li>
       </ul> },
       { id: 'feedback', h: 'Tell us about a barrier', body: <p>Email <Mail subject="Accessibility" /> with the page or activity, what you were trying to do and, if you’re happy to share it, your device, browser and assistive technology. We’ll reply as soon as we can. If you’re not happy with our reply, you can contact the Equality Advisory and Support Service (EASS).</p> },

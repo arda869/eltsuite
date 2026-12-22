@@ -4,6 +4,8 @@ import type { JSONContent } from '@tiptap/react';
 import { useSyncExternalStore } from 'react';
 import { registerElement } from './elementKinds';
 import { RichAttrField } from './RichAttrField';
+import { PaperInstrLine } from './PaperInstrLine';
+import { subTaskPaperInstruction } from '../lib/paperInstruction';
 
 // Sub-tasks inside a task: a, b, c. Each has its own instruction line and its own content. On screen,
 // learners see sub-task a first and open the next one with a small button; on paper they are all there,
@@ -33,6 +35,9 @@ function SubTaskView({ node, updateAttributes, editor, getPos, selected }: NodeV
         </b>
         <RichAttrField attrs={node.attrs} field="instr" update={updateAttributes} className="st-instr-input" label={`Instruction for sub-task ${letter}`} name={`sub-task ${letter} instruction`} placeholder="The instruction for this part" />
       </div>
+      {/* A paper instruction saved before tasks had one instruction: it still prints, so it is shown.
+          Taking it away is an edit like any other (Ctrl+Z brings it back). */}
+      {!!subTaskPaperInstruction(node.attrs) && <PaperInstrLine sub text={subTaskPaperInstruction(node.attrs)} onSame={editor.isEditable ? () => updateAttributes({ paperInstr: '' }) : undefined} />}
       <NodeViewContent className="st-ed-body" />
     </NodeViewWrapper>
   );
@@ -48,7 +53,8 @@ export const SubTask = Node.create({
   addAttributes: () => ({
     id: { default: '' },
     instr: { default: '' },
-    // Older files only: one instruction serves screen and paper now. It prints when there is no other.
+    // Older files only: a task has one instruction now. A saved one still prints in place of instr, and
+    // the sub-task shows it with “Use the same on paper” to take it away (src/lib/paperInstruction.ts).
     paperInstr: { default: '' },
   }),
   parseHTML: () => [{ tag: 'section[data-subtask]' }],

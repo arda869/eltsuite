@@ -25,7 +25,7 @@ export type SongBrief = { kind: 'song'; title: string; audience: string; level: 
 export type SoundBrief = { kind: 'sound'; sound: string; seconds: number; plays: string };
 export type MediaBrief = ImageBrief | RecordingBrief | SongBrief | SoundBrief;
 
-/** The picture styles a brief can name, and the art direction each one uses (functions/designer/styles.js). */
+/** The picture styles a brief can name, and the art direction each one uses (functions/ai/picture-styles.js). */
 export const IMAGE_STYLES: { key: string; name: string; about: string }[] = [
   { key: 'photo', name: 'Suite Photo', about: 'Natural photography, all ages' },
   { key: 'bright', name: 'Suite Bright', about: 'Colourful, clear shapes, young learners' },

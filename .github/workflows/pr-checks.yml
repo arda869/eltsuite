@@ -48,13 +48,11 @@ jobs:
       - name: Verify AI access security rules
         run: |
           npm install --prefix functions --no-package-lock --no-audit --no-fund
-          npx --yes firebase-tools@14 emulators:exec --only firestore --project demo-ai-access 'node test/ai/firestore-access.mjs && node test/file-access.mjs && node test/onboarding-access.mjs && node test/learner-answer-access.mjs && INVITATION_TEST_PROJECT=demo-ai-access node test/invitation-requests-access.mjs && node test/ai/create-integration.mjs && node test/ai/task-tools-integration.mjs && node test/ai/learning-integration.mjs && node test/ai/learning-access.mjs && node test/designer/integration.mjs && node test/designer/reuse-access.mjs && node test/speech/firestore-access.mjs && node test/speech/song-jobs.mjs && node test/ai/media-script-privacy.mjs'
+          npx --yes firebase-tools@14 emulators:exec --only firestore --project demo-ai-access 'node test/ai/firestore-access.mjs && node test/file-access.mjs && node test/onboarding-access.mjs && node test/learner-answer-access.mjs && INVITATION_TEST_PROJECT=demo-ai-access node test/invitation-requests-access.mjs && node test/ai/create-integration.mjs && node test/ai/task-tools-integration.mjs && node test/ai/learning-integration.mjs && node test/ai/learning-access.mjs && node test/file-comments-access.mjs && node test/speech/firestore-access.mjs && node test/speech/song-jobs.mjs && node test/ai/media-script-privacy.mjs'
       - name: Material import saves reviewed tasks hidden
         run: npx --yes firebase-tools@14 emulators:exec --only firestore --config firebase.ai-usage.json --project demo-material-import 'node test/ai/materials-integration.mjs'
       - name: Resource Hub draft, edition and shelf access
         run: npx --yes firebase-tools@14 emulators:exec --only firestore --project demo-resource-hub 'node test/resource-hub-access.mjs' && node --test test/resource-hub-metrics.mjs test/resource-lesson-live.mjs test/hub-fit.test.mjs test/hub-ideas.test.mjs
-      - name: Companion reminder retry and shutdown
-        run: node test/companion-reminders.mjs
       - name: Collab tab stops and indentation
         run: node test/doc-tabs.mjs
       - name: Collab page breaks, find and replace, accessibility check and line focus
@@ -71,7 +69,7 @@ jobs:
       - name: Assessment, roster, invitation and call security boundaries
         run: npx --yes firebase-tools@14 emulators:exec --only firestore --project demo-phase2-security 'node test/security-phase2-firestore.mjs && node test/deck-access.mjs'
       - name: Class recording script privacy, QR access and migration
-        run: npx --yes firebase-tools@14 emulators:exec --only firestore --project demo-ordinary-media-script-privacy 'node test/media-script-access.mjs'
+        run: npx --yes firebase-tools@14 emulators:exec --only firestore --project demo-ordinary-media-script-privacy 'node test/media-script-access.mjs && node test/lesson-code-access.mjs'
       - name: Learner discussion timeline and access
         run: npx --yes firebase-tools@14 emulators:exec --only firestore --project demo-learning-timeline 'node functions/test/learner-discussion-timeline.mjs'
       - name: Communicative activity contracts and server boundaries
@@ -80,7 +78,7 @@ jobs:
           node test/communicative-model.mjs
           node test/communicative-spot-authoring.mjs
           node test/communicative-ungraded.mjs
-          node --test test/maze.test.mjs
+          node --test test/maze.test.mjs test/activity-paper.test.mjs
           node --test test/communicative-pairs.test.mjs test/communicative-team-games.test.mjs functions/test/import-elements.mjs
           node --test test/communicative-writing-puzzles.mjs
           node --test test/communicative-games.mjs
@@ -96,16 +94,10 @@ jobs:
         run: node --test functions/stock/*.test.mjs test/stock-keys-setup.test.mjs
       - name: Stock key facts hold no key and only the server writes them
         run: npx --yes firebase-tools@14 emulators:exec --only firestore --project demo-stock-keys 'node test/stock-keys-access.mjs'
-      - name: Private coaching history and durable replies
-        run: npx --yes firebase-tools@14 emulators:exec --only firestore --project demo-coach-history "node test/coach-history-access.mjs && node test/coach-history-service.mjs"
       - name: Applied Linguistics contracts and corpus adapter
         run: node --test functions/linguistics/*.test.mjs
       - name: Applied Linguistics privacy and reuse journeys
         run: npx --yes firebase-tools@14 emulators:exec --only firestore --project demo-linguistics "node functions/linguistics/integration.mjs"
-      - name: Observation contracts and private inquiry journey
-        run: |
-          node --test functions/observations/*.test.mjs
-          npx --yes firebase-tools@14 emulators:exec --only firestore --project demo-observation "node functions/observations/integration.mjs"
       - name: Video editor and storyboard checks
         run: node --test test/video-model.test.mjs test/video-provider.test.mjs test/video-inline.test.mjs
       - name: Lesson mode rules
@@ -163,12 +155,8 @@ jobs:
           path: outputs/communicative/
           retention-days: 3
           if-no-files-found: ignore
-      - name: Designer and Classes visual regression checks
-        run: node --test --test-concurrency=1 test/classes-picture-width.mjs test/classes-picture-zoom.mjs test/designer-chart-legend.mjs test/map-symbol-semantics.mjs test/messages-settings-menu-phone.mjs test/designer-download-menu-keys.mjs
-      - name: Designer resized copies, guides and bleed, page choice, print checks and making in bulk
-        run: node --test --test-concurrency=1 test/designer-print.test.mjs test/designer-print-tools.mjs
-      - name: Designer styles and team templates, layers and pages, versions and comments, PDF pages and cut-outs
-        run: node --test --test-concurrency=1 test/designer-reuse.test.mjs test/designer-reuse-tools.mjs
+      - name: Figure and Classes visual regression checks
+        run: node --test --test-concurrency=1 test/classes-picture-width.mjs test/classes-picture-zoom.mjs test/chart-legend.mjs test/map-symbol-semantics.mjs test/messages-settings-menu-phone.mjs
       - name: Save Classes picture zoom screenshots
         if: always()
         uses: actions/upload-artifact@v4
@@ -176,7 +164,7 @@ jobs:
           name: classes-picture-zoom
           path: test-artifacts/classes-picture-zoom-390-*.png
           if-no-files-found: ignore
-      - name: Designer reference figures retain visible artwork and exact data
+      - name: Reference figures retain visible artwork and exact data
         run: node --test test/figure-reference-fidelity.mjs
       - name: The Information Gap publication and access journeys (Firebase simulated)
         run: npx --yes firebase-tools@14 emulators:exec --only firestore,auth --config firebase.information-gap.emulators.json --project demo-information-gap "node test/information-gap-rules.mjs && node scripts/test-information-gap.mjs"
@@ -196,15 +184,12 @@ jobs:
       - name: Find someone who, surveys and cue cards as a summary in the task, taught live (Firebase simulated)
         run: node test/communicative-summary.mjs
 
-      - name: Multi-page worksheet PDF and Designer figure exports
+      - name: Multi-page worksheet PDF exports
         run: node test/worksheet-multipage.mjs && node test/worksheet-picture-width.mjs
       - name: All versions in one PDF and searchable PDF exports
-        run: node test/worksheet-all-versions.mjs && node test/designer-pdf-text.mjs
-      - name: Saved coaching history and pinned panel (AI and Firebase simulated)
-        run: node test/coach-history-ui.mjs
-
+        run: node test/worksheet-all-versions.mjs
       - name: Spelling and scoped teaching controls
-        run: node --test test/spelling.test.mjs test/coach/*.test.mjs
+        run: node --test test/spelling.test.mjs
       - name: Classes show what needs the teacher (work to mark, corrections)
         run: node --test test/class-needs.test.mjs && node scripts/sync-learning-core.mjs --check
       - name: Classes list counts and class page rows (Firebase simulated)

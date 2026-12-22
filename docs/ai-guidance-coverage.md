@@ -36,7 +36,7 @@ The following list records the withdrawn broad addition for review. Some princip
 | 14. Originality and personal choice | Create fresh situations, data, roles and language. Superficial renaming is insufficient. Offer fictional alternatives for intrusive personal topics. |
 | 15. Completion checks | Solve fixed answers, inspect plausible open responses, contradictions, roles, assets, instructions and layout. Treat simulations and timing estimates within their limits. |
 
-These principles reach outline, plan, activity, review, editorial repair, lesson revision, ideas, permitted text edits and resource adaptation. Answer-key, trainer and coach requests use smaller relevant subsets. Faithful import retains its own contract rather than being converted into original lesson design.
+These principles reach outline, plan, activity, review, editorial repair, lesson revision, ideas, permitted text edits and resource adaptation. Answer-key and trainer requests use smaller relevant subsets. Faithful import retains its own contract rather than being converted into original lesson design.
 
 ## Narrow-feature integration
 
@@ -86,7 +86,7 @@ The following routes receive concise guidance tailored to their existing purpose
 | Unsupported activities or capabilities | Guidance may use only the native tools, media preparation and response formats actually available. A recommendation does not establish implementation support. |
 | Unverified causal claims | Analysis, simulation and prompt inclusion do not prove enjoyment, learning gains, mastery, classroom timing or universal effectiveness. |
 | Distinctive source examples and designs | Names, wording, scenarios or artwork are not lightly altered and passed off as original content. |
-| Unrelated guidance in narrow actions | Definition, game, lyric, key, import, coach and realtime requests retain their own purpose instead of receiving every lesson-design requirement. |
+| Unrelated guidance in narrow actions | Definition, game, lyric, key, import and realtime requests retain their own purpose instead of receiving every lesson-design requirement. |
 
 Teacher-supplied lesson materials and legitimate public factual-source attribution are separate from private research provenance. Preserve their existing authorised handling and required credits.
 

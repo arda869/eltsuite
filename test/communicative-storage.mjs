@@ -1,7 +1,7 @@
 import {chromium} from 'playwright';import assert from 'node:assert/strict';
 const BASE='http://localhost:5197',b=await chromium.launch({headless:true,...(process.platform==='darwin'?{channel:'chrome'}:{})}),p=await b.newPage({viewport:{width:1440,height:1000}}),errors=[];p.on('pageerror',e=>errors.push(e.message));
 try{
- await p.goto(BASE+'/dev.html?seed&as=teacher');await p.waitForFunction(async()=>{if(!window.__mockReady)return false;await window.__mockReady;return !!localStorage.getItem('mockdemo');},null,{timeout:180000});await p.waitForLoadState('networkidle');
+ await p.goto(BASE+'/dev.html?seed&as=teacher');await p.waitForFunction(()=>{if (!window.__mockDone) return false;return !!localStorage.getItem('mockdemo');},null,{timeout:180000});await p.waitForLoadState('networkidle');
  const result=await p.evaluate(async()=>{
   const {doc,setDoc,getDoc,getDocs,collection}=await import('/test/mock/firestore.ts'),{addTask,loadKey,mergeKey,saveTask,taskRef}=await import('/src/lib/tasks.ts'),{gatherLesson,createLessonFromImport}=await import('/src/lib/transfer.ts'),{lessonTaskBody,newLibTask,addToLesson,updateLibTask}=await import('/src/lib/libtasks.ts'),{exportLesson,importLesson}=await import('/src/lib/textformat.ts'),{communicativeFixture}=await import('/test/communicative-fixtures.ts'),{savePrivateActivityPicture}=await import('/src/communicative/privatePictures.ts');
   const d=JSON.parse(localStorage.getItem('mockdemo')),canvas=document.createElement('canvas');canvas.width=120;canvas.height=90;const ctx=canvas.getContext('2d');ctx.fillStyle='#305f8a';ctx.fillRect(0,0,120,90);const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/png'));

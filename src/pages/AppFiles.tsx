@@ -1,8 +1,4 @@
-import { CharacterLibrary } from '../design/Characters';
-import { startDesigner, isImageFile } from '../design/DesignerFile';
-import { lazy, Suspense, useMemo, useRef, useState, type ReactNode } from 'react';
-import type { Tpl } from '../design/templates';
-const StartRow = lazy(() => import('../design/StartRow').then((m) => ({ default: m.StartRow })));
+import { lazy, Suspense, useMemo, useRef, useState } from 'react';
 import { useAuth } from '../lib/auth';
 import { FileLink, useOpenFile } from '../lib/openFile';
 import { TopBar } from '../components/TopBar';
@@ -20,6 +16,7 @@ import { libName, useAppOn, useDrive, useMyOrg } from '../lib/admin';
 import { KIND_LABEL, newSharedDoc, removeSharedDoc, renameDoc, restoreSharedDoc, useMyDocs, type DocKind, type SharedDoc } from '../lib/sharedDocs';
 import { useArchive, type ArchiveItem } from '../lib/archive';
 import { useStars, setStar } from '../lib/stars';
+import { lessonStar } from '../lib/starKey';
 import { MediaDialog } from '../media/MediaDialog';
 import { useLibrary, type LibDoc } from './ArchiveLibrary';
 import { useClassLessons, type ClassLesson } from '../lib/classFiles';
@@ -42,7 +39,7 @@ const CopyToClass = lazy(() => import('../lessons/LessonFile').then((m) => ({ de
 // kind (with those that live in a class), the ones shared with them, the ones in their organisation's library, and the starred ones.
 // Lessons, Collab and PDF start with a row of things to make (src/startPages): blank, then templates.
 
-export type AppKey = 'lessons' | 'collab' | 'reading' | 'pdf' | 'recordings' | 'design';
+export type AppKey = 'lessons' | 'collab' | 'reading' | 'pdf' | 'recordings';
 type Tab = 'recent' | 'mine' | 'shared' | 'library' | 'starred';
 type Sort = { by: 'name' | 'where' | 'who' | 'at'; up: boolean };
 type Entry = { id: string; star: string; title: string; kind: FileKind; who: string; where?: string; at: number; to: string; doc?: SharedDoc; lesson?: KindKey };
@@ -51,13 +48,12 @@ const APP: Record<AppKey, { name: string; kinds: DocKind[]; color: string; empty
   lessons: { name: 'Lessons', kinds: ['lesson'], color: APP_COLOUR.lessons, empty: 'Lessons you make in your classes or on their own will appear here. Choose New lesson to start one.' },
   collab: { name: 'Collab', kinds: ['doc'], color: APP_COLOUR.collab, empty: 'Documents you write, on your own or with others, will appear here. Choose New document to start one.' },
   reading: { name: 'Reading Journal', kinds: ['pd'], color: '#6b5a8a', empty: 'The books and articles you read will appear here, with your notes and citations. Choose New Reading Journal to start one.' },
-  design: { name: 'Design', kinds: ['design'], color: '#6d5bd0', empty: 'Posters, cards, labelled pictures and games you design will appear here. Make a design or start from a template above.' },
   pdf: { name: 'PDF', kinds: ['pdf'], color: APP_COLOUR.pdf, empty: 'PDFs you add will appear here, ready to write on. Upload one, or drop it on this page.' },
   recordings: { name: 'Recordings', kinds: [], color: '#a8473a', empty: 'Recordings you make or upload will appear here, ready for any lesson. Choose New recording to start one.' },
 };
 // The box on the page only narrows the list; the one in the bar looks everywhere.
-const FILTER: Record<AppKey, string> = { lessons: 'Filter these lessons', collab: 'Filter these documents', reading: 'Filter these journals', design: 'Filter these designs', pdf: 'Filter these PDFs', recordings: 'Filter these recordings' };
-const MINE: Record<AppKey, string> = { lessons: 'My lessons', collab: 'My documents', reading: 'My journals', design: 'My designs', pdf: 'My PDFs', recordings: 'My recordings' };
+const FILTER: Record<AppKey, string> = { lessons: 'Filter these lessons', collab: 'Filter these documents', reading: 'Filter these journals', pdf: 'Filter these PDFs', recordings: 'Filter these recordings' };
+const MINE: Record<AppKey, string> = { lessons: 'My lessons', collab: 'My documents', reading: 'My journals', pdf: 'My PDFs', recordings: 'My recordings' };
 const MAKE: Record<MakingApp, string> = { lessons: 'Make a lesson', collab: 'Make a document', pdf: 'Start a PDF' };
 const ms = (d: SharedDoc) => d.updatedAt?.toMillis?.() ?? 0;
 const full = (t: number) => (t ? new Date(t).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' }) : '');
@@ -65,7 +61,7 @@ const full = (t: number) => (t ? new Date(t).toLocaleString('en-GB', { dateStyle
 const whereOf = (e: Entry) => e.where ?? (e.doc?.path ? e.doc.path.split('/').at(-1)! : '');
 const words = new Intl.Collator('en-GB', { sensitivity: 'base', numeric: true });
 
-export function AppFiles({ app, embedded = false }: { app: AppKey; embedded?: boolean }) {
+export function AppFiles({ app }: { app: AppKey }) {
   const { user } = useAuth();
   const uid = user?.uid ?? '';
   const a = APP[app];
@@ -90,7 +86,6 @@ export function AppFiles({ app, embedded = false }: { app: AppKey; embedded?: bo
   const [dropping, setDropping] = useState(false);
   const starter = useMake();
   const [recording, setRecording] = useState(false);
-  const [characters, setCharacters] = useState(false);
   const [doing, setBusy] = useState('');
   const busy = starter.busy || doing;
   const open = useOpenFile();
@@ -99,10 +94,10 @@ export function AppFiles({ app, embedded = false }: { app: AppKey; embedded?: bo
 
   const lists = useMemo(() => {
     const ofDoc = (d: SharedDoc): Entry => ({ id: d.id, star: d.id, title: d.title, kind: d.kind as FileKind, who: d.owner === uid ? '' : d.ownerName, at: ms(d), to: `/doc/${d.id}`, doc: d, ...(d.kind === 'lesson' ? { lesson: kindOfItem({ type: d.ltype, mode: d.mode }) } : {}) });
-    const ofLesson = (l: ClassLesson): Entry => ({ id: `l:${l.classId}/${l.itemId}`, star: `l:${l.classId}/${l.itemId}`, title: l.title, kind: 'lesson', who: l.owner ?? '', where: l.topic ? `${l.className}, ${l.topic}` : l.className, at: l.at, to: `/class/${l.classId}/lesson/${l.itemId}`, lesson: kindOfItem(l) });
+    const ofLesson = (l: ClassLesson): Entry => ({ id: lessonStar(l.classId, l.itemId), star: lessonStar(l.classId, l.itemId), title: l.title, kind: 'lesson', who: l.owner ?? '', where: l.topic ? `${l.className}, ${l.topic}` : l.className, at: l.at, to: `/class/${l.classId}/lesson/${l.itemId}`, lesson: kindOfItem(l) });
     const ofRec = (r: ArchiveItem): Entry => ({ id: 'a:' + r.id, star: 'a:' + r.id, title: r.name, kind: 'audio', who: '', at: r.updatedAt ?? r.createdAt, to: r.home && !r.link ? `/studio/sound/${r.id}` : `/my-files?show=files&q=${encodeURIComponent(r.name)}` });
     const ofClass = (d: LibDoc): Entry => ({ id: 'k:' + d.key, star: 'k:' + d.key, title: d.title, kind: d.kind, who: '', where: d.className, at: d.updated, to: `/doc/k/${encodeURIComponent(d.key)}?kind=${d.kind}&t=${encodeURIComponent(d.title)}&c=${encodeURIComponent(d.classId)}&m=edit,suggest,comment` });
-    const fit = (d: SharedDoc) => a.kinds.includes(d.kind) || (app==='design' && isImageFile(d));
+    const fit = (d: SharedDoc) => a.kinds.includes(d.kind);
     const own = app === 'recordings' ? (archive ?? []).filter((r) => r.kind === 'audio').map(ofRec) : [...(mine ?? []).filter((d) => fit(d) && !(d.folder && inLib.has(d.folder))).map(ofDoc), ...(app === 'collab' ? (lib?.docs ?? []).map(ofClass) : []), ...(app === 'lessons' ? (inClass ?? []).map(ofLesson) : [])];
     const shared = [...(withMe ?? []).filter((d) => fit(d) && !(d.folder && inLib.has(d.folder))).map(ofDoc), ...(app === 'lessons' ? classWithMe.map(ofLesson) : [])];
     const library = [...(mine ?? []), ...(withMe ?? [])].filter((d) => fit(d) && !!d.folder && inLib.has(d.folder)).map(ofDoc);
@@ -142,27 +137,12 @@ export function AppFiles({ app, embedded = false }: { app: AppKey; embedded?: bo
     starred: 'M12 3.8l2.5 5.1 5.6.8-4 3.9.9 5.6-5-2.6-5 2.6.9-5.6-4-3.9 5.6-.8z',
   };
 
-  const make = async (k: DocKind, designerType?: 'image') => {
+  const make = async (k: DocKind) => {
     if (!uid) return;
     try {
-      const id = await newSharedDoc({ uid, name: user?.displayName || 'Teacher' }, k, designerType ? 'Untitled '+designerType : '');
-      if(designerType) await startDesigner(id,designerType);
+      const id = await newSharedDoc({ uid, name: user?.displayName || 'Teacher' }, k);
       open(`/doc/${id}`);
     }catch{void tell('We couldn’t make the file just now. Check your connection and try again.');}
-  };
-  // A new design from a template.
-  const makeFrom = async (t: Tpl) => {
-    if (!uid) return;
-    setBusy('Making your design…');
-    try {
-      const id = await newSharedDoc({ uid, name: user?.displayName || 'Teacher' }, 'design', t.group === 'teach' ? t.name : 'Untitled design');
-      await startDesigner(id, 'image', t);
-      open(`/doc/${id}`);
-    } catch {
-      void tell('We couldn’t make the design just now. Check your connection and try again.');
-    } finally {
-      setBusy('');
-    }
   };
   const news: { label: string; run: (el: HTMLElement) => void; menu?: boolean }[] =
     app === 'lessons'
@@ -173,8 +153,6 @@ export function AppFiles({ app, embedded = false }: { app: AppKey; embedded?: bo
         ]
       : app === 'reading'
         ? [{ label: 'New Reading Journal', run: () => void make('pd') }]
-        : app === 'design'
-          ? [{ label: 'Characters', run: () => setCharacters(true) }, { label: 'New design', run: () => void make('design', 'image') }]
           : app === 'pdf'
           ? [{ label: 'New PDF', run: () => pdfIn.current?.click() }]
           : [
@@ -223,16 +201,16 @@ export function AppFiles({ app, embedded = false }: { app: AppKey; embedded?: bo
   const people = (d?: SharedDoc) => (d && d.owner === uid && d.memberIds?.length ? `Shared with ${d.memberIds.length}` : '');
 
   // An app that isn't turned on for this teacher.
-  if (!appOn(app === 'reading' ? 'development' : app))
+  if (!appOn(app === 'reading' ? 'files' : app))
     return (
-      <div className={embedded ? "af-embedded" : "shell af-shell"} style={{ ['--app' as string]: a.color }}>
-        {!embedded && <TopBar {...(app === 'reading' ? { title: a.name, path: [{ label: 'My Files', to: '/my-files' }] } : {})}><MainNav on="" /></TopBar>}
-        <Frame embedded={embedded} label={a.name}>
+      <div className="shell af-shell" style={{ ['--app' as string]: a.color }}>
+        <TopBar {...(app === 'reading' ? { title: a.name, path: [{ label: 'My Files', to: '/my-files' }] } : {})}><MainNav on="" /></TopBar>
+        <PageFrame className="af" label={a.name}>
           <div className="af-empty">
             <strong>{a.name} isn’t turned on for you yet</strong>
             <span className="hint">It’s new, and only some teachers have it for now.</span>
           </div>
-        </Frame>
+        </PageFrame>
       </div>
     );
   const buttons = news.map((n, i) => (
@@ -262,20 +240,18 @@ export function AppFiles({ app, embedded = false }: { app: AppKey; embedded?: bo
   const icon = (e: Entry) => (e.lesson ? <KindTile kind={e.lesson} /> : <FileIcon kind={e.kind} size={30} label={false} />);
   const things = FILTER[app].replace('Filter these ', '');
   return (
-    <div className={embedded ? "af-embedded" : "shell af-shell"} style={{ ['--app' as string]: a.color }}>
-      {!embedded && <TopBar {...(app === 'reading' ? { title: a.name, path: [{ label: 'My Files', to: '/my-files' }] } : {})}><MainNav on="" /></TopBar>}
-      <Frame embedded={embedded} label={a.name} drop={drop} className={dropping ? 'dropping' : ''}>
-        {!embedded && <h1 className="sr-only">{a.name}</h1>}
+    <div className="shell af-shell" style={{ ['--app' as string]: a.color }}>
+      <TopBar {...(app === 'reading' ? { title: a.name, path: [{ label: 'My Files', to: '/my-files' }] } : {})}><MainNav on="" /></TopBar>
+      <PageFrame className={'af' + (dropping ? ' dropping' : '')} label={a.name} {...drop}>
+        <h1 className="sr-only">{a.name}</h1>
         {making ? (
           <MakeRow app={making} title={MAKE[making]} cards={cards} busy={!!busy} more={() => setBrowsing(true)} actions={<span className="af-head">{buttons}</span>} />
         ) : (
           <header className="af-head">
-            {embedded && <h2 className="page-title">Reading Journal</h2>}
             <span className="af-grow" />
             {buttons}
           </header>
         )}
-        {app === 'design' && <Suspense fallback={<div className="dz-row dz-row-wait" />}><StartRow busy={!!busy} onPick={(t) => void makeFrom(t)} /></Suspense>}
         <div className="af-bar">
           <span className="af-tabs" role="tablist" aria-label="Which files">
             {tabs.map(([k, label]) => (
@@ -352,18 +328,12 @@ export function AppFiles({ app, embedded = false }: { app: AppKey; embedded?: bo
             <span className="hint">{s ? 'Try other words, or look in all your files with Search at the top.' : tab === 'starred' ? 'Star a file to find it here quickly.' : tab === 'shared' ? `When someone shares ${app === 'lessons' ? 'a lesson' : 'a file'} with you, it appears here.` : tab === 'library' && app !== 'recordings' ? 'What your organisation’s teachers add to it appears here.' : tab === 'library' && app === 'recordings' ? 'Recordings aren’t kept in the library yet.' : a.empty}</span>
           </div>
         )}
-      </Frame>
+      </PageFrame>
       <input ref={pdfIn} type="file" accept="application/pdf,.pdf" hidden onChange={(e) => (e.target.files?.[0] && void starter.uploadPdf(e.target.files[0]), (e.target.value = ''))} />
       {browsing && making && <TemplateBrowser kicker={a.name} list={TEMPLATES[making]} makeLabel={makeLabel} menu={asksFirst} busy={busy} onMake={starter.fromTemplate} onClose={() => setBrowsing(false)} />}
       {sharing && <Suspense fallback={null}><ShareDialog d={sharing} onClose={() => setSharing(null)} /></Suspense>}
       {adding && <Suspense fallback={null}><CopyToClass docId={adding.id} title={adding.title} type={adding.ltype} mode={adding.mode} onClose={() => setAdding(null)} /></Suspense>}
-      {characters && <CharacterLibrary onClose={() => setCharacters(false)} />}
       {recording && uid && <MediaDialog classId={'user:' + uid} tab="record" noArchive onClose={() => setRecording(false)} onPick={() => setRecording(false)} />}
     </div>
   );
-}
-
-/** On its own page the shared frame; inside another page (the Reading Journal in its app), a plain part of it. */
-function Frame({ embedded, label, className = '', drop, children }: { embedded: boolean; label: string; className?: string; drop?: Partial<Parameters<typeof PageFrame>[0]>; children: ReactNode }) {
-  return embedded ? <section className="af" aria-label={label}>{children}</section> : <PageFrame className={('af ' + className).trim()} label={label} {...drop}>{children}</PageFrame>;
 }

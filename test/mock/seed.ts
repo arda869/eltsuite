@@ -40,5 +40,7 @@ const p = new URLSearchParams(location.search);
     if (hit) sessionStorage.setItem('mockuid', hit[0].split('/')[1]);
   }
  } catch (e) { console.error('SEED FAILED', e); }
+ // Playwright's waitForFunction doesn't repeat an async check, so tests wait for this plain flag.
+ (window as unknown as { __mockDone: boolean }).__mockDone = true;
  console.log('seed done', sessionStorage.getItem('mockuid'));
 })();

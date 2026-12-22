@@ -44,7 +44,7 @@ async function teacher(browser, viewport = { width: 1300, height: 900 }) {
   for (let i = 0; ; i++) {
     try {
       await p.goto(`${base}/dev.html?seed&as=teacher`);
-      await p.waitForFunction(async () => { if (!window.__mockReady) return false; await window.__mockReady; return true; }, null, { timeout: 180000 });
+      await p.waitForFunction(() => { if (!window.__mockDone) return false; return true; }, null, { timeout: 180000 });
       await p.waitForFunction(() => !!localStorage.getItem('mockdemo'), null, { timeout: 30000 });
       demo = await p.evaluate(() => JSON.parse(localStorage.getItem('mockdemo')));
       break;
@@ -56,10 +56,10 @@ async function teacher(browser, viewport = { width: 1300, height: 900 }) {
   // The dev server can reload the page once just after the first seed: wait for that to settle.
   await p.waitForTimeout(3000);
   await p.waitForLoadState('load');
-  await p.waitForFunction(async () => { if (!window.__mockReady) return false; await window.__mockReady; return true; }, null, { timeout: 60000 });
+  await p.waitForFunction(() => { if (!window.__mockDone) return false; return true; }, null, { timeout: 60000 });
   // Leave the page that seeds, so a later reload can't start the mock afresh under the test.
   await p.goto(`${base}/`);
-  await p.waitForFunction(async () => { if (!window.__mockReady) return false; await window.__mockReady; return true; }, null, { timeout: 60000 });
+  await p.waitForFunction(() => { if (!window.__mockDone) return false; return true; }, null, { timeout: 60000 });
   // A reload that came first seeded a new class: read the class again once the seeding page is left.
   demo = await p.evaluate(() => JSON.parse(localStorage.getItem('mockdemo')));
   return { ctx, p, errors, demo };
@@ -73,7 +73,7 @@ async function seedSet(p, title, cards, flash) {
     try { return await seedOnce(p, title, cards, flash); } catch (e) {
       if (i >= 2 || !/Execution context was destroyed|navigation/.test(String(e.message))) throw e;
       await p.waitForLoadState('load');
-      await p.waitForFunction(async () => { if (!window.__mockReady) return false; await window.__mockReady; return true; }, null, { timeout: 60000 });
+      await p.waitForFunction(() => { if (!window.__mockDone) return false; return true; }, null, { timeout: 60000 });
     }
   }
 }

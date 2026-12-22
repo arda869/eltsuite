@@ -38,14 +38,17 @@ try{
  await assert.rejects(call({...base,rightsAccepted:false}));assert.equal(calls,0);
  await assert.rejects(lessonAssistant.run({data:{classId,...base}}));assert.equal(calls,0);
  await db.doc('classes/other').set({teacherId:'someone-else'});await assert.rejects(call({...base,classId:'other'}));assert.equal(calls,0);
- for(const type of ['lesson','homework','exam','practice']){
+ // Import makes a lesson, homework or self-practice. Exams are no longer made: a page left open from before can
+ // still ask for one, and gets self-practice with the same tasks and no exam settings.
+ const madeAs={lesson:'lesson',homework:'homework',exam:'practice',practice:'practice'};
+ for(const type of Object.keys(madeAs)){
   const requestId='mode_'+type,first=await call({...base,requestId,creationType:type}),again=await call({...base,requestId,creationType:type});assert.deepEqual(first,again);assert.ok(first.rebuilt.warnings.includes('No recording included.'));
   await assert.rejects(call({action:'importCreate',requestId,scope:'item',rebuilt:first.rebuilt,reviewed:false}));
   const reviewed=structuredClone(first.rebuilt);reviewed.title='Reviewed '+type;reviewed.tasks[0].instructions='Read the email carefully.';
   const rechecked=await call({action:'importCreate',requestId,scope:'item',rebuilt:reviewed,reviewed:true});assert.equal(rechecked.needsReview,true,'edits trigger source check and return to preview before saving');assert.ok(rechecked.checks.every(c=>c.status==='passed'));
   const saved=await call({action:'importCreate',requestId,scope:'item',rebuilt:reviewed,reviewed:true}),retry=await call({action:'importCreate',requestId,scope:'item',rebuilt:reviewed,reviewed:true});assert.deepEqual(saved,retry);
-  const item=db.doc(`classes/${classId}/items/${saved.createdItemId}`),snap=await item.get();assert.equal(snap.get('type'),type);assert.equal(snap.get('hidden'),true);assert.equal(snap.get('title'),'Reviewed '+type);if(type==='exam')assert.equal(snap.get('examReleased'),false);
-  const tasks=await item.collection('tasks').get();assert.equal(tasks.size,1);const t=tasks.docs[0];assert.equal(t.get('hidden'),true);assert.equal(t.get('instructions'),'Read the email carefully.');assert.ok(t.get('content').content.some(n=>n.type==='table'));assert.ok(!JSON.stringify(t.get('content')).includes('Teacher key'));assert.ok(Object.values((await t.ref.collection('private').doc('key').get()).data()).some(k=>k.kind==='gap'&&k.answers.includes('Saturday')));
+  const item=db.doc(`classes/${classId}/items/${saved.createdItemId}`),snap=await item.get();assert.equal(snap.get('type'),madeAs[type]);assert.equal(snap.get('hidden'),true);assert.equal(snap.get('title'),'Reviewed '+type);assert.equal(snap.get('examReleased'),undefined);assert.equal(snap.get('exam'),undefined);
+  const tasks=await item.collection('tasks').get();assert.equal(tasks.size,1);const t=tasks.docs[0];assert.equal(t.get('hidden'),true);assert.equal(t.get('afterCheck'),'retry');assert.equal(t.get('instructions'),'Read the email carefully.');assert.ok(t.get('content').content.some(n=>n.type==='table'));assert.ok(!JSON.stringify(t.get('content')).includes('Teacher key'));assert.ok(Object.values((await t.ref.collection('private').doc('key').get()).data()).some(k=>k.kind==='gap'&&k.answers.includes('Saturday')));
   const status=await call({action:'rebuildStatus',requestId});assert.equal(status.createdItemId,saved.createdItemId);
  }
  assert.equal(generations,4,'Retry must reuse generated results');assert.equal(calls,16,'Each import selects kinds, generates once and reviews the original and edited task once; retries do not rebill.');
@@ -86,5 +89,5 @@ try{
  const copiedMedia=await db.doc('classes/'+classId+'/media/'+mediaRef.slice(6)).get();assert.equal(copiedMedia.get('data'),jpeg);assert.equal(copiedMedia.get('public'),false);
  await db.recursiveDelete(db.doc('aiPrivate/'+uid+'/jobs/source_picture'));assert.equal((await copiedMedia.ref.get()).exists,true,'saved class image survives temporary import cleanup');
  await db.doc(`aiPilot/${uid}`).update({enabled:false});await assert.rejects(call({action:'rebuildStatus',requestId:'task'}));
- console.log('PASS: all four modes, blank optional instructions, rights enforcement, access checks, reviewed native output, private keys, atomic/idempotent saves, append-only task import, recovery and revoked access. All native response types, private advanced keys, scoped shared-tool IDs and missing-picture/setup visibility verified. Source-image reference edits, bounded correction, cached recovery, comparison verdict, private class-media copy and survival after temporary-source cleanup verified. Model and image calls stubbed.');
+ console.log('PASS: lesson, homework and self-practice (a request for an exam makes self-practice), blank optional instructions, rights enforcement, access checks, reviewed native output, private keys, atomic/idempotent saves, append-only task import, recovery and revoked access. All native response types, private advanced keys, scoped shared-tool IDs and missing-picture/setup visibility verified. Source-image reference edits, bounded correction, cached recovery, comparison verdict, private class-media copy and survival after temporary-source cleanup verified. Model and image calls stubbed.');
 }finally{globalThis.fetch=oldFetch;await db.terminate();}

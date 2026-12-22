@@ -1,5 +1,4 @@
 import { NSelect } from '../components/Select';
-import { dockOpen } from '../components/ChatDock';
 import { teacherPanel } from '../ai/teacherPanel';
 import { AiNotice, AiWorking } from './kit';
 import { AiButton, AiMark } from '../components/AiMark';
@@ -40,7 +39,6 @@ function LearnerInsightsPanel({classId,itemId,taskId,beforeOpen,isOpen,onOpenCha
   headActions={<button type="button" className="win-btn" onClick={activity.minimise} aria-label="Minimise" data-tip="Minimise: keep it running in the corner while you work"><WinMinimiseIcon/></button>}
   note="Reports read up to the 300 most recent answers in this class. Opening a saved report uses no AI allowance."
   actions={<>
-   {report?.status==='completed'&&<AiButton className="btn" data-tip="Discuss this report in a small chat window without leaving your lesson." onClick={()=>{setOpen(false);dockOpen('teaching-coach',false,{lessonContext:{classId,itemId,reportId:report.id,taskId:report.taskId||''}});}}>Discuss with Teacher’s Companion</AiButton>}
    {report?.aiStatus==='unavailable'&&<AiButton className="btn" disabled={busy} credits={1} onClick={()=>void start('lesson',report.id)}>Retry AI advice</AiButton>}
    <AiButton className="btn primary" disabled={checking} credits={1} onClick={()=>void start(scope)}>Check {scope==='activity'?'this activity':'this lesson'}</AiButton>
   </>}>

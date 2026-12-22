@@ -82,3 +82,37 @@
   .mact { min-height: 0; gap: 12px; }
   .mact .bp-die, .mact .ca-coin { zoom: .72; }
 }
+
+/* ---- Every activity: its main part and, for learners, the side beside it ---- */
+.ca .ca-fit-main.ca-with-side { display: grid; grid-template-columns: minmax(0, 1fr) 288px; gap: 16px; align-items: stretch; }
+.ca .ca-fit-main.ca-with-side > .as-side { min-width: 0; }
+.ca:not([data-fit]) .ca-fit-main.ca-with-side > .as-side { align-self: start; }
+.ca[data-fit] > .ca-fit-main.ca-with-side { display: grid; grid-template-rows: minmax(0, 1fr); }
+@media (max-width: 1360px) { .ca .ca-fit-main.ca-with-side { grid-template-columns: minmax(0, 1fr) 256px; gap: 12px; } .ca .ca-fit-main.ca-with-side > .as-side { padding: 12px; gap: 12px; } }
+@media (max-width: 759px) { .ca .ca-fit-main.ca-with-side { grid-template-columns: minmax(0, 1fr); } .ca .ca-fit-main.ca-with-side > .as-side { order: -1; } .ca .ca-fit-main.ca-with-side > .as-side .prc-card { min-height: 0; } }
+.as-scores { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; font: 500 14px/1.4 var(--sans); }
+.as-scores li { display: flex; justify-content: space-between; gap: 8px; } .as-scores b { font-variant-numeric: tabular-nums; }
+.as-time { font: 700 20px/1 var(--sans); font-variant-numeric: tabular-nums; color: var(--accent-text); }
+.as-side .as-go { align-self: stretch; min-height: 44px; font-size: 16px; }
+
+/* The fit box (FitBox): the room, the content made to fit it, and the pages when it cannot. */
+.fb { position: relative; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
+.fb-view { flex: 1; min-width: 0; min-height: 0; }
+.fb-on .fb-view { overflow: hidden; container: fb / size; }
+.fb-on .fb-inner > :first-child { margin-top: 0; } .fb-on .fb-inner > :last-child { margin-bottom: 0; }
+.fb-paged .fb-inner :is(li, tr, article, figure, fieldset, label, [class*='card'], [class*='-item'], [class*='-row'], [class*='-tile'], [class*='-clue']) { break-inside: avoid; }
+.fb-pager { flex: none; height: 44px; display: flex; align-items: center; justify-content: center; gap: 12px; font: 600 14px/1 var(--sans); color: var(--muted); }
+.fb-pager button { width: 36px; height: 36px; display: grid; place-items: center; border-radius: 50%; border: 1px solid var(--hair); background: var(--paper); color: var(--ink); cursor: pointer; }
+.fb-pager button:disabled { opacity: .4; cursor: default; }
+.fb-pager button:not(:disabled):hover { border-color: var(--accent); color: var(--accent-text); }
+.ca[data-fit] .ca-stage-main > .fb { flex: 1; }
+.as-side .prc-text > .as-scores { margin-top: 8px; }
+.as-scores-foot { margin-top: 12px; max-width: 320px; }
+.ca .ca-ended { margin: 12px 0 0; font: 500 14px/1.4 var(--sans); color: var(--muted); }
+
+.prc-card.prc-guide { height: auto; max-height: 100%; }
+.prc-card.prc-guide .prc-text { flex: none; justify-content: flex-start; font: 500 18px/1.4 var(--sans); }
+/* Beside an activity the side is calm: the card is as tall as its words, the action only as tall as it needs. */
+.ca-with-side > .as-side .mact { min-height: 0; flex-wrap: wrap; gap: 8px 12px; }
+.ca-with-side > .as-side .pl-row { min-height: 0; }
+.ca:not([data-fit]) .ca-with-side > .as-side .as-card { flex: none; }

@@ -17,9 +17,8 @@ const browser = await chromium.launch({ headless: true, ...(process.platform ===
 try {
   const page = await browser.newPage({ viewport: { width: 1280, height: 850 } });
   await page.goto(`${base}/dev.html?seed&as=teacher`);
-  await page.waitForFunction(async () => {
-    if (!window.__mockReady) return false;
-    await window.__mockReady;
+  await page.waitForFunction(() => {
+    if (!window.__mockDone) return false;
     return !!localStorage.getItem('mockdemo');
   });
   await page.waitForLoadState('networkidle');
@@ -113,6 +112,7 @@ try {
   await reviewDialog.getByRole('button', { name: 'Add task to lesson' }).click();
   await page.getByRole('button', { name: /Urban wildlife: reading claims precisely/ }).click();
   await page.getByRole('button', { name: 'As a learner', exact: true }).click();
+  await page.locator('.lesson-file-shell .task-frame .subtask').first().waitFor();
   assert.equal(await page.locator('.lesson-file-shell .task-frame .subtask').count(), 1, 'normal task keeps its existing staged learner progression');
   await page.getByRole('button', { name: 'Next: part b' }).click();
   assert.equal(await page.locator('.lesson-file-shell .task-frame .subtask').count(), 2, 'normal next-part control still works');

@@ -8,9 +8,6 @@ export const materialGuidanceVersion = '2026-12-06-restored-material-baseline';
 const keyGuidance = `ANSWER KEY QUALITY
 Apply only to the requested missing answers and supplied task, within the existing schema. Solve each closed item from the actual input and check every mapping, option and constraint. Do not rewrite the activity, add questions or invent missing facts, recordings or visual details. Accept contextually valid alternatives and pronunciation variants where relevant; a different valid form is not automatically wrong. An explicit controlled-form requirement can be assessed, but a task-rule mismatch is not automatically a grammar error. For open responses provide the permitted criteria or illustrative guidance, without presenting one opinion as uniquely correct. Keep question IDs, task IDs and role ownership aligned. Flag ambiguity, contradictions or insufficient evidence instead of manufacturing certainty. Keep private answers separate from learner-visible material. Text responses do not demonstrate spoken pronunciation, oral fluency or lasting mastery.`;
 
-const coachGuidance = `COACHING QUALITY
-Use these principles selectively in a concise conversation, following the coach schema and word limit. Ground advice in the supplied activity and reported evidence. Distinguish what was observed from a possible explanation. Consider the learning purpose, listener response, use of gathered information, level of support and whether learners can bypass the intended practice. Recommend a concrete adjustment with a brief reason when useful, rather than imposing a method or generating a full lesson. Match feedback to the teacher's focus. Use calm, precise British English; state the action, reason and relevant conditions without judging the teacher, excessive hedging or invented firsthand teaching experience. Do not infer ability, motivation, learning gains or classroom success from one sample, turn counts or a simulation. Do not claim to inspect unavailable images or audio, or treat an excerpt as the complete lesson.`;
-
 const featureGuidance = {
   teaching_dialogue: `DIALOGUE QUALITY
 Keep the requested speaker IDs, turn limit, dialogue schema and separate performance directions. Establish a clear relationship and communicative purpose. Make replies respond to the previous contribution through an appropriate answer, follow-up, clarification, reaction or decision. Give listeners a contribution rather than alternating disconnected speeches. Make the target language useful in context without forcing it into every line. Use manageable phrases and processing demands for the audience. Add hesitation or repair only when it fits the interaction; do not insert errors or fillers merely to appear authentic. The script does not establish recorded pace, accent, audio quality or learning outcomes.`,
@@ -27,6 +24,5 @@ Retain the selected lesson focus, existing feedback allocation and concise schem
 export function materialGuidanceFor(name, input) {
   if (Object.hasOwn(featureGuidance, name)) return featureGuidance[name];
   if (name === 'task_keys') return keyGuidance;
-  if (name === 'teaching_coach') return coachGuidance;
   return '';
 }

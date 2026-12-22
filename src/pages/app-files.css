@@ -2,7 +2,6 @@
    page frame (components/page-frame.css), which gives it its edges. */
 html:root .af { display: flex; flex-direction: column; gap: 16px; color: var(--ink); }
 html:root .af > * { flex: none; }
-.af-embedded .af { width: 100%; }
 .af.dropping { outline: 2px dashed var(--app-deep, var(--app)); outline-offset: -8px; }
 
 .af-head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
