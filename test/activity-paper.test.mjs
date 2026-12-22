@@ -47,3 +47,13 @@ test('snakes go down and ladders go up on a board of any size, and no square has
     assert.deepEqual(engine.boardJumps(count), boardJumps(count), `${count}: the server’s board differs`);
   }
 });
+
+test('the teacher’s place goes with a task to the Resource Hub and into a class', async () => {
+  const hub = await build({ stdin: { contents: "export { publishedTasks } from './src/resourceHub/resourceTasks.ts'", resolveDir: process.cwd() }, bundle: true, write: false, format: 'esm', platform: 'node', external: ['firebase/*'], logLevel: 'silent' });
+  const { publishedTasks } = await import('data:text/javascript;base64,' + Buffer.from(hub.outputFiles[0].text).toString('base64'));
+  const section = (id, paper, more = {}) => ({ id, title: id, audience: 'learner', kind: 'task', instructions: 'Play.', content: { type: 'doc', content: [] }, ...(paper ? { suiteScriptTaskMeta: { paper } } : {}), ...more });
+  const [plain, moved, both] = publishedTasks({ id: 'h', title: 'Hub', editorSections: [section('plain'), section('moved', { place: 'sheet' }), section('both', { place: 'lesson' }, { printInstructions: 'On paper.' })] }, new Set(['plain', 'moved', 'both']));
+  assert.equal(plain.print, undefined);
+  assert.deepEqual(moved.print, { place: 'sheet' });
+  assert.deepEqual(both.print, { instr: 'On paper.', instrDoc: null, place: 'lesson' });
+});
