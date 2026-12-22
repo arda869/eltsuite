@@ -1,18 +1,47 @@
-// Slow sound work, off the main thread so the page stays smooth: cleaning up background noise
-// and encoding MP3.
+// Slow sound work, off the main thread so the page stays smooth: cleaning up background noise, encoding MP3, and
+// keeping an open recording’s mix up to date.
 import { Mp3Encoder } from '@breezystack/lamejs';
-import { reduceNoise, type NoiseLevel } from './sound';
+import { LiveMix } from './liveMix';
+import type { Clip, Project } from './mix';
+import { peakIndex, reduceNoise, type NoiseLevel } from './sound';
 
-type Job = { id: number; op: 'noise'; x: Float32Array; rate: number; level: NoiseLevel } | { id: number; op: 'mp3'; x: Float32Array; rate: number; kbps: number };
+type Job =
+  | { id: number; op: 'noise'; x: Float32Array; rate: number; level: NoiseLevel }
+  | { id: number; op: 'mp3'; x: Float32Array; rate: number; kbps: number }
+  | { id: number; op: 'source'; source: string; at: number; total: number; rate: number; x: Float32Array }
+  | { id: number; op: 'mix'; project: Project; rate: number }
+  | { id: number; op: 'once'; project: Project; rate: number }
+  | { id: number; op: 'wave'; clip: Clip; rate: number };
+
+let live: LiveMix | null = null;
+const coming = new Map<string, Float32Array>();
 
 self.onmessage = async (ev: MessageEvent<Job>) => {
   const job = ev.data;
-  const progress = (p: number) => (self as unknown as Worker).postMessage({ id: job.id, progress: p });
+  const post = (m: object, transfer: Transferable[] = []) => (self as unknown as Worker).postMessage({ id: job.id, ...m }, transfer);
+  const progress = (p: number) => post({ progress: p });
   try {
+    if (job.op === 'source') {
+      live ??= new LiveMix(job.rate);
+      const all = job.at ? coming.get(job.source)! : new Float32Array(job.total);
+      coming.set(job.source, all);
+      all.set(job.x, job.at);
+      if (job.at + job.x.length >= job.total) coming.delete(job.source), live.setSource(job.source, all);
+      return post({ result: true });
+    }
+    if (job.op === 'mix' || job.op === 'once') {
+      live ??= new LiveMix(job.rate);
+      const y = (job.op === 'mix' ? live : new LiveMix(job.rate, live)).mix(job.project);
+      return post({ result: y }, [y.buffer]);
+    }
+    if (job.op === 'wave') {
+      live ??= new LiveMix(job.rate);
+      const y = live.render(job.clip).slice(), idx = peakIndex(y);
+      return post({ result: { y, idx } }, [y.buffer, idx.max.buffer, idx.min.buffer]);
+    }
     if (job.op === 'noise') {
       const y = await reduceNoise(job.x, job.rate, job.level, progress);
-      (self as unknown as Worker).postMessage({ id: job.id, result: y }, [y.buffer]);
-      return;
+      return post({ result: y }, [y.buffer]);
     }
     const enc = new Mp3Encoder(1, job.rate, job.kbps);
     const out: Uint8Array[] = [];
@@ -32,8 +61,8 @@ self.onmessage = async (ev: MessageEvent<Job>) => {
     const end = enc.flush();
     if (end.length) out.push(new Uint8Array(end));
     const blob = new Blob(out as BlobPart[], { type: 'audio/mpeg' });
-    (self as unknown as Worker).postMessage({ id: job.id, result: blob });
+    post({ result: blob });
   } catch (e) {
-    (self as unknown as Worker).postMessage({ id: job.id, error: String((e as Error)?.message ?? e) });
+    post({ error: String((e as Error)?.message ?? e) });
   }
 };

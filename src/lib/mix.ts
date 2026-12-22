@@ -354,7 +354,7 @@ export function renderClip(c: Clip, src: Float32Array, rate: number, srcVer = ''
 // Everything heard together. Sources are by id; tracks that are muted (or not soloed when
 // another is) are left out. A soft limit keeps the loudest parts from crackling.
 export function mixdown(p: Project, sources: Record<string, Float32Array>, rate: number, versions: Record<string, string> = {}, length?: number): Float32Array {
-  const len = Math.ceil((length ?? projectLen(p) + 0.05) * rate) + rate * 2;
+  const len = mixLength(p, rate, length);
   const out = new Float32Array(len);
   const solo = p.tracks.some((t) => t.solo);
   for (const t of p.tracks) {
@@ -367,6 +367,13 @@ export function mixdown(p: Project, sources: Record<string, Float32Array>, rate:
       for (let i = 0; i < y.length && o + i < len; i++) if (o + i >= 0) out[o + i] += y[i] * t.gain;
     }
   }
+  return finishMix(out, p, rate, length);
+}
+// The room a mix needs, with two seconds for an echo to ring out.
+export const mixLength = (p: Project, rate: number, length?: number) => Math.ceil((length ?? projectLen(p) + 0.05) * rate) + rate * 2;
+// The sum of every clip, made into what is heard: cut to its length, at its volume, with a soft limit.
+export function finishMix(out: Float32Array, p: Project, rate: number, length?: number): Float32Array {
+  const len = Math.min(out.length, mixLength(p, rate, length));
   let end = Math.ceil((length ?? projectLen(p)) * rate);
   // let an echo ring out at the very end
   while (end < len - 1 && Math.abs(out[end]) > 0.0005) end++;
