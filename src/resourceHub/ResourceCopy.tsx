@@ -11,6 +11,7 @@ import { Select } from '../components/Select';
 import type { HubActivity } from './catalog';
 import { learnerParts, tasksFor } from './resourceTasks';
 import { recordResourceMetric } from './usageMetrics';
+import { recordAddedToClass } from './hub-state';
 
 type ClassLesson = Pick<Item, 'id' | 'title' | 'type' | 'hidden' | 'taskCount'>;
 
@@ -81,6 +82,7 @@ export function ResourceCopy({ activity, onClose, preferredClassId }: { activity
       }
       setResult({ classId: selectedClass.id, itemId, title });
       recordResourceMetric(activity.id, 'copy');
+      recordAddedToClass(user?.uid, activity.id);
     } catch (cause) {
       console.error('Resource Hub class copy failed', cause);
       setError('We couldn’t finish copying the activity. Please check the class before trying again.');

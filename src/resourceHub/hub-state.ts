@@ -2,14 +2,15 @@ import { useCallback, useEffect, useState } from 'react';
 import { doc, onSnapshot, setDoc } from 'firebase/firestore';
 import { db } from '../lib/firebase';
 
-// What a teacher keeps in the Resource Hub: the activities they saved, and the ones they opened last.
-export type HubState = { savedIds: string[]; recentIds: string[] };
-const EMPTY: HubState = { savedIds: [], recentIds: [] };
+// What a teacher keeps in the Resource Hub: the activities they saved, the ones they opened last, and
+// the ones they added to one of their classes from here (In my classes).
+export type HubState = { savedIds: string[]; recentIds: string[]; addedIds: string[] };
+const EMPTY: HubState = { savedIds: [], recentIds: [], addedIds: [] };
 const EVENT = 'elt-resource-hub-state';
 const storageKey = (uid?: string) => `elt-resource-hub:v1:${uid || 'guest'}`;
 const cloudRef = (uid: string) => doc(db, 'resourceHubUserState', uid);
 const strings = (value: unknown): string[] => Array.isArray(value) ? [...new Set(value.filter((item): item is string => typeof item === 'string'))] : [];
-const normalize = (raw: Record<string, unknown>): HubState => ({ savedIds: strings(raw.savedIds), recentIds: strings(raw.recentIds) });
+const normalize = (raw: Record<string, unknown>): HubState => ({ savedIds: strings(raw.savedIds), recentIds: strings(raw.recentIds), addedIds: strings(raw.addedIds) });
 
 export function readHubState(uid?: string): HubState {
   if (typeof window === 'undefined') return EMPTY;
@@ -34,6 +35,9 @@ export function updateHubState(uid: string | undefined, change: (current: HubSta
   }
   return next;
 }
+
+/** An activity added to one of the teacher's classes from the Hub, for In my classes. */
+export const recordAddedToClass = (uid: string | undefined, id: string) => updateHubState(uid, current => ({ ...current, addedIds: [id, ...current.addedIds.filter(item => item !== id)].slice(0, 200) }));
 
 export function useHubState(uid?: string) {
   const key = storageKey(uid);
@@ -62,7 +66,7 @@ export function useHubState(uid?: string) {
         setSyncStatus(snapshot.metadata.hasPendingWrites || snapshot.metadata.fromCache ? 'syncing' : 'synced');
       } else if (!snapshot.metadata.fromCache) {
         const cached = readHubState(uid);
-        const hasSavedData = cached.savedIds.length || cached.recentIds.length;
+        const hasSavedData = cached.savedIds.length || cached.recentIds.length || cached.addedIds.length;
         if (hasSavedData) void setDoc(cloudRef(uid), { ...cached, updatedAt: Date.now() }).catch(error => { console.error('Could not migrate Resource Hub shelves', error); setSyncStatus('error'); });
         else setSyncStatus('synced');
       }

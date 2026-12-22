@@ -16,7 +16,7 @@ import { lessonStyleOf, type LessonStyle } from '../lib/lessonStyle';
 import { useAuth } from '../lib/auth';
 import { tell } from '../lib/ask';
 import { theme } from '../lib/themes';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { lessonLiveApi, type LessonTeacherState } from '../resourceHub/lessonLiveApi';
 import { StandaloneLessonInvite } from '../resourceHub/StandaloneLessonInvite';
 import { openMenuAt, type MenuItem } from '../components/ContextMenu';
@@ -191,7 +191,6 @@ export function FileLessonMenu({ d, canEdit, hasTasks, hasCommunicative, beforeL
         if (!current.run.expired && current.run.status === 'running') { navigate(`/resource-hub/lesson/live/${encodeURIComponent(liveInvite.runId)}`); return; }
         if (!current.run.expired && current.run.status === 'lobby' && current.code) { setLiveInvite({ runId: liveInvite.runId, code: current.code }); setLiveInviteOpen(true); return; }
       }
-      if (hasCommunicative) { setLiveError('Communicative activities can be taught live from a Class lesson. Remove them before starting this standalone lesson live.'); return; }
       const result = await lessonLiveApi<{ runId: string; code: string }>('start', { fileId: d.id });
       setLiveInvite(result);
       setLiveInviteOpen(true);
@@ -199,9 +198,17 @@ export function FileLessonMenu({ d, canEdit, hasTasks, hasCommunicative, beforeL
     catch (cause) { setLiveError((cause as Error).message); }
     finally { setLiveBusy(false); }
   };
+  // Teach live from the Resource Hub opens your copy here with ?teach=1: it goes live straight away.
+  const [params, setParams] = useSearchParams();
+  const teachNow = params.get('teach') === '1';
+  useEffect(() => {
+    if (!teachNow || !standaloneLive || !hasTasks) return;
+    setParams(current => { const next = new URLSearchParams(current); next.delete('teach'); return next; }, { replace: true });
+    void startLive();
+  }, [teachNow, standaloneLive, hasTasks]); // eslint-disable-line react-hooks/exhaustive-deps
   const rows: MenuItem[] = [
       // Online or face-to-face is switched under the lesson's title, in the editor (one control).
-      ...(standaloneLive && canTryAsLearner(modeOfItem(d)) ? [{ label: liveBusy ? 'Starting…' : 'Invite learners', icon: 'groups', hint: hasCommunicative && !liveInvite ? 'Teach communicative activities live from a Class lesson' : 'live, with a code or QR code', disabled: liveBusy || !hasTasks || (hasCommunicative && !liveInvite), onClick: () => void startLive() }, { label: 'Teaching history', icon: 'history', onClick: () => navigate(`/lesson-file/${encodeURIComponent(d.id)}/history`) }, 'sep' as const] : []),
+      ...(standaloneLive && canTryAsLearner(modeOfItem(d)) ? [{ label: liveBusy ? 'Starting…' : 'Invite learners', icon: 'groups', hint: hasCommunicative && !liveInvite ? 'Learners do the other tasks; play games from a Class lesson' : 'live, with a code or QR code', disabled: liveBusy || !hasTasks, onClick: () => void startLive() }, { label: 'Teaching history', icon: 'history', onClick: () => navigate(`/lesson-file/${encodeURIComponent(d.id)}/history`) }, 'sep' as const] : []),
       ...(onWorksheet ? [{ label: 'Worksheet…', icon: 'print', hint: 'Print, PDF or Word, with an answer key', disabled: !hasTasks, onClick: onWorksheet }] : []),
       { label: 'Visual style…', icon: 'design', hint: { adult: 'Adult', exam: 'Exam Prep', young: 'Young learner' }[style], disabled: !canEdit, onClick: () => setStyling(true) },
   ];

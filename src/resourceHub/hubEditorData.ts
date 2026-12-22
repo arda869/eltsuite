@@ -184,7 +184,7 @@ export async function deleteResource(id: string): Promise<void> {
     const claimRef = source && (source.resourceType ?? 'activity') !== 'lesson' && source.number ? numberRef(source.collectionId, source.number) : null;
     const claim = claimRef ? await tx.get(claimRef) : null;
     if (claimRef && claim?.exists() && claim.data().resourceId === id) tx.delete(claimRef);
-    if (published.exists()) { tx.delete(publicRef(id)); removePublicCard(tx, id); }
+    if (published.exists()) { tx.delete(publicRef(id)); removePublicCard(tx, id); tx.delete(doc(db, 'resourceHubPreviews', id)); }
     if (draft.exists()) tx.delete(draftRef(id));
   });
 }

@@ -44,6 +44,7 @@ export function publishedResourceToActivity(edition: HubResourceEdition): HubAct
     authoredParts,
     ...(edition.suits ? { suits: cleanSuits(edition.suits) } : {}),
     editionId: edition.id,
+    ...(Number.isInteger(edition.edition) ? { edition: edition.edition } : {}),
   } as HubActivity;
 }
 

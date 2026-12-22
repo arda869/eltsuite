@@ -93,7 +93,8 @@ try {
   await shot(pickedRow('B1 Tuesday'), '3.06-hub-picked-b1-tuesday');
   await axe(p, '.hb-row', 'Picked for a class');
   // Another class changes what is picked: a one-to-one class can't do a mingle.
-  await pickedRow('B1 Tuesday').getByRole('button', { name: 'Change class' }).click();
+  // The class is chosen top right (“For B1 Tuesday”), for the whole page (SOW-029 item 15).
+  await p.locator('.hb-head').getByRole('button', { name: 'For B1 Tuesday. Change class' }).click();
   await p.getByRole('menuitem', { name: /^Marta/ }).click();
   await pickedRow('Marta').locator('.hb-card', { hasText: 'At the hotel desk' }).waitFor();
   const marta = await rowTitles('Marta');
@@ -117,7 +118,8 @@ try {
   }
   await p.goto(`${base}/resource-hub?activity=otg-062`);
   await p.getByRole('button', { name: 'Adapt for my class' }).click();
-  const dialog = p.getByRole('dialog', { name: 'Class habits survey' });
+  // The Preview window is a dialog with the same name; Adapt for my class opens its own over it.
+  const dialog = p.locator('.rh-adapt').and(p.getByRole('dialog', { name: 'Class habits survey' }));
   await dialog.waitFor();
   await dialog.getByRole('button', { name: /^A A2 Teens/ }).click();
   // A class below the activity's level starts with “Make it A2” chosen, and the cost shows before anything runs.
@@ -330,7 +332,7 @@ try {
   await noSpill('The activity page');
   await shot(phoneFit, '3.06-activity-fit-line-phone');
   await pp.getByRole('button', { name: 'Adapt for my class' }).click();
-  const phoneDialog = pp.getByRole('dialog', { name: 'Class habits survey' });
+  const phoneDialog = pp.locator('.rh-adapt').and(pp.getByRole('dialog', { name: 'Class habits survey' }));
   await phoneDialog.waitFor();
   await phoneDialog.getByRole('button', { name: /^A A2 Teens/ }).click();
   const phoneCost = phoneDialog.locator('.rh-adapt-cost');
