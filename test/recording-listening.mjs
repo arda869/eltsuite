@@ -51,7 +51,7 @@ export async function markers(s, base, axe, out) {
   await axe(p, 'Recording editor: a pause point’s card', out); await inside(p, card, 'the marker’s card');
   for (const [width, height] of [[1024, 640], [1440, 900]]) { await p.setViewportSize({ width, height }); await p.waitForTimeout(250); await inside(p, card, `the marker’s card at ${width}`); }
   await card.getByLabel('Name', { exact: true }).fill('Maya'); assert.equal(await p.locator('.sx-flag').count(), 1, 'P in a name adds no marker');
-  await p.keyboard.press('Escape'); await tools(p); assert.match(await p.locator('.lt-points').innerText(), /0:07\.0\s*What does Maya ask Tom\?/);
+  await p.keyboard.press('Escape'); await p.waitForFunction(() => document.activeElement?.matches('.sx-flag')); await tools(p); assert.match(await p.locator('.lt-points').innerText(), /0:07\.0\s*What does Maya ask Tom\?/);
   await playhead(p, 12); await p.keyboard.press('p'); await flag(p, 'Marker').waitFor(); // a plain one stays with the teacher
   await save(p); await p.getByRole('dialog').or(p.locator('.sx-savepop')).getByRole('button', { name: /^(Replace|Save as a new|Save)/ }).first().waitFor({ timeout: 8000 }).catch(() => {});
   const again = button(p, 'Save as a new recording'); if (await again.count()) await again.click();
