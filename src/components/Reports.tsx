@@ -209,7 +209,7 @@ export function Reports({ c, items: all, learners, initialItem }: { c: ClassDoc;
                       const r = itemResult(i, byLearner(l.authUid));
                       return (
                         <td key={i.id} title={`${STATUS_LABEL[r.status]}${r.late ? ' · late' : ''}`}>
-                          {r.pct === null ? <span className={'rp-dot s-' + r.status} aria-label={STATUS_LABEL[r.status]} /> : <Pct v={r.pct} />}
+                          {r.pct === null ? <span className={'rp-dot s-' + r.status} role="img" aria-label={STATUS_LABEL[r.status]} /> : <Pct v={r.pct} />}
                           {r.late && <span className="rp-late">late</span>}
                         </td>
                       );

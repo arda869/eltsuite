@@ -4776,6 +4776,12 @@ const J = {
     await p.goto(`${BASE}/class/${classId}`);
     const row = p.locator(`#item-${itemId}`);
     await see(p, `#item-${itemId} .kind-tile[data-kind="online"]`, 'the online icon on the lesson, on a phone');
+    // The bar has room for the class's name and its ⋯, which holds Invite learners, Search and Help.
+    const places = await p.evaluate(() => ['.cw-bar-more button'].map((q) => { const e = [...document.querySelectorAll(q)].find((x) => x.getBoundingClientRect().width); const r = e?.getBoundingClientRect(); return r ? { q, left: r.left, right: r.right, on: e.contains(document.elementFromPoint(r.left + 6, r.top + r.height / 2)) } : { q }; }));
+    if (places[0].left === undefined || places[0].left < 0 || places[0].right > 390 || !places[0].on) throw new Error('On a phone the class’s ⋯ is not in the bar: ' + JSON.stringify(places));
+    await p.getByRole('button', { name: 'Class actions', exact: true }).click();
+    for (const name of ['Invite learners', 'Search', 'Help', 'Class settings']) await p.getByRole('menuitem', { name, exact: true }).waitFor();
+    await p.keyboard.press('Escape');
     await row.getByRole('button', { name: /^More for / }).click();
     await p.getByRole('menuitem', { name: 'Change type…', exact: true }).click();
     const paper = p.getByRole('menuitemradio', { name: 'Face-to-face, with printouts', exact: true });

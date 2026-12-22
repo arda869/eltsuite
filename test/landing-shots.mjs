@@ -75,7 +75,7 @@ const shots = {
   async 'editor-speaking'() { await go(`/class/${demo.classId}/lesson/${demo.itemId}`, 5000); await p.getByText('One space. Two priorities.').first().click(); await p.waitForTimeout(1500); },
   async class() { await go(`/class/${demo.classId}`, 3000); },
   async reports() { await go(`/class/${demo.classId}?tab=reports`, 3000); },
-  async portfolio() { await go(`/class/${demo.classId}?tab=portfolio`, 3000); await p.getByText('Maya Patel').first().click(); await p.waitForTimeout(1500); },
+  async portfolio() { await go(`/class/${demo.classId}?tab=portfolio`, 3000); await p.locator('.learners').getByText('Maya Patel').first().click(); await p.waitForTimeout(1500); },
   // Teaching the lesson live: learners' answers to the lead-in question arrive in the live panel.
   async teach() {
     await go(`/class/${demo.classId}/lesson/${demo.itemId}`, 5000);

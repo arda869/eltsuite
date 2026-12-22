@@ -92,8 +92,9 @@
 .ld-tabs { margin: 0; }
 
 @media (max-width: 640px) {
-  .class-page .topbar .right :is(.sp-launch, .help-menu) { display: none; }
-  .class-page .cw-bar-more { margin-left: auto; }
+  .class-page .topbar :is(.sp-launch, .sp-pill, .help-menu) { display: none; }
+  .class-page .cw-bar-more { flex: none; margin-left: auto; }
+  .class-page .topbar .bar-left :is(.suite-mark, .suite-names) { flex: 1 1 0; min-width: 0; }
   .cw-top .cw-tabs { gap: 20px; }
   .cw-next { display: flex; flex-direction: column; }
   .cw-next-art { position: static; width: 100%; height: 80px; -webkit-mask-image: none; mask-image: none; }
