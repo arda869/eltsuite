@@ -1299,6 +1299,11 @@ const J = {
     const letters = await host.locator('.ig-num, .cv-n').allInnerTexts();
     if (letters.slice(0, 2).join('') !== 'AB') throw Error(`The two cards should be lettered A and B: ${JSON.stringify(letters)}`);
     await host.getByText('This activity needs at least two versions.', { exact: false }).first().waitFor();
+    // The grey example text fits its cell, and rows A and B show it alike.
+    const examples = await host.locator('.ig-row:not(.ig-head)').evaluateAll(rows => rows.slice(0, 2).map(row => [...row.querySelectorAll('p.is-editor-empty, input[placeholder]')].map(el => { const text = el.getAttribute('data-placeholder') ?? el.getAttribute('placeholder') ?? ''; const probe = document.createElement('span'); probe.style.cssText = 'position:absolute;visibility:hidden;white-space:nowrap;font:' + getComputedStyle(el, el.tagName === 'P' ? '::before' : '::placeholder').font; probe.textContent = text; document.body.append(probe); const fits = probe.offsetWidth <= el.clientWidth + 1; probe.remove(); return { text, fits }; })));
+    if (examples.length < 2 || JSON.stringify(examples[0].map(e => e.text)) !== JSON.stringify(examples[1].map(e => e.text)) || !examples[0].some(e => e.text)) throw Error(`Rows A and B should show the same example text: ${JSON.stringify(examples)}`);
+    const cut = examples.flat().filter(e => e.text && !e.fits);
+    if (cut.length) throw Error(`Example text is cut off: ${JSON.stringify(cut)}`);
     if (process.env.SHOT_DIR) await s.p.screenshot({ path: `${process.env.SHOT_DIR}/kinds-cue-editor.png` });
     await s.p.keyboard.press('Escape');
     await add('Spot the difference');
@@ -1306,6 +1311,12 @@ const J = {
     if (made.length !== 2 || made[1].kind !== 'spot' || made[1].cards !== 2) throw Error(`A new spot the difference should start with pictures A and B: ${JSON.stringify(made)}`);
     await s.p.locator('.ca-editor-node').nth(1).click();
     await s.p.locator('.ca-editor-node, .el-panel').getByText('Mark the differences', { exact: true }).first().waitFor();
+    // Its two pictures are named as the learners' versions are: Picture A and Picture B, never Card 1 and Card 2.
+    const spotText = await s.p.locator('.ca-editor-node').nth(1).innerText();
+    for (const label of ['Picture A', 'Picture B']) if (!spotText.includes(label)) throw Error(`Spot the difference should name “${label}”.`);
+    if (/card [12]\b/i.test(spotText)) throw Error('Spot the difference still says Card 1 or Card 2.');
+    const tags = await s.p.locator('.ca-editor-node').nth(1).locator('.pick-card-n').evaluateAll(els => els.map(el => getComputedStyle(el, '::before').content));
+    if (!tags.length || tags.some(t => !/^"Picture /.test(t))) throw Error(`Spot the difference pictures are tagged ${JSON.stringify(tags)}.`);
     if (process.env.SHOT_DIR) await s.p.screenshot({ path: `${process.env.SHOT_DIR}/kinds-spot-editor.png` });
     await s.p.keyboard.press('Escape');
     await s.p.waitForTimeout(2500);
@@ -1366,6 +1377,13 @@ const J = {
     await s.p.getByRole('button', { name: 'Timed task', exact: false }).first().click();
     await s.p.locator('.mode-btn').click();
     await s.p.getByRole('menuitemradio', { name: /Teaching/ }).click();
+    // A task with questions counts learners in three boxes, and no label runs out of its box.
+    await s.p.getByRole('button', { name: 'Practice', exact: false }).first().click();
+    await see(s.p, '.lp-status', 'the counts for a task with questions', 30000);
+    const spill = await s.p.locator('.lp-stat').evaluateAll(els => els.filter(el => el.scrollWidth > el.clientWidth + 1 || [...el.children].some(c => c.getBoundingClientRect().right > el.getBoundingClientRect().right + 0.5)).map(el => el.textContent));
+    if (spill.length) throw Error(`These counts run out of their boxes: ${JSON.stringify(spill)}`);
+    if (process.env.SHOT_DIR) await s.p.screenshot({ path: `${process.env.SHOT_DIR}/kinds-live-counts.png` });
+    await s.p.getByRole('button', { name: 'Timed task', exact: false }).first().click();
     await see(s.p, '.ca-timer-only, .ca-inline', 'the timer in Teach live', 30000);
     const timer = s.p.locator('.ca-timer-only, .ca-inline').first();
     for (const gone of ['.gbx', '.ca-frame', '.ca-players', '.ca-progress', '.ca-stage-main']) if (await s.p.locator(gone).count()) throw Error(`The timer should stand alone in Teach live; found ${gone}.`);
@@ -1373,6 +1391,8 @@ const J = {
     const before = await face();
     await timer.getByRole('button', { name: /^Start/ }).first().click();
     await s.p.waitForFunction(({ sel, was }) => { const el = document.querySelector(sel)?.querySelector('[role="timer"]'); return !!el && el.textContent !== was; }, { sel: '.ca-timer-only, .ca-inline', was: before }, { timeout: 8000 });
+    // Nothing to answer, so the side of the screen counts no one.
+    if (await s.p.locator('.lp-status').count()) throw Error('A task with nothing to answer should not show Handed in, Working and Not started.');
     if (process.env.SHOT_DIR) await s.p.screenshot({ path: `${process.env.SHOT_DIR}/kinds-timer-live.png` });
     const runs = await s.p.evaluate(d => Object.keys(JSON.parse(localStorage.mockfs)).filter(k => k.startsWith(`classes/${d.classId}/activities/${d.taskId}_`)).length, demo);
     if (runs) throw Error('A timer should not start an activity run for the class.');

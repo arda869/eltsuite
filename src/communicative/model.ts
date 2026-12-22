@@ -117,8 +117,7 @@ export function validateActivity(c: ActivityConfig): ActivityIssue[] {
     c.items.forEach((item, n) => { if (!item.title.trim()) issue(`items.${n}.title`, `Write a prompt for thing ${n + 1}.`); });
   }
   if (['cue', 'taboo', 'survey', 'opinion'].includes(c.kind) && !c.items.length) issue('items', 'Add at least one item.');
-  // Cue cards: each partner has their own card, so there are at least A and B.
-  if (c.kind === 'cue' && c.items.length === 1) issue('items', 'Card B is missing. Add it, so each partner has their own card.');
+  // Cue cards: a new one starts with cards A and B. An older one saved with a single card still starts as it did.
   if (c.kind === 'taboo') c.items.forEach((i, n) => { if ((i.taboo?.length ?? 0) > 5) issue(`items.${n}.taboo`, 'Use up to five taboo words.'); });
   if (c.kind === 'survey') c.items.forEach((i, n) => { if ((i.options?.length ?? 0) < 2 || i.options?.some(x=>!x.trim()) || new Set(i.options?.map(x=>x.trim())).size!==i.options?.length) issue(`items.${n}.options`, `Add at least two different answers to question ${n + 1}, without blank lines.`); });
   if (c.kind === 'taboo' && (!Number.isInteger(c.settings.seconds ?? 60) || (c.settings.seconds ?? 60) < 15 || (c.settings.seconds ?? 60) > 180)) issue('seconds','Choose a turn from 15 seconds to 3 minutes.');

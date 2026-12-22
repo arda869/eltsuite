@@ -170,3 +170,6 @@
 .cf.pic-tag-in .instr-editor p.is-editor-empty:first-child::before { color: var(--faint); font-style: normal; font-weight: 500; }
 /* Fields that keep the look of the box they replaced: their words take the field's own type, not the task's. */
 .cf:is(.el-field-box, .tt-in, .tt-title, .pic-tag-in, .ck-prompt-in, .cal-title-in, .fig-caption-in, .st-instr-input, .reveal-label-input, .tl-title-in, .tl-sentence-in, .dg-cell-label, .dg-end-in, .dg-title-in, .match-in) .instr-editor { font: inherit; line-height: inherit; text-align: inherit; }
+
+/* Example text in a table cell stays on one line, so it is never cut by the row below. */
+.ig .cf.cf-compact .cf-words .instr-editor p.is-editor-empty:first-child { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

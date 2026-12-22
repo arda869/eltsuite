@@ -36,7 +36,7 @@ export function gridColumns(kind: ActivityKind): GridColumn[] {
     case 'bingo': return [main('Word', 'On the cards'), text('call', 'Call (optional)', 'What the caller says', '1.6fr')];
     case 'dominoes': case 'memory': return [main('Card', 'First half'), text('match', 'Matching half', 'Second half')];
     case 'strips': return [main('Strip', 'In the correct order')];
-    case 'cue': return [main('Card title', 'For example: You are a guest'), { key: 'cardType', label: 'Type', width: '160px', options: CARD_TYPES, get: i => i.cardType ?? 'character' }, { key: 'text', label: 'Card text', width: '2fr', placeholder: 'What the learner reads', get: i => plainText(i.content) }, { key: 'useful', label: 'Useful language', width: '1.2fr', placeholder: 'Phrases, separated by ·', get: i => (i.useful ?? '').split('\n').filter(Boolean).join(' · ') }];
+    case 'cue': return [main('Card title', 'A hotel guest'), { key: 'cardType', label: 'Type', width: '160px', options: CARD_TYPES, get: i => i.cardType ?? 'character' }, { key: 'text', label: 'Card text', width: '2fr', placeholder: 'What the learner reads', get: i => plainText(i.content) }, { key: 'useful', label: 'Useful language', width: '1.2fr', placeholder: 'Phrases to use', get: i => (i.useful ?? '').split('\n').filter(Boolean).join(' · ') }];
     case 'survey': return [main('Question', 'What learners ask'), { key: 'options', label: 'Answers', width: '1.6fr', placeholder: 'Separated by ;', get: i => (i.options ?? []).join('; ') }];
     case 'findSomeone': return [main('Find someone who…', 'has been to Japan.'), text('question', 'Question', 'Have you ever been to Japan?'), text('followUp', 'Follow-up', 'When did you go?')];
     case 'ranking': return [main('Item', 'Something to rank')];
@@ -235,12 +235,12 @@ export function ItemGrid({ kind, columns, items, onChange, maxRows = 200, minRow
           return <span key={col.key} className={cls + (tools ? ' ig-rich' : '')} role="gridcell" onMouseDown={e => down(e, r, c)} onMouseEnter={() => enter(r, c)}
             onPasteCapture={tools ? e => { if (!Array.from(e.clipboardData.files).some(f => f.type.startsWith('image/'))) onPaste(e, r, c); } : undefined}>
             {col.options ? <select {...common} value={value} disabled={ghost} onChange={e => set(r, c, e.target.value)}>{col.options.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}</select>
-              : tools ? <CardField compact lazy={opening.current && !!value.trim()} tools={tools} name={place} label={`${col.label}, row ${r + 1}`} placeholder={r === 0 || ghost ? col.placeholder : ''} doc={item ? col.doc?.(item) ?? null : null} text={value}
+              : tools ? <CardField compact lazy={opening.current && !!value.trim()} tools={tools} name={place} label={`${col.label}, row ${r + 1}`} placeholder={r === 0 || ghost || (letters && r < 2) ? col.placeholder : ''} doc={item ? col.doc?.(item) ?? null : null} text={value}
                   fieldAttrs={{ 'data-cell': `${r}:${c}` }} onFocus={common.onFocus} onKey={(e, ed) => onEditorKey(e, ed, r, c)}
                   onChange={(doc, text) => set(r, c, text, doc)}
                   picture={tools === 'card' ? cellPicture(col, item) : undefined}
                   onPicture={tools === 'card' && col.picture && onPicture && item ? p => onPicture(r, col.picture!, p) : undefined} />
-              : <CellInput {...common} value={value} placeholder={r === 0 || ghost ? col.placeholder : ''} disabled={col.key === 'move' && item?.special !== 'back'} onValue={v => set(r, c, v)} onPaste={e => onPaste(e, r, c)} />}
+              : <CellInput {...common} value={value} placeholder={r === 0 || ghost || (letters && r < 2) ? col.placeholder : ''} disabled={col.key === 'move' && item?.special !== 'back'} onValue={v => set(r, c, v)} onPaste={e => onPaste(e, r, c)} />}
           </span>;
         })}
         <span role="gridcell" className="ig-action">{item && removable && !(board && (r === 0 || r === rows - 1)) ? <button type="button" className="ig-x" aria-label={`Remove row ${r + 1}`} title="Remove this row" tabIndex={-1} onClick={() => onRemove(many && sel && r >= sel.r0 && r <= sel.r1 ? Array.from({ length: Math.min(sel.r1, rows - 2) - Math.max(sel.r0, board ? 1 : 0) + 1 }, (_, n) => Math.max(sel.r0, board ? 1 : 0) + n) : [r])}>×</button> : null}</span>

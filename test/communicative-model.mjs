@@ -19,6 +19,11 @@ test('All board layouts use each square once; spiral squares stay adjacent', () 
  }
 });
 test('paste preserves a phrase with = unless it is a spaced separator', () => assert.deepEqual(parseItemList('x=y\nlook up = find information\nhello\tbonjour'), [{ title: 'x=y' }, { title: 'look up', match: 'find information' }, { title: 'hello', match: 'bonjour' }]));
+// Cue cards made now start with A and B; one saved earlier with a single card still starts live as it did.
+test('An older cue activity with one card is still ready to start', () => {
+  assert.deepEqual(validateActivity(config('cue', 1)).map(i => i.message), []);
+  assert.deepEqual(validateActivity(config('cue', 2)).map(i => i.message), []);
+});
 test('Bingo validates pool size and centre position', () => {
   assert.ok(validateActivity(config('bingo', 16)).some(i => i.field === 'items'));
   assert.ok(validateActivity(config('bingo', 20, { gridSize: 4, freeCentre: true })).some(i => i.field === 'freeCentre'));

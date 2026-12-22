@@ -678,3 +678,6 @@ details.ca-validation > summary { cursor: pointer; font-weight: 600; }
 [data-pic][data-pic='beside'] { display: flex; flex-direction: row; align-items: center; gap: 8px; }
 .ca-pic.pl-beside { width: 40%; flex: none; }
 [data-pic][data-pic='only'] > :not(.ca-pic):not(.n):not(.ca-n) { display: none; }
+
+/* Spot the difference has two pictures, named as learners meet them: Picture A and Picture B. */
+.ca-editing-spot .pick-card-n::before { content: 'Picture ' counter(pkcard, upper-alpha); }

@@ -1149,7 +1149,6 @@ function validateActivity(c) {
     });
   }
   if (["cue", "taboo", "survey", "opinion"].includes(c.kind) && !c.items.length) issue("items", "Add at least one item.");
-  if (c.kind === "cue" && c.items.length === 1) issue("items", "Card B is missing. Add it, so each partner has their own card.");
   if (c.kind === "taboo") c.items.forEach((i, n) => {
     if ((i.taboo?.length ?? 0) > 5) issue(`items.${n}.taboo`, "Use up to five taboo words.");
   });
