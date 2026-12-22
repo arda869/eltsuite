@@ -7310,6 +7310,31 @@ const J = {
     await p.waitForFunction(() => !document.querySelector('.mode-menu .live'), null, { timeout: 10000 });
     return s;
   },
+  'Paper view is in every lesson’s View menu, with its keys, and changes only what you see': async (b) => {
+    const s = await session(b);
+    const { p } = s;
+    const { classId, itemId } = s.demo;
+    await p.goto(`${BASE}/class/${classId}/lesson/${itemId}`);
+    await p.locator('.frame-body .ProseMirror').first().waitFor();
+    const mode = () => p.evaluate(([c, i]) => { const x = JSON.parse(localStorage.getItem('mockfs'))[`classes/${c}/items/${i}`]; return JSON.stringify([x.mode, x.lessonMode]); }, [classId, itemId]);
+    const was = await mode();
+    await see(p, 'text=Online lesson', 'the lesson is online');
+    await menuPick(p, 'View', 'Paper view');
+    await p.locator('.sh-sheet').first().waitFor();
+    await see(p, 'text=Online lesson', 'the lesson is still online');
+    if (await mode() !== was) throw Error('Looking at a lesson on paper changed the lesson: ' + await mode());
+    await p.keyboard.press('Control+Alt+KeyP');
+    await p.waitForFunction(() => !document.querySelector('.sh-sheet'), null, { timeout: 6000 });
+    await p.keyboard.press('Control+Alt+KeyP');
+    await p.locator('.sh-sheet').first().waitFor();
+    // From As a learner, too.
+    await p.keyboard.press('Control+Alt+KeyP');
+    await p.keyboard.press('Control+Shift+KeyP');
+    await p.locator('.frame-body .task-body').first().waitFor();
+    await menuPick(p, 'View', 'Paper view');
+    await p.locator('.sh-sheet').first().waitFor();
+    return s;
+  },
   'An invitation that is gone': async (b) => {
     const s = await session(b);
     await s.p.goto(`${BASE}/invite/nothing-here`);

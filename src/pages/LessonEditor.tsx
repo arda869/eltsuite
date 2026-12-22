@@ -735,6 +735,8 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
     setSheetState(on);
     try { localStorage.setItem('ll.sheetView', on ? '1' : ''); } catch { /* fine */ }
   }, [lessonMode]);
+  // The Paper view, from the View menu: any lesson as it is, online or face-to-face, for this look only.
+  const showPaper = (on: boolean) => { if (on && mode === 'preview') void changeMode('edit').then(() => setSheet(true)); else setSheet(on); };
   const [recapOpen, setRecapOpen] = useState(false);
   const [cardDrafts, setCardDrafts] = useState<{ heading: string; drafts: CardDraft[] } | null>(null);
   const navigate = useNavigate();
@@ -884,6 +886,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
         void flush().then(ok => { if (ok) setPreview(v => !v); });
         return;
       }
+      if (e.code === 'KeyP' && e.altKey && !e.shiftKey && (isMacKeys ? e.metaKey : e.ctrlKey) && !phone && !viewer && (mode === 'edit' || mode === 'preview')) { e.preventDefault(); showPaper(!(sheet && mode === 'edit')); return; }
       // Escape leaves As a learner, also from an answer box, unless it is closing something on top.
       if (e.key === 'Escape' && preview && !viewer && !phone && !e.defaultPrevented && !document.querySelector('.scrim, [role=menu], [role=listbox], [role=dialog]')) { e.preventDefault(); void changeMode('edit'); return; }
       if (t.closest('input, textarea, select, [contenteditable="true"]') || e.metaKey || e.ctrlKey || e.altKey) return;
@@ -1668,7 +1671,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
     canPrint={canPrint(lessonMode)}
     canTryAsLearner={canTryAsLearner(lessonMode)}
     isLesson={item.type === 'lesson'}
-    view={{ editing: mode === 'edit', learner: mode === 'preview', paper: sheet, taskList: panels.left, settings: panels.right, notes: notesPane.open }}
+    view={{ editing: mode === 'edit', learner: mode === 'preview', paper: sheet && mode === 'edit', taskList: panels.left, settings: panels.right, notes: notesPane.open }}
     hasTask={!!task && task.kind !== 'section'}
     newTask={() => void insertAt(null, 'blank')}
     switchMode={lessonMode ? (to) => void switchLessonMode(file ? { fileId: file.id } : { classId, itemId }, lessonMode, to).then(() => { if (mode === 'edit') setSheet(to === 'f2f'); }).catch(() => tell('We couldn’t switch the lesson just now. Check your connection and try again. Nothing in it has changed.')) : undefined}
@@ -1680,7 +1683,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
     suiteScriptTask={() => openSuiteStructure('task')}
     edit={() => void changeMode('edit')}
     asLearner={() => void changeMode('preview')}
-    paper={(on) => setSheet(on)}
+    paper={showPaper}
     toggleTaskList={panels.toggleLeft}
     toggleSettings={panels.toggleRight}
     toggleNotes={notesPane.toggle}
