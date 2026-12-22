@@ -9,10 +9,10 @@ import { newSharedDoc } from '../lib/sharedDocs';
 import { MAX_PDF, openPdf, pageSizes, saveFilePdf } from '../pdf/pdfData';
 import type { MakeCard } from './MakeRow';
 import { TemplatePage } from './Preview';
+import { APP_COLOUR } from './catalogue';
 import { makeFromTemplate } from './make';
 import type { MakingApp, StartTemplate } from './types';
 
-export const APP_COLOUR: Record<MakingApp, string> = { lessons: '#3f7a50', collab: '#2f6f9f', pdf: '#a6463a' };
 const THING: Record<MakingApp, string> = { lessons: 'lesson', collab: 'document', pdf: 'PDF' };
 /** The button in More templates. */
 export const makeLabel = (t: StartTemplate) => `Make this ${THING[t.app]}`;

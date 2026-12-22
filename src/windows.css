@@ -117,7 +117,7 @@ html:root .cd-save-status.error { color: var(--wrong); background: color-mix(in 
 .wn-body .field > span:first-child, .wn-field-label { font: 800 10.5px/1.3 var(--sans); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
 
 /* What opens over a window (a list from a select, a confirmation) sits above it. */
-html:root body:has(.wn-back) :is(.sel-list, .ask-scrim) { z-index: 1470; }
+html:root body:has(.wn-back) :is(.sel-list, .ask-scrim, .ctx-scrim, .ctx-menu) { z-index: 1470; }
 
 /* Sections or sources on the left, one at a time on the right (steady dialog, picker window). */
 .wn-body.wn-split { flex-direction: row; gap: 0; padding: 0; overflow: hidden; }

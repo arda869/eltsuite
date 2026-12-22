@@ -2,10 +2,12 @@ import { useMemo, useRef, useState } from 'react';
 import { Window } from '../components/Window';
 import { Chevron } from '../components/Chevron';
 import { UiIcon } from '../components/UiIcon';
-import { groupsOf } from './catalogue';
+import { APP_COLOUR, groupsOf } from './catalogue';
 import { TemplatePage } from './Preview';
 import type { StartTemplate } from './types';
 import './start-pages.css';
+
+const tint = (t: StartTemplate) => ({ ['--app' as string]: APP_COLOUR[t.app] });
 
 // More templates: every template of an app in its groups on the left, and the chosen one's first page,
 // large, on the right. On a phone the page opens in place of the list.
@@ -48,7 +50,7 @@ export function TemplateBrowser({ kicker, list, makeLabel, menu, busy, onMake, o
             <h3>{g.name}</h3>
             <div className="sp-grid">
               {g.items.map((t) => (
-                <button key={t.id} type="button" className="sp-card" aria-pressed={t.id === on.id} onDoubleClick={(e) => !menu?.(t) && !busy && onMake(t, e.currentTarget)} onClick={() => { setOn(t); setLooking(true); side.current?.scrollTo(0, 0); }}>
+                <button key={t.app + t.id} type="button" className="sp-card" style={tint(t)} aria-pressed={t.id === on.id && t.app === on.app} onDoubleClick={(e) => !menu?.(t) && !busy && onMake(t, e.currentTarget)} onClick={() => { setOn(t); setLooking(true); side.current?.scrollTo(0, 0); }}>
                   <span className="sp-tile"><TemplatePage t={t} /></span>
                   <b>{t.name}</b>
                   <span className="sp-about">{t.about}</span>
@@ -58,9 +60,9 @@ export function TemplateBrowser({ kicker, list, makeLabel, menu, busy, onMake, o
           </section>
         ))}
       </div>
-      <div className="sp-look" ref={side}>
+      <div className="sp-look" ref={side} style={tint(on)}>
         <div className="sp-look-t" aria-live="polite"><h3>{on.name}</h3><p>{on.about}. {on.app === 'pdf' ? 'Print it, or write on it here.' : 'Change anything you like after you make it.'}</p></div>
-        <div className="sp-look-p"><TemplatePage key={on.id} t={on} /></div>
+        <div className="sp-look-p"><TemplatePage key={on.app + on.id} t={on} /></div>
       </div>
     </Window>
   );
