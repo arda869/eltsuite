@@ -117,7 +117,7 @@ export function HomePage() {
 
   // What needs the teacher now: unread chats, work handed in, self-practice due soon.
   const needs = [
-    ...unread.slice(0, 4).map((c) => ({ key: 'c' + c.id, icon: 'message', title: c.title || c.members.filter((m) => m !== uid).map((m) => c.names[m]).join(', ') || 'Chat', sub: c.last ? `${c.last.name.split(' ')[0]}: ${c.last.text}` : 'New message', at: c.lastAt, to: `/messages?c=${c.id}`, verb: 'Reply' })),
+    ...unread.slice(0, 4).map((c) => ({ key: 'c' + c.id, icon: 'message', title: c.title || c.members.filter((m) => m !== uid).map((m) => c.names[m]).join(', ') || 'Chat', sub: c.last ? `${c.last.name.split(' ')[0]}: ${c.last.text}` : 'New message', at: c.lastAt, to: `/people?c=${c.id}`, verb: 'Reply' })),
     ...handIns.map((h) => ({ key: 'h' + h.classId + h.id, icon: 'upload', title: `${h.learner} handed in ${h.name}`, sub: h.className, at: h.at, to: `/class/${h.classId}`, verb: 'Look' })),
     ...due.filter(({ at }) => at < Date.now() + 2 * 864e5).map(({ c, i, at }) => ({ key: 'd' + c.id + i.id, icon: 'timer', title: `${i.title} is due ${when(at).replace(/, .*$/, '').toLowerCase()}`, sub: `${c.name} · ${kindLabel(i).toLowerCase()}`, at: 0, to: `/class/${c.id}/lesson/${i.id}`, verb: 'Open' })),
   ];
@@ -287,7 +287,7 @@ export function HomePage() {
           const unreadHere = unreadIn(c, uid);
           return (
             <li key={c.id}>
-              <Link to={`/messages?c=${c.id}`} className={unreadHere ? 'is-unread' : ''}>
+              <Link to={`/people?c=${c.id}`} className={unreadHere ? 'is-unread' : ''}>
                 <Avatar name={who} size={32} />
                 <span><b>{who}</b><span className="hint">{c.last ? `${c.last.name.split(' ')[0]}: ${c.last.text}` : 'No messages yet'}</span></span>
                 {unreadHere && <span className="ht-dot" aria-label="Unread" />}
@@ -298,7 +298,7 @@ export function HomePage() {
       </ul>
     ) : (
       <p className="hm-empty">No chats yet. Chats with your learners and colleagues show here.</p>
-    ), <Link to="/messages" className="hm-more">Open</Link>, unread.length),
+    ), <Link to="/people" className="hm-more">Open</Link>, unread.length),
     hub: tile('hub', hub.items === null ? <p className="hm-empty" role="status">One moment…</p> : hubPicks.length ? (
       <>
         <span className="ht-kicker">{hubThisWeek ? 'New this week' : 'Newest'}</span>

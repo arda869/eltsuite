@@ -1,0 +1,30 @@
+import { getDocs, limit, orderBy, query, where } from 'firebase/firestore';
+import { msgsCol, type Chat } from '../lib/chat';
+import { kvGet, kvSet } from './kv';
+
+// The words in chats, for Search and for the find box in People.
+export type MsgRow = { id: string; at: number; text: string; name: string };
+type MsgCache = { upTo: number; revision: number; hiddenBefore: number; rows: MsgRow[] };
+const PER_CHAT = 3000;
+
+// A chat's words, topped up with what is new since last time.
+export async function chatMessages(me: string, c: Chat): Promise<MsgRow[]> {
+  const key = `m:${me}:${c.id}`;
+  const revision = c.searchRev ?? 0;
+  const hiddenBefore = c.hidden?.[me] ?? 0;
+  const previous = await kvGet<MsgCache>(key);
+  // An edit or deletion can change an old message without moving lastAt. A cleared chat can
+  // also reveal stale local text if its hidden marker is ignored. Refetch on either change.
+  const cached = previous?.revision === revision && previous.hiddenBefore === hiddenBefore
+    ? previous : { upTo: 0, revision, hiddenBefore, rows: [] };
+  if (c.lastAt <= cached.upTo) return cached.rows;
+  const since = cached.upTo;
+  const snap = await getDocs(since ? query(msgsCol(c.id), where('at', '>', since), orderBy('at', 'asc'), limit(2000)) : query(msgsCol(c.id), orderBy('at', 'desc'), limit(1500)));
+  const fresh = snap.docs.map((d) => { const x = d.data(); return { id: d.id, at: Number(x.at) || 0, text: x.deleted ? '' : String(x.text ?? x.share?.title ?? x.file?.title ?? ''), name: String(x.name ?? '') }; });
+  const byId = new Map(cached.rows.map((r) => [r.id, r]));
+  for (const r of fresh) byId.set(r.id, r);
+  const rows = [...byId.values()].filter((r) => r.text && r.at > hiddenBefore).sort((a, b) => a.at - b.at).slice(-PER_CHAT);
+  const upTo = Math.max(since, ...fresh.map((r) => r.at));
+  void kvSet(key, { upTo, revision, hiddenBefore, rows });
+  return rows;
+}

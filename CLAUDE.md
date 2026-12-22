@@ -19,7 +19,7 @@ Every word on the site, in emails and in notifications follows this. Read it bef
   no hype ("amazing", "powerful", "seamless", "unleash", "revolutionise", "journey").
 - **Short sentences, everyday words.** Say what a thing does and what to do next. One idea per sentence.
 - **British English:** organisation, colour, centre, programme, licence (noun), enrol, practise (verb).
-- **Sentence case** everywhere: buttons, headings, tabs, menus. Only names keep capitals (Classes,
+- **Sentence case** everywhere: buttons, headings, tabs, menus. Only names keep capitals (Classes, People,
   Studio, Rooms, Collab, Slides, Print, Files, Teach live, Super Admin).
 - **Buttons are verbs** that say what happens: "Make a class", "Save", "Send invitation". Not "OK",
   "Submit" or "Click here". Use "make" over "create" in everyday copy.
@@ -210,10 +210,23 @@ currently means anyone signed in to ELT Suite; the sharing screen says this plai
 
 ## GIF search
 
-Messages uses GIPHY's Web SDK fetch API and requests G-rated GIFs. The super admin adds the public Web
+Chats use GIPHY's Web SDK fetch API and request G-rated GIFs. The super admin adds the public Web
 SDK key in the GIF picker; it is stored in `admin/gif.giphyKey` and checked before saving. An old
 Tenor key, if present, stays in use until the GIPHY key is added. The picker also accepts a GIF
 from the teacher's device when no key is set. Keep GIPHY attribution visible.
+
+## People
+
+People (`/people`, `src/pages/people/`) is one app for colleagues, learners and chats. It took over Messages
+and Colleagues: `/messages` and `/colleagues` lead there with everything they were given (`OldPeopleAddress`).
+`?c=` is a chat (`&m=` a message in it), `?p=` a person, `?invite` the invitation page, `?show=` colleagues,
+learners or groups. The list is on the left, the chat or a home in the middle, the person on the right (from
+1180 px; below that a button in the chat's bar opens it, and at 820 px one pane shows at a time). Learners see
+the list and the chat only, and it is still called Messages for them. The chat itself is `ChatView` in
+`src/pages/MessagesPage.tsx`, shared with the small windows (`ChatDock.tsx`) and Record together. The person's
+pane shows only what has a real source; a part with nothing behind it is left out. The Messages and Colleagues
+switches in Super Admin and Organisation admin still work: either one keeps People in the app list, and with
+Colleagues off its parts are not shown. The Messages button in the top bar opens the short list, as before.
 
 ## Collab documents: tabs, outline and page setup
 
