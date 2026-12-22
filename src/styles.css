@@ -4753,6 +4753,7 @@ body.is-resizing-pic, body.is-resizing-pic * { cursor: ew-resize !important; use
 .ask-rest { margin: 8px 0 0; font: 14.5px/1.55 var(--sans); color: var(--muted); text-wrap: pretty; }
 .ask-input { margin-top: 16px; height: 44px; padding: 0 14px; border: 1px solid var(--hair-strong); border-radius: 12px; background: var(--paper); color: var(--ink); font: 15.5px var(--sans); }
 .ask-input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 18%, transparent); }
+.ask .error { margin: -8px 0 0; }
 .ask-acts { display: flex; justify-content: flex-end; gap: 10px; margin-top: 26px; }
 .ask-acts .btn { min-width: 104px; height: 42px; padding: 0 18px; border-radius: 12px; justify-content: center; font-weight: 600; }
 .ask-acts .btn:not(.primary) { background: var(--paper); box-shadow: 0 0 0 1px var(--hair-strong); border-color: transparent; }

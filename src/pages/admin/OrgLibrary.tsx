@@ -3,6 +3,7 @@ import { Select } from '../../components/Select';
 import { FolderIcon } from '../../components/FileIcon';
 import { UiIcon } from '../../components/UiIcon';
 import { ask } from '../../lib/ask';
+import { askFolderName } from '../../lib/newFolder';
 import { DRIVE_ROLES, driveUse, libName, newDriveFolder, roleFor, saveDriveAccess, saveDrives, saveOrg, syncDrive, type DriveAccess, type DriveFolder, type DriveRole, type Org } from '../../lib/admin';
 import { Empty, GbInput, PageHead, Panel, fmtBytes, plural } from './ui';
 import type { OrgData } from './types';
@@ -231,22 +232,10 @@ function DriveName({ value, onSave }: { value: string; onSave: (v: string) => vo
 }
 
 function NewFolder({ onMake }: { onMake: (name: string) => void }) {
-  const [name, setName] = useState<string | null>(null);
-  const go = () => name?.trim() && (onMake(name.trim()), setName(null));
-  return name === null ? (
-    <button type="button" className="btn small-btn lib-newf" onClick={() => setName('')}>
+  return (
+    <button type="button" className="btn small-btn lib-newf" onClick={() => void askFolderName().then((name) => name && onMake(name))}>
       <UiIcon name="plus" size={13} /> New folder
     </button>
-  ) : (
-    <div className="hq-addrow">
-      <input className="hq-in" autoFocus value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => (e.key === 'Enter' ? go() : e.key === 'Escape' && setName(null))} placeholder="Folder name, for example: Exam papers" aria-label="Folder name" />
-      <button type="button" className="btn small-btn primary" disabled={!name.trim()} onClick={go}>
-        Add folder
-      </button>
-      <button type="button" className="btn link small" onClick={() => setName(null)}>
-        Cancel
-      </button>
-    </div>
   );
 }
 

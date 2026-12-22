@@ -30,6 +30,7 @@ import { useAuth } from '../lib/auth';
 import { arrayRemove, arrayUnion, doc as fsDoc, onSnapshot as fsSnap, updateDoc as fsUpdate } from 'firebase/firestore';
 import { db } from '../lib/firebase';
 import { addFolder, archiveRemove, archiveRestore, archiveUpdate, downloadItem, downloadZip, findUses, formatBytes, inTree, leafOf, moveItems, parentOf, removeFolderMarks, renameFolder, useArchive, useFolders, type ArchiveItem } from '../lib/archive';
+import { makeFolder } from '../lib/newFolder';
 import { useMyShares } from '../lib/sharing';
 import { openMenu, openMenuAt, type MenuItem } from '../components/ContextMenu';
 import { useImageSrc } from '../editor/PackNode';
@@ -159,6 +160,8 @@ export function MediaArchive() {
     void fsUpdate(fsDoc(db, 'users', uid), { starredFiles: on ? arrayUnion(...keys) : arrayRemove(...keys) }).catch(() => tell('We couldn’t save your star just now. Check your connection and try again.'));
   };
   const setFolder = (f: string) => (setRecent(false), setStarredView(false), setFolderRaw(f));
+  // From anywhere in My Files, such as its start page or the folders at the side.
+  const openFolder = (f: string) => (section !== 'media' && pick('media'), setFolder(f));
   const [kinds, setKindsS] = useState<Kind[]>(() => stored('ll.maKinds', [] as Kind[])); // none chosen: everything
   const setKinds = (k: Kind[]) => (setKindsS(k), store('ll.maKinds', k));
   const [tag, setTag] = useState<string | null>(null);
@@ -370,16 +373,14 @@ export function MediaArchive() {
 
   // ---------------------------------------------------------------- actions
   const [busy, setBusy] = useState('');
-  const newFolder = async (inside = folder) => {
+  const newFolder = async (inside = section === 'media' ? folder : '') => {
     if (!uid) return;
-    let n = 'New folder';
-    for (let k = 2; allFolders.includes(inside ? `${inside}/${n}` : n); k++) n = `New folder ${k}`;
-    const path = inside ? `${inside}/${n}` : n;
-    try { await addFolder(uid, path); }
-    catch { await tell('We couldn’t create this folder. Check your connection and try again.'); return; }
-    if (inside !== folder) setFolder(inside);
+    let path: string | null;
+    try { path = await makeFolder(uid, allFolders, inside); }
+    catch { await tell('We couldn’t make the folder. Check your connection and try again.'); return; }
+    if (!path) return;
+    if (inside !== folder) openFolder(inside);
     setSel(new Set(['f:' + path]));
-    setRenaming('f:' + path); // straight into typing its name, like on a computer
   };
   const doRename = async (key: string, name: string) => {
     setRenaming(null);
@@ -658,12 +659,12 @@ export function MediaArchive() {
     const what = parts.length === 2 ? `the class “${parts[1]}”` : `the topic “${parts[parts.length - 1]}” in ${parts[1]}`;
     if (await ask(`This folder follows ${what}. To rename it, rename it in the class: the folder changes with it.`, { ok: 'Open the class', cancel: 'Cancel' })) window.open(`/class/${cls.classId}`, '_blank');
   };
-  const folderMenu = (f: string): MenuItem[] => inClasses(f) ? [{ label: 'Open', icon: 'folder', onClick: () => setFolder(f) }, { label: 'Rename', icon: 'edit', onClick: () => void renameF(f) }] : [
-    { label: 'Open', icon: 'folder', onClick: () => setFolder(f) },
+  const folderMenu = (f: string): MenuItem[] => inClasses(f) ? [{ label: 'Open', icon: 'folder', onClick: () => openFolder(f) }, { label: 'Rename', icon: 'edit', onClick: () => void renameF(f) }] : [
+    { label: 'Open', icon: 'folder', onClick: () => openFolder(f) },
     { label: 'New folder inside', icon: 'plus', onClick: () => void newFolder(f) },
     {label:'Cut',icon:'cut',hint:'Ctrl/⌘ X',onClick:()=>beginCut(['f:'+f])},
     ...(cutIds.length?[{label:'Paste items here',icon:'folder',disabled:pasting,onClick:()=>void pasteCut(f)} as MenuItem]:[]),
-    { label: 'Rename', icon: 'edit', hint: 'F2', onClick: () => (setSel(new Set(['f:' + f])), setRenaming('f:' + f)) },
+    { label: 'Rename', icon: 'edit', hint: 'F2', onClick: () => (openFolder(parentOf(f)), setSel(new Set(['f:' + f])), setRenaming('f:' + f)) },
     { label: 'Download everything in it', icon: 'import', disabled: !countIn(f), onClick: () => void download([], [f]) },
     'sep',
     { label: 'Delete the folder', icon: 'trash', danger: true, onClick: () => void deleteF(f) },
@@ -841,7 +842,7 @@ export function MediaArchive() {
     <>
       {kidsOf(parent).map((f) => (
         <span key={f} className="ma-folder" style={{ ['--d' as string]: depth }}>
-          <button type="button" className={(section === 'media' && folder === f ? 'on' : '') + (dropOn === f ? ' drop' : '')} onClick={() => (section !== 'media' && pick('media'), setFolder(f))} onContextMenu={(e) => openMenu(e, folderMenu(f))} {...folderDrop(f)}>
+          <button type="button" className={(section === 'media' && folder === f ? 'on' : '') + (dropOn === f ? ' drop' : '')} onClick={() => openFolder(f)} onContextMenu={(e) => openMenu(e, folderMenu(f))} {...folderDrop(f)}>
             <FolderIcon size={15} open={folder === f || dropOn === f} locked={inClasses(f)} />
             <span className="ma-fname">{leafOf(f) || 'Untitled folder'}</span> <b>{libraryReady ? countIn(f) : '…'}</b>
           </button>
@@ -968,7 +969,7 @@ export function MediaArchive() {
         path, name, locked: inClasses(path),
         where: inClasses(path) ? `In my classes · ${files}` : `In My Files · ${files}`,
         colour: inClasses(path) ? classColour.get(name) ?? '#5d6f80' : 'var(--app-c, #3667a6)',
-        onOpen: () => (pick('media'), setFolder(path)),
+        onOpen: () => openFolder(path),
         onMenu: (el) => openMenuAt(el, renameThere(folderMenu(path), parentOf(path), 'f:' + path)),
       };
     });
@@ -1531,23 +1532,21 @@ function SharedMark() {
 }
 
 function MoveDialog({ uid, folders, names, count, from, onClose, onMove }: { uid: string; folders: string[]; names: string[]; count: number; from: string | null; onClose: () => void; onMove: (to: string) => void }) {
-  const [to,setTo] = useState(from ?? ''), [creating,setCreating] = useState(false), [name,setName] = useState(''), [busy,setBusy] = useState(false), [error,setError] = useState('');
+  const [to,setTo] = useState(from ?? ''), [error,setError] = useState('');
   const [made,setMade] = useState<string[]>([]);
   const all = [...new Set([...folders,...made])].sort();
   const create = async () => {
-    const clean = name.trim();
-    if (!clean || clean.includes('/') || clean === '.' || clean === '..') return setError('Use a folder name without a slash.');
-    const path = to ? `${to}/${clean}` : clean;
-    if (all.includes(path)) return setError('That folder already exists.');
-    setBusy(true);setError('');
-    try {await addFolder(uid,path);setMade(current => [...current,path]);setTo(path);setCreating(false);setName('');} catch {setError('We couldn’t make the folder. Try again.');} finally {setBusy(false);}
+    setError('');
+    try {
+      const path = await makeFolder(uid, all, to);
+      if (path) { setMade(current => [...current,path]); setTo(path); }
+    } catch { setError('We couldn’t make the folder. Check your connection and try again.'); }
   };
-  return <Window kicker="My Files" title={count === 1 ? 'Move to a folder' : `Move ${count} items to a folder`} label="Move" onClose={onClose} closeDisabled={busy} size="md" steady className="wn-dest ma-move-win"
+  return <Window kicker="My Files" title={count === 1 ? 'Move to a folder' : `Move ${count} items to a folder`} label="Move" onClose={onClose} size="md" steady className="wn-dest ma-move-win"
     head={<>{names.slice(0,3).map((n, i) => <span key={i} className="wn-chip ma-move-chip">{n}</span>)}{names.length > 3 && <span className="wn-chip ma-move-chip">and {names.length - 3} more</span>}</>}
     note={<>Move to <b>My Files{to ? ` / ${to}` : ''}</b></>}
-    actions={<><button type="button" className="btn" disabled={busy} onClick={onClose}>Cancel</button><button type="button" className="btn primary" disabled={busy || (from !== null && to === from)} onClick={() => onMove(to)}>Move here</button></>}>
-    <DestinationPicker label="Folders" items={[{id:'',label:'My Files',detail:'My Files',icon:'archive'},...all.map(folder => ({id:folder,label:leafOf(folder),detail:'My Files / ' + folder,icon:'folder'}))]} selected={to} onSelect={setTo} breadcrumbs={<>My Files{to ? ' / ' + to : ''}</>} onNewFolder={() => {setCreating(true);setError('');}}/>
-    {creating && <div className="field"><span>New folder in {to || 'My Files'}</span><div className="row-between" style={{gap:8}}><input autoFocus aria-label="New folder name" value={name} maxLength={80} disabled={busy} onChange={event => setName(event.target.value)} onKeyDown={event => {if(event.key === 'Enter'){event.preventDefault();void create();}}}/><button type="button" className="btn" disabled={busy || !name.trim()} onClick={() => void create()}>{busy ? 'Making…' : 'Make folder'}</button></div></div>}
+    actions={<><button type="button" className="btn" onClick={onClose}>Cancel</button><button type="button" className="btn primary" disabled={from !== null && to === from} onClick={() => onMove(to)}>Move here</button></>}>
+    <DestinationPicker label="Folders" items={[{id:'',label:'My Files',detail:'My Files',icon:'archive'},...all.map(folder => ({id:folder,label:leafOf(folder),detail:'My Files / ' + folder,icon:'folder'}))]} selected={to} onSelect={setTo} breadcrumbs={<>My Files{to ? ' / ' + to : ''}</>} onNewFolder={() => void create()}/>
     {error && <p className="error" role="alert">{error}</p>}
   </Window>;
 }

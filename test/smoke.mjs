@@ -3956,6 +3956,46 @@ const J = {
     await axe(s.p, 'Unified Files library', A11Y_FOUND);
     return s;
   },
+  'New folder asks its name first, wherever it is made: Enter makes one, Escape none, and typing never presses the button': async (b) => {
+    const s = await session(b); const p = s.p;
+    const names = () => p.locator('.ma-tree .ma-fname').allTextContents().then((l) => l.filter((x) => x !== 'Classes'));
+    const box = p.getByRole('dialog', { name: 'Name the new folder' });
+    const selected = () => box.getByRole('textbox').evaluate((i) => i === document.activeElement && i.value.slice(i.selectionStart, i.selectionEnd));
+    const isOne = async (want, how) => { await box.waitFor({ state: 'detached' }); await p.waitForTimeout(500); const now = await names(); if (now.join('|') !== want.join('|')) throw Error(`${how}: the folders are ${now.join(', ') || 'none'}, not ${want.join(', ') || 'none'}`); };
+    await p.goto(`${BASE}/my-files`);
+    const side = p.locator('.ma-tree').getByRole('button', { name: 'New folder', exact: true });
+    // From My Files' first page: the name is ready and selected. Escape makes nothing.
+    await side.click(); await box.waitFor();
+    if (await selected() !== 'New folder') throw Error('The name isn’t selected');
+    await p.keyboard.press('Escape'); await isOne([], 'Escape');
+    // Words with spaces, then Enter held down: one folder, and the box stays closed.
+    await side.click(); await box.waitFor(); await p.keyboard.type('Term 1 materials');
+    for (let i = 0; i < 4; i++) { await p.keyboard.down('Enter'); await p.waitForTimeout(60); }
+    await p.keyboard.up('Enter'); await isOne(['Term 1 materials'], 'One Enter');
+    // A name already here is said in the box, which stays open.
+    await side.click(); await box.waitFor(); await p.keyboard.type('term 1 materials'); await p.keyboard.press('Enter');
+    await box.getByRole('alert').waitFor(); await p.keyboard.press('Escape'); await isOne(['Term 1 materials'], 'A taken name');
+    // Right-click a folder.
+    await p.locator('.ma-tree .ma-fname', { hasText: 'Term 1 materials' }).click({ button: 'right' });
+    await p.getByRole('menuitem', { name: 'New folder inside' }).click(); await box.waitFor();
+    if (await selected() !== 'New folder') throw Error('Right-click: the name isn’t selected');
+    await p.keyboard.type('Unit 1'); await p.keyboard.press('Enter'); await isOne(['Term 1 materials', 'Unit 1'], 'Right-click');
+    // + New, in the folder that is now open.
+    await p.getByRole('button', { name: '+ New', exact: true }).click(); await p.getByRole('menuitem', { name: 'Folder', exact: true }).click(); await box.waitFor();
+    await p.keyboard.type('Unit 2'); await p.keyboard.press('Enter'); await isOne(['Term 1 materials', 'Unit 1', 'Unit 2'], '+ New');
+    // Move to…, for a document in the folder.
+    await p.evaluate(async () => { const { newSharedDoc, setDocPath } = await import('/src/lib/sharedDocs.ts'); const id = await newSharedDoc({ uid: 'teacher1', name: 'Test teacher' }, 'doc', 'Plan to move', 'Term 1 materials'); await setDocPath(id, 'Term 1 materials'); });
+    await p.locator('[data-sel^="d:"]', { hasText: 'Plan to move' }).first().click({ button: 'right' });
+    await p.getByRole('menuitem', { name: 'Move to…', exact: true }).click(); const win = p.getByRole('dialog', { name: 'Move', exact: true }); await win.waitFor();
+    await win.getByRole('button', { name: 'New folder', exact: true }).click(); await box.waitFor();
+    if (await selected() !== 'New folder') throw Error('Move to…: the name isn’t selected');
+    await p.keyboard.press('Escape'); await box.waitFor({ state: 'detached' });
+    if (!await win.isVisible()) throw Error('Escape in the name closed Move to… as well');
+    await win.getByRole('button', { name: 'New folder', exact: true }).click(); await box.waitFor(); await p.keyboard.type('Unit 3'); await p.keyboard.press('Enter');
+    await box.waitFor({ state: 'detached' }); await win.locator('.destination-row.selected', { hasText: 'Unit 3' }).waitFor();
+    await win.getByRole('button', { name: 'Cancel', exact: true }).click(); await isOne(['Term 1 materials', 'Unit 1', 'Unit 2', 'Unit 3'], 'Move to…');
+    return s;
+  },
   'My Files on phones: a list, ⋮ opens an action sheet, and + makes something': async (b) => {
     const s = await session(b);
     await s.p.evaluate(() => {

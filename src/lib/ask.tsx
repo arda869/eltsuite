@@ -9,8 +9,10 @@ if (typeof document !== 'undefined') queueMicrotask(installDialogFocus);
 // The app's own "are you sure?", notice and question boxes, in place of the browser's grey ones.
 // ask() resolves true or false, tell() when it is closed, askText() with the text or null.
 
-type Req = { kind: 'ask' | 'tell' | 'text'; message: string; ok: string; cancel: string; danger: boolean; value: string; resolve: (v: unknown) => void };
+type Req = { kind: 'ask' | 'tell' | 'text'; message: string; ok: string; cancel: string; danger: boolean; value: string; check?: (v: string) => string; resolve: (v: unknown) => void };
 type Opts = { ok?: string; cancel?: string; danger?: boolean; title?: string };
+// check: what is wrong with the text as it stands, said under the box (it stays open); '' when it is fine.
+type TextOpts = Opts & { check?: (v: string) => string };
 
 let push: ((r: Req) => void) | null = null;
 const queue: Req[] = [];
@@ -68,8 +70,8 @@ export function onBackdrop(close: () => void) {
     },
   };
 }
-export function askText(message: string, value = '', o: Opts = {}) {
-  return open({ kind: 'text', message, ok: o.ok ?? 'Done', cancel: o.cancel ?? 'Cancel', danger: false, value }) as Promise<string | null>;
+export function askText(message: string, value = '', o: TextOpts = {}) {
+  return open({ kind: 'text', message, ok: o.ok ?? 'Done', cancel: o.cancel ?? 'Cancel', danger: false, value, check: o.check }) as Promise<string | null>;
 }
 
 export function AskHost() {
@@ -123,12 +125,24 @@ function iconFor(r: Req) {
   return 'question';
 }
 
+function muteHeldEnter() {
+  const held = (e: KeyboardEvent) => { if (e.key === 'Enter' && e.repeat) e.preventDefault(); };
+  const up = () => { window.removeEventListener('keydown', held, true); window.removeEventListener('keyup', up, true); };
+  window.addEventListener('keydown', held, true);
+  window.addEventListener('keyup', up, true);
+}
+
 function AskBox({ r, done }: { r: Req; done: (v: unknown) => void }) {
   const [text, setText] = useState(r.value);
+  const [wrong, setWrong] = useState('');
   const okRef = useRef<HTMLButtonElement>(null);
   const inRef = useRef<HTMLInputElement>(null);
   const no = () => done(r.kind === 'ask' ? false : r.kind === 'text' ? null : undefined);
-  const yes = () => done(r.kind === 'ask' ? true : r.kind === 'text' ? text : undefined);
+  const yes = () => {
+    const bad = r.kind === 'text' ? r.check?.(text) : '';
+    if (bad) return setWrong(bad), inRef.current?.focus();
+    done(r.kind === 'ask' ? true : r.kind === 'text' ? text : undefined);
+  };
   // Focus once, when it opens (not on every key typed).
   useEffect(() => {
     if (r.kind === 'text') inRef.current?.select();
@@ -156,7 +170,16 @@ function AskBox({ r, done }: { r: Req; done: (v: unknown) => void }) {
         </span>
         <p className="ask-head">{head}</p>
         {rest && <p className="ask-rest">{rest}</p>}
-        {r.kind === 'text' && <input ref={inRef} className="ask-input" aria-label={head} enterKeyHint="done" value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && (e.preventDefault(), yes())} />}
+        {r.kind === 'text' && <input ref={inRef} className="ask-input" aria-label={head} enterKeyHint="done" value={text} aria-invalid={wrong ? true : undefined} aria-describedby={wrong ? 'ask-wrong' : undefined} onChange={(e) => (setText(e.target.value), setWrong(''))} onKeyDown={(e) => {
+          if (e.key !== 'Enter') return;
+          // One press is one answer: a key held down neither answers a box that has just opened nor, once
+          // it closes, presses the button it was opened from again.
+          e.preventDefault();
+          if (e.repeat) return;
+          muteHeldEnter();
+          yes();
+        }} />}
+        {wrong && <p className="error" id="ask-wrong" role="alert">{wrong}</p>}
         <span className="ask-acts">
           {r.kind !== 'tell' && (
             <button type="button" className="btn" onClick={no}>
