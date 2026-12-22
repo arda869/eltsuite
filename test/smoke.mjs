@@ -4055,6 +4055,9 @@ const J = {
       if (!(await p.locator('.sp-pill').innerText()).includes('Search ELT Suite')) throw Error(`${name}: the box in the bar should say “Search ELT Suite”.`);
       if (await p.locator('.apps-grid-btn').count() !== 1) throw Error(`${name} should have the apps grid.`);
       if (await p.getByText('Designer', { exact: true }).count()) throw Error(`${name} still says Designer.`);
+      // The small line starts exactly above the name (words, not boxes: a link's padding would move them).
+      const lefts = await p.evaluate(() => ['.suite-path > :first-child', '.suite-title'].map((q) => { const r = document.createRange(); r.selectNodeContents(document.querySelector('.suite-topbar ' + q)); return r.getBoundingClientRect().left; }));
+      if (Math.abs(lefts[0] - lefts[1]) > 1) throw Error(`${name}: the small line starts ${lefts[0] - lefts[1]} px from the name.`);
       if (main) {
         await p.getByRole('button', { name: main, exact: true }).first().waitFor();
         const filled = await p.locator('main .btn.primary, .af .btn.primary, .shell > :not(.suite-topbar) .btn.primary').evaluateAll((l) => [...new Set(l)].filter((e) => e.offsetWidth).map((e) => e.innerText.trim()));
