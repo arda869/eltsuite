@@ -2586,7 +2586,7 @@ const J = {
     await s.p.getByRole('textbox',{name:'Task title',exact:true}).waitFor();
     mkdirSync('outputs/friday',{recursive:true});
     // A task with something to check, so it has task settings (a task with none has no pane and no handle).
-    const withSettings=async()=>{await s.p.getByRole('button',{name:/Your experiences/}).click();await s.p.getByRole('textbox',{name:'Task title',exact:true}).waitFor();};
+    const withSettings=async()=>{await s.p.getByRole('button',{name:/Your experiences/}).click();await s.p.waitForFunction(()=>document.querySelector('[aria-label="Task title"]')?.value==='Your experiences');};
     for(const theme of ['light','dark'])for(const width of [1280,1100,900,785,390]){
       if(width===1280){await s.p.setViewportSize({width,height:900});await s.p.reload();await s.p.getByRole('textbox',{name:'Task title',exact:true}).waitFor();await withSettings();}
       await s.p.setViewportSize({width,height:900});
@@ -4248,7 +4248,7 @@ const J = {
     p.on('pageerror',e=>errors.push(e.message));
     await p.goto(BASE+'/');
     const shots=await p.evaluate(async()=>(await import('/src/public/shots.ts')).SHOTS);
-    const want=['h1Laptop','h1Phone','h1Paper','t1','t2','t3','t4','t5','t6','d1Before','d1After','d2Before','d2After','d3Screen','d3Paper','d4Before','d4After','d5Before','d5After','r1','r3','r7','r8'];
+    const want=['h1Laptop','h1Phone','h1Paper','t1','t2','t3','t4','t5','t6','d1Before','d1After','d2Before','d2After','d3Screen','d3Paper','d4Before','d4After','d5Before','d5After','r1','r7','r8'];
     if(Object.keys(shots).join('|')!==want.join('|'))throw Error('The shots are not the agreed set: H1, T1–T6, D1–D5 before and after, and the Tour’s own');
     for(const [key,shot] of Object.entries(shots)){
       if(!/^\/shots\/[a-z0-9-]+\.webp$/.test(shot.src))throw Error(key+' is not a WebP in /shots');
@@ -8899,6 +8899,8 @@ const J = {
     await p.evaluate(() => (localStorage.setItem('ll.sheetView', '1'), window.dispatchEvent(new CustomEvent('elt:lesson-view', { detail: 'paper' }))));
     // The Paper view: the same numbers in the tasks, and the worksheets after the lesson, the board right way round.
     await p.waitForFunction(() => document.querySelector('.sh-worksheets')?.shadowRoot?.querySelectorAll('.ws-sheet').length === 3, null, { timeout: 20000 });
+    // The tasks are drawn one after another: read the page when the last worksheet is named in its task.
+    await p.waitForFunction(() => [...document.querySelectorAll('.sh-hit > div')].some((e) => e.shadowRoot?.textContent.includes('Worksheet 3')), null, { timeout: 20000 }).catch(() => {});
     const view = await p.evaluate(() => {
       const lesson = [...document.querySelectorAll('.sh-hit > div')].map((e) => e.shadowRoot?.textContent ?? '').join(' '), root = document.querySelector('.sh-worksheets').shadowRoot, land = root.querySelector('.page.land').getBoundingClientRect(), sheet = document.querySelector('.sh-sheet').getBoundingClientRect();
       return { lesson, land: land.width > land.height, asWide: Math.abs(land.width - sheet.width) < 3, codes: document.querySelectorAll('.sh-sheet').length };
@@ -9025,7 +9027,8 @@ const J = {
     await p.goto(`${BASE}/class/${classId}`);
     await see(p, 'text=Make your first lesson', 'how to start in an empty class');
     await p.getByRole('button', { name: 'Make a lesson', exact: true }).click();
-    await p.getByRole('textbox', { name: 'Title', exact: true }).fill('My first lesson');
+    await p.getByRole('menuitem', { name: 'Online lesson', exact: true }).click();
+    await p.getByRole('dialog', { name: 'Online lesson', exact: true }).getByLabel('Name', { exact: true }).fill('My first lesson');
     await p.keyboard.press('Enter');
     await p.waitForURL(/\/class\/[^/]+\/lesson\/[^/]+/);
     await p.getByRole('textbox', { name: 'Task title', exact: true }).waitFor();
