@@ -47,3 +47,6 @@
 /* One cue card, the same for everyone: an open card, with no private band. */
 .ca-cue-open { border-radius: 16px; background: var(--paper); border: 1.5px solid var(--hair); padding: 16px 20px; }
 .fb-on .ca-cues-one { max-width: 720px; margin-inline: auto; }
+/* In a small square the clue number keeps its corner and the letter moves clear of it. */
+.fb-on .ca-tg-cw .pq-cw-n { font-size: 8px; line-height: 1; top: 1px; left: 2px; }
+.fb-on .ca-tg-cw .pq-cw-cell:has(.pq-cw-n) :is(input, b) { padding: 6px 0 0 7px; box-sizing: border-box; }
