@@ -11,7 +11,7 @@ import { newMedia } from '../editor/MediaNode';
 // A PDF with notes on it: text boxes that hold anything a task can (text, IPA, gaps, choices)
 // and highlights. The same nodes work in a lesson and in a PDF in Files.
 
-export type PdfTool = 'select' | 'text' | 'mark' | 'draw' | 'shape' | 'erase';
+export type PdfTool = 'select' | 'text' | 'mark' | 'draw' | 'shape' | 'erase' | 'edit';
 export type ShapeKind = 'arrow' | 'line' | 'rect' | 'ellipse' | 'tick' | 'cross' | 'signA' | 'signB';
 const STAMPS: ShapeKind[] = ['tick', 'cross', 'signA', 'signB'];
 import { MARK_COLORS, INK_COLORS, inkColor } from './colours';
@@ -77,7 +77,7 @@ function BlockView({ node, editor, getPos }: NodeViewProps) {
   const editable = editor.isEditable;
   const tool = editable ? store.tool : 'select';
   const down = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (!editable || tool === 'select' || e.button !== 0) return;
+    if (!editable || tool === 'select' || tool === 'edit' || e.button !== 0) return;
     if ((e.target as HTMLElement).closest('.pdf-box, .pdf-mark, .pdf-tools')) return;
     const r = e.currentTarget.getBoundingClientRect();
     if (tool === 'erase') {
@@ -237,9 +237,11 @@ const Ic = ({ d }: { d: string }) => (
     <path d={d} />
   </svg>
 );
+// Edit text (the PDF’s own words) is only in the PDF app: in a lesson, a PDF is a copy.
 export const TOOLS: { k: PdfTool; label: string; key: string; tip: string; icon: string; hint: string }[] = [
   { k: 'select', label: 'Select', key: 'V', tip: 'Select: write in boxes, move them by their handle', icon: 'M5 3l13 8-6 1.5L9 19z', hint: '' },
   { k: 'text', label: 'Text', key: 'T', tip: 'Text box: then click on the page where it goes', icon: 'M5 6V4h14v2M12 4v16M9 20h6', hint: 'Click on the page where the text box goes.' },
+  { k: 'edit', label: 'Edit text', key: 'W', tip: 'Edit text: change the words of the PDF itself', icon: 'M4 20l1-4.5L16.5 4a2.1 2.1 0 0 1 3 3L8 18.5zM14.5 6l3 3M12 20h8', hint: '' },
   { k: 'mark', label: 'Highlight', key: 'H', tip: 'Highlight: then drag across the words', icon: 'M4 20h16M7 16l2-6 7-7 3 3-7 7-6 2zM13 6l3 3', hint: 'Drag across the words you want to highlight.' },
   { k: 'draw', label: 'Draw', key: 'D', tip: 'Draw freely on the page', icon: 'M4 20c3-1 4-4 6-7s4-7 7-8c2-1 3 1 2 3-2 4-8 6-11 9-1.5 1.5-2 3-4 3z', hint: 'Draw on the page with the mouse, a pen or your finger.' },
   { k: 'shape', label: 'Shapes', key: 'S', tip: 'Shapes and stamps: arrows, lines, boxes, circles, ticks, crosses and Learner A or B', icon: 'M3.5 13.5h7v7h-7zM17 3.5a3.5 3.5 0 1 1 0 7 3.5 3.5 0 0 1 0-7zM13.5 20.5l7-7', hint: 'Drag on the page for a line, arrow, box or circle. Click once for a tick, cross or Learner sign.' },
@@ -253,12 +255,12 @@ export const toolHint = (e: Editor) => {
 export const usePdfTool = useTool;
 const RECORDING: QCmd = { key: 'media', label: 'Recording', run: (e) => void e.chain().focus().insertContent(newMedia()).run() };
 
-export function ToolButtons({ editor, options = true, labels = true }: { editor: Editor; options?: boolean; labels?: boolean }) {
+export function ToolButtons({ editor, options = true, labels = true, words = false }: { editor: Editor; options?: boolean; labels?: boolean; words?: boolean }) {
   const store = useTool(editor);
   return (
     <span className="pdf-tool-seg" role="radiogroup" aria-label="Tool">
-      {TOOLS.map((t) => (
-        <button key={t.k} type="button" role="radio" aria-checked={store.tool === t.k && !store.pending} aria-keyshortcuts={t.key} aria-label={t.label} className={'pdf-tb' + (store.tool === t.k && !store.pending ? ' on' : '')} data-tip={`${t.tip} (${t.key})`} onMouseDown={(e) => e.preventDefault()} onClick={() => setPdfTool(editor, t.k)}>
+      {TOOLS.filter((t) => words || t.k !== 'edit').map((t) => (
+        <button key={t.k} type="button" role="radio" aria-checked={store.tool === t.k && !store.pending} aria-keyshortcuts={t.key} aria-label={t.label} className={'pdf-tb' + (t.k === 'edit' ? ' edit' : '') + (store.tool === t.k && !store.pending ? ' on' : '')} data-tip={`${t.tip} (${t.key})`} onMouseDown={(e) => e.preventDefault()} onClick={() => setPdfTool(editor, t.k)}>
           <Ic d={t.icon} />
           {labels && <span className="pdf-tb-l">{t.label}</span>}
         </button>

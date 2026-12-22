@@ -7,6 +7,7 @@ import {documentChrome,highlightJourney} from './tuesday-latest.mjs';
 import {documentSharing} from './document-sharing.mjs';
 import {standaloneLinksGone} from './standalone-links-gone.mjs';
 import {resourcesLayout,fieldCut} from './resources-layout.mjs';
+import { editRefused, editTogether, editWords } from './pdf-edit-journey.mjs';
 import {chooseSelect} from './select.mjs';
 import {tuesdayForms,tuesdayLinks} from './tuesday.mjs';
 import {reviewAi,returnDuringAi,backgroundSongAudit,suiteCohesionAudit} from './cohesion.mjs';
@@ -1802,6 +1803,9 @@ const J = {
     if (process.env.SHOT_DIR) await s.p.screenshot({ path: `${process.env.SHOT_DIR}/kinds-case-live.png` });
     return s;
   },
+  'PDF: change the page’s own words, undo, download and go back to the original': async b => { const s = await session(b); return editWords(s, BASE, A11Y && axe, A11Y_FOUND); },
+  'PDF: two teachers change words at once, and pages turn under them': async b => { const s = await session(b); return editTogether(s, BASE); },
+  'PDF: pages whose words can’t be changed say why': async b => { const s = await session(b); return editRefused(s, BASE, A11Y && axe, A11Y_FOUND); },
   'SuiteScript PDF picker uses an authorised Organisation File': async b => {
     const s = await session(b);
     const { PDFDocument, StandardFonts, rgb } = await import('pdf-lib');

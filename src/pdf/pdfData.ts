@@ -2,6 +2,7 @@ import { collection, doc, getDoc, getDocs, setDoc, updateDoc, serverTimestamp } 
 import type { PDFDocumentProxy } from 'pdfjs-dist';
 import { db } from '../lib/firebase';
 import { mediaCol, mediaDoc } from '../lib/media';
+import { editsVersion, isLive, keptEdits, liveEdits } from './edit/records';
 
 // PDF files. The file is kept in parts (a database document holds up to 1 MB): in the file itself
 // for a PDF in Files ("file:<id>"), or in a class's media for a PDF in a lesson ("media:<id>").
@@ -49,11 +50,11 @@ export async function pageSizes(pdf: PDFDocumentProxy): Promise<PageSize[]> {
 
 // A PDF in Files: its parts live in the file.
 const filePart = (id: string, k: number) => doc(db, 'sharedDocs', id, 'pdf', 'p' + k);
-export async function saveFilePdf(id: string, bytes: Uint8Array, pages: PageSize[]) {
+export async function saveFilePdf(id: string, bytes: Uint8Array, pages: PageSize[], rev = 0) {
   const parts = split(bytes);
   await Promise.all(parts.map((p, k) => setDoc(filePart(id, k), { part: k, data: toBase64(p) })));
   await updateDoc(doc(db, 'sharedDocs', id), { size: Math.round((bytes.length * 4) / 3), updatedAt: serverTimestamp() });
-  await setDoc(doc(db, 'sharedDocs', id, 'pdf', 'info'), { parts: parts.length, bytes: bytes.length, pages });
+  await setDoc(doc(db, 'sharedDocs', id, 'pdf', 'info'), { parts: parts.length, bytes: bytes.length, pages, rev });
 }
 // A PDF in a class, for a lesson.
 export async function saveClassPdf(classId: string, bytes: Uint8Array, pages: PageSize[], title: string) {
@@ -66,8 +67,8 @@ export async function saveClassPdf(classId: string, bytes: Uint8Array, pages: Pa
 
 const cache = new Map<string, Promise<Uint8Array>>();
 // src: "file:<id>" or "media:<id>" (in the class given).
-// The PDF's bytes. `rev` goes up when its pages change (Page tools), so a new copy is read.
-export function loadPdf(src: string, classId = '', rev = 0): Promise<Uint8Array> {
+// The PDF as uploaded. `rev` goes up when its pages change (Page tools), so a new copy is read.
+export function loadOriginalPdf(src: string, classId = '', rev = 0): Promise<Uint8Array> {
   const key = (src.startsWith('media:') ? classId + '/' + src : src) + (rev ? '#' + rev : '');
   if (!cache.has(key)) {
     const p = (async () => {
@@ -92,6 +93,28 @@ export function loadPdf(src: string, classId = '', rev = 0): Promise<Uint8Array>
     cache.set(key, p);
   }
   return cache.get(key)!;
+}
+// The PDF as it reads now: the upload, with every change made to its own words (src/pdf/edit). The
+// engine loads only for a file that has changes.
+const changed = new Map<string, Promise<Uint8Array>>();
+export async function loadPdf(src: string, classId = '', rev = 0): Promise<Uint8Array> {
+  if (!src.startsWith('file:')) return loadOriginalPdf(src, classId, rev);
+  const id = src.slice(5);
+  let edits = isLive(src) ? liveEdits(src) : [], at = rev;
+  if (!isLive(src)) {
+    const known = await getDoc(doc(db, 'sharedDocs', id, 'pdf', 'info')).then((s) => s.data()?.rev as number | undefined, () => undefined);
+    const kept = await keptEdits(id, known ?? null);
+    if (kept) { edits = kept.edits; at = kept.rev; }
+  }
+  if (!edits.length) return loadOriginalPdf(src, classId, rev);
+  const key = `${src}#${at}~${isLive(src) ? editsVersion(src) : JSON.stringify(edits)}`;
+  if (!changed.has(key)) {
+    const p = import('./edit/client').then((m) => m.editedFile({ src, rev: at }, edits));
+    p.catch(() => changed.delete(key));
+    changed.clear(); // a changed copy is remade in a moment; keep one
+    changed.set(key, p);
+  }
+  return changed.get(key)!;
 }
 export function forgetPdf(src: string) {
   for (const k of [...cache.keys()]) if (k === src || k.startsWith(src + '#') || k.endsWith('/' + src)) cache.delete(k);
