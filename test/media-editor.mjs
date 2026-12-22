@@ -200,3 +200,36 @@ export async function oldAddresses(s, base) {
     await p.goBack(); await p.waitForURL('**/classes');
   }
 }
+
+export async function inLessons(s, base, axe, out, shots) {
+  const { p, demo } = s;
+  await p.setViewportSize({ width: 1440, height: 900 });
+  const cafe = await savedSound(p, demo);
+  await p.evaluate(async ({ classId, itemId }) => {
+    const fire = await import('/test/mock/firestore.ts');
+    await fire.setDoc(fire.doc({}, 'classes', classId, 'items', itemId, 'tasks', 'empty-media'), { kind: 'task', order: 92, title: 'Watch', content: { type: 'doc', content: [{ type: 'media', attrs: { media: '' } }] } });
+  }, demo);
+  // An empty Sound or video block offers both kinds, in one place.
+  await p.goto(`${base}/class/${demo.classId}/lesson/${demo.itemId}`);
+  await p.getByText('Watch', { exact: true }).first().click();
+  const tile = p.getByRole('group', { name: 'Media Editor' }).first(); await tile.waitFor({ timeout: 30000 }); await tile.scrollIntoViewIfNeeded();
+  await shots?.('17-lesson-block');
+  await tile.getByRole('button', { name: 'A video' }).click();
+  await p.getByRole('dialog').getByLabel('Video name').waitFor({ timeout: 30000 }); await p.waitForTimeout(500);
+  await axe(p, 'A video from a lesson block', out);
+  await shots?.('17-lesson-video');
+  assert.match(p.url(), /\/lesson\//, 'the lesson stays where it is');
+
+  // Record together: a link sent before the move still opens the session, in Media Editor.
+  const call = await p.evaluate(async () => (await import('/src/lib/studio.ts')).createSession({ uid: 'teacher1', name: 'Arda' }, [{ uid: 't2', name: 'Noor' }], 'Café dialogue'));
+  await p.goto(`${base}/studio/session/${call}`); await p.waitForURL(`**/media/together/${call}`);
+  await p.locator('.ed-title', { hasText: 'Café dialogue' }).waitFor({ timeout: 30000 });
+  assert.equal(await p.title(), 'Media Editor · ELT Suite');
+
+  // A QR code printed before the move still plays, on a phone.
+  await p.setViewportSize({ width: 390, height: 844 });
+  await p.goto(`${base}/play/${demo.classId}/${cafe.mediaId}`);
+  await p.getByRole('button', { name: /^Play/ }).first().waitFor({ timeout: 30000 });
+  assert.equal(await p.evaluate(() => location.pathname), `/play/${demo.classId}/${cafe.mediaId}`);
+  await shots?.('17-play-390');
+}
