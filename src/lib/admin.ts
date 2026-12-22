@@ -548,8 +548,8 @@ export const APP_LIST: { k: string; name: string; about: string }[] = [
   { k: 'timetable', name: 'Timetable', about: 'Classes and meetings, week by week' },
   { k: 'rooms', name: 'Rooms', about: 'Audio and video calls, and each class’s video room' },
   { k: 'files', name: 'My Files', about: 'Lessons, documents, flashcards and reading' },
-  { k: 'messages', name: 'Messages', about: 'Chats with learners and other teachers' },
-  { k: 'colleagues', name: 'Colleagues', about: 'Sharing lessons and files with other teachers' },
+  { k: 'messages', name: 'Messages', about: 'In People: chats with learners and other teachers' },
+  { k: 'colleagues', name: 'Colleagues', about: 'In People: the teachers they work with, and what they share' },
 ];
 
 export type OrgClass = ClassDocLike & { id: string };

@@ -14,7 +14,7 @@ import { UiIcon } from './UiIcon';
 import { PersonFace } from './avatars';
 import { CallButtons } from './Rooms';
 import { openMenuAt } from './ContextMenu';
-import { getListAt, setListAt, useListAt, useMessagesHidden } from './messagesList';
+import { getListAt, onPeople, setListAt, useListAt, useMessagesHidden } from './messagesList';
 
 // Messages on every screen. The Messages button in the top bar (next to Search and Help) shows how
 // many chats are new and opens a short list. A chat opens in a window that floats at the bottom
@@ -175,15 +175,15 @@ export function ChatDock() {
     chime('in');
     // On a phone, away from Messages: a banner at the top with the message.
     const c = fresh.sort((a, b) => b.lastAt - a.lastAt)[0];
-    if (phoneRef.current && !location.pathname.startsWith('/messages') && !isProxyTab()) setBanner({ id: c.id, at: c.lastAt, title: chatTitle(c, me), name: c.kind === 'group' ? (c.last?.name ?? '').split(' ')[0] : '', text: c.last?.text ?? '' });
+    if (phoneRef.current && !onPeople(location.pathname) && !isProxyTab()) setBanner({ id: c.id, at: c.lastAt, title: chatTitle(c, me), name: c.kind === 'group' ? (c.last?.name ?? '').split(' ')[0] : '', text: c.last?.text ?? '' });
   }, [chats, me]);
   const [banner, setBanner] = useState<Banner | null>(null);
   const phoneRef = useRef(phone);
   phoneRef.current = phone;
-  const bannerEl = banner && phone && !loc.pathname.startsWith('/messages') ? <MsgBanner key={banner.at} b={banner} onDone={() => setBanner(null)} /> : null;
+  const bannerEl = banner && phone && !onPeople(loc.pathname) ? <MsgBanner key={banner.at} b={banner} onDone={() => setBanner(null)} /> : null;
 
   const away = useMessagesHidden();
-  const hidden = !me || isProxyTab() || (phone && !gameExpanded) || loc.pathname.startsWith('/messages') || /^\/(quiz|game)(\/|-host\/|$)/.test(loc.pathname) || loc.pathname.startsWith('/play/') || loc.pathname.startsWith('/r/') || loc.pathname.startsWith('/studio') || loc.pathname.startsWith('/call/') || away;
+  const hidden = !me || isProxyTab() || (phone && !gameExpanded) || onPeople(loc.pathname) || /^\/(quiz|game)(\/|-host\/|$)/.test(loc.pathname) || loc.pathname.startsWith('/play/') || loc.pathname.startsWith('/r/') || loc.pathname.startsWith('/studio') || loc.pathname.startsWith('/call/') || away;
   if (hidden) return bannerEl;
   const list = chats ?? [];
   const unread = list.filter((c) => unreadIn(c, me!)).length;
@@ -359,14 +359,14 @@ function DockWindow({ me, w, chats, onNew, onPick, onMore, onClose }: { me: stri
             <WinIcon d="M5 12h14" />
           </button>
         )}
-        {/* No "larger": the full Messages page (open in a new tab, next) is the big view. A window
+        {/* No "larger": the full page in People (next) is the big view. A window
             left large from before can still go back. */}
         {w.max && (
           <button type="button" className="icon-btn dock-ic" onClick={() => toggleMax(w.id, false)} aria-label="Smaller" data-tip="Smaller">
             <WinIcon d="M4 9h5V4M20 9h-5V4M4 15h5v5M20 15h-5v5" />
           </button>
         )}
-        <Link to={cur ? `/messages?c=${cur.id}` : '/messages'} className="icon-btn dock-ic" aria-label="Open in Messages" data-tip="Open in Messages" onClick={() => (onClose ? onClose() : closeWin(w.id))}>
+        <Link to={cur ? `/people?c=${cur.id}` : '/people'} className="icon-btn dock-ic" aria-label={`Open in ${dir?.me.role === 'learner' ? 'Messages' : 'People'}`} data-tip={`Open in ${dir?.me.role === 'learner' ? 'Messages' : 'People'}`} onClick={() => (onClose ? onClose() : closeWin(w.id))}>
           <WinIcon d="M14 4h6v6M20 4l-8 8M10 5H6a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-4" />
         </Link>
         <button type="button" className="icon-btn dock-ic" onClick={() => go('close')} aria-label="Close" data-tip="Close">
@@ -502,7 +502,7 @@ function MsgBanner({ b, onDone }: { b: Banner; onDone: () => void }) {
         start.current = null;
         if (s0?.moved) return dx > 70 ? leave() : setDx(0);
         onDone();
-        navigate(`/messages?c=${b.id}`);
+        navigate(`/people?c=${b.id}`);
       }}
       onPointerCancel={() => ((start.current = null), setDx(0))}
     >

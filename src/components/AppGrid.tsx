@@ -2,9 +2,11 @@ import { useAuth } from '../lib/auth';
 import { useSuper, useAppOn, useOrgs } from '../lib/admin';
 
 // The apps in the suite: one account, every app.
+// only: 'learner' is not in a teacher's list; 'site' is in no list (People took over Colleagues, and
+// Messages for teachers), but the public pages still show it by its name.
 // Glyphs are SVG markup shared by the launcher, top-bar logo, tab favicon and sign-in orbit.
 
-type App = { k: string; glyph: string; name: string; group: 'teach' | 'make' | 'share' | 'develop' | 'run'; about: string; to?: string; soon?: boolean; teacher?: boolean; color: string; icon: JSX.Element };
+type App = { k: string; glyph: string; name: string; group: 'teach' | 'make' | 'share' | 'develop' | 'run'; about: string; to?: string; soon?: boolean; teacher?: boolean; only?: 'learner' | 'site'; color: string; icon: JSX.Element };
 
 export function AppGlyph({ glyph, size = 26, strokeWidth = 1.75 }: { glyph: string; size?: number; strokeWidth?: number }) {
   return (
@@ -29,6 +31,7 @@ export const APP_MARKS = {
   files: "<path d=\"M3.5 7.3A1.8 1.8 0 0 1 5.3 5.5h3.9l2 2.3h7.5a1.8 1.8 0 0 1 1.8 1.8v8.6a1.8 1.8 0 0 1-1.8 1.8H5.3a1.8 1.8 0 0 1-1.8-1.8z\"/><path d=\"M3.5 10.8h17\"/>",
   resourcehub: "<path d=\"M4 6.2A1.2 1.2 0 0 1 5.2 5h13.6A1.2 1.2 0 0 1 20 6.2v2.3H4z\"/><path d=\"M5 8.5h14v10.3a1.7 1.7 0 0 1-1.7 1.7H6.7A1.7 1.7 0 0 1 5 18.8z\"/><path d=\"M9.8 12h4.4\"/><path d=\"M8 3.2h8\"/>",
   messages: "<path d=\"M5.5 5h13A2 2 0 0 1 20.5 7v8a2 2 0 0 1-2 2H11l-4.5 3.3V17H5.5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z\"/><path d=\"M8.2 11h.01M12 11h.01M15.8 11h.01\" stroke-width=\"2.8\"/>",
+  people: "<circle cx=\"8.7\" cy=\"9\" r=\"3\"/><path d=\"M3.3 19.5a5.4 5.4 0 0 1 10.8 0\"/><path d=\"M13.5 4.5h5a2 2 0 0 1 2 2V10a2 2 0 0 1-2 2h-1.3L15 14v-2\"/>",
   colleagues: "<circle cx=\"9\" cy=\"8.6\" r=\"3.1\"/><path d=\"M3.4 19.6a5.6 5.6 0 0 1 11.2 0\"/><circle cx=\"16.5\" cy=\"9.4\" r=\"2.5\"/><path d=\"M15.9 14.2a4.6 4.6 0 0 1 4.7 5.4\"/>",
   linguistics: "<path d=\"M4 18.5 8.3 5.5h.4l4.3 13M5.7 14h5.6\"/><path d=\"M17.4 18.7c-1.9 0-3.4-1.4-3.4-3.3s1.5-3.4 3.4-3.4 3.2 1.4 3.2 3.4v3.3M20.6 12.2v2\"/>",
   superadmin: "<path d=\"M12 3.3 19 6v5.4c0 4.3-3 7.6-7 8.8-4-1.2-7-4.5-7-8.8V6z\"/><path d=\"M9.2 12.1l2 2 3.7-3.9\"/>",
@@ -54,15 +57,16 @@ const APPS: App[] = [
   { k: 'pdf', group: 'make', name: 'PDF', about: 'PDFs to write on, alone or together', to: '/pdf', teacher: true, color: '#a6463a', glyph: APP_MARKS.pdf, icon: I(APP_MARKS.pdf) },
   { k: 'video', group: 'make', name: 'Video editor', about: 'Edit classroom videos and reuse characters', to: '/studio/video', teacher: true, color: '#487d87', glyph: APP_MARKS.video, icon: I(APP_MARKS.video) },
   { k: 'recordings', group: 'make', name: 'Recordings', about: 'Recordings with scripts, to use in any lesson', to: '/recordings', teacher: true, color: '#a8473a', glyph: APP_MARKS.recordings, icon: I(APP_MARKS.recordings) },
-  { k: 'messages', group: 'share', name: 'Messages', about: 'Chats with learners and colleagues', to: '/messages', color: '#7a4fa3', glyph: APP_MARKS.messages, icon: I(APP_MARKS.messages) },
-  { k: 'colleagues', group: 'share', name: 'Colleagues', about: 'The teachers you work with, and what you share', to: '/colleagues', teacher: true, color: '#4f6b7a', glyph: APP_MARKS.colleagues, icon: I(APP_MARKS.colleagues) },
+  { k: 'people', group: 'share', name: 'People', about: 'Your colleagues, your learners and your chats', to: '/people', teacher: true, color: '#7a4fa3', glyph: APP_MARKS.people, icon: I(APP_MARKS.people) },
+  { k: 'messages', group: 'share', name: 'Messages', about: 'Chats with learners and colleagues', to: '/people', only: 'learner', color: '#7a4fa3', glyph: APP_MARKS.messages, icon: I(APP_MARKS.messages) },
+  { k: 'colleagues', group: 'share', name: 'Colleagues', about: 'The teachers you work with, and what you share', to: '/people?show=colleagues', teacher: true, only: 'site', color: '#4f6b7a', glyph: APP_MARKS.colleagues, icon: I(APP_MARKS.colleagues) },
   { k: 'superadmin', group: 'run', name: 'Super Admin', about: 'Every teacher, organisation and app switch', to: '/admin', teacher: true, color: '#2f2e2d', glyph: APP_MARKS.superadmin, icon: I(APP_MARKS.superadmin) },
   { k: 'orgadmin', group: 'run', name: 'Organisation admin', about: 'Your organisation’s teachers, rules, branding and library', to: '/org-admin', teacher: true, color: '#5d6f80', glyph: APP_MARKS.orgadmin, icon: I(APP_MARKS.orgadmin) },
   { k: 'timetable', group: 'teach', name: 'Timetable', about: 'Your classes and meetings, week by week', to: '/timetable', teacher: true, color: '#8a6a4a', glyph: APP_MARKS.timetable, icon: I(APP_MARKS.timetable) },
   { k: 'rooms', group: 'teach', name: 'Rooms', about: 'Audio and video calls, and your classes’ video rooms', to: '/rooms', teacher: true, color: '#3b7f7a', glyph: APP_MARKS.rooms, icon: I(APP_MARKS.rooms) },
 ];
 // For the sign-in page's picture of the suite.
-export const SUITE_APPS: readonly Pick<App, 'k' | 'name' | 'about' | 'color' | 'glyph' | 'to' | 'teacher'>[] = APPS;
+export const SUITE_APPS: readonly Pick<App, 'k' | 'name' | 'about' | 'color' | 'glyph' | 'to' | 'teacher' | 'only'>[] = APPS;
 
 // An app's own logo: its symbol, white, on a square of its colour. Shown top left in the app.
 // White symbols on a coloured tile look heavier than the same line on paper, so the tile's lines
@@ -81,7 +85,7 @@ export function AppLogo({ k, size = 30 }: { k: string; size?: number }) {
 
 // Teaching first, then the apps you make and keep materials in, then where ideas come from, then people.
 // Running ELT Suite comes last.
-const ORDER = ['home', 'classes', 'lessons', 'timetable', 'rooms', 'collab', 'pdf', 'recordings', 'video', 'files', 'resourcehub', 'messages', 'colleagues', 'superadmin', 'orgadmin'];
+const ORDER = ['home', 'classes', 'lessons', 'timetable', 'rooms', 'collab', 'pdf', 'recordings', 'video', 'files', 'resourcehub', 'people', 'messages', 'superadmin', 'orgadmin'];
 const rank = (k: string) => (ORDER.indexOf(k) + 1 || 99);
 
 // Fetch an app's code as the pointer reaches its tile, before navigation starts.
@@ -97,8 +101,8 @@ const appModules: Record<string, () => Promise<unknown>> = {
   recordings: () => import('../pages/AppFiles'),
   files: () => import('../pages/MediaArchive'),
   resourcehub: () => import('../resourceHub/ResourceHubPage'),
-  messages: () => import('../pages/MessagesPage'),
-  colleagues: () => import('../pages/ColleaguesPage'),
+  people: () => import('../pages/people/PeoplePage'),
+  messages: () => import('../pages/people/PeoplePage'),
   superadmin: () => import('../pages/AdminPage'),
   orgadmin: () => import('../pages/AdminPage'),
   video: () => import('../video/VideoEditor'),
@@ -136,7 +140,7 @@ export function useSuiteApps() {
   // Super Admin is for super admins; Organisation admin, for the admins of an organisation.
   const owner = useSuper() === true;
   const adminOf = useOrgs(false, teacher ? user?.email : null);
-  const show = (k: string) => (k === 'home' ? true : k === 'superadmin' ? owner : k === 'orgadmin' ? !!adminOf?.length : on(k));
+  const show = (k: string) => (k === 'home' ? true : k === 'superadmin' ? owner : k === 'orgadmin' ? !!adminOf?.length : k === 'people' ? on('messages') || on('colleagues') : on(k));
   const groupRank = (g: App['group']) => ['teach', 'make', 'develop', 'share', 'run'].indexOf(g);
-  return APPS.filter((a) => a.to && (teacher || (!a.teacher && !a.soon)) && show(a.k)).sort((x, y) => groupRank(x.group) - groupRank(y.group) || rank(x.k) - rank(y.k)).map((a) => ({ ...a, warm: () => warmApp(a.k) }));
+  return APPS.filter((a) => a.to && (teacher ? !a.only : !a.teacher && !a.soon) && show(a.k)).sort((x, y) => groupRank(x.group) - groupRank(y.group) || rank(x.k) - rank(y.k)).map((a) => ({ ...a, warm: () => warmApp(a.k) }));
 }

@@ -75,7 +75,7 @@ export function ShareDialog({ what, onClose }: { what: ShareWhat; onClose: () =>
         onPick={(o) => { setPeople((p) => (p.includes(o.key) ? p : [...p, o.key])); setMode('people'); }}
         onUnpick={() => {}}
       />
-      {colleagues?.length === 0 && <p className="s2-msg">No colleagues yet. <Link to="/colleagues">Invite a colleague</Link> first, or share with anyone who has the link.</p>}
+      {colleagues?.length === 0 && <p className="s2-msg">No colleagues yet. <Link to="/people?invite">Invite a colleague</Link> first, or share with anyone who has the link.</p>}
       <section>
         <h3>People with access</h3>
         <div className="s2-list">

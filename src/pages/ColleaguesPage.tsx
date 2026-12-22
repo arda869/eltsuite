@@ -1,27 +1,8 @@
-import { lazy, Suspense } from 'react';
 import { Link } from 'react-router-dom';
-import { TopBar } from '../components/TopBar';
-import { Loader } from '../components/Loader';
 import { UiIcon } from '../components/UiIcon';
 
-// Colleagues: the page itself lives in ./colleagues, loaded when it is opened. This file keeps
-// the main navigation for teachers and learners, which many pages use.
-
-const Page = lazy(() => import('./colleagues/Colleagues'));
-export function ColleaguesPage() {
-  return (
-    <Suspense
-      fallback={
-        <div className="shell">
-          <TopBar />
-          <Loader label="Opening your colleagues" />
-        </div>
-      }
-    >
-      <Page />
-    </Suspense>
-  );
-}
+// The main navigation for teachers and learners, which many pages use. The page people had here is
+// part of People now (pages/people).
 
 // No tab bar: the apps button in the top bar leads everywhere, on a phone too. Pages still say
 // which place they are, for later.
@@ -45,7 +26,7 @@ export function LearnerNav({ on, unreadMsgs = 0, unreadThreads = 0, phoneOnly }:
   return (
     <nav aria-label="Main" className={'main-nav' + (phoneOnly ? ' mn-phone' : '')}>
       {tab('/', 'home', 'home', 'Home')}
-      {tab('/messages', 'messages', 'message', 'Messages', unreadMsgs)}
+      {tab('/people', 'messages', 'message', 'Messages', unreadMsgs)}
       {tab('/discuss', 'discuss', 'discuss', 'Discussion', unreadThreads)}
     </nav>
   );

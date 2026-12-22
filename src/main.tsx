@@ -78,8 +78,8 @@ const ChatDock = lazy(() => import('./components/ChatDock').then((m) => ({ defau
 const UsageWatch = lazy(() => import('./lib/usage').then((m) => ({ default: m.UsageWatch })));
 const ColleagueJoin = lazy(() => import('./pages/SharedPage').then((m) => ({ default: m.ColleagueJoin })));
 const SharedPage = lazy(() => import('./pages/SharedPage').then((m) => ({ default: m.SharedPage })));
-const ColleaguesPage = lazy(() => import('./pages/ColleaguesPage').then((m) => ({ default: m.ColleaguesPage })));
-const MessagesPage = lazy(() => import('./pages/MessagesPage').then((m) => ({ default: m.MessagesPage })));
+const PeoplePage = lazy(() => import('./pages/people/PeoplePage'));
+const OldPeopleAddress = lazy(() => import('./pages/people/PeoplePage').then((m) => ({ default: m.OldPeopleAddress })));
 const SettingsPage = lazy(() => import('./pages/SettingsPage').then((m) => ({ default: m.SettingsPage })));
 const VideoEditor = lazy(() => import('./video/VideoEditor').then(m => ({ default: m.VideoEditor })));
 const SoundStudio = lazy(() => import('./pages/Studio').then((m) => ({ default: m.SoundStudio })));
@@ -343,8 +343,9 @@ createRoot(document.getElementById('root')!).render(
           <Route path="/doc/:id" element={<SignedIn><DocPage /></SignedIn>} />
           <Route path="/doc/k/:key" element={<SignedIn><DocPage /></SignedIn>} />
           <Route path="/settings" element={<SignedIn><SettingsPage /></SignedIn>} />
-          <Route path="/messages" element={<SignedIn><MessagesPage /></SignedIn>} />
-          <Route path="/colleagues" element={<TeacherOnly><ColleaguesPage /></TeacherOnly>} />
+          <Route path="/people" element={<SignedIn><PeoplePage /></SignedIn>} />
+          <Route path="/messages" element={<OldPeopleAddress />} />
+          <Route path="/colleagues" element={<TeacherOnly><OldPeopleAddress show="colleagues" /></TeacherOnly>} />
           <Route path="/colleague/:token" element={<ColleagueJoin />} />
           <Route path="/trust" element={<TrustHub />} />
           {['/privacy', '/privacy/learners', '/terms', '/acceptable-use', '/cookies', '/accessibility', '/security', '/services-we-use', '/data-processing'].map((path) => <Route key={path} path={path} element={<TrustPage path={path} />} />)}

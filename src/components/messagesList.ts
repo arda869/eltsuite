@@ -24,6 +24,9 @@ export function useListAt() {
   return at;
 }
 
+// The page itself: People (for learners, Messages). The list and the small windows step aside there.
+export const onPeople = (path: string) => /^\/people(\/|$)/.test(path);
+
 // Screens where chats would get in the way (teaching live, presenting, Rooms) hide Messages while open.
 const hiders = new Set<string>();
 const HIDDEN = 'll-msgs-hidden';

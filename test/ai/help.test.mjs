@@ -31,7 +31,7 @@ test('catalogue links and source files are verified, recording limitations expli
   const ids = library.articles.map(a => a.id);
   assert.equal(ids.length, new Set(ids).size);
   for (const a of library.articles) {
-    assert.match(a.href, /^\/(contact|help|privacy|acceptable-use|classes|reading|rooms|recordings|archive|collab|timetable|settings|linguistics|design|pdf|messages|colleagues|org-admin|studio\/video)$|^\/$/);
+    assert.match(a.href, /^\/(contact|help|privacy|acceptable-use|classes|reading|rooms|recordings|archive|collab|timetable|settings|linguistics|design|pdf|people(\?show=colleagues)?|org-admin|studio\/video)$|^\/$/);
     assert.ok(a.steps.length >= 2);
     for (const source of a.source.split('; ')) assert.ok(readFileSync(new URL('../../' + source, import.meta.url), 'utf8').length > 0);
     validate(selectionSchema, { articleIds: [a.id] });

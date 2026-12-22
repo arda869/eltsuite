@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { collection, doc, getDoc, getDocs, limit, orderBy, query, where } from 'firebase/firestore';
+import { collection, doc, getDoc, getDocs } from 'firebase/firestore';
 import { db } from '../lib/firebase';
 import { useAuth } from '../lib/auth';
 import { useTeacherClasses } from '../lib/coteach';
 import { useMyDocs, KIND_LABEL, type SharedDoc } from '../lib/sharedDocs';
 import { useArchive } from '../lib/archive';
 import { isImageFile, pictureOfDoc, pictureOfItem } from '../lib/pictures';
-import { msgsCol, useChats, type Chat } from '../lib/chat';
+import { useChats } from '../lib/chat';
+import { chatMessages } from './chatWords';
 import { SUITE_APPS } from '../components/AppGrid';
 import { useOrgs, useSuper, useTeachers } from '../lib/admin';
 import { useColleagues } from '../lib/sharing';
@@ -30,7 +31,7 @@ const lessonIcon = (x: { type?: unknown; ltype?: unknown; mode?: unknown }, othe
 };
 const modeKeys = (icon: string) => (icon === MODE_ICON.online ? 'online lesson' : icon === MODE_ICON.devices ? 'face-to-face f2f devices' : icon === MODE_ICON.printouts ? 'face-to-face f2f printouts paper' : icon === KIND_ICON.self ? 'self-practice homework practice' : undefined);
 // Names an app had before, or goes by elsewhere: searching for one still finds it.
-const OLD_NAMES: Record<string, string> = { collab: 'Document Documents Docs', files: 'Personal files Archive Resources library', resourcehub: 'Hub', video: 'Video studio', recordings: 'Recording Sound editor', orgadmin: 'Organisation' };
+const OLD_NAMES: Record<string, string> = { collab: 'Document Documents Docs', files: 'Personal files Archive Resources library', resourcehub: 'Hub', video: 'Video studio', recordings: 'Recording Sound editor', orgadmin: 'Organisation', people: 'Messages Colleagues chats' };
 const DOC_ICON: Record<string, string> = { doc: 'collab', flash: 'cards', pd: 'reading', lesson: 'classes', pdf: 'pdf', game: 'games', file: 'archive' };
 // Each setting, opening straight to its part of Settings.
 const SETTINGS: [string, string, string][] = [
@@ -50,36 +51,11 @@ const SETTINGS: [string, string, string][] = [
   ['Picture quality and storage', '/settings#set-pictures-and-storage', 'Pictures, space, storage, quality'],
   ['Sound effects', '/settings#set-sound-effects', 'Your own sound effects'],
   ['Sound recordings', '/settings#set-sound-recordings', 'Accents, phonemic chart recordings, British, American'],
-  ['Message settings', '/settings#set-messages', 'Notifications, emails, sounds, Enter to send'],
+  ['Message settings', '/settings#set-messages', 'People, notifications, emails, sounds, Enter to send'],
   ['Feature tips', '/settings#set-feature-tips', 'Tips about features, quiet hours'],
 ];
 const SUPER_PAGES: [string, string, string][] = [['Overview', 'overview', 'Super Admin'], ['Teachers', 'teachers', 'All teachers'], ['Invitation codes', 'codes', 'Invite teachers'], ['Organisations', 'orgs', 'Schools'], ['AI cost intelligence', 'ai-costs', 'Costs credits'], ['AI usage and access', 'ai', 'Allowances'], ['Apps', 'apps', 'Turn apps on or off'], ['Sounds for everyone', 'defaults', 'Game music, voices, recording limit'], ['Stock', 'stock', 'Stock pictures videos sounds music keys key API Pexels Pixabay safe search'], ['Activity', 'activity', 'What happened'], ['Super admins', 'supers', 'Who runs ELT Suite'], ['Brand kit', 'brand', 'Logo colours']];
 const ORG_PAGES: [string, string, string][] = [['Overview', 'overview', ''], ['Activity', 'activity', ''], ['Teachers', 'teachers', ''], ['Invitations', 'invites', 'Invite teachers, invitation codes'], ['Admins', 'admins', ''], ['Classes', 'classes', ''], ['Library', 'library', 'Shared files'], ['Rules', 'rules', 'Policies, levels, learner emails, document links'], ['Branding', 'brand', 'Logo, colour'], ['Plan and limits', 'space', 'Space, limits, call minutes']];
-
-type MsgRow = { id: string; at: number; text: string; name: string };
-type MsgCache = { upTo: number; revision: number; hiddenBefore: number; rows: MsgRow[] };
-const PER_CHAT = 3000;
-
-async function chatMessages(me: string, c: Chat): Promise<MsgRow[]> {
-  const key = `m:${me}:${c.id}`;
-  const revision = c.searchRev ?? 0;
-  const hiddenBefore = c.hidden?.[me] ?? 0;
-  const previous = await kvGet<MsgCache>(key);
-  // An edit or deletion can change an old message without moving lastAt. A cleared chat can
-  // also reveal stale local text if its hidden marker is ignored. Refetch on either change.
-  const cached = previous?.revision === revision && previous.hiddenBefore === hiddenBefore
-    ? previous : { upTo: 0, revision, hiddenBefore, rows: [] };
-  if (c.lastAt <= cached.upTo) return cached.rows;
-  const since = cached.upTo;
-  const snap = await getDocs(since ? query(msgsCol(c.id), where('at', '>', since), orderBy('at', 'asc'), limit(2000)) : query(msgsCol(c.id), orderBy('at', 'desc'), limit(1500)));
-  const fresh = snap.docs.map((d) => { const x = d.data(); return { id: d.id, at: Number(x.at) || 0, text: x.deleted ? '' : String(x.text ?? x.share?.title ?? x.file?.title ?? ''), name: String(x.name ?? '') }; });
-  const byId = new Map(cached.rows.map((r) => [r.id, r]));
-  for (const r of fresh) byId.set(r.id, r);
-  const rows = [...byId.values()].filter((r) => r.text && r.at > hiddenBefore).sort((a, b) => a.at - b.at).slice(-PER_CHAT);
-  const upTo = Math.max(since, ...fresh.map((r) => r.at));
-  void kvSet(key, { upTo, revision, hiddenBefore, rows });
-  return rows;
-}
 
 type TextCache = { u: number; text: string };
 const changedAt = (d: SharedDoc) => Math.max(ms(d.updatedAt), d.searchAt ?? 0);
@@ -143,7 +119,7 @@ export function useSearchIndex(active: boolean): { entries: Indexed[]; status: s
     const out: Entry[] = [];
     void each(chats, 4, async (c) => {
       const title = c.title || Object.entries(c.names).filter(([k]) => k !== me).map(([, v]) => v).join(', ') || 'Chat';
-      for (const r of await chatMessages(me, c)) out.push({ key: `msg:${c.id}:${r.id}`, group: 'Messages', title: r.name ? `${r.name} in ${title}` : title, text: r.text, to: `/messages?c=${encodeURIComponent(c.id)}&m=${encodeURIComponent(r.id)}`, at: r.at, icon: 'message' });
+      for (const r of await chatMessages(me, c)) out.push({ key: `msg:${c.id}:${r.id}`, group: 'Messages', title: r.name ? `${r.name} in ${title}` : title, text: r.text, to: `/people?c=${encodeURIComponent(c.id)}&m=${encodeURIComponent(r.id)}`, at: r.at, icon: 'message' });
     }).then(() => { if (live) { setMsgEntries(out); work('messages', false); } });
     return () => { live = false; work('messages', false); };
   }, [active, me, chatKey]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -225,10 +201,10 @@ export function useSearchIndex(active: boolean): { entries: Indexed[]; status: s
 
   const entries = useMemo(() => {
     const out: Entry[] = [];
-    for (const a of SUITE_APPS) if (a.to && (teacher || !a.teacher)) out.push({ key: 'app:' + a.k, group: 'Apps', title: a.name, text: a.about, to: a.to, icon: a.k, keys: OLD_NAMES[a.k] });
+    for (const a of SUITE_APPS) if (a.to && (teacher ? !a.only : !a.teacher)) out.push({ key: 'app:' + a.k, group: 'Apps', title: a.name, text: a.about, to: a.to, icon: a.k, keys: OLD_NAMES[a.k] });
     if (teacher) {
       for (const [t, to, about] of SETTINGS) out.push({ key: 'set:' + t, group: 'Settings', title: t, sub: t === 'Settings' ? about : 'Settings', keys: about, to, icon: 'settings' });
-      for (const c of colleagues ?? []) out.push({ key: 'col:' + c.id, group: 'Colleagues', title: c.name, sub: [c.title, c.orgName].filter(Boolean).join(' · ') || 'Colleague', keys: ['colleague teacher', c.email].filter(Boolean).join(' '), to: `/colleagues?p=${encodeURIComponent(c.id)}`, icon: 'person' });
+      for (const c of colleagues ?? []) out.push({ key: 'col:' + c.id, group: 'Colleagues', title: c.name, sub: [c.title, c.orgName].filter(Boolean).join(' · ') || 'Colleague', keys: ['colleague teacher', c.email].filter(Boolean).join(' '), to: `/people?p=${encodeURIComponent(c.id)}`, icon: 'person' });
       if (isSuper) {
         for (const [t, tab, about] of SUPER_PAGES) out.push({ key: 'sa:' + tab, group: 'Admin', title: t, sub: 'Super Admin', keys: about, to: `/admin?tab=${tab}`, icon: 'lock' });
         for (const t of allTeachers ?? []) out.push({ key: 'sat:' + t.uid, group: 'Admin', title: t.name || t.email, sub: 'Teacher · Super Admin', keys: t.email, to: `/admin?tab=teachers&q=${encodeURIComponent(t.email || t.name)}`, icon: 'person' });
@@ -250,7 +226,7 @@ export function useSearchIndex(active: boolean): { entries: Indexed[]; status: s
     }
     for (const c of chats ?? []) {
       const people = Object.entries(c.names).filter(([k]) => k !== me).map(([, v]) => v);
-      out.push({ key: 'chat:' + c.id, group: 'Chats', title: c.title || people.join(', ') || 'Chat', sub: c.kind === 'group' ? `${c.members.length} people` : 'Chat', text: people.join(', '), to: `/messages?c=${encodeURIComponent(c.id)}`, at: c.lastAt, icon: 'message' });
+      out.push({ key: 'chat:' + c.id, group: 'Chats', title: c.title || people.join(', ') || 'Chat', sub: c.kind === 'group' ? `${c.members.length} people` : 'Chat', text: people.join(', '), to: `/people?c=${encodeURIComponent(c.id)}`, at: c.lastAt, icon: 'message' });
     }
     out.push(...msgEntries);
     return out.map(indexed);

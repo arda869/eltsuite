@@ -1199,7 +1199,7 @@ export function MediaArchive() {
             <FileDocs uid={uid} mode="folders" />
           </main>
         )}
-        {section === 'colleagues' && <Navigate to="/colleagues" replace />}
+        {section === 'colleagues' && <Navigate to="/people?show=colleagues" replace />}
         {section === 'media' && (
           <main className="ma-main">
             <div className="ma-head">

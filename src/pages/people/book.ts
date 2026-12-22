@@ -8,7 +8,7 @@ import type { SharedDoc, SharedFolder } from '../../lib/sharedDocs';
 import type { ClassDoc } from '../../lib/classes';
 import type { FileKind } from '../../components/FileIcon';
 
-// The people on the Colleagues page: everyone in my organisation (always colleagues, with the
+// The colleagues in the People app: everyone in my organisation (always colleagues, with the
 // profile the organisation asks for) and the teachers I connected with through a link.
 
 export type Mate = {

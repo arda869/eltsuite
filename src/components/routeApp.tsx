@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { useLocation } from 'react-router-dom';
+import { useAuth } from '../lib/auth';
 import { HOME_COLOR, appAt, setAppFavicon } from './AppGrid';
 
 // Which app a page belongs to: its name, colour and (where it has one) its logo. The top bar's mark,
@@ -12,8 +13,7 @@ export function pathApp(pathname: string): { k?: string; name: string; color: st
   if (listed && !['classes', 'home'].includes(listed.k) && !pathname.startsWith('/class')) return { k: listed.k, name: listed.name, color: listed.color, to: listed.to ?? '/' };
   const at = (name: string, color: string, to: string, k?: string) => ({ name, color, to, k });
   if (pathname.startsWith('/my-files') || pathname.startsWith('/archive') || pathname.startsWith('/doc') || pathname.startsWith('/library')) return at('My Files', '#3667a6', '/my-files', 'files');
-  if (pathname.startsWith('/messages')) return at('Messages', '#7a4fa3', '/messages', 'messages');
-  if (pathname.startsWith('/colleague')) return at('Colleagues', '#4f6b7a', '/colleagues', 'colleagues');
+  if (/^\/(messages|colleagues)/.test(pathname)) return at('People', '#7a4fa3', '/people', 'people');
   if (pathname.startsWith('/admin')) return at('Super Admin', '#2f2e2d', '/admin', 'superadmin');
   if (pathname.startsWith('/org-admin')) return at('Organisation admin', '#5d6f80', '/org-admin', 'orgadmin');
   if (pathname.startsWith('/timetable')) return at('Timetable', '#8a6a4a', '/timetable', 'timetable');
@@ -28,14 +28,15 @@ export function pathApp(pathname: string): { k?: string; name: string; color: st
 // document's name, say) sets it after this runs, so a title never outlives the page that set it.
 export function RouteTitle() {
   const { pathname } = useLocation();
+  const learner = useAuth().profile?.role === 'learner';
   useEffect(() => {
     const a = pathApp(pathname);
     // Pages outside the teachers' apps (learners' pages, the public site) just say ELT Suite until they set their own.
     const known = pathname !== '/' && (a.name !== 'Classes' || pathname.startsWith('/class'));
-    document.title = known ? `${a.name} · ELT Suite` : 'ELT Suite';
+    document.title = known ? `${a.k === 'people' && learner ? 'Messages' : a.name} · ELT Suite` : 'ELT Suite';
     const listed = appAt(pathname);
     setAppFavicon(listed ? { color: listed.color, glyph: listed.glyph } : null);
-  }, [pathname]);
+  }, [pathname, learner]);
   return null;
 }
 
