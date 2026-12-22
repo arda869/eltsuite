@@ -1,0 +1,49 @@
+import type { Item, Topic } from './classes';
+import { isSelfPractice } from './itemKind';
+
+// What the class page works out from its lessons: the next lesson, topics that are all taught, and
+// the dates in words. Only types and small helpers here, so it can be tested in Node.
+
+const HOUR = 3600000;
+// A lesson counts as over two hours after it starts.
+export const isTaught = (i: Pick<Item, 'type' | 'schedule'>, now = Date.now()) => i.type === 'lesson' && !!i.schedule?.at && i.schedule.at < now - 2 * HOUR;
+
+export const nextLesson = (items: Item[], now = Date.now()): Item | undefined =>
+  items.filter((i) => i.type === 'lesson' && i.schedule?.at && !isTaught(i, now)).sort((a, b) => a.schedule!.at - b.schedule!.at)[0];
+
+// How many lessons a finished topic had: every lesson in it is taught and nothing in it is still due.
+// 0 when the topic isn't finished.
+export function allTaught(items: Item[], now = Date.now()): number {
+  const lessons = items.filter((i) => i.type === 'lesson');
+  if (!lessons.length || !lessons.every((i) => isTaught(i, now))) return 0;
+  return items.some((i) => i.type !== 'lesson' && i.due && i.due > now) ? 0 : lessons.length;
+}
+
+// The topic a new thing goes in: the open one furthest down the list, or the latest.
+export const topicForNew = (topics: Topic[], folded: (t: Topic) => boolean): string | null =>
+  ([...topics].reverse().find((t) => !folded(t)) ?? topics[topics.length - 1])?.id ?? null;
+
+const day = (at: number, now: number) => {
+  const d = new Date(at), year = d.getFullYear() !== new Date(now).getFullYear();
+  return d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'long', ...(year ? { year: 'numeric' } : {}) }).replace(',', '');
+};
+export const time = (at: number) => new Date(at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+export const dayAndTime = (at: number, now = Date.now()) => `${day(at, now)}, ${time(at)}`;
+
+// The date on a row: a lesson's day, or when self-practice (or an old exam) is due.
+export function dateOnRow(i: Pick<Item, 'type' | 'schedule' | 'due'>, now = Date.now()): string {
+  if (i.type === 'lesson') return i.schedule?.at ? day(i.schedule.at, now) : '';
+  if (!i.due) return '';
+  const days = Math.round((new Date(i.due).setHours(0, 0, 0, 0) - new Date(now).setHours(0, 0, 0, 0)) / 86400000);
+  if (i.due < now) return `Was due ${day(i.due, now)}`;
+  return 'By ' + (days === 0 ? 'today' : days === 1 ? 'tomorrow' : days < 7 ? new Date(i.due).toLocaleDateString('en-GB', { weekday: 'long' }) : day(i.due, now));
+}
+
+// This month in numbers, at the top of Reports.
+export function monthNumbers(items: Item[], now = Date.now()) {
+  const from = new Date(now); from.setDate(1); from.setHours(0, 0, 0, 0);
+  return {
+    taught: items.filter((i) => i.type === 'lesson' && i.schedule?.at && i.schedule.at >= from.getTime() && i.schedule.at <= now).length,
+    set: items.filter((i) => (isSelfPractice(i.type) || i.type === 'exam') && i.due && i.due >= from.getTime()).length,
+  };
+}

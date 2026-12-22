@@ -1,33 +1,33 @@
-import { classJoinLink, learnOrigin } from '../lib/site';
-import { copyText } from '../lib/copyText';
 import { tr, useClassTerms } from '../lib/terms';
 import { ask } from '../lib/ask';
 import { Loader } from '../components/Loader';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { collection, doc, onSnapshot } from 'firebase/firestore';
 import { db } from '../lib/firebase';
-import { updateClass, type ClassDoc, type Item, type Topic, classDates } from '../lib/classes';
+import { updateClass, type ClassDoc, type Item, type Topic } from '../lib/classes';
 import type { Learner } from '../lib/learners';
 import { theme } from '../lib/themes';
 import { TopBar } from '../components/TopBar';
-import { LessonsTab } from '../components/LessonsTab';
+import { LessonsTab, MoreButton } from '../components/LessonsTab';
+import type { MenuItem } from '../components/ContextMenu';
+import { InviteLearnersWindow } from '../components/InviteLearners';
+import { UiIcon } from '../components/UiIcon';
+import { joinClassVideo } from '../components/VideoCall';
+import { useOpenCall } from '../lib/calls';
+import { usePhone } from '../lib/useMedia';
 import { DeleteClassDialog } from '../components/DeleteClassDialog';
 import { AnnounceDialog } from '../components/AnnounceDialog';
 import { useClassmates } from '../lib/learners';
 import { LearnersTab } from '../components/LearnersTab';
-import { PortfolioTab } from '../components/Portfolio';
-import { VideoButton } from '../components/VideoCall';
 import { ClassSettingsDialog } from '../components/ClassSettingsDialog';
 import { DiscussionBoard, DiscussionSettingsPanel } from '../components/Discussion';
-import { CoverArt } from '../components/Covers';
 import { Notebook } from '../components/Notebook';
 import { Reports } from '../components/Reports';
 import { useAuth } from '../lib/auth';
-import { NAMES_FIRST } from '../lib/joining';
 import { JoinProjector } from '../components/JoinProjector';
 
-type Tab = 'lessons' | 'learners' | 'notebook' | 'reports' | 'discussion' | 'portfolio';
+type Tab = 'lessons' | 'learners' | 'notebook' | 'reports' | 'discussion';
 
 function useCollection<T>(path: string[], ready: boolean) {
   const key = path.join('/');
@@ -52,20 +52,24 @@ export function ClassPage() {
   const roster = useClassmates(c?.classCode ?? undefined);
   const [params] = useSearchParams();
   const focusEntry = params.get('entry');
-  const [tab, setTab] = useState<Tab>(params.get('tab') === 'discussion' || params.get('thread') ? 'discussion' : params.get('tab') === 'reports' ? 'reports' : params.get('tab') === 'portfolio' ? 'portfolio' : params.get('tab') === 'learners' || params.get('learner') ? 'learners' : 'lessons');
+  const wanted = params.get('tab');
+  // Portfolios live on each learner's page now: an old link to them opens the learners, and the
+  // learner chosen opens at their portfolio.
+  const [portfolio, setPortfolio] = useState(wanted === 'portfolio');
+  const [tab, setTab] = useState<Tab>(wanted === 'discussion' || params.get('thread') ? 'discussion' : wanted === 'reports' ? 'reports' : wanted === 'portfolio' || wanted === 'learners' || params.get('learner') ? 'learners' : 'lessons');
   // Open the Learners tab with the names box ready (the Get started list, an empty class).
   const [addNow, setAddNow] = useState(params.get('add') === '1');
   const [learnerOpen, setLearnerOpen] = useState(params.get('learner') ?? '');
   const [thread, setThread] = useState<string | null>(params.get('thread'));
   const { user } = useAuth();
   const [resultsItem, setResultsItem] = useState<Item | null>(null);
-  const [menu, setMenu] = useState(false);
+  const [inviting, setInviting] = useState(false);
+  const phone = usePhone();
+  const call = useOpenCall();
   const [settings, setSettings] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [announcing, setAnnouncing] = useState(false);
   const [projectQr, setProjectQr] = useState(false);
-  const [copied, setCopied] = useState(false);
-  const menuRef = useRef<HTMLDivElement>(null);
 
   // The class, tried again a few times before giving up: right after signing in, or when the
   // connection drops, the first read can fail even though the class is there.
@@ -101,39 +105,39 @@ export function ClassPage() {
   const pins = Object.fromEntries(secrets.filter((s) => !s.own).map((s) => [s.id, s.pin ?? '']));
   const ownSecret = Object.fromEntries(secrets.filter((s) => s.own).map((s) => [s.id, s.kind === 'password' ? 'password' : 'PIN']));
 
-  useEffect(() => {
-    if (!menu) return;
-    const close = (e: MouseEvent) => menuRef.current && !menuRef.current.contains(e.target as Node) && setMenu(false);
-    document.addEventListener('mousedown', close);
-    return () => document.removeEventListener('mousedown', close);
-  }, [menu]);
-
   const t = theme(c?.themeColor);
   const style = { ['--accent' as string]: t.accent, ['--accent-text' as string]: t.text };
 
-  const [linkCopied, setLinkCopied] = useState(false);
-  async function copyCode() {
-    if (!c) return;
-    try {
-      await copyText(c.classCode);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 1500);
-    } catch {
-      /* clipboard blocked */
-    }
-  }
-
   async function archive() {
     if (!c) return;
-    setMenu(false);
     if (!(await ask(`Archive ${c.name}? Everything is kept and you can restore it later.`))) return;
     await updateClass(c, { status: 'archived' });
     navigate('/classes');
   }
 
+  const goLearners = (add = false) => { setAddNow(add); setLearnerOpen(''); setTab('learners'); };
+  // Everything about the class that isn't one of its tabs. On a phone it sits in the bar, with
+  // Invite learners in it.
+  const actions = (k: ClassDoc): MenuItem[] => [
+    ...(phone ? [{ label: tr('Invite learners'), icon: 'person', onClick: () => setInviting(true) }, 'sep' as const] : []),
+    { label: 'Class settings', icon: 'settings', onClick: () => setSettings(true) },
+    { label: 'Send an announcement', icon: 'announce', onClick: () => setAnnouncing(true) },
+    k.video?.url
+      ? { label: call?.classId === k.id ? 'You’re in the video room' : 'Start the video room', icon: 'video', disabled: call?.classId === k.id || k.video.paused, hint: k.video.paused ? 'Paused until next month' : undefined, onClick: () => void joinClassVideo(k, true) }
+      : { label: 'Video room', icon: 'video', disabled: true, hint: 'On its way', onClick: () => {} },
+    ...(k.meeting?.url ? [{ label: 'Open the class call', icon: 'link', onClick: () => void window.open(k.meeting!.url, '_blank', 'noopener,noreferrer') }] : []),
+    'sep',
+    k.status === 'active'
+      ? { label: 'Archive class', icon: 'archive', hint: 'Keeps everything', onClick: () => void archive() }
+      : { label: 'Restore class', icon: 'archive', onClick: () => void updateClass(k, { status: 'active' }) },
+    ...(k.teacherId === user?.uid ? [{ label: 'Delete class…', icon: 'trash', danger: true, onClick: () => setDeleting(true) }] : []),
+  ];
+
   return (
-    <div className="shell classes-shell" style={style}>
-      <TopBar title={c?.name ?? '…'} path={[{ label: 'Classes', to: '/classes' }]} />
+    <div className="shell classes-shell class-page" style={style}>
+      <TopBar title={c?.name ?? '…'} path={[{ label: 'Classes', to: '/classes' }]}>
+        {c && phone && <span className="cp-bar-more"><MoreButton label="Class actions" items={() => actions(c)} /></span>}
+      </TopBar>
 
       {c === null && (
         <div className="class-missing">
@@ -167,97 +171,34 @@ export function ClassPage() {
 
       {c && contentReady && (
         <>
-          <div className="class-hero">
-          <div className="ch-text">
-            <div className="ch-main">
-              <h1 className="page-title">{c.name}</h1>
-              <div className="class-meta">
-                <span>
-                  {c.level} · {learners.length} {tr(learners.length === 1 ? 'learner' : 'learners')}
-                  {classDates(c) ? ` · ${classDates(c)}` : ''}
-                  {c.status === 'archived' ? ' · archived' : ''}
-                </span>
-                <span className="code-chip">
-                  Class code <strong>{c.classCode}</strong>
-                  <button type="button" onClick={copyCode}>
-                    {copied ? 'Copied' : 'Copy'}
-                  </button>
-                  <button type="button" onClick={() => void copyText(classJoinLink(c.classCode)).then(() => (setLinkCopied(true), setTimeout(() => setLinkCopied(false), 1500)))} data-tip={`Learners open ${learnOrigin().replace(/^https?:\/\//, '')} with the code filled in`}>
-                    {linkCopied ? 'Copied' : 'Copy the link'}
-                  </button>
-                  <button type="button" onClick={() => setProjectQr(true)}>Project QR</button>
-                </span>
-                {learners.length === 0 && tab !== 'learners' && <button type="button" className="btn link small" onClick={() => (setAddNow(true), setTab('learners'))}>{tr(NAMES_FIRST)}</button>}
-                <VideoButton c={c} name={user?.displayName || 'Teacher'} teacher />
-                {c.meeting?.url && (
-                  <a className="meet-link" href={c.meeting.url} target="_blank" rel="noopener noreferrer">
-                    Open call
-                  </a>
-                )}
+          <h1 className="sr-only">{c.name}</h1>
+          <div className="cp-top">
+            <nav className="tabs cp-tabs" aria-label="Class sections">
+              {([['lessons', 'Lessons'], ['learners', tr('Learners')], ['discussion', 'Discussion'], ['reports', 'Reports']] as const).map(([k, label]) => (
+                <button key={k} type="button" className={tab === k ? 'on' : ''} aria-current={tab === k ? 'page' : undefined} onClick={() => (k === 'learners' ? goLearners() : k === 'reports' ? (setResultsItem(null), setTab(k)) : setTab(k))}>
+                  {label}{k === 'learners' && <> <span className="count">{learners.length}</span></>}
+                </button>
+              ))}
+            </nav>
+            {!phone && (
+              <div className="cp-acts">
+                <button type="button" className="btn" onClick={() => setInviting(true)}><UiIcon name="person" size={16} /> {tr('Invite learners')}</button>
+                <MoreButton label="Class actions" items={() => actions(c)} />
               </div>
-            </div>
-            <div className="menu-anchor" ref={menuRef}>
-              <button className="btn icon-only" aria-label="Class actions" aria-expanded={menu} onClick={() => setMenu((m) => !m)}>
-                ⋯
-              </button>
-              {menu && (
-                <div className="menu" role="menu">
-                  <button role="menuitem" onClick={() => (setMenu(false), setSettings(true))}>
-                    Class settings
-                  </button>
-                  <button role="menuitem" onClick={() => (setMenu(false), setAnnouncing(true))}>
-                    Send an announcement
-                  </button>
-                  {c.status === 'active' ? (
-                    <button role="menuitem" onClick={archive}>
-                      Archive class
-                      <span className="hint" style={{ display: 'block' }}>
-                        Keep everything, read-only
-                      </span>
-                    </button>
-                  ) : (
-                    <button role="menuitem" onClick={() => (setMenu(false), updateClass(c, { status: 'active' }))}>
-                      Restore class
-                    </button>
-                  )}
-                  {c.teacherId === user?.uid && (
-                  <button role="menuitem" className="danger-item" onClick={() => (setMenu(false), setDeleting(true))}>
-                    Delete class…
-                  </button>
-                  )}
-                </div>
-              )}
-            </div>
-                <nav className="tabs ch-tabs" aria-label="Class sections">
-                  <button className={tab === 'lessons' ? 'on' : ''} onClick={() => setTab('lessons')}>
-                    Lessons and work
-                  </button>
-                  <button className={tab === 'learners' ? 'on' : ''} onClick={() => (setAddNow(false), setTab('learners'), setLearnerOpen(''))}>
-                    {tr('Learners')} <span className="count">{learners.length}</span>
-                  </button>
-                  <button className={tab === 'discussion' ? 'on' : ''} onClick={() => setTab('discussion')}>
-                    Discussion
-                  </button>
-                  <button className={tab === 'reports' ? 'on' : ''} onClick={() => (setResultsItem(null), setTab('reports'))}>
-                    Reports
-                  </button>
-                  <button className={tab === 'portfolio' ? 'on' : ''} onClick={() => setTab('portfolio')}>
-                    Portfolio
-                  </button>
-                </nav>
+            )}
           </div>
-          <CoverArt cover={c.cover} classId={c.id} className="ch-cover" />
-          </div>
+          {c.status === 'archived' && (
+            <p className="cp-archived">This class is archived. <button type="button" className="btn link" onClick={() => void updateClass(c, { status: 'active' })}>Restore class</button></p>
+          )}
 
+          {inviting && <InviteLearnersWindow c={c} learners={learners.length} onClose={() => setInviting(false)} onAdd={() => (setInviting(false), goLearners(true))} onQr={() => (setInviting(false), setProjectQr(true))} />}
           {announcing && <AnnounceDialog classId={c.id} roster={roster} onClose={() => setAnnouncing(false)} />}
           {deleting && <DeleteClassDialog c={c} onClose={() => setDeleting(false)} onDeleted={() => navigate('/classes')} />}
 
           {tab === 'lessons' ? (
-            <LessonsTab c={c} topics={topics} items={items} learners={learners} onTab={(t, add) => (setAddNow(!!add), setTab(t))} onResults={(i) => (setResultsItem(i), setTab('reports'))} />
+            <LessonsTab c={c} topics={topics} items={items} learners={learners} onTab={(t, add) => (t === 'learners' ? goLearners(add) : setTab(t))} onResults={(i) => (setResultsItem(i), setTab('reports'))} />
           ) : tab === 'learners' ? (
-            <LearnersTab c={c} learners={learners} pins={pins} own={ownSecret} items={items} openId={learnerOpen} onOpen={setLearnerOpen} startAdding={addNow} />
-          ) : tab === 'portfolio' ? (
-            <PortfolioTab c={c} learners={learners} items={items} />
+            <LearnersTab c={c} learners={learners} pins={pins} own={ownSecret} items={items} openId={learnerOpen} onOpen={setLearnerOpen} startAdding={addNow} portfolio={portfolio} onPortfolio={setPortfolio} />
           ) : tab === 'reports' ? (
             <Reports key={resultsItem?.id ?? 'all'} c={c} items={items} learners={learners} initialItem={resultsItem} />
           ) : tab === 'discussion' ? (

@@ -1,11 +1,11 @@
 import {PortfolioInvestigation} from '../linguistics/PortfolioInvestigation';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { collection, deleteDoc, doc, onSnapshot, query, serverTimestamp, setDoc, where } from 'firebase/firestore';
 import { db } from '../lib/firebase';
 import { useAuth } from '../lib/auth';
 import { classDates, type ClassDoc, type Item } from '../lib/classes';
 import type { Learner } from '../lib/learners';
-import { itemResult, useClassAnswers } from '../lib/reports';
+import { itemResult, useMyAnswers, type useClassAnswers } from '../lib/reports';
 import { currentOrg, levelsFor } from '../lib/admin';
 import { Bars, Tile } from '../pages/AdminOverview';
 import { Select } from './Select';
@@ -14,7 +14,7 @@ import { ask } from '../lib/ask';
 import { PdfPreview } from './PdfPreview';
 import { pdfName } from '../lib/pdfMake';
 
-// A portfolio for each learner in the class: their results over the course, the work they handed
+// A portfolio for each learner, on their page in the class: their results over the course, the work they handed
 // in, pieces the teacher keeps for them with the skill they show, a level for each skill, and the
 // teacher's summary. As a PDF for learners, parents or the organisation.
 
@@ -27,49 +27,27 @@ const col = (classId: string) => collection(db, 'classes', classId, 'portfolio')
 const when = (ms: number) => (ms ? new Date(ms).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '');
 const esc = (t: string) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
-export function PortfolioTab({ c, learners, items }: { c: ClassDoc; learners: Learner[]; items: Item[] }) {
+// Portfolio on a learner's page (Learners, then the learner).
+export function LearnerPortfolioPage({ c, learner, items }: { c: ClassDoc; learner: Learner; items: Item[] }) {
   const { user } = useAuth();
-  const answers = useClassAnswers(c.id);
-  const [docs, setDocs] = useState<(Piece | (Profile & { id: string }))[]>([]);
+  const answers = useMyAnswers(c.id, learner.authUid);
+  const [docs, setDocs] = useState<(Piece | (Profile & { id: string }))[] | null>(null);
   const [files, setFiles] = useState<FileRec[]>([]);
-  const [sel, setSel] = useState('');
-  useEffect(() => onSnapshot(col(c.id), (s) => setDocs(s.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<Piece, 'id'>) }))), () => setDocs([])), [c.id]);
+  useEffect(() => onSnapshot(col(c.id), (s) => setDocs(s.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<Piece, 'id'>) })).filter((d) => d.learnerId === learner.id)), () => setDocs([])), [c.id, learner.id]);
   useEffect(
     () =>
       onSnapshot(
         collection(db, 'classes', c.id, 'files'),
-        (s) => setFiles(s.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<FileRec, 'id'>), at: d.data().createdAt?.toMillis?.() ?? 0 })).filter((f) => typeof f.name === 'string' && !('part' in f))),
+        (s) => setFiles(s.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<FileRec, 'id'>), at: d.data().createdAt?.toMillis?.() ?? 0 })).filter((f) => f.learnerId === learner.id && typeof f.name === 'string' && !('part' in f))),
         () => setFiles([]),
       ),
-    [c.id],
+    [c.id, learner.id],
   );
-  const roster = useMemo(() => [...learners].sort((a, b) => a.displayName.localeCompare(b.displayName)), [learners]);
-  const cur = roster.find((l) => l.id === sel) ?? roster[0];
-  const avgOf = (l: Learner) => {
-    const rs = items.map((i) => itemResult(i, answers.filter((a) => a.learnerUid === l.authUid))).filter((r) => r.pct !== null);
-    return rs.length ? Math.round(rs.reduce((s, r) => s + (r.pct ?? 0), 0) / rs.length) : null;
-  };
-  if (!roster.length) return <p className="hint pf-empty">Add learners to the class, and each one gets a portfolio here.</p>;
-  return (
-    <div className="pf">
-      <nav className="pf-list" aria-label="Learners">
-        {roster.map((l) => {
-          const a = avgOf(l);
-          const n = docs.filter((d) => d.kind === 'piece' && d.learnerId === l.id).length;
-          return (
-            <button key={l.id} type="button" className={l.id === cur?.id ? 'on' : ''} aria-current={l.id === cur?.id ? 'true' : undefined} onClick={() => setSel(l.id)}>
-              <span className="pf-av" aria-hidden="true">{l.displayName.trim().slice(0, 1).toUpperCase()}</span>
-              <span className="pf-who">
-                <b>{l.displayName}</b>
-                <span className="hint">{[a === null ? '' : `${a}%`, n ? `${n} kept` : ''].filter(Boolean).join(' · ') || 'Nothing yet'}</span>
-              </span>
-            </button>
-          );
-        })}
-      </nav>
-      {cur && user && <LearnerPortfolio key={cur.id} c={c} l={cur} items={items} answers={answers.filter((a) => a.learnerUid === cur.authUid)} docs={docs.filter((d) => d.learnerId === cur.id)} files={files.filter((f) => f.learnerId === cur.id)} me={user.uid} avg={avgOf(cur)} />}
-    </div>
-  );
+  // Their summary and skills are filled in once, so the page waits for them.
+  if (!user || !docs) return <p className="hint">One moment…</p>;
+  const rs = items.map((i) => itemResult(i, answers)).filter((r) => r.pct !== null);
+  const avg = rs.length ? Math.round(rs.reduce((s, r) => s + (r.pct ?? 0), 0) / rs.length) : null;
+  return <LearnerPortfolio c={c} l={learner} items={items} answers={answers} docs={docs} files={files} me={user.uid} avg={avg} />;
 }
 
 function LearnerPortfolio({ c, l, items, answers, docs, files, me, avg }: { c: ClassDoc; l: Learner; items: Item[]; answers: ReturnType<typeof useClassAnswers>; docs: (Piece | (Profile & { id: string }))[]; files: FileRec[]; me: string; avg: number | null }) {
@@ -121,12 +99,6 @@ function LearnerPortfolio({ c, l, items, answers, docs, files, me, avg }: { c: C
     <section className="pf-main" aria-label={`${l.displayName}'s portfolio`}>
       <PortfolioInvestigation key={l.id} classId={c.id} pieces={pieces}/>
       <header className="pf-head">
-        <span className="pf-av big" aria-hidden="true">{l.displayName.trim().slice(0, 1).toUpperCase()}</span>
-        <span className="pf-who">
-          <h2>{l.displayName}</h2>
-          <span className="hint">{[c.name, classDates(c)].filter(Boolean).join(' · ')}</span>
-        </span>
-        <span style={{ flex: 1 }} />
         <button type="button" className="btn small-btn" onClick={() => setAdding(true)}>
           <UiIcon name="plus" size={14} /> Keep a piece of work
         </button>

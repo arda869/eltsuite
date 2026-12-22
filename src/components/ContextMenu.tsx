@@ -11,7 +11,7 @@ import { placeAtPointer } from './placeMenu';
 // Right-click menus, the same everywhere: openMenu(event, items) from any onContextMenu.
 // <MenuHost/> is mounted once, next to the dialogs.
 
-export type MenuItem = { label: string; icon?: string; onClick: () => void; danger?: boolean; disabled?: boolean; hint?: string } | 'sep';
+export type MenuItem = { label: string; icon?: string; onClick: () => void; danger?: boolean; disabled?: boolean; hint?: string; /** One of a set of choices: whether it is the one now. */ checked?: boolean; /** The icon sits on a tile in this kind's colour (lessonMode.css). */ tone?: string } | 'sep';
 type Open = { x: number; y: number; items: MenuItem[]; kbd?: boolean; anchorTop?: number; sheet?: boolean; onClose?: () => void } | null;
 // On phones a menu is an action sheet: it rises from the bottom, with big rows and Cancel.
 const phoneSheet = () => typeof window !== 'undefined' && window.matchMedia('(max-width: 640px)').matches;
@@ -130,7 +130,8 @@ export function MenuHost() {
           <button
             key={i}
             type="button"
-            role="menuitem"
+            role={it.checked === undefined ? 'menuitem' : 'menuitemradio'}
+            aria-checked={it.checked}
             className={'ctx-item' + (it.danger ? ' danger' : '')}
             disabled={it.disabled}
             onClick={() => {
@@ -138,9 +139,10 @@ export function MenuHost() {
               it.onClick();
             }}
           >
-            <span className="ctx-ic">{it.icon ? <UiIcon name={it.icon} size={15} /> : null}</span>
+            <span className="ctx-ic" data-tone={it.tone}>{it.icon ? <UiIcon name={it.icon} size={it.tone ? 18 : 15} /> : null}</span>
             <span className="ctx-l">{it.label}</span>
             {it.hint && <span className="ctx-hint">{it.hint}</span>}
+            {it.checked && <span className="ctx-tick"><UiIcon name="check" size={16} /></span>}
           </button>
         ),
       )}

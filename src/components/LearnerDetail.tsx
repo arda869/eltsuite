@@ -13,11 +13,13 @@ import { Avatar } from './avatars';
 import { UiIcon } from './UiIcon';
 import { ReportDownload } from './ReportDownload';
 import type { Report } from '../lib/reportFiles';
+import { GROUP_ONE, groupOf } from '../lib/itemKind';
+import { hasReports, modeOfItem } from '../lib/lessonMode';
+import { LearnerPortfolioPage } from './Portfolio';
 
 // Everything one learner has done: whether they are here now, how they are doing, and a
 // timeline of their work, live lessons, discussion posts and files.
 
-const TYPE_LABEL: Record<Item['type'], string> = { lesson: 'Lesson', homework: 'Homework', exam: 'Exam', practice: 'Practice', flashcards: 'Flashcards' };
 const KIND: Record<Activity['kind'], { icon: string; label: string }> = {
   submit: { icon: 'check', label: 'Work' },
   check: { icon: 'answers', label: 'Work' },
@@ -38,7 +40,7 @@ const dayOf = (at: number) => {
 };
 const clock = (at: number) => new Date(at).toLocaleTimeString('en-GB', { hour: 'numeric', minute: '2-digit' });
 
-export function LearnerDetail({ c, learner, items, pin, onBack }: { c: ClassDoc; learner: Learner; items: Item[]; pin?: string; onBack: () => void }) {
+export function LearnerDetail({ c, learner, items, pin, portfolio = false, onPortfolio, onBack }: { c: ClassDoc; learner: Learner; items: Item[]; pin?: string; portfolio?: boolean; onPortfolio?: (on: boolean) => void; onBack: () => void }) {
   const uid = learner.authUid;
   const presence = usePresence(c.id).find((p) => p.id === uid);
   const online = presence ? isOnline(presence) : false;
@@ -51,7 +53,8 @@ export function LearnerDetail({ c, learner, items, pin, onBack }: { c: ClassDoc;
   const first = learner.displayName.split(' ')[0];
 
   const sortedItems = useMemo(() => [...items].sort((a, b) => a.order - b.order), [items]);
-  const results = sortedItems.map((i) => ({ i, r: itemResult(i, answers.filter((a) => a.itemId === i.id)) }));
+  // A lesson with printouts has nothing to report, unless it was taught on screen before.
+  const results = sortedItems.map((i) => ({ i, r: itemResult(i, answers.filter((a) => a.itemId === i.id)) })).filter(({ i, r }) => hasReports(modeOfItem(i)) || r.tasksDone > 0);
   const scored = results.filter((x) => x.r.pct !== null);
   const avg = scored.length ? Math.round(scored.reduce((s, x) => s + (x.r.pct ?? 0), 0) / scored.length) : null;
   const handedIn = results.filter((x) => x.r.status === 'submitted' || x.r.status === 'marked').length;
@@ -79,7 +82,7 @@ export function LearnerDetail({ c, learner, items, pin, onBack }: { c: ClassDoc;
       ['in the review deck', String(mistakes.length)],
     ],
     columns: ['Item', 'Type', 'Status', 'Score', 'Percent'],
-    rows: results.map(({ i, r }) => [i.title, TYPE_LABEL[i.type], STATUS_LABEL[r.status] + (r.late ? ', late' : ''), r.pct === null ? '' : `${r.score} / ${r.total}`, r.pct === null ? '' : `${r.pct}%`]),
+    rows: results.map(({ i, r }) => [i.title, GROUP_ONE[groupOf(i.type)], STATUS_LABEL[r.status] + (r.late ? ', late' : ''), r.pct === null ? '' : `${r.score} / ${r.total}`, r.pct === null ? '' : `${r.pct}%`]),
     sheets: [
       {
         title: 'Activity',
@@ -125,6 +128,13 @@ export function LearnerDetail({ c, learner, items, pin, onBack }: { c: ClassDoc;
         </span>
       </header>
 
+      <div className="tabs ld-tabs" role="tablist" aria-label={learner.displayName}>
+        {([['Activity', false], ['Portfolio', true]] as const).map(([label, on]) => (
+          <button key={label} type="button" role="tab" aria-selected={portfolio === on} className={portfolio === on ? 'on' : ''} onClick={() => onPortfolio?.(on)}>{label}</button>
+        ))}
+      </div>
+
+      {portfolio ? <LearnerPortfolioPage c={c} learner={learner} items={items} /> : <>
       <div className="ld-stats">
         <span>
           <b>{avg === null ? '–' : `${avg}%`}</b>
@@ -135,7 +145,7 @@ export function LearnerDetail({ c, learner, items, pin, onBack }: { c: ClassDoc;
             {handedIn}
             {assigned ? <small> of {assigned}</small> : null}
           </b>
-          <span>homework and exams handed in</span>
+          <span>self-practice done</span>
         </span>
         <span>
           <b>{attendance.length}</b>
@@ -153,12 +163,12 @@ export function LearnerDetail({ c, learner, items, pin, onBack }: { c: ClassDoc;
 
       <div className="ld-body">
         <section className="ld-progress" aria-label="Progress">
-          <span className="eyebrow">Lessons and homework</span>
+          <span className="eyebrow">Lessons and self-practice</span>
           {results.length === 0 && <span className="hint">Nothing in this class yet.</span>}
           {results.map(({ i, r }) => (
             <Link key={i.id} to={`/class/${c.id}/lesson/${i.id}`} className="ld-item">
               <span className="ld-item-top">
-                <span className="rp-type">{TYPE_LABEL[i.type]}</span>
+                <span className="rp-type">{GROUP_ONE[groupOf(i.type)]}</span>
                 <span className="ld-item-t">{i.title}</span>
                 <span className="ld-item-pct">{r.pct === null ? STATUS_LABEL[r.status] : `${r.pct}%`}</span>
               </span>
@@ -213,6 +223,7 @@ export function LearnerDetail({ c, learner, items, pin, onBack }: { c: ClassDoc;
           ))}
         </section>
       </div>
+      </>}
     </div>
   );
 }

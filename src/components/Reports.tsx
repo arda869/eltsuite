@@ -8,12 +8,15 @@ import { discussionSettings, participation } from '../lib/discussion';
 import { useEffect } from 'react';
 import { ReportDownload } from './ReportDownload';
 import type { Report } from '../lib/reportFiles';
+import { GROUP_LABEL, GROUP_ONE, groupOf, type Group } from '../lib/itemKind';
+import { hasReports, modeOfItem } from '../lib/lessonMode';
+import { monthNumbers } from '../lib/classList';
 
 // Reports for the teacher: the class across every item, one learner across everything,
 // one item across the class, attendance, and the mistake areas. Scores are percentages so
 // versions and tasks of different lengths compare.
 
-const TYPE_LABEL: Record<Item['type'], string> = { lesson: 'Lesson', homework: 'Homework', exam: 'Exam', practice: 'Practice', flashcards: 'Flashcards' };
+const typeName = (i: Item) => GROUP_ONE[groupOf(i.type)];
 const when = (ms?: number) => (ms ? new Date(ms).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) : '');
 
 function StatusTag({ s, late }: { s: Status; late?: boolean }) {
@@ -28,15 +31,17 @@ function Pct({ v }: { v: number | null }) {
   return v === null ? <span className="hint">–</span> : <span className={'rp-pct' + (v >= 80 ? ' good' : v < 50 ? ' low' : '')}>{v}%</span>;
 }
 
-export function Reports({ c, items, learners, initialItem }: { c: ClassDoc; items: Item[]; learners: Learner[]; initialItem?: Item | null }) {
+export function Reports({ c, items: all, learners, initialItem }: { c: ClassDoc; items: Item[]; learners: Learner[]; initialItem?: Item | null }) {
   const answers = useClassAnswers(c.id);
   const attendance = useAttendance(c.id);
   const mistakes = useMistakes(c.id, undefined, true);
   const [view, setView] = useState<'class' | 'learner' | 'item' | 'attendance' | 'mistakes' | 'discussion'>(initialItem ? 'item' : 'class');
   const [learnerId, setLearnerId] = useState('');
   const [itemId, setItemId] = useState(initialItem?.id ?? '');
-  const [type, setType] = useState<'' | Item['type']>('');
-  const list = useMemo(() => items.filter((i) => !type || i.type === type).sort((a, b) => a.order - b.order), [items, type]);
+  const [type, setType] = useState<'' | Group>('');
+  // A lesson with printouts has nothing to report, unless it was taught on screen before.
+  const items = useMemo(() => all.filter((i) => hasReports(modeOfItem(i)) || answers.some((a) => a.itemId === i.id) || attendance.some((a) => a.itemId === i.id)), [all, answers, attendance]);
+  const list = useMemo(() => items.filter((i) => !type || groupOf(i.type) === type).sort((a, b) => a.order - b.order), [items, type]);
   const roster = [...learners].sort((a, b) => a.displayName.localeCompare(b.displayName));
   const byLearner = (uid: string) => answers.filter((a) => a.learnerUid === uid);
   const avg = (uid: string) => {
@@ -51,14 +56,14 @@ export function Reports({ c, items, learners, initialItem }: { c: ClassDoc; item
     return v.length ? `${Math.round(v.reduce((x, y) => x + y, 0) / v.length)}%` : '–';
   };
   const classReport = (): Report => ({
-    title: type ? `${TYPE_LABEL[type]} report` : 'Class report',
+    title: type ? `${GROUP_ONE[type]} report` : 'Class report',
     context: c.name,
     summary: [
       ['learners', String(roster.length)],
       ['items', String(list.length)],
       ['class average', classAvg()],
     ],
-    columns: ['Learner', 'Average', ...list.map((i) => `${i.title} (${TYPE_LABEL[i.type]})`), 'Live lessons', 'Minutes'],
+    columns: ['Learner', 'Average', ...list.map((i) => `${i.title} (${typeName(i)})`), 'Live lessons', 'Minutes'],
     rows: roster.map((l) => {
       const rs = list.map((i) => itemResult(i, byLearner(l.authUid)));
       const att = attendanceOf(l.authUid);
@@ -83,7 +88,7 @@ export function Reports({ c, items, learners, initialItem }: { c: ClassDoc; item
       columns: ['Item', 'Type', 'Status', 'Score', 'Percent', 'Handed in'],
       rows: list.map((i) => {
         const r = itemResult(i, byLearner(uid));
-        return [i.title, TYPE_LABEL[i.type], STATUS_LABEL[r.status] + (r.late ? ', late' : ''), r.pct === null ? '' : `${r.score} / ${r.total}`, r.pct === null ? '' : `${r.pct}%`, when(r.submittedAt)];
+        return [i.title, typeName(i), STATUS_LABEL[r.status] + (r.late ? ', late' : ''), r.pct === null ? '' : `${r.score} / ${r.total}`, r.pct === null ? '' : `${r.pct}%`, when(r.submittedAt)];
       }),
     };
   };
@@ -93,7 +98,7 @@ export function Reports({ c, items, learners, initialItem }: { c: ClassDoc; item
     const mean = withPct.length ? Math.round(withPct.reduce((s2, x) => s2 + (x.r.pct ?? 0), 0) / withPct.length) : null;
     return {
       title: item.title,
-      context: `${c.name} · ${TYPE_LABEL[item.type]}`,
+      context: `${c.name} · ${typeName(item)}`,
       summary: [
         ['submitted', `${rs.filter((x) => x.r.status === 'submitted' || x.r.status === 'marked').length} of ${roster.length}`],
         ['class average', mean === null ? '–' : `${mean}%`],
@@ -135,8 +140,13 @@ export function Reports({ c, items, learners, initialItem }: { c: ClassDoc; item
     };
   };
 
+  const month = monthNumbers(all);
   return (
     <div className="rp">
+      <dl className="rp-month" aria-label="This month">
+        <div><dt>{month.taught === 1 ? 'lesson' : 'lessons'} taught this month</dt><dd>{month.taught}</dd></div>
+        <div><dt>self-practice with a date this month</dt><dd>{month.set}</dd></div>
+      </dl>
       <div className="rp-bar">
         <span className="seg small-seg rp-views" role="tablist">
           {(
@@ -157,9 +167,9 @@ export function Reports({ c, items, learners, initialItem }: { c: ClassDoc; item
         {(view === 'class' || view === 'learner') && (
           <NSelect value={type} onChange={(e) => setType(e.target.value as typeof type)} aria-label="Type">
             <option value="">Everything</option>
-            {(['lesson', 'homework', 'exam', 'practice'] as const).map((t) => (
+            {(['lesson', 'self', 'exam'] as const).filter((t) => t !== 'exam' || items.some((i) => i.type === 'exam')).map((t) => (
               <option key={t} value={t}>
-                {TYPE_LABEL[t]}s
+                {GROUP_LABEL[t]}
               </option>
             ))}
           </NSelect>
@@ -177,7 +187,7 @@ export function Reports({ c, items, learners, initialItem }: { c: ClassDoc; item
                   {list.map((i) => (
                     <th key={i.id} title={i.title}>
                       <button type="button" className="rp-th" onClick={() => (setItemId(i.id), setView('item'))}>
-                        <span className="rp-type">{TYPE_LABEL[i.type]}</span>
+                        <span className="rp-type">{typeName(i)}</span>
                         {i.title}
                       </button>
                     </th>
@@ -258,7 +268,7 @@ export function Reports({ c, items, learners, initialItem }: { c: ClassDoc; item
                     return (
                       <tr key={i.id}>
                         <td>
-                          <span className="rp-type">{TYPE_LABEL[i.type]}</span> {i.title}
+                          <span className="rp-type">{typeName(i)}</span> {i.title}
                         </td>
                         <td>
                           <StatusTag s={r.status} late={r.late} />
@@ -278,16 +288,16 @@ export function Reports({ c, items, learners, initialItem }: { c: ClassDoc; item
       {view === 'item' && (
         <>
           <NSelect value={itemId} onChange={(e) => setItemId(e.target.value)} aria-label="Item" className="rp-pick">
-            <option value="">Choose a lesson, homework, exam or practice</option>
+            <option value="">Choose a lesson or self-practice</option>
             {items.map((i) => (
               <option key={i.id} value={i.id}>
-                {TYPE_LABEL[i.type]} · {i.title}
+                {typeName(i)} · {i.title}
               </option>
             ))}
           </NSelect>
           {itemId &&
             (() => {
-              const item = items.find((i) => i.id === itemId)!;
+              const item = items.find((i) => i.id === itemId) ?? all.find((i) => i.id === itemId)!;
               const rs = roster.map((l) => ({ l, r: itemResult(item, byLearner(l.authUid)) }));
               const done = rs.filter((x) => x.r.status === 'submitted' || x.r.status === 'marked').length;
               const withPct = rs.filter((x) => x.r.pct !== null);
