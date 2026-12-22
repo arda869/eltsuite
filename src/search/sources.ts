@@ -167,7 +167,8 @@ export function useSearchIndex(active: boolean): { entries: Indexed[]; status: s
   // Scripts kept with a class's sound or video (mediaScripts), and the words in video projects.
   const [scriptOf, setScriptOf] = useState<Record<string, string>>({});
   const [videoEntries, setVideoEntries] = useState<Entry[]>([]);
-  const mediaKey = (archive ?? []).filter(needsClassScript).map((a) => a.id + ':' + (a.updatedAt || a.createdAt)).join();
+  // Changes once the archive is read, even with no scripts to fetch, so video projects are always looked in.
+  const mediaKey = archive ? 'read,' + archive.filter((a) => a.kind === 'video' || needsClassScript(a)).map((a) => a.id + ':' + (a.updatedAt || a.createdAt)).join() : '';
   useEffect(() => {
     if (!active || !archive || !uid) return;
     let live = true;

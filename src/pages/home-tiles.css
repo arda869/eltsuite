@@ -49,7 +49,11 @@ html:root .ht-w1 .hm-class:nth-child(n + 3), html:root .ht-w2 .hm-class:nth-chil
 html:root .ht-w1 .hm-files { grid-template-columns: 1fr; }
 html:root .ht-w1 .hm-file:nth-child(n + 5) { display: none; }
 html:root .ht-w1 .hm-needs li:nth-child(n + 5), html:root .ht-w1 .hm-hub li:nth-child(n + 4) { display: none; }
-html:root .ht-make .hm-make { grid-template-columns: repeat(auto-fit, minmax(112px, 1fr)); gap: 8px; margin: 0; }
+/* Eight things to make, always in whole rows: one, two or four of them, by the room the tile has. */
+html:root .ht-make .ht-body { container-type: inline-size; }
+html:root .ht-make .hm-make { grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 8px; margin: 0; }
+@container (max-width: 950px) { html:root .ht-make .hm-make { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@container (max-width: 300px) { html:root .ht-make .hm-make { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 html:root .ht-make .hm-make-it { min-height: 88px; }
 
 /* Changing Home */
@@ -74,7 +78,7 @@ html:root .ht-drawer .btn { height: 36px; border-radius: 18px; display: inline-f
   html:root .hm.hm-tiles { padding: 24px 8px 64px; gap: 16px; }
   html:root .ht-grid { grid-template-columns: minmax(0, 1fr); gap: 12px; }
   html:root .ht-grid > .ht-tile { grid-column: auto; min-height: 0; padding: 16px; }
-  html:root .ht-make .hm-make { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  html:root .ht-make .hm-make { gap: 6px; }
   /* On a phone the size button and Remove sit on their own line, above the tile's name */
   html:root .ht-edit { position: static; justify-content: flex-end; }
 }

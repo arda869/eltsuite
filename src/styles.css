@@ -6555,7 +6555,8 @@ button.cd-avatar { border: 0; cursor: pointer; padding: 0; }
 .folder-lock:empty { display: none; }
 /* File names grow with what is typed, up to a limit */
 .dp-title, .sx-name { field-sizing: content; width: auto; min-width: 6ch; max-width: min(520px, 46vw); }
-.sx-name { max-width: min(420px, 100%); }
+.sx-name { max-width: min(420px, 36vw); text-overflow: ellipsis; }
+@media (max-width: 640px) { .sx-name { max-width: 70vw; } }
 .dp-names { flex: 0 1 auto; }
 .dp-bar > .dp-acts { margin-left: auto; }
 .set-titlebar { display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap; }
@@ -9121,7 +9122,7 @@ body .dp .cd-main.has-nav.has-nav .dn { padding-left: max(12px, calc(var(--page-
 @media (max-width: 1280px) { .hm-grid3 { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } .hm-grid3 > aside { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); align-items: start; } }
 @media (max-width: 960px) { .hm2 .hm-hero { grid-template-columns: 1fr; } }
 @media (max-width: 820px) { .hm-grid3 { grid-template-columns: 1fr; } .hm-grid3 > aside { display: flex; align-items: stretch; } }
-@media (max-width: 600px) { .hm2 { padding: 14px 16px 80px; } .hm2 .hm-hero { padding: 24px 18px; } .hm2 .hm-make { grid-template-columns: repeat(3, minmax(0, 1fr)); } .hm-search { height: 48px; } .hm-search kbd { display: none; } .hm2 .hm-agenda li { grid-template-columns: 1fr; } .hm-next .hm-stats { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@media (max-width: 600px) { .hm2 { padding: 14px 16px 80px; } .hm2 .hm-hero { padding: 24px 18px; } .hm2 .hm-make { grid-template-columns: repeat(4, minmax(0, 1fr)); } .hm-search { height: 48px; } .hm-search kbd { display: none; } .hm2 .hm-agenda li { grid-template-columns: 1fr; } .hm-next .hm-stats { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 .hm-grid3 { align-items: stretch; }
 .hm-grid3 > .hm-col > :last-child { flex: 1 0 auto; }
 @media (max-width: 1280px) { .hm-grid3 > aside > :last-child { flex: none; } }
@@ -9387,7 +9388,9 @@ body .dp .cd-main.has-nav.has-nav .dn { padding-left: max(12px, calc(var(--page-
 .hm3 .hm-make-it:hover .app-logo { transform: scale(1.06); }
 .hm3 .hm-make-it b { font-size: 12.5px; line-height: 1.2; }
 @media (max-width: 960px) { .hm-grid2, .hm3 .hm-hero { grid-template-columns: 1fr; } }
-@media (max-width: 420px) { .hm3 .hm-make { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+/* Eight things to make: two whole rows on a phone. */
+@media (max-width: 420px) { .hm3 .hm-make-it { padding-inline: 1px; } .hm3 .hm-make-it b { font-size: 12px; letter-spacing: -.01em; } }
+@media (max-width: 350px) { .hm3 .hm-make { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 
 /* PDF: two pages side by side. Each page is its own sheet; the gaps match PdfStack's sums (2% of the
    width between columns and between rows), so highlights, drawings and boxes stay on their page. */

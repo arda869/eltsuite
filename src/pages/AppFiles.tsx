@@ -50,7 +50,7 @@ const APP: Record<AppKey, { name: string; kinds: DocKind[]; color: string; empty
   media: { name: 'Media Editor', kinds: [], color: '#a8473a', empty: 'Recordings and videos you make or add to My Files will appear here. Choose New to make one.' },
 };
 // The box on the page only narrows the list; the one in the bar looks everywhere.
-const FILTER: Record<AppKey, string> = { lessons: 'Filter these lessons', collab: 'Filter these documents', reading: 'Filter these journals', design: 'Filter these designs', pdf: 'Filter these PDFs', media: 'Filter these recordings and videos' };
+const FILTER: Record<AppKey, string> = { lessons: 'Filter these lessons', collab: 'Filter these documents', reading: 'Filter these journals', design: 'Filter these designs', pdf: 'Filter these PDFs', media: 'Filter this list' };
 const ms = (d: SharedDoc) => d.updatedAt?.toMillis?.() ?? 0;
 const when = (t: number) => (t ? new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: new Date(t).getFullYear() === new Date().getFullYear() ? undefined : 'numeric' }) : '');
 

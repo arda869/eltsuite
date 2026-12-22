@@ -90,6 +90,9 @@ html:root .ed-names { display: flex; flex-direction: column; justify-content: ce
 html:root .ed-line { display: flex; min-width: 0; height: 14px; font: 600 11.5px/14px var(--sans); letter-spacing: .01em; color: var(--ed-dim); white-space: nowrap; }
 html:root .ed-line > span:first-child { overflow: hidden; text-overflow: ellipsis; }
 html:root .ed-line > [role='status'] { flex: none; white-space: pre; }
+html:root .ed-names input.sx-name { height: 26px; min-height: 0; margin: 0 0 0 -7px; padding: 0 6px; border: 1px solid transparent; border-radius: 6px; background: transparent; box-shadow: none; font: 500 20px/24px var(--serif); letter-spacing: -.01em; }
+html:root .ed-names input.sx-name:hover { border-color: var(--studio-line); }
+html:root .ed-names input.sx-name:focus { outline: none; border-color: var(--accent); background: #22201e; }
 html:root .ed-title { display: block; min-width: 0; max-width: 420px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 500 20px/24px var(--serif); letter-spacing: -.01em; }
 /* A phone that opens an editor anyway: the top left keeps a line of its own, the tools sit under it. */
 @media (max-width: 640px) { html:root .ed-mark { flex: 1 1 0; } html:root .ed-kind { display: none; } }

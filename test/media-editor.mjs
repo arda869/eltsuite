@@ -71,7 +71,7 @@ export async function oneList(s, base, axe, out) {
   assert.equal(await p.getByRole('radio', { name: /^All/ }).getAttribute('aria-checked'), 'true');
 
   // Words said in a recording and written in a caption find it.
-  const box = p.getByRole('searchbox', { name: 'Filter these recordings and videos' });
+  const box = p.getByRole('searchbox', { name: 'Filter this list' });
   await box.fill('inside or outside'); assert.deepEqual(await titles(p), ['At the café']);
   await box.fill('crossroads'); assert.deepEqual(await titles(p), ['School trip']);
   await box.fill('');
@@ -115,22 +115,25 @@ export async function oneList(s, base, axe, out) {
 
   // Ctrl+K: once as an app, and each file under Media Editor.
   await p.keyboard.press('Control+k'); const find = p.getByRole('combobox').first();
-  for (const word of ['media', 'recording', 'video']) { await find.fill(word); await p.locator('.sp-row, [role=option]').filter({ hasText: /^\s*Media Editor/ }).first().waitFor(); assert.equal(await p.locator('[role=option]').filter({ hasText: 'Recordings and videos with scripts' }).count(), 1, word); }
+  for (const word of ['media editor', 'recordings', 'video editor']) {
+    await find.fill(word); const apps = p.getByRole('listbox', { name: 'Results' }).locator('.sp-group[aria-label="Apps"] .sp-title');
+    await apps.filter({ hasText: 'Media Editor' }).waitFor(); assert.equal((await apps.allInnerTexts()).filter((t) => /Media Editor|^Recordings|^Video/.test(t)).length, 1, word);
+  }
   await find.fill('pomegranates'); await p.locator('[role=option]', { hasText: 'Market tour' }).getByText(/Media Editor · Video/).waitFor();
   await p.keyboard.press('Escape');
 
   // A phone: the same rows and choices, inside the screen.
   await p.setViewportSize({ width: 390, height: 844 }); await p.goto(`${base}/media?show=videos`); await row(p, 'Museum trip').waitFor();
-  const wide = await p.evaluate(() => ({ page: document.documentElement.scrollWidth, off: [...document.querySelectorAll('.af-show, .af-row, .af-row button')].filter((e) => e.getBoundingClientRect().right > innerWidth + 1).length }));
-  assert.deepEqual(wide, { page: 390, off: 0 });
+  const wide = await p.evaluate(() => ({ page: document.documentElement.scrollWidth <= document.documentElement.clientWidth, off: [...document.querySelectorAll('.af-show, .af-row, .af-row button')].filter((e) => e.getBoundingClientRect().right > innerWidth + 1).length }));
+  assert.deepEqual(wide, { page: true, off: 0 });
   await axe(p, 'Media Editor list on a phone', out);
 }
 
 export async function waysIn(s, base, axe, out) {
   const { p, demo } = s;
   await p.setViewportSize({ width: 1440, height: 900 });
-  const blankRecording = async (what) => { await p.locator('.sx .sx-main').waitFor({ timeout: 30000 }); assert.equal(await p.getByLabel('Name', { exact: true }).inputValue(), 'Recording', what); assert.match(await p.locator('.ed-line').innerText(), /Recording · My Files · Not saved yet/); };
-  const blankVideo = async () => { await p.getByLabel('Video name').waitFor({ timeout: 30000 }); assert.match(await p.locator('.ed-line').innerText(), /Video · Being made · Not saved yet/); };
+  const blankRecording = async (what) => { await p.locator('.sx .sx-main').waitFor({ timeout: 30000 }); assert.equal(await p.getByLabel('Name', { exact: true }).inputValue(), 'Recording', what); assert.match(await p.locator('.ed-line').innerText(), /Recording · My Files\s*· Not saved yet/); };
+  const blankVideo = async () => { await p.getByLabel('Video name').waitFor({ timeout: 30000 }); assert.match(await p.locator('.ed-line').innerText(), /Video · Being made\s*· Not saved yet/); };
 
   // New asks one thing, by keyboard alone.
   await p.goto(`${base}/media`); await p.getByRole('button', { name: '+ New', exact: true }).click();
@@ -150,10 +153,14 @@ export async function waysIn(s, base, axe, out) {
   const tile = await p.locator('.ed-mark').evaluate((m) => ({ icon: m.querySelector('.app-logo').getBoundingClientRect().width, left: Math.round(m.getBoundingClientRect().left), kind: m.querySelector('.ed-kind').dataset.kind }));
   assert.deepEqual(tile, { icon: 28, left: 12, kind: 'audio' });
 
-  // Home: two whole rows, and Recording and Video each open a new one.
+  // Home: whole rows, and Recording and Video each open a new one.
   await p.goto(base + '/'); const make = p.locator('.hm-make'); await make.waitFor();
   assert.deepEqual(await make.locator('b').allInnerTexts(), ['Lesson', 'Collab document', 'Flashcards', 'Reading Journal', 'Recording', 'Video', 'Design', 'PDF']);
-  assert.equal(await make.locator('.hm-make-it').evaluateAll((l) => new Set(l.map((e) => Math.round(e.getBoundingClientRect().top))).size), 2);
+  for (const width of [390, 1024, 1440]) {
+    await p.setViewportSize({ width, height: 900 }); await p.waitForTimeout(200);
+    const rows = await make.locator('.hm-make-it').evaluateAll((l) => Object.values(l.reduce((o, e) => { const y = Math.round(e.getBoundingClientRect().top); o[y] = (o[y] ?? 0) + 1; return o; }, {})));
+    assert.equal(new Set(rows).size, 1, `Make something leaves a gap at ${width} px: ${rows}`);
+  }
   await make.getByRole('link', { name: 'Recording' }).click(); await blankRecording('Home');
   await p.goto(base + '/'); await make.getByRole('link', { name: 'Video' }).click(); await blankVideo();
 

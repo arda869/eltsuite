@@ -5344,7 +5344,11 @@ const J = {
       }
       // A phone says the editor needs a bigger screen. Opened anyway, the bar wraps and nothing is out of reach.
       await p.setViewportSize({ width: 390, height: 844 });
-      await p.getByRole('button', { name: 'Open it anyway', exact: true }).click();
+      // One app now: opening a recording anyway opens videos too, until the tab closes.
+      const anyway = p.getByRole('button', { name: 'Open it anyway', exact: true });
+      await anyway.or(p.locator('.sx-tools')).first().waitFor({ timeout: 30000 });
+      if (await anyway.count()) await anyway.click();
+      else if (what === 'Recording editor') throw Error('A phone should be told the editor needs a bigger screen');
       await p.locator('.sx-tools').waitFor({ timeout: 30000 });
       const off = await p.evaluate(() => [...document.querySelectorAll('.sx-bar .ed-mark .suite-icon, .sx-bar .sx-name, .sx-bar .sx-tools > *, .sx-bar .sx-yours > *')].filter((e) => e.getBoundingClientRect().width > 0).map((e) => { const r = e.getBoundingClientRect(); return { what: e.getAttribute('aria-label') || e.className, left: Math.round(r.left), right: Math.round(r.right), covered: !e.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)) }; }).filter((r) => r.left < 0 || r.right > innerWidth || r.covered));
       if (off.length) throw Error(`${what} on a phone: controls are out of reach: ${JSON.stringify(off)}`);
