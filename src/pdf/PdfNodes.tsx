@@ -17,6 +17,7 @@ export type ShapeKind = 'arrow' | 'line' | 'rect' | 'ellipse' | 'tick' | 'cross'
 const STAMPS: ShapeKind[] = ['tick', 'cross', 'signA', 'signB'];
 import { MARK_COLORS, INK_COLORS, inkColor } from './colours';
 import { Chevron } from '../components/Chevron';
+import { ArtBody, type Art } from './Art';
 import { deleteWithUndo } from '../editor/deleteWithUndo';
 import { registerElement } from '../editor/elementKinds';
 export { MARK_COLORS, INK_COLORS, inkColor } from './colours';
@@ -378,7 +379,7 @@ export function ToolOptions({ editor }: { editor: Editor }) {
 function BoxView({ node, editor, getPos, updateAttributes, deleteNode, selected }: NodeViewProps) {
   const ref = useRef<HTMLDivElement>(null);
   const pages = usePagesOf(editor, getPos);
-  const a = node.attrs as { page: number; x: number; y: number; w: number; tone: string; key?: boolean; fs?: number; box?: { ex: string } | null };
+  const a = node.attrs as { page: number; x: number; y: number; w: number; tone: string; key?: boolean; fs?: number; box?: { ex: string } | null; art?: Art | null };
   useSpread();
   const at = toStack(pages, a.page, a.x, a.y);
   const editable = editor.isEditable;
@@ -405,10 +406,10 @@ function BoxView({ node, editor, getPos, updateAttributes, deleteNode, selected 
     window.addEventListener('pointerup', up);
   };
   return (
-    <NodeViewWrapper ref={ref} data-page={a.page} data-ex={a.box?.ex} className={'pdf-box tone-' + (a.tone || 'paper') + (a.key ? ' is-key' : '') + (a.fs ? ' sized' : '') + (selected ? ' on' : '')} style={{ left: `${at.left}%`, top: `${at.top}%`, width: `${a.w * 100}%`, ['--pdf-w' as string]: `${a.w * BOX_W}px`, ['--pdf-col' as string]: at.pageW / 100, ...(a.fs ? { fontSize: (a.fs * BOX_W) / (pages[a.page]?.w ?? 595) } : {}) }}>
+    <NodeViewWrapper ref={ref} data-page={a.page} data-ex={a.box?.ex} className={'pdf-box tone-' + (a.tone || 'paper') + (a.key ? ' is-key' : '') + (a.fs ? ' sized' : '') + (a.art ? ' has-art is-' + a.art.kind : '') + (selected ? ' on' : '')} style={{ left: `${at.left}%`, top: `${at.top}%`, width: `${a.w * 100}%`, ['--mm' as string]: `${(BOX_W * 2.8346) / (pages[a.page]?.w ?? 595)}px`, ['--pdf-w' as string]: `${a.w * BOX_W}px`, ['--pdf-col' as string]: at.pageW / 100, ...(a.fs ? { fontSize: (a.fs * BOX_W) / (pages[a.page]?.w ?? 595) } : {}) }}>
       {editable && (
         <span className="pdf-box-bar" contentEditable={false}>
-          <span className="pdf-grip" onPointerDown={drag('move')} data-tip="Drag to move" aria-label="Move">
+          <span className="pdf-grip" onPointerDown={drag('move')} data-tip="Drag to move" role="img" aria-label="Move">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 3v18M3 12h18M12 3l-3 3M12 3l3 3M12 21l-3-3M12 21l3-3M3 12l3-3M3 12l3 3M21 12l-3-3M21 12l-3 3" /></svg>
           </span>
           <span className="pdf-bar-sep" />
@@ -427,6 +428,7 @@ function BoxView({ node, editor, getPos, updateAttributes, deleteNode, selected 
         </span>
       )}
       {a.key && <span className="pdf-keytag" contentEditable={false}>Answer key · teachers only</span>}
+      {a.art && <ArtBody a={a.art} move={editable ? (dx, dy) => updateAttributes({ x: Math.max(0, Math.min(1 - a.w, a.x + dx)), y: Math.max(0, Math.min(0.98, a.y + dy)) }) : undefined} remove={() => deleteWithUndo(deleteNode, editor)} />}
       <NodeViewContent className="pdf-box-body" />
       {editable && <span className="pdf-size" onPointerDown={drag('size')} contentEditable={false} title="Drag to change the width" />}
     </NodeViewWrapper>
@@ -487,7 +489,7 @@ export const PdfBox = Node.create({
   content: 'block+',
   isolating: true,
   defining: true,
-  addAttributes: () => ({ page: { default: 0 }, x: { default: 0.1 }, y: { default: 0.1 }, w: { default: 0.3 }, tone: { default: 'paper' }, key: { default: false }, fs: { default: null }, box: { default: null } }), // fs: the size of its words, in the page's points · box: the word box of an exercise (screen/MakeGaps)
+  addAttributes: () => ({ page: { default: 0 }, x: { default: 0.1 }, y: { default: 0.1 }, w: { default: 0.3 }, tone: { default: 'paper' }, key: { default: false }, fs: { default: null }, box: { default: null }, art: { default: null } }), // art: a picture or a QR code (Art.tsx); fs: the size of its words, in the page's points · box: the word box of an exercise (screen/MakeGaps)
   parseHTML: () => [{ tag: 'div[data-pdfbox]' }],
   renderHTML: ({ HTMLAttributes }) => ['div', mergeAttributes(HTMLAttributes, { 'data-pdfbox': '' }), 0],
   addNodeView: () => ReactNodeViewRenderer(BoxView),

@@ -55,6 +55,9 @@ import { edgesOf, useEdges } from './screen/edges';
 import { CopiesPanel, CopiesView, useCopies } from './screen/Copies';
 import { AbLayer, AbPanel, useAb } from './screen/AbCopies';
 import { SaversPanel, SheetsView, useSavers } from './screen/PrintSavers';
+import { QrWindow } from './screen/QrWindow';
+import { PictureDialog } from '../editor/Picture';
+import { placeArt, readPicture } from './Art';
 import { ShowInClass } from './screen/ShowInClass';
 import { isTeachersPage, type Exercise } from './screen/exercises';
 import { useSetup } from './screen/setup';
@@ -87,7 +90,7 @@ function Inner({ d, canEdit, canComment, me, share, menuSlot, besideSlot, toolSl
   const wide = useWide('(min-width: 1181px)'), side = useWide('(min-width: 1101px)'), phone = useWide('(max-width: 700px)');
   // The tool from the list that is open, and what the panel shows when none is.
   const [open, setOpen] = useState<Open>(null), [tab, setTab] = useState<'pages' | 'comments'>('pages'), [drawer, setDrawer] = useState(false);
-  const [picked, setPicked] = useState<number[]>([]), [adding, setAdding] = useState(true), [showing, setShowing] = useState(false), [showAnswers, setShowAnswers] = useState(true), [noOcr, setNoOcr] = useState(false);
+  const [picked, setPicked] = useState<number[]>([]), [adding, setAdding] = useState(true), [showing, setShowing] = useState(false), [art, setArt] = useState<'pic' | 'qr' | null>(null), [showAnswers, setShowAnswers] = useState(true), [noOcr, setNoOcr] = useState(false);
   const saved = useCollabSaveStatus(session.provider);
   const [placingComment, setPlacingComment] = useState(false);
   const [region, setRegion] = useState<{ page: number; x: number; y: number; w: number; h: number } | null>(null), [regionEx, setRegionEx] = useState<Exercise | undefined>();
@@ -454,6 +457,8 @@ function Inner({ d, canEdit, canComment, me, share, menuSlot, besideSlot, toolSl
     editor.commands.blur();
     setOpen(k); setPicked([]); setAdding(true); setDrawer(k !== null && k !== 'task');
   };
+  // A picture or a QR code goes on the page that is on the screen, chosen and ready to drag.
+  const addArt = (k: 'pic' | 'qr') => void openTool(null).then(() => setArt(k));
   const pick: Pick = (t, more) => {
     void te.close().then((ok) => {
       if (!ok) return;
@@ -496,7 +501,7 @@ function Inner({ d, canEdit, canComment, me, share, menuSlot, besideSlot, toolSl
     { label: 'File', items: [...(share ? [{ label: 'Share…', icon: 'groups', run: share }, 'sep' as const] : []), ...(pageEdit ? [{ label: 'Save some pages as a new PDF…', icon: 'copy', run: () => void openTool('arrange') }] : []), ...fromList('download'), ...fromList('print'), ...fromList('savers')] },
     { label: 'Edit', items: [C('undo', undo.run, !canEdit || !undo.can || !!busy), C('redo', redo.run, !canEdit || !redo.can || !!busy), 'sep' as const, C('cut', clip('cut'), !inBox && !te.block), C('copy', clip('copy')), C('paste', clip('paste'), !inBox && !te.block), 'sep' as const, { label: 'Search the PDF…', icon: 'find', hint: keyLabel('Mod+F'), keys: ['find'], run: () => { setFindOpen(true); window.setTimeout(() => findInput.current?.focus(), 0); } }, ...(te.edits.length && canEdit ? ['sep' as const, { label: 'Go back to the original words…', icon: 'history', run: () => void te.revert() }] : [])] },
     { label: 'View', items: [{ label: 'Size', icon: 'search', items: zoomItems(zoom).map((z) => ({ label: z.label, checked: z.checked, run: z.onClick })) }, { label: 'One page', checked: !spread, run: () => setSpread(false) }, { label: 'Two pages side by side', checked: spread, run: () => setSpread(true) }, 'sep' as const, { label: 'Pages', icon: 'pages', run: () => { void openTool(null).then(() => { setTab('pages'); setDrawer(true); }); } }, { label: 'Comments', icon: 'comment', run: () => { void openTool(null).then(() => { setTab('comments'); setDrawer(true); }); } }, ...(teacher && hasKey ? [{ label: 'Show the answer key boxes', checked: showKey, run: () => setShowKey((v) => !v) }] : []), 'sep' as const, { ...command('fullscreen', () => {}), run: () => { if (document.fullscreenElement) void document.exitFullscreen(); else void document.documentElement.requestFullscreen?.().catch(() => tell('Your browser didn’t allow full screen.')); } }] },
-    ...(canEdit || canComment ? [{ label: 'Insert', items: [...(canEdit ? [{ label: 'Text box', icon: 'textBox', run: () => pick('text') }] : []), ...(canComment ? [{ label: 'Comment', icon: 'comment', run: comment }] : []), ...(canEdit ? addItems(editor, pick).map((m) => (m === 'sep' ? m : { label: m.label, icon: m.icon, run: m.onClick })) : []), ...(pageEdit ? ['sep' as const, { label: 'Pages from another PDF, or photos…', icon: 'pages', run: () => void openTool('arrange') }] : [])] }] : []),
+    ...(canEdit || canComment ? [{ label: 'Insert', items: [...(canEdit ? [{ label: 'Text box', icon: 'textBox', run: () => pick('text') }] : []), ...(canComment ? [{ label: 'Comment', icon: 'comment', run: comment }] : []), ...(canEdit ? addItems(editor, pick, teacher && isFile ? addArt : undefined).map((m) => (m === 'sep' ? m : { label: m.label, icon: m.icon, run: m.onClick })) : []), ...(pageEdit ? ['sep' as const, { label: 'Pages from another PDF, or photos…', icon: 'pages', run: () => void openTool('arrange') }] : [])] }] : []),
     ...(canEdit ? [{ label: 'Format', items: [...(['bold', 'italic', 'underline'] as const).map((k) => C(k, () => { if (te.block) { const l = te.look(); te.dress(k === 'bold' ? { b: !l?.bold } : k === 'italic' ? { i: !l?.italic } : { u: !l?.u }); } else editor.chain().focus().toggleMark(k).run(); }, !inBox && !te.block))] }] : []),
     ...(groups.some((g) => g.k === 'teach') ? [{ label: 'Teach', items: [...fromList('gaps'), ...fromList('task'), ...fromList('show'), 'sep' as const, ...fromList('copies'), ...fromList('ab')] }] : []),
     ...(canEdit ? [{ label: 'Tools', items: [...fromList('edit'), ...fromList('arrange'), ...fromList('scan'), ...fromList('header'), ...(toRead.length ? ['sep' as const, { label: 'Read the words on scanned pages', icon: 'script', disabled: !!ocrRun, run: () => void runOcr() }] : [])] }] : []),
@@ -521,7 +526,7 @@ function Inner({ d, canEdit, canComment, me, share, menuSlot, besideSlot, toolSl
       {besideSlot && createPortal(<span className={'save-state cd-saved ' + saved} role="status">{canEdit ? saveWord : ''}</span>, besideSlot)}
       {toolSlot && createPortal(<PeopleHere people={people} me={me.uid} max={4} />, toolSlot)}
       {menuSlot && createPortal(<DocumentMenuBar editor={editor} menus={menus} label="PDF menus" oneButton={phone} />, menuSlot)}
-      <QuickBar editor={editor} canEdit={canEdit} canComment={canComment} pick={pick} plain={!open} placing={placingComment} busy={!!busy} undo={undo} redo={redo} finding={findOpen} find={find} cur={cur} count={pages.length} go={goPage} zoom={zoom} />
+      <QuickBar editor={editor} art={teacher && isFile ? addArt : undefined} canEdit={canEdit} canComment={canComment} pick={pick} plain={!open} placing={placingComment} busy={!!busy} undo={undo} redo={redo} finding={findOpen} find={find} cur={cur} count={pages.length} go={goPage} zoom={zoom} />
       <OlderCopyBanner editor={editor} aw={session.provider.awareness} />
       <div className="pds-body">
         <ToolList groups={groups} on={showing ? 'show' : editingText ? 'edit' : open ?? ''} small={!wide} />
@@ -577,6 +582,8 @@ function Inner({ d, canEdit, canComment, me, share, menuSlot, besideSlot, toolSl
       </div>
       {showing && editor && <ShowGate ready={gaps.ready} onClose={() => setShowing(false)}><ShowInClass of={{ file: { src: srcNow, rev: revNow }, editor, edits: te.edits, pages, ocr }} list={toShow} start={Math.max(0, toShow.findIndex((e) => e.page >= cur && (e.gaps.length > 0 || !toShow.some((x) => x.page === e.page && x.gaps.length))))} title={d.title || 'PDF'} onClose={() => setShowing(false)} /></ShowGate>}
       {region && <RegionToTaskDialog key={regionEx?.key ?? 'part'} region={region} exercise={regionEx} src={src} rev={revNow} first={first} title={d.title || 'PDF'} onClose={() => { setRegion(null); setRegionEx(undefined); }} />}
+      {art === 'pic' && <PictureDialog classId="" onClose={() => setArt(null)} pick={{ title: 'Add a picture to the page', options: null, onPick: (src, about) => { setArt(null); void readPicture(src).then((p) => placeArt(editor, { kind: 'pic', ...p, alt: about.alt, credit: about.credit }, cur, pages)).catch(() => showToast('We couldn’t add that picture. Save it to your device, then upload it.')); } }} />}
+      {art === 'qr' && <QrWindow uid={me.uid} onClose={() => setArt(null)} onAdd={(a) => { setArt(null); placeArt(editor, a, cur, pages); }} />}
       {canEdit && <SlashMenu editor={editor} slash={slash} groups={DOC_GROUPS} />}
       <EditorClassContext.Provider value={{ classId: 'doc:' + d.id, classmates: [] }}>
         <DefinitionPop editor={editor} open={defOpen} onClose={() => setDefOpen(false)} />

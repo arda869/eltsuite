@@ -10,7 +10,7 @@ import {roomsJourneys} from './rooms-journeys.mjs';
 import {standaloneLinksGone} from './standalone-links-gone.mjs';
 import {startPagesLook,startPagesFiles,startPagesTemplates} from './start-pages.mjs';
 import {resourcesLayout,fieldCut} from './resources-layout.mjs';
-import { abCopies, printSavers } from './pdf-tools-more.mjs';
+import { abCopies, pictureAndCode, printSavers } from './pdf-tools-more.mjs';
 import { cleanScan, editRefused, editTogether, editWords, pdfList, teacherTools } from './pdf-edit-journey.mjs';
 import {chooseSelect} from './select.mjs';
 import {neverLost,controlsInReach,replacing} from './recording-editor.mjs';
@@ -1828,6 +1828,7 @@ const J = {
   'PDF: the list shows first pages, and starts a PDF four ways': async b => { const s = await session(b); return pdfList(s, BASE, A11Y && axe, A11Y_FOUND); },
   'PDF: Learner A and Learner B copies, and neither holds the other’s part': async b => { const s = await session(b); return abCopies(s, BASE, A11Y && axe, A11Y_FOUND); },
   'PDF: two pages on a sheet, a booklet and black and white, as they will print': async b => { const s = await session(b); return printSavers(s, BASE, A11Y && axe, A11Y_FOUND); },
+  'PDF: a picture and a sound’s QR code on the page, and in the learner’s copy': async b => { const s = await session(b); return pictureAndCode(s, BASE, A11Y && axe, A11Y_FOUND); },
   'PDF: a photo of a page is cleaned up here, and Undo brings it back': async b => { const s = await session(b); return cleanScan(s, BASE, A11Y && axe, A11Y_FOUND); },
   'SuiteScript PDF picker uses an authorised Organisation File': async b => {
     const s = await session(b);

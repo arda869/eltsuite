@@ -85,3 +85,59 @@ export async function printSavers(s, base, axe, found) {
   assert.ok(greys.white > 0.6 && greys.dark > 500 && greys.colour === 0, JSON.stringify(greys));
   return known(s);
 }
+
+export async function pictureAndCode(s, base, axe, found) {
+  const { p } = s;
+  await size(p);
+  const id = await seedPdf(p, 'worksheet', 'Daily routines');
+  // A recording in My Files, as Studio saves one.
+  await p.evaluate(async () => {
+    const { saveSound, archiveAdd } = await import('/src/lib/archive.ts');
+    const { mediaId } = await saveSound('user:teacher1', new Blob([new Uint8Array(4000).fill(7)], { type: 'audio/mpeg' }), { title: 'At the station', duration: 2 });
+    await archiveAdd('teacher1', { kind: 'audio', name: 'At the station', folder: '', tags: [], size: 4000, createdAt: Date.now(), home: { classId: 'user:teacher1', mediaId }, script: [], duration: 2 });
+  });
+  await openDoc(p, base, id);
+  // The code: from My Files, kept with a class.
+  await tool(p, 'Add').click(); await p.getByRole('menuitem', { name: 'Sound or video as a QR code' }).click();
+  await p.getByRole('dialog').getByText('At the station').first().click();
+  const cls = p.getByLabel('Keep it with'); await cls.waitFor();
+  if (!(await cls.inputValue())) await cls.selectOption({ index: 1 });
+  if (axe) await axe(p, 'PDF: a sound as a QR code', found);
+  await shot(p, 'qr-window');
+  await tool(p, 'Put it on the page').click();
+  await p.locator('.pdf-stack .pdf-art.qr[data-ready]').waitFor({ timeout: 30000 });
+  assert.match(await p.locator('.pdf-stack .pdf-art.qr').innerText(), /scan to listen\s*At the station/i);
+  // A picture, from the same window as everywhere else; moved by the keyboard.
+  const png = Buffer.from(await p.evaluate(() => { const c = document.createElement('canvas'); c.width = 300; c.height = 200; const g = c.getContext('2d'); g.fillStyle = '#1b6fd0'; g.fillRect(0, 0, 300, 200); return c.toDataURL('image/png').split(',')[1]; }), 'base64');
+  await tool(p, 'Add').click(); await p.getByRole('menuitem', { name: 'Picture', exact: true }).click(); await p.getByRole('tab', { name: /Upload/ }).click();
+  await p.locator('.pic-drop input[type=file]').setInputFiles({ name: 'sea.png', mimeType: 'image/png', buffer: png });
+  const pic = p.locator('.pdf-stack .pdf-art.pic'); await pic.waitFor({ timeout: 30000 });
+  const y0 = (await pic.boundingBox()).y; await pic.focus(); await p.keyboard.press('Shift+ArrowDown'); await p.keyboard.press('Shift+ArrowDown'); assert.ok((await pic.boundingBox()).y > y0 + 10, 'the arrows move it');
+  for (let i = 0; i < 8; i++) await p.keyboard.press('Shift+ArrowDown');
+  if (axe) await axe(p, 'PDF: a picture and a QR code on the page', found);
+  await shot(p, 'picture-qr');
+  // An ordinary text box, low on the page: its words are seen in the download too, not only searched.
+  await p.getByRole('radio', { name: 'Text box' }).click(); const g = await p.locator('.pdf-page').first().boundingBox(); await p.mouse.click(g.x + g.width * 0.15, g.y + 60); await p.waitForTimeout(300); await p.keyboard.type('Bring a pencil'); await p.locator('.pdf-stack .pdf-box', { hasText: 'Bring a pencil' }).waitFor();
+  // The printed code is the code for the link, module by module, and the picture is on the page.
+  const at = await p.evaluate(() => { const g = document.querySelector('.pdf-page').getBoundingClientRect(), r = (q) => { const b = document.querySelector(q).getBoundingClientRect(); return { x: (b.x - g.x) / g.width, y: (b.y - g.y) / g.height, w: b.width / g.width, h: b.height / g.height }; }; return { qr: r('.pdf-stack .pdf-qr svg'), pic: r('.pdf-stack .pdf-art.pic img'), box: (() => { const b = [...document.querySelectorAll('.pdf-stack .pdf-box')].find((x) => /Bring a pencil/.test(x.textContent)).getBoundingClientRect(); return { x: (b.x - g.x) / g.width, y: (b.y - g.y) / g.height, w: b.width / g.width, h: b.height / g.height }; })() }; });
+  const url = await p.evaluate(async (id) => { const { collection, getDocs } = await import('/test/mock/firestore.ts'); for (const c of (await getDocs(collection({}, 'classes'))).docs) for (const m of (await getDocs(collection({}, 'classes', c.id, 'media'))).docs) if (m.data().title === 'At the station') { const part = (await getDocs(collection({}, 'classes', c.id, 'media'))).docs.find((x) => x.id === m.id + '_p0'); return { path: `/play/${c.id}/${m.id}`, open: m.data().public === true && part?.data().public === true, script: 'script' in m.data() }; } return null; }, id);
+  assert.ok(url?.open, 'the sound opens without an account'); assert.equal(url.script, false, 'its script isn’t given away');
+  await tool(p, 'Copies for learners').click(); await p.locator('.cps[aria-busy="false"]').waitFor({ timeout: 60000 });
+  await p.locator('.pds-two').getByRole('button', { name: 'Download' }).click(); const [f] = await Promise.all([p.waitForEvent('download', { timeout: 60000 }), p.getByRole('menuitem', { name: 'Download the learner’s copy' }).click()]);
+  const bytes = await readFile(await f.path());
+  assert.match(await textOf(new Uint8Array(bytes)), /At the station/);
+  const right = await p.evaluate(async ({ b64, at, path }) => {
+    const { openPdf } = await import('/src/pdf/pdfData.ts'), { drawCode } = await import('/src/lib/lessonCode.ts'), pdf = await openPdf(Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))), pg = await pdf.getPage(1), vp = pg.getViewport({ scale: 4 }), c = document.createElement('canvas');
+    c.width = vp.width; c.height = vp.height; const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); await pg.render({ canvasContext: g, viewport: vp }).promise;
+    const code = await drawCode(location.origin + path), n = +/viewBox="0 0 (\d+)/.exec(code.svg)[1], im = new Image(), q = document.createElement('canvas'); im.src = 'data:image/svg+xml;utf8,' + encodeURIComponent(code.svg.replace('<svg ', `<svg width="${n * 10}" height="${n * 10}" `)); await im.decode(); q.width = q.height = n * 10; const qg = q.getContext('2d'); qg.drawImage(im, 0, 0, n * 10, n * 10);
+    const m = { size: n, get: (r, k) => qg.getImageData(k * 10 + 5, r * 10 + 5, 1, 1).data[0] < 128 }; let wrong = 0;
+    for (let r = 0; r < m.size; r++) for (let k = 0; k < m.size; k++) { const d = g.getImageData(Math.round((at.qr.x + (at.qr.w * (k + 0.5)) / m.size) * c.width), Math.round((at.qr.y + (at.qr.h * (r + 0.5)) / m.size) * c.height), 1, 1).data[0] < 128; if (d !== !!m.get(r, k)) wrong++; }
+    const px = g.getImageData(Math.round((at.pic.x + at.pic.w / 2) * c.width), Math.round((at.pic.y + at.pic.h / 2) * c.height), 1, 1).data;
+    const ink = g.getImageData(Math.round(at.box.x * c.width), Math.round(at.box.y * c.height), Math.round(at.box.w * c.width), Math.round(at.box.h * c.height)).data; let words = 0; for (let i = 0; i < ink.length; i += 4) if (ink[i] < 128) words++;
+    return { words, wrong, of: m.size * m.size, px: [...px].slice(0, 3), mm: (at.qr.w * pg.view[2] * 25.4) / 72 };
+  }, { b64: bytes.toString('base64'), at, path: url.path });
+  assert.ok(right.words > 200, `the text box’s words are drawn: ${right.words}`);
+  assert.ok(right.wrong <= right.of * 0.01, JSON.stringify(right)); assert.ok(Math.abs(right.px[2] - 208) < 12 && right.px[0] < 60, JSON.stringify(right)); assert.ok(right.mm > 17 && right.mm < 18, `the code is 20 mm with its edge: ${right.mm}`);
+  await p.goto(base + url.path); await p.locator('.play-title').waitFor(); assert.equal(await p.locator('.play-title').innerText(), 'At the station');
+  return known(s);
+}

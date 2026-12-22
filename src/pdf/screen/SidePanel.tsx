@@ -1,5 +1,7 @@
+import { shortLink, type Art } from '../Art';
 import { useState } from 'react';
 import type { Editor } from '@tiptap/core';
+import type { Node as PMNode } from '@tiptap/pm/model';
 import { addDoc, collection, deleteDoc, doc, updateDoc } from 'firebase/firestore';
 import { db } from '../../lib/firebase';
 import { ago } from '../../lib/activity';
@@ -106,13 +108,21 @@ export function BoxPanel({ editor, fmt, onClose }: { editor: Editor; fmt: React.
   const { $from } = editor.state.selection;
   let d = $from.depth;
   while (d > 0 && $from.node(d).type.name !== 'pdfBox') d--;
-  if (!d) return null;
-  const pos = $from.before(d), a = $from.node(d).attrs as { tone: string; key: boolean; fs: number | null };
+  const chosen = (editor.state.selection as { node?: PMNode }).node;
+  if (!d && chosen?.type.name !== 'pdfBox') return null;
+  const pos = d ? $from.before(d) : $from.pos, a = (d ? $from.node(d) : chosen!).attrs as { tone: string; key: boolean; fs: number | null; art?: Art | null };
   const set = (more: Partial<typeof a>) => editor.view.dispatch(editor.state.tr.setNodeMarkup(pos, undefined, { ...editor.state.doc.nodeAt(pos)!.attrs, ...more }));
   const drop = () => { editor.view.dispatch(editor.state.tr.delete(pos, pos + editor.state.doc.nodeAt(pos)!.nodeSize)); editor.commands.blur(); };
   const hold = (e: React.MouseEvent) => e.preventDefault(), size = a.fs ?? 11;
   return (
-    <Panel icon="text" title="Text box" onClose={onClose}>
+    a.art ? <Panel icon={a.art.kind === 'qr' ? 'qr' : 'picture'} title={a.art.kind === 'qr' ? 'QR code' : 'Picture'} onClose={onClose}>
+      <p className="hint">Drag it by its handle, or use the arrow keys.{a.art.kind === 'pic' ? ' Drag its corner to change the size.' : ' The code prints 20 mm wide, as in your worksheets.'}</p>
+      {a.art.kind === 'qr' ? <label className="pds-f"><span>Title</span><input className="input" defaultValue={a.art.title} key={a.art.url} maxLength={80} onBlur={(e) => { const title = e.target.value.trim(); if (title && title !== (a.art as { title: string }).title) set({ art: { ...a.art, title } as Art }); }} /></label>
+        : <label className="pds-f"><span>Description</span><input className="input" defaultValue={a.art.alt} key={a.art.src.length} maxLength={200} placeholder="For people who can’t see it" onBlur={(e) => set({ art: { ...a.art, alt: e.target.value.trim() } as Art })} /></label>}
+      {a.art.kind === 'qr' && <p className="hint">It opens <a href={a.art.url} target="_blank" rel="noreferrer">{shortLink(a.art.url)}</a></p>}
+      <Switch label="Part of the answer key" hint="Only teachers see it, and it’s left out of learners’ copies" on={!!a.key} set={(key) => set({ key })} />
+      <button type="button" className="btn link small pte-del" onMouseDown={hold} onClick={drop}>{a.art.kind === 'qr' ? 'Delete the code' : 'Delete the picture'}</button>
+    </Panel> : <Panel icon="text" title="Text box" onClose={onClose}>
       <h3>The words</h3>
       {fmt}
       <span className="pds-row"><span>Size</span><span className="pte-size" role="group" aria-label="Size"><button type="button" aria-label="Smaller" onMouseDown={hold} onClick={() => set({ fs: Math.max(5, size - 1) })}><Ic n="minus" size={14} /></button><output aria-label="Size">{size}</output><button type="button" aria-label="Bigger" onMouseDown={hold} onClick={() => set({ fs: Math.min(60, size + 1) })}><Ic n="plus" size={14} /></button></span></span>
