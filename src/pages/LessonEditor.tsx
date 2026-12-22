@@ -898,9 +898,12 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
 
   // The mode menu at the top right.
   // A phone shows the learner view instead of the editor.
+  // A window made wide again goes back to editing, unless the teacher chose As a learner themselves.
+  const phoneView = useRef(false);
   useEffect(() => {
-    if (phone && !preview && !(teachingHere && !editWhileTeaching)) (setEditWhileTeaching(false), setPreview(true));
-  }, [phone, preview, teachingHere, editWhileTeaching]);
+    if (phone && !preview && !(teachingHere && !editWhileTeaching)) (phoneView.current = true, setEditWhileTeaching(false), setPreview(true));
+    if (!phone && phoneView.current) { phoneView.current = false; if (!viewer) setPreview(false); }
+  }, [phone, preview, teachingHere, editWhileTeaching, viewer]);
   const mode: Mode = preview ? 'preview' : teachingHere && !editWhileTeaching ? (present ? 'present' : 'teach') : 'edit';
   // Face-to-face lessons have no As a learner view: switching mode leaves it.
   useEffect(() => { if (preview && !canTryAsLearner(lessonMode)) setPreview(false); }, [preview, lessonMode]); // eslint-disable-line react-hooks/exhaustive-deps
