@@ -9639,7 +9639,7 @@ details[open] > summary.chevron-after::after { transform: rotate(180deg); }
 
 /* Lesson file icons take the colour of the lesson's type, and self-practice its own (lessonMode.css). */
 .file-ic.ls-devices { --fk: #3f8584; }
-.file-ic.ls-f2f { --fk: #5f7bb5; }
+.file-ic.ls-printouts { --fk: #5f7bb5; }
 .file-ic:is(.ls-homework, .ls-practice) { --fk: #86628f; }
 :root[data-theme='dark'] .th-need.wait { color: #f0c3a8; }
 

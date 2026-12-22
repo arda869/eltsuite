@@ -33,7 +33,7 @@ const LESSON_SUB: Record<string, { icon: string; label: string }> = {
   practice: { icon: 'selfPractice', label: '' },
   online: { icon: 'lessonOnline', label: 'Lesson' },
   devices: { icon: 'lessonDevices', label: 'Lesson' },
-  f2f: { icon: 'lessonF2f', label: 'Lesson' },
+  printouts: { icon: 'lessonF2f', label: 'Lesson' },
 };
 export function FileIcon({ kind, size = 40, label = true, sub }: { kind: FileKind; size?: number; label?: boolean; sub?: string }) {
   const l = (kind === 'lesson' && sub && LESSON_SUB[sub]) || (kind === 'file' && sub ? { icon: 'archive', label: sub.toUpperCase().slice(0, 5) } : null) || LOOK[kind] || LOOK.media;

@@ -4041,7 +4041,7 @@ const J = {
         tasks:tasks.map(t=>({id:t.id,title:t.title,family:t.family,variant:t.variant,variants:t.variants,hidden:t.hidden,words:text(t.content)})),notes};});
     if(made.drafts!==1||made.published!==0||made.d.state!=='draft'||made.d.publishedAt!==null||made.d.publishedRevision!==null)throw Error('Loading should leave one unpublished draft: '+JSON.stringify({...made,d:undefined,tasks:undefined}));
     for(const [key,value] of Object.entries({resourceType:'activity',collectionId:'upr',number:'003',title:'When can we meet?',summary:good.hub.summary,focus:good.hub.focus,level:'A1',minutes:good.hub.minutes,interaction:'Pairs',prep:'Print and cut',mode:'Face-to-face and online',energy:1,description:good.hub.description,leadIn:good.hub.leadIn}))if(made.d[key]!==value)throw Error(`The draft’s ${key} is ${JSON.stringify(made.d[key])}, not ${JSON.stringify(value)}`);
-    if(JSON.stringify(made.file)!==JSON.stringify({owner:'teacher1',kind:'lesson',standalone:true,mode:'f2f',title:'When can we meet?'}))throw Error('The lesson in My Files: '+JSON.stringify(made.file));
+    if(JSON.stringify(made.file)!==JSON.stringify({owner:'teacher1',kind:'lesson',standalone:true,mode:'devices',title:'When can we meet?'}))throw Error('The lesson in My Files: '+JSON.stringify(made.file));
     const [a,bTask]=made.tasks;
     if(made.tasks.length!==2||a.family!==a.id||a.variant!=='A'||a.variants?.join()!==bTask.id||bTask.family!==a.id||bTask.variant!=='B'||a.hidden||bTask.hidden)throw Error('The two versions: '+JSON.stringify(made.tasks.map(t=>({...t,words:undefined}))));
     if(!a.words.includes('at the gym')||a.words.includes('at the pool')||!bTask.words.includes('at my mum’s')||bTask.words.includes('at the gym'))throw Error('Each learner should have only their own calendar');
@@ -4066,7 +4066,7 @@ const J = {
     await p.setViewportSize({width:1500,height:950});
     const demo=await p.evaluate(async()=>(await import('/test/public-shots-seed.ts')).seedPublicShots());
     // Printing is for face-to-face lessons: older lessons are online now (SOW-002), so this one is face-to-face.
-    await p.evaluate(({classId,itemId})=>{const fs=JSON.parse(localStorage.getItem('mockfs'));const pre=`classes/${classId}/items/${itemId}/tasks/`;fs[`classes/${classId}/items/${itemId}`].mode='f2f';
+    await p.evaluate(({classId,itemId})=>{const fs=JSON.parse(localStorage.getItem('mockfs'));const pre=`classes/${classId}/items/${itemId}/tasks/`;fs[`classes/${classId}/items/${itemId}`].mode='printouts';
       const keys=Object.keys(fs).filter(k=>k.startsWith(pre)&&k.split('/').length===6&&fs[k].kind!=='section'&&!fs[k].family).sort((a,b)=>fs[a].order-fs[b].order);
       const main=keys[0].split('/').pop();const m=fs[keys[0]];m.family=main;m.variant='A';m.variants=['vB'];
       fs[pre+'vB']={...m,variants:undefined,variant:'B',family:main,order:m.order+0.5,instructions:'Learner B reads this one.',content:{type:'doc',content:[{type:'paragraph',content:[{type:'text',text:'Only learner B sees this sentence.'}]}]}};
@@ -4940,7 +4940,7 @@ const J = {
       delete fs[`classes/${classId}/items/${itemId}`].mode;
       const share = (id, owner, item, people, src = {}) => ({ owner, ownerName: owner === 'teacher1' ? 'Arda' : 'Lena Park', kind: 'lesson', title: item.title, mode: 'people', people, src, item, count: 3, at: Date.now() - 6e4, updated: Date.now() - 6e4 });
       fs['shares/sh-older'] = share('sh-older', 't-lena', { title: 'An older shared lesson', type: 'lesson' }, ['teacher1']);
-      fs['shares/sh-room'] = share('sh-room', 't-lena', { title: 'A face-to-face shared lesson', type: 'lesson', mode: 'f2f' }, ['teacher1']);
+      fs['shares/sh-room'] = share('sh-room', 't-lena', { title: 'A face-to-face shared lesson', type: 'lesson', mode: 'printouts' }, ['teacher1']);
       fs['shares/sh-own'] = share('sh-own', 'teacher1', { title, type: 'lesson' }, ['t-lena'], { classId, itemId });
       localStorage.setItem('mockfs', JSON.stringify(fs));
     }, { classId, itemId, title });
@@ -4992,9 +4992,9 @@ const J = {
     await openLessonTypes(ed);
     await ed.getByRole('menu', { name: 'Lesson type', exact: true }).locator('[role^="menuitem"]', { hasText: 'Face-to-face, with printouts' }).focus();
     await ed.keyboard.press('Enter');
-    await savedAs('f2f');
+    await savedAs('printouts');
     const after = await ed.evaluate(({ classId, itemId }) => { const fs = JSON.parse(localStorage.getItem('mockfs')); return { mode: fs[`classes/${classId}/items/${itemId}`].mode, tasks: Object.keys(fs).filter((k) => k.startsWith(`classes/${classId}/items/${itemId}/tasks/`)).length, share: fs['shares/sh-own']?.item?.mode }; }, { classId, itemId });
-    if (after.mode !== 'f2f') throw new Error('The lesson should be saved as face-to-face: ' + JSON.stringify(after));
+    if (after.mode !== 'printouts') throw new Error('The lesson should be saved as face-to-face: ' + JSON.stringify(after));
     if (after.tasks !== tasksBefore) throw new Error(`Switching should keep every task (${tasksBefore} before, ${after.tasks} after).`);
     // The search already open in the first tab shows the board straight away.
     await see(s.p, `${hit} .sp-ico[data-icon="lessonF2f"]`, 'the face-to-face icon in the open search, at once');
@@ -5003,12 +5003,12 @@ const J = {
     // Shared with me: the older share is online, the other face-to-face; my own share follows the switch.
     await s.p.goto(`${BASE}/my-files?show=shared`);
     await see(s.p, '.al-row:has-text("An older shared lesson") .file-ic.ls-online', 'the online icon on an older shared lesson');
-    await see(s.p, '.al-row:has-text("A face-to-face shared lesson") .file-ic.ls-f2f', 'the face-to-face icon on a shared lesson');
+    await see(s.p, '.al-row:has-text("A face-to-face shared lesson") .file-ic.ls-printouts', 'the face-to-face icon on a shared lesson');
     // The row says it in words too, as My Files does, for anyone who cannot see the icon.
     await see(s.p, '.al-row:has-text("An older shared lesson") .al-meta:has-text("Online lesson")', 'the words Online lesson on an older shared lesson');
     await see(s.p, '.al-row:has-text("A face-to-face shared lesson") .al-meta:has-text("Face-to-face, with printouts")', 'the words Face-to-face, with printouts on a shared lesson');
     await s.p.getByRole('tab', { name: /^Shared by me/ }).click();
-    await see(s.p, `.al-row:has-text("${title}") .file-ic.ls-f2f`, 'my shared lesson shows face-to-face after the switch', 20000);
+    await see(s.p, `.al-row:has-text("${title}") .file-ic.ls-printouts`, 'my shared lesson shows face-to-face after the switch', 20000);
     await axe(s.p, 'Shared with me lesson icons', A11Y_FOUND);
     return s;
   },
@@ -5035,8 +5035,8 @@ const J = {
     if (await p.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1)) throw new Error('The class page scrolls sideways on a phone with the types open.');
     await paper.click();
     await see(p, '.undo-toast:has-text("This is a face-to-face lesson with printouts now")', 'the changed message with Undo, on a phone');
-    await see(p, `#item-${itemId} .kind-tile[data-kind="f2f"]`, 'the printouts icon as soon as the lesson changes, on a phone');
-    if ((await p.evaluate((k) => JSON.parse(localStorage.getItem('mockfs'))[k]?.mode, `classes/${classId}/items/${itemId}`)) !== 'f2f') throw new Error('The lesson should be saved as face-to-face with printouts.');
+    await see(p, `#item-${itemId} .kind-tile[data-kind="printouts"]`, 'the printouts icon as soon as the lesson changes, on a phone');
+    if ((await p.evaluate((k) => JSON.parse(localStorage.getItem('mockfs'))[k]?.mode, `classes/${classId}/items/${itemId}`)) !== 'printouts') throw new Error('The lesson should be saved as face-to-face with printouts.');
     await axe(p, 'The class page on a phone after a lesson changes type', A11Y_FOUND);
     await p.locator('.undo-toast-btn').click();
     await see(p, `#item-${itemId} .kind-tile[data-kind="online"]`, 'the online icon again after Undo, on a phone');
@@ -5163,7 +5163,7 @@ const J = {
     await box.getByLabel('Name', { exact: true }).fill('Added topic'); await p.keyboard.press('Enter');
     await p.locator('.topic-name', { hasText: 'Added topic' }).waitFor();
     const topic = await found('Added topic');
-    for (const [label, mode, kind] of [['Online lesson', 'online', 'online'], ['Face-to-face, with devices', 'devices', 'devices'], ['Face-to-face, with printouts', 'f2f', 'f2f'], ['Self-practice', undefined, 'self']]) {
+    for (const [label, mode, kind] of [['Online lesson', 'online', 'online'], ['Face-to-face, with devices', 'devices', 'devices'], ['Face-to-face, with printouts', 'printouts', 'printouts'], ['Self-practice', undefined, 'self']]) {
       box = await add(label);
       // The name is ready to type and the topic is chosen already: Enter adds it, and it opens.
       await p.waitForFunction(() => document.activeElement?.matches('.add-to-class input'));
@@ -5188,7 +5188,7 @@ const J = {
     await p.evaluate(({ classId, itemId }) => {
       const fs = JSON.parse(localStorage.getItem('mockfs')), root = `classes/${classId}/items/`;
       for (const k of Object.keys(fs)) if (k.startsWith(root) && k.split('/').length === 4 && k !== root + itemId) fs[k] = { ...fs[k], schedule: null };
-      fs[root + itemId] = { ...fs[root + itemId], title: 'Pages for class', type: 'lesson', mode: 'f2f', hidden: false, locked: false, schedule: { at: Date.now() + 86400000 } };
+      fs[root + itemId] = { ...fs[root + itemId], title: 'Pages for class', type: 'lesson', mode: 'printouts', hidden: false, locked: false, schedule: { at: Date.now() + 86400000 } };
       localStorage.setItem('mockfs', JSON.stringify(fs));
     }, { classId, itemId });
     await p.goto(`${BASE}/class/${classId}`);
