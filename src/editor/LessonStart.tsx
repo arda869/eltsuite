@@ -8,7 +8,7 @@ import { UiIcon } from '../components/UiIcon';
 import { SuiteScriptMark } from '../components/SuiteScriptMark';
 import { COMMANDS } from './TaskEditor';
 
-// A blank lesson opens with task 1 ready to type in. Under it, a few ways to start.
+// A blank lesson opens with task 1 ready to type in. Under it, and under every later empty task, a few ways to start.
 // Every way is a tool the editor already has; the panel goes once the task has anything in it.
 
 const textIn = (node: JSONContent | null | undefined): string => node ? (node.text ?? '') + (node.content ?? []).map(textIn).join('') : '';
@@ -64,10 +64,12 @@ const PILLS: { key: string; label: string }[] = everyday('lesson').map((c) => ({
 
 type Card = { key: string; title: string; detail: string; icon: ReactNode; run?: () => void };
 
-export function LessonStart({ lesson, blank, onAi, onImport, onSuiteScript, onLesson, onHub }: {
-  /** Where this lesson lives, so “started” is remembered for it alone. */
+export function LessonStart({ lesson, task, blank, onAi, onImport, onSuiteScript, onLesson, onHub }: {
+  /** Where this lesson (or a later task of it) lives, so “started” is remembered for it alone. */
   lesson: string;
-  /** Whether the lesson's only task is still empty. */
+  /** A later task of the lesson, not its first. */
+  task?: boolean;
+  /** Whether the task is still empty. */
   blank: boolean;
   onAi?: () => void;
   onImport?: () => void;
@@ -101,7 +103,7 @@ export function LessonStart({ lesson, blank, onAi, onImport, onSuiteScript, onLe
     { key: 'hub', title: 'From the Resource Hub', detail: 'Ready-made activities, chosen for this class.', icon: <UiIcon name="bank" size={18} />, run: onHub },
   ] as Card[]).filter(card => !!card.run);
   return (
-    <div className="lesson-start" ref={root} role="group" aria-label="Ways to start this lesson">
+    <div className="lesson-start" ref={root} role="group" aria-label={task ? 'Ways to start this task' : 'Ways to start this lesson'}>
       <div className="lesson-start__head">
         <span className="lesson-start__kicker">Or start with</span>
         <button type="button" className="lesson-start__hide" onClick={() => setLessonStartHidden(true)} title="You can bring them back in Settings, Teaching">Hide these</button>

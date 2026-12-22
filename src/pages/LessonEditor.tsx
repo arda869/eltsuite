@@ -1237,8 +1237,19 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
   async function newBlankTask() {
     if (!(await flush())) return;
     const id = await addTask(classId, itemId, tasks.length ? Math.max(...tasks.map((t) => t.order)) + 1 : 0);
+    nameTask.current = id;
     await finishInserted([id]);
   }
+  // A new task opens with the cursor in its title, and its stand-in name selected, so typing names it.
+  const nameTask = useRef<string | null>(null);
+  useEffect(() => {
+    if (!nameTask.current || task?.id !== nameTask.current || !editorKey.startsWith(task.id + ':')) return;
+    const title = frameInner.current?.querySelector<HTMLInputElement>('.task-title');
+    if (!title) return;
+    nameTask.current = null;
+    title.focus();
+    title.select();
+  });
 
   async function newSection() {
     const id=await addTask(classId, itemId, tasks.length ? Math.max(...tasks.map((t) => t.order)) + 1 : 0, 'section');await finishInserted([id],false);
@@ -1433,8 +1444,9 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
                   )}
                 </div>
                 <div className="frame-body">
-                  <LessonTaskSurface content={draft.content} classId={media} layout={task.layout} colScroll={task.colScroll} onExit={flush} after={!viewer && rawTasks.length === 1 && item?.type === 'lesson' && <LessonStart
-                    lesson={isFile ? 'file/' + itemId : `${classId}/${itemId}`}
+                  <LessonTaskSurface content={draft.content} classId={media} layout={task.layout} colScroll={task.colScroll} onExit={flush} after={!viewer && task.kind !== 'section' && item?.type === 'lesson' && <LessonStart
+                    lesson={(isFile ? 'file/' + itemId : `${classId}/${itemId}`) + (rawTasks.length > 1 ? '/' + task.id : '')}
+                    task={rawTasks.length > 1}
                     blank={isBlankTask({ ...draft, kind: task.kind, identity: task.identity })}
                     onAi={aiPilot ? () => { replaceBlank.current = task.id; void insertAt(task.id, 'ai'); } : undefined}
                     onImport={aiPilot && !isFile ? () => { replaceBlank.current = task.id; void insertAt(task.id, 'import'); } : undefined}

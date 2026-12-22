@@ -7388,6 +7388,23 @@ const J = {
     await p.getByRole('textbox', { name: 'Task title', exact: true }).waitFor();
     return s;
   },
+  'New task: a later empty task has the same ways to start, and typing names it': async (b) => {
+    const s = await session(b);
+    const { p } = s;
+    await p.goto(`${BASE}/class/${s.demo.classId}/lesson/${s.demo.itemId}`);
+    await p.locator('.frame-body .ProseMirror').first().waitFor();
+    if (await p.locator('.lesson-start').count()) throw Error('A task with something in it shows ways to start');
+    await p.locator('.task-insert').last().locator('summary').click();
+    await p.getByRole('dialog', { name: 'Add a task' }).getByRole('button', { name: 'New task', exact: true }).click();
+    const start = p.getByRole('group', { name: 'Ways to start this task' });
+    await start.waitFor();
+    await p.waitForFunction(() => document.activeElement?.getAttribute('aria-label') === 'Task title');
+    await p.waitForTimeout(500);
+    await p.keyboard.type('Match the words');
+    if (await p.getByRole('textbox', { name: 'Task title', exact: true }).inputValue() !== 'Match the words') throw Error('Typing did not name the new task');
+    await start.waitFor({ state: 'detached' });
+    return s;
+  },
   'An invitation that is gone': async (b) => {
     const s = await session(b);
     await s.p.goto(`${BASE}/invite/nothing-here`);
