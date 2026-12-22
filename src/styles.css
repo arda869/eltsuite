@@ -2661,7 +2661,7 @@ div.grp-card__pick { cursor: default; }
 .rd-row .seg button, .rd-opts { font-family: var(--sans); }
 
 /* ---- Worksheet export ---- */
-.ws-tasks { max-height: 220px; overflow: auto; }
+:is(.ws-tasks, .ws-what) { max-height: 220px; overflow: auto; }
 
 /* ---- Co-teachers ---- */
 .tp-list { list-style: none; margin: 4px 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
@@ -3727,7 +3727,8 @@ p:has(> .pic-node.pic-align-right, > .react-renderer > .pic-node.pic-align-right
 .play-main .kl { max-height: 55vh; }
 .play-main .kl-line { font-size: 19px; }
 /* The page a printed lesson's one QR code opens: a plain list, each with its player. */
-.play-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 24px; }
+.play-list .mp-head[hidden] { display: none; } /* the name is above the player already */
+.play-list { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; gap: 24px; }
 .play-item { display: flex; flex-direction: column; gap: 12px; }
 .play-item h2 { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; font: 500 19px/1.35 var(--serif); color: var(--ink); }
 .play-no { padding: 4px 12px; border-radius: 99px; background: color-mix(in srgb, var(--accent) 14%, var(--page)); color: var(--accent-text); font: 700 15px/1.4 var(--sans); white-space: nowrap; }
@@ -4806,10 +4807,10 @@ body.is-resizing-pic, body.is-resizing-pic * { cursor: ew-resize !important; use
 /* Worksheet options: fits the screen, the settings side by side */
 .dialog.ws-dialog { width: 600px; max-height: calc(100dvh - 48px); overflow-y: auto; gap: 12px; }
 .scrim:has(.ws-dialog) { padding-top: 24px; padding-bottom: 24px; align-items: flex-start; }
-.ws-dialog .ws-tasks { max-height: 168px; gap: 0; padding: 4px; border-radius: 12px; background: var(--surface); }
-.ws-dialog .ws-tasks .pop-check { padding: 5px 8px; border-radius: 8px; margin: 0; min-height: 0; }
-.ws-dialog .ws-tasks input[type='checkbox'] { width: 16px; height: 16px; min-height: 16px; max-height: 16px; flex: 0 0 16px; padding: 0; margin: 0; }
-.ws-dialog .ws-tasks .pop-check:hover { background: var(--paper); }
+.ws-dialog :is(.ws-tasks, .ws-what) { max-height: 168px; gap: 0; padding: 4px; border-radius: 12px; background: var(--surface); }
+.ws-dialog :is(.ws-tasks, .ws-what) .pop-check { padding: 5px 8px; border-radius: 8px; margin: 0; min-height: 0; }
+.ws-dialog :is(.ws-tasks, .ws-what) input[type='checkbox'] { width: 16px; height: 16px; min-height: 16px; max-height: 16px; flex: 0 0 16px; padding: 0; margin: 0; }
+.ws-dialog :is(.ws-tasks, .ws-what) .pop-check:hover { background: var(--paper); }
 .ws-opts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
 .ws-opts .seg { width: 100%; }
 .ws-opts .seg button { padding-left: 4px; padding-right: 4px; white-space: nowrap; }

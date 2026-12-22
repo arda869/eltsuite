@@ -330,7 +330,7 @@ export function WorksheetDialog({ classId, itemId, letter: startLetter = 'A', le
             {sheetRows.length > 0 && (
               <div className="field" style={{ gap: 6 }}>
                 <span>What to print</span>
-                <div className="aud-pick ws-tasks ws-what">
+                <div className="aud-pick ws-what">
                   <label className="pop-check">
                     <input type="checkbox" checked={!off.has('lesson')} onChange={() => flip('lesson')} />
                     The lesson’s pages
