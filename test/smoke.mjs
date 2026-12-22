@@ -5168,12 +5168,20 @@ const J = {
     await s.p.keyboard.press('Escape');
     const start = await s.p.evaluate(() => {
       const card = document.querySelector('.lh-hero').getBoundingClientRect();
-      const over = [...document.querySelectorAll('.learner-bar :is(a, button)')].filter((el) => el.getClientRects().length && el.getBoundingClientRect().bottom > card.top).map((el) => el.outerHTML.slice(0, 80));
-      const unnamed = [...document.querySelectorAll('.learner-bar a')].filter((el) => el.getClientRects().length && !(el.getAttribute('aria-label') || el.innerText.trim())).length;
+      const over = [...document.querySelectorAll('.topbar :is(a, button)')].filter((el) => el.getClientRects().length && el.getBoundingClientRect().bottom > card.top).map((el) => el.outerHTML.slice(0, 80));
+      const unnamed = [...document.querySelectorAll('.topbar a')].filter((el) => el.getClientRects().length && !(el.getAttribute('aria-label') || el.innerText.trim())).length;
       return { over, unnamed };
     });
     if (start.over.length || start.unnamed) throw Error('The start page’s bar lies on the class card, or a link has no name: ' + JSON.stringify(start));
-    for (const id of [s.demo.itemId, s.demo.packId]) {
+    // Every kind of activity, each a task of one lesson.
+    await s.p.evaluate(async ({ classId, itemId }) => {
+      const { ACTIVITY_KINDS } = await import('/src/communicative/model.ts'), { newCommunicativeActivity: newActivity } = await import('/src/communicative/ActivityEditor.tsx');
+      const fs = JSON.parse(localStorage.getItem('mockfs'));
+      fs[`classes/${classId}/items/all-activities`] = { ...fs[`classes/${classId}/items/${itemId}`], title: 'Every activity', taskCount: ACTIVITY_KINDS.length };
+      ACTIVITY_KINDS.forEach((kind, order) => { fs[`classes/${classId}/items/all-activities/tasks/act-${kind}`] = { kind: 'task', title: `Activity ${kind}`, instructions: '', hidden: false, locked: false, order, content: { type: 'doc', content: [newActivity(kind)] } }; });
+      localStorage.setItem('mockfs', JSON.stringify(fs));
+    }, s.demo);
+    for (const id of [s.demo.itemId, s.demo.packId, 'all-activities']) {
       await s.p.evaluate(({ classId, id }) => {
         const fs = JSON.parse(localStorage.getItem('mockfs'));
         fs[`classes/${classId}/live/state`].itemId = id;
@@ -5181,7 +5189,7 @@ const J = {
       }, { classId: s.demo.classId, id });
       await s.p.goto(`${BASE}/learn/${id}`);
       await see(s.p, '.live-float .signal-bar', 'the live bar', 30000);
-      for (let i = 0; i < 30; i++) {
+      for (let i = 0; i < 60; i++) {
         await see(s.p, '.frame-foot', 'the task’s bottom row');
         const wrong = await s.p.evaluate(async () => {
           const bar = document.querySelector('.live-float'), foot = document.querySelector('.frame-foot'), out = [];
