@@ -8032,7 +8032,7 @@ const J = {
     await axe(s.p,'Super Admin: per-user AI allowances',A11Y_FOUND);
     await s.p.getByRole('button',{name:'AI allowances for a teacher',exact:true}).click();
     await s.p.getByRole('option').filter({hasText:'teacher@example.com'}).click();
-    await see(s.p,'text=This user is a super admin.','unlimited super admin');
+    await see(s.p,'text=This teacher is a super admin.','unlimited super admin');
     if(await s.p.locator('.ai-usage-number').count())throw Error('Super admin should not have editable caps');
     return s;
   },

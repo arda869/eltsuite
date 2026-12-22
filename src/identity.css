@@ -260,7 +260,7 @@ html:root :is(.menu, .ctx-menu, .block-menu, .hl-pop, .el-win) :is(.menu, .ctx-m
 html:root .ctx-menu.document-submenu { animation: suite-pop-in 120ms ease-out backwards; --pop-from: 0px; }
 /* Menus move the focus with the pointer, so the focused row is the one under it. When the keys move on
    while the pointer rests, only the focused row keeps the pill. */
-html:root :is(.ctx-menu, .tb-menu, .help-menu-pop):focus-within :is([role^='menuitem'], .ctx-item):hover:not(:focus, .ctx-sub.open) { background: transparent; }
+html:root:root :is(.ctx-menu, .tb-menu, .help-menu-pop):focus-within :is([role^='menuitem'], .ctx-item):hover:not(:focus, .ctx-sub.open) { background: transparent; }
 /* The same soft opening for every other pop-up: dialogs and windows (confirmations, Share, the Add window),
    the definition, footnote and extras pop-ups, and tooltips. Dialogs rise into place; a tooltip above its
    control comes up, one below comes down. Their backdrops only fade. */
