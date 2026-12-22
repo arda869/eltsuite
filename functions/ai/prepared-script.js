@@ -8,7 +8,7 @@ export function preparedScript(lines,durations){
 // Called only after lessonAssistant checks the caller's teaching access to the class.
 // Recover supplied words from the matching saved generation, never transcribe or regenerate audio.
 export async function restorePreparedScript(db,uid,classId,mediaId){
- if(!/^ai_media_[a-f0-9]{32}$/.test(mediaId??''))throw new HttpsError('failed-precondition','This recording has no recoverable generated script. Add its script in Recordings.');
+ if(!/^ai_media_[a-f0-9]{32}$/.test(mediaId??''))throw new HttpsError('failed-precondition','This recording has no recoverable generated script. Add its script in Media Editor.');
  const ref=db.doc(`classes/${classId}/media/${mediaId}`),privateRef=db.doc(`classes/${classId}/mediaScripts/${mediaId}`);
  const [m,saved]=await Promise.all([ref.get(),privateRef.get()]);
  if(!m.exists||m.get('kind')!=='audio'||m.get('aiGenerated')!==true)throw new HttpsError('not-found','This generated recording is not available in the class.');
@@ -41,7 +41,7 @@ export async function restorePreparedScript(db,uid,classId,mediaId){
   }}
   if(jobs.size<100)break;cursor=jobs.docs.at(-1);
  }
- if(!asset)throw new HttpsError('not-found','The original script could not be located automatically. Add a transcript in Recordings; your audio is unchanged.');
+ if(!asset)throw new HttpsError('not-found','The original script could not be located automatically. Add a transcript in Media Editor; your audio is unchanged.');
  const lines=asset.get('lines')??[],durations=[];
  for(let i=0;i<lines.length;i++){
   const take=await asset.ref.collection('takes').doc(String(i)).get();
@@ -51,7 +51,7 @@ export async function restorePreparedScript(db,uid,classId,mediaId){
   durations.push(chunks.docs.reduce((n,p)=>n+Buffer.byteLength(p.get('data')??'','base64'),0)/48000);
  }
  const script=preparedScript(lines,durations.length===lines.length?durations:undefined);
- if(!script.length)throw new HttpsError('not-found','This recording has no saved script. Add a transcript in Recordings.');
+ if(!script.length)throw new HttpsError('not-found','This recording has no saved script. Add a transcript in Media Editor.');
  const retained=await db.runTransaction(async tx=>{const [current,privateDoc]=await Promise.all([tx.get(ref),tx.get(privateRef)]);if(!current.exists)throw new HttpsError('not-found','The recording was removed.');const existing=privateDoc.get('script');if(!existing?.length)tx.set(privateRef,{script,aiGenerated:true,updatedAt:Timestamp.now()});if(current.get('script')?.length)tx.update(ref,{script:FieldValue.delete()});return existing?.length?existing:script;});
  return {restored:true,script:retained};
 }

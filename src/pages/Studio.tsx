@@ -9,6 +9,7 @@ import { findUses, loadManifest, loadTeacherManifest, replaceSound, soundUrl, us
 import { bufferOf, decodeSound } from '../lib/sound';
 import { SoundEditor, type SavedSound, type SoundSource } from '../media/SoundEditor';
 import { EditorBarYours, EditorMark, useMediaPlace } from '../media/EditorBar';
+import { showToast } from '../components/Window';
 import { openProject, parseProject } from '../media/trackStore';
 
 const VideoEditor = lazy(() => import('../video/VideoEditor').then(module => ({ default: module.VideoEditor })));

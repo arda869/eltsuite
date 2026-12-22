@@ -36,7 +36,7 @@ export function projectLine(p: VideoProject) {
   const used = (p.tracks ?? []).filter((t) => t.clips?.length), clips = used.reduce((n, t) => n + t.clips.length, 0);
   return clips ? `${plural(clips, 'clip')} on ${plural(used.length, 'track')}` : 'Nothing on its tracks yet';
 }
-export const projectWords = (p: VideoProject) => (p.tracks ?? []).flatMap((t) => t.clips ?? []).map((c) => [c.text, c.name].filter(Boolean).join(' ')).join('\n');
+export const projectWords = (p: VideoProject) => (p.tracks ?? []).flatMap((t) => t.clips ?? []).map((c) => c.text ?? '').join('\n');
 export const projectLength = (p: VideoProject) => { try { const n = duration(p); return Number.isFinite(n) ? n : 0; } catch { return 0; } };
 
 // A sound or video file someone uploaded to a shared folder.

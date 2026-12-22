@@ -176,7 +176,7 @@ const APPS: GuideApp[] = [
   },
 
   {
-    k: 'recordings', name: 'Recordings', color: '#a8473a', to: '/recordings', tag: 'Make your own listening',
+    k: 'media', name: 'Media Editor', color: '#a8473a', to: '/media', tag: 'Make your own listening',
     about: 'Record yourself, edit like audio software, or record a dialogue with colleagues, each on their own device. The script lights up as it plays, like karaoke.',
     can: ['Cut, move and change the volume of each clip', 'A speaker for each track, with their lines', 'Use it in any lesson, or download an MP3'],
     glyph: APP_MARKS.recordings,
@@ -450,7 +450,7 @@ function AppScreen({ k, c }: { k: string; c: string }) {
             </g>
           </>
         );
-      case 'recordings':
+      case 'media':
         return (
           <>
             <rect x="16" y="14" width="328" height="192" rx="12" fill="#1f1d1b" />
@@ -1531,10 +1531,11 @@ function FilesTopic() {
             { k: 'collab', t: 'Documents and slides written together, live, with suggestions and comments. Download as Word, PDF or PowerPoint.' },
             { k: 'reading', t: 'Your sources with full references in the style you choose, and notes page by page or chapter by chapter.' },
             { k: 'pdf', t: 'Coursebook pages and worksheets to write on, alone or with others.' },
-            { k: 'recordings', t: 'Everything you record or upload, with its script, ready for any lesson.' },
+            { k: 'media', t: 'Everything you record or upload, with its script, ready for any lesson.' },
             { k: 'files', t: 'All of it in one place, in folders, with flashcards, pictures and your organisation’s library.' },
           ].map((x) => {
-            const ap = APPS.find((y) => y.k === x.k)!;
+            const ap = APPS.find((y) => y.k === x.k);
+            if (!ap) return null;
             return (
               <Link key={x.k} to={ap.to} target="_blank" rel="noopener" className="gu-fapp" style={{ ['--c' as string]: ap.color }}>
                 <span className="gu-logo" aria-hidden="true">

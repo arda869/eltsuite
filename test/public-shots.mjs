@@ -159,7 +159,7 @@ const shots = {
   // T4: the A4 page on the left, the editor on the right.
   async t4() { await editor(); await paper(); return p.screenshot(); },
   // T5: the Recording editor with Flo's and Dan's tracks.
-  async t5() { await go(`/studio/sound/x?class=${demo.classId}&media=${demo.mediaId}`, 7000); return p.screenshot(); },
+  async t5() { await go(`/media/recording/x?class=${demo.classId}&media=${demo.mediaId}`, 7000); return p.screenshot(); },
   // T6: the lesson assistant with the A2 request and its proposal, before anything changes.
   async t6() {
     const L = await p.evaluate(async () => { const m = await import('/test/public-shots-lesson.js'); return { reply: m.ADAPT_REPLY, ask: m.ADAPT_REQUEST }; });

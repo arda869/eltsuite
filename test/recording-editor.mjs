@@ -26,7 +26,7 @@ const contrast = (locator) => locator.evaluate((e) => {
   return (Math.max(a, z) + 0.05) / (Math.min(a, z) + 0.05);
 });
 export async function openNew(p, base, demo, { name = 'At the café', seconds = 12 } = {}) {
-  await p.goto(`${base}/studio/sound/new?class=${demo.classId}&as=teacher`);
+  await p.goto(`${base}/media/recording/new?class=${demo.classId}&as=teacher`);
   await p.locator('input[type=file]').setInputFiles({ name: name + '.wav', mimeType: 'audio/wav', buffer: wav(seconds) });
 }
 // Opened, with its script made: two speakers, each on a track.
@@ -80,7 +80,7 @@ export async function neverLost(s, base, axe, out) {
   assert.equal(await clips(p), 3);
 
   // Leaving asks too, with all three ways on.
-  await p.locator('.sx-suite').click(); await q.waitFor();
+  await p.locator('.ed-mark .suite-icon').click(); await q.waitFor();
   for (const name of ['Keep editing', 'Discard recording', 'Save and leave']) await button(p, name).waitFor();
   await p.keyboard.press('Escape'); await q.waitFor({ state: 'detached' });
 
@@ -114,7 +114,7 @@ export async function neverLost(s, base, axe, out) {
   const light = p.getByRole('menuitem').first(); await light.waitFor(); await light.hover();
   assert.ok(await contrast(light) >= 4.5, 'the highlighted item of a menu on a light page is hard to read'); await p.keyboard.press('Escape');
   // Outside the editor G then F still goes to My Files.
-  await p.goto(`${base}/recordings?as=teacher`); await p.locator('main').first().waitFor(); await p.waitForTimeout(800);
+  await p.goto(`${base}/media?as=teacher`); await p.locator('main').first().waitFor(); await p.waitForTimeout(800);
   await p.keyboard.press('g'); await p.keyboard.press('f');
   await p.waitForURL(/\/my-files|\/archive/);
 }
@@ -240,7 +240,7 @@ export async function replacing(s, base, axe, out) {
   await p.setViewportSize({ width: 1440, height: 900 });
   await p.evaluate(() => localStorage.setItem('ll.scriptPanel', 'open'));
   const { id } = await savedSound(p, demo);
-  await p.goto(`${base}/studio/sound/${id}?as=teacher`); await editor(p); await body(p);
+  await p.goto(`${base}/media/recording/${id}?as=teacher`); await editor(p); await body(p);
   await p.locator('.recording-transcript').waitFor();
   // The first Ctrl S on a saved recording always asks how.
   await p.keyboard.press('Control+s');

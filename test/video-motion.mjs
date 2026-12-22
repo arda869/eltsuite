@@ -23,7 +23,7 @@ try {
     const part=await import('/test/mock/firestore.ts').then(m=>m.getDoc(m.doc({},'videoAssets',a.id,'parts','0')));
     await setDoc(doc({},'videoAssets','still','parts','0'),part.data());
   });
-  await p.goto(base+'/studio/video/new');
+  await p.goto(base+'/media/video/new');
   const canvasChoice=p.getByRole('button',{name:'Canvas',exact:true});
   await canvasChoice.click();
   const canvasMenu=p.locator('.vx .sel-list:visible').last();

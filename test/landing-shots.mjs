@@ -88,10 +88,10 @@ const shots = {
   },
   // Rooms: every class has its own video room, ready to start.
   async rooms() { await go('/rooms', 4000); },
-  async sound() { await go(`/studio/sound/x?class=${demo.classId}&media=${demo.mediaId}`, 6000); },
+  async sound() { await go(`/media/recording/x?class=${demo.classId}&media=${demo.mediaId}`, 6000); },
   // The real Speech composer, with a fictional dialogue typed in.
   async speech() {
-    await go(`/studio/sound/x?class=${demo.classId}&media=${demo.mediaId}`, 6000);
+    await go(`/media/recording/x?class=${demo.classId}&media=${demo.mediaId}`, 6000);
     await click('Make speech');
     await p.getByLabel('Speaker 1 name').fill('Flo');
     await p.getByLabel('Speaker 2 name').fill('Dan');
@@ -103,7 +103,7 @@ const shots = {
   },
   // The real Song composer on its first step.
   async song() {
-    await go(`/studio/sound/x?class=${demo.classId}&media=${demo.mediaId}`, 6000);
+    await go(`/media/recording/x?class=${demo.classId}&media=${demo.mediaId}`, 6000);
     await click('Make song');
     await p.waitForTimeout(2000);
   },
@@ -133,7 +133,7 @@ const shots = {
   async coach() { await go('/development?section=coach', 3000); },
   async observation() { await go('/observations', 2500); await click('New observation'); await p.waitForTimeout(1500); },
   async games() { await go('/games', 2500); },
-  async video() { await go('/studio/video/new', 4000); },
+  async video() { await go('/media/video/new', 4000); },
   // The same lesson three ways, for the homepage: the worksheet view in the editor, the print preview
   // (what comes out of the printer) and the learner's phone.
   async worksheet() {
