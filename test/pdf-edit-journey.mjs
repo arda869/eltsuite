@@ -218,6 +218,22 @@ export async function editRefused(s, base, axe, found) {
   await waitRecords(p, hard, 1);
   assert.equal((await records(p, hard))[0].runs.map((r) => r.t).join(''), 'Only this block.');
   await blockWith(p, 'Early morning').waitFor();
+  // A busy computer tells the page late where the typing point is. Letters still land where they are typed,
+  // through the change of font in the middle of the words, a new line and bold.
+  await p.evaluate(() => { window.__late = (e) => e.stopImmediatePropagation(); window.addEventListener('selectionchange', window.__late, true); });
+  await openBlock(p, 'Only this block');
+  await p.keyboard.press('Control+a');
+  await p.keyboard.type('Çiğdem agrees', { delay: 60 });
+  await p.keyboard.press('Control+a');
+  await p.keyboard.type('One line, then', { delay: 60 });
+  await p.keyboard.press('Enter');
+  await p.keyboard.type('another for Çiğdem and Maria.', { delay: 60 });
+  await p.keyboard.press('Escape');
+  await p.locator('.pte-open').waitFor({ state: 'detached', timeout: 20000 });
+  const kept = async () => (await records(p, hard)).map((e) => e.runs.map((r) => r.t).join('')).join('|');
+  for (let i = 0; i < 40 && (await kept()) === 'Only this block.'; i++) await p.waitForTimeout(250); // the save follows the typing
+  assert.equal(await kept(), 'One line, then\nanother for Çiğdem and Maria.');
+  await p.evaluate(() => window.removeEventListener('selectionchange', window.__late, true));
   await p.setViewportSize({ width: 390, height: 800 });
   await openDoc(p, base, hard);
   assert.equal(await editTool(p).isVisible(), false, 'a phone shows the page and offers no Edit text');
