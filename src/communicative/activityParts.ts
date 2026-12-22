@@ -38,6 +38,16 @@ export function choosePart(id: string, part: Part | null) {
 const subscribe = (fn: () => void) => { listeners.add(fn); return () => { listeners.delete(fn); }; };
 export const useChosenPart = (id: string): Part | null => useSyncExternalStore(subscribe, () => chosen.get(id) ?? null);
 
+/** What the edit window asks of the activity in the lesson: its try-out, its paper view, ideas from the Hub. */
+export type ActivityAsk = 'try' | 'paper' | 'ideas';
+const asked = new Set<(what: ActivityAsk, editor: unknown, pos: number) => void>(), ideaCounts = new Map<string, number>();
+/** Each activity in a lesson listens, and answers only for its own place: two can have the same id (a copy). */
+export function onActivityAsk(fn: (what: ActivityAsk, editor: unknown, pos: number) => void) { asked.add(fn); return () => { asked.delete(fn); }; }
+export const askActivity = (editor: unknown, pos: number, what: ActivityAsk) => asked.forEach(fn => fn(what, editor, pos));
+/** How many Hub ideas there are for an activity, so its edit window can offer them. */
+export function setIdeaCount(id: string, n: number) { if ((ideaCounts.get(id) ?? 0) === n) return; ideaCounts.set(id, n); listeners.forEach(fn => fn()); }
+export const useIdeaCount = (id: string): number => useSyncExternalStore(subscribe, () => ideaCounts.get(id) ?? 0);
+
 export const LOOK_PEOPLE = [{ id: 'preview-a', name: 'Learner A' }, { id: 'preview-b', name: 'Learner B' }];
 export type Look = { config: ActivityConfig; state: ActivityState; selfId: string; teacher: boolean };
 
@@ -66,14 +76,39 @@ export function learnerLook(c: ActivityConfig, opts: { half?: 'A' | 'B'; row?: n
   }
 }
 
+/** Columns that hold a short list (taboo words): each word is drawn on a line of its own and typed there. */
+export const LIST_KEYS: readonly string[] = ['taboo'];
+export const listWords = (text: string) => text.split(/,|;|\n/).map(x => x.trim()).filter(Boolean);
+/** A part of a part: one word of a list. */
+export type Spot = Part & { i?: number };
+
 // Words are compared without spaces, commas or capitals: a list drawn one word a line is still its field.
 const norm = (s: string) => s.replace(/[\s,;]+/g, '').toLowerCase();
-export type Wanted = Part & { text: string };
-export type Found = Part & { rect: () => DOMRect; words: HTMLElement };
+export type Wanted = Spot & { text: string };
+/** `rect` is the box to click (the square, the card half, the line); `room` is where the typing box goes: the
+ * same box, or for words in a line the width of the block they sit in; `text` is the words themselves;
+ * `words` is the element whose type the typing box copies. */
+export type Found = Spot & { rect: () => DOMRect; room: () => DOMRect; text: () => DOMRect; words: HTMLElement };
 
-/** Finds where each part's words are drawn. `rect` is the largest box that holds only those words (the square,
- * the card half); `words` is the element whose type the typing box copies. A part whose words are not on
- * the look (empty, or on another learner's card) is not found: it is edited in the list. */
+// The width words in a line have to grow into: the inside of the block they sit in, never past their card.
+function roomFor(el: HTMLElement, tight: () => DOMRect, root: HTMLElement, words: () => DOMRect): () => DOMRect {
+  return () => {
+    const r = tight(), wide = Math.min(r.width, words().width);
+    let block: HTMLElement = el;
+    const px = (v: string) => parseFloat(v) || 0;
+    // The inside of a box, in screen pixels (the look may be drawn smaller than its own measures).
+    const inside = (e: HTMLElement) => { const b = e.getBoundingClientRect(), cs = getComputedStyle(e), k = e.offsetWidth ? b.width / e.offsetWidth : 1; return { left: b.left + (px(cs.paddingLeft) + px(cs.borderLeftWidth)) * k, right: b.right - (px(cs.paddingRight) + px(cs.borderRightWidth)) * k }; };
+    while (block !== root && block.parentElement && getComputedStyle(block).display.startsWith('inline')) block = block.parentElement;
+    // A box as narrow as its words (a line of a centred list) leaves no room to type: the box around it.
+    let b = inside(block);
+    while (Math.max(b.right - b.left, r.width) - wide < 24 && block !== root && block.parentElement && block.parentElement !== root) { block = block.parentElement; b = inside(block); }
+    const left = Math.min(r.left, b.left), right = Math.max(r.right, b.right);
+    return new DOMRect(left, r.top, right - left, r.height);
+  };
+}
+
+/** Finds where each part's words are drawn. A part whose words are not on the look (empty, or on another
+ * learner's card) is not found: it is edited in the list. */
 export function locateParts(root: HTMLElement, wanted: Wanted[]): Found[] {
   const need = new Map<string, Wanted[]>();
   for (const w of wanted) { const t = norm(w.text); if (!t) continue; need.set(t, [...(need.get(t) ?? []), w]); }
@@ -81,6 +116,7 @@ export function locateParts(root: HTMLElement, wanted: Wanted[]): Found[] {
   const longest = Math.max(...[...need.keys()].map(t => t.length));
   const out: Found[] = [], used = new Set<Element>();
   const hidden = (el: Element) => !!el.closest('[aria-hidden="true"], .sr-only, select, option');
+  const wordsOf = (el: HTMLElement) => () => { const range = document.createRange(); range.selectNodeContents(el); return range.getBoundingClientRect(); };
   for (const node of root.querySelectorAll<HTMLElement>('*')) {
     const raw = node.textContent ?? '';
     if (!raw || raw.length > longest * 3 + 40) continue;
@@ -95,7 +131,8 @@ export function locateParts(root: HTMLElement, wanted: Wanted[]): Found[] {
     if (r.width < 4 || r.height < 4) continue;
     const w = list.shift()!;
     used.add(box);
-    out.push({ row: w.row, key: w.key, rect: () => box.getBoundingClientRect(), words: node });
+    const rect = () => box.getBoundingClientRect();
+    out.push({ row: w.row, key: w.key, i: w.i, rect, room: roomFor(box, rect, root, wordsOf(node)), text: wordsOf(node), words: node });
   }
   // Words that share their element with something else (a small label above them): the words alone.
   if ([...need.values()].some(list => list.length)) {
@@ -107,7 +144,8 @@ export function locateParts(root: HTMLElement, wanted: Wanted[]): Found[] {
       const r = range.getBoundingClientRect();
       if (r.width < 4 || r.height < 4) continue;
       const w = list.shift()!;
-      out.push({ row: w.row, key: w.key, rect: () => range.getBoundingClientRect(), words: parent });
+      const rect = () => range.getBoundingClientRect();
+      out.push({ row: w.row, key: w.key, i: w.i, rect, room: roomFor(parent, rect, root, rect), text: rect, words: parent });
     }
   }
   return out;

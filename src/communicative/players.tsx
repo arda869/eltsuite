@@ -175,7 +175,9 @@ export function FitBox({ on = true, className = '', children }: { on?: boolean; 
       if (!o.parentElement?.classList.contains('fb-on')) { o.parentElement?.classList.add('fb-on'); }
       const H = o.clientHeight, W = o.clientWidth; if (!H || !W) return;
       floor(1);
-      const tall = () => i.getBoundingClientRect().height;
+      // Drawn smaller as a whole (the lesson editor, in a short room): measured in its own pixels.
+      const k = (o.offsetHeight && o.getBoundingClientRect().height / o.offsetHeight) || 1;
+      const tall = () => i.getBoundingClientRect().height / k;
       let z = 1, n = 1;
       if (tall() > H + 1) {
         z = Math.max(0.875, Math.min(1, H / tall())); i.style.zoom = String(z); floor(z);
@@ -186,7 +188,7 @@ export function FitBox({ on = true, className = '', children }: { on?: boolean; 
         const gap = 32, foot = 44;
         i.style.height = (H - foot) / z + 'px'; i.style.columnWidth = W / z + 'px'; i.style.columnGap = gap + 'px'; i.style.columnFill = 'auto';
         const range = doc.createRange(); range.selectNodeContents(i);
-        const right = Math.max(...[...range.getClientRects()].map(r => r.right), 0) - o.getBoundingClientRect().left + o.scrollLeft;
+        const right = (Math.max(...[...range.getClientRects()].map(r => r.right), 0) - o.getBoundingClientRect().left) / k + o.scrollLeft;
         step.current = W + gap * z; n = Math.max(1, Math.ceil((right - 2) / step.current));
       }
       setPages(n); seen = sign();

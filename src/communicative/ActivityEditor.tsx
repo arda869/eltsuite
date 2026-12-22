@@ -44,7 +44,7 @@ import { savedSettings, wayOfSettings } from './way';
 import { useActivityHalf, useTaskInteraction } from './wayContext';
 import { BoardTyping } from './BoardTyping';
 import { ActivityTyping } from './ActivityTyping';
-import { choosePart, isTypedKind, useChosenPart } from './activityParts';
+import { choosePart, isTypedKind, onActivityAsk, setIdeaCount, useChosenPart } from './activityParts';
 
 export const ActivityCardAttributes = Extension.create({
   name: 'activityCardAttributes',
@@ -300,7 +300,11 @@ function ActivityEditorView({ node, editor, getPos, updateAttributes, deleteNode
   const previewWin = previewOpen && createPortal(<div className="ca-preview-back" role="presentation" onMouseDown={e => e.target === e.currentTarget && setPreviewOpen(false)}><div className="ca-preview-win" role="dialog" aria-modal="true" aria-label={`Preview: ${ACTIVITY_LABELS[c.kind]}`}><header className="ca-preview-win-head"><b>{ACTIVITY_LABELS[c.kind]}</b><span className="hint">Preview</span><button type="button" className="btn small-btn" onClick={() => setPreviewOpen(false)}>Close</button></header><div className="ca-editor-preview"><div className="ca-preview-bar"><span className="seg small-seg" role="radiogroup" aria-label="Preview"><button type="button" role="radio" aria-checked={!onPaper} className={!onPaper ? 'on' : ''} onClick={() => setOnPaper(false)}>On screen</button><button type="button" role="radio" aria-checked={onPaper} className={onPaper ? 'on' : ''} onClick={() => setOnPaper(true)}>On paper</button></span>{preview && previewState ? <span className="ca-view-as" role="radiogroup" aria-label="View the preview as">{[{ id: 'teacher', name: 'Teacher view' }, ...people.map(p => ({ id: p.id, name: `As ${p.name}` }))].map(v => <button key={v.id} type="button" role="radio" aria-checked={previewRole === v.id} className={previewRole === v.id ? 'on' : ''} onClick={() => setPreviewRole(v.id)}>{v.name}</button>)}</span> : !onPaper && <span className="hint">Type / in a card to add a picture.</span>}{!onPaper && <button className="btn primary small-btn" type="button" onClick={startPreview}>{preview ? 'Start again' : 'Try the activity'}</button>}</div>{issues.length > 0 && <details className="ca-validation" role="status"><summary>{issues.length === 1 ? 'One thing to finish before you can start' : `${issues.length} things to finish before you can start`}</summary><ul>{issues.map((issue, n) => <li key={n}>{issue.message}</li>)}</ul></details>}{error && <p role="alert">{error}</p>}{onPaper && <ActivityPaperPreview node={node.toJSON()} classId={classId} />}{!onPaper && preview && previewState && <div className="ca-preview-screen"><ActivityStage classId={classId} teacher={previewRole === 'teacher'} config={previewRole === 'teacher' ? c : configForLearner(c, previewState, previewRole)} state={previewRole === 'teacher' ? previewState : stateForLearner(c, previewState, previewRole)} selfId={previewRole} send={previewAction} error={error} progressHere /></div>}</div></div></div>, document.body);
   // Every kind in TYPED_KINDS is edited on its own look, as a learner sees it: its words are typed where they
   // are (ActivityTyping), and the rest is in the edit window beside it (ActivityPanel).
-  if (isTypedKind(c.kind) && BAR_EDITORS.has(editor)) {
+  // The edit window's buttons (ActivityPanel): the try-out, the paper view and Hub ideas open here.
+  const typed = isTypedKind(c.kind) && BAR_EDITORS.has(editor), ideaCount = ideas?.length ?? 0;
+  useEffect(() => { if (typed) setIdeaCount(c.id, ideaCount); }, [typed, c.id, ideaCount]);
+  useEffect(() => (typed ? onActivityAsk((what, ed, at) => { if (ed !== editor || typeof getPos !== 'function' || getPos() !== at) return; if (what === 'ideas') setIdeasOpen(true); else { setOnPaper(what === 'paper'); setPreviewOpen(true); } }) : undefined), [typed, c.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (typed) {
     const select = () => { const pos = typeof getPos === 'function' ? getPos() : undefined; if (typeof pos === 'number' && !(editor.state.selection instanceof NodeSelection && editor.state.selection.from === pos)) editor.commands.setNodeSelection(pos); };
     const plain = (v: string): JSONContent => ({ type: 'doc', content: [v ? { type: 'paragraph', content: [{ type: 'text', text: v }] } : { type: 'paragraph' }] });
     return <NodeViewWrapper ref={wrap} data-half={half && VERSIONED_KINDS.includes(c.kind) ? half : undefined} className={`ca ca-editor-node block-node ca-editing-${c.kind} ca-cards-hidden ca-typed ${active ? 'is-typing' : ''}`} onMouseDown={(e: React.MouseEvent) => { if (!active && wrap.current?.contains(e.target as HTMLElement)) { setActive(true); select(); } }}
@@ -310,14 +314,12 @@ function ActivityEditorView({ node, editor, getPos, updateAttributes, deleteNode
         <RestGuard fallback={<p className="hint">{ACTIVITY_LABELS[c.kind]}: {issues[0]?.message ?? 'Click to edit.'}</p>}>
           <ActivityTyping c={c} half={half && VERSIONED_KINDS.includes(c.kind) ? half : undefined} classId={classId} active={editor.isEditable} chosen={chosenPart} select={() => { setActive(true); select(); }}
             onChoose={part => choosePart(c.id, part)}
-            onText={(part, v) => applyGrid([{ row: part.row, key: part.key, value: v, ...(part.key === 'title' || part.key === 'text' ? { doc: plain(v) } : {}) }], 0)}
-            onAdd={() => { applyGrid([], 1); choosePart(c.id, { row: c.items.length, key: 'title' }); }} />
+            onText={(part, v) => applyGrid([{ row: part.row, key: part.key, value: v, ...(part.key === 'title' || part.key === 'text' ? { doc: plain(v) } : {}) }], 0)} />
         </RestGuard>
         {issues.length > 0 && <p className="hint ca-rest-missing">Still to do: {issues[0].message}</p>}
-        {active && editor.isEditable && <div className="ca-board-foot"><HubIdeasButton count={ideas?.length ?? 0} buttonRef={ideasButton} onOpen={() => setIdeasOpen(true)} /><button type="button" className="btn small-btn" onClick={() => (setOnPaper(false), setPreviewOpen(true))}>Try it</button><button type="button" className="btn small-btn" onClick={() => (setOnPaper(true), setPreviewOpen(true))}>See it on paper</button></div>}
         {used && <p className="ca-hub-used" role="status"><span>{used.text}</span><button type="button" className="btn small-btn" onClick={undoIdea}>Undo</button></p>}
         {ideaError && <p className="ca-hub-used ca-hub-failed" role="alert"><span>{ideaError}</span></p>}
-        {ideasOpen && ideas && <HubIdeasDrawer kind={c.kind} ideas={ideas} own={ownItems(node.toJSON()).length} classId={classId} lessonId={lessonId} onUse={applyIdea} onClose={() => { setIdeasOpen(false); ideasButton.current?.focus(); }} />}
+        {ideasOpen && ideas && <HubIdeasDrawer kind={c.kind} ideas={ideas} own={ownItems(node.toJSON()).length} classId={classId} lessonId={lessonId} onUse={applyIdea} onClose={() => { setIdeasOpen(false); (ideasButton.current ?? document.querySelector<HTMLElement>('.el-win .ca-panel-ideas'))?.focus(); }} />}
         {previewWin}
       </div>
       <NodeViewContent className="pick-cards ca-rich-items" />

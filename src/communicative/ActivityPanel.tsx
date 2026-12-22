@@ -6,7 +6,7 @@ import { preparePicture } from '../editor/PackNode';
 import { useEditorClass } from '../editor/context';
 import type { ElementProps } from '../editor/elementKinds';
 import { applyGridAt, cardPos, removeCardsAt, setPictureAt } from './activityEdits';
-import { choosePart, ONE_CARD_KINDS, partNoun, textColumns, useChosenPart } from './activityParts';
+import { askActivity, choosePart, ONE_CARD_KINDS, partNoun, textColumns, useChosenPart, useIdeaCount } from './activityParts';
 import { ActivitySettingsFields } from './ActivitySettingsFields';
 import { BoardPanel } from './BoardPanel';
 import { ItemGrid, gridColumns, richColumns } from './ItemGrid';
@@ -56,6 +56,7 @@ function ActivityPanel({ editor, node, pos, update }: ElementProps) {
   const gridItems = ownTitle(c.kind) ? c.items.map((it, i) => ({ ...it, title: String(node.child(i).attrs.title ?? '') })) : c.items;
   // The list has room for two columns of words; a card's other fields are under “This card”.
   const listCols = richColumns(c.kind, gridColumns(c.kind)).filter(col => !col.options && col.key !== 'move').slice(0, 2);
+  const ideaCount = useIdeaCount(c.id);
   const mazeOwnsItems = c.kind === 'languageMaze' && (!!s.maze || isBlankMaze(c));
   return (
     <>
@@ -81,7 +82,10 @@ function ActivityPanel({ editor, node, pos, update }: ElementProps) {
               </div>
             )}
             {note && <p className={note.endsWith('…') ? 'el-hint' : 'error small'} role="status">{note}</p>}
-            {c.items.length > 1 && <div className="ca-panel-acts"><button type="button" className="ne-btn ca-panel-remove" onClick={() => remove(n)}>Remove this {noun}</button></div>}
+            <div className="ca-panel-acts">
+              <button type="button" className="ne-btn ca-panel-add" onClick={() => { applyGridAt(editor, pos, c.kind, [], 1); choosePart(c.id, { row: c.items.length, key: cols[0]?.key ?? 'title' }); }}>Add a {noun}</button>
+              {c.items.length > 1 && <button type="button" className="ne-btn ca-panel-remove" onClick={() => remove(n)}>Remove this {noun}</button>}
+            </div>
           </div>
         </section>
       )}
@@ -111,6 +115,11 @@ function ActivityPanel({ editor, node, pos, update }: ElementProps) {
           )}
         </section>
       )}
+      <div className="ca-panel-foot">
+        <button type="button" className="ne-btn" onClick={() => askActivity(editor, pos, 'try')}>Try it</button>
+        <button type="button" className="ne-btn" onClick={() => askActivity(editor, pos, 'paper')}>See it on paper</button>
+        {ideaCount > 0 && <button type="button" className="ne-btn ca-panel-ideas" aria-haspopup="dialog" onClick={() => askActivity(editor, pos, 'ideas')}>Ideas from the Resource Hub ({ideaCount})</button>}
+      </div>
     </>
   );
 }

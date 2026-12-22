@@ -16,7 +16,7 @@ try {
   d.kinds=[...parts.TYPED_KINDS];d.restKinds=[...local.REST_LOOK_KINDS];d.oneCard=[...parts.ONE_CARD_KINDS];d.nouns=Object.fromEntries(d.kinds.map(k=>[k,parts.partNoun(k)]));
   const prefix=`classes/${d.classId}/items/${d.itemId}/tasks/`;for(const k of Object.keys(JSON.parse(localStorage.getItem('mockfs'))))if(k.startsWith(prefix))await fs.deleteDoc(fs.doc({},k));
   d.words={};d.counts={};
-  for(const [n,kind] of d.kinds.entries()){const node=communicativeFixture(kind);d.words[kind]=node.content.map(card=>card.attrs.title);d.counts[kind]=node.content.length;await addTask(d.classId,d.itemId,n,'task',{title:'Typed '+kind,instructions:'Work with your partner.',content:{type:'doc',content:[node]}});}
+  for(const [n,kind] of d.kinds.entries()){const node=communicativeFixture(kind);d.words[kind]=node.content.map(card=>card.attrs.title);d.counts[kind]=node.content.length;if(kind==='taboo'){const t=node.content[0].attrs.taboo;d.taboo=Array.isArray(t)?t:String(t??'').split(/,|;|\n/).map(x=>x.trim()).filter(Boolean);}await addTask(d.classId,d.itemId,n,'task',{title:'Typed '+kind,instructions:'Work with your partner.',content:{type:'doc',content:[node]}});}
   return d;
  });
  // Learners' pages name the kinds themselves, so they never load the editor: the two lists must agree.
@@ -44,10 +44,21 @@ try {
   const editing=await node.locator('.ca-typing-look').boundingBox();
   assert.ok(Math.abs(editing.x-atRest.x)<=1&&Math.abs(editing.y-atRest.y)<=2.5&&Math.abs(editing.width-atRest.width)<=1&&Math.abs(editing.height-atRest.height)<=1,kind+': the look moved or changed size when editing began: '+JSON.stringify({atRest,editing}));
   assert.equal(await node.locator('.ca-editor, .ig').count(),0,kind+': editing shows the older form');
+  // The typing box is inside its card, over the words it replaces: never past the look, and no wider than the card.
+  {const b=await box.boundingBox();
+   assert.ok(b.x>=editing.x-1&&b.x+b.width<=editing.x+editing.width+1&&b.y>=editing.y-3,kind+': the typing box leaves the look: '+JSON.stringify(b));
+   assert.ok(b.x<=target.x+1&&b.x+b.width>=target.x+target.width-1&&Math.abs((b.y+b.height/2)-(target.y+target.height/2-(atRest.y-editing.y)))<=Math.max(6,b.height/2),kind+': the typing box is not over its words: '+JSON.stringify({b,target}));
+   assert.ok(b.width<=editing.width*0.6,kind+': the typing box is wider than a card: '+JSON.stringify(b));}
+  // All of the activity is on show: nothing is cut and nothing scrolls inside the look (the owner's rule for every activity).
+  {const cut=await node.locator('.ca-typing-look').evaluate(look=>{const a=look.getBoundingClientRect(),f=look.querySelector('.ca-typing-frame');const out=[...look.querySelectorAll('.ca-stage-main *, .as-side *')].filter(e=>{const r=e.getBoundingClientRect();return r.width>0&&r.height>0&&!e.closest('[hidden]')&&(r.bottom>a.bottom+1||(r.right>a.right+1&&!e.closest('.fb-paged')));}).slice(0,3).map(e=>e.className.toString().slice(0,40)+' '+Math.round(e.getBoundingClientRect().bottom-a.bottom));return {out,scroll:f?f.scrollHeight-f.clientHeight:0,pages:look.querySelectorAll('.fb-pages, .fb-pager').length};});
+   assert.deepEqual(cut.out,[],kind+': part of the activity is cut off: '+JSON.stringify(cut));assert.ok(cut.scroll<=1,kind+': the look scrolls: '+JSON.stringify(cut));}
   console.log('PASS',kind,'looks the same at rest and while editing; one click on a word starts typing');
   // The edit window: beside it, on the screen, the chosen part first, and it never says who sees it.
   await win.waitFor();const w=await win.boundingBox(),view=p.viewportSize();
   assert.ok(w.x>=0&&w.y>=0&&w.x+w.width<=view.width&&w.y+w.height<=view.height,kind+': the edit window leaves the screen: '+JSON.stringify(w));
+  // Where there is room beside the activity (a pane next to the task), the window stands there and not on the activity.
+  if(view.width-(editing.x+editing.width)>=312)assert.ok(w.x>=editing.x+editing.width-1,kind+': the edit window covers the activity: '+JSON.stringify({w,editing}));
+  for(const name of ['Try it','See it on paper'])assert.equal(await win.getByRole('button',{name,exact:true}).count(),1,kind+': the edit window has no “'+name+'”');
   const sections=await win.locator('.el-sec').evaluateAll(list=>list.map(sec=>sec.getAttribute('aria-label')??sec.querySelector('.el-more-toggle')?.textContent?.trim()??''));
   assert.equal(sections[0],'This '+noun,kind+': the chosen part is not first: '+sections.join(' | '));assert.equal(sections[1],'The whole activity');assert.equal(sections[2],'More settings');assert.match(sections[3]??'',/as a list$/,kind+': no list');
   assert.equal(await win.getByText(/Only you (can )?see this/).count(),0,kind+': the edit window says “Only you see this”');
@@ -69,6 +80,22 @@ try {
   const toggle=win.locator('.ca-panel-list .el-more-toggle');await toggle.click();await win.locator('.ca-panel-list .ig').waitFor();
   assert.equal(await win.locator('.ig-row:not(.ig-head):not(.ig-ghost)').count(),d.counts[kind],kind+': the list does not hold every '+noun);
   const w2=await win.boundingBox();assert.ok(w2.x>=0&&w2.x+w2.width<=view.width&&w2.y+w2.height<=view.height,kind+': the edit window leaves the screen with the list open');
+  if(kind==='taboo'){
+   // The words not to say are typed where they are, one a line, in their own type: Enter goes on to the next or adds one, and an empty word goes away.
+   const words=d.taboo;const first=node.locator('[data-part="0:taboo:0"]');await first.waitFor();
+   assert.equal(await node.locator('[data-part^="0:taboo:"]').count(),words.length,'taboo: each word should take typing on its own line');
+   const line=await first.boundingBox(),size=await node.locator('.ca-taboo li').first().evaluate(e=>parseFloat(getComputedStyle(e).fontSize)*(e.getBoundingClientRect().height/e.offsetHeight));
+   await first.click();await box.waitFor();assert.equal(await box.inputValue(),words[0]);
+   const tb=await box.boundingBox(),ts=await box.evaluate(e=>parseFloat(getComputedStyle(e).fontSize));
+   assert.ok(Math.abs(tb.y-line.y)<=2&&Math.abs(tb.height-line.height)<=3,'taboo: the typing box is not on its word’s line: '+JSON.stringify({tb,line}));assert.ok(Math.abs(ts-size)<=0.6,'taboo: the typing box is not in the word’s size: '+ts+' and '+size);
+   await box.press('Enter');assert.equal(await box.inputValue(),words[1],'taboo: Enter did not go to the next word');
+   for(let i=2;i<words.length;i++)await box.press('Enter');
+   assert.equal(await box.inputValue(),words[words.length-1]);
+   if(words.length<5){await box.press('Enter');assert.equal(await box.inputValue(),'','taboo: Enter on the last word did not start a new one');await box.fill('visa');await box.press('Escape');await box.waitFor({state:'detached'});await node.locator('[data-part="0:taboo:'+words.length+'"]').waitFor();assert.ok((await doc()).includes('visa'),'taboo: the added word is not in the lesson');
+    await node.locator('[data-part="0:taboo:'+words.length+'"]').click();await box.waitFor();await box.fill('');await box.press('Escape');await box.waitFor({state:'detached'});await node.locator('[data-part="0:taboo:'+words.length+'"]').waitFor({state:'detached'});assert.ok(!(await doc()).includes('visa'),'taboo: an emptied word did not go away');}
+   else{await box.press('Escape');await box.waitFor({state:'detached'});}
+   console.log('PASS taboo words are typed one a line, where they are');
+  }
   if(one){
    // One card at a time: the next card is shown on the same look.
    await win.getByRole('button',{name:'The next '+noun,exact:true}).click();

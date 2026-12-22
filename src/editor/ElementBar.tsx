@@ -314,7 +314,7 @@ export function ElementBar({ editor, host, space, skip = [] }: { editor: Editor;
   // Follow the element as the page scrolls or the text moves. The window goes beside the element where
   // there is room (for one in a line of text, beside the words around it, so they stay readable), else
   // under it, else over it. It never covers the element, the task's bars or the top of the window.
-  type Place = { top: number; left: number; hide: boolean; maxHeight: number; side: 'right' | 'left' | 'below' | 'above' | 'over'; arrow: number; rail: { top: number; left: number; height: number } | null };
+  type Place = { top: number; left: number; width?: number; hide: boolean; maxHeight: number; side: 'right' | 'left' | 'below' | 'above' | 'over'; arrow: number; rail: { top: number; left: number; height: number } | null };
   const [place, setPlace0] = useState<Place | null>(null);
   // Only a real move sets state: setting the same place from a layout effect would keep re-rendering.
   const placeRef = useRef(place);
@@ -395,6 +395,18 @@ export function ElementBar({ editor, host, space, skip = [] }: { editor: Editor;
       next = { side: 'right', top, left: sideLeft, maxHeight: height, arrow: Math.max(12, Math.min(height - 24, (box.top + box.bottom) / 2 - top - 8)) };
       break;
     }
+    // Where a little less than its width is free beside a block (the pane next to a task), the window is
+    // that much narrower and stands there, not under the block or on it.
+    const beside = Math.floor(wide - 8 - (r.right + 4));
+    if (!next && !inline && beside >= WIN_MIN && beside < w + 24) {
+      const width = Math.min(w, beside);
+      for (const tall of [h, 480, 400, 320, 240].filter((x, i) => i === 0 || x < h)) {
+        const top = Math.max(ceiling, Math.min(box.top - 8, floor - tall)), height = Math.min(tall, floor - top);
+        if (height < Math.min(h, 240) || !free({ left: wide - 8 - width, top, right: wide - 8, bottom: top + height })) continue;
+        next = { side: 'over', top, left: wide - 8 - width, width, maxHeight: height, arrow: 0 };
+        break;
+      }
+    }
     const left = Math.max(8, Math.min(inline ? r.left - 16 : box.left, wide - w - 8));
     const arrow = Math.max(12, Math.min(w - 28, (inline ? (r.left + r.right) / 2 : box.left + 40) - left - 8));
     const under = box.bottom + 10, above = box.top - 10 - h;
@@ -423,7 +435,7 @@ export function ElementBar({ editor, host, space, skip = [] }: { editor: Editor;
     const drawn = Math.min(h, next.maxHeight, floor - 8);
     next.top = Math.max(8, Math.min(next.top, floor - drawn));
     next.maxHeight = Math.min(next.maxHeight, floor - next.top);
-    next.left = Math.max(8, Math.min(next.left, wide - w - 8));
+    next.left = Math.max(8, Math.min(next.left, wide - (next.width ?? w) - 8));
     // A block's six dots: a rail outside its ring, in the margin, as tall as the block (at most 28 px).
     const rail = inline ? stripAt(dom!) : { left: Math.round(box.left - 8 - RAIL_W), top: Math.round(Math.max(box.top, Math.min(box.bottom - 28, (box.top + box.bottom) / 2 - 14))), height: 28 };
     setPlace({ ...next, top: Math.round(next.top), left: Math.round(next.left), maxHeight: Math.round(next.maxHeight), arrow: Math.round(next.arrow), hide, rail });
@@ -584,7 +596,7 @@ export function ElementBar({ editor, host, space, skip = [] }: { editor: Editor;
       className={'el-win' + (block || listed ? ' is-block' : ' is-inline') + (place ? ' at-' + place.side : '')}
       role="dialog"
       aria-label={`${name} settings window`}
-      style={place ? { top: place.top, left: place.left, maxHeight: place.maxHeight, visibility: place.hide || pressing ? 'hidden' : undefined, pointerEvents: pressing ? 'none' : undefined, ['--el-arrow' as string]: `${place.arrow}px` } : { visibility: 'hidden', top: 0, left: 0 }}
+      style={place ? { top: place.top, left: place.left, width: place.width, maxHeight: place.maxHeight, visibility: place.hide || pressing ? 'hidden' : undefined, pointerEvents: pressing ? 'none' : undefined, ['--el-arrow' as string]: `${place.arrow}px` } : { visibility: 'hidden', top: 0, left: 0 }}
       onMouseDown={keep}
       onKeyDown={(e) => e.key !== 'Escape' && (e.target as HTMLElement).closest('.el-panel') && e.stopPropagation()}
     >
@@ -664,6 +676,8 @@ function useHoverStrip(editor: Editor, host: HTMLElement | null, skip: readonly 
 }
 
 const WIN_W = 340;
+/** The narrowest the window is drawn, to stand beside an element that fills its frame. */
+const WIN_MIN = 300;
 /** The line a multiple choice listed under its sentence stands in (it is lifted with it), or null. */
 function listedLine(dom: HTMLElement | null): HTMLElement | null {
   if (!(dom instanceof HTMLElement) || !dom.querySelector(':scope .choice-node.d-radio') && !dom.matches('.choice-node.d-radio')) return null;
