@@ -7,7 +7,7 @@ import './trust.css';
 // Each page starts with a short version in plain words, then the detail. Keep them true to the
 // code: when a service, a stored item or a retention period changes, change it here too.
 
-export const TRUST_UPDATED = '19 December 2026';
+export const TRUST_UPDATED = '22 December 2026';
 const MAIL = 'arda@eltsuite.com';
 const Mail = ({ subject }: { subject?: string }) => <a href={`mailto:${MAIL}${subject ? `?subject=${encodeURIComponent(subject)}` : ''}`}>{MAIL}</a>;
 
@@ -62,6 +62,7 @@ export const TRUST: TrustDoc[] = [
       { id: 'keep', h: 'How long we keep it', body: <ul>
         <li>Your account and work: for as long as you have an account. When you delete your account, your classes, lessons and learners’ work are removed from the service.</li>
         <li>A class: until the teacher deletes it.</li>
+        <li>In an online lesson’s call: whether a learner’s microphone works, how good their connection is, and who in their group has dropped out. Only their teacher sees it, and it goes when they leave or the lesson ends.</li>
         <li>Invitations: until they’re used or withdrawn.</li>
         <li>AI test copies: 14 days, and only during an agreed testing window.</li>
         <li>Technical and security records: only as long as we need them to keep the service safe.</li>
@@ -84,7 +85,7 @@ export const TRUST: TrustDoc[] = [
       'Questions? Ask your teacher.',
     ],
     sections: [
-      { id: 'keep', h: 'What we keep', body: <ul><li>Your name, as your teacher typed it.</li><li>Your picture, if you choose one.</li><li>Your PIN or password, kept safe.</li><li>Your answers, recordings, posts and messages in your class.</li></ul> },
+      { id: 'keep', h: 'What we keep', body: <ul><li>Your name, as your teacher typed it.</li><li>Your picture, if you choose one.</li><li>Your PIN or password, kept safe.</li><li>Your answers, recordings, posts and messages in your class.</li><li>In an online lesson, your teacher can see if your microphone and connection work. This goes when you leave the lesson.</li></ul> },
       { id: 'see', h: 'Who can see it', body: <ul><li>Your teacher can see your work in the class.</li><li>Your classmates can see things you share with the class, such as board posts.</li><li>Other people can’t see your work.</li></ul> },
       { id: 'ai', h: 'Computers that help', body: <p>Some activities use a computer helper (AI). For example, it can listen to your speaking and give tips. It gets only what it needs for that activity. It doesn’t keep your work.</p> },
       { id: 'help', h: 'If you have a question', body: <p>Talk to your teacher. They can change your name, remove your work or ask us for help. A parent or carer can ask your school too.</p> },

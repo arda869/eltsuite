@@ -6,6 +6,7 @@
 .lesson-layout:not(.present) > .live-panel.rm-host { flex-basis: max(var(--rw, 260px), 372px); width: max(var(--rw, 260px), 372px); }
 .lesson-layout:not(.present) > .live-panel.rm-host[data-stage]:not([data-stage="task"]) { flex-basis: max(var(--rw, 260px), 316px); width: max(var(--rw, 260px), 316px); }
 .rm-pane { display: flex; flex-direction: column; flex: 1; min-height: 0; height: 100%; }
+.rm-tablist { display: flex; gap: 4px; }
 .rm-tabs { display: flex; gap: 4px; align-items: center; padding: 0 0 10px; flex: none; }
 .rm-tabs button { height: 34px; padding: 0 13px; border: 0; border-radius: 10px; background: none; color: var(--muted); font: 600 13px var(--sans); position: relative; cursor: pointer; }
 .rm-tabs button:hover { background: var(--rm-soft); }

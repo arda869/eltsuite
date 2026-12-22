@@ -226,7 +226,7 @@ export function LessonMenus(c: LessonMenuContext) {
       ...(c.teachExtra ?? []),
       ...(c.videoRoom ? [{ label: 'Open the video room', icon: 'video', keys: ['call', 'video'], run: c.videoRoom }] : []),
       ...(c.videoNote ? [{ label: c.videoNote, icon: 'video', keys: ['call', 'video room'], disabled: true, run: () => {} }] : []),
-      ...(c.groups ? [{ label: 'Groups and breakout rooms…', icon: 'group', keys: ['groupings'], run: c.groups }] : []),
+      ...(c.groups ? [{ label: 'Groups…', icon: 'group', keys: ['groupings'], run: c.groups }] : []),
       'sep',
       ...(c.whoSees ? [{ label: 'Who sees this…', icon: 'person', keys: ['audience', 'only some learners', 'groups', 'hide from'], disabled: !c.canEdit || !c.hasTask, run: c.whoSees }] : []),
       ...(c.taskVersions ? [{ label: c.taskVersions.label, icon: 'copy', keys: ['make version b', 'learner a', 'learner b', 'learner versions', 'level versions', 'give out versions', 'role cards'], disabled: !c.canEdit || !c.hasTask, run: c.taskVersions.run }] : []),

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { collection, deleteDoc, doc, onSnapshot, serverTimestamp, setDoc, writeBatch } from 'firebase/firestore';
+import { collection, deleteDoc, doc, getDocs, onSnapshot, serverTimestamp, setDoc, writeBatch } from 'firebase/firestore';
 import { db } from './firebase';
 import { finishReservedRoom, takeRoom } from './calls';
 import { applyAccess, type Dist, type GroupSet } from './groups';
@@ -160,8 +160,17 @@ export function useSayReady(classId: string, uid: string | undefined, r: Omit<Re
   useEffect(() => {
     if (!classId || !uid || !on) return;
     const clear = () => void deleteDoc(readyRef(classId, uid)).catch(() => {});
-    return clear;
+    window.addEventListener('pagehide', clear);
+    return () => (window.removeEventListener('pagehide', clear), clear());
   }, [classId, uid, on]);
+}
+// The lesson has ended: anything a closed tab or a lost connection left behind goes too.
+export async function clearReady(classId: string) {
+  const all = await getDocs(collection(db, 'classes', classId, 'ready'));
+  if (all.empty) return;
+  const b = writeBatch(db);
+  all.docs.forEach((d) => b.delete(d.ref));
+  await b.commit();
 }
 export function useReady(classId: string, on: boolean) {
   const [list, setList] = useState<Ready[]>([]);

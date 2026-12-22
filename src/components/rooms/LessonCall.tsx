@@ -335,8 +335,14 @@ export function LessonCall(p: Props) {
       ))}
     </section>
   );
-  const missingPart = missing.length > 0 && <Missing list={missing} face={face} seen={(id) => lastSeen(presence.find((x) => x.learnerId === id)?.at?.toMillis?.())} open={open.group ? { ...open, url: c.video!.url, title: c.name } : open} now={now} />;
+  const missingPart = missing.length > 0 && <Missing list={missing} face={face} seen={(id) => { const x = presence.find((y) => y.learnerId === id); return x && x.itemId === itemId && isOnline(x) ? 'In the lesson, not in the call' : lastSeen(x?.at?.toMillis?.()); }} open={open.group ? { ...open, url: c.video!.url, title: c.name } : open} now={now} />;
 
+  // Everyone, when the faces above don't show them all; otherwise only those with something to know.
+  const all = stage === 'video' || s.tiles.length > 11 || running;
+  const about = (id: string) => {
+    const x = people[id];
+    return x?.voice === 'blocked' ? 'Microphone blocked' : x?.voice === 'listening' ? 'Listening only' : x?.weak ? 'Weak connection' : '';
+  };
   const peoplePane = (
     <>
       {stage !== 'video' && (
@@ -351,15 +357,14 @@ export function LessonCall(p: Props) {
       )}
       {handsPart}
       {missingPart}
-      {(stage === 'video' || s.tiles.length > 11 || running) && hereList.length > 0 && (
+      {(all ? hereList : hereList.filter((l) => about(l.id))).length > 0 && (
         <section>
-          <span className="rm-k">Here · {hereList.length}</span>
-          {hereList.map((l) => {
+          <span className="rm-k">{all ? `Here · ${hereList.length}` : 'Microphones and connections'}</span>
+          {(all ? hereList : hereList.filter((l) => about(l.id))).map((l) => {
             const t = s.tiles.find((x) => x.key === l.id);
             const mic = t ? t.audio : !!ready[l.id]?.mic;
-            const x = people[l.id];
             const g = groupOf(groups, l.id);
-            const why = x.voice === 'blocked' ? 'Microphone blocked' : x.voice === 'listening' ? 'Listening only' : x.weak ? 'Weak connection' : running && g ? `Group ${numberOf(groups, g.id)}` : '';
+            const why = about(l.id) || (running && g ? `Group ${numberOf(groups, g.id)}` : '');
             return (
               <div className="rm-row" key={l.id}>
                 {face(l.id, 28)}
@@ -710,10 +715,12 @@ export function LessonCall(p: Props) {
 
   const pane = (
     <div className="rm-pane">
-      <div className="rm-tabs" role="tablist" aria-label="In this lesson">
+      <div className="rm-tabs">
+        <div className="rm-tablist" role="tablist" aria-label="In this lesson">
         {([['people', 'People'], ['groups', 'Groups'], ['answers', 'Answers']] as const).map(([k, l]) => (
           <button key={k} type="button" role="tab" aria-selected={tab === k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{l}{k === 'people' && hands.length > 0 && <i role="img" aria-label="A hand is up" />}</button>
         ))}
+        </div>
         <span className="g" />
         {!p.own && !p.strip && <button type="button" className="pop" aria-label="Open in its own window" data-tip="Open in its own window" onClick={p.onPopOut}><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M13 5h6v6M19 5l-8 8M10 5H6a1 1 0 0 0-1 1v12a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-4" /></svg></button>}
       </div>

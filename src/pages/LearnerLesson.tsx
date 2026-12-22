@@ -725,7 +725,7 @@ export function LearnerLesson() {
         </nav>
 
         <div className="center-col">
-        {liveHere && <LiveWho classId={classId} itemId={itemId} teacherName={live?.teacherName} selfId={learnerId} />}
+        {liveHere && !callStrip && <LiveWho classId={classId} itemId={itemId} teacherName={live?.teacherName} selfId={learnerId} />}
         <div className="panel-toggles">
           <PanelToggle side="left" open={panels.left} onClick={panels.toggleLeft} label="the task list" />
         </div>

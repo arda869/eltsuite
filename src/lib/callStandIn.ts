@@ -104,6 +104,12 @@ export class StandInCall {
     this.room = p.url.split('?')[0];
     stats.joins.push(this.room);
     await new Promise((r) => setTimeout(r, 60));
+    // localStorage “mockcallbad”: a room that won’t open, as Daily says it: “error”, and join() rejects.
+    if ((localStorage.getItem('mockcallbad') || '').split(' ').includes(this.room)) {
+      this.room = '';
+      this.emit('error', { errorMsg: 'The meeting you’re trying to join does not exist.', error: { type: 'no-room' } });
+      throw Error('no-room');
+    }
     const n = Number(new URLSearchParams(p.url.split('?')[1] ?? '').get('n') ?? 0);
     if (n) {
       const all = read();

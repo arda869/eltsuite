@@ -28,7 +28,7 @@ import { LessonCall, type Stage } from '../components/rooms/LessonCall';
 import { Safe } from '../components/rooms/parts';
 import { useLessonScreen } from '../lib/roomsSwitch';
 import { useOpenCall } from '../lib/calls';
-import { endGroups, useRooms } from '../lib/groupRooms';
+import { clearReady, endGroups, useRooms } from '../lib/groupRooms';
 import { setActivity } from '../lib/status';
 import { tr, useClassTerms } from '../lib/terms';
 import { LIVE_BEAT } from '../lib/live';
@@ -978,7 +978,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
     setBoardView(false);
     // A Flashcards race ends with the lesson, so phones go back to it.
     // Groups in their own rooms end with the lesson too, and the rooms are given back.
-    if (teachingHere) { if (live?.groupsOn) await endGroups(classId, groupRooms).catch((e) => console.error(e)); await setLive(classId, { teaching: false, sync: false, board: null, groupsOn: null, compare: null }); setCallStage('task'); void endRace(classId).catch(() => {}); }
+    if (teachingHere) { if (live?.groupsOn) await endGroups(classId, groupRooms).catch((e) => console.error(e)); await setLive(classId, { teaching: false, sync: false, board: null, groupsOn: null, compare: null }); void clearReady(classId).catch(() => {}); setCallStage('task'); void endRace(classId).catch(() => {}); }
     else
       await setLive(classId, {
         sync: false,
@@ -1549,7 +1549,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
   // Full screen puts the top bar away, so the class's tools sit in a strip over the task until it comes back.
   const teachOverTask = teachScreen && fullscreen && present;
   const timerOn = !!(live?.timer && (live.timer.up || live.timer.endsAt > Date.now()));
-  const syncLabel = live?.sync ? (live.syncRoom ? `${activeSet?.groups.find((g) => g.id === live.syncRoom)?.name ?? 'Room'} follows you` : 'Class follows you') : 'Sync class';
+  const syncLabel = live?.sync ? (live.syncRoom ? `${activeSet?.groups.find((g) => g.id === live.syncRoom)?.name ?? 'Group'} follows you` : 'Class follows you') : 'Sync class';
   const teachStatus = teachScreen ? (
     <>
       <span className="save-state tb-online" role="status">
@@ -1808,7 +1808,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
             <div className="menu" role="menu">
               {!viewer && (
                 <button role="menuitem" onClick={() => (setExportOpen(false), setGroupsOpen(true))}>
-                  Groups and breakout rooms
+                  Groups
                 </button>
               )}
               <button role="menuitem" className="hide-phone" onClick={() => (setExportOpen(false), openShortcuts(teachingHere ? 'teaching' : 'writing'))}>

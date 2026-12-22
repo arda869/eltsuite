@@ -164,7 +164,11 @@ export async function retryMic(): Promise<boolean> {
   return true;
 }
 
+// Leaving, or going elsewhere, while a room is still opening: that room is given up.
+let giveUp: (() => void) | null = null;
+const GIVEN_UP = new Error('Given up');
 export function startEngine(call: OpenCall) {
+  giveUp?.();
   queue = queue.then(async () => {
     // From one room to another of the same class: the same call object leaves one and joins the next,
     // so only one room is ever open and the page keeps its devices. A host token can't be taken off a
@@ -174,6 +178,8 @@ export function startEngine(call: OpenCall) {
     if (co && st.status === 'joined' && from?.classId && from.classId === call.classId && (from.group || call.group) && (token || !lastToken)) {
       if (await switchTo(call, token)) return;
     }
+    // Coming back to the class from a group: the camera is as this person had it, never on by itself.
+    if (from?.group && !call.group && from.classId === call.classId && !mainCam) call = { ...call, camOff: true };
     await stopNow();
     emit({ ...blank(), status: 'joining', call });
     try {
@@ -221,7 +227,8 @@ export function startEngine(call: OpenCall) {
         const m = String((ev as { errorMsg?: { errorMsg?: string } }).errorMsg?.errorMsg ?? '');
         emit({ error: /denied|permission|NotAllowed/i.test(m) ? 'The camera or microphone is blocked. Allow them in the address bar, then turn them on again.' : 'We couldn’t use your camera or microphone. Check that this site is allowed to use them.' });
       });
-      on('error', (ev) => emit({ status: 'error', error: String((ev as { errorMsg?: string }).errorMsg ?? 'The call stopped.') }));
+      // Fatal, as Daily documents it. While changing rooms the change itself deals with it (switchTo).
+      on('error', (ev) => !switching && emit({ status: 'error', error: String((ev as { errorMsg?: string }).errorMsg ?? 'The call stopped.') }));
       // Left without asking to (removed by a host, or the room closed): the call ends here too.
       on('left-meeting', () => {
         if (!co || switching) return;
@@ -233,11 +240,12 @@ export function startEngine(call: OpenCall) {
       });
       // A call room you took yourself comes with its host key: Daily then turns microphones and
       // cameras off for you, and you can remove someone.
-      await co.join(joinAs(call, token));
+      await Promise.race([co.join(joinAs(call, token)), new Promise((_, no) => (giveUp = () => no(GIVEN_UP)))]).finally(() => (giveUp = null));
       lastToken = token;
       emit({ status: 'joined', startedAt: Date.now() });
       settle(call);
     } catch (e) {
+      if (e === GIVEN_UP) return; // the next step in the queue follows at once
       console.error(e);
       emit({ status: 'error', error: 'We couldn’t join the call. Check your connection and try again.' });
     }
@@ -257,6 +265,11 @@ function settle(call: OpenCall) {
 let mainCam = true; // whether the camera was on in the main room, for coming back to it
 let lastToken: string | undefined;
 let switching = false;
+// Leaving or changing rooms never hangs: after this long, it is taken as failed and the next step runs.
+const within = <T>(ms: number, p: Promise<T>) => new Promise<T>((yes, no) => {
+  const t = setTimeout(() => no(new Error('Daily took too long')), ms);
+  p.then((v) => (clearTimeout(t), yes(v)), (e) => (clearTimeout(t), no(e)));
+});
 const joinAs = (call: OpenCall, token?: string) => ({ url: call.url, userName: me.name, userData: { key: me.key, role: me.role, avatar: me.avatar, photo: me.photo }, ...(token ? { token } : {}), startVideoOff: call.kind === 'audio' || !!call.camOff, startAudioOff: !!call.micOff });
 async function switchTo(call: OpenCall, token?: string): Promise<boolean> {
   if (!co) return false;
@@ -266,9 +279,9 @@ async function switchTo(call: OpenCall, token?: string): Promise<boolean> {
   if (from?.group && !call.group) call = { ...call, camOff: !mainCam };
   try {
     await logFinal().catch(() => {});
-    await co.leave();
+    await within(6000, co.leave());
     emit({ call, tiles: [], speaker: undefined, hands: {}, sharing: false, status: 'joining', ask: null, note: null, lost: false });
-    await co.join(joinAs(call, token));
+    await within(20_000, co.join(joinAs(call, token)));
     lastToken = token;
     emit({ status: 'joined', startedAt: Date.now() });
     settle(call);
@@ -290,18 +303,19 @@ async function stopNow() {
   co = null;
   if (!c) return;
   try {
-    await c.leave();
+    await within(6000, c.leave());
   } catch {
     /* already left */
   }
   try {
-    await c.destroy();
+    await within(6000, c.destroy());
   } catch {
     /* gone */
   }
 }
 // Leaves the call. Returns how many others were still in it.
 export function stopEngine() {
+  giveUp?.();
   const others = st.tiles.filter((t) => !t.local).length;
   queue = queue.then(async () => {
     await stopNow();
