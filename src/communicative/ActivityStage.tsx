@@ -322,11 +322,13 @@ export function ActivityStage({ config: c, state: s, selfId, teacher = false, se
       break;
     case 'memory': {
       const two = c.settings.memoryLayout === 'two';
-      const renderCards = (side?: 'a' | 'b') => <div className="ca-memory">{s.deck.filter(id => !side || (s.deckSides?.[id] ?? s.deckMap?.[id]?.side) === side).map((id, n) => {
+      // The number of columns that leaves the fullest last row, as wide as tall or wider (16 cards as 4 × 4, 12 as 4 × 3, 20 as 5 × 4).
+      const columnsFor = (n: number) => { let best = Math.max(1, Math.ceil(Math.sqrt(n))), most = -1; for (let k = best; k <= Math.max(best, 7); k++) { const full = n % k === 0 ? 1 : (n % k) / k; if (full > most + 1e-9) { most = full; best = k; } } return best; };
+      const renderCards = (side?: 'a' | 'b') => { const ids = s.deck.filter(id => !side || (s.deckSides?.[id] ?? s.deckMap?.[id]?.side) === side); return <div className="ca-memory" style={{ ['--mc-cols' as string]: columnsFor(ids.length) }}>{ids.map((id, n) => {
         const face = s.deckMap?.[id] ?? { itemId: id.slice(0, -2), side: s.deckSides?.[id] ?? (id.endsWith(':b') ? 'b' : 'a') }, item = itemById(face.itemId), won = s.won[face.itemId], up = !!won || s.faceUp.includes(id);
         const sameGroup = two && s.faceUp.length === 1 && (s.deckSides?.[s.faceUp[0]] ?? s.deckMap?.[s.faceUp[0]]?.side) === face.side;
         return <button type="button" key={id} className={`ca-mcard ${up ? 'up' : ''} ${won ? 'won' : ''}`} disabled={!canAct || !myTurn || up || s.faceUp.length === 2 || sameGroup} aria-label={up ? `${item?.title ?? ''}: ${face.side === 'b' ? item?.match ?? '' : 'first half'}` : `Turn over ${side ? `group ${side.toUpperCase()} ` : ''}card ${n + 1}`} onClick={() => send({ type: 'flip', cardId: id })}>{up ? <span className="face">{face.side === 'b' ? <>{item && <Picture item={{ ...item, picture: item.matchPicture }} />}{item?.match}</> : item ? body(item) : ''}{won && <small>Matched by {s.people.find(p => p.id === won)?.name}</small>}</span> : <span className="pk-back" aria-hidden="true">{n + 1}</span>}</button>;
-      })}</div>;
+      })}</div>; };
       inner = <>{two ? <><p className="hint">Turn over one card from each group.</p><div className="ca-memory-groups">{(['a', 'b'] as const).map(side => <section key={side}><h4>Group {side.toUpperCase()}</h4>{renderCards(side)}</section>)}</div></> : renderCards()}{s.faceUp.length === 2 && myTurn && <button type="button" className="btn primary ca-go" disabled={busy} onClick={() => send({ type: 'settle' })}>Turn back and change turns</button>}</>;
       break;
     }
