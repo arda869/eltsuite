@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { bundle } from './pdf-edit-lib.mjs';
-const P = await bundle('src/pdf/pagePlan.ts'), X = await bundle('src/pdf/screen/exercises.ts'), H = await bundle('src/pdf/screen/header.ts'), Ab = await bundle('src/pdf/screen/abPlan.ts');
+const P = await bundle('src/pdf/pagePlan.ts'), X = await bundle('src/pdf/screen/exercises.ts'), H = await bundle('src/pdf/screen/header.ts'), Ab = await bundle('src/pdf/screen/abPlan.ts'), Im = await bundle('src/pdf/screen/impose.ts');
 const order = (n, op) => P.plan(n, op).map((s) => ('old' in s ? s.old + 1 + (s.copy ? 'c' : '') : 'blank' in s ? '-' : `f${s.from + 1}`)).join(' ');
 
 test('pages: delete, move, copy, blank and pages from another file', () => {
@@ -37,6 +37,14 @@ test('Learner A and B: each gets their own pages and never the other’s part, a
   assert.deepEqual([turned.x, turned.y, turned.w, turned.h].map((v) => +v.toFixed(3)), [0.7, 0.1, 0.1, 0.3]);
   assert.equal(Ab.moveAb(ab, P.stepOf(4, { kind: 'delete', pages: [0] }, 1), []).parts.length, 0);
   assert.equal(new Set(Ab.moveAb(ab, P.stepOf(4, { kind: 'copy', pages: [0] }, 1), [{ from: 0, to: 1 }]).parts.map((p) => p.id)).size, 4, 'a copied page has marks of its own');
+});
+test('print savers: every page once, a booklet in the order it is folded, and how many sheets', () => {
+  const one = (l) => l.map((s) => s.map((n) => (n === null ? '-' : n + 1)).join(' ')).join(' | ');
+  assert.equal(one(Im.sidesOf(5, 'two')), '1 2 | 3 4 | 5 -');
+  assert.equal(one(Im.sidesOf(8, 'booklet')), '8 1 | 2 7 | 6 3 | 4 5');
+  assert.equal(one(Im.sidesOf(5, 'booklet')), '- 1 | 2 - | - 3 | 4 5');
+  for (const n of [1, 2, 3, 4, 7, 12, 33]) for (const how of ['one', 'two', 'booklet']) assert.deepEqual(Im.sidesOf(n, how).flat().filter((x) => x !== null).sort((a, b) => a - b), Array.from({ length: n }, (_, i) => i));
+  assert.deepEqual([Im.sheetsOf(3, 'two', false), Im.sheetsOf(3, 'two', true), Im.sheetsOf(4, 'booklet', false)], [3, 2, 2]);
 });
 test('a comment finds its page through later changes, on its spot when the page turns, and says when the page went', () => {
   const trail = { 2: P.stepOf(4, { kind: 'move', pages: [0], to: 4 }, 1), 3: P.stepOf(4, { kind: 'rotate', pages: [3], dir: 1 }, 2), 4: P.stepOf(4, { kind: 'delete', pages: [0] }, 3) };

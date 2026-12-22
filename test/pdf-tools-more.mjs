@@ -54,3 +54,34 @@ export async function abCopies(s, base, axe, found) {
   await openDoc(p, base, id); await tool(p, 'Learner A and B').click(); await p.locator('.ab-list li').nth(1).waitFor();
   return known(s);
 }
+
+export async function printSavers(s, base, axe, found) {
+  const { p } = s, { PDFDocument } = await import('pdf-lib');
+  await size(p);
+  await openDoc(p, base, await seedPdf(p, 'coursebook', 'Coursebook pages'));
+  const count = await p.locator('.pdf-page').count();
+  await tool(p, 'Print savers').click();
+  await p.locator('.sv-list canvas[data-drawn]').first().waitFor({ timeout: 60000 });
+  const say = () => p.locator('.sv-n').innerText(), sheets = Math.ceil(Math.ceil(count / 2) / 2);
+  assert.equal(await say(), `${count} page${count === 1 ? '' : 's'} on ${sheets} sheet${sheets === 1 ? '' : 's'} of A4 for each copy`);
+  if (axe) await axe(p, 'PDF: Print savers', found);
+  await shot(p, 'savers');
+  const ready = () => p.locator('.sv[aria-busy="false"]').waitFor({ timeout: 90000 }), save = async () => { await ready(); const [f] = await Promise.all([p.waitForEvent('download', { timeout: 60000 }), tool(p, 'Download').click()]); return new Uint8Array(await readFile(await f.path())); };
+  const two = await PDFDocument.load(await save());
+  assert.equal(two.getPageCount(), Math.ceil(count / 2)); assert.ok(two.getPage(0).getWidth() > two.getPage(0).getHeight(), 'on its side');
+  // The preview is what is saved: as many sides.
+  assert.equal(await p.locator('.sv-list li').count(), Math.ceil(count / 2));
+  await p.getByRole('radio', { name: 'Booklet' }).click(); await p.waitForFunction((n) => document.querySelectorAll('.sv-list li').length === n && document.querySelector('.sv[aria-busy="false"]'), Math.ceil(count / 4) * 2, { timeout: 60000 });
+  const book = await save(); assert.equal((await PDFDocument.load(book)).getPageCount(), Math.ceil(count / 4) * 2); assert.ok((await textOf(book)).length > 200, 'its words are still words');
+  // Black and white: no pale grey is left, and there is still ink.
+  await p.getByRole('radio', { name: 'One page' }).click(); await p.getByLabel('Black and white').click();
+  await p.waitForFunction((n) => document.querySelectorAll('.sv-list li').length === n && document.querySelector('.sv[aria-busy="false"]'), count, { timeout: 120000 });
+  const greys = await p.evaluate(async (b64) => {
+    const { openPdf } = await import('/src/pdf/pdfData.ts'), pdf = await openPdf(Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))), pg = await pdf.getPage(1), vp = pg.getViewport({ scale: 2 }), c = document.createElement('canvas');
+    c.width = vp.width; c.height = vp.height; const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); await pg.render({ canvasContext: g, viewport: vp }).promise;
+    const d = g.getImageData(0, 0, c.width, c.height).data; let white = 0, dark = 0, colour = 0; for (let i = 0; i < d.length; i += 4) { if (d[i] > 250) white++; else if (d[i] < 110) dark++; if (Math.abs(d[i] - d[i + 2]) > 6) colour++; }
+    return { white: white / (d.length / 4), dark, colour };
+  }, Buffer.from(await save()).toString('base64'));
+  assert.ok(greys.white > 0.6 && greys.dark > 500 && greys.colour === 0, JSON.stringify(greys));
+  return known(s);
+}

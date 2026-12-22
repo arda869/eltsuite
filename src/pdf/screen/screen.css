@@ -202,6 +202,14 @@
 .arr-or .btn { justify-content: flex-start; height: 36px; }
 
 /* The two copies */
+/* Print savers: the sheets as they print. */
+.sv-list { list-style: none; flex: 1; min-height: 0; margin: 0; padding: 24px; overflow-y: auto; display: flex; flex-wrap: wrap; align-content: flex-start; justify-content: center; gap: 24px; }
+.sv-list li { display: flex; flex-direction: column; gap: 8px; width: min(100%, calc(300px * var(--r))); aspect-ratio: auto !important; }
+.sv-sheet { position: relative; display: block; background: #fff; box-shadow: 0 0 0 1px rgba(0, 0, 0, .1), 0 14px 28px -20px rgba(40, 30, 20, .5); }
+.sv-sheet .pdf-thumb { display: block; width: 100%; border-radius: 0; box-shadow: none; }
+.sv-sheet i { position: absolute; border: 0 dashed #a9a49d; } .sv-sheet i.v { inset: 0 auto 0 50%; border-left-width: 1px; } .sv-sheet i.h { inset: 50% 0 auto 0; border-top-width: 1px; }
+.sv-list b { font: 500 13px var(--sans); color: var(--soft); text-align: center; }
+.sv-n { margin: 0; font-size: 14px; }
 /* Learner A and B: the parts on the page, and their list. */
 .ab-layer { position: absolute; inset: 0; z-index: 31; pointer-events: none; }
 .ab-mark { position: absolute; border: 2px solid #a6463a; border-radius: 6px; background: rgba(166, 70, 58, .1); }
