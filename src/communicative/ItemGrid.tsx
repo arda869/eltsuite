@@ -187,7 +187,7 @@ export function ItemGrid({ kind, columns, items, onChange, maxRows = 200, minRow
   type Keys = { key: string; shiftKey: boolean; altKey: boolean; ctrlKey: boolean; metaKey: boolean; preventDefault: () => void };
   const keys = (e: Keys, r: number, c: number, at: { start: boolean; end: boolean; empty: boolean; select: boolean }): boolean => {
     const stop = () => { e.preventDefault(); return true; };
-    if (e.key === 'Tab') { const back = e.shiftKey; const n = r * cols.length + c + (back ? -1 : 1); if (n >= 0 && n < total * cols.length) go({ r: Math.floor(n / cols.length), c: n % cols.length }); return stop(); }
+    if (e.key === 'Tab') { const back = e.shiftKey; const n = r * cols.length + c + (back ? -1 : 1); if (n < 0 || n >= total * cols.length) return false; go({ r: Math.floor(n / cols.length), c: n % cols.length }); return stop(); }
     if (e.altKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown') && onMove && r < rows && !fixed(r)) { const to = Math.max(lo, Math.min(hi, r + (e.key === 'ArrowUp' ? -1 : 1))); if (to !== r) { move(r, to); go({ r: to, c }); } return stop(); }
     if (e.key === 'Enter') { go({ r: r + (e.shiftKey ? -1 : 1), c }); return stop(); }
     if (e.key === 'ArrowDown' && !(at.select && e.altKey)) { if (at.select && !e.shiftKey) return false; e.shiftKey ? go({ r: (focus?.r ?? r) + 1, c: focus?.c ?? c }, true) : go({ r: r + 1, c }); return stop(); }

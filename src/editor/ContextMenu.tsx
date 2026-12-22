@@ -1,3 +1,4 @@
+import { selectedWords } from './fromWords';
 import {documentClipboard} from '../collab/documentClipboard';
 import { tell } from '../lib/ask';
 import { keyLabel } from '../lib/keys';
@@ -244,7 +245,7 @@ export function EditorContextMenu({
       { label: 'Add IPA after this', icon: 'ipa', run: run(() => (editor.chain().focus().setTextSelection(to).run(), actions.ipa())) },
       { label: 'Mark word stress', icon: 'stress', run: run(() => actions.stress(text)), show: !/\s/.test(text) },
     ] },
-    { label: 'Make it a question', icon: 'gap', show: has && !!(actions.gap || actions.drop || actions.choice), items: [
+    { label: 'Make it a question', icon: 'gap', show: has && !!(actions.gap || actions.drop || actions.choice) && !!selectedWords(editor), items: [
       { label: 'Gap', icon: 'gap', hint: 'answer: ' + short, run: run(() => actions.gap?.(text)), show: !!actions.gap },
       { label: 'Gap with a word bank', icon: 'dragGap', run: run(() => actions.drop?.(text)), show: !!actions.drop },
       { label: 'Multiple choice', icon: 'choice', run: run(() => actions.choice?.(text)), show: !!actions.choice },

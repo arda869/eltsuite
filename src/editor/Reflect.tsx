@@ -1,3 +1,4 @@
+import { RowRemove } from './rowKeys';
 import { RichAttrField } from './RichAttrField';
 import { NSelect } from '../components/Select';
 import { mergeAttributes, Node } from '@tiptap/core';
@@ -128,7 +129,7 @@ function ReflectView({ node, updateAttributes, selected }: NodeViewProps) {
 
       <div className="r-items">
         {items.map((it, i) => (
-          <div key={it.id} className="r-item">
+          <div key={it.id} className="r-item" data-row>
             <div className="r-item-head">
               <span className="r-n">{i + 1}</span>
               <NSelect value={it.type} onChange={(e) => patch(i, { ...newItem(e.target.value as RItemType, it.prompt), id: it.id })} aria-label="Question type">
@@ -141,15 +142,13 @@ function ReflectView({ node, updateAttributes, selected }: NodeViewProps) {
               <RichAttrField attrs={node.attrs} field={`prompt.${it.id}`} text={it.prompt} update={updateAttributes} className="el-field-box r-prompt" label="Question" placeholder="Question"
                 set={(words, richWords) => updateAttributes({ items: items.map((x, k) => (k === i ? { ...x, prompt: words } : x)), richWords })} />
               <span className="r-move">
-                <button type="button" className="icon-btn" aria-label="Move up" disabled={i === 0} onClick={() => move(i, -1)}>
+                <button type="button" className="icon-btn" tabIndex={-1} aria-label="Move up" disabled={i === 0} onClick={() => move(i, -1)}>
                   ↑
                 </button>
-                <button type="button" className="icon-btn" aria-label="Move down" disabled={i === items.length - 1} onClick={() => move(i, 1)}>
+                <button type="button" className="icon-btn" tabIndex={-1} aria-label="Move down" disabled={i === items.length - 1} onClick={() => move(i, 1)}>
                   ↓
                 </button>
-                <button type="button" className="icon-btn" aria-label="Delete question" onClick={() => set(items.filter((_, k) => k !== i))}>
-                  ×
-                </button>
+                <RowRemove name="question" onRemove={() => set(items.filter((_, k) => k !== i))} />
               </span>
             </div>
             {it.type === 'scale' && (
@@ -173,17 +172,15 @@ function ReflectView({ node, updateAttributes, selected }: NodeViewProps) {
               </div>
             )}
             {(it.type === 'choice' || it.type === 'checklist') && (
-              <div className="r-opts col">
+              <div className="r-opts col" data-rows>
                 {(it.options ?? []).map((o, k) => (
-                  <span key={k} className="r-opt">
+                  <span key={k} className="r-opt" data-row>
                     <span className={it.type === 'checklist' ? 'r-box' : 'r-dot'} aria-hidden="true" />
                     <input aria-label={it.type === 'checklist' ? 'A can-do statement' : 'Option'} value={o} placeholder={it.type === 'checklist' ? 'A can-do statement' : 'Option'} onChange={(e) => patch(i, { options: (it.options ?? []).map((x, j) => (j === k ? e.target.value : x)) })} />
-                    <button type="button" className="icon-btn" aria-label="Remove option" onClick={() => patch(i, { options: (it.options ?? []).filter((_, j) => j !== k) })}>
-                      ×
-                    </button>
+                    <RowRemove name="option" onRemove={() => patch(i, { options: (it.options ?? []).filter((_, j) => j !== k) })} />
                   </span>
                 ))}
-                <button type="button" className="btn link small" style={{ alignSelf: 'flex-start' }} onClick={() => patch(i, { options: [...(it.options ?? []), ''] })}>
+                <button type="button" className="btn link small" data-row-add style={{ alignSelf: 'flex-start' }} onClick={() => patch(i, { options: [...(it.options ?? []), ''] })}>
                   + Add option
                 </button>
               </div>

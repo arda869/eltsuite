@@ -1,6 +1,7 @@
 // Cue cards: speaking prompts that look and behave like real cards on the table. On screen they lie a
 // little crooked with a soft shadow; as a deck, learners take the top card and the next one comes up.
 // On paper they print as calm boxes in place, or as cut-out cards on their own sheet.
+import { RowRemove } from './rowKeys';
 import { mergeAttributes, Node } from '@tiptap/core';
 import { NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from '@tiptap/react';
 import { useState } from 'react';
@@ -102,9 +103,9 @@ function CueCardsEditor({ node, updateAttributes, selected }: NodeViewProps) {
   return (
     <NodeViewWrapper className={'block-node cue-node' + (selected ? ' is-selected' : '')} contentEditable={false} {...focusProps}>
       {tab === 'look' ? <CueCardsView attrs={node.attrs} /> : (
-        <div className="cue-edit-list">
+        <div className="cue-edit-list" data-rows>
           {a.cards.map((c, i) => (
-            <fieldset key={c.id} className="cue-edit">
+            <fieldset key={c.id} className="cue-edit" data-row>
               <legend>Card {i + 1}</legend>
               <div className="cue-edit-row">
                 <div className="cue-edit-f">Label{field(i, c, 'kicker', 'Label', 'Card A')}</div>
@@ -115,10 +116,10 @@ function CueCardsEditor({ node, updateAttributes, selected }: NodeViewProps) {
               <div className="cue-edit-f">Last line{field(i, c, 'close', 'Last line', 'and explain why you love it.')}</div>
               <div className="cue-edit-f">Small note{field(i, c, 'note', 'Small note', 'You have one minute to think.')}</div>
               <div className="cue-edit-tools">
-                <button type="button" className="btn link small" disabled={i === 0} onClick={() => move(i, -1)}>Move up</button>
-                <button type="button" className="btn link small" disabled={i === a.cards.length - 1} onClick={() => move(i, 1)}>Move down</button>
-                <button type="button" className="btn link small" onClick={() => set({ cards: [...a.cards.slice(0, i + 1), { ...c, id: newId() }, ...a.cards.slice(i + 1)] })}>Duplicate</button>
-                <button type="button" className="btn link small danger" disabled={a.cards.length <= 1} onClick={() => set({ cards: a.cards.filter((_, k) => k !== i) })}>Remove card</button>
+                <button type="button" className="btn link small" tabIndex={-1} disabled={i === 0} onClick={() => move(i, -1)}>Move up</button>
+                <button type="button" className="btn link small" tabIndex={-1} disabled={i === a.cards.length - 1} onClick={() => move(i, 1)}>Move down</button>
+                <button type="button" className="btn link small" tabIndex={-1} onClick={() => set({ cards: [...a.cards.slice(0, i + 1), { ...c, id: newId() }, ...a.cards.slice(i + 1)] })}>Duplicate</button>
+                <RowRemove name="card" className="btn link small danger" disabled={a.cards.length <= 1} onRemove={() => set({ cards: a.cards.filter((_, k) => k !== i) })}>Remove card</RowRemove>
               </div>
             </fieldset>
           ))}

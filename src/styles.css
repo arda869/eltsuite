@@ -3142,6 +3142,14 @@ body.resizing iframe { pointer-events: none; }
 .mode-btn.live, .mode-btn.m-teach, .mode-btn.m-present { border-color: var(--accent); color: var(--accent-text); background: var(--tint); }
 .mode-btn.m-preview { background: #2f2c29; color: #fff; border-color: #2f2c29; }
 .mode-caret { font-size: 10px; opacity: 0.7; }
+/* Teach live in two parts: the action, and the small arrow for the other choices. */
+.mode-menu.is-split { display: inline-flex; }
+.mode-go { display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 0 12px; border-radius: 10px 0 0 10px; border: 1px solid var(--accent-strong, var(--accent)); border-right: 0; background: var(--accent-strong, var(--accent)); color: var(--on-accent, #fff); font: 600 13px var(--sans); cursor: pointer; }
+.mode-go:hover { filter: brightness(.95); }
+.mode-go.live { border-color: var(--accent); color: var(--accent-text); background: var(--tint); }
+.mode-btn.mode-more { width: 32px; padding: 0; justify-content: center; border-radius: 0 10px 10px 0; }
+html:root .mode-btn.mode-more.is-primary:not(.live) { border-left-color: color-mix(in srgb, #fff 45%, transparent); }
+.mode-go:focus-visible, .mode-btn.mode-more:focus-visible { position: relative; z-index: 1; }
 .mode-list { right: 0; left: auto; top: calc(100% + 6px); min-width: 300px; }
 .mode-list button { display: flex; align-items: center; gap: 12px; }
 .mode-list button.on { background: var(--tint); }
@@ -3252,8 +3260,9 @@ textarea.lesson-title { display: block; width: 100%; resize: none; overflow: hid
   .topbar { gap: 8px 8px; }
   .topbar .desktop-only, .topbar .save-state { display: none; }
   .topbar-right { gap: 6px; }
-  .mode-btn .mode-label { display: none; }
-  .mode-btn { padding: 0 8px; gap: 4px; height: 34px; }
+  :is(.mode-btn, .mode-go) .mode-label { display: none; }
+  .mode-btn, .mode-go { padding: 0 8px; gap: 4px; height: 34px; }
+  .mode-btn.mode-more { width: 30px; padding: 0; }
   .topbar .right .avatar { width: 32px; height: 32px; }
 }
 .live-card .lc-text { flex: 1; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
@@ -9554,7 +9563,7 @@ details[open] > summary.chevron-after::after { transform: rotate(180deg); }
    the app and where you are, the tools for this screen, the view, the mode, then Search, Messages, Help,
    Apps and you. Text size and reading live in your menu. */
 @media (min-width: 641px) {
-  .suite-topbar :is(.sp-launch, .msgs-btn, .help-menu-trigger, .apps-btn, .avatar, .icon-tool, .btn, .lesson-support-tools > summary, .mode-btn, .sh-switch, .lf-header-view, .ts-ctl > button) { height: 36px; min-height: 36px; box-sizing: border-box; }
+  .suite-topbar :is(.sp-launch, .msgs-btn, .help-menu-trigger, .apps-btn, .avatar, .icon-tool, .btn, .lesson-support-tools > summary, .mode-btn, .mode-go, .sh-switch, .lf-header-view, .ts-ctl > button) { height: 36px; min-height: 36px; box-sizing: border-box; }
   .suite-topbar :is(.msgs-btn, .help-menu-trigger, .apps-btn, .avatar, .icon-tool) { width: 36px; min-width: 36px; padding: 0; display: inline-flex; align-items: center; justify-content: center; }
   .suite-topbar .avatar { border-radius: 50%; }
   .suite-topbar .crumbs { min-width: 0; }
