@@ -5,12 +5,12 @@ import { db } from '../../lib/firebase';
 import { ago } from '../../lib/activity';
 import { openMenuAt, type MenuItem } from '../../components/ContextMenu';
 import { colorOf } from '../../collab/CollabDoc';
-import { MARK_COLORS, ToolOptions, pdfStore, setPdfTool, toolHint, usePdfTool } from '../PdfNodes';
+import { MARK_COLORS, THICK, ToolOptions, pdfStore, penOnly, setPenOnly, setPdfTool, toolHint, usePdfTool } from '../PdfNodes';
 import { PdfThumb } from '../PdfStack';
 import { GOTO_SPOT, initials, spotNow, type PdfComment } from '../PdfComments';
 import type { PageSize } from '../pdfData';
 import type { Trail, Unit } from '../pagePlan';
-import { Ic, Panel, Switch, type IconName } from './ui';
+import { Ic, Panel, Seg, Switch, type IconName } from './ui';
 
 // The panel on the right. At rest it shows the pages and the comments; a tool puts its choices here.
 export type PagesProps = { src: string; rev: number; first: number; pages: PageSize[]; units: Unit[]; cur: number; go: (i: number) => void; menu?: (i: number) => MenuItem[]; busy: string };
@@ -83,6 +83,8 @@ export function ToolPanel({ editor, placing, colours = true, onClose }: { editor
     <Panel icon={icon} title={st.pending ? st.pending.label : title} onClose={onClose}>
       <p className="pds-lead">{placing ? 'Click on the page where the comment goes.' : k === 'mark' ? 'Drag across the words. On a photo, drag a box.' : toolHint(editor)}</p>
       {(k === 'shape' || (colours && (k === 'mark' || k === 'draw'))) && <><h3>{k === 'shape' ? 'Shape and colour' : 'Colour'}</h3><ToolOptions editor={editor} /></>}
+      {k === 'draw' && <><h3>Thickness</h3><Seg label="Thickness" value={String(st.thick ?? 1)} set={(v) => { pdfStore(editor).thick = +v; setPdfTool(editor, 'draw'); }} options={THICK.map((t) => ({ ...t }))} />
+        <Switch label="Only the pen writes" hint="Your finger moves the page. This turns on by itself when you use a pen." on={penOnly()} set={setPenOnly} /></>}
       {(colours || k === 'shape') && (k === 'draw' || k === 'shape' || k === 'erase') && <button type="button" className={'btn small-btn pds-er' + (k === 'erase' ? ' on' : '')} aria-pressed={k === 'erase'} onClick={() => setPdfTool(editor, k === 'erase' ? 'draw' : 'erase')}><Ic n={k === 'erase' ? 'draw' : 'erase'} size={16} /> {k === 'erase' ? 'Back to drawing' : 'Eraser'}</button>}
     </Panel>
   );

@@ -51,6 +51,7 @@ import { GapLayer, GapsPanel, useGaps } from './screen/MakeGaps';
 import { ScanLayer, ScanPanel, cleanPage, useScan } from './screen/CleanScan';
 import { HeaderLayer, HeaderPanel } from './screen/HeaderTool';
 import { headerStamps, hasHeader } from './screen/header';
+import { edgesOf, useEdges } from './screen/edges';
 import { CopiesPanel, CopiesView, useCopies } from './screen/Copies';
 import { ShowInClass } from './screen/ShowInClass';
 import { isTeachersPage, type Exercise } from './screen/exercises';
@@ -245,13 +246,13 @@ function Inner({ d, canEdit, canComment, me, share, menuSlot, besideSlot, toolSl
   const pagesNow = ((editor?.state.doc.firstChild?.attrs.pages as PageSize[] | undefined) ?? NONE);
   const zoom = useZoom(stage, pagesNow[cur] ?? pagesNow[0], spread);
   const isFile = srcNow === 'file:' + d.id;
-  const gaps = useGaps({ file: useMemo(() => ({ src: srcNow || 'file:' + d.id, rev: revNow }), [srcNow, revNow, d.id]), pages: pagesNow, cur, active: isFile && open === 'gaps', all: isFile && (open === 'copies' || open === 'arrange' || open === 'header' || open === 'task' || showing), edits: te.edits, store, editor, setup });
+  const fileRef = useMemo(() => ({ src: srcNow || 'file:' + d.id, rev: revNow }), [srcNow, revNow, d.id]);
+  const edges = useEdges(fileRef, pagesNow, te.edits, ocr, isFile && (hasHeader(setup.header) || open === 'header' || open === 'copies'));
+  const gaps = useGaps({ file: fileRef, pages: pagesNow, cur, active: isFile && open === 'gaps', all: isFile && (open === 'copies' || open === 'arrange' || open === 'task' || showing), edits: te.edits, store, editor, setup });
   const scan = useScan(srcNow, revNow, cur, isFile && open === 'scan' && !!scanned?.includes(cur));
   const copyOf = editor && isFile && open === 'copies' ? { file: { src: srcNow, rev: revNow }, editor, edits: te.edits, pages: pagesNow, ocr, header: setup.header } : null;
-  const copies = useCopies(copyOf, gaps.titles, gaps.ready, JSON.stringify([revNow, te.edits.map((e) => [e.id, e.at]), copyOf ? docSig(editor!) : '']));
+  const copies = useCopies(copyOf, gaps.titles, gaps.ready, JSON.stringify([revNow, te.edits.map((e) => [e.id, e.at]), copyOf ? docSig(editor!) : '']), edges);
   useEffect(() => { const f = () => showToast('The pen writes. Your finger moves the page.'); window.addEventListener(PEN_USED, f); return () => window.removeEventListener(PEN_USED, f); }, []);
-  // Where the page's own words begin and end, to say when a header has little room.
-  const tops = useMemo(() => Object.fromEntries(Object.values(gaps.words).filter((w) => w.blocks.length).map((w) => [w.page, { top: Math.min(...w.blocks.map((b) => b.view.y)), foot: Math.max(...w.blocks.map((b) => b.view.y + b.view.h)) }])), [gaps.words]);
   const undoAll = async (back: boolean) => {
     if (te.draft && te.undo(back)) return;
     if (te.chosen) await te.close();
@@ -417,7 +418,7 @@ function Inner({ d, canEdit, canComment, me, share, menuSlot, besideSlot, toolSl
         }
       }
       let bytes = await annotatedPdf(await loadPdf(src, '', revNow), editor, { answers: !hasKey || showKey, ocr: words });
-      if (hasHeader(setup.header)) bytes = await (await import('./edit/client')).finishPdf(bytes, null, headerStamps(setup.header, pages));
+      if (hasHeader(setup.header)) bytes = await (await import('./edit/client')).finishPdf(bytes, null, headerStamps(setup.header, pages, undefined, await edgesOf(fileRef, pages, te.edits)));
       if (how === 'download') savePdf(bytes, d.title || 'PDF');
       else openForPrint(bytes);
     } catch (e) {
@@ -468,7 +469,7 @@ function Inner({ d, canEdit, canComment, me, share, menuSlot, besideSlot, toolSl
   const groups: Group[] = [
     ...(canEdit && pageEdit ? [{ k: 'prepare', label: 'Prepare', icon: 'prepare' as const, tools: [...(phone ? [] : [T('edit', 'Edit text', 'draw', () => pick(editingText ? 'select' : 'edit'))]), T('arrange', 'Arrange pages', 'pages', toggle('arrange')), ...(phone ? [] : [T('scan', 'Clean up a scan', 'scan', toggle('scan'))]), T('header', 'Header and footer', 'header', toggle('header'))] }] : []),
     ...(teacher && isFile ? [{ k: 'teach', label: 'Teach', icon: 'show' as const, tools: [...(canEdit && !phone ? [T('gaps', 'Make gaps', 'gap', toggle('gaps'))] : []), T('task', 'Make a lesson task', 'task', toggle('task')), T('show', 'Show in class', 'show', () => void teach())] }] : []),
-    { k: 'share', label: 'Share', icon: 'copies' as const, tools: [...(teacher && isFile ? [T('copies', 'Copies for learners', 'copies', toggle('copies'))] : []), T('print', exporting === 'print' ? 'Preparing…' : 'Print', 'print', () => void exportPdf('print'), !!exporting || !src), T('download', exporting === 'download' ? 'Preparing…' : 'Download PDF', 'download', () => void exportPdf('download'), !!exporting || !src)] },
+    { k: 'share', label: 'Print and copies', icon: 'print' as const, tools: [...(teacher && isFile ? [T('copies', 'Copies for learners', 'copies', toggle('copies'))] : []), T('print', exporting === 'print' ? 'Preparing…' : 'Print', 'print', () => void exportPdf('print'), !!exporting || !src), T('download', exporting === 'download' ? 'Preparing…' : 'Download PDF', 'download', () => void exportPdf('download'), !!exporting || !src)] },
   ];
   const pageMenu = (i: number): MenuItem[] => [
     { label: 'Turn right', icon: 'next', onClick: () => void pageOp({ kind: 'rotate', pages: [i], dir: 1 }, 'Turning the page…') },
@@ -496,10 +497,10 @@ function Inner({ d, canEdit, canComment, me, share, menuSlot, besideSlot, toolSl
   ];
   const toolOn = !placingComment && !['select', 'edit'].includes(st.tool);
   const shut = side ? undefined : () => setDrawer(false);
-  const panel = editingText ? <FormatPanel te={te} onClose={() => void te.close().then((ok) => ok && setPdfTool(editor, 'select'))} onReadText={toRead.includes(cur) && !ocrRun ? () => void runOcr() : undefined} onTextBox={() => pick('text')} />
+  const panel = editingText ? <FormatPanel te={te} onClose={() => void te.close().then((ok) => ok && setPdfTool(editor, 'select'))} onReadText={toRead.includes(cur) && !ocrRun ? () => void runOcr() : undefined} onTextBox={() => pick('text')} onClean={() => void openTool('scan')} />
     : open === 'gaps' ? <GapsPanel gaps={gaps} cur={cur} show={showAnswers} setShow={setShowAnswers} setup={setup} put={put} onClose={() => void openTool(null)} copies={() => void openTool('copies')} />
     : open === 'scan' ? <ScanPanel scan={scan} scanned={!scanned || scanned.includes(cur)} others={scanned ?? []} busy={!!busy} clean={(l) => void cleanUp(l)} goScan={() => goPage(scanned![0])} onClose={() => void openTool(null)} />
-    : open === 'header' ? <HeaderPanel header={setup.header} set={(header) => put({ header })} pages={pages} tops={tops} onClose={() => void openTool(null)} />
+    : open === 'header' ? <HeaderPanel header={setup.header} set={(header) => put({ header })} pages={pages} edges={edges} onClose={() => void openTool(null)} />
     : open === 'copies' ? <CopiesPanel c={copies} title={d.title || 'PDF'} count={pages.length} titles={gaps.titles} me={me.uid} onClose={() => void openTool(null)} />
     : open === 'arrange' && adding ? <AddPages me={me.uid} fileId={d.id} count={pages.length} pick={picked} run={pageOp} busy={busy} onClose={() => (side ? void openTool(null) : setDrawer(false))} />
     : open === 'task' ? <Panel icon="task" title="Make a lesson task" onClose={() => void openTool(null)}><p className="pds-lead">Click an exercise on the page, or drag round the part you want. Then choose a lesson.</p><p className="hint">Gaps you’ve made and their answers go into the task.</p></Panel>
@@ -522,7 +523,7 @@ function Inner({ d, canEdit, canComment, me, share, menuSlot, besideSlot, toolSl
               {!pages.length && !missing && <div className="pdff-skel-pages" aria-hidden="true"><span className="sk-page" /></div>}
               {missing && !pages.length && <div className="dp-msg" role="alert">We couldn’t find the pages of this PDF. Its upload may not have finished. Upload the PDF again in the PDF app.</div>}
               <EditorContent editor={editor} />
-              {pages.length > 0 && <HeaderLayer header={setup.header} pages={pages} />}
+              {pages.length > 0 && <HeaderLayer header={setup.header} pages={pages} edges={edges} />}
               {pages.length > 0 && <RegionPicker pages={pages} active={open === 'task'} exercises={toShow} onExercise={(e) => { setRegionEx(e); setRegion({ page: e.page, ...e.view }); }} onPick={(r) => { setRegionEx(undefined); setRegion(r); }} />}
               {pages.length > 0 && open === 'scan' && <ScanLayer scan={scan} pages={pages} />}
               {pages.length > 0 && open === 'gaps' && <GapLayer gaps={gaps} pages={pages} show={showAnswers} focus={() => stage?.focus({ preventScroll: true })} />}

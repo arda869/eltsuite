@@ -28,9 +28,12 @@ const Q_ICON: Record<string, string> = { gap: 'gap', lettergap: 'gap', wordform:
 export const setPdfQuestions = (list: QCmd[]) => void (QUESTIONS = list);
 const markBg = (k: string) => MARK_COLORS.find((c) => c.k === k)?.bg ?? MARK_COLORS[0].bg;
 
-type Store = { tool: PdfTool; color: string; ink: string; shape?: ShapeKind; pending?: QCmd | null };
+type Store = { tool: PdfTool; color: string; ink: string; thick: number; shape?: ShapeKind; pending?: QCmd | null };
 // Once a pen has been used, only the pen writes: a finger or a resting hand moves the page.
 let penUsed = false;
+export const penOnly = () => penUsed;
+export const setPenOnly = (v: boolean) => { penUsed = v; window.dispatchEvent(new CustomEvent('ll:pdf-tool')); };
+export const THICK = [{ k: '0.6', label: 'Thin' }, { k: '1', label: 'Medium' }, { k: '2.2', label: 'Thick' }] as const;
 export const PEN_USED = 'll:pdf-pen';
 export const pdfStore = (e: Editor): Store => (e.storage as unknown as { pdfBlock: Store }).pdfBlock;
 export function setPdfTool(e: Editor, tool: PdfTool, color?: string, pending?: QCmd | null) {
@@ -197,7 +200,7 @@ function BlockView({ node, editor, getPos }: NodeViewProps) {
         window.removeEventListener('pointercancel', up);
         setLine(null);
         if (pts.length < 2) return;
-        editor.view.dispatch(editor.state.tr.insert(end, editor.state.schema.nodes.pdfInk.create({ page: at0.page, pts: thin(pts), color: store.ink })));
+        editor.view.dispatch(editor.state.tr.insert(end, editor.state.schema.nodes.pdfInk.create({ page: at0.page, pts: thin(pts), color: store.ink, t: store.thick })));
       };
       window.addEventListener('pointermove', move);
       window.addEventListener('pointerup', up);
@@ -253,7 +256,7 @@ function BlockView({ node, editor, getPos }: NodeViewProps) {
       )}
       <PdfStack src={node.attrs.src} classId={classId} pages={pages} onDown={down} tool={tool} first={Number(node.attrs.first) || 0} rev={Number(node.attrs.rev) || 0}>
         <NodeViewContent className="pdf-layer" />
-        {line && <InkSvg pages={pages} page={line.page} pts={line.pts} color={line.color} />}
+        {line && <InkSvg pages={pages} page={line.page} pts={line.pts} color={line.color} thick={store.thick} />}
         {shapeDraft && <ShapeSvg pages={pages} a={shapeDraft} />}
         {rows.map((w, i) => { const at = toStack(pages, w.page, w.x, w.y); return <span key={i} className="pdf-mark draft" style={{ left: `${at.left}%`, top: `${at.top}%`, width: `${w.w * at.pageW}%`, height: `${w.h * at.pageH}%`, background: markBg(store.color) }} />; })}
         {draft && <span className="pdf-mark draft" style={{ left: `${draft.x * 100}%`, top: `${draft.y * 100}%`, width: `${draft.w * 100}%`, height: `${draft.h * 100}%`, background: markBg(store.color) }} />}
@@ -462,7 +465,7 @@ export const PdfBlock = Node.create({
   draggable: false,
   // Clicking a page never selects the whole PDF (which would light up every word on it).
   selectable: false,
-  addStorage: () => ({ tool: 'select' as PdfTool, color: 'yellow', ink: 'ink', shape: 'arrow' as ShapeKind, pending: null }),
+  addStorage: () => ({ tool: 'select' as PdfTool, color: 'yellow', ink: 'ink', thick: 1, shape: 'arrow' as ShapeKind, pending: null }),
   addAttributes: () => ({
     src: { default: '' }, // "file:<id>" in Files, "media:<id>" in a class
     suiteRef: { default: '', renderHTML: () => ({}) }, // checked source of a Class copy
@@ -511,12 +514,12 @@ function thin(pts: [number, number][]) {
 }
 const pathOf = (pts: [number, number][]) => pts.map((p, i) => (i ? 'L' : 'M') + p[0] + ' ' + p[1]).join('');
 // A drawn line, over its page.
-export function InkSvg({ pages, page, pts, color, onErase }: { pages: PageSize[]; page: number; pts: [number, number][]; color: string; onErase?: () => void }) {
+export function InkSvg({ pages, page, pts, color, thick = 1, onErase }: { thick?: number; pages: PageSize[]; page: number; pts: [number, number][]; color: string; onErase?: () => void }) {
   const at = toStack(pages, page, 0, 0);
   return (
     <svg className={'pdf-ink' + (onErase ? ' erasable' : '')} style={{ top: `${at.top}%`, height: `${at.pageH}%`, left: `${at.pageLeft}%`, width: `${at.pageW}%` }} viewBox="0 0 1 1" preserveAspectRatio="none" aria-hidden="true">
       {onErase && <path d={pathOf(pts)} className="hit" onPointerDown={(e) => (e.preventDefault(), e.stopPropagation(), onErase())} />}
-      <path d={pathOf(pts)} stroke={inkColor(color)} />
+      <path d={pathOf(pts)} stroke={inkColor(color)} style={thick === 1 ? undefined : { strokeWidth: 2.4 * thick }} />
     </svg>
   );
 }
@@ -524,10 +527,10 @@ function InkView({ node, editor, getPos, deleteNode }: NodeViewProps) {
   useSpread();
   const store = useTool(editor);
   const pages = usePagesOf(editor, getPos);
-  const a = node.attrs as { page: number; pts: [number, number][]; color: string };
+  const a = node.attrs as { page: number; pts: [number, number][]; color: string; t?: number };
   return (
     <NodeViewWrapper as="span" className="pdf-ink-node" contentEditable={false}>
-      <InkSvg pages={pages} page={a.page} pts={a.pts ?? []} color={a.color} onErase={editor.isEditable && store.tool === 'erase' ? () => deleteNode() : undefined} />
+      <InkSvg pages={pages} page={a.page} pts={a.pts ?? []} color={a.color} thick={a.t || 1} onErase={editor.isEditable && store.tool === 'erase' ? () => deleteNode() : undefined} />
     </NodeViewWrapper>
   );
 }
@@ -535,7 +538,7 @@ export const PdfInk = Node.create({
   name: 'pdfInk',
   atom: true,
   selectable: false,
-  addAttributes: () => ({ page: { default: 0 }, pts: { default: [] }, color: { default: 'ink' } }),
+  addAttributes: () => ({ page: { default: 0 }, pts: { default: [] }, color: { default: 'ink' }, t: { default: 1 } }), // t: how thick, 1 is the usual pen
   parseHTML: () => [{ tag: 'span[data-pdfink]' }],
   renderHTML: ({ HTMLAttributes }) => ['span', mergeAttributes({ 'data-pdfink': '' }, { 'data-page': HTMLAttributes.page })],
   addNodeView: () => ReactNodeViewRenderer(InkView),

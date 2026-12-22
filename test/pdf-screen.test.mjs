@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { bundle } from './pdf-edit-lib.mjs';
-const P = await bundle('src/pdf/pagePlan.ts'), X = await bundle('src/pdf/screen/exercises.ts');
+const P = await bundle('src/pdf/pagePlan.ts'), X = await bundle('src/pdf/screen/exercises.ts'), H = await bundle('src/pdf/screen/header.ts');
 const order = (n, op) => P.plan(n, op).map((s) => ('old' in s ? s.old + 1 + (s.copy ? 'c' : '') : 'blank' in s ? '-' : `f${s.from + 1}`)).join(' ');
 
 test('pages: delete, move, copy, blank and pages from another file', () => {
@@ -14,6 +14,17 @@ test('pages: delete, move, copy, blank and pages from another file', () => {
   assert.equal(order(3, { kind: 'copy', pages: [0, 1] }), '1 2 1c 2c 3');
   assert.equal(order(2, { kind: 'blank', after: 0 }), '1 - 2');
   assert.equal(order(2, { kind: 'insert', after: 1, pages: [2, 0] }), '1 2 f3 f1');
+});
+test('header and footer: a part the page already has words for is left off, on that page only', () => {
+  const pages = [{ w: 595, h: 842 }, { w: 595, h: 842 }], h = { name: true, cls: 'B1 Evening', unit: 'Unit 6', number: true }, words = (l) => l.filter((s) => 't' in s).map((s) => `${s.page} ${s.t}`);
+  const edges = { 0: [{ x: 42, y: 815, w: 120, h: 9 }], 1: [] };
+  assert.deepEqual(words(H.headerStamps(h, pages)), ['0 Name', '0 B1 Evening', '0 Unit 6', '0 1', '1 Name', '1 B1 Evening', '1 Unit 6', '1 2']);
+  assert.deepEqual(words(H.headerStamps(h, pages, undefined, edges)), ['0 Name', '0 B1 Evening', '0 1', '1 Name', '1 B1 Evening', '1 Unit 6', '1 2']);
+  assert.deepEqual(H.noRoom(h, pages, edges), { unit: [0] });
+  assert.equal(words(H.headerStamps({ ...h, over: true }, pages, undefined, edges)).length, 8, 'the teacher can put it there all the same');
+  assert.deepEqual(words(H.headerStamps(h, pages, [1], edges)), ['0 Name', '0 B1 Evening', '0 Unit 6', '0 1'], 'the words belong to the page, wherever it is in the copy');
+  const [a, b] = H.topLine('Teacher’s copy', pages, { 0: [{ x: 42, y: 20, w: 150, h: 10 }] }, []);
+  assert.ok(a.x > 192 && b.x === 42, 'the teacher’s line finds a place of its own');
 });
 test('a comment finds its page through later changes, on its spot when the page turns, and says when the page went', () => {
   const trail = { 2: P.stepOf(4, { kind: 'move', pages: [0], to: 4 }, 1), 3: P.stepOf(4, { kind: 'rotate', pages: [3], dir: 1 }, 2), 4: P.stepOf(4, { kind: 'delete', pages: [0] }, 3) };

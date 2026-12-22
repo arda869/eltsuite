@@ -8,13 +8,14 @@ import { joinPdfs } from '../pageTools';
 import { PageCanvas } from './ArrangePages';
 import { AddToLesson } from './AddToLesson';
 import { learnersCopy, teachersCopy, type CopyOf } from './copies';
-import { hasHeader } from './header';
+import { hasHeader, noRoom, type Edges } from './header';
+import { whyNot } from './HeaderTool';
 import { isTeachersPage } from './exercises';
 import { Ic, Panel, Switch } from './ui';
 
 // Copies for learners: both copies side by side, made again whenever the PDF changes.
 type Made = { bytes: Uint8Array; pdf: PDFDocumentProxy; sizes: PageSize[] };
-export function useCopies(of: CopyOf | null, titles: Record<number, string>, ready: boolean, sig: string) {
+export function useCopies(of: CopyOf | null, titles: Record<number, string>, ready: boolean, sig: string, edges: Edges | null) {
   const [out, setOut] = useState<{ learner: Made; teacher: Made } | null>(null), [error, setError] = useState(false), [again, setAgain] = useState(0), [busy, setBusy] = useState(true);
   const [name, setName] = useState<boolean | null>(null), [cls, setCls] = useState(true), [left, setLeft] = useState<number[] | null>(null);
   const count = of?.pages.length ?? 0, notes = useMemo(() => Array.from({ length: count }, (_, i) => i).filter((i) => isTeachersPage(titles[i] ?? '')), [titles, count]);
@@ -33,7 +34,9 @@ export function useCopies(of: CopyOf | null, titles: Record<number, string>, rea
     })().catch((e) => { console.error('copies', e); if (live) { setError(true); setBusy(false); } }), 250);
     return () => { live = false; window.clearTimeout(t); };
   }, [!!of, ready, key, again]); // eslint-disable-line react-hooks/exhaustive-deps
-  return { out, error, busy, retry: () => setAgain((n) => n + 1), name: name ?? !!h.name, setName, cls, setCls, hasCls: !!(h.cls || h.unit || h.number), gone, setGone: setLeft, notes, set: hasHeader(h) };
+  // Why a part of the header or footer isn’t on every page.
+  const why = of && !header.over ? whyNot(noRoom({ ...header, pages: of.pages.map((_, i) => i).filter((i) => !gone.includes(i) && (!header.pages || header.pages.includes(i))) }, of.pages, edges), count - gone.length) : [];
+  return { out, error, busy, why, retry: () => setAgain((n) => n + 1), name: name ?? !!h.name, setName, cls, setCls, hasCls: !!(h.cls || h.unit || h.number), gone, setGone: setLeft, notes, set: hasHeader(h) };
 }
 export type CopiesState = ReturnType<typeof useCopies>;
 
@@ -66,6 +69,7 @@ export function CopiesPanel({ c, title, count, titles, me, onClose }: { c: Copie
       <h3>On the learner’s copy</h3>
       <Switch label="A line for the name" on={c.name} set={c.setName} />
       {c.hasCls && <Switch label="Class, unit and page number" on={c.cls} set={c.setCls} />}
+      {c.why.map((t) => <p key={t} className="pte-warn" role="status">{t}</p>)}
       <h3>Pages in the learner’s copy</h3>
       {Array.from({ length: count }, (_, i) => <Switch key={i} label={`Page ${i + 1}`} hint={c.notes.includes(i) ? `${titles[i]} · for teachers` : titles[i]} on={!c.gone.includes(i)} disabled={!c.gone.includes(i) && c.gone.length >= count - 1} set={(v) => c.setGone(v ? c.gone.filter((x) => x !== i) : [...c.gone, i])} />)}
       <p className="hint">The learner’s copy is a file of its own. The answers and your notes aren’t anywhere in it.</p>

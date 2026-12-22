@@ -188,7 +188,8 @@ export async function editRefused(s, base, axe, found) {
   await p.setViewportSize({ width: 1440, height: 900 });
   await openDoc(p, base, await seedPdf(p, 'scan', 'A photocopy'));
   await editTool(p).click();
-  await p.getByText('This page is a picture of a page, so its words can’t be changed yet.').waitFor({ timeout: 60000 });
+  await p.getByText('This page is a scan: a picture of a page. Its words can be copied once you’ve read the text, but not changed.').waitFor({ timeout: 60000 });
+  await p.locator('.pte-panel').getByRole('button', { name: 'Clean up a scan' }).waitFor();
   await p.locator('.pte-panel').getByRole('button', { name: 'Add a text box' }).waitFor();
   await shot(p, 'edit-scan');
   if (axe) await axe(p, 'PDF: Edit text on a scan', found);
@@ -306,30 +307,33 @@ export async function pdfList(s, base, axe, found) {
   await p.setViewportSize({ width: 1440, height: 900 });
   await seedPdf(p, 'worksheet', 'Daily routines');
   await p.goto(`${base}/pdf`);
-  await p.locator('.pl-pic img').first().waitFor({ timeout: 60000 });
-  assert.match(await p.locator('.pl-card', { hasText: 'Daily routines' }).innerText(), /\d pages? · just now/);
+  await p.getByRole('button', { name: 'Cards', exact: true }).click();
+  await p.locator('.af-card .pl-pic img').first().waitFor({ timeout: 60000 });
+  const card = p.locator('.af-card', { hasText: 'Daily routines' });
+  assert.match(await card.innerText(), /\d pages?/); assert.match(await card.innerText(), /just now/i);
   if (axe) await axe(p, 'PDF: the list', found);
   if (axe) { await p.evaluate(() => { document.documentElement.dataset.theme = 'dark'; }); await p.waitForTimeout(400); await axe(p, 'PDF: the list in the dark', found); await p.evaluate(() => { document.documentElement.dataset.theme = 'light'; }); }
-  await p.getByRole('radio', { name: 'List' }).click(); await p.locator('.af-row').first().waitFor();
+  await p.getByRole('button', { name: 'A list', exact: true }).click(); await p.locator('.af-row').first().waitFor();
   await p.reload(); await p.locator('.af-row').first().waitFor({ timeout: 60000 });
-  await p.getByRole('radio', { name: 'Pictures' }).click();
+  await p.getByRole('button', { name: 'Cards', exact: true }).click(); await p.locator('.af-card').first().waitFor();
   // Not a PDF: said, by name, and nothing is made.
   await p.getByLabel('Upload a PDF', { exact: true }).last().setInputFiles({ name: 'notes.pdf', mimeType: 'application/pdf', buffer: Buffer.from('not a pdf') });
-  await p.getByRole('alert').getByText('“notes.pdf”').waitFor({ timeout: 30000 });
+  const said = p.getByRole('dialog').or(p.getByRole('alertdialog')).filter({ hasText: '“notes.pdf”' }).last(); await said.waitFor({ timeout: 30000 });
+  await said.getByRole('button').last().click(); await said.waitFor({ state: 'detached' });
   const count = () => p.locator('.qb-n').innerText().then((t) => t.replace(/\s+/g, ' ')), opened = () => p.locator('.pdf-page[data-drawn="1"]').first().waitFor({ timeout: 60000 });
   const file = async (n) => ({ name: n + '.pdf', mimeType: 'application/pdf', buffer: Buffer.from(await fixture(n)) });
-  await p.getByRole('button', { name: /^Join PDFs/ }).click();
+  await p.locator('.mk-cards').getByRole('button', { name: /^Join PDFs/ }).click();
   await p.getByLabel('Choose PDFs', { exact: true }).last().setInputFiles([await file('worksheet'), await file('ipa')]);
   if (axe) await axe(p, 'PDF: join', found);
   await p.getByRole('button', { name: 'Join 2 PDFs' }).click(); await opened();
   assert.match(await count(), /^1 of [2-9]/);
   await p.goto(`${base}/pdf`);
-  await p.getByRole('button', { name: /^Start with a blank page/ }).click(); await p.getByRole('menuitem', { name: 'Lined' }).click(); await opened();
+  await p.getByRole('button', { name: /^Blank page/ }).click(); await p.getByRole('menuitem', { name: 'Lined' }).click(); await opened();
   assert.equal(await count(), '1 of 1');
   // Dropped anywhere on the list.
-  await p.goto(`${base}/pdf`); await p.locator('.pl-starts').waitFor();
+  await p.goto(`${base}/pdf`); await p.locator('.mk-cards').waitFor();
   const b64 = Buffer.from(await fixture('worksheet')).toString('base64');
-  await p.evaluate((b64) => { const d = new DataTransfer(); d.items.add(new File([Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))], 'dropped.pdf', { type: 'application/pdf' })); for (const t of ['dragenter', 'dragover', 'drop']) document.querySelector('main, .af-list, #root').dispatchEvent(new DragEvent(t, { bubbles: true, cancelable: true, dataTransfer: d })); }, b64);
+  await p.evaluate((b64) => { const d = new DataTransfer(); d.items.add(new File([Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))], 'dropped.pdf', { type: 'application/pdf' })); for (const t of ['dragenter', 'dragover', 'drop']) document.querySelector('.page-frame').dispatchEvent(new DragEvent(t, { bubbles: true, cancelable: true, dataTransfer: d })); }, b64);
   await opened(); assert.match(await p.locator('.dp-bar').innerHTML(), /dropped/);
   return known(s);
 }

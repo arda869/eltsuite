@@ -176,6 +176,37 @@ test('gaps: the teacher’s copy has the answers, a first letter shows, and word
   const again = (await ed.listWords(0, [next.edit])).blocks.find((x) => x.id === b.id);
   assert.match(again.text, /^Marianna .*has a quick breakfast/); assert.deepEqual(again.gaps.map((x) => [x.answer, x.also, x.first]), [['quick', ['small'], true]]);
 });
+// A page like a worksheet: a narrow column, a last sentence of one line, and a heading close under it.
+const column = async (last, under = 24) => {
+  const d = await lib.PDFDocument.create(), f = await d.embedFont('Helvetica'), page = d.addPage([595, 842]);
+  const write = (t, y, size = 12) => page.drawText(t, { x: 60, y, size, font: f });
+  ['Last summer Lena stayed with her grandmother,', 'who lived in a small house near the sea and', 'who never wanted a telephone of her own.'].forEach((t, k) => write(t, 700 - k * 16));
+  write(last, 640); write('2 Answer the questions', 640 - under, 14);
+  return d.save();
+};
+test('gaps: a paragraph keeps the lines it had, so it never comes against what follows', async () => {
+  const bytes = await column('She rang her and held the phone near the radio.'), ed = await open(bytes), b = (await ed.listWords(0)).blocks.find((x) => x.text.startsWith('She rang'));
+  const at = (w) => b.text.indexOf(w), gap = (w, k) => ({ id: 'g' + k, from: at(w), to: at(w) + w.length });
+  for (const length of ['same', 90, 140]) {
+    const made = await ed.setGaps(0, b.id, [gap('rang', 0), gap('held', 1)], length, 0);
+    assert.equal(made.clash, null); assert.ok(!made.edit.long, `${length}: it says nothing is wrong`);
+    const now = (await ed.listBlocks(0, [made.edit])).blocks.find((x) => x.id === b.id), was = (await ed.listBlocks(0)).blocks.find((x) => x.id === b.id);
+    assert.ok(now.view.h <= was.view.h * 1.05, `${length}: no line is added`);
+    const heading = (await ed.listBlocks(0, [made.edit])).blocks.find((x) => x.text.includes('Answer'));
+    assert.ok(now.view.y + now.view.h <= heading.view.y, `${length}: clear of the heading`);
+    const out = (await textOf(await saveWith(bytes, [made.edit]))).replace(/\s+/g, ' ');
+    assert.ok(!/rang|held/.test(out));
+  }
+  const both = await ed.setGaps(0, b.id, [gap('rang', 0), gap('held', 1)], 140, 0), wide = both.edit.runs.filter((r) => r.gw).map((r) => r.gw);
+  assert.equal(wide.length, 2); assert.equal(wide[0], wide[1], 'the gaps get shorter together'); assert.ok(wide[0] < 140);
+});
+test('gaps: when a paragraph can’t keep its lines, that is said', async () => {
+  const ed = await open(await column('She rang her and he held it by a red box as I sat.', 40)), b = (await ed.listWords(0)).blocks.find((x) => x.text.startsWith('She rang'));
+  // Every short word is a gap: at their shortest they are still wider than the words.
+  const gaps = []; for (const m of b.text.matchAll(/\S+/g)) gaps.push({ id: 'g' + gaps.length, from: m.index, to: m.index + m[0].length });
+  const made = await ed.setGaps(0, b.id, gaps, 90, 0);
+  assert.ok(made.edit.long || made.clash, 'it is said'); assert.equal((await ed.listWords(0, [made.edit])).blocks.find((x) => x.id === b.id).long, made.edit.long);
+});
 test('too long: it says what it touches, and Make it fit ends that', async () => {
   const ed = await open(await fixture('worksheet')), b = (await ed.listBlocks(0)).blocks.find((x) => x.text.startsWith('Maria'));
   const ch = { runs: [...b.runs, { t: ' She also likes to visit her grandmother at the weekend, when the two of them bake bread and talk for hours about the old days.', s: b.runs[0].s }] };

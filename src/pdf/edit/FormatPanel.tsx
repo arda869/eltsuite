@@ -25,7 +25,7 @@ const PROBLEM: Record<string, string> = {
   damaged: 'Part of this PDF is damaged, so we can’t change its words safely. You can still add text boxes, highlights and comments on top.',
 };
 
-export function FormatPanel({ te, onClose, onReadText, onTextBox }: { te: TextEditing; onClose: () => void; onReadText?: () => void; onTextBox?: () => void }) {
+export function FormatPanel({ te, onClose, onReadText, onTextBox, onClean }: { onClean?: () => void; te: TextEditing; onClose: () => void; onReadText?: () => void; onTextBox?: () => void }) {
   const cur = te.near.includes(te.chosen?.page ?? -1) ? te.pages[te.chosen!.page] : undefined;
   const here = te.pages[te.cur];
   return (
@@ -39,9 +39,9 @@ export function FormatPanel({ te, onClose, onReadText, onTextBox }: { te: TextEd
       ) : te.block && te.draft ? <Paragraph te={te} /> : te.picture && cur ? <PictureControls te={te} /> : !here ? <p className="pte-lead" role="status">Finding the words on this page…</p>
         : here.kind === 'scan' ? (
           <div className="pte-say" role="status">
-            <p>This page is a picture of a page, so its words can’t be changed yet.</p>
-            <p>{onReadText ? 'You can read the text, so it can be copied and searched, or put a text box on top.' : 'You can put a text box on top.'}</p>
-            <span className="pte-row">{onReadText && <button type="button" className="btn small-btn" onClick={onReadText}>Read the text</button>}{onTextBox && <button type="button" className="btn small-btn" onClick={onTextBox}>Add a text box</button>}</span>
+            <p>This page is a scan: a picture of a page. Its words can be copied{onReadText ? ' once you’ve read the text' : ''}, but not changed.</p>
+            <p>{onClean ? 'Clean up a scan makes a grey or crooked page clear. ' : ''}To write something new, put a text box on top.</p>
+            <span className="pte-row">{onClean && <button type="button" className="btn small-btn" onClick={onClean}>Clean up a scan</button>}{onReadText && <button type="button" className="btn small-btn" onClick={onReadText}>Read the text</button>}{onTextBox && <button type="button" className="btn small-btn" onClick={onTextBox}>Add a text box</button>}</span>
           </div>
         ) : !here.blocks.length ? <p className="pte-lead">There are no words to change on this page.</p>
         : <p className="pte-lead">Click any words on the page and type. The lines move to make room.</p>}
@@ -61,7 +61,8 @@ function Paragraph({ te }: { te: TextEditing }) {
   const { original } = te;
   useEffect(() => { let live = true; setOld(null); void original(b.page, b.id).then((t) => live && setOld(t)).catch(() => {}); return () => { live = false; }; }, [b.id]); // eslint-disable-line react-hooks/exhaustive-deps
   const keep = (e: React.MouseEvent) => e.preventDefault();
-  const spacing = +(d.lead / b.size).toFixed(2), spaces = [...new Set([+(b.lead / b.size).toFixed(2), 1, 1.15, 1.3, 1.5, 2, spacing])].sort((x, y) => x - y);
+  // Shown to one decimal place; the paragraph’s own spacing keeps its exact value.
+  const spacing = +(d.lead / b.size).toFixed(2), short = (v: number) => v.toFixed(1), spaces = [spacing, +(b.lead / b.size).toFixed(2), 1, 1.2, 1.3, 1.5, 2].filter((v, i, l) => l.findIndex((x) => short(x) === short(v)) === i).sort((x, y) => x - y);
   const size = (by: number) => {
     const z = Math.max(4, by > 0 ? Math.floor(r.size + 1) : Math.ceil(r.size - 1)), [from, to] = te.range.current;
     te.dress({ z });
@@ -101,7 +102,7 @@ function Paragraph({ te }: { te: TextEditing }) {
       <div className="pte-btns" role="radiogroup" aria-label="Alignment">
         {ALIGN.map((a) => <button key={a.k} type="button" role="radio" aria-checked={d.align === a.k} className={d.align === a.k ? 'on' : ''} aria-label={a.label} data-tip={a.label} onMouseDown={keep} onClick={() => te.shape({ align: a.k })}><Ic d={a.d} /></button>)}
       </div>
-      <label className="pte-lines"><span>Space between lines</span><select value={spacing} onChange={(e) => te.shape({ lead: +e.target.value * b.size })}>{spaces.map((s) => <option key={s} value={s}>{s}</option>)}</select></label>
+      <label className="pte-lines"><span>Space between lines</span><select value={spacing} onChange={(e) => te.shape({ lead: +e.target.value * b.size })}>{spaces.map((s) => <option key={s} value={s}>{short(s)}</option>)}</select></label>
       {note && <p className="pte-font" role="status">{note.missing.length ? `This PDF doesn’t have ${note.missing.length === 1 ? 'the letter' : 'the letters'} ${note.missing.slice(0, 4).map((c) => `“${c}”`).join(', ')} in its font. We’ve used a close match, ${note.to}, for this paragraph.` : `We’ve used ${note.to}, a close match for this PDF’s font.`}</p>}
       {(changes.length > 0 || b.edit) && (
         <>

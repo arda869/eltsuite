@@ -67,7 +67,7 @@ export async function annotatedPdf(bytes: Uint8Array, editor: Editor, opts: Expo
       if (pts.length < 2) return;
       const d = pts.map((p, i) => `${i ? 'L' : 'M'}${(p[0] * W).toFixed(2)} ${(p[1] * H).toFixed(2)}`).join(' ');
       const [r, g, bl] = hexRgb(inkColor(String(a.color || 'ink')));
-      page.drawSvgPath(d, { x: 0, y: H, borderColor: rgb(r, g, bl), borderWidth: Math.max(1.2, W / 420), borderLineCap: 1 as never });
+      page.drawSvgPath(d, { x: 0, y: H, borderColor: rgb(r, g, bl), borderWidth: Math.max(1.2, W / 420) * (Number(a.t) || 1), borderLineCap: 1 as never });
     } else if (child.type.name === 'pdfBox') {
       if (a.key && !opts.answers) return;
       // The box as it shows on the page, without its handle bar or selection.

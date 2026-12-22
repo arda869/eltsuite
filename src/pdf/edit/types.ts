@@ -16,6 +16,7 @@ export type TextEdit = {
   u: number; v: number; w: number; // left edge, first new line, width, along and across the text
   fit?: number; // “Make it fit”: a share of the size
   gaps?: Gap[]; full?: EditRun[]; // gaps made in it, and its words with nothing taken out
+  fit0?: number; long?: boolean; // the size it had before the gaps · they made it a line longer
 };
 export type PictureEdit = { k: 'picture'; id: string; page: number; base: number; at?: number; by?: string; n: number; del?: boolean; m?: [number, number, number, number]; src?: string }; // m: left, bottom, right, top in points
 export type PdfEdit = TextEdit | PictureEdit;
@@ -32,7 +33,7 @@ export type Block = {
 // Every word on a page with the places it takes up (two when it is cut by a hyphen); from and to count in the block's whole words.
 export type WordBox = { from: number; to: number; t: string; views: ViewBox[] };
 export type GapBox = Gap & { answer: string; view: ViewBox; block: string };
-export type WordBlock = { id: string; text: string; bold: boolean; size: number; marker: string; view: ViewBox; locked: Block['locked']; words: WordBox[]; gaps: GapBox[]; clash: Clash };
+export type WordBlock = { id: string; text: string; bold: boolean; size: number; marker: string; view: ViewBox; locked: Block['locked']; words: WordBox[]; gaps: GapBox[]; clash: Clash; long?: boolean };
 export type PageWords = { page: number; kind: PageBlocks['kind']; blocks: WordBlock[] };
 export type Clash = 'text' | 'picture' | 'line' | 'box' | 'page' | null;
 export type PagePicture = { id: string; n: number; view: ViewBox; m: [number, number, number, number]; locked: '' | 'turned' | 'inline'; edit?: PictureEdit };

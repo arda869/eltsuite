@@ -382,37 +382,60 @@ return { faces: got.map((c) => ({ pdf: c.f, ours: null, bold: false, italic: fal
   }
 
   // The gaps of a block: every one it should have now, counted in its whole words. Each is as long as
-  // its words, or `length` points; one that would push the line too far keeps the length of its words.
+  // its words, or `length` points. The paragraph keeps the lines it had, so it never comes closer to what
+  // follows: its gaps get shorter together, then its letters a little smaller. `long`: even that wasn't enough.
   async setGaps(n: number, id: string, gaps: Gap[], length: 'same' | number, base: number, edits: PdfEdit[] = []): Promise<Made> {
     const pg = this.page(n), p = this.find(n, id);
     const had = current(edits, n).find((e): e is TextEdit => e.k === 'text' && e.id === id);
-    const full = had?.full ?? had?.runs ?? this.runsOf(p);
+    const full = had?.full ?? had?.runs ?? this.runsOf(p), fit0 = had?.gaps ? had.fit0 : had?.fit;
     const own = new Map<string, number>();
     for (const g of gaps) {
       const { cells } = await this.lay(pg, { ...blankOf(n, id, base, pg, p), runs: full, from: g.first ? g.from + [...answerOf(full, g)][0].length : g.from, to: g.to });
       own.set(g.id, Math.max(18, cells.reduce((k, x) => k + x.w, 0)));
     }
-    const make = async (wide: (g: Gap) => number) => {
-      const made = await this.makeEdit(n, id, { runs: withGaps(full, gaps, wide) }, base, edits.map((e) => (e.id === id && e.k === 'text' ? { ...e, gaps: undefined, full: undefined } : e)));
-      if (made.edit && gaps.length) Object.assign(made.edit, { gaps, full });
+    const rest = edits.map((e) => (e.id === id && e.k === 'text' ? { ...e, gaps: undefined, full: undefined } : e)), col = this.columnOf(pg, p);
+    // One line alone may run on past its column; with gaps it stays in it.
+    const w = col === null || (had && had.w !== p.width && had.w !== col) ? undefined : gaps.length ? col : p.width;
+    const lines = async (e: TextEdit | null) => (e ? (await this.boxOf(pg, e)).lines : p.lines.length);
+    const make = async (wide: (g: Gap) => number, fit: number | undefined) => {
+      const made = await this.makeEdit(n, id, { runs: withGaps(full, gaps, wide), width: w, ...(fit && fit !== 1 ? { fit } : {}) }, base, rest);
+      if (made.edit && gaps.length) Object.assign(made.edit, { gaps, full, ...(fit0 ? { fit0 } : {}) });
       return made;
     };
     const plain = (g: Gap) => own.get(g.id)!;
-    if (length === 'same') return make(plain);
-    // Where the line has no room for a gap that long, the longest that fits is used.
-    for (const k of [1, 0.85, 0.7, 0.55]) {
-      const made = await make((g) => Math.max(18, length * k - (g.first ? 6 : 0)));
-      if (!made.clash) return made;
+    if (!gaps.length) return make(plain, fit0);
+    const was = await lines((await this.makeEdit(n, id, { runs: full, width: w, ...(fit0 ? { fit: fit0 } : {}) }, base, rest)).edit);
+    let best: Made | null = null;
+    for (const s of [1, 0.98, 0.96, 0.94]) for (const k of length === 'same' ? [1] : [1, 0.85, 0.7, 0.55, 0.45]) {
+      const made = await make(length === 'same' ? plain : (g) => Math.max(18, length * k - (g.first ? 6 : 0)), s * (fit0 ?? 1));
+      if (!made.edit) return made;
+      if (!made.clash && (await lines(made.edit)) <= was) return made;
+      if (!best || (best.clash && !made.clash)) best = made;
     }
-    return make(plain);
+    // Too tight for that: as long as the words they stand for, taken together, so one gap never tells its word's length.
+    if (best!.clash) { const even = [...own.values()].reduce((a, b) => a + b, 0) / gaps.length; best = await make(length === 'same' ? plain : () => even, fit0); }
+    if ((await lines(best!.edit)) > was) best!.edit!.long = true;
+    return best!;
   }
-  // One page's changes with the answers in the gaps.
+  // How wide the column of a single line is, from the paragraphs it lines up with; null when it can't be told.
+  private columnOf(pg: Page, p: Para): number | null {
+    if (p.lines.length > 1 || p.align !== 'left') return null;
+    const right = Math.max(...pg.paras.filter((o) => o.lines.length > 1 && pg.dirs.get(o) === pg.dirs.get(p) && Math.abs(o.left - p.left) < 0.5 * p.size && Math.abs(o.size - p.size) < 0.12 * p.size).map((o) => o.left + o.width));
+    return right >= p.right && right - p.left < p.width ? right - p.left : null;
+  }
+  // One page's changes with the answers in the gaps, in as many lines as the gaps take.
   async answersIn(n: number, edits: PdfEdit[]): Promise<PdfEdit[]> {
-    const out: PdfEdit[] = [];
+    const out: PdfEdit[] = [], pg = this.page(n);
     for (const e of current(edits, n)) {
       if (e.k !== 'text' || !e.gaps?.length || !e.full) { out.push(e); continue; }
-      const { edit } = await this.makeEdit(n, e.id, { runs: withAnswers(e.full, e.gaps) }, e.base, [{ ...e, gaps: undefined, full: undefined }]);
-      if (edit) out.push(edit);
+      const was = (await this.boxOf(pg, e)).lines, tries: TextEdit[] = [];
+      for (const s of [1, 0.98, 0.96, 0.94, 0.92, 0.9]) {
+        const { edit, clash } = await this.makeEdit(n, e.id, { runs: withAnswers(e.full, e.gaps), ...(s * (e.fit0 ?? 1) !== 1 ? { fit: s * (e.fit0 ?? 1) } : {}) }, e.base, [{ ...e, gaps: undefined, full: undefined }]);
+        if (!edit) break;
+        tries.push(edit);
+        if (!clash && (await this.boxOf(pg, edit)).lines <= was) { tries.splice(0, tries.length, edit); break; }
+      }
+      if (tries.length) out.push(tries[0]);
     }
     return out;
   }
@@ -454,7 +477,7 @@ return { faces: got.map((c) => ({ pdf: c.f, ours: null, bold: false, italic: fal
       const words = [...text.matchAll(/[\p{L}\p{N}](?:[\p{L}\p{N}\p{M}\u00ad]|[’'\-](?=\p{L}))*/gu)].map((w) => ({ from: w.index!, to: w.index! + w[0].length, t: w[0] })).filter((w) => !spans.some((s) => w.from < s.to && w.to > s.from));
       const st = m.glyphs[this.glyphIds(p)[0]];
       blocks.push({
-        id, text: e?.full ? textOf(e.full) : text, bold: st.font.info.bold, size: p.size, marker: b.marker ?? '', view: b.view, locked: b.locked, clash: b.clash ?? null,
+        id, text: e?.full ? textOf(e.full) : text, bold: st.font.info.bold, size: p.size, marker: b.marker ?? '', view: b.view, locked: b.locked, clash: b.clash ?? null, ...(e?.long ? { long: true } : {}),
         words: b.locked ? [] : words.map((w) => ({ from: whole(w.from), to: whole(w.to), t: w.t.replace(/\u00ad/g, ''), views: boxes(w.from, w.to) })).filter((w) => w.views.length),
         gaps: spans.flatMap((s) => { const g = gaps.find((x) => x.id === s.id), view = boxes(s.from, s.to).pop(); return g && view ? [{ ...g, block: id, answer: answerOf(e!.full!, g), view }] : []; }),
       });
