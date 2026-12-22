@@ -3596,7 +3596,7 @@ const J = {
     await panel.getByRole('button', { name: 'Browse topics', exact: true }).click();
     await panel.getByRole('searchbox').fill('files');
     await panel.locator('summary').filter({ hasText: 'Keep your resources together' }).click();
-    await panel.getByRole('link', { name: /Open Resources/ }).waitFor();
+    await panel.getByRole('link', { name: /Open My Files/ }).waitFor();
     await panel.getByRole('button', { name: 'Ask a question', exact: true }).click();
     await panel.getByRole('button', { name: 'Clear chat' }).click();
     await panel.getByRole('heading', { name: 'How can I help?' }).waitFor();
@@ -4833,7 +4833,7 @@ const J = {
   'One product: names, Search, the apps grid and the main button are the same from app to app': async (b) => {
     const s = await session(b); const p = s.p; await p.setViewportSize({ width: 1440, height: 900 });
     await p.evaluate(async () => { const m = await import('/src/lib/sharedDocs.ts'); await m.newSharedDoc({ uid: 'teacher1', name: 'Arda' }, 'doc', 'Market day doc'); });
-    const APPS = [['/classes', 'Classes', '+ New class'], ['/my-files', 'My Files', '+ New'], ['/resource-hub', 'Resource Hub', ''], ['/collab', 'Collab', '+ New document'], ['/reading', 'Reading Journal', '+ New Reading Journal'], ['/pdf', 'PDF', '+ New PDF'], ['/recordings', 'Recordings', '+ New recording'], ['/linguistics', 'Language investigations', '']];
+    const APPS = [['/classes', 'Classes', 'Make a class'], ['/my-files', 'My Files', '+ New'], ['/resource-hub', 'Resource Hub', ''], ['/collab', 'Collab', '+ New document'], ['/reading', 'Reading Journal', '+ New Reading Journal'], ['/pdf', 'PDF', '+ New PDF'], ['/recordings', 'Recordings', '+ New recording'], ['/linguistics', 'Language investigations', '']];
     for (const [path, name, main] of APPS) {
       await p.goto(BASE + path); await p.locator('.suite-topbar .sp-pill').waitFor(); await p.locator('.suite-topbar').getByText(name, { exact: true }).waitFor();
       if (!(await p.locator('.sp-pill').innerText()).includes('Search ELT Suite')) throw Error(`${name}: the box in the bar should say “Search ELT Suite”.`);
@@ -5696,7 +5696,7 @@ const J = {
     });
     await s.p.setViewportSize({ width: 390, height: 844 });
     await s.p.goto(`${BASE}/classes`);
-    await s.p.getByRole('button', { name: '+ New class' }).first().click();
+    await s.p.getByRole('button', { name: 'Make a class' }).first().click();
     await s.p.getByRole('radio', { name: /Teacher training/ }).click();
     const course = s.p.getByRole('combobox', { name: 'Course' });
     await course.click();
@@ -7389,7 +7389,7 @@ const J = {
     await see(s.p, '.hq-table:has-text("priya@school.org")', 'the new invitation');
     await axe(s.p, 'Organisation admin: invitations', A11Y_FOUND);
     await s.p.click('.hq-nav-i:has-text("Classes")');
-    await s.p.click('.hq-head button:has-text("New class")');
+    await s.p.click('.hq-head button:has-text("Make a class")');
     await s.p.fill('.hq-sheet input[placeholder^="For example"]', 'Saturday FCE');
     await s.p.click('.hq-sheet .field:has-text("Teacher") .sel');
     await s.p.click('.sel-list .sel-o:has-text("Sofia Rossi")');
@@ -7997,7 +7997,7 @@ const J = {
     await chooseSelect(s.p, s.p.getByRole('button',{name:'Songs release state',exact:true}), 'testing');
     await s.p.getByRole('button',{name:'Save feature states',exact:true}).click();
     await s.p.getByText('Feature states saved. New requests use these settings.',{exact:true}).waitFor();
-    await s.p.getByRole('button',{name:'AI allowances for user',exact:true}).click({timeout:15000}).catch(async e=>{throw Error(e.message+'\n'+s.errors.join('\n')+'\n'+await s.p.locator('body').innerText());});
+    await s.p.getByRole('button',{name:'AI allowances for a teacher',exact:true}).click({timeout:15000}).catch(async e=>{throw Error(e.message+'\n'+s.errors.join('\n')+'\n'+await s.p.locator('body').innerText());});
     await s.p.getByRole('option').filter({hasText:'Allowance learner'}).click();
     await see(s.p,'.ai-usage-row','per-feature allowances');
     if(await s.p.locator('.ai-usage-row').count()!==AI_FEATURES.length)throw Error('Missing AI features');
@@ -8009,7 +8009,7 @@ const J = {
     await s.p.getByRole('button',{name:'Save AI allowances',exact:true}).click();
     await see(s.p,'text=AI allowances saved.','saved confirmation');
     await s.p.reload();
-    await s.p.getByRole('button',{name:'AI allowances for user',exact:true}).click();
+    await s.p.getByRole('button',{name:'AI allowances for a teacher',exact:true}).click();
     await s.p.getByRole('option').filter({hasText:'Allowance learner'}).click();
     await s.p.getByRole('spinbutton',{name:'Songs uses per day',exact:true}).waitFor();
     if(await s.p.getByRole('spinbutton',{name:'Songs uses per day',exact:true}).inputValue()!=='0')throw Error('Saved zero limit missing');
@@ -8023,12 +8023,12 @@ const J = {
     await see(s.p,'text=AI allowances saved.','unlimited saved');
     await s.p.setViewportSize({width:390,height:844});
     await s.p.getByRole('button',{name:'Open it anyway',exact:true}).click();
-    await s.p.getByRole('button',{name:'AI allowances for user',exact:true}).click();
+    await s.p.getByRole('button',{name:'AI allowances for a teacher',exact:true}).click();
     await s.p.getByRole('option').filter({hasText:'Allowance learner'}).click();
     await see(s.p,'.ai-usage-row','phone allowance controls');
     if(await s.p.evaluate(()=>document.documentElement.scrollWidth>window.innerWidth))throw Error('AI allowance page overflows phone');
     await axe(s.p,'Super Admin: per-user AI allowances',A11Y_FOUND);
-    await s.p.getByRole('button',{name:'AI allowances for user',exact:true}).click();
+    await s.p.getByRole('button',{name:'AI allowances for a teacher',exact:true}).click();
     await s.p.getByRole('option').filter({hasText:'teacher@example.com'}).click();
     await see(s.p,'text=This user is a super admin.','unlimited super admin');
     if(await s.p.locator('.ai-usage-number').count())throw Error('Super admin should not have editable caps');

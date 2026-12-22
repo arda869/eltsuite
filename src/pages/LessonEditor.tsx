@@ -1773,7 +1773,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
         {canTryAsLearner(lessonMode) && <IconBtn icon="revealAll" label="As a learner" className="as-learner-btn" active={mode === 'preview'} onClick={() => void changeMode(mode === 'preview' ? 'edit' : 'preview')} />}
         {profile?.role === 'teacher' && <AddToClassButton d={file} hasTasks={tasks.some(t => t.kind !== 'section')} />}
       </>, viewSlot)}
-      {!isFile && <TopBar file noApps={teachScreen} title={titleField} path={[{ label: 'Classes', to: '/classes' }, { label: c?.name ?? 'Class', to: `/class/${classId}` }]} menus={menuBar ?? undefined} beside={menuBar ? saveState : undefined}>
+      {!isFile && <TopBar file noApps={teachingHere && !viewer} title={titleField} path={[{ label: 'Classes', to: '/classes' }, { label: c?.name ?? 'Class', to: `/class/${classId}` }]} menus={menuBar ?? undefined} beside={menuBar ? saveState : undefined}>
           {menuBar ? null : teachScreen ? <>{!teachOverTask && teachStatus}{status !== 'saved' && saveState}</> : saveState}
         <span className="icon-row tb-icons">
         {/* Building the lesson, the video room's note and button are in Teach; teaching, they stay here. */}

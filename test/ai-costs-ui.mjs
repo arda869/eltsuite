@@ -30,7 +30,7 @@ try{
   try{await p.goto(base+'/admin?tab=ai-costs',{waitUntil:'domcontentloaded'});break;}
   catch(e){if(attempt===3||!String(e).includes('net::ERR_ABORTED'))throw e;await p.waitForLoadState('domcontentloaded').catch(()=>{});}
  }
- await p.getByRole('heading',{name:'AI Cost Intelligence',exact:true}).waitFor();
+ await p.getByRole('heading',{name:'AI costs',exact:true}).waitFor();
  await p.getByLabel('Proposed credits: Songs',{exact:true}).waitFor();assert.equal(await p.locator('tbody').first().locator('tr').count(),AI_FEATURES.length);
  // All proposals optional and blank: save, refresh, reload remains valid.
  await p.getByRole('button',{name:'Save proposals and safeguards'}).click();await p.getByText(/Proposals and safeguards saved/).waitFor();await p.reload();await p.getByLabel('Proposed credits: Songs',{exact:true}).waitFor();assert.equal(await p.getByLabel('Proposed credits: Songs',{exact:true}).inputValue(),'');

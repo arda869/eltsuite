@@ -4,27 +4,27 @@
 /* The left side: the places, the organisation's library, the folders and tags in one white panel; the space
    summary in its own grey box under it. */
 .lib-shell .ma > .ma-side.fh-side { display: flex; flex-direction: column; gap: 16px; padding: 0; margin: 0; background: none; border: 0; border-radius: 0; box-shadow: none; overflow-y: auto; }
-.fh-side .fh-panel { display: flex; flex-direction: column; gap: 16px; padding: 12px; border-radius: 16px; background: var(--paper); border: 1px solid rgba(51, 48, 44, .1); }
+.fh-side .fh-panel { display: flex; flex-direction: column; gap: 16px; padding: 12px; border-radius: 16px; background: var(--paper); border: 1px solid var(--hair); }
 .fh-side .ma-nav button { height: 34px; gap: 10px; border-radius: 9px; font-size: 13.5px; }
-.fh-side .ma-nav button b { font-size: 12px; font-weight: 500; color: #8b867f; }
+.fh-side .ma-nav button b { font-size: 12px; font-weight: 500; color: var(--soft); }
 .fh-side .ma-places { gap: 0; padding: 0; margin: 0; border: 0; }
-.fh-side .ma-h { margin: 0 10px 8px; font: 700 10.5px var(--sans); letter-spacing: .12em; text-transform: uppercase; color: #6b6b6b; }
+.fh-side .ma-h { margin: 0 10px 8px; font: 700 10.5px var(--sans); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
 .fh-side .ma-tree .ma-new { height: 34px; color: var(--muted); font-size: 13.5px; }
 .fh-side .ma-tree .ma-new .ui-icon { color: var(--app-deep, var(--accent)); }
 .lib-shell .fh-side .ma-space.fh-store { margin-top: 0; }
 
 /* The space summary */
-.fh-store { display: flex; flex-direction: column; gap: 0; padding: 12px; border-radius: 12px; background: rgba(51, 48, 44, .04); box-shadow: none; font: 12px var(--sans); color: var(--ink); }
+.fh-store { display: flex; flex-direction: column; gap: 0; padding: 12px; border-radius: 12px; background: color-mix(in srgb, var(--ink) 4%, transparent); box-shadow: none; font: 12px var(--sans); color: var(--ink); }
 .fh-store-n b { font-weight: 700; }
-.fh-store-bar { display: flex; gap: 2px; height: 6px; margin: 10px 0; border-radius: 3px; background: #e6e3de; overflow: hidden; }
+.fh-store-bar { display: flex; gap: 2px; height: 6px; margin: 10px 0; border-radius: 3px; background: var(--track); overflow: hidden; }
 .fh-store-bar i { display: block; height: 6px; }
-.fh-store-key { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 0 0 10px; color: #66615b; }
+.fh-store-key { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 0 0 10px; color: var(--muted); }
 .fh-store-key span::before { content: ''; display: inline-block; width: 7px; height: 7px; margin-right: 5px; border-radius: 4px; background: var(--d); }
 .fh-store-link { align-self: flex-start; color: var(--ink); font-weight: 600; text-decoration: underline; text-underline-offset: 2px; }
 
 /* Home: a white panel the full height of the page */
 .lib-shell .ma:has(> .fh-main) { grid-template-columns: 236px minmax(0, 1fr); column-gap: 24px; }
-.lib-shell .ma > .ma-main.fh-main { display: block; margin: 0; padding: 20px 24px 24px; border-radius: 16px; background: var(--paper); border: 1px solid rgba(51, 48, 44, .1); overflow-y: auto; }
+.lib-shell .ma > .ma-main.fh-main { display: block; margin: 0; padding: 20px 24px 24px; border-radius: 16px; background: var(--paper); border: 1px solid var(--hair); overflow-y: auto; }
 .fh-main .fh-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 48px; margin: 0; }
 .fh-main .fh-head .page-title { margin: 0; font: 600 30px/36px var(--serif); color: var(--ink); }
 .fh-main .fh-tools { display: flex; align-items: center; gap: 8px; margin: 16px 0 24px; flex-wrap: wrap; }
@@ -32,16 +32,18 @@
 
 /* The tools row's filters (Home and My Files): 36 px buttons with the drawn chevron */
 .fh-filters { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.fh-filters .ma-tool { height: 36px; gap: 6px; padding: 0 10px; border: 1px solid rgba(51, 48, 44, .12); border-radius: 10px; font: 500 13px var(--sans); color: var(--ink); white-space: nowrap; }
-.fh-filters .ma-tool .ui-chevron { color: #66615b; }
-.fh-filters .ma-tool > svg:not(.ui-chevron) { color: var(--app-deep, var(--accent)); }
+.fh-filters .ma-tool { height: 36px; gap: 6px; padding: 0 10px; border: 1px solid var(--hair); border-radius: 10px; font: 500 13px var(--sans); color: var(--ink); white-space: nowrap; }
+.fh-filters .ma-tool :is(.ui-chevron, .sel-chev) { color: var(--muted); }
+.fh-filters .ma-tool > svg:not(.ui-chevron, .sel-chev) { color: var(--app-deep, var(--accent)); }
 .fh-filters .ma-tool.on:not([aria-pressed]) { border-color: var(--app-deep, var(--accent)); color: var(--app-deep, var(--accent-text)); background: color-mix(in srgb, var(--app-c, var(--accent)) 8%, var(--paper)); }
-.fh-filters .ma-tool[aria-pressed='true'] { background: var(--paper); color: var(--ink); border-color: rgba(51, 48, 44, .12); }
+/* On dark, the app's deep shade is too dark for words. */
+:root[data-theme='dark'] .fh-filters .ma-tool.on:not([aria-pressed]) { color: var(--ink); }
+.fh-filters .ma-tool[aria-pressed='true'] { background: var(--paper); color: var(--ink); border-color: var(--hair); }
 .fh-filters .ma-tool[aria-pressed='false'] { color: var(--muted); }
-.fh-tools .ma-views { height: 36px; box-sizing: border-box; }
+:is(.fh-tools, .hb-tools, .hb-pv-head) .ma-views { height: 36px; box-sizing: border-box; }
 
 /* Kickers: small capitals */
-.fh-kick { margin: 0 0 12px; font: 700 10.5px var(--sans); letter-spacing: .12em; text-transform: uppercase; color: #6b6b6b; }
+.fh-kick { margin: 0 0 12px; font: 700 10.5px var(--sans); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
 .fh-sec + .fh-sec { margin-top: 24px; }
 
 /* Folders you use: four cards, the soft folder in the class colour */

@@ -18,6 +18,7 @@ import { fitLine, type FitClass } from './classFit';
 import { allPages, type PagePictures } from './hubPages';
 import { useTeachLive } from './hubTeachLive';
 import { UiIcon } from '../components/UiIcon';
+import { DensityControl } from '../components/DensityControl';
 import { Chevron } from '../components/Chevron';
 import { Select } from '../components/Select';
 import type { Density } from '../lib/worksheet';
@@ -204,7 +205,7 @@ export function ResourceDetail({ activity, collection, position, of, previous, n
     <section ref={windowRef} className="hb-pv rh-app-shell" role="dialog" aria-modal="true" aria-labelledby="hb-pv-title">
       <header className="hb-pv-head">
         <div className="hb-pv-title">{kicker && <span className="hb-kicker">{kicker}</span>}<h2 id="hb-pv-title">{activity.title}</h2></div>
-        <div className="hb-seg" role="radiogroup" aria-label="Show it">
+        <div className="seg small-seg ma-views" role="radiogroup" aria-label="Show it">
           <button type="button" role="radio" aria-checked={screen === 'paper'} className={screen === 'paper' ? 'on' : ''} onClick={() => setScreen('paper')}>Paper</button>
           <button type="button" role="radio" aria-checked={screen === 'learner'} className={screen === 'learner' ? 'on' : ''} onClick={() => setScreen('learner')}>As a learner</button>
         </div>
@@ -216,11 +217,8 @@ export function ResourceDetail({ activity, collection, position, of, previous, n
             <div className="hb-views" role="tablist" aria-label="Pages">{views.map(([key, label]) => <button key={key} type="button" role="tab" aria-selected={view === key} className={view === key ? 'on' : ''} onClick={() => setView(key)}>{label}</button>)}</div>
             <span className="hb-grow" />
             {view === 'learner' && <>
-              <div className="hb-seg sm" role="radiogroup" aria-label="Density">
-                <button type="button" role="radio" aria-checked={density === 'cozy'} className={density === 'cozy' ? 'on' : ''} onClick={() => setDensity('cozy')}>Cozy</button>
-                <button type="button" role="radio" aria-checked={density === 'dense'} className={density === 'dense' ? 'on' : ''} onClick={() => setDensity('dense')}>Dense</button>
-              </div>
-              <Select className="hb-filter sm" label="Zoom" value={zoom} onChange={setZoom} options={[{ v: 'width', label: 'Fit width' }, { v: 'page', label: 'Fit page' }, { v: '50', label: '50%' }, { v: '75', label: '75%' }, { v: '100', label: '100%' }]} />
+              <DensityControl value={density} onChange={setDensity} />
+              <Select className="hb-zoom" label="Zoom" value={zoom} onChange={setZoom} options={[{ v: 'width', label: 'Fit width' }, { v: 'page', label: 'Whole page' }, { v: '50', label: '50%' }, { v: '75', label: '75%' }, { v: '100', label: '100%' }]} />
             </>}
           </div>
           {view === 'learner'

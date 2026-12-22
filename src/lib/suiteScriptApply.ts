@@ -158,7 +158,7 @@ export async function insertSuiteScriptTasksInClass(classId: string, itemId: str
 // The additional SuiteScript metadata keeps level/aim/summary/focus/duration
 // available for later export without changing the existing class lesson UI.
 export async function createSuiteScriptActivityLessonInClass(classId: string, topicId: string | null, order: number, activity: SuiteScriptActivityDraft, tasks: PreparedSuiteScriptTask[]): Promise<{ itemId: string; taskIds: string[] }> {
-  if (!classId || !Number.isFinite(order) || tasks.length < 1 || tasks.length > 100 || tasks.length !== activity.tasks.length) throw new Error('Choose a class and prepare every task before creating the lesson.');
+  if (!classId || !Number.isFinite(order) || tasks.length < 1 || tasks.length > 100 || tasks.length !== activity.tasks.length) throw new Error('Choose a class and prepare every task before you make the lesson.');
   const rows = await Promise.all(tasks.map(task => projectSuiteScriptClassTask(task, classId)));
   const batch = writeBatch(db);
   const item = doc(db, 'classes', classId, 'items', crypto.randomUUID());

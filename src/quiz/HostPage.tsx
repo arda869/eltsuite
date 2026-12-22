@@ -272,7 +272,7 @@ function Lobby({ live, count, act, compact }: { live: LiveState; count: number; 
         {list.map(([id, p]) => (
           <li key={id} className="qz-name">
             {p.n}
-            <button type="button" className="qz-kick" aria-label={`Remove ${p.n}`} title={`Remove ${p.n}`} onClick={() => void ask(`Remove ${p.n} from the game? They can’t answer any more.`, { ok: 'Remove player' }).then((ok) => { if (ok) void act('kick', { pid: id }); })}>
+            <button type="button" className="qz-kick" aria-label={`Remove ${p.n}`} title={`Remove ${p.n}`} onClick={() => void ask(`Remove ${p.n} from the game? Their answers so far go. They can join again with the code.`, { ok: 'Remove player' }).then((ok) => { if (ok) void act('kick', { pid: id }); })}>
               ×
             </button>
           </li>

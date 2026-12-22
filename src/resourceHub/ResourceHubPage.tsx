@@ -24,6 +24,7 @@ import { useTeachLive } from './hubTeachLive';
 import { LEVELS, levelsCovered } from './hubSearch';
 import { classFacts, classFit } from './classFit';
 import { LevelChip } from './LevelChip';
+import '../pages/files-home.css';
 import './hub.css';
 
 // The Resource Hub for teachers: ready activities, chosen and written by the ELT Suite team. The same
@@ -239,22 +240,22 @@ export function ResourceHubPage() {
 
   // The tools row: Everything, the five filters, the order and grid or list.
   const distinct = (pick: (item: HubActivity) => string) => [...new Set(activities.map(pick).filter(Boolean))].sort((a, b) => a.localeCompare(b));
-  const filter = (key: Param, label: string, options: { v: string; label: string }[]) => <Select className={'hb-filter' + (value(key) ? ' is-set' : '')} label={label} placeholder={label} value={key === 'level' ? route.level : value(key)} options={[{ v: ANY, label: `Any ${label.toLowerCase()}` }, ...options]} onChange={next => change({ [key]: next === ANY ? '' : next })} />;
-  const tools = <div className="hb-tools" role="toolbar" aria-label="Filters">
-    <button type="button" className={'hb-filter-btn' + (!filtering ? ' on' : '')} aria-pressed={!filtering} onClick={() => change(Object.fromEntries([...FILTERS, 'q'].map(key => [key, ''])))}><UiIcon name="filter" size={15} />Everything</button>
+  const filter = (key: Param, label: string, options: { v: string; label: string }[]) => <Select className={'ma-tool wide' + (value(key) ? ' on' : '')} label={label} placeholder={label} value={key === 'level' ? route.level : value(key)} options={[{ v: ANY, label: `Any ${label.toLowerCase()}` }, ...options]} onChange={next => change({ [key]: next === ANY ? '' : next })} />;
+  const tools = <div className="hb-tools fh-filters" role="toolbar" aria-label="Filters">
+    <button type="button" className={'ma-tool wide' + (!filtering ? ' on' : '')} aria-pressed={!filtering} onClick={() => change(Object.fromEntries([...FILTERS, 'q'].map(key => [key, ''])))}><UiIcon name="filter" size={15} />Everything</button>
     {filter('level', 'Level', SHOWN_LEVELS.map(item => ({ v: item, label: item })))}
     {filter('lp', 'Language point', distinct(item => item.focus).map(item => ({ v: item, label: item })))}
     {filter('time', 'Time', TIMES.map(({ v, label }) => ({ v, label })))}
     {filter('group', 'Grouping', distinct(item => grouping(item.interaction)).map(item => ({ v: item, label: item })))}
     {filter('medium', 'Screen or Paper', MEDIUMS)}
     <span className="hb-grow" />
-    <Select className="hb-filter" label="Order" value={sort} onChange={next => change({ sort: next })} options={[{ v: 'used', label: 'Most used' }, { v: 'new', label: 'Newest first' }, { v: 'title', label: 'A to Z' }, ...(selectedCollection || route.list ? [{ v: 'order' as Sort, label: route.list ? 'As listed' : 'Collection order' }] : [])]} />
-    <div className="hb-seg" role="radiogroup" aria-label="Show as">
+    <Select className="ma-tool wide" label="Order" value={sort} onChange={next => change({ sort: next })} options={[{ v: 'used', label: 'Most used' }, { v: 'new', label: 'Newest first' }, { v: 'title', label: 'A to Z' }, ...(selectedCollection || route.list ? [{ v: 'order' as Sort, label: route.list ? 'As listed' : 'Collection order' }] : [])]} />
+    <div className="seg small-seg ma-views" role="radiogroup" aria-label="Show as">
       <button type="button" role="radio" aria-checked={view === 'grid'} aria-label="Cards" data-tip="Cards" className={view === 'grid' ? 'on' : ''} onClick={() => setView('grid')}><UiIcon name="viewGrid" size={16} /></button>
       <button type="button" role="radio" aria-checked={view === 'list'} aria-label="List" data-tip="List" className={view === 'list' ? 'on' : ''} onClick={() => setView('list')}><UiIcon name="viewList" size={16} /></button>
     </div>
   </div>;
-  const classPicker = classes.length > 0 && pickedClass && <button type="button" className="hb-filter-btn hb-for" aria-haspopup="menu" aria-label={`For ${pickedClass.name}. Change class`} onClick={event => openMenuAt(event.currentTarget, classes.map(row => ({ label: row.name, hint: row.level || undefined, icon: row.id === pickedClassId ? 'check' : undefined, onClick: () => setPickedClassId(row.id) })))}><UiIcon name="classes" size={15} />For {pickedClass.name}<svg className="sel-chev" width="10" height="6" viewBox="0 0 10 6" aria-hidden="true"><path d="M1 1l4 4 4-4" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" /></svg></button>;
+  const classPicker = classes.length > 0 && pickedClass && <span className="fh-filters hb-for"><button type="button" className="ma-tool wide" aria-haspopup="menu" aria-label={`For ${pickedClass.name}. Change class`} onClick={event => openMenuAt(event.currentTarget, classes.map(row => ({ label: row.name, hint: row.level || undefined, icon: row.id === pickedClassId ? 'check' : undefined, onClick: () => setPickedClassId(row.id) })))}><UiIcon name="classes" size={15} />For {pickedClass.name}<svg className="sel-chev" width="10" height="6" viewBox="0 0 10 6" aria-hidden="true"><path d="M1 1l4 4 4-4" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" /></svg></button></span>;
 
   // Results for a search, the filters, Saved, In my classes, Recently opened, a list or a collection.
   const results = (empty: ReactNode) => {

@@ -368,7 +368,7 @@ export function FileDocs({ uid, mode }: { uid: string; mode: 'folders' | 'shared
       <div className="fd-head">
         <h1 className="page-title">Shared folders</h1>
       </div>
-      <span className="hint">A shared folder is shared with everyone in it: colleagues, or learners for documents and slides. Everything in it uses the owner's space.</span>
+      <span className="hint">A shared folder is shared with everyone in it: colleagues, or learners for documents and slides. Everything in it uses the owner’s space.</span>
       <div className="fd-folders">
         {allFolders.map((f) => (
           <button key={f.id} type="button" className="fd-folder" onClick={() => setOpen(f.id)}>

@@ -189,7 +189,8 @@ const startRaceUi = async (s, who) => {
   const dlg = s.p.getByRole('dialog', { name: 'Flashcards race' });
   await dlg.waitFor();
   await dlg.getByRole('radio', { name: who, exact: true }).click();
-  await dlg.getByLabel('Teams').selectOption('2');
+  await dlg.getByRole('button', { name: 'Teams', exact: true }).click();
+  await s.p.getByRole('option', { name: '2', exact: true }).click();
   return dlg;
 };
 
@@ -213,7 +214,8 @@ const cases = {
     // A Test score: choosing it turns Test on, and the teacher sets the score.
     await done.getByRole('radio', { name: 'A Test score', exact: true }).click();
     assert.ok(await form.getByRole('checkbox', { name: /A short test/ }).isChecked(), 'choosing a Test score turns on the test');
-    await form.getByLabel('Score to reach').selectOption('80');
+    await form.getByRole('button', { name: 'Score to reach', exact: true }).click();
+  await s.p.getByRole('option', { name: '80%', exact: true }).click();
     await form.getByText('A learner is done when they get 80% or more').waitFor();
     // One sentence, and no more: the box stops at 140 characters.
     const goal = form.getByLabel(/^Goal for learners/);

@@ -31,6 +31,6 @@ export function FormCompletion({ c, s, person, teacher, canAct, send, body }: Pr
           : <input aria-label={item.title} id={inputId} type={kind === 'date' ? 'date' : 'text'} maxLength={1000} value={value} disabled={locked} onChange={e => change(item, e.target.value, false)} onBlur={() => !teacher && send({ type: 'answer', itemId: item.id, value })} />}
         {item.question && <small>{item.question}</small>}{wrong && <small className="ca-field-feedback">Check this answer.</small>}
       </fieldset>;
-    })}</div><div className="ca-response-footer">{!teacher && <button type="submit" className="btn primary small-btn" disabled={!canAct} onMouseDown={e => e.preventDefault()}>{hasActivityKey(c) ? 'Save and check' : 'Submit form'}</button>}<span role="status">{result?.message || (!teacher ? 'Your answers are saved as you leave each field.' : '')}</span></div>
+    })}</div><div className="ca-response-footer">{!teacher && <button type="submit" className="btn primary small-btn" disabled={!canAct} onMouseDown={e => e.preventDefault()}>{hasActivityKey(c) ? 'Save and check' : 'Send my answers'}</button>}<span role="status">{result?.message || (!teacher ? 'Your answers are saved as you leave each field.' : '')}</span></div>
   </form>;
 }

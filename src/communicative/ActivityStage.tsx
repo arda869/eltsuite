@@ -414,7 +414,7 @@ export function ActivityStage({ config: c, state: s, selfId, teacher = false, se
   // With no pane to hold them (it is closed, or the screen is being presented), the commands for groups come back
   // into the frame: which group to see, notices, and the menu's commands as buttons. They hold no learner's answers.
   const paneHere = teacher && !inPane && pane ? <div className="ca-run ca-run-groups">
-    {pane.groups && pane.groups.length > 1 && <label className="ca-run-see"><span>See</span><select value={pane.groupId ?? ''} onChange={e => pane.onGroup?.(e.target.value)}>{pane.groups.map(g => <option key={g.id} value={g.id}>{g.name}</option>)}</select></label>}
+    {pane.groups && pane.groups.length > 1 && <label className="ca-run-see"><span>See</span><NSelect value={pane.groupId ?? ''} onChange={e => pane.onGroup?.(e.target.value)}>{pane.groups.map(g => <option key={g.id} value={g.id}>{g.name}</option>)}</NSelect></label>}
     {(pane.menu ?? []).flatMap(section => section.items).map(item => <button type="button" className="btn small-btn" key={item.label} disabled={item.disabled} title={item.note} onClick={item.onClick}>{item.label}</button>)}
     {pane.notices}{pane.after}
   </div> : null;

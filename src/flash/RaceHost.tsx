@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { NSelect } from '../components/Select';
 import type { JSONContent } from '@tiptap/react';
 import { ask, onBackdrop } from '../lib/ask';
 import { newId } from '../lib/tasks';
@@ -95,10 +96,10 @@ export function RaceSetup({ classId, itemId, decks, people, onClose, onStarted }
             </fieldset>
             <div className="race-row">
               <label className="race-num">Teams
-                <select value={teams} onChange={(e) => setTeams(Number(e.target.value))}>{[2, 3, 4, 5, 6].map((n) => <option key={n} value={n}>{n}</option>)}</select>
+                <NSelect value={teams} onChange={(e) => setTeams(Number(e.target.value))}>{[2, 3, 4, 5, 6].map((n) => <option key={n} value={n}>{n}</option>)}</NSelect>
               </label>
               <label className="race-num">Time for each question
-                <select value={seconds} onChange={(e) => setSeconds(Number(e.target.value))}>{RACE_SECONDS.map((n) => <option key={n} value={n}>{n} seconds</option>)}</select>
+                <NSelect value={seconds} onChange={(e) => setSeconds(Number(e.target.value))}>{RACE_SECONDS.map((n) => <option key={n} value={n}>{n} seconds</option>)}</NSelect>
               </label>
             </div>
             <p className="hint" role="status">

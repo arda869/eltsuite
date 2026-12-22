@@ -46,7 +46,7 @@ try {
   if (screenshots) await learner.screenshot({ path: `${screenshots}/live-lesson-learner-join.png` });
   await learner.getByLabel('Your name').fill('Mia');
   await learner.getByRole('button', { name: 'Join lesson' }).click();
-  await learner.getByRole('heading', { name: 'You’re in!' }).waitFor();
+  await learner.getByRole('heading', { name: 'You’re in.' }).waitFor();
   assert.equal(await learner.getByRole('group', { name: 'Tell your teacher' }).getByRole('button').count(), 3);
   await learner.getByRole('button', { name: 'Raise your hand' }).click();
   await teacher.getByText('Hand raised').waitFor({ timeout: 10000 });
