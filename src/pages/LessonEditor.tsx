@@ -962,6 +962,12 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
   // answer key this tab has already read (see prefetchKeys) opens before the screen is painted, with no
   // veil; its key is read again behind it and replaces the copy only if it changed and nothing was typed.
   const [opening, setOpening] = useState('');
+  // A task open in the editor stays open when its words move apart (versions given to partners, or only some
+  // learners see it): the task's own copy is empty for a moment, but the draft on screen is the same words.
+  const openedTask = useRef('');
+  const contentHere = !!task && (!task.restricted || task.content !== null);
+  if (contentHere && task) openedTask.current = task.id;
+  const contentIn = contentHere || (!!task && openedTask.current === task.id);
   useLayoutEffect(() => {
     setTaskErr('');
     if (!task) {
@@ -1018,7 +1024,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
     // Only when the selection changes, not on every remote update of the same task.
     // (A task whose content is kept apart waits until that content has arrived.)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selected, !!task && (!task.restricted || task.content !== null), taskTry]);
+  }, [selected, contentIn, taskTry]);
 
   // Once the open task is in, read the other tasks' keys quietly, so clicking one shows it at once.
   const taskIds = tasks.filter((t) => t.kind !== 'section' && !(t.restricted && t.content === null)).map((t) => t.id).join(' ');

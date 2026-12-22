@@ -170,3 +170,5 @@ test('Pair speaking roles swap once the server clock reaches the end',()=>{
  s=transition(c,s,{type:'timerElapsed'},learner,31000);assert.equal(s.turn,1);assert.equal(s.round,1);assert.equal(s.endsAt,61000);
 });
 console.log(`${checks} communicative activity checks passed.`);
+// The task pane's model is checked with the activities' model: both decide what a task offers.
+await import('./task-pane-model.mjs');

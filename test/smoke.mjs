@@ -2228,9 +2228,8 @@ const J = {
     for(const way of ['Different versions','The same version','Learners choose','Mixed at random'])await ways.getByRole('option',{name:new RegExp('^'+way)}).waitFor();
     await ways.getByText('Partners get A and B, so they have to talk to finish.',{exact:true}).waitFor();
     await ways.getByRole('option',{name:/^Different versions/}).click();
-    // Versions for partners keep each version's words apart, so the editor opens the task again once. A list that
-    // was open then closes with it: choose again.
-    const way=async(name)=>{for(let go=0;;go++){await pane.getByRole('button',{name:/^Versions:/}).click();if(await ways.getByRole('option',{name}).click({timeout:5000}).then(()=>true,e=>{if(go>1)throw e;return false;}))return;}};
+    // Versions for partners keep each version's words apart; the task stays open, and so does a list.
+    const way=async(name)=>{await pane.getByRole('button',{name:/^Versions:/}).click();await ways.getByRole('option',{name}).click();};
     await until('pane-ab',"t.dist&&t.dist.mode==='role'&&t.dist.groupSetId==='pairs'&&t.grouping==='pairs'",'Different versions was not saved');
     if((await saved('pane-ab-b')).grouping!=='pairs')throw Error('Version B does not know who works together');
     const chips=pane.locator('.tp-group').first().locator('.tp-v');
