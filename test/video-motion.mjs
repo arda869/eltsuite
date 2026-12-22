@@ -41,7 +41,7 @@ try {
   assert.equal(await p.getByRole('tab',{name:'Make with AI',exact:true}).count(),0);
   await image.getByRole('button',{name:'Add still image',exact:true}).click();
   await p.getByRole('button',{name:'Save project',exact:true}).click();
-  await p.getByText('Saved',{exact:true}).waitFor();
+  await p.locator('.ed-line [role="status"]').filter({hasText:/^ · Saved$/}).waitFor();
   const saved=await p.evaluate(()=>Object.entries(JSON.parse(localStorage.getItem('mockfs'))).find(([k])=>k.startsWith('users/teacher1/videoProjects/')));
   assert(saved);
   const clips=saved[1].project.tracks.flatMap(t=>t.clips);

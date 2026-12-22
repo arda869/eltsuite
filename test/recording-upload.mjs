@@ -20,16 +20,27 @@ function wav() {
 }
 try {
   await lesson.goto(`${base}/dev.html?seed&as=teacher`);
-  await lesson.waitForFunction(() => !!JSON.parse(localStorage.getItem('mockdemo') || '{}').itemId);
-  const demo = await lesson.evaluate(() => JSON.parse(localStorage.getItem('mockdemo')));
+  // The page can seed the demo more than once as it starts: wait until its lesson stays the same.
+  let demo = null;
+  for (let i = 0, same = 0; i < 60 && same < 4; i++) {
+    await lesson.waitForTimeout(1000);
+    const now = await lesson.evaluate(() => {
+      const d = JSON.parse(localStorage.getItem('mockdemo') || '{}') || {};
+      return JSON.parse(localStorage.getItem('mockfs') || '{}')[`classes/${d.classId}/items/${d.itemId}`] ? d : null;
+    }).catch(() => null);
+    same = now && now.itemId === demo?.itemId ? same + 1 : 0;
+    demo = now;
+  }
+  assert(demo, 'The demo lesson should be ready');
   await lesson.goto(`${base}/class/${demo.classId}/lesson/${demo.itemId}`);
-  await lesson.locator('.task-editor .tb-add').click();
-  await lesson.getByRole('dialog', { name: 'Add to the task' }).getByRole('button', { name: /Listening and pronunciation/ }).click();
-  await lesson.getByRole('dialog', { name: 'Add to the task' }).getByRole('button', { name: /Sound or video A sound or video/ }).click();
+  await lesson.locator('.tb-add:visible').click();
+  const add = lesson.getByRole('dialog', { name: 'Add to the task' });
+  await add.getByRole('searchbox', { name: 'Search what you can add' }).fill('sound or video');
+  await add.getByRole('option', { name: 'Add sound or video', exact: true }).first().click();
   const upload = lesson.getByRole('button', { name: 'Upload sound or video' });
   await upload.waitFor();
   const [studio] = await Promise.all([context.waitForEvent('page'), upload.click()]);
-  await studio.waitForURL(/\/studio\/sound\/new\?/);
+  await studio.waitForURL(/\/media\/recording\/new\?/);
   assert.match(lesson.url(), /\/lesson\//);
   assert.equal(await lesson.getByRole('button', { name: 'Upload sound or video' }).count(), 1);
   console.log('PASS Recording upload opens a second tab and leaves the lesson open');

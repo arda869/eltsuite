@@ -786,7 +786,7 @@ export function VideoEditor({ initialFile, classId, onSaved, onBack }: Props) {
           saved={
             dirty
               ? "Unsaved changes"
-              : routeId === "new" || (!routeId && !!onBack)
+              : routeId === "new" || (!routeId && !!onBack && !projects.some((x) => x.id === projectId))
                 ? "Not saved yet"
                 : "Saved"
           }
