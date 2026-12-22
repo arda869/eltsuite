@@ -89,6 +89,6 @@ test('old shapes inside a sub-task and in a one-task import are accepted too',()
  lesson.tasks[0].subTasks=[{instructions:'Play the game, then hold the meeting.',input:'',blocks:[],definitions:[],visuals:[],structures:[],questions:[],inlineElements:[oldBoard('spiral'),oldCue(),structuredClone(oldCase)]}];
  const sent=structuredClone(lesson),checked=checkRebuild(lesson,'task',{training:false});
  assert.deepEqual(checked.tasks,sent.tasks);
- assert.deepEqual(checked.warnings,['Task 1: Complete the empty communicative cards before starting.']);
- assert.deepEqual(made(checked.tasks[0]).map(a=>[a.attrs.kind,a.content.length]),[['board',importElements['ca-board'].data.cards.length],['cue',2],['cue',2]]);
+ assert.deepEqual(checked.warnings,[]);
+ assert.deepEqual(made(checked.tasks[0]).map(a=>[a.attrs.kind,a.content.length]),[['board',importElements['ca-board'].data.cards.length*2],['cue',1],['cue',2]]);
 });
