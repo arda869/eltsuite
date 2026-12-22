@@ -74,7 +74,6 @@ const CallPage = lazy(() => import('./pages/CallPage').then((m) => ({ default: m
 const CallHost = lazy(() => import('./components/Rooms').then((m) => ({ default: m.CallHost })));
 const HelpAssistant = lazy(() => import('./help/HelpAssistant').then(m => ({ default: m.HelpAssistant })));
 const ChatDock = lazy(() => import('./components/ChatDock').then((m) => ({ default: m.ChatDock })));
-const CoachPanel = lazy(() => import('./coach/CoachPanel').then(m=>({default:m.CoachPanel})));
 const UsageWatch = lazy(() => import('./lib/usage').then((m) => ({ default: m.UsageWatch })));
 const ColleagueJoin = lazy(() => import('./pages/SharedPage').then((m) => ({ default: m.ColleagueJoin })));
 const SharedPage = lazy(() => import('./pages/SharedPage').then((m) => ({ default: m.SharedPage })));
@@ -113,7 +112,6 @@ const AppFiles = lazy(() => import('./pages/AppFiles').then((m) => ({ default: m
 const InvitePage = lazy(() => import('./pages/InvitePage').then((m) => ({ default: m.InvitePage })));
 
 const AppliedLinguistics = lazy(() => import('./linguistics/AppliedLinguistics').then(m => ({default:m.AppliedLinguistics})));
-const TeacherCompanionPage = lazy(() => import('./coach/TeacherCompanionPage').then(m => ({ default: m.TeacherCompanionPage })));
 const ShortcutRunner = lazy(() => import('./components/ShortcutRunner').then(m => ({ default: m.ShortcutRunner })));
 const StartGuide = lazy(() => import('./start/GetStarted').then(m => ({ default: m.StartGuide })));
 const FeatureDiscovery = lazy(() => import('./discovery/FeatureDiscovery').then(m => ({ default: m.FeatureDiscovery })));
@@ -270,9 +268,9 @@ createRoot(document.getElementById('root')!).render(
         <Routes>
           <Route path="/" element={<Home />} />
           <Route path="/linguistics" element={<SignedIn><AppliedLinguistics /></SignedIn>} />
-          <Route path="/observations" element={<Navigate to="/coach" replace />} />
-          <Route path="/development" element={<TeacherOnly><TeacherCompanionPage /></TeacherOnly>} />
-          <Route path="/coach" element={<TeacherOnly><TeacherCompanionPage /></TeacherOnly>} />
+          <Route path="/observations" element={<Navigate to="/" replace />} />
+          <Route path="/development" element={<Navigate to="/" replace />} />
+          <Route path="/coach" element={<Navigate to="/" replace />} />
           <Route path="/classes" element={<TeacherOnly><TeacherHome /></TeacherOnly>} />
           <Route path="/timetable" element={<TeacherOnly><TimetablePage /></TeacherOnly>} />
           <Route path="/rooms" element={<TeacherOnly><RoomsPage /></TeacherOnly>} />
@@ -356,7 +354,6 @@ createRoot(document.getElementById('root')!).render(
         <Suspense fallback={null}>
           <HelpAssistant />
           <ChatDock />
-          <CoachPanel />
           <UsageWatch />
           <FeatureDiscovery />
           <StartGuide />

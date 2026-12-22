@@ -53,8 +53,6 @@ jobs:
         run: npx --yes firebase-tools@14 emulators:exec --only firestore --config firebase.ai-usage.json --project demo-material-import 'node test/ai/materials-integration.mjs'
       - name: Resource Hub draft, edition and shelf access
         run: npx --yes firebase-tools@14 emulators:exec --only firestore --project demo-resource-hub 'node test/resource-hub-access.mjs' && node --test test/resource-hub-metrics.mjs test/resource-lesson-live.mjs test/hub-fit.test.mjs test/hub-ideas.test.mjs
-      - name: Companion reminder retry and shutdown
-        run: node test/companion-reminders.mjs
       - name: Collab tab stops and indentation
         run: node test/doc-tabs.mjs
       - name: Collab page breaks, find and replace, accessibility check and line focus
@@ -96,16 +94,10 @@ jobs:
         run: node --test functions/stock/*.test.mjs test/stock-keys-setup.test.mjs
       - name: Stock key facts hold no key and only the server writes them
         run: npx --yes firebase-tools@14 emulators:exec --only firestore --project demo-stock-keys 'node test/stock-keys-access.mjs'
-      - name: Private coaching history and durable replies
-        run: npx --yes firebase-tools@14 emulators:exec --only firestore --project demo-coach-history "node test/coach-history-access.mjs && node test/coach-history-service.mjs"
       - name: Applied Linguistics contracts and corpus adapter
         run: node --test functions/linguistics/*.test.mjs
       - name: Applied Linguistics privacy and reuse journeys
         run: npx --yes firebase-tools@14 emulators:exec --only firestore --project demo-linguistics "node functions/linguistics/integration.mjs"
-      - name: Observation contracts and private inquiry journey
-        run: |
-          node --test functions/observations/*.test.mjs
-          npx --yes firebase-tools@14 emulators:exec --only firestore --project demo-observation "node functions/observations/integration.mjs"
       - name: Video editor and storyboard checks
         run: node --test test/video-model.test.mjs test/video-provider.test.mjs test/video-inline.test.mjs
       - name: Lesson mode rules
@@ -200,11 +192,8 @@ jobs:
         run: node test/worksheet-multipage.mjs && node test/worksheet-picture-width.mjs
       - name: All versions in one PDF and searchable PDF exports
         run: node test/worksheet-all-versions.mjs && node test/designer-pdf-text.mjs
-      - name: Saved coaching history and pinned panel (AI and Firebase simulated)
-        run: node test/coach-history-ui.mjs
-
       - name: Spelling and scoped teaching controls
-        run: node --test test/spelling.test.mjs test/coach/*.test.mjs
+        run: node --test test/spelling.test.mjs
       - name: Classes show what needs the teacher (work to mark, corrections)
         run: node --test test/class-needs.test.mjs && node scripts/sync-learning-core.mjs --check
       - name: Classes list counts and class page rows (Firebase simulated)

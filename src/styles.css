@@ -729,6 +729,8 @@ a.btn.primary { color: #ffffff; }
 .tbox-node .tbox.s-speech .speaker, .tbox-node .tbox.s-message .speaker { min-width: 180px; }
 .tbox-node .tbox.side-right .speaker input { text-align: right; }
 .pop-type { font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--soft); }
+/* The word a learner is dragging from a word bank (TaskRenderer): a pill made off the screen for the drag picture */
+.drag-ghost { position: fixed; top: -100px; left: -100px; padding: 3px 12px; border-radius: 999px; border: 1.5px solid var(--accent, #d98f63); background: var(--paper); font-family: 'Fraunces', Georgia, serif; font-size: 16px; line-height: 1.4; color: var(--ink); box-shadow: 0 6px 16px rgba(51,48,44,0.15); white-space: nowrap; }
 .drop-slot.ready { border-style: dashed; border-color: var(--accent); }
 
 /* Lesson pages fill the screen; the task frame uses the full height */
@@ -1147,6 +1149,9 @@ a.btn.primary { color: #ffffff; }
 .doc .ProseMirror .lesson-link { color: var(--accent-text); text-decoration: underline; text-underline-offset: 3px; }
 .doc .ProseMirror .lesson-link::after { content: '→'; font-size: 0.8em; margin-left: 2px; }
 .link-pop { width: 320px; gap: 8px; }
+.link-pop [role=tablist] { display: flex; flex-wrap: wrap; max-width: 100%; }
+.internal-links { display: grid; gap: 12px; padding: 12px; }
+.internal-links label { display: grid; gap: 6px; }
 .link-search { border: 0; border-bottom: 1px solid var(--hair-strong); padding: 4px 0; font: 14px var(--sans); outline: none; }
 .link-list { display: flex; flex-direction: column; max-height: 260px; overflow: auto; }
 .link-item { display: flex; gap: 10px; align-items: baseline; border: 0; background: transparent; text-align: left; padding: 6px 8px; border-radius: 8px; font: 14px var(--sans); color: var(--ink); cursor: pointer; }
@@ -3749,6 +3754,8 @@ p:has(> .pic-node.pic-align-right, > .react-renderer > .pic-node.pic-align-right
 .ma-pick[aria-checked=true] { background: var(--app-deep, var(--accent)); border-color: var(--app-deep, var(--accent)); }
 :is(.ma-cardw, .ma-lrow):is(:hover, :focus-within) .ma-pick, .ma-pick[aria-checked=true], .ma-pick:focus-visible { opacity: 1; }
 .ma-lrow .ma-pick { top: 50%; left: 8px; transform: translateY(-50%); }
+/* An organisation library folder has no other way to choose a file on a touch screen, so its box stays in view there */
+@media (hover: none) { .lb-pick { opacity: 1; } }
 .ma-list:not(.ma-phone) .ma-lrow { position: relative; padding-left: 36px; }
 .ma-dur { position: absolute; right: 8px; bottom: 8px; padding: 3px 7px; border-radius: 99px; background: rgba(28, 27, 25, .72); color: #fff; font: 600 11px var(--sans); font-variant-numeric: tabular-nums; }
 .ma-badge { position: absolute; left: 8px; bottom: 8px; width: 22px; height: 22px; display: grid; place-items: center; border-radius: 99px; background: var(--paper); color: var(--accent-text); box-shadow: 0 1px 4px rgba(0, 0, 0, .1); }
@@ -8668,7 +8675,7 @@ html:has(.msg), body:has(.msg) { overflow: hidden; overscroll-behavior: none; he
 /* Account and app menus open as every menu does (src/identity.css, suite-pop-in). */
 .account-anchor > .menu, .apps-pop { transform-origin: top right; }
 
-/* Keep the full Development Studio name readable in the app launcher. */
+/* Keep long app names readable in the app launcher. */
 .app-tile b.app-name-wrap { white-space: normal; overflow: visible; text-overflow: clip; line-height: 1.2; text-wrap: balance; }
 @media (max-width: 360px) { .app-tile b.app-name-wrap { font-size: 10px; } }
 
@@ -8855,15 +8862,13 @@ html:has(.msg), body:has(.msg) { overflow: hidden; overscroll-behavior: none; he
 /* Compact app chrome; preserve comfortable reading and input spacing. */
 .shell{padding:10px 12px 12px;gap:12px}
 .set-page{width:min(760px,100% - 24px);margin-block:18px 24px;gap:20px}
-.coach:not(.dock-coach){padding:24px 16px 24px}
-.coach:not(.dock-coach) .coach-panel{padding:20px}
 /* The closed Messages launcher has its own bottom strip, outside app canvases. */
 /* Messages live in the top bar now: nothing at the bottom takes room from the page. */
 body:has(.dock-bar){--suite-dock-space:0px}
 body:has(.dock-bar) :is(.shell.wide,.lib-shell,.dp.k-doc,.dp.k-slide,.dp.k-flash,.dp.k-pd,.dp.k-design){height:calc(100dvh - var(--proxy-h,0px) - var(--suite-dock-space));min-height:0}
 body:has(.dock-bar) .shell:not(.wide){min-height:calc(100dvh - var(--suite-dock-space))}
 body:has(.dock-bar) .dp{min-height:calc(100dvh - var(--suite-dock-space))}
-@media(max-width:760px){.shell{padding-inline:8px;gap:10px}.coach:not(.dock-coach){padding:18px 12px}.set-page{width:calc(100% - 20px)}}
+@media(max-width:760px){.shell{padding-inline:8px;gap:10px}.set-page{width:calc(100% - 20px)}}
 
 /* Share an image row and caption row, including captions that wrap. */
 p:has(> .node-picture ~ .node-picture),p:has(> .pic-rendered ~ .pic-rendered){display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,max-content);grid-template-rows:auto auto;align-items:stretch;}
@@ -9648,7 +9653,7 @@ details[open] > summary.chevron-after::after { transform: rotate(180deg); }
 
 /* Lesson file icons take the colour of the lesson's type, and self-practice its own (lessonMode.css). */
 .file-ic.ls-devices { --fk: #3f8584; }
-.file-ic.ls-f2f { --fk: #5f7bb5; }
+.file-ic.ls-printouts { --fk: #5f7bb5; }
 .file-ic:is(.ls-homework, .ls-practice) { --fk: #86628f; }
 :root[data-theme='dark'] .th-need.wait { color: #f0c3a8; }
 

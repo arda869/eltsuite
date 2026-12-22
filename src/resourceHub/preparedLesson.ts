@@ -76,7 +76,7 @@ export function parsePreparedLesson(text: string): PreparedLesson {
   if (!isObject(data.lesson)) problems.push('The lesson is missing.');
   else {
     if (!isText(lesson.title)) problems.push('The lesson has no title.');
-    if (lesson.mode !== undefined && !storedModeOf(lesson)) problems.push('The lesson’s mode should be “online”, “devices” or “f2f”.');
+    if (lesson.mode !== undefined && !storedModeOf(lesson)) problems.push('The lesson’s mode should be “online”, “devices” or “printouts”.');
     if (lesson.lessonStyle !== undefined && !isLessonStyle(lesson.lessonStyle)) problems.push('The lesson’s style isn’t one we have.');
     const tasks = Array.isArray(lesson.tasks) ? lesson.tasks as unknown[] : [];
     if (!tasks.length) problems.push('The lesson has no tasks.');
@@ -121,7 +121,7 @@ const noteText = (node: JSONContent): string => node.type === 'text' ? node.text
 /** Makes the lesson in the super admin's My Files and a Resource Hub draft linked to it. Not published. */
 export async function loadPreparedLesson(prepared: PreparedLesson, owner: { uid: string; name: string }): Promise<HubResourceDraft> {
   const { lesson, hub } = prepared;
-  const fileId = await newSharedDoc(owner, 'lesson', lesson.title.trim(), '', { standaloneLesson: true, mode: lesson.mode ?? 'online' });
+  const fileId = await newSharedDoc(owner, 'lesson', lesson.title.trim(), '', { standaloneLesson: true, mode: storedModeOf(lesson) ?? 'online' });
   const style = lesson.lessonStyle ?? hub.lessonStyle;
   if (style && style !== 'adult') await updateDoc(doc(db, 'sharedDocs', fileId), { lessonStyle: style });
   const tasks: ImportedTask[] = lesson.tasks.map((task, index) => ({

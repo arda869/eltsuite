@@ -12,9 +12,9 @@ const openaiResponse = { status: 'completed', output: [{ content: [{ type: 'outp
 function dbWith(getData) { return { doc(path) { assert.equal(path, LIVE_ROUTING_DOCUMENT); return { async get() { const data = getData(); return { exists: data !== null, data: () => data }; } }; } }; }
 
 test('every registered action has an explicit default and compatible model choices', () => {
-  assert.equal(TEXT_ACTIONS.length, 31); // one more: flashcard drafts
+  assert.equal(TEXT_ACTIONS.length, 30); // one fewer: the retired teaching coach
   assert.equal(MEDIA_ACTIONS.length, 14);
-  assert.equal(AI_ACTIONS.length, 45);
+  assert.equal(AI_ACTIONS.length, 44);
   assert.deepEqual(TEXT_ACTIONS.map(action => action.id).sort(), Object.keys(JOB_MODEL).sort());
   for (const action of TEXT_ACTIONS) {
     assert.equal(action.defaultModel, JOB_MODEL[action.id]);
@@ -25,7 +25,7 @@ test('every registered action has an explicit default and compatible model choic
     else assert.ok(action.models.includes(gemini));
   }
   assert.ok(!AI_ACTIONS.find(action => action.id === 'importPictureCheck').models.includes(deepseek));
-  assert.ok(AI_ACTIONS.find(action => action.id === 'teaching_coach').models.includes(deepseek));
+  assert.ok(AI_ACTIONS.find(action => action.id === 'teaching_dialogue').models.includes(deepseek));
 });
 
 test('saved routes override caller models only for known actions and allowed combinations', () => {

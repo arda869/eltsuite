@@ -1,5 +1,6 @@
 import { refreshRefs, refTargets, refText, resolveRef, type RefAttrs } from './identity';
 import { strongAccent } from './lessonStyle';
+import { subTaskPaperInstruction, taskInstructionOnPaper } from './paperInstruction';
 import { configFromNode, type ActivityConfig } from '../communicative/model';
 import { gameAnswerKey } from '../communicative/gameModel';
 import { tilesKeyText } from '../communicative/tiles';
@@ -7,7 +8,7 @@ import { snapKeyText } from '../communicative/snap';
 import { richParts, splitInline, LIST_FIELDS, inlineOf } from '../communicative/richFields';
 import { richWordOf, richWordsOf } from '../editor/richWords';
 import { CRITERIA, DEVELOPMENT_FORMS, RATINGS, TT_KINDS, type TTKind, type TTField } from '../training/formDefinitions';
-import { studioDefinition } from '../coach/studioForms';
+import { studioDefinition } from '../collab/studioForms';
 import { credit } from './brand';
 import type { TlAttrs } from '../editor/Timeline';
 import { cueAttrs, cueCardText, cueField } from './cueCards';
@@ -864,9 +865,10 @@ export function flattenTask(t: ExportTask, lessonStyle: import('./lessonStyle').
         node.content?.forEach((c) => walk(c));
         subtaskLabel = previousLabel;
         cur = prev;
-        // One instruction serves screen and paper. Older files may have words for paper only.
-        const older = !String(a.instr ?? '').trim() && String(a.paperInstr ?? '').trim();
-        cur.push({ kind: 'subtask', letter, text: String(older || a.instr || ''), blocks: inner, ...(!older && richWordsOf(a, 'instr') ? { runs: richOr(a, 'instr', '') } : {}) });
+        // A task has one instruction now. A paper instruction saved before that still prints in its
+        // place, as it always did, until the teacher removes it in the editor.
+        const paperOwn = subTaskPaperInstruction(a);
+        cur.push({ kind: 'subtask', letter, text: String(paperOwn || a.instr || ''), blocks: inner, ...(!paperOwn && richWordsOf(a, 'instr') ? { runs: richOr(a, 'instr', '') } : {}) });
         return;
       }
       case 'media':
@@ -904,10 +906,9 @@ export function flattenTask(t: ExportTask, lessonStyle: import('./lessonStyle').
     if (node.attrs?.noCorrectAnswer) { answers.splice(beforeAnswers); marks = beforeMarks; }
   };
   // A formatted instruction keeps its bold, colour, IPA and word stress on paper too.
-  // One instruction serves screen and paper. Older files may have words for paper only.
-  const older = !t.instructions?.trim() && !t.instrDoc ? t.print : undefined;
-  const instructions = older?.instr?.trim() || t.instructions;
-  const effectiveInstrDoc = older ? older.instrDoc ?? null : t.instrDoc;
+  // A task has one instruction now. A paper instruction saved before that (print.instr, print.instrDoc)
+  // still replaces it on paper, as it always did, until the teacher removes it in the editor.
+  const { instructions, instrDoc: effectiveInstrDoc } = taskInstructionOnPaper(t);
   const instrRuns = effectiveInstrDoc ? (effectiveInstrDoc.content ?? []).flatMap((p, i) => [...(i ? [{ t: ' ' }] : []), ...runsOf(p.content)]) : undefined;
   (t.content.content ?? []).forEach((c) => walk(c));
   const inlineRefs = (node: JSONContent) => {
@@ -944,7 +945,7 @@ export function flattenTask(t: ExportTask, lessonStyle: import('./lessonStyle').
     }
   }
   if (glossary.length) blocks.push({ kind: 'glossary', items: glossary.map(({ word, d }) => ({ word: word.trim(), d })) });
-  // Young learner: the pictures of what to do, from the instruction's verbs.
+  // Young learner: the pictures of what to do, from the instruction's verbs (a saved paper instruction if there is one).
   const icons = lessonStyle === 'young' ? youngIcons(t.print?.icon && t.print.icon !== 'same' ? t.print.icon : t.ylIcon, t.content, instructions) : [];
   const icon = icons[0] ?? null;
   const breakBefore = t.print?.breakBefore === 'column' || t.print?.breakBefore === 'page' ? t.print.breakBefore : undefined;

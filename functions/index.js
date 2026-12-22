@@ -5,7 +5,6 @@ export { deleteLearnerIdentity } from './learners/delete.js';
 export { classroomGameDraft } from './games/index.js';
 export { communicativeActivity } from './communicative/index.js';
 export { quizShow } from './quiz/index.js';
-export { classroomObservation } from './observations/index.js';
 export { observeLearnerResponses } from './learning/observations.js';
 export { checkSubTask } from './learning/check-subtask.js';
 export { submitAnonymousSurvey } from './learning/survey.js';
@@ -52,7 +51,6 @@ export { recordingSpeech, recordingTranscript, recordingVoiceOptions } from './s
 export { briefImage } from './ai/brief-image.js';
 export { speakingTask, closeSpeakingAtDeadline } from './speaking/index.js';
 export { setSharedDocumentLink, openSharedDocumentLink, organisationDocumentLinksChanged } from './collab/link.js';
-export { manageCoachConversation } from './ai/coach-manage.js';
 const OWNER = 'ardanurioglu@gmail.com';
 
 async function isSuper(token) {

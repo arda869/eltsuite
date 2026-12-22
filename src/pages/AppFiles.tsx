@@ -15,6 +15,7 @@ import { libName, useAppOn, useDrive, useMyOrg } from '../lib/admin';
 import { KIND_LABEL, newSharedDoc, removeSharedDoc, useMyDocs, type DocKind, type SharedDoc } from '../lib/sharedDocs';
 import { useArchive, type ArchiveItem } from '../lib/archive';
 import { useStars, setStar } from '../lib/stars';
+import { lessonStar } from '../lib/starKey';
 import { MediaDialog } from '../media/MediaDialog';
 import { MAX_PDF, openPdf, pageSizes, saveFilePdf } from '../pdf/pdfData';
 import { useLibrary, type LibDoc } from './ArchiveLibrary';
@@ -44,11 +45,10 @@ const FILTER: Record<AppKey, string> = { lessons: 'Filter these lessons', collab
 const ms = (d: SharedDoc) => d.updatedAt?.toMillis?.() ?? 0;
 const when = (t: number) => (t ? new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: new Date(t).getFullYear() === new Date().getFullYear() ? undefined : 'numeric' }) : '');
 
-export function AppFiles({ app, embedded = false }: { app: AppKey; embedded?: boolean }) {
+export function AppFiles({ app }: { app: AppKey }) {
   const { user } = useAuth();
   const uid = user?.uid ?? '';
   const a = APP[app];
-  const Content = embedded ? 'section' : 'main';
   const appOn = useAppOn();
   const { mine, withMe } = useMyDocs(uid || undefined);
   const archive = useArchive(app === 'recordings' ? uid : null);
@@ -70,7 +70,7 @@ export function AppFiles({ app, embedded = false }: { app: AppKey; embedded?: bo
 
   const lists = useMemo(() => {
     const ofDoc = (d: SharedDoc): Entry => ({ id: d.id, star: d.id, title: d.title, kind: d.kind as FileKind, who: d.owner === uid ? '' : d.ownerName, at: ms(d), to: `/doc/${d.id}`, doc: d, ...(d.kind === 'lesson' ? { lesson: kindOfItem({ type: d.ltype, mode: d.mode }) } : {}) });
-    const ofLesson = (l: ClassLesson): Entry => ({ id: `l:${l.classId}/${l.itemId}`, star: `l:${l.classId}/${l.itemId}`, title: l.title, kind: 'lesson', who: l.owner ?? '', where: l.topic ? `${l.className}, ${l.topic}` : l.className, at: l.at, to: `/class/${l.classId}/lesson/${l.itemId}`, lesson: kindOfItem(l) });
+    const ofLesson = (l: ClassLesson): Entry => ({ id: lessonStar(l.classId, l.itemId), star: lessonStar(l.classId, l.itemId), title: l.title, kind: 'lesson', who: l.owner ?? '', where: l.topic ? `${l.className}, ${l.topic}` : l.className, at: l.at, to: `/class/${l.classId}/lesson/${l.itemId}`, lesson: kindOfItem(l) });
     const ofRec = (r: ArchiveItem): Entry => ({ id: 'a:' + r.id, star: 'a:' + r.id, title: r.name, kind: 'audio', who: '', at: r.updatedAt ?? r.createdAt, to: r.home && !r.link ? `/studio/sound/${r.id}` : `/my-files?show=files&q=${encodeURIComponent(r.name)}` });
     const ofClass = (d: LibDoc): Entry => ({ id: 'k:' + d.key, star: 'k:' + d.key, title: d.title, kind: d.kind, who: '', where: d.className, at: d.updated, to: `/doc/k/${encodeURIComponent(d.key)}?kind=${d.kind}&t=${encodeURIComponent(d.title)}&c=${encodeURIComponent(d.classId)}&m=edit,suggest,comment` });
     const fit = (d: SharedDoc) => a.kinds.includes(d.kind) || (app==='design' && isImageFile(d));
@@ -172,25 +172,25 @@ export function AppFiles({ app, embedded = false }: { app: AppKey; embedded?: bo
   ];
 
   // An app that isn't turned on for this teacher.
-  if (!appOn(app === 'reading' ? 'development' : app))
+  if (!appOn(app === 'reading' ? 'files' : app))
     return (
-      <div className={embedded ? "af-embedded" : "shell af-shell"} style={{ ['--app' as string]: a.color }}>
-        {!embedded && <TopBar {...(app === 'reading' ? { title: a.name, path: [{ label: 'My Files', to: '/my-files' }] } : {})}><MainNav on="" /></TopBar>}
-        <Content className="af" aria-label={a.name}>
+      <div className="shell af-shell" style={{ ['--app' as string]: a.color }}>
+        <TopBar {...(app === 'reading' ? { title: a.name, path: [{ label: 'My Files', to: '/my-files' }] } : {})}><MainNav on="" /></TopBar>
+        <main className="af" aria-label={a.name}>
           <div className="af-empty">
             <strong>{a.name} isn’t turned on for you yet</strong>
             <span className="hint">It’s new, and only some teachers have it for now.</span>
           </div>
-        </Content>
+        </main>
       </div>
     );
   return (
-    <div className={embedded ? "af-embedded" : "shell af-shell"} style={{ ['--app' as string]: a.color }}>
-      {!embedded && <TopBar {...(app === 'reading' ? { title: a.name, path: [{ label: 'My Files', to: '/my-files' }] } : {})}><MainNav on="" /></TopBar>}
-      <Content className="af" aria-label={a.name}>
+    <div className="shell af-shell" style={{ ['--app' as string]: a.color }}>
+      <TopBar {...(app === 'reading' ? { title: a.name, path: [{ label: 'My Files', to: '/my-files' }] } : {})}><MainNav on="" /></TopBar>
+      <main className="af" aria-label={a.name}>
         <header className="af-head">
           <span className="af-title">
-            {embedded ? <h2 className="page-title">Reading Journal</h2> : <h1 className="sr-only">{a.name}</h1>}
+            <h1 className="sr-only">{a.name}</h1>
           </span>
           <span className="af-grow" />
           {news.map((n, i) => (
@@ -256,7 +256,7 @@ export function AppFiles({ app, embedded = false }: { app: AppKey; embedded?: bo
             <span className="hint">{s ? 'Try other words.' : tab === 'starred' ? 'Star a file to find it here quickly.' : tab === 'library' && app === 'recordings' ? 'Recordings aren’t kept in the library yet.' : a.empty}</span>
           </div>
         )}
-      </Content>
+      </main>
       <input ref={pdfIn} type="file" accept="application/pdf,.pdf" hidden onChange={(e) => (e.target.files?.[0] && void makePdf(e.target.files[0]), (e.target.value = ''))} />
       {characters && <CharacterLibrary onClose={() => setCharacters(false)} />}
       {recording && uid && <MediaDialog classId={'user:' + uid} tab="record" noArchive onClose={() => setRecording(false)} onPick={() => setRecording(false)} />}

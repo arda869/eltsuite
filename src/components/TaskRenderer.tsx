@@ -6,7 +6,7 @@ import { LiveActivity } from '../communicative/LiveActivity';
 import { TimerNode } from '../communicative/ActivityStage';
 import { OfflineMedia } from '../offline/OfflineMedia';
 import {Concordance,concordanceRows} from '../linguistics/Concordance';
-import {studioDefinition} from '../coach/studioForms';
+import {studioDefinition} from '../collab/studioForms';
 import {InlineInvestigation} from '../linguistics/InlineInvestigation';
 import { SpeakingActivity } from '../speaking/SpeakingActivity';
 import type { SpeakingConfig } from '../speaking/types';
@@ -1239,7 +1239,7 @@ export function TaskRenderer({ content: contentIn, responses: responsesIn, onCha
       case 'gameBlock':
         // The Game element is retired: a lesson that has one shows its questions as ordinary questions.
         return <div key={key} className="game-as-list">{kids()}</div>;
-      case 'studioForm': {const a=node.attrs||{},f=studioDefinition(a.kind);return <section key={key} className="studio-form" id={'studio-form-'+a.id}><span className="coach-kicker">{f?.name}</span><h3>{a.title||f?.name}</h3>{f?.fields.map(([k,l])=><section key={k}><h4>{l}</h4><p className="studio-form-answer">{a.fields?.[k]||'Not recorded'}</p></section>)}{a.kind==='corpus'&&<><Concordance rows={concordanceRows(a.examples||[],a.fields?.query||'')} caption={'Kept examples · '+(a.fields?.query||'search phrase')}/>{a.examples?.map((e:any)=><p key={e.id}>{e.text} — {e.source} · {e.licence}</p>)}</>}</section>;}
+      case 'studioForm': {const a=node.attrs||{},f=studioDefinition(a.kind);return <section key={key} className="studio-form" id={'studio-form-'+a.id}><span className="studio-form-kicker">{f?.name}</span><h3>{a.title||f?.name}</h3>{f?.fields.map(([k,l])=><section key={k}><h4>{l}</h4><p className="studio-form-answer">{a.fields?.[k]||'Not recorded'}</p></section>)}{a.kind==='corpus'&&<><Concordance rows={concordanceRows(a.examples||[],a.fields?.query||'')} caption={'Kept examples · '+(a.fields?.query||'search phrase')}/>{a.examples?.map((e:any)=><p key={e.id}>{e.text} — {e.source} · {e.licence}</p>)}</>}</section>;}
       case 'investigation':
         return node.attrs?.embedId ? <InlineInvestigation key={key} embedId={String(node.attrs.embedId)} compact={!classId||classId.startsWith('chat:')} readOnly={!!teacher} retired/> : null;
       case 'collab':

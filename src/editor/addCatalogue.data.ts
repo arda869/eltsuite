@@ -2534,7 +2534,7 @@ export const CARD_DATA: AddCardData[] = [
    {
     "key": "studio-plan",
     "name": "Studio form",
-    "line": "A form kept in this document for Teacher’s Companion."
+    "line": "A form to fill in and keep in this document."
    },
    {
     "key": "block-plan",
@@ -2567,7 +2567,7 @@ export const CARD_DATA: AddCardData[] = [
    {
     "key": "studio-language",
     "name": "Studio form",
-    "line": "A form kept in this document for Teacher’s Companion."
+    "line": "A form to fill in and keep in this document."
    }
   ]
  },
@@ -2707,7 +2707,7 @@ export const CARD_DATA: AddCardData[] = [
    {
     "key": "studio-reflection",
     "name": "Journal page",
-    "line": "A form kept in this document for Teacher’s Companion."
+    "line": "A form to fill in and keep in this document."
    },
    {
     "key": "block-reflection",
@@ -2736,7 +2736,7 @@ export const CARD_DATA: AddCardData[] = [
    {
     "key": "studio-reading",
     "name": "Studio form",
-    "line": "A form kept in this document for Teacher’s Companion."
+    "line": "A form to fill in and keep in this document."
    },
    {
     "key": "block-reading",
