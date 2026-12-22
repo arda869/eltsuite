@@ -311,7 +311,7 @@ export function TeacherHome() {
           ) : active.length === 0 ? (
             <div className="empty">
               <h2>{canCreate ? 'Make your first class' : 'Your classes are on their way'}</h2>
-              <p>{canCreate ? 'A class holds your lessons, homework and learners. Learners join with a class code and a PIN, so they don’t need an email.' : `${myOrg?.name} makes the classes for its teachers. They’ll appear here as soon as they’re ready.`}</p>
+              <p>{canCreate ? 'A class holds your lessons, homework and learners. Add your learners’ names and each one gets a PIN. They sign in with the class code, their name and their PIN, so they don’t need an email.' : `${myOrg?.name} makes the classes for its teachers. They’ll appear here as soon as they’re ready.`}</p>
               {canCreate && <span style={{ display: 'flex', gap: 8 }}>
                 <button className="btn primary" onClick={() => setCreating(true)}>
                   + New class

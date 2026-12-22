@@ -1481,7 +1481,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
                     {inLesson.length} of {c?.learnerCount ?? 0} in this lesson
                   </span>
                   <span className="session-people">
-                    {online.length === 0 && <span className="hint">No learners online yet. Share the class code {c?.classCode}.</span>}
+                    {online.length === 0 && <span className="hint">{c?.learnerCount === 0 ? 'No learners yet. Add their names in the class first.' : `No learners online yet. They sign in with the class code ${c?.classCode}, their name and their PIN.`}</span>}
                     {online.map((p) => (
                       <span key={p.id} className={'person' + (p.itemId === itemId ? '' : ' elsewhere') + (signals[p.id]?.hand ? ' hand' : '') + (signals[p.id]?.stuck ? ' stuck' : '')} data-tip={p.itemId === itemId ? (!seeLearners ? `${p.name} · in this lesson` : `${p.name} · ${tasks.find((t) => t.id === p.taskId)?.title ?? 'in this lesson'}`) + (signals[p.id]?.hand ? ' · hand up' : '') + (signals[p.id]?.stuck ? ' · stuck' : '') : `${p.name} · online, not in this lesson`}>
                         <Avatar k={p.avatar} name={p.name} size={24} className="avatar-24" />

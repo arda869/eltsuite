@@ -8,8 +8,9 @@ import { GUIDE_EVENT, guideFor, markStep, setGuide, setStartHidden, STEPS, useSt
 import './start.css';
 
 // The Get started list on Home. `auto` are the steps Home can already see are done (a class, a
-// lesson…); the rest tick themselves as they happen.
-export function GetStarted({ auto }: { auto: Partial<Record<StepId, boolean>> }) {
+// lesson…); the rest tick themselves as they happen. `addLearnersTo` is the class still waiting for its
+// learners: that step opens its Learners tab, ready for the names.
+export function GetStarted({ auto, addLearnersTo }: { auto: Partial<Record<StepId, boolean>>; addLearnersTo?: string }) {
   const { user } = useAuth();
   const s = useStart(user?.uid);
   const navigate = useNavigate();
@@ -48,7 +49,7 @@ export function GetStarted({ auto }: { auto: Partial<Record<StepId, boolean>> })
           const ok = done(x.id);
           return (
             <li key={x.id}>
-              <button type="button" className={'gs-step' + (ok ? ' done' : '') + (next?.id === x.id ? ' next' : '')} onClick={() => open(x.id, x.to)}>
+              <button type="button" className={'gs-step' + (ok ? ' done' : '') + (next?.id === x.id ? ' next' : '')} onClick={() => open(x.id, (x.id === 'learners' && addLearnersTo) || x.to)}>
                 <span className="gs-tick" aria-hidden="true">{ok ? <UiIcon name="check" size={14} /> : i + 1}</span>
                 <span className="gs-text"><b>{x.title}</b><span>{x.about}</span></span>
                 <span className="gs-go" aria-hidden="true">›</span>

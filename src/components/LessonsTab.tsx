@@ -1,3 +1,4 @@
+import { HOW_LEARNERS_JOIN } from '../lib/joining';
 import { UiIcon } from './UiIcon';
 import { modeOfItem } from '../lib/lessonMode';
 import { switchLessonMode } from '../lib/lessonModeSwitch';
@@ -439,7 +440,7 @@ function ItemRow({ c, item, list, topics, onResults, data }: { c: ClassDoc; item
 
 const toLocal = (ms: number) => { const d = new Date(ms - new Date().getTimezoneOffset() * 60000); return d.toISOString().slice(0, 16); };
 
-export function LessonsTab({ c, topics, items, learners, onTab, onResults }: { c: ClassDoc; topics: Topic[]; items: Item[]; learners?: Learner[]; onTab?: (tab: 'learners' | 'reports' | 'discussion') => void; onResults?: (item: Item) => void }) {
+export function LessonsTab({ c, topics, items, learners, onTab, onResults }: { c: ClassDoc; topics: Topic[]; items: Item[]; learners?: Learner[]; onTab?: (tab: 'learners' | 'reports' | 'discussion', add?: boolean) => void; onResults?: (item: Item) => void }) {
   const sortedTopics = [...topics].sort((a, b) => a.order - b.order);
   const [collapsed, setCollapsed] = useState<Set<string>>(() => {
     try {
@@ -570,7 +571,7 @@ export function LessonsTab({ c, topics, items, learners, onTab, onResults }: { c
         <span className="hint">or <Link to={`/resource-hub?classId=${encodeURIComponent(c.id)}`}>bring one from the Resource Hub</Link></span>
       </div>
     </div>
-    <ClassRail c={c} items={items} learners={learners ?? []} onTab={onTab} data={data} />
+    <ClassRail items={items} learners={learners ?? []} onTab={onTab} data={data} />
     </div>
   );
 }
@@ -601,7 +602,7 @@ function UpNext({ c, items }: { c: ClassDoc; items: Item[] }) {
 }
 
 // The side panel: what needs you, the learners and this month in numbers. Each opens its page.
-function ClassRail({ c, items, learners, onTab, data }: { c: ClassDoc; items: Item[]; learners: Learner[]; onTab?: (tab: 'learners' | 'reports' | 'discussion') => void; data: RowData }) {
+function ClassRail({ items, learners, onTab, data }: { items: Item[]; learners: Learner[]; onTab?: (tab: 'learners' | 'reports' | 'discussion', add?: boolean) => void; data: RowData }) {
   const now = Date.now();
   const empty = items.filter((i) => i.type !== 'flashcards' && !i.taskCount);
   const unplanned = items.filter((i) => i.type === 'lesson' && !i.schedule?.at && !i.hidden);
@@ -612,7 +613,7 @@ function ClassRail({ c, items, learners, onTab, data }: { c: ClassDoc; items: It
   const scrollTo = (i?: Item) => i && document.getElementById('item-' + i.id)?.scrollIntoView({ block: 'center' });
   if (waits.mark) needs.push({ n: waits.mark, text: waits.mark === 1 ? `answer to mark in “${firstWaiting('mark')?.title ?? ''}”` : 'answers to mark', go: () => scrollTo(firstWaiting('mark')) });
   if (waits.corrections) needs.push({ n: waits.corrections, text: waits.corrections === 1 ? 'correction waiting' : 'corrections waiting', go: () => scrollTo(firstWaiting('corrections')) });
-  if (!learners.length) needs.push({ n: 0, text: 'No learners yet. Share the class code.', go: () => onTab?.('learners') });
+  if (!learners.length) needs.push({ n: 0, text: tr('No learners yet. Add their names first.'), go: () => onTab?.('learners', true) });
   if (empty.length) needs.push({ n: empty.length, text: empty.length === 1 ? `“${empty[0].title}” has no tasks yet` : 'items with no tasks yet', go: () => document.getElementById('item-' + empty[0].id)?.scrollIntoView({ block: 'center' }) });
   if (dueSoon.length) needs.push({ n: dueSoon.length, text: dueSoon.length === 1 ? `“${dueSoon[0].title}” is due this week` : 'pieces of work due this week', go: () => onTab?.('reports') });
   const month = new Date(); month.setDate(1); month.setHours(0, 0, 0, 0);
@@ -659,7 +660,10 @@ function ClassRail({ c, items, learners, onTab, data }: { c: ClassDoc; items: It
             {learners.length > 8 && <li className="hint">and {learners.length - 8} more</li>}
           </ul>
         ) : (
-          <p className="hint">Learners appear here as they join with code {c.classCode}.</p>
+          <>
+            <p className="hint">{tr(HOW_LEARNERS_JOIN)}</p>
+            {onTab && <button type="button" className="btn" onClick={() => onTab('learners', true)}>{tr('Add learners')}</button>}
+          </>
         )}
       </section>
       <section className="rail-panel">

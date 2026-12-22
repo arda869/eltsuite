@@ -568,7 +568,7 @@ function AppScreen({ k, c }: { k: string; c: string }) {
 function Lessons() {
   return (
     <>
-      <p>A <b>class</b> holds its learners and its lessons. A <b>lesson</b> is a page of <b>tasks</b>; each task mixes text, pictures, sound and questions. Learners join with the class code and a PIN you give them: no email needed.</p>
+      <p>A <b>class</b> holds its learners and its lessons. A <b>lesson</b> is a page of <b>tasks</b>; each task mixes text, pictures, sound and questions. Add your learners’ names and each one gets a PIN. They sign in with the class code, their name and their PIN: no email needed.</p>
       <Privacy />
       <figure className="gu-fig wide">
         <svg viewBox="0 0 720 250" role="img" aria-label="A class holds lessons; the open lesson holds tasks; the open task is made of elements such as text, a gap fill, a recording and a timeline">

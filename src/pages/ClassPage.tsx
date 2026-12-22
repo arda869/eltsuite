@@ -24,6 +24,7 @@ import { CoverArt } from '../components/Covers';
 import { Notebook } from '../components/Notebook';
 import { Reports } from '../components/Reports';
 import { useAuth } from '../lib/auth';
+import { NAMES_FIRST } from '../lib/joining';
 import { JoinProjector } from '../components/JoinProjector';
 
 type Tab = 'lessons' | 'learners' | 'notebook' | 'reports' | 'discussion' | 'portfolio';
@@ -52,6 +53,8 @@ export function ClassPage() {
   const [params] = useSearchParams();
   const focusEntry = params.get('entry');
   const [tab, setTab] = useState<Tab>(params.get('tab') === 'discussion' || params.get('thread') ? 'discussion' : params.get('tab') === 'reports' ? 'reports' : params.get('tab') === 'portfolio' ? 'portfolio' : params.get('tab') === 'learners' || params.get('learner') ? 'learners' : 'lessons');
+  // Open the Learners tab with the names box ready (the Get started list, an empty class).
+  const [addNow, setAddNow] = useState(params.get('add') === '1');
   const [learnerOpen, setLearnerOpen] = useState(params.get('learner') ?? '');
   const [thread, setThread] = useState<string | null>(params.get('thread'));
   const { user } = useAuth();
@@ -184,6 +187,7 @@ export function ClassPage() {
                   </button>
                   <button type="button" onClick={() => setProjectQr(true)}>Project QR</button>
                 </span>
+                {learners.length === 0 && tab !== 'learners' && <button type="button" className="btn link small" onClick={() => (setAddNow(true), setTab('learners'))}>{tr(NAMES_FIRST)}</button>}
                 <VideoButton c={c} name={user?.displayName || 'Teacher'} teacher />
                 {c.meeting?.url && (
                   <a className="meet-link" href={c.meeting.url} target="_blank" rel="noopener noreferrer">
@@ -228,7 +232,7 @@ export function ClassPage() {
                   <button className={tab === 'lessons' ? 'on' : ''} onClick={() => setTab('lessons')}>
                     Lessons and work
                   </button>
-                  <button className={tab === 'learners' ? 'on' : ''} onClick={() => (setTab('learners'), setLearnerOpen(''))}>
+                  <button className={tab === 'learners' ? 'on' : ''} onClick={() => (setAddNow(false), setTab('learners'), setLearnerOpen(''))}>
                     {tr('Learners')} <span className="count">{learners.length}</span>
                   </button>
                   <button className={tab === 'discussion' ? 'on' : ''} onClick={() => setTab('discussion')}>
@@ -249,9 +253,9 @@ export function ClassPage() {
           {deleting && <DeleteClassDialog c={c} onClose={() => setDeleting(false)} onDeleted={() => navigate('/classes')} />}
 
           {tab === 'lessons' ? (
-            <LessonsTab c={c} topics={topics} items={items} learners={learners} onTab={(t) => setTab(t)} onResults={(i) => (setResultsItem(i), setTab('reports'))} />
+            <LessonsTab c={c} topics={topics} items={items} learners={learners} onTab={(t, add) => (setAddNow(!!add), setTab(t))} onResults={(i) => (setResultsItem(i), setTab('reports'))} />
           ) : tab === 'learners' ? (
-            <LearnersTab c={c} learners={learners} pins={pins} own={ownSecret} items={items} openId={learnerOpen} onOpen={setLearnerOpen} />
+            <LearnersTab c={c} learners={learners} pins={pins} own={ownSecret} items={items} openId={learnerOpen} onOpen={setLearnerOpen} startAdding={addNow} />
           ) : tab === 'portfolio' ? (
             <PortfolioTab c={c} learners={learners} items={items} />
           ) : tab === 'reports' ? (
