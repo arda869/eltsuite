@@ -6,11 +6,13 @@ async function blankTask(p){const gap=p.locator('.task-insert').last();await gap
 import {documentChrome,highlightJourney} from './tuesday-latest.mjs';
 import {documentSharing} from './document-sharing.mjs';
 import {standaloneLinksGone} from './standalone-links-gone.mjs';
+import {startPagesLook,startPagesFiles,startPagesTemplates} from './start-pages.mjs';
 import {resourcesLayout,fieldCut} from './resources-layout.mjs';
 import { editRefused, editTogether, editWords } from './pdf-edit-journey.mjs';
 import {chooseSelect} from './select.mjs';
 import {tuesdayForms,tuesdayLinks} from './tuesday.mjs';
 import {reviewAi,returnDuringAi,backgroundSongAudit,suiteCohesionAudit} from './cohesion.mjs';
+import {pageWidths} from './page-widths.mjs';
 // Smoke tests: the journeys teachers and learners take most, run in a real browser against the
 // app with stand-ins for Firebase (test/vite.config.ts). Run with: npm run smoke
 // Each journey fails on a crash in the page, a missing screen, or something that does not stay.
@@ -2128,6 +2130,11 @@ const J = {
   'Tuesday wishlist: available inline forms and separate sheets':async b=>{const s=await session(b,{owner:true});await tuesdayForms(s,BASE,newFile,axe,A11Y_FOUND);return s;},
   'Tuesday wishlist: internal document and classroom links persist':async b=>{const s=await session(b,{owner:true});await tuesdayLinks(s,BASE,newFile,axe,A11Y_FOUND);return s;},
   'Document sharing: organisation links, revocation and signed-out return':async b=>{const s=await session(b,{owner:true});await documentSharing(s,BASE,axe,A11Y_FOUND);return s;},
+  'Start pages: templates at the top, the same edges at every width, and folded away for good':async b=>{const s=await session(b);return startPagesLook(s,BASE,axe,A11Y_FOUND);},
+  'Start pages: recent files, sorting, filtering, cards and the menu, with delete undone':async b=>{const s=await session(b);return startPagesFiles(s,BASE,axe,A11Y_FOUND);},
+  'Start pages: every lesson template opens in the lesson editor and on paper':async b=>{const s=await session(b);return startPagesTemplates(s,BASE,axe,A11Y_FOUND,'lessons');},
+  'Start pages: every Collab template opens as its preview shows it':async b=>{const s=await session(b);return startPagesTemplates(s,BASE,axe,A11Y_FOUND,'collab');},
+  'Start pages: every page to write on opens as a PDF':async b=>{const s=await session(b);return startPagesTemplates(s,BASE,axe,A11Y_FOUND,'pdf');},
   'Old standalone tasks gone: a lesson task that was linked to one opens with its content in the editor, on paper, in Teaching, as a learner, in a lesson file, in the Resource Hub copy, in a shared copy and from search':async b=>{const s=await session(b);await standaloneLinksGone(s,BASE);return s;},
   'Tuesday latest: document menus, citation style and matching controls':async b=>{const s=await session(b,{owner:true});await documentChrome(s,BASE,newFile,axe,A11Y_FOUND);return s;},
   'Tuesday latest: highlight dialogue authoring, save and learner feedback':async b=>{const s=await session(b);await highlightJourney(s,BASE,axe,A11Y_FOUND);return s;},
@@ -2366,6 +2373,7 @@ const J = {
     await axe(s.p,'Visual question and picture editing',A11Y_FOUND);
     return s;
   },
+  'Page widths: the same clear space at both sides of every page, and the bar in one place':async b=>{const s=await session(b,{owner:true});return pageWidths(s,BASE);},
   'Suite cohesion: all app headers, menus, light and dark phone layouts': async b=>{const s=await session(b,{owner:true});await suiteCohesionAudit(s,BASE,A11Y_FOUND,axe);return s;},
   'Shared control gallery: states, choices, narrow screens and 200% zoom': async b=>{
     const s=await session(b,{owner:true});await s.p.goto(BASE+'/test/control-gallery.html');

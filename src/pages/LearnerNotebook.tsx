@@ -1,3 +1,4 @@
+import { PageFrame } from '../components/PageFrame';
 import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { collection, doc, onSnapshot, query, where } from 'firebase/firestore';
@@ -47,10 +48,10 @@ export function LearnerNotebook() {
         </span>
       </header>
       <LearnerNav on="notebook" phoneOnly />
-      <main className="nb-page">
+      <PageFrame kind="read" className="nb-page">
         <h1 className="page-title">Notebook</h1>
         <Notebook classId={classId} c={c} me={{ uid: user.uid, name: profile.displayName, learnerId: profile.learnerId, teacher: false }} items={items.filter((i) => !i.topicId || topics.some((t) => t.id === i.topicId))} topics={topics} focus={params.get('entry')} />
-      </main>
+      </PageFrame>
     </div>
   );
 }

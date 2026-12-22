@@ -1,0 +1,86 @@
+/* Start pages: the row of things to make (MakeRow), the template pages (Preview) and More templates.
+   --app and --app-deep are the app's colours, used lightly: a tint behind each page and its edge on hover. */
+.mk-make { container-type: inline-size; display: flex; flex-direction: column; gap: 16px; padding-bottom: 8px; }
+.mk-make-h { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.mk-make-h h2 { margin: 0; font: 600 22px/1.25 var(--serif); letter-spacing: -.01em; color: var(--ink); }
+.mk-grow { flex: 1; }
+.mk-fold { display: inline-flex; align-items: center; gap: 8px; height: 30px; padding: 0 8px; border: 0; border-radius: 8px; background: none; color: var(--muted); font: 500 13px var(--sans); cursor: pointer; }
+.mk-fold:hover { background: var(--surface); color: var(--ink); }
+.mk-make-h .btn { height: 36px; min-height: 36px; box-sizing: border-box; }
+html:root .mk-make-h .mk-more { padding: 0 16px; border: 1px solid var(--hair-strong); border-radius: 18px; background: var(--paper); color: var(--ink); }
+html:root .mk-make-h .mk-more:hover { border-color: var(--app-deep, var(--app)); background: color-mix(in srgb, var(--app) 6%, var(--paper)); }
+
+/* Whole cards of one width; when more are waiting in More templates, they are spread to both edges. */
+.mk-cards { list-style: none; margin: 0; padding: 0; display: flex; justify-content: flex-start; gap: 16px; }
+.mk-cards.full { justify-content: space-between; }
+.mk-cards > li { flex: none; width: 200px; }
+.mk-card { display: flex; flex-direction: column; align-items: stretch; width: 100%; height: 100%; padding: 0; border: 0; border-radius: 12px; background: none; color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
+.mk-card b { margin-top: 8px; font: 600 14px/1.35 var(--sans); }
+.mk-about { margin-top: 2px; font: 12.5px/1.35 var(--sans); color: var(--muted); }
+.mk-card:disabled { cursor: default; opacity: .6; }
+.mk-card:focus-visible { outline: 2px solid var(--app-deep, var(--accent-text)); outline-offset: 4px; }
+.mk-tile { position: relative; display: block; height: 184px; box-sizing: border-box; padding: 12px 12px 0; border-radius: 12px; overflow: hidden; background: color-mix(in srgb, var(--app) 9%, var(--surface)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--app) 14%, transparent); }
+.mk-tile::after { content: ''; position: absolute; inset: 0; border-radius: 12px; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--app) 14%, transparent); pointer-events: none; }
+.mk-card:hover:not(:disabled) .mk-tile::after, .mk-card[aria-pressed='true'] .mk-tile::after { box-shadow: inset 0 0 0 2px var(--app-deep, var(--app)); }
+
+/* A page. Paper is white and its ink dark whatever the theme, as it will print. */
+.mk-paper {
+  --ink: #262420; --muted: #66615b; --paper: #fff; --paper-soft: #f6f5f2; --surface: #f4f3f0; --hair: #e2dfda; --hair-strong: #c9c5be; --accent: #d98f63; --dp: #2f6f9f;
+  position: relative; display: block; width: 100%; aspect-ratio: 794 / 1123; overflow: hidden; border-radius: 4px 4px 0 0; background: #fff; color: #262420; box-shadow: 0 1px 3px rgba(40, 34, 28, .16), 0 6px 18px -10px rgba(40, 34, 28, .3); pointer-events: none; user-select: none;
+}
+:root[data-theme='dark'] .mk-paper { filter: brightness(.9); }
+.mk-sheet { position: absolute; left: 0; top: 0; display: block; transform-origin: 0 0; }
+.mk-page { display: block; }
+.mk-blank { display: grid; place-items: start center; padding-top: 52px; box-sizing: border-box; color: color-mix(in srgb, var(--app) 85%, #000); }
+.mk-doc { box-sizing: border-box; height: 100%; padding: 72px 72px 0; color: #262420; }
+.mk-doc .dp-h1 { margin: 0 0 18px; font-size: 40px; color: #262420; }
+.mk-doc .ProseMirror { min-height: 0; color: #262420; }
+.mk-doc .mk-check { display: block; width: 17px; height: 17px; box-sizing: border-box; border: 1.5px solid #8d877f; border-radius: 4px; background: #fff; }
+.mk-doc .ProseMirror table { width: 100%; }
+.mk-wait { display: flex; flex-direction: column; gap: 26px; padding: 0 60px; height: 100%; box-sizing: border-box; background: linear-gradient(#ecebe7, #ecebe7) 0 0 / 100% 113px no-repeat; padding-top: 170px; }
+.mk-wait i { height: 16px; border-radius: 8px; background: #ecebe7; }
+.mk-wait i:nth-child(1) { width: 40%; }
+.mk-wait i:nth-child(4) { width: 70%; }
+
+/* More templates */
+html:root .mk-win { --wn-w: 1120px; --wn-h: 780px; }
+.mk-win .mk-back { display: none; align-items: center; gap: 8px; }
+.mk-win .wn-foot .btn.primary { gap: 8px; }
+.mk-list { flex: 1; min-width: 0; padding: 4px 24px 24px; overflow-y: auto; overscroll-behavior: contain; }
+.mk-list h3 { margin: 24px 0 12px; font: 600 16px/1.3 var(--sans); color: var(--ink); }
+.mk-groups { position: sticky; top: -4px; z-index: 1; display: flex; flex-wrap: wrap; gap: 8px; margin: 0 -8px; padding: 12px 8px; background: var(--paper); }
+.mk-groups button { height: 30px; padding: 0 12px; border: 1px solid var(--hair-strong); border-radius: 15px; background: none; color: var(--ink); font: 500 13px var(--sans); cursor: pointer; }
+.mk-groups button:hover { border-color: var(--app-deep, var(--app)); }
+.mk-groups button[aria-pressed='true'] { background: var(--app-deep, var(--app)); border-color: transparent; color: #fff; }
+.mk-grid { align-items: start; display: grid; grid-template-columns: repeat(auto-fill, minmax(176px, 1fr)); gap: 24px 16px; }
+.mk-look { flex: none; width: 400px; box-sizing: border-box; display: flex; flex-direction: column; gap: 16px; padding: 24px; overflow-y: auto; background: color-mix(in srgb, var(--app) 6%, var(--surface)); border-left: 1px solid var(--hair); }
+.mk-look h3 { margin: 0 0 4px; font: 600 20px/1.25 var(--serif); color: var(--ink); }
+.mk-look p { margin: 0; font: 13.5px/1.45 var(--sans); color: var(--ink); }
+.mk-look-p .mk-paper { border-radius: 4px; }
+
+@media (max-width: 1024px) { .mk-cards > li { width: 176px; } .mk-tile { height: 168px; } .mk-look { width: 320px; padding: 16px; } }
+@media (max-width: 640px) {
+  /* The heading keeps to one line, so the buttons move to the next. */
+  .mk-make-h h2 { white-space: nowrap; }
+  .mk-make { gap: 12px; }
+  .mk-make-h { gap: 8px; }
+  .mk-make-h h2 { flex: 1; }
+  .mk-make-h .mk-grow { display: none; }
+  .mk-make-h .af-head { flex: 1; }
+  .mk-make-h .af-head .btn, .mk-make-h .mk-more { flex: 1; }
+  .mk-cards, .mk-cards.full { justify-content: flex-start; gap: 12px; overflow-x: auto; scroll-snap-type: x proximity; margin-inline: -16px; padding: 2px 16px 8px; scroll-padding-inline: 16px; scrollbar-width: none; }
+  .mk-cards > li { width: 152px; scroll-snap-align: start; }
+  .mk-tile { height: 144px; }
+  .mk-list { padding: 4px 16px 16px; }
+  .mk-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 12px; }
+  .mk-look { display: none; width: auto; border-left: 0; }
+  .mk-win.looking .mk-list { display: none; }
+  .mk-win.looking .mk-look { display: flex; flex: 1 0 auto; }
+  .mk-win.looking .mk-back { display: inline-flex; }
+  .mk-win:not(.looking) .wn-foot { display: none; }
+}
+@media print { .mk-make { display: none; } }
+
+/* In My Files, under its heading */
+.fh-main .mk-make { margin-top: 16px; padding-bottom: 16px; }
+.fh-main .mk-make-h h2 { font-size: 18px; }

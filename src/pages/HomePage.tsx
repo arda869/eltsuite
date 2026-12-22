@@ -1,3 +1,4 @@
+import { PageFrame } from '../components/PageFrame';
 import { FileLink, useOpenFile } from '../lib/openFile';
 import { openDocPicture } from '../lib/pictures';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
@@ -330,7 +331,7 @@ export function HomePage() {
       <TopBar>
         <MainNav on="home" />
       </TopBar>
-      <main className="hm hm2 hm-tiles">
+      <PageFrame kind="plain" className="hm-page"><div className="hm hm2 hm-tiles">
         <section className={'ht-hello' + (liveNow.length ? ' is-live' : '')} aria-label="Today">
           <span className="ht-face">
             {profile?.avatar ? <Avatar k={profile.avatar} name={name} size={56} /> : user?.photoURL ? <img src={user.photoURL} alt="" referrerPolicy="no-referrer" /> : <Avatar name={profile?.displayName || user?.displayName || ''} size={56} />}
@@ -384,7 +385,7 @@ export function HomePage() {
             <button type="button" className="btn ghost" onClick={() => setEditing(true)}><UiIcon name="edit" size={15} /> Change Home</button>
           )}
         </footer>
-      </main>
+      </div></PageFrame>
     </div>
   );
 }
