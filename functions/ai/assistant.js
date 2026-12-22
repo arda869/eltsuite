@@ -24,7 +24,7 @@ import { teachingCoach } from './coach.js';
 import { validateTrainingProfile, trainingActivitySchema, trainingInstructions, trainingActivityInstructions } from './training.js';
 import { activitySchema, activityInstructions, checkActivities, nativeTask, nativeVersions } from './activities.js';
 import { collectEvidence, classProfile } from './context.js';
-import { isAbandonedJob } from './jobs.js';
+import { isAbandonedJob, requestFingerprints } from './jobs.js';
 import { warn } from 'firebase-functions/logger';
 import { GenerationError, describeFailure } from './errors.js';
 import {HttpsError } from 'firebase-functions/v2/https';
@@ -174,7 +174,9 @@ export const lessonAssistant = onCall({ region: 'us-central1', secrets: [], memo
   payload.classMedia=await taskMediaContext({db,uid,cls,tasks:[],direction:[brief.objectives,brief.context,d.revision?.instructions].filter(Boolean).join(' '),title:d.plan?.title??brief.topic});
   if(revision){const {sourceEvidence:unused,...currentDraft}=revision.current;Object.assign(payload,{currentDraft,requestedChanges:revision.instructions});if(d.action==='activities')payload.approvedPlan={title:d.plan.title,mainAim:d.plan.mainAim,stages:outlineFromPlan(d.plan).stages};}
   if (JSON.stringify(payload).length > 200000) fail('This draft is too large for one request.');
-  const fingerprint = createHash('sha256').update(JSON.stringify({ classId: d.classId, action: d.action, brief, creationType, ...(revision?{revision:{instructions:revision.instructions,current:revision.current}}:{}), useEvidence:d.useEvidence===true, useLearnerMemories:d.useLearnerMemories===true, memoryIds:d.useLearnerMemories===true?d.memoryIds:[], ...(d.action==='plan'?{outline:d.outline}:{}), ...(d.action==='activities'?{plan:d.plan}:{}) })).digest('hex');
+  const fingerprintFor = creationType => createHash('sha256').update(JSON.stringify({ classId: d.classId, action: d.action, brief, creationType, ...(revision?{revision:{instructions:revision.instructions,current:revision.current}}:{}), useEvidence:d.useEvidence===true, useLearnerMemories:d.useLearnerMemories===true, memoryIds:d.useLearnerMemories===true?d.memoryIds:[], ...(d.action==='plan'?{outline:d.outline}:{}), ...(d.action==='activities'?{plan:d.plan}:{}) })).digest('hex');
+  // A request sent as an exam also matches a job started before exams became self-practice.
+  const fingerprints = requestFingerprints(d.creationType, fingerprintFor), fingerprint = fingerprints[0];
   const job = db.doc(`aiPrivate/${uid}/jobs/${d.requestId}`);
   const day = new Date().toISOString().slice(0, 10), quota = db.doc(`aiPrivate/${uid}/usage/${day}`), globalQuota = db.doc(`aiUsage/${day}`);
   const usagePolicy = await usageContext(db, req.auth);
@@ -184,7 +186,7 @@ export const lessonAssistant = onCall({ region: 'us-central1', secrets: [], memo
   const existing = await db.runTransaction(async tx => {
     const [j, q, g, b] = await Promise.all([tx.get(job), tx.get(quota), tx.get(globalQuota), tx.get(budget)]);
     if (j.exists) {
-      if (j.get('fingerprint') !== fingerprint) fail('Use a new request for a changed brief.');
+      if (!fingerprints.includes(j.get('fingerprint'))) fail('Use a new request for a changed brief.');
       if (j.get('status') === 'completed') return { kind: 'completed', result: readGenerationResult(j.data()) };
       if(j.get('status')==='failed'&&j.get('failure')?.phase==='review'&&j.get('checkpointJson')&&j.get('budgetMonth')===month&&j.get('expiresAt')?.toMillis?.()>Date.now()) {
         selectCostFeature({outline:'lessonOutline',plan:'lessonPlan',activities:'lessonActivities'}[d.action],req.auth.uid);
