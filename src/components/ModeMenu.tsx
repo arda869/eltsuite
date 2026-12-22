@@ -46,12 +46,12 @@ export function ModeMenu({ mode, live, online = 0, onMode, viewAs, children, noE
           <Chevron open={open} className="mode-caret" />
         </button>
       ) :
-      <button type="button" className={'mode-btn m-' + mode + (live ? ' live' : '') + (main ? ' is-primary' : '')} aria-label={main ? undefined : cur.label} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
-        {live && <span className="live-dot" aria-hidden="true" />}
+      <button type="button" className={'mode-btn m-' + mode + (live ? ' live' : '') + (main ? ' is-primary' : '')} aria-label={main && !live ? undefined : cur.label} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
         <UiIcon name={main ? 'sync' : cur.icon} />
         {/* In a lesson's bar the button is the lesson's main action: Teach live. Editing and As a learner have their own places. */}
         <span className="mode-label">
-          {main ? (live ? 'Teaching live' : 'Teach live') : cur.label}
+          {/* The bar's Live chip already says it is live. */}
+          {main ? (live ? 'Teaching' : 'Teach live') : cur.label}
           {!main && live && mode === 'edit' ? ' · live' : ''}
         </span>
         <Chevron open={open} className="mode-caret" />
