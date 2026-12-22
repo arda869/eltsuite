@@ -290,7 +290,7 @@ export function StudioSession() {
               </span>
             </div>
           ) : (
-            <SoundEditor source={editing} classId={'user:' + me.uid} backLabel="Back to the studio" onBack={() => setEditing(null)} onSaved={() => setSaved(true)} />
+            <SoundEditor rec={'together:' + id} source={editing} classId={'user:' + me.uid} backLabel="Back to the studio" onBack={() => setEditing(null)} onSaved={() => setSaved(true)} />
           )}
         </main>
       </div>

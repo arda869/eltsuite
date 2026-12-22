@@ -374,3 +374,5 @@ createRoot(document.getElementById('root')!).render(
   </StrictMode>,
 );
 startServiceWorker();
+// Unsaved recordings kept in this browser go after 30 days, even if no recording is opened.
+try { if (localStorage.getItem('ll.recordingDrafts')) window.setTimeout(() => void import('./media/draftStore').then((m) => m.sweepDrafts()).catch(() => {}), 8000); } catch { /* no storage here */ }

@@ -777,7 +777,7 @@ export function VideoEditor({ initialFile, classId, onSaved, onBack }: Props) {
   const timelineWidth = Math.max(900, (duration(p) + 10) * zoom);
   const locked = !!busy || exportProgress !== null;
   return (
-    <div className="daw sx vx" aria-label="Video editor" style={panels.style}>
+    <div className="daw sx vx" aria-label="Video editor" data-own-keys="" style={panels.style}>
       <header className="sx-bar">
         <Link
           to={from?.to ?? "/"}

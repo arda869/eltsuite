@@ -97,10 +97,10 @@ export function MediaDialog({ classId, tab: start = 'record', onPick, onClose, f
     { k: 'record', label: 'Record', icon: 'mic', about: 'Record your voice here and tidy it up.' },
     { k: 'link', label: 'YouTube or link', icon: 'link', about: 'Nothing is uploaded, so links take no space.' },
   ];
-  if (videoFile) return createPortal(<div className="sx-full" role="dialog" aria-label="Video editor"><Suspense fallback={<div role="status">Opening the video editor…</div>}><VideoEditor initialFile={videoFile} classId={classId} onBack={onClose} onSaved={s => onPick({ ...s, kind: 'video' })} /></Suspense></div>, document.body);
+  if (videoFile) return createPortal(<div className="sx-full" role="dialog" aria-modal="true" aria-label="Video editor"><Suspense fallback={<div role="status">Opening the video editor…</div>}><VideoEditor initialFile={videoFile} classId={classId} onBack={onClose} onSaved={s => onPick({ ...s, kind: 'video' })} /></Suspense></div>, document.body);
   if (source)
     return createPortal(
-      <div className="sx-full" role="dialog" aria-label="Recording editor" onKeyDown={(e) => e.stopPropagation()}>
+      <div className="sx-full" role="dialog" aria-modal="true" aria-label="Recording editor" onKeyDown={(e) => e.stopPropagation()}>
         <SoundEditor
           source={source}
           classId={classId}
