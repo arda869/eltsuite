@@ -233,7 +233,7 @@ try {
     spill: [...document.querySelectorAll('.page .pa-snap-card, .page .pa-ct, .page .pa-ct-rules, .page .pa-ct-set')].filter(x => { const r = x.getBoundingClientRect(), page = x.closest('.page').getBoundingClientRect(); return r.right > page.right + 1 || r.bottom > page.bottom + 1 || r.left < page.left - 1; }).length,
     text: document.body.innerText,
   }));
-  assert.ok(paper.snap >= GROUPS.flat().length && paper.snap % GROUPS.flat().length === 0, 'every Snap card prints to cut out, in whole sets'); assert.equal(paper.spaces, SPACES.length); assert.equal(paper.counters, 0); assert.ok(paper.land, 'the board has a landscape page'); assert.match(paper.text, /coins? as your counter/i);
+  assert.ok(paper.snap >= GROUPS.flat().length && paper.snap % GROUPS.flat().length === 0, 'every Snap card prints to cut out, in whole sets'); assert.equal(paper.spaces, SPACES.length); assert.equal(paper.counters, 0); assert.ok(paper.land, 'the board has a landscape page'); assert.match(paper.text, /Each learner needs (a coin or a small object as a counter|\d+ coins or small objects as counters)/, 'the teacher’s page says what to bring');
   assert.equal(paper.spill, 0, 'nothing runs off the page');
   assert.match(paper.text, /big = large = huge/, 'the answer key lists the groups');
   assert.match(paper.text, /goes back to Start/);

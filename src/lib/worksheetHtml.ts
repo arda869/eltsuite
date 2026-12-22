@@ -1108,6 +1108,13 @@ ${templates}
       var part = last.cloneNode(false);
       restEl.insertBefore(part, restEl.firstChild);
       cut(col, last, part);
+      // What is left of it is still too tall (a list of answers that can't be cut): it goes on whole.
+      if (over(col) && el.children.length > 1) {
+        while (part.firstChild) last.appendChild(part.firstChild);
+        restEl.removeChild(part);
+        restEl.insertBefore(last, restEl.firstChild);
+        continue;
+      }
       if (!part.children.length) restEl.removeChild(part);
       return;
     }
