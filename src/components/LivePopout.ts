@@ -62,6 +62,7 @@ export function useLivePopout(sessionKey: string, { title = 'Live teaching contr
       const base = doc.createElement('base'); base.href = document.baseURI; doc.head.appendChild(base);
       document.head.querySelectorAll('link[rel="stylesheet"], style').forEach(style => doc.head.appendChild(style.cloneNode(true)));
       doc.title = title;
+      doc.documentElement.lang = document.documentElement.lang || 'en-GB';
       doc.documentElement.dataset.theme = document.documentElement.dataset.theme ?? '';
       doc.body.className = className;
       const target = doc.createElement('div'); target.id = 'live-popout-root'; doc.body.appendChild(target);

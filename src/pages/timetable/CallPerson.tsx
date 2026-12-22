@@ -50,27 +50,27 @@ export function CallPerson({ calls, onClose }: { calls: Calls; onClose: () => vo
   }
 
   return (
-    <div className="rm-callcard">
+    <div className="ttc-callcard">
       <h2>Call a person</h2>
-      <label className="rm-search">
+      <label className="ttc-search">
         <UiIcon name="search" size={16} />
         <input type="search" data-autofocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Colleague or learner" aria-label="Find a colleague or learner to call" />
       </label>
-      {label && <span className="rm-label">{label}</span>}
+      {label && <span className="ttc-label">{label}</span>}
       {list.length > 0 ? (
-        <ul className="rm-list">
+        <ul className="ttc-list">
           {list.map((e) => {
             const on = e.chat ? callOn(e.chat) : null;
             return (
-              <li key={e.key} className={'rm-row' + (calling === e.key ? ' busy' : '')}>
+              <li key={e.key} className={'ttc-row' + (calling === e.key ? ' busy' : '')}>
                 {e.group ? (
-                  <span className="rm-face rm-group" aria-hidden="true">
+                  <span className="ttc-face ttc-group" aria-hidden="true">
                     <UiIcon name="groups" size={18} />
                   </span>
                 ) : (
-                  <PersonFace id={e.faceId} name={e.name} size={38} status={e.teacher} className="rm-face" />
+                  <PersonFace id={e.faceId} name={e.name} size={38} status={e.teacher} className="ttc-face" />
                 )}
-                <span className="rm-row-t">
+                <span className="ttc-row-t">
                   <b>{e.name}</b>
                   <span className="hint">{calling === e.key ? 'Calling…' : e.sub}</span>
                 </span>
@@ -86,15 +86,15 @@ export function CallPerson({ calls, onClose }: { calls: Calls; onClose: () => vo
           })}
         </ul>
       ) : term ? (
-        <p className="rm-none">No one called “{q.trim()}” in your classes or colleagues.</p>
+        <p className="ttc-none">No one called “{q.trim()}” in your classes or colleagues.</p>
       ) : !dir ? (
-        <p className="rm-none">Finding the people you work with…</p>
+        <p className="ttc-none">Finding the people you work with…</p>
       ) : (
-        <p className="rm-none">
+        <p className="ttc-none">
           No one to call yet. Add learners to a class, or <Link to="/colleagues">invite a colleague</Link>.
         </p>
       )}
-      <div className="rm-callfoot">
+      <div className="ttc-callfoot">
         <button type="button" className="btn small-btn" disabled={calls.making} onClick={() => void calls.makeLink().then((ok) => ok && onClose())} data-tip="Starts a video call now. Anyone you send the link to can join.">
           <UiIcon name="link" size={14} /> {calls.making ? 'Starting…' : 'Start a call with a link'}
         </button>

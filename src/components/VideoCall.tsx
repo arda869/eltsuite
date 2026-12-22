@@ -6,10 +6,10 @@ import { openCall, useOpenCall } from '../lib/calls';
 
 // The class's own video room (made by scripts/video.mjs). Teachers join as hosts: mute, remove,
 // share the screen. It opens in the Rooms call window, beside the lesson or the whole screen.
-export async function joinClassVideo(c: Pick<ClassDoc, 'id' | 'name' | 'video'>, teacher?: boolean, room?: { url: string; title: string }) {
+export async function joinClassVideo(c: Pick<ClassDoc, 'id' | 'name' | 'video'>, teacher?: boolean, room?: { url: string; title: string; group?: string }, start: { micOff?: boolean; camOff?: boolean } = {}) {
   if (!room && !c.video?.url) return;
   const token = teacher && !room ? ((await getDoc(doc(db, 'classes', c.id, 'video', 'host')).catch(() => null))?.data()?.token as string | undefined) : undefined;
-  openCall({ url: room?.url ?? c.video!.url, title: room?.title ?? c.name, sub: room ? c.name : 'Class video room', kind: 'video', token, classId: c.id });
+  openCall({ url: room?.url ?? c.video!.url, title: room?.title ?? c.name, sub: room ? c.name : 'Class video room', kind: 'video', token, classId: c.id, ...(room?.group ? { group: room.group } : {}), ...start });
 }
 
 // The button that opens it: shown once the class has its room.

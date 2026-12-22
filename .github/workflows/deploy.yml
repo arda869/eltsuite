@@ -47,7 +47,7 @@ jobs:
       - name: Feature discovery privacy rules
         run: |
           # Match PR checks: respect the app lockfile and keep the Firebase CLI in npx's tool cache.
-          npx --yes firebase-tools@14 emulators:exec --only firestore --project demo-feature-discovery "node test/discovery/access.mjs && ONBOARDING_TEST_PROJECT=demo-feature-discovery node test/onboarding-access.mjs && ANSWER_TEST_PROJECT=demo-feature-discovery node test/learner-answer-access.mjs && node test/invitation-requests-access.mjs && SONG_TEST_PROJECT=demo-feature-discovery node test/speech/song-jobs.mjs"
+          npx --yes firebase-tools@14 emulators:exec --only firestore --project demo-feature-discovery "node test/discovery/access.mjs && ONBOARDING_TEST_PROJECT=demo-feature-discovery node test/onboarding-access.mjs && ANSWER_TEST_PROJECT=demo-feature-discovery node test/learner-answer-access.mjs && GROUPS_TEST_PROJECT=demo-feature-discovery node test/group-rooms-access.mjs && node test/invitation-requests-access.mjs && SONG_TEST_PROJECT=demo-feature-discovery node test/speech/song-jobs.mjs"
       - name: Resource Hub draft, edition and shelf access
         run: npx --yes firebase-tools@14 emulators:exec --only firestore --project demo-resource-hub 'node test/resource-hub-access.mjs' && node --test test/resource-hub-metrics.mjs test/resource-lesson-live.mjs
       - name: Standalone lesson live teaching journey (Firebase simulated)
@@ -83,7 +83,7 @@ jobs:
       - name: Applied Linguistics privacy and reuse journeys
         run: npx --yes firebase-tools@14 emulators:exec --only firestore --project demo-linguistics "node functions/linguistics/integration.mjs"
       - name: Video editor and storyboard checks
-        run: node --test test/video-model.test.mjs test/video-provider.test.mjs test/video-inline.test.mjs test/video-secret-binding.test.mjs test/video-connection.test.mjs
+        run: node --test test/room-plan.test.mjs test/call-engine.test.mjs test/video-model.test.mjs test/video-provider.test.mjs test/video-inline.test.mjs test/video-secret-binding.test.mjs test/video-connection.test.mjs
       - name: Video access rules and service checks
         run: npx --yes firebase-tools@14 emulators:exec --only firestore --project demo-video-editor "node test/video-access.mjs"
       - name: Independent teacher-trainer permission rules

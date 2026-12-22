@@ -5,7 +5,7 @@ import { addGroupSet, autoGroups, averageScores, deleteGroupSet, groupsByScore, 
 
 type Person = { id: string; name: string };
 
-// Group sets for a class: make them at random, by level or by hand, and drag learners between rooms.
+// Group sets for a class: make them at random, by level or by hand, and drag learners between groups.
 // Inside a room, the order gives each learner's role (A, B, C…) for role cards.
 // `start`: the set to open first, or 'new' to start making one (from a task's Groupings).
 export function GroupsDialog({ classId, roster, sets, activeId, onActivate, onClose, start }: { classId: string; roster: Person[]; sets: GroupSet[]; activeId?: string | null; onActivate?: (id: string | null) => void; onClose: () => void; start?: string }) {
@@ -21,7 +21,7 @@ export function GroupsDialog({ classId, roster, sets, activeId, onActivate, onCl
       <div className="dialog groups-dialog" role="dialog" aria-label="Groupings" onClick={(e) => e.stopPropagation()}>
         <div className="gd-head">
           <h2 style={{ margin: 0 }}>Groupings</h2>
-          <span className="hint">Saved ways to split the class. Name rooms to match your Zoom breakout rooms.</span>
+          <span className="hint">Saved ways to split the class. An online lesson starts its groups from the one you’re using.</span>
           <button type="button" className="icon-btn gd-close" aria-label="Close" onClick={onClose}>
             ×
           </button>
@@ -65,7 +65,7 @@ export function GroupsDialog({ classId, roster, sets, activeId, onActivate, onCl
 }
 
 function NewSet({ classId, roster, count, onMade }: { classId: string; roster: Person[]; count: number; onMade: (id: string) => void }) {
-  const [name, setName] = useState(count ? `Groups ${count + 1}` : 'Pairs');
+  const [name, setName] = useState(count ? `Groups ${count + 1}` : 'Groups of two');
   const [how, setHow] = useState<'pairs' | 'size' | 'level' | 'empty'>('pairs');
   const [size, setSize] = useState(3);
   const [n, setN] = useState(2);
@@ -89,15 +89,15 @@ function NewSet({ classId, roster, count, onMade }: { classId: string; roster: P
     <div className="gd-new">
       <label className="field">
         <span>Name</span>
-        <input value={name} onChange={(e) => setName(e.target.value)} placeholder="For example: BOR today" />
+        <input value={name} onChange={(e) => setName(e.target.value)} placeholder="For example: Tuesday’s groups" />
       </label>
       <div className="gd-how" role="radiogroup" aria-label="How to make the groups">
         {(
           [
-            ['pairs', 'Random pairs', 'Odd numbers make one group of three.'],
+            ['pairs', 'Random groups of two', 'Odd numbers make one group of three.'],
             ['size', 'Random groups', ''],
             ['level', 'Level groups', 'Learners with similar scores work together.'],
-            ['empty', 'I’ll put learners in groups', 'Start with two empty rooms and drag learners in.'],
+            ['empty', 'I’ll put learners in groups', 'Start with two empty groups and drag learners in.'],
           ] as const
         ).map(([k, label, hint]) => (
           <label key={k} className={'gd-opt' + (how === k ? ' on' : '')}>

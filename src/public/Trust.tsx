@@ -75,6 +75,7 @@ export const TRUST: TrustDoc[] = [
         <li>Your account and work: for as long as you have an account. When you delete your account, your classes, lessons and learners’ work are removed from the service.</li>
         <li>A class: until the teacher deletes it.</li>
         <li>Recordings of online lessons: {RECORDING_DAYS} days, or until the teacher deletes them.</li>
+        <li>In an online lesson’s call: whether a learner’s microphone works, how good their connection is, and who in their group has dropped out. Only their teacher sees it, and it goes when they leave or the lesson ends.</li>
         <li>Invitations: until they’re used or withdrawn.</li>
         <li>AI test copies: 14 days, and only during an agreed testing window.</li>
         <li>Technical and security records: only as long as we need them to keep the service safe.</li>
@@ -97,7 +98,7 @@ export const TRUST: TrustDoc[] = [
       'Questions? Ask your teacher.',
     ],
     sections: [
-      { id: 'keep', h: 'What we keep', body: <ul><li>Your name, as your teacher typed it.</li><li>Your picture, if you choose one.</li><li>Your PIN or password, kept safe.</li><li>Your answers, recordings, posts and messages in your class.</li></ul> },
+      { id: 'keep', h: 'What we keep', body: <ul><li>Your name, as your teacher typed it.</li><li>Your picture, if you choose one.</li><li>Your PIN or password, kept safe.</li><li>Your answers, recordings, posts and messages in your class.</li><li>In an online lesson, your teacher can see if your microphone and connection work. This goes when you leave the lesson.</li></ul> },
       { id: 'recording', h: 'When a lesson is recorded', body: <p>Some teachers can record an online lesson. If your teacher does this, you see “This lesson is being recorded” in the call. The recording can have your voice and your camera in it. You can turn off your camera and microphone. Your teacher can watch it, and can share it with your class. We delete it after {RECORDING_DAYS} days.</p> },
       { id: 'see', h: 'Who can see it', body: <ul><li>Your teacher can see your work in the class.</li><li>Your classmates can see things you share with the class, such as board posts.</li><li>Other people can’t see your work.</li></ul> },
       { id: 'ai', h: 'Computers that help', body: <p>Some activities use a computer helper (AI). For example, it can listen to your speaking and give tips. It gets only what it needs for that activity. It doesn’t keep your work.</p> },

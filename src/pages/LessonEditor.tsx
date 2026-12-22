@@ -23,7 +23,13 @@ import { questionCount } from '../components/TaskRenderer';
 import { isAnswered, scoreTask } from '../lib/questions';
 import { NSelect } from '../components/Select';
 import { TeacherLiveVideo } from '../components/LiveVideo';
+import { RecordButton } from '../components/LessonRecording';
 import { LessonRecordingsDialog, useHasRecordings } from '../components/Recordings';
+import { LessonCall, type Stage } from '../components/rooms/LessonCall';
+import { Safe } from '../components/rooms/parts';
+import { useLessonScreen } from '../lib/roomsSwitch';
+import { useOpenCall } from '../lib/calls';
+import { clearReady, endGroups, useRooms } from '../lib/groupRooms';
 import { setActivity } from '../lib/status';
 import { tr, useClassTerms } from '../lib/terms';
 import { LIVE_BEAT } from '../lib/live';
@@ -78,7 +84,7 @@ import { isLive, liveRef, revealedCount, revealedSingles, revealedSubset, setLiv
 import { TEXT_SCALE } from '../lib/auth';
 import { resolveSpelling } from '../spelling/model';
 import { NoticeToasts } from '../components/NoticeToasts';
-import { PickedBanner, SpotlightCard, TimerChip, TimerMenu } from '../components/LiveExtras';
+import { PickedBanner, SpotlightCard, TimerChip, TimerLeft, TimerMenu } from '../components/LiveExtras';
 import { ReactionBurst } from '../components/ReactionBurst';
 import { AnnounceDialog } from '../components/AnnounceDialog';
 import { claimClass, clearAllHands, useSignals } from '../lib/session';
@@ -786,9 +792,19 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
   const { popout, popOut, dock, blocked: popoutBlocked, size: popoutSize, resize: resizePopout } = useLivePopout(`${classId}-${itemId}`, { sizes: LIVE_POPOUT_SIZES, sizeKey: 'live' });
   // While the teacher shares their screen in a call, the docked live answers stay off it.
   const sharingScreen = useEngine().sharing;
+  // An online lesson's call sits in the lesson (components/rooms). The hosts are where it draws.
+  const callScreenOn = useLessonScreen() !== false;
+  const [callFailed, setCallFailed] = useState(false);
+  const callOpen = useOpenCall();
+  const [callPane, setCallPane] = useState<HTMLElement | null>(null);
+  const [callWindow, setCallWindow] = useState<HTMLElement | null>(null);
+  const [callCenter, setCallCenter] = useState<HTMLElement | null>(null);
+  const [callStrip, setCallStrip] = useState<HTMLElement | null>(null);
+  const [callStage, setCallStage] = useState<Stage>('task');
+  const groupRooms = useRooms(isFile ? '' : classId, teachingHere && !!live?.groupsOn);
   useEffect(() => { if (!teachingHere) dock(); }, [teachingHere, dock]);
   // The separate window's own title says what it shows, for the taskbar and window switcher.
-  useEffect(() => { if (popout) popout.window.document.title = `Live answers · ${task?.title || 'Task'} · ELT Suite`; }, [popout, task?.title]);
+  useEffect(() => { if (popout) popout.window.document.title = `${callDocked ? 'Call and live answers' : 'Live answers'} · ${task?.title || 'Task'} · ELT Suite`; }, [popout, task?.title, callOpen?.url]);
   const [fullscreen, setFullscreen] = useState(false);
   const presentRef = useRef(present);
   presentRef.current = present;
@@ -814,7 +830,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
     document.addEventListener('keydown', esc);
     return () => (document.removeEventListener('mousedown', close), document.removeEventListener('keydown', esc));
   }, [activityOpen]);
-  // Show menu in the teaching bar: Project QR, full screen and where the live answers are.
+  // The Show menu in the teaching bar: Project QR, full screen and where the live answers are.
   const [showOpen, setShowOpen] = useState(false);
   const showRef = useRef<HTMLSpanElement>(null);
   useEffect(() => {
@@ -969,10 +985,12 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
     setPreview(false);
     setBoardView(false);
     // A Flashcards race ends with the lesson, so phones go back to it.
-    if (teachingHere) { await setLive(classId, { teaching: false, sync: false, board: null }); void endRace(classId).catch(() => {}); }
+    // Groups in their own rooms end with the lesson too, and the rooms are given back.
+    if (teachingHere) { if (live?.groupsOn) await endGroups(classId, groupRooms).catch((e) => console.error(e)); await setLive(classId, { teaching: false, sync: false, board: null, groupsOn: null, compare: null }); void clearReady(classId).catch(() => {}); setCallStage('task'); void endRace(classId).catch(() => {}); }
     else
       await setLive(classId, {
         sync: false,
+        groupsOn: null, compare: null, show: null, mics: null,
         teaching: true,
         itemId,
         taskId: selected,
@@ -1494,6 +1512,10 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
   // Presenting, or sharing the screen in a call, is what learners see: live answers stay in the teacher’s own window then.
   const liveReady = !!(task && draft && teachingHere && !editWhileTeaching && !preview && previewKey);
   const livePlace = liveAnswersPlace({ present, popped: !!popout, sharing: sharingScreen });
+  const callHere = !isFile && !viewer && liveReady && callScreenOn && !callFailed && !!c && hasVideoRoom(lessonMode) && callOpen?.classId === c.id;
+  // Where the call is drawn: over the task on a phone, else in the right pane or its own window. With nowhere
+  // to go (the pane closed, or full screen) the call window shows it.
+  const callDocked = callHere && (phone || !!popout || (panels.right && !present));
   const livePanel = task && draft && previewKey && liveReady && livePlace.render ? (
             <LivePanel
               classId={classId}
@@ -1508,7 +1530,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
               codes={c?.codes ?? DEFAULT_CODES}
               annotations={teacherAnns}
               onSpotlight={(qid, text) => setLive(classId, { spotlight: { taskId: task.id, qid, text, at: Date.now() } })}
-              people={
+              people={callDocked ? undefined :
                 <div className="lp-people">
                   <span className="session-count">
                     <span className="live-dot" aria-hidden="true" />
@@ -1537,7 +1559,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
               rooms={activeSet?.groups}
               only={gridOnly}
               tagOf={tagOf}
-              onPopOut={popout ? undefined : popOut}
+              onPopOut={popout || callDocked ? undefined : popOut}
               popoutBlocked={popoutBlocked}
             />
           ) : null;
@@ -1547,7 +1569,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
   // Full screen puts the top bar away, so the class's tools sit in a strip over the task until it comes back.
   const teachOverTask = teachScreen && fullscreen && present;
   const timerOn = !!(live?.timer && (live.timer.up || live.timer.endsAt > Date.now()));
-  const syncLabel = live?.sync ? (live.syncRoom ? `${activeSet?.groups.find((g) => g.id === live.syncRoom)?.name ?? 'Room'} follows you` : 'Class follows you') : 'Sync class';
+  const syncLabel = live?.sync ? (live.syncRoom ? `${activeSet?.groups.find((g) => g.id === live.syncRoom)?.name ?? 'Group'} follows you` : 'Class follows you') : 'Sync class';
   const teachStatus = teachScreen ? (
     <>
       <span className="save-state tb-online" role="status">
@@ -1588,6 +1610,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
       )}
       <span className="timer-ctl" ref={timerRef}>
         <IconBtn icon="timer" label="Timer (T)" active={timerMenu || timerOn} onClick={() => setTimerMenu((v) => !v)} />
+        {callDocked && live?.groupsOn && <TimerLeft timer={live?.timer} />}
         {timerMenu && <TimerMenu running={timerOn} onStart={startTimer} onCountUp={startCountUp} onAdd={() => addTime(60)} onStop={stopTimer} up={!!live?.timer?.up} />}
       </span>
       <span className="menu-anchor" ref={activityRef}>
@@ -1791,7 +1814,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
           {menuBar ? null : teachScreen ? <>{!teachOverTask && teachStatus}{status !== 'saved' && saveState}</> : saveState}
         <span className="icon-row tb-icons">
         {/* Building the lesson, the video room's note and button are in Teach; teaching, they stay here. */}
-        {c && !viewer && (!menuBar || teachingHere) && hasVideoRoom(lessonMode) && <TeacherLiveVideo c={c} live={live} teachingHere={teachingHere} groupSets={groupSets} itemId={itemId} />}
+        {c && !viewer && (!menuBar || teachingHere) && hasVideoRoom(lessonMode) && <TeacherLiveVideo c={c} live={live} teachingHere={teachingHere} groupSets={groupSets} itemId={itemId} docked={callDocked} />}
         {!teachOverTask && teachTools}
         {/* While teaching, AI tools move into ••• (board 09). Building the lesson, they are in Tools. */}
         {!preview && !teachScreen && !menuBar && <details className="lesson-support-tools" ref={aiMenuRef} onToggle={e => placeActionsMenu(e.currentTarget)}><summary aria-label="Actions" data-tip="Actions"><AiMark /> <span className="tbar-label">Actions</span></summary><div className="lesson-support-actions"><ActionsPanel tiles={actionTiles} onChosen={() => { if (aiMenuRef.current) aiMenuRef.current.open = false; }} footnote={mode === 'edit' && !boardView && !task ? 'Select a task to edit it, differentiate it or check how learners did on it.' : undefined} /></div></details>}
@@ -1804,7 +1827,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
             <div className="menu" role="menu">
               {!viewer && (
                 <button role="menuitem" onClick={() => (setExportOpen(false), setGroupsOpen(true))}>
-                  Groups and breakout rooms
+                  Groups
                 </button>
               )}
               <button role="menuitem" className="hide-phone" onClick={() => (setExportOpen(false), openShortcuts(teachingHere ? 'teaching' : 'writing'))}>
@@ -1874,10 +1897,23 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
       {charsOpen && <SpecialChars onPick={(ch) => { taskApi?.editor.chain().focus().insertContent(ch).run(); }} onClose={() => setCharsOpen(false)} />}
       {projectQr && c && item && <JoinProjector className={c.name} classCode={c.classCode} classId={classId} lesson={{ id: itemId, title: item.title }} onClose={() => setProjectQr(false)} />}
       {popout && livePanel && createPortal(
-        <div className="shell wide classes-shell live-popout-shell" style={{ ['--accent' as string]: th.accent, ['--accent-text' as string]: th.text }}>
+        <div className="shell wide classes-shell live-popout-shell" style={{ ['--accent' as string]: th.accent, ['--accent-text' as string]: th.text, ['--accent-strong' as string]: strongAccent(th.accent) }}>
           <div className="live-popout-head live-popout-controls"><PopoutSizeSwitch value={popoutSize} onChange={resizePopout} /><button type="button" onClick={dock} aria-label="Dock live answers" title="Dock live answers"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M14 4v16M11 9l-3 3 3 3M8 12h6"/></svg></button><button type="button" onClick={dock} aria-label="Close live answers window" title="Close window"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" aria-hidden="true"><path d="m6 6 12 12M6 18 18 6"/></svg></button></div>
-          {livePanel}
+          {callDocked ? <div className="rm-window" ref={setCallWindow} /> : livePanel}
         </div>, popout.target)}
+      {callHere && task && c && (
+        <Safe onFail={() => { setCallFailed(true); setCallStage('task'); void tell('Part of the call screen stopped working. Your call is still on: it’s in its own window now.'); }}>
+          <LessonCall
+            c={c} live={live} itemId={itemId} tasks={tasks} task={task} sets={groupSets} roster={classmates} presence={presence} signals={signals}
+            avatars={classAvatars.byLearner} answers={livePanel} sharing={sharingScreen} own={!!popout}
+            pane={!callDocked ? null : popout ? callWindow : phone ? null : callPane} strip={callDocked && phone && !popout ? callStrip : null} center={callDocked ? callCenter : null}
+            stage={callStage} setStage={setCallStage}
+            onNext={(id) => { void select(id, true); void setLive(classId, { sync: true, show: 'task', compare: null }); }}
+            record={callOpen && <RecordButton call={callOpen} className="" />}
+            onAnnounce={() => setAnnouncing(true)} onAddTime={() => addTime(120)} onPopOut={() => void popOut()}
+          />
+        </Safe>
+      )}
 
       {NOTEBOOK && user && (
         <NotebookDrawer open={nbOpen} onClose={() => (setNbOpen(false), setNbPrefill(null), setNbFocus(null))} classId={classId} c={c} me={{ uid: user.uid, name: (user.displayName || 'Teacher').split(' ')[0], teacher: true }} items={nbItems} topics={nbTopics} roster={classmates} prefill={nbPrefill} onPrefillDone={() => setNbPrefill(null)} focus={nbFocus} context={{ itemId, taskId: selected }} />
@@ -1999,7 +2035,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
               </div>
             </Fragment>))}
             {!viewer&&!teachingHere&&!preview&&<TaskInsert label="Add at the end" text="Add a task" ai={aiPilot&&!isFile} hub classes={!isFile} here={{classId,itemId}} open={openTaskInsert==='end'} onOpenChange={open=>setOpenTaskInsert(open?'end':null)} onChoose={kind=>void insertAt(null,kind)} onFound={found=>addFound(found, null)}/>}
-          </nav>} settings={<>{liveReady && (livePlace.page === 'window-note' ? <aside className="task-side live-panel live-popout-placeholder"><span className="live-popout-note"><b>Live answers are in their own window.</b> Move it to your other screen. Docking brings it back here, at the same place.</span><button type="button" className="btn small-btn" onClick={() => popout?.window.focus()}>Show the window</button><button type="button" className="btn small-btn" onClick={dock}>Dock back</button></aside> : livePlace.page === 'share-note' ? <aside className="task-side live-panel live-popout-placeholder" aria-label="Live answers"><span className="live-popout-note"><b>Live answers are hidden while you share your screen.</b> Learners can’t see them. Open them in their own window to keep watching.</span><button type="button" className="btn small-btn" onClick={() => void popOut()}>Open in a separate window</button></aside> : livePlace.page === 'panel' ? livePanel : null)}
+          </nav>} settings={<>{callDocked && !popout && !phone ? <aside className="task-side live-panel rm-host" data-stage={callStage} aria-label="The call and live answers" ref={setCallPane} /> : liveReady && !(callDocked && phone && !popout) && (livePlace.page === 'window-note' ? <aside className="task-side live-panel live-popout-placeholder"><span className="live-popout-note"><b>{callDocked ? 'The call and live answers are in their own window.' : 'Live answers are in their own window.'}</b> Move it to your other screen. Docking brings it back here, at the same place.</span><button type="button" className="btn small-btn" onClick={() => popout?.window.focus()}>Show the window</button><button type="button" className="btn small-btn" onClick={dock}>Dock back</button></aside> : livePlace.page === 'share-note' ? <aside className="task-side live-panel live-popout-placeholder" aria-label="Live answers"><span className="live-popout-note"><b>Live answers are hidden while you share your screen.</b> Learners can’t see them. Open them in their own window to keep watching.</span><button type="button" className="btn small-btn" onClick={() => void popOut()}>Open in a separate window</button></aside> : livePlace.page === 'panel' ? livePanel : null)}
 {task && draft && viewer && (
             <aside className="task-side" aria-label="Viewing">
               <span className="eyebrow">Viewing</span>
@@ -2035,7 +2071,9 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
             <PanelToggle side="left" open={panels.left} onClick={panels.toggleLeft} label="the task list" />
             {!preview && suiteStructure !== 'task' && !settingsEmpty && <PanelToggle side="right" open={panels.right} onClick={panels.toggleRight} label={teachingHere ? 'the live answers' : 'the task settings'} />}
           </div>
-          <main data-lesson-style={lessonStyleOf(c)} data-density={sheet && sheetData && !preview && !(teachingHere && !editWhileTeaching) ? undefined : density} data-activity-number={tasks.filter(t => t.kind !== 'section').findIndex(t => t.id === task?.id) + 1 || undefined} className={'task-frame' + (opening ? ' is-opening' : '')} style={{ ['--ts' as string]: TEXT_SCALE[profile?.textSize ?? 'M'] }} aria-busy={!!opening}>
+          {callDocked && phone && !popout && <div ref={setCallStrip} />}
+          {callDocked && <div className="rm-center" ref={setCallCenter} hidden={callStage === 'task'} />}
+          <main data-lesson-style={lessonStyleOf(c)} data-density={sheet && sheetData && !preview && !(teachingHere && !editWhileTeaching) ? undefined : density} data-activity-number={tasks.filter(t => t.kind !== 'section').findIndex(t => t.id === task?.id) + 1 || undefined} className={'task-frame' + (opening ? ' is-opening' : '') + (callDocked && callStage !== 'task' && !(sharingScreen && !popout && (callStage === 'board' || callStage === 'listen')) ? ' rm-hidden' : '')} style={{ ['--ts' as string]: TEXT_SCALE[profile?.textSize ?? 'M'] }} aria-busy={!!opening}>
             {opening && !(sheet && mode === 'edit') && (
               <div className="frame-veil" role="status">
                 <Loader label="Opening the task" />

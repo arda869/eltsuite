@@ -15,7 +15,7 @@ import './lesson-recording.css';
 // ends, or when the teacher who started it leaves the call.
 
 // Group rooms are ready rooms (r-…); a class's own room is c-….
-const inGroupRoom = (call: OpenCall) => /\/r-[a-z0-9]+/.test(call.url.split('?')[0]);
+const inGroupRoom = (call: OpenCall) => !!call.group || /\/r-[a-z0-9]+/.test(call.url.split('?')[0]);
 
 // The lesson being taught online in this class now, or null.
 function useOnlineLesson(classId?: string) {
@@ -54,19 +54,20 @@ function Time({ from }: { from: number }) {
 
 // “Record the lesson”, then the time in red and Stop. Shown to a teacher whose organisation (or a
 // super admin) has turned recording on, while they teach an online lesson.
-export function RecordButton({ call, compact }: { call: OpenCall; compact?: boolean }) {
+// `className` is the look of the controls it stands in; `compact` leaves only Stop.
+export function RecordButton({ call, compact, className = 'ks-b' }: { call: OpenCall; compact?: boolean; className?: string }) {
   const { profile } = useAuth();
   if (profile?.role !== 'teacher' || !call.classId) return null;
-  return <Button call={call} classId={call.classId} compact={compact} />;
+  return <Button call={call} classId={call.classId} compact={compact} className={className} />;
 }
-function Button({ call, classId, compact }: { call: OpenCall; classId: string; compact?: boolean }) {
+function Button({ call, classId, compact, className }: { call: OpenCall; classId: string; compact?: boolean; className: string }) {
   const may = useMayRecord();
   const now = useRecordingNow(classId);
   const { online } = useOnlineLesson(classId);
   const [busy, setBusy] = useState(false);
   if (now)
     return (
-      <button type="button" className="ks-b lrec-stop" disabled={busy} onClick={() => void stop()} aria-label="Stop recording" data-tip="Stop recording">
+      <button type="button" className={(className + ' lrec-stop').trim()} disabled={busy} onClick={() => void stop()} aria-label="Stop recording" data-tip="Stop recording">
         <i className="lrec-square" aria-hidden="true" />
         <Time from={now.at} />
         <span>{busy ? 'Stopping…' : 'Stop'}</span>
@@ -99,7 +100,7 @@ function Button({ call, classId, compact }: { call: OpenCall; classId: string; c
     setBusy(false);
   }
   return (
-    <button type="button" className="ks-b" disabled={busy} onClick={() => void start()} aria-label={busy ? 'Starting the recording…' : 'Record the lesson'} data-tip={busy ? 'Starting the recording…' : 'Record the lesson'}>
+    <button type="button" className={className} disabled={busy} onClick={() => void start()} aria-label={busy ? 'Starting the recording…' : 'Record the lesson'} data-tip={busy ? 'Starting the recording…' : 'Record the lesson'}>
       <i className={'lrec-dot' + (busy ? ' busy' : '')} aria-hidden="true" />
     </button>
   );
