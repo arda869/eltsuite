@@ -17,11 +17,11 @@ try {
  await p.evaluate(()=>{const a=JSON.parse(localStorage.getItem('mockauth'));a.teacher1.email='ardanurioglu@gmail.com';localStorage.setItem('mockauth',JSON.stringify(a));});
  await p.goto(base+'/admin');await p.getByRole('heading',{name:'What do you need to do?',exact:true}).waitFor();console.log('Admin overview loaded');
  await p.getByLabel('Find a teacher by name or email').fill('Arda');await p.getByRole('button',{name:'Find teacher',exact:true}).click();await p.locator('.hq-table tbody tr').first().click();
- await p.getByRole('button',{name:'Enable teacher-trainer access',exact:true}).click();await p.getByText('Teacher-trainer access enabled. They can now create teacher-training courses.',{exact:true}).waitFor();console.log('Grant saved');
+ await p.getByRole('button',{name:'Enable teacher-trainer access',exact:true}).click();await p.getByText('Teacher-trainer access enabled. They can now make teacher-training courses.',{exact:true}).waitFor();console.log('Grant saved');
  await p.reload();await p.getByRole('button',{name:'Remove teacher-trainer access',exact:true}).waitFor();
  await p.evaluate(()=>{const a=JSON.parse(localStorage.getItem('mockauth'));a.teacher1.email='teacher@example.com';localStorage.setItem('mockauth',JSON.stringify(a));});
- await p.goto(base+'/classes');await p.getByRole('button',{name:'+ New class',exact:true}).click();
- const form=p.getByRole('dialog',{name:'New class',exact:true});await form.getByRole('radio',{name:/^Teacher training/}).click();await form.getByLabel('Class name',{exact:true}).fill('Independent trainer course');
+ await p.goto(base+'/classes');await p.getByRole('button',{name:'Make a class',exact:true}).click();
+ const form=p.getByRole('dialog',{name:'Make a class',exact:true});await form.getByRole('radio',{name:/^Teacher training/}).click();await form.getByLabel('Class name',{exact:true}).fill('Independent trainer course');
  // Optional dates, trainee needs, experience, and other profile details stay blank/default.
  await form.getByRole('button',{name:'Make class',exact:true}).click();await p.getByRole('heading',{name:'Independent trainer course',exact:true}).waitFor();
  await p.reload();await p.getByRole('heading',{name:'Independent trainer course',exact:true}).waitFor();assert((await p.locator('body').innerText()).includes('Trainees'));

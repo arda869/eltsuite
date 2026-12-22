@@ -303,7 +303,8 @@ const cases = {
     assert.equal(await go.locator('.ai-credit').getAttribute('title'), 'Uses 1 AI credit', 'the cost is on the button before it runs');
     assert.equal(await s.p.evaluate(() => localStorage.getItem('mockFlashcardRuns')), null, 'opening the window spends nothing');
     await ask.getByLabel('What should the cards teach?').fill('Travel phrases for a weekend away, with examples');
-    await ask.getByLabel('How many cards').selectOption('8');
+    await ask.getByRole('button', { name: 'How many cards', exact: true }).click();
+  await s.p.getByRole('option', { name: '8', exact: true }).click();
     await accessible(s.p, 'Ask AI for cards');
     await shot(s.p, 'ai-ask-cost-before-it-runs');
     await phoneShot(s.p, 'ai-ask-cost-before-it-runs-phone');

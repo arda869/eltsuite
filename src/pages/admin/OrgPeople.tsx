@@ -100,7 +100,7 @@ export function OrgTeachers({ d, params, go }: { d: OrgData; params: URLSearchPa
     <div className="hq-page">
       <PageHead
         title="Teachers"
-        lede={`${plural(rows.length, 'teacher')} in ${org.name}. Teachers here are colleagues of each other, always, and see each other's job titles${org.policy?.profiles ? ' and profiles' : ''}.`}
+        lede={`${plural(rows.length, 'teacher')} in ${org.name}. Teachers here are colleagues of each other, always, and see each other’s job titles${org.policy?.profiles ? ' and profiles' : ''}.`}
         actions={
           <>
             <button type="button" className="btn" onClick={() => void saveOrgWorkbook(org, classes, accounts, d.invites, 'teachers')}>

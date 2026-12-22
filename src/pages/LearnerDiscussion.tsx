@@ -1,14 +1,12 @@
 import { useEffect, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { useNavigate, useParams } from 'react-router-dom';
 import { doc, onSnapshot } from 'firebase/firestore';
 import { db } from '../lib/firebase';
 import { useAuth } from '../lib/auth';
 import type { ClassDoc } from '../lib/classes';
 import { theme } from '../lib/themes';
 import { useClassmates } from '../lib/learners';
-import { Wordmark } from '../components/Wordmark';
-import { TextSizeControl } from '../components/TextSizeControl';
-import { MessagesButton } from '../components/MessagesButton';
+import { LearnerBar } from '../components/LearnerBar';
 import { LearnerNav } from './ColleaguesPage';
 import { DiscussionBoard } from '../components/Discussion';
 import { NoticeToasts } from '../components/NoticeToasts';
@@ -32,20 +30,7 @@ export function LearnerDiscussion() {
   return (
     <div className="shell" style={{ ['--accent' as string]: t.accent, ['--accent-text' as string]: t.text }}>
       <NoticeToasts classId={classId} to={profile.learnerId} link={(i, tk) => (i === 'disc' ? `/discuss/${tk}` : `/learn/${i}?task=${tk}`)} />
-      <header className="topbar">
-        <Link to="/" style={{ textDecoration: 'none' }}>
-          <Wordmark />
-        </Link>
-        <nav aria-label="Breadcrumb" className="crumbs">
-          <Link to="/">{c?.name ?? 'Home'}</Link>
-          <span aria-hidden="true">/</span>
-          <span className="here">Discussion</span>
-        </nav>
-        <span className="right">
-          <MessagesButton />
-          <TextSizeControl />
-        </span>
-      </header>
+      <LearnerBar classId={classId} c={c} here="Discussion" />
       <LearnerNav on="discuss" phoneOnly />
       <main>
         {c && <DiscussionBoard c={c} me={{ uid: user.uid, name: profile.displayName, learnerId: profile.learnerId, teacher: false }} people={people} open={tid ?? null} onOpen={(id) => navigate(id ? `/discuss/${id}` : '/discuss')} threadLink={(id) => `/discuss/${id}`} />}

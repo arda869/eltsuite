@@ -161,7 +161,7 @@ export type CollabProps = {
   heading?: ReactNode; // the page title, at the top of the canvas
   onCitationStyle?: () => void;
   toolSlot?: HTMLElement | null; // on its own page: the tools go up into the page's top bar
-  besideSlot?: HTMLElement | null; // on a narrow screen: whether it is saved, beside the title
+  besideSlot?: HTMLElement | null; // whether it is saved, beside the title
   menuSlot?: HTMLElement | null; // on its own page: the menus go up under the title in the top bar
 };
 
@@ -553,7 +553,7 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
       const bytes = await htmlToPdf(docBodyHtml(content, title, o), o.layout?.runLogo ? await orgMark() : null, o.layout, title);
       setPdfPrev({ bytes, name: title || 'Document' });
     } catch (e) {
-      setPdfError('The PDF could not be created. Please try the download again.');
+      setPdfError('We couldn’t make the PDF just now. Try the download again.');
       console.error(e);
     }
   };
@@ -726,7 +726,7 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
     </OverflowToolbar>
   );
   // The menus go into the top bar, under the document's name, as in Google Docs.
-  const savedNote = besideSlot && narrow ? createPortal(<span className={'save-state cd-saved ' + saveStatus} role="status">{saveStatus === 'saved' ? 'Saved' : saveStatus === 'error' ? 'Not saved' : 'Saving…'}</span>, besideSlot) : null;
+  const savedNote = besideSlot ? createPortal(<span className={'save-state cd-saved ' + saveStatus} role="status">{saveStatus === 'saved' ? 'Saved' : saveStatus === 'error' ? 'Not saved' : 'Saving…'}</span>, besideSlot) : null;
   const inBar = (menus: ReactNode) => (menuSlot ? createPortal(menus, menuSlot) : menus);
   const pageTools0 = page && toolSlot
     ? createPortal(

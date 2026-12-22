@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { getFunctions, httpsCallable } from 'firebase/functions';
 import { app } from '../../lib/firebase';
 import { NSelect } from '../../components/Select';
@@ -92,6 +93,7 @@ export function AiRoutingLab() {
     finally { setBusy(''); }
   }
   useEffect(() => { void load(); }, []);
+  const go = useNavigate();
   useEffect(() => {
     if (!dirty) return;
     const beforeUnload = (event: BeforeUnloadEvent) => { event.preventDefault(); event.returnValue = ''; };
@@ -101,7 +103,8 @@ export function AiRoutingLab() {
       if (!(anchor instanceof HTMLAnchorElement) || anchor.target === '_blank' || anchor.hasAttribute('download')) return;
       const target = new URL(anchor.href, window.location.href);
       if (target.origin !== window.location.origin || (target.pathname === window.location.pathname && target.search === window.location.search)) return;
-      if (!window.confirm('Leave AI routing and discard your unsaved model choices?')) { event.preventDefault(); event.stopPropagation(); }
+      event.preventDefault(); event.stopPropagation();
+      void ask('Leave AI routing? Your unsaved model choices go. You can’t undo this.', { ok: 'Leave without saving', cancel: 'Keep editing' }).then((ok) => { if (ok) go(target.pathname + target.search + target.hash); });
     };
     window.addEventListener('beforeunload', beforeUnload);
     document.addEventListener('click', beforeNavigate, true);
@@ -310,7 +313,7 @@ export function AiRoutingLab() {
                 <div className="routing-model-field"><label className="routing-field-label" htmlFor={'routing-model-' + action.id}>Model</label><NSelect id={'routing-model-' + action.id} value={browsing ? '' : draft[action.id] || ''} disabled={!!busy} aria-label={action.label + ' model'} aria-describedby={'routing-detail-' + action.id + ' routing-state-' + action.id} onChange={event => chooseModel(action, event.target.value)}>
                   {browsing ? <option value="" disabled>Browse models…</option> : !available && <option value={draft[action.id] || ''} disabled>{modelLabel(draft[action.id], settings.models) || 'Choose a model'}</option>}
                   {families.length > 1 ? families.map(family => <optgroup key={family} label={family}>{models.filter(id => (settings.models[id]?.family || 'Models') === family).map(renderOption)}</optgroup>) : models.map(renderOption)}
-                </NSelect>{!browsing && !!selected?.reasoningEfforts?.length && <div className="routing-thinking-field"><label htmlFor={'routing-thinking-' + action.id}>Thinking</label><NSelect id={'routing-thinking-' + action.id} value={selectedEffort} disabled={!!busy} aria-label={action.label + ' thinking effort'} aria-describedby={selected.reasoningNote ? 'routing-thinking-note-' + action.id : undefined} onChange={event => { setDraftThinking(previous => ({ ...previous, [action.id]: event.target.value })); setNotice(''); }}>{selected.reasoningEfforts.map(effort => <option key={effort} value={effort}>{effortLabels[effort] || effort}</option>)}</NSelect></div>}{!browsing && selected?.reasoningNote && <small className="routing-thinking-note" id={'routing-thinking-note-' + action.id}>{selected.reasoningNote}</small>}<span id={'routing-state-' + action.id} className={'routing-choice-state' + (selected?.ready === false ? ' needs-check' : '')}>{browsing ? 'Browsing only · choose a model to create a draft' : (changed ? 'Unsaved choice' : 'Saved choice') + (selected?.ready === false ? selected.status === 'key_required' ? ' · Add key first' : ' · Check model first' : '')}{(changed || browsing) && <span className="routing-current-model">{browsing && changed ? 'Draft: ' + modelLabel(draft[action.id], settings.models) + ' · ' : ''}Live: {modelLabel(settings.routes[action.id], settings.models)}{savedEffort ? ' · ' + (effortLabels[savedEffort] || savedEffort) + ' thinking' : ''}</span>}</span></div>
+                </NSelect>{!browsing && !!selected?.reasoningEfforts?.length && <div className="routing-thinking-field"><label htmlFor={'routing-thinking-' + action.id}>Thinking</label><NSelect id={'routing-thinking-' + action.id} value={selectedEffort} disabled={!!busy} aria-label={action.label + ' thinking effort'} aria-describedby={selected.reasoningNote ? 'routing-thinking-note-' + action.id : undefined} onChange={event => { setDraftThinking(previous => ({ ...previous, [action.id]: event.target.value })); setNotice(''); }}>{selected.reasoningEfforts.map(effort => <option key={effort} value={effort}>{effortLabels[effort] || effort}</option>)}</NSelect></div>}{!browsing && selected?.reasoningNote && <small className="routing-thinking-note" id={'routing-thinking-note-' + action.id}>{selected.reasoningNote}</small>}<span id={'routing-state-' + action.id} className={'routing-choice-state' + (selected?.ready === false ? ' needs-check' : '')}>{browsing ? 'Browsing only · choose a model to make a draft' : (changed ? 'Unsaved choice' : 'Saved choice') + (selected?.ready === false ? selected.status === 'key_required' ? ' · Add key first' : ' · Check model first' : '')}{(changed || browsing) && <span className="routing-current-model">{browsing && changed ? 'Draft: ' + modelLabel(draft[action.id], settings.models) + ' · ' : ''}Live: {modelLabel(settings.routes[action.id], settings.models)}{savedEffort ? ' · ' + (effortLabels[savedEffort] || savedEffort) + ' thinking' : ''}</span>}</span></div>
               </div>;
             })}
           </section>;

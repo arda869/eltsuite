@@ -10,7 +10,7 @@
 .gs-titles { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .gs-titles h2 { margin: 0; font: 600 17px var(--sans); }
 .gs-titles span { font-size: 13px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.gs-hide { height: 34px; padding: 0 12px; border: 1px solid var(--hair-strong); border-radius: 10px; background: var(--paper); color: var(--muted); font: 600 13px var(--sans); cursor: pointer; }
+.gs-hide { height: 36px; padding: 0 12px; border: 1px solid var(--hair-strong); border-radius: 10px; background: var(--paper); color: var(--muted); font: 600 13px var(--sans); cursor: pointer; }
 .gs-hide:hover { color: var(--ink); }
 .gs-hide.primary { border-color: transparent; background: var(--accent-text); color: #fff; }
 .gs-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 6px; }

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { NSelect } from '../components/Select';
 import { useAuth } from '../lib/auth';
 import { addCards, patchCards, saveConfig, type Card, type FlashConfig } from '../lib/flash';
 import { newSharedDoc } from '../lib/sharedDocs';
@@ -130,10 +131,10 @@ export default function DraftReview({ heading, intro, drafts: start, from, defau
                 {dest === 'new'
                   ? <input className="fs-in" aria-label="Name of the new set" value={name} onChange={(e) => setName(e.target.value)} />
                   : !sets ? <span className="hint">One moment…</span> : !sets.length ? <span className="hint">You have no sets yet. Make a new one.</span> : (
-                    <select className="fs-in" aria-label="Set to add to" value={pick} onChange={(e) => setPick(e.target.value)}>
+                    <NSelect className="fs-in" aria-label="Set to add to" value={pick} onChange={(e) => setPick(e.target.value)}>
                       <option value="">Choose a set…</option>
                       {sets.map((s) => <option key={s.id} value={s.id}>{s.title}</option>)}
-                    </select>
+                    </NSelect>
                   )}
               </div>
             )}

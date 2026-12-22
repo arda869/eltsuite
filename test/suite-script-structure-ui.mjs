@@ -46,7 +46,8 @@ try {
   await dialog.getByRole('button', { name: 'Versions', exact: true }).click();
   mkdirSync('outputs/suite-script', { recursive: true });
   await page.screenshot({ path: 'outputs/suite-script/structure-version-scope.png' });
-  await dialog.getByRole('combobox').selectOption({ label: 'Learner B' });
+  await dialog.locator('.sss-scope-menu .nsel button').click();
+  await page.getByRole('option', { name: 'Learner B', exact: true }).click();
 
   const source = dialog.getByRole('textbox', { name: 'SuiteScript source' });
   await source.waitFor();

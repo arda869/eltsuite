@@ -759,7 +759,7 @@ test('model checks distinguish provider billing from rate limits at preflight an
     assert.equal(result.models[model].checkStatus, 'unavailable');
     assert.equal(result.models[model].checkFailureCode, failureCode);
     assert.match(result.models[model].message, message);
-    assert.doesNotMatch(result.models[model].message, /ELT Suite|AI Cost Intelligence|twenty/);
+    assert.doesNotMatch(result.models[model].message, /ELT Suite|AI costs|twenty/);
     assert.equal(db.documents.get('aiRoutingModelChecks/' + model).failureCode, failureCode);
     const attempts = [...db.documents.entries()].filter(([path]) => path.startsWith('aiCostAttempts/')).map(([, value]) => value);
     assert.equal(attempts.length, stage === 'generation' ? 1 : 0);
@@ -785,7 +785,7 @@ test('model checks identify ELT Suite pause and spending safeguards without clai
     });
     assert.equal(result.models[model].checkStatus, 'unavailable');
     assert.equal(result.models[model].checkFailureCode, 'spending_guard');
-    assert.match(result.models[model].message, /ELT Suite spending safeguard.*AI Cost Intelligence/);
+    assert.match(result.models[model].message, /ELT Suite spending safeguard.*AI costs/);
     assert.doesNotMatch(result.models[model].message, /provider reports|temporarily limiting|twenty/);
     assert.equal(requests.length, 1);
     assert.equal([...db.documents.keys()].some(path => path.startsWith('aiCostAttempts/')), false);

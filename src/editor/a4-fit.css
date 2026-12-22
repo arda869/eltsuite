@@ -22,8 +22,8 @@
 .a4-fit-page-list span { display:block; }
 .a4-image-inspector { display:grid; gap:9px; margin-top:16px; padding-top:12px; border-top:1px solid var(--hair,#d8d3ca); }
 .a4-image-inspector label { display:grid; gap:4px; font-size:11px; font-weight:600; }
-.a4-image-inspector select { width:100%; min-width:0; }
-.a4-image-inspector input,.a4-image-inspector select { padding:6px; border:1px solid var(--hair,#d8d3ca); border-radius:5px; background:var(--surface,#fff); color:var(--ink); font:12px var(--sans); }
+.a4-image-inspector .sel { width:100%; min-width:0; }
+.a4-image-inspector input,.a4-image-inspector .sel { padding:6px; border:1px solid var(--hair,#d8d3ca); border-radius:5px; background:var(--surface,#fff); color:var(--ink); font:12px var(--sans); }
 .a4-image-inspector .a4-check { display:flex; align-items:center; gap:7px; }
 .a4-mm-fields { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
 .a4-mm-fields span { display:flex; align-items:center; gap:4px; }

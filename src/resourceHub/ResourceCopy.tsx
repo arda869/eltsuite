@@ -93,7 +93,7 @@ export function ResourceCopy({ activity, onClose, preferredClassId }: { activity
     <div className="rh-overlay" onMouseDown={event => event.target === event.currentTarget && !busy && onClose()}>
       <section className="rh-dialog rh-copy" role="dialog" aria-modal="true" aria-labelledby="rh-copy-title">
         <header className="rh-dialog-head">
-          <div><span className="rh-eyebrow">Make it yours</span><h2 id="rh-copy-title">{compactClass ? `Copy to ${selectedClass.name}` : 'Copy to a Class'}</h2><p>Choose where to put independent, editable tasks. Your source activity stays unchanged.</p></div>
+          <div><span className="rh-eyebrow">Make it yours</span><h2 id="rh-copy-title">{compactClass ? `Copy to ${selectedClass.name}` : 'Copy to a class'}</h2><p>Choose where to put independent, editable tasks. Your source activity stays unchanged.</p></div>
           <button type="button" className="rh-icon-button" aria-label="Close" onClick={onClose} disabled={busy}>×</button>
         </header>
         {result ? <div className="rh-copy-success">
@@ -125,7 +125,7 @@ export function ResourceCopy({ activity, onClose, preferredClassId }: { activity
             </div>
           </div>
           <footer className="rh-dialog-foot">
-            <span className="rh-form-error" role="alert">{error || (!classId ? 'Choose a Class to continue.' : !selectedCount ? 'Choose at least one task.' : '')}</span>
+            <span className="rh-form-error" role="alert">{error || (!classId ? 'Choose a class to continue.' : !selectedCount ? 'Choose at least one task.' : '')}</span>
             <div className="rh-dialog-actions"><button type="button" className="rh-secondary" onClick={onClose} disabled={busy}>Cancel</button><button type="button" className="rh-primary" disabled={!classId || !selectedCount || busy || lessons === null} onClick={() => void copy()}>{busy ? 'Copying…' : `Copy ${selectedCount} task${selectedCount === 1 ? '' : 's'}`}</button></div>
           </footer>
         </>}

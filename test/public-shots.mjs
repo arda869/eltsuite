@@ -208,8 +208,7 @@ const shots = {
     await p.getByRole('switch', { name: 'Start teaching' }).click(); await p.waitForTimeout(2500);
     await p.keyboard.press('Escape'); await p.mouse.move(700, 880); await p.waitForTimeout(800); await quiet();
     const png = await p.screenshot();
-    await p.getByRole('button', { name: /^Live|^Teaching|^Editing/ }).first().click().catch(() => {});
-    await p.getByRole('switch', { name: 'Finish teaching' }).click().catch(() => {});
+    await p.getByRole('button', { name: 'End the lesson' }).click().catch(() => {});
     return png;
   },
   async 'd3-paper'() { return shots['h1-paper'](); },

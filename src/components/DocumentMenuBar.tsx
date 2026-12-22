@@ -216,7 +216,7 @@ export function Flyout({ at, close, back }: { at: SubAt; close: () => void; back
     const right = menu.right + 4 + w <= edge;
     const left = right ? menu.right + 4 : menu.left - 4 - w >= 8 ? menu.left - 4 - w : Math.max(8, edge - w);
     const maxHeight = window.innerHeight - 16;
-    const top = Math.max(8, Math.min(row.top - 5, window.innerHeight - 8 - Math.min(h, maxHeight)));
+    const top = Math.max(8, Math.min(row.top - 4, window.innerHeight - 8 - Math.min(h, maxHeight)));
     setPos({ left, top, maxHeight });
   }, [at]);
   useEffect(() => {

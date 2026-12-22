@@ -1,4 +1,5 @@
 import { lazy, Suspense, useState } from 'react';
+import { NSelect } from '../components/Select';
 import { getFunctions, httpsCallable } from 'firebase/functions';
 import { app } from '../lib/firebase';
 import { onBackdrop } from '../lib/ask';
@@ -31,9 +32,9 @@ const said = (e: unknown, fallback: string) => {
 function Level({ value, onChange }: { value: string; onChange: (v: string) => void }) {
   return (
     <label className="ai-f">Level
-      <select className="fs-in" value={value} onChange={(e) => onChange(e.target.value)}>
+      <NSelect className="fs-in" value={value} onChange={(e) => onChange(e.target.value)}>
         {LEVELS.map((l) => <option key={l}>{l}</option>)}
-      </select>
+      </NSelect>
     </label>
   );
 }
@@ -124,9 +125,9 @@ export function AskAi({ setId, onClose, onOpenSet }: { setId?: string; onClose: 
         <div className="ai-row">
           <Level value={level} onChange={setLevel} />
           <label className="ai-f">How many cards
-            <select className="fs-in" value={count} onChange={(e) => setCount(Number(e.target.value))}>
+            <NSelect className="fs-in" value={count} onChange={(e) => setCount(Number(e.target.value))}>
               {[8, 12, 16, 24].map((n) => <option key={n} value={n}>{n}</option>)}
-            </select>
+            </NSelect>
           </label>
         </div>
         <p className="hint">Only your request, the level and the number are sent. Nothing about your classes or learners.</p>

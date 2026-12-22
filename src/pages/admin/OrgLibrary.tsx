@@ -171,7 +171,7 @@ function AccessEditor({ org, access, onSave, inherit }: { org: Org; access: Driv
             <span className="hq-tag">{org.tags?.[id]?.name}</span> teachers
           </span>
           <Select value={r} options={DRIVE_ROLES} onChange={(v) => setTag(id, v)} label={`Teachers tagged ${org.tags?.[id]?.name}`} />
-          <button type="button" className="lib-x" aria-label="Back to everyone's setting" onClick={() => setTag(id, '')}>
+          <button type="button" className="lib-x" aria-label="Back to everyone’s setting" onClick={() => setTag(id, '')}>
             ×
           </button>
         </span>
@@ -182,7 +182,7 @@ function AccessEditor({ org, access, onSave, inherit }: { org: Org; access: Driv
             <UiIcon name="person" size={15} /> {org.teachers[uid].name || org.teachers[uid].email}
           </span>
           <Select value={r} options={DRIVE_ROLES} onChange={(v) => setPerson(uid, v)} label={org.teachers[uid].name || org.teachers[uid].email} />
-          <button type="button" className="lib-x" aria-label="Back to their tags and everyone's setting" onClick={() => setPerson(uid, '')}>
+          <button type="button" className="lib-x" aria-label="Back to their tags and everyone’s setting" onClick={() => setPerson(uid, '')}>
             ×
           </button>
         </span>
