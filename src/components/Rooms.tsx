@@ -12,7 +12,7 @@ import { useTeacherSessions } from '../lib/sessions';
 import { UiIcon } from './UiIcon';
 import { PersonFace } from './avatars';
 
-// Rooms: the call window (beside the work, or the whole screen), the ringing card for a call
+// Calls: the call window (beside the work, or the whole screen), the ringing card for a call
 // coming in, and the call buttons in a chat.
 
 // Everywhere in the app: the call you have open, and calls coming in to you.

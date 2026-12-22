@@ -8,7 +8,7 @@ import { chatTitle, sendMsg, type Chat, type Person } from './chat';
 import { currentOrg, limitMessage, orgHasRoom } from './admin';
 import { LimitError } from './limitError';
 
-// Rooms: audio and video calls. A call takes one of the ready rooms (scripts/video.mjs keeps a
+// Calls: audio and video calls. A call takes one of the ready rooms (scripts/video.mjs keeps a
 // stock of them), so it starts at once; class lessons use the class's own room.
 
 export type CallKind = 'audio' | 'video';

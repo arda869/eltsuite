@@ -28,7 +28,7 @@ const TOPICS: Topic[] = [
   { id: 'studio', title: 'Studio: record and edit sound', short: 'Studio', body: Studio },
   { id: 'print', title: 'PDFs, printing and worksheets', short: 'Print and PDF', body: Print },
   { id: 'files', title: 'My Files and their apps', short: 'My Files and apps', body: FilesTopic },
-  { id: 'week', title: 'Timetable and Rooms', short: 'Timetable, Rooms', body: Week },
+  { id: 'week', title: 'Timetable and video rooms', short: 'Timetable, video', body: Week },
   { id: 'share', title: 'Colleagues and Messages', short: 'Colleagues', body: Share },
   { id: 'org', title: 'Running an organisation', short: 'Organisation', body: OrgTopic },
 ];
@@ -147,14 +147,8 @@ const APPS: GuideApp[] = [
   {
     k: 'timetable', name: 'Timetable', color: '#8a6a4a', to: '/timetable', tag: 'Your week, planned',
     about: 'Every class and meeting in your week. Add a session once and it repeats each week; open the class or its video room straight from it.',
-    can: ['Drag sessions to plan the week', 'Weekly sessions repeat on their own', 'Start the lesson or the call from the session'],
+    can: ['Drag sessions to plan the week', 'Start the lesson, and its video when it’s online, from the session', 'A video room for every class, and calls with colleagues and learners'],
     glyph: APP_MARKS.timetable,
-  },
-  {
-    k: 'rooms', name: 'Rooms', color: '#3b7f7a', to: '/rooms', tag: 'Video and audio calls for teaching',
-    about: 'A video room for every class, always at the same link, and calls with anyone you work with. Teach in it, or keep using Zoom, Teams or Meet if you prefer.',
-    can: ['One room per class, the same link every week', 'Video or audio only', 'Calls with colleagues and learners from Messages'],
-    glyph: APP_MARKS.rooms,
   },
   {
     k: 'collab', name: 'Collab', color: '#2f6f9f', to: '/collab', tag: 'Write together, live',
@@ -329,23 +323,6 @@ function AppScreen({ k, c }: { k: string; c: string }) {
             ))}
             {[[0, 6, 30, '#c8764a'], [2, 6, 30, '#c8764a'], [1, 50, 40, '#3667a6'], [3, 50, 40, '#3667a6'], [4, 26, 24, '#8a6a4a'], [2, 96, 30, '#3b7f4f'], [0, 108, 28, '#7a4fa3']].map(([d, y, h, col], i) => (
               <rect key={i} x={24 + (d as number) * 64} y={64 + (y as number)} width="48" height={h as number} rx="6" style={{ fill: col as string, opacity: 0.85 }} />
-            ))}
-          </>
-        );
-      case 'rooms':
-        return (
-          <>
-            <rect x="20" y="16" width="320" height="188" rx="14" fill="#1f1d1b" />
-            {[['Arda', '#c8764a'], ['Mei', '#3667a6'], ['Omar', '#3b7f4f'], ['Lena', '#7a4fa3']].map(([n, col], i) => (
-              <g key={n} transform={`translate(${32 + (i % 2) * 152} ${28 + Math.floor(i / 2) * 70})`}>
-                <rect width="144" height="62" rx="10" fill="#33302c" stroke={i === 0 ? c : 'none'} strokeWidth="2" />
-                <circle cx="72" cy="26" r="15" style={{ fill: col }} />
-                <text x="72" y="31" textAnchor="middle" style={{ fill: '#fff', font: '600 13px var(--sans)' }}>{n[0]}</text>
-                <text x="8" y="55" style={{ fill: '#e9e5df', font: '11px var(--sans)' }}>{n}</text>
-              </g>
-            ))}
-            {[0, 1, 2].map((i) => (
-              <circle key={i} cx={150 + i * 30} cy="186" r="11" fill={i === 2 ? '#c94f3d' : '#4a4641'} />
             ))}
           </>
         );
@@ -1260,10 +1237,10 @@ const BLENDS: { k: string; t: string; d: string; mix: [string, number][]; steps:
   {
     k: 'online',
     t: 'Teach online',
-    d: 'Teach live in ELT Suite, with Rooms for video, or your own call tool (Zoom, Teams, Meet) beside it.',
+    d: 'Teach live in ELT Suite, with your class’s video room, or your own call tool (Zoom, Teams, Meet) beside it.',
     mix: [['make', 25], ['call', 35], ['live', 40]],
-    steps: ['Plan the lesson in Classes', 'Start Teach live: learners join on their own devices', 'Talk in Rooms, or share a link to your own call', 'Answers, marking and the recap afterwards'],
-    uses: ['Classes', 'Rooms', 'Teach live', 'Reports'],
+    steps: ['Plan the lesson in Classes', 'Start Teach live: learners join on their own devices', 'Talk in the class’s video room, or share a link to your own call', 'Answers, marking and the recap afterwards'],
+    uses: ['Classes', 'Timetable', 'Teach live', 'Reports'],
   },
   {
     k: 'present',
@@ -1843,7 +1820,7 @@ function Week() {
   const fixed: Record<number, { t: string; c: string }> = { 0: { t: 'B1 Evening', c: '#c8764a' }, 2: { t: 'B1 Evening', c: '#c8764a' }, 3: { t: 'IELTS', c: '#3667a6' } };
   return (
     <>
-      <p>The <b>Timetable</b> shows your classes and meetings week by week; drag across the hours to add one, and weekly ones repeat on their own. <b>Rooms</b> starts a video or audio call in one click, and every class has its own video room, so its link never changes.</p>
+      <p>The <b>Timetable</b> shows your classes and meetings week by week; drag across the hours to add one, and weekly ones repeat on their own. Every class has its own <b>video room</b> beside the week, and you can call a colleague or learner from there too.</p>
       <div className="gu-grid2 gu-grid-week">
       <Try title="Tap an empty slot to add a speaking club" note="In the real timetable you drag across the hours, and a card asks for the name.">
         <div className="gu-week" aria-label="This week, 6pm">

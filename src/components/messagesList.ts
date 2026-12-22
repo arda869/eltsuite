@@ -24,7 +24,7 @@ export function useListAt() {
   return at;
 }
 
-// Screens where chats would get in the way (teaching live, presenting, Rooms) hide Messages while open.
+// Screens where chats would get in the way (teaching live, presenting) hide Messages while open.
 const hiders = new Set<string>();
 const HIDDEN = 'll-msgs-hidden';
 export function useHideMessages(on = true) {

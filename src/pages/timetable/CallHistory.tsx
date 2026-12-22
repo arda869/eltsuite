@@ -1,19 +1,47 @@
-import { useMemo, useState, type CSSProperties } from 'react';
+import { useEffect, useMemo, useState, type CSSProperties } from 'react';
 import { Link } from 'react-router-dom';
-import type { Chat } from '../lib/chat';
-import type { CallKind } from '../lib/calls';
-import type { ClassDoc } from '../lib/classes';
-import type { Directory } from '../lib/directory';
-import { dayKey, timeText, whenText } from '../lib/sessions';
-import { theme } from '../lib/themes';
-import { UiIcon } from '../components/UiIcon';
-import { attendanceCsv, downloadCsv, durText, endOf, isLive, minsOf, summarise, useCallLog, type LogDoc, type PersonSummary } from '../lib/callHistory';
-import { CallPair, Face } from './roomsParts';
+import { TopBar } from '../../components/TopBar';
+import { scrollPageTo } from '../../lib/pageScroll';
+import { chatTitle, isSelf } from '../../lib/chat';
+import { useTeacherClasses } from '../../lib/coteach';
+import type { ChatCall } from '../../lib/calls';
+import { callOn } from '../../lib/calls';
+import type { Chat } from '../../lib/chat';
+import type { CallKind } from '../../lib/calls';
+import type { ClassDoc } from '../../lib/classes';
+import type { Directory } from '../../lib/directory';
+import { dayKey, timeText, whenText } from '../../lib/sessions';
+import { theme } from '../../lib/themes';
+import { UiIcon } from '../../components/UiIcon';
+import { attendanceCsv, downloadCsv, durText, endOf, isLive, minsOf, summarise, useCallLog, useCallLogs, type LogDoc, type PersonSummary } from '../../lib/callHistory';
+import { CallPair, Face } from './CallParts';
+import { useCalls } from './useCalls';
+import './calls.css';
 
-// Call history: the latest calls on the Rooms page, all of them in their own view, and one call
-// in detail: who came, when, for how long, and with microphone and camera on.
+// Call history, opened from the timetable: every call (/timetable?history), and one call in detail
+// (/timetable?call=…): who came, when, for how long, and with microphone and camera on.
 
 type Ctx = { uid: string; chats: Chat[] | null; classes: ClassDoc[]; dir: Directory | null; calling: string; onCall: (key: string, kind: CallKind, c?: Chat) => void };
+
+// The page for both. The timetable shows it in place of the week.
+export function CallHistoryPage({ callId }: { callId: string | null }) {
+  const calls = useCalls();
+  const { classes } = useTeacherClasses(calls.uid);
+  const logs = useCallLogs(calls.uid, 100);
+  const [now, setNow] = useState(Date.now());
+  useEffect(() => {
+    const t = window.setInterval(() => setNow(Date.now()), 30000);
+    return () => window.clearInterval(t);
+  }, []);
+  useEffect(() => scrollPageTo(0), [callId]);
+  const ctx: Ctx = { uid: calls.uid, chats: calls.chats, classes: classes ?? [], dir: calls.dir, calling: calls.calling, onCall: (key, kind, c) => void calls.call(key, kind, c) };
+  return (
+    <div className="shell rm-shell">
+      <TopBar />
+      <main className="rm rm-sub">{callId ? <CallDetail id={callId} logs={logs} ctx={ctx} now={now} /> : <HistoryView logs={logs} ctx={ctx} now={now} />}</main>
+    </div>
+  );
+}
 
 const KIND: Record<LogDoc['kind'], { label: string; icon: string }> = {
   class: { label: 'Class', icon: 'classes' },
@@ -21,6 +49,7 @@ const KIND: Record<LogDoc['kind'], { label: string; icon: string }> = {
   chat: { label: 'Call', icon: 'phone' },
   link: { label: 'Link call', icon: 'link' },
 };
+const callOf = (c: Chat) => (c as Chat & { call?: ChatCall }).call ?? null;
 const learnersIn = (l: LogDoc) => Object.values(l.people ?? {}).filter((p) => p.role === 'learner').length;
 const peopleIn = (l: LogDoc) => Object.keys(l.people ?? {}).length;
 const dayLabel = (t: number, now: number) => (dayKey(t) === dayKey(now) ? 'Today' : dayKey(t) === dayKey(now - 864e5) ? 'Yesterday' : new Date(t).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' }));
@@ -44,13 +73,13 @@ function LogIcon({ l, ctx }: { l: LogDoc; ctx: Ctx }) {
 }
 
 // A call in a list: opens its detail; a chat's call can be made again.
-export function HistoryRow({ l, ctx, now, when = 'day' }: { l: LogDoc; ctx: Ctx; now: number; when?: 'day' | 'time' }) {
+function HistoryRow({ l, ctx, now, when = 'day' }: { l: LogDoc; ctx: Ctx; now: number; when?: 'day' | 'time' }) {
   const chat = l.chatId ? ctx.chats?.find((c) => c.id === l.chatId) : undefined;
   const cls = l.classId ? ctx.classes.find((c) => c.id === l.classId) : undefined;
   const live = isLive(l, now);
   return (
     <li className="rm-row rm-hrow">
-      <Link className="rm-hrow-main" to={`/rooms?call=${encodeURIComponent(l.id)}`}>
+      <Link className="rm-hrow-main" to={`/timetable?call=${encodeURIComponent(l.id)}`}>
         <LogIcon l={l} ctx={ctx} />
         <span className="rm-row-t">
           <b>{l.title || KIND[l.kind].label}</b>
@@ -65,7 +94,7 @@ export function HistoryRow({ l, ctx, now, when = 'day' }: { l: LogDoc; ctx: Ctx;
 }
 
 // Every call, by day, with a filter by kind.
-export function HistoryView({ logs, ctx, now }: { logs: LogDoc[] | null; ctx: Ctx; now: number }) {
+function HistoryView({ logs, ctx, now }: { logs: LogDoc[] | null; ctx: Ctx; now: number }) {
   const [kind, setKind] = useState<LogDoc['kind'] | 'all'>('all');
   const shown = (logs ?? []).filter((l) => kind === 'all' || l.kind === kind);
   const days = useMemo(() => {
@@ -73,13 +102,15 @@ export function HistoryView({ logs, ctx, now }: { logs: LogDoc[] | null; ctx: Ct
     for (const l of shown) m.set(dayKey(l.startedAt), [...(m.get(dayKey(l.startedAt)) ?? []), l]);
     return [...m.values()];
   }, [shown]);
+  // Calls from before records were kept are only in their chats.
+  const old = logs && !logs.length ? (ctx.chats ?? []).filter((c) => !isSelf(c) && !callOn(c) && (callOf(c)?.at ?? 0) > now - 30 * 864e5).sort((a, b) => callOf(b)!.at - callOf(a)!.at).slice(0, 5) : [];
   const kinds: (LogDoc['kind'] | 'all')[] = ['all', 'class', 'meeting', 'chat', 'link'];
   return (
     <>
       <header className="rm-head">
         <span className="rm-head-t">
-          <Link className="rm-back" to="/rooms">
-            <UiIcon name="prev" size={14} /> Rooms
+          <Link className="rm-back" to="/timetable">
+            <UiIcon name="prev" size={14} /> Timetable
           </Link>
           <h1 className="rm-title">Call history</h1>
           <span className="rm-date">Attendance for your classes, meetings and calls.</span>
@@ -94,6 +125,28 @@ export function HistoryView({ logs, ctx, now }: { logs: LogDoc[] | null; ctx: Ct
       </header>
       {logs === null ? (
         <p className="rm-none">Loading your calls…</p>
+      ) : old.length && kind !== 'class' && kind !== 'meeting' && kind !== 'link' ? (
+        <section className="rm-card" aria-label="Calls in your chats">
+          <ul className="rm-list">
+            {old.map((c) => {
+              const k = callOf(c)!;
+              const title = chatTitle(c, ctx.uid);
+              return (
+                <li key={c.id} className="rm-row">
+                  <Face c={c} me={ctx.uid} />
+                  <span className="rm-row-t">
+                    <b>{title}</b>
+                    <span className="hint">
+                      {k.kind === 'video' ? 'Video' : 'Audio'} · {whenText(k.at)}
+                      {k.by === ctx.uid ? '' : ` · from ${k.byName.split(' ')[0]}`}
+                    </span>
+                  </span>
+                  <CallPair name={title} busy={!!ctx.calling} onCall={(kind) => ctx.onCall(c.id, kind, c)} again />
+                </li>
+              );
+            })}
+          </ul>
+        </section>
       ) : !shown.length ? (
         <section className="rm-card rm-hempty">
           <h2>{kind === 'all' ? 'No calls yet' : 'None of these yet'}</h2>
@@ -124,7 +177,7 @@ export function HistoryView({ logs, ctx, now }: { logs: LogDoc[] | null; ctx: Ct
 const pct = (part: number | null, whole: number) => (part == null || !whole ? null : Math.round((100 * part) / whole));
 
 // One call: when, who came and for how long, microphone and camera, and who did not come.
-export function CallDetail({ id, logs, ctx, now }: { id: string; logs: LogDoc[] | null; ctx: Ctx; now: number }) {
+function CallDetail({ id, logs, ctx, now }: { id: string; logs: LogDoc[] | null; ctx: Ctx; now: number }) {
   const listed = logs?.find((l) => l.id === id);
   const fetched = useCallLog(listed ? null : id);
   const l = listed ?? fetched;
@@ -132,7 +185,7 @@ export function CallDetail({ id, logs, ctx, now }: { id: string; logs: LogDoc[] 
   if (l === null)
     return (
       <section className="rm-card rm-hempty">
-        <Link className="rm-back" to="/rooms?history">
+        <Link className="rm-back" to="/timetable?history">
           <UiIcon name="prev" size={14} /> Call history
         </Link>
         <h2>This call’s record isn’t here</h2>
@@ -160,7 +213,7 @@ export function CallDetail({ id, logs, ctx, now }: { id: string; logs: LogDoc[] 
     <div className="rm-detail" style={color ? ({ ['--ev' as string]: color } as CSSProperties) : undefined}>
       <header className="rm-head">
         <span className="rm-head-t">
-          <Link className="rm-back" to="/rooms?history">
+          <Link className="rm-back" to="/timetable?history">
             <UiIcon name="prev" size={14} /> Call history
           </Link>
           <span className="rm-kicker rm-dk">

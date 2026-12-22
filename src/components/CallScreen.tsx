@@ -10,7 +10,7 @@ import { Avatar } from './avatars';
 import { useDismiss } from '../lib/useDismiss';
 import './call.css';
 
-// Rooms: our own call screen. A window you can move and size anywhere, a small strip in the
+// Calls: our own call screen. A window you can move and size anywhere, a small strip in the
 // corner, the whole screen, or a page of its own. Video tiles, names and pictures as in ELT Suite,
 // and the controls a class needs: hands, and for teachers, everyone's microphone and camera.
 

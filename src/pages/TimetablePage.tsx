@@ -1,6 +1,6 @@
-import { doc, getDoc } from 'firebase/firestore';
+import { doc, getDoc, setDoc } from 'firebase/firestore';
 import { db } from '../lib/firebase';
-import { canTeachLive, modeOfItem } from '../lib/lessonMode';
+import { canTeachLive, hasVideoRoom, modeOfItem } from '../lib/lessonMode';
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../lib/auth';
@@ -16,7 +16,6 @@ import { useGcalSetting, useGcalSync } from '../lib/gcal';
 import { external, joinUrl, useVideoPrefs, videoLabel } from '../lib/meetings';
 import { callStartError, openCall, pointGuestLink, takeRoom } from '../lib/calls';
 import { joinClassVideo } from '../components/VideoCall';
-import { useDirectory } from '../lib/directory';
 import { tell } from '../lib/ask';
 import { IconBtn, UiIcon } from '../components/UiIcon';
 import { updateItem, type ClassDoc } from '../lib/classes';
@@ -24,7 +23,17 @@ import { addMonths, monthStart, niceStart, shortDay, span, spanTitle, startOfDay
 import { TimeGrid, type GridEv } from './timetable/TimeGrid';
 import { MonthGrid } from './timetable/MonthGrid';
 import { MiniMonth, Schedule } from './timetable/Schedule';
-import { MoreList, QuickCreate, SessionPop } from './timetable/Cards';
+import { MoreList, QuickCreate } from './timetable/Cards';
+import { SessionPop } from './timetable/SessionPop';
+import { CallPerson } from './timetable/CallPerson';
+import { CallHistoryPage } from './timetable/CallHistory';
+import { useCalls } from './timetable/useCalls';
+import { OnNow, useRooms, VideoRooms } from './timetable/VideoRooms';
+import { useInVideo } from '../lib/presence';
+import { liveRef } from '../lib/live';
+import { useGroupSets } from '../lib/groups';
+import { GroupsDialog } from '../components/GroupsDialog';
+import { strongAccent } from '../lib/lessonStyle';
 import { SessionDialog } from './timetable/SessionDialog';
 import { Pop, ScopeAsk, Shortcuts, ToastBar, type Anchor, type ScopeReq, type Toast } from './timetable/Pop';
 import './timetable.css';
@@ -34,26 +43,31 @@ import './timetable.css';
 // invited is called. It works like a calendar: drag to add, drag to move, keys to get about.
 
 // A class session's lesson, taught live unless it is on paper (lib/lessonMode).
-async function classPath(s: Session) {
-  if (!s.itemId) return `/class/${s.classId}`;
+// The video opens only when the class is taught online: the session is online, and its lesson, if it
+// has one, is an online lesson.
+async function classPlan(s: Session) {
+  if (!s.itemId) return { to: `/class/${s.classId}`, video: s.online };
   const item = await getDoc(doc(db, 'classes', s.classId!, 'items', s.itemId)).then((d) => d.data(), () => undefined);
-  return `/class/${s.classId}/lesson/${s.itemId}${canTeachLive(modeOfItem(item)) ? '?teach=1' : ''}`;
+  const mode = modeOfItem(item);
+  return { to: `/class/${s.classId}/lesson/${s.itemId}${canTeachLive(mode) ? '?teach=1' : ''}`, video: s.online && hasVideoRoom(mode) };
 }
 
 // Starting, or joining, a session.
-export async function startSession(o: Occurrence, c: ClassDoc | undefined, me: { uid: string; name: string }, go: (to: string) => void) {
+export async function startSession(o: Occurrence, c: ClassDoc | undefined, me: { uid: string; name: string }, go: (to: string) => void, inPerson = false) {
   const s = o.s;
   // In Google Meet, Teams, Zoom or another tool: that opens in its own tab (the lesson here).
   const link = joinUrl(s);
-  if (link) {
+  // Already known to be face-to-face (the timetable has the lesson): no call opens.
+  if (link && !inPerson) {
     window.open(link, '_blank', 'noopener');
-    if (s.kind === 'class' && s.classId) go(await classPath(s));
+    if (s.kind === 'class' && s.classId) go((await classPlan(s)).to);
     return;
   }
-  if (external(s)) return void tell('The link for this session isn’t ready yet. It’s made when the session is saved, or for Google Meet when Google Calendar is connected.');
+  if (external(s) && !inPerson) return void tell('The link for this session isn’t ready yet. It’s made when the session is saved, or for Google Meet when Google Calendar is connected.');
   if (s.kind === 'class' && s.classId) {
-    if (s.online && c) await joinClassVideo(c, true);
-    go(await classPath(s));
+    const plan = await classPlan(s);
+    if (plan.video && c && !inPerson) await joinClassVideo(c, true);
+    go(plan.to);
     return;
   }
   if (s.live && Date.now() - s.live.at < 8 * 3600e3) return openCall({ url: s.live.url, title: s.title, kind: 'video', sessionId: s.id, sub: 'Meeting' });
@@ -115,6 +129,13 @@ const copyOf = (s: Session): Omit<Session, 'id'> => {
 };
 
 export function TimetablePage() {
+  // The week; or, from Call a person, the call history (?history) or one call in it (?call=…).
+  const [params] = useSearchParams();
+  const callId = params.get('call');
+  return callId || params.has('history') ? <CallHistoryPage callId={callId} /> : <Week />;
+}
+
+function Week() {
   const { user } = useAuth();
   const uid = user?.uid ?? '';
   const me = useMemo(() => ({ uid, name: user?.displayName || 'Teacher' }), [uid, user?.displayName]);
@@ -122,8 +143,9 @@ export function TimetablePage() {
   const { classes } = useTeacherClasses(uid);
   const active = useMemo(() => (classes ?? []).filter((c) => c.status === 'active'), [classes]);
   const sessions = useTeacherSessions(uid, active.map((c) => c.id));
-  const { items } = useClassDetails(active.map((c) => c.id));
-  const dirx = useDirectory();
+  const { items, live } = useClassDetails(active.map((c) => c.id));
+  const calls = useCalls();
+  const dirx = calls.dir;
   const colleagues = dirx?.groups.find((g) => g.id === 'colleagues')?.people ?? [];
 
   // eltsuite.com/timetable?day=2026-10-29 (the link in Google Calendar) opens that day.
@@ -144,6 +166,8 @@ export function TimetablePage() {
   const [reveal, setReveal] = useState<number | null>(null);
   const [hold, setHold] = useState<{ key: string; start: number; mins: number } | null>(null);
   const [picked, setPicked] = useState<{ ev: GridEv; at: Anchor } | null>(null);
+  const [phoning, setPhoning] = useState<Anchor | null>(null);
+  const [grouping, setGrouping] = useState<{ classId: string; back: { ev: GridEv; at: Anchor } | null } | null>(null);
   const [more, setMore] = useState<{ day: number; list: GridEv[]; at: Anchor } | null>(null);
   const [editing, setEditing] = useState<Partial<Session> | null>(null);
   const [help, setHelp] = useState(false);
@@ -203,16 +227,28 @@ export function TimetablePage() {
         .map((i) => ({ s: { id: 'i:' + i.id, owner: uid, ownerName: '', kind: 'class' as SessionKind, title: i.title, classId: c.id, itemId: i.id, start: i.schedule!.at, mins: 60, online: !!c.video?.url } as Session, start: i.schedule!.at, end: i.schedule!.at + 3600e3, week: 0 })),
     );
   const all = [...occurrences(sessions, from, to), ...loneIn(from, to)].filter(shown);
-  const evs: GridEv[] = all.map((o) => ({ o, color: colorOf(o), sub: subOf(o), edit: mine(o), key: o.s.id + ':' + o.week }));
+  // What is next in every class and meeting, and who is waiting in the rooms about to be used.
+  const coming = occurrences(sessions, Date.now() - 3 * 3600e3, Date.now() + 14 * 864e5).filter((o) => o.end > Date.now());
+  const itemOf = (s: Session) => (s.itemId ? (items[s.classId ?? ''] ?? []).find((i) => i.id === s.itemId) : undefined);
+  const teachesOnline = (o: Occurrence) => o.s.online && (o.s.kind === 'meeting' || !o.s.itemId || hasVideoRoom(modeOfItem(itemOf(o.s))));
+  const ownRoom = (o: Occurrence) => o.s.kind === 'class' && teachesOnline(o) && !external(o.s);
+  const inVideo = useInVideo([...new Set([...coming.filter((o) => ownRoom(o) && o.start < Date.now() + 3600e3).map((o) => o.s.classId!), ...(picked && ownRoom(picked.ev.o) ? [picked.ev.o.s.classId!] : [])])]);
+  const start = (o: Occurrence) => void startSession(o, cls(o.s.classId), me, navigate, !teachesOnline(o));
+  const rooms = useRooms({ classes: active, coming, waiting: inVideo, calls, teachesOnline, onStart: start });
+  // The time and place under a session's name: online, the room it is in, or who is waiting.
+  const evs: GridEv[] = all.map((o) => {
+    const color = colorOf(o);
+    const waits = ownRoom(o) && isNow(o, 60) ? (inVideo[o.s.classId!] ?? []).length : 0;
+    return { o, color, sub: subOf(o), where: waits ? `${waits} waiting` : teachesOnline(o) ? 'Online' : o.s.place?.trim() || 'In person', online: teachesOnline(o), deep: (waits > 0 || isNow(o)) && o.s.kind === 'class' ? strongAccent(theme(cls(o.s.classId)?.themeColor).accent) : undefined, edit: mine(o), key: o.s.id + ':' + o.week };
+  });
   const pickedKey = picked?.ev.key ?? null;
-  const next = occurrences(sessions, Date.now() - 3 * 3600e3, Date.now() + 14 * 864e5).find((o) => o.end > Date.now());
   // Dots in the small month: which days have something on.
   const busyDays = useMemo(() => {
     const a = addMonths(monthStart(anchor), -2);
     return new Set(occurrences(sessions, a, addMonths(a, 5)).map((o) => startOfDay(o.start)));
   }, [sessions, anchor]);
 
-  const closeAll = () => (setPending(null), setPicked(null), setMore(null));
+  const closeAll = () => (setPending(null), setPicked(null), setMore(null), setPhoning(null));
   const go = (d: number) => (closeAll(), setDir(d), setAnchor((a) => step(view, a, d)));
   const jump = (d: number) => (closeAll(), setDir(d === anchor ? 0 : d > anchor ? 1 : -1), setAnchor(startOfDay(d)), narrowNow() && setDrawer(false));
   const setView = (v: View) => (closeAll(), setDir(0), setViewNow(v), store.set('view', v));
@@ -298,7 +334,7 @@ export function TimetablePage() {
     if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey) return;
     const t = e.target as HTMLElement;
     const typing = t instanceof HTMLInputElement ? !['checkbox', 'radio', 'button'].includes(t.type) : !!t.closest?.('textarea, select, [contenteditable="true"], .sel-list');
-    if (typing || editing || scope || help || document.querySelector('.scrim, .sel-list')) return;
+    if (typing || editing || scope || help || grouping || document.querySelector('.scrim, .sel-list')) return;
     const focused = (document.activeElement as HTMLElement | null)?.closest<HTMLElement>('[data-occ]')?.dataset.occ;
     const target = picked?.ev ?? evs.find((x) => x.key === focused);
     const k = e.key;
@@ -313,7 +349,7 @@ export function TimetablePage() {
       ...Object.fromEntries(VIEWS.map((v) => [v.key, () => setView(v.k)])),
       ...(target ? { e: () => target.edit && edit(target), Delete: () => void takeOut(target), Backspace: () => void takeOut(target) } : {}),
       // Inside a card, the card handles Escape itself (an open drop-down closes first).
-      ...((pending || picked || more) && !t.closest?.('.ttb-pop') ? { Escape: closeAll } : {}),
+      ...((pending || picked || more || phoning) && !t.closest?.('.ttb-pop') ? { Escape: closeAll } : {}),
     };
     const f = act[k] ?? act[k.toLowerCase()];
     if (!f || (k.length === 1 && k !== k.toLowerCase() && k !== '?')) return;
@@ -328,6 +364,7 @@ export function TimetablePage() {
 
   const onCreate = (start: number, end: number, at: Anchor) => (setPicked(null), setMore(null), setPending({ start, end, at }));
   const onPick = (ev: GridEv, at: Anchor) => (setPending(null), setMore(null), setPicked(picked?.ev.key === ev.key ? null : { ev, at }));
+  const rosterOf = (classId?: string | null) => (dirx?.groups.find((g) => g.id === classId)?.people ?? []).filter((p) => p.role === 'learner').map((p) => ({ id: p.key, name: p.name }));
   const today = startOfDay(Date.now());
   const ps = picked?.ev.o.s;
   return (
@@ -343,25 +380,40 @@ export function TimetablePage() {
             New
           </button>
           <MiniMonth anchor={anchor} from={view === "day" || view === "three-days" || view === "week" ? from : 0} to={view === "day" || view === "three-days" || view === "week" ? to : 0} busy={(d) => busyDays.has(d)} onPick={(d) => jump(d)} />
-          {next && (
-            <div className="ttb-next" style={{ ['--ev' as string]: colorOf(next) } as CSSProperties}>
-              <span className="ttb-side-h">{isNow(next) || next.s.live ? 'On now' : 'Up next'}</span>
-              <button type="button" className="ttb-next-b" onClick={() => jump(startOfDay(next.start))}>
-                <i aria-hidden="true" />
-                <span>
-                  <b>{next.s.title}</b>
-                  <span className="hint">{whenText(next.start)}</span>
+          <VideoRooms rooms={rooms} hasClasses={!classes || active.length > 0} />
+          <section className="ttb-sec" aria-labelledby="ttb-call-h">
+            <h2 className="ttb-side-h" id="ttb-call-h">
+              Call a person
+            </h2>
+            <button type="button" className="ttb-callbox" aria-haspopup="dialog" aria-expanded={!!phoning} aria-label="Call a colleague or learner" onClick={(e) => { const at = e.currentTarget.getBoundingClientRect(); closeAll(); setPhoning(phoning ? null : at); }}>
+              <UiIcon name="phone" size={15} />
+              Colleague or learner
+            </button>
+            {calls.link && (
+              <div className="ttb-calllink" role="status">
+                <b>Your call’s link</b>
+                <span className="hint">Anyone with it can join, for the next few hours.</span>
+                <code>{calls.link.replace(/^https?:\/\//, '')}</code>
+                <span className="ttb-calllink-acts">
+                  <button type="button" className="btn small-btn" onClick={calls.copy}>
+                    {calls.copied ? 'Copied' : 'Copy'}
+                  </button>
+                  {'share' in navigator && (
+                    <button type="button" className="btn small-btn" onClick={() => void navigator.share({ url: calls.link, title: 'Join my call' }).catch(() => {})}>
+                      Share
+                    </button>
+                  )}
+                  <button type="button" className="btn small-btn" onClick={() => calls.setLink('')}>
+                    Hide
+                  </button>
                 </span>
-              </button>
-              {(isNow(next) || !!next.s.live) && (next.s.online || next.s.kind === 'class') && (
-                <button type="button" className="btn primary small-btn" onClick={() => void startSession(next, cls(next.s.classId), me, navigate)}>
-                  {next.s.kind === 'class' ? (next.s.itemId ? 'Start teaching' : 'Open the class') : next.s.live ? 'Join' : 'Start now'}
-                </button>
-              )}
-            </div>
-          )}
-          <div className="ttb-cals">
-            <span className="ttb-side-h">Show</span>
+              </div>
+            )}
+          </section>
+          <div className="ttb-cals" role="group" aria-labelledby="ttb-show-h">
+            <h2 className="ttb-side-h" id="ttb-show-h">
+              Show
+            </h2>
             {active.map((c) => (
               <label key={c.id} className="ttb-cal" style={{ ['--ev' as string]: theme(c.themeColor).accent } as CSSProperties}>
                 <input type="checkbox" checked={!hidden.includes(c.id)} onChange={() => toggleHidden(c.id)} />
@@ -379,6 +431,7 @@ export function TimetablePage() {
         </aside>
         {drawer && <div className="ttb-drawer-scrim" onClick={() => setDrawer(false)} aria-hidden="true" />}
         <section className="ttb-main" aria-label="Timetable">
+          {narrow && rooms.find((r) => r.hot) && <OnNow room={rooms.find((r) => r.hot)!} />}
           <header className="ttb-bar">
             <IconBtn icon="calendar" label={narrow ? 'Days and calendars' : side ? 'Hide the side panel' : 'Show the side panel'} onClick={toggleSide} className="ttb-sidebtn" aria-expanded={narrow ? drawer : side} />
             <button type="button" className={'btn small-btn ttb-today' + (anchor === today && view !== 'month' ? ' on' : '')} onClick={() => jump(today)} data-tip={`${new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })} (t)`}>
@@ -450,15 +503,27 @@ export function TimetablePage() {
             o={picked.ev.o}
             c={cls(ps.classId)}
             uid={uid}
-            lessonTitle={ps.itemId ? (items[ps.classId ?? ''] ?? []).find((i) => i.id === ps.itemId)?.title : undefined}
+            item={itemOf(ps)}
+            online={teachesOnline(picked.ev.o)}
+            waiting={inVideo[ps.classId ?? ''] ?? []}
+            groupSetId={live[ps.classId ?? '']?.groupSetId ?? null}
+            learners={rosterOf(ps.classId)}
             mine={picked.ev.edit}
             onClose={() => setPicked(null)}
-            onStart={() => (setPicked(null), void startSession(picked.ev.o, cls(ps.classId), me, navigate))}
+            onStart={() => (setPicked(null), start(picked.ev.o))}
+            onOpenLesson={() => navigate(`/class/${ps.classId}/lesson/${ps.itemId}`)}
+            onGroups={() => (setPicked(null), setGrouping({ classId: ps.classId!, back: picked }))}
             onEdit={() => edit(picked.ev)}
             onDelete={() => void takeOut(picked.ev)}
           />
         </Pop>
       )}
+      {phoning && (
+        <Pop at={phoning} label="Call a person" onClose={() => setPhoning(null)} width={380}>
+          <CallPerson calls={calls} onClose={() => (setPhoning(null), setDrawer(false))} />
+        </Pop>
+      )}
+      {grouping && <SessionGroups classId={grouping.classId} roster={rosterOf(grouping.classId)} activeId={live[grouping.classId]?.groupSetId ?? null} onClose={() => (setGrouping(null), setPicked(grouping.back))} />}
       {more && (
         <Pop at={more.at} label={`Sessions on ${shortDay(more.day)}`} onClose={() => setMore(null)} width={280}>
           <MoreList day={more.day} list={more.list} onPick={(ev, at) => (setMore(null), setPicked({ ev, at }))} />
@@ -485,6 +550,13 @@ export function TimetablePage() {
       {toast && <ToastBar toast={toast} onDone={() => setToast(null)} />}
     </div>
   );
+}
+
+// The class's groups, from a session's card. The set in use is written on its own: the class's live
+// record also says when the teacher last checked in, and choosing groups must not start a lesson.
+function SessionGroups({ classId, roster, activeId, onClose }: { classId: string; roster: { id: string; name: string }[]; activeId: string | null; onClose: () => void }) {
+  const sets = useGroupSets(classId);
+  return <GroupsDialog classId={classId} roster={roster} sets={sets} activeId={activeId} onActivate={(id) => void setDoc(liveRef(classId), { groupSetId: id }, { merge: true }).catch(() => tell('We couldn’t save that just now. Check your connection and try again.'))} onClose={onClose} />;
 }
 
 // Where Google Calendar stands, at the foot of the side.

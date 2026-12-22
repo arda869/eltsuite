@@ -20,7 +20,7 @@ Every word on the site, in emails and in notifications follows this. Read it bef
 - **Short sentences, everyday words.** Say what a thing does and what to do next. One idea per sentence.
 - **British English:** organisation, colour, centre, programme, licence (noun), enrol, practise (verb).
 - **Sentence case** everywhere: buttons, headings, tabs, menus. Only names keep capitals (Classes,
-  Studio, Rooms, Collab, Slides, Print, Files, Design, Teach live, Super Admin).
+  Studio, Collab, Slides, Print, Files, Design, Teach live, Super Admin).
 - **Buttons are verbs** that say what happens: "Make a class", "Save", "Send invitation". Not "OK",
   "Submit" or "Click here". Use "make" over "create" in everyday copy.
 - **Errors:** say what happened, then what to do, and reassure if work is safe. Never blame the teacher.
@@ -226,6 +226,15 @@ OCR (`src/pdf/ocr.ts`) runs tesseract.js in the browser from our own copy in `pu
 (`scripts/ocr-assets.mjs`, at install and build); pages are never sent to a service. Words found are
 kept in `sharedDocs/{id}/ocr/p{n}` and give scanned pages a selectable text layer and
 invisible text in the download so it can be searched.
+
+## Video rooms and calls are in the Timetable
+
+There is no Rooms app: `/rooms` and its links go to `/timetable`. The side of the Timetable lists the video
+rooms (`src/pages/timetable/VideoRooms.tsx`: calls and meetings on now, then each class's room and who is
+waiting in it, from `video` on `classes/{id}/presence`), Call a person (`CallPerson.tsx`, `useCalls.ts`) and
+the call history (`/timetable?history`, one call `?call=<id>`, `CallHistory.tsx`). A session's card
+(`SessionPop.tsx`) has its lesson, groups, who is waiting and Start teaching. Video is offered only when the
+session is online and its lesson, if it has one, is an online lesson.
 
 ## Search everything
 

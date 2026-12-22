@@ -1,11 +1,11 @@
-import type { Chat } from '../lib/chat';
-import type { CallKind } from '../lib/calls';
-import { UiIcon } from '../components/UiIcon';
-import { PersonFace } from '../components/avatars';
+import type { Chat } from '../../lib/chat';
+import type { CallKind } from '../../lib/calls';
+import { UiIcon } from '../../components/UiIcon';
+import { PersonFace } from '../../components/avatars';
 
-// Small parts shared by Rooms and its call history.
+// Small parts shared by calling from the timetable and the call history.
 
-const otherIn = (c: Chat, me: string) => c.members.find((k) => k !== me) ?? '';
+export const otherIn = (c: Chat, me: string) => c.members.find((k) => k !== me) ?? '';
 
 // A chat's face: the other person, or the group.
 export function Face({ c, me }: { c: Chat; me: string }) {

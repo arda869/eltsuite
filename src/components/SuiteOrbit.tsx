@@ -25,7 +25,6 @@ const OUTER = available([
   [MONEY, 42],
 ]);
 const INNER = available([
-  [pick('rooms'), 46],
   [pick('files'), 40],
   [pick('colleagues'), 36],
 ]);

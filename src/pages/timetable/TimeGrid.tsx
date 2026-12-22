@@ -12,7 +12,7 @@ export const HOUR = 48;
 const PX = HOUR / 60;
 const LEAN = 4; // px a pointer moves before a press becomes a drag
 
-export type GridEv = { o: Occurrence; color: string; sub: string; edit: boolean; key: string };
+export type GridEv = { o: Occurrence; color: string; sub: string; where: string; online: boolean; deep?: string; edit: boolean; key: string };
 type Drag =
   | { kind: 'create'; day: number; a: number; b: number; moved: boolean }
   | { kind: 'move'; ev: GridEv; dd: number; dm: number; moved: boolean }
@@ -251,7 +251,7 @@ function Block({ ev, style, mins, start, cls, preview, onDown, onClick }: { ev: 
   const short = mins <= 35;
   const end = start + mins * 60000;
   const when = clockRange(start, end);
-  const label = `${o.s.title || 'Untitled'}, ${new Date(start).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}, ${when}${ev.sub ? ', ' + ev.sub : ''}`;
+  const label = `${o.s.title || 'Untitled'}, ${new Date(start).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}, ${when}, ${ev.where}${ev.sub ? ', ' + ev.sub : ''}`;
   const body = (
     <>
       {short ? (
@@ -261,16 +261,16 @@ function Block({ ev, style, mins, start, cls, preview, onDown, onClick }: { ev: 
       ) : (
         <>
           <b>{o.s.title || 'Untitled'}</b>
-          <span>{preview ? `${when} · ${lengthText(Math.round(mins))}` : when}</span>
+          <span>{preview ? `${when} · ${lengthText(Math.round(mins))}` : `${clock(start)} · ${ev.where}`}</span>
           {mins >= 75 && ev.sub && <span>{ev.sub}</span>}
         </>
       )}
-      {o.s.online && !short && <UiIcon name="video" size={12} />}
+      {ev.online && !short && <UiIcon name="video" size={12} />}
     </>
   );
   if (preview) {
     return (
-      <div className={'ttb-ev' + cls + (o.s.online && !short ? ' ic' : '')} style={style} aria-hidden="true">
+      <div className={'ttb-ev' + cls + (ev.online && !short ? ' ic' : '')} style={style} aria-hidden="true">
         {body}
       </div>
     );
@@ -278,8 +278,8 @@ function Block({ ev, style, mins, start, cls, preview, onDown, onClick }: { ev: 
   return (
     <button
       type="button"
-      className={'ttb-ev' + cls + (o.s.id.startsWith('i:') ? ' lone' : '') + (ev.edit ? ' can' : '') + (o.s.online && !short ? ' ic' : '')}
-      style={style}
+      className={'ttb-ev' + cls + (ev.deep ? ' deep' : '') + (o.s.id.startsWith('i:') ? ' lone' : '') + (ev.edit ? ' can' : '') + (ev.online && !short ? ' ic' : '')}
+      style={ev.deep ? ({ ...style, ['--evd' as string]: ev.deep } as CSSProperties) : style}
       data-occ={ev.key}
       aria-label={label}
       onPointerDown={(e) => onDown?.(e, 'move')}
