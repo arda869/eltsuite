@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { collection, getDocs } from 'firebase/firestore';
 import { TopBar } from '../components/TopBar';
@@ -29,6 +29,7 @@ import { savePagePictures } from './hubPages';
 import { usePublishedHubCollections } from './usePublishedHubCollections';
 import { syncVisitorFlags, visitorFlagsOf, type VisitorFlags } from './hubPublicShelf';
 import { PickOfTheWeekEditor } from './PickOfTheWeekEditor';
+import { loadPreparedLesson, parsePreparedLesson } from './preparedLesson';
 import './hub-editor.css';
 
 const STATUS = { draft: 'Draft', 'in-review': 'In review' } as const;
@@ -37,13 +38,13 @@ const friendlyError = (error: unknown) => error instanceof Error ? error.message
 // The Resource Hub has no editor of its own. A super admin makes the lesson in My Files, in the same
 // lesson editor as Classes, links it here, sets its Hub details and publishes a copy.
 export function ResourceHubAdminPage() {
-  const { user } = useAuth();
+  const { user, profile } = useAuth();
   const isSuper = useSuper();
   const { id } = useParams<{ id?: string }>();
   const [params] = useSearchParams();
   if (isSuper === null) return <Loader full label="Checking Resource Hub access" />;
   if (!user || !isSuper) return <div className="shell rhe-shell"><TopBar /><main className="rhe-denied"><h1>Resource Hub</h1><p>Only ELT Suite super admins can publish to the Resource Hub.</p><Link to="/resource-hub">Back to the Resource Hub</Link></main></div>;
-  return <div className="shell rhe-shell"><TopBar title="Publishing" path={[{ label: 'Resource Hub', to: '/resource-hub' }]} /><main className="rhe-main">{id ? <LinkedResource key={id} id={id} uid={user.uid} /> : params.get('collection') ? <CollectionEditor id={params.get('collection') as HubCollectionId} uid={user.uid} /> : <EditorIndex uid={user.uid} />}</main></div>;
+  return <div className="shell rhe-shell"><TopBar title="Publishing" path={[{ label: 'Resource Hub', to: '/resource-hub' }]} /><main className="rhe-main">{id ? <LinkedResource key={id} id={id} uid={user.uid} /> : params.get('collection') ? <CollectionEditor id={params.get('collection') as HubCollectionId} uid={user.uid} /> : <EditorIndex uid={user.uid} name={profile?.displayName || user.displayName || 'Teacher'} />}</main></div>;
 }
 
 /** Your standalone lessons in My Files, to publish one to the Resource Hub. */
@@ -69,7 +70,7 @@ function LessonPicker({ uid, current, title, action, onPick, onClose }: { uid: s
   </Window>;
 }
 
-function EditorIndex({ uid }: { uid: string }) {
+function EditorIndex({ uid, name }: { uid: string; name: string }) {
   const navigate = useNavigate();
   const publishedCollections = usePublishedHubCollections();
   const [drafts, setDrafts] = useState<HubResourceDraft[] | null>(null);
@@ -84,6 +85,18 @@ function EditorIndex({ uid }: { uid: string }) {
     const draft = await createResourceDraft(uid, 'upr', { resourceType: 'lesson', sourceFile: file.id, title: file.title, sections: [] });
     navigate(`/resource-hub/admin/${draft.id}`);
   };
+  // A prepared lesson: a .json file with a whole lesson and its Hub details (preparedLesson.ts).
+  const preparedFile = useRef<HTMLInputElement>(null);
+  const [loading, setLoading] = useState(false);
+  const loadPrepared = async (file: File | undefined) => {
+    if (!file || loading) return;
+    setLoading(true); setError('');
+    let prepared;
+    try { prepared = parsePreparedLesson(await file.text()); }
+    catch (cause) { setError(`We couldn’t load “${file.name}”. ${friendlyError(cause)} Nothing was made. Check the file and try again.`); setLoading(false); return; }
+    try { const draft = await loadPreparedLesson(prepared, { uid, name }); navigate(`/resource-hub/admin/${draft.id}`); }
+    catch { setError(`We couldn’t finish loading “${file.name}” just now. Check your connection, then look in My Files for a lesson called “${prepared.lesson.title}” and delete it before you try again.`); setLoading(false); }
+  };
   const purge = async () => {
     if (!old.length || purging) return;
     if (!(await ask(`Delete ${old.length === 1 ? 'the draft' : `all ${old.length} drafts`} from the old Hub editor? Published lessons and activities stay in the Resource Hub. You can’t undo this.`, { ok: old.length === 1 ? 'Delete draft' : 'Delete drafts', danger: true }))) return;
@@ -92,7 +105,7 @@ function EditorIndex({ uid }: { uid: string }) {
     catch { setError('We couldn’t delete every old draft just now. Check your connection and try again.'); }
     finally { setPurging(false); }
   };
-  return <div className="rhe-index"><header className="rhe-page-head"><div><span className="rh-kicker">SUPER ADMIN</span><h1>Publish to the Resource Hub</h1><p>Make the lesson in My Files, in the same lesson editor as Classes. Then link it here, add its Hub details and publish. Teachers see the copy you publish until you publish again.</p></div><div className="rhe-head-actions"><button type="button" className="rh-primary" onClick={() => setLinking(true)}>Link a lesson</button></div></header>
+  return <div className="rhe-index"><header className="rhe-page-head"><div><span className="rh-kicker">SUPER ADMIN</span><h1>Publish to the Resource Hub</h1><p>Make the lesson in My Files, in the same lesson editor as Classes. Then link it here, add its Hub details and publish. Teachers see the copy you publish until you publish again. A prepared lesson is a file with the lesson and its details: loading it makes the lesson in My Files and a draft here, ready for you to check.</p></div><div className="rhe-head-actions"><button type="button" className="rhe-outline" disabled={loading} onClick={() => preparedFile.current?.click()}>{loading ? 'Loading…' : 'Load a prepared lesson'}</button><input ref={preparedFile} type="file" className="sr-only" tabIndex={-1} aria-label="Prepared lesson file" accept=".json,application/json" onChange={event => { void loadPrepared(event.target.files?.[0]); event.target.value = ''; }} /><button type="button" className="rh-primary" onClick={() => setLinking(true)}>Link a lesson</button></div></header>
     {error && <p className="rhe-error" role="alert">{error}</p>}
     {old.length > 0 && <div className="rhe-old-drafts" role="status"><span><b>{old.length === 1 ? '1 draft' : `${old.length} drafts`} from the old Hub editor.</b> They aren’t linked to a lesson, so they can’t be published.</span><button type="button" className="btn small-btn" disabled={purging} onClick={() => void purge()}>{purging ? 'Deleting…' : 'Delete old drafts'}</button></div>}
     <PickOfTheWeekEditor uid={uid} published={published} />

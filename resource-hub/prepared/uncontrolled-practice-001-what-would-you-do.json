@@ -1,0 +1,1024 @@
+{
+ "format": "elt-suite-prepared-lesson",
+ "version": 1,
+ "lesson": {
+  "title": "What would you do?",
+  "mode": "f2f",
+  "tasks": [
+   {
+    "title": "What would you do?",
+    "instructions": "",
+    "versionGroup": "story",
+    "version": "Stranded overnight",
+    "notes": {
+     "type": "doc",
+     "content": [
+      {
+       "type": "paragraph",
+       "content": [
+        {
+         "type": "text",
+         "text": "A pairwork speaking activity. Learners imagine they are in a difficult situation and make six decisions together. They then compare their choices with what really happened."
+        }
+       ]
+      },
+      {
+       "type": "paragraph",
+       "content": [
+        {
+         "type": "text",
+         "text": "These are real stories. Learners decide what they would do, then get the chance to read what really happened."
+        }
+       ]
+      },
+      {
+       "type": "heading",
+       "attrs": {
+        "level": 3
+       },
+       "content": [
+        {
+         "type": "text",
+         "text": "Preparation"
+        }
+       ]
+      },
+      {
+       "type": "paragraph",
+       "content": [
+        {
+         "type": "text",
+         "text": "Copy one story per pair, either Stranded overnight or The wrong house. Cut out the cards and the ending, and keep the cards in number order."
+        }
+       ]
+      },
+      {
+       "type": "heading",
+       "attrs": {
+        "level": 3
+       },
+       "content": [
+        {
+         "type": "text",
+         "text": "Language"
+        }
+       ]
+      },
+      {
+       "type": "paragraph",
+       "content": [
+        {
+         "type": "text",
+         "text": "Second conditional: "
+        },
+        {
+         "type": "text",
+         "text": "If we stayed at the hostel, we’d only have $5 left. I wouldn’t walk for 40 minutes at night. What would happen if we chose the other one?",
+         "marks": [
+          {
+           "type": "italic"
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "type": "heading",
+       "attrs": {
+        "level": 3
+       },
+       "content": [
+        {
+         "type": "text",
+         "text": "Procedure"
+        }
+       ]
+      },
+      {
+       "type": "orderedList",
+       "attrs": {
+        "start": 1
+       },
+       "content": [
+        {
+         "type": "listItem",
+         "content": [
+          {
+           "type": "paragraph",
+           "content": [
+            {
+             "type": "text",
+             "text": "Put learners in pairs and give each pair the cards for one story, face down and in order. Keep the endings for later."
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "type": "listItem",
+         "content": [
+          {
+           "type": "paragraph",
+           "content": [
+            {
+             "type": "text",
+             "text": "Focus on the situation and give learners two minutes to read it. Check the main facts by asking, e.g. "
+            },
+            {
+             "type": "text",
+             "text": "How much money do you have? What time is your class?",
+             "marks": [
+              {
+               "type": "italic"
+              }
+             ]
+            },
+            {
+             "type": "text",
+             "text": " or "
+            },
+            {
+             "type": "text",
+             "text": "How much money do you have? When do you want to move in?",
+             "marks": [
+              {
+               "type": "italic"
+              }
+             ]
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "type": "listItem",
+         "content": [
+          {
+           "type": "paragraph",
+           "content": [
+            {
+             "type": "text",
+             "text": "Tell learners they are going to imagine this happened to them and decide together what they would do. Explain that a choice can change what happens on a later card, and that money they spend is gone. Tell them to be careful when they spend money, because they might need it later."
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "type": "listItem",
+         "content": [
+          {
+           "type": "paragraph",
+           "content": [
+            {
+             "type": "text",
+             "text": "Demonstrate with the first decision card of Stranded overnight. Read the two options with the class and elicit what learners would do and why, e.g. "
+            },
+            {
+             "type": "text",
+             "text": "I’d go to the hostel. If I walked for 40 minutes at night, I wouldn’t feel safe.",
+             "marks": [
+              {
+               "type": "italic"
+              }
+             ]
+            },
+            {
+             "type": "text",
+             "text": " Then elicit what would happen if they chose the other option."
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "type": "listItem",
+         "content": [
+          {
+           "type": "paragraph",
+           "content": [
+            {
+             "type": "text",
+             "text": "Write "
+            },
+            {
+             "type": "text",
+             "text": "If we …, we’d …",
+             "marks": [
+              {
+               "type": "italic"
+              }
+             ]
+            },
+            {
+             "type": "text",
+             "text": " and "
+            },
+            {
+             "type": "text",
+             "text": "What would happen if …?",
+             "marks": [
+              {
+               "type": "italic"
+              }
+             ]
+            },
+            {
+             "type": "text",
+             "text": " on the board."
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "type": "listItem",
+         "content": [
+          {
+           "type": "paragraph",
+           "content": [
+            {
+             "type": "text",
+             "text": "Learners turn over the cards one at a time and decide together. Each person says what they would do and why, they ask "
+            },
+            {
+             "type": "text",
+             "text": "What would happen if we chose the other one?",
+             "marks": [
+              {
+               "type": "italic"
+              }
+             ]
+            },
+            {
+             "type": "text",
+             "text": ", and they agree on one choice. They take turns to speak first."
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "type": "listItem",
+         "content": [
+          {
+           "type": "paragraph",
+           "content": [
+            {
+             "type": "text",
+             "text": "Monitor to make sure learners are using "
+            },
+            {
+             "type": "text",
+             "text": "would",
+             "marks": [
+              {
+               "type": "italic"
+              }
+             ]
+            },
+            {
+             "type": "text",
+             "text": " and the past simple after "
+            },
+            {
+             "type": "text",
+             "text": "if",
+             "marks": [
+              {
+               "type": "italic"
+              }
+             ]
+            },
+            {
+             "type": "text",
+             "text": ". Help where needed and note any common problems."
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "type": "listItem",
+         "content": [
+          {
+           "type": "paragraph",
+           "content": [
+            {
+             "type": "text",
+             "text": "When a pair has finished the last card, they answer the questions at the end of their story. Then give them the ending to read."
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "type": "listItem",
+         "content": [
+          {
+           "type": "paragraph",
+           "content": [
+            {
+             "type": "text",
+             "text": "Get feedback. Ask a few pairs where they ended up and which decision changed their plan most. Then go through any problems you noted."
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "type": "heading",
+       "attrs": {
+        "level": 3
+       },
+       "content": [
+        {
+         "type": "text",
+         "text": "Jigsaw"
+        }
+       ]
+      },
+      {
+       "type": "paragraph",
+       "content": [
+        {
+         "type": "text",
+         "text": "You can run this as a jigsaw. Half the class gets one story and half gets the other. Then learners regroup and say "
+        },
+        {
+         "type": "text",
+         "text": "Our story was about …, we said we would …",
+         "marks": [
+          {
+           "type": "italic"
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "type": "heading",
+       "attrs": {
+        "level": 3
+       },
+       "content": [
+        {
+         "type": "text",
+         "text": "Extra idea"
+        }
+       ]
+      },
+      {
+       "type": "paragraph",
+       "content": [
+        {
+         "type": "text",
+         "text": "Put two pairs who had different stories together. They tell each other what they decided and what really happened."
+        }
+       ]
+      },
+      {
+       "type": "heading",
+       "attrs": {
+        "level": 3
+       },
+       "content": [
+        {
+         "type": "text",
+         "text": "Picture prompts"
+        }
+       ]
+      },
+      {
+       "type": "paragraph",
+       "content": [
+        {
+         "type": "text",
+         "text": "Each card should have a picture. Use one prompt for each card."
+        }
+       ]
+      },
+      {
+       "type": "paragraph",
+       "content": [
+        {
+         "type": "text",
+         "text": "Stranded overnight",
+         "marks": [
+          {
+           "type": "bold"
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "type": "orderedList",
+       "attrs": {
+        "start": 1
+       },
+       "content": [
+        {
+         "type": "listItem",
+         "content": [
+          {
+           "type": "paragraph",
+           "content": [
+            {
+             "type": "text",
+             "text": "Suite Ink style: A young traveller standing alone on an empty railway platform at night, a train leaving in the distance, a station clock showing eleven. No text in the picture."
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "type": "listItem",
+         "content": [
+          {
+           "type": "paragraph",
+           "content": [
+            {
+             "type": "text",
+             "text": "Suite Ink style: A small hostel with a lit doorway beside a railway station at night, and a long dark street leading away from it. No text in the picture."
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "type": "listItem",
+         "content": [
+          {
+           "type": "paragraph",
+           "content": [
+            {
+             "type": "text",
+             "text": "Suite Ink style: A sandwich behind the glass of a vending machine in a quiet station hall at night. No text in the picture."
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "type": "listItem",
+         "content": [
+          {
+           "type": "paragraph",
+           "content": [
+            {
+             "type": "text",
+             "text": "Suite Ink style: A hand holding a mobile phone with an almost empty battery symbol on its screen. No text in the picture."
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "type": "listItem",
+         "content": [
+          {
+           "type": "paragraph",
+           "content": [
+            {
+             "type": "text",
+             "text": "Suite Ink style: Two trains waiting at two platforms in early morning light, with a closed ticket office window beside them. No text in the picture."
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "type": "listItem",
+         "content": [
+          {
+           "type": "paragraph",
+           "content": [
+            {
+             "type": "text",
+             "text": "Suite Ink style: Inside a train carriage, a guard in uniform standing next to a worried young man who is holding a ticket. No text in the picture."
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "type": "listItem",
+         "content": [
+          {
+           "type": "paragraph",
+           "content": [
+            {
+             "type": "text",
+             "text": "Suite Ink style: A lost property counter with a travel bag on the shelf behind it, a wall clock above and a set of keys beside the bag. No text in the picture."
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "type": "paragraph",
+       "content": [
+        {
+         "type": "text",
+         "text": "The wrong house",
+         "marks": [
+          {
+           "type": "bold"
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "type": "orderedList",
+       "attrs": {
+        "start": 1
+       },
+       "content": [
+        {
+         "type": "listItem",
+         "content": [
+          {
+           "type": "paragraph",
+           "content": [
+            {
+             "type": "text",
+             "text": "Suite Ink style: An old stone house with a worn roof and tall weeds in the garden, and two friends looking at it in surprise. No text in the picture."
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "type": "listItem",
+         "content": [
+          {
+           "type": "paragraph",
+           "content": [
+            {
+             "type": "text",
+             "text": "Suite Ink style: A small old caravan parked beside an old house on a cold grey day. No text in the picture."
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "type": "listItem",
+         "content": [
+          {
+           "type": "paragraph",
+           "content": [
+            {
+             "type": "text",
+             "text": "Suite Ink style: A roof with missing tiles, half covered by a plastic sheet, with a ladder against the wall. No text in the picture."
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "type": "listItem",
+         "content": [
+          {
+           "type": "paragraph",
+           "content": [
+            {
+             "type": "text",
+             "text": "Suite Ink style: A room crowded with old furniture: chairs stacked on a table, a wardrobe, a rolled carpet. No text in the picture."
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "type": "listItem",
+         "content": [
+          {
+           "type": "paragraph",
+           "content": [
+            {
+             "type": "text",
+             "text": "Suite Ink style: A pile of wooden planks and bags of building materials on the floor of an empty room. No text in the picture."
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "type": "listItem",
+         "content": [
+          {
+           "type": "paragraph",
+           "content": [
+            {
+             "type": "text",
+             "text": "Suite Ink style: An open fuse box with old tangled wires on a bare wall, and a toolbox on the floor below it. No text in the picture."
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "type": "listItem",
+         "content": [
+          {
+           "type": "paragraph",
+           "content": [
+            {
+             "type": "text",
+             "text": "Suite Ink style: Dark storm clouds and heavy rain over an old house with a plastic cover on its roof. No text in the picture."
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    },
+    "content": {
+     "type": "doc",
+     "content": [
+      {
+       "type": "cueCards",
+       "attrs": {
+        "id": "wwyd1",
+        "layout": "deck",
+        "print": "cutout",
+        "cards": [
+         {
+          "id": "wwyd1c1",
+          "kicker": "Card 1",
+          "title": "Stranded overnight",
+          "text": "Imagine this happened to you.\nYou’re travelling home by train after visiting a friend. You fall asleep and miss your stop. You get off at 11 p.m. in a city you don’t know. Your bag stayed on the train, so it’s going to the station near your home.\nYou have $20, and your phone has 10% battery. Tomorrow at 9:30 a.m. you have an important class near the station at home.",
+          "points": [],
+          "close": "",
+          "note": ""
+         },
+         {
+          "id": "wwyd1c2",
+          "kicker": "Card 2",
+          "title": "Where would you sleep tonight?",
+          "text": "",
+          "points": [
+           "A railway worker offers you a free room in their flat. It’s a 40-minute walk from the station, and there’s nowhere to charge your phone.",
+           "There’s a hostel next to the station. A bed costs $15, and you can charge your phone there."
+          ],
+          "close": "",
+          "note": ""
+         },
+         {
+          "id": "wwyd1c3",
+          "kicker": "Card 3",
+          "title": "Would you eat tonight?",
+          "text": "",
+          "points": [
+           "Buy a sandwich from a machine at the station: $4.",
+           "Go to bed hungry."
+          ],
+          "close": "",
+          "note": ""
+         },
+         {
+          "id": "wwyd1c4",
+          "kicker": "Card 4",
+          "title": "Would you call home tonight?",
+          "text": "",
+          "points": [
+           "Call your family now. If you can’t charge your phone, it will be dead after the call.",
+           "Send one short message to say you’re safe, and keep the battery for tomorrow."
+          ],
+          "close": "",
+          "note": ""
+         },
+         {
+          "id": "wwyd1c5",
+          "kicker": "Card 5",
+          "title": "Which train would you take tomorrow?",
+          "text": "",
+          "points": [
+           "The 7:00 a.m. train arrives at 8:45. A ticket costs $10 at the ticket office, which opens at 6:30.",
+           "The 9:00 a.m. train is free with your old ticket. It arrives at 10:45, after your class starts."
+          ],
+          "close": "Remember how far you are from the station.",
+          "note": ""
+         },
+         {
+          "id": "wwyd1c6",
+          "kicker": "Card 6",
+          "title": "What would you do?",
+          "text": "On the train, a young man has the wrong ticket and no money. The guard says he must get off at the next station unless he pays $5.",
+          "points": [
+           "Give him $5, if you have it.",
+           "Say you’re sorry, but you can’t help."
+          ],
+          "close": "",
+          "note": ""
+         },
+         {
+          "id": "wwyd1c7",
+          "kicker": "Card 7",
+          "title": "What would you do first?",
+          "text": "You arrive at the station near your home. Your bag is at the lost property office. It opens at 10:00 and closes at 11:00, and then it’s closed for the weekend. Your house keys are in the bag.",
+          "points": [
+           "Collect your bag first, then go to class.",
+           "Go straight to class and get your bag after the weekend."
+          ],
+          "close": "",
+          "note": ""
+         }
+        ]
+       }
+      },
+      {
+       "type": "textBox",
+       "attrs": {
+        "style": "box",
+        "tone": "grey",
+        "label": "The end of your story",
+        "meta": "",
+        "side": "left",
+        "symbol": "",
+        "numbering": "none",
+        "width": "full"
+       },
+       "content": [
+        {
+         "type": "bulletList",
+         "content": [
+          {
+           "type": "listItem",
+           "content": [
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "text",
+               "text": "Where are you at 12:00?"
+              }
+             ]
+            }
+           ]
+          },
+          {
+           "type": "listItem",
+           "content": [
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "text",
+               "text": "How much money do you have left?"
+              }
+             ]
+            }
+           ]
+          },
+          {
+           "type": "listItem",
+           "content": [
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "text",
+               "text": "Would you do anything differently?"
+              }
+             ]
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "type": "reveal",
+       "attrs": {
+        "label": "What really happened"
+       },
+       "content": [
+        {
+         "type": "paragraph",
+         "content": [
+          {
+           "type": "text",
+           "text": "Deb Saxon was 19. She slept through the stop where she should have changed to a bus, and she arrived in Sydney at night with $20. Her luggage had gone on without her. A railway worker phoned her father, gave her somewhere to sleep and put her on the right train the next morning. Which of your decisions was closest to what Deb did?"
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   },
+   {
+    "title": "What would you do?",
+    "instructions": "",
+    "versionGroup": "story",
+    "version": "The wrong house",
+    "content": {
+     "type": "doc",
+     "content": [
+      {
+       "type": "cueCards",
+       "attrs": {
+        "id": "wwyd2",
+        "layout": "deck",
+        "print": "cutout",
+        "cards": [
+         {
+          "id": "wwyd2c1",
+          "kicker": "Card 1",
+          "title": "The wrong house",
+          "text": "Imagine this happened to you.\nYou and a friend go to an auction to buy a small flat. You make a mistake, and you buy part of an old house in a town two hours away. You decide to keep it.\nYou have £20,000 for the work and for somewhere to stay, and you want to live in the house in six months.\nThe house is safe to live in when:",
+          "points": [
+           "the roof doesn’t leak",
+           "the electrics are safe",
+           "one room is dry and clean"
+          ],
+          "close": "",
+          "note": ""
+         },
+         {
+          "id": "wwyd2c2",
+          "kicker": "Card 2",
+          "title": "Where would you live while you work on the house?",
+          "text": "",
+          "points": [
+           "Rent a flat in the town for six months: £5,000.",
+           "Stay in a friend’s old caravan next to the house: free. It’s cold, and it has no electricity."
+          ],
+          "close": "",
+          "note": ""
+         },
+         {
+          "id": "wwyd2c3",
+          "kicker": "Card 3",
+          "title": "What would you do about the roof?",
+          "text": "",
+          "points": [
+           "Fix it properly: £7,000. It takes a month.",
+           "Put a plastic cover over it for now: £2,000. It might leak in a big storm."
+          ],
+          "close": "",
+          "note": ""
+         },
+         {
+          "id": "wwyd2c4",
+          "kicker": "Card 4",
+          "title": "One room is full of old furniture. What would you do with it?",
+          "text": "",
+          "points": [
+           "Pay a company to put it in storage: £2,000. The room is empty the next day.",
+           "Sell it to a second-hand shop. They pay you £500, but they can’t collect it for six weeks."
+          ],
+          "close": "",
+          "note": ""
+         },
+         {
+          "id": "wwyd2c5",
+          "kicker": "Card 5",
+          "title": "Would you order the wood and other materials now?",
+          "text": "",
+          "points": [
+           "Order them now: £3,000. They need a dry, empty room, or they’ll be damaged.",
+           "Wait. Next month the price goes up to £3,500."
+          ],
+          "close": "",
+          "note": ""
+         },
+         {
+          "id": "wwyd2c6",
+          "kicker": "Card 6",
+          "title": "Who would do the electrics?",
+          "text": "",
+          "points": [
+           "A local electrician who can start next month: £5,000.",
+           "A cheaper electrician: £3,000, but they can’t start for five months."
+          ],
+          "close": "",
+          "note": ""
+         },
+         {
+          "id": "wwyd2c7",
+          "kicker": "Card 7",
+          "title": "A big storm is coming next week. What would you do?",
+          "text": "",
+          "points": [
+           "If you fixed the roof properly, the house is fine. Decide what you’d do with the week.",
+           "If the roof only has a cover, pay £1,000 to make the cover stronger, or take the risk. If the roof leaks, everything in the house gets wet."
+          ],
+          "close": "",
+          "note": ""
+         }
+        ]
+       }
+      },
+      {
+       "type": "textBox",
+       "attrs": {
+        "style": "box",
+        "tone": "grey",
+        "label": "The end of your story",
+        "meta": "",
+        "side": "left",
+        "symbol": "",
+        "numbering": "none",
+        "width": "full"
+       },
+       "content": [
+        {
+         "type": "bulletList",
+         "content": [
+          {
+           "type": "listItem",
+           "content": [
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "text",
+               "text": "Is the house safe to live in? Check the three points."
+              }
+             ]
+            }
+           ]
+          },
+          {
+           "type": "listItem",
+           "content": [
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "text",
+               "text": "How much money do you have left?"
+              }
+             ]
+            }
+           ]
+          },
+          {
+           "type": "listItem",
+           "content": [
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "text",
+               "text": "Will you live there in six months?"
+              }
+             ]
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "type": "reveal",
+       "attrs": {
+        "label": "What really happened"
+       },
+       "content": [
+        {
+         "type": "paragraph",
+         "content": [
+          {
+           "type": "text",
+           "text": "Cal Hunter went to an auction to buy a flat in Glasgow. He bid on the wrong property and bought part of an old house in Dunoon. He and his partner, Claire Segeren, decided to keep it. After about four years of work, they got permission to move in. What would have made you stop?"
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   }
+  ]
+ },
+ "hub": {
+  "collectionId": "upr",
+  "resourceType": "activity",
+  "number": "001",
+  "title": "What would you do?",
+  "summary": "Learners imagine they are in a difficult situation and make six decisions together. They then compare their choices with what really happened.",
+  "focus": "Second conditional",
+  "level": "B1",
+  "minutes": 40,
+  "interaction": "Pairs",
+  "prep": "Print and cut",
+  "mode": "Face-to-face and online",
+  "energy": 1,
+  "description": "A pairwork speaking activity with two real stories. Each pair gets one story on seven cards: the situation, then six decisions. They turn over one card at a time, say what they would do and why, and agree on one choice. At the end they read what really happened.",
+  "leadIn": "Ask learners if they have ever missed a stop, or bought the wrong thing by mistake. What did they do next?"
+ }
+}

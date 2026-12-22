@@ -1,0 +1,1772 @@
+{
+ "format": "elt-suite-prepared-lesson",
+ "version": 1,
+ "lesson": {
+  "title": "Have you ever? Snakes and ladders",
+  "mode": "online",
+  "tasks": [
+   {
+    "title": "Have you ever?",
+    "instructions": "",
+    "content": {
+     "type": "doc",
+     "content": [
+      {
+       "type": "textBox",
+       "attrs": {
+        "style": "box",
+        "tone": "grey",
+        "label": "How to play",
+        "meta": "",
+        "side": "left",
+        "symbol": "",
+        "numbering": "none",
+        "width": "full"
+       },
+       "content": [
+        {
+         "type": "orderedList",
+         "attrs": {
+          "start": 1
+         },
+         "content": [
+          {
+           "type": "listItem",
+           "content": [
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "text",
+               "text": "Roll the die and move your counter. Go up the ladders and down the snakes."
+              }
+             ]
+            }
+           ]
+          },
+          {
+           "type": "listItem",
+           "content": [
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "text",
+               "text": "Read your box. Has your partner done this? Guess: "
+              },
+              {
+               "type": "text",
+               "text": "I think you have",
+               "marks": [
+                {
+                 "type": "italic"
+                }
+               ]
+              },
+              {
+               "type": "text",
+               "text": " or "
+              },
+              {
+               "type": "text",
+               "text": "I don’t think you have",
+               "marks": [
+                {
+                 "type": "italic"
+                }
+               ]
+              },
+              {
+               "type": "text",
+               "text": "."
+              }
+             ]
+            }
+           ]
+          },
+          {
+           "type": "listItem",
+           "content": [
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "text",
+               "text": "Ask your partner: "
+              },
+              {
+               "type": "text",
+               "text": "Have you ever …?",
+               "marks": [
+                {
+                 "type": "italic"
+                }
+               ]
+              }
+             ]
+            }
+           ]
+          },
+          {
+           "type": "listItem",
+           "content": [
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "text",
+               "text": "Yes? Ask one more question, e.g. "
+              },
+              {
+               "type": "text",
+               "text": "When was that? What happened?",
+               "marks": [
+                {
+                 "type": "italic"
+                }
+               ]
+              },
+              {
+               "type": "text",
+               "text": " No? Your partner asks you the same question."
+              }
+             ]
+            }
+           ]
+          },
+          {
+           "type": "listItem",
+           "content": [
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "text",
+               "text": "Was your guess right? Write down one point."
+              }
+             ]
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "type": "paragraph",
+         "content": [
+          {
+           "type": "text",
+           "text": "The game ends when someone gets to Finish. The person with the most points wins. You can always say "
+          },
+          {
+           "type": "text",
+           "text": "Pass",
+           "marks": [
+            {
+             "type": "italic"
+            }
+           ]
+          },
+          {
+           "type": "text",
+           "text": "."
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "type": "communicativeActivity",
+       "attrs": {
+        "id": "hye_board",
+        "kind": "board",
+        "instruction": "",
+        "settings": {
+         "mode": "class",
+         "boardStyle": "ladders",
+         "mover": "die",
+         "gridSize": 4,
+         "seconds": 60,
+         "scoring": true,
+         "showNames": true,
+         "showCalls": false,
+         "nameOnce": false,
+         "layout": "list",
+         "noCorrectAnswer": false
+        }
+       },
+       "content": [
+        {
+         "type": "pickCard",
+         "attrs": {
+          "title": "Start",
+          "activityItemId": "hye_sq1",
+          "special": "start"
+         },
+         "content": [
+          {
+           "type": "paragraph"
+          }
+         ]
+        },
+        {
+         "type": "pickCard",
+         "attrs": {
+          "title": "Buy something second-hand",
+          "activityItemId": "hye_sq2"
+         },
+         "content": [
+          {
+           "type": "paragraph"
+          }
+         ]
+        },
+        {
+         "type": "pickCard",
+         "attrs": {
+          "title": "Miss a bus or train",
+          "activityItemId": "hye_sq3"
+         },
+         "content": [
+          {
+           "type": "paragraph"
+          }
+         ]
+        },
+        {
+         "type": "pickCard",
+         "attrs": {
+          "title": "Cook a meal for a lot of people",
+          "activityItemId": "hye_sq4"
+         },
+         "content": [
+          {
+           "type": "paragraph"
+          }
+         ]
+        },
+        {
+         "type": "pickCard",
+         "attrs": {
+          "title": "Lose your keys",
+          "activityItemId": "hye_sq5"
+         },
+         "content": [
+          {
+           "type": "paragraph"
+          }
+         ]
+        },
+        {
+         "type": "pickCard",
+         "attrs": {
+          "title": "Eat something really strange",
+          "activityItemId": "hye_sq6"
+         },
+         "content": [
+          {
+           "type": "paragraph"
+          }
+         ]
+        },
+        {
+         "type": "pickCard",
+         "attrs": {
+          "title": "Fall asleep on a bus or train",
+          "activityItemId": "hye_sq7"
+         },
+         "content": [
+          {
+           "type": "paragraph"
+          }
+         ]
+        },
+        {
+         "type": "pickCard",
+         "attrs": {
+          "title": "Take something back to a shop",
+          "activityItemId": "hye_sq8"
+         },
+         "content": [
+          {
+           "type": "paragraph"
+          }
+         ]
+        },
+        {
+         "type": "pickCard",
+         "attrs": {
+          "title": "Get lost in a new city",
+          "activityItemId": "hye_sq9"
+         },
+         "content": [
+          {
+           "type": "paragraph"
+          }
+         ]
+        },
+        {
+         "type": "pickCard",
+         "attrs": {
+          "title": "Make a cake for someone",
+          "activityItemId": "hye_sq10"
+         },
+         "content": [
+          {
+           "type": "paragraph"
+          }
+         ]
+        },
+        {
+         "type": "pickCard",
+         "attrs": {
+          "title": "Leave something on a bus or train",
+          "activityItemId": "hye_sq11"
+         },
+         "content": [
+          {
+           "type": "paragraph"
+          }
+         ]
+        },
+        {
+         "type": "pickCard",
+         "attrs": {
+          "title": "Buy clothes online that didn’t fit",
+          "activityItemId": "hye_sq12"
+         },
+         "content": [
+          {
+           "type": "paragraph"
+          }
+         ]
+        },
+        {
+         "type": "pickCard",
+         "attrs": {
+          "title": "Send a message to the wrong person",
+          "activityItemId": "hye_sq13"
+         },
+         "content": [
+          {
+           "type": "paragraph"
+          }
+         ]
+        },
+        {
+         "type": "pickCard",
+         "attrs": {
+          "title": "Forget a friend’s birthday",
+          "activityItemId": "hye_sq14"
+         },
+         "content": [
+          {
+           "type": "paragraph"
+          }
+         ]
+        },
+        {
+         "type": "pickCard",
+         "attrs": {
+          "title": "Break your phone",
+          "activityItemId": "hye_sq15"
+         },
+         "content": [
+          {
+           "type": "paragraph"
+          }
+         ]
+        },
+        {
+         "type": "pickCard",
+         "attrs": {
+          "title": "Give directions to a tourist",
+          "activityItemId": "hye_sq16"
+         },
+         "content": [
+          {
+           "type": "paragraph"
+          }
+         ]
+        },
+        {
+         "type": "pickCard",
+         "attrs": {
+          "title": "Stay up all night",
+          "activityItemId": "hye_sq17"
+         },
+         "content": [
+          {
+           "type": "paragraph"
+          }
+         ]
+        },
+        {
+         "type": "pickCard",
+         "attrs": {
+          "title": "Get a present you didn’t like",
+          "activityItemId": "hye_sq18"
+         },
+         "content": [
+          {
+           "type": "paragraph"
+          }
+         ]
+        },
+        {
+         "type": "pickCard",
+         "attrs": {
+          "title": "Help a stranger",
+          "activityItemId": "hye_sq19"
+         },
+         "content": [
+          {
+           "type": "paragraph"
+          }
+         ]
+        },
+        {
+         "type": "pickCard",
+         "attrs": {
+          "title": "Go to a concert on your own",
+          "activityItemId": "hye_sq20"
+         },
+         "content": [
+          {
+           "type": "paragraph"
+          }
+         ]
+        },
+        {
+         "type": "pickCard",
+         "attrs": {
+          "title": "Make something instead of buying it",
+          "activityItemId": "hye_sq21"
+         },
+         "content": [
+          {
+           "type": "paragraph"
+          }
+         ]
+        },
+        {
+         "type": "pickCard",
+         "attrs": {
+          "title": "Find money in an old coat",
+          "activityItemId": "hye_sq22"
+         },
+         "content": [
+          {
+           "type": "paragraph"
+          }
+         ]
+        },
+        {
+         "type": "pickCard",
+         "attrs": {
+          "title": "Go on a trip at the last minute",
+          "activityItemId": "hye_sq23"
+         },
+         "content": [
+          {
+           "type": "paragraph"
+          }
+         ]
+        },
+        {
+         "type": "pickCard",
+         "attrs": {
+          "title": "Win a prize",
+          "activityItemId": "hye_sq24"
+         },
+         "content": [
+          {
+           "type": "paragraph"
+          }
+         ]
+        },
+        {
+         "type": "pickCard",
+         "attrs": {
+          "title": "Finish",
+          "activityItemId": "hye_sq25",
+          "special": "finish"
+         },
+         "content": [
+          {
+           "type": "paragraph"
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    },
+    "notes": {
+     "type": "doc",
+     "content": [
+      {
+       "type": "paragraph",
+       "content": [
+        {
+         "type": "text",
+         "text": "A board game. Learners guess whether their partner has done something, ask about it and find out more."
+        }
+       ]
+      },
+      {
+       "type": "heading",
+       "attrs": {
+        "level": 3
+       },
+       "content": [
+        {
+         "type": "text",
+         "text": "Preparation"
+        }
+       ]
+      },
+      {
+       "type": "paragraph",
+       "content": [
+        {
+         "type": "text",
+         "text": "Before the class, set up one Snakes and Ladders board game in ELT Suite (25 boxes, normal die) for each pair or group of three, with the box texts below. Each learner needs paper to keep score."
+        }
+       ]
+      },
+      {
+       "type": "heading",
+       "attrs": {
+        "level": 3
+       },
+       "content": [
+        {
+         "type": "text",
+         "text": "Language"
+        }
+       ]
+      },
+      {
+       "type": "paragraph",
+       "content": [
+        {
+         "type": "text",
+         "text": "Present perfect for experiences, past simple for details: "
+        },
+        {
+         "type": "text",
+         "text": "Have you ever lost your keys? Yes, I have. Where did you lose them? No, I haven’t. Have you?",
+         "marks": [
+          {
+           "type": "italic"
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "type": "heading",
+       "attrs": {
+        "level": 3
+       },
+       "content": [
+        {
+         "type": "text",
+         "text": "Procedure"
+        }
+       ]
+      },
+      {
+       "type": "orderedList",
+       "attrs": {
+        "start": 1
+       },
+       "content": [
+        {
+         "type": "listItem",
+         "content": [
+          {
+           "type": "paragraph",
+           "content": [
+            {
+             "type": "text",
+             "text": "Write some verbs from the game on the board, e.g. "
+            },
+            {
+             "type": "text",
+             "text": "buy, lose, leave, sleep, find, win, go",
+             "marks": [
+              {
+               "type": "italic"
+              }
+             ]
+            },
+            {
+             "type": "text",
+             "text": ". Elicit the past participles and drill them. Highlight that we use "
+            },
+            {
+             "type": "text",
+             "text": "been",
+             "marks": [
+              {
+               "type": "italic"
+              }
+             ]
+            },
+            {
+             "type": "text",
+             "text": ", not "
+            },
+            {
+             "type": "text",
+             "text": "gone",
+             "marks": [
+              {
+               "type": "italic"
+              }
+             ]
+            },
+            {
+             "type": "text",
+             "text": ", in "
+            },
+            {
+             "type": "text",
+             "text": "Have you ever been to a concert on your own?",
+             "marks": [
+              {
+               "type": "italic"
+              }
+             ]
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "type": "listItem",
+         "content": [
+          {
+           "type": "paragraph",
+           "content": [
+            {
+             "type": "text",
+             "text": "Put learners in pairs or groups of three and tell them they are going to play a board game."
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "type": "listItem",
+         "content": [
+          {
+           "type": "paragraph",
+           "content": [
+            {
+             "type": "text",
+             "text": "Focus on the How to play box and go through the rules with the class."
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "type": "listItem",
+         "content": [
+          {
+           "type": "paragraph",
+           "content": [
+            {
+             "type": "text",
+             "text": "Demonstrate with box 2, "
+            },
+            {
+             "type": "text",
+             "text": "Buy something second-hand",
+             "marks": [
+              {
+               "type": "italic"
+              }
+             ]
+            },
+            {
+             "type": "text",
+             "text": ". Elicit a guess ("
+            },
+            {
+             "type": "text",
+             "text": "I think you have",
+             "marks": [
+              {
+               "type": "italic"
+              }
+             ]
+            },
+            {
+             "type": "text",
+             "text": "), the question ("
+            },
+            {
+             "type": "text",
+             "text": "Have you ever bought anything second-hand?",
+             "marks": [
+              {
+               "type": "italic"
+              }
+             ]
+            },
+            {
+             "type": "text",
+             "text": ") and a follow-up question ("
+            },
+            {
+             "type": "text",
+             "text": "What did you buy?",
+             "marks": [
+              {
+               "type": "italic"
+              }
+             ]
+            },
+            {
+             "type": "text",
+             "text": "). Show how the asker gets a point for a right guess."
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "type": "listItem",
+         "content": [
+          {
+           "type": "paragraph",
+           "content": [
+            {
+             "type": "text",
+             "text": "Point out that learners can say "
+            },
+            {
+             "type": "text",
+             "text": "Pass",
+             "marks": [
+              {
+               "type": "italic"
+              }
+             ]
+            },
+            {
+             "type": "text",
+             "text": " if they don’t want to answer a question. In groups of three, learners ask the person on their left."
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "type": "listItem",
+         "content": [
+          {
+           "type": "paragraph",
+           "content": [
+            {
+             "type": "text",
+             "text": "Learners play the game. Monitor to make sure they are using the past participle in the questions and the past simple in the follow-ups. Help with any irregular verbs and note common problems."
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "type": "listItem",
+         "content": [
+          {
+           "type": "paragraph",
+           "content": [
+            {
+             "type": "text",
+             "text": "The game ends when one learner reaches Finish. The winner is the learner with the most points."
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "type": "listItem",
+         "content": [
+          {
+           "type": "paragraph",
+           "content": [
+            {
+             "type": "text",
+             "text": "Get feedback. Ask each group to tell the class one surprising answer and one detail about it. Then go through any problems you noted."
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "type": "heading",
+       "attrs": {
+        "level": 3
+       },
+       "content": [
+        {
+         "type": "text",
+         "text": "Extra challenge"
+        }
+       ]
+      },
+      {
+       "type": "paragraph",
+       "content": [
+        {
+         "type": "text",
+         "text": "Learners ask two follow-up questions instead of one."
+        }
+       ]
+      },
+      {
+       "type": "heading",
+       "attrs": {
+        "level": 3
+       },
+       "content": [
+        {
+         "type": "text",
+         "text": "Box texts"
+        }
+       ]
+      },
+      {
+       "type": "orderedList",
+       "attrs": {
+        "start": 1
+       },
+       "content": [
+        {
+         "type": "listItem",
+         "content": [
+          {
+           "type": "paragraph",
+           "content": [
+            {
+             "type": "text",
+             "text": "Start"
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "type": "listItem",
+         "content": [
+          {
+           "type": "paragraph",
+           "content": [
+            {
+             "type": "text",
+             "text": "Buy something second-hand"
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "type": "listItem",
+         "content": [
+          {
+           "type": "paragraph",
+           "content": [
+            {
+             "type": "text",
+             "text": "Miss a bus or train"
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "type": "listItem",
+         "content": [
+          {
+           "type": "paragraph",
+           "content": [
+            {
+             "type": "text",
+             "text": "Cook a meal for a lot of people"
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "type": "listItem",
+         "content": [
+          {
+           "type": "paragraph",
+           "content": [
+            {
+             "type": "text",
+             "text": "Lose your keys"
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "type": "listItem",
+         "content": [
+          {
+           "type": "paragraph",
+           "content": [
+            {
+             "type": "text",
+             "text": "Eat something really strange"
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "type": "listItem",
+         "content": [
+          {
+           "type": "paragraph",
+           "content": [
+            {
+             "type": "text",
+             "text": "Fall asleep on a bus or train"
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "type": "listItem",
+         "content": [
+          {
+           "type": "paragraph",
+           "content": [
+            {
+             "type": "text",
+             "text": "Take something back to a shop"
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "type": "listItem",
+         "content": [
+          {
+           "type": "paragraph",
+           "content": [
+            {
+             "type": "text",
+             "text": "Get lost in a new city"
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "type": "listItem",
+         "content": [
+          {
+           "type": "paragraph",
+           "content": [
+            {
+             "type": "text",
+             "text": "Make a cake for someone"
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "type": "listItem",
+         "content": [
+          {
+           "type": "paragraph",
+           "content": [
+            {
+             "type": "text",
+             "text": "Leave something on a bus or train"
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "type": "listItem",
+         "content": [
+          {
+           "type": "paragraph",
+           "content": [
+            {
+             "type": "text",
+             "text": "Buy clothes online that didn’t fit"
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "type": "listItem",
+         "content": [
+          {
+           "type": "paragraph",
+           "content": [
+            {
+             "type": "text",
+             "text": "Send a message to the wrong person"
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "type": "listItem",
+         "content": [
+          {
+           "type": "paragraph",
+           "content": [
+            {
+             "type": "text",
+             "text": "Forget a friend’s birthday"
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "type": "listItem",
+         "content": [
+          {
+           "type": "paragraph",
+           "content": [
+            {
+             "type": "text",
+             "text": "Break your phone"
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "type": "listItem",
+         "content": [
+          {
+           "type": "paragraph",
+           "content": [
+            {
+             "type": "text",
+             "text": "Give directions to a tourist"
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "type": "listItem",
+         "content": [
+          {
+           "type": "paragraph",
+           "content": [
+            {
+             "type": "text",
+             "text": "Stay up all night"
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "type": "listItem",
+         "content": [
+          {
+           "type": "paragraph",
+           "content": [
+            {
+             "type": "text",
+             "text": "Get a present you didn’t like"
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "type": "listItem",
+         "content": [
+          {
+           "type": "paragraph",
+           "content": [
+            {
+             "type": "text",
+             "text": "Help a stranger"
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "type": "listItem",
+         "content": [
+          {
+           "type": "paragraph",
+           "content": [
+            {
+             "type": "text",
+             "text": "Go to a concert on your own"
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "type": "listItem",
+         "content": [
+          {
+           "type": "paragraph",
+           "content": [
+            {
+             "type": "text",
+             "text": "Make something instead of buying it"
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "type": "listItem",
+         "content": [
+          {
+           "type": "paragraph",
+           "content": [
+            {
+             "type": "text",
+             "text": "Find money in an old coat"
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "type": "listItem",
+         "content": [
+          {
+           "type": "paragraph",
+           "content": [
+            {
+             "type": "text",
+             "text": "Go on a trip at the last minute"
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "type": "listItem",
+         "content": [
+          {
+           "type": "paragraph",
+           "content": [
+            {
+             "type": "text",
+             "text": "Win a prize"
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "type": "listItem",
+         "content": [
+          {
+           "type": "paragraph",
+           "content": [
+            {
+             "type": "text",
+             "text": "Finish"
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   },
+   {
+    "title": "Verb help",
+    "instructions": "",
+    "content": {
+     "type": "doc",
+     "content": [
+      {
+       "type": "table",
+       "content": [
+        {
+         "type": "tableRow",
+         "content": [
+          {
+           "type": "tableHeader",
+           "content": [
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "text",
+               "text": "Verb"
+              }
+             ]
+            }
+           ]
+          },
+          {
+           "type": "tableHeader",
+           "content": [
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "text",
+               "text": "Past participle"
+              }
+             ]
+            }
+           ]
+          },
+          {
+           "type": "tableHeader",
+           "content": [
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "text",
+               "text": "Verb"
+              }
+             ]
+            }
+           ]
+          },
+          {
+           "type": "tableHeader",
+           "content": [
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "text",
+               "text": "Past participle"
+              }
+             ]
+            }
+           ]
+          },
+          {
+           "type": "tableHeader",
+           "content": [
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "text",
+               "text": "Verb"
+              }
+             ]
+            }
+           ]
+          },
+          {
+           "type": "tableHeader",
+           "content": [
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "text",
+               "text": "Past participle"
+              }
+             ]
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "type": "tableRow",
+         "content": [
+          {
+           "type": "tableCell",
+           "content": [
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "text",
+               "text": "buy"
+              }
+             ]
+            }
+           ]
+          },
+          {
+           "type": "tableCell",
+           "content": [
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "text",
+               "text": "bought"
+              }
+             ]
+            }
+           ]
+          },
+          {
+           "type": "tableCell",
+           "content": [
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "text",
+               "text": "get"
+              }
+             ]
+            }
+           ]
+          },
+          {
+           "type": "tableCell",
+           "content": [
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "text",
+               "text": "got"
+              }
+             ]
+            }
+           ]
+          },
+          {
+           "type": "tableCell",
+           "content": [
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "text",
+               "text": "break"
+              }
+             ]
+            }
+           ]
+          },
+          {
+           "type": "tableCell",
+           "content": [
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "text",
+               "text": "broken"
+              }
+             ]
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "type": "tableRow",
+         "content": [
+          {
+           "type": "tableCell",
+           "content": [
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "text",
+               "text": "lose"
+              }
+             ]
+            }
+           ]
+          },
+          {
+           "type": "tableCell",
+           "content": [
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "text",
+               "text": "lost"
+              }
+             ]
+            }
+           ]
+          },
+          {
+           "type": "tableCell",
+           "content": [
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "text",
+               "text": "leave"
+              }
+             ]
+            }
+           ]
+          },
+          {
+           "type": "tableCell",
+           "content": [
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "text",
+               "text": "left"
+              }
+             ]
+            }
+           ]
+          },
+          {
+           "type": "tableCell",
+           "content": [
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "text",
+               "text": "give"
+              }
+             ]
+            }
+           ]
+          },
+          {
+           "type": "tableCell",
+           "content": [
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "text",
+               "text": "given"
+              }
+             ]
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "type": "tableRow",
+         "content": [
+          {
+           "type": "tableCell",
+           "content": [
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "text",
+               "text": "eat"
+              }
+             ]
+            }
+           ]
+          },
+          {
+           "type": "tableCell",
+           "content": [
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "text",
+               "text": "eaten"
+              }
+             ]
+            }
+           ]
+          },
+          {
+           "type": "tableCell",
+           "content": [
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "text",
+               "text": "make"
+              }
+             ]
+            }
+           ]
+          },
+          {
+           "type": "tableCell",
+           "content": [
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "text",
+               "text": "made"
+              }
+             ]
+            }
+           ]
+          },
+          {
+           "type": "tableCell",
+           "content": [
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "text",
+               "text": "find"
+              }
+             ]
+            }
+           ]
+          },
+          {
+           "type": "tableCell",
+           "content": [
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "text",
+               "text": "found"
+              }
+             ]
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "type": "tableRow",
+         "content": [
+          {
+           "type": "tableCell",
+           "content": [
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "text",
+               "text": "fall"
+              }
+             ]
+            }
+           ]
+          },
+          {
+           "type": "tableCell",
+           "content": [
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "text",
+               "text": "fallen"
+              }
+             ]
+            }
+           ]
+          },
+          {
+           "type": "tableCell",
+           "content": [
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "text",
+               "text": "send"
+              }
+             ]
+            }
+           ]
+          },
+          {
+           "type": "tableCell",
+           "content": [
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "text",
+               "text": "sent"
+              }
+             ]
+            }
+           ]
+          },
+          {
+           "type": "tableCell",
+           "content": [
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "text",
+               "text": "go"
+              }
+             ]
+            }
+           ]
+          },
+          {
+           "type": "tableCell",
+           "content": [
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "text",
+               "text": "been"
+              }
+             ]
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "type": "tableRow",
+         "content": [
+          {
+           "type": "tableCell",
+           "content": [
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "text",
+               "text": "take"
+              }
+             ]
+            }
+           ]
+          },
+          {
+           "type": "tableCell",
+           "content": [
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "text",
+               "text": "taken"
+              }
+             ]
+            }
+           ]
+          },
+          {
+           "type": "tableCell",
+           "content": [
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "text",
+               "text": "forget"
+              }
+             ]
+            }
+           ]
+          },
+          {
+           "type": "tableCell",
+           "content": [
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "text",
+               "text": "forgotten"
+              }
+             ]
+            }
+           ]
+          },
+          {
+           "type": "tableCell",
+           "content": [
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "text",
+               "text": "win"
+              }
+             ]
+            }
+           ]
+          },
+          {
+           "type": "tableCell",
+           "content": [
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "text",
+               "text": "won"
+              }
+             ]
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   }
+  ]
+ },
+ "hub": {
+  "collectionId": "upr",
+  "resourceType": "activity",
+  "number": "002",
+  "title": "Have you ever? Snakes and ladders",
+  "summary": "Learners guess whether their partner has done something, ask about it and find out more.",
+  "focus": "Present perfect for experiences",
+  "level": "A2–B1",
+  "minutes": 30,
+  "interaction": "Pairs, Small groups",
+  "prep": "No prep",
+  "mode": "Face-to-face and online",
+  "energy": 2,
+  "description": "A Snakes and Ladders board game for pairs or groups of three. On each box, learners guess whether their partner has done something, ask Have you ever …? and then ask one more question to find out more. A right guess wins a point.",
+  "leadIn": "Tell the class one surprising thing you have done. Let learners ask you two or three questions about it."
+ }
+}

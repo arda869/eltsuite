@@ -1,6 +1,7 @@
 import type { JSONContent } from '@tiptap/react';
 import { collection, deleteDoc, doc, getDoc, getDocs } from 'firebase/firestore';
 import { db } from '../lib/firebase';
+import { familyOf, isVariant } from '../lib/groups';
 import { mediaDoc } from '../lib/media';
 import type { Task } from '../lib/tasks';
 import type { HubEditorSection, HubResourceDraft } from './hubEditorData';
@@ -12,6 +13,8 @@ import type { HubEditorSection, HubResourceDraft } from './hubEditorData';
 
 const blankDoc = (): JSONContent => ({ type: 'doc', content: [{ type: 'paragraph' }] });
 const paragraphs = (text: string): JSONContent => ({ type: 'doc', content: text.split(/\n+/).map(line => line.trim()).filter(Boolean).map(line => ({ type: 'paragraph', content: [{ type: 'text', text: line }] })) });
+/** “Learner A” for a lettered version, or the name the teacher gave it. */
+const versionName = (task: Task) => { const name = task.variant?.trim() || 'A'; return /^[A-Z]$/.test(name) ? `Learner ${name}` : name; };
 const hasText = (node: JSONContent | null | undefined): boolean => !!node && ((typeof node.text === 'string' && !!node.text.trim()) || (!!node.attrs?.id && !['doc', 'paragraph'].includes(node.type ?? '')) || !!node.content?.some(hasText));
 
 /** Pictures saved in the lesson live in its owner's own space, which other teachers can't read:
@@ -48,8 +51,14 @@ export async function sectionsFromLesson(fileId: string): Promise<{ title: strin
     .map(item => ({ ...(item.data() as Omit<Task, 'id'>), id: item.id }) as Task)
     .filter(task => task.kind !== 'section' && !(task.starter && !hasText(task.content)))
     .sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
+  // A task's versions (Learner A, Learner B) follow it, in their own order, and stay a set in the Hub.
+  const mains = rows.filter(task => !isVariant(task) || !rows.some(main => main.id === task.family));
+  const ordered = mains.flatMap(main => familyOf(rows, main));
+  const versions = (task: Task) => { const main = familyOf(rows, task)[0]; return familyOf(rows, task).filter(item => !item.hidden).length > 1 ? main.id : ''; };
   const sections: HubEditorSection[] = [];
-  for (const task of rows) {
+  // Notes wait until a task's last version, so the versions stay together.
+  let waiting: HubEditorSection[] = [];
+  for (const [index, task] of ordered.entries()) {
     const content = task.content?.type === 'doc' ? await carryPictures(task.content, owner) : blankDoc();
     const meta = Object.fromEntries(([['layout', task.layout], ['afterCheck', task.afterCheck], ['showScore', task.showScore], ['colScroll', task.colScroll], ['anchor', task.anchor ?? undefined]] as const).filter(([, value]) => value !== undefined));
     if (!task.hidden) sections.push({
@@ -57,6 +66,7 @@ export async function sectionsFromLesson(fileId: string): Promise<{ title: strin
       instructions: task.instructions ?? '', instrDoc: task.instrDoc ?? null,
       ...(task.print?.instr?.trim() || task.print?.instrDoc ? { printInstructions: task.print?.instr ?? '', printInstrDoc: task.print?.instrDoc ?? null } : {}),
       ...(task.identity ? { identity: task.identity } : {}),
+      ...(versions(task) ? { versionGroup: versions(task), versionLabel: versionName(task) } : {}),
       ...(Object.keys(meta).length ? { suiteScriptTaskMeta: meta } : {}),
       content,
     });
@@ -65,10 +75,12 @@ export async function sectionsFromLesson(fileId: string): Promise<{ title: strin
     const noteDoc = notes?.get('doc') as JSONContent | null | undefined;
     // A hidden task is for the teacher only: its content goes with its notes.
     const teacherContent = task.hidden && hasText(content) ? content : null;
-    if (text || teacherContent) sections.push({
+    if (text || teacherContent) waiting.push({
       id: task.id + '-notes', title: `Notes · ${task.title?.trim() || 'Task'}`, audience: 'teacher', kind: 'notes', instructions: '',
       content: { type: 'doc', content: [...(teacherContent?.content ?? []), ...((noteDoc?.type === 'doc' && hasText(noteDoc) ? noteDoc : text ? paragraphs(text) : blankDoc()).content ?? [])] },
     });
+    const next = ordered[index + 1];
+    if (!next || !versions(task) || versions(next) !== versions(task)) { sections.push(...waiting); waiting = []; }
   }
   return { title: String(file.get('title') ?? ''), sections };
 }

@@ -103,7 +103,7 @@ export function validateResource(draft: HubResourceDraft): string[] {
   if (draft.sourceReview && !draft.sourceReview.rightsConfirmed) errors.push('Confirm source adaptation permission before review.');
   return errors;
 }
-export async function createResourceDraft(uid: string, collectionId: HubCollectionId = 'upr', initial?: Partial<Pick<HubResourceDraft, 'resourceType' | 'title' | 'summary' | 'focus' | 'level' | 'minutes' | 'interaction' | 'sections' | 'sourceReview' | 'sourceFile'>>) {
+export async function createResourceDraft(uid: string, collectionId: HubCollectionId = 'upr', initial?: Partial<Pick<HubResourceDraft, 'resourceType' | 'number' | 'title' | 'summary' | 'focus' | 'aim' | 'level' | 'minutes' | 'interaction' | 'prep' | 'mode' | 'energy' | 'lessonStyle' | 'description' | 'leadIn' | 'sections' | 'sourceReview' | 'sourceFile'>>) {
   const draft = { ...blankResourceDraft(uid, collectionId, initial?.resourceType), ...initial };
   if (JSON.stringify(draft).length > 850_000) throw new Error('This draft is too large. Import fewer pages or shorter sections.');
   await setDoc(draftRef(draft.id), draft);
