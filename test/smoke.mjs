@@ -12,6 +12,7 @@ import {startPagesLook,startPagesFiles,startPagesTemplates} from './start-pages.
 import {resourcesLayout,fieldCut} from './resources-layout.mjs';
 import { abCopies, explainWords, largerPrint, pictureAndCode, smallerFile, printSavers } from './pdf-tools-more.mjs';
 import { cleanScan, editRefused, editTogether, editWords, pdfList, teacherTools } from './pdf-edit-journey.mjs';
+import { boxDrawn } from './pdf-box-drawn.mjs';
 import {chooseSelect} from './select.mjs';
 import {neverLost,controlsInReach,replacing} from './recording-editor.mjs';
 import {oneList,waysIn,oldAddresses,inLessons} from './media-editor.mjs';
@@ -1833,6 +1834,7 @@ const J = {
   'PDF: a smaller file keeps its words, notes and changes, and the original comes back': async b => { const s = await session(b); return smallerFile(s, BASE, A11Y && axe, A11Y_FOUND); },
   'PDF: words are explained at the foot of the page, or on a page at the end': async b => { const s = await session(b); return explainWords(s, BASE, A11Y && axe, A11Y_FOUND); },
   'PDF: a photo of a page is cleaned up here, and Undo brings it back': async b => { const s = await session(b); return cleanScan(s, BASE, A11Y && axe, A11Y_FOUND); },
+  'PDF: a text box is seen in the download, where it stands on the page': async b => { const s = await session(b); return boxDrawn(s, BASE); },
   'SuiteScript PDF picker uses an authorised Organisation File': async b => {
     const s = await session(b);
     const { PDFDocument, StandardFonts, rgb } = await import('pdf-lib');
