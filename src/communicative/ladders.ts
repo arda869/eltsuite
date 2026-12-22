@@ -22,6 +22,8 @@ export function laddersPieces(count: number): JumpPiece[] {
     const aUp = kind === 'snake' ? hi : lo, bUp = kind === 'snake' ? lo : hi, a = at(aUp, g + aSide), b = at(bUp, g + bSide);
     if (a < 0 || b < 0 || used.has(a) || used.has(b) || (kind === 'snake' ? a <= b : a >= b)) return false;
     if (out.some(t => t.g === g && lo <= t.hi && hi >= t.lo)) return false;
+    // A snake's head keeps off the edge of the Finish square: its line doesn't run beside Finish in the head's row.
+    if (kind === 'snake' && [at(aUp, g - 1), at(aUp, g)].includes(count - 1)) return false;
     // A head needs its square to itself: no second snake on the line beside it.
     if (kind === 'snake' && out.some(t => Math.abs(t.g - g) === 1 && (t.a.up === aUp || t.b.up === aUp)) && out.some(t => Math.abs(t.g - g) === 1 && t.kind === 'snake')) return false;
     used.add(a); used.add(b);
