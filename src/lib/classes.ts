@@ -75,7 +75,7 @@ export function shownName(name: string, id: string, c?: Pick<ClassDoc, 'profile'
 
 export type Topic = { id: string; name: string; order: number; hidden?: boolean; locked?: boolean };
 export type BoardPage = { id: string; title?: string; from?: string }; // from: the lesson a borrowed page belongs to
-// density: how tightly the lesson prints (Cozy, the default, or Dense), chosen in the Paper view or on the Print screen.
+// density: how tightly the lesson sits on screen and on paper (Cozy, the default, or Dense), chosen in the Paper view or on the Print screen.
 export type Item = { density?: import('./worksheet').Density; mode?: import('./lessonMode').LessonMode; spelling?: import('../spelling/model').Spelling; id: string; topicId: string | null; type: 'lesson' | 'homework' | 'exam' | 'practice' | 'flashcards'; title: string; deck?: import('../flash/deck').Deck; deckUse?: import('../flash/deck').DeckUse; order: number; hidden: boolean; locked: boolean; suiteScriptMeta?: { level: string; aim: string; minutes: number | null; summary: string; focus: string }; boardPages?: BoardPage[]; exam?: { minutes: number | null } | null; examReleased?: boolean; due?: number | null; taskCount?: number; lockedTaskOutlines?: { id: string; title: string; order: number; kind: 'task' | 'section' }[]; schedule?: { at: number; url?: string } | null; recapShared?: Record<string, boolean> };
 
 export const LEVELS = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2', 'Mixed'];

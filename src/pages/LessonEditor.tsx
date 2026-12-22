@@ -17,6 +17,7 @@ import { lessonStyleOf } from '../lib/lessonStyle';
 import '../lessons/youngLesson.css';
 import '../lessons/examLesson.css';
 import '../lessons/themeLayers.css';
+import '../lessons/density.css';
 import { YoungBanner, YoungIconPicker, YoungInstr, YoungProgress, YoungScore } from '../lessons/young';
 import { ExamPartLine } from '../lessons/examStyle';
 import { strongAccent } from '../lib/lessonStyle';
@@ -1346,8 +1347,9 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
   );
   // The task's number in the lesson, sections not counted: the same on screen and on paper.
   const taskNo = tasks.filter((t) => t.kind !== 'section').findIndex((t) => t.id === task?.id) + 1;
-  // How tightly the lesson prints: one choice for the lesson, the same as on the Print screen. Shown at
-  // once, then saved with the lesson.
+  // How tightly the lesson sits: one choice for the lesson, on screen (here, As a learner, in Teach live
+  // and for learners) and on paper, the same as on the Print screen. Shown at once, then saved with the
+  // lesson. The Paper view draws the page itself, so the screen's Density is off there.
   const storedDensity = densityOf(file ?? item);
   const [densityPick, setDensityPick] = useState<Density | null>(null);
   useEffect(() => setDensityPick(null), [storedDensity]);
@@ -2049,7 +2051,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
             <PanelToggle side="left" open={panels.left} onClick={panels.toggleLeft} label="the task list" />
             {!preview && suiteStructure !== 'task' && <PanelToggle side="right" open={panels.right} onClick={panels.toggleRight} label={teachingHere ? 'the live answers' : 'the task settings'} />}
           </div>
-          <main data-lesson-style={lessonStyleOf(c)} data-activity-number={tasks.filter(t => t.kind !== 'section').findIndex(t => t.id === task?.id) + 1 || undefined} className={'task-frame' + (opening ? ' is-opening' : '')} style={{ ['--ts' as string]: TEXT_SCALE[profile?.textSize ?? 'M'] }} aria-busy={!!opening}>
+          <main data-lesson-style={lessonStyleOf(c)} data-density={sheet && sheetData && !preview && !(teachingHere && !editWhileTeaching) ? undefined : density} data-activity-number={tasks.filter(t => t.kind !== 'section').findIndex(t => t.id === task?.id) + 1 || undefined} className={'task-frame' + (opening ? ' is-opening' : '')} style={{ ['--ts' as string]: TEXT_SCALE[profile?.textSize ?? 'M'] }} aria-busy={!!opening}>
             {opening && !(sheet && mode === 'edit') && (
               <div className="frame-veil" role="status">
                 <Loader label="Opening the task" />

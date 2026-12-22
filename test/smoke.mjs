@@ -261,6 +261,54 @@ const J = {
     }
     return s;
   },
+  'Density: a Dense lesson sits closer on screen than Cozy, in the editor and for learners, with the same numbers': async b => {
+    const s = await session(b);
+    const { classId, itemId } = s.demo;
+    const setDensity = (density) => s.p.evaluate(({ c, i, density }) => { const fs = JSON.parse(localStorage.getItem('mockfs')); fs[`classes/${c}/items/${i}`].density = density; localStorage.setItem('mockfs', JSON.stringify(fs)); }, { c: classId, i: itemId, density });
+    // The task's height on screen: from its first block's top to its last block's bottom, and the numbers shown in it.
+    const measure = () => s.p.evaluate(() => {
+      const main = document.querySelector('main.task-frame');
+      const box = main.querySelector('.frame-body .ProseMirror') || main.querySelector('.frame-body .task-body');
+      const kids = [...box.children].filter((k) => k.getBoundingClientRect().height);
+      return { density: main.dataset.density, height: kids.at(-1).getBoundingClientRect().bottom - kids[0].getBoundingClientRect().top, size: getComputedStyle(box).fontSize, nums: [...box.querySelectorAll('.q-num')].filter((n) => n.offsetParent && n.textContent.trim()).map((n) => n.textContent.trim()) };
+    });
+    const tasksAt = await s.p.evaluate(({ c, i }) => Object.entries(JSON.parse(localStorage.getItem('mockfs'))).filter(([k]) => k.startsWith(`classes/${c}/items/${i}/tasks/`) && k.split('/').length === 6).map(([k, v]) => [v.title, k.split('/')[5]]), { c: classId, i: itemId });
+    const practice = tasksAt.find(([t]) => t === 'Practice')?.[1];
+    const editor = {};
+    for (const density of ['cozy', 'dense']) {
+      await setDensity(density);
+      await s.p.goto(`${BASE}/class/${classId}/lesson/${itemId}`);
+      await s.p.locator('.task-row').filter({ hasText: 'Practice' }).first().click();
+      await s.p.locator('.frame-body .ProseMirror .ar-rest').first().waitFor();
+      await s.p.mouse.move(700, 880);
+      await s.p.waitForTimeout(600);
+      editor[density] = await measure();
+      if (editor[density].density !== density) throw Error(`The lesson editor should show a ${density} lesson as ${density} on screen, got ${editor[density].density}.`);
+    }
+    if (!(editor.dense.height < editor.cozy.height * 0.9)) throw Error(`A Dense lesson should sit closer in the editor: Practice is ${Math.round(editor.dense.height)} px Dense, ${Math.round(editor.cozy.height)} px Cozy.`);
+    if (editor.dense.size !== editor.cozy.size || editor.dense.nums.join() !== editor.cozy.nums.join()) throw Error(`Dense should keep the text size and numbers: ${JSON.stringify(editor)}.`);
+    // The Paper view draws the page itself: the screen's Density stays off there.
+    await s.p.evaluate(() => window.dispatchEvent(new CustomEvent('elt:lesson-view', { detail: 'paper' })));
+    await s.p.locator('.density-switch').first().waitFor();
+    if (await s.p.locator('.density-switch [aria-checked="true"]').first().innerText() !== 'Dense') throw Error('The Paper view’s Density should show the lesson’s Dense.');
+    if (await s.p.locator('main.task-frame[data-density]').count()) throw Error('The Paper view should not carry the screen’s Density.');
+
+    // Learners see the lesson in its Density too.
+    await s.p.goto(`${BASE}/dev.html?as=Mia`);
+    await s.p.waitForFunction(async () => !!window.__mockReady && (await window.__mockReady, sessionStorage.getItem('mockuid') !== 'teacher1'));
+    const learner = {};
+    for (const density of ['cozy', 'dense']) {
+      await setDensity(density);
+      await s.p.goto(`${BASE}/learn/${itemId}?task=${practice}`);
+      await s.p.locator('.task-body .q-num').first().waitFor();
+      await s.p.waitForTimeout(400);
+      learner[density] = await measure();
+      if (learner[density].density !== density) throw Error(`Learners should see a ${density} lesson as ${density}, got ${learner[density].density}.`);
+    }
+    if (!(learner.dense.height < learner.cozy.height * 0.9)) throw Error(`A Dense lesson should sit closer for learners: Practice is ${Math.round(learner.dense.height)} px Dense, ${Math.round(learner.cozy.height)} px Cozy.`);
+    if (learner.dense.size !== learner.cozy.size || learner.dense.nums.join() !== learner.cozy.nums.join()) throw Error(`Dense should keep the text size and numbers for learners: ${JSON.stringify(learner)}.`);
+    return s;
+  },
   'Right-click keeps the selection, the menu opens 4 px from the pointer, and Young learners bubbles look the same while editing': async b => {
     const s = await session(b);
     const { classId, itemId } = s.demo;

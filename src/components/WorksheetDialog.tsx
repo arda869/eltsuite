@@ -54,7 +54,7 @@ export function WorksheetDialog({ classId, itemId, letter: startLetter = 'A', le
   const setMono = (v: boolean) => { setMonoState(v); try { localStorage.setItem('print-colour', v ? 'mono' : 'colour'); } catch { /* the choice is a convenience */ } };
   const [cls, setCls] = useState<ClassDoc | null>(null);
   const [item, setItem] = useState<Item | null>(null);
-  // Density, one choice for the lesson (also in the Paper view): Cozy is one column, Dense two
+  // Density, one choice for the lesson (also in the Paper view, and it sets the lesson on screen too): Cozy is one column, Dense two
   // columns placed closer together. A learner prints the lesson as their teacher set it.
   const [density, setDensityState] = useState<Density>('cozy');
   const setDensity = (d: Density) => {
