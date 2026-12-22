@@ -10,16 +10,17 @@ export type PageOp =
   | { kind: 'copy'; pages: number[] }
   | { kind: 'delete'; pages: number[] }
   | { kind: 'blank'; after: number; paper?: Paper }
-  | { kind: 'insert'; after: number; bytes: Uint8Array; pages: number[] };
+  | { kind: 'insert'; after: number; bytes: Uint8Array; pages: number[] }
+  | { kind: 'replace'; pages: number[]; bytes: Uint8Array }; // these pages, made again: a cleaned scan
 export type Slot = { old: number; copy?: boolean } | { blank: Paper; like: number } | { from: number };
 // Where each old page went (null: deleted), and the pages turned. Kept for every change, so a comment
 // made before it still finds its page.
-export type Step = { from: number; map: (number | null)[]; turn?: Record<number, 1 | -1>; count: number };
+export type Step = { from: number; map: (number | null)[]; turn?: Record<number, 1 | -1>; fresh?: number[]; count: number };
 export type Trail = Record<string, Step>;
 
 export function plan(count: number, op: PageOp): Slot[] {
   const all: Slot[] = Array.from({ length: count }, (_, old) => ({ old }));
-  if (op.kind === 'rotate') return all;
+  if (op.kind === 'rotate' || op.kind === 'replace') return all;
   if (op.kind === 'delete') return all.filter((_, i) => !op.pages.includes(i));
   if (op.kind === 'move') {
     const take = [...op.pages].sort((a, b) => a - b), rest = all.filter((_, i) => !take.includes(i));
@@ -34,7 +35,7 @@ export function plan(count: number, op: PageOp): Slot[] {
 export function stepOf(count: number, op: PageOp, from: number): Step {
   const slots = plan(count, op), map: (number | null)[] = Array(count).fill(null);
   slots.forEach((s, i) => { if ('old' in s && !s.copy) map[s.old] = i; });
-  return { from, map, count: slots.length, ...(op.kind === 'rotate' ? { turn: Object.fromEntries(op.pages.map((p) => [p, op.dir])) } : {}) };
+  return { from, map, count: slots.length, ...(op.kind === 'rotate' ? { turn: Object.fromEntries(op.pages.map((p) => [p, op.dir])) } : {}), ...(op.kind === 'replace' ? { fresh: op.pages } : {}) };
 }
 
 type Spot = { page: number; x: number; y: number };

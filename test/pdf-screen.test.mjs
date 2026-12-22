@@ -66,3 +66,44 @@ test('a teacher’s page is known by its title', () => {
   for (const t of ['Teacher’s notes', 'Answer key', "Teachers' guide"]) assert.ok(X.isTeachersPage(t), t);
   for (const t of ['What did you keep?', 'Our teacher', 'A monkey']) assert.ok(!X.isTeachersPage(t), t);
 });
+
+// A made-up photo: a page of lines and a grey picture, turned, on a dark desk, with a shadow at its spine.
+const S = await bundle('src/pdf/screen/cleanScan.ts');
+function photo(lean, { desk = true, W = 840, H = 1188 } = {}) {
+  const data = new Uint8ClampedArray(W * H * 4).fill(255), a = (lean * Math.PI) / 180, m = desk ? 36 : 0;
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const u = W / 2 + (x - W / 2) * Math.cos(a) + (y - H / 2) * Math.sin(a), v = H / 2 - (x - W / 2) * Math.sin(a) + (y - H / 2) * Math.cos(a), k = (y * W + x) * 4;
+    let c = 255, on = !desk || (u > m && u < W - m && v > m && v < H - m);
+    if (on && u > 120 && u < W - 120 && v > 130 && v < H - 120) { const row = Math.floor(v / 30); if (v > 300 && v < 460) c = u < 480 ? 150 : 255; else if (v % 30 < 9 && (u * 7 + row * 131) % 60 < 44 && u < W - 120 - ((row * 53) % 160)) c = 30; }
+    const light = 0.62 + 0.2 * (u / W) - 0.28 * Math.exp(-u / 90);
+    const px = on ? c * light : 62;
+    data[k] = px; data[k + 1] = px * (on ? 0.99 : 0.9); data[k + 2] = px * (on ? 0.95 : 0.8);
+  }
+  return { data, width: W, height: H };
+}
+const grey = (p, x, y) => { const k = (Math.round(y * p.height) * p.width + Math.round(x * p.width)) * 4; return p.data[k]; };
+const share = (p, test) => { let n = 0; for (let i = 0; i < p.data.length; i += 4) n += test(p.data[i], p.data[i + 2]) ? 1 : 0; return n / (p.data.length / 4); };
+test('clean up a scan: the lean is measured, the desk goes, and the paper is white', () => {
+  for (const lean of [2, -3.2, 0, 6]) {
+    const p = photo(lean), f = S.look(p);
+    assert.ok(Math.abs(f.lean - lean) <= 0.4, `leans ${lean}, found ${f.lean}`);
+    assert.equal(f.edges, 4, 'the four edges of the page'); assert.ok(f.grey);
+    const out = S.cleaned(p, f, { straighten: true, light: true, cut: true });
+    assert.ok(Math.abs(out.height / out.width - Math.SQRT2) < 0.01, `an A4 page stays A4: ${out.width} × ${out.height}, ${JSON.stringify(f)}`);
+    for (const [x, y] of [[0.03, 0.05], [0.97, 0.05], [0.03, 0.95], [0.97, 0.95], [0.5, 0.05], [0.04, 0.5]]) assert.ok(grey(out, x, y) >= 250, `white at ${x}, ${y} (lean ${lean}): ${grey(out, x, y)}`);
+    assert.ok(share(out, (r, b) => r > 249 && b > 244) > 0.7, 'white paper, no yellow');
+    assert.ok(share(out, (r) => r < 60) > 0.04, 'the ink is dark');
+    const pic = grey(out, 0.35, 0.32); assert.ok(pic > 60 && pic < 215, `a grey picture stays grey: ${pic}`);
+    assert.ok(Math.abs(S.look(out).lean) <= 0.3, 'nothing leans now');
+  }
+});
+test('clean up a scan: each part can be left out, and a page without a desk keeps all of itself', () => {
+  const p = photo(2, { desk: false }), f = S.look(p);
+  assert.equal(f.edges, 0); assert.ok(Math.abs(f.lean - 2) <= 0.4);
+  const as = S.cleaned(p, f, { straighten: false, light: false, cut: false });
+  assert.deepEqual([as.width, as.height, as.data.join() === p.data.join()], [p.width, p.height, true]);
+  const lit = S.cleaned(p, f, { straighten: false, light: true, cut: false });
+  assert.deepEqual([lit.width, lit.height], [p.width, p.height]); assert.ok(grey(lit, 0.05, 0.05) >= 250);
+  const cut = S.cleaned(photo(2), S.look(photo(2)), { straighten: false, light: false, cut: true });
+  assert.ok(share(cut, (r) => r > 55 && r < 65) < 0.01, 'no desk left');
+});

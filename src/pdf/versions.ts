@@ -1,4 +1,4 @@
-import { collection, deleteDoc, doc, getDoc, getDocs, setDoc, updateDoc } from 'firebase/firestore';
+import { collection, deleteDoc, doc, getDoc, getDocs, query, setDoc, updateDoc, where } from 'firebase/firestore';
 import { db } from '../lib/firebase';
 import { fromBase64, loadOriginalPdf, partsOf, saveFilePdf, toBase64, type PageSize } from './pdfData';
 
@@ -34,16 +34,18 @@ export async function bringBack(id: string, rev: number, left: number, leftPages
   await Promise.all(back.map((b) => b.data && setDoc(doc(words(id), 'p' + b.n), b.data)));
   await tidyVersions(id, rev);
 }
+// Only the notes about each version are read here, never the pages themselves.
+const keptOnes = async (id: string) => (await getDocs(query(col(id), where('rev', '>=', 0)))).docs.filter((d) => /^v\d+$/.test(d.id)).map((d) => d.data() as Kept);
+// Run when the pages change, and when someone who can edit opens the PDF.
 export async function tidyVersions(id: string, now: number) {
-  const all = await getDocs(col(id)), kept = all.docs.filter((d) => /^v\d+$/.test(d.id)).map((d) => d.data() as Kept).sort((a, b) => b.at - a.at);
-  const old = kept.filter((v, i) => v.rev !== now && (i >= KEEP || v.at < Date.now() - DAYS * 864e5)).map((v) => v.rev);
-  await Promise.all(all.docs.filter((d) => old.some((r) => d.id === 'v' + r || d.id.startsWith(`v${r}-`))).map((d) => deleteDoc(d.ref)));
+  const kept = (await keptOnes(id)).sort((a, b) => b.at - a.at), old = kept.filter((v, i) => v.rev !== now && (i >= KEEP || v.at < Date.now() - DAYS * 864e5));
+  for (const v of old) await Promise.all([...Array.from({ length: v.parts }, (_, k) => `v${v.rev}-${k}`), ...v.read.map((n) => `v${v.rev}-o${n}`), 'v' + v.rev].map((d) => deleteDoc(doc(col(id), d))));
   // The space the file takes counts what is kept.
   const size = await pdfSpace(id);
   if (size) await updateDoc(doc(db, 'sharedDocs', id), { size }).catch(() => { /* counted again later */ });
 }
 // Everything this PDF keeps, for the space it uses.
 export async function pdfSpace(id: string): Promise<number> {
-  const all = await getDocs(col(id)).catch(() => null);
-  return Math.round((all?.docs ?? []).filter((d) => d.id === 'info' || /^v\d+$/.test(d.id)).reduce((n, d) => n + (Number(d.data().bytes) || 0), 0) * 4 / 3);
+  const [info, kept] = await Promise.all([getDoc(doc(col(id), 'info')).catch(() => null), keptOnes(id).catch(() => [])]);
+  return Math.round(((Number(info?.data()?.bytes) || 0) + kept.reduce((n, v) => n + (Number(v.bytes) || 0), 0)) * 4 / 3);
 }

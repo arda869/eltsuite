@@ -48,7 +48,10 @@ async function remake(bytes: Uint8Array, op: PageOp): Promise<Uint8Array> {
   const pdf = await PDFDocument.load(bytes, { ignoreEncryption: true });
   const pages = pdf.getPages().slice();
   if (op.kind === 'rotate') op.pages.forEach((n) => pages[n].setRotation(degrees((pages[n].getRotation().angle + 90 * op.dir + 360) % 360)));
-  else {
+  else if (op.kind === 'replace') {
+    const took = await pdf.copyPages(await PDFDocument.load(op.bytes), op.pages.map((_, i) => i));
+    op.pages.forEach((n, i) => { pdf.removePage(n); pdf.insertPage(n, took[i]); });
+  } else {
     // What a page has from the list it stood in goes with it.
     for (const p of pages) for (const k of ['Resources', 'MediaBox', 'CropBox', 'Rotate']) { const n = PDFName.of(k); if (!p.node.get(n)) { const v = p.node.getInheritableAttribute(n); if (v) p.node.set(n, v); } }
     const other = op.kind === 'insert' ? await PDFDocument.load(op.bytes, { ignoreEncryption: true }) : null;
@@ -99,7 +102,8 @@ export async function changePages(editor: Editor, fileId: string, op: PageOp) {
     if (head?.pages) setup.set('header', { ...head, pages: head.pages.map((p) => step.map[p]).filter((p): p is number => typeof p === 'number') });
     const extra = slots.flatMap((s, to) => ('old' in s && s.copy ? [{ from: s.old, to }] : []));
     const twins = copyEdits(shared, extra, rev, next);
-    moveEdits(shared, step.map, rev, next);
+    // A page made again has its changes in the picture already.
+    moveEdits(shared, step.map.map((to, n) => (step.fresh?.includes(n) ? null : to)), rev, next);
     twins();
   }, FROM_PAGES);
   um?.stopCapturing();
@@ -107,7 +111,7 @@ export async function changePages(editor: Editor, fileId: string, op: PageOp) {
   const col = collection(db, 'sharedDocs', fileId, 'ocr'), all = await getDocs(col).catch(() => null);
   if (all?.docs.length) {
     const had = new Map(all.docs.map((d) => [Number(d.id.slice(1)), d.data()])), now = new Map<number, Record<string, unknown>>();
-    slots.forEach((s, to) => { if ('old' in s && had.has(s.old) && !step.turn?.[s.old]) now.set(to, had.get(s.old)!); });
+    slots.forEach((s, to) => { if ('old' in s && had.has(s.old) && !step.turn?.[s.old] && !step.fresh?.includes(s.old)) now.set(to, had.get(s.old)!); });
     await Promise.all([...all.docs.filter((d) => !now.has(Number(d.id.slice(1)))).map((d) => deleteDoc(d.ref)), ...[...now].map(([n, data]) => setDoc(doc(col, 'p' + n), data))]);
   }
   void tidyVersions(fileId, next).catch((e) => console.error('pdf versions', e));
@@ -162,6 +166,12 @@ export function usePageHistory(editor: Editor | null, fileId: string, canEdit: b
     shared.on('afterTransaction', end);
     return () => { shared.off('beforeTransaction', start); shared.off('afterTransaction', end); };
   }, [editor, fileId, canEdit]);
+  // Older versions of the pages go when their time is up, also when nobody changes the pages again.
+  useEffect(() => {
+    if (!editor || !canEdit) return;
+    const t = window.setTimeout(() => { const shared = editor.isDestroyed ? undefined : sharedOf(editor), rev = Number(attr(shared && blockIn(shared), 'rev')) || 0; if (rev) void tidyVersions(fileId, rev).catch(() => { /* the next time */ }); }, 8000);
+    return () => window.clearTimeout(t);
+  }, [editor, fileId, canEdit]);
   return busy;
 }
 
@@ -203,14 +213,15 @@ export async function blankPdf(paper: Paper): Promise<Uint8Array> {
   return out.save();
 }
 // Photos as pages: each fills an A4 page, upright or on its side, whichever suits it.
-export async function photosToPdf(files: Blob[]): Promise<Uint8Array> {
+export async function photosToPdf(files: Blob[], ready?: (c: HTMLCanvasElement) => Promise<HTMLCanvasElement>): Promise<Uint8Array> {
   const { PDFDocument } = await lib(), out = await PDFDocument.create();
   for (const f of files) {
-    const bmp = await createImageBitmap(f, { imageOrientation: 'from-image' }), k = Math.min(1, 2400 / Math.max(bmp.width, bmp.height)), c = document.createElement('canvas');
+    const bmp = await createImageBitmap(f, { imageOrientation: 'from-image' }), k = Math.min(1, 2600 / Math.max(bmp.width, bmp.height)); let c = document.createElement('canvas');
     c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
     const g = c.getContext('2d')!;
     g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
     g.drawImage(bmp, 0, 0, c.width, c.height);
+    if (ready) c = await ready(c);
     const blob = await new Promise<Blob | null>((r) => c.toBlob(r, 'image/jpeg', 0.86));
     if (!blob) throw new Error('picture');
     const img = await out.embedJpg(new Uint8Array(await blob.arrayBuffer())), wide = c.width > c.height, [w, h] = wide ? [841.89, 595.28] : [595.28, 841.89], s = Math.min(w / img.width, h / img.height);

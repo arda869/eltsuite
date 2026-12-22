@@ -28,7 +28,7 @@ import { filePdfInfo, type PageSize } from './pdfData';
 import { getPdf, setPdfSpread } from './PdfStack';
 import { pageHasText, readPage, readScannedPages, saveOcrPage, stopOcr, useOcr } from './ocr';
 import { findHits, forgetTexts, markHits, pageTexts, type Hit } from './pdfSearch';
-import { changePages, pagesToNewFile, trailOf, usePageHistory, type PageOp } from './pageTools';
+import { changePages, joinPdfs, pagesToNewFile, trailOf, usePageHistory, type PageOp } from './pageTools';
 import type { Unit } from './pagePlan';
 import type { MenuItem } from '../components/ContextMenu';
 import { DocumentMenuBar } from '../components/DocumentMenuBar';
@@ -48,6 +48,7 @@ import { ToolList, type Group } from './screen/ToolList';
 import { BoxPanel, Palette, Resting, ToolPanel } from './screen/SidePanel';
 import { ArrangeGrid, AddPages } from './screen/ArrangePages';
 import { GapLayer, GapsPanel, useGaps } from './screen/MakeGaps';
+import { ScanLayer, ScanPanel, cleanPage, useScan } from './screen/CleanScan';
 import { HeaderLayer, HeaderPanel } from './screen/HeaderTool';
 import { headerStamps, hasHeader } from './screen/header';
 import { CopiesPanel, CopiesView, useCopies } from './screen/Copies';
@@ -77,7 +78,7 @@ export function PdfFile({ canComment, ...p }: Props) {
   return <Inner {...p} canComment={canComment ?? p.canEdit} session={session} />;
 }
 
-type Open = 'gaps' | 'header' | 'arrange' | 'copies' | 'task' | null;
+type Open = 'gaps' | 'header' | 'arrange' | 'copies' | 'task' | 'scan' | null;
 function Inner({ d, canEdit, canComment, me, share, menuSlot, besideSlot, toolSlot, session }: Props & { canComment: boolean; session: CollabSession }) {
   const nav = useNavigate();
   const wide = useWide('(min-width: 1181px)'), side = useWide('(min-width: 1101px)'), phone = useWide('(max-width: 700px)');
@@ -245,6 +246,7 @@ function Inner({ d, canEdit, canComment, me, share, menuSlot, besideSlot, toolSl
   const zoom = useZoom(stage, pagesNow[cur] ?? pagesNow[0], spread);
   const isFile = srcNow === 'file:' + d.id;
   const gaps = useGaps({ file: useMemo(() => ({ src: srcNow || 'file:' + d.id, rev: revNow }), [srcNow, revNow, d.id]), pages: pagesNow, cur, active: isFile && open === 'gaps', all: isFile && (open === 'copies' || open === 'arrange' || open === 'header' || open === 'task' || showing), edits: te.edits, store, editor, setup });
+  const scan = useScan(srcNow, revNow, cur, isFile && open === 'scan' && !!scanned?.includes(cur));
   const copyOf = editor && isFile && open === 'copies' ? { file: { src: srcNow, rev: revNow }, editor, edits: te.edits, pages: pagesNow, ocr, header: setup.header } : null;
   const copies = useCopies(copyOf, gaps.titles, gaps.ready, JSON.stringify([revNow, te.edits.map((e) => [e.id, e.at]), copyOf ? docSig(editor!) : '']));
   useEffect(() => { const f = () => showToast('The pen writes. Your finger moves the page.'); window.addEventListener(PEN_USED, f); return () => window.removeEventListener(PEN_USED, f); }, []);
@@ -322,11 +324,24 @@ function Inner({ d, canEdit, canComment, me, share, menuSlot, besideSlot, toolSl
   const setUnits = (u: Unit[]) => editor.view.dispatch(editor.state.tr.setNodeMarkup(0, undefined, { ...block?.attrs, units: [...u].sort((a, b) => a.from - b.from) }));
   // Page tools: for a PDF file of your own pages (not a few pages shown in a lesson).
   const pageEdit = canEdit && srcNow.startsWith('file:') && firstNow === 0;
-  const pageOp = async (op: PageOp, busy: string, done?: string): Promise<boolean> => {
-    if (pageBusy || undoing || !(await te.close())) return false;
+  const pageOp = async (op: PageOp, busy: string, done?: string, going = false): Promise<boolean> => {
+    if ((pageBusy && !going) || undoing || !(await te.close())) return false;
     setPageBusy(busy);
     try { await changePages(editor, d.id, op); if (done) showUndo(done, () => { editor.commands.undo(); }); return true; }
     catch (e) { console.error(e); void tell(e instanceof Error && /at least one page/.test(e.message) ? e.message : 'We couldn’t change the pages just now. Check your connection and try again. Your PDF is unchanged.'); return false; }
+    finally { setPageBusy(''); }
+  };
+  const cleanUp = async (these: number[]) => {
+    if (pageBusy || undoing) return;
+    const made: Uint8Array[] = [];
+    try {
+      for (const [k, n] of these.entries()) { setPageBusy(these.length > 1 ? `Cleaning up page ${k + 1} of ${these.length}…` : 'Cleaning up the page…'); made.push((await cleanPage(srcNow, revNow, n, pagesNow[n], scan.what)).bytes); }
+      const bytes = made.length > 1 ? await joinPdfs(made) : made[0];
+      setPageBusy('');
+      if (!(await pageOp({ kind: 'replace', pages: these, bytes }, 'Saving the page…', these.length > 1 ? `${these.length} pages cleaned up.` : 'Page cleaned up.', true))) return;
+      await openTool(null);
+      if (scan.read) void runOcr(these);
+    } catch (e) { console.error('clean up', e); void tell('We couldn’t clean up the page just now. Try again. Your PDF is unchanged.'); }
     finally { setPageBusy(''); }
   };
   const saveAsNew = async (list: number[]) => {
@@ -357,14 +372,14 @@ function Inner({ d, canEdit, canComment, me, share, menuSlot, besideSlot, toolSl
   const src = String(block?.attrs.src ?? '');
   const first = Number(block?.attrs.first) || 0;
   const toRead = (scanned ?? []).filter((n) => !ocr[n]);
-  const runOcr = async () => {
-    if (!src || !toRead.length) return;
+  const runOcr = async (these = toRead) => {
+    if (!src || !these.length) return;
     ocrStop.current = false;
     setOcrMsg('');
-    setOcrRun({ done: 0, total: toRead.length });
+    setOcrRun({ done: 0, total: these.length });
     try {
-      const pdf = await getPdf(src, '', revNow);
-      const done = await readScannedPages(pdf, d.id, toRead, (k, total) => setOcrRun({ done: k, total }), () => ocrStop.current);
+      const pdf = await getPdf(src, '', Number(editor.state.doc.firstChild?.attrs.rev) || 0);
+      const done = await readScannedPages(pdf, d.id, these, (k, total) => setOcrRun({ done: k, total }), () => ocrStop.current);
       setOcrMsg(ocrStop.current ? `Stopped. ${done} ${done === 1 ? 'page has' : 'pages have'} text now. You can carry on later.` : 'Done. You can now select and copy the words, and read the pages aloud.');
     } catch (e) {
       console.error(e);
@@ -451,7 +466,7 @@ function Inner({ d, canEdit, canComment, me, share, menuSlot, besideSlot, toolSl
   const T = (k: string, label: string, icon: Group['icon'], run: () => void, disabled = false) => ({ k, label, icon, run, disabled });
   const toggle = (k: NonNullable<Open>) => () => void openTool(open === k ? null : k);
   const groups: Group[] = [
-    ...(canEdit && pageEdit ? [{ k: 'prepare', label: 'Prepare', icon: 'prepare' as const, tools: [...(phone ? [] : [T('edit', 'Edit text', 'draw', () => pick(editingText ? 'select' : 'edit'))]), T('arrange', 'Arrange pages', 'pages', toggle('arrange')), T('header', 'Header and footer', 'header', toggle('header'))] }] : []),
+    ...(canEdit && pageEdit ? [{ k: 'prepare', label: 'Prepare', icon: 'prepare' as const, tools: [...(phone ? [] : [T('edit', 'Edit text', 'draw', () => pick(editingText ? 'select' : 'edit'))]), T('arrange', 'Arrange pages', 'pages', toggle('arrange')), ...(phone ? [] : [T('scan', 'Clean up a scan', 'scan', toggle('scan'))]), T('header', 'Header and footer', 'header', toggle('header'))] }] : []),
     ...(teacher && isFile ? [{ k: 'teach', label: 'Teach', icon: 'show' as const, tools: [...(canEdit && !phone ? [T('gaps', 'Make gaps', 'gap', toggle('gaps'))] : []), T('task', 'Make a lesson task', 'task', toggle('task')), T('show', 'Show in class', 'show', () => void teach())] }] : []),
     { k: 'share', label: 'Share', icon: 'copies' as const, tools: [...(teacher && isFile ? [T('copies', 'Copies for learners', 'copies', toggle('copies'))] : []), T('print', exporting === 'print' ? 'Preparing…' : 'Print', 'print', () => void exportPdf('print'), !!exporting || !src), T('download', exporting === 'download' ? 'Preparing…' : 'Download PDF', 'download', () => void exportPdf('download'), !!exporting || !src)] },
   ];
@@ -477,12 +492,13 @@ function Inner({ d, canEdit, canComment, me, share, menuSlot, besideSlot, toolSl
     ...(canEdit || canComment ? [{ label: 'Insert', items: [...(canEdit ? [{ label: 'Text box', icon: 'textBox', run: () => pick('text') }] : []), ...(canComment ? [{ label: 'Comment', icon: 'comment', run: comment }] : []), ...(canEdit ? addItems(editor, pick).map((m) => (m === 'sep' ? m : { label: m.label, icon: m.icon, run: m.onClick })) : []), ...(pageEdit ? ['sep' as const, { label: 'Pages from another PDF, or photos…', icon: 'pages', run: () => void openTool('arrange') }] : [])] }] : []),
     ...(canEdit ? [{ label: 'Format', items: [...(['bold', 'italic', 'underline'] as const).map((k) => C(k, () => { if (te.block) { const l = te.look(); te.dress(k === 'bold' ? { b: !l?.bold } : k === 'italic' ? { i: !l?.italic } : { u: !l?.u }); } else editor.chain().focus().toggleMark(k).run(); }, !inBox && !te.block))] }] : []),
     ...(groups.some((g) => g.k === 'teach') ? [{ label: 'Teach', items: [...fromList('gaps'), ...fromList('task'), ...fromList('show'), 'sep' as const, ...fromList('copies')] }] : []),
-    ...(canEdit ? [{ label: 'Tools', items: [...fromList('edit'), ...fromList('arrange'), ...fromList('header'), ...(toRead.length ? ['sep' as const, { label: 'Read the words on scanned pages', icon: 'script', disabled: !!ocrRun, run: () => void runOcr() }] : [])] }] : []),
+    ...(canEdit ? [{ label: 'Tools', items: [...fromList('edit'), ...fromList('arrange'), ...fromList('scan'), ...fromList('header'), ...(toRead.length ? ['sep' as const, { label: 'Read the words on scanned pages', icon: 'script', disabled: !!ocrRun, run: () => void runOcr() }] : [])] }] : []),
   ];
   const toolOn = !placingComment && !['select', 'edit'].includes(st.tool);
   const shut = side ? undefined : () => setDrawer(false);
   const panel = editingText ? <FormatPanel te={te} onClose={() => void te.close().then((ok) => ok && setPdfTool(editor, 'select'))} onReadText={toRead.includes(cur) && !ocrRun ? () => void runOcr() : undefined} onTextBox={() => pick('text')} />
     : open === 'gaps' ? <GapsPanel gaps={gaps} cur={cur} show={showAnswers} setShow={setShowAnswers} setup={setup} put={put} onClose={() => void openTool(null)} copies={() => void openTool('copies')} />
+    : open === 'scan' ? <ScanPanel scan={scan} scanned={!scanned || scanned.includes(cur)} others={scanned ?? []} busy={!!busy} clean={(l) => void cleanUp(l)} goScan={() => goPage(scanned![0])} onClose={() => void openTool(null)} />
     : open === 'header' ? <HeaderPanel header={setup.header} set={(header) => put({ header })} pages={pages} tops={tops} onClose={() => void openTool(null)} />
     : open === 'copies' ? <CopiesPanel c={copies} title={d.title || 'PDF'} count={pages.length} titles={gaps.titles} me={me.uid} onClose={() => void openTool(null)} />
     : open === 'arrange' && adding ? <AddPages me={me.uid} fileId={d.id} count={pages.length} pick={picked} run={pageOp} busy={busy} onClose={() => (side ? void openTool(null) : setDrawer(false))} />
@@ -508,6 +524,7 @@ function Inner({ d, canEdit, canComment, me, share, menuSlot, besideSlot, toolSl
               <EditorContent editor={editor} />
               {pages.length > 0 && <HeaderLayer header={setup.header} pages={pages} />}
               {pages.length > 0 && <RegionPicker pages={pages} active={open === 'task'} exercises={toShow} onExercise={(e) => { setRegionEx(e); setRegion({ page: e.page, ...e.view }); }} onPick={(r) => { setRegionEx(undefined); setRegion(r); }} />}
+              {pages.length > 0 && open === 'scan' && <ScanLayer scan={scan} pages={pages} />}
               {pages.length > 0 && open === 'gaps' && <GapLayer gaps={gaps} pages={pages} show={showAnswers} focus={() => stage?.focus({ preventScroll: true })} />}
               {pages.length > 0 && <PdfCommentPins fileId={d.id} pages={pages} trail={trail} rev={revNow} list={comments} me={me} canWrite={canComment} canResolve={canEdit} owner={d.owner === me.uid} placing={placingComment} onPlaced={() => setPlacingComment(false)} showDone={false} />}
               {pages.length > 0 && <TextLayer te={te} pages={pages} active={editingText} />}

@@ -274,6 +274,11 @@ export async function teacherTools(s, base, axe, found) {
   // The same after a reload.
   await openDoc(p, base, id); await tool(p, 'Make gaps').click();
   await p.locator('.pds-key li').nth(1).waitFor({ timeout: 60000 });
+  if (axe) {
+    await p.evaluate(() => { document.documentElement.dataset.theme = 'dark'; }); await p.waitForTimeout(400);
+    await axe(p, 'PDF: gaps in the dark', found);
+    await p.keyboard.press('Escape'); await axe(p, 'PDF: at rest in the dark', found);
+  }
   // A tablet and a phone: nothing runs off the side.
   for (const [w, h] of [[1180, 820], [820, 1180], [390, 800]]) {
     await p.setViewportSize({ width: w, height: h }); await openDoc(p, base, id);
@@ -304,6 +309,7 @@ export async function pdfList(s, base, axe, found) {
   await p.locator('.pl-pic img').first().waitFor({ timeout: 60000 });
   assert.match(await p.locator('.pl-card', { hasText: 'Daily routines' }).innerText(), /\d pages? · just now/);
   if (axe) await axe(p, 'PDF: the list', found);
+  if (axe) { await p.evaluate(() => { document.documentElement.dataset.theme = 'dark'; }); await p.waitForTimeout(400); await axe(p, 'PDF: the list in the dark', found); await p.evaluate(() => { document.documentElement.dataset.theme = 'light'; }); }
   await p.getByRole('radio', { name: 'List' }).click(); await p.locator('.af-row').first().waitFor();
   await p.reload(); await p.locator('.af-row').first().waitFor({ timeout: 60000 });
   await p.getByRole('radio', { name: 'Pictures' }).click();
@@ -325,5 +331,32 @@ export async function pdfList(s, base, axe, found) {
   const b64 = Buffer.from(await fixture('worksheet')).toString('base64');
   await p.evaluate((b64) => { const d = new DataTransfer(); d.items.add(new File([Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))], 'dropped.pdf', { type: 'application/pdf' })); for (const t of ['dragenter', 'dragover', 'drop']) document.querySelector('main, .af-list, #root').dispatchEvent(new DragEvent(t, { bubbles: true, cancelable: true, dataTransfer: d })); }, b64);
   await opened(); assert.match(await p.locator('.dp-bar').innerHTML(), /dropped/);
+  return known(s);
+}
+
+// A photo of a page: seen before and after, cleaned, its words read; Undo brings the photo back.
+export async function cleanScan(s, base, axe, found) {
+  const { p } = s;
+  await p.setViewportSize({ width: 1440, height: 900 });
+  const id = await seedPdf(p, 'scan', 'A photo');
+  await openDoc(p, base, id);
+  const info = () => p.evaluate(async (id) => { const { doc, getDoc } = await import('/test/mock/firestore.ts'); const { loadPdf } = await import('/src/pdf/pdfData.ts'); const i = (await getDoc(doc({}, 'sharedDocs', id, 'pdf', 'info'))).data(); const b = await loadPdf('file:' + id, '', i.rev ?? 0); return { pages: i.pages.length, sum: b.reduce((n, v) => (n * 31 + v) >>> 0, 7) }; }, id);
+  const was = await info();
+  await tool(p, 'Clean up a scan').click();
+  await p.locator('.scan-after canvas').waitFor({ timeout: 60000 });
+  const line = p.getByRole('slider', { name: 'Where the cleaned page begins' });
+  await line.focus(); await p.keyboard.press('ArrowLeft'); assert.equal(await line.getAttribute('aria-valuenow'), '45');
+  const b = await line.boundingBox(); await p.mouse.move(b.x + 22, b.y + 22); await p.mouse.down(); await p.mouse.move(b.x - 78, b.y + 22, { steps: 4 }); await p.mouse.up();
+  assert.ok(Number(await line.getAttribute('aria-valuenow')) < 40, 'the line follows the pointer');
+  if (axe) await axe(p, 'PDF: Clean up a scan', found);
+  const sent = []; p.on('request', (r) => { if (r.method() !== 'GET' && !/^(blob|data):/.test(r.url())) sent.push(r.url()); });
+  await tool(p, 'Clean up this page').click();
+  await p.locator('.scan-layer').waitFor({ state: 'detached', timeout: 60000 });
+  await p.locator('.ocr-word').first().waitFor({ timeout: 120000 });
+  const now = await info(); assert.equal(now.pages, was.pages); assert.notEqual(now.sum, was.sum);
+  assert.deepEqual(sent, [], 'the page is sent nowhere');
+  await p.locator('.qb-i[aria-label^="Undo"]').click();
+  await p.waitForFunction(() => !document.querySelector('.ocr-word') && !document.querySelector('.qb-i[aria-label^="Redo"]').disabled, null, { timeout: 60000 });
+  assert.deepEqual(await info(), was, 'Undo brings back the very same file');
   return known(s);
 }

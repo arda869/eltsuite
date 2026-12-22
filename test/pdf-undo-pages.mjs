@@ -94,5 +94,13 @@ try {
   await tab(q).more(3, 'Delete page'); await reads('1 2 4L', 'their delete', q); await reads('1 2 4L', 'their delete, seen here');
   assert.equal(await undo.isEnabled(), false, 'our Undo starts afresh after a colleague’s page change');
   await tab(q).undo.click(); await reads(START + 'L', 'their Undo', q); await reads(START + 'L', 'their Undo, seen here');
+  // Versions of the pages kept for Undo go after 30 days, when the PDF is next opened; the PDF itself stays.
+  const kept = () => p.evaluate((id) => Object.keys(JSON.parse(localStorage.getItem('mockfs'))).filter((k) => k.startsWith(`sharedDocs/${id}/pdf/v`)), id);
+  await q.close();
+  assert.ok((await kept()).length > 0, 'versions are kept');
+  await p.evaluate((id) => { const fs = JSON.parse(localStorage.getItem('mockfs')); for (const [k, v] of Object.entries(fs)) if (new RegExp(`^sharedDocs/${id}/pdf/v\\d+$`).test(k)) v.at -= 31 * 864e5; localStorage.setItem('mockfs', JSON.stringify(fs)); }, id);
+  await p.reload(); await p.waitForFunction(() => !!window.__mockDone); await thumbs(4);
+  await p.waitForFunction((id) => { const now = JSON.parse(localStorage.getItem('mockfs')), rev = now[`sharedDocs/${id}/pdf/info`].rev; return !Object.keys(now).some((k) => k.startsWith(`sharedDocs/${id}/pdf/v`) && !k.startsWith(`sharedDocs/${id}/pdf/v${rev}`)); }, id, { timeout: 30000 });
+  await reads(START + 'L', 'after the old versions went');
   console.log('PASS Undo and Redo of page changes keep the file, the pages and the notes together');
 } finally { await b.close(); }
