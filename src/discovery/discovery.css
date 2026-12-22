@@ -34,7 +34,6 @@
 .discovery-footer { padding: 12px 24px; border-top: 1px solid var(--hair); display: flex; justify-content: space-between; align-items: center; gap: 10px; color: var(--muted); font-size: 11px; }
 .discovery-steps { padding-left: 20px; font-size: 13px; }
 .discovery-steps li { padding: 5px 0 5px 4px; }
-.discovery-help { display: block; margin-top: 18px; color: var(--discovery-tone); font-size: 12px; }
 .discovery-features { margin: 20px 0; }
 .discovery-feature { display: flex; align-items: center; gap: 12px; padding: 16px 0; border-bottom: 1px solid var(--hair); }
 .discovery-feature-icon { flex: 0 0 48px; display: grid; place-items: center; width: 48px; height: 48px; border-radius: 15px; border: 1px solid color-mix(in srgb, var(--accent) 20%, transparent); color: var(--discovery-tone); background: color-mix(in srgb, var(--accent) 10%, var(--paper)); }
@@ -88,10 +87,8 @@
 .discovery-guide-pagination { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 10px; color: var(--muted); margin: 12px 0 12px; }
 .discovery-guide-pagination > div { display: flex; gap: 6px; }
 .discovery-guide-pagination button { display: grid; place-items: center; width: 36px; height: 36px; padding: 0; border-radius: 50%; border: 1px solid var(--hair); background: var(--paper); }
-.discovery-flow-branches { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; position: relative; padding-top: 16px; }
-.discovery-flow-branches::before { content: ''; position: absolute; left: 24%; right: 24%; top: 0; height: 15px; border: 1px solid var(--hair-strong); border-bottom: 0; border-radius: 10px 10px 0 0; }
-.discovery-flow-branches::after { content: ''; position: absolute; left: 50%; top: -10px; height: 10px; border-left: 1px solid var(--hair-strong); }
-.discovery-flow-branches .btn { min-width: 0; white-space: normal; text-align: center; padding: 8px 10px; height: auto; min-height: 44px; text-decoration: none; font-size: 12px; }
+.discovery-guide-open { display: grid; padding-top: 4px; }
+.discovery-guide-open .btn { min-width: 0; white-space: normal; text-align: center; padding: 8px 10px; height: auto; min-height: 44px; text-decoration: none; font-size: 12px; }
 @keyframes discovery-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 @media (max-width: 640px) {
   .discovery-launch { left: 12px; padding: 0 12px; }

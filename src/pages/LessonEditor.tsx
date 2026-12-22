@@ -807,7 +807,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
     document.addEventListener('keydown', esc);
     return () => (document.removeEventListener('mousedown', close), document.removeEventListener('keydown', esc));
   }, [activityOpen]);
-  // Show ▾ in the teaching bar: Project QR, full screen and where the live answers are.
+  // Show menu in the teaching bar: Project QR, full screen and where the live answers are.
   const [showOpen, setShowOpen] = useState(false);
   const showRef = useRef<HTMLSpanElement>(null);
   useEffect(() => {

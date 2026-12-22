@@ -294,7 +294,7 @@ export function SharePeople({ title: _title, itemName, ownerId, ownerName, membe
   const me = auth.currentUser?.uid;
   const options = people.filter((p) => !members?.[p.authUid || p.key]).map((p) => ({ key: p.key, name: p.name, sub: `${p.role === 'teacher' ? 'Teacher' : 'Learner'} · ${p.where}`, face: <PersonFace id={p.key} name={p.name} size={36} /> }));
   return (
-    <ShareShell name={itemName || 'this file'} onClose={onClose} link={link} help="/guide#share">
+    <ShareShell name={itemName || 'this file'} onClose={onClose} link={link}>
       <AddPeople
         placeholder={teachersOnly ? 'Add colleagues' : 'Add colleagues, learners and classes'}
         options={options}

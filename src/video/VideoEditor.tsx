@@ -817,7 +817,7 @@ export function VideoEditor({ initialFile, classId, onSaved, onBack }: Props) {
               : "Saved"}
         </span>
         <span className="sx-fill" />
-        {/* What you can do here: Shortcuts, Save, Export ▾ (Export, Add to library). The mark at the left leaves. */}
+        {/* What you can do here: Shortcuts, Save, Export (Export, Add to library). The mark at the left leaves. */}
         <span className="sx-tools">
           <EditorTool
             iconOnly

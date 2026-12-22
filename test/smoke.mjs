@@ -7835,21 +7835,6 @@ const J = {
     await t.ctx.close();
     return s;
   },
-  'Guide: open it from the apps and answer a question': async (b) => {
-    const s = await session(b);
-    await s.p.goto(`${BASE}/classes`);
-    await s.p.locator('.suite-topbar .avatar').click();
-    await s.p.click('.menu-apps-list a[role=menuitem]:has-text("Guide")');
-    await see(s.p, 'h1:has-text("A little help.")', 'the Guide');
-    await axe(s.p, 'Guide', A11Y_FOUND);
-    await s.p.getByRole('button', { name: 'Questions', exact: true }).click();
-    await s.p.fill('input[aria-label="Gap 1"]', 'has lived');
-    await s.p.locator('.gu-try', { hasText: 'present perfect' }).locator('button:has-text("Check")').click();
-    await see(s.p, '.gu-result:has-text("1 of 2")', 'the gap fill marked');
-    await s.p.click('.gu-nav-i:has-text("Language notation")');
-    await see(s.p, '.gu-card', 'the sound cards');
-    return s;
-  },
   'Invitation codes: a super admin makes one': async (b) => {
     const s = await session(b);
     await s.p.evaluate(() => {
@@ -8373,6 +8358,14 @@ const J = {
     const s = await session(b);
     await s.p.goto(BASE + '/welcome');
     await see(s.p, '.hm', 'welcome route redirects to Home');
+    // An old bookmark to the Guide, which is gone, lands on Home too, and its app is in no list.
+    await s.p.goto(BASE + '/guide#gu-live');
+    await see(s.p, '.hm', 'an old Guide bookmark opens Home');
+    if (new URL(s.p.url()).pathname !== '/') throw Error('An old Guide bookmark stayed at ' + s.p.url());
+    await s.p.locator('.suite-topbar .avatar').click();
+    await see(s.p, '.menu-apps-list a[role=menuitem]:has-text("Colleagues")', 'the apps in the menu');
+    if (await s.p.locator('.menu-apps-list a', { hasText: 'Guide' }).count()) throw Error('The Guide is still in the apps');
+    await s.p.keyboard.press('Escape');
     await see(s.p, '.gs', 'Get started list appears on Home');
     await s.p.getByRole('button', { name: /Write a Collab document/ }).click();
     await s.p.waitForURL('**/collab');

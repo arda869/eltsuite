@@ -45,7 +45,6 @@ const PARTS: Part[] = [
     { id: 'reading-journal', name: 'Reading Journal', lines: ['Keep notes on what you read about teaching, and bring them to the Companion.'] },
     { id: 'collab', app: 'collab', name: 'Collab', lines: ['Write documents together, live, with comments and suggestions.', 'Pronunciation marks work there too.'] },
     { id: 'colleagues', app: 'colleagues', name: 'Colleagues', lines: ['The teachers you work with, and what you share with them.'] },
-    { id: 'guide', app: 'guide', name: 'Guide', lines: ['How ELT Suite works, with things to try.'] },
   ] },
 ];
 
