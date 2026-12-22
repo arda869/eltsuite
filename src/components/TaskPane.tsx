@@ -5,7 +5,7 @@ import { Avatar } from './avatars';
 import { useClassAvatars } from '../lib/avatars';
 import { definedFields } from '../lib/definedFields';
 import { addGroupSet, autoGroups, familyOf, saveGroupSet, type Audience, type Dist, type GroupSet } from '../lib/groups';
-import { INTERACTIONS, INTERACTION_NAME, INTERACTION_WHAT, interactionOf, interactionRule, type Interaction } from '../lib/interaction';
+import { INTERACTIONS, INTERACTION_NAME, INTERACTION_WHAT, interactionOf, interactionRule, ownVersionsLine, type Interaction } from '../lib/interaction';
 import { questionIds, questionAcceptsTypedAnswer, questionSpellingOverride, withQuestionSpellingOverride } from '../lib/questions';
 import { groupVersions, isPairs, namesLine, nextRoomVersion, nextSameVersion, roomVersion, rolesOf, shuffleGroups, swapRole, typedQuestions, unusedVersions, versionLetters, versionName, versionWayOf, type PaneParts, type VersionWay } from '../lib/taskPane';
 import { setTaskFlags, type Task } from '../lib/tasks';
@@ -202,6 +202,9 @@ export function TaskPane({ parts, live, file, classId, itemId, task, tasks, cont
     return setDist({ ...d, mode: to });
   };
   const unused = parts.versions ? unusedVersions(d, fam, set) : [];
+  const ownVersions = ownVersionsLine(content);
+  // Different versions in a group with more learners than versions: the letters come round again.
+  const repeats = parts.versions && d.mode === 'role' && !!set && set.groups.some((g) => g.members.length > rolesOf(d, fam).length);
   const everyone = roomVersion(d, fam, { id: '', name: '', members: [] });
 
   const setInteraction = (to: Interaction) => {
@@ -248,6 +251,10 @@ export function TaskPane({ parts, live, file, classId, itemId, task, tasks, cont
               <ChoicePicker label="Interaction" value={way} onChange={setInteraction}
                 fixed={rule.allowed.length === 1 ? rule.fixed ?? 'This task is always done this way.' : undefined}
                 options={INTERACTIONS.map((w) => ({ v: w, name: INTERACTION_NAME[w], what: tr(INTERACTION_WHAT[w]), icon: ICON[w], off: rule.allowed.includes(w) ? undefined : tr(rule.why?.[w] ?? 'This task can’t be done this way.') }))} />
+            )}
+            {/* Cue cards and Spot the difference hold their versions themselves, one for each partner. */}
+            {parts.interaction && !parts.versions && ownVersions && (
+              <ChoicePicker label="Versions" value="role" onChange={() => {}} fixed={tr(ownVersions)} options={versionChoices.filter((c) => c.v === 'role')} />
             )}
             {parts.versions && (file ? (
               <ChoicePicker label="Versions" value="same" onChange={() => {}} fixed={tr('Everyone works on one version. In a class, partners can get different versions.')} options={versionChoices.filter((c) => c.v === 'same')} />
@@ -296,6 +303,7 @@ export function TaskPane({ parts, live, file, classId, itemId, task, tasks, cont
                       const left = roster.filter((r) => !placed.has(r.id));
                       return left.length > 0 && <p className="tp-note">{namesLine(left.map((r) => r.name))} {left.length === 1 ? 'isn’t' : 'aren’t'} in a {pairs ? 'pair' : 'group'} yet.</p>;
                     })()}
+                    {repeats && <p className="tp-note">{tr('Some groups have more learners than versions, so a version is used twice there.')}</p>}
                     {unused.length > 0 && <p className="tp-note">{namesLine(unused.map((id) => versionName(fam.find((f) => f.id === id)!)))} {unused.length === 1 ? 'isn’t' : 'aren’t'} used{d.mode === 'role' ? `: no ${pairs ? 'pair' : 'group'} has enough ${tr('learners')} for ${unused.length === 1 ? 'it' : 'them'}.` : ' yet. Click a letter to change it.'}</p>}
                     <div className="tp-acts">
                       <button type="button" className="tp-btn" onClick={() => void saveGroupSet(classId, set.id, { groups: shuffleGroups(set.groups) }).catch(failed)}>Shuffle</button>

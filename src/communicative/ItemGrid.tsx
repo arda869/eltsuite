@@ -96,8 +96,9 @@ export function parseSheet(raw: string): string[][] {
 const sheetText = (rows: string[][]) => rows.map(r => r.map(c => /[\t\n"]/.test(c) ? `"${c.replace(/"/g, '""')}"` : c).join('\t')).join('\n');
 
 type Cell = { r: number; c: number };
-export function ItemGrid({ kind, columns, items, onChange, maxRows = 200, minRows = 1, onRemove, onMove, label = 'Items', noun = 'row', onPicture }: {
+export function ItemGrid({ kind, columns, items, onChange, maxRows = 200, minRows = 1, onRemove, onMove, label = 'Items', noun = 'row', onPicture, letters = false }: {
   kind?: ActivityKind; columns?: GridColumn[]; items: ActivityItem[]; maxRows?: number; minRows?: number;
+  /** Rows are versions (cue cards): A, B, C in place of 1, 2, 3. */ letters?: boolean;
   onChange: (changes: GridChange[], addRows: number) => void; onRemove: (rows: number[]) => void;
   /** Move a row to another place. Without it, rows can't be moved. */
   onMove?: (from: number, to: number) => void; label?: string;
@@ -225,7 +226,7 @@ export function ItemGrid({ kind, columns, items, onChange, maxRows = 200, minRow
         onDrop={onMove && dragRow !== null ? (e) => { e.preventDefault(); move(dragRow, r); setDragRow(null); setDropAt(null); } : undefined}>
         <span className={`ig-n ${canDrag ? 'ig-grab' : ''}`} role="rowheader" draggable={canDrag || undefined} title={canDrag ? 'Drag to move this row' : undefined}
           onDragStart={canDrag ? (e) => { e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', String(r + 1)); setDragRow(r); } : undefined}
-          onDragEnd={canDrag ? () => { setDragRow(null); setDropAt(null); } : undefined}>{ghost ? '+' : <><span className="ig-num">{r + 1}</span>{canDrag && <svg className="ig-grip" width="10" height="14" viewBox="0 0 10 14" aria-hidden="true"><circle cx="3" cy="3" r="1.2" /><circle cx="7" cy="3" r="1.2" /><circle cx="3" cy="7" r="1.2" /><circle cx="7" cy="7" r="1.2" /><circle cx="3" cy="11" r="1.2" /><circle cx="7" cy="11" r="1.2" /></svg>}</>}</span>
+          onDragEnd={canDrag ? () => { setDragRow(null); setDropAt(null); } : undefined}>{ghost ? '+' : <><span className="ig-num">{letters ? String.fromCharCode(65 + (r % 26)) : r + 1}</span>{canDrag && <svg className="ig-grip" width="10" height="14" viewBox="0 0 10 14" aria-hidden="true"><circle cx="3" cy="3" r="1.2" /><circle cx="7" cy="3" r="1.2" /><circle cx="3" cy="7" r="1.2" /><circle cx="7" cy="7" r="1.2" /><circle cx="3" cy="11" r="1.2" /><circle cx="7" cy="11" r="1.2" /></svg>}</>}</span>
         {cols.map((col, c) => {
           const value = item ? col.get(item) : '';
           const cls = `ig-cell ${inSel(r, c) && many ? 'ig-sel' : ''} ${focus?.r === r && focus.c === c ? 'ig-focus' : ''} ${col.options ? 'ig-pick' : ''}`;

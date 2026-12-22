@@ -989,11 +989,12 @@ var KIND_INTERACTION = {
   opinion: { allowed: ["groups", "class"], start: "class", why: { own: "An opinion line needs other opinions." } },
   spot: { allowed: ["groups"], start: "groups", fixed: "Each partner sees a different picture, so it\u2019s always done in pairs." },
   taboo: { allowed: ["groups", "class"], start: "groups", why: { own: "Taboo needs someone to guess." } },
-  speaking: { allowed: ["own", "groups", "class"], start: "groups" },
+  // The timer: a classroom tool, not a communicative activity. Alone in a task it is the class's timer.
+  speaking: { allowed: ["own", "groups", "class"], start: "class" },
   guessChart: { allowed: ["groups"], start: "groups", fixed: "Learners guess each other\u2019s chart, so it\u2019s always done in pairs or groups." },
-  languageMaze: { allowed: ["own"], start: "own", fixed: "Each learner finds their own way through the maze.", rooms: { own: "class" } },
-  logicGrid: { allowed: ["own"], start: "own", fixed: "Each learner works the puzzle out on their own grid.", rooms: { own: "class" } },
-  formFill: { allowed: ["own"], start: "own", fixed: "Each learner fills in their own form.", rooms: { own: "class" } },
+  languageMaze: { allowed: ["own", "groups"], start: "own", why: { class: "Each learner has their own maze, so there is no one copy for the class." }, rooms: { own: "class" } },
+  logicGrid: { allowed: ["own", "groups"], start: "own", why: { class: "Each learner has their own grid, so there is no one copy for the class." }, rooms: { own: "class" } },
+  formFill: { allowed: ["own", "groups"], start: "own", why: { class: "Each learner has their own form, so there is no one copy for the class." }, rooms: { own: "class" } },
   passWrite: { allowed: ["groups", "class"], start: "groups", why: { own: "The story has to be passed to someone." } },
   tiles: { allowed: ["own", "groups"], start: "groups", why: { class: "Tiles work best in small groups." } },
   snap: { allowed: ["groups"], start: "groups", fixed: "Snap is a race between partners, so it\u2019s always played in pairs or groups." },
@@ -1062,6 +1063,15 @@ function savedSettings(settings, saved) {
 
 // src/communicative/model.ts
 var ACTIVITY_KINDS = ["board", "bingo", "dominoes", "memory", "strips", "cue", "survey", "findSomeone", "ranking", "opinion", "spot", "taboo", "speaking", "guessChart", "languageMaze", "logicGrid", "formFill", "passWrite", "tiles", "snap", "counters", ...PAIR_KINDS];
+var RETIRED_KINDS = ["caseConference"];
+var RETIRED_NOTE = "This activity is no longer offered. It still works in this lesson.";
+var TOOL_KINDS = ["speaking"];
+var OFFERED_KINDS = ACTIVITY_KINDS.filter((k) => !RETIRED_KINDS.includes(k));
+var COMMUNICATIVE_KINDS = OFFERED_KINDS.filter((k) => !TOOL_KINDS.includes(k));
+var VERSIONED_KINDS = ["cue", "spot"];
+var MIN_VERSIONS = 2;
+var MIN_VERSIONS_NOTE = "This activity needs at least two versions.";
+var versionLetter = (n) => String.fromCharCode(65 + n % 26);
 var ACTIVITY_LABELS = {
   board: "Board game",
   bingo: "Bingo",
@@ -1139,6 +1149,7 @@ function validateActivity(c) {
     });
   }
   if (["cue", "taboo", "survey", "opinion"].includes(c.kind) && !c.items.length) issue("items", "Add at least one item.");
+  if (c.kind === "cue" && c.items.length === 1) issue("items", "Card B is missing. Add it, so each partner has their own card.");
   if (c.kind === "taboo") c.items.forEach((i, n) => {
     if ((i.taboo?.length ?? 0) > 5) issue(`items.${n}.taboo`, "Use up to five taboo words.");
   });
@@ -3238,13 +3249,21 @@ export {
   BOARD_SQUARES,
   BOARD_W,
   CHART_SHAPES,
+  COMMUNICATIVE_KINDS,
   DOMINO_PLAYS,
   FREE_BOARDS,
   KIND_INTERACTION,
+  MIN_VERSIONS,
+  MIN_VERSIONS_NOTE,
+  OFFERED_KINDS,
   PAIR_PERSONAL_COMMANDS,
   PAIR_REVEAL_LABEL,
   PAIR_STALE,
+  RETIRED_KINDS,
+  RETIRED_NOTE,
   ROLES,
+  TOOL_KINDS,
+  VERSIONED_KINDS,
   WAYS,
   WAY_NAME,
   WAY_NAME_LEARNER,
@@ -3332,6 +3351,7 @@ export {
   transition,
   unsealRoomState,
   validateActivity,
+  versionLetter,
   wayOf,
   wayOfSettings,
   withRoll

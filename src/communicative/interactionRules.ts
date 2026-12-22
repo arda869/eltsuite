@@ -16,6 +16,8 @@ export type InteractionRule = {
   rooms?: Partial<Record<Interaction, RoomLayout>>;
 };
 const OTHERS = 'needs other players.';
+// A maze, a logic grid and a form are each learner's own, even in a pair or group: the group is who they talk
+// to. Their rooms are one for the class when done alone (as before), one a group when done in groups.
 export const KIND_INTERACTION: Record<string, InteractionRule> = {
   board: { allowed: ['groups', 'class'], start: 'groups', why: { own: 'A board game ' + OTHERS } },
   bingo: { allowed: ['own'], start: 'own', fixed: 'In bingo each learner has their own card, so it’s always played this way.', rooms: { own: 'class' } },
@@ -29,11 +31,12 @@ export const KIND_INTERACTION: Record<string, InteractionRule> = {
   opinion: { allowed: ['groups', 'class'], start: 'class', why: { own: 'An opinion line needs other opinions.' } },
   spot: { allowed: ['groups'], start: 'groups', fixed: 'Each partner sees a different picture, so it’s always done in pairs.' },
   taboo: { allowed: ['groups', 'class'], start: 'groups', why: { own: 'Taboo needs someone to guess.' } },
-  speaking: { allowed: ['own', 'groups', 'class'], start: 'groups' },
+  // The timer: a classroom tool, not a communicative activity. Alone in a task it is the class's timer.
+  speaking: { allowed: ['own', 'groups', 'class'], start: 'class' },
   guessChart: { allowed: ['groups'], start: 'groups', fixed: 'Learners guess each other’s chart, so it’s always done in pairs or groups.' },
-  languageMaze: { allowed: ['own'], start: 'own', fixed: 'Each learner finds their own way through the maze.', rooms: { own: 'class' } },
-  logicGrid: { allowed: ['own'], start: 'own', fixed: 'Each learner works the puzzle out on their own grid.', rooms: { own: 'class' } },
-  formFill: { allowed: ['own'], start: 'own', fixed: 'Each learner fills in their own form.', rooms: { own: 'class' } },
+  languageMaze: { allowed: ['own', 'groups'], start: 'own', why: { class: 'Each learner has their own maze, so there is no one copy for the class.' }, rooms: { own: 'class' } },
+  logicGrid: { allowed: ['own', 'groups'], start: 'own', why: { class: 'Each learner has their own grid, so there is no one copy for the class.' }, rooms: { own: 'class' } },
+  formFill: { allowed: ['own', 'groups'], start: 'own', why: { class: 'Each learner has their own form, so there is no one copy for the class.' }, rooms: { own: 'class' } },
   passWrite: { allowed: ['groups', 'class'], start: 'groups', why: { own: 'The story has to be passed to someone.' } },
   tiles: { allowed: ['own', 'groups'], start: 'groups', why: { class: 'Tiles work best in small groups.' } },
   snap: { allowed: ['groups'], start: 'groups', fixed: 'Snap is a race between partners, so it’s always played in pairs or groups.' },

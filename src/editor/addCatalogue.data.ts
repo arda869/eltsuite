@@ -641,13 +641,10 @@ export const CARD_DATA: AddCardData[] = [
    "warmer",
    "topic card",
    "long turn",
-   "timer",
    "fluency"
   ],
   "old": [
-   "Talk about it",
-   "Cue cards",
-   "Timer"
+   "Talk about it"
   ],
   "kinds": [
    {
@@ -659,16 +656,6 @@ export const CARD_DATA: AddCardData[] = [
     "key": "b-discuss",
     "name": "Discussion questions",
     "line": "Questions for pairs or groups to talk about."
-   },
-   {
-    "key": "cuecards",
-    "name": "Cue cards",
-    "line": "A topic, points to cover and a last line, as cards or a deck."
-   },
-   {
-    "key": "activity-speaking",
-    "name": "Timed talk",
-    "line": "One learner speaks to a timer. Their partner has a listening task."
    }
   ]
  },
@@ -954,15 +941,16 @@ export const CARD_DATA: AddCardData[] = [
  {
   "id": "role-cards",
   "group": "communicative",
-  "name": "Role cards",
+  "name": "Cue cards",
   "line": "Each learner gets a private card: a role, facts or a goal.",
   "who": "In pairs or groups",
   "paper": "",
   "onPaper": "As on screen.",
   "words": [
+   "role cards",
    "role play",
+   "information cards",
    "information gap",
-   "cue cards",
    "learner A and learner B",
    "secret",
    "alibi",
@@ -970,23 +958,19 @@ export const CARD_DATA: AddCardData[] = [
    "communicative activity"
   ],
   "old": [
-   "Cue cards"
+   "Role cards",
+   "Roles and information"
   ],
   "kinds": [
    {
     "key": "activity-cue",
-    "name": "Roles and information",
+    "name": "Cue cards",
     "line": "Learners talk to their partners and keep their own card hidden."
    },
    {
     "key": "activity-compareAccounts",
     "name": "Compare two accounts",
     "line": "Pairs agree a story, then are asked about it apart."
-   },
-   {
-    "key": "activity-caseConference",
-    "name": "Case conference",
-    "line": "A group with private roles reaches one decision."
    }
   ]
  },
@@ -1351,7 +1335,7 @@ export const CARD_DATA: AddCardData[] = [
  },
  {
   "id": "language-maze",
-  "group": "games",
+  "group": "communicative",
   "name": "Language maze",
   "line": "Learners find the path through the correct language.",
   "who": "On their own",
@@ -1375,7 +1359,7 @@ export const CARD_DATA: AddCardData[] = [
  },
  {
   "id": "logic-grid",
-  "group": "games",
+  "group": "communicative",
   "name": "Logic grid",
   "line": "Learners use clues to work out which things go together.",
   "who": "On their own",
@@ -1494,6 +1478,32 @@ export const CARD_DATA: AddCardData[] = [
     "key": "boxes",
     "name": "Open a box",
     "line": "The same cards hidden behind boxes."
+   }
+  ]
+ },
+ {
+  "id": "timer",
+  "group": "games",
+  "name": "Timer",
+  "line": "A timer or stopwatch for the task, large or in the line.",
+  "who": "",
+  "paper": "",
+  "onPaper": "As on screen.",
+  "words": [
+   "countdown",
+   "stopwatch",
+   "timed talk",
+   "time limit",
+   "clock"
+  ],
+  "old": [
+   "Timed talk"
+  ],
+  "kinds": [
+   {
+    "key": "activity-speaking",
+    "name": "Timer",
+    "line": "A timer or stopwatch for the task, large or in the line."
    }
   ]
  },
