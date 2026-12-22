@@ -11,6 +11,7 @@ import {standaloneLinksGone} from './standalone-links-gone.mjs';
 import {startPagesLook,startPagesFiles,startPagesTemplates} from './start-pages.mjs';
 import {resourcesLayout,fieldCut} from './resources-layout.mjs';
 import { editRefused, editTogether, editWords } from './pdf-edit-journey.mjs';
+import { boxDrawn } from './pdf-box-drawn.mjs';
 import {chooseSelect} from './select.mjs';
 import {neverLost,controlsInReach,replacing} from './recording-editor.mjs';
 import {oneList,waysIn,oldAddresses,inLessons} from './media-editor.mjs';
@@ -1824,6 +1825,7 @@ const J = {
   'PDF: change the page’s own words, undo, download and go back to the original': async b => { const s = await session(b); return editWords(s, BASE, A11Y && axe, A11Y_FOUND); },
   'PDF: two teachers change words at once, and pages turn under them': async b => { const s = await session(b); return editTogether(s, BASE); },
   'PDF: pages whose words can’t be changed say why': async b => { const s = await session(b); return editRefused(s, BASE, A11Y && axe, A11Y_FOUND); },
+  'PDF: a text box is seen in the download, where it stands on the page': async b => { const s = await session(b); return boxDrawn(s, BASE); },
   'SuiteScript PDF picker uses an authorised Organisation File': async b => {
     const s = await session(b);
     const { PDFDocument, StandardFonts, rgb } = await import('pdf-lib');
@@ -4043,7 +4045,7 @@ const J = {
     await p.getByRole('button',{name:'Show all apps'}).click();
     await p.getByRole('button',{name:'Show fewer apps'}).waitFor();
     if(await p.locator('.ws-more').evaluate(e=>e.inert))throw Error('The other apps stay hidden after Show all apps');
-    if(await p.locator('.ws-app[href="/tour#recordings"]').count()!==1)throw Error('Recordings does not link to its part of the Tour');
+    if(await p.locator('.ws-app[href="/tour#media-editor"]').count()!==1)throw Error('Media Editor does not link to its part of the Tour');
     // 2.11: closing.
     await p.getByText('I built ELT Suite for teachers like you. I’d love to hear what you think. — Arda').waitFor();
     if(await p.getByRole('link',{name:'Read my story'}).getAttribute('href')!=='/about')throw Error('Read my story does not go to About');
@@ -4085,7 +4087,7 @@ const J = {
     // 2.16: the Tour, its menu and an anchor per app.
     await p.goto(BASE+'/tour#recordings');
     await p.getByRole('heading',{name:'Take a look around.',level:1}).waitFor();
-    for(const id of ['plan','make','teach','follow-up','grow','recordings','classes','reading-journal'])if(!await p.locator('#'+id).count())throw Error('The Tour has no #'+id);
+    for(const id of ['plan','make','teach','follow-up','grow','media-editor','classes','reading-journal'])if(!await p.locator('#'+id).count())throw Error('The Tour has no #'+id);
     await axe(p,'Public Tour',A11Y_FOUND);
     // Phone: the path runs straight down the left; with reduced motion there is no pointer.
     const ph=await b.newContext({viewport:{width:390,height:844},reducedMotion:'reduce'}),q=await ph.newPage();

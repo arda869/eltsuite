@@ -78,7 +78,7 @@ export async function annotatedPdf(bytes: Uint8Array, editor: Editor, opts: Expo
       jobs.push((async () => {
         const rect = box.getBoundingClientRect();
         if (!rect.width) return;
-        const png = await toPng(box, { pixelRatio: 3, cacheBust: true, filter: (n) => !(n instanceof HTMLElement && (n.classList.contains('pdf-box-bar') || n.classList.contains('ProseMirror-gapcursor'))), style: { boxShadow: 'none', outline: 'none' } });
+        const png = await toPng(box, { pixelRatio: 3, cacheBust: true, filter: (n) => !(n instanceof HTMLElement && (n.classList.contains('pdf-box-bar') || n.classList.contains('ProseMirror-gapcursor'))), style: { boxShadow: 'none', outline: 'none', inset: '0px' } }); // inset: the copy must not keep its place on the page, or its words fall outside the picture
         const img = await pdf.embedPng(png);
         const w = Number(a.w) * W;
         const h = w * (rect.height / rect.width);
