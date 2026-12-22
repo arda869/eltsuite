@@ -109,6 +109,10 @@ export async function neverLost(s, base, axe, out) {
   assert.equal(await clips(p), 2);
   await p.keyboard.press('Control+z'); await p.waitForTimeout(300);
 
+  // A menu on a light page can be read as well.
+  await p.goto(`${base}/my-files?as=teacher`); await p.getByRole('button', { name: /New/ }).first().click();
+  const light = p.getByRole('menuitem').first(); await light.waitFor(); await light.hover();
+  assert.ok(await contrast(light) >= 4.5, 'the highlighted item of a menu on a light page is hard to read'); await p.keyboard.press('Escape');
   // Outside the editor G then F still goes to My Files.
   await p.goto(`${base}/recordings?as=teacher`); await p.locator('main').first().waitFor(); await p.waitForTimeout(800);
   await p.keyboard.press('g'); await p.keyboard.press('f');
@@ -181,6 +185,10 @@ export async function controlsInReach(s, base, axe, out) {
   await lane.click({ position: { x: 300, y: 20 } }); await p.locator('.sx-insp').waitFor();
   assert.equal(await p.locator('.recording-transcript').count(), 0);
   await button(p, 'Back to the script').click(); await p.locator('.recording-transcript').waitFor();
+  // The track says who speaks: renamed, the script says the new name.
+  await p.locator('.sx-line').first().click(); await button(p, 'Rename the track').click();
+  const name = p.locator('.ask-input'); await name.waitFor(); await name.fill('Anna'); await p.keyboard.press('Enter'); await name.waitFor({ state: 'detached' });
+  await button(p, 'Back to the script').click(); await p.locator('.recording-transcript').getByText('Anna').first().waitFor();
   // Kept closed next time, once the teacher has closed it.
   await button(p, 'Close script').click(); await p.locator('.sx-insp').waitFor();
   assert.equal(await p.evaluate(() => localStorage.getItem('ll.scriptPanel')), 'closed');
@@ -198,6 +206,14 @@ export async function controlsInReach(s, base, axe, out) {
   const item = p.getByRole('menuitem').first(); await item.hover();
   assert.ok(await contrast(item) >= 4.5, `a highlighted menu item has a contrast of ${(await contrast(item)).toFixed(2)}`);
   await axe(p, 'Recording editor: Record menu', out);
+  await p.getByRole('menuitem', { name: 'Record with others' }).click();
+  const invite = p.getByRole('dialog', { name: 'Record together' }); await invite.waitFor(); await p.waitForTimeout(400);
+  for (const b of await invite.locator('button:not(:disabled), h2, h3, label > span, .hint').all()) if (await b.isVisible() && (await b.innerText()).trim()) assert.ok(await contrast(b) >= 4.5, `Record together: “${await b.innerText()}” has a contrast of ${(await contrast(b)).toFixed(2)}`);
+  await axe(p, 'Recording editor: Record together', out);
+  await p.keyboard.press('Escape'); await invite.waitFor({ state: 'detached' });
+  await button(p, 'Make with AI').click(); await item.hover();
+  assert.ok(await contrast(item) >= 4.5, 'the highlighted item of Make with AI is hard to read');
+  await axe(p, 'Recording editor: Make with AI menu', out);
   await p.keyboard.press('Escape');
   await button(p, 'Shortcuts').click(); await p.locator('.sx-keys').waitFor(); await axe(p, 'Recording editor: shortcuts', out); await p.keyboard.press('Escape');
 
@@ -206,8 +222,12 @@ export async function controlsInReach(s, base, axe, out) {
   await p.keyboard.press('Control+s'); await p.locator('.sx-savepop').waitFor();
   assert.match(await p.locator('.sx-savepop').innerText(), /About [\d.]+ [KM]B: [\d.]+ [KM]B for the sound learners hear and [\d.]+ [KM]B for its tracks\./);
   await axe(p, 'Recording editor: save card', out);
+  // The size it says is the space the save takes, to within 15%.
+  const kept = () => p.evaluate(() => Object.entries(JSON.parse(localStorage.getItem('mockfs'))).filter(([k]) => /_p\d+$/.test(k)).reduce((n, [, d]) => n + (d.data?.length ?? 0), 0));
+  const [, n, unit] = /About ([\d.]+) ([KM])B/.exec(await p.locator('.sx-savepop').innerText()); const said = Number(n) * (unit === 'K' ? 1024 : 1048576), was = await kept();
   await p.locator('.sx-savepop').getByRole('button', { name: 'Save', exact: true }).click();
   await p.getByText('Recording saved').waitFor({ timeout: 60000 });
+  const took = await kept() - was; assert.ok(Math.abs(said - took) / took <= 0.15, `the card said ${said} bytes and the save took ${took}`);
   assert.ok(await p.evaluate(() => localStorage.getItem('ll.soundQuality')), 'the quality is this browser’s from now on');
   // Saved: there is no draft to come back to. The next new recording saves at once with Ctrl S.
   await openReady(p, base, demo, { name: 'Second one', seconds: 4 });
