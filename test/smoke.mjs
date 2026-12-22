@@ -3650,7 +3650,7 @@ const J = {
       'Sounds and stress':'Mark stress, the schwa, linking and phonemic symbols on any text, the way you would on the board.',
       'Communicative activities':'Board games, bingo, cards and dominoes, ready to fill with your language.',
       'Partner sheets':'Make Learner A and Learner B versions of an information gap in one place.',
-      'Worksheet view':'Your lesson becomes A4 pages laid out like a coursebook, in colour or black and white.',
+      'Worksheet view':'Your lesson becomes professionally designed A4 pages, in colour or black and white.',
       'Recordings':'Make the listening for your lesson, with different voices for each speaker.',
       'Lesson assistant':'Ask for a simpler version or a pre-teach stage, and see every change before you keep it.',
     };
