@@ -681,13 +681,16 @@ function Editor({ initialFile, classId, onSaved, onBack, routeId, becomes, reope
         return;
       }
       if (mod && k === "e") {
-        e.preventDefault();
+        e.preventDefault(), e.stopPropagation();
         openFinish();
         return;
       }
       if (field || e.altKey) return;
+      // An open list, the menus, a slider and the edges of the panels have their own arrows, Home and End.
+      if (on.closest("[role=listbox], [aria-haspopup=listbox][aria-expanded=true]")) return;
+      if (/^(Arrow|Home$|End$)/.test(e.key) && on.closest("input, [role=separator], [role=menubar]")) return;
       if (!mod && k === "r") {
-        e.preventDefault();
+        e.preventDefault(), e.stopPropagation();
         void record();
         return;
       }
@@ -708,7 +711,6 @@ function Editor({ initialFile, classId, onSaved, onBack, routeId, becomes, reope
       } else if (e.key === "Home") seek(0);
       else if (e.key === "End") seek(long);
       else if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
-        if (on.closest("input")) return;
         seek(head + (e.key === "ArrowLeft" ? -1 : 1) * (e.shiftKey ? 1 : 0.1));
       } else if (e.key === "Delete" || e.key === "Backspace") e.shiftKey ? ripple() : remove();
       else if (k === "c") addCaption();
@@ -720,10 +722,11 @@ function Editor({ initialFile, classId, onSaved, onBack, routeId, becomes, reope
       else if (e.key === "-") zoomTo(1 / 1.6);
       else if (e.key === "?") setKeysOpen((v) => !v);
       else handled = false;
-      if (handled) e.preventDefault();
+      if (handled) e.preventDefault(), e.stopPropagation();
     };
-    window.addEventListener("keydown", key);
-    return () => window.removeEventListener("keydown", key);
+    // Before the app's own keys (? and two-letter ones), as in the Recording editor.
+    window.addEventListener("keydown", key, true);
+    return () => window.removeEventListener("keydown", key, true);
   });
 
   const setVideo = (patch: Partial<Pick<VideoProject, "width" | "height" | "background">>, together = "") => edit({ ...p, ...patch }, together);
@@ -781,9 +784,10 @@ function Editor({ initialFile, classId, onSaved, onBack, routeId, becomes, reope
       {a.description === "Finished video" ? <span className="vx-thumb"><UiIcon name="video" size={26} /></span> : <AssetPreview asset={a} />}
       <b>{a.name}</b>
       <small>{a.kind === "image" ? "Still image · no motion" : `${KIND_NAMES[a.kind as "video"] ?? a.kind} · ${time(a.duration)}`}</small>
-      <VideoButton disabled={locked} onClick={() => addAsset(a)}>{a.kind === "image" ? "Add still image" : "Add to timeline"}</VideoButton>
+      <VideoButton icon="none" disabled={locked} onClick={() => addAsset(a)}>{a.kind === "image" ? "Add still image" : "Add to timeline"}</VideoButton>
       {a.owner === uid && (
         <VideoButton
+          icon="none"
           onClick={() => {
             setSharing(a);
             setShareOrg(!!a.org);

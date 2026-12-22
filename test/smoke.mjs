@@ -13,6 +13,7 @@ import { editRefused, editTogether, editWords } from './pdf-edit-journey.mjs';
 import {chooseSelect} from './select.mjs';
 import {neverLost,controlsInReach,replacing} from './recording-editor.mjs';
 import {oneList,waysIn,oldAddresses,inLessons} from './media-editor.mjs';
+import {saving,features,finishing,again,onlySound} from './video-mode.mjs';
 import {tuesdayForms,tuesdayLinks} from './tuesday.mjs';
 import {reviewAi,returnDuringAi,backgroundSongAudit,suiteCohesionAudit} from './cohesion.mjs';
 import {pageWidths} from './page-widths.mjs';
@@ -2134,6 +2135,11 @@ const J = {
   'Recording editor: Delete, volume, lines, script, dragging, menus and Ctrl S':async b=>{const s=await session(b);await controlsInReach(s,BASE,axe,A11Y_FOUND);return s;},
   'Recording editor: replacing a recording that lessons use':async b=>{const s=await session(b);await replacing(s,BASE,axe,A11Y_FOUND);return s;},
   'Media Editor: one list of recordings and videos, with a filter, search, stars, rename and delete':async b=>{const s=await session(b);await oneList(s,BASE,axe,A11Y_FOUND);return s;},
+  'Media Editor, video: Save, Save as a new video, leaving asks, and Discard changes':async b=>{const s=await session(b);await saving(s,BASE);return s;},
+  'Media Editor, video: every feature, the menus by mouse and keys, and the same parts as a recording':async b=>{const s=await session(b);await features(s,BASE,axe,A11Y_FOUND);return s;},
+  'Media Editor, video: Finish makes one file in My Files and one download, with captions for learners':async b=>{const s=await session(b);await finishing(s,BASE,axe,A11Y_FOUND);return s;},
+  'Media Editor, video: finishing again shows the lessons that use it, and a WebM when the MP4 can’t be made':async b=>{const s=await session(b);await again(s,BASE);return s;},
+  'Media Editor, recording: nothing about video in it, and a video dropped there asks':async b=>{const s=await session(b);await onlySound(s,BASE);return s;},
   'Media Editor: New, Home, the shortcuts and My Files all lead to it':async b=>{const s=await session(b);await waysIn(s,BASE,axe,A11Y_FOUND);return s;},
   'Media Editor: every old address opens the same thing':async b=>{const s=await session(b);await oldAddresses(s,BASE);return s;},
   'Media Editor: a lesson’s sound or video block, an old Record together link and a printed QR link':async b=>{const s=await session(b);await inLessons(s,BASE,axe,A11Y_FOUND);return s;},
@@ -4862,9 +4868,8 @@ const J = {
     await p.getByRole('button', { name: 'Keep editing' }).click(); await name.waitFor();
     if (!p.url().includes(`/media/recording/${id}`)) throw Error('Keep editing should stay in the editor, at its address.');
     await p.goBack(); await p.getByRole('button', { name: 'Save and leave' }).click(); await p.waitForURL('**/media', { timeout: 60000 }); await row.waitFor();
-    // Video: its project is saved on the way out.
-    await p.getByRole('button', { name: '+ New', exact: true }).click(); await p.getByRole('button', { name: /^A video/ }).click(); await p.getByLabel('Video name').fill('Holiday clip'); await see(p, '.ed-line [role=status]:has-text("Unsaved")', 'unsaved work'); await p.goBack(); await row.waitFor();
-    await p.goto(`${BASE}/media/video/new`); await p.locator('.vx').getByRole('button', { name: /Open a saved project|Choose a project/ }).first().click(); await p.getByRole('option', { name: /Holiday clip/ }).waitFor();
+    // Video asks the same way (SOW-018).
+    await p.getByRole('button', { name: '+ New', exact: true }).click(); await p.getByRole('button', { name: /^A video/ }).click(); await p.getByLabel('Video name').fill('Holiday clip'); await see(p, '.ed-line [role=status]:has-text("Unsaved")', 'unsaved work'); await p.goBack(); await p.getByRole('button', { name: 'Save and leave' }).click(); await row.waitFor(); await p.locator('.af-open', { hasText: 'Holiday clip' }).waitFor();
     return s;
   },
   'One product: names, Search, the apps grid and the main button are the same from app to app': async (b) => {
@@ -5427,12 +5432,12 @@ const J = {
     await p.locator('.sx-tools').waitFor();
     const video = await zones();
     check(video, 'Video editor');
-    if (video.app !== 'Video · Being made · Not saved yet' || video.icon !== 28 || video.list.map((t) => t.name).join('|') !== 'Shortcuts|Save project|Export' || !video.list[2].primary || !video.list[2].menu) throw Error('Video editor tools: ' + JSON.stringify(video));
+    if (video.app !== 'Video · Being made · Test preview · Not saved yet' || video.icon !== 28 || video.list.map((t) => t.name).join('|') !== 'Shortcuts|Record a voice-over|Finish|Save|More: save as, discard changes' || !video.list[3].primary || video.list[3].menu) throw Error('Video editor tools: ' + JSON.stringify(video));
     // Where you are: the kind and the save state sit right under the video's name (SOW-017).
     const under = await p.evaluate(() => { const n = document.querySelector('.sx-bar .sx-name').getBoundingClientRect(), l = document.querySelector('.sx-bar .ed-line').getBoundingClientRect(); return { gap: Math.round(l.top - n.bottom), left: Math.round(l.left - n.left) }; });
     if (under.gap < 0 || under.gap > 6 || under.left > 8) throw Error("The video's save state does not sit under its name: " + JSON.stringify(under));
     await p.getByRole('button', { name: 'Shortcuts', exact: true }).click();
-    await p.getByRole('dialog', { name: /keyboard shortcuts/i }).waitFor();
+    await p.getByRole('dialog', { name: 'Shortcuts', exact: true }).waitFor();
     await p.keyboard.press('Escape');
     await axe(p, 'Video editor top bar', A11Y_FOUND);
     await p.goto(`${BASE}/media/recording/x?class=${demo.classId}&media=${demo.mediaId}`);

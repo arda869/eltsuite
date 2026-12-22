@@ -5296,6 +5296,12 @@ select:not([multiple]) { -webkit-appearance: none; appearance: none; padding-rig
 .ma-files .ma-card .ma-badges { top: 2px; right: 2px; }
 
 /* Sound editor, laid out like audio software */
+/* The editors fill the window and never scroll: no empty strip is kept for a scroll bar */
+html:has(body .sx) { scrollbar-gutter: auto; }
+/* The apps grid and your picture, on the dark bar */
+html:root .sx-bar .sx-yours .apps-grid-btn { border-color: transparent; background: transparent; }
+html:root .sx-bar .sx-yours .apps-grid-btn:is(:hover, [aria-expanded='true']) { background: var(--studio-field); }
+html:root .sx-bar .sx-yours .avatar { background: var(--studio-edge); color: var(--studio-ink, #ece8e1); }
 /* The Media Editor's dark colours, for recordings and videos: the bar, the page behind, the side panels, fields and their edges */
 :root { --studio-bar: #1b1a18; --studio-page: #171615; --studio-side: #1d1c1a; --studio-field: #2a2825; --studio-edge: #3a3733; }
 .daw { display: flex; flex-direction: column; gap: 12px; font-family: var(--sans); --studio: #1f1d1b; --studio-2: var(--studio-field); --studio-line: rgba(255, 255, 255, .08); --studio-ink: #ece7e1; --studio-dim: rgba(236, 231, 225, .55); }

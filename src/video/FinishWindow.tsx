@@ -16,7 +16,7 @@ export function FinishWindow({ project: p, before, onMake, onClose }: { project:
     let on = true;
     void findUses(before).then((u) => on && setUses(u), () => on && setUses([]));
     return () => void (on = false);
-  }, [before?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [before?.id, Object.keys(before?.copies ?? {}).join()]); // eslint-disable-line react-hooks/exhaustive-deps
   const long = duration(p), size = sizeOf(long, c.width, c.height, c.smaller), full = sizeOf(long, c.width, c.height);
   const words = captionScript(p).length;
   const tooBig = c.library && size > LIBRARY_LIMIT;
@@ -27,7 +27,7 @@ export function FinishWindow({ project: p, before, onMake, onClose }: { project:
         <h2>Finish the video</h2>
         <p>Make the finished video from this project. The project stays as it is, so you can change it and finish again.</p>
         <div className="vf-list">
-          <label className="vf-choice"><input type="checkbox" checked={c.library} onChange={(e) => set({ library: e.target.checked })} /><b>Add to My Files and lessons</b><small>Kept once in My Files, ready for any lesson.{words > 0 && c.captions === 'script' ? ' Learners can turn the captions on.' : ''}</small></label>
+          <label className="vf-choice"><input type="checkbox" checked={c.library} onChange={(e) => set({ library: e.target.checked })} /><b>Add to My Files and lessons</b><small>Kept once in My Files, ready for any lesson.{words > 0 && c.captions === 'script' ? ' Learners can turn the captions on or off.' : ''}</small></label>
           <label className="vf-choice"><input type="checkbox" checked={c.download} onChange={(e) => set({ download: e.target.checked })} /><b>Download a copy</b><small>For sending, or for using outside ELT Suite.</small></label>
         </div>
         {before && c.library && (
@@ -41,7 +41,7 @@ export function FinishWindow({ project: p, before, onMake, onClose }: { project:
         {words > 0 && (
           <div className="vf-list" role="radiogroup" aria-label="Captions">
             <h3>Captions</h3>
-            <label className="vf-choice"><input type="radio" name="vf-captions" checked={c.captions === 'script'} onChange={() => set({ captions: 'script' })} /><b>Learners turn the captions on</b><small>They’re kept as the script, so learners can read along and loop a line.</small></label>
+            <label className="vf-choice"><input type="radio" name="vf-captions" checked={c.captions === 'script'} onChange={() => set({ captions: 'script' })} /><b>Learners turn the captions on or off</b><small>They’re kept as the script, so learners can read along and loop a line.</small></label>
             <label className="vf-choice"><input type="radio" name="vf-captions" checked={c.captions === 'picture'} onChange={() => set({ captions: 'picture' })} /><b>Always in the picture</b><small>They’re drawn on the video, and kept as the script too.</small></label>
           </div>
         )}

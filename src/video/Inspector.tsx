@@ -27,7 +27,7 @@ export function Inspector({ p, clip, clipTrack, asset, track, locked, setClip, m
         <>
           <h4>Clip settings</h4>
           <div className="vx-fields">
-            <b>{words ? 'Caption' : asset?.name || 'Media clip'}</b>
+            {!words && <b>{asset?.name || 'Media clip'}</b>}
             {words && <label>Caption<textarea value={clip.text} rows={3} maxLength={2000} disabled={locked} onChange={(e) => setClip({ text: e.target.value }, 'text' + clip.id)} /></label>}
             <div className="vx-pair">
               {n('Timeline start', clip.at, 'at')}

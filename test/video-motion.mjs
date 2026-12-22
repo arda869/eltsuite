@@ -24,7 +24,7 @@ try {
     await setDoc(doc({},'videoAssets','still','parts','0'),part.data());
   });
   await p.goto(base+'/media/video/new');
-  const canvasChoice=p.getByRole('button',{name:'Canvas',exact:true});
+  const canvasChoice=p.getByRole('button',{name:'Size',exact:true});
   await canvasChoice.click();
   const canvasMenu=p.locator('.vx .sel-list:visible').last();
   const menuAppearance=await canvasMenu.evaluate(el=>{const r=el.getBoundingClientRect(),bg=getComputedStyle(el).backgroundColor,hit=document.elementFromPoint(r.left+r.width/2,r.top+20);return {bg,visible:r.left>=0&&r.right<=innerWidth+1&&r.top>=0&&r.bottom<=innerHeight+1&&!!hit&&el.contains(hit)};});
@@ -32,7 +32,7 @@ try {
   assert.equal(menuAppearance.bg,'rgb(41, 38, 35)','Video dropdown did not use the dark studio palette');
   if(process.env.DROPDOWN_SCREENSHOT_DIR){mkdirSync(process.env.DROPDOWN_SCREENSHOT_DIR,{recursive:true});await p.screenshot({path:`${process.env.DROPDOWN_SCREENSHOT_DIR}/video-editor-dark.png`});}
   await canvasMenu.locator('[role="option"][data-value="720x1280"]').click();
-  assert.match(await canvasChoice.textContent(),/720x1280/);
+  assert.match(await canvasChoice.textContent(),/720 × 1280/);
   await canvasChoice.click();
   await p.locator('.vx .sel-list:visible [role="option"][data-value="1280x720"]').click();
   const image=p.locator('.vx-asset-grid article').filter({has:p.getByText('Pencil storyboard',{exact:true})});
@@ -40,8 +40,8 @@ try {
   assert.equal(await image.getByRole('button',{name:'Animate image',exact:true}).count(),0);
   assert.equal(await p.getByRole('tab',{name:'Make with AI',exact:true}).count(),0);
   await image.getByRole('button',{name:'Add still image',exact:true}).click();
-  await p.getByRole('button',{name:'Save project',exact:true}).click();
-  await p.locator('.ed-line [role="status"]').filter({hasText:/^ · Saved$/}).waitFor();
+  await p.getByRole('button',{name:'Save',exact:true}).click();
+  await p.locator('.ed-line [role="status"]').filter({hasText:/· Saved$/}).waitFor();
   const saved=await p.evaluate(()=>Object.entries(JSON.parse(localStorage.getItem('mockfs'))).find(([k])=>k.startsWith('users/teacher1/videoProjects/')));
   assert(saved);
   const clips=saved[1].project.tracks.flatMap(t=>t.clips);

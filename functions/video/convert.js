@@ -10,7 +10,9 @@ const exec = promisify(execFile);
 
 export const PART = 450 * 1024;
 export const LIMIT = 100 * 1024 * 1024;
-// The longest video we convert. Measured with ffmpeg on two processors: see LONGEST_MP4 in src/video/finish.ts.
+// The longest video we convert (LONGEST_MP4 in src/video/finish.ts is the same). Measured with ffmpeg on two
+// processors: a minute at 1280 × 720 takes about 33 s of processor time, and at 1920 × 1080 about 80 s. So 20
+// minutes at 1080p needs 26 minutes of processor time, which fits even if only one of the two is free.
 export const LONGEST = 20 * 60;
 export const TIME_LIMIT = 1800; // seconds this function may run
 export const DAILY = 40; // conversions a teacher can ask for in a day

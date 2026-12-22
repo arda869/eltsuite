@@ -148,7 +148,9 @@ function ClassAssistantRedirect() {
 function RouteErrorBoundary({ children }: { children: React.ReactNode }) {
   const { user } = useAuth();
   const { pathname } = useLocation();
-  return <AppError key={`${user?.uid ?? 'guest'}:${pathname}`}>{children}</AppError>;
+  // A video takes an address of its own at its first Save, and nothing in it may start again: VideoEditor sees to that.
+  const place = pathname.replace(/^\/media\/video\/.*/, '/media/video');
+  return <AppError key={`${user?.uid ?? 'guest'}:${place}`}>{children}</AppError>;
 }
 
 function NoAccess() {

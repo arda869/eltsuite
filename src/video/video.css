@@ -35,6 +35,9 @@
 .sx-menus .document-menu-trigger { height: 30px; min-height: 30px; padding: 0 8px; border: 0; border-radius: 8px; background: transparent; color: var(--studio-ink); font: 500 13.5px var(--sans); cursor: pointer; }
 .sx-menus .document-menu-trigger:is(:hover, .on) { background: var(--studio-field); color: var(--studio-ink); }
 
+/* Every row's icon in one colour, whichever set it is drawn from */
+.sx-menus .ctx-item:not(:disabled) .ctx-ic svg { color: var(--studio-dim); }
+
 /* ---- What it has to say: under the bar ---- */
 .vx-message { display: flex; align-items: center; gap: 12px; flex: none; min-height: 44px; padding: 4px 16px; border-bottom: 1px solid var(--studio-line); background: #3a2f27; color: #f5dbc6; font-size: 13px; }
 .vx-message > a { color: #ffd6b9; font-weight: 600; }
@@ -66,10 +69,10 @@
 .vx-fields > b { font: 600 14px var(--sans); overflow-wrap: anywhere; }
 .vx-fields label { display: grid; gap: 4px; color: var(--studio-dim); }
 .vx-fields .vx-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-.vx-inspector-more { display: grid; gap: 12px; padding-top: 12px; border-top: 1px solid var(--studio-line); }
+.vx-inspector-more { padding-top: 12px; border-top: 1px solid var(--studio-line); }
 .vx-inspector-more summary { display: flex; align-items: center; justify-content: space-between; min-height: 30px; color: var(--studio-ink); font-weight: 600; cursor: pointer; list-style: none; }
 .vx-inspector-more summary::-webkit-details-marker { display: none; }
-.vx-inspector-more label { margin-top: 8px; }
+.vx-inspector-more :is(.vx-pair, summary + label, .vx-pair + label) { margin-top: 12px; }
 
 /* ---- The lines that change a panel's size ---- */
 .vx-divider { display: flex; align-items: center; justify-content: center; flex: none; z-index: 5; background: var(--studio-bar); touch-action: none; user-select: none; }
@@ -144,7 +147,7 @@ button.sx-clip { border: 0; padding: 0; text-align: left; font: inherit; }
 .vf-two label { display: grid !important; gap: 4px; margin: 0 !important; color: rgba(236, 231, 225, .72); }
 .vf-uses { margin: 0; padding: 0 0 0 20px; font-size: 13px; line-height: 1.6; }
 .vf-warn { margin: 0; padding: 12px 16px; border-radius: 8px; background: #3a2f27; color: #f5dbc6; font-size: 13px; line-height: 1.45; }
-.vf-foot { display: flex; align-items: center; gap: 8px; padding-top: 16px; border-top: 1px solid var(--studio-line); }
+.vf-foot { position: sticky; bottom: -24px; margin-bottom: -24px; padding-bottom: 24px; background: #24221f; display: flex; align-items: center; gap: 8px; padding-top: 16px; border-top: 1px solid var(--studio-line); }
 .vf-foot > span { flex: 1; min-width: 0; color: rgba(236, 231, 225, .72); font-size: 13px; }
 .vf-bar { height: 8px; overflow: hidden; border-radius: 4px; background: #121110; }
 .vf-bar > span { display: block; height: 100%; border-radius: 4px; background: var(--accent); transition: width .2s linear; }
