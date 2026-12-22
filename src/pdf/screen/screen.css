@@ -11,7 +11,7 @@
 .qb-i, .qb-t { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 32px; padding: 0 10px; border: 0; border-radius: 8px; background: none; color: var(--ink); font: 500 14px var(--sans); cursor: pointer; }
 .qb-i { width: 36px; padding: 0; }
 :is(.qb-i, .qb-t):hover:not(:disabled) { background: var(--tools-pill-hover); }
-:is(.qb-i, .qb-t).on { background: var(--tools-pill-on); color: var(--app-deep); }
+:is(.qb-i, .qb-t).on { background: var(--tools-pill-on); color: color-mix(in srgb, var(--app-deep) 86%, var(--ink)); }
 .qb-t.on { font-weight: 600; }
 .qb-i:disabled { opacity: .36; cursor: default; }
 .qb-tools { display: inline-flex; gap: 2px; }

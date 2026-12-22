@@ -112,7 +112,7 @@ jobs:
       - name: PDF OCR, repeated-match search and searchable download
         run: node test/pdf-ocr.mjs
       - name: PDF Edit text, its records, and searchable PDF text
-        run: node --test test/pdf-edit.test.mjs test/pdf-edit-records.test.mjs test/pdf-text.test.mjs
+        run: node --test test/pdf-edit.test.mjs test/pdf-edit-records.test.mjs test/pdf-text.test.mjs test/pdf-screen.test.mjs
       - name: Undo and Redo of PDF page changes (Firebase simulated)
         env:
           PDF_PORT: 5198

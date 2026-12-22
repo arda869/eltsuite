@@ -30,7 +30,7 @@ try {
   const thumbs = (n) => p.waitForFunction((n) => document.querySelectorAll('.pdff-th').length === n, n);
   await thumbs(4);
   const tab = (q) => ({
-    undo: q.getByRole('button', { name: /^Undo/ }), redo: q.getByRole('button', { name: /^Redo/ }),
+    undo: q.getByRole('button', { name: /^Undo \(/ }), redo: q.getByRole('button', { name: /^Redo \(/ }),
     more: async (n, item) => { await q.getByRole('button', { name: `Page ${n}: more` }).click({ force: true }); await q.getByRole('menuitem', { name: item, exact: true }).click(); },
   });
   const { undo, redo, more } = tab(p);
@@ -51,7 +51,7 @@ try {
     await settled(q);
     assert.equal(await file(q), want, `${what}: the saved file`);
   };
-  const reload = async (want, what) => { await p.waitForFunction(() => /Saved/.test(document.querySelector('header')?.textContent || '')); await p.reload(); await p.waitForFunction(() => !!window.__mockDone); await thumbs(want.split(' ').length); await reads(want, `${what}, after a reload`); assert.equal(await undo.isEnabled(), false, `${what}: a PDF just opened has nothing to undo`); };
+  const reload = async (want, what) => { await p.waitForFunction(() => !!document.querySelector('.cd-saved.saved')); await p.reload(); await p.waitForFunction(() => !!window.__mockDone); await thumbs(want.split(' ').length); await reads(want, `${what}, after a reload`); assert.equal(await undo.isEnabled(), false, `${what}: a PDF just opened has nothing to undo`); };
   await settled(p);
   assert.equal(await undo.isEnabled(), false, 'a PDF just opened has nothing to undo');
   // Each change: made, undone, redone, undone; then the file is read again.
@@ -73,7 +73,9 @@ try {
   await reload('1L 2 3 4', 'Redo');
   await more(1, 'Turn left'); await reads(START, 'turned back');
   // Two teachers. A page one deletes and brings back keeps what the other wrote in between.
-  const q = await p.context().newPage(); q.setDefaultTimeout(60000);
+  await p.evaluate(async () => { const { doc, setDoc } = await import('/test/mock/firestore.ts'); await setDoc(doc({}, 'users', 't-lena'), { role: 'teacher', displayName: 'Lena Park', email: 'lena@harbour.example' }); const a = JSON.parse(localStorage.getItem('mockauth')); a['t-lena'] = { uid: 't-lena', email: 'lena@harbour.example', displayName: 'Lena Park', emailVerified: true }; localStorage.setItem('mockauth', JSON.stringify(a)); });
+  await p.evaluate(async (id) => { const { doc, updateDoc } = await import('/test/mock/firestore.ts'); await updateDoc(doc({}, 'sharedDocs', id), { members: { 't-lena': { name: 'Lena Park', email: 'lena@harbour.example', role: 'edit' } }, memberIds: ['t-lena'] }); }, id);
+  const q = await p.context().newPage(); await q.addInitScript(() => sessionStorage.setItem('mockuid', 't-lena')); q.setDefaultTimeout(60000);
   await q.goto(`${base}/doc/${id}`); await q.waitForFunction(() => document.querySelectorAll('.pdff-th').length === 4); await settled(q);
   await more(1, 'Delete page'); await reads('2 3 4', 'one teacher deletes a page'); await reads('2 3 4', 'their colleague sees it', q);
   const box = await q.locator('.pdf-pagewrap').first().boundingBox();

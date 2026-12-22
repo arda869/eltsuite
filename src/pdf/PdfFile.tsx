@@ -308,7 +308,9 @@ function Inner({ d, canEdit, canComment, me, share, menuSlot, besideSlot, toolSl
     return () => { mo.disconnect(); cancelAnimationFrame(raf); };
   }, [findOpen, query, hits, hitAt]);
   if (!editor) return <PdfSkeleton />;
-  const inBox = editor.isActive('pdfBox');
+  // The cursor always rests in some box; leaving one is a matter of not writing in it any more.
+  const [left, setLeft] = useState(false), inBox = editor.isActive('pdfBox') && !left, leaveBox = () => { editor.commands.blur(); window.getSelection()?.removeAllRanges(); setLeft(true); };
+  useEffect(() => { const back = () => setLeft(false); editor.on('focus', back); return () => { editor.off('focus', back); }; }, [editor]);
   const block = editor.state.doc.firstChild;
   const pages = ((block?.attrs.pages as PageSize[]) ?? []) as PageSize[];
   const hasKey = (() => {
@@ -439,7 +441,7 @@ function Inner({ d, canEdit, canComment, me, share, menuSlot, besideSlot, toolSl
     });
   };
   pickRef.current = pick;
-  escape.current = () => { if (showing || region || document.querySelector('.wn-back')) return false; if (gaps.chosen) { gaps.setChosen(null); return true; } if (placingComment) { setPlacingComment(false); return true; } if (open) { void openTool(null); return true; } if (drawer) { setDrawer(false); return true; } return false; };
+  escape.current = () => { if (showing || region || document.querySelector('.wn-back')) return false; if (gaps.chosen) { gaps.setChosen(null); return true; } if (placingComment) { setPlacingComment(false); return true; } if (open) { void openTool(null); return true; } if (drawer) { setDrawer(false); return true; } if (inBox && !document.querySelector('.ctx, [role=menu], [role=listbox]')) { leaveBox(); return true; } return false; };
   const rest = () => pick('select'), st = pdfStore(editor);
   const undo = { can: !!te.draft || editor.can().undo(), run: () => void undoAll(true) }, redo = { can: !!te.draft || editor.can().redo(), run: () => void undoAll(false) };
   const find = () => { setFindOpen((v) => !v); window.setTimeout(() => findInput.current?.focus(), 0); };
@@ -486,7 +488,7 @@ function Inner({ d, canEdit, canComment, me, share, menuSlot, besideSlot, toolSl
     : open === 'arrange' && adding ? <AddPages me={me.uid} fileId={d.id} count={pages.length} pick={picked} run={pageOp} busy={busy} onClose={() => (side ? void openTool(null) : setDrawer(false))} />
     : open === 'task' ? <Panel icon="task" title="Make a lesson task" onClose={() => void openTool(null)}><p className="pds-lead">Click an exercise on the page, or drag round the part you want. Then choose a lesson.</p><p className="hint">Gaps you’ve made and their answers go into the task.</p></Panel>
     : toolOn || placingComment ? <ToolPanel editor={editor} colours={wide} placing={placingComment} onClose={rest} />
-    : inBox && canEdit ? <BoxPanel editor={editor} fmt={fmt} onClose={() => { editor.commands.blur(); editor.commands.setTextSelection(0); }} /> : null;
+    : inBox && canEdit ? <BoxPanel editor={editor} fmt={fmt} onClose={leaveBox} /> : null;
   const resting = <Resting tab={tab} setTab={setTab} onClose={shut} pages={{ src, rev: revNow, first, pages, units, cur, go: (i) => { goPage(i); if (!side) setDrawer(false); }, menu: pageEdit ? pageMenu : undefined, busy }} comments={{ fileId: d.id, list: comments, trail, rev: revNow, me, canWrite: canComment, canResolve: canEdit, owner: d.owner === me.uid }} />;
   const saveWord = undoing || pageBusy ? 'Saving…' : saved === 'saved' ? 'Saved' : saved === 'error' ? 'Not saved' : 'Saving…';
   return (

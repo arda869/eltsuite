@@ -84,7 +84,7 @@ export async function editWords(s, base, axe, found) {
   await waitRecords(p, id, 3);
   assert.equal(await blockWith(p, 'Teacher: Deniz').count(), 0, 'a deleted line is gone');
   // Undo and redo, one change at a time.
-  await p.getByRole('button', { name: /^Undo/ }).click();
+  await p.getByRole('button', { name: /^Undo \(/ }).click();
   await waitRecords(p, id, 2);
   await blockWith(p, 'Teacher: Deniz').waitFor();
   await p.keyboard.press('Control+Shift+z');
@@ -158,9 +158,9 @@ export async function editTogether(s, base) {
   await waitRecords(p, id, 2);
   for (const x of [p, q]) await x.waitForFunction(() => { const t = (document.querySelector('.pdf-words')?.textContent || '').replace(/\s+/g, ''); return /Shesings/.test(t) && /HomeworkforSunday/.test(t); }, null, { timeout: 30000 });
   // Undo is your own.
-  await q.getByRole('button', { name: /^Undo/ }).click();
+  await q.getByRole('button', { name: /^Undo \(/ }).click();
   await p.waitForFunction(() => { const t = (document.querySelector('.pdf-words')?.textContent || '').replace(/\s+/g, ''); return /Shesings/.test(t) && /HomeworkforMonday/.test(t); }, null, { timeout: 30000 });
-  await q.getByRole('button', { name: /^Redo/ }).click();
+  await q.getByRole('button', { name: /^Redo \(/ }).click();
   await waitRecords(p, id, 2);
   // The page is turned: the changes go with it. Undo turns it back, and leaves the changes alone.
   await editTool(p).focus(); await p.getByRole('radio', { name: 'Select' }).click();
@@ -170,12 +170,12 @@ export async function editTogether(s, base) {
   await p.waitForFunction(() => /She sings/.test(document.querySelector('.pdf-words')?.textContent || ''), null, { timeout: 60000 });
   const flat = (want) => p.waitForFunction((want) => { const e = document.querySelector('.pdf-pagewrap'); return (e.clientWidth > e.clientHeight) === want && /She sings/.test(document.querySelector('.pdf-words')?.textContent || ''); }, want, { timeout: 60000 });
   await flat(true);
-  await p.getByRole('button', { name: /^Undo/ }).click(); await flat(false);
+  await p.getByRole('button', { name: /^Undo \(/ }).click(); await flat(false);
   await p.waitForFunction(() => !document.querySelector('.qb-i[aria-label^="Redo"]').disabled);
-  await p.getByRole('button', { name: /^Redo/ }).click(); await flat(true);
+  await p.getByRole('button', { name: /^Redo \(/ }).click(); await flat(true);
   await waitRecords(p, id, 2);
   // The colleague's own steps were for the page before it was turned, so theirs start afresh.
-  assert.ok(await q.getByRole('button', { name: /^Undo/ }).isDisabled(), 'nothing to undo across a colleague’s page change');
+  assert.ok(await q.getByRole('button', { name: /^Undo \(/ }).isDisabled(), 'nothing to undo across a colleague’s page change');
   const text = await textOf(await download(p));
   assert.match(text, /She sings/); assert.match(text, /Homework for Sunday/); assert.doesNotMatch(text, /Homework for Monday/);
   await q.close();
@@ -220,5 +220,110 @@ export async function editRefused(s, base, axe, found) {
   await p.setViewportSize({ width: 390, height: 800 });
   await openDoc(p, base, hard);
   assert.equal(await editTool(p).isVisible(), false, 'a phone shows the page and offers no Edit text');
+  return known(s);
+}
+
+// The teacher's tools: gaps with their key, the two copies, a header, and an exercise on the board. The
+// page stays where it is whatever tool is chosen, and a learner's copy never holds an answer.
+const tool = (p, n) => p.getByRole('button', { name: n, exact: true });
+export async function teacherTools(s, base, axe, found) {
+  const { p } = s;
+  await p.setViewportSize({ width: 1440, height: 900 });
+  const id = await seedPdf(p, 'worksheet', 'Daily routines');
+  await openDoc(p, base, id);
+  await p.locator('.pdff-th').first().waitFor();
+  const place = () => p.locator('.pdf-page').first().evaluate((e) => { const r = e.getBoundingClientRect(); return [r.x, r.y, r.width].map((v) => Math.round(v * 10) / 10).join(); });
+  const at = await place(), still = async (what) => assert.equal(await place(), at, `${what}: the page doesn’t move`);
+  if (axe) await axe(p, 'PDF: the screen at rest', found);
+  for (const n of ['Highlight', 'Draw', 'Text box', 'Comment on the page', 'Select']) { await p.getByRole('radio', { name: n, exact: true }).click(); await still(n); }
+  for (const n of ['Edit text', 'Header and footer', 'Copies for learners', 'Arrange pages', 'Make gaps']) {
+    await tool(p, n).click(); await p.waitForTimeout(400);
+    if (axe) await axe(p, 'PDF: ' + n, found);
+    if (n !== 'Arrange pages' && n !== 'Copies for learners') await still(n);
+  }
+  // Two gaps: the words leave the page, and the key fills itself.
+  for (const w of ['quick', 'station']) await tool(p, 'Make a gap: ' + w).first().click({ timeout: 60000 });
+  await p.locator('.pds-key li').nth(1).waitFor({ timeout: 30000 });
+  assert.deepEqual((await p.locator('.pds-key li').allInnerTexts()).map((t) => t.replace(/[\s\d]/g, '')), ['quick', 'station'], 'the answer key');
+  await still('two gaps');
+  if (axe) await axe(p, 'PDF: gaps and their key', found);
+  await p.keyboard.press('Escape');
+  await tool(p, 'Header and footer').click();
+  await p.getByLabel('Unit', { exact: true }).fill('Unit 6: Every day'); await p.keyboard.press('Enter');
+  await p.getByLabel('Page number').click();
+  // The copies: the learner's has the header and no answer anywhere in the file, the teacher's has them.
+  await tool(p, 'Copies for learners').click();
+  const save = async (which) => { await p.locator('.pds-two').getByRole('button', { name: 'Download' }).click({ timeout: 60000 }); const [f] = await Promise.all([p.waitForEvent('download', { timeout: 60000 }), p.getByRole('menuitem', { name: `Download the ${which}’s copy` }).click()]); return new Uint8Array(await readFile(await f.path())); };
+  await p.locator('.cps-teacher canvas[data-drawn]').first().waitFor({ timeout: 60000 });
+  const learner = await save('learner'), teacher = await save('teacher'), l = await textOf(learner), t = await textOf(teacher);
+  assert.doesNotMatch(l, /quick|to the station/); assert.match(l, /breakfast/); assert.match(l, /Unit 6: Every day/);
+  assert.match(t, /quick/); assert.match(t, /station/);
+  await onlyWords(learner, /quick/);
+  await shot(p, 'copies');
+  await p.keyboard.press('Escape'); await still('after the copies');
+  // On the board, the answers come one at a time.
+  await tool(p, 'Show in class').click();
+  await p.locator('.sic canvas[data-drawn]').waitFor({ timeout: 60000 });
+  if (axe) await axe(p, 'PDF: Show in class', found);
+  assert.doesNotMatch(await p.locator('.sic').innerText(), /quick|station/, 'the answers start covered');
+  await p.keyboard.press('ArrowRight');
+  await p.locator('.sic').getByText('quick', { exact: true }).waitFor();
+  assert.doesNotMatch(await p.locator('.sic').innerText(), /station/, 'one answer at a time');
+  await p.keyboard.press('Escape');
+  await p.locator('.sic').waitFor({ state: 'detached' });
+  // The same after a reload.
+  await openDoc(p, base, id); await tool(p, 'Make gaps').click();
+  await p.locator('.pds-key li').nth(1).waitFor({ timeout: 60000 });
+  // A tablet and a phone: nothing runs off the side.
+  for (const [w, h] of [[1180, 820], [820, 1180], [390, 800]]) {
+    await p.setViewportSize({ width: w, height: h }); await openDoc(p, base, id);
+    const over = await p.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    assert.ok(over <= 0, `${w} px wide: ${over} px off the side`);
+    if (axe) await axe(p, `PDF: ${w} px wide`, found);
+    await shot(p, `screen-${w}`);
+  }
+  return known(s);
+}
+// Every stream in the file, opened: the words may not be in any of them, seen or not.
+async function onlyWords(bytes, not) {
+  const { PDFDocument, PDFRawStream, decodePDFRawStream, PDFString, PDFHexString } = await import('pdf-lib');
+  const doc = await PDFDocument.load(bytes), all = [];
+  for (const [, o] of doc.context.enumerateIndirectObjects()) {
+    if (o instanceof PDFRawStream) { try { all.push(Buffer.from(decodePDFRawStream(o).decode()).toString('latin1')); } catch { /* a picture */ } }
+    all.push(o.toString()); if (o instanceof PDFString || o instanceof PDFHexString) all.push(o.decodeText());
+  }
+  assert.doesNotMatch(all.join('\n'), not, 'no answer anywhere in the learner’s file');
+}
+
+// The PDF app's list: pictures of the first pages, and the four ways to start.
+export async function pdfList(s, base, axe, found) {
+  const { p } = s;
+  await p.setViewportSize({ width: 1440, height: 900 });
+  await seedPdf(p, 'worksheet', 'Daily routines');
+  await p.goto(`${base}/pdf`);
+  await p.locator('.pl-pic img').first().waitFor({ timeout: 60000 });
+  assert.match(await p.locator('.pl-card', { hasText: 'Daily routines' }).innerText(), /\d pages? · just now/);
+  if (axe) await axe(p, 'PDF: the list', found);
+  await p.getByRole('radio', { name: 'List' }).click(); await p.locator('.af-row').first().waitFor();
+  await p.reload(); await p.locator('.af-row').first().waitFor({ timeout: 60000 });
+  await p.getByRole('radio', { name: 'Pictures' }).click();
+  // Not a PDF: said, by name, and nothing is made.
+  await p.getByLabel('Upload a PDF', { exact: true }).last().setInputFiles({ name: 'notes.pdf', mimeType: 'application/pdf', buffer: Buffer.from('not a pdf') });
+  await p.getByRole('alert').getByText('“notes.pdf”').waitFor({ timeout: 30000 });
+  const count = () => p.locator('.qb-n').innerText().then((t) => t.replace(/\s+/g, ' ')), opened = () => p.locator('.pdf-page[data-drawn="1"]').first().waitFor({ timeout: 60000 });
+  const file = async (n) => ({ name: n + '.pdf', mimeType: 'application/pdf', buffer: Buffer.from(await fixture(n)) });
+  await p.getByRole('button', { name: /^Join PDFs/ }).click();
+  await p.getByLabel('Choose PDFs', { exact: true }).last().setInputFiles([await file('worksheet'), await file('ipa')]);
+  if (axe) await axe(p, 'PDF: join', found);
+  await p.getByRole('button', { name: 'Join 2 PDFs' }).click(); await opened();
+  assert.match(await count(), /^1 of [2-9]/);
+  await p.goto(`${base}/pdf`);
+  await p.getByRole('button', { name: /^Start with a blank page/ }).click(); await p.getByRole('menuitem', { name: 'Lined' }).click(); await opened();
+  assert.equal(await count(), '1 of 1');
+  // Dropped anywhere on the list.
+  await p.goto(`${base}/pdf`); await p.locator('.pl-starts').waitFor();
+  const b64 = Buffer.from(await fixture('worksheet')).toString('base64');
+  await p.evaluate((b64) => { const d = new DataTransfer(); d.items.add(new File([Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))], 'dropped.pdf', { type: 'application/pdf' })); for (const t of ['dragenter', 'dragover', 'drop']) document.querySelector('main, .af-list, #root').dispatchEvent(new DragEvent(t, { bubbles: true, cancelable: true, dataTransfer: d })); }, b64);
+  await opened(); assert.match(await p.locator('.dp-bar').innerHTML(), /dropped/);
   return known(s);
 }

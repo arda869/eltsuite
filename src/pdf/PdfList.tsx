@@ -32,7 +32,7 @@ export function usePdfMaking(me: { uid: string; name: string } | null, setBusy: 
       const id = await newPdf(me, title, bytes);
       open(`/doc/${id}`);
       return true;
-    } catch (e) { console.error('new pdf', e); setError(e instanceof Error && e.name === 'PasswordException' ? 'That PDF has a password. Save a copy without the password, then upload it.' : wrong); return false; }
+    } catch (e) { if (!(e instanceof Error && /^(InvalidPDF|Password)Exception$/.test(e.name))) console.error('new pdf', e); setError(e instanceof Error && e.name === 'PasswordException' ? 'That PDF has a password. Save a copy without the password, then upload it.' : wrong); return false; }
     finally { setBusy(''); }
   };
   const upload = (f: File) => (f.size > MAX_PDF ? setError(TOO_BIG(f.name)) : void run(`Uploading ${f.name}…`, `We couldn’t open “${f.name}” as a PDF. It may be damaged. Try saving it again, then upload it.`, async () => [nameOf(f), new Uint8Array(await f.arrayBuffer())]));

@@ -39,7 +39,7 @@ export function QuickBar({ editor, canEdit, canComment, pick, placing, busy, pla
         {(canEdit ? TOOLS : canComment ? TOOLS.slice(0, 1) : []).map((t) => { const on = plain && !placing && st.tool === t.k && !st.pending; return <button key={t.k} type="button" role="radio" aria-checked={on} aria-keyshortcuts={t.key} aria-label={t.label} className={'qb-t' + (on ? ' on' : '')} data-tip={`${t.tip} (${t.key})`} onMouseDown={hold} onClick={() => pick(t.k)}><Ic n={t.icon} /><span>{t.label}</span></button>; })}
         {canComment && <button type="button" role="radio" aria-checked={placing} className={'qb-t' + (placing ? ' on' : '')} aria-label="Comment on the page" data-tip="Comment: click where it goes" onMouseDown={hold} onClick={() => pick('comment')}><Ic n="comment" /><span>Comment</span></button>}
       </span>
-      {canEdit && <button type="button" className="qb-add" aria-haspopup="menu" data-tip="Add a question, a recording or a shape" onMouseDown={hold} onClick={(e) => openMenuAt(e.currentTarget, addItems(editor, pick))}><Ic n="plus" size={16} /><span>Add</span></button>}
+      {canEdit && <button type="button" className="qb-add" aria-label="Add" aria-haspopup="menu" data-tip="Add a question, a recording or a shape" onMouseDown={hold} onClick={(e) => openMenuAt(e.currentTarget, addItems(editor, pick))}><Ic n="plus" size={16} /><span>Add</span></button>}
       <span className="qb-grow" />
       <B n="search" label="Search the PDF" on={finding} run={find} />
       <span className="qb-sep" />

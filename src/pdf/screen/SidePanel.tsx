@@ -30,7 +30,6 @@ export function Resting({ tab, setTab, pages, comments, onClose }: { tab: 'pages
 export function PagesTab({ src, rev, first, pages, units, cur, go, menu, busy }: PagesProps) {
   return (
     <>
-      {busy && <span className="hint pdff-busy" role="status">{busy}</span>}
       <div className="pds-thumbs">
         {pages.map((p, i) => {
           const u = units.find((x) => x.from === i + 1), was = units.find((x) => x.to === i);
