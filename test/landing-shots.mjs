@@ -166,7 +166,7 @@ const shots = {
   async print() {
     await p.setViewportSize({ width: 1440, height: 900 });
     // Printing is for face-to-face lessons; older lessons are online.
-    await p.evaluate(({ classId, itemId }) => { const fs = JSON.parse(localStorage.getItem('mockfs')); fs[`classes/${classId}/items/${itemId}`].mode = 'f2f'; localStorage.setItem('mockfs', JSON.stringify(fs)); }, demo);
+    await p.evaluate(({ classId, itemId }) => { const fs = JSON.parse(localStorage.getItem('mockfs')); fs[`classes/${classId}/items/${itemId}`].mode = 'printouts'; localStorage.setItem('mockfs', JSON.stringify(fs)); }, demo);
     await go(`/class/${demo.classId}/lesson/${demo.itemId}`, 5000);
     await p.locator('.task-list').first().waitFor().then(()=>p.evaluate(()=>(localStorage.setItem('ll.sheetView','1'),window.dispatchEvent(new CustomEvent('elt:lesson-view',{detail:'paper'})))));
     await p.waitForTimeout(1500);

@@ -1,37 +1,40 @@
 // Every lesson is one of three types, stored as its mode.
 //   online  – everyone joins from their own place, by video. Lessons with no mode are online.
 //   devices – face-to-face, everyone in the room with a phone, tablet or laptop.
-//   f2f     – face-to-face with printouts: everyone in the room, with paper. (The stored value is
-//             older than the name, so it stays 'f2f'.)
+//   printouts – face-to-face with printouts: everyone in the room, with paper.
+// Before there were three types a lesson could be stored as 'f2f' (“Face-to-face”): it was printed,
+// taught live and opened by learners. Such a lesson is read as devices, which can do all of that, so
+// it keeps working as it did. Nothing sets 'f2f' now; a copy of such a lesson may still carry it.
 // A lesson file keeps its mode (sharedDocs/{id}.mode); a class lesson keeps its own (items/{id}.mode),
 // which starts as the file's when it is copied in and can be changed for that class.
 // Nothing is written to a lesson until the teacher changes its type, and changing it writes only the
 // mode: tasks, paper settings, versions, notes and answers stay, so changing back loses nothing.
-export type LessonMode = 'online' | 'devices' | 'f2f';
+export type LessonMode = 'online' | 'devices' | 'printouts';
 
 export const DEFAULT_MODE: LessonMode = 'online';
-export const MODES: LessonMode[] = ['online', 'devices', 'f2f'];
-export const MODE_LABEL: Record<LessonMode, string> = { online: 'Online lesson', devices: 'Face-to-face, with devices', f2f: 'Face-to-face, with printouts' };
+export const MODES: LessonMode[] = ['online', 'devices', 'printouts'];
+export const MODE_LABEL: Record<LessonMode, string> = { online: 'Online lesson', devices: 'Face-to-face, with devices', printouts: 'Face-to-face, with printouts' };
 // What each type is for, in a few words: tooltips and the choices when adding a lesson.
 export const MODE_ABOUT: Record<LessonMode, string> = {
   online: 'Everyone joins from their own place, by video',
   devices: 'Everyone is in the room, with a phone, tablet or laptop',
-  f2f: 'Everyone is in the room, with paper',
+  printouts: 'Everyone is in the room, with paper',
 };
 // The lesson's icon in every list and in search (UiIcon).
-export const MODE_ICON: Record<LessonMode, string> = { online: 'lessonOnline', devices: 'lessonDevices', f2f: 'lessonF2f' };
+export const MODE_ICON: Record<LessonMode, string> = { online: 'lessonOnline', devices: 'lessonDevices', printouts: 'lessonF2f' };
 
-const isMode = (m: unknown): m is LessonMode => m === 'online' || m === 'devices' || m === 'f2f';
+// A stored value as one of the three types: the older 'f2f' is devices, anything else is no type.
+const readMode = (m: unknown): LessonMode | undefined => (m === 'online' || m === 'devices' || m === 'printouts' ? m : m === 'f2f' ? 'devices' : undefined);
 
 // The mode written on the lesson, if any (old lessons have none).
 export const storedModeOf = (...from: ({ mode?: unknown } | null | undefined)[]): LessonMode | undefined => {
-  for (const x of from) if (isMode(x?.mode)) return x.mode;
+  for (const x of from) { const m = readMode(x?.mode); if (m) return m; }
   return undefined;
 };
 
 // The lesson's mode: the one written on it, or online for lessons made before modes.
 export const lessonModeOf = (...from: ({ mode?: unknown } | null | undefined)[]): LessonMode => storedModeOf(...from) ?? DEFAULT_MODE;
-export const modeOrDefault = (m?: unknown): LessonMode => (isMode(m) ? m : DEFAULT_MODE);
+export const modeOrDefault = (m?: unknown): LessonMode => readMode(m) ?? DEFAULT_MODE;
 
 // Types are for lessons. Self-practice and exams have none (null). A lesson file says what it
 // becomes in a class in `ltype`.
@@ -60,11 +63,12 @@ type Can = {
 const CAN: Record<LessonMode | 'own', Can> = {
   online: { plan: 'screen', tryAsLearner: true, print: false, pdf: true, teachLive: true, track: true, interact: true, video: true, playOnScreen: true, checks: true, reports: true, learnersOpen: true },
   devices: { plan: 'screen', tryAsLearner: true, print: true, pdf: true, teachLive: true, track: true, interact: true, video: false, playOnScreen: true, checks: true, reports: true, learnersOpen: true },
-  f2f: { plan: 'paper', tryAsLearner: false, print: true, pdf: true, teachLive: false, track: false, interact: false, video: false, playOnScreen: false, checks: false, reports: false, learnersOpen: false },
+  printouts: { plan: 'paper', tryAsLearner: false, print: true, pdf: true, teachLive: false, track: false, interact: false, video: false, playOnScreen: false, checks: false, reports: false, learnersOpen: false },
   own: { plan: 'screen', tryAsLearner: true, print: true, pdf: true, teachLive: true, track: true, interact: true, video: false, playOnScreen: true, checks: true, reports: true, learnersOpen: true },
 };
 type M = LessonMode | null; // null: not a lesson (self-practice, an exam)
-const can = (m: M) => CAN[m ?? 'own'];
+// A value straight from a saved lesson is read first, so an older 'f2f' can never miss the table.
+const can = (m: M) => CAN[m == null ? 'own' : modeOrDefault(m)];
 export const plansOnPaper = (m: M) => can(m).plan === 'paper';
 export const canTryAsLearner = (m: M) => can(m).tryAsLearner;
 export const canPrint = (m: M) => can(m).print;
@@ -80,6 +84,6 @@ export const learnersOpenIt = (m: M) => can(m).learnersOpen;
 
 // What the teacher is told after changing the type, with Undo beside it.
 export const switchedMessage = (to: LessonMode) =>
-  to === 'f2f' ? 'This is a face-to-face lesson with printouts now. You can print it as a worksheet.'
+  to === 'printouts' ? 'This is a face-to-face lesson with printouts now. You can print it as a worksheet.'
     : to === 'devices' ? 'This is a face-to-face lesson with devices now. You can teach it live or print it.'
       : 'This is an online lesson now. You can teach it live.';
