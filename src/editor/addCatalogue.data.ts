@@ -942,7 +942,7 @@ export const CARD_DATA: AddCardData[] = [
   "id": "role-cards",
   "group": "communicative",
   "name": "Cue cards",
-  "line": "A card to talk about: a role, facts or a goal. Add versions to give each learner their own.",
+  "line": "A card to talk about: a role, facts or a goal.",
   "who": "In pairs or groups",
   "paper": "",
   "onPaper": "As on screen.",
