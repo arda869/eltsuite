@@ -1,3 +1,4 @@
+import { creationTypeOf } from './creation-type.js';
 import { activityMainInstruction } from './activities.js';
 import {selectCostFeature} from '../costs/context.js';
 import {restorePreparedScript} from './prepared-script.js';
@@ -104,12 +105,12 @@ export const lessonAssistant = onCall({ region: 'us-central1', secrets: [], memo
       if (!canPlan(uid,p.data(),a.data(),c.data()) || !isPilotTeacher(g.get('enabled'))) throw new HttpsError('permission-denied','Your teaching access changed.');
       if (old.exists) return;
       if (j.get('status') !== 'completed' || j.get('action') !== 'activities' || j.get('classId') !== d.classId) fail('Prepare activities again.');
-      const activities=readGenerationResult(j.data())?.activities, plan=j.get('sourcePlan'), type=j.get('creationType') ?? 'lesson';
+      const activities=readGenerationResult(j.data())?.activities, plan=j.get('sourcePlan'), type=creationTypeOf(j.get('creationType'));
       checkActivities(activities,plan,c.get('kind')==='training');
       const requests=mediaRequests(activities);
       if(requests.some(r=>!media.docs.some(m=>m.id===r.id&&m.get('status')==='ready')))throw new HttpsError('failed-precondition','Finish preparing the lesson images and recordings before creating it.');
       activities.tasks.forEach((t,i)=>{t.preparedMedia=media.docs.filter(m=>m.get('taskIndex')===i).map(m=>({kind:m.get('kind'),title:m.get('title'),alt:m.get('alt'),credit:m.get('credit')??'',existing:m.get('existing')===true,mediaId:m.get('mediaId')}));});
-      tx.create(item,{type,speakingFocus:[plan.mainAim,plan.subsidiaryAims].filter(Boolean).join(' ').slice(0,1000),title:activities.title,topicId:null,order:(last.docs[0]?.get('order') ?? -1)+1,hidden:true,locked:false,taskCount:activities.tasks.length,createdAt:Timestamp.now(),...(type==='exam'?{exam:{minutes:j.get('duration')},examReleased:false}:{})});
+      tx.create(item,{type,speakingFocus:[plan.mainAim,plan.subsidiaryAims].filter(Boolean).join(' ').slice(0,1000),title:activities.title,topicId:null,order:(last.docs[0]?.get('order') ?? -1)+1,hidden:true,locked:false,taskCount:activities.tasks.length,createdAt:Timestamp.now()});
       activities.tasks.forEach((task,i)=>{
         const ref=item.collection('tasks').doc('activity_'+i), native=nativeTask(task,i);
         if(i===activities.tasks.length-1) for(const source of plan.sourceEvidence??[]) if(JSON.stringify(activities).includes(source.url)) native.content.content.push({type:'paragraph',content:[{type:'text',text:'Source: '+source.title+' — '+source.url+'. Wikipedia contributors, CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/). Adapted text.'}]});
@@ -121,7 +122,7 @@ export const lessonAssistant = onCall({ region: 'us-central1', secrets: [], memo
           tx.create(v.collection('private').doc('key'),version.key);tx.create(v.collection('private').doc('activities'),{nodes:version.activities??{}});
           tx.create(v.collection('private').doc('notes'),{text:version.notes,updatedAt:Timestamp.now()});
         }
-        tx.create(ref,{...(versions.length?{family:ref.id,variant:'Standard',variants:versions.map(({suffix})=>'activity_'+i+'_'+suffix),dist:{mode:'same',sameId:ref.id}}:{}),kind:'task',layout:task.layout==='columns'?'two':'single',title:task.title,instructions:activityMainInstruction(task),content:native.content,order:i,hidden:false,locked:false,afterCheck:type==='exam'?'reveal':'retry',createdAt:Timestamp.now()});
+        tx.create(ref,{...(versions.length?{family:ref.id,variant:'Standard',variants:versions.map(({suffix})=>'activity_'+i+'_'+suffix),dist:{mode:'same',sameId:ref.id}}:{}),kind:'task',layout:task.layout==='columns'?'two':'single',title:task.title,instructions:activityMainInstruction(task),content:native.content,order:i,hidden:false,locked:false,afterCheck:'retry',createdAt:Timestamp.now()});
         tx.create(ref.collection('private').doc('key'),native.key);tx.create(ref.collection('private').doc('activities'),{nodes:native.activities??{}});
         tx.create(ref.collection('private').doc('notes'),{text:[i===0?Object.entries({'Main aim':plan.mainAim,'Language analysis':plan.languageAnalysis,Assessment:plan.assessment,Differentiation:activities.differentiation,Recycling:activities.recycling}).map(([label,text])=>label.toUpperCase()+'\n'+text).join('\n\n'):'',native.notes].filter(Boolean).join('\n\n'),updatedAt:Timestamp.now()});
       });
@@ -152,7 +153,7 @@ export const lessonAssistant = onCall({ region: 'us-central1', secrets: [], memo
       const old = await tx.get(ref);
       if (old.exists && old.get('classId') !== d.classId) throw new HttpsError('permission-denied', 'Choose a different plan.');
       if ((old.get('version') ?? 0) !== d.version) throw new HttpsError('aborted', 'This plan changed in another window. Reopen it before saving. Your edits are still here.');
-      tx.set(ref, { classId: d.classId, creationType:['lesson','exam','homework','practice'].includes(d.creationType)?d.creationType:'lesson', brief, plan: d.plan, version: d.version + 1, updatedAt: Timestamp.now(), reviewStatus: 'teacher-review-required' });
+      tx.set(ref, { classId: d.classId, creationType:creationTypeOf(d.creationType), brief, plan: d.plan, version: d.version + 1, updatedAt: Timestamp.now(), reviewStatus: 'teacher-review-required' });
     });
     return { version: d.version + 1 };
   }
@@ -165,7 +166,7 @@ export const lessonAssistant = onCall({ region: 'us-central1', secrets: [], memo
     if (d.approved !== true) fail('Review and approve the outline first.');
     try { checkSequence(validate(outlineSchema, d.outline), brief.duration); } catch (e) { fail(e.message); }
   }
-  const creationType=['lesson','exam','homework','practice'].includes(d.creationType) ? d.creationType : 'lesson';
+  const creationType=creationTypeOf(d.creationType);
   if (d.action === 'activities') { try { checkSequence(validate(planSchema,d.plan),brief.duration); } catch(e) { fail(e.message); } }
   const evidence=d.useEvidence===true?await collectEvidence(db,d.classId):null;
   let learnerMemories; try { learnerMemories=await selectedMemories(db,d.classId,d.useLearnerMemories,d.memoryIds); } catch(e) { fail(e.message); }
@@ -240,7 +241,7 @@ export const lessonAssistant = onCall({ region: 'us-central1', secrets: [], memo
     if(payload.approvedOutline){payload.approvedOutline={...payload.approvedOutline};delete payload.approvedOutline.sourceEvidence;}
     if(payload.approvedPlan){payload.approvedPlan={...payload.approvedPlan};delete payload.approvedPlan.sourceEvidence;}
     let revisionSummary=resumed?.revisionSummary??'';
-    const first = resumed?{value:resumed[d.action],usage:resumed.usage??[]}:await generateChecked({generate,deadline:generationDeadline,repairTimeoutMs:d.action==='activities'?300000:90000, args: { apiKey: undefined, model: model.value(), schema: revision?revisionSchema:contract.schema, timeoutMs:Math.min(d.action==='activities'?300000:180000,generationDeadline-Date.now()), name: revision?'lesson_revision':d.action, input: revision?{brief,creationType,classMedia:payload.classMedia,currentDraft:payload.currentDraft,requestedChanges:revision.instructions,classProfile:payload.classProfile,trainingProfile:payload.trainingProfile,sourceEvidence:sources}:{...(d.action==='activities'?conversionInput(payload,contract.input.approvedStageSlots):payload),...contract.input}, instructions: taskMediaGuidance+'\n'+(revision?editorialStandard+'\n'+mediaInstructions+'\n'+revisionInstructions:(d.action === 'activities' ? activityInstructions + (cls.get('kind')==='training'?trainingInstructions+trainingActivityInstructions:'') : (cls.get('kind')==='training'?trainingInstructions:teachingInstructions) + '\n' + mediaInstructions + '\nUse the main and additional learning objectives as priorities. Choose a suitable situation from the context; a topic is optional.\nCreation type is authoritative: for exams use assessment stages and marking criteria, for homework/practice use independent instructions. Use class profile and evidence when supplied; never invent evidence. Keep outlines concise.') + (revision?'\n'+revisionInstructions:contract.instructions)+(d.action==='activities'?'\nConvert the approved material faithfully. Do not add new factual claims or replace supplied texts. sourceAttributions are references for the already reviewed material; the full evidence is checked in the subsequent editorial pass.':'')) },
+    const first = resumed?{value:resumed[d.action],usage:resumed.usage??[]}:await generateChecked({generate,deadline:generationDeadline,repairTimeoutMs:d.action==='activities'?300000:90000, args: { apiKey: undefined, model: model.value(), schema: revision?revisionSchema:contract.schema, timeoutMs:Math.min(d.action==='activities'?300000:180000,generationDeadline-Date.now()), name: revision?'lesson_revision':d.action, input: revision?{brief,creationType,classMedia:payload.classMedia,currentDraft:payload.currentDraft,requestedChanges:revision.instructions,classProfile:payload.classProfile,trainingProfile:payload.trainingProfile,sourceEvidence:sources}:{...(d.action==='activities'?conversionInput(payload,contract.input.approvedStageSlots):payload),...contract.input}, instructions: taskMediaGuidance+'\n'+(revision?editorialStandard+'\n'+mediaInstructions+'\n'+revisionInstructions:(d.action === 'activities' ? activityInstructions + (cls.get('kind')==='training'?trainingInstructions+trainingActivityInstructions:'') : (cls.get('kind')==='training'?trainingInstructions:teachingInstructions) + '\n' + mediaInstructions + '\nUse the main and additional learning objectives as priorities. Choose a suitable situation from the context; a topic is optional.\nCreation type is authoritative: for self-practice (homework or practice) use independent instructions. Use class profile and evidence when supplied; never invent evidence. Keep outlines concise.') + (revision?'\n'+revisionInstructions:contract.instructions)+(d.action==='activities'?'\nConvert the approved material faithfully. Do not add new factual claims or replace supplied texts. sourceAttributions are references for the already reviewed material; the full evidence is checked in the subsequent editorial pass.':'')) },
       decode: value => {
         const revised=revision?applyRevision(revision.current,value,revision.schema):null;
         if(revision)revisionSummary=value.summary;
