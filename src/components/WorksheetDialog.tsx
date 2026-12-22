@@ -238,7 +238,7 @@ export function WorksheetDialog({ classId, itemId, letter: startLetter = 'A', le
             {learner ? (
               <span className="hint">Print this lesson on paper. Choose the tasks, and if you want your answers on it.</span>
             ) : (
-              <span className="hint">Laid out like a coursebook page: your sections as headings, each task as a numbered exercise (its instruction is the heading), and no exercise split across pages. Hidden tasks are left out.</span>
+              <span className="hint">Professionally designed: your sections as headings, each task as a numbered exercise (its instruction is the heading), and no exercise split across pages. Hidden tasks are left out.</span>
             )}
             {visible.length === 0 && <span className="load-error">{learner ? 'There’s nothing in this lesson to print yet.' : lesson.tasks.some((t) => t.kind !== 'section') ? 'Every task here is hidden from learners, so there’s nothing to print. Show a task first.' : 'This lesson has no tasks yet.'}</span>}
             {learner && (

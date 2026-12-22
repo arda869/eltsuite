@@ -17,7 +17,6 @@ export function pathApp(pathname: string): { k?: string; name: string; color: st
   if (pathname.startsWith('/admin')) return at('Super Admin', '#2f2e2d', '/admin', 'superadmin');
   if (pathname.startsWith('/org-admin')) return at('Organisation admin', '#5d6f80', '/org-admin', 'orgadmin');
   if (pathname.startsWith('/timetable')) return at('Timetable', '#8a6a4a', '/timetable', 'timetable');
-  if (pathname.startsWith('/guide')) return at('Guide', '#4a7a4f', '/guide', 'guide');
   if (pathname.startsWith('/rooms')) return at('Rooms', '#3b7f7a', '/rooms', 'rooms');
   if (pathname.startsWith('/settings')) return at('Settings', '#6b6560', '/settings', 'settings');
   if (pathname.startsWith('/notebook')) return at('Notebook', '#a8701f', '/notebook', 'notebook');

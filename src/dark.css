@@ -74,13 +74,6 @@
 /* pages/colleagues/colleagues.css */
 :root[data-theme='dark'] .clg-skel { background: var(--paper); }
 
-/* pages/guide.css */
-:root[data-theme='dark'] .gu-opt.ok { background: color-mix(in srgb, #e5f2e8 22%, var(--paper)); color: color-mix(in srgb, #24572f 55%, #fff); }
-:root[data-theme='dark'] .gu-opt.no { background: color-mix(in srgb, #fbe9e6 22%, var(--paper)); color: color-mix(in srgb, #8f2f22 55%, #fff); }
-:root[data-theme='dark'] .gu-syl.ok { background: color-mix(in srgb, #e5f2e8 22%, var(--paper)); }
-:root[data-theme='dark'] .gu-syl.no { background: color-mix(in srgb, #fbe9e6 22%, var(--paper)); }
-:root[data-theme='dark'] .gu-el-wall span { color: var(--ink); }
-
 /* resourceHub/hub-editor.css */
 :root[data-theme='dark'] .rhe-old-drafts { background: var(--paper); }
 :root[data-theme='dark'] .rhe-changed { background: color-mix(in srgb, #f7e9d9 18%, var(--paper)); color: color-mix(in srgb, #7d4a26 40%, #fff); }
