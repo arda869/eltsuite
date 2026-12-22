@@ -128,3 +128,22 @@ test('ways to start an element are no entries of their own, and search finds eve
     assert.ok(any(q).slice(0, 3).includes(key), `“${q}” finds ${key}: ${any(q).slice(0, 4)}`);
   assert.ok(!cardOfKey('flash-race').kinds.find((k) => k.key === 'flash-race').startAs, 'the race stays its own kind');
 });
+
+// Owner, December: Cue cards sit once, under Communicative activities; the timer is a card of its own outside
+// them; case conference is no longer offered; maze, logic grid and form sit with the communicative activities.
+test('Cue cards once, Timer on its own, and no case conference', () => {
+  const holders = ADD_CARDS.filter((c) => c.name === 'Cue cards' || c.kinds.some((k) => k.name === 'Cue cards'));
+  assert.deepEqual(holders.map((c) => [c.id, c.group]), [['role-cards', 'communicative']]);
+  assert.equal(cardOfKey('cuecards'), undefined, 'the older Cue cards element is still offered');
+  for (const q of ['cue cards', 'role cards', 'information cards']) assert.equal(first(q), 'Cue cards', q);
+  // Role play is also a dialogue and an AI conversation: Cue cards is among what it finds.
+  assert.ok(searchAdds('role play', { has: () => true }).hits.some((h) => h.type === 'card' && h.key === 'activity-cue'), 'role play');
+  const timer = cardOfKey('activity-speaking');
+  assert.deepEqual([timer?.name, timer?.who], ['Timer', '']);
+  assert.notEqual(timer?.group, 'communicative');
+  assert.ok(!timer?.words.some((w) => /communicative/.test(w)));
+  for (const q of ['timer', 'countdown', 'stopwatch', 'timed talk']) assert.equal(first(q), 'Timer', q);
+  assert.ok(!cardOfKey('speaking-prompt') && !ADD_CARDS.find((c) => c.id === 'speaking-prompt').kinds.some((k) => /timer|cue cards/i.test(k.name)));
+  assert.ok(!JSON.stringify(ADD_CARDS).match(/caseConference|case conference/i));
+  for (const key of ['activity-languageMaze', 'activity-logicGrid', 'activity-formFill']) assert.equal(cardOfKey(key)?.group, 'communicative', key);
+});
