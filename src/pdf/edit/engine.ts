@@ -271,7 +271,8 @@ return { faces: got.map((c) => ({ pdf: c.f, ours: null, bold: false, italic: fal
     const { lines, cells } = await this.lay(pg, e);
     const size = Math.max(4, ...cells.map((c) => c.size), 0), ys = [...kept.map((l) => l.v), ...lines.map((l) => l.v)];
     if (!ys.length) return { x0: e.u, x1: e.u + e.w, y0: e.v - size * DOWN, y1: e.v + size * UP, lines: 1 };
-    return { x0: Math.min(e.u, ...kept.map((l) => l.u)), x1: Math.max(e.u + 4, ...kept.map((l) => l.u + l.w), ...lines.map((l) => e.u + l.laid.x + l.laid.width)), y0: Math.min(...ys) - size * DOWN, y1: Math.max(...ys) + size * (UP + 0.12), lines: new Set(ys.map((y) => Math.round(y))).size };
+    const inked = (e.al === 'center' || e.al === 'right') && lines.length ? lines.map((l) => e.u + l.laid.x) : [e.u];
+    return { x0: Math.min(...inked, ...kept.map((l) => l.u)), x1: Math.max(e.u + 4, ...kept.map((l) => l.u + l.w), ...lines.map((l) => e.u + l.laid.x + l.laid.width)), y0: Math.min(...ys) - size * DOWN, y1: Math.max(...ys) + size * (UP + 0.12), lines: new Set(ys.map((y) => Math.round(y))).size };
   }
 
   // Changing one block. Lines that read as before stay exactly where they are; the rest is laid out
@@ -345,13 +346,19 @@ return { faces: got.map((c) => ({ pdf: c.f, ours: null, bold: false, italic: fal
       const oe = mine.find((x): x is TextEdit => x.k === 'text' && x.id === this.idOf(pg.n, o));
       if (oe && !oe.runs.length) continue;
       const b = oe ? await this.boxOf(pg, oe) : this.paraBox(o);
-      if (hit(tight(box), tight(b)) && !hit(tight(was), tight(b))) return 'text';
+      // Lines crowded together count too, not only letters on letters.
+      const crowd = (x: Box): Box => ({ ...tight(x), y0: x.y0 - 0.1 * p.size });
+      if (hit(crowd(box), tight(b)) && !hit(crowd(was), tight(b))) return 'text';
     }
     const v = pg.model.view.box, c = [unrot(e.ang, box.x0, box.y0), unrot(e.ang, box.x1, box.y1)];
     const pb: Box = { x0: Math.min(c[0][0], c[1][0]), x1: Math.max(c[0][0], c[1][0]), y0: Math.min(c[0][1], c[1][1]), y1: Math.max(c[0][1], c[1][1]) };
     if (pb.x0 < v.x0 - 1 || pb.y0 < v.y0 - 1 || pb.x1 > v.x1 + 1 || pb.y1 > v.y1 + 1) return 'page';
     const cw = [unrot(e.ang, was.x0, was.y0), unrot(e.ang, was.x1, was.y1)];
     const wb: Box = { x0: Math.min(cw[0][0], cw[1][0]), x1: Math.max(cw[0][0], cw[1][0]), y0: Math.min(cw[0][1], cw[1][1]), y1: Math.max(cw[0][1], cw[1][1]) };
+    // Across a line drawn on the page, such as the edge of a table's cell.
+    const { rules, frames } = pg.model;
+    const over = (x: Box, r: Box) => Math.min(x.x1, r.x1) - Math.max(x.x0, r.x0) > (r.x1 - r.x0 < 2 ? -0.1 : 3) && Math.min(x.y1, r.y1) - Math.max(x.y0, r.y0) > (r.y1 - r.y0 < 2.2 ? -0.1 : 3) && (r.x1 - r.x0 < 2 ? r.x0 > x.x0 + 1 && r.x1 < x.x1 - 1 : r.y0 > x.y0 + 1 && r.y1 < x.y1 - 1);
+    for (const r of [...rules.filter((x) => !this.underline(pg.model, x)).map((x) => ({ x0: x.x0, x1: x.x1, y0: x.y, y1: x.y })), ...frames.filter((f) => f.x1 - f.x0 < 2)]) if (over(pb, r) && !over(wb, r)) return 'line';
     // Out of the panel or table cell it was in.
     for (const f of pg.model.frames) {
       const holds = (x: Box, e2: number) => x.x0 >= f.x0 - e2 && x.x1 <= f.x1 + e2 && x.y0 >= f.y0 - e2 && x.y1 <= f.y1 + e2;

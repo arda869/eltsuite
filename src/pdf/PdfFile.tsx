@@ -656,7 +656,7 @@ function Context({ editor, inBox, fmt }: { editor: Editor; inBox: boolean; fmt: 
   return (
     <span className="pdff-ctx">
       <span className="pb-sep" />
-      {colours ? <ToolOptions editor={editor} /> : inBox && st.tool === 'select' ? fmt : <span className="pdff-ctx-t">{st.tool === 'edit' ? 'Click any words on the page to change them' : st.tool === 'select' && !st.pending ? 'Click in a box to write in it' : ''}</span>}
+      {colours ? <ToolOptions editor={editor} /> : inBox && st.tool === 'select' ? fmt : <span className="pdff-ctx-t">{st.tool === 'select' && !st.pending ? 'Click in a box to write in it' : ''}</span>}
     </span>
   );
 }

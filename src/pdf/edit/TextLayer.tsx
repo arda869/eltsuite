@@ -1,5 +1,4 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
 import { tell } from '../../lib/ask';
 import { PAGE_DRAWN, toStack } from '../PdfStack';
 import type { PageSize } from '../pdfData';
@@ -20,18 +19,29 @@ export const LOCKED: Record<Exclude<Block['locked'], ''>, string> = {
 const pct = (n: number) => `${n * 100}%`;
 const boxAt = (v: Block['view'], pad = 0) => ({ left: pct(v.x), top: pct(v.y), width: pct(v.w), height: pct(v.h), margin: -pad, padding: pad, boxSizing: 'content-box' as const, ...(v.turn ? { transform: `rotate(${v.turn}deg)`, transformOrigin: `${pad}px ${pad}px` } : {}) });
 
+// It lies over the pages, beside the PDF's own editor and not inside it: what is typed, selected or
+// deleted here can never reach the boxes and pages in that editor. Its parent is the scrolling page area.
 export function TextLayer({ te, pages, active }: { te: TextEditing; pages: PageSize[]; active: boolean }) {
-  const [stack, setStack] = useState<HTMLElement | null>(null);
-  const [width, setWidth] = useState(0);
-  useEffect(() => { setStack(active || te.ghost ? document.querySelector<HTMLElement>('.pdff .pdf-stack') : null); }, [active, pages.length, !!te.ghost]); // eslint-disable-line react-hooks/exhaustive-deps
+  const ref = useRef<HTMLDivElement>(null);
+  const [at0, setAt] = useState<{ left: number; top: number; width: number; height: number } | null>(null);
+  const on = active || !!te.ghost;
   useEffect(() => {
-    if (!stack) return;
-    const f = () => setWidth(stack.clientWidth);
+    const host = ref.current?.parentElement, stack = host?.querySelector<HTMLElement>('.pdf-stack');
+    if (!on || !host || !stack) return setAt(null);
+    const f = () => { const a = stack.getBoundingClientRect(), b = host.getBoundingClientRect(), n = { left: a.left - b.left + host.scrollLeft, top: a.top - b.top + host.scrollTop, width: a.width, height: a.height }; setAt((o) => (o && JSON.stringify(o) === JSON.stringify(n) ? o : n)); };
     f();
     const ro = new ResizeObserver(f);
-    ro.observe(stack);
+    ro.observe(stack); ro.observe(host);
     return () => ro.disconnect();
-  }, [stack]);
+  }, [on, pages]);
+  // A click anywhere else on the pages finishes the block.
+  const { close } = te;
+  useEffect(() => {
+    if (!active) return;
+    const f = (e: PointerEvent) => { const t = e.target as HTMLElement; if (t.closest('.pdff-page') && !t.closest('.pte-open, .pte-pic, .pte-block')) void close(); };
+    window.addEventListener('pointerdown', f, true);
+    return () => window.removeEventListener('pointerdown', f, true);
+  }, [active, close]);
   // The words typed stay until the page itself has been drawn with them.
   const { clearGhost, src } = te;
   useEffect(() => {
@@ -39,23 +49,21 @@ export function TextLayer({ te, pages, active }: { te: TextEditing; pages: PageS
     window.addEventListener(PAGE_DRAWN, f);
     return () => window.removeEventListener(PAGE_DRAWN, f);
   }, [src]); // eslint-disable-line react-hooks/exhaustive-deps
-  if (!stack || !width) return null;
-  const shown = active ? te.near : te.ghost ? [te.ghost.page] : [];
-  return createPortal(
-    <div className="pte-layer" contentEditable={false} suppressContentEditableWarning>
+  const shown = !at0 ? [] : active ? te.near : te.ghost ? [te.ghost.page] : [], width = at0?.width ?? 0;
+  return (
+    <div ref={ref} className="pte-layer" style={at0 ?? { display: 'none' }}>
       {shown.map((n) => {
         const pg = te.pages[n], at = toStack(pages, n, 0, 0);
         if (!pg) return null;
         return (
-          <div key={n} className="pte-page" style={{ left: 0, width: '100%', top: `${at.top}%`, height: `${at.pageH}%` }} onPointerDown={(e) => { if (e.target === e.currentTarget) { e.preventDefault(); void te.close(); } }}>
+          <div key={n} className="pte-page" style={{ left: 0, width: '100%', top: `${at.top}%`, height: `${at.pageH}%` }}>
             {active && <Outlines te={te} pg={pg} px={width / pg.width} />}
             {te.ghost?.page === n && <Words key="ghost" te={te} pg={pg} block={te.ghost.block} draft={te.ghost.draft} grow={te.ghost.made} px={width / pg.width} />}
             {active && te.chosen?.page === n && te.block && te.draft && <Words key={te.block.id} te={te} pg={pg} block={te.block} draft={te.draft} grow={te.made} px={width / pg.width} live />}
           </div>
         );
       })}
-    </div>,
-    stack,
+    </div>
   );
 }
 
@@ -69,7 +77,7 @@ function Outlines({ te, pg, px }: { te: TextEditing; pg: PageBlocks; px: number 
       {pg.blocks.filter((b) => b.id !== te.chosen?.id).map((b) => {
         const who = te.others[b.id], why = b.locked ? LOCKED[b.locked] : who ? `${who} is changing these words` : '';
         return (
-          <button key={b.id} type="button" className={'pte-block' + (b.locked ? ' locked' : '') + (who ? ' busy' : '') + (b.edit ? ' changed' : '')} style={boxAt(b.view, 3)} data-block={b.id} aria-label={`Change these words: ${b.text.replace(/\u00ad/g, '').slice(0, 60)}`} aria-disabled={!!why || undefined} data-tip={why || 'Click to change these words'} onClick={() => (why ? void tell(who && !b.locked ? `${who} is changing these words now. Try again when they’ve finished.` : why) : void te.open(pg.page, b))}>
+          <button key={b.id} type="button" className={'pte-block' + (b.locked ? ' locked' : '') + (who ? ' busy' : '') + (b.edit ? ' changed' : '')} style={boxAt(b.view, 3)} data-block={b.id} aria-label={b.locked === 'unreadable' ? 'Words that can’t be changed' : `${b.locked ? 'Words that can’t be changed' : 'Change these words'}: ${b.text.replace(/\u00ad/g, '').slice(0, 60)}`} data-tip={why || 'Click to change these words'} onClick={() => (why ? void tell(who && !b.locked ? `${who} is changing these words now. Try again when they’ve finished.` : why) : void te.open(pg.page, b))}>
             {who && <span className="pte-who">{who}</span>}
           </button>
         );
@@ -92,7 +100,7 @@ function drag(e: React.PointerEvent, px: number, turn: number, move: (dx: number
 }
 
 // ---- the words, typed in place ------------------------------------------------------------------
-const CLASH = { text: 'This now runs over the words near it.', picture: 'This now runs over a picture.', box: 'This no longer fits in its box.', page: 'This now runs off the page.' };
+const CLASH = { text: 'This now runs over the words near it.', picture: 'This now runs over a picture.', line: 'This now runs over a line on the page.', box: 'This no longer fits in its box.', page: 'This now runs off the page.' };
 
 function Words({ te, pg, block: b, draft: d, grow, px, live }: { te: TextEditing; pg: PageBlocks; block: Block; draft: Draft; grow: TextEditing['made']; px: number; live?: boolean }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -101,7 +109,7 @@ function Words({ te, pg, block: b, draft: d, grow, px, live }: { te: TextEditing
   te1.current = te;
   const { css, ready } = useFonts(te.src, te.rev, pg.page, b, d.runs, grow?.face);
   const k = px * (d.fit ?? 1), S = b.size * k, L = d.lead * k;
-  const width = Math.max((d.width ?? grow?.edit?.w ?? b.width), 6), shift = d.moveX + (grow?.edit ? grow.edit.u - grow.mx - b.u : 0);
+  const width = Math.max((d.width ?? grow?.edit?.w ?? b.width), 6), shift = d.moveX + (grow?.edit ? grow.edit.u - grow.mx : b.edit?.u ?? b.u) - b.u;
   // The page without these words is drawn in a moment. Until then its own letters are the ones to see.
   const [clean, setClean] = useState(!live);
   useEffect(() => {
@@ -180,7 +188,7 @@ function Words({ te, pg, block: b, draft: d, grow, px, live }: { te: TextEditing
         suppressContentEditableWarning
         spellCheck={live}
         data-r="0"
-        style={{ width: width * px + 1, minHeight: S, fontSize: S, lineHeight: `${L}px`, marginTop: 0.9 * S - (L / 2 + 0.3 * S), textAlign: d.align, textIndent: b.indent * k, letterSpacing: b.track ? `${b.track}em` : undefined, color: b.styles[d.runs[0]?.s]?.color }}
+        style={{ fontFamily: d.runs[0] ? css(d.runs[0]).family : undefined, width: width * px + 1, minHeight: S, fontSize: S, lineHeight: `${L}px`, marginTop: 0.9 * S - (L / 2 + 0.3 * S), textAlign: d.align, textIndent: b.indent * k, letterSpacing: b.track ? `${b.track}em` : undefined, color: b.styles[d.runs[0]?.s]?.color }}
       />
       {live && (
         <>

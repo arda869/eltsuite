@@ -139,6 +139,12 @@ test('a bold heading stays bold, also when the font’s name doesn’t say so', 
   const after = (await (await open(await saveWith(bytes, [edit]))).listBlocks(0)).blocks.find((x) => x.text === 'Talk about it');
   assert.equal(Object.values(after.styles)[0].bold, true);
 });
+test('too much for a table cell: said, not left to run over the lines', async () => {
+  const ed = await open(await fixture('worksheet')), { blocks } = await ed.listBlocks(0), b = blocks.find((x) => x.text === 'I always eat fruit.');
+  const r = await ed.makeEdit(0, b.id, { runs: [{ ...b.runs[0], t: 'I always eat fruit and I always drink a lot of water in the morning.' }] }, 0);
+  assert.equal(r.clash, 'line');
+  assert.equal((await ed.makeEdit(0, b.id, { runs: [{ ...b.runs[0], t: 'I always eat plums.' }] }, 0)).clash, null);
+});
 test('a scan says it is a picture; protected PDFs are refused, with the reason', async () => {
   assert.equal((await (await open(await fixture('scan'))).listBlocks(0)).kind, 'scan');
   await assert.rejects(async () => open(await fixture('restricted')), (e) => e.why === 'restricted');

@@ -27,7 +27,7 @@ export type Block = {
   u: number; view: ViewBox; room: number; locked: '' | 'unreadable' | 'vertical' | 'rtl' | 'script';
   marker?: string; markerView?: ViewBox; edit?: TextEdit; clash?: Clash;
 };
-export type Clash = 'text' | 'picture' | 'box' | 'page' | null;
+export type Clash = 'text' | 'picture' | 'line' | 'box' | 'page' | null;
 export type PagePicture = { id: string; n: number; view: ViewBox; m: [number, number, number, number]; locked: '' | 'turned' | 'inline'; edit?: PictureEdit };
 export type PageBlocks = { page: number; kind: 'text' | 'scan' | 'empty'; ocr: boolean; blocks: Block[]; pictures: PagePicture[]; width: number; height: number };
 export type FontNote = { from: string; to: string; missing: string[] };
