@@ -137,6 +137,8 @@ export async function keyboardOnly(s, base, axe, out) {
   await p.keyboard.press('Escape'); await p.locator('.sx-clip').nth(1).click(); const was = await head(p), secs = (c) => c.split(':').reduce((m, v) => m * 60 + Number(v), 0);
   await p.keyboard.press('ArrowRight'); await p.waitForTimeout(150);
   assert(Math.abs(secs(await head(p)) - secs(was) - 1) < 0.011, 'the playhead moved a second'); await has(p, 'Maya, clip, 0:07.2 to 0:09.4');
+  // Nor does its menu, closed with Escape, hand the clip to the arrows.
+  await p.locator('.sx-clip').nth(1).click({ button: 'right' }); await p.getByRole('menuitem', { name: 'Duplicate' }).waitFor(); await p.keyboard.press('Escape'); await p.keyboard.press('ArrowRight'); await p.waitForTimeout(150); await has(p, 'Maya, clip, 0:07.2 to 0:09.4');
   await button(p, 'Shortcuts').click(); assert.match(await p.locator('.sx-keys').innerText(), /With the keyboard[\s\S]*Remove the picked clip and close the gap[\s\S]*Zoom to the selection/i); await p.keyboard.press('Escape');
 
   // Closing puts the keyboard on + New.

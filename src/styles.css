@@ -5546,6 +5546,8 @@ html:root .sx-bar .sx-yours .avatar { background: var(--studio-edge); color: var
 :is(.sx-clip, .sx-line) { scroll-margin: 0 24px 0 192px; }
 :is(.sx-clip, .sx-line, .sx-tname):focus-visible { outline: 2px solid #ffd9bf; outline-offset: 2px; z-index: 6; overflow: hidden; }
 .sx-tname:focus-visible { border-radius: 3px; }
+.sx[data-by=mouse] .sx-tl :is(.sx-clip, .sx-line):focus-visible { outline: 0; }
+.sx-sfxlist > [role=listbox] { position: absolute; }
 .sx-line.blank { color: var(--studio-dim); font-style: italic; }
 .sx-line.picked { box-shadow: inset 0 0 0 2px #fff; background: rgba(255, 255, 255, .16); }
 .sx-line-t { flex: 1; min-width: 0; padding: 0 10px; font: 13px var(--serif); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
@@ -6296,6 +6298,7 @@ input.fd-name:hover { box-shadow: 0 0 0 1px var(--hair); }
 .sx-micline { display: inline-flex; align-items: center; gap: 8px; min-width: 0; font-size: 12px; color: var(--studio-ink); }
 .sx-micline b { max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
 .sx-micline svg { flex: none; }
+@media (max-width: 1100px) { .sx-micline b { max-width: 72px; } .sx-micline .daw-meter { width: 48px; } }
 .sx-armed { height: 20px; padding: 0 8px; border-radius: 10px; background: #8d2f25; color: #fff; font: 600 11px/20px var(--sans); }
 .sx-takehead { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .sx-takehead h4 { margin: 0; }
@@ -6420,7 +6423,7 @@ input.fd-name:hover { box-shadow: 0 0 0 1px var(--hair); }
 body:has(.sx) .ctx-menu { background: #24221f; border-color: #3a3733; box-shadow: 0 18px 40px rgba(0, 0, 0, .55); }
 body:has(.sx) .ctx-item { color: #ece7e1; }
 body:has(.sx) .ctx-item .ui-icon { color: #e9a77d; }
-body:has(.sx) .ctx-hint { color: rgba(236, 231, 225, .7); }
+body:has(.sx) .ctx-hint { max-width: 200px; color: rgba(236, 231, 225, .7); }
 body:has(.sx) .ctx-sep { background: #3a3733; }
 .sx-guide { position: absolute; top: 0; bottom: 0; z-index: 8; width: 0; border-left: 1px dashed #7fc4ff; box-shadow: 0 0 6px rgba(127, 196, 255, .6); pointer-events: none; }
 .sx .sx-addtrack { height: 34px; }

@@ -951,6 +951,7 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
       if (count.left) return e.preventDefault(), e.stopPropagation(), void (e.key === 'Escape' && count.stop());
       if (mod && k === 's') return e.preventDefault(), void (e.repeat || quickSave());
       if (saving) return;
+      if (e.key === 'Tab' || (e.key === 'Enter' && el.matches('.sx-tname, .sx-clip, .sx-line'))) delete root.current?.dataset.by;
       if (e.key === 'Tab' && !mod && !e.altKey) return tab(e, el);
       // Enter on a clip or a line led into its settings: Escape leads back.
       if (e.key === 'Escape' && fromThing.current && pick?.kind !== 'track' && pick?.id === fromThing.current && el.closest('.sx-insp') && el.getAttribute('aria-expanded') !== 'true') {
@@ -971,7 +972,7 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
       const clipOf = pickedClip && pickedTrack ? { c: pickedClip, t: pickedTrack } : null;
       // The clip or line that shows the keyboard’s ring. After a click there is no ring, and the arrows move the playhead.
       const ringed = el.closest<HTMLElement>('.sx-clip, .sx-line');
-      if (ringed?.matches(':focus-visible') && !mod && !rec) {
+      if (ringed?.matches(':focus-visible') && root.current?.dataset.by !== 'mouse' && !mod && !rec) {
         if (e.key === 'Enter') {
           e.preventDefault(), e.stopPropagation();
           fromThing.current = ringed.dataset.thing!;
@@ -1644,7 +1645,7 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
     setHead(Math.min(...result.project.lines.slice(-rows.length).map(l => l.a)));
   };
   return (
-    <div ref={root} className={'daw sx' + (silMode ? ' sil-mode' : '')} data-own-keys=""
+    <div ref={root} className={'daw sx' + (silMode ? ' sil-mode' : '')} data-own-keys="" onPointerDownCapture={(e) => { e.currentTarget.dataset.by = 'mouse'; }}
       onDragOver={(e) => { if (e.dataTransfer.types.includes('Files')) e.preventDefault(); }}
       onDrop={(e) => { if (e.dataTransfer.files.length) { e.preventDefault(); void importFiles(e.dataTransfer.files); } }}
       onPointerUp={(e) => {
