@@ -10,7 +10,7 @@ const list = (items: string[], ordered = false): JSONContent => ({ type: ordered
 /** A table with room to write in: its columns' widths in px, 700 in all, so empty ones don't close up. */
 const sized = (t: JSONContent): JSONContent => {
   const heads = t.content?.[0]?.content ?? [];
-  const small = (i: number) => /^(Week|Time|Day|Done|Date|Cost|By when|Interaction|Skill|Part|Who)$/.test(heads[i]?.content?.[0]?.content?.[0]?.text ?? '');
+  const small = (i: number) => /^(Week|Time|Day|Done|Date|Cost|By when|Skill|Part|Who)$/.test(heads[i]?.content?.[0]?.content?.[0]?.text ?? '');
   const few = heads.filter((_, i) => small(i)).length, room = few === heads.length ? 700 / few : 100;
   const width = (i: number) => Math.round(small(i) ? room : (700 - few * room) / (heads.length - few));
   return { ...t, content: t.content?.map((r) => ({ ...r, content: r.content?.map((c, i) => ({ ...c, attrs: { ...c.attrs, colwidth: [width(i)] } })) })) };
