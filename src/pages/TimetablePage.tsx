@@ -1,3 +1,6 @@
+import { doc, getDoc } from 'firebase/firestore';
+import { db } from '../lib/firebase';
+import { canTeachLive, modeOfItem } from '../lib/lessonMode';
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../lib/auth';
@@ -30,6 +33,13 @@ import './timetable.css';
 // lesson and the class's video room; meetings get a call room when they start, and everyone
 // invited is called. It works like a calendar: drag to add, drag to move, keys to get about.
 
+// A class session's lesson, taught live unless it is on paper (lib/lessonMode).
+async function classPath(s: Session) {
+  if (!s.itemId) return `/class/${s.classId}`;
+  const item = await getDoc(doc(db, 'classes', s.classId!, 'items', s.itemId)).then((d) => d.data(), () => undefined);
+  return `/class/${s.classId}/lesson/${s.itemId}${canTeachLive(modeOfItem(item)) ? '?teach=1' : ''}`;
+}
+
 // Starting, or joining, a session.
 export async function startSession(o: Occurrence, c: ClassDoc | undefined, me: { uid: string; name: string }, go: (to: string) => void) {
   const s = o.s;
@@ -37,13 +47,13 @@ export async function startSession(o: Occurrence, c: ClassDoc | undefined, me: {
   const link = joinUrl(s);
   if (link) {
     window.open(link, '_blank', 'noopener');
-    if (s.kind === 'class' && s.classId) go(s.itemId ? `/class/${s.classId}/lesson/${s.itemId}?teach=1` : `/class/${s.classId}`);
+    if (s.kind === 'class' && s.classId) go(await classPath(s));
     return;
   }
   if (external(s)) return void tell('The link for this session isn’t ready yet. It’s made when the session is saved, or for Google Meet when Google Calendar is connected.');
   if (s.kind === 'class' && s.classId) {
     if (s.online && c) await joinClassVideo(c, true);
-    go(s.itemId ? `/class/${s.classId}/lesson/${s.itemId}?teach=1` : `/class/${s.classId}`);
+    go(await classPath(s));
     return;
   }
   if (s.live && Date.now() - s.live.at < 8 * 3600e3) return openCall({ url: s.live.url, title: s.title, kind: 'video', sessionId: s.id, sub: 'Meeting' });

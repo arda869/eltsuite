@@ -1,10 +1,15 @@
-import { collection, doc, getDocs, query, updateDoc, where } from 'firebase/firestore';
+import { collection, doc, getDoc, getDocs, query, updateDoc, where } from 'firebase/firestore';
 import { auth, db } from './firebase';
 import { showUndo } from '../components/UndoToast';
-import { switchedMessage, type LessonMode } from './lessonMode';
+import { canTeachLive, switchedMessage, type LessonMode } from './lessonMode';
+import { KIND_LABEL, kindOfItem, NEW_SELF_PRACTICE } from './itemKind';
+import { isLive, liveRef, setLive, type LiveState } from './live';
+import { ask } from './ask';
+import { updateItem, type Item } from './classes';
+import { endRace } from '../flash/raceLive';
 
-// Switching a lesson between online and face-to-face: only its mode is written, so everything in
-// it (tasks, paper settings, versions, notes) stays as it was, and switching back loses nothing.
+// Changing a lesson's type (lessonMode.ts): only its mode is written, so everything in
+// it (tasks, paper settings, versions, notes) stays as it was, and changing back loses nothing.
 // A lesson file keeps its mode on its file; a class lesson on its item in the class.
 export type LessonAt = { fileId: string } | { classId: string; itemId: string };
 
@@ -21,8 +26,11 @@ async function write(at: LessonAt, mode: LessonMode) {
       Promise.all(shares.docs.filter((s) => s.get('kind') === 'lesson' && s.get('src.classId') === at.classId && s.get('src.itemId') === at.itemId).map((s) => updateDoc(s.ref, { 'item.mode': mode }))),
     ).catch(() => { /* the share keeps its old icon until it is next updated */ });
   }
-  // Lists open in this tab or another (search, My Files) show the new icon straight away.
-  const change: ModeChange = { at, mode };
+  announce({ at, mode });
+}
+
+// Lists open in this tab or another (search, My Files) show the new icon straight away.
+function announce(change: ModeChange) {
   window.dispatchEvent(new CustomEvent<ModeChange>(MODE_CHANGED, { detail: change }));
   try { const ch = new BroadcastChannel(MODE_CHANGED); ch.postMessage(change); ch.close(); } catch { /* no other tabs to tell */ }
 }
@@ -36,10 +44,45 @@ export function onModeChange(f: (c: ModeChange) => void): () => void {
   return () => { window.removeEventListener(MODE_CHANGED, here); ch?.close(); };
 }
 
-// Switch, then say so with Undo. The mode it had before (none for older lessons) is what Undo
-// puts back: an older lesson is online either way, so Undo writes online.
-export async function switchLessonMode(at: LessonAt, from: LessonMode, to: LessonMode) {
-  if (from === to) return;
+// A lesson being taught live right now stops being live when its new type has no live lesson, so the
+// teacher is asked first. Returns false when they keep it as it is.
+async function leaveLive(at: LessonAt, title: string): Promise<boolean> {
+  if ('fileId' in at) return true;
+  const state = await getDoc(liveRef(at.classId)).then((s) => (s.exists() ? (s.data() as LiveState) : null), () => null);
+  if (!isLive(state) || state!.itemId !== at.itemId) return true;
+  const ok = await ask(`${title ? `“${title}”` : 'This lesson'} is being taught live. Change it to a lesson with printouts? The live lesson ends for your learners. Their answers are kept.`, { ok: 'End it and change' });
+  if (!ok) return false;
+  await setLive(at.classId, { teaching: false, sync: false, board: null });
+  void endRace(at.classId).catch(() => {});
+  return true;
+}
+
+// Change a lesson's type, then say so with Undo. The type it had before (none for older lessons) is
+// what Undo puts back: an older lesson is online either way, so Undo writes online.
+export async function switchLessonMode(at: LessonAt, from: LessonMode, to: LessonMode, title = '') {
+  if (from === to) return false;
+  if (!canTeachLive(to) && !(await leaveLive(at, title))) return false;
   await write(at, to);
   showUndo(switchedMessage(to), () => write(at, from));
+  return true;
+}
+
+// Change what something in a class is: one of the three lesson types, or self-practice. Its tasks,
+// dates and answers stay as they are. An exam that stops being one opens its answers to learners and
+// can't be made an exam again, so that is asked first and has no Undo.
+export async function changeKind(classId: string, item: Item, to: LessonMode | 'self') {
+  const from = kindOfItem(item), at = { classId, itemId: item.id };
+  if (from === to || item.type === 'flashcards') return;
+  if (from !== 'self' && from !== 'exam' && to !== 'self') return void (await switchLessonMode(at, from, to, item.title));
+  if (from === 'self' && to !== 'self' && !canTeachLive(to) && !(await leaveLive(at, item.title))) return;
+  if (from === 'exam' && !(await ask(`Change the exam “${item.title}” to ${to === 'self' ? 'self-practice' : KIND_LABEL[to].toLowerCase()}? Learners can then open it without a timer, check their answers and see the right ones. You can’t make it an exam again.`, { ok: 'Change it' }))) return;
+  const patch = to === 'self' ? { type: NEW_SELF_PRACTICE } : { type: 'lesson' as const, mode: to };
+  await updateItem(classId, item.id, patch);
+  if (to !== 'self') announce({ at, mode: to });
+  if (from === 'exam') return;
+  const back = from === 'self' ? { type: item.type } : { type: 'lesson' as const, mode: from as LessonMode };
+  showUndo(to === 'self' ? `“${item.title}” is self-practice now. Learners do it in their own time.` : switchedMessage(to), async () => {
+    await updateItem(classId, item.id, back);
+    if (back.type === 'lesson') announce({ at, mode: from as LessonMode });
+  });
 }

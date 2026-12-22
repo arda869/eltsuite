@@ -1,3 +1,4 @@
+import { GROUP_ONE, groupOf } from '../lib/itemKind';
 import { useEffect, useMemo, useState } from 'react';
 import type { JSONContent } from '@tiptap/react';
 import { collection, getDocs, orderBy, query } from 'firebase/firestore';
@@ -26,7 +27,6 @@ type Row = { key: string; preview?: string; title: string; instructions: string;
 type Lesson = { id: string; title: string; type: string; tasks: Row[] };
 type Klass = { id: string; name: string; level: string; accent: string; lessons: Lesson[] };
 
-const TYPE: Record<string, string> = { lesson: 'Lesson', homework: 'Homework', exam: 'Exam', practice: 'Practice' };
 const textOf = (node: JSONContent | null | undefined, out: string[] = []): string[] => {
   if (!node || out.join(' ').length > 600) return out;
   if (node.text) out.push(node.text);
@@ -136,7 +136,7 @@ export function TaskFinder({ mode, classes: withClasses, here, picked, onPick }:
       </nav>
       {classes === null ? <p className="hint">Opening your classes…</p>
         : !c ? (classes.length ? <div className="tf-results">{classes.map(k => <button key={k.id} type="button" className="tf-row" style={{ ['--cc' as string]: k.accent }} onClick={() => setOpenClass(k.id)}><i className="tf-dot" /><span><strong>{k.name}</strong><small>{[k.level, `${k.lessons.length} ${k.lessons.length === 1 ? 'lesson' : 'lessons'}`].filter(Boolean).join(' · ')}</small></span><span aria-hidden="true">›</span></button>)}</div> : <p className="hint">No classes yet. Your classes’ lessons appear here once you make a class.</p>)
-        : !l ? (c.lessons.length ? <div className="tf-results">{c.lessons.map(x => <button key={x.id} type="button" className="tf-row" onClick={() => setOpenLesson(x.id)}><UiIcon name="task" size={18} /><span><strong>{x.title}{here && here.classId === c.id && here.itemId === x.id ? ' (this lesson)' : ''}</strong><small>{TYPE[x.type] ?? 'Lesson'} · {x.tasks.length} {x.tasks.length === 1 ? 'task' : 'tasks'}</small></span><span aria-hidden="true">›</span></button>)}</div> : <p className="hint">No lessons in this class yet.</p>)
+        : !l ? (c.lessons.length ? <div className="tf-results">{c.lessons.map(x => <button key={x.id} type="button" className="tf-row" onClick={() => setOpenLesson(x.id)}><UiIcon name="task" size={18} /><span><strong>{x.title}{here && here.classId === c.id && here.itemId === x.id ? ' (this lesson)' : ''}</strong><small>{GROUP_ONE[groupOf(x.type)]} · {x.tasks.length} {x.tasks.length === 1 ? 'task' : 'tasks'}</small></span><span aria-hidden="true">›</span></button>)}</div> : <p className="hint">No lessons in this class yet.</p>)
         : (l.tasks.length ? <div className="tf-results">{l.tasks.map(r => row(r, false))}</div> : <p className="hint">This lesson has no tasks yet.</p>)}
     </>;
   }

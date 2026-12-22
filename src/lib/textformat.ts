@@ -189,7 +189,6 @@ export function exportLesson(title: string, tasks: ExportTask[], withNotes = tru
     out.push(`## Task ${i + 1}: ${t.title}`);
     if (t.instructions) out.push('instructions: ' + t.instructions);
     out.push(`hidden: ${t.hidden ? 'yes' : 'no'}`, `locked: ${t.locked ? 'yes' : 'no'}`);
-    if (t.exam) out.push(`exam: ${t.exam.minutes ? t.exam.minutes + 'min' : 'yes'}`);
     if (t.layout && t.layout !== 'single') out.push('layout: ' + (t.layout === 'two-wide' ? 'two-columns 60/40' : t.layout === 'media' ? 'media-questions' : 'two-columns 50/50'));
     out.push('');
     (t.content.content ?? []).forEach((n) => block(n, out));
@@ -456,7 +455,7 @@ export function importLesson(text: string): ImportResult {
       if (key === 'hidden') cur.hidden = /^yes|true$/i.test(v);
       else if (key === 'locked') cur.locked = /^yes|true$/i.test(v);
       else if (key === 'instructions') cur.instructions = v;
-      else if (key === 'exam') cur.exam = /^(no|false)$/i.test(v) ? null : { minutes: Number((/(\d+)/.exec(v) ?? [])[1]) || null };
+      else if (key === 'exam') { /* exam mode can't be put on a task any more: the line is read and left out */ }
       else cur.layout = /60\/40|wide/.test(v) ? 'two-wide' : /media/.test(v) ? 'media' : /two/.test(v) ? 'two' : 'single';
       i++;
       continue;

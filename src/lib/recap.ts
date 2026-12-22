@@ -5,10 +5,11 @@ import { db } from './firebase';
 import type { Item } from './classes';
 import type { AnswerDoc, Task } from './tasks';
 import type { Entry } from './notebook';
+import { isSelfPractice } from './itemKind';
 import { minutesOf, type Attendance } from './reports';
 
 // After class, one recap per learner: tasks covered with scores, new vocabulary from the class
-// notebook, the teacher's comment, homework and attendance. The teacher reviews the drafts, then
+// notebook, the teacher's comment, self-practice and attendance. The teacher reviews the drafts, then
 // shares them with learners. A parent can be given a private link.
 
 export type RecapTask = { id: string; title: string; done: boolean; score: number | null; total: number | null };
@@ -60,9 +61,10 @@ export function buildRecaps(inp: Inputs, existing: Record<string, Recap>): Recap
     .map((e) => ({ word: e.data.word!, ...(e.data.def?.meaning ? { meaning: e.data.def.meaning } : {}), ...(e.data.def?.example ? { example: e.data.def.example } : {}) }));
   const firstSeen = Math.max(0, ...inp.attendance.filter((a) => a.itemId === inp.item.id).map((a) => a.firstAt));
   const date = inp.item.schedule?.at ?? (firstSeen || Date.now());
-  // homework set in the same topic and not yet due, or due after this lesson
+  // self-practice set in the same topic (kept as `homework`, its older name) and not yet due, or due
+  // after this lesson
   const homework: RecapHomework[] = inp.items
-    .filter((i) => i.type === 'homework' && !i.hidden && (!i.due || i.due >= date - 86400000) && (i.topicId ?? null) === (inp.item.topicId ?? null))
+    .filter((i) => (i.type === 'homework' || (isSelfPractice(i.type) && !!i.due)) && !i.hidden && (!i.due || i.due >= date - 86400000) && (i.topicId ?? null) === (inp.item.topicId ?? null))
     .sort((a, b) => (a.due ?? Infinity) - (b.due ?? Infinity))
     .slice(0, 5)
     .map((i) => ({ id: i.id, title: i.title, due: i.due ?? null }));

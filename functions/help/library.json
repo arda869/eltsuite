@@ -1147,11 +1147,11 @@
         "How do I move an item to another topic?"
       ],
       "keywords": "organise topics and lesson order how do i put lessons into units? can i reorder lessons? how do i move an item to another topic?",
-      "summary": "Topics group lessons, homework, exams and practice inside a class.",
+      "summary": "Topics group lessons and self-practice inside a class.",
       "steps": [
-        "Choose New topic and give it a name, then add your class work.",
-        "Use Move to topic on an item to move it, and Move up or Move down to change item order.",
-        "Topic controls can collapse, hide or lock the whole topic. Check these settings when an item appears missing to learners."
+        "On the class page, choose Add, then Topic, and give it a name. Then use Add to put lessons and self-practice in it.",
+        "Open the menu at the end of a lesson’s row. Move to topic puts it in another topic, and Move up or Move down changes the order.",
+        "Choose a topic’s name to fold or open it. A topic whose lessons are all taught starts folded. Its menu renames, hides or locks the whole topic. Check these settings when an item appears missing to learners."
       ],
       "source": "src/components/LessonsTab.tsx",
       "href": "/classes",
@@ -1169,18 +1169,18 @@
     {
       "id": "work-types",
       "category": "Classes and lessons",
-      "title": "Make homework, exams and practice",
+      "title": "Lesson types and self-practice",
       "questions": [
-        "How do I create homework?",
-        "Can I create an exam?",
-        "What is the difference between lesson and practice?"
+        "How do I set homework?",
+        "What are the three lesson types?",
+        "What is self-practice?"
       ],
-      "keywords": "create homework, exams and practice how do i create homework? can i create an exam? what is the difference between lesson and practice?",
-      "summary": "The same class can hold lesson, homework, exam and practice items. Each contains editable tasks.",
+      "keywords": "lesson types and self-practice how do i set homework? what are the three lesson types? what is self-practice? online face-to-face devices printouts practice exam",
+      "summary": "A class holds lessons and self-practice. A lesson is online, face-to-face with devices, or face-to-face with printouts. Self-practice is a set of tasks or flashcards that learners do in their own time.",
       "steps": [
-        "Choose Add lesson, homework, exam or practice and select the type you want.",
-        "Enter the title and set a due date or lesson time when appropriate. You can change the Type control on an existing item.",
-        "Add tasks, check the access settings, then preview the item before sharing. A due date and a visibility/lock control are separate settings."
+        "On the class page, choose Add, then one of the three lesson types or Self-practice.",
+        "Enter a name and choose its topic. Add a date if you want one. To change the type later, open the menu at the end of its row and choose Change type. Its tasks and answers stay.",
+        "An online lesson can use the video room and has a PDF to send. A lesson with devices can be taught live and printed. A lesson with printouts is for paper: learners see its name and date, and get the pages in class. Exams made before still work, but new ones can’t be made."
       ],
       "source": "src/components/LessonsTab.tsx; src/pages/LessonEditor.tsx",
       "href": "/classes",
@@ -1262,12 +1262,12 @@
       "questions": [
         "How do I import existing materials?",
         "Can I turn a worksheet into an interactive lesson?",
-        "Can I rebuild homework from a PDF?"
+        "Can I rebuild a PDF as self-practice?"
       ],
-      "keywords": "rebuild existing teaching materials how do i import existing materials? can i turn a worksheet into an interactive lesson? can i rebuild homework from a pdf?",
+      "keywords": "rebuild existing teaching materials how do i import existing materials? can i turn a worksheet into an interactive lesson? can i rebuild a pdf as self-practice? homework",
       "summary": "Import existing materials rebuilds a source into editable native activities for review.",
       "steps": [
-        "In your class, choose Import existing materials beside Make with AI and choose Lesson, Homework, Exam or Practice. In an open lesson, use the import option when adding a task.",
+        "In your class, choose Import existing materials beside Make with AI and choose what it becomes. In an open lesson, use the import option when adding a task.",
         "Upload a supported file or paste the source. Page range and Changes or focus are optional for a source within the limits. Confirm that you have permission to upload and adapt it.",
         "Choose Rebuild materials, check and edit every task and answer key, then confirm review and Add reviewed material. New whole items are saved hidden so you can check them before release."
       ],
@@ -2078,9 +2078,9 @@
       "questions": [
         "Why can my student not log in?",
         "The class code or PIN is not working.",
-        "Why can a learner not open their homework?"
+        "Why can a learner not open their self-practice?"
       ],
-      "keywords": "help a learner who cannot sign in why can my student not log in? the class code or pin is not working. why can a learner not open their homework?",
+      "keywords": "help a learner who cannot sign in why can my student not log in? the class code or pin is not working. why can a learner not open their self-practice? homework",
       "summary": "Check sign-in details and work access separately. Hidden or locked work can be unavailable even after a successful sign-in.",
       "steps": [
         "Check the learner site, current class code, exact learner name and current PIN privately.",
@@ -2223,12 +2223,12 @@
       "questions": [
         "Where are learner notes?",
         "How do I open the notebook?",
-        "What is the class portfolio?"
+        "Where is a learner’s portfolio?"
       ],
-      "keywords": "use learner notebooks and portfolios where are learner notes? how do i open the notebook? what is the class portfolio?",
-      "summary": "Notebook tools and the class Portfolio tab help keep learning notes and evidence alongside class work.",
+      "keywords": "use learner notebooks and portfolios where are learner notes? how do i open the notebook? where is a learner’s portfolio?",
+      "summary": "Notebook tools and each learner’s portfolio help keep learning notes and evidence alongside class work.",
       "steps": [
-        "Open the notebook controls in the lesson or the class Portfolio tab, depending on what you want to review.",
+        "Open the notebook controls in the lesson. For a portfolio, open the class’s Learners tab, choose the learner, then Portfolio.",
         "Use the available learner and item controls to find the relevant entries.",
         "Check each entry’s sharing context before adding sensitive information. A learner notebook, teacher Notes and a class-shared document are different spaces."
       ],

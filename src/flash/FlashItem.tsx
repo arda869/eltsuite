@@ -10,7 +10,7 @@ import { useOf, wayLabel } from './deck';
 import { doneLabel } from './classReport';
 import './modes.css';
 
-// A flashcard item in Classes, beside lessons, homework and exams. The teacher sets it up and sees
+// A flashcard item in Classes, one kind of self-practice. The teacher sets it up and sees
 // each learner's progress; learners study the cards the ways the teacher chose.
 
 const due = (ms?: number | null) => (ms ? new Date(ms).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }) : '');

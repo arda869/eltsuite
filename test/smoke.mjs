@@ -4747,7 +4747,7 @@ const J = {
     await axe(s.p, 'My Files on a phone', A11Y_FOUND);
     return s;
   },
-  'Lessons are online or face-to-face: My Files asks, each mode keeps its own options and icon': async (b) => {
+  'Lessons come in three types: My Files asks, each mode keeps its own options and icon': async (b) => {
     const s = await session(b);
     const open = async (label) => {
       await s.p.goto(`${BASE}/my-files`);
@@ -4773,7 +4773,7 @@ const J = {
     if (await online.getByRole('dialog', { name: 'Worksheet' }).count()) throw new Error('An online lesson should not open the worksheet.');
     await notPrinted.getByRole('button', { name: 'Cancel', exact: true }).click();
     await online.close();
-    const f2f = await open('Face-to-face lesson');
+    const f2f = await open('Face-to-face, with printouts');
     if (await f2f.locator('.lf-topbar-actions button[aria-label="As a learner"]').count()) throw new Error('A face-to-face lesson has no As a learner view.');
     await f2f.locator('.task-list').first().waitFor().then(()=>f2f.evaluate(() => (localStorage.setItem('ll.sheetView','1'),window.dispatchEvent(new CustomEvent('elt:lesson-view',{detail:'paper'})))));
     await printWorksheet(f2f);
@@ -4786,7 +4786,8 @@ const J = {
       if (await f2f.getByRole('menuitem', { name: /^(✓ )?(Online|Face-to-face) lesson/ }).count()) throw new Error('The Lesson menu should not repeat the online or face-to-face switch.');
       await f2f.keyboard.press('Escape');
     }
-    await f2f.locator('.lesson-mode-line').getByRole('button', { name: 'Change to online', exact: true }).click();
+    await f2f.locator('.lesson-mode-line').getByRole('button', { name: 'Change how this lesson is taught' }).click();
+    await f2f.getByRole('menuitemradio', { name: 'Online lesson', exact: true }).click();
     await see(f2f, '.lf-topbar-actions button[aria-label="As a learner"]', 'As a learner after switching to online');
     await f2f.close();
     await s.p.goto(`${BASE}/my-files?show=files`);
@@ -4811,7 +4812,7 @@ const J = {
     }, { classId, itemId, title });
     // In the class, the older lesson shows the screen: it is online.
     await s.p.goto(`${BASE}/class/${classId}`);
-    await see(s.p, `a.title:has-text("${title}") .item-mode-ic.m-online`, 'the online icon on the older lesson in the class');
+    await see(s.p, `.cw-row:has-text("${title}") .kind-tile[data-kind="online"]`, 'the online icon on the older lesson in the class');
     // Search, open in this tab, shows the screen too.
     await s.p.getByRole('button', { name: 'Search ELT Suite' }).click();
     await s.p.locator('.sp-input').fill('Present perfect experiences');
@@ -4841,15 +4842,21 @@ const J = {
     if (looks.off === looks.on || looks.cursor === 'pointer') throw new Error(`A greyed-out menu item should look greyed out, not like the others (${JSON.stringify(looks)}).`);
     await ed.keyboard.press('Escape');
     const tasksBefore = await ed.evaluate(({ classId, itemId }) => Object.keys(JSON.parse(localStorage.getItem('mockfs'))).filter((k) => k.startsWith(`classes/${classId}/items/${itemId}/tasks/`)).length, { classId, itemId });
-    await sw.getByRole('button', { name: 'Change to face-to-face', exact: true }).click();
-    await see(ed, '.undo-toast:has-text("This lesson is face-to-face now. You can print it as a worksheet.")', 'the switched message with Undo');
+    const change = sw.getByRole('button', { name: 'Change how this lesson is taught' });
+    await change.click();
+    await ed.getByRole('menuitemradio', { name: 'Face-to-face, with printouts', exact: true }).click();
+    await see(ed, '.undo-toast:has-text("This is a face-to-face lesson with printouts now. You can print it as a worksheet.")', 'the switched message with Undo');
     // Face-to-face shows the lesson on paper.
     await see(ed, '.sh-split', 'the paper view after switching to face-to-face');
     // Undo puts it back, and the line says online again.
     await ed.locator('.undo-toast-btn').click();
     await ed.waitForFunction(() => document.querySelector('.lesson-mode-line')?.getAttribute('data-mode') === 'online');
-    // Switch again with the keyboard: Change is a button, so Enter works.
-    await sw.getByRole('button', { name: 'Change to face-to-face', exact: true }).focus();
+    // Switch again with the keyboard: Change opens the three types, with the arrows and Enter.
+    await change.focus();
+    await ed.keyboard.press('Enter');
+    await ed.waitForFunction(() => document.activeElement?.getAttribute('role') === 'menuitemradio');
+    await ed.keyboard.press('ArrowDown');
+    await ed.keyboard.press('ArrowDown');
     await ed.keyboard.press('Enter');
     await ed.waitForFunction(() => document.querySelector('.lesson-mode-line')?.getAttribute('data-mode') === 'f2f');
     const after = await ed.evaluate(({ classId, itemId }) => { const fs = JSON.parse(localStorage.getItem('mockfs')); return { mode: fs[`classes/${classId}/items/${itemId}`].mode, tasks: Object.keys(fs).filter((k) => k.startsWith(`classes/${classId}/items/${itemId}/tasks/`)).length, share: fs['shares/sh-own']?.item?.mode }; }, { classId, itemId });
@@ -4865,34 +4872,274 @@ const J = {
     await see(s.p, '.al-row:has-text("A face-to-face shared lesson") .file-ic.ls-f2f', 'the face-to-face icon on a shared lesson');
     // The row says it in words too, as My Files does, for anyone who cannot see the icon.
     await see(s.p, '.al-row:has-text("An older shared lesson") .al-meta:has-text("Online lesson")', 'the words Online lesson on an older shared lesson');
-    await see(s.p, '.al-row:has-text("A face-to-face shared lesson") .al-meta:has-text("Face-to-face lesson")', 'the words Face-to-face lesson on a shared lesson');
+    await see(s.p, '.al-row:has-text("A face-to-face shared lesson") .al-meta:has-text("Face-to-face, with printouts")', 'the words Face-to-face, with printouts on a shared lesson');
     await s.p.getByRole('tab', { name: /^Shared by me/ }).click();
     await see(s.p, `.al-row:has-text("${title}") .file-ic.ls-f2f`, 'my shared lesson shows face-to-face after the switch', 20000);
     await axe(s.p, 'Shared with me lesson icons', A11Y_FOUND);
     return s;
   },
-  'Lesson modes on a phone: the switch in the class list fits the screen and switches the lesson, with Undo (SOW-002, 3.14)': async (b) => {
+  'Lesson types on a phone: a lesson changes type from its row, and Undo puts it back (SOW-002, 3.14)': async (b) => {
     const s = await session(b); const p = s.p;
     const { classId, itemId } = s.demo;
-    const title = 'Present perfect: experiences';
     await p.setViewportSize({ width: 390, height: 844 });
     await p.goto(`${BASE}/class/${classId}`);
-    const row = p.locator('li.item', { has: p.locator(`a.title:has-text("${title}")`) }).first();
-    await see(p, `a.title:has-text("${title}") .item-mode-ic.m-online`, 'the online icon on the lesson, on a phone');
-    await row.locator('.when-chip, [aria-label="Set when it happens"]').first().click();
-    const sw = row.locator('.lesson-mode-switch');
-    await sw.waitFor();
-    // Every part of the row that opens stays on the screen: the date, the switch and the video link.
-    const off = await row.locator('.item-extra').evaluate((x) => [x, ...x.querySelectorAll('input, .lesson-mode-switch, .lesson-mode-switch button')].map((e) => { const r = e.getBoundingClientRect(); return { what: e.className || e.type, left: Math.round(r.left), right: Math.round(r.right) }; }).filter((r) => r.left < 0 || r.right > innerWidth));
-    if (off.length) throw new Error('On a phone the online or face-to-face switch runs off the screen: ' + JSON.stringify(off));
-    if (await p.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1)) throw new Error('The class page scrolls sideways on a phone with the switch open.');
-    await sw.getByRole('radio', { name: 'Face-to-face', exact: true }).click();
-    await see(p, '.undo-toast:has-text("This lesson is face-to-face now")', 'the switched message with Undo, on a phone');
-    await see(p, `a.title:has-text("${title}") .item-mode-ic.m-f2f`, 'the board icon as soon as the lesson is switched, on a phone');
-    if ((await p.evaluate((k) => JSON.parse(localStorage.getItem('mockfs'))[k]?.mode, `classes/${classId}/items/${itemId}`)) !== 'f2f') throw new Error('The lesson should be saved as face-to-face.');
-    await axe(p, 'Lesson mode switch in the class list on a phone', A11Y_FOUND);
+    const row = p.locator(`#item-${itemId}`);
+    await see(p, `#item-${itemId} .kind-tile[data-kind="online"]`, 'the online icon on the lesson, on a phone');
+    // The bar has room for the class's name and its ⋯, which holds Invite learners, Search and Help.
+    const places = await p.evaluate(() => ['.cw-bar-more button'].map((q) => { const e = [...document.querySelectorAll(q)].find((x) => x.getBoundingClientRect().width); const r = e?.getBoundingClientRect(); return r ? { q, left: r.left, right: r.right, on: e.contains(document.elementFromPoint(r.left + 6, r.top + r.height / 2)) } : { q }; }));
+    if (places[0].left === undefined || places[0].left < 0 || places[0].right > 390 || !places[0].on) throw new Error('On a phone the class’s ⋯ is not in the bar: ' + JSON.stringify(places));
+    await p.getByRole('button', { name: 'Class actions', exact: true }).click();
+    for (const name of ['Invite learners', 'Search', 'Help', 'Class settings']) await p.getByRole('menuitem', { name, exact: true }).waitFor();
+    await p.keyboard.press('Escape');
+    await row.getByRole('button', { name: /^More for / }).click();
+    await p.getByRole('menuitem', { name: 'Change type…', exact: true }).click();
+    const paper = p.getByRole('menuitemradio', { name: 'Face-to-face, with printouts', exact: true });
+    await paper.waitFor();
+    // Every type fits on the screen.
+    const off = await p.getByRole('menuitemradio').evaluateAll((all) => all.map((e) => { const r = e.getBoundingClientRect(); return { what: e.textContent, left: Math.round(r.left), right: Math.round(r.right), bottom: Math.round(r.bottom) }; }).filter((r) => r.left < 0 || r.right > innerWidth || r.bottom > innerHeight));
+    if (off.length) throw new Error('On a phone the lesson types run off the screen: ' + JSON.stringify(off));
+    if (await p.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1)) throw new Error('The class page scrolls sideways on a phone with the types open.');
+    await paper.click();
+    await see(p, '.undo-toast:has-text("This is a face-to-face lesson with printouts now")', 'the changed message with Undo, on a phone');
+    await see(p, `#item-${itemId} .kind-tile[data-kind="f2f"]`, 'the printouts icon as soon as the lesson changes, on a phone');
+    if ((await p.evaluate((k) => JSON.parse(localStorage.getItem('mockfs'))[k]?.mode, `classes/${classId}/items/${itemId}`)) !== 'f2f') throw new Error('The lesson should be saved as face-to-face with printouts.');
+    await axe(p, 'The class page on a phone after a lesson changes type', A11Y_FOUND);
     await p.locator('.undo-toast-btn').click();
-    await see(p, `a.title:has-text("${title}") .item-mode-ic.m-online`, 'the screen icon again after Undo, on a phone');
+    await see(p, `#item-${itemId} .kind-tile[data-kind="online"]`, 'the online icon again after Undo, on a phone');
+    return s;
+  },
+  'The class page: every action of a lesson, a topic and the class is in its ⋯, with the keyboard too': async (b) => {
+    const s = await session(b); const p = s.p;
+    const { classId, itemId } = s.demo;
+    const stored = (path) => p.evaluate((k) => JSON.parse(localStorage.getItem('mockfs'))[k] ?? null, `classes/${classId}/${path}`);
+    const until = async (path, test, what) => { for (let n = 0; n < 60; n++) { if (test(await stored(path))) return; await p.waitForTimeout(100); } throw Error(what + ': ' + JSON.stringify(await stored(path))); };
+    await p.evaluate(({ classId, itemId }) => {
+      const fs = JSON.parse(localStorage.getItem('mockfs')), root = `classes/${classId}/`;
+      for (const k of Object.keys(fs)) if (k.startsWith(root + 'topics/')) delete fs[k];
+      const topic = (id, name, order) => { fs[root + 'topics/' + id] = { name, order, createdAt: 1, hidden: false, locked: false }; };
+      topic('tp-now', 'Unit two', 0); topic('tp-done', 'Unit one', 1); topic('tp-empty', 'Unit three', 2);
+      const base = fs[root + 'items/' + itemId], day = 86400000, make = (id, x) => { fs[root + 'items/' + id] = { ...base, hidden: false, locked: false, schedule: null, due: null, ...x }; };
+      make(itemId, { title: 'First lesson', topicId: 'tp-now', order: 0, schedule: { at: Date.now() + 2 * day } });
+      make('cw-second', { title: 'Second lesson', topicId: 'tp-now', order: 1 });
+      make('cw-old1', { title: 'Taught one', topicId: 'tp-done', order: 0, schedule: { at: Date.now() - 9 * day } });
+      make('cw-old2', { title: 'Taught two', topicId: 'tp-done', order: 1, schedule: { at: Date.now() - 8 * day } });
+      localStorage.setItem('mockfs', JSON.stringify(fs));
+    }, { classId, itemId });
+    await p.goto(`${BASE}/class/${classId}`);
+    const row = p.locator('#item-cw-second');
+    await row.waitFor();
+    // The next lesson has a date: its card teaches it live or opens it.
+    const next = p.getByRole('region', { name: 'Next lesson' });
+    await next.getByText('First lesson').waitFor();
+    if (!/teach=1/.test(await next.getByRole('link', { name: 'Teach live', exact: true }).getAttribute('href'))) throw Error('Teach live on the next lesson should start teaching.');
+    await next.getByRole('link', { name: 'Open the lesson', exact: true }).waitFor();
+    // A topic whose lessons are all taught starts folded; opening it is remembered.
+    const done = p.getByRole('button', { name: /^Unit one/ });
+    if (await done.getAttribute('aria-expanded') !== 'false' || !/2 lessons, all taught/.test(await done.innerText())) throw Error('A topic whose lessons are all taught should start folded: ' + (await done.innerText()));
+    await done.focus(); await p.keyboard.press('Enter');
+    await p.locator('#item-cw-old1').waitFor();
+    await p.reload();
+    await p.locator('#item-cw-old1').waitFor();
+    await p.getByRole('button', { name: /^Unit one/ }).click();
+    await p.locator('#item-cw-old1').waitFor({ state: 'detached' });
+    // A lesson's ⋯ opens with the keyboard and holds everything.
+    const menu = async (r = row) => { await r.getByRole('button', { name: /^More for / }).focus(); await p.keyboard.press('Enter'); await p.getByRole('menu').first().waitFor(); };
+    const choose = async (name) => { await p.getByRole('menuitem', { name }).first().focus(); await p.keyboard.press('Enter'); };
+    const names = async () => (await p.locator('[role="menu"] [role="menuitem"]').allInnerTexts()).map((t) => t.split('\n')[0].trim());
+    await menu();
+    const has = await names();
+    const want = ['Set a date', 'Hide from learners', 'Lock', 'Move to topic…', 'Move up', 'Move down', 'Change type…', 'Results', 'Lesson recap…', 'PDF to send…', 'Duplicate', 'Copy as…', 'Copy to another class…', 'Share with colleagues…', 'Delete'];
+    if (has.join('|') !== want.join('|')) throw Error('A lesson’s ⋯ has ' + has.join(', '));
+    await axe(p, 'Class page with a lesson’s menu', A11Y_FOUND);
+    await choose('Hide from learners');
+    await until('items/cw-second', (i) => i.hidden === true, 'The lesson should be hidden');
+    await row.getByText('Hidden', { exact: true }).waitFor();
+    await menu(); await choose('Show to learners');
+    await until('items/cw-second', (i) => i.hidden === false, 'The lesson should be shown again');
+    await menu(); await choose(/^Lock/);
+    await until('items/cw-second', (i) => i.locked === true, 'The lesson should be locked');
+    await row.getByText('Locked', { exact: true }).waitFor();
+    await menu(); await choose('Unlock');
+    await until('items/cw-second', (i) => i.locked === false, 'The lesson should be unlocked');
+    await menu(); await choose('Move up');
+    await p.waitForFunction(() => document.querySelector('.cw-row')?.id === 'item-cw-second');
+    // The date, with its own video link for an online lesson.
+    await menu(); await choose('Set a date');
+    const when = p.getByRole('dialog', { name: 'When it happens' });
+    await when.getByLabel('Date and time').fill('2031-05-06T18:30');
+    await when.getByLabel(/^Video link/).fill('https://meet.example.com/abc');
+    await when.getByRole('button', { name: 'Save', exact: true }).click();
+    await when.waitFor({ state: 'detached' });
+    await until('items/cw-second', (i) => i.schedule?.url === 'https://meet.example.com/abc' && new Date(i.schedule.at).getFullYear() === 2031, 'The date and link should be saved');
+    // Moving to another topic, results, sharing and copying.
+    await menu(); await choose('Move to topic…');
+    await p.getByRole('menuitemradio', { name: 'Unit three', exact: true }).click();
+    await until('items/cw-second', (i) => i.topicId === 'tp-empty', 'The lesson should move to Unit three');
+    await menu(); await choose('Duplicate');
+    await p.locator('.cw-row', { hasText: 'Second lesson (copy)' }).waitFor({ timeout: 30000 });
+    await menu(); await choose('Copy to another class…');
+    await p.getByRole('dialog').first().waitFor(); await p.keyboard.press('Escape'); await p.getByRole('dialog').first().waitFor({ state: 'detached' });
+    await menu(); await choose('Share with colleagues…');
+    await p.getByRole('dialog').first().waitFor(); await p.keyboard.press('Escape'); await p.getByRole('dialog').first().waitFor({ state: 'detached' });
+    const copy = p.locator('.cw-row', { hasText: 'Second lesson (copy)' });
+    await menu(copy); await choose('Delete');
+    await p.getByRole('dialog').getByText('You can’t undo this.', { exact: false }).waitFor();
+    await p.getByRole('button', { name: 'Delete lesson', exact: true }).click();
+    await copy.waitFor({ state: 'detached' });
+    // A topic's ⋯: add to it, rename, hide, lock, move and delete (only when it is empty).
+    const topicMenu = async (name) => { await p.getByRole('button', { name: `More for the topic ${name}`, exact: true }).focus(); await p.keyboard.press('Enter'); await p.getByRole('menu').first().waitFor(); };
+    await topicMenu('Unit two');
+    if ((await names()).join('|') !== 'Add to this topic…|Rename|Hide from learners|Lock|Move up|Move down|Delete topic') throw Error('A topic’s ⋯ has ' + (await names()).join(', '));
+    if (!await p.getByRole('menuitem', { name: /^Delete topic/ }).isDisabled()) throw Error('A topic with lessons in it should not be deleted.');
+    await choose('Rename');
+    await p.getByRole('textbox', { name: 'Topic name' }).fill('Unit two, again'); await p.keyboard.press('Enter');
+    await until('topics/tp-now', (t) => t.name === 'Unit two, again', 'The topic should be renamed');
+    await topicMenu('Unit two, again'); await choose('Hide from learners');
+    await until('topics/tp-now', (t) => t.hidden === true, 'The topic should be hidden');
+    await topicMenu('Unit two, again'); await choose(/^Lock/);
+    await until('topics/tp-now', (t) => t.locked === true, 'The topic should be locked');
+    await topicMenu('Unit two, again'); await choose('Move down');
+    await p.waitForFunction(() => document.querySelectorAll('.cw-topic .topic-name')[1]?.textContent === 'Unit two, again');
+    // The class's own ⋯.
+    await p.keyboard.press('Escape');
+    await p.getByRole('button', { name: 'Class actions', exact: true }).focus(); await p.keyboard.press('Enter');
+    await p.getByRole('menuitem', { name: 'Class settings', exact: true }).waitFor();
+    const all = (await names()).join('|');
+    for (const t of ['Class settings', 'Send an announcement', 'ideo room', 'Archive class', 'Delete class…']) if (!all.includes(t)) throw Error(`The class’s ⋯ has no ${t}: ${all}`);
+    await p.keyboard.press('Escape');
+    // An old link to the Portfolio tab lands on Learners, and the learner opened there shows their portfolio.
+    await p.goto(`${BASE}/class/${classId}?tab=portfolio`);
+    await p.locator('.learners').first().waitFor();
+    await axe(p, 'Class page, Learners', A11Y_FOUND);
+    return s;
+  },
+  '+ Add on the class page: each lesson type, self-practice and a topic, with the keyboard': async (b) => {
+    const s = await session(b); const p = s.p;
+    const { classId } = s.demo;
+    const found = (title) => p.evaluate(({ c, title }) => { const e = Object.entries(JSON.parse(localStorage.getItem('mockfs'))).find(([k, v]) => new RegExp(`^classes/${c}/(items|topics)/[^/]+$`).test(k) && (v.title ?? v.name) === title); return e ? { id: e[0].split('/').pop(), ...e[1] } : null; }, { c: classId, title });
+    const add = async (label) => {
+      await p.goto(`${BASE}/class/${classId}`);
+      await p.getByRole('button', { name: 'Add', exact: true }).focus(); await p.keyboard.press('Enter');
+      const all = (await p.getByRole('menuitem').allInnerTexts()).map((t) => t.split('\n')[0].trim()).join('|');
+      if (all !== 'Online lesson|Face-to-face, with devices|Face-to-face, with printouts|Self-practice|Topic|From the Resource Hub') throw Error('+ Add offers ' + all);
+      await p.getByRole('menuitem', { name: label, exact: true }).focus(); await p.keyboard.press('Enter');
+      return p.getByRole('dialog', { name: label === 'Topic' ? 'New topic' : label, exact: true });
+    };
+    let box = await add('Topic');
+    await box.getByLabel('Name', { exact: true }).fill('Added topic'); await p.keyboard.press('Enter');
+    await p.locator('.topic-name', { hasText: 'Added topic' }).waitFor();
+    const topic = await found('Added topic');
+    for (const [label, mode, kind] of [['Online lesson', 'online', 'online'], ['Face-to-face, with devices', 'devices', 'devices'], ['Face-to-face, with printouts', 'f2f', 'f2f'], ['Self-practice', undefined, 'self']]) {
+      box = await add(label);
+      // The name is ready to type and the topic is chosen already: Enter adds it, and it opens.
+      await p.waitForFunction(() => document.activeElement?.matches('.add-to-class input'));
+      if (label === 'Online lesson') await axe(p, 'Add a lesson to a class', A11Y_FOUND);
+      const title = 'New: ' + label;
+      if (kind === 'devices') await box.getByLabel(/^Date/).fill('2031-05-06T18:30');
+      if (kind === 'self') await box.getByLabel(/^Due/).fill('2031-05-06T18:30');
+      await box.getByLabel('Name', { exact: true }).fill(title); await p.keyboard.press('Enter');
+      await p.waitForURL(/\/lesson\//);
+      const it = await found(title);
+      if (it.mode !== mode || it.type !== (kind === 'self' ? 'practice' : 'lesson') || it.topicId !== topic.id) throw Error(`${label} was stored as ${JSON.stringify(it)}`);
+      if (kind === 'devices' && !it.schedule?.at) throw Error('The lesson’s date was not kept.');
+      if (kind === 'self' && !it.due) throw Error('The due date was not kept.');
+      await p.goto(`${BASE}/class/${classId}`);
+      await p.locator(`#item-${it.id} .kind-tile[data-kind="${kind}"]`).waitFor();
+    }
+    return s;
+  },
+  'A lesson with printouts has nothing live, and learners get it on paper': async (b) => {
+    const s = await session(b); const p = s.p;
+    const { classId, itemId } = s.demo;
+    await p.evaluate(({ classId, itemId }) => {
+      const fs = JSON.parse(localStorage.getItem('mockfs')), root = `classes/${classId}/items/`;
+      for (const k of Object.keys(fs)) if (k.startsWith(root) && k.split('/').length === 4 && k !== root + itemId) fs[k] = { ...fs[k], schedule: null };
+      fs[root + itemId] = { ...fs[root + itemId], title: 'Pages for class', type: 'lesson', mode: 'f2f', hidden: false, locked: false, schedule: { at: Date.now() + 86400000 } };
+      localStorage.setItem('mockfs', JSON.stringify(fs));
+    }, { classId, itemId });
+    await p.goto(`${BASE}/class/${classId}`);
+    const next = p.getByRole('region', { name: 'Next lesson' });
+    await next.getByRole('button', { name: 'Print', exact: true }).waitFor();
+    if (await next.getByText('Teach live').count()) throw Error('A lesson with printouts should not be taught live.');
+    await p.getByRole('button', { name: 'More for Pages for class', exact: true }).click();
+    const all = (await p.getByRole('menuitem').allInnerTexts()).map((t) => t.split('\n')[0].trim());
+    if (!all.includes('Print…') || all.some((t) => /Results|recap|PDF to send|live/i.test(t))) throw Error('A lesson with printouts offers ' + all.join(', '));
+    await p.keyboard.press('Escape');
+    // In the lesson: Print is the main action, nothing starts teaching (a teaching link neither), and there
+    // are no recap, results, checking choices or view as a learner. Its type is in the File menu.
+    await p.goto(`${BASE}/class/${classId}/lesson/${itemId}?teach=1`);
+    const bar = p.getByRole('menubar', { name: 'Lesson menus' });
+    await bar.waitFor({ timeout: 30000 });
+    await p.locator('.topbar-right').getByRole('button', { name: 'Print', exact: true }).waitFor();
+    if (await p.getByRole('button', { name: /^(Teach live|As a learner)$/ }).count()) throw Error('A lesson with printouts should not offer Teach live or As a learner.');
+    await p.waitForTimeout(800);
+    if (await p.evaluate((c) => JSON.parse(localStorage.getItem('mockfs'))[`classes/${c}/live/state`]?.teaching === true, classId)) throw Error('A teaching link should not start a lesson with printouts.');
+    for (const [menu, not] of [['Teach', /Teach live|After checking|video room/i], ['File', /recap/i], ['Tools', /How learners are doing/]]) {
+      await bar.getByRole('menuitem', { name: menu, exact: true }).click();
+      const rows = (await p.getByRole('menu', { name: menu, exact: true }).locator('[role="menuitem"]').allInnerTexts()).join('|');
+      if (not.test(rows)) throw Error(`In a lesson with printouts, ${menu} offers ${rows}`);
+      if (menu === 'File') {
+        await p.getByRole('menu', { name: 'File', exact: true }).getByRole('menuitem', { name: 'Lesson type', exact: true }).click();
+        const types = (await p.getByRole('menu', { name: 'Lesson type', exact: true }).locator('[role^="menuitem"]').allInnerTexts()).map((t) => t.trim()).join('|');
+        if (types !== 'Online lesson|Face-to-face, with devices|Face-to-face, with printouts|Self-practice') throw Error('Lesson type offers ' + types);
+        await p.keyboard.press('Escape');
+      }
+      await p.keyboard.press('Escape');
+    }
+    await axe(p, 'A lesson with printouts, for the teacher', A11Y_FOUND);
+    // The learner sees its name and date, and no tasks to open.
+    await p.goto(`${BASE}/dev.html?as=Mia`);
+    await p.waitForFunction(async () => !!window.__mockReady && (await window.__mockReady, sessionStorage.getItem('mockuid') !== 'teacher1'));
+    await p.goto(`${BASE}/`);
+    await p.getByText('On paper in class', { exact: false }).first().waitFor({ timeout: 30000 });
+    if (await p.locator(`a[href*="/learn/${itemId}"]`).count()) throw Error('A lesson with printouts should not open for learners.');
+    await axe(p, 'Learner home with a lesson on paper', A11Y_FOUND);
+    await p.goto(`${BASE}/learn/${itemId}`);
+    await p.locator('.paper-lesson-card').waitFor({ timeout: 30000 });
+    if (await p.locator('.task-title').count()) throw Error('The tasks of a lesson with printouts should not show.');
+    await axe(p, 'A lesson on paper, for a learner', A11Y_FOUND);
+    return s;
+  },
+  'Homework and exams made before: homework is self-practice with its date, and an exam keeps its hand-in and its locked answers': async (b) => {
+    const s = await session(b); const p = s.p;
+    const { classId, itemId } = s.demo;
+    await p.evaluate(({ classId, itemId }) => {
+      const fs = JSON.parse(localStorage.getItem('mockfs')), root = `classes/${classId}/items/`, base = fs[root + itemId];
+      const gap = { kind: 'task', title: 'Finish the sentence', instructions: 'Write one word.', order: 0, hidden: false, locked: false, content: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Yesterday I ' }, { type: 'gap', attrs: { id: 'g' } }, { type: 'text', text: ' home.' }] }] } };
+      const make = (id, x) => { fs[root + id] = { ...base, hidden: false, locked: false, schedule: null, due: null, taskCount: 1, mode: undefined, ...x }; fs[`${root}${id}/tasks/${id}-t`] = gap; fs[`${root}${id}/tasks/${id}-t/private/key`] = { g: { kind: 'gap', answers: ['went'] } }; };
+      make('old-homework', { title: 'Older homework', type: 'homework', due: Date.now() + 2 * 86400000 });
+      make('old-exam', { title: 'Older exam', type: 'exam', exam: { minutes: null }, examReleased: false });
+      localStorage.setItem('mockfs', JSON.stringify(fs));
+    }, { classId, itemId });
+    // The teacher: homework shows as self-practice with its due date; the exam still says Exam, and its
+    // copy is self-practice.
+    await p.goto(`${BASE}/class/${classId}`);
+    await p.locator('#item-old-homework .kind-tile[data-kind="self"]').waitFor();
+    if (!/^By /.test((await p.locator('#item-old-homework .cw-date').innerText()).trim())) throw Error('Older homework should keep its due date in the list.');
+    await p.locator('#item-old-exam .kind-tile[data-kind="exam"]').waitFor();
+    await p.getByRole('button', { name: 'More for Older exam', exact: true }).click();
+    await p.getByRole('menuitem', { name: 'Duplicate', exact: true }).click();
+    await p.locator('.cw-row:has-text("Older exam (copy)") .kind-tile[data-kind="self"]').waitFor({ timeout: 30000 });
+    if (/\bhomework\b/i.test((await p.locator('.lessons').innerText()).replace('Older homework', ''))) throw Error('The class page still says homework.');
+    // The learner: the homework opens and checks; the exam is handed in and its answers stay locked.
+    await p.goto(`${BASE}/dev.html?as=Mia`);
+    await p.waitForFunction(async () => !!window.__mockReady && (await window.__mockReady, sessionStorage.getItem('mockuid') !== 'teacher1'));
+    await p.goto(`${BASE}/learn/old-homework`);
+    await p.getByRole('textbox', { name: 'Question 1', exact: true }).fill('went', { timeout: 30000 });
+    await p.getByRole('button', { name: /^Check/ }).first().click();
+    await p.waitForFunction((c) => Object.entries(JSON.parse(localStorage.getItem('mockfs'))).some(([k, v]) => k.startsWith(`classes/${c}/answers/old-homework-t_`) && v.checked && v.score === 1), classId);
+    await p.goto(`${BASE}/learn/old-exam`);
+    await p.getByRole('button', { name: 'Start the exam' }).click({ timeout: 30000 });
+    await p.getByRole('textbox', { name: 'Question 1', exact: true }).fill('go');
+    await see(p, '.frame-foot .save-dot:has-text("saved")', 'the saved answer');
+    await p.getByRole('button', { name: 'Hand in the exam' }).click();
+    await p.getByRole('button', { name: 'Hand in', exact: true }).last().click();
+    await p.waitForFunction((c) => Object.entries(JSON.parse(localStorage.getItem('mockfs'))).some(([k, v]) => k.startsWith(`classes/${c}/examRuns/i_old-exam_`) && v.submittedMs), classId);
+    await p.goto(`${BASE}/learn/old-exam`);
+    await p.waitForTimeout(1500);
+    if (/\bwent\b/.test(await p.locator('body').innerText())) throw Error('An exam’s answers must stay locked until the teacher releases them.');
+    const run = await p.evaluate((c) => Object.entries(JSON.parse(localStorage.getItem('mockfs'))).find(([k]) => k.startsWith(`classes/${c}/answers/old-exam-t_`))?.[1], classId);
+    if (run?.checked) throw Error('An unreleased exam should not be checked for the learner.');
     return s;
   },
   'Recording and Video editors: one top bar in board order, every control 36 px, one filled button, menus with the one chevron (SOW-002, 1.20)': async (b) => {
@@ -5192,9 +5439,11 @@ const J = {
     const s = await session(b);
     await s.p.setViewportSize({ width: 390, height: 844 });
     await s.p.goto(BASE + '/class/' + s.demo.classId);
-    await s.p.getByRole('button', { name: '+ New topic', exact: true }).click();
-    await s.p.locator('.inline-add input').fill('Mobile audit topic');
-    await s.p.locator('.inline-add').getByRole('button', { name: 'Add', exact: true }).click();
+    await s.p.getByRole('button', { name: 'Add', exact: true }).click();
+    await s.p.getByRole('menuitem', { name: 'Topic', exact: true }).click();
+    const newTopic = s.p.getByRole('dialog', { name: 'New topic' });
+    await newTopic.getByRole('textbox', { name: 'Name' }).fill('Mobile audit topic');
+    await newTopic.getByRole('button', { name: 'Add topic', exact: true }).click();
     await see(s.p, '.topic-name:has-text("Mobile audit topic")', 'the new mobile topic');
     await s.p.getByRole('button', { name: /^Learners/ }).click();
     await s.p.getByRole('button', { name: '+ Add learners', exact: true }).click();
@@ -5463,18 +5712,19 @@ const J = {
     await see(d, '.ProseMirror [data-font][style*="Consolas"]', 'font replacement');
     await d.getByRole('button', { name: 'Close find and replace', exact: true }).click();
     await s.p.goto(BASE + '/class/' + s.demo.classId);
-    // SOW-004 (board 17): a row shows its kind as an icon tile and the kind changes from the
-    // row's ••• menu, so there is no longer a type dropdown on every row to keep the same width.
-    const tiles = s.p.locator('.item .kind-tile');
+    // A row shows its type as an icon tile, all the same size, and the type changes from the row's ⋯
+    // menu: the three lesson types and self-practice, and no exam.
+    const tiles = s.p.locator('.cw-row .kind-tile');
     await tiles.first().waitFor();
-    if (await s.p.locator('.item .sel.type-pick').count()) throw new Error('A type dropdown is still on a lesson row.');
+    if (await s.p.locator('.cw-row .sel.type-pick').count()) throw new Error('A type dropdown is still on a lesson row.');
     const sizes = await tiles.evaluateAll((els) => els.map((el) => { const r = el.getBoundingClientRect(); return [Math.round(r.width), Math.round(r.height)]; }));
     if (sizes.some(([w, h]) => w !== 36 || h !== 36)) throw new Error('Kind tiles are not all 36 px: ' + JSON.stringify(sizes));
-    const first = s.p.locator('.item').first();
-    await first.getByRole('button', { name: 'More', exact: true }).click();
-    const kinds = first.getByRole('menuitemradio');
-    if ((await kinds.allInnerTexts()).map((t) => t.trim()).join(',') !== 'Lesson,Homework,Exam,Practice') throw new Error('The ••• menu does not offer the four kinds.');
-    if ((await first.locator('[role="menuitemradio"][aria-checked="true"]').count()) !== 1) throw new Error('The current kind is not the one checked.');
+    await s.p.locator('.cw-row').first().getByRole('button', { name: /^More for / }).click();
+    await s.p.getByRole('menuitem', { name: 'Change type…', exact: true }).click();
+    const kinds = s.p.getByRole('menuitemradio');
+    await kinds.first().waitFor();
+    if ((await kinds.allInnerTexts()).map((t) => t.trim()).join('|') !== 'Online lesson|Face-to-face, with devices|Face-to-face, with printouts|Self-practice') throw new Error('Change type… does not offer the three lesson types and self-practice.');
+    if ((await s.p.locator('[role="menuitemradio"][aria-checked="true"]').count()) !== 1) throw new Error('The current kind is not the one checked.');
     await s.p.keyboard.press('Escape');
     return s;
   },
@@ -5816,11 +6066,15 @@ const J = {
     await s.p.goto(`${BASE}/class/${s.demo.classId}`);
     await see(s.p, '.page-title, h1', 'the class page');
     await s.ctx.grantPermissions(['clipboard-read', 'clipboard-write']);
-    const classCode = (await s.p.locator('.code-chip strong').innerText()).trim();
+    // The class code, the link and the QR code are in one window, Invite learners.
+    await s.p.getByRole('button', { name: 'Invite learners', exact: true }).click();
+    const classCode = (await s.p.locator('.inv-code strong').innerText()).trim();
     await s.p.getByRole('button', { name: 'Copy the link' }).click();
     const joinLink = await s.p.evaluate(() => navigator.clipboard.readText());
     const joinUrl = new URL(joinLink);
     if (joinUrl.pathname !== '/join' || joinUrl.searchParams.get('code') !== classCode) throw Error('The copied class link does not open learner joining with the class code.');
+    await axe(s.p, 'Invite learners', A11Y_FOUND);
+    await s.p.keyboard.press('Escape');
     await s.p.click('nav.tabs button:has-text("Learners")');
     await see(s.p, 'text=Mia Chan', 'the learners list');
     await axe(s.p, 'Class', A11Y_FOUND);
@@ -5882,14 +6136,17 @@ const J = {
     await box.waitFor();
     await s.p.waitForFunction(() => document.activeElement?.matches('.side-form textarea'), null, { timeout: 5000 });
     await s.p.goto(`${BASE}/class/empty-class`);
-    const rail = s.p.locator('.class-rail');
-    await rail.getByText('Add your learners’ names and each one gets a PIN.', { exact: false }).waitFor();
-    await s.p.getByRole('button', { name: 'Add your learners’ names first' }).waitFor();
-    await s.p.getByRole('button', { name: 'Project QR' }).click();
+    // An empty class says what to do first: names, then a lesson. Invite learners says names come first too.
+    const firstSteps = s.p.getByRole('region', { name: 'What to do first' });
+    await firstSteps.getByText('Add your learners’ names and each one gets a PIN.', { exact: false }).waitFor();
+    await firstSteps.getByRole('button', { name: 'Make a lesson', exact: true }).waitFor();
+    await s.p.getByRole('button', { name: 'Invite learners', exact: true }).click();
+    await s.p.getByRole('dialog', { name: 'Invite learners', exact: true }).getByText('Add your learners’ names first', { exact: false }).waitFor();
+    await s.p.getByRole('button', { name: 'Show the QR code' }).click();
     const projector = s.p.getByRole('dialog', { name: 'Invite learners to Empty class' });
     await projector.getByText('Add your learners’ names', { exact: false }).waitFor();
     await projector.getByRole('button', { name: 'Close learner invitation' }).click();
-    await rail.getByRole('button', { name: 'Add learners', exact: true }).click();
+    await firstSteps.getByRole('button', { name: 'Add learners', exact: true }).click();
     await box.waitFor();
     await axe(s.p, 'Class with no learners', A11Y_FOUND);
     // The learner's side.
@@ -6049,7 +6306,7 @@ const J = {
     await s.p.reload();
     await s.p.goto(`${BASE}/learn/end-lesson?task=end-lesson-g2`);
     await finish.waitFor({ timeout: 30000 });
-    // Homework with one task, then an exam, which has its own hand-in.
+    // Self-practice (homework set before) with one task, then an exam made before, which has its own hand-in.
     await s.p.goto(`${BASE}/learn/end-one`);
     await finish.click({ timeout: 30000 });
     await s.p.getByText('Your task isn’t done yet.', { exact: false }).waitFor();
@@ -6180,9 +6437,10 @@ const J = {
     await f.getByRole('button', { name: 'Add 4 cards', exact: true }).click();
     await see(f, '.fs-count:has-text("4 cards")', 'the cards in the set');
     await f.close();
-    // Classes: flashcards beside lessons, homework and exams.
+    // Classes: a flashcard set is self-practice.
     await s.p.goto(`${BASE}/class/${s.demo.classId}`);
-    await s.p.getByRole('button', { name: /Add lesson, homework, exam, practice or flashcards/ }).first().click();
+    await s.p.getByRole('button', { name: 'Add', exact: true }).click();
+    await s.p.getByRole('menuitem', { name: 'Self-practice', exact: true }).click();
     await s.p.getByRole('radio', { name: /^Flashcards/ }).click();
     await see(s.p, '.deck-pick-b', 'the teacher’s flashcard sets');
     await s.p.locator('.deck-pick-b').first().click();
@@ -6191,8 +6449,8 @@ const J = {
     await s.p.getByRole('radio', { name: 'Pairs or groups', exact: true }).click();
     await axe(s.p, 'Add flashcards to a class', A11Y_FOUND);
     if (process.env.DECK_SHOTS) await s.p.screenshot({ path: process.env.DECK_SHOTS + '/add.png', fullPage: true });
-    await s.p.getByRole('button', { name: 'Add flashcards', exact: true }).click();
-    await s.p.locator('.item .title', { hasText: 'Untitled flashcards' }).first().click();
+    await s.p.getByRole('button', { name: 'Add self-practice', exact: true }).click();
+    await s.p.locator('.cw-row .title', { hasText: 'Untitled flashcards' }).first().click();
     // Pairs and groups share a device and aren't saved to any learner (SOW-003), so the progress view
     // says so instead of waiting for learners to appear.
     await see(s.p, 'text=Pairs and groups aren’t shown here', 'the teacher’s progress view');

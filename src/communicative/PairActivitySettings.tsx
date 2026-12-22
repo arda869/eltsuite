@@ -2,6 +2,7 @@ import { Extension } from '@tiptap/core';
 import { useEffect, useState } from 'react';
 import { NSelect } from '../components/Select';
 import { useLessonMode } from '../lib/lessonModeContext';
+import { playsOnScreen } from '../lib/lessonMode';
 import { newId } from '../lib/tasks';
 import { plainText, type ActivityConfig, type ActivityItem, type ActivitySettings } from './model';
 import { DEFAULT_BUDGET, isPairKind, type PairKind } from './pairModel';
@@ -59,7 +60,7 @@ export function pairGridColumns(kind: string): GridColumn[] {
 
 /** The settings beside the activity in the editor. Who plays is the task's Interaction (Teach live), not set here. */
 export function PairActivitySettings({ config: c, update }: { config: ActivityConfig; update: (patch: Partial<ActivitySettings>) => void }) {
-  const kind = c.kind as PairKind, online = useLessonMode() === 'online';
+  const kind = c.kind as PairKind, online = playsOnScreen(useLessonMode() ?? 'online');
   const [options, setOptions] = useState((c.settings.caseOptions ?? []).join('\n'));
   useEffect(() => setOptions((c.settings.caseOptions ?? []).join('\n')), [c.settings.caseOptions?.join('\n')]); // eslint-disable-line react-hooks/exhaustive-deps
   return <>

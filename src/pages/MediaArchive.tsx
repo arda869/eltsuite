@@ -44,7 +44,8 @@ import { MAX_FILE, downloadAnyFile, extOf, isWord, saveAnyFile, saveStart } from
 import { FileIcon, FolderIcon } from '../components/FileIcon';
 import { ask, tell } from '../lib/ask';
 import { showUndo } from '../components/UndoToast';
-import { canPrint, modeOfItem, MODE_LABEL, type LessonMode } from '../lib/lessonMode';
+import { kindLabel } from '../lib/itemKind';
+import { canPrint, modeOfItem, MODES, MODE_ICON, MODE_LABEL, type LessonMode } from '../lib/lessonMode';
 import { uploadPicture, type PicQuality } from '../editor/PackNode';
 
 const FolderPane = lazy(() => import('./LibraryPage').then((m) => ({ default: m.FolderPane })));
@@ -88,10 +89,10 @@ const entryOfLesson = (l: ClassLesson): Entry => ({ key: `l:${l.classId}/${l.ite
 const entryOfHandIn = (h: HandIn): Entry => ({ key: `h:${h.classId}/${h.id}`, kind: h.type.startsWith('image/') ? 'image' : h.type.startsWith('audio/') ? 'audio' : h.type.startsWith('video/') ? 'video' : 'pdf', name: h.name, folder: `${CLASSES}/${h.className.replace(/\//g, '-')}/Handed in/${h.learner.replace(/\//g, '-')}`, at: h.at, size: 0, hand: h });
 const inClasses = (f: string) => f === CLASSES || f.startsWith(CLASSES + '/');
 const dlName = (d: SharedDoc) => { const x = extOf(d.file?.name ?? ''); return !x || d.title.toLowerCase().endsWith('.' + x) ? d.title : `${d.title}.${x}`; };
-// A lesson is online or face-to-face (online when it was made before modes); homework, exams and practice have no mode.
+// A lesson is one of three types (online when it was made before types); self-practice and older exams have none.
 const modeOfEntry = (e: Entry) => (e.kind !== 'lesson' ? null : e.cls ? modeOfItem(e.cls) : modeOfItem(e.doc));
-const kindOf = (e: Entry) => { const m = modeOfEntry(e); return m ? `${MODE_LABEL[m]} lesson` : kindName(e.kind); };
-const subOf = (e: Entry) => (e.doc?.kind === 'file' ? extOf(e.doc.file?.name ?? e.doc.title) || 'file' : e.kind === 'lesson' ? modeOfEntry(e) ?? undefined : undefined);
+const kindOf = (e: Entry) => { const m = modeOfEntry(e); return m ? MODE_LABEL[m] : e.kind === 'lesson' ? kindLabel(e.cls ?? e.doc) : kindName(e.kind); };
+const subOf = (e: Entry) => (e.doc?.kind === 'file' ? extOf(e.doc.file?.name ?? e.doc.title) || 'file' : e.kind === 'lesson' ? modeOfEntry(e) ?? (e.cls?.type ?? e.doc?.ltype) : undefined);
 const entryOfDoc = (d: SharedDoc): Entry => ({ key: 'd:' + d.id, kind: d.kind as Kind, name: d.title, folder: d.path ?? '', at: d.updatedAt?.toMillis?.() ?? d.createdAt?.toMillis?.() ?? 0, size: d.size ?? 0, doc: d });
 const entryOfItem = (i: ArchiveItem): Entry => ({ key: i.id, kind: i.kind, name: i.name, folder: i.folder, at: i.createdAt, size: spaceOf(i), item: i });
 // eslint-disable-next-line @typescript-eslint/no-unused-vars
@@ -772,8 +773,7 @@ export function MediaArchive() {
     { label: 'Folder', icon: 'folder', onClick: () => void newFolder() },
     'sep',
     { label: 'Collab document', icon: 'discuss', hint: 'with learners too', onClick: () => void makeDoc('doc') },
-    { label: 'Online lesson', icon: 'present', hint: 'taught with ELT Suite', onClick: () => void makeDoc('lesson', 'online') },
-    { label: 'Face-to-face lesson', icon: 'print', hint: 'printed or offline', onClick: () => void makeDoc('lesson', 'f2f') },
+    ...MODES.map((m): MenuItem => ({ label: MODE_LABEL[m], icon: MODE_ICON[m], onClick: () => void makeDoc('lesson', m) })),
     { label: 'Flashcards', icon: 'pick', onClick: () => void makeDoc('flash') },
     { label: 'Reading Journal', icon: 'notebook', onClick: () => void makeDoc('pd') },
     ...(appOn('design') ? [{ label: 'Design', icon: 'design', hint: 'posters, cards and pictures', onClick: () => void makeDoc('design') } as MenuItem] : []),
@@ -928,7 +928,7 @@ export function MediaArchive() {
       <option value="size">Largest first</option>
     </NSelect>
   );
-  // Files for this week: each says why it is here, from what the app knows (a lesson's planned date, homework
+  // Files for this week: each says why it is here, from what the app knows (a lesson's planned date, self-practice
   // due, a hand-in, who shared it, when it was made or changed). Coming this week first, then the latest.
   const now = Date.now();
   const today0 = new Date(new Date(now).toDateString()).getTime();
@@ -1187,7 +1187,7 @@ export function MediaArchive() {
                   {classLessons.withMe.map((l) => (
                     <FileLink key={l.classId + l.itemId} to={`/class/${l.classId}/lesson/${l.itemId}`} label="Shared with me" className="al-doc fd-doc k-lesson">
                       <span className="al-doc-art k-lesson">
-                        <FileIcon kind="lesson" size={40} sub={modeOfItem(l) ?? undefined} />
+                        <FileIcon kind="lesson" size={40} sub={modeOfItem(l) ?? l.type} />
                       </span>
                       <span className="al-doc-t">
                         <b>{l.title}</b>
@@ -1377,7 +1377,7 @@ export function MediaArchive() {
               </button>
             </div>
             <div className="lt-preview dd" onDoubleClick={() => openE(oneEntry)} title="Double-click to edit the lesson">
-              <FileIcon kind="lesson" size={56} sub={modeOfItem(oneEntry.cls) ?? undefined} />
+              <FileIcon kind="lesson" size={56} sub={modeOfItem(oneEntry.cls) ?? oneEntry.cls.type} />
               <b className="lt-preview-t">{oneEntry.cls.title}</b>
               <span className="ld-where">
                 <span className="hint">Where it is</span>

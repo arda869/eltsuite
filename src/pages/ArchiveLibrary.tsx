@@ -18,6 +18,7 @@ import { allTeacherClasses, canEdit } from '../lib/coteach';
 import { theme } from '../lib/themes';
 import type { ClassDoc } from '../lib/classes';
 import { hasCollab } from '../lib/copy';
+import { GROUP_ONE, groupOf, kindLabel } from '../lib/itemKind';
 import { lessonModeOf, modeOfItem, MODE_LABEL } from '../lib/lessonMode';
 import { Loader } from '../components/Loader';
 import { UiIcon } from '../components/UiIcon';
@@ -119,7 +120,6 @@ export function downloadTask(t: TaskLike) {
 }
 
 const SCOPE: Record<string, string> = { class: 'Whole class', group: 'Each group', solo: 'Each learner' };
-const TYPE: Record<string, string> = { lesson: 'Lesson', homework: 'Homework', exam: 'Exam', practice: 'Practice' };
 const when = (t: number) => (t ? new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: new Date(t).getFullYear() === new Date().getFullYear() ? undefined : 'numeric' }) : '');
 
 function ClassFilter({ classes, value, onChange }: { classes: ClassDoc[]; value: string; onChange: (v: string) => void }) {
@@ -196,7 +196,7 @@ export function ArchiveTasks({ uid }: { uid: string }) {
                     {t.className}
                   </span>
                   <span>
-                    {TYPE[t.itemType] ?? 'Lesson'} · {t.itemTitle}
+                    {GROUP_ONE[groupOf(t.itemType)]} · {t.itemTitle}
                   </span>
                   {t.kinds.slice(0, 4).map((k) => (
                     <span key={k} className="ld-tag">
@@ -546,17 +546,17 @@ export function ArchiveShared({ uid }: { uid: string }) {
       ) : (
         <div className="al-list">
           {list.map((s) => {
-            // A shared lesson says online or face-to-face in its icon and in words, as My Files does.
+            // A shared lesson says its type in its icon and in words, as My Files does.
             const taught = (s.kind ?? 'lesson') === 'lesson' ? (s.item ? modeOfItem(s.item) : lessonModeOf({ mode: s.lessonMode })) : null;
             return (
             <div key={s.id} className="al-row" style={{ ['--cc' as string]: 'var(--accent)' }}>
-              <FileIcon kind={(s.kind ?? 'lesson') as FileKind} size={30} label={false} sub={taught ?? undefined} />
+              <FileIcon kind={(s.kind ?? 'lesson') as FileKind} size={30} label={false} sub={taught ?? (s.item?.type as string | undefined)} />
               <span className="al-main">
                 <Link to={`/s/${s.id}`} className="al-title">
                   {s.title}
                 </Link>
                 <span className="al-meta">
-                  <span>{taught ? `${MODE_LABEL[taught]} lesson` : SKIND[s.kind ?? 'lesson'].label}</span>
+                  <span>{taught ? MODE_LABEL[taught] : (s.kind ?? 'lesson') === 'lesson' ? kindLabel(s.item) : SKIND[s.kind ?? 'lesson'].label}</span>
                   {tab === 'in' ? (
                     <span>from {s.ownerName}</span>
                   ) : (

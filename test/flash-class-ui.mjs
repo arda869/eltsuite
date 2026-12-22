@@ -68,7 +68,7 @@ async function teacher(browser, viewport = { width: 1440, height: 900 }) {
       await p.waitForFunction(async () => !!window.__mockReady && (await window.__mockReady, true));
       demo = await p.evaluate(() => JSON.parse(localStorage.getItem('mockdemo')));
       await p.goto(`${base}/class/${demo.classId}`);
-      await p.getByRole('button', { name: /Add lesson, homework, exam, practice or flashcards/ }).first().waitFor({ timeout: 60000 });
+      await p.getByRole('button', { name: 'Add', exact: true }).waitFor({ timeout: 60000 });
       break;
     } catch (e) {
       if (i >= 5) throw e;
@@ -197,11 +197,12 @@ const cases = {
   async '1 Giving a set to a class: the teacher chooses what counts as done and writes a one-sentence goal'(s) {
     await seedSet(s.p, 'Travel words', TRAVEL);
     await s.p.goto(`${base}/class/${s.demo.classId}`);
-    await s.p.getByRole('button', { name: /Add lesson, homework, exam, practice or flashcards/ }).first().click();
+    await s.p.getByRole('button', { name: 'Add', exact: true }).click();
+    await s.p.getByRole('menuitem', { name: 'Self-practice', exact: true }).click();
     await s.p.getByRole('radio', { name: /^Flashcards/ }).click();
     await s.p.locator('.deck-pick-b', { hasText: 'Travel words' }).click();
     await s.p.locator('.deck-head', { hasText: '6 cards' }).waitFor();
-    const form = s.p.locator('.add-item');
+    const form = s.p.locator('.add-to-class');
     const done = form.getByRole('radiogroup', { name: 'Done means' });
     // As sets were before the teacher could choose: every card right twice.
     assert.equal(await done.getByRole('radio', { name: 'Every card right twice', exact: true }).getAttribute('aria-checked'), 'true');
@@ -218,19 +219,19 @@ const cases = {
     const goal = form.getByLabel(/^Goal for learners/);
     assert.equal(await goal.getAttribute('maxlength'), '140');
     await goal.fill('Learn these six travel words before Friday’s speaking lesson.');
-    await accessible(s.p, 'Giving a set to a class', '.add-item');
+    await accessible(s.p, 'Giving a set to a class', '.add-to-class');
     await shot(s.p, '3.05-done-means-and-goal-when-giving-a-set', true);
     await phoneShot(s.p, '3.05-done-means-and-goal-phone', true);
     await fitsPhone(s.p, 'Giving a set to a class');
-    await form.getByRole('button', { name: 'Add flashcards', exact: true }).click();
-    await s.p.locator('.item .title', { hasText: 'Travel words' }).first().waitFor();
+    await form.getByRole('button', { name: 'Add self-practice', exact: true }).click();
+    await s.p.locator('.cw-row .title', { hasText: 'Travel words' }).first().waitFor();
     const fs = await fsOf(s.p);
     const item = Object.entries(fs).find(([k, v]) => k.startsWith(`classes/${s.demo.classId}/items/`) && v.type === 'flashcards' && v.title === 'Travel words')[1];
     assert.deepEqual(item.deckUse.done, { k: 'test', pct: 80 });
     assert.equal(item.deckUse.goal, 'Learn these six travel words before Friday’s speaking lesson.');
     assert.deepEqual(item.deckUse.ways, ['flashcards', 'learn', 'match', 'test']);
     // On the item's page the teacher sees the rule, and can change it; turning Test off takes the rule back.
-    await s.p.locator('.item .title', { hasText: 'Travel words' }).first().click();
+    await s.p.locator('.cw-row .title', { hasText: 'Travel words' }).first().click();
     await s.p.getByText('Done means 80% or more in Test.').waitFor();
     await s.p.getByRole('button', { name: 'Change the set or how it’s used', exact: true }).click();
     await s.p.getByRole('checkbox', { name: /A short test/ }).uncheck();

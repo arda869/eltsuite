@@ -8,7 +8,7 @@ import { openAsLearner, openAsUser } from '../lib/proxy';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { addLearners, removeLearner, resetPin, type Learner } from '../lib/learners';
 import { LANGUAGES, saveLearnerLangs } from '../lib/langs';
-import type { ClassDoc } from '../lib/classes';
+import { classDates, type ClassDoc } from '../lib/classes';
 import { initials } from './TopBar';
 import type { Item } from '../lib/classes';
 import { isOnline, usePresence } from '../lib/presence';
@@ -19,7 +19,7 @@ import { useMyOrg, useSuper } from '../lib/admin';
 import { openChat, sendMsg, type Chat } from '../lib/chat';
 
 // manage: an organisation admin's view: add and remove learners and their PINs, nothing of their work.
-export function LearnersTab({ c, learners, pins, own = {}, items = [], openId = '', onOpen, manage = false, startAdding = false }: { c: ClassDoc; learners: Learner[]; pins: Record<string, string>; own?: Record<string, string>; items?: Item[]; openId?: string; onOpen?: (id: string) => void; manage?: boolean; startAdding?: boolean }) {
+export function LearnersTab({ c, learners, pins, own = {}, items = [], openId = '', onOpen, manage = false, startAdding = false, portfolio = false, onPortfolio }: { c: ClassDoc; learners: Learner[]; pins: Record<string, string>; own?: Record<string, string>; items?: Item[]; openId?: string; onOpen?: (id: string) => void; manage?: boolean; startAdding?: boolean; /** Learners open at their portfolio. */ portfolio?: boolean; onPortfolio?: (on: boolean) => void }) {
   const isSuper = !!useSuper();
   const presence = usePresence(manage ? '' : c.id);
   const [shown, setShown] = useState<Record<string, boolean>>({});
@@ -51,7 +51,7 @@ export function LearnersTab({ c, learners, pins, own = {}, items = [], openId = 
     .filter((l) => l.displayName.toLowerCase().includes(search.trim().toLowerCase()));
 
   const opened = learners.find((l) => l.id === openId);
-  if (opened) return <LearnerDetail key={opened.id} c={c} learner={opened} items={items} pin={pins[opened.id]} onBack={() => onOpen?.('')} />;
+  if (opened) return <LearnerDetail key={opened.id} c={c} learner={opened} items={items} pin={pins[opened.id]} portfolio={portfolio} onPortfolio={onPortfolio} onBack={() => onOpen?.('')} />;
 
   async function add(e: FormEvent) {
     e.preventDefault();
@@ -148,6 +148,7 @@ export function LearnersTab({ c, learners, pins, own = {}, items = [], openId = 
 
   return (
     <div className="learners">
+      {!manage && <p className="hint learners-about">{[c.level, classDates(c)].filter(Boolean).join(' · ')}</p>}
       <div className="row-between">
         <input className="search" type="search" placeholder={tr('Search learners')} aria-label={tr('Search learners')} value={search} onChange={(e) => setSearch(e.target.value)} />
         <div style={{ display: 'flex', gap: 8 }}>

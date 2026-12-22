@@ -73,7 +73,7 @@ async function teacher(browser, { voice = false, viewport = { width: 1440, heigh
       await p.waitForFunction(async () => !!window.__mockReady && (await window.__mockReady, true));
       demo = await p.evaluate(() => JSON.parse(localStorage.getItem('mockdemo')));
       await p.goto(`${base}/class/${demo.classId}`);
-      await p.getByRole('button', { name: /Add lesson, homework, exam, practice or flashcards/ }).first().waitFor({ timeout: 60000 });
+      await p.getByRole('button', { name: 'Add', exact: true }).waitFor({ timeout: 60000 });
       break;
     } catch (e) {
       if (i >= 5) throw e;

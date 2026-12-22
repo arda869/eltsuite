@@ -1,3 +1,4 @@
+import { GROUP_ONE, groupOf } from '../lib/itemKind';
 import { NSelect } from './Select';
 import { useEffect, useMemo, useState } from 'react';
 import { collection, getDocs, orderBy, query } from 'firebase/firestore';
@@ -11,7 +12,6 @@ import type { ClassDoc } from '../lib/classes';
 import { CollabChoice } from './CollabChoice';
 
 type T = { id: string; title: string; instructions: string; kind?: string; content?: unknown; hidden?: boolean };
-const TYPE: Record<string, string> = { lesson: 'Lesson', homework: 'Homework', exam: 'Exam', practice: 'Practice' };
 
 // "+ From another lesson": copy tasks in from any lesson in any of your classes.
 export function ImportTasksDialog({ classId, itemId, onClose, onDone }: { classId: string; itemId: string; onClose: () => void; onDone: (msg: string, firstId?: string, ids?: string[]) => void }) {
@@ -77,7 +77,7 @@ export function ImportTasksDialog({ classId, itemId, onClose, onDone }: { classI
     <div className="scrim" onClick={onClose}>
       <div className="dialog it-dialog" role="dialog" aria-label="Copy tasks in" onClick={(e) => e.stopPropagation()}>
         <h2 style={{ margin: 0 }}>Copy tasks in</h2>
-        <span className="hint">From any lesson, homework or exam in your classes. Pictures, sounds and answer keys come with them.</span>
+        <span className="hint">From any lesson or self-practice in your classes. Pictures, sounds and answer keys come with them.</span>
         <div className="it-pick">
           <label className="field">
             Class
@@ -95,7 +95,7 @@ export function ImportTasksDialog({ classId, itemId, onClose, onDone }: { classI
             <NSelect value={fromItem} onChange={(e) => setFromItem(e.target.value)} disabled={!lessons.length}>
               {lessons.map((l) => (
                 <option key={l.id} value={l.id}>
-                  {TYPE[l.type] ?? 'Lesson'} · {l.title}
+                  {GROUP_ONE[groupOf(l.type)]} · {l.title}
                   {l.id === itemId && fromClass === classId ? ' (this lesson)' : ''}
                 </option>
               ))}

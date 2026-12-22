@@ -25,8 +25,8 @@ try {
  // Optional dates, trainee needs, experience, and other profile details stay blank/default.
  await form.getByRole('button',{name:'Make class',exact:true}).click();await p.getByRole('heading',{name:'Independent trainer course',exact:true}).waitFor();
  await p.reload();await p.getByRole('heading',{name:'Independent trainer course',exact:true}).waitFor();assert((await p.locator('body').innerText()).includes('Trainees'));
- await p.getByRole('button',{name:'+ New topic',exact:true}).click();await p.getByPlaceholder('For example: Unit 4 · Present perfect').fill('Teaching vocabulary');await p.getByRole('button',{name:'Add',exact:true}).click();
- await p.getByRole('button',{name:'+ Add lesson, homework, exam, practice or flashcards',exact:true}).click();await p.getByRole('textbox',{name:'Title',exact:true}).fill('Explain meaning');await p.getByRole('button',{name:'Add lesson',exact:true}).click();await p.waitForURL(/\/lesson\//); // a new lesson opens straight away
+ await p.getByRole('button',{name:'Add',exact:true}).or(p.getByRole('button',{name:'Make a lesson',exact:true})).first().click();await p.getByRole('menuitem',{name:'Topic',exact:true}).click();await p.getByPlaceholder('For example, Unit 4 · Present perfect').fill('Teaching vocabulary');await p.getByRole('button',{name:'Add topic',exact:true}).click();await p.locator('.topic-name',{hasText:'Teaching vocabulary'}).waitFor();
+ await p.getByRole('button',{name:'Add',exact:true}).click();await p.getByRole('menuitem',{name:'Online lesson',exact:true}).click();await p.getByRole('textbox',{name:'Name',exact:true}).fill('Explain meaning');await p.getByRole('button',{name:'Add lesson',exact:true}).click();await p.waitForURL(/\/lesson\//); // a new lesson opens straight away
  await p.locator('.task-insert').last().locator('summary').click();
  await p.getByRole('dialog',{name:'Add a task'}).getByRole('button',{name:'New task',exact:true}).click();
  const taskTitle = 'Present perfect practice';

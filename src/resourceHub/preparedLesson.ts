@@ -2,7 +2,7 @@ import type { JSONContent } from '@tiptap/react';
 import { doc, updateDoc } from 'firebase/firestore';
 import { INTERACTION_PATTERNS, interactionList, interactionText } from '../components/MultiSelect';
 import { db } from '../lib/firebase';
-import type { LessonMode } from '../lib/lessonMode';
+import { storedModeOf, type LessonMode } from '../lib/lessonMode';
 import type { LessonStyle } from '../lib/lessonStyle';
 import { newSharedDoc } from '../lib/sharedDocs';
 import { FILE_LESSON, saveNotes, type PaperLook } from '../lib/tasks';
@@ -76,7 +76,7 @@ export function parsePreparedLesson(text: string): PreparedLesson {
   if (!isObject(data.lesson)) problems.push('The lesson is missing.');
   else {
     if (!isText(lesson.title)) problems.push('The lesson has no title.');
-    if (lesson.mode !== undefined && lesson.mode !== 'online' && lesson.mode !== 'f2f') problems.push('The lesson’s mode should be “online” or “f2f”.');
+    if (lesson.mode !== undefined && !storedModeOf(lesson)) problems.push('The lesson’s mode should be “online”, “devices” or “f2f”.');
     if (lesson.lessonStyle !== undefined && !isLessonStyle(lesson.lessonStyle)) problems.push('The lesson’s style isn’t one we have.');
     const tasks = Array.isArray(lesson.tasks) ? lesson.tasks as unknown[] : [];
     if (!tasks.length) problems.push('The lesson has no tasks.');

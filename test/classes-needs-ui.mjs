@@ -23,7 +23,7 @@ const ready = async (p) => {
 const server = (await up()) ? null : spawn(process.execPath, ['node_modules/vite/bin/vite.js', '--config', 'test/vite.config.ts', '--port', port, '--host', '127.0.0.1'], { stdio: 'ignore', detached: true });
 let browser, teacher, learner;
 // WCAG A and AA problems in the parts this change adds.
-const OURS = /kind-tile|item-sub|item-state|state-chip|item-here|item-progress|th-need|rail-learners|rail-needs|online-dot/;
+const OURS = /kind-tile|cw-|th-need|online-dot/;
 async function axeOurs(p, name) {
   await p.addScriptTag({ content: readFileSync(createRequire(import.meta.url).resolve('axe-core/axe.min.js'), 'utf8') });
   const found = await p.evaluate(async () => (await window.axe.run(document, { resultTypes: ['violations'], runOnly: ['wcag2a', 'wcag2aa'] })).violations
@@ -101,34 +101,27 @@ try {
   await teacher.goto(`${base}/class/${demo.classId}`);
   const row = teacher.locator(`#item-${ITEM}`);
   await row.waitFor();
-  assert.equal(await row.locator('.kind-tile').getAttribute('data-type'), 'homework');
-  assert.match((await row.locator('.item-sub').innerText()).replace(/\s+/g, ' '), /^Homework · 1 task$/);
-  await row.locator('.state-chip[data-need="corrections"]').filter({ hasText: '1 correction' }).waitFor();
-  assert.equal(await row.locator('.state-chip[data-need="corrections"]').getAttribute('href'), `/class/${demo.classId}/lesson/${ITEM}?task=${TASK}`, 'the chip opens the task that waits');
-  await row.locator('.item-progress').filter({ hasText: 'Done 1 of 6' }).waitFor();
-  await row.locator('.item-here').filter({ hasText: '1 here now' }).waitFor();
-  assert.match(await row.locator('.item-here').textContent(), /Mia Chan/, 'who is here is named for screen readers');
-  await teacher.locator('.class-rail .rail-learners li.is-online').filter({ hasText: 'Mia Chan' }).waitFor();
-  await teacher.locator('.class-rail .rail-needs').filter({ hasText: 'correction waiting' }).waitFor();
-  // The state sits next to the row's own buttons in every topic: nothing (such as the move
-  // buttons that show on hover, whose width follows the topic's name) comes between them.
-  const gaps = await teacher.locator('.item').evaluateAll((rows) => rows.filter((r) => r.querySelector('.item-state')?.childElementCount).map((r) => {
-    const state = r.querySelector('.item-state').getBoundingClientRect();
-    const status = r.querySelector('.status').getBoundingClientRect();
-    return { id: r.id, gap: Math.round(status.left - state.right) };
-  }));
-  assert.ok(gaps.length >= 2, 'rows in more than one topic show a state: ' + JSON.stringify(gaps));
-  assert.ok(gaps.every((g) => g.gap >= 0 && g.gap <= 16), 'each row’s state sits next to its own buttons: ' + JSON.stringify(gaps));
+  assert.equal(await row.locator('.kind-tile').getAttribute('data-kind'), 'self', 'homework set before is self-practice');
+  // One short note a row, the one that matters most: who is in it now, by name for screen readers.
+  await row.locator('.cw-note[data-note="here"]').filter({ hasText: '1 in it now' }).waitFor();
+  assert.match(await row.locator('.cw-note').textContent(), /Mia Chan/, 'who is here is named for screen readers');
+  assert.equal(await row.locator('.cw-note').count(), 1, 'a row has one note');
+  // What waits for the teacher is in one line above the list, and opens the task that waits.
+  const needs = teacher.locator('.cw-needs');
+  await needs.filter({ hasText: 'correction' }).waitFor();
+  assert.equal(await needs.getAttribute('href'), `/class/${demo.classId}/lesson/${ITEM}?task=${TASK}`, 'the line opens the task that waits');
+  // The other row, with nothing waiting, says how far learners are.
+  await teacher.locator('#item-needs-diary .cw-note[data-note="done"]').filter({ hasText: '0 of 6 done' }).waitFor();
   await axeOurs(teacher, 'Class page');
-  // The kind changes from the row's menu, not a dropdown on every row.
-  assert.equal(await teacher.locator('.item .sel.type-pick').count(), 0);
-  await row.getByRole('button', { name: 'More', exact: true }).click();
-  assert.equal(await row.getByRole('menuitemradio', { name: 'Homework', exact: true }).getAttribute('aria-checked'), 'true');
-  await row.getByRole('menuitemradio', { name: 'Exam', exact: true }).click();
-  await teacher.waitForFunction((id) => document.querySelector(`#item-${id} .kind-tile`)?.getAttribute('data-type') === 'exam', ITEM);
-  await row.getByRole('button', { name: 'More', exact: true }).click();
-  await row.getByRole('menuitemradio', { name: 'Homework', exact: true }).click();
-  await teacher.waitForFunction((id) => document.querySelector(`#item-${id} .kind-tile`)?.getAttribute('data-type') === 'homework', ITEM);
+  // The type changes from the row's menu, and Undo puts back what was stored.
+  await row.getByRole('button', { name: /^More for / }).click();
+  await teacher.getByRole('menuitem', { name: 'Change type…', exact: true }).click();
+  assert.equal(await teacher.getByRole('menuitemradio', { name: 'Self-practice', exact: true }).getAttribute('aria-checked'), 'true');
+  assert.equal(await teacher.getByRole('menuitemradio', { name: 'Exam', exact: true }).count(), 0, 'new exams can’t be made');
+  await teacher.getByRole('menuitemradio', { name: 'Online lesson', exact: true }).click();
+  await teacher.waitForFunction((id) => document.querySelector(`#item-${id} .kind-tile`)?.getAttribute('data-kind') === 'online', ITEM);
+  await teacher.locator('.undo-toast-btn').click();
+  await teacher.waitForFunction((id) => document.querySelector(`#item-${id}`)?.getAttribute('data-type') === 'homework', ITEM);
   if (shots) {
     await row.scrollIntoViewIfNeeded();
     await teacher.screenshot({ path: `${shots}/3.09-class-page-rows.png` });
@@ -142,7 +135,7 @@ try {
     const { setDoc, doc } = await import('/test/mock/firestore.ts');
     await setDoc(doc({}, 'classes', cid, 'answers', `${TASK}_${uid}`), { learnerUid: uid, learnerId: leo[1].learnerId, itemId: ITEM, taskId: TASK, responses: { w1: 'An older postcard.' }, checked: true, score: 0, total: 0 });
   }, { cid: demo.classId, ITEM, TASK });
-  await row.locator('.state-chip[data-need="mark"]').filter({ hasText: '1 to mark' }).waitFor();
+  await needs.filter({ hasText: '1 answer to mark' }).filter({ hasText: 'correction' }).waitFor(); // both wait: the line says both
   await teacher.waitForFunction(({ cid, TASK }) => Object.entries(JSON.parse(localStorage.getItem('mockfs'))).some(([k, v]) => k.startsWith(`classes/${cid}/answers/${TASK}_`) && v.responses?.w1 === 'An older postcard.' && v.waiting === true && v.toMark?.[0] === 'w1'), { cid: demo.classId, TASK });
   await teacher.goto(base + '/classes');
   await teacher.waitForFunction((cid) => [...document.querySelectorAll('.class-card')].some((c) => c.querySelector(`a[href="/class/${cid}"]`) && c.querySelector('.th-need.wait[data-need="mark"]')?.textContent?.replace(/\s+/g, ' ').trim() === '1 to mark'), demo.classId);
@@ -184,13 +177,12 @@ try {
     return d;
   });
   await watch.goto(`${base}/class/${fresh.classId}`);
-  await watch.locator(`#item-${fresh.itemId} .item-here`).filter({ hasText: '1 here now' }).waitFor();
-  await watch.locator('.class-rail .rail-learners li.is-online').filter({ hasText: 'Mia Chan' }).waitFor();
+  await watch.locator(`#item-${fresh.itemId} .cw-note[data-note="here"]`).filter({ hasText: '1 in it now' }).waitFor();
   await watch.clock.fastForward(120000);
-  await watch.locator('.item-here').waitFor({ state: 'detached', timeout: 15000 });
-  assert.equal(await watch.locator('.class-rail .rail-learners li.is-online').count(), 0, 'the online dot goes too');
+  await watch.locator('.cw-note[data-note="here"]').waitFor({ state: 'detached', timeout: 15000 });
+  assert.equal(await watch.locator('.online-dot').count(), 0, 'the online dot goes too');
   await quiet.close();
-  console.log('PASS: live counts of work to mark and corrections on the Classes list, none when nothing waits; class page rows show kind, progress, marking and who is here; older answers are counted, on the Classes list too; the state sits by each row’s buttons; who is here drops off when a learner goes. Firebase simulated.');
+  console.log('PASS: live counts of work to mark and corrections on the Classes list, none when nothing waits; class page rows show their type, progress and who is here; one line says what waits; older answers are counted, on the Classes list too; who is here drops off when a learner goes. Firebase simulated.');
 } catch (e) {
   console.log(await teacher?.locator('body').innerText().catch(() => ''));
   throw e;
