@@ -4,7 +4,6 @@ import { hasUnresolvedActivities } from '../lib/questions';
 import { FlashItemTeacher } from '../flash/FlashItem';
 import { LocalActivityMode, LocalLearnerPreviewMode } from '../communicative/LocalActivity';
 import { TeacherVersionComparison } from '../communicative/VersionComparison';
-import { dockOpen } from '../components/ChatDock';
 import { AiMark } from '../components/AiMark';
 import { TaskInsert } from '../components/TaskInsert';
 import { LearnerInsights } from '../ai/LearnerInsights';
@@ -1650,7 +1649,6 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
       { id: 'next', icon: 'next', name: 'Suggest next activity', what: 'Get two ideas for what comes next, then make one.', disabled: viewer, onClick: () => openTool('next') },
       { id: 'insights', icon: 'quiz', name: 'How learners are doing', what: 'See how learners did, with ideas for what to do next.', disabled: viewer, onClick: () => setInsightsOpen(true) },
     ] as ActionTile[] : []),
-    { id: 'companion', icon: 'discuss', name: 'Discuss with Teacher’s Companion', what: 'Talk this lesson through in a small chat window.', onClick: () => dockOpen('teaching-coach', false, { lessonContext: { classId, itemId, taskId: task?.id || '' } }) },
     ...(mode === 'edit' && !viewer && !teachingHere && !phone ? [{ id: 'own-ai', icon: 'copyall', name: 'Use your own AI…', what: 'Copy this task for the AI chat you use, then bring its answer back.', onClick: openOwnAi }] : []),
   ];
   // The offline lesson: from the bar's ••• menu and File › Download.
@@ -1757,7 +1755,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
     <LessonModeContext.Provider value={lessonMode ?? undefined}>
     {/* The task's Interaction, for the activity inside it. Cast until the Task type holds `interaction` (the pane's job adds it). */}
     <TaskInteractionContext.Provider value={(task as { interaction?: 'own' | 'groups' | 'class' | null } | undefined)?.interaction}>
-    <div className={isFile ? 'classes-shell lesson-file-shell' : 'shell wide classes-shell'} data-lesson-style={lessonStyleOf(c)} data-coach-task-id={task?.id ?? ''} data-spelling={JSON.stringify([c?.spelling])} style={{ ['--accent' as string]: th.accent, ['--accent-text' as string]: th.text, ['--accent-strong' as string]: strongAccent(th.accent) }}>
+    <div className={isFile ? 'classes-shell lesson-file-shell' : 'shell wide classes-shell'} data-lesson-style={lessonStyleOf(c)} data-open-task-id={task?.id ?? ''} data-spelling={JSON.stringify([c?.spelling])} style={{ ['--accent' as string]: th.accent, ['--accent-text' as string]: th.text, ['--accent-strong' as string]: strongAccent(th.accent) }}>
       {isFile && menuBar && menuSlot && createPortal(menuBar, menuSlot)}
       {isFile && menuBar && besideSlot && createPortal(saveState, besideSlot)}
       {isFile && file && headerSlot && createPortal(<div className="lf-header-controls">
@@ -1800,18 +1798,6 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
                     From the word bank, gap answers, glossary and definitions
                   </span>
                 </button>
-              )}
-              {teachScreen && (
-                <>
-                  <span className="menu-sep" aria-hidden="true" />
-                  <span className="menu-label">AI tools</span>
-                  <button role="menuitem" onClick={() => (setExportOpen(false), dockOpen('teaching-coach', false, { lessonContext: { classId, itemId, taskId: task?.id || '' } }))}>
-                    Discuss with Teacher’s Companion
-                    <span className="hint" style={{ display: 'block' }}>
-                      Talk through this lesson in a small chat window
-                    </span>
-                  </button>
-                </>
               )}
               <span className="menu-sep" aria-hidden="true" />
               <span className="menu-label">Export</span>

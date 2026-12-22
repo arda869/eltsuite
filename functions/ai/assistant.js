@@ -20,7 +20,6 @@ import { collectMemories, selectedMemories } from './memories.js';
 import { contentReviewStandard } from './pedagogy.js';
 import { dailyGlobalUsage } from './allowance.js';
 import { encodeGenerationResult, readGenerationResult } from './storage.js';
-import { teachingCoach } from './coach.js';
 import { validateTrainingProfile, trainingActivitySchema, trainingInstructions, trainingActivityInstructions } from './training.js';
 import { activitySchema, activityInstructions, checkActivities, nativeTask, nativeVersions } from './activities.js';
 import { collectEvidence, classProfile } from './context.js';
@@ -49,7 +48,6 @@ const criteria = 'objectives and evidence; coherence; level and context; linguis
 
 export const lessonAssistant = onCall({ region: 'us-central1', secrets: [], memory: '1GiB', maxInstances: 2, concurrency: 4, timeoutSeconds: 960 }, async req => {
   if (!req.auth || req.auth.token.proxyBy) throw new HttpsError('unauthenticated', 'Sign in with your own teacher account.');
-  if (req.data?.action === 'coach') return teachingCoach(req, { apiKey: undefined, model: model.value(), enabled: enabled.value() });
   const db = getFirestore(), uid = req.auth.uid, d = req.data ?? {};
   if (d.action === 'suiteScriptRepair') return suiteScriptRepair(req, { db, uid, model: model.value(), enabled: enabled.value() });
   if (d.action === 'resourceHubImportDraft') return resourceHubImportDraft(req, { db, uid, apiKey: undefined, model: model.value(), enabled: enabled.value() });

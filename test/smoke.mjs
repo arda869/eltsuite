@@ -8,7 +8,7 @@ import {documentSharing} from './document-sharing.mjs';
 import {standaloneLinksGone} from './standalone-links-gone.mjs';
 import {resourcesLayout,fieldCut} from './resources-layout.mjs';
 import {chooseSelect} from './select.mjs';
-import {tuesdayForms,tuesdayCoach,tuesdayLinks} from './tuesday.mjs';
+import {tuesdayForms,tuesdayLinks} from './tuesday.mjs';
 import {reviewAi,returnDuringAi,backgroundSongAudit,suiteCohesionAudit} from './cohesion.mjs';
 // Smoke tests: the journeys teachers and learners take most, run in a real browser against the
 // app with stand-ins for Firebase (test/vite.config.ts). Run with: npm run smoke
@@ -555,9 +555,12 @@ const J = {
     await list.waitFor();
     const [bb, lb] = [await button.boundingBox(), await list.boundingBox()];
     if (lb.y < bb.y + bb.height || lb.y > bb.y + bb.height + 16) throw Error('The list should open just under the Messages button.');
-    await list.getByRole('button', { name: /Teacher’s Companion/ }).click();
+    // The Companion has gone: the list holds people and groups only.
+    if (await list.getByText(/Companion/).count()) throw Error('Teacher’s Companion is still in Messages.');
+    await list.getByRole('searchbox', { name: 'Find someone to message' }).fill('Mia');
+    await list.getByRole('button', { name: /Mia Chan/ }).click();
     await list.waitFor({ state: 'hidden' });
-    const win = s.p.locator('.dock-bar .dock-win[data-win="teaching-coach"]');
+    const win = s.p.locator('.dock-bar .dock-win').filter({ hasText: 'Mia Chan' });
     await win.waitFor();
     await win.evaluate(el => Promise.all(el.getAnimations().map(a => a.finished)));
     // The right edge fixed things measure from (the page keeps a scrollbar gutter).
@@ -565,7 +568,7 @@ const J = {
     const wb = await win.boundingBox();
     if (Math.abs(edge.x - (wb.x + wb.width) - 16) > 1 || Math.abs(edge.y - (wb.y + wb.height) - 16) > 1) throw Error(`An open chat floats 16 px from the bottom right, got ${JSON.stringify(wb)}.`);
     await win.getByRole('button', { name: 'Minimise', exact: true }).click();
-    const face = s.p.getByRole('button', { name: 'Open Teacher’s Companion' });
+    const face = s.p.getByRole('button', { name: 'Open Mia Chan' });
     await face.waitFor();
     const fb = await face.boundingBox();
     if (fb.width !== 44 || Math.abs(edge.x - (fb.x + fb.width) - 16) > 1) throw Error(`A minimised chat is a 44 px face on the right edge, got ${JSON.stringify(fb)}.`);
@@ -1097,7 +1100,8 @@ const J = {
     if(!accountHit.hit)throw Error('Your menu is obscured at tablet width: '+JSON.stringify(accountHit));
     await s.p.locator('.suite-topbar .avatar').click();
     const apps=s.p.getByRole('group',{name:'Apps',exact:true});
-    await apps.getByRole('menuitem',{name:'Teacher’s Companion',exact:true}).waitFor();
+    await apps.getByRole('menuitem',{name:'Resource Hub',exact:true}).waitFor();
+    if(await apps.getByRole('menuitem',{name:/Companion/}).count())throw Error('Teacher’s Companion is still in your menu');
     await axe(s.p,'Apps in your menu',A11Y_FOUND);
     await s.p.keyboard.press('Escape');
     await s.p.goto(BASE+'/');
@@ -1960,7 +1964,6 @@ const J = {
   'Tuesday wishlist: internal document and classroom links persist':async b=>{const s=await session(b,{owner:true});await tuesdayLinks(s,BASE,newFile,axe,A11Y_FOUND);return s;},
   'Document sharing: organisation links, revocation and signed-out return':async b=>{const s=await session(b,{owner:true});await documentSharing(s,BASE,axe,A11Y_FOUND);return s;},
   'Old standalone tasks gone: a lesson task that was linked to one opens with its content in the editor, on paper, in Teaching, as a learner, in a lesson file, in the Resource Hub copy, in a shared copy and from search':async b=>{const s=await session(b);await standaloneLinksGone(s,BASE);return s;},
-  'Tuesday wishlist: text-only Teacher’s Companion':async b=>{const s=await session(b,{owner:true});await tuesdayCoach(s,BASE,axe,A11Y_FOUND);return s;},
   'Tuesday latest: document menus, citation style and matching controls':async b=>{const s=await session(b,{owner:true});await documentChrome(s,BASE,newFile,axe,A11Y_FOUND);return s;},
   'Tuesday latest: highlight dialogue authoring, save and learner feedback':async b=>{const s=await session(b);await highlightJourney(s,BASE,axe,A11Y_FOUND);return s;},
   'New task: empty lesson opens a blank editor even with AI enabled':async b=>{
@@ -2244,113 +2247,42 @@ const J = {
     await s.p.getByRole('dialog',{name:'Control example'}).waitFor({state:'detached'});
     return s;
   },
-  'Discuss with Teacher’s Companion carries saved lesson evidence without optional profile fields': async b => {
+  'Each chat window keeps its own size': async b => {
     const s=await session(b,{owner:true});
+    await s.p.setViewportSize({width:1600,height:900});
     await s.p.goto(`${BASE}/class/${s.demo.classId}/lesson/${s.demo.itemId}`);
-    await openPlanning(s.p);await aiJob(s.p,'How learners are doing…').click();
-    const dialog=s.p.getByRole('dialog',{name:'How your learners are doing'});
-    await dialog.getByRole('radio',{name:'Activity',exact:true}).click();await dialog.getByRole('button',{name:'Check this activity',exact:true}).click();await reviewAi(s.p,'How your learners are doing');
-    const discuss=dialog.getByRole('button',{name:'Discuss with Teacher’s Companion',exact:true});
-    await discuss.waitFor({timeout:12000}).catch(async()=>{throw Error('Saved report discussion missing: '+(await dialog.innerText()).slice(0,1000));});
-    await discuss.click();
-    await dialog.waitFor({state:'hidden'});
-    await s.p.getByRole('link',{name:'Open selected lesson'}).waitFor();
-    if(await s.p.getByText('This activity is attached.').count())throw Error('The intrusive lesson-context notice is visible');
-    if(await s.p.getByText('Let’s start with your teaching',{exact:true}).count())throw Error('Optional profile blocked selected-lesson discussion');
-    await s.p.getByLabel('Message Teacher’s Companion').fill('How could I support learners with this activity?');
-    await s.p.getByRole('button',{name:'Send',exact:true}).click();
-    await see(s.p,'.coach-message:has-text("What did you notice")','contextual coaching reply');
-    const request=await s.p.evaluate(()=>JSON.parse(localStorage.getItem('mockCoachLastRequest')));
-    if(request.lessonContext.classId!==s.demo.classId||request.lessonContext.itemId!==s.demo.itemId||!request.lessonContext.reportId||!request.lessonContext.taskId)throw Error('Selected report and activity were not passed');
-    await s.p.getByText('Sources used (1)',{exact:true}).click();
-    await s.p.getByRole('link',{name:'Selected activity',exact:true}).waitFor();
-    await s.p.getByRole('button',{name:'Remove lesson context',exact:true}).click();
-    await s.p.getByLabel('Message Teacher’s Companion').waitFor();
-    if(await s.p.locator('.coach-message').count())throw Error('Previous lesson conversation retained after context removal');
-    return s;
-  },
-  'Teacher’s Companion opens as a small message with the current activity': async b => {
-    const s=await session(b,{owner:true});
-    await s.p.goto(`${BASE}/class/${s.demo.classId}/lesson/${s.demo.itemId}`);
-    await s.p.waitForFunction(()=>!!document.querySelector('[data-coach-task-id]')?.getAttribute('data-coach-task-id'));
-    const taskId=await s.p.locator('[data-coach-task-id]').getAttribute('data-coach-task-id');
-    await s.p.locator('.suite-topbar .msgs-btn').click();
-    const list=s.p.locator('.dock-win[data-win="list"]');
-    await list.waitFor();
-    const width=await list.evaluate(el=>parseFloat(getComputedStyle(el).width));
-    await list.getByRole('button',{name:/Teacher’s Companion/}).click();
-    const coach=s.p.locator('.dock-win[data-win="teaching-coach"]');
-    await coach.waitFor();
-    const coachWidth=await coach.evaluate(el=>parseFloat(getComputedStyle(el).width));
-    if(Math.abs(coachWidth-width)>1)throw Error(`Companion opened at a different width from person messages: ${width}px → ${coachWidth}px`);
-    await s.p.evaluate(async()=>{const {dockOpen}=await import('/src/components/ChatDock.tsx');dockOpen('list');});
-    await list.waitFor();
+    const openChat=async name=>{
+      await s.p.locator('.suite-topbar .msgs-btn').click();
+      const list=s.p.locator('.dock-pop');
+      await list.waitFor();
+      const width=await list.locator('.dock-win').evaluate(el=>parseFloat(getComputedStyle(el).width));
+      await list.getByRole('searchbox',{name:'Find someone to message'}).fill(name);
+      await list.getByRole('button',{name:new RegExp(name)}).first().click();
+      const win=s.p.locator('.dock-bar .dock-win').filter({has:s.p.locator('.dock-title',{hasText:name})});
+      await win.waitFor();
+      return {win,width};
+    };
+    const {win:first,width}=await openChat('Mia Chan');
+    const firstWidth=await first.evaluate(el=>parseFloat(getComputedStyle(el).width));
+    if(Math.abs(firstWidth-width)>1)throw Error(`The chat opened at a different width from the list: ${width}px → ${firstWidth}px`);
+    const other=s.demo.pins.find(x=>x.name!=='Mia Chan').name;
+    const {win:second}=await openChat(other);
     await s.p.waitForTimeout(500); // Let the opening animation settle before using the corner handle.
-    const otherWidth=await list.evaluate(el=>el.getBoundingClientRect().width);
-    const corner=await coach.locator('.dock-size').boundingBox();
+    const otherWidth=await second.evaluate(el=>el.getBoundingClientRect().width);
+    const corner=await first.locator('.dock-size').boundingBox();
     await s.p.mouse.move(corner.x+8,corner.y+8);
     await s.p.mouse.down();
     await s.p.mouse.move(corner.x-65,corner.y-35,{steps:4});
     await s.p.mouse.up();
     await s.p.waitForTimeout(200);
-    const coachAfter=await coach.evaluate(el=>el.getBoundingClientRect().width);
-    if(coachAfter<=coachWidth+40)throw Error(`Dragging Companion corner did not resize it: ${coachWidth}px → ${coachAfter}px`);
-    const listAfter=await list.evaluate(el=>el.getBoundingClientRect().width);
-    if(Math.abs(listAfter-otherWidth)>1)throw Error(`Resizing Companion also resized the Messages window: ${otherWidth}px → ${listAfter}px`);
-    if(await s.p.locator('.coach-floating').count())throw Error('Companion opened a separate floating panel');
-    await coach.getByRole('link',{name:'Open selected lesson'}).waitFor();
-    if(await coach.getByText('This activity is attached.').count())throw Error('The intrusive lesson-context notice is visible');
-    await coach.getByRole('textbox',{name:'Message Teacher’s Companion'}).fill('What is your advice on this activity?');
-    await coach.getByRole('button',{name:'Send',exact:true}).click();
-    await coach.getByRole('log').getByText('What is your advice on this activity?',{exact:true}).waitFor();
-    await s.p.waitForFunction(()=>JSON.parse(localStorage.getItem('mockCoachLastRequest')||'null')?.prompt==='What is your advice on this activity?');
-    const request=await s.p.evaluate(()=>JSON.parse(localStorage.getItem('mockCoachLastRequest')));
-    if(request.lessonContext?.classId!==s.demo.classId||request.lessonContext?.itemId!==s.demo.itemId||request.lessonContext?.taskId!==taskId)throw Error('The current activity was not included in the conversation');
-    await s.p.waitForFunction(()=>document.querySelectorAll('.dock-win[data-win="teaching-coach"] .coach-chat-message-coach').length>=2);
-    await s.p.getByRole('button',{name:'2 Notice the rule'}).click();
-    await coach.getByRole('complementary',{name:'Attached activity'}).getByText('This conversation is still using the activity you attached earlier.').waitFor();
-    const nextTaskId=await s.p.locator('[data-coach-task-id]').getAttribute('data-coach-task-id');
-    if(nextTaskId===taskId)throw Error('The lesson did not switch to its second activity');
-    await coach.getByRole('button',{name:'Use the activity on this page'}).click();
-    await coach.getByRole('complementary',{name:'Attached activity'}).waitFor({state:'hidden'});
-    await coach.getByRole('textbox',{name:'Message Teacher’s Companion'}).fill('Now consider the second activity.');
-    await coach.getByRole('button',{name:'Send',exact:true}).click();
-    await s.p.waitForFunction(()=>JSON.parse(localStorage.getItem('mockCoachLastRequest')||'null')?.prompt==='Now consider the second activity.');
-    const switched=await s.p.evaluate(()=>JSON.parse(localStorage.getItem('mockCoachLastRequest')));
-    if(switched.lessonContext?.taskId!==nextTaskId)throw Error('Switching activities in the same lesson did not update the attachment');
-    await s.p.waitForFunction(()=>document.querySelectorAll('.dock-win[data-win="teaching-coach"] .coach-chat-message-coach').length>=3);
-    await s.p.goto(`${BASE}/class/${s.demo.classId}/lesson/${s.demo.packId}`);
-    await coach.getByRole('complementary',{name:'Attached activity'}).getByText('This conversation is still using the activity you attached earlier.').waitFor();
-    await coach.getByRole('textbox',{name:'Message Teacher’s Companion'}).fill('What about the attached activity?');
-    await coach.getByRole('button',{name:'Send',exact:true}).click();
-    await s.p.waitForFunction(()=>JSON.parse(localStorage.getItem('mockCoachLastRequest')||'null')?.prompt==='What about the attached activity?');
-    const kept=await s.p.evaluate(()=>JSON.parse(localStorage.getItem('mockCoachLastRequest')));
-    if(kept.lessonContext?.itemId!==s.demo.itemId||kept.pageContext!==null)throw Error('Navigating silently replaced the attached activity or leaked the new page text');
-    await s.p.waitForFunction(()=>document.querySelectorAll('.dock-win[data-win="teaching-coach"] .coach-chat-message-coach').length>=3);
-    await coach.getByRole('button',{name:'Use the activity on this page'}).click();
-    await coach.getByRole('complementary',{name:'Attached activity'}).waitFor({state:'hidden'});
-    await coach.getByRole('textbox',{name:'Message Teacher’s Companion'}).fill('Now use this activity.');
-    await coach.getByRole('button',{name:'Send',exact:true}).click();
-    await s.p.waitForFunction(()=>JSON.parse(localStorage.getItem('mockCoachLastRequest')||'null')?.prompt==='Now use this activity.');
-    const changed=await s.p.evaluate(()=>JSON.parse(localStorage.getItem('mockCoachLastRequest')));
-    if(changed.lessonContext?.itemId!==s.demo.packId)throw Error('Explicit attachment change did not use the activity on screen');
-    await s.p.waitForFunction(()=>document.querySelectorAll('.dock-win[data-win="teaching-coach"] .coach-chat-message-coach').length>=4);
-    await coach.getByRole('button',{name:'Minimise',exact:true}).click();
-    await s.p.getByRole('button',{name:'Open Teacher’s Companion'}).click();
-    await s.p.locator('.dock-win[data-win="teaching-coach"] .coach-chat-message-teacher').filter({hasText:'What is your advice on this activity?'}).waitFor();
-    await axe(s.p,'Teacher’s Companion in small Messages',A11Y_FOUND);
-    if (A11Y) {
-      await coach.getByRole('textbox',{name:'Message Teacher’s Companion'}).fill('Contrast check');
-      await coach.evaluate(el => el.style.setProperty('--accent', '#fff'));
-      for (const theme of ['light', 'dark']) {
-        await s.p.evaluate(value => { document.documentElement.dataset.theme = value; }, theme);
-        const violations = await s.p.evaluate(async () => {
-          const button = document.querySelector('.dock-win[data-win="teaching-coach"] .coach-chat-composer .btn.primary');
-          return (await window.axe.run(button, { runOnly: ['color-contrast'] })).violations.map(v => v.help);
-        });
-        if (violations.length) throw Error(`Companion Send contrast failed with a bright accent in ${theme} mode: ${violations.join(', ')}`);
-      }
-    }
+    const after=await first.evaluate(el=>el.getBoundingClientRect().width);
+    if(after<=firstWidth+40)throw Error(`Dragging the corner did not resize the chat: ${firstWidth}px → ${after}px`);
+    const otherAfter=await second.evaluate(el=>el.getBoundingClientRect().width);
+    if(Math.abs(otherAfter-otherWidth)>1)throw Error(`Resizing one chat also resized the other: ${otherWidth}px → ${otherAfter}px`);
+    await first.getByRole('button',{name:'Minimise',exact:true}).click();
+    await s.p.getByRole('button',{name:'Open Mia Chan'}).click();
+    await first.waitFor();
+    await axe(s.p,'Two chats in small windows',A11Y_FOUND);
     return s;
   },
   'A misspelt word has one right-click menu, with its suggestions first': async (b) => {
@@ -2411,7 +2343,7 @@ const J = {
     await s.p.waitForFunction(id=>JSON.parse(localStorage.getItem('mockfs'))['classes/'+id]?.spelling?.enabled===false,s.demo.classId);
     await s.p.goto(`${BASE}/class/${s.demo.classId}/lesson/${s.demo.itemId}`);
     await s.p.getByRole('button',{name:/Your experiences/}).click();
-    const taskId=await s.p.locator('[data-coach-task-id]').getAttribute('data-coach-task-id');
+    const taskId=await s.p.locator('[data-open-task-id]').getAttribute('data-open-task-id');
     const editor=s.p.locator('.frame-inner .ProseMirror').first();
     await editor.click();
     await s.p.waitForFunction(()=>document.querySelector('.frame-inner .ProseMirror')?.getAttribute('spellcheck')==='true');
@@ -2742,7 +2674,7 @@ const J = {
     return s;
   },
 
-  'Friday wishes: AI edit review, spelling scope and companion window': async(b)=>{
+  'Friday wishes: AI edit review and spelling scope': async(b)=>{
     const s=await session(b,{owner:true});
     // An offline lesson is for teaching in the room: older lessons are online now (SOW-002), so this one is face-to-face.
     await s.p.evaluate(({classId,itemId})=>{const fs=JSON.parse(localStorage.getItem('mockfs')),root='classes/'+classId+'/items/'+itemId+'/tasks/';fs['classes/'+classId+'/items/'+itemId].mode='f2f';for(const k of Object.keys(fs))if(k.startsWith(root))delete fs[k];fs[root+'friday']={kind:'task',title:'Friday activity',instructions:'',content:{type:'doc',content:[{type:'paragraph',content:[{type:'text',text:'I '},{type:'gap',attrs:{id:'typed',answers:[]}},{type:'text',text:' at home.'}]},{type:'mcq',attrs:{id:'choice',prompt:'Where?',options:['Home','School'],correct:-1}}]},order:0,hidden:false,locked:false};fs[root+'friday/private/key']={typed:{kind:'gap',answers:['work']},choice:{kind:'mcq',correct:0}};localStorage.setItem('mockfs',JSON.stringify(fs));},s.demo);
@@ -2752,10 +2684,6 @@ const J = {
     await s.p.getByRole('complementary',{name:'Task settings',exact:true}).getByRole('button',{name:/^Spelling:/}).click();
     await s.p.getByRole('complementary',{name:'Task settings',exact:true}).getByRole('option',{name:/^Its own spelling/}).click();
     if(await s.p.locator('.question-spelling-toggle').count()!==1)throw Error('Choice question has an irrelevant spelling setting');
-    await openPlanning(s.p);
-    await aiJob(s.p,'Discuss with Teacher’s Companion').click();
-    await s.p.locator('.dock-coach').waitFor();if(!s.p.url().includes('/lesson/'))throw Error('Companion navigated away from lesson');
-    await s.p.locator('.dock-win[data-win="teaching-coach"]').getByRole('button',{name:/Close/}).click();
     await openPlanning(s.p);await aiJob(s.p,'Edit with AI').click();
     const dialog=s.p.getByRole('dialog',{name:'Edit with AI',exact:true});
     if(await dialog.getByRole('button',{name:'Preview changes',exact:true}).isEnabled())throw Error('Blank required direction should not submit');
@@ -2961,7 +2889,7 @@ const J = {
     await s.p.locator('.task-pick').last().click();
     await s.p.locator('.pic-node').first().waitFor();
     if (await s.p.locator('.pic-node .pic').first().evaluate(el => el.style.width) !== '180px') throw Error('Changed visual size did not survive teacher reload');
-    const handoffTaskId = await s.p.locator('[data-coach-task-id]').getAttribute('data-coach-task-id');
+    const handoffTaskId = await s.p.locator('[data-open-task-id]').getAttribute('data-open-task-id');
     if (!handoffTaskId) throw Error('Could not identify the task for Designer handoff');
     await s.p.goto(`${BASE}/dev.html?as=Mia`);
     await s.p.waitForFunction(async () => {
@@ -3910,7 +3838,7 @@ const J = {
     // 2.16: the Tour, its menu and an anchor per app.
     await p.goto(BASE+'/tour#designer');
     await p.getByRole('heading',{name:'Take a look around.',level:1}).waitFor();
-    for(const id of ['plan','make','teach','follow-up','grow','designer','classes','teachers-companion'])if(!await p.locator('#'+id).count())throw Error('The Tour has no #'+id);
+    for(const id of ['plan','make','teach','follow-up','grow','designer','classes','reading-journal'])if(!await p.locator('#'+id).count())throw Error('The Tour has no #'+id);
     await axe(p,'Public Tour',A11Y_FOUND);
     // Phone: the path runs straight down the left; with reduced motion there is no pointer.
     const ph=await b.newContext({viewport:{width:390,height:844},reducedMotion:'reduce'}),q=await ph.newPage();
@@ -4721,7 +4649,7 @@ const J = {
   'One product: names, Search, the apps grid and the main button are the same from app to app': async (b) => {
     const s = await session(b); const p = s.p; await p.setViewportSize({ width: 1440, height: 900 });
     await p.evaluate(async () => { const m = await import('/src/lib/sharedDocs.ts'); for (const kind of ['doc', 'design']) await m.newSharedDoc({ uid: 'teacher1', name: 'Arda' }, kind, `Market day ${kind}`); });
-    const APPS = [['/classes', 'Classes', '+ New class'], ['/my-files', 'My Files', '+ New'], ['/resource-hub', 'Resource Hub', ''], ['/collab', 'Collab', '+ New document'], ['/reading', 'Reading Journal', '+ New Reading Journal'], ['/design', 'Design', '+ New design'], ['/pdf', 'PDF', '+ New PDF'], ['/recordings', 'Recordings', '+ New recording'], ['/linguistics', 'Development Studio', '']];
+    const APPS = [['/classes', 'Classes', '+ New class'], ['/my-files', 'My Files', '+ New'], ['/resource-hub', 'Resource Hub', ''], ['/collab', 'Collab', '+ New document'], ['/reading', 'Reading Journal', '+ New Reading Journal'], ['/design', 'Design', '+ New design'], ['/pdf', 'PDF', '+ New PDF'], ['/recordings', 'Recordings', '+ New recording'], ['/linguistics', 'Language investigations', '']];
     for (const [path, name, main] of APPS) {
       await p.goto(BASE + path); await p.locator('.suite-topbar .sp-pill').waitFor(); await p.locator('.suite-topbar').getByText(name, { exact: true }).waitFor();
       if (!(await p.locator('.sp-pill').innerText()).includes('Search ELT Suite')) throw Error(`${name}: the box in the bar should say “Search ELT Suite”.`);
@@ -5379,7 +5307,8 @@ const J = {
     // AI tools move into ••• while teaching.
     if (await bar.locator('.lesson-support-tools').count()) throw Error('AI tools should move into ••• while teaching');
     await bar.getByRole('button', { name: /^More/ }).click();
-    await p.getByRole('menuitem', { name: /Discuss with Teacher’s Companion/ }).waitFor();
+    await p.getByRole('menu').getByRole('menuitem').first().waitFor();
+    if (await p.getByRole('menuitem', { name: /Companion/ }).count()) throw Error('Teacher’s Companion is still in the ••• menu');
     await p.keyboard.press('Escape');
     // Show: Project QR, full screen and the live answers' window, with keys.
     await bar.getByRole('button', { name: 'Show', exact: true }).click();
@@ -6854,12 +6783,7 @@ const J = {
     await s.p.getByRole('searchbox', { name: 'Find a chat or a person' }).fill('Mia');
     await s.p.getByRole('option', { name: /Mia Chan/ }).click();
     await see(s.p, '[aria-label="Message history"]', 'a conversation started from the main search');
-    await s.p.getByRole('option', { name: /Teacher’s Companion/ }).click();
-    await see(s.p, '.coach-chat-tools', 'Companion actions in the message view');
-    for(const name of ['History','New chat'])if(!(await s.p.getByRole('button',{name,exact:true}).count()))throw Error('Missing Companion action: '+name);
-    if(await s.p.getByRole('button',{name:'Voice conversation',exact:true}).count())throw Error('Removed Companion voice action is still visible.');
-    if(!(await s.p.getByRole('link',{name:'Settings',exact:true}).count()))throw Error('Missing Companion settings action.');
-    if(await s.p.getByText('The page name is available; its content is not automatically shared.').count())throw Error('The old page-context warning is still visible.');
+    if (await s.p.getByText(/Companion/).count()) throw Error('Teacher’s Companion is still in Messages.');
     await axe(s.p, 'Messages', A11Y_FOUND);
     return s;
   },
@@ -7096,7 +7020,7 @@ const J = {
     const { scan, sweep } = await import('./dark.mjs');
     await s.p.evaluate(() => localStorage.setItem('ll.theme', 'dark'));
     const found = [];
-    for (const r of ['/', '/classes', '/resource-hub', '/settings', '/admin', '/timetable', '/collab', '/coach']) {
+    for (const r of ['/', '/classes', '/resource-hub', '/settings', '/admin', '/timetable', '/collab', '/linguistics']) {
       await s.p.goto(BASE + r); await s.p.waitForTimeout(1200);
       found.push(...await scan(s.p, r), ...await sweep(s.p, r + ' hover', 'main button:visible, nav a:visible, nav button:visible', 20));
     }
@@ -8372,56 +8296,28 @@ const J = {
     await axe(s.p, 'Get started teacher home', A11Y_FOUND);
     return s;
   },
-  'Teacher’s Companion replaces the old studio and its profile lives in Settings': async b => {
+  'The addresses of the retired Teacher’s Companion open Home, and nothing links to it': async b => {
     const s = await session(b);
-    await s.p.evaluate(() => { const fs=JSON.parse(localStorage.getItem('mockfs')); fs['aiPilot/teacher1']={enabled:true}; localStorage.setItem('mockfs',JSON.stringify(fs)); });
-    await s.p.goto(BASE + '/coach');
-    await see(s.p, 'nav[aria-label="Teacher’s Companion"]', 'Companion navigation').catch(async e => { throw Error(e.message + ' at ' + s.p.url() + ' · ' + (await s.p.locator('body').innerText()).slice(0, 1200) + ' · ' + s.errors.slice(0, 3).join('; ')); });
-    await see(s.p, 'h1:has-text("Hello")', 'Companion Today page');
-    await s.p.getByRole('navigation', { name: 'Teacher’s Companion' }).getByRole('button', { name: 'Talk', exact: true }).click();
-    await see(s.p, 'textarea[aria-label="Message Teacher’s Companion"]', 'chat with blank optional profile');
-    await s.p.getByLabel('Message Teacher’s Companion').fill('My lesson changed direction.');
-    await s.p.getByLabel('Message Teacher’s Companion').press('Enter');
-    await see(s.p, '.coach-message:has-text("What did you notice")', 'chat reply');
-    const companionSettings = s.p.getByRole('navigation',{name:'Teacher’s Companion'}).getByRole('link',{name:'Settings',exact:true});
-    if (await companionSettings.getAttribute('href') !== '/settings#set-teacher-s-companion') throw Error('Companion settings gear points to the old section');
-    await companionSettings.click();
-    await see(s.p, '#coach-profile-settings', 'profile inside Settings');
-    await s.p.getByRole('textbox',{name:'Your learners and teaching context'}).fill('Adult beginners');
-    await s.p.getByRole('button',{name:'Save teaching profile'}).click();
-    await s.p.waitForFunction(()=>JSON.parse(localStorage.getItem('mockfs'))['teachingCoach/teacher1/settings/profile']?.context==='Adult beginners');
-    await s.p.reload();
-    await see(s.p, '#coach-profile-settings', 'saved profile after reload');
-    if(await s.p.getByRole('textbox',{name:'Your learners and teaching context'}).inputValue()!=='Adult beginners') throw Error('Profile edit was not retained');
-    await s.p.goto(BASE+'/development?section=profile');
-    await see(s.p,'#coach-profile-settings','legacy profile link redirects to Settings');
-    await s.p.goto(BASE+'/development?section=research');
-    await see(s.p,'nav[aria-label="Teacher’s Companion"]','legacy studio link opens Companion');
+    for (const old of ['/coach', '/coach?s=journal', '/development', '/development?section=research', '/observations']) {
+      await s.p.goto(BASE + old);
+      await s.p.waitForURL((u) => u.pathname === '/' && !u.search).catch(() => { throw Error(`${old} should open Home, not ${s.p.url()}`); });
+      await s.p.locator('.suite-topbar .avatar').waitFor();
+    }
+    if (await s.p.getByText(/Companion/).count()) throw Error('Home still mentions Teacher’s Companion');
     await s.p.locator('.suite-topbar .avatar').click();
-    await s.p.getByRole('menuitem',{name:'Teacher’s Companion',exact:true}).waitFor();
-    if(await s.p.getByRole('menuitem',{name:'Development Studio',exact:true}).count()) throw Error('Old studio remains in Apps');
-    if(await s.p.getByRole('menuitem',{name:'Reading Journal',exact:true}).count()) throw Error('Reading Journal remains a separate app');
-    return s;
-  },
-  'Teacher’s Companion saves an experiment and a goal with optional fields blank': async b => {
-    const s = await session(b);
-    await s.p.goto(BASE + '/coach?s=try');
-    await s.p.getByRole('button', { name: 'Start an experiment' }).click();
-    await s.p.getByRole('textbox', { name: 'Your question' }).fill('Will one minute of planning help pair talk?');
-    await s.p.getByRole('button', { name: 'Save', exact: true }).click();
-    await see(s.p, '[role="status"]:has-text("Saved")', 'experiment saved with only its required question');
-    await s.p.getByRole('button', { name: 'All experiments' }).click();
-    await see(s.p, '.ex-item:has-text("Will one minute of planning help pair talk?")', 'experiment in the list');
-    await s.p.goto(BASE + '/coach?s=growth');
-    await s.p.getByRole('button', { name: 'A new goal' }).click();
-    await s.p.getByRole('dialog', { name: 'Your goal' }).getByRole('textbox', { name: 'What do you want to get better at?' }).fill('Clearer instructions');
-    await s.p.getByRole('button', { name: 'Save goal' }).click();
-    await see(s.p, '.gr-goal:has-text("Clearer instructions")', 'goal saved with optional context and steps blank');
-    await s.p.reload();
-    await see(s.p, '.gr-goal:has-text("Clearer instructions")', 'goal persists after reload');
-    await s.p.goto(BASE + '/coach?s=try');
-    await see(s.p, '.ex-item:has-text("Will one minute of planning help pair talk?")', 'experiment persists after reload');
-    await axe(s.p, 'Companion experiments', A11Y_FOUND);
+    await s.p.getByRole('group',{name:'Apps',exact:true}).getByRole('menuitem',{name:'Resource Hub',exact:true}).waitFor();
+    for (const gone of [/Companion/, 'Development Studio', 'Reading Journal']) if (await s.p.getByRole('menuitem',{name:gone,exact:true}).count()) throw Error(`${gone} is in your menu`);
+    await s.p.keyboard.press('Escape');
+    await s.p.goto(BASE + '/settings');
+    await see(s.p, '.set-card', 'Settings');
+    if (await s.p.getByText(/Companion/).count()) throw Error('Settings still mentions Teacher’s Companion');
+    // A saved link to the chat in Messages opens Messages, with no empty window left behind.
+    await s.p.goto(BASE + '/messages?c=teaching-coach');
+    await see(s.p, '.msg-empty', 'Messages with no chat open');
+    await s.p.locator('.suite-topbar .sp-pill').click();
+    await s.p.getByRole('dialog').getByRole('combobox').or(s.p.getByRole('dialog').getByRole('searchbox')).first().fill('Companion');
+    await s.p.waitForTimeout(800);
+    if (await s.p.getByRole('dialog').getByRole('option', { name: /Companion/ }).count()) throw Error('Search still finds Teacher’s Companion');
     return s;
   },
   'Observation entry points hidden while existing lessons remain usable': async (b) => {
@@ -8429,9 +8325,9 @@ const J = {
     await s.p.goto(`${BASE}/class/${s.demo.classId}/lesson/${s.demo.itemId}`);
     await openPlanning(s.p);
     if (await s.p.getByRole('link',{name:'Observe this lesson'}).count()) throw Error('Lesson observation is still available');
-    await aiJob(s.p,'Discuss with Teacher’s Companion').waitFor();await s.p.keyboard.press('Escape');
+    await aiJob(s.p,'Edit with AI').waitFor();await s.p.keyboard.press('Escape');
     await s.p.goto(BASE+'/observations');
-    await s.p.waitForURL(/\/coach$/);
+    await s.p.waitForURL(u=>u.pathname==='/');
     if (await s.p.getByRole('link',{name:'Observations',exact:true}).count()) throw Error('Observation navigation is still visible');
     return s;
   },

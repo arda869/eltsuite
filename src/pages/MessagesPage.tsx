@@ -1,8 +1,6 @@
 import { DestinationPicker } from '../components/WorkWindows';
 import { PeoplePicker, Window, type PersonOption } from '../components/Window';
 import '../components/message-windows.css';
-import {CoachConversation} from '../coach/CoachConversation';
-import {AiMark} from '../components/AiMark';
 import { CallButtons } from '../components/Rooms';
 import { GifPicker } from '../components/GifPicker';
 import { CallCard, FileCard, callOf, fileOf } from '../components/MsgCards';
@@ -13,8 +11,7 @@ import { FileIcon, type FileKind } from '../components/FileIcon';
 import { startSessionWith } from './StudioSession';
 import { isProxyTab } from '../lib/proxy';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
-import type {CoachContext} from '../coach/conversations';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { collection, getDocs, type DocumentData } from 'firebase/firestore';
 import type { JSONContent } from '@tiptap/react';
 import { db } from '../lib/firebase';
@@ -68,7 +65,6 @@ export function MessagesPage() {
   const rawChats = useChats(me?.key);
   const chats = useMemo(() => withShownNames(rawChats, dir?.nameFor), [rawChats, dir]);
   const navigate = useNavigate();
-  const location = useLocation();
   const [params, setParams] = useSearchParams();
   const open = params.get('c') ?? '';
   const [creating, setCreating] = useState<false | 'chat' | 'group'>(false);
@@ -78,11 +74,10 @@ export function MessagesPage() {
   const teacher = profile?.role === 'teacher';
   // A teacher looking at the app as a learner does not see that learner's messages.
   if (isProxyTab()) return <PrivateMessages />;
-  const coachOpen=teacher&&open==='teaching-coach';
   const cur = chats?.find((c) => c.id === open);
   // Leaving this page with a chat open (on a computer): the chat comes along in the small window.
   const openRef = useRef(open);
-  openRef.current = coachOpen?'':open;
+  openRef.current = chats && !cur ? '' : open;
   useEffect(() => () => void (openRef.current && !window.matchMedia('(max-width: 640px)').matches && dockOpen(openRef.current, true)), []);
   // A chat's menu: right-click on a computer, a long press on a phone. Deleting asks first.
   const delChat = async (c: Chat) => {
@@ -162,7 +157,7 @@ export function MessagesPage() {
           <span className="hint">Your teacher has turned off messages. You can still use the discussion board.</span>
         </div>
       ) : (
-        <div className={'msg' + (cur||coachOpen ? ' has-chat' : '')}>
+        <div className={'msg' + (cur ? ' has-chat' : '')}>
           <aside className="msg-side">
             <div className="msg-side-top">
               <h1 className="sr-only">Messages</h1>
@@ -177,8 +172,7 @@ export function MessagesPage() {
               </span>
             </div>
             <input aria-label="Find a chat or a person" className="ma-search" type="search" value={q} placeholder="Find a chat or a person" onChange={(e) => { setQ(e.target.value); setPersonError(''); }} />
-            <div className="msg-list" role={shown.length||contactResults.length||teacher ? 'listbox' : undefined} aria-label="Conversations and people">
-              {teacher&&(!q||/companion|teacher|coach/i.test(q))&&<button type="button" role="option" aria-selected={coachOpen} className={'msg-row'+(coachOpen?' on':'')} onClick={()=>pick('teaching-coach')}><span className="msg-av"><AiMark/></span><span className="msg-row-t"><span className="msg-row-top"><b>Teacher’s Companion</b><span className="hint">Pinned</span></span><span className="msg-row-last">Reflect, plan and talk through your teaching.</span></span></button>}
+            <div className="msg-list" role={shown.length||contactResults.length ? 'listbox' : undefined} aria-label="Conversations and people">
               {shown.length === 0 && contactResults.length === 0 && <span className="hint msg-none" role={chats === null || dir?.loading ? 'status' : undefined}>{chats === null ? 'Loading conversations…' : dir?.loading && q.trim() ? 'Finding people…' : q.trim() ? 'No conversations or people match.' : teacher ? 'No messages yet. Write to a learner, a group or a colleague.' : dir?.mode === 'free' || !dir?.mode ? 'No messages yet. Write to a classmate or your teacher.' : 'No messages yet. Write to your teacher.'}</span>}
               {shown.map((c) => {
                 const un = unreadIn(c, me.key);
@@ -210,7 +204,7 @@ export function MessagesPage() {
             </div>
           </aside>
           <main className="msg-main">
-            {coachOpen?<div className="msg-coach coach"><button type="button" className="btn" onClick={()=>pick('')}>Back to chats</button><CoachConversation uid={user.uid} initialConversationId={params.get('conversation')||undefined} context={(location.state as {coachContext?:CoachContext}|null)?.coachContext}/></div>:chats === null ? <Loader label="Loading conversations" /> : cur ? (
+            {chats === null ? <Loader label="Loading conversations" /> : cur ? (
               <ChatView key={cur.id} c={cur} me={me} dir={dir!} teacher={teacher} onBack={() => pick('')} onMin={() => (window.history.length > 1 ? navigate(-1) : navigate('/'))} />
             ) : (
               <div className="msg-empty">

@@ -1,6 +1,6 @@
 # ELT Suite help assistant
 
-The Phase 1 platform help pilot follows the Google Drive “ELT Suite AI Assistant — Product Concept and Implementation Roadmap”, reviewed 31 October 2026. It is separate from lesson planning, proactive recommendations and the private Teaching Coach.
+The Phase 1 platform help pilot follows the Google Drive “ELT Suite AI Assistant — Product Concept and Implementation Roadmap”, reviewed 31 October 2026. It is separate from lesson planning and proactive recommendations.
 
 ## Maintain the help library
 

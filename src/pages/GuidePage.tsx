@@ -163,12 +163,6 @@ const APPS: GuideApp[] = [
     glyph: APP_MARKS.collab,
   },
   {
-    k: 'development', name: 'Teacher’s Companion', color: '#a56748', to: '/coach', tag: 'Talk through your teaching',
-    about: 'Ask a teaching question, discuss an activity or reflect on a lesson. Your teaching profile is optional and lives in Settings.',
-    can: ['Start with a question even when your profile is blank', 'Bring a Class activity into the conversation', 'Choose which teaching context it can use in Settings'],
-    glyph: APP_MARKS.development,
-  },
-  {
     k: 'pdf', name: 'PDF', color: '#a6463a', to: '/pdf', tag: 'Write on any PDF',
     about: 'Bring in a coursebook page or a worksheet as a PDF and write on it: on your own, with a colleague, or with your learners in class.',
     can: ['Type in the gaps, highlight and draw', 'Write on it together, live', 'Print it with everything you added'],

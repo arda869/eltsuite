@@ -87,7 +87,6 @@ import { addTab, allTabsJSON, fieldOf, tabFragments, useDocTabs } from './tabs';
 import { yXmlFragmentToProsemirrorJSON } from 'y-prosemirror';
 import { PdfPreview } from '../components/PdfPreview';
 import { splitKey, type Responses } from '../lib/questions';
-import { documentSearchCard } from '../coach/documentIndex';
 
 // Tables and lists keep a document's own tools.
 const DOC_OWN_TOOLS = ['table', 'orderedList'] as const;
@@ -353,20 +352,18 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
     if (!editor || !synced || !mediaSpace?.startsWith('doc:') || eff !== 'edit') return;
     const docId = mediaSpace.slice(4);
     let timer = 0;
-    let last = '';
-    const saveCard = () => {
+    let last: string | null = null;
+    const saveWords = () => {
       if (session.provider.saveStatus !== 'saved') return;
-      const card = documentSearchCard(editor.getJSON());
-      const serialized = JSON.stringify(card);
-      if (serialized === last) return;
-      last = serialized;
       // Every tab's words, for search everywhere (src/search).
       const words = (n: JSONContent): string => (n.text ?? '') + (n.content ?? []).map(words).join('') + (['paragraph', 'heading', 'listItem', 'tableRow', 'tableCell'].includes(n.type ?? '') ? '\n' : '');
       const text = words(allTabsJSON(session.doc, (f) => yXmlFragmentToProsemirrorJSON(f)) as JSONContent).replace(/\n{3,}/g, '\n\n').slice(0, 200_000);
+      if (text === last) return;
+      last = text;
       void setDoc(fsDoc(db, 'sharedDocs', docId, 'index', 'text'), { text, at: Date.now() }).catch(() => {});
-      void updateDoc(fsDoc(db, 'sharedDocs', docId), { coachIndex: card, searchAt: Date.now() }).catch(() => { last = ''; });
+      void updateDoc(fsDoc(db, 'sharedDocs', docId), { searchAt: Date.now() }).catch(() => { last = null; });
     };
-    const schedule = () => { window.clearTimeout(timer); timer = window.setTimeout(saveCard, 1800); };
+    const schedule = () => { window.clearTimeout(timer); timer = window.setTimeout(saveWords, 1800); };
     editor.on('update', schedule);
     const stop = session.provider.watchSave(status => { if (status === 'saved') schedule(); });
     schedule();

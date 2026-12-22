@@ -78,8 +78,30 @@ async function sideBySide(a, b) {
   return Buffer.from(data, 'base64');
 }
 
-const COACH_Q = 'My B1 class were quiet in the opinions board game today. What could I try next time?';
-const talk = async () => { await go('/coach', 2000); await p.getByRole('link', { name: 'Talk', exact: true }).or(p.getByRole('button', { name: 'Talk', exact: true })).first().click(); const box = p.getByRole('textbox', { name: 'Message Teacher’s Companion' }); await box.fill(COACH_Q); await p.waitForTimeout(500); return box; };
+// A reflective journal page in a Collab document, blank or filled in.
+let notes = '';
+const journal = async (fields) => {
+  notes ||= await p.evaluate(async () => (await import('/src/lib/sharedDocs.ts')).newSharedDoc({ uid: 'teacher1', name: 'Arda' }, 'doc', 'Teaching notes'));
+  await go('/doc/' + notes, 3000);
+  await p.locator('.ProseMirror[contenteditable="true"]').first().waitFor();
+  await p.evaluate((fields) => {
+    const ed = document.querySelector('.ProseMirror').editor;
+    ed.commands.setContent({ type: 'doc', content: [
+      { type: 'studioForm', attrs: { id: 'reflection-1', kind: 'reflection', title: 'After “Expressing opinions”', fields, examples: [] } },
+      { type: 'paragraph' },
+    ] });
+    ed.commands.blur();
+  }, fields);
+  await p.waitForTimeout(1500); await p.mouse.move(0, 890);
+  return p.screenshot();
+};
+const REFLECTION = {
+  context: 'B1 Adults, eight learners. The opinions board game.',
+  notice: 'Two people did most of the talking. The others nodded, but gave no reasons.',
+  interpretation: 'They may have needed time to think before speaking to the whole group.',
+  alternatives: 'The questions may have felt too personal.',
+  next: 'One minute to plan with a partner before each turn.',
+};
 // The class report for the lesson, by lesson.
 const report = async () => {
   await go(`/class/${demo.classId}`, 2000);
@@ -191,9 +213,9 @@ const shots = {
     return png;
   },
   async 'd3-paper'() { return shots['h1-paper'](); },
-  // D4: Teacher’s Companion, the question and then its reply.
-  async 'd4-before'() { await talk(); await p.mouse.move(0, 890); return p.screenshot(); },
-  async 'd4-after'() { const box = await talk(); await box.press('Enter'); await p.waitForTimeout(3000); await quiet(); await p.mouse.move(0, 890); return p.screenshot(); },
+  // D4: a reflective journal page in Collab, before and after the teacher fills it in.
+  async 'd4-before'() { return journal({}); },
+  async 'd4-after'() { return journal(REFLECTION); },
   // D5: the lesson's class report, before anyone hands in and after.
   async 'd5-before'() { await report(); return p.screenshot(); },
   async 'd5-after'() {

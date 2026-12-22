@@ -30,7 +30,6 @@ export const APP_MARKS = {
   resourcehub: "<path d=\"M4 6.2A1.2 1.2 0 0 1 5.2 5h13.6A1.2 1.2 0 0 1 20 6.2v2.3H4z\"/><path d=\"M5 8.5h14v10.3a1.7 1.7 0 0 1-1.7 1.7H6.7A1.7 1.7 0 0 1 5 18.8z\"/><path d=\"M9.8 12h4.4\"/><path d=\"M8 3.2h8\"/>",
   messages: "<path d=\"M5.5 5h13A2 2 0 0 1 20.5 7v8a2 2 0 0 1-2 2H11l-4.5 3.3V17H5.5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z\"/><path d=\"M8.2 11h.01M12 11h.01M15.8 11h.01\" stroke-width=\"2.8\"/>",
   colleagues: "<circle cx=\"9\" cy=\"8.6\" r=\"3.1\"/><path d=\"M3.4 19.6a5.6 5.6 0 0 1 11.2 0\"/><circle cx=\"16.5\" cy=\"9.4\" r=\"2.5\"/><path d=\"M15.9 14.2a4.6 4.6 0 0 1 4.7 5.4\"/>",
-  development: "<path d=\"M9.3 17.2h5.4M10.3 20.5h3.4\"/><path d=\"M12 3.5a6 6 0 0 0-3.7 10.7c.6.5 1 1.3 1 2.1v.9h5.4v-.9c0-.8.4-1.6 1-2.1A6 6 0 0 0 12 3.5z\"/><path d=\"M12 13.6v-3.3M10.2 8.9 12 10.3l1.8-1.4\"/>",
   linguistics: "<path d=\"M4 18.5 8.3 5.5h.4l4.3 13M5.7 14h5.6\"/><path d=\"M17.4 18.7c-1.9 0-3.4-1.4-3.4-3.3s1.5-3.4 3.4-3.4 3.2 1.4 3.2 3.4v3.3M20.6 12.2v2\"/>",
   guide: "<path d=\"M12 3v18M9 21h6\"/><path d=\"M12 5.5h5.8l2.2 2.2-2.2 2.2H12M12 11.5H6.2L4 13.7l2.2 2.2H12\"/>",
   superadmin: "<path d=\"M12 3.3 19 6v5.4c0 4.3-3 7.6-7 8.8-4-1.2-7-4.5-7-8.8V6z\"/><path d=\"M9.2 12.1l2 2 3.7-3.9\"/>",
@@ -53,7 +52,6 @@ const APPS: App[] = [
   { k: 'files', group: 'make', name: 'My Files', about: 'Your library, lessons, documents, flashcards and reading', to: '/my-files', teacher: true, color: '#3667a6', glyph: APP_MARKS.files, icon: I(APP_MARKS.files) },
   { k: 'resourcehub', group: 'develop', name: 'Resource Hub', about: 'Curated teaching activities and printable resources', to: '/resource-hub', teacher: true, color: '#74762f', glyph: APP_MARKS.resourcehub, icon: I(APP_MARKS.resourcehub) },
   { k: 'collab', group: 'make', name: 'Collab', about: 'Documents written together, live', to: '/collab', teacher: true, color: '#2f6f9f', glyph: APP_MARKS.collab, icon: I(APP_MARKS.collab) },
-  { k: 'development', group: 'develop', name: 'Teacher’s Companion', about: 'Reflect, plan and talk through your teaching', to: '/coach', teacher: true, color: '#a56748', glyph: APP_MARKS.development, icon: I(APP_MARKS.development) },
   { k: 'pdf', group: 'make', name: 'PDF', about: 'PDFs to write on, alone or together', to: '/pdf', teacher: true, color: '#a6463a', glyph: APP_MARKS.pdf, icon: I(APP_MARKS.pdf) },
   { k: 'design', group: 'make', name: 'Design', about: 'Posters, cards, labelled pictures and classroom games', to: '/design', teacher: true, color: '#6d5bd0', glyph: APP_MARKS.design, icon: I(APP_MARKS.design) },
   { k: 'video', group: 'make', name: 'Video editor', about: 'Edit classroom videos and reuse characters', to: '/studio/video', teacher: true, color: '#487d87', glyph: APP_MARKS.video, icon: I(APP_MARKS.video) },
@@ -86,7 +84,7 @@ export function AppLogo({ k, size = 30 }: { k: string; size?: number }) {
 
 // Teaching first, then the apps you make and keep materials in, then where ideas come from, then people.
 // Help and running ELT Suite come last.
-const ORDER = ['home', 'classes', 'timetable', 'rooms', 'collab', 'design', 'pdf', 'recordings', 'video', 'files', 'resourcehub', 'development', 'messages', 'colleagues', 'guide', 'superadmin', 'orgadmin'];
+const ORDER = ['home', 'classes', 'timetable', 'rooms', 'collab', 'design', 'pdf', 'recordings', 'video', 'files', 'resourcehub', 'messages', 'colleagues', 'guide', 'superadmin', 'orgadmin'];
 const rank = (k: string) => (ORDER.indexOf(k) + 1 || 99);
 
 // Fetch an app's code as the pointer reaches its tile, before navigation starts.
@@ -99,7 +97,6 @@ const appModules: Record<string, () => Promise<unknown>> = {
   collab: () => import('../pages/AppFiles'),
   design: () => import('../pages/AppFiles'),
   pdf: () => import('../pages/AppFiles'),
-  development: () => import('../coach/TeacherCompanionPage'),
   recordings: () => import('../pages/AppFiles'),
   files: () => import('../pages/MediaArchive'),
   resourcehub: () => import('../resourceHub/ResourceHubPage'),
@@ -121,7 +118,6 @@ const warmApp = (key: string) => {
 
 // The app a page belongs to, for the tab's icon.
 export function appAt(pathname: string) {
-  if (pathname === '/observations') return APPS.find(a => a.k === 'collab') ?? null;
   return APPS.filter((a) => a.to && a.to !== '/' && (pathname === a.to || pathname.startsWith(a.to + '/'))).sort((a, b) => b.to!.length - a.to!.length)[0] ?? null;
 }
 // The tab's icon: the app's own symbol, white on its colour.

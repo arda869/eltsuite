@@ -1,5 +1,5 @@
 {
-  "version": "2026-12-13.removals.1",
+  "version": "2026-12-22.removals.1",
   "articles": [
     {
       "id": "navigation",
@@ -385,29 +385,29 @@
     {
       "id": "reading",
       "title": "Keep sources beside your writing",
-      "keywords": "reading journal references citation sources development studio research",
-      "summary": "Reading in Development Studio keeps sources and notes together. You can cite those sources in a Collab document.",
+      "keywords": "reading journal references citation sources professional reading",
+      "summary": "A Reading Journal keeps sources and notes together. You can cite those sources in a Collab document.",
       "steps": [
-        "Open Development Studio and choose Reading.",
+        "Open Reading Journal from My Files.",
         "Make a journal, add a source and write your notes under it.",
         "In Collab, use the citation controls to bring a source into your document."
       ],
-      "href": "/development?section=reading",
-      "action": "Open Development Studio",
-      "source": "src/coach/DevelopmentStudio.tsx; src/discovery/catalog.ts; src/editor/Cite.tsx",
-      "app": "development",
+      "href": "/reading",
+      "action": "Open Reading Journal",
+      "source": "src/pages/AppFiles.tsx; src/pd/PdReading.tsx; src/editor/Cite.tsx",
+      "app": "files",
       "requiresPilot": false,
       "requiresAi": false,
       "related": [
         "collab"
       ],
-      "benefit": "Writing from your professional reading? Keep the sources in Development Studio so you can add citations in Collab without retyping the reference.",
+      "benefit": "Writing from your professional reading? Keep the sources in a Reading Journal so you can add citations in Collab without retyping the reference.",
       "category": "Professional development",
       "questions": [
         "Keep sources beside your writing?",
         "How do I add reading sources?"
       ],
-      "reviewedAt": "2026-11-01",
+      "reviewedAt": "2026-12-22",
       "verification": "Source reviewed; availability depends on account and device."
     },
     {
@@ -3031,94 +3031,6 @@
       "verification": "Source reviewed; availability depends on account and device."
     },
     {
-      "id": "development",
-      "category": "Professional development",
-      "title": "Use Development Studio",
-      "questions": [
-        "What can I do in Development Studio?",
-        "Where are reflections and classroom research?",
-        "Where is Teacher’s Companion?"
-      ],
-      "keywords": "use development studio what can i do in development studio? where are reflections and classroom research? where is Teacher’s Companion?",
-      "summary": "Development Studio brings together professional reading, reflections, research and coaching.",
-      "steps": [
-        "Open Development Studio and choose Reading, Reflections, Research or Teacher’s Companion depending on your goal.",
-        "Use Profile/settings to keep the professional context you want the coach to use up to date.",
-        "Keep personal notes and learner-identifying evidence separate. Check sharing controls before publishing or sharing a reflection or reading journal."
-      ],
-      "source": "src/coach/DevelopmentStudio.tsx; src/coach/CoachPreferences.tsx",
-      "href": "/development",
-      "action": "Open Development Studio",
-      "app": "development",
-      "requiresPilot": false,
-      "requiresAi": false,
-      "related": [
-        "reading",
-        "coach"
-      ],
-      "benefit": "",
-      "reviewedAt": "2026-11-01",
-      "verification": "Source reviewed; availability depends on account and device."
-    },
-    {
-      "id": "coach",
-      "category": "Professional development",
-      "title": "Ask Teacher’s Companion and control its context",
-      "questions": [
-        "Can AI help me reflect on my teaching?",
-        "What information does the coach read?",
-        "Can I turn off coach memory sources?"
-      ],
-      "keywords": "ask Teacher’s Companion and control its context can ai help me reflect on my teaching? what information does the companion read? can i turn off memory sources?",
-      "summary": "Teacher’s Companion saves private conversation history and can search relevant lessons in classes you own or co-teach by default. Standalone Reading Journal text and learner records are not read automatically.",
-      "steps": [
-        "Open Teacher’s Companion in Messages or Development Studio and ask a focused professional question.",
-        "Open coach settings to choose sources such as your professional profile, teaching beliefs, reflections, research inquiries and lessons in your classes. Lesson access starts on; source links and Context used show the excerpts actually read.",
-        "Use History to reopen saved conversations. New chat keeps previous conversations. Teacher’s Companion also opens in the small Messages window and can use the lesson activity you are viewing. Changing source settings keeps saved history but excludes earlier context from new AI turns."
-      ],
-      "source": "src/coach/CoachChat.tsx; src/coach/CoachPreferences.tsx",
-      "href": "/development?section=coach",
-      "action": "Open Development Studio",
-      "app": "development",
-      "requiresPilot": false,
-      "requiresAi": true,
-      "related": [
-        "reflections"
-      ],
-      "benefit": "",
-      "reviewedAt": "2026-11-01",
-      "verification": "Source reviewed; availability depends on account and device."
-    },
-    {
-      "id": "reflections",
-      "category": "Professional development",
-      "title": "Keep reflections and research inquiries",
-      "questions": [
-        "How do I save a teaching reflection?",
-        "Can I plan classroom research?",
-        "How do I save a coach conversation?"
-      ],
-      "keywords": "keep reflections and research inquiries how do i save a teaching reflection? can i plan classroom research? how do i save a coach conversation?",
-      "summary": "Reflections and Research help record professional questions, evidence and next steps.",
-      "steps": [
-        "Open Development Studio → Reflections to create or revisit an entry. Use the coach’s save-to-reflection option when offered for a conversation.",
-        "Use Research to frame an inquiry and record the evidence and actions in its available fields.",
-        "Avoid unnecessary learner-identifying information. Choose a concrete next step and revisit the entry after trying it."
-      ],
-      "source": "src/coach/DevelopmentStudio.tsx; src/coach/CoachChat.tsx",
-      "href": "/development",
-      "action": "Open Development Studio",
-      "app": "development",
-      "requiresPilot": false,
-      "requiresAi": false,
-      "related": [
-        "coach"
-      ],
-      "benefit": "",
-      "reviewedAt": "2026-11-01",
-      "verification": "Source reviewed; availability depends on account and device."
-    },
-    {
       "id": "reading-citations",
       "category": "Professional development",
       "title": "Add reading sources and cite them in writing",
@@ -3130,21 +3042,21 @@
       "keywords": "add reading sources and cite them in writing can i keep a reading journal? how do i insert a citation? can i reuse references in a collab document?",
       "summary": "Reading sources can support professional notes and citations in Collab.",
       "steps": [
-        "Open Development Studio → Reading and add a journal/source using the available controls.",
+        "Open Reading Journal from My Files and add a journal/source using the available controls.",
         "Record bibliographic details carefully and keep your notes attached to the relevant source.",
         "Open a Collab document and use its citation controls to select a source. Check the reference details and required citation style before distributing the document."
       ],
-      "source": "src/coach/DevelopmentStudio.tsx; src/editor/Cite.tsx; src/pages/GuidePage.tsx",
-      "href": "/development?section=reading",
-      "action": "Open Development Studio",
-      "app": "development",
+      "source": "src/pages/AppFiles.tsx; src/pd/PdReading.tsx; src/editor/Cite.tsx",
+      "href": "/reading",
+      "action": "Open Reading Journal",
+      "app": "files",
       "requiresPilot": false,
       "requiresAi": false,
       "related": [
         "collab"
       ],
       "benefit": "",
-      "reviewedAt": "2026-11-01",
+      "reviewedAt": "2026-12-22",
       "verification": "Source reviewed; availability depends on account and device."
     },
     {
@@ -3608,7 +3520,7 @@
         "How do I turn off classroom memories?",
         "Can I choose examples from previous responses?"
       ],
-      "summary": "Classroom memories in lesson planning are opt-in and selected before generation. They are distinct from Teacher’s Companion context settings.",
+      "summary": "Classroom memories in lesson planning are opt-in and selected before generation.",
       "steps": [
         "Open the lesson assistant’s Classroom memories section and decide whether to enable it.",
         "If enabled, use Read recent responses, review the available text and select only the permitted examples useful for your plan. The interface limits how many can be selected.",
@@ -3711,62 +3623,58 @@
     {
       "href": "/linguistics",
       "action": "Open language investigations",
-      "app": "development",
+      "app": "files",
       "requiresPilot": false,
       "requiresAi": false,
       "related": [],
-      "benefit": "Reuse reviewed evidence across your teaching and inquiry.",
+      "benefit": "Reuse reviewed evidence across your teaching.",
       "category": "Professional development",
       "id": "linguistics-investigations",
       "title": "Make and reuse a language investigation",
       "keywords": "applied linguistics corpus discourse pragmatics research evidence collab concordance investigate",
-      "summary": "Make language investigations in Applied Linguistics and use them in teacher-training classes and inquiries. Investigations saved earlier in Collab documents, Messages and lessons still show their text and can be turned into ordinary text.",
+      "summary": "Make language investigations in Applied Linguistics and use them in teacher-training classes. Investigations saved earlier in Collab documents, Messages and lessons still show their text and can be turned into ordinary text.",
       "steps": [
         "Open Applied Linguistics and make a private investigation. Give it a title; optional analysis fields may stay blank.",
         "In Corpus Explorer, search for a phrase and keep examples. The concordance centres the search phrase between left and right context. Open a source button to inspect attribution. Counts describe the selected examples only.",
         "Keep source attribution and reuse terms with excerpts. Confirm reuse rights only for examples you may share. Private notes and the introduction remain private.",
         "Open Use and share, then Choose activity and destination to make an activity in an existing teacher-training class session. Ordinary language lessons are excluded.",
-        "An investigation saved earlier in a Collab document, message or lesson still shows its text. Choose Turn into text to keep it as ordinary text. New ones can no longer be added there.",
-        "Open Use and share and Attach to Research Inquiry to link selected evidence to an existing inquiry. Raw learner samples are excluded from inquiry and Coach sharing."
+        "An investigation saved earlier in a Collab document, message or lesson still shows its text. Choose Turn into text to keep it as ordinary text. New ones can no longer be added there."
       ],
       "source": "src/linguistics/AppliedLinguistics.tsx; src/linguistics/InlineInvestigation.tsx; src/linguistics/CreateActivity.tsx; src/linguistics/Notebook.tsx; src/linguistics/Concordance.tsx",
       "questions": [
         "How do I create a corpus investigation?",
         "What happens to investigations already in my documents?",
-        "How do I turn a saved investigation into text?",
-        "How do I attach evidence to a research inquiry?"
+        "How do I turn a saved investigation into text?"
       ],
-      "reviewedAt": "2026-12-13",
+      "reviewedAt": "2026-12-22",
       "verification": "Source reviewed; manual workflow tested with Firebase simulated. Provider access depends on configuration and approved licences."
     },
     {
       "href": "/linguistics",
       "action": "Open language investigations",
-      "app": "development",
+      "app": "files",
       "requiresPilot": false,
       "requiresAi": false,
       "related": [],
-      "benefit": "Reuse reviewed evidence across your teaching and inquiry.",
+      "benefit": "Reuse reviewed evidence across your teaching.",
       "category": "Professional development",
       "id": "linguistics-connections",
       "title": "Corpus connections and reviewed AI analysis",
-      "keywords": "corpus API unavailable licence license sketch engine AI analysis annotation coach evidence privacy Tatoeba example sentences attribution",
+      "keywords": "corpus API unavailable licence license sketch engine AI analysis annotation evidence privacy Tatoeba example sentences attribution",
       "summary": "Search Tatoeba example sentences without an API key, or use teacher-supplied evidence. Optional professional corpora need setup. AI analysis is tentative and needs your review.",
       "steps": [
         "In Corpus Explorer, find example sentences using Tatoeba, select the examples and add them to your evidence. Their contributor, source link and licence credits are retained. Review suitability for your learners; Tatoeba is not a balanced corpus for frequency or register statistics.",
         "To request analysis, save your investigation, choose Select evidence for AI, review the exact preview and confirm. Raw learner records are excluded.",
         "Review the suggested spans, alternative explanations and limitations. Add suggestions as unconfirmed annotations, then confirm individual annotations before sharing.",
-        "For Teacher’s Companion, select an existing inquiry and reviewed evidence, choose Review with Teacher’s Companion, and confirm the exact packet. Existing context preferences still apply.",
         "Revoke an investigation to stop future access through its shared cards. Previously downloaded exports cannot be recalled."
       ],
-      "source": "src/linguistics/CorpusSearch.tsx; src/linguistics/AnalysisReview.tsx; src/linguistics/CoachEvidenceReview.tsx",
+      "source": "src/linguistics/CorpusSearch.tsx; src/linguistics/AnalysisReview.tsx",
       "questions": [
         "Why is corpus search unavailable?",
         "How do I ask AI to analyse selected evidence?",
-        "Can I discuss selected evidence with Teacher’s Companion?",
         "How do I find Tatoeba example sentences?"
       ],
-      "reviewedAt": "2026-11-02",
+      "reviewedAt": "2026-12-22",
       "verification": "Source reviewed; public Tatoeba API search and backend provenance tested. Published teacher journey awaits verification."
     }
   ]

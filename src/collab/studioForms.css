@@ -5,10 +5,6 @@
 .studio-form input,.studio-form textarea { box-sizing:border-box; width:100%; max-width:100%; font:400 16px/1.55 var(--serif); color:var(--ink); background:var(--bg); border:1px solid var(--hair); border-radius:9px; padding:12px; }
 .studio-form textarea { resize:vertical; min-height:82px; }
 .studio-form-answer { white-space:pre-wrap; font-weight:400; }
-.studio-forms-list { display:grid; gap:16px; }
-.studio-forms-list article { padding:20px; border:1px solid var(--hair); border-radius:14px; background:var(--surface); }
-.studio-forms-list h3 { margin:8px 0; }
-.studio-forms-list .coach-actions { flex-wrap:wrap; }
 .studio-form .ling-panel { padding:12px 0; border:0; }
 .studio-reading-reference { margin:12px 0; padding:12px 0; border-block:1px solid var(--hair); }
 .studio-reading-reference .pd-form { margin-top:12px; }
@@ -23,7 +19,7 @@
 :root .studio-form { margin:12px 0 18px; padding:6px 0 8px 18px; border:0; border-radius:0; background:transparent; box-shadow:inset 2px 0 0 var(--hair-strong); font:400 14px/1.5 var(--sans); transition:box-shadow .15s ease, background .15s ease; }
 :root .studio-form:focus-within, :root .ProseMirror-selectednode > .studio-form, :root .studio-form.ProseMirror-selectednode { box-shadow:inset 2px 0 0 var(--accent); background:color-mix(in srgb, var(--accent) 4%, transparent); border-radius:0 10px 10px 0; }
 :root .studio-form header { align-items:center; margin-bottom:4px; }
-:root .studio-form .coach-kicker { display:block; margin-bottom:2px; font:600 11px/1.4 var(--sans); letter-spacing:.12em; text-transform:uppercase; color:var(--accent-text); }
+:root .studio-form .studio-form-kicker { display:block; margin-bottom:2px; font:600 11px/1.4 var(--sans); letter-spacing:.12em; text-transform:uppercase; color:var(--accent-text); }
 :root .studio-form header label { margin:0; font-size:0; gap:0; }
 :root .studio-form header input, :root .studio-form h3 { padding:2px 0; border:0; border-bottom:1px solid transparent; border-radius:0; background:transparent; font:600 19px/1.3 var(--serif); letter-spacing:-.01em; color:var(--ink); }
 :root .studio-form header input:hover { border-bottom-color:var(--hair); }

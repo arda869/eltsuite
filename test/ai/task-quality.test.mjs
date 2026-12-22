@@ -26,14 +26,14 @@ test('task jobs run on their default model until another model passes the side-b
   assert.deepEqual(PROVEN_MODELS, {}, 'record a pass here only with its side-by-side result');
   const saved = { routes: {}, thinking: {} };
   for (const id of GATED_ACTIONS) { saved.routes[id] = 'deepseek-v4-pro'; saved.thinking[id] = 'max'; }
-  saved.routes.teaching_coach = 'deepseek-v4-pro';
+  saved.routes.teaching_dialogue = 'deepseek-v4-pro';
   for (const id of GATED_ACTIONS) {
     const action = TEXT_ACTIONS.find(entry => entry.id === id);
     const route = await liveRoutingFor(id, undefined, { db: dbWith(saved) });
     assert.equal(route.model, action.defaultModel, id);
     assert.equal(route.effort, action.defaultReasoningEffort, id + ' keeps the default thinking level');
   }
-  assert.equal((await liveRoutingFor('teaching_coach', undefined, { db: dbWith(saved) })).model, 'deepseek-v4-pro', 'other jobs keep their saved route');
+  assert.equal((await liveRoutingFor('teaching_dialogue', undefined, { db: dbWith(saved) })).model, 'deepseek-v4-pro', 'other jobs keep their saved route');
   assert.deepEqual(saved.routes.activities, 'deepseek-v4-pro', 'the stored settings are not changed');
   assert.ok(!Object.hasOwn(provenRouting(saved).routes, 'activities'));
 });
@@ -61,7 +61,7 @@ test('task design principles reach the jobs that make a task, once, and nowhere 
     assert.ok(body.instructions.startsWith('Keep this action and output contract.'));
     assert.deepEqual(JSON.parse(body.input), { brief: { level: 'B1' } }, 'guidance is never sent as data');
   }
-  for (const name of ['review', 'editorial_repair', 'task_keys', 'outline', 'plan', 'rebuild', 'importRepair', 'teaching_coach', 'help_selection']) {
+  for (const name of ['review', 'editorial_repair', 'task_keys', 'outline', 'plan', 'rebuild', 'importRepair', 'teaching_dialogue', 'help_selection']) {
     const { body } = await sent(name);
     assert.doesNotMatch(body.instructions, /TASK DESIGN PRINCIPLES/, name);
   }
