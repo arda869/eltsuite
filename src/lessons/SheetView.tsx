@@ -302,9 +302,16 @@ export function SheetView({ parts, blocks, after, zoom = 'width', focus, onMove,
         const unit = root?.querySelector<HTMLElement>('.unit');
         if (unit) fitActivity(unit, unit.hasAttribute('data-flow') ? null : () => unit.offsetHeight <= G.inner);
       });
-      const pageUsed = (s: number) => placed.some((p) => G.page(p.slot) === G.page(s));
+      // The slots of the page of slot s, up to s, with something in them. A long task from the page before that
+      // goes on here counts too.
+      const onPage = (s: number) => {
+        const all: number[] = [];
+        for (let k = s; k >= 0 && G.page(k) === G.page(s); k--) if (used(k)) all.push(k);
+        return all;
+      };
+      const pageUsed = (s: number) => onPage(s).length > 0;
       // Where the tasks above end on the page of slot s, from the top of the page.
-      const endOn = (s: number) => Math.max(0, ...placed.filter((p) => G.page(p.slot) === G.page(s)).map((p) => p.top + p.h + p.gap - p.slot * P));
+      const endOn = (s: number) => Math.max(0, ...onPage(s).flatMap((k) => placed.filter((p) => p.slot === k || (p.slot < k && p.top + p.h > G.top(k))).map((p) => Math.min(p.top + p.h + p.gap, G.bottom(k)) - k * P)));
       let wideNow = false;
       const placed: Placed[] = [];
       const left: { slot: number; kind: PaperBreak | null; to: number; at: number }[] = []; // columns ended early

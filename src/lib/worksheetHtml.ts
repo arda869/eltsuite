@@ -462,7 +462,9 @@ function worksheetSource(w: Worksheet, band: (title: string, qr: string, head: B
   return `<section class="ws-src" data-form="${w.form}"${w.repeat ? ' data-repeat="1"' : ''} data-key="${esc(w.key)}" data-task="${esc(w.taskId)}">${w.letters.length ? head() : ''}${sheets.map((b) => `<div class="ws-bit" data-form="${b.form}"${b.letter ? ` data-letter="${esc(b.letter)}"` : ''}${b.own ? ' data-own="1"' : ''}>${head(b.letter, b.form === 'portrait')}${b.letter ? who(b.letter) : ''}${b.html}</div>`).join('')}</section>`;
 }
 // What only the teacher sees: how a game works, the words to explain or to call. They print with the teacher's notes.
-const teacherPieces = (t: WsTask) => (t.activities ?? []).flatMap((c) => activityPieces(t, c)).filter((p) => p.teacher);
+const teacherPieces = (t: WsTask) => (t.activities ?? []).flatMap((c) => activityPieces(t, c)).filter((p) => p.teacher)
+  // On the teacher's pages it stands under its task like any note: it never fills a page as its worksheet does.
+  .map((p) => ({ ...p, html: p.html.replace('pa-sheet', 'pa-in') }));
 
 // Exam Prep: the questions an exercise covers, as on an exam paper (“Questions 1–6”).
 function examRange(t: WsTask): string {

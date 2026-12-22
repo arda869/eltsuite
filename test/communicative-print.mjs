@@ -9,7 +9,7 @@ try{
   const items=ACTIVITY_KINDS.map(kind=>({kind:'task',task:flattenTask({title:ACTIVITY_LABELS[kind],instructions:'Work with your partner.',content:{type:'doc',content:[communicativeFixture(kind)]}})}));
   for(const kind of ['board','bingo','cue','findSomeone']) {
    const node=communicativeFixture(kind),count=kind==='board'?48:kind==='bingo'?30:kind==='findSomeone'?16:8;
-   node.attrs.id+='-large';node.attrs.settings={...node.attrs.settings,...(kind==='board'?{boardStyle:'spiral',printDie:true}:kind==='bingo'?{gridSize:5,printCards:4}:{})};
+   node.attrs.id+='-large';node.attrs.settings={...node.attrs.settings,...(kind==='board'?{boardStyle:'spiral'}:kind==='bingo'?{gridSize:5,printCards:4}:{})};
    const originals=node.content;node.content=Array.from({length:count},(_,n)=>{const item=structuredClone(originals[n%originals.length]);item.attrs.activityItemId='large-'+n;if(kind==='board')item.attrs={...item.attrs,special:n===0?'start':n===count-1?'finish':null,title:'Describe a journey '+n};if(kind==='bingo')item.attrs.picture={src,alt:'Large Bingo picture',fit:'cover'};if(kind==='cue')item.content=[{type:'paragraph',content:[{type:'text',text:'Explain your plan to your partner. Give a reason for each choice. '.repeat(15)}]}];return item;});
    items.push({kind:'task',task:flattenTask({title:'Largest '+kind,instructions:'Work with your partner.',content:{type:'doc',content:[node]}})});
   }
