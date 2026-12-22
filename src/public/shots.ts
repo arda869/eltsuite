@@ -31,7 +31,7 @@ export const SHOTS = {
   d5After: shot('d5-after', 'The same report after the lesson, with each learner’s score, from 50% to 100%.'),
   // R1–R9, the Tour (others reuse the shots above).
   r1: shot('r1', 'The B1 Adults class, with its class code and the “Expressing opinions” lesson.'),
-  r3: shot('r3', 'Designer, with templates for posters, flashcards, labelled pictures, bingo and role cards.'),
+  r3: shot('r3', 'Design, with templates for posters, flashcards, labelled pictures, bingo and role cards.'),
   r7: shot('r7', 'Rooms: people you can call, and a video room for each class.'),
   r8: shot('r8', 'One learner’s report: Maya Patel handed in “Expressing opinions” and scored 100%.'),
 } as const;

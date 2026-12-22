@@ -82,7 +82,7 @@ export const taskCatalogue = [
   },
   {
     "key": "activity-speaking",
-    "description": "Give one learner a timed speaking prompt and their partner a listening task. Swap roles for another turn."
+    "description": "A timer or stopwatch for the task, large or in the line. Start and stop it from its own controls."
   },
   {
     "key": "dg-mind",

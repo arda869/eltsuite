@@ -60,7 +60,7 @@ export function search(q: string, list: Item[] = ITEMS): Item[] {
 
 export const itemId = (it: Pick<Item, 'kind' | 'key'>) => `${it.kind}:${it.key}`;
 
-// Remembered on this device, like the rest of the Designer's preferences.
+// Remembered on this device, like the rest of the Design's preferences.
 const FAV = 'designer-favourites';
 const RECENT = 'designer-recents';
 const read = (k: string): string[] => {

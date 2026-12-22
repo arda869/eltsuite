@@ -146,9 +146,11 @@ export function mergeHubIdea(current: JSONContent, idea: JSONContent, makeId: ()
   const swapIds = (value: unknown): unknown => typeof value === 'string' ? ids.get(value) ?? value : Array.isArray(value) ? value.map(swapIds) : value && typeof value === 'object' ? Object.fromEntries(Object.entries(value).map(([k, v]) => [k, swapIds(v)])) : value;
   const hubSettings = Object.fromEntries(Object.entries(withoutPrivatePictures(structuredClone(idea.attrs?.settings ?? {}), left) as Record<string, unknown>).filter(([key]) => !PRIVATE_SETTINGS.has(key)).map(([key, value]) => [key, swapIds(value)]));
   const mine = (current.attrs?.settings ?? {}) as Record<string, unknown>;
-  // Who plays and the colours are the teacher's own choices for this lesson, so they stay.
+  // The colours are the teacher's own choice for this lesson, so they stay. Who plays is the task's Interaction
+  // (Teach live), so an idea never brings a way of its own; an older activity keeps the one it saved.
+  const { mode: _hubMode, way: _hubWay, ...ideaSettings } = hubSettings;
   const settings = own.length ? { ...mine, ...(!String(mine.useful ?? '').trim() && hubSettings.useful ? { useful: hubSettings.useful } : {}) }
-    : { ...mine, ...hubSettings, mode: mine.mode ?? hubSettings.mode ?? 'class', ...(mine.colours ? { colours: mine.colours } : {}) };
+    : { ...mine, ...ideaSettings, ...(mine.colours ? { colours: mine.colours } : {}) };
   const instruction = String(current.attrs?.instruction ?? '').trim() || String(idea.attrs?.instruction ?? '');
   return { node: { ...current, attrs: { ...current.attrs, instruction, settings }, content: [...cards, ...structuredClone(own)] }, added: cards.length, kept: own.length, replaced: whole ? mineItems.length : 0, pictures: left.n };
 }

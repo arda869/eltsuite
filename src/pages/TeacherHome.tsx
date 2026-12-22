@@ -212,7 +212,7 @@ export function TeacherHome() {
               )}
               {active.length > 0 && canCreate && (
                 <button className="btn primary" onClick={() => setCreating(true)}>
-                  + Make a class
+                  + New class
                 </button>
               )}
             </div>
@@ -285,7 +285,7 @@ export function TeacherHome() {
                     Continue editing
                   </Link>
                   {(featured.isLive || canTeachLive(modeOfItem(featured.item))) && (
-                    <Link className="btn primary th-teach" to={`/class/${featured.c.id}/lesson/${featured.item.id}?teach=1`}>
+                    <Link className="btn th-teach" to={`/class/${featured.c.id}/lesson/${featured.item.id}?teach=1`}>
                       {featured.isLive ? 'Back to lesson' : 'Teach live'}
                     </Link>
                   )}

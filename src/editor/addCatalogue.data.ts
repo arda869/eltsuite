@@ -641,13 +641,10 @@ export const CARD_DATA: AddCardData[] = [
    "warmer",
    "topic card",
    "long turn",
-   "timer",
    "fluency"
   ],
   "old": [
-   "Talk about it",
-   "Cue cards",
-   "Timer"
+   "Talk about it"
   ],
   "kinds": [
    {
@@ -659,16 +656,6 @@ export const CARD_DATA: AddCardData[] = [
     "key": "b-discuss",
     "name": "Discussion questions",
     "line": "Questions for pairs or groups to talk about."
-   },
-   {
-    "key": "cuecards",
-    "name": "Cue cards",
-    "line": "A topic, points to cover and a last line, as cards or a deck."
-   },
-   {
-    "key": "activity-speaking",
-    "name": "Timed talk",
-    "line": "One learner speaks to a timer. Their partner has a listening task."
    }
   ]
  },
@@ -931,7 +918,7 @@ export const CARD_DATA: AddCardData[] = [
   "group": "communicative",
   "name": "Find someone who",
   "line": "Learners find a classmate for each line.",
-  "who": "Whole class",
+  "who": "As a class",
   "paper": "",
   "onPaper": "As on screen.",
   "words": [
@@ -954,15 +941,16 @@ export const CARD_DATA: AddCardData[] = [
  {
   "id": "role-cards",
   "group": "communicative",
-  "name": "Role cards",
+  "name": "Cue cards",
   "line": "Each learner gets a private card: a role, facts or a goal.",
-  "who": "Pairs or groups",
+  "who": "In pairs or groups",
   "paper": "",
   "onPaper": "As on screen.",
   "words": [
+   "role cards",
    "role play",
+   "information cards",
    "information gap",
-   "cue cards",
    "learner A and learner B",
    "secret",
    "alibi",
@@ -970,23 +958,19 @@ export const CARD_DATA: AddCardData[] = [
    "communicative activity"
   ],
   "old": [
-   "Cue cards"
+   "Role cards",
+   "Roles and information"
   ],
   "kinds": [
    {
     "key": "activity-cue",
-    "name": "Roles and information",
+    "name": "Cue cards",
     "line": "Learners talk to their partners and keep their own card hidden."
    },
    {
     "key": "activity-compareAccounts",
     "name": "Compare two accounts",
     "line": "Pairs agree a story, then are asked about it apart."
-   },
-   {
-    "key": "activity-caseConference",
-    "name": "Case conference",
-    "line": "A group with private roles reaches one decision."
    }
   ]
  },
@@ -995,7 +979,7 @@ export const CARD_DATA: AddCardData[] = [
   "group": "communicative",
   "name": "Class survey",
   "line": "Learners ask the class, count the answers and report.",
-  "who": "Whole class",
+  "who": "As a class",
   "paper": "",
   "onPaper": "As on screen.",
   "words": [
@@ -1024,7 +1008,7 @@ export const CARD_DATA: AddCardData[] = [
   "group": "communicative",
   "name": "Opinion line",
   "line": "Learners stand between two views and say why.",
-  "who": "Whole class",
+  "who": "As a class",
   "paper": "",
   "onPaper": "As on screen.",
   "words": [
@@ -1049,7 +1033,7 @@ export const CARD_DATA: AddCardData[] = [
   "group": "communicative",
   "name": "Order and rank",
   "line": "Learners agree a ranking, or put a story in order.",
-  "who": "Groups",
+  "who": "In pairs or groups",
   "paper": "",
   "onPaper": "As on screen.",
   "words": [
@@ -1083,7 +1067,7 @@ export const CARD_DATA: AddCardData[] = [
   "group": "communicative",
   "name": "Spot the difference",
   "line": "Partners describe their pictures to find what is different.",
-  "who": "Pairs",
+  "who": "In pairs or groups",
   "paper": "",
   "onPaper": "As on screen.",
   "words": [
@@ -1107,7 +1091,7 @@ export const CARD_DATA: AddCardData[] = [
   "group": "communicative",
   "name": "Guess my answers",
   "line": "Partners guess what each short answer means.",
-  "who": "Pairs",
+  "who": "In pairs or groups",
   "paper": "",
   "onPaper": "As on screen.",
   "words": [
@@ -1159,7 +1143,7 @@ export const CARD_DATA: AddCardData[] = [
   "group": "communicative",
   "name": "Find your partner",
   "line": "Everyone gets a card and finds the classmate it fits.",
-  "who": "Whole class",
+  "who": "As a class",
   "paper": "",
   "onPaper": "As on screen.",
   "words": [
@@ -1183,7 +1167,7 @@ export const CARD_DATA: AddCardData[] = [
   "group": "communicative",
   "name": "Pass and write",
   "line": "A text passes from learner to learner. Each adds a line.",
-  "who": "Groups",
+  "who": "In pairs or groups",
   "paper": "",
   "onPaper": "As on screen.",
   "words": [
@@ -1207,7 +1191,7 @@ export const CARD_DATA: AddCardData[] = [
   "group": "games",
   "name": "Board game",
   "line": "Learners roll, move and answer a question.",
-  "who": "Groups",
+  "who": "In pairs or groups",
   "paper": "",
   "onPaper": "A printed board.",
   "words": [
@@ -1237,7 +1221,7 @@ export const CARD_DATA: AddCardData[] = [
   "group": "games",
   "name": "Bingo",
   "line": "Learners listen to the calls and mark their own card.",
-  "who": "Whole class",
+  "who": "On their own",
   "paper": "Paper: cut-out cards",
   "onPaper": "Cut-out cards.",
   "words": [
@@ -1261,7 +1245,7 @@ export const CARD_DATA: AddCardData[] = [
   "group": "games",
   "name": "Dominoes",
   "line": "Learners match tiles end to end in a chain.",
-  "who": "Pairs or groups",
+  "who": "In pairs or groups",
   "paper": "Paper: cut-out cards",
   "onPaper": "Cut-out tiles.",
   "words": [
@@ -1291,7 +1275,7 @@ export const CARD_DATA: AddCardData[] = [
   "group": "games",
   "name": "Pelmanism",
   "line": "Learners turn over two cards at a time to find the pairs.",
-  "who": "Pairs or groups",
+  "who": "In pairs or groups",
   "paper": "Paper: cut-out cards",
   "onPaper": "Cut-out cards.",
   "words": [
@@ -1322,7 +1306,7 @@ export const CARD_DATA: AddCardData[] = [
   "group": "games",
   "name": "Taboo",
   "line": "Learners describe a word without saying the words under it.",
-  "who": "Teams",
+  "who": "In pairs or groups",
   "paper": "Paper: cut-out cards",
   "onPaper": "Cut-out cards.",
   "words": [
@@ -1351,7 +1335,7 @@ export const CARD_DATA: AddCardData[] = [
  },
  {
   "id": "language-maze",
-  "group": "games",
+  "group": "communicative",
   "name": "Language maze",
   "line": "Learners find the path through the correct language.",
   "who": "On their own",
@@ -1375,10 +1359,10 @@ export const CARD_DATA: AddCardData[] = [
  },
  {
   "id": "logic-grid",
-  "group": "games",
+  "group": "communicative",
   "name": "Logic grid",
   "line": "Learners use clues to work out which things go together.",
-  "who": "Groups",
+  "who": "On their own",
   "paper": "",
   "onPaper": "As on screen.",
   "words": [
@@ -1498,11 +1482,37 @@ export const CARD_DATA: AddCardData[] = [
   ]
  },
  {
+  "id": "timer",
+  "group": "games",
+  "name": "Timer",
+  "line": "A timer or stopwatch for the task, large or in the line.",
+  "who": "",
+  "paper": "",
+  "onPaper": "As on screen.",
+  "words": [
+   "countdown",
+   "stopwatch",
+   "timed talk",
+   "time limit",
+   "clock"
+  ],
+  "old": [
+   "Timed talk"
+  ],
+  "kinds": [
+   {
+    "key": "activity-speaking",
+    "name": "Timer",
+    "line": "A timer or stopwatch for the task, large or in the line."
+   }
+  ]
+ },
+ {
   "id": "hangman",
   "group": "games",
   "name": "Hangman",
   "line": "Learners guess the word letter by letter.",
-  "who": "Whole class",
+  "who": "As a class",
   "paper": "",
   "onPaper": "As on screen.",
   "words": [
@@ -1526,7 +1536,7 @@ export const CARD_DATA: AddCardData[] = [
   "group": "games",
   "name": "Sealed bids",
   "line": "Teams bid in secret, then you show every bid.",
-  "who": "Teams",
+  "who": "As a class",
   "paper": "",
   "onPaper": "As on screen.",
   "words": [

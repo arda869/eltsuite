@@ -1,6 +1,6 @@
 import {captureFieldSelection,editFieldClipboard} from '../lib/fieldClipboard';
 import { copyText } from '../lib/copyText';
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { keyLabel } from '../lib/keys';
 import { tell } from '../lib/ask';
 import { useMenuKeys } from './menuKeys';
@@ -11,7 +11,9 @@ import { placeAtPointer } from './placeMenu';
 // Right-click menus, the same everywhere: openMenu(event, items) from any onContextMenu.
 // <MenuHost/> is mounted once, next to the dialogs.
 
-export type MenuItem = { label: string; icon?: string; onClick: () => void; danger?: boolean; disabled?: boolean; hint?: string; /** One of a set of choices: whether it is the one now. */ checked?: boolean; /** The icon sits on a tile in this kind's colour (lessonMode.css). */ tone?: string } | 'sep';
+// icon: a name in UiIcon; drawn: an icon of its own, in its place. checked: a setting that is on (or off) now,
+// or one of a set of choices. tone: the icon sits on a tile in this kind's colour (lessonMode.css).
+export type MenuItem = { label: string; icon?: string; drawn?: ReactNode; checked?: boolean; tone?: string; onClick: () => void; danger?: boolean; disabled?: boolean; hint?: string } | 'sep';
 type Open = { x: number; y: number; items: MenuItem[]; kbd?: boolean; anchorTop?: number; sheet?: boolean; onClose?: () => void } | null;
 // On phones a menu is an action sheet: it rises from the bottom, with big rows and Cancel.
 const phoneSheet = () => typeof window !== 'undefined' && window.matchMedia('(max-width: 640px)').matches;
@@ -67,7 +69,7 @@ export function MenuHost() {
       if (link) items.push(...(items.length ? (['sep'] as MenuItem[]) : []), { label: 'Open in a new tab', icon: 'open', onClick: () => window.open(link.href, '_blank', 'noopener') }, { label: 'Copy the link', icon: 'link', onClick: () => copy(link.href) });
       if (!items.length)
         items.push(
-          ...(document.querySelector('.sp-launch') ? [{ label: 'Search everything', icon: 'search', hint: keyLabel('Mod+K'), onClick: () => window.dispatchEvent(new CustomEvent('elt-open-search', { detail: '' })) } as MenuItem, 'sep' as MenuItem] : []),
+          ...(document.querySelector('.sp-launch, .sp-pill') ? [{ label: 'Search ELT Suite', icon: 'search', hint: keyLabel('Mod+K'), onClick: () => window.dispatchEvent(new CustomEvent('elt-open-search', { detail: '' })) } as MenuItem, 'sep' as MenuItem] : []),
           { label: 'Back', icon: 'back', disabled: window.history.length < 2, onClick: () => window.history.back() },
           { label: 'Reload', icon: 'sync', onClick: () => window.location.reload() },
           { label: 'Print this page', icon: 'print', hint: keyLabel('Mod+P'), onClick: () => window.print() },
@@ -139,7 +141,7 @@ export function MenuHost() {
               it.onClick();
             }}
           >
-            <span className="ctx-ic" data-tone={it.tone}>{it.icon ? <UiIcon name={it.icon} size={it.tone ? 18 : 15} /> : null}</span>
+            <span className="ctx-ic" data-tone={it.tone}>{it.drawn ?? (it.icon ? <UiIcon name={it.icon} size={it.tone ? 18 : 15} /> : null)}</span>
             <span className="ctx-l">{it.label}</span>
             {it.hint && <span className="ctx-hint">{it.hint}</span>}
             {it.checked && <span className="ctx-tick"><UiIcon name="check" size={16} /></span>}

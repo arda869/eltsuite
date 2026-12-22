@@ -1939,23 +1939,6 @@ a.lc:hover { transform: translateY(-2px); box-shadow: 0 14px 28px -16px rgba(0,0
 .aud-roles { display: flex; gap: 10px; }
 .aud-map .hint, .aud > .hint { font-size: 12px; }
 /* Groupings: each saved way of splitting the class as a card with its learners' pictures. */
-.grp-cards { display: flex; flex-direction: column; gap: 8px; }
-.grp-cards > .hint { font-size: 12px; }
-.grp-card { position: relative; display: flex; border: 1px solid var(--hair); border-radius: 12px; background: var(--paper); }
-.grp-card.on { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
-.grp-card__pick { display: flex; flex: 1; flex-direction: column; gap: 8px; min-width: 0; padding: 12px; border: 0; border-radius: 12px; background: transparent; color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
-div.grp-card__pick { cursor: default; }
-.grp-card__head { display: flex; align-items: baseline; gap: 8px; padding-right: 40px; font-size: 13px; }
-.grp-card__head .hint { font-size: 12px; }
-.grp-card__group { display: flex; align-items: center; gap: 8px; min-height: 24px; font-size: 12px; }
-.grp-card__name { flex: 0 0 64px; overflow: hidden; color: var(--muted); text-overflow: ellipsis; white-space: nowrap; }
-.grp-card__faces { display: flex; align-items: center; }
-.grp-card__face { display: inline-flex; margin-left: -4px; border: 2px solid var(--paper); border-radius: 50%; }
-.grp-card__face:first-child { margin-left: 0; }
-.grp-card__more { margin-left: 4px; color: var(--muted); font-size: 12px; }
-.grp-card__edit { position: absolute; top: 12px; right: 12px; font-size: 12px; }
-.grp-card--new { display: flex; align-items: center; justify-content: center; gap: 8px; height: 36px; border-style: dashed; color: var(--muted); font: inherit; font-size: 13px; cursor: pointer; }
-.grp-card--new:hover { border-color: var(--accent); color: var(--accent-text); }
 .aud-random { padding: 8px 12px; border-radius: 8px; background: var(--surface); color: var(--ink); font-size: 13px; }
 
 /* Task list: versions under their task */
@@ -3740,6 +3723,14 @@ p:has(> .pic-node.pic-align-right, > .react-renderer > .pic-node.pic-align-right
 .ma-thumb img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .ma-card:hover .ma-thumb { box-shadow: 0 0 0 1.5px var(--accent), 0 6px 18px rgba(51, 48, 44, .08); transform: translateY(-1px); }
 .ma-card.on .ma-thumb { box-shadow: 0 0 0 2.5px var(--accent); }
+/* The box that chooses a file, as a click opens it: there when you point at the file, or once it is chosen */
+.ma-cardw { position: relative; display: grid; min-width: 0; }
+.ma-pick { position: absolute; z-index: 2; top: 6px; left: 6px; width: 20px; height: 20px; min-height: 0; padding: 0; display: grid; place-items: center; border: 1.5px solid var(--muted); border-radius: 6px; background: var(--paper); color: #fff; opacity: 0; cursor: pointer; }
+.ma-pick::after { content: ''; position: absolute; inset: -6px; }
+.ma-pick[aria-checked=true] { background: var(--app-deep, var(--accent)); border-color: var(--app-deep, var(--accent)); }
+:is(.ma-cardw, .ma-lrow):is(:hover, :focus-within) .ma-pick, .ma-pick[aria-checked=true], .ma-pick:focus-visible { opacity: 1; }
+.ma-lrow .ma-pick { top: 50%; left: 8px; transform: translateY(-50%); }
+.ma-list:not(.ma-phone) .ma-lrow { position: relative; padding-left: 36px; }
 .ma-dur { position: absolute; right: 8px; bottom: 8px; padding: 3px 7px; border-radius: 99px; background: rgba(28, 27, 25, .72); color: #fff; font: 600 11px var(--sans); font-variant-numeric: tabular-nums; }
 .ma-badge { position: absolute; left: 8px; bottom: 8px; width: 22px; height: 22px; display: grid; place-items: center; border-radius: 99px; background: var(--paper); color: var(--accent-text); box-shadow: 0 1px 4px rgba(0, 0, 0, .1); }
 .ma-name { margin-top: 4px; font: 600 13.5px/1.3 var(--sans); color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -3880,9 +3871,6 @@ button.up-name:hover { color: var(--accent-text); text-decoration: underline; }
 .mp-wave .wv-flag { top: -6px; }
 .ma-detail-acts { display: flex; gap: 6px; flex-wrap: wrap; }
 .ma-detail-acts .btn { display: inline-flex; align-items: center; gap: 6px; }
-.sed-replace { display: flex; flex-direction: column; gap: 8px; padding: 14px 16px; border-radius: 14px; background: var(--paper); box-shadow: 0 0 0 1px color-mix(in srgb, var(--wrong) 30%, transparent), 0 10px 30px rgba(51, 48, 44, .12); }
-.sed-replace strong { font: 500 16px var(--serif); }
-.sed-uses { margin: 0; padding-left: 18px; max-height: 160px; overflow: auto; font-size: 13px; display: flex; flex-direction: column; gap: 3px; }
 .kl.timed .kl-line.now { color: var(--accent-text); }
 .frame-head[hidden], .frame-body[hidden] { display: none !important; }
 .board-note { display: flex; align-items: center; gap: 10px; margin: 10px 18px 0; padding: 10px 12px; border-radius: 12px; background: var(--tint); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 30%, transparent); font: 13.5px var(--sans); color: var(--ink); animation: note-in .3s ease-out; }
@@ -4718,6 +4706,7 @@ body.is-resizing-pic, body.is-resizing-pic * { cursor: ew-resize !important; use
 .ask-rest { margin: 8px 0 0; font: 14.5px/1.55 var(--sans); color: var(--muted); text-wrap: pretty; }
 .ask-input { margin-top: 16px; height: 44px; padding: 0 14px; border: 1px solid var(--hair-strong); border-radius: 12px; background: var(--paper); color: var(--ink); font: 15.5px var(--sans); }
 .ask-input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 18%, transparent); }
+.ask .error { margin: -8px 0 0; }
 .ask-acts { display: flex; justify-content: flex-end; gap: 10px; margin-top: 26px; }
 .ask-acts .btn { min-width: 104px; height: 42px; padding: 0 18px; border-radius: 12px; justify-content: center; font-weight: 600; }
 .ask-acts .btn:not(.primary) { background: var(--paper); box-shadow: 0 0 0 1px var(--hair-strong); border-color: transparent; }
@@ -7816,14 +7805,11 @@ html { touch-action: manipulation; }
 .af-q:focus-within, .af-q.on { width: 300px; background: var(--paper); border-color: color-mix(in srgb, var(--app) 55%, transparent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--app) 14%, transparent); color: color-mix(in srgb, var(--app) 75%, var(--ink)); }
 .af-q input { flex: 1; min-width: 0; height: 100%; border: 0; background: none; outline: none; font: 14px var(--sans); color: var(--ink); }
 .af-q input::-webkit-search-cancel-button { cursor: pointer; }
-.af-bar-recordings { display: grid; grid-template-columns: minmax(0, 1fr) minmax(180px, 230px) auto; gap: 12px; }
-.af-bar-recordings .af-q, .af-bar-recordings .af-q:focus-within, .af-bar-recordings .af-q.on { width: 100%; min-width: 0; order: 0; }
-.af-bar-recordings .af-record-action { height: 38px; min-height: 38px; margin-bottom: 4px; white-space: nowrap; background: color-mix(in srgb, var(--app) 85%, #000); border-color: transparent; }
 .af-list { list-style: none; margin: 0; padding: 0; border: 1px solid var(--hair); border-radius: 14px; background: var(--paper); overflow: hidden; }
 .af-row { display: flex; align-items: center; border-top: 1px solid var(--hair); transition: background .12s; }
 .af-row:first-child { border-top: 0; }
 .af-row:hover { background: color-mix(in srgb, var(--app) 4%, var(--paper)); }
-.af-open { flex: 1; min-width: 0; display: flex; align-items: center; gap: 14px; padding: 11px 16px; border: 0; background: none; font: inherit; text-align: left; color: var(--ink); cursor: pointer; }
+.af-open { text-decoration: none; flex: 1; min-width: 0; display: flex; align-items: center; gap: 14px; padding: 11px 16px; border: 0; background: none; font: inherit; text-align: left; color: var(--ink); cursor: pointer; }
 .af-t { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .af-t b { font-weight: 600; font-size: 14.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .af-t span { font-size: 12.5px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -7837,12 +7823,8 @@ html { touch-action: manipulation; }
   .af { padding: 16px 14px 96px; }
   .af-head .page-title { font-size: 23px; }
   .af-sub { display: none; }
-  .af-grow { flex-basis: 100%; height: 0; }
+  .af-grow { flex-basis: 0; height: 0; }
   .af-q, .af-q:focus-within, .af-q.on { width: 100%; order: -1; }
-  .af-bar-recordings { grid-template-columns: minmax(0, 1fr) auto; }
-  .af-bar-recordings .af-tabs { grid-column: 1 / -1; grid-row: 2; }
-  .af-bar-recordings .af-q, .af-bar-recordings .af-q:focus-within, .af-bar-recordings .af-q.on { grid-column: 1; grid-row: 1; }
-  .af-bar-recordings .af-record-action { grid-column: 2; grid-row: 1; }
   .af-when { display: none; }
 }
 
@@ -9659,16 +9641,6 @@ details[open] > summary.chevron-after::after { transform: rotate(180deg); }
 .online-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #2f9e5b; box-shadow: 0 0 0 2px var(--paper); flex: none; }
 
 /* Task settings: checking choices with their icons, and the spelling line. */
-.check-choices { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
-.check-choice { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-height: 56px; padding: 8px 4px; border: 1px solid var(--hair); border-radius: 12px; background: var(--paper); color: var(--muted); font: inherit; font-size: 12px; cursor: pointer; }
-.check-choice:hover { border-color: var(--hair-strong); color: var(--ink); }
-.check-choice.on { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); color: var(--ink); font-weight: 600; }
-.check-choice.on .ui-icon { color: var(--accent); }
-.spell-line { display: flex; flex-direction: column; gap: 8px; font-size: 13px; }
-.spell-line p { margin: 0; color: var(--ink); line-height: 1.5; }
-.spell-line .btn.link { font-size: 13px; }
-.spell-line__list { display: flex; flex-direction: column; gap: 4px; }
-.spell-line__list .hint { font-size: 12px; }
 
 /* The last line of a task never sits on the edge: room under it on the As a learner page and in the
    teacher's view of the task. */

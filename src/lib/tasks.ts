@@ -34,6 +34,7 @@ export type Task = {
   locked: boolean;
   afterCheck?: 'reveal' | 'retry' | 'none'; // show the correct answers, only right/wrong so learners try again, or no checking at all
   grouping?: string | null; // the group set (classes/{c}/groupSets) learners work in for this task; none = the whole class
+  interaction?: import('./interaction').Interaction | null; // taught live: on their own, in pairs or groups, or as a class (lib/interaction.ts); none = the task's own start
   layout?: 'single' | 'two' | 'two-wide' | 'media';
   ylIcon?: import('../lessons/young').YoungIconSetting; // young learners: the task's icon ('auto', an icon, or 'none')
   showScore?: boolean; // show learners their score after checking (default on) // column widths when the task has a column break
@@ -127,7 +128,7 @@ export async function saveTask(classId: string, itemId: string, taskId: string, 
   if (!file && patch.content && JSON.stringify(patch.content).includes('"text"')) noteFeature('lessons', classId + ':' + itemId);
 }
 
-export const setTaskFlags = (classId: string, itemId: string, taskId: string, patch: Partial<Pick<Task, 'spelling' | 'hidden' | 'locked' | 'order' | 'afterCheck' | 'grouping' | 'layout' | 'colScroll' | 'title' | 'showScore' | 'audience' | 'dist' | 'variant' | 'exam' | 'examReleased' | 'print' | 'ylIcon' | 'identity' | 'anchor'>>) =>
+export const setTaskFlags = (classId: string, itemId: string, taskId: string, patch: Partial<Pick<Task, 'spelling' | 'hidden' | 'locked' | 'order' | 'afterCheck' | 'grouping' | 'interaction' | 'layout' | 'colScroll' | 'title' | 'showScore' | 'audience' | 'dist' | 'variant' | 'exam' | 'examReleased' | 'print' | 'ylIcon' | 'identity' | 'anchor'>>) =>
   updateDoc(taskRef(classId, itemId, taskId), patch);
 
 export async function deleteTask(classId: string, itemId: string, taskId: string) {

@@ -30,7 +30,7 @@ export const COMMANDS: Cmd[] = [
   { id: 'new-lesson', group: 'Make', label: 'A new lesson file', def: 'N L', make: 'lesson' },
   { id: 'new-recording', group: 'Make', label: 'A new recording', def: 'N R', to: '/studio/sound/new' },
   { id: 'new-design', group: 'Make', label: 'A new design', def: 'N P', to: '/design' },
-  { id: 'search', group: 'Everywhere', label: 'Search everything', def: 'Mod+K' },
+  { id: 'search', group: 'Everywhere', label: 'Search ELT Suite', def: 'Mod+K' },
   { id: 'copy-suite-script', group: 'Everywhere', label: 'Copy as SuiteScript', def: isMac ? 'Ctrl+Shift+C' : 'Mod+Shift+C' },
 ];
 

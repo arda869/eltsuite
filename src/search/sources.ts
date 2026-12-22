@@ -28,6 +28,8 @@ const lessonIcon = (x: { type?: unknown; ltype?: unknown; mode?: unknown }, othe
   return m ? MODE_ICON[m] : isSelfPractice(x.type ?? x.ltype) ? KIND_ICON.self : otherwise;
 };
 const modeKeys = (icon: string) => (icon === MODE_ICON.online ? 'online lesson' : icon === MODE_ICON.devices ? 'face-to-face f2f devices' : icon === MODE_ICON.f2f ? 'face-to-face f2f printouts paper' : icon === KIND_ICON.self ? 'self-practice homework practice' : undefined);
+// Names an app had before, or goes by elsewhere: searching for one still finds it.
+const OLD_NAMES: Record<string, string> = { design: 'Designer', collab: 'Document Documents Docs', files: 'Personal files Archive Resources library', resourcehub: 'Hub', video: 'Video studio', recordings: 'Recording Sound editor', development: 'Development Studio Coach', orgadmin: 'Organisation' };
 const DOC_ICON: Record<string, string> = { doc: 'collab', flash: 'cards', pd: 'reading', lesson: 'classes', pdf: 'pdf', design: 'design', game: 'games', file: 'archive' };
 const GUIDE: [string, string][] = [['start', 'One place for all your teaching'], ['blend', 'Teach your way: choose your blend'], ['lessons', 'Lessons and tasks'], ['questions', 'Question types'], ['notation', 'Language notation'], ['live', 'Teaching live'], ['games', 'Games and activities'], ['progress', 'Marking and progress'], ['studio', 'Studio: record and edit sound'], ['print', 'PDFs, printing and worksheets'], ['files', 'My Files and their apps'], ['week', 'Timetable and Rooms'], ['share', 'Colleagues and Messages'], ['org', 'Running an organisation']];
 // Each setting, opening straight to its part of Settings.
@@ -184,7 +186,7 @@ export function useSearchIndex(active: boolean): { entries: Indexed[]; status: s
       const vids: Entry[] = (projects?.docs ?? []).map((p) => {
         const pr = p.get('project') as { title?: string; tracks?: { clips?: { text?: string; description?: string; name?: string }[] }[] } | undefined;
         const words = (pr?.tracks ?? []).flatMap((t) => t.clips ?? []).map((c) => [c.text, c.description, c.name].filter(Boolean).join(' ')).join('\n');
-        return { key: 'vid:' + p.id, group: 'Files', title: pr?.title || 'Video', sub: 'Video editor', text: words, to: `/studio/video/${p.id}`, at: Number(p.get('updatedAt')) || undefined, icon: 'archive' };
+        return { key: 'vid:' + p.id, group: 'Files', title: pr?.title || 'Video', sub: 'Video editor', text: words, to: `/studio/video/${p.id}`, at: Number(p.get('updatedAt')) || undefined, icon: 'video' };
       });
       if (live) { setScriptOf(next); setVideoEntries(vids); work('scripts', false); }
     });
@@ -224,7 +226,7 @@ export function useSearchIndex(active: boolean): { entries: Indexed[]; status: s
 
   const entries = useMemo(() => {
     const out: Entry[] = [];
-    for (const a of SUITE_APPS) if (a.to && (teacher || !a.teacher)) out.push({ key: 'app:' + a.k, group: 'Apps', title: a.name, text: a.about, to: a.to, icon: a.k });
+    for (const a of SUITE_APPS) if (a.to && (teacher || !a.teacher)) out.push({ key: 'app:' + a.k, group: 'Apps', title: a.name, text: a.about, to: a.to, icon: a.k, keys: OLD_NAMES[a.k] });
     if (teacher) {
       for (const [id, t] of GUIDE) out.push({ key: 'guide:' + id, group: 'Help', title: t, sub: 'Guide', to: `/guide#${id}`, icon: 'help' });
       for (const [t, to, about] of SETTINGS) out.push({ key: 'set:' + t, group: 'Settings', title: t, sub: t === 'Settings' ? about : 'Settings', keys: about, to, icon: 'settings' });
@@ -238,7 +240,7 @@ export function useSearchIndex(active: boolean): { entries: Indexed[]; status: s
         for (const [tuid, t] of Object.entries(o.teachers)) out.push({ key: `oat:${o.id}:${tuid}`, group: 'Admin', title: t.name || t.email, sub: `Teacher at ${o.name}`, keys: [t.email, t.title].filter(Boolean).join(' '), to: `/org-admin?org=${encodeURIComponent(o.id)}&tab=teachers&q=${encodeURIComponent(t.email || t.name)}`, icon: 'person' });
       }
       for (const d of allDocs) out.push({ key: 'doc:' + d.id, group: 'Files', title: d.title || 'Untitled', sub: [KIND_LABEL[d.kind] ?? 'File', d.owner !== uid ? `from ${d.ownerName}` : '', d.path || d.folder || ''].filter(Boolean).join(' · '), text: [textOf[d.id], d.file?.name].filter(Boolean).join('\n'), to: `/doc/${d.id}`, at: ms(d.updatedAt) || ms(d.createdAt), icon: d.kind === 'lesson' ? lessonIcon(d, DOC_ICON.lesson) : DOC_ICON[d.kind] ?? 'archive', keys: d.kind === 'lesson' ? modeKeys(lessonIcon(d, '')) : undefined });
-      for (const a of archive ?? []) if (!a.deletedAt) out.push({ key: 'arc:' + a.id, group: 'Files', title: a.name, sub: ['My Files', a.kind === 'audio' ? 'Recording' : a.kind, a.folder].filter(Boolean).join(' · '), text: [a.tags.join(' '), (a.script ?? []).map((l) => l.text).join(' '), scriptOf[a.id]].filter(Boolean).join('\n'), to: a.kind === 'audio' && a.home && !a.link ? `/studio/sound/${a.id}` : `/my-files?q=${encodeURIComponent(a.name)}`, at: a.updatedAt || a.createdAt, icon: a.kind === 'audio' ? 'recordings' : 'archive' });
+      for (const a of archive ?? []) if (!a.deletedAt) out.push({ key: 'arc:' + a.id, group: 'Files', title: a.name, sub: ['My Files', a.kind === 'audio' ? 'Recording' : a.kind, a.folder].filter(Boolean).join(' · '), text: [a.tags.join(' '), (a.script ?? []).map((l) => l.text).join(' '), scriptOf[a.id]].filter(Boolean).join('\n'), to: a.kind === 'audio' && a.home && !a.link ? `/studio/sound/${a.id}` : a.kind === 'video' && a.home && !a.link ? `/studio/video/file-${a.id}` : `/my-files?show=files&q=${encodeURIComponent(a.name)}`, at: a.updatedAt || a.createdAt, icon: a.kind === 'audio' ? 'recordings' : a.kind === 'video' ? 'video' : 'archive' });
       const hubList = (hub.items ?? []).filter((a) => a.status === 'ready');
       const seen = new Set<string>();
       for (const a of hubList) {

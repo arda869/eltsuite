@@ -1,7 +1,7 @@
 // Hidden text that makes a PDF searchable and its words selectable. Pages that are drawn as pictures
-// (a worksheet page, a Collab document, a Designer page) get every word they show written over the
+// (a worksheet page, a Collab document, a Design page) get every word they show written over the
 // picture in invisible type, in the place it appears. Used by every PDF export that draws pages as
-// pictures: folderExport (Collab), pdfMake (worksheets), design/tools (Designer), pdf/pdfExport (text
+// pictures: folderExport (Collab), pdfMake (worksheets), design/tools (Design), pdf/pdfExport (text
 // boxes on a PDF file) and the Resource Hub print packs.
 
 export type LayerWord = { t: string; x: number; y: number; w: number; h: number; angle?: number };

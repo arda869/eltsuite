@@ -71,7 +71,7 @@ try {
       if (await toggle.isVisible()) await toggle.click();
       await p.getByRole('button', { name: new RegExp(TITLES[kind] + '(?:$|\\s)') }).first().click();
     }
-    await t.getByRole('button', { name: 'Start the activity', exact: true }).click();
+    await t.locator('.ca-live-host .ca-stage-main, .ca-live-host .ca-inline').first().waitFor({timeout:60000});
     for (const p of learners) await p.locator('.ca-kind-' + kind).waitFor();
   }
   const text = p => p.locator('.ca').first().innerText();

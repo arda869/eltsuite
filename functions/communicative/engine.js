@@ -419,7 +419,6 @@ var DEFAULT_LIVES = 6;
 var MIN_LIVES = 3;
 var MAX_LIVES = 10;
 var livesOf = (c) => c.settings.lives ?? DEFAULT_LIVES;
-var GAME_MODES = { backToBoard: ["class"], pairedCrossword: ["groups", "class"], hangman: ["class", "groups", "individual"] };
 var GAME_KEYED = ["pairedCrossword", "hangman"];
 var wordOf = (item) => (item?.title ?? "").replace(/\s+/g, " ").trim();
 var letterKey = (ch) => {
@@ -442,13 +441,11 @@ var slotCells = (slot) => Array.from({ length: slot.len }, (_, i) => slot.dir ==
 var sideOf = (role) => role === "a" ? "across" : "down";
 function validateTeamGame(c, issue) {
   if (!isGameKind(c.kind)) return;
-  const modes = GAME_MODES[c.kind];
   if (c.kind === "backToBoard") {
     if (c.items.length < 1 || c.items.length > 100) issue("items", "Use between 1 and 100 words.");
     c.items.forEach((item, n) => {
       if (!wordOf(item)) issue(`items.${n}`, `Write the word for card ${n + 1}. The guesser never sees it.`);
     });
-    if (c.settings.mode !== "class") issue("mode", "Back to the board is played by the whole class. Choose Whole class.");
   }
   if (c.kind === "pairedCrossword") {
     if (c.items.length < 2 || c.items.length > 30) issue("items", "Use between 2 and 30 words.");
@@ -459,7 +456,6 @@ function validateTeamGame(c, issue) {
     if (new Set(keys).size !== keys.length) issue("items", "Use each word once.");
     const { slots } = crosswordOf(c.items);
     if (c.items.length >= 2 && (!slots.some((s) => s.dir === "across") || !slots.some((s) => s.dir === "down"))) issue("items", "Add words that share letters, so the crossword has words across and down. Learner A explains the across words, learner B the down words.");
-    if (!modes.includes(c.settings.mode)) issue("mode", "A paired crossword is for partners. Choose Pairs or groups, or Whole class.");
   }
   if (c.kind === "hangman") {
     if (c.items.length < 1 || c.items.length > 50) issue("items", "Use between 1 and 50 words.");
@@ -487,7 +483,6 @@ var DEFAULT_BUDGET = 300;
 var budgetOf = (c) => c.settings.budget ?? DEFAULT_BUDGET;
 var isEvidence = (item) => item.cardType === "evidence";
 var PAIR_KEYED = ["sealedBids", "findPartner", ...GAME_KEYED];
-var PAIR_MODES = { sealedBids: ["class"], compareAccounts: ["groups"], findPartner: ["class", "groups"], caseConference: ["groups", "class"], ...GAME_MODES };
 var textOf = (item) => {
   const walk = (nodes = []) => nodes.map((n) => n.text ?? walk(n.content)).join(" ");
   return (item.title || walk(item.content)).replace(/\s+/g, " ").trim();
@@ -503,11 +498,9 @@ function validatePairActivity(c, issue) {
       if (item.verdict !== "correct" && item.verdict !== "incorrect") issue(`items.${n}.verdict`, `Say whether sentence ${n + 1} is correct or incorrect.`);
       if (item.verdict === "incorrect" && !item.correction?.trim()) issue(`items.${n}.correction`, `Write the correct version of sentence ${n + 1}.`);
     });
-    if (c.settings.mode !== "class") issue("mode", "Sealed bids is played by the whole class in teams. Choose Whole class.");
   }
   if (c.kind === "compareAccounts") {
     if (c.items.length < 1 || c.items.length > 20) issue("items", "Use between 1 and 20 questions.");
-    if (c.settings.mode !== "groups") issue("mode", "Partners compare their own accounts. Choose Pairs or groups.");
   }
   if (c.kind === "findPartner") {
     if (c.items.length < 2 || c.items.length > 50) issue("items", "Add between 2 and 50 pairs.");
@@ -515,7 +508,6 @@ function validatePairActivity(c, issue) {
       if (!item.match?.trim() && !item.matchPicture?.src) issue(`items.${n}.match`, `Pair ${n + 1} needs its other half. Add the partner\u2019s card under \u201CPairs\u201D.`);
     });
     if (new Set(c.items.map((item) => [textOf(item).toLowerCase(), item.picture?.src ?? "", (item.match ?? "").trim().toLowerCase(), item.matchPicture?.src ?? ""].join("\0"))).size !== c.items.length) issue("items", "Make each pair different, so every card has one right partner.");
-    if (c.settings.mode === "individual") issue("mode", "Learners look for a partner among their classmates. Choose Whole class, or Pairs or groups.");
   }
   if (c.kind === "caseConference") {
     if (!c.items.some(isEvidence)) issue("items", "Add at least one piece of evidence for everyone to read.");
@@ -523,7 +515,6 @@ function validatePairActivity(c, issue) {
     const options = c.settings.caseOptions ?? [];
     if (options.some((x) => !x.trim()) || new Set(options.map((x) => x.trim())).size !== options.length) issue("caseOptions", "Make each possible decision different, without blank lines.");
     if (options.length === 1) issue("caseOptions", "Give at least two possible decisions, or none for a free answer.");
-    if (c.settings.mode === "individual") issue("mode", "A case conference is a group decision. Choose Pairs or groups, or Whole class.");
   }
 }
 
@@ -983,8 +974,104 @@ function cancelCounter(s, who, teacher) {
   s.counterMove = null;
 }
 
+// src/communicative/interactionRules.ts
+var OTHERS = "needs other players.";
+var KIND_INTERACTION = {
+  board: { allowed: ["groups", "class"], start: "groups", why: { own: "A board game " + OTHERS } },
+  bingo: { allowed: ["own"], start: "own", fixed: "In bingo each learner has their own card, so it\u2019s always played this way.", rooms: { own: "class" } },
+  dominoes: { allowed: ["own", "groups"], start: "groups", why: { class: "Dominoes work best in small groups." } },
+  memory: { allowed: ["groups", "class"], start: "groups", why: { own: "Pelmanism " + OTHERS } },
+  strips: { allowed: ["own", "groups", "class"], start: "groups" },
+  ranking: { allowed: ["groups", "class"], start: "groups", why: { own: "Ranking by opinion needs someone to agree with." } },
+  cue: { allowed: ["groups", "class"], start: "groups", why: { own: "Role cards need a partner." } },
+  survey: { allowed: ["groups", "class"], start: "class", why: { own: "A survey needs people to ask." } },
+  findSomeone: { allowed: ["class"], start: "class", fixed: "Learners walk round and ask the whole class, so it\u2019s always done as a class." },
+  opinion: { allowed: ["groups", "class"], start: "class", why: { own: "An opinion line needs other opinions." } },
+  spot: { allowed: ["groups"], start: "groups", fixed: "Each partner sees a different picture, so it\u2019s always done in pairs." },
+  taboo: { allowed: ["groups", "class"], start: "groups", why: { own: "Taboo needs someone to guess." } },
+  // The timer: a classroom tool, not a communicative activity. Alone in a task it is the class's timer.
+  speaking: { allowed: ["own", "groups", "class"], start: "class" },
+  guessChart: { allowed: ["groups"], start: "groups", fixed: "Learners guess each other\u2019s chart, so it\u2019s always done in pairs or groups." },
+  languageMaze: { allowed: ["own", "groups"], start: "own", why: { class: "Each learner has their own maze, so there is no one copy for the class." }, rooms: { own: "class" } },
+  logicGrid: { allowed: ["own", "groups"], start: "own", why: { class: "Each learner has their own grid, so there is no one copy for the class." }, rooms: { own: "class" } },
+  formFill: { allowed: ["own", "groups"], start: "own", why: { class: "Each learner has their own form, so there is no one copy for the class." }, rooms: { own: "class" } },
+  passWrite: { allowed: ["groups", "class"], start: "groups", why: { own: "The story has to be passed to someone." } },
+  tiles: { allowed: ["own", "groups"], start: "groups", why: { class: "Tiles work best in small groups." } },
+  snap: { allowed: ["groups"], start: "groups", fixed: "Snap is a race between partners, so it\u2019s always played in pairs or groups." },
+  counters: { allowed: ["groups"], start: "groups", fixed: "Players take turns and judge each other, so it\u2019s always played in groups." },
+  sealedBids: { allowed: ["class"], start: "class", fixed: "Everyone bids in one auction, so it\u2019s always done as a class." },
+  compareAccounts: { allowed: ["groups"], start: "groups", fixed: "Partners write apart, then compare, so it\u2019s always done in pairs or groups." },
+  findPartner: { allowed: ["groups", "class"], start: "class", why: { own: "Learners need someone to find." } },
+  caseConference: { allowed: ["groups", "class"], start: "groups", why: { own: "A case conference needs other roles." } },
+  backToBoard: { allowed: ["class"], start: "class", fixed: "One learner guesses while everyone else helps, so it\u2019s always done as a class." },
+  pairedCrossword: { allowed: ["groups", "class"], start: "groups", why: { own: "Each half of the crossword needs the other." } },
+  hangman: { allowed: ["own", "groups", "class"], start: "class" }
+};
+var ANY_INTERACTION = { allowed: ["own", "groups", "class"], start: "own" };
+var roomLayout = (rule, way) => rule.rooms?.[way] ?? (way === "own" ? "solo" : way);
+var interactionOfMode = (mode) => mode === "individual" ? "own" : mode;
+
+// src/communicative/way.ts
+var WAYS = ["own", "groups", "class"];
+var WAY_NAME = { own: "On their own", groups: "In pairs or groups", class: "As a class" };
+var WAY_NAME_LEARNER = { own: "On your own", groups: "With your group", class: "With the whole class" };
+var ruleOf = (kind) => KIND_INTERACTION[kind] ?? ANY_INTERACTION;
+var isWay = (x) => x === "own" || x === "groups" || x === "class";
+function wayOf(kind, interaction, mode) {
+  const rule = ruleOf(kind);
+  if (isWay(interaction) && rule.allowed.includes(interaction)) return interaction;
+  const old = interactionOfMode(mode === "class" || mode === "groups" || mode === "individual" ? mode : void 0);
+  if (old && rule.allowed.includes(old)) return old;
+  return rule.start;
+}
+var layoutOf2 = (kind, way) => roomLayout(ruleOf(kind), way);
+var MODE_OF = { class: "class", groups: "groups", solo: "individual" };
+var DOMINO_PLAYS = { own: ["solo", "chain"], groups: ["team", "hands", "chain", "solo"], class: ["team", "hands", "chain", "solo"] };
+var dominoPlayFor = (way, saved) => {
+  const play = saved ?? "chain";
+  return DOMINO_PLAYS[way].includes(play) ? play : "solo";
+};
+function settingsForWay(kind, settings, way) {
+  const layout = layoutOf2(kind, way);
+  const out = { ...settings, mode: MODE_OF[layout], way };
+  if (kind === "dominoes") out.dominoPlay = dominoPlayFor(way, settings.dominoPlay);
+  if (settings.teamScoring && layout !== "class") out.teamScoring = false;
+  if (kind === "speaking") out.timerFor = way === "own" ? "individual" : way === "groups" ? "group" : "class";
+  return out;
+}
+var wayOfSettings = (kind, settings) => wayOf(kind, settings.way, settings.mode);
+function randomPairs(people, random = Math.random) {
+  const list = [...people];
+  for (let i = list.length - 1; i > 0; i--) {
+    const j = Math.floor(random() * (i + 1));
+    [list[i], list[j]] = [list[j], list[i]];
+  }
+  const pairs = [];
+  for (let i = 0; i < list.length; i += 2) pairs.push(list.slice(i, i + 2));
+  if (pairs.length > 1 && pairs.at(-1).length === 1) pairs.at(-2).push(pairs.pop()[0]);
+  return pairs;
+}
+var WORKED_OUT = ["mode", "way", "dominoPlay", "teamScoring", "timerFor"];
+function savedSettings(settings, saved) {
+  const out = { ...settings };
+  for (const key of WORKED_OUT) {
+    if (saved && saved[key] !== void 0) out[key] = saved[key];
+    else delete out[key];
+  }
+  return out;
+}
+
 // src/communicative/model.ts
 var ACTIVITY_KINDS = ["board", "bingo", "dominoes", "memory", "strips", "cue", "survey", "findSomeone", "ranking", "opinion", "spot", "taboo", "speaking", "guessChart", "languageMaze", "logicGrid", "formFill", "passWrite", "tiles", "snap", "counters", ...PAIR_KINDS];
+var RETIRED_KINDS = ["caseConference"];
+var RETIRED_NOTE = "This activity is no longer offered. It still works in this lesson.";
+var TOOL_KINDS = ["speaking"];
+var OFFERED_KINDS = ACTIVITY_KINDS.filter((k) => !RETIRED_KINDS.includes(k));
+var COMMUNICATIVE_KINDS = OFFERED_KINDS.filter((k) => !TOOL_KINDS.includes(k));
+var VERSIONED_KINDS = ["cue", "spot"];
+var MIN_VERSIONS = 2;
+var MIN_VERSIONS_NOTE = "This activity needs at least two versions.";
+var versionLetter = (n) => String.fromCharCode(65 + n % 26);
 var ACTIVITY_LABELS = {
   board: "Board game",
   bingo: "Bingo",
@@ -1025,7 +1112,7 @@ function validateActivity(c) {
   if (new Set(c.items.map((i) => i.id)).size !== c.items.length || c.items.some((i) => !i.id)) issue("items", "Give each item its own identifier.");
   c.items.forEach((i, n) => {
     const hasRichPicture = (nodes = []) => nodes.some((n2) => ["picture", "image"].includes(n2.type ?? "") && !!n2.attrs?.src || ["phonCard", "ipa"].includes(n2.type ?? "") && !!(n2.attrs?.sound || n2.attrs?.text) || hasRichPicture(n2.content));
-    if (c.kind !== "speaking" && c.kind !== "passWrite" && c.kind !== "snap" && c.kind !== "counters" && !i.title.trim() && !plainText(i.content) && !hasRichPicture(i.content) && !i.picture?.src) issue(`items.${n}`, `Add text or a picture to item ${n + 1}.`);
+    if (c.kind !== "speaking" && c.kind !== "passWrite" && c.kind !== "snap" && c.kind !== "counters" && !i.title.trim() && !plainText(i.content) && !hasRichPicture(i.content) && !i.picture?.src) issue(`items.${n}`, c.kind === "cue" ? `Card ${versionLetter(n)} is empty. Add text or a picture to it, so each partner has their own card.` : `Add text or a picture to item ${n + 1}.`);
     if (i.matchPicture?.src && !i.matchPicture.alt.trim()) issue(`items.${n}.matchPicture`, `Describe the matching picture in pair ${n + 1}.`);
     if (i.picture?.src && !i.picture.alt.trim()) issue(`items.${n}.picture`, `Describe the picture in item ${n + 1}.`);
   });
@@ -1153,14 +1240,14 @@ function plainText(nodes = []) {
 function sameActivityPictureFrame(a, b) {
   return (a?.src ?? "") === (b?.src ?? "") && (a?.fit ?? "cover") === (b?.fit ?? "cover") && (a?.position ?? "50% 50%") === (b?.position ?? "50% 50%");
 }
-function configFromNode(node) {
+function configFromNode(node, interaction) {
   const attrs = node.attrs ?? {};
   const kind = ACTIVITY_KINDS.includes(attrs.kind) ? attrs.kind : "cue";
   const config = {
     id: String(attrs.id ?? ""),
     kind,
     instruction: String(attrs.instruction ?? ""),
-    settings: { mode: "class", ...["ranking", "opinion", "cue", "findSomeone", "survey", "speaking", "passWrite"].includes(kind) ? { noCorrectAnswer: true } : {}, ...attrs.settings },
+    settings: settingsForWay(kind, { ...["ranking", "opinion", "cue", "findSomeone", "survey", "speaking", "passWrite"].includes(kind) ? { noCorrectAnswer: true } : {}, ...attrs.settings }, wayOf(kind, interaction, attrs.settings?.mode)),
     items: (node.content ?? []).map((card, n) => ({
       ...card.attrs,
       id: String(card.attrs?.activityItemId ?? `${attrs.id}:${n}`),
@@ -2827,6 +2914,15 @@ function transition(c, state, a, actor, now, random = Math.random) {
       if (correct !== false) s.completed = [.../* @__PURE__ */ new Set([...s.completed ?? [], actor.id])];
       break;
     }
+    case "turnOrder": {
+      teacherOnly();
+      if (!["board", "memory", "taboo"].includes(c.kind)) throw new Error("This activity has no turn order.");
+      if (!Array.isArray(a.ids) || !sameIds(a.ids, s.people.map((p) => p.id))) throw new Error("The learners in this game have changed. Try again.");
+      const now_ = currentPerson(s)?.id;
+      s.people = a.ids.map((id) => s.people.find((p) => p.id === id));
+      s.turn = Math.max(0, s.people.findIndex((p) => p.id === now_));
+      break;
+    }
     case "gotIt":
     case "skip": {
       running();
@@ -3152,11 +3248,24 @@ export {
   BOARD_SQUARES,
   BOARD_W,
   CHART_SHAPES,
+  COMMUNICATIVE_KINDS,
+  DOMINO_PLAYS,
   FREE_BOARDS,
+  KIND_INTERACTION,
+  MIN_VERSIONS,
+  MIN_VERSIONS_NOTE,
+  OFFERED_KINDS,
   PAIR_PERSONAL_COMMANDS,
   PAIR_REVEAL_LABEL,
   PAIR_STALE,
+  RETIRED_KINDS,
+  RETIRED_NOTE,
   ROLES,
+  TOOL_KINDS,
+  VERSIONED_KINDS,
+  WAYS,
+  WAY_NAME,
+  WAY_NAME_LEARNER,
   accountWords,
   allHandedIn,
   auctionOutcome,
@@ -3181,12 +3290,14 @@ export {
   configFromNode,
   currentPerson,
   dealPartners,
+  dominoPlayFor,
   dominoTiles,
   hasActivityKey,
   hasSealedPart,
   initialActivity,
   isBlankMaze,
   isPair,
+  layoutOf2 as layoutOf,
   learnerCallVisibility,
   lotText,
   matchOf,
@@ -3221,10 +3332,15 @@ export {
   parseItemList,
   parseSlot,
   plainText,
+  randomPairs,
   ringSector,
+  roomLayout,
+  ruleOf,
   sameAccount,
   sameActivityPictureFrame,
+  savedSettings,
   sealRoomState,
+  settingsForWay,
   shuffled,
   slotId,
   stateForLearner,
@@ -3234,5 +3350,8 @@ export {
   transition,
   unsealRoomState,
   validateActivity,
+  versionLetter,
+  wayOf,
+  wayOfSettings,
   withRoll
 };

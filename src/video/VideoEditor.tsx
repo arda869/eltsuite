@@ -10,7 +10,10 @@ import {
   useState,
   type PointerEvent as ReactPointerEvent,
 } from "react";
+import type { From } from "../lib/openFile";
+import { useLeaveGuard } from "../lib/leaveGuard";
 import {
+  useLocation,
   useNavigate,
   useParams,
   useSearchParams,
@@ -84,8 +87,11 @@ export function VideoEditor({ initialFile, classId, onSaved, onBack }: Props) {
     colleagues = useColleagues(uid);
   const { id: routeId } = useParams();
   const [search] = useSearchParams();
-  const importArchive = search.get("archive");
+  const [importArchive, setImportArchive] = useState<string | null>(null);
   const navigate = useNavigate();
+  // A video from My Files keeps one project, at its own address: file-<its id>.
+  const fromFile = !initialFile && routeId?.startsWith("file-") ? routeId.slice(5) : search.get("archive");
+  const from = (useLocation().state as { from?: From } | null)?.from;
   const clipboard = useRef<{
     clip: VideoClip;
     kind: VideoTrack["kind"];
@@ -94,7 +100,7 @@ export function VideoEditor({ initialFile, classId, onSaved, onBack }: Props) {
   const [leaving, setLeaving] = useState(false);
   const [showShortcuts, setShowShortcuts] = useState(false);
   const [projectId] = useState(() =>
-    !initialFile && routeId && routeId !== "new" ? routeId : newId(),
+    initialFile || !routeId ? newId() : routeId !== "new" ? routeId : search.get("archive") ? `file-${search.get("archive")}` : newId(),
   );
   const [p, setP] = useState<VideoProject>(blankProject),
     [ready, setReady] = useState(false),
@@ -135,15 +141,19 @@ export function VideoEditor({ initialFile, classId, onSaved, onBack }: Props) {
     let gone = false;
     void (async () => {
       try {
-        if (!initialFile && routeId && routeId !== "new") {
-          const saved = await loadProject(uid, routeId);
-          if (!saved || !validProject(saved)) {
+        if (!initialFile && ((routeId && routeId !== "new") || fromFile)) {
+          const saved = await loadProject(uid, projectId);
+          // The first time a video is opened there is no project yet: start one with it.
+          if (!saved && fromFile) {
+            if (!gone) setImportArchive(fromFile);
+          }
+          else if (!saved || !validProject(saved)) {
             say(
               "This video project could not be opened. Return to the library and choose another project.",
             );
             return;
           }
-          if (!gone) setP(saved);
+          else if (!gone) setP(saved);
         }
         if (!gone) setReady(true);
         setProjects(await listProjects(uid));
@@ -752,29 +762,35 @@ export function VideoEditor({ initialFile, classId, onSaved, onBack }: Props) {
     return () => window.removeEventListener("keydown", key);
   });
   const exit = () => {
-    if (onBack) onBack();
-    else navigate("/my-files");
+    if (goBack.current) goBack.current();
+    else if (onBack) onBack();
+    else navigate(from?.to ?? "/", { state: from?.state });
   };
-  const finish = () => {
-    if (dirty) setLeaving(true);
-    else exit();
+  // Leaving saves the project first. Only if that fails is there something to decide.
+  const goBack = useRef<(() => void) | null>(null);
+  const finish = async (go: (() => void) | null = null) => {
+    goBack.current = go;
+    if (!dirty || (await save(false))) exit();
+    else setLeaving(true);
   };
+  useLeaveGuard(dirty, (go) => void finish(go));
   const timelineWidth = Math.max(900, (duration(p) + 10) * zoom);
   const locked = !!busy || exportProgress !== null;
   return (
     <div className="daw sx vx" aria-label="Video editor" style={panels.style}>
       <header className="sx-bar">
         <Link
-          to="/my-files"
+          to={from?.to ?? "/"}
+          state={from?.state}
           className="sx-suite"
-          aria-label="Back to My Files"
-          data-tip="Back to My Files"
+          aria-label={`Back to ${from?.label ?? "Home"}`}
+          data-tip={`Back to ${from?.label ?? "Home"}`}
           onClick={(e) => {
             e.preventDefault();
-            finish();
+            void finish();
           }}
         >
-          <SuiteMark app="Video editor" color="#487d87" iconKey="video" dark path="My Files" back />
+          <SuiteMark app="Video editor" color="#487d87" iconKey="video" dark path={from?.label ?? "ELT Suite"} back />
         </Link>
         <span className="sx-sep" />
         <input
@@ -1490,10 +1506,11 @@ export function VideoEditor({ initialFile, classId, onSaved, onBack }: Props) {
           name="Save your video project"
           onClose={() => setLeaving(false)}
         >
-          <h2>Save your project?</h2>
+          <h2>We couldn’t save your project</h2>
           <p>
-            Save your edits before leaving, or discard the changes since your
-            last save. Uploaded media stays in your library.
+            Check your connection and try again. If you discard the changes since
+            your last save, you can’t get them back. Uploaded media stays in your
+            library.
           </p>
           <div className="vx-actions">
             <VideoButton

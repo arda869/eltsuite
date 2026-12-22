@@ -1,3 +1,4 @@
+import { FileLink, useOpenFile } from '../lib/openFile';
 import { useEffect, useMemo, useState } from 'react';
 import { stepFrom } from './MediaArchive';
 import { Navigate, useSearchParams } from 'react-router-dom';
@@ -47,11 +48,10 @@ export function FolderPane({ f, uid, me }: { f: DriveFolder; uid: string; me: { 
       .sort((a, b) => (b.updatedAt?.toMillis?.() ?? 0) - (a.updatedAt?.toMillis?.() ?? 0));
   }, [docs, q, kind]);
   const make = async (n: (typeof NEW)[number]) => {
-    const w = window.open('about:blank', '_blank');
     const id = await newDocInFolder(sf, me, n.kind, { ltype: n.ltype, mode: n.mode, title: n.ltype ? n.ltype === 'lesson' ? 'Untitled lesson' : 'Untitled self-practice' : undefined });
-    if (w) w.location.href = `/doc/${id}`;
-    else window.location.href = `/doc/${id}`;
+    open(`/doc/${id}`);
   };
+  const open = useOpenFile(f.name);
   const [note, setNote] = useState('');
   const toMine = async (d: SharedDoc) => {
     setNote(`Copying ${d.title}…`);
@@ -64,7 +64,7 @@ export function FolderPane({ f, uid, me }: { f: DriveFolder; uid: string; me: { 
     }
   };
   const menuFor = (d: SharedDoc): MenuItem[] => [
-    { label: 'Open', icon: 'next', onClick: () => window.open(`/doc/${d.id}`, '_blank') },
+    { label: 'Open', icon: 'next', onClick: () => open(`/doc/${d.id}`) },
     { label: 'Copy to My Files', icon: 'copyall', onClick: () => void toMine(d) },
     ...(d.kind === 'lesson' ? [{ label: 'Copy to a class…', icon: 'copyall', onClick: () => setCopying(d) }] : []),
     ...(canAdd ? [{ label: 'Rename', icon: 'edit', onClick: () => void askText('New name', d.title, { ok: 'Rename' }).then((v) => typeof v === 'string' && v.trim() && void renameDoc(d.id, v).catch((e) => { void import('../lib/ask').then(({ tell }) => tell(e.message)); })) } as MenuItem] : []),
@@ -82,7 +82,7 @@ export function FolderPane({ f, uid, me }: { f: DriveFolder; uid: string; me: { 
         const to = pick && ids.includes(pick) ? stepFrom(ids, pick, e.key) : ids[0];
         setPick(to);
         document.querySelector(`[data-sel="${CSS.escape(to)}"]`)?.scrollIntoView({ block: 'nearest' });
-      } else if (e.key === 'Enter' && chosen) window.open(`/doc/${chosen.id}`, '_blank');
+      } else if (e.key === 'Enter' && chosen) open(`/doc/${chosen.id}`, e.ctrlKey ? { ctrlKey: true, metaKey: false, button: 0 } : null);
       else if (e.key === 'Escape') setPick('');
     };
     window.addEventListener('keydown', key);
@@ -117,16 +117,16 @@ export function FolderPane({ f, uid, me }: { f: DriveFolder; uid: string; me: { 
         {chosen && (
           <div className="ma-selbar">
             <b>1 selected</b>
-            <a className="btn small-btn" href={`/doc/${chosen.id}`} target="_blank" rel="noopener">
+            <FileLink className="btn small-btn" to={`/doc/${chosen.id}`} label={f.name}>
               <UiIcon name="fullscreen" size={14} /> Open
-            </a>
+            </FileLink>
             {chosen.kind === 'lesson' && (
               <button type="button" className="btn small-btn" onClick={() => setCopying(chosen)}>
                 <UiIcon name="copyall" size={14} /> Copy to a class
               </button>
             )}
             <button type="button" className="btn small-btn" onClick={() => void toMine(chosen)}>
-              <UiIcon name="archive" size={14} /> Copy to My files
+              <UiIcon name="archive" size={14} /> Copy to My Files
             </button>
             <span style={{ flex: 1 }} />
             <button type="button" className="btn link small" onClick={() => setPick('')}>
@@ -137,7 +137,7 @@ export function FolderPane({ f, uid, me }: { f: DriveFolder; uid: string; me: { 
         <div className={'ma-bar-row ma-tools' + (chosen ? ' under' : '')} aria-hidden={chosen ? true : undefined}>
           <span className="ma-search-wrap">
             <UiIcon name="search" size={15} />
-            <input aria-label={`Search in ${f.name}`} className="ma-search" type="search" value={q} placeholder={`Search in ${f.name}`} onChange={(e) => setQ(e.target.value)} />
+            <input aria-label="Filter these files" className="ma-search" type="search" value={q} placeholder="Filter these files" onChange={(e) => setQ(e.target.value)} />
           </span>
           <span className="seg small-seg" role="radiogroup" aria-label="Show">
             {([['', 'Everything'], ['lesson', 'Lessons'], ['other', 'Other files']] as const).map(([k, l]) => (
@@ -164,8 +164,8 @@ export function FolderPane({ f, uid, me }: { f: DriveFolder; uid: string; me: { 
                 type="button"
                 data-sel={d.id}
                 className={'ma-card' + (pick === d.id ? ' chosen' : '')}
-                onClick={() => setPick(d.id)}
-                onDoubleClick={() => window.open(`/doc/${d.id}`, '_blank')}
+                onClick={(e) => open(`/doc/${d.id}`, e)}
+                onAuxClick={(e) => e.button === 1 && open(`/doc/${d.id}`, e)}
                 onContextMenu={(e) => (setPick(d.id), openMenu(e, menuFor(d)))}
                 title={d.kind === 'lesson' ? kindLabel(d) : KIND_LABEL[d.kind]}
               >

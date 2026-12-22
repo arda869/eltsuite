@@ -16,7 +16,7 @@ import { RichAttrField } from './RichAttrField';
 import { AttrWords } from '../communicative/richText';
 
 // Charts and maps as their own elements in a task, a lesson, a Collab document or a Resource Hub
-// resource. They use the same drawing as Designer, so they are sharp on screen and on paper.
+// resource. They use the same drawing as Design, so they are sharp on screen and on paper.
 // A chart and a map are two different elements, each with its own SuiteScript command.
 
 export type ChartAttrs = { id: string; figure: ChartFigure; caption: string };
@@ -70,7 +70,7 @@ export function FigureBlock({ figure, caption, attrs }: { figure?: Figure; capti
   );
 }
 
-// The Designer editors expect a design element; here the element is the node itself.
+// The Design editors expect a design element; here the element is the node itself.
 const asEl = (figure: Figure) => ({ id: 'inline', t: 'figure', figure } as unknown as El);
 const inlineCtx = { d: { id: '' }, imgs: new Map() } as unknown as Ctx;
 

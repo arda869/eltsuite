@@ -1,7 +1,8 @@
 import { NSelect } from '../components/Select';
 import { newId } from '../lib/tasks';
 import type { ActivityConfig, ActivitySettings } from './model';
-import { DEFAULT_LIVES, GAME_MODES, MAX_LIVES, MIN_LIVES, crosswordOf, isGameKind, livesOf, type GameKind } from './gameModel';
+import { TEAMS_LABEL } from './wayWords';
+import { DEFAULT_LIVES, MAX_LIVES, MIN_LIVES, crosswordOf, isGameKind, livesOf, type GameKind } from './gameModel';
 import type { GridColumn } from './ItemGrid';
 
 // The editor's part for back to the board, paired crossword and hangman: a new activity's first cards,
@@ -18,7 +19,7 @@ export function gameNewActivity<T extends { attrs: Record<string, unknown> & { s
   if (!isGameKind(kind)) return node;
   const card = () => ({ type: 'pickCard', attrs: { title: '', activityItemId: newId(), clue: '' }, content: [{ type: 'paragraph' }] });
   const count = kind === 'backToBoard' ? 8 : kind === 'pairedCrossword' ? 6 : 5;
-  const settings = { ...node.attrs.settings, mode: GAME_MODES[kind][0], noCorrectAnswer: false, ...(kind === 'hangman' ? { lives: DEFAULT_LIVES } : {}), ...(kind === 'backToBoard' ? { guesserChange: 'each' } : {}) };
+  const settings = { ...node.attrs.settings, noCorrectAnswer: false, ...(kind === 'hangman' ? { lives: DEFAULT_LIVES } : {}), ...(kind === 'backToBoard' ? { guesserChange: 'each' } : {}) };
   return { ...node, attrs: { ...node.attrs, settings }, content: Array.from({ length: count }, card) };
 }
 
@@ -41,10 +42,10 @@ export function gameGridColumns(kind: string): GridColumn[] {
   return [];
 }
 
-/** The settings beside the game in the editor, after “Play with”. */
+/** The settings beside the game in the editor. */
 export function GameActivitySettings({ config: c, update }: { config: ActivityConfig; update: (patch: Partial<ActivitySettings>) => void }) {
   if (c.kind === 'backToBoard') return <>
-    <label className="ca-switch"><input type="checkbox" checked={!!c.settings.teamScoring} onChange={e => update({ teamScoring: e.target.checked })} />Play in teams: use the current groups</label>
+    <label className="ca-switch"><input type="checkbox" checked={!!c.settings.teamScoring} onChange={e => update({ teamScoring: e.target.checked })} />{TEAMS_LABEL}</label>
     <label className="ca-setting">Change the guesser<NSelect value={c.settings.guesserChange ?? 'each'} onChange={e => update({ guesserChange: e.target.value as ActivitySettings['guesserChange'] })}>
       <option value="each">After each word guessed</option><option value="teacher">Only when I choose</option></NSelect>
       <small>{c.settings.teamScoring ? 'The turn goes to each team in order.' : 'The turn goes round the class.'} A skipped word keeps the same guesser.</small></label>

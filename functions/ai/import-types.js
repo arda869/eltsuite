@@ -20,7 +20,8 @@ const communicativeFields={
  dominoes:{cards:list(obj({...cardBase,match:short,matchPicture:short,matchAlt:short}),2,30)},
  memory:{cards:list(obj({...cardBase,match:short,matchPicture:short,matchAlt:short}),2,30),memoryLayout:choice('single','two')},
  strips:{cards:list(obj(cardBase),2,30)},
- cue:{cards:list(obj({...cardBase,cardType:choice('','character','secret','opinion','problem'),useful:short}),1,30)},
+ // Cue cards: each partner has a card of their own, so there are at least A and B.
+ cue:{cards:list(obj({...cardBase,cardType:choice('','character','secret','opinion','problem'),useful:short}),2,30)},
  survey:{cards:list(obj({...cardBase,question:short,followUp:short,options:list(word,2,12)}),1,20)},
  findSomeone:{cards:list(obj({...cardBase,question:short,followUp:short}),6,16)},
  ranking:{cards:list(obj(cardBase),4,12),layout:choice('list','grid','diamond')},
@@ -32,11 +33,10 @@ const communicativeFields={
  formFill:{cards:list(obj({...cardBase,fieldKind:choice('short','long','tick','choice','rating','date'),options:list(word,0,12),accepted:list(short,0,8),required:bool,fullWidth:bool,question:short}),1,30),formTitle:short,formColumns:{...integer(1,2),enum:[1,2]}},
  guessChart:{cards:list(obj({...cardBase,title:text(1,160)}),4,12)},
  speaking:{cards:list(obj(cardBase),1,30),seconds:integer(5,3600),timerDirection:choice('down','up'),timerFor:choice('class','individual','group'),timerSize:choice('large','inline')},
- // Pairs, groups and teams: a sentence auction, two accounts to compare, halves to match by mingling, and a case with private roles.
+ // Pairs, groups and teams: a sentence auction, two accounts to compare and halves to match by mingling.
  sealedBids:{cards:list(obj({...cardBase,verdict:choice('correct','incorrect'),correction:short,note:short}),1,30),budget:integer(1,100000),teamScoring:bool},
  compareAccounts:{cards:list(obj(cardBase),1,20)},
  findPartner:{cards:list(obj({...cardBase,match:short,matchPicture:short,matchAlt:short}),2,50)},
- caseConference:{cards:list(obj({...cardBase,cardType:choice('evidence','role')}),3,30),caseQuestion:short,caseOptions:list(word,0,8)},
  // Team games: words the class explains to a guesser, a crossword in two halves, and hangman. The word is the card's title.
  backToBoard:{cards:list(obj(cardBase),1,30),teamScoring:bool},
  pairedCrossword:{cards:list(obj({...cardBase,clue:short}),1,30)},
@@ -49,7 +49,7 @@ const communicativeFields={
  snap:{cards:list(obj({...cardBase,match:short}),4,24),snapPenalty:choice('card','wait','none')},
  counters:{cards:list(obj({...cardBase,special:choice('','start','finish','back','miss','again'),move:integer(1,99)}),4,100),counterCols:integer(2,6),counterOccupied:choice('block','share','bump'),counterWin:choice('finish','all','points'),counterAccept:choice('most','all','teacher')},
 };
-const communicativeLabels={board:'Board game',bingo:'Bingo',dominoes:'Dominoes',memory:'Pelmanism',strips:'Strip story',cue:'Cue cards',survey:'Communicative survey',findSomeone:'Find someone who',ranking:'Ranking',opinion:'Opinion line',spot:'Spot the difference',taboo:'Taboo cards',speaking:'Speaking timer',guessChart:'Guess my answers',languageMaze:'Language maze',logicGrid:'Logic grid',formFill:'Real-world form completion',sealedBids:'Sealed bids',compareAccounts:'Compare two accounts',findPartner:'Find your partner',caseConference:'Case conference',backToBoard:'Back to the board',pairedCrossword:'Paired crossword',hangman:'Hangman',passWrite:'Pass and write',tiles:'Four-sided tiles',snap:'Snap',counters:'Counters on a board'};
+const communicativeLabels={board:'Board game',bingo:'Bingo',dominoes:'Dominoes',memory:'Pelmanism',strips:'Strip story',cue:'Cue cards',survey:'Communicative survey',findSomeone:'Find someone who',ranking:'Ranking',opinion:'Opinion line',spot:'Spot the difference',taboo:'Taboo cards',speaking:'Timer',guessChart:'Guess my answers',languageMaze:'Language maze',logicGrid:'Logic grid',formFill:'Real-world form completion',sealedBids:'Sealed bids',compareAccounts:'Compare two accounts',findPartner:'Find your partner',backToBoard:'Back to the board',pairedCrossword:'Paired crossword',hangman:'Hangman',passWrite:'Pass and write',tiles:'Four-sided tiles',snap:'Snap',counters:'Counters on a board'};
 const entries=[
  ['text','Text or reading','Keep a passage or instruction in its original place.',{text:required}],
  ['boxedText','Boxed text','Preserve a visibly bordered or shaded group of source text as an editable box, including its instructions and bullets.',{style:choice('box','info'),tone:choice('grey','mist','sand','sage','sky','rose'),label:short,text:required}],
@@ -96,7 +96,7 @@ const entries=[
  ['flashdeck','Flashcards','Words and meanings as cards.',{cards:list(obj({front:word,back:required}),2,100)}],
  ...['drawcard','wheel','boxes'].map((kind,i)=>[kind,['Draw a card','Spin the wheel','Open a box'][i],'Randomly reveal supplied discussion prompts or role cards. Do not replace scored questions with plain cards.',{repeat:bool,cards:list(obj({title:short,text:required}),2,30)}]),
  ['speaking','AI conversation','A roleplay with a defined learner role, partner role and speaking focus; teacher setup is required before learners can start.',{title:text(1,120),scenario:text(1,1500),focus:text(1,1000),learnerRole:text(1,200),partnerRole:text(1,200),level:choice('Pre-A1','A1','A2','B1','B2','C1','C2'),seconds:{...integer(60,300),enum:[60,120,180,240,300]}}],
- ...Object.entries(communicativeFields).map(([kind,fields])=>['ca-'+kind,communicativeLabels[kind],'Native communicative activity. Put supplied prompts, role text and picture references in cards. Instruction may be empty for teacher-written directions; never invent a source picture.',{instruction:str,...fields}]),
+ ...Object.entries(communicativeFields).map(([kind,fields])=>['ca-'+kind,communicativeLabels[kind],kind==='speaking'?'A timer or stopwatch: a classroom tool, not a communicative activity. Set seconds, timerDirection and timerFor.':'Native communicative activity. Put supplied prompts, role text and picture references in cards. Instruction may be empty for teacher-written directions; never invent a source picture.',{instruction:str,...fields}]),
  ...['analysis','plan','observe','loop','rehearsal','exam','reflection'].map((kind,i)=>['tt-'+kind,['Language analysis','Lesson plan','Observation form','Loop input','Microteaching rehearsal','Exam practice debrief','Reflective inquiry'][i],'Teacher-training form only, not a language learner writing box. Preserve source prompts and use known native field names.',{title:required,mode:choice('model','complete'),fields:records}]),
  ['heading','Heading','A short heading inside the task, where the source has one between parts.',{text:text(1,200)}],
  ['list','List','A bulleted or numbered list that is not a set of questions. Keep the source order and numbering start.',{ordered:bool,start:integer(1,100),items:list(required,1,40)}],

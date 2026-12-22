@@ -11,7 +11,7 @@ export function DefinitionImage({src='',alt='',className,space}:{src?:string;alt
   return()=>{active=false;};
  },[home,src]);
  // Direct URLs also render during worksheet server rendering; media is resolved
- // by sheetPictures first. Keep images in colour so Designer styles survive.
+ // by sheetPictures first. Keep images in colour so Design styles survive.
  const url=src.startsWith('media:')?resolved:/^https:\/\//i.test(src)||/^data:image\/(jpeg|png|webp);base64,/i.test(src)?src:'';
  return url?<img className={className} src={url} alt={alt}/>:null;
 }

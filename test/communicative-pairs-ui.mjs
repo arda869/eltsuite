@@ -6,7 +6,7 @@ import { chromium } from 'playwright';
 import assert from 'node:assert/strict';
 import { mkdirSync } from 'node:fs';
 // The Add window (SOW-016) lists search matches by the name of what they add; look-alikes are kinds of one card.
-const ADD_NAME = { 'Sealed bids': 'Add sealed bids', 'Compare two accounts': 'Add role cards · compare two accounts', 'Case conference': 'Add role cards · case conference', 'Find your partner': 'Add find your partner', 'Crossword': 'Add crossword', 'Back to the board': 'Add taboo · back to the board', 'Paired crossword': 'Add crossword · paired', 'Hangman': 'Add hangman' };
+const ADD_NAME = { 'Sealed bids': 'Add sealed bids', 'Compare two accounts': 'Add cue cards · compare two accounts', 'Find your partner': 'Add find your partner', 'Crossword': 'Add crossword', 'Back to the board': 'Add taboo · back to the board', 'Paired crossword': 'Add crossword · paired', 'Hangman': 'Add hangman' };
 
 const BASE = process.env.BASE_URL ?? 'http://localhost:5197';
 const SHOTS = process.env.SHOTS_DIR ?? 'outputs/communicative';
@@ -63,6 +63,8 @@ try {
     return d;
   }, TITLES);
   const groups = id => t.evaluate(async ({ classId, id }) => { const fs = await import('/test/mock/firestore.ts'); await fs.setDoc(fs.doc({}, `classes/${classId}/live/state`), { groupSetId: id }, { merge: true }); }, { classId: d.classId, id });
+  // The first task starts as the lesson opens, so its teams are chosen before that.
+  await groups('teams-ui');
   await Promise.all([t.goto(`${BASE}/class/${d.classId}/lesson/${d.itemId}?as=teacher`), a.goto(`${BASE}/learn/${d.itemId}?as=Mia`), b.goto(`${BASE}/learn/${d.itemId}?as=Leo`)]);
   await t.locator('.mode-btn').click(); await t.getByRole('menuitemradio', { name: /Teaching/ }).click();
   async function open(kind) {
@@ -73,13 +75,12 @@ try {
       if (await toggle.isVisible()) await toggle.click();
       await p.getByRole('button', { name: titleRe(kind) }).first().click();
     }
-    await t.getByRole('button', { name: 'Start the activity', exact: true }).click();
+    await t.locator('.ca-live-host .ca-stage-main, .ca-live-host .ca-inline').first().waitFor({timeout:60000});
     await a.locator('.ca-kind-' + kind).waitFor(); await b.locator('.ca-kind-' + kind).waitFor();
   }
   const text = p => p.locator('.ca').first().innerText();
 
   // 4.08 Sealed bids: private bids, the reveal, a tie to the first bid, one charge per lot.
-  await groups('teams-ui');
   await open('sealedBids');
   await a.getByText('Bidding isn’t open yet', { exact: true }).waitFor();
   await t.getByRole('button', { name: 'Open bidding', exact: true }).click();
@@ -211,9 +212,13 @@ try {
   await t.getByRole('button', { name: 'Mingle warm-up', exact: false }).first().click();
   await t.locator('.task-editor').first().waitFor(); await t.waitForLoadState('networkidle');
   await t.locator('.task-editor .ProseMirror').first().focus();
-  const trigger = t.locator('.task-editor .tb-add').first(), dialog = t.getByRole('dialog', { name: 'Add to the task' });
+  const trigger = t.locator('.lesson-tools-row .tb-add').first(), dialog = t.getByRole('dialog', { name: 'Add to the task' });
   await trigger.click(); if (!await dialog.isVisible()) await trigger.click();
-  for (const label of ['Sealed bids', 'Compare two accounts', 'Case conference', 'Find your partner']) {
+  // Case conference is no longer offered; the one in this lesson is an older one, and still plays and prints above.
+  await dialog.getByRole('searchbox', { name: 'Search what you can add' }).fill('Case conference');
+  await t.waitForTimeout(400);
+  assert.equal(await dialog.getByRole('option', { name: /case conference/i }).count(), 0, 'the Add window no longer offers a case conference');
+  for (const label of ['Sealed bids', 'Compare two accounts', 'Find your partner']) {
     await dialog.getByRole('searchbox', { name: 'Search what you can add' }).fill(label);
     await dialog.getByRole('option', { name: ADD_NAME[label], exact: true }).waitFor();
   }

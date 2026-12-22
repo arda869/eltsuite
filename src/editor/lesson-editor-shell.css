@@ -1,17 +1,11 @@
 .lesson-editor-shell { min-width: 0; }
 .lesson-editor-shell .task-side.folds { padding: 0; overflow: hidden; }
 .lesson-settings { display: flex; flex-direction: column; min-height: 0; height: 100%; }
-.lesson-settings__tabs { display: flex; flex: none; align-items: stretch; gap: 1px; padding: 5px 5px 0; border-bottom: 1px solid var(--hair); overflow-x: auto; }
-.lesson-settings__tabs button { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 4px; min-height: 38px; padding: 7px; border: 0; border-bottom: 2px solid transparent; border-radius: 7px 7px 0 0; background: transparent; color: var(--muted); font: 600 11px var(--sans); white-space: nowrap; cursor: pointer; }
-.lesson-settings__tabs button[aria-selected=true] { color: var(--ink); background: var(--surface); border-bottom-color: var(--accent); }
-.lesson-settings__tabs button:focus-visible { outline: 2px solid var(--accent); outline-offset: -3px; }
 .lesson-settings__panel { flex: 1; min-height: 0; padding: 16px; overflow-y: auto; }
 .lesson-settings__panel[hidden] { display: none; }
 .lesson-setting { display: flex; flex-direction: column; gap: 12px; padding: 0; }
 .lesson-setting + .lesson-setting { margin-top: 20px; padding-top: 18px; border-top: 1px solid var(--hair); }
 .lesson-setting h3 { margin: 0; color: var(--ink); font: 600 12px var(--sans); }
-.lesson-settings__actions { padding: 8px 14px; }
-.lesson-settings__actions:empty { display: none; }
 .lesson-editor-shell.lf { grid-template-columns: var(--lw, 220px) minmax(0, 1fr) var(--rw, 260px); gap: 0; }
 .lesson-editor-shell.lf.no-left { grid-template-columns: 0 minmax(0, 1fr) var(--rw, 260px); }
 .lesson-editor-shell.lf.no-right { grid-template-columns: var(--lw, 220px) minmax(0, 1fr) 0; }

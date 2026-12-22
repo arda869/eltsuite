@@ -113,7 +113,7 @@ try {
     await setDoc(doc(db, 'sharedDocs', 'standalone-file'), baseDoc);
     await setDoc(doc(db, 'sharedDocs', 'class-origin-file'), { ...baseDoc, title: 'Copied from Class', standaloneLesson: false, originClassId: 'class-1' });
     await setDoc(doc(db, 'sharedDocs', 'legacy-file'), { owner: 'teacher1', ownerName: 'Teacher', title: 'Older Class copy', kind: 'lesson', docKey: 'legacy-fixture-key', members: {}, memberIds: [] });
-    await setDoc(doc(db, 'sharedDocs', 'standalone-file', 'tasks', 'task-1'), { order: 0, kind: 'task', title: 'First task', instructions: 'Choose the best answer.', content: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Say hello.' }] }] } });
+    await setDoc(doc(db, 'sharedDocs', 'standalone-file', 'tasks', 'task-1'), { order: 0, kind: 'task', title: 'First task', instructions: 'Choose the best answer.', content: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Say hello.' }] }, { type: 'paragraph', content: [{ type: 'text', text: 'She ' }, { type: 'gap', attrs: { id: 'g1', answers: ['says'] } }, { type: 'text', text: ' hello.' }] }] } });
     const fixture = JSON.parse(localStorage.getItem('rll.fixture'));
     fixture.run = { ...fixture.run, runId: 'file-run', fileId: 'standalone-file', resourceId: null, sourceKind: 'file', edition: null, status: 'lobby', currentTaskId: null, endedAt: null };
     fixture.participants = []; fixture.answers = [];
@@ -138,8 +138,9 @@ try {
   assert.ok(settings && outline && Math.abs(settings.y - outline.y) <= 1, 'the task settings rail aligns with the task list');
   // Columns come from the “Next column” line in the task; the task settings have no Layout tab (owner, December).
   assert.equal(await teacher.getByRole('tab', { name: 'Layout', exact: true }).count(), 0, 'the task settings have no Layout tab');
-  await teacher.getByRole('tab', { name: 'On paper', exact: true }).click();
-  await teacher.locator('.lesson-file-shell .task-side .sh-paperbar').waitFor();
+  // The pane has no tabs (owner, December): paper settings sit with the task in the Paper view only.
+  assert.equal(await teacher.getByRole('complementary', { name: 'Task settings' }).getByRole('tab').count(), 0, 'the task settings have no tabs');
+  assert.equal(await teacher.locator('.lesson-file-shell .task-side .sh-paperbar').count(), 0, 'paper settings are not in the Screen pane');
   await teacher.setViewportSize({ width: 900, height: 800 });
   const narrowHeader = await teacher.locator('.dp.k-lesson > .suite-topbar').boundingBox();
   const narrowView = await teacher.getByRole('button', { name: 'As a learner', exact: true }).boundingBox();

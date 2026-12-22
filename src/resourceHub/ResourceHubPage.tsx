@@ -335,7 +335,7 @@ export function ResourceHubPage() {
   const navItem = (key: string, label: string, icon: string, on: boolean, onClick: () => void, count?: number) => <li key={key}><button type="button" className={on ? 'on' : ''} aria-current={on ? 'page' : undefined} onClick={onClick}><UiIcon name={icon} size={17} /><span>{label}</span>{count ? <em>{count}</em> : null}</button></li>;
   const side = <nav className="hb-side" aria-label="Resource Hub">
     <ul>
-      {navItem('home', 'Home', 'home', place === 'home' || place === 'search', () => go({}))}
+      {navItem('home', 'Start', 'home', place === 'home' || place === 'search', () => go({}))}
       {navItem('saved', 'Saved', 'bookmark', place === 'saved', () => go({ saved: '1' }), savedList.length)}
       {navItem('mine', 'In my classes', 'classes', place === 'mine', () => go({ mine: '1' }), addedList.length)}
       {navItem('recent', 'Recently opened', 'history', place === 'recent', () => go({ recent: '1' }), recentList.length)}
@@ -348,7 +348,7 @@ export function ResourceHubPage() {
   </nav>;
 
   const at = selectedActivity ? order.get(selectedActivity.id) : undefined;
-  return <div className="shell rh-app-shell hb-shell"><TopBar apps={false} />
+  return <div className="shell rh-app-shell hb-shell"><TopBar />
     <main className="rh-main">
       <div className="rh-content">
         {published.error && <p className="hb-disclosure" role="status">We couldn’t load the activities just now. Check your connection and reload the page.</p>}

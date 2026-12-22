@@ -15,3 +15,5 @@ export function useMedia(q: string) {
 // Phones: teaching, marking and messages work; building lessons waits for a larger screen.
 export const PHONE = '(max-width: 640px)';
 export const usePhone = () => useMedia(PHONE);
+// Narrower than this, a document's tabs and comments are panels over the page (a phone or an upright tablet).
+export const NARROW = '(max-width: 860px)';

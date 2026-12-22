@@ -72,7 +72,7 @@ export function DefinitionAI({word,context,existingImage='',onUse,onBusyChange}:
    {!word.trim()&&<AiNotice kind="info">Enter or select a word or phrase first.</AiNotice>}
    {busy
     ?<AiWorking title="Drafting the definition…" detail="The text comes first; a picture, when useful, can take a little longer. Your current fields are kept." steps={['Reading the context','Writing the explanation','Drawing a picture if it helps']} step={1}/>
-    :<AiActions note={<>{AI_ALLOWANCE} Pictures use your Designer image allowance.</>}><AiButton type="button" className="btn primary small-btn" disabled={!word.trim()} onClick={()=>void suggest()}>Suggest definition</AiButton></AiActions>}
+    :<AiActions note={<>{AI_ALLOWANCE} Pictures use your Design image allowance.</>}><AiButton type="button" className="btn primary small-btn" disabled={!word.trim()} onClick={()=>void suggest()}>Suggest definition</AiButton></AiActions>}
   </>}
   {error&&<AiNotice kind="error" action={()=>void suggest()} actionDisabled={busy||!word.trim()}>{error}</AiNotice>}
   {draft&&<AiDraft title={word.trim()} meta={<>For {draft.level}{draft.ageGroup&&draft.ageGroup!=='Not specified'?' · '+draft.ageGroup:''}</>} note={draft.needsContext?undefined:'By default only empty fields are filled. You can edit everything before saving.'} actions={draft.needsContext?<button type="button" className="btn small-btn" onClick={()=>setDraft(null)}>Add context</button>:<>

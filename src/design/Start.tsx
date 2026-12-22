@@ -24,7 +24,7 @@ export function StartScreen({ onPick }: { onPick: (t: Tpl) => void }) {
   return (
     <div className="dz-start">
       <div className="dz-start-in">
-        <p className="dz-kicker">Designer</p>
+        <p className="dz-kicker">Design</p>
         <h1>Choose your image canvas</h1>
         <p className="dz-start-sub">Upload a picture or create one with AI after choosing a canvas.</p>
         <div className="dz-start-grid">

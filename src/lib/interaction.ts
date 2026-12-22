@@ -1,0 +1,70 @@
+// Who does a task when it is taught live: learners on their own, in pairs or groups, or as a class.
+// The task settings pane (Teach live → Interaction) offers only what makes sense for what the task holds.
+import type { JSONContent } from '@tiptap/core';
+import { ANY_INTERACTION, KIND_INTERACTION, interactionOfMode, type Interaction, type InteractionRule } from '../communicative/interactionRules';
+export type { Interaction, InteractionRule } from '../communicative/interactionRules';
+
+export const INTERACTIONS: Interaction[] = ['own', 'groups', 'class'];
+export const INTERACTION_NAME: Record<Interaction, string> = { own: 'On their own', groups: 'In pairs or groups', class: 'As a class' };
+/** One line under the choice: what learners experience. */
+export const INTERACTION_WHAT: Record<Interaction, string> = {
+  own: 'Each learner has their own copy. Only you see their answers.',
+  groups: 'Each group shares one copy and sees each other typing.',
+  class: 'Everyone shares one copy. Your cursor stands out.',
+};
+
+/** The communicative activities in a task's content, as { kind, mode }. */
+export function activitiesIn(content: JSONContent | null | undefined): { kind: string; mode?: 'class' | 'groups' | 'individual' }[] {
+  const found: { kind: string; mode?: 'class' | 'groups' | 'individual' }[] = [];
+  const walk = (n: JSONContent | null | undefined) => {
+    if (!n) return;
+    if (n.type === 'communicativeActivity' && typeof n.attrs?.kind === 'string') found.push({ kind: n.attrs.kind, mode: n.attrs.settings?.mode });
+    n.content?.forEach(walk);
+  };
+  walk(content);
+  return found;
+}
+
+/** The timer is a classroom tool built as an activity (kind `speaking`): it is not a communicative activity,
+ *  so it brings no Interaction choice and no versions of its own. */
+export const TIMER_KIND = 'speaking';
+/** The communicative activities in a task, without its timers. */
+export const communicativeIn = (content: JSONContent | null | undefined) => activitiesIn(content).filter(a => a.kind !== TIMER_KIND);
+/** Activities whose versions are inside the one activity, one for each partner (a card, a picture). */
+export const OWN_VERSIONS: Record<string, string> = {
+  cue: 'Each partner gets a different card, so they have to talk to finish.',
+  spot: 'Each partner sees a different picture, so they have to talk to finish.',
+};
+/** The sentence for a task whose activity always gives partners different versions, else nothing. */
+export const ownVersionsLine = (content: JSONContent | null | undefined): string | undefined => communicativeIn(content).map(a => OWN_VERSIONS[a.kind]).find(Boolean);
+
+/** The ways this task can be done: every way for an ordinary task, the activity's own rule when it holds one,
+ *  and only the ways all of them share when it holds several. */
+export function interactionRule(content: JSONContent | null | undefined): InteractionRule {
+  // A timer follows the rest of the task; alone, it has its own rule.
+  const all = activitiesIn(content), talk = all.filter(a => a.kind !== TIMER_KIND);
+  const rules = (talk.length ? talk : all).map(a => KIND_INTERACTION[a.kind]).filter(Boolean);
+  if (!rules.length) return ANY_INTERACTION;
+  if (rules.length === 1) return rules[0];
+  const allowed = INTERACTIONS.filter(w => rules.every(r => r.allowed.includes(w)));
+  const why: InteractionRule['why'] = {};
+  for (const w of INTERACTIONS) if (!allowed.includes(w)) why[w] = rules.find(r => !r.allowed.includes(w))?.why?.[w] ?? rules.find(r => !r.allowed.includes(w))?.fixed ?? 'An activity in this task can’t be done this way.';
+  // Activities that share no way: keep the first activity's rule, so the task still works.
+  if (!allowed.length) return rules[0];
+  return { allowed, start: allowed.includes(rules[0].start) ? rules[0].start : allowed[0], why };
+}
+
+/** The way this task is done: the teacher's choice when it is allowed, else what an older activity saved, else the start. */
+export function interactionOf(task: { interaction?: Interaction | null; content: JSONContent | null }): Interaction {
+  const rule = interactionRule(task.content);
+  if (task.interaction && rule.allowed.includes(task.interaction)) return task.interaction;
+  const old = interactionOfMode(activitiesIn(task.content)[0]?.mode);
+  if (old && rule.allowed.includes(old)) return old;
+  return rule.start;
+}
+
+/** Shared copies of ordinary tasks (gaps, choices, writing) with live cursors are the next step of this work.
+ *  Until they exist, the pane offers Interaction only for tasks that hold a communicative activity, so it never
+ *  promises a shared copy that isn't there. The step that builds shared copies removes this. */
+export const ORDINARY_TASKS_SHARE = false;
+export const offersInteraction = (content: JSONContent | null | undefined): boolean => ORDINARY_TASKS_SHARE || communicativeIn(content).length > 0;
