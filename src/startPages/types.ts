@@ -1,0 +1,27 @@
+import type { LessonStyle } from '../lib/lessonStyle';
+import type { JSONContent } from '@tiptap/react';
+
+// What the start pages can make. The same record draws the preview and makes the file, so a preview is
+// always the real first page of what opens.
+
+export type MakingApp = 'lessons' | 'collab' | 'pdf';
+type Base = {
+  id: string;
+  name: string;
+  /** One short line: what it is for. */
+  about: string;
+  /** The heading it is under in More templates. */
+  group: string;
+};
+export type LessonTemplate = Base & { app: 'lessons'; style?: LessonStyle; text: string };
+export type DocTemplate = Base & { app: 'collab'; content: () => JSONContent[] };
+export type PageTemplate = Base & { app: 'pdf'; draw: PageDrawing };
+export type StartTemplate = LessonTemplate | DocTemplate | PageTemplate;
+
+/** A page as shapes, in points from the top left of an A4 page. */
+export type PageDrawing = {
+  lines: { x1: number; y1: number; x2: number; y2: number; weight?: number; ink?: 'line' | 'strong' | 'guide'; dash?: boolean; /** A row of dots this far apart, in place of a line. */ dots?: number }[];
+  words?: { x: number; y: number; word: PageWord }[];
+};
+export type PageWord = 'Name' | 'Date' | 'Title' | 'Word' | 'Meaning' | 'Example' | 'Main points' | 'Notes' | 'Summary';
+export const A4 = { w: 595.28, h: 841.89 };

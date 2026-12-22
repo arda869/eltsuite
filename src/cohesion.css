@@ -19,8 +19,7 @@
 :root .suite-topbar .suite-mark>span { min-width:0; }
 :root .suite-topbar .suite-mark b { max-width:260px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 :root .suite-topbar .right { flex-shrink:0; gap:8px; }
-:root .shell>main:not(.task-frame), :root .shell>main.af { width:100%; max-width:none; margin-inline:0; }
-:root .shell>main.af { padding:0 0 12px; }
+:root .shell>main:not(.task-frame) { width:100%; max-width:none; margin-inline:0; }
 :root :is(main.ai-assistant,main.linguistics,main.observation-studio,.development-shell>main.coach) { box-sizing:border-box; width:100%; max-width:var(--suite-width); margin-inline:auto; padding:var(--suite-space) var(--suite-gutter) 16px; }
 :root .development-shell>.coach { box-sizing:border-box; width:100%; max-width:var(--suite-width); margin-inline:auto; padding:var(--suite-space) var(--suite-gutter) 16px; }
 :root .development-shell>.coach.coach-chat-page { padding-bottom:16px; }

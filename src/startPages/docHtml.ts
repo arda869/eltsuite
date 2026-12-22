@@ -1,0 +1,29 @@
+import type { JSONContent } from '@tiptap/react';
+
+// A Collab template as HTML: what the new document starts from (saveStart) and what its preview shows, so
+// the two can't differ. Only the parts the templates use (collab/buildingBlocks.ts).
+
+const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
+const MARK: Record<string, string> = { bold: 'strong', italic: 'em' };
+
+export function docHtml(nodes: JSONContent[] = []): string {
+  return nodes.map((n): string => {
+    const inside = docHtml(n.content);
+    switch (n.type) {
+      case 'text': return (n.marks ?? []).reduce((t, m) => (MARK[m.type] ? `<${MARK[m.type]}>${t}</${MARK[m.type]}>` : t), esc(n.text ?? ''));
+      case 'heading': return `<h${n.attrs?.level ?? 2}>${inside}</h${n.attrs?.level ?? 2}>`;
+      case 'paragraph': return `<p>${inside}</p>`;
+      case 'bulletList': return `<ul>${inside}</ul>`;
+      case 'orderedList': return `<ol>${inside}</ol>`;
+      case 'listItem': return `<li>${inside}</li>`;
+      case 'taskList': return `<ul data-type="taskList">${inside}</ul>`;
+      case 'taskItem': return `<li data-type="taskItem" data-checked="${!!n.attrs?.checked}"><label><input type="checkbox" tabindex="-1"><span></span></label><div>${inside}</div></li>`;
+      case 'table': return `<table><tbody>${inside}</tbody></table>`;
+      case 'tableRow': return `<tr>${inside}</tr>`;
+      case 'tableHeader': return `<th>${inside}</th>`;
+      case 'tableCell': return `<td>${inside}</td>`;
+      case 'horizontalRule': return '<hr>';
+      default: throw new Error(`Templates can’t use “${n.type}” yet.`);
+    }
+  }).join('');
+}

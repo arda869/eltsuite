@@ -33,9 +33,8 @@
 .learner-entry .card { max-width: 480px; border-radius: 16px; }
 .learner-entry .card h1 { font-size: 32px; }
 
-@media (max-width: 1024px) { :root { --page-gutter: 20px; } }
+@media (max-width: 1024px) { :root { --page-gutter: 16px; } }
 @media (max-width: 600px) {
-  :root { --page-gutter: 16px; }
   .shell.wide { padding-inline: var(--space-3); }
   .shell > .topbar { min-height: 52px; }
   .suite-mark { gap: var(--space-3); }

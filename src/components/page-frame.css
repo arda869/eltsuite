@@ -1,0 +1,27 @@
+/* The page frame (PageFrame.tsx): every page's content sits in a panel with soft corners and clear space
+   at both sides. The space is --page-gutter (visual-system.css) for every page, and the panel has no
+   maximum width. --frame-out is that space less the padding a .shell already has for its top bar. */
+html:root .shell { --frame-out: calc(var(--page-gutter) - var(--suite-gutter)); --frame-line: rgba(51, 48, 44, .1); }
+html:root[data-theme='dark'] .shell { --frame-line: var(--hair); }
+
+/* The panel scrolls, so the page itself needs no room for a scroll bar: both sides are the same. */
+html:has(body .shell > .page-frame), html:has(body .lib-shell) { scrollbar-gutter: auto; }
+html:root .shell.shell:has(> .page-frame) { display: flex; flex-direction: column; gap: 0; overflow: hidden; padding-bottom: 0; }
+
+html:root .shell.shell > .page-frame {
+  box-sizing: border-box; flex: 1 1 0; min-height: 0; width: auto; max-width: none;
+  margin: 16px var(--frame-out) max(16px, env(safe-area-inset-bottom)); padding: 24px;
+  border: 1px solid var(--frame-line); border-radius: 16px; background: var(--paper);
+  overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain;
+}
+
+/* My Files: its places on the left and its files on the right are panels of their own, on the same edges. */
+html:root .lib-shell.lib-shell > .ma { padding-inline: var(--frame-out); }
+
+@media (max-width: 1024px) {
+  html:root .shell.shell > .page-frame { padding: 16px; }
+}
+@media print {
+  html:root .shell.shell:has(> .page-frame) { overflow: visible; height: auto !important; }
+  html:root .shell.shell > .page-frame { overflow: visible; margin: 0; padding: 0; border: 0; }
+}

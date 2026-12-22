@@ -1,9 +1,10 @@
+import { BUILDING_BLOCKS } from './buildingBlocks';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import './document-windows.css';
 import { PeoplePicker, WinCloseIcon, initialsOf, type PersonOption } from '../components/Window';
 import { Extension, Node, mergeAttributes } from '@tiptap/core';
-import { NodeViewWrapper, ReactNodeViewRenderer, type Editor, type JSONContent, type NodeViewProps } from '@tiptap/react';
+import { NodeViewWrapper, ReactNodeViewRenderer, type Editor, type NodeViewProps } from '@tiptap/react';
 import { deleteWithUndo } from '../editor/deleteWithUndo';
 
 // Collab's Insert and Format additions, as in Google Docs: a date chip, a person chip, bookmarks,
@@ -163,44 +164,6 @@ export function SpecialChars({ onPick, onClose }: { onPick: (c: string) => void;
 }
 
 // ---------------------------------------------------------------------------------- building blocks
-const h = (level: number, text: string): JSONContent => ({ type: 'heading', attrs: { level }, content: [{ type: 'text', text }] });
-const p = (text = ''): JSONContent => (text ? { type: 'paragraph', content: [{ type: 'text', text }] } : { type: 'paragraph' });
-const lab = (label: string, text = ''): JSONContent => ({ type: 'paragraph', content: [{ type: 'text', text: label + ': ', marks: [{ type: 'bold' }] }, ...(text ? [{ type: 'text', text }] : [])] });
-const cell = (text: string, header = false): JSONContent => ({ type: header ? 'tableHeader' : 'tableCell', content: [p(text)] });
-const table = (head: string[], rows: string[][]): JSONContent => ({ type: 'table', content: [{ type: 'tableRow', content: head.map((t) => cell(t, true)) }, ...rows.map((r) => ({ type: 'tableRow', content: r.map((t) => cell(t)) }))] });
-const checks = (items: string[]): JSONContent => ({ type: 'taskList', content: items.map((t) => ({ type: 'taskItem', attrs: { checked: false }, content: [p(t)] })) });
-
-export const BUILDING_BLOCKS: { key: string; label: string; about: string; content: () => JSONContent[] }[] = [
-  { key: 'plan', label: 'Lesson plan', about: 'Aims, stages with timings, materials and what to do next', content: () => [
-    h(2, 'Lesson plan'), lab('Class'), lab('Level'), lab('Date', ''), lab('Length', '60 minutes'),
-    h(3, 'Aims'), p('By the end of the lesson, learners can …'),
-    h(3, 'Stages'), table(['Time', 'Stage', 'What happens', 'Interaction'], [['5 min', 'Warmer', '', 'Whole class'], ['10 min', 'Lead-in', '', 'Pairs'], ['15 min', 'Presentation', '', 'Whole class'], ['15 min', 'Practice', '', 'Pairs'], ['10 min', 'Production', '', 'Groups'], ['5 min', 'Review', '', 'Whole class']]),
-    h(3, 'Materials'), checks(['Worksheet', 'Recording', 'Pictures']),
-    h(3, 'Possible problems and solutions'), p(),
-    h(3, 'After the lesson'), p('What worked, what to change, what to revisit.'),
-  ] },
-  { key: 'observation', label: 'Observation notes', about: 'Focus, timed notes, strengths and next steps', content: () => [
-    h(2, 'Observation notes'), lab('Teacher'), lab('Observer'), lab('Date', ''), lab('Focus'),
-    table(['Time', 'What happened', 'Comment'], [['', '', ''], ['', '', ''], ['', '', '']]),
-    h(3, 'Strengths'), p(), h(3, 'Things to try'), p(), h(3, 'Agreed next steps'), checks(['', '']),
-  ] },
-  { key: 'meeting', label: 'Meeting notes', about: 'Who came, the agenda, decisions and actions', content: () => [
-    h(2, 'Meeting notes'), lab('Date', ''), lab('Attending'),
-    h(3, 'Agenda'), { type: 'bulletList', content: [{ type: 'listItem', content: [p()] }, { type: 'listItem', content: [p()] }] },
-    h(3, 'Decisions'), p(),
-    h(3, 'Actions'), table(['Action', 'Who', 'By when'], [['', '', ''], ['', '', '']]),
-  ] },
-  { key: 'reading', label: 'Reading log', about: 'A source, its main ideas and what it means for your teaching', content: () => [
-    h(2, 'Reading log'), lab('Title'), lab('Author'), lab('Year'),
-    h(3, 'Main ideas'), { type: 'bulletList', content: [{ type: 'listItem', content: [p()] }, { type: 'listItem', content: [p()] }] },
-    h(3, 'Quotes worth keeping'), p(),
-    h(3, 'What this means for my teaching'), p(),
-  ] },
-  { key: 'reflection', label: 'Lesson reflection', about: 'What went well, what to change and evidence from learners', content: () => [
-    h(2, 'Lesson reflection'), lab('Lesson'), lab('Date', ''),
-    h(3, 'What went well'), p(), h(3, 'What I would change'), p(), h(3, 'Evidence from learners'), p(), h(3, 'Next time I will …'), p(),
-  ] },
-];
 export const insertBlock = (editor: Editor, key: string) => {
   const b = BUILDING_BLOCKS.find((x) => x.key === key);
   if (!b) return;
@@ -237,5 +200,6 @@ export function PersonPicker({ people, onPick, onClose, anchor, initialQuery = '
 }
 
 export const EXTRA_NODES = [DateChip, PersonChip, Bookmark, ParagraphSpacing];
+export { BUILDING_BLOCKS };
 export const newBookmarkId = () => Math.random().toString(36).slice(2, 9);
 export { today };
