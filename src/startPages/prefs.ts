@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useSyncExternalStore } from 'react';
 import { doc, getDoc, setDoc } from 'firebase/firestore';
 import { auth, db } from '../lib/firebase';
 
@@ -19,9 +19,9 @@ export function readPrefs(saved: unknown): StartPrefs {
 
 let prefs: StartPrefs | null = null;
 let loadedFor = '';
-const listeners = new Set<(p: StartPrefs) => void>();
+const listeners = new Set<() => void>();
 const keep = (p: StartPrefs) => { try { localStorage.setItem(KEY, JSON.stringify(p)); } catch { /* fine */ } };
-const change = (p: StartPrefs) => { prefs = p; keep(p); listeners.forEach((f) => f(p)); };
+const change = (p: StartPrefs) => { prefs = p; keep(p); listeners.forEach((f) => f()); };
 
 function current(): StartPrefs {
   if (!prefs) { try { prefs = readPrefs(JSON.parse(localStorage.getItem(KEY) || 'null')); } catch { prefs = NONE; } }
@@ -50,8 +50,6 @@ export function setStartPrefs(patch: { fold?: [app: string, folded: boolean]; vi
   if (uid) void setDoc(doc(db, 'users', uid), { startPages: { view: next.view, ...(patch.fold ? { folded: { [patch.fold[0]]: patch.fold[1] } } : {}) } }, { merge: true }).catch(() => {});
 }
 
-export function useStartPrefs() {
-  const [p, setP] = useState(current);
-  useEffect(() => { listeners.add(setP); return () => void listeners.delete(setP); }, []);
-  return p;
-}
+// Read straight from what is kept here, so a choice that arrives while the page is still opening isn’t missed.
+const subscribe = (f: () => void) => { listeners.add(f); return () => void listeners.delete(f); };
+export const useStartPrefs = () => useSyncExternalStore(subscribe, current);
