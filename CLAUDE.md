@@ -261,6 +261,10 @@ The link record is `resourceHubDrafts/{id}` with `sourceFile`, and keeps every H
 `description` and `leadIn`. Publish copies the lesson (`hubLessonLink.ts`): each task becomes a learner
 section and its Notes a teacher section; pictures travel inside the copy. `sourceHash` shows when the
 lesson has changed since. Drafts without `sourceFile` came from the old Hub editor and can be deleted.
+A task's versions (Learner A, Learner B) stay one set in the copy, with the notes after the set.
+Load a prepared lesson (Publishing) reads a `.json` file (`preparedLesson.ts`, files in
+`resource-hub/prepared/`): it makes the lesson in the super admin's My Files, with its tasks, versions and
+notes, and a draft linked to it with the Hub details. It never publishes.
 
 ## Resource Hub insights
 

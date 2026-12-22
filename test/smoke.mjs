@@ -3290,6 +3290,57 @@ const J = {
     if(s.errors.length)throw Error(s.errors.join('; '));
     return s;
   },
+  'Resource Hub publishing: Load a prepared lesson makes the lesson in My Files with its tasks, versions and notes and a Hub draft with its details, publishes nothing, and a wrong file makes nothing': async (b) => {
+    const s=await session(b);const p=s.p;
+    await p.evaluate(()=>{const fs=JSON.parse(localStorage.getItem('mockfs'));fs['superAdmins/teacher@example.com']={name:'Arda',by:'x',byName:'The owner',at:Date.now()};localStorage.setItem('mockfs',JSON.stringify(fs));});
+    await p.goto(`${BASE}/resource-hub/admin`);
+    await p.getByRole('button',{name:'Load a prepared lesson',exact:true}).waitFor();
+    const count=()=>p.evaluate(()=>Object.keys(JSON.parse(localStorage.getItem('mockfs'))).filter(k=>/^(resourceHubDrafts|sharedDocs)\/[^/]+$/.test(k)).length);
+    const before=await count();
+    // A file that isn't a prepared lesson, then one with a wrong detail: each says why, and nothing is made.
+    await p.getByLabel('Prepared lesson file').setInputFiles({name:'notes.json',mimeType:'application/json',buffer:Buffer.from('{"title":"Not this"}')});
+    await p.getByRole('alert').filter({hasText:'We couldn’t load “notes.json”. It isn’t a prepared lesson. Nothing was made.'}).waitFor();
+    const good=JSON.parse(readFileSync('resource-hub/prepared/uncontrolled-practice-003-when-can-we-meet.json','utf8'));
+    await p.getByLabel('Prepared lesson file').setInputFiles({name:'wrong.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify({...good,lesson:{...good.lesson,tasks:[{...good.lesson.tasks[0],content:'words'},good.lesson.tasks[1]]},hub:{...good.hub,minutes:0,collectionId:'nowhere'}}))});
+    const alert=p.getByRole('alert').filter({hasText:'wrong.json'});await alert.waitFor();
+    const said=await alert.innerText();
+    for(const part of ['Task 1’s content is not editor content','The collection should be one of “upr”, “otg”.','The time should be from 1 to 240 minutes.','Nothing was made.'])if(!said.includes(part))throw Error(`A wrong file does not say “${part}”: ${said}`);
+    if(await count()!==before)throw Error('A wrong file made a lesson or a draft');
+    // The real file: Learner A and Learner B, each with their own calendar.
+    await p.getByLabel('Prepared lesson file').setInputFiles('resource-hub/prepared/uncontrolled-practice-003-when-can-we-meet.json');
+    await p.waitForURL(/\/resource-hub\/admin\/[^/?]+$/,{timeout:15000}).catch(async()=>{throw Error('The prepared lesson did not load: '+(await p.locator('.rhe-error').allInnerTexts()).join(' '))});
+    await p.getByText(/2 tasks for learners · 1 task with notes/).waitFor();
+    await p.getByText('Ready to publish.').waitFor();
+    await p.getByText('Not published yet. Teachers can’t see it.').waitFor();
+    if(await p.getByLabel('Language focus').inputValue()!=='Be: Are you free…? on + day, at + time'||await p.getByLabel('Activity number').inputValue()!=='003'||await p.getByRole('textbox',{name:'Level',exact:true}).inputValue()!=='A1'||await p.getByLabel('Time in minutes').inputValue()!==String(good.hub.minutes)||await p.getByLabel('Lead in').inputValue()!==good.hub.leadIn||await p.getByLabel('Activity description').inputValue()!==good.hub.description)throw Error('The draft form does not show the file’s details');
+    const made=await p.evaluate(()=>{const fs=JSON.parse(localStorage.getItem('mockfs'));const text=n=>n?(n.text??'')+(n.content??[]).map(text).join(' '):'';
+      const drafts=Object.entries(fs).filter(([k])=>/^resourceHubDrafts\/[^/]+$/.test(k)).map(([,v])=>v);const d=drafts[0],f=d&&fs['sharedDocs/'+d.sourceFile];
+      const tasks=Object.entries(fs).filter(([k])=>k.startsWith(`sharedDocs/${d?.sourceFile}/tasks/`)&&k.split('/').length===4).map(([k,v])=>({id:k.split('/').pop(),...v})).sort((a,b)=>a.order-b.order);
+      const notes=Object.entries(fs).filter(([k])=>k.startsWith(`sharedDocs/${d?.sourceFile}/taskNotes/`)).map(([k,v])=>({id:k.split('/').pop(),text:v.text,doc:!!v.doc?.content?.length}));
+      return {drafts:drafts.length,published:Object.keys(fs).filter(k=>k.startsWith('resourceHubPublished/')).length,d,file:f&&{owner:f.owner,kind:f.kind,standalone:f.standaloneLesson,mode:f.mode,title:f.title},
+        tasks:tasks.map(t=>({id:t.id,title:t.title,family:t.family,variant:t.variant,variants:t.variants,hidden:t.hidden,words:text(t.content)})),notes};});
+    if(made.drafts!==1||made.published!==0||made.d.state!=='draft'||made.d.publishedAt!==null||made.d.publishedRevision!==null)throw Error('Loading should leave one unpublished draft: '+JSON.stringify({...made,d:undefined,tasks:undefined}));
+    for(const [key,value] of Object.entries({resourceType:'activity',collectionId:'upr',number:'003',title:'When can we meet?',summary:good.hub.summary,focus:good.hub.focus,level:'A1',minutes:good.hub.minutes,interaction:'Pairs',prep:'Print and cut',mode:'Face-to-face and online',energy:1,description:good.hub.description,leadIn:good.hub.leadIn}))if(made.d[key]!==value)throw Error(`The draft’s ${key} is ${JSON.stringify(made.d[key])}, not ${JSON.stringify(value)}`);
+    if(JSON.stringify(made.file)!==JSON.stringify({owner:'teacher1',kind:'lesson',standalone:true,mode:'f2f',title:'When can we meet?'}))throw Error('The lesson in My Files: '+JSON.stringify(made.file));
+    const [a,bTask]=made.tasks;
+    if(made.tasks.length!==2||a.family!==a.id||a.variant!=='A'||a.variants?.join()!==bTask.id||bTask.family!==a.id||bTask.variant!=='B'||a.hidden||bTask.hidden)throw Error('The two versions: '+JSON.stringify(made.tasks.map(t=>({...t,words:undefined}))));
+    if(!a.words.includes('at the gym')||a.words.includes('at the pool')||!bTask.words.includes('at my mum’s')||bTask.words.includes('at the gym'))throw Error('Each learner should have only their own calendar');
+    if(made.tasks.some(t=>/Thursday at 4/.test(t.words)))throw Error('The answer is in a learner task');
+    if(made.notes.length!==1||made.notes[0].id!==a.id||!made.notes[0].doc||!made.notes[0].text.includes('Thursday at 4 p.m.')||!made.notes[0].text.includes('Copy one worksheet per pair and cut into A and B.'))throw Error('The teacher’s notes: '+JSON.stringify(made.notes));
+    // The lesson opens in the lesson editor from the draft, with both versions.
+    await p.getByRole('link',{name:'Open the lesson',exact:true}).click();
+    await p.locator('.task-row').nth(1).waitFor();
+    if(await p.locator('.task-row').count()!==2||await p.locator('.task-row.variant-row').count()!==1)throw Error('The lesson editor does not show a task and its second version');
+    // Publishing still goes through Publish: the copy keeps A and B as one set, and the notes for the teacher.
+    await p.goBack();
+    await p.getByText('Ready to publish.').waitFor();
+    await p.getByRole('button',{name:'Publish',exact:true}).click();
+    await p.getByText(/Published\. Teachers see this copy/).waitFor({timeout:30000}).catch(async()=>{throw Error('Publishing failed: '+(await p.locator('.rhe-error').allInnerTexts()).join(' '))});
+    const pub=await p.evaluate(()=>Object.entries(JSON.parse(localStorage.getItem('mockfs'))).filter(([k])=>/^resourceHubPublished\/[^/]+$/.test(k)).map(([,v])=>v.sections.map(x=>[x.audience,x.title,x.versionLabel??'',x.versionGroup?'set':''].join(':'))));
+    if(pub.length!==1||pub[0].join('|')!=='learner:When can we meet?:Learner A:set|learner:When can we meet?:Learner B:set|teacher:Notes · When can we meet?::')throw Error('Published: '+JSON.stringify(pub));
+    if(s.errors.length)throw Error(s.errors.join('; '));
+    return s;
+  },
   'Learner versions: the page shows the version you select, its mark starts the instruction line, All versions makes one PDF, and Refer to offers Learner B in any task once one task has it': async (b) => {
     const s=await session(b);const p=s.p;
     await p.setViewportSize({width:1500,height:950});
