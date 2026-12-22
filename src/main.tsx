@@ -11,7 +11,7 @@ import { ToastHost } from './components/Window';
 import { MenuHost } from './components/ContextMenu';
 import { startServiceWorker } from './lib/push';
 import { startTheme } from './lib/theme';
-import { startViewport, stopPinchZoom } from './lib/viewport';
+import { measureScrollBar, startViewport, stopPinchZoom } from './lib/viewport';
 import { startAutogrow } from './lib/autogrow';
 import { startOutsideClose } from './lib/outsideClose';
 import { AFTER_SIGN_IN } from './lib/afterSignIn';
@@ -247,6 +247,7 @@ startOutsideClose();
 watchChunkErrors();
 watchFirestoreCacheFailures();
 
+measureScrollBar();
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <FirestoreRecovery />

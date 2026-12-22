@@ -3,7 +3,8 @@
    dashed outline, a size button and Remove. On a phone the tiles stack in one column, in the same order. */
 
 html:root .hm-shell { min-height: 100vh; background: linear-gradient(180deg, color-mix(in srgb, var(--app-c, #8b3d6b) 3%, var(--page)) 0, color-mix(in srgb, var(--app-c, #8b3d6b) 1%, var(--page)) 520px); }
-html:root .hm.hm-tiles { max-width: 1240px; width: 100%; margin-inline: auto; align-self: center; padding: 32px 24px 64px; gap: 24px; }
+html:root .hm-page { --frame-top: 32px; --frame-foot: 64px; }
+html:root .hm.hm-tiles { max-width: none; width: 100%; padding: 0; gap: 24px; }
 
 /* The greeting: your picture, “Good morning, …” and one line about today */
 html:root .ht-hello { display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; }
@@ -71,7 +72,8 @@ html:root .ht-drawer .btn { height: 36px; border-radius: 18px; display: inline-f
   html:root .ht-w4 { grid-column: span 2; }
 }
 @media (max-width: 700px) {
-  html:root .hm.hm-tiles { padding: 24px 8px 64px; gap: 16px; }
+  html:root .hm-page { --frame-top: 24px; }
+  html:root .hm.hm-tiles { gap: 16px; }
   html:root .ht-grid { grid-template-columns: minmax(0, 1fr); gap: 12px; }
   html:root .ht-grid > .ht-tile { grid-column: auto; min-height: 0; padding: 16px; }
   html:root .ht-make .hm-make { grid-template-columns: repeat(3, minmax(0, 1fr)); }

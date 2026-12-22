@@ -1,3 +1,4 @@
+import { PageFrame } from '../components/PageFrame';
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { doc, onSnapshot } from 'firebase/firestore';
@@ -47,9 +48,9 @@ export function LearnerDiscussion() {
         </span>
       </header>
       <LearnerNav on="discuss" phoneOnly />
-      <main>
+      <PageFrame kind="read">
         {c && <DiscussionBoard c={c} me={{ uid: user.uid, name: profile.displayName, learnerId: profile.learnerId, teacher: false }} people={people} open={tid ?? null} onOpen={(id) => navigate(id ? `/discuss/${id}` : '/discuss')} threadLink={(id) => `/discuss/${id}`} />}
-      </main>
+      </PageFrame>
     </div>
   );
 }

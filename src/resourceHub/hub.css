@@ -14,14 +14,13 @@
 /* The page: the top bar stays put and only the content scrolls (2026-11 feedback). Same edges as every other page. */
 :root:has(.rh-app-shell) { overflow:hidden; scrollbar-gutter:auto; }
 :root .shell.rh-app-shell {
-  --page-gutter:12px;
   width:100%;
   height:calc(100dvh - var(--proxy-h, 0px) - var(--suite-dock-space, 0px));
-  min-height:0; overflow:hidden; padding:0 0 0 var(--page-gutter); gap:0; background:var(--paper, #fff);
+  min-height:0; overflow:hidden; padding:0 0 0 var(--suite-gutter); gap:0; background:var(--paper, #fff);
 }
 html:root .shell.rh-app-shell > .topbar.suite-topbar { width:calc(100% + var(--suite-gutter)); margin-inline:calc(-1 * var(--suite-gutter)) 0; }
 .rh-app-shell .rh-main { flex:1; min-height:0; overflow:hidden; display:flex; flex-direction:column; }
-.rh-app-shell .rh-content { flex:1; min-height:0; min-width:0; overflow-x:hidden; overflow-y:auto; overscroll-behavior:contain; margin:0 0 0 calc(-1 * var(--page-gutter)); padding:0 0 64px; }
+.rh-app-shell .rh-content { flex:1; min-height:0; min-width:0; overflow-x:hidden; overflow-y:auto; overscroll-behavior:contain; scrollbar-gutter:stable; margin:0 0 0 calc(-1 * var(--suite-gutter)); padding:0 0 64px; }
 
 /* Shared by the Hub's windows (Add to a class, Download PDF, Adapt for my class). */
 .rh-kicker { color:var(--hb-accent, #975f40); font:800 11px var(--sans); letter-spacing:.14em; text-transform:uppercase; }
@@ -34,6 +33,7 @@ html:root .shell.rh-app-shell > .topbar.suite-topbar { width:calc(100% + var(--s
 /* Layout: the menu on the left, the page beside it. */
 :root .shell.rh-app-shell.hb-shell { background:rgb(248,248,249); }
 .hb-frame { display:flex; align-items:flex-start; gap:24px; padding:20px 24px 24px; }
+.rh-app-shell .hb-frame { padding:16px calc(var(--page-gutter) - var(--scroll-bar, 0px)) 24px var(--page-gutter); }
 .hb-panel { flex:1; min-width:0; padding:20px 24px 32px; border:1px solid rgba(51,48,44,.1); border-radius:16px; background:#fff; }
 .rh-app-shell h1, .rh-app-shell h2, .rh-app-shell h3 { margin:0; color:var(--hb-ink); font-family:var(--serif); font-weight:500; letter-spacing:-.01em; }
 .hb-kicker { display:block; color:var(--hb-olive-text); font:700 10.5px var(--sans); letter-spacing:.12em; text-transform:uppercase; }
@@ -44,7 +44,7 @@ html:root .shell.rh-app-shell > .topbar.suite-topbar { width:calc(100% + var(--s
 .hb-sr { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
 
 /* The left menu: 34 px rows, the chosen place in solid olive, counts on the right. */
-.hb-side { position:sticky; top:20px; flex:none; width:236px; padding:12px; border:1px solid rgba(51,48,44,.1); border-radius:16px; background:#fff; }
+.hb-side { position:sticky; top:16px; flex:none; width:236px; padding:12px; border:1px solid rgba(51,48,44,.1); border-radius:16px; background:#fff; }
 .hb-side ul { display:flex; flex-direction:column; gap:2px; margin:0; padding:0; list-style:none; }
 .hb-side li button { display:flex; align-items:center; gap:10px; width:100%; height:34px; padding:0 10px; border:0; border-radius:9px; background:none; color:var(--hb-ink); font:400 13.5px var(--sans); text-align:left; }
 .hb-side li button:hover { background:var(--menu-hover, rgba(51,48,44,.06)); }

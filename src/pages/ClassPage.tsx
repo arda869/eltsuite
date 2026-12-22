@@ -1,3 +1,4 @@
+import { PageFrame } from '../components/PageFrame';
 import { tr, useClassTerms } from '../lib/terms';
 import { ask } from '../lib/ask';
 import { Loader } from '../components/Loader';
@@ -171,7 +172,7 @@ export function ClassPage() {
       {c && contentError && <div className="class-missing" role="alert"><h1 className="page-title">We couldn’t load the class content</h1><p>Check your connection and try again.</p><button type="button" className="btn" onClick={() => window.location.reload()}>Try again</button></div>}
 
       {c && contentReady && (
-        <>
+        <PageFrame kind="plain" className="cw-page">
           <h1 className="sr-only">{c.name}</h1>
           <div className="cw-top">
             <nav className="tabs cw-tabs" aria-label="Class sections">
@@ -217,7 +218,7 @@ export function ClassPage() {
           ) : (
             user && <Notebook classId={c.id} c={c} me={{ uid: user.uid, name: (user.displayName || 'Teacher').split(' ')[0], teacher: true }} items={[...items].sort((a, b) => a.order - b.order)} topics={[...topics].sort((a, b) => a.order - b.order)} roster={roster} focus={focusEntry} />
           )}
-        </>
+        </PageFrame>
       )}
 
       {settings && c && <ClassSettingsDialog c={c} onClose={() => setSettings(false)} />}

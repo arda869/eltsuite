@@ -1,3 +1,4 @@
+import { PageFrame } from '../components/PageFrame';
 import { scrollPageTo } from '../lib/pageScroll';
 import { ShortcutSettings } from '../components/ShortcutSettings';
 import { setStartHidden, STEPS, useStart } from '../start/steps';
@@ -232,6 +233,7 @@ export function SettingsPage() {
   return (
     <div className="shell">
       <TopBar>{teacher ? <MainNav on="" /> : <LearnerNav on={null} phoneOnly />}</TopBar>
+      <PageFrame as="div" kind="read">
       <div className="set-layout">
       <SettingsNav group={group} setGroup={setGroup} q={q} setSearch={setSearch} me={
         <div className="set-rail-me">
@@ -390,6 +392,7 @@ export function SettingsPage() {
       </SearchCtx.Provider>
       </GroupCtx.Provider>
       </div>
+      </PageFrame>
       {picking && <AvatarPicker classIds={classIds} onClose={() => setPicking(false)} />}
       {appOpen && <AppSetupDialog onClose={() => setAppOpen(false)} />}
       {deleting && <DeleteAccountDialog onClose={() => setDeleting(false)} />}

@@ -1,3 +1,4 @@
+import { PageFrame } from '../components/PageFrame';
 import { isTrainerIn, useMyOrg } from '../lib/admin';
 import { ask } from '../lib/ask';
 import { useEffect, useMemo, useState } from 'react';
@@ -186,7 +187,7 @@ export function TeacherHome() {
         <MainNav on="classes" />
       </TopBar>
 
-      <div className="home">
+      <PageFrame as="div" kind="plain" className="home">
         <main>
           <div className="th-head">
             <div className="th-hello">
@@ -430,7 +431,7 @@ export function TeacherHome() {
             <LearnerActivity classes={active} items={items} />
           </aside>
         )}
-      </div>
+      </PageFrame>
 
       {creating && user && (
         <NewClassDialog

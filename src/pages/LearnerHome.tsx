@@ -1,3 +1,4 @@
+import { PageFrame } from '../components/PageFrame';
 import { VideoButton } from '../components/VideoCall';
 import { isNow, occurrences, useClassSessions, whenText as sessionWhen } from '../lib/sessions';
 import { external, joinText, joinUrl, videoLabel } from '../lib/meetings';
@@ -208,7 +209,7 @@ export function LearnerHome({ classId, name }: { classId: string; name: string }
       {c === null || c?.status === 'deleted' ? (
         <p className="placeholder">{tr('You’re no longer in this class. Ask your teacher if this is a mistake.')}</p>
       ) : (
-        <main className="lh">
+        <PageFrame kind="read" className="lh">
           {user && <AccountNudge uid={user.uid} required={c?.accounts?.email === 'required'} />}
           <section className="lh-hero">
             <div className="lh-hello">
@@ -466,7 +467,7 @@ export function LearnerHome({ classId, name }: { classId: string; name: string }
             </section>
           </aside>
           </div>
-        </main>
+        </PageFrame>
       )}
     </div>
   );

@@ -1,3 +1,4 @@
+import { PageFrame } from '../components/PageFrame';
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { doc, onSnapshot } from 'firebase/firestore';
@@ -44,9 +45,9 @@ export function LearnerRecap() {
           <TextSizeControl />
         </span>
       </header>
-      <main>
+      <PageFrame kind="read" style={{ ['--read-width' as string]: '720px' }}>
         {r === undefined ? <p className="hint">Loading…</p> : r === null || r.status !== 'shared' ? <p className="placeholder">This recap isn’t ready yet.</p> : <RecapView r={r} learnerLinks />}
-      </main>
+      </PageFrame>
     </div>
   );
 }

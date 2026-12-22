@@ -11,6 +11,7 @@ import {resourcesLayout,fieldCut} from './resources-layout.mjs';
 import {chooseSelect} from './select.mjs';
 import {tuesdayForms,tuesdayLinks} from './tuesday.mjs';
 import {reviewAi,returnDuringAi,backgroundSongAudit,suiteCohesionAudit} from './cohesion.mjs';
+import {pageWidths} from './page-widths.mjs';
 // Smoke tests: the journeys teachers and learners take most, run in a real browser against the
 // app with stand-ins for Firebase (test/vite.config.ts). Run with: npm run smoke
 // Each journey fails on a crash in the page, a missing screen, or something that does not stay.
@@ -2352,6 +2353,7 @@ const J = {
     await axe(s.p,'Visual question and picture editing',A11Y_FOUND);
     return s;
   },
+  'Page widths: the same clear space at both sides of every page, and the bar in one place':async b=>{const s=await session(b,{owner:true});return pageWidths(s,BASE);},
   'Suite cohesion: all app headers, menus, light and dark phone layouts': async b=>{const s=await session(b,{owner:true});await suiteCohesionAudit(s,BASE,A11Y_FOUND,axe);return s;},
   'Shared control gallery: states, choices, narrow screens and 200% zoom': async b=>{
     const s=await session(b,{owner:true});await s.p.goto(BASE+'/test/control-gallery.html');

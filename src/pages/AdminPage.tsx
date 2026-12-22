@@ -1,3 +1,4 @@
+import { PageFrame } from '../components/PageFrame';
 import { NSelect } from '../components/Select';
 import { scrollPageTo } from '../lib/pageScroll';
 import { lazy, Suspense, useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
@@ -115,7 +116,7 @@ function Frame({ children }: { children: ReactNode }) {
   return (
     <div className="shell">
       <TopBar />
-      {children}
+      <PageFrame as="div" kind="plain">{children}</PageFrame>
     </div>
   );
 }

@@ -1,3 +1,4 @@
+import { PageFrame } from '../components/PageFrame';
 import { DestinationPicker } from '../components/WorkWindows';
 import { Window } from '../components/Window';
 import { copySharedMaterial } from '../lib/copySharedMaterial';
@@ -63,7 +64,7 @@ function Shell({ children }: { children: React.ReactNode }) {
       <TopBar>
         <MainNav on="" />
       </TopBar>
-      <div className="sp">{children}</div>
+      <PageFrame as="div" kind="read"><div className="sp">{children}</div></PageFrame>
     </div>
   );
 }
