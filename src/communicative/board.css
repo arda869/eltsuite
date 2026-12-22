@@ -182,5 +182,5 @@
 .ca-board-typed, .react-renderer:has(> .ca-board-typed) { max-width: 740px; }
 .ca-board-typing .ca-board-wrap .ca-board-stage .ca-board { --sq: min(calc((100cqw - 32px - (var(--cols, 6) - 1) * var(--g)) / var(--cols, 6)), calc((440px - (var(--rows, 5) - 1) * var(--g)) / var(--rows, 5))); }
 .ca-board-typing .ca-run, .ca-board-typing .ca-turn, .ca-board-typing .ca-head { display: none; }
-.ca-board-typing .ca-board-wrap { grid-template-columns: minmax(0, 1fr) 150px; gap: 8px; }
-.ca-board-typing .ca-board-side { position: static; }
+.ca .ca-board-typing .ca-board-wrap.bg { grid-template-columns: minmax(0, 600px); }
+.ca-board-typing .as-side { display: none; }

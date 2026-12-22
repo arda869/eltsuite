@@ -96,7 +96,7 @@ export function HighlightTool({ editor }: { editor: Editor }) {
       <button
         type="button"
         className={'tool' + (active ? ' on' : '')}
-        title={commandTip('highlight')}
+        data-tip={commandTip('highlight')}
         aria-label="Highlight"
         onMouseDown={(e) => e.preventDefault()}
         onClick={() => (active ? editor.chain().focus().unsetMark('highlight').run() : editor.chain().focus().setMark('highlight', { color: last }).run())}

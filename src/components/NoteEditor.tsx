@@ -3,8 +3,11 @@ import { useEffect, useRef, useState } from 'react';
 import { EditorContent, useEditor, type JSONContent } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
 import Underline from '@tiptap/extension-underline';
-import { Highlight } from '../editor/Highlight';
+import { Highlight, HighlightTool } from '../editor/Highlight';
 import { TextColor, TextColorTool } from '../editor/TextColor';
+import { Glyph } from './CommandIcons';
+import { ToolButton } from './ToolButton';
+import { commandTip } from '../lib/editorCommands';
 import { Definition, DefinitionPop } from '../editor/Definition';
 import { Ipa, newIpa, type Accent } from '../editor/Ipa';
 import { Stress, newStress } from '../editor/Stress';
@@ -24,11 +27,6 @@ export function NoteEditor({ value, onChange, placeholder = 'Write the note', au
   });
   useEffect(() => () => editor?.destroy(), [editor]);
   if (!editor) return null;
-  const B = (label: React.ReactNode, on: boolean, run: () => void, title: string) => (
-    <button type="button" className={'ne-btn' + (on ? ' on' : '')} data-tip={title} aria-label={title} aria-pressed={on} onMouseDown={(e) => e.preventDefault()} onClick={run}>
-      {label}
-    </button>
-  );
   const lastAccent = () => {
     let a: Accent | undefined;
     editor.state.doc.descendants((n) => {
@@ -39,25 +37,25 @@ export function NoteEditor({ value, onChange, placeholder = 'Write the note', au
   return (
     <div className="ne">
       <div className="ne-bar" role="toolbar" aria-label="Formatting">
-        {B('B', editor.isActive('bold'), () => editor.chain().focus().toggleBold().run(), 'Bold')}
-        {B('I', editor.isActive('italic'), () => editor.chain().focus().toggleItalic().run(), 'Italic')}
-        {B('U', editor.isActive('underline'), () => editor.chain().focus().toggleUnderline().run(), 'Underline')}
+        <ToolButton label="Bold" tip={commandTip('bold')} on={editor.isActive('bold')} onClick={() => editor.chain().focus().toggleBold().run()}><Glyph icon="bold" /></ToolButton>
+        <ToolButton label="Italic" tip={commandTip('italic')} on={editor.isActive('italic')} onClick={() => editor.chain().focus().toggleItalic().run()}><Glyph icon="italic" /></ToolButton>
+        <ToolButton label="Underline" tip={commandTip('underline')} on={editor.isActive('underline')} onClick={() => editor.chain().focus().toggleUnderline().run()}><Glyph icon="underline" /></ToolButton>
         <TextColorTool editor={editor} />
-        {B('▮', editor.isActive('highlight'), () => editor.chain().focus().toggleMark('highlight', { color: 'yellow' }).run(), 'Highlight')}
-        {B('•', editor.isActive('bulletList'), () => editor.chain().focus().toggleBulletList().run(), 'List')}
-        {B('1.', editor.isActive('orderedList'), () => editor.chain().focus().toggleOrderedList().run(), 'Numbered list')}
-        <span className="ne-sep" aria-hidden="true" />
-        {B(
-          <span className="ne-def">Aa</span>,
-          editor.isActive('definition'),
-          () => {
+        <HighlightTool editor={editor} />
+        <ToolButton label="Bulleted list" tip={commandTip('bulletList')} on={editor.isActive('bulletList')} onClick={() => editor.chain().focus().toggleBulletList().run()}><Glyph icon="bulletList" /></ToolButton>
+        <ToolButton label="Numbered list" tip={commandTip('numberedList')} on={editor.isActive('orderedList')} onClick={() => editor.chain().focus().toggleOrderedList().run()}><Glyph icon="numberedList" /></ToolButton>
+        <span className="tool-sep" aria-hidden="true" />
+        <ToolButton
+          label={editor.isActive('definition') ? 'Edit the definition' : 'Definition'}
+          tip={editor.isActive('definition') ? 'Edit the definition' : 'Definition: select a word, then add its meaning'}
+          on={editor.isActive('definition')}
+          onClick={() => {
             if (editor.state.selection.empty && !editor.isActive('definition')) return void tell('Select a word or phrase first, then add its definition.');
             setDefOpen(true);
-          },
-          editor.isActive('definition') ? 'Edit the definition' : 'Definition: select a word, then add its meaning',
-        )}
-        {B(<span className="ne-ipa">/ə/</span>, false, () => editor.chain().focus().insertContent(newIpa(lastAccent())).run(), 'IPA: phonemic symbols, British or American')}
-        {B(<span className="ne-stress">Oo</span>, false, () => editor.chain().focus().insertContent(newStress('box')).run(), 'Word stress: mark the stressed syllable')}
+          }}
+        ><Glyph icon="definition" /></ToolButton>
+        <ToolButton label="Phonemic symbols (IPA)" tip="Phonemic symbols (IPA), British or American" onClick={() => editor.chain().focus().insertContent(newIpa(lastAccent())).run()}><Glyph icon="ipa" /></ToolButton>
+        <ToolButton label="Word stress" tip="Word stress: mark the stressed syllable" onClick={() => editor.chain().focus().insertContent(newStress('box')).run()}><Glyph icon="stress" /></ToolButton>
       </div>
       <EditorContent editor={editor} />
       <DefinitionPop editor={editor} open={defOpen} onClose={() => setDefOpen(false)} />

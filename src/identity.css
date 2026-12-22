@@ -213,17 +213,18 @@ html:root .lesson-file-shell .lesson-tools-row { margin: -8px 0 0; padding: 0 8p
 html:root .lesson-tools-row .toolbar { height: 40px; }
 html:root .lesson-tools-row .toolbar.tb-compact.open { left: 0; right: 0; border-radius: 20px; border: 0; padding-left: 8px; }
 html:root .lesson-tools-row .row-undo { display: inline-flex; align-items: center; gap: 2px; flex: none; }
-html:root .lesson-tools-row .row-undo .tool:disabled { opacity: .38; cursor: default; }
 html:root .dp.k-doc .ne-bar.cd-pagebar.single-toolbar { box-sizing: border-box; width: auto; max-width: none; height: auto; min-height: 40px; margin: 4px 12px 0; padding: 0 8px; border: 0; border-radius: 20px; background: var(--tools-pill, #efedea); box-shadow: none; }
 html:root .dp.k-doc:has(.suite-mark.has-menus) .ne-bar.cd-pagebar.single-toolbar { top: calc(var(--suite-header-height) + 4px); }
-html:root .dp.k-doc .ne-bar.cd-pagebar.single-toolbar .pb-g + .pb-g { border-left: 1px solid var(--tools-pill-line, #d9d5cf); }
 /* The same buttons in both: 30 px, the same icons, the same hover and pressed tints. */
-html:root :is(.lesson-tools-row .toolbar, .dp.k-doc .cd-pagebar.single-toolbar) :is(.tool, .ne-btn, .hl-tool > .tool) { min-width: 30px; height: 30px; min-height: 30px; max-height: 30px; border-radius: 6px; }
-html:root :is(.lesson-tools-row, .dp.k-doc .cd-pagebar.single-toolbar) :is(.tool, .ne-btn) > svg:not(.ctx-sub-chev) { width: 18px; height: 18px; }
-html:root :is(.lesson-tools-row, .dp.k-doc .cd-pagebar.single-toolbar) :is(.tool, .ne-btn):hover:not(:disabled) { background: var(--tools-pill-hover, #e2dfda); }
-html:root :is(.lesson-tools-row, .dp.k-doc .cd-pagebar.single-toolbar) :is(.tool, .ne-btn).on { background: var(--tools-pill-on, #d9d5cf); }
-html:root :is(.lesson-tools-row, .dp.k-doc .cd-pagebar.single-toolbar) :is(.tool, .ne-btn):not(.tb-box) { color: var(--ink); }
-html:root :is(.lesson-tools-row, .dp.k-doc .cd-pagebar.single-toolbar) .tool-sep { background: var(--tools-pill-line, #d9d5cf); }
+html:root :is(.lesson-tools-row, .dp.k-doc .cd-pagebar.single-toolbar) .tool:not(.tb-box) { min-width: 30px; height: 30px; min-height: 30px; max-height: 30px; border-radius: 6px; }
+html:root :is(.lesson-tools-row, .dp.k-doc .cd-pagebar.single-toolbar) .tool:not(.tb-box, .tb-qs, .tb-more-arrow, .hl-more) { padding: 0 6px; }
+html:root :is(.lesson-tools-row, .dp.k-doc .cd-pagebar.single-toolbar) .hl-more { min-width: 18px; padding: 0 4px; }
+html:root :is(.lesson-tools-row, .dp.k-doc .cd-pagebar.single-toolbar) .tool:disabled { opacity: .38; cursor: default; }
+html:root :is(.lesson-tools-row, .dp.k-doc .cd-pagebar.single-toolbar) .tool:not(.tb-box) > svg:not(.ctx-sub-chev, .ui-chevron) { width: 18px; height: 18px; }
+html:root :is(.lesson-tools-row, .dp.k-doc .cd-pagebar.single-toolbar) .tool:hover:not(:disabled) { background: var(--tools-pill-hover, #e2dfda); }
+html:root :is(.lesson-tools-row, .dp.k-doc .cd-pagebar.single-toolbar) .tool.on { background: var(--tools-pill-on, #d9d5cf); }
+html:root :is(.lesson-tools-row, .dp.k-doc .cd-pagebar.single-toolbar) .tool:not(.tb-box) { color: var(--ink); }
+html:root :is(.lesson-tools-row, .cd-bar) .tool-sep { height: 20px; background: var(--tools-pill-line, #d9d5cf); }
 html:root .lesson-tools-row .tb-more-tools { background: var(--row-bg); box-shadow: -10px 0 10px -2px var(--row-bg); }
 /* Every box in a tools bar (font, size, style, + Add, any field or picker) has one look: .tb-box.
    30 px, radius 8, a white face with a hairline, Karla 500 13 px, the drawn chevron at the right. */
@@ -243,9 +244,9 @@ html:root .tb-box.pg-size-controls > :is(button, input) { height: 28px !importan
 html:root .tb-box.pg-size-controls > input { width: 28px; padding: 0; text-align: center; }
 html:root .tb-box.pg-size-controls > button:hover { background: var(--tools-pill-hover, #eee) !important; }
 /* + Add: the same box, its words and icon in the app's deeper shade. */
-html:root :is(.lesson-tools-row, .cd-pagebar, .toolbar, .ne-bar) :is(.tb-add, .pb-insert).tb-box.tb-box { color: var(--app-deep, var(--accent-strong, var(--accent-text))); }
-html:root[data-theme='dark'] :is(.lesson-tools-row, .cd-pagebar, .toolbar, .ne-bar) :is(.tb-add, .pb-insert).tb-box.tb-box { color: var(--ink); }
-html:root :is(.tb-add, .pb-insert).tb-box > svg { width: 14px; height: 14px; }
+html:root :is(.lesson-tools-row, .cd-pagebar, .toolbar, .ne-bar) .tb-add.tb-box.tb-box { color: var(--app-deep, var(--accent-strong, var(--accent-text))); }
+html:root[data-theme='dark'] :is(.lesson-tools-row, .cd-pagebar, .toolbar, .ne-bar) .tb-add.tb-box.tb-box { color: var(--ink); }
+html:root .tb-add.tb-box > svg { width: 14px; height: 14px; }
 
 /* ----------------------------------------------------------------------------------------------
    Menus and pop-ups open one way everywhere, quietly, as in Google's apps: from nothing to full in
@@ -255,7 +256,7 @@ html:root :is(.tb-add, .pb-insert).tb-box > svg { width: 14px; height: 14px; }
    start is filled, so nothing stays set once it has opened. Pop-ups that open upwards come up from below. */
 @keyframes suite-pop-in { from { opacity: 0; translate: 0 var(--pop-from, -4px); scale: .98; } }
 html:root :is(.menu, .ctx-menu, .block-menu, .hl-pop, .el-win, .lesson-support-actions, .apps-pop, .sel-list, [role='menu'], .slash-float, .sm-list, .mention-menu, .mention-picker, .cd-person, .tp-menu, .wpp-pop, .ts-pop:not(.ts-inline), .lang-pop, .timer-menu, .fs-colmenu, .lr-menu, .help-menu-pop) { animation: suite-pop-in 120ms ease-out backwards; }
-html:root :is(.sel-list.up, .ctx-menu.up) { --pop-from: 4px; }
+html:root :is(.sel-list.up, .ctx-menu.up, .slash-float.up) { --pop-from: 4px; }
 html:root :is(.menu, .ctx-menu, .block-menu, .hl-pop, .el-win) :is(.menu, .ctx-menu, [role='menu']) { animation: none; }
 html:root .ctx-menu.document-submenu { animation: suite-pop-in 120ms ease-out backwards; --pop-from: 0px; }
 /* Menus move the focus with the pointer, so the focused row is the one under it. When the keys move on
@@ -286,7 +287,7 @@ html:root :is(
   .menu :is(button, a, [role^='menuitem']),
   :is(.ctx-menu, .sx-menu, .fm-menu, .lt-menu, .document-menu-popup, .block-menu) [role^='menuitem'],
   .ctx-item, .sel-o, .slash-item, .mention-item, .sp-row, .ms-hit, .add-result, .wpp-opt, .sm-o,
-  :is(.ks-menu, .vs-menu, .timer-menu, .lb-menu, .mp-speed-menu, .cd-dl-menu, .sl-menu, .cm-menu, .ss-source__suggest-list) button,
+  :is(.ks-menu, .vs-menu, .timer-menu, .lb-menu, .mp-speed-menu, .cd-dl-menu, .sl-menu, .ss-source__suggest-list) button,
   .ma-add-menu > button, .help-menu-pop > :is(button, a), .tour-menu a
 ):is(:hover, :focus-visible, .ctx-item:focus, .ctx-sub.open, .hi, .sel-o.on:not(:has(.sel-box)), .sm-o.on, .menu-status > .on, .slash-item.on, .mention-item.on, .ms-hit.on, .add-result.on, .ss-source__suggest-list button.on, [aria-selected='true']:is(.sp-row, .ms-hit, .slash-item, .mention-item, .add-result)):not(:disabled, [aria-disabled='true'], .off) {
   background: var(--menu-hover); border-radius: 8px; box-shadow: none; outline: none;

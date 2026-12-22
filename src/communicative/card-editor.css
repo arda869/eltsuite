@@ -34,8 +34,8 @@
 .cf:focus-within > .cf-addpic { display: inline-flex; }
 
 /* The Picture button in the bar: the instruction bar's button, with a word and a light accent. */
-.instr-bar .ne-btn.ne-pic { display: inline-flex; align-items: center; gap: 4px; padding: 0 8px 0 6px; color: var(--accent-text); background: color-mix(in srgb, var(--accent) 12%, transparent); }
-.instr-bar .ne-btn.ne-pic.on { background: var(--accent); color: #fff; }
+.instr-bar .tool.ne-pic { display: inline-flex; align-items: center; gap: 4px; padding: 0 8px 0 6px; color: var(--accent-text); background: color-mix(in srgb, var(--accent) 12%, transparent); }
+.instr-bar .tool.ne-pic.on { background: var(--accent); color: #fff; }
 
 /* A table cell: the words in a row, a small picture before them. */
 .cf-compact { flex-direction: row; align-items: center; width: 100%; min-height: 40px; padding: 6px 12px; box-sizing: border-box; }
@@ -45,7 +45,8 @@
 .cf-compact .cf-pic-bar { left: 0; bottom: auto; top: calc(100% + 4px); }
 .ig:has(.ig-rich) { overflow: visible; }
 .ig:has(.ig-rich) .ig-head { border-radius: 16px 16px 0 0; }
-.ig-cell.ig-rich { align-items: center; }
+/* Words start at the top of their cell, so the bar over the one you write in stays clear of the row. */
+.ig-cell.ig-rich { align-items: flex-start; }
 .ig-cell.ig-rich:focus-within { z-index: 6; }
 
 /* Cards or Table */
@@ -132,12 +133,13 @@
 .el-rich .cf .instr-bar.instr-bar-above { order: -1; flex-wrap: nowrap; height: 36px; position: static; width: auto; max-width: none; margin: -4px -6px 4px; padding: 0; border: 0; border-bottom: 1px solid var(--hair); border-radius: 0; box-shadow: none; overflow-x: auto; scrollbar-width: none; }
 .el-rich .cf .instr-bar.instr-bar-above::-webkit-scrollbar { display: none; }
 .el-rich .cf strong, .cf.el-field-box strong { font-weight: 700; }
-.el-rich .cf .instr-bar .ne-btn, .el-rich .cf .instr-bar .tool { width: 30px; min-width: 30px; padding: 0; }
+.el-rich .cf .instr-bar .tool { width: 30px; min-width: 30px; padding: 0; }
 .el-rich .cf .instr-bar.instr-bar-above { gap: 0; }
-/* A sub-task's instruction and a reveal box's button text: the same quiet line as before. */
+/* A sub-task's instruction and a reveal box's button text: the same quiet line as before. A sub-task's
+   looks as the task's own instruction does (.task-instr). */
 .cf.st-instr-input { flex: 1; min-width: 0; height: auto; min-height: 30px; padding: 4px 8px; display: flex; justify-content: center; }
 .cf.st-instr-input:hover, .cf.st-instr-input:focus-within { border-color: var(--hair-strong); background: var(--paper); }
-.cf.st-instr-input .cf-words.task-instr { font: 600 15px/1.4 var(--serif); }
+.cf.st-instr-input .cf-words.task-instr { font: 600 16px/1.5 var(--sans); color: var(--accent-text); }
 .cf.reveal-label-input { flex: 1; min-width: 0; padding: 2px 0; }
 .cf.reveal-label-input:focus-within { border-bottom-color: var(--accent); }
 .cf.reveal-label-input .cf-words.task-instr { font: 13px/1.45 var(--sans); }

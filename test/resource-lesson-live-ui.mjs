@@ -167,14 +167,22 @@ try {
     const task = document.querySelector('.lesson-file-shell main.task-frame')?.getBoundingClientRect();
     const notes = document.querySelector('.lesson-file-shell .pn')?.getBoundingClientRect();
     const sidebar = document.querySelector('.lesson-file-shell .task-list')?.getBoundingClientRect();
-    return { task: task && { left: task.left, right: task.right, bottom: task.bottom }, notes: notes && { left: notes.left, right: notes.right, top: notes.top }, sidebar: sidebar && { bottom: sidebar.bottom }, toolbarVisible: !!document.querySelector('.lesson-file-shell .pn .notes-tools'), viewport: innerWidth };
+    return { task: task && { left: task.left, right: task.right, bottom: task.bottom }, notes: notes && { left: notes.left, right: notes.right, top: notes.top }, sidebar: sidebar && { bottom: sidebar.bottom }, ownBar: !!document.querySelector('.lesson-file-shell .pn .notes-tools'), viewport: innerWidth };
   });
   assert.ok(editorLayout.task && editorLayout.notes && Math.abs(editorLayout.task.left - editorLayout.notes.left) <= 1 && Math.abs(editorLayout.task.right - editorLayout.notes.right) <= 1, `task and notes share the same edges: ${JSON.stringify(editorLayout)}`);
   assert.ok(editorLayout.notes.top - editorLayout.task.bottom >= 8 && editorLayout.notes.top - editorLayout.task.bottom <= 12, `notes sit directly below the task: ${JSON.stringify(editorLayout)}`);
-  assert.ok(editorLayout.toolbarVisible, 'the teacher notes toolbar is ready without an extra click');
+  // One row of text tools for the lesson: it acts on the notes while the cursor is in them.
+  assert.equal(editorLayout.ownBar, false, 'the notes have no second text bar');
   assert.equal(await teacher.locator('.dp.k-lesson > .suite-topbar input.dp-title').inputValue(), 'My standalone lesson');
   const notesEditor = teacher.locator('.lesson-file-shell .pn .ProseMirror');
   await notesEditor.fill('Private teaching reminder');
+  const row = teacher.locator('.lesson-tools-row .toolbar.tb-field');
+  await row.waitFor();
+  await teacher.keyboard.press('Control+a');
+  await row.getByRole('button', { name: 'Bold', exact: true }).click();
+  await notesEditor.locator('strong').getByText('Private teaching reminder').waitFor();
+  assert.equal(await row.getByRole('button', { name: 'Heading', exact: true }).isEnabled(), true, 'a heading can be made in the notes');
+  assert.equal(await row.getByRole('button', { name: 'Grammar', exact: true }).isEnabled(), false, 'tools the notes cannot hold are greyed');
   await teacher.waitForFunction(() => JSON.parse(localStorage.getItem('mockfs'))['sharedDocs/standalone-file/taskNotes/task-1']?.text === 'Private teaching reminder');
   await teacher.reload();
   await teacher.locator('.lesson-file-shell .pn .ProseMirror').getByText('Private teaching reminder').waitFor();
