@@ -757,8 +757,8 @@ a.btn.primary { color: #ffffff; }
 .lock-icon { margin-left: auto; flex-shrink: 0; color: var(--soft); }
 
 /* Sections in the task list */
-.section-row { flex: 1; display: flex; align-items: center; gap: 4px; padding: 8px 6px 2px 4px; }
-.section-input { flex: 1; min-width: 0; border: 0; background: transparent; font-size: 11px; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; color: var(--soft); padding: 2px 4px; border-radius: 6px; }
+.section-row { flex: 1; display: flex; align-items: center; gap: 4px; padding: 8px 6px 0 4px; }
+.section-input { flex: 1; min-width: 0; border: 0; background: transparent; font-size: 11px; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; color: var(--soft); height: 24px; min-height: 0; padding: 2px 4px; border-radius: 6px; }
 .section-input:focus { outline: none; background: var(--paper); box-shadow: inset 0 -1.5px 0 var(--accent); color: var(--ink); }
 .section-label { display: block; padding: 12px 10px 4px; font-size: 11px; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; color: var(--soft); }
 .section-label:first-of-type { padding-top: 4px; }
@@ -1956,7 +1956,7 @@ a.lc:hover { transform: translateY(-2px); box-shadow: 0 14px 28px -16px rgba(0,0
 /* Task list: versions under their task */
 .task-row.variant-row .task-pick { padding-left: 22px; }
 .variant-n { color: var(--soft); }
-.variant-label { color: var(--muted); font-size: 13px; }
+.variant-label { color: var(--muted); font-size: 13px; } .task-row.on .variant-label { color: color-mix(in srgb, var(--ink) 78%, transparent); }
 .variant-count { margin-left: 4px; padding: 0 5px; border-radius: 4px; background: var(--surface); color: var(--muted); font-family: var(--sans); font-size: 10px; font-weight: 700; letter-spacing: 0.02em; }
 .aud-mark { color: var(--soft); }
 
@@ -4930,7 +4930,7 @@ html[data-standalone], html[data-standalone] body { overflow-x: clip; }
 /* Messages and colleagues: white panels on the warm page, colour used for accents only */
 .msg-side { background: var(--paper); }
 .msg-row:hover { background: color-mix(in srgb, var(--accent) 6%, var(--paper)); }
-.msg-row.on { background: var(--row-on); }
+.msg-row.on { background: var(--row-on); } .msg-row.on .hint, .msg-row.on .msg-row-last { color: color-mix(in srgb, var(--ink) 78%, transparent); }
 .chat-body, .chat-typing { background: var(--paper); }
 .bub-box { background: color-mix(in srgb, var(--accent) 7%, var(--paper)); box-shadow: none; }
 .bub.tagged:not(.mine) .bub-box { box-shadow: 0 0 0 1.5px var(--accent); }
@@ -8787,17 +8787,18 @@ html:has(.msg), body:has(.msg) { overflow: hidden; overscroll-behavior: none; he
 
 /* Match the teaching list's row spacing while the insert menu is closed. */
 @media (min-width:901px) and (hover:hover) and (pointer:fine) {
-  /* An 8px gap between tasks, so each reads as its own row and the + has room. */
+  /* The list is close together: 2px between tasks. The + floats over the edge between two of them. */
+  .lesson-layout > .task-list { gap: 0; }
   .lesson-layout > .task-list > .task-insert:not([open]),
   .lf-side > .lf-list > .task-insert:not([open]):not(.task-insert--labelled) {
-    height: 8px;
-    min-height: 8px;
+    height: 2px;
+    min-height: 2px;
     margin-block: 0;
   }
   .lesson-layout > .task-list > .task-insert:not([open]) > summary,
   .lf-side > .lf-list > .task-insert:not([open]):not(.task-insert--labelled) > summary {
     position: absolute;
-    inset: -8px 0 auto;
+    inset: -11px 0 auto;
     pointer-events: none;
   }
   .lesson-layout > .task-list > .task-insert:not([open]) > summary::before,

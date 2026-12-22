@@ -51,7 +51,7 @@ test('each type offers its own options, and changing back brings them back', () 
   assert.deepEqual(table('online'), { ...screen, hasVideoRoom: true }, 'online: a PDF to send, no Print');
   assert.deepEqual(table('devices'), { ...screen, canPrint: true }, 'devices: live and printed, no video room');
   assert.deepEqual(table('f2f'), { plansOnPaper: true, canPrint: true, canSendPdf: true }, 'printouts: paper only, nothing live');
-  assert.deepEqual(table(null), { ...screen, canPrint: true, hasVideoRoom: true }, 'self-practice and older exams keep every option');
+  assert.deepEqual(table(null), { ...screen, canPrint: true }, 'self-practice and older exams keep every option but video');
 });
 
 test('names, icons and the changed message follow the house style', () => {

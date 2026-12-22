@@ -95,7 +95,7 @@ export function MenuHost() {
     const below = window.innerHeight - open.y - inset;
     const above = (open.anchorTop ?? open.y) - inset;
     const top = r.height > below && above > below ? (open.anchorTop ?? open.y) - r.height - 4 : open.y;
-    setPos({ left: Math.max(inset, Math.min(open.x, window.innerWidth - r.width - inset)), top: Math.max(inset, Math.min(top, window.innerHeight - r.height - inset)) });
+    setPos({ left: Math.max(inset, Math.min(open.x, document.documentElement.clientWidth - r.width - inset)), top: Math.max(inset, Math.min(top, window.innerHeight - r.height - inset)) });
   }, [open]);
   useEffect(() => {
     if (!open) return;

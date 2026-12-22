@@ -312,7 +312,7 @@ export function ElementBar({ editor, host, space, skip = [] }: { editor: Editor;
   // Follow the element as the page scrolls or the text moves. The window goes beside the element where
   // there is room (for one in a line of text, beside the words around it, so they stay readable), else
   // under it, else over it. It never covers the element, the task's bars or the top of the window.
-  type Place = { top: number; left: number; hide: boolean; maxHeight: number; side: 'right' | 'below' | 'above'; arrow: number; rail: { top: number; left: number; height: number } | null };
+  type Place = { top: number; left: number; hide: boolean; maxHeight: number; side: 'right' | 'left' | 'below' | 'above' | 'over'; arrow: number; rail: { top: number; left: number; height: number } | null };
   const [place, setPlace0] = useState<Place | null>(null);
   // Only a real move sets state: setting the same place from a layout effect would keep re-rendering.
   const placeRef = useRef(place);
@@ -357,7 +357,8 @@ export function ElementBar({ editor, host, space, skip = [] }: { editor: Editor;
     const ring = inline ? 4 : 12;
     const box: Box = { left: r.left - ring, top: r.top - ring, right: r.right + ring, bottom: r.bottom + ring };
     const top0 = roof();
-    const w = Math.min(WIN_W, window.innerWidth - 16);
+    const wide = document.documentElement.clientWidth; // without the scrollbar
+    const w = Math.min(WIN_W, wide - 16);
     // Its full height: the header and the row, and all of the settings under them.
     const body = win.querySelector<HTMLElement>('.el-panel');
     const h = Math.max(48, win.offsetHeight - (body?.clientHeight ?? 0) + (body?.scrollHeight ?? 0));
@@ -388,22 +389,39 @@ export function ElementBar({ editor, host, space, skip = [] }: { editor: Editor;
       const height = Math.min(tall, floor - top);
       if (height < Math.min(h, 240)) continue;
       const sideLeft = Math.max(box.right, inline ? wordsRight(dom, top, top + height) : box.right) + 16;
-      if (sideLeft + w > window.innerWidth - 8 || !free({ left: sideLeft, top, right: sideLeft + w, bottom: top + height })) continue;
+      if (sideLeft + w > wide - 8 || !free({ left: sideLeft, top, right: sideLeft + w, bottom: top + height })) continue;
       next = { side: 'right', top, left: sideLeft, maxHeight: height, arrow: Math.max(12, Math.min(height - 24, (box.top + box.bottom) / 2 - top - 8)) };
       break;
     }
-    const left = Math.max(8, Math.min(inline ? r.left - 16 : box.left, window.innerWidth - w - 8));
+    const left = Math.max(8, Math.min(inline ? r.left - 16 : box.left, wide - w - 8));
     const arrow = Math.max(12, Math.min(w - 28, (inline ? (r.left + r.right) / 2 : box.left + 40) - left - 8));
     const under = box.bottom + 10, above = box.top - 10 - h;
     if (!next && under + h <= floor && free({ left, top: under, right: left + w, bottom: under + h })) next = { side: 'below', top: under, left, maxHeight: floor - under, arrow };
     if (!next && above >= ceiling && free({ left, top: above, right: left + w, bottom: above + h })) next = { side: 'above', top: above, left, maxHeight: h, arrow };
     if (!next) {
-      // Not all of it fits anywhere: the larger side, scrolling inside itself.
-      const roomUnder = floor - Math.max(under, ceiling), roomAbove = box.top - 10 - ceiling;
-      next = roomUnder >= roomAbove || roomUnder >= 200
-        ? { side: 'below', top: Math.max(under, ceiling), left, maxHeight: Math.max(120, roomUnder), arrow }
-        : { side: 'above', top: Math.max(ceiling, box.top - 10 - Math.min(h, roomAbove)), left, maxHeight: Math.max(120, roomAbove), arrow };
+      // Left of it, past its six dots.
+      const top = Math.max(ceiling, Math.min(box.top - 8, floor - h)), height = Math.min(h, floor - top);
+      const leftOf = box.left - (inline ? 0 : 8 + RAIL_W) - 16 - w;
+      if (!inline && leftOf >= 8 && height >= Math.min(h, 240) && free({ left: leftOf, top, right: leftOf + w, bottom: top + height }))
+        next = { side: 'left', top, left: leftOf, maxHeight: height, arrow: Math.max(12, Math.min(height - 24, (box.top + box.bottom) / 2 - top - 8)) };
     }
+    if (!next) {
+      // Not all of it fits anywhere: the larger side, scrolling inside itself.
+      const roomUnder = floor - Math.max(under, ceiling), roomAbove = box.top - 10 - ceiling, least = Math.min(h, 200);
+      if (roomUnder >= least) next = { side: 'below', top: Math.max(under, ceiling), left, maxHeight: roomUnder, arrow };
+      else if (roomAbove >= least) next = { side: 'above', top: box.top - 10 - Math.min(h, roomAbove), left, maxHeight: roomAbove, arrow };
+      else {
+        // The element fills the screen: over it, at the right of the window, never past an edge.
+        const from = floor - ceiling >= least ? ceiling : top0;
+        const height = Math.min(h, floor - from);
+        next = { side: 'over', top: Math.max(from, Math.min(box.top - 8, floor - height)), left: wide - w - 8, maxHeight: height, arrow: 0 };
+      }
+    }
+    // Whatever was chosen, all of it is inside the window.
+    const drawn = Math.min(h, next.maxHeight, floor - 8);
+    next.top = Math.max(8, Math.min(next.top, floor - drawn));
+    next.maxHeight = Math.min(next.maxHeight, floor - next.top);
+    next.left = Math.max(8, Math.min(next.left, wide - w - 8));
     // A block's six dots: a rail outside its ring, in the margin, as tall as the block (at most 28 px).
     const rail = inline ? null : { left: Math.round(box.left - 8 - RAIL_W), top: Math.round(Math.max(box.top, Math.min(box.bottom - 28, (box.top + box.bottom) / 2 - 14))), height: 28 };
     setPlace({ ...next, top: Math.round(next.top), left: Math.round(next.left), maxHeight: Math.round(next.maxHeight), arrow: Math.round(next.arrow), hide, rail });

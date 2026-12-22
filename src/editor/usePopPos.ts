@@ -33,8 +33,8 @@ export function usePopPos(anchor: RefObject<HTMLElement>, open: boolean, width: 
       }
       const roof = topRoom();
       const floor = window.innerHeight - 8;
-      const wide = Math.min(width, window.innerWidth - 16);
-      const left = Math.max(8, Math.min(r.left, window.innerWidth - wide - 8));
+      const wide = Math.min(width, document.documentElement.clientWidth - 16);
+      const left = Math.max(8, Math.min(r.left, document.documentElement.clientWidth - wide - 8));
       const below = floor - r.bottom - gap;
       const above = r.top - gap - roof;
       const tall = pop?.current ? pop.current.scrollHeight : 0;
@@ -42,11 +42,13 @@ export function usePopPos(anchor: RefObject<HTMLElement>, open: boolean, width: 
         if (tall <= below) return setPos({ top: r.bottom + gap, left, maxHeight: below });
         if (tall <= above) return setPos({ bottom: window.innerHeight - r.top + gap, left, maxHeight: above });
         // Neither: beside the anchor, as high as it needs, inside the window.
-        const right = r.right + gap + wide <= window.innerWidth - 8;
+        const right = r.right + gap + wide <= document.documentElement.clientWidth - 8;
         const side = right ? r.right + gap : r.left - gap - wide >= 8 ? r.left - gap - wide : left;
         const top = Math.max(roof, Math.min(r.top, floor - tall));
         return setPos({ top, left: side, maxHeight: floor - top });
       }
+      // Hardly any room on either side of the anchor: over it, inside the window.
+      if (Math.max(below, above) < 160) { const top = Math.max(roof, Math.min(r.bottom + gap, floor - 320)); return setPos({ top, left, maxHeight: floor - top }); }
       if (below >= 320 || below >= above) setPos({ top: r.bottom + gap, left, maxHeight: below });
       else setPos({ bottom: window.innerHeight - r.top + gap, left, maxHeight: Math.min(above, 560) });
     };

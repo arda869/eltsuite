@@ -316,6 +316,7 @@ createRoot(document.getElementById('root')!).render(
           <Route path="/lesson-file/:fileId/history" element={<TeacherOnly><ResourceLessonHistory /></TeacherOnly>} />
           <Route path="/lesson-join" element={<ResourceLessonLiveLearner />} />
           <Route path="/lesson-join/:code" element={<ResourceLessonLiveLearner />} />
+          <Route path="/lessons" element={<TeacherOnly><AppFiles app="lessons" /></TeacherOnly>} />
           <Route path="/collab" element={<TeacherOnly><AppFiles app="collab" /></TeacherOnly>} />
           <Route path="/reading" element={<TeacherOnly><AppFiles app="reading" /></TeacherOnly>} />
           <Route path="/pdf" element={<TeacherOnly><AppFiles app="pdf" /></TeacherOnly>} />

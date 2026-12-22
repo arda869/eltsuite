@@ -39,6 +39,7 @@ export type Crumb = { label: string; to: string; state?: unknown };
 export type Here = {
   title?: ReactNode; // the big line: this place's name (a file's title can be an input to rename it)
   path?: Crumb[]; // the small line: the way here, after ELT Suite. Its last crumb is where the icon goes.
+  noApps?: boolean; // teaching live: no apps grid
   file?: boolean; // inside a file or lesson: no Search button (Ctrl+K still opens it)
   app?: string; // the app whose icon shows, when the address doesn't say (a file in /doc/…)
   note?: ReactNode; // a few words after the path, such as whose file it is and what you can do
@@ -55,14 +56,15 @@ export function hereApp(pathname: string, appKey?: string): { k?: string; name: 
   return own ? { k: own.k, name: own.name, color: own.color, to: own.to ?? '/' } : pathApp(pathname);
 }
 
-// The apps grid is on every start page and place, never inside a file or a lesson.
+// The apps grid is on every teacher's bar: start pages, places, files and lessons. Teaching live has none
+// (`noApps`), and on a phone a file's bar has no room for it (identity.css).
 export function TopBar({ children, className, ...here }: { children?: ReactNode; className?: string } & Here) {
   const { user, profile } = useAuth();
   const { pathname } = useLocation();
   const app = hereApp(pathname, here.app);
   const teacher = profile?.role === 'teacher';
   // Start pages and places: Search in the middle, then Messages, Help, the apps and you. Inside a file or lesson,
-  // Messages, Help and you (Ctrl+K still searches). Learners have a small Search button.
+  // the same without Search (Ctrl+K still searches). Learners have a small Search button.
   const start = !!user && !!profile && teacher && !here.file;
   return (
     <header className={'topbar suite-topbar' + (here.file ? ' is-file' : '') + (start ? ' is-start' : '') + (className ? ' ' + className : '')}>
@@ -88,24 +90,24 @@ export function TopBar({ children, className, ...here }: { children?: ReactNode;
         {user && profile && !here.file && !start && <SearchLauncher />}
         <MessagesButton />
         <HelpMenu />
-        {start && <AppsGridButton current={app.k} />}
+        {teacher && !!user && !here.noApps && <AppsGridButton current={app.k} />}
         <AccountMenu />
       </div>
     </header>
   );
 }
 
-// Every app this person can open, as links: the same list in your menu and behind the apps grid.
-function AppsList({ onPick }: { onPick: () => void }) {
+// Every app this person can open, as links: a short list in your menu, and large tiles behind the apps grid.
+function AppsList({ onPick, tiles, current }: { onPick: () => void; tiles?: boolean; current?: string }) {
   const apps = useSuiteApps();
   if (apps.length < 2) return null;
   return (
-    <div className="menu-apps-list" role="group" aria-label="Apps">
-      <span className="menu-label">Apps</span>
+    <div className={'menu-apps-list' + (tiles ? ' is-tiles' : '')} role="group" aria-label="Apps">
+      {!tiles && <span className="menu-label">Apps</span>}
       {apps.map((a) => (
-        <Link key={a.k} role="menuitem" className="menu-link menu-app" to={a.to!} onClick={onPick} onMouseEnter={a.warm} onFocus={a.warm} data-tip={a.about}>
-          <AppLogo k={a.k} size={20} />
-          {a.name}
+        <Link key={a.k} role="menuitem" className={'menu-link menu-app' + (tiles && a.k === current ? ' is-here' : '')} aria-current={tiles && a.k === current ? 'page' : undefined} to={a.to!} onClick={onPick} onMouseEnter={a.warm} onFocus={a.warm} data-tip={a.about}>
+          <AppLogo k={a.k} size={tiles ? 52 : 20} />
+          {tiles ? <span>{a.name}</span> : a.name}
         </Link>
       ))}
     </div>
@@ -131,8 +133,8 @@ function useTopMenu(me: string, open: boolean, setOpen: (v: boolean) => void, re
   }, [open, me, setOpen, ref, back]);
 }
 
-// The apps grid, on start pages and places (never inside a file or lesson): nine small tiles in the apps'
-// colours, this app's full and the others lighter. It opens the same list of apps as your menu.
+// The apps grid: nine small tiles in the apps' colours, this app's full and the others lighter. It opens
+// every app as a large tile.
 export function AppsGridButton({ current }: { current?: string }) {
   const apps = useSuiteApps();
   const [open, setOpen] = useState(false);
@@ -152,7 +154,7 @@ export function AppsGridButton({ current }: { current?: string }) {
       </button>
       {open && (
         <div className="menu apps-grid-menu" role="menu" aria-label="All apps">
-          <AppsList onPick={() => setOpen(false)} />
+          <AppsList tiles current={current} onPick={() => setOpen(false)} />
         </div>
       )}
     </div>

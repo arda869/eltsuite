@@ -3,6 +3,7 @@ import { DocumentMenuBar, type DocumentMenuItem } from '../components/DocumentMe
 import { command } from '../lib/editorCommands';
 import { MODES, type LessonMode } from '../lib/lessonMode';
 import { KIND_ICON, KIND_LABEL, type KindKey } from '../lib/itemKind';
+import '../components/lessonMode.css';
 import { ask, tell } from '../lib/ask';
 import { documentClipboard } from '../collab/documentClipboard';
 import { wordCount } from '../collab/export';
@@ -116,7 +117,7 @@ export function LessonMenus(c: LessonMenuContext) {
       ...(c.copyLesson ? [{ label: 'Make a copy of this lesson', icon: 'copy', keys: ['duplicate'], disabled: !c.canEdit, run: c.copyLesson }] : []),
       'sep',
       ...(c.rename ? [{ label: 'Rename lesson', icon: 'info', keys: ['title', 'lesson details'], disabled: !c.canEdit, run: c.rename }] : []),
-      ...(c.type ? [{ label: 'Lesson type', icon: KIND_ICON[c.type.value], keys: ['lesson mode', 'kind', 'online', 'face-to-face', 'homework', 'self-practice'], disabled: !c.canEdit, items: [...MODES, ...(c.type.inClass ? ['self' as const] : [])].map((k) => ({ label: KIND_LABEL[k], checked: c.type!.value === k, run: () => { if (c.type!.value !== k) c.type!.set(k); } })) }] : []),
+      ...(c.type ? [{ label: 'Lesson type', icon: KIND_ICON[c.type.value], keys: ['lesson mode', 'kind', 'online', 'face-to-face', 'homework', 'self-practice'], disabled: !c.canEdit, items: [...MODES, ...(c.type.inClass ? ['self' as const] : [])].map((k) => ({ label: KIND_LABEL[k], icon: KIND_ICON[k], tone: k, checked: c.type!.value === k, run: () => { if (c.type!.value !== k) c.type!.set(k); } })) }] : []),
       ...(c.copyToClass ? [{ label: 'Copy to another class…', icon: 'copy', keys: ['move to another class'], run: c.copyToClass }] : []),
       ...(c.share ? [{ label: 'Share with colleagues…', icon: 'person', keys: ['share with a colleague', 'send'], run: c.share }] : []),
       'sep',

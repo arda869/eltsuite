@@ -41,8 +41,8 @@ export const modeOfItem = (x: { type?: unknown; ltype?: unknown; mode?: unknown 
 };
 
 // What each type can do, in one table. Screens ask the functions under it and never decide for
-// themselves. `own` is self-practice and exams: they
-// keep every option, as they always have.
+// themselves. `own` is self-practice and exams: they keep every option but video, which is only
+// for teaching online.
 type Can = {
   plan: 'screen' | 'paper'; // the view the teacher plans in
   tryAsLearner: boolean;
@@ -51,7 +51,7 @@ type Can = {
   teachLive: boolean; // Teach live, and leading the class to a task
   track: boolean; // answers and progress as they work
   interact: boolean; // polls, raised hands, reactions
-  video: boolean; // the class's video room and breakout rooms
+  video: boolean; // the class's video room, group rooms and call controls: online lessons only
   playOnScreen: boolean; // communicative activities on screen (otherwise printed boards and cards)
   checks: boolean; // automatic checking and its settings (otherwise the answer key)
   reports: boolean; // the lesson recap and results
@@ -61,7 +61,7 @@ const CAN: Record<LessonMode | 'own', Can> = {
   online: { plan: 'screen', tryAsLearner: true, print: false, pdf: true, teachLive: true, track: true, interact: true, video: true, playOnScreen: true, checks: true, reports: true, learnersOpen: true },
   devices: { plan: 'screen', tryAsLearner: true, print: true, pdf: true, teachLive: true, track: true, interact: true, video: false, playOnScreen: true, checks: true, reports: true, learnersOpen: true },
   f2f: { plan: 'paper', tryAsLearner: false, print: true, pdf: true, teachLive: false, track: false, interact: false, video: false, playOnScreen: false, checks: false, reports: false, learnersOpen: false },
-  own: { plan: 'screen', tryAsLearner: true, print: true, pdf: true, teachLive: true, track: true, interact: true, video: true, playOnScreen: true, checks: true, reports: true, learnersOpen: true },
+  own: { plan: 'screen', tryAsLearner: true, print: true, pdf: true, teachLive: true, track: true, interact: true, video: false, playOnScreen: true, checks: true, reports: true, learnersOpen: true },
 };
 type M = LessonMode | null; // null: not a lesson (self-practice, an exam)
 const can = (m: M) => CAN[m ?? 'own'];

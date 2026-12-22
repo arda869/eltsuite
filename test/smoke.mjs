@@ -67,6 +67,22 @@ async function up() {
 // ------------------------------------------------------------------ helpers
 const NOISE = [/Future Flag/, /Failed to load resource/, /ERR_TUNNEL|ERR_NAME|ERR_INTERNET|net::/, /Download the React DevTools/];
 let activeSession;
+// How a lesson is taught, in its File menu.
+async function openLessonTypes(p) {
+  await p.getByRole('menubar', { name: 'Lesson menus' }).getByRole('menuitem', { name: 'File', exact: true }).click();
+  await p.getByRole('menu', { name: 'File', exact: true }).getByRole('menuitem', { name: 'Lesson type', exact: true }).click();
+  await p.getByRole('menu', { name: 'Lesson type', exact: true }).waitFor();
+}
+async function chooseLessonType(p, name) {
+  await openLessonTypes(p);
+  await p.getByRole('menu', { name: 'Lesson type', exact: true }).locator('[role^="menuitem"]').filter({ hasText: new RegExp('^\\s*' + name) }).click();
+}
+async function lessonTypeNow(p) {
+  await openLessonTypes(p);
+  const now = (await p.getByRole('menu', { name: 'Lesson type', exact: true }).locator('[aria-checked="true"]').innerText()).trim();
+  await p.keyboard.press('Escape'); await p.keyboard.press('Escape');
+  return now;
+}
 async function session(browser, { as = 'teacher', owner = false } = {}) {
   const ctx = await browser.newContext({ viewport: { width: 1300, height: 900 } });
   const errors = [];
@@ -486,10 +502,10 @@ const J = {
       return { where, off, right, h: Math.round(top.getBoundingClientRect().height), menuRow: !!top.querySelector('.suite-menu-row'), spill, pill: pill && { w: Math.round(pill.width), h: Math.round(pill.height), mid: Math.round(pill.left + pill.width / 2 - (top.getBoundingClientRect().left + top.getBoundingClientRect().width / 2)) }, tint };
     }, where);
     // apps: false for a start page in the newer shell (My Files' Home, SOW-029 14), which has no apps grid.
-    const check = (r, oneLine = true, file = false, apps = !file) => {
+    const check = (r, oneLine = true, file = false, apps = true) => {
       if (r.off.length) throw Error(`${r.where}: every control in the top bar should be 36 px (the menus in their own row 30 px): ${r.off.join(', ')}`);
       // An app's start page: Search in the middle (560 px), then Messages, Help, the apps grid and you. Inside a file
-      // or lesson, only Messages, Help and you (Ctrl+K still searches): never the apps grid.
+      // or lesson, the same without Search (Ctrl+K still searches).
       if (r.right.join(' ') !== (!apps ? 'pml help-menu account-anchor' : 'pml help-menu apps-grid-anchor account-anchor')) throw Error(`${r.where}: the right of the bar should be Messages, Help, ${!apps ? '' : 'the apps grid, '}you: ${r.right.join(' ')}`);
       if (!file && (!r.pill || r.pill.w !== 560 || r.pill.h !== 36 || Math.abs(r.pill.mid) > 1)) throw Error(`${r.where}: Search should be a 560 px pill in the middle of the bar: ${JSON.stringify(r.pill)}`);
       if (file && r.pill) throw Error(`${r.where}: a file has no Search pill.`);
@@ -1034,7 +1050,9 @@ const J = {
     if (await types() !== 's1,s2,match' && await types() !== 'paragraph,s1,s2,match') throw Error('The task did not open as written: ' + await types());
     // The words of the task start where its title and instruction do.
     const left = (l) => l.evaluate((e) => { const r = document.createRange(); r.selectNodeContents(e); return r.getBoundingClientRect().left; });
-    const [head, line] = await Promise.all([left(p.locator('.frame-head .ProseMirror p').first()), left(pm.locator('> p').first())]);
+    let head = 0, line = 99;
+    // The task may still be settling in when its last part appears: give it a moment to come to rest.
+    for (let n = 0; n < 30 && Math.abs(head - line) > 2; n++) { if (n) await p.waitForTimeout(100); [head, line] = await Promise.all([left(p.locator('.frame-head .ProseMirror p').first()), left(pm.locator('> p').first())]); }
     if (Math.abs(head - line) > 2) throw Error(`The task's words do not line up with its instruction: ${head} and ${line}`);
     const handle = p.locator('.block-handle:not(.is-away)');
     const pick = async (over) => { const r = await over.boundingBox(); await p.mouse.move(r.x + 140, r.y + 12); await p.mouse.move(r.x + 144, r.y + 14); await handle.waitFor(); const h = await handle.boundingBox(); const at = { x: h.x + h.width / 2, y: h.y + h.height / 2 }; await p.mouse.move(at.x, at.y); await p.mouse.down(); return at; };
@@ -2744,10 +2762,10 @@ const J = {
 
   'Friday wishes: AI edit review, spelling scope and companion window': async(b)=>{
     const s=await session(b,{owner:true});
-    // An offline lesson is for teaching in the room: older lessons are online now (SOW-002), so this one is face-to-face.
-    await s.p.evaluate(({classId,itemId})=>{const fs=JSON.parse(localStorage.getItem('mockfs')),root='classes/'+classId+'/items/'+itemId+'/tasks/';fs['classes/'+classId+'/items/'+itemId].mode='f2f';for(const k of Object.keys(fs))if(k.startsWith(root))delete fs[k];fs[root+'friday']={kind:'task',title:'Friday activity',instructions:'',content:{type:'doc',content:[{type:'paragraph',content:[{type:'text',text:'I '},{type:'gap',attrs:{id:'typed',answers:[]}},{type:'text',text:' at home.'}]},{type:'mcq',attrs:{id:'choice',prompt:'Where?',options:['Home','School'],correct:-1}}]},order:0,hidden:false,locked:false};fs[root+'friday/private/key']={typed:{kind:'gap',answers:['work']},choice:{kind:'mcq',correct:0}};localStorage.setItem('mockfs',JSON.stringify(fs));},s.demo);
+    // An offline lesson is for teaching in the room, so this one is face-to-face. Only a lesson with devices checks
+    // answers: one with printouts has no spelling setting.
+    await s.p.evaluate(({classId,itemId})=>{const fs=JSON.parse(localStorage.getItem('mockfs')),root='classes/'+classId+'/items/'+itemId+'/tasks/';fs['classes/'+classId+'/items/'+itemId].mode='devices';for(const k of Object.keys(fs))if(k.startsWith(root))delete fs[k];fs[root+'friday']={kind:'task',title:'Friday activity',instructions:'',content:{type:'doc',content:[{type:'paragraph',content:[{type:'text',text:'I '},{type:'gap',attrs:{id:'typed',answers:[]}},{type:'text',text:' at home.'}]},{type:'mcq',attrs:{id:'choice',prompt:'Where?',options:['Home','School'],correct:-1}}]},order:0,hidden:false,locked:false};fs[root+'friday/private/key']={typed:{kind:'gap',answers:['work']},choice:{kind:'mcq',correct:0}};localStorage.setItem('mockfs',JSON.stringify(fs));},s.demo);
     await s.p.goto(`${BASE}/class/${s.demo.classId}/lesson/${s.demo.itemId}`);
-    // A face-to-face lesson opens in the Paper view, where the pane has nothing to add: spelling is a Screen setting.
     await s.p.locator('.task-list').first().waitFor().then(()=>s.p.evaluate(()=>(localStorage.setItem('ll.sheetView',''),window.dispatchEvent(new CustomEvent('elt:lesson-view',{detail:'screen'})))));
     await s.p.getByRole('complementary',{name:'Task settings',exact:true}).getByRole('button',{name:/^Spelling:/}).click();
     await s.p.getByRole('complementary',{name:'Task settings',exact:true}).getByRole('option',{name:/^Its own spelling/}).click();
@@ -4745,9 +4763,9 @@ const J = {
       await p.keyboard.press('Escape');
     }
     for (const [old, now] of [['Designer', 'Design'], ['Personal files', 'My Files']]) { await search(old); await p.waitForFunction((n) => document.querySelector('.sp-title')?.textContent === n, now); await p.keyboard.press('Escape'); }
-    // Ctrl+K in a document: a link with words selected, Search without. No apps grid inside a file.
+    // Ctrl+K in a document: a link with words selected, Search without. The apps grid is there too.
     await p.locator('.af-open', { hasText: 'Market day doc' }).click(); const text = p.locator('.ProseMirror').first(); await text.click(); await p.keyboard.type('Bring a list');
-    if (await p.locator('.apps-grid-btn').count()) throw Error('A file has no apps grid.');
+    if (await p.locator('.apps-grid-btn').count() !== 1) throw Error('A file should have the apps grid.');
     await p.keyboard.press('ControlOrMeta+k'); await p.locator('.sp-input').waitFor(); await p.keyboard.press('Escape'); await p.locator('.sp-input').waitFor({ state: 'detached' });
     await text.click(); await p.keyboard.press('ControlOrMeta+a'); await p.keyboard.press('ControlOrMeta+k'); await p.waitForTimeout(600);
     if (await p.locator('.sp-input').count()) throw Error('With words selected, Ctrl+K should make a link.');
@@ -4903,8 +4921,7 @@ const J = {
       if (await f2f.getByRole('menuitem', { name: /^(✓ )?(Online|Face-to-face) lesson/ }).count()) throw new Error('The Lesson menu should not repeat the online or face-to-face switch.');
       await f2f.keyboard.press('Escape');
     }
-    await f2f.locator('.lesson-mode-line').getByRole('button', { name: 'Change how this lesson is taught' }).click();
-    await f2f.getByRole('menuitemradio', { name: 'Online lesson', exact: true }).click();
+    await chooseLessonType(f2f, 'Online lesson');
     await see(f2f, '.lf-topbar-actions button[aria-label="As a learner"]', 'As a learner after switching to online');
     await f2f.close();
     await s.p.goto(`${BASE}/my-files?show=files`);
@@ -4938,10 +4955,13 @@ const J = {
     // Switch it in the editor, in another tab: one control, and nothing in the lesson changes.
     const [ed] = await Promise.all([s.ctx.waitForEvent('page'), s.p.evaluate((to) => void window.open(to, '_blank'), `/class/${classId}/lesson/${itemId}`)]);
     await ed.waitForLoadState();
-    // One quiet line under the title says how the lesson is taught, with Change.
-    const sw = ed.locator('.lesson-mode-line');
-    await sw.waitFor();
-    if ((await sw.getAttribute('data-mode')) !== 'online' || !(await sw.innerText()).includes('Online lesson')) throw new Error('An older lesson should open as online.');
+    // How the lesson is taught is in File › Lesson type, and nowhere above the tasks.
+    if (await lessonTypeNow(ed) !== 'Online lesson') throw new Error('An older lesson should open as online.');
+    await openLessonTypes(ed);
+    const pictured = await ed.getByRole('menu', { name: 'Lesson type', exact: true }).locator('[role="menuitemradio"]').evaluateAll((all) => all.map((e) => !!e.querySelector('.ctx-ic[data-tone] svg')));
+    if (pictured.length !== 4 || pictured.includes(false)) throw new Error('Every lesson type should have its icon: ' + JSON.stringify(pictured));
+    await ed.keyboard.press('Escape'); await ed.keyboard.press('Escape');
+    if (/Online lesson|Change/.test(await ed.locator('.task-list').innerText())) throw new Error('The lesson type is back above the tasks.');
     // An online lesson is not printed. File › Print › Worksheet… (once in •••) says so and offers to switch,
     // rather than leaving the worksheet out unexplained.
     const bar = ed.getByRole('menubar', { name: 'Lesson menus' });
@@ -4959,23 +4979,20 @@ const J = {
     if (looks.off === looks.on || looks.cursor === 'pointer') throw new Error(`A greyed-out menu item should look greyed out, not like the others (${JSON.stringify(looks)}).`);
     await ed.keyboard.press('Escape');
     const tasksBefore = await ed.evaluate(({ classId, itemId }) => Object.keys(JSON.parse(localStorage.getItem('mockfs'))).filter((k) => k.startsWith(`classes/${classId}/items/${itemId}/tasks/`)).length, { classId, itemId });
-    const change = sw.getByRole('button', { name: 'Change how this lesson is taught' });
-    await change.click();
-    await ed.getByRole('menuitemradio', { name: 'Face-to-face, with printouts', exact: true }).click();
+    await chooseLessonType(ed, 'Face-to-face, with printouts');
     await see(ed, '.undo-toast:has-text("This is a face-to-face lesson with printouts now. You can print it as a worksheet.")', 'the switched message with Undo');
     // Face-to-face shows the lesson on paper.
     await see(ed, '.sh-split', 'the paper view after switching to face-to-face');
-    // Undo puts it back, and the line says online again.
+    // Undo puts it back, and the menu says online again.
+    const savedAs = (mode) => ed.waitForFunction(({ k, mode }) => (JSON.parse(localStorage.getItem('mockfs'))[k]?.mode ?? 'online') === mode, { k: `classes/${classId}/items/${itemId}`, mode });
     await ed.locator('.undo-toast-btn').click();
-    await ed.waitForFunction(() => document.querySelector('.lesson-mode-line')?.getAttribute('data-mode') === 'online');
-    // Switch again with the keyboard: Change opens the three types, with the arrows and Enter.
-    await change.focus();
+    await savedAs('online');
+    if (await lessonTypeNow(ed) !== 'Online lesson') throw new Error('After Undo, Lesson type does not say online.');
+    // Switch again with the keyboard: the arrows and Enter, in the same menu.
+    await openLessonTypes(ed);
+    await ed.getByRole('menu', { name: 'Lesson type', exact: true }).locator('[role^="menuitem"]', { hasText: 'Face-to-face, with printouts' }).focus();
     await ed.keyboard.press('Enter');
-    await ed.waitForFunction(() => document.activeElement?.getAttribute('role') === 'menuitemradio');
-    await ed.keyboard.press('ArrowDown');
-    await ed.keyboard.press('ArrowDown');
-    await ed.keyboard.press('Enter');
-    await ed.waitForFunction(() => document.querySelector('.lesson-mode-line')?.getAttribute('data-mode') === 'f2f');
+    await savedAs('f2f');
     const after = await ed.evaluate(({ classId, itemId }) => { const fs = JSON.parse(localStorage.getItem('mockfs')); return { mode: fs[`classes/${classId}/items/${itemId}`].mode, tasks: Object.keys(fs).filter((k) => k.startsWith(`classes/${classId}/items/${itemId}/tasks/`)).length, share: fs['shares/sh-own']?.item?.mode }; }, { classId, itemId });
     if (after.mode !== 'f2f') throw new Error('The lesson should be saved as face-to-face: ' + JSON.stringify(after));
     if (after.tasks !== tasksBefore) throw new Error(`Switching should keep every task (${tasksBefore} before, ${after.tasks} after).`);

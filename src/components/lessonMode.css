@@ -13,11 +13,8 @@
 .kind-tile { flex: none; display: inline-grid; place-items: center; width: 40px; height: 40px; border-radius: 10px; background: var(--kb); color: var(--ki); }
 .kind-tile.small { width: 24px; height: 24px; border-radius: 6px; }
 /* In a menu the icon sits on its tile too. */
-.ctx-item .ctx-ic[data-tone] { width: 28px; height: 28px; border-radius: 8px; background: var(--kb); color: var(--ki); }
+.ctx-menu .ctx-item > .ctx-ic[data-tone] { flex: 0 0 28px; width: 28px; height: 28px; border-radius: 8px; background: var(--kb); color: var(--ki); }
 .ctx-item:has(.ctx-ic[data-tone]) { min-height: 40px; }
 .ctx-item .ctx-tick { flex: none; width: 16px; color: var(--accent-text, var(--accent)); }
 
 /* The quiet line under the lesson's title in the editor: the type, then Change. */
-.lesson-mode-line { display: flex; align-items: center; gap: 8px; min-height: 30px; margin: 0 12px 12px; color: var(--muted); font-size: 12.5px; }
-.lesson-mode-line .ui-icon { color: var(--accent); flex: 0 0 auto; }
-.lesson-mode-line__change { font-size: 12.5px; }
