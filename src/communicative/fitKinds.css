@@ -54,3 +54,5 @@
 .fb-on .fb-inner > .ca-memory { --mc-h: clamp(64px, calc((100cqh - 64px) / 4 - 12px), 128px); grid-template-columns: repeat(auto-fill, calc(var(--mc-h) * 1.25)); justify-content: center; }
 .fb-on .fb-inner > .ca-memory .ca-mcard { min-height: 0; height: var(--mc-h); }
 .fb-on .fb-inner > .ca-memory .ca-mcard .face { padding: 6px; font-size: clamp(14px, calc(var(--mc-h) * .17), 19px); }
+.fb-on .fb-inner > .ca-memory .ca-mcard .face { overflow: hidden; gap: 0; line-height: 1.15; }
+.fb-on .fb-inner > .ca-memory .ca-mcard small { max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
