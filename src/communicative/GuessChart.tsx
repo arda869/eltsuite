@@ -24,8 +24,8 @@ function Thing({ n, children, state }: { n: number; children: React.ReactNode; s
 
 /** Every piece of paper in one frame: more across as there are more of them. */
 function Chart({ order, children }: { order: string[]; children: (id: string, n: number) => React.ReactNode }) {
-  const count = order.length, across = count <= 4 ? 2 : count <= 6 ? 3 : count <= 8 ? 4 : count <= 15 ? 5 : 6;
-  return <div className="gc-things" style={{ '--gc-across': across } as CSSProperties}>{order.map((id, n) => <div key={id} className="gc-spot">{children(id, n)}</div>)}</div>;
+  const count = order.length, across = Math.min(6, Math.max(1, Math.ceil(Math.sqrt(count)))), flat = count <= 4 ? Math.max(1, count) : Math.min(8, Math.ceil(count / (count > 16 ? 3 : 2)));
+  return <div className={'gc-things' + (count > 9 ? ' many' : '')} style={{ '--gc-across': across, '--gc-flat': flat } as CSSProperties}>{order.map((id, n) => <div key={id} className="gc-spot">{children(id, n)}</div>)}</div>;
 }
 
 export function GuessChart({ c, s, selfId, teacher, canAct, send, respondent, onInspect }: {
@@ -44,20 +44,20 @@ export function GuessChart({ c, s, selfId, teacher, canAct, send, respondent, on
 
   if (s.phase === 'ready') return <p className="hint">The charts appear when your teacher starts the activity.</p>;
   return (
-    <div className="gc">
+    <div className={'gc' + (writing ? ' is-writing' : '')}>
       {teacher && <div className="gc-teacher">
         <label className="ca-setting">See<NSelect value={me} onChange={(e) => onInspect(e.target.value)}>{s.people.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</NSelect></label>
         {writing ? <button type="button" className="btn primary" disabled={!canAct} onClick={() => send({ type: 'swap' })}>Swap the charts</button> : <span className="hint">Charts swapped: learners are guessing.</span>}
       </div>}
       {writing ? <>
         <div className="gc-head"><b>{teacher ? `${nameOf(me)}’s chart` : 'Write your answers'}</b><span className="hint">A word or a few words on each piece of paper. Keep your chart to yourself for now.</span></div>
-        <div className="gc-layout">
+        <div className={'gc-layout' + ((writing ? myOrder : partnerOrder).length > 9 ? ' many' : '')}>
           <ol className={'gc-steps' + (myOrder.length > 8 ? ' many' : '')} aria-label="What to write">{myOrder.map((id, n) => <li key={id}><b>{n + 1}</b><span>{thingToWrite(title(id))}</span></li>)}</ol>
           <Chart order={myOrder}>{(id, n) => <Thing n={n}>{teacher ? <span>{s.answers[me]?.[id] || '…'}</span> : <textarea aria-label={`Answer ${n + 1}`} maxLength={80} rows={2} disabled={!canAct} value={draft[id] ?? s.answers[me]?.[id] ?? ''} onChange={(e) => setDraft((d) => ({ ...d, [id]: e.target.value }))} onBlur={(e) => { if ((s.answers[me]?.[id] ?? '') !== e.target.value) send({ type: 'answer', itemId: id, value: e.target.value }); }} />}</Thing>}</Chart>
         </div>
       </> : <>
         <div className="gc-head"><b>{teacher ? `${nameOf(me)} is guessing ${nameOf(partner)}’s chart` : `${nameOf(partner)}’s chart`}</b><span className="hint">What is each answer about? Choose, then ask your partner about it.</span></div>
-        <div className="gc-layout">
+        <div className={'gc-layout' + ((writing ? myOrder : partnerOrder).length > 9 ? ' many' : '')}>
           <ol className="gc-guesses">{partnerOrder.map((id, n) => {
             const guess = s.details[me]?.[id] ?? '';
             return <li key={id} className={guess ? (guess === id ? 'is-right' : 'is-wrong') : ''}>
