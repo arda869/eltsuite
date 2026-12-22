@@ -33,7 +33,7 @@ export function dragInline(editor: NodeViewProps['editor'], from: number, e: Rea
     let target: number | null = null;
     const caret = document.createElement('div');
     caret.className = 'drag-caret';
-    const ghost = (e.currentTarget.parentElement?.closest('.el-bar') ? ((editor.view.nodeDOM(from) as HTMLElement | null)?.cloneNode(true) as HTMLElement | undefined) : (e.currentTarget.parentElement?.cloneNode(true) as HTMLElement | undefined)) ?? document.createElement('span');
+    const ghost = (e.currentTarget.parentElement?.closest('.el-win, .el-rail') ? ((editor.view.nodeDOM(from) as HTMLElement | null)?.cloneNode(true) as HTMLElement | undefined) : (e.currentTarget.parentElement?.cloneNode(true) as HTMLElement | undefined)) ?? document.createElement('span');
     ghost.classList.add('drag-ghost');
     const move = (ev: PointerEvent) => {
       if (!moving && Math.hypot(ev.clientX - sx, ev.clientY - sy) < 4) return;

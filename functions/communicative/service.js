@@ -76,7 +76,9 @@ export async function runCommunicativeActivity(db, auth, data, now = Date.now())
     if (!people.length) throw new HttpsError('failed-precondition', 'Add learners to the class before starting.');
     if (people.length > 100) throw new HttpsError('failed-precondition', 'Use a class of up to 100 learners for this activity.');
     const groupSetId = data.groupSetId || live.get('groupSetId') || null;
-    if (config.settings.turnOrderIds?.length) people.sort((x,y)=>{const order=config.settings.turnOrderIds,xi=order.indexOf(x.learnerId),yi=order.indexOf(y.learnerId);return (xi<0?order.length:xi)-(yi<0?order.length:yi);});
+    // The turn order is set in Teach live, before starting (older lessons kept one in the activity).
+    const turnOrderIds = Array.isArray(data.turnOrderIds) && data.turnOrderIds.length ? data.turnOrderIds.filter(x => typeof x === 'string').slice(0, 100) : config.settings.turnOrderIds;
+    if (turnOrderIds?.length) people.sort((x,y)=>{const order=turnOrderIds,xi=order.indexOf(x.learnerId),yi=order.indexOf(y.learnerId);return (xi<0?order.length:xi)-(yi<0?order.length:yi);});
     if (config.settings.teamScoring) {
       if (!validId(groupSetId)) throw new HttpsError('failed-precondition','Choose the class groups to use as teams before starting.');
       const set=await a.root.collection('groupSets').doc(groupSetId).get(),teams=set.get('groups')??[];

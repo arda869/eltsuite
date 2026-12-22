@@ -594,7 +594,7 @@ const cases = {
     await node.evaluate((x) => x.scrollIntoView({ block: 'center' }));
     // One click selects it, and its name is in its bar.
     await node.click({ position: { x: 4, y: 4 } });
-    await s.p.locator('.el-bar .el-name', { hasText: 'Match the cards' }).waitFor();
+    await s.p.locator('.el-win .el-name', { hasText: 'Match the cards' }).waitFor();
     await node.locator('.deck-pick-b', { hasText: 'Inline words' }).click();
     await node.locator('.deck-head', { hasText: '6 cards' }).waitFor();
     const attrs = await editor.evaluate((el) => el.editor.getJSON().content.filter((n) => n.type === 'flashDeck').pop()?.attrs);
@@ -603,8 +603,8 @@ const cases = {
     await node.scrollIntoViewIfNeeded();
     await shot(s.p, '3.03-match-the-cards-element-in-a-lesson');
     // Take the element out again, so the demo lesson is as it was.
-    await s.p.locator('.el-bar .el-name', { hasText: 'Match the cards' }).waitFor();
-    await s.p.locator('.el-bar .el-more').click();
+    await s.p.locator('.el-win .el-name', { hasText: 'Match the cards' }).waitFor();
+    await s.p.locator('.el-win .el-more').click();
     await s.p.getByRole('menuitem', { name: 'Delete', exact: true }).click();
     // A learner in a lesson with the element goes straight into Match. Each pair is a game answer.
     const { item, key } = await lessonWith(s, set, 'Match lesson', { ways: ['match'], who: 'individual', ask: 'back' });

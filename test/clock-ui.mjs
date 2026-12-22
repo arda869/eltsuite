@@ -115,8 +115,8 @@ try {
   // Its name and Delete are in its element bar (the ⋯ menu).
   await t.locator('.ck-node').last().getByText('No answer yet. Learners’ times won’t be marked.').waitFor();
   await t.locator('.ck-node').last().click({ position: { x: 4, y: 4 } });
-  await t.locator('.el-bar .el-name').getByText('Set the time', { exact: true }).waitFor();
-  await t.locator('.el-bar .el-more').click();
+  await t.locator('.el-win .el-name').getByText('Set the time', { exact: true }).waitFor();
+  await t.locator('.el-win .el-more').click();
   await t.getByRole('menuitem', { name: 'Delete', exact: true }).click();
   await t.locator('.task-editor .ck-node, .task-editor .ar-rest').nth(3).waitFor({ state: 'detached' });
   await t.waitForFunction(({ classId, itemId, taskId }) => JSON.stringify(JSON.parse(localStorage.getItem('mockfs'))[`classes/${classId}/items/${itemId}/tasks/${taskId}`].content).split('"type":"clock"').length === 4, d);
