@@ -454,3 +454,9 @@ table.pa-fsw td {height:var(--pa-row-height,15.5mm);}
 .pa-cue > .pa-role { align-self: flex-start; }
 .pa-chart { background: none; min-height: 0; }
 .pa-opinion > p:last-child { display: flex; align-items: flex-end; gap: 2mm; } .pa-opinion .pa-answer-line { flex: 1; }
+/* A word is never broken over two lines: the longest one sets the size of the words on a bingo card and a logic grid. */
+.pa-bingo, .pa-logic { container-type: inline-size; }
+.pa-bingo .pa-bingo-grid > span { font-size: clamp(6pt, calc(((100cqw - 8mm) / var(--pa-n, 3) - 2.6mm) / (var(--pa-word, 6) * .56)), 11.5pt); }
+.pa-logic :is(th, td) { font-size: clamp(6pt, calc(((50cqw - 3mm) / var(--pa-n, 4) - 4.4mm) / (var(--pa-word, 6) * .64)), 9pt); }
+/* The start square's number stands clear of its dashed line. */
+.pa-board .pa-sq.start > .n { margin-left: 3.4mm; }
