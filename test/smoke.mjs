@@ -7181,6 +7181,42 @@ const J = {
     if (moved.join(',') !== 'Row 2,Row 3,Row 1') throw Error('Dragging a row by its grip in the activity table did not move it: ' + moved.join(', '));
     return s;
   },
+  'Matching: Tab goes from word to word and on to a new pair, and a removed pair can be put back': async (b) => {
+    const s = await session(b);
+    const { p } = s;
+    await p.goto(`${BASE}/class/${s.demo.classId}/lesson/${s.demo.itemId}`);
+    await p.locator('.frame-body .ProseMirror').first().waitFor();
+    const pairs = () => p.evaluate(() => {
+      const e = [...document.querySelectorAll('.frame-body .ProseMirror')].map((x) => x.editor).find((x) => x?.schema.nodes.match);
+      let out = []; e.state.doc.descendants((n) => { if (n.type.name === 'match') out = n.attrs.pairs.map((x) => x.left + '=' + x.right); }); return out.join(' ');
+    });
+    await p.evaluate(() => {
+      const e = [...document.querySelectorAll('.frame-body .ProseMirror')].map((x) => x.editor).find((x) => x?.schema.nodes.match);
+      e.commands.setContent({ type: 'doc', content: [{ type: 'paragraph' }, { type: 'match', attrs: { id: 'tabs', pairs: [{ left: '', right: '' }, { left: '', right: '' }], extras: [] } }, { type: 'paragraph' }] });
+    });
+    const node = p.locator('.frame-body .node-match, .frame-body .match-node').last();
+    if (!await p.locator('.frame-body .match-in [contenteditable=true]').first().isVisible()) await node.click();
+    await p.locator('.frame-body .match-in [contenteditable=true]').first().focus();
+    for (const [i, w] of ['cat', 'kitten', 'dog', 'puppy', 'cow', 'calf', 'sheep', 'lamb'].entries()) {
+      if (i) {
+        await p.keyboard.press('Tab');
+        await p.waitForFunction((n) => { const l = [...document.querySelectorAll('.frame-body .match-in [contenteditable=true]')]; return l.indexOf(document.activeElement) === n; }, i, { timeout: 4000 })
+          .catch(async () => { throw Error(`Tab ${i} should go to the next word, it is on “${await p.evaluate(() => document.activeElement.getAttribute('aria-label') || document.activeElement.textContent)}”.`); });
+      }
+      await p.keyboard.type(w);
+    }
+    if (await pairs() !== 'cat=kitten dog=puppy cow=calf sheep=lamb') throw Error('Typing pairs with Tab lost words: ' + await pairs());
+    // The row's × is reached with the right arrow, and comes back to the words with the left one.
+    await p.keyboard.press('ArrowRight');
+    if (!await p.evaluate(() => document.activeElement.matches('[data-row-remove]'))) throw Error('The right arrow after the last word should go to Remove pair.');
+    await p.keyboard.press('Enter');
+    await see(p, '.undo-toast:has-text("Pair removed.")', 'the message that a pair is gone');
+    if (await pairs() !== 'cat=kitten dog=puppy cow=calf') throw Error('Remove pair should take away that pair only: ' + await pairs());
+    await p.locator('.undo-toast-btn').click();
+    await p.waitForTimeout(300);
+    if (await pairs() !== 'cat=kitten dog=puppy cow=calf sheep=lamb') throw Error('Undo should put the pair back: ' + await pairs());
+    return s;
+  },
   'An invitation that is gone': async (b) => {
     const s = await session(b);
     await s.p.goto(`${BASE}/invite/nothing-here`);

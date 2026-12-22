@@ -1,3 +1,4 @@
+import { RowRemove } from './rowKeys';
 import { RichAttrField } from './RichAttrField';
 import { NSelect } from '../components/Select';
 import { ask } from '../lib/ask';
@@ -24,7 +25,7 @@ function SurveyView({ node, updateAttributes, selected }: NodeViewProps) {
       <input aria-label="Title (optional), for example: How was today’s lesson?" className="r-title" value={node.attrs.title ?? ''} placeholder="Title (optional), for example: How was today’s lesson?" onKeyDown={stop} onChange={(e) => updateAttributes({ title: e.target.value })} />
       <div className="sv-edit">
         {qs.map((q, i) => (
-          <div key={q.id} className="sv-edit-q">
+          <div key={q.id} className="sv-edit-q" data-row>
             <span className="sv-edit-head">
               <span className="pq-n">{i + 1}</span>
               <NSelect value={q.type} aria-label="Question type" onChange={(e) => setQ(i, { ...newQ(e.target.value as SurveyType, q.prompt), id: q.id, ...(q.options && ['single', 'multi', 'rank'].includes(e.target.value) ? { options: q.options } : {}) })}>
@@ -35,15 +36,13 @@ function SurveyView({ node, updateAttributes, selected }: NodeViewProps) {
                 ))}
               </NSelect>
               <span className="sv-edit-move">
-                <button type="button" className="icon-btn" aria-label="Move up" disabled={i === 0} onClick={() => updateAttributes({ questions: swap(qs, i, i - 1) })}>
+                <button type="button" className="icon-btn" tabIndex={-1} aria-label="Move up" disabled={i === 0} onClick={() => updateAttributes({ questions: swap(qs, i, i - 1) })}>
                   ↑
                 </button>
-                <button type="button" className="icon-btn" aria-label="Move down" disabled={i === qs.length - 1} onClick={() => updateAttributes({ questions: swap(qs, i, i + 1) })}>
+                <button type="button" className="icon-btn" tabIndex={-1} aria-label="Move down" disabled={i === qs.length - 1} onClick={() => updateAttributes({ questions: swap(qs, i, i + 1) })}>
                   ↓
                 </button>
-                <button type="button" className="icon-btn" aria-label="Remove question" onClick={() => updateAttributes({ questions: qs.filter((_, k) => k !== i) })}>
-                  ×
-                </button>
+                <RowRemove name="question" onRemove={() => updateAttributes({ questions: qs.filter((_, k) => k !== i) })} />
               </span>
             </span>
             <RichAttrField attrs={node.attrs} field={`prompt.${q.id}`} text={q.prompt} update={updateAttributes} className="el-field-box sv-edit-prompt" label="The question" placeholder="The question"
@@ -61,7 +60,7 @@ function SurveyView({ node, updateAttributes, selected }: NodeViewProps) {
             {scored && (q.type === 'scale' || q.type === 'emoji' || q.type === 'thumbs') && <StepPoints q={q} onChange={(points) => setQ(i, { points })} />}
             {scored && !isScoredType(q.type) && <span className="hint">{q.type === 'rank' ? 'A ranking has no points. It doesn’t change the score.' : 'An open answer has no points. It doesn’t change the score.'}</span>}
             {(q.type === 'single' || q.type === 'multi' || q.type === 'rank') && (
-              <div className={'pq-lines' + (scored && q.type !== 'rank' ? ' sv-with-pts' : '')}>
+              <div data-rows className={'pq-lines' + (scored && q.type !== 'rank' ? ' sv-with-pts' : '')}>
                 {scored && q.type !== 'rank' && (
                   <span className="sv-pts-head" aria-hidden="true">
                     <span>Answer</span>
@@ -69,15 +68,13 @@ function SurveyView({ node, updateAttributes, selected }: NodeViewProps) {
                   </span>
                 )}
                 {(q.options ?? []).map((o, k) => (
-                  <span key={k} className="pq-line">
+                  <span key={k} className="pq-line" data-row>
                     <input aria-label={`Option ${k + 1}`} value={o} placeholder={`Option ${k + 1}`} onKeyDown={stop} onChange={(e) => setQ(i, { options: (q.options ?? []).map((x, j) => (j === k ? e.target.value : x)) })} />
                     {scored && q.type !== 'rank' && <PointsInput q={q} at={k} label={`Points for option ${k + 1}`} onChange={(points) => setQ(i, { points })} />}
-                    <button type="button" className="icon-btn" aria-label="Remove option" disabled={(q.options ?? []).length <= 2} onClick={() => setQ(i, { options: (q.options ?? []).filter((_, j) => j !== k), ...(q.points ? { points: q.points.filter((_, j) => j !== k) } : {}) })}>
-                      ×
-                    </button>
+                    <RowRemove name="option" disabled={(q.options ?? []).length <= 2} onRemove={() => setQ(i, { options: (q.options ?? []).filter((_, j) => j !== k), ...(q.points ? { points: q.points.filter((_, j) => j !== k) } : {}) })} />
                   </span>
                 ))}
-                <button type="button" className="btn link small" style={{ alignSelf: 'flex-start' }} onClick={() => setQ(i, { options: [...(q.options ?? []), ''] })}>
+                <button type="button" className="btn link small" data-row-add style={{ alignSelf: 'flex-start' }} onClick={() => setQ(i, { options: [...(q.options ?? []), ''] })}>
                   + Option
                 </button>
               </div>

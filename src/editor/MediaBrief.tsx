@@ -4,6 +4,7 @@
 // instead. They can preview, try again or replace before they use it. The finished asset is saved to
 // My Files like any other upload and takes the placeholder's place. Learners never see the placeholder
 // or its brief.
+import { RowRemove } from './rowKeys';
 import { Node, mergeAttributes } from '@tiptap/core';
 import { NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from '@tiptap/react';
 import { getFunctions, httpsCallable } from 'firebase/functions';
@@ -136,6 +137,8 @@ function Field({ label, children, wide }: { label: string; children: React.React
 
 function BriefForm({ b, set, voices }: { b: MediaBrief; set: (b: MediaBrief) => void; voices: SpeechVoiceOptions | null }) {
   const p = (x: Partial<MediaBrief>) => set({ ...b, ...x } as MediaBrief);
+  const now = useRef(b);
+  now.current = b;
   const area = (v: string, on: (v: string) => void, rows = 3, ph = '') => <textarea rows={rows} value={v} placeholder={ph} onKeyDown={stop} onChange={(e) => on(e.target.value)} />;
   const line = (v: string, on: (v: string) => void, ph = '', disabled = false) => <input value={v} placeholder={ph} disabled={disabled} onKeyDown={stop} onChange={(e) => on(e.target.value)} />;
   const catalogue = voices && voices.provider !== 'OpenAI' ? voices : null;
@@ -168,11 +171,11 @@ function BriefForm({ b, set, voices }: { b: MediaBrief; set: (b: MediaBrief) => 
       <button type="button" className="btn link small mb-wide" onClick={() => p({ voices: [...b.voices, { role: '', voice: '', accent: '', pace: '', about: '' }] })}>Add a voice</button>
       <div className="mb-wide mb-sub">Script <span className="hint">The words are spoken; the direction only shapes how.</span></div>
       {b.lines.map((l, i) => (
-        <div key={i} className="mb-row mb-line wide">
+        <div key={i} className="mb-row mb-line wide" data-row>
           {line(l.role, (x) => p({ lines: b.lines.map((y, k) => (k === i ? { ...y, role: x } : y)) }), 'Role')}
           {line(l.say, (x) => p({ lines: b.lines.map((y, k) => (k === i ? { ...y, say: x } : y)) }), 'Words to be spoken')}
           {line(l.direction, (x) => p({ lines: b.lines.map((y, k) => (k === i ? { ...y, direction: x } : y)) }), 'Direction', !voices?.supportsDirections)}
-          <button type="button" className="icon-btn" aria-label="Remove this line" onClick={() => p({ lines: b.lines.filter((_, k) => k !== i) })}>×</button>
+          <RowRemove name="line" label="Remove this line" onRemove={() => p({ lines: b.lines.filter((_, k) => k !== i) })} onUndo={() => { const n = now.current; if (n.kind === 'recording') set({ ...n, lines: [...n.lines.slice(0, i), l, ...n.lines.slice(i)] }); }} />
         </div>
       ))}
       <button type="button" className="btn link small mb-wide" onClick={() => p({ lines: [...b.lines, { role: b.lines[b.lines.length - 2]?.role ?? '', say: '', direction: '', pause: 0 }] })}>Add a line</button>
