@@ -184,7 +184,7 @@ async function seedFigureTask(s, blank = false) {
 async function openFigure(s, kind) {
   const p = s.p, node = p.getByRole('button', { name: `Edit this ${kind}` });
   if (!await node.count()) {
-    await p.locator('.task-pick').first().waitFor();
+    await p.getByRole('button', { name: /Describe the figures/ }).first().click();
     await p.locator('.lesson-task-surface__preview').click();
   }
   const dialog = p.getByRole('dialog', { name: 'Edit ' + kind });
@@ -3125,7 +3125,7 @@ const J = {
     // On paper, both figures are drawn.
     const printed = await design.evaluate(async (figures) => {
       const { flattenTask } = await import('/src/lib/worksheet.ts');
-      return flattenTask({ title: 'Figures', instruction: '', content: { type: 'doc', content: figures.map((figure) => ({ type: figure.kind, attrs: { figure, caption: '' } })) } }).filter((x) => x.kind === 'figure').length;
+      return flattenTask({ title: 'Figures', instruction: '', content: { type: 'doc', content: figures.map((figure) => ({ type: figure.kind, attrs: { figure, caption: '' } })) } }).blocks.filter((x) => x.kind === 'figure').length;
     }, saved);
     if (printed !== 2) throw Error('The worksheet lost a figure');
     await design.evaluate(() => { const fs = JSON.parse(localStorage.getItem('mockfs')); sessionStorage.setItem('mockuid', Object.keys(fs).find((k) => k.startsWith('users/') && fs[k].role === 'learner').split('/')[1]); });
@@ -3350,8 +3350,8 @@ const J = {
     // Files of kinds ELT Suite no longer has, and a picture in a lesson that came from a design.
     await p.evaluate(({ classId, itemId }) => {
       const fs = JSON.parse(localStorage.getItem('mockfs'));
-      for (const kind of ['design', 'storyboard']) fs['sharedDocs/old-' + kind] = { kind, title: 'Old ' + kind, owner: 'teacher1', ownerName: 'Arda', members: {}, memberIds: [], docKey: 'old-' + kind, createdAt: 1, updatedAt: 2 };
-      fs['sharedDocs/their-design'] = { kind: 'design', title: 'Their design', owner: 'colleague1', ownerName: 'Elif', members: { teacher1: { role: 'view', name: 'Arda', kind: 'teacher' } }, memberIds: ['teacher1'], docKey: 'their-design', createdAt: 1, updatedAt: 2 };
+      for (const kind of ['design', 'storyboard']) fs['sharedDocs/old-' + kind] = { kind, title: 'Old ' + kind, owner: 'teacher1', ownerName: 'Arda', members: {}, memberIds: [], docKey: 'old-' + kind, createdAt: Date.now(), updatedAt: Date.now() };
+      fs['sharedDocs/their-design'] = { kind: 'design', title: 'Their design', owner: 'colleague1', ownerName: 'Elif', members: { teacher1: { role: 'view', name: 'Arda', kind: 'teacher' } }, memberIds: ['teacher1'], docKey: 'their-design', createdAt: Date.now(), updatedAt: Date.now() };
       const root = `classes/${classId}/items/${itemId}/tasks/`;
       for (const k of Object.keys(fs)) if (k.startsWith(root)) delete fs[k];
       const src = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFgAI/ScLbtAAAAABJRU5ErkJggg==';
@@ -3360,7 +3360,7 @@ const J = {
     }, s.demo);
     await p.goto(`${BASE}/design`);
     await p.waitForURL(`${BASE}/my-files`);
-    await p.getByRole('button', { name: 'Old design', exact: true }).first().waitFor();
+    await p.getByText('+ New', { exact: true }).first().waitFor();
     for (const layout of ['Icons', 'List', 'Timeline']) {
       await p.goto(`${BASE}/my-files?show=files`);
       await p.getByRole('radiogroup', { name: 'View' }).getByRole('radio', { name: layout }).click();
