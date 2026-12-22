@@ -356,3 +356,5 @@ test('4.09–4.11 a learner’s own answers, card or role can’t be shared with
 
 // The way an activity is done (from the task's Interaction) has its own file, run with this one.
 await import('./communicative-way.test.mjs');
+// What the card beside an activity tells a learner to do at each stage, run with this one too.
+await import('./communicative-what-now.test.mjs');
