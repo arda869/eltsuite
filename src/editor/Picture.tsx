@@ -2,7 +2,8 @@ import { BriefDialog } from './MediaBrief';
 import { briefOf } from '../lib/mediaBrief';
 import {insideCommunicativeActivity} from '../communicative/pictureContext';
 import {savePrivateActivityPicture,copyPrivateActivityPicture} from '../communicative/privatePictures';
-import { InlineAiImage } from '../design/InlineAiImage';
+import { MakePicture } from './MakePicture';
+import { isProxyTab } from '../lib/proxy';
 import { DesignerImages, CommonsImages } from '../design/InlineImages';
 import { zoomOf } from '../lib/zoom';
 import { mergeAttributes, Node } from '@tiptap/core';
@@ -670,7 +671,9 @@ const savedQuality = (): PicQuality => {
 // picture goes) take the place of size and label.
 export type PicturePick = { title: string; options: ReactNode; onPick: (src: string, about: { alt: string; credit: string }) => void };
 export function PictureDialog({ editor, classId, onClose, initialDesignId = '', returnTo = '', pick }: { editor?: Editor; classId: string; onClose: () => void; initialDesignId?: string; returnTo?: string; pick?: PicturePick }) {
-  const { user } = useAuth();
+  const { user, profile } = useAuth();
+  // Learners can add pictures to a document they may edit, but AI is for teachers.
+  const canMake = profile?.role === 'teacher' && !isProxyTab();
   const [tab, setTab] = useState<'new' | 'archive' | 'designer' | 'commons' | 'ai'>(initialDesignId ? 'designer' : 'archive');
   const [alt, setAlt] = useState('');
   const [size, setSize] = useState<PicSize>('m');
@@ -742,6 +745,18 @@ export function PictureDialog({ editor, classId, onClose, initialDesignId = '', 
     const src=classId?(inActivity()?await savePrivateActivityPicture(classId,await preparePicture(blob,quality)):await uploadPicture(classId,blob,quality,title,'',designerId)):await imageToData(blob,1100);
     place([src],{size,mark,alt:alt||title,caption:alt,credit,designerId});onClose();
   };
+  // A picture made with AI is stored as an uploaded one is, with a copy in My Files; its description is its alt text.
+  const useMade = async (blob: Blob, about: string) => {
+    const name = about.length > 80 ? about.slice(0, 79) + '…' : about;
+    let src: string;
+    if (classId) src = inActivity() ? await savePrivateActivityPicture(classId, await preparePicture(blob, quality)) : await uploadPicture(classId, blob, quality, name);
+    else {
+      src = await imageToData(blob, 1100);
+      if (user) void uploadPicture('user:' + user.uid, blob, quality, name).catch(() => {});
+    }
+    place([src], { size, mark, alt: about, caption: alt });
+    onClose();
+  };
   // A picture copied anywhere (a screenshot, a map, a page) can be pasted while this is open.
   const uploadRef = useRef(upload);
   uploadRef.current = upload;
@@ -774,7 +789,7 @@ export function PictureDialog({ editor, classId, onClose, initialDesignId = '', 
   const SOURCES = [
     { k: 'archive' as const, label: 'My Files', icon: 'folder', about: 'Pictures you have used before, in your folders. Opens where you were last time.' },
     { k: 'new' as const, label: 'Upload', icon: 'upload', about: 'From your computer or phone. Each picture is kept in My Files too.' },
-    { k: 'ai' as const, label: 'Make with AI', icon: 'ai', about: 'Describe the picture you need.' },
+    ...(canMake ? [{ k: 'ai' as const, label: 'Make a picture with AI', icon: 'ai', about: 'Describe it, then check what we make.' }] : []),
     { k: 'designer' as const, label: 'Design', icon: 'design', about: 'Posters, flashcards and pictures you made in Design.' },
     { k: 'commons' as const, label: 'Wikimedia Commons', icon: 'search', about: 'Free photos and drawings, with a credit line added for you.' },
   ];
@@ -813,10 +828,12 @@ export function PictureDialog({ editor, classId, onClose, initialDesignId = '', 
             <span className="hint">{PIC_QUALITY.find((q) => q.k === quality)?.about}. Smaller pictures leave more space for the rest of your media.</span>
           </div>
         </>
-      ) : tab === 'ai' ? <InlineAiImage onPick={fromDesign} />
+      ) : tab === 'ai' ? null
         : tab === 'designer' ? <DesignerImages uid={user?.uid} initialSelectedId={initialDesignId} returnTo={returnTo} onPick={fromDesign} />
         : tab === 'commons' ? <CommonsImages onPick={fromDesign} />
         : <ArchivePicker uid={user?.uid} kind="image" multiple={!pick} onPick={fromArchive} busy={!!busy} onUpload={() => setTab('new')} />}
+      {/* Kept while the window is open, so a description or a picture being made isn’t lost by looking elsewhere. */}
+      {canMake && <div hidden={tab !== 'ai'}><MakePicture onUse={useMade} /></div>}
     </AddWindow>
   );
 }

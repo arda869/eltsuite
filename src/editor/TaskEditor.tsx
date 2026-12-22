@@ -316,7 +316,7 @@ const ALL_COMMANDS: Cmd[] = [
   {
     key: 'image',
     label: 'Picture',
-    hint: 'Upload pictures or use a web address; label them 1, 2, 3 or a, b, c',
+    hint: 'Upload pictures or make one with AI; label them 1, 2, 3 or a, b, c',
     group: 'Text',
     run: () => void window.dispatchEvent(new CustomEvent('ll:add-picture')),
   },

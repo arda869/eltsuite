@@ -514,6 +514,17 @@ export const httpsCallable = (_app: unknown, name: string) => async (d: any) => 
     await setDoc(doc(db,'sharedDocs',d.fileId,'designerResults',d.requestId),{ready:true,parts:1,type:'image/png'});
     return {data:{status:'completed',resultId:d.requestId}};
   }
+  // A picture from a description: a small drawing, or a problem when the words say FAIL_TEST.
+  if(name==='briefImage') {
+    localStorage.setItem('mockBriefImage',JSON.stringify([...JSON.parse(localStorage.getItem('mockBriefImage')||'[]'),d.brief]));
+    if(localStorage.getItem('mockBriefImageDelayMs'))await new Promise(r=>setTimeout(r,Number(localStorage.getItem('mockBriefImageDelayMs'))));
+    if(d.brief.scene.includes('FAIL_TEST'))throw Object.assign(Error('internal'),{code:'functions/unavailable'});
+    if(d.brief.scene.includes('LIMIT_TEST'))throw Object.assign(Error('Lesson images: you have used your 12 daily uses.'),{code:'functions/resource-exhausted'});
+    const canvas=document.createElement('canvas');canvas.width=480;canvas.height=320;
+    const g=canvas.getContext('2d')!;g.fillStyle='#bcd8e6';g.fillRect(0,0,480,320);g.fillStyle='#8fb27f';g.fillRect(0,210,480,110);
+    g.fillStyle='#f0c14b';g.beginPath();g.arc(390,70,34,0,7);g.fill();g.fillStyle='#c8764a';g.fillRect(150,170,180,70);
+    return {data:{data:canvas.toDataURL('image/jpeg',0.9),alt:d.brief.alt}};
+  }
   if(name==='teachingDefinition') {
     const canvas=document.createElement('canvas');canvas.width=100;canvas.height=100;canvas.getContext('2d')!.fillRect(0,0,100,100);
     const picture={status:'ready',style:d.classId?'bright':'editorial',data:canvas.toDataURL('image/jpeg')};

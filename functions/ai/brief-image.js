@@ -41,8 +41,8 @@ export const briefImage = onCall({ region: 'us-central1', secrets: [], maxInstan
       apiKey: undefined, timeoutMs: 220000, maxBytes: 3_000_000,
       request: { model: 'gpt-image-2.5-sunburst', prompt: imagePrompt(brief), size: brief.size, quality: 'medium', output_format: 'jpeg', output_compression: 72, n: 1 },
     });
-  } catch { throw new HttpsError('unavailable', 'The picture service did not answer. Your brief is kept; try again.'); }
-  if (!response.ok) throw new HttpsError('unavailable', 'The picture service could not make this picture just now. Your brief is kept; try again.');
+  } catch { throw new HttpsError('unavailable', 'The picture service didn’t answer. Your description is still here. Try again.'); }
+  if (!response.ok) throw new HttpsError('unavailable', 'The picture service couldn’t make this picture just now. Your description is still here. Try again.');
   const value = (await response.json()).data?.[0]?.b64_json;
   if (typeof value !== 'string' || value.length > 4_000_000 || !/^[A-Za-z0-9+/]+={0,2}$/.test(value)) throw new HttpsError('unavailable', 'The picture came back damaged. Try again.');
   return { data: 'data:image/jpeg;base64,' + value, alt: brief.alt };

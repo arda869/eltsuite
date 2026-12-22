@@ -2834,6 +2834,95 @@ const J = {
     return s;
   },
 
+  'Make a picture with AI: the same in a lesson and in a Collab document, kept to teachers': async b => {
+    const s = await session(b), shots = process.env.AI_PICTURE_SCREENSHOT_DIR;
+    const asked = (p) => p.evaluate(() => JSON.parse(localStorage.getItem('mockBriefImage') || '[]'));
+    // Describe, choose a look, see it, then use it. A problem keeps the description.
+    const makeOne = async (p, where, words, look) => {
+      const box = p.getByRole('dialog', { name: 'Add pictures', exact: true });
+      const before = (await asked(p)).length;
+      await box.getByRole('tab', { name: 'Make a picture with AI', exact: true }).click();
+      const make = box.getByRole('button', { name: /^Make the picture/ }), about = box.getByRole('textbox', { name: /Describe the picture/ });
+      if (await make.isEnabled()) throw Error(`${where}: a picture can be asked for with nothing described.`);
+      await about.fill('FAIL_TEST ' + words);
+      await make.click();
+      await box.getByRole('alert').filter({ hasText: 'Your description is still here.' }).waitFor();
+      if (await about.inputValue() !== 'FAIL_TEST ' + words) throw Error(`${where}: a problem lost the description.`);
+      await about.fill('LIMIT_TEST ' + words);
+      await make.click();
+      await box.getByRole('alert').filter({ hasText: 'you have used your 12 daily uses' }).waitFor();
+      await about.fill(words);
+      await box.getByRole('radio', { name: new RegExp('^' + look) }).check();
+      if (shots) await p.screenshot({ path: `${shots}/${where === 'Lesson' ? 'ai-1' : 'ai-3'}.png` });
+      await axe(p, `${where}: make a picture with AI`, A11Y_FOUND);
+      await p.evaluate(() => localStorage.setItem('mockBriefImageDelayMs', '900'));
+      await make.click();
+      await box.getByText('One moment…').waitFor();
+      // Looking at another place to add from loses neither the description nor the picture on its way.
+      await box.getByRole('tab', { name: 'Upload', exact: true }).click();
+      await box.getByRole('tab', { name: 'Make a picture with AI', exact: true }).click();
+      const picture = box.getByRole('img', { name: words, exact: true });
+      await picture.waitFor();
+      const first = await picture.getAttribute('src');
+      await axe(p, `${where}: a picture made with AI, to check`, A11Y_FOUND);
+      await box.getByRole('button', { name: 'Try again', exact: true }).click();
+      await p.waitForFunction((src) => { const im = document.querySelector('.mkp-made img'); return im && im.getAttribute('src') !== src; }, first);
+      const briefs = (await asked(p)).slice(before);
+      if (briefs.length !== 4 || briefs.some((x) => 'fileId' in x) || briefs.at(-1).style !== { Photo: 'photo', Bright: 'bright', Ink: 'ink' }[look] || briefs.at(-1).scene !== words) throw Error(`${where}: the request was wrong: ${JSON.stringify(briefs)}`);
+      if (shots) await p.screenshot({ path: `${shots}/${where === 'Lesson' ? 'ai-2' : 'ai-4'}.png` });
+      await box.getByRole('button', { name: 'Use this picture', exact: true }).click();
+      await box.waitFor({ state: 'detached' });
+      await p.locator('.pic-node img[alt="' + words + '"]').waitFor();
+    };
+    const saved = (p, words) => p.waitForFunction((w) => Object.entries(JSON.parse(localStorage.getItem('mockfs'))).some(([k, v]) => k.includes('/archive/') && v.kind === 'image' && v.name === w), words, { timeout: 20000 });
+
+    // In a class lesson: + Add, Picture.
+    await s.p.goto(`${BASE}/class/${s.demo.classId}/lesson/${s.demo.itemId}`);
+    await s.p.locator('.lesson-task-surface').first().waitFor();
+    if (await s.p.locator('.lesson-task-surface:not(.is-editing)').count()) await s.p.getByRole('button', { name: 'Edit task', exact: true }).click();
+    await s.p.locator('.lesson-tools-row .tb-add').first().click();
+    const gallery = s.p.getByRole('dialog', { name: 'Add to the task', exact: true });
+    await gallery.getByRole('searchbox', { name: 'Search what you can add', exact: true }).fill('AI picture');
+    await gallery.getByRole('option', { name: 'Add picture', exact: true }).first().click();
+    const lessonWords = 'A family having a picnic by a lake';
+    await makeOne(s.p, 'Lesson', lessonWords, 'Bright');
+    await saved(s.p, lessonWords);
+    await s.p.waitForFunction((w) => Object.entries(JSON.parse(localStorage.getItem('mockfs'))).some(([k, v]) => /^classes\/.*\/tasks\//.test(k) && JSON.stringify(v.content ?? '').includes(w)), lessonWords, { timeout: 30000 });
+    await s.p.reload();
+    await s.p.locator('.pic-node img[alt="' + lessonWords + '"]').waitFor();
+
+    // In a Collab document: the "/" menu, Picture. The same window, the same words.
+    const d = await newFile(s, 'Collab document');
+    await d.locator('.ProseMirror').first().click();
+    await d.keyboard.type('Look at this. ');
+    await slash(d, 'picture');
+    const docWords = 'Two friends waiting for a bus in the rain';
+    await makeOne(d, 'Collab', docWords, 'Ink');
+    await saved(d, docWords);
+    const at = new URL(d.url()).pathname, docId = at.split('/').pop();
+    await d.waitForTimeout(2500);
+    await d.reload();
+    await d.locator('.pic-node img[alt="' + docWords + '"]').waitFor();
+
+    // A learner who may edit the document can add a picture, but isn’t offered AI.
+    await d.evaluate(({ id, classId }) => {
+      const fs = JSON.parse(localStorage.getItem('mockfs'));
+      const learner = Object.entries(fs).find(([k, v]) => k.startsWith('users/') && v.role === 'learner' && v.displayName?.startsWith('Mia'));
+      const f = fs['sharedDocs/' + id], uid = learner[0].split('/')[1];
+      f.members = { ...f.members, [uid]: { role: 'edit', name: 'Mia', kind: 'learner', classId } };
+      f.memberIds = [...(f.memberIds ?? []), uid];
+      localStorage.setItem('mockfs', JSON.stringify(fs));
+      sessionStorage.setItem('mockuid', uid);
+    }, { id: docId, classId: s.demo.classId });
+    await d.goto(BASE + at);
+    await d.locator('.pic-node img[alt="' + docWords + '"]').waitFor();
+    await d.locator('.ProseMirror').first().click();
+    await slash(d, 'picture');
+    const learners = d.getByRole('dialog', { name: 'Add pictures', exact: true });
+    await learners.getByRole('tab', { name: 'Upload', exact: true }).waitFor();
+    if (await learners.getByRole('tab', { name: /AI/ }).count()) throw Error('A learner is offered pictures made with AI.');
+    return s;
+  },
   'Designer charts and maps: edit, import visual, reopen and export': async b => {
     const s = await session(b, { owner: true });
     await s.p.goto(BASE + '/design');
