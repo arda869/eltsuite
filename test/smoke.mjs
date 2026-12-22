@@ -3257,6 +3257,17 @@ const J = {
     if(s.errors.length)throw Error(s.errors.join('; '));
     return s;
   },
+  'Resource Hub: Unstressed is a collection with its own artwork, coming soon until its first activity': async (b) => {
+    const s=await session(b);const p=s.p;
+    await p.goto(`${BASE}/resource-hub`);
+    const item=p.locator('.hb-side button.is-coll',{hasText:'Unstressed'});
+    await item.locator('em',{hasText:'Soon'}).waitFor({timeout:15000});
+    await item.click();
+    await p.getByRole('heading',{name:'Coming soon'}).waitFor({timeout:8000});
+    if(!decodeURIComponent(await p.locator('.hb-coll-head img').getAttribute('src')).includes('cy="50" r="6.2"'))throw Error('Unstressed does not show its own artwork');
+    if(s.errors.length)throw Error(s.errors.join('; '));
+    return s;
+  },
   'Resource Hub: a super admin links a lesson from My Files, publishes its tasks and notes with the Hub details, sees when it changes, and clears old drafts': async (b) => {
     const s=await session(b);const p=s.p;
     await p.setViewportSize({width:1440,height:900});
@@ -3308,7 +3319,7 @@ const J = {
     await p.getByLabel('Prepared lesson file').setInputFiles({name:'wrong.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify({...good,lesson:{...good.lesson,tasks:[{...good.lesson.tasks[0],content:'words'},good.lesson.tasks[1]]},hub:{...good.hub,minutes:0,collectionId:'nowhere'}}))});
     const alert=p.getByRole('alert').filter({hasText:'wrong.json'});await alert.waitFor();
     const said=await alert.innerText();
-    for(const part of ['Task 1’s content is not editor content','The collection should be one of “upr”, “otg”.','The time should be from 1 to 240 minutes.','Nothing was made.'])if(!said.includes(part))throw Error(`A wrong file does not say “${part}”: ${said}`);
+    for(const part of ['Task 1’s content is not editor content','The collection should be one of “upr”, “otg”, “ust”.','The time should be from 1 to 240 minutes.','Nothing was made.'])if(!said.includes(part))throw Error(`A wrong file does not say “${part}”: ${said}`);
     if(await count()!==before)throw Error('A wrong file made a lesson or a draft');
     // The real file: Learner A and Learner B, each with their own calendar.
     await p.getByLabel('Prepared lesson file').setInputFiles('resource-hub/prepared/uncontrolled-practice-003-when-can-we-meet.json');
