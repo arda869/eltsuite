@@ -2197,6 +2197,9 @@ const J = {
     for(const way of ['Different versions','The same version','Learners choose','Mixed at random'])await ways.getByRole('option',{name:new RegExp('^'+way)}).waitFor();
     await ways.getByText('Partners get A and B, so they have to talk to finish.',{exact:true}).waitFor();
     await ways.getByRole('option',{name:/^Different versions/}).click();
+    // Versions for partners keep each version's words apart, so the editor opens the task again once. A list that
+    // was open then closes with it: choose again.
+    const way=async(name)=>{for(let go=0;;go++){await pane.getByRole('button',{name:/^Versions:/}).click();if(await ways.getByRole('option',{name}).click({timeout:5000}).then(()=>true,e=>{if(go>1)throw e;return false;}))return;}};
     await until('pane-ab',"t.dist&&t.dist.mode==='role'&&t.dist.groupSetId==='pairs'&&t.grouping==='pairs'",'Different versions was not saved');
     if((await saved('pane-ab-b')).grouping!=='pairs')throw Error('Version B does not know who works together');
     const chips=pane.locator('.tp-group').first().locator('.tp-v');
@@ -2208,16 +2211,14 @@ const J = {
     if((await chips.allInnerTexts()).sort().join('')!=='AB')throw Error('After the swap partners should still have A and B');
     await axe(s.p,'Task pane: versions for pairs',A11Y_FOUND);
     // The same version: one letter for everyone, changed with a click.
-    await pane.getByRole('button',{name:/^Versions:/}).click();
-    await ways.getByRole('option',{name:/^The same version/}).click();
+    await way(/^The same version/);
     await until('pane-ab',"t.dist&&t.dist.mode==='same'",'The same version was not saved');
     const everyone=pane.locator('.tp-everyone .tp-v');
     if(await everyone.innerText()!=='A')throw Error('Everyone should start on version A');
     await everyone.click();
     await until('pane-ab',"t.dist&&t.dist.sameId==='pane-ab-b'",'Everyone gets version B was not saved');
     if(await everyone.innerText()!=='B')throw Error('The letter did not change to B');
-    await pane.getByRole('button',{name:/^Versions:/}).click();
-    await ways.getByRole('option',{name:/^Learners choose/}).click();
+    await way(/^Learners choose/);
     await until('pane-ab',"t.dist&&t.dist.mode==='choose'",'Learners choose was not saved');
     // Every way of giving out versions is still in Teach › Versions…
     await s.p.getByRole('menubar',{name:'Lesson menus'}).getByRole('menuitem',{name:'Teach',exact:true}).click();
