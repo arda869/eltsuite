@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useAuth } from '../lib/auth';
 import { chatTitle, useChats, type Chat, type Person } from '../lib/chat';
-import { callOn, clearRing, declineCall, callStartError, openCall, RING_MS, ringing, startChatCall, useCallElsewhere, useMyRing, useOpenCall, type CallKind } from '../lib/calls';
+import { callOn, clearRing, declineCall, callStartError, openCall, RING_MS, ringing, startChatCall, useCallElsewhere, useDocked, useMyRing, useOpenCall, type CallKind } from '../lib/calls';
 import { setCallMe } from '../lib/callEngine';
 import { CallScreen } from './CallScreen';
 import { useLocation } from 'react-router-dom';
@@ -28,6 +28,7 @@ export function CallHost() {
   }, [user, profile, me]);
   const chats = useChats(me);
   const open = useOpenCall();
+  const docked = useDocked();
   const [, tick] = useState(0);
   useEffect(() => {
     const t = window.setInterval(() => tick((n) => n + 1), 5000);
@@ -61,7 +62,7 @@ export function CallHost() {
   }, [first?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <>
-      {open && !loc.pathname.startsWith('/call/') && <CallScreen />}
+      {open && !loc.pathname.startsWith('/call/') && !(docked && open.classId === docked) && <CallScreen />}
       {!open && <CallElsewhere />}
       {rung &&
         me &&

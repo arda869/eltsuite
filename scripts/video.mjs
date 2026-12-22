@@ -76,7 +76,8 @@ try {
   for (const r of all.docs) {
     const x = r.data();
     const org = x.by ? accounts.get(x.by)?.org : null;
-    if (x.state === 'used' && org) await db.collection('callUse').doc(r.id).set({ org, by: x.by, at: x.usedAt ?? Date.now() }, { merge: true });
+    // Finished rooms too: groups in a lesson are often over between two runs of this job.
+    if ((x.state === 'used' || x.state === 'finished') && org) await db.collection('callUse').doc(r.id).set({ org, by: x.by, at: x.usedAt ?? Date.now() }, { merge: true });
   }
   for (const u of (await db.collection('callUse').get()).docs) {
     if (Date.now() - (u.data().at ?? 0) > 40 * DAY) await u.ref.delete();

@@ -56,6 +56,8 @@ export type EngineState = {
   mics?: string;
   cams?: string;
   ask?: { what: 'mic' | 'cam'; by: string } | null; // a teacher asked you to turn something on
+  micBlocked?: boolean; // the browser doesn't let this page use the microphone
+  lost?: boolean; // our own connection has gone and is being made again
   note?: string | null; // a short note: "Your teacher turned off your microphone"
 };
 
@@ -125,41 +127,64 @@ async function devices() {
 }
 
 declare const __BUILD__: string;
-// For the screenshots and tests in development only: a pretend call, with painted video.
-function pretend(call: OpenCall) {
-  const paint = (hue: number) => {
-    const c = document.createElement('canvas');
-    c.width = 640;
-    c.height = 400;
-    const g = c.getContext('2d')!;
-    const grad = g.createLinearGradient(0, 0, 640, 400);
-    grad.addColorStop(0, `hsl(${hue} 30% 42%)`);
-    grad.addColorStop(1, `hsl(${hue + 40} 35% 22%)`);
-    g.fillStyle = grad;
-    g.fillRect(0, 0, 640, 400);
-    g.fillStyle = 'rgba(255,255,255,.18)';
-    g.beginPath();
-    g.arc(320, 170, 70, 0, Math.PI * 2);
-    g.fill();
-    g.fillRect(200, 260, 240, 140);
-    return c.captureStream(5).getVideoTracks()[0];
-  };
-  const n = Number(new URLSearchParams(call.url.split('?')[1] ?? '').get('n') ?? 4);
-  const names = ['Mia Chan', 'Leo Wong', 'Sara Lopez', 'Ken Ito', 'Ana Silva', 'Tom Reed', 'Ivy Ho', 'Max Lee'];
-  const tiles: Tile[] = [{ id: 'me', name: me.name, local: true, owner: true, audio: true, video: true, screen: false, videoTrack: paint(30), role: me.role, avatar: me.avatar }];
-  for (let i = 0; i < n - 1; i++) tiles.push({ id: 'p' + i, name: names[i % names.length], local: false, owner: false, audio: i % 3 !== 1, video: i % 2 === 0, screen: false, videoTrack: i % 2 === 0 ? paint(180 + i * 40) : undefined, role: 'learner' });
-  emit({ ...blank(), status: 'joined', call, tiles, startedAt: Date.now() - 754000, speaker: n > 1 ? 'p0' : undefined, hands: n > 2 ? { p1: Date.now() } : {}, mic: true, cam: true });
+// A call object: Daily's, or in development and tests the stand-in for rooms called “mock:”.
+async function makeCall(url: string): Promise<DailyCall> {
+  if (__BUILD__ === 'dev' && url.startsWith('mock:')) return new (await import('./callStandIn')).StandInCall() as unknown as DailyCall;
+  const Daily = (await import('@daily-co/daily-js')).default;
+  await Daily.getCallInstance()?.destroy();
+  return Daily.createCallObject({ subscribeToTracksAutomatically: true });
+}
+
+// The microphone, before it is needed: asked for in the main room, so a learner finds out there, not
+// alone in a group. Safari and Firefox may only answer by asking, so this asks and lets go at once.
+export async function checkMic(): Promise<boolean> {
+  if (__BUILD__ === 'dev' && st.call?.url.startsWith('mock:')) {
+    const blocked = sessionStorage.getItem('mockmic') === 'blocked';
+    emit({ micBlocked: blocked });
+    return !blocked;
+  }
+  try {
+    const s = await navigator.mediaDevices.getUserMedia({ audio: true });
+    s.getTracks().forEach((t) => t.stop());
+    emit({ micBlocked: false });
+    return true;
+  } catch {
+    emit({ micBlocked: true });
+    return false;
+  }
+}
+// After the learner has allowed the microphone: use it.
+export async function retryMic(): Promise<boolean> {
+  if (!(await checkMic())) return false;
+  if (!co) return true;
+  await co.setInputDevicesAsync({ audioDeviceId: st.mics ?? 'default' }).catch(() => {});
+  co.setLocalAudio(true);
+  emit({ error: undefined });
+  refresh();
+  return true;
 }
 
 export function startEngine(call: OpenCall) {
-  if (__BUILD__ === 'dev' && call.url.startsWith('mock:')) return (pretend(call), Promise.resolve());
   queue = queue.then(async () => {
+    // From one room to another of the same class: the same call object leaves one and joins the next,
+    // so only one room is ever open and the page keeps its devices. A host token can't be taken off a
+    // call object, so going from a room with one to a room without starts a new object instead.
+    const from = st.call;
+    const token = call.token ?? (await hostKeyFor(call.url));
+    if (co && st.status === 'joined' && from?.classId && from.classId === call.classId && (from.group || call.group) && (token || !lastToken)) {
+      if (await switchTo(call, token)) return;
+    }
     await stopNow();
     emit({ ...blank(), status: 'joining', call });
     try {
-      const Daily = (await import('@daily-co/daily-js')).default;
-      Daily.getCallInstance()?.destroy();
-      co = Daily.createCallObject({ subscribeToTracksAutomatically: true });
+      co = await makeCall(call.url);
+      // Typed as Daily documents it: our own connection dropping and coming back.
+      co.on('network-connection', (ev) => emit({ lost: ev.event === 'interrupted' }));
+      co.on('camera-error', (ev) => {
+        const err = ev.error;
+        const audio = err.type === 'permissions' ? err.blockedMedia.includes('audio') : ev.errorMsg.audioOk === false;
+        if (audio) emit({ micBlocked: true });
+      });
       const on = (e: string, f: (ev: unknown) => void) => co!.on(e as never, f as never);
       ['participant-joined', 'participant-updated', 'participant-left', 'track-started', 'track-stopped', 'joined-meeting', 'network-quality-change'].forEach((e) => on(e, refresh));
       on('participant-left', (ev) => {
@@ -199,7 +224,7 @@ export function startEngine(call: OpenCall) {
       on('error', (ev) => emit({ status: 'error', error: String((ev as { errorMsg?: string }).errorMsg ?? 'The call stopped.') }));
       // Left without asking to (removed by a host, or the room closed): the call ends here too.
       on('left-meeting', () => {
-        if (!co) return;
+        if (!co || switching) return;
         const c = co;
         co = null;
         void c.destroy().catch(() => {});
@@ -208,20 +233,55 @@ export function startEngine(call: OpenCall) {
       });
       // A call room you took yourself comes with its host key: Daily then turns microphones and
       // cameras off for you, and you can remove someone.
-      const token = call.token ?? (await hostKeyFor(call.url));
-      await co.join({ url: call.url, userName: me.name, userData: { key: me.key, role: me.role, avatar: me.avatar, photo: me.photo }, ...(token ? { token } : {}), startVideoOff: call.kind === 'audio' || !!call.camOff, startAudioOff: !!call.micOff });
+      await co.join(joinAs(call, token));
+      lastToken = token;
       emit({ status: 'joined', startedAt: Date.now() });
-      refresh();
-      void devices();
-      if (recall('ll.callNoise', '1') === '1') void setNoise(true);
-      const bg = recall('ll.callBg', 'none');
-      if (bg !== 'none' && call.kind === 'video') void setBackground(bg);
+      settle(call);
     } catch (e) {
       console.error(e);
       emit({ status: 'error', error: 'We couldn’t join the call. Check your connection and try again.' });
     }
   });
   return queue;
+}
+
+// Once in a room: who is here, the devices, and this person's own noise and background choices. Each
+// can fail by itself; the call goes on.
+function settle(call: OpenCall) {
+  refresh();
+  void devices();
+  if (recall('ll.callNoise', '1') === '1') void setNoise(true);
+  const bg = recall('ll.callBg', 'none');
+  if (bg !== 'none' && call.kind === 'video') void setBackground(bg);
+}
+let mainCam = true; // whether the camera was on in the main room, for coming back to it
+let lastToken: string | undefined;
+let switching = false;
+const joinAs = (call: OpenCall, token?: string) => ({ url: call.url, userName: me.name, userData: { key: me.key, role: me.role, avatar: me.avatar, photo: me.photo }, ...(token ? { token } : {}), startVideoOff: call.kind === 'audio' || !!call.camOff, startAudioOff: !!call.micOff });
+async function switchTo(call: OpenCall, token?: string): Promise<boolean> {
+  if (!co) return false;
+  switching = true;
+  const from = st.call;
+  if (!from?.group && call.group) mainCam = co.localVideo();
+  if (from?.group && !call.group) call = { ...call, camOff: !mainCam };
+  try {
+    await logFinal().catch(() => {});
+    await co.leave();
+    emit({ call, tiles: [], speaker: undefined, hands: {}, sharing: false, status: 'joining', ask: null, note: null, lost: false });
+    await co.join(joinAs(call, token));
+    lastToken = token;
+    emit({ status: 'joined', startedAt: Date.now() });
+    settle(call);
+    // The microphone and camera follow the room even where the call object kept its last setting.
+    if (co.localAudio() !== !call.micOff && !st.micBlocked) co.setLocalAudio(!call.micOff);
+    if (co.localVideo() !== !(call.kind === 'audio' || call.camOff)) co.setLocalVideo(!(call.kind === 'audio' || call.camOff));
+    return true;
+  } catch (e) {
+    console.warn('Starting a new call object for this room', e);
+    return false;
+  } finally {
+    switching = false;
+  }
 }
 
 async function stopNow() {
@@ -251,6 +311,7 @@ export function stopEngine() {
 }
 
 export const toggleMic = () => co && (co.setLocalAudio(!co.localAudio()), refresh());
+export const setMic = (on: boolean) => co && co.localAudio() !== on && (co.setLocalAudio(on), refresh());
 export const toggleCam = () => co && (co.setLocalVideo(!co.localVideo()), refresh());
 export function toggleShare() {
   if (!co) return;

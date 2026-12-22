@@ -14,6 +14,7 @@ import { APP_LIST, appDefault, PLANS, addSuperAdmin, newOrg, removeOrgAdmin, rem
 import { useAuth } from '../../lib/auth';
 import { OWNER_EMAIL } from '../../lib/phonAudio';
 import { GB, BulkBar, Check, Drawer, DrawerPart, Empty, GbInput, Meter, PageHead, Panel, Pills, Search, Setting, Sheet, Switch, Who, ago, dateStr, daysSince, fmtBytes, fmtGb, plural, useNote, useSelection } from './ui';
+import { setLessonScreen, useLessonScreen } from '../../lib/roomsSwitch';
 import { WAIT_DAYS, givenGb, limitGbOf, teachesIn, usedOf } from './attention';
 import { saveSuperWorkbook } from './sheets';
 import type { Go, SuperData } from './types';
@@ -543,7 +544,31 @@ export function SuperApps({ d }: { d: SuperData }) {
           );
         })}
       </Panel>
+      <Panel title="Rooms in online lessons">
+        <LessonScreenSwitch />
+      </Panel>
     </div>
+  );
+}
+
+// The call inside online lessons, or the call window as it was before.
+function LessonScreenSwitch() {
+  const on = useLessonScreen();
+  const [note, setNote] = useState('');
+  const change = async (v: boolean) => {
+    setNote('Saving…');
+    try {
+      await setLessonScreen(v);
+      setNote(v ? 'Saved. The call is inside the lesson again.' : 'Saved. Lessons use the call window. Calls that are on now carry on.');
+    } catch {
+      setNote('We couldn’t change that just now. Check your connection and try again.');
+    }
+  };
+  return (
+    <Setting title="Call inside the lesson" about="People, groups and answers sit beside the task in an online lesson. Turn this off to go back to the call window for everyone. If learners are in groups, bring them back first.">
+      {note && <span className="hint" role="status">{note}</span>}
+      <Switch on={on !== false} disabled={on === null} onChange={(v) => void change(v)} label="Call inside the lesson" />
+    </Setting>
   );
 }
 

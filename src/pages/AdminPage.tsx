@@ -203,7 +203,7 @@ function SuperArea({ orgs, tab, params, go, mainRef }: { orgs: Org[] | null; tab
     { k: 'ai', label: 'AI usage and access', icon: 'board', keys: 'allowance credits who can use ai' },
     { k: 'ai-costs', label: 'AI Cost Intelligence', icon: 'poll', keys: 'money spend price budget' },
     { k: 'ai-routing', label: 'AI routing lab', icon: 'sync', keys: 'models providers keys compare' },
-    { k: 'apps', label: 'Apps', icon: 'suite', keys: 'features switch on off product' },
+    { k: 'apps', label: 'Apps', icon: 'suite', keys: 'features switch on off product rooms video call groups lesson' },
     { k: 'defaults', label: 'Sounds for everyone', icon: 'music', keys: 'quiz music voices studio minutes' },
     { k: 'stock', label: 'Stock', icon: 'landscape', keys: 'stock pictures videos sounds music keys api pexels pixabay safe search' },
     { k: 'brand', label: 'Brand kit', icon: 'picture', keys: 'logo colours fonts' },
