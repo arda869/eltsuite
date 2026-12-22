@@ -157,6 +157,7 @@ export const TRUST: TrustDoc[] = [
       { id: 'what', h: 'What we keep in your browser', body: <table className="tr-table"><thead><tr><th>What</th><th>Why</th><th>How long</th></tr></thead><tbody>
         <tr><td>Sign-in (Firebase)</td><td>Keeps you signed in, and remembers your email while you open a sign-in link</td><td>Until you sign out</td></tr>
         <tr><td>Your choices</td><td>Appearance, paper size, sound volume, toolbar layout, the size of windows you pop out, your organisation’s colour and similar settings</td><td>Until you change them or clear site data</td></tr>
+        <tr><td>Your start pages</td><td>Whether the row of templates in Lessons, Collab and PDF is open or folded, and whether your files show as a list or as cards. Also kept with your account, so they follow you.</td><td>Until you change them or clear site data</td></tr>
         <tr><td>What you add most</td><td>The things you starred in the Add window and the last six you added, so they come first. Also kept with your account, so they follow you.</td><td>Until you change them or clear site data</td></tr>
         <tr><td>Drafts and recovery</td><td>Keeps unsaved work safe if your connection drops</td><td>Until the work is saved</td></tr>
         <tr><td>Search</td><td>Words from your messages and documents, so search is quick. Kept on this device only.</td><td>Updated as you work</td></tr>

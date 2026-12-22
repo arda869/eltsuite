@@ -147,7 +147,7 @@ jobs:
         run: node test/admin-trainer-ui.mjs
 
       - name: Spelling and scoped teaching controls
-        run: node --test test/spelling.test.mjs test/lesson-modes.test.mjs test/consistency-words.test.mjs test/paper-instruction.test.mjs test/held-slash.test.mjs test/star-keys.test.mjs test/copy-exam-task.test.mjs
+        run: node --test test/spelling.test.mjs test/lesson-modes.test.mjs test/consistency-words.test.mjs test/paper-instruction.test.mjs test/held-slash.test.mjs test/star-keys.test.mjs test/copy-exam-task.test.mjs test/start-templates.test.mjs
       - name: Task insertion and spelling journey (Firebase simulated)
         run: node test/tuesday-teaching-ui.mjs
       - name: Gallery, table controls and print layout (Firebase simulated)

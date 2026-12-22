@@ -1,3 +1,4 @@
+import { PageFrame } from '../components/PageFrame';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { collection, getDocs } from 'firebase/firestore';
@@ -44,7 +45,7 @@ export function ResourceHubAdminPage() {
   const [params] = useSearchParams();
   if (isSuper === null) return <Loader full label="Checking Resource Hub access" />;
   if (!user || !isSuper) return <div className="shell rhe-shell"><TopBar title="Publishing" path={[{ label: 'Resource Hub', to: '/resource-hub' }]} /><main className="rhe-denied"><h1>Resource Hub</h1><p>Only ELT Suite super admins can publish to the Resource Hub.</p><Link to="/resource-hub">Back to the Resource Hub</Link></main></div>;
-  return <div className="shell rhe-shell"><TopBar title="Publishing" path={[{ label: 'Resource Hub', to: '/resource-hub' }]} /><main className="rhe-main">{id ? <LinkedResource key={id} id={id} uid={user.uid} /> : params.get('collection') ? <CollectionEditor id={params.get('collection') as HubCollectionId} uid={user.uid} /> : <EditorIndex uid={user.uid} name={profile?.displayName || user.displayName || 'Teacher'} />}</main></div>;
+  return <div className="shell rhe-shell"><TopBar title="Publishing" path={[{ label: 'Resource Hub', to: '/resource-hub' }]} /><PageFrame kind="plain" className="rhe-main">{id ? <LinkedResource key={id} id={id} uid={user.uid} /> : params.get('collection') ? <CollectionEditor id={params.get('collection') as HubCollectionId} uid={user.uid} /> : <EditorIndex uid={user.uid} name={profile?.displayName || user.displayName || 'Teacher'} />}</PageFrame></div>;
 }
 
 /** Your standalone lessons in My Files, to publish one to the Resource Hub. */

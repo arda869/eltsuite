@@ -91,7 +91,7 @@ export function CallPerson({ calls, onClose }: { calls: Calls; onClose: () => vo
         <p className="ttc-none">Finding the people you work with…</p>
       ) : (
         <p className="ttc-none">
-          No one to call yet. Add learners to a class, or <Link to="/colleagues">invite a colleague</Link>.
+          No one to call yet. Add learners to a class, or <Link to="/people?show=colleagues">invite a colleague</Link>.
         </p>
       )}
       <div className="ttc-callfoot">

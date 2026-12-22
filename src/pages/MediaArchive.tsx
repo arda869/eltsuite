@@ -7,6 +7,7 @@ import { useAccount, useSpaceLimit, noteSpace, useMyOrg, useDrive, libName, type
 import { copyFile } from '../lib/copyFile';
 import { NSelect } from '../components/Select';
 import { newSharedDoc, removeSharedDoc, restoreSharedDoc, renameDoc, setDocPath, useMyDocs, KIND_LABEL, type DocKind, type SharedDoc } from '../lib/sharedDocs';
+import { MyFilesRow } from '../startPages/MyFilesRow';
 import { ShareDialog as DocShareDialog, SharePeople as DocSharePeople } from './DocPage';
 import { shareLesson, unshareLesson, useClassLessons, useHandIns, type ClassLesson, type HandIn } from '../lib/classFiles';
 import { useDirectory } from '../lib/directory';
@@ -1139,6 +1140,7 @@ export function MediaArchive() {
             {(upBusy || busy) && <BusyToast text={upBusy || busy} onClose={() => (setBusy(''), setUpBusy(''))} />}
             <HomeView
               head={<div className="ma-head fh-head"><h1 className="page-title">Start</h1>{addNew}</div>}
+              make={<MyFilesRow onUploadPdf={() => pdfIn.current?.click()} />}
               tools={<>
                 {acct?.over && <div className="ma-full" role="status"><b>Your space is full.</b> You can’t add new pictures, recordings or files until you delete some, or {quota.org ? `${quota.org} gives you more` : 'ask for more space'}.</div>}
                 <div className="ma-bar-row ma-tools fh-tools">{filters}<span style={{ flex: 1 }} />{sortSelect}{!phone && viewSwitch(['icons', 'list'])}</div>
@@ -1199,7 +1201,7 @@ export function MediaArchive() {
             <FileDocs uid={uid} mode="folders" />
           </main>
         )}
-        {section === 'colleagues' && <Navigate to="/colleagues" replace />}
+        {section === 'colleagues' && <Navigate to="/people?show=colleagues" replace />}
         {section === 'media' && (
           <main className="ma-main">
             <div className="ma-head">

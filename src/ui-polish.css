@@ -6,7 +6,7 @@
    Rules start with :root so they win over page stylesheets that load later. */
 
 /* 1. No repeated app names ------------------------------------------------------------------- */
-:root :is(.msg-side-top, .clg-side-top, .set-titlebar) > h1.sr-only + * { margin-left: auto; }
+:root :is(.msg-side-top, .set-titlebar) > h1.sr-only + * { margin-left: auto; }
 :root .af-head .af-sub { font: 400 clamp(17px, 1.6vw, 20px)/1.35 var(--serif); color: var(--ink); max-width: 640px; }
 @media (max-width: 760px) {
   :root .af-head .af-sub { display: block; font-size: 16px; }

@@ -1,0 +1,54 @@
+import { useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { Chevron } from '../components/Chevron';
+import { cardsThatFit } from './catalogue';
+import { setStartPrefs, useStartPrefs } from './prefs';
+import './start-pages.css';
+
+// The row at the top of an app's start page: blank first, then ready-made files shown as what they open
+// as. It knows nothing about any app: give it cards (their picture is whatever you draw, with TemplatePage
+// for ELT Suite's templates) and it does the rest: whole cards only, however wide the page is, a row to
+// swipe on a phone, and folding away for good (kept with the teacher's profile under `app`).
+
+export type MakeCard = { id: string; name: string; about: string; art: ReactNode; /** It opens a menu first. */ menu?: boolean; /** The app it is for, on a page with several. */ colour?: string; onPick: (el: HTMLElement) => void };
+
+export function MakeRow({ app, title, cards, more, actions, busy }: { app: string; title: string; cards: MakeCard[]; /** Opens every template. */ more?: () => void; /** The app's own buttons, at the right. */ actions?: ReactNode; busy?: boolean }) {
+  const folded = !!useStartPrefs().folded[app];
+  const id = useId();
+  const row = useRef<HTMLUListElement>(null);
+  const [fit, setFit] = useState(cards.length);
+  useLayoutEffect(() => {
+    const el = row.current;
+    if (!el) return;
+    const read = () => setFit(window.matchMedia('(max-width: 640px)').matches ? cards.length : cardsThatFit(el.clientWidth, el.querySelector('li')?.offsetWidth || undefined));
+    read();
+    const ro = new ResizeObserver(read);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [folded, cards.length]);
+  return (
+    <section className={'mk-make' + (folded ? ' folded' : '')} aria-labelledby={id}>
+      <header className="mk-make-h">
+        <h2 id={id}>{title}</h2>
+        <button type="button" className="mk-fold" aria-expanded={!folded} aria-controls={id + 'r'} onClick={() => setStartPrefs({ fold: [app, !folded] })}>
+          {folded ? 'Show templates' : 'Hide templates'}<Chevron open={!folded} />
+        </button>
+        <span className="mk-grow" />
+        {more && <button type="button" className="btn ghost mk-more" aria-haspopup="dialog" onClick={more}>More templates</button>}
+        {actions}
+      </header>
+      {!folded && (
+        <ul className={'mk-cards' + (fit < cards.length ? ' full' : '')} id={id + 'r'} ref={row}>
+          {cards.slice(0, fit).map((c) => (
+            <li key={c.id} style={c.colour ? { ['--app' as string]: c.colour } : undefined}>
+              <button type="button" className="mk-card" disabled={busy} aria-haspopup={c.menu ? 'menu' : undefined} onClick={(e) => c.onPick(e.currentTarget)}>
+                <span className="mk-tile">{c.art}</span>
+                <b>{c.name}</b>
+                <span className="mk-about">{c.about}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}

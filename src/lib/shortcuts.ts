@@ -19,7 +19,7 @@ export const COMMANDS: Cmd[] = [
   { id: 'go-home', group: 'Go to', label: 'Home', def: 'G H', to: '/' },
   { id: 'go-classes', group: 'Go to', label: 'Classes', def: 'G C', to: '/classes' },
   { id: 'go-files', group: 'Go to', label: 'My Files', def: 'G F', to: '/my-files' },
-  { id: 'go-messages', group: 'Go to', label: 'Messages', def: 'G M', to: '/messages' },
+  { id: 'go-messages', group: 'Go to', label: 'People', def: 'G M', to: '/people' },
   { id: 'go-timetable', group: 'Go to', label: 'Timetable', def: 'G T', to: '/timetable' },
   { id: 'go-hub', group: 'Go to', label: 'Resource Hub', def: 'G R', to: '/resource-hub' },
   { id: 'go-collab', group: 'Go to', label: 'Collab documents', def: 'G D', to: '/collab' },

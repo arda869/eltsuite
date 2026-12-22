@@ -283,7 +283,7 @@ export function StudioSession() {
                   Back to the studio
                 </button>
                 {host && (
-                  <button type="button" className="btn primary" onClick={() => void endSession(id).then(() => (window.location.href = s.chatId ? `/messages?c=${encodeURIComponent(s.chatId)}` : '/recordings'))}>
+                  <button type="button" className="btn primary" onClick={() => void endSession(id).then(() => (window.location.href = s.chatId ? `/people?c=${encodeURIComponent(s.chatId)}` : '/recordings'))}>
                     Finish the session
                   </button>
                 )}
@@ -406,7 +406,7 @@ export function StudioSession() {
         </main>
         {chatOpen && s.chatId && (
           <aside className="rt-chat" aria-label="Session chat">
-            <header><span><b>Chat</b><span>{recording ? 'Quiet while you record: no sounds or notifications' : `${s.members.length} people · it stays in Messages afterwards`}</span></span><a className="rt-pill ghost" href={`/messages?c=${encodeURIComponent(s.chatId)}`} target="_blank" rel="noopener">Open in Messages</a></header>
+            <header><span><b>Chat</b><span>{recording ? 'Quiet while you record: no sounds or notifications' : `${s.members.length} people · it stays in People afterwards`}</span></span><a className="rt-pill ghost" href={`/people?c=${encodeURIComponent(s.chatId)}`} target="_blank" rel="noopener">Open in Messages</a></header>
             <div className="rt-chat-body">{chat && dir ? <Suspense fallback={<Loader label="Opening the chat" />}><ChatView c={chat} me={dir.me} dir={dir} teacher onBack={() => setChatOpen(false)} /></Suspense> : <Loader label="Opening the chat" />}</div>
           </aside>
         )}
@@ -482,7 +482,7 @@ export function RecordTogether({ onClose }: { onClose: () => void }) {
         picked={picked.map((p) => ({ key: p.key, name: p.name }))}
         onPick={(o) => { const p = list.find((x) => x.key === o.key); if (p) setPicked((x) => (x.some((y) => y.key === p.key) ? x : [...x, p])); }}
         onUnpick={(k) => setPicked((x) => x.filter((y) => y.key !== k))}
-        empty="No colleagues yet. Invite one from Colleagues and they’ll appear here."
+        empty="No colleagues yet. Invite one from People and they’ll appear here."
       />
     </Window>
   );

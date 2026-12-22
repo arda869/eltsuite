@@ -1,10 +1,8 @@
 /* Timetable: a calendar in paper and ink. The page fits the window; only the hours scroll.
    Classes are prefixed ttb- (tt- belongs to teacher-training forms). */
 
-/* Pages of the Timetable: 24 px at the sides, 16 px on a tablet or a phone, and no widest size. */
-:root .shell.shell:is(.ttb-shell, .ttc-shell) { --page-gutter: 24px; max-width: none; }
-:root .shell:is(.ttb-shell, .ttc-shell) > main { padding-inline: calc(var(--page-gutter) - var(--suite-gutter)); }
-@media (max-width: 1024px) { :root .shell.shell:is(.ttb-shell, .ttc-shell) { --page-gutter: 16px; } }
+/* The week and Call history keep every page's clear space at the sides (page-frame.css), at any width. */
+:root .shell:is(.ttb-shell, .ttc-shell) > main { padding-inline: var(--frame-out); }
 .ttb-shell { height: calc(100vh - var(--proxy-h, 0px)); height: calc(100dvh - var(--proxy-h, 0px)); min-height: 0; overflow: hidden; padding-bottom: 14px; gap: 14px; max-width: none; }
 .ttb-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; margin: -1px; }
 .ttb { flex: 1; min-height: 0; display: grid; grid-template-columns: 248px minmax(0, 1fr); gap: 16px; transition: grid-template-columns .26s cubic-bezier(.2, .8, .2, 1), gap .26s; }

@@ -2488,18 +2488,19 @@
       "questions": [
         "How do I add a colleague?",
         "Can I share with teachers outside my school?",
-        "Where are my colleague profiles?"
+        "Where are my colleague profiles?",
+        "Where did the Colleagues app go?"
       ],
-      "keywords": "connect with colleagues how do i add a colleague? can i share with teachers outside my school? where are my colleague profiles?",
-      "summary": "Colleagues keeps your teacher connections and shared work together.",
+      "keywords": "connect with colleagues how do i add a colleague? can i share with teachers outside my school? where are my colleague profiles? where did the colleagues app go? people",
+      "summary": "Your colleagues are in People, with your chats and what you share.",
       "steps": [
-        "Open Colleagues and use the available connection or invitation controls.",
-        "Confirm the intended person before sharing private teaching resources.",
-        "Use Messages or the relevant file-sharing controls to work together. A colleague connection does not automatically give access to all your classes and files."
+        "Open People from the apps list and choose Colleagues above the list. Teachers in your organisation are already there. The ones around now come first.",
+        "To add someone else, choose + and then Invite a colleague. Make a link and send it to them. They become your colleague when they say yes.",
+        "Choose a colleague to write to them. Beside the chat you’ll see what you’ve shared with each other, the classes you teach together and their profile. On a smaller screen, open it with the About button. Being colleagues doesn’t give anyone your classes or files until you share them."
       ],
-      "source": "src/pages/ColleaguesPage.tsx; src/pages/colleagues/Colleagues.tsx; src/pages/colleagues/Person.tsx",
-      "href": "/colleagues",
-      "action": "Open Colleagues",
+      "source": "src/pages/people/PeoplePage.tsx; src/pages/people/PersonPane.tsx; src/pages/people/Invite.tsx",
+      "href": "/people?show=colleagues",
+      "action": "Open People",
       "app": "colleagues",
       "requiresPilot": false,
       "requiresAi": false,
@@ -2517,18 +2518,19 @@
       "questions": [
         "How do I message a learner?",
         "Can I send a resource to a colleague?",
-        "How do I start a group chat?"
+        "How do I start a group chat?",
+        "Where did the Messages app go?"
       ],
-      "keywords": "send messages and share a resource in chat how do i message a learner? can i send a resource to a colleague? how do i start a group chat?",
-      "summary": "Messages supports conversations with your available learners and colleagues and sharing controls within chat.",
+      "keywords": "send messages and share a resource in chat how do i message a learner? can i send a resource to a colleague? how do i start a group chat? where did the messages app go? people find a message",
+      "summary": "Your chats with learners, colleagues and groups are in People.",
       "steps": [
-        "Open Messages and choose an existing conversation or the new-conversation controls.",
-        "Select the intended recipients, write your message and use the available attachment/resource controls when needed.",
-        "Check whether recipients also have access to the shared resource. Adjust Enter to send, message sounds and unread summaries in Settings."
+        "Open People from the apps list, or choose Messages in the top bar for the short list. New messages are under Waiting for you. Use + to start a chat or a group.",
+        "Choose a person and write to them. The + in the writing box adds formatting and questions. With colleagues it also shares material or starts a recording together. GIF adds a GIF.",
+        "To find something you wrote, type a word from it in the find box above the list. Turn Enter to send, sounds and email summaries on or off with the bell there, or in Settings."
       ],
-      "source": "src/pages/MessagesPage.tsx; src/pages/SettingsPage.tsx; src/pages/DocPage.tsx",
-      "href": "/messages",
-      "action": "Open Messages",
+      "source": "src/pages/people/PeoplePage.tsx; src/pages/MessagesPage.tsx; src/pages/SettingsPage.tsx",
+      "href": "/people",
+      "action": "Open People",
       "app": "messages",
       "requiresPilot": false,
       "requiresAi": false,
@@ -2553,7 +2555,7 @@
       "steps": [
         "Open Settings → This device → App and notifications and follow the device setup instructions.",
         "Allow browser notifications. On supported iPhone/iPad setups, use the installed home-screen app; device/browser permissions can still block notifications.",
-        "In Settings → Messages, adjust sounds, Enter to send and unread-message email summaries. Verify your email settings separately from push notifications."
+        "In Settings → People, adjust sounds, Enter to send and unread-message email summaries. Verify your email settings separately from push notifications."
       ],
       "source": "src/pages/SettingsPage.tsx; src/lib/push.ts",
       "href": "/settings",

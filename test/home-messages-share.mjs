@@ -17,8 +17,9 @@ try {
   console.log('PASS Home shows the teacher’s class');
 
   await page.goto(`${base}/messages`);
-  await page.getByRole('heading', { name: 'Messages', exact: true }).waitFor();
-  await page.getByRole('button', { name: '+ New' }).click();
+  await page.getByRole('heading', { name: 'People', exact: true }).waitFor();
+  await page.getByRole('button', { name: 'New', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'New chat', exact: true }).click();
   await page.getByRole('button', { name: /Notes to self/ }).click();
   await page.getByRole('region', { name: 'Message history' }).waitFor();
   const message = `Release check ${Date.now()}`;

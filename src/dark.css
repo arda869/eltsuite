@@ -71,9 +71,6 @@
 :root[data-theme='dark'] .routing-trial-card { background: var(--paper); }
 :root[data-theme='dark'] .routing-trial-error { color: color-mix(in srgb, #8b3030 50%, #fff); }
 
-/* pages/colleagues/colleagues.css */
-:root[data-theme='dark'] .clg-skel { background: var(--paper); }
-
 /* resourceHub/hub-editor.css */
 :root[data-theme='dark'] .rhe-old-drafts { background: var(--paper); }
 :root[data-theme='dark'] .rhe-changed { background: color-mix(in srgb, #f7e9d9 18%, var(--paper)); color: color-mix(in srgb, #7d4a26 40%, #fff); }
