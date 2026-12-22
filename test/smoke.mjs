@@ -7794,8 +7794,8 @@ const J = {
     if (await p.locator('button[id^="routing-model-"]').count() !== 1) throw Error('Search did not narrow the actions');
     await chooseSelect(p, outline, 'gpt-6.1-terra');
     await see(p, '.routing-savebar:has-text("1 unsaved change")', 'the pending choice');
-    p.once('dialog', dialog => dialog.dismiss());
     await p.locator('.hq-nav-i:has-text("Overview")').click();
+    await p.getByRole('dialog').filter({ hasText: 'Leave AI routing?' }).getByRole('button', { name: 'Keep editing', exact: true }).click();
     await see(p, '#routing-model-outline', 'unsaved choices protected when leaving');
     await p.getByRole('button', { name: 'Discard', exact: true }).click();
     if (!await showsModel(outline, 'gpt-6.1-sol')) throw Error('Discard did not restore the saved route');
