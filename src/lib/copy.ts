@@ -3,7 +3,7 @@ import { db } from './firebase';
 import { keyRef, notesRef, tasksCol } from './tasks';
 import { carryMedia, remap } from './fullcopy';
 import { newId } from './tasks';
-import { NEW_SELF_PRACTICE, withoutExam } from './itemKind';
+import { copyOfTask, NEW_SELF_PRACTICE, withoutExam } from './itemKind';
 import type { LessonMode } from './lessonMode';
 
 // Shared documents and slides in a copied task: keep working on the same ones, start with a
@@ -50,7 +50,8 @@ export async function copyTask(fromClass: string, fromItem: string, taskId: stri
   const ref = doc(tasksCol(toClass, toItem));
   const batch = writeBatch(db);
   const { data: d0, key } = await withMedia(fromClass, toClass, t.data() as DocumentData, k.exists() ? k.data() : {});
-  const data: DocumentData = { ...withoutExam(d0), content: await rewriteCollab(d0.content, collab) };
+  // No exam mode in the copy; one made from an exam-mode task starts hidden (copyOfTask).
+  const data: DocumentData = { ...copyOfTask(d0), content: await rewriteCollab(d0.content, collab) };
   // Keep its anchor in another lesson, so references copied with it still find it; a second copy
   // in the same lesson is a new activity with its own.
   data.anchor = fromClass === toClass && fromItem === toItem ? ref.id : data.anchor || taskId;
