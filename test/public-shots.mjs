@@ -209,10 +209,10 @@ const shots = {
     }, demo);
     await report(); return p.screenshot();
   },
-  // Tour: R1 a class, R3 Designer, R7 Rooms, R8 a learner’s answers.
+  // Tour: R1 a class, R3 Designer, R7 the Timetable, R8 a learner’s answers.
   async r1() { await go(`/class/${demo.classId}`, 2500); return p.screenshot(); },
   async r3() { await go('/design', 2500); return p.screenshot(); },
-  async r7() { await go('/rooms', 2500); return p.screenshot(); },
+  async r7() { await go('/timetable', 2500); return p.screenshot(); },
   async r8() { await shots['d5-after'](); await p.getByRole('button', { name: 'One learner' }).click().catch(() => {}); await p.waitForTimeout(800); await p.getByRole('button', { name: 'Maya Patel' }).first().click(); await p.waitForTimeout(1500); await quiet(); return p.screenshot(); },
 };
 

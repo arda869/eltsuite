@@ -599,7 +599,7 @@ const J = {
     await win.waitFor({ state: 'hidden' });
     await face.waitFor();
     await s.p.getByRole('button', { name: 'Cancel' }).click();
-    // Teaching live and Rooms hide Messages: no button, no chats, no faces.
+    // Teaching live hides Messages: no button, no chats, no faces.
     await s.p.evaluate(({ classId, itemId }) => {
       const fs = JSON.parse(localStorage.getItem('mockfs'));
       fs[`classes/${classId}/live/state`] = { teaching: true, itemId };
@@ -611,8 +611,9 @@ const J = {
     if (await s.p.locator('.msgs-btn, .dock-faces, .dock-bar .dock-win').count()) throw Error('Messages should hide while you teach live.');
     await s.p.goto(`${BASE}/rooms`);
     await s.p.waitForLoadState('networkidle');
-    // Rooms is a place like any other: Messages is in its bar.
-    await s.p.locator('.suite-topbar .msgs-btn').waitFor({ timeout: 10000 }).catch(() => { throw Error('Rooms should have the Messages button in its bar.'); });
+    // Rooms is part of the Timetable, a place like any other: Messages is in its bar.
+    await s.p.waitForURL('**/timetable');
+    await s.p.locator('.suite-topbar .msgs-btn').waitFor({ timeout: 10000 }).catch(() => { throw Error('The Timetable should have the Messages button in its bar.'); });
     return s;
   },
   'Confirmations name what goes, end “You can’t undo this.” and the button names the action': async b => {
@@ -6998,7 +6999,7 @@ const J = {
     await s.p.waitForFunction(() => Object.values(JSON.parse(localStorage.getItem('mockfs'))).some(m => m?.text === 'GIF' && JSON.stringify(m.content).includes('media.giphy.com/media/cat-one/giphy.gif')));
     return s;
   },
-  'Timetable: a class added, and Rooms': async (b) => {
+  'Timetable: a class added, its video rooms and calls': async (b) => {
     const s = await session(b);
     await s.p.goto(`${BASE}/timetable`);
     await see(s.p, '.ttb-grid, .ttb-sched', 'the timetable');
@@ -7039,8 +7040,18 @@ const J = {
     await axe(s.p, 'Timetable card', A11Y_FOUND);
     await s.p.keyboard.press('Escape');
     await s.p.goto(`${BASE}/rooms`);
-    await see(s.p, 'text=Class video rooms', 'Rooms');
-    await axe(s.p, 'Rooms', A11Y_FOUND);
+    await s.p.waitForURL('**/timetable');
+    await see(s.p, '.ttb-side h2:has-text("Video rooms")', 'the video rooms beside the week');
+    await s.p.getByRole('button', { name: 'Call a colleague or learner' }).click();
+    const call = s.p.getByRole('dialog', { name: 'Call a person' });
+    await call.getByRole('searchbox').fill('Mia');
+    await call.getByRole('button', { name: /^Video call with Mia/ }).waitFor();
+    await s.p.waitForTimeout(500);
+    await axe(s.p, 'Call a person', A11Y_FOUND);
+    await call.getByRole('link', { name: 'Call history' }).click();
+    await s.p.waitForURL('**/timetable?history');
+    await see(s.p, 'h1:has-text("Call history")', 'the call history');
+    await axe(s.p, 'Call history', A11Y_FOUND);
     return s;
   },
   'Account deletion confirmation': async (b) => {

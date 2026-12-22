@@ -8,9 +8,9 @@ import type { ClassDoc } from '../../lib/classes';
 import { strongAccent } from '../../lib/lessonStyle';
 import { external, joinText, joinUrl } from '../../lib/meetings';
 import type { Presence } from '../../lib/presence';
-import { dayKey, isNow, timeText, type Occurrence } from '../../lib/sessions';
+import { dayKey, isNow, type Occurrence } from '../../lib/sessions';
 import { theme } from '../../lib/themes';
-import { shortDay } from './dates';
+import { clock, shortDay } from './dates';
 import type { Calls } from './useCalls';
 
 // The timetable's video rooms: calls and meetings on now or today, then each class's own room,
@@ -18,7 +18,7 @@ import type { Calls } from './useCalls';
 
 export type Room = { key: string; name: string; line: string; color: string; icon: 'video' | 'phone'; hot: boolean; button?: string; label?: string; off?: boolean; go?: () => void };
 
-const when = (t: number) => (dayKey(t) === dayKey(Date.now()) ? 'today' : dayKey(t) === dayKey(Date.now() + 864e5) ? 'tomorrow' : shortDay(t)) + ', ' + timeText(t);
+const when = (t: number) => (dayKey(t) === dayKey(Date.now()) ? 'today' : dayKey(t) === dayKey(Date.now() + 864e5) ? 'tomorrow' : shortDay(t)) + ', ' + clock(t);
 
 export function useRooms({ classes, coming, waiting, calls, teachesOnline, onStart }: { classes: ClassDoc[]; coming: Occurrence[]; waiting: Record<string, Presence[]>; calls: Calls; teachesOnline: (o: Occurrence) => boolean; onStart: (o: Occurrence) => void }): Room[] {
   const open = useOpenCall();
@@ -31,7 +31,7 @@ export function useRooms({ classes, coming, waiting, calls, teachesOnline, onSta
       const k = callOn(c)!;
       const inIt = open?.chatId === c.id;
       const name = chatTitle(c, calls.uid);
-      return { key: c.id, name, line: `${k.byName.split(' ')[0]} called at ${timeText(k.at)}`, color: ink, icon: k.kind === 'video' ? 'video' : 'phone', hot: !inIt, button: inIt ? 'In it' : 'Join', label: inIt ? `You’re in the call with ${name}` : `Join the call with ${name}`, off: inIt, go: () => calls.join(c) };
+      return { key: c.id, name, line: `${k.byName.split(' ')[0]} called at ${clock(k.at)}`, color: ink, icon: k.kind === 'video' ? 'video' : 'phone', hot: !inIt, button: inIt ? 'In it' : 'Join', label: inIt ? `You’re in the call with ${name}` : `Join the call with ${name}`, off: inIt, go: () => calls.join(c) };
     });
   const meetings: Room[] = coming
     .filter((o) => o.s.kind === 'meeting' && o.s.online && (o.s.live || o.start < now + 864e5))
@@ -53,10 +53,10 @@ export function useRooms({ classes, coming, waiting, calls, teachesOnline, onSta
     if (!c.video?.url) return { ...base, line: 'Setting up the room', hot: false };
     if (c.video.paused) return { ...base, line: 'Paused until next month', hot: false };
     // A lesson in the classroom has no video, so its room stays shut while it is on.
-    if (soon && !online) return { ...base, line: now >= nx!.start ? 'In person now' : `In person at ${timeText(nx!.start)}`, hot: false };
+    if (soon && !online) return { ...base, line: now >= nx!.start ? 'In person now' : `In person at ${clock(nx!.start)}`, hot: false };
     const learners = `${c.learnerCount ?? 0} ${c.learnerCount === 1 ? 'learner' : 'learners'}`;
-    const next = !nx ? learners : soon ? (now >= nx.start ? 'on now' : `starts ${timeText(nx.start)}`) : `${online ? 'next' : 'next in person'} ${when(nx.start)}`;
-    const line = n && !inIt ? `${n} waiting${nx && online && nx.start < now + 864e5 ? ` · ${now >= nx.start ? 'on now' : `starts ${timeText(nx.start)}`}` : ''}` : next[0].toUpperCase() + next.slice(1);
+    const next = !nx ? learners : soon ? (now >= nx.start ? 'on now' : `starts ${clock(nx.start)}`) : `${online ? 'next' : 'in person'} ${when(nx.start)}`;
+    const line = n && !inIt ? `${n} waiting${nx && online && nx.start < now + 864e5 ? ` · ${now >= nx.start ? 'on now' : `starts ${clock(nx.start)}`}` : ''}` : next[0].toUpperCase() + next.slice(1);
     return { ...base, line, hot: !inIt && (n > 0 || soon), button: inIt ? 'In it' : 'Open', label: inIt ? `You’re in ${c.name}’s room` : `Open ${c.name}’s room`, off: inIt, go: () => void joinClassVideo(c, true) };
   });
   rooms.sort((a, b) => Number(b.hot) - Number(a.hot) || Number(!!b.off) - Number(!!a.off) || a.at - b.at || a.name.localeCompare(b.name));

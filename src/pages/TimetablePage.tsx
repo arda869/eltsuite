@@ -215,7 +215,9 @@ function Week() {
   );
   const mine = (o: Occurrence) => o.s.owner === uid || !!cls(o.s.classId);
   const colorOf = (o: Occurrence) => (o.s.kind === 'class' ? theme(cls(o.s.classId)?.themeColor).accent : 'var(--ink)');
-  const subOf = (o: Occurrence) => (o.s.kind === 'class' ? cls(o.s.classId)?.name ?? '' : (o.s.attendees ?? []).length ? `Meeting with ${[o.s.owner !== uid ? o.s.ownerName : '', ...(o.s.attendees ?? []).filter((a) => a !== uid).map((a) => o.s.names?.[a] ?? 'a colleague')].filter(Boolean).join(', ')}` : 'Meeting');
+  const itemOf = (s: Session) => (s.itemId ? (items[s.classId ?? ''] ?? []).find((i) => i.id === s.itemId) : undefined);
+  // The class, or, when the session is named after its class, its lesson.
+  const subOf = (o: Occurrence) => (o.s.kind === 'class' ? (cls(o.s.classId)?.name === o.s.title ? itemOf(o.s)?.title ?? '' : cls(o.s.classId)?.name ?? '') : (o.s.attendees ?? []).length ? `Meeting with ${[o.s.owner !== uid ? o.s.ownerName : '', ...(o.s.attendees ?? []).filter((a) => a !== uid).map((a) => o.s.names?.[a] ?? 'a colleague')].filter(Boolean).join(', ')}` : 'Meeting');
   const shown = (o: Occurrence) => !hidden.includes(o.s.kind === 'meeting' ? 'meetings' : o.s.classId ?? '');
 
   const { from, to, days } = span(view, anchor);
@@ -229,7 +231,6 @@ function Week() {
   const all = [...occurrences(sessions, from, to), ...loneIn(from, to)].filter(shown);
   // What is next in every class and meeting, and who is waiting in the rooms about to be used.
   const coming = occurrences(sessions, Date.now() - 3 * 3600e3, Date.now() + 14 * 864e5).filter((o) => o.end > Date.now());
-  const itemOf = (s: Session) => (s.itemId ? (items[s.classId ?? ''] ?? []).find((i) => i.id === s.itemId) : undefined);
   const teachesOnline = (o: Occurrence) => o.s.online && (o.s.kind === 'meeting' || !o.s.itemId || hasVideoRoom(modeOfItem(itemOf(o.s))));
   const ownRoom = (o: Occurrence) => o.s.kind === 'class' && teachesOnline(o) && !external(o.s);
   const inVideo = useInVideo([...new Set([...coming.filter((o) => ownRoom(o) && o.start < Date.now() + 3600e3).map((o) => o.s.classId!), ...(picked && ownRoom(picked.ev.o) ? [picked.ev.o.s.classId!] : [])])]);

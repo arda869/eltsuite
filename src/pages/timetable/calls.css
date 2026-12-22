@@ -45,11 +45,10 @@
 .rm-callfoot .btn { display: inline-flex; align-items: center; gap: 6px; }
 
 /* Search */
-.rm-search { position: relative; display: flex; align-items: center; margin-top: 4px; }
-.rm-search svg { position: absolute; left: 14px; color: var(--muted); pointer-events: none; }
-.rm-search input { width: 100%; height: 44px; padding: 0 14px 0 40px; border: 1px solid transparent; border-radius: 12px; background: var(--surface); color: var(--ink); font-size: 14px; outline: none; transition: border-color .15s, background .15s; }
-.rm-search input::placeholder { color: var(--muted); }
-.rm-search input:focus { border-color: var(--accent); background: var(--paper); }
+.rm-search { display: flex; align-items: center; gap: 8px; height: 38px; margin-top: 4px; padding: 0 12px; border: 1px solid var(--hair-strong); border-radius: 10px; background: var(--paper); color: var(--muted); }
+.rm-search:focus-within { border-color: var(--accent-strong, var(--accent)); box-shadow: 0 0 0 1px var(--accent-strong, var(--accent)); }
+.rm-search input { flex: 1; min-width: 0; font-size: 14px; color: var(--ink); }
+.rm-search input:focus { outline: 0; box-shadow: none; }
 
 /* Call history: the list, and one call in detail */
 .rm-back { display: inline-flex; align-items: center; gap: 6px; align-self: flex-start; margin-bottom: 8px; font-size: 13px; font-weight: 600; color: var(--muted); text-decoration: none; }
