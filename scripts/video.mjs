@@ -3,6 +3,7 @@
 // only the class's members can see. Runs every 15 minutes from GitHub Actions, with DAILY_API_KEY.
 import { initializeApp, applicationDefault } from 'firebase-admin/app';
 import { getFirestore } from 'firebase-admin/firestore';
+import { tidyRecordings } from '../functions/learning/recording-core.js';
 
 const KEY = process.env.DAILY_API_KEY;
 if (!KEY) {
@@ -55,9 +56,22 @@ const POOL = Number(process.env.CALL_POOL || 24);
 const pool = db.collection('callRooms');
 const all = await pool.get();
 
+// ------------------------------------------------------------------ recordings of online lessons
+// Stops those whose lesson has ended, finds the finished files, and deletes each one on its date.
+// Daily bills recorded minutes on their own, so they count towards the organisation's call minutes.
+let recorded = new Map();
+try {
+  const d = new Date();
+  const r = await tidyRecordings({ db, api, monthStart: Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1) });
+  recorded = r.seconds;
+  console.log(`Recordings: ${r.stopped} stopped, ${r.ready} ready, ${r.deleted} deleted, ${r.problems} to try again.`);
+} catch (e) {
+  console.error('Recordings could not be tidied', e?.message);
+}
+
 // ------------------------------------------------------------------ call minutes, against organisations' limits
 // Each organisation can have a limit of call minutes a month (orgs/{id}.limits.callMinutes). Minutes
-// are the length of every call in its rooms, from Daily, counted from the 1st of the month (UTC):
+// are the length of every call in its rooms and of every recording, from Daily, counted from the 1st of the month (UTC):
 // its classes' rooms, and ready rooms its teachers took (remembered in callUse, as used rooms go).
 // Past the limit, its classes' rooms do not open until the next month and its teachers start no new
 // call (firestore.rules, callRooms); under it again, they open.
@@ -102,8 +116,9 @@ try {
   }
   for (const [id, od] of orgs) {
     const o = od.data();
-    const used = Math.round(minutes.get(id) ?? 0);
-    if (o.usage?.month !== month || Math.round(o.usage?.callMinutes ?? -1) !== used) await od.ref.update({ 'usage.callMinutes': used, 'usage.month': month });
+    const taped = Math.round((recorded.get(id) ?? 0) / 60);
+    const used = Math.round(minutes.get(id) ?? 0) + taped;
+    if (o.usage?.month !== month || Math.round(o.usage?.callMinutes ?? -1) !== used || (o.usage?.recordedMinutes ?? 0) !== taped) await od.ref.update({ 'usage.callMinutes': used, 'usage.recordedMinutes': taped, 'usage.month': month });
     const limit = o.limits?.callMinutes;
     const over = typeof limit === 'number' && used >= limit;
     for (const c of classRooms.get(id) ?? []) {

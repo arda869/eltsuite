@@ -245,6 +245,7 @@ jobs:
           node --input-type=module -e 'import fs from "node:fs"; fs.writeFileSync("functions/.env.lesson-lit", "ELT_AI_MODEL=gpt-6.1-sol\nELT_AI_ENABLED=true\n");'
           node functions/video/preflight.mjs
           node functions/linguistics/preflight.mjs
+          node functions/learning/recording-preflight.mjs
           # Source discovery must see the same connection flag as the deployed runtime.
           set -a
           . functions/.env.lesson-lit

@@ -19,6 +19,7 @@ export { mediaScriptAccess, issueMediaScriptQr, clearMediaScriptSessions } from 
 export { requestInvitation } from './accounts/invitations.js';
 export { requestAccountEmail, deliverAccountEmail, retryAccountEmails, cleanAccountEmailJobs } from './accounts/auth-email.js';
 export { startCallRoom, endCallRoom } from './learning/call-rooms.js';
+export { lessonRecording } from './learning/recordings.js';
 export { buildLearningReport, reportEndedLesson, reportInactiveLessons } from './learning/reports.js';
 // The one piece of ELT Suite that runs on a server: a super admin signs in as a teacher or a
 // learner, to see ELT Suite exactly as they do. Only super admins (the owner, or someone in

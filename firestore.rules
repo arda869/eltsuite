@@ -797,7 +797,8 @@ service cloud.firestore {
       // Where the teacher is in a lesson
       match /live/{docId} {
         allow read: if viewsClass(classId) || memberOf(classId);
-        allow write: if teachesClass(classId);
+        // “This lesson is being recorded” is the server's to put up and take down.
+        allow write: if teachesClass(classId) && docId != 'recording';
       }
 
       // Discussion board. Learners see approved, visible threads and posts plus their own;
@@ -1165,6 +1166,18 @@ service cloud.firestore {
         allow read: if signedIn();
         allow write: if isOwner() && slot in ['lobby', 'question', 'hurry', 'leaderboard', 'podium'];
       }
+    }
+
+    // Recordings of online lessons (functions/learning/recording-core.js makes, stops, opens and
+    // deletes them). The class's teachers see them all; learners only those shared with the class.
+    // From a browser, sharing is the one thing that can change.
+    match /lessonRecordings/{id} {
+      allow read: if teachesClass(resource.data.classId)
+        || (resource.data.shared == true && memberOf(resource.data.classId));
+      allow update: if teachesClass(resource.data.classId)
+        && resource.data.status == 'ready'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['shared'])
+        && request.resource.data.shared is bool;
     }
 
     match /voicePreviews/{voice} {
