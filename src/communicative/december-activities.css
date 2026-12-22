@@ -125,7 +125,7 @@
 .ca-live-progress .ca-progress-people { max-height: 280px; gap: 0; border-top: 1px solid var(--hair); }
 .ca-live-progress .ca-progress-people > button { min-height: 36px; padding: 6px 8px; gap: 8px; border: 0; border-bottom: 1px solid var(--hair); border-radius: 0; background: none; text-align: left; cursor: pointer; }
 .ca-live-progress .ca-progress-people > button:hover { background: var(--tint); }
-.ca-live-progress .ca-progress-people > button.selected { background: color-mix(in srgb, var(--accent) 14%, transparent); box-shadow: inset 3px 0 0 var(--accent); }
+.ca-live-progress .ca-progress-people > button.selected { background: var(--row-on); border-radius: 8px; }
 .ca-live-progress .ca-progress-people > button.st-notStarted { opacity: .75; }
 .ca-live-progress .ca-progress-people small { margin-left: 4px; font: 500 12px var(--sans); color: var(--muted); font-variant-numeric: tabular-nums; }
 .ca-live-progress .ca-progress-response { margin: 0; padding: 12px 16px; border-top: 1px solid var(--hair-strong); }

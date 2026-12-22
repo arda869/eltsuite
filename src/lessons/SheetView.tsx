@@ -669,7 +669,6 @@ export function PaperBar({ look, onChange, gaps, writing, online, content, onPla
         </label>
       )}
       {choice && <PlaceControl choice={choice} onPlace={onPlace} />}
-      {/* A different instruction on paper is written with the task, under its screen instruction. */}
       {online.length > 0 && <span className="sh-pb-online">Online only, not printed: {online.join(', ')}</span>}
     </div>
   );

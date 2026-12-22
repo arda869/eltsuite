@@ -5,10 +5,11 @@ import { createPortal } from 'react-dom';
 import type { Editor, JSONContent } from '@tiptap/react';
 import { NodeSelection, TextSelection, type SelectionBookmark, type Transaction } from '@tiptap/pm/state';
 import { HOVER_HIDE_MS } from './hoverTiming';
-import type { Node as PMNode } from '@tiptap/pm/model';
 import { freshIds, writeClip } from '../lib/clip';
 import { UiIcon } from '../components/UiIcon';
 import { deleteWithUndo } from './deleteWithUndo';
+import { dragBlock, nodeAtSafe } from './liftDrag';
+import { dragInline } from './nodes';
 
 // What you can do with one part of a task, from its six-dot handle: turn a paragraph into a
 // heading or a list, duplicate, copy, cut, move up or down, delete. Like Notion.
@@ -58,7 +59,7 @@ export function BlockMenu({ editor, pos: start, anchor, space, onClose, actionsO
     onClose();
     if (focus) editor.view.focus();
   };
-  const node: PMNode | null = editor.state.doc.nodeAt(pos);
+  const node = nodeAtSafe(editor.state.doc, pos);
   useLayoutEffect(() => {
     const r = ref.current?.getBoundingClientRect();
     if (!r) return;
@@ -67,7 +68,7 @@ export function BlockMenu({ editor, pos: start, anchor, space, onClose, actionsO
   }, [anchor]);
   // Opening the menu selects the part, so it shows what Delete, Ctrl+C and Ctrl+X act on.
   useEffect(() => {
-    const n = editor.state.doc.nodeAt(pos);
+    const n = nodeAtSafe(editor.state.doc, pos);
     if (n && !(editor.state.selection instanceof NodeSelection && editor.state.selection.from === pos)) {
       try {
         editor.view.dispatch(editor.state.tr.setSelection(NodeSelection.create(editor.state.doc, pos)));
@@ -94,7 +95,7 @@ export function BlockMenu({ editor, pos: start, anchor, space, onClose, actionsO
     };
     const key = (e: KeyboardEvent) => {
       if (e.key === 'Escape') return e.preventDefault(), e.stopPropagation(), dismiss(true);
-      const n = editor.state.doc.nodeAt(pos);
+      const n = nodeAtSafe(editor.state.doc, pos);
       if (!n || !editor.isEditable) return;
       const mod = e.ctrlKey || e.metaKey;
       const gone = () => editor.view.dispatch(editor.state.tr.delete(pos, pos + n.nodeSize).scrollIntoView());
@@ -251,128 +252,44 @@ export function BlockMenu({ editor, pos: start, anchor, space, onClose, actionsO
 }
 
 // The Notion-style handle that appears beside every top-level part (paragraphs, headings, lists,
-// tables, activities, boxes): drag it to move the part, click it for the menu. On the same line, just
-// before it, a + adds an empty line below the part. Both are placed from one position, so they never
-// overlap. Activities keep their own grips inside as well.
+// tables, activities, boxes): drag it to move the part, click it for the menu. Under it, on
+// the line it draws, a + adds an empty line below the part. Both stand in the edge of the page. Inside a sub-task, its parts have them too.
 export function BlockHandles({ editor, host, space, elements }: { editor: Editor; host: HTMLElement | null; space: string; /** Parts that have their own grip in an element bar (ElementBar). */ elements?: (type: string) => boolean }) {
-  const [hover, setHover] = useState<{ pos: number; top: number; left: number; below: number; own: boolean } | null>(null);
+  const [hover, setHover] = useState<{ pos: number; top: number; left: number; below: number; own: boolean; lifted: boolean } | null>(null);
   const [shown, setShown] = useState(false);
   const [menu, setMenu] = useState<{ pos: number; anchor: DOMRect } | null>(null);
   const hide = useRef(0);
   const later = () => { window.clearTimeout(hide.current); hide.current = window.setTimeout(() => setShown(false), HOVER_HIDE_MS); };
   const keep = () => window.clearTimeout(hide.current);
-  // Where the caret was before a drag from the handle, so a drag that ends without a drop puts it back.
-  const beforeDrag = useRef<{ sel: SelectionBookmark; doc: PMNode } | null>(null);
-  const dropped = useRef(false);
-  // Moving a whole block (by this handle or a question's own grip): it lands between blocks,
-  // in the space nearest the pointer, with a line showing where. Never inside another line.
+  // A part can also be picked up by itself, before it is clicked: the browser's own drag gives way to ours.
   useEffect(() => {
-    const el = host;
-    if (!el) return;
-    const view = editor.view;
-    const line = document.createElement('div');
-    line.className = 'block-drop-line';
-    // What is being moved: a block anywhere, top-level or inside a sub-task.
-    const moving = () => {
-      const sel = view.state.selection;
-      return (view as unknown as { dragging: unknown }).dragging && sel instanceof NodeSelection && sel.node.isBlock ? sel : null;
-    };
-    // The gaps between blocks, at the top level or inside the sub-task under the pointer (not for
-    // a sub-task itself: sub-tasks don't go inside each other).
-    const targetOf = (x: number, y: number, sel: NodeSelection) => {
-      let base = 0;
-      let parent = view.state.doc;
-      let box = view.dom.getBoundingClientRect();
-      const hit = document.elementFromPoint(x, y)?.closest('.subtask-node .st-ed-body');
-      if (hit && sel.node.type.name !== 'subTask') {
-        const pos = view.posAtDOM(hit, 0);
-        const $p = view.state.doc.resolve(pos);
-        for (let d = $p.depth; d > 0; d--)
-          if ($p.node(d).type.name === 'subTask') {
-            const start = $p.before(d);
-            // Not into the block being moved
-            if (start >= sel.from && start < sel.to) break;
-            base = start + 1;
-            parent = $p.node(d);
-            box = hit.getBoundingClientRect();
-            break;
-          }
-      }
-      let at = { pos: base + parent.content.size, y: 0 };
-      let last: DOMRect | null = null;
-      let found = false;
-      parent.forEach((_n, off) => {
-        if (found) return;
-        const d = view.nodeDOM(base + off) as HTMLElement | null;
-        if (!d?.getBoundingClientRect) return;
-        const r = d.getBoundingClientRect();
-        if (y < r.top + r.height / 2) {
-          // halfway into the space above this block
-          at = { pos: base + off, y: last ? (last.bottom + r.top) / 2 : r.top - 3 };
-          found = true;
-        }
-        last = r;
-      });
-      if (!found && last) at = { pos: base + parent.content.size, y: (last as DOMRect).bottom + 3 };
-      return { ...at, left: box.left, width: box.width };
-    };
-    const clear = () => line.remove();
-    const over = (e: DragEvent) => {
-      const sel = moving();
-      if (!sel) return;
+    const pm = editor.view.dom as HTMLElement;
+    const grab = (e: DragEvent) => {
+      const t = e.target;
+      if (!editor.isEditable || !(t instanceof HTMLElement)) return;
+      // Only the part itself: rows and cards inside an activity have drags of their own.
+      const el = t.matches('.react-renderer, [data-node-view-wrapper]') ? t : null;
+      if (!el || !pm.contains(el)) return;
+      let pos = -1;
+      try { pos = editor.view.posAtDOM(el, 0, -1); } catch { return; }
+      const holds = (p: number) => { const d = nodeAtSafe(editor.state.doc, p) && editor.view.nodeDOM(p); return d instanceof HTMLElement && (d === el || d.contains(el) || el.contains(d)); };
+      const at = [pos, pos - 1].find((p) => p >= 0 && holds(p));
+      const n = at === undefined ? null : nodeAtSafe(editor.state.doc, at);
+      if (at === undefined || !n || n.isText) return;
       e.preventDefault();
       e.stopPropagation();
-      if (e.dataTransfer) e.dataTransfer.dropEffect = 'move';
-      const t = targetOf(e.clientX, e.clientY, sel);
-      const same = t.pos === sel.from || t.pos === sel.to;
-      line.style.cssText = `left:${t.left}px;width:${t.width}px;top:${t.y}px;opacity:${same ? 0.35 : 1}`;
-      if (!line.isConnected) document.body.append(line);
+      if (n.isInline) dragInline(editor, at, { clientX: e.clientX, clientY: e.clientY, now: true }, () => undefined);
+      else dragBlock(editor, at, e, { now: true, onStart: () => setShown(false) });
     };
-    const drop = (e: DragEvent) => {
-      const sel = moving();
-      if (!sel) return;
-      e.preventDefault();
-      e.stopPropagation();
-      clear();
-      const t = targetOf(e.clientX, e.clientY, sel).pos;
-      (view as unknown as { dragging: unknown }).dragging = null;
-      if (t === sel.from || t === sel.to) return;
-      dropped.current = true;
-      const node = sel.node;
-      const tr = view.state.tr;
-      // A sub-task always keeps a line: moving out its only block leaves an empty one.
-      const $f = view.state.doc.resolve(sel.from);
-      if ($f.parent.type.name === 'subTask' && $f.parent.childCount === 1) tr.replaceWith(sel.from, sel.to, view.state.schema.nodes.paragraph.create());
-      else tr.delete(sel.from, sel.to);
-      const at = tr.mapping.map(t, -1);
-      try {
-        tr.insert(at, node);
-        tr.setSelection(NodeSelection.create(tr.doc, at));
-      } catch {
-        return; // it doesn't fit there
-      }
-      view.dispatch(tr.scrollIntoView());
-      view.focus();
-    };
-    const leave = (e: DragEvent) => !el.contains(e.relatedTarget as Node) && clear();
-    el.addEventListener('dragover', over, true);
-    el.addEventListener('drop', drop, true);
-    el.addEventListener('dragleave', leave);
-    window.addEventListener('dragend', clear);
-    return () => {
-      el.removeEventListener('dragover', over, true);
-      el.removeEventListener('drop', drop, true);
-      el.removeEventListener('dragleave', leave);
-      window.removeEventListener('dragend', clear);
-      clear();
-    };
-  }, [editor, host]);
+    pm.addEventListener('dragstart', grab, true);
+    return () => pm.removeEventListener('dragstart', grab, true);
+  }, [editor]);
   useEffect(() => {
     const el = host;
     if (!el) return;
     const pm = editor.view.dom;
     const move = (e: MouseEvent) => {
-      if (document.body.classList.contains('is-dragging-inline')) return;
+      if (document.body.matches('.is-dragging-inline, .is-dragging-block')) return;
       let t = e.target as HTMLElement | null;
       if (!editor.isEditable) return setShown(false);
       if (t?.closest('.block-handle, .block-menu, .line-add')) return keep();
@@ -387,9 +304,20 @@ export function BlockHandles({ editor, host, space, elements }: { editor: Editor
         if (pos < 0 && editor.view.nodeDOM(off) === t) pos = off;
       });
       if (pos < 0) return;
+      // Inside a sub-task, each of its parts has its own handles; its letter and margin are the sub-task's.
+      const inner = editor.state.doc.nodeAt(pos);
+      const body = inner?.type.name === 'subTask' ? t.querySelector<HTMLElement>('.st-ed-body') : null;
+      if (body && e.clientX >= body.getBoundingClientRect().left && e.clientY >= body.getBoundingClientRect().top) {
+        const start = pos + 1;
+        inner!.forEach((_n, off) => {
+          const d = editor.view.nodeDOM(start + off);
+          if (d instanceof HTMLElement && e.clientY >= d.getBoundingClientRect().top - 2 && e.clientY <= d.getBoundingClientRect().bottom + 2) { pos = start + off; t = d; }
+        });
+      }
       const isTable = editor.state.doc.nodeAt(pos)?.type.name === 'table';
-      // Elements (questions, boxes, tables…) have one grip, in their own bar (ElementBar).
+      // Once an element (a question, a box, a table…) is being edited, its dots are in its rail (ElementBar).
       const own = !!elements?.(editor.state.doc.nodeAt(pos)?.type.name ?? '');
+      const lifted = own && t.matches('.el-lift');
       keep();
       const r = t.getBoundingClientRect();
       const w = el.getBoundingClientRect();
@@ -403,7 +331,7 @@ export function BlockHandles({ editor, host, space, elements }: { editor: Editor
       const top = isTable ? (r.top - w.top) / z - 14 : (r.top - w.top) / z + Math.min(lh, 24, r.height / z) / 2;
       const left = (r.left - w.left) / z - HANDLE_GAP;
       const below = (r.bottom + gap - w.top) / z;
-      setHover((old) => (old && old.pos === pos && old.own === own && Math.abs(old.top - top) < 0.5 && Math.abs(old.left - left) < 0.5 && Math.abs(old.below - below) < 0.5 ? old : { pos, top, left, below, own }));
+      setHover((old) => (old && old.pos === pos && old.own === own && old.lifted === lifted && Math.abs(old.top - top) < 0.5 && Math.abs(old.left - left) < 0.5 && Math.abs(old.below - below) < 0.5 ? old : { pos, top, left, below, own, lifted }));
       setShown(true);
     };
     const leave = () => later();
@@ -423,34 +351,9 @@ export function BlockHandles({ editor, host, space, elements }: { editor: Editor
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [editor, host]);
   if (!hover && !menu) return null;
-  const node = hover ? editor.state.doc.nodeAt(hover.pos) : null;
+  // Deleting can leave the document shorter than the place last pointed at, so it is looked up with care.
+  const node = hover ? nodeAtSafe(editor.state.doc, hover.pos) : null;
   const visible = shown || !!menu;
-  const startDrag = (e: React.DragEvent) => {
-    if (!hover) return;
-    const view = editor.view;
-    beforeDrag.current = { sel: view.state.selection.getBookmark(), doc: view.state.doc };
-    dropped.current = false;
-    const sel = NodeSelection.create(view.state.doc, hover.pos);
-    view.dispatch(view.state.tr.setSelection(sel));
-    const slice = sel.content();
-    const { dom, text } = view.serializeForClipboard(slice);
-    e.dataTransfer.clearData();
-    e.dataTransfer.setData('text/html', dom.innerHTML);
-    e.dataTransfer.setData('text/plain', text);
-    e.dataTransfer.effectAllowed = 'copyMove';
-    const blockDom = view.nodeDOM(hover.pos) as HTMLElement | null;
-    if (blockDom) e.dataTransfer.setDragImage(blockDom, 0, 0);
-    (view as unknown as { dragging: unknown }).dragging = { slice, move: true };
-  };
-  // A drag that ends without a drop leaves the caret where it was, not the whole part selected.
-  const endDrag = () => {
-    setShown(false);
-    const saved = beforeDrag.current;
-    beforeDrag.current = null;
-    if (dropped.current || !saved || saved.doc !== editor.state.doc) return;
-    (editor.view as unknown as { dragging: unknown }).dragging = null;
-    restoreSelection(editor, saved.sel);
-  };
   // + adds an empty line under the part and puts the caret in it.
   const addLine = () => {
     if (!hover || !node) return;
@@ -465,16 +368,15 @@ export function BlockHandles({ editor, host, space, elements }: { editor: Editor
   const cls = visible ? '' : ' is-away';
   return (
     <>
-      {hover && (
+      {hover && node && (
         <>
-          <button type="button" className={'line-add' + cls} style={{ top: hover.top, left: hover.left - PLUS_GAP }} aria-label="Add a line below" data-tip="Add a line below. Type / in it to add anything." tabIndex={visible ? 0 : -1} onMouseDown={(e) => { e.preventDefault(); e.stopPropagation(); addLine(); }} onClick={(e) => { if (e.detail === 0) addLine(); }} onMouseEnter={keep} onMouseLeave={later}>
+          <button type="button" className={'line-add' + cls} style={{ top: hover.below, left: hover.left }} aria-label="Add a line below" data-tip="Add a line below. Type / in it to add anything." tabIndex={visible ? 0 : -1} onMouseDown={(e) => { e.preventDefault(); e.stopPropagation(); addLine(); }} onClick={(e) => { if (e.detail === 0) addLine(); }} onMouseEnter={keep} onMouseLeave={later}>
             <UiIcon name="plus" />
           </button>
           <span className={'line-add-guide' + cls} style={{ top: hover.below }} aria-hidden="true" />
-          {!hover.own && <span
+          {!hover.lifted && <span
             className={'block-handle' + cls}
             style={{ top: hover.top, left: hover.left }}
-            draggable
             role="button"
             tabIndex={visible ? 0 : -1}
             aria-label={node?.type.name==='table'?'Table: drag to move, click for options':'Drag to move, click for options'}
@@ -482,8 +384,8 @@ export function BlockHandles({ editor, host, space, elements }: { editor: Editor
             onKeyDown={e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();setMenu({pos:hover.pos,anchor:e.currentTarget.getBoundingClientRect()});}}}
             onMouseEnter={keep}
             onMouseLeave={() => !menu && later()}
-            onDragStart={startDrag}
-            onDragEnd={endDrag}
+            onMouseDown={(e) => e.preventDefault()}
+            onPointerDown={(e) => { if (e.button === 0) dragBlock(editor, hover.pos, e, { onStart: () => (setMenu(null), setShown(false)) }); }}
             onClick={(e) => setMenu({ pos: hover.pos, anchor: e.currentTarget.getBoundingClientRect() })}
           >
             <svg width="10" height="16" viewBox="0 0 10 16" aria-hidden="true">
@@ -492,13 +394,12 @@ export function BlockHandles({ editor, host, space, elements }: { editor: Editor
           </span>}
         </>
       )}
-      {menu && <BlockMenu editor={editor} pos={menu.pos} anchor={menu.anchor} space={space} onClose={() => (setMenu(null), setShown(false))} />}
+      {menu && <BlockMenu editor={editor} pos={menu.pos} anchor={menu.anchor} space={space} actionsOnly={!!hover?.own && hover.pos === menu.pos} onClose={() => (setMenu(null), setShown(false))} />}
     </>
   );
 }
 
-// The handle sits just before the text, and the + just before the handle (screen px at 100%).
+// The handle and the + sit just before the text (screen px at 100%).
 const HANDLE_GAP = 22;
 // How far the page can scroll before an open block menu closes (px).
 const SCROLL_SLACK = 40;
-const PLUS_GAP = 24;

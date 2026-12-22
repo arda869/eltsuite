@@ -1,4 +1,5 @@
 import { refreshRefs, refTargets, refText, resolveRef, type RefAttrs } from './identity';
+import { strongAccent } from './lessonStyle';
 import { configFromNode, type ActivityConfig } from '../communicative/model';
 import { gameAnswerKey } from '../communicative/gameModel';
 import { tilesKeyText } from '../communicative/tiles';
@@ -863,9 +864,9 @@ export function flattenTask(t: ExportTask, lessonStyle: import('./lessonStyle').
         node.content?.forEach((c) => walk(c));
         subtaskLabel = previousLabel;
         cur = prev;
-        // A sub-task can have its own instruction for paper ("Circle" for "Tap").
-        const paperOwn = typeof a.paperInstr === 'string' && a.paperInstr.trim();
-        cur.push({ kind: 'subtask', letter, text: String(paperOwn || a.instr || ''), blocks: inner, ...(!paperOwn && richWordsOf(a, 'instr') ? { runs: richOr(a, 'instr', '') } : {}) });
+        // One instruction serves screen and paper. Older files may have words for paper only.
+        const older = !String(a.instr ?? '').trim() && String(a.paperInstr ?? '').trim();
+        cur.push({ kind: 'subtask', letter, text: String(older || a.instr || ''), blocks: inner, ...(!older && richWordsOf(a, 'instr') ? { runs: richOr(a, 'instr', '') } : {}) });
         return;
       }
       case 'media':
@@ -903,9 +904,10 @@ export function flattenTask(t: ExportTask, lessonStyle: import('./lessonStyle').
     if (node.attrs?.noCorrectAnswer) { answers.splice(beforeAnswers); marks = beforeMarks; }
   };
   // A formatted instruction keeps its bold, colour, IPA and word stress on paper too.
-  // An instruction written for paper replaces the online one.
-  const paperInstr = t.print?.instr?.trim();
-  const effectiveInstrDoc = t.print?.instrDoc ?? (paperInstr ? null : t.instrDoc);
+  // One instruction serves screen and paper. Older files may have words for paper only.
+  const older = !t.instructions?.trim() && !t.instrDoc ? t.print : undefined;
+  const instructions = older?.instr?.trim() || t.instructions;
+  const effectiveInstrDoc = older ? older.instrDoc ?? null : t.instrDoc;
   const instrRuns = effectiveInstrDoc ? (effectiveInstrDoc.content ?? []).flatMap((p, i) => [...(i ? [{ t: ' ' }] : []), ...runsOf(p.content)]) : undefined;
   (t.content.content ?? []).forEach((c) => walk(c));
   const inlineRefs = (node: JSONContent) => {
@@ -942,11 +944,11 @@ export function flattenTask(t: ExportTask, lessonStyle: import('./lessonStyle').
     }
   }
   if (glossary.length) blocks.push({ kind: 'glossary', items: glossary.map(({ word, d }) => ({ word: word.trim(), d })) });
-  // Young learner: the pictures of what to do, from the instruction's verbs (the paper instruction if there is one).
-  const icons = lessonStyle === 'young' ? youngIcons(t.print?.icon && t.print.icon !== 'same' ? t.print.icon : t.ylIcon, t.content, paperInstr || t.instructions) : [];
+  // Young learner: the pictures of what to do, from the instruction's verbs.
+  const icons = lessonStyle === 'young' ? youngIcons(t.print?.icon && t.print.icon !== 'same' ? t.print.icon : t.ylIcon, t.content, instructions) : [];
   const icon = icons[0] ?? null;
   const breakBefore = t.print?.breakBefore === 'column' || t.print?.breakBefore === 'page' ? t.print.breakBefore : undefined;
-  return { ...(breakBefore ? { breakBefore } : {}), ...(t.print?.place === 'sheet' || t.print?.place === 'lesson' ? { place: t.print.place } : {}), ...(t.identity ? { identity: t.identity } : {}), ...(t.id ? {id:t.id} : {}), ...(t.family ? {family:t.family} : {}), ...(online.length ? { online: [...new Set(online)] } : {}), ...(icon ? { icon, icons } : {}), title: t.title, variant: t.variant ?? undefined, instructions: paperInstr || t.instructions, ...(instrRuns?.length ? { instrRuns } : {}), ...(t.notes?.trim() ? { notes: t.notes.trim() } : {}), ...(mediaUsed.length ? { media: mediaUsed } : {}), blocks, answers, marks, ...(activities.length ? { activities, activityBlocks, ...(Object.keys(activityRuns).length ? { activityRuns } : {}) } : {}), ...(cutouts.length ? { cutouts } : {}) };
+  return { ...(breakBefore ? { breakBefore } : {}), ...(t.print?.place === 'sheet' || t.print?.place === 'lesson' ? { place: t.print.place } : {}), ...(t.identity ? { identity: t.identity } : {}), ...(t.id ? {id:t.id} : {}), ...(t.family ? {family:t.family} : {}), ...(online.length ? { online: [...new Set(online)] } : {}), ...(icon ? { icon, icons } : {}), title: t.title, variant: t.variant ?? undefined, instructions, ...(instrRuns?.length ? { instrRuns } : {}), ...(t.notes?.trim() ? { notes: t.notes.trim() } : {}), ...(mediaUsed.length ? { media: mediaUsed } : {}), blocks, answers, marks, ...(activities.length ? { activities, activityBlocks, ...(Object.keys(activityRuns).length ? { activityRuns } : {}) } : {}), ...(cutouts.length ? { cutouts } : {}) };
 }
 
 // The lesson as printed: section headings followed by their tasks. A section is kept only
@@ -1211,7 +1213,9 @@ export async function lessonDocx(title: string, items: WsItem[], opts: Options):
     ] }));
   }
   const body: (Paragraph | Table)[] = [];
-  const markRun = (n: number) => new TextRun({ text: `   _____ / ${n}`, font: SANS, size: S(17), bold: true, color: '57534D' });
+  // The activity type: a small filled label between the task number and the instruction, as in the PDF.
+    const typeLabel = (id: WsTask['identity']) => (id ? [new TextRun({ text: `\u00a0${id.name.toUpperCase()}\u00a0`, bold: true, font: SANS, size: S(15), color: 'FFFFFF', shading: { type: 'clear', color: 'auto', fill: strongAccent(id.colour).slice(1) } }), new TextRun({ text: '  ', size: S(23) })] : []);
+    const markRun = (n: number) => new TextRun({ text: `   _____ / ${n}`, font: SANS, size: S(17), bold: true, color: '57534D' });
   let num = 0;
   let sec = '';
   let secMarks = 0;
@@ -1245,10 +1249,10 @@ export async function lessonDocx(title: string, items: WsItem[], opts: Options):
     const lead = !t.instructions?.trim() && !(t.instrRuns ?? []).some((r) => (r.t ?? '').trim()) && leadIndex>=0 ? (t.blocks[leadIndex] as Extract<Block, { kind: 'subtask' }>) : null;
     if (lead) {
       // No main instruction: the first sub-task goes on the task's own line.
-      body.push(new Paragraph({ keepNext: true, keepLines: true, spacing: { before: 160, after: 80 }, children: [new TextRun({ text: `${num}  `, bold: true, font: SERIF, size: S(23), color: ACC_INK }), new TextRun({ text: lead.letter + '  ', bold: true, font: SANS, color: ACC_INK }), new TextRun({ text: lead.text, font: SERIF, size: S(23) })] }));
+      body.push(new Paragraph({ keepNext: true, keepLines: true, spacing: { before: 160, after: 80 }, children: [new TextRun({ text: `${num}  `, bold: true, font: SERIF, size: S(23), color: ACC_INK }), ...typeLabel(t.identity), new TextRun({ text: lead.letter + '  ', bold: true, font: SANS, color: ACC_INK }), new TextRun({ text: lead.text, font: SERIF, size: S(23) })] }));
       t = { ...t, blocks: [...t.blocks.slice(0,leadIndex), ...lead.blocks, ...t.blocks.slice(leadIndex+1)] };
     } else
-    body.push(new Paragraph({ keepNext: true, keepLines: true, spacing: { before: 160, after: 80 }, children: [new TextRun({ text: `${num}  `, bold: true, font: SERIF, size: S(23), color: ACC_INK }), ...(t.instrRuns ? runsToDocx(t.instrRuns) : [new TextRun({ text: t.instructions?.trim() || t.title, font: SERIF, size: S(23) })])] }));
+    body.push(new Paragraph({ keepNext: true, keepLines: true, spacing: { before: 160, after: 80 }, children: [new TextRun({ text: `${num}  `, bold: true, font: SERIF, size: S(23), color: ACC_INK }), ...typeLabel(t.identity), ...(t.instrRuns ? runsToDocx(t.instrRuns) : [new TextRun({ text: t.instructions?.trim() || t.title, font: SERIF, size: S(23) })])] }));
     for (const w of sheets.filter((x) => x.taskNo === num)) body.push(new Paragraph({ keepNext: true, keepLines: true, shading: { fill: ACC_TINT, color: 'auto', type: 'clear' as never }, spacing: { after: 100 }, children: [new TextRun({ text: `Worksheet ${w.no}   `, bold: true, font: SANS, color: ACC_INK }), new TextRun({ text: worksheetLine(w), font: SERIF })] }));
     // Activities need the PDF: one line says so, so nobody hands out a page with a hole.
     if (printsInLesson(t)) body.push(new Paragraph({ keepLines: true, spacing: { after: 100 }, children: [new TextRun({ text: 'This activity is in the PDF of this lesson.', font: SANS, italics: true })] }));

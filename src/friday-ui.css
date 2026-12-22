@@ -587,7 +587,8 @@ body .dp .cd-main.has-nav.has-nav .dn, body .dp .cd-main.has-nav.has-nav.has-nav
 .document-menu-popup .ctx-item { align-items: center; }
 .document-menu-popup .ctx-ic { display: inline-flex; align-items: center; justify-content: center; width: 16px; height: 16px; flex: 0 0 16px; color: var(--muted); }
 .document-menu-popup .ctx-sub-chev { margin-left: auto; color: var(--soft); flex: 0 0 auto; }
-.document-submenu { position: fixed; z-index: 120; min-width: 220px; }
+/* Over the menu it opens from (.ctx-menu is 300), for a narrow window where it can't stand beside it. */
+.ctx-menu.document-submenu { position: fixed; z-index: 301; min-width: 220px; }
 /* Word features in Collab: footnotes count up through the text; the contents list the headings. */
 .cd-text { counter-reset: doc-fn; }
 .doc-fn-wrap { position: relative; display: inline; }

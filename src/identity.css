@@ -123,11 +123,16 @@ html:root .apps-grid-anchor { position: relative; display: inline-flex; flex: no
 html:root .apps-grid-btn { display: grid; place-items: center; width: 36px; height: 36px; min-width: 36px; padding: 0; border: 1px solid var(--app-line, var(--hair)); border-radius: 50%; background: var(--bar-base, var(--paper)); cursor: pointer; box-sizing: border-box; }
 html:root .apps-grid-btn:hover { border-color: color-mix(in srgb, var(--app-c, var(--ink)) 40%, var(--bar-base, #fff)); }
 html:root .apps-grid-btn:focus-visible { outline: 2px solid var(--app-deep, var(--accent)); outline-offset: 2px; }
-html:root .apps-grid { display: grid; grid-template-columns: repeat(3, 5px); grid-auto-rows: 5px; gap: 2px; }
+html:root .apps-grid { display: grid; grid-template-columns: repeat(3, 6px); grid-auto-rows: 6px; gap: 2px; }
 html:root .apps-grid > i { display: block; border-radius: 1px; opacity: .55; }
 html:root .apps-grid > i.on { opacity: 1; }
 html:root .apps-grid-anchor > .menu { top: calc(100% + 6px); right: 0; min-width: 360px; max-width: calc(100vw - 16px); box-sizing: border-box; max-height: calc(100vh - 80px); overflow-y: auto; }
-html:root .apps-grid-menu > .menu-apps-list { border-bottom: 0; margin-bottom: 0; padding-bottom: 4px; }
+html:root .apps-grid-anchor > .apps-grid-menu { padding: 12px; border-radius: 20px; }
+html:root .menu-apps-list.is-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; padding: 0; margin: 0; border: 0; }
+html:root .menu-apps-list.is-tiles > .menu-app { flex-direction: column; justify-content: flex-start; gap: 8px; min-height: 104px; padding: 12px 4px 8px; border-radius: 14px; white-space: normal; text-align: center; font-size: 13px; line-height: 1.25; box-sizing: border-box; }
+html:root .menu-apps-list.is-tiles > .menu-app.is-here { background: color-mix(in srgb, var(--accent, #c8764a) 12%, transparent); color: var(--ink); font-weight: 600; }
+@media (max-width: 720px) { html:root .apps-grid-anchor > .apps-grid-menu { position: fixed; top: 64px; left: 8px; right: 8px; min-width: 0; max-width: none; max-height: calc(100dvh - 80px); } }
+@media (max-width: 720px) { html:root .suite-topbar.is-file .apps-grid-anchor, html:root .dp-bar .apps-grid-anchor { display: none; } }
 
 /* Start pages: the main button in the deep shade, and the open item in a side list filled with it */
 html:root[data-app-bar] :is(.classes-shell .th-head .btn.primary, .af-shell .af-head .btn.primary, .lib-shell .ma-add .btn.primary, .msg-side-top .btn.primary) { height: 36px; min-height: 36px; box-sizing: border-box; padding: 0 16px; border: 1px solid var(--app-deep); border-radius: 18px; background: var(--app-deep); color: #fff; }
@@ -276,11 +281,13 @@ html:root .ctx-menu.ctx-sheet { animation: ctx-rise .18s ease-out; }
    editors (Recording and Studio, Video, calls, SuiteScript) use the dark value. */
 :root { --menu-hover-light: rgba(38, 36, 32, .06); --menu-hover-dark: rgba(255, 255, 255, .08); --menu-hover: var(--menu-hover-light); }
 :root[data-theme='dark'], body:has(.sx), .sx, .vx { --menu-hover: var(--menu-hover-dark); }
+/* One mark for "you are here" in every list at the side: the row takes the toolbar's tint. No bar on its left. */
+html { --row-on: color-mix(in srgb, var(--app-c, var(--accent)) 16%, var(--paper, #fff)); }
 html:root :is(
   .menu :is(button, a, [role^='menuitem']),
   :is(.ctx-menu, .sx-menu, .fm-menu, .lt-menu, .document-menu-popup, .block-menu) [role^='menuitem'],
   .ctx-item, .sel-o, .slash-item, .mention-item, .sp-row, .ms-hit, .add-result, .wpp-opt, .sm-o,
-  :is(.ks-menu, .vs-menu, .timer-menu, .lb-menu, .mp-speed-menu, .cd-dl-menu, .sl-menu, .spelling-menu, .cm-menu, .dz-dl-pop, .ss-source__suggest-list) button,
+  :is(.ks-menu, .vs-menu, .timer-menu, .lb-menu, .mp-speed-menu, .cd-dl-menu, .sl-menu, .cm-menu, .dz-dl-pop, .ss-source__suggest-list) button,
   .ma-add-menu > button, .help-menu-pop > :is(button, a), .tour-menu a
 ):is(:hover, :focus-visible, .ctx-item:focus, .ctx-sub.open, .hi, .slash-item.on, .mention-item.on, .ms-hit.on, .add-result.on, .ss-source__suggest-list button.on, [aria-selected='true']:is(.sp-row, .ms-hit, .slash-item, .mention-item, .add-result)):not(:disabled, [aria-disabled='true'], .off) {
   background: var(--menu-hover); border-radius: 8px; box-shadow: none; outline: none;

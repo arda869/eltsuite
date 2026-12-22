@@ -40,7 +40,7 @@ import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { doc, getDoc, onSnapshot, query, setDoc, where } from 'firebase/firestore';
 import { WorksheetDialog, type LearnerCopy } from '../components/WorksheetDialog';
 import { learnerPaper, learnerPrinting, paperAnswers } from '../lib/learnerPrint';
-import { learnersOpenIt, modeOfItem } from '../lib/lessonMode';
+import { hasVideoRoom, learnersOpenIt, modeOfItem } from '../lib/lessonMode';
 import { ItemTile } from '../components/LessonModeSwitch';
 import { useMyAnswersState } from '../lib/reports';
 import { mergeKey } from '../lib/questions';
@@ -668,7 +668,7 @@ export function LearnerLesson() {
 
       <AnnouncementCards classId={classId} learnerId={learnerId} />
       {live?.liveQuiz && Date.now() - (live.liveQuiz.at || 0) < 4 * 3600 * 1000 && <LearnerQuizBanner quiz={live.liveQuiz} />}
-      <LearnerLiveVideo c={c} live={live} myRoomId={myRoom?.id} itemId={itemId} />
+      {item && hasVideoRoom(modeOfItem(item)) && <LearnerLiveVideo c={c} live={live} myRoomId={myRoom?.id} itemId={itemId} />}
       {NOTEBOOK && nbMe && <NotebookDrawer open={nbOpen} onClose={() => (setNbOpen(false), setNbPrefill(null), setNbFocus(null))} classId={classId} c={c} me={nbMe} items={nbItems.filter((i) => !i.topicId || nbTopics.some((t) => t.id === i.topicId))} topics={nbTopics} prefill={nbPrefill} onPrefillDone={() => setNbPrefill(null)} focus={nbFocus} context={{ itemId, taskId: current }} />}
       {liveHere && race && user && learnerId && <RacePhone classId={classId} race={race} uid={user.uid} learnerId={learnerId} />}
       {liveHere && live?.poll && user && <PollCard classId={classId} poll={live.poll} me={{ uid: user.uid, learnerId, name: profile?.role === 'learner' ? profile.displayName : '' }} />}

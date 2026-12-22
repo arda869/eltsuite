@@ -332,10 +332,10 @@ function taskUnit(t: WsTask, num: number, marks: boolean, lead = '', more = '', 
   // on one line, as in a coursebook.
   if (!t.instructions?.trim() && !runsText && first?.kind === 'subtask') {
     const rest = t.blocks.slice(firstIndex+1);
-    return `<div class="unit task"${attrs} data-component-id="${esc(componentId)}">${identityHtml(t.identity)}<div class="ex-head">${exNum(num)}<b class="subex-l">${esc(first.letter)}</b><span class="ex-text">${exIcons(t)}${esc(first.text)}</span></div><div class="ex-body">${lead}${t.blocks.slice(0,firstIndex).map(block).join('')}<div class="subex-b">${first.blocks.map(measuredBlock).join('')}</div>${rest.map(block).join('')}${more}</div>${marks && t.marks ? `<div class="ex-mark">${markBox(t.marks)}</div>` : ''}</div>`;
+    return `<div class="unit task"${attrs} data-component-id="${esc(componentId)}"><div class="ex-head">${exNum(num)}<b class="subex-l">${esc(first.letter)}</b><span class="ex-text">${identityHtml(t.identity)}${exIcons(t)}${esc(first.text)}</span></div><div class="ex-body">${lead}${t.blocks.slice(0,firstIndex).map(block).join('')}<div class="subex-b">${first.blocks.map(measuredBlock).join('')}</div>${rest.map(block).join('')}${more}</div>${marks && t.marks ? `<div class="ex-mark">${markBox(t.marks)}</div>` : ''}</div>`;
   }
   const vl = versionLetter(t.variant);
-  return `<div class="unit task"${attrs} data-component-id="${esc(componentId)}">${identityHtml(t.identity)}<div class="ex-head">${exNum(num)}${STYLE === 'exam' ? examRange(t) : ''}<span class="ex-text">${t.variant && vl ? `<span class="ws-vsign">${versionSignHtml(vl)}</span> ` : ''}${exIcons(t)}${t.instrRuns ? runs(t.instrRuns) : esc(head)}${t.variant && !vl ? ' · '+esc(t.variant) : ''}</span></div><div class="ex-body">${lead}${t.blocks.map(measuredBlock).join('')}${more}</div>${marks && t.marks ? `<div class="ex-mark">${markBox(t.marks)}</div>` : ''}</div>`;
+  return `<div class="unit task"${attrs} data-component-id="${esc(componentId)}"><div class="ex-head">${exNum(num)}${STYLE === 'exam' ? examRange(t) : ''}<span class="ex-text">${identityHtml(t.identity)}${t.variant && vl ? `<span class="ws-vsign">${versionSignHtml(vl)}</span> ` : ''}${exIcons(t)}${t.instrRuns ? runs(t.instrRuns) : esc(head)}${t.variant && !vl ? ' · '+esc(t.variant) : ''}</span></div><div class="ex-body">${lead}${t.blocks.map(measuredBlock).join('')}${more}</div>${marks && t.marks ? `<div class="ex-mark">${markBox(t.marks)}</div>` : ''}</div>`;
 }
 
 // ---------------------------------------------------------------- Worksheets
@@ -811,7 +811,8 @@ const MONO_CSS = `
 .band-right, .band-cover { background: #ecebe7 !important; }
 img { filter: grayscale(1) contrast(1.18); }
 img.bw-version { filter: grayscale(1); }
-.aref, .ex-aid { color: #1d1b18 !important; }
+.aref { color: #1d1b18 !important; }
+.ex-aid { color: #1d1b18 !important; background: #fff !important; border-color: #1d1b18 !important; }
 .band img, .band-cover img { filter: grayscale(1); }
 .cut-card, .cut-grid, .pa-cut-grid { border-color: #1d1b18 !important; }
 .wsh-no { background: #1d1b18 !important; }

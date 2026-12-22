@@ -58,9 +58,9 @@ Every new or changed screen follows these. Change them only when the owner asks.
   the small line (a class lesson to its class, a file to where it was opened from or its app, an app’s
   start to Home), and shows a back arrow and “Back to …” on hover. Files and lessons use the same mark,
   with their title as the name. Home, learners, the public site and sign-in show the ELT Suite mark.
-- **The right of the bar is built one way:** start pages and places have Search (Ctrl K), Messages, Help
-  and you; inside files and lessons, Messages, Help and you (Ctrl+K still searches). There is no Apps
-  button: Home, Search and the apps in your menu reach every app. A file’s bar: its Saved state, then its
+- **The right of the bar is built one way:** start pages and places have Search (Ctrl K), Messages, Help,
+  the apps grid and you; inside files and lessons, the same without Search (Ctrl+K still searches). The apps
+  grid opens every app as a large tile; it is not there while teaching live. A file’s bar: its Saved state, then its
   own actions, the main one last (Share, or Teach live in a class lesson).
 - **Same height in a row:** 36 px in bars and panels, 30 px when small. Icons are centred in their tiles.
   Spacing comes from 4, 8, 12, 16, 24, 32, 48 and 64 px.
@@ -233,7 +233,7 @@ Ctrl+K (⌘K) or Search in the top bar (`src/search/`). `sources.ts` gathers wha
 files and the words in Collab documents (`sharedDocs/{id}/index/text`, written as the document is
 edited, with `searchAt` on the file) and scanned PDFs (`ocr`), recordings' and videos' scripts (also
 `mediaScripts` kept with a class, and the captions in video projects), chats and their
-messages, classes, topics, lessons, learners (also by email or “student”), colleagues, the Resource Hub, apps, the Guide, each setting (opening
+messages, classes, topics, lessons, learners (also by email or “student”), colleagues, the Resource Hub, apps, each setting (opening
 its part of Settings) and, for those who run them, Super Admin and Organisation admin pages and their teachers. Words in an
 entry's `keys` find it without being shown. Message
 and document words are cached in the browser (IndexedDB, `kv.ts`) and topped up with only what is new.

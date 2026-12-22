@@ -12,6 +12,7 @@ import { changeCase } from '../collab/wordFeatures';
 import { UiIcon } from '../components/UiIcon';
 import { holdSelection } from './holdSelection';
 import { placeAtPointer } from '../components/placeMenu';
+import { SpellingRows, spellingAt, type SpellingOffer } from '../spelling/offer';
 
 // The colour each button shows under its icon: what the selection has now, or the usual one.
 const HL_SHOWN = (e: Editor) => { const c = e.isActive('highlight') ? String(e.getAttributes('highlight').color ?? '') : ''; return HIGHLIGHTS.find((h) => h.key === c)?.bg ?? (/^#/.test(c) ? c : '#fbefa0'); };
@@ -73,7 +74,7 @@ export function EditorContextMenu({
   onLink: () => void;
   actions: { gap?: (t: string) => void; drop?: (t: string) => void; choice?: (t: string) => void; stress: (t: string) => void; ipa: () => void; notebook?: (t: string, sentence: string) => void; flashcards?: (t: string) => void };
 }) {
-  const [at, setAt] = useState<{ x: number; y: number } | null>(null);
+  const [at, setAt] = useState<{ x: number; y: number; spelling?: SpellingOffer | null; word?: { from: number; to: number } | null } | null>(null);
   const ref = useRef<HTMLDivElement>(null);
   const wrap = useRef<HTMLDivElement>(null);
   const [sub, setSub] = useState<SubAt | null>(null);
@@ -106,6 +107,9 @@ export function EditorContextMenu({
         }, 0);
         return;
       }
+      const spelling = spellingAt(e);
+      const r = spelling?.range;
+      const word = r && editor.view.dom.contains(r.startContainer) ? { from: editor.view.posAtDOM(r.startContainer, r.startOffset), to: editor.view.posAtDOM(r.endContainer, r.endOffset) } : null;
       const hit = editor.view.posAtCoords({ left: e.clientX, top: e.clientY });
       const { from, to, empty } = editor.state.selection;
       const x = e.clientX;
@@ -116,7 +120,7 @@ export function EditorContextMenu({
           if (!selectWordAt(editor, hit.pos)) editor.chain().setTextSelection(hit.pos).run();
         } else if (!empty) editor.chain().setTextSelection({ from, to }).run();
         editor.view.focus();
-        setAt({ x, y });
+        setAt({ x, y, spelling, word });
       }, 0);
     };
     host.addEventListener('contextmenu', open);
@@ -259,6 +263,12 @@ export function EditorContextMenu({
     { label: 'Delete', icon: 'trash', run: run(() => editor.chain().focus().deleteSelection().run()), show: anything, danger: isObject },
   ];
   const clean = tidy(items);
+  // The new word goes in as the editor's own change, so it keeps the word's formatting and can be undone.
+  const respell = (word: string) => {
+    const w = at.word;
+    if (!w || w.to > editor.state.doc.content.size || editor.state.doc.textBetween(w.from, w.to) !== at.spelling?.word) return;
+    editor.chain().focus().command(({ tr }) => { tr.insertText(word, w.from, w.to); return true; }).setTextSelection(w.from + word.length).run();
+  };
   if (!clean.length) {
     return (
       <div ref={ref} className="ctx-menu" style={{ position: 'fixed', ...(pos ?? { left: at.x, top: at.y, visibility: 'hidden' }), maxHeight: 'calc(100vh - 16px)', overflow: 'auto' }} role="menu">
@@ -270,6 +280,7 @@ export function EditorContextMenu({
     <div ref={wrap} style={{ display: 'contents' }}>
       <div ref={ref} className="ctx-menu document-menu-popup editor-ctx" style={{ position: 'fixed', ...(pos ?? { left: at.x, top: at.y, visibility: 'hidden' }), maxHeight: 'calc(100vh - 16px)', overflow: 'auto' }} role="menu" onMouseDown={(e) => e.preventDefault()}
         onPointerMove={(e) => { const item = (e.target as Element).closest<HTMLButtonElement>('.ctx-item'); if (item && !item.disabled) item.focus({ preventScroll: true }); if (item && sub && item !== sub.from && !item.dataset.sub) setSub(null); }}>
+        {at.spelling && <SpellingRows offer={at.spelling} close={() => setAt(null)} replace={respell} />}
         {has && (
           <div className="ctx-fmt">
             <div className="ctx-line" role="group" aria-label="Highlight">

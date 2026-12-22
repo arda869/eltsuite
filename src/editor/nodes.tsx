@@ -7,6 +7,8 @@ import { useEffect, useRef, useState } from 'react';
 import { newId } from '../lib/tasks';
 import { makePattern } from '../components/LetterGap';
 import { updateKeep } from './keepSelected';
+import { dressCard, nodeAtSafe, noClickAfter, stillCopy } from './liftDrag';
+import { zoomOf } from '../lib/zoom';
 import { BAR_EDITORS, elementKind, registerElement, type ElementProps } from './elementKinds';
 import { ElementPanel, PCheck, PField, PHint, PNotes, PRich } from './ElementPanel';
 import { RichAttrField } from './RichAttrField';
@@ -24,54 +26,72 @@ export const DOTS = (
 
 // Moves an inline item (a gap, a choice, a word) with the pointer, so it can go anywhere in a line, not
 // only between lines. A press that doesn't move selects the item and runs `onClick`.
-export function dragInline(editor: NodeViewProps['editor'], from: number, e: React.PointerEvent, onClick: () => void) {
-    const node = editor.state.doc.nodeAt(from);
-    if (!node) return;
+export function dragInline(editor: NodeViewProps['editor'], from: number, e: { clientX: number; clientY: number; /** Already moving. */ now?: boolean }, onClick: () => void) {
+    const node = nodeAtSafe(editor.state.doc, from);
+    const dom = editor.view.nodeDOM(from);
+    if (!node || !(dom instanceof HTMLElement)) return;
     const sx = e.clientX;
     const sy = e.clientY;
     let moving = false;
     let target: number | null = null;
     const caret = document.createElement('div');
     caret.className = 'drag-caret';
-    const ghost = (e.currentTarget.parentElement?.closest('.el-win, .el-rail') ? ((editor.view.nodeDOM(from) as HTMLElement | null)?.cloneNode(true) as HTMLElement | undefined) : (e.currentTarget.parentElement?.cloneNode(true) as HTMLElement | undefined)) ?? document.createElement('span');
-    ghost.classList.add('drag-ghost');
-    const move = (ev: PointerEvent) => {
+    const ghost = document.createElement('div');
+    ghost.className = 'drag-card is-inline';
+    const start = () => {
+      moving = true;
+      dressCard(ghost, editor.view, stillCopy(dom));
+      (ghost.firstElementChild as HTMLElement).style.zoom = String(zoomOf(editor.view.dom));
+      document.body.append(caret, ghost);
+      document.body.classList.add('is-dragging-inline');
+      dom.animate([{ opacity: 0.3 }, { opacity: 0.3 }], { duration: 1, fill: 'forwards', id: 'lifted' });
+    };
+    const move = (ev: { clientX: number; clientY: number }) => {
       if (!moving && Math.hypot(ev.clientX - sx, ev.clientY - sy) < 4) return;
-      if (!moving) {
-        moving = true;
-        document.body.append(caret, ghost);
-        document.body.classList.add('is-dragging-inline');
-      }
-      ghost.style.left = ev.clientX + 8 + 'px';
-      ghost.style.top = ev.clientY + 8 + 'px';
+      if (!moving) start();
+      ghost.style.transform = `translate(${ev.clientX + 10}px, ${ev.clientY + 8}px)`;
       const hit = editor.view.posAtCoords({ left: ev.clientX, top: ev.clientY });
       if (!hit) return;
       const $p = editor.state.doc.resolve(hit.pos);
       if (!$p.parent.inlineContent || (hit.pos >= from && hit.pos <= from + node.nodeSize)) {
         target = null;
-        caret.style.display = 'none';
+        caret.classList.remove('is-on');
         return;
       }
       target = hit.pos;
       const c = editor.view.coordsAtPos(hit.pos);
-      caret.style.display = 'block';
-      caret.style.left = c.left - 1 + 'px';
-      caret.style.top = c.top + 'px';
-      caret.style.height = c.bottom - c.top + 'px';
+      caret.classList.add('is-on');
+      caret.style.left = c.left - 1.5 + 'px';
+      caret.style.top = c.top - 2 + 'px';
+      caret.style.height = c.bottom - c.top + 4 + 'px';
     };
-    const up = () => {
+    const stop = () => {
       window.removeEventListener('pointermove', move);
       window.removeEventListener('pointerup', up);
+      window.removeEventListener('pointercancel', stop);
+      window.removeEventListener('keydown', key, true);
       caret.remove();
       ghost.remove();
+      dom.getAnimations().forEach((a) => a.id === 'lifted' && a.cancel());
       document.body.classList.remove('is-dragging-inline');
+    };
+    const key = (ev: KeyboardEvent) => {
+      if (!moving || ev.key !== 'Escape') return;
+      ev.preventDefault();
+      ev.stopPropagation();
+      stop();
+    };
+    const up = () => {
+      const was = ghost.getBoundingClientRect();
+      stop();
       if (!moving) {
         editor.chain().setNodeSelection(from).run();
         editor.view.focus();
         onClick();
         return;
       }
-      if (target === null) return;
+      noClickAfter();
+      if (target === null || nodeAtSafe(editor.state.doc, from) !== node) return;
       const tr = editor.state.tr;
       const insertAt = target > from ? target - node.nodeSize : target;
       tr.delete(from, from + node.nodeSize);
@@ -79,9 +99,16 @@ export function dragInline(editor: NodeViewProps['editor'], from: number, e: Rea
       editor.view.dispatch(tr.scrollIntoView());
       editor.chain().setNodeSelection(insertAt).run();
       editor.view.focus();
+      const landed = editor.view.nodeDOM(insertAt);
+      if (!(landed instanceof HTMLElement) || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+      const r = landed.getBoundingClientRect();
+      landed.animate([{ translate: `${was.left - r.left}px ${was.top - r.top}px` }, { translate: '0 0' }], { duration: 200, easing: 'cubic-bezier(.2, .8, .3, 1)' });
     };
     window.addEventListener('pointermove', move);
     window.addEventListener('pointerup', up);
+    window.addEventListener('pointercancel', stop);
+    window.addEventListener('keydown', key, true);
+    if (e.now) { start(); move(e); }
 }
 
 // Grip on the left of a question: drag to move it, click to select it (then Backspace deletes it).

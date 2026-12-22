@@ -4,7 +4,7 @@ The Phase 1 platform help pilot follows the Google Drive “ELT Suite AI Assista
 
 ## Maintain the help library
 
-Edit `functions/help/library.json`. Each article needs a stable ID, title, search keywords, a short explanation, verified steps, an existing feature or guide link, and the source files checked. Audit the interface before changing instructions. Bump `version` whenever guidance changes. Both the browser and server use this same catalogue; a version mismatch offers browse/support rather than stale AI answers. Only add features that exist. Do not put internal infrastructure guidance or secrets in the catalogue. Changes are reviewed and deployed with the app, rather than edited by teachers.
+Edit `functions/help/library.json`. Each article needs a stable ID, title, search keywords, a short explanation, verified steps, a link to an existing feature or page, and the source files checked. Audit the interface before changing instructions. Bump `version` whenever guidance changes. Both the browser and server use this same catalogue; a version mismatch offers browse/support rather than stale AI answers. Only add features that exist. Do not put internal infrastructure guidance or secrets in the catalogue. Changes are reviewed and deployed with the app, rather than edited by teachers.
 
 The model only chooses article IDs. The browser renders the reviewed wording and links, never model-generated instructions or HTML. Unsupported requests return no match and offer support. Video-call recording is not claimed; the current article describes verified listening-audio tools and explicitly states that limitation. Browse topics remains available without calling AI.
 

@@ -12,16 +12,16 @@ import './search.css';
 // Search ELT Suite: one box for files, messages, chats, classes, lessons, learners, the Resource
 // Hub, apps and help. Ctrl+K (⌘K on a Mac) opens it anywhere.
 
-const ORDER: Group[] = ['Apps', 'Files', 'Lessons', 'Classes', 'Learners', 'Colleagues', 'Chats', 'Messages', 'Resource Hub', 'Settings', 'Admin', 'Help'];
-const FILTERS: { k: Group | 'all'; label: string }[] = [{ k: 'all', label: 'Everything' }, { k: 'Files', label: 'Files' }, { k: 'Messages', label: 'Messages' }, { k: 'Lessons', label: 'Lessons' }, { k: 'Classes', label: 'Classes' }, { k: 'Learners', label: 'Learners' }, { k: 'Colleagues', label: 'Colleagues' }, { k: 'Resource Hub', label: 'Resource Hub' }, { k: 'Settings', label: 'Settings' }, { k: 'Admin', label: 'Admin' }, { k: 'Help', label: 'Help' }];
+const ORDER: Group[] = ['Apps', 'Files', 'Lessons', 'Classes', 'Learners', 'Colleagues', 'Chats', 'Messages', 'Resource Hub', 'Settings', 'Admin'];
+const FILTERS: { k: Group | 'all'; label: string }[] = [{ k: 'all', label: 'Everything' }, { k: 'Files', label: 'Files' }, { k: 'Messages', label: 'Messages' }, { k: 'Lessons', label: 'Lessons' }, { k: 'Classes', label: 'Classes' }, { k: 'Learners', label: 'Learners' }, { k: 'Colleagues', label: 'Colleagues' }, { k: 'Resource Hub', label: 'Resource Hub' }, { k: 'Settings', label: 'Settings' }, { k: 'Admin', label: 'Admin' }];
 // A lesson's icon says how it is taught; screen readers hear it too.
 const MODE_SAID: Record<string, string> = { lessonOnline: ', online lesson', lessonDevices: ', face-to-face lesson with devices', lessonF2f: ', face-to-face lesson with printouts', selfPractice: ', self-practice' };
 const ICON: Record<string, string> = { collab: 'edit', slides: 'present', cards: 'board', reading: 'notebook', pdf: 'annotate', games: 'quiz', recordings: 'mic', lesson: 'task', lessonOnline: 'lessonOnline', lessonDevices: 'lessonDevices', lessonF2f: 'lessonF2f', selfPractice: 'selfPractice', person: 'person', folder: 'folder', help: 'help', settings: 'settings', lock: 'lock', groups: 'groups', message: 'message', classes: 'classes', design: 'design', archive: 'archive' };
-const APP_KEYS = new Set(['games', 'home', 'classes', 'files', 'resourcehub', 'collab', 'development', 'pdf', 'design', 'video', 'recordings', 'messages', 'colleagues', 'superadmin', 'orgadmin', 'timetable', 'guide', 'rooms']);
+const APP_KEYS = new Set(['games', 'home', 'classes', 'files', 'lessons', 'resourcehub', 'collab', 'development', 'pdf', 'design', 'video', 'recordings', 'messages', 'colleagues', 'superadmin', 'orgadmin', 'timetable', 'rooms']);
 const PER_GROUP = 5;
 // What belongs to the app you are in, so its own things are listed first.
 const ICONS_OF: Record<string, string[]> = { collab: ['collab'], design: ['design'], pdf: ['pdf'], recordings: ['recordings'], video: ['video'] };
-const GROUPS_OF: Record<string, Group[]> = { classes: ['Classes', 'Lessons', 'Learners'], files: ['Files'], messages: ['Chats', 'Messages'], resourcehub: ['Resource Hub'], colleagues: ['Colleagues'], settings: ['Settings'], guide: ['Help'], superadmin: ['Admin'], orgadmin: ['Admin'] };
+const GROUPS_OF: Record<string, Group[]> = { lessons: ['Lessons'], classes: ['Classes', 'Lessons', 'Learners'], files: ['Files'], messages: ['Chats', 'Messages'], resourcehub: ['Resource Hub'], colleagues: ['Colleagues'], settings: ['Settings'], superadmin: ['Admin'], orgadmin: ['Admin'] };
 const inApp = (k: string | undefined, h: Hit) => !!k && ((h.e.group === 'Files' && !!ICONS_OF[k]?.includes(h.e.icon)) || !!GROUPS_OF[k]?.includes(h.e.group));
 const when = (t?: number) => {
   if (!t) return '';

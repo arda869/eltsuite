@@ -77,7 +77,9 @@ test('Version references show only the sign and name, never content', () => {
 test('Paper HTML escapes names and keeps the identity readable without colour', () => {
   const html = I.identityHtml({ id: 'x', name: 'Q&A <b>', colour: '#123456', icon: 'speaking' });
   assert.match(html, /Q&amp;A &lt;b&gt;/);
-  assert.match(html, /<svg/);
+  assert.match(html, /class="ex-aid" style="--aid:#123456"/);
+  // A pale colour is darkened, so white words on it can be read.
+  assert.ok(!I.identityHtml({ id: 'y', name: 'Speaking', colour: '#ffd66b', icon: '' }).includes('#ffd66b'));
 });
 
 test('Hub sections: versions count once and section ids are anchors', () => {

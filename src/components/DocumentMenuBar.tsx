@@ -13,7 +13,8 @@ import { holdSelection } from '../editor/holdSelection';
 // One list of commands drives the menus, their keyboard shortcuts and Help → Search the menus:
 // `keys` are other words that find a command, and `shortcut` ("Mod+Shift+H") is a key the menu bar
 // itself runs the command on, checking `disabled` at that moment, as clicking it would.
-export type DocumentMenuCommand = { label: string; run: () => void; disabled?: boolean; checked?: boolean; hint?: string; icon?: string; danger?: boolean; keys?: string[]; shortcut?: string };
+// tone: the row's icon sits on its own colour and stays there, so a setting that is on is ticked on the right.
+export type DocumentMenuCommand = { label: string; run: () => void; disabled?: boolean; checked?: boolean; hint?: string; icon?: string; tone?: string; danger?: boolean; keys?: string[]; shortcut?: string };
 // A sub-menu: opens to the side on hover, click or →, and closes with ← or Escape.
 export type DocumentSubmenu = { label: string; icon?: string; items: DocumentMenuItem[]; disabled?: boolean };
 export type DocumentMenuItem = DocumentMenuCommand | DocumentSubmenu | 'sep';
@@ -29,6 +30,7 @@ const Chevron = () => <svg className="ctx-sub-chev" width="10" height="10" viewB
 // One icon for each row: a tick for a setting that is on, else the command's own drawn icon.
 export function ItemIcon({ item }: { item: DocumentMenuCommand | DocumentSubmenu }) {
   const checked = 'checked' in item ? item.checked : undefined;
+  if ('tone' in item && item.tone && item.icon) return <UiIcon name={item.icon} size={18} />;
   if (checked !== undefined) return <CommandIcon label={item.label} checked={checked} />;
   if (item.icon && hasCommandIcon(item.icon)) return <CommandIcon label={item.label} icon={item.icon} />;
   if (commandKnown(item.label)) return <CommandIcon label={item.label} />;
@@ -135,7 +137,7 @@ export function DocumentMenuBar({ menus: raw, help = [], editor, className = '',
       ...(back ? [{ label: back.label, icon: 'back', onClick: back.go } as MenuItem, 'sep' as const] : []),
       ...items.map((item): MenuItem => item === 'sep' ? 'sep' : isSubmenu(item)
         ? { label: item.label, drawn: <ItemIcon item={item} />, disabled: item.disabled, onClick: () => show(el, tidy(item.items), { label: 'Back', go: () => show(el, items, back) }) }
-        : { label: item.label, drawn: <ItemIcon item={item} />, checked: item.checked, danger: item.danger, disabled: item.disabled, onClick: item.run }),
+        : { label: item.label, ...(item.tone ? { icon: item.icon, tone: item.tone } : { drawn: <ItemIcon item={item} /> }), checked: item.checked, danger: item.danger, disabled: item.disabled, onClick: item.run }),
     ]);
     const all = (el: HTMLElement) => openMenuAt(el, menus.map((m): MenuItem => ({ label: m.label, onClick: () => show(el, m.items, { label: 'All menus', go: () => all(el) }) })));
     return <div className={'document-menubar is-one' + (className ? ' ' + className : '')} ref={root}>
@@ -194,7 +196,7 @@ export function MenuRows({ items, close, sub, setSub }: { items: DocumentMenuIte
         <span className="ctx-ic"><ItemIcon item={item} /></span><span className="ctx-l">{item.label}</span><Chevron />
       </button>;
     }
-    return <button key={j} type="button" role={item.checked === undefined ? 'menuitem' : 'menuitemradio'} aria-checked={item.checked} aria-label={item.hint ? item.label : undefined} aria-keyshortcuts={item.hint ? item.hint.replace(/Ctrl/g, 'Control') : undefined} className={'ctx-item' + (item.danger ? ' danger' : '')} disabled={item.disabled} onMouseDown={(e) => e.preventDefault()} onClick={() => { close(); item.run(); }}><span className="ctx-ic"><ItemIcon item={item} /></span><span className="ctx-l">{item.label}</span>{item.hint && <span className="ctx-hint">{item.hint}</span>}</button>;
+    return <button key={j} type="button" role={item.checked === undefined ? 'menuitem' : 'menuitemradio'} aria-checked={item.checked} aria-label={item.hint ? item.label : undefined} aria-keyshortcuts={item.hint ? item.hint.replace(/Ctrl/g, 'Control') : undefined} className={'ctx-item' + (item.danger ? ' danger' : '')} disabled={item.disabled} onMouseDown={(e) => e.preventDefault()} onClick={() => { close(); item.run(); }}><span className="ctx-ic" data-tone={item.tone}><ItemIcon item={item} /></span><span className="ctx-l">{item.label}</span>{item.hint && <span className="ctx-hint">{item.hint}</span>}{item.tone && item.checked && <span className="ctx-tick"><UiIcon name="check" size={16} /></span>}</button>;
   })}</>;
 }
 
@@ -208,8 +210,11 @@ export function Flyout({ at, close, back }: { at: SubAt; close: () => void; back
     const el = ref.current;
     if (!el) return;
     const row = at.from.getBoundingClientRect(), w = el.offsetWidth, h = el.scrollHeight;
-    const right = row.right + 2 + w <= window.innerWidth - 8;
-    const left = right ? row.right + 2 : Math.max(8, row.left - 2 - w);
+    // Clear of the whole menu it opens from, not just the row, so neither covers the other.
+    const menu = (at.from.closest('[role="menu"]') ?? at.from).getBoundingClientRect();
+    const edge = document.documentElement.clientWidth - 8;
+    const right = menu.right + 4 + w <= edge;
+    const left = right ? menu.right + 4 : menu.left - 4 - w >= 8 ? menu.left - 4 - w : Math.max(8, edge - w);
     const maxHeight = window.innerHeight - 16;
     const top = Math.max(8, Math.min(row.top - 5, window.innerHeight - 8 - Math.min(h, maxHeight)));
     setPos({ left, top, maxHeight });

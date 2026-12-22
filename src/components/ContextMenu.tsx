@@ -8,13 +8,14 @@ import { createPortal } from 'react-dom';
 import { UiIcon } from './UiIcon';
 import { placeAtPointer } from './placeMenu';
 
+import { SpellingRows, spellingAt, type SpellingOffer } from '../spelling/offer';
 // Right-click menus, the same everywhere: openMenu(event, items) from any onContextMenu.
 // <MenuHost/> is mounted once, next to the dialogs.
 
 // icon: a name in UiIcon; drawn: an icon of its own, in its place. checked: a setting that is on (or off) now,
 // or one of a set of choices. tone: the icon sits on a tile in this kind's colour (lessonMode.css).
 export type MenuItem = { label: string; icon?: string; drawn?: ReactNode; checked?: boolean; tone?: string; onClick: () => void; danger?: boolean; disabled?: boolean; hint?: string } | 'sep';
-type Open = { x: number; y: number; items: MenuItem[]; kbd?: boolean; anchorTop?: number; sheet?: boolean; onClose?: () => void } | null;
+type Open = { x: number; y: number; items: MenuItem[]; kbd?: boolean; anchorTop?: number; sheet?: boolean; spelling?: SpellingOffer | null; onClose?: () => void } | null;
 // On phones a menu is an action sheet: it rises from the bottom, with big rows and Cancel.
 const phoneSheet = () => typeof window !== 'undefined' && window.matchMedia('(max-width: 640px)').matches;
 
@@ -53,6 +54,7 @@ export function MenuHost() {
       const t = e.target as HTMLElement;
       const field = t.closest('input, textarea, [contenteditable=true], .ProseMirror') as HTMLElement | null;
       const link = t.closest('a[href]') as HTMLAnchorElement | null;
+      const spelling = field ? spellingAt(e) : null;
       const saved=field?captureFieldSelection(field):null;
       const text = saved?.text ?? window.getSelection()?.toString() ?? '';
       const items: MenuItem[] = [];
@@ -77,7 +79,7 @@ export function MenuHost() {
           { label: 'Copy the link to this page', icon: 'link', onClick: () => copy(window.location.href) },
         );
       e.preventDefault();
-      setOpen({ x: e.clientX, y: e.clientY, items, sheet: phoneSheet() });
+      setOpen({ x: e.clientX, y: e.clientY, items, spelling, sheet: phoneSheet() });
     };
     document.addEventListener('contextmenu', fallback);
     return () => (document.removeEventListener('contextmenu', fallback), void (setter = null));
@@ -93,7 +95,7 @@ export function MenuHost() {
     const below = window.innerHeight - open.y - inset;
     const above = (open.anchorTop ?? open.y) - inset;
     const top = r.height > below && above > below ? (open.anchorTop ?? open.y) - r.height - 4 : open.y;
-    setPos({ left: Math.max(inset, Math.min(open.x, window.innerWidth - r.width - inset)), top: Math.max(inset, Math.min(top, window.innerHeight - r.height - inset)) });
+    setPos({ left: Math.max(inset, Math.min(open.x, document.documentElement.clientWidth - r.width - inset)), top: Math.max(inset, Math.min(top, window.innerHeight - r.height - inset)) });
   }, [open]);
   useEffect(() => {
     if (!open) return;
@@ -125,6 +127,7 @@ export function MenuHost() {
     <>
     {open.sheet && <div className="ctx-scrim" aria-hidden="true" />}
     <div ref={ref} className={'ctx-menu' + (open.sheet ? ' ctx-sheet' : '')} role="menu" style={open.sheet ? undefined : pos ?? { left: open.x, top: open.y, visibility: 'hidden' }} onContextMenu={(e) => e.preventDefault()}>
+      {open.spelling && <SpellingRows offer={open.spelling} close={() => setOpen(null)} />}
       {open.items.map((it, i) =>
         it === 'sep' ? (
           <span key={i} className="ctx-sep" role="separator" />

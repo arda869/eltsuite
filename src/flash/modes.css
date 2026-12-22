@@ -641,7 +641,7 @@ a.fsx-pill.on:hover { background: color-mix(in srgb, var(--accent) 22%, var(--ca
 .dr-dest .fs-in { height: 36px; min-width: 240px; }
 .dr-list { list-style: none; margin: 0; padding: 0; overflow: auto; min-height: 0; flex: 1 1 auto; display: flex; flex-direction: column; gap: 8px; }
 .dr-row { display: grid; grid-template-columns: 24px minmax(0, 1fr) minmax(0, 1.3fr); gap: 12px; align-items: start; padding: 12px; border: 1px solid var(--hair); border-radius: 12px; background: var(--paper); }
-.dr-row.on { border-color: color-mix(in srgb, var(--accent) 45%, var(--hair)); box-shadow: inset 3px 0 0 var(--accent); }
+.dr-row.on { border-color: color-mix(in srgb, var(--accent) 45%, var(--hair)); background: var(--row-on); }
 .dr-row.dup { background: var(--surface); }
 .dr-keep { display: flex; justify-content: center; padding-top: 4px; }
 .dr-keep input { width: 16px; height: 16px; }

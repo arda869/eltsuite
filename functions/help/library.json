@@ -1,5 +1,5 @@
 {
-  "version": "2026-12-13.removals.1",
+  "version": "2026-12-22.help.1",
   "articles": [
     {
       "id": "navigation",
@@ -9,11 +9,11 @@
       "steps": [
         "Open the nine dots at the top right.",
         "Choose the app you need. Classes holds your lessons and learners. Resources holds your files.",
-        "For a guided introduction, open the ELT Suite guide."
+        "Home has a short Get started list you can follow. For anything else, ask in Help."
       ],
-      "href": "/guide#gu-start",
-      "action": "Explore the guide",
-      "source": "src/pages/GuidePage.tsx",
+      "href": "/",
+      "action": "Open Home",
+      "source": "src/components/TopBar.tsx; src/components/AppGrid.tsx; src/start/GetStarted.tsx",
       "app": "",
       "requiresPilot": false,
       "requiresAi": false,
@@ -94,9 +94,9 @@
         "Start Teach live from the class’s teaching controls.",
         "Use the lesson controls to move through tasks. For a video call alongside it, open the class’s room."
       ],
-      "href": "/guide#gu-live",
-      "action": "Read the live teaching guide",
-      "source": "src/pages/ClassPage.tsx; src/pages/GuidePage.tsx",
+      "href": "/classes",
+      "action": "Open Classes",
+      "source": "src/pages/ClassPage.tsx",
       "app": "classes",
       "requiresPilot": false,
       "requiresAi": false,
@@ -144,7 +144,7 @@
       "id": "recordings",
       "title": "Make a listening recording",
       "keywords": "record recording audio sound microphone studio dialogue mp3 text to speech tts artificial intelligence ai voices script listening",
-      "summary": "Make listening audio by recording your voice, recording with colleagues, or turning a script into AI speech. Whole video-lesson recording is a separate feature and is not confirmed in this guide.",
+      "summary": "Make listening audio by recording your voice, recording with colleagues, or turning a script into AI speech. Whole video-lesson recording is a separate feature and is not confirmed here.",
       "steps": [
         "Open Recordings and make or open an audio recording.",
         "Record your own voice in Studio, or use Make speech to turn a script into AI voices.",
@@ -152,7 +152,7 @@
       ],
       "href": "/recordings",
       "action": "Open Recordings",
-      "source": "src/pages/GuidePage.tsx; src/pages/StudioSession.tsx; src/media/SoundEditor.tsx; src/media/SpeechComposer.tsx",
+      "source": "src/pages/StudioSession.tsx; src/media/SoundEditor.tsx; src/media/SpeechComposer.tsx",
       "app": "recordings",
       "requiresPilot": false,
       "requiresAi": false,
@@ -208,7 +208,7 @@
       ],
       "href": "/collab",
       "action": "Open Collab",
-      "source": "src/pages/GuidePage.tsx; src/pages/AppFiles.tsx",
+      "source": "src/pages/AppFiles.tsx",
       "app": "collab",
       "requiresPilot": false,
       "requiresAi": false,
@@ -236,7 +236,7 @@
       ],
       "href": "/timetable",
       "action": "Open Timetable",
-      "source": "src/pages/TimetablePage.tsx; src/pages/GuidePage.tsx",
+      "source": "src/pages/TimetablePage.tsx",
       "app": "timetable",
       "requiresPilot": false,
       "requiresAi": false,
@@ -312,8 +312,8 @@
         "Keep a copy of unsaved text before refreshing the page.",
         "Contact support with the app name, what you were trying to do and any error message. Don’t include learner names, PINs or private class material."
       ],
-      "href": "/guide",
-      "action": "Open the guide",
+      "href": "/contact",
+      "action": "Contact us",
       "source": "src/components/ConnectionBanner.tsx; src/pages/SignIn.tsx",
       "app": "",
       "requiresPilot": false,
@@ -630,8 +630,8 @@
         "Third-party rights still apply. AI output may not be unique or protected everywhere. Check suitability and permissions before sharing or publishing it."
       ],
       "source": "src/materials/MaterialImport.tsx; src/public/Trust.tsx",
-      "href": "/guide",
-      "action": "Open the guide",
+      "href": "/acceptable-use",
+      "action": "Read about acceptable use",
       "app": "",
       "requiresPilot": false,
       "requiresAi": false,
@@ -2757,8 +2757,8 @@
         "For mobile work, use the areas available on your device and check actual playback before sharing a result. Report device, browser and exact error if a supported flow fails."
       ],
       "source": "src/main.tsx; src/components/ComputerOnly.tsx",
-      "href": "/guide",
-      "action": "Open the guide",
+      "href": "/help",
+      "action": "Open the help page",
       "app": "",
       "requiresPilot": false,
       "requiresAi": false,
@@ -2866,15 +2866,15 @@
         "What does Not yet feedback share?"
       ],
       "keywords": "understand help-assistant privacy and feedback can the help assistant read my learners work? does the assistant save my chat? what does not yet feedback share?",
-      "summary": "Help routes questions to this guide; it does not perform edits or read your class work.",
+      "summary": "Help finds the topic that answers your question. It does not perform edits or read your class work.",
       "steps": [
-        "Ask product-use questions without learner details, PINs, private documents or credentials. Exact documented questions can be answered from the local guide; other questions may be sent to the AI provider.",
+        "Ask product-use questions without learner details, PINs, private documents or credentials. Exact documented questions can be answered from the help topics; other questions may be sent to the AI provider.",
         "The help chat is kept in the current window. Feedback normally records article references and a rating; including your question is an explicit option.",
         "Use Clear chat to clear the window. The assistant can explain actions but cannot perform them or grant access to restricted apps."
       ],
       "source": "src/help/HelpAssistant.tsx; functions/help/index.js; functions/help/core.js",
-      "href": "/guide",
-      "action": "Open the guide",
+      "href": "/privacy",
+      "action": "Read the privacy notice",
       "app": "",
       "requiresPilot": false,
       "requiresAi": false,
@@ -3134,7 +3134,7 @@
         "Record bibliographic details carefully and keep your notes attached to the relevant source.",
         "Open a Collab document and use its citation controls to select a source. Check the reference details and required citation style before distributing the document."
       ],
-      "source": "src/coach/DevelopmentStudio.tsx; src/editor/Cite.tsx; src/pages/GuidePage.tsx",
+      "source": "src/coach/DevelopmentStudio.tsx; src/editor/Cite.tsx",
       "href": "/development?section=reading",
       "action": "Open Development Studio",
       "app": "development",
@@ -3367,8 +3367,8 @@
         "For pending AI media, use its recovery controls before starting over. Do not assume full offline editing or automatic background completion for every feature."
       ],
       "source": "src/components/ConnectionBanner.tsx; src/video/VideoEditor.tsx; src/materials/MaterialImport.tsx; src/design/AiImages.tsx",
-      "href": "/guide",
-      "action": "Open the guide",
+      "href": "/contact",
+      "action": "Contact us",
       "app": "",
       "requiresPilot": false,
       "requiresAi": false,
@@ -3396,8 +3396,8 @@
         "If the difference continues, tell support the page, device, browser and visible version/error information. Do not clear saved work or replace credentials as a first guess."
       ],
       "source": "src/components/UpdateBanner.tsx; src/main.tsx",
-      "href": "/guide",
-      "action": "Open the guide",
+      "href": "/contact",
+      "action": "Contact us",
       "app": "",
       "requiresPilot": false,
       "requiresAi": false,
@@ -3425,8 +3425,8 @@
         "Do not include learner PINs, passwords, API keys or private student work. Use the help panel’s Email support link; the assistant does not make changes on your behalf."
       ],
       "source": "src/help/HelpAssistant.tsx; functions/help/core.js",
-      "href": "/guide",
-      "action": "Open the guide",
+      "href": "/contact",
+      "action": "Contact us",
       "app": "",
       "requiresPilot": false,
       "requiresAi": false,

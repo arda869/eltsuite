@@ -2,9 +2,9 @@ import { useAuth } from '../lib/auth';
 import { useSuper, useAppOn, useOrgs } from '../lib/admin';
 
 // The apps in the suite: one account, every app.
-// Glyphs are SVG markup shared by the launcher, top-bar logo, tab favicon, sign-in orbit and Guide.
+// Glyphs are SVG markup shared by the launcher, top-bar logo, tab favicon and sign-in orbit.
 
-type App = { k: string; glyph: string; name: string; group: 'teach' | 'make' | 'share' | 'develop' | 'help' | 'run'; about: string; to?: string; soon?: boolean; teacher?: boolean; color: string; icon: JSX.Element };
+type App = { k: string; glyph: string; name: string; group: 'teach' | 'make' | 'share' | 'develop' | 'run'; about: string; to?: string; soon?: boolean; teacher?: boolean; color: string; icon: JSX.Element };
 
 export function AppGlyph({ glyph, size = 26, strokeWidth = 1.75 }: { glyph: string; size?: number; strokeWidth?: number }) {
   return (
@@ -20,6 +20,7 @@ export const APP_MARKS = {
   classes: "<rect x=\"3.5\" y=\"4\" width=\"17\" height=\"11\" rx=\"2\"/><path d=\"M7 8.3h6.5M7 11.3h4\"/><path d=\"M8.5 15 7 20M15.5 15l1.5 5\"/>",
   timetable: "<rect x=\"3.75\" y=\"5\" width=\"16.5\" height=\"15\" rx=\"2.3\"/><path d=\"M3.75 9.6h16.5M8.3 3.2v3.4M15.7 3.2v3.4\"/><path d=\"M8 13.4h.01M12 13.4h.01M16 13.4h.01M8 16.8h.01M12 16.8h.01\" stroke-width=\"2.6\"/>",
   rooms: "<rect x=\"3\" y=\"6.3\" width=\"12.6\" height=\"11.4\" rx=\"2.6\"/><path d=\"M15.6 10.6 21 7.7v8.6l-5.4-2.9z\"/>",
+  lessons: "<rect x=\"4.5\" y=\"3.5\" width=\"15\" height=\"17\" rx=\"2\"/><path d=\"M8 8h.01M8 12h.01M8 16h.01\" stroke-width=\"2.6\"/><path d=\"M11 8h5M11 12h5M11 16h3\"/>",
   collab: "<path d=\"M13.5 20.5H6.5A1.5 1.5 0 0 1 5 19V5a1.5 1.5 0 0 1 1.5-1.5h9A1.5 1.5 0 0 1 17 5v4.5\"/><path d=\"M8.3 8h5.4M8.3 11.4h3.4\"/><circle cx=\"17.3\" cy=\"14.2\" r=\"2.2\"/><path d=\"M13.4 20.5a3.9 3.9 0 0 1 7.8 0\"/>",
   design: "<circle cx=\"8.3\" cy=\"8.3\" r=\"3.8\"/><rect x=\"12.7\" y=\"12.7\" width=\"7.3\" height=\"7.3\" rx=\"1.4\"/><path d=\"M8.3 13.4l3.9 6.6H4.4z\"/><path d=\"M16.4 3.6v5.4M13.7 6.3h5.4\"/>",
   pdf: "<path d=\"M6.5 3.5h7.6L18.5 8v11a1.5 1.5 0 0 1-1.5 1.5H6.5A1.5 1.5 0 0 1 5 19V5a1.5 1.5 0 0 1 1.5-1.5z\"/><path d=\"M13.8 3.7V8.2h4.5\"/><path d=\"M8.3 12.2h7.4M8.3 15.6h4.6\"/><path d=\"M7.6 15.6h8.8\" stroke-width=\"3.4\" stroke-opacity=\".3\"/>",
@@ -32,7 +33,6 @@ export const APP_MARKS = {
   colleagues: "<circle cx=\"9\" cy=\"8.6\" r=\"3.1\"/><path d=\"M3.4 19.6a5.6 5.6 0 0 1 11.2 0\"/><circle cx=\"16.5\" cy=\"9.4\" r=\"2.5\"/><path d=\"M15.9 14.2a4.6 4.6 0 0 1 4.7 5.4\"/>",
   development: "<path d=\"M9.3 17.2h5.4M10.3 20.5h3.4\"/><path d=\"M12 3.5a6 6 0 0 0-3.7 10.7c.6.5 1 1.3 1 2.1v.9h5.4v-.9c0-.8.4-1.6 1-2.1A6 6 0 0 0 12 3.5z\"/><path d=\"M12 13.6v-3.3M10.2 8.9 12 10.3l1.8-1.4\"/>",
   linguistics: "<path d=\"M4 18.5 8.3 5.5h.4l4.3 13M5.7 14h5.6\"/><path d=\"M17.4 18.7c-1.9 0-3.4-1.4-3.4-3.3s1.5-3.4 3.4-3.4 3.2 1.4 3.2 3.4v3.3M20.6 12.2v2\"/>",
-  guide: "<path d=\"M12 3v18M9 21h6\"/><path d=\"M12 5.5h5.8l2.2 2.2-2.2 2.2H12M12 11.5H6.2L4 13.7l2.2 2.2H12\"/>",
   superadmin: "<path d=\"M12 3.3 19 6v5.4c0 4.3-3 7.6-7 8.8-4-1.2-7-4.5-7-8.8V6z\"/><path d=\"M9.2 12.1l2 2 3.7-3.9\"/>",
   orgadmin: "<path d=\"M4.5 20.5V8.8L12 4.5l7.5 4.3v11.7\"/><path d=\"M3 20.5h18M10 20.5v-4.2h4v4.2\"/><path d=\"M8.3 11.5h1.6M14.1 11.5h1.6\"/>",
   reading: "<path d=\"M12 6.6C10 5.2 7.4 4.5 4 4.5v13.2c3.4 0 6 .7 8 2.1 2-1.4 4.6-2.1 8-2.1V4.5c-3.4 0-6 .7-8 2.1zM12 6.6v13.2\"/><path d=\"M15 5.3v5.4l1.5-1.2 1.5 1.2V4.7\"/>",
@@ -52,6 +52,7 @@ const APPS: App[] = [
   { k: 'classes', group: 'teach', name: 'Classes', about: 'Classes, lessons and live teaching', to: '/classes', teacher: true, color: '#c8764a', glyph: APP_MARKS.classes, icon: I(APP_MARKS.classes) },
   { k: 'files', group: 'make', name: 'My Files', about: 'Your library, lessons, documents, flashcards and reading', to: '/my-files', teacher: true, color: '#3667a6', glyph: APP_MARKS.files, icon: I(APP_MARKS.files) },
   { k: 'resourcehub', group: 'develop', name: 'Resource Hub', about: 'Curated teaching activities and printable resources', to: '/resource-hub', teacher: true, color: '#74762f', glyph: APP_MARKS.resourcehub, icon: I(APP_MARKS.resourcehub) },
+  { k: 'lessons', group: 'teach', name: 'Lessons', about: 'Every lesson you make, in your classes and on its own', to: '/lessons', teacher: true, color: '#3f7a50', glyph: APP_MARKS.lessons, icon: I(APP_MARKS.lessons) },
   { k: 'collab', group: 'make', name: 'Collab', about: 'Documents written together, live', to: '/collab', teacher: true, color: '#2f6f9f', glyph: APP_MARKS.collab, icon: I(APP_MARKS.collab) },
   { k: 'development', group: 'develop', name: 'Teacher’s Companion', about: 'Reflect, plan and talk through your teaching', to: '/coach', teacher: true, color: '#a56748', glyph: APP_MARKS.development, icon: I(APP_MARKS.development) },
   { k: 'pdf', group: 'make', name: 'PDF', about: 'PDFs to write on, alone or together', to: '/pdf', teacher: true, color: '#a6463a', glyph: APP_MARKS.pdf, icon: I(APP_MARKS.pdf) },
@@ -63,7 +64,6 @@ const APPS: App[] = [
   { k: 'superadmin', group: 'run', name: 'Super Admin', about: 'Every teacher, organisation and app switch', to: '/admin', teacher: true, color: '#2f2e2d', glyph: APP_MARKS.superadmin, icon: I(APP_MARKS.superadmin) },
   { k: 'orgadmin', group: 'run', name: 'Organisation admin', about: 'Your organisation’s teachers, rules, branding and library', to: '/org-admin', teacher: true, color: '#5d6f80', glyph: APP_MARKS.orgadmin, icon: I(APP_MARKS.orgadmin) },
   { k: 'timetable', group: 'teach', name: 'Timetable', about: 'Your classes and meetings, week by week', to: '/timetable', teacher: true, color: '#8a6a4a', glyph: APP_MARKS.timetable, icon: I(APP_MARKS.timetable) },
-  { k: 'guide', group: 'help', name: 'Guide', about: 'How ELT Suite works, with things to try', to: '/guide', teacher: true, color: '#4a7a4f', glyph: APP_MARKS.guide, icon: I(APP_MARKS.guide) },
   { k: 'rooms', group: 'teach', name: 'Rooms', about: 'Audio and video calls, and your classes’ video rooms', to: '/rooms', teacher: true, color: '#3b7f7a', glyph: APP_MARKS.rooms, icon: I(APP_MARKS.rooms) },
 ];
 // For the sign-in page's picture of the suite.
@@ -85,8 +85,8 @@ export function AppLogo({ k, size = 30 }: { k: string; size?: number }) {
 }
 
 // Teaching first, then the apps you make and keep materials in, then where ideas come from, then people.
-// Help and running ELT Suite come last.
-const ORDER = ['home', 'classes', 'timetable', 'rooms', 'collab', 'design', 'pdf', 'recordings', 'video', 'files', 'resourcehub', 'development', 'messages', 'colleagues', 'guide', 'superadmin', 'orgadmin'];
+// Running ELT Suite comes last.
+const ORDER = ['home', 'classes', 'lessons', 'timetable', 'rooms', 'collab', 'design', 'pdf', 'recordings', 'video', 'files', 'resourcehub', 'development', 'messages', 'colleagues', 'superadmin', 'orgadmin'];
 const rank = (k: string) => (ORDER.indexOf(k) + 1 || 99);
 
 // Fetch an app's code as the pointer reaches its tile, before navigation starts.
@@ -96,6 +96,7 @@ const appModules: Record<string, () => Promise<unknown>> = {
   classes: () => import('../pages/TeacherHome'),
   timetable: () => import('../pages/TimetablePage'),
   rooms: () => import('../pages/RoomsPage'),
+  lessons: () => import('../pages/AppFiles'),
   collab: () => import('../pages/AppFiles'),
   design: () => import('../pages/AppFiles'),
   pdf: () => import('../pages/AppFiles'),
@@ -107,7 +108,6 @@ const appModules: Record<string, () => Promise<unknown>> = {
   colleagues: () => import('../pages/ColleaguesPage'),
   superadmin: () => import('../pages/AdminPage'),
   orgadmin: () => import('../pages/AdminPage'),
-  guide: () => import('../pages/GuidePage'),
   video: () => import('../video/VideoEditor'),
 };
 const warmedApps = new Set<string>();
@@ -145,6 +145,6 @@ export function useSuiteApps() {
   const owner = useSuper() === true;
   const adminOf = useOrgs(false, teacher ? user?.email : null);
   const show = (k: string) => (k === 'home' ? true : k === 'superadmin' ? owner : k === 'orgadmin' ? !!adminOf?.length : on(k));
-  const groupRank = (g: App['group']) => ['teach', 'make', 'develop', 'share', 'help', 'run'].indexOf(g);
+  const groupRank = (g: App['group']) => ['teach', 'make', 'develop', 'share', 'run'].indexOf(g);
   return APPS.filter((a) => a.to && (teacher || (!a.teacher && !a.soon)) && show(a.k)).sort((x, y) => groupRank(x.group) - groupRank(y.group) || rank(x.k) - rank(y.k)).map((a) => ({ ...a, warm: () => warmApp(a.k) }));
 }

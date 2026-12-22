@@ -1,9 +1,8 @@
 import './lessonMode.css';
-import { Chevron } from './Chevron';
-import { openMenuAt, type MenuItem } from './ContextMenu';
+import type { MenuItem } from './ContextMenu';
 import { UiIcon } from './UiIcon';
 import { KIND_ICON, KIND_LABEL, kindOfItem, type KindKey } from '../lib/itemKind';
-import { MODES, MODE_ABOUT, MODE_ICON, MODE_LABEL, type LessonMode } from '../lib/lessonMode';
+import { MODES, type LessonMode } from '../lib/lessonMode';
 
 // What something in a class is, as an icon on its own colour: the three lesson types, self-practice,
 // and an exam made before exams went. The same icon in every list and in search.
@@ -26,20 +25,4 @@ export function kindChoices(now: KindKey | null, pick: (k: LessonMode | 'self') 
     ...(now ? { checked: now === k } : {}),
     onClick: () => pick(k),
   }));
-}
-
-// In the lesson editor: one quiet line near the top saying how the lesson is taught, with Change.
-// Changing it keeps everything in the lesson; only what the type offers changes.
-export function LessonModeLine({ mode, onSwitch, disabled }: { mode: LessonMode; onSwitch: (to: LessonMode) => void; disabled?: boolean }) {
-  return (
-    <p className="lesson-mode-line" data-mode={mode} data-tip={MODE_ABOUT[mode]}>
-      <UiIcon name={MODE_ICON[mode]} size={16} />
-      <span>{MODE_LABEL[mode]}</span>
-      {!disabled && (
-        <button type="button" className="btn link small lesson-mode-line__change" aria-label="Change how this lesson is taught" aria-haspopup="menu" onClick={(e) => openMenuAt(e.currentTarget, kindChoices(mode, (to) => to !== mode && to !== 'self' && onSwitch(to)))}>
-          Change <Chevron />
-        </button>
-      )}
-    </p>
-  );
 }
