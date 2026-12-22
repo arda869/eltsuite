@@ -1,9 +1,9 @@
-import { neighbours, openKey } from './maze';
+import { printMaze } from './mazePrint';
 import { passLines } from './passWrite';
 import { snapGroup, snapQuestion, snapRule } from './snap';
 import { counterCols, counterCount, counterLabel, counterLines, counterRules } from './counters';
 import { solvedTiles, tileGrid, turned } from './tiles';
-import { BOARD_RULE, mazeStart, mazeFinish, bingoCards, boardMoverOf, dominoTiles, plainText, shuffled, type ActivityConfig, type ActivityItem, type Participant } from './model';
+import { BOARD_RULE, bingoCards, boardMoverOf, dominoTiles, plainText, shuffled, type ActivityConfig, type ActivityItem, type Participant } from './model';
 import { printPairActivity } from './pairPrint';
 import { printBoard, roadLines, squareInside } from './boardPrint';
 
@@ -28,35 +28,6 @@ const card = (content: string, cls = '') => `<article class="cut-card ${cls}"><d
 // tall: how high a card may grow, in mm, to fill its page.
 const grid = (cards: string[], cols: number, tall = 60) => `<div class="pa-cut-grid" data-max="${tall}" style="--pa-cols:${cols}">${cards.join('')}</div>`;
 const section = (html: string, place: string) => `<div class="pa-activity${place}">${html}</div>`;
-// A big arrow into the maze at Start and out of it at Finish, at the side of the maze the square is on.
-function mazeArrow(end: 'Start' | 'Finish' | '', i: number, cols: number, rows: number) {
-  if (!end) return '';
-  const x = i % cols, y = Math.floor(i / cols), out = end === 'Finish';
-  const at = { left: x === 0, right: x === cols - 1, top: y === 0, bottom: y === rows - 1 };
-  const side = (out ? ['right', 'bottom', 'left', 'top'] as const : ['left', 'top', 'right', 'bottom'] as const).find(k => at[k]);
-  if (!side) return '';
-  const turn = { left: 0, top: 90, right: 180, bottom: 270 }[side] + (out ? 180 : 0);
-  return `<i class="pa-mz-arrow ${side}" aria-hidden="true"><svg viewBox="0 0 24 24" style="transform:rotate(${turn}deg)"><path d="M2 8.500h10V3.500L22 12l-10 8.500v-5H2Z"/></svg></i>`;
-}
-const mazeFrame = (cells: string[], cols: number, rows: number, cls: string) => `<div class="pa-maze-frame"><div class="${cls}" style="--maze-cols:${cols};--maze-rows:${rows}">${cells.join('')}</div></div>`;
-// A maze with walls: walls drawn in ink, gaps where learners can pass, closed squares crossed out.
-// The way out is never marked on the learners' page.
-function walledMaze(c: ActivityConfig, o: ActivityPrintOptions) {
-  const m = c.settings.maze!, open = new Set(m.open ?? []), item = (id: string | null) => c.items.find(i => i.id === id);
-  const wall = (a: number, b: number) => b < 0 || m.cells[a] === null && m.cells[b] === null ? false : !open.has(openKey(a, b));
-  const squares = m.cells.map((id, i) => {
-    const [up, , , left] = neighbours(i, m.rows, m.cols), x = i % m.cols, y = Math.floor(i / m.cols);
-    // Each square draws its top and left sides (and the outside edge), so every wall is drawn once.
-    const sides = [up < 0 || wall(i, up) ? 'w-t' : 'o-t', left < 0 || wall(i, left) ? 'w-l' : 'o-l', x === m.cols - 1 ? 'w-r' : '', y === m.rows - 1 ? 'w-b' : ''].filter(Boolean).join(' ');
-    const it = item(id);
-    if (!it) return `<div class="pa-mz pa-mz-closed ${sides}"></div>`;
-    const end = id === mazeStart(c) ? 'Start' : id === mazeFinish(c) ? 'Finish' : '';
-    const facing = end === 'Start' && m.kind === 'sounds' ? `<i class="pa-mz-facing h${m.heading ?? 0}" aria-hidden="true"></i>` : '';
-    return `<div class="pa-mz ${sides}">${mazeArrow(end, i, m.cols, m.rows)}${end ? `<b>${end}</b>` : ''}${facing}<span>${picture(it, o)}${text(it, o)}</span></div>`;
-  });
-  // The sounds are the code of the puzzle, so learners need them on the page.
-  return `${mazeFrame(squares, m.cols, m.rows, 'pa-maze-walled')}${m.kind === 'sounds' ? '<p class="pa-soft">/j/ turn left · /w/ go straight on · /r/ turn right</p>' : ''}`;
-}
 // The things to write on in Guess my answers: our own set of paper shapes, drawn as outlines in a 66 × 46 box.
 // Each has a clear place to write; n is where its number stands.
 const PAPER_SHAPES: { art: string; n: [number, number]; tilt: number }[] = [
@@ -161,7 +132,7 @@ export function printActivity(c: ActivityConfig, o: ActivityPrintOptions = {}): 
       return [piece(`${diamond ? `<div class="pa-rank-diamond">${ideas}${diamond}</div>` : ideas}${useful(c.settings.useful)}`, 'Ranking')];
     }
     case 'opinion':
-      return [piece(c.items.map((item, n) => `<div class="pa-opinion"><p class="pa-opinion-s">${c.items.length > 1 ? `<b class="n">${n + 1}</b>` : ''}<span>${picture(item, o)}${words(item, o, '', item.title)}</span></p><div class="pa-opinion-scale"><span>${esc(c.settings.lowLabel || 'Strongly disagree')}</span><div class="pa-opinion-line">${'<i></i>'.repeat(5)}</div><span>${esc(c.settings.highLabel || 'Strongly agree')}</span></div>${c.settings.askReason ? `<p class="pa-opinion-why">Because<i></i></p>${sheet ? '<p class="pa-opinion-why"><i></i></p>' : ''}` : ''}</div>`).join(''), 'Opinion line')];
+      return [piece(c.items.map((item, n) => `<div class="pa-opinion"><p class="pa-opinion-s">${c.items.length > 1 ? `<b class="n">${n + 1}</b>` : ''}<span>${picture(item, o)}${words(item, o, '', item.title)}</span></p><div class="pa-opinion-scale"><span>${esc(c.settings.lowLabel || 'Strongly disagree')}</span><div class="pa-opinion-line">${'<i></i>'.repeat(5)}</div><span>${esc(c.settings.highLabel || 'Strongly agree')}</span></div>${c.settings.askReason ? `<p class="pa-opinion-why">Because<i></i></p>${'<p class="pa-opinion-why"><i></i></p>'.repeat(sheet ? Math.max(1, Math.min(8, Math.floor((212 / c.items.length - 32) / 9.4) - 1)) : 0)}` : ''}</div>`).join(''), 'Opinion line')];
     case 'guessChart': {
       // What to write, then one thing on paper for each answer. On a sheet the list folds back out of sight. There can
       // be any number: the shapes come round again, and whole rows of them go on to the next page.
@@ -188,22 +159,27 @@ export function printActivity(c: ActivityConfig, o: ActivityPrintOptions = {}): 
         how('Learners write one or two words on each thing, not in the list.', sheet ? 'They fold the list back along the line and swap sheets with a partner.' : 'They cover the list with a book and show a partner their answers.', 'The partner chooses an answer, guesses what it is about, and asks one more question.')];
     }
     case 'languageMaze': {
-      if (c.settings.maze) return [piece(walledMaze(c, o), 'Language maze'), how(c.settings.maze.kind === 'sounds' ? 'Learners say each phrase. The sound that links the words tells them the way: /j/ turn left, /w/ straight on, /r/ turn right. At Start, they face the way the small arrow points.' : 'Learners draw a line from Start to Finish through the gaps in the walls. They can go up, down, left or right.')];
-      const cols = c.settings.mazeCols ?? 5, rows = Math.ceil(c.items.length / cols);
-      return [piece(mazeFrame(c.items.map((item, i) => { const end = item.id === mazeStart(c) ? 'Start' : item.id === mazeFinish(c) ? 'Finish' : ''; return `<div>${mazeArrow(end, i, cols, rows)}${end ? `<b>${end}</b>` : ''}<span>${picture(item, o)}${text(item, o)}</span></div>`; }), cols, rows, 'pa-maze'), 'Language maze'),
-        how(`Learners draw a path through touching squares${c.settings.mazeDiagonal ? ', corner to corner too' : ': up, down, left or right'}.`)];
+      const drawn = piece(printMaze(c, sheet, item => `<span>${picture(item, o)}${text(item, o)}</span>`), 'Language maze');
+      if (c.settings.maze) return [drawn, how(c.settings.maze.kind === 'sounds' ? 'Learners say each phrase. The sound that links the words tells them the way: /j/ turn left, /w/ straight on, /r/ turn right. At Start, they face the way the small arrow points.' : 'Learners draw a line from Start to Finish through the doorways. They can go up, down, left or right.')];
+      return [drawn, how(`Learners draw a path through touching squares${c.settings.mazeDiagonal ? ', corner to corner too' : ': up, down, left or right'}.`)];
     }
     case 'logicGrid':
-      return [piece(`<div class="pa-logic" style="--pa-n:${(c.settings.logicColumns ?? []).length + 1};--pa-word:${Math.max(4, ...[...(c.settings.logicColumns ?? []), ...(c.settings.logicRows ?? [])].flatMap(w => w.split(/\s+/).map(x => x.length)))}"><div class="pa-logic-grid"><table class="pa-table"><thead><tr><th></th>${(c.settings.logicColumns ?? []).map(col => `<th scope="col">${esc(col)}</th>`).join('')}</tr></thead><tbody>${(c.settings.logicRows ?? []).map(row => `<tr><th scope="row">${esc(row)}</th>${(c.settings.logicColumns ?? []).map(() => '<td></td>').join('')}</tr>`).join('')}</tbody></table><p class="pa-soft">× no · ● yes</p></div><ol class="pa-clues">${c.items.map((item, n) => `<li><b class="n">${n + 1}</b><span>${picture(item, o)}${text(item, o)}</span></li>`).join('')}</ol></div>`, 'Logic grid')];
+      return [piece(`<div class="pa-logic" style="--pa-cell:${Math.max(12, Math.min(26, (208 - c.items.length * 12) / ((c.settings.logicRows ?? []).length + 1))).toFixed(1)}mm;--pa-n:${(c.settings.logicColumns ?? []).length + 1};--pa-word:${Math.max(4, ...[...(c.settings.logicColumns ?? []), ...(c.settings.logicRows ?? [])].flatMap(w => w.split(/\s+/).map(x => x.length)))}"><div class="pa-logic-grid"><table class="pa-table"><thead><tr><th></th>${(c.settings.logicColumns ?? []).map(col => `<th scope="col">${esc(col)}</th>`).join('')}</tr></thead><tbody>${(c.settings.logicRows ?? []).map(row => `<tr><th scope="row">${esc(row)}</th>${(c.settings.logicColumns ?? []).map(() => '<td></td>').join('')}</tr>`).join('')}</tbody></table><p class="pa-soft">× no · ● yes</p></div><ol class="pa-clues">${c.items.map((item, n) => `<li><b class="n">${n + 1}</b><span>${picture(item, o)}${text(item, o)}</span></li>`).join('')}</ol></div>`, 'Logic grid')];
     case 'formFill':
-      return chunks(c.items, c.settings.formColumns === 2 ? 10 : 6).map(items => piece(`${c.settings.formTitle ? `<h3 class="pa-form-title">${esc(c.settings.formTitle)}</h3>` : ''}<div class="pa-form" style="--form-cols:${c.settings.formColumns ?? 1}">${items.map(item => {
+      return chunks(c.items, c.settings.formColumns === 2 ? 10 : 6).map(items => {
+        // On a sheet, the room that is left goes to the long answers, as more lines to write on.
+        const two = c.settings.formColumns === 2, longs = items.filter(item => item.fieldKind === 'long').length;
+        const alone = items.filter(item => item.fullWidth && item.fieldKind !== 'long').length, short = alone + Math.ceil((items.length - longs - alone) / (two ? 2 : 1));
+        const lines = Math.max(3, Math.min(14, Math.floor((212 - short * 33 - longs * 14) / (longs || 1) / 9)));
+        return piece(`${c.settings.formTitle ? `<h3 class="pa-form-title">${esc(c.settings.formTitle)}</h3>` : ''}<div class="pa-form" style="--pa-lines:${lines};--form-cols:${c.settings.formColumns ?? 1}">${items.map(item => {
         const kind = item.fieldKind ?? 'short';
         const field = kind === 'tick' || kind === 'choice' ? `<div class="pa-form-options">${(item.options ?? []).map((option, n) => `<span><i class="pa-tick-box ${kind === 'choice' ? 'round' : ''}"></i>${words(item, o, `options.${n}`, option)}</span>`).join('')}</div>` : kind === 'rating' ? `<div class="pa-form-options">${[1, 2, 3, 4, 5].map(n => `<span class="pa-rating">${n}</span>`).join('')}</div>` : `<div class="pa-form-answer ${kind === 'long' ? 'long' : ''}">${kind === 'date' ? '<span>DD / MM / YYYY</span>' : ''}</div>`;
         return `<div class="pa-form-field ${item.fullWidth || kind === 'long' ? 'full' : ''}">${picture(item, o)}<b>${words(item, o, '', item.title)}${item.required === false ? ' (optional)' : ''}</b>${item.question ? `<small>${words(item, o, 'question', item.question)}</small>` : ''}${field}</div>`;
-      }).join('')}</div>`, c.settings.formTitle || 'Form completion'));
+      }).join('')}</div>`, c.settings.formTitle || 'Form completion');
+      });
     case 'passWrite': {
       // For each opening line, numbered lines to write on. On a sheet there is a fold between them.
-      const count = passLines(c), rows = !sheet || count > 8 ? 1 : 2;
+      const count = passLines(c), rows = sheet ? Math.max(1, Math.min(6, Math.floor((216 / count - 6) / 9))) : 1;
       const starters = c.items.map(item => item.title.trim()).filter(Boolean);
       const story = (starter: string) => `<div class="pa-pass">${starter ? `<p class="pa-pass-starter">${esc(starter)}</p>` : ''}${Array.from({ length: count }, (_, n) => `${sheet && (n || starter) ? '<div class="pa-foldline"><span>Fold</span></div>' : ''}<div class="pa-pass-band"><b class="n">${n + 1}</b><span class="pa-pass-lines">${'<i></i>'.repeat(rows)}</span></div>`).join('')}</div>`;
       return [...(starters.length ? starters : ['']).map(starter => piece(story(starter), 'Pass and write')),
