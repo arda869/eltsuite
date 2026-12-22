@@ -19,12 +19,12 @@ export type PictureEdit = { k: 'picture'; id: string; page: number; base: number
 export type PdfEdit = TextEdit | PictureEdit;
 
 export type ViewBox = { x: number; y: number; w: number; h: number; turn: number }; // shares of the page as shown, turned round its top left
-export type BlockStyle = { font: string; label: string; key: string; size: number; color: string; bold: boolean; italic: boolean };
-// view: the words themselves · room: how wide the paragraph may run, as a share of the page as shown
+export type BlockStyle = { font: string; label: string; key: string; kind: 'serif' | 'sans' | 'mono' | 'hand'; size: number; color: string; bold: boolean; italic: boolean };
+// u: their left edge, in points · view: the words themselves · room: how wide the paragraph may run, as a share of the page as shown
 export type Block = {
-  id: string; page: number; text: string; runs: EditRun[]; styles: Record<number, BlockStyle>;
-  align: Align; lead: number; size: number; indent: number; lines: number; width: number;
-  view: ViewBox; room: number; locked: '' | 'unreadable' | 'vertical' | 'rtl' | 'script';
+  id: string; page: number; g: Range[]; text: string; runs: EditRun[]; styles: Record<number, BlockStyle>;
+  align: Align; track: number; lead: number; size: number; indent: number; lines: number; width: number;
+  u: number; view: ViewBox; room: number; locked: '' | 'unreadable' | 'vertical' | 'rtl' | 'script';
   marker?: string; markerView?: ViewBox; edit?: TextEdit; clash?: Clash;
 };
 export type Clash = 'text' | 'picture' | 'box' | 'page' | null;
@@ -32,5 +32,13 @@ export type PagePicture = { id: string; n: number; view: ViewBox; m: [number, nu
 export type PageBlocks = { page: number; kind: 'text' | 'scan' | 'empty'; ocr: boolean; blocks: Block[]; pictures: PagePicture[]; width: number; height: number };
 export type FontNote = { from: string; to: string; missing: string[] };
 export type Change = { runs: EditRun[]; align?: Align; width?: number; moveX?: number; moveY?: number; lead?: number; fit?: number };
-export type Made = { edit: TextEdit | null; note: FontNote | null; clash: Clash; noLetters?: string[] };
+export type Made = { edit: TextEdit | null; note: FontNote | null; clash: Clash; noLetters?: string[]; face?: string }; // face: which of our fonts draws it, if any
+// Everything a screen can ask the worker. `key` names the PDF, already sent with 'open'.
+export type Ask =
+  | { kind: 'open'; key: string; bytes: Uint8Array }
+  | { kind: 'blocks'; key: string; page: number; edits: PdfEdit[] }
+  | { kind: 'edit' | 'fit'; key: string; page: number; block: string; change: Change; base: number; edits: PdfEdit[] }
+  | { kind: 'gap'; key: string; page: number; block: string; from: number; to: number; length: 'same' | number; base: number; edits: PdfEdit[] }
+  | { kind: 'font'; key: string; page: number; letter: number }
+  | { kind: 'page' | 'apply'; key: string; page: number; edits: PdfEdit[]; pictures: Record<string, { type: string; bytes: Uint8Array }> };
 export type Refusal = 'password' | 'restricted' | 'encrypted' | 'damaged' | 'locked';

@@ -1,0 +1,63 @@
+/* Edit text: outlines on the page, the block being typed in, and its panel. */
+.pte-layer { position: absolute; inset: 0; z-index: 24; }
+.pte-page { position: absolute; }
+.pte-block { position: absolute; border: 0; border-radius: 4px; background: transparent; cursor: text; }
+.pte-block.pic { cursor: pointer; border-radius: 0; }
+.pte-block.changed { box-shadow: inset 2px 0 0 -0.5px color-mix(in srgb, var(--accent) 45%, transparent); border-radius: 0 4px 4px 0; }
+.pte-block:hover, .pte-block:focus-visible { background: color-mix(in srgb, var(--accent) 7%, transparent); box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--accent) 60%, transparent); outline: 0; }
+.pte-block:focus-visible { box-shadow: 0 0 0 2.5px var(--accent); }
+.pte-block.locked { cursor: not-allowed; }
+.pte-block.locked:hover, .pte-block.locked:focus-visible { background: rgba(90, 86, 80, .08); box-shadow: 0 0 0 1.5px rgba(90, 86, 80, .55); }
+.pte-block.busy { cursor: default; background: rgba(43, 76, 158, .06); box-shadow: 0 0 0 1.5px #2b4c9e; }
+.pte-who { position: absolute; left: -1px; bottom: 100%; padding: 2px 8px; border-radius: 6px 6px 6px 0; background: #2b4c9e; color: #fff; font: 600 11.5px/1.4 var(--sans); white-space: nowrap; }
+@media (hover: none) { .pte-block:not(.busy) { box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 28%, transparent); } }
+
+.pte-open { position: absolute; z-index: 3; }
+.pte-open.ghost { pointer-events: none; }
+.pte-open.early .pte-box, .pte-open.early .pte-box * { color: transparent !important; caret-color: var(--accent); }
+.pte-box { outline: 0; white-space: pre-wrap; overflow-wrap: break-word; caret-color: var(--accent); font-kerning: none; font-variant-ligatures: none; user-select: text; -webkit-user-select: text; cursor: text; }
+.pte-frame { position: absolute; inset: -5px -7px; border: 2px solid var(--accent); border-radius: 8px; pointer-events: none; }
+.pte-move, .pte-wide { position: absolute; display: grid; place-items: center; padding: 0; border: 0; touch-action: none; }
+.pte-move { left: -21px; top: -21px; width: 30px; height: 30px; border-radius: 50%; background: var(--accent); color: #fff; cursor: move; }
+.pte-wide { right: -21px; top: 0; bottom: 0; width: 28px; background: none; cursor: ew-resize; }
+.pte-wide::after { content: ''; width: 8px; height: 24px; max-height: 100%; border: 2px solid var(--accent); border-radius: 6px; background: #fff; }
+.pte-move:focus-visible, .pte-wide:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.pte-note { position: absolute; left: -7px; top: calc(100% + 12px); display: flex; align-items: center; gap: 12px; width: max-content; max-width: 380px; padding: 8px 8px 8px 12px; border-radius: 10px; background: var(--ink); color: var(--paper); font: 13px/1.4 var(--sans); box-shadow: 0 8px 24px -10px rgba(0, 0, 0, .5); }
+.pte-note .btn { flex: none; }
+.pte-pic { position: absolute; cursor: move; outline: 2px solid var(--accent); touch-action: none; }
+.pte-pic:focus-visible { outline-width: 3px; }
+.pte-corner { position: absolute; width: 28px; height: 28px; margin: -14px; display: grid; place-items: center; touch-action: none; }
+.pte-corner::after { content: ''; width: 10px; height: 10px; border: 2px solid var(--accent); border-radius: 3px; background: #fff; }
+
+.pte-panel { position: sticky; top: 132px; flex: 0 0 264px; box-sizing: border-box; display: flex; flex-direction: column; gap: 12px; max-height: calc(100vh - 152px); overflow: auto; padding: 16px; border: 1px solid var(--hair); border-radius: 16px; background: var(--paper); color: var(--ink); font: 14px/1.45 var(--sans); }
+.pte-panel header { display: flex; align-items: center; gap: 8px; color: var(--accent-text, var(--accent)); }
+.pte-panel h2 { flex: 1; margin: 0; color: var(--ink); font: 600 18px/1.3 var(--serif, Fraunces, serif); }
+.pte-panel header .ne-btn { width: 30px; height: 30px; display: grid; place-items: center; color: var(--ink); }
+.pte-panel h3 { margin: 4px 0 -4px; color: var(--accent-text, var(--accent)); font: 700 11.5px/1.4 var(--sans); letter-spacing: .1em; text-transform: uppercase; }
+.pte-panel p { margin: 0; }
+.pte-lead { color: var(--muted); }
+.pte-say { display: grid; gap: 12px; }
+.pte-panel select { height: 36px; padding: 0 8px; border: 1px solid var(--hair-strong, var(--hair)); border-radius: 10px; background: var(--paper); color: var(--ink); font: 14px var(--sans); }
+.pte-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.pte-row:has(.pte-size) { justify-content: space-between; flex-wrap: nowrap; }
+.pte-size { display: inline-flex; align-items: center; height: 36px; border: 1px solid var(--hair-strong, var(--hair)); border-radius: 10px; }
+.pte-size button { width: 32px; height: 34px; display: grid; place-items: center; border: 0; background: none; color: inherit; cursor: pointer; }
+.pte-size output { min-width: 34px; text-align: center; font-weight: 600; font-variant-numeric: tabular-nums; }
+.pte-btns { display: inline-flex; gap: 4px; }
+.pte-btns button { width: 36px; height: 36px; display: grid; place-items: center; border: 0; border-radius: 10px; background: none; color: var(--ink); font: 16px var(--serif, serif); cursor: pointer; }
+.pte-btns button:hover, .pte-size button:hover { background: var(--surface); }
+.pte-btns button.on { background: color-mix(in srgb, var(--accent) 14%, var(--paper)); color: var(--accent-text, var(--accent)); }
+.pte-panel button:focus-visible, .pte-panel select:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.pte-lines { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.pte-font { padding: 8px 12px; border-radius: 10px; background: var(--surface); font-size: 13px; }
+.pte-changed { display: grid; justify-items: start; gap: 8px; padding: 12px; border-radius: 12px; background: color-mix(in srgb, var(--accent) 7%, var(--paper)); overflow-wrap: anywhere; }
+.pte-changed del { color: var(--muted); }
+.pte-changed ins { font-weight: 600; text-decoration: none; }
+.pte-changed .btn { display: inline-flex; align-items: center; gap: 6px; }
+.pte-del { align-self: flex-start; }
+.pte-panel footer { display: grid; justify-items: start; gap: 8px; margin-top: 4px; padding-top: 12px; border-top: 1px solid var(--hair); }
+
+@media (max-width: 1180px) { .editing-text .pdff-rail { display: none; } }
+@media (max-width: 900px) { .pte-panel { flex-basis: 232px; padding: 12px; } }
+/* A phone shows the changes; making them needs more room. */
+@media (max-width: 700px) { .pdf-tb.edit, .pte-panel, .pte-layer { display: none; } }

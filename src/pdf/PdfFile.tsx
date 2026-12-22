@@ -34,6 +34,11 @@ import { openMenuAt } from '../components/ContextMenu';
 import { PdfCommentPins } from './PdfComments';
 import { RegionPicker, RegionToTaskDialog } from './RegionToTask';
 import { MediaBlock } from '../editor/MediaNode';
+import { goLive } from './edit/records';
+import { useEditStore, useTextEditing } from './edit/useTextEditing';
+import { TextLayer } from './edit/TextLayer';
+import { FormatPanel } from './edit/FormatPanel';
+import './edit/edit.css';
 
 // A PDF in My Files: its pages, with text boxes and highlights everyone it is shared with sees and
 // changes live. The boxes hold anything a lesson can: text, IPA, gaps, choices.
@@ -43,6 +48,9 @@ const NODES = [...DOC_NODES.slice(1), PdfDocument, ...PDF_NODES, MediaBlock];
 
 export function PdfFile({ d, canEdit, canComment = canEdit, me }: { d: SharedDoc; canEdit: boolean; canComment?: boolean; me: { uid: string; name: string } }) {
   const session = useCollabSession(d.docKey, me.uid);
+  // From the first page drawn, changes to the PDF's own words come live from this session.
+  useState(() => goLive('file:' + d.id));
+  useEffect(() => goLive('file:' + d.id), [d.id]);
   if (!session) return <PdfSkeleton />;
   return <Inner d={d} canEdit={canEdit} canComment={canComment} me={me} session={session} />;
 }
@@ -189,6 +197,7 @@ function Inner({ d, canEdit, canComment, me, session }: { d: SharedDoc; canEdit:
       }
       if (writing) return;
       const tool = TOOLS.find((x) => x.key.toLowerCase() === e.key.toLowerCase());
+      if (tool?.k === 'edit' && isPhone()) return;
       if (tool) (e.preventDefault(), setPdfTool(editor, tool.k));
     };
     window.addEventListener('keydown', key);
@@ -221,10 +230,33 @@ function Inner({ d, canEdit, canComment, me, session }: { d: SharedDoc; canEdit:
   const pageCount = ((editor?.state.doc.firstChild?.attrs.pages as PageSize[] | undefined) ?? []).length;
   const revNow = Number(editor?.state.doc.firstChild?.attrs.rev) || 0;
   const ocr = useOcr(d.id, srcNow);
+  // Edit text: changing the PDF's own words (src/pdf/edit).
+  const store = useEditStore(session, editor, d.id, me.uid, canEdit);
+  const toolNow = useToolName(editor);
+  const editingText = toolNow === 'edit' && canEdit && !spread && srcNow === 'file:' + d.id;
+  const te = useTextEditing({ src: srcNow || 'file:' + d.id, rev: revNow, pageCount, cur, active: editingText, store, editor, awareness: session.provider.awareness, me });
+  const undoAll = async (back: boolean) => {
+    if (te.draft && te.undo(back)) return;
+    if (te.chosen) await te.close();
+    if (back) editor?.commands.undo(); else editor?.commands.redo();
+  };
+  const undoRef = useRef(undoAll);
+  undoRef.current = undoAll;
+  useEffect(() => {
+    if (!editingText) return;
+    const key = (e: KeyboardEvent) => {
+      if (!(e.ctrlKey || e.metaKey) || e.altKey || !/^[zy]$/i.test(e.key) || (e.target as HTMLElement).closest('input, textarea, .pte-box')) return;
+      e.preventDefault();
+      e.stopPropagation();
+      void undoRef.current(e.key.toLowerCase() === 'z' && !e.shiftKey);
+    };
+    window.addEventListener('keydown', key, true);
+    return () => window.removeEventListener('keydown', key, true);
+  }, [editingText]);
   useEffect(() => {
     if (!srcNow || !pageCount) return;
     let live = true;
-    void getPdf(srcNow, '', revNow).then(async (pdf) => {
+    void getPdf(srcNow, '', revNow, true).then(async (pdf) => {
       const out: number[] = [];
       for (let i = 0; i < pdf.numPages && live; i++) if (!(await pageHasText(pdf, i).catch(() => true))) out.push(i);
       if (live) setScanned(out);
@@ -245,7 +277,7 @@ function Inner({ d, canEdit, canComment, me, session }: { d: SharedDoc; canEdit:
       shownHit.current = false;
     }).catch(() => live && setHits([])).finally(() => live && setFinding(false)), 200);
     return () => { live = false; window.clearTimeout(t); };
-  }, [findOpen, query, srcNow, firstNow, pageCount, ocrCount, revNow]);
+  }, [findOpen, query, srcNow, firstNow, pageCount, ocrCount, revNow, te.edits]);
   // Light the matches on the pages, again as pages are drawn.
   useEffect(() => {
     const root = document.querySelector('.pdff .pdf-pages');
@@ -281,6 +313,7 @@ function Inner({ d, canEdit, canComment, me, session }: { d: SharedDoc; canEdit:
   // Page tools: for a PDF file of your own pages (not a few pages shown in a lesson).
   const pageEdit = canEdit && srcNow.startsWith('file:') && firstNow === 0;
   const pageOp = async (op: PageOp, busy: string) => {
+    if (!(await te.close())) return;
     setPageBusy(busy);
     try { await changePages(editor, d.id, op); }
     catch (e) { console.error(e); void tell(e instanceof Error && /at least one page/.test(e.message) ? e.message : 'We couldn’t change the pages just now. Check your connection and try again. Your PDF is unchanged.'); }
@@ -337,7 +370,7 @@ function Inner({ d, canEdit, canComment, me, session }: { d: SharedDoc; canEdit:
   };
   // Download or print: the original pages with the notes drawn on, sharp at any size.
   const exportPdf = async (how: 'download' | 'print') => {
-    if (!src) return;
+    if (!src || !(await te.close())) return;
     setExporting(how);
     setExportError('');
     try {
@@ -386,15 +419,15 @@ function Inner({ d, canEdit, canComment, me, session }: { d: SharedDoc; canEdit:
     </span>
   );
   return (
-    <div className={'pdff' + (spread ? ' spread' : '')}>
+    <div className={'pdff' + (spread ? ' spread' : '') + (editingText ? ' editing-text' : '')}>
       <div className="pdff-bar" role="toolbar" aria-label="PDF tools">
-        {canEdit && <ToolButtons editor={editor} options={false} />}
+        {canEdit && <ToolButtons editor={editor} options={false} words={srcNow === 'file:' + d.id} />}
         {canEdit && <Context editor={editor} inBox={inBox} fmt={fmt} />}
         <span className="pdff-grow" />
         {canEdit && (
           <span className="pdff-grp" role="group" aria-label="Undo">
-            {B(<Svg d="M9 14 4 9l5-5M4 9h10.5a5.5 5.5 0 0 1 0 11H11" />, false, () => editor.chain().focus().undo().run(), `Undo (${keyLabel('Mod+Z')})`, !editor.can().undo())}
-            {B(<Svg d="m15 14 5-5-5-5M20 9H9.5a5.5 5.5 0 0 0 0 11H13" />, false, () => editor.chain().focus().redo().run(), `Redo (${keyLabel('Mod+Shift+Z')})`, !editor.can().redo())}
+            {B(<Svg d="M9 14 4 9l5-5M4 9h10.5a5.5 5.5 0 0 1 0 11H11" />, false, () => (editingText ? void undoAll(true) : void editor.chain().focus().undo().run()), `Undo (${keyLabel('Mod+Z')})`, !te.draft && !editor.can().undo())}
+            {B(<Svg d="m15 14 5-5-5-5M20 9H9.5a5.5 5.5 0 0 0 0 11H13" />, false, () => (editingText ? void undoAll(false) : void editor.chain().focus().redo().run()), `Redo (${keyLabel('Mod+Shift+Z')})`, !te.draft && !editor.can().redo())}
           </span>
         )}
         <span className="pdff-grp">
@@ -551,8 +584,10 @@ function Inner({ d, canEdit, canComment, me, session }: { d: SharedDoc; canEdit:
             <EditorContent editor={editor} />
             {pages.length > 0 && <RegionPicker pages={pages} active={picking} onPick={(r) => { setPicking(false); setRegion(r); }} />}
             {pages.length > 0 && <PdfCommentPins fileId={d.id} pages={pages} me={me} canWrite={canComment} canResolve={canEdit} owner={d.owner === me.uid} placing={placingComment} onPlaced={() => setPlacingComment(false)} showDone={false} />}
+            {pages.length > 0 && <TextLayer te={te} pages={pages} active={editingText} />}
           </EditorClassContext.Provider>
         </div>
+        {editingText && <FormatPanel te={te} onClose={() => void te.close().then((ok) => ok && setPdfTool(editor, 'select'))} onReadText={toRead.includes(cur) && !ocrRun ? () => void runOcr() : undefined} onTextBox={() => setPdfTool(editor, 'text')} />}
       </div>
       {region && <RegionToTaskDialog region={region} src={src} rev={revNow} first={first} title={d.title || 'PDF'} onClose={() => setRegion(null)} />}
       {picking && <p className="pdff-picking" role="status">Drag round the part of the page for the task. <button type="button" className="btn link small" onClick={() => setPicking(false)}>Cancel</button></p>}
@@ -601,6 +636,18 @@ const Svg = ({ d }: { d: string }) => (
   </svg>
 );
 
+// On a phone a PDF's own words can be read, not changed: there is no room for the page and the controls.
+const isPhone = () => window.matchMedia('(max-width: 700px)').matches;
+function useToolName(editor: Editor | null) {
+  const [, tick] = useState(0);
+  useEffect(() => {
+    const f = () => tick((n) => n + 1);
+    window.addEventListener('ll:pdf-tool', f);
+    return () => window.removeEventListener('ll:pdf-tool', f);
+  }, []);
+  return editor && !editor.isDestroyed ? pdfStore(editor).tool : 'select';
+}
+
 // The middle of the bar: the text tools while you write in a box, the colours of the highlighter or
 // pen while you use them, and otherwise a word on what to do.
 function Context({ editor, inBox, fmt }: { editor: Editor; inBox: boolean; fmt: React.ReactNode }) {
@@ -609,7 +656,7 @@ function Context({ editor, inBox, fmt }: { editor: Editor; inBox: boolean; fmt: 
   return (
     <span className="pdff-ctx">
       <span className="pb-sep" />
-      {colours ? <ToolOptions editor={editor} /> : inBox && st.tool === 'select' ? fmt : <span className="pdff-ctx-t">{st.tool === 'select' && !st.pending ? 'Click in a box to write in it' : ''}</span>}
+      {colours ? <ToolOptions editor={editor} /> : inBox && st.tool === 'select' ? fmt : <span className="pdff-ctx-t">{st.tool === 'edit' ? 'Click any words on the page to change them' : st.tool === 'select' && !st.pending ? 'Click in a box to write in it' : ''}</span>}
     </span>
   );
 }

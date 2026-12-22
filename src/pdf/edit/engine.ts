@@ -107,7 +107,7 @@ export class PdfEditor {
   }
   private styleOf(m: PageModel, i: number): BlockStyle {
     const g = m.glyphs[i] ?? m.glyphs[0], f = g.font.info;
-    return { font: f.name || 'Unknown', label: f.name.replace(/PS(MT)?$|MT$/, '').replace(/([a-z])([A-Z])/g, '$1 $2').replace(/[-,_]+/g, ' ').trim() || 'The page’s font', key: g.font.key, size: +g.size.toFixed(2), color: g.st.rgb, bold: f.bold, italic: f.italic || Math.abs(g.skew) > 0.1 };
+    return { font: f.name || 'Unknown', label: f.name.replace(/PS(MT)?$|MT$/, '').replace(/([a-z])([A-Z])/g, '$1 $2').replace(/[-,_]+/g, ' ').trim() || 'The page’s font', key: g.font.key, kind: f.kind, size: +g.size.toFixed(2), color: g.st.rgb, bold: f.bold, italic: f.italic || Math.abs(g.skew) > 0.1 };
   }
 
   // Call 1 for other screens: the blocks of text on a page (paragraphs, headings, captions) with the
@@ -128,8 +128,8 @@ export class PdfEditor {
       for (const r of [...runs, ...(edit?.runs ?? [])]) if (r.s >= 0) styles[r.s] ??= this.styleOf(m, r.s);
       const box = edit ? await this.boxOf(pg, edit) : this.paraBox(p);
       blocks.push({
-        id, page: n, text: edit ? textOf(edit.runs) : text, runs: edit?.runs ?? runs, styles, locked,
-        align: edit?.al ?? p.align, lead: edit?.lead ?? p.lead, size: p.size, indent: edit?.ind ?? p.indent, lines: box.lines, width: edit?.w ?? p.width,
+        id, page: n, g: rangesOf(ids), text: edit ? textOf(edit.runs) : text, runs: edit?.runs ?? runs, styles, locked, track: this.habits(pg, id).track,
+        align: edit?.al ?? p.align, lead: edit?.lead ?? p.lead, size: p.size, indent: edit?.ind ?? p.indent, lines: box.lines, width: edit?.w ?? p.width, u: box.x0,
         view: this.view(m, ang, box.x0, box.y1, box.x1 - box.x0, box.y1 - box.y0), room: Math.max(edit?.w ?? p.width, box.x1 - box.x0) / (turned === (Math.abs(Math.sin(ang)) > 0.7) ? W : H),
         ...(p.lines[0].marker ? { marker: p.lines[0].markerText, markerView: this.view(m, ang, Math.min(...p.lines[0].marker.map((l) => l.u)), box.y1, p.left - Math.min(...p.lines[0].marker.map((l) => l.u)), p.size * (UP + DOWN + 0.12)) } : {}), ...(edit ? { edit } : {}),
       });
@@ -218,7 +218,7 @@ return { faces: got.map((c) => ({ pdf: c.f, ours: null, bold: false, italic: fal
     const f = await this.faces(m, e.runs);
     if (f.noLetters.length) return { lines: [], cells: [], ...f };
     const cells: (Cell & { run: number; size: number; gap: number })[] = [];
-    const habits = this.habits(pg, e);
+    const habits = this.habits(pg, e.id);
     let c = 0;
     e.runs.forEach((r, k) => {
       const g = m.glyphs[r.s], face = f.faces[k];
@@ -249,8 +249,8 @@ return { faces: got.map((c) => ({ pdf: c.f, ours: null, bold: false, italic: fal
   private startsPara(e: TextEdit) { return textOf(e.runs)[e.from - 1] === '\n'; }
   // How this paragraph spaces its letters: pairs it brings closer, extra room between letters.
   private habitCache = new WeakMap<Para, { pair: Map<string, number>; track: number; space: number }>();
-  private habits(pg: Page, e: TextEdit) {
-    const p = pg.paras.find((x) => this.idOf(pg.n, x) === e.id);
+  private habits(pg: Page, id: string) {
+    const p = pg.paras.find((x) => this.idOf(pg.n, x) === id);
     if (!p) return { pair: new Map<string, number>(), track: 0, space: 0 };
     if (!this.habitCache.has(p)) {
       const pair = new Map<string, number>(), all: number[] = [], spaces: number[] = [];
@@ -300,7 +300,7 @@ return { faces: got.map((c) => ({ pdf: c.f, ours: null, bold: false, italic: fal
     if (first.noLetters.length) return { edit: null, note: null, clash: null, noLetters: first.noLetters };
     if (same && !first.note) e = await this.keepLines(pg, p, blank, orig);
     const { note } = await this.faces(m, e.runs);
-    return { edit: e, note, clash: await this.clash(pg, p, e, edits) };
+    return { edit: e, note, face: first.faces.find((f) => f.ours)?.ours?.ship.key, clash: await this.clash(pg, p, e, edits) };
   }
   private top(p: Para, e: TextEdit) { const k = idsOf(e.keep).length ? p.lines[0].v : e.v; return k; }
   private async keepLines(pg: Page, p: Para, e: TextEdit, orig: EditRun[]): Promise<TextEdit> {
@@ -416,7 +416,26 @@ return { faces: got.map((c) => ({ pdf: c.f, ours: null, bold: false, italic: fal
   }
   // Pictures and drawings taken off a page. They leave the file too, unless something else uses them.
   private loose = new Set<PDFRef>();
-  private async writePage(pg: Page, list: PdfEdit[]) {
+  // One page on its own, with its changes in, for the screen: the rest of the file isn't touched, so
+  // it is quick in a long PDF and the editor can go on being used.
+  async pageAlone(n: number, edits: PdfEdit[]): Promise<Uint8Array> {
+    const { PDFName: N, PDFDocument } = this.lib, node = this.doc.getPage(n).node, keys = ['Contents', 'Resources', 'Thumb', 'PieceInfo'].map((k) => N.of(k));
+    const was = keys.map((k) => node.get(k));
+    try {
+      await this.writePage(this.page(n), current(edits, n), true);
+      await this.writeOurs();
+      const out = await PDFDocument.create({ updateMetadata: false });
+      const [p] = await out.copyPages(this.doc, [n]);
+      p.node.delete(N.of('Annots'));
+      out.addPage(p);
+      return await out.save({ updateFieldAppearances: false, objectsPerTick: Infinity });
+    } finally {
+      keys.forEach((k, i) => (was[i] ? node.set(k, was[i]!) : node.delete(k)));
+      this.loose.clear();
+      this.ours.clear();
+    }
+  }
+  private async writePage(pg: Page, list: PdfEdit[], onScreen = false) {
     const { lib, doc } = this, m = pg.model, { PDFName: N, PDFDict: D } = lib, page = doc.getPage(pg.n);
     const off = new Set<number>();
     const splices = new Map<number, Splice[]>();
@@ -547,7 +566,7 @@ return { faces: got.map((c) => ({ pdf: c.f, ours: null, bold: false, italic: fal
       const mk = m.marks[x], op = m.streams[mk.stream].ops[mk.op];
       if (mk.actual !== null) { const lang = isDict(op.args[1]) ? op.args[1].d.get('Lang') : undefined; const keep = [mk.mcid >= 0 ? `/MCID ${mk.mcid}` : '', lang instanceof Uint8Array ? `/Lang ${hexOf(lang)}` : ''].filter(Boolean).join(' '); add(mk.stream, { s: op.s, e: op.e, text: `/${esc(isName(op.args[0]) ? op.args[0].n : 'Span')} ${keep ? `<<${keep}>> BDC` : 'BMC'}` }); }
     }
-    this.cleanStructure(pg, marks);
+    if (!onScreen) this.cleanStructure(pg, marks);
     // Write the streams, inside ones first; a shared one is copied, so other pages keep theirs.
     for (let s = m.streams.length - 1; s > 0; s--) {
       if (!splices.has(s) && !resOf.has(s)) continue;
