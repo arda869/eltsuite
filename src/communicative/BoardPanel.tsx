@@ -23,7 +23,7 @@ export const BOARD_SHAPES: readonly (readonly [BoardStyle, string])[] = [['snake
 export function resizeBoardAt(editor: Editor, pos: number, node: PMNode, count: number): string {
   const c = configFromNode(node.toJSON());
   const range = boardSquares(c.settings.boardStyle);
-  if (!Number.isInteger(count) || count < range.min || count > range.max) return `This board style takes ${range.min} to ${range.max} squares.`;
+  if (!Number.isInteger(count) || count < range.min || (count > range.max && count > c.items.length)) return `This board style takes ${range.min} to ${range.max} squares.`;
   const original = node.toJSON().content ?? [];
   const cards = Array.from({ length: count }, (_, n) => {
     const card = structuredClone((n === count - 1 ? original.at(-1) : original[n] && n < original.length - 1 ? original[n] : null) ?? { type: 'pickCard', attrs: { title: '', activityItemId: newId() }, content: [{ type: 'paragraph' }] });

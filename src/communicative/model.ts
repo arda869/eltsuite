@@ -95,7 +95,8 @@ export function validateActivity(c: ActivityConfig): ActivityIssue[] {
   });
   if (c.settings.printCards !== undefined && (!Number.isInteger(c.settings.printCards) || c.settings.printCards < 1 || c.settings.printCards > 100)) issue('printCards','Choose between 1 and 100 printed cards.');
   if (c.kind === 'board') c.items.forEach((item,n)=>{if(item.special==='back'&&(!Number.isInteger(item.move??2)||(item.move??2)<1||(item.move??2)>99))issue(`items.${n}.move`,'Choose between 1 and 99 squares to move back.');});
-  if (c.kind === 'board') { const { min, max } = boardSquares(c.settings.boardStyle); if (c.items.length < min || c.items.length > max) issue('items', `This board style takes ${min} to ${max} squares. You have ${c.items.length}.`); }
+  // A board saved with more squares than its shape now offers still opens, plays and prints (`open`).
+  if (c.kind === 'board') { const { min, max, open } = boardSquares(c.settings.boardStyle); if (c.items.length < min || c.items.length > (open ?? max)) issue('items', `This board style takes ${min} to ${max} squares. You have ${c.items.length}.`); }
   if (c.kind === 'bingo') {
     const size = c.settings.gridSize ?? 4;
     if (![3,4,5].includes(size)) issue('gridSize','Choose a 3 × 3, 4 × 4 or 5 × 5 card.');
@@ -322,8 +323,9 @@ export const BOARD_RULE: Record<BoardMover, string> = {
 };
 // How many squares each board takes, Start and Finish included. The winding path and snakes and ladders
 // grow as far as a lesson needs; the ring is capped so it stays good-looking and readable.
-export const BOARD_SQUARES: Record<BoardStyle, { min: number; max: number }> = {
-  snake: { min: 4, max: 100 }, ring: { min: 8, max: 36 }, ladders: { min: 10, max: 100 },
+export const BOARD_SQUARES: Record<BoardStyle, { min: number; max: number; open?: number }> = {
+  // A new ring takes up to 24 squares. Rings saved with up to 36 (`open`) are kept as they are.
+  snake: { min: 4, max: 100 }, ring: { min: 8, max: 24, open: 36 }, ladders: { min: 10, max: 100 },
 };
 export const boardSquares = (style?: string) => BOARD_SQUARES[boardStyleOf(style)];
 // The one place that knows the shapes no longer offered. A board saved with one of them opens as the shape

@@ -1121,8 +1121,8 @@ function validateActivity(c) {
     if (item.special === "back" && (!Number.isInteger(item.move ?? 2) || (item.move ?? 2) < 1 || (item.move ?? 2) > 99)) issue(`items.${n}.move`, "Choose between 1 and 99 squares to move back.");
   });
   if (c.kind === "board") {
-    const { min, max } = boardSquares(c.settings.boardStyle);
-    if (c.items.length < min || c.items.length > max) issue("items", `This board style takes ${min} to ${max} squares. You have ${c.items.length}.`);
+    const { min, max, open } = boardSquares(c.settings.boardStyle);
+    if (c.items.length < min || c.items.length > (open ?? max)) issue("items", `This board style takes ${min} to ${max} squares. You have ${c.items.length}.`);
   }
   if (c.kind === "bingo") {
     const size = c.settings.gridSize ?? 4;
@@ -1342,8 +1342,9 @@ var BOARD_RULE = {
   coin: "Flip the coin. Heads moves 1 square. Tails moves 2 squares."
 };
 var BOARD_SQUARES = {
+  // A new ring takes up to 24 squares. Rings saved with up to 36 (`open`) are kept as they are.
   snake: { min: 4, max: 100 },
-  ring: { min: 8, max: 36 },
+  ring: { min: 8, max: 24, open: 36 },
   ladders: { min: 10, max: 100 }
 };
 var boardSquares = (style) => BOARD_SQUARES[boardStyleOf(style)];

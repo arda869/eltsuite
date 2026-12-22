@@ -1370,6 +1370,28 @@ const J = {
         // Mia chose a picture: it is her piece on the board, in the players row and in the teacher's list.
         for (const [page, where] of [[learner, '.bp-pawns'], [learner, '.pl-row'], [s.p, '.live-panel .lr-list']]) if (!await page.locator(`${where} .plp svg, ${where} .plp img`).count()) throw Error(`Mia’s profile picture is missing in ${where}.`);
       }
+      if (style === 'ladders') {
+        // A roll onto the foot of a ladder: once the pieces have settled, the teacher's list, both boards and the
+        // question card all show the square at the top of the ladder.
+        const jump = await s.p.evaluate(async ({ classId, itemId, taskId }) => {
+          const [{ runCommunicativeActivity }, { adminDb }, model] = await Promise.all([import('/functions/communicative/service.js'), import('/test/mock/quiz-admin.ts'), import('/src/communicative/model.ts')]);
+          const state = JSON.parse(localStorage.mockfs)[`classes/${classId}/activities/${taskId}_fit-ladders/rooms/class`].state, jumps = model.boardJumps(24);
+          const from = Number(Object.keys(jumps).find(k => Number(k) >= 1 && Number(k) <= 6 && jumps[k] > Number(k))), who = state.people[state.turn % state.people.length];
+          if (!from || Object.values(state.positions).some(n => n > 0)) return { error: `no ladder within one roll of Start, or the game has moved: ${JSON.stringify(jumps)}` };
+          await runCommunicativeActivity(adminDb, { uid: 'teacher1', token: {} }, { classId, itemId, taskId, activityId: 'fit-ladders', op: 'command', roomId: 'class', expectedSeq: state.seq, command: { type: 'roll', die: from } });
+          return { name: who.name, square: jumps[from] + 1 };
+        }, { classId: demo.classId, itemId: demo.itemId, taskId });
+        if (jump.error) throw Error(jump.error);
+        const seen = page => page.evaluate(name => {
+          const first = name.split(' ')[0], num = t => Number((/(\d+)\s*$/.exec(t ?? '') ?? [])[1]);
+          const piece = [...document.querySelectorAll('.ca-kind-board .bp-pawns .plp')].find(p => (p.getAttribute('title') ?? '').startsWith(name));
+          const row = [...document.querySelectorAll('.live-panel .lr-row')].find(r => r.textContent.includes(first));
+          return { piece: num(piece?.getAttribute('title')), card: num(document.querySelector('.ca-kind-board .prc-card .prc-num')?.textContent), ...(row ? { list: num(row.textContent) } : {}) };
+        }, jump.name);
+        let last = {};
+        for (let n = 0; n < 60; n++) { last = { teacher: await seen(s.p), learner: await seen(learner) }; if ([last.teacher.piece, last.teacher.card, last.teacher.list, last.learner.piece, last.learner.card].every(v => v === jump.square)) break; await s.p.waitForTimeout(250); }
+        if (![last.teacher.piece, last.teacher.card, last.teacher.list, last.learner.piece, last.learner.card].every(v => v === jump.square)) throw Error(`After a ladder to square ${jump.square}, the list, the boards and the card should agree, and show ${JSON.stringify(last)}.`);
+      }
       for (const [w, h] of [[1440, 900], [1280, 720]]) {
         for (const [who, page] of [['teacher', s.p], ['learner', learner]]) {
           await page.setViewportSize({ width: w, height: h });

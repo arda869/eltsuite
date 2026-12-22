@@ -146,5 +146,8 @@ test('a board saved with a shape no longer offered opens as the nearest shape, w
   assert.equal(boardStyleOf('ladders'), 'ladders');
   // The circular ring takes the 8 squares the ring of bubbles took.
   assert.deepEqual(validateActivity({ ...config('board', 8, { boardStyle: 'circles' }) }).filter(e => e.field === 'items' && /squares/.test(e.message)), []);
-  assert.ok(validateActivity(config('board', 7, { boardStyle: 'ring' })).some(e => /8 to 36/.test(e.message)));
+  assert.ok(validateActivity(config('board', 7, { boardStyle: 'ring' })).some(e => /8 to 24/.test(e.message)));
+  // A new ring takes up to 24 squares; one saved with up to 36 still opens and plays.
+  assert.deepEqual(validateActivity(config('board', 36, { boardStyle: 'ring' })).filter(e => e.field === 'items'), []);
+  assert.ok(validateActivity(config('board', 37, { boardStyle: 'track' })).some(e => e.field === 'items'));
 });
