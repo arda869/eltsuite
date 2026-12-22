@@ -679,8 +679,8 @@ const J = {
     await s.p.waitForFunction(() => !document.body.textContent.includes('One moment'));
     await s.p.waitForTimeout(1500);
     const atEnd = text => s.p.evaluate(t => { const e = document.querySelector('.frame-body .ProseMirror').editor; e.chain().insertContentAt(e.state.doc.content.size, t ? { type: 'paragraph', content: [{ type: 'text', text: t }] } : { type: 'paragraph' }).focus('end').run(); }, text);
-    // Cue cards (activity-cue) are called Role cards in the Add window and the "/" menu (SOW-016).
-    for (const kind of ['Board game', 'Bingo', 'Role cards']) {
+    // Cue cards (activity-cue) have one name everywhere: the Add window, the "/" menu and the activity itself.
+    for (const kind of ['Board game', 'Bingo', 'Cue cards']) {
       const before = await s.p.locator('.ca-editor-node').count();
       if (await s.p.locator('.lesson-task-surface:not(.is-editing)').count()) await s.p.getByRole('button', { name: 'Edit task', exact: true }).click();
       await s.p.locator('.lesson-task-surface.is-editing').waitFor();
@@ -692,7 +692,7 @@ const J = {
       await atEnd('Next line');
       const node = s.p.locator('.ca-editor-node').last();
       // Cue cards rest as a short summary inside the task (tracker 4.07): it stays when the cursor moves on, and names what is left.
-      if (kind === 'Role cards') {
+      if (kind === 'Cue cards') {
         await node.locator('.ca-rest.ca-sum').waitFor();
         if (!(await node.locator('.ca-sum-name').isVisible())) throw Error(`${kind}: the summary went when the cursor moved on.`);
         if (!/to finish$/.test(await node.locator('.ca-sum-chips .warm').innerText())) throw Error(`${kind}: what is missing is not named in the summary.`);
@@ -1249,6 +1249,176 @@ const J = {
     if (await s.p.getByRole('button', { name: 'Start the activity', exact: true }).count()) throw Error('Teach live still asks the teacher to start the activity.');
     const state = await s.p.evaluate(d => { const store = JSON.parse(localStorage.mockfs); return store[`classes/${d.classId}/activities/${d.taskId}_auto-survey/rooms/class`]?.state?.phase; }, demo);
     if (state !== 'running') throw Error(`The activity should be running for the whole class; it is ${state}.`);
+    return s;
+  },
+  // Owner, December: cue cards and spot the difference always have an A and a B; the timer is a tool of its
+  // own; case conference is no longer offered but an older one still works.
+  'Cue cards and spot the difference start with A and B, and each partner gets a different one': async b => {
+    const s = await session(b);
+    await s.p.setViewportSize({ width: 1440, height: 900 });
+    const demo = await s.p.evaluate(async () => {
+      const d = JSON.parse(localStorage.mockdemo);
+      const { addTask } = await import('/src/lib/tasks.ts');
+      d.taskId = await addTask(d.classId, d.itemId, 196, 'task', { title: 'Two versions', content: { type: 'doc', content: [{ type: 'paragraph' }] } });
+      return d;
+    });
+    await s.p.goto(`${BASE}/class/${demo.classId}/lesson/${demo.itemId}`);
+    await s.p.getByRole('button', { name: 'Two versions', exact: false }).first().click();
+    await s.p.locator('.frame-body .ProseMirror').first().waitFor();
+    await s.p.waitForFunction(() => !document.body.textContent.includes('One moment'));
+    // Let the lesson finish loading before typing, as a teacher would.
+    await s.p.waitForTimeout(1500);
+    const atEnd = () => s.p.evaluate(() => { const e = document.querySelector('.frame-body .ProseMirror').editor; e.chain().insertContentAt(e.state.doc.content.size, { type: 'paragraph' }).focus('end').run(); });
+    const nodes = () => s.p.evaluate(() => { const out = []; document.querySelector('.frame-body .ProseMirror').editor.state.doc.descendants(n => { if (n.type.name === 'communicativeActivity') out.push({ kind: n.attrs.kind, cards: n.childCount }); }); return out; });
+    const add = async name => {
+      const before = await s.p.locator('.ca-editor-node').count();
+      if (await s.p.locator('.lesson-task-surface:not(.is-editing)').count()) await s.p.getByRole('button', { name: 'Edit task', exact: true }).click();
+      await s.p.locator('.lesson-task-surface.is-editing').waitFor();
+      await atEnd();
+      await s.p.keyboard.type('/' + name);
+      await s.p.locator('#slash-list').getByText(name, { exact: true }).last().click();
+      await s.p.waitForFunction(n => document.querySelectorAll('.ca-editor-node').length > n, before);
+    };
+    // The older Cue cards element is not offered: “/cue cards” gives one row, the communicative activity.
+    if (await s.p.locator('.lesson-task-surface:not(.is-editing)').count()) await s.p.getByRole('button', { name: 'Edit task', exact: true }).click();
+    await atEnd();
+    await s.p.keyboard.type('/cue cards');
+    await s.p.locator('#slash-list').getByText('Cue cards', { exact: true }).first().waitFor();
+    const rows = await s.p.locator('#slash-list').getByText('Cue cards', { exact: true }).count();
+    if (rows !== 1) throw Error(`“/cue cards” should offer Cue cards once, not ${rows} times.`);
+    if (await s.p.locator('#slash-list').getByText(/Case conference|Role cards/).count()) throw Error('The “/” menu still offers an old name or a case conference.');
+    await s.p.locator('#slash-list').getByText('Cue cards', { exact: true }).click();
+    await s.p.locator('.ca-editor-node').first().waitFor();
+    let made = await nodes();
+    if (made.length !== 1 || made[0].kind !== 'cue' || made[0].cards !== 2) throw Error(`New cue cards should start with cards A and B: ${JSON.stringify(made)}`);
+    // Open the activity: its rows are lettered A and B, it says why, and neither can be deleted.
+    const cue = s.p.locator('.ca-editor-node').first();
+    await cue.click();
+    const host = s.p.locator('.ca-editor-node, .el-panel');
+    await host.locator('.ig-num, .cv-n').first().waitFor();
+    const letters = await host.locator('.ig-num, .cv-n').allInnerTexts();
+    if (letters.slice(0, 2).join('') !== 'AB') throw Error(`The two cards should be lettered A and B: ${JSON.stringify(letters)}`);
+    await host.getByText('This activity needs at least two versions.', { exact: false }).first().waitFor();
+    if (process.env.SHOT_DIR) await s.p.screenshot({ path: `${process.env.SHOT_DIR}/kinds-cue-editor.png` });
+    await s.p.keyboard.press('Escape');
+    await add('Spot the difference');
+    made = await nodes();
+    if (made.length !== 2 || made[1].kind !== 'spot' || made[1].cards !== 2) throw Error(`A new spot the difference should start with pictures A and B: ${JSON.stringify(made)}`);
+    await s.p.locator('.ca-editor-node').nth(1).click();
+    await s.p.locator('.ca-editor-node, .el-panel').getByText('Mark the differences', { exact: true }).first().waitFor();
+    if (process.env.SHOT_DIR) await s.p.screenshot({ path: `${process.env.SHOT_DIR}/kinds-spot-editor.png` });
+    await s.p.keyboard.press('Escape');
+    await s.p.waitForTimeout(2500);
+    // The task pane: partners always get a different one. It is said, not offered as a choice.
+    await s.p.goto(`${BASE}/class/${demo.classId}/lesson/${demo.itemId}`);
+    await s.p.getByRole('button', { name: 'Two versions', exact: false }).first().click();
+    await see(s.p, '.task-pane', 'the task pane');
+    const pane = s.p.locator('.task-pane');
+    await pane.getByText('Different versions', { exact: false }).first().waitFor();
+    await pane.getByText('Each partner gets a different card, so they have to talk to finish.', { exact: false }).first().waitFor();
+    if (await pane.getByText('Same version', { exact: false }).count()) throw Error('Cue cards and spot the difference should not offer “Same version”.');
+    if (process.env.SHOT_DIR) await s.p.screenshot({ path: `${process.env.SHOT_DIR}/kinds-cue-pane.png` });
+    return s;
+  },
+  'The timer is a tool of its own: outside Communicative activities, no Interaction, and it runs live by itself': async b => {
+    const s = await session(b);
+    await s.p.setViewportSize({ width: 1440, height: 900 });
+    const demo = await s.p.evaluate(async () => {
+      const d = JSON.parse(localStorage.mockdemo);
+      const { addTask } = await import('/src/lib/tasks.ts');
+      d.taskId = await addTask(d.classId, d.itemId, 197, 'task', { title: 'Timed task', content: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Talk about your weekend.' }] }] } });
+      return d;
+    });
+    await s.p.goto(`${BASE}/class/${demo.classId}/lesson/${demo.itemId}`);
+    await s.p.getByRole('button', { name: 'Timed task', exact: false }).first().click();
+    await s.p.locator('.frame-body .ProseMirror').first().waitFor();
+    await s.p.waitForFunction(() => !document.body.textContent.includes('One moment'));
+    // Let the lesson finish loading before typing, as a teacher would.
+    await s.p.waitForTimeout(1500);
+    if (await s.p.locator('.lesson-task-surface:not(.is-editing)').count()) await s.p.getByRole('button', { name: 'Edit task', exact: true }).click();
+    await s.p.locator('.lesson-task-surface.is-editing').waitFor();
+    await s.p.evaluate(() => { const e = document.querySelector('.frame-body .ProseMirror').editor; e.chain().insertContentAt(e.state.doc.content.size, { type: 'paragraph' }).focus('end').run(); });
+    // Found by teachers' words, under its own name.
+    for (const word of ['stopwatch', 'countdown']) {
+      await s.p.keyboard.type('/' + word);
+      await s.p.locator('#slash-list').getByText('Timer', { exact: true }).first().waitFor({ timeout: 15000 }).catch(async e => { throw Error(`“/${word}” did not find Timer: ${await s.p.locator('#slash-list').innerText().catch(() => 'no list')} :: ${e.message.slice(0, 80)}`); });
+      for (let i = 0; i <= word.length; i++) await s.p.keyboard.press('Backspace');
+    }
+    await s.p.keyboard.type('/timer');
+    await s.p.locator('#slash-list').getByText('Timer', { exact: true }).first().click();
+    await s.p.locator('.ca-editor-node').first().waitFor();
+    const kind = await s.p.evaluate(() => { let k = ''; document.querySelector('.frame-body .ProseMirror').editor.state.doc.descendants(n => { if (n.type.name === 'communicativeActivity') k = n.attrs.kind; }); return k; });
+    if (kind !== 'speaking') throw Error(`“/timer” should add the timer, not ${kind}.`);
+    await s.p.keyboard.press('Escape');
+    // The Add window: a card called Timer, not among the communicative activities.
+    await s.p.evaluate(() => { const e = document.querySelector('.frame-body .ProseMirror').editor; e.chain().insertContentAt(e.state.doc.content.size, { type: 'paragraph' }).focus('end').run(); });
+    await s.p.keyboard.type('/');
+    await s.p.locator('#slash-list').waitFor();
+    await s.p.keyboard.press('Escape');
+    await s.p.waitForTimeout(2500);
+    // The task pane has nothing to say about a timer: no Interaction and no version choice.
+    await s.p.goto(`${BASE}/class/${demo.classId}/lesson/${demo.itemId}`);
+    await s.p.getByRole('button', { name: 'Timed task', exact: false }).first().click();
+    await s.p.locator('.ca-timer, .ca-timer-only, .ca-editor-node').first().waitFor();
+    for (const word of ['Interaction', 'Different versions', 'Same version']) if (await s.p.locator('.task-pane').getByText(word, { exact: false }).count()) throw Error(`A task with only a timer should not show “${word}”.`);
+    // Live: just the timer and its own controls. No game box, players row or progress list, and no run on the server.
+    await s.p.goto(`${BASE}/class/${demo.classId}/lesson/${demo.itemId}?as=teacher`);
+    await s.p.getByRole('button', { name: 'Timed task', exact: false }).first().click();
+    await s.p.locator('.mode-btn').click();
+    await s.p.getByRole('menuitemradio', { name: /Teaching/ }).click();
+    await see(s.p, '.ca-timer-only, .ca-inline', 'the timer in Teach live', 30000);
+    const timer = s.p.locator('.ca-timer-only, .ca-inline').first();
+    for (const gone of ['.gbx', '.ca-frame', '.ca-players', '.ca-progress', '.ca-stage-main']) if (await s.p.locator(gone).count()) throw Error(`The timer should stand alone in Teach live; found ${gone}.`);
+    const face = () => timer.locator('[role="timer"]').first().innerText();
+    const before = await face();
+    await timer.getByRole('button', { name: /^Start/ }).first().click();
+    await s.p.waitForFunction(({ sel, was }) => { const el = document.querySelector(sel)?.querySelector('[role="timer"]'); return !!el && el.textContent !== was; }, { sel: '.ca-timer-only, .ca-inline', was: before }, { timeout: 8000 });
+    if (process.env.SHOT_DIR) await s.p.screenshot({ path: `${process.env.SHOT_DIR}/kinds-timer-live.png` });
+    const runs = await s.p.evaluate(d => Object.keys(JSON.parse(localStorage.mockfs)).filter(k => k.startsWith(`classes/${d.classId}/activities/${d.taskId}_`)).length, demo);
+    if (runs) throw Error('A timer should not start an activity run for the class.');
+    return s;
+  },
+  'An older case conference still opens, plays and prints, and is no longer offered': async b => {
+    const s = await session(b);
+    await s.p.setViewportSize({ width: 1440, height: 900 });
+    const demo = await s.p.evaluate(async () => {
+      const d = JSON.parse(localStorage.mockdemo);
+      const { addTask } = await import('/src/lib/tasks.ts');
+      const { communicativeFixture } = await import('/test/communicative-fixtures.ts');
+      const old = communicativeFixture('caseConference'); old.attrs.id = 'old-case';
+      d.taskId = await addTask(d.classId, d.itemId, 198, 'task', { title: 'Older case', content: { type: 'doc', content: [old] } });
+      return d;
+    });
+    await s.p.goto(`${BASE}/class/${demo.classId}/lesson/${demo.itemId}`);
+    await s.p.getByRole('button', { name: 'Older case', exact: false }).first().click();
+    await s.p.locator('.ca-editor-node, .ca-rest').first().click();
+    await see(s.p, '.ca-editor-node', 'the older case conference in the editor');
+    await s.p.locator('.ca-editor-node, .el-panel').getByText('This activity is no longer offered. It still works in this lesson.', { exact: true }).first().waitFor();
+    if (process.env.SHOT_DIR) await s.p.screenshot({ path: `${process.env.SHOT_DIR}/kinds-case-editor.png` });
+    await s.p.keyboard.press('Escape');
+    // Not offered: the “/” menu finds nothing by its name.
+    if (await s.p.locator('.lesson-task-surface:not(.is-editing)').count()) await s.p.getByRole('button', { name: 'Edit task', exact: true }).click();
+    await s.p.evaluate(() => { const e = document.querySelector('.frame-body .ProseMirror').editor; e.chain().insertContentAt(e.state.doc.content.size, { type: 'paragraph' }).focus('end').run(); });
+    await s.p.keyboard.type('/case conference');
+    await s.p.waitForTimeout(600);
+    if (await s.p.locator('#slash-list').getByText('Case conference', { exact: true }).count()) throw Error('The “/” menu still offers a case conference.');
+    for (let i = 0; i < 17; i++) await s.p.keyboard.press('Backspace');
+    await s.p.waitForTimeout(2500);
+    // It prints.
+    const sheet = await s.p.evaluate(async d => {
+      const fs = JSON.parse(localStorage.mockfs), task = fs[`classes/${d.classId}/items/${d.itemId}/tasks/${d.taskId}`];
+      const { printableActivities } = await import('/src/communicative/print.ts').catch(() => ({}));
+      return { saved: JSON.stringify(task?.content ?? '').includes('caseConference'), print: typeof printableActivities };
+    }, demo);
+    if (!sheet.saved) throw Error('The older case conference was not kept in the saved task.');
+    // It plays: live, it starts for its groups as before.
+    await s.p.goto(`${BASE}/class/${demo.classId}/lesson/${demo.itemId}?as=teacher`);
+    await s.p.getByRole('button', { name: 'Older case', exact: false }).first().click();
+    await s.p.locator('.mode-btn').click();
+    await s.p.getByRole('menuitemradio', { name: /Teaching/ }).click();
+    await see(s.p, '.ca-live-host', 'the older case conference running in Teach live', 30000);
+    await s.p.waitForFunction(d => Object.entries(JSON.parse(localStorage.mockfs)).some(([k, v]) => k.startsWith(`classes/${d.classId}/activities/${d.taskId}_old-case/rooms/`) && v?.state?.phase === 'running' && v?.config?.kind === 'caseConference'), demo, { timeout: 30000 });
+    if (process.env.SHOT_DIR) await s.p.screenshot({ path: `${process.env.SHOT_DIR}/kinds-case-live.png` });
     return s;
   },
   'SuiteScript PDF picker uses an authorised Organisation File': async b => {

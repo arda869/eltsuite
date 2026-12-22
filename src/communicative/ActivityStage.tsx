@@ -67,6 +67,11 @@ function Wait({ title, children }: { title: string; children: ReactNode }) { ret
 // it is for; anyone with it on their screen can start it. Each screen keeps its own time, so a learner's
 // or a group's timer never waits for the network.
 function fmt(total: number) { const t = Math.max(0, Math.round(total)); return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`; }
+// The timer is a classroom tool, not an activity: just the timer and its own controls, with no game box,
+// players or progress, and nothing started for the class.
+export function TimerTool({ config: c, teacher }: { config: ActivityConfig; teacher: boolean }) {
+  return <section className={`ca ca-kind-speaking ${c.settings.timerSize === 'inline' ? 'ca-inline' : 'ca-timer-only'} ca-pal-${c.settings.colours ?? 'class'}`} aria-label={ACTIVITY_LABELS[c.kind]}><SimpleTimer config={c} teacher={teacher} /></section>;
+}
 export function SimpleTimer({ config: c, teacher }: { config: ActivityConfig; teacher: boolean }) {
   const down = c.settings.timerDirection !== 'up', total = c.settings.seconds ?? 60;
   const scope = c.settings.timerFor ?? (c.settings.mode === 'individual' ? 'individual' : c.settings.mode === 'groups' ? 'group' : 'class');
@@ -369,7 +374,7 @@ export function ActivityStage({ config: c, state: s, selfId, teacher = false, se
       break;
   }
   // A timer is just the timer, large or in the line: no game box, no header, no waiting for the teacher to press Start.
-  if (c.kind === 'speaking') return <section className={`ca ca-kind-speaking ${c.settings.timerSize === 'inline' ? 'ca-inline' : 'ca-timer-only'} ca-pal-${c.settings.colours ?? 'class'}`} aria-label={ACTIVITY_LABELS[c.kind]}><SimpleTimer config={c} teacher={teacher} /></section>;
+  if (c.kind === 'speaking') return <TimerTool config={c} teacher={teacher} />;
   return <MediaClass.Provider value={classId}><section ref={flipBox} className={`ca ca-kind-${c.kind} ca-pal-${c.settings.colours ?? 'class'}`} aria-label={ACTIVITY_LABELS[c.kind]}>
     {teacher && <div className="ca-run"><span className={`ca-state ${running ? 'live' : ''}`}><i aria-hidden="true" />{s.phase === 'ready' ? 'Ready' : running ? 'Running' : s.phase === 'revealed' ? 'Comparing' : 'Ended'}</span><button type="button" className="btn small-btn" disabled={busy} onClick={() => send({ type: 'reset' })}>Reset</button>{running && <button type="button" className="btn small-btn" disabled={busy} onClick={() => send({ type: 'end' })}>End</button>}{(!running||['cue','spot','opinion','strips','dominoes','memory','bingo','ranking','languageMaze','logicGrid','formFill','passWrite','tiles','snap'].includes(c.kind)||c.kind in PAIR_REVEAL_LABEL)&&<button type="button" className="btn primary ca-next" disabled={busy} onClick={() => send({ type: s.phase === 'ready' ? 'start' : running ? 'reveal' : 'reset' })}>{s.phase === 'ready' ? 'Start' : running ? (['cue','spot'].includes(c.kind)?'Compare versions':c.kind==='opinion'?'Reveal positions':['strips','dominoes'].includes(c.kind)?'Show correct order':c.kind==='memory'?'Reveal cards':c.kind==='bingo'?'Reveal calls':c.kind==='ranking'?'Compare rankings':c.kind==='passWrite'?'Show the stories':c.kind==='tiles'?'Show the answer':c.kind==='snap'?'Show the groups':PAIR_REVEAL_LABEL[c.kind as keyof typeof PAIR_REVEAL_LABEL]??'Show results') : 'Play again'}</button>}{c.kind === 'taboo' && s.phase !== 'ready' && <button type="button" className="btn" disabled={busy} onClick={() => send({ type: 'swap' })}>Swap roles</button>}</div>}
     <div className="ca-head ca-head-row"><span className="eyebrow accent">{ACTIVITY_LABELS[c.kind]}</span><span className="ca-you">{teacher ? 'Teacher view' : <>With {s.people.filter(p => p.id !== selfId).map(p => p.name).join(', ') || 'your class'}</>}</span>{c.settings.noCorrectAnswer && <span className="ca-nca">No correct answer</span>}</div>

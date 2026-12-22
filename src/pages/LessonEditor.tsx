@@ -1983,6 +1983,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
 {task && draft && settingsOpen && (
             <aside className="task-side folds" aria-label="Task settings">
               <TaskPane
+                liveGrouping={live?.groupSetId ?? null}
                 parts={pane}
                 live={item?.type === 'lesson'}
                 file={isFile}

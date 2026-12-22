@@ -123,6 +123,8 @@ export type TaskPaneProps = {
   live: boolean;
   /** A lesson file (My Files): no class, so no groups. */
   file: boolean;
+  /** The grouping chosen in the Teach live bar, if any: a task with none of its own starts from it. */
+  liveGrouping?: string | null;
   classId: string;
   itemId: string;
   task: Task;
@@ -139,7 +141,7 @@ export type TaskPaneProps = {
   before?: ReactNode;
 };
 
-export function TaskPane({ parts, live, file, classId, itemId, task, tasks, content, sets, roster, onOpenGroups, classChecksSpelling, onContent, exam, before }: TaskPaneProps) {
+export function TaskPane({ parts, live, file, liveGrouping, classId, itemId, task, tasks, content, sets, roster, onOpenGroups, classChecksSpelling, onContent, exam, before }: TaskPaneProps) {
   const fam = familyOf(tasks, task);
   const main = fam[0] ?? task;
   const d: Dist = main.dist ?? { mode: 'same', sameId: main.id };
@@ -149,7 +151,8 @@ export function TaskPane({ parts, live, file, classId, itemId, task, tasks, cont
   // Who works together: needed for pairs and groups, and for versions given to partners or pairs.
   const inGroups = (parts.interaction && way === 'groups') || (parts.versions && (d.mode === 'role' || d.mode === 'room'));
   const saved = sets.find((s) => s.id === main.grouping) ?? (d.mode === 'role' || d.mode === 'room' ? sets.find((s) => s.id === d.groupSetId) : undefined);
-  const set = file ? undefined : saved ?? sets[0];
+  // The same order the server uses: the task's own grouping, then the one chosen in the Teach live bar.
+  const set = file ? undefined : saved ?? sets.find((s) => s.id === liveGrouping) ?? sets[0];
   const all = (patch: Parameters<typeof setTaskFlags>[3]) => Promise.all(fam.map((f) => setTaskFlags(classId, itemId, f.id, patch)));
   const failed = () => void tell('We couldn’t save that just now. Check your connection and try again.');
   const setDist = (next: Dist) => setTaskFlags(classId, itemId, main.id, { dist: definedFields(next) }).catch(failed);
@@ -166,8 +169,8 @@ export function TaskPane({ parts, live, file, classId, itemId, task, tasks, cont
       })),
     ]).catch(failed);
   };
-  // What the pane shows is what is saved: a task done in groups with no grouping chosen yet takes the
-  // class's first one, so the rooms learners get are the pairs listed here.
+  // What the pane shows is what is saved: a task done in groups with no grouping chosen yet takes the one
+  // chosen in the Teach live bar, or the class's first, so the rooms learners get are the pairs listed here.
   const whoId = useId();
   const kept = useRef('');
   useEffect(() => {
