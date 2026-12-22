@@ -25,6 +25,7 @@ import { makeResourceLessonPdf } from './ResourceLessonPdf';
 import { LessonStylePicker } from '../components/LessonStylePicker';
 import { lessonStyleOf } from '../lib/lessonStyle';
 import { publishedResourceToActivity } from './usePublishedHubResources';
+import { savePagePictures } from './hubPages';
 import { usePublishedHubCollections } from './usePublishedHubCollections';
 import { syncVisitorFlags, visitorFlagsOf, type VisitorFlags } from './hubPublicShelf';
 import { PickOfTheWeekEditor } from './PickOfTheWeekEditor';
@@ -181,7 +182,9 @@ function LinkedResource({ id, uid }: { id: string; uid: string }) {
       const after = await getResourceDraft(id);
       setSaved(after); setDraft(after);
       setEditions(current => [{ edition: edition.edition, publishedAt: edition.publishedAt }, ...current]);
-      setNote('Published. Teachers see this copy in the Resource Hub now.');
+      // A picture of the first pages, so the Hub shows the real worksheet straight away.
+      const pictured = await savePagePictures(publishedResourceToActivity(edition), collectionLook, edition.id, edition.edition).then(() => true, cause => { console.error('Resource Hub page picture failed', cause); return false; });
+      setNote(pictured ? 'Published. Teachers see this copy in the Resource Hub now.' : 'Published. Teachers see this copy in the Resource Hub now. We couldn’t save a picture of its first page, so the Hub draws it when teachers open it.');
     } catch (cause) { setError(`We couldn’t publish just now. ${friendlyError(cause)}`); }
     finally { setBusy(''); }
   };

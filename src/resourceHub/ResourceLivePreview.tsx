@@ -8,7 +8,7 @@ import { LocalActivityMode, LocalLearnerPreviewMode } from '../communicative/Loc
 import { splitKey, type Response, type Responses } from '../lib/questions';
 import { openPdf } from '../pdf/pdfData';
 import type { HubCollection } from './catalog';
-import type { HubResourceDraft, HubResourceEdition } from './hubEditorData';
+import type { HubEditorSection, HubResourceDraft, HubResourceEdition } from './hubEditorData';
 import { makeResourceLessonPdf } from './ResourceLessonPdf';
 import { UiIcon } from '../components/UiIcon';
 import { publishedResourceToActivity } from './usePublishedHubResources';
@@ -53,6 +53,15 @@ function A4Pages({ bytes, zoom, fit = 'width', onPages }: { bytes: Uint8Array; z
     return () => { cancelled = true; void pdf?.destroy(); };
   }, [bytes, onPages]);
   return <div ref={host} className={'rhe-a4-pages' + (fit === 'page' ? ' fit-page' : '')} style={fit === 'page' ? undefined : { width: `${zoom * 100}%`, maxWidth: `${zoom * 210}mm` }} aria-label="Complete A4 worksheet" />;
+}
+
+/** One learner task as learners see it on screen, with the answer key and teacher's parts left out. The
+ * Hub's Preview window (As a learner) and the editor's preview both use it. Answers here are not saved. */
+export function LearnerTaskCard({ title, section, content, responses, onAnswer, versionPosition = 0 }: { title: string; section: HubEditorSection; content?: JSONContent; responses: Responses; onAnswer: (id: string, value: Response) => void; versionPosition?: number }) {
+  // The learner view excludes teacher sections and splits the answer key before rendering.
+  const safeContent = content ?? splitKey(section.content, true).content;
+  const safeInstruction = section.instrDoc ? splitKey(section.instrDoc).content : null;
+  return <article className="rhe-preview-task rhe-preview-learner"><div className="rhe-preview-task-top"><span>{title || 'Untitled activity'}</span><span>AS A LEARNER</span></div><header className="rhe-preview-task-head"><div className="rhe-preview-task-heading">{section.identity && <IdentityMark identity={section.identity} />}{section.versionLabel && <small className="rhe-preview-version-name">{section.versionLabel}</small>}<h4>{section.title || 'Untitled section'}</h4></div><InstrView doc={safeInstruction} text={section.instructions} /></header><div className="rhe-preview-task-body"><LocalLearnerPreviewMode.Provider value={versionPosition}><LocalActivityMode.Provider value={true}><TaskRenderer content={safeContent} responses={responses} onChange={onAnswer} classId="" hideAnswers /></LocalActivityMode.Provider></LocalLearnerPreviewMode.Provider></div></article>;
 }
 
 /** Uses the unsaved draft, so editing a question immediately changes both previews. */
@@ -170,12 +179,8 @@ export function ResourceLivePreview({ draft, activeSectionId, collection, classL
     </div>
     <div className="rhe-preview-scroll" role="tabpanel" aria-label="As a learner" hidden={view !== 'learner'}>
       {currentSection ? [currentSection].map(section => {
-        // The learner view excludes teacher sections and splits the answer key before rendering.
-        const safeContent = learnerDocuments.get(section.id) ?? splitKey(section.content, true).content;
-        const safeInstruction = section.instrDoc ? splitKey(section.instrDoc).content : null;
         const versionPosition = section.versionGroup ? Math.max(0, versionGroups.find(group => group.group === section.versionGroup)?.versions.findIndex(version => version.id === section.id) ?? 0) : 0;
-        const content: JSONContent = safeContent;
-        return <article className="rhe-preview-task rhe-preview-learner" key={`learner-${section.id}`}><div className="rhe-preview-task-top"><span>{draft.title || 'Untitled activity'}</span><span>AS A LEARNER</span></div><header className="rhe-preview-task-head"><div className="rhe-preview-task-heading">{section.identity && <IdentityMark identity={section.identity} />}{section.versionLabel && <small className="rhe-preview-version-name">{section.versionLabel}</small>}<h4>{section.title || 'Untitled section'}</h4></div><InstrView doc={safeInstruction} text={section.instructions} /></header><div className="rhe-preview-task-body"><LocalLearnerPreviewMode.Provider value={versionPosition}><LocalActivityMode.Provider value={true}><TaskRenderer content={content} responses={responses} onChange={onAnswer} classId="" hideAnswers /></LocalActivityMode.Provider></LocalLearnerPreviewMode.Provider></div></article>;
+        return <LearnerTaskCard key={`learner-${section.id}`} title={draft.title} section={section} content={learnerDocuments.get(section.id)} responses={responses} onAnswer={onAnswer} versionPosition={versionPosition} />;
       }) : <p className="rhe-preview-empty">Add a learner task to see it as a learner.</p>}
     </div>
     <p className="rhe-preview-note">{view === 'page' ? 'This is the complete A4 PDF layout. Choose Preview print PDF to download or inspect the file.' : 'Try the questions here. Your preview answers are not saved.'}</p>

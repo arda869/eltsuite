@@ -45,6 +45,8 @@ export interface HubActivity {
   suits?: import('./classFit').HubSuits | null;
   /** The published edition it came from (resourceHubPublished/{editionId}), for Adapt for my class. */
   editionId?: string;
+  /** Which edition that is, to tell whether a saved page picture is still this one. */
+  edition?: number;
 }
 
 export interface HubCollection {

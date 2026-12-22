@@ -63,10 +63,6 @@ function cleanIdentity(value) {
   return { id: String(value.id ?? '').slice(0, 40), name, colour: /^#[0-9a-f]{6}$/i.test(String(value.colour)) ? String(value.colour) : '#1f6aa5', icon: /^[a-z0-9]{1,24}$/.test(String(value.icon ?? '')) ? String(value.icon) : '' };
 }
 
-function containsCommunicativeActivity(node) {
-  return !!node && typeof node === 'object' && (node.type === 'communicativeActivity' || (Array.isArray(node.content) && node.content.some(containsCommunicativeActivity)));
-}
-
 // Older runs may contain an authored activity node without an id, which splitKey
 // cannot seal. Never return its cards, pictures or settings to a guest.
 function sealCommunicativeActivities(node) {
@@ -139,7 +135,8 @@ export async function resourceLessonLiveService(db, auth, data, now = Date.now()
     const source = await loadSource(db, uid, selected);
     const sections = (source.sections ?? []).filter(s => s?.audience === 'learner' && s.kind === 'task');
     if (!sections.length || sections.length > 40 || sections.some(s => !ID.test(s.id) || s.content?.type !== 'doc')) fail('failed-precondition', 'This lesson needs learner tasks before it can go live.');
-    if (sections.some(s => containsCommunicativeActivity(s.content) || containsCommunicativeActivity(s.instrDoc))) fail('failed-precondition', 'Communicative activities can be taught live from a Class lesson. Remove them before starting this standalone lesson live.');
+    // A communicative activity (a game with cards, a board…) needs a class's roster to deal and pair, so in
+    // a lesson taught live with a code it stays sealed: learners see a short note and do the other tasks.
     const tasks = sections.map(s => {
       const { content, key } = splitKey(s.content);
       const instrDoc = s.instrDoc ? splitKey(s.instrDoc).content : null;

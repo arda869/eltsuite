@@ -44,6 +44,15 @@ try {
   await no('Teacher cannot set Pick of the week', setDoc(doc(teacher, 'resourceHubSettings', 'pick'), { ...pick, note: 'Forged' }));
   await no('Owner cannot add other Hub settings', setDoc(doc(owner, 'resourceHubSettings', 'other'), pick));
   await no('Pick of the week holds only its four fields', setDoc(doc(owner, 'resourceHubSettings', 'pick'), { ...pick, extra: true }));
+  // Pictures of a published activity's first pages: the super admin saves them, teachers read them.
+  const pages = { pages: ['data:image/jpeg;base64,AAAA'], count: 2, edition: 3, madeAt: 1 };
+  await yes('Owner saves page pictures', setDoc(doc(owner, 'resourceHubPreviews', 'upr-001'), pages));
+  await yes('Teacher reads page pictures', getDoc(doc(teacher, 'resourceHubPreviews', 'upr-001')));
+  await no('Learner cannot read page pictures', getDoc(doc(learner, 'resourceHubPreviews', 'upr-001')));
+  await no('Visitor cannot read page pictures', getDoc(doc(visitor, 'resourceHubPreviews', 'upr-001')));
+  await no('Teacher cannot save page pictures', setDoc(doc(teacher, 'resourceHubPreviews', 'upr-001'), pages));
+  await no('Page pictures hold only their four fields', setDoc(doc(owner, 'resourceHubPreviews', 'upr-001'), { ...pages, extra: true }));
+  await no('Page pictures hold at most two pages', setDoc(doc(owner, 'resourceHubPreviews', 'upr-001'), { ...pages, pages: ['a', 'b', 'c'] }));
   // Daily totals of use, for Most used this month: teachers read, nobody writes from a browser.
   await yes('Teacher reads daily use totals', getDoc(doc(teacher, 'resourceHubUsage', 'upr-001')));
   await no('Learner cannot read daily use totals', getDoc(doc(learner, 'resourceHubUsage', 'upr-001')));

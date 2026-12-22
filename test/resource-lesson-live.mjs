@@ -212,12 +212,20 @@ test('communicative cards never enter a standalone learner response', async () =
   const activity = id => ({ type: 'communicativeActivity', attrs: { ...(id ? { id } : {}), kind: 'cue', settings: { mode: 'class', privateNote: 'SECRET_SETTING' } }, content: [
     { type: 'activityItem', attrs: { activityItemId: 'card-a', title: 'SECRET_CARD', picture: { src: 'private-activity:user~teacher-1:secret-picture', alt: 'SECRET_PICTURE' } }, content: [{ type: 'paragraph', content: [{ type: 'text', text: 'SECRET_CARD_TEXT' }] }] },
   ] });
+  // A lesson with a communicative activity goes live (Teach live from the Resource Hub works for every
+  // activity), and the activity stays sealed: learners never receive its cards, settings or pictures.
   for (const id of ['activity-1', undefined]) {
     const db = fixture();
     const source = db.rows.get('resourceHubPublished/published-1/editions/7');
     source.sections[1].content = { type: 'doc', content: [activity(id)] };
-    await assert.rejects(service(db, teacher, req('start', { resourceId: 'published-1' }), 1000), { code: 'failed-precondition' });
-    assert.equal([...db.rows.keys()].some(path => path.startsWith('resourceLessonRuns/')), false, 'a blocked activity must not create a live run');
+    source.sections[1].instrDoc = { type: 'doc', content: [activity(id ? 'instruction-' + id : undefined)] };
+    const started = await service(db, teacher, req('start', { resourceId: 'published-1' }), 1000);
+    const guest = await service(db, null, req('join', { code: started.code, name: 'Sam' }), 1001);
+    await service(db, teacher, req('advance', { runId: started.runId, taskId: 'task-1' }), 1002);
+    const seen = await service(db, null, req('learnerState', { runId: started.runId, pid: guest.pid, token: guest.token }), 1003);
+    assert.deepEqual(seen.currentTask.content.content[0], { type: 'communicativeActivity', attrs: { sealed: true }, content: [] }, 'the activity reaches learners sealed');
+    assert.equal(seen.currentTask.instrDoc.content[0].attrs.sealed, true);
+    assert.equal(JSON.stringify(seen).includes('SECRET_'), false, 'no private card, setting or picture may cross the callable boundary');
   }
 
   const db = fixture();

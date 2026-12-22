@@ -2,7 +2,7 @@ import type { HubActivity, HubCollection } from './catalog';
 import { coverMarkup } from '../components/Covers';
 import { lessonStyleOf } from '../lib/lessonStyle';
 import { publishedTasks } from './resourceTasks';
-import { flattenWithSections, type Paper } from '../lib/worksheet';
+import { flattenWithSections, type Density, type Paper } from '../lib/worksheet';
 import { worksheetHtml } from '../lib/worksheetHtml';
 import { worksheetPdf } from '../lib/pdfMake';
 import { sheetPictures, sheetSounds } from '../lib/sheetMedia';
@@ -13,13 +13,8 @@ import type { JSONContent } from '@tiptap/react';
 type Options = { activity: HubActivity; collection?: HubCollection; learnerIds: string[]; teacherIds: string[]; copies: number; paper: 'a4' | 'letter'; colour: 'colour' | 'mono' };
 const textOf = (node: JSONContent): string => node.text ?? (node.content ?? []).map(child => textOf(child) + (['paragraph', 'heading', 'listItem', 'tableRow'].includes(child.type ?? '') ? '\n' : '')).join('');
 
-/** A Resource Hub lesson uses the same worksheet renderer and PDF capture as Print in Classes. */
-export async function makeResourceLessonPdf({ activity, collection, learnerIds, teacherIds, copies, paper, colour }: Options): Promise<Uint8Array> {
-  if (!learnerIds.length && !teacherIds.length) throw new Error('Choose at least one section.');
-  if (!Number.isInteger(copies) || copies < 1 || copies > 30) throw new Error('Choose 1–30 learner copies.');
-  // Teacher pages on their own still need the learner tasks for the answer key.
-  const learnerOnly = learnerIds.length > 0;
-  const keyIds = learnerOnly ? learnerIds : (activity.editorSections ?? []).filter(section => section.audience === 'learner').map(section => section.id);
+/** The worksheet's rows and print options, as Print in Classes makes them. */
+async function sheetParts({ activity, collection, keyIds, paper, colour, density = 'cozy' }: { activity: HubActivity; collection?: HubCollection; keyIds: string[]; paper: 'a4' | 'letter'; colour: 'colour' | 'mono'; density?: Density }) {
   const tasks = publishedTasks(activity, new Set(keyIds)).filter(task => !task.hidden);
   const style = lessonStyleOf(activity);
   const rows = flattenWithSections(tasks, new Set(tasks.map((_, index) => index)), style);
@@ -32,9 +27,28 @@ export async function makeResourceLessonPdf({ activity, collection, learnerIds, 
   const defaultCover = await coverMarkup('preset:waves', '');
   const base = {
     lessonStyle: style, header: true, mono: colour === 'mono', key: false, notes: false, qr: false,
-    paper: size, columns: 1 as const, size: 'standard' as const, clear: false, exam: false, marks: false,
+    paper: size, columns: 1 as const, density, size: 'standard' as const, clear: false, exam: false, marks: false,
     accent, collectionName: collection?.title, cover: collection?.headerImage ? `<img src="${collection.headerImage.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!)}" alt="">` : defaultCover, className: 'Resource Hub', level: activity.level, origin: location.origin, media, sounds,
   };
+  return { rows, base, size };
+}
+
+/** The learner pages of a Hub activity as printed worksheet HTML (Cozy or Dense), or null when it has no learner task. */
+export async function learnerSheetHtml(activity: HubActivity, collection: HubCollection | undefined, density: Density = 'cozy'): Promise<string | null> {
+  const learnerIds = (activity.editorSections ?? []).filter(section => section.audience === 'learner').map(section => section.id);
+  if (!learnerIds.length) return null;
+  const { rows, base } = await sheetParts({ activity, collection, keyIds: learnerIds, paper: 'a4', colour: 'colour', density });
+  return rows.length ? worksheetHtml(activity.title, rows, base) : null;
+}
+
+/** A Resource Hub lesson uses the same worksheet renderer and PDF capture as Print in Classes. */
+export async function makeResourceLessonPdf({ activity, collection, learnerIds, teacherIds, copies, paper, colour }: Options): Promise<Uint8Array> {
+  if (!learnerIds.length && !teacherIds.length) throw new Error('Choose at least one section.');
+  if (!Number.isInteger(copies) || copies < 1 || copies > 30) throw new Error('Choose 1–30 learner copies.');
+  // Teacher pages on their own still need the learner tasks for the answer key.
+  const learnerOnly = learnerIds.length > 0;
+  const keyIds = learnerOnly ? learnerIds : (activity.editorSections ?? []).filter(section => section.audience === 'learner').map(section => section.id);
+  const { rows, base, size } = await sheetParts({ activity, collection, keyIds, paper, colour });
   const learner = learnerOnly && rows.length ? await worksheetPdf(worksheetHtml(activity.title, rows, base), size) : null;
   if (learner && copies === 1 && !teacherIds.length) return learner;
 

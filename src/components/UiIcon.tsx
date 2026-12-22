@@ -146,6 +146,13 @@ const P: Record<string, ReactNode> = {
   landscape: <><rect x="3" y="6.5" width="18" height="11" rx="1.5" /><path d="M7 14l3-3 2.5 2.5L15 11l2.5 3" /></>,
   headerFooter: <><rect x="5" y="3.5" width="14" height="17" rx="1.5" /><path d="M8 7h8M8 17h3M14.5 17h1.5" /><path d="M8 11h8M8 13.5h5" strokeOpacity=".45" /></>,
   table: <><rect x="3.5" y="5" width="17" height="14" rx="1.5" /><path d="M3.5 10h17M3.5 14.5h17M9.5 5v14M15 5v14" /></>,
+  // The Resource Hub's tools row and cards (SOW-029 item 15): view as cards or rows, filters, a page, preview.
+  viewGrid: <><rect x="4" y="4" width="6.5" height="6.5" rx="1.5" /><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5" /><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5" /><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5" /></>,
+  viewList: <><path d="M8.5 6.5h11M8.5 12h11M8.5 17.5h11" /><path d="M4.5 6.5h.01M4.5 12h.01M4.5 17.5h.01" strokeWidth="2.4" /></>,
+  filter: <path d="M4 5h16l-6.2 7.4V19l-3.6-1.8v-4.8z" strokeLinejoin="round" />,
+  page: <><path d="M6.5 3.5h7.6L18.5 8v11a1.5 1.5 0 0 1-1.5 1.5H6.5A1.5 1.5 0 0 1 5 19V5a1.5 1.5 0 0 1 1.5-1.5z" strokeLinejoin="round" /><path d="M13.8 3.7V8.2h4.5" strokeLinejoin="round" /></>,
+  eye: <><path d="M2.5 12s3.5-6.5 9.5-6.5S21.5 12 21.5 12s-3.5 6.5-9.5 6.5S2.5 12 2.5 12z" strokeLinejoin="round" /><circle cx="12" cy="12" r="2.8" /></>,
+  close: <path d="M6 6l12 12M18 6L6 18" />,
   bookmark: <path d="M7 4h10a1 1 0 0 1 1 1v15l-6-4-6 4V5a1 1 0 0 1 1-1z" strokeLinejoin="round" />,
   omega: <path d="M5 19.5h4.5v-2.2C7.2 16 5.5 13.6 5.5 11a6.5 6.5 0 0 1 13 0c0 2.6-1.7 5-4 6.3v2.2H19" strokeLinejoin="round" />,
   hr: <><path d="M3.5 12h17" strokeWidth="2" /><path d="M6 7h12M6 17h8" strokeOpacity=".4" /></>,

@@ -1,7 +1,9 @@
+import type { CSSProperties } from 'react';
 import { collectionLevelColour } from '../lib/collectionHeader';
 
-/** An activity's level in the level's own colour, as on the printed page, a shade darker so the white letters can be read. */
+/** An activity's level in the level's own colour, as on the printed page: a light pill with the letters in
+ *  a darker shade of the same colour, dark enough to read (at least 4.5:1). */
 export function LevelChip({ level }: { level: string }) {
   if (!level) return null;
-  return <span className="hb-level" style={{ background: `color-mix(in srgb, ${collectionLevelColour(level)} 60%, #1f1d1a)` }}>{level.replace(/\s/g, '')}</span>;
+  return <span className="hb-level" style={{ '--lv': collectionLevelColour(level) } as CSSProperties}>{level.replace(/\s/g, '')}</span>;
 }

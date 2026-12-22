@@ -78,6 +78,16 @@ service cloud.firestore {
         allow update, delete: if false;
       }
     }
+    // A picture of each published activity's first two printed pages, made by the super admin's browser
+    // when it is published, so the Hub shows real worksheets quickly. Teachers read; nothing else in it.
+    match /resourceHubPreviews/{id} {
+      allow read: if isTeacher() || isOwner();
+      allow create, update: if isOwner()
+        && request.resource.data.keys().hasOnly(['pages', 'count', 'edition', 'madeAt'])
+        && request.resource.data.pages is list && request.resource.data.pages.size() <= 2
+        && request.resource.data.count is int && request.resource.data.edition is int && request.resource.data.madeAt is int;
+      allow delete: if isOwner();
+    }
     // The public shelf (signed-out Resource Hub): a card and first-page preview for every published
     // resource, and full pages only for those a super admin opened to visitors.
     match /resourceHubPublic/{id} {

@@ -235,9 +235,10 @@ try {
   await teacher.goto(`${base}/doc/standalone-file`);
   await teacher.locator('.lesson-file-shell .task-frame .frame-inner').waitFor();
   await teacher.getByRole('button', { name: 'More', exact: true }).click();
+  // It still goes live (the game stays sealed for learners, see resource-lesson-live.mjs), and says so.
   const blockedInvite = teacher.getByRole('menuitem', { name: /Invite learners/ });
-  assert.equal(await blockedInvite.isDisabled(), true, 'a standalone lesson with communicative cards cannot start an unusable live session');
-  await teacher.getByText('Teach communicative activities live from a Class lesson').waitFor();
+  assert.equal(await blockedInvite.isDisabled(), false, 'a standalone lesson with communicative cards can still go live');
+  await teacher.getByText('Learners do the other tasks; play games from a Class lesson').waitFor();
   const blockedReason = teacher.locator('.lf-live-limit');
   assert.equal(await blockedReason.textContent(), 'Live games: teach from a Class lesson');
   if (screenshots) await teacher.screenshot({ path: `${screenshots}/standalone-communicative-invite-blocked.png` });

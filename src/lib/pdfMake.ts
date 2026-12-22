@@ -4,8 +4,8 @@
 // text selected and copied, like the printed worksheet saved as a PDF.
 import { drawTextLayer, textLayerWords } from './pdfText';
 
-export async function worksheetPdf(html: string, paper: 'A4' | 'Letter' | 'A5' = 'A4'): Promise<Uint8Array> {
-  const [{ jsPDF }, h2i] = await Promise.all([import('jspdf'), import('html-to-image')]);
+// The worksheet laid out in a hidden frame, exactly as it prints, each page ready to be pictured.
+async function withLaidOutPages<T>(html: string, use: (pages: HTMLElement[], doc: Document) => Promise<T>): Promise<T> {
   const f = document.createElement('iframe');
   // On the page so it lays out, clipped so nobody sees it.
   f.style.cssText = 'position:fixed;left:0;top:0;width:900px;height:1300px;border:0;z-index:-1;clip-path:inset(0 0 100% 0);pointer-events:none';
@@ -29,53 +29,77 @@ export async function worksheetPdf(html: string, paper: 'A4' | 'Letter' | 'A5' =
     d.head.append(st);
     const pages = [...d.querySelectorAll<HTMLElement>('.page')];
     if (!pages.length) throw new Error('The worksheet has no pages yet.');
+    return await use(pages, d);
+  } finally {
+    f.remove();
+  }
+}
+
+const usableJpeg = async (src: string) => {
+  if (!src.startsWith('data:image/jpeg;base64,') || src.length < 1000) return false;
+  const img = new Image();
+  img.src = src;
+  try { await img.decode(); } catch { return false; }
+  if (!img.naturalWidth || !img.naturalHeight) return false;
+  // A failed browser capture can also return a perfectly valid, entirely white JPEG.
+  const sample = document.createElement('canvas');
+  sample.width = 96;
+  sample.height = 136;
+  const ctx = sample.getContext('2d', { willReadFrequently: true });
+  if (!ctx) return false;
+  ctx.drawImage(img, 0, 0, sample.width, sample.height);
+  const rgba = ctx.getImageData(0, 0, sample.width, sample.height).data;
+  let marks = 0;
+  for (let p = 0; p < rgba.length; p += 4) if (rgba[p] < 230 || rgba[p + 1] < 230 || rgba[p + 2] < 230) marks++;
+  return marks > 12;
+};
+
+/** One printed page as a JPEG, drawn by the browser itself (through SVG), so every colour and font comes out as on screen. */
+async function pagePicture(page: HTMLElement, d: Document, index: number, pixelRatio: number, quality: number): Promise<string> {
+  const h2i = await import('html-to-image');
+  const r = page.getBoundingClientRect();
+  if (r.width < 100 || r.height < 100) throw new Error(`Worksheet page ${index + 1} has no printable size. Please try again.`);
+  const options = { quality, backgroundColor: '#ffffff', cacheBust: false, width: Math.round(r.width), height: Math.round(r.height), style: { margin: '0', boxShadow: 'none', transform: 'none' } };
+  let jpg = '';
+  try { jpg = await h2i.toJpeg(page, { ...options, pixelRatio }); } catch { /* retry below */ }
+  if (!(await usableJpeg(jpg))) {
+    try { jpg = await h2i.toJpeg(page, { ...options, pixelRatio: Math.min(1, pixelRatio) }); } catch { /* use the fallback below */ }
+  }
+  if (!(await usableJpeg(jpg))) {
+    // Some browsers exhaust the SVG foreignObject canvas on later pages. Use a separate
+    // renderer for those pages rather than putting a zero-size image into the PDF.
+    const { default: html2canvas } = await import('html2canvas');
+    plainColours(d);
+    const canvas = await html2canvas(page, { scale: Math.max(.5, Math.min(1.5, pixelRatio)), backgroundColor: '#ffffff', useCORS: true, logging: false });
+    jpg = canvas.toDataURL('image/jpeg', quality);
+  }
+  if (!(await usableJpeg(jpg))) throw new Error(`Worksheet page ${index + 1} could not be drawn. No PDF was saved; please try again.`);
+  return jpg;
+}
+
+export async function worksheetPdf(html: string, paper: 'A4' | 'Letter' | 'A5' = 'A4'): Promise<Uint8Array> {
+  const { jsPDF } = await import('jspdf');
+  return withLaidOutPages(html, async (pages, d) => {
     const size: [number, number] = paper === 'Letter' ? [215.9, 279.4] : paper === 'A5' ? [148, 210] : [210, 297];
     const pdf = new jsPDF({ unit: 'mm', format: paper.toLowerCase() });
-    const usableJpeg = async (src: string) => {
-      if (!src.startsWith('data:image/jpeg;base64,') || src.length < 1000) return false;
-      const img = new Image();
-      img.src = src;
-      try { await img.decode(); } catch { return false; }
-      if (!img.naturalWidth || !img.naturalHeight) return false;
-      // A failed browser capture can also return a perfectly valid, entirely white JPEG.
-      const sample = document.createElement('canvas');
-      sample.width = 96;
-      sample.height = 136;
-      const ctx = sample.getContext('2d', { willReadFrequently: true });
-      if (!ctx) return false;
-      ctx.drawImage(img, 0, 0, sample.width, sample.height);
-      const rgba = ctx.getImageData(0, 0, sample.width, sample.height).data;
-      let marks = 0;
-      for (let p = 0; p < rgba.length; p += 4) if (rgba[p] < 230 || rgba[p + 1] < 230 || rgba[p + 2] < 230) marks++;
-      return marks > 12;
-    };
     for (let i = 0; i < pages.length; i++) {
-      // The browser draws the page itself (through SVG), so every colour and font comes out as on screen.
       const r = pages[i].getBoundingClientRect();
-      if (r.width < 100 || r.height < 100) throw new Error(`Worksheet page ${i + 1} has no printable size. Please try again.`);
-      const options = { quality: 0.92, backgroundColor: '#ffffff', cacheBust: false, width: Math.round(r.width), height: Math.round(r.height), style: { margin: '0', boxShadow: 'none', transform: 'none' } };
-      let jpg = '';
-      try { jpg = await h2i.toJpeg(pages[i], { ...options, pixelRatio: 2 }); } catch { /* retry below */ }
-      if (!(await usableJpeg(jpg))) {
-        try { jpg = await h2i.toJpeg(pages[i], { ...options, pixelRatio: 1 }); } catch { /* use the fallback below */ }
-      }
-      if (!(await usableJpeg(jpg))) {
-        // Some browsers exhaust the SVG foreignObject canvas on later pages. Use a separate
-        // renderer for those pages rather than putting a zero-size image into the PDF.
-        const { default: html2canvas } = await import('html2canvas');
-        plainColours(d);
-        const canvas = await html2canvas(pages[i], { scale: 1.5, backgroundColor: '#ffffff', useCORS: true, logging: false });
-        jpg = canvas.toDataURL('image/jpeg', 0.92);
-      }
-      if (!(await usableJpeg(jpg))) throw new Error(`Worksheet page ${i + 1} could not be drawn. No PDF was saved; please try again.`);
+      const jpg = await pagePicture(pages[i], d, i, 2, 0.92);
       if (i) pdf.addPage();
       pdf.addImage(jpg, 'JPEG', 0, 0, size[0], size[1]);
       drawTextLayer(pdf, textLayerWords(pages[i]), { ml: 0, mt: 0, k: size[0] / r.width, from: 0, unitPt: 72 / 25.4 });
     }
     return new Uint8Array(pdf.output('arraybuffer'));
-  } finally {
-    f.remove();
-  }
+  });
+}
+
+/** Pictures of the printed pages (the first `max`), for previews: the same layout as the PDF, as JPEGs. */
+export async function worksheetPictures(html: string, { max = Infinity, pixelRatio = 1, quality = 0.85 }: { max?: number; pixelRatio?: number; quality?: number } = {}): Promise<{ pages: string[]; count: number }> {
+  return withLaidOutPages(html, async (pages, d) => {
+    const out: string[] = [];
+    for (let i = 0; i < Math.min(max, pages.length); i++) out.push(await pagePicture(pages[i], d, i, pixelRatio, quality));
+    return { pages: out, count: pages.length };
+  });
 }
 
 export const pdfName = (...parts: (string | undefined | false)[]) =>

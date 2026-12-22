@@ -15,6 +15,7 @@ import { adaptedSections, editionChanges, levelChangeSuggested, requestEditionAd
 import { HubAdaptReview } from './HubAdaptReview';
 import type { HubAdaptSection } from '../../functions/ai/hub-adapt.js';
 import { recordResourceMetric } from './usageMetrics';
+import { recordAddedToClass } from './hub-state';
 import './resourceAdapt.css';
 
 export function ResourceAdapt({ activity, onClose, preferredClassId }: { activity: HubActivity; onClose: () => void; preferredClassId?: string }) {
@@ -124,6 +125,7 @@ export function ResourceAdapt({ activity, onClose, preferredClassId }: { activit
       const into = where === 'existing' ? lessons?.find(item => item.id === lessonId)?.title ?? title : title;
       setSaved({ itemId, classId: selectedClass.id, title: into });
       recordResourceMetric(activity.id, 'adapt');
+      recordAddedToClass(user?.uid, activity.id);
     } catch (cause) {
       console.error('Resource Hub adaptation copy failed', cause);
       setError('We couldn’t confirm that the adapted lesson was added. Check your Class before trying again to avoid a duplicate.');
