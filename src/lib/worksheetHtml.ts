@@ -1,3 +1,4 @@
+import { fitActivity } from './activityFit';
 import { worksheetMeasurementScript } from './worksheetMeasure';
 import { collectionLevel, collectionLevelColour, openFloorSvg, packArtOf, packColour, packSvg, usesOpenFloor } from './collectionHeader';
 import { identityCss, identityHtml, refHtml, versionLetter, versionSignHtml } from './identity';
@@ -52,6 +53,7 @@ const SIZES: Record<string, [number, number]> = { A4: [210, 297], Letter: [215.9
 // columns with tighter spacing (Exam Prep stays one column). Only positions and spacing change.
 export type SheetLayout = { dense: boolean; cols: 1 | 2; side: number; band: number; pad: number; foot: number; gap: number; unitGap: number; sectionGap: number };
 export const SHARE_OUT_MM = 30; // a column that ends early with this much space or less shares it out
+export const PART_PAGE_MM = 45; // the least room worth using above or under a wide task on its page
 export const SHARE_GAP_MM = 8; // never more than this added to one gap
 export const isDense = (opts: Pick<Options, 'density' | 'paper'>) => opts.density === 'dense' && opts.paper !== 'A5';
 export function sheetLayout(opts: Pick<Options, 'density' | 'paper' | 'lessonStyle' | 'columns'>): SheetLayout {
@@ -316,7 +318,8 @@ function block(b: Block): string {
 const exNum = (num: number) => STYLE === 'exam' ? `<b class="ex-n"><span class="ex-part">Part </span>${num}</b>` : `<b class="ex-n">${num}</b>`;
 const markBox = (n: number) => `<span class="markbox"><span class="mb-blank"></span><span class="mb-max">${n}</span></span>`;
 
-function taskUnit(t: WsTask, num: number, marks: boolean) {
+function taskUnit(t: WsTask, num: number, marks: boolean, more = '', wide = false) {
+  const wideAttr = wide ? ' data-wide="1"' : '';
   const componentId = t.id || `task-${num}`;
   const measuredBlock = (b: Block, i: number) => block(b).replace(/^<([a-z][a-z0-9]*)(?=[\s>])/i, `<$1 data-component-id="${esc(componentId)}-block-${i + 1}"`);
   const head = t.instructions?.trim() || t.title;
@@ -327,10 +330,32 @@ function taskUnit(t: WsTask, num: number, marks: boolean) {
   // on one line, as in a coursebook.
   if (!t.instructions?.trim() && !runsText && first?.kind === 'subtask') {
     const rest = t.blocks.slice(firstIndex+1);
-    return `<div class="unit task" data-component-id="${esc(componentId)}">${identityHtml(t.identity)}<div class="ex-head">${exNum(num)}<b class="subex-l">${esc(first.letter)}</b><span class="ex-text">${exIcons(t)}${esc(first.text)}</span></div><div class="ex-body">${t.blocks.slice(0,firstIndex).map(block).join('')}<div class="subex-b">${first.blocks.map(measuredBlock).join('')}</div>${rest.map(block).join('')}</div>${marks && t.marks ? `<div class="ex-mark">${markBox(t.marks)}</div>` : ''}</div>`;
+    return `<div class="unit task"${wideAttr} data-component-id="${esc(componentId)}">${identityHtml(t.identity)}<div class="ex-head">${exNum(num)}<b class="subex-l">${esc(first.letter)}</b><span class="ex-text">${exIcons(t)}${esc(first.text)}</span></div><div class="ex-body">${t.blocks.slice(0,firstIndex).map(block).join('')}<div class="subex-b">${first.blocks.map(measuredBlock).join('')}</div>${rest.map(block).join('')}${more}</div>${marks && t.marks ? `<div class="ex-mark">${markBox(t.marks)}</div>` : ''}</div>`;
   }
   const vl = versionLetter(t.variant);
-  return `<div class="unit task" data-component-id="${esc(componentId)}">${identityHtml(t.identity)}<div class="ex-head">${exNum(num)}${STYLE === 'exam' ? examRange(t) : ''}<span class="ex-text">${t.variant && vl ? `<span class="ws-vsign">${versionSignHtml(vl)}</span> ` : ''}${exIcons(t)}${t.instrRuns ? runs(t.instrRuns) : esc(head)}${t.variant && !vl ? ' · '+esc(t.variant) : ''}</span></div><div class="ex-body">${t.blocks.map(measuredBlock).join('')}</div>${marks && t.marks ? `<div class="ex-mark">${markBox(t.marks)}</div>` : ''}</div>`;
+  return `<div class="unit task"${wideAttr} data-component-id="${esc(componentId)}">${identityHtml(t.identity)}<div class="ex-head">${exNum(num)}${STYLE === 'exam' ? examRange(t) : ''}<span class="ex-text">${t.variant && vl ? `<span class="ws-vsign">${versionSignHtml(vl)}</span> ` : ''}${exIcons(t)}${t.instrRuns ? runs(t.instrRuns) : esc(head)}${t.variant && !vl ? ' · '+esc(t.variant) : ''}</span></div><div class="ex-body">${t.blocks.map(measuredBlock).join('')}${more}</div>${marks && t.marks ? `<div class="ex-mark">${markBox(t.marks)}</div>` : ''}</div>`;
+}
+
+// A task with an activity (a board game, cards, a survey…): the activity stands in the task, under its own
+// instruction, and cut-out cards print on sheets of their own at the end. The task keeps its number and
+// heading either way, with a line saying where its cards are.
+const SCISSORS = '<svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M8.6 7.6 20 18M8.6 16.4 20 6"/></svg>';
+const cutNote = (what: string, num: number, many = false) => `<p class="cut-note"><span class="scissors" aria-hidden="true">${SCISSORS}</span><span>${esc(what)}: see the cut-out ${many ? 'sheets' : 'sheet'} marked ${num}.</span></p>`;
+// An activity in several parts is several sheets, one for each learner or team, so each starts a page of its
+// own. A survey's questions and a long form's fields are one sheet that runs on.
+const SAME_SHEET = ['survey', 'formFill', 'ranking'];
+const activityPieces = (t: WsTask) => (t.activities ?? []).flatMap((c) => printActivity(c, { mono: MONO, media: MEDIA, renderItem: (item) => (t.activityBlocks?.[item.id] ?? []).map(block).join(''), words: cardWords(t) }).map((p, i) => ({ ...p, own: i > 0 && !p.cutout && !SAME_SHEET.includes(c.kind) })));
+function wholeTask(t: WsTask, num: number, marks: boolean): string {
+  const pieces = activityPieces(t);
+  const inTask = pieces.filter((p) => !p.cutout);
+  const cut = pieces.filter((p) => p.cutout);
+  const sets = !t.blocks.length ? (t.cutouts ?? []).filter((c) => c.cards.length) : [];
+  const more = inTask.map((p) => `${p.own ? '<div class="ws-pb"></div>' : ''}<div class="pa-piece">${p.html}</div>`).join('')
+    + (cut.length ? cutNote([...new Set(cut.map((p) => p.label))].join(', '), num, cut.length > 1) : '')
+    + (sets.length ? cutNote('Cards', num, sets.length > 1) : '');
+  // One line (a timer) stays in its column; anything else takes the full width of the page.
+  const wide = !!inTask.length && !(t.activities ?? []).every((c) => c.kind === 'speaking');
+  return taskUnit(t, num, marks, more, wide);
 }
 
 // Exam Prep: the questions an exercise covers, as on an exam paper (“Questions 1–6”).
@@ -393,7 +418,7 @@ ${SCORE_PAPER_CSS}
 .tl-line { stroke: #2b2a28; stroke-width: 2.5; color: #2b2a28; } .tl-end { font: 600 11px sans-serif; letter-spacing: .1em; fill: #8a847d; } .tl-now line { stroke: #2b2a28; stroke-width: 3; } .tl-now text { font: 700 13px sans-serif; letter-spacing: .1em; fill: #2b2a28; } .tl-label { font: 15px Georgia, serif; } .tl-q { font: 700 34px Georgia, serif; } .tl-hit { display: none; }
 @font-face { font-family: Fraunces; src: url('${opts.origin ?? ''}/fonts/Fraunces.ttf') format('truetype'); font-weight: 100 900; font-display: block; }
 @font-face { font-family: Karla; src: url('${opts.origin ?? ''}/fonts/Karla.ttf') format('truetype'); font-weight: 200 800; font-display: block; }
-:root { --accent: ${accent}; --accent-strong: ${strongAccent(accent)}; --accent-ink: color-mix(in srgb, var(--accent) 72%, black); --accent-text: var(--accent-ink); --tint: color-mix(in srgb, var(--accent) 10%, white); --ink: #262420; --muted: #66615b; --band: #ecebe7; --tint-line: color-mix(in srgb, var(--accent) 35%, white); --pw: ${pw}mm; --ph: ${ph}mm; --side: ${L.side}mm; }
+:root { ${small ? '--pa-free-h: 1000; --pa-track-h: 820; --pa-ring-n: 4.6pt; ' : ''}--pa-bh: ${(ph - L.band - L.pad - L.foot - 26).toFixed(1)}mm; --pa-k: ${((pw - 2 * L.side) / 214).toFixed(3)}; --accent: ${accent}; --accent-strong: ${strongAccent(accent)}; --accent-ink: color-mix(in srgb, var(--accent) 72%, black); --accent-text: var(--accent-ink); --tint: color-mix(in srgb, var(--accent) 10%, white); --ink: #262420; --muted: #66615b; --band: #ecebe7; --tint-line: color-mix(in srgb, var(--accent) 35%, white); --pw: ${pw}mm; --ph: ${ph}mm; --side: ${L.side}mm; }
 @page { size: ${opts.paper === 'Letter' ? 'letter' : opts.paper ?? 'A4'}; margin: 0; }
 * { box-sizing: border-box; }
 html { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
@@ -494,6 +519,12 @@ table.puzzle td i { position: absolute; top: .2mm; left: .5mm; font: 700 5pt Kar
 .total > span:first-child { height: 5.2mm; display: grid; place-items: center; padding: 0 2.4mm; border: .7pt solid #57534d; border-right: 0; font: 700 7pt Karla, sans-serif; }
 .total .mb-max { background: #262420; }
 .total.grand > span:first-child { font-size: 8pt; text-transform: uppercase; letter-spacing: .06em; }
+
+/* An activity in its task (a board, a grid, a table): as wide as the page, not indented under the instruction. */
+.ex-body > .pa-piece { margin: 1mm 0 0 ${opts.lessonStyle === 'young' ? '-11mm' : opts.lessonStyle === 'exam' ? '0' : '-5.8mm'}; }
+.ex-body > .pa-piece + .pa-piece { margin-top: 5mm; }
+/* Where a task's cut-out cards are: they print on sheets of their own, marked with the task's number. */
+.cut-note { display: flex; align-items: center; gap: 1.6mm; margin: 0 0 1mm; font: 500 8.6pt/1.4 Karla, sans-serif; color: var(--muted); } .cut-note .scissors { flex: none; font-size: 10pt; }
 
 /* Cut-out cards */
 .cut-wrap { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: ${small ? 4 : 6}mm var(--side) 0; }
@@ -711,7 +742,7 @@ export function sheetParts(title: string, items: WsItem[], opts: Options) {
   const marks = !!opts.marks;
   numberMedia(items);
   let num = 0;
-  const pieces = items.map((it) => (it.kind === 'section' ? `<div class="unit section"><h2>${esc(it.title)}</h2></div>` : taskUnit(it.task, ++num, marks) + (it.task.activities ?? []).flatMap(c => printActivity(c, {mono: MONO, media: MEDIA, renderItem: item => (it.task.activityBlocks?.[item.id] ?? []).map(block).join(''), words: cardWords(it.task)})).map(p => p.html).join('')));
+  const pieces = items.map((it) => (it.kind === 'section' ? `<div class="unit section"><h2>${esc(it.title)}</h2></div>` : wholeTask(it.task, ++num, marks)));
   const html = worksheetHtml(title, items, opts);
   const pick = (id: string) => html.match(new RegExp(`<template id="${id}">([\\s\\S]*?)</template>`))?.[1] ?? '';
   return { css: sheetCss(opts), band: pick('band-main'), foot: pick('foot'), pieces, credit: '', layout: sheetLayout(opts) };
@@ -774,6 +805,11 @@ function sheetDocument(docTitle: string, parts: { title: string; items: WsItem[]
   numberMedia(items);
   const units: string[] = [];
   let num = 0;
+  // An activity printed in both its versions is one task, with one number, as on screen.
+  const familyNo = new Map<string, number>();
+  const numOf = new Map<WsTask, number>();
+  // An activity on its own (the paper preview in its editor) has no task heading.
+  const alone = !opts.header && tasks.length === 1 && !tasks[0].title.trim() && !tasks[0].instructions?.trim() && !tasks[0].blocks.length;
   let secTitle = '';
   let secMarks = 0;
   const closeSection = () => {
@@ -786,10 +822,15 @@ function sheetDocument(docTitle: string, parts: { title: string; items: WsItem[]
       secTitle = it.title;
       units.push(`<div class="unit section" data-keep="1"><h2>${esc(it.title)}</h2></div>`);
     } else {
-      num++;
+      const family = paired.has(it.task) ? it.task.family! : '';
+      const again = familyNo.has(family);
+      if (!again) num++;
+      if (family && !again) familyNo.set(family, num);
+      numOf.set(it.task, family ? familyNo.get(family)! : num);
       secMarks += it.task.marks;
-      if (!paired.has(it.task) && (it.task.blocks.length || !it.task.activities?.length)) {
-        let unit = taskUnit(it.task, num, marks);
+      if (alone) units.push(...activityPieces(it.task).filter((p) => !p.cutout).map((p) => `<div class="unit task" data-wide="1"><div class="ex-body"><div class="pa-piece" style="margin-left:0">${p.html}</div></div></div>`));
+      else if (!again) {
+        let unit = family ? taskUnit({ ...it.task, variant: undefined, blocks: [] }, num, false).replace('<div class="ex-body">', `<div class="ex-body">${cutNote('A page for each learner', num, true)}`) : wholeTask(it.task, num, marks);
         // A paper break: this task starts in the next column or on a new page. Its section heading
         // goes with it.
         const br = it.task.breakBefore;
@@ -815,7 +856,7 @@ function sheetDocument(docTitle: string, parts: { title: string; items: WsItem[]
             const scripts = opts.key ? (t.media ?? []).map((id) => SOUNDS[id]).filter((m) => m && m.script.length) : [];
             if (!answers.length && !notes && !scripts.length) return '';
             const sc = scripts.map((m) => `<div class="tscript"><span class="tnotes-h">${m.video ? 'Video script' : 'Audioscript'} <i>${esc(m.title)}</i></span>${m.script.map((l) => `<p>${esc(l)}</p>`).join('')}</div>`).join('');
-            return `<div class="unit key"><div class="ex-head"><b class="ex-n">${i + 1}</b><span class="ex-text">${esc(t.instructions?.trim() || t.title)}</span></div><div class="ex-body">${answers.map((a) => `<p><b class="qn">${esc(String(a.label ?? a.n))}</b>${esc(a.text)}</p>`).join('')}${sc}${notes ? `<div class="tnotes"><span class="tnotes-h">Notes</span>${notes.split('\n').filter((l) => l.trim()).map((l) => `<p>${esc(l)}</p>`).join('')}</div>` : ''}</div></div>`;
+            return `<div class="unit key"><div class="ex-head"><b class="ex-n">${numOf.get(t) ?? i + 1}</b><span class="ex-text">${esc(t.instructions?.trim() || t.title)}</span></div><div class="ex-body">${answers.map((a) => `<p><b class="qn">${esc(String(a.label ?? a.n))}</b>${esc(a.text)}</p>`).join('')}${sc}${notes ? `<div class="tnotes"><span class="tnotes-h">Notes</span>${notes.split('\n').filter((l) => l.trim()).map((l) => `<p>${esc(l)}</p>`).join('')}</div>` : ''}</div></div>`;
           })
           .filter(Boolean)
       : [];
@@ -824,10 +865,9 @@ function sheetDocument(docTitle: string, parts: { title: string; items: WsItem[]
   // script so that every card on the sheet is the same size.
   const cardSets: string[] = [];
   {
-    let k = 0;
     for (const it of items) {
       if (it.kind !== 'task') continue;
-      k++;
+      const k = numOf.get(it.task);
       for (const set of it.task.cutouts ?? [])
         if (set.cards.length)
           cardSets.push(
@@ -838,8 +878,9 @@ function sheetDocument(docTitle: string, parts: { title: string; items: WsItem[]
     }
   }
 
-  const activityPages = tasks.flatMap(t => (t.activities ?? []).flatMap(c => printActivity(c, { mono: MONO, media: MEDIA, renderItem: item => (t.activityBlocks?.[item.id] ?? []).map(block).join(''), words: cardWords(t) }).map(piece => `<section data-cut="${piece.cutout ? '1' : '0'}" data-label="${esc(piece.label)}">${piece.html}</section>`)));
-  for (const family of roleFamilies.values()) activityPages.push(`<section data-cut="1" data-label="Task versions"><div class="pa-versions pa-task-versions">${family.map((t,n) => `<section class="pa-version"><h3 class="pa-role">${versionSignHtml(versionLetter(t.variant) || String.fromCharCode(65+n))}Version ${esc(t.variant || String.fromCharCode(65+n))}</h3>${taskUnit({...t,variant:undefined},tasks.indexOf(t)+1,marks)}${(t.activities ?? []).flatMap(c=>printActivity(c,{media:MEDIA,words:cardWords(t)})).map(p=>p.html).join('')}</section>`).join('')}</div></section>`);
+  // The sheets to cut out, after everything else, each marked with its task's number.
+  const activityPages = tasks.filter((t) => !paired.has(t)).flatMap((t) => activityPieces(t).filter((p) => p.cutout).map((p) => `<section data-cut="1" data-label="${esc(`${alone ? '' : `${numOf.get(t)}  `}${p.label}`)}">${p.html}</section>`));
+  for (const family of roleFamilies.values()) activityPages.push(`<section data-cut="1" data-label="${numOf.get(family[0])}  Task versions"><div class="pa-versions pa-task-versions">${family.map((t,n) => `<section class="pa-version"><h3 class="pa-role">${versionSignHtml(versionLetter(t.variant) || String.fromCharCode(65+n))}Version ${esc(t.variant || String.fromCharCode(65+n))}</h3>${taskUnit({...t,variant:undefined},numOf.get(t)!,marks)}${(t.activities ?? []).flatMap(c=>printActivity(c,{media:MEDIA,words:cardWords(t)})).map(p=>p.html).join('')}</section>`).join('')}</div></section>`);
   // Every page: the class and lesson, who made it, and the note that the content is theirs and ELT Suite
   // is only the tool, small, as a footnote.
   const foot = `<footer class="foot"><span class="foot-l"><span>${esc([opts.className, title].filter(Boolean).join(' · '))} · ${esc(credit().by)}</span><span class="foot-note">${esc(credit().note)}</span></span><span class="pn"></span></footer>`;
@@ -884,11 +925,12 @@ ${templates}
     pagesEl.appendChild(page);
     return cols;
   }
+  var fitActivity = ${fitActivity.toString()};
   var over = function (col) { return col.scrollHeight > col.clientHeight + 1; };
   // Move the last parts of el into restEl (an empty copy of it) until the column is no longer too
   // full, going inside the last part when it is too tall on its own. Pictures, tables and drawings
   // are never cut.
-  var SOLID = 'svg, img, table, figure, .ws-snk, .cuew-card, .qr-block, .tl, .dgw, .dcut-wrap, .wordbox, .sbw-p, .ws-lines, p, li${opts.lessonStyle === 'young' ? ', .ws-box' : ''}';
+  var SOLID = 'svg, img, table, figure, .ws-snk, .cuew-card, .qr-block, .tl, .dgw, .dcut-wrap, .wordbox, .sbw-p, .ws-lines, .pa-piece, p, li${opts.lessonStyle === 'young' ? ', .ws-box' : ''}';
   function cut(col, el, restEl) {
     ${opts.lessonStyle === 'young' ? `// Keep normal-sized blocks whole. Recurse only when a single block exceeds a page.
     while (over(col) && el.children.length > 1) {
@@ -955,7 +997,7 @@ ${templates}
   // SHARE mm left at the bottom is shared out between the exercises and headings in it, each gap
   // growing by GROW mm at most, so the column ends level. More than that stays at the bottom.
   // Nothing inside an exercise moves. The Paper view in the lesson editor does the same (SheetView.tsx).
-  var MM = 96 / 25.4, SHARE = ${SHARE_OUT_MM} * MM, GROW = ${SHARE_GAP_MM} * MM;
+  var MM = 96 / 25.4, SHARE = ${SHARE_OUT_MM} * MM, GROW = ${SHARE_GAP_MM} * MM, PART = ${PART_PAGE_MM} * MM;
   function shareOut(col) {
     var kids = Array.prototype.slice.call(col.children).filter(function (k) { return k.classList.contains('unit'); });
     if (kids.length < 2) return;
@@ -970,9 +1012,38 @@ ${templates}
   function flow(templateId, bandId) {
     var units = Array.prototype.slice.call(byId(templateId).content.children).map(function (n) { return n.cloneNode(true); });
     if (!units.length) return;
-    var cols = newPage(bandId), ci = 0;
-    function nextCol() { shareOut(cols[ci]); ci++; if (ci >= cols.length) { cols = newPage(bandId); ci = 0; } }
-    function nextPage() { shareOut(cols[ci]); cols = newPage(bandId); ci = 0; }
+    var cols = newPage(bandId), ci = 0, wideNow = false, part = false;
+    // A wide task (a board, a grid, a table) goes across the page, whatever the lesson's columns: under what
+    // is on the page already if there is room for it there, else on a page of its own. What follows goes on in
+    // columns under it. "part" says this is only a part of a page: a task that doesn't fit moves to the next page
+    // and is never split or made smaller for it. The Paper view does the same (SheetView.tsx).
+    function setWide(on) {
+      if (on === wideNow) return;
+      var wrap = cols[0].parentElement;
+      if (cols.some(function (c) { return c.children.length; })) {
+        var top = cols[0].getBoundingClientRect().top;
+        var tall = Math.max.apply(null, cols.map(function (c) { return c.lastElementChild ? c.lastElementChild.getBoundingClientRect().bottom - top : 0; }));
+        if (cols[0].clientHeight - tall < PART) nextPage();
+        else {
+          wrap.style.flex = '0 0 auto';
+          wrap.style.height = tall + (top - wrap.getBoundingClientRect().top) + 'px';
+          var under = wrap.cloneNode(false);
+          under.removeAttribute('style');
+          under.style.paddingTop = '0';
+          wrap.after(under);
+          cols = [];
+          for (var n = 0; n < COLS; n++) { var c = document.createElement('div'); c.className = 'col'; under.appendChild(c); cols.push(c); }
+          ci = 0; part = true;
+        }
+      }
+      wideNow = on;
+      if (!on) return;
+      cols[0].parentElement.style.gridTemplateColumns = '1fr';
+      while (cols.length > 1) cols.pop().remove();
+    }
+    function isWide(u) { return COLS > 1 && !!u && u.getAttribute('data-wide') === '1'; }
+    function nextCol() { shareOut(cols[ci]); ci++; if (ci >= cols.length) { cols = newPage(bandId); ci = 0; wideNow = part = false; } }
+    function nextPage() { shareOut(cols[ci]); cols = newPage(bandId); ci = 0; wideNow = part = false; }
     function hasOther(col, u) { for (var k = 0; k < col.children.length; k++) { var c = col.children[k]; if (c !== u && !c.classList.contains('section')) return true; } return false; }
     for (var i = 0; i < units.length; i++) {
       var u = units[i], col = cols[ci];
@@ -985,6 +1056,10 @@ ${templates}
         else if (col.children.length) nextCol();
         col = cols[ci];
       }
+      if (!u.classList.contains('ws-force')) {
+        setWide(isWide(u) || (u.classList.contains('section') && isWide(units[i + 1])));
+        col = cols[ci];
+      }
       // A page break in a task: what comes before it ends the page; the rest starts a new one.
       if (u.classList.contains('ws-force')) { nextPage(); continue; }
       var pbBody = u.querySelector('.ex-body'), pb = pbBody && pbBody.querySelector(':scope > .ws-pb');
@@ -992,7 +1067,10 @@ ${templates}
         var kids = Array.prototype.slice.call(pbBody.children), at = kids.indexOf(pb);
         var after = u.cloneNode(true), afterBody = after.querySelector('.ex-body');
         Array.prototype.slice.call(afterBody.children).slice(0, at + 1).forEach(function (k) { afterBody.removeChild(k); });
-        var head2 = after.querySelector('.ex-head'); if (head2) head2.style.visibility = 'hidden';
+        var head2 = after.querySelector('.ex-head'), n2 = after.querySelector('.ex-n');
+        // An activity's next sheet has its task's number again; the rest of a task only keeps its place.
+        if (n2 && kids[at + 1] && kids[at + 1].classList.contains('pa-piece')) n2.textContent = n2.textContent.replace(/ ?\\(cont\\.\\)$/, '') + ' (cont.)';
+        else if (head2) head2.style.visibility = 'hidden';
         kids.slice(at).forEach(function (k) { pbBody.removeChild(k); });
         var force = document.createElement('div'); force.className = 'ws-force';
         units.splice(i + 1, 0, force, after);
@@ -1000,13 +1078,17 @@ ${templates}
       if (u.classList.contains('section') && units[i + 1]) {
         // a section heading always stays with the exercise after it
         col.appendChild(u); col.appendChild(units[i + 1]);
+        fitActivity(units[i + 1], part || hasOther(col, units[i + 1]) ? null : function () { return !over(col); });
         if (!over(col)) { i++; continue; }
         col.removeChild(units[i + 1]);
+        if (part && !hasOther(col, u)) { col.removeChild(u); nextPage(); i--; continue; }
         if (hasOther(col, u)) { col.removeChild(u); nextCol(); i--; continue; }
         continue; // empty column: the next exercise is split under the heading
       }
       col.appendChild(u);
+      fitActivity(u, part || hasOther(col, u) ? null : function () { return !over(col); });
       if (!over(col)) continue;
+      if (part && !hasOther(col, u)) { col.removeChild(u); nextPage(); i--; continue; }
       if (hasOther(col, u)) { col.removeChild(u); nextCol(); i--; continue; }
       // taller than a whole column: split it between its blocks, and inside a block (a text box,
       // a list, a dialogue) that is itself taller than the column
@@ -1112,8 +1194,8 @@ ${templates}
     if (PARTS.length > 1) { pagesEl = document.createElement('div'); pagesEl.className = 'ws-part'; pagesEl.setAttribute('data-version', SFX.slice(1)); rootEl.appendChild(pagesEl); }
     // The worksheet, then the answer key, then the cards to cut out: always last, and not numbered.
     flow('u-main', 'band-main');
-    layoutActivities();
     flow('u-key', 'band-key');
+    layoutActivities();
     var sets = byId('cards').content.children;
     for (var si = 0; si < sets.length; si++) layoutCards(sets[si]);
     ${opts.lessonStyle === 'young' ? `// A final split may advance to an unused column. Do not print an empty trailing sheet.

@@ -246,15 +246,14 @@ table.pa-fsw td {height:var(--pa-row-height,15.5mm);}
 .pa-tint-3 { --accent: #8a4fa3; --accent-ink: #6b3a80; } .pa-tint-4 { --accent: #c99a1e; --accent-ink: #8a6a10; } .pa-tint-5 { --accent: #5b6b7a; --accent-ink: #44525e; } .pa-tint-6 { --accent: #e07a5f; --accent-ink: #a94a33; }
 .pa-tint { border-color: var(--accent); }
 .pa-tint .pa-bingo-grid { border-color: var(--accent); }
-/* Board games turn on the page: drawn landscape (246 × 176 mm), shown on a portrait page, filling it. */
-.pa-rot-page { position: relative; width: 100%; height: 214mm; overflow: hidden; break-inside: avoid; }
-.pa-rot { position: absolute; top: 50%; left: 50%; width: 214mm; height: 170mm; transform: translate(-50%, -50%) rotate(90deg); display: flex; align-items: center; justify-content: center; }
-.pa-rot .pa-board { max-height: none; width: 100%; height: 100%; box-sizing: border-box; }
-.pa-rot .pa-board-spiral { width: max-content; height: max-content; margin: auto; }
+/* Board games stand upright across the page, never turned: a grid board is as tall as its squares need, up to
+   the page (--pa-bh: the page's own height, less the task's heading and the rule; sheetCss sets it). --pa-k is
+   how wide the page is next to the board these sizes were drawn for, so a small page has smaller words. */
+.pa-board-page { width: 100%; display: flex; flex-direction: column; align-items: center; gap: 2.5mm; break-inside: avoid; }
+.pa-board-page .pa-board { box-sizing: border-box; width: 100%; aspect-ratio: var(--pa-cols-n) / calc(var(--pa-rows-n) * 1.06); max-height: var(--pa-bh, 190mm); }
+.pa-board-page .pa-board-spiral { box-sizing: content-box; width: min(calc(100% - 10mm), calc((var(--pa-bh, 190mm) - 10mm) * var(--pa-cols-n) / var(--pa-rows-n))); aspect-ratio: var(--pa-cols-n) / var(--pa-rows-n); max-height: none; }
+.pa-board-page .pa-free { max-height: none; width: min(100%, calc(var(--pa-bh, 190mm) * 1000 / 680)); }
 /* The movement rule under the board (die or coin), in the label face and the accent. */
-.pa-rot { flex-direction: column; gap: 2.5mm; }
-.pa-rot .pa-board:not(.pa-board-spiral) { height: auto; flex: 1 1 0; min-height: 0; }
-.pa-rot .pa-board-spiral { flex: none; }
 .pa-board-rule { flex: none; margin: 0; font: 600 9pt/1.2 Karla, var(--sans, sans-serif); color: var(--ink); text-align: center; }
 .pa-board-rule b { margin-right: 1.5mm; padding: .6mm 2mm; border-radius: 99px; background: var(--accent); color: var(--accent-ink, #fff); font-weight: 800; letter-spacing: .04em; text-transform: uppercase; font-size: 7.4pt; }
 
@@ -314,8 +313,8 @@ table.pa-fsw td {height:var(--pa-row-height,15.5mm);}
 .pa-sq:is(.back,.miss,.again) { background: var(--accent-ink); color: #fff; font-family: Karla, sans-serif; font-weight: 600; }
 .pa-sq:is(.back,.miss,.again) .n { color: #fff; }
 .pa-special-icon { font: 600 17pt/1 Karla, sans-serif; margin: 0 0 1mm; }
-.pa-free-sq .pa-up { position: relative; justify-content: flex-end; padding-top: 7mm; }
-.pa-free-sq.round .pa-up { padding-top: 7mm; }
+.pa-free-sq .pa-up { position: relative; justify-content: flex-end; padding-top: calc(7mm * var(--pa-k, .87)); }
+.pa-free-sq.round .pa-up { padding-top: calc(7mm * var(--pa-k, .87)); }
 .pa-sector { fill: color-mix(in srgb, var(--accent) 10%, #fff); stroke: var(--accent-ink); stroke-width: 2; }
 .pa-sector:nth-child(even) { fill: #fff; }
 .pa-sector:is(.back,.miss,.again) { fill: var(--accent-ink); }
@@ -435,3 +434,31 @@ table.pa-fsw td {height:var(--pa-row-height,15.5mm);}
 .pa-picture.pl-beside { margin: 0; width: 100%; }
 .cut-card:has(> .pa-picture.pl-only) > :not(.pa-picture):not(.pa-label):not(.n), .pa-sq:has(> .pa-picture.pl-only) > span, td:has(> .pa-picture.pl-only) > :not(.pa-picture) { display: none; }
 .pa-picture.pl-only { height: auto; max-height: 100%; width: 100%; }
+/* A free board's square (track, bubbles, ring, border) holds everything in its own box: the number and the
+   counter ring in the top corners, the words under them. A bubble has only its number, above its words. */
+.pa-free .pa-free-sq { padding: 0; }
+.pa-free-sq .pa-up > .n { top: calc(1.4mm * var(--pa-k, .87)); left: 1.4mm; }
+.pa-free-sq .pa-counter-slot { top: 1mm; right: 1mm; width: calc(4.4mm * var(--pa-k, .87)); height: calc(4.4mm * var(--pa-k, .87)); }
+.pa-free-sq .pa-special-icon { font-size: calc(var(--pa-board-font, 8.6pt) * 1.5); margin: 0; }
+.pa-free-sq.round .pa-up { justify-content: center; padding: calc(3.4mm * var(--pa-k, .87)) .8mm .8mm; }
+.pa-free-sq.round .pa-up > .n { top: .9mm; left: 0; right: 0; text-align: center; font-size: 5.6pt; }
+.pa-free-sq.round .pa-counter-slot, .pa-free-sq:is(.start,.finish) .pa-up > .n { display: none; }
+.pa-free-sq:is(.start,.finish) .pa-up { justify-content: center; padding: 1mm; }
+.pa-free-sq:is(.start,.finish) .pa-sf-chequer { position: static; display: block; width: 100%; min-width: 10mm; }
+.pa-free-sq .pa-sf-line { display: none; }
+/* The words of Go back, Miss a turn and Roll again read on boards whose squares are drawn by the board. */
+:is(.pa-board-spiral, .pa-board-ladders) .pa-sq:is(.back,.miss,.again) { background: transparent !important; color: var(--accent-ink); }
+.pa-board-ladders .pa-sq:is(.back,.miss,.again) { background: var(--tint) !important; }
+:is(.pa-board-spiral, .pa-board-ladders) .pa-sq:is(.back,.miss,.again) .n { color: var(--accent-ink); }
+.pa-board-ladders .pa-sq > .pa-sf { position: static; background: none; }
+.pa-board-rule b { background: var(--accent-strong, var(--accent)); color: #fff; }
+.pa-board-spiral .pa-counter-slot { top: 2.4mm; right: 2.6mm; }
+.pa-board-spiral .pa-sq { padding-inline: 3.8mm; }
+/* On a small page (A5, sheetCss) the bubbles and the squares round the edge use more of its height. */
+.pa-board-page :is(.pa-free-circles, .pa-free-border, .pa-free-ring) { aspect-ratio: 1000 / var(--pa-free-h, 680); width: 100%; }
+.pa-board-page .pa-free-track { aspect-ratio: 1000 / var(--pa-track-h, 680); width: min(100%, calc(var(--pa-bh, 190mm) * 1000 / var(--pa-track-h, 680))); }
+.pa-free-sq.round .pa-up > .n { font-size: var(--pa-ring-n, 5.6pt); top: calc(1mm * var(--pa-k, .87)); }
+/* A slice of the ring has its number at the start of its words, never under them. */
+.pa-free-ring .pa-free-sq:not(.start, .finish) .pa-up { padding-left: calc(4.6mm * var(--pa-k, .87)); padding-right: calc(5mm * var(--pa-k, .87)); padding-block: .4mm; justify-content: center; }
+.pa-free-ring .pa-free-sq .pa-up > .n { top: 50%; left: .6mm; transform: translateY(-50%); }
+.pa-free-ring .pa-counter-slot { top: 50%; right: .2mm; transform: translateY(-50%); }

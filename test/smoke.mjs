@@ -7335,6 +7335,43 @@ const J = {
     await p.locator('.sh-sheet').first().waitFor();
     return s;
   },
+  'Printed worksheets: a wide board is never cut or turned, and every task keeps its number': async (b) => {
+    const s = await session(b);
+    const { p } = s;
+    const made = (paper, boardStyle) => p.evaluate(async ({ paper, boardStyle }) => {
+      const { communicativeFixture } = await import('/test/communicative-fixtures.ts');
+      const { flattenTask } = await import('/src/lib/worksheet.ts');
+      const { worksheetHtml } = await import('/src/lib/worksheetHtml.ts');
+      const line = (text) => ({ type: 'paragraph', content: [{ type: 'text', text }] });
+      const task = (title, content) => ({ kind: 'task', task: flattenTask({ id: title, title, instructions: `${title}.`, content: { type: 'doc', content } }) });
+      const board = communicativeFixture('board'), first = board.content;
+      board.attrs.settings = { ...board.attrs.settings, boardStyle };
+      board.content = Array.from({ length: 24 }, (_, i) => { const it = structuredClone(first[i % first.length]); it.attrs.activityItemId = 'sq' + i; it.attrs.special = i === 0 ? 'start' : i === 23 ? 'finish' : null; it.attrs.title = i % 2 ? 'Talk about your best friend' : 'Describe a place you visited last year'; return it; });
+      const items = [task('Warm up', [line('She goes home early.')]), task('Tell the story', [communicativeFixture('strips')]), task('Play the game', [board]), task('Write', [line('It was cold.')])];
+      return worksheetHtml('Board', items, { header: true, key: false, paper, density: 'dense', columns: 2, accent: '#5b8881', className: 'B1', level: 'B1', origin: location.origin });
+    }, { paper, boardStyle });
+    const out = await b.newPage({ viewport: { width: 1000, height: 1200 } });
+    for (const [paper, boardStyle] of [['A4', 'snake'], ['A4', 'track'], ['A5', 'spiral'], ['Letter', 'ladders'], ['A4', 'circles'], ['A4', 'ring'], ['A4', 'border']]) {
+      await out.setContent(await made(paper, boardStyle), { waitUntil: 'domcontentloaded' });
+      await out.waitForFunction(() => window.__laidOut, null, { timeout: 40000 });
+      const saw = await out.evaluate(() => {
+        const board = document.querySelector('.page .pa-board, .page .pa-free'), page = board.closest('.page'), r = board.getBoundingClientRect(), pr = page.getBoundingClientRect();
+        const heads = [...document.querySelectorAll('.page .ex-n')].map((e) => e.textContent);
+        const shown = [...document.querySelectorAll('.page')].map((x) => x.querySelector('.pn')).filter((e) => e && e.style.display !== 'none').map((e) => e.textContent);
+        const strips = [...document.querySelectorAll('.page .unit')].find((u) => /Tell the story/.test(u.textContent) && u.querySelector('.ex-n'));
+        return { wide: r.width / pr.width, inside: r.left >= pr.left && r.right <= pr.right && r.bottom <= pr.bottom, upright: r.width > 0 && !board.closest('.pa-rot'), withHead: !!board.closest('.unit')?.querySelector('.ex-n'), heads, shown, pointer: strips?.querySelector('.cut-note')?.textContent ?? '' };
+      });
+      const at = `${boardStyle} on ${paper}: ${JSON.stringify(saw)}`;
+      if (saw.wide < 0.8) throw Error('The board is not the width of the page, ' + at);
+      if (!saw.inside || !saw.upright) throw Error('The board is cut or turned, ' + at);
+      if (!saw.withHead) throw Error('The board is away from its heading, ' + at);
+      if (saw.heads.join() !== '1,2,3,4') throw Error('The task numbers have a gap, ' + at);
+      if (!/marked 2/.test(saw.pointer)) throw Error('The task does not say where its cut-outs are, ' + at);
+      if (!saw.shown.length || saw.shown.some((x, i) => x.replace(/\s/g, '') !== `${i + 1}/${saw.shown.length}`)) throw Error('The pages are counted wrongly, ' + at);
+    }
+    await out.close();
+    return s;
+  },
   'An invitation that is gone': async (b) => {
     const s = await session(b);
     await s.p.goto(`${BASE}/invite/nothing-here`);
