@@ -175,3 +175,14 @@
 .speech-dialog .speech-panes .speech-row-actions .btn { color: var(--muted); border-color: transparent !important; background: transparent !important; }
 .speech-dialog .speech-panes .speech-row-actions .btn:hover:not(:disabled) { color: var(--ink); background: var(--surface) !important; }
 .speech-dialog .speech-panes .speech-cast-card .speech-remove { border-color: transparent !important; background: transparent !important; color: var(--soft) !important; font-size: 18px; }
+/* In the Recording editor the script is as dark as the rest of it, whatever theme the site has. */
+html:root .sx .recording-transcript { background: var(--studio-bar, #1b1a18); color: #ece8e1; border-color: rgba(255, 255, 255, .1); }
+html:root .sx .recording-transcript > p, html:root .sx .recording-script-rows > p { color: #b3aca2; }
+html:root .sx .recording-transcript :is(.speech-eyebrow, .recording-script-time, .recording-effect-label, small) { color: #e9a77d; }
+html:root .sx .recording-script-rows > div { background: #24221f; border-color: rgba(255, 255, 255, .12); color: #ece8e1; }
+html:root .sx .recording-script-rows > div.effect { background: #33271f; border-color: #6b4a35; }
+html:root .sx .recording-script-rows :is(textarea, input) { background: #171615; color: #ece8e1; border-color: rgba(255, 255, 255, .22); }
+html:root .sx .recording-transcript header .btn { background: rgba(255, 255, 255, .06); color: #ece8e1; border-color: rgba(255, 255, 255, .16); }
+html:root .sx .recording-transcript header .btn:hover { background: rgba(255, 255, 255, .12); }
+html:root .sx > .sel-list { --menu-hover: var(--menu-hover-dark); border: 1px solid #61564c; background: #292623; color: #ece8e1; }
+html:root .sx > .sel-list :is(.sel-o, .sel-tick) { color: #ece8e1; }

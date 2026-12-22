@@ -55,6 +55,12 @@ export async function oneList(s, base, axe, out) {
   assert.match(await row(p, 'Weather report').innerText(), /No script yet[\s\S]*1:05/);
   assert.match(await row(p, 'Market tour').innerText(), /Video[\s\S]*1:24/);
   assert.match(await row(p, 'School trip').innerText(), /Video · Being made · 1 clip on 1 track[\s\S]*0:07/);
+  // As cards, a video shows a screen with a play mark and a recording its sound wave.
+  await p.getByRole('button', { name: 'Cards', exact: true }).click();
+  for (const [name, art, other] of [['Market tour', '.fh-video', '.fh-wave'], ['School trip', '.fh-video', '.fh-wave'], ['Weather report', '.fh-wave', '.fh-video']]) {
+    const card = p.locator('.af-card', { hasText: name }).first(); await card.locator(art).waitFor(); assert.equal(await card.locator(other).count(), 0, name);
+  }
+  await p.getByRole('button', { name: 'A list', exact: true }).click(); await row(p, 'School trip').waitFor();
   assert.equal(await row(p, 'School trip').locator('a').getAttribute('href'), '/media/video/p1');
   assert.equal(await row(p, 'Market tour').locator('a').getAttribute('href'), `/media/video/file-${made.film}`);
   assert.equal(await row(p, 'At the café').locator('a').getAttribute('href'), `/media/recording/${made.cafe.id}`);
