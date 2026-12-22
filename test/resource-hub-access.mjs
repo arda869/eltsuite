@@ -75,6 +75,6 @@ try {
   await no('Owner cannot forge aggregate activity usage', setDoc(doc(owner, 'resourceHubMetrics', 'edition'), { views: 1000 }));
   await no('Teacher cannot forge aggregate activity usage', setDoc(doc(teacher, 'resourceHubMetrics', 'edition'), { views: 1000 }));
   await no('Owner cannot read individual usage records', getDoc(doc(owner, 'resourceHubMetrics', 'edition', 'actors', 'teacher')));
-  assert.equal(checks, 36);
+  assert.equal(checks, 43);
   console.log(`${checks} Resource Hub access checks passed`);
 } finally { await env.cleanup(); }
