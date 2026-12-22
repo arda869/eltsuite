@@ -131,7 +131,7 @@ export class PdfEditor {
         id, page: n, g: rangesOf(ids), text: edit ? textOf(edit.runs) : text, runs: edit?.runs ?? runs, styles, locked, track: this.habits(pg, id).track,
         align: edit?.al ?? p.align, lead: edit?.lead ?? p.lead, size: p.size, indent: edit?.ind ?? p.indent, lines: box.lines, width: edit?.w ?? p.width, u: box.x0,
         view: this.view(m, ang, box.x0, box.y1, box.x1 - box.x0, box.y1 - box.y0), room: Math.max(edit?.w ?? p.width, box.x1 - box.x0) / (turned === (Math.abs(Math.sin(ang)) > 0.7) ? W : H),
-        ...(p.lines[0].marker ? { marker: p.lines[0].markerText, markerView: this.view(m, ang, Math.min(...p.lines[0].marker.map((l) => l.u)), box.y1, p.left - Math.min(...p.lines[0].marker.map((l) => l.u)), p.size * (UP + DOWN + 0.12)) } : {}), ...(edit ? { edit } : {}),
+        ...(p.lines[0].marker ? { marker: p.lines[0].markerText, markerView: this.view(m, ang, Math.min(...p.lines[0].marker.map((l) => l.u)), box.y1, p.left - Math.min(...p.lines[0].marker.map((l) => l.u)), p.size * (UP + DOWN + 0.12)) } : {}), ...(edit ? { edit, clash: await this.clash(pg, p, edit, mine) } : {}),
       });
     }
     const pictures: PagePicture[] = [];

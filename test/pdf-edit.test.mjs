@@ -183,6 +183,18 @@ test('bold, colour, size and alignment', async () => {
   const out = await open(await saveWith(bytes, [edit])), n = (await out.listBlocks(0)).blocks.find((x) => x.text === b.text), st = Object.values(n.styles)[0];
   assert.deepEqual([st.color, st.size, st.bold], ['#aa2200', 14, false]);
 });
+test('a picture is replaced by another, in the same place, and the old one leaves the file', async () => {
+  const bytes = await fixture('press'), png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAEElEQVR4nGM4YaMBRAwQCgAjXgSxbgN+HAAAAABJRU5ErkJggg==', 'base64');
+  const ed = await engine.PdfEditor.open(lib, bytes, { ...assets, picture: async () => ({ type: 'image/png', bytes: new Uint8Array(png) }) }), [p] = (await ed.listBlocks(0)).pictures;
+  await ed.apply([{ k: 'picture', id: p.id, page: 0, base: 0, n: p.n, src: 'img-1' }]);
+  const saved = await ed.save(), again = (await (await open(saved)).listBlocks(0)).pictures;
+  assert.equal(again.length, 1);
+  // Fitted into the old one's place, in the middle, keeping its own shape (this one is square).
+  const [l, b, r, t] = again[0].m, mid = (a, z) => (a + z) / 2;
+  assert.ok(l >= p.m[0] - 0.6 && b >= p.m[1] - 0.6 && r <= p.m[2] + 0.6 && t <= p.m[3] + 0.6);
+  assert.ok(Math.abs(mid(l, r) - mid(p.m[0], p.m[2])) < 0.6 && Math.abs(mid(b, t) - mid(p.m[1], p.m[3])) < 0.6 && Math.abs(r - l - (t - b)) < 0.6);
+  assert.ok(saved.length < bytes.length, 'the old picture is not kept in the file');
+});
 test('pictures: moved, made smaller, deleted', async () => {
   const bytes = await fixture('press'), ed = await open(bytes), [p] = (await ed.listBlocks(0)).pictures;
   const base = { k: 'picture', id: p.id, page: 0, base: 0, n: p.n };

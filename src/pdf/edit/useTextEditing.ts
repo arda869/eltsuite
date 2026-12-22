@@ -72,7 +72,7 @@ export function useTextEditing({ src, rev, pageCount, cur, active, store, editor
         const sig = pageSig(now.current.edits, n);
         if (!live || now.current.pages[n]?.sig === sig) continue;
         try { const p = await listBlocks(file, n, now.current.edits.filter((e) => e.page === n)); if (live) setPages((all) => ({ ...all, [n]: { ...p, sig } })); }
-        catch (e) { if (!live) return; console.error(e); return setProblem(e instanceof EditError ? e.why : 'failed'); }
+        catch (e) { if (!live) return; if (!(e instanceof EditError)) console.error(e); return setProblem(e instanceof EditError ? e.why : 'failed'); }
       }
     })();
     return () => { live = false; };
@@ -94,7 +94,14 @@ export function useTextEditing({ src, rev, pageCount, cur, active, store, editor
   const pictureAt = (c: Chosen | null) => (c?.kind === 'picture' ? now.current.pages[c.page]?.pictures.find((b) => b.id === c.id) ?? null : null);
   const change = (d: Draft): Change => ({ runs: d.runs, align: d.align, lead: d.lead, ...(d.width ? { width: d.width } : {}), moveX: d.moveX - saved.current[0], moveY: d.moveY - saved.current[1], ...(d.fit ? { fit: d.fit } : {}) });
   const others4 = (page: number) => now.current.edits.filter((e) => e.page === page);
-  const step = () => { if (editor && !editor.isDestroyed) yUndoPluginKey.getState(editor.state)?.undoManager?.stopCapturing(); };
+  // One Undo, once a block is closed, takes back everything done to it while it was open; while it is
+  // open, Undo goes back through the typing itself (history).
+  const joined = useRef(false);
+  const step = (join = false) => {
+    const um = editor && !editor.isDestroyed ? yUndoPluginKey.getState(editor.state)?.undoManager : null;
+    if (um) { if (join && joined.current) um.lastChange = Date.now(); else um.stopCapturing(); }
+    joined.current = join;
+  };
 
   // Work out the changed block; `keep` saves it too. The engine counts moves from what is saved.
   const settle = useCallback(async (keep: boolean): Promise<boolean> => {
@@ -108,7 +115,7 @@ export function useTextEditing({ src, rev, pageCount, cur, active, store, editor
       if (r.noLetters?.length) return false;
       if (!keep || !dirty.current) return true;
       dirty.current = false;
-      step();
+      step(true);
       if (r.edit) store.save(r.edit); else store.remove(c.id);
       saved.current = r.edit ? [d.moveX, d.moveY] : [0, 0];
       return true;
@@ -158,6 +165,7 @@ export function useTextEditing({ src, rev, pageCount, cur, active, store, editor
     const fresh = blockAt({ page, id: b.id, kind: 'text' }) ?? b;
     blockLetters(b.id, b.g);
     dirty.current = false;
+    joined.current = false;
     history.current = { past: [], next: [], at: 0 };
     const d: Draft = { runs: fresh.runs, align: fresh.align, lead: fresh.lead, width: fresh.edit?.w, moveX: 0, moveY: 0, fit: fresh.edit?.fit }, c: Chosen = { page, id: b.id, kind: 'text' };
     now.current = { ...now.current, chosen: c, draft: d };

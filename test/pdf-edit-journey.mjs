@@ -110,6 +110,15 @@ export async function editWords(s, base, axe, found) {
   await p.goto(`${base}/archive`);
   const plain = await p.evaluate(async (id) => { const { loadPdf } = await import('/src/pdf/pdfData.ts'); return [...await loadPdf('file:' + id)]; }, id);
   assert.match(await textOf(plain), /buys a pączek/);
+  // A copy has the changed words, and its own pages: changing it leaves the first file alone.
+  const copy = await p.evaluate(async (id) => { const { doc, getDoc } = await import('/test/mock/firestore.ts'); const { copyFile } = await import('/src/lib/copyFile.ts'); const d = await getDoc(doc({}, 'sharedDocs', id)); return copyFile({ id, ...d.data() }, { uid: 'teacher1', name: 'Arda' }, null, 'Daily routines (copy)'); }, id);
+  await openDoc(p, base, copy);
+  await editTool(p).click({ timeout: 20000 });
+  await openBlock(p, 'Homework for Friday');
+  await p.keyboard.press('Control+a'); await p.keyboard.type('Homework for Saturday'); await p.keyboard.press('Escape');
+  await waitRecords(p, copy, 3);
+  assert.ok((await records(p, copy)).some((e) => /Saturday/.test(JSON.stringify(e.runs))));
+  assert.doesNotMatch(JSON.stringify(await records(p, id)), /Saturday/);
   // Back to the original.
   await openDoc(p, base, id);
   await editTool(p).click();

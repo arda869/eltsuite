@@ -8,6 +8,7 @@
 .pte-block.changed { box-shadow: inset 2px 0 0 -0.5px color-mix(in srgb, var(--accent) 45%, transparent); border-radius: 0 4px 4px 0; }
 .pte-block:hover, .pte-block:focus-visible { background: color-mix(in srgb, var(--accent) 7%, transparent); box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--accent) 60%, transparent); outline: 0; }
 .pte-block:focus-visible { box-shadow: 0 0 0 2.5px var(--accent); }
+.pte-block.crowded { box-shadow: 0 0 0 1.5px #c07a12; background: rgba(192, 122, 18, .08); }
 .pte-block.locked { cursor: not-allowed; }
 .pte-block.locked:hover, .pte-block.locked:focus-visible { background: rgba(90, 86, 80, .08); box-shadow: 0 0 0 1.5px rgba(90, 86, 80, .55); }
 .pte-block.busy { cursor: default; background: rgba(43, 76, 158, .06); box-shadow: 0 0 0 1.5px #2b4c9e; }
@@ -24,8 +25,6 @@
 .pte-wide { right: -21px; top: 0; bottom: 0; width: 28px; background: none; cursor: ew-resize; }
 .pte-wide::after { content: ''; width: 8px; height: 24px; max-height: 100%; border: 2px solid var(--accent); border-radius: 6px; background: #fff; }
 .pte-move:focus-visible, .pte-wide:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
-.pte-note { position: absolute; left: -7px; top: calc(100% + 12px); display: flex; align-items: center; gap: 12px; width: max-content; max-width: 380px; padding: 8px 8px 8px 12px; border-radius: 10px; background: var(--ink); color: var(--paper); font: 13px/1.4 var(--sans); box-shadow: 0 8px 24px -10px rgba(0, 0, 0, .5); }
-.pte-note .btn { flex: none; }
 .pte-pic { position: absolute; cursor: move; outline: 2px solid var(--accent); touch-action: none; }
 .pte-pic:focus-visible { outline-width: 3px; }
 .pte-corner { position: absolute; width: 28px; height: 28px; margin: -14px; display: grid; place-items: center; touch-action: none; }
@@ -51,6 +50,7 @@
 .pte-btns button.on { background: color-mix(in srgb, var(--accent) 14%, var(--paper)); color: var(--accent-text, var(--accent)); }
 .pte-panel button:focus-visible, .pte-panel select:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .pte-lines { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.pte-warn { display: grid; justify-items: start; gap: 8px; padding: 12px; border-radius: 12px; background: rgba(192, 122, 18, .14); }
 .pte-font { padding: 8px 12px; border-radius: 10px; background: var(--surface); font-size: 13px; }
 .pte-changed { display: grid; justify-items: start; gap: 8px; padding: 12px; border-radius: 12px; background: color-mix(in srgb, var(--accent) 7%, var(--paper)); overflow-wrap: anywhere; }
 .pte-changed del { color: var(--muted); }

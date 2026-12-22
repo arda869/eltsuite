@@ -3,7 +3,7 @@ import { keyLabel } from '../../lib/keys';
 import { INK_COLORS } from '../colours';
 import { SHIPPED } from './fontChoice';
 import { textOf, wordChanges } from './runs';
-import { toggle } from './TextLayer';
+import { CLASH, toggle } from './TextLayer';
 import type { Align } from './blocks';
 import type { TextEditing } from './useTextEditing';
 
@@ -67,9 +67,15 @@ function Paragraph({ te }: { te: TextEditing }) {
     if (from >= to || (from === 0 && to >= textOf(d.runs).length)) te.shape({ lead: (d.lead * z) / r.size });
   };
   const changes = old === null ? [] : wordChanges(old, textOf(d.runs));
-  const note = te.made?.note;
+  const note = te.made?.note, clash = te.made?.clash, none = te.made?.noLetters ?? [];
   return (
     <>
+      {(clash || none.length > 0) && (
+        <div className="pte-warn" role="status">
+          <p>{none.length ? `None of our fonts has ${none.slice(0, 4).map((c) => `“${c}”`).join(', ')}. Take it out, and the rest is saved.` : CLASH[clash!]}</p>
+          {!none.length && clash !== 'picture' && <button type="button" className="btn small-btn" onMouseDown={keep} onClick={() => void te.fit()}>Make it fit</button>}
+        </div>
+      )}
       <h3>This paragraph</h3>
       <select aria-label="Font" value={r.font ?? ''} onChange={(e) => te.dress({ f: e.target.value || undefined })}>
         <option value="">The page’s own font</option>

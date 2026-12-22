@@ -156,7 +156,15 @@ function Inner({ d, canEdit, canComment, me, session }: { d: SharedDoc; canEdit:
     session.provider.whenSynced(async () => {
       setReady(true);
       const frag = session.doc.getXmlFragment('default');
-      if (frag.length > 0) return;
+      if (frag.length > 0) {
+        // A copy of a PDF still names the file it was copied from. It has pages of its own: use those,
+        // so changing its words, or deleting the first file, touches only one of them.
+        const node = editor.state.doc.firstChild, own = 'file:' + d.id, from = String(node?.attrs.src ?? '');
+        if (!canEdit || !from.startsWith('file:') || from === own || !(await filePdfInfo(d.id).catch(() => null))?.pages?.length || editor.isDestroyed) return;
+        const now = editor.state.doc.firstChild;
+        if (now?.attrs.src === from) editor.view.dispatch(editor.state.tr.setNodeMarkup(0, undefined, { ...now.attrs, src: own }).setMeta('addToHistory', false).setMeta('collab-ok', true));
+        return;
+      }
       const info = await filePdfInfo(d.id).catch(() => null);
       if (!info) return setMissing(true);
       if (!canEdit) return;

@@ -75,9 +75,9 @@ function Outlines({ te, pg, px }: { te: TextEditing; pg: PageBlocks; px: number 
           <button key={p.id} type="button" className={'pte-block pic' + (p.locked ? ' locked' : '')} style={boxAt(p.view)} aria-label="Picture" data-tip={p.locked ? 'This picture is part of the page in a way we can’t change' : 'Click to move, resize or replace this picture'} onClick={() => (p.locked ? void tell('This picture is turned, or built into the page, so it can’t be changed here. You can still put a box on top of it.') : void te.choosePicture(pg.page, p))} />
         ))}
       {pg.blocks.filter((b) => b.id !== te.chosen?.id).map((b) => {
-        const who = te.others[b.id], why = b.locked ? LOCKED[b.locked] : who ? `${who} is changing these words` : '';
+        const who = te.others[b.id], crowded = b.edit && b.clash ? CLASH[b.clash] : '', why = b.locked ? LOCKED[b.locked] : who ? `${who} is changing these words` : '';
         return (
-          <button key={b.id} type="button" className={'pte-block' + (b.locked ? ' locked' : '') + (who ? ' busy' : '') + (b.edit ? ' changed' : '')} style={boxAt(b.view, 3)} data-block={b.id} aria-label={b.locked === 'unreadable' ? 'Words that can’t be changed' : `${b.locked ? 'Words that can’t be changed' : 'Change these words'}: ${b.text.replace(/\u00ad/g, '').slice(0, 60)}`} data-tip={why || 'Click to change these words'} onClick={() => (why ? void tell(who && !b.locked ? `${who} is changing these words now. Try again when they’ve finished.` : why) : void te.open(pg.page, b))}>
+          <button key={b.id} type="button" className={'pte-block' + (b.locked ? ' locked' : '') + (who ? ' busy' : '') + (crowded ? ' crowded' : b.edit ? ' changed' : '')} style={boxAt(b.view, 3)} data-block={b.id} aria-label={b.locked === 'unreadable' ? 'Words that can’t be changed' : `${b.locked ? 'Words that can’t be changed' : 'Change these words'}: ${b.text.replace(/\u00ad/g, '').slice(0, 60)}`} data-tip={why || (crowded ? `${crowded} Click to put it right` : 'Click to change these words')} onClick={() => (why ? void tell(who && !b.locked ? `${who} is changing these words now. Try again when they’ve finished.` : why) : void te.open(pg.page, b))}>
             {who && <span className="pte-who">{who}</span>}
           </button>
         );
@@ -100,7 +100,7 @@ function drag(e: React.PointerEvent, px: number, turn: number, move: (dx: number
 }
 
 // ---- the words, typed in place ------------------------------------------------------------------
-const CLASH = { text: 'This now runs over the words near it.', picture: 'This now runs over a picture.', line: 'This now runs over a line on the page.', box: 'This no longer fits in its box.', page: 'This now runs off the page.' };
+export const CLASH = { text: 'This now runs over the words near it.', picture: 'This now runs over a picture.', line: 'This now runs over a line on the page.', box: 'This no longer fits in its box.', page: 'This now runs off the page.' };
 
 function Words({ te, pg, block: b, draft: d, grow, px, live }: { te: TextEditing; pg: PageBlocks; block: Block; draft: Draft; grow: TextEditing['made']; px: number; live?: boolean }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -174,7 +174,7 @@ function Words({ te, pg, block: b, draft: d, grow, px, live }: { te: TextEditing
     document.addEventListener('selectionchange', sel);
     return () => { all.forEach((t) => el.removeEventListener(t, f)); document.removeEventListener('selectionchange', sel); };
   }, [live]);
-  const clash = grow?.clash, turn = b.view.turn;
+  const turn = b.view.turn;
   const pushed = turn ? `rotate(${turn}deg) ` : '';
   return (
     <div className={'pte-open' + (live ? '' : ' ghost') + (clean ? '' : ' early')} style={{ left: pct(b.view.x), top: pct(b.view.y), transform: `${pushed}translate(${shift * px}px, ${-d.moveY * px}px)`, transformOrigin: '0 0' }}>
@@ -197,12 +197,6 @@ function Words({ te, pg, block: b, draft: d, grow, px, live }: { te: TextEditing
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 3v18M3 12h18M9 6l3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3M18 9l3 3-3 3" /></svg>
           </button>
           <button type="button" className="pte-wide" aria-label="Make this paragraph wider or narrower" data-tip="Drag to make it wider or narrower" onKeyDown={(e) => { const m = { ArrowLeft: -1, ArrowRight: 1 }[e.key]; if (m) { e.preventDefault(); e.stopPropagation(); te.shape({ width: Math.max(20, width + m * (e.shiftKey ? 20 : 4)) }); } }} onPointerDown={(e) => drag(e, px, turn, (x, _, done) => te.shape({ width: Math.max(20, width + x) }, !done))} />
-          {(clash || grow?.noLetters?.length) && (
-            <div className="pte-note" role="status" contentEditable={false}>
-              {grow?.noLetters?.length ? <span>None of our fonts has {grow.noLetters.map((c) => `“${c}”`).join(', ')}. Take it out, and the rest is saved.</span> : <span>{CLASH[clash!]}</span>}
-              {clash && clash !== 'picture' && <button type="button" className="btn small-btn" onMouseDown={(e) => e.preventDefault()} onClick={() => void te.fit()}>Make it fit</button>}
-            </div>
-          )}
         </>
       )}
     </div>
