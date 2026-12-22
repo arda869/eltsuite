@@ -264,6 +264,15 @@ Saving in the Recording editor also keeps each raw sound the clips use (its own 
 and the project (`project` on the media manifest), via `src/media/trackStore.ts`. Opening it again
 rebuilds every track, lined up past the MP3 lead-in. Older recordings open as one mixed track.
 
+## Media Editor, video mode
+
+Recordings and videos share one bar, transport and timeline (`src/media/EditorBar.tsx`, `Timeline.tsx`): change them
+there, for both. Save keeps the project (`users/{uid}/videoProjects`). Finish (`src/video/FinishWindow.tsx`,
+`makeVideo.ts`) makes one file in My Files, a download, or both, with the captions as its script; `videoProject` on
+the file leads back to its project. The browser records the MP4 when it can; if not, `convertVideo`
+(`functions/video/convert.js`) makes it on our servers and deletes its copies within a day. If that fails the
+teacher gets a WebM. A recording shows no video controls.
+
 ## Record together
 
 `src/pages/StudioSession.tsx`, `src/lib/studio.ts`: a WebRTC call (microphone and camera) between the

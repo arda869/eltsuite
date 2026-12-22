@@ -169,3 +169,4 @@ button.sx-clip { border: 0; padding: 0; text-align: left; font: inherit; }
   .vf-foot { flex-wrap: wrap; }
   .vf-foot > span { flex-basis: 100%; }
 }
+.vx .vx-asset-grid article .vx-button { padding-inline: 4px; font-size: 12px; white-space: nowrap; }
