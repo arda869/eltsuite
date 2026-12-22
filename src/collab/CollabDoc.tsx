@@ -683,6 +683,17 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
     {gate('symbols') !== 'hide' && <SymbolTool editor={editor} />}
     {gate('icons') !== 'hide' && <IconTool editor={editor} />}
   </>);
+  const addPhonemic = () => editor.chain().focus().insertContent([{ type: 'text', text: ' ' }, newIpa('RP')]).run();
+  const pressTool = (label: string) => () => host?.closest('.dp')?.querySelector<HTMLButtonElement>(`.cd-pagebar [aria-label="${label}"]`)?.click();
+  const languageRows = [
+    ...(gate('pron') !== 'hide' ? [
+      { label: 'Phonemic symbols (IPA)', icon: 'ipa', disabled: !writing, run: () => { addPhonemic(); } },
+      { label: 'Word stress', icon: 'stress', disabled: !writing, run: () => { questionFromWords(editor, 'stress'); } },
+      { label: 'Pronunciation marks…', icon: 'ipa', keys: ['intonation', 'linking', 'sounds'], disabled: !writing, run: pressTool('Pronunciation') },
+    ] : []),
+    ...(gate('symbols') !== 'hide' ? [{ label: 'Symbols and grammar labels…', icon: 'labels', disabled: !writing, run: pressTool('Grammar') }] : []),
+    ...(gate('definition') !== 'hide' ? [{ label: 'Definition…', icon: 'definition', disabled: !writing, run: () => { if (editor.state.selection.empty && !editor.isActive('definition')) return void tell('Select a word or phrase first, then add its definition.'); setDefOpen(true); } }] : []),
+  ];
   const commentTool = canComment && <ToolButton label="Comment on the selection" tip={quote ? `Comment on the selection (${COMMENT_KEY})` : 'Select some text to comment on it'} disabled={!quote} onClick={startComment}><Glyph icon="comment" /></ToolButton>;
   const addTool = (
     <button type="button" className="tb-box tb-add" aria-haspopup="dialog" onMouseDown={(e) => e.preventDefault()} onClick={() => setGallery({})} data-tip={ADD_TIP}>
@@ -748,7 +759,7 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
           <PeopleHere people={people} me={me.uid} label="In the document now" />
           {narrow && (
             <button type="button" className={'dp-ib cd-navbtn' + (navOver ? ' on' : '')} onClick={() => setNavOver(!navOver)} aria-expanded={navOver} aria-label="Tabs and outline" data-tip="Tabs and outline">
-              <SV d="M4 6h16M4 12h11M4 18h13" size={17} />
+              <Glyph icon="toc" size={17} />
             </button>
           )}
           <button type="button" className={'dp-ib cd-cmt' + (showSide ? ' on' : '')} onClick={() => setSide(showSide ? 'none' : 'notes')} aria-label="Comments and suggestions" data-tip="Comments and suggestions">
@@ -954,6 +965,8 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
           command('applyFormat', documentTools.applyFormatting, { disabled: !writing || !documentTools.hasFormatting }),
           command('clearFormat', () => { clearTextFormatting(editor); }, { disabled: !writing }),
         ] },
+        // As in a lesson: each row is there when its tool is, and opens the same panel.
+        ...(languageRows.length ? [{ label: 'Language', items: languageRows }] : []),
         { label: 'Tools', items: [
           { label: 'Word count', icon: 'wordCount', run: () => { const s = documentStats(editor.getJSON()); void tell(`Document: ${s.words} words. Selection: ${selWords} words. ${s.characters} characters (${s.charactersNoSpaces} without spaces), ${s.paragraphs} paragraphs. About ${s.readingMinutes} minutes to read. Reference list excluded.`); } },
           { label: isReading() ? 'Stop reading aloud' : 'Read aloud', icon: 'readAloud', run: () => { if (!readAloud(editor)) void tell('Select some text, or put the cursor where reading should start.'); } },
@@ -1065,7 +1078,7 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
           {!page && heads.length > 0 && (
             <div className={'cd-toc' + (toc ? ' open' : '')}>
               <button type="button" className="cd-toc-btn" onClick={() => setToc((v) => !v)} aria-expanded={toc} aria-label={toc ? 'Hide the contents' : 'Show the contents'} data-tip={toc ? 'Hide the contents' : 'Contents'}>
-                <SV d="M4 6h16M4 12h11M4 18h13" size={16} />
+                <Glyph icon="toc" size={16} />
               </button>
               {toc && (
                 <nav className="cd-toc-list" aria-label="Contents">
@@ -1141,7 +1154,7 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
           </EditorClassContext.Provider>
         </div>
         {canComment && <MarginComment editor={editor} onComment={startComment} />}
-        {(activeComment || hoverComment) && <style>{[activeComment, hoverComment].filter(Boolean).map((id) => `.cm-mark[data-comment="${String(id).replace(/[^\w-]/g, '')}"]`).join(',')}{'{ background: color-mix(in srgb, #f2b84b 52%, transparent) !important; box-shadow: 0 2px 0 #e2a32e; }'}</style>}
+        {(activeComment || hoverComment) && <style>{[activeComment, hoverComment].filter(Boolean).map((id) => `.cm-mark[data-comment="${String(id).replace(/[^\w-]/g, '')}"]`).join(',')}{'{ background: color-mix(in srgb, var(--accent) 30%, transparent) !important; box-shadow: 0 2px 0 var(--accent); }'}</style>}
         {(!page || showSide) && <aside className={'cd-side' + (side === 'none' && !sugg.length && !open.length ? ' empty' : '')}>
           {page && narrow && <button type="button" className="win-btn cd-side-x" aria-label="Close comments and suggestions" onClick={() => (setSide('none'), setDraft(null))}><UiIcon name="close" size={17} /></button>}
           <span className="seg small-seg cd-tabs">
@@ -1280,7 +1293,7 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
           onLink={() => setLinkOpen(true)}
           actions={{
             stress: () => questionFromWords(editor, 'stress'),
-            ipa: () => editor.chain().focus().insertContent([{ type: 'text', text: ' ' }, newIpa('RP')]).run(),
+            ipa: addPhonemic,
           }}
           extra={[
             { label: 'Comment', icon: 'comment', hint: COMMENT_KEY, run: startComment, show: !!quote && canComment },
