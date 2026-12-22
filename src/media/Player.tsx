@@ -9,6 +9,7 @@ import { expandSavedSongScript } from '../lib/songScript';
 import { UiIcon } from '../components/UiIcon';
 import { decodeSound, fmtTime, peaks as peaksOf, toMono } from '../lib/sound';
 import { broadcast, useLiveAudio } from '../lib/liveAudio';
+import { PauseCard, PauseTicks, usePausePoints, type PauseUse } from './PausePoints';
 
 // Playing sound and video: a stored recording, a sound or video file on the web, or YouTube.
 // One engine drives all three, so the karaoke script can follow any of them.
@@ -110,6 +111,8 @@ export function useEngine(classId: string, mediaId: string, given?: Manifest | n
       const prior=switchPosition.current;if(prior){switchPosition.current=null;media.currentTime=Math.min(prior.time,media.duration||prior.time);if(prior.playing)void media.play().catch(()=>setError('Press play to resume the selected track.'));}
     };
     media.oncanplay = () => setReady(true);
+    // A page in the background gets no animation frames, but the sound plays on.
+    media.ontimeupdate = () => { if (document.hidden && !media.paused) setTime(media.currentTime); };
     media.onplay = () => {
       setPlaying(true);
       cancelAnimationFrame(raf);
@@ -595,7 +598,7 @@ function PlayerWave({ e, classId, mediaId, lines, locked, range, onRange }: { e:
 
 // teacher: the lesson editor (everything shows). teaching: the teaching screen, which the class may
 // see, so the script follows the setting and the teacher opens it with a button.
-export function MediaPlayer({ classId, mediaId, itemId, taskId, qrGrant, title, scriptMode = 'karaoke', plays = 0, teacher: editing, teaching, manifest, extra, bare, mute: preset, onMute, below, inline, active = true }: { classId: string; mediaId: string; itemId?: string; taskId?: string; qrGrant?: string; title?: string; scriptMode?: ScriptMode; plays?: number; teacher?: boolean; teaching?: boolean; manifest?: Manifest | null; extra?: ReactNode; bare?: boolean; mute?: string[]; onMute?: (m: string[]) => void; below?: (e: Engine) => ReactNode; inline?:boolean; active?:boolean }) {
+export function MediaPlayer({ classId, mediaId, itemId, taskId, qrGrant, title, scriptMode = 'karaoke', plays = 0, teacher: editing, teaching, manifest, extra, bare, mute: preset, onMute, below, inline, active = true, pauses }: { /** Stop at the pause points: only the player in a task. */ pauses?: PauseUse; classId: string; mediaId: string; itemId?: string; taskId?: string; qrGrant?: string; title?: string; scriptMode?: ScriptMode; plays?: number; teacher?: boolean; teaching?: boolean; manifest?: Manifest | null; extra?: ReactNode; bare?: boolean; mute?: string[]; onMute?: (m: string[]) => void; below?: (e: Engine) => ReactNode; inline?:boolean; active?:boolean }) {
   const teacher = editing || teaching;
   const e = useEngine(classId, mediaId, manifest);
   useEffect(() => { if (!active) e.pause(); }, [active]);
@@ -704,6 +707,8 @@ export function MediaPlayer({ classId, mediaId, itemId, taskId, qrGrant, title, 
   // Live lessons: the class setting may have the teacher play sounds for everyone.
   const la = useLiveAudio();
   const waiting = !teacher && !la.mayPlay;
+  const stops = usePausePoints(e, mediaId, !!pauses, !teacher);
+  const stopCard = pauses && stops.points.length > 0 && <PauseCard points={stops.points} open={stops.open} mediaId={mediaId} use={pauses} teacher={!!teacher} waiting={waiting} blocked={used} onPlayOn={stops.playOn} />;
   const timeRef = useRef(0);
   timeRef.current = e.time;
   useEffect(() => {
@@ -755,6 +760,7 @@ export function MediaPlayer({ classId, mediaId, itemId, taskId, qrGrant, title, 
     <span className="im-transport"><label>Volume<input type="range" aria-label="Volume" min={0} max={1} step={0.05} value={e.volume} onChange={ev=>e.setVolume(Number(ev.target.value))}/></label><label>Speed<NSelect aria-label="Playback speed" value={e.rate} onChange={ev=>e.setRate(Number(ev.target.value))}>{[.75,1,1.25,1.5].map(r=><option key={r} value={r}>{r}×</option>)}</NSelect></label></span>
     {e.m?.stems&&<button type="button" className="btn small-btn" aria-pressed={e.vocalsOn} disabled={!e.ready} onClick={()=>e.setVocalsOn?.(!e.vocalsOn)}>{e.vocalsOn?'Vocals on':'Vocals off · sing-along'}</button>}
     {plays>0&&<span className="mp-note">{used?'No plays left':teacher?`Learners can play ${plays} times`:`${plays-e.ends} plays left`}</span>}
+    {stopCard}
     {e.error&&<span className="mp-error">{e.error}</span>}
     {showScript&&<span className="im-script">{lines.map((l,i)=><span key={i} className={l.t!==null&&e.time>=l.t?'said':''}>{l.text} </span>)}</span>}
     {scriptStatus}{canToggleScript&&<button type="button" className="mp-script-btn" aria-expanded={!!showScript} onClick={()=>setOpen(!showScript)}>{showScript?'Hide the script':'Show the script'}</button>}
@@ -819,7 +825,9 @@ export function MediaPlayer({ classId, mediaId, itemId, taskId, qrGrant, title, 
         }
       >
         <PlayerWave e={e} classId={classId} mediaId={mediaId} lines={teacher ? lines : undefined} locked={used || waiting} range={teacher ? range : null} onRange={teacher ? setRange : undefined} />
+        {stops.points.length > 0 && <PauseTicks points={stops.points} duration={e.duration || e.m.duration || 0} open={stops.open} onShow={stops.show} />}
       </Transport>}
+      {stopCard}
       {e.error && !e.video && <p className="mp-error">{e.error}</p>}
       {showScript && (
         <>

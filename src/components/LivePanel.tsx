@@ -382,7 +382,7 @@ function LearnerDetail({ classId, taskId, learner, answer, content, answerKey, o
           <span className="hint">{!answer ? 'No answers yet' : allOpen ? `No correct answer · ${answer.checked ? 'submitted' : 'in progress'}` : `${result.max ? `${result.got} of ${result.max} correct` : 'No automatic score'}${answer.checked ? ' · checked' : ' · not checked yet'}`}</span>
         </div>
         <div className="detail-body">
-          <TaskRenderer content={content} responses={answer?.responses ?? {}} results={answerKey} disabled teacherMarks={answer?.marks} />
+          <TaskRenderer content={content} responses={answer?.responses ?? {}} results={answerKey} disabled teacherMarks={answer?.marks} classId={classId} />
         </div>
         {onSpotlight && answer && questions.some(q => !ungradedQuestion(q.id, answerKey, nodes) && isAnswered(answer.responses?.[q.id])) && (
           <div className="spot-pick">

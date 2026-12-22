@@ -5,6 +5,7 @@ import { LocalActivity, LocalActivityMode } from '../communicative/LocalActivity
 import { LiveActivity } from '../communicative/LiveActivity';
 import { TimerNode } from '../communicative/ActivityStage';
 import { OfflineMedia } from '../offline/OfflineMedia';
+import type { PauseUse } from '../media/PausePoints';
 import {Concordance,concordanceRows} from '../linguistics/Concordance';
 import {studioDefinition} from '../collab/studioForms';
 import {InlineInvestigation} from '../linguistics/InlineInvestigation';
@@ -260,6 +261,8 @@ export function TaskRenderer({ content: contentIn, responses: responsesIn, onCha
   const lockedId = (id: string) => !!disabled || (checkedQuestionIds ? checkedQuestionIds.includes(id) : !!resultsIn);
   const locked = disabled || (!!results && !checkedQuestionIds);
   const training = useTrainingClass(classId);
+  // A recording's pause points: one line for an answer, kept with the task's other answers and never marked.
+  const pauseUse: PauseUse = { answers: responsesIn, onAnswer: onChange && !teacher && !!taskId ? (id, text) => onChange(id, text) : undefined, locked: lockedId };
   const narrow = useNarrow();
   const [tab, setTab] = useState(0);
   // Sub-tasks opened so far (by their id), and every sub-task of this task in order.
@@ -1233,7 +1236,7 @@ export function TaskRenderer({ content: contentIn, responses: responsesIn, onCha
       case 'offlineGame':
         return <p key={key} className="placeholder">This game isn’t available offline any more.</p>;
       case 'offlineMedia':
-        return <OfflineMedia key={key} src={node.attrs?.src||''} video={node.attrs?.video} title={node.attrs?.title} script={node.attrs?.script} scriptMode={node.attrs?.scriptMode} inline={node.attrs?.inline} mute={node.attrs?.mute}/>;
+        return <OfflineMedia key={key} src={node.attrs?.src||''} video={node.attrs?.video} title={node.attrs?.title} script={node.attrs?.script} scriptMode={node.attrs?.scriptMode} inline={node.attrs?.inline} mute={node.attrs?.mute} pauses={node.attrs?.pauses}/>;
       case 'classroomGame':
         return <p key={key} className="placeholder">Your teacher may start a game. You’ll see a Join button at the top of the lesson.</p>;
       case 'gameBlock':
@@ -1259,11 +1262,11 @@ export function TaskRenderer({ content: contentIn, responses: responsesIn, onCha
       case 'speakingPractice':
         return <SpeakingActivity key={key} config={node.attrs as SpeakingConfig} classId={classId ?? ''} teacher={!!teacher} classmates={classmates} disabled={locked} />;
       case 'inlineMedia':
-        return node.attrs?.media ? <span key={key} className={'inline-media im-' + (node.attrs.size || 'm')}><MediaPlayer inline classId={classId || node.attrs.space || ''} mediaId={String(node.attrs.media)} itemId={itemId} taskId={taskId} title={node.attrs.title} scriptMode={node.attrs.scriptMode || 'none'} plays={Number(node.attrs.plays) || 0} teaching={teacher} mute={Array.isArray(node.attrs.mute) ? node.attrs.mute : []} /></span> : null;
+        return node.attrs?.media ? <span key={key} className={'inline-media im-' + (node.attrs.size || 'm')}><MediaPlayer inline classId={classId || node.attrs.space || ''} mediaId={String(node.attrs.media)} itemId={itemId} taskId={taskId} title={node.attrs.title} scriptMode={node.attrs.scriptMode || 'none'} plays={Number(node.attrs.plays) || 0} teaching={teacher} pauses={pauseUse} mute={Array.isArray(node.attrs.mute) ? node.attrs.mute : []} /></span> : null;
       case 'media':
         return node.attrs?.media ? (
           <div key={key} data-bk={key} className="task-media">
-            <MediaPlayer classId={classId ?? ''} mediaId={String(node.attrs.media)} itemId={itemId} taskId={taskId} title={node.attrs.title} scriptMode={node.attrs.scriptMode} plays={Number(node.attrs.plays) || 0} teaching={teacher} mute={Array.isArray(node.attrs.mute) ? node.attrs.mute : []} below={node.attrs.notes && classId && training ? (e) => <TimeNotes classId={classId} noteKey={String(node.attrs!.media)} time={e.time} seek={(t) => (e.seek(t), e.play())} teacher={teacher} /> : undefined} />
+            <MediaPlayer classId={classId ?? ''} mediaId={String(node.attrs.media)} itemId={itemId} taskId={taskId} title={node.attrs.title} scriptMode={node.attrs.scriptMode} plays={Number(node.attrs.plays) || 0} teaching={teacher} pauses={pauseUse} mute={Array.isArray(node.attrs.mute) ? node.attrs.mute : []} below={node.attrs.notes && classId && training ? (e) => <TimeNotes classId={classId} noteKey={String(node.attrs!.media)} time={e.time} seek={(t) => (e.seek(t), e.play())} teacher={teacher} /> : undefined} />
           </div>
         ) : null;
       case 'linkCard':
