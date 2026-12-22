@@ -1,3 +1,4 @@
+import { RECORDING_DAYS } from '../../functions/learning/recording-days.js';
 import { useEffect, useRef, type ReactNode } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { PublicLayout } from './PublicSite';
@@ -7,7 +8,7 @@ import './trust.css';
 // Each page starts with a short version in plain words, then the detail. Keep them true to the
 // code: when a service, a stored item or a retention period changes, change it here too.
 
-export const TRUST_UPDATED = '19 December 2026';
+export const TRUST_UPDATED = '22 December 2026';
 const MAIL = 'arda@eltsuite.com';
 const Mail = ({ subject }: { subject?: string }) => <a href={`mailto:${MAIL}${subject ? `?subject=${encodeURIComponent(subject)}` : ''}`}>{MAIL}</a>;
 
@@ -32,7 +33,7 @@ export const TRUST: TrustDoc[] = [
         <h3>About teachers and admins</h3>
         <ul><li>Your name, email address and profile picture, and how you sign in.</li><li>Your settings, such as the apps you use, your language and your appearance choices.</li><li>What you make and share: classes, lessons, documents, flashcards, designs, recordings, videos, PDFs, messages and comments.</li><li>Your organisation, your role in it and the invitation you joined with.</li><li>How much space, AI allowance and call time you use, so we can show it to you and keep within limits.</li></ul>
         <h3>About learners</h3>
-        <ul><li>The name the teacher enters, and a profile picture if the learner chooses one.</li><li>A PIN or password for signing in to the class.</li><li>Answers, recordings, board posts, messages, feedback and marks.</li><li>Which flashcards they know and which they’re still learning, how they answered (on their own, with help, or by saying they know it), how long they practised and their Test score, when a teacher gives them a set to study on their own. Answers in a flashcards race or a card game are kept apart from this and don’t change which cards they know. When a team shares one device, nothing goes to any one learner.</li><li>Where they are in a live lesson, so the teacher can follow along.</li></ul>
+        <ul><li>The name the teacher enters, and a profile picture if the learner chooses one.</li><li>A PIN or password for signing in to the class.</li><li>Answers, recordings, board posts, messages, feedback and marks.</li><li>Which flashcards they know and which they’re still learning, how they answered (on their own, with help, or by saying they know it), how long they practised and their Test score, when a teacher gives them a set to study on their own. Answers in a flashcards race or a card game are kept apart from this and don’t change which cards they know. When a team shares one device, nothing goes to any one learner.</li><li>Where they are in a live lesson, so the teacher can follow along.</li><li>Their voice, picture and shared screen in a recording of an online lesson, if their teacher records it. See <a href="#recordings">Recordings of online lessons</a>.</li></ul>
         <h3>About visitors</h3>
         <p>When you visit eltsuite.com, our hosting keeps short technical records (such as your IP address and browser) to deliver the page and keep the service safe. We don’t use analytics or advertising tools.</p>
       </> },
@@ -59,9 +60,21 @@ export const TRUST: TrustDoc[] = [
         <p>“Use your own AI” copies your request, our SuiteScript guide and the task or lesson you choose, so you can paste them into an AI chat you already use. We don’t send anything to that chat: the links only open it in a new tab. That chat isn’t part of ELT Suite and follows its own terms. Don’t paste learners’ names or answers into it.</p>
       </> },
       { id: 'where', h: 'Where it’s stored', body: <p>ELT Suite runs on Google Cloud (Firebase). Some of our providers are in the United States. When information leaves the UK or the European Economic Area, we rely on the safeguards the law provides, such as the UK–US data bridge, the EU–US Data Privacy Framework or standard contractual clauses.</p> },
+      { id: 'recordings', h: 'Recordings of online lessons', body: <>
+        <p>Recording is off unless we turn it on and, for a teacher in an organisation, the organisation’s admins turn it on too. While it’s off, no lesson can be recorded. Where it’s on, a teacher can record an online lesson they’re teaching.</p>
+        <ul>
+          <li><b>What’s recorded:</b> the sound, cameras and shared screens in the class’s main video room. Group rooms are never recorded.</li>
+          <li><b>Everyone is told:</b> “This lesson is being recorded” shows in the call the whole time, including for people who join later.</li>
+          <li><b>Who can watch it:</b> the class’s teachers. Learners can watch it only if their teacher shares it with the class.</li>
+          <li><b>Where it’s kept:</b> with Daily, the service that runs our video calls.</li>
+          <li><b>How long:</b> {RECORDING_DAYS} days, then it’s deleted for good. The teacher can delete it sooner. We keep the lesson’s name and the length of the recording with it, and a note of the minutes recorded for up to 40 days after the lesson, to count them.</li>
+        </ul>
+        <p>The teacher or organisation decides whether to record, and should have a good reason and any permission their school or local law asks for.</p>
+      </> },
       { id: 'keep', h: 'How long we keep it', body: <ul>
         <li>Your account and work: for as long as you have an account. When you delete your account, your classes, lessons and learners’ work are removed from the service.</li>
         <li>A class: until the teacher deletes it.</li>
+        <li>Recordings of online lessons: {RECORDING_DAYS} days, or until the teacher deletes them.</li>
         <li>Invitations: until they’re used or withdrawn.</li>
         <li>AI test copies: 14 days, and only during an agreed testing window.</li>
         <li>Technical and security records: only as long as we need them to keep the service safe.</li>
@@ -85,6 +98,7 @@ export const TRUST: TrustDoc[] = [
     ],
     sections: [
       { id: 'keep', h: 'What we keep', body: <ul><li>Your name, as your teacher typed it.</li><li>Your picture, if you choose one.</li><li>Your PIN or password, kept safe.</li><li>Your answers, recordings, posts and messages in your class.</li></ul> },
+      { id: 'recording', h: 'When a lesson is recorded', body: <p>Some teachers can record an online lesson. If your teacher does this, you see “This lesson is being recorded” in the call. The recording can have your voice and your camera in it. You can turn off your camera and microphone. Your teacher can watch it, and can share it with your class. We delete it after {RECORDING_DAYS} days.</p> },
       { id: 'see', h: 'Who can see it', body: <ul><li>Your teacher can see your work in the class.</li><li>Your classmates can see things you share with the class, such as board posts.</li><li>Other people can’t see your work.</li></ul> },
       { id: 'ai', h: 'Computers that help', body: <p>Some activities use a computer helper (AI). For example, it can listen to your speaking and give tips. It gets only what it needs for that activity. It doesn’t keep your work.</p> },
       { id: 'help', h: 'If you have a question', body: <p>Talk to your teacher. They can change your name, remove your work or ask us for help. A parent or carer can ask your school too.</p> },
@@ -201,7 +215,7 @@ export const TRUST: TrustDoc[] = [
         <tr><td>OpenAI</td><td>AI text, pictures, speech and transcription</td><td>United States</td></tr>
         <tr><td>Google (Gemini API)</td><td>Songs made with AI</td><td>United States</td></tr>
         <tr><td>Runway</td><td>Short video clips made with AI</td><td>United States</td></tr>
-        <tr><td>Daily</td><td>Video calls and class rooms</td><td>United States</td></tr>
+        <tr><td>Daily</td><td>Video calls and class rooms, and recordings of online lessons where they’re turned on</td><td>United States</td></tr>
         <tr><td>Our email provider</td><td>Invitation and sign-in emails</td><td>Varies</td></tr>
         <tr><td>GIPHY</td><td>GIF search in Messages (G-rated only)</td><td>United States</td></tr>
         <tr><td>Google Fonts</td><td>Typefaces</td><td>United States</td></tr>
@@ -226,7 +240,7 @@ export const TRUST: TrustDoc[] = [
         <li>We help you answer requests from learners and families, and tell you without undue delay about a security problem that affects your data.</li>
         <li>When you leave, we delete your organisation’s data, after giving you time to export it.</li>
       </ul> },
-      { id: 'controls', h: 'Controls for admins', body: <p>In Organisation admin you can choose which apps and AI tools teachers use, how learners’ names and emails are handled, who can share outside the organisation, and the limits for space, classes, learners and calls.</p> },
+      { id: 'controls', h: 'Controls for admins', body: <p>In Organisation admin you can choose which apps and AI tools teachers use, how learners’ names and emails are handled, who can share outside the organisation, whether teachers can record online lessons (off until we turn it on for ELT Suite and you turn it on for your teachers), and the limits for space, classes, learners and calls.</p> },
       { id: 'dpa', h: 'Data processing agreement', body: <p>If your school needs a data processing agreement or a supplier questionnaire, email <Mail subject="Data processing agreement" /> and we’ll work through it with you.</p> },
     ],
   },

@@ -24,6 +24,7 @@ import { questionCount } from '../components/TaskRenderer';
 import { isAnswered, scoreTask } from '../lib/questions';
 import { NSelect } from '../components/Select';
 import { TeacherLiveVideo } from '../components/LiveVideo';
+import { LessonRecordingsDialog, useHasRecordings } from '../components/Recordings';
 import { setActivity } from '../lib/status';
 import { tr, useClassTerms } from '../lib/terms';
 import { LIVE_BEAT } from '../lib/live';
@@ -184,6 +185,18 @@ const TRASH = svg(<><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"
 type Draft = { title: string; instructions: string; instrDoc?: JSONContent | null; content: JSONContent };
 // The check before cards are made from the lesson (src/flash/DraftReview.tsx), loaded when it opens.
 const DraftReview = lazy(() => import('../flash/DraftReview'));
+
+// In the lesson's menu once this teacher may record, or the class has recordings.
+function RecordingsItem({ classId, onOpen }: { classId: string; onOpen: () => void }) {
+  return useHasRecordings(classId) ? (
+    <button role="menuitem" onClick={onOpen}>
+      Lesson recordings
+      <span className="hint" style={{ display: 'block' }}>
+        Watch, share with the class or delete
+      </span>
+    </button>
+  ) : null;
+}
 
 // One lesson editor. In a class (/class/:classId/lesson/:itemId) it is the whole screen; for a lesson file
 // in My Files (`file`) the file page keeps its own top bar and this editor's controls go into it. A lesson
@@ -718,6 +731,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
   // The Paper view, from the View menu: any lesson as it is, whatever its type, for this look only.
   const showPaper = (on: boolean) => { if (on && mode === 'preview') void changeMode('edit').then(() => setSheet(true)); else setSheet(on); };
   const [recapOpen, setRecapOpen] = useState(false);
+  const [recordingsOpen, setRecordingsOpen] = useState(false);
   const [cardDrafts, setCardDrafts] = useState<{ heading: string; drafts: CardDraft[] } | null>(null);
   const navigate = useNavigate();
   // Flashcards from the lesson: every task's gap answers, word bank, glossary and definitions, with the
@@ -1822,6 +1836,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
                   </span>
                 </button>
               )}
+              {c && !viewer && !isFile && item && hasVideoRoom(lessonMode) && <RecordingsItem classId={classId} onOpen={() => (setExportOpen(false), setRecordingsOpen(true))} />}
               {/* An online lesson has a PDF to send; the others print too (lib/lessonMode). */}
               {canSendPdf(lessonMode) && <button role="menuitem" onClick={() => (setExportOpen(false), setWorksheet(true))}>
                 Worksheet…
@@ -2295,6 +2310,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
       )}
       {announcing && <AnnounceDialog classId={classId} roster={classmates} onClose={() => setAnnouncing(false)} />}
       {worksheet && <WorksheetDialog classId={classId} itemId={itemId} letter={lessonLetter} onClose={() => setWorksheet(false)} />}
+      {recordingsOpen && <LessonRecordingsDialog classId={classId} itemId={itemId} onClose={() => setRecordingsOpen(false)} />}
       {recapOpen && c && item && <RecapDialog c={c} item={item} items={nbItems} onClose={() => setRecapOpen(false)} />}
       {cardDrafts && (
         <Suspense fallback={null}>

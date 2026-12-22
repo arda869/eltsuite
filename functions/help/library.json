@@ -141,6 +141,36 @@
       "verification": "Source reviewed; availability depends on account and device."
     },
     {
+      "id": "record-lesson",
+      "title": "Record an online lesson",
+      "keywords": "record recording lesson video call watch again share absent 30 days delete",
+      "summary": "If recording is turned on for you, you can record an online lesson while you teach it. It’s off until ELT Suite and your organisation’s admins turn it on.",
+      "steps": [
+        "Start teaching the online lesson and open its video room. In the call, choose Record the lesson.",
+        "Everyone in the call sees “This lesson is being recorded” the whole time. Only the main room is recorded, never group rooms.",
+        "Choose Stop when you’ve finished. It also stops when the lesson ends or you leave the call.",
+        "Find it on the class, in Reports, or in the lesson’s menu. Watch it, share it with the class or delete it there. It’s deleted after 30 days."
+      ],
+      "href": "/classes",
+      "action": "Open Classes",
+      "source": "src/components/LessonRecording.tsx; src/components/Recordings.tsx; functions/learning/recording-core.js",
+      "app": "classes",
+      "requiresPilot": false,
+      "requiresAi": false,
+      "related": [
+        "calls"
+      ],
+      "benefit": "Let learners who missed the lesson watch it later.",
+      "category": "Calls and timetable",
+      "questions": [
+        "How do I record a lesson?",
+        "Where are my lesson recordings?",
+        "Who can watch a recording?"
+      ],
+      "reviewedAt": "2026-12-22",
+      "verification": "Source reviewed; availability depends on account and device."
+    },
+    {
       "id": "recordings",
       "title": "Make a listening recording",
       "keywords": "record recording audio sound microphone studio dialogue mp3 text to speech tts artificial intelligence ai voices script listening",

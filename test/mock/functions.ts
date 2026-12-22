@@ -266,6 +266,10 @@ export const httpsCallable = (_app: unknown, name: string) => async (d: any) => 
     });
     return { data: { opened: true } };
   }
+  if (name === 'lessonRecording') {
+    const { getAuth } = await import('./auth');
+    return (await import('./recordings')).lessonRecording(getAuth().currentUser?.uid, d);
+  }
   if (name === 'startCallRoom') {
     const { getAuth } = await import('./auth');
     const uid = getAuth().currentUser?.uid;

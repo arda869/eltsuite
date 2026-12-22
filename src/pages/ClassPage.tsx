@@ -25,6 +25,7 @@ import { ClassSettingsDialog } from '../components/ClassSettingsDialog';
 import { DiscussionBoard, DiscussionSettingsPanel } from '../components/Discussion';
 import { Notebook } from '../components/Notebook';
 import { Reports } from '../components/Reports';
+import { ClassRecordings } from '../components/Recordings';
 import { useAuth } from '../lib/auth';
 import { JoinProjector } from '../components/JoinProjector';
 
@@ -201,7 +202,10 @@ export function ClassPage() {
           ) : tab === 'learners' ? (
             <LearnersTab c={c} learners={learners} pins={pins} own={ownSecret} items={items} openId={learnerOpen} onOpen={setLearnerOpen} startAdding={addNow} portfolio={portfolio} onPortfolio={setPortfolio} />
           ) : tab === 'reports' ? (
-            <Reports key={resultsItem?.id ?? 'all'} c={c} items={items} learners={learners} initialItem={resultsItem} />
+            <>
+              <Reports key={resultsItem?.id ?? 'all'} c={c} items={items} learners={learners} initialItem={resultsItem} />
+              <ClassRecordings classId={c.id} />
+            </>
           ) : tab === 'discussion' ? (
             user && (
               <div className="disc-tab">

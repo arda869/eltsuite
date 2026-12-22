@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { doc, getDoc, onSnapshot } from 'firebase/firestore';
 import { ask, tell } from '../lib/ask';
 import { useAuth } from '../lib/auth';
-import { openCallNow, type OpenCall } from '../lib/calls';
+import { callElsewhere, openCallNow, type OpenCall } from '../lib/calls';
 import { db } from '../lib/firebase';
 import { hasVideoRoom, modeOfItem } from '../lib/lessonMode';
 import { isLive, liveRef, type LiveState } from '../lib/live';
@@ -54,12 +54,12 @@ function Time({ from }: { from: number }) {
 
 // “Record the lesson”, then the time in red and Stop. Shown to a teacher whose organisation (or a
 // super admin) has turned recording on, while they teach an online lesson.
-export function RecordButton({ call }: { call: OpenCall }) {
+export function RecordButton({ call, compact }: { call: OpenCall; compact?: boolean }) {
   const { profile } = useAuth();
   if (profile?.role !== 'teacher' || !call.classId) return null;
-  return <Button call={call} classId={call.classId} />;
+  return <Button call={call} classId={call.classId} compact={compact} />;
 }
-function Button({ call, classId }: { call: OpenCall; classId: string }) {
+function Button({ call, classId, compact }: { call: OpenCall; classId: string; compact?: boolean }) {
   const may = useMayRecord();
   const now = useRecordingNow(classId);
   const { online } = useOnlineLesson(classId);
@@ -72,7 +72,8 @@ function Button({ call, classId }: { call: OpenCall; classId: string }) {
         <span>{busy ? 'Stopping…' : 'Stop'}</span>
       </button>
     );
-  if (!may || !online || inGroupRoom(call)) return null;
+  // The small strip has room only for Stop.
+  if (!may || !online || compact || inGroupRoom(call)) return null;
   async function start() {
     const yes = await ask(
       `Record this lesson? Everyone in the call sees “This lesson is being recorded” the whole time, and so does anyone who joins later. It records the main room: sound, cameras and shared screens. Group rooms are never recorded. The recording is kept with the lesson for ${RECORDING_DAYS} days, then deleted. Only the class’s teachers can watch it, until you share it.`,
@@ -119,6 +120,7 @@ export function RecordingNotice({ call }: { call: OpenCall }) {
 
 // The teacher who started it: their screen stops it when the lesson ends, and when they leave.
 // (If their computer goes to sleep, Daily and the scheduled job stop it.)
+const LEFT_MS = 5000;
 function useAutoStop(call: OpenCall, now: RecordingNow | null) {
   const { user } = useAuth();
   const mine = !!now && now.by === user?.uid;
@@ -132,8 +134,8 @@ function useAutoStop(call: OpenCall, now: RecordingNow | null) {
   useEffect(
     () => () => {
       const r = latest.current;
-      // The call window may only be changing shape, or moving to a group room of the same class.
-      if (r) window.setTimeout(() => openCallNow()?.classId !== r.classId && void askRecording({ action: 'stop', ...r }).catch(() => {}), 1500);
+      // The window may only be changing shape, or the call moving to a group room or another tab.
+      if (r) window.setTimeout(() => (openCallNow() ?? callElsewhere())?.classId !== r.classId && void askRecording({ action: 'stop', ...r }).catch(() => {}), LEFT_MS);
     },
     [],
   );

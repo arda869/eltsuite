@@ -236,6 +236,20 @@ the call history (`/timetable?history`, one call `?call=<id>`, `CallHistory.tsx`
 (`SessionPop.tsx`) has its lesson, groups, who is waiting and Start teaching. Video is offered only when the
 session is online and its lesson, if it has one, is an online lesson.
 
+## Recording an online lesson
+
+Off until a super admin turns it on (Super Admin → Apps, `admin/recording.on`; `solo` for teachers with no
+organisation) and the organisation's admins do too (Rules, `policy.recordLessons`). The browser never
+starts a recording: it asks the `lessonRecording` function (`functions/learning/recording-core.js`), which
+checks the switches, the teacher and that an online lesson is being taught, puts up
+`classes/{id}/live/recording` (what shows everyone the notice; no browser can write it) and starts Daily in
+the class's main room, never a group room. The records are `lessonRecordings/{id}`: from a browser only
+`shared` can change. `scripts/video.mjs` stops recordings whose lesson ended, deletes each file and record
+after `RECORDING_DAYS` (`functions/learning/recording-days.js`) and counts recorded minutes in the
+organisation's call minutes. Daily's key must be a Firebase secret (`DAILY_API_KEY`) for the function;
+without it recording says it isn't set up. `src/components/LessonRecording.tsx` has the button and the
+notice, `Recordings.tsx` the lists. Check with `test/lesson-recording.mjs`.
+
 ## Search everything
 
 Ctrl+K (⌘K) or Search in the top bar (`src/search/`). `sources.ts` gathers what the person can see:

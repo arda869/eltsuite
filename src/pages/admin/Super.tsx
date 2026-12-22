@@ -1,4 +1,5 @@
 import { DeleteAccountDialog } from '../../components/DeleteAccountDialog';
+import { saveRecordingSwitches, watchRecordingSwitches, type RecordingSwitches } from '../../lib/recordings';
 import { DEFAULT_STUDIO_MINUTES, setStudioLimit, watchStudioLimit } from '../../lib/studio';
 import { VoicePreviews } from './VoicePreviews';
 import { QuizMusic } from './QuizMusic';
@@ -543,6 +544,9 @@ export function SuperApps({ d }: { d: SuperData }) {
           );
         })}
       </Panel>
+      <Panel title="Recording online lessons">
+        <LessonRecordingSwitches />
+      </Panel>
     </div>
   );
 }
@@ -567,6 +571,28 @@ export function SuperDefaults() {
         <StudioLimit />
       </Panel>
     </div>
+  );
+}
+
+// Recording online lessons is off everywhere until it is turned on here. The server checks it too.
+function LessonRecordingSwitches() {
+  const [s, setS] = useState<RecordingSwitches | null>(null);
+  const [error, setError] = useState('');
+  useEffect(() => watchRecordingSwitches(setS), []);
+  const save = (patch: RecordingSwitches) => (setError(''), void saveRecordingSwitches(patch).catch(() => setError('We couldn’t save that just now. Check your connection and try again.')));
+  return (
+    <>
+      <p className="hint">Daily charges for each recorded minute and for keeping it. Nothing is recorded, and nothing costs anything, while this is off.</p>
+      <Setting title="Recording can be used" about="Then each organisation’s admins turn it on for their teachers, in Rules. It’s off for them until they do.">
+        <Switch on={s?.on === true} onChange={(v) => save({ on: v })} label="Recording can be used" />
+      </Setting>
+      {s?.on && (
+        <Setting title="Teachers with no organisation can record" about="Off until you turn it on.">
+          <Switch on={s.solo === true} onChange={(v) => save({ solo: v })} label="Teachers with no organisation can record" />
+        </Setting>
+      )}
+      {error && <span className="error" role="alert">{error}</span>}
+    </>
   );
 }
 

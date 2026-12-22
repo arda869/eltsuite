@@ -8,6 +8,7 @@ import { db } from '../lib/firebase';
 import { BACKGROUNDS, callMe, clearAsk, clearError, host, raiseHand, removeOther, setBackground, setNoise, toggleCam, toggleMic, toggleShare, turnOn, useDevice, useEngine, type EngineState, type HostCmd, type Tile } from '../lib/callEngine';
 import { Avatar } from './avatars';
 import { useDismiss } from '../lib/useDismiss';
+import { RecordButton, RecordingNotice } from './LessonRecording';
 import './call.css';
 
 // Calls: our own call screen. A window you can move and size anywhere, a small strip in the
@@ -506,6 +507,7 @@ function Controls({ s, call, people, setPeople, compact }: { s: EngineState; cal
           )}
         </span>
       )}
+      <RecordButton call={call} compact={compact} />
       <button type="button" className="ks-b ks-leave" onClick={() => leaveCall()} aria-label="Leave the call" data-tip="Leave the call">
         <I n="leave" />
         {!compact && <span>Leave</span>}
@@ -604,6 +606,7 @@ export function CallScreen({ page }: { page?: boolean }) {
   const ui = (
     <div className={'ks ks-' + m + (people && m !== 'mini' ? ' with-people' : '')} style={style} role="dialog" aria-label={`Call: ${call.title}`}>
       <Voices tiles={s.tiles} />
+      <RecordingNotice call={call} />
       {m === 'mini' ? (
         <div className="ks-minibar" onDoubleClick={() => setMode('float')}>
           <span className="ks-live" aria-hidden="true" />

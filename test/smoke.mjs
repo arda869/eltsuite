@@ -7121,6 +7121,108 @@ const J = {
     await s.p.locator('.ttb-calllink code').waitFor();
     return s;
   },
+  'Recording a lesson: off until it is turned on, everyone is told, and learners see it only once it is shared': async (b) => {
+    const s = await session(b);
+    const { demo } = s;
+    const T = s.p;
+    await T.setViewportSize({ width: 1440, height: 900 });
+    const put = (path, data) => T.evaluate(async ([path, data]) => { const { doc, setDoc } = await import('/test/mock/firestore.ts'); await setDoc(doc({}, path), data, { merge: true }); }, [path, data]);
+    const get = (path) => T.evaluate(async (path) => { const { doc, getDoc } = await import('/test/mock/firestore.ts'); return (await getDoc(doc({}, path))).data(); }, path);
+    const room = { url: 'mock:class?n=4', title: 'B1 Evening', sub: 'Class video room', kind: 'video', classId: demo.classId };
+    const openRoom = async (p, call = room) => { await p.waitForFunction(() => !!window.__openCall); await p.evaluate((c) => window.__openCall(c), call); };
+    const me = await T.evaluate(() => sessionStorage.getItem('mockuid') || 'teacher1');
+    await put(`classes/${demo.classId}`, { video: { url: room.url, room: 'c-demo' } });
+    await put('orgs/rec-org', { name: 'Harbour School', plan: 'school', limitGb: 50, adminEmails: ['teacher@example.com'], teachers: { [me]: { name: 'Arda', email: 'teacher@example.com' } }, policy: {} });
+    await put(`accounts/${me}`, { org: 'rec-org' });
+    const teach = `${BASE}/class/${demo.classId}/lesson/${demo.itemId}?teach=1`;
+    await T.goto(teach);
+    await T.waitForFunction(async (c) => { const { doc, getDoc } = await import('/test/mock/firestore.ts'); return !!(await getDoc(doc({}, 'classes', c, 'live', 'state'))).data()?.teaching; }, demo.classId);
+    await openRoom(T);
+    await T.locator('.ks .ks-leave').waitFor();
+    // Off: no button, and asking the server directly starts nothing.
+    const askServer = () => T.evaluate(async (classId) => { try { await (await import('/src/lib/recordings.ts')).askRecording({ action: 'start', classId, id: 'sneaky' }); return 'started'; } catch (e) { return e.message; } }, demo.classId);
+    const record = T.getByRole('button', { name: 'Record the lesson' });
+    for (const [on, rule] of [[false, true], [true, false]]) {
+      await put('admin/recording', { on }); await put('orgs/rec-org', { policy: { recordLessons: rule } });
+      await T.waitForTimeout(300);
+      if (await record.count()) throw Error('Recording should not be offered while it is off.');
+      const said = await askServer();
+      if (!/Recording is off for your organisation/.test(said)) throw Error('Recording started while it was off: ' + said);
+    }
+    if (await get('lessonRecordings/sneaky') || await T.evaluate(() => localStorage.getItem('mockDaily'))) throw Error('Nothing should reach Daily while recording is off.');
+    // On: a group room never offers it; the main room does, and says what will happen first.
+    await put('orgs/rec-org', { policy: { recordLessons: true } });
+    await record.waitFor();
+    await openRoom(T, { ...room, url: 'mock:/r-abc?n=3', title: 'Group 1' });
+    await record.waitFor({ state: 'detached' });
+    await openRoom(T);
+    await record.click();
+    const sure = T.getByRole('dialog', { name: 'Record this lesson?' });
+    await sure.getByText(/anyone who joins later/).waitFor();
+    await sure.getByText(/30 days/).waitFor();
+    await axe(T, 'The question before recording', A11Y_FOUND);
+    await sure.getByRole('button', { name: 'Start recording' }).click();
+    const stop = T.getByRole('button', { name: 'Stop recording' });
+    await stop.waitFor();
+    await T.locator('.lrec-notice', { hasText: 'This lesson is being recorded' }).waitFor();
+    await axe(T, 'A call being recorded', A11Y_FOUND);
+    // A learner who joins now, on a phone, is told; and can see no recording.
+    const L = await s.ctx.newPage();
+    await L.setViewportSize({ width: 390, height: 844 });
+    await L.goto(`${BASE}/dev.html?as=Mia`);
+    await L.waitForFunction(async () => { if (!window.__mockReady) return false; await window.__mockReady; return sessionStorage.getItem('mockuid') !== 'teacher1'; });
+    await L.goto(`${BASE}/learn/${demo.itemId}`);
+    await openRoom(L);
+    await L.locator('.lrec-notice', { hasText: 'This lesson is being recorded' }).waitFor();
+    if (await L.getByRole('button', { name: /Stop recording|Record the lesson/ }).count()) throw Error('A learner should have no recording controls.');
+    if (await L.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1)) throw Error('The call scrolls sideways on a phone.');
+    await axe(L, 'A learner’s call being recorded on a phone', A11Y_FOUND);
+    await openRoom(L, { ...room, url: 'mock:/r-abc?n=3', title: 'Group 1' });
+    await L.locator('.lrec-notice', { hasText: 'This room isn’t' }).waitFor();
+    // Leaving the call stops it, and the notice comes down for everyone.
+    await openRoom(T); await T.locator('.ks .ks-leave').click();
+    await L.locator('.lrec-notice').waitFor({ state: 'detached', timeout: 20000 });
+    // The lesson and the class list it. Learners have nothing until it is shared.
+    await L.goto(`${BASE}/`);
+    await L.locator('.lh-card').first().waitFor();
+    if (await L.getByText('Lesson recordings').count()) throw Error('A learner should not see a recording that isn’t shared.');
+    await T.goto(`${BASE}/class/${demo.classId}?tab=reports`);
+    const panel = T.locator('.lrec-panel');
+    await panel.getByRole('button', { name: /^Watch / }).waitFor();
+    await panel.getByText(/^Deleted on /).waitFor();
+    await axe(T, 'A class’s recordings', A11Y_FOUND);
+    await panel.getByRole('button', { name: /^Watch / }).click();
+    await T.locator('.lrec-watch video').waitFor();
+    await T.locator('.lrec-watch').getByRole('button', { name: 'Close' }).click();
+    await panel.getByRole('switch', { name: 'Shared with the class' }).click();
+    await T.getByRole('button', { name: 'Share', exact: true }).last().click();
+    await L.getByRole('heading', { name: 'Lesson recordings' }).waitFor();
+    await L.locator('.lrec-open').click();
+    await L.locator('.lrec-watch video').waitFor();
+    await axe(L, 'A learner watching a shared recording on a phone', A11Y_FOUND);
+    if (await L.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1)) throw Error('The recording scrolls sideways on a phone.');
+    await L.locator('.lrec-watch').getByRole('button', { name: 'Close' }).click();
+    // On the teacher’s phone, then deleted for everyone.
+    await T.setViewportSize({ width: 390, height: 844 });
+    await panel.scrollIntoViewIfNeeded();
+    if (await T.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1)) throw Error('The recordings scroll sideways on a phone.');
+    await panel.getByRole('button', { name: 'Delete the recording' }).click();
+    await T.getByText(/You can’t undo this/).waitFor();
+    await T.getByRole('button', { name: 'Delete recording', exact: true }).click();
+    await panel.getByText(/No recordings yet/).waitFor();
+    await L.getByRole('heading', { name: 'Lesson recordings' }).waitFor({ state: 'detached' });
+    const calls = await T.evaluate(() => JSON.parse(localStorage.getItem('mockDaily')));
+    if (calls.filter((c) => c.endsWith('/recordings/start')).length !== 1 || !calls.some((c) => c.startsWith('DELETE /recordings/')) || calls.some((c) => c.includes('/rooms/r-'))) throw Error('What reached Daily was not right: ' + calls.join(', '));
+    // The switches: the organisation’s rule, there only once ELT Suite has turned recording on.
+    await T.setViewportSize({ width: 1440, height: 900 });
+    await T.goto(`${BASE}/org-admin?org=rec-org&tab=rules`);
+    const rule = T.getByRole('switch', { name: 'Teachers can record online lessons' });
+    await rule.waitFor();
+    if (await rule.getAttribute('aria-checked') === 'false') throw Error('The organisation’s rule should be on.');
+    await put('admin/recording', { on: false });
+    await rule.waitFor({ state: 'detached' });
+    return s;
+  },
   'Account deletion confirmation': async (b) => {
     const s = await session(b);
     await s.p.goto(`${BASE}/settings`);

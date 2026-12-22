@@ -143,6 +143,7 @@ if (bc)
     else if (remote && Date.now() - remote.at > 6000) rset(null);
   }, 2000);
 window.addEventListener('pagehide', () => current && say({ t: 'gone' }));
+export const callElsewhere = () => remote?.call ?? null;
 export function useCallElsewhere() {
   const [r, setR] = useState(remote?.call ?? null);
   useEffect(() => {
