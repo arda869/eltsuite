@@ -130,7 +130,7 @@ try {
     await taskButton(t, n).click();
     await t.locator('.task-editor').first().waitFor(); await t.waitForLoadState('networkidle');
     await t.locator('.task-editor .ProseMirror').first().evaluate(el => el.editor.commands.focus('end'));
-    const trigger = t.locator('.task-editor .tb-add').first(), dialog = t.getByRole('dialog', { name: 'Add to the task' });
+    const trigger = t.locator('.lesson-tools-row .tb-add').first(), dialog = t.getByRole('dialog', { name: 'Add to the task' });
     await trigger.click(); if (!await dialog.isVisible()) await trigger.click();
     await dialog.getByRole('searchbox', { name: 'Search what you can add' }).fill(label);
     await dialog.getByRole('option', { name: ADD_NAME[label], exact: true }).click();
@@ -230,7 +230,7 @@ try {
     const loaded = await a.evaluate(({ key }) => JSON.stringify(JSON.parse(localStorage.getItem('mockfs'))[key] ?? null), { key: `classes/${d.classId}/items/${d.itemId}/tasks/${d.tasks[n]}` });
     assert.ok(loaded.includes(made[step.kind].id) && loaded.includes('"sealed":true'), `${step.label}: the saved task holds the activity, sealed`);
     assert.ok(!loaded.includes('pickCard'), `${step.label}: the task learners load has no cards in it`);
-    await t.getByRole('button', { name: 'Start the activity', exact: true }).click();
+    await t.locator('.ca-live-host .ca-stage-main, .ca-live-host .ca-inline').first().waitFor({timeout:60000});
     await both(p => p.locator('.ca-kind-' + step.kind).waitFor());
     await step.live();
     await both(fitsPhone);

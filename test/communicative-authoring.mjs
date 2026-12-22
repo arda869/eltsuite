@@ -39,8 +39,8 @@ try {
  await win.getByLabel('Number of squares').fill('12');await win.getByLabel('Number of squares').press('Enter');assert.equal(await squares.count(),12);
  // The whole board fits in the task at its fixed size: no scrolling inside it.
  const fits=await ca.locator('.ca-board-typing').evaluate(e=>{const r=e.getBoundingClientRect();return {h:r.height,w:r.width,scroll:e.scrollHeight-e.clientHeight,over:e.scrollWidth-e.clientWidth};});assert.ok(fits.scroll<=1&&fits.over<=1&&fits.h<=700,'The board does not fit: '+JSON.stringify(fits));
- await win.getByRole('radiogroup',{name:'Who plays'}).getByRole('radio',{name:'Pairs or groups'}).click();await win.getByRole('button',{name:/^Rules:/}).click();await win.getByRole('radiogroup',{name:'How learners move'}).getByRole('radio',{name:'Flip a coin'}).click();await ca.getByText('Flip the coin',{exact:false}).first().waitFor();
- console.log('PASS board resize, undo, rules and who plays in the edit window');
+ /* Who plays is the task's Interaction now (Teach live), not a choice in the board's edit window. */assert.equal(await win.getByRole('radiogroup',{name:'Who plays'}).count(),0,'The edit window still asks who plays');await win.getByRole('button',{name:/^Rules:/}).click();await win.getByRole('radiogroup',{name:'How learners move'}).getByRole('radio',{name:'Flip a coin'}).click();await ca.getByText('Flip the coin',{exact:false}).first().waitFor();
+ console.log('PASS board resize, undo and rules in the edit window; who plays is not asked there');
  await p.waitForTimeout(1600);await open();const again=p.locator('.ca-editor-node').first();assert.equal(await again.locator('[data-sq]').count(),12);assert.equal((await again.locator('[data-sq="1"] .ca-sq-text').innerText()).trim(),'Question 1');console.log('PASS board saved and reopened');
 
  const cases=[['bingo','Bingo',18],['dominoes','Dominoes',3],['memory','Pelmanism',3],['strips','Order and rank',4],['cue','Cue cards',1],['survey','Survey',1],['findSomeone','Find someone who',6],['ranking','Ranking',4],['opinion','Opinion line',1],['spot','Spot the difference',2],['taboo','Taboo cards',3],['speaking','Timer',1]];

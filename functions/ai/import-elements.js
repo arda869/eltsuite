@@ -99,7 +99,7 @@ export function nativeImportedElements(elements=[],prefix='import',{addBank=true
   else if(['drawcard','wheel','boxes'].includes(e.kind))nodes=[...paragraphs(e.prompt),{type:'randomPick',attrs:{id,mode:e.kind==='drawcard'?'cards':e.kind,repeat:d.repeat,play:'own',whoDraws:'teacher'},content:d.cards.map(c=>({type:'pickCard',attrs:{title:c.title},content:paragraphs(c.text)}))}];
   else if(e.kind==='speaking')nodes=[...paragraphs(e.prompt),{type:'speakingPractice',attrs:{id,...d,contextSeeded:true,contextApplied:true,feedbackMode:'task',focusOptions:[d.focus],lessonId:''}}];
   else if(e.kind.startsWith('ca-')){
-   const kind=e.kind.slice(3),settings={mode:['compareAccounts','caseConference','pairedCrossword'].includes(kind)?'groups':'class',...(['compareAccounts','caseConference'].includes(kind)?{noCorrectAnswer:true}:{})};
+   const kind=e.kind.slice(3),settings={...(['compareAccounts','caseConference'].includes(kind)?{noCorrectAnswer:true}:{})};
    for(const field of ['boardStyle','boardCentre','mover','learnerCalls','gridSize','layout','lowLabel','highLabel','seconds','timerDirection','timerFor','timerSize','colours','pinsVisible','pinMove','memoryLayout','mazeCols','mazeDiagonal','logicRows','logicColumns','logicSolution','formTitle','formColumns','budget','teamScoring','caseQuestion','caseOptions','lives','passLines','tileRows','tileCols','snapPenalty','counterCols','counterOccupied','counterWin','counterAccept'])if(d[field]!==undefined)settings[field]=d[field];
    if(kind==='languageMaze')settings.mazePath=(d.mazePath??[]).map(n=>id+'_card'+n);
    if(kind==='spot')settings.differences=(d.differences??[]).map((difference,n)=>({id:id+'_difference'+n,...difference}));

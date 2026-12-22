@@ -4,7 +4,8 @@ import { NSelect } from '../components/Select';
 import { useLessonMode } from '../lib/lessonModeContext';
 import { newId } from '../lib/tasks';
 import { plainText, type ActivityConfig, type ActivityItem, type ActivitySettings } from './model';
-import { DEFAULT_BUDGET, PAIR_MODES, isPairKind, type PairKind } from './pairModel';
+import { DEFAULT_BUDGET, isPairKind, type PairKind } from './pairModel';
+import { TEAMS_LABEL } from './wayWords';
 import type { GridColumn } from './ItemGrid';
 import { isGameKind } from './gameModel';
 import { GAME_DEFAULTS, GameActivitySettings, gameGridColumns, gameNewActivity } from './TeamGameSettings';
@@ -29,15 +30,13 @@ export const PAIR_DEFAULTS: Record<PairKind, string> = {
   ...GAME_DEFAULTS,
 };
 
-const MODE_LABEL: Record<ActivitySettings['mode'], string> = { class: 'Whole class', groups: 'Pairs or groups', individual: 'Individual learners' };
-const MODE_NOTE: Partial<Record<PairKind, string>> = { sealedBids: 'Whole class, bidding in teams or alone', compareAccounts: 'Pairs or groups: each pair compares its own accounts', backToBoard: 'Whole class, one guesser at a time' };
 
 /** A new activity's first cards, ready to fill in. */
 export function pairNewActivity<T extends { attrs: Record<string, unknown> & { settings: Record<string, unknown> }; content: unknown[] }>(kind: string, node: T): T {
   if (!isPairKind(kind)) return node;
   if (isGameKind(kind)) return gameNewActivity(kind, node);
   const card = (attrs: Record<string, unknown> = {}) => ({ type: 'pickCard', attrs: { title: '', activityItemId: newId(), ...attrs }, content: [{ type: 'paragraph' }] });
-  const settings = { ...node.attrs.settings, mode: PAIR_MODES[kind][0], noCorrectAnswer: kind === 'compareAccounts' || kind === 'caseConference' };
+  const settings = { ...node.attrs.settings, noCorrectAnswer: kind === 'compareAccounts' || kind === 'caseConference' };
   const content = kind === 'sealedBids' ? Array.from({ length: 6 }, () => card({ verdict: null }))
     : kind === 'compareAccounts' ? Array.from({ length: 4 }, () => card())
     : kind === 'findPartner' ? Array.from({ length: 4 }, () => card({ match: '' }))
@@ -58,18 +57,16 @@ export function pairGridColumns(kind: string): GridColumn[] {
   return gameGridColumns(kind);
 }
 
-/** The settings beside the activity in the editor. */
+/** The settings beside the activity in the editor. Who plays is the task's Interaction (Teach live), not set here. */
 export function PairActivitySettings({ config: c, update }: { config: ActivityConfig; update: (patch: Partial<ActivitySettings>) => void }) {
-  const kind = c.kind as PairKind, modes: readonly ActivitySettings['mode'][] = PAIR_MODES[kind], online = useLessonMode() === 'online';
+  const kind = c.kind as PairKind, online = useLessonMode() === 'online';
   const [options, setOptions] = useState((c.settings.caseOptions ?? []).join('\n'));
   useEffect(() => setOptions((c.settings.caseOptions ?? []).join('\n')), [c.settings.caseOptions?.join('\n')]); // eslint-disable-line react-hooks/exhaustive-deps
   return <>
     {kind === 'findPartner' && online && <p className="ca-pair-online" role="note"><b>This may not work well online.</b> Learners need to walk around and talk to find their partner. It works best in a classroom.</p>}
-    {modes.length > 1 ? <label className="ca-setting">Play with<NSelect value={modes.includes(c.settings.mode) ? c.settings.mode : modes[0]} onChange={e => update({ mode: e.target.value as ActivitySettings['mode'] })}>{modes.map(m => <option key={m} value={m}>{MODE_LABEL[m]}</option>)}</NSelect></label>
-      : <p className="ca-setting ca-pair-mode"><span>Play with</span><b>{MODE_NOTE[kind] ?? MODE_LABEL[modes[0]]}</b></p>}
     {kind === 'sealedBids' && <>
       <label className="ca-setting">Points for each team<input type="number" min={1} max={100000} step={1} value={c.settings.budget ?? DEFAULT_BUDGET} onChange={e => update({ budget: Number(e.target.value) })} /><small>Every team starts with these points. Learners bid them on the sentences.</small></label>
-      <label className="ca-switch"><input type="checkbox" checked={!!c.settings.teamScoring} onChange={e => update({ teamScoring: e.target.checked })} />Bid in teams: use the current groups</label>
+      <label className="ca-switch"><input type="checkbox" checked={!!c.settings.teamScoring} onChange={e => update({ teamScoring: e.target.checked })} />{TEAMS_LABEL}</label>
       <label className="ca-setting">Budget sheets to print<input type="number" min={1} max={40} value={c.settings.printCards ?? 4} onChange={e => update({ printCards: Number(e.target.value) })} /><small>One for each team.</small></label>
     </>}
     {kind === 'caseConference' && <>

@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import type { ActivityColours, ActivityKind, ActivityConfig } from './model';
 import { ACTIVITY_LABELS } from './model';
+import { WAY_NAME_LEARNER, wayOfSettings } from './way';
 import './gameBox.css';
 import { PAIR_ART, PAIR_GAME_BOXES } from './pairGameBox';
 import type { PairKind } from './pairModel';
@@ -140,8 +141,9 @@ export function gameBoxColour(config: ActivityConfig, el?: HTMLElement | null) {
   return KINDS[config.kind].colour;
 }
 const lineFor = (config: ActivityConfig) => {
-  const mode = config.settings.mode;
-  return `${KINDS[config.kind].skill} · ${mode === 'individual' ? 'on your own' : mode === 'groups' ? 'pairs or groups' : 'whole class'}`;
+  // The box is what learners see first, so it says it their way.
+  const name = WAY_NAME_LEARNER[wayOfSettings(config.kind, config.settings)];
+  return `${KINDS[config.kind].skill} · ${name[0].toLowerCase()}${name.slice(1)}`;
 };
 
 function useColour(config: ActivityConfig) {

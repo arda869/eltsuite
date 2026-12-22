@@ -63,6 +63,8 @@ try {
     return d;
   }, TITLES);
   const groups = id => t.evaluate(async ({ classId, id }) => { const fs = await import('/test/mock/firestore.ts'); await fs.setDoc(fs.doc({}, `classes/${classId}/live/state`), { groupSetId: id }, { merge: true }); }, { classId: d.classId, id });
+  // The first task starts as the lesson opens, so its teams are chosen before that.
+  await groups('teams-ui');
   await Promise.all([t.goto(`${BASE}/class/${d.classId}/lesson/${d.itemId}?as=teacher`), a.goto(`${BASE}/learn/${d.itemId}?as=Mia`), b.goto(`${BASE}/learn/${d.itemId}?as=Leo`)]);
   await t.locator('.mode-btn').click(); await t.getByRole('menuitemradio', { name: /Teaching/ }).click();
   async function open(kind) {
@@ -73,13 +75,12 @@ try {
       if (await toggle.isVisible()) await toggle.click();
       await p.getByRole('button', { name: titleRe(kind) }).first().click();
     }
-    await t.getByRole('button', { name: 'Start the activity', exact: true }).click();
+    await t.locator('.ca-live-host .ca-stage-main, .ca-live-host .ca-inline').first().waitFor({timeout:60000});
     await a.locator('.ca-kind-' + kind).waitFor(); await b.locator('.ca-kind-' + kind).waitFor();
   }
   const text = p => p.locator('.ca').first().innerText();
 
   // 4.08 Sealed bids: private bids, the reveal, a tie to the first bid, one charge per lot.
-  await groups('teams-ui');
   await open('sealedBids');
   await a.getByText('Bidding isn’t open yet', { exact: true }).waitFor();
   await t.getByRole('button', { name: 'Open bidding', exact: true }).click();
@@ -211,7 +212,7 @@ try {
   await t.getByRole('button', { name: 'Mingle warm-up', exact: false }).first().click();
   await t.locator('.task-editor').first().waitFor(); await t.waitForLoadState('networkidle');
   await t.locator('.task-editor .ProseMirror').first().focus();
-  const trigger = t.locator('.task-editor .tb-add').first(), dialog = t.getByRole('dialog', { name: 'Add to the task' });
+  const trigger = t.locator('.lesson-tools-row .tb-add').first(), dialog = t.getByRole('dialog', { name: 'Add to the task' });
   await trigger.click(); if (!await dialog.isVisible()) await trigger.click();
   for (const label of ['Sealed bids', 'Compare two accounts', 'Case conference', 'Find your partner']) {
     await dialog.getByRole('searchbox', { name: 'Search what you can add' }).fill(label);

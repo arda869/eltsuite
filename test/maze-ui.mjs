@@ -171,7 +171,7 @@ try {
   await teacher.getByRole('menuitemradio', { name: /Teaching/ }).click();
   const open = async title => {
     for (const p of [teacher, learner]) await p.getByRole('button', { name: new RegExp(`${title}(?:$|\\s)`) }).first().click();
-    await teacher.getByRole('button', { name: 'Start the activity', exact: true }).click();
+    await teacher.locator('.ca-live-host .ca-stage-main, .ca-live-host .ca-inline').first().waitFor({timeout:60000});
     await learner.locator('.ca-mz-board').waitFor();
     await learner.locator('.ca-wait').waitFor({ state: 'hidden' });
     await learner.locator('.gb-is-opening').waitFor({ state: 'detached', timeout: 15000 });

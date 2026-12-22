@@ -2,6 +2,7 @@
 // which kinds have it, what the header chips say and the line at the foot while editing.
 import type { JSONContent } from '@tiptap/core';
 import type { ActivityConfig, ActivityIssue, ActivityItem, ActivityKind } from './model';
+import { WAY_NAME, wayOfSettings } from './way';
 
 /** What an activity's items are called, for counts and status lines: “6 prompts”, “1 question”. */
 export function itemNoun(kind: ActivityKind, count: number): string {
@@ -22,11 +23,10 @@ const hasPictureOrSound = (nodes: JSONContent[] = []): boolean => nodes.some(nod
 export const itemHasContent = (item: ActivityItem) => !!item.title.trim() || !!item.picture?.src || hasPictureOrSound(item.content);
 /** Whether any item has words or a picture yet. A new, empty activity opens ready to edit; one with items opens as its summary. */
 export const hasItemWords = (c: ActivityConfig) => c.items.some(itemHasContent);
-const MODES = { class: 'Whole class', groups: 'Pairs or groups', individual: 'Individual learners' } as const;
 
 /** What the header says about how it is set up: the number of items, who plays, and the kind's own choices. */
 export function summaryChips(c: ActivityConfig): string[] {
-  const out = [itemNoun(c.kind, c.items.length), MODES[c.settings.mode as keyof typeof MODES] ?? MODES.class];
+  const out = [itemNoun(c.kind, c.items.length), WAY_NAME[wayOfSettings(c.kind, c.settings)]];
   if (c.kind === 'findSomeone') {
     out.push(c.settings.layout === 'grid' ? 'Grid' : 'List');
     if (c.settings.showFollowUp) out.push('Extra detail');

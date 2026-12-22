@@ -80,7 +80,7 @@ try {
       if (await toggle.isVisible()) await toggle.click();
       await p.getByRole('button', { name: new RegExp(TITLES[name] + '(?:$|\\s)') }).first().click();
     }
-    await t.getByRole('button', { name: 'Start the activity', exact: true }).click();
+    await t.locator('.ca-live-host .ca-stage-main, .ca-live-host .ca-inline').first().waitFor({timeout:60000});
     await a.locator('.ca-kind-' + kind).waitFor(); await b.locator('.ca-kind-' + kind).waitFor();
   }
   const page = { Mia: a, Leo: b }, other = { Mia: 'Leo', Leo: 'Mia' }, uid = { Mia: uids.mia, Leo: uids.leo };
@@ -335,7 +335,7 @@ try {
   await t.getByRole('button', { name: 'Add a game here', exact: false }).first().click();
   await t.locator('.task-editor').first().waitFor(); await t.waitForLoadState('networkidle');
   await t.locator('.task-editor .ProseMirror').first().focus();
-  const trigger = t.locator('.task-editor .tb-add').first(), dialog = t.getByRole('dialog', { name: 'Add to the task' });
+  const trigger = t.locator('.lesson-tools-row .tb-add').first(), dialog = t.getByRole('dialog', { name: 'Add to the task' });
   // 4.13 The Crossword element has the paired option: it adds a Paired crossword with the same words and clues.
   await trigger.click(); if (!await dialog.isVisible()) await trigger.click();
   await dialog.getByRole('searchbox', { name: 'Search what you can add' }).fill('Crossword');
@@ -345,8 +345,9 @@ try {
   for (const [n, [word, clue]] of typed.entries()) { await puzzle.getByLabel('Word', { exact: true }).nth(n).fill(word); await puzzle.getByLabel('Clue', { exact: true }).nth(n).fill(clue); }
   await puzzle.getByRole('button', { name: 'Make a paired crossword', exact: true }).click();
   await t.locator('.ca-editor-node').last().waitFor();
-  const made = await t.evaluate(() => { const doc = document.querySelector('.task-editor .ProseMirror').editor.getJSON(); const node = doc.content.find(n => n.type === 'communicativeActivity'); return node && { kind: node.attrs.kind, mode: node.attrs.settings.mode, cards: node.content.map(c => [c.attrs.title, c.attrs.clue]), after: doc.content.findIndex(n => n.type === 'communicativeActivity') > doc.content.findIndex(n => n.type === 'pq') }; });
-  assert.deepEqual(made, { kind: 'pairedCrossword', mode: 'groups', cards: typed, after: true }, 'the paired crossword has the crossword’s words and clues, under it');
+  const made = await t.evaluate(async () => { const doc = document.querySelector('.task-editor .ProseMirror').editor.getJSON(); const node = doc.content.find(n => n.type === 'communicativeActivity'); const { wayOf } = await import('/src/communicative/way.ts'); return node && { kind: node.attrs.kind, mode: node.attrs.settings.mode ?? null, way: wayOf(node.attrs.kind, undefined, node.attrs.settings.mode), cards: node.content.map(c => [c.attrs.title, c.attrs.clue]), after: doc.content.findIndex(n => n.type === 'communicativeActivity') > doc.content.findIndex(n => n.type === 'pq') }; });
+  // A new activity saves no way of its own: it is done in pairs because that is how a paired crossword starts.
+  assert.deepEqual(made, { kind: 'pairedCrossword', mode: null, way: 'groups', cards: typed, after: true }, 'the paired crossword has the crossword’s words and clues, under it');
   await puzzle.scrollIntoViewIfNeeded();
   await shot(t, '4.13-paired-crossword-from-crossword');
   await t.locator('.task-editor .ProseMirror').first().evaluate(el => el.editor.commands.focus('end'));
@@ -360,18 +361,10 @@ try {
   const node = t.locator('.ca-editor-node').last(); await node.waitFor();
   if (await node.locator('.ca-rest').isVisible()) await node.locator('.ca-rest').dispatchEvent('mousedown');
   await node.getByLabel('Wrong guesses allowed').waitFor();
-  // The list opens a moment after the click, so wait for its options before reading them.
-  const playWith = t.getByRole('listbox', { name: 'Play with' }).getByRole('option');
-  // The editor can still be settling after the insert, so a click may land before the button is ready: try again.
-  for (let tries = 0; ; tries++) {
-    const button = node.getByRole('button', { name: 'Play with', exact: true });
-    await button.scrollIntoViewIfNeeded(); await button.click();
-    if (await playWith.first().waitFor({ timeout: 3000 }).then(() => true, () => false)) break;
-    if (tries === 3) throw new Error('The Play with list did not open.');
-    await t.keyboard.press('Escape');
-  }
-  assert.deepEqual(await playWith.allInnerTexts(), ['Whole class', 'Pairs or groups', 'Individual learners'], 'hangman offers the class, groups and learners on their own');
-  await t.keyboard.press('Escape');
+  // Who plays is the task's Interaction (Teach live), not a list in the game's editor. Hangman can be done all three ways.
+  assert.equal(await node.getByRole('button', { name: 'Play with', exact: true }).count(), 0, 'the editor still asks who plays');
+  const ways = await t.evaluate(async () => (await import('/src/communicative/interactionRules.ts')).KIND_INTERACTION.hangman.allowed);
+  assert.deepEqual(ways, ['own', 'groups', 'class'], 'hangman can be done on their own, in pairs or groups, and as a class');
   await node.scrollIntoViewIfNeeded();
   await shot(t, '4.14-hangman-editor');
   pass('the Add gallery offers all three games, Crossword has its paired option, and Hangman opens with its three ways to play');

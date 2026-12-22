@@ -5,6 +5,7 @@ import { validatePassWrite } from './passWrite';
 import { validateTiles } from './tiles';
 import { validateSnap } from './snap';
 import { validateCounters } from './counters';
+import { settingsForWay, wayOf, type Interaction } from './way';
 
 export const ACTIVITY_KINDS = ['board', 'bingo', 'dominoes', 'memory', 'strips', 'cue', 'survey', 'findSomeone', 'ranking', 'opinion', 'spot', 'taboo', 'speaking', 'guessChart', 'languageMaze', 'logicGrid', 'formFill', 'passWrite', 'tiles', 'snap', 'counters', ...PAIR_KINDS] as const;
 export type ActivityKind = typeof ACTIVITY_KINDS[number];
@@ -35,7 +36,9 @@ export const ACTIVITY_COLOURS: { v: ActivityColours; label: string }[] = [
 export type ActivitySettings = {
   randomColours?: boolean; // bingo: each card in its own colour
   dominoPlay?: 'chain' | 'hands' | 'team' | 'solo'; // dominoes: order the whole line, take turns from your own tiles, place your own tiles as a team (no turns), or build the whole line on your own
-  mode: 'class' | 'groups' | 'individual'; teamScoring?: boolean; teamNames?: Record<string,string>; turnOrderIds?: string[]; boardStyle?: 'snake' | 'spiral' | 'ladders' | 'track' | 'circles' | 'ring' | 'border'; turnOrder?: 'fixed' | 'random';
+  // mode (how the rooms are laid out) and way (how the task is done) are worked out from the task's Interaction
+  // (way.ts). Older activities saved a mode of their own; it is read only when the task has no Interaction.
+  mode: 'class' | 'groups' | 'individual'; way?: Interaction; teamScoring?: boolean; teamNames?: Record<string,string>; turnOrderIds?: string[]; boardStyle?: 'snake' | 'spiral' | 'ladders' | 'track' | 'circles' | 'ring' | 'border'; turnOrder?: 'fixed' | 'random';
   gridSize?: 3 | 4 | 5; freeCentre?: boolean; winRule?: 'line' | 'twoLines' | 'full'; showCalls?: boolean;
   learnerCalls?: 'none' | 'current' | 'list';
   seconds?: number; timerDirection?: 'down' | 'up'; timerFor?: 'class' | 'individual' | 'group'; timerSize?: 'large' | 'inline'; pinsVisible?: 'reveal' | 'after' | 'always'; pinMove?: boolean; colours?: ActivityColours; scoring?: boolean; useful?: string; listenerTask?: string;
@@ -192,12 +195,13 @@ export function sameActivityPictureFrame(a?: ActivityPicture | null, b?: Activit
 }
 
 // Keep the existing rich pickCard content. Activities add settings around that same card structure.
-export function configFromNode(node: JSONContent): ActivityConfig {
+/** `interaction` is the task's Interaction (Teach live), when the caller knows it. */
+export function configFromNode(node: JSONContent, interaction?: Interaction | null): ActivityConfig {
   const attrs = node.attrs ?? {};
   const kind = ACTIVITY_KINDS.includes(attrs.kind) ? attrs.kind as ActivityKind : 'cue';
   const config: ActivityConfig = {
     id: String(attrs.id ?? ''), kind, instruction: String(attrs.instruction ?? ''),
-    settings: { mode: 'class', ...(['ranking', 'opinion', 'cue', 'findSomeone', 'survey', 'speaking', 'passWrite'].includes(kind) ? { noCorrectAnswer: true } : {}), ...attrs.settings },
+    settings: settingsForWay(kind, { ...(['ranking', 'opinion', 'cue', 'findSomeone', 'survey', 'speaking', 'passWrite'].includes(kind) ? { noCorrectAnswer: true } : {}), ...attrs.settings }, wayOf(kind, interaction, attrs.settings?.mode)),
     items: (node.content ?? []).map((card, n) => ({
       ...card.attrs, id: String(card.attrs?.activityItemId ?? `${attrs.id}:${n}`), title: String(card.attrs?.title || plainText(card.content)), content: card.content, // an empty title falls back to the card's text
     })),

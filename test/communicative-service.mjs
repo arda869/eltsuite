@@ -6,6 +6,8 @@ const bundle=await build({entryPoints:['test/communicative-fixtures.ts'],bundle:
 const app=initializeApp({projectId:'demo-communicative-service'}),db=getFirestore(app),teacher={uid:'teacher',token:{}},a={uid:'a',token:{}},b={uid:'b',token:{}};
 const root=db.doc('classes/synthetic'),base={classId:'synthetic',itemId:'lesson',taskId:'task'};let checks=0;
 const check=(label)=>{checks++;console.log('PASS',label);};
+// The task's grouping (Teach live → Who works together): the pairs or groups an activity done that way uses.
+const grouping=id=>root.collection('items').doc('lesson').collection('tasks').doc('task').set({grouping:id},{merge:true});
 async function source(kind,edit=()=>{}){const node=communicativeFixture(kind);edit(node);await root.collection('items').doc('lesson').collection('tasks').doc('task').collection('private').doc('activities').set({nodes:{[node.attrs.id]:node}});return {...base,activityId:node.attrs.id};}
 const room=d=>root.collection('activities').doc(`${d.taskId}_${d.activityId}`).collection('rooms').doc('class');
 const view=(d,uid)=>root.collection('activities').doc(`${d.taskId}_${d.activityId}`).collection('views').doc(uid);
@@ -34,6 +36,8 @@ try{
  await root.collection('learners').doc('lc').delete();await run(db,teacher,{...bingo,op:'prepare',replace:true});assert.equal((await view(bingo,'c').get()).exists,false);check('Restart deletes stale private projections for removed roster entries');
 
  // Projected network payloads must omit source solutions and peer pictures.
+ // Spot the difference is always done in pairs: the task's grouping puts both learners in one pair, whose room these checks read as 'class'.
+ await root.collection('groupSets').doc('both').set({name:'Pairs',groups:[{id:'class',name:'Pair 1',members:['la','lb']}]});await grouping('both');
  const spot=await source('spot');await run(db,teacher,{...spot,op:'prepare'});
  for(const uid of ['a','b']){const own=(await view(spot,uid).get()).data();assert.equal(own.config.items.length,1);assert.equal(own.config.settings.versions.length,1);assert.deepEqual(own.config.settings.differences,[]);const peer=(await view(spot,uid==='a'?'b':'a').get()).get('config.items')[0].picture.src;assert.ok(!JSON.stringify(own).includes(peer));}
  await assert.rejects(()=>run(db,teacher,{...spot,op:'spotlight',roomId:'class',learnerUid:'a'}),/Share private screen/);
@@ -55,9 +59,12 @@ try{
  const personal=db.doc('users/teacher');await personal.collection('activityMedia').doc('library').set({type:'image/jpeg',size:9,chunks:1});await personal.collection('activityMedia').doc('library').collection('chunks').doc('0').set({data:imageData});
  const librarySpot=await source('spot',node=>{node.content[0].attrs.picture.src='private-activity:user~teacher:library';});await run(db,teacher,{...librarySpot,op:'prepare',replace:true});const libraryRef=(await view(librarySpot,'a').get()).get('config.items')[0].picture.src,libraryAsset=libraryRef.split(':').at(-1);assert.equal((await picture(a,libraryAsset)).data,imageData);await run(db,teacher,{...librarySpot,op:'prepare',replace:true});assert.equal((await view(librarySpot,'a').get()).get('config.items')[0].picture.src,libraryRef);
  await source('spot',node=>{node.content[0].attrs.picture.src='private-activity:user~otherTeacher:library';});await assert.rejects(()=>run(db,teacher,{...librarySpot,op:'prepare',replace:true}),/Upload this private picture again/);await db.recursiveDelete(personal);check('Personal library sources re-home for their owner, reuse destination copies and reject another owner’s scope');
+ await grouping(null);
  const memory=await source('memory');await run(db,teacher,{...memory,op:'prepare'});let projected=(await view(memory,'a').get()).data();assert.deepEqual(projected.config.items,[]);assert.deepEqual(projected.state.deckMap,{});assert.ok(projected.state.deck.every(id=>!id.includes('item-')));const card=(await room(memory).get()).get('state.deck')[0];await command(memory,a,{type:'flip',cardId:card});projected=(await view(memory,'b').get()).data();assert.equal(Object.keys(projected.state.deckMap).length,1);assert.equal(projected.config.items.length,1);const entry=projected.state.deckMap[card];assert.equal(entry.side==='a'?projected.config.items[0].match:projected.config.items[0].title,'');check('Server hides memory solutions and reveals only the turned face');
  const dominoes=await source('dominoes');await run(db,teacher,{...dominoes,op:'prepare'});assert.ok((await view(dominoes,'a').get()).get('config.items').every(i=>!('match'in i)&&!('matchPicture'in i)&&i.dominoRight));check('Domino payload contains playable halves without canonical solved pair metadata');
  await root.collection('groupSets').doc('groups').set({groups:[{id:'pair',name:'Travel partners',members:['la','lb']}]});await root.collection('live').doc('state').set({groupSetId:'groups'},{merge:true});
+ // Dominoes above had no grouping, so pairs were made on the spot and became the task's grouping. Without one, the Teach live grouping is used.
+ assert.match((await root.collection('items').doc('lesson').collection('tasks').doc('task').get()).get('grouping'),/^[A-Za-z0-9_-]+$/);await grouping(null);
  const grouped=await source('speaking',n=>{n.attrs.settings.mode='groups';n.attrs.settings.turnOrderIds=['lb','la'];});await run(db,teacher,{...grouped,op:'prepare'},1000);const groupRun=root.collection('activities').doc(`${grouped.taskId}_${grouped.activityId}`),pair=groupRun.collection('rooms').doc('pair');let group=(await pair.get()).data();assert.deepEqual(group.state.people.map(p=>p.id),['b','a']);
  await assert.rejects(()=>run(db,b,{...grouped,roomId:'pair',expectedSeq:group.state.seq,command:{type:'timerElapsed'}},30999),/Wait for this speaking/);await run(db,b,{...grouped,roomId:'pair',expectedSeq:group.state.seq,command:{type:'timerElapsed'}},31000);group=(await pair.get()).data();assert.equal(group.state.turn,1);assert.equal(group.state.endsAt,61000);
  await assert.rejects(()=>run(db,teacher,{...grouped,op:'allRooms',command:{type:'reveal'},revisions:{pair:1}}),/updated/);assert.equal((await pair.get()).get('state.phase'),'running');await run(db,teacher,{...grouped,op:'allRooms',command:{type:'reveal'},revisions:{pair:group.state.seq}});assert.equal((await view(grouped,'b').get()).get('state.phase'),'revealed');check('Saved groups, learner-ID turn order, server timed swaps and stale all-room controls work');
@@ -84,3 +91,5 @@ try{
  await db.doc('accounts/teacher').set({suspended:true});await assert.rejects(()=>run(db,teacher,{...cue,op:'previewVersions'}),/not available/);check('Suspended account cannot control an activity');
  console.log(`${checks} server integration journeys passed against real Firestore transactions.`);
 }finally{await db.recursiveDelete(root);await db.doc('accounts/teacher').delete();await db.doc('accounts/a').delete();await deleteApp(app);}
+// The way an activity is done and its start on first open are checked in their own file, run with this one.
+await import('./communicative-interaction-service.mjs');

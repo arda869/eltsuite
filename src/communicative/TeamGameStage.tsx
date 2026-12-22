@@ -8,6 +8,7 @@ import { cellsToFill, crosswordAnswer, givenCells, wordsRight, type CrosswordGam
 import type { PairStageProps } from './PairStage';
 import type { ActivityState } from './state';
 import './team-games.css';
+import { WAY_NAME, WAY_NAME_LEARNER, wayOfSettings } from './way';
 
 // The live screens for back to the board, paired crossword and hangman. Learners get only what their own
 // view holds (see gameStateForLearner and gameConfigForLearner); teachers see the whole room. The teacher's
@@ -160,8 +161,6 @@ function PairedCrossword(props: PairStageProps) {
 }
 
 /* ---------- 4.14 Hangman ---------- */
-const MODE: Record<ActivityConfig['settings']['mode'], string> = { class: 'Whole class', groups: 'Pairs or groups', individual: 'On your own' };
-const TEACHER_MODE: typeof MODE = { ...MODE, individual: 'Each learner on their own' };
 
 /** The gallows, with the figure drawn one part at a time as the wrong guesses run out. */
 export function Gallows({ wrong, lives }: { wrong: number; lives: number }) {
@@ -192,7 +191,7 @@ function Hangman(props: PairStageProps) {
   };
   const canMoveOn = !playing && !hg.done && (teacher || learnerPlays);
   return <div className={`ca-tg-hang ${teacher ? '' : 'learner'}`}>
-    <div className="ca-pair-bar"><b>Word {Math.min(hg.at + 1, total)} of {total}</b><span className="ca-pair-tag">{(teacher ? TEACHER_MODE : MODE)[mode]}</span>{!playing && <span className={`ca-pair-tag ${hg.status === 'won' ? 'done' : 'no'}`}>{hg.status === 'won' ? 'Guessed' : hg.status === 'lost' ? 'Not guessed' : 'Shown'}</span>}</div>
+    <div className="ca-pair-bar"><b>Word {Math.min(hg.at + 1, total)} of {total}</b><span className="ca-pair-tag">{(teacher ? WAY_NAME : WAY_NAME_LEARNER)[wayOfSettings(c.kind, c.settings)]}</span>{!playing && <span className={`ca-pair-tag ${hg.status === 'won' ? 'done' : 'no'}`}>{hg.status === 'won' ? 'Guessed' : hg.status === 'lost' ? 'Not guessed' : 'Shown'}</span>}</div>
     <div className="ca-tg-hang-main">
       <Gallows wrong={hg.wrong.length} lives={lives} />
       <div className="ca-tg-hang-word">
