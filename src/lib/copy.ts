@@ -3,7 +3,7 @@ import { db } from './firebase';
 import { keyRef, notesRef, tasksCol } from './tasks';
 import { carryMedia, remap } from './fullcopy';
 import { newId } from './tasks';
-import { NEW_SELF_PRACTICE } from './itemKind';
+import { NEW_SELF_PRACTICE, withoutExam } from './itemKind';
 import type { LessonMode } from './lessonMode';
 
 // Shared documents and slides in a copied task: keep working on the same ones, start with a
@@ -59,13 +59,6 @@ export async function copyTask(fromClass: string, fromItem: string, taskId: stri
   if (n.exists()) batch.set(notesRef(toClass, toItem, ref.id), n.data());
   await batch.commit();
   return ref.id;
-}
-
-// New exams can't be made, so a copy of one is self-practice and a copied task has no exam mode. The
-// exam that was copied keeps both.
-function withoutExam(data: DocumentData): DocumentData {
-  const { exam: _exam, examReleased: _released, ...rest } = data;
-  return rest;
 }
 
 // Copies a whole lesson with all its tasks into a class (the same one for "Duplicate").

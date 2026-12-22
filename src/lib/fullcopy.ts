@@ -6,6 +6,7 @@ import { keyRef, notesRef, tasksCol } from './tasks';
 import { mediaCol, mediaDoc } from './media';
 import { pagesOf } from '../components/LessonBoard';
 import type { Item } from './classes';
+import { copyOfItem, withoutExam } from './itemKind';
 
 // A full copy of a lesson as one JSON file: the lesson settings, every task with its answer key
 // and teacher notes, the board pages with their drawings, and any pictures or audio clips the
@@ -172,7 +173,7 @@ export async function importBundle(classId: string, b: LessonBundle, opts: { top
   });
   const b0 = writeBatch(db);
   b0.set(itemRef, {
-    ...(remap(b.item, mediaMap) as DocumentData),
+    ...copyOfItem(remap(b.item, mediaMap) as DocumentData),
     title: opts.title ?? b.item.title ?? 'Imported lesson',
     topicId: opts.topicId ?? null,
     order,
@@ -183,7 +184,7 @@ export async function importBundle(classId: string, b: LessonBundle, opts: { top
   await b0.commit();
   for (let i = 0; i < b.tasks.length; i++) {
     const t = b.tasks[i];
-    const data = remap(t.data, mediaMap) as DocumentData;
+    const data: DocumentData = withoutExam(remap(t.data, mediaMap) as DocumentData);
     // task family links point at the new ids
     if (typeof data.family === 'string' && taskMap[data.family]) data.family = taskMap[data.family];
     if (Array.isArray(data.variants)) data.variants = data.variants.map((v: string) => taskMap[v] ?? v);

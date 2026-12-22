@@ -29,3 +29,11 @@ export type Group = 'lesson' | 'self' | 'exam';
 export const GROUP_LABEL: Record<Group, string> = { lesson: 'Lessons', self: SELF_PRACTICE, exam: 'Exams' };
 export const GROUP_ONE: Record<Group, string> = { lesson: 'Lesson', self: SELF_PRACTICE, exam: 'Exam' };
 export const groupOf = (type: unknown): Group => (type === 'exam' ? 'exam' : isSelfPractice(type) ? 'self' : 'lesson');
+
+// New exams can't be made, so a copy of one is self-practice and a copied task has no exam mode. The
+// exam that was copied keeps both.
+export function withoutExam<T extends Record<string, unknown>>(data: T): Omit<T, 'exam' | 'examReleased'> {
+  const { exam: _exam, examReleased: _released, ...rest } = data;
+  return rest;
+}
+export const copyOfItem = <T extends Record<string, unknown>>(item: T) => ({ ...withoutExam(item), ...(item.type === 'exam' ? { type: NEW_SELF_PRACTICE } : {}) });
