@@ -11,14 +11,16 @@ import { openInVideo } from '../video/openHere';
 import { drafts, flagDrafts, freeDrafts, holdDraft, whenKept, type Draft } from './draftStore';
 import { SpeechComposer } from './SpeechComposer';
 import { SongComposer } from './SongComposer';
+import type { Where } from './AddWhere';
+import { EffectMenu } from './EffectMenu';
+import { closeGap, fitStretch, keepPlace } from '../lib/timelineEdits';
 import { speechTimeline, type SpeechInsertion } from '../lib/speechTimeline';
 import { NSelect } from '../components/Select';
-import { createPortal } from 'react-dom';
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 // Record with others opens the Record together window; it loads only when asked for.
 const RecordTogether = lazy(() => import('../pages/StudioSession').then((m) => ({ default: m.RecordTogether })));
 import { bufferOf, decodeSound, reduceEcho, toMono, type NoiseLevel, type PeakIndex } from '../lib/sound';
-import { samplesOf, sfxSamples, useMySfx, type MySfx } from '../lib/sfxAudio';
+import { samplesOf, sfxSamples, useMySfx } from '../lib/sfxAudio';
 import { clipEnd, clipLen, projectLen, SFX, stackRows, VOICE_FX, type Clip, type Line, type Project, type Track, type VoiceFx } from '../lib/mix';
 import { encodeMp3, SOUND_QUALITY, storedPerMinute, type SoundQuality } from '../lib/audioEncode';
 import { cleanNoise, type Mixer, type Wave } from '../lib/soundJobs';
@@ -399,12 +401,23 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
     else if (pick?.kind === 'track' && p.tracks.filter((t) => t.kind === 'voice').length > 1 && pickedTrack?.kind === 'voice') edit((x) => ({ ...x, tracks: x.tracks.filter((t) => t.id !== pick.id) }));
     setPick(null);
   };
+  // Shift Delete: the clip goes, and everything after it moves back to fill the gap.
+  const removeAndClose = () => {
+    if (!pickedClip) return;
+    const { project, by } = closeGap(p, pickedClip.id);
+    edit(() => project);
+    setPick(null);
+    setNote(by ? 'Clip removed and the gap closed. Ctrl Z puts it back.' : 'Clip removed. Something on another track fills the gap, so nothing moved. Ctrl Z puts it back.');
+  };
   const duplicate = () => {
     if (!pickedClip || pick?.kind !== 'clip') return;
     const copy = { ...pickedClip, id: newId(), at: clipEnd(pickedClip) };
     edit((x) => ({ ...x, tracks: x.tracks.map((t) => (t.id === pick.track ? { ...t, clips: [...t.clips, copy] } : t)) }));
     setPick({ kind: 'clip', track: pick.track, id: copy.id });
   };
+  // For the menus, which stay open after the clip they are about is picked.
+  const latest = useRef({ duplicate, removePicked, removeAndClose });
+  latest.current = { duplicate, removePicked, removeAndClose };
   // What just happened, or why it couldn’t: a line at the foot of the editor, for a few seconds.
   const [note, setNoteText] = useState('');
   const noteTimer = useRef(0);
@@ -832,6 +845,7 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
       if (!mod && e.key === '[') return setHead((h) => [...edges].reverse().find((x) => x < h - 0.01) ?? 0);
       if (!mod && e.key === ']') return setHead((h) => edges.find((x) => x > h + 0.01) ?? total);
       if (!mod && e.key === '0') return setZoom(1);
+      if (!mod && k === 'z') return zoomFit();
       if (!mod && k === 'f' && clipOf) return setClip(clipOf.t.id, clipOf.c.id, e.shiftKey ? { fadeOut: clipOf.c.fadeOut ? 0 : Math.min(0.5, clipLen(clipOf.c) / 3) } : { fadeIn: clipOf.c.fadeIn ? 0 : Math.min(0.5, clipLen(clipOf.c) / 3) });
       if (e.key === 'Escape' && (silMode || keysOpen || saveAsk)) return setSilMode(false), setKeysOpen(false), setSaveAsk(null);
       if (e.code === 'Space') e.preventDefault(), e.stopPropagation(), rec ? (cueLines.length ? nextCue() : stopRec()) : toggle();
@@ -850,13 +864,13 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
           edit((x) => ({ ...x, tracks: x.tracks.map((t) => (t.id === into.id ? { ...t, clips: [...t.clips, c] } : t)) }));
           setPick({ kind: 'clip', track: into.id, id: c.id });
         }
-      } else if (e.key === 'Delete' || e.key === 'Backspace') e.preventDefault(), sel ? cutOut(sel.a, sel.b) : pick && removePicked();
+      } else if (e.key === 'Delete' || e.key === 'Backspace') e.preventDefault(), sel ? cutOut(sel.a, sel.b) : e.shiftKey && pickedClip ? removeAndClose() : pick && removePicked();
       else if (e.key === 'Home') e.preventDefault(), setHead(0);
       else if (e.key === 'End') e.preventDefault(), setHead(total);
       else if (e.key === 'ArrowLeft') e.preventDefault(), nudge(e.shiftKey ? -5 : -1);
       else if (e.key === 'ArrowRight') e.preventDefault(), nudge(e.shiftKey ? 5 : 1);
-      else if (e.key === '+' || e.key === '=') setZoom((z) => Math.min(80, z * 1.6));
-      else if (e.key === '-') setZoom((z) => Math.max(1, z / 1.6));
+      else if (e.key === '+' || e.key === '=') zoomBy(1.6);
+      else if (e.key === '-') zoomBy(1 / 1.6);
       else if (k === 'l' && !mod) setLoop((v) => !v);
       else if (k === 'm' && !mod && pickedTrack) setTrack(pickedTrack.id, { mute: !pickedTrack.mute });
       else if (k === 's' && !mod && pickedTrack) setTrack(pickedTrack.id, { solo: !pickedTrack.solo });
@@ -1069,9 +1083,9 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
       { label: 'Play this clip', icon: 'present', onClick: () => playFrom(c.at, clipEnd(c)) },
       'sep',
       { label: 'Split here', icon: 'more', hint: 'Ctrl B', disabled: !inside, onClick: () => (setHead(t), split(t, c.id)) },
-      { label: 'Duplicate', icon: 'copyall', hint: 'Ctrl D', onClick: () => window.setTimeout(duplicate, 0) },
+      { label: 'Duplicate', icon: 'copyall', hint: 'Ctrl D', onClick: () => latest.current.duplicate() },
       { label: 'Copy', icon: 'copyall', hint: 'Ctrl C', onClick: () => (clipBoard.current = { clip: c, kind: tr.kind }) },
-      { label: 'Cut', icon: 'copyall', hint: 'Ctrl X', onClick: () => ((clipBoard.current = { clip: c, kind: tr.kind }), window.setTimeout(removePicked, 0)) },
+      { label: 'Cut', icon: 'copyall', hint: 'Ctrl X', onClick: () => ((clipBoard.current = { clip: c, kind: tr.kind }), latest.current.removePicked()) },
       'sep',
       { label: c.fadeIn ? 'No fade in' : 'Fade in', icon: 'sync', hint: 'F', onClick: () => setClip(tr.id, c.id, { fadeIn: c.fadeIn ? 0 : Math.min(0.5, clipLen(c) / 3) }) },
       { label: c.fadeOut ? 'No fade out' : 'Fade out', icon: 'sync', hint: 'Shift F', onClick: () => setClip(tr.id, c.id, { fadeOut: c.fadeOut ? 0 : Math.min(0.5, clipLen(c) / 3) }) },
@@ -1079,7 +1093,8 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
       { label: tr.mute ? 'Unmute the track' : 'Mute the track', icon: 'beep', hint: 'M', onClick: () => setTrack(tr.id, { mute: !tr.mute }) },
       ...trackItems(tr),
       'sep',
-      { label: 'Delete', icon: 'trash', hint: 'Delete', danger: true, onClick: () => window.setTimeout(removePicked, 0) },
+      { label: 'Delete', icon: 'trash', hint: 'Delete', danger: true, onClick: () => latest.current.removePicked() },
+      { label: 'Delete and close the gap', icon: 'trash', hint: 'Shift Delete', danger: true, onClick: () => latest.current.removeAndClose() },
     ]);
   };
   // One track on its own, as an MP3 file: what that speaker (or the effects) says, nothing else.
@@ -1307,6 +1322,28 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
     window.addEventListener('pointermove', mv);
     window.addEventListener('pointerup', up);
   };
+  // The zoom keys and buttons keep the playhead where it is on the screen, or the middle of the view when it is out of sight.
+  const nextScroll = useRef<number | null>(null);
+  const view = (z: number, to: number) => {
+    if (z === zoom) return void (scroller.current!.scrollLeft = to);
+    nextScroll.current = to;
+    setZoom(z);
+  };
+  useLayoutEffect(() => {
+    if (nextScroll.current !== null && scroller.current) scroller.current.scrollLeft = nextScroll.current;
+    nextScroll.current = null;
+  }, [zoom]);
+  const zoomBy = (by: number) => {
+    const z = Math.max(1, Math.min(80, zoom * by));
+    view(z, keepPlace({ head, scroll: scroller.current!.scrollLeft, width: vw, pps, next: (vw * z) / viewLen }));
+  };
+  // Z: the selected stretch, or the picked clip, fills the view.
+  const stretch = sel ?? (pickedClip ? { a: pickedClip.at, b: clipEnd(pickedClip) } : null);
+  const zoomFit = () => {
+    if (!stretch) return;
+    const all = vw / viewLen, fit = fitStretch(stretch.a, stretch.b, vw, { min: all, max: all * 80 });
+    view(fit.pps / all, fit.scroll);
+  };
   const wheel = (e: React.WheelEvent) => {
     const by = zoomWheel(e);
     if (!by) return;
@@ -1435,9 +1472,9 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
   const lineOwner = pickedLine?.track ? p.tracks.find((t) => t.id === pickedLine.track) : undefined;
   // While the script is open its column hides the messages in the settings, so they show at the foot.
   const foot = note || (showScript ? importBusy || recError : '');
-  const insertSpeech = (rows: SpeechInsertion[]) => {
+  const insertSpeech = (rows: SpeechInsertion[], where: Where) => {
     stop();
-    const result = speechTimeline(p, rows, rate, newId);
+    const result = speechTimeline(p, rows, rate, newId, where === 'head' ? head : undefined);
     for (const src of result.sources) addSource(src.id, src.samples, src.name);
     edit(() => result.project);
     setSpeechOpen(false);
@@ -1453,11 +1490,12 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
         const box = el instanceof HTMLLabelElement ? el.control : el;
         if (box instanceof HTMLInputElement && ['checkbox', 'radio', 'range'].includes(box.type)) window.setTimeout(() => box.blur(), 0);
       }}>
-      <SpeechComposer open={speechOpen} onInsert={insertSpeech} onClose={() => setSpeechOpen(false)} />
-      <SongComposer open={songOpen} onClose={() => setSongOpen(false)} onInsert={(buffer, title, lyrics, stems) => {
+      <SpeechComposer open={speechOpen} head={head} onInsert={insertSpeech} onClose={() => setSpeechOpen(false)} />
+      <SongComposer open={songOpen} head={head} onClose={() => setSongOpen(false)} onInsert={(buffer, title, lyrics, stems, where) => {
+        const at = where === 'end' ? projectLen(p) : head;
         if(source.blank&&!p.tracks.some(t=>t.clips.length))setTitle(current=>current===source.name?title:current);
         if(stems){
-          const at=head,roleTracks:Track[]=[];
+          const roleTracks:Track[]=[];
           for(const role of ['vocals','instrumental'] as const){
             const b=stems[role],id=newId(),name=title+(role==='vocals'?' · Vocals':' · Backing');let data=toMono(b);
             if(b.sampleRate!==rate){const length=Math.round(data.length*rate/b.sampleRate),out=new Float32Array(length);for(let i=0;i<length;i++){const pos=i*b.sampleRate/rate,j=Math.floor(pos),a=pos-j;out[i]=(data[j]||0)*(1-a)+(data[j+1]||0)*a;}data=out;}
@@ -1469,8 +1507,8 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
           const id=newId(),name=title;let data=toMono(buffer);
           if(buffer.sampleRate!==rate){const length=Math.round(data.length*rate/buffer.sampleRate),out=new Float32Array(length);for(let i=0;i<length;i++){const pos=i*buffer.sampleRate/rate,j=Math.floor(pos),a=pos-j;out[i]=(data[j]||0)*(1-a)+(data[j+1]||0)*a;}data=out;}
           addSource(id,data,name);
-          const track:Track={...newTrack(name),clips:[{id:newId(),src:id,a:0,b:data.length/rate,at:head,gain:1,fx:'',fadeIn:0,fadeOut:0}]};
-          const script=songScriptLines(lyrics,head,data.length/rate).map(line=>({id:newId(),...line,track:track.id}));
+          const track:Track={...newTrack(name),clips:[{id:newId(),src:id,a:0,b:data.length/rate,at,gain:1,fx:'',fadeIn:0,fadeOut:0}]};
+          const script=songScriptLines(lyrics,at,data.length/rate).map(line=>({id:newId(),...line,track:track.id}));
           edit(x=>({...x,tracks:[...x.tracks,track],lines:[...x.lines,...script]}));
         }
         setSongOpen(false);
@@ -1543,7 +1581,7 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
         split={{ onClick: () => split() }}
         undo={{ disabled: !past.current.length, onClick: undo }}
         redo={{ disabled: !future.current.length, onClick: redo }}
-        zoom={{ label: zoom <= 1 ? 'All' : `${Math.round(zoom * 10) / 10}×`, canOut: zoom > 1, onOut: () => setZoom((z) => Math.max(1, z / 1.6)), onAll: () => setZoom(1), onIn: () => setZoom((z) => Math.min(80, z * 1.6)) }}
+        zoom={{ label: zoom <= 1 ? 'All' : `${Math.round(zoom * 10) / 10}×`, canOut: zoom > 1, onOut: () => zoomBy(1 / 1.6), onAll: () => setZoom(1), onIn: () => zoomBy(1.6), fit: { off: !stretch, onClick: zoomFit } }}
       />
 
       <div className={'sx-main' + (transcriptOpen ? ' with-script' : '')}>
@@ -1649,7 +1687,7 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
                 <div key={tr.id} className={'sx-row sx-sfx' + (tr.mute ? ' muted' : '') + (pickedTrack?.id === tr.id ? ' picked' : '')} style={{ height: Math.max(62, n * 30 + 12) }}>
                   <TrackHead name={tr.name} onPick={() => setPick({ kind: 'track', id: tr.id })} onRename={() => void renameTrack(tr)} onMenu={(e) => openMenu(e, trackItems(tr))} tip="Double-click to rename; right-click to download"
                     mute={{ on: tr.mute, onClick: () => setTrack(tr.id, { mute: !tr.mute }) }}>
-                    <SfxMenu onAdd={(k) => void addSfx(k)} onHear={(k) => void hearSfx(k)} mine={mySfx} />
+                    <EffectMenu onAdd={(k) => void addSfx(k)} onHear={(k) => void hearSfx(k)} mine={mySfx} />
                   </TrackHead>
                   <span className="sx-lane" onPointerDown={backgroundDown}>
                     {tr.clips.map((c) => (
@@ -1983,75 +2021,10 @@ function ClipView({ c, kind, row = 0, src, sounds, mixer, rate, pps, scroll, vw,
   );
 }
 
-// The library of sound effects: hear one, or add it at the playhead.
-function SfxMenu({ onAdd, onHear, mine = [] }: { onAdd: (k: string) => void; onHear: (k: string) => void; mine?: MySfx[] }) {
-  const [open, setOpen] = useState(false);
-  const ref = useRef<HTMLSpanElement>(null);
-  const pop = useRef<HTMLSpanElement>(null);
-  const [at, setAt] = useState<{ left: number; top: number; up: boolean }>({ left: 0, top: 0, up: false });
-  const place = () => {
-    const r = ref.current?.getBoundingClientRect();
-    if (!r) return;
-    const up = r.bottom > window.innerHeight * 0.55;
-    setAt({ left: Math.max(8, Math.min(r.left, window.innerWidth - 500)), top: up ? r.top - 6 : r.bottom + 6, up });
-  };
-  useEffect(() => {
-    if (!open) return;
-    const close = (e: MouseEvent) => !ref.current?.contains(e.target as Node) && !pop.current?.contains(e.target as Node) && setOpen(false);
-    document.addEventListener('mousedown', close);
-    return () => document.removeEventListener('mousedown', close);
-  }, [open]);
-  const groups = [...new Set(SFX.map((s) => s.group))];
-  return (
-    <span className="sx-sfxmenu" ref={ref} onClick={(e) => e.stopPropagation()}>
-      <button type="button" className="sx-add" onClick={() => (place(), setOpen((v) => !v))} aria-expanded={open}>
-        + Effect
-      </button>
-      {open && createPortal(
-        <span ref={pop} className={'sx-sfxpop' + (at.up ? ' up' : '')} role="menu" style={at.up ? { left: at.left, bottom: window.innerHeight - at.top } : { left: at.left, top: at.top }} onMouseDown={(e) => e.stopPropagation()}>
-          {[['Your sounds', mine.filter((s) => !s.everyone)], ['More sounds', mine.filter((s) => s.everyone)]].map(([h, list]) => (list as MySfx[]).length > 0 && (
-            <span key={h as string} className="sx-sfxg">
-              <span className="sx-sfxh">{h as string}</span>
-              {(list as MySfx[]).map((s) => (
-                <span key={s.id} className="sx-sfxrow">
-                  <button type="button" className="sx-hear" onClick={() => onHear('u:' + s.id)} aria-label={`Hear ${s.label}`}>
-                    <svg width="10" height="10" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l13-7.5z" fill="currentColor" /></svg>
-                  </button>
-                  <button type="button" className="sx-pick" onClick={() => (onAdd('u:' + s.id), setOpen(false))}>
-                    {s.label}
-                    <span className="hint">{s.dur < 1 ? `${s.dur.toFixed(1)} s` : `${Math.round(s.dur)} s`}</span>
-                  </button>
-                </span>
-              ))}
-            </span>
-          ))}
-          {groups.map((g) => (
-            <span key={g} className="sx-sfxg">
-              <span className="sx-sfxh">{g}</span>
-              {SFX.filter((s) => s.group === g).map((s) => (
-                <span key={s.k} className="sx-sfxrow">
-                  <button type="button" className="sx-hear" onClick={() => onHear(s.k)} aria-label={`Hear ${s.label}`}>
-                    <svg width="10" height="10" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l13-7.5z" fill="currentColor" /></svg>
-                  </button>
-                  <button type="button" className="sx-pick" onClick={() => (onAdd(s.k), setOpen(false))}>
-                    {s.label}
-                    <span className="hint">{s.dur < 1 ? `${s.dur.toFixed(1)} s` : `${Math.round(s.dur)} s`}</span>
-                  </button>
-                </span>
-              ))}
-            </span>
-          ))}
-        </span>,
-        document.body,
-      )}
-    </span>
-  );
-}
-
 const KEYS: KeyGroup[] = [
   ['Play and move', [['Space', 'Play or stop'], ['Shift Space', 'Play the selection'], ['Home', 'To the start'], ['End', 'To the end'], ['←', 'Back 1 second'], ['→', 'Forward 1 second'], ['Shift ←', 'Back 5 seconds'], ['Shift →', 'Forward 5 seconds'], [',', 'Back a tenth of a second'], ['.', 'Forward a tenth of a second'], ['[', 'To the edge before'], [']', 'To the edge after'], ['L', 'Loop the selection']]],
   ['Record', [['R', 'Record or stop'], ['Space', 'While reading a script: the next line'], ['T', 'Add a script line at the playhead']]],
-  ['Edit', [['Ctrl B', 'Split at the playhead'], ['Delete', 'Cut out the selection, or remove the picked clip'], ['Ctrl D', 'Duplicate the clip'], ['Ctrl C', 'Copy the clip'], ['Ctrl X', 'Cut the clip'], ['Ctrl V', 'Paste at the playhead'], ['Ctrl Shift X', 'Keep only the selection'], ['G', 'Add silence: press and drag right'], ['F', 'Fade the clip in'], ['Shift F', 'Fade the clip out'], ['Ctrl Z', 'Undo'], ['Ctrl Shift Z', 'Redo']]],
-  ['Select and view', [['Ctrl A', 'Select everything'], ['I', 'Selection starts here'], ['O', 'Selection ends here'], ['Esc', 'Leave a text box, or clear the selection'], ['M', 'Mute the track'], ['S', 'Solo the track'], ['+', 'Zoom in'], ['−', 'Zoom out'], ['0', 'Show it all'], ['Alt', 'While dragging: no snapping']]],
+  ['Edit', [['Ctrl B', 'Split at the playhead'], ['Delete', 'Cut out the selection, or remove the picked clip'], ['Shift Delete', 'Remove the picked clip and close the gap'], ['Ctrl D', 'Duplicate the clip'], ['Ctrl C', 'Copy the clip'], ['Ctrl X', 'Cut the clip'], ['Ctrl V', 'Paste at the playhead'], ['Ctrl Shift X', 'Keep only the selection'], ['G', 'Add silence: press and drag right'], ['F', 'Fade the clip in'], ['Shift F', 'Fade the clip out'], ['Ctrl Z', 'Undo'], ['Ctrl Shift Z', 'Redo']]],
+  ['Select and view', [['Ctrl A', 'Select everything'], ['I', 'Selection starts here'], ['O', 'Selection ends here'], ['Esc', 'Leave a text box, or clear the selection'], ['M', 'Mute the track'], ['S', 'Solo the track'], ['+', 'Zoom in'], ['−', 'Zoom out'], ['Z', 'Zoom to the selection'], ['0', 'Show it all'], ['Alt', 'While dragging: no snapping']]],
   ['File', [['Ctrl S', 'Save'], ['?', 'Show or hide these shortcuts']]],
 ];

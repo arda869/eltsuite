@@ -15,6 +15,7 @@ import { useMyOrg } from "../lib/admin";
 import { useColleagues } from "../lib/sharing";
 import { appAt, setAppFavicon } from "../components/AppGrid";
 import { EditorBar, EditorTool, useMediaPlace, type KeyGroup } from "../media/EditorBar";
+import { fitStretch, keepPlace } from "../lib/timelineEdits";
 import { ClipBox, HEAD_W, Playhead, Ruler, TrackHead, Transport, zoomWheel } from "../media/Timeline";
 import { NewMedia, type NewKind } from "../media/NewMedia";
 import { askDiscard, askGoBack, askLeave, useUnloadWarning } from "../media/unsavedWork";
@@ -41,7 +42,7 @@ type Props = {
 };
 const MOD = isMac ? "⌘" : "Ctrl";
 const KEYS: KeyGroup[] = [
-  ["Playing", [["Space", "Play or pause"], ["← →", "Move 0.1 second"], ["Shift ← →", "Move 1 second"], ["Home End", "Go to the start or the end"], ["L", "Loop the clip you picked, or the whole video"], ["+ −", "Zoom the timeline"]]],
+  ["Playing", [["Space", "Play or pause"], ["← →", "Move 0.1 second"], ["Shift ← →", "Move 1 second"], ["Home End", "Go to the start or the end"], ["L", "Loop the clip you picked, or the whole video"], ["+ −", "Zoom the timeline"], ["Z", "Zoom to the picked clip"]]],
   ["Clips", [[`${MOD} B`, "Split at the playhead"], [`${MOD} D`, "Duplicate the clip"], [`${MOD} C X V`, "Copy, cut or paste a clip"], ["Delete", "Delete the clip"], ["Shift Delete", "Ripple delete: also close the gap on this track"]]],
   ["Making", [["R", "Record a voice-over, and stop"], ["C", "Add a caption"], ["M", "Mute the track"], ["S", "Hear only this track"]]],
   ["This video", [[`${MOD} S`, "Save"], [`${MOD} E`, "Finish the video"], [`${MOD} Z`, "Undo"], [`${MOD} Y`, "Redo"], ["Alt /", "Search the menus"], ["?", "Every shortcut"]]],
@@ -342,11 +343,20 @@ function Editor({ initialFile, classId, onSaved, onBack, routeId, becomes, reope
     return () => o.disconnect();
   }, []);
   const fit = vw / Math.max(20, long * 1.08), pps = held ?? (zoom === null ? fit : Math.max(fit, zoom));
-  const zoomTo = (by: number, at?: number) => {
-    const el = scroller.current, next = Math.min(160, pps * by), x = at ?? HEAD_W + Math.min(vw, Math.max(0, head * pps - scroll));
-    const t = (x - HEAD_W + scroll) / pps;
+  const view = (next: number, to: number) => {
+    const el = scroller.current;
     setZoom(next <= fit * 1.01 ? null : next);
-    requestAnimationFrame(() => el && (el.scrollLeft = Math.max(0, t * Math.max(fit, next) - (x - HEAD_W))));
+    requestAnimationFrame(() => el && (el.scrollLeft = to));
+  };
+  // Around the pointer (at), or keeping the playhead where it is, as in the Recording editor.
+  const zoomTo = (by: number, at?: number) => {
+    const next = Math.max(fit, Math.min(160, pps * by));
+    view(next, at === undefined ? keepPlace({ head, scroll, width: vw, pps, next }) : Math.max(0, ((at - HEAD_W + scroll) / pps) * next - (at - HEAD_W)));
+  };
+  const zoomFit = () => {
+    if (!picked) return;
+    const f = fitStretch(picked.at, picked.at + length(picked), vw, { min: fit, max: 160 });
+    view(f.pps, f.scroll);
   };
   const wheel = (e: WheelEvent) => {
     const by = zoomWheel(e);
@@ -732,6 +742,7 @@ function Editor({ initialFile, classId, onSaved, onBack, routeId, becomes, reope
         if (t && t.kind !== "caption") setTrack(t.id, k === "m" ? { mute: !t.mute } : { solo: !t.solo });
       } else if (e.key === "+" || e.key === "=") zoomTo(1.6);
       else if (e.key === "-") zoomTo(1 / 1.6);
+      else if (k === "z") zoomFit();
       else if (e.key === "?") setKeysOpen((v) => !v);
       else handled = false;
       if (handled) e.preventDefault(), e.stopPropagation();
@@ -911,7 +922,7 @@ function Editor({ initialFile, classId, onSaved, onBack, routeId, becomes, reope
         split={{ disabled: locked || !canSplit, onClick: split }}
         undo={{ disabled: locked || !past.current.length, onClick: undo }}
         redo={{ disabled: locked || !future.current.length, onClick: redo }}
-        zoom={{ label: pps <= fit * 1.01 ? "All" : `${Math.round((pps / fit) * 10) / 10}×`, canOut: pps > fit * 1.01, onOut: () => zoomTo(1 / 1.6), onAll: () => setZoom(null), onIn: () => zoomTo(1.6) }}
+        zoom={{ label: pps <= fit * 1.01 ? "All" : `${Math.round((pps / fit) * 10) / 10}×`, canOut: pps > fit * 1.01, onOut: () => zoomTo(1 / 1.6), onAll: () => setZoom(null), onIn: () => zoomTo(1.6), fit: { off: !picked, tip: "Pick a clip first", onClick: zoomFit } }}
       />
       <div className="sx-tl" ref={scroller} role="region" aria-label="Video timeline" onScroll={(e) => setScroll(e.currentTarget.scrollLeft)} onWheel={wheel}>
         <div className="sx-inner" style={{ width: width + HEAD_W }}>

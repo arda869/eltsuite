@@ -37,7 +37,7 @@ export type TransportProps = {
   split: { disabled?: boolean; onClick: () => void };
   undo: { disabled: boolean; onClick: () => void };
   redo: { disabled: boolean; onClick: () => void };
-  zoom: { label: string; canOut: boolean; onOut: () => void; onAll: () => void; onIn: () => void };
+  zoom: { label: string; canOut: boolean; onOut: () => void; onAll: () => void; onIn: () => void; /** The selected stretch, or the picked clip, fills the view (Z). */ fit: { off: boolean; tip?: string; onClick: () => void } };
 };
 
 export function Transport({ head, total, playing, stopWord = 'Stop', nudgeKeys = true, disabled, onStart, onNudge, onPlay, record, loop, meter, split, undo, redo, zoom }: TransportProps) {
@@ -96,6 +96,9 @@ export function Transport({ head, total, playing, stopWord = 'Stop', nudgeKeys =
         </button>
         <button type="button" className="daw-b" onClick={zoom.onIn} aria-label="Zoom in" data-tip="Zoom in (+)">
           +
+        </button>
+        <button type="button" className="daw-b" aria-disabled={zoom.fit.off} onClick={() => zoom.fit.off || zoom.fit.onClick()} aria-label="Zoom to selection" data-tip={zoom.fit.off ? zoom.fit.tip ?? 'Select a stretch first' : 'Zoom to selection (Z)'}>
+          <Line d={['M4 5v14', 'M20 5v14', 'M8 12h8', 'M10.5 9.5 8 12l2.5 2.5', 'M13.5 9.5 16 12l-2.5 2.5']} />
         </button>
       </span>
     </div>

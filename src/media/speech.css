@@ -186,3 +186,11 @@ html:root .sx .recording-transcript header .btn { background: rgba(255, 255, 255
 html:root .sx .recording-transcript header .btn:hover { background: rgba(255, 255, 255, .12); }
 html:root .sx > .sel-list { --menu-hover: var(--menu-hover-dark); border: 1px solid #61564c; background: #292623; color: #ece8e1; }
 html:root .sx > .sel-list :is(.sel-o, .sel-tick) { color: #ece8e1; }
+
+/* Where new speech or a new song goes: one control in both windows */
+.add-where { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin: 0; padding: 0; border: 0; min-width: 0; font-size: 13px; }
+.add-where legend { float: left; margin: 0 8px 0 0; padding: 0; font: 600 13px var(--sans); color: var(--ink); }
+.add-where label { display: inline-flex; flex-direction: row; align-items: center; gap: 8px; height: 36px; margin: 0; padding: 0 12px; border: 1px solid var(--hair-strong, #cfcac3); border-radius: 8px; background: var(--paper); color: var(--ink); font: 13px var(--sans); cursor: pointer; font-variant-numeric: tabular-nums; }
+.add-where label.on { border-color: var(--ink); font-weight: 600; }
+.add-where input { width: 16px; height: 16px; margin: 0; accent-color: var(--ink); }
+.add-where:disabled label { opacity: .5; cursor: default; }
