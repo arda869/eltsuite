@@ -623,7 +623,7 @@ const J = {
   'Confirmations name what goes, end “You can’t undo this.” and the button names the action': async b => {
     const s = await session(b);
     await s.p.goto(`${BASE}/class/${s.demo.classId}`);
-    const more = s.p.getByRole('button', { name: 'More', exact: true }).first();
+    const more = s.p.getByRole('button', { name: 'More for Present perfect: experiences', exact: true });
     await more.waitFor();
     await more.click();
     await s.p.getByRole('menuitem', { name: 'Delete', exact: true }).click();
@@ -686,9 +686,9 @@ const J = {
     const under = row.locator('xpath=following-sibling::*[1]');
     if (!(await under.evaluate(el => el.classList.contains('task-insert')))) throw Error('No + under the task.');
     await under.locator('summary').evaluate(el => new Promise((done, fail) => { const t0 = Date.now(); const tick = () => getComputedStyle(el).opacity === '1' ? done() : Date.now() - t0 > 2000 ? fail(Error('Pointing at a task does not show the + under it.')) : requestAnimationFrame(tick); tick(); }));
-    // Tasks have a little room between them.
+    // Tasks sit close together, as the owner asked, but never touch.
     const gaps = await s.p.locator('.task-list').evaluate(list => { const rows = [...list.querySelectorAll(':scope > .task-row')].map(r => r.getBoundingClientRect()); return rows.slice(1).map((r, i) => Math.round(r.top - rows[i].bottom)); });
-    if (!gaps.length || Math.min(...gaps) < 8) throw Error('Tasks touch in the task list: ' + JSON.stringify(gaps));
+    if (!gaps.length || Math.min(...gaps) < 2 || Math.max(...gaps) > 8) throw Error('Tasks in the list touch, or sit too far apart: ' + JSON.stringify(gaps));
     // The buttons that hide the side panels sit in the middle of the editor, on screen, at any window height.
     for (const height of [900, 640]) {
       await s.p.setViewportSize({ width: 1440, height });
@@ -2324,10 +2324,7 @@ const J = {
   },
   'A misspelt word has one right-click menu, with its suggestions first': async (b) => {
     const s = await session(b);
-    await s.p.goto(BASE + '/dev.html?seed&as=teacher');
-    await s.p.waitForFunction(async () => { if (!window.__mockReady) return false; await window.__mockReady; return true; }, null, { timeout: 180000 });
-    const demo = await s.p.evaluate(() => JSON.parse(localStorage.mockdemo));
-    await s.p.goto(`${BASE}/class/${demo.classId}/lesson/${demo.itemId}?as=teacher`);
+    await s.p.goto(`${BASE}/class/${s.demo.classId}/lesson/${s.demo.itemId}`);
     const field = s.p.locator('.task-editor .ProseMirror').first();
     await field.waitFor();
     await field.locator('p').last().click();
