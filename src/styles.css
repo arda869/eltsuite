@@ -6243,6 +6243,8 @@ input.fd-name:hover { box-shadow: 0 0 0 1px var(--hair); }
 /* Until the recording is open: One moment, in the middle. */
 .studio-sound:not(:has(.sx)) { justify-content: center; }
 .sx { --accent: #d98a5c; --accent-text: #e9a77d; gap: 0; height: 100%; min-height: 100dvh; background: var(--studio-page); color: var(--studio-ink); }
+/* Its windows follow the page’s light or dark, so they take an accent that reads on both. */
+.sx .speech-dialog { --accent: #a35e3f; --accent-text: #8d4c30; }
 .sx .hint { color: var(--studio-dim); }
 .sx-bar { display: flex; align-items: center; gap: 12px; padding: 10px 16px; border-bottom: 1px solid var(--studio-line); background: var(--studio-bar); }
 .sx-mark { width: 32px; height: 32px; display: grid; place-items: center; border-radius: 9px; background: color-mix(in srgb, var(--accent) 22%, var(--studio-bar)); color: var(--accent-text); flex: none; }

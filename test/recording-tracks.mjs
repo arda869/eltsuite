@@ -11,8 +11,14 @@ process.on('exit', () => vite?.kill());
 for (let i = 0; vite && !(await up()); i++) { if (i > 240) throw Error('The test server did not start'); await new Promise((r) => setTimeout(r, 250)); }
 const b = await chromium.launch();
 const p = await b.newPage();
-await p.goto(BASE + '/dev.html?seed&as=teacher');
-await p.waitForFunction(() => !!window.__mockDone, null, { timeout: 180000 });
+// The first pages after the server starts can reload while Vite prepares its modules, so it is opened until it stays.
+for (let i = 0; ; i++) try {
+  await p.goto(BASE + '/dev.html?seed&as=teacher');
+  await p.waitForFunction(() => !!window.__mockDone, null, { timeout: 180000 });
+  await p.evaluate(() => import('/src/media/trackStore.ts').then(() => 1));
+  await p.waitForTimeout(3000);
+  if (await p.evaluate(() => !!window.__mockDone)) break;
+} catch (e) { if (i >= 5) throw e; }
 const r = await p.evaluate(async () => {
   const T = await import('/src/media/trackStore.ts');
   const { auth } = await import('/src/lib/firebase.ts');
