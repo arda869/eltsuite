@@ -1,4 +1,5 @@
 import { FileLink, useOpenFile } from '../lib/openFile';
+import { openDocPicture } from '../lib/pictures';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { isNow, occurrences, saveMyZone, useTeacherSessions } from '../lib/sessions';
@@ -267,7 +268,7 @@ export function HomePage() {
     files: tile('files', docs.mine === null || docs.withMe === null ? <p className="hm-empty" role="status">One moment…</p> : recent.length ? (
       <div className="hm-files">
         {recent.map((d) => (
-          <FileLink key={d.id} to={`/doc/${d.id}`} className="hm-file">
+          <FileLink key={d.id} to={`/doc/${d.id}`} className="hm-file" onClick={(e) => openDocPicture(d, recent, e) && e.preventDefault()}>
             <FileIcon kind={d.kind as FileKind} sub={d.ltype} size={34} label={false} />
             <span>
               <b>{d.title}</b>

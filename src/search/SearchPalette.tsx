@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { newTab, placeOf, type Click } from '../lib/openFile';
 import { pathApp } from '../components/routeApp';
+import { openPictures } from '../lib/pictures';
 import { UiIcon } from '../components/UiIcon';
 import { AppLogo } from '../components/AppGrid';
 import { search, tokens, type Group, type Hit } from './engine';
@@ -68,6 +69,8 @@ export function SearchPalette({ onClose, initial = '' }: { onClose: () => void; 
     if (h.e.external) { onClose(); return void window.open(h.e.to, '_blank', 'noopener'); }
     if (newTab(e)) return void window.open(h.e.to, '_blank');
     onClose();
+    // A picture opens over the page, with the other pictures found either side.
+    if (h.e.picture) return void openPictures(flat.flatMap((x) => x.e.picture ?? []), h.e.picture.key);
     // Coming back, with the mark on the file or the browser's Back, finds the search as it was.
     const here = placeOf(at), state = { ...(at.state as object | null), search: q };
     navigate(here.to, { replace: true, state });

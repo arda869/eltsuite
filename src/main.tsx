@@ -46,6 +46,7 @@ import './frame.css';
 import './identity.css';
 import './dark.css';
 import { AiActivityDock } from './components/AiActivity';
+import { FilePictureViewer } from './components/FilePictureViewer';
 import { RouteTitle } from './components/routeApp';
 
 const PublicHome=lazy(()=>import('./public/DesignPage').then(m=>({default:m.DesignHome})));
@@ -262,6 +263,7 @@ createRoot(document.getElementById('root')!).render(
         <PopupGuard />
         <ConnectionBanner />
         <AiActivityDock />
+        <FilePictureViewer />
         <ProxyGate>
         <PausedGate>
         <RouteErrorBoundary>

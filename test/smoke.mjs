@@ -2923,6 +2923,130 @@ const J = {
     if (await learners.getByRole('tab', { name: /AI/ }).count()) throw Error('A learner is offered pictures made with AI.');
     return s;
   },
+  'Pictures in My Files open over the page: next, larger, download, share, close, and on a phone': async b => {
+    const s = await session(b), p = s.p, shots = process.env.VIEW_SCREENSHOT_DIR;
+    // Four pictures of different shapes, drawn here, added as a teacher does; one more kept as a file, and one from a colleague.
+    const drawn = await p.evaluate(() => {
+      const draw = (w, h, sky, land, sun) => { const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'); g.fillStyle = sky; g.fillRect(0, 0, w, h); g.fillStyle = land; g.beginPath(); g.moveTo(0, h * .7); g.quadraticCurveTo(w * .3, h * .45, w * .6, h * .68); g.quadraticCurveTo(w * .8, h * .8, w, h * .6); g.lineTo(w, h); g.lineTo(0, h); g.fill(); g.fillStyle = sun; g.beginPath(); g.arc(w * .75, h * .25, Math.min(w, h) * .1, 0, 7); g.fill(); return c.toDataURL('image/png').split(',')[1]; };
+      return [['At the beach', 1600, 1000, '#a9d4ea', '#ead9a8', '#f3c34d'], ['Mountain walk', 1000, 1500, '#cfe0ea', '#6f9a78', '#f6d884'], ['Sunset in the park', 1500, 1000, '#f2b38a', '#6d5a6e', '#fbe3a4']].map(([name, ...x]) => ({ name, data: draw(...x) }));
+    });
+    await p.goto(`${BASE}/my-files?show=files`);
+    await p.locator('input[type="file"][accept="image/*"][multiple]').setInputFiles(drawn.map((d) => ({ name: d.name + '.png', mimeType: 'image/png', buffer: Buffer.from(d.data, 'base64') })));
+    await p.waitForFunction(() => Object.entries(JSON.parse(localStorage.getItem('mockfs'))).filter(([k, v]) => k.includes('/archive/') && v.kind === 'image').length >= 3);
+    await p.evaluate((data) => {
+      const fs = JSON.parse(localStorage.getItem('mockfs')), bytes = atob(data).length;
+      for (const [id, owner, title] of [['pic-own', 'teacher1', 'Poster for the wall'], ['pic-theirs', 'colleague1', 'Market in Izmir']]) {
+        fs['sharedDocs/' + id] = { kind: 'file', title, owner, ownerName: owner === 'teacher1' ? 'Arda' : 'Elif', members: owner === 'teacher1' ? {} : { teacher1: { role: 'view', name: 'Arda', kind: 'teacher' } }, memberIds: owner === 'teacher1' ? [] : ['teacher1'], docKey: id, createdAt: 1, updatedAt: 2, uploadStatus: 'ready', file: { name: title + '.png', type: 'image/png', bytes, parts: 1 } };
+        fs['sharedDocs/' + id + '/blob/p0'] = { part: 0, data };
+      }
+      localStorage.setItem('mockfs', JSON.stringify(fs));
+      localStorage.setItem('ll.maSort', '"name"');
+    }, drawn[0].data);
+    await p.goto(`${BASE}/my-files?show=files`);
+    const view = (name) => p.getByRole('dialog', { name: 'Picture: ' + name, exact: true });
+    const at = p.url();
+    for (const layout of ['Icons', 'List']) {
+      await p.getByRole('radiogroup', { name: 'View' }).getByRole('radio', { name: layout }).click();
+      const row = p.locator('[data-sel]').filter({ hasText: 'At the beach' }).first();
+      await row.click();
+      await view('At the beach').getByRole('img', { name: 'At the beach' }).waitFor();
+      if (p.url() !== at || s.ctx.pages().length !== 1) throw Error(`${layout}: the picture opened somewhere else.`);
+      // As large as fits, and all of it.
+      const size = await view('At the beach').getByRole('img').evaluate((im) => { const b = im.getBoundingClientRect(), r = im.closest('.picture-viewer-stage').getBoundingClientRect(); return { w: b.width, h: b.height, rw: r.width, rh: r.height, ratio: im.naturalWidth / im.naturalHeight }; });
+      if (size.w > size.rw + 1 || size.h > size.rh + 1 || (size.w < size.rw - 3 && size.h < size.rh - 3) || Math.abs(size.w / size.h - size.ratio) > .02) throw Error(`${layout}: the picture isn’t fitted: ${JSON.stringify(size)}`);
+      await p.keyboard.press('Escape');
+      await view('At the beach').waitFor({ state: 'detached' });
+      if (!await row.evaluate((el) => el.contains(document.activeElement) || el === document.activeElement)) throw Error(`${layout}: focus didn’t go back to the picture’s row.`);
+    }
+    // The pictures in the list, either side: the buttons and the arrow keys.
+    await p.locator('[data-sel]').filter({ hasText: 'At the beach' }).first().click();
+    await view('At the beach').getByText('1 of 4').waitFor();
+    await axe(p, 'A picture from My Files', A11Y_FOUND);
+    if (!await view('At the beach').getByRole('button', { name: 'Previous picture' }).isDisabled()) throw Error('There is a picture before the first.');
+    if (await view('At the beach').getByRole('button', { name: 'Share' }).count()) throw Error('A picture that can’t be shared offers Share.');
+    await view('At the beach').getByRole('button', { name: 'Next picture' }).click();
+    const tall = view('Mountain walk');
+    await tall.getByRole('img').waitFor();
+    const width = () => tall.getByRole('img').evaluate((im) => im.getBoundingClientRect().width);
+    const fitted = await width();
+    await p.keyboard.press('+');
+    if (await width() < fitted * 1.4) throw Error('+ didn’t make the picture larger.');
+    await p.keyboard.press('-');
+    if (Math.abs(await width() - fitted) > 2) throw Error('- didn’t make it fit again.');
+    await tall.getByRole('img').click();
+    if (await width() < fitted * 1.9) throw Error('A click didn’t make the picture larger.');
+    await tall.getByRole('img').click();
+    if (Math.abs(await width() - fitted) > 2) throw Error('A second click didn’t fit the picture again.');
+    const [file] = await Promise.all([p.waitForEvent('download'), tall.getByRole('button', { name: 'Download' }).click()]);
+    if (!/Mountain walk\.(png|jpg)/.test(file.suggestedFilename())) throw Error('The download has the wrong name: ' + file.suggestedFilename());
+    await p.keyboard.press('ArrowRight');
+    const own = view('Poster for the wall');
+    await own.getByRole('img').waitFor();
+    // A file of your own has the Share window every file has; Escape there closes only that.
+    await own.getByRole('button', { name: 'Share' }).click();
+    await p.getByRole('dialog', { name: 'Share “Poster for the wall”' }).waitFor();
+    await p.keyboard.press('Escape');
+    await p.getByRole('dialog', { name: 'Share “Poster for the wall”' }).waitFor({ state: 'detached' });
+    await own.waitFor();
+    await p.keyboard.press('ArrowLeft'); await tall.waitFor(); await p.keyboard.press('ArrowLeft');
+    if (shots) { await view('At the beach').getByRole('img').waitFor(); await p.waitForTimeout(300); await p.screenshot({ path: shots + '/view-1.png' }); }
+    // A click beside the picture closes it.
+    await p.keyboard.press('ArrowRight'); await tall.getByRole('img').waitFor();
+    await p.mouse.click(200, 450);
+    await tall.waitFor({ state: 'detached' });
+
+    // My Files’ start page, Shared with me, and Search.
+    await p.goto(`${BASE}/my-files`);
+    await p.getByRole('button', { name: 'Sunset in the park', exact: true }).first().click();
+    await view('Sunset in the park').getByRole('img').waitFor();
+    await p.keyboard.press('Escape');
+    await p.goto(`${BASE}/my-files?show=shared`);
+    await p.getByRole('link', { name: /Market in Izmir/ }).click();
+    await view('Market in Izmir').getByRole('img').waitFor();
+    if (await view('Market in Izmir').getByRole('button', { name: 'Share' }).count()) throw Error('A colleague’s picture offers Share.');
+    await p.keyboard.press('Escape');
+    if (!await p.getByRole('link', { name: /Market in Izmir/ }).evaluate((el) => el === document.activeElement)) throw Error('Focus didn’t go back to the shared picture.');
+    await p.keyboard.press('ControlOrMeta+k');
+    await p.getByRole('combobox', { name: 'Search ELT Suite' }).fill('Mountain walk');
+    await p.getByRole('option', { name: /Mountain walk/ }).first().click();
+    await tall.getByRole('img').waitFor();
+    if (!p.url().includes('show=shared')) throw Error('A picture found by Search left the page.');
+    await tall.getByRole('button', { name: 'Close' }).click();
+    // Its own address (a link in a message) shows it too.
+    await p.goto(`${BASE}/doc/pic-own`);
+    await p.getByRole('button', { name: 'See Poster for the wall.png larger' }).click();
+    await own.getByRole('img').waitFor();
+
+    // On a phone, in dark mode: the same, with a swipe.
+    const phone = await b.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, colorScheme: 'dark', reducedMotion: 'reduce' });
+    const kept = await p.evaluate(() => [{ ...localStorage }, { ...sessionStorage }]);
+    await phone.addInitScript(([l, x]) => { for (const k in l) localStorage.setItem(k, l[k]); for (const k in x) sessionStorage.setItem(k, x[k]); localStorage.setItem('ll.theme', 'dark'); }, kept);
+    const f = await phone.newPage();
+    f.on('pageerror', (e) => s.errors.push('Phone crash: ' + e.message));
+    await f.goto(`${BASE}/my-files?show=files`);
+    await f.evaluate(() => { document.documentElement.dataset.theme = 'dark'; });
+    await f.locator('[data-sel]').filter({ hasText: 'At the beach' }).first().tap();
+    const small = f.getByRole('dialog', { name: 'Picture: At the beach', exact: true });
+    await small.getByRole('img').waitFor();
+    const wide = await f.evaluate(() => [document.documentElement.scrollWidth, document.querySelector('.picture-viewer').scrollWidth]);
+    if (wide.some((w) => w > 391)) throw Error('The picture is wider than the phone: ' + wide);
+    if (await f.evaluate(() => getComputedStyle(document.querySelector('.picture-viewer-backdrop')).animationName) !== 'none') throw Error('The picture still fades in with reduced motion.');
+    await axe(f, 'A picture from My Files on a phone', A11Y_FOUND);
+    if (shots) await f.screenshot({ path: shots + '/view-2.png' });
+    const swipe = (from, to) => f.evaluate(([a, z]) => {
+      const el = document.querySelector('.picture-viewer-stage'), touch = (x) => new Touch({ identifier: 1, target: el, clientX: x, clientY: 400 });
+      el.dispatchEvent(new TouchEvent('touchstart', { bubbles: true, touches: [touch(a)], changedTouches: [touch(a)] }));
+      el.dispatchEvent(new TouchEvent('touchend', { bubbles: true, touches: [], changedTouches: [touch(z)] }));
+    }, [from, to]);
+    await swipe(320, 80);
+    await f.getByRole('dialog', { name: 'Picture: Mountain walk', exact: true }).getByRole('img').waitFor();
+    await swipe(80, 320);
+    await small.getByRole('img').waitFor();
+    await small.getByRole('button', { name: 'Close' }).tap();
+    await small.waitFor({ state: 'detached' });
+    await phone.close();
+    return s;
+  },
   'Designer charts and maps: edit, import visual, reopen and export': async b => {
     const s = await session(b, { owner: true });
     await s.p.goto(BASE + '/design');

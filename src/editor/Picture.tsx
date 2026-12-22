@@ -25,6 +25,7 @@ import { imageToData } from '../lib/flash';
 import { audioUrl as mediaUrl } from '../lib/media';
 import { UiIcon } from '../components/UiIcon';
 import { AddWindow } from '../components/AddWindow';
+import { PictureViewer } from '../components/PictureViewer';
 import { FileBrowser } from '../components/FileBrowser';
 import { leaveSelection } from './fromWords';
 import { NodeSelection } from '@tiptap/pm/state';
@@ -119,88 +120,22 @@ export function PicFrame({ tagAttrs, src, alt, size, label, classId, crop, ar, f
       {(tags ?? []).map((t) => (tagEdit ? <EditTag key={t.id} t={t} edit={tagEdit} /> : <span key={t.id} className="pic-tag" style={{ left: `${t.x}%`, top: `${t.y}%` }}><AttrWords attrs={tagAttrs} field={`tags.${t.id}`} text={t.text} /></span>))}
       {canEnlarge && <span className="pic-enlarge-cue" aria-hidden="true"><UiIcon name="zoomIn" size={17} /><span>View larger</span></span>}
       {children}
-      {canEnlarge && viewerOpen && createPortal(<PictureViewer url={url} alt={alt || 'Picture'} crop={crop} ar={ar} filter={filter} tags={tags} tagAttrs={tagAttrs} label={label} onClose={() => { setViewerOpen(false); requestAnimationFrame(() => opener.current?.focus()); }} />, document.body)}
+      {canEnlarge && viewerOpen && createPortal(<LessonPictureViewer url={url} alt={alt || 'Picture'} crop={crop} ar={ar} filter={filter} tags={tags} tagAttrs={tagAttrs} label={label} onClose={() => { setViewerOpen(false); requestAnimationFrame(() => opener.current?.focus()); }} />, document.body)}
     </span>
   );
 }
 
-const PICTURE_ZOOMS = [1, 1.5, 2, 2.5, 3, 4];
-
-function PictureViewer({ url, alt, crop, ar, filter, tags, tagAttrs, label, onClose }: { url: string; alt: string; crop?: string; ar?: number; filter?: string; tags?: PicTag[]; tagAttrs?: Record<string, unknown>; label?: string; onClose: () => void }) {
-  const [zoomIndex, setZoomIndex] = useState(() => window.innerWidth <= 640 ? 4 : 0);
-  const [dragging, setDragging] = useState(false);
-  const stage = useRef<HTMLDivElement>(null);
-  const dialog = useRef<HTMLElement>(null);
-  const close = useRef<HTMLButtonElement>(null);
-  const onCloseRef = useRef(onClose);
-  onCloseRef.current = onClose;
-  const drag = useRef<{ x: number; y: number; left: number; top: number } | null>(null);
+// A lesson's picture in the shared viewer, with its crop, corner label and the words placed on it.
+function LessonPictureViewer({ url, alt, crop, ar, filter, tags, tagAttrs, label, onClose }: { url: string; alt: string; crop?: string; ar?: number; filter?: string; tags?: PicTag[]; tagAttrs?: Record<string, unknown>; label?: string; onClose: () => void }) {
   const cs = cropStyles(crop, ar);
   const image = <img src={url} alt={alt} draggable={false} style={{ ...cs.img, filter: filterCss(filter) }} />;
-
-  useEffect(() => {
-    const previous = document.activeElement as HTMLElement | null;
-    const oldOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-    close.current?.focus();
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') { e.preventDefault(); onCloseRef.current(); return; }
-      if (e.key !== 'Tab') return;
-      const focusable = [...(dialog.current?.querySelectorAll<HTMLElement>('button:not(:disabled), [tabindex="0"]') ?? [])];
-      if (!focusable.length) return;
-      const first = focusable[0], last = focusable[focusable.length - 1];
-      if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
-      else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
-    };
-    document.addEventListener('keydown', onKey);
-    return () => { document.removeEventListener('keydown', onKey); document.body.style.overflow = oldOverflow; previous?.focus(); };
-  }, []);
-
-  const zoomTo = (next: number) => {
-    const area = stage.current;
-    const x = area?.scrollWidth ? (area.scrollLeft + area.clientWidth / 2) / area.scrollWidth : .5;
-    const y = area?.scrollHeight ? (area.scrollTop + area.clientHeight / 2) / area.scrollHeight : .5;
-    setZoomIndex(next);
-    requestAnimationFrame(() => {
-      if (!area) return;
-      area.scrollLeft = x * area.scrollWidth - area.clientWidth / 2;
-      area.scrollTop = y * area.scrollHeight - area.clientHeight / 2;
-    });
-  };
-  const onPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (e.pointerType !== 'mouse' || PICTURE_ZOOMS[zoomIndex] === 1) return;
-    const area = stage.current;
-    if (!area) return;
-    drag.current = { x: e.clientX, y: e.clientY, left: area.scrollLeft, top: area.scrollTop };
-    setDragging(true);
-    area.setPointerCapture(e.pointerId);
-  };
-  const onPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
-    const start = drag.current, area = stage.current;
-    if (!start || !area) return;
-    area.scrollLeft = start.left + start.x - e.clientX;
-    area.scrollTop = start.top + start.y - e.clientY;
-  };
-  const endDrag = () => { drag.current = null; setDragging(false); };
-  return <div className="picture-viewer-backdrop" onClick={(e) => { e.stopPropagation(); if (e.target === e.currentTarget) onClose(); }}>
-    <section ref={dialog} className="picture-viewer" role="dialog" aria-modal="true" aria-label={`Enlarged picture: ${alt}`} onClick={(e) => e.stopPropagation()}>
-      <div className="picture-viewer-head"><strong title={alt}>{alt}</strong><button ref={close} type="button" className="icon-tool" aria-label="Close enlarged picture" onClick={onClose}><UiIcon name="videoClose" /></button></div>
-      <div className="picture-viewer-tools" aria-label="Picture size">
-        <button type="button" className="btn" aria-label="Zoom out" disabled={zoomIndex === 0} onClick={() => zoomTo(zoomIndex - 1)}><UiIcon name="zoomOut" /></button>
-        <span className="picture-viewer-percent" aria-live="polite">{Math.round(PICTURE_ZOOMS[zoomIndex] * 100)}%</span>
-        <button type="button" className="btn" aria-label="Zoom in" disabled={zoomIndex === PICTURE_ZOOMS.length - 1} onClick={() => zoomTo(zoomIndex + 1)}><UiIcon name="zoomIn" /></button>
-        <button type="button" className="btn picture-viewer-fit" onClick={() => zoomTo(0)}>Fit picture</button>
-        <span className="picture-viewer-hint">Drag or scroll to see more</span>
-      </div>
-      <div ref={stage} className="picture-viewer-stage" data-dragging={dragging || undefined} data-zoomed={zoomIndex > 0 || undefined} tabIndex={0} aria-label="Enlarged picture; scroll to see more" onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={endDrag} onPointerCancel={endDrag}>
-        <div className="picture-viewer-art" style={{ width: `${PICTURE_ZOOMS[zoomIndex] * 100}%` }}>
-          {cs.box ? <span className="pic-crop" style={cs.box}>{image}</span> : image}
-          {label && <span className="pic-label">{label}</span>}
-          {(tags ?? []).map((t) => <span key={t.id} className="pic-tag" style={{ left: `${t.x}%`, top: `${t.y}%` }}><AttrWords attrs={tagAttrs} field={`tags.${t.id}`} text={t.text} /></span>)}
-        </div>
-      </div>
-    </section>
-  </div>;
+  return (
+    <PictureViewer name={alt} label={`Enlarged picture: ${alt}`} onClose={onClose}>
+      {cs.box ? <span className="pic-crop" style={cs.box}>{image}</span> : image}
+      {label && <span className="pic-label">{label}</span>}
+      {(tags ?? []).map((t) => <span key={t.id} className="pic-tag" style={{ left: `${t.x}%`, top: `${t.y}%` }}><AttrWords attrs={tagAttrs} field={`tags.${t.id}`} text={t.text} /></span>)}
+    </PictureViewer>
+  );
 }
 
 // A label while editing: drag it to move it (it may sit a little outside the picture), type to change it.
