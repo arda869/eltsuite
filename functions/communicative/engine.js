@@ -1474,23 +1474,6 @@ function boardArt(count, style) {
   const { cols, rows } = laddersLayout(count), W = 178 / cols, H = W, u = (1.9 + 0.117 * H) * Math.min(1, W / 33);
   return `<svg class="board-art board-art-ladders" viewBox="0 0 178 ${(rows * H).toFixed(2)}" aria-hidden="true">${laddersArt(count, W, H, u)}</svg>`;
 }
-var CHART_SHAPES = ["circle", "triangle", "square"];
-var chartShape = (n) => CHART_SHAPES[n % CHART_SHAPES.length];
-var chartInstruction = (n, prompt) => `In ${chartShape(n)} ${n + 1}, write ${prompt.replace(/^\s*(write\s+)?/i, "").replace(/[.]\s*$/, "")}.`;
-function chartSpots(count) {
-  return Array.from({ length: count }, (_, n) => {
-    const t = -Math.PI / 2 + n / count * Math.PI * 2;
-    return { x: 500 + Math.cos(t) * 360, y: 320 + Math.sin(t) * 230, shape: chartShape(n) };
-  });
-}
-function chartBurst(points = 11) {
-  const out = [];
-  for (let i = 0; i < points * 2; i++) {
-    const t = -Math.PI / 2 + i / (points * 2) * Math.PI * 2, r = i % 2 ? 78 : 118;
-    out.push(`${(500 + Math.cos(t) * r * 1.25).toFixed(1)},${(320 + Math.sin(t) * r).toFixed(1)}`);
-  }
-  return `M${out.join("L")}Z`;
-}
 function ringSector(index, count) {
   const a = -Math.PI / 2 + index / count * Math.PI * 2, b = a + Math.PI * 2 / count;
   const point = (rx, ry, t) => `${(500 + rx * Math.cos(t)).toFixed(2)},${(340 + ry * Math.sin(t)).toFixed(2)}`;
@@ -3205,7 +3188,6 @@ export {
   BOARD_RULE,
   BOARD_SQUARES,
   BOARD_W,
-  CHART_SHAPES,
   COMMUNICATIVE_KINDS,
   DOMINO_PLAYS,
   FREE_BOARDS,
@@ -3239,10 +3221,6 @@ export {
   boardSquares,
   boardStyleOf,
   calAttrs,
-  chartBurst,
-  chartInstruction,
-  chartShape,
-  chartSpots,
   checkDominoes,
   configForLearner,
   configFromNode,

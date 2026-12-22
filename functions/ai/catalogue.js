@@ -78,7 +78,7 @@ export const taskCatalogue = [
   },
   {
     "key": "activity-guessChart",
-    "description": "Learners write short answers in the numbered shapes of a chart. Then they swap charts, guess what each answer is about and ask “Why did you write…?”."
+    "description": "Learners write a short answer on each numbered piece of paper. Then they swap charts, guess what each answer is about and ask each other about it."
   },
   {
     "key": "activity-speaking",
