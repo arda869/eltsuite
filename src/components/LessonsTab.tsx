@@ -337,11 +337,11 @@ function NeedsLine({ classId, answers, items }: { classId: string; answers: Answ
   if (!all.mark && !all.corrections) return null;
   const waiting = [...items].sort((a, b) => a.order - b.order).map((i) => ({ i, n: itemNeeds(answers, i) })).filter(({ n }) => n.mark || n.corrections);
   const first = waiting[0];
-  const where = waiting.length === 1 ? `in “${first.i.title}”` : `in ${waiting.length} lessons`;
+  const where = waiting.length === 1 ? `in “${first.i.title}”` : `in ${waiting.length} places`;
   const mark = all.mark === 1 ? 'answer to mark' : 'answers to mark', fix = all.corrections === 1 ? 'correction waiting' : 'corrections waiting';
   return (
     <Link className="cw-needs" to={`/class/${classId}/lesson/${first.i.id}${first.n.taskId ? `?task=${encodeURIComponent(first.n.taskId)}` : ''}`}>
-      <b>{all.mark || all.corrections}</b>
+      <b>{all.mark || all.corrections}</b>{' '}
       <span>{all.mark ? mark : fix}{all.mark && all.corrections ? ` and ${all.corrections} ${fix}` : ''} {where}</span>
       <span className="cw-needs-go">{all.mark ? 'Mark them' : 'Look at them'}</span>
     </Link>
