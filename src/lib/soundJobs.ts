@@ -1,6 +1,7 @@
 import { LiveMix } from './liveMix';
-import { mixdown, type Clip, type Project } from './mix';
-import { peakIndex, reduceNoise, type NoiseLevel, type PeakIndex } from './sound';
+import { mixdown, type Clip, type Project, type Track } from './mix';
+import { noiseOf, peakIndex, reduceNoise, type PeakIndex } from './sound';
+import { stretch } from './stretch';
 
 // Slow sound work in workers, a few side by side (falls back to the page when workers are not available).
 type Wait = { res: (v: unknown) => void; rej: (e: Error) => void; progress?: (p: number) => void };
@@ -65,12 +66,30 @@ export async function fillBuffer(x: Float32Array, rate: number): Promise<AudioBu
   return b;
 }
 
-export async function cleanNoise(x: Float32Array, rate: number, level: NoiseLevel, progress?: (p: number) => void): Promise<Float32Array> {
+export async function cleanNoise(x: Float32Array, rate: number, level: number, progress?: (p: number) => void): Promise<Float32Array> {
   if (!level) return x;
   try {
     return await run<Float32Array>(async () => { const copy = await copyOf(x); return [{ op: 'noise', x: copy, rate, level }, [copy.buffer]]; }, progress);
   } catch {
     return reduceNoise(x, rate, level, progress);
+  }
+}
+
+// A stretch of a sound cleaned as the whole of it would be, without cleaning the rest.
+export async function cleanPart(x: Float32Array, rate: number, level: number, from: number, to: number): Promise<Float32Array> {
+  if (!level) return x.slice(from, to);
+  try {
+    return await run<Float32Array>(async () => { const copy = await copyOf(x); return [{ op: 'noise', x: copy, rate, level, from, to }, [copy.buffer]]; });
+  } catch {
+    return reduceNoise(x.slice(from, to), rate, level, undefined, noiseOf(x, rate));
+  }
+}
+
+export async function stretched(x: Float32Array, rate: number, speed: number, progress?: (p: number) => void): Promise<Float32Array> {
+  try {
+    return await run<Float32Array>(async () => { const copy = await copyOf(x); return [{ op: 'stretch', x: copy, rate, speed }, [copy.buffer]]; }, progress);
+  } catch {
+    return stretch(x, rate, speed, progress);
   }
 }
 
@@ -126,6 +145,16 @@ export function openMixer(rate: number) {
       page.setSource(clip.src, sources[clip.src]);
       const y = page.render(clip);
       return { y, idx: peakIndex(y) };
+    },
+    // How loud a track sounds by itself (loudness.ts). Its clips are the ones heard, already cleaned.
+    loudness: async (track: Track, sources: Record<string, Float32Array>): Promise<number | null> => {
+      if (h) try {
+        await used([track], sources);
+        if (h) return await (h as Helper).run<number | null>({ op: 'loud', track, rate });
+      } catch (e) { if (closed) throw e; }
+      page ??= new LiveMix(rate);
+      for (const c of track.clips) if (sources[c.src]) page.setSource(c.src, sources[c.src]);
+      return page.loudness(track);
     },
     close: () => { closed = true; h?.close(); h = null; },
   };

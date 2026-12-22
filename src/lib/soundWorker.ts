@@ -2,11 +2,14 @@
 // keeping an open recording’s mix up to date.
 import { Mp3Encoder } from '@breezystack/lamejs';
 import { LiveMix } from './liveMix';
-import type { Clip, Project } from './mix';
-import { peakIndex, reduceNoise, type NoiseLevel } from './sound';
+import type { Clip, Project, Track } from './mix';
+import { noiseOf, peakIndex, reduceNoise } from './sound';
+import { stretch } from './stretch';
 
 type Job =
-  | { id: number; op: 'noise'; x: Float32Array; rate: number; level: NoiseLevel }
+  | { id: number; op: 'noise'; x: Float32Array; rate: number; level: number; from?: number; to?: number }
+  | { id: number; op: 'stretch'; x: Float32Array; rate: number; speed: number }
+  | { id: number; op: 'loud'; track: Track; rate: number }
   | { id: number; op: 'mp3'; x: Float32Array; rate: number; kbps: number }
   | { id: number; op: 'source'; source: string; at: number; total: number; rate: number; x: Float32Array }
   | { id: number; op: 'mix'; project: Project; rate: number }
@@ -39,8 +42,17 @@ self.onmessage = async (ev: MessageEvent<Job>) => {
       const y = live.render(job.clip).slice(), idx = peakIndex(y);
       return post({ result: { y, idx } }, [y.buffer, idx.max.buffer, idx.min.buffer]);
     }
+    if (job.op === 'loud') {
+      live ??= new LiveMix(job.rate);
+      return post({ result: live.loudness(job.track) });
+    }
+    if (job.op === 'stretch') {
+      const y = await stretch(job.x, job.rate, job.speed, progress);
+      return post({ result: y }, [y.buffer]);
+    }
     if (job.op === 'noise') {
-      const y = await reduceNoise(job.x, job.rate, job.level, progress);
+      // Only a stretch of it, cleaned with the background of the whole sound.
+      const y = job.from === undefined ? await reduceNoise(job.x, job.rate, job.level, progress) : await reduceNoise(job.x.slice(job.from, job.to), job.rate, job.level, progress, noiseOf(job.x, job.rate));
       return post({ result: y }, [y.buffer]);
     }
     const enc = new Mp3Encoder(1, job.rate, job.kbps);
