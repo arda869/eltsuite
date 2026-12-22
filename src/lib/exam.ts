@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { collection, deleteDoc, doc, onSnapshot, query, where, type Timestamp } from 'firebase/firestore';
+import { collection, deleteDoc, doc, getDoc, onSnapshot, query, where, type Timestamp } from 'firebase/firestore';
 import { getFunctions, httpsCallable } from 'firebase/functions';
 import { app, db } from './firebase';
 import type { Item } from './classes';
@@ -26,6 +26,8 @@ const manage = (classId: string, scope: string, itemId: string, action: 'start' 
 export const startExam = (classId: string, scope: string, _uid: string, _learnerId: string, _name: string, itemId = '') => manage(classId, scope, itemId, 'start');
 export const submitExam = (classId: string, scope: string, _uid: string, itemId = '') => manage(classId, scope, itemId, 'submit');
 export const resetExam = (classId: string, scope: string, uid: string) => deleteDoc(runRef(classId, scope, uid));
+
+export const loadMyRun = async (classId: string, scope: string, uid: string) => (await getDoc(runRef(classId, scope, uid))).data() as ExamRun | undefined;
 
 export function useMyRun(classId: string, scope: string | undefined, uid: string | undefined) {
   const [run, setRun] = useState<ExamRun | null | undefined>(undefined);
