@@ -200,7 +200,7 @@ export const roomsJourneys = ({ session, axe, BASE, out }) => ({
     const inClass = (role) => p.evaluate((role) => Object.values(JSON.parse(localStorage.mockcalls)['mock:/class'] ?? {}).some((x) => x.userData?.role === role && !x.seed), role);
     await p.waitForFunction(() => Object.values(JSON.parse(localStorage.mockcalls)['mock:/class'] ?? {}).some((x) => String(x.name).startsWith('Mia')));
     await p.getByRole('button', { name: 'Listen to Group 1' }).click();
-    await p.getByText('We couldn’t open that group’s room.').waitFor({ timeout: 30000 }); await p.getByRole('button', { name: /^(OK|Close|Got it)$/ }).first().click();
+    await p.getByText('We couldn’t open that group’s room.').waitFor({ timeout: 30000 }); await p.getByRole('button', { name: 'Got it', exact: true }).click();
     await p.waitForFunction(() => Object.values(JSON.parse(localStorage.mockcalls)['mock:/class'] ?? {}).some((x) => x.userData?.role === 'teacher'));
     // The rooms work again: her own Try again takes her there.
     await p.evaluate(() => localStorage.removeItem('mockcallbad')); await l.getByRole('button', { name: 'Try again' }).click(); await l.locator('.rm-strip').getByText(/you and Leo/).waitFor();
@@ -209,12 +209,13 @@ export const roomsJourneys = ({ session, axe, BASE, out }) => ({
     await put(p, Object.fromEntries([1, 2, 3, 4, 5, 6].map((i) => ['callRooms/r-' + i, { state: 'used' }])));
     await p.getByRole('tab', { name: 'Groups', exact: true }).click(); await p.getByRole('button', { name: 'Start groups' }).click();
     await p.getByText(/Nobody has moved|No call room is free/).first().waitFor({ timeout: 30000 }); need(!Object.keys(await read(p)).some((k) => k.includes('/groupRooms/')), 'Somebody was moved to a room that isn’t there');
-    await p.getByRole('button', { name: /^(OK|Close|Got it)$/ }).first().click();
+    await p.getByRole('button', { name: 'Got it', exact: true }).click();
     // The pane itself breaks: the call window takes over, in the same call, with its controls.
     const before = await stats(p); await put(p, { [`${d.C}/live/state`]: { compare: { taskId: 'meet-a', title: 'x', answers: null, at: Date.now() } } });
     await p.getByRole('button', { name: 'Leave the call' }).first().waitFor(); await p.locator('.rm-pane').waitFor({ state: 'detached' });
     await p.getByRole('button', { name: /microphone/i }).first().waitFor();
     need(JSON.stringify(await stats(p)) === JSON.stringify(before) && await inClass('teacher'), 'The teacher lost the call when the pane broke');
+    need(!(await p.getByText('We couldn’t join the call').count()), 'An old message about the call is still there');
     // That break is this journey's own doing.
     s.errors = s.errors.filter((e) => !/map|null|LessonCall|LearnerCall|CompareCards|Safe|boundary|room|Starting a new call/i.test(e));
     return s;
@@ -224,21 +225,20 @@ export const roomsJourneys = ({ session, axe, BASE, out }) => ({
     const s = await session(b), { p } = s, d = await lesson(s, BASE), l = await learner(s, BASE, 'Mia', false), item = `${d.C}/items/${d.itemId}`;
     await teach(p, s.at); await p.getByRole('button', { name: 'Start video', exact: true }).waitFor();
     await put(p, { [`${d.C}/live/state`]: { video: true } });
+    await l.goto(`${BASE}/learn/${d.itemId}`); await l.getByRole('button', { name: 'Join the video' }).waitFor();
     for (const [what, patch, live] of [['Face-to-face, with devices', { mode: 'devices' }, true], ['Self-practice', { type: 'practice', mode: 'online' }, true], ['An exam', { type: 'exam', mode: 'online' }, true], ['Face-to-face, with printouts', { type: 'lesson', mode: 'f2f' }, false]]) {
       await put(p, { [item]: { type: 'lesson', ...patch } });
       if (live) { await p.reload(); await p.locator('.task-list .task-row').first().waitFor(); await p.waitForTimeout(800); need(!(await videoThings(p).count()), what + ': the teacher has a video control'); }
       await l.goto(`${BASE}/learn/${d.itemId}`); await l.getByText('Making plans').first().waitFor(); await l.waitForTimeout(800);
       need(!(await videoThings(l).count()), what + ': the learner has a video control');
     }
-    await put(p, { [item]: { type: 'lesson', mode: 'online' } });
-    await l.goto(`${BASE}/learn/${d.itemId}`); await l.getByRole('button', { name: 'Join the video' }).waitFor();
     return s;
   },
 
   'Rooms: one super admin switch brings the earlier call window back, and the new screen again': async (b) => {
     const s = await session(b, { owner: true }), { p } = s, d = await lesson(s, BASE);
     await teach(p, s.at); await call(p);
-    const a = await s.ctx.newPage(); await a.goto(`${BASE}/admin?tab=apps`);
+    const a = await s.ctx.newPage(); await a.goto(`${BASE}/dev.html?as=teacher`); await a.waitForFunction(() => !!window.__mockReady); await a.goto(`${BASE}/admin?tab=apps`);
     const sw = a.getByRole('switch', { name: 'Call inside the lesson' }); await sw.waitFor(); need(await sw.getAttribute('aria-checked') === 'true', 'The new screen is not on to begin with');
     await axe(a, 'Rooms: the super admin switch', out);
     await sw.click(); await a.getByText('Saved. Lessons use the call window.').waitFor();

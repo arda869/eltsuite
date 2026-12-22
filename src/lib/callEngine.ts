@@ -61,7 +61,7 @@ export type EngineState = {
   note?: string | null; // a short note: "Your teacher turned off your microphone"
 };
 
-const blank = (): EngineState => ({ status: 'idle', call: null, tiles: [], mic: true, cam: false, sharing: false, bg: 'none', noise: true, hands: {}, devices: [] });
+const blank = (): EngineState => ({ status: 'idle', call: null, tiles: [], mic: true, cam: false, sharing: false, bg: 'none', noise: true, hands: {}, devices: [], error: undefined, speaker: undefined, lost: false, note: null, ask: null, micBlocked: undefined });
 let st: EngineState = blank();
 let co: DailyCall | null = null;
 let queue: Promise<unknown> = Promise.resolve();

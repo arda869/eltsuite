@@ -274,7 +274,7 @@ export function LivePanel({ classId, taskId, content, answerKey, presence, revea
           {shown.map((l) => {
             const a = byLearner[l.id];
             return (
-              <div key={l.id} className={'lg-row st-' + statusOf(l.id)} role="row">
+              <div key={l.id} className={'lg-row st-' + statusOf(l.id)} role="group" aria-label={l.displayName}>
                 <span role="button" tabIndex={0} onClick={() => setDetail(l)} onKeyDown={(e) => e.key === 'Enter' && setDetail(l)} className={'lg-name clickable' + (onlineIds.has(l.id) ? ' online' : '')} title={(onlineIds.has(l.id) ? (here.has(l.id) ? 'On this task' : 'Online') : 'Offline') + ' · click to see all answers'}>
                   <span className="lg-dot" aria-hidden="true" />
                   <Avatar k={avatars.byLearner[l.id]} name={l.displayName} size={20} />

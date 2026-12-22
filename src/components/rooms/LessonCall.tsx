@@ -12,7 +12,8 @@ import { familyOf, type GroupSet } from '../../lib/groups';
 import { changeGroups, endGroups, groupsNow, LIVE_SET, startGroups, tellGroup, useReady, useRooms } from '../../lib/groupRooms';
 import { setLive, type LiveState } from '../../lib/live';
 import { isOnline, type Presence } from '../../lib/presence';
-import { splitKey, type AnswerDoc } from '../../lib/tasks';
+import { cachedKey, loadKey, splitKey, type AnswerDoc } from '../../lib/tasks';
+import type { AnswerKey } from '../../lib/questions';
 import type { Task } from '../../lib/tasks';
 import { arrivals, checkPlan, clockText, DEFAULT_MINUTES, firstName, groupOf, groupState, leftAlone, letterOf, minutesText, mixPlan, moveTo, nameList, needsTeacher, neededSheet, numberOf, planFrom, setSheet, startable, unplaced, type Check, type People, type Plan, type PlanGroup, type Work } from '../../lib/roomPlan';
 import { setSignal, type Signal } from '../../lib/session';
@@ -125,7 +126,14 @@ export function LessonCall(p: Props) {
     if (!ids) return;
     return onSnapshot(query(collection(db, 'classes', c.id, 'answers'), where('taskId', 'in', ids.split('|').slice(0, 10))), (x) => setDocs(x.docs.map((d) => d.data() as AnswerDoc)), () => {});
   }, [c.id, ids]);
-  const parts = useMemo(() => family.map((t) => (t.content ? splitKey(t.content) : null)), [family]);
+  // The answer keys: a class lesson keeps them apart from its tasks, for its teachers only.
+  const [keys, setKeys] = useState<Record<string, AnswerKey>>({});
+  useEffect(() => {
+    let on = true;
+    for (const id of ids.split('|').filter(Boolean)) void loadKey(c.id, itemId, id).then((k) => on && setKeys((x) => ({ ...x, [id]: k })), () => {});
+    return () => void (on = false);
+  }, [c.id, itemId, ids]);
+  const parts = useMemo(() => family.map((t) => (t.content ? { key: { ...splitKey(t.content).key, ...(keys[t.id] ?? cachedKey(c.id, itemId, t.id) ?? {}) } } : null)), [family, keys, c.id, itemId]);
   const docOf = (id: string, sheet: number | null) => docs.find((d) => d.learnerId === id && d.taskId === family[sheet ?? 0]?.id);
   const work = (id: string, sheet: number | null): Work => {
     const i = sheet ?? 0;
