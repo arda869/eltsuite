@@ -45,7 +45,7 @@ import { carryMedia, remap } from '../lib/fullcopy';
 import { getHTMLFromFragment } from '@tiptap/core';
 import type { EditorView } from '@tiptap/pm/view';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { rowOwner, setRowField, setRowOwner, useRowField, useRowVersion, useToolRow } from './toolRow';
+import { rowOwner, setRowField, setRowOwner, useRowField, useRowVersion, useToolRow, type RowField } from './toolRow';
 import { EditorContent, useEditor, type Editor, type JSONContent } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
 import Image from '@tiptap/extension-image';
@@ -93,8 +93,9 @@ import { preparePicture, uploadPicture } from './PackNode';
 import { EditorClassContext } from './context';
 import { Highlight, HighlightTool } from './Highlight';
 import { FormatKeys } from './formatKeys';
+import { ToolButton } from '../components/ToolButton';
 import { Glyph } from '../components/CommandIcons';
-import { commandTip } from '../lib/editorCommands';
+import { ADD_TIP, commandTip } from '../lib/editorCommands';
 import { Chevron } from '../components/Chevron';
 import { TextColor, TextColorTool } from './TextColor';
 import { IconNode, IconTool } from './Icons';
@@ -552,9 +553,7 @@ export const TOOL_FACE: Record<string, React.ReactNode> = {
 };
 // A toolbar button: its name for screen readers, and a tip with its shortcut if it has one.
 const BTN = (label: string, active: boolean, onClick: () => void, text: React.ReactNode, tip = label) => (
-  <button key={label} type="button" className={'tool' + (active ? ' on' : '')} aria-label={label} title={tip} onMouseDown={(e) => e.preventDefault()} onClick={onClick}>
-    {text}
-  </button>
+  <ToolButton key={label} label={label} tip={tip} on={active} onClick={onClick}>{text}</ToolButton>
 );
 
 // Older plain images become pictures, which have settings, crop and resizing.
@@ -588,9 +587,12 @@ export const TrailingLine = Extension.create({
 // The text tools, in their order: [key, tool, off]. `field`: the cursor is in an element's own text or
 // the instruction (the lesson's row acts on it), so the tools that can't apply there are off.
 type ToolAction = { open: boolean; run: () => void };
-type FormatOpts = { field: boolean; fieldTools?: 'all' | 'marks' | 'words' | 'card'; textOnly: boolean; idle?: boolean; definition?: () => void; link?: () => void; questions: ToolAction; add: ToolAction };
+type FormatOpts = { field: boolean; fieldTools?: RowField['tools']; textOnly: boolean; idle?: boolean; definition?: () => void; link?: () => void; questions: ToolAction; add: ToolAction };
 export function formatTools(editor: Editor, o: FormatOpts): [string, React.ReactNode, boolean][] {
   const f = o.field;
+  // The teacher's notes hold headings, lists and links to web pages besides the marks, and none of the language tools.
+  const notes = f && o.fieldTools === 'notes';
+  const line = f && !notes;
   const words = !f || o.fieldTools === 'all' || o.fieldTools === 'words' || o.fieldTools === 'card';
   const hasRef = !f || o.fieldTools === 'all';
   const linked = editor.isActive('lessonLink') || editor.isActive('link');
@@ -601,10 +603,10 @@ export function formatTools(editor: Editor, o: FormatOpts): [string, React.React
     ['strike', BTN('Strikethrough', editor.isActive('strike'), () => editor.chain().focus().toggleStrike().run(), TOOL_FACE.strike, commandTip('strike')), false],
     ['color', <TextColorTool key="c" editor={editor} />, false],
     ['highlight', <HighlightTool key="h" editor={editor} />, false],
-    ['heading', BTN('Heading', !f && editor.isActive('heading'), () => editor.chain().focus().toggleHeading({ level: 3 }).run(), TOOL_FACE.heading, commandTip('heading3', 'Heading')), f],
-    ['bullets', BTN('Bulleted list', !f && editor.isActive('bulletList'), () => editor.chain().focus().toggleBulletList().run(), TOOL_FACE.bullets, commandTip('bulletList')), f],
-    ['numbers', BTN('Numbered list', !f && editor.isActive('orderedList'), () => editor.chain().focus().toggleOrderedList().run(), TOOL_FACE.numbers, commandTip('numberedList')), f],
-    ['link', BTN(linked ? 'Change the link' : 'Link the selected words to another task or a web page', linked, () => o.link?.(), TOOL_FACE.link, commandTip('link', 'Link')), !words || !o.link],
+    ['heading', BTN('Heading', !line && editor.isActive('heading'), () => editor.chain().focus().toggleHeading({ level: 3 }).run(), TOOL_FACE.heading, commandTip('heading3', 'Heading')), line],
+    ['bullets', BTN('Bulleted list', !line && editor.isActive('bulletList'), () => editor.chain().focus().toggleBulletList().run(), TOOL_FACE.bullets, commandTip('bulletList')), line],
+    ['numbers', BTN('Numbered list', !line && editor.isActive('orderedList'), () => editor.chain().focus().toggleOrderedList().run(), TOOL_FACE.numbers, commandTip('numberedList')), line],
+    ['link', BTN(linked ? 'Change the link' : 'Link the selected words to another task or a web page', linked, () => o.link?.(), TOOL_FACE.link, commandTip('link', 'Link')), !(words || notes) || !o.link],
     ['ref', BTN('Refer to another activity or to Learner A or B, inside the sentence', editor.isActive('activityRef'), () => void insertActivityRef(editor), REF_TOOL_FACE, 'Refer to a task: a task number learners can click'), !hasRef],
     ['table', BTN('Insert a table', !f && editor.isActive('table'), () => (leaveSelection(editor), editor.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run()), TOOL_FACE.table, 'Table'), f],
     ['definition', BTN(editor.isActive('definition') ? 'Edit the definition' : 'Add a definition to the selected word', editor.isActive('definition'), () => o.definition?.(), TOOL_FACE.definition, 'Definition: select a word, then add its meaning'), !words || !o.definition],
@@ -615,12 +617,12 @@ export function formatTools(editor: Editor, o: FormatOpts): [string, React.React
           ['questions', <button key="q" type="button" className="tool tb-qs" aria-haspopup="dialog" aria-expanded={o.questions.open} aria-label="Questions" data-tip="Questions: gaps, choices, matching and more" onMouseDown={(e) => e.preventDefault()} onClick={o.questions.run}>{TOOL_FACE.questions}</button>, f],
         ] as [string, React.ReactNode, boolean][])
       : []),
-    ['pron', <ProsodyTool key="p" editor={editor} />, false],
-    ['symbols', <SymbolTool key="s" editor={editor} />, false],
+    ['pron', <ProsodyTool key="p" editor={editor} />, notes],
+    ['symbols', <SymbolTool key="s" editor={editor} />, notes],
     ['icons', <IconTool key="i" editor={editor} />, f],
     ...(!o.textOnly ? ([['add', (
-      <button key="add" type="button" className="tool tb-add tb-box" aria-haspopup="dialog" aria-expanded={o.add.open} data-tip="Everything you can add (/). You can also type / in the text." onMouseDown={(e) => e.preventDefault()} onClick={o.add.run}>
-        <Glyph icon="add" />
+      <button key="add" type="button" className="tool tb-add tb-box" aria-haspopup="dialog" aria-expanded={o.add.open} data-tip={ADD_TIP} onMouseDown={(e) => e.preventDefault()} onClick={o.add.run}>
+        <Glyph icon="add" size={14} />
         Add
       </button>
     ), f]] as [string, React.ReactNode, boolean][]) : []),
@@ -631,16 +633,14 @@ export function formatTools(editor: Editor, o: FormatOpts): [string, React.React
 // The tools where the teacher keeps them: on the bar, or behind the › arrow. A tool that can't apply
 // here is disabled (a fieldset disables everything in it), never hidden.
 function ToolSlots({ tools, place, moreOpen, setMoreOpen }: { tools: [string, React.ReactNode, boolean][]; place: (k: string) => string; moreOpen: boolean; setMoreOpen: (f: (v: boolean) => boolean) => void }) {
-  const shown = tools.filter(([k]) => place(k) === 'show');
   const more = tools.filter(([k]) => place(k) === 'more');
   const slot = ([k, n, off]: [string, React.ReactNode, boolean], extra = false) => off
     ? <fieldset key={k} className={'tb-slot tb-off' + (extra ? ' tb-extra' : '')} disabled>{n}</fieldset>
     : <span key={k} className={'tb-slot' + (extra ? ' tb-extra' : '')}>{n}</span>;
   return (
     <>
-      {shown.map((t) => slot(t))}
-      {moreOpen && more.length > 0 && <span className="tool-sep tb-extra-sep" aria-hidden="true" />}
-      {moreOpen && more.map((t) => slot(t, true))}
+      {/* Each tool keeps its place in the order, so with the arrow open + Add is still the last. */}
+      {tools.map((t) => (place(t[0]) === 'show' ? slot(t) : place(t[0]) === 'more' && moreOpen ? slot(t, true) : null))}
       {more.length > 0 && (
         <button type="button" className={'tool tb-more-arrow' + (moreOpen ? ' on' : '')} onMouseDown={(e) => e.preventDefault()} onClick={() => setMoreOpen((v) => !v)} aria-expanded={moreOpen} aria-label={moreOpen ? 'Fewer tools' : 'More tools'} data-tip={moreOpen ? `Fewer tools: hide ${more.length === 1 ? 'the extra tool' : `the ${more.length} extra tools`}` : `More tools: ${more.length} more`}>
           <svg width="14" height="14" viewBox="0 0 12 12" aria-hidden="true">
@@ -653,7 +653,7 @@ function ToolSlots({ tools, place, moreOpen, setMoreOpen }: { tools: [string, Re
   );
 }
 
-// The extra tools are behind the arrow by default, as in Google Slides; opening them is remembered on this device.
+// The tools a teacher keeps behind the arrow (Settings): opening them is remembered on this device.
 function useMoreOpen(): [boolean, (f: (v: boolean) => boolean) => void] {
   const [moreOpen, setMoreOpenState] = useState(() => {
     try {

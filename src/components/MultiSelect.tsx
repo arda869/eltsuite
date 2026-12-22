@@ -1,5 +1,6 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { createPortal } from 'react-dom';
+import { Chevron } from './Chevron';
 
 // A drop-down in the app's own style (the same look as Select) where you can tick more than one choice.
 // The value is a list; callers that store text can join it with ", ".
@@ -36,7 +37,7 @@ export function MultiSelect({ value, options, onChange, label, placeholder = 'Ch
   return <>
     <button ref={btn} type="button" className={'sel sel-multi ' + className + (open ? ' open' : '')} aria-haspopup="listbox" aria-expanded={open} aria-controls={open ? uid + '-list' : undefined} aria-label={`${label}: ${value.join(', ') || 'none chosen'}`} disabled={disabled} onClick={() => setOpen(o => !o)} onKeyDown={key}>
       <span className={'sel-v' + (value.length ? '' : ' empty')}>{value.length ? value.join(', ') : placeholder}</span>
-      <svg className="sel-chev" width="10" height="6" viewBox="0 0 10 6" aria-hidden="true"><path d="M1 1l4 4 4-4" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" /></svg>
+      <Chevron open={open} className="sel-chev" />
     </button>
     {open && createPortal(<div ref={list} className="sel-list" onKeyDown={key} style={{ left: at.left, top: at.top, width: at.width }}>
       <div id={uid + '-list'} role="listbox" aria-multiselectable="true" aria-label={label}>

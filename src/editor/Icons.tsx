@@ -145,7 +145,7 @@ export function IconTool({ editor }: { editor: Editor }) {
   }, [open]);
   return (
     <span className="hl-tool" ref={ref}>
-      <button type="button" className="tool" title="Add an icon" aria-label="Add an icon" onMouseDown={(e) => e.preventDefault()} onClick={() => setOpen((o) => !o)}>
+      <button type="button" className="tool" data-tip="Add an icon" aria-label="Add an icon" onMouseDown={(e) => e.preventDefault()} onClick={() => setOpen((o) => !o)}>
         <Glyph icon="emoji" />
       </button>
       {open && (
