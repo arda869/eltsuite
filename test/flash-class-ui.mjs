@@ -579,7 +579,7 @@ const cases = {
     await s.p.locator('.frame-veil').waitFor({ state: 'hidden' }).catch(() => {});
     await editor.click();
     await editor.press(await s.p.evaluate(() => navigator.platform.startsWith('Mac') ? 'Meta+ArrowDown' : 'Control+End'));
-    await s.p.locator('.task-editor .tb-add').first().click();
+    await s.p.locator('.lesson-tools-row .tb-add').first().click();
     // The Add window (SOW-016): Flashcards is one card in Words and pronunciation. Its ways are
     // ways to start it (Start as in its bar), so only the race is a kind of its own.
     const add = s.p.getByRole('dialog', { name: 'Add to the task', exact: true });

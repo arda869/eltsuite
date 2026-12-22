@@ -354,8 +354,11 @@ export function InstrEditor({ places = [], doc, text, classId: givenClass, lesso
             setDefOpen(true);
           }}
         ><Glyph icon="definition" /></ToolButton>}
-        <ToolButton label="Phonemic symbols (IPA)" tip="Phonemic symbols (IPA), British or American" onClick={() => editor.chain().focus().insertContent(newIpa(lastAccent())).run()}><Glyph icon="ipa" /></ToolButton>
-        <ToolButton label="Word stress" tip="Word stress: mark the stressed syllable" onClick={() => editor.chain().focus().insertContent(newStress('box')).run()}><Glyph icon="stress" /></ToolButton>
+        {/* Pronunciation adds both of these; on their own only where that tool is hidden. */}
+        {gate('pron') === 'hide' && <>
+          <ToolButton label="Phonemic symbols (IPA)" tip="Phonemic symbols (IPA), British or American" onClick={() => editor.chain().focus().insertContent(newIpa(lastAccent())).run()}><Glyph icon="ipa" /></ToolButton>
+          <ToolButton label="Word stress" tip="Word stress: mark the stressed syllable" onClick={() => editor.chain().focus().insertContent(newStress('box')).run()}><Glyph icon="stress" /></ToolButton>
+        </>}
         {gate('symbols') !== 'hide' && <SymbolTool editor={editor} />}
         {gate('pron') !== 'hide' && <ProsodyTool editor={editor} />}
         {tools === 'card' && onPicture && <><span className="tool-sep" aria-hidden="true" /><button type="button" className={'tool ne-pic' + (pictureOn ? ' on' : '')} data-tip="Add a picture to this card, or paste one" aria-label="Picture" aria-pressed={pictureOn} onMouseDown={(e) => e.preventDefault()} onClick={onPicture}><Glyph icon="picture" /><span>Picture</span></button></>}

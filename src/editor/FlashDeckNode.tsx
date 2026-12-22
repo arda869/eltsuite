@@ -18,13 +18,19 @@ function Setup({ node, update }: Pick<ElementProps, 'node' | 'update'>) {
 
 // A flashcard set brought into a task. The teacher chooses the set, how learners use the cards
 // and who works together; learners get the player (see TaskRenderer).
-function FlashDeckView({ node, editor, updateAttributes, selected }: NodeViewProps) {
+function FlashDeckView({ node, editor, getPos, updateAttributes, selected }: NodeViewProps) {
   const deck = (node.attrs.deck ?? null) as Deck | null;
+  // Bringing the set in moves its setup to the edit window, so the element is chosen and the window opens.
+  const start = (attrs: Record<string, unknown>) => {
+    updateAttributes(attrs);
+    const at = typeof getPos === 'function' ? getPos() : undefined;
+    if (attrs.deck && typeof at === 'number') editor.commands.setNodeSelection(at);
+  };
   return (
     <NodeViewWrapper className={'block-node deck-node' + (selected ? ' is-selected' : '')} contentEditable={false}>
       {deck && BAR_EDITORS.has(editor)
         ? <DeckPlayer deck={deck} use={(node.attrs.use ?? null) as DeckUse | null} deckKey={'n_' + (node.attrs.id ?? 'preview')} preview />
-        : <Setup node={node} update={updateAttributes} />}
+        : <Setup node={node} update={start} />}
     </NodeViewWrapper>
   );
 }

@@ -45,7 +45,8 @@
 .cf-compact .cf-pic-bar { left: 0; bottom: auto; top: calc(100% + 4px); }
 .ig:has(.ig-rich) { overflow: visible; }
 .ig:has(.ig-rich) .ig-head { border-radius: 16px 16px 0 0; }
-.ig-cell.ig-rich { align-items: center; }
+/* Words start at the top of their cell, so the bar over the one you write in stays clear of the row. */
+.ig-cell.ig-rich { align-items: flex-start; }
 .ig-cell.ig-rich:focus-within { z-index: 6; }
 
 /* Cards or Table */

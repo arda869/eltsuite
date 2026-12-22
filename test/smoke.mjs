@@ -724,6 +724,8 @@ const J = {
       await s.p.waitForFunction(n => document.querySelectorAll('.ca-editor-node').length > n, before);
       // A new activity starts from a filled example (src/communicative/examples.ts); moving on must not swap its picture for a line of text.
       await atEnd('Next line');
+      // A new activity stays open to edit until you click somewhere else.
+      await s.p.locator('.frame-body .ProseMirror > p', { hasText: 'Next line' }).last().click();
       const node = s.p.locator('.ca-editor-node').last();
       // Cue cards rest as a short summary inside the task (tracker 4.07): it stays when the cursor moves on.
       if (kind === 'Cue cards') {
@@ -8594,7 +8596,8 @@ const J = {
     await add.getByRole('option', { name: 'Add find someone who', exact: true }).click();
     const ca = p.locator('.ca-editor-node').last();
     await ca.locator('.ig').waitFor();
-    for (let i = 0; i < 3; i++) { await ca.locator(`.ig [data-cell="${i}:0"]`).click(); await p.keyboard.type('Row ' + (i + 1)); }
+    // Its rows start as examples: write over them.
+    for (let i = 0; i < 3; i++) { await ca.locator(`.ig [data-cell="${i}:0"]`).click(); await p.keyboard.press('Control+a'); await p.keyboard.type('Row ' + (i + 1)); }
     const rows = ca.locator('.ig-row:not(.ig-head):not(.ig-ghost)');
     const cells = () => rows.evaluateAll((l) => l.slice(0, 3).map((r) => r.querySelector('[data-cell]')?.textContent || r.querySelector('[data-cell]')?.value));
     const third = await rows.nth(2).boundingBox();
