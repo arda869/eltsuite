@@ -54,7 +54,14 @@ export function TaskStudio() {
   );
 }
 
+// Each recording opens an editor of its own, also when one leads to another (a slower version).
 export function SoundStudio() {
+  const { id = '' } = useParams();
+  const [query] = useSearchParams();
+  return <SavedRecording key={query.get('media') || id} />;
+}
+
+function SavedRecording() {
   const { id = '' } = useParams();
   const [query] = useSearchParams();
   const { user } = useAuth();

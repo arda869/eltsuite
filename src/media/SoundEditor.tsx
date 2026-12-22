@@ -1,7 +1,7 @@
 import './session-window.css';
 import { AiMark } from '../components/AiMark';
 import { RecordingTranscript } from './RecordingTranscript';
-import { effectCaption, recordingScript } from '../lib/recordingScript';
+import { effectCaption, recordingEditorUrl, recordingScript } from '../lib/recordingScript';
 import { expandSavedSongScript, songScriptLines } from '../lib/songScript';
 import { transcribeRecording } from '../lib/speech';
 import { nextSpeaker, transcriptTimeline } from '../lib/transcriptTimeline';
@@ -15,21 +15,25 @@ import type { Where } from './AddWhere';
 import { useEditorLeft } from './returnFocus';
 import { EffectMenu } from './EffectMenu';
 import { CountIn, letGo as letMicGo, MicInput, MicMeter, micError, openMic, Prompter, useCountChoice, useCountIn, useMicCheck, type Mic } from './TakeCheck';
-import { closeGap, fitStretch, keepPlace } from '../lib/timelineEdits';
+import { addTime, closeGap, cutTime, fitStretch, keepPlace, takeSilence } from '../lib/timelineEdits';
+import { addRepeats, MOST_POINTS, nextMarker, pausePoints, savedPoints, shortenPauses, slower, slowName, type Span } from '../lib/listening';
+import { evenGain } from '../lib/loudness';
+import { fileName, scriptFile, srtFile, vttFile, wavFile } from '../lib/soundFiles';
+import { BeforeAfter, canEven, DipLine, DownloadCard, lengthWords, Levels, levelKey, ListeningTools, MarkerCard, NoiseFiner, SlowerWindow, type FileKind, type Level, type Sample } from './ListeningTools';
 import { speechTimeline, type SpeechInsertion } from '../lib/speechTimeline';
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 // Record with others opens the Record together window; it loads only when asked for.
 const RecordTogether = lazy(() => import('../pages/StudioSession').then((m) => ({ default: m.RecordTogether })));
 import { bufferOf, decodeSound, reduceEcho, toMono, type NoiseLevel, type PeakIndex } from '../lib/sound';
 import { samplesOf, sfxSamples, useMySfx } from '../lib/sfxAudio';
-import { clipEnd, clipLen, projectLen, SFX, stackRows, VOICE_FX, type Clip, type Line, type Project, type Track, type VoiceFx } from '../lib/mix';
+import { clipEnd, clipLen, DIPS, dipDb, mixdown, projectLen, SFX, speechDips, stackRows, VOICE_FX, type Clip, type Dip, type Line, type Marker, type Project, type Track, type VoiceFx } from '../lib/mix';
 import { encodeMp3, SOUND_QUALITY, storedPerMinute, type SoundQuality } from '../lib/audioEncode';
-import { cleanNoise, type Mixer, type Wave } from '../lib/soundJobs';
+import { cleanNoise, cleanPart, openMixer, stretched, type Mixer, type Wave } from '../lib/soundJobs';
 import { useLiveMix } from './useLiveMix';
 import { MixPlayer } from './mixPlayer';
 import { drawWave, sourcePeaks } from './wave';
 import { saveTracks, type OpenedProject, type TrackRef } from './trackStore';
-import { archiveAdd, formatBytes, resourceFolderForClass, saveSound, saveStemResources, type SongStemBlobs, type StemSource, type ScriptLine } from '../lib/archive';
+import { archiveAdd, formatBytes, resourceFolderForClass, saveSound, saveStemResources, type PausePoint, type SongStemBlobs, type StemSource, type ScriptLine } from '../lib/archive';
 import { useAuth } from '../lib/auth';
 import { newId } from '../lib/tasks';
 import { askChoice, askText } from '../lib/ask';
@@ -51,7 +55,7 @@ import { SuggestionInput } from '../components/SuggestionInput';
 export type SoundSource = { opened?: OpenedProject; songStems?:boolean;songVocalsMuted?:boolean; timedScript?: ScriptLine[]; blank?: boolean; buffer: AudioBuffer; name: string; marks?: number[]; script?: string[]; roomDb?: number; recorded?: boolean; file?: File; extra?: { name: string; buffer: AudioBuffer; at: number }[]; at?: number };
 export type SavedSound = { mediaId: string; archiveId: string; title: string; script: ScriptLine[] };
 export type Use = { cls: string; lesson: string; task: string };
-export type ReplaceTarget = { name: string; uses: () => Promise<Use[]>; run: (blob: Blob, meta: { script: ScriptLine[]; duration: number; stemSource?:StemSource; project?: string }, onProgress: (p: number) => void) => Promise<void> };
+export type ReplaceTarget = { name: string; uses: () => Promise<Use[]>; run: (blob: Blob, meta: { script: ScriptLine[]; duration: number; stemSource?:StemSource; project?: string; pauses?: PausePoint[] }, onProgress: (p: number) => void) => Promise<void> };
 
 const savedQ = (): SoundQuality => {
   try {
@@ -65,7 +69,7 @@ const qualityChosen = () => { try { return !!localStorage.getItem('ll.soundQuali
 // Whether the teacher keeps the script open: their last choice in this browser, '' until they have made one.
 const scriptChoice = (): 'open' | 'closed' | '' => { try { const v = localStorage.getItem('ll.scriptPanel'); return v === 'open' || v === 'closed' ? v : ''; } catch { return ''; } };
 type Progress = { stage: string; p: number };
-type Pick = { kind: 'clip'; track: string; id: string } | { kind: 'line'; id: string } | { kind: 'track'; id: string } | null;
+type Pick = { kind: 'clip'; track: string; id: string } | { kind: 'line'; id: string } | { kind: 'track'; id: string } | { kind: 'marker'; id: string } | null;
 
 const newTrack = (name: string, kind: Track['kind'] = 'voice'): Track => ({ id: newId(), name, kind, clips: [], gain: 1, mute: false, solo: false, noise: 0, echo: 0 });
 
@@ -214,15 +218,18 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
   };
   const setClip = (tid: string, cid: string, patch: Partial<Clip>, group?: string) => edit((x) => ({ ...x, tracks: x.tracks.map((t) => (t.id !== tid ? t : { ...t, clips: t.clips.map((c) => (c.id === cid ? { ...c, ...patch } : c)) })) }), group);
   const setTrack = (tid: string, patch: Partial<Track>, group?: string) => edit((x) => ({ ...x, tracks: x.tracks.map((t) => (t.id === tid ? { ...t, ...patch } : t)) }), group);
+  const setMarker = (id: string, patch: Partial<Marker>, group?: string) => edit((x) => ({ ...x, markers: x.markers?.map((m) => (m.id === id ? { ...m, ...patch } : m)) }), group);
   const setLine = (id: string, patch: Partial<Line>, group?: string) => edit((x) => ({ ...x, lines: x.lines.map((l) => (l.id === id ? { ...l, ...patch } : l)) }), group);
 
   // ------------------------------------------------------------ cleaning a track (noise, echo)
   const cleaned = useRef<Record<string, Float32Array>>({});
   const cleaning = useRef<Record<string, boolean>>({});
   const [cleanBusy, setCleanBusy] = useState('');
-  const variant = (src: string, noise: 0 | 1 | 2, echo: 0 | 1 | 2) => `${src}~${noise}${echo}`;
+  const variant = (src: string, noise: number, echo: 0 | 1 | 2) => `${src}~${noise}~${echo}`;
   // The sounds as heard: each track's sources with its noise and echo settings.
-  const heard = useMemo(() => {
+  const dirty = useRef(false), waiting = useRef(false); // a sound is still being cleaned; or that, or a voice measured
+  const clean = useMemo(() => {
+    dirty.current = false;
     const out: Record<string, Float32Array> = { ...sources.current };
     const tracks = p.tracks.map((t) => {
       if (!t.noise && !t.echo) return t;
@@ -238,7 +245,7 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
             if (t.noise && !denoised && !cleaning.current[noiseKey]) {
               cleaning.current[noiseKey] = true;
               setCleanBusy('Cleaning up the sound…');
-              void cleanNoise(raw, rate, t.noise as NoiseLevel, (q) => setCleanBusy(`Cleaning up the sound… ${Math.round(q * 100)}%`)).then((y) => {
+              void cleanNoise(raw, rate, t.noise, (q) => setCleanBusy(`Cleaning up the sound… ${Math.round(q * 100)}%`)).then((y) => {
                 cleaned.current[noiseKey] = y;
                 setCleanBusy('');
                 bumpSrc((n) => n + 1);
@@ -246,7 +253,7 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
             }
             if (denoised) cleaned.current[key] = t.echo ? reduceEcho(denoised, rate, t.echo as NoiseLevel) : denoised;
           }
-          if (!cleaned.current[key]) return c;
+          if (!cleaned.current[key]) return (dirty.current = true), c;
           out[key] = cleaned.current[key];
           return { ...c, src: key };
         }),
@@ -254,8 +261,33 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
     });
     return { sources: out, project: { ...p, tracks } };
   }, [p, srcVer, rate]);
+  // Even out voices: how loud each track is, measured in the worker and kept until its clips change.
+  const [levels, setLevels] = useState<Record<string, Level>>({});
+  const heard = useMemo(() => {
+    if (!clean.project.tracks.some((t) => t.even && canEven(t))) return clean;
+    return { ...clean, project: { ...clean.project, tracks: clean.project.tracks.map((t) => (t.even && canEven(t) && levels[t.id] ? { ...t, level: evenGain(levels[t.id].lufs) } : t)) } };
+  }, [clean, levels]);
   const [dragId, setDragId] = useState(''); // the clip being moved: lifted, so it reads as in the hand
   const { mix, settled, mixer } = useLiveMix(heard, rate, !!dragId);
+  const unmeasured = (t: Track) => t.even && canEven(t) && t.clips.length > 0 && levels[t.id]?.key !== levelKey(t);
+  waiting.current = dirty.current || clean.project.tracks.some(unmeasured);
+  const measuring = useRef(new Map<string, string>());
+  useEffect(() => {
+    if (dragId) return;
+    for (const t of clean.project.tracks.filter(unmeasured)) {
+      const key = levelKey(t);
+      if (measuring.current.get(t.id) === key) continue;
+      measuring.current.set(t.id, key);
+      void mixer().loudness(t, clean.sources).then((lufs) => { if (measuring.current.get(t.id) === key) setLevels((x) => ({ ...x, [t.id]: { key, lufs } })); }, () => measuring.current.delete(t.id));
+    }
+  }, [clean, levels, dragId]); // eslint-disable-line react-hooks/exhaustive-deps
+  const heardNow = useRef(heard);
+  heardNow.current = heard;
+  // Everything asked of the sound is in it: each track cleaned, each voice measured.
+  const soundReady = async () => {
+    for (let k = 0; k < 6000 && waiting.current; k++) await new Promise((r) => setTimeout(r, 100));
+    return heardNow.current;
+  };
   const total = Math.max(projectLen(p), 0.2);
 
   // ------------------------------------------------------------ playing
@@ -361,28 +393,11 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
   };
   // Silence at the playhead pushes everything after it along, and shows as its own clip.
   // Silence at a point: everything after it moves along, and clips there are split.
-  const withSilence = (x: Project, t: number, d: number, target: string | undefined, sil: Clip): Project => ({
-      ...x,
-      tracks: x.tracks.map((tr) => ({
-        ...tr,
-        clips: [
-          ...tr.clips.flatMap((c) => {
-            if (clipEnd(c) <= t + 1e-6) return [c];
-            if (c.at >= t - 1e-6) return [{ ...c, at: c.at + d }];
-            const cut = c.a + (t - c.at);
-            return [
-              { ...c, b: cut, fadeOut: 0 },
-              { ...c, id: newId(), a: cut, at: t + d, fadeIn: 0 },
-            ];
-          }),
-          ...(tr.id === target ? [sil] : []),
-        ],
-      })),
-      lines: x.lines.map((l) => (l.a >= t ? { ...l, a: l.a + d, b: l.b + d } : l.b > t ? { ...l, b: l.b + d } : l)),
-  });
+  const withSilence = (x: Project, t: number, d: number, target: string | undefined, sil: Clip) => addTime(x, t, d, target, sil, newId);
+  const needSilence = () => { if (!sources.current.silence) addSource('silence', new Float32Array(Math.round(rate * 120)), 'Silence'); };
   const silTrack = (want?: string) => (want && p.tracks.find((t) => t.id === want && t.kind === 'voice') ? want : pickedTrack?.kind === 'voice' ? pickedTrack.id : p.tracks.find((tr) => tr.kind === 'voice')?.id);
   const insertSilence = (d: number, t = head, want?: string) => {
-    if (!sources.current.silence) addSource('silence', new Float32Array(Math.round(rate * 120)), 'Silence');
+    needSilence();
     const target = silTrack(want);
     const sil: Clip = { id: newId(), src: 'silence', a: 0, b: d, at: t, gain: 1, fx: '', fadeIn: 0, fadeOut: 0 };
     edit((x) => withSilence(x, t, d, target, sil));
@@ -413,20 +428,16 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
     keyPlace.current = (all[i + 1] ?? all[i - 1])?.dataset.thing ?? 'head:' + names.indexOf(r?.querySelector('.sx-tname') as Element);
   };
   const removePicked = () => {
-    if (pick && pick.kind !== 'track') say(pick.kind === 'line' ? 'Line removed.' : 'Clip removed.');
+    if (pick && pick.kind !== 'track') say(pick.kind === 'line' ? 'Line removed.' : pick.kind === 'marker' ? 'Marker removed.' : 'Clip removed.');
     // Taking out a silence closes the gap it made.
     if (pick?.kind === 'clip' && pickedClip?.src === 'silence') {
-      const a = pickedClip.at;
-      const d = clipLen(pickedClip);
-      edit((x) => ({
-        ...x,
-        tracks: x.tracks.map((t) => ({ ...t, clips: t.clips.filter((c) => c.id !== pickedClip.id).map((c) => (c.at >= a + d - 1e-6 ? { ...c, at: c.at - d } : c)) })),
-        lines: x.lines.map((l) => (l.a >= a + d - 1e-6 ? { ...l, a: l.a - d, b: l.b - d } : l)),
-      }));
+      const id = pickedClip.id;
+      edit((x) => takeSilence(x, id));
       setPick(null);
       return;
     }
     if (pick?.kind === 'clip') edit((x) => ({ ...x, tracks: x.tracks.map((t) => (t.id === pick.track ? { ...t, clips: t.clips.filter((c) => c.id !== pick.id) } : t)) }));
+    else if (pick?.kind === 'marker') edit((x) => ({ ...x, markers: x.markers?.filter((m) => m.id !== pick.id) }));
     else if (pick?.kind === 'line') edit((x) => ({ ...x, lines: x.lines.filter((l) => l.id !== pick.id) }));
     else if (pick?.kind === 'track' && p.tracks.filter((t) => t.kind === 'voice').length > 1 && pickedTrack?.kind === 'voice') edit((x) => ({ ...x, tracks: x.tracks.filter((t) => t.id !== pick.id) }));
     setPick(null);
@@ -453,11 +464,13 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
   const [said, setSaid] = useState('');
   const say = (text: string) => setSaid((was) => (was === text ? text + '\u00a0' : text)); // the same words again are said again
   const [note, setNoteText] = useState('');
+  const [noteAct, setNoteAct] = useState<{ label: string; go: () => void } | null>(null);
   const noteTimer = useRef(0);
-  const setNote = (text: string) => {
+  const setNote = (text: string, act: { label: string; go: () => void } | null = null) => {
     window.clearTimeout(noteTimer.current);
     setNoteText(text);
-    noteTimer.current = window.setTimeout(() => setNoteText(''), 12000);
+    setNoteAct(act);
+    if (!act) noteTimer.current = window.setTimeout(() => setNoteText(''), 12000);
   };
   useEffect(() => () => window.clearTimeout(noteTimer.current), []);
   // The selection, cut out of every track, and said.
@@ -468,25 +481,8 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
   };
   // Take a stretch out of everything (clips and lines), closing the gap.
   const cutRange = (a: number, b: number) => {
-    const d = b - a;
-    if (d < 0.02) return;
-    edit((x) => ({
-      ...x,
-      tracks: x.tracks.map((t) => ({
-        ...t,
-        clips: t.clips.flatMap((c) => {
-          const s = c.at;
-          const e = clipEnd(c);
-          if (e <= a) return [c];
-          if (s >= b) return [{ ...c, at: c.at - d }];
-          const out: Clip[] = [];
-          if (s < a) out.push({ ...c, b: c.a + (a - s), fadeOut: 0 });
-          if (e > b) out.push({ ...c, id: newId(), a: c.a + (b - s), at: a, fadeIn: 0 });
-          return out;
-        }),
-      })),
-      lines: x.lines.flatMap((l) => (l.b <= a ? [l] : l.a >= b ? [{ ...l, a: l.a - d, b: l.b - d }] : l.a < a && l.b > b ? [{ ...l, b: l.b - d }] : l.a < a ? [{ ...l, b: a }] : l.b > b ? [{ ...l, a, b: l.b - d }] : [])),
-    }));
+    if (b - a < 0.02) return;
+    edit((x) => cutTime(x, a, b, newId));
     setHead(a);
     setSel(null);
   };
@@ -547,6 +543,83 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
     edit((x) => ({ ...x, tracks: x.tracks.map((t) => (t.id !== pick.track ? t : { ...t, clips: [...t.clips.filter((c) => c.id !== pickedClip.id).map((c) => (c.at >= clipEnd(pickedClip) - 0.01 ? { ...c, at: c.at - shift } : c)), ...parts] })) }));
     setTightened(s.length - 1);
   };
+  // ------------------------------------------------------------ listening tools
+  const markers = p.markers ?? [];
+  const pickedMarker = pick?.kind === 'marker' ? markers.find((m) => m.id === pick.id) ?? null : null;
+  const [card, setCard] = useState(''); // the marker whose card is open
+  const cardMarker = markers.find((m) => m.id === card);
+  const flagOf = (id: string) => root.current?.querySelector<HTMLElement>(`.sx-flag[data-marker="${id}"]`);
+  const addMarker = () => {
+    const m: Marker = { id: newId(), t: Math.round(Math.min(head, total) * 1000) / 1000, name: nextMarker(p) };
+    edit((x) => ({ ...x, markers: [...(x.markers ?? []), m] }));
+    setPick({ kind: 'marker', id: m.id });
+    say(`${m.name} added at ${short(m.t)}.`);
+  };
+  const openMarker = (m: Marker) => {
+    setPick({ kind: 'marker', id: m.id });
+    setSel(null);
+    // Its flag first comes into view.
+    const s = scroller.current, x = X(m.t);
+    if (s && (x < s.scrollLeft || x > s.scrollLeft + vw - 24)) s.scrollLeft = Math.max(0, x - vw / 3);
+    window.setTimeout(() => setCard(m.id), 0);
+  };
+  const closeCard = () => { const id = card; setCard(''); window.setTimeout(() => { if (!document.activeElement || document.activeElement === document.body) flagOf(id)?.focus(); }, 0); };
+  const markerDown = (m: Marker) => (e: React.PointerEvent) => {
+    if (e.button !== 0) return;
+    e.stopPropagation();
+    setPick({ kind: 'marker', id: m.id });
+    setSel(null);
+    const x0 = e.clientX, t0 = T(x0), group = 'marker-' + m.id + '-' + Date.now();
+    let moved = false;
+    const mv = (ev: PointerEvent) => {
+      if (!moved && Math.abs(ev.clientX - x0) < 3) return;
+      if (!moved) setHeldLen(viewLen), setCard('');
+      moved = true;
+      setGuide(null);
+      setMarker(m.id, { t: Math.max(0, Math.min(total, snap(m.t + T(ev.clientX) - t0, ev.altKey, [m.t]))) }, group);
+    };
+    const up = () => {
+      window.removeEventListener('pointermove', mv);
+      window.removeEventListener('pointerup', up);
+      setHeldLen(0);
+      dragged.current = moved;
+    };
+    dragged.current = false;
+    window.addEventListener('pointermove', mv);
+    window.addEventListener('pointerup', up);
+  };
+  const dragged = useRef(false); // the click that ends a drag doesn’t open the card
+  const evenAll = (on: boolean) => edit((x) => ({ ...x, tracks: x.tracks.map((t) => (canEven(t) ? { ...t, even: on } : t)) }));
+  const repeats = (how: 'line' | number) => {
+    needSilence();
+    const { project, added } = addRepeats(p, how, newId);
+    if (!added) return setNote('Every line has its gap already.');
+    edit(() => project);
+    setNote(`${added} ${added === 1 ? 'gap' : 'gaps'} added. Ctrl Z takes ${added === 1 ? 'it' : 'them'} out.`);
+  };
+  const shorten = (pauses: Span[], keep: number) => {
+    const { project, count, saved } = shortenPauses(p, pauses, keep, newId);
+    edit(() => project);
+    setNote(`${count} ${count === 1 ? 'pause' : 'pauses'} shortened. The recording is ${lengthWords(saved)} shorter. Ctrl Z puts ${count === 1 ? 'it' : 'them'} back.`);
+  };
+  // Six seconds of one track, from the selection or the playhead, as recorded and as cleaned. Only that much is
+  // cleaned, with the background of the whole sound, so it starts quickly on a long track.
+  const sample = async (tr: Track): Promise<Sample | null> => {
+    const clips = tr.clips.filter((c) => c.src !== 'silence' && sources.current[c.src]);
+    if (!clips.length) return null;
+    const end = Math.max(...clips.map(clipEnd)), len = Math.min(6, sel ? Math.max(0.5, sel.b - sel.a) : 6);
+    let a = Math.max(0, Math.min(sel?.a ?? head, end - len));
+    if (!clips.some((c) => c.at < a + len && clipEnd(c) > a)) a = Math.min(...clips.filter((c) => c.at >= a).map((c) => c.at));
+    const parts = clips.filter((c) => c.at < a + len && clipEnd(c) > a).map((c) => {
+      const s = Math.max(c.at, a), e = Math.min(clipEnd(c), a + len);
+      return { c, from: Math.round((c.a + s - c.at) * rate), to: Math.round((c.a + e - c.at) * rate), at: s - a, len: e - s };
+    });
+    const as = (pick: (i: number) => Float32Array) => mixdown({ tracks: [{ ...tr, music: true, under: false, mute: false, solo: false, clips: parts.map((x, i) => ({ ...x.c, id: 'part' + i, src: 'part' + i, a: 0, b: x.len, at: x.at, fadeIn: 0, fadeOut: 0 })) }], lines: [], gain: 1, loud: false }, Object.fromEntries(parts.map((_, i) => ['part' + i, pick(i)])), rate, Object.fromEntries(parts.map((_, i) => ['part' + i, String(++sampleRun.current)])), len).slice(0, Math.round(len * rate));
+    const raw = parts.map((x) => sources.current[x.c.src].slice(x.from, x.to));
+    const done = await Promise.all(parts.map(async (x) => reduceEcho(await cleanPart(sources.current[x.c.src], rate, tr.noise, x.from, x.to), rate, tr.echo)));
+    return { before: as((i) => raw[i]), after: as((i) => done[i]) };
+  };
+  const sampleRun = useRef(0);
   // Sound effects go on their lane at the playhead.
   const addSfx = async (k: string) => {
     const mine = k.startsWith('u:') ? mySfx.find((x) => 'u:' + x.id === k) : null;
@@ -866,7 +939,7 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
               : [...x.tracks.filter((t) => t.kind === 'voice'), { ...newTr, clips: [clip] }, ...x.tracks.filter((t) => t.kind !== 'voice')];
             return { ...x, tracks, lines: lines2 };
           });
-          if (autoScript && !open.size && !lines.length) void makeTranscript(clip);
+          if (autoScript && !open.size && !lines.length && !target?.music) void makeTranscript(clip);
         } catch {
           setRecError('We couldn’t read the recording. Try again.');
         }
@@ -949,6 +1022,7 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
       const mod = e.metaKey || e.ctrlKey;
       const k = e.key.toLowerCase();
       // While it counts in, Escape stops it and nothing else happens.
+      if (el.closest('.sx-card, .lt-files') && !mod) return; // a card on top has its own keys
       if (count.left) return e.preventDefault(), e.stopPropagation(), void (e.key === 'Escape' && count.stop());
       if (mod && k === 's') return e.preventDefault(), void (e.repeat || quickSave());
       if (saving) return;
@@ -993,13 +1067,19 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
           return say(`${t.name}’s clip now starts at ${short(at)}.`);
         }
         if ((e.key === 'Delete' || e.key === 'Backspace') && !sel) leaveThing(ringed);
+      } else if (el.matches('.sx-flag:focus-visible') && pickedMarker && !mod && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
+        e.preventDefault(), e.stopPropagation();
+        const by = (e.key === 'ArrowLeft' ? -1 : 1) * (e.shiftKey ? 1 : 0.1), t = Math.max(0, Math.min(total, pickedMarker.t + by));
+        setMarker(pickedMarker.id, { t }, 'key:marker' + pickedMarker.id);
+        return say(`${pickedMarker.name} at ${short(t)}.`);
       } else if (e.code === 'Space' && !rec && el.matches('button, summary, a') && el.matches(':focus-visible')) return; // Space works the button the keyboard is on
-      const edges = [0, ...p.tracks.flatMap((t) => t.clips.flatMap((c) => [c.at, clipEnd(c)])), ...p.lines.flatMap((l) => [l.a, l.b])].sort((a, b) => a - b);
+      const edges = [0, ...p.tracks.flatMap((t) => t.clips.flatMap((c) => [c.at, clipEnd(c)])), ...p.lines.flatMap((l) => [l.a, l.b]), ...markers.map((m) => m.t)].sort((a, b) => a - b);
       if (e.key === '?' || (mod && e.key === '/')) return e.preventDefault(), setKeysOpen((v) => !v);
       if (e.code === 'Space' && e.shiftKey && sel && !rec) return e.preventDefault(), playFrom(sel.a, sel.b);
       if (mod && k === 'a') return e.preventDefault(), setSel({ a: 0, b: total });
       if (mod && e.shiftKey && k === 'x' && sel) return e.preventDefault(), keepRange(sel.a, sel.b);
       if (!mod && k === 'g') return setSilMode((v) => !v);
+      if (!mod && k === 'p' && !rec) return e.repeat || !hasSound ? undefined : addMarker();
       if (!mod && k === 'i') return setSel((x) => ({ a: head, b: Math.max(head + 0.05, x?.b ?? total) }));
       if (!mod && k === 'o') return setSel((x) => ({ a: Math.min(x?.a ?? 0, head - 0.05), b: head }));
       if (!mod && e.key === ',') return setHead((h) => Math.max(0, h - 0.1));
@@ -1071,29 +1151,42 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
   const est = (total / 60) * storedPerMinute(quality) * (p.tracks.some((t) => t.songRole === 'vocals') ? 3 : 1);
   const usedSounds = [...new Set(p.tracks.flatMap((t) => t.clips.map((c) => c.src)))].filter((s) => s !== 'silence' && sources.current[s]);
   const estTracks = usedSounds.filter((s) => !keptTracks.current.has(s)).reduce((n, s) => n + (sources.current[s].length / rate / 60) * storedPerMinute('clear'), 0);
-  const produce = async () => {
-    // wait for any cleaning still going on
-    for (let k = 0; k < 600 && cleanBusy; k++) await new Promise((r) => setTimeout(r, 100));
-    setSaving({ stage: 'Putting it together', p: 0.05 });
-    const hasStems=p.tracks.some(t=>t.songRole==='vocals'),solo=p.tracks.some(t=>t.solo);
-    const vocalsOff=hasStems&&!p.tracks.some(t=>t.songRole==='vocals'&&!t.mute&&(!solo||t.solo));
+  // The files of a recording: the sound learners hear, a song’s vocals and backing, and each raw sound, side by side.
+  type Made = { blob: Blob; stems?: SongStemBlobs; vocalsOff: boolean; duration: number; sc: ScriptLine[]; pauses: PausePoint[]; project: Promise<string | undefined> };
+  const makeFiles = async (o: { p: Project; heard: typeof heard; mixer: Mixer; mix?: () => Promise<Float32Array>; sources: Record<string, Float32Array>; names: Record<string, string>; saved: Map<string, TrackRef> }, step: (q: number) => void): Promise<Made> => {
+    const hasStems=o.p.tracks.some(t=>t.songRole==='vocals'),solo=o.p.tracks.some(t=>t.solo);
+    const vocalsOff=hasStems&&!o.p.tracks.some(t=>t.songRole==='vocals'&&!t.mute&&(!solo||t.solo));
     // Keep the full master; the saved player opens with the teacher's vocals setting.
-    const master=hasStems?{...heard.project,tracks:heard.project.tracks.map(t=>({...t,solo:false,...(t.songRole==='vocals'?{mute:false}:{})}))}:heard.project;
-    const out = hasStems ? await mixer().once(master, heard.sources) : await settled();
-    setSaving({ stage: 'Making it smaller', p: 0.08 });
-    // The sound learners hear, a song’s vocals and backing, and each raw sound, side by side.
-    const project = saveTracks(classId, p, sources.current, names.current, rate, keptTracks.current).catch((e) => { console.warn('The separate tracks were not kept', e); return undefined; });
-    const version=(vocals:boolean)=>({...heard.project,tracks:heard.project.tracks.map(t=>({...t,solo:false,mute:vocals?t.songRole!=='vocals':t.songRole==='vocals'||t.mute}))});
+    const master=hasStems?{...o.heard.project,tracks:o.heard.project.tracks.map(t=>({...t,solo:false,...(t.songRole==='vocals'?{mute:false}:{})}))}:o.heard.project;
+    const out = hasStems || !o.mix ? await o.mixer.once(master, o.heard.sources) : await o.mix();
+    step(0);
+    const project = saveTracks(classId, o.p, o.sources, o.names, rate, o.saved).catch((e) => { console.warn('The separate tracks were not kept', e); return undefined; });
+    const version=(vocals:boolean)=>({...o.heard.project,tracks:o.heard.project.tracks.map(t=>({...t,solo:false,mute:vocals?t.songRole!=='vocals':t.songRole==='vocals'||t.mute}))});
     const [blob, stems] = await Promise.all([
-      encodeMp3(out, rate, quality, (q) => setSaving({ stage: 'Making it smaller', p: 0.08 + q * 0.62 })),
+      encodeMp3(out, rate, quality, step),
       // Keep vocal audio even if the teacher muted its track for this saved mix.
       hasStems ? (async (): Promise<SongStemBlobs> => {
-        const [vocals, instrumental] = await Promise.all([true, false].map(async (v) => encodeMp3(await mixer().once(version(v), heard.sources), rate, quality)));
+        const [vocals, instrumental] = await Promise.all([true, false].map(async (v) => encodeMp3(await o.mixer.once(version(v), o.heard.sources), rate, quality)));
         return { vocals, instrumental };
       })() : undefined,
     ]);
-    const sc = recordingScript(p);
-    return { blob, stems, vocalsOff, duration: +(out.length / rate).toFixed(2), sc, name: title.trim() || 'Recording', base: 0.7, project };
+    return { blob, stems, vocalsOff, duration: +(out.length / rate).toFixed(2), sc: recordingScript(o.p), pauses: savedPoints(o.p), project };
+  };
+  const produce = async () => {
+    setSaving({ stage: 'Putting it together', p: 0.05 });
+    const now = await soundReady(); // any cleaning or measuring still going on
+    const made = await makeFiles({ p, heard: now, mixer: mixer(), mix: settled, sources: sources.current, names: names.current, saved: keptTracks.current }, (q) => setSaving({ stage: 'Making it smaller', p: 0.08 + q * 0.62 }));
+    return { ...made, name: title.trim() || 'Recording', base: 0.7 };
+  };
+  // A new recording in the same class and folder, with its place in My Files.
+  const store = async (made: Made, name: string, step: (stage: string, q: number) => void) => {
+    const { blob, stems, vocalsOff, duration, sc, pauses, project } = made;
+    const stemSource=stems?await saveStemResources(user!.uid,classId,name,folder,stems,sc,duration,vocalsOff):undefined;
+    step('Uploading', 0);
+    const { mediaId, bytes } = await saveSound(classId, blob, { title: name, script: sc, duration, pauses, ...(stemSource?{stems:stemSource.stems}:{}), project }, (q) => step('Uploading', q * 0.9));
+    step('Adding it to My Files', 0.93);
+    const archiveId = await archiveAdd(user!.uid, { kind: 'audio', name, folder:await resourceFolderForClass(user!.uid,classId,folder), tags: [], size: Math.round((bytes * 4) / 3), home: { classId, mediaId }, script: sc, duration });
+    return { mediaId, archiveId };
   };
   // Without a connection a save would wait and never say so.
   const online = () => { if (navigator.onLine === false) throw Error('No connection'); };
@@ -1106,13 +1199,10 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
     setError('');
     try {
       online();
-      const { blob, stems, vocalsOff, duration, sc, name, base, project } = await produce();
+      const { name, base, ...made } = await produce();
       online();
-      const stemSource=stems?await saveStemResources(user.uid,classId,name,folder,stems,sc,duration,vocalsOff):undefined;
-      setSaving({ stage: 'Uploading', p: base });
-      const { mediaId, bytes } = await saveSound(classId, blob, { title: name, script: sc, duration, ...(stemSource?{stems:stemSource.stems}:{}), project }, (q) => setSaving({ stage: 'Uploading', p: base + q * (0.97 - base) }));
-      setSaving({ stage: 'Adding it to My Files', p: 0.98 });
-      const archiveId = await archiveAdd(user.uid, { kind: 'audio', name, folder:await resourceFolderForClass(user.uid,classId,folder), tags: [], size: Math.round((bytes * 4) / 3), home: { classId, mediaId }, script: sc, duration });
+      const { mediaId, archiveId } = await store(made, name, (stage, q) => setSaving({ stage, p: base + q * (1 - base) }));
+      const { sc } = made;
       setSaving({ stage: 'Saved', p: 1 });
       await endDraft();
       onSaved({ mediaId, archiveId, title: name, script: sc }, leaving.current === 'mark');
@@ -1154,13 +1244,13 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
     setError('');
     try {
       online();
-      const { blob, stems, vocalsOff, duration, sc, base, project: keeping } = await produce();
+      const { blob, stems, vocalsOff, duration, sc, pauses, base, project: keeping } = await produce();
       setSaving({ stage: 'Keeping each track', p: base });
       const project = await keeping; // the old recording stays whole until everything is ready
       online();
       const stemSource=stems&&user?await saveStemResources(user.uid,classId,title.trim()||replace.name,folder,stems,sc,duration,vocalsOff):undefined;
       setSaving({ stage: 'Replacing it everywhere', p: base });
-      await replace.run(blob, { script: sc, duration, ...(stemSource?{stemSource}:{}), ...(project?{project}:{}) }, (q) => setSaving({ stage: 'Replacing it everywhere', p: base + q * (0.99 - base) }));
+      await replace.run(blob, { script: sc, duration, pauses, ...(stemSource?{stemSource}:{}), ...(project?{project}:{}) }, (q) => setSaving({ stage: 'Replacing it everywhere', p: base + q * (0.99 - base) }));
       setSaving({ stage: 'Saved', p: 1 });
       await endDraft();
       onSaved({ mediaId: '', archiveId: '', title: replace.name, script: sc }, leaving.current === 'mark');
@@ -1170,6 +1260,72 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
       setSaving(null);
       setError('We couldn’t replace it. Check your connection and try again. Your work is still here.');
     } finally { busySaving.current = false; }
+  };
+  // The same recording, slower, as a new one beside it. This one stays open and isn’t touched.
+  const [slow, setSlow] = useState(0); // the speed its window opened with
+  const makeSlower = async (speed: number, step: (q: number) => void, off: () => boolean) => {
+    online();
+    const ids = usedSounds, all = ids.reduce((n, s) => n + sources.current[s].length, 0), did = new Map<string, number>();
+    const told = (id: string, q: number) => { did.set(id, q * sources.current[id].length); step(0.6 * [...did.values()].reduce((n, v) => n + v, 0) / Math.max(1, all)); };
+    const made: Record<string, Float32Array> = {}, called: Record<string, string> = {}, now: Record<string, string> = {};
+    await Promise.all(ids.map(async (s) => { const id = (now[s] = newId()); made[id] = await stretched(sources.current[s], rate, speed, (q) => told(s, q)); called[id] = names.current[s]; }));
+    if (off()) return;
+    const q = slower(p, speed, (s) => now[s] ?? s), sounds: Record<string, Float32Array> = { ...made };
+    const own = openMixer(rate);
+    try {
+      const tracks: Track[] = [];
+      for (const t of q.tracks) {
+        const clips: Clip[] = [];
+        for (const c of t.clips) {
+          const raw = made[c.src], key = variant(c.src, t.noise, t.echo);
+          if (!raw || (!t.noise && !t.echo)) { clips.push(c); continue; }
+          sounds[key] ??= reduceEcho(await cleanNoise(raw, rate, t.noise), rate, t.echo);
+          clips.push({ ...c, src: key });
+        }
+        const as = { ...t, clips };
+        tracks.push(t.even && canEven(t) ? { ...as, level: evenGain(await own.loudness(as, sounds)) } : as);
+      }
+      if (off()) return;
+      const files = await makeFiles({ p: q, heard: { project: { ...q, tracks }, sources: sounds }, mixer: own, sources: made, names: called, saved: new Map() }, (x) => step(0.62 + x * 0.18));
+      if (off()) return;
+      online();
+      const name = slowName(title, speed);
+      const { mediaId, archiveId } = await store(files, name, (_, x) => step(0.8 + x * 0.2));
+      setSlow(0);
+      setNote(`Made “${name}”. It’s in your recordings.`, { label: 'Open it', go: () => navigate(recordingEditorUrl(classId, mediaId, archiveId)) });
+    } finally { own.close(); }
+  };
+  // Files made from what is on the screen. Nothing is stored and nothing is sent.
+  const [files, setFiles] = useState(false);
+  const [fileBusy, setFileBusy] = useState<FileKind | ''>('');
+  const [fileError, setFileError] = useState('');
+  const download = async (k: FileKind) => {
+    if (fileBusy) return;
+    setFileBusy(k);
+    setFileError('');
+    try {
+      const lines = recordingScript(p), text = (s: string, type: string) => new Blob([s], { type: type + ';charset=utf-8' });
+      let blob: Blob;
+      if (k === 'mp3' || k === 'wav') {
+        await soundReady();
+        const out = await settled();
+        blob = k === 'mp3' ? await encodeMp3(out, rate, quality) : wavFile(out, rate);
+      } else if (k === 'txt') blob = text(scriptFile({ title: title.trim() || 'Recording', place, seconds: total, lines }), 'text/plain');
+      else if (k === 'vtt') blob = text(vttFile(lines, total, p.markers), 'text/vtt');
+      else blob = text(srtFile(lines, total), 'application/x-subrip');
+      give(blob, `${fileName(title)}${k === 'txt' ? ' - script' : ''}.${k}`);
+    } catch (e) {
+      console.error(e);
+      setFileError('We couldn’t make that file. Try again. Your recording is still here.');
+    }
+    setFileBusy('');
+  };
+  const give = (blob: Blob, name: string) => {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = name;
+    a.click();
+    window.setTimeout(() => URL.revokeObjectURL(a.href), 4000);
   };
   const saveAs = (how: 'new' | 'replace') => {
     setSaveAsk(null);
@@ -1221,7 +1377,7 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [(playing || !!rec) && Math.floor(X(head) / Math.max(1, vw * 0.7))]);
   // Snapping to the playhead and to clip edges, like other editors (hold Alt to move freely).
-  const snaps = useMemo(() => [0, ...p.tracks.flatMap((t) => t.clips.flatMap((c) => [c.at, clipEnd(c)])), ...p.lines.flatMap((l) => [l.a, l.b])], [p]);
+  const snaps = useMemo(() => [0, ...p.tracks.flatMap((t) => t.clips.flatMap((c) => [c.at, clipEnd(c)])), ...p.lines.flatMap((l) => [l.a, l.b]), ...(p.markers ?? []).map((m) => m.t)], [p]);
   const [guide, setGuide] = useState<number | null>(null);
   useEffect(() => {
     const off = () => setGuide(null);
@@ -1265,14 +1421,10 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
     if (trackBusy) return;
     setTrackBusy(tr.id);
     try {
-      const only = { ...heard.project, tracks: heard.project.tracks.filter((t) => t.id === tr.id).map((t) => ({ ...t, mute: false, solo: false })) };
-      const out = await mixer().once(only, heard.sources);
+      const now = await soundReady(), only = { ...now.project, tracks: now.project.tracks.filter((t) => t.id === tr.id).map((t) => ({ ...t, mute: false, solo: false })) };
+      const out = await mixer().once(only, now.sources);
       const blob = await encodeMp3(out, rate, quality);
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(blob);
-      a.download = `${(title.trim() || 'Recording').replace(/[\\/:*?"<>|]/g, '')} - ${tr.name.replace(/[\\/:*?"<>|]/g, '')}.mp3`;
-      a.click();
-      window.setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+      give(blob, `${fileName(title)} - ${tr.name.replace(/[\\/:*?"<>|]/g, '')}.mp3`);
     } catch (err) {
       console.error(err);
       setError('We couldn’t download that track. Try again.');
@@ -1313,7 +1465,7 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
   const silenceDown = (e: React.PointerEvent, track?: string) => {
     e.stopPropagation();
     e.preventDefault();
-    if (!sources.current.silence) addSource('silence', new Float32Array(Math.round(rate * 120)), 'Silence');
+    needSilence();
     const t0 = Math.max(0, snap(T(e.clientX), e.altKey, []));
     const x0 = e.clientX;
     setGap({ t: t0, d: 0, track });
@@ -1627,15 +1779,32 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
 
   const pv = gap && gap.d > 0 ? withSilence(p, gap.t, gap.d, silTrack(gap.track), { id: 'gap', src: 'silence', a: 0, b: gap.d, at: gap.t, gain: 1, fx: '', fadeIn: 0, fadeOut: 0 }) : p;
   const voice = pv.tracks.filter((t) => t.kind === 'voice');
+  const inTime = [...(pv.markers ?? [])].sort((a, b) => a.t - b.t);
+  const dips = speechDips(pv);
   const fresh = !voice.some((t) => t.clips.length);
   const sfxTracks = pv.tracks.filter((t) => t.kind === 'sfx');
   const inOrder = (cs: Clip[]) => [...cs].sort((x, y) => x.at - y.at);
-  const thingName = (t: Track, c: Clip) => `${t.name}, ${c.src === 'silence' ? 'silence' : 'clip'}, ${short(c.at)} to ${short(clipEnd(c))}`;
+  const thingName = (t: Track, c: Clip) => `${t.name}, ${c.src === 'silence' ? (c.caption === 'Repeat' ? 'gap to repeat' : 'silence') : 'clip'}, ${short(c.at)} to ${short(clipEnd(c))}`;
   const pickedLabel = pickedClip ? names.current[pickedClip.src] ?? 'Clip' : '';
 
   const taking = take && p.tracks.find((t) => t.id === take.track);
   // Who says the picked line: the track it is on. Only a line with no track has a speaker of its own.
   const lineOwner = pickedLine?.track ? p.tracks.find((t) => t.id === pickedLine.track) : undefined;
+  // Quieter under speech, for music and for the sound effects.
+  const under = (t: Track) => (
+    <>
+      <label className="switch-row"><span>Quieter under speech</span><input type="checkbox" role="switch" checked={!!t.under} onChange={(e) => setTrack(t.id, { under: e.target.checked, dip: t.dip ?? 12 })} /></label>
+      {t.under && (
+        <span className="daw-row col">
+          <span className="daw-lab">How much quieter</span>
+          <span className="seg small-seg" role="group" aria-label="How much quieter">
+            {DIPS.map((d) => <button key={d.db} type="button" aria-pressed={dipDb(t) === d.db} className={dipDb(t) === d.db ? 'on' : ''} onClick={() => setTrack(t.id, { dip: d.db })}>{d.label}</button>)}
+          </span>
+        </span>
+      )}
+      <span className="hint">{t.kind === 'sfx' ? 'For a background sound, such as café chatter.' : 'Goes down just before someone speaks, and comes back after.'}</span>
+    </>
+  );
   const insertSpeech = (rows: SpeechInsertion[], where: Where) => {
     stop();
     const result = speechTimeline(p, rows, rate, newId, where === 'head' ? head : undefined);
@@ -1707,13 +1876,16 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
           ]} />
         </>}
         save={{ disabled: !hasSound || transcribing || !!rec, onClick: () => setSaveAsk(replace ? 'replace' : 'new') }}
-        more={{ label: 'More: save as, save the script, discard', menu: () => [
+        more={{ label: 'More: download, save as, save the script, discard', menu: () => [
+          { label: 'Download', icon: 'export', hint: 'Sound, script, captions', disabled: !hasSound || !!rec, onClick: () => { setSaveAsk(null); setFileError(''); setFiles(true); } },
+          'sep',
           ...(replace ? [{ label: 'Save as a new recording', icon: 'copyall', disabled: !hasSound || transcribing || !!rec, onClick: () => setSaveAsk('new') }] : []),
           ...(onSaveScript ? [{ label: scriptSaving ? 'Saving…' : 'Save script', icon: 'script', disabled: scriptSaving || transcribing || !!rec, onClick: () => void saveScriptOnly() }] : []),
           ...(replace || onSaveScript ? (['sep'] as const) : []),
           { label: 'Discard', icon: 'trash', danger: true, onClick: () => void discard() },
         ] }}
       >
+        {files && <DownloadCard mp3={`${SOUND_QUALITY.find((q) => q.k === quality)?.label} · about ${formatBytes((total * (SOUND_QUALITY.find((q) => q.k === quality)?.kbps ?? 64) * 1000) / 8)}`} wav={formatBytes(44 + total * rate * 2)} busy={fileBusy} error={fileError} onGet={(k) => void download(k)} onClose={() => setFiles(false)} />}
         {saveAsk && (
           <div className="sx-savepop" role="dialog" aria-label="Save the recording">
             <strong>Quality</strong>
@@ -1775,7 +1947,14 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
         {/* The timeline */}
         <div className="sx-tl" ref={scroller} onScroll={(e) => setScroll((e.target as HTMLElement).scrollLeft)} onWheel={wheel}>
           <div className="sx-inner" style={{ width: width + HEAD_W }}>
-            <Ruler label={rec ? 'Recording…' : 'Tracks'} pps={pps} scroll={scroll} width={vw} onPointerDown={backgroundDown} />
+            <Ruler label={rec ? 'Recording…' : 'Tracks'} pps={pps} scroll={scroll} width={vw} onPointerDown={backgroundDown}>
+              {inTime.map((m, i) => (
+                <button key={m.id} type="button" className={'sx-flag' + (m.pause ? ' pause' : '') + (pickedMarker?.id === m.id ? ' picked' : '')} data-marker={m.id} style={{ left: X(m.t), maxWidth: Math.max(14, Math.min(180, i + 1 < inTime.length ? X(inTime[i + 1].t - m.t) - 2 : 180)) }} aria-label={`${m.name}, ${m.pause ? 'pause point' : 'marker'} at ${short(m.t)}`} aria-haspopup="dialog" aria-expanded={card === m.id} data-tip={`${m.name} · ${short(m.t)}`}
+                  onPointerDown={markerDown(m)} onFocus={(e) => e.currentTarget.matches(':focus-visible') && setPick({ kind: 'marker', id: m.id })} onClick={() => { if (dragged.current) return void (dragged.current = false); if (card === m.id) return setCard(''); openMarker(m); }}>
+                  <svg width="10" height="12" viewBox="0 0 10 12" aria-hidden="true"><path d={m.pause ? 'M1 0h8v8L5 12 1 8z' : 'M1 0v12M1 1h7L6 3.5 8 6H1'} /></svg><span>{m.name}</span>
+                </button>
+              ))}
+            </Ruler>
             {voice.map((tr) => [
               <div key={tr.id} className={'sx-row sx-voice' + (tr.mute ? ' muted' : '') + (pickedTrack?.id === tr.id ? ' picked' : '')}>
                 <TrackHead name={tr.name} onPick={() => setPick({ kind: 'track', id: tr.id })} onRename={() => void renameTrack(tr)} onMenu={(e) => openMenu(e, trackItems(tr))} tip="Double-click to rename; right-click to download"
@@ -1785,7 +1964,7 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
                 </TrackHead>
                 <span className="sx-lane" data-track={tr.id} onPointerDown={backgroundDown} onContextMenu={laneMenu(tr)}>
                   {inOrder(tr.clips).map((c) => (
-                    <ClipView key={c.id} c={c} kind="voice" name={thingName(tr, c)} track={pv.tracks.indexOf(tr)} onKeys={() => (setPick({ kind: 'clip', track: tr.id, id: c.id }), setSel(null))} onGain={(g, grp) => setClip(tr.id, c.id, { gain: g }, grp)} src={heard.project.tracks.find((t) => t.id === tr.id)?.clips.find((x) => x.id === c.id)?.src ?? c.src} sounds={heard.sources} mixer={mixer} rate={rate} pps={pps} scroll={scroll} vw={vw} label={c.caption || names.current[c.src] || ''} dragging={dragId === c.id} picked={pick?.kind === 'clip' && pick.id === c.id} onDown={(m) => clipDown(tr, c, m)} onMenu={clipMenu(tr, c)} onPick={(x) => (setPick({ kind: 'clip', track: tr.id, id: c.id }), setSel(null), setHead(T(x)))} />
+                    <ClipView key={c.id} c={c} kind="voice" name={thingName(tr, c)} track={pv.tracks.indexOf(tr)} onKeys={() => (setPick({ kind: 'clip', track: tr.id, id: c.id }), setSel(null))} onGain={(g, grp) => setClip(tr.id, c.id, { gain: g }, grp)} dips={dipDb(tr) ? dips : undefined} db={dipDb(tr)} src={heard.project.tracks.find((t) => t.id === tr.id)?.clips.find((x) => x.id === c.id)?.src ?? c.src} sounds={heard.sources} mixer={mixer} rate={rate} pps={pps} scroll={scroll} vw={vw} label={c.caption || names.current[c.src] || ''} dragging={dragId === c.id} picked={pick?.kind === 'clip' && pick.id === c.id} onDown={(m) => clipDown(tr, c, m)} onMenu={clipMenu(tr, c)} onPick={(x) => (setPick({ kind: 'clip', track: tr.id, id: c.id }), setSel(null), setHead(T(x)))} />
                   ))}
                   {rec && (recTrack.current ? recTrack.current === tr.id : voice[voice.length - 1].id === tr.id) && <span className="sx-recclip" style={{ left: X(rec.at), width: Math.max(4, livePeaks.length * 0.05 * pps, recNow * pps) }}>
                       <svg width="100%" height="100%" preserveAspectRatio="none" aria-hidden="true">
@@ -1837,7 +2016,7 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
                   </TrackHead>
                   <span className="sx-lane" onPointerDown={backgroundDown}>
                     {inOrder(tr.clips).map((c) => (
-                      <ClipView key={c.id} c={c} kind="sfx" name={thingName(tr, c)} track={pv.tracks.indexOf(tr)} onKeys={() => (setPick({ kind: 'clip', track: tr.id, id: c.id }), setSel(null))} row={rows[c.id] ?? 0} src={c.src} sounds={heard.sources} mixer={mixer} rate={rate} pps={pps} scroll={scroll} vw={vw} label={names.current[c.src] ?? ''} dragging={dragId === c.id} picked={pick?.kind === 'clip' && pick.id === c.id} onDown={(m) => clipDown(tr, c, m)} onMenu={clipMenu(tr, c)} />
+                      <ClipView key={c.id} c={c} kind="sfx" name={thingName(tr, c)} track={pv.tracks.indexOf(tr)} onKeys={() => (setPick({ kind: 'clip', track: tr.id, id: c.id }), setSel(null))} row={rows[c.id] ?? 0} dips={dipDb(tr) ? dips : undefined} db={dipDb(tr)} src={c.src} sounds={heard.sources} mixer={mixer} rate={rate} pps={pps} scroll={scroll} vw={vw} label={names.current[c.src] ?? ''} dragging={dragId === c.id} picked={pick?.kind === 'clip' && pick.id === c.id} onDown={(m) => clipDown(tr, c, m)} onMenu={clipMenu(tr, c)} />
                     ))}
                   </span>
                 </div>
@@ -1871,7 +2050,7 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
             </>
           ) : pickedClip && pick?.kind === 'clip' ? (
             <>
-              <h4>{pickedClip.src === 'silence' ? 'Silence' : pickedTrack?.kind === 'sfx' ? 'Sound effect' : 'Clip'} · {pickedLabel}</h4>
+              <h4>{pickedClip.src === 'silence' ? pickedClip.caption || 'Silence' : pickedTrack?.kind === 'sfx' ? 'Sound effect' : 'Clip'} · {pickedLabel}</h4>
               {pickedTrack?.kind === 'sfx' && <label className="field"><span>Script caption</span><input value={pickedClip.caption ?? ''} placeholder="(phone rings)" onChange={e => setClip(pick.track, pickedClip.id, { caption: e.target.value }, 'caption' + pickedClip.id)} /><span className="hint">Appears in parentheses at this effect’s time. Moving or trimming the effect updates its caption timing.</span></label>}
               {pickedClip.src === 'silence' && <span className="hint">Drag its right edge to make it longer or shorter. Delete takes it out and closes the gap.</span>}
               {pickedClip.src === 'sfx:beep' && <span className="hint">Drag its right edge to make the beep as long as you need.</span>}
@@ -1965,6 +2144,8 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
                       ))}
                     </span>
                   </span>
+                  <NoiseFiner value={pickedTrack.noise} onSet={(v) => setTrack(pickedTrack.id, { noise: v })} />
+                  <BeforeAfter key={`${pickedTrack.id}|${pickedTrack.noise}|${pickedTrack.echo}`} off={pickedTrack.noise ? '' : 'Choose Reduce or More, then hear the difference here.'} load={() => sample(pickedTrack)} ctx={ac} rate={rate} onStart={stop} />
                   <span className="daw-row col">
                     <span className="daw-lab">Room echo</span>
                     <span className="seg small-seg" role="group" aria-label="Room echo">
@@ -1976,6 +2157,14 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
                     </span>
                   </span>
                   {cleanBusy && <span className="hint">{cleanBusy}</span>}
+                  {canEven(pickedTrack) && (
+                    <>
+                      <label className="switch-row"><span>Even out this voice</span><input type="checkbox" role="switch" checked={!!pickedTrack.even} onChange={(e) => setTrack(pickedTrack.id, { even: e.target.checked })} /></label>
+                      {pickedTrack.even && <span className="hint"><Levels track={pickedTrack} level={levels[pickedTrack.id]} /></span>}
+                    </>
+                  )}
+                  <label className="switch-row"><span>This is music</span><input type="checkbox" role="switch" checked={!!pickedTrack.music} onChange={(e) => setTrack(pickedTrack.id, e.target.checked ? { music: true, under: true, dip: pickedTrack.dip ?? 12 } : { music: false, under: false })} /></label>
+                  {pickedTrack.music && under(pickedTrack)}
                   {voice.length > 1 && (
                     <button type="button" className="btn small-btn" style={{ alignSelf: 'flex-start' }} onClick={removePicked}>
                       <UiIcon name="trash" size={13} /> Delete the track
@@ -1983,6 +2172,7 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
                   )}
                 </>
               )}
+              {pickedTrack.kind === 'sfx' && under(pickedTrack)}
             </>
           ) : fresh ? (
             <>
@@ -2032,6 +2222,7 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
                   </button>
                 </span>
               )}
+              <ListeningTools p={p} heard={clean} rate={rate} levels={levels} onMarker={addMarker} onOpenMarker={(m) => { setHead(m.t); openMarker(m); }} onEven={evenAll} onRepeats={repeats} onShorten={shorten} onSlower={(s) => { stop(); setSlow(s); }} />
             </>
           )}
           <div className="sx-adds">
@@ -2048,7 +2239,7 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
           </div>
           <label className="check-row"><input type="checkbox" checked={autoScript} disabled={!!rec || transcribing} onChange={e => setAutoScript(e.target.checked)} /> Make a script after recording</label>
           <span className="hint">Audio is sent to our AI processing service for transcription. Scripted takes keep your existing script.</span>
-          <button type="button" className="btn small-btn" disabled={!!rec || transcribing || !pickedClip || pickedTrack?.kind !== 'voice'} onClick={() => pickedClip && void makeTranscript(pickedClip)}>Make a script for the selected clip</button>
+          <button type="button" className="btn small-btn" disabled={!!rec || transcribing || !pickedClip || pickedTrack?.kind !== 'voice' || !!pickedTrack.music} onClick={() => pickedClip && void makeTranscript(pickedClip)}>Make a script for the selected clip</button>
           {transcribing && <span className="hint" role="status">Transcribing and identifying speakers… Your audio is safe.</span>}
           {(importBusy || recError) && <span className="hint">{importBusy || recError}</span>}
           {!rec && <span className="hint sx-phones">Recording over other tracks? Wear headphones, so they aren’t recorded again.</span>}
@@ -2056,13 +2247,15 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
       </div>
 
       <span className="sr" role="status">{said}</span>
-      <span className={'hint daw-keys' + (foot ? ' has-note' : '')}>{foot || (silMode ? 'Adding silence: press on a track where it should go and drag right. Esc to stop.' : 'Press ? for every shortcut')}</span>
+      <span className={'hint daw-keys' + (foot ? ' has-note' : '')}>{foot || (silMode ? 'Adding silence: press on a track where it should go and drag right. Esc to stop.' : 'Press ? for every shortcut')}{foot && foot === note && noteAct && <button type="button" className="sx-link" onClick={noteAct.go}>{noteAct.label}</button>}</span>
+      {cardMarker && <MarkerCard key={cardMarker.id} marker={cardMarker} at={() => flagOf(cardMarker.id)?.getBoundingClientRect()} full={pausePoints(p).length >= MOST_POINTS} onChange={(patch, group) => setMarker(cardMarker.id, patch, group)} onDelete={() => { setCard(''); setPick(null); edit((x) => ({ ...x, markers: x.markers?.filter((m) => m.id !== cardMarker.id) })); say('Marker removed.'); }} onClose={closeCard} />}
+      {slow > 0 && <SlowerWindow p={p} title={title} speed={slow} onMake={makeSlower} onClose={() => setSlow(0)} />}
     </div>
   );
 }
 
 // A clip on its track: its own wave (after its effect and volume), edges to trim, corners to fade.
-function ClipView({ c, name, track, onKeys, kind, row = 0, src, sounds, mixer, rate, pps, scroll, vw, label, picked, dragging, onDown, onMenu, onGain, onPick }: { c: Clip; name: string; track: number; onKeys: () => void; dragging?: boolean; kind: 'voice' | 'sfx'; row?: number; src: string; sounds: Record<string, Float32Array>; mixer: () => Mixer; rate: number; pps: number; scroll: number; vw: number; label: string; picked: boolean; onDown: (m: 'move' | 'l' | 'r' | 'fi' | 'fo') => (e: React.PointerEvent) => void; onMenu?: (e: React.MouseEvent) => void; onGain?: (gain: number, group: string) => void; onPick?: (clientX: number) => void }) {
+function ClipView({ c, dips, db = 0, name, track, onKeys, kind, row = 0, src, sounds, mixer, rate, pps, scroll, vw, label, picked, dragging, onDown, onMenu, onGain, onPick }: { c: Clip; dips?: Dip[]; db?: number; name: string; track: number; onKeys: () => void; dragging?: boolean; kind: 'voice' | 'sfx'; row?: number; src: string; sounds: Record<string, Float32Array>; mixer: () => Mixer; rate: number; pps: number; scroll: number; vw: number; label: string; picked: boolean; onDown: (m: 'move' | 'l' | 'r' | 'fi' | 'fo') => (e: React.PointerEvent) => void; onMenu?: (e: React.MouseEvent) => void; onGain?: (gain: number, group: string) => void; onPick?: (clientX: number) => void }) {
   // The clip's volume: a line across it, dragged up (louder, to 200%) or down (quieter, to silent). A click on
   // it picks the clip and a sideways drag moves it, as anywhere else on the clip.
   const [gainDrag, setGainDrag] = useState(false);
@@ -2144,11 +2337,12 @@ function ClipView({ c, name, track, onKeys, kind, row = 0, src, sounds, mixer, r
       <canvas ref={cv} className="sx-clip-wave" style={{ left: from, width: Math.max(0, to - from) }} />
       {w > 30 && (
         <span className="sx-clip-name">
-          {c.src === 'silence' ? `Silence ${clipLen(c).toFixed(1)} s` : label}
+          {c.src === 'silence' ? `${c.caption || 'Silence'} ${clipLen(c).toFixed(1)} s` : label}
           {c.fx && <em>{VOICE_FX.find((f) => f.k === c.fx)?.label}</em>}
           {c.gain !== 1 && <em>{Math.round(c.gain * 100)}%</em>}
         </span>
       )}
+      {dips && c.src !== 'silence' && <DipLine dips={dips} width={w} pps={pps} at={c.at} share={db / 18} />}
       {/* fades: a shaded slope, and a handle at each top corner */}
       {fi > 1 && (
         <svg className="sx-fade" style={{ left: 0, width: fi }} viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
@@ -2176,9 +2370,9 @@ function ClipView({ c, name, track, onKeys, kind, row = 0, src, sounds, mixer, r
 }
 
 const KEYS: KeyGroup[] = [
-  ['Play and move', [['Space', 'Play or stop'], ['Shift Space', 'Play the selection'], ['Home', 'To the start'], ['End', 'To the end'], ['←', 'Back 1 second'], ['→', 'Forward 1 second'], ['Shift ←', 'Back 5 seconds'], ['Shift →', 'Forward 5 seconds'], [',', 'Back a tenth of a second'], ['.', 'Forward a tenth of a second'], ['[', 'To the edge before'], [']', 'To the edge after'], ['L', 'Loop the selection']]],
+  ['Play and move', [['Space', 'Play or stop'], ['Shift Space', 'Play the selection'], ['Home', 'To the start'], ['End', 'To the end'], ['←', 'Back 1 second'], ['→', 'Forward 1 second'], ['Shift ←', 'Back 5 seconds'], ['Shift →', 'Forward 5 seconds'], [',', 'Back a tenth of a second'], ['.', 'Forward a tenth of a second'], ['[', 'To the edge or marker before'], [']', 'To the edge or marker after'], ['L', 'Loop the selection']]],
   ['With the keyboard', [['Tab', 'To the tracks, the clips and the lines'], ['Enter', 'On a track: its first clip. On a clip or a line: its settings'], ['← →', 'On a clip: move it 0.1 second'], ['Shift ← →', 'On a clip: move it 1 second'], ['Esc', 'Back to the clip, then to its track']]],
-  ['Record', [['R', 'Record or stop'], ['Space', 'While reading a script: the next line'], ['T', 'Add a script line at the playhead']]],
+  ['Record', [['R', 'Record or stop'], ['Space', 'While reading a script: the next line'], ['T', 'Add a script line at the playhead'], ['P', 'Add a marker at the playhead']]],
   ['Edit', [['Ctrl B', 'Split at the playhead'], ['Delete', 'Cut out the selection, or remove the picked clip'], ['Shift Delete', 'Remove the picked clip and close the gap'], ['Ctrl D', 'Duplicate the clip'], ['Ctrl C', 'Copy the clip'], ['Ctrl X', 'Cut the clip'], ['Ctrl V', 'Paste at the playhead'], ['Ctrl Shift X', 'Keep only the selection'], ['G', 'Add silence: press and drag right'], ['F', 'Fade the clip in'], ['Shift F', 'Fade the clip out'], ['Ctrl Z', 'Undo'], ['Ctrl Shift Z', 'Redo']]],
   ['Select and view', [['Ctrl A', 'Select everything'], ['I', 'Selection starts here'], ['O', 'Selection ends here'], ['Esc', 'Leave a text box, or clear the selection'], ['M', 'Mute the track'], ['S', 'Solo the track'], ['+', 'Zoom in'], ['−', 'Zoom out'], ['Z', 'Zoom to the selection'], ['0', 'Show it all'], ['Alt', 'While dragging: no snapping']]],
   ['File', [['Ctrl S', 'Save'], ['?', 'Show or hide these shortcuts']]],

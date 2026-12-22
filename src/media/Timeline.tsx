@@ -108,7 +108,8 @@ export function Transport({ head, total, playing, stopWord = 'Stop', nudgeKeys =
 }
 
 // The times along the top. Only the part that shows is drawn.
-export function Ruler({ label, pps, scroll, width, onPointerDown }: { label: string; pps: number; scroll: number; width: number; onPointerDown: (e: PointerEvent) => void }) {
+// children: what sits on it, such as markers.
+export function Ruler({ label, pps, scroll, width, onPointerDown, children }: { children?: ReactNode; label: string; pps: number; scroll: number; width: number; onPointerDown: (e: PointerEvent) => void }) {
   const step = STEPS.find((s) => s * pps >= 70) ?? 600;
   const ticks: number[] = [];
   for (let t = Math.floor(scroll / pps / step) * step; t <= (scroll + width) / pps + step; t += step) ticks.push(+t.toFixed(3));
@@ -123,6 +124,7 @@ export function Ruler({ label, pps, scroll, width, onPointerDown }: { label: str
             {step < 1 ? short(t) : `${Math.floor(t / 60)}:${String(Math.round(t % 60)).padStart(2, '0')}`}
           </span>
         ))}
+        {children}
       </span>
     </div>
   );

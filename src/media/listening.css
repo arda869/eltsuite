@@ -1,0 +1,53 @@
+/* The Recording editor's listening tools: the part of the settings, markers on the ruler, and the small cards. */
+.lt { display: flex; flex-direction: column; gap: 16px; padding-top: 16px; border-top: 1px solid var(--studio-line); }
+.lt-part { display: flex; flex-direction: column; gap: 8px; }
+.lt-part h5 { margin: 0; font: 700 13px var(--sans); color: var(--studio-ink); }
+.lt-row { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.lt-row > .hint { flex: 1; min-width: 0; }
+.lt-row .nsel { flex: 1; min-width: 0; }
+.lt-fit { align-self: flex-start; display: inline-flex; align-items: center; gap: 6px; }
+.sx-insp .small-seg button { min-width: 44px; }
+.lt-points { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 4px; }
+.lt-points button { display: flex; align-items: baseline; gap: 8px; width: 100%; min-height: 30px; padding: 4px 8px; border: 0; border-radius: 8px; background: var(--studio-field); color: var(--studio-ink); font: 13px/1.4 var(--sans); text-align: left; cursor: pointer; }
+.lt-points b { flex: none; font: 600 12px ui-monospace, Menlo, monospace; }
+.lt-points span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lt-points button:is(:hover, :focus-visible) { box-shadow: inset 0 0 0 1px var(--accent); }
+.lt-levels { margin: 0; display: flex; flex-direction: column; gap: 4px; }
+.lt-levels div { display: flex; justify-content: space-between; gap: 8px; }
+.lt-levels dt { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lt-levels dd { margin: 0; flex: none; font-variant-numeric: tabular-nums; color: var(--studio-ink); }
+
+.sx-flag { position: absolute; top: 2px; z-index: 2; display: inline-flex; align-items: center; gap: 4px; height: 20px; padding: 0 6px 0 3px; border: 0; border-left: 2px solid #e9a77d; border-radius: 0 5px 5px 0; background: #4a3628; color: #ffe9da; font: 600 11px var(--sans); cursor: grab; overflow: hidden; white-space: nowrap; }
+.sx-flag svg { flex: none; stroke: currentColor; stroke-width: 1.5; fill: currentColor; }
+.sx-flag span { min-width: 0; overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
+.sx-flag.pause { background: #a5563a; color: #fff; }
+.sx-flag.picked { box-shadow: inset 0 0 0 1.5px #fff; }
+.sx-flag:focus-visible { outline: 2px solid #ffd9bf; outline-offset: 1px; }
+
+.sx-card { position: fixed; z-index: 70; box-sizing: border-box; width: min(320px, calc(100vw - 16px)); overflow-y: auto; display: flex; flex-direction: column; gap: 12px; padding: 14px; border-radius: 14px; background: #24221f; box-shadow: 0 0 0 1px var(--studio-edge), 0 18px 40px rgba(0, 0, 0, .55); color: #ece7e1; font: 13px var(--sans); --studio-ink: #ece7e1; --studio-dim: #c2bcb4; --accent-text: #e9a77d; }
+.sx-card-h { display: flex; align-items: center; justify-content: space-between; }
+.sx-card-h strong { font: 600 13px var(--sans); }
+.sx-card :is(.field > span, .switch-row) { color: #ece7e1; font-size: 13px; }
+.sx-card :is(input[type=text], textarea) { box-sizing: border-box; width: 100%; padding: 8px 10px; border: 1px solid var(--studio-edge); border-radius: 8px; background: var(--studio-field); color: #ece7e1; font: 13px/1.4 var(--sans); }
+.sx-card input[type=text] { height: 36px; }
+.sx-card textarea { resize: vertical; min-height: 56px; }
+.sx-card .hint, .lt-files .hint { color: #c2bcb4; }
+.sx-card .btn { background: var(--studio-field); border-color: var(--studio-edge); color: #ece7e1; }
+
+.lt-files { box-sizing: border-box; width: 340px; gap: 8px; overflow-y: auto; }
+.lt-files strong:not(:first-child) { margin-top: 8px; }
+.lt-file { display: flex; flex-direction: column; gap: 2px; padding: 8px 10px; border: 1px solid var(--studio-edge); border-radius: 8px; background: var(--studio-field); color: var(--studio-ink); font: 13px var(--sans); text-align: left; cursor: pointer; }
+.lt-file b { font-weight: 600; }
+.lt-file span { font-size: 12px; color: #c2bcb4; }
+.lt-file:hover:not(:disabled) { border-color: var(--accent); }
+.lt-file:disabled { cursor: default; }
+
+.lt-slow { display: flex; flex-direction: column; gap: 12px; }
+.lt-slow p { margin: 0; }
+.lt-busy { display: flex; flex-direction: column; gap: 6px; }
+.lt-bar { height: 6px; border-radius: 99px; background: color-mix(in srgb, var(--ink) 12%, transparent); overflow: hidden; }
+.lt-bar i { display: block; height: 100%; background: var(--accent); }
+
+.sx-dip { position: absolute; left: 0; top: 0; height: 100%; pointer-events: none; }
+.sx-dip path { fill: none; stroke: #ffd9a8; stroke-width: 1.5; vector-effect: non-scaling-stroke; }
+.sx-dip-l { position: absolute; right: 8px; bottom: 3px; font: 600 10.5px var(--sans); color: #ffe3c2; pointer-events: none; }
