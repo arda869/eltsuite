@@ -48,7 +48,7 @@ const NODES = {
 
 try {
   await t.goto(BASE + '/dev.html?seed&as=teacher');
-  await t.waitForFunction(async () => { if (!window.__mockReady) return false; await window.__mockReady; return !!localStorage.getItem('mockdemo'); }, null, { timeout: 180000 });
+  await t.waitForFunction(() => { if (!window.__mockDone) return false; return !!localStorage.getItem('mockdemo'); }, null, { timeout: 180000 });
   await t.waitForLoadState('networkidle');
   const d = await t.evaluate(async ({ nodes, titles }) => {
     const d = JSON.parse(localStorage.getItem('mockdemo')), fs = await import('/test/mock/firestore.ts'), { addTask } = await import('/src/lib/tasks.ts');
@@ -219,29 +219,28 @@ try {
   await e.close();
   pass('4.19 and 4.20 open in the lesson editor');
 
-  // Paper: Snap cards to cut out with the groups in the answer key; the board with its lines, rules and counters.
+  // Paper: Snap cards to cut out with the groups in the answer key; the board with its lines and rules (coins are the counters).
   current = 'paper';
   const html = await t.evaluate(async ({ nodes, titles }) => {
     const { flattenTask } = await import('/src/lib/worksheet.ts'), { worksheetHtml } = await import('/src/lib/worksheetHtml.ts');
-    const items = Object.entries(nodes).map(([kind, node]) => ({ kind: 'task', task: flattenTask({ title: titles[kind], instructions: node.attrs.instruction, content: { type: 'doc', content: [node] } }) }));
-    return worksheetHtml('Classroom games', items, { header: true, key: true, paper: 'A4', columns: 1, accent: '#5b8881', className: 'Demo class', level: 'B1' });
+    const items = Object.entries(nodes).map(([kind, node]) => ({ kind: 'task', task: flattenTask({ title: titles[kind], instructions: node.attrs.instruction, print: kind === 'counters' ? { place: 'sheet' } : null, content: { type: 'doc', content: [node] } }) }));
+    return worksheetHtml('Classroom games', items, { header: true, key: true, notes: true, paper: 'A4', columns: 1, accent: '#5b8881', className: 'Demo class', level: 'B1' });
   }, { nodes: NODES, titles: TITLES });
   const out = await ctx.newPage();
   await out.setContent(html, { waitUntil: 'domcontentloaded' }); await out.waitForFunction(() => window.__laidOut, null, { timeout: 30000 });
   const paper = await out.evaluate(() => ({
-    snap: document.querySelectorAll('.page .pa-snap-card').length, spaces: document.querySelectorAll('.page .pa-ct-space').length, counters: document.querySelectorAll('.page .pa-ct-counter').length,
+    snap: document.querySelectorAll('.page .pa-snap-card').length, spaces: document.querySelectorAll('.page .pa-ct-space').length, counters: document.querySelectorAll('.page .pa-ct-counter').length, land: !!document.querySelector('.page.land .pa-ct'),
     spill: [...document.querySelectorAll('.page .pa-snap-card, .page .pa-ct, .page .pa-ct-rules, .page .pa-ct-set')].filter(x => { const r = x.getBoundingClientRect(), page = x.closest('.page').getBoundingClientRect(); return r.right > page.right + 1 || r.bottom > page.bottom + 1 || r.left < page.left - 1; }).length,
     text: document.body.innerText,
   }));
-  assert.equal(paper.snap, GROUPS.flat().length, 'every Snap card prints to cut out'); assert.equal(paper.spaces, SPACES.length); assert.equal(paper.counters, 6);
+  assert.ok(paper.snap >= GROUPS.flat().length && paper.snap % GROUPS.flat().length === 0, 'every Snap card prints to cut out, in whole sets'); assert.equal(paper.spaces, SPACES.length); assert.equal(paper.counters, 0); assert.ok(paper.land, 'the board has a landscape page'); assert.match(paper.text, /Each learner needs (a coin or a small object as a counter|\d+ coins or small objects as counters)/, 'the teacher’s page says what to bring');
   assert.equal(paper.spill, 0, 'nothing runs off the page');
   assert.match(paper.text, /big = large = huge/, 'the answer key lists the groups');
   assert.match(paper.text, /goes back to Start/);
   await out.locator('.page', { has: out.locator('.pa-snap-card') }).first().screenshot({ path: `${SHOTS}/4.19-snap-paper.png` });
   await out.locator('.page', { has: out.locator('.pa-ct') }).first().screenshot({ path: `${SHOTS}/4.20-counters-paper.png` });
-  await out.locator('.page', { has: out.locator('.pa-ct-set') }).first().screenshot({ path: `${SHOTS}/4.20-counters-paper-counters.png` });
   await out.close();
-  pass('4.19 and 4.20 print: cut-out Snap cards, and the board with its rules and counters');
+  pass('4.19 and 4.20 print: cut-out Snap cards, and the landscape board with its rules');
 
   console.log(`${checks} Snap and counters screen checks passed.`);
 } catch (error) {

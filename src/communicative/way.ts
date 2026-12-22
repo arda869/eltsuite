@@ -40,14 +40,15 @@ export const dominoPlayFor = (way: Interaction, saved: WaySettings['dominoPlay']
 
 /** An activity's settings as it runs this way. `mode` (how its rooms are laid out) and `way` are worked out
  *  here, never chosen in the activity; settings that depend on the way follow it. */
-export function settingsForWay<T extends WaySettings>(kind: string, settings: T, way: Interaction): T & { mode: Mode; way: Interaction } {
+export function settingsForWay<T extends WaySettings>(kind: string, settings: T, way: Interaction, known = true): T & { mode: Mode; way: Interaction } {
   const layout = layoutOf(kind, way);
   const out = { ...settings, mode: MODE_OF[layout], way };
   if (kind === 'dominoes') out.dominoPlay = dominoPlayFor(way, settings.dominoPlay);
   // Teams are the class's pairs or groups inside one game, so they only mean something when the class plays together.
   if (settings.teamScoring && layout !== 'class') out.teamScoring = false;
-  // The timer is for whoever the task is for.
-  if (kind === 'speaking') out.timerFor = way === 'own' ? 'individual' : way === 'groups' ? 'group' : 'class';
+  // The timer is for whoever the task is for. A task with no Interaction (`known` false) keeps the timer's own
+  // saved choice, as timers made before tasks had an Interaction have.
+  if (kind === 'speaking') { const fromWay = way === 'own' ? 'individual' : way === 'groups' ? 'group' : 'class'; out.timerFor = known ? fromWay : settings.timerFor ?? fromWay; }
   return out;
 }
 /** The way a running (or previewed) activity is done, from its worked-out settings. */

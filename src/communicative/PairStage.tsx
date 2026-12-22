@@ -152,7 +152,6 @@ function CompareAccounts(props: PairStageProps) {
   </div>;
   const complete = c.items.every(item => values[item.id]?.trim());
   return <form className="ca-pair-acc-form" onSubmit={e => { e.preventDefault(); if (canAct && complete) send({ type: 'handIn', values }); }}>
-    <p className="hint">Answer on your own. Your partner can’t see your answers until you both hand in.</p>
     {c.items.map((item, n) => <div key={item.id} className="ca-pair-field"><label htmlFor={`acc-${c.id}-${item.id}`}><span className="ca-pair-n">{n + 1}</span><span className="ca-pair-q">{body(item)}</span></label>
       <textarea id={`acc-${c.id}-${item.id}`} rows={2} maxLength={1000} value={values[item.id] ?? ''} disabled={!typing} onChange={e => setValues(v => ({ ...v, [item.id]: e.target.value }))} onBlur={() => { if ((values[item.id] ?? '') !== (s.answers[selfId]?.[item.id] ?? '')) send({ type: 'account', itemId: item.id, value: values[item.id] ?? '' }); }} /></div>)}
     <button type="submit" className="btn primary ca-go" disabled={!canAct || !complete} onMouseDown={e => e.preventDefault()}>Hand in my account</button>

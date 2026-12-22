@@ -202,6 +202,32 @@ export const httpsCallable = (_app: unknown, name: string) => async (d: any) => 
     if (d.action === 'history') return { data: { runs: [{ ...run, participantCount: state.participants.length }] } };
     if (d.action === 'result') return { data: { run: { ...run, participantCount: state.participants.length }, participants: state.participants, answers: d.taskId ? state.answers.filter((answer: any) => answer.taskId === d.taskId) : [], task: d.taskId ? task : null } };
   }
+  // A printed lesson's one QR code (functions/media/lesson-code.js): the same list has the same code.
+  if (name === 'makeLessonCode') {
+    if (localStorage.getItem('mock.lessonCodeFails')) throw Object.assign(Error('unavailable'), { code: 'functions/unavailable' });
+    let listening = 0, video = 0;
+    const entries = d.items.map((x: any) => ({ label: x.video ? `Video ${++video}` : `Listening ${++listening}`, ...x, grant: 'mock-grant' }));
+    const key = JSON.stringify([d.classId, d.itemId, d.title, d.accent, entries]);
+    const rows = await getDocs(collection(db, 'lessonCodes'));
+    const old = rows.docs.find((x: any) => x.data().key === key);
+    if (old) return { data: { code: old.id } };
+    const code = Array.from({ length: 12 }, () => '23456789abcdefghjkmnpqrstvwxyz'[Math.floor(Math.random() * 30)]).join('');
+    await setDoc(doc(db, 'lessonCodes', code), { classId: d.classId, itemId: d.itemId, title: d.title, accent: d.accent, entries, key });
+    return { data: { code } };
+  }
+  if (name === 'lessonCode') {
+    const saved = (await getDoc(doc(db, 'lessonCodes', d.code))).data();
+    if (!saved) throw Object.assign(Error('This page isn’t here any more.'), { code: 'functions/not-found' });
+    const item = (await getDoc(doc(db, 'classes', saved.classId, 'items', saved.itemId))).data();
+    const items = await Promise.all(saved.entries.map(async (e: any) => {
+      const said = { label: e.label, video: e.video };
+      if (!(await getDoc(doc(db, 'classes', saved.classId, 'media', e.mediaId))).exists()) return { ...said, state: 'gone' };
+      const task = (await getDoc(doc(db, 'classes', saved.classId, 'items', saved.itemId, 'tasks', e.taskId))).data();
+      if (item?.locked || task?.locked) return { ...said, state: 'locked' };
+      return { ...said, state: 'ready', title: e.title, mediaId: e.mediaId, taskId: e.taskId, mode: 'button', grant: e.grant };
+    }));
+    return { data: { title: saved.title, accent: saved.accent, classId: saved.classId, itemId: saved.itemId, items } };
+  }
   if (name === 'mediaScriptAccess') {
     const script = (await getDoc(doc(db,'classes',d.classId,'mediaScripts',d.mediaId))).data()?.script ?? [];
     if (d.action === 'start') {
@@ -216,20 +242,6 @@ export const httpsCallable = (_app: unknown, name: string) => async (d: any) => 
       return {data:{mode:'after',script:waitMs?[]:script,waitMs}};
     }
     return {data:{mode:'button',script}};
-  }
-  if (name === 'manageCoachConversation') {
-    const { getAuth } = await import('./auth');
-    const uid = getAuth().currentUser?.uid;
-    if (!uid) throw Error('Sign in first.');
-    const ref = doc(db, 'teachingCoach', uid, 'conversations', d.conversationId);
-    if (!(await getDoc(ref)).exists()) throw Error('This conversation is no longer in your history.');
-    if (d.action === 'rename') await updateDoc(ref, { title: d.title.trim(), updatedAt: Date.now() });
-    else if (d.action === 'delete') {
-      const turns = await getDocs(collection(db, 'teachingCoach', uid, 'conversations', d.conversationId, 'turns'));
-      for (const turn of turns.docs) await deleteDoc(turn.ref);
-      await deleteDoc(ref);
-    } else throw Error('Choose a conversation action.');
-    return { data: { ok: true } };
   }
   if (name === 'setSharedDocumentLink' || name === 'openSharedDocumentLink') {
     const { getAuth } = await import('./auth');
@@ -489,34 +501,16 @@ export const httpsCallable = (_app: unknown, name: string) => async (d: any) => 
   if(name==='adminAiCosts')return (await import('./ai-costs')).aiCosts(d);
   if(name==='appliedLinguistics')return (await import('./linguistics')).linguistics(d);
   if (d.action === 'activities' && localStorage.getItem('mockAiPause')) await new Promise<void>(resolve => { const timer=setInterval(()=>{if(!localStorage.getItem('mockAiPause')) {clearInterval(timer);resolve();}},50); });
-  if(name==='designerImage') {
-    if(d.action==='connection')return {data:{ready:true}};
-    if(d.action==='status')return {data:{status:'completed',resultId:d.requestId}};
-    if(d.action==='quote')return {data:{limit:10,used:Number(localStorage.getItem('mockDesignerUsed')||3),left:10-Number(localStorage.getItem('mockDesignerUsed')||3)}};
-    if(d.action==='variant') {
-      // A structured variation of a saved character: made once, kept with the character.
-      localStorage.setItem('lastDesignerRequest',JSON.stringify(d));
-      localStorage.setItem('mockDesignerUsed',String(Number(localStorage.getItem('mockDesignerUsed')||3)+1));
-      const {getDoc:gd}=await import('./firestore');
-      const parent=(await gd(doc(db,'videoAssets',d.characterId))).data();if(!parent)throw Error('A character is no longer available to you.');
-      const variantId=`${d.characterId}_${String(d.variant).replace(/\./g,'-')}`;
-      const canvas=document.createElement('canvas');canvas.width=120;canvas.height=200;
-      const g=canvas.getContext('2d')!;g.fillStyle='#d9a23a';g.fillRect(0,0,120,200);g.fillStyle='#262420';g.font='bold 18px sans-serif';g.fillText(String(d.variant).split('.')[0],10,100);
-      const data=canvas.toDataURL('image/png').split(',')[1],size=Math.floor(data.length*3/4)-(data.endsWith('==')?2:data.endsWith('=')?1:0);
-      await setDoc(doc(db,'videoAssets',variantId),{kind:'character-variant',parent:d.characterId,variant:d.variant,owner:parent.owner,ownerName:parent.ownerName||'',org:parent.org||'',readers:parent.readers||[],name:parent.name+' · '+d.variant,description:'',type:'image/png',size,parts:1,ready:true,createdAt:Date.now()});
-      await setDoc(doc(db,'videoAssets',variantId,'parts','0'),{data,size});
-      await setDoc(doc(db,'videoAssets',d.characterId),{variants:{...(parent.variants||{}),[d.variant]:variantId}},{merge:true});
-      return {data:{status:'completed',variantId,cached:false}};
-    }
-    if(localStorage.getItem('mockDesignerDelayMs'))await new Promise(r=>setTimeout(r,Number(localStorage.getItem('mockDesignerDelayMs'))));
-    localStorage.setItem('lastDesignerRequest',JSON.stringify(d));
-    if(d.action!=='restyle'&&!d.prompt?.trim())throw Error('Add a description.');
-    const canvas=document.createElement('canvas');canvas.width=160;canvas.height=120;
-    const g=canvas.getContext('2d')!;g.fillStyle=d.action==='create'?'#5383aa':'#52966d';g.fillRect(0,0,160,120);
-    const data=canvas.toDataURL('image/png').split(',')[1];
-    await setDoc(doc(db,'sharedDocs',d.fileId,'designerResults',d.requestId+'_0'),{data});
-    await setDoc(doc(db,'sharedDocs',d.fileId,'designerResults',d.requestId),{ready:true,parts:1,type:'image/png'});
-    return {data:{status:'completed',resultId:d.requestId}};
+  // A picture from a description: a small drawing, or a problem when the words say FAIL_TEST.
+  if(name==='briefImage') {
+    localStorage.setItem('mockBriefImage',JSON.stringify([...JSON.parse(localStorage.getItem('mockBriefImage')||'[]'),d.brief]));
+    if(localStorage.getItem('mockBriefImageDelayMs'))await new Promise(r=>setTimeout(r,Number(localStorage.getItem('mockBriefImageDelayMs'))));
+    if(d.brief.scene.includes('FAIL_TEST'))throw Object.assign(Error('internal'),{code:'functions/unavailable'});
+    if(d.brief.scene.includes('LIMIT_TEST'))throw Object.assign(Error('Lesson images: you have used your 12 daily uses.'),{code:'functions/resource-exhausted'});
+    const canvas=document.createElement('canvas');canvas.width=480;canvas.height=320;
+    const g=canvas.getContext('2d')!;g.fillStyle='#bcd8e6';g.fillRect(0,0,480,320);g.fillStyle='#8fb27f';g.fillRect(0,210,480,110);
+    g.fillStyle='#f0c14b';g.beginPath();g.arc(390,70,34,0,7);g.fill();g.fillStyle='#c8764a';g.fillRect(150,170,180,70);
+    return {data:{data:canvas.toDataURL('image/jpeg',0.9),alt:d.brief.alt}};
   }
   if(name==='teachingDefinition') {
     const canvas=document.createElement('canvas');canvas.width=100;canvas.height=100;canvas.getContext('2d')!.fillRect(0,0,100,100);
@@ -692,18 +686,6 @@ export const httpsCallable = (_app: unknown, name: string) => async (d: any) => 
     if(!d.itemId)await setDoc(doc(db,'classes',d.classId,'items',id),{type:job.creationType,title:d.rebuilt.title,topicId:null,order:20,hidden:true,locked:false,taskCount:d.rebuilt.tasks.length});
     for(const [i,t]of d.rebuilt.tasks.entries()){const n=nativeTask(t,i,taskId);await setDoc(doc(db,'classes',d.classId,'items',id,'tasks',taskId+'_'+i),{kind:'task',title:t.title,instructions:t.instructions,content:resolveImportPictures(n.content,plans,assetUrls),order:20,hidden:false,locked:false});await setDoc(doc(db,'classes',d.classId,'items',id,'tasks',taskId+'_'+i,'private','key'),n.key);await setDoc(doc(db,'classes',d.classId,'items',id,'tasks',taskId,'private','notes'),{text:n.notes});}
     jobs[d.requestId]={...job,createdItemId:id,taskId:taskId+'_0'};localStorage.setItem('mockMaterialJobs',JSON.stringify(jobs));return {data:{createdItemId:id,taskId:taskId+'_0'}};
-  }
-  if (d.action === 'coach') {
-    const { contextPermissions } = await import('../../functions/ai/coach-context.js');
-    const current = (await import('firebase/auth')).getAuth().currentUser?.uid ?? 'teacher1';
-    const p = (await getDoc(doc(db,'teachingCoach',current,'settings','profile'))).data();
-    localStorage.setItem('mockCoachLastRequest',JSON.stringify(d));
-    const prefs = contextPermissions((await getDoc(doc(db,'teachingCoach',current,'settings','context'))).data());
-    await new Promise(resolve=>setTimeout(resolve,350));
-    const hasProfile=!!(p&&[p.qualifications,p.experience,p.context,p.goals,...(p.roles||[])].some(v=>typeof v==='string'&&v.trim()));
-    const result={sources:d.lessonContext?[{title:'Selected activity',url:`/class/${d.lessonContext.classId}/lesson/${d.lessonContext.itemId}`}]:[],journalDraft:/draft.*journal|yes.*journal/i.test(d.prompt)?'I noticed a change in participation. I want to consider other explanations before deciding what to try next.':'',reply:'What did you notice about learners’ responses? What other explanation might fit what happened?',basis:[prefs.profile&&hasProfile?'Your professional profile':'',prefs.beliefs&&p?.beliefs?'Your teaching beliefs':''].filter(Boolean)};
-    if(d.conversationId){const ref=doc(db,'teachingCoach',current,'conversations',d.conversationId),old=(await getDoc(ref)).data(),n=(old?.turnCount||0)+1;await setDoc(ref,{title:old?.title||d.prompt.slice(0,100),updatedAt:Date.now(),turnCount:n,context:{lessonContext:d.lessonContext||null,formContext:d.formContext||null,evidencePacketId:d.evidencePacketId||'',reflectionId:d.entryId||''}});await setDoc(doc(db,'teachingCoach',current,'conversations',d.conversationId,'turns',d.requestId),{prompt:d.prompt,status:'completed',at:Date.now(),sequence:n,contextKey:(await import('../../functions/ai/coach-history.js')).coachHistoryKey(p?.version,(await getDoc(doc(db,'teachingCoach',current,'settings','context'))).data()?.version,{...d,reflectionId:d.entryId}),result});}
-    return {data:result};
   }
   localStorage.setItem('mockAiLastRequest',JSON.stringify(d));
   // Adapt for my class on a published Hub activity, or one communicative activity in it (tracker 3.07, 4.03).

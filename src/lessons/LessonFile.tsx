@@ -1,4 +1,4 @@
-import { canTeachLive, modeOfItem, type LessonMode } from '../lib/lessonMode';
+import { canTeachLive, modeOfItem, storedModeOf, type LessonMode } from '../lib/lessonMode';
 import { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import type { DocumentMenuItem } from '../components/DocumentMenuBar';
 import type { JSONContent } from '@tiptap/react';
@@ -228,7 +228,7 @@ export function AddToClassButton({ d, hasTasks }: { d: SharedDoc; hasTasks: bool
   const [adding, setAdding] = useState(false);
   return <>
     <button type="button" className="btn small-btn lf-add-class" disabled={!hasTasks} data-tip={hasTasks ? 'Copy this lesson into one of your classes' : 'Add a task first'} onClick={() => setAdding(true)}><UiIcon name="classes" size={15} /> Add to a class</button>
-    {adding && <CopyToClass docId={d.id} title={d.title} type={d.ltype} mode={d.mode} onClose={() => setAdding(false)} />}
+    {adding && <CopyToClass docId={d.id} title={d.title} type={d.ltype} mode={storedModeOf(d)} onClose={() => setAdding(false)} />}
   </>;
 }
 

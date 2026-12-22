@@ -7,7 +7,7 @@ const BASE=process.env.BASE_URL??'http://localhost:5197';
 const browser=await chromium.launch({headless:true,...(process.platform==='darwin'?{channel:'chrome'}:{})}),p=await browser.newPage({viewport:{width:1440,height:1000}}),errors=[];
 p.on('pageerror',e=>errors.push(e.message));
 try {
- await p.goto(BASE+'/dev.html?seed&as=teacher');await p.waitForFunction(async()=>{if(!window.__mockReady)return false;await window.__mockReady;return !!localStorage.mockdemo},null,{timeout:180000});await p.waitForLoadState('networkidle');
+ await p.goto(BASE+'/dev.html?seed&as=teacher');await p.waitForFunction(()=>{if (!window.__mockDone) return false;return !!localStorage.mockdemo},null,{timeout:180000});await p.waitForLoadState('networkidle');
  const d=await p.evaluate(async()=>{const d=JSON.parse(localStorage.mockdemo),{addTask}=await import('/src/lib/tasks.ts');d.authorTask=await addTask(d.classId,d.itemId,100,'task',{title:'Authoring verification',content:{type:'doc',content:[{type:'paragraph'}]}});d.questionTask=await addTask(d.classId,d.itemId,101,'task',{title:'Question settings verification',content:{type:'doc',content:[{type:'paragraph'}]}});const canvas=document.createElement('canvas');canvas.width=120;canvas.height=80;const ctx=canvas.getContext('2d');ctx.fillStyle='teal';ctx.fillRect(0,0,120,80);ctx.fillStyle='white';ctx.fillRect(40,20,40,40);d.png=canvas.toDataURL('image/png');return d;});
  const pictureFile={name:'spot.png',mimeType:'image/png',buffer:Buffer.from(d.png.split(',')[1],'base64')};
  const route=`${BASE}/class/${d.classId}/lesson/${d.itemId}?as=teacher`;
@@ -39,7 +39,7 @@ try {
  await win.getByLabel('Number of squares').fill('12');await win.getByLabel('Number of squares').press('Enter');assert.equal(await squares.count(),12);
  // The whole board fits in the task at its fixed size: no scrolling inside it.
  const fits=await ca.locator('.ca-board-typing').evaluate(e=>{const r=e.getBoundingClientRect();return {h:r.height,w:r.width,scroll:e.scrollHeight-e.clientHeight,over:e.scrollWidth-e.clientWidth};});assert.ok(fits.scroll<=1&&fits.over<=1&&fits.h<=700,'The board does not fit: '+JSON.stringify(fits));
- /* Who plays is the task's Interaction now (Teach live), not a choice in the board's edit window. */assert.equal(await win.getByRole('radiogroup',{name:'Who plays'}).count(),0,'The edit window still asks who plays');await win.getByRole('button',{name:/^Rules:/}).click();await win.getByRole('radiogroup',{name:'How learners move'}).getByRole('radio',{name:'Flip a coin'}).click();await ca.getByText('Flip the coin',{exact:false}).first().waitFor();
+ /* Who plays is the task's Interaction now (Teach live), not a choice in the board's edit window. */assert.equal(await win.getByRole('radiogroup',{name:'Who plays'}).count(),0,'The edit window still asks who plays');await win.getByRole('button',{name:/^Rules:/}).click();await win.getByRole('radiogroup',{name:'How learners move'}).getByRole('radio',{name:'Flip a coin'}).click();await ca.locator('.ca-coin').first().waitFor();assert.equal(await ca.locator('.bp-die').count(),0,'The die is still drawn after choosing the coin');
  console.log('PASS board resize, undo and rules in the edit window; who plays is not asked there');
  await p.waitForTimeout(1600);await open();const again=p.locator('.ca-editor-node').first();assert.equal(await again.locator('[data-sq]').count(),12);assert.equal((await again.locator('[data-sq="1"] .ca-sq-text').innerText()).trim(),'Question 1');console.log('PASS board saved and reopened');
 

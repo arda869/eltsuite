@@ -22,9 +22,8 @@ try {
   const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
   const teacher = await context.newPage();
   await teacher.goto(`${base}/dev.html?seed&as=teacher`);
-  await teacher.waitForFunction(async () => {
-    if (!window.__mockReady) return false;
-    await window.__mockReady;
+  await teacher.waitForFunction(() => {
+    if (!window.__mockDone) return false;
     return !!localStorage.getItem('mockdemo');
   }, null, { timeout: 180000 });
   await teacher.waitForLoadState('networkidle');
@@ -155,7 +154,7 @@ try {
   await openLessonMenu(teacher, 'Teach');
   await teacher.getByRole('menuitem', { name: /Invite learners/ }).waitFor();
   await teacher.keyboard.press('Escape');
-  await (await openLessonMenu(teacher, 'Tools')).getByRole('menuitem', { name: 'Discuss with Teacher’s Companion', exact: true }).waitFor();
+  await (await openLessonMenu(teacher, 'Tools')).getByRole('menuitem', { name: 'Use your own AI…', exact: true }).waitFor();
   await teacher.keyboard.press('Escape');
   await teacher.evaluate(()=>(localStorage.setItem('ll.sheetView','1'),window.dispatchEvent(new CustomEvent('elt:lesson-view',{detail:'paper'}))));
   await teacher.locator('.lesson-file-shell .sh-split').waitFor();

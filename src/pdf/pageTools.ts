@@ -1,5 +1,6 @@
 import type { Editor } from '@tiptap/core';
 import type { Node as PMNode } from '@tiptap/pm/model';
+import { yUndoPluginKey } from 'y-prosemirror';
 import { collection, deleteDoc, doc, getDocs, setDoc } from 'firebase/firestore';
 import { db } from '../lib/firebase';
 import { forgetPdf, loadPdf, openPdf, pageSizes, saveFilePdf, type PageSize } from './pdfData';
@@ -94,6 +95,9 @@ export async function changePages(editor: Editor, fileId: string, op: PageOp) {
   }).filter(Boolean);
   const next = node.type.create({ ...node.attrs, pages, units, rev: rev + 1 }, kids);
   editor.view.dispatch(editor.state.tr.replaceWith(pos, pos + node.nodeSize, next));
+  // The file has changed for good, so Undo starts afresh here. It would only bring back the notes and the
+  // page list, which then no longer match the file: a blank page, or a page drawn at the wrong shape.
+  yUndoPluginKey.getState(editor.state)?.undoManager.clear();
   // OCR words move with their pages; a turned page is read again later.
   const col = collection(db, 'sharedDocs', fileId, 'ocr');
   const all = await getDocs(col).catch(() => null);

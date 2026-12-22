@@ -20,7 +20,7 @@
   border-radius: 8px;
 }
 
-/* Development Studio: keep Reading and its return path usable on a phone. */
+/* Keep the Reading Journal and its return path usable on a phone. */
 @media (max-width: 900px) {
   .dp.k-pd { height: auto; min-height: 100dvh; overflow: visible; }
   .dp.k-pd .dp-main { height: auto; overflow: visible; }

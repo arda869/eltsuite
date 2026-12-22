@@ -14,9 +14,8 @@ try {
   for (let attempt = 0; attempt < 3 && !demo; attempt++) {
     await page.goto(`${base}/dev.html?seed&as=teacher`);
     try {
-      await page.waitForFunction(async () => {
-        if (!window.__mockReady) return false;
-        await window.__mockReady;
+      await page.waitForFunction(() => {
+        if (!window.__mockDone) return false;
         const saved = JSON.parse(localStorage.getItem('mockdemo') || 'null');
         return !!saved?.classId && !!saved?.itemId;
       }, null, { timeout: 120000 });

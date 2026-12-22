@@ -36,4 +36,10 @@ export function withoutExam<T extends Record<string, unknown>>(data: T): Omit<T,
   const { exam: _exam, examReleased: _released, ...rest } = data;
   return rest;
 }
+// A copied task that was in exam mode starts hidden: without the exam its answers open on Check, so
+// learners must not reach the copy before the teacher shows it. Any other task keeps what it had.
+export function copyOfTask<T extends Record<string, unknown>>(task: T): Omit<T, 'exam' | 'examReleased'> {
+  const rest = withoutExam(task);
+  return task.exam ? { ...rest, hidden: true } : rest;
+}
 export const copyOfItem = <T extends Record<string, unknown>>(item: T) => ({ ...withoutExam(item), ...(item.type === 'exam' ? { type: NEW_SELF_PRACTICE } : {}) });

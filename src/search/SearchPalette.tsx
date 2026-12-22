@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { newTab, placeOf, type Click } from '../lib/openFile';
 import { pathApp } from '../components/routeApp';
+import { openPictures } from '../lib/pictures';
 import { UiIcon } from '../components/UiIcon';
 import { AppLogo } from '../components/AppGrid';
 import { search, tokens, type Group, type Hit } from './engine';
@@ -12,16 +13,16 @@ import './search.css';
 // Search ELT Suite: one box for files, messages, chats, classes, lessons, learners, the Resource
 // Hub, apps and help. Ctrl+K (⌘K on a Mac) opens it anywhere.
 
-const ORDER: Group[] = ['Apps', 'Files', 'Lessons', 'Classes', 'Learners', 'Colleagues', 'Chats', 'Messages', 'Resource Hub', 'Settings', 'Admin', 'Help'];
-const FILTERS: { k: Group | 'all'; label: string }[] = [{ k: 'all', label: 'Everything' }, { k: 'Files', label: 'Files' }, { k: 'Messages', label: 'Messages' }, { k: 'Lessons', label: 'Lessons' }, { k: 'Classes', label: 'Classes' }, { k: 'Learners', label: 'Learners' }, { k: 'Colleagues', label: 'Colleagues' }, { k: 'Resource Hub', label: 'Resource Hub' }, { k: 'Settings', label: 'Settings' }, { k: 'Admin', label: 'Admin' }, { k: 'Help', label: 'Help' }];
+const ORDER: Group[] = ['Apps', 'Files', 'Lessons', 'Classes', 'Learners', 'Colleagues', 'Chats', 'Messages', 'Resource Hub', 'Settings', 'Admin'];
+const FILTERS: { k: Group | 'all'; label: string }[] = [{ k: 'all', label: 'Everything' }, { k: 'Files', label: 'Files' }, { k: 'Messages', label: 'Messages' }, { k: 'Lessons', label: 'Lessons' }, { k: 'Classes', label: 'Classes' }, { k: 'Learners', label: 'Learners' }, { k: 'Colleagues', label: 'Colleagues' }, { k: 'Resource Hub', label: 'Resource Hub' }, { k: 'Settings', label: 'Settings' }, { k: 'Admin', label: 'Admin' }];
 // A lesson's icon says how it is taught; screen readers hear it too.
 const MODE_SAID: Record<string, string> = { lessonOnline: ', online lesson', lessonDevices: ', face-to-face lesson with devices', lessonF2f: ', face-to-face lesson with printouts', selfPractice: ', self-practice' };
-const ICON: Record<string, string> = { collab: 'edit', slides: 'present', cards: 'board', reading: 'notebook', pdf: 'annotate', games: 'quiz', recordings: 'mic', lesson: 'task', lessonOnline: 'lessonOnline', lessonDevices: 'lessonDevices', lessonF2f: 'lessonF2f', selfPractice: 'selfPractice', person: 'person', folder: 'folder', help: 'help', settings: 'settings', lock: 'lock', groups: 'groups', message: 'message', classes: 'classes', design: 'design', archive: 'archive' };
-const APP_KEYS = new Set(['games', 'home', 'classes', 'files', 'lessons', 'resourcehub', 'collab', 'development', 'pdf', 'design', 'video', 'recordings', 'messages', 'colleagues', 'superadmin', 'orgadmin', 'timetable', 'guide']);
+const ICON: Record<string, string> = { collab: 'edit', slides: 'present', cards: 'board', reading: 'notebook', pdf: 'annotate', games: 'quiz', recordings: 'mic', lesson: 'task', lessonOnline: 'lessonOnline', lessonDevices: 'lessonDevices', lessonF2f: 'lessonF2f', selfPractice: 'selfPractice', person: 'person', folder: 'folder', help: 'help', settings: 'settings', lock: 'lock', groups: 'groups', message: 'message', classes: 'classes', archive: 'archive' };
+const APP_KEYS = new Set(['games', 'home', 'classes', 'files', 'lessons', 'resourcehub', 'collab', 'pdf', 'video', 'recordings', 'messages', 'colleagues', 'superadmin', 'orgadmin', 'timetable']);
 const PER_GROUP = 5;
 // What belongs to the app you are in, so its own things are listed first.
-const ICONS_OF: Record<string, string[]> = { collab: ['collab'], design: ['design'], pdf: ['pdf'], recordings: ['recordings'], video: ['video'] };
-const GROUPS_OF: Record<string, Group[]> = { lessons: ['Lessons'], classes: ['Classes', 'Lessons', 'Learners'], files: ['Files'], messages: ['Chats', 'Messages'], resourcehub: ['Resource Hub'], colleagues: ['Colleagues'], settings: ['Settings'], guide: ['Help'], superadmin: ['Admin'], orgadmin: ['Admin'] };
+const ICONS_OF: Record<string, string[]> = { collab: ['collab'], pdf: ['pdf'], recordings: ['recordings'], video: ['video'] };
+const GROUPS_OF: Record<string, Group[]> = { lessons: ['Lessons'], classes: ['Classes', 'Lessons', 'Learners'], files: ['Files'], messages: ['Chats', 'Messages'], resourcehub: ['Resource Hub'], colleagues: ['Colleagues'], settings: ['Settings'], superadmin: ['Admin'], orgadmin: ['Admin'] };
 const inApp = (k: string | undefined, h: Hit) => !!k && ((h.e.group === 'Files' && !!ICONS_OF[k]?.includes(h.e.icon)) || !!GROUPS_OF[k]?.includes(h.e.group));
 const when = (t?: number) => {
   if (!t) return '';
@@ -68,6 +69,8 @@ export function SearchPalette({ onClose, initial = '' }: { onClose: () => void; 
     if (h.e.external) { onClose(); return void window.open(h.e.to, '_blank', 'noopener'); }
     if (newTab(e)) return void window.open(h.e.to, '_blank');
     onClose();
+    // A picture opens over the page, with the other pictures found either side.
+    if (h.e.picture) return void openPictures(flat.flatMap((x) => x.e.picture ?? []), h.e.picture.key);
     // Coming back, with the mark on the file or the browser's Back, finds the search as it was.
     const here = placeOf(at), state = { ...(at.state as object | null), search: q };
     navigate(here.to, { replace: true, state });

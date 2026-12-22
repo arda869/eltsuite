@@ -108,22 +108,22 @@ test('admin image check is a bounded real image operation; teacher readiness nev
   assert.deepEqual(checked.usage, complete.usageMetadata); assert.equal(sent.generationConfig.maxOutputTokens, 4096); assert.equal(sent.generationConfig.imageConfig.imageSize, '1K');
   let called = 0;
   for (const [status, ready] of [['verified', true], ['failed', false]]) {
-    const result = await imageRouteStatus('designer_image', { db: dbFor({ designer_image: model }, status), fetchImpl: async () => { called++; } });
+    const result = await imageRouteStatus('brief_image', { db: dbFor({ brief_image: model }, status), fetchImpl: async () => { called++; } });
     assert.deepEqual(result, { model, ready });
   }
   assert.equal(called, 0);
-  const status = await imageRouteStatus('designer_image', { apiKey: 'test-only', db: dbFor({ designer_image: 'gpt-image-2.5-flare' }), fetchImpl: async url => { called++; assert.equal(url, 'https://api.openai.com/v1/models/gpt-image-2.5-flare'); return { ok: true }; } });
+  const status = await imageRouteStatus('brief_image', { apiKey: 'test-only', db: dbFor({ brief_image: 'gpt-image-2.5-flare' }), fetchImpl: async url => { called++; assert.equal(url, 'https://api.openai.com/v1/models/gpt-image-2.5-flare'); return { ok: true }; } });
   assert.equal(status.ready, true); assert.equal(called, 1);
 });
 
-test('Designer edit references use the configured image model and keep PNG storage', async () => {
+test('Character references use the configured image model and keep PNG storage', async () => {
   const image = 'data:image/png;base64,' + encoded;
   const bytes = await characterImage('unused-openai-key', 'Keep the same person; change the background.', [image], async (url, init) => {
     assert.match(url, /gemini-3-pro-image:generateContent$/);
     const body = JSON.parse(init.body); assert.deepEqual(body.contents[0].parts[0], { inlineData: { mimeType: 'image/png', data: encoded } });
     assert.equal(body.generationConfig.imageConfig.imageOutputOptions.mimeType, 'image/png');
     return { ok: true, json: async () => complete };
-  }, { action: 'designer_image_edit', db: dbFor({ designer_image_edit: 'gemini-3-pro-image' }), project: 'test-project', tokenProvider: options.tokenProvider });
+  }, { action: 'video_character_image', db: dbFor({ video_character_image: 'gemini-3-pro-image' }), project: 'test-project', tokenProvider: options.tokenProvider });
   assert.deepEqual(bytes, png);
 });
 

@@ -4,7 +4,7 @@
 import type { JSONContent } from '@tiptap/core';
 import { questionAcceptsTypedAnswer, questionIds, scoreQuestion, splitKey } from './questions';
 import { offersInteraction } from './interaction';
-import type { Dist, Group, GroupSet } from './groups';
+import type { Audience, Dist, Group, GroupSet } from './groups';
 
 /** A question learners can get right or wrong: one whose saved answer is worth a mark. Text, a speaking
  *  prompt, writing the teacher marks and questions set as “no correct answer” have none. */
@@ -121,6 +121,26 @@ export function unusedVersions(d: Dist | null | undefined, fam: Version[], set: 
 }
 
 // Who works together ------------------------------------------------------------------------------
+
+/**
+ * What saving “Who works together” writes on a task's first version.
+ * The teacher's own choice also moves who sees the task and its versions to the same groups. When the pane
+ * fills in a grouping by itself (a task done in pairs or groups with none saved yet), only the grouping is
+ * saved: who sees the task stays as the teacher set it, and versions given by pair or partner move only when
+ * their own grouping is no longer one of the class's. `setIds` are the class's groupings.
+ */
+export function groupingPatch(main: { audience?: Audience | null; dist?: Dist | null }, id: string, byTeacher: boolean, setIds: string[]): { grouping: string; audience?: Audience; dist?: Dist } {
+  const a = main.audience;
+  const d = main.dist;
+  const out: { grouping: string; audience?: Audience; dist?: Dist } = { grouping: id };
+  if (byTeacher && a && a.mode === 'groups' && a.groupSetId !== id) out.audience = { ...a, groupSetId: id, groupIds: [] };
+  if (d && (d.mode === 'room' || d.mode === 'role') && d.groupSetId !== id && (byTeacher || !setIds.includes(d.groupSetId ?? ''))) out.dist = { ...d, groupSetId: id, roomMap: {} };
+  return out;
+}
+/** Whether the pane has anything to fill in for this grouping: a version with no grouping saved, or versions
+ *  given by pair or partner in a grouping that is gone. */
+export const groupingToFill = (fam: { grouping?: string | null }[], d: Dist | null | undefined, id: string, setIds: string[]) =>
+  !fam.every((f) => f.grouping === id) || !!groupingPatch({ dist: d }, id, false, setIds).dist;
 
 const first = (name: string) => name.trim().split(/\s+/)[0] || name;
 /** “Ana and Ken”, “Ana, Ken and Leo”, “Ana, Ken and 2 more”. */

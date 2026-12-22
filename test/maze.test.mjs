@@ -175,18 +175,23 @@ test('copying a walled maze gives fresh ids to its squares and keeps the layout'
   assert.equal(copied.settings.mazeStart, copied.settings.mazePath[0]);
 });
 
+// A wall with a doorway is drawn in two pieces.
+const doorways = html => (html.match(/class="wall" d="M[^"M]*M/g) ?? []).length;
+
 test('paper: walls, closed squares, Start and Finish, and no answers on the learners’ page', () => {
   const l = makeMaze(maze, 7), c = activity(l);
   const html = printActivity(c)[0].html;
-  assert.ok(html.includes('pa-maze-walled'));
-  assert.equal((html.match(/class="pa-mz /g) ?? []).length, 20);
-  assert.equal((html.match(/pa-mz-closed/g) ?? []).length, 6);
+  assert.ok(html.includes('pa-rooms'));
+  // Only the rooms that exist are drawn. Start and Finish are arrows beside a doorway, and each side learners can pass is one too.
+  assert.equal((html.match(/class="pa-sq"/g) ?? []).length, 14);
+  assert.equal((html.match(/class="arrow"/g) ?? []).length, 2);
+  assert.equal(doorways(html), l.open.length + 2);
   assert.ok(html.includes('>Start<') && html.includes('>Finish<'));
   for (const w of [...maze.path, ...maze.wrong]) assert.ok(html.includes(`>${w}<`), w);
   assert.ok(!html.includes('pa-mz-route'), 'the way out is not marked on the learners’ page');
-  // Older mazes keep their printed grid.
+  // An older maze has no walls: every side learners can pass is a doorway, and there is no way out through the outer wall but two.
   const legacy = { id: 'old', kind: 'languageMaze', instruction: '', items: Array.from({ length: 6 }, (_, n) => ({ id: 'i' + n, title: 'Item ' + n })), settings: { mode: 'class', mazeCols: 3, mazePath: ['i0', 'i1', 'i2', 'i5'] } };
-  assert.ok(printActivity(legacy)[0].html.includes('class="pa-maze"'));
+  assert.equal(doorways(printActivity(legacy)[0].html), 7 + 2);
 });
 
 test('older mazes without walls keep working, and move from Start with arrows too', () => {

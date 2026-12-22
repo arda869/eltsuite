@@ -35,7 +35,7 @@ const TOOLS = [
   { id: 'pron', name: 'Sounds and stress', caption: 'Mark stress, the schwa, linking and phonemic symbols on any text, the way you would on the board.', shot: HOME.t1, tone: 'peach' },
   { id: 'comm', name: 'Communicative activities', caption: 'Board games, bingo, cards and dominoes, ready to fill with your language.', shot: HOME.t2, tone: 'sage' },
   { id: 'partner', name: 'Partner sheets', caption: 'Make Learner A and Learner B versions of an information gap in one place.', shot: HOME.t3, tone: 'sky' },
-  { id: 'paper', name: 'Worksheet view', caption: 'Your lesson becomes A4 pages laid out like a coursebook, in colour or black and white.', shot: HOME.t4, tone: 'sand' },
+  { id: 'paper', name: 'Worksheet view', caption: 'Your lesson becomes professionally designed A4 pages, in colour or black and white.', shot: HOME.t4, tone: 'sand' },
   { id: 'rec', name: 'Recordings', caption: 'Make the listening for your lesson, with different voices for each speaker.', shot: HOME.t5, tone: 'lilac' },
   { id: 'assist', name: 'Lesson assistant', caption: 'Ask for a simpler version or a pre-teach stage, and see every change before you keep it.', shot: HOME.t6, tone: 'rose' },
 ];

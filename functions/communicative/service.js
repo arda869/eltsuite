@@ -255,6 +255,9 @@ export async function runCommunicativeActivity(db, auth, data, now = Date.now())
     if (!a.teacher) throw deny();
     const meta = await a.run.get();
     if (!meta.exists) return { regrouped: false };
+    // A run started before runs kept what they were made from has no basis to compare with. Nothing is known to
+    // have changed, so it carries on untouched: no notice, no offer to restart, learners' answers stay.
+    if (meta.get('basis') === undefined) return { regrouped: false, same: true };
     const basis = await startRun(db, a, data, now, true, 'basis');
     if (basis !== null && basis === meta.get('basis')) return { regrouped: false, same: true };
     const ids = meta.get('roomIds') ?? [];
@@ -264,15 +267,20 @@ export async function runCommunicativeActivity(db, auth, data, now = Date.now())
     return { regrouped: true };
   }
   if (op === 'open') {
-    // In a lesson taught live there is no Start step: the activity starts when the first person opens its task,
-    // learner or teacher. A hidden, locked or exam task never gets here for a learner (access, above), so
-    // hiding the task is how a teacher holds an activity back.
+    // In a class lesson (an item of type `lesson`, whether or not Teach live is open) there is no Start step: the
+    // activity starts when the first person opens its task, learner or teacher. A hidden, locked or exam task
+    // never gets here for a learner (access, above), so hiding the task is how a teacher holds an activity back.
     const existing = await a.run.get();
     if (existing.exists) {
       if (!a.teacher) await joinOnOpen(db, a, now);
       return { started: true, auto: a.itemType === 'lesson' };
     }
-    if (a.itemType !== 'lesson') return { started: false, auto: false };
+    if (a.itemType !== 'lesson') {
+      // Self-practice keeps the teacher's Start, but a timer is a tool with nothing shared to hold back, and the
+      // teacher's own timer has no Start to press: it starts for whoever opens it.
+      const source = await a.taskRef.collection('private').doc('activities').get();
+      if (source.get('nodes')?.[data.activityId]?.attrs?.kind !== 'speaking') return { started: false, auto: false };
+    }
     try { await startRun(db, a, data, now, false); }
     catch (e) { if (e?.code !== 'already-exists') throw e; if (!a.teacher) await joinOnOpen(db, a, now); }
     return { started: true, auto: true };

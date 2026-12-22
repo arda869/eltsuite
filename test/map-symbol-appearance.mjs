@@ -5,14 +5,14 @@ import { build } from 'esbuild';
 import { chromium } from 'playwright';
 
 const bundle = async entry => (await build({ entryPoints: [entry], bundle: true, write: false, platform: 'browser', format: 'iife', globalName: entry.includes('MapToolIcons') ? 'ToolIcons' : 'Figures' })).outputFiles[0].text;
-const symbolKeys = (await readFile('src/design/mapSymbolInventory.tsv', 'utf8')).trim().split('\n').slice(1).filter(line => line && !line.startsWith('#')).map(line => line.split('\t')[0]);
+const symbolKeys = (await readFile('src/figures/mapSymbolInventory.tsv', 'utf8')).trim().split('\n').slice(1).filter(line => line && !line.startsWith('#')).map(line => line.split('\t')[0]);
 
 test('plain and shaded map symbols retain their chosen colour through the shared export renderer', async () => {
   const browser = await chromium.launch({ headless: true });
   try {
     const page = await browser.newPage();
     await page.setContent('<canvas width="1000" height="720"></canvas>');
-    await page.addScriptTag({ content: await bundle('src/design/figures.ts') });
+    await page.addScriptTag({ content: await bundle('src/figures/figures.ts') });
     const pixels = await page.evaluate(() => {
       const canvas = document.querySelector('canvas');
       const ctx = canvas.getContext('2d');
@@ -51,7 +51,7 @@ test('all named symbols render with chosen colour in both plain and shaded modes
   try {
     const page = await browser.newPage();
     await page.setContent('<canvas width="1000" height="720"></canvas>');
-    await page.addScriptTag({ content: await bundle('src/design/figures.ts') });
+    await page.addScriptTag({ content: await bundle('src/figures/figures.ts') });
     const failures = await page.evaluate(keys => {
       const ctx = document.querySelector('canvas').getContext('2d');
       const count = color => {
@@ -86,7 +86,7 @@ test('every drawing and placement tool has its own visible vector artwork', asyn
   const browser = await chromium.launch({ headless: true });
   try {
     const page = await browser.newPage();
-    await page.addScriptTag({ content: await bundle('src/design/MapToolIcons.tsx') });
+    await page.addScriptTag({ content: await bundle('src/figures/MapToolIcons.tsx') });
     const result = await page.evaluate(() => {
       const keys = ['road','river','footpath','wall','fence','zone','building','room','water','roundabout','tree','gate','bridge','compass','icon','marker','label'];
       return keys.map(kind => {

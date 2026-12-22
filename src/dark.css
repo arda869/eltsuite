@@ -3,14 +3,6 @@
    hover and chosen states take --selected, tints keep their hue at low strength, dark text turns light.
    Paper, previews, pictures, swatches and knobs stay as they are. Loaded last. */
 
-/* design/design.css */
-:root[data-theme='dark'] .dz-float button.danger:hover { background: var(--selected); color: color-mix(in srgb, #b3261e 55%, #fff); }
-:root[data-theme='dark'] .dz-pg-blank { background: var(--paper); }
-:root[data-theme='dark'] .dz-ti.solid { background: var(--surface); }
-:root[data-theme='dark'] .dz-kicker { color: color-mix(in srgb, #6d5bd0 50%, #fff); }
-:root[data-theme='dark'] .dz-saved.bad { color: color-mix(in srgb, #b3261e 50%, #fff); }
-:root[data-theme='dark'] .dz-empty strong { color: var(--muted); }
-
 /* editor/suite-script-source.css */
 :root[data-theme='dark'] .ss-source__tooltip { background: var(--paper); color: var(--muted); border-color: var(--hair); }
 :root[data-theme='dark'] .ss-source__find input { background: var(--surface); color: var(--ink); }
@@ -81,13 +73,6 @@
 
 /* pages/colleagues/colleagues.css */
 :root[data-theme='dark'] .clg-skel { background: var(--paper); }
-
-/* pages/guide.css */
-:root[data-theme='dark'] .gu-opt.ok { background: color-mix(in srgb, #e5f2e8 22%, var(--paper)); color: color-mix(in srgb, #24572f 55%, #fff); }
-:root[data-theme='dark'] .gu-opt.no { background: color-mix(in srgb, #fbe9e6 22%, var(--paper)); color: color-mix(in srgb, #8f2f22 55%, #fff); }
-:root[data-theme='dark'] .gu-syl.ok { background: color-mix(in srgb, #e5f2e8 22%, var(--paper)); }
-:root[data-theme='dark'] .gu-syl.no { background: color-mix(in srgb, #fbe9e6 22%, var(--paper)); }
-:root[data-theme='dark'] .gu-el-wall span { color: var(--ink); }
 
 /* resourceHub/hub-editor.css */
 :root[data-theme='dark'] .rhe-old-drafts { background: var(--paper); }
@@ -388,6 +373,5 @@
 
 /* By hand: colours set from variables that have no dark value. */
 :root[data-theme='dark'] .cd-pagebar .pb-insert { color: color-mix(in srgb, var(--dp, var(--accent)) 50%, #fff); border-color: color-mix(in srgb, var(--dp, var(--accent)) 45%, var(--hair)); }
-:root[data-theme='dark'] .dz-top-in { --dz-soft: color-mix(in srgb, var(--dz) 22%, #22211e); --dz-panel: #22211e; --dz-line: rgba(236, 231, 223, 0.1); --dz-ink: #ece7df; --dz-muted: #c3bdb4; }
 :root[data-theme='dark'] .rh-app-shell { --rh-olive: #b8bd7c; --app-ink: #c9cc93; }
 :root[data-theme='dark'] .rhe-identity-step h3 span { color: #1b1a18; }

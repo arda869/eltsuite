@@ -22,7 +22,7 @@ export function classTaskToSuiteScriptDraft(task: Task, key: AnswerKey, noteDoc:
     ...(task.showScore === undefined ? {} : { showScore: task.showScore }),
     hidden: task.hidden, locked: task.locked,
     ...(task.colScroll === undefined ? {} : { colScroll: task.colScroll }),
-    ...(task.print ? { paper: Object.fromEntries((['gap', 'lines', 'show', 'icon'] as const).filter(key => task.print?.[key] !== undefined).map(key => [key, task.print?.[key]])) as SuiteScriptTaskDraft['paper'] } : {}),
+    ...(task.print ? { paper: Object.fromEntries((['gap', 'lines', 'show', 'icon', 'place'] as const).filter(key => task.print?.[key] !== undefined).map(key => [key, task.print?.[key]])) as SuiteScriptTaskDraft['paper'] } : {}),
     ...(task.anchor ? { anchor: task.anchor } : {}),
     ...(task.identity ? { identity: task.identity } : {}),
     ...(!task.family ? { audience: task.audience ?? { mode: 'all' } } : {}),

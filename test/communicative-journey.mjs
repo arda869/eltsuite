@@ -9,7 +9,7 @@ const errors=[];ctx.on('page',p=>p.on('pageerror',e=>errors.push(e.message)));te
 mkdirSync('outputs/communicative',{recursive:true});
 try{
  await teacher.goto(BASE+'/dev.html?seed&as=teacher');
- await teacher.waitForFunction(async()=>{if(!window.__mockReady)return false;await window.__mockReady;return !!localStorage.getItem('mockdemo');},null,{timeout:180000});
+ await teacher.waitForFunction(()=>{if (!window.__mockDone) return false;return !!localStorage.getItem('mockdemo');},null,{timeout:180000});
  await teacher.waitForLoadState('networkidle');
  await teacher.waitForFunction(()=>!!localStorage.getItem('mockdemo'),null,{timeout:180000});
  const demo=await teacher.evaluate(async()=>{
@@ -22,7 +22,7 @@ try{
   d.taskId=await addTask(d.classId,d.itemId,0,'task',{title:'Synthetic private cards',instructions:'Read your card.',content});
   localStorage.setItem('communicativeFixture',JSON.stringify(d));return d;
  });
- await learner.goto(BASE+'/dev.html?as=Mia');await learner.waitForFunction(async()=>{if(!window.__mockReady)return false;await window.__mockReady;return sessionStorage.getItem('mockuid')!=='teacher1';});
+ await learner.goto(BASE+'/dev.html?as=Mia');await learner.waitForFunction(()=>{if (!window.__mockDone) return false;return sessionStorage.getItem('mockuid')!=='teacher1';});
  await Promise.all([teacher.goto(`${BASE}/class/${demo.classId}/lesson/${demo.itemId}?as=teacher`),learner.goto(`${BASE}/learn/${demo.itemId}?as=Mia`)]);
  await teacher.locator('.mode-btn').click();
  await teacher.getByRole('menuitemradio',{name:/Teaching/}).click();

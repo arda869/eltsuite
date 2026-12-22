@@ -4,12 +4,11 @@
    showing an empty scroll bar on pages that fit the screen. */
 :root:has(.suite-topbar) { overflow-y:auto; }
 .sr-only { position:absolute!important; width:1px!important; height:1px!important; padding:0!important; margin:-1px!important; overflow:hidden!important; clip-path:inset(50%)!important; white-space:nowrap!important; border:0!important; }
-.dz-drawer[hidden] { display:none!important; }
 .vx [hidden] { display:none!important; }
 :root .dp.k-doc .cd-top { top:var(--suite-header-height); }
 :root[data-standalone] .topbar.suite-topbar { top:env(safe-area-inset-top); }
-:is(.ai-assistant,.mi-dialog,.lesson-tool-dialog,.dz-ai,.ling-fields,.coach) select { min-height:36px; border:1px solid var(--hair-strong); border-radius:10px; color:var(--ink); background:var(--paper); padding:7px 12px; font:inherit; }
-:root :is(.sx>.sx-bar,.vx>.sx-bar,.dp>.dp-bar,.dz>.dz-top,.studio-bar) { box-sizing:border-box; height:var(--suite-header-height); min-height:var(--suite-header-height); flex-shrink:0; padding-block:8px; padding-inline:var(--suite-gutter); }
+:is(.ai-assistant,.mi-dialog,.lesson-tool-dialog,.ling-fields) select { min-height:36px; border:1px solid var(--hair-strong); border-radius:10px; color:var(--ink); background:var(--paper); padding:7px 12px; font:inherit; }
+:root :is(.sx>.sx-bar,.vx>.sx-bar,.dp>.dp-bar,.studio-bar) { box-sizing:border-box; height:var(--suite-header-height); min-height:var(--suite-header-height); flex-shrink:0; padding-block:8px; padding-inline:var(--suite-gutter); }
 .song-header>.ai-minimise { margin-left:auto; }
 @media(max-width:700px) { .song-header,.speech-head { flex-wrap:wrap; } .song-header>.ai-minimise,.speech-head>.ai-minimise { font-size:12px; } }
 :root .shell.shell { width:100%; max-width:var(--suite-width); margin:0 auto; padding:0 var(--suite-gutter) 12px; gap:var(--suite-space); }
@@ -21,12 +20,9 @@
 :root .suite-topbar .right { flex-shrink:0; gap:8px; }
 :root .shell>main:not(.task-frame), :root .shell>main.af { width:100%; max-width:none; margin-inline:0; }
 :root .shell>main.af { padding:0 0 12px; }
-:root :is(main.ai-assistant,main.linguistics,main.observation-studio,.development-shell>main.coach) { box-sizing:border-box; width:100%; max-width:var(--suite-width); margin-inline:auto; padding:var(--suite-space) var(--suite-gutter) 16px; }
-:root .development-shell>.coach { box-sizing:border-box; width:100%; max-width:var(--suite-width); margin-inline:auto; padding:var(--suite-space) var(--suite-gutter) 16px; }
-:root .development-shell>.coach.coach-chat-page { padding-bottom:16px; }
-@media(max-height:600px) { :root .development-shell>.coach.coach-chat-page { padding-top:8px; padding-bottom:12px; } }
-:root :is(.ai-hero,.ling-hero,.coach-hero,.observation-hero) { padding-top:0; margin-top:0; padding-bottom:20px; }
-:root :is(.page-title,.hm h1,.af h1,.coach-hero h1,.ling-hero h1,.ai-hero h1,.observation-studio>header h1) { font:600 30px/1.2 var(--serif); letter-spacing:-.025em; }
+:root :is(main.ai-assistant,main.linguistics) { box-sizing:border-box; width:100%; max-width:var(--suite-width); margin-inline:auto; padding:var(--suite-space) var(--suite-gutter) 16px; }
+:root :is(.ai-hero,.ling-hero) { padding-top:0; margin-top:0; padding-bottom:20px; }
+:root :is(.page-title,.hm h1,.af h1,.ling-hero h1,.ai-hero h1) { font:600 30px/1.2 var(--serif); letter-spacing:-.025em; }
 :root :is(.menu,.apps-pop,.sel-list,.ctx-menu) { border-radius:var(--suite-radius); box-shadow:0 12px 36px #0002; }
 :root :is(.btn,.sel-btn):focus-visible { outline:2px solid var(--accent-text); outline-offset:3px; }
 /* The saved player also fits a narrow Resources inspector. */
@@ -37,7 +33,7 @@
   :root { --suite-gutter:8px; --suite-header-height:60px; --suite-space:12px; }
   :root .suite-topbar .suite-mark b { max-width:145px; font-size:17px; }
   :root .suite-topbar .right { gap:4px; }
-  :root :is(.page-title,.hm h1,.af h1,.coach-hero h1,.ling-hero h1,.ai-hero h1,.observation-studio>header h1) { font-size:26px; }
+  :root :is(.page-title,.hm h1,.af h1,.ling-hero h1,.ai-hero h1) { font-size:26px; }
 }
 .ai-mark { display:inline-block; vertical-align:middle; flex:none; color:var(--accent-text); overflow:visible; }
 .ai-mark-orbit { transform-origin:16px 16px; opacity:.65; }
@@ -114,7 +110,7 @@ html { touch-action:manipulation; }
 :where(input[type=file]):hover:not(:disabled)::file-selector-button { border-color:var(--muted); background:var(--surface); }
 :where(input[type=file]):focus-visible { outline:2px solid var(--accent); outline-offset:2px; border-radius:9px; }
 /* Settings uses the full width like every other page: the section list on the left, the settings
-   filling the rest. Cards whose content isn't in rows (Feature discovery, Teaching coach) get the
+   filling the rest. Cards whose content isn't in rows (Feature discovery) get the
    same inner padding as rows, so nothing touches the card's edge. */
 :root .set-layout { grid-template-columns: 240px minmax(0, 1fr); width: 100%; max-width: none; justify-content: stretch; gap: 40px; }
 :root .set-card > :not(.set-row):not(hr):not(button):not(.btn) { margin: 0; padding: 14px 18px; }
@@ -204,7 +200,6 @@ html { touch-action:manipulation; }
 :root select:not([multiple]):not([size]):disabled { opacity:.55; cursor:not-allowed; }
 :root select option { background:var(--paper); color:var(--ink); }
 
-body:has(.dock-bar) .development-shell{height:calc(100dvh - var(--suite-dock-space,0px))}
 :root .set-layout{gap:20px}
 :root .set-layout .set-page{margin-block:16px 20px}
 
@@ -264,8 +259,8 @@ body:has(.dock-bar) .development-shell{height:calc(100dvh - var(--suite-dock-spa
    same distance from the left edge and the same size, so it doesn't move when you go from app to app.
    html:root beats the page stylesheets that load later. */
 html:root .shell > .topbar.suite-topbar { width:calc(100% + 2 * var(--suite-gutter)); max-width:none; margin-inline:calc(-1 * var(--suite-gutter)); padding-inline:var(--suite-gutter); translate:none; }
-html:root :is(.topbar.suite-topbar, .sx-bar, .dp-bar, .dz-top, .studio-bar, .rhe-top) > .suite-mark,
-html:root :is(.topbar.suite-topbar, .sx-bar, .dp-bar, .dz-top, .studio-bar, .rhe-top) > a > .suite-mark { margin:0; padding:0; border:0; gap:10px; flex:none; }
+html:root :is(.topbar.suite-topbar, .sx-bar, .dp-bar, .studio-bar, .rhe-top) > .suite-mark,
+html:root :is(.topbar.suite-topbar, .sx-bar, .dp-bar, .studio-bar, .rhe-top) > a > .suite-mark { margin:0; padding:0; border:0; gap:10px; flex:none; }
 html:root .suite-mark > :is(.app-logo, svg:first-child) { width:28px !important; height:28px !important; flex:none; }
 html:root .suite-mark .suite-k { font:800 9.5px/1 var(--sans); letter-spacing:.14em; }
 html:root .suite-mark b, html:root .suite-mark b[style], html:root .suite-mark.dark b { font:500 20px/1.05 var(--serif); letter-spacing:-.01em; }

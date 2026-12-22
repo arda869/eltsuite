@@ -3,7 +3,7 @@ import { CARD_DATA, EVERYDAY_DATA, GOTO_DATA, GROUP_DATA } from './addCatalogue.
 // The one catalogue of everything the Add window can add (SOW-016): the groups in the rail, the
 // cards in each group, the kinds of a card, their names, one line each, the words teachers search
 // with, who takes part, and the Screen and Paper words. The Add window, the "/" menu, the right-click
-// menus, Collab's Insert menu, the blank-lesson start and the Guide all read it, so a thing has one
+// menus, Collab's Insert menu and the blank-lesson start all read it, so a thing has one
 // name and one place wherever you meet it. Element keys never change: a card only gathers the keys
 // of the commands that exist (TaskEditor's COMMANDS, Collab's docCommands).
 

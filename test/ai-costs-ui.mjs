@@ -23,7 +23,7 @@ try{
  browser=await chromium.launch({executablePath:process.env.SMOKE_BROWSER_PATH||undefined});p=await browser.newPage({viewport:{width:1440,height:1000}});p.setDefaultTimeout(90000);const crashes=[];p.on('pageerror',e=>{crashes.push(e.message);console.log('Page error',e.message);});p.on('console',m=>{if(m.type()==='error')console.log('Browser error',m.text().slice(0,1000));});
  // Seed admin access in Firestore, rather than editing localStorage after the
  // seed. A late Vite prebundle reload can re-run ?seed and erase that edit.
- await p.goto(base+'/dev.html?seed&as=teacher&aiUsage');await p.waitForFunction(()=>!!window.__mockReady);await p.waitForFunction(async()=>{await window.__mockReady;return true;},null,{timeout:180000});
+ await p.goto(base+'/dev.html?seed&as=teacher&aiUsage');await p.waitForFunction(()=>!!window.__mockReady);await p.waitForFunction(()=>!!window.__mockDone,null,{timeout:180000});
  // Vite can finish optimizing a lazy admin dependency during this navigation and
  // replace the page once. Retry that interrupted navigation, then inspect the UI.
  for(let attempt=0;attempt<4;attempt++){

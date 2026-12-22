@@ -3,7 +3,7 @@ import { build } from 'esbuild';
 import { chromium } from 'playwright';
 
 // Review the ten revised pictograms at roughly the size teachers see in the picker.
-const result = await build({ entryPoints: ['src/design/mapSymbols.ts'], bundle: true, write: false, platform: 'node', format: 'esm' });
+const result = await build({ entryPoints: ['src/figures/mapSymbols.ts'], bundle: true, write: false, platform: 'node', format: 'esm' });
 const { MAP_SYMBOLS } = await import('data:text/javascript;base64,' + Buffer.from(result.outputFiles[0].text).toString('base64'));
 const keys = ['barbecue', 'stadium', 'courtyard', 'helpdesk', 'tourism', 'farmshop', 'ambulance', 'golf', 'coffee', 'notice'];
 const output = process.argv[2] || 'docs/map-symbol-semantic-preview.png';

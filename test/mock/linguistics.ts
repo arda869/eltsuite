@@ -18,8 +18,6 @@ export async function linguistics(d:any){
  case 'myResponse':result={response:store.responses[d.id+uid]};break;
  case 'revoke':source().revoked=true;result={revoked:true};break;
  case 'duplicate':{const id=crypto.randomUUID();store.investigations[id]={...source(),id,title:'Copy of '+source().title,version:1};result={id};break;}
- case 'inquiries':result={items:(await getDocs(collection(db,'teachingCoach',uid,'inquiries'))).docs.map(x=>({id:x.id,title:x.get('title')}))};break;
- case 'attachInquiry':{const ref=doc(db,'teachingCoach',uid,'inquiries',d.inquiryId),old=(await getDoc(ref)).data();await setDoc(ref,{...old,evidenceLinks:[{investigationId:d.id,selected:d.selected,purpose:d.purpose||'Selected evidence'}],version:(old?.version||0)+1});result={attached:true};break;}
  default:throw Error('UI test action not configured: '+d.action);
  }persist();return {data:result};
 }

@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { build } from 'esbuild';
 import { chromium } from 'playwright';
 
-const bundle = await build({ entryPoints: ['src/design/mapSymbols.ts'], bundle: true, write: false, platform: 'node', format: 'esm' });
+const bundle = await build({ entryPoints: ['src/figures/mapSymbols.ts'], bundle: true, write: false, platform: 'node', format: 'esm' });
 const { MAP_SYMBOLS } = await import('data:text/javascript;base64,' + Buffer.from(bundle.outputFiles[0].text).toString('base64'));
 const revised = {
   barbecue: 'bespoke:barbecue', stadium: 'bespoke:stadium', courtyard: 'bespoke:courtyard',

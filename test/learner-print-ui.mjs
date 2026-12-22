@@ -17,7 +17,7 @@ const up = () => fetch(base + '/dev.html').then((r) => r.ok, () => false);
 // The mock is seeded and the page has settled. On a cold start Vite reloads the page once while it
 // prepares its modules, which would cut off a seeding step that started too early.
 const ready = async (p) => {
-  const seeded = () => p.waitForFunction(async () => { if (!window.__mockReady) return false; await window.__mockReady; return true; }, null, { timeout: 180000 });
+  const seeded = () => p.waitForFunction(() => { if (!window.__mockDone) return false; return true; }, null, { timeout: 180000 });
   await seeded();
   await p.waitForLoadState('networkidle', { timeout: 60000 }).catch(() => {});
   await seeded();
@@ -60,7 +60,7 @@ try {
     const cid = demo.classId;
     const item = fs[`classes/${cid}/items/${demo.itemId}`];
     // A face-to-face lesson: the teacher's Worksheet… is for lessons that are printed (src/lib/lessonMode.ts).
-    fs[`classes/${cid}/items/${ITEM}`] = { ...item, type: 'lesson', mode: 'f2f', title: 'Holiday stories', order: 95, hidden: false, locked: false, taskCount: 1, schedule: null };
+    fs[`classes/${cid}/items/${ITEM}`] = { ...item, type: 'lesson', mode: 'printouts', title: 'Holiday stories', order: 95, hidden: false, locked: false, taskCount: 1, schedule: null };
     fs[`classes/${cid}/items/${ITEM}/tasks/${TASK}`] = { kind: 'task', title: 'Past simple', instructions: 'Complete the sentences.', order: 0, hidden: false, locked: false, content };
     fs[`classes/${cid}/items/${ITEM}/tasks/${TASK}/private/key`] = key;
     const [path, mia] = Object.entries(fs).find(([k, v]) => k.startsWith(`classes/${cid}/members/`) && v.displayName === 'Mia Chan');

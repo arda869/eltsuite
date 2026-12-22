@@ -15,7 +15,6 @@ const releaseFiles = new Set([
   'scripts/reuse-ai-routing-browser-check.mjs',
 ]);
 const independentBackendTests = new Set([
-  'test/designer/integration.mjs',
   'test/ai/materials-integration.mjs',
 ]);
 

@@ -60,7 +60,7 @@ export async function sectionsFromLesson(fileId: string): Promise<{ title: strin
   let waiting: HubEditorSection[] = [];
   for (const [index, task] of ordered.entries()) {
     const content = task.content?.type === 'doc' ? await carryPictures(task.content, owner) : blankDoc();
-    const meta = Object.fromEntries(([['layout', task.layout], ['afterCheck', task.afterCheck], ['showScore', task.showScore], ['colScroll', task.colScroll], ['anchor', task.anchor ?? undefined]] as const).filter(([, value]) => value !== undefined));
+    const meta = Object.fromEntries(([['layout', task.layout], ['afterCheck', task.afterCheck], ['showScore', task.showScore], ['colScroll', task.colScroll], ['anchor', task.anchor ?? undefined], ['paper', task.print?.place ? { place: task.print.place } : undefined]] as const).filter(([, value]) => value !== undefined));
     if (!task.hidden) sections.push({
       id: task.id, title: task.title?.trim() || 'Task', audience: 'learner', kind: 'task',
       instructions: task.instructions ?? '', instrDoc: task.instrDoc ?? null,
