@@ -1135,12 +1135,15 @@ var dominoPlayFor = (way, saved) => {
   const play = saved ?? "chain";
   return DOMINO_PLAYS[way].includes(play) ? play : "solo";
 };
-function settingsForWay(kind, settings, way) {
+function settingsForWay(kind, settings, way, known = true) {
   const layout = layoutOf2(kind, way);
   const out = { ...settings, mode: MODE_OF[layout], way };
   if (kind === "dominoes") out.dominoPlay = dominoPlayFor(way, settings.dominoPlay);
   if (settings.teamScoring && layout !== "class") out.teamScoring = false;
-  if (kind === "speaking") out.timerFor = way === "own" ? "individual" : way === "groups" ? "group" : "class";
+  if (kind === "speaking") {
+    const fromWay = way === "own" ? "individual" : way === "groups" ? "group" : "class";
+    out.timerFor = known ? fromWay : settings.timerFor ?? fromWay;
+  }
   return out;
 }
 var wayOfSettings = (kind, settings) => wayOf(kind, settings.way, settings.mode);
@@ -1351,7 +1354,7 @@ function configFromNode(node, interaction) {
     id: String(attrs.id ?? ""),
     kind,
     instruction: String(attrs.instruction ?? ""),
-    settings: settingsForWay(kind, { ...["ranking", "opinion", "cue", "findSomeone", "survey", "speaking", "passWrite"].includes(kind) ? { noCorrectAnswer: true } : {}, ...attrs.settings }, wayOf(kind, interaction, attrs.settings?.mode)),
+    settings: settingsForWay(kind, { ...["ranking", "opinion", "cue", "findSomeone", "survey", "speaking", "passWrite"].includes(kind) ? { noCorrectAnswer: true } : {}, ...attrs.settings }, wayOf(kind, interaction, attrs.settings?.mode), !!interaction),
     items: (node.content ?? []).map((card, n) => ({
       ...card.attrs,
       id: String(card.attrs?.activityItemId ?? `${attrs.id}:${n}`),

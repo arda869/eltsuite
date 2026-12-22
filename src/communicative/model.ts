@@ -223,7 +223,7 @@ export function configFromNode(node: JSONContent, interaction?: Interaction | nu
   const kind = ACTIVITY_KINDS.includes(attrs.kind) ? attrs.kind as ActivityKind : 'cue';
   const config: ActivityConfig = {
     id: String(attrs.id ?? ''), kind, instruction: String(attrs.instruction ?? ''),
-    settings: settingsForWay(kind, { ...(['ranking', 'opinion', 'cue', 'findSomeone', 'survey', 'speaking', 'passWrite'].includes(kind) ? { noCorrectAnswer: true } : {}), ...attrs.settings }, wayOf(kind, interaction, attrs.settings?.mode)),
+    settings: settingsForWay(kind, { ...(['ranking', 'opinion', 'cue', 'findSomeone', 'survey', 'speaking', 'passWrite'].includes(kind) ? { noCorrectAnswer: true } : {}), ...attrs.settings }, wayOf(kind, interaction, attrs.settings?.mode), !!interaction),
     items: (node.content ?? []).map((card, n) => ({
       ...card.attrs, id: String(card.attrs?.activityItemId ?? `${attrs.id}:${n}`), title: String(card.attrs?.title || plainText(card.content)), content: card.content, // an empty title falls back to the card's text
     })),

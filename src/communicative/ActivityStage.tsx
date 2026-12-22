@@ -5,7 +5,9 @@ import { useClassAvatars } from '../lib/avatars';
 import { ProgressPanel, type PaneCommand, type PaneExtras } from './ProgressPanel';
 import { ActivitySide, FitBox, MainAction, PlayersRow, PromptCard, firstName, playerColours, useFitFrame } from './players';
 import { whatNow } from './whatNow';
-import { useActivitySideSlot } from './sideSlot';
+import { useTaskInteraction } from './wayContext';
+import type { JSONContent } from '@tiptap/core';
+import { useActivitySideShown, useActivitySideSlot } from './sideSlot';
 import { createPortal } from 'react-dom';
 import { LanguageMaze, LogicGrid, FormCompletion } from './ResponseActivities';
 import { InlineActivityContent } from './InlineActivityContent';
@@ -24,7 +26,7 @@ import { Tiles } from './TileBoard';
 import { Snap } from './SnapStage';
 import { Counters } from './CountersStage';
 import { useImageSrc } from '../editor/PackNode';
-import { ACTIVITY_LABELS, FREE_BOARDS, boardArt, boardLayout, boardMoverOf, boardStyleOf, boardSpecialLabel, dominoTiles, plainText, type ActivityConfig, type ActivityPicture, type ActivityItem, type Participant } from './model';
+import { ACTIVITY_LABELS, FREE_BOARDS, boardArt, boardLayout, boardMoverOf, boardStyleOf, boardSpecialLabel, configFromNode, dominoTiles, plainText, type ActivityConfig, type ActivityPicture, type ActivityItem, type Participant } from './model';
 import { GameBox, GameBoxOpening, GameBoxWaiting, useOpening } from './GameBox';
 import { currentPerson, learnerCallVisibility, nextRoller, opinionsShown, surveyCounts, type ActivityAction, type ActivityState } from './state';
 
@@ -77,6 +79,10 @@ function fmt(total: number) { const t = Math.max(0, Math.round(total)); return `
 // players or progress, and nothing started for the class.
 export function TimerTool({ config: c, teacher }: { config: ActivityConfig; teacher: boolean }) {
   return <section className={`ca ca-kind-speaking ${c.settings.timerSize === 'inline' ? 'ca-inline' : 'ca-timer-only'} ca-pal-${c.settings.colours ?? 'class'}`} aria-label={ACTIVITY_LABELS[c.kind]}><SimpleTimer config={c} teacher={teacher} /></section>;
+}
+/** A timer in a task, outside a live activity: its caption follows the task's Interaction when the page knows it. */
+export function TimerNode({ node, teacher }: { node: JSONContent; teacher: boolean }) {
+  return <TimerTool config={configFromNode(node, useTaskInteraction())} teacher={teacher} />;
 }
 export function SimpleTimer({ config: c, teacher }: { config: ActivityConfig; teacher: boolean }) {
   const down = c.settings.timerDirection !== 'up', total = c.settings.seconds ?? 60;
@@ -138,7 +144,7 @@ export function ActivityStage({ config: c, state: s, selfId, teacher = false, se
   const [now, setNow] = useState(Date.now());
   const opening = useOpening(teacher ? null : s.phase === 'ready');
   const progressRoot = useRef<HTMLDivElement>(null);
-  const paneSlot = useActivitySideSlot(progressRoot), side = progressHere ? null : paneSlot;
+  const paneSlot = useActivitySideSlot(progressRoot), side = progressHere ? null : paneSlot, paneShown = useActivitySideShown();
   const avatars = useClassAvatars();
   const avatar = (p: Participant, size = 28) => <Avatar k={avatars.byLearner[p.learnerId ?? p.id]} name={p.name} size={size} />;
   const [reason, setReason] = useState(s.opinions[selfId]?.reason ?? '');
@@ -404,7 +410,14 @@ export function ActivityStage({ config: c, state: s, selfId, teacher = false, se
   // right-hand pane with the learners; in a preview, with no pane, they stay in a bar above the activity.
   const nextStep: PaneCommand | undefined = (c.kind === 'cue' && c.items.length < 2 && running) ? undefined : (!running||['cue','spot','opinion','strips','dominoes','memory','bingo','ranking','languageMaze','logicGrid','formFill','passWrite','tiles','snap'].includes(c.kind)||c.kind in PAIR_REVEAL_LABEL) ? { label: s.phase === 'ready' ? 'Start' : running ? (['cue','spot'].includes(c.kind)?'Compare versions':c.kind==='opinion'?'Reveal positions':['strips','dominoes'].includes(c.kind)?'Show correct order':c.kind==='memory'?'Reveal cards':c.kind==='bingo'?'Reveal calls':c.kind==='ranking'?'Compare rankings':c.kind==='passWrite'?'Show the stories':c.kind==='tiles'?'Show the answer':c.kind==='snap'?'Show the groups':PAIR_REVEAL_LABEL[c.kind as keyof typeof PAIR_REVEAL_LABEL]??'Show results') : 'Play again', disabled: busy, onClick: () => send({ type: s.phase === 'ready' ? 'start' : running ? 'reveal' : 'reset' }) } : undefined;
   const commands: PaneCommand[] = [{ label: 'Reset', disabled: busy, onClick: () => send({ type: 'reset' }) }, ...(running ? [{ label: 'End', disabled: busy, onClick: () => send({ type: 'end' }) }] : []), ...(c.kind === 'taboo' && s.phase !== 'ready' ? [{ label: 'Swap roles', disabled: busy, onClick: () => send({ type: 'swap' }) }] : [])];
-  const inPane = teacher && !!side;
+  const inPane = teacher && !!side && paneShown;
+  // With no pane to hold them (it is closed, or the screen is being presented), the commands for groups come back
+  // into the frame: which group to see, notices, and the menu's commands as buttons. They hold no learner's answers.
+  const paneHere = teacher && !inPane && pane ? <div className="ca-run ca-run-groups">
+    {pane.groups && pane.groups.length > 1 && <label className="ca-run-see"><span>See</span><select value={pane.groupId ?? ''} onChange={e => pane.onGroup?.(e.target.value)}>{pane.groups.map(g => <option key={g.id} value={g.id}>{g.name}</option>)}</select></label>}
+    {(pane.menu ?? []).flatMap(section => section.items).map(item => <button type="button" className="btn small-btn" key={item.label} disabled={item.disabled} title={item.note} onClick={item.onClick}>{item.label}</button>)}
+    {pane.notices}{pane.after}
+  </div> : null;
   // One shell for every kind: the activity itself, and beside it who is playing, what to do now and the one
   // main action. No line of labels and no turn strip above it. The board game draws its own side.
   const isBoard = c.kind === 'board';
@@ -423,6 +436,7 @@ export function ActivityStage({ config: c, state: s, selfId, teacher = false, se
     action={sideAction} /> : null;
   return <MediaClass.Provider value={classId}><section ref={flipBox} className={`ca ca-kind-${c.kind} ca-pal-${c.settings.colours ?? 'class'}`} aria-label={ACTIVITY_LABELS[c.kind]}>
     {teacher && !inPane && <div className="ca-run"><span className={`ca-state ${running ? 'live' : ''}`}><i aria-hidden="true" />{s.phase === 'ready' ? 'Ready' : running ? 'Running' : s.phase === 'revealed' ? 'Comparing' : 'Ended'}</span>{commands.filter(x => x.label !== 'Swap roles').map(x => <button type="button" className="btn small-btn" key={x.label} disabled={x.disabled} onClick={x.onClick}>{x.label}</button>)}{nextStep && <button type="button" className="btn primary ca-next" disabled={nextStep.disabled} onClick={nextStep.onClick}>{nextStep.label}</button>}{commands.filter(x => x.label === 'Swap roles').map(x => <button type="button" className="btn" key={x.label} disabled={x.disabled} onClick={x.onClick}>{x.label}</button>)}</div>}
+    {paneHere}
     {error && <p role="alert" className="ca-error">{error}</p>}
     <div ref={progressRoot} className={'ca-fit-main' + (stageSide ? ' ca-with-side' : '')}><div className={'ca-stage-main gb-host' + (opening ? ' gb-is-opening' : '')}>{opening && <GameBoxOpening config={c} />}{waiting ? <GameBox config={c} note="Keep this activity open. It will start here."><GameBoxWaiting>Waiting for your teacher to start</GameBoxWaiting></GameBox> : isBoard ? inner : <FitBox on={fit} className={teacher ? 'fb-teacher' : 'fb-learner'}>{inner}</FitBox>}</div>{stageSide}{teacher && side && createPortal(<ProgressPanel config={c} state={s} selected={respondent} onSelect={setInspected} extras={{ ...pane, next: nextStep, menu: [{ items: commands }, ...(pane?.menu ?? [])] }} />, side)}</div>
     {s.phase === 'ended' && (isBoard || stageSide ? <p role="status" className="sr-only">This activity has ended.</p> : <p role="status" className="ca-ended">This activity has ended.</p>)}
