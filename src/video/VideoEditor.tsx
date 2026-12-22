@@ -16,7 +16,7 @@ import { useColleagues } from "../lib/sharing";
 import { appAt, setAppFavicon } from "../components/AppGrid";
 import { EditorBar, EditorTool, useMediaPlace, type KeyGroup } from "../media/EditorBar";
 import { fitStretch, keepPlace } from "../lib/timelineEdits";
-import { editorLeft } from "../media/returnFocus";
+import { useEditorLeft } from "../media/returnFocus";
 import { ClipBox, HEAD_W, Playhead, Ruler, TrackHead, Transport, zoomWheel } from "../media/Timeline";
 import { NewMedia, type NewKind } from "../media/NewMedia";
 import { askDiscard, askGoBack, askLeave, useUnloadWarning } from "../media/unsavedWork";
@@ -151,12 +151,10 @@ function Editor({ initialFile, classId, onSaved, onBack, routeId, becomes, reope
   const say = (s: string) => { setDone(""); setMessage(s); };
   const ownerName = profile?.displayName || "Teacher";
   const fileMeta = { owner: uid, ownerName, description: "", voice: "", org: "", readers: [] as string[] };
+  useEditorLeft();
   useEffect(() => {
     alive.current = true;
-    return () => {
-      alive.current = false;
-      editorLeft();
-    };
+    return () => void (alive.current = false);
   }, []);
 
   // ---- Opening

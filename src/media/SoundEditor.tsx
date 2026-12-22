@@ -12,7 +12,7 @@ import { drafts, flagDrafts, freeDrafts, holdDraft, whenKept, type Draft } from 
 import { SpeechComposer } from './SpeechComposer';
 import { SongComposer } from './SongComposer';
 import type { Where } from './AddWhere';
-import { editorLeft } from './returnFocus';
+import { useEditorLeft } from './returnFocus';
 import { EffectMenu } from './EffectMenu';
 import { CountIn, letGo as letMicGo, MicInput, MicMeter, micError, openMic, Prompter, useCountChoice, useCountIn, useMicCheck, type Mic } from './TakeCheck';
 import { closeGap, fitStretch, keepPlace } from '../lib/timelineEdits';
@@ -893,9 +893,9 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
     stop();
     say('Recording stopped.');
   };
+  useEditorLeft();
   // Closed while it records: the microphone is let go.
   useEffect(() => () => {
-    editorLeft();
     const r = recorder.current;
     liveStop.current();
     if (r) r.onstop = null, r.stop(), letMicGo(r.stream);
