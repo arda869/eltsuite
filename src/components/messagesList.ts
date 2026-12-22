@@ -24,6 +24,9 @@ export function useListAt() {
   return at;
 }
 
+// The page itself: People (for learners, Messages). The list and the small windows step aside there.
+export const onPeople = (path: string) => /^\/people(\/|$)/.test(path);
+
 // While teaching live, open chats and faces would get in the way: they stay hidden, and only a chat the
 // teacher opens from the bar's Messages button shows.
 const hiders = new Set<string>();

@@ -1,3 +1,4 @@
+import { RECORDING_DAYS } from '../../functions/learning/recording-days.js';
 import { useEffect, useRef, type ReactNode } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { PublicLayout } from './PublicSite';
@@ -30,9 +31,9 @@ export const TRUST: TrustDoc[] = [
       { id: 'who', h: 'Who we are', body: <><p>ELT Suite is a teaching space for English language teachers. In this notice “we” means the ELT Suite team.</p><p>For your own account and the materials you make, we decide how information is used, so we’re the controller. For learners’ information, the teacher or organisation that runs the class decides, and we act on their behalf. Our page <Link to="/data-processing">For schools: how we handle data</Link> explains this in more detail.</p></> },
       { id: 'what', h: 'What we keep', body: <>
         <h3>About teachers and admins</h3>
-        <ul><li>Your name, email address and profile picture, and how you sign in.</li><li>Your settings, such as the apps you use, your language and your appearance choices.</li><li>What you make and share: classes, lessons, documents, flashcards, recordings, videos, PDFs, messages and comments.</li><li>If you print a lesson with sound or video, its QR code. The code keeps the lesson’s name and which recordings it opens. Anyone with the paper can play them without signing in.</li><li>Your organisation, your role in it and the invitation you joined with.</li><li>How much space, AI allowance and call time you use, so we can show it to you and keep within limits.</li></ul>
+        <ul><li>Your name, email address and profile picture, and how you sign in.</li><li>Your settings, such as the apps you use, your language and your appearance choices.</li><li>What you make and share: classes, lessons, documents, flashcards, recordings, videos, PDFs, messages and comments.</li><li>The PDF as you uploaded it, also after you change its words with Edit text. People you share the file with may still be able to get it, so don’t use Edit text to hide private details.</li><li>If you print a lesson with sound or video, its QR code. The code keeps the lesson’s name and which recordings it opens. Anyone with the paper can play them without signing in.</li><li>Your organisation, your role in it and the invitation you joined with.</li><li>How much space, AI allowance and call time you use, so we can show it to you and keep within limits.</li></ul>
         <h3>About learners</h3>
-        <ul><li>The name the teacher enters, and a profile picture if the learner chooses one.</li><li>A PIN or password for signing in to the class.</li><li>Answers, recordings, board posts, messages, feedback and marks.</li><li>Which flashcards they know and which they’re still learning, how they answered (on their own, with help, or by saying they know it), how long they practised and their Test score, when a teacher gives them a set to study on their own. Answers in a flashcards race or a card game are kept apart from this and don’t change which cards they know. When a team shares one device, nothing goes to any one learner.</li><li>Where they are in a live lesson, so the teacher can follow along.</li></ul>
+        <ul><li>The name the teacher enters, and a profile picture if the learner chooses one.</li><li>A PIN or password for signing in to the class.</li><li>Answers, recordings, board posts, messages, feedback and marks.</li><li>Which flashcards they know and which they’re still learning, how they answered (on their own, with help, or by saying they know it), how long they practised and their Test score, when a teacher gives them a set to study on their own. Answers in a flashcards race or a card game are kept apart from this and don’t change which cards they know. When a team shares one device, nothing goes to any one learner.</li><li>Where they are in a live lesson, so the teacher can follow along.</li><li>Their voice, picture and shared screen in a recording of an online lesson, if their teacher records it. See <a href="#recordings">Recordings of online lessons</a>.</li></ul>
         <h3>About visitors</h3>
         <p>When you visit eltsuite.com, our hosting keeps short technical records (such as your IP address and browser) to deliver the page and keep the service safe. We don’t use analytics or advertising tools.</p>
       </> },
@@ -59,9 +60,22 @@ export const TRUST: TrustDoc[] = [
         <p>“Use your own AI” copies your request, our SuiteScript guide and the task or lesson you choose, so you can paste them into an AI chat you already use. We don’t send anything to that chat: the links only open it in a new tab. That chat isn’t part of ELT Suite and follows its own terms. Don’t paste learners’ names or answers into it.</p>
       </> },
       { id: 'where', h: 'Where it’s stored', body: <p>ELT Suite runs on Google Cloud (Firebase). Some of our providers are in the United States. When information leaves the UK or the European Economic Area, we rely on the safeguards the law provides, such as the UK–US data bridge, the EU–US Data Privacy Framework or standard contractual clauses.</p> },
+      { id: 'recordings', h: 'Recordings of online lessons', body: <>
+        <p>Recording is off unless we turn it on and, for a teacher in an organisation, the organisation’s admins turn it on too. While it’s off, no lesson can be recorded. Where it’s on, a teacher can record an online lesson they’re teaching.</p>
+        <ul>
+          <li><b>What’s recorded:</b> the sound, cameras and shared screens in the class’s main video room. Group rooms are never recorded.</li>
+          <li><b>Everyone is told:</b> “This lesson is being recorded” shows in the call the whole time, including for people who join later.</li>
+          <li><b>Who can watch it:</b> the class’s teachers. Learners can watch it only if their teacher shares it with the class.</li>
+          <li><b>Where it’s kept:</b> with Daily, the service that runs our video calls.</li>
+          <li><b>How long:</b> {RECORDING_DAYS} days, then it’s deleted for good. The teacher can delete it sooner. We keep the lesson’s name and the length of the recording with it, and a note of the minutes recorded for up to 40 days after the lesson, to count them.</li>
+        </ul>
+        <p>The teacher or organisation decides whether to record, and should have a good reason and any permission their school or local law asks for.</p>
+      </> },
       { id: 'keep', h: 'How long we keep it', body: <ul>
         <li>Your account and work: for as long as you have an account. When you delete your account, your classes, lessons and learners’ work are removed from the service.</li>
         <li>A class: until the teacher deletes it.</li>
+        <li>Recordings of online lessons: {RECORDING_DAYS} days, or until the teacher deletes them.</li>
+        <li>In an online lesson’s call: whether a learner’s microphone works, how good their connection is, and who in their group has dropped out. Only their teacher sees it, and it goes when they leave or the lesson ends.</li>
         <li>Invitations: until they’re used or withdrawn.</li>
         <li>AI test copies: 14 days, and only during an agreed testing window.</li>
         <li>Technical and security records: only as long as we need them to keep the service safe.</li>
@@ -84,7 +98,8 @@ export const TRUST: TrustDoc[] = [
       'Questions? Ask your teacher.',
     ],
     sections: [
-      { id: 'keep', h: 'What we keep', body: <ul><li>Your name, as your teacher typed it.</li><li>Your picture, if you choose one.</li><li>Your PIN or password, kept safe.</li><li>Your answers, recordings, posts and messages in your class.</li></ul> },
+      { id: 'keep', h: 'What we keep', body: <ul><li>Your name, as your teacher typed it.</li><li>Your picture, if you choose one.</li><li>Your PIN or password, kept safe.</li><li>Your answers, recordings, posts and messages in your class.</li><li>In an online lesson, your teacher can see if your microphone and connection work. This goes when you leave the lesson.</li></ul> },
+      { id: 'recording', h: 'When a lesson is recorded', body: <p>Some teachers can record an online lesson. If your teacher does this, you see “This lesson is being recorded” in the call. The recording can have your voice and your camera in it. You can turn off your camera and microphone. Your teacher can watch it, and can share it with your class. We delete it after {RECORDING_DAYS} days.</p> },
       { id: 'see', h: 'Who can see it', body: <ul><li>Your teacher can see your work in the class.</li><li>Your classmates can see things you share with the class, such as board posts.</li><li>Other people can’t see your work.</li></ul> },
       { id: 'ai', h: 'Computers that help', body: <p>Some activities use a computer helper (AI). For example, it can listen to your speaking and give tips. It gets only what it needs for that activity. It doesn’t keep your work.</p> },
       { id: 'help', h: 'If you have a question', body: <p>Talk to your teacher. They can change your name, remove your work or ask us for help. A parent or carer can ask your school too.</p> },
@@ -142,8 +157,10 @@ export const TRUST: TrustDoc[] = [
       { id: 'what', h: 'What we keep in your browser', body: <table className="tr-table"><thead><tr><th>What</th><th>Why</th><th>How long</th></tr></thead><tbody>
         <tr><td>Sign-in (Firebase)</td><td>Keeps you signed in, and remembers your email while you open a sign-in link</td><td>Until you sign out</td></tr>
         <tr><td>Your choices</td><td>Appearance, paper size, sound volume, toolbar layout, the size of windows you pop out, your organisation’s colour and similar settings</td><td>Until you change them or clear site data</td></tr>
+        <tr><td>Your start pages</td><td>Whether the row of templates in Lessons, Collab and PDF is open or folded, and whether your files show as a list or as cards. Also kept with your account, so they follow you.</td><td>Until you change them or clear site data</td></tr>
         <tr><td>What you add most</td><td>The things you starred in the Add window and the last six you added, so they come first. Also kept with your account, so they follow you.</td><td>Until you change them or clear site data</td></tr>
         <tr><td>Drafts and recovery</td><td>Keeps unsaved work safe if your connection drops</td><td>Until the work is saved</td></tr>
+        <tr><td>Recording drafts</td><td>A recording you haven’t saved yet, with its tracks, script and title, so you can carry on if the tab closes. Kept in this browser on this computer only, and never sent to us until you save.</td><td>Until you save, discard or start again, or for 30 days</td></tr>
         <tr><td>Search</td><td>Words from your messages and documents, so search is quick. Kept on this device only.</td><td>Updated as you work</td></tr>
         <tr><td>Flashcard progress</td><td>Which cards you know and which you’re still learning, your last few answers to each card, your best time in Match and your last Test score, so you can carry on where you stopped. When a teacher runs a flashcards race, the answers stay in that browser tab until it’s closed. On a shared device, each person’s progress is kept apart, and practice in pairs or groups stays on that device. In a class, your own progress is also kept with the class so the teacher can see it.</td><td>Until you start the set again or clear site data</td></tr>
         <tr><td>Notifications</td><td>A small background script that shows message and call notifications, if you allow them</td><td>Until you turn them off</td></tr>
@@ -166,7 +183,7 @@ export const TRUST: TrustDoc[] = [
       </ul> },
       { id: 'test', h: 'How we test', body: <p>Every change runs through journeys that use the main screens as teachers and learners do. They check accessibility with axe in light and dark appearance. We also check new screens by keyboard.</p> },
       { id: 'known', h: 'What we know isn’t fully accessible yet', body: <ul>
-        <li>The video editor, sound editor, recording studio and task editor need a computer. They work best with a mouse or trackpad.</li>
+        <li>Media Editor, Record together and the task editor need a computer. They work best with a mouse or trackpad.</li>
         <li>Drawing and placing things freely on PDFs and maps needs a pointer.</li>
         <li>Some older uploaded PDFs and pictures don’t have text descriptions. Scanned PDFs can be read with OCR to add a text layer.</li>
       </ul> },
@@ -201,7 +218,7 @@ export const TRUST: TrustDoc[] = [
         <tr><td>OpenAI</td><td>AI text, pictures, speech and transcription</td><td>United States</td></tr>
         <tr><td>Google (Gemini API)</td><td>Songs made with AI</td><td>United States</td></tr>
         <tr><td>Runway</td><td>Short video clips made with AI</td><td>United States</td></tr>
-        <tr><td>Daily</td><td>Video calls and class rooms</td><td>United States</td></tr>
+        <tr><td>Daily</td><td>Video calls and class rooms, and recordings of online lessons where they’re turned on</td><td>United States</td></tr>
         <tr><td>Our email provider</td><td>Invitation and sign-in emails</td><td>Varies</td></tr>
         <tr><td>GIPHY</td><td>GIF search in Messages (G-rated only)</td><td>United States</td></tr>
         <tr><td>Google Fonts</td><td>Typefaces</td><td>United States</td></tr>
@@ -226,7 +243,7 @@ export const TRUST: TrustDoc[] = [
         <li>We help you answer requests from learners and families, and tell you without undue delay about a security problem that affects your data.</li>
         <li>When you leave, we delete your organisation’s data, after giving you time to export it.</li>
       </ul> },
-      { id: 'controls', h: 'Controls for admins', body: <p>In Organisation admin you can choose which apps and AI tools teachers use, how learners’ names and emails are handled, who can share outside the organisation, and the limits for space, classes, learners and calls.</p> },
+      { id: 'controls', h: 'Controls for admins', body: <p>In Organisation admin you can choose which apps and AI tools teachers use, how learners’ names and emails are handled, who can share outside the organisation, whether teachers can record online lessons (off until we turn it on for ELT Suite and you turn it on for your teachers), and the limits for space, classes, learners and calls.</p> },
       { id: 'dpa', h: 'Data processing agreement', body: <p>If your school needs a data processing agreement or a supplier questionnaire, email <Mail subject="Data processing agreement" /> and we’ll work through it with you.</p> },
     ],
   },

@@ -1,3 +1,4 @@
+import { PageFrame } from '../components/PageFrame';
 import { FileLink, useOpenFile } from '../lib/openFile';
 import { openDocPicture } from '../lib/pictures';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
@@ -59,7 +60,8 @@ const MAKE: { label: string; colour: string; glyph: string; make?: DocKind; to?:
   { label: 'Collab document', colour: '#2f6f9f', glyph: APP_MARKS.collab, make: 'doc' },
   { label: 'Flashcards', colour: '#8a4f9e', glyph: FILE_MARKS.flash, make: 'flash' },
   { label: 'Reading Journal', colour: '#3c7c8c', glyph: APP_MARKS.reading, make: 'pd' },
-  { label: 'Recording', colour: '#a8473a', glyph: APP_MARKS.recordings, to: '/studio/sound/new' },
+  { label: 'Recording', colour: '#a8473a', glyph: APP_MARKS.recordings, to: '/media/recording/new' },
+  { label: 'Video', colour: '#a8473a', glyph: APP_MARKS.video, to: '/media/video/new' },
   { label: 'PDF', colour: '#a6463a', glyph: APP_MARKS.pdf, to: '/pdf' },
 ];
 
@@ -116,7 +118,7 @@ export function HomePage() {
 
   // What needs the teacher now: unread chats, work handed in, self-practice due soon.
   const needs = [
-    ...unread.slice(0, 4).map((c) => ({ key: 'c' + c.id, icon: 'message', title: c.title || c.members.filter((m) => m !== uid).map((m) => c.names[m]).join(', ') || 'Chat', sub: c.last ? `${c.last.name.split(' ')[0]}: ${c.last.text}` : 'New message', at: c.lastAt, to: `/messages?c=${c.id}`, verb: 'Reply' })),
+    ...unread.slice(0, 4).map((c) => ({ key: 'c' + c.id, icon: 'message', title: c.title || c.members.filter((m) => m !== uid).map((m) => c.names[m]).join(', ') || 'Chat', sub: c.last ? `${c.last.name.split(' ')[0]}: ${c.last.text}` : 'New message', at: c.lastAt, to: `/people?c=${c.id}`, verb: 'Reply' })),
     ...handIns.map((h) => ({ key: 'h' + h.classId + h.id, icon: 'upload', title: `${h.learner} handed in ${h.name}`, sub: h.className, at: h.at, to: `/class/${h.classId}`, verb: 'Look' })),
     ...due.filter(({ at }) => at < Date.now() + 2 * 864e5).map(({ c, i, at }) => ({ key: 'd' + c.id + i.id, icon: 'timer', title: `${i.title} is due ${when(at).replace(/, .*$/, '').toLowerCase()}`, sub: `${c.name} · ${kindLabel(i).toLowerCase()}`, at: 0, to: `/class/${c.id}/lesson/${i.id}`, verb: 'Open' })),
   ];
@@ -286,7 +288,7 @@ export function HomePage() {
           const unreadHere = unreadIn(c, uid);
           return (
             <li key={c.id}>
-              <Link to={`/messages?c=${c.id}`} className={unreadHere ? 'is-unread' : ''}>
+              <Link to={`/people?c=${c.id}`} className={unreadHere ? 'is-unread' : ''}>
                 <Avatar name={who} size={32} />
                 <span><b>{who}</b><span className="hint">{c.last ? `${c.last.name.split(' ')[0]}: ${c.last.text}` : 'No messages yet'}</span></span>
                 {unreadHere && <span className="ht-dot" aria-label="Unread" />}
@@ -297,7 +299,7 @@ export function HomePage() {
       </ul>
     ) : (
       <p className="hm-empty">No chats yet. Chats with your learners and colleagues show here.</p>
-    ), <Link to="/messages" className="hm-more">Open</Link>, unread.length),
+    ), <Link to="/people" className="hm-more">Open</Link>, unread.length),
     hub: tile('hub', hub.items === null ? <p className="hm-empty" role="status">One moment…</p> : hubPicks.length ? (
       <>
         <span className="ht-kicker">{hubThisWeek ? 'New this week' : 'Newest'}</span>
@@ -330,7 +332,7 @@ export function HomePage() {
       <TopBar>
         <MainNav on="home" />
       </TopBar>
-      <main className="hm hm2 hm-tiles">
+      <PageFrame kind="plain" className="hm-page"><div className="hm hm2 hm-tiles">
         <section className={'ht-hello' + (liveNow.length ? ' is-live' : '')} aria-label="Today">
           <span className="ht-face">
             {profile?.avatar ? <Avatar k={profile.avatar} name={name} size={56} /> : user?.photoURL ? <img src={user.photoURL} alt="" referrerPolicy="no-referrer" /> : <Avatar name={profile?.displayName || user?.displayName || ''} size={56} />}
@@ -384,7 +386,7 @@ export function HomePage() {
             <button type="button" className="btn ghost" onClick={() => setEditing(true)}><UiIcon name="edit" size={15} /> Change Home</button>
           )}
         </footer>
-      </main>
+      </div></PageFrame>
     </div>
   );
 }

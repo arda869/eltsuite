@@ -1,3 +1,4 @@
+import { PageFrame } from '../components/PageFrame';
 import { DestinationPicker } from '../components/WorkWindows';
 import { Window } from '../components/Window';
 import { copySharedMaterial } from '../lib/copySharedMaterial';
@@ -63,7 +64,7 @@ function Shell({ children }: { children: React.ReactNode }) {
       <TopBar>
         <MainNav on="" />
       </TopBar>
-      <div className="sp">{children}</div>
+      <PageFrame as="div" kind="read"><div className="sp">{children}</div></PageFrame>
     </div>
   );
 }
@@ -406,7 +407,7 @@ export function ColleagueJoin() {
           <>
             <h1 className="page-title">You and {from.name.split(' ')[0]} are now colleagues</h1>
             <p className="hint">You can share lessons, tasks, documents and media with each other. Find what they share in your archive, under Shared with me.</p>
-            <Link className="btn primary" to="/colleagues">
+            <Link className="btn primary" to="/people?show=colleagues">
               See my colleagues
             </Link>
           </>

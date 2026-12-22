@@ -1,0 +1,148 @@
+import type { Project } from '../lib/mix';
+import type { TrackRef } from './trackStore';
+
+// An unsaved recording, kept in this browser until it is saved, discarded or started again, or for 30 days.
+// It has a database of its own beside the search one (src/search/kv.ts). Nothing here is sent anywhere.
+//
+// A draft belongs to one teacher and one recording (its media id, or “new”). It is keyed by the recording,
+// never by the editor's address. Two tabs can each have a new recording open, so each draft also has an id
+// of its own, and an open editor holds a lock on it: a draft that is being worked on is never offered.
+// Each raw sound is written once, beside the draft, as 16-bit samples.
+
+export type Draft = { id: string; uid: string; rec: string; at: number; title: string; project: Project; sounds: { id: string; name: string; len: number }[]; refs: TrackRef[]; rate: number };
+export type DraftWork = Pick<Draft, 'title' | 'project' | 'refs' | 'rate'> & { sources: Record<string, Float32Array>; names: Record<string, string> };
+
+// Where drafts are kept: the browser's own database, or a stand-in for tests. A write that is refused throws.
+export type DraftBox = {
+  get(key: string): Promise<unknown>;
+  put(key: string, value: unknown): Promise<void>;
+  del(keys: string[]): Promise<void>;
+  keys(): Promise<string[]>;
+};
+
+export const KEEP_DAYS = 30;
+const D = 'draft|', S = 'sound|';
+const part = (s: string) => encodeURIComponent(s);
+const draftKey = (uid: string, rec: string, id: string) => D + [uid, rec, id].map(part).join('|');
+const soundKey = (uid: string, rec: string, id: string, src: string) => S + [uid, rec, id, src].map(part).join('|');
+
+const to16 = (x: Float32Array) => {
+  const out = new Int16Array(x.length);
+  for (let i = 0; i < x.length; i++) { const v = Math.max(-1, Math.min(1, x[i])); out[i] = Math.round(v * 0x7fff); }
+  return out;
+};
+const from16 = (x: Int16Array) => {
+  const out = new Float32Array(x.length);
+  for (let i = 0; i < x.length; i++) out[i] = x[i] / 0x7fff;
+  return out;
+};
+
+export function draftStore(box: DraftBox) {
+  const written = new Set<string>(); // sounds already kept, by key
+  const mine = async (uid: string, rec: string) => {
+    const from = D + part(uid) + '|' + part(rec) + '|';
+    const found = await Promise.all((await box.keys()).filter((k) => k.startsWith(from)).map((k) => box.get(k)));
+    return (found.filter(Boolean) as Draft[]).sort((a, b) => b.at - a.at);
+  };
+  const remove = async (d: Pick<Draft, 'uid' | 'rec' | 'id'>) => {
+    const sounds = soundKey(d.uid, d.rec, d.id, '');
+    const gone = (await box.keys()).filter((k) => k === draftKey(d.uid, d.rec, d.id) || k.startsWith(sounds));
+    await box.del(gone);
+    gone.forEach((k) => written.delete(k));
+  };
+  return {
+    async save(d: Pick<Draft, 'uid' | 'rec' | 'id'>, w: DraftWork, now = Date.now()) {
+      // Silence is made again when the draft is opened.
+      const used = [...new Set(w.project.tracks.flatMap((t) => t.clips.map((c) => c.src)))].filter((s) => s !== 'silence' && w.sources[s]);
+      for (const s of used) {
+        const k = soundKey(d.uid, d.rec, d.id, s);
+        if (written.has(k)) continue;
+        await box.put(k, to16(w.sources[s]));
+        written.add(k);
+      }
+      const out: Draft = { id: d.id, uid: d.uid, rec: d.rec, at: now, title: w.title, project: w.project, refs: w.refs, rate: w.rate, sounds: used.map((s) => ({ id: s, name: w.names[s] || 'Track', len: w.sources[s].length })) };
+      await box.put(draftKey(d.uid, d.rec, d.id), out);
+    },
+    // This teacher's drafts of this recording, newest first.
+    list: mine,
+    // Every raw sound, or null when one of them is gone (cleared by the browser): then there is nothing to carry on with.
+    async open(d: Draft): Promise<{ sources: Record<string, Float32Array>; names: Record<string, string> } | null> {
+      const sources: Record<string, Float32Array> = {}, names: Record<string, string> = {};
+      for (const s of d.sounds) {
+        const x = await box.get(soundKey(d.uid, d.rec, d.id, s.id));
+        if (!(x instanceof Int16Array) || x.length !== s.len) return null;
+        sources[s.id] = from16(x);
+        names[s.id] = s.name;
+        written.add(soundKey(d.uid, d.rec, d.id, s.id));
+      }
+      return { sources, names };
+    },
+    remove,
+    // Drafts nobody has come back to go after 30 days, whoever they belong to.
+    async sweep(now = Date.now()) {
+      const all = await box.keys();
+      const drafts = (await Promise.all(all.filter((k) => k.startsWith(D)).map((k) => box.get(k)))).filter(Boolean) as Draft[];
+      for (const d of drafts) if (now - d.at > KEEP_DAYS * 864e5) await remove(d);
+      return drafts.filter((d) => now - d.at <= KEEP_DAYS * 864e5).length;
+    },
+  };
+}
+
+// ------------------------------------------------------------------ the browser's own database
+
+const DB = 'elt-drafts';
+let opened: Promise<IDBDatabase> | null = null;
+const db = () => (opened ??= new Promise<IDBDatabase>((ok, no) => {
+  const r = indexedDB.open(DB, 1);
+  r.onupgradeneeded = () => r.result.createObjectStore('kv');
+  r.onsuccess = () => ok(r.result);
+  r.onerror = () => no(r.error);
+  r.onblocked = () => no(new Error('blocked'));
+}).catch((e) => { opened = null; throw e; }));
+async function run<T>(mode: IDBTransactionMode, f: (s: IDBObjectStore) => IDBRequest<T> | void): Promise<T | undefined> {
+  const t = (await db()).transaction('kv', mode);
+  return new Promise((ok, no) => {
+    const r = f(t.objectStore('kv'));
+    t.oncomplete = () => ok(r?.result);
+    t.onerror = t.onabort = () => no(t.error ?? new Error('refused'));
+  });
+}
+const browserBox: DraftBox = {
+  get: (k) => run('readonly', (s) => s.get(k)),
+  put: async (k, v) => void (await run('readwrite', (s) => s.put(v, k))),
+  del: async (keys) => void (await run('readwrite', (s) => { keys.forEach((k) => s.delete(k)); })),
+  keys: async () => ((await run('readonly', (s) => s.getAllKeys())) ?? []).map(String),
+};
+export const drafts = draftStore(browserBox);
+
+// The flag says there may be a draft, so the app only opens the database when there is something to look at.
+const FLAG = 'll.recordingDrafts';
+export const flagDrafts = (on: boolean) => { try { if (on) localStorage.setItem(FLAG, '1'); else localStorage.removeItem(FLAG); } catch { /* fine */ } };
+export async function sweepDrafts() {
+  try { flagDrafts((await drafts.sweep()) > 0); } catch { /* no database here */ }
+}
+
+// While an editor has a draft, no other tab offers it. The lock goes by itself when the tab closes.
+const lockName = (d: Pick<Draft, 'uid' | 'rec' | 'id'>) => 'elt-draft|' + draftKey(d.uid, d.rec, d.id);
+export function holdDraft(d: Pick<Draft, 'uid' | 'rec' | 'id'>): () => void {
+  let freed = false, free = () => {};
+  if (navigator.locks) void navigator.locks.request(lockName(d), () => freed ? undefined : new Promise<void>((ok) => { free = ok; })).catch(() => {});
+  return () => { freed = true; free(); };
+}
+export async function freeDrafts(uid: string, rec: string): Promise<Draft[]> {
+  const all = await drafts.list(uid, rec);
+  if (!all.length || !navigator.locks) return all;
+  const held = new Set((await navigator.locks.query()).held?.map((l) => l.name));
+  return all.filter((d) => !held.has(lockName(d)));
+}
+
+// ------------------------------------------------------------------ words
+
+const day = (t: number) => new Date(t).setHours(0, 0, 0, 0);
+export function whenKept(at: number, now = Date.now()): string {
+  const time = new Date(at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+  const days = Math.round((day(now) - day(at)) / 864e5);
+  if (days <= 0) return `today at ${time}`;
+  if (days === 1) return `yesterday at ${time}`;
+  return `on ${new Date(at).toLocaleDateString('en-GB', { day: 'numeric', month: 'long' })} at ${time}`;
+}

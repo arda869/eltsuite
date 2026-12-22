@@ -1540,7 +1540,7 @@ function PersonCard({ p, r, me, onClose }: { p: { name: string; color: string; u
     try {
       const role = (r: string | undefined) => (r === 'learner' ? 'learner' : 'teacher') as 'teacher' | 'learner';
       const id = await openChat({ key: user.uid, name: user.displayName || profile?.displayName || 'Me', role: role(profile?.role) }, [{ key: p.uid, name: p.name, role: role(info?.role) }]);
-      window.open('/messages?c=' + id, '_blank');
+      window.open('/people?c=' + id, '_blank');
       onClose();
     } catch {
       setBusy(false);

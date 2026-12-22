@@ -1,3 +1,4 @@
+import { PageFrame } from '../components/PageFrame';
 import { tr, useClassTerms } from '../lib/terms';
 import { ask } from '../lib/ask';
 import { Loader } from '../components/Loader';
@@ -25,6 +26,7 @@ import { ClassSettingsDialog } from '../components/ClassSettingsDialog';
 import { DiscussionBoard, DiscussionSettingsPanel } from '../components/Discussion';
 import { Notebook } from '../components/Notebook';
 import { Reports } from '../components/Reports';
+import { ClassRecordings } from '../components/Recordings';
 import { useAuth } from '../lib/auth';
 import { JoinProjector } from '../components/JoinProjector';
 
@@ -171,7 +173,7 @@ export function ClassPage() {
       {c && contentError && <div className="class-missing" role="alert"><h1 className="page-title">We couldn’t load the class content</h1><p>Check your connection and try again.</p><button type="button" className="btn" onClick={() => window.location.reload()}>Try again</button></div>}
 
       {c && contentReady && (
-        <>
+        <PageFrame kind="plain" className="cw-page">
           <h1 className="sr-only">{c.name}</h1>
           <div className="cw-top">
             <nav className="tabs cw-tabs" aria-label="Class sections">
@@ -201,7 +203,10 @@ export function ClassPage() {
           ) : tab === 'learners' ? (
             <LearnersTab c={c} learners={learners} pins={pins} own={ownSecret} items={items} openId={learnerOpen} onOpen={setLearnerOpen} startAdding={addNow} portfolio={portfolio} onPortfolio={setPortfolio} />
           ) : tab === 'reports' ? (
-            <Reports key={resultsItem?.id ?? 'all'} c={c} items={items} learners={learners} initialItem={resultsItem} />
+            <>
+              <Reports key={resultsItem?.id ?? 'all'} c={c} items={items} learners={learners} initialItem={resultsItem} />
+              <ClassRecordings classId={c.id} />
+            </>
           ) : tab === 'discussion' ? (
             user && (
               <div className="disc-tab">
@@ -217,7 +222,7 @@ export function ClassPage() {
           ) : (
             user && <Notebook classId={c.id} c={c} me={{ uid: user.uid, name: (user.displayName || 'Teacher').split(' ')[0], teacher: true }} items={[...items].sort((a, b) => a.order - b.order)} topics={[...topics].sort((a, b) => a.order - b.order)} roster={roster} focus={focusEntry} />
           )}
-        </>
+        </PageFrame>
       )}
 
       {settings && c && <ClassSettingsDialog c={c} onClose={() => setSettings(false)} />}

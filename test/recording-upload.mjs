@@ -20,16 +20,17 @@ function wav() {
 }
 try {
   await lesson.goto(`${base}/dev.html?seed&as=teacher`);
-  await lesson.waitForFunction(() => !!JSON.parse(localStorage.getItem('mockdemo') || '{}').itemId);
+  await lesson.waitForFunction(() => !!window.__mockDone, null, { timeout: 120000 });
   const demo = await lesson.evaluate(() => JSON.parse(localStorage.getItem('mockdemo')));
   await lesson.goto(`${base}/class/${demo.classId}/lesson/${demo.itemId}`);
-  await lesson.locator('.task-editor .tb-add').click();
-  await lesson.getByRole('dialog', { name: 'Add to the task' }).getByRole('button', { name: /Listening and pronunciation/ }).click();
-  await lesson.getByRole('dialog', { name: 'Add to the task' }).getByRole('button', { name: /Sound or video A sound or video/ }).click();
+  await lesson.locator('.tb-add:visible').click();
+  const add = lesson.getByRole('dialog', { name: 'Add to the task' });
+  await add.getByRole('searchbox', { name: 'Search what you can add' }).fill('sound or video');
+  await add.getByRole('option', { name: 'Add sound or video', exact: true }).first().click();
   const upload = lesson.getByRole('button', { name: 'Upload sound or video' });
   await upload.waitFor();
   const [studio] = await Promise.all([context.waitForEvent('page'), upload.click()]);
-  await studio.waitForURL(/\/studio\/sound\/new\?/);
+  await studio.waitForURL(/\/media\/recording\/new\?/);
   assert.match(lesson.url(), /\/lesson\//);
   assert.equal(await lesson.getByRole('button', { name: 'Upload sound or video' }).count(), 1);
   console.log('PASS Recording upload opens a second tab and leaves the lesson open');
@@ -46,7 +47,7 @@ try {
   // The recording's own actions are in its bar, which shows when it is clicked.
   await lesson.locator('.md-node .mp-bar').first().waitFor();
   await lesson.locator('.md-node').first().click({ position: { x: 8, y: 8 } });
-  await lesson.locator('.el-bar').getByRole('button', { name: 'Edit in Recordings' }).waitFor();
+  await lesson.locator('.el-bar').getByRole('button', { name: 'Edit in Media Editor' }).waitFor();
   const scripts = await studio.evaluate(() => Object.entries(JSON.parse(localStorage.getItem('mockfs') || '{}')).filter(([key]) => key.includes('/archive/')).map(([, value]) => value.script || []));
   assert(scripts.some(lines => lines.some(line => line.text === 'Reviewed classroom words.')));
   console.log('PASS Saved audio and script return to the open lesson');

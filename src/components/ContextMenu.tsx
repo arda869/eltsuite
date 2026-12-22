@@ -1,6 +1,6 @@
 import {captureFieldSelection,editFieldClipboard} from '../lib/fieldClipboard';
 import { copyText } from '../lib/copyText';
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { Fragment, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { keyLabel } from '../lib/keys';
 import { tell } from '../lib/ask';
 import { useMenuKeys } from './menuKeys';
@@ -14,7 +14,7 @@ import { SpellingRows, spellingAt, type SpellingOffer } from '../spelling/offer'
 
 // icon: a name in UiIcon; drawn: an icon of its own, in its place. checked: a setting that is on (or off) now,
 // or one of a set of choices. tone: the icon sits on a tile in this kind's colour (lessonMode.css).
-export type MenuItem = { label: string; icon?: string; drawn?: ReactNode; checked?: boolean; tone?: string; onClick: () => void; danger?: boolean; disabled?: boolean; hint?: string } | 'sep';
+export type MenuItem = { label: string; icon?: string; drawn?: ReactNode; checked?: boolean; tone?: string; onClick: () => void; danger?: boolean; disabled?: boolean; hint?: string; group?: string } | 'sep'; // group: a small heading above this item, for the ones that belong together
 type Open = { x: number; y: number; items: MenuItem[]; kbd?: boolean; anchorTop?: number; sheet?: boolean; spelling?: SpellingOffer | null; onClose?: () => void } | null;
 // On phones a menu is an action sheet: it rises from the bottom, with big rows and Cancel.
 const phoneSheet = () => typeof window !== 'undefined' && window.matchMedia('(max-width: 640px)').matches;
@@ -132,8 +132,9 @@ export function MenuHost() {
         it === 'sep' ? (
           <span key={i} className="ctx-sep" role="separator" />
         ) : (
+          <Fragment key={i}>
+          {it.group && <span className="ctx-group" role="presentation">{it.group}</span>}
           <button
-            key={i}
             type="button"
             role={it.checked === undefined ? 'menuitem' : 'menuitemradio'}
             aria-checked={it.checked}
@@ -149,6 +150,7 @@ export function MenuHost() {
             {it.hint && <span className="ctx-hint">{it.hint}</span>}
             {it.checked && !it.drawn && <span className="ctx-tick"><UiIcon name="check" size={16} /></span>}
           </button>
+          </Fragment>
         ),
       )}
       {open.sheet && (

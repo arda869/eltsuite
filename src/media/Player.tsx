@@ -621,7 +621,7 @@ export function MediaPlayer({ classId, mediaId, itemId, taskId, qrGrant, title, 
       if(!active)return;
       if(saved?.length)setPrivateScript({key:scriptKey,lines:saved});
       setScriptRecovery('');
-    }).catch(error=>{if(active)setScriptRecovery(error.message||'The saved script could not be loaded. Try again or add it in Recordings.');});
+    }).catch(error=>{if(active)setScriptRecovery(error.message||'The saved script could not be loaded. Try again or add it in Media Editor.');});
     return()=>{active=false;};
   },[classId,mediaId,teacher,editing,scriptMode,!!e.m,e.m?.aiGenerated,open,scriptRetry,scriptKey,classMedia]); // eslint-disable-line react-hooks/exhaustive-deps
   const scriptAccess=useCallback((action:'read'|'start',session='')=>httpsCallable<{classId:string;mediaId:string;itemId?:string;taskId?:string;action:string;session:string;grant?:string},{mode:string;script?:ScriptLine[];session?:string;waitMs?:number}>(getFunctions(app,'us-central1'),'mediaScriptAccess')({classId,mediaId,itemId,taskId,action,session,grant:qrGrant}),[classId,mediaId,itemId,taskId,qrGrant]);
@@ -733,7 +733,7 @@ export function MediaPlayer({ classId, mediaId, itemId, taskId, qrGrant, title, 
   const showScript = lines.length > 0 && (scriptMode === 'karaoke' ? e.playing && !e.video : editing || ((teaching||scriptMode==='button'?open:null) ?? (scriptMode === 'after' && e.ends > 0)));
   const canToggleScript=!editing&&lines.length>0&&((teaching&&scriptMode!=='karaoke')||scriptMode==='button');
   const scriptMissing=!lines.length&&(editing||scriptMode==='karaoke'||scriptMode==='button'||open||(scriptMode==='after'&&e.ends>0));
-  const scriptStatus=scriptMissing?<span className="mp-note" role="status">{scriptRecovery||(teacher?'No script is attached to this recording. Add or transcribe it in Recordings.':'No transcript has been added to this recording.')}{teacher&&scriptRecovery&&!scriptRecovery.startsWith('Restoring')&&<button type="button" className="btn small-btn" onClick={()=>setScriptRetry(n=>n+1)}>Retry script recovery</button>}</span>:null;
+  const scriptStatus=scriptMissing?<span className="mp-note" role="status">{scriptRecovery||(teacher?'No script is attached to this recording. Add or transcribe it in Media Editor.':'No transcript has been added to this recording.')}{teacher&&scriptRecovery&&!scriptRecovery.startsWith('Restoring')&&<button type="button" className="btn small-btn" onClick={()=>setScriptRetry(n=>n+1)}>Retry script recovery</button>}</span>:null;
   if (e.m === undefined) return inline ? <span className="mp mp-wait" /> : <div className="mp mp-wait" />;
   if (e.m === null) return inline ? <span className="mp mp-missing">This sound or video is no longer in this class.</span> : <div className="mp mp-missing">This sound or video is no longer in this class.</div>;
   const name = title || e.m.title || (e.video ? 'Video' : 'Listening');

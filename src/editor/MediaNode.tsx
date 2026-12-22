@@ -14,6 +14,7 @@ import { MediaDialog, type MediaTab } from '../media/MediaDialog';
 import { recordingEditorUrl } from '../lib/recordingScript';
 import { useAuth } from '../lib/auth';
 import { UiIcon } from '../components/UiIcon';
+import { AppLogo } from '../components/AppGrid';
 
 // A sound or a video in a task, with an optional karaoke script. The media itself lives with the
 // class ("media" is its id there); the script lives with it, and with the archive entry, so it is
@@ -43,7 +44,7 @@ export function recordInto(editor: Editor) {
   if (pos >= 0) window.setTimeout(() => mediaAct(pos), 50);
 }
 const mediaSpace = (a: MediaAttrs, classId: string, uid?: string) => classId || a.space || (uid ? `user:${uid}` : '');
-const editMedia = (a: MediaAttrs, space: string) => window.open(a.kind === 'video' ? `/studio/video/file-${encodeURIComponent(a.archiveId)}` : recordingEditorUrl(space, a.media, a.archiveId), '_blank');
+const editMedia = (a: MediaAttrs, space: string) => window.open(a.kind === 'video' ? `/media/video/file-${encodeURIComponent(a.archiveId)}` : recordingEditorUrl(space, a.media, a.archiveId), '_blank');
 
 function MediaView({ node, updateAttributes, editor, getPos, selected }: NodeViewProps) {
   const { classId } = useEditorClass();
@@ -74,7 +75,7 @@ function MediaView({ node, updateAttributes, editor, getPos, selected }: NodeVie
   const openUpload = () => {
     const target = crypto.randomUUID();
     const query = new URLSearchParams({ class: space, target });
-    const opened = window.open(`/studio/sound/new?${query}`, '_blank');
+    const opened = window.open(`/media/recording/new?${query}`, '_blank');
     if (opened) uploadTarget.current = target;
     else setDialog('upload');
   };
@@ -87,7 +88,6 @@ function MediaView({ node, updateAttributes, editor, getPos, selected }: NodeVie
         [
           ['archive', 'folder', 'My Files'],
           ['upload', 'upload', 'Upload sound or video'],
-          ['record', 'mic', 'Record'],
           ['link', 'link', 'YouTube or link'],
         ] as const
       ).map(([k, icon, l]) => (
@@ -96,6 +96,13 @@ function MediaView({ node, updateAttributes, editor, getPos, selected }: NodeVie
           {l}
         </button>
       ))}
+      <span className="md-start-make" role="group" aria-label="Media Editor">
+        <span className="md-start-app"><AppLogo k="media" size={20} /> Media Editor</span>
+        <span>
+          <button type="button" onClick={() => setDialog('record')} disabled={!space}><UiIcon name="mic" size={16} />A recording</button>
+          <button type="button" onClick={() => setDialog('video')} disabled={!space}><UiIcon name="video" size={16} />A video</button>
+        </span>
+      </span>
       {!space && <span className="hint">Sounds and videos can be added inside a class.</span>}
     </div>
   );
@@ -165,7 +172,7 @@ function mediaChoices({ node, pos, space }: ElementProps): BarChoice[] {
   const a = node.attrs as MediaAttrs;
   if (!a.media) return [];
   return [
-    { type: 'button', label: a.kind === 'video' ? 'Edit video' : 'Edit in Recordings', run: () => editMedia(a, space || a.space || '') },
+    { type: 'button', label: 'Edit in Media Editor', run: () => editMedia(a, space || a.space || '') },
     { type: 'button', label: 'Replace', run: () => mediaAct(pos) },
   ];
 }

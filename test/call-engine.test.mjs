@@ -1,0 +1,127 @@
+// The call itself (src/lib/callEngine.ts), against a stand-in that keeps to Daily's own published types
+// and documented events: one call object for the class's room and its groups' rooms, and what happens
+// when a room won't open, hangs, stops, or something extra (background, noise) doesn't work.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
+import { mkdtemp, readFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
+
+const require = createRequire(import.meta.url);
+const { build } = createRequire(require.resolve('vite/package.json'))('esbuild');
+const source = await readFile('src/lib/callEngine.ts', 'utf8');
+const types = await readFile('node_modules/@daily-co/daily-js/index.d.ts', 'utf8');
+
+test('every event and method the engine uses is in the installed daily-js', () => {
+  const events = new Set([...types.slice(types.indexOf('export type DailyEvent ='), types.indexOf(';', types.indexOf('export type DailyEvent ='))).matchAll(/'([a-z-]+)'/g)].map((m) => m[1]));
+  const used = [...source.matchAll(/\bon\('([a-z-]+)'/g)].map((m) => m[1]).concat([...source.match(/\[('participant-joined'[^\]]*)\]/)[1].matchAll(/'([a-z-]+)'/g)].map((m) => m[1]));
+  assert.ok(used.length > 12);
+  for (const e of used) assert.ok(events.has(e), 'Daily has no event called ' + e);
+  const from = types.indexOf('export interface DailyCall {');
+  const call = types.slice(from, types.indexOf('\n}', from));
+  const methods = [...new Set([...source.matchAll(/\bc(?:o|all)?[!?]?\??\.([a-zA-Z]+)\??\.?\(/g)].map((m) => m[1]))].filter((m) => /^(join|leave|destroy|on|participants|local|setLocal|setInput|update|start|stop|send|enumerate|meeting)/.test(m));
+  assert.ok(methods.length >= 14, methods.join());
+  for (const m of methods) assert.ok(new RegExp(`\\n  ${m}[(<]`).test(call), 'Daily has no method called ' + m);
+});
+
+// A stand-in for the package: it joins, leaves, and fails as its documentation says. join() rejects and
+// “error” is sent when a room can't be joined; “left-meeting” follows leave(); one object at a time.
+globalThis.window = globalThis;
+globalThis.localStorage = { m: { 'll.callNoise': '1', 'll.callBg': 'sage' }, getItem(k) { return this.m[k] ?? null; }, setItem(k, v) { this.m[k] = v; } };
+globalThis.location = { origin: 'https://example.test' };
+class Fake {
+  static live = null; static made = 0; static log = []; static bad = {};
+  static getCallInstance() { return Fake.live ?? undefined; }
+  static createCallObject() { if (Fake.live) throw Error('Duplicate DailyIframe instances are not allowed'); Fake.made++; return (Fake.live = new Fake()); }
+  h = {}; room = ''; mic = false; cam = false;
+  on(e, f) { (this.h[e] ??= []).push(f); return this; }
+  emit(e, x = {}) { for (const f of this.h[e] ?? []) f({ action: e, ...x }); }
+  async join(o) {
+    if (this.room) throw Error('already joined');
+    const bad = Fake.bad[o.url]; Fake.log.push('join ' + o.url);
+    if (bad === 'hang') return new Promise(() => {});
+    if (bad && (bad !== 'once' || delete Fake.bad[o.url])) { this.emit('error', { errorMsg: 'The room was deleted', error: { type: 'no-room' } }); throw Error('no-room'); }
+    this.room = o.url; this.mic = !o.startAudioOff; this.cam = !o.startVideoOff; this.token = o.token; this.emit('joined-meeting');
+  }
+  async leave() { if (!this.room) return; Fake.log.push('leave ' + this.room); this.room = ''; this.emit('left-meeting'); }
+  async destroy() { Fake.live = null; Fake.log.push('destroy'); }
+  participants() { return this.room ? { local: { session_id: 'me', user_name: 'Mia', local: true, owner: false, tracks: { audio: { state: this.mic ? 'playable' : 'off' }, video: { state: this.cam ? 'playable' : 'off' } } } } : {}; }
+  localAudio() { return this.mic; } localVideo() { return this.cam; }
+  setLocalAudio(v) { this.mic = v; } setLocalVideo(v) { this.cam = v; }
+  async updateInputSettings() { throw Error('unsupported'); }
+  async enumerateDevices() { throw Error('unsupported'); }
+}
+globalThis.__FakeDaily = Fake;
+const out = await mkdtemp(join(tmpdir(), 'call-engine-'));
+await build({
+  entryPoints: ['src/lib/callEngine.ts'], bundle: true, format: 'esm', platform: 'node', outfile: join(out, 'engine.mjs'), define: { __BUILD__: '"test"' },
+  plugins: [{ name: 'stubs', setup(b) {
+    b.onResolve({ filter: /^(@daily-co\/daily-js|react|firebase\/firestore|\.\/firebase|\.\/admin)$/ }, (a) => ({ path: a.path, namespace: 'stub' }));
+    b.onLoad({ filter: /.*/, namespace: 'stub' }, (a) => ({ contents: a.path === '@daily-co/daily-js' ? 'export default globalThis.__FakeDaily' : a.path === 'react' ? 'export const useState=()=>[],useEffect=()=>{}' : a.path === './firebase' ? 'export const auth={currentUser:null},db={}' : a.path === './admin' ? 'export const currentOrg=()=>null' : 'export const doc=()=>({}),getDoc=async()=>({data(){},exists(){return false}}),setDoc=async()=>{}' }));
+  } }],
+});
+const real = setTimeout;
+const quick = async (f) => { globalThis.setTimeout = (g, ms, ...a) => real(g, Math.min(ms, 20), ...a); try { return await f(); } finally { globalThis.setTimeout = real; } };
+const warn = console.warn, err = console.error;
+let n = 0;
+const fresh = async () => { Fake.live = null; Fake.made = 0; Fake.log = []; Fake.bad = {}; console.warn = console.error = () => {}; return import(pathToFileURL(join(out, 'engine.mjs')) + '?' + n++); };
+test.afterEach(() => { console.warn = warn; console.error = err; });
+const main = { url: 'https://d/class', title: 'Class', kind: 'video', classId: 'c1' };
+const group = (x = 'g1') => ({ url: 'https://d/' + x, title: x, kind: 'video', classId: 'c1', group: x, camOff: true });
+
+test('a background, the noise reduction and the device list can all fail, and the call goes on', async () => {
+  const e = await fresh();
+  await e.startEngine(main); await new Promise((r) => real(r, 5));
+  assert.equal(e.engineState().status, 'joined');
+  assert.match(e.engineState().error, /don.t work|doesn.t work/);
+  e.setMic(false); assert.equal(Fake.live.mic, false);
+  e.toggleCam(); assert.equal(Fake.live.cam, false);
+});
+test('to a group and back is one call object, in one room at a time, with the camera as it was', async () => {
+  const e = await fresh();
+  await e.startEngine(main); e.toggleCam();
+  await e.startEngine(group()); assert.equal(Fake.live.cam, false);
+  await e.startEngine(group('g2')); await e.startEngine({ ...main, micOff: true });
+  assert.equal(Fake.made, 1);
+  assert.deepEqual(Fake.log, ['join https://d/class', 'leave https://d/class', 'join https://d/g1', 'leave https://d/g1', 'join https://d/g2', 'leave https://d/g2', 'join https://d/class']);
+  assert.equal(Fake.live.cam, false); assert.equal(Fake.live.mic, false); assert.equal(e.engineState().status, 'joined');
+});
+test('a group’s room that fails once is tried again with a new call object, without an error on the screen', async () => {
+  const e = await fresh();
+  await e.startEngine(main); Fake.bad['https://d/g1'] = 'once';
+  await e.startEngine(group());
+  assert.equal(e.engineState().status, 'joined'); assert.equal(Fake.live.room, 'https://d/g1'); assert.equal(Fake.made, 2);
+});
+test('a group’s room that never opens says so, and the class’s call is still there to go back to, camera still off', async () => {
+  const e = await fresh();
+  await e.startEngine(main); e.toggleCam(); Fake.bad['https://d/g1'] = 'always';
+  await e.startEngine(group()); assert.equal(e.engineState().status, 'error');
+  await e.startEngine({ ...main });
+  assert.equal(e.engineState().status, 'joined'); assert.equal(Fake.live.room, 'https://d/class'); assert.equal(Fake.live.cam, false);
+});
+test('a change of room that hangs is given up, and leaving still works', async () => {
+  const e = await fresh();
+  await e.startEngine(main); Fake.bad['https://d/g1'] = 'hang';
+  void quick(() => e.startEngine(group()).then(() => {}));
+  await new Promise((r) => real(r, 60)); // the change gave up; the second try is on a new object
+  assert.equal(Fake.made, 2);
+  await quick(() => (e.stopEngine(), new Promise((r) => real(r, 80))));
+  assert.equal(e.engineState().status, 'idle'); assert.equal(Fake.live, null);
+});
+test('removed from the room by Daily: the call closes here, once', async () => {
+  const e = await fresh(); let ended = 0; e.onEngineEnded(() => ended++);
+  await e.startEngine(main); Fake.live.room = ''; Fake.live.emit('left-meeting');
+  assert.equal(ended, 1); assert.equal(e.engineState().status, 'idle');
+});
+test('our own connection dropping shows, and clears when it is back', async () => {
+  const e = await fresh();
+  await e.startEngine(main); Fake.live.emit('network-connection', { type: 'signaling', event: 'interrupted' }); assert.equal(e.engineState().lost, true);
+  Fake.live.emit('network-connection', { type: 'signaling', event: 'connected' }); assert.equal(e.engineState().lost, false);
+});
+test('a blocked microphone is told apart from a camera that isn’t there', async () => {
+  const e = await fresh();
+  await e.startEngine(main); Fake.live.emit('camera-error', { errorMsg: { errorMsg: 'x' }, error: { type: 'not-found', missingMedia: ['video'], msg: 'x' } }); assert.ok(!e.engineState().micBlocked);
+  Fake.live.emit('camera-error', { errorMsg: { errorMsg: 'x' }, error: { type: 'permissions', blockedBy: 'user', blockedMedia: ['audio'], msg: 'x' } }); assert.equal(e.engineState().micBlocked, true);
+});

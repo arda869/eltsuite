@@ -47,7 +47,7 @@ jobs:
       - name: Feature discovery privacy rules
         run: |
           # Match PR checks: respect the app lockfile and keep the Firebase CLI in npx's tool cache.
-          npx --yes firebase-tools@14 emulators:exec --only firestore --project demo-feature-discovery "node test/discovery/access.mjs && ONBOARDING_TEST_PROJECT=demo-feature-discovery node test/onboarding-access.mjs && ANSWER_TEST_PROJECT=demo-feature-discovery node test/learner-answer-access.mjs && node test/invitation-requests-access.mjs && SONG_TEST_PROJECT=demo-feature-discovery node test/speech/song-jobs.mjs"
+          npx --yes firebase-tools@14 emulators:exec --only firestore --project demo-feature-discovery "node test/discovery/access.mjs && ONBOARDING_TEST_PROJECT=demo-feature-discovery node test/onboarding-access.mjs && ANSWER_TEST_PROJECT=demo-feature-discovery node test/learner-answer-access.mjs && GROUPS_TEST_PROJECT=demo-feature-discovery node test/group-rooms-access.mjs && node test/invitation-requests-access.mjs && SONG_TEST_PROJECT=demo-feature-discovery node test/speech/song-jobs.mjs"
       - name: Resource Hub draft, edition and shelf access
         run: npx --yes firebase-tools@14 emulators:exec --only firestore --project demo-resource-hub 'node test/resource-hub-access.mjs' && node --test test/resource-hub-metrics.mjs test/resource-lesson-live.mjs
       - name: Standalone lesson live teaching journey (Firebase simulated)
@@ -61,6 +61,8 @@ jobs:
           node --test test/file-lesson-ai-ui.mjs
       - name: Assessment and messaging security boundaries
         run: npx --yes firebase-tools@14 emulators:exec --only firestore --project demo-phase2-security "node test/security-phase2-firestore.mjs && node test/survey-access.mjs && node test/deck-access.mjs && node test/messaging-lifecycle.mjs"
+      - name: Recording a lesson, off until it is turned on
+        run: npx --yes firebase-tools@14 emulators:exec --only firestore --config firebase.recordings.json --project demo-recordings "node test/lesson-recording.mjs"
       - name: Class recording script privacy, QR access and migration
         run: npx --yes firebase-tools@14 emulators:exec --only firestore --project demo-ordinary-media-script-privacy "node test/media-script-access.mjs && node test/lesson-code-access.mjs"
       - name: Learner discussion timeline and access
@@ -81,7 +83,7 @@ jobs:
       - name: Applied Linguistics privacy and reuse journeys
         run: npx --yes firebase-tools@14 emulators:exec --only firestore --project demo-linguistics "node functions/linguistics/integration.mjs"
       - name: Video editor and storyboard checks
-        run: node --test test/video-model.test.mjs test/video-provider.test.mjs test/video-inline.test.mjs test/video-secret-binding.test.mjs test/video-connection.test.mjs
+        run: node --test test/room-plan.test.mjs test/call-engine.test.mjs test/video-model.test.mjs test/video-provider.test.mjs test/video-inline.test.mjs test/video-secret-binding.test.mjs test/video-connection.test.mjs
       - name: Video access rules and service checks
         run: npx --yes firebase-tools@14 emulators:exec --only firestore --project demo-video-editor "node test/video-access.mjs"
       - name: Independent teacher-trainer permission rules
@@ -111,6 +113,17 @@ jobs:
         run: npx playwright install --with-deps chromium
       - name: PDF OCR, repeated-match search and searchable download
         run: node test/pdf-ocr.mjs
+      - name: PDF Edit text, its records, and searchable PDF text
+        run: node --test test/pdf-edit.test.mjs test/pdf-edit-records.test.mjs test/pdf-text.test.mjs
+      - name: Undo stops at a PDF page change (Firebase simulated)
+        env:
+          PDF_PORT: 5198
+        run: |
+          node node_modules/vite/bin/vite.js --config test/vite.config.ts --port "$PDF_PORT" --strictPort > /tmp/pdf-undo-vite.log 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          for i in $(seq 1 60); do curl -sf "http://localhost:$PDF_PORT/dev.html" > /dev/null && break; sleep 1; done
+          node test/pdf-undo-pages.mjs
       - name: Figure and Classes visual regression checks
         run: node --test --test-concurrency=1 test/classes-picture-width.mjs test/classes-picture-zoom.mjs test/chart-legend.mjs test/map-symbol-semantics.mjs test/messages-settings-menu-phone.mjs
 
@@ -134,7 +147,7 @@ jobs:
         run: node test/admin-trainer-ui.mjs
 
       - name: Spelling and scoped teaching controls
-        run: node --test test/spelling.test.mjs test/lesson-modes.test.mjs test/consistency-words.test.mjs test/paper-instruction.test.mjs test/held-slash.test.mjs test/star-keys.test.mjs test/copy-exam-task.test.mjs
+        run: node --test test/spelling.test.mjs test/lesson-modes.test.mjs test/consistency-words.test.mjs test/paper-instruction.test.mjs test/held-slash.test.mjs test/star-keys.test.mjs test/copy-exam-task.test.mjs test/start-templates.test.mjs
       - name: Task insertion and spelling journey (Firebase simulated)
         run: node test/tuesday-teaching-ui.mjs
       - name: Gallery, table controls and print layout (Firebase simulated)
@@ -228,12 +241,13 @@ jobs:
           node --input-type=module -e 'import fs from "node:fs"; fs.writeFileSync("functions/.env.lesson-lit", "ELT_AI_MODEL=gpt-6.1-sol\nELT_AI_ENABLED=true\n");'
           node functions/video/preflight.mjs
           node functions/linguistics/preflight.mjs
+          node functions/learning/recording-preflight.mjs
           # Source discovery must see the same connection flag as the deployed runtime.
           set -a
           . functions/.env.lesson-lit
           set +a
           set -o pipefail
-          npx --yes firebase-tools@14 deploy --only functions:deleteAccount,functions:finishAccountDeletion,functions:retryAccountDeletions,functions:deleteLearnerIdentity,functions:deleteConversation,functions:resolveLearnerSignIn,functions:requestInvitation,functions:requestAccountEmail,functions:deliverAccountEmail,functions:retryAccountEmails,functions:cleanAccountEmailJobs,functions:startCallRoom,functions:endCallRoom,functions:quizShow,functions:communicativeActivity,functions:recordResourceHubMetric,functions:resourceLessonLive,functions:classroomGameDraft,functions:appliedLinguistics,functions:appliedLinguisticsAnalysis,functions:observeLearnerResponses,functions:checkSubTask,functions:assessTask,functions:manageExam,functions:submitAnonymousSurvey,functions:resubmitCorrection,functions:claimLiveClass,functions:classTeachingAccessChanged,functions:buildLearningReport,functions:reportEndedLesson,functions:reportInactiveLessons,functions:briefImage,functions:adminAiUsage,functions:adminAiCosts,functions:adminAiRoutingLab,functions:recoverAiCosts,functions:videoStudio,functions:refreshVideoJobs,functions:prepareLessonMedia,functions:lessonAssistant,functions:paperInstruction,functions:flashcardDrafts,functions:sendUnreadMessageSummaries,functions:sendPendingInvitations,functions:helpAssistant,functions:teachingDefinition,functions:recordingSpeech,functions:recordingTranscript,functions:recordingDialogue,functions:recordingLyrics,functions:recordingSong,functions:recordingSongResult,functions:recordingSongLesson,functions:speakingTask,functions:closeSpeakingAtDeadline,functions:makeLessonCode,functions:lessonCode,functions:clearLessonCodes --project lesson-lit --non-interactive --force 2>&1 | tee "$RUNNER_TEMP/assistant-deploy.log"
+          npx --yes firebase-tools@14 deploy --only functions:deleteAccount,functions:finishAccountDeletion,functions:retryAccountDeletions,functions:deleteLearnerIdentity,functions:deleteConversation,functions:resolveLearnerSignIn,functions:requestInvitation,functions:requestAccountEmail,functions:deliverAccountEmail,functions:retryAccountEmails,functions:cleanAccountEmailJobs,functions:startCallRoom,functions:endCallRoom,functions:quizShow,functions:communicativeActivity,functions:recordResourceHubMetric,functions:resourceLessonLive,functions:classroomGameDraft,functions:appliedLinguistics,functions:appliedLinguisticsAnalysis,functions:observeLearnerResponses,functions:checkSubTask,functions:assessTask,functions:manageExam,functions:submitAnonymousSurvey,functions:resubmitCorrection,functions:claimLiveClass,functions:classTeachingAccessChanged,functions:buildLearningReport,functions:reportEndedLesson,functions:reportInactiveLessons,functions:briefImage,functions:adminAiUsage,functions:adminAiCosts,functions:adminAiRoutingLab,functions:recoverAiCosts,functions:videoStudio,functions:refreshVideoJobs,functions:prepareLessonMedia,functions:lessonAssistant,functions:paperInstruction,functions:flashcardDrafts,functions:sendUnreadMessageSummaries,functions:sendPendingInvitations,functions:helpAssistant,functions:teachingDefinition,functions:recordingSpeech,functions:recordingTranscript,functions:recordingDialogue,functions:recordingLyrics,functions:recordingSong,functions:recordingSongResult,functions:recordingSongLesson,functions:speakingTask,functions:closeSpeakingAtDeadline,functions:makeLessonCode,functions:lessonCode,functions:clearLessonCodes,functions:lessonRecording --project lesson-lit --non-interactive --force 2>&1 | tee "$RUNNER_TEMP/assistant-deploy.log"
           grep -q 'Deploy complete!' "$RUNNER_TEMP/assistant-deploy.log" || { echo '::error::Firebase did not confirm the assistant deployment completed.'; exit 1; }
           node scripts/check-learning-binding.mjs
           node functions/games/check-connection.mjs

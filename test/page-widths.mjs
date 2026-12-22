@@ -1,0 +1,53 @@
+import assert from 'node:assert/strict';
+
+// One rule for how wide a page is (src/components/page-frame.css). Pages for browsing have 24 px clear at both
+// sides (16 px on tablets and phones) and use all the width inside; pages to read or fill in stay in a middle
+// column, 1080 px at most; screens to work in reach the edges. The top bar is in the same place on all of them.
+const BROWSE = (d) => [['/', '.hm-page'], ['/classes', '.home'], [`/class/${d.classId}`, '.cw-page'], ['/lessons', '.af'], ['/collab', '.af'], ['/pdf', '.af'], ['/media', '.af'], ['/reading', '.af'],
+  ['/my-files', '.lib-shell > .ma'], ['/resource-hub', '.hb-frame'], ['/resource-hub/admin', '.rhe-main'], ['/timetable', '.ttb-shell > main'], ['/timetable?history', '.ttc-shell > main'], ['/people', '.shell > .msg'], ['/people?show=colleagues', '.shell > .msg'], ['/admin', '.page-frame']];
+const READ = [['/settings', '.page-frame']];
+
+// The clear space at both sides of what the page shows. A frame without a panel has it as padding, inside its scroll bar.
+const sides = (sel) => {
+  const el = document.querySelector(sel), r = el.getBoundingClientRect(), c = getComputedStyle(el), w = innerWidth;
+  const padded = !el.matches('.is-panel, .msg');
+  const left = r.left + (padded ? parseFloat(c.paddingLeft) : 0);
+  const right = padded ? w - (r.left + el.clientLeft + el.clientWidth - parseFloat(c.paddingRight)) : w - r.right;
+  const bar = document.querySelector('.topbar').getBoundingClientRect(), icon = document.querySelector('.topbar .app-logo, .topbar .suite-mark')?.getBoundingClientRect();
+  return { left: Math.round(left), right: Math.round(right), bar: [bar.left, w - bar.right, bar.top, icon?.left ?? 0].map(Math.round).join(' '), wide: document.documentElement.scrollWidth - w };
+};
+
+export async function pageWidths(s, BASE) {
+  const p = s.p, seen = [];
+  for (const width of [1440, 390]) {
+    await p.setViewportSize({ width, height: 900 });
+    const gutter = width > 1024 ? 24 : 16, bars = new Map();
+    for (const [path, sel] of [...BROWSE(s.demo), ...READ]) {
+      await p.goto(BASE + path);
+      // Super Admin asks for a bigger screen first on a phone.
+      const anyway = p.getByRole('button', { name: 'Open it anyway', exact: true });
+      await p.locator(sel).or(anyway).first().waitFor({ timeout: 60000 });
+      if (await anyway.count()) { await anyway.click(); await p.locator(sel).first().waitFor(); }
+      const m = await p.evaluate(sides, sel), side = READ.some(([r]) => r === path) ? Math.max(gutter, (width - 1080) / 2) : gutter;
+      seen.push(`${width} ${path}: ${m.left} and ${m.right}, bar ${m.bar}`);
+      bars.set(m.bar, path);
+      assert.ok(Math.abs(m.left - side) <= 1 && Math.abs(m.right - side) <= 1, `The sides of ${path} at ${width} should both be ${side} px.\n${seen.join('\n')}`);
+      assert.ok(m.wide <= 0, `${path} is wider than the window at ${width}.`);
+    }
+    // A screen to work in keeps its panels where they are, under the same bar.
+    await p.goto(`${BASE}/class/${s.demo.classId}/lesson/${s.demo.itemId}`); await p.locator('.task-frame').first().waitFor({ timeout: 60000 });
+    const edge = await p.evaluate(() => parseFloat(getComputedStyle(document.querySelector('.shell')).paddingLeft));
+    assert.equal(edge, width < 700 ? 8 : 12, 'The lesson editor keeps its own edges at ' + width);
+    assert.equal(bars.size, 1, `The top bar should not move between pages at ${width}.\n${[...bars].map(([b, f]) => `${f}: ${b}`).join('\n')}`);
+  }
+  // A learner reads: a middle column too.
+  await p.goto(`${BASE}/dev.html?as=Mia`);
+  await p.waitForFunction(() => !!window.__mockDone && !['teacher1', null, ''].includes(sessionStorage.getItem('mockuid')));
+  for (const width of [1440, 390]) for (const path of ['/', '/discuss']) {
+    await p.setViewportSize({ width, height: 900 }); await p.goto(BASE + path); await p.locator('.page-frame.is-read').waitFor({ timeout: 60000 });
+    const m = await p.evaluate(sides, '.page-frame'), side = Math.max(16, (width - 1080) / 2);
+    assert.ok(Math.abs(m.left - side) <= 1 && Math.abs(m.right - side) <= 1 && m.wide <= 0, `The learner’s ${path} at ${width}: ${m.left} and ${m.right}, should be ${side}.`);
+    if (process.env.WIDTH_SHOTS) await p.screenshot({ path: `${process.env.WIDTH_SHOTS}/learner${path.replace('/', '-')}-${width}.jpg`, type: 'jpeg' });
+  }
+  return s;
+}

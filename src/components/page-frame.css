@@ -1,0 +1,42 @@
+/* The page frame (PageFrame.tsx): every page has the same clear space at both sides, --page-gutter
+   (visual-system.css), and uses all the width inside it; pages to read or fill in stay in a middle column. --frame-out is that
+   space less the padding a .shell already has for its top bar. */
+html:root .shell { --frame-out: calc(var(--page-gutter) - var(--suite-gutter)); --frame-line: rgba(51, 48, 44, .1); }
+html:root[data-theme='dark'] .shell { --frame-line: var(--hair); }
+
+/* Pages scroll under their bar (frame.css), so the window itself needs no room for a scroll bar: the bar's
+   icons are in the same place on every page. */
+html:has(body .shell:not(.narrow)), html:has(body .shell > .page-frame), html:has(body .dp) { scrollbar-gutter: auto; }
+html:root .shell.shell:has(> .page-frame) { display: flex; flex-direction: column; gap: 0; overflow: hidden; padding-bottom: 0; }
+
+html:root .shell.shell > .page-frame { box-sizing: border-box; flex: 1 1 0; min-height: 0; width: auto; max-width: none; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; }
+html:root .shell.shell > .page-frame.is-panel {
+  margin: 16px var(--frame-out) max(16px, env(safe-area-inset-bottom)); padding: 24px;
+  border: 1px solid var(--frame-line); border-radius: 16px; background: var(--paper);
+}
+
+/* No panel: the frame reaches the window's edges, so its scroll bar is at the edge and lies in the clear space. */
+html:root .shell.shell > .page-frame:is(.is-plain, .is-read) {
+  --frame-side: var(--page-gutter);
+  margin: 0 calc(-1 * var(--suite-gutter)); padding-block: var(--frame-top, 16px) var(--frame-foot, 48px);
+  padding-inline: var(--frame-side) calc(var(--frame-side) - var(--scroll-bar, 0px)); scrollbar-gutter: stable;
+}
+html:root .shell.shell > .page-frame.is-read { --frame-side: max(var(--page-gutter), calc((100% + 2 * var(--suite-gutter) - var(--read-width, 1080px)) / 2)); }
+
+/* Pages that place panels of their own on the same edges: My Files, Messages, Colleagues. */
+html:root .lib-shell.lib-shell > .ma { padding-inline: var(--frame-out); }
+html:root .shell.shell > :is(.msg, .clg) { width: auto; margin: 0 var(--frame-out); }
+/* A side menu stays at the top of its frame as the page scrolls (the frame's own padding is above it). */
+@media (min-width: 861px) {
+  html:root .page-frame :is(.set-rail, .hq-side) { top: 0; max-height: calc(100dvh - var(--proxy-h, 0px) - var(--suite-header-height) - 32px); }
+}
+
+@media (max-width: 1024px) {
+  html:root .shell.shell > .page-frame.is-panel { padding: 16px; }
+}
+/* On a phone an open chat covers the screen. */
+@media (max-width: 820px) { html:root .shell.shell > .msg.has-chat { margin: 0; } }
+@media print {
+  html:root .shell.shell:has(> .page-frame) { overflow: visible; height: auto !important; }
+  html:root .shell.shell > .page-frame { overflow: visible; margin: 0; padding: 0; border: 0; }
+}

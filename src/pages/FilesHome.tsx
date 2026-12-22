@@ -114,7 +114,7 @@ export function ago(t: number, now = Date.now()) {
   if (t >= startOf(now)) return `${Math.round(d / 36e5)} ${Math.round(d / 36e5) === 1 ? 'hour' : 'hours'} ago`;
   if (t >= startOf(now) - DAY) return 'Yesterday';
   if (t >= startOf(now) - 6 * DAY) return new Date(t).toLocaleDateString('en-GB', { weekday: 'long' });
-  return new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+  return new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', ...(new Date(t).getFullYear() === new Date(now).getFullYear() ? {} : { year: 'numeric' }) });
 }
 // Coming: today, tomorrow, on Thursday, on 12 Dec.
 export function ahead(t: number, now = Date.now()) {
@@ -134,7 +134,7 @@ export type HomeFile = {
   onOpen: (e: Click) => void; onMenu: (el: HTMLElement) => void; onContext: (e: React.MouseEvent) => void;
 };
 
-export function HomeView({ head, tools, folders, files, view, ready, empty }: { head: ReactNode; tools: ReactNode; folders: HomeFolder[]; files: HomeFile[]; view: 'grid' | 'list'; ready: boolean; empty: ReactNode }) {
+export function HomeView({ head, make, tools, folders, files, view, ready, empty }: { head: ReactNode; make?: ReactNode; tools: ReactNode; folders: HomeFolder[]; files: HomeFile[]; view: 'grid' | 'list'; ready: boolean; empty: ReactNode }) {
   // A click anywhere on a file but its ⋮ opens it; a double click (a habit from folders) still opens it once.
   const last = useRef({ key: '', at: 0 });
   const open = (f: HomeFile, e: React.MouseEvent) => {
@@ -148,6 +148,7 @@ export function HomeView({ head, tools, folders, files, view, ready, empty }: { 
   return (
     <>
       {head}
+      {make}
       {tools}
       {folders.length > 0 && (
         <section className="fh-sec" aria-labelledby="fh-folders">
@@ -231,6 +232,14 @@ export function HomeView({ head, tools, folders, files, view, ready, empty }: { 
 
 // A small preview of what the file is: its own picture when it has one (pictures, YouTube videos), otherwise a
 // sketch of the kind of file with its real title (and a recording's first line of script), in the kind's colour.
+// A video, drawn: its screen with a play mark, and the clips under it (as on the Blank video card).
+const VideoFrame = () => (
+  <svg className="fh-video" viewBox="0 0 146 104" aria-hidden="true">
+    <rect x="1" y="1" width="144" height="81" rx="8" fill="var(--paper)" stroke="var(--k)" strokeOpacity=".4" />
+    <path d="M65 29v24l20-12z" fill="var(--k)" /><path d="M41 71h64" stroke="var(--hair-strong)" strokeWidth="3" strokeLinecap="round" />
+    <rect x="1" y="90" width="58" height="12" rx="4" fill="var(--k)" /><rect x="63" y="90" width="36" height="12" rx="4" fill="var(--k)" opacity=".45" />
+  </svg>
+);
 export function FilePreview({ p }: { p: Preview }) {
   const c = p.colour || kindColour(p.kind);
   const lines = (ws: number[]) => ws.map((w, i) => (w ? <i key={i} style={{ width: w + '%' }} /> : <i key={i} className="gap" />));
@@ -274,7 +283,7 @@ export function FilePreview({ p }: { p: Preview }) {
     case 'video':
       return (
         <span className="fh-prev rec" style={{ ['--k' as string]: c }}>
-          <span className="fh-wave">{[8, 14, 22, 30, 18, 26, 12, 34, 20, 28, 10, 24, 30, 16, 22, 8, 18, 26, 12, 6].map((h, i) => <i key={i} style={{ height: h }} />)}</span>
+{p.kind === 'video' ? <VideoFrame /> : <span className="fh-wave">{[8, 14, 22, 30, 18, 26, 12, 34, 20, 28, 10, 24, 30, 16, 22, 8, 18, 26, 12, 6].map((h, i) => <i key={i} style={{ height: h }} />)}</span>}
           <span className="fh-cap">{p.caption ? `“${p.caption}”` : p.title}</span>
         </span>
       );

@@ -18,8 +18,7 @@
 :root .suite-topbar .suite-mark>span { min-width:0; }
 :root .suite-topbar .suite-mark b { max-width:260px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 :root .suite-topbar .right { flex-shrink:0; gap:8px; }
-:root .shell>main:not(.task-frame), :root .shell>main.af { width:100%; max-width:none; margin-inline:0; }
-:root .shell>main.af { padding:0 0 12px; }
+:root .shell>main:not(.task-frame) { width:100%; max-width:none; margin-inline:0; }
 :root :is(main.ai-assistant,main.linguistics) { box-sizing:border-box; width:100%; max-width:var(--suite-width); margin-inline:auto; padding:var(--suite-space) var(--suite-gutter) 16px; }
 :root :is(.ai-hero,.ling-hero) { padding-top:0; margin-top:0; padding-bottom:20px; }
 :root :is(.page-title,.hm h1,.af h1,.ling-hero h1,.ai-hero h1) { font:600 30px/1.2 var(--serif); letter-spacing:-.025em; }

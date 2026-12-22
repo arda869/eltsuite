@@ -15,7 +15,7 @@ export const TILE_NAMES: Record<TileKey, string> = {
   needs: 'Needs you',
   classes: 'Classes',
   files: 'My Files',
-  messages: 'Messages',
+  messages: 'People',
   hub: 'Resource Hub',
   make: 'Make something',
 };

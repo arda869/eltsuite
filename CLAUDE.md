@@ -19,8 +19,8 @@ Every word on the site, in emails and in notifications follows this. Read it bef
   no hype ("amazing", "powerful", "seamless", "unleash", "revolutionise", "journey").
 - **Short sentences, everyday words.** Say what a thing does and what to do next. One idea per sentence.
 - **British English:** organisation, colour, centre, programme, licence (noun), enrol, practise (verb).
-- **Sentence case** everywhere: buttons, headings, tabs, menus. Only names keep capitals (Classes,
-  Studio, Rooms, Collab, Slides, Print, Files, Teach live, Super Admin).
+- **Sentence case** everywhere: buttons, headings, tabs, menus. Only names keep capitals (Classes, People,
+  Studio, Collab, Slides, Print, Files, Teach live, Super Admin).
 - **Buttons are verbs** that say what happens: "Make a class", "Save", "Send invitation". Not "OK",
   "Submit" or "Click here". Use "make" over "create" in everyday copy.
 - **Errors:** say what happened, then what to do, and reassure if work is safe. Never blame the teacher.
@@ -210,10 +210,23 @@ currently means anyone signed in to ELT Suite; the sharing screen says this plai
 
 ## GIF search
 
-Messages uses GIPHY's Web SDK fetch API and requests G-rated GIFs. The super admin adds the public Web
+Chats use GIPHY's Web SDK fetch API and request G-rated GIFs. The super admin adds the public Web
 SDK key in the GIF picker; it is stored in `admin/gif.giphyKey` and checked before saving. An old
 Tenor key, if present, stays in use until the GIPHY key is added. The picker also accepts a GIF
 from the teacher's device when no key is set. Keep GIPHY attribution visible.
+
+## People
+
+People (`/people`, `src/pages/people/`) is one app for colleagues, learners and chats. It took over Messages
+and Colleagues: `/messages` and `/colleagues` lead there with everything they were given (`OldPeopleAddress`).
+`?c=` is a chat (`&m=` a message in it), `?p=` a person, `?invite` the invitation page, `?show=` colleagues,
+learners or groups. The list is on the left, the chat or a home in the middle, the person on the right (from
+1180 px; below that a button in the chat's bar opens it, and at 820 px one pane shows at a time). Learners see
+the list and the chat only, and it is still called Messages for them. The chat itself is `ChatView` in
+`src/pages/MessagesPage.tsx`, shared with the small windows (`ChatDock.tsx`) and Record together. The person's
+pane shows only what has a real source; a part with nothing behind it is left out. The Messages and Colleagues
+switches in Super Admin and Organisation admin still work: either one keeps People in the app list, and with
+Colleagues off its parts are not shown. The Messages button in the top bar opens the short list, as before.
 
 ## Collab documents: tabs, outline and page setup
 
@@ -232,6 +245,29 @@ OCR (`src/pdf/ocr.ts`) runs tesseract.js in the browser from our own copy in `pu
 (`scripts/ocr-assets.mjs`, at install and build); pages are never sent to a service. Words found are
 kept in `sharedDocs/{id}/ocr/p{n}` and give scanned pages a selectable text layer and
 invisible text in the download so it can be searched.
+
+## Video rooms and calls are in the Timetable
+
+There is no Rooms app: `/rooms` and its links go to `/timetable`. The side of the Timetable lists the video
+rooms (`src/pages/timetable/VideoRooms.tsx`: calls and meetings on now, then each class's room and who is
+waiting in it, from `video` on `classes/{id}/presence`), Call a person (`CallPerson.tsx`, `useCalls.ts`) and
+the call history (`/timetable?history`, one call `?call=<id>`, `CallHistory.tsx`). A session's card
+(`SessionPop.tsx`) has its lesson, groups, who is waiting and Start teaching. Video is offered only when the
+session is online and its lesson, if it has one, is an online lesson.
+
+## Recording an online lesson
+
+Off until a super admin turns it on (Super Admin → Apps, `admin/recording.on`; `solo` for teachers with no
+organisation) and the organisation's admins do too (Rules, `policy.recordLessons`). The browser never
+starts a recording: it asks the `lessonRecording` function (`functions/learning/recording-core.js`), which
+checks the switches, the teacher and that an online lesson is being taught, puts up
+`classes/{id}/live/recording` (what shows everyone the notice; no browser can write it) and starts Daily in
+the class's main room, never a group room. The records are `lessonRecordings/{id}`: from a browser only
+`shared` can change. `scripts/video.mjs` stops recordings whose lesson ended, deletes each file and record
+after `RECORDING_DAYS` (`functions/learning/recording-days.js`) and counts recorded minutes in the
+organisation's call minutes. Daily's key must be a Firebase secret (`DAILY_API_KEY`) for the function;
+without it recording says it isn't set up. `src/components/LessonRecording.tsx` has the button and the
+notice, `Recordings.tsx` the lists. Check with `test/lesson-recording.mjs`.
 
 ## Search everything
 

@@ -1,5 +1,6 @@
 import { getPdf } from './PdfStack';
 import { ocrText } from './ocr';
+import { editsVersion } from './edit/records';
 
 // Searching a PDF: each page's own text, or the words OCR found on a scanned page.
 // Accents and capitals don't matter ("cafe" finds "café").
@@ -8,7 +9,7 @@ export const fold = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toL
 
 const cache = new Map<string, Promise<string[]>>();
 export function pageTexts(src: string, first: number, count: number, rev = 0): Promise<string[]> {
-  const key = `${src}|${first}|${count}|${rev}`;
+  const key = `${src}|${first}|${count}|${rev}|${editsVersion(src)}`;
   if (!cache.has(key)) {
     cache.set(key, (async () => {
       const pdf = await getPdf(src, '', rev);
