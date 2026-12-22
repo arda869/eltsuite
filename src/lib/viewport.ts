@@ -48,11 +48,11 @@ export function stopPinchZoom() {
   window.addEventListener('wheel', (e) => { if (e.ctrlKey) stop(e); }, { passive: false });
 }
 
-// How wide this browser's scroll bar is with our styles (none on a phone), so a page that scrolls keeps the
+// How much room this browser keeps for a scroll bar with our styles (none on a phone), so a page that scrolls keeps the
 // same space at both sides (components/page-frame.css). Called once the styles are in.
 export function measureScrollBar() {
   const probe = document.createElement('div');
-  probe.style.cssText = 'position:absolute;visibility:hidden;width:60px;height:60px;overflow-y:scroll';
+  probe.style.cssText = 'position:absolute;visibility:hidden;width:60px;height:60px;overflow-y:auto;scrollbar-gutter:stable';
   document.body.append(probe);
   document.documentElement.style.setProperty('--scroll-bar', `${probe.offsetWidth - probe.clientWidth}px`);
   probe.remove();

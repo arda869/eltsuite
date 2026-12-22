@@ -40,5 +40,14 @@ export async function pageWidths(s, BASE) {
     assert.equal(edge, width < 700 ? 8 : 12, 'The lesson editor keeps its own edges at ' + width);
     assert.equal(bars.size, 1, `The top bar should not move between pages at ${width}.\n${[...bars].map(([b, f]) => `${f}: ${b}`).join('\n')}`);
   }
+  // A learner reads: a middle column too.
+  await p.goto(`${BASE}/dev.html?as=Mia`);
+  await p.waitForFunction(() => !!window.__mockDone && !['teacher1', null, ''].includes(sessionStorage.getItem('mockuid')));
+  for (const width of [1440, 390]) for (const path of ['/', '/discuss']) {
+    await p.setViewportSize({ width, height: 900 }); await p.goto(BASE + path); await p.locator('.page-frame.is-read').waitFor({ timeout: 60000 });
+    const m = await p.evaluate(sides, '.page-frame'), side = Math.max(16, (width - 1080) / 2);
+    assert.ok(Math.abs(m.left - side) <= 1 && Math.abs(m.right - side) <= 1 && m.wide <= 0, `The learner’s ${path} at ${width}: ${m.left} and ${m.right}, should be ${side}.`);
+    if (process.env.WIDTH_SHOTS) await p.screenshot({ path: `${process.env.WIDTH_SHOTS}/learner${path.replace('/', '-')}-${width}.jpg`, type: 'jpeg' });
+  }
   return s;
 }
