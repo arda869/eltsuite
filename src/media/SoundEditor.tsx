@@ -966,7 +966,7 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
       const last = 'You can’t undo this. To keep the old one, choose Save as a new recording.';
       const a = await askChoice(
         n ? `Replace the recording in ${n} ${n === 1 ? 'place' : 'places'}? Learners will hear the new version here:` : `Replace the recording? ${uses ? 'It isn’t used in any lesson yet.' : 'We couldn’t check which lessons use it. Any that do will play the new version.'} ${last}`,
-        { ok: 'Replace everywhere', danger: true, ...(n ? { list, after: last } : {}) },
+        { ok: n ? 'Replace everywhere' : 'Replace recording', danger: true, ...(n ? { list, after: last } : {}) },
       );
       if (a !== 'ok') {
         leaving.current = null;

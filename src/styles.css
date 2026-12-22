@@ -6394,6 +6394,8 @@ body:has(.sx) .ctx-sep { background: #3a3733; }
 .sx .sx-addtrack { height: 34px; }
 .sx .sx-addtrack .sx-head-cell { justify-content: center; }
 .sx .sx-script .sx-head-cell { padding-top: 4px; padding-bottom: 4px; }
+.sx .sx-script .sx-head-cell { gap: 2px; }
+.sx .sx-script .sx-tname { flex: none; line-height: 16px; }
 .sx .sx-voice + .sx-script { border-top: 0; }
 /* Files: the panes reach the bottom of the window */
 .ma { grid-template-rows: minmax(0, 1fr); }

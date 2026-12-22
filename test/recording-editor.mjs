@@ -110,7 +110,7 @@ export async function neverLost(s, base, axe, out) {
   await p.keyboard.press('Control+z'); await p.waitForTimeout(300);
 
   // A menu on a light page can be read as well.
-  await p.goto(`${base}/my-files?as=teacher`); await p.getByRole('button', { name: /New/ }).first().click();
+  await p.goto(`${base}/my-files?as=teacher`); await button(p, '+ New').click();
   const light = p.getByRole('menuitem').first(); await light.waitFor(); await light.hover();
   assert.ok(await contrast(light) >= 4.5, 'the highlighted item of a menu on a light page is hard to read'); await p.keyboard.press('Escape');
   // Outside the editor G then F still goes to My Files.
@@ -226,13 +226,13 @@ export async function controlsInReach(s, base, axe, out) {
   const kept = () => p.evaluate(() => Object.entries(JSON.parse(localStorage.getItem('mockfs'))).filter(([k]) => /_p\d+$/.test(k)).reduce((n, [, d]) => n + (d.data?.length ?? 0), 0));
   const [, n, unit] = /About ([\d.]+) ([KM])B/.exec(await p.locator('.sx-savepop').innerText()); const said = Number(n) * (unit === 'K' ? 1024 : 1048576), was = await kept();
   await p.locator('.sx-savepop').getByRole('button', { name: 'Save', exact: true }).click();
-  await p.getByText('Recording saved').waitFor({ timeout: 60000 });
+  await p.locator('strong', { hasText: 'Recording saved' }).waitFor({ timeout: 60000 });
   const took = await kept() - was; assert.ok(Math.abs(said - took) / took <= 0.15, `the card said ${said} bytes and the save took ${took}`);
   assert.ok(await p.evaluate(() => localStorage.getItem('ll.soundQuality')), 'the quality is this browser’s from now on');
   // Saved: there is no draft to come back to. The next new recording saves at once with Ctrl S.
   await openReady(p, base, demo, { name: 'Second one', seconds: 4 });
   await p.keyboard.press('Control+s');
-  await p.getByText('Recording saved').waitFor({ timeout: 60000 });
+  await p.locator('strong', { hasText: 'Recording saved' }).waitFor({ timeout: 60000 });
 }
 
 export async function replacing(s, base, axe, out) {
