@@ -1,7 +1,7 @@
 import { AccessRow, AddPeople, GeneralAccess, RoleMenu, ShareShell } from '../components/ShareShell';
 import { HelpMenu } from '../help/HelpMenu';
 import { MessagesButton } from '../components/MessagesButton';
-import { AccountMenu, AppMark, TopBar } from '../components/TopBar';
+import { AccountMenu, AppMark, TopBar, AppsGridButton } from '../components/TopBar';
 import { tell } from '../lib/ask';
 import { OrgLogo } from '../components/OrgLook';
 import { PdfFile } from '../pdf/PdfFile';
@@ -181,6 +181,7 @@ export function DocPage() {
           )}
           <MessagesButton />
           <HelpMenu />
+          {teacher && <AppsGridButton current={home.k} />}
           <AccountMenu />
         </span>
       </header>
