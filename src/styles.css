@@ -1780,7 +1780,7 @@ a.lc:hover { transform: translateY(-2px); box-shadow: 0 14px 28px -16px rgba(0,0
 .ann-text { margin: 0; font: 15.5px/1.5 var(--serif); }
 .ann-link { font: 600 13px var(--sans); color: var(--accent-text); }
 .ann-card .btn { align-self: flex-end; }
-@media (max-width: 640px) { .ann-stack { top: auto; bottom: 16px; right: 16px; } .live-float { bottom: 12px; left: 12px; } }
+@media (max-width: 640px) { .ann-stack { top: auto; bottom: 16px; right: 16px; } }
 .ann-dialog { width: 520px; }
 .ann-input { min-height: 90px; border: 1px solid var(--hair-strong); border-radius: 10px; padding: 10px 12px; font: 15px var(--serif); resize: vertical; }
 .ann-link-input { height: 36px; border: 1px solid var(--hair-strong); border-radius: 8px; padding: 0 10px; font: 14px var(--sans); }
@@ -2130,8 +2130,7 @@ div.grp-card__pick { cursor: default; }
   .item { gap: 4px 6px; }
   .item .title { flex: 1 1 calc(100% - 90px); }
   .item .status { flex-basis: 100%; order: 10; }
-  /* Learner signals: icons only, above the bottom bar */
-  .live-float { bottom: calc(100px + env(safe-area-inset-bottom)) !important; left: 12px !important; right: auto !important; }
+  /* Learner signals: icons only */
   .sig-btn span { display: none; }
   .sig-btn { padding: 9px; }
 }
@@ -2914,8 +2913,8 @@ div.grp-card__pick { cursor: default; }
 .tool-group:last-of-type { border-right: 0; }
 @media (pointer: coarse) { .icon-tool { width: 40px; height: 40px; } }
 .picked-banner { align-items: center; }
-.picked-x { margin-left: 6px; width: 24px; height: 24px; border-radius: 50%; border: 0; background: rgba(255, 255, 255, 0.16); color: #fff; font: 16px/1 var(--sans); cursor: pointer; display: grid; place-items: center; }
-.picked-x:hover { background: rgba(255, 255, 255, 0.3); }
+.picked-x { margin-left: 6px; width: 24px; height: 24px; border-radius: 50%; border: 0; background: color-mix(in srgb, currentColor 16%, transparent); color: inherit; font: 16px/1 var(--sans); cursor: pointer; display: grid; place-items: center; }
+.picked-x:hover { background: color-mix(in srgb, currentColor 30%, transparent); }
 
 /* ---- Rich teacher notes ---- */
 .notes-rich { display: flex; flex-direction: column; border: 1px solid var(--hair-strong); border-radius: 10px; background: var(--paper); overflow: hidden; }
@@ -7449,6 +7448,17 @@ input.dg-cell-label:focus { outline: none; }
   .shell:has(.main-nav) .pml { display: initial; }
   .shell:has(.main-nav) .msg { height: calc(100dvh - 150px); }
 }
+/* The learner's start page on a phone: the mark, the three places and you, on one line. Messages is one
+   of the three, so it isn't there twice, and the class name is on the card below. */
+@media (max-width: 640px) {
+  .topbar.learner-bar { flex-wrap: nowrap; }
+  .topbar.learner-bar > .sub, .topbar.learner-bar .pml { display: none; }
+  .topbar.learner-bar nav.main-nav { order: 0; width: auto; margin: 0 0 0 auto; }
+  .topbar.learner-bar .main-nav .mn-tab { padding: 4px; }
+  .topbar.learner-bar > .icon-row { display: none; }
+  .topbar.learner-bar .right { margin-left: 0; }
+}
+@media (max-width: 359px) { .topbar.learner-bar .wm-name { display: none; } }
 
 .pv-pages { flex: 1; overflow-y: auto; display: flex; flex-direction: column; align-items: center; gap: 18px; padding: 24px 16px 48px; background: #e6e4e0; }
 .pv-page { background: #fff; box-shadow: 0 8px 26px rgba(0, 0, 0, .14); height: auto; }
@@ -8495,6 +8505,20 @@ p:has(> .pic ~ .pic ~ .pic ~ .pic) > .pic:not(.pic-full) { max-width: calc(25% -
 
 /* The learners' home page (learn.eltsuite.com): what they can do, in a few words. */
 .signin .lj-kicker { align-self: flex-start; padding: 4px 11px; border-radius: 999px; background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent-text); font-size: 12px; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; }
+/* The join form: each box with its own message under it. */
+.lj-field { display: flex; flex-direction: column; gap: 4px; }
+.lj-field .pin-boxes { gap: 8px; }
+.lj-field .pin-boxes input { width: 44px; height: 44px; font-size: 18px; }
+.lj-field [aria-invalid] { border-color: var(--wrong); }
+.lj-swap { align-self: flex-start; min-height: 32px; }
+@media (max-width: 640px) {
+  .signin.learner-entry { align-content: flex-start; gap: 20px; padding-top: 24px; }
+  .signin.learner-entry .intro { flex-basis: 100%; gap: 12px; }
+  .signin.learner-entry .wordmark.big .wm-name { font-size: 32px; }
+  .signin.learner-entry .intro p { font-size: 17px; }
+  .signin.learner-entry .lj-intro > :is(.rule, .eyebrow, .lj-points) { display: none; }
+  .signin.learner-entry .card { max-width: none; flex-basis: 100%; }
+}
 .signin .lj-points { list-style: none; margin: 4px 0 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
 .signin .lj-points li { display: flex; align-items: center; gap: 12px; font-size: 15.5px; line-height: 1.45; color: var(--ink); }
 .signin .lj-points b { font-weight: 600; }

@@ -157,7 +157,7 @@ export function LearnerHome({ classId, name }: { classId: string; name: string }
     <div className="shell" style={{ ['--accent' as string]: t.accent, ['--accent-text' as string]: t.text }}>
       <AnnouncementCards classId={classId} learnerId={profile?.role === 'learner' ? profile.learnerId : ''} />
       <NoticeToasts classId={classId} to={profile?.role === 'learner' ? profile.learnerId : ''} link={(i, tk) => (i === 'disc' ? `/discuss/${tk}` : `/learn/${i}?task=${tk}`)} />
-      <header className="topbar">
+      <header className="topbar learner-bar">
         <Link to="/" style={{ textDecoration: 'none' }}>
           <Wordmark />
         </Link>

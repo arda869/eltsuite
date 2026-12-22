@@ -70,6 +70,7 @@ export function HomePage() {
   const org = useMyOrg();
   const { classes, error: classesError, retry: retryClasses } = useTeacherClasses(uid);
   const active = useMemo(() => (classes ?? []).filter((c) => c.status === 'active'), [classes]);
+  const addTo = active.find((c) => !c.learnerCount) ?? active[0];
   const { items, live } = useClassDetails(active.map((c) => c.id));
   const docs = useMyDocs(uid);
   const chats = useChats(uid);
@@ -260,7 +261,7 @@ export function HomePage() {
         })}
       </div>
     ) : (
-      <p className="hm-empty">No classes yet. <Link to="/classes">Make your first class</Link> and share its code. Your learners appear as they join.</p>
+      <p className="hm-empty">No classes yet. <Link to="/classes">Make your first class</Link>, then add your learners’ names. Each one gets a PIN to sign in with.</p>
     ), <Link to="/classes" className="hm-more">All classes</Link>),
     files: tile('files', docs.mine === null || docs.withMe === null ? <p className="hm-empty" role="status">One moment…</p> : recent.length ? (
       <div className="hm-files">
@@ -341,7 +342,7 @@ export function HomePage() {
           </p>
         </section>
 
-        <GetStarted auto={{
+        <GetStarted addLearnersTo={addTo ? `/class/${addTo.id}?tab=learners&add=1` : undefined} auto={{
           class: (classes?.length ?? 0) > 0,
           learners: learners > 0,
           lesson: lessons > 0,

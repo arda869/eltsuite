@@ -1,5 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import QRCode from 'qrcode';
+import { doc, getDoc } from 'firebase/firestore';
+import { db } from '../lib/firebase';
+import { HOW_LEARNERS_JOIN } from '../lib/joining';
 import { copyText } from '../lib/copyText';
 import { classJoinLink, lessonJoinLink } from '../lib/site';
 import './joinProjector.css';
@@ -12,6 +15,13 @@ export function JoinProjector({ className, classCode, classId, lesson, onClose }
   const [error, setError] = useState(false);
   const [copyError, setCopyError] = useState(false);
   const [copied, setCopied] = useState(false);
+  // Nobody can sign in to a class with no names yet, so say that before the code.
+  const [noNames, setNoNames] = useState(false);
+  useEffect(() => {
+    let active = true;
+    getDoc(doc(db, 'classCodes', classCode)).then((s) => active && setNoNames(!(s.data()?.roster ?? []).length), () => {});
+    return () => { active = false; };
+  }, [classCode]);
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
   const url = lesson ? lessonJoinLink(classCode, classId, lesson.id) : classJoinLink(classCode);
@@ -49,7 +59,7 @@ export function JoinProjector({ className, classCode, classId, lesson, onClose }
       <div className="join-projector-qr" aria-label="QR code for learners to join">
         {qr ? <img src={qr} alt={`Scan to join ${lesson?.title ?? className}`} /> : <span role="status">{error ? 'QR code unavailable. Learners can use the code below.' : 'Preparing QR code…'}</span>}
       </div>
-      <div className="join-projector-instructions"><span className="eyebrow">Or type this class code</span><strong>{classCode}</strong><p>Open the learner site, enter this code, your name and your PIN.</p><button type="button" className="btn" onClick={() => void copyText(url).then(() => setCopied(true)).catch(() => setCopyError(true))}>{copied ? 'Link copied' : 'Copy join link'}</button>{copyError && <span role="alert">Couldn’t copy. Learners can type the class code instead.</span>}</div>
+      <div className="join-projector-instructions"><span className="eyebrow">Or type this class code</span><strong>{classCode}</strong><p>{noNames ? <span role="note">No learners in this class yet. {HOW_LEARNERS_JOIN}</span> : 'Open the learner site. Type this code, your name and your PIN.'}</p><button type="button" className="btn" onClick={() => void copyText(url).then(() => setCopied(true)).catch(() => setCopyError(true))}>{copied ? 'Link copied' : 'Copy join link'}</button>{copyError && <span role="alert">Couldn’t copy. Learners can type the class code instead.</span>}</div>
     </div>
     <footer>Press Esc to return to the {lesson ? 'lesson' : 'class'}.</footer>
   </div>;

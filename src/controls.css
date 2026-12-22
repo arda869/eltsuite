@@ -45,3 +45,28 @@
 .center-col > .live-who .live-who-people { flex-direction: row; align-items: center; gap: 8px; }
 .live-float { padding-top: 8px; }
 .live-float .signal-bar { margin-top: 6px; }
+/* On a phone the bar has a row of its own at the foot of the lesson, under Previous, Check and Next.
+   Both rows stay at the bottom of the screen while the task scrolls, and neither lies over the other. */
+@media (max-width: 900px) {
+  .lesson-layout.learner .task-frame { overflow: clip; }
+  .lesson-layout.learner .frame-foot { position: sticky; z-index: 5; bottom: calc(var(--live-h, 0px) / var(--ts, 1)); background: var(--paper); }
+  .center-col:has(> .live-float) .frame-foot { padding-bottom: 8px; }
+  .lesson-layout.learner .foot-acts > :is(.foot-next, .foot-finish) { margin-left: auto; }
+  .center-col > .live-float { position: sticky; inset: auto 0 0; z-index: 6; flex-flow: row wrap; align-items: center; gap: 8px; padding: 8px 10px calc(8px + env(safe-area-inset-bottom)); background: var(--page); }
+  .center-col > .live-float .signal-bar { margin: 0; padding: 0; gap: 8px; border: 0; background: none; box-shadow: none; }
+  .center-col > .live-float :is(.timer-chip, .timer-card) { order: 1; margin: 0 0 0 auto; }
+  .center-col > .live-float .picked-banner { order: -1; flex: 1 1 100%; box-sizing: border-box; box-shadow: none; }
+  .center-col > .live-float .picked-x { margin-left: auto; }
+  /* While the keyboard is open, both rows wait at the end of the lesson: what you type stays in view. */
+  html[data-keyboard] .lesson-layout.learner .frame-foot, html[data-keyboard] .center-col > .live-float { position: static; }
+  /* A message from the teacher sits above the two rows. */
+  .lesson-shell:has(.lesson-layout.learner) > .ann-stack { bottom: calc(136px + env(safe-area-inset-bottom)); }
+  /* The page scrolls a focused box clear of the two rows. */
+  .lesson-layout.learner .frame-body :is(input, textarea, button, select, [tabindex]) { scroll-margin-bottom: 136px; }
+}
+/* On a computer the bar floats bottom left: the task list and, when that is hidden, the row under the
+   task leave room for it. */
+@media (min-width: 901px) {
+  .lesson-layout.learner:has(> .center-col > .live-float) > .task-list { padding-bottom: 84px; }
+  .lesson-layout.learner.no-left > .center-col:has(> .live-float) .frame-foot { padding-left: 184px; }
+}
