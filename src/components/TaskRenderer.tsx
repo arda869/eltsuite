@@ -3,8 +3,7 @@ import { DeckPlayer } from '../flash/DeckPlayer';
 import { dropSourceNumbers, olStarts } from '../lib/olNumbers';
 import { LocalActivity, LocalActivityMode } from '../communicative/LocalActivity';
 import { LiveActivity } from '../communicative/LiveActivity';
-import { TimerTool } from '../communicative/ActivityStage';
-import { configFromNode } from '../communicative/model';
+import { TimerNode } from '../communicative/ActivityStage';
 import { OfflineMedia } from '../offline/OfflineMedia';
 import {Concordance,concordanceRows} from '../linguistics/Concordance';
 import {studioDefinition} from '../collab/studioForms';
@@ -1144,7 +1143,7 @@ export function TaskRenderer({ content: contentIn, responses: responsesIn, onCha
       }
       case 'communicativeActivity':
         // A timer is a tool: it runs where it is, for whoever starts it, and starts nothing for the class.
-        if (node.attrs?.kind === 'speaking' && !node.attrs?.sealed) return <TimerTool key={key} config={configFromNode(node)} teacher={!!teacher} />;
+        if (node.attrs?.kind === 'speaking' && !node.attrs?.sealed) return <TimerNode key={key} node={node} teacher={!!teacher} />;
         if (offlineActivity) return <LocalActivity key={key} node={node} classId={classId} renderItem={item => (item.content ?? []).map((child,n) => render(child,key+'.offline.'+item.id+'.'+n))} />;
         return <LiveActivity key={key} node={node} classId={classId} itemId={itemId} taskId={taskId} teacher={teacher} renderItem={item => (item.content ?? []).map((child, n) => render(child, key + '.activity.' + item.id + '.' + n))} />;
       case 'randomPick': {

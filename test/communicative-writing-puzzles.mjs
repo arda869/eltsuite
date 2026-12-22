@@ -99,14 +99,16 @@ test('Pass and write: guards for stale rounds, double passing, blank lines, late
 });
 
 test('Pass and write prints a folded-paper sheet for each opening line', () => {
-  const pieces = printActivity(story({ passLines: 6 }, ['Start A.', 'Start B.']));
+  const learners = (c, sheet = true) => printActivity(c, { sheet }).filter(p => !p.teacher), pieces = learners(story({ passLines: 6 }, ['Start A.', 'Start B.']));
   assert.equal(pieces.length, 2);
   assert.ok(pieces.every(p => !p.cutout && p.label === 'Pass and write'));
   assert.match(pieces[0].html, /Start A\./);
   assert.equal((pieces[0].html.match(/class="pa-pass-band"/g) ?? []).length, 6);
-  assert.equal((pieces[0].html.match(/class="pa-fold"/g) ?? []).length, 6, 'a fold under the opening line and between every band');
-  assert.equal((pieces[0].html.match(/<i><\/i>/g) ?? []).length, 12, 'two ruled lines a band');
-  assert.equal(printActivity(story({ passLines: 3 }, [''])).length, 1, 'no opening line: one blank sheet');
+  assert.equal((pieces[0].html.match(/class="pa-foldline"/g) ?? []).length, 6, 'a fold under the opening line and between every band');
+  assert.equal((pieces[0].html.match(/<i><\/i>/g) ?? []).length, 18, 'three ruled lines a band on a worksheet');
+  const short = learners(story({ passLines: 6 }, ['Start A.']), false);
+  assert.equal((short[0].html.match(/<i><\/i>/g) ?? []).length, 6, 'one line each in the lesson, with nothing to fold'); assert.doesNotMatch(short[0].html, /pa-foldline/);
+  assert.equal(learners(story({ passLines: 3 }, [''])).length, 1, 'no opening line: one blank sheet');
 });
 
 const tiles = (rows = 2, cols = 3, pairs = ['go=went', 'eat=ate', 'see=saw', 'take=took', 'buy=bought', 'run=ran', 'sing=sang']) => ({ id: 'tl', kind: 'tiles', instruction: '', settings: { mode: 'groups', tileRows: rows, tileCols: cols }, items: pairs.map((x, n) => ({ id: 'p' + n, title: x.split('=')[0], match: x.split('=')[1] })) });
@@ -166,13 +168,13 @@ test('Four-sided tiles: an equivalent layout is accepted, the size is validated,
 
 test('Four-sided tiles print as equal cut-out squares, mixed up, with every word', () => {
   const c = tiles();
-  const pieces = printActivity(c);
+  const pieces = printActivity(c).filter(p => !p.teacher);
   assert.equal(pieces.length, 1); assert.equal(pieces[0].cutout, true);
   const html = pieces[0].html;
   assert.equal((html.match(/class="cut-card pa-tile"/g) ?? []).length, 6);
   for (const word of ['go', 'went', 'eat', 'ate', 'see', 'saw', 'take', 'took', 'buy', 'bought', 'run', 'ran', 'sing', 'sang']) assert.ok(html.includes(`>${word}</span>`), word);
-  assert.match(html, /--pa-tile:52mm/);
-  assert.match(printActivity(tiles(4, 4, Array.from({ length: 24 }, (_, n) => `a${n}=b${n}`)))[0].html, /--pa-tile:42mm/);
+  assert.match(html, /--pa-across:3;--pa-down:2/);
+  assert.match(printActivity(tiles(4, 4, Array.from({ length: 24 }, (_, n) => `a${n}=b${n}`)))[0].html, /--pa-across:4;--pa-down:4/);
   assert.equal(m.tilesKeyText(c).split('; ')[0], 'go – went');
 });
 

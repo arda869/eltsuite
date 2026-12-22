@@ -680,3 +680,9 @@ details.ca-validation > summary { cursor: pointer; font-weight: 600; }
 
 /* Spot the difference has two pictures, named as learners meet them: Picture A and Picture B. */
 .ca-editing-spot .pick-card-n::before { content: 'Picture ' counter(pkcard, upper-alpha); }
+
+/* The commands for groups, in the frame when there is no pane to hold them. */
+.ca-run-groups { margin-top: -6px; }
+.ca-run-see { display: inline-flex; align-items: center; gap: 8px; font: 600 13px/1 var(--sans); color: var(--muted); }
+.ca-run-see select { height: 32px; border: 1px solid var(--hair-strong); border-radius: 8px; background: var(--paper); color: var(--ink); padding: 0 8px; font: inherit; }
+.ca-run-groups .lr-note { flex: 1 1 100%; }

@@ -67,19 +67,15 @@ export async function makeResourceLessonPdf({ activity, collection, learnerIds, 
   });
   // Teacher guidance with no learner task still prints.
   if (!notesPlaced && authoredNotes) teacherRows.push({ kind: 'task', task: { title: 'Teacher notes', blocks: [], answers: [], marks: 0, notes: authoredNotes } });
-  const teacherHtml = teacherIds.length ? worksheetHtml(activity.title, teacherRows, { ...base, key: true, notes: true }) : '';
+  const teacherHtml = teacherIds.length ? worksheetHtml(activity.title, teacherRows, { ...base, key: true, notes: true, lesson: false, sheets: [] }) : '';
   const keyMarkup = teacherHtml.match(/<template id="u-key">([\s\S]*?)<\/template>/)?.[1] ?? '';
-  const teacherOnly = keyMarkup.trim() ? teacherHtml
-    .replace(/<template id="u-main">[\s\S]*?<\/template>/, '<template id="u-main"></template>')
-    .replace(/<template id="cards">[\s\S]*?<\/template>/, '<template id="cards"></template>')
-    .replace(/<template id="activity-pages">[\s\S]*?<\/template>/, '<template id="activity-pages"></template>') : '';
-  const teacher = teacherOnly ? await worksheetPdf(teacherOnly, size) : null;
+  const teacher = keyMarkup.trim() ? await worksheetPdf(teacherHtml, size) : null;
   if (!learner && !teacher) throw new Error('These sections have nothing to print yet.');
   if (!learner) return teacher!;
   if (copies === 1 && !teacher) return learner;
   const { jsPDF } = await import('jspdf');
-  const out = new jsPDF({ unit: 'mm', format: size.toLowerCase(), compress: true });
-  const addPages = async (bytes: Uint8Array, repetitions: number, first: boolean) => {
+  let out = null as InstanceType<typeof jsPDF> | null;
+  const addPages = async (bytes: Uint8Array, repetitions: number) => {
     const document = await openPdf(bytes);
     try {
       for (let copy = 0; copy < repetitions; copy++) for (let pageNumber = 1; pageNumber <= document.numPages; pageNumber++) {
@@ -90,16 +86,17 @@ export async function makeResourceLessonPdf({ activity, collection, learnerIds, 
         const context = canvas.getContext('2d');
         if (!context) throw new Error('The printable page could not be drawn.');
         await page.render({ canvasContext: context, viewport } as Parameters<typeof page.render>[0]).promise;
-        if (!first) out.addPage();
-        first = false;
+        // Each page keeps its direction: a board stays a landscape page.
+        const direction = viewport.width > viewport.height ? 'landscape' : 'portrait';
+        if (out) out.addPage(size.toLowerCase(), direction);
+        else out = new jsPDF({ unit: 'mm', format: size.toLowerCase(), orientation: direction, compress: true });
         out.addImage(canvas.toDataURL('image/jpeg', .9), 'JPEG', 0, 0, out.internal.pageSize.getWidth(), out.internal.pageSize.getHeight());
         // The page's words, kept as hidden text over its picture so the PDF stays searchable.
         drawTextLayer(out, await pdfPageWords(page, viewport), { ml: 0, mt: 0, k: out.internal.pageSize.getWidth() / canvas.width, from: 0, unitPt: 72 / 25.4 });
       }
     } finally { await document.destroy(); }
-    return first;
   };
-  let first = await addPages(learner, copies, true);
-  if (teacher) first = await addPages(teacher, 1, first);
-  return new Uint8Array(out.output('arraybuffer'));
+  await addPages(learner, copies);
+  if (teacher) await addPages(teacher, 1);
+  return new Uint8Array(out!.output('arraybuffer'));
 }

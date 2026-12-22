@@ -161,7 +161,7 @@ export function FreeBoard({ style, count, centre, renderSquare, picture, items }
   const spots = boardSpots(count, style);
   const pct = (v: number, of: number) => `${(v / of) * 100}%`;
   return (
-    <div className={`bp-free bp-${style}`}>
+    <div className={`bp-free bp-${style}`} data-dense={count > 24 ? 'true' : undefined}>
       <svg className="bp-under" viewBox={`0 0 ${BOARD_W} ${BOARD_H}`} preserveAspectRatio="none" aria-hidden="true">
         {style === 'ring' && spots.map((_, n) => <path key={n} d={ringSector(n, count)} className={`bp-sector ${items?.[n]?.special ?? ''}`} />)}
         {style === 'ring' && <path className="bp-direction" d="M415 12Q480 -2 550 12m-13-10 13 10-16 5" />}

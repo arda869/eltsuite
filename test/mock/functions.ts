@@ -202,6 +202,32 @@ export const httpsCallable = (_app: unknown, name: string) => async (d: any) => 
     if (d.action === 'history') return { data: { runs: [{ ...run, participantCount: state.participants.length }] } };
     if (d.action === 'result') return { data: { run: { ...run, participantCount: state.participants.length }, participants: state.participants, answers: d.taskId ? state.answers.filter((answer: any) => answer.taskId === d.taskId) : [], task: d.taskId ? task : null } };
   }
+  // A printed lesson's one QR code (functions/media/lesson-code.js): the same list has the same code.
+  if (name === 'makeLessonCode') {
+    if (localStorage.getItem('mock.lessonCodeFails')) throw Object.assign(Error('unavailable'), { code: 'functions/unavailable' });
+    let listening = 0, video = 0;
+    const entries = d.items.map((x: any) => ({ label: x.video ? `Video ${++video}` : `Listening ${++listening}`, ...x, grant: 'mock-grant' }));
+    const key = JSON.stringify([d.classId, d.itemId, d.title, d.accent, entries]);
+    const rows = await getDocs(collection(db, 'lessonCodes'));
+    const old = rows.docs.find((x: any) => x.data().key === key);
+    if (old) return { data: { code: old.id } };
+    const code = Array.from({ length: 12 }, () => '23456789abcdefghjkmnpqrstvwxyz'[Math.floor(Math.random() * 30)]).join('');
+    await setDoc(doc(db, 'lessonCodes', code), { classId: d.classId, itemId: d.itemId, title: d.title, accent: d.accent, entries, key });
+    return { data: { code } };
+  }
+  if (name === 'lessonCode') {
+    const saved = (await getDoc(doc(db, 'lessonCodes', d.code))).data();
+    if (!saved) throw Object.assign(Error('This page isn’t here any more.'), { code: 'functions/not-found' });
+    const item = (await getDoc(doc(db, 'classes', saved.classId, 'items', saved.itemId))).data();
+    const items = await Promise.all(saved.entries.map(async (e: any) => {
+      const said = { label: e.label, video: e.video };
+      if (!(await getDoc(doc(db, 'classes', saved.classId, 'media', e.mediaId))).exists()) return { ...said, state: 'gone' };
+      const task = (await getDoc(doc(db, 'classes', saved.classId, 'items', saved.itemId, 'tasks', e.taskId))).data();
+      if (item?.locked || task?.locked) return { ...said, state: 'locked' };
+      return { ...said, state: 'ready', title: e.title, mediaId: e.mediaId, taskId: e.taskId, mode: 'button', grant: e.grant };
+    }));
+    return { data: { title: saved.title, accent: saved.accent, classId: saved.classId, itemId: saved.itemId, items } };
+  }
   if (name === 'mediaScriptAccess') {
     const script = (await getDoc(doc(db,'classes',d.classId,'mediaScripts',d.mediaId))).data()?.script ?? [];
     if (d.action === 'start') {

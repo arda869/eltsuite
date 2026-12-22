@@ -277,14 +277,14 @@ try {
   const html = await t.evaluate(async () => {
     const { pairFixture } = await import('/test/communicative-pair-fixtures.ts'), { ACTIVITY_LABELS } = await import('/src/communicative/model.ts');
     const { flattenTask } = await import('/src/lib/worksheet.ts'), { worksheetHtml } = await import('/src/lib/worksheetHtml.ts');
-    const items = ['backToBoard', 'pairedCrossword', 'hangman'].map(kind => ({ kind: 'task', task: flattenTask({ title: ACTIVITY_LABELS[kind], instructions: 'Play with your class.', content: { type: 'doc', content: [pairFixture(kind)] } }) }));
-    return worksheetHtml('Games for pairs, groups and teams', items, { media: {}, header: true, key: false, paper: 'A4', columns: 1, accent: '#5b8881', className: 'Synthetic test class', level: 'B1' });
+    const items = ['backToBoard', 'pairedCrossword', 'hangman'].map(kind => ({ kind: 'task', task: flattenTask({ title: ACTIVITY_LABELS[kind], instructions: 'Play with your class.', print: { place: 'sheet' }, content: { type: 'doc', content: [pairFixture(kind)] } }) }));
+    return worksheetHtml('Games for pairs, groups and teams', items, { media: {}, header: true, key: false, notes: true, paper: 'A4', columns: 1, accent: '#5b8881', className: 'Synthetic test class', level: 'B1' });
   });
   const out = await ctx.newPage(); out.on('pageerror', e => errors.push(e.message));
   await out.setViewportSize({ width: 900, height: 1200 });
   await out.setContent(html, { waitUntil: 'domcontentloaded' }); await out.waitForFunction(() => window.__laidOut, { timeout: 30000 });
   const paper = await out.evaluate(() => {
-    const sheet = role => [...document.querySelectorAll('.page')].find(p => p.querySelector('.pa-tg-grid') && p.querySelector('.pa-role b')?.textContent === role);
+    const sheet = role => [...document.querySelectorAll('.page .ws-half')].find(p => p.querySelector('.pa-tg-grid') && p.querySelector('.ws-who b')?.textContent === 'Learner ' + role);
     const letters = p => [...p.querySelectorAll('.pa-tg-grid b')].map(x => x.textContent).join('');
     const A = sheet('A'), B = sheet('B'), hang = [...document.querySelectorAll('.page')].filter(p => p.querySelector('.pa-tg-hang'));
     return {
@@ -292,10 +292,11 @@ try {
       sameGrid: !!A && !!B && A.querySelectorAll('.pa-tg-grid .on').length === B.querySelectorAll('.pa-tg-grid .on').length,
       hang: hang.map(p => p.innerText).join('\n'), gallows: document.querySelectorAll('.pa-tg-hang .pa-tg-gallows').length, dashes: document.querySelector('.pa-tg-hang')?.querySelectorAll('.pa-tg-dashes .dash').length,
       list: [...document.querySelectorAll('.page')].find(p => p.querySelector('.pa-tg-words'))?.innerText ?? '',
+      onlyTeacher: [...document.querySelectorAll('.page')].filter(p => p.querySelector('.pa-tg-words')).every(p => p.classList.contains('key-page')),
       overflow: [...document.querySelectorAll('.page [data-cut], .page .pa-activity')].filter(x => { const r = x.getBoundingClientRect(), p = x.closest('.page').getBoundingClientRect(); return r.bottom > p.bottom + 1 || r.right > p.right + 1; }).length,
     };
   });
-  assert.ok(paper.separate, 'learner A and learner B each have their own sheet');
+  assert.ok(paper.separate, 'learner A and learner B each have their own half to cut apart');
   assert.ok(paper.sameGrid, 'both sheets have the same grid');
   const whole = w => new RegExp(`\\b${w.word}\\b`, 'i');
   for (const w of wordsOn('across')) { assert.match(paper.aText, whole(w)); assert.doesNotMatch(paper.bText, whole(w), `B’s sheet must not give ${w.word}`); }
@@ -304,16 +305,16 @@ try {
   assert.equal(paper.gallows, 3); assert.equal(paper.dashes, 7);
   assert.match(paper.hang, /A place where planes land\./); assert.doesNotMatch(paper.hang, /airport|ice cream|ticket/i, 'a hangman word never prints');
   for (const w of words) assert.match(paper.list, new RegExp(w));
+  assert.ok(paper.onlyTeacher, 'the words to explain are only on the teacher’s pages');
   assert.equal(paper.overflow, 0);
   await out.locator('.page:has(.pa-tg-words)').first().screenshot({ path: `${SHOTS}/4.12-back-to-the-board-print.png` });
-  await out.locator('.page:has(.pa-tg-grid)').nth(0).screenshot({ path: `${SHOTS}/4.13-paired-crossword-print-a.png` });
-  await out.locator('.page:has(.pa-tg-grid)').nth(1).screenshot({ path: `${SHOTS}/4.13-paired-crossword-print-b.png` });
+  await out.locator('.page:has(.pa-tg-grid)').first().screenshot({ path: `${SHOTS}/4.13-paired-crossword-print.png` });
   await out.locator('.page:has(.pa-tg-hang)').first().screenshot({ path: `${SHOTS}/4.14-hangman-print.png` });
   // With the answer key, the teacher gets the hangman words and both crossword halves there, and only there.
   const keyed = await t.evaluate(async () => {
     const { pairFixture } = await import('/test/communicative-pair-fixtures.ts'), { ACTIVITY_LABELS } = await import('/src/communicative/model.ts');
     const { flattenTask } = await import('/src/lib/worksheet.ts'), { worksheetHtml } = await import('/src/lib/worksheetHtml.ts');
-    const items = ['backToBoard', 'pairedCrossword', 'hangman'].map(kind => ({ kind: 'task', task: flattenTask({ title: ACTIVITY_LABELS[kind], instructions: 'Play with your class.', content: { type: 'doc', content: [pairFixture(kind)] } }) }));
+    const items = ['backToBoard', 'pairedCrossword', 'hangman'].map(kind => ({ kind: 'task', task: flattenTask({ title: ACTIVITY_LABELS[kind], instructions: 'Play with your class.', print: { place: 'sheet' }, content: { type: 'doc', content: [pairFixture(kind)] } }) }));
     return worksheetHtml('Games for pairs, groups and teams', items, { media: {}, header: true, key: true, paper: 'A4', columns: 1, accent: '#5b8881', className: 'Synthetic test class', level: 'B1' });
   });
   await out.setContent(keyed, { waitUntil: 'domcontentloaded' }); await out.waitForFunction(() => window.__laidOut, { timeout: 30000 });

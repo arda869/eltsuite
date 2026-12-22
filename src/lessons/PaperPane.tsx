@@ -1,12 +1,13 @@
 import type { ReactNode } from 'react';
 import { DensityControl } from '../components/DensityControl';
 import type { Density, PaperBreak } from '../lib/worksheet';
+import type { PlaceChoice } from '../communicative/paperKinds';
 import { SheetView, type SheetBlock, type SheetParts, type Zoom } from './SheetView';
 
 // The printed page beside the task editor, in Classes and lesson files: one
 // component, so a change to one is a change to all. The page is drawn by the print engine itself, so
 // it is what prints; click a task on it to edit it, right-click it for a column or page break.
-export function PaperPane({ parts, blocks, zoom, onZoom, focus, onMove, onBlank, after, end, density, onDensity, onBreak }: {
+export function PaperPane({ parts, blocks, zoom, onZoom, focus, onMove, onBlank, after, end, density, onDensity, onBreak, onPlace }: {
   parts: SheetParts;
   blocks: SheetBlock[];
   zoom: Zoom;
@@ -21,6 +22,7 @@ export function PaperPane({ parts, blocks, zoom, onZoom, focus, onMove, onBlank,
   density?: Density;
   onDensity?: (d: Density) => void;
   onBreak?: (id: string, kind: PaperBreak | null) => void;
+  onPlace?: (id: string, place: PlaceChoice['on']) => void;
 }) {
   return (
     <section className="sh-left" aria-label="The worksheet">
@@ -38,7 +40,7 @@ export function PaperPane({ parts, blocks, zoom, onZoom, focus, onMove, onBlank,
         </span>
         {end ?? <span className="hint">Click a task to edit it</span>}
       </div>
-      <SheetView parts={parts} zoom={zoom} focus={focus} onBlank={onBlank} onMove={onMove} onBreak={onBreak} blocks={blocks} after={after} />
+      <SheetView parts={parts} zoom={zoom} focus={focus} onBlank={onBlank} onMove={onMove} onBreak={onBreak} onPlace={onPlace} blocks={blocks} after={after} />
     </section>
   );
 }
