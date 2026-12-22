@@ -113,7 +113,7 @@ jobs:
         run: node test/pdf-ocr.mjs
       - name: PDF Edit text, its records, and searchable PDF text
         run: node --test test/pdf-edit.test.mjs test/pdf-edit-records.test.mjs test/pdf-text.test.mjs
-      - name: Undo stops at a PDF page change (Firebase simulated)
+      - name: Undo and Redo of PDF page changes (Firebase simulated)
         env:
           PDF_PORT: 5198
         run: |

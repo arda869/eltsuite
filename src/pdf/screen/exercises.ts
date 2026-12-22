@@ -27,7 +27,8 @@ export function exercisesOf(p: PageWords): Exercise[] {
   const left = order(rest).filter((b) => b.gaps.length);
   if (!out.length && p.blocks.length) out.push({ key: `p${p.page}`, page: p.page, n: '', name: `Page ${p.page + 1}`, title: titleOf(p), blocks: order([...p.blocks]), view: around(p.blocks.map((b) => b.view)), gaps: gapsIn(order([...p.blocks])) });
   else if (left.length) out.push({ key: `p${p.page}`, page: p.page, n: '', name: `Page ${p.page + 1}`, title: '', blocks: left, view: around(left.map((b) => b.view)), gaps: gapsIn(left) });
-  return out.map((e) => { const v = e.view, x = cap(v.x - 0.035), y = cap(v.y - 0.012); return { ...e, view: { x, y, w: cap(v.x + v.w + 0.02) - x, h: cap(v.y + v.h + 0.012) - y, turn: 0 } }; });
+  return out.map((e) => { const v = e.view, x = cap(v.x - 0.035), y = cap(v.y - 0.012); const last = v.y + v.h, under = p.blocks.filter((b) => !e.blocks.includes(b) && b.view.y > last - 0.004 && across(b.view, v) > 0).map((b) => b.view.y - 0.004);
+    return { ...e, view: { x, y, w: cap(v.x + v.w + 0.02) - x, h: Math.max(last, Math.min(cap(last + 0.012), ...under)) - y, turn: 0 } }; });
 }
 const gapsIn = (blocks: WordBlock[]) => blocks.flatMap((b) => [...b.gaps].sort((x, y) => x.from - y.from));
 // What a page is about: its biggest words.
@@ -42,5 +43,7 @@ export function boxWords(gaps: { answer: string }[], order: 'mixed' | 'az'): str
   if (order === 'az' || words.length < 3) return az;
   const h = (w: string) => [...w].reduce((n, c) => (Math.imul(n, 33) ^ c.codePointAt(0)!) >>> 0, 5381);
   const out = [...words].sort((a, b) => h(a) - h(b) || a.localeCompare(b));
-  return out.some((w, i) => w !== words[i]) ? out : [...out.slice(1), out[0]];
+  // Never in the order of the gaps, and not A to Z either when it can be helped.
+  const turns = out.map((_, k) => [...out.slice(k), ...out.slice(0, k)]), not = (o: string[], l: string[]) => o.some((w, i) => w !== l[i]);
+  return turns.find((o) => not(o, words) && not(o, az)) ?? turns.find((o) => not(o, words)) ?? out;
 }

@@ -1,5 +1,5 @@
 import { UiIcon } from '../components/UiIcon';
-import { WinHead } from '../components/Window';
+import { Window } from '../components/Window';
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { JSONContent } from '@tiptap/react';
@@ -145,9 +145,22 @@ export function RegionToTaskDialog({ region, src, rev, first, title, exercise, o
     }
   };
   return (
-    <div className="scrim rtt-back" role="presentation" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="dialog rtt-dialog" role="dialog" aria-modal="true" aria-labelledby="rtt-h">
-        <WinHead id="rtt-h" kicker="From this PDF" title={done ? 'The task is in your lesson' : 'Make a task from this part'} icon={<UiIcon name="task" size={20} />} color="#a6463a" onClose={onClose} />
+    <Window className="rtt-dialog" size="lg" kicker="From this PDF" title={done ? 'The task is in your lesson' : exercise?.n ? `Make a task from ${exercise.name}` : 'Make a task from this part'} icon={<UiIcon name="task" size={20} />} color="#a6463a" onClose={onClose}
+      actions={
+        <>
+          {done ? (
+            <>
+              <button type="button" className="btn" onClick={onClose}>Close</button>
+              <a className="btn primary" href={`/class/${done.classId}/lesson/${done.itemId}?task=${done.taskId}`} target="_blank" rel="noopener noreferrer">Open the task</a>
+            </>
+          ) : (
+            <>
+              <button type="button" className="btn" onClick={onClose}>Cancel</button>
+              <button type="button" className="btn primary" disabled={!preview || !classId || !itemId || !!busy} onClick={() => void make()}>{busy || 'Add the task'}</button>
+            </>
+          )}
+        </>
+      }>
         <div className="rtt-body">
           <figure className="rtt-pic">{preview ? <img src={preview.url} alt="The part of the page" /> : <span className="hint">One moment…</span>}</figure>
           {done ? (
@@ -164,20 +177,6 @@ export function RegionToTaskDialog({ region, src, rev, first, title, exercise, o
             </div>
           )}
         </div>
-        <div className="dialog-actions">
-          {done ? (
-            <>
-              <button type="button" className="btn" onClick={onClose}>Close</button>
-              <a className="btn primary" href={`/class/${done.classId}/lesson/${done.itemId}?task=${done.taskId}`} target="_blank" rel="noopener noreferrer">Open the task</a>
-            </>
-          ) : (
-            <>
-              <button type="button" className="btn" onClick={onClose}>Cancel</button>
-              <button type="button" className="btn primary" disabled={!preview || !classId || !itemId || !!busy} onClick={() => void make()}>{busy || 'Add the task'}</button>
-            </>
-          )}
-        </div>
-      </div>
-    </div>
+    </Window>
   );
 }

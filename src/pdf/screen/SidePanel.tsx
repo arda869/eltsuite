@@ -78,13 +78,13 @@ function CommentsTab({ fileId, list, trail, rev, me, canWrite, canResolve, owner
 
 const NAME: Record<string, [string, IconName]> = { mark: ['Highlight', 'mark'], draw: ['Draw', 'draw'], shape: ['Shapes', 'shape'], erase: ['Eraser', 'erase'], text: ['Text box', 'text'], comment: ['Comment', 'comment'] };
 // What the chosen tool can do, and how to use it.
-export function ToolPanel({ editor, placing, onClose }: { editor: Editor; placing: boolean; onClose: () => void }) {
+export function ToolPanel({ editor, placing, colours = true, onClose }: { editor: Editor; placing: boolean; /** false: they are beside the page already (Palette) */ colours?: boolean; onClose: () => void }) {
   const st = usePdfTool(editor), k = placing ? 'comment' : st.tool, [title, icon] = NAME[k] ?? NAME.text;
   return (
     <Panel icon={icon} title={st.pending ? st.pending.label : title} onClose={onClose}>
       <p className="pds-lead">{placing ? 'Click on the page where the comment goes.' : k === 'mark' ? 'Drag across the words. On a photo, drag a box.' : toolHint(editor)}</p>
-      {(k === 'mark' || k === 'draw' || k === 'shape') && <><h3>{k === 'shape' ? 'Shape and colour' : 'Colour'}</h3><ToolOptions editor={editor} /></>}
-      {(k === 'draw' || k === 'shape' || k === 'erase') && <button type="button" className={'btn small-btn pds-er' + (k === 'erase' ? ' on' : '')} aria-pressed={k === 'erase'} onClick={() => setPdfTool(editor, k === 'erase' ? 'draw' : 'erase')}><Ic n={k === 'erase' ? 'draw' : 'erase'} size={16} /> {k === 'erase' ? 'Back to drawing' : 'Eraser'}</button>}
+      {(k === 'shape' || (colours && (k === 'mark' || k === 'draw'))) && <><h3>{k === 'shape' ? 'Shape and colour' : 'Colour'}</h3><ToolOptions editor={editor} /></>}
+      {(colours || k === 'shape') && (k === 'draw' || k === 'shape' || k === 'erase') && <button type="button" className={'btn small-btn pds-er' + (k === 'erase' ? ' on' : '')} aria-pressed={k === 'erase'} onClick={() => setPdfTool(editor, k === 'erase' ? 'draw' : 'erase')}><Ic n={k === 'erase' ? 'draw' : 'erase'} size={16} /> {k === 'erase' ? 'Back to drawing' : 'Eraser'}</button>}
     </Panel>
   );
 }

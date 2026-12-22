@@ -32,7 +32,7 @@ export async function openDoc(p, base, id) {
 // is not about these journeys, and was so before Edit text; every other error still counts.
 const known = (s) => { const keep = s.errors.filter((e) => !/flushSync was called from inside a lifecycle method/.test(e)); s.errors.splice(0, s.errors.length, ...keep); return s; };
 export const blockWith = (p, words) => p.locator('.pte-block', { has: p.locator(`xpath=self::*[contains(@aria-label, ${JSON.stringify(words)})]`) }).first();
-export const editTool = (p) => p.getByRole('radio', { name: 'Edit text' });
+export const editTool = (p) => p.getByRole('button', { name: 'Edit text', exact: true });
 export const records = (p, id) => p.evaluate((id) => { const d = JSON.parse(localStorage.getItem('mockfs'))[`sharedDocs/${id}/pdf/edits`]; return d ? JSON.parse(d.edits) : []; }, id);
 export async function openBlock(p, words) {
   await blockWith(p, words).click({ timeout: 60000 });
@@ -60,7 +60,7 @@ export async function editWords(s, base, axe, found) {
   const id = await seedPdf(p, 'worksheet', 'Daily routines');
   await openDoc(p, base, id);
   await p.keyboard.press('w');
-  assert.equal(await editTool(p).getAttribute('aria-checked'), 'true', 'W chooses Edit text');
+  assert.equal(await editTool(p).getAttribute('aria-pressed'), 'true', 'W chooses Edit text');
   await p.locator('.pte-panel').getByText('Don’t use Edit text to hide private details.').waitFor();
   await openBlock(p, 'Maria gets up');
   await p.keyboard.press('Control+End');
@@ -162,13 +162,20 @@ export async function editTogether(s, base) {
   await p.waitForFunction(() => { const t = (document.querySelector('.pdf-words')?.textContent || '').replace(/\s+/g, ''); return /Shesings/.test(t) && /HomeworkforMonday/.test(t); }, null, { timeout: 30000 });
   await q.getByRole('button', { name: /^Redo/ }).click();
   await waitRecords(p, id, 2);
-  // The page is turned: the changes go with it, and Undo doesn't reach back past it.
+  // The page is turned: the changes go with it. Undo turns it back, and leaves the changes alone.
   await editTool(p).focus(); await p.getByRole('radio', { name: 'Select' }).click();
   await p.getByRole('button', { name: 'Page 1: more' }).click();
   await p.getByRole('menuitem', { name: 'Turn right' }).click();
   await p.locator('.pdff-busy').waitFor({ state: 'detached', timeout: 60000 });
   await p.waitForFunction(() => /She sings/.test(document.querySelector('.pdf-words')?.textContent || ''), null, { timeout: 60000 });
-  assert.ok(await p.getByRole('button', { name: /^Undo/ }).isDisabled(), 'nothing to undo across a page change');
+  const flat = (want) => p.waitForFunction((want) => { const e = document.querySelector('.pdf-pagewrap'); return (e.clientWidth > e.clientHeight) === want && /She sings/.test(document.querySelector('.pdf-words')?.textContent || ''); }, want, { timeout: 60000 });
+  await flat(true);
+  await p.getByRole('button', { name: /^Undo/ }).click(); await flat(false);
+  await p.waitForFunction(() => !document.querySelector('.qb-i[aria-label^="Redo"]').disabled);
+  await p.getByRole('button', { name: /^Redo/ }).click(); await flat(true);
+  await waitRecords(p, id, 2);
+  // The colleague's own steps were for the page before it was turned, so theirs start afresh.
+  assert.ok(await q.getByRole('button', { name: /^Undo/ }).isDisabled(), 'nothing to undo across a colleague’s page change');
   const text = await textOf(await download(p));
   assert.match(text, /She sings/); assert.match(text, /Homework for Sunday/); assert.doesNotMatch(text, /Homework for Monday/);
   await q.close();

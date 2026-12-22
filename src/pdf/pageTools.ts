@@ -140,7 +140,7 @@ export function usePageHistory(editor: Editor | null, fileId: string, canEdit: b
       if (now === known) return;
       const left = known;
       known = now;
-      if (left < 0) return; // only now loaded
+      if (left < 0) return um.clear(); // only now put in place: Undo never takes the PDF away
       if (tr.origin === FROM_PAGES) return void moved.set(now, new Set(notesIn(shared)));
       if (tr.origin !== um || !was) return um.clear();
       const trail = trailOf(shared), ours = moved.get(trail[left]?.from === now ? left : now) ?? new Set();

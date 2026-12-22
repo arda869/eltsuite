@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useAuth } from '../lib/auth';
 import { FileLink, useOpenFile } from '../lib/openFile';
 import { TopBar } from '../components/TopBar';
@@ -13,7 +13,7 @@ import { useArchive, type ArchiveItem } from '../lib/archive';
 import { useStars, setStar } from '../lib/stars';
 import { lessonStar } from '../lib/starKey';
 import { MediaDialog } from '../media/MediaDialog';
-import { MAX_PDF, openPdf, pageSizes, saveFilePdf } from '../pdf/pdfData';
+import { JoinPdfs, PdfCard, PdfDrop, PdfStarts, usePdfMaking, useView } from '../pdf/PdfList';
 import { useLibrary, type LibDoc } from './ArchiveLibrary';
 import { useClassLessons, type ClassLesson } from '../lib/classFiles';
 import { KIND_LABEL as LESSON_LABEL, kindOfItem, type KindKey } from '../lib/itemKind';
@@ -59,7 +59,8 @@ export function AppFiles({ app }: { app: AppKey }) {
   const [recording, setRecording] = useState(false);
   const [busy, setBusy] = useState('');
   const open = useOpenFile();
-  const pdfIn = useRef<HTMLInputElement>(null);
+  const pdfs = usePdfMaking(uid ? { uid, name: user?.displayName || 'Teacher' } : null, setBusy, open);
+  const [view, setView] = useView(), pictures = app === 'pdf' && view === 'pictures';
   const inLib = useMemo(() => new Set((drives ?? []).map((f) => f.id)), [drives]);
 
   const lists = useMemo(() => {
@@ -109,22 +110,6 @@ export function AppFiles({ app }: { app: AppKey }) {
       open(`/doc/${id}`);
     }catch{void tell('We couldn’t make the file just now. Check your connection and try again.');}
   };
-  const makePdf = async (f: File) => {
-    if (!uid) return;
-    if (f.size > MAX_PDF) return void tell('That PDF is over 30 MB. Make it smaller first, for example by saving it with smaller pictures.');
-    setBusy('Uploading ' + f.name + '…');
-    try {
-      const bytes = new Uint8Array(await f.arrayBuffer());
-      const pages = await pageSizes(await openPdf(bytes));
-      const id = await newSharedDoc({ uid, name: user?.displayName || 'Teacher' }, 'pdf', f.name.replace(/\.pdf$/i, ''));
-      await saveFilePdf(id, bytes, pages);
-      open(`/doc/${id}`);
-    } catch {
-      void tell('We couldn’t open that file as a PDF.');
-    } finally {
-      setBusy('');
-    }
-  };
   const news: { label: string; run: (el: HTMLElement) => void; menu?: boolean }[] =
     app === 'lessons'
       ? [{ label: 'New lesson', menu: true, run: (el) => openMenuAt(el, kindChoices(null, (k) => k !== 'self' && void makeLesson(k))) }]
@@ -135,7 +120,7 @@ export function AppFiles({ app }: { app: AppKey }) {
       : app === 'reading'
         ? [{ label: 'New Reading Journal', run: () => void make('pd') }]
         : app === 'pdf'
-          ? [{ label: 'New PDF', run: () => pdfIn.current?.click() }]
+          ? [{ label: 'New PDF', menu: true, run: (el) => openMenuAt(el, pdfs.menu) }]
           : [
               { label: 'New recording', run: () => setRecording(true) },
             ];
@@ -176,6 +161,7 @@ export function AppFiles({ app }: { app: AppKey }) {
             </button>
           ))}
         </header>
+        {app === 'pdf' && <PdfStarts making={pdfs} busy={!!busy} />}
         <div className="af-bar">
           <span className="af-tabs" role="tablist" aria-label="Which files">
             {tabs.map(([k, label]) => (
@@ -197,8 +183,14 @@ export function AppFiles({ app }: { app: AppKey }) {
           </label>
         </div>
         {busy && <span className="hint" role="status">{busy}</span>}
+        {pdfs.error && <p className="error af-error" role="alert">{pdfs.error} <button type="button" className="btn link small" onClick={pdfs.forget}>Close</button></p>}
+        {app === 'pdf' && !loading && shown.length > 0 && <div className="af-view"><h2>{tab === 'starred' ? 'Starred' : 'Last changed'}</h2><span className="af-seg" role="radiogroup" aria-label="Show as">{(['pictures', 'list'] as const).map((v) => <button key={v} type="button" role="radio" aria-checked={view === v} className={view === v ? 'on' : ''} onClick={() => setView(v)}>{v === 'pictures' ? 'Pictures' : 'List'}</button>)}</span></div>}
         {loading ? (
           <Loader label={`Opening ${a.name}`} />
+        ) : shown.length && pictures ? (
+          <ul className="af-cards">
+            {shown.map((e) => <PdfCard key={e.id} id={e.id} at={e.at} to={e.to} title={e.title} who={e.who} people={e.doc && e.doc.owner === uid ? (e.doc.memberIds ?? []).length : 0} star={!!stars[e.star]} setStar={() => void setStar(uid, e.star, !stars[e.star])} menu={menuFor(e)} />)}
+          </ul>
         ) : shown.length ? (
           <ul className="af-list">
             {shown.map((e) => (
@@ -233,7 +225,7 @@ export function AppFiles({ app }: { app: AppKey }) {
           </div>
         )}
       </main>
-      <input ref={pdfIn} type="file" accept="application/pdf,.pdf" hidden onChange={(e) => (e.target.files?.[0] && void makePdf(e.target.files[0]), (e.target.value = ''))} />
+      {app === 'pdf' && <>{pdfs.inputs}<PdfDrop onDrop={pdfs.drop} />{pdfs.joining && <JoinPdfs making={pdfs} onClose={() => pdfs.setJoining(false)} />}</>}
       {recording && uid && <MediaDialog classId={'user:' + uid} tab="record" noArchive onClose={() => setRecording(false)} onPick={() => setRecording(false)} />}
     </div>
   );

@@ -37,7 +37,7 @@ console.log('ocr secs', ((Date.now() - t0) / 1000).toFixed(1), await p.locator('
 await p.waitForTimeout(1500);
 console.log('words on page:', await p.locator('.ocr-word').count(), (await p.locator('.textLayer').first().innerText()).slice(0, 120).replace(/\s+/g, ' '));
 const pgbox = await p.locator('.pdf-pagewrap').first().boundingBox();
-await p.getByRole('button', { name: 'Make a task from part of a page' }).click(); await p.waitForSelector('.rtt-catch');
+await p.getByRole('button', { name: 'Make a lesson task', exact: true }).click(); await p.waitForSelector('.rtt-catch');
 await p.mouse.move(pgbox.x + pgbox.width * 0.07, pgbox.y + pgbox.height * 0.16); await p.mouse.down(); await p.mouse.move(pgbox.x + pgbox.width * 0.80, pgbox.y + pgbox.height * 0.27, { steps: 8 }); await p.mouse.up();
 await p.waitForSelector('.rtt-pic img', { timeout: 20000 }); await p.waitForTimeout(800);
 const d0 = JSON.parse(await p.evaluate(() => localStorage.getItem('mockdemo')));

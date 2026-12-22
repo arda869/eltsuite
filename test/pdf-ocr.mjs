@@ -99,7 +99,7 @@ const unread = await p.evaluate(async (b64) => {
 await p.evaluate(id => { history.pushState({}, '', '/doc/' + id); dispatchEvent(new PopStateEvent('popstate')); }, unread);
 await p.getByRole('button', { name: 'Read the text' }).waitFor({ timeout: 30000 });
 // A text box is drawn as a picture; its words go in as hidden text too.
-await p.getByRole('radio', { name: 'Text', exact: true }).click();
+await p.getByRole('radio', { name: 'Text box', exact: true }).click();
 const sheet2 = await p.locator('.pdf-pagewrap').first().boundingBox();
 await p.mouse.click(sheet2.x + sheet2.width * 0.3, sheet2.y + 60); // the empty top margin, on screen
 await p.locator('.pdf-box').first().waitFor().catch(async (e) => { await p.screenshot({ path: out.replace('.png', '-box.png') }); throw e; });

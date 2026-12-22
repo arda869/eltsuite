@@ -47,7 +47,7 @@ export function HeaderPanel({ header = {}, set, pages, tops, onClose }: { header
       <h3>Which pages</h3>
       <Switch label="All pages" on={!some} set={(v) => { setSome(!v); if (v) { setWhich(''); put({ pages: null }); } }} />
       {some && <label className="pds-f"><span>Pages, for example 1-3, 5</span><input value={which} inputMode="numeric" onChange={(e) => { setWhich(e.target.value); const l = parsePages(e.target.value, pages.length); if (l.length) put({ pages: l }); }} /></label>}
-      {near.length > 0 && <p className="pte-warn" role="status">There’s little room on page {near.map((n) => n + 1).join(', ')}: the page’s own words are close to the edge. Look at it before you print.</p>}
+      {near.length > 0 && <p className="pte-warn" role="status">There’s little room on {near.length === pages.length && near.length > 1 ? 'these pages' : `page ${near.map((n) => n + 1).join(', ')}`}. Their own words are close to the edge, so look before you print.</p>}
     </Panel>
   );
 }

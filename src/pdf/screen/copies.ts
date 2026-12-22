@@ -20,6 +20,6 @@ export async function teachersCopy({ file, editor, edits, pages, ocr, header }: 
   const full: PdfEdit[] = [];
   for (const [n, list] of by) full.push(...(list.some((e) => e.k === 'text' && e.gaps?.length) ? await withAnswersIn(file, n, list) : list));
   const bytes = await annotatedPdf(await editedFile(file, full), editor, { answers: true, ocr });
-  const mark: Stamp[] = pages.map((p, page) => ({ page, t: 'Teacher’s copy', x: p.w / 2, y: 20, size: 8, bold: true, c: '#a6463a', al: 'center' }));
-  return finishPdf(bytes, pages.map((_, i) => i), [...headerStamps(header, pages), ...mark]);
+  const mark: Stamp[] = pages.map((p, page) => ({ page, t: 'Teacher’s copy', x: 42 * (p.w / 595), y: 27 * (p.w / 595), size: 8.5 * (p.w / 595), bold: true, c: '#a6463a' }));
+  return finishPdf(bytes, pages.map((_, i) => i), [...headerStamps(header && { ...header, name: false }, pages), ...mark]);
 }

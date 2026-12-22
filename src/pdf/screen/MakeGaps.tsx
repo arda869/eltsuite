@@ -65,8 +65,11 @@ export function useGaps({ file, pages, cur, active, all, edits, store, editor, s
     const para = state.schema.nodes.paragraph.create({ textAlign: 'center' }, state.schema.text(lineOf(ex, order) || ' '));
     if (had) { const n = state.doc.nodeAt(had.pos)!; editor.view.dispatch(tr.replaceWith(had.pos, had.pos + n.nodeSize, n.type.create({ ...n.attrs, box: { ex: ex.key, order } }, para))); return; }
     const size = ex.blocks[ex.blocks.length - 1].size, p = pages[ex.page], h = (size * 3.4) / p.h, w = Math.max(0.3, Math.min(0.9, ex.view.w - 0.03)), end = 1 + state.doc.firstChild!.content.size;
-    // Under the exercise when there is room there, and over its foot when there isn't: the teacher can move it.
-    editor.view.dispatch(tr.insert(end, state.schema.nodes.pdfBox.create({ page: ex.page, x: Math.min(1 - w, ex.view.x + 0.03), y: Math.min(0.97 - h, ex.view.y + ex.view.h), w, tone: 'paper', fs: size, box: { ex: ex.key, order } }, para)));
+    // The nearest empty place to the exercise, and at its foot when the page is full: the teacher can move it.
+    const taken = (words[ex.page]?.blocks ?? []).map((b) => b.view), x0 = Math.min(1 - w, ex.view.x + 0.03), foot = ex.view.y + ex.view.h, free = (x: number, y: number) => !taken.some((v) => v.x < x + w + 0.005 && v.x + v.w > x - 0.005 && v.y < y + h + 0.006 && v.y + v.h > y - 0.006);
+    const spots = [x0, ...new Set(taken.map((v) => Math.min(1 - w, v.x)))].flatMap((x) => Array.from({ length: 90 }, (_, k) => ({ x, y: 0.05 + k * 0.01 }))).filter((s) => s.y + h < 0.93 && (s.y >= foot - 0.005 || s.x > ex.view.x + ex.view.w || s.x + w < ex.view.x) && free(s.x, s.y)).sort((a, b) => Math.hypot(a.x - x0, a.y - foot) - Math.hypot(b.x - x0, b.y - foot));
+    const { x, y } = spots[0] ?? { x: x0, y: Math.min(0.97 - h, foot) };
+    editor.view.dispatch(tr.insert(end, state.schema.nodes.pdfBox.create({ page: ex.page, x, y, w, tone: 'paper', fs: size, box: { ex: ex.key, order } }, para)));
   };
   useEffect(() => {
     if (!editor?.isEditable || !active) return;
@@ -135,7 +138,7 @@ export function GapLayer({ gaps, pages, show, focus }: { gaps: Gaps; pages: Page
               return (
                 <span key={g.id} data-gap={g.id} className={'gap-at' + (gaps.chosen === g.id ? ' on' : '')} style={{ left: `${g.view.x * 100}%`, top: `${g.view.y * 100}%`, width: `${g.view.w * 100}%`, height: `${g.view.h * 100}%`, ...(g.view.turn ? { transform: `rotate(${g.view.turn}deg)`, transformOrigin: '0 0' } : {}) }}>
                   <button type="button" className="gap-chip" tabIndex={-1} aria-label={`Gap ${i + 1}: ${g.answer}`} aria-expanded={gaps.chosen === g.id} style={{ fontSize: `${(fs / size.w) * 100}cqw` }} onClick={() => gaps.setChosen(gaps.chosen === g.id ? null : g.id)}>{show || gaps.chosen === g.id ? g.answer : ''}</button>
-                  {gaps.chosen === g.id && <GapPop n={i + 1} g={g} right={g.view.x + g.view.w > 0.55} low={g.view.y > 0.8} close={() => (gaps.setChosen(null), focus())} save={(m) => gaps.patch(p.page, g, m)} remove={() => gaps.remove(p.page, g)} />}
+                  {gaps.chosen === g.id && <GapPop n={i + 1} g={g} right={g.view.x + g.view.w > 0.55} close={() => (gaps.setChosen(null), focus())} save={(m) => gaps.patch(p.page, g, m)} remove={() => gaps.remove(p.page, g)} />}
                 </span>
               );
             }))}
@@ -146,11 +149,11 @@ export function GapLayer({ gaps, pages, show, focus }: { gaps: Gaps; pages: Page
     stack,
   );
 }
-function GapPop({ n, g, right, low, close, save, remove }: { n: number; g: GapBox; right: boolean; low: boolean; close: () => void; save: (m: Partial<Gap>) => void; remove: () => void }) {
+function GapPop({ n, g, right, close, save, remove }: { n: number; g: GapBox; right: boolean; close: () => void; save: (m: Partial<Gap>) => void; remove: () => void }) {
   const [also, setAlso] = useState((g.also ?? []).join(', ')), box = useRef<HTMLInputElement>(null), ref = useRef<HTMLSpanElement>(null);
-  const [shift, setShift] = useState(0);
+  const [shift, setShift] = useState(0), [low, setLow] = useState(false);
   // Inside the window, whatever size the page is.
-  useEffect(() => { box.current?.focus({ preventScroll: true }); const r = ref.current?.getBoundingClientRect(), s = ref.current?.closest('.pdff-page')?.getBoundingClientRect(); if (r && s) setShift(r.right > s.right - 8 ? s.right - 8 - r.right : r.left < s.left + 8 ? s.left + 8 - r.left : 0); }, []);
+  useEffect(() => { box.current?.focus({ preventScroll: true }); const r = ref.current?.getBoundingClientRect(), s = ref.current?.closest('.pdff-page')?.getBoundingClientRect(); if (r && s) { setLow(r.bottom > s.bottom - 8 && r.top - r.height - 48 > s.top); setShift(r.right > s.right - 8 ? s.right - 8 - r.right : r.left < s.left + 8 ? s.left + 8 - r.left : 0); } }, []);
   const keep = () => { const list = [...new Set(also.split(/[,/]/).map((x) => x.trim()).filter((x) => x && x !== g.answer))]; if (list.join() !== (g.also ?? []).join()) save({ also: list }); };
   return (
     <span ref={ref} className={'gap-pop' + (right ? ' right' : '') + (low ? ' low' : '')} style={{ marginLeft: shift }} role="dialog" aria-label={`Gap ${n}`} onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); close(); } }}>

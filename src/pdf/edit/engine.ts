@@ -399,8 +399,12 @@ return { faces: got.map((c) => ({ pdf: c.f, ours: null, bold: false, italic: fal
     };
     const plain = (g: Gap) => own.get(g.id)!;
     if (length === 'same') return make(plain);
-    const made = await make((g) => (g.first ? Math.max(18, length - 6) : length));
-    return made.clash ? make(plain) : made;
+    // Where the line has no room for a gap that long, the longest that fits is used.
+    for (const k of [1, 0.85, 0.7, 0.55]) {
+      const made = await make((g) => Math.max(18, length * k - (g.first ? 6 : 0)));
+      if (!made.clash) return made;
+    }
+    return make(plain);
   }
   // One page's changes with the answers in the gaps.
   async answersIn(n: number, edits: PdfEdit[]): Promise<PdfEdit[]> {
