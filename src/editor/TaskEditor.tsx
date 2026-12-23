@@ -105,6 +105,8 @@ import { DrawBoardNode, newDrawBoard } from './DrawBoard';
 import { newPack, PackNode } from './PackNode';
 import { newScoredSurvey, newSurvey, SurveyNode } from './SurveyNode';
 import { FlashDeckNode, newFlashDeck } from './FlashDeckNode';
+import { MiniGameNode, newMiniGame } from './MiniGameNode';
+import { MINI_GAMES } from '../minigames/model';
 import { INLINE, inlineKind, type InlineKind } from '../flash/deck';
 import { BankLinkNode } from './BankLink';
 import type { PackKind } from '../lib/pack';
@@ -149,6 +151,8 @@ export type Cmd = { key: string; label: string; hint: string; group: 'Questions'
 
 const FLASHDECK_CMD: Cmd = { key: 'flashdeck', label: inlineKind('flashdeck')!.label, hint: inlineKind('flashdeck')!.hint, group: 'Questions', run: (e) => e.chain().focus().insertContent([newFlashDeck(), { type: 'paragraph' }]).run() };
 const flashPreset = (k: InlineKind): Cmd => ({ ...FLASHDECK_CMD, key: k.key, label: k.label, hint: k.hint, run: (e) => e.chain().focus().insertContent([newFlashDeck(k.key), { type: 'paragraph' }]).run() });
+
+const miniCmd = (g: (typeof MINI_GAMES)[number]): Cmd => ({ ...FLASHDECK_CMD, key: 'mini-' + g.k, label: g.name, hint: g.line, run: (e) => e.chain().focus().insertContent([newMiniGame(g.k), { type: 'paragraph' }]).run() });
 
 const BLOCK_CMDS: Cmd[] = BLOCKS.map((b) => ({ key: 'b-' + b.key, label: b.label, hint: b.hint, group: 'Blocks', run: (e) => e.chain().focus().insertContent([...b.make(), { type: 'paragraph' }]).run() }));
 
@@ -228,6 +232,8 @@ const ALL_COMMANDS: Cmd[] = [
   // cards (INLINE). Import makes the element; the teacher can change its ways.
   FLASHDECK_CMD,
   ...INLINE.filter((k) => k.key !== 'flashdeck').map(flashPreset),
+  // Minigames: one entry for each game there is (src/minigames/model.ts). They are the same element.
+  ...MINI_GAMES.map(miniCmd),
   { key: 'drawcard', label: 'Draw a card', hint: 'Learners draw a random card from a pile', group: 'Questions', run: (e) => e.chain().focus().insertContent([newRandomPick('cards'), { type: 'paragraph' }]).run() },
   { key: 'wheel', label: 'Spin the wheel', hint: 'The same cards on a wheel learners spin', group: 'Questions', run: (e) => e.chain().focus().insertContent([newRandomPick('wheel'), { type: 'paragraph' }]).run() },
   { key: 'boxes', label: 'Open a box', hint: 'The same cards hidden in boxes learners open', group: 'Questions', run: (e) => e.chain().focus().insertContent([newRandomPick('boxes'), { type: 'paragraph' }]).run() },
@@ -777,6 +783,7 @@ export function TaskEditor({ row = false, upgradeOld = false, content, onChange,
       jsonClip(PackNode, 'div', 'data-pq'),
       jsonClip(SurveyNode, 'div', 'data-survey'),
       jsonClip(FlashDeckNode, 'div', 'data-flash-deck'),
+      jsonClip(MiniGameNode, 'div', 'data-mini-game'),
       BankLinkNode,
       ColumnBreak,
       TextBox,

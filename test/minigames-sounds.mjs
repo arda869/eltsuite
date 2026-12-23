@@ -165,6 +165,37 @@ const journeys = {
     await p.getByRole('button', { name: 'Delete the recording of “cat”' }).click(); await p.getByText('4 of 5 words have a recording.').waitFor(); await axe(p, 'The recordings');
     await ctx.close();
   },
+  'In a lesson: the teacher’s settings, a learner’s play, and what is kept': async () => {
+    const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } }), t = await ctx.newPage(); t.setDefaultTimeout(WAIT * 2); t.on('pageerror', (e) => errors.push(e.message));
+    await ctx.addInitScript(() => { window.__miniQuality = 0; });
+    await t.goto(base + '/dev.html?seed&as=teacher'); await t.waitForFunction(() => window.__mockDone && !!localStorage.getItem('mockdemo'), null, { timeout: 180000 }); await t.waitForLoadState('networkidle');
+    const mini = (id, game, items) => ({ type: 'miniGame', attrs: { id, board: false, mini: { game, title: '', items: items.map(([w, c]) => ({ w, c })), settings: { time: 0, lives: 3, shuffle: false, sound: true } } } });
+    const d = await t.evaluate(async (content) => {
+      const d = JSON.parse(localStorage.getItem('mockdemo')), fs = await import('/test/mock/firestore.ts'), { addTask } = await import('/src/lib/tasks.ts');
+      const prefix = `classes/${d.classId}/items/${d.itemId}/tasks/`;
+      for (const k of Object.keys(JSON.parse(localStorage.getItem('mockfs')))) if (k.startsWith(prefix)) await fs.deleteDoc(fs.doc({}, k));
+      d.taskId = await addTask(d.classId, d.itemId, 0, 'task', { title: 'Sound games', instructions: 'Play the games.', content: { type: 'doc', content } }); return d;
+    }, [mini('m-drums', 'drums', [['banana', 'ba-NA-na'], ['photographer', '']]), mini('m-potato', 'potato', [['Things in a kitchen', ''], ['Animals', 'a cat']]), { type: 'paragraph' }]);
+    const kept = (id) => t.evaluate(({ d, id }) => { const s = JSON.parse(localStorage.getItem('mockfs')); return JSON.stringify(s[`classes/${d.classId}/items/${d.itemId}/tasks/${d.taskId}`].content.content.find((n) => n.attrs?.id === id)?.attrs.mini); }, { d, id });
+    await t.goto(`${base}/class/${d.classId}/lesson/${d.itemId}?as=teacher`);
+    await t.getByRole('button', { name: /Sound games(?:$|\s)/ }).first().click(); await t.getByRole('button', { name: 'Edit task', exact: true }).click();
+    await t.locator('.mini-node, .task-mini, .ar-rest').first().click();
+    const win = t.locator('.el-win'), button = t.locator('.el-quick').getByRole('button', { name: 'Settings', exact: true }); await win.or(button).first().waitFor(); if (!await win.count()) await button.click();
+    await win.getByText('Write the syllables with hyphens', { exact: false }).waitFor();
+    if (process.env.SHOTS) await t.screenshot({ path: process.env.SHOTS + '/lesson-drums.png' });
+    await win.getByRole('button', { name: 'Fill in the syllables of 1 word' }).click();
+    await until(t, async () => /pho-TO-gra-pher/i.test(await kept('m-drums') ?? ''), 'the syllables to be kept with the task');
+    await win.getByRole('button', { name: 'Record 2 words' }).or(win.getByText('device', { exact: false })).first().waitFor();
+    // A learner plays Hot potato alone; the round and its passes are kept with their answers, with no score.
+    const a = await ctx.newPage(); a.setDefaultTimeout(WAIT * 2); a.on('pageerror', (e) => errors.push(e.message));
+    await a.goto(`${base}/learn/${d.itemId}?as=Mia`);
+    const game = a.locator('[data-qid="m-potato"]'); await game.getByRole('button', { name: 'Play', exact: true }).click(); await game.locator('.mini.is-on').waitFor();
+    if (process.env.SHOTS) await a.screenshot({ path: process.env.SHOTS + '/lesson-potato.png' });
+    const pass = game.locator('.mini-hits button').first(); await pass.waitFor(); await pass.dispatchEvent('click', { detail: 0 });
+    await until(a, async () => (await game.locator('.mini-facts').innerText()).includes('1 pass'), 'one pass');
+    if (/score/i.test(await game.locator('.mini-facts').innerText())) throw Error('Hot potato has no score.');
+    await until(a, () => a.evaluate(() => JSON.stringify(JSON.parse(localStorage.getItem('mockfs'))).includes('m-potato') && Object.entries(JSON.parse(localStorage.getItem('mockfs'))).some(([k, v]) => !k.includes('/tasks/') && JSON.stringify(v).includes('"m-potato":{"mini"'))), 'the play to be kept with the learner’s answers');
+  },
 };
 // The server gets the 3D parts ready the first time they are asked for, and loads the page again when they are.
 { const p = await browser.newPage(); for (let i = 0; i < 3; i++) { await p.goto(`${base}/test/minigames.html`); const ok = await p.evaluate(() => import('/src/minigames/three/engine.ts').then(() => true)).catch(() => false); await p.waitForTimeout(1500); if (ok) break; } await p.close(); }

@@ -7,6 +7,8 @@ import { naturalHeight, shapeOf, type Edges, type Shape } from './shape';
 import { Sounds } from './sound';
 import { loadFrom, MiniVoice, SAYS, saidIn, type Load } from './voice';
 import type { Hit, Move, World, WorldApi } from './world';
+import { MINI_WHOLE } from './together';
+import { WORLDS } from './worlds';
 import type { Engine } from './three/engine';
 import './minigames.css';
 
@@ -34,8 +36,8 @@ export type MiniPlayerProps = {
   fill?: boolean;
   /** To look at, not to play. */
   still?: boolean;
-  /** Stands with the result (the class's leaderboard). */
-  aside?: ReactNode;
+  /** Stands with the result (the class's leaderboard), and where this learner is in it now (“2nd”). */
+  aside?: ReactNode; place?: string;
 };
 
 const Icon = ({ d, fill }: { d: string; fill?: boolean }) => <svg width="20" height="20" viewBox="0 0 24 24" fill={fill ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth={fill ? 0 : 2.4} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={d} /></svg>;
@@ -48,7 +50,7 @@ const calmNow = () => typeof window !== 'undefined' && window.matchMedia('(prefe
 const canDraw = () => { if ((window as { __miniPlain?: boolean }).__miniPlain) return false; try { const gl = document.createElement('canvas').getContext('webgl2'); gl?.getExtension('WEBGL_lose_context')?.loseContext(); return !!gl; } catch { return false; } };
 const NOBODY: MiniPerson[] = [];
 
-export function MiniPlayer({ game, onAnswer, onDone, start = false, saved, onPlay, seed: givenSeed, me = '', people = NOBODY, clock = Date.now, space, load, fill = false, still = false, aside }: MiniPlayerProps) {
+export function MiniPlayer({ game, onAnswer, onDone, start = false, saved, onPlay, seed: givenSeed, me = '', people = NOBODY, clock = Date.now, space, load, fill = false, still = false, aside, place = '' }: MiniPlayerProps) {
   const [ownSeed] = useState(() => Math.random().toString(36).slice(2, 10));
   const seed = givenSeed ?? ownSeed, words = useMemo(() => wordsOf(game), [game]), kind = kindOf(game.game), held = !!onPlay, others = people.filter((p) => p.id !== me).length;
   const [own, setOwn] = useState<MiniPlay | null>(null);
@@ -152,6 +154,8 @@ export function MiniPlayer({ game, onAnswer, onDone, start = false, saved, onPla
     try { if (on) { r.setAttribute('popover', 'manual'); r.showPopover?.(); } else { r.hidePopover?.(); r.removeAttribute('popover'); } } catch { /* it covers the page without it */ }
     setFull(on);
   }, []);
+
+  useEffect(() => { if (!full) return; document.dispatchEvent(new Event(MINI_WHOLE)); return () => { window.setTimeout(() => document.dispatchEvent(new Event(MINI_WHOLE))); }; }, [full]);
 
   const close = useCallback(() => { engine.current?.dispose(); engine.current = null; world.current = null; shown.current = null; }, []);
   const api = useCallback((p: MiniPlay): WorldApi => ({
@@ -312,7 +316,7 @@ export function MiniPlayer({ game, onAnswer, onDone, start = false, saved, onPla
       <div ref={root} className={`mini is-${shape.how}${shape.low ? ' is-low' : ''}${full ? ' is-full' : ''}${playing ? ' is-on' : ''}`} data-game={game.game} tabIndex={-1} onPointerUpCapture={wake} onKeyDown={key} role="group" aria-label={title}
         style={{ '--plate': `${shape.plate.h}px`, '--plate-w': `${shape.plate.w}px`, '--text': `${shape.text}px`, '--col': `${shape.col}px`, '--st': `${size.safe.top}px`, '--sl': `${size.safe.left}px`, '--sr': `${size.safe.right}px`, '--sb': `${size.safe.bottom}px` } as CSSProperties}>
         <span ref={safe} className="mini-safe" aria-hidden="true" />
-        <div className="mini-back" aria-hidden="true" />
+        <div className="mini-back" aria-hidden="true">{!playing && WORLDS[game.game] && <img src={WORLDS[game.game]} alt="" />}</div>
         {(state === 'loading' || state === 'world') && <canvas key={build} data-build={build} ref={canvas} className="mini-canvas" aria-hidden="true" />}
         {playing && state === 'world' && <div className="mini-frame" style={frame}>
           <div className="mini-pad" role="img" aria-label="The picture" onPointerDown={down(null)} onPointerMove={moving(false)} onPointerUp={up} onPointerCancel={() => { grip.current = null; }} />
@@ -342,6 +346,7 @@ export function MiniPlayer({ game, onAnswer, onDone, start = false, saved, onPla
             {kind.talk ? <span className="mini-pill">{many(mark?.p ?? 0, kind.talk)}</span>
               : <span className="mini-pill"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d={STAR} fill="#ffd23e" /></svg><b className="mini-said">Score </b>{play ? scoreOf(play) : 0}</span>}
             {lives !== null && !kind.talk && <span className="mini-pill mini-lives" role="img" aria-label={`${lives} of ${game.settings.lives} tries left`}>{game.settings.lives > 3 ? <><svg width="18" height="18" viewBox="0 0 24 24"><path d={HEART} fill="#ff5470" /></svg>{lives}</> : Array.from({ length: game.settings.lives }, (_, i) => <svg key={i} width="18" height="18" viewBox="0 0 24 24"><path d={HEART} fill={i < lives! ? '#ff5470' : '#ffffff4d'} /></svg>)}</span>}
+            {place && !kind.talk && <span className="mini-pill"><b className="mini-said">Your place in the class </b>{place}</span>}
             {turnName && <span className="mini-pill mini-turn">{turnName}</span>}
             {hasIt && <span className={'mini-pill' + (has === me ? ' mini-turn' : '')}>{hasIt}</span>}
           </div>

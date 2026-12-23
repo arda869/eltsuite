@@ -2,6 +2,7 @@ import { mergePack, scorePack, splitPack, type PackKey, type PackKind } from './
 // Question types: what is public, what goes into the answer key, and how answers are scored.
 import type { JSONContent } from '@tiptap/react';
 import { calAnswered, scoreCalendar, type CalExpect, type CalKey, type CalSlot } from './calendar';
+import { hasPlayed } from '../minigames/saved';
 import { normaliseTime, scoreClock, type ClockKey } from './clock';
 import { splitRichWords } from './richWordsKey';
 
@@ -23,7 +24,7 @@ export type AnswerKey = Record<string, KeyEntry>;
 export type Response = string | number | number[] | JSONContent | null | undefined;
 export type Responses = Record<string, Response>;
 
-export const QUESTION_TYPES = ['gap', 'mcq', 'choice', 'match', 'dropgap', 'order', 'writing', 'reflect', 'upload', 'pq', 'tt', 'calendar', 'clock'] as const;
+export const QUESTION_TYPES = ['gap', 'mcq', 'choice', 'match', 'dropgap', 'order', 'writing', 'reflect', 'upload', 'pq', 'tt', 'calendar', 'clock', 'miniGame'] as const;
 export const isQuestion = (n: JSONContent) => !!n.attrs?.id && !n.attrs?.example && (QUESTION_TYPES as readonly string[]).includes(n.type ?? '') && !(n.type === 'pq' && n.attrs?.kind === 'speaking') && !(n.type === 'tt' && n.attrs?.mode !== 'complete') && !(n.type === 'calendar' && (n.attrs?.mode ?? 'read') === 'read') && !(n.type === 'clock' && n.attrs?.mode === 'show');
 export function questionAcceptsTypedAnswer(type: string): boolean {
  return ['gap','writing','tt','pq:fix','pq:transform','pq:dictation','pq:crossword'].includes(type);
@@ -342,6 +343,7 @@ const reflectAnswered = (r: Response) => {
 export const isAnswered = (r: Response): boolean =>
   !!r && typeof r === 'object' && !Array.isArray(r) && 'files' in (r as object) ? ((r as { files: unknown[] }).files?.length ?? 0) > 0 :
   !!r && typeof r === 'object' && !Array.isArray(r) && 'pick' in (r as object) ? (Array.isArray((r as { pick: unknown }).pick) ? ((r as { pick: unknown[] }).pick.length > 0) : typeof (r as { pick: unknown }).pick === 'number') :
+  !!r && typeof r === 'object' && !Array.isArray(r) && 'mini' in (r as object) ? hasPlayed(r) :
   !!r && typeof r === 'object' && !Array.isArray(r) && 'cal' in (r as object) ? calAnswered(r) :
   !!r && typeof r === 'object' && !Array.isArray(r) && 'ratings' in (r as object) ? reflectAnswered(r) : !!(
   r !== undefined && !(r && typeof r === 'object' && !Array.isArray(r) && !textOf(r)) &&

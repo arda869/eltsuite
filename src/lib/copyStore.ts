@@ -4,6 +4,7 @@ import { rtdb } from './firebase';
 import { answerKeyOf, mergeAnswer, questionOf, type Saved } from './copies';
 import type { Pointed, Selected } from './pointAt';
 import type { Response, Responses } from './questions';
+import type { MiniPlace } from '../minigames/together';
 
 // The copies of a task while it is taught live, in the Realtime Database (database.rules.json, "copies"):
 //   copies/{class}/{task}/who/{uid}            which shared copy a learner works in; written by the teacher
@@ -21,7 +22,7 @@ export type Pointing = Pointed & { n: number; c?: number };
 export type Selecting = Selected & { n: number };
 export type Shown = { h?: Pointing | null; t?: Selecting | null };
 export type Say = (what: Shown, version: string) => void;
-export type CopyData = { r?: Record<string, Record<string, Saved>>; p?: Record<string, Here>; done?: Record<string, { by: string; at: number }> };
+export type CopyData = { r?: Record<string, Record<string, Saved>>; p?: Record<string, Here>; done?: Record<string, { by: string; at: number }>; /** The leaderboard of each minigame that has one, for the learner whose copy it is; written by the teacher. */ board?: Record<string, MiniPlace[]> };
 export type Me = { uid: string } & Pick<Here, 'n' | 'a' | 'l' | 'teacher'>;
 
 /** Only people who have said who they are. */
@@ -178,7 +179,10 @@ export async function savePlaces(classId: string, places: Record<string, Record<
 }
 /** Empties a copy for a new start. */
 export const clearCopy = (classId: string, taskId: string, copyId: string) =>
-  update(ref(rtdb, `${base(classId, taskId)}/c/${copyId}`), { r: null, done: null });
+  update(ref(rtdb, `${base(classId, taskId)}/c/${copyId}`), { r: null, done: null, board: null });
+/** Gives each learner the leaderboard of the task's minigames, in their own copy, or takes it away. */
+export const saveBoards = (classId: string, taskId: string, boards: Record<string, Record<string, MiniPlace[]> | null>) =>
+  update(ref(rtdb, `${base(classId, taskId)}/c`), Object.fromEntries(Object.entries(boards).map(([copyId, b]) => [`${copyId}/board`, b])));
 
 /** The answers in the shared copy this learner was in, or nothing. */
 export async function sharedAnswers(classId: string, taskId: string, versionId: string, uid: string): Promise<Record<string, Saved> | null> {

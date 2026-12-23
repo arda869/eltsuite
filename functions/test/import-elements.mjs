@@ -16,6 +16,7 @@ const EDITOR_TO_IMPORT = {
   gap: 'gap', lettergap: 'lettergap', wordform: 'wordform', radio: 'radio', dropdown: 'dropdown', truefalse: 'truefalse',
   notgiven: 'notgiven', match: 'match', drop: 'drop', order: 'order', writing: 'writing', reflect: 'reflect', peer: 'peer',
   upload: 'upload', board: 'board', postits: 'postits', drawboard: 'drawboard', collab: 'collab', survey: 'survey',
+  'mini-bridge': 'minigame', 'mini-popup': 'minigame', 'mini-maze': 'minigame', 'mini-safari': 'minigame', 'mini-drums': 'minigame', 'mini-potato': 'minigame',
   flashdeck: 'flashdeck', drawcard: 'drawcard', wheel: 'wheel', boxes: 'boxes', speaking: 'speaking', dialogue: 'dialogue', textbox: 'boxedText',
   ...Object.fromEntries(['box', 'notebook', 'sticky', 'email', 'browser', 'message', ...READING_LOOKS].map((style) => ['read-' + style, 'boxedText'])),
   info: 'boxedText', heading: 'heading', list: 'list', numbered: 'list', quote: 'quote', reveal: 'reveal', table: 'table',
@@ -27,7 +28,7 @@ const EDITOR_TO_IMPORT = {
   'pq-crossword': 'pq-crossword', 'pq-wordsearch': 'pq-wordsearch', 'pq-snake': 'pq-snake',
   'tt-analysis': 'tt-analysis', 'tt-plan': 'tt-plan', 'tt-loop': 'tt-loop', 'tt-rehearsal': 'tt-rehearsal', 'tt-exam': 'tt-exam',
   'tt-reflection': 'tt-reflection',
-  ...Object.fromEntries(['board','bingo','dominoes','memory','strips','cue','survey','findSomeone','ranking','opinion','spot','taboo','speaking','guessChart','languageMaze','logicGrid','formFill','sealedBids','compareAccounts','findPartner','backToBoard','pairedCrossword','hangman','passWrite','tiles','snap','counters'].map(kind=>['communicative-'+kind,'ca-'+kind])),
+  ...Object.fromEntries(['board','bingo','dominoes','memory','strips','cue','survey','findSomeone','ranking','opinion','spot','taboo','speaking','guessChart','languageMaze','logicGrid','formFill','sealedBids','compareAccounts','findPartner','backToBoard','pairedCrossword','passWrite','tiles','snap','counters'].map(kind=>['communicative-'+kind,'ca-'+kind])),
 };
 
 test('every editor element maps to an import kind that exists', () => {
@@ -61,7 +62,7 @@ test('a reading text comes in with its own look, its pieces and every word', () 
 });
 
 test('AI import and Create with AI convert every communicative kind into editable native cards', () => {
-  const kinds=['board','bingo','dominoes','memory','strips','cue','survey','findSomeone','ranking','opinion','spot','taboo','speaking','guessChart','languageMaze','logicGrid','formFill','sealedBids','compareAccounts','findPartner','backToBoard','pairedCrossword','hangman','passWrite','tiles','snap','counters'];
+  const kinds=['board','bingo','dominoes','memory','strips','cue','survey','findSomeone','ranking','opinion','spot','taboo','speaking','guessChart','languageMaze','logicGrid','formFill','sealedBids','compareAccounts','findPartner','backToBoard','pairedCrossword','passWrite','tiles','snap','counters'];
   for(const kind of kinds){
     const element=newImportElement('ca-'+kind,'');
     element.data.instruction='';
@@ -265,16 +266,15 @@ test('case conference is never offered by import, and one that is named becomes 
   assert.ok(!text.includes('caseConference') && !JSON.stringify(node).includes('caseConference'));
 });
 
-test('back to the board, paired crossword and hangman import ready to start', async () => {
+test('back to the board and paired crossword import ready to start', async () => {
   const { configFromNode, validateActivity, importRequirements } = { ...(await import('../communicative/engine.js')), ...(await import('../ai/import-elements.js')) };
   const make = (kind, data) => { const e = newImportElement('ca-' + kind, ''); e.data = { ...e.data, instruction: '', ...data }; return e; };
   const card = (title, extra = {}) => ({ title, text: '', picture: '', alt: '', ...extra });
   const elements = {
     backToBoard: make('backToBoard', { teamScoring: true, cards: [card('umbrella'), card('library'), card('pharmacy')] }),
     pairedCrossword: make('pairedCrossword', { cards: [card('airport', { clue: 'A place where planes land.' }), card('train', { clue: 'It runs on rails.' }), card('port', { clue: 'Ships stop here.' })] }),
-    hangman: make('hangman', { lives: 8, cards: [card('airport', { clue: 'A place where planes land.' }), card('ice cream', { clue: '' })] }),
   };
-  const modes = { backToBoard: 'class', pairedCrossword: 'groups', hangman: 'class' };
+  const modes = { backToBoard: 'class', pairedCrossword: 'groups' };
   for (const [kind, element] of Object.entries(elements)) {
     assert.doesNotThrow(() => checkImportElements([element], false), kind);
     assert.deepEqual(importRequirements([element]), [], kind);
@@ -284,11 +284,43 @@ test('back to the board, paired crossword and hangman import ready to start', as
   }
   const board = configFromNode(Object.values(nativeImportedElements([elements.backToBoard], 'game').activities)[0]);
   assert.deepEqual([board.settings.teamScoring, board.items.map(i => i.title)], [true, ['umbrella', 'library', 'pharmacy']]);
-  const hangman = configFromNode(Object.values(nativeImportedElements([elements.hangman], 'game').activities)[0]);
-  assert.deepEqual([hangman.settings.lives, hangman.items[0].clue, hangman.items[1].title], [8, 'A place where planes land.', 'ice cream']);
   const crossword = configFromNode(Object.values(nativeImportedElements([elements.pairedCrossword], 'game').activities)[0]);
   assert.equal(crossword.items[1].clue, 'It runs on rails.');
   // What a teacher still has to finish is named, not guessed.
-  assert.match(importRequirements([make('hangman', { lives: 6, cards: [card('42')] })]).join(' '), /write a word on each card/);
   assert.match(importRequirements([make('pairedCrossword', { cards: [card('a'), card('b')] })]).join(' '), /at least two words/);
+});
+
+test('a minigame comes in as the game with its words, and says what is missing', async () => {
+  const { importRequirements } = await import('../ai/import-elements.js');
+  const make = (game, items) => ({ ...newImportElement('minigame', 'Play the game.'), data: { game, title: 'Food', items } });
+  const element = make('bridge', [{ word: 'ice cream', clue: 'A cold sweet food.' }]);
+  assert.deepEqual(checkImportElements([element], false), []);
+  const { content, key } = nativeImportedElements([element], 'g');
+  const node = content.find((n) => n.type === 'miniGame');
+  assert.deepEqual([node.attrs.mini.game, node.attrs.mini.title, node.attrs.mini.items], ['bridge', 'Food', [{ w: 'ice cream', c: 'A cold sweet food.' }]]);
+  assert.deepEqual(key, {}, 'a game has no marks, so it has no answer key');
+  assert.match(importRequirements([make('maze', [{ word: 'tea', clue: 'A hot drink.' }])]).join(' '), /at least 4 words/);
+  assert.match(importRequirements([make('bridge', [{ word: 'tea', clue: '' }])]).join(' '), /a clue for each word/);
+});
+
+test('a sound game comes in ready to play, and says what is missing', async () => {
+  const { importRequirements } = await import('../ai/import-elements.js');
+  const make = (game, ...items) => ({ ...newImportElement('minigame', 'Play the game.'), data: { game, title: '', items: items.map(([word, clue]) => ({ word, clue })) } });
+  const ready = importRequirements([make('bridge', ['tea', 'A hot drink.'])]);
+  for (const element of [make('safari', ['ship', 'sheep'], ['bed', 'bad, bird']), make('drums', ['photographer', 'pho-TO-gra-pher'], ['cat', 'CAT']), make('potato', ['Things in a kitchen', ''])]) {
+    assert.deepEqual(checkImportElements([element], false), []);
+    assert.deepEqual(importRequirements([element]), ready, element.data.game);
+  }
+  assert.match(importRequirements([make('safari', ['ship', 'sheep'])]).join(' '), /at least 2 words/);
+  assert.match(importRequirements([make('safari', ['ship', 'sheep'], ['bed', ''])]).join(' '), /a similar word for each word/);
+  for (const clue of ['', 'pho-to-gra-pher']) assert.match(importRequirements([make('drums', ['photographer', clue])]).join(' '), /the strong one in capitals/, clue);
+});
+
+test('a hangman in an older draft or lesson file comes in as the game Word bridge, with every word and clue', () => {
+  // The kind is no longer offered, but a draft made before that still names it.
+  const element = { ...newImportElement('minigame', 'Play in pairs.'), kind: 'ca-hangman', data: { instruction: 'Guess the word.', lives: 8, cards: [{ title: 'airport', text: '', picture: '', alt: '', clue: 'A place where planes land.' }, { title: 'ice cream', text: 'It is cold.', picture: '', alt: '', clue: '' }] } };
+  assert.deepEqual(checkImportElements([element], false), []);
+  const { content } = nativeImportedElements([element], 'h');
+  assert.deepEqual(content.find((n) => n.type === 'miniGame').attrs.mini.items, [{ w: 'airport', c: 'A place where planes land.' }, { w: 'ice cream', c: 'It is cold.' }]);
+  for (const words of ['Play in pairs.', 'Guess the word.']) assert.ok(JSON.stringify(content).includes(words), words);
 });

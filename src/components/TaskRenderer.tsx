@@ -11,6 +11,7 @@ import { DocLook } from '../collab/word/docLook';
 import { bulletMark, numberJson } from '../collab/numbering';
 import { GapInput } from './GapInput';
 import { DeckPlayer } from '../flash/DeckPlayer';
+import { MiniTask } from '../minigames/MiniTask';
 import { dropSourceNumbers, olStarts } from '../lib/olNumbers';
 import { LocalActivity, LocalActivityMode } from '../communicative/LocalActivity';
 import { LiveActivity } from '../communicative/LiveActivity';
@@ -1307,6 +1308,15 @@ export function TaskRenderer({ content: contentIn, responses: responsesIn, onCha
         return <LinkCardView key={key} url={node.attrs?.url ?? ''} title={node.attrs?.title ?? ''} note={node.attrs?.note} attrs={node.attrs} />;
       case 'mention':
         return <MentionTag key={key} label={node.attrs?.label ?? ''} me={(teacher && node.attrs?.id === 'teacher') || (!!selfId && node.attrs?.id === selfId)} />;
+      // A minigame: played, or what was answered in it. It never counts towards marks.
+      case 'miniGame': {
+        const id = String(node.attrs?.id ?? key);
+        return (
+          <div key={key} data-qid={id} data-bk={key} className="task-mini">
+            <MiniTask attrs={node.attrs} space={classId} value={responses[id]} onChange={onChange ? (v) => onChange(id, v as Response) : undefined} locked={lockedId(id) && (!!teacher || !onChange || !!results || checkedId(id))} still={!!reviewAllParts || lockedId(id)} />
+          </div>
+        );
+      }
       case 'flashDeck':
         return <DeckPlayer key={key} deck={(node.attrs?.deck ?? null) as never} use={(node.attrs?.use ?? null) as never} deckKey={'n_' + String(node.attrs?.id ?? key)} classId={boardMe?.classId ?? classId} teacher={teacher || !!boardMe?.teacher} />;
       case 'survey':

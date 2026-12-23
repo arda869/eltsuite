@@ -101,7 +101,8 @@ export function CopyCursors({ body, people, self, version, onMove, sig, point, p
     if (!el) return;
     const say = () => {
       const a = el.ownerDocument.activeElement as HTMLElement | null, q = a && el.contains(a) ? a.closest('[data-qid]') : null;
-      if (!a || !q) return onMove({ v: version });
+      // A game has nothing to type in, and shows where people are by their pointers.
+      if (!a || !q || a.closest('.mini')) return onMove({ v: version });
       const i = boxesIn(q).indexOf(a);
       let s: number | null = null;
       try { s = i < 0 ? null : isBox(a) ? a.selectionStart : placeIn(a); } catch { /* a box with no cursor place */ }

@@ -169,13 +169,7 @@ export function resultOf(game: MiniGame, play: MiniPlay): MiniResult {
 
 // Saved with a learner's answers ---------------------------------------------------
 
-/** A saved answer that is a play, or null. */
-export function playFrom(r: unknown): MiniPlay | null {
-  const m = r && typeof r === 'object' && !Array.isArray(r) ? (r as { mini?: MiniPlay }).mini : null;
-  return m && typeof m === 'object' && m.a && typeof m.a === 'object' ? { ...m, k: String(m.k ?? ''), go: Number(m.go) || 1, s: Number(m.s) || 0, e: Number(m.e) || 0 } : null;
-}
-export const asAnswer = (play: MiniPlay) => ({ mini: play });
-export const hasPlayed = (r: unknown) => { const p = playFrom(r); return !!p && (!!p.b || !!p.d || Object.values(p.a).some((m) => m.r || m.x || m.n || m.h || m.p)); };
+export * from './saved';
 
 export type MiniRow = { word: string; clue: string; state: 'right' | 'wrong' | 'now' | 'waiting'; tries: number; said: string[]; by: string; saidBy: string[]; caught: number; late: boolean; placed: number; parts: number };
 /** Each word as the teacher sees it while a game is played, in the order it is asked. */
