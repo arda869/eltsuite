@@ -2560,6 +2560,8 @@ const J = {
     const anim=await s.p.evaluate(()=>new Promise(done=>{const pick=[...document.querySelectorAll('.task-row .task-pick')].find(b=>b.textContent.includes('Practice'));pick.click();
       const t0=performance.now();const look=()=>document.querySelector('main.task-frame input.task-title')?.value==='Practice'||performance.now()-t0>3000?done(document.querySelector('main.task-frame .frame-inner')?.getAnimations().map(a=>a.effect.getTiming().duration)??[]):requestAnimationFrame(look);requestAnimationFrame(look);}));
     if(anim.length!==1||anim[0]!==120)throw Error('The opened task should settle in with one 120 ms animation, not '+JSON.stringify(anim));
+    // The animation just measured has to finish first: it was asked for before less motion was.
+    await s.p.waitForFunction(()=>!document.querySelector('main.task-frame .frame-inner')?.getAnimations().length);
     await s.p.emulateMedia({reducedMotion:'reduce'});
     const still=await s.p.evaluate(()=>new Promise(done=>{const pick=[...document.querySelectorAll('.task-row .task-pick')].find(b=>b.textContent.includes('Notice the rule'));pick.click();
       requestAnimationFrame(()=>done(document.querySelector('main.task-frame .frame-inner')?.getAnimations().length??0));}));
