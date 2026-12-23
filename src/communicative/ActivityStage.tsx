@@ -12,12 +12,13 @@ import { createPortal } from 'react-dom';
 import { LanguageMaze, LogicGrid, FormCompletion } from './ResponseActivities';
 import { InlineActivityContent } from './InlineActivityContent';
 import { FieldWords, MainWords, listWords } from './richText';
-import { StartFinishArt, startFinishLine } from './startFinish';
+import { startFinishLine } from './startFinish';
 import { SpotSurface } from './SpotSurface';
 import './december-activities.css';
 import { NSelect } from '../components/Select';
 import { DominoTable } from './Dominoes';
-import { BoardIcon, Die3D, FreeBoard, Pieces, useBoardWords } from './BoardPieces';
+import { BoardIcon, Die3D } from './BoardPieces';
+import { BoardDrawing } from './BoardDrawing';
 import { GuessChart } from './GuessChart';
 import { PairStage } from './PairStage';
 import { PAIR_REVEAL_LABEL } from './pairActivities';
@@ -26,7 +27,7 @@ import { Tiles } from './TileBoard';
 import { Snap } from './SnapStage';
 import { Counters } from './CountersStage';
 import { useImageSrc } from '../editor/PackNode';
-import { ACTIVITY_LABELS, FREE_BOARDS, boardArt, boardLayout, boardMoverOf, boardStyleOf, boardSpecialLabel, configFromNode, dominoTiles, plainText, type ActivityConfig, type ActivityPicture, type ActivityItem, type Participant } from './model';
+import { ACTIVITY_LABELS, boardMoverOf, boardStyleOf, boardSpecialLabel, configFromNode, dominoTiles, plainText, type ActivityConfig, type ActivityPicture, type ActivityItem, type Participant } from './model';
 import { GameBox, GameBoxOpening, GameBoxWaiting, useOpening } from './GameBox';
 import { currentPerson, learnerCallVisibility, nextRoller, opinionsShown, surveyCounts, type ActivityAction, type ActivityState } from './state';
 
@@ -138,7 +139,6 @@ export function CoinFace({ face }: { face: 'heads' | 'tails' }) {
 }
 
 // How long a square's words are, so the type can shrink to fit a small square or a long question.
-const squareLength = (text: string) => (text.length <= 24 ? 's' : text.length <= 48 ? 'm' : text.length <= 80 ? 'l' : 'xl');
 
 export function ActivityStage({ config: c, state: s, selfId, teacher = false, send, busy = false, error, renderItem, classId = '', progressHere = false, fit = false, pane }: ActivityStageProps) {
   const [now, setNow] = useState(Date.now());
@@ -155,12 +155,9 @@ export function ActivityStage({ config: c, state: s, selfId, teacher = false, se
   const order = localOrder ?? s.order;
   useEffect(() => setLocalOrder(null), [s.order.join('|')]); // eslint-disable-line react-hooks/exhaustive-deps
   const flipBox = useRef<HTMLElement>(null);
-  const boardStage = useRef<HTMLDivElement>(null);
   // Every kind lays itself out in the room its frame has (players.tsx: useFitFrame, FitBox).
   useFitFrame(flipBox, fit);
   const colours = playerColours(s.people);
-  // A board's words are one size on every square, or give way to the numbers when they can't be read.
-  useBoardWords(boardStage, c.kind === 'board' ? `${boardStyleOf(c.settings.boardStyle)}:${c.items.map(i => i.title).join('|')}` : '');
   const lastSquare = useRef<{ who: string; at: number } | null>(null);
   const lastRects = useRef(new Map<string, DOMRect>());
   useLayoutEffect(() => {
@@ -231,9 +228,6 @@ export function ActivityStage({ config: c, state: s, selfId, teacher = false, se
   switch (c.kind) {
     case 'board': {
       const style = boardStyleOf(c.settings.boardStyle);
-      const { cols, rows, cells } = boardLayout(c.items.length, style, true);
-      const layout = (n: number): CSSProperties => ({ gridRow: cells[n].row, gridColumn: cells[n].col });
-      const art = boardArt(c.items.length, style);
       const roller = nextRoller(c, s), canRoll = (teacher || roller === selfId) && running && !busy && !rolling;
       const roll = () => { if (canRoll) send({ type: 'roll', die: 0 }); };
       const coinGame = boardMoverOf(c.settings.mover) === 'coin';
@@ -243,13 +237,7 @@ export function ActivityStage({ config: c, state: s, selfId, teacher = false, se
       const coin = <button type="button" className={`ca-coin ${rolling ? 'rolling' : ''} ${canRoll ? 'ready' : ''}`} data-face={face} disabled={!canRoll} onClick={roll} aria-label={canRoll ? 'Flip the coin' : s.die === null || !s.coin ? 'Coin' : `Coin: ${s.coin === 'tails' ? '1' : 'the head'}`}><CoinFace face={face} /></button>;
       // The die is the button: click it (or the button beside it) to roll. It tumbles, then lands.
       const die = coinGame ? coin : <Die3D face={s.die ?? 1} rollKey={rollKey} disabled={!canRoll} onRoll={roll} label={canRoll ? (s.die === null ? 'Roll the die' : `Roll the die. The last roll was ${s.die}`) : s.die === null ? 'Die' : `Die: ${s.die}`} />;
-      // Every square, on a grid board or a free one. The pawns stand above them on their own layer.
       const landedAt = s.die !== null && !rolling && active && (positions[active.id] ?? 0) === (s.positions[active.id] ?? 0) ? s.positions[active.id] ?? -1 : -1;
-      // Start has a dashed starting line and an arrow, Finish a chequered strip: a big word and a small line under it.
-      const squareBody = (item: ActivityItem, n: number) => item.special === 'start' || item.special === 'finish'
-        ? <><span className="ca-sq-n">{n + 1}</span><span className="ca-counter-slot" data-counter-slot="" aria-hidden="true" /><StartFinishArt special={item.special} /><span className="ca-sq-text sf-text"><span className="sf-word">{boardSpecialLabel(item)}</span><small className="sf-small">{startFinishLine(item)}</small></span></>
-        : <><span className="ca-sq-n">{n + 1}</span><span className="ca-counter-slot" data-counter-slot="" aria-hidden="true" /><Picture item={item} />{item.special && <span className="ca-sq-icon" aria-hidden="true"><BoardIcon special={item.special} /></span>}{(() => { const text = boardSpecialLabel(item) || item.title || plainText(item.content); return <span className="ca-sq-text" data-len={squareLength(text)} title={text.length > 48 ? text : undefined}>{boardSpecialLabel(item) ? text : <MainWords item={item} text={text} classId={classId} />}</span>; })()}</>;
-      const free = FREE_BOARDS.includes(style);
       // The card shows the square the player has landed on, once their piece has got there.
       const moving = rolling || JSON.stringify(positions) !== JSON.stringify(s.positions);
       if (!moving && active) lastSquare.current = { who: active.id, at: s.positions[active.id] ?? 0 };
@@ -264,12 +252,8 @@ export function ActivityStage({ config: c, state: s, selfId, teacher = false, se
         label={canRoll ? (teacher && rollerPerson ? `${verb} for ${firstName(rollerPerson.name)}` : verb) : undefined}
         rest={s.phase === 'ended' ? (winner ? <><b>{winner.id === selfId ? 'You' : firstName(winner.name)}</b> finished first</> : <>The game has ended</>) : canRoll || !running || !active ? undefined : roller === selfId ? <>You {verb.toLowerCase()} next</> : active.id === selfId && rollerPerson ? <><b>{firstName(rollerPerson.name)}</b> {verb.toLowerCase()}s next</> : <><b>{firstName(active.name)}</b> is playing</>}>{die}</MainAction>;
       inner = <div className={`ca-board-wrap bg bg-${style}`}>
-        <div className="bg-board"><div className="ca-board-stage" ref={boardStage} style={vars({ '--cols': cols, '--rows': rows })}>
-        {free
-          ? <FreeBoard style={style} count={c.items.length} items={c.items} centre={c.settings.boardCentre} renderSquare={(n) => { const item = c.items[n]; return item ? <div data-sq={n} className={`ca-sq ${item.special ?? ''} ${item.special === 'start' || item.special === 'finish' ? 'sf-sq sf-' + item.special : ''} ${n === landedAt ? 'landed' : ''}`}>{squareBody(item, n)}</div> : null; }} />
-          : <div className={`ca-board ca-board-${style}`} style={vars({ '--cols': cols, '--rows': rows })}>{c.items.map((item, n) => <div key={item.id} data-sq={n} className={`ca-sq ${item.special ?? ''} ${item.special === 'start' || item.special === 'finish' ? 'sf-sq sf-' + item.special : ''} ${n === landedAt ? 'landed' : ''}`} style={layout(n)}>{squareBody(item, n)}</div>)}{style === 'ladders' && art && <div className="ca-board-art" dangerouslySetInnerHTML={{ __html: art }} />}</div>}
-        <Pieces key={`${style}:${c.items.length}`} stage={boardStage} people={s.people} positions={positions} colours={colours} activeId={active?.id} />
-        </div></div>
+        <div className="bg-board"><BoardDrawing c={c} people={s.people} positions={positions} colours={colours} activeId={active?.id} landedAt={landedAt}
+          openAt={running && !moving && s.die !== null ? shown.at : -1} words={(item, text) => <MainWords item={item} text={text} classId={classId} />} picture={item => <Picture item={item} />} /></div>
         <ActivitySide label="This turn" players={<PlayersRow people={s.people} colours={colours} activeId={running ? active?.id : undefined} selfId={teacher ? undefined : selfId} />} card={card} action={action} />
       </div>;
       break;

@@ -4,10 +4,15 @@ import { initialActivity } from './state';
 import { plainText, type ActivityConfig, type ActivityItem } from './model';
 import { savePrivateActivityPicture } from './privatePictures';
 import { preparePicture } from '../editor/PackNode';
+import { LEAST_FONT } from './boardFit';
 
 // A board game in the lesson editor: the board learners see, at its fixed size. Clicked, any square takes
 // typing where it is, with a small bar for what kind of square it is. Start and Finish stay where they are.
 
+// The square being typed on is lifted, and its words are typed exactly where they stand. When they no longer fit
+// there (or the square shows no words: a long board's numbers, a special square), the box opens over the square.
+
+type Rect = { top: number; left: number; width: number; height: number };
 type Square = { special: string | null; move?: number };
 const KINDS: [string | null, string][] = [[null, 'Talk'], ['back', 'Go back'], ['miss', 'Miss a turn'], ['again', 'Roll again']];
 const textOf = (item?: ActivityItem) => (item ? item.title || plainText(item.content) : '');
@@ -26,7 +31,8 @@ export function BoardTyping({ c, people, classId, active, select, onText, onSqua
   const host = useRef<HTMLDivElement>(null);
   const [editing, setEditing] = useState<number | null>(null);
   const [draft, setDraft] = useState('');
-  const [box, setBox] = useState<{ top: number; left: number; width: number; height: number; font: string } | null>(null);
+  const [box, setBox] = useState<(Rect & { words: Rect | null; middle: boolean; font: number }) | null>(null);
+  const bar = useRef<HTMLDivElement>(null);
   const [note, setNote] = useState('');
   const file = useRef<HTMLInputElement>(null);
   const field = useRef<HTMLTextAreaElement>(null);
@@ -59,16 +65,48 @@ export function BoardTyping({ c, people, classId, active, select, onText, onSqua
       const sq = host.current?.querySelector<HTMLElement>(`[data-sq="${editing}"]`);
       if (!sq || !host.current) return;
       const a = host.current.getBoundingClientRect(), r = sq.getBoundingClientRect();
-      const words = sq.querySelector('.ca-sq-text');
-      setBox({ top: r.top - a.top, left: r.left - a.left, width: r.width, height: r.height, font: words ? getComputedStyle(words).fontSize : '14px' });
+      const in_ = (q: DOMRect): Rect => ({ top: q.top - a.top, left: q.left - a.left, width: q.width, height: q.height });
+      const area = sq.querySelector<HTMLElement>('.ca-sq-words:not(.special *)'), text = area?.querySelector('.ca-sq-text');
+      const now = { ...in_(r), words: area && text ? in_(area.getBoundingClientRect()) : null, middle: !!area?.classList.contains('middle'), font: text ? parseFloat(getComputedStyle(text).fontSize) : 15 };
+      // A picture keeps its room above the words.
+      if (now.words && area!.querySelector('.ca-pic')) { now.words.top += 30; now.words.height -= 30; }
+      setBox(was => (JSON.stringify(was) === JSON.stringify(now) ? was : now));
     };
     place();
     const ro = new ResizeObserver(place);
     ro.observe(host.current);
     const sq = host.current.querySelector<HTMLElement>(`[data-sq="${editing}"]`);
     if (sq) ro.observe(sq);
-    return () => ro.disconnect();
+    // The board can lay its squares out again (a new word size) without the square changing size.
+    const mo = new MutationObserver(place);
+    mo.observe(host.current.querySelector('.ca-board-look')!, { subtree: true, childList: true, attributes: true, attributeFilter: ['style', 'class'] });
+    return () => { ro.disconnect(); mo.disconnect(); };
   }, [editing, c.items.length, c.settings.boardStyle]);
+  // The typing box: over the words, in their size, and a little smaller while they grow; then open over the square.
+  useLayoutEffect(() => {
+    const f = field.current, wrap = host.current; if (!f || !box || !wrap) return;
+    const put = (r: Rect, font: number) => Object.assign(f.style, { top: `${r.top}px`, left: `${r.left}px`, width: `${r.width}px`, height: `${r.height}px`, fontSize: `${font}px` });
+    const tall = () => { f.style.height = '0px'; return f.scrollHeight; };
+    f.classList.remove('is-open');
+    let inside = false;
+    if (box.words) for (let font = box.font; font >= LEAST_FONT && !inside; font -= 0.5) {
+      put(box.words, font);
+      const h = tall();
+      if (h > box.words.height + 1 || f.scrollWidth > f.clientWidth + 1) continue;
+      inside = true;
+      put({ ...box.words, top: box.words.top + (box.words.height - h) / (box.middle ? 2 : 1), height: h }, font);
+    }
+    let top = box.top;
+    if (!inside) {
+      f.classList.add('is-open');
+      const width = Math.min(wrap.clientWidth, Math.max(box.width, 200)), left = Math.max(0, Math.min(box.left + box.width / 2 - width / 2, wrap.clientWidth - width));
+      put({ top, left, width, height: 0 }, 15);
+      const height = Math.min(wrap.clientHeight, Math.max(box.height, 84, tall() + 4));
+      top = Math.max(0, Math.min(box.top + box.height / 2 - height / 2, wrap.clientHeight - height));
+      put({ top, left, width, height }, 15);
+    }
+    if (bar.current) { bar.current.style.top = `${Math.max(0, top - 44)}px`; bar.current.style.left = `${Math.max(0, Math.min(box.left, wrap.clientWidth - bar.current.offsetWidth))}px`; }
+  });
   useEffect(() => { if (editing !== null) requestAnimationFrame(() => { const f = field.current; if (f) { f.focus(); f.setSelectionRange(f.value.length, f.value.length); } }); }, [editing]);
 
   // Each square can be reached with the keyboard: Tab to it, Enter to type on it.
@@ -76,6 +114,7 @@ export function BoardTyping({ c, people, classId, active, select, onText, onSqua
     const el = host.current; if (!el) return;
     el.querySelectorAll<HTMLElement>('[data-sq]').forEach((sq) => {
       const n = Number(sq.dataset.sq), it = c.items[n];
+      sq.toggleAttribute('data-editing', active && n === editing);
       if (active && !fixed(it)) {
         sq.tabIndex = 0; sq.setAttribute('role', 'button');
         sq.setAttribute('aria-label', `Square ${n + 1}: ${textOf(it) || 'empty'}. Press Enter to type on it.`);
@@ -112,7 +151,7 @@ export function BoardTyping({ c, people, classId, active, select, onText, onSqua
       </div>
       {active && editing !== null && box && item && (
         <>
-          <div className="ca-sq-bar" role="toolbar" aria-label={`Square ${editing + 1}`} style={{ left: box.left, top: Math.max(0, box.top - 44) }}>
+          <div ref={bar} className="ca-sq-bar" role="toolbar" aria-label={`Square ${editing + 1}`}>
             <span className="el-bseg" role="radiogroup" aria-label="Kind of square">
               {KINDS.map(([k, label]) => <button key={label} type="button" role="radio" aria-checked={(item.special ?? null) === k} className={'ne-btn' + ((item.special ?? null) === k ? ' on' : '')} onMouseDown={(e) => e.preventDefault()} onClick={() => onSquare(editing, { special: k, ...(k === 'back' ? { move: item.move || 2 } : {}) })}>{label}</button>)}
             </span>
@@ -121,8 +160,7 @@ export function BoardTyping({ c, people, classId, active, select, onText, onSqua
             <input ref={file} type="file" accept="image/*" hidden onChange={(e) => { void addPicture(e.target.files?.[0]); e.target.value = ''; }} />
           </div>
           <textarea ref={field} data-autogrow="off" data-own-escape="" className="ca-sq-edit" aria-label={`Words on square ${editing + 1}`} value={draft} placeholder="Type a question or topic"
-            style={{ left: box.left, top: box.top, width: box.width, height: box.height, fontSize: box.font }}
-            onChange={(e) => setDraft(e.target.value)}
+            rows={1} onChange={(e) => setDraft(e.target.value)}
             onBlur={() => commit()}
             onKeyDown={(e) => {
               if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); close(editing + 1); }

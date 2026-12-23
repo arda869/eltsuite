@@ -1,91 +1,11 @@
-/* ELT Suite – the board game as it is played: the board, and one composed side beside it
-   (players, the question card, the die). Loaded after board.css; every rule starts at .ca .ca-board-wrap.bg so it
-   wins over the older board rules without !important. The board takes the room it is given
-   (.bg-board is a size container) and its words are one size on every square (--sqf, set by
-   useBoardWords); when they can't be read at 14 px the squares show their numbers. */
+/* ELT Suite – the board game as it is played: the board, and one composed side beside it (players, the question card, the
+   die). The board (board.css, boardShapes.css) is laid out by BoardDrawing in the room .bg-board has, so nothing scrolls. */
 
-.ca .ca-board-wrap.bg { container-type: normal; display: grid; grid-template-columns: minmax(0, 1fr) 288px; gap: 16px; align-items: stretch; flex: 1; min-height: 0; }
+.ca .ca-board-wrap.bg { display: grid; grid-template-columns: minmax(0, 1fr) 288px; gap: 16px; align-items: stretch; flex: 1; min-height: 0; }
 .ca .ca-board-wrap.bg > .as-side { position: static; min-width: 0; }
-.ca .ca-board-wrap.bg .bg-board { container-type: size; display: grid; place-items: center; min-width: 0; min-height: 0; }
+.ca .ca-board-wrap.bg .bg-board { contain: size; display: grid; place-items: center; min-width: 0; min-height: 0; }
 .ca:not([data-fit]) .bg .bg-board { aspect-ratio: 3 / 2; }
-.ca .ca-board-wrap.bg .ca-board-stage { container-type: normal; position: relative; display: block; width: auto; }
 @media (max-width: 1360px) { .ca .ca-board-wrap.bg { grid-template-columns: minmax(0, 1fr) 256px; gap: 12px; } .ca .ca-board-wrap.bg > .as-side { padding: 12px; gap: 12px; } }
-
-/* Boards on a grid: the winding path fills the room; snakes and ladders keep square squares for their drawing. */
-.ca .ca-board-wrap.bg .ca-board-stage .ca-board { --g: 6px; --pad: 12px; box-sizing: border-box; width: min(100cqw, calc(100cqh * 2.1)); height: 100cqh; max-height: none; margin: 0; padding: var(--pad); gap: var(--g); border-radius: 16px;
-  --sq: calc((100cqh - 2 * var(--pad) - (var(--rows, 4) - 1) * var(--g)) / var(--rows, 4));
-  grid-template-columns: repeat(var(--cols, 6), minmax(0, 1fr)); grid-template-rows: repeat(var(--rows, 4), minmax(0, 1fr)); }
-.ca .ca-board-wrap.bg .ca-board-stage .ca-board.ca-board-ladders { width: auto; height: auto;
-  --sq: min(calc((100cqw - 2 * var(--pad) - (var(--cols, 6) - 1) * var(--g)) / var(--cols, 6)), calc((100cqh - 2 * var(--pad) - (var(--rows, 4) - 1) * var(--g)) / var(--rows, 4)));
-  grid-template-columns: repeat(var(--cols, 6), var(--sq)); grid-template-rows: repeat(var(--rows, 4), var(--sq)); }
-.ca .ca-board-wrap.bg .ca-board-stage .ca-board.ca-board-ladders { --g: 0px; --pad: 0px; }
-/* Boards drawn freely keep their own shape, as large as the room allows. */
-.ca .ca-board-wrap.bg .bp-free { width: min(100cqw, calc(100cqh * 1000 / 680)); margin: 0; }
-
-/* A square: its number, then its words; the pieces stand in the band at its top, to the right of the number. */
-.ca .ca-board-wrap.bg .ca-sq { container-type: size; display: flex; flex-direction: column; align-items: stretch; justify-content: flex-start; gap: 0; box-sizing: border-box; min-width: 0; min-height: 0; padding: 0 6px 6px; overflow: hidden; text-align: left; font: 500 var(--sqf, 15px)/1.2 var(--serif); }
-.ca .ca-board-wrap.bg .ca-sq .ca-sq-n { position: static; flex: none; display: block; height: 32px; margin: 0; padding: 0; transform: none; background: none; font: 700 14px/32px var(--sans); color: var(--muted); }
-.ca .ca-board-wrap.bg .ca-sq .ca-sq-text { display: block; flex: 1 1 0; min-height: 0; max-height: none; margin: 0; padding: 0; overflow: hidden; background: none; border-radius: 0; font: inherit; line-height: 1.2; hyphens: manual; overflow-wrap: normal; -webkit-line-clamp: unset; -webkit-mask-image: none; mask-image: none; text-wrap: balance; }
-.ca .ca-board-wrap.bg .ca-sq .ca-sq-text[hidden] { display: none; }
-.ca .ca-board-wrap.bg .ca-sq .ca-pic { flex: none; max-height: 40%; max-width: 100%; object-fit: contain; align-self: flex-start; border-radius: 6px; }
-.ca .ca-board-wrap.bg .ca-sq .ca-counter-slot { position: absolute; top: -6px; right: 2px; left: 26px; width: auto; height: 40px; }
-.ca .ca-board-wrap.bg .ca-sq.sf-sq .ca-counter-slot { left: 4px; }
-/* When the words can't be read, the number is the square. */
-.ca .ca-board-wrap.bg [data-words='short'] .ca-sq:not(.sf-sq, .back, .again, .miss) .ca-sq-text { display: none; }
-.ca .ca-board-wrap.bg [data-words='short'] .ca-sq:not(.sf-sq) .ca-sq-n { height: auto; margin-top: auto; font: 700 clamp(16px, 30cqmin, 28px)/1 var(--sans); color: var(--ink); }
-.ca .ca-board-wrap.bg [data-words='short'] .ca-sq:is(.back, .again, .miss) .ca-sq-n { color: inherit; }
-/* Start and Finish say it in a word; they need no number. */
-.ca .ca-board-wrap.bg .ca-sq.sf-sq .ca-sq-n { display: none; }
-.ca .ca-board-wrap.bg [data-words='short'] .ca-sq:not(.sf-sq, .back, .again, .miss) { align-items: center; justify-content: center; }
-.ca .ca-board-wrap.bg [data-words='short'] .ca-sq:not(.sf-sq, .back, .again, .miss) .ca-sq-n { margin: 0; }
-/* Go back, roll again, miss a turn: a drawn sign and a short line, readable on every board. */
-.ca .ca-board-wrap.bg .ca-sq:is(.back, .again, .miss) { background: color-mix(in srgb, var(--accent) 16%, var(--paper)); color: var(--ink); font: 600 14px/1.2 var(--sans); box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--accent) 55%, transparent); border: 0; }
-.ca .ca-board-wrap.bg .ca-sq:is(.back, .again, .miss) .ca-sq-n { color: var(--accent-text); opacity: 1; }
-.ca .ca-board-wrap.bg .ca-sq:is(.back, .again, .miss) .ca-sq-text { flex: 0 1 auto; background: none; color: inherit; font: 600 14px/1.2 var(--sans); }
-.ca .ca-board-wrap.bg .ca-sq .ca-sq-icon { flex: none; display: block; width: clamp(16px, 26cqmin, 24px); height: clamp(16px, 26cqmin, 24px); margin: 0 0 2px; color: var(--accent-text); font-size: 0; }
-.ca .ca-board-wrap.bg .ca-sq .ca-sq-icon svg { display: block; width: 100%; height: 100%; }
-.ca .ca-board-wrap.bg [data-words='short'] .ca-sq:is(.back, .again, .miss) .ca-sq-n { position: absolute; left: 6px; bottom: 6px; margin: 0; font: 700 14px/1 var(--sans); }
-.ca .ca-board-wrap.bg [data-words='short'] .ca-sq:is(.back, .again, .miss) { justify-content: center; align-items: center; text-align: center; padding-top: 6px; }
-/* Start and Finish keep their word whole. */
-.ca .ca-board-wrap.bg .ca-sq.sf-sq .ca-sq-text.sf-text { position: absolute; left: 20px; right: 4px; bottom: 6px; flex: none; overflow: visible; }
-.ca .ca-board-wrap.bg .ca-sq.sf-finish .ca-sq-text.sf-text { left: 8px; }
-.ca .ca-board-wrap.bg .ca-sq.sf-sq .sf-word { font-size: clamp(14px, 20cqmin, 24px); white-space: nowrap; letter-spacing: 0; }
-.ca .ca-board-wrap.bg .ca-sq.sf-sq[data-tight='true'] .sf-word { font-size: 14px; }
-.ca .ca-board-wrap.bg .ca-sq.sf-sq .sf-small { font-size: 12px; }
-.ca .ca-board-wrap.bg .ca-sq.sf-sq[data-tight='true'] .sf-small { display: none; }
-@container (max-height: 92px) { .ca .ca-board-wrap.bg .ca-sq.sf-sq .sf-small { display: none; } .ca .ca-board-wrap.bg .ca-sq.sf-sq .sf-arrow { top: 10px; left: 20px; width: 28px; height: 14px; } .ca .ca-board-wrap.bg .ca-sq.sf-sq .sf-chequer { height: 14px; background-size: 7px 7px; } }
-
-
-/* Boards whose squares turn with the path: a number stands upright, and a square with a sign needs no number. */
-.ca .ca-board-wrap.bg [data-words='short'] .bp-free .ca-sq:not(.sf-sq) .ca-sq-n { transform: rotate(calc(-1 * var(--turn, 0deg))); }
-.ca .ca-board-wrap.bg [data-words='short'] .bp-ring .ca-sq:is(.back, .again, .miss) .ca-sq-n { display: none; }
-/* Start and Finish on the race track and the bubbles: the word alone, upright, in the middle. */
-
-/* Snakes and ladders: the numbers and words stand on small paper labels above the drawing, so a ladder or
-   a snake never hides them. (A square must not be its own layer for that, so it is not a size container.) */
-.ca .ca-board-wrap.bg .ca-board.ca-board-ladders .ca-sq { container-type: normal; }
-.ca .ca-board-wrap.bg .ca-board.ca-board-ladders .ca-sq > :is(.ca-sq-n, .ca-sq-text, .ca-sq-icon) { position: relative; z-index: 2; align-self: flex-start; box-sizing: content-box; padding: 2px 4px; border-radius: 4px; background: color-mix(in srgb, var(--paper) 92%, transparent); }
-.ca .ca-board-wrap.bg .ca-board.ca-board-ladders .ca-sq > .ca-sq-n { height: 24px; line-height: 24px; margin-top: 4px; }
-.ca .ca-board-wrap.bg [data-words='short'] .ca-board.ca-board-ladders .ca-sq > :is(.ca-sq-n, .ca-sq-text, .ca-sq-icon) { align-self: center; }
-.ca .ca-board-wrap.bg [data-words='short'] .ca-board.ca-board-ladders .ca-sq:not(.sf-sq, .back, .again, .miss) > .ca-sq-n { height: auto; line-height: 1; font-size: clamp(18px, calc(var(--sq) * .26), 28px); }
-.ca .ca-board-wrap.bg .ca-board.ca-board-ladders .ca-sq .ca-sq-icon { width: 20px; height: 20px; }
-.ca .ca-board-wrap.bg .ca-board.ca-board-ladders .ca-sq.sf-sq .ca-sq-text.sf-text { position: absolute; padding: 0; background: none; }
-.ca .ca-board-wrap.bg .ca-board.ca-board-ladders .ca-sq.sf-sq .sf-word { font-size: clamp(14px, calc(var(--sq) * .18), 22px); }
-.ca .ca-board-wrap.bg .ca-board.ca-board-ladders .ca-sq.landed { transform: none; animation: none; box-shadow: inset 0 0 0 3px var(--accent); }
-
-.ca .ca-board-wrap.bg .ca-board.ca-board-ladders .ca-sq.sf-sq :is(.sf-small, .sf-arrow) { display: none; }
-
-/* The square a piece has just landed on: a ring in the class colour, a slight lift, one soft pulse. */
-.ca .ca-board-wrap.bg .ca-sq.landed { transform: translateY(-2px); z-index: 1; box-shadow: 0 0 0 3px var(--accent), 0 10px 20px -8px color-mix(in srgb, var(--accent) 60%, transparent); animation: bg-land .9s ease-out 1; }
-@keyframes bg-land { 0% { box-shadow: 0 0 0 3px var(--accent), 0 0 0 3px color-mix(in srgb, var(--accent) 50%, transparent); } 70% { box-shadow: 0 0 0 3px var(--accent), 0 0 0 14px transparent; } 100% { box-shadow: 0 0 0 3px var(--accent), 0 10px 20px -8px color-mix(in srgb, var(--accent) 60%, transparent); } }
-
-/* The pieces: each stands on its square, lifts, hops to the next and settles. */
-.ca .ca-board-wrap.bg .bp-pawns { position: absolute; inset: 0; pointer-events: none; z-index: 3; }
-.ca .ca-board-wrap.bg .bp-at { position: absolute; transform: translate(-50%, -50%); transition: left .24s cubic-bezier(.3, .7, .3, 1), top .24s cubic-bezier(.3, .7, .3, 1); }
-.ca .ca-board-wrap.bg .bp-hop { display: block; transform-origin: 50% 100%; animation: bg-hop .26s cubic-bezier(.3, .7, .3, 1); }
-.ca .ca-board-wrap.bg .bp-hop .plp.now { animation: bg-turn 1s ease-out 1; }
-@keyframes bg-hop { 0% { transform: translateY(0) scale(1); } 45% { transform: translateY(-14px) scale(1.06, .96); } 85% { transform: translateY(0) scale(1.05, .93); } 100% { transform: translateY(0) scale(1); } }
-@keyframes bg-turn { 0% { filter: drop-shadow(0 0 0 color-mix(in srgb, var(--pc) 70%, transparent)); } 50% { filter: drop-shadow(0 0 8px color-mix(in srgb, var(--pc) 70%, transparent)); } 100% { filter: drop-shadow(0 0 0 transparent); } }
 
 /* The side: the die is the button. */
 .ca .ca-board-wrap.bg .as-side .mact { justify-content: flex-start; }
@@ -94,76 +14,11 @@
 .ca .ca-board-wrap.bg .as-side .bp-die:not(:disabled) .bp-tray { box-shadow: 0 0 0 2px var(--accent), 0 8px 16px -8px color-mix(in srgb, var(--accent) 70%, transparent); }
 .ca .ca-board-wrap.bg .as-side .bp-die:not(:disabled):hover { transform: translateY(-2px); }
 .ca .ca-board-wrap.bg .as-side .bp-die { transition: transform .2s; }
+@media (prefers-reduced-motion: reduce) { .ca .ca-board-wrap.bg .as-side .bp-die { transition: none; } }
 
-/* A phone: the board, then the side under it, and the page scrolls. */
+/* A phone: the board, as high as its words need, then the side under it, and the page scrolls. */
 @media (max-width: 759px) {
   .ca .ca-board-wrap.bg { grid-template-columns: minmax(0, 1fr); }
-  .ca .ca-board-wrap.bg .bg-board { aspect-ratio: 1 / 1; }
+  .ca .ca-board-wrap.bg .bg-board, .ca:not([data-fit]) .bg .bg-board { contain: inline-size; aspect-ratio: auto; padding-block: 4px; }
   .ca .ca-board-wrap.bg .as-side { min-height: 320px; }
 }
-@media (prefers-reduced-motion: reduce) { .ca .ca-board-wrap.bg .bp-at { transition: none; } .ca .ca-board-wrap.bg .bp-hop, .ca .ca-board-wrap.bg .bp-hop .plp.now, .ca .ca-board-wrap.bg .ca-sq.landed { animation: none; } .ca .ca-board-wrap.bg .ca-sq.landed { transform: none; } .ca .ca-board-wrap.bg .as-side .bp-die { transition: none; } }
-
-/* Colours that hold in the dark theme too. The winding path's squares are paper with ink words (they were a
-   fixed white with a fixed dark ink, which the dark theme's light words could not be read on); a board drawn
-   on light felt keeps dark words in its middle whatever the theme. */
-.ca .ca-board-wrap.bg .ca-board:not(.ca-board-ladders) .ca-sq:not(.sf-sq, .back, .again, .miss) { background: var(--paper); color: var(--ink); }
-.ca .ca-board-wrap.bg .ca-board:not(.ca-board-ladders) .ca-sq:nth-child(even of .ca-sq):not(.sf-sq, .back, .again, .miss) { background: color-mix(in srgb, var(--accent) 18%, var(--paper)); color: var(--ink); }
-.ca .ca-board-wrap.bg .bp-free .bp-centre { color: #262420; }
-
-/* Narrow squares (a phone, a small window): Start and Finish use the whole width for their word, and a square
-   with a sign leaves its number out. A board drawn freely keeps its own shape on a phone. */
-.ca .ca-board-wrap.bg .ca-board .ca-sq.sf-sq[data-tight='true'] .ca-sq-text.sf-text { left: 14px; right: 0; }
-.ca .ca-board-wrap.bg .ca-board .ca-sq.sf-finish[data-tight='true'] .ca-sq-text.sf-text { left: 4px; }
-@container (max-width: 64px) { .ca .ca-board-wrap.bg .ca-sq:is(.back, .again, .miss) .ca-sq-n { display: none; } .ca .ca-board-wrap.bg .ca-sq:is(.back, .again, .miss) { padding: 4px 2px; } }
-@media (max-width: 759px) { .ca .ca-board-wrap.bg-ring .bg-board { aspect-ratio: 1000 / 680; } }
-.ca .ca-board-wrap.bg .ca-sq.sf-sq[data-tight='true'], .ca .ca-board-wrap.bg .ca-sq.sf-sq[data-tight='true'] .ca-sq-text.sf-text { overflow: visible; }
-.ca .ca-board-wrap.bg .ca-board .ca-sq.sf-finish[data-tight='true'] .ca-sq-text.sf-text { left: 2px; }
-.ca .ca-board-wrap.bg .ca-sq.sf-sq[data-tight='true'] .sf-word { letter-spacing: -.02em; }
-.ca .ca-board-wrap.bg .bp-ring .ca-sq.sf-sq[data-tight='true'] :is(.sf-line, .sf-arrow, .sf-small, .sf-chequer) { display: none; }
-.ca .ca-board-wrap.bg .bp-ring .ca-sq.sf-sq[data-tight='true'] .ca-sq-text.sf-text { position: static; flex: none; margin: auto; transform: rotate(calc(-1 * var(--turn, 0deg))); }
-.ca .ca-board-wrap.bg .bp-ring .ca-sq.sf-sq[data-tight='true'] .sf-word { padding: 2px 4px; border-radius: 4px; background: color-mix(in srgb, var(--paper) 88%, transparent); color: var(--ink); }
-
-/* ---- A place of their own for the pieces ----
-   On a grid, the top band of every square is kept for them (--band): the number stands at its left when the
-   words show, and under it when the square shows its number. Pieces are never larger than the band, and
-   several on one square overlap each other, not the number or the words. On a board drawn freely they stand
-   just inside the path (BoardPieces places them), so those squares need no band. */
-.ca .ca-board-wrap.bg .ca-board { --band: 32px; }
-.ca .ca-board-wrap.bg [data-words='short'] .ca-board { --band: clamp(32px, calc(var(--sq) * .38), 44px); }
-.ca .ca-board-wrap.bg .ca-board .ca-sq .ca-counter-slot { top: 2px; left: 26px; right: 4px; width: auto; height: calc(var(--band) - 4px); }
-.ca .ca-board-wrap.bg .ca-board .ca-sq.sf-sq .ca-counter-slot, .ca .ca-board-wrap.bg [data-words='short'] .ca-board .ca-sq .ca-counter-slot { left: 4px; }
-.ca .ca-board-wrap.bg .ca-board .ca-sq:not(.sf-sq) > .ca-sq-n { height: var(--band); line-height: var(--band); }
-.ca .ca-board-wrap.bg [data-words='short'] .ca-board .ca-sq:not(.sf-sq):nth-child(n) { padding-top: var(--band); }
-.ca .ca-board-wrap.bg [data-words='short'] .ca-board .ca-sq:not(.sf-sq, .back, .again, .miss) > .ca-sq-n { height: auto; line-height: 1; }
-.ca .ca-board-wrap.bg[class] [data-words='short'] .ca-board .ca-sq:is(.back, .again, .miss):nth-child(n) .ca-sq-n { display: none; }
-.ca .ca-board-wrap.bg .ca-board.ca-board-ladders .ca-sq > .ca-sq-n { margin-top: 0; }
-
-/* Snakes and ladders. A snake's head, its tail and the ends of a ladder are at the middle of their squares,
-   so a square with a sign keeps its sign and words along its foot, clear of them. The board itself is a
-   hatched ground: a cell with no square on it reads as part of the board, not as a square to land on. */
-.ca .ca-board-wrap.bg .ca-board-stage .ca-board.ca-board-ladders { background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--accent) 22%, var(--paper)) 0 2px, color-mix(in srgb, var(--accent) 9%, var(--paper)) 2px 9px); }
-.ca .ca-board-wrap.bg [data-words='short'] .ca-board.ca-board-ladders .ca-sq:is(.back, .again, .miss):nth-child(n) { flex-direction: row; align-items: flex-end; justify-content: flex-start; gap: 2px; padding: var(--band) 2px 2px; text-align: left; }
-.ca .ca-board-wrap.bg [data-words='short'] .ca-board.ca-board-ladders .ca-sq:is(.back, .again, .miss):nth-child(n) > :is(.ca-sq-text, .ca-sq-icon) { align-self: flex-end; margin: 0; }
-.ca .ca-board-wrap.bg [data-words='short'] .ca-board.ca-board-ladders .ca-sq:is(.back, .again, .miss):nth-child(n) > .ca-sq-icon { flex: none; width: 16px; height: 16px; padding: 3px; }
-.ca .ca-board-wrap.bg [data-words='short'] .ca-board.ca-board-ladders .ca-sq:is(.back, .again, .miss):nth-child(n) > .ca-sq-text { flex: 0 1 auto; min-width: 0; white-space: nowrap; padding: 2px 3px; font: 600 14px/1.25 var(--sans); }
-/* The words Start and Finish are never cut by a small or round square: they lie over its edge on their chip. */
-.ca .ca-board-wrap.bg .bp-free .bp-spot:has(.ca-sq.sf-sq) { z-index: 1; }
-.ca .ca-board-wrap.bg :not([data-words='short']) > .ca-board .ca-sq:not(.sf-sq) .ca-counter-slot { top: 0; }
-.ca .ca-board-wrap.bg :not([data-words='short']) > .ca-board .ca-sq:not(.sf-sq, .back, .again, .miss) > .ca-sq-text { padding-top: 2px; }
-
-/* A ring saved with more than 24 squares (new rings stop at 24): small upright numbers in the middle of
-   their sectors, clear of the lines, and Start and Finish written along their own sectors so they don't meet. */
-.ca .ca-board-wrap.bg .bp-ring[data-dense] .bp-spot .ca-sq:not(.sf-sq):nth-child(n) { display: grid; place-items: center; padding: 0; }
-.ca .ca-board-wrap.bg .bp-ring[data-dense] .bp-spot .ca-sq:not(.sf-sq) .ca-sq-n { position: static; height: auto; margin: 0; font: 700 12px/1 var(--sans); }
-.ca .ca-board-wrap.bg .bp-ring[data-dense] .bp-spot .ca-sq:not(.sf-sq) > :not(.ca-sq-n, .ca-sq-icon, .ca-counter-slot) { display: none; }
-.ca .ca-board-wrap.bg .bp-ring[data-dense] .bp-spot .ca-sq:is(.back, .again, .miss) .ca-sq-icon { width: 14px; height: 14px; padding: 0; transform: rotate(calc(-1 * var(--turn, 0deg))); }
-.ca .ca-board-wrap.bg .bp-ring[data-dense] .ca-sq.sf-sq:nth-child(n) .ca-sq-text.sf-text { position: static; margin: auto; transform: none; }
-.ca .ca-board-wrap.bg .bp-ring[data-dense] .ca-sq.sf-sq:nth-child(n) .sf-word { padding: 0; background: none; font-size: 12px; letter-spacing: 0; color: inherit; }
-.ca .ca-board-wrap.bg .bp-ring[data-dense] .ca-sq.sf-sq :is(.sf-line, .sf-arrow, .sf-small, .sf-chequer) { display: none; }
-
-/* Snakes and ladders: the drawing from the paper board (ladders.ts), in outline, along the lines between squares. */
-.ca .ca-board-art .board-art-ladders :is(.sn-body, .sn-head, .sn-eye, .lad-rail, .lad-rung) { fill: var(--paper); stroke: var(--accent-text); stroke-linejoin: round; }
-.ca .ca-board-art .board-art-ladders .sn-body { stroke-width: .42; } .ca .ca-board-art .board-art-ladders .sn-head { stroke-width: .075; } .ca .ca-board-art .board-art-ladders .sn-eye { stroke-width: .055; }
-.ca .ca-board-art .board-art-ladders :is(.lad-rail, .lad-rung) { stroke-width: .34; } .ca .ca-board-art .board-art-ladders .lad-gap { fill: none; }
-.ca .ca-board-art .board-art-ladders :is(.sn-mark, .sn-pupil) { fill: var(--accent-text); stroke: none; }
-.ca .ca-board-art .board-art-ladders :is(.sn-tongue, .sn-smile) { fill: none; stroke: var(--accent-text); stroke-width: .06; stroke-linecap: round; stroke-linejoin: round; }
