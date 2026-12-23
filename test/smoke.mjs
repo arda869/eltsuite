@@ -2553,6 +2553,62 @@ const J = {
     } else console.log('   no plain title field here');
     return s;
   },
+  'Words joined by a linking mark, a line break or a gap are checked one by one': async (b) => {
+    const s = await session(b);
+    await s.p.goto(`${BASE}/class/${s.demo.classId}/lesson/${s.demo.itemId}`);
+    const field = s.p.locator('.task-editor .ProseMirror').first();
+    await field.waitFor();
+    await field.locator('p').last().click();
+    await s.p.keyboard.press('ControlOrMeta+End');
+    await s.p.keyboard.press('Enter');
+    const t = (text) => ({ type: 'text', text }), link = (k) => ({ type: 'plink', attrs: { k } });
+    await field.evaluate((el, inline) => el.editor.chain().focus().insertContent(inline).run(), [
+      t('This is a sample'), link('link'), t('sentence'), link('pause'), t('about'), { type: 'hardBreak' }, t('travel. I am cook'), { type: 'gap', attrs: { answers: ['ing'] } }, t(' at home. '),
+    ]);
+    await s.p.keyboard.type('Then I deckded to go');
+    const wrong = () => [...(CSS.highlights?.get('elt-spelling') ?? [])].map((r) => r.toString());
+    await s.p.waitForFunction(() => [...(CSS.highlights?.get('elt-spelling') ?? [])].some((r) => r.toString() === 'deckded'), null, { timeout: 120000 });
+    const found = await s.p.evaluate(wrong);
+    if (found.join() !== 'deckded') throw new Error('Words spelled correctly are underlined: ' + found.join(', '));
+    return s;
+  },
+  'Collab: every menu of the toolbar opens over the ruler': async (b) => {
+    const s = await session(b), p = s.p;
+    await p.goto(`${BASE}/my-files`);
+    await p.getByText('+ New', { exact: true }).first().click();
+    await p.getByRole('menuitem', { name: /^Collab document/ }).first().click(); await p.waitForURL(/\/doc\//);
+    await p.waitForFunction(() => document.querySelector('.ProseMirror')?.editor);
+    await p.getByRole('menuitem', { name: 'View', exact: true }).click();
+    await p.locator('.document-menu-popup').last().getByRole('menuitem', { name: 'Page layout', exact: true }).click(); await p.locator('.document-submenu').first().waitFor();
+    await p.locator('.document-menu-popup').last().getByRole('menuitemradio', { name: 'Pages', exact: true }).or(p.locator('.document-menu-popup').last().getByRole('menuitem', { name: 'Pages', exact: true })).click();
+    const bar = p.locator('.cd-pagebar').first(), pop = p.locator('.cd-pagebar :is([class$="-pop"], [class*="-pop "], [role=menu], [role=dialog], [role=listbox]):visible, body > :is([role=menu], [role=dialog], [role=listbox]):visible');
+    await p.locator('.pg-ruler').waitFor();
+    await p.locator('.ProseMirror').first().click();
+    let opened = 0;
+    const n = await bar.locator('button:visible').count();
+    for (let i = 0; i < n; i++) {
+      const button = bar.locator('button:visible').nth(i);
+      if (await button.isDisabled() || await button.getAttribute('aria-label') === 'Undo') continue;
+      const name = await button.getAttribute('aria-label') ?? await button.innerText();
+      await button.click();
+      const shown = await pop.first().waitFor({ timeout: 400 }).then(() => true, () => false);
+      if (shown) {
+        await p.waitForTimeout(250);
+        const under = await pop.first().evaluate((el) => {
+          const r = el.getBoundingClientRect(), hidden = [];
+          for (let x = r.left + 6; x < r.right - 4; x += 12) for (let y = r.top + 6; y < r.bottom - 4; y += 6) { const at = document.elementFromPoint(x, y); if (at?.closest('.pg-ruler')) hidden.push([Math.round(x), Math.round(y)]); }
+          return hidden.length;
+        });
+        if (process.env.RULER_SHOTS) await p.screenshot({ path: `${process.env.RULER_SHOTS}-${String(name).replace(/\W+/g, '-')}.png` });
+        if (under) throw new Error(`The ruler covers the menu of “${name}”`);
+        opened++;
+      }
+      await p.keyboard.press('Escape');
+      if (await pop.count()) await p.locator('.ProseMirror').first().click({ position: { x: 5, y: 5 } });
+    }
+    if (opened < 4) throw new Error(`Only ${opened} menus of the toolbar were checked`);
+    return s;
+  },
   'Class spelling and a saved question exception apply to the learner answer': async b => {
     const s=await session(b,{owner:true});
     await s.p.goto(`${BASE}/class/${s.demo.classId}`);
