@@ -73,18 +73,21 @@ export const MORE = {
   ],
 };
 
-// One sentence and nothing else, marked for grammar, then for pronunciation, the owner's choice of marks: “good”
+// A short page of notes in Collab, so it reads as a document in the app. One sentence is marked for grammar, then for pronunciation, the owner's choice of marks: “good”
 // and “idea” labelled as the Grammar button does it, It’s‿a linked, the weak vowel /ə/ in “a”, and a rising tone
 // over “good idea”.
-const big = { type: 'fontStyle', attrs: { pt: 96 } };
+const big = { type: 'fontStyle', attrs: { pt: 60 } };
 const say = (t, ...marks) => text(t, [big, ...marks]);
 const label = (t) => ({ type: 'glabel', attrs: { text: t, shape: 'circle', tone: 'ink', at: 'below' } });
 const rise = { type: 'inton', attrs: { t: 'rise', s: 'arrow' } };
 const schwa = { type: 'speechSound', attrs: { k: 'schwa', s: 'top' } };
 const link = { type: 'plink', attrs: { k: 'link', s: 'under' }, marks: [big] }; // in place of the space
+const note = { type: 'fontStyle', attrs: { pt: 20 } };
 export const NOTES = {
   big,
-  title: 'Language notes',
-  // The empty lines let the page scroll past the document's title, so the sentence is all there is to see.
-  content: doc(p(), p(), p(), p(), p(), p(), p(), p(say('It’s'), link, say('a', schwa), say(' '), say('good', label('Adj'), rise), say(' ', rise), say('idea', label('N'), rise)), ...Array.from({ length: 30 }, () => p())),
+  title: 'Making plans',
+  content: doc({ type: 'heading', attrs: { level: 2 }, content: [text('Say yes to a plan')] }, p(text('Shall we have a picnic on Saturday?', [note])),
+    p(say('It’s'), link, say('a', schwa), say(' '), say('good', label('Adj'), rise), say(' ', rise), say('idea', label('N'), rise)), p(), p(),
+    { type: 'heading', attrs: { level: 2 }, content: [text('More ways to say yes')] },
+    { type: 'bulletList', content: ['That sounds great.', 'I’d love to.', 'Yes, let’s do that.'].map((t) => ({ type: 'listItem', content: [p(text(t, [note]))] })) }, p()),
 };
