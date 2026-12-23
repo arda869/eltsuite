@@ -25,7 +25,7 @@ const axe = async (p, name) => {
 };
 const shot = async (p, name) => { if (process.env.SHOTS) { await p.waitForTimeout(400); await p.screenshot({ path: `${process.env.SHOTS}/${name}.png` }); } };
 try {
-  const context = await browser.newContext({ viewport: { width: 1360, height: 860 } });
+  const context = await browser.newContext({ viewport: { width: 1360, height: 860 }, deviceScaleFactor: process.env.SHOTS ? 2 : 1 });
   context.setDefaultTimeout(30000);
   const t = await open(context, '/?seed');
   const { classId } = await t.evaluate(() => JSON.parse(localStorage.getItem('mockdemo')));
