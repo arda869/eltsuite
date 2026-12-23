@@ -73,9 +73,9 @@ export function readWord(z: Parts, body: Element) {
   for (const p of paras) {
     const pr = kid(p, 'w:pPr'), ps = kid(pr, 'w:pStyle'), id = val(ps) ?? '', name = nameOf(id);
     if (!id || !wordsOf(p).trim()) continue;
-    // Title, Subtitle and the styles somebody made: ours too. A style that is a heading or a list is read as one.
-    let key = name === 'title' || name === 'subtitle' ? name : ids.get(id);
-    if (!key && ['1', 'true'].includes(styleOf.get(id)?.getAttribute('w:customStyle') ?? '') && !levelOf(id) && !said(id, 'w:pPr', 'w:outlineLvl') && !said(id, 'w:pPr', 'w:numPr') && ids.size < 40 && !chain(id).some((s) => levelOf(s.getAttribute('w:styleId') ?? ''))) key = 's-w' + id.toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 24) + ids.size;
+    // Title, Subtitle, Quote and the styles somebody made: ours too. A style that is a heading or a list is read as one.
+    let key = name === 'title' || name === 'subtitle' || name === 'quote' ? name : ids.get(id);
+    if (!key && (/^Owns/.test(id) || ['1', 'true'].includes(styleOf.get(id)?.getAttribute('w:customStyle') ?? '')) && !levelOf(id) && !said(id, 'w:pPr', 'w:outlineLvl') && !said(id, 'w:pPr', 'w:numPr') && ids.size < 40 && !chain(id).some((s) => levelOf(s.getAttribute('w:styleId') ?? ''))) key = 's-w' + id.toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 24) + ids.size;
     if (!key || kid(pr, 'w:numPr')) continue;
     if (!styles[key]) styles[key] = { ...look(id), ...(key.startsWith('s-') ? { name: (val(kid(styleOf.get(id), 'w:name')) ?? id).slice(0, 60) } : {}) };
     ids.set(id, key); ps!.remove(); say(p, { pstyle: key });
@@ -100,6 +100,17 @@ export function readWord(z: Parts, body: Element) {
     const id = val(kid(kid(p, 'w:pPr'), 'w:pStyle')) ?? '', n = levelOf(id) ? null : numOf(p, id), l = n?.levels?.get(n.lvl);
     if (!l) continue;
     if (l.fmt === 'bullet') { const k = SIGNS[l.text]; if (k) say(p, { bullet: k }); } else if (/^%1\.%2/.test(n!.levels!.get(1)?.text ?? '') && n!.levels!.get(0)?.fmt === 'decimal') say(p, { legal: true });
+  }
+
+  // ---------------------------------------------------------------- borders and shading
+  // Word draws a box outside the text; here it is inside its place on the page, so the text goes out by as much.
+  for (const p of paras) {
+    const pr = kid(p, 'w:pPr'), ind = kid(pr, 'w:ind'), lines = kids(kid(pr, 'w:pBdr')).filter((b) => !['nil', 'none'].includes(val(b) ?? 'none'));
+    if (!ind || !lines.length) continue;
+    for (const side of ['left', 'right']) {
+      const a = ['w:' + side, side === 'left' ? 'w:start' : 'w:end'].find((x) => ind.hasAttribute(x)), b = lines.find((x) => x.nodeName === 'w:' + side), inside = b ? (Number(b.getAttribute('w:sz')) || 0) / 8 + (Number(b.getAttribute('w:space')) || 0) : 0;
+      if (a && inside) ind.setAttribute(a, String(Math.max(0, Math.round(Number(ind.getAttribute(a)) - inside * 20))));
+    }
   }
 
   // ---------------------------------------------------------------- fields

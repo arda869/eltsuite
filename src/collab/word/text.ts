@@ -61,12 +61,16 @@ let plan = new Map<string, Plan>();
 export function planWord(doc: JSONContent, n: Numbers<JSONContent>, layout?: Layout) {
   plan = new Map(); places = new Map(); headPlaces = new Map();
   const legal = (i: number) => (i ? Array.from({ length: i + 1 }, (_, j) => `%${j + 1}`).join('.') : '%1.');
+  const starts = new Map<string, number>();
   for (const [list, l] of n.lists) {
     // A list that another goes on from is Word's too, so the numbers run on between them.
     if (!l.drawn && ![...n.lists.values()].some((x) => x !== l && x.run === l.run && x.drawn)) continue;
     // One set of numbers for a scheme and everything in it, and for a list and what goes on from it.
-    const outer = l.scheme ? [...n.lists].find(([o, x]) => x.scheme === l.scheme && contains(o, list)) : undefined, reference = `list-${outer ? outer[1].run : l.run}`;
-    if (!plan.has(reference)) { const s = l.scheme, type = String(list.attrs?.listType ?? '1'); plan.set(reference, { reference, level: (i) => ({ type: s ? schemeType(s, i) : type, text: s === 'legal' ? legal(i) : `%${i + 1}.`, start: i === l.level ? l.start : 1 }) }); }
+    const outer = l.scheme ? [...n.lists].reverse().find(([o, x]) => x.scheme === l.scheme && contains(o, list)) : undefined, reference = `list-${outer ? outer[1].run : l.run}`;
+    if (!plan.has(reference)) { const s = l.scheme, type = String(list.attrs?.listType ?? '1'); plan.set(reference, { reference, level: (i) => ({ type: s ? schemeType(s, i) : type, text: s === 'legal' ? legal(i) : `%${i + 1}.`, start: starts.get(`${reference} ${i}`) ?? 1 }) }); }
+    // The list outside comes after the ones in it here, and one that goes on starts later: the lowest is where it opens.
+    const at = `${reference} ${l.level}`;
+    starts.set(at, Math.min(l.start, starts.get(at) ?? Infinity));
     list.content?.forEach((li) => places.set(li, { reference, level: l.level }));
   }
   const bullets = (x: JSONContent, level: number) => {
@@ -94,7 +98,7 @@ export function boxDocx(D: Docx, n: JSONContent, indent = true) {
   const b = readBox(n.attrs?.box), quiet = n.attrs?.noLines ? { suppressLineNumbers: true } : {};
   if (!b) return quiet;
   const pad = b.pad ?? PAD, i = indentsOf(n.attrs), names = { t: 'top', r: 'right', b: 'bottom', l: 'left' } as const;
-  const inside = (s: 'l' | 'r') => (b[s] ? points(b[s]!.w + pad) : b.fill ? points(pad) : 0);
+  const inside = (s: 'l' | 'r') => (b[s] ? points(b[s]!.w + pad) : 0);
   return { ...quiet,
     border: Object.fromEntries(SIDES.flatMap((s) => (b[s] ? [[names[s], { style: D.BorderStyle[LINE[b[s]!.s]], size: Math.max(2, Math.round(b[s]!.w * 8)), color: b[s]!.c.slice(1), space: Math.round(Math.min(31, pad)) }]] : []))),
     ...(b.fill ? { shading: { type: D.ShadingType.CLEAR, color: 'auto', fill: b.fill.slice(1) } } : {}),
