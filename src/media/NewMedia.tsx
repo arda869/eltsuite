@@ -1,15 +1,16 @@
 import { useRef, type KeyboardEvent } from 'react';
-import { APP_MARKS, AppGlyph } from '../components/AppGrid';
+import { IconTile } from '../components/AppGrid';
+import { APP_COLOURS, type IconName } from '../components/suiteIcons';
 import { Window } from '../components/Window';
 
 // + New in Media Editor asks one thing: a recording or a video? Recording together sits under them, as it
 // makes a recording too. Arrow keys move between the three, Enter picks and Escape closes.
 export type NewKind = 'recording' | 'video' | 'together';
 
-const CHOICES: { k: NewKind; name: string; about: string; glyph: string }[] = [
-  { k: 'recording', name: 'A recording', about: 'Sound with a script, for listening and speaking. Learners can read along and loop a line.', glyph: APP_MARKS.recordings },
-  { k: 'video', name: 'A video', about: 'Pictures, video, sound and captions. Finish it as a video for your lessons, or download it.', glyph: APP_MARKS.video },
-  { k: 'together', name: 'Record together', about: 'Invite colleagues to a call. Each of you records your own voice.', glyph: APP_MARKS.colleagues },
+const CHOICES: { k: NewKind; name: string; about: string; icon: IconName }[] = [
+  { k: 'recording', name: 'A recording', about: 'Sound with a script, for listening and speaking. Learners can read along and loop a line.', icon: 'audio' },
+  { k: 'video', name: 'A video', about: 'Pictures, video, sound and captions. Finish it as a video for your lessons, or download it.', icon: 'video' },
+  { k: 'together', name: 'Record together', about: 'Invite colleagues to a call. Each of you records your own voice.', icon: 'colleagues' },
 ];
 
 export function NewMedia({ onPick, onClose }: { onPick: (k: NewKind) => void; onClose: () => void }) {
@@ -34,7 +35,7 @@ export function NewMedia({ onPick, onClose }: { onPick: (k: NewKind) => void; on
       <div className="nm" ref={box} onKeyDown={move}>
         {CHOICES.map((c) => (
           <button key={c.k} type="button" className={'nm-choice' + (c.k === 'together' ? ' is-row' : '')} onClick={() => onPick(c.k)}>
-            <span className="nm-tile" aria-hidden="true"><AppGlyph glyph={c.glyph} size={c.k === 'together' ? 18 : 24} strokeWidth={1.6} /></span>
+            <IconTile className="nm-tile" icon={c.icon} colour={APP_COLOURS.media} size={c.k === 'together' ? 36 : 48} />
             <span className="nm-words"><strong>{c.name}</strong><span>{c.about}</span></span>
           </button>
         ))}

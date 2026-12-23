@@ -145,7 +145,7 @@ export function RegionToTaskDialog({ region, src, rev, first, title, exercise, o
     }
   };
   return (
-    <Window className="rtt-dialog" size="lg" kicker="From this PDF" title={done ? 'The task is in your lesson' : exercise?.n ? `Make a task from ${exercise.name}` : 'Make a task from this part'} icon={<UiIcon name="task" size={20} />} color="#a6463a" onClose={onClose}
+    <Window className="rtt-dialog" size="lg" kicker="From this PDF" title={done ? 'The task is in your lesson' : exercise?.n ? `Make a task from ${exercise.name}` : 'Make a task from this part'} icon={<UiIcon name="task" size={20} />} color="#1f7a7a" onClose={onClose}
       actions={
         <>
           {done ? (

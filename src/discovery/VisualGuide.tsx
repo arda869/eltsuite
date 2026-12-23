@@ -7,7 +7,7 @@ const STORIES: Record<FeatureId, { title: string; labels: [string, string, strin
   notes: { title: 'A little note. A clearer lesson.', labels: ['Choose a lesson', 'Find your notes', 'Keep a teaching prompt'], action: 'Open Classes' },
   assessment: { title: 'Make feedback useful.', labels: ['Find submitted work', 'Look at an answer', 'Give your feedback'], action: 'Open Classes' },
   live: { title: 'Bring everyone into the lesson.', labels: ['Prepare your lesson', 'Add your learners', 'Start teaching live'], action: 'Open Classes' },
-  timetable: { title: 'Give your next lesson a place.', labels: ['Find your week', 'Choose a time', 'Save your session'], action: 'Open Timetable' },
+  timetable: { title: 'Give your next lesson a place.', labels: ['Find your week', 'Choose a time', 'Save your session'], action: 'Open Timetable and calls' },
   collab: { title: 'Turn an idea into a resource.', labels: ['Make a document', 'Shape your activity', 'Preview and share'], action: 'Open Collab' },
   reading: { title: 'Follow an idea worth keeping.', labels: ['Make a Reading Journal file', 'Keep your source', 'Add your first note'], action: 'Open My Files' },
 };

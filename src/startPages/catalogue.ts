@@ -1,3 +1,4 @@
+import { APP_COLOURS } from '../components/suiteIcons';
 import { LESSON_TEMPLATES } from './lessons';
 import { DOC_TEMPLATES } from './documents';
 import { PAGE_TEMPLATES } from './pagesToWrite';
@@ -6,7 +7,7 @@ import type { MakingApp, StartTemplate } from './types';
 export const TEMPLATES: { [K in MakingApp]: Extract<StartTemplate, { app: K }>[] } = { lessons: LESSON_TEMPLATES, collab: DOC_TEMPLATES, pdf: PAGE_TEMPLATES };
 
 /** Each app's colour, as in its bar. */
-export const APP_COLOUR: Record<MakingApp, string> = { lessons: '#3f7a50', collab: '#2f6f9f', pdf: '#a6463a' };
+export const APP_COLOUR: Record<MakingApp, string> = { lessons: APP_COLOURS.lessons, collab: APP_COLOURS.collab, pdf: APP_COLOURS.pdf };
 
 /** The groups in More templates, in the order their first template appears, each with its own templates. */
 export function groupsOf<T extends { group: string }>(list: T[]): { name: string; items: T[] }[] {

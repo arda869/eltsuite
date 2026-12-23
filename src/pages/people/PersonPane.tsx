@@ -150,7 +150,7 @@ export function LearnerPane({ p, cls, onClose }: { p: Person; cls?: ClassDoc; on
               {work.map(({ i, r }) => (
                 <li key={i.id} className="pp-thing">
                   <Link to={`/class/${classId}/lesson/${i.id}`} className="pp-thing-main">
-                    <span className="pp-thing-ic"><FileIcon kind="lesson" sub={i.type} size={26} label={false} /></span>
+                    <span className="pp-thing-ic"><FileIcon kind="lesson" sub={i.type} size={26} /></span>
                     <span className="pp-thing-t"><b>{i.title}</b><span className="pp-thing-meta">{r.status === 'not-started' ? dueLine(i.due!) : [STATUS_LABEL[r.status], r.total ? `${r.score} of ${r.total}` : '', r.late ? 'late' : ''].filter(Boolean).join(' · ')}</span></span>
                   </Link>
                 </li>

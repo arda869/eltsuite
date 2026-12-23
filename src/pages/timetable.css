@@ -381,3 +381,5 @@ body.ttb-moving, body.ttb-moving * { cursor: grabbing !important; user-select: n
   .ttb-title { white-space: normal; overflow-wrap: anywhere; }
   .ttb-views button { min-height: 36px; }
 }
+/* The timetable takes its app's colour, as its bar does. */
+.ttb { --accent: var(--app-c, #b98a24); --accent-text: var(--app-deep, #7d5c12); --accent-strong: var(--app-deep, #7d5c12); --tint: color-mix(in srgb, var(--accent) 8%, var(--paper)); }

@@ -1,6 +1,7 @@
 import './lessonMode.css';
 import type { MenuItem } from './ContextMenu';
-import { UiIcon } from './UiIcon';
+import { Shape } from './AppGrid';
+import { FILE_LOOK } from './suiteIcons';
 import { KIND_ICON, KIND_LABEL, kindOfItem, type KindKey } from '../lib/itemKind';
 import { MODES, type LessonMode } from '../lib/lessonMode';
 
@@ -8,8 +9,8 @@ import { MODES, type LessonMode } from '../lib/lessonMode';
 // and an exam made before exams went. The same icon in every list and in search.
 export function KindTile({ kind, size = 'md', label }: { kind: KindKey; size?: 'sm' | 'md'; label?: boolean }) {
   return (
-    <span className={'kind-tile' + (size === 'sm' ? ' small' : '')} data-kind={kind} role={label ? 'img' : undefined} aria-label={label ? KIND_LABEL[kind] : undefined} aria-hidden={label ? undefined : true} data-tip={label ? KIND_LABEL[kind] : undefined}>
-      <UiIcon name={KIND_ICON[kind]} size={size === 'sm' ? 16 : 24} />
+    <span className={'kind-tile' + (size === 'sm' ? ' small' : '')} data-kind={kind} style={{ ['--app' as string]: FILE_LOOK[kind].colour }} role={label ? 'img' : undefined} aria-label={label ? KIND_LABEL[kind] : undefined} aria-hidden={label ? undefined : true} data-tip={label ? KIND_LABEL[kind] : undefined}>
+      <Shape icon={FILE_LOOK[kind].icon} size={size === 'sm' ? 18 : 25} />
     </span>
   );
 }

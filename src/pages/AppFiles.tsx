@@ -58,9 +58,9 @@ type Media = { is: 'audio' | 'video'; line: string; length: number; words: strin
 const APP: Record<AppKey, { name: string; kinds: DocKind[]; color: string; empty: string }> = {
   lessons: { name: 'Lessons', kinds: ['lesson'], color: APP_COLOUR.lessons, empty: 'Lessons you make in your classes or on their own will appear here. Choose New lesson to start one.' },
   collab: { name: 'Collab', kinds: ['doc'], color: APP_COLOUR.collab, empty: 'Documents you write, on your own or with others, will appear here. Choose New document to start one.' },
-  reading: { name: 'Reading Journal', kinds: ['pd'], color: '#6b5a8a', empty: 'The books and articles you read will appear here, with your notes and citations. Choose New Reading Journal to start one.' },
+  reading: { name: 'Reading Journal', kinds: ['pd'], color: '#4d6b8a', empty: 'The books and articles you read will appear here, with your notes and citations. Choose New Reading Journal to start one.' },
   pdf: { name: 'PDF', kinds: ['pdf'], color: APP_COLOUR.pdf, empty: 'PDFs you add will appear here, ready to write on. Upload one, or drop it on this page.' },
-  media: { name: 'Media Editor', kinds: [], color: '#a8473a', empty: 'Recordings and videos you make or add to My Files will appear here. Choose New to make one.' },
+  media: { name: 'Media Editor', kinds: [], color: '#3f7a50', empty: 'Recordings and videos you make or add to My Files will appear here. Choose New to make one.' },
 };
 // The box on the page only narrows the list; the one in the bar looks everywhere.
 const FILTER: Record<AppKey, string> = { lessons: 'Filter these lessons', collab: 'Filter these documents', reading: 'Filter these journals', pdf: 'Filter these PDFs', media: 'Filter this list' };
@@ -307,7 +307,7 @@ export function AppFiles({ app }: { app: AppKey }) {
     </button>
   );
   const more = (e: Entry) => <button type="button" className="af-more" aria-label={`More for ${e.title}`} aria-haspopup="menu" onClick={(ev) => openMenuAt(ev.currentTarget, menuFor(e))}><UiIcon name="more" size={18} /></button>;
-  const icon = (e: Entry) => (e.lesson ? <KindTile kind={e.lesson} /> : <FileIcon kind={e.kind} size={30} label={false} />);
+  const icon = (e: Entry) => (e.lesson ? <KindTile kind={e.lesson} /> : <FileIcon kind={e.kind} size={30} />);
   const preview = (e: Entry) => <FilePreview p={{ kind: e.kind, title: e.title, colour: a.color }} />;
   const things = FILTER[app].replace('Filter these ', '');
   return (
@@ -410,7 +410,7 @@ export function AppFiles({ app }: { app: AppKey }) {
         ) : (
           <div className="af-empty">
             <span className="af-empty-ico">
-              <FileIcon kind={app === 'media' ? (show === 'video' ? 'video' : 'audio') : (a.kinds[0] as FileKind)} size={44} label={false} />
+              <FileIcon kind={app === 'media' ? (show === 'video' ? 'video' : 'audio') : (a.kinds[0] as FileKind)} size={44} />
             </span>
             {app === 'media' ? <MediaEmpty tab={tab} show={show} searching={!!s} library={libName(org)} onNew={() => (show === 'all' ? setMaking('ask') : makeMedia(show === 'video' ? 'video' : 'recording'))} /> : <>
             <strong>{s ? 'Nothing matches' : tab === 'starred' ? 'Nothing starred yet' : tab === 'shared' ? 'Nothing shared with you yet' : tab === 'library' ? 'Nothing in the library yet' : `No ${things} yet`}</strong>

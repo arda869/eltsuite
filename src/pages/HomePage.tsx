@@ -20,8 +20,8 @@ import { useMyDocs, newSharedDoc, KIND_LABEL, type DocKind } from '../lib/shared
 import { useChats, unreadIn } from '../lib/chat';
 import { useHandIns } from '../lib/classFiles';
 import { useMyOrg } from '../lib/admin';
-import { APP_MARKS, AppGlyph, appLogoStroke } from '../components/AppGrid';
-import { FILE_MARKS } from '../components/FileMarks';
+import { IconTile } from '../components/AppGrid';
+import { FILE_LOOK } from '../components/suiteIcons';
 import { GetStarted } from '../start/GetStarted';
 import { collectionFor } from '../resourceHub/catalog';
 import { usePublishedHubResources } from '../resourceHub/usePublishedHubResources';
@@ -55,14 +55,14 @@ const ago = (ms: number) => {
 };
 
 // One look for everything you can make: the colour and symbol it has across ELT Suite.
-const MAKE: { label: string; colour: string; glyph: string; make?: DocKind; to?: string }[] = [
-  { label: 'Lesson', colour: '#c8764a', glyph: FILE_MARKS.lesson, make: 'lesson' },
-  { label: 'Collab document', colour: '#2f6f9f', glyph: APP_MARKS.collab, make: 'doc' },
-  { label: 'Flashcards', colour: '#8a4f9e', glyph: FILE_MARKS.flash, make: 'flash' },
-  { label: 'Reading Journal', colour: '#3c7c8c', glyph: APP_MARKS.reading, make: 'pd' },
-  { label: 'Recording', colour: '#a8473a', glyph: APP_MARKS.recordings, to: '/media/recording/new' },
-  { label: 'Video', colour: '#a8473a', glyph: APP_MARKS.video, to: '/media/video/new' },
-  { label: 'PDF', colour: '#a6463a', glyph: APP_MARKS.pdf, to: '/pdf' },
+const MAKE: { label: string; kind: string; make?: DocKind; to?: string }[] = [
+  { label: 'Lesson', kind: 'lesson', make: 'lesson' },
+  { label: 'Collab document', kind: 'doc', make: 'doc' },
+  { label: 'Flashcards', kind: 'flash', make: 'flash' },
+  { label: 'Reading Journal', kind: 'pd', make: 'pd' },
+  { label: 'Recording', kind: 'audio', to: '/media/recording/new' },
+  { label: 'Video', kind: 'video', to: '/media/video/new' },
+  { label: 'PDF', kind: 'pdf', to: '/pdf' },
 ];
 
 export function HomePage() {
@@ -270,7 +270,7 @@ export function HomePage() {
       <div className="hm-files">
         {recent.map((d) => (
           <FileLink key={d.id} to={`/doc/${d.id}`} className="hm-file" onClick={(e) => openDocPicture(d, recent, e) && e.preventDefault()}>
-            <FileIcon kind={d.kind as FileKind} sub={d.ltype} size={34} label={false} />
+            <FileIcon kind={d.kind as FileKind} sub={d.ltype} size={34} />
             <span>
               <b>{d.title}</b>
               <span className="hint">{KIND_LABEL[d.kind]}{d.updatedAt?.toMillis ? ` · ${ago(d.updatedAt.toMillis())}` : ''}{d.owner !== uid ? ` · ${d.ownerName}` : ''}</span>
@@ -320,7 +320,7 @@ export function HomePage() {
     make: tile('make', (
       <div className="hm-make">
         {MAKE.map((m) => {
-          const inner = <><span className="app-logo" style={{ width: 34, height: 34, ['--app' as string]: m.colour }} aria-hidden="true"><AppGlyph glyph={m.glyph} size={19} strokeWidth={appLogoStroke(36)} /></span><b>{m.label}</b></>;
+          const inner = <><IconTile {...FILE_LOOK[m.kind]} size={34} /><b>{m.label}</b></>;
           return m.make ? <button key={m.label} type="button" className="hm-make-it" onClick={() => void make(m.make!)}>{inner}</button> : <Link key={m.label} to={m.to!} className="hm-make-it">{inner}</Link>;
         })}
       </div>

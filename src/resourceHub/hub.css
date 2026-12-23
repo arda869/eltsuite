@@ -1,10 +1,10 @@
-/* The Resource Hub for teachers (ResourceHubPage): the same shell as My Files, in the Hub's olive (#74762f).
+/* The Resource Hub for teachers (ResourceHubPage): the same shell as My Files, in the Hub's plum (#8b3d6b).
    A white menu panel on the left, the page in a white panel on the right, on a light grey ground. One row,
    one height: 36 px for buttons, filters and the search box; 30 px when small. The Preview window is
    hubPreview.css. */
 .rh-app-shell {
   --hb-ink:#33302c; --hb-text:#4a4641; --hb-muted:#6b665f; --hb-line:#e2dfd9; --hb-band:#ecebe7; --hb-tint:#f4f2ee;
-  --hb-accent:#8a5537; --hb-dark:#33302c; --hb-olive:#74762f; --hb-olive-text:#5a5c22;
+  --hb-accent:#8a5537; --hb-dark:#33302c; --hb-olive:#8b3d6b; --hb-olive-text:#6d2f54;
   color:var(--hb-ink);
 }
 .rh-app-shell * { box-sizing:border-box; }

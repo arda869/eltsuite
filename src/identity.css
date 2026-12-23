@@ -77,10 +77,10 @@ html:root .mode-btn.is-primary:not(.live):hover { filter: brightness(.95); }
    src/media/EditorBar.tsx). The app's icon goes back, a 32 px tile shows the kind, then the title above
    the kind, where it lives and whether it is saved. --ed-* follow the bar it sits in: dark or light. */
 html:root .studio-bar { gap: var(--id-gap); }
-html:root .ed-mark { --ed-ink: var(--ink); --ed-dim: var(--muted); --ed-tile: color-mix(in srgb, #a8473a 12%, var(--paper)); --ed-glyph: color-mix(in srgb, #a8473a 80%, var(--ink)); --app: #a8473a; display: flex; align-items: center; gap: var(--id-gap); flex: 0 1 auto; min-width: 0; color: var(--ed-ink); }
+html:root .ed-mark { --ed-ink: var(--ink); --ed-dim: var(--muted); --ed-tile: color-mix(in srgb, #3f7a50 14%, var(--paper)); --ed-glyph: color-mix(in srgb, #3f7a50 80%, var(--ink)); --app: #3f7a50; display: flex; align-items: center; gap: var(--id-gap); flex: 0 1 auto; min-width: 0; color: var(--ed-ink); }
 html:root .sx-bar .ed-mark { --ed-ink: var(--studio-ink); --ed-dim: var(--studio-dim); --ed-tile: rgba(255, 255, 255, .09); --ed-glyph: var(--studio-ink); }
 html:root .ed-mark .suite-icon .app-logo { width: 28px !important; height: 28px !important; }
-html:root .ed-kind { display: grid; place-items: center; flex: none; width: 32px; height: 32px; border-radius: 8px; background: var(--ed-tile); color: var(--ed-glyph); }
+html:root .ed-kind { display: grid; place-items: center; flex: none; width: 32px; height: 32px; border-radius: 8px; background: var(--ed-tile); --si-d: var(--ed-glyph); --si-l: color-mix(in srgb, var(--ed-glyph) 55%, transparent); --si-w: var(--studio-bg, var(--paper)); }
 html:root .ed-names { display: flex; flex-direction: column; justify-content: center; gap: 2px; min-width: 0; }
 /* The title and the small line: one above the other, or side by side where the menus are under them. */
 html:root .ed-stack { display: contents; }

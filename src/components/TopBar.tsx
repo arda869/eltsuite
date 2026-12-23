@@ -278,7 +278,7 @@ export function AppMark({ title, path, file, app: appKey, note, menus, beside }:
   // The tab shows the app's icon, as the page does.
   useEffect(() => {
     const a = appAt(pathname);
-    setAppFavicon(a ? { color: a.color, glyph: a.glyph } : null);
+    setAppFavicon(a ? { color: a.color, icon: a.icon } : null);
   }, [pathname]);
   const { profile } = useAuth();
   const app = hereApp(pathname, appKey);

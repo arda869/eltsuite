@@ -43,7 +43,7 @@ export function AddToLesson({ me, bytes, sizes, title, onClose }: { me: string; 
     finally { setBusy(false); }
   };
   return (
-    <Window kicker="From this PDF" title={link ? 'The learner’s copy is in your lesson' : 'Add the learner’s copy to a lesson'} icon={<UiIcon name="task" size={20} />} color="#a6463a" size="sm" onClose={onClose}
+    <Window kicker="From this PDF" title={link ? 'The learner’s copy is in your lesson' : 'Add the learner’s copy to a lesson'} icon={<UiIcon name="task" size={20} />} color="#1f7a7a" size="sm" onClose={onClose}
       actions={<><button type="button" className="btn" onClick={onClose}>{link ? 'Close' : 'Cancel'}</button>{link ? <a className="btn primary" href={link} target="_blank" rel="noopener noreferrer">Open the task</a> : <button type="button" className="btn primary" disabled={!c.itemId || busy} onClick={() => void add()}>{busy ? 'Adding…' : 'Add to the lesson'}</button>}</>}>
       {link ? <p>It’s at the end of the lesson, as a task of its own. Later changes to this PDF don’t change it.</p> : <div className="rtt-form"><label className="field"><span>Task title</span><input value={name} maxLength={120} onChange={(e) => setName(e.target.value)} /></label><LessonChoice c={c} />{(error || c.error) && <p className="error" role="alert">{error || c.error}</p>}</div>}
     </Window>

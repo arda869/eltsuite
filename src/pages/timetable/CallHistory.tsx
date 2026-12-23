@@ -111,7 +111,7 @@ function HistoryView({ logs, ctx, now }: { logs: LogDoc[] | null; ctx: Ctx; now:
       <header className="ttc-head">
         <span className="ttc-head-t">
           <Link className="ttc-back" to="/timetable">
-            <UiIcon name="prev" size={14} /> Timetable
+            <UiIcon name="prev" size={14} /> Timetable and calls
           </Link>
           <h1 className="ttc-title">Call history</h1>
           <span className="ttc-date">Attendance for your classes, meetings and calls.</span>

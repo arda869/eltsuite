@@ -95,7 +95,7 @@ function SharedFileList({ kind, classId, files, busy, onPick, empty }: { kind: F
   return <div className="fb">
     <div className="fb-bar"><span className="fb-search"><input type="search" aria-label="Search files" placeholder="Search files" value={query} onChange={event => setQuery(event.target.value)} /></span></div>
     <div className="fb-scroll"><div className="fb-items list">
-      {files === null ? <p className="hint fb-wait">Opening files…</p> : shown.length ? shown.map(doc => <button key={doc.id} type="button" className="fb-item" disabled={busy} onClick={() => onPick(doc)}><span className="fb-kind"><FileIcon kind={doc.kind} size={18} label={false} /></span><span className="fb-name">{doc.title}</span></button>) : <p className="hint fb-wait">{query ? 'No files match this search.' : empty}</p>}
+      {files === null ? <p className="hint fb-wait">Opening files…</p> : shown.length ? shown.map(doc => <button key={doc.id} type="button" className="fb-item" disabled={busy} onClick={() => onPick(doc)}><span className="fb-kind"><FileIcon kind={doc.kind} size={18} /></span><span className="fb-name">{doc.title}</span></button>) : <p className="hint fb-wait">{query ? 'No files match this search.' : empty}</p>}
     </div></div>
   </div>;
 }

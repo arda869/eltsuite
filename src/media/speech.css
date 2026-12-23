@@ -110,7 +110,7 @@
 /* Third pass (Monday wishes): the ELT Suite window. The cast sits in a column on the left, the script
    is the page on the right, and each speaker keeps one colour on their card and on their lines.
    Shared window parts (header, buttons, footer) come from windows.css. */
-.speech-dialog.speech-dialog:not(.song-dialog) { width: min(1180px, calc(100vw - 32px)); height: min(820px, calc(100dvh - 32px)); background: var(--paper); color: var(--ink); --c0: #a8473a; --c1: #2f6f9f; --c2: #6d5bd0; --c3: #4f7a5a; }
+.speech-dialog.speech-dialog:not(.song-dialog) { width: min(1180px, calc(100vw - 32px)); height: min(820px, calc(100dvh - 32px)); background: var(--paper); color: var(--ink); --c0: #3f7a50; --c1: #2f6f9f; --c2: #6d5bd0; --c3: #4f7a5a; }
 .speech-dialog > .win-head { padding: 22px 26px 18px; border-bottom: 1px solid var(--hair); flex: none; }
 .speech-dialog.speech-dialog .speech-panes { flex: 1; min-height: 0; display: grid; grid-template-columns: 330px minmax(0, 1fr); padding: 0; overflow: hidden; }
 .speech-panes > .speech-cast { padding: 18px 18px 22px 26px; border-right: 1px solid var(--hair); background: var(--paper-soft); overflow-y: auto; }

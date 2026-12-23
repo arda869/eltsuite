@@ -68,7 +68,7 @@ export function FileFilters<K extends string>({ kinds, kindOptions, onKinds, per
                   const next = e.target.checked ? [...new Set([...now, k.k])] : now.filter((x) => x !== k.k);
                   onKinds(next.length === kindOptions.length ? [] : next);
                 }} />
-                <FileIcon kind={k.k as unknown as FileKind} size={16} label={false} />
+                <FileIcon kind={k.k as unknown as FileKind} size={16} />
                 {k.label}
                 <span className="hint">{k.count}</span>
               </label>
@@ -187,7 +187,7 @@ export function HomeView({ head, make, tools, folders, files, view, ready, empty
             {files.map((f) => (
               <div key={f.key} className="fh-tr" role="row" tabIndex={0} {...opens(f)} onKeyDown={(e) => e.key === 'Enter' && e.target === e.currentTarget && f.onOpen(e.ctrlKey || e.metaKey ? { metaKey: true, ctrlKey: true, button: 0 } : null)} onContextMenu={f.onContext}>
                 <span role="cell" className="fh-name">
-                  <FileIcon kind={f.kind} size={24} label={false} sub={f.sub} />
+                  <FileIcon kind={f.kind} size={24} sub={f.sub} />
                   <button type="button" className="fh-link">{f.name}</button>
                   {f.starred && <span className="ma-star" aria-label="Starred" role="img"><UiIcon name="star" size={13} /></span>}
                   <em>{f.kindLabel}</em>
@@ -208,7 +208,7 @@ export function HomeView({ head, make, tools, folders, files, view, ready, empty
             {files.map((f) => (
               <article key={f.key} className="fh-card" onContextMenu={f.onContext} {...opens(f)}>
                 <div className="fh-card-h">
-                  <FileIcon kind={f.kind} size={20} label={false} sub={f.sub} />
+                  <FileIcon kind={f.kind} size={20} sub={f.sub} />
                   <button type="button" className="fh-link" title={f.name}>{f.name}</button>
                   <button type="button" className="fh-more" aria-label={`More for ${f.name}`} aria-haspopup="menu" onClick={(e) => f.onMenu(e.currentTarget)}>
                     <UiIcon name="more" size={16} />

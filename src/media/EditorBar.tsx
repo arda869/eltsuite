@@ -1,6 +1,6 @@
 import { useEffect, useState, type MouseEvent, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { APP_MARKS, AppGlyph, AppLogo, appLogoStroke } from '../components/AppGrid';
+import { AppLogo, Shape } from '../components/AppGrid';
 import { UiIcon } from '../components/UiIcon';
 import { getClass } from '../lib/classes';
 import { Chevron } from '../components/Chevron';
@@ -31,7 +31,7 @@ export function EditorMark({ kind, kindName, where, saved, back, menus, children
         <AppLogo k="media" size={28} />
         <span className="suite-back" aria-hidden="true"><UiIcon name="back" size={16} /></span>
       </Link>
-      <span className="ed-kind" data-kind={kind} aria-hidden="true"><AppGlyph glyph={kind === 'video' ? APP_MARKS.video : APP_MARKS.recordings} size={17} strokeWidth={appLogoStroke(36)} /></span>
+      <span className="ed-kind" data-kind={kind} aria-hidden="true"><Shape icon={kind} size={20} /></span>
       <span className="ed-names">
         <span className={menus ? 'ed-top' : 'ed-stack'}>
         {children}

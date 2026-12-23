@@ -1,4 +1,5 @@
-import { APP_MARKS, AppGlyph, SUITE_APPS } from './AppGrid';
+import { SUITE_APPS, IconTile } from './AppGrid';
+import type { IconName } from './suiteIcons';
 import { Mark } from './Wordmark';
 import '../lib/extras.css';
 
@@ -7,8 +8,8 @@ import '../lib/extras.css';
 // says what it is.
 
 
-type Orb = { k: string; name: string; about: string; color: string; glyph: string };
-const MONEY: Orb = { k: 'money', name: 'Money · coming soon', about: 'For freelance teachers: rates, invoices and who has paid', color: '#2f7a5a', glyph: APP_MARKS.money };
+type Orb = { k: string; name: string; about: string; color: string; icon: IconName };
+const MONEY: Orb = { k: 'money', name: 'Money · coming soon', about: 'For freelance teachers: rates, invoices and who has paid', color: '#2f7a5a', icon: 'money' };
 // Catalogue entries can be retired without breaking the public sign-in page.
 const pick = (k: string) => SUITE_APPS.find((a) => a.k === k);
 const available = (items: [Orb | undefined, number][]): [Orb, number][] =>
@@ -35,7 +36,7 @@ function Ring({ items, r, cls }: { items: [Orb, number][]; r: number; cls: strin
         <span key={a.k} className="so-item" style={{ ['--a' as string]: `${(360 / items.length) * i}deg`, ['--r' as string]: `${r}px` }}>
           <span className="so-up">
             <button type="button" className="so-btn" style={{ ['--c' as string]: a.color, ['--s' as string]: `${s}px` }} aria-label={`${a.name}: ${a.about}`}>
-              <AppGlyph glyph={a.glyph} size={s * 0.48} strokeWidth={1.6} />
+              <IconTile icon={a.icon} colour={a.color} size={s} />
             </button>
             <span className="so-tip" role="tooltip" style={{ ['--s' as string]: `${s}px` }}>
               <b>{a.name}</b>

@@ -40,7 +40,7 @@ import { loadStart } from '../lib/fileStore';
 export function DocIcon({ kind, sub }: { kind: DocKind; sub?: string }) {
   return (
     <span className="dp-icon" aria-hidden="true">
-      <FileIcon kind={kind} size={24} label={false} sub={sub} />
+      <FileIcon kind={kind} size={24} sub={sub} />
     </span>
   );
 }

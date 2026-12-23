@@ -5116,17 +5116,10 @@ body.is-dragging-dock, body.is-dragging-dock * { cursor: grabbing !important; us
 select:not([multiple]) { -webkit-appearance: none; appearance: none; padding-right: 34px; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%238a847d' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 13px center; background-size: 10px 6px; }
 
 /* File and folder icons */
-.file-ic { --fk: var(--accent); position: relative; display: inline-grid; place-items: center; flex: none; width: var(--fs); height: calc(var(--fs) * 1.2); }
-.fk-task { --fk: #8b6f4e; } .fk-doc { --fk: #7c6aa6; } .fk-image, .fk-media { --fk: #b8873a; } .fk-audio { --fk: #a3607f; } .fk-video { --fk: #4f7192; } .fk-link { --fk: #6b7480; }
-.file-ic-page { position: absolute; inset: 0; overflow: visible; filter: drop-shadow(0 1px 1.5px rgba(51, 48, 44, .10)); }
-.file-ic-page .fp { fill: color-mix(in srgb, var(--fk) 9%, var(--paper)); stroke: color-mix(in srgb, var(--fk) 50%, var(--paper)); stroke-width: 1.4; }
-.file-ic-page .ff { fill: color-mix(in srgb, var(--fk) 24%, var(--paper)); stroke: color-mix(in srgb, var(--fk) 50%, var(--paper)); stroke-width: 1.4; stroke-linejoin: round; }
-.file-ic-g { position: absolute; display: grid; place-items: center; color: var(--fk); margin: 0; }
-.file-ic-g svg { display: block; }
-.file-ic-l { position: absolute; left: 50%; bottom: calc(var(--fs) * .1); transform: translateX(-50%); padding: 1px 4px; border-radius: 3px; background: var(--fk); color: #fff; font: 700 calc(max(7px, var(--fs) * .16)) / 1.2 var(--sans); letter-spacing: .06em; text-transform: uppercase; white-space: nowrap; }
+
 .folder-ic { display: inline-grid; place-items: center; flex: none; }
-.folder-ic .fb { fill: color-mix(in srgb, var(--accent) 34%, var(--paper)); }
-.folder-ic .ft { fill: color-mix(in srgb, var(--accent) 18%, var(--paper)); stroke: color-mix(in srgb, var(--accent) 45%, var(--paper)); stroke-width: 1.2; transition: transform .15s; transform-origin: 50% 100%; }
+.folder-ic .fb { fill: #2f6f9f; }
+.folder-ic .ft { fill: #97b7cf; transition: transform .15s; transform-origin: 50% 100%; }
 .folder-ic.open .ft { transform: skewX(-8deg) scaleY(.92); }
 .bub-share .file-ic, .sh-head .file-ic { margin-right: 2px; }
 
@@ -5161,8 +5154,6 @@ select:not([multiple]) { -webkit-appearance: none; appearance: none; padding-rig
 .ma-tm-strip { display: flex; gap: 14px; overflow-x: auto; padding: 4px 2px 10px; scroll-snap-type: x proximity; }
 .ma-tm-it { flex: 0 0 168px; display: flex; flex-direction: column; gap: 5px; scroll-snap-align: start; }
 .ma-tm-day { font: 700 10.5px var(--sans); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
-.folder-ic .fb { fill: color-mix(in srgb, var(--accent) 62%, var(--paper)); }
-.folder-ic .ft { fill: color-mix(in srgb, var(--accent) 34%, var(--paper)); stroke: color-mix(in srgb, var(--accent) 62%, var(--paper)); }
 
 /* Messages fit the screen exactly: only the chat list and the chat scroll. */
 @media (min-width: 641px) {
@@ -5929,7 +5920,7 @@ html:root .sx-bar .sx-yours .avatar { background: var(--studio-edge); color: var
 .app-tile.soon { opacity: 0.55; }
 .fd-folders { display: flex; flex-wrap: wrap; gap: 10px; }
 .fd-folder { display: flex; align-items: center; gap: 10px; min-width: 200px; padding: 10px 14px; border: 0; border-radius: 12px; background: var(--paper); box-shadow: 0 0 0 1px var(--hair); text-align: left; font: 14px var(--sans); color: inherit; cursor: pointer; }
-.fd-folder svg { color: #3667a6; flex: none; }
+.fd-folder svg { color: #2f6f9f; flex: none; }
 .fd-folder > span { display: flex; flex-direction: column; }
 .fd-folder:hover { box-shadow: 0 0 0 1.5px var(--accent); }
 .fd-folder-new { justify-content: center; color: var(--muted); box-shadow: 0 0 0 1px var(--hair) inset; background: none; border: 1px dashed var(--hair); }
@@ -6065,7 +6056,7 @@ input.fd-name:hover { box-shadow: 0 0 0 1px var(--hair); }
 .ld-suite::before, .ld-suite::after { display: none; }
 .suite-mark { flex-direction: row; align-items: center; gap: 9px; } .suite-mark > span:not(.app-logo) { display: flex; flex-direction: column; line-height: 1.05; }
 .ma-places { margin-bottom: 14px; padding-bottom: 12px; border-bottom: 1px solid var(--hair); }
-.fk-slides { --fk: #b7791f; } .fk-flash { --fk: #8a4f9e; } .fk-pd { --fk: #3c7c8c; } .fk-lesson { --fk: #c8764a; }
+
 .lt-preview.dd { display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; padding: 22px 14px; }
 .ld-where { display: flex; flex-direction: column; gap: 2px; padding: 8px 12px; border-radius: 10px; background: var(--surface); font: 13.5px var(--sans); }
 .sfx-row { display: grid; grid-template-columns: auto 1fr auto auto; gap: 10px; align-items: center; padding: 5px 8px; border-radius: 9px; }
@@ -6583,7 +6574,7 @@ button.cd-avatar { border: 0; cursor: pointer; padding: 0; }
 .pdf-pick-it { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border: 0; border-radius: 10px; background: none; text-align: left; cursor: pointer; font-family: var(--sans); }
 .pdf-pick-it:hover { background: var(--surface); }
 .pdf-pick-it > span { display: flex; flex-direction: column; }
-.fk-pdf { --fk: #b64a3c; }
+
 /* Scrolling panes keep a little room inside, so the outlines and shadows of what touches their edges are never cut */
 @media (min-width: 961px) {
   .lib-shell .ma-main, .lib-shell .ma-side, .lib-shell .ma-detail { padding: 6px; margin: -6px; }
@@ -7240,7 +7231,6 @@ input.dg-cell-label:focus { outline: none; }
 .org-logo.wide img { width: auto; max-width: 150px; border-radius: 0; }
 .dp-bar .org-logo { padding-left: 12px; margin-left: 0; }
 @media (max-width: 640px) { .org-logo.wide img { max-width: 90px; height: 24px; } }
-.file-ic-l { background: color-mix(in srgb, var(--fk) 76%, #000); }
 
 /* Class folders: the usual folder in a calm slate, with a round badge holding the class book. */
 .folder-ic.locked .fb { fill: color-mix(in srgb, #5d6f80 34%, var(--paper)); }
@@ -7854,7 +7844,6 @@ html { touch-action: manipulation; }
 }
 
 /* An app's own mark (its files page is pages/app-files.css) */
-.app-logo { display: inline-grid; place-items: center; flex: none; border-radius: 28%; background: linear-gradient(150deg, color-mix(in srgb, var(--app) 82%, #fff), color-mix(in srgb, var(--app) 88%, #000)); color: #fff; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .18), 0 2px 6px -2px color-mix(in srgb, var(--app) 60%, transparent); }
 
 /* Reading Journal: a slim header over the notes */
 .pd-slim { gap: 8px; padding: 10px 14px; }
@@ -7973,7 +7962,7 @@ html { touch-action: manipulation; }
 .pdf-pick-range { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 14px; }
 .pdf-pick-range input { width: 64px; height: 32px; padding: 0 8px; border: 1px solid var(--hair-strong); border-radius: 8px; font: inherit; }
 .pdf-pick-opt { padding: 4px 12px; border: 1.5px solid var(--hair-strong); border-radius: 999px; background: var(--paper); color: var(--ink); font: 14px var(--sans); cursor: pointer; }
-.pdf-pick-opt.on { border-color: var(--accent, #a6463a); background: color-mix(in srgb, var(--accent, #a6463a) 12%, var(--paper)); }
+.pdf-pick-opt.on { border-color: var(--accent, #1f7a7a); background: color-mix(in srgb, var(--accent, #1f7a7a) 12%, var(--paper)); }
 /* Slides is a demo for now */
 .sl-beta { display: flex; align-items: center; gap: 10px; padding: 7px 14px; background: #fdf0d2; color: #5c3d00; border-bottom: 1px solid #ecd49a; font: 13px/1.35 var(--sans); }
 .sl-beta b { flex: none; padding: 1px 8px; border-radius: 999px; background: #7a5200; color: #fff; font-size: 11px; letter-spacing: .04em; text-transform: uppercase; }
@@ -8227,8 +8216,8 @@ button.sbl-card:hover { border-color: var(--hair-strong); }
 .sh-block[data-drop=before]::before, .sh-block[data-drop=after]::after { content: ""; position: absolute; left: 0; right: 0; height: 3px; border-radius: 2px; background: var(--accent); pointer-events: none; }
 .sh-block[data-drop=before]::before { top: -2.5mm; }
 .sh-block[data-drop=after]::after { bottom: -2.5mm; }
-.fk-storyboard { --fk: #4f7a55; }
-.fk-file { --fk: #5d6b7a; }
+
+
 .dp.k-file { --dp: #5d6b7a; }
 .anyf { flex: 1; display: grid; place-items: center; padding: 40px 16px; }
 .anyf-card { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 10px; max-width: 460px; padding: 36px 32px 32px; background: var(--card, #fff); border: 1px solid var(--hair); border-radius: 18px; box-shadow: 0 10px 30px -18px rgba(38, 36, 32, 0.35); }
@@ -9549,9 +9538,6 @@ details[open] > summary.chevron-after::after { transform: rotate(180deg); }
 @media (max-width: 640px) { .lib-shell .ma-views { display: none; } .undo-toast-wrap { bottom: calc(96px + env(safe-area-inset-bottom)); } }
 
 /* Lesson file icons take the colour of the lesson's type, and self-practice its own (lessonMode.css). */
-.file-ic.ls-devices { --fk: #3f8584; }
-.file-ic.ls-printouts { --fk: #5f7bb5; }
-.file-ic:is(.ls-homework, .ls-practice) { --fk: #86628f; }
 :root[data-theme='dark'] .th-need.wait { color: #f0c3a8; }
 
 /* Someone is here now. */
@@ -9567,10 +9553,8 @@ details[open] > summary.chevron-after::after { transform: rotate(180deg); }
 .nm { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .nm-choice { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; padding: 16px; border: 1px solid var(--hair-strong); border-radius: 14px; background: var(--paper); color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
 .nm-choice.is-row { grid-column: 1 / -1; flex-direction: row; align-items: center; padding: 12px 16px; }
-.nm-choice:hover, .nm-choice:focus-visible { border-color: #a8473a; background: color-mix(in srgb, #a8473a 5%, var(--paper)); }
-.nm-choice:focus-visible { outline: 2px solid #a8473a; outline-offset: 2px; }
-.nm-tile { display: grid; place-items: center; flex: none; width: 48px; height: 48px; border-radius: 12px; background: #a8473a; color: #fff; }
-.nm-choice.is-row .nm-tile { width: 36px; height: 36px; border-radius: 10px; }
+.nm-choice:hover, .nm-choice:focus-visible { border-color: var(--app-c, #3f7a50); background: color-mix(in srgb, var(--app-c, #3f7a50) 5%, var(--paper)); }
+.nm-choice:focus-visible { outline: 2px solid var(--app-c, #3f7a50); outline-offset: 2px; }
 .nm-words { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .nm-words strong { font: 600 15px var(--sans); }
 .nm-words > span { font: 400 13px/1.45 var(--sans); color: var(--muted); }
