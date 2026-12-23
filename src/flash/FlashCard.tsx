@@ -2,7 +2,7 @@ import type { JSONContent } from '@tiptap/react';
 import { TaskRenderer } from '../components/TaskRenderer';
 import { plainOf, tagsOf, type Card, type CardValue, type Field, type FlashConfig } from '../lib/flash';
 import { CueLine } from './CardText';
-import { revealed, rolesOf, sidesOf, type Cue, type Sides } from './sides';
+import { CLASS_FIELD, revealed, rolesOf, sidesOf, type Cue, type Sides } from './sides';
 import { isDoc } from './text';
 import '../lib/extras.css';
 
@@ -36,7 +36,8 @@ function Face({ cfg, card, side, big, cue, exId }: { cfg: FlashConfig; card: Car
   const fields = ids.map((id) => cfg.fields.find((f) => f.id === id)).filter(Boolean) as Field[];
   const pic = fields.find((f) => f.type === 'image' && card.f[f.id]);
   const rest = fields.filter((f) => f !== pic);
-  const first = rest.find((f) => f.type === 'text' && card.f[f.id]);
+  // The word class is a small label, never the side's main words.
+  const first = rest.find((f) => f.type === 'text' && f.id !== CLASS_FIELD && card.f[f.id]);
   return (
     <span className={'fc-face ' + side + (pic ? ' has-pic' : '')}>
       {pic && <span className="fc-pic">{<Value field={pic} v={card.f[pic.id]} big={big} />}</span>}

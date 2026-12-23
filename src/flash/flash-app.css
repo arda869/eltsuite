@@ -2,10 +2,10 @@
    so dark mode follows. 36 px in bars, 30 px when small; spacing from 4, 8, 12, 16, 24, 32, 48. Movement
    stays under 300 ms and is off when the device asks for less. */
 
-.fl, .fl-full { --fl-page: color-mix(in srgb, var(--accent) 4%, #f8f8f8); --fl-soft: color-mix(in srgb, var(--accent) 9%, var(--paper)); --fl-known: #5e8f78; --fl-learning: #d9b36c; --fl-hard: #d58b76; --fl-ipa: 'Doulos SIL', 'Charis SIL', 'Lucida Sans Unicode', 'Segoe UI', serif; }
+.fl, .fl-full { --fl-page: #f8f7f9; --fl-soft: color-mix(in srgb, var(--accent) 9%, var(--paper)); --fl-known: #5e8f78; --fl-learning: #d9b36c; --fl-hard: #d58b76; --fl-ipa: var(--ipa-font); }
 :root[data-theme='dark'] :is(.fl, .fl-full) { --fl-page: color-mix(in srgb, var(--accent) 5%, #171614); --fl-soft: color-mix(in srgb, var(--accent) 16%, var(--paper)); --fl-known: #7fb39a; }
 .fl { display: flex; flex-direction: column; height: 100%; min-height: 0; background: var(--fl-page); }
-html:root .dp.k-flash, html:root .dp.k-flash .dp-main { background: color-mix(in srgb, var(--accent) 4%, #f8f8f8); }
+html:root .dp.k-flash, html:root .dp.k-flash .dp-main { background: #f8f7f9; }
 html:root[data-theme='dark'] .dp.k-flash, html:root[data-theme='dark'] .dp.k-flash .dp-main { background: color-mix(in srgb, var(--accent) 5%, #171614); }
 .fl-ic { display: inline-grid; place-items: center; flex: none; width: 30px; height: 30px; padding: 0; border: 0; border-radius: 8px; background: transparent; color: var(--muted); cursor: pointer; }
 .fl-ic:hover:not(:disabled) { background: color-mix(in srgb, var(--ink) 7%, transparent); color: var(--ink); }
@@ -36,7 +36,7 @@ html:root .lesson-tools-row.fl-tools { flex: none; display: flex; align-items: c
 .fl.has-pane .fl-body { grid-template-columns: minmax(0, 1fr) 340px; }
 .fl-main { min-width: 0; overflow-y: auto; padding: 20px 24px 48px; scrollbar-gutter: stable; }
 .fl-main > * { max-width: 1080px; margin-inline: auto; }
-.fl-main > .fsx-check { margin-bottom: 16px; }
+.fl-main > .fsx-check { margin-top: 16px; }
 
 /* a row: number, picture, the word, what it means, and how well it is known. Every row has the same height
    whether it is open or not, so choosing one moves nothing. */
@@ -44,7 +44,7 @@ html:root .lesson-tools-row.fl-tools { flex: none; display: flex; align-items: c
 .fl-group + .fl-group { margin-top: 24px; }
 .fl-group-h { margin: 0 0 8px 4px; font: 600 17px var(--serif); color: var(--ink); }
 .fl-group-h span { margin-left: 4px; font: 13px var(--sans); color: var(--muted); }
-.fl-row { position: relative; display: grid; grid-template-columns: 28px 92px minmax(150px, 5fr) minmax(200px, 9fr) 96px; align-items: center; gap: 16px; min-height: 88px; box-sizing: border-box; padding: 12px 16px 12px 12px; cursor: default; transition: background 0.14s; }
+.fl-row { position: relative; display: grid; grid-template-columns: 28px 92px minmax(150px, 5fr) minmax(200px, 9fr) 96px; align-items: center; gap: 16px; min-height: 84px; box-sizing: border-box; padding: 8px 16px 8px 12px; cursor: default; transition: background 0.14s; }
 .fl-row + .fl-row { border-top: 1px solid var(--hair); }
 .fl-row:first-child { border-radius: 16px 16px 0 0; } .fl-row:last-child { border-radius: 0 0 16px 16px; } .fl-row:only-child { border-radius: 16px; }
 .fl-row:hover { background: color-mix(in srgb, var(--accent) 3%, var(--paper)); }
@@ -90,6 +90,7 @@ button.fl-sug { cursor: pointer; } button.fl-sug:hover { color: var(--accent-tex
 .fl-end .st-star { width: 30px; height: 30px; }
 .fl-end .st-star:not(.on) { opacity: 0.55; }
 .fl-row:hover .st-star { opacity: 1; }
+html:root .fl-ic svg { width: 18px; height: 18px; }
 .fl-ic.say { color: var(--accent-text); }
 .fl-line { grid-column: 1 / -1; display: block; height: 4px; overflow: hidden; border-radius: 4px; background: color-mix(in srgb, var(--ink) 9%, transparent); }
 .fl-line i { display: block; height: 100%; border-radius: 4px; background: var(--fl-learning); transition: width 0.28s ease; }
@@ -119,7 +120,7 @@ button.fl-sug { cursor: pointer; } button.fl-sug:hover { color: var(--accent-tex
 .fl-pane-b { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; padding: 8px 16px 32px; }
 .fl-none { margin: 16px 0; font: 14px/1.5 var(--sans); color: var(--muted); }
 .fl-live { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 4px 0 16px; }
-.fl-live .fc { --fc-w: 100%; --fc-h: auto; aspect-ratio: 3 / 2.15; }
+.fl-live .fc { --fc-w: 100%; --fc-h: 236px; }
 .fl-live-n { font: 13px var(--sans); color: var(--muted); }
 .fl-set { display: flex; flex-direction: column; gap: 8px; padding: 14px 0; border-top: 1px solid var(--hair); }
 .fl-pane-b > .fl-set:first-child { border-top: 0; }
@@ -139,8 +140,12 @@ button.fl-sug { cursor: pointer; } button.fl-sug:hover { color: var(--accent-tex
 .fl-cls { display: flex; justify-content: space-between; gap: 8px; padding: 8px 10px; border-radius: 10px; background: var(--fl-soft); color: var(--ink); font: 14px var(--sans); text-decoration: none; } .fl-cls span { color: var(--muted); }
 .fl-pane .st-who { padding: 14px 0; border-radius: 0; background: none; box-shadow: none; border-top: 1px solid var(--hair); } .fl-pane .st-who li { grid-template-columns: 1fr 80px; } .fl-pane .st-who .st-bar.small { width: 80px; } .fl-pane .st-who li .hint { grid-column: 1 / -1; }
 
-/* the word class on a card */
-.fc-text.f-pos { display: inline-block; padding: 1px 10px; border-radius: 999px; background: color-mix(in srgb, var(--fc-acc) 14%, transparent); font: 700 0.72em/1.7 var(--sans); }
+html:root .fl-pane .ipa-field .ipa-input { flex: 1 1 100%; height: 36px; box-sizing: border-box; padding: 0 10px; border: 1px solid var(--hair-strong); border-radius: 10px; background: var(--paper); }
+html:root .fl-pane .ipa-field .ipa-input:focus-within { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+html:root .fl-pane .ipa-field .ipa-input input { flex: 1; min-width: 0; width: auto; height: 32px; min-height: 0; padding: 0; border: 0; background: none; box-shadow: none; outline: 0 !important; font: 17px var(--ipa-font); color: var(--ink); }
+html:root :is(.fl, .fl-full) .btn.primary:not(:disabled) { background: var(--accent); border-color: var(--accent); }
+.fl-pane .fs-def { gap: 6px 8px; padding: 10px 0; border: 0; border-top: 1px solid var(--hair); border-radius: 0; background: none; box-shadow: none; }
+html:root .fl-pane .fs-def :is(input, select, .sel, .nsel) { height: 30px; min-height: 30px; padding-block: 0; }
 
 /* the whole window: Practise, Show in class and one way of studying */
 .fl-full { position: fixed; inset: 0; z-index: 1400; display: flex; flex-direction: column; background: var(--fl-page); color: var(--ink); outline: 0; animation: fl-open 0.2s ease; }
@@ -154,7 +159,7 @@ button.fl-sug { cursor: pointer; } button.fl-sug:hover { color: var(--accent-tex
 .fl-segs i.now::after { width: var(--of); } .fl-segs i.done::after { width: 100%; background: var(--fl-known); } .fl-segs i.again::after { width: 100%; background: var(--fl-learning); }
 .fl-q { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: safe center; gap: 16px; width: min(720px, 100%); margin: 0 auto; box-sizing: border-box; padding: 16px 24px 32px; animation: fl-next 0.24s cubic-bezier(0.2, 0.8, 0.2, 1); }
 @keyframes fl-next { from { opacity: 0; transform: translateX(28px); } }
-.fl-q-k { font: 800 12px/16px var(--sans); letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent-text); text-align: center; }
+.fl-q-k { margin: 0; font: 700 16px/24px var(--sans); color: var(--accent-text); text-align: center; }
 .fl-card { width: 100%; box-sizing: border-box; overflow: hidden; border-radius: 24px; background: var(--paper); box-shadow: 0 0 0 1px var(--hair), 0 28px 60px -44px var(--shadow); }
 .fl-card-pic { display: block; width: 100%; height: clamp(140px, 34vh, 320px); object-fit: cover; }
 .fl-card-b { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; min-height: 190px; box-sizing: border-box; padding: 32px; text-align: center; }
@@ -182,8 +187,8 @@ button.fl-sug { cursor: pointer; } button.fl-sug:hover { color: var(--accent-tex
 .fl-sum { width: min(760px, 100%); margin: auto; box-sizing: border-box; padding: 24px; text-align: center; animation: fl-open 0.24s ease; }
 .fl-sum-ic { display: inline-grid; place-items: center; width: 56px; height: 56px; border-radius: 999px; background: color-mix(in srgb, var(--fl-known) 20%, var(--paper)); color: var(--right); }
 .fl-sum h2 { margin: 12px 0 4px; font: 600 30px/1.2 var(--serif); letter-spacing: -0.01em; } .fl-sum > p { margin: 0 0 24px; font: 16px/1.5 var(--sans); color: var(--muted); }
-.fl-sum-g { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; text-align: left; }
-.fl-sum-g > div { padding: 16px 16px 8px; border-radius: 16px; background: var(--paper); box-shadow: 0 0 0 1px var(--hair); border-top: 4px solid var(--fl-known); } .fl-sum-g > .hard { border-top-color: var(--fl-learning); }
+.fl-sum-g { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; align-items: start; text-align: left; }
+.fl-sum-g > div { padding: 16px 16px 8px; border-radius: 16px; background: var(--paper); box-shadow: 0 0 0 1px var(--hair); } .fl-sum-g h3::before { content: ''; display: inline-block; width: 10px; height: 10px; margin-right: 8px; border-radius: 10px; background: var(--fl-known); } .fl-sum-g > .hard h3::before { background: var(--fl-learning); }
 .fl-sum h3 { margin: 0 0 4px; font: 700 15px var(--sans); } .fl-sum h3 span { margin-left: 4px; color: var(--muted); font-weight: 400; }
 .fl-sum ul { margin: 0; padding: 0; list-style: none; } .fl-sum li { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 0; border-top: 1px solid var(--hair); } .fl-sum li:first-child { border-top: 0; }
 .fl-sum li > span { display: flex; flex-direction: column; min-width: 0; } .fl-sum li b { font: 600 17px/1.35 var(--serif); } .fl-sum li > span > span { font: 14px/1.4 var(--sans); color: var(--muted); }
@@ -192,7 +197,7 @@ button.fl-sug { cursor: pointer; } button.fl-sug:hover { color: var(--accent-tex
 /* the class wall */
 .fl-wall-t { min-width: 0; margin: 0; overflow: hidden; font: 600 20px var(--serif); text-overflow: ellipsis; white-space: nowrap; }
 .fl-wall-s { display: flex; width: 160px; height: 8px; overflow: hidden; border-radius: 8px; background: color-mix(in srgb, var(--ink) 9%, transparent); } .fl-wall-s i { min-width: 0; } .fl-wall-s .k { background: var(--fl-known); } .fl-wall-s .l { background: var(--fl-learning); }
-.fl-wall-a { display: flex; align-items: center; gap: 8px; margin-left: auto; } .fl-wall-a .btn { height: 36px; } .fl-wall-a .btn.on { background: var(--fl-soft); box-shadow: inset 0 0 0 1.5px var(--accent); } .fl-wall-a .fl-ic { width: 36px; height: 36px; }
+.fl-wall-a { display: flex; align-items: center; gap: 8px; margin-left: auto; } html:root .fl-wall-a .btn { height: 36px; min-height: 0; padding-block: 0; } .fl-wall-a .btn.on { background: var(--fl-soft); box-shadow: inset 0 0 0 1.5px var(--accent); } .fl-wall-a .fl-ic { width: 36px; height: 36px; }
 .fl-wall-full .fl-full-b { overflow: hidden; }
 .fl-wall { flex: 1; min-height: 0; margin: 8px 24px 0; }
 .fl-wall-g { display: grid; gap: 20px; height: 100%; }
@@ -220,7 +225,7 @@ button.fl-sug { cursor: pointer; } button.fl-sug:hover { color: var(--accent-tex
   .fl-pane-t { padding-top: 12px; } .fl-pane-x { display: inline-grid; }
 }
 @media (max-width: 640px) {
-  .fl-main { padding: 12px 12px 80px; }
+  .fl-main { padding: 12px 12px 80px; scrollbar-gutter: auto; }
   html:root .lesson-tools-row.fl-tools { margin-inline: 8px; overflow-x: auto; scrollbar-width: none; } .fl-tools > * { flex: none; } .fl-sp { display: none; }
   .fl-row { grid-template-columns: 64px minmax(0, 1fr) 30px; align-items: start; gap: 2px 12px; min-height: 104px; padding: 12px; }
   .fl-n { display: none; } .fl-pic { grid-row: 1 / 3; width: 64px; height: 64px; }
@@ -234,7 +239,8 @@ button.fl-sug { cursor: pointer; } button.fl-sug:hover { color: var(--accent-tex
   .fl-q { padding: 8px 16px 24px; justify-content: flex-start; } .fl-card-b { padding: 24px 16px; } .fl-foot { flex-wrap: wrap; } .fl-foot .fl-main { flex: 1; min-width: 160px; } .fl-foot .fl-said { flex-basis: 100%; text-align: center; }
   .fl-flip .fc.big { --fc-w: calc(100vw - 32px); --fc-h: min(400px, 56dvh); }
   .fl-sum-a { flex-direction: column-reverse; }
-  .fl-wall-s, .wide-only { display: none !important; } .fl-wall { margin: 4px 12px 0; } .fl-wall-g { gap: 12px; } .fl-wall-full .fl-full-h { flex-wrap: wrap; } .fl-wall-t { flex: 1; } .fl-wall-a { width: 100%; margin: 0; } .fl-wall-a .btn { flex: 1; padding-inline: 8px; } .fl-ww { padding-inline: 12px; } .fl-wsay { bottom: auto; top: 6px; right: 6px; background: var(--paper); }
+  .fl-wall-s, .wide-only { display: none !important; } .fl-wall { margin: 4px 12px 0; } .fl-wall-g { gap: 12px; } .fl-wall-full .fl-full-h { flex-wrap: wrap; } .fl-wall-t { flex: 1; } .fl-wall-a { width: 100%; margin: 0; } .fl-wall-a .btn { flex: 1; padding-inline: 8px; } .fl-ww { padding-inline: 12px; } .fl-wsay { bottom: auto; top: 6px; right: 6px; width: 30px; height: 30px; background: var(--paper); } .fl-wsay svg { width: 16px; height: 16px; }
+  .fl-card-pic { height: 22dvh; } .fl-foot { position: sticky; bottom: 0; margin-top: auto; padding-block: 8px; background: var(--fl-page); }
 }
 @media (prefers-reduced-motion: reduce) {
   .fl *, .fl-full, .fl-full *, .fl *::before { animation: none !important; transition: none !important; }

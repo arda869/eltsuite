@@ -15,7 +15,7 @@ export function Full({ label, bar, onClose, children, className = '' }: { label:
     root.style.overflow = 'hidden';
     const key = (e: KeyboardEvent) => {
       // A window, a menu or a question over it answers its own keys.
-      if (document.querySelector('.ctx-menu, .ask, .win, .wn')) return;
+      if (document.querySelector('.ctx-menu, .ask, .win, .wn, .wn-back')) return;
       if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close.current(); }
       else if (e.key === 'Tab' && box.current) {
         const can = [...box.current.querySelectorAll<HTMLElement>('button:not(:disabled), input, a[href], [tabindex="0"]')].filter((x) => x.offsetParent);

@@ -48,6 +48,9 @@
   html:root .dp:is(.k-doc, .k-pdf, .k-flash) > .dp-bar > .suite-menu-row { order: 5; flex: 0 0 auto; height: 44px; margin: 0; padding: 0; border: 0; }
   html:root .dp:is(.k-doc, .k-pdf, .k-flash) > .dp-bar :is(.cd-mode, .cd-locked) { order: 6; min-width: 0; }
   html:root .dp:is(.k-doc, .k-pdf, .k-flash) > .dp-bar .cd-cmt { order: 7; margin-left: auto; }
+  html:root .dp.k-flash > .dp-bar .fl-bar-a { order: 6; margin-left: auto; }
+  html:root .dp.k-flash > .dp-bar :is(.fl-show, .fl-split > .btn:first-child svg, .fcm-toggle .tbar-label) { display: none; }
+  html:root .dp.k-flash > .dp-bar .fcm-toggle { order: 7; box-sizing: border-box; width: 36px; height: 36px; padding: 0; justify-content: center; }
   html:root .dp:is(.k-doc, .k-pdf, .k-flash) > .dp-bar .pml { order: 8; }
   html:root .dp:is(.k-doc, .k-pdf, .k-flash) > .dp-bar .account-anchor { order: 9; }
   html:root .dp:is(.k-doc, .k-pdf, .k-flash) > .dp-bar :is(.help-menu, .org-logo, .cd-people) { display: none; }

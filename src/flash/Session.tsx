@@ -171,7 +171,7 @@ export function PractiseSession({ cfg, cards, all, study, opts, ways, title, onC
         <section className="fl-sum" role="status">
           <span className="fl-sum-ic"><UiIcon name="check" size={26} /></span>
           <h2>{words.length ? 'That’s enough for now' : 'Nothing to practise yet'}</h2>
-          <p>{!words.length ? 'These cards need words on both sides.' : hard.length ? `You practised ${words.length === 1 ? '1 word' : `${words.length} words`}. ${hard.length === 1 ? 'One needs' : `${hard.length} need`} another look.` : `You practised ${words.length === 1 ? '1 word' : `${words.length} words`} and got ${words.length === 1 ? 'it' : 'every one'} right.`}{after.next ? ` The next word comes back ${whenLabel(after.next)}.` : ''}</p>
+          <p>{!words.length ? 'These cards need words on both sides.' : hard.length ? `You practised ${words.length === 1 ? '1 word' : `${words.length} words`}. ${hard.length === 1 ? 'One needs' : `${hard.length} need`} another look.` : `You practised ${words.length === 1 ? '1 word' : `${words.length} words`} and got ${words.length === 1 ? 'it' : 'every one'} right.`}{after.next && !hard.length ? ` The next word comes back ${whenLabel(after.next)}.` : ''}</p>
           {words.length > 0 && <div className="fl-sum-g">
             {good.length > 0 && <div className="good"><h3>Learnt today <span>{good.length}</span></h3>{list(good)}</div>}
             {hard.length > 0 && <div className="hard"><h3>To see again <span>{hard.length}</span></h3>{list(hard)}</div>}
@@ -193,13 +193,13 @@ export function PractiseSession({ cfg, cards, all, study, opts, ways, title, onC
   const hint = kind === 'listen' ? s.back : s.front;
   const pic = kind === 'listen' ? s.backPic ?? s.frontPic : s.frontPic ?? (kind === 'gap' ? s.backPic : undefined);
   const size = Math.max(6, Math.min(18, (cue?.gap ?? answer).length + 2));
-  const field = <input ref={input} className={'fl-in' + (fb ? (fb.verdict === 'right' ? ' ok' : ' no') : '')} value={fb ? (fb.verdict === 'right' ? fb.typed : cue?.gap && gapped ? cue.gap : answer) : typed} readOnly={!!fb} style={gapped ? { width: `${size}ch` } : undefined} onChange={(e) => setTyped(e.target.value)} aria-label="Your answer" placeholder={gapped ? '' : 'Write the word'} autoComplete="off" autoCapitalize="off" autoCorrect="off" spellCheck={false} />;
+  const field = <input ref={input} className={'fl-in' + (fb ? (fb.verdict === 'right' ? ' ok' : ' no') : '')} value={fb ? fb.typed || (cue?.gap && gapped ? cue.gap : answer) : typed} readOnly={!!fb} style={gapped ? { width: `${size}ch` } : undefined} onChange={(e) => setTyped(e.target.value)} aria-label="Your answer" placeholder={gapped ? '' : 'Write the word'} autoComplete="off" autoCapitalize="off" autoCorrect="off" spellCheck={false} />;
   const swapped = opts.ask === 'front' ? { ...cfg, front: cfg.back, back: cfg.front } : cfg;
   return (
     <Full label={title ? `Practise ${title}` : 'Practise'} onClose={onClose} bar={bar}>
       <MarksOf cfg={cfg} cards={all}>
       <form className={'fl-q k-' + kind} key={turn} onSubmit={(e) => { e.preventDefault(); if (fb) next(fb.verdict !== 'right'); else if (writing) answerWith(typed); }}>
-        <span className="fl-q-k">{kind === 'listen' && gapped ? 'Listen, then finish the sentence' : LABEL[kind]}</span>
+        <h2 className="fl-q-k">{kind === 'listen' && gapped ? 'Listen, then finish the sentence' : LABEL[kind]}</h2>
         {kind === 'flip' ? (
           <div className="fl-flip">
             <FlashCard cfg={swapped} card={card} flipped={turned} onFlip={() => setTurned((x) => !x)} big sides={s} exId={rolesOf(cfg).example} />
@@ -214,13 +214,13 @@ export function PractiseSession({ cfg, cards, all, study, opts, ways, title, onC
               {kind === 'choose' && s.frontCue && <CueLine cue={s.frontCue} />}
               {writing && hint && <span className={'fl-hint-m' + (gapped ? '' : ' lead')}><Words t={hint} /></span>}
               {gapped ? <p className="fl-sentence">{gapped[0]}{field}{gapped.slice(1).join(GAP)}</p> : writing ? field : null}
-              {fb && fb.verdict !== 'right' && writing && fb.typed && <Letters typed={fb.typed} answer={gapped && cue?.gap ? cue.gap : answer} />}
+              {fb?.verdict === 'close' && writing && fb.typed && <Letters typed={fb.typed} answer={gapped && cue?.gap ? cue.gap : answer} />}
             </div>
           </div>
         )}
         {kind === 'choose' && <Options options={options} answer={answer} picked={fb?.picked ?? null} onPick={pickOne} />}
         <div className={'fl-foot' + (fb ? (fb.verdict === 'right' ? ' ok' : ' no') : '')}>
-          {fb && <span className="fl-said" role="status">{fb.verdict === 'right' ? 'Right' : fb.verdict === 'close' ? 'Nearly. Look at the difference.' : fb.typed ? 'Not quite' : 'Here’s the answer'}{fb.verdict !== 'right' && <span className="fl-said-a"> The answer is <b><Words t={answer} /></b>.</span>}</span>}
+          {fb && <span className="fl-said" role="status">{fb.verdict === 'right' ? 'Right' : fb.verdict === 'close' ? 'Nearly. Look at the difference.' : fb.typed ? 'Not quite' : 'Here’s the answer'}{fb.verdict !== 'right' && <span className="fl-said-a"> The answer is <b><Words t={gapped && cue?.gap ? cue.gap : answer} /></b>.</span>}</span>}
           {fb ? <>
             {fb.verdict !== 'right' && fb.typed && fb.a && <button type="button" className="btn" onClick={override}>I was right</button>}
             <button ref={go} type="submit" className="btn primary fl-main">Continue</button>

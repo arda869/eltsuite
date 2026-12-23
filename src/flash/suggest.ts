@@ -51,6 +51,8 @@ export function noteFrom(text: string, find: (w: string) => string | undefined):
   else if (verbs) out.kind = 'phrasal verb';
   // “Boarding pass”, “aisle seat”: a noun at the end, and no verb in front.
   else if (got.at(-1)!.kinds.includes('n') && got.slice(0, -1).every((g) => g.kinds && /^[na]/.test(g.kinds))) out.kind = 'noun';
+  // Two nouns together are said with the strong beat on the first: “hand luggage”.
+  if (out.kind === 'noun' && words.length === 2 && got[0].kinds[0] === 'n' && got.every((g) => g.ipa)) out.ipa = `${/ˈ/.test(got[0].ipa) ? got[0].ipa : 'ˈ' + got[0].ipa} ${got[1].ipa.replace('ˌ', '').replace('ˈ', 'ˌ')}`;
   return Object.fromEntries(Object.entries(out).filter(([, v]) => v)) as Note;
 }
 

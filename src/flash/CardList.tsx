@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 're
 import type { Editor } from '@tiptap/react';
 import { InstrEditor } from '../editor/InstrEditor';
 import { openMenu, type MenuItem } from '../components/ContextMenu';
+import { Glyph } from '../components/CommandIcons';
 import { UiIcon } from '../components/UiIcon';
 import { plainOf, tagsOf, type Card, type CardValue, type Field, type FlashConfig } from '../lib/flash';
 import { Words } from './CardText';
@@ -88,13 +89,21 @@ function Text({ card, part, field, spot, ghost, onLive, onKey, act }: { card: Ca
 
 const Six = () => <svg width="10" height="16" viewBox="0 0 10 16" fill="currentColor" aria-hidden="true">{[2, 8, 14].flatMap((y) => [2, 8].map((x) => <circle key={`${x}${y}`} cx={x} cy={y} r="1.4" />))}</svg>;
 
+// The word as it changes in a sentence: “take off” in “Our flight takes off”.
+function changed(line: string, word: string): { start: number; end: number } | null {
+  const [first, ...rest] = word.trim().split(/\s+/).map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+  if (!first || first.length < 3) return null;
+  const m = new RegExp(`(?<!\\p{L})${first.replace(/e$/, '')}(e|\\p{L}?)(s|es|d|ed|ing)?${rest.map((r) => `\\s+${r}`).join('')}(?!\\p{L})`, 'iu').exec(line);
+  return m && { start: m.index, end: m.index + m[0].length };
+}
+
 // The example with its word in bold: the gap learners will fill.
 function ExampleLine({ cfg, card, id, word }: { cfg: FlashConfig; card: Card; id: string; word: string }) {
   void cfg;
   const v = card.f[id];
   if (isDoc(v)) return <Words t={plainOf(v)} doc={v} />;
   const line = lineOf(v);
-  const at = gapOf(card, id) ?? (word ? findWords(line, word) : null);
+  const at = gapOf(card, id) ?? (word ? findWords(line, word) ?? changed(line, word) : null);
   return at ? <>{line.slice(0, at.start)}<b>{line.slice(at.start, at.end)}</b>{line.slice(at.end)}</> : <>{line}</>;
 }
 
@@ -135,9 +144,9 @@ function Row({ cfg, card, n, on, spot, canEdit, star, strength, drafted, fresh, 
     const field = f(part) ?? (canEdit ? ({ id: '', name: EMPTY[part], type: 'text' } as Field) : undefined);
     if (!field) return null;
     const v = val(part);
-    const ghost = part !== 'word' && !plainOf(v) ? drafted?.[part] : undefined;
-    if (open && inRow(field, v)) return <Text key={part + field.id} card={card} part={part} field={field} spot={spot?.part === part ? spot : null} ghost={ghost} onLive={part === 'word' ? setTyped : undefined} onKey={onKey} act={act} />;
     const words = plainOf(v);
+    const ghost = part !== 'word' && !words ? drafted?.[part] : undefined;
+    if (open && inRow(field, v) && (part !== 'example' || spot?.part === part || !words || ghost)) return <Text key={part + field.id} card={card} part={part} field={field} spot={spot?.part === part ? spot : null} ghost={ghost} onLive={part === 'word' ? setTyped : undefined} onKey={onKey} act={act} />;
     const shown = !words ? <span className={'fl-empty' + (ghost ? ' fl-ghost' : '')}>{ghost ?? (part === 'word' ? (pic ? 'Picture card' : 'No word yet') : '')}</span> : part === 'example' ? <ExampleLine cfg={cfg} card={card} id={field.id} word={word} /> : <Words t={words} doc={isDoc(v) ? v : undefined} />;
     const pick = (e: React.MouseEvent) => { e.stopPropagation(); act.choose(card.id, e.detail ? { part, x: e.clientX, y: e.clientY } : { part }); };
     // The word is the way in from the keyboard; Tab goes on from there.
@@ -165,7 +174,7 @@ function Row({ cfg, card, n, on, spot, canEdit, star, strength, drafted, fresh, 
       </span>
       <span className="fl-m">{text('meaning')}{text('example')}</span>
       <span className="fl-end">
-        <button type="button" className="fl-ic say" aria-label={`Listen to ${word || 'the card'}`} data-tip="Listen" disabled={!word && !val('audio')} onClick={(e) => { e.stopPropagation(); act.say(card); }}><UiIcon name="beep" size={17} /></button>
+        <button type="button" className="fl-ic say" aria-label={`Listen to ${word || 'the card'}`} data-tip="Listen" disabled={!word && !val('audio')} onClick={(e) => { e.stopPropagation(); act.say(card); }}><Glyph icon="sound" /></button>
         <button type="button" className={'fl-ic st-star' + (star ? ' on' : '')} aria-pressed={star} aria-label={star ? `Starred: ${word}. Remove the star` : `Star ${word || `card ${n}`}`} onClick={(e) => { e.stopPropagation(); act.star(card.id); }}><UiIcon name="star" size={16} /></button>
         {strength && <span className={'fl-line is-' + strength.kind} role="img" aria-label={strength.label} data-tip={strength.label}><i style={{ width: `${Math.round(strength.of * 100)}%` }} /></span>}
       </span>
@@ -179,6 +188,8 @@ function NewRow({ n, spot, act }: { n: number; spot: Spot | null; act: ListActio
   const ref = useRef<HTMLInputElement>(null);
   const note = useNote(t);
   useEffect(() => { if (spot) { ref.current?.focus({ preventScroll: true }); ref.current?.scrollIntoView({ block: 'nearest' }); } }, [spot]);
+  // The whole row stays in view while it fills with suggestions.
+  useEffect(() => { if (t && document.activeElement === ref.current) ref.current?.closest('li')?.scrollIntoView({ block: 'nearest' }); }, [t, note.ipa]);
   const add = (then: 'word' | 'meaning') => {
     const word = t.trim();
     if (!word) return;
@@ -199,9 +210,9 @@ function NewRow({ n, spot, act }: { n: number; spot: Spot | null; act: ListActio
             else if (e.key === 'Tab' && !e.shiftKey && t.trim()) { e.preventDefault(); add('meaning'); }
             else if (e.key === 'Escape') { setT(''); e.currentTarget.blur(); }
           }} />
-        {t.trim() && (note.ipa || note.kind) && <span className="fl-note">{note.ipa && <span className="fl-ipa fl-sug">/{note.ipa}/</span>}{note.kind && <span className="fl-kind fl-sug">{shortClass(note.kind)}</span>}</span>}
+        {(t.trim() || n > 1) && <span className="fl-note">{note.ipa && <span className="fl-ipa fl-sug">/{note.ipa}/</span>}{note.kind && <span className="fl-kind fl-sug">{shortClass(note.kind)}</span>}</span>}
       </span>
-      <span className="fl-m"><span className="fl-hint">{t.trim() ? <><kbd>Enter</kbd> adds the word. <kbd>Tab</kbd> adds it{note.ipa || note.kind ? ' with these suggestions' : ''} and goes to its meaning.</> : 'We’ll suggest how it sounds and its word class. You can paste a list here too.'}</span></span>
+      <span className="fl-m"><span className="fl-hint">{t.trim() ? <><kbd>Enter</kbd> adds it. <kbd>Tab</kbd> {note.ipa || note.kind ? 'keeps the suggestions and goes' : 'adds it and goes'} to its meaning.</> : 'We’ll suggest how it sounds and its word class. You can paste a list here too.'}</span></span>
       <span className="fl-end" />
     </li>
   );

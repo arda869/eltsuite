@@ -47,6 +47,11 @@ const FillAi = lazy(() => import('./AiCards').then((m) => ({ default: m.FillAi }
 // practising it. The menus and the tools are drawn in the page's bar (DocPage.tsx).
 
 const phone = () => window.matchMedia('(max-width: 900px)').matches;
+function useSmall() {
+  const [is, set] = useState(() => window.matchMedia('(max-width: 700px)').matches);
+  useEffect(() => { const m = window.matchMedia('(max-width: 700px)'), on = () => set(m.matches); m.addEventListener('change', on); return () => m.removeEventListener('change', on); }, []);
+  return is;
+}
 const keep = { get: (k: string) => { try { return localStorage.getItem(k) ?? ''; } catch { return ''; } }, set: (k: string, v: string) => { try { localStorage.setItem(k, v); } catch { /* fine */ } } };
 
 // How well the classes that have the set know each word: each learner's record of it, all classes together.
@@ -89,6 +94,7 @@ export function FlashSet({ d, canEdit, menuSlot, toolSlot, sharing, setSharing, 
   const [ai, setAi] = useState<'' | 'ask' | 'fill'>('');
   const [open, setOpen] = useState<'' | 'practise' | 'wall' | Mode>('');
   const aiOn = useAiPilot();
+  const small = useSmall();
   const [row, setRow] = useState<HTMLElement | null>(null);
   const field = useRowField();
   const [, redraw] = useReducer((x: number) => x + 1, 0);
@@ -388,10 +394,10 @@ export function FlashSet({ d, canEdit, menuSlot, toolSlot, sharing, setSharing, 
   return (
     <ToolRowContext.Provider value={row}>
     <div className={'fl' + (pane ? ' has-pane' : '')}>
-      {menuSlot && createPortal(<DocumentMenuBar className="lesson-menubar" label="Flashcards menus" editor={ed} menus={menus} help={['sep', command('help', () => window.dispatchEvent(new Event('elt-open-help')))]} oneButton />, menuSlot)}
+      {menuSlot && createPortal(<DocumentMenuBar className="lesson-menubar" label="Flashcards menus" editor={ed} menus={menus} help={['sep', command('help', () => window.dispatchEvent(new Event('elt-open-help')))]} oneButton={small} />, menuSlot)}
       {toolSlot && cards.length > 0 && createPortal(<span className="fl-bar-a">
         <button type="button" className="btn fl-show" aria-label="Show in class" data-tip="Show in class" onClick={() => setOpen('wall')}><UiIcon name="present" size={17} /></button>
-        <span className="fl-split"><button type="button" className="btn" onClick={practise}><UiIcon name="cards" size={16} /> Practise</button><button type="button" className="btn" aria-label="More ways to practise" aria-haspopup="menu" onClick={(e) => openMenuAt(e.currentTarget.parentElement!, toMenu(practiseMenu.slice(3)))}><Chevron /></button></span>
+        <span className="fl-split"><button type="button" className="btn" onClick={practise}><UiIcon name="cards" size={16} /> Practise</button><button type="button" className="btn" aria-label="More ways to practise" aria-haspopup="menu" onClick={(e) => openMenuAt(e.currentTarget.parentElement!, toMenu(practiseMenu.slice(1)))}><Chevron /></button></span>
       </span>, toolSlot)}
       {canEdit && (
         <div className="lesson-tools-row fl-tools" role="toolbar" aria-label="Tools" ref={setRow}>
@@ -399,12 +405,11 @@ export function FlashSet({ d, canEdit, menuSlot, toolSlot, sharing, setSharing, 
           <ToolButton label="Redo" tip={commandTip('redo')} disabled={!canText('redo') && !future.current.length} onClick={() => step('redo')}><Glyph icon="redo" /></ToolButton>
           <span className="tool-sep" aria-hidden="true" />
           {(['bold', 'italic', 'underline'] as const).map((k) => <ToolButton key={k} label={k[0].toUpperCase() + k.slice(1)} tip={commandTip(k)} disabled={!ed} on={!!ed?.isActive(k)} onClick={() => mark(k)}><Glyph icon={k} /></ToolButton>)}
-          {ed ? <ProsodyTool editor={ed} /> : <ToolButton label="Pronunciation marks" tip="Pronunciation marks. Click in a word first" disabled onClick={() => {}}><Glyph icon="stress" /></ToolButton>}
           <span className="tool-sep" aria-hidden="true" />
           <ToolButton label="Picture" tip={card ? 'Add a picture' : 'Picture. Choose a word first'} disabled={!card} onClick={() => card && setPicFor(card.id)}><Glyph icon="picture" /></ToolButton>
           <ToolButton label="Sound" tip={card ? 'Upload a sound' : 'Sound. Choose a word first'} disabled={!card} onClick={() => file.current?.click()}><Glyph icon="sound" /></ToolButton>
           <ToolButton label={rec ? 'Stop recording' : 'Record'} tip={rec ? 'Stop recording' : card ? 'Record the word' : 'Record. Choose a word first'} className={rec ? 'fl-rec' : ''} on={!!rec} disabled={!card && !rec} onClick={() => { recFor.current = card; void record(); }}><Glyph icon="mic" /></ToolButton>
-          <ToolButton label="Pronunciation" tip={card ? 'Pronunciation' : 'Pronunciation. Choose a word first'} disabled={!card} onClick={() => { showPane('card'); setIpaAt(Date.now()); }}><Glyph icon="ipa" /></ToolButton>
+          {ed ? <ProsodyTool editor={ed} /> : <ToolButton label="Pronunciation" tip="Pronunciation. Click in a word first" disabled onClick={() => {}}><Glyph icon="ipa" /></ToolButton>}
           <ToolButton label="Word class" tip={card ? 'Word class' : 'Word class. Choose a word first'} disabled={!card} onClick={(e) => pickClass(e.currentTarget)}><Glyph icon="labels" /></ToolButton>
           <span className="tool-sep" aria-hidden="true" />
           <button type="button" className="tool tb-box tb-add" onMouseDown={(e) => e.preventDefault()} onClick={add}><UiIcon name="plus" size={14} /> Add words</button>
@@ -418,7 +423,6 @@ export function FlashSet({ d, canEdit, menuSlot, toolSlot, sharing, setSharing, 
       <div className="fl-body">
         <main className="fl-main" onClick={(e) => { if (e.target === e.currentTarget) setSel(null); }}>
           {!canEdit && finding && <span className="fl-find solo"><UiIcon name="search" size={15} /><input ref={searchBox} type="search" aria-label="Find a word" value={q} placeholder="Find a word" onChange={(e) => setQ(e.target.value)} /></span>}
-          {canEdit && <AnswerNotice set={d.id} cfg={cur} cards={cards} />}
           {!cards.length && !canEdit ? <div className="ma-empty"><strong>No cards yet</strong><span className="hint">Cards appear here when the set’s owner adds them.</span></div>
             : !cards.length ? (
               <section className="fl-start" aria-labelledby="fl-start-h">
@@ -442,6 +446,7 @@ export function FlashSet({ d, canEdit, menuSlot, toolSlot, sharing, setSharing, 
                   )}
                 </CardList>
               )}
+              {canEdit && <AnswerNotice set={d.id} cfg={cur} cards={cards} />}
               <PictureCredits cards={shown} />
             </>}
         </main>

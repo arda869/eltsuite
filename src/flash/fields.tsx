@@ -297,7 +297,7 @@ export function Design({ cfg, onChange, sample, cards = [] }: { cfg: FlashConfig
           + Add a field
         </button>
       )}
-      <span className="hint">Hidden fields stay in the set for games and the table, but not on the cards.</span>
+      <span className="hint">Hidden fields stay in the set, but don’t show on the cards.</span>
       <Asks cfg={cfg} onChange={onChange} cards={cards} />
       <div className="fs-panel-head">
         <b>How the cards look</b>

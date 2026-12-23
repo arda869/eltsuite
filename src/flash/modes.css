@@ -486,7 +486,7 @@ fieldset.deck-ways { display: grid; grid-template-columns: repeat(auto-fill, min
 /* The lesson text style sets its own size and serif; card words keep the size of where they sit. */
 .fc-x .task-body, .fc-marked .task-body { display: inline; font: inherit; letter-spacing: inherit; }
 .fc-x .task-body p, .fc-marked .task-body p { display: inline; margin: 0; font: inherit; }
-.st-ipa { font-family: 'Doulos SIL', 'Charis SIL', 'Lucida Sans Unicode', 'Segoe UI', serif; font-size: 15px; color: var(--muted); }
+.st-ipa { font-family: var(--ipa-font); font-size: 15px; color: var(--muted); }
 .st-cue { display: block; font: 400 17px/1.45 var(--serif); color: var(--ink); }
 .st-cue.gapped { padding: 8px 12px; border-left: 3px solid color-mix(in srgb, var(--accent) 60%, var(--hair)); background: color-mix(in srgb, var(--accent) 5%, var(--paper)); border-radius: 0 8px 8px 0; }
 .st-spell-left { margin: 0 0 8px; }

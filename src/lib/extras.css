@@ -254,7 +254,7 @@
 .fc-field { max-width: 100%; }
 .fc-text { font-size: 1em; color: var(--fc-ink); overflow-wrap: anywhere; }
 .fc-field.lead .fc-text { font-size: 1.55em; font-weight: 600; letter-spacing: -0.01em; line-height: 1.15; }
-.fc-ipa { font-family: 'Doulos SIL', 'Charis SIL', 'Lucida Sans Unicode', 'Segoe UI', serif; color: var(--fc-soft); }
+.fc-ipa { font-family: var(--ipa-font); color: var(--fc-soft); }
 .fc-rich { display: block; font-size: 0.92em; color: var(--fc-ink); text-align: inherit; }
 .fc-rich p { margin: 0; }
 .fc-audio { display: inline-grid; place-items: center; width: 34px; height: 34px; border-radius: 999px; border: 0; background: var(--fc-acc); color: #fff; cursor: pointer; }
@@ -317,6 +317,14 @@
 .fc.s-kraft .fc-face { box-shadow: inset 0 1px 0 rgba(255, 245, 225, 0.5), 0 0 0 0.5px rgba(70, 45, 20, 0.35), 0 1px 0 #b39466, 0 2px 0 #a3855a, 0 4px 6px -2px rgba(40, 25, 10, 0.3), 0 16px 28px -16px rgba(40, 25, 10, 0.55); }
 /* A polaroid has a thicker white frame at the foot and a faint gloss on the picture. */
 .fc.s-polaroid .fc-img { outline: 1px solid rgba(0, 0, 0, 0.1); outline-offset: -1px; filter: saturate(0.92) contrast(1.03); }
+
+/* the plain card: white, quiet, the picture filling its top */
+.fc.s-classic .fc-face { border-radius: 18px; box-shadow: 0 0 0 1px color-mix(in srgb, var(--fc-ink) 9%, transparent), 0 18px 36px -26px rgba(40, 30, 50, 0.5); }
+.fc.s-classic .fc-face::after { display: none; }
+.fc.s-classic.pic-top .fc-pic { height: 54%; }
+
+/* the word class on a card */
+.fc-text.f-pos { display: inline-block; padding: 1px 10px; border-radius: 999px; background: color-mix(in srgb, var(--fc-acc) 14%, transparent); font: 700 0.72em/1.7 var(--sans); }
 
 /* The set's page */
 .fs { display: flex; flex-direction: column; gap: 14px; max-width: 1240px; width: 100%; margin: 0 auto; }
