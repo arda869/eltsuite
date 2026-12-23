@@ -1,5 +1,6 @@
 /* The app's colour for words and icons: lighter on dark. */
-:root { --pds-ink: var(--app-deep, var(--accent-text)); }
+/* A little deeper than the app's own colour, so words on its tint stay easy to read. */
+:root { --pds-ink: color-mix(in srgb, var(--app-deep, var(--accent-text)) 86%, #000); }
 :root[data-theme='dark'] { --pds-ink: color-mix(in srgb, var(--app-c, var(--accent)) 52%, #fff); }
 /* The PDF screen: one bar that never changes, tools in words on the left, the page, and one panel on
    the right. The page scrolls inside its own frame, so choosing a tool never moves it. */

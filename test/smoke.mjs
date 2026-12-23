@@ -7365,10 +7365,10 @@ const J = {
     await s.p.waitForTimeout(500);
     if (await s.p.evaluate(async () => !!(await import('/src/lib/calls.ts')).openCallNow())) throw Error('A face-to-face lesson should open no video.');
     await s.p.evaluate(async (was) => { const { doc, setDoc } = await import('/test/mock/firestore.ts'); await setDoc(doc({}, 'sessions', 'on-now'), was); }, onNow);
-    // 24 px at the sides, 16 px from 1024 px down, and no widest size: the week and Call history alike.
+    // 32 px at the sides, 16 px from 1024 px down, and no widest size: the week and Call history alike.
     for (const [path, inner] of [['/timetable', '.ttb-main'], ['/timetable?history', '.ttc-head']]) {
       await s.p.goto(BASE + path); await s.p.locator(inner).first().waitFor();
-      for (const [width, side] of [[1920, 24], [1440, 24], [1024, 16], [390, 16]]) {
+      for (const [width, side] of [[1920, 32], [1440, 32], [1024, 16], [390, 16]]) {
         await s.p.setViewportSize({ width, height: 900 });
         await s.p.waitForFunction(([inner, side]) => { const r = document.querySelector(inner).getBoundingClientRect(); const page = document.querySelector('.shell').getBoundingClientRect(); return page.width >= innerWidth - 16 && Math.abs(page.right - r.right - side) <= 1; }, [inner, side], { timeout: 5000 }).catch(() => { throw Error(`${path} should end ${side} px from the edge at ${width} px.`); });
       }
