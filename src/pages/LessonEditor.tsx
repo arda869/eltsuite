@@ -1,3 +1,5 @@
+import { SaveState } from '../components/SaveState';
+import { FoldTop } from '../components/FoldTop';
 import { LessonTaskSurface, LessonEditorShell, useLessonPaperSplit, LessonPaperDivider, LessonSuiteScriptMenu } from '../editor/LessonEditorShell';
 import { useHideMessages } from '../components/messagesList';
 import { hasUnresolvedActivities } from '../lib/questions';
@@ -1795,6 +1797,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
       <RowUndo editor={taskApi?.editor ?? null} />
       <div className="lesson-tools-row__host" ref={setRowHost} />
       <IdleToolRow />
+      <FoldTop />
     </div>
   ) : null;
   // The lesson's title, once, in the top bar: renamed where it shows.
@@ -1803,7 +1806,8 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
     onInput={(e) => { e.currentTarget.size = Math.max(6, e.currentTarget.value.length + 2); }}
     onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); else if (e.key === 'Escape') { e.currentTarget.value = item.title; e.currentTarget.blur(); } }}
     onBlur={(e) => { const title = e.target.value.replace(/\s+/g, ' ').trim(); if (!title) { e.target.value = item.title; return; } if (title === item.title) return; void (isFile ? updateDoc(doc(db, 'sharedDocs', itemId), { title }) : updateItem(classId, itemId, { title })); }} /> : item.title;
-  const saveState = <span className={'save-state ' + status} role="status">{status === 'saving' ? 'Saving…' : status === 'waiting' ? 'Waiting for connection' : status === 'error' ? 'Not saved' : status === 'unsaved' ? 'Unsaved changes' : 'Saved'}{(status === 'error' || status === 'waiting') && <button type="button" className="btn small-btn" onClick={() => void flush()}>Retry save</button>}</span>;
+  const saveProblem = status === 'error' || status === 'waiting';
+  const saveState = <SaveState className={status === 'saved' ? '' : status} status={status === 'saved' ? 'saved' : saveProblem ? 'problem' : 'pending'}>{status === 'waiting' ? 'Waiting for connection' : 'Not saved'}<button type="button" className="btn small-btn" onClick={() => void flush()}>Retry save</button></SaveState>;
   return (
     <ClassAvatarsContext.Provider value={classAvatars}>
     <ToolRowContext.Provider value={toolRow ? rowHost : null}>

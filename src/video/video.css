@@ -28,8 +28,9 @@
 .vx legend { padding: 0 4px; color: var(--studio-dim); }
 
 /* ---- The bar's second row: File, Edit, Add, Help ---- */
-.sx-menus { flex: none; padding: 0 12px 4px; background: var(--studio-bar); border-bottom: 1px solid var(--studio-line); }
-.sx-bar:has(+ .sx-menus) { border-bottom: 0; }
+.sx-menus { flex: none; margin-left: -8px; }
+.ed-top { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.ed-stack { display: contents; }
 .sx-menus .document-menubar { position: static; width: auto; height: 30px; min-height: 30px; display: flex; align-items: center; gap: 0; margin: 0; padding: 0; border: 0; background: transparent; box-shadow: none; }
 .sx-menus .document-menu { position: relative; }
 .sx-menus .document-menu-trigger { height: 30px; min-height: 30px; padding: 0 8px; border: 0; border-radius: 8px; background: transparent; color: var(--studio-ink); font: 500 13.5px var(--sans); cursor: pointer; }

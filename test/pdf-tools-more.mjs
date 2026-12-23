@@ -50,7 +50,7 @@ export async function abCopies(s, base, axe, found) {
   // A whole page, undone in the usual place; and it is all still there after a reload.
   await p.getByRole('radiogroup', { name: 'All of page 1' }).getByRole('radio', { name: 'Learner A' }).click(); await p.locator('.ab-mark.whole').waitFor();
   await p.locator('.qb-i[aria-label^="Undo"]').click(); await p.locator('.ab-mark.whole').waitFor({ state: 'detached' });
-  await p.getByText('Saved', { exact: true }).first().waitFor();
+  await p.locator('.cd-saved.saved').waitFor({ state: 'attached' });
   await openDoc(p, base, id); await tool(p, 'Learner A and B').click(); await p.locator('.ab-list li').nth(1).waitFor();
   return known(s);
 }

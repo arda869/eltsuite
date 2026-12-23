@@ -147,9 +147,9 @@ export function refHtml(v: RefView): string {
 }
 
 // The activity type on paper: a small filled label straight after the task number, on the instruction's
-// own line. White on its colour, darkened when it has to be so the words stay easy to read.
+// own line: its icon, then its name. White on its colour, darkened when it has to be so the words stay easy to read.
 export const identityHtml = (id: ActivityIdentity | null | undefined) =>
-  id ? `<span class="ex-aid" style="--aid:${strongAccent(id.colour)}">${esc(id.name)}</span> ` : '';
+  id ? `<span class="ex-aid" style="--aid:${strongAccent(id.colour)}">${iconSvg(id.icon, '1.35em', 2.4)}${esc(id.name)}</span> ` : '';
 
 // CSS for paper. Sizes in em so it sits at the size of the surrounding text, like a question number.
 export const identityCss = `
@@ -161,6 +161,7 @@ export const identityCss = `
 .vsign[data-v="B"] { background: #fff; color: var(--accent-ink, #262420); }
 .vsign:not([data-v="A"]):not([data-v="B"]) { background: #fff; color: var(--accent-ink, #262420); box-shadow: inset 0 0 0 .12em #fff, inset 0 0 0 .2em var(--accent, #262420); }
 .ex-aid { display: inline-block; margin-right: .6mm; padding: .75mm 1.7mm .7mm; border: .25mm solid var(--aid); border-radius: .8mm; background: var(--aid); color: #fff; font: 800 7.2pt/1 Karla, sans-serif; letter-spacing: .07em; text-transform: uppercase; white-space: nowrap; vertical-align: .12em; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+.ex-aid .aid-svg { display: inline-block; vertical-align: -.17em; margin: -.25em .45em -.25em -.15em; }
 .pa-role .vsign, .ws-vsign .vsign { font-size: 1em; }
 .ws-vsign { margin-right: 1.5mm; }
 `;

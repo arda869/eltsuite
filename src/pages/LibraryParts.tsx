@@ -75,7 +75,7 @@ export function TaskWindow({ uid, task, onClose }: { uid: string; task: LibTask;
               </span>
             )}
           </span>
-          <span className={'lt-status ' + status}>{status === 'saving' ? 'Saving…' : status === 'error' ? 'Not saved' : 'Saved'}</span>
+          <span className={'lt-status ' + status}>{status === 'error' ? 'Not saved' : ''}</span>
           <button type="button" className="icon-btn" onClick={() => void close()} aria-label="Close" data-tip="Close">
             <CloseIcon />
           </button>

@@ -1,3 +1,4 @@
+import { FoldTop } from '../components/FoldTop';
 import type { CSSProperties, KeyboardEvent, MouseEvent, PointerEvent, ReactNode, WheelEvent } from 'react';
 
 // What the Recording editor and video mode share under the bar: the transport, the ruler, the playhead, the
@@ -103,6 +104,7 @@ export function Transport({ head, total, playing, stopWord = 'Stop', nudgeKeys =
           <Line d={['M4 5v14', 'M20 5v14', 'M8 12h8', 'M10.5 9.5 8 12l2.5 2.5', 'M13.5 9.5 16 12l-2.5 2.5']} />
         </button>
       </span>
+      <FoldTop />
     </div>
   );
 }

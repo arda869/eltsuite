@@ -1,3 +1,4 @@
+import { FoldTop } from '../../components/FoldTop';
 import type { Editor } from '@tiptap/core';
 import { openMenuAt, type MenuItem } from '../../components/ContextMenu';
 import { Chevron } from '../../components/Chevron';
@@ -53,6 +54,7 @@ export function QuickBar({ editor, canEdit, canComment, pick, art, placing, busy
         <button type="button" className="qb-z" aria-haspopup="menu" aria-label={`Size: ${zoom.percent}%`} data-tip="Size of the pages" onMouseDown={hold} onClick={(e) => openMenuAt(e.currentTarget, zoomItems(zoom))}>{zoom.percent}% <Chevron size={12} /></button>
         <B n="plus" label="Bigger" run={() => zoom.step(true)} off={zoom.percent >= 400} />
       </span>
+      <FoldTop />
     </div>
   );
 }

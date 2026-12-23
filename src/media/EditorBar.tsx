@@ -16,7 +16,8 @@ import { AccountMenu, AppsGridButton } from '../components/TopBar';
 // The top left of everything Media Editor opens, as src/identity.css builds it for a file: the app's icon,
 // which goes back, then a tile for the kind (a microphone or a screen with a play sign), then the title
 // above one small line: the kind, where it lives and whether it is saved.
-export function EditorMark({ kind, kindName, where, saved, back, children }: {
+export function EditorMark({ kind, kindName, where, saved, back, menus, children }: {
+  menus?: ReactNode; // its menus (File, Edit…) under the title, as in every file; the small line is then beside the title
   kind: 'audio' | 'video';
   kindName?: string;
   where?: string;
@@ -32,11 +33,14 @@ export function EditorMark({ kind, kindName, where, saved, back, children }: {
       </Link>
       <span className="ed-kind" data-kind={kind} aria-hidden="true"><AppGlyph glyph={kind === 'video' ? APP_MARKS.video : APP_MARKS.recordings} size={17} strokeWidth={appLogoStroke(36)} /></span>
       <span className="ed-names">
+        <span className={menus ? 'ed-top' : 'ed-stack'}>
         {children}
         <span className="ed-line">
           <span>{kindName ?? (kind === 'video' ? 'Video' : 'Recording')}{where ? ` · ${where}` : ''}</span>
           {saved && <span role="status">{' · '}{saved}</span>}
         </span>
+        </span>
+        {menus && <div className="sx-menus">{menus}</div>}
       </span>
     </span>
   );
@@ -135,7 +139,7 @@ export function EditorBar({ mark, name, menus, status, keys, tools, save, more, 
   return (
     <>
       <div className="sx-bar">
-        <EditorMark {...mark}>{name}</EditorMark>
+        <EditorMark {...mark} menus={menus}>{name}</EditorMark>
         {status}
         <span className="sx-fill" />
         <span className="sx-tools">
@@ -174,7 +178,6 @@ export function EditorBar({ mark, name, menus, status, keys, tools, save, more, 
         )}
         {children}
       </div>
-      {menus && <div className="sx-menus">{menus}</div>}
     </>
   );
 }

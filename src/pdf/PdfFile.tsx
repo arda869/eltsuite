@@ -1,3 +1,4 @@
+import { SaveState } from '../components/SaveState';
 import { BUILD, NewerGuard, OlderCopyBanner } from '../collab/guard';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -531,10 +532,10 @@ function Inner({ d, canEdit, canComment, me, share, menuSlot, besideSlot, toolSl
     : toolOn || placingComment ? <ToolPanel editor={editor} colours={wide} placing={placingComment} onClose={rest} />
     : inBox && canEdit ? <BoxPanel editor={editor} fmt={fmt} onClose={leaveBox} /> : null;
   const resting = <Resting tab={tab} setTab={setTab} onClose={shut} pages={{ src, rev: revNow, first, pages, units, cur, go: (i) => { goPage(i); if (!side) setDrawer(false); }, menu: pageEdit ? pageMenu : undefined, busy }} comments={{ fileId: d.id, list: comments, trail, rev: revNow, me, canWrite: canComment, canResolve: canEdit, owner: d.owner === me.uid }} />;
-  const saveWord = undoing || pageBusy ? 'Saving…' : saved === 'saved' ? 'Saved' : saved === 'error' ? 'Not saved' : 'Saving…';
+  const saveNow = !canEdit ? 'saved' : undoing || pageBusy ? 'pending' : saved === 'error' ? 'problem' : saved;
   return (
     <div className={'pdff pds' + (spread ? ' spread' : '') + (editingText ? ' editing-text' : '') + (wide ? '' : ' small')}>
-      {besideSlot && createPortal(<span className={'save-state cd-saved ' + saved} role="status">{canEdit ? saveWord : ''}</span>, besideSlot)}
+      {besideSlot && createPortal(<SaveState className={'cd-saved' + (saveNow === 'problem' ? ' error' : '')} status={saveNow}>Not saved</SaveState>, besideSlot)}
       {toolSlot && createPortal(<PeopleHere people={people} me={me.uid} max={4} />, toolSlot)}
       {menuSlot && createPortal(<DocumentMenuBar editor={editor} menus={menus} label="PDF menus" oneButton={phone} />, menuSlot)}
       <QuickBar editor={editor} art={teacher && isFile ? addArt : undefined} canEdit={canEdit} canComment={canComment} pick={pick} plain={!open} placing={placingComment} busy={!!busy} undo={undo} redo={redo} finding={findOpen} find={find} cur={cur} count={pages.length} go={goPage} zoom={zoom} />

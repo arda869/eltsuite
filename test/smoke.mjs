@@ -522,8 +522,8 @@ const J = {
       if (file && r.pill) throw Error(`${r.where}: a file has no Search pill.`);
       // Every app's bar is a light tint of its colour, never plain white or the page.
       if (/^rgba?\(255, 255, 255|^rgba\(0, 0, 0, 0\)/.test(r.tint)) throw Error(`${r.where}: the bar should be tinted in the app's colour: ${r.tint}`);
-      // One line of controls; a file's menus add their own 36 px row under it (56 + 36).
-      if (oneLine && r.h > (r.menuRow ? 92 : 64)) throw Error(`${r.where}: the top bar should be one line, ${r.menuRow ? '56 px with the 36 px menu row' : '64 px'} (${r.h}).`);
+      // One line of controls; a file's name and its menus share a 60 px bar.
+      if (oneLine && r.h > (r.menuRow ? 60 : 64)) throw Error(`${r.where}: the top bar should be ${r.menuRow ? '60 px with its menus' : 'one line, 64 px'} (${r.h}).`);
       if (r.spill) throw Error(`${r.where}: something in the top bar runs off the screen.`);
     };
     await s.p.goto(`${BASE}/`); await s.p.locator('.suite-topbar .avatar').waitFor(); check(await bar('Home'));
@@ -545,8 +545,10 @@ const J = {
     await s.p.goto(`${BASE}/class/${s.demo.classId}/lesson/${s.demo.itemId}`); await s.p.locator('.frame-body').first().waitFor();
     const lesson = await bar('Classes lesson'); check(lesson, true, true);
     if (await s.p.locator('.suite-topbar .ts-ctl').count()) throw Error('Text size should be in your menu, not a button in the bar.');
-    // Saved sits right after the lesson's name, in the title row (the menus have their own row below).
-    if (!await s.p.locator('.suite-topbar .suite-line .suite-title + .save-state').count()) throw Error('Saved should sit beside the lesson name.');
+    // Everything saves on its own, so the bar never says so. The menus sit right under the name.
+    if (/Sav(ed|ing)/.test(await s.p.locator('.suite-topbar').innerText())) throw Error('The bar should not say Saved or Saving.');
+    const near = await s.p.evaluate(() => document.querySelector('.document-menu-trigger').getBoundingClientRect().top - document.querySelector('.suite-line').getBoundingClientRect().bottom);
+    if (near < -1 || near > 4) throw Error(`The menus should sit right under the lesson’s name (${near} px).`);
     // Text size and reading, from your menu.
     await s.p.locator('.suite-topbar .avatar').click();
     await s.p.getByRole('menuitem', { name: 'Text size and reading' }).click();
@@ -2588,7 +2590,7 @@ const J = {
     const n = await bar.locator('button:visible').count();
     for (let i = 0; i < n; i++) {
       const button = bar.locator('button:visible').nth(i);
-      if (await button.isDisabled() || await button.getAttribute('aria-label') === 'Undo') continue;
+      if (await button.isDisabled() || await button.getAttribute('aria-label') === 'Undo' || await button.evaluate((el) => el.matches('.top-fold'))) continue;
       const name = await button.getAttribute('aria-label') ?? await button.innerText();
       await button.click();
       const shown = await pop.first().waitFor({ timeout: 400 }).then(() => true, () => false);
@@ -2607,6 +2609,29 @@ const J = {
       if (await pop.count()) await p.locator('.ProseMirror').first().click({ position: { x: 5, y: 5 } });
     }
     if (opened < 4) throw new Error(`Only ${opened} menus of the toolbar were checked`);
+    // Scrolled, none of the page shows above, beside or between the bar, the tools and the ruler; the ruler doesn't move.
+    await p.evaluate(() => document.querySelector('.ProseMirror').editor.commands.setContent({ type: 'doc', content: Array.from({ length: 60 }, () => ({ type: 'paragraph', content: [{ type: 'text', text: 'The quick brown fox jumps over the lazy dog. '.repeat(3) }] })) }));
+    const top = () => p.evaluate(() => Math.round(document.querySelector('.pg-ruler').getBoundingClientRect().top));
+    const through = () => p.evaluate(() => { const end = document.querySelector('.pg-ruler').getBoundingClientRect().bottom, seen = new Set(); for (let y = 1; y < end; y += 1) for (let x = 4; x < innerWidth; x += 24) if (document.elementFromPoint(x, y)?.closest('.pg-paper')) seen.add(y); return [...seen]; });
+    await p.evaluate(() => scrollTo(0, 0)); const rest = await top();
+    for (const folded of [false, true]) {
+      if (folded) await p.getByRole('button', { name: 'Hide the title and menus' }).click();
+      await p.evaluate(() => scrollTo(0, 600)); await p.waitForTimeout(150);
+      const shows = await through(), at = await top();
+      if (shows.length) throw new Error(`The page shows through the tools at ${shows.join(', ')} px${folded ? ', folded' : ''}`);
+      if (!folded && at !== rest) throw new Error(`The ruler moves from ${rest} to ${at} px as the page scrolls`);
+      if (folded && at > 60) throw new Error(`Folded, the ruler should be right under the tools (${at} px)`);
+    }
+    await p.reload(); await p.getByRole('button', { name: 'Show the title and menus' }).waitFor();
+    if (await p.getByRole('menuitem', { name: 'File', exact: true }).isVisible()) throw new Error('The bar should stay folded after a reload');
+    await p.keyboard.press('ControlOrMeta+Shift+f'); await p.getByRole('menuitem', { name: 'File', exact: true }).waitFor();
+    // Nothing says Saved. The browser asks before the window closes only while something isn't saved yet.
+    const asks = () => p.evaluate(() => { const e = new Event('beforeunload', { cancelable: true }); window.dispatchEvent(e); return e.defaultPrevented; });
+    await p.waitForFunction(() => document.querySelector('.cd-saved')?.dataset.state === 'saved');
+    if (await asks()) throw new Error('Closing asks although everything is saved');
+    await p.locator('.ProseMirror').first().click(); await p.keyboard.type('Hi');
+    if (!await asks()) throw new Error('Closing does not ask while something is not saved yet');
+    if (/Saved|Saving/.test(await p.locator('.dp-bar').innerText())) throw new Error('The bar should not say Saved or Saving');
     return s;
   },
   'Class spelling and a saved question exception apply to the learner answer': async b => {
@@ -3524,7 +3549,7 @@ const J = {
     await widthField.fill('180');
     await widthField.press('Enter');
     await s.p.waitForFunction(() => document.querySelector('.pic-node .pic')?.style.width === '180px');
-    await s.p.locator('.save-state.saved').waitFor();
+    await s.p.locator('.save-state.saved').waitFor({ state: 'attached' });
     await s.p.reload();
     await s.p.locator('.task-pick').last().click();
     await s.p.locator('.pic-node').first().waitFor();
@@ -4801,7 +4826,7 @@ const J = {
     await see(s.p,'.speak-setup','the speaking task editor');
     // The words are typed in the card editor (with their marks); the plain words are what the AI partner reads.
     if(!((await s.p.getByRole('textbox',{name:'The situation',exact:true}).textContent())??'').includes('damaged suitcase')) throw Error('AI conversation lost its activity context');
-    await s.p.locator('.save-state.saved').waitFor({state:'visible'});
+    await s.p.locator('.save-state.saved').waitFor({state:'attached'});
     const focusSource=s.p.getByRole('button',{name:'Feedback focus source',exact:true});
     await focusSource.press('ArrowDown');await s.p.getByRole('listbox',{name:'Feedback focus source',exact:true}).waitFor({state:'visible'});await focusSource.press('End');await focusSource.press('Enter');
     if(!(await focusSource.innerText()).includes('Let the learner choose'))throw Error('Feedback focus choice was not applied');
@@ -5060,7 +5085,7 @@ const J = {
       await p.setViewportSize({ width: w, height: h }); await p.goto(`${BASE}/doc/${id}`); await p.locator('.cd-doc .ProseMirror h2').first().waitFor(); await fits(w, w - 60, 'A document');
       const bar = await p.evaluate(() => { const r = (q) => document.querySelector(q)?.getBoundingClientRect(); const tools = document.querySelector('.cd-pagebar'); return { bar: r('.dp-bar').bottom, tools: [r('.cd-pagebar').top, r('.cd-pagebar').height, new Set([...tools.querySelectorAll('.tool')].map((x) => Math.round(x.getBoundingClientRect().top))).size], out: [...document.querySelectorAll('.dp-bar :is(button, .cd-saved)')].filter((x) => x.getClientRects().length && (x.getBoundingClientRect().right > innerWidth || x.getBoundingClientRect().bottom > r('.dp-bar').bottom + 1)).map((x) => x.textContent || x.ariaLabel) }; });
       if (bar.tools[0] < bar.bar - 1 || bar.tools[1] > 48 || bar.tools[2] !== 1 || bar.out.length) throw Error(`At ${w} px the bars are wrong: ${JSON.stringify(bar)}`);
-      await p.getByRole('button', { name: 'Share', exact: true }).waitFor(); await p.locator('.cd-saved', { hasText: 'Saved' }).waitFor();
+      await p.getByRole('button', { name: 'Share', exact: true }).waitFor(); await p.locator('.cd-saved.saved').waitFor({ state: 'attached' });
     }
     await axe(p, 'Collab document on a phone', A11Y_FOUND);
     // The tabs and the outline, from one button; choosing a heading goes there and closes them.
@@ -5533,9 +5558,9 @@ const J = {
     const video = await zones();
     check(video, 'Video editor');
     if (!/^Video · Being made( · Test preview)? · Not saved yet$/.test(video.app) || video.icon !== 28 || video.list.map((t) => t.name).join('|') !== 'Shortcuts|Record a voice-over|Finish|Save|More: save as, discard changes' || !video.list[3].primary || video.list[3].menu) throw Error('Video editor tools: ' + JSON.stringify(video));
-    // Where you are: the kind and the save state sit right under the video's name (SOW-017).
-    const under = await p.evaluate(() => { const n = document.querySelector('.sx-bar .sx-name').getBoundingClientRect(), l = document.querySelector('.sx-bar .ed-line').getBoundingClientRect(); return { gap: Math.round(l.top - n.bottom), left: Math.round(l.left - n.left) }; });
-    if (under.gap < 0 || under.gap > 6 || under.left > 8) throw Error("The video's save state does not sit under its name: " + JSON.stringify(under));
+    // Where you are: the kind and the save state sit beside the video's name, and its menus right under it, as in every file.
+    const under = await p.evaluate(() => { const n = document.querySelector('.sx-bar .sx-name').getBoundingClientRect(), l = document.querySelector('.sx-bar .ed-line').getBoundingClientRect(), m = document.querySelector('.sx-bar .document-menu-trigger').getBoundingClientRect(); return { beside: Math.round(l.left - n.right), gap: Math.round(m.top - n.bottom), left: Math.round(m.left - n.left) }; });
+    if (under.beside < 0 || under.beside > 12 || under.gap < 0 || under.gap > 6 || Math.abs(under.left) > 8) throw Error("The video's save state and menus are not beside and under its name: " + JSON.stringify(under));
     await p.getByRole('button', { name: 'Shortcuts', exact: true }).click();
     await p.getByRole('dialog', { name: 'Shortcuts', exact: true }).waitFor();
     await p.keyboard.press('Escape');
@@ -8737,7 +8762,7 @@ const J = {
     if (await s.p.locator('.task-title').inputValue() !== 'First task, edited') throw Error('Reload did not restore the local teacher draft');
     await s.p.evaluate(() => sessionStorage.removeItem('mockfs-faults'));
     await s.p.getByRole('button', { name: 'Retry save' }).click();
-    await see(s.p, '.save-state.saved', 'recovered task save');
+    await s.p.locator('.save-state.saved').waitFor({ state: 'attached' });
     await s.p.locator('.task-row .task-pick').filter({ hasText: 'Second task' }).click();
     await s.p.waitForFunction(() => document.querySelector('.task-title')?.value === 'Second task');
     const stored = await s.p.evaluate(({ classId, itemId }) => JSON.parse(localStorage.getItem('mockfs'))[`classes/${classId}/items/${itemId}/tasks/first`].title, s.demo);

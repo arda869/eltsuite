@@ -76,6 +76,7 @@ test('Version references show only the sign and name, never content', () => {
 
 test('Paper HTML escapes names and keeps the identity readable without colour', () => {
   const html = I.identityHtml({ id: 'x', name: 'Q&A <b>', colour: '#123456', icon: 'speaking' });
+  assert.ok(/<svg class="aid-svg"[^>]*>.*<\/svg>Q&amp;A/.test(html), 'the icon shows before the name on paper');
   assert.match(html, /Q&amp;A &lt;b&gt;/);
   assert.match(html, /class="ex-aid" style="--aid:#123456"/);
   // A pale colour is darkened, so white words on it can be read.

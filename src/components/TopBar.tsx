@@ -298,8 +298,10 @@ export function AppMark({ title, path, file, app: appKey, note, menus, beside }:
   // The bar takes the app's colour (src/identity.css): a light tint, its lines a little deeper, and the
   // main button and open items in the deep shade, which white text on it reads against at 4.5:1.
   useAppColour(learner ? null : app.color);
+  const mark = useRef<HTMLDivElement>(null);
+  useMenusFit(mark, menus !== undefined);
   return (<>
-    <div className={'suite-mark' + (home ? ' is-home' : '') + (menus !== undefined ? ' has-menus' : '')} style={{ ['--app' as string]: app.color }}>
+    <div ref={mark} className={'suite-mark' + (home ? ' is-home' : '') + (menus !== undefined ? ' has-menus' : '')} style={{ ['--app' as string]: app.color }}>
       <Link to={learner ? '/' : up.to} state={learner ? undefined : up.state} className={'suite-icon' + (back ? ' can-back' : '')} aria-label={home || learner ? 'ELT Suite Home' : `Back to ${up.label}`} data-tip={home ? 'Home' : learner ? 'Home' : `Back to ${up.label}`}>
         {icon}
         {back && <span className="suite-back" aria-hidden="true"><UiIcon name="back" size={16} /></span>}
@@ -328,6 +330,35 @@ export function AppMark({ title, path, file, app: appKey, note, menus, beside }:
     {/* A file's menus (File, Edit, View…) are a row of their own under the title row, across the bar. */}
     {menus !== undefined && <div className="suite-menu-row suite-menus">{menus}</div>}
   </>);
+}
+
+// Do a file's menus fit under its name, beside the buttons at the right? Where they don't (a narrow window,
+// several people in the document), the bar gives them a line of their own (data-top-tall, src/identity.css).
+function useMenusFit(mark: RefObject<HTMLDivElement>, on: boolean) {
+  useLayoutEffect(() => {
+    const bar = mark.current?.parentElement, row = bar?.querySelector<HTMLElement>(':scope > .suite-menu-row');
+    if (!on || !bar || !row) return;
+    const root = document.documentElement;
+    const lefts = (el: Element): number[] => {
+      if (el === mark.current || el === row) return [];
+      const r = el.getBoundingClientRect();
+      if (getComputedStyle(el).display === 'contents') return [...el.children].flatMap(lefts);
+      return r.width > 0 && r.height > 0 ? [r.left] : [];
+    };
+    const fit = () => {
+      const menu = row.querySelector<HTMLElement>('.document-menubar');
+      if (!menu || !bar.offsetWidth) return;
+      const last = menu.lastElementChild?.getBoundingClientRect(), first = menu.firstElementChild?.getBoundingClientRect();
+      const width = last && first ? last.right - first.left : 0;
+      const end = bar.getBoundingClientRect().left + 48 + width + 12;
+      root.toggleAttribute('data-top-tall', end > Math.min(...[...bar.children].flatMap(lefts), Infinity));
+    };
+    const ro = new ResizeObserver(fit), mo = new MutationObserver(fit);
+    ro.observe(bar);
+    mo.observe(bar, { childList: true, subtree: true });
+    fit();
+    return () => { ro.disconnect(); mo.disconnect(); root.removeAttribute('data-top-tall'); };
+  }, [mark, on]);
 }
 
 // The app's colour for the bar and the start page's side list, on the page root so both can use it.

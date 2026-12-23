@@ -75,12 +75,12 @@ try {
   assert.equal(await dialog.locator('.ss-source__preview').count(), 0, 'The workbench uses the whole width for source.');
   await page.screenshot({ path: 'outputs/suite-script/structure-editor-activity.png' });
   await source.fill(initial.replace('Learner B original.', 'Learner B autosaved.'));
-  await dialog.getByRole('button', { name: 'Saved', exact: true }).waitFor();
+  await dialog.locator('.ss-source__status button[data-state=saved]').waitFor();
   assert.match(await page.evaluate(scene => JSON.stringify(JSON.parse(localStorage.mockfs)[`classes/${scene.classId}/items/${scene.lessonId}/tasks/${scene.b}/private/body`]), scene), /Learner B autosaved\./);
   await source.fill(initial.replace('Learner B original.', 'Learner B revised.'));
-  await dialog.getByRole('button', { name: 'Saved', exact: true }).waitFor();
+  await dialog.locator('.ss-source__status button[data-state=saved]').waitFor();
   assert.match(await page.evaluate(scene => JSON.stringify(JSON.parse(localStorage.mockfs)[`classes/${scene.classId}/items/${scene.lessonId}/tasks/${scene.b}/private/body`]), scene), /Learner B revised\./);
-  await dialog.getByRole('button', { name: 'Saved', exact: true }).waitFor();
+  await dialog.locator('.ss-source__status button[data-state=saved]').waitFor();
   const working = await source.inputValue();
   await source.fill(working.slice(0, -1));
   const syntaxRecovery = dialog.getByRole('dialog', { name: 'SuiteScript needs a correction' });
