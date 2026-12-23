@@ -51,6 +51,9 @@ import * as Y from 'yjs';
 import { onValue, push, set, update } from 'firebase/database';
 import { HighlightTool } from '../editor/Highlight';
 import { suggestFor } from '../editor/addCatalogue';
+import { AutoCorrect, isAsWritten, toggleAsWritten } from './writing/autoCorrect';
+import { useCorrections } from './writing/settings';
+import { CorrectionsWindow } from './writing/CorrectionsWindow';
 import { docCommands, DOC_GROUPS, DOC_NODES, PRON_KEYS, PIC_EVENT, addPictures, pickPictures } from './docKit';
 import { PictureDialog } from '../editor/Picture';
 import { SlashMenu, useSlash, SUITE_TYPES } from '../editor/TaskEditor';
@@ -316,10 +319,12 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
     return () => window.removeEventListener(PIC_EVENT, f);
   }, []);
 
+  const corrections = useCorrections(me.uid, !!profileTeacher), [correctionsOpen, setCorrectionsOpen] = useState(false);
   const editor = useEditor(
     {
       extensions: [
         ...DOC_NODES,
+        AutoCorrect.configure({ suggesting: () => (live.current.mode === 'suggest' ? live.current.author.by : null) }),
         SuggestIns,
         SuggestDel,
         CommentMark,
@@ -1126,6 +1131,7 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
             'sep',
             command('highlight', () => { if (editor.isActive('highlight')) editor.chain().focus().unsetMark('highlight').run(); else editor.chain().focus().setMark('highlight', { color: 'yellow' }).run(); }),
             { label: 'Text colour', icon: 'textColour', items: textColourItems(editor) },
+            ...(profileTeacher ? [{ label: 'Keep as written', icon: 'text', checked: isAsWritten(editor), disabled: editor.state.selection.empty, keys: ['mistake', 'learner error', 'ignore spelling', 'no corrections', 'deliberate'], run: () => toggleAsWritten(editor) }] : []),
             'sep',
             { label: 'Bigger text', icon: 'text', run: () => { stepTextSize(editor, 1, layout.pt); } },
             { label: 'Smaller text', icon: 'text', run: () => { stepTextSize(editor, -1, layout.pt); } },
@@ -1179,6 +1185,7 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
           ] },
           { label: 'Contributions', icon: 'contributions', run: () => showNotes('people') },
           'sep',
+          { label: 'Automatic corrections…', icon: 'changeCase', keys: ['autocorrect', 'smart quotes', 'curly quotes', 'replace as you type', 'typos', 'shortcuts for words'], run: () => setCorrectionsOpen(true) },
           { label: 'Check accessibility…', icon: 'accessibility', keys: ['alternative text', 'alt text', 'contrast', 'headings', 'screen reader'], run: a11y.open },
         ] },
         ...((editor: Editor): DocumentMenus => [{ label: 'Table', items: [
@@ -1193,6 +1200,7 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
       ]} oneButton={phone} help={['sep', command('help', () => window.dispatchEvent(new Event('elt-open-help')))]} />)}
       {layout.styles && <style>{stylesCss(layout.styles, `[data-doc-styles="${docKey.replace(/[^\w-]/g, '')}"] .ProseMirror`, (c) => textColor(c) ?? c, true)}</style>}
       {charsOpen && <SpecialChars onPick={(c) => { writingIn.chain().focus().insertContent(c).run(); }} onClose={() => setCharsOpen(false)} />}
+      {correctionsOpen && <CorrectionsWindow uid={me.uid} teacher={!!profileTeacher} value={corrections.value} save={corrections.save} onClose={() => setCorrectionsOpen(false)} />}
       {copyToast && <Toast message={copyToast} onDismiss={() => setCopyToast('')} />}
       {personOpen && <PersonPicker anchor={personAnchor} people={Object.entries({ ...who, ...Object.fromEntries(people.filter(person => person.uid).map(person => [person.uid!, person])) }).map(([uid, person]) => ({ uid, name: person.name, color: person.color, online: people.some(current => current.uid === uid) }))} onPick={(person) => { setPersonOpen(false); const at = personTrigger.current; const insert = [{ type: 'personChip', attrs: { uid: person.uid, name: person.name, color: person.color } }, { type: 'text', text: ' ' }]; if (at !== null && at < editor.state.doc.content.size && editor.state.doc.textBetween(at, at + 1) === '@') editor.chain().focus().insertContentAt({ from: at, to: at + 1 }, insert).run(); else editor.chain().focus().insertContent(insert).run(); personTrigger.current = null; }} onClose={() => { setPersonOpen(false); personTrigger.current = null; editor.commands.focus(); }} />}
       {page && documentTools.panel}
@@ -1263,7 +1271,7 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
       {inPanes(<div className={'cd-main' + (page && (docked || !showSide) ? ' no-side' : '') + (page ? ' has-nav' + (navCollapsed || narrow ? ' nav-collapsed' : '') : '')}>
         {narrow && navOver && <div className="cd-scrim" onClick={() => setNavOver(false)} />}
         {page && (!narrow || navOver) && <DocNav doc={session.doc} tabs={tabs} current={tabId} onTab={(id) => (openTab(id), setNavOver(false))} heads={heads} onHeading={(i) => (goHeading(heads[i], i), setNavOver(false))} bookmarks={bookmarksOf(editor.state.doc)} onBookmark={(id) => (goBookmark(id), setNavOver(false))} canEdit={eff === 'edit' && !locked} collapsed={!narrow && navCollapsed} onCollapse={(v) => (narrow ? setNavOver(!v) : setNavCollapsed(v))} />}
-        <div className={'cd-page' + (paged ? ' pg-on' : '')} onMouseDown={writing && !viewing && !sourceOpen && !inRunning ? (e) => clickOnPage(editor, e) : undefined}>
+        <div className={'cd-page' + (paged ? ' pg-on' : '') + (profileTeacher ? ' cd-teaching' : '')} onMouseDown={writing && !viewing && !sourceOpen && !inRunning ? (e) => clickOnPage(editor, e) : undefined}>
           {!page && <DocTabStrip tabs={tabs} current={tabId} onTab={openTab} />}
           {!page && heads.length > 0 && (
             <div className={'cd-toc' + (toc ? ' open' : '')}>
@@ -1372,6 +1380,7 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
           extra={[
             { label: 'Comment', icon: 'comment', hint: COMMENT_KEY, run: startComment, show: !!quote && canComment },
             { label: 'Footnote', icon: 'footnote', hint: commandHint('footnote'), run: () => { editor.chain().focus().setTextSelection(editor.state.selection.to).insertContent({ type: 'footnote', attrs: { text: '' } }).run(); }, show: eff === 'edit' },
+            { label: isAsWritten(editor) ? 'Correct as usual' : 'Keep as written', icon: 'text', run: () => toggleAsWritten(editor), show: !!profileTeacher && eff === 'edit' && !editor.state.selection.empty },
             { label: 'Paragraph', icon: 'styles', items: [
               { label: 'Normal text', icon: 'text', hint: commandHint('normalText'), run: () => editor.chain().focus().setParagraph().run(), show: !editor.isActive('paragraph') },
               { label: 'Heading 1', icon: 'heading', hint: commandHint('heading1'), run: () => editor.chain().focus().setHeading({ level: 1 }).run(), show: !editor.isActive('heading', { level: 1 }) },

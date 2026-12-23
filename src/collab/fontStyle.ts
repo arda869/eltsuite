@@ -10,6 +10,9 @@ export const FontStyle = Mark.create({
     return {
       family: { default: null, parseHTML: (el) => (el as HTMLElement).style.fontFamily?.replace(/["']/g, '') || null },
       pt: { default: null, parseHTML: (el) => parseFloat((el as HTMLElement).style.fontSize) || null },
+      // Kept as written: a mistake left on purpose. Nothing corrects it and the spelling check passes over it
+      // (writing/). Part of this mark, not one of its own: an older copy of the app would delete words with a mark it doesn't know.
+      asWritten: { default: null, parseHTML: (el) => (el as HTMLElement).hasAttribute('data-as-written') || null, renderHTML: (a) => (a.asWritten ? { 'data-as-written': '', spellcheck: 'false' } : {}) },
     };
   },
   parseHTML() {

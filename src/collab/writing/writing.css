@@ -1,0 +1,18 @@
+/* A word just put right: a thin line under it, on screen only, until the next one. */
+.ac-fixed { text-decoration: underline 1px var(--accent, #3d62a8); text-underline-offset: 3px; }
+/* Words kept as written show it to teachers only: a learner must not be told where the mistakes are. */
+.cd-teaching [data-as-written] { background: repeating-linear-gradient(90deg, color-mix(in srgb, currentColor 55%, transparent) 0 2px, transparent 2px 5px) left bottom / 100% 1px no-repeat; }
+@media print { .cd-teaching [data-as-written] { background: none; } }
+.ac-win { --wn-w: 620px; --wn-h: 640px; }
+.ac-page { display: grid; gap: 16px; align-content: start; }
+.ac-list { display: grid; margin: 0; padding: 0; list-style: none; }
+.ac-list label { display: flex; align-items: center; gap: 12px; min-height: 44px; border-bottom: 1px solid var(--hair, var(--line)); }
+.ac-list label > span { flex: 1; min-width: 0; }
+.ac-list b { font-weight: 600; }
+.ac-list small { display: block; color: var(--muted); font-size: 12.5px; }
+.ac-own h3 { margin: 0 0 4px; font: 700 14px var(--sans); }
+.ac-own .hint { margin: 0 0 8px; }
+.ac-row { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr) 36px; gap: 8px; margin-bottom: 8px; align-items: center; }
+.ac-row input { height: 36px; min-width: 0; width: 100%; box-sizing: border-box; }
+.ac-row .ac-x { width: 36px; height: 36px; padding: 0; display: grid; place-items: center; }
+.ac-head { color: var(--muted); font-size: 12.5px; margin-bottom: 4px; }
