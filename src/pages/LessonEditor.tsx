@@ -162,7 +162,7 @@ import { LIVE_POPOUT_SIZES, PopoutSizeSwitch } from '../components/PopoutSizeSwi
 import { useEngine } from '../lib/callEngine';
 import { JoinProjector } from '../components/JoinProjector';
 import { drawShared, useSharedPicks } from '../lib/picks';
-import { followWay, picksIn, setTaskHasWay, spacesIn } from '../lib/followWay';
+import { followWay, picksIn, setTaskHasWay, spacesIn, VisitedSpace } from '../lib/followWay';
 import { PickPlay } from '../components/PickPlay';
 import { useClassmates } from '../lib/learners';
 import { applyAccess, familyOf, isVariant, LEVELS, makeVariant, roleOf, ROLE_NAMES, unlinkVariant, useClassLevels, useGroupSets, useTaskBodies } from '../lib/groups';
@@ -172,7 +172,7 @@ import { TaskPane } from '../components/TaskPane';
 import { ElementPaneOpener, ElementTabs } from '../editor/ElementTab';
 import { ChoicePicker, wayChoices } from '../components/TaskPane';
 import { CopyCursors, CopyRow, Faces, facesIn } from '../components/Copies';
-import { CLASS_COPY, isLearnerCopy } from '../lib/copies';
+import { CLASS_COPY, groupsFor, isLearnerCopy } from '../lib/copies';
 import { clearCopy } from '../lib/copyStore';
 import { setTaskWay, useTeachCopies, VisitedRoom } from '../lib/teachCopies';
 import type { Interaction } from '../lib/interaction';
@@ -842,21 +842,22 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
   // Who plays a pack of cards is the task's way of working: chosen under Teach live, not in its settings (lib/followWay.ts).
   const pickMain = task ? fam[0] ?? task : undefined;
   const pickWayNow: Interaction | undefined = way ?? (pickMain ? interactionOf(pickMain) : undefined);
+  const wayGroups = task ? groupsFor({ task, tasks, sets: groupSets, liveSet: live?.groupSetId })?.id : undefined;
   const taskHasWay = item?.type === 'lesson' && !task?.exam && canTeachLive(modeOfItem(item));
   useEffect(() => { setTaskHasWay(taskHasWay); return () => setTaskHasWay(false); }, [taskHasWay]);
   // Its drawing boards and shared documents are for the same people as the task, in every version, whichever
   // menu the way was chosen in. Nothing is written until the teacher has chosen a way.
   useEffect(() => {
     if (!taskHasWay || !canEdit || viewer || !pickMain?.interaction || !task || !draft) return;
-    const to = interactionOf(pickMain), next = followWay(draft.content, to, pickMain.grouping);
+    const to = interactionOf(pickMain), next = followWay(draft.content, to, wayGroups);
     if (next !== draft.content) { change({ content: next }); setEditorKey(task.id + ':' + Date.now() + ':way'); }
     void Promise.all([
       // A version kept private has its words elsewhere: it catches up when the teacher opens it.
-      ...fam.filter((f) => f.id !== task.id && f.content && !f.restricted).map((f) => { const c = followWay(f.content!, to, pickMain.grouping); return c === f.content ? undefined : setTaskFlags(classId, itemId, f.id, { content: c }); }),
+      ...fam.filter((f) => f.id !== task.id && f.content && !f.restricted).map((f) => { const c = followWay(f.content!, to, wayGroups); return c === f.content ? undefined : setTaskFlags(classId, itemId, f.id, { content: c }); }),
       // Who may open each document (functions/collab/access.js) goes by the class's list of them.
       ...(isFile ? [] : spacesIn(next).filter((n) => n.type === 'collab' && n.attrs?.docKey).map((n) => setDoc(doc(db, 'classes', classId, 'collabs', String(n.attrs!.docKey)), { scope: n.attrs!.scope, groupSet: n.attrs!.groupSet || '' }, { merge: true }))),
     ]).catch(() => tell('We couldn’t save that just now. Check your connection and try again.'));
-  }, [taskHasWay, pickMain?.interaction, pickMain?.grouping, task?.id, fam.length, !!draft, canEdit, viewer]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [taskHasWay, pickMain?.interaction, wayGroups, task?.id, fam.length, !!draft, canEdit, viewer]); // eslint-disable-line react-hooks/exhaustive-deps
   const clearCopyNow = async () => {
     if (!copies.active || !copies.main) return;
     const name = copies.active.id === CLASS_COPY ? 'the class’s' : `${copies.active.name}’s`;
@@ -1556,7 +1557,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
                   )}
                 </div>
                 <div className="frame-body">
-                  <LessonTaskSurface content={draft.content} classId={media} layout={task.layout} colScroll={task.colScroll} onExit={flush} after={!viewer && task.kind !== 'section' && item?.type === 'lesson' && <LessonStart
+                  <LessonTaskSurface content={draft.content} classId={media} classmates={classmates} layout={task.layout} colScroll={task.colScroll} onExit={flush} after={!viewer && task.kind !== 'section' && item?.type === 'lesson' && <LessonStart
                     lesson={(isFile ? 'file/' + itemId : `${classId}/${itemId}`) + (rawTasks.length > 1 ? '/' + task.id : '')}
                     task={rawTasks.length > 1}
                     blank={isBlankTask({ ...draft, kind: task.kind, identity: task.identity })}
@@ -2270,7 +2271,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
                   {!preview && <AnnotationLayer container={teachBodyRef} annotations={teacherAnns} classId={classId} taskId={task.id} canAnnotate={teachingHere && inkMode === 'off'} me={{ uid: user?.uid ?? '', name: (user?.displayName || 'Teacher').split(' ')[0], teacher: true }} />}
                   {!preview && copies.active && <CopyCursors body={teachBodyRef} people={copies.here} self={user?.uid ?? ''} version={task.id} onMove={copies.move} sig={copies.responses} />}
                   {!preview && fam.length > 1 && famMain && <TeacherVersionComparison classId={classId} itemId={itemId} taskId={famMain.id} />}
-                  <LocalLearnerPreviewMode.Provider value={preview && isFile ? Math.max(0, fam.findIndex(version => version.id === task.id)) : null}><LocalActivityMode.Provider value={preview}><VisitedRoom.Provider value={preview ? null : copies.room}><TaskRenderer
+                  <VisitedSpace.Provider value={!preview && copies.active ? (copies.active.id.startsWith('g-') ? copies.active.id.slice(2) : isLearnerCopy(copies.active.id) ? copies.active.people[0]?.id ?? null : null) : null}><LocalLearnerPreviewMode.Provider value={preview && isFile ? Math.max(0, fam.findIndex(version => version.id === task.id)) : null}><LocalActivityMode.Provider value={preview}><VisitedRoom.Provider value={preview ? null : copies.room}><TaskRenderer
                     content={previewKey?.content ?? null}
                     responses={!preview && copies.active ? copies.responses : previewResponses}
                     onChange={(id, v) => (!preview && copies.active ? copies.write(id, v) : setPreviewResponses((r) => ({ ...r, [id]: v })))}
@@ -2292,7 +2293,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
                     pickTogether={pickWayNow === 'class'}
                     onSharedDraw={(pickId, next, seq) => drawShared(classId, task.id, pickId, next.h, next.b, seq, live?.teacherName || 'Teacher').catch((e) => console.error(e))}
                     onSharedReset={(pickId) => drawShared(classId, task.id, pickId, [], [], (sharedPicks[pickId]?.seq ?? 0) + 1, '').catch((e) => console.error(e))}
-                  /></VisitedRoom.Provider></LocalActivityMode.Provider></LocalLearnerPreviewMode.Provider>
+                  /></VisitedRoom.Provider></LocalActivityMode.Provider></LocalLearnerPreviewMode.Provider></VisitedSpace.Provider>
                 </div>
                 <div className="frame-foot">
                   {preview && lessonStyleOf(c) === 'young' && previewKey && (() => {

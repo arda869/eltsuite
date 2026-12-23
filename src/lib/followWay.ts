@@ -3,7 +3,7 @@
 // task's way as it is played; a drawing board and a shared document keep who they are for (`scope`), because
 // their boards, documents and who may open them hang on it, so followWay() writes the task's way there.
 // Outside a lesson taught live (a Collab document, an exam) there is no such choice, and the element's own stands.
-import { useSyncExternalStore } from 'react';
+import { createContext, useSyncExternalStore } from 'react';
 import type { JSONContent } from '@tiptap/core';
 import type { Interaction } from '../communicative/interactionRules';
 
@@ -51,3 +51,6 @@ export function followWay(content: JSONContent, way: Interaction, grouping?: str
   const next = content.content.map((c) => followWay(c, way, grouping));
   return next.some((c, i) => c !== content.content![i]) ? { ...content, content: next } : content;
 }
+
+/** The learner or group whose copy the teacher is in while teaching: its board and document open, with no second menu to find them. */
+export const VisitedSpace = createContext<string | null>(null);

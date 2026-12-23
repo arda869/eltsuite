@@ -1,5 +1,6 @@
 import { NSelect } from './Select';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useContext, useEffect, useState, type ReactNode } from 'react';
+import { VisitedSpace } from '../lib/followWay';
 import { createPortal } from 'react-dom';
 import { onValue, ref, set } from 'firebase/database';
 import { rtdb } from '../lib/firebase';
@@ -19,6 +20,7 @@ export function BoardTask({ a, me, classmates }: { a: BoardAttrs2; me?: BoardMe;
   const scope = a.scope ?? 'class';
   const set0 = sets.find((s) => s.id === a.groupSet) ?? (scope === 'group' ? sets[0] : undefined);
   const [pick, setPick] = useState('');
+  const visited = useContext(VisitedSpace);
   if (!me || !a.id) return <div className="drawboard-empty hint">The board opens during the lesson.</div>;
   const teacher = !!me.teacher;
   let boardId = a.id;
@@ -26,10 +28,11 @@ export function BoardTask({ a, me, classmates }: { a: BoardAttrs2; me?: BoardMe;
   if (scope !== 'class') {
     if (teacher) {
       const options = scope === 'group' ? (set0?.groups ?? []).map((g) => ({ id: g.id, name: g.name })) : classmates ?? [];
-      const cur = pick || options[0]?.id || '';
+      const there = options.some((o) => o.id === visited);
+      const cur = there ? visited! : pick || options[0]?.id || '';
       if (!options.length) return <p className="hint">{scope === 'group' ? 'Make groups for this class first.' : 'No learners in this class yet.'}</p>;
       boardId = `${a.id}~${scope === 'group' ? 'g' : 'l'}${cur}`;
-      head = (
+      head = there ? null : (
         <NSelect className="cd-pick" value={cur} onChange={(e) => setPick(e.target.value)} aria-label={scope === 'group' ? 'Group' : 'Learner'}>
           {options.map((o) => (
             <option key={o.id} value={o.id}>
