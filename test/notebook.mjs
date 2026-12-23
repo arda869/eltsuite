@@ -3,12 +3,14 @@ import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
 
 const BASE = process.env.SMOKE_BASE_URL || 'http://localhost:5980';
-const browser = await chromium.launch();
+// One process for every tab: the stand-in database is one localStorage entry, and two processes writing it at the
+// same moment lose one of the writes, which the real one never does.
+const browser = await chromium.launch({ args: ['--process-per-site'] });
 const errors = [];
 async function open(context, path) {
   const p = await context.newPage();
   p.on('pageerror', (e) => errors.push(String(e.stack || e)));
-  p.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource|ERR_/.test(m.text())) errors.push(m.text()); });
+  p.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource|ERR_|collab Error: PERMISSION_DENIED/.test(m.text())) errors.push(m.text()); });
   await p.goto(BASE + path);
   await p.waitForFunction(() => window.__mockDone, null, { timeout: 60000 });
   return p;
@@ -93,7 +95,28 @@ try {
   await t.locator('.cnb-note', { hasText: said }).waitFor({ timeout: 60000 });
   await t.locator('.cnb-ink path').first().waitFor({ state: 'attached' });
 
-  // The connection drops, the page is closed, and what was written still reaches everyone.
+  // The connection drops while the teacher writes, and the page is closed: the words are kept, and reach everyone later.
+  await t.evaluate(() => sessionStorage.setItem('mockrtdb-faults', JSON.stringify([{ path: 'notebookPages', count: 9999, code: 'PERMISSION_DENIED' }])));
+  await t.locator('.cnb-note', { hasText: 'New words' }).locator('.ProseMirror').click();
+  await t.waitForTimeout(200); await t.keyboard.press('Control+End'); await t.keyboard.type(' to keep');
+  await t.locator('.cnb-problem').waitFor();
+  assert.equal(await m.getByText('New words to keep').count(), 0);
+  t.on('dialog', (d) => d.accept());
+  await t.evaluate(() => sessionStorage.removeItem('mockrtdb-faults'));
+  await t.reload();
+  await t.locator('.cnb-note', { hasText: 'New words to keep' }).waitFor({ timeout: 60000 });
+  await m.locator('.cnb-note', { hasText: 'New words to keep' }).waitFor();
+
+  // A picture dropped on the page is seen by everyone.
+  await t.evaluate(async () => {
+    const c = document.createElement('canvas'); c.width = 900; c.height = 500; const g = c.getContext('2d'); g.fillStyle = '#3d6fb6'; g.fillRect(0, 0, 900, 500);
+    const f = new File([await new Promise((r) => c.toBlob(r, 'image/png'))], 'sea.png', { type: 'image/png' }), dt = new DataTransfer(); dt.items.add(f);
+    const el = document.querySelector('.cnb-sheet'), r = el.getBoundingClientRect(), at = { bubbles: true, cancelable: true, dataTransfer: dt, clientX: r.x + 500, clientY: r.y + 400 };
+    el.dispatchEvent(new DragEvent('dragover', at)); el.dispatchEvent(new DragEvent('drop', at));
+  });
+  await m.waitForFunction(() => document.querySelector('.cnb-pic img')?.naturalWidth > 0);
+
+  // Another page.
   await t.locator('.cnb-pages .cnb-add').click();
   await t.waitForFunction(() => document.querySelectorAll('.cnb-page').length === 2);
   await m.waitForFunction(() => document.querySelectorAll('.cnb-page').length === 2);

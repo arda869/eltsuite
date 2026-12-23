@@ -6,7 +6,7 @@ export function lessonsInOrder(topics: Topic[], items: Item[]): Lesson[] {
   const by = (a: { order: number }, b: { order: number }) => a.order - b.order, sorted = [...topics].sort(by);
   const lessons = items.filter((i) => i.type === 'lesson').sort(by);
   return [...sorted.flatMap((t) => lessons.filter((i) => i.topicId === t.id)), ...lessons.filter((i) => !i.topicId || !topics.some((t) => t.id === i.topicId))]
-    .map((i) => ({ id: i.id, title: i.title || 'Untitled lesson', hidden: !!i.hidden || !!topics.find((t) => t.id === i.topicId)?.hidden }));
+    .map((i) => ({ id: i.id, title: i.title || 'Untitled lesson', order: Math.max(0, Math.round(i.order) || 0), hidden: !!i.hidden || !!topics.find((t) => t.id === i.topicId)?.hidden }));
 }
 
 /** The open page stays in the address, so a link or a reload opens it. `tab`: the class page's tab; null when it closes. */

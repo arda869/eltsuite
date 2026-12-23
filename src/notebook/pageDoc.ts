@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import * as Y from 'yjs';
 import { ySyncPluginKey } from 'y-prosemirror';
 import { RtdbProvider } from '../collab/provider';
@@ -33,7 +33,7 @@ export class PageDoc {
   private byId = new Map<string, Item>();
   private heard = new Set<() => void>();
 
-  constructor(classId: string, public pid: string, private me: Me, writable: boolean) {
+  constructor(classId: string, public pid: string, readonly me: Me, writable: boolean) {
     this.provider = new RtdbProvider(pageKey(classId, pid), this.doc, me.uid, writable, me.teacher);
     this.undo = new Y.UndoManager([this.items, this.look], { trackedOrigins: new Set([MINE, ySyncPluginKey]), captureTimeout: 600, captureTransaction: (tr) => tr.meta.get('addToHistory') !== false });
     this.items.observeDeep(this.read);
@@ -132,7 +132,7 @@ export function usePeople(page: PageDoc | null): Person[] {
     const read = () => {
       due = false;
       if (!on) return;
-      const now = [...aw.getStates()].filter(([id, s]) => id !== page.doc.clientID && (s.user as { name?: string } | undefined)?.name).map(([id, s]): Person => {
+      const now = [...aw.getStates()].filter(([id, s]) => id !== page.doc.clientID && (s.user as { name?: string } | undefined)?.name && (s.user as { uid?: string }).uid !== page.me.uid).map(([id, s]): Person => {
         const u = s.user as { uid: string; name: string; color: string }, n = s.cnb as { sel?: string[]; ink?: Person['ink'] } | undefined;
         return { id, uid: u.uid, name: u.name, color: u.color, sel: n?.sel, ink: n?.ink };
       }), key = JSON.stringify(now);

@@ -160,14 +160,14 @@ export const PageCanvas = forwardRef<CanvasHandle, {
   // On a small screen the page opens as wide as what is on it.
   const widest = useRef(0);
   widest.current = extent.w;
-  const fit = useCallback(() => { const el = scroller.current; if (el) setZoom(Math.max(0.4, Math.min(1, el.clientWidth / Math.max(320, widest.current + 24)))); }, [setZoom]);
-  useEffect(() => { page.provider.whenSynced(() => { if ((scroller.current?.clientWidth ?? 999) < 640) window.setTimeout(fit, 60); }); }, [page, fit]);
+  const fit = useCallback((least = 0.3) => { const el = scroller.current; if (el) setZoom(Math.max(least, Math.min(1, el.clientWidth / Math.max(320, widest.current + 24)))); }, [setZoom]);
+  useEffect(() => { page.provider.whenSynced(() => { if ((scroller.current?.clientWidth ?? 999) < 640) window.setTimeout(() => fit(0.6), 60); }); }, [page, fit]);
 
   const newNote = useCallback(() => {
     const low = page.all().filter((i) => i.k !== 'ink').reduce((m, i) => { const b = box(i); return Math.max(m, b.y + b.h); }, 0);
     makeNote(LEFT, low ? low + 20 : TOP);
   }, [box, makeNote, page]);
-  useImperativeHandle(handle, () => ({ newNote, addPicture, removeSelected: () => removeItems(now.current.sel), fit }), [newNote, addPicture, removeItems, fit]);
+  useImperativeHandle(handle, () => ({ newNote, addPicture, removeSelected: () => removeItems(now.current.sel), fit: () => fit() }), [newNote, addPicture, removeItems, fit]);
 
   // Zoom with Ctrl and the wheel, or two fingers, towards the pointer.
   const zoomAt = useCallback((z: number, cx: number, cy: number) => {
@@ -278,7 +278,7 @@ export const PageCanvas = forwardRef<CanvasHandle, {
     return { x, y, w: Math.max(...b.map((k) => k.x + k.w)) - x, h: Math.max(...b.map((k) => k.y + k.h)) - y };
   };
   const pageDown = (e: RPointer) => {
-    if (e.button || (e.target as Element).closest('.cnb-note, .cnb-head, .cnb-chosen')) return;
+    if (e.button || (e.target as Element).closest('.cnb-note, .cnb-head, .cnb-chosen, .cnb-layer')) return;
     const start = at(e), hit = [...now.current.items].reverse().find((i) => i.k === 'shape' && touches(i, start.x, start.y, 5 / zoom));
     if (hit) return startMove(e, hit.id);
     if (e.pointerType !== 'mouse') return;
@@ -292,7 +292,7 @@ export const PageCanvas = forwardRef<CanvasHandle, {
     });
   };
   const pageClick = (e: React.MouseEvent) => {
-    if (dragged.current || (e.target as Element).closest('.cnb-note, .cnb-head, .cnb-chosen, .cnb-pic')) return;
+    if (dragged.current || (e.target as Element).closest('.cnb-note, .cnb-head, .cnb-chosen, .cnb-pic, .cnb-layer')) return;
     const p = at(e);
     if (now.current.items.some((i) => i.k === 'shape' && touches(i, p.x, p.y, 5 / zoom))) return;
     if (now.current.sel.length || (now.current.active && !writes)) { setSel([]); leave(null); return; }
@@ -303,10 +303,13 @@ export const PageCanvas = forwardRef<CanvasHandle, {
     if (e.target !== sheet.current) return;
     if (e.key === 'Enter') { e.preventDefault(); newNote(); }
     else if (now.current.sel.length) itemKey(e, now.current.sel[0]);
+    // Typing with no note open starts one, and the letter goes into it.
+    else if (e.key.length === 1 && e.key !== ' ' && !e.ctrlKey && !e.metaKey && !e.altKey && writes && tool.k === 'type') newNote();
   };
   // Escape: out of a note, then nothing chosen.
   const escape = (e: React.KeyboardEvent) => {
-    if (e.key !== 'Escape' || e.defaultPrevented) return;
+    // The text itself always marks Escape as dealt with. An open list or window of its own stops it before it gets here.
+    if (e.key !== 'Escape' || (e.defaultPrevented && !(e.target as Element).closest('.cnb-text'))) return;
     if (now.current.active) { const id = now.current.active; e.stopPropagation(); leave(null); if (page.get(id)) setSel([id]); sheet.current?.focus({ preventScroll: true }); }
     else if (now.current.sel.length) { e.stopPropagation(); setSel([]); }
   };
@@ -342,14 +345,20 @@ export const PageCanvas = forwardRef<CanvasHandle, {
           {items.map((i) => (i.k === 'pic' ? <PicBox key={i.id} classId={classId} item={i} off={off(i.id)} size={widen?.id === i.id ? widen : i} chosen={sel.includes(i.id)} who={others.get(i.id)?.[0]} onDown={(e) => startMove(e, i.id)} onKey={(e) => itemKey(e, i.id)} /> : null))}
           {items.map((i) => (i.k === 'note' ? <NoteBox key={i.id} page={page} item={i} user={user} writes={writes} mayMove={writes && page.mayChange(i)} active={active === i.id} selected={sel.includes(i.id)} others={others.get(i.id) ?? NONE}
             dx={off(i.id).dx} dy={off(i.id).dy} w={widen?.id === i.id ? widen.w : i.w} fresh={fresh === i.id} space={classId} onEditor={editing} onHeight={onHeight} onMove={startMove} onWiden={startWiden} onKey={itemKey} onLink={onLink} onPictures={pictureBy} /> : null))}
+          {/* The highlighter's strokes are apart, so the words under them stay as dark as they were. */}
+          <svg className="cnb-ink is-marks" width={w} height={h} aria-hidden="true">
+            {items.map((i) => (i.k === 'ink' && i.m ? <g key={i.id} data-ink={i.id} transform={`translate(${off(i.id).dx + i.x} ${off(i.id).dy + i.y})`}><Stroke p={i.p} c={i.c} s={i.s} m /></g> : null))}
+            {people.map((p) => p.ink?.m && <g key={p.id}><Stroke {...p.ink} /></g>)}
+            {draw && tool.k === 'marker' && <Stroke p={draw.p} c={tool.c} s={tool.s} m />}
+          </svg>
           <svg className="cnb-ink" width={w} height={h} aria-hidden="true">
             {items.map((i) => {
-              if (i.k !== 'ink' && i.k !== 'shape') return null;
+              if ((i.k !== 'ink' && i.k !== 'shape') || (i.k === 'ink' && i.m)) return null;
               const o = off(i.id), s = widen?.id === i.id && i.k === 'shape' ? { ...i, w: widen.w, h: widen.h! } : i;
               return <g key={i.id} data-ink={i.id} transform={`translate(${o.dx + (i.k === 'ink' ? i.x : 0)} ${o.dy + (i.k === 'ink' ? i.y : 0)})`}>{s.k === 'ink' ? <Stroke p={s.p} c={s.c} s={s.s} m={s.m} /> : <Shape s={s} />}</g>;
             })}
-            {people.map((p) => p.ink && <g key={p.id}><Stroke {...p.ink} /></g>)}
-            {draw && (tool.k === 'pen' || tool.k === 'marker') && <Stroke p={draw.p} c={tool.c} s={tool.s} m={tool.k === 'marker'} />}
+            {people.map((p) => p.ink && !p.ink.m && <g key={p.id}><Stroke {...p.ink} /></g>)}
+            {draw && tool.k === 'pen' && <Stroke p={draw.p} c={tool.c} s={tool.s} />}
             {draw && tool.k === 'shape' && draw.p.length > 3 && <Shape s={{ k: 'shape', id: '', by: '', t: 0, f: tool.f, x: draw.p[0], y: draw.p[1], w: draw.p[3] - draw.p[0], h: draw.p[4] - draw.p[1], c: tool.c, s: tool.s }} />}
             {draw && tool.k === 'lasso' && <polyline className="cnb-loop" points={chunk(draw.p).map((q) => q.join()).join(' ')} />}
             {draw && tool.k === 'type' && <rect className="cnb-loop" x={Math.min(draw.p[0], draw.p[3])} y={Math.min(draw.p[1], draw.p[4])} width={Math.abs(draw.p[3] - draw.p[0])} height={Math.abs(draw.p[4] - draw.p[1])} />}
@@ -383,7 +392,7 @@ function squareUp(f: ShapeItem['f'], x: number, y: number, x2: number, y2: numbe
 
 function Stroke({ p, c, s, m }: { p: number[]; c: string; s: number; m?: boolean }) {
   const d = useMemo(() => inkPath(p, s, m), [p, s, m]);
-  return <path d={d} fill={inkColour(c)} className={m ? 'cnb-marker' : undefined} />;
+  return <path d={d} fill={inkColour(c)} />;
 }
 function Shape({ s }: { s: ShapeItem }) {
   const look = { stroke: inkColour(s.c), strokeWidth: s.s, fill: 'none', strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const }, b = boxOf(s);

@@ -19,7 +19,7 @@ import { app, db, rtdb } from '../lib/firebase';
 
 export type Section = { id: string; title: string; itemId?: string | null; colour?: number | null; order: number; hidden?: boolean; shown: boolean; by: string; at: number; deletedAt?: number | null };
 export type Page = { id: string; sid: string; title: string; order: number; level: number; hidden?: boolean; locked?: boolean; shown: boolean; by: string; byName: string; at: number; deletedAt?: number | null; deletedBy?: string };
-export type Lesson = { id: string; title: string; hidden?: boolean };
+export type Lesson = { id: string; title: string; order: number; hidden?: boolean };
 export type Me = { uid: string; name: string; teacher: boolean };
 /** A section as the list shows it: a lesson nobody has written in yet has no record. */
 export type Tab = { id: string; title: string; itemId?: string; colour: number; hidden: boolean; order: number; doc?: Section; lessonHidden?: boolean };
@@ -98,7 +98,7 @@ export function tabsOf(tree: Tree, lessons: Lesson[], teacher: boolean): Tab[] {
     const id = lessonSection(l.id), d = byId.get(id);
     byId.delete(id);
     if (!teacher && !d && tree.hiddenSections[id]) return;
-    out.push({ id, title: l.title, itemId: l.id, colour: d?.colour ?? i, hidden: !!d?.hidden || !!l.hidden, lessonHidden: !!l.hidden, order: i, doc: d });
+    out.push({ id, title: l.title, itemId: l.id, colour: d?.colour ?? l.order, hidden: !!d?.hidden || !!l.hidden, lessonHidden: !!l.hidden, order: i, doc: d });
   });
   const rest = [...byId.values()].sort((a, b) => Number(!a.itemId) - Number(!b.itemId) || a.order - b.order);
   rest.forEach((d, i) => out.push({ id: d.id, title: d.title, colour: d.colour ?? lessons.length + i, hidden: !!d.hidden, order: d.order, doc: d }));
