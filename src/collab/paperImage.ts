@@ -1,3 +1,4 @@
+import { COLLAB_ACCENT } from '../lib/paperPieces';
 // A piece of the printed page as a picture, for the Word download: questions and anything else Word
 // can't hold as text keep their printed look. The print engine draws it in a hidden frame, in the
 // document's font, at the width of the page's writing area.
@@ -5,7 +6,7 @@
 let css: Promise<string> | null = null;
 function sheetStyles() {
   css ??= import('../lib/worksheetHtml').then(({ sheetCss }) =>
-    sheetCss({ header: false, key: false, qr: true, paper: 'A4', columns: 1, origin: location.origin }).replace(/@page[^}]*}/g, ''),
+    sheetCss({ header: false, key: false, qr: true, paper: 'A4', columns: 1, origin: location.origin, accent: COLLAB_ACCENT }).replace(/@page[^}]*}/g, ''),
   );
   return css;
 }

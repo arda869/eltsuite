@@ -52,6 +52,9 @@ export type ElementKind = {
    * `choice`; `same` names the option each way already is, and the rest join that list while the element
    * is untouched. Picking one of them while untouched starts it that way. */
   ownStart?: true | { choice: string; same: Record<string, string> };
+  /** Its own form is drawn in its settings (a question that rests as learners see it, src/editor/AtRest.tsx), so
+   * it has settings to open even with no panel and no choices. */
+  ownForm?: boolean;
   /** Settings opens by itself when the element is new and still empty. */
   empty?: (node: PMNode) => boolean;
 };

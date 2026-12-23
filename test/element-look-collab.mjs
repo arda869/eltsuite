@@ -24,6 +24,7 @@ try {
    made.push({kind,content:Array.isArray(out)?stored:mergeKey({type:'doc',content:stored},out.key??{}).content});
   }
   for(const kind of ['board',...parts.TYPED_KINDS])made.push({kind:'activity '+kind,content:[communicativeFixture(kind)]});
+  for(const x of await (await import('/test/element-look-extra.mjs')).extraElements())made.push(x);
   const {newSharedDoc}=await import('/src/lib/sharedDocs.ts'),{saveStart}=await import('/src/lib/fileStore.ts');
   const id=await newSharedDoc({uid:'teacher1',name:'Test teacher'},'doc','Look');await saveStart(id,'<p>A line of words.</p>');
   return {id,list:made.filter(m=>!ONLY||ONLY.includes(m.kind))};
@@ -47,7 +48,7 @@ try {
  const settled=async()=>{let last=null;for(let i=0;i<40;i++){const m=await measure();if(m&&last&&m.text===last.text&&m.height===last.height&&m.top===last.top&&i>=3)return m;last=m;await p.waitForTimeout(250);}return last;};
  const docOf=()=>p.evaluate((PAGE)=>JSON.stringify(document.querySelector(PAGE)?.editor?.getJSON()??null),PAGE);
  const rows=[],skipped=[];
- for(const {kind,skip,content} of d.list){
+ for(const {kind,skip,content,at} of d.list){
   if(skip){skipped.push(`${kind} (${skip})`);continue;}
   const safe=kind.replace(/\W+/g,'-'),errs=errors.length;
   // The element goes in the document between two plain lines. A kind that documents do not hold is dropped by the page.
@@ -65,12 +66,14 @@ try {
   const before=await settled(),docBefore=await docOf();
   if(!before){rows.push({kind,fault:'nothing shows'});continue;}
   // Click the element itself: the first thing of it on the page, a little inside its top left corner.
-  const point=kind==='dialogue'?await p.locator(PAGE+' .dl-who').first().boundingBox().then(r=>({x:r.x+r.width/2,y:r.y+r.height/2})):await p.evaluate((PAGE)=>{
+  const nodePoint=!at?null:await p.evaluate(({PAGE,type})=>{const e=document.querySelector(PAGE)?.editor;let pos=-1;e?.state.doc.descendants((n,at)=>{if(pos<0&&n.type.name===type)pos=at;return pos<0;});const dom=pos<0?null:e.view.nodeDOM(pos);const r=dom?.getBoundingClientRect?.();return r&&r.width>0?{x:r.left+Math.min(r.width/2,40),y:r.top+Math.min(r.height/2,16)}:null;},{PAGE,type:at});
+  if(at&&!nodePoint){rows.push({kind,fault:'the document does not show a '+at});continue;}
+  const point=nodePoint??(kind==='dialogue'?await p.locator(PAGE+' .dl-who').first().boundingBox().then(r=>({x:r.x+r.width/2,y:r.y+r.height/2})):await p.evaluate((PAGE)=>{
    const host=document.querySelector(PAGE),kids=[...host.children].filter(e=>e.getClientRects().length).slice(1,-1);
    const ok=r=>r&&r.width>3&&r.height>3&&r.top>=0&&r.bottom<=innerHeight;
    for(const k of kids)for(const e of [...(k.matches('.react-renderer, .pf-host')?[k]:[]),...k.querySelectorAll('.react-renderer, .pf-host, img, svg, canvas, table, input, select, textarea, button, [role="button"], [class*="chip"], [class*="card"]')])if(ok(e.getBoundingClientRect())){const r=e.getBoundingClientRect();return {x:r.left+Math.min(r.width/2,40),y:r.top+Math.min(r.height/2,16)};}
    const k=kids[0]?.getBoundingClientRect();return k?{x:k.left+Math.min(k.width/2,60),y:k.top+Math.min(k.height/2,20)}:null;
-  },PAGE);
+  },PAGE));
   if(!point){rows.push({kind,fault:'nothing to click'});continue;}
   if(SHOTS)await p.screenshot({path:`${SHOTS}/collab-${safe}-1.png`});
   await p.mouse.click(point.x,point.y);await p.waitForTimeout(400);await p.mouse.move(700,890);

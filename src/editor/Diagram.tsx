@@ -362,10 +362,15 @@ function DiagramView({ node, updateAttributes, editor, getPos, selected }: NodeV
   };
   // Every box in its place: the diagram redraws when any box changes; a box alone does not.
   const own = useRef<HTMLDivElement>(null);
+  // The boxes are put in the page after this view is first drawn: until they are all there, look again on the next
+  // frame (a few times at most), so a diagram is laid out as soon as it shows, not at the first click.
+  const [, again] = useState(0), tries = useRef(0);
   useLayoutEffect(() => {
     const fig = own.current?.closest('.dg-node');
     if (!fig) return;
     const boxes = Array.from(fig.querySelectorAll<HTMLElement>('.dg-cell')).filter((el) => el.closest('.dg-node') === fig);
+    let wait = 0;
+    if (boxes.length < n && tries.current < 20) { tries.current++; wait = requestAnimationFrame(() => again((x) => x + 1)); } else if (boxes.length >= n) tries.current = 0;
     const cells = cellsOf(node);
     const styles = cellStyles(kind, cells);
     const lay = BRANCHING.has(kind) ? layoutOf(kind, cells) : null;
@@ -378,6 +383,7 @@ function DiagramView({ node, updateAttributes, editor, getPos, selected }: NodeV
       const side = lay?.deep ? lay.places[i]?.side : 0;
       if (side) el.dataset.side = side > 0 ? 'r' : 'l'; else delete el.dataset.side;
     });
+    return () => { if (wait) cancelAnimationFrame(wait); };
   });
   const endLabel = editable ? (i: number) => <RichAttrField attrs={node.attrs} field={`labels.${i}`} text={a.labels?.[i] ?? ''} update={updateAttributes} className="dg-end-in" label={`End label ${i + 1}`} placeholder={spec.ends?.[i] ?? ''} set={(words, richWords) => updateAttributes({ labels: labelsWith(i, words), richWords })} /> : undefined;
   return (

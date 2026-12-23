@@ -101,4 +101,17 @@ body:has(.el-win.el-sheet) :is(.as-strip, .ct > .ct-ask) { position: static; }
 .cd-side > .el-tabbed.has-el > .el-tabs { margin: -12px -12px 8px; }
 .cd-side > .el-tabbed.has-el > .el-tab-host:not([hidden]) { margin: -8px -12px -12px; }
 /* Standing by themselves in a document, the settings start under its tools. */
-@media (min-width: 721px) { .dp.k-doc ~ .el-win.el-sheet, body:has(.dp.k-doc) > .el-win.el-sheet { top: 124px; } }
+/* Under the document's toolbar, never over its end. */
+@media (min-width: 721px) { .dp.k-doc ~ .el-win.el-sheet, body:has(.dp.k-doc) > .el-win.el-sheet { top: var(--cd-tools-bottom, 144px); } }
+/* Settings opened from the small bar stand at the right, and the page makes room for them: they never cover
+   what they change. (Settings that stand there by themselves only do so where the margin is already free.) */
+@media (min-width: 721px) { body:has(> .el-win.el-sheet.is-asked) .dp.k-doc .cd-main.no-side { padding-right: 308px; box-sizing: border-box; } }
+/* Forms drawn in the settings: one column in the pane's width. */
+.el-form .speak-setup { padding: 12px; border-radius: 12px; }
+.el-form .speak-setup h3 { font-size: 18px; margin: 8px 0; }
+.el-form .speak-setup-grid { grid-template-columns: 1fr; }
+.pick-panel { display: flex; flex-direction: column; gap: 12px; }
+.pick-panel .pick-settings { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; margin: 0; padding: 0; }
+.pick-panel .pick-settings .seg { display: flex; flex-direction: column; align-items: stretch; align-self: stretch; }
+.pick-panel .pick-settings .seg > button { justify-content: flex-start; text-align: left; min-height: 30px; }
+.pick-panel .pick-settings > * { max-width: 100%; flex-wrap: wrap; }

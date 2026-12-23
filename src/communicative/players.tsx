@@ -213,6 +213,17 @@ export function FitBox({ on = true, className = '', children }: { on?: boolean; 
         if (parseFloat(view.getComputedStyle(el).fontSize) < min - 0.05) small.push(el);
       }
       for (const el of small) { el.style.fontSize = Math.ceil(min * 10) / 10 + 'px'; el.setAttribute('data-min-type', ''); }
+      // Words that must stay whole in a small place (a domino's half): where one runs past its place, that place's
+      // words are drawn smaller until it fits, down to 9 px. A word is never broken.
+      for (const el of i.querySelectorAll<HTMLElement>('[data-fit-words]')) {
+        const inside = [el, ...el.querySelectorAll<HTMLElement>('[data-min-type]')];
+        let size = Math.max(...inside.map((x) => parseFloat(view.getComputedStyle(x).fontSize) || 0));
+        const least = 9 / z;
+        while (size > least && (el.scrollWidth > el.clientWidth + 0.5 || el.scrollHeight > el.clientHeight + 0.5)) {
+          size = Math.max(least, size - 1);
+          for (const x of inside) { x.style.fontSize = size + 'px'; x.setAttribute('data-min-type', ''); }
+        }
+      }
     };
     const clear = () => { i.style.zoom = ''; i.style.height = ''; i.style.columnWidth = ''; i.style.columnGap = ''; i.style.columnFill = ''; };
     const sign = () => `${o.clientHeight}:${o.clientWidth}:${Math.round(i.getBoundingClientRect().height)}:${i.childElementCount}:${i.textContent?.length ?? 0}`;

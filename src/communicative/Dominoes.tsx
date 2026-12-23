@@ -39,9 +39,9 @@ export function snake(count: number, width: number, L = 196, T = 86): { slots: S
 function Tile({ face, v = false, flip = false, className = '', ...rest }: { face: DominoFace; v?: boolean; flip?: boolean; className?: string } & React.HTMLAttributes<HTMLDivElement>) {
   return (
     <div {...rest} className={`dm-tile ${v ? 'is-v' : ''} ${flip ? 'is-flip' : ''} ${className}`} aria-label={face.label}>
-      <span className="dm-half">{flip ? face.b : face.a}</span>
+      <span className="dm-half" data-fit-words="">{flip ? face.b : face.a}</span>
       <i className="dm-bar" aria-hidden="true"><b /></i>
-      <span className="dm-half">{flip ? face.a : face.b}</span>
+      <span className="dm-half" data-fit-words="">{flip ? face.a : face.b}</span>
     </div>
   );
 }

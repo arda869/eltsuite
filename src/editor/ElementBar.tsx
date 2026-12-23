@@ -708,7 +708,7 @@ export function ElementBar({ editor, host, space, skip = [] }: { editor: Editor;
   const win = (inTab || sheet) && (
     <div
       ref={panelRef}
-      className={'el-win ' + (inTab ? 'in-tab' : 'el-sheet')}
+      className={'el-win ' + (inTab ? 'in-tab' : 'el-sheet' + (panel !== null ? ' is-asked' : ''))}
       role={inTab ? 'group' : 'dialog'}
       aria-label={`${name} settings`}
       onMouseDown={keep}
@@ -752,7 +752,7 @@ export function ElementBar({ editor, host, space, skip = [] }: { editor: Editor;
       onMouseDown={keep}
     >
       {quick.map((c, i) => choiceEl(c, i, true))}
-      {!inTab && !sheet && (Panel || row.length > 0) && (
+      {!inTab && !sheet && (Panel || row.length > 0 || kind.ownForm) && (
         <button type="button" className="ne-btn el-settings" onClick={openSettings}>
           Settings
         </button>

@@ -68,16 +68,25 @@
 .fb-on .ft-edge { width: calc(100% - 28px); line-height: 1; }
 
 /* The teacher's views in a short room (a laptop at 1280 by 720): each one whole, with nothing on a second page. */
-/* Bingo: the current call in one line, then every call in short tiles across the room. */
-.fb-on.fb-teacher .ca-call { flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 16px; padding: 4px 4px 4px 12px; margin: 0 0 8px; text-align: left; }
-.fb-on.fb-teacher .ca-call-now { min-height: 0; display: flex; align-items: baseline; gap: 8px; font-size: 22px; line-height: 1.2; flex: 1; }
+/* Bingo: the current call in one line with the card check beside it, then every call in a tile wide enough for
+   its word, seven across. */
+.fb-on.fb-teacher .fb-inner:has(> .ca-call-pool):has(> .ca-bingo-review:not([open])) { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: stretch; }
+.fb-on.fb-teacher .fb-inner:has(> .ca-call-pool):has(> .ca-bingo-review:not([open])) > :is(.ca-call-pool, .ca-claims) { grid-column: 1 / -1; }
+.fb-on.fb-teacher .fb-inner:has(> .ca-call-pool):has(> .ca-bingo-review:not([open])) > .ca-call { grid-area: 1 / 1; }
+.fb-on.fb-teacher .fb-inner:has(> .ca-call-pool):has(> .ca-bingo-review:not([open])) > .ca-bingo-review { grid-area: 1 / 2; display: flex; align-items: center; margin: 0; padding: 4px 12px; }
+.fb-on.fb-teacher .ca-call { flex-direction: row; flex-wrap: nowrap; align-items: center; gap: 4px 12px; min-height: 36px; padding: 0 4px 0 12px; margin: 0; text-align: left; }
+.fb-on.fb-teacher .ca-call > .eyebrow { flex: none; }
+.fb-on.fb-teacher .ca-call-now { min-height: 0; flex: 1; min-width: 0; font-size: 20px; line-height: 1.2; place-items: center start; }
+.fb-on.fb-teacher .ca-call-now .ca-callbody { display: flex; flex-direction: row; align-items: baseline; gap: 8px; }
+.fb-on.fb-teacher .ca-call-now .ca-callbody .ca-call-text { font-size: 16px; line-height: 1.2; color: var(--muted); }
 .fb-on.fb-teacher .ca-call-now .ca-call-text { margin: 0; }
-.fb-on.fb-teacher .ca-call-pool { grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: 4px; }
-.fb-on.fb-teacher .ca-call-choice { gap: 0; padding: 4px; border-radius: 8px; line-height: 1.2; }
-.fb-on.fb-teacher .ca-call-choice .ca-call-number { line-height: 1; padding-left: 2px; }
-.fb-on.fb-teacher .ca-call-choice .ca-call-text { margin: 0; }
-.fb-on.fb-teacher .ca-call-choice .btn { min-height: 30px; height: 30px; padding: 0 4px; margin-top: 4px; }
-.fb-on.fb-teacher .ca-bingo-review:not([open]) { margin: 8px 0 0; padding: 4px 12px; }
+.fb-on.fb-teacher .ca-call-pool { grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+.fb-on.fb-teacher .ca-call-choice { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: baseline; gap: 0 4px; padding: 4px 8px; border-radius: 8px; line-height: 1.2; text-align: left; }
+.fb-on.fb-teacher .ca-call-choice .ca-call-number { align-self: baseline; }
+.fb-on.fb-teacher .ca-call-choice .ca-callbody { display: contents; }
+.fb-on.fb-teacher .ca-call-choice .ca-call-word { min-width: 0; }
+.fb-on.fb-teacher .ca-call-choice .ca-call-text { grid-column: 1 / -1; margin: 0; line-height: 1.2; }
+.fb-on.fb-teacher .ca-call-choice .btn { grid-column: 1 / -1; width: auto; justify-self: start; min-height: 30px; height: 30px; padding: 0 8px; margin-top: 2px; }
 /* Form filling: the form as the learners have it, four fields across. */
 .fb-on.fb-teacher .ca-form { padding: 12px 16px; }
 .fb-on.fb-teacher .ca-form > h3 { margin: 0 0 8px; font-size: 18px; }

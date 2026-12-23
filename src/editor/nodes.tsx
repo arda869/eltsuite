@@ -187,7 +187,8 @@ function GapView(p: NodeViewProps) {
   // where they stand, in the gap; everything else is in Settings (GapPanel), from its bar.
   const [fresh, setFresh] = useState(answers.length === 0);
   const [focused, setFocused] = useState(false);
-  const editing = selected || fresh || focused;
+  // A letter gap shows lines, not its answer: chosen, it keeps them, and its answer is typed in its settings.
+  const editing = fresh || focused || (selected && !node.attrs.letters);
   const [value, setValue] = useState(answers.join(' | '));
   const inputRef = useRef<HTMLInputElement>(null);
   const joined = answers.join(' | ');
@@ -266,7 +267,10 @@ export function GapPanel({ node, update }: ElementProps) {
     <ElementPanel
       answer={
         <>
-          <PHint>Type the answers in the gap. Put | between other accepted answers.</PHint>
+          {node.attrs.letters
+            ? <PField label="Right answers" value={((node.attrs.answers ?? []) as string[]).join(' | ')} placeholder="answer | other answer" aria="Right answers, separated by |" set={(v) => { const list = v.split('|').map((x) => x.trim()).filter(Boolean); update({ answers: list, pattern: makePattern(list[0] ?? '', !!node.attrs.firstLetter) }); }} />
+            : <PHint>Type the answers in the gap. Put | between other accepted answers.</PHint>}
+          {node.attrs.letters && <PHint>Put | between other accepted answers. The lines follow the first one.</PHint>}
           <PCheck on={!!node.attrs.caseSensitive} set={(v) => update({ caseSensitive: v })}>Capital letters must match</PCheck>
           <PCheck on={!!node.attrs.letters} set={(v) => update({ letters: v, pattern: v ? makePattern(first(), !!node.attrs.firstLetter) : '' })}>One line for each letter</PCheck>
           {node.attrs.letters && <PCheck on={!!node.attrs.firstLetter} set={(v) => update({ firstLetter: v, pattern: makePattern(first(), v) })}>Show the first letter of each word</PCheck>}
@@ -500,7 +504,7 @@ function ChoiceView(p: NodeViewProps) {
         >
           {options.map((o, i) => (
             <span key={i} className={'c-opt c-opt-edit' + (isRight(i) ? ' right' : '')}>
-              {!node.attrs.noCorrectAnswer && (
+              {!node.attrs.noCorrectAnswer && display !== 'dropdown' && (
                 <button type="button" className={'c-mark' + (isRight(i) ? ' right' : '')} title={isRight(i) ? 'Correct answer' : 'Mark as correct'} aria-label={isRight(i) ? `Option ${LETTERS[i]} is correct` : `Mark option ${LETTERS[i]} as correct`} onMouseDown={(e) => e.preventDefault()} onClick={() => mark(i)}>
                   {display === 'radio' ? <span className="c-radio" /> : LETTERS[i]}
                 </button>
@@ -555,7 +559,7 @@ export function ChoicePanel({ node, update }: ElementProps) {
     <ElementPanel
       answer={
         <>
-          <PHint>{node.attrs.noCorrectAnswer ? 'Type the options where they are. Enter for the next option.' : 'Type the options where they are. Enter for the next option. Click a letter to mark it correct.'}</PHint>
+          <PHint>{node.attrs.noCorrectAnswer ? 'Type the options where they are. Enter for the next option.' : (node.attrs.display ?? 'letters') === 'dropdown' ? 'Type the options where they are. Enter for the next option. Choose the right one with Mark the answer.' : 'Type the options where they are. Enter for the next option. Click a letter to mark it correct.'}</PHint>
           <PCheck on={multi} set={() => update(multi ? { multi: false, correct: correctList[0] ?? -1 } : { multi: true, correct: correctList })}>More than one correct answer</PCheck>
           {!node.attrs.noCorrectAnswer && correctList.length === 0 && filled.length > 0 && <span className="error small">Mark the correct option.</span>}
         </>

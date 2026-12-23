@@ -79,12 +79,18 @@ try {
   assert.ok((await doc()).includes(word+' two'),kind+': the typed words are not in the lesson');
   await shows(word+' two');
   const focused=()=>p.evaluate(()=>document.activeElement?.getAttribute('data-part')??document.activeElement?.className??'');
+  // (Escape hands the keyboard back to the words a frame later.)
+  const onPart=()=>p.evaluate(()=>!!document.activeElement?.hasAttribute('data-part'));
+  for(let i=0;i<40&&!await onPart();i++)await p.waitForTimeout(50);
   const part=await focused();assert.match(part,/^\d+:\w+$/,kind+': after Escape the words do not have the keyboard: '+part);
   // Tab goes on in reading order; from the last words on the look (a story's strips are shuffled) Shift+Tab goes back.
   const order=await node.locator('.ca-part').evaluateAll(l=>l.map(e=>e.dataset.part)),last=order.length>1&&order[order.length-1]===part;
   await p.keyboard.press('Enter');await box.waitFor();assert.equal(await box.inputValue(),word+' two');
   if(await node.locator('.ca-part').count()){await box.press(last?'Shift+Tab':'Tab');await box.waitFor();assert.notEqual(await box.inputValue(),word+' two',kind+': Tab did not go to the next words');}
   await box.press('Escape');await box.waitFor({state:'detached'});
+  // Escape hands the keyboard back to the words a frame later: wait for that, so it cannot land after the next step and take the keyboard from the lesson.
+  for(let i=0;i<40&&!await onPart();i++)await p.waitForTimeout(50);
+  assert.ok(await onPart(),kind+': after Escape the words do not have the keyboard: '+await focused());
   // One undo in the lesson takes the typing back.
   await p.locator('.task-editor .ProseMirror').first().focus();await p.keyboard.press(UNDO);
   await node.locator('.ca-typing-look').filter({hasNotText:word+' two'}).waitFor();assert.ok(!(await doc()).includes(word+' two'),kind+': undo did not take the typing back');

@@ -4,7 +4,7 @@ import { NSelect } from '../components/Select';
 import { tr } from '../lib/terms';
 import { mergeAttributes, Node } from '@tiptap/core';
 import { NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from '@tiptap/react';
-import { createContext, useContext, useEffect, useState } from 'react';
+import { createContext, useContext, useEffect, useRef, useState, type MouseEvent } from 'react';
 import type { JSONContent } from '@tiptap/react';
 import { addDoc, collection, deleteDoc, doc, onSnapshot, orderBy, query } from 'firebase/firestore';
 import { db } from '../lib/firebase';
@@ -368,12 +368,24 @@ function TTForm({ kind, title, mode, data, value, onChange, disabled, def }: { k
   );
 }
 
-function TTView({ node, updateAttributes, editor, selected }: NodeViewProps) {
+// Things in a form that act on a click (a tick box, a rating, a menu, a button). Words are typed where they are.
+const TT_ACTS = 'input[type="checkbox"], input[type="radio"], [role="radio"], [role="checkbox"], select, [role="combobox"], button';
+
+function TTView({ node, updateAttributes, editor, selected, getPos }: NodeViewProps) {
+  // The first click on a form chooses it: nothing is ticked, opened or pressed until it is chosen (or already being typed in).
+  const wrap = useRef<HTMLDivElement>(null), swallow = useRef(false);
+  const firstClick = (e: MouseEvent<HTMLElement>) => {
+    if (!editor.isEditable || selected || wrap.current?.contains(document.activeElement)) return false;
+    return !!(e.target as HTMLElement).closest(TT_ACTS);
+  };
+  const choose = () => { const pos = typeof getPos === 'function' ? getPos() : undefined; if (typeof pos === 'number') editor.chain().focus().setNodeSelection(pos).run(); };
   const a = node.attrs as { kind: TTKind; title: string; mode: 'model' | 'complete'; data: Data; def?: TTFormDef };
   // In a shared document everyone writes in the same form, so the choice is only for lessons.
   const shared = editor.extensionManager.extensions.some((e) => e.name === 'collaboration');
   return (
-    <NodeViewWrapper className={'block-node tt-node' + (selected ? ' is-selected' : '')} contentEditable={false}>
+    <NodeViewWrapper className={'block-node tt-node' + (selected ? ' is-selected' : '')} contentEditable={false} ref={wrap}
+      onMouseDownCapture={(e: MouseEvent<HTMLElement>) => { swallow.current = firstClick(e); if (swallow.current) { e.preventDefault(); e.stopPropagation(); choose(); } }}
+      onClickCapture={(e: MouseEvent<HTMLElement>) => { if (swallow.current) { swallow.current = false; e.preventDefault(); e.stopPropagation(); } }}>
       <RichAttrField className="tt-title" attrs={node.attrs} field="title" update={updateAttributes} label="Title (optional)" placeholder="Title (optional)" />
       {!shared && <span className="hint">{a.kind === 'loop' ? 'Trainees see a closed box; they open it after you model the technique.' : a.mode === 'model' ? 'Fill it in: trainees read it.' : 'Fill in what trainees start with, or leave it empty: each trainee completes their own.'}</span>}
       {/* A click on a field's name goes to its words, never to a button in the field's bar. */}

@@ -130,8 +130,9 @@ function useInside(p: NodeViewProps, on: boolean) {
 const posOf = (p: NodeViewProps) => { try { const at = p.getPos(); return typeof at === 'number' ? at : -1; } catch { return -1; } };
 
 /** A question block that rests as learners see it. `holdsContent`: the block has text of its own
- * (Random pick's cards), which stays in the page, hidden, while it rests. */
-export function withRest(View: ComponentType<NodeViewProps>, label: string, { holdsContent = false }: { holdsContent?: boolean } = {}) {
+ * (Random pick's cards), which stays in the page, hidden, while it rests. `ownPanel`: its settings panel holds
+ * its whole form, so chosen it keeps its look and nothing of it is drawn into the form's place. */
+export function withRest(View: ComponentType<NodeViewProps>, label: string, { holdsContent = false, ownPanel = false }: { holdsContent?: boolean; ownPanel?: boolean } = {}) {
   return function Resting(p: NodeViewProps) {
     const [focus, setFocus] = useState(false);
     const [sheet, setSheet] = useState<Sheet | null>(null);
@@ -142,9 +143,9 @@ export function withRest(View: ComponentType<NodeViewProps>, label: string, { ho
     const justAdded = useJustAdded(p, lesson);
     // In a lesson a click only chooses the question: it keeps the look learners see, and its form is drawn in its
     // settings beside the page (the element's tab). One just added, with nothing to show yet, starts in its form.
-    const keeps = (lesson && !justAdded && !holdsContent) || (collab && p.editor.isEditable && !holdsContent);
+    const keeps = (lesson && !justAdded && (!holdsContent || ownPanel)) || (collab && p.editor.isEditable && (!holdsContent || ownPanel));
     const slot = useElementForm();
-    const here = keeps && slot && slot.editor === p.editor && slot.pos === posOf(p) ? slot.el : null;
+    const here = keeps && !ownPanel && slot && slot.editor === p.editor && slot.pos === posOf(p) ? slot.el : null;
     const away = (collab && ((!p.selected && !focus) || keeps)) || (lesson && ((!p.selected && !focus && !inside && !justAdded) || keeps));
     const at = useRef<{ x: number; y: number; text: string } | null>(null);
     // Wait for the mouse button to come up before the editor folds away, so the page doesn't move

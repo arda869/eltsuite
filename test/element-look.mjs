@@ -30,13 +30,15 @@ try {
    made.push({kind,content});
   }
   for(const kind of ['board',...parts.TYPED_KINDS])made.push({kind:'activity '+kind,content:[communicativeFixture(kind)]});
+  // One of each registered kind the import does not make (test/element-look-extra.mjs).
+  for(const x of await (await import('/test/element-look-extra.mjs')).extraElements())if(x.only!=='collab')made.push(x);
   const list=made.filter(m=>!ONLY||ONLY.includes(m.kind));
   await clear0();
   await addTask(d.classId,d.itemId,0,'task',{title:'Look start',instructions:'Read.',content:{type:'doc',content:[{type:'paragraph',content:[{type:'text',text:'A line of words.'}]}]}});
   // Every registered kind of element, and those the fixtures make (for the small bar's check, below).
   await import('/src/pages/LessonEditor.tsx');const types=n=>[n.type,...(n.content??[]).flatMap(types)];
   d.registered=(await import('/src/editor/elementKinds.ts')).elementKinds().map(([t])=>t);d.types=Object.fromEntries(list.filter(m=>m.content).map(m=>[m.kind,[...new Set(m.content.flatMap(types))]]));
-  d.kinds=list.map(m=>({kind:m.kind,skip:m.skip}));d.made=Object.fromEntries(list.filter(m=>m.content).map(m=>[m.kind,m.content]));
+  d.kinds=list.map(m=>({kind:m.kind,skip:m.skip,at:m.at}));d.made=Object.fromEntries(list.filter(m=>m.content).map(m=>[m.kind,m.content]));
   return d;
  },ONLY??null);
  console.log(`${d.kinds.filter(k=>!k.skip).length} elements to click`);
@@ -48,7 +50,8 @@ try {
   await p.goto(`${BASE}/class/${d.classId}/lesson/${d.itemId}?as=teacher`);await p.locator('.task-row').first().waitFor({timeout:20000});
   await p.evaluate(async({d,made})=>{const fs=await import('/test/mock/firestore.ts'),{addTask}=await import('/src/lib/tasks.ts');const prefix=`classes/${d.classId}/items/${d.itemId}/tasks/`;
    window.__look=async kind=>{for(const [k,v] of Object.entries(JSON.parse(localStorage.getItem('mockfs'))))if(k.startsWith(prefix)&&k.split('/').length===6&&v.title!=='Look start')await fs.deleteDoc(fs.doc({},k));
-    await addTask(d.classId,d.itemId,1,'task',{title:'Look here',instructions:'Do this.',content:{type:'doc',content:made[kind]}});};},{d:{classId:d.classId,itemId:d.itemId},made:d.made});
+    // Each one under its own name, so the row clicked is never the one before it, on its way out.
+    window.__lookN=(window.__lookN??0)+1;const title='Look here '+window.__lookN;await addTask(d.classId,d.itemId,1,'task',{title,instructions:'Do this.',content:{type:'doc',content:made[kind]}});return title;};},{d:{classId:d.classId,itemId:d.itemId},made:d.made});
  };
  const rows=[],skipped=[];
  // What the task shows: its box and its words, as a teacher reads them.
@@ -57,22 +60,27 @@ try {
   const kids=[...host.children].filter(e=>!e.matches('.lesson-task-surface__edit, .ProseMirror-separator, .ProseMirror-trailingBreak')&&e.getClientRects().length);
   let top=Infinity,bottom=-Infinity,left=Infinity,right=-Infinity;for(const k of kids){const r=k.getBoundingClientRect();if(!r.width&&!r.height)continue;top=Math.min(top,r.top);bottom=Math.max(bottom,r.bottom);left=Math.min(left,r.left);right=Math.max(right,r.right);}
   const shown=e=>{const s=getComputedStyle(e);return s.visibility!=='hidden'&&s.display!=='none'&&+s.opacity>0.05;};
-  const words=[];const walk=n=>{if(n.nodeType===3){const t=n.textContent.replace(/[\u200b\ufeff]/g,'').trim();if(t)words.push(t);return;}if(n.nodeType!==1||!shown(n)||n.matches('.lesson-task-surface__edit, .sr-only, svg, .ProseMirror-gapcursor'))return;
+  const words=[],boxes=[];const walk=n=>{if(n.nodeType===3){const t=n.textContent.replace(/[\u200b\ufeff]/g,'').trim();if(t)words.push(t);return;}if(n.nodeType!==1||!shown(n)||n.matches('.lesson-task-surface__edit, .sr-only, svg, .ProseMirror-gapcursor'))return;
+   // An activity's typing box stands over the words it holds, which are still on the page under it: it is read apart (boxes).
+   if(n.matches('.ca-part-edit')){boxes.push((n.value||'').trim());return;}
    if(n.matches('input, textarea')){const v=n.value||'';if(v.trim())words.push(v.trim());return;}for(const c of n.childNodes)walk(c);};
   for(const k of kids)walk(k);
-  return {top:Math.round(top),height:Math.round(bottom-top),width:Math.round(right-left),text:words.join(' ').replace(/\s+/g,' ').trim()};
+  return {top:Math.round(top),height:Math.round(bottom-top),width:Math.round(right-left),text:words.join(' ').replace(/\s+/g,' ').trim(),boxes};
  },which);
  await lesson();
  // The page as it stands once it has stopped changing (an element can take a moment to draw itself).
  const settled=async()=>{let last=null;for(let i=0;i<40;i++){const which=await p.locator('.lesson-task-surface__preview').isVisible()?'rest':'edit',m=await measure(which);if(m&&last&&m.text===last.text&&m.height===last.height&&m.top===last.top&&i>=3)return m;last=m;await p.waitForTimeout(250);}return last;};
- for(const {kind,skip} of d.kinds){
+ for(const {kind,skip,at} of d.kinds){
   if(skip){skipped.push(`${kind} (${skip})`);continue;}
   const safe=kind.replace(/\W+/g,'-');
   const errs=errors.length,stopped=()=>{const crash=[...new Set(errors.slice(errs))].join(' | ');errors.length=errs;return crash;};
   // Back to a page that always loads, to make this element's lesson.
   if(!await p.locator('.task-row').filter({hasText:'Look start'}).count()||!await p.evaluate(()=>typeof window.__look==='function').catch(()=>false))await lesson();
-  await p.evaluate(k=>window.__look(k),kind);
-  const made=p.locator('.task-row').filter({hasText:'Look here'}).first();
+  // The task before is saved before it is taken away (an element may change its task as its settings open): a save
+  // that lands on a task that is gone leaves the lesson “Not saved”, and no other task opens.
+  for(let i=0;i<60&&await p.locator('.save-state:is(.saving, .unsaved)').count();i++)await p.waitForTimeout(250);
+  const title=await p.evaluate(k=>window.__look(k),kind);
+  const made=p.locator('.task-row').filter({hasText:title}).first();
   try{await p.locator('.task-row').filter({hasText:'Look start'}).first().click({timeout:8000});await made.click({timeout:8000});}catch{rows.push({kind,fault:'the page stops: '+(stopped().slice(0,200)||'the lesson does not show')});await lesson().catch(()=>{});continue;}
   // A task opens ready to edit, drawn as it is with nothing chosen: that is the look a click must keep.
   const page=p.locator('.lesson-task-surface__editor .ProseMirror').first(),rest=p.locator('.lesson-task-surface__preview');
@@ -84,21 +92,28 @@ try {
   await p.mouse.move(700,890);
   const before=await settled(),docBefore=await docOf();
   if(!before||!Number.isFinite(before.height)){rows.push({kind,fault:'nothing shows'});continue;}
+  // It is this element's task that is open (not the one before it, or the first).
+  if(!docBefore||docBefore.includes('A line of words.')){rows.push({kind,fault:'its task did not open: the lesson shows '+String(docBefore).slice(0,120)+' | tasks: '+(await p.locator('.task-row').allInnerTexts()).join(' / ').replace(/\s+/g,' ')+' | wanted '+title});if(SHOTS)await p.screenshot({path:`${SHOTS}/${safe}-notopen.png`});continue;}
   // Click the element itself: the first thing of it on the page, a little inside its top left corner.
   // A dialogue is clicked on a speaker's name (it used to give the line to the next speaker).
-  const point=kind==='dialogue'?await p.locator('.lesson-task-surface__editor .dl-who').first().boundingBox().then(r=>({x:r.x+r.width/2,y:r.y+r.height/2})):await p.evaluate(()=>{
+  // An element named by its node (one in a line of words): the node itself, found in the lesson by its type.
+  // (The task opens a moment after its row is clicked: look until its element is there.)
+  const findNode=()=>p.evaluate((type)=>{const e=document.querySelector('.lesson-task-surface__editor .ProseMirror')?.editor;let pos=-1;e?.state.doc.descendants((n,at)=>{if(pos<0&&n.type.name===type)pos=at;return pos<0;});const dom=pos<0?null:e.view.nodeDOM(pos);const r=dom?.getBoundingClientRect?.();return r&&r.width>0?{x:r.left+Math.min(r.width/2,40),y:r.top+Math.min(r.height/2,16)}:{why:!e?'no editor':pos<0?'its task holds '+JSON.stringify(e.getJSON()).slice(0,160):'it has no size'};},at);
+  let nodePoint=null;if(at)for(let i=0;i<40;i++){nodePoint=await findNode();if(!nodePoint.why)break;await p.waitForTimeout(200);}
+  if(at&&nodePoint.why){rows.push({kind,fault:'the lesson does not show a '+at+': '+nodePoint.why});continue;}
+  const point=nodePoint??(kind==='dialogue'?await p.locator('.lesson-task-surface__editor .dl-who').first().boundingBox().then(r=>({x:r.x+r.width/2,y:r.y+r.height/2})):await p.evaluate(()=>{
    const host=document.querySelector('.lesson-task-surface__preview')?.getClientRects().length?document.querySelector('.lesson-task-surface__preview'):document.querySelector('.lesson-task-surface__editor .ProseMirror');
    const kids=[...host.children].filter(e=>!e.matches('.lesson-task-surface__edit')&&e.getClientRects().length);
    const ok=r=>r&&r.width>3&&r.height>3&&r.top>=0&&r.bottom<=innerHeight;
    for(const k of kids)for(const e of [...(k.matches('.react-renderer')?[k]:[]),...k.querySelectorAll('.react-renderer, img, svg, canvas, table, input, select, textarea, button, [role="button"], [class*="chip"], [class*="card"]')])if(ok(e.getBoundingClientRect())){const r=e.getBoundingClientRect();return {x:r.left+Math.min(r.width/2,40),y:r.top+Math.min(r.height/2,16)};}
    const last=kids[kids.length-1]?.getBoundingClientRect();return last?{x:last.left+Math.min(last.width/2,60),y:last.top+Math.min(last.height/2,20)}:null;
-  });
+  }));
   if(!point){rows.push({kind,fault:'nothing to click'});continue;}
   if(SHOTS)await p.screenshot({path:`${SHOTS}/${safe}-1.png`});
   await p.mouse.click(point.x,point.y);await p.waitForTimeout(400);await p.mouse.move(700,890);
   const after=await settled(),bar=await p.locator('.el-quick').count(),tab=await p.locator('.el-tabs [role="tab"][aria-selected="true"], .el-win .el-name').first().innerText({timeout:500}).catch(()=>'');
   if(!after){rows.push({kind,fault:'nothing shows after the click'});continue;}
-  const row={kind,dTop:after.top-before.top,dHeight:after.height-before.height,dWidth:after.width-before.width,sameWords:after.text===before.text,bar:!!bar,tab:tab.trim()};
+  const row={kind,dTop:after.top-before.top,dHeight:after.height-before.height,dWidth:after.width-before.width,sameWords:after.text===before.text&&after.boxes.every(b=>!b||before.text.includes(b.replace(/\s+/g,' '))),bar:!!bar,tab:tab.trim()};
   if(!row.sameWords){let i=0;while(i<before.text.length&&before.text[i]===after.text[i])i++;row.was=before.text.slice(Math.max(0,i-20),i+50);row.now=after.text.slice(Math.max(0,i-20),i+50);}
   // The lift is 2 px and the ring stands outside the element: nothing else may move or change size.
   row.moved=Math.abs(row.dTop)>3||Math.abs(row.dHeight)>4||Math.abs(row.dWidth)>4;
