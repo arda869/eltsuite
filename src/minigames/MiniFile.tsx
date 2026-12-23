@@ -6,6 +6,7 @@ import { SidePaneLayout, usePanels } from '../components/SidePane';
 import { db } from '../lib/firebase';
 import type { SharedDoc } from '../lib/sharedDocs';
 import { MiniOptions, MiniWords, miniNeeds } from './MiniFields';
+import { MiniLink } from './MiniLink';
 import { MiniPlayer } from './MiniPlayer';
 import { MINI_SETTINGS, miniLabels, newMini, playable, type MiniGame } from './model';
 import { WORLDS } from './worlds';
@@ -14,11 +15,11 @@ import './mini-file.css';
 // A minigame's page: the game large in the middle, its words and settings on the right. It saves on its own.
 // The file's name is the game's title, so there is one of them.
 
-type Tab = 'words' | 'game';
+type Tab = 'words' | 'game' | 'link';
 /** Whatever was kept, made whole. */
 const whole = (m?: Partial<MiniGame>): MiniGame => ({ ...newMini(), ...m, settings: { ...MINI_SETTINGS, ...m?.settings } });
 
-export function MiniFile({ d, title, canEdit, onTitle, onRename }: { d: SharedDoc; title: string; canEdit: boolean; onTitle: (t: string) => void; onRename?: (t: string) => Promise<unknown> }) {
+export function MiniFile({ d, title, canEdit, uid, linkAsked = 0, onTitle, onRename }: { d: SharedDoc; title: string; canEdit: boolean; uid: string; /** Goes up each time Share a link to play is chosen in the bar. */ linkAsked?: number; onTitle: (t: string) => void; onRename?: (t: string) => Promise<unknown> }) {
   const [local, setLocal] = useState<MiniGame | null>(null);
   const [status, setStatus] = useState<SaveStatus>('saved');
   const [tab, setTab] = useState<Tab>('words');
@@ -68,6 +69,10 @@ export function MiniFile({ d, title, canEdit, onTitle, onRename }: { d: SharedDo
     }, 60);
   };
 
+  // Only the game's owner has a link to give.
+  const mine = canEdit && d.owner === uid;
+  useEffect(() => { if (linkAsked && mine) { setTab('link'); if (!panels.right) panels.toggleRight(); } }, [linkAsked]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const stage = (
     <div className="mini-room">
       {canEdit && <SaveState className="mini-unsaved" status={status}>We couldn’t save that just now. Your work is still here.<button type="button" className="btn small-btn" onClick={() => void save()}>Try again</button></SaveState>}
@@ -80,15 +85,15 @@ export function MiniFile({ d, title, canEdit, onTitle, onRename }: { d: SharedDo
               {canEdit && <button type="button" className="btn primary" onClick={toWords}>Add words</button>}
             </div>
           </div>
-        ) : <MiniPlayer key={shown} game={play} />}
+        ) : <MiniPlayer key={shown} game={play} fill />}
       </div>
     </div>
   );
   if (!canEdit) return <div className="mini-file side-pane-shell">{stage}</div>;
   return (
     <div className="mini-file side-pane-shell">
-      <SidePaneLayout panels={panels} label="Game settings" tabs={[['words', `${word}s and ${clue.toLowerCase()}s`], ['game', 'Game']]} tab={tab} onTab={setTab}
-        pane={tab === 'words' ? <MiniWords game={game} onChange={change} /> : (
+      <SidePaneLayout panels={panels} label="Game settings" tabs={[['words', `${word}s and ${clue.toLowerCase()}s`], ['game', 'Game'], ...(mine ? [['link', 'Link'] as [Tab, string]] : [])]} tab={tab} onTab={setTab}
+        pane={tab === 'words' ? <MiniWords game={game} onChange={change} /> : tab === 'link' && mine ? <MiniLink place={{ docId: d.id }} uid={uid} title={title} game={game.game} needs={miniNeeds(game)} before={save} /> : (
           <MiniOptions game={game} onChange={change} first={onRename && (
             <div className="field"><span>Title</span><FileName className="mini-title" label="Title of the game" value={title} onType={onTitle} onSave={onRename} /></div>
           )} />

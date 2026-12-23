@@ -29,3 +29,26 @@ html:root .mini-pair [data-part='c'] { border-top: 1px solid var(--hair); font-w
 .mini-games img { width: 100%; aspect-ratio: 4 / 3; border-radius: 8px; object-fit: cover; }
 .mini-games b { font: 600 12px/16px var(--sans); text-align: center; }
 .mini-opts .switch-row { min-height: 36px; font-weight: 600; }
+/* Its link and what its players scored (MiniLink.tsx). */
+.mini-link, .mini-link section { display: flex; flex-direction: column; align-items: stretch; gap: 12px; font: 14px/1.4 var(--sans); color: var(--ink); }
+.mini-link :is(p, h3, h4, ul) { margin: 0; }
+.mini-link > .btn { align-self: flex-start; }
+html:root .mini-link input.mini-url { box-sizing: border-box; width: 100%; height: 36px; padding: 0 12px; border: 1px solid var(--hair-strong); border-radius: 10px; background: var(--paper); color: var(--ink); font: 14px var(--sans); text-overflow: ellipsis; }
+.mini-code { display: flex; flex-wrap: wrap; align-items: stretch; gap: 12px; }
+.mini-code > span { flex: none; box-sizing: border-box; width: 124px; height: 124px; padding: 8px; border-radius: 12px; border: 1px solid var(--hair-strong); background: #fff; }
+.mini-code svg { display: block; width: 100%; height: 100%; }
+.mini-code > div { flex: 1 1 136px; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+html:root .mini-code .btn { width: 100%; height: 36px; min-height: 36px; padding: 0 8px; justify-content: center; white-space: nowrap; }
+.mini-link-said:empty { display: none; }
+.mini-link section { margin-top: 4px; padding-top: 16px; border-top: 1px solid var(--hair); }
+.mini-link h3 { font: 600 16px/24px var(--sans); }
+.mini-link h4 { font: 600 13px/16px var(--sans); }
+.mini-missed { list-style: none; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
+.mini-missed li { display: flex; gap: 8px; max-width: 100%; box-sizing: border-box; padding: 4px 12px; border-radius: 99px; background: color-mix(in srgb, var(--accent) 10%, var(--paper)); font: 13px/20px var(--sans); }
+.mini-missed span { min-width: 0; overflow-wrap: anywhere; }
+.mini-link table { width: 100%; border-collapse: collapse; font: 14px/20px var(--sans); }
+.mini-link :is(th, td) { padding: 8px 4px; border-bottom: 1px solid var(--hair); text-align: left; vertical-align: top; overflow-wrap: anywhere; }
+.mini-link th { font: 500 13px/16px var(--sans); color: var(--muted); text-transform: none; letter-spacing: 0; }
+.mini-link :is(th, td):not(:first-child) { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.mini-link td small { display: block; font-size: 13px; color: var(--muted); }
+.mini-link section .btn { align-self: flex-start; }

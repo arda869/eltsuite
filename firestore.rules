@@ -1024,6 +1024,11 @@ service cloud.firestore {
     match /mediaQrGrants/{id} { allow read, write: if false; }
     // The one QR code of a printed lesson: made and opened by functions/media/lesson-code.js only.
     match /lessonCodes/{id} { allow read, write: if false; }
+    // A minigame's own link and what its players scored: written by functions/minigames/link.js only. The teacher
+    // whose link it is reads them; a player has no account and asks the server.
+    match /miniShares/{id} { allow read: if isTeacher() && resource.data.owner == request.auth.uid; allow write: if false; }
+    match /miniPlays/{id} { allow read: if isTeacher() && resource.data.owner == request.auth.uid; allow write: if false; }
+    match /miniLimits/{id} { allow read, write: if false; }
     match /callReservationLimits/{id} { allow read, write: if false; }
     match /callActiveReservations/{id} { allow read, write: if false; }
     // A call's own link (eltsuite.com/call/<code>): anyone with the code opens it, nobody can list

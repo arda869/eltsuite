@@ -252,7 +252,7 @@ function block(b: Block): string {
     case 'media': {
       const info = SOUNDS[b.id];
       // A Collab document prints a code for each recording; a lesson has one code for them all, at its end.
-      if ((b.game || QR_ON) && info?.svg) return `<div class="qr-block"><span class="qr-code">${info.svg}</span><span class="qr-text"><span class="qr-kind">${b.game ? 'Scan to play' : b.video ? 'Scan to watch' : 'Scan to listen'}</span><strong>${esc(b.title)}</strong>${b.game ? '<span>Sign in with your class account.</span>' : ''}<span class="qr-url">${esc(info.url.replace(/^https?:\/\//, '').split('/')[0])}</span></span></div>`;
+      if ((b.game || QR_ON) && info?.svg) return `<div class="qr-block"><span class="qr-code">${info.svg}</span><span class="qr-text"><span class="qr-kind">${b.game ? 'Scan to play' : b.video ? 'Scan to watch' : 'Scan to listen'}</span><strong>${esc(b.title)}</strong>${b.game && !b.guest ? '<span>Sign in with your class account.</span>' : ''}<span class="qr-url">${esc(b.guest ? info.url.replace(/^https?:\/\//, '') : info.url.replace(/^https?:\/\//, '').split('/')[0])}</span></span></div>`;
       // Said on the line of its instruction (mediaChips).
       if (LIFTED.has(b)) return '';
       const n = MEDIA_NO[b.id];

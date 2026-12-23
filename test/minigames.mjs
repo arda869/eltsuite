@@ -90,3 +90,89 @@ export async function minigameFile(s, base, axe, found) {
   s.errors.splice(0, s.errors.length, ...s.errors.filter((e) => !/unavailable/.test(e)));
   return s;
 }
+
+/** A game’s link: the teacher turns it on, somebody without an account plays, the teacher sees the score. */
+export async function minigameLink(s, base, axe, found) {
+  const p = s.p; await p.setViewportSize({ width: 1440, height: 900 }); await s.ctx.grantPermissions(['clipboard-read', 'clipboard-write']).catch(() => {});
+  await p.goto(base + '/minigames'); await p.locator('.mk-cards').getByRole('button', { name: /^Pop-ups/ }).click(); await p.waitForURL('**/doc/*');
+  const id = idOf(p), share = async () => { await p.locator('.dp-share').click(); await p.getByRole('menuitem', { name: 'Share a link to play…', exact: true }).click(); };
+  // Without words there is nothing to share yet.
+  await share(); const turnOn = p.getByRole('button', { name: 'Turn on the link', exact: true }); await turnOn.waitFor(); if (!(await turnOn.isDisabled())) throw Error('A game without words can’t have a link.');
+  const words = [['lamp', 'It gives light.'], ['desk', 'You work at this.'], ['shelf', 'You put books on this.']];
+  await p.getByRole('tab', { name: 'Words and clues', exact: true }).click(); await p.getByLabel('Word 1', { exact: true }).click();
+  for (const t of words.flat()) { await p.keyboard.type(t); await p.keyboard.press('Enter'); }
+  await p.getByLabel('Title of the game').or(p.locator('input.dp-title')).first().fill('Rooms at home'); await p.keyboard.press('Enter');
+  await p.getByRole('tab', { name: 'Link', exact: true }).click(); await axe(p, 'A minigame’s link, off', found);
+  // The server can't be reached: it says so and nothing changes. Then it is on, with the words just typed.
+  await p.evaluate(() => localStorage.setItem('mock.minigameLinkFails', '1')); await turnOn.click(); await p.getByText('We couldn’t turn the link on just now.', { exact: false }).waitFor();
+  await p.evaluate(() => localStorage.removeItem('mock.minigameLinkFails')); await turnOn.click();
+  const box = p.getByLabel('Link to play', { exact: true }); await box.waitFor(); const url = await box.inputValue();
+  if (!/\/g\/[2-9a-z]{12}$/.test(url)) throw Error('The link should be a short one: ' + url);
+  await p.getByRole('button', { name: 'Copy link', exact: true }).click(); await p.getByRole('button', { name: 'Link copied', exact: true }).waitFor();
+  if (await p.evaluate(() => navigator.clipboard.readText()) !== url) throw Error('Copy link should copy the link.');
+  await p.getByText('No scores yet.', { exact: false }).waitFor(); await axe(p, 'A minigame’s link, on', found);
+  const cut = await p.locator('.mini-link .btn').evaluateAll((l) => l.filter((e) => { const t = document.createRange(); t.selectNodeContents(e); return t.getBoundingClientRect().width > e.clientWidth; }).map((e) => e.textContent)); if (cut.length) throw Error('These buttons are narrower than their words: ' + cut);
+
+  // Somebody without an account, on a phone either way up and on a computer.
+  const g = await s.ctx.newPage(); await g.addInitScript(() => { sessionStorage.setItem('mockuid', ''); window.__miniPlain = true; });
+  await g.setViewportSize({ width: 390, height: 844 }); await g.goto(url); const nick = g.getByLabel('Nickname', { exact: true }); await nick.waitFor();
+  if (!/Rooms at home/.test(await g.locator('h1').innerText()) || !/don’t use your full name/.test(await g.locator('main').innerText())) throw Error('The page should name the game and ask for no full name.');
+  if (/Teacher One|teacher@/.test(await g.locator('body').innerText())) throw Error('The page should not say whose game it is.');
+  for (const [width, height] of SIZES) {
+    await g.setViewportSize({ width, height }); await g.waitForTimeout(100); await sideways(g, `The nickname page at ${width} by ${height}`);
+    const b = await g.getByRole('button', { name: 'Go to the game', exact: true }).boundingBox(); if (b.y + b.height > height) throw Error(`The button is under the edge at ${width} by ${height}.`);
+  }
+  await axe(g, 'A minigame’s nickname page', found); await g.setViewportSize({ width: 390, height: 844 });
+  const go = () => g.getByRole('button', { name: 'Go to the game', exact: true }).click();
+  await go(); await g.getByText('Type a nickname.', { exact: true }).waitFor(); await nick.fill('shit'); await go(); await g.getByText('Choose a different nickname.', { exact: true }).waitFor();
+  await nick.fill('Mia'); await go();
+  const play = async (first) => {
+    await g.getByRole('button', { name: first, exact: true }).click(); let slip = first === 'Play';
+    for (let n = 0; n < 60; n++) {
+      if (await g.getByRole('button', { name: 'Play again', exact: true }).isVisible()) return;
+      const clue = await g.locator('.mini-plate').first().innerText({ timeout: 500 }).catch(() => ''), word = words.find(([, c]) => clue.includes(c))?.[0];
+      if (word && slip) { slip = false; await g.locator(`button[data-point='${words.find(([w]) => w !== word)[0]}']`).click({ timeout: 1000 }).catch(() => {}); }
+      if (word) await g.locator(`button[data-point='${word}']`).click({ timeout: 1000 }).catch(() => {});
+      await g.waitForTimeout(150);
+    }
+    throw Error('The game never ended.');
+  };
+  await play('Play'); await g.getByText('Your teacher can see your score.', { exact: true }).waitFor(); await axe(g, 'A minigame’s result, from a link', found);
+  for (const [width, height] of SIZES) { await g.setViewportSize({ width, height }); await g.waitForTimeout(100); await sideways(g, `The game from a link at ${width} by ${height}`); const r = await g.locator('.mini-stage').boundingBox(); if (width < 900 && (r.width < width || r.height < height)) throw Error(`On a phone the game should have the whole screen: ${JSON.stringify(r)} at ${width} by ${height}`); }
+  // A score that can't be sent says so, and goes with Try again, once.
+  await g.evaluate(() => localStorage.setItem('mock.minigamePlayFails', 'finish')); await play('Play again'); await g.getByText('We couldn’t send your score.', { exact: false }).waitFor();
+  await g.evaluate(() => localStorage.removeItem('mock.minigamePlayFails')); await g.getByRole('button', { name: 'Try again', exact: true }).click(); await g.getByText('Your teacher can see your score.', { exact: true }).waitFor();
+  if (await g.evaluate(() => [...Object.values(sessionStorage), ...Object.entries(localStorage).filter(([k]) => !/^mock/.test(k)).map(([, v]) => v)].join().includes('Mia'))) throw Error('The nickname should not be kept in the browser.');
+
+  // The teacher sees them without doing anything.
+  const scores = p.getByRole('region', { name: 'Scores', exact: true }); await scores.getByText('Played 2 times').waitFor();
+  if (await scores.locator('tbody tr').count() !== 2 || !/Mia/.test(await scores.locator('tbody').innerText()) || await scores.locator('.mini-missed li').count() !== 1) throw Error('The scores should be there, with the word missed: ' + await scores.innerText());
+  await scores.getByText('Scores never count as marks.', { exact: false }).waitFor(); await axe(p, 'A minigame’s scores', found);
+  await p.setViewportSize({ width: 390, height: 844 }); await p.waitForTimeout(300); await sideways(p, 'The link on a phone'); await p.setViewportSize({ width: 1440, height: 900 });
+
+  // On paper: a black code 20 mm wide, that opens the link, with the address under it.
+  await s.ctx.addInitScript(() => { window.print = () => {}; }); const [out] = await Promise.all([s.ctx.waitForEvent('page'), p.getByRole('button', { name: 'Print the QR code', exact: true }).click()]);
+  await out.locator('.page .qr-block svg').waitFor({ timeout: 20000 });
+  const paper = await out.evaluate(() => { const c = document.querySelector('.page .qr-code').getBoundingClientRect(); return { mm: c.width / 96 * 25.4, text: document.querySelector('.page .qr-block').innerText, pages: document.querySelectorAll('.page').length, svg: document.querySelector('.page .qr-code svg').outerHTML }; });
+  if (Math.abs(paper.mm - 20) > 0.6 || paper.pages !== 1 || !paper.text.includes(url.replace(/^https?:\/\//, '')) || /Sign in/.test(paper.text) || !/#000000/.test(paper.svg)) throw Error('The printed code: ' + JSON.stringify({ ...paper, svg: '' }));
+  await out.close();
+  // A game in a lesson prints the same way: its code is made when the lesson prints, and stands where the game is.
+  const lesson = await p.evaluate(async (docId) => {
+    const { miniPaperBlock, miniPaperCodes } = await import('/src/minigames/share.ts'), { worksheetHtml } = await import('/src/lib/worksheetHtml.ts');
+    const sounds = await miniPaperCodes([{ id: 'g1', title: 'Rooms at home', place: { classId: 'c', itemId: 'i', taskId: 't', gameId: 'g1' } }]);
+    const html = worksheetHtml('A lesson', [{ kind: 'task', task: { title: '', instructions: 'Play the game.', blocks: [miniPaperBlock('g1', 'Rooms at home')], answers: [], marks: 0 } }], { header: true, key: false, qr: false, sounds });
+    const left = JSON.parse(localStorage.getItem('mockfs')); return { html, url: sounds.g1.url, share: Object.values(left).some((x) => x?.key === 'class/c/i/t/g1' && x.code), docId };
+  }, id);
+  if (!lesson.share || !lesson.html.includes(lesson.url.replace(/^https?:\/\//, '')) || !lesson.html.includes('Scan to play')) throw Error('A lesson’s game should print a code of its own.');
+
+  // Deleting the scores, then turning the link off: it stops at once and the scores stay until they are deleted.
+  const box2 = p.getByRole('alertdialog').or(p.getByRole('dialog')).last();
+  await p.getByRole('button', { name: 'Turn off the link', exact: true }).click(); await box2.getByText('You can’t undo this.', { exact: false }).waitFor(); await box2.getByRole('button', { name: 'Turn off the link', exact: true }).click();
+  await turnOn.waitFor(); await scores.getByText('Played 2 times').waitFor();
+  await play('Play again'); await g.getByText('Your teacher has closed this game, so your score wasn’t sent.', { exact: true }).waitFor();
+  await g.reload(); await g.getByText('This game isn’t here any more. Ask your teacher.', { exact: true }).waitFor(); await axe(g, 'A minigame’s link that is off', found);
+  await p.getByRole('button', { name: 'Delete the scores', exact: true }).click(); await box2.getByRole('button', { name: 'Delete the scores', exact: true }).click(); await scores.waitFor({ state: 'detached' });
+  await turnOn.click(); await box.waitFor(); if (await box.inputValue() === url) throw Error('A link turned on again should be a new one.');
+  await g.close(); s.errors.splice(0, s.errors.length, ...s.errors.filter((e) => !/unavailable|not-found|invalid-argument/.test(e)));
+  return s;
+}
