@@ -5,7 +5,10 @@ export type MiniItem = { w: string; c: string };
 export type MiniKind = 'bridge' | 'popup' | 'maze';
 // time: seconds for the whole game, 0 for none. lives: 0 for as many tries as they like.
 export type MiniSettings = { time: number; lives: number; shuffle: boolean; sound: boolean };
-export type MiniGame = { game: MiniKind; title: string; items: MiniItem[]; settings: MiniSettings };
+// A recording kept with the game: what it says, and the sound (its id where the game's other media are kept). by: made
+// with one of our voices, or the teacher's own. voice.ts plays them, voiceMake.ts makes them.
+export type MiniSound = { say: string; audioId: string; by: 'voice' | 'own' };
+export type MiniGame = { game: MiniKind; title: string; items: MiniItem[]; settings: MiniSettings; sounds?: MiniSound[] };
 // What a finished game hands back. missed holds the words that took more than one try.
 export type MiniResult = { score: number; right: number; total: number; seconds: number; missed: string[] };
 
