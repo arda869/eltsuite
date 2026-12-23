@@ -1,7 +1,7 @@
 import {rehomeActivityPictures} from '../communicative/privatePictures';
 import { collection, doc, getDoc, getDocs, orderBy, query, serverTimestamp, writeBatch } from 'firebase/firestore';
 import { db } from './firebase';
-import { activityContentRef, fileLessonOf, keyRef, hasUnresolvedActivities, loadKey, loadNotes, mergeKey, notesRef, splitKey, tasksCol, type Task } from './tasks';
+import { activityContentRef, fileLessonOf, keyRef, hasUnresolvedActivities, loadKey, loadNoteDoc, mergeKey, notesRef, splitKey, tasksCol, type Task } from './tasks';
 import { exportLesson, type ExportTask, type ImportedTask } from './textformat';
 
 // Reads a lesson with answers and notes, ready for text export.
@@ -12,14 +12,14 @@ export async function gatherLesson(classId: string, itemId: string): Promise<{ t
   const tasks: ExportTask[] = [];
   for (const d of snap.docs) {
     const t = { id: d.id, ...(d.data() as Omit<Task, 'id'>) };
-    const [key, notes] = await Promise.all([loadKey(classId, itemId, t.id), loadNotes(classId, itemId, t.id).catch(() => '')]);
+    const [key, { text: notes, doc: notesDoc }] = await Promise.all([loadKey(classId, itemId, t.id), loadNoteDoc(classId, itemId, t.id).catch(() => ({ text: '', doc: null }))]);
     const body = t.restricted
       ? (await getDoc(doc(d.ref, 'private', 'body'))).data()?.content
       : t.content;
     if (t.restricted && !body) throw new Error('The saved activity content could not be loaded.');
     const content=mergeKey(body ?? {type:'doc'},key);
     if(hasUnresolvedActivities(content)) throw new Error('The saved activity cards could not be loaded. Reopen the lesson and try again.');
-    tasks.push({ id: t.id, family: t.family, variant: t.variant, print: t.print ?? null, ylIcon: t.ylIcon, title: t.title, instructions: t.instructions, instrDoc: t.instrDoc ?? null, hidden: t.hidden, locked: t.locked, layout: t.layout, kind: t.kind, exam: t.exam ?? null, notes, content });
+    tasks.push({ id: t.id, family: t.family, variant: t.variant, print: t.print ?? null, ylIcon: t.ylIcon, title: t.title, instructions: t.instructions, instrDoc: t.instrDoc ?? null, hidden: t.hidden, locked: t.locked, layout: t.layout, kind: t.kind, exam: t.exam ?? null, notes, ...(notesDoc ? { notesDoc } : {}), content });
   }
   return { title: (item.data()?.title as string) ?? 'Lesson', tasks };
 }
@@ -96,7 +96,7 @@ export async function appendTasksFromImport(classId: string, itemId: string, tas
       b.set(activityContentRef(classId, itemId, ref.id), { nodes: activities });
       if (isOtherVersion) b.set(doc(ref, 'private', 'body'), { content });
     }
-    if (t.notes) b.set(notesRef(classId, itemId, ref.id), { text: t.notes, updatedAt: serverTimestamp() });
+    if (t.notes) b.set(notesRef(classId, itemId, ref.id), { text: t.notes, ...(t.notesDoc ? { doc: t.notesDoc } : {}), updatedAt: serverTimestamp() });
     await b.commit();
   }
   return refs.map(ref => ref.id);
