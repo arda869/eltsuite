@@ -1,3 +1,4 @@
+import { isReading } from '../editor/readingLooks';
 import { listLabel } from './listLabel';
 // Text convention for exporting and importing lessons (see the brief, section 7).
 // Export works from the editor content (answers included). Import builds editor content
@@ -7,7 +8,7 @@ import type { JSONContent } from '@tiptap/react';
 import { newId } from './tasks';
 import { tableKept, withKept, type TableLike } from './tableModel';
 
-export type ExportTask = { id?: string; anchor?: string | null; identity?: import('./identity').ActivityIdentity | null; family?: string | null; variant?: string | null; print?: { place?: string | null; gap?: string; lines?: number | null; instr?: string; instrDoc?: JSONContent | null; show?: string; icon?: string; breakBefore?: 'column' | 'page' | null } | null; ylIcon?: string | null; title: string; instructions?: string; instrDoc?: JSONContent | null; hidden?: boolean; locked?: boolean; layout?: string; kind?: string; content: JSONContent; notes?: string; exam?: { minutes: number | null } | null; mine?: import('./learnerPrint').PaperAnswers | null };
+export type ExportTask = { id?: string; anchor?: string | null; identity?: import('./identity').ActivityIdentity | null; family?: string | null; variant?: string | null; print?: { place?: string | null; gap?: string; lines?: number | null; instr?: string; instrDoc?: JSONContent | null; show?: string; icon?: string; breakBefore?: 'column' | 'page' | null } | null; ylIcon?: string | null; title: string; instructions?: string; instrDoc?: JSONContent | null; hidden?: boolean; locked?: boolean; layout?: string; kind?: string; content: JSONContent; notes?: string; notesDoc?: JSONContent | null; exam?: { minutes: number | null } | null; mine?: import('./learnerPrint').PaperAnswers | null };
 
 // ---------------------------------------------------------------- export
 
@@ -111,6 +112,8 @@ function block(n: JSONContent, out: string[], listPrefix = '') {
       return;
     }
     case 'textBox':
+      // A look made of its own lines and pieces keeps them all only as it is.
+      if (isReading(a.style) || a.more || a.src) { out.push('[[raw]]', JSON.stringify(n), '[[/raw]]', ''); return; }
       out.push(`[[box style=${a.style ?? 'box'} tone=${a.tone ?? 'grey'}${a.label ? ` label="${String(a.label).replace(/"/g, "'")}"` : ''}]]`);
       (n.content ?? []).forEach((c) => block(c, out));
       out.push('[[/box]]', '');

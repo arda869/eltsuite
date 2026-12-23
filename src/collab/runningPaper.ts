@@ -3,15 +3,18 @@ import { nextStop } from './DocumentStructure';
 import { documentTableCss } from '../lib/tableModel';
 import { pageMetrics, type Layout } from './documentLayout';
 import { paginate } from './pagination';
+import { pageList } from './refs';
+import { fillPages, hasHoles, pageNumber } from './word/pageNumbers';
+import { hasExtras, lineCss, lineSpan, markPicture, numberLines, pageSvg, readLines, textLinesIn, type Picture } from './word/pageExtras';
 import { mapFlow } from './pageFlowDom';
 import { putThing, thingsOnPaper, type PageThing } from './word/things';
 import { layerOf } from './objects/place';
-import { fillRunning, footerDistance, hasField, headerDistance, idsAt, isEmptyRun, keyFor, roomFor, runningIn, type RunCtx, type RunIds, type Running } from './running';
+import { fillRunning, footerDistance, hasField, headerDistance, idsAt, isEmptyRun, keyFor, roomFor, runningIn, startOf, type RunCtx, type RunIds, type Running } from './running';
 
 // Headers and footers on paper: made ready for Print, the PDF and the Word file, and, for Print, the
 // document laid out page by page, so each page has its own header and footer as on screen.
 
-export type RunPaper = { layout: Layout; running: Running; ctx: RunCtx; png: Uint8Array | null };
+export type RunPaper = { mark: Picture | null;  layout: Layout; running: Running; ctx: RunCtx; png: Uint8Array | null };
 export const needsLogo = (layout?: Layout) => !!layout && Object.values(runningIn(layout)).some((j) => hasField(j, 'logo'));
 const PIC_WIDTH: Record<string, number> = { s: 180, m: 300, l: 460 };
 
@@ -36,7 +39,7 @@ export async function runPaper(layout: Layout, about: { title: string; author?: 
       delete n.content;
     }
   }
-  return { layout, running, ctx: { title: about.title, author: about.author, logo: logo && dataUrl ? { url: dataUrl, w: logo.w, h: logo.h } : null }, png: logo?.png ?? null };
+  return { mark: await markPicture(layout, about.space ?? ''), layout, running, ctx: { title: about.title, author: about.author, logo: logo && dataUrl ? { url: dataUrl, w: logo.w, h: logo.h } : null }, png: logo?.png ?? null };
 }
 
 // How a header or footer is set on paper: the document's type, set close (running.css on screen).
@@ -55,13 +58,15 @@ export function pageRunner(paper: RunPaper, html: (json: JSONContent) => string,
   return { at, room: (page: number, ids: RunIds, width: number, paperHeight: number) => roomFor(layout, paperHeight, height('header', page, ids, width), height('footer', page, ids, width)) };
 }
 
+const ready = async (doc: Document) => { await Promise.all([...doc.images].map((i) => (i.complete ? null : new Promise((r) => { i.onload = r; i.onerror = r; })))); await doc.fonts?.ready; };
 // Lays the document out in the print window, one box for each page, with its own header and footer.
 // False when it can't be (text in columns): the browser's own page margins carry them then.
 export async function layPages(w: Window, paper: RunPaper, html: (json: JSONContent) => string): Promise<boolean> {
   const { layout } = paper, doc = w.document, body = doc?.body;
-  if (!body || layout.columns > 1) return false;
-  await Promise.all([...doc.images].map((i) => (i.complete ? null : new Promise((r) => { i.onload = r; i.onerror = r; }))));
-  await doc.fonts?.ready;
+  if (!body) return false;
+  const holes = hasHoles(body) || hasExtras(layout), numbers = readLines(layout.lineNumbers);
+  if (layout.columns > 1) return holes && layColumns(w, paper, html);
+  await ready(doc);
   const m = pageMetrics(layout), short = Math.min(m.w, m.h), long = Math.max(m.w, m.h);
   const sizeOf = (orient: string) => (orient === 'landscape' ? { w: long, h: short, css: 'width:297mm;height:209.9mm' } : { w: short, h: long, css: 'width:210mm;height:296.9mm' });
   // The document's blocks in a row, out of their sections, each with what its section says.
@@ -71,7 +76,8 @@ export async function layPages(w: Window, paper: RunPaper, html: (json: JSONCont
   const take = (el: HTMLElement, orient: string, fresh: boolean) => {
     if (['SCRIPT', 'STYLE'].includes(el.tagName)) return;
     if (el.matches('section[data-doc-section]')) {
-      if (Number(el.style.columnCount) > 1) { columns = true; return; }
+      // A part in columns stays whole on its page; without page numbers to write in, the browser lays it out.
+      if (Number(el.style.columnCount) > 1) { if (holes) leaves.push({ el, orient: el.dataset.orient ?? orient, ids: idsAt(el), fresh: fresh || el.hasAttribute('data-new-page') }); else columns = true; return; }
       [...el.children].forEach((c, i) => take(c as HTMLElement, el.dataset.orient ?? orient, i === 0 && (fresh || el.hasAttribute('data-new-page'))));
       return;
     }
@@ -83,7 +89,7 @@ export async function layPages(w: Window, paper: RunPaper, html: (json: JSONCont
   const flow = doc.createElement('div'), old = [...body.children].filter((c) => c.tagName !== 'SCRIPT' && c.tagName !== 'STYLE');
   body.prepend(flow);
   const css = doc.createElement('style');
-  css.textContent = `body { margin: 0; column-count: 1; } .pgx { position: relative; isolation: isolate; overflow: hidden; break-after: page; } .pgx:last-of-type { break-after: auto; } .pgx.landscape { page: pgxl; } .pgx.portrait { page: pgxp; } .pgx * { break-before: auto !important; break-after: auto !important; break-inside: auto !important; } .pgx-view, .hfx { position: absolute; } .pgx-view { overflow: hidden; } .pgx-view > * { position: absolute !important; margin: 0 !important; box-sizing: border-box; } @page { size: ${m.css} ${layout.orientation}; margin: 0; } @page pgxl { size: ${m.css} landscape; margin: 0; } @page pgxp { size: ${m.css} portrait; margin: 0; }`;
+  css.textContent = lineCss + `body { margin: 0; column-count: 1; } .pgx { position: relative; isolation: isolate; overflow: hidden; break-after: page; } .pgx > svg:first-child { z-index: -2; } .pgx:last-of-type { break-after: auto; } .pgx.landscape { page: pgxl; } .pgx.portrait { page: pgxp; } .pgx * { break-before: auto !important; break-after: auto !important; break-inside: auto !important; } .pgx-view, .hfx { position: absolute; } .pgx-view { overflow: hidden; } .pgx-view > * { position: absolute !important; margin: 0 !important; box-sizing: border-box; } @page { size: ${m.css} ${layout.orientation}; margin: 0; } @page pgxl { size: ${m.css} landscape; margin: 0; } @page pgxp { size: ${m.css} portrait; margin: 0; }`;
   doc.getElementById('native-pages')?.remove();
   doc.head.append(css);
   for (const l of leaves) {
@@ -115,8 +121,8 @@ export async function layPages(w: Window, paper: RunPaper, html: (json: JSONCont
   body.append(probe);
   const runner = pageRunner(paper, html, (h, width) => { probe.style.width = width + 'px'; probe.innerHTML = h; return probe.offsetHeight; });
   type Page = { g: (typeof groups)[number]; ids: RunIds; from: number; to: number; head: { top: number; height: number; table: HTMLElement } | null; row: boolean };
-  const pages: Page[] = [], things: { page: Page; t: PageThing }[] = [];
-  for (const g of groups) {
+  let pages: Page[] = [], things: { page: Page; t: PageThing }[] = [];
+  const cutPages = () => { pages = []; things = []; for (const g of groups) {
     const size = sizeOf(g.orient), width = size.w - m.m.left - m.m.right, base = pages.length, top = g.el.getBoundingClientRect().top;
     const idsOf = (el?: HTMLElement | null) => { for (let x: HTMLElement | null | undefined = el; x; x = x.parentElement) { const i = infos.get(x); if (i) return i.ids; } return null; };
     const ids: RunIds[] = [infos.get(g.blocks[0])!.ids];
@@ -144,15 +150,26 @@ export async function layPages(w: Window, paper: RunPaper, html: (json: JSONCont
     });
     pages.push({ g, ids: ids[cuts.length] ?? ids[ids.length - 1], from, to: map.total, head, row: false });
     for (const t of free) things.push({ page: pages[Math.min(pages.length - 1, base + t.page)], t });
+  } };
+  cutPages();
+  // Page numbers in the text: written in from the pages as they are, and laid out again until they agree.
+  const shownNow = () => pages.filter((p) => p.to - p.from >= 2 || pages.length === 1 || things.some((t) => t.page === p));
+  if (holes) for (let i = 0; i < 5; i++) {
+    const list = shownNow(), at = (el: Element) => { const g = groups.find((x) => x.el.contains(el)), y = g ? el.getBoundingClientRect().top - g.el.getBoundingClientRect().top : 0; let found: number | null = null; if (g) list.forEach((p, k) => { if (p.g === g && (found === null || p.from <= y + 1)) found = k; }); return found; };
+    if (!fillPages(flow, at, (n) => pageList(n, (p) => pageNumber(p, startOf(layout), layout.numberFormat)))) break;
+    cutPages();
   }
   // Each page's blocks are copied into its box, in their places, and cut where the page ends.
   const out = doc.createDocumentFragment(), rect = (g: Page['g'], el: HTMLElement) => { const r = el.getBoundingClientRect(), b = g.el.getBoundingClientRect(); return { top: r.top - b.top, left: r.left - b.left, width: r.width, height: r.height }; };
-  const shown = pages.filter((p) => p.to - p.from >= 2 || pages.length === 1 || things.some((t) => t.page === p));
+  const shown = shownNow();
+  const inPage = (g: Page['g'], y: number) => { let at = 0; shown.forEach((p, k) => { if (p.g === g && p.from <= y + 1) at = k; }); return at; };
+  const lines = numbers ? numberLines(groups.flatMap((g) => { const o = g.el.getBoundingClientRect(); return textLinesIn(g.el, (r) => ({ top: r.top - o.top, bottom: r.bottom - o.top, left: r.left - o.left })).map((l) => ({ ...l, g })); }), numbers, (l) => inPage(l.g, l.top)) : [];
   shown.forEach((p, i) => {
     const size = sizeOf(p.g.orient), width = size.w - m.m.left - m.m.right, room = runner.room(i, p.ids, width, size.h), lift = p.head?.height ?? 0;
     const box = doc.createElement('div');
     box.className = 'pgx ' + p.g.orient;
     box.style.cssText = size.css;
+    box.innerHTML = pageSvg(layout, size.w, size.h, m.m, paper.mark) + lines.filter((l) => l.page === i).map((l) => lineSpan(l, m.m.left, room.top + lift - p.from)).join('');
     const view = (top: number, height: number, from: number, blocks: HTMLElement[]) => {
       const v = doc.createElement('div');
       v.className = 'pgx-view';
@@ -178,6 +195,62 @@ export async function layPages(w: Window, paper: RunPaper, html: (json: JSONCont
     things.filter((t) => t.page === p).sort((a, b) => layerOf(a.t.thing.p) - layerOf(b.t.thing.p)).forEach(({ t }) => putThing(box, t, t.thing.p.wrap === 'behind' ? -1 : 1));
     out.append(box);
   });
+  flow.remove();
+  probe.remove();
+  body.prepend(out);
+  return true;
+}
+
+// A document in columns: its text flows through columns as tall as a page, and each page shows its own. The first
+// column of a page is always one of a set, so where something is says which page it is on.
+async function layColumns(w: Window, paper: RunPaper, html: (json: JSONContent) => string): Promise<boolean> {
+  const { layout } = paper, doc = w.document, body = doc.body, m = pageMetrics(layout), n = Math.min(3, layout.columns), gap = 24;
+  if ([...doc.querySelectorAll<HTMLElement>('section[data-orient]')].some((s) => s.dataset.orient !== layout.orientation)) return false;
+  await ready(doc);
+  const width = m.w - m.m.left - m.m.right, land = layout.orientation === 'landscape', css = land ? 'width:297mm;height:209.9mm' : 'width:210mm;height:296.9mm';
+  const style = doc.createElement('style');
+  style.textContent = lineCss + `body { margin: 0; column-count: 1; } @page { size: ${m.css} ${layout.orientation}; margin: 0; } .pgx { position: relative; overflow: hidden; break-after: page; } .pgx:last-of-type { break-after: auto; } .pgx-view { position: absolute; overflow: hidden; } .hfx { position: absolute; } .pgx-flow { column-fill: auto; column-gap: ${gap}px; } .pgx-flow .doc-page-break, .pgx-flow [data-break-before="true"], .pgx-flow section[data-new-page] { break-before: column; }`;
+  doc.getElementById('native-pages')?.remove();
+  doc.head.append(style);
+  const probe = doc.createElement('div');
+  probe.className = 'hfx';
+  probe.style.visibility = 'hidden';
+  const flow = doc.createElement('div');
+  flow.className = 'pgx-flow';
+  flow.append(...[...body.childNodes].filter((c) => !(c instanceof (w as Window & typeof globalThis).HTMLElement && ['SCRIPT', 'STYLE'].includes(c.tagName))));
+  body.prepend(flow, probe);
+  const runner = pageRunner(paper, html, (h, wide) => { probe.style.width = wide + 'px'; probe.innerHTML = h; return probe.offsetHeight; });
+  // Every page has the room of the one with the tallest header and footer: the columns are all one height.
+  const rooms = [0, 1, 2].map((p) => runner.room(p, idsAt(null), width, m.h)), room = { top: Math.max(...rooms.map((r) => r.top)), bottom: Math.max(...rooms.map((r) => r.bottom)) }, tall = Math.floor(m.h - room.top - room.bottom), stride = width + gap;
+  flow.style.cssText = `width:${width}px;height:${tall}px;column-count:${n}`;
+  const left = () => flow.getBoundingClientRect().left, pageAt = (el: Element) => Math.max(0, Math.floor(((el.getClientRects()[0] ?? el.getBoundingClientRect()).left - left() + 1) / stride));
+  // A page break goes to the next page, past the columns left on this one.
+  const col = (width + gap) / n;
+  for (const b of flow.querySelectorAll<HTMLElement>('.doc-page-break, [data-break-before="true"], section[data-new-page]')) for (let i = 0; i < n && Math.round(((b.getClientRects()[0] ?? b.getBoundingClientRect()).left - left()) / col) % n; i++) { const pad = doc.createElement('div'); pad.style.cssText = 'break-before:column;height:1px'; b.before(pad); }
+  for (let i = 0; i < 5; i++) if (!fillPages(flow, pageAt, (list) => pageList(list, (p) => pageNumber(p, startOf(layout), layout.numberFormat)))) break;
+  const numbers = readLines(layout.lineNumbers), lines = numbers ? numberLines(textLinesIn(body, (r) => ({ top: r.top - flow.getBoundingClientRect().top, bottom: r.bottom - flow.getBoundingClientRect().top, left: r.left - left() })), numbers, (l) => Math.max(0, Math.floor((l.left + 1) / stride))) : [];
+  const count = Math.max(1, Math.round((flow.scrollWidth + gap) / stride)), out = doc.createDocumentFragment();
+  for (let i = 0; i < count; i++) {
+    const box = doc.createElement('div'), view = doc.createElement('div'), copy = flow.cloneNode(true) as HTMLElement;
+    box.className = 'pgx';
+    box.style.cssText = css;
+    box.innerHTML = pageSvg(layout, m.w, m.h, m.m, paper.mark) + lines.filter((l) => l.page === i).map((l) => lineSpan(l, m.m.left - i * stride, room.top)).join('');
+    view.className = 'pgx-view';
+    view.style.cssText = `top:${room.top}px;left:${m.m.left}px;width:${width}px;height:${tall}px`;
+    copy.style.marginLeft = `${-i * stride}px`;
+    view.append(copy);
+    box.append(view);
+    for (const part of ['header', 'footer'] as const) {
+      const h = runner.at(part, i, count, idsAt(null));
+      if (!h) continue;
+      const el = doc.createElement('div');
+      el.className = 'hfx hfx-' + part;
+      el.style.cssText = `left:${m.m.left}px;width:${width}px;${part === 'header' ? `top:${headerDistance(layout)}px` : `bottom:${footerDistance(layout)}px`}`;
+      el.innerHTML = h;
+      box.append(el);
+    }
+    out.append(box);
+  }
   flow.remove();
   probe.remove();
   body.prepend(out);

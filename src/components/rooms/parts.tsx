@@ -86,7 +86,8 @@ export function RTile({ t, name, s, hand, sheet, face = 36, over, children }: { 
 
 // Microphone, camera, share, more and leave: at the foot of the teacher's pane, and small in a strip.
 // `record`: the place for lesson recording's button and its notice (src/components/LessonRecording.tsx).
-export function CallControls({ s, call, onLeave, small, record, more, canShare = true, extra }: { s: EngineState; call: OpenCall; onLeave: () => void; small?: boolean; record?: ReactNode; more?: ReactNode; canShare?: boolean; extra?: ReactNode }) {
+// `plain`: only the microphone and the camera.
+export function CallControls({ s, call, onLeave, small, plain, record, more, canShare = true, extra }: { s: EngineState; call: OpenCall; onLeave: () => void; small?: boolean; plain?: boolean; record?: ReactNode; more?: ReactNode; canShare?: boolean; extra?: ReactNode }) {
   const [open, setOpen] = useState(false);
   const ref = useDismiss<HTMLSpanElement>(open, () => setOpen(false));
   const z = small ? 17 : 19;
@@ -99,10 +100,10 @@ export function CallControls({ s, call, onLeave, small, record, more, canShare =
       {extra}
       {/* Lesson recording mounts here: its button, beside the other call controls. */}
       {record}
-      <span className="rm-more ks-light" ref={ref}>
+      {!plain && <span className="rm-more ks-light" ref={ref}>
         <button type="button" className={open ? 'on' : ''} aria-haspopup="menu" aria-expanded={open} aria-label="More" data-tip="More" onClick={() => setOpen((o) => !o)}><Ic n="more" s={z} /></button>
         {open && <MoreMenu s={s} call={call} close={() => setOpen(false)}>{more}</MoreMenu>}
-      </span>
+      </span>}
       {!small && <button type="button" className="leave" aria-label="Leave the call" data-tip="Leave the call" onClick={onLeave}><Ic n="leave" s={z} /></button>}
     </div>
   );

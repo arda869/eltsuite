@@ -1,4 +1,5 @@
 import { DEFAULT_GAP, newPlace, type Place } from '../objects/place';
+import { MARKS } from './readWord';
 import { SHAPES, SHAPE_COLOURS, SHAPE_DEFAULT, type ShapeAttrs } from '../objects/shapeDraw';
 
 // A Word file's floating pictures, shapes and text boxes, read back as things that stand free on the page
@@ -6,6 +7,8 @@ import { SHAPES, SHAPE_COLOURS, SHAPE_DEFAULT, type ShapeAttrs } from '../object
 
 const all = (el: Element, name: string) => Array.from(el.getElementsByTagName(name));
 const child = (el: Element | null | undefined, name: string) => Array.from(el?.children ?? []).find((c) => c.nodeName === name) ?? null;
+// Its words, without the marks readWord leaves in them.
+const said = (el: Element) => all(el, 'w:t').map((t) => t.textContent).join('').replace(MARKS, '').trim();
 const px = (v: string | null | undefined) => { const n = Number(v); return Number.isFinite(n) ? Math.round((n / 9525) * 10) / 10 : 0; };
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
@@ -42,21 +45,21 @@ const KIN: Record<string, ShapeAttrs['kind']> = { straightConnector1: 'arrow', f
 
 /** `el`: the drawing. `picture`: a picture's address from its relationship. `inner`: a text box's own
  * paragraphs as HTML. Gives HTML for the line it stands in, and for before its paragraph (a text box). */
-export async function thingIn(el: Element, page: PageIn, picture: (rid: string) => Promise<string>, inner: (els: Element[]) => Promise<string>): Promise<{ inline: string; before: string } | null> {
+export async function thingIn(el: Element, page: PageIn, picture: (rid: string) => Promise<string>, inner: (els: Element[]) => Promise<string>, tone = 'mist'): Promise<{ inline: string; before: string } | null> {
   const anchor = all(el, 'wp:anchor')[0] ?? null, host = anchor ?? all(el, 'wp:inline')[0];
   if (!host || all(el, 'c:chart').length || all(el, 'dgm:relIds').length || all(el, 'wpg:wgp').length || all(el, 'wpc:wpc').length) return null;
   const ext = child(host, 'wp:extent'), w = px(ext?.getAttribute('cx')), h = px(ext?.getAttribute('cy')), doc = child(host, 'wp:docPr'), alt = doc?.getAttribute('descr') ?? '';
   const wsp = all(el, 'wps:wsp')[0];
   if (wsp) {
     const pr = child(wsp, 'wps:spPr'), prst = all(pr ?? wsp, 'a:prstGeom')[0]?.getAttribute('prst') ?? '', box = all(wsp, 'w:txbxContent')[0], style = child(wsp, 'wps:style');
-    const paras = box ? Array.from(box.children) : [], text = all(wsp, 'w:t').map((t) => t.textContent).join('').trim();
+    const paras = box ? Array.from(box.children) : [], text = said(wsp);
     const place = anchor ? placeOf(anchor, w, h, page) : null;
     const ln = child(pr, 'a:ln'), scheme = (e: Element | null | undefined) => THEME[(e && all(e, 'a:schemeClr')[0]?.getAttribute('val')) ?? ''] ?? null;
     const isBox = !!text && (child(wsp, 'wps:cNvSpPr')?.getAttribute('txBox') === '1' || paras.length > 3 || all(wsp, 'w:tbl').length > 0);
     if (isBox) {
       const html = await inner(paras);
       if (!html.replace(/<p[^>]*><\/p>/g, '')) return null;
-      return { inline: '', before: `<div data-text-box="" style="box" tone="mist"${place ? ` data-place="${esc(JSON.stringify({ ...place, w: Math.max(60, w) }))}"` : ''}>${html}</div>` };
+      return { inline: '', before: `<div data-text-box="" style="box" tone="${tone}"${place ? ` data-place="${esc(JSON.stringify({ ...place, w: Math.max(60, w) }))}"` : ''}>${html}</div>` };
     }
     let kind = (SHAPES.some((s) => s.value === prst) ? prst : KIN[prst] ?? '') as ShapeAttrs['kind'] | '';
     if (!kind) { if (!text || !prst) return null; kind = 'rect'; }
@@ -77,7 +80,7 @@ export async function thingIn(el: Element, page: PageIn, picture: (rid: string) 
       line: child(ln, 'a:noFill') ? 'none' : named(hexOf(lineEl), false) ?? scheme(lineEl) ?? (style ? scheme(child(style, 'a:lnRef')) ?? 'ink' : ln ? 'ink' : 'none'),
       lw: Math.max(0.5, Math.min(12, Math.round((px(ln?.getAttribute('w')) || 1) * 100) / 100)), dash: /dot$/i.test(dash) && !/dash/i.test(dash) ? 'dot' : /dash/i.test(dash) ? 'dash' : '',
     };
-    if (box && text) a.text = paras.map((p) => all(p, 'w:t').map((t) => t.textContent).join('')).join('\n').trim();
+    if (box && text) a.text = paras.map(said).join('\n').trim();
     return { inline: `<span data-doc-shape="" ${Object.entries(a).map(([k, v]) => `data-${k}="${esc(String(v))}"`).join(' ')}${place ? ` data-place="${esc(JSON.stringify(place))}"` : ''}></span>`, before: '' };
   }
   const blip = all(el, 'a:blip')[0], rid = blip?.getAttribute('r:embed');

@@ -2,6 +2,8 @@ import { keyLabel } from '../lib/keys';
 import { DocumentMenuBar, type DocumentMenuItem } from '../components/DocumentMenuBar';
 import { command } from '../lib/editorCommands';
 import { MODES, type LessonMode } from '../lib/lessonMode';
+import { DENSITY } from '../components/DensityControl';
+import type { Density } from '../lib/worksheet';
 import { KIND_ICON, KIND_LABEL, type KindKey } from '../lib/itemKind';
 import '../components/lessonMode.css';
 import { ask, tell } from '../lib/ask';
@@ -10,7 +12,8 @@ import { wordCount } from '../collab/export';
 import { clearTextFormatting, textColourItems } from './formatKeys';
 import { moveBlock } from './editorKeys';
 import type { TaskEditorApi } from './TaskEditor';
-import { BOX_STYLES, type BoxStyle } from './TextBox';
+import { boxStylesFor, type BoxStyle } from './TextBox';
+import { setBoxStyle } from './ReadingPart';
 import { recordInto } from './MediaNode';
 
 // The lesson editor's menus, under the top bar as in Collab: the same menu bar (DocumentMenuBar),
@@ -28,6 +31,8 @@ export type LessonMenuContext = {
   isLesson: boolean;
   // noSettings: this task has nothing in the task pane here (the Paper view, a task with nothing to check).
   view: { editing: boolean; learner: boolean; paper: boolean; taskList: boolean; settings: boolean; noSettings?: boolean; notes: boolean };
+  // How closely the lesson sits, on screen and on paper (lib/density).
+  density?: { value: Density; set: (d: Density) => void };
   hasTask: boolean;
   newTask: () => void;
   // What it is: one of the three lesson types or, in a class, self-practice.
@@ -105,7 +110,15 @@ export function LessonMenus(c: LessonMenuContext) {
     let at = -1;
     ed.state.doc.descendants((n, p) => { if (n.type.name === 'textBox' && p < ed.state.selection.from) at = p; });
     const n = at >= 0 ? ed.state.doc.nodeAt(at) : null;
-    if (n) ed.view.dispatch(ed.state.tr.setNodeMarkup(at, undefined, { ...n.attrs, style }));
+    if (n) setBoxStyle(ed, at, style);
+  };
+  // The box the caret is in, or the one that is selected.
+  const styleBox = (style: BoxStyle) => {
+    if (!ed) return;
+    const { $from, from } = ed.state.selection;
+    let at = ed.state.doc.nodeAt(from)?.type.name === 'textBox' ? from : -1;
+    for (let d = $from.depth; at < 0 && d > 0; d--) if ($from.node(d).type.name === 'textBox') at = $from.before(d);
+    if (at >= 0) setBoxStyle(ed, at, style);
   };
   const inBox = !!ed?.isActive('textBox');
   const boxStyle = (ed?.getAttributes('textBox').style as BoxStyle | undefined) ?? 'box';
@@ -159,6 +172,7 @@ export function LessonMenus(c: LessonMenuContext) {
       ...(c.canTryAsLearner ? [{ label: 'As a learner', checked: c.view.learner, hint: keyLabel('Mod+Shift+P'), keys: ['preview'], run: c.asLearner }] : []),
       // Any lesson can be looked at on paper, online or face-to-face: it only changes what you see.
       { label: 'Paper view', checked: c.view.paper, hint: keyLabel('Mod+Alt+P'), keys: ['on paper', 'worksheet', 'print preview', 'pages'], run: () => c.paper(!c.view.paper) },
+      ...(c.density ? ['sep' as const, { label: 'Density', icon: 'lineSpacing', items: DENSITY.map(({ v, label, what }) => ({ label, note: what, checked: c.density!.value === v, keys: ['density', 'spacing', 'closer together', 'compact'], disabled: !c.canEdit, run: () => { if (c.density!.value !== v) c.density!.set(v); } })) }] : []),
       ...(c.versions && c.versions.length > 1 && c.openVersion ? ['sep' as const, { label: 'Learner versions', icon: 'group', items: c.versions.map((v) => ({ label: v.label, checked: v.on, run: () => c.openVersion!(v.id) })) }] : []),
       'sep',
       { label: 'Task list', checked: c.view.taskList, run: c.toggleTaskList },
@@ -170,7 +184,7 @@ export function LessonMenus(c: LessonMenuContext) {
     { label: 'Insert', items: [
       command('elements', () => c.api?.gallery(), { disabled: noText }),
       'sep',
-      { label: 'Text box', icon: 'reading', disabled: noText, items: BOX_STYLES.map((b) => ({ label: b.label, keys: ['text box', 'reading text'], run: () => addBox(b.key) })) },
+      { label: 'Text box', icon: 'reading', disabled: noText, items: boxStylesFor().map((b) => ({ label: b.label, keys: ['text box', 'reading text'], run: () => addBox(b.key) })) },
       command('picture', () => c.api?.add('image'), { disabled: noText }),
       { label: 'Sound or video…', icon: 'sound', disabled: noText, run: () => c.api?.add('media') },
       { label: 'Record your voice…', icon: 'mic', keys: ['recording', 'microphone'], disabled: noText, run: () => { c.api?.add('media'); recordInto(ed!); } },
@@ -202,7 +216,7 @@ export function LessonMenus(c: LessonMenuContext) {
         command('bulletList', () => { chain().toggleBulletList().run(); }),
         command('numberedList', () => { chain().toggleOrderedList().run(); }),
       ] },
-      { label: 'Text box style', icon: 'box', keys: ['reading text', 'email', 'web page'], disabled: noText || !inBox, items: BOX_STYLES.map((b) => ({ label: b.label, checked: inBox && boxStyle === b.key, run: () => { chain().updateAttributes('textBox', { style: b.key }).run(); } })) },
+      { label: 'Text box style', icon: 'box', keys: ['reading text', 'email', 'web page'], disabled: noText || !inBox, items: boxStylesFor(inBox ? boxStyle : undefined).map((b) => ({ label: b.label, checked: inBox && boxStyle === b.key, run: () => styleBox(b.key) })) },
       'sep',
       command('copyFormat', c.copyFormatting, { disabled: noText }),
       command('applyFormat', c.applyFormatting, { disabled: noText || !c.hasFormatting }),

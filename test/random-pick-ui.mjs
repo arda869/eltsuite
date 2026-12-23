@@ -6,11 +6,11 @@
 import {chromium} from 'playwright';
 import assert from 'node:assert/strict';
 const BASE=process.env.BASE_URL??'http://localhost:5197',SHOTS=process.env.PICK_SHOTS;
-const browser=await chromium.launch({headless:true,...(process.platform==='darwin'?{channel:'chrome'}:{})}),p=await browser.newPage({viewport:{width:1440,height:900}}),errors=[];
+const browser=await chromium.launch({headless:true,...(process.platform==='darwin'?{channel:'chrome'}:{})}),p=await browser.newPage({viewport:{width:1440,height:900},deviceScaleFactor:Number(process.env.PICK_SCALE)||1}),errors=[];
 p.on('pageerror',e=>errors.push(e.message));
 const shot=async name=>{if(SHOTS)await p.screenshot({path:`${SHOTS}/${name}.png`});};
 // What must not stand on the page: the words of its settings, and its table of cards.
-const SETTINGS=['Each card once','Cards can repeat','Each learner plays alone','Each learner alone','Together','Only I draw','Motif','Pattern','Colour','How it’s played','Card back'];
+const SETTINGS=['Each card once','Cards can repeat','Each learner plays alone','Each learner alone','Together','On their own','In groups','Only I draw','Motif','Pattern','Colour','How it’s played','Card back'];
 try {
  await p.goto(BASE+'/dev.html?seed&as=teacher');await p.waitForFunction(()=>{if (!window.__mockDone) return false;return !!localStorage.mockdemo},null,{timeout:180000});await p.waitForLoadState('networkidle');
  const d=await p.evaluate(async()=>{
@@ -51,8 +51,30 @@ try {
   const played=win.locator('section[aria-label="How it’s played"]'),back=win.locator('section[aria-label="Card back"]');
   await played.getByRole('radio',{name:'Cards can repeat',exact:true}).click();assert.equal((await attrs()).repeat,true,where+': Cards can repeat is not kept');
   assert.equal(await played.getByRole('radio',{name:'Only I draw'}).count(),0,where+': who can draw shows while each learner plays alone');
-  await played.getByRole('radio',{name:'Together',exact:true}).click();assert.equal((await attrs()).play,'class',where+': Together is not kept');
-  await played.getByRole('radio',{name:'Any learner',exact:true}).click();assert.equal((await attrs()).whoDraws,'anyone',where+': who can draw is not kept');
+  if(where==='lesson'){
+   // In a lesson, who plays is under Teach live with every other task's Interaction, never in the pack's own settings.
+   const tab=n=>p.getByRole('tab',{name:n,exact:true});
+   for(const old of ['Each learner alone','Together','On their own','Whole class','Only I draw','Any learner'])assert.equal(await win.getByRole('radio',{name:old,exact:true}).count(),0,`${where}: “${old}” stands in the pack's settings`);
+   assert.equal(await win.getByText('Who plays',{exact:true}).count(),0,where+': who plays is still in the pack’s settings');
+   const find=()=>p.evaluate(()=>Object.values(JSON.parse(localStorage.mockfs)).find(v=>v&&v.title==='Card pack'&&v.kind==='task'));
+   await tab('Teach live').click();
+   const way=p.locator('.task-pane [data-setting="who"]');await way.waitFor();
+   assert.match(await way.innerText(),/On their own/,where+': an older pack that says each learner alone is not On their own');
+   assert.equal(await way.getByRole('radio',{name:'Any learner'}).count(),0,where+': who can draw shows while each learner plays alone');
+   await way.getByRole('button',{name:/^Interaction/}).or(way.getByRole('combobox',{name:/Interaction/})).first().click();
+   await p.getByRole('option',{name:/^Whole class/}).first().click();
+   for(let i=0;i<40&&(await find())?.interaction!=='class';i++)await p.waitForTimeout(150);
+   assert.equal((await find())?.interaction,'class',where+': Whole class is not kept on the task');
+   assert.equal((await attrs()).play,'own',where+': choosing who plays rewrote the pack');
+   await way.getByRole('radio',{name:'Any learner',exact:true}).click();
+   for(let i=0;i<40&&(await attrs()).whoDraws!=='anyone';i++)await p.waitForTimeout(150);
+   assert.equal((await attrs()).whoDraws,'anyone',where+': who can draw is not kept');
+   await shot("teach-live");
+   {const b=await pickBox();await p.mouse.click(b.x+40,b.y+Math.min(40,b.height/2));await p.waitForTimeout(500);if(!await win.count())await quick.getByRole('button',{name:'Settings',exact:true}).click();await win.waitFor();}
+  } else {
+   await played.getByRole('radio',{name:'Whole class',exact:true}).click();assert.equal((await attrs()).play,'class',where+': Whole class is not kept');
+   await played.getByRole('radio',{name:'Any learner',exact:true}).click();assert.equal((await attrs()).whoDraws,'anyone',where+': who can draw is not kept');
+  }
   const patterns=back.getByRole('radiogroup',{name:'Pattern'}).getByRole('radio'),colours=back.getByRole('radiogroup',{name:'Colour'}).getByRole('radio');
   assert.ok(await patterns.count()>=2&&await colours.count()>=2,where+': the card back has no patterns or colours to choose');
   await patterns.nth(1).click();await colours.nth(2).click();

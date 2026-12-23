@@ -1,5 +1,6 @@
 import { NSelect } from '../components/Select';
-import { useEffect, useMemo, useState } from 'react';
+import { useContext, useEffect, useMemo, useState } from 'react';
+import { VisitedSpace } from '../lib/followWay';
 import type { JSONContent } from '@tiptap/react';
 import { auth } from '../lib/firebase';
 import { useAuth } from '../lib/auth';
@@ -61,6 +62,7 @@ export function CollabTask({ a, classId, teacher, selfId, classmates }: { a: Col
   const me = { uid, name: myName };
   const modes: CollabMode[] = a.modes?.length ? a.modes : ['edit'];
   const [pick, setPick] = useState('');
+  const visited = useContext(VisitedSpace);
   const [peer, setPeer] = useState<string | null>(null); // a groupmate's shared document
 
   if (!uid || !a.docKey) return <p className="hint">Sign in to open the shared document.</p>;
@@ -70,8 +72,9 @@ export function CollabTask({ a, classId, teacher, selfId, classmates }: { a: Col
   if (teacher) {
     if (a.scope === 'class') return <AnyDoc {...common} docKey={keyFor(a)} modes={modes} teacher />;
     const options = a.scope === 'group' ? (set?.groups ?? []).map((g) => ({ id: g.id, name: g.name })) : (classmates ?? []);
-    const cur = pick || options[0]?.id || '';
-    const head = (
+    const there = options.some((o) => o.id === visited);
+    const cur = there ? visited! : pick || options[0]?.id || '';
+    const head = there ? null : (
       <NSelect className="cd-pick" value={cur} onChange={(e) => setPick(e.target.value)} aria-label={a.scope === 'group' ? 'Group' : 'Learner'}>
         {options.map((o) => (
           <option key={o.id} value={o.id}>

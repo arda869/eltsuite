@@ -18,6 +18,8 @@ import { deleteWithUndo } from './deleteWithUndo';
 import { InPlace, withRest } from './AtRest';
 import { useElementAct, type ElementProps } from './elementKinds';
 import { PHint, PSeg } from './ElementPanel';
+import { INTERACTION_NAME } from '../lib/interaction';
+import { useTaskHasWay } from '../lib/followWay';
 
 // The cards as a table, the same one the communicative activities use: a name and the words on each card.
 // The card text uses the card editor (words and marks). Pictures and questions go in the cards themselves (Cards).
@@ -88,14 +90,18 @@ function usePickCards(editor: NodeViewProps['editor'], node: PMNode, here: () =>
 export function RandomPickPanel({ editor, node, pos, update }: ElementProps) {
   const { grid } = usePickCards(editor, node, () => pos);
   const play = node.attrs.play === 'class' ? 'class' : 'own';
+  const hasWay = useTaskHasWay();
   return (
     <div className="pick-panel">
       <section className="el-sec" aria-label="How it’s played">
         <h4 className="el-sec-title">How it’s played</h4>
         <PSeg label="Cards" value={node.attrs.repeat ? 'repeat' : 'once'} options={[['once', 'Each card once'], ['repeat', 'Cards can repeat']] as const} set={(v) => update({ repeat: v === 'repeat' })} />
-        <PSeg label="Who plays" value={play} options={[['own', 'Each learner alone'], ['class', 'Together']] as const} set={(v) => update({ play: v })} />
-        <PHint>{play === 'class' ? 'One pile for the class. Every draw shows on everyone’s screen.' : 'Every learner draws on their own screen.'}</PHint>
-        {play === 'class' && <PSeg label="Who can draw" value={node.attrs.whoDraws === 'anyone' ? 'anyone' : 'teacher'} options={[['teacher', 'Only I draw'], ['anyone', 'Any learner']] as const} set={(v) => update({ whoDraws: v })} />}
+        {/* In a lesson taught live, who plays and who can draw are under Teach live, with every task's Interaction. */}
+        {!hasWay && <>
+          <PSeg label="Who plays" value={play} options={[['own', INTERACTION_NAME.own], ['class', INTERACTION_NAME.class]] as const} set={(v) => update({ play: v })} />
+          <PHint>{play === 'class' ? 'One pile for the class. Every draw shows on everyone’s screen.' : 'Every learner draws on their own screen.'}</PHint>
+          {play === 'class' && <PSeg label="Who can draw" value={node.attrs.whoDraws === 'anyone' ? 'anyone' : 'teacher'} options={[['teacher', 'Only I draw'], ['anyone', 'Any learner']] as const} set={(v) => update({ whoDraws: v })} />}
+        </>}
       </section>
       <section className="el-sec" aria-label="Card back">
         <h4 className="el-sec-title">Card back</h4>

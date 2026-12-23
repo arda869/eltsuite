@@ -1,32 +1,26 @@
 import { useEffect, useState } from 'react';
 import { deleteDoc, doc, getDoc, setDoc } from 'firebase/firestore';
 import { db } from '../lib/firebase';
-import { worksheetPictures } from '../lib/pdfMake';
 import type { Density } from '../lib/worksheet';
 import type { HubActivity, HubCollection } from './catalog';
-import { learnerSheetHtml } from './ResourceLessonPdf';
+import { drawPages, drawSmallPages, picturesToSave, publicPicture, sheetLook, type PagePictures, type SavedPictures } from './pagePictures';
 
-// Pictures of an activity's own printed pages, drawn by our worksheet code (learnerSheetHtml, the same
-// pages as Download PDF) in its level colour. When a super admin publishes, the first two pages are saved
-// as small pictures in resourceHubPreviews/{editionId}, so the Hub loads quickly; publishing again makes
-// them again. Activities published before that (or whose picture is from an older edition) are drawn here
-// when their card comes on screen, one at a time, and kept for the rest of the visit.
+// The small pictures of an activity's printed pages. Publishing saves the first two in
+// resourceHubPreviews/{editionId}, and the first for visitors in resourceHubPublicPreviews/{editionId}, so the
+// Hub loads quickly. Every release checks them and makes again any that no longer match the print
+// (scripts/hub-pictures.mjs). One that is missing, of an older edition or in an older look is drawn here when
+// its card comes on screen, one at a time, and kept for the rest of the visit.
 
-export type PagePictures = { pages: string[]; count: number };
-type Stored = PagePictures & { edition: number; madeAt: number };
+export type { PagePictures };
 
 const previewRef = (editionId: string) => doc(db, 'resourceHubPreviews', editionId);
-/** Small pages for cards and lists: about 640 px wide. */
-const SMALL = { max: 2, pixelRatio: 0.8, quality: 0.8 };
+const publicRef = (editionId: string) => doc(db, 'resourceHubPublicPreviews', editionId);
 
-/** The first two pages of a just-published edition, saved for teachers. */
+/** The pictures of a just-published edition, saved for teachers and for visitors. */
 export async function savePagePictures(activity: HubActivity, collection: HubCollection | undefined, editionId: string, edition: number): Promise<void> {
-  const html = await learnerSheetHtml(activity, collection);
-  if (!html) { await deleteDoc(previewRef(editionId)).catch(() => {}); return; }
-  const made = await worksheetPictures(html, SMALL);
-  const stored: Stored = { pages: made.pages, count: made.count, edition, madeAt: Date.now() };
-  await setDoc(previewRef(editionId), stored);
-  memory.set(keyOf(activity, 'small'), Promise.resolve(made));
+  const saved = await picturesToSave(activity, collection, edition);
+  if (!saved) { await Promise.all([deleteDoc(previewRef(editionId)), deleteDoc(publicRef(editionId))]).catch(() => {}); return; }
+  await Promise.all([setDoc(previewRef(editionId), saved), setDoc(publicRef(editionId), publicPicture(saved, activity.publishedAt ?? 0))]);
 }
 
 const memory = new Map<string, Promise<PagePictures | null>>();
@@ -35,18 +29,13 @@ const keyOf = (activity: HubActivity, size: string, density: Density = 'cozy') =
 let queue: Promise<unknown> = Promise.resolve();
 const inTurn = <T,>(work: () => Promise<T>): Promise<T> => { const next = queue.then(work, work); queue = next.catch(() => {}); return next; };
 
-async function storedPictures(activity: HubActivity): Promise<PagePictures | null> {
+async function storedPictures(activity: HubActivity, collection: HubCollection | undefined): Promise<PagePictures | null> {
   if (!activity.editionId) return null;
   const snap = await getDoc(previewRef(activity.editionId)).catch(() => null);
-  const data = snap?.data() as Partial<Stored> | undefined;
-  // A picture of an older edition is not this activity any more.
-  if (!data || !Array.isArray(data.pages) || !data.pages.length || (activity.edition != null && data.edition !== activity.edition)) return null;
+  const data = snap?.data() as Partial<SavedPictures> | undefined;
+  // A picture of an older edition, or in an older look, is not this activity's page any more.
+  if (!data || !Array.isArray(data.pages) || !data.pages.length || (activity.edition != null && data.edition !== activity.edition) || data.look !== sheetLook(activity, collection)) return null;
   return { pages: data.pages.filter((page): page is string => typeof page === 'string'), count: Number(data.count) || data.pages.length };
-}
-
-async function draw(activity: HubActivity, collection: HubCollection | undefined, options: { max?: number; pixelRatio: number; quality: number; density?: Density }): Promise<PagePictures | null> {
-  const html = await learnerSheetHtml(activity, collection, options.density);
-  return html ? worksheetPictures(html, options) : null;
 }
 
 /** The first pages, small: the saved picture, or drawn now and kept for this visit. */
@@ -54,7 +43,7 @@ export function smallPages(activity: HubActivity, collection?: HubCollection): P
   const key = keyOf(activity, 'small');
   let found = memory.get(key);
   if (!found) {
-    found = storedPictures(activity).then(stored => stored ?? inTurn(() => draw(activity, collection, SMALL))).catch(() => null);
+    found = storedPictures(activity, collection).then(stored => stored ?? inTurn(() => drawSmallPages(activity, collection))).catch(() => null);
     memory.set(key, found);
   }
   return found;
@@ -65,7 +54,7 @@ export function allPages(activity: HubActivity, collection: HubCollection | unde
   const key = keyOf(activity, 'large', density);
   let found = memory.get(key);
   if (!found) {
-    found = inTurn(() => draw(activity, collection, { pixelRatio: 1.5, quality: 0.86, density }));
+    found = inTurn(() => drawPages(activity, collection, { pixelRatio: 1.5, quality: 0.86, density }));
     found.catch(() => memory.delete(key));
     memory.set(key, found);
   }

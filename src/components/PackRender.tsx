@@ -694,7 +694,7 @@ export function Crossword({ id, data, value, onChange, result, locked, num, hide
             if (!g) return <span key={k} className="pq-cw-black" />;
             const dir = active !== null && g.clues.includes(active) ? clues[active].dir : clues[g.clues[0]].dir;
             return (
-              <span key={k} className={'pq-cw-cell' + (active !== null && g.clues.includes(active) ? ' lit' : '') + (result ? (ok(k) ? ' right' : ' wrong') : '')}>
+              <span key={k} data-point={k} className={'pq-cw-cell' + (active !== null && g.clues.includes(active) ? ' lit' : '') + (result ? (ok(k) ? ' right' : ' wrong') : '')}>
                 {g.n && <i className="pq-cw-n">{g.n}</i>}
                 {result ? (
                   <b className={ok(k) ? '' : 'pen'}>{cells[k] ?? ''}</b>

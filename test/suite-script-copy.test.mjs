@@ -65,3 +65,26 @@ test('reopening fails closed when source permission was revoked or the reference
     /no longer matches/,
   );
 });
+
+test('a reading text with the teacher’s own photo is copied with a checked reference, not refused as a nested asset', async () => {
+  globalThis.checkedDestinations = [];
+  const text = {type:'textBox',attrs:{style:'profiles',label:'Meet the team',src:'file:my-photo',more:{alt:'The team'}},content:[
+    {type:'textBoxPart',attrs:{kind:'item',src:'media:class-face',suiteRef:'image',alt:'Ana'},content:[{type:'paragraph',content:[{type:'text',text:'Ana'}]}]},
+    {type:'textBoxPart',attrs:{kind:'item',src:'',suiteRef:'left-behind',alt:''},content:[{type:'paragraph',content:[{type:'text',text:'Ben'}]}]},
+  ]};
+  // The box's photo is a file in My Files: a reference has to be made for it, and here that is the stand-in's refusal
+  // (“A saved reference should be reused”), which shows the copy reached the reference step, not the nested-asset one.
+  await assert.rejects(suiteScriptCopyNodes([text], 'teacher-1', 'class-1'), /saved reference should be reused/);
+  const [copied] = await suiteScriptCopyNodes([{...text, attrs:{...text.attrs, src:'media:class-photo', suiteRef:'image'}}], 'teacher-1', 'class-1');
+  assert.equal(copied.attrs.suiteRef, 'image');
+  assert.equal('src' in copied.attrs, false, 'the photo’s place in the class is written out');
+  assert.equal(copied.attrs.label, 'Meet the team');
+  assert.deepEqual(copied.attrs.more, {alt:'The team'});
+  assert.equal(copied.content[0].attrs.suiteRef, 'image');
+  assert.equal('src' in copied.content[0].attrs, false);
+  assert.equal(copied.content[1].attrs.suiteRef, undefined, 'a reference left after its photo was removed still travels');
+  assert.equal(copied.content[0].content[0].content[0].text, 'Ana');
+  assert.doesNotMatch(JSON.stringify(copied), /class-photo|class-face|image-source/);
+  // A photo that is in neither My Files nor a checked reference is refused in plain words.
+  await assert.rejects(suiteScriptCopyNodes([{type:'textBox',attrs:{style:'feature',src:'https://elsewhere.test/a.png'}}], 'teacher-1', 'class-1'), /needs to be saved in My Files/);
+});

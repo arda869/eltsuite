@@ -79,7 +79,10 @@ export function ruleFor(cfg: Pick<FlashConfig, 'answers'>, card: Pick<Card, 'alt
 export type ToCheck = { card: string; field: string; text: string; parts: string[]; guess: 'any' | 'one' };
 export function answersToCheck(cfg: FlashConfig, cards: Pick<Card, 'id' | 'f'>[]): ToCheck[] {
   if (cfg.answers === 'whole') return [];
-  const fields = cfg.fields.filter((f) => f.type === 'text' && (cfg.front.includes(f.id) || cfg.back.includes(f.id)));
+  const onCard = cfg.fields.filter((f) => f.type === 'text' && (cfg.front.includes(f.id) || cfg.back.includes(f.id)));
+  // Nobody types a whole example sentence or a word class, so a comma in one is no question.
+  const example = cfg.roles?.example ?? 'example';
+  const fields = onCard.filter((f) => (f.id !== example && f.id !== 'pos') || onCard.length < 3);
   const out: ToCheck[] = [];
   for (const c of cards) for (const f of fields) {
     const v = c.f[f.id];

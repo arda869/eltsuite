@@ -1,25 +1,28 @@
-import { useEffect, useState } from 'react';
-import { useParams } from 'react-router-dom';
+import { useEffect, useRef, useState } from 'react';
+import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { getFunctions, httpsCallable } from 'firebase/functions';
-import { strongAccent } from '../lib/lessonStyle';
 import { app } from '../lib/firebase';
 import { useManifest } from '../lib/archive';
-import { Wordmark } from '../components/Wordmark';
+import type { Credit } from '../lib/credit';
 import { MediaPlayer, type ScriptMode } from '../media/Player';
+import { PlayShell } from './PlayShell';
 
-// The page a printed lesson's one QR code opens, on any phone, without signing in: everything the paper calls
-// Listening 1, Listening 2, Video 1, each with its player. The list is as it was printed; the server checks
-// each item every time (functions/media/lesson-code.js).
+// The page a printed lesson's one QR code opens, on any phone, without signing in: a list of what the paper calls
+// Listening 1, Listening 2, Video 1. Choosing one opens its player; Back, here or on the phone, returns to the
+// list. With only one there is no list. The list is as it was printed; the server checks each item every time
+// (functions/media/lesson-code.js).
 type Entry = { label: string; video: boolean; state: 'ready' | 'locked' | 'gone'; title?: string; mediaId?: string; taskId?: string; mode?: string; grant?: string };
-type Lesson = { title: string; accent: string; classId: string; itemId: string; items: Entry[] };
+type Lesson = { title: string; accent: string; classId: string; itemId: string; items: Entry[]; credit?: Credit };
+
+const WHY = { locked: 'Your teacher hasn’t opened this yet.', gone: 'This isn’t here any more. Ask your teacher.' };
 
 export function ListenPage() {
   const { code = '' } = useParams();
+  const [q, setQ] = useSearchParams();
+  const nav = useNavigate(), from = useLocation();
   const [lesson, setLesson] = useState<Lesson | null>(null);
   const [state, setState] = useState<'loading' | 'ready' | 'gone' | 'error'>('loading');
   const [attempt, setAttempt] = useState(0);
-  // One plays at a time: pressing anything in one player pauses the others.
-  const [playing, setPlaying] = useState('');
   useEffect(() => {
     let off = false;
     setState('loading');
@@ -32,46 +35,77 @@ export function ListenPage() {
   useEffect(() => {
     if (lesson?.title) document.title = lesson.title;
   }, [lesson]);
-  const c = lesson?.accent ?? '';
+  const items = lesson?.items ?? [];
+  const chosen = items.length === 1 ? 0 : Number(q.get('n') ?? 0) - 1;
+  const one = items[chosen];
+  // Coming back, the list has the row you were on in focus.
+  const last = useRef(-1);
+  useEffect(() => {
+    if (one) { last.current = chosen; window.scrollTo(0, 0); }
+    else if (last.current >= 0) document.querySelectorAll<HTMLElement>('.pl-list > li')[last.current]?.querySelector<HTMLElement>('button')?.focus();
+  }, [chosen, !!one]);
   return (
-    <div className="play-page" style={c.length === 6 ? ({ ['--accent' as string]: '#' + c, ['--accent-text' as string]: `color-mix(in srgb, ${strongAccent(c)} 75%, var(--ink))` } as React.CSSProperties) : undefined}>
-      <header className="play-top">
-        <Wordmark />
-      </header>
-      <main className="play-main">
-        {state === 'loading' && <p className="placeholder" role="status">One moment…</p>}
-        {state === 'gone' && <p className="placeholder">This page isn’t here any more. Ask your teacher.</p>}
-        {state === 'error' && (
-          <div className="play-error" role="alert">
-            <p>We couldn’t open this page just now. Check your connection and try again.</p>
-            <button type="button" className="btn primary" onClick={() => setAttempt((n) => n + 1)}>Try again</button>
-          </div>
-        )}
-        {state === 'ready' && lesson && (
-          <>
-            <h1 className="play-title">{lesson.title || 'Listen and watch'}</h1>
-            <ol className="play-list">
-              {lesson.items.map((x) => (
-                <li key={x.label} className="play-item" onClickCapture={() => setPlaying(x.label)}>
-                  <h2><span className="play-no">{x.label}</span>{x.title && <span>{x.title}</span>}</h2>
-                  {x.state === 'locked' ? <p className="play-note">Your teacher hasn’t opened this yet.</p>
-                    : x.state === 'gone' ? <Gone />
-                    : <Item lesson={lesson} x={x} active={!playing || playing === x.label} />}
+    <PlayShell accent={lesson?.accent ?? ''} credit={state === 'ready' ? lesson?.credit : undefined}>
+      {state === 'loading' && <p className="placeholder" role="status">One moment…</p>}
+      {state === 'gone' && <p className="placeholder">This page isn’t here any more. Ask your teacher.</p>}
+      {state === 'error' && (
+        <div className="play-error" role="alert">
+          <p>We couldn’t open this page just now. Check your connection and try again.</p>
+          <button type="button" className="btn primary" onClick={() => setAttempt((n) => n + 1)}>Try again</button>
+        </div>
+      )}
+      {state === 'ready' && lesson && !one && (
+        <>
+          <h1 className="pl-title">{lesson.title || 'Listen and watch'}</h1>
+          <p className="pl-sub">Choose one to play.</p>
+          <ol className="pl-list">
+            {items.map((x, i) => {
+              const inside = (
+                <>
+                  <span className="pl-ic">{x.state !== 'ready' ? <Shut /> : x.video ? <Film /> : <Sound />}</span>
+                  <span className="pl-t">
+                    <span className="pl-no">{x.label}</span>
+                    {x.title && <strong>{x.title}</strong>}
+                    {x.state !== 'ready' && <small>{WHY[x.state]}</small>}
+                  </span>
+                </>
+              );
+              return (
+                <li key={x.label}>
+                  {x.state === 'ready'
+                    ? <button type="button" className="pl-row" onClick={() => setQ({ n: String(i + 1) }, { state: { list: true } })}>{inside}<Chevron className="pl-go" /></button>
+                    : <div className="pl-row shut">{inside}</div>}
                 </li>
-              ))}
-            </ol>
-          </>
-        )}
-      </main>
-    </div>
+              );
+            })}
+          </ol>
+        </>
+      )}
+      {state === 'ready' && lesson && one && (
+        <div className="pl-one">
+          {items.length > 1 && (
+            <button type="button" className="pl-back" onClick={() => ((from.state as { list?: boolean } | null)?.list ? nav(-1) : setQ({}, { replace: true }))}>
+              <Chevron back /> Back to the list
+            </button>
+          )}
+          <span className="pl-no">{one.label}</span>
+          <h1 className="pl-title">{one.title || lesson.title || one.label}</h1>
+          {one.state === 'ready' ? <Item key={one.label} lesson={lesson} x={one} /> : <p className="play-note">{WHY[one.state]}</p>}
+        </div>
+      )}
+    </PlayShell>
   );
 }
 
-const Gone = () => <p className="play-note">This isn’t here any more. Ask your teacher.</p>;
-
-function Item({ lesson, x, active }: { lesson: Lesson; x: Entry; active: boolean }) {
+function Item({ lesson, x }: { lesson: Lesson; x: Entry }) {
   const m = useManifest(lesson.classId, x.mediaId);
   const mode = ['karaoke', 'after', 'button', 'none'].includes(x.mode ?? '') ? (x.mode as ScriptMode) : 'none';
-  if (m === null) return <Gone />;
-  return <MediaPlayer bare classId={lesson.classId} mediaId={x.mediaId!} itemId={lesson.itemId} taskId={x.taskId} qrGrant={x.grant} manifest={m} scriptMode={mode} active={active} />;
+  if (m === null) return <p className="play-note">{WHY.gone}</p>;
+  return <MediaPlayer bare classId={lesson.classId} mediaId={x.mediaId!} itemId={lesson.itemId} taskId={x.taskId} qrGrant={x.grant} manifest={m} scriptMode={mode} />;
 }
+
+const line = { fill: 'none', stroke: 'currentColor', strokeWidth: 1.9, strokeLinecap: 'round', strokeLinejoin: 'round', viewBox: '0 0 24 24', 'aria-hidden': true } as const;
+const Sound = () => <svg {...line}><path d="M4 10v4M8 7v10M12 4v16M16 8v8M20 10.5v3" /></svg>;
+const Film = () => <svg {...line}><rect x="3" y="5" width="18" height="14" rx="3" /><path d="M10.2 9.2v5.6l4.6-2.8z" fill="currentColor" /></svg>;
+const Shut = () => <svg {...line}><rect x="5" y="10.5" width="14" height="9.5" rx="2.5" /><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5" /></svg>;
+const Chevron = ({ back, className }: { back?: boolean; className?: string }) => <svg {...line} width="20" height="20" className={className}><path d={back ? 'M14.5 5.5L8 12l6.5 6.5' : 'M9.5 5.5L16 12l-6.5 6.5'} /></svg>;

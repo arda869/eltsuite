@@ -13,7 +13,7 @@ import type { Node as PMNode } from '@tiptap/pm/model';
 declare const __BUILD__: string;
 export const BUILD = Number(__BUILD__) || 0;
 // Elements older copies of the app may not know.
-const NEWER = new Set(['studioForm', 'diagram', 'docPageBreak', 'docSection', 'docShape', 'equation', 'mergeField']);
+const NEWER = new Set(['studioForm', 'diagram', 'docPageBreak', 'docSection', 'docShape', 'equation', 'mergeField', 'crossRef', 'indexEntry']);
 
 export type Removed = { node: unknown; pos: number; at: number };
 const key = new PluginKey<Removed[]>('newer-guard');

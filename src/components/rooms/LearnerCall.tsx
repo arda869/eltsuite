@@ -11,6 +11,7 @@ import { Avatar } from '../avatars';
 import { useCallKeys, Video, Voices } from '../CallScreen';
 import { joinClassVideo } from '../VideoCall';
 import { UiIcon } from '../UiIcon';
+import { FoldPictures, useVideoFolded } from './ClassVideo';
 import { CompareCards } from './LessonCall';
 import { Btn, CallControls, Ic, RTile } from './parts';
 
@@ -84,6 +85,7 @@ export function LearnerCall({ c, live, itemId, uid, learnerId, name, openTask, o
 
   const signal = useMySignal(c.id, uid);
   const [all, setAll] = useState(false);
+  const [folded, setFolded] = useVideoFolded();
   const [now, setNow] = useState(Date.now());
   useEffect(() => {
     const t = window.setInterval(() => setNow(Date.now()), 1000);
@@ -134,14 +136,16 @@ export function LearnerCall({ c, live, itemId, uid, learnerId, name, openTask, o
   return (
     <>
       <Voices tiles={s.tiles} />
-      <div className="rm-strip" role="region" aria-label="The call">
+      <div className={'rm-strip' + (folded ? ' is-folded' : '')} role="region" aria-label="The call">
         <RecordingNotice call={open} />
         <div className="rm-strip-top">
+          <div className="rm-faces" hidden={folded}>
           {gone && <span className="rm-tile"><span className="rm-off"><Avatar name={gone.name} size={40} /></span><span className="rm-name">{gone.name}</span><span className="rm-over"><Ic n="plug" s={13} />Coming back…</span></span>}
           {row.slice(0, 4).map((t) => <RTile key={t.id} t={t} s={s} name={t.local ? 'You' : first(t.name)} face={40} />)}
+          </div>
           <div className="rm-st">
             <span className="t">{mine ? <><b>{mine.name}</b>{mates.length > 0 && ` · you and ${nameList(mates.map((m) => m.name))}`}</> : <><b>{c.name}</b>{` · ${s.tiles.length} here`}</>}</span>
-            <span className={'rm-soft' + (left !== null && left <= 60_000 ? ' last' : '')} role={left !== null && left <= 60_000 ? 'status' : undefined}>
+            <span className={'rm-soft' + (left !== null && left <= 60_000 ? ' last' : left === null && !s.lost && s.status !== 'joining' ? ' idle' : '')} role={left !== null && left <= 60_000 ? 'status' : undefined}>
               {s.lost ? 'Your connection has gone. Wait here…' : s.status === 'joining' ? 'One moment…' : left !== null ? (left > 60_000 ? `${clockText(left)} left` : left > 0 ? '1 minute left' : 'Time is up. Wait for your teacher.') : mine ? 'Talk with your group' : live?.show === 'teacher' || micsOff ? 'Your teacher is explaining' : 'You are with your class'}
             </span>
             <CallControls s={s} call={open} small onLeave={leaveCall}
@@ -151,6 +155,7 @@ export function LearnerCall({ c, live, itemId, uid, learnerId, name, openTask, o
                 <button type="button" role="menuitem" onClick={leaveCall}><span className="ks-tick" />Leave the call</button>
               </>} />
           </div>
+          <FoldPictures folded={folded} onFold={setFolded} />
         </div>
         {mine?.listening && <div className="rm-note green" role="status"><span><Ic n={mine.listening.mode === 'join' ? 'talk' : 'ear'} s={18} /><span>{mine.listening.mode === 'join' ? <><b>{mine.listening.name} is here.</b> You can talk to your teacher.</> : <><b>{mine.listening.name} is listening.</b> Keep talking.</>}</span></span></div>}
         {mine?.third && <div className="rm-note blue"><span><Ic n="eye" s={18} /><span>You are three. <b>You check the answer.</b> Listen to the other two. Then tell the class.</span></span></div>}
@@ -161,8 +166,8 @@ export function LearnerCall({ c, live, itemId, uid, learnerId, name, openTask, o
         {!help && (note || (s.error && s.status === 'joined' && !s.micBlocked)) && <div className="rm-note" role="status"><span><span className="g">{note || s.error}</span>{!note && <button type="button" className="rm-link" onClick={clearError}>Close</button>}</span></div>}
         {listenOnly && s.micBlocked && <div className="rm-row rm-muted"><span className="g rm-soft">You can listen. Your group can’t hear you.</span><Btn size="sm" onClick={() => setListenOnly(false)}>Turn on my microphone</Btn></div>}
         {screen && <div className="rm-shared"><Video track={screen.screenTrack} fit="contain" /><span className="rm-name">{first(screen.name)}’s screen</span></div>}
-        {!screen && watch && <div className="rm-shared"><RTile t={watch} s={s} name={first(watch.name)} face={72} /></div>}
-        {all && <div className="rm-grid all">{s.tiles.map((t) => <RTile key={t.id} t={t} s={s} name={t.local ? 'You' : first(t.name)} />)}</div>}
+        {!screen && watch && <div className="rm-shared" hidden={folded}><RTile t={watch} s={s} name={first(watch.name)} face={72} /></div>}
+        {all && <div className="rm-grid all" hidden={folded}>{s.tiles.map((t) => <RTile key={t.id} t={t} s={s} name={t.local ? 'You' : first(t.name)} />)}</div>}
       </div>
       {card}
       {help && (

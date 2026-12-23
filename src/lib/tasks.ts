@@ -130,7 +130,7 @@ export async function saveTask(classId: string, itemId: string, taskId: string, 
   if (!file && patch.content && JSON.stringify(patch.content).includes('"text"')) noteFeature('lessons', classId + ':' + itemId);
 }
 
-export const setTaskFlags = (classId: string, itemId: string, taskId: string, patch: Partial<Pick<Task, 'spelling' | 'hidden' | 'locked' | 'order' | 'afterCheck' | 'grouping' | 'interaction' | 'layout' | 'colScroll' | 'title' | 'showScore' | 'audience' | 'dist' | 'distKept' | 'variant' | 'exam' | 'examReleased' | 'print' | 'ylIcon' | 'identity' | 'anchor'>>) =>
+export const setTaskFlags = (classId: string, itemId: string, taskId: string, patch: Partial<Pick<Task, 'content' | 'spelling' | 'hidden' | 'locked' | 'order' | 'afterCheck' | 'grouping' | 'interaction' | 'layout' | 'colScroll' | 'title' | 'showScore' | 'audience' | 'dist' | 'distKept' | 'variant' | 'exam' | 'examReleased' | 'print' | 'ylIcon' | 'identity' | 'anchor'>>) =>
   updateDoc(taskRef(classId, itemId, taskId), patch);
 
 export async function deleteTask(classId: string, itemId: string, taskId: string) {

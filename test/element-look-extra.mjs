@@ -6,6 +6,7 @@
 // Loaded in the page (it imports the app's own makers).
 export async function extraElements() {
   const [{ newDiagram }, { newSubTask }, { newMedia }] = await Promise.all([import('/src/editor/Diagram.tsx'), import('/src/editor/SubTask.tsx'), import('/src/editor/MediaNode.tsx')]);
+  const { LOOKS, EMAIL_WINDOW } = await import('/test/reading-looks-fixture.mjs');
   const words = (t) => ({ type: 'text', text: t });
   const line = (node) => [{ type: 'paragraph', content: [words('We met '), node, words(' at the station.')] }];
   const sub = newSubTask('Read and answer.');
@@ -30,5 +31,8 @@ export async function extraElements() {
     { kind: 'x columnBreak', at: 'columnBreak', content: [{ type: 'paragraph', content: [words('Before the break.')] }, { type: 'columnBreak' }, { type: 'paragraph', content: [words('After the break.')] }] },
     { kind: 'x pdfBlock', at: 'pdfBlock', content: [{ type: 'pdfBlock', attrs: { src: '', pages: [], title: 'Handout' } }] },
     { kind: 'x investigation', at: 'investigation', content: [{ type: 'investigation', attrs: { id: 'xi1', embedId: '', family: '', schemaVersion: 1 } }] },
+    // The ten reading looks and the Email look as a window (test/reading-looks-fixture.mjs).
+    ...Object.entries(LOOKS).map(([style, node]) => ({ kind: 'x reading ' + style, at: 'textBox', content: [node] })),
+    { kind: 'x reading email window', at: 'textBox', content: [EMAIL_WINDOW] },
   ];
 }

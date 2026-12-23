@@ -12,7 +12,7 @@ import {STILL_SWITCHES,BAR_NOT_CHECKED} from './element-look-known.mjs';
 import {snapShape,shapeSteps,shapeFaults} from './shape.mjs';
 const HOST='.lesson-task-surface__preview, .lesson-task-surface__editor .ProseMirror';
 const BASE=process.env.BASE_URL??'http://localhost:5197',ONLY=process.env.LOOK_ONLY?.split(',').filter(Boolean),SHOTS=process.env.LOOK_SHOTS;
-const browser=await chromium.launch({headless:true,...(process.platform==='darwin'?{channel:'chrome'}:{})}),p=await browser.newPage({viewport:{width:1440,height:900}}),errors=[];
+const browser=await chromium.launch({headless:true,...(process.platform==='darwin'?{channel:'chrome'}:{})}),p=await browser.newPage({viewport:{width:1440,height:900},deviceScaleFactor:Number(process.env.LOOK_SCALE??1)}),errors=[];
 p.on('pageerror',e=>{errors.push(e.message);if(process.env.LOOK_STACK)console.log(String(e.stack).split('\n').slice(0,6).join('\n'));});
 try {
  await p.goto(BASE+'/dev.html?seed&as=teacher');await p.waitForFunction(()=>{if (!window.__mockDone) return false;return !!localStorage.mockdemo},null,{timeout:180000});await p.waitForLoadState('networkidle');

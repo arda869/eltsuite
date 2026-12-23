@@ -226,7 +226,11 @@ export const httpsCallable = (_app: unknown, name: string) => async (d: any) => 
       if (item?.locked || task?.locked) return { ...said, state: 'locked' };
       return { ...said, state: 'ready', title: e.title, mediaId: e.mediaId, taskId: e.taskId, mode: 'button', grant: e.grant };
     }));
-    return { data: { title: saved.title, accent: saved.accent, classId: saved.classId, itemId: saved.itemId, items } };
+    return { data: { title: saved.title, accent: saved.accent, classId: saved.classId, itemId: saved.itemId, items, credit: { name: 'Teacher One', org: '' } } };
+  }
+  if (name === 'mediaPage') {
+    if (!(await getDoc(doc(db, 'classes', d.classId, 'media', d.mediaId))).exists()) throw Object.assign(Error('gone'), { code: 'functions/not-found' });
+    return { data: { credit: { name: 'Teacher One', org: '' } } };
   }
   if (name === 'mediaScriptAccess') {
     const script = (await getDoc(doc(db,'classes',d.classId,'mediaScripts',d.mediaId))).data()?.script ?? [];

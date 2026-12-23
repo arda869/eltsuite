@@ -79,7 +79,7 @@
 @media(max-width:700px) { .ai-activity-dock { bottom:calc(var(--kb,0px) + max(76px,env(safe-area-inset-bottom))); max-height:min(60dvh,calc(var(--vv-h,100dvh) - 110px)); width:min(320px,calc(100vw - 32px)); } }
 @media(prefers-reduced-motion:reduce) { .ai-mark.is-working :is(.ai-mark-orbit,.ai-mark-spark) { animation:none; } }
 @media print { .ai-activity-dock { display:none!important; } }
-/* The ELT Suite logo, the same everywhere: the mark (in the organisation's colour, --brand) and the
+/* The ELT Suite logo, the same everywhere: the mark and the
    name in Karla ExtraBold, always ink. Matches the files in Super Admin → Brand kit. Where an app's
    name sits under it (the top bar, studios), only the small "ELT Suite" line is the logo. */
 :root .wordmark .wm-name { font:800 22px/1 var(--sans); letter-spacing:.005em; color:var(--ink); }
@@ -206,17 +206,17 @@ html { touch-action:manipulation; }
 :root .classes-shell .suite-topbar .suite-mark { flex-shrink:0; }
 :root .classes-shell .suite-topbar .suite-mark b { max-width:160px; }
 :root .classes-shell .vc-soon { max-width:100px; font-size:12px; line-height:1.3; }
-:root .classes-shell .lesson-layout.compact-panels { flex-direction:row; }
-:root .classes-shell .compact-panels > .pane-resizer { display:none; }
-:root .classes-shell .compact-panels > :is(.task-list,.task-side) {
+:root :is(.classes-shell, .side-pane-shell) .lesson-layout.compact-panels { flex-direction:row; }
+:root :is(.classes-shell, .side-pane-shell) .compact-panels > .pane-resizer { display:none; }
+:root :is(.classes-shell, .side-pane-shell) .compact-panels > :is(.task-list,.task-side) {
   position:fixed; top:calc(var(--suite-header-height) + 8px); bottom:calc(var(--suite-dock-space, 0px) + 12px);
   z-index:70; width:min(320px, calc(100vw - 48px)); max-height:none; height:auto;
   overflow:auto; background:var(--paper); border:1px solid var(--hair-strong);
   border-radius:12px; box-shadow:0 12px 40px #0004; padding:12px;
 }
-:root .classes-shell .compact-panels > .task-list { left:12px; }
-:root .classes-shell .compact-panels > .task-side { right:12px; }
-:root .classes-shell .compact-panels .panel-toggle { z-index:75; }
+:root :is(.classes-shell, .side-pane-shell) .compact-panels > .task-list { left:12px; }
+:root :is(.classes-shell, .side-pane-shell) .compact-panels > .task-side { right:12px; }
+:root :is(.classes-shell, .side-pane-shell) .compact-panels .panel-toggle { z-index:75; }
 .compact-panel-close { align-self:flex-end; margin-bottom:12px; }
 @media (max-width:1100px) {
   :root .classes-shell .suite-topbar { gap:8px; }
@@ -244,10 +244,10 @@ html { touch-action:manipulation; }
 }
 /* Keep panel handles inside the viewport when the page uses compact gutters. */
 :root .classes-shell .no-left .panel-toggle.left { left:-12px; }
-:root .classes-shell .no-right .panel-toggle.right { right:-12px; }
-:root .classes-shell .compact-panels .panel-toggle { position:fixed; width:24px; background:var(--paper); }
-:root .classes-shell .compact-panels .panel-toggle.left { left:0; }
-:root .classes-shell .compact-panels .panel-toggle.right { right:0; }
+:root :is(.classes-shell, .side-pane-shell) .no-right .panel-toggle.right { right:-12px; }
+:root :is(.classes-shell, .side-pane-shell) .compact-panels .panel-toggle { position:fixed; width:24px; background:var(--paper); }
+:root :is(.classes-shell, .side-pane-shell) .compact-panels .panel-toggle.left { left:0; }
+:root :is(.classes-shell, .side-pane-shell) .compact-panels .panel-toggle.right { right:0; }
 /* Tab rows on phones scroll sideways, with a soft fade at the edge to show there's more. */
 @media (max-width:700px) {
   :root .tabs { overflow-x:auto; scrollbar-width:none; flex-wrap:nowrap; padding-right:28px; -webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 32px),transparent); mask-image:linear-gradient(90deg,#000 calc(100% - 32px),transparent); }

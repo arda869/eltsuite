@@ -81,13 +81,57 @@ const innerPoint = ({ hostSel, first }) => {
   return found[found.length - 1] ?? null;
 };
 
+// A chosen block: the thin line round it takes in everything the element draws and touches no words outside it,
+// one set of six dots shows, not two, and the small bar is not above it.
+const chosenLook = (hostSel) => {
+  const host = [...document.querySelectorAll(hostSel)].find((e) => e.getClientRects().length);
+  const out = [];
+  const lift = host?.querySelector('.el-lift:not(.el-lift-inline):not(.el-lift-line)') ?? host?.querySelector('.el-lift');
+  // Six dots that stand level with the chosen element: its own, and any other set beside it. (The handle of another
+  // line the pointer has moved on to, above or below the element, belongs to that line.)
+  // One in a line of words stands in a paragraph, whose own handle is that paragraph's.
+  const inLine = !!lift?.matches('.el-lift-inline, .el-lift-line');
+  const level = (e) => { if (!lift) return true; if (inLine && e.matches('.block-handle')) return false; const g = e.getBoundingClientRect(), b = lift.getBoundingClientRect(); return g.top < b.bottom && g.bottom > b.top; };
+  const grips = [...document.querySelectorAll('.el-rail, .el-strip, .block-handle:not(.is-away), .ProseMirror .grip')].filter((e) => { const s = getComputedStyle(e); return e.getClientRects().length && s.visibility !== 'hidden' && s.display !== 'none' && +s.opacity > 0.05 && level(e); });
+  if (grips.length > 1) out.push(`${grips.length} sets of six dots show (${grips.map((g) => String(g.className).split(' ')[0]).join(', ')})`);
+  if (lift?.matches('.el-lift-inline, .el-lift-line')) return out;
+  if (!host || !lift) return out;
+  const b = lift.getBoundingClientRect(), a = getComputedStyle(lift, '::after');
+  // The small bar never stands above a block (nothing stands above an activity), and stays in the window.
+  const quick = [...document.querySelectorAll('.el-quick')].find((e) => e.getClientRects().length && getComputedStyle(e).visibility !== 'hidden');
+  if (quick) { const q = quick.getBoundingClientRect(); if (q.top < b.top - 1 && q.bottom <= b.bottom) out.push(`the small bar stands above the element (${Math.round(b.top - q.top)} px over its top)`); if (q.left < 0 || q.top < 0 || q.right > innerWidth || q.bottom > innerHeight) out.push('the small bar is outside the window'); }
+  if (a.content === 'none') return out;
+  const line = { left: b.left + parseFloat(a.left), top: b.top + parseFloat(a.top), right: b.right - parseFloat(a.right), bottom: b.bottom - parseFloat(a.bottom) };
+  const shown = (e) => { const s = getComputedStyle(e); return s.visibility !== 'hidden' && s.display !== 'none' && +s.opacity > 0.05; };
+  const clipped = (e) => { for (let up = e; up && up !== lift.parentElement; up = up.parentElement) if (getComputedStyle(up).overflow !== 'visible' || !shown(up)) return true; return false; };
+  // Words outside the element that the line crosses or closes in.
+  const walker = document.createTreeWalker(host, NodeFilter.SHOW_TEXT);
+  for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+    if (lift.contains(n) || !n.textContent.trim() || !n.parentElement || !shown(n.parentElement) || n.parentElement.closest('.el-rail, .el-quick, .sr-only')) continue;
+    const range = document.createRange(); range.selectNodeContents(n);
+    for (const r of range.getClientRects()) if (r.width > 1 && r.right > line.left + 0.5 && r.left < line.right - 0.5 && r.bottom > line.top + 0.5 && r.top < line.bottom - 0.5) { out.push(`the line touches “${n.textContent.trim().slice(0, 30)}”`); break; }
+  }
+  // What the element draws past the line.
+  let past = 0, which = '';
+  for (const e of lift.querySelectorAll('img, svg, canvas, [class]')) {
+    if (!shown(e) || clipped(e.parentElement) || e.closest('.sr-only')) continue;
+    const s = getComputedStyle(e), drawn = ['IMG', 'svg', 'CANVAS'].includes(e.tagName) || parseFloat(s.borderTopWidth) > 0 || !/rgba\(0, 0, 0, 0\)|transparent/.test(s.backgroundColor) || s.backgroundImage !== 'none';
+    if (!drawn) continue;
+    const r = e.getBoundingClientRect(); if (r.width < 2 || r.height < 2) continue;
+    const d = Math.max(line.left - r.left, r.right - line.right, line.top - r.top, r.bottom - line.bottom);
+    if (d > past) { past = d; which = String(e.className?.baseVal ?? e.className).split(' ')[0] || e.tagName; }
+  }
+  if (past > 1) out.push(`${which} sticks out ${Math.round(past)} px past the line`);
+  return [...new Set(out)];
+};
+
 /** The firm check, after a first click at `point` (its look then is `first`): the element is clicked again, then
  *  inside it, then the click goes away to `away`. Each look is compared with the one before any click (`rest`).
  *  It ends with the element chosen once more. */
 export async function shapeSteps(p, { host, rest, first, point, settled, away }) {
   const look = async () => { await settled(); await p.waitForTimeout(300); return p.evaluate(snapShape, host); };
   const click = async (q) => { await p.mouse.click(q.x, q.y); await p.waitForTimeout(400); await p.mouse.move(700, 890); };
-  const out = { first: shapeDiff(rest, first) };
+  const out = { first: shapeDiff(rest, first), line: await p.evaluate(chosenLook, host) };
   await click(point); out.second = shapeDiff(rest, await look());
   const inner = await p.evaluate(innerPoint, { hostSel: host, first: point });
   if (inner) { await click(inner); out.inside = shapeDiff(rest, await look()); }
@@ -96,4 +140,4 @@ export async function shapeSteps(p, { host, rest, first, point, settled, away })
   await click(point);
   return out;
 }
-export const shapeFaults = (s) => Object.entries(s ?? {}).filter(([, d]) => d.length).map(([when, d]) => `${{ first: 'at a click', second: 'at a second click', inside: 'at a click inside it', away: 'after a click away' }[when]}: ${d.join('; ')}`);
+export const shapeFaults = (s) => Object.entries(s ?? {}).filter(([, d]) => d.length).map(([when, d]) => `${{ line: 'chosen', first: 'at a click', second: 'at a second click', inside: 'at a click inside it', away: 'after a click away' }[when]}: ${d.join('; ')}`);

@@ -84,7 +84,7 @@ version of a question type must keep to it. Change these rules only when the own
 - **Header band** on the first page of each part: a light grey band (#ecebe7), 30mm high, with a white
   Name box, the title in Karla 800 15.5pt, and on the right the class cover graphic fading into the band,
   with the ELT Suite logo (or the organisation's logo) and a kicker (class · level) on a white chip.
-- **One accent colour:** the class colour (or the organisation's brand colour), used sparingly: exercise
+- **One accent colour:** the class colour (an organisation has a logo but no colour of its own), used sparingly: exercise
   and question numbers, section headings and their rule, callout bars, the page-number chip, mark boxes,
   QR labels and scissors. Text is ink #262420; secondary text #66615b; hairlines warm greys (#d6d3cd,
   #a9a49d). No other colours, no gradients except the cover fade and the section rule.
@@ -353,6 +353,15 @@ own microphone on their own device at full quality; the levels (`studios/{id}/li
 everyone watch the tracks grow. Everyone can open all the tracks afterwards. A recording stops at
 `admin/studio.maxMinutes` (20 unless a super admin changes it in Sounds for everyone).
 
+## Flashcards
+
+A set is one list (`src/flash/CardList.tsx`); everything else about a card is in the pane on the right
+(`CardPane.tsx`), which is the lesson editor's pane (`src/components/SidePane.tsx`: any file that needs
+settings on the right uses it). Practise (`Session.tsx`) mixes the question types and saves through
+`study.ts`, `scoring.ts` and `evidence.ts`; Show in class is `ClassWall.tsx`. Suggested pronunciation and
+word class come from our own files in `public/words` (`scripts/word-notes.mjs`), so nothing is sent out.
+A suggestion never replaces what the teacher typed.
+
 ## Resource Hub publishing
 
 The Resource Hub has no editor of its own. A super admin makes the lesson in My Files (the same
@@ -365,6 +374,14 @@ A task's versions (Learner A, Learner B) stay one set in the copy, with the note
 Load a prepared lesson (Publishing) reads a `.json` file (`preparedLesson.ts`, files in
 `resource-hub/prepared/`): it makes the lesson in the super admin's My Files, with its tasks, versions and
 notes, and a draft linked to it with the Hub details. It never publishes.
+A release publishes finished prepared files by itself: add the file's name to `resource-hub/publish.json`.
+The last step of `deploy.yml` (`scripts/hub-publish.mjs`) loads and publishes each one as the owner, with the
+app's own code (`scripts/hub-publish/`, with firebase-admin in place of `firebase/firestore`). Each file is one
+write, with its record in `resourceHubReleases/{file name}` (server only), so running again does nothing. It
+never deletes. A changed file becomes a new edition only if nobody has edited the lesson, its details or the
+edition by hand; anything the owner loaded, edited or took out is left alone, and the log says so. Don't rename
+a listed file. `node scripts/hub-publish.mjs` checks the files on a computer; `test/hub-publish.mjs` runs it
+against the emulator. Before listing a file, look at its page and its printed sheet.
 
 ## Resource Hub insights
 

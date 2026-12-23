@@ -82,6 +82,7 @@ import { ClassAvatarsContext, useLearnerAvatars } from '../lib/avatars';
 import { PanelToggle, usePanels } from '../components/PanelToggles';
 import { TEXT_SCALE } from '../lib/auth';
 import { drawShared, useSharedPicks } from '../lib/picks';
+import { interactionOf } from '../lib/interaction';
 import { useClassmates } from '../lib/learners';
 import { useThreads } from '../lib/discussion';
 import { IconBtn, IconLink } from '../components/UiIcon';
@@ -836,7 +837,7 @@ export function LearnerLesson() {
                 {liveHere && <SpotlightCard spotlight={live?.spotlight} taskId={task.id} />}
                 {NOTEBOOK && nbMe && <SelectionNote container={bodyRef} c={c} me={nbMe} onAdd={toNotebook} />}
                 <AnnotationLayer container={bodyRef} annotations={anns} classId={classId} taskId={task.id} canAnnotate={false} me={{ uid: user?.uid ?? '', name: profile?.role === 'learner' ? profile.displayName : '', teacher: false }} />
-                {(copies.shared || copies.visiting) && <CopyCursors body={bodyRef} people={copies.people} self={user?.uid ?? ''} version={task.id} onMove={copies.move} sig={responses} />}
+                {(copies.shared || copies.visiting) && <CopyCursors body={bodyRef} people={copies.people} self={user?.uid ?? ''} version={task.id} onMove={copies.move} sig={responses} point={copies.point} pointers={copies.pointers} />}
                 {synced && (
                   <div className="sync-banner" role="status">
                     <span className="live-dot" aria-hidden="true" />
@@ -903,6 +904,7 @@ export function LearnerLesson() {
                   teacherMarks={marks}
                   writingReview={{ anns, corrections, codes: c?.codes ?? DEFAULT_CODES, onResubmit: resubmit }}
                   shared={shared}
+                  pickTogether={interactionOf(familyOf(tasks, task)[0] ?? task) === 'class'}
                   classmates={classmates}
                   classId={classId}
                   itemId={itemId}

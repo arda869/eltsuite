@@ -1,0 +1,41 @@
+import type { ReactNode } from 'react';
+import { PanelToggle, usePanels } from './PanelToggles';
+import { PaneResizer, usePaneWidths } from './PaneResizer';
+import '../editor/lesson-editor-shell.css';
+import './side-pane.css';
+
+// The settings on the right of a file, exactly as in the lesson editor: the same divider to drag, the
+// same handle on it to fold the pane away, the same movement, width and padding. The width is one for
+// every app on this device; folded or open is remembered for each (usePanels with its own key).
+// The page around it takes the class side-pane-shell, so a narrow window lays the pane over the page
+// as it does in a lesson (src/cohesion.css).
+
+export type SidePanels = ReturnType<typeof usePanels>;
+export { usePanels };
+
+export function SidePaneLayout<T extends string>({ panels, label, tabs, tab, onTab, pane, children }: {
+  panels: SidePanels; label: string; tabs?: [T, string][]; tab?: T; onTab?: (t: T) => void; pane: ReactNode; children: ReactNode;
+}) {
+  const panes = usePaneWidths();
+  const what = label[0].toLowerCase() + label.slice(1);
+  return (
+    <div className={'lesson-editor-shell lesson-layout' + panels.cls} style={panes.style}>
+      <div className="center-col">
+        <div className="panel-toggles"><PanelToggle side="right" open={panels.right} onClick={panels.toggleRight} label={'the ' + what} /></div>
+        {children}
+      </div>
+      {panels.right && !panels.compact && <PaneResizer side="right" width={panes.widths.right} onWidth={(w) => panes.set('right', w)} onReset={() => panes.reset('right')} />}
+      <aside className="task-side folds" aria-label={label}>
+        <div className="lesson-settings">
+          {panels.compact && <button type="button" className="btn small-btn compact-panel-close" onClick={panels.toggleRight}>Close {what}</button>}
+          {tabs && (
+            <div className="tabs side-tabs" role="tablist" aria-label={label}>
+              {tabs.map(([k, name]) => <button key={k} type="button" role="tab" aria-selected={tab === k} className={tab === k ? 'on' : ''} onClick={() => onTab?.(k)}>{name}</button>)}
+            </div>
+          )}
+          <div className="lesson-settings__panel" key={tab}>{pane}</div>
+        </div>
+      </aside>
+    </div>
+  );
+}

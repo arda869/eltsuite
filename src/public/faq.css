@@ -1,0 +1,10 @@
+/* Questions that open one at a time (Faq.tsx). */
+.faq-q { border-top: 1px solid #e0dcd6; }
+.faq-q:last-child { border-bottom: 1px solid #e0dcd6; }
+.pub .faq-q h3 { margin: 0; font: inherit; }
+.faq-q button { display: flex; align-items: center; justify-content: space-between; gap: 16px; width: 100%; padding: 20px 0; border: 0; background: none; font: 700 17px/1.4 var(--sans); color: #262420; text-align: left; cursor: pointer; }
+.pub .faq-q p { max-width: 640px; margin: 0; padding-bottom: 24px; font-size: 17px; line-height: 1.5; color: #55504a; }
+.pub .faq-q a { color: #8c5331; font-weight: 700; text-underline-offset: 3px; }
+.faq-chev { flex: none; width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; transition: transform .16s; }
+.faq-q [aria-expanded='true'] .faq-chev { transform: rotate(180deg); }
+@media (prefers-reduced-motion: reduce) { .faq-chev { transition: none; } }

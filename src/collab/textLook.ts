@@ -3,15 +3,16 @@ import { NodeSelection } from '@tiptap/pm/state';
 import type { Node as PMNode } from '@tiptap/pm/model';
 import { indentsOf } from './DocumentStructure';
 import { flowOf, leadsExercise, type PageFlow } from './pagination';
-import type { Layout } from './documentLayout';
+import type { DocStyles, Layout } from './documentLayout';
+import { styleKey, type StyleKey } from './styles';
 
 // How the text at the cursor or in the selection looks, for the pane at the right (TextPane.tsx) and the toolbar.
 // Each part is its value, or `undefined` where the selection has more than one.
-export type StyleKey = 'p' | 'h1' | 'h2' | 'h3';
+export type { StyleKey };
 export type Mixed<T> = T | undefined;
 const one = <T,>(list: T[]): Mixed<T> => (list.every((x) => x === list[0]) ? list[0] : undefined);
 
-export const styleKeyOf = (n: PMNode): StyleKey => (n.type.name === 'heading' ? (`h${Math.min(3, Number(n.attrs.level) || 1)}` as StyleKey) : 'p');
+export const styleKeyOf = (n: PMNode, styles?: DocStyles): StyleKey => styleKey(n.type.name, n.attrs, styles);
 
 /** The paragraphs and headings the cursor or the selection is in. None when an item is chosen instead. */
 export function textBlocks(editor: Editor): { node: PMNode; pos: number }[] {
@@ -38,9 +39,9 @@ function fontMarks(editor: Editor): { font: Font; block: PMNode | null; pos: num
 // The size a paragraph's own look gives its words, in points: a heading is larger than the document's text.
 function styleSize(editor: Editor, block: PMNode | null, pos: number, layout: Layout): number {
   if (!block) return layout.pt;
-  const own = layout.styles?.[styleKeyOf(block)]?.pt;
+  const own = layout.styles?.[styleKeyOf(block, layout.styles)]?.pt;
   if (own) return own;
-  if (block.type.name !== 'heading') return layout.pt;
+  if (block.type.name !== 'heading' && !block.attrs.pstyle) return layout.pt;
   const el = editor.view.nodeDOM(pos), root = editor.view.dom;
   const size = el instanceof HTMLElement ? parseFloat(getComputedStyle(el).fontSize) : 0, base = parseFloat(getComputedStyle(root).fontSize);
   return size && base ? Math.round((size / base) * layout.pt * 2) / 2 : layout.pt;
@@ -50,7 +51,7 @@ function styleSize(editor: Editor, block: PMNode | null, pos: number, layout: La
 export function fontNow(editor: Editor, layout: Layout): { family: Mixed<string | null>; pt: Mixed<number> } {
   const runs = fontMarks(editor);
   return {
-    family: one(runs.map((r) => r.font.family ?? layout.styles?.[r.block ? styleKeyOf(r.block) : 'p']?.family ?? null)),
+    family: one(runs.map((r) => r.font.family ?? layout.styles?.[r.block ? styleKeyOf(r.block, layout.styles) : 'p']?.family ?? null)),
     pt: one(runs.map((r) => r.font.pt ?? styleSize(editor, r.block, r.pos, layout))),
   };
 }
@@ -90,7 +91,7 @@ export type ParagraphLook = {
   style: Mixed<StyleKey>; align: Mixed<string>; line: Mixed<string>; before: Mixed<number | null>; after: Mixed<number | null>;
   left: Mixed<number>; right: Mixed<number>; first: Mixed<number>; flow: { [K in keyof PageFlow]: Mixed<boolean> };
 };
-export function paragraphNow(editor: Editor): ParagraphLook | null {
+export function paragraphNow(editor: Editor, styles?: DocStyles): ParagraphLook | null {
   const list = textBlocks(editor);
   if (!list.length) return null;
   const of = <T,>(f: (n: PMNode, pos: number) => T) => one(list.map((b) => f(b.node, b.pos)));
@@ -104,7 +105,7 @@ export function paragraphNow(editor: Editor): ParagraphLook | null {
   });
   const flow = (k: keyof PageFlow) => one(flows.map((f) => f[k]));
   return {
-    style: of(styleKeyOf),
+    style: of((n) => styleKeyOf(n, styles)),
     align: of((n) => (n.attrs.textAlign as string) || 'left'),
     line: of((n) => (n.attrs.lineHeight as string) ?? ''),
     before: of((n) => (n.attrs.spaceBefore as number) ?? null),

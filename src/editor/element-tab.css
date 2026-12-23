@@ -126,3 +126,7 @@ body:has(.el-win.el-sheet) :is(.as-strip, .ct > .ct-ask) { position: static; }
    and its cards only while they are being edited. */
 .ProseMirror.has-el-bar .pick-node { border-left: 0; padding-left: 0; }
 .ProseMirror.has-el-bar .pick-node.pick-cards-hidden > .pick-cards, .ProseMirror.has-el-bar .pick-node.pick-cards-hidden > [data-node-view-content] { display: none; }
+/* How a pack of cards is played, in the pane beside the lesson while teaching. */
+.live-panel .pick-play { display: grid; gap: 8px; padding: 0 0 12px; border-bottom: 1px solid var(--hair); margin-bottom: 12px; }
+.live-panel .pick-play .el-sec { padding: 0; border: 0; }
+.pick-play-way { display: inline-flex; align-items: center; min-height: 30px; font-weight: 600; }

@@ -75,16 +75,21 @@ export function swapThings(copy: Element, block: JSONContent | undefined) {
 
 // ------------------------------------------------------------------ on paper
 export type PageThing = { thing: Thing; page: number; x: number; y: number };
+const again = new WeakMap<HTMLElement, () => void>();
 /** Lays a printed flow's things out, with the words round them, and takes them out of it. */
 export function thingsOnPaper(root: HTMLElement, blocks: () => HTMLElement[], measure: Flow['measure'], sheets: () => Sheet[], env: Env): PageThing[] {
+  // Laid out again (page numbers written into the text): everything goes back where it was first.
+  again.get(root)?.();
+  again.delete(root);
   if (!root.querySelector('[data-place]')) return [];
-  const { things } = layThings({ root, blocks, measure, sheets, env, copy: false }, true);
-  return things.map((thing) => {
+  const { things, undo } = layThings({ root, blocks, measure, sheets, env, copy: false }, true), were = things.map(({ el }) => ({ el, css: el.style.cssText, spot: root.ownerDocument.createComment('') }));
+  again.set(root, () => { for (const w of were) { w.el.style.cssText = w.css; w.spot.replaceWith(w.el); } undo(); });
+  return things.map((thing, i) => {
     // It keeps the type of the words it stood in once it is out of them.
     const cs = (root.ownerDocument.defaultView ?? window).getComputedStyle(thing.el.parentElement ?? root);
     thing.el.style.font = cs.font;
     thing.el.style.color = cs.color;
-    thing.el.remove();
+    thing.el.replaceWith(were[i].spot);
     return { thing, page: thing.spot.page, x: thing.spot.x, y: thing.spot.y };
   });
 }

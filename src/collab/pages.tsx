@@ -12,8 +12,11 @@ import { useDismiss } from '../lib/useDismiss';
 import { LAYOUT_DEFAULT, SIZES, type Layout } from './documentLayout';
 export { LAYOUT_DEFAULT, SIZES, MARGINS, type Layout } from './documentLayout';
 import { marginsOf } from './documentLayout';
-import { idsAt, marginBoxesCss, NO_IDS, type RunIds } from './running';
+import { PAGED } from './word/pageNumbers';
+import { idsAt, marginBoxesCss, NO_IDS, startOf, type RunIds } from './running';
 import { FIRST_RUN, RunningLayer, scrollerOf, type PageRun, type RunHeads } from './RunningHeads';
+import { LineNumberLayer, useSheetSvg } from './word/PageExtras';
+import { langOf, readLines } from './word/pageExtras';
 import { PageSetupDialog } from './PageSetup';
 import { Ruler } from './Ruler';
 import { paginate } from './pagination';
@@ -23,7 +26,8 @@ import './word-tools.css';
 
 type Repeat = { top: number; left: number; width: number; html: string; maskTop: number; pageEnd: number; gapEnd: number; desk: string };
 
-export const PAGE_FONTS = ['Georgia', 'Times New Roman', 'Arial', 'Calibri', 'Verdana', 'Trebuchet MS', 'Garamond', 'Courier New', 'Comic Sans MS', 'Helvetica', 'Palatino', 'Book Antiqua', 'Tahoma', 'Cambria', 'Candara', 'Consolas', 'system-ui'];
+import { PAGE_FONTS } from './pageFonts';
+export { PAGE_FONTS } from './pageFonts';
 export const PAGE_SIZES_PT = [8, 9, 10, 10.5, 11, 12, 14, 16, 18, 20, 24, 28, 32, 36, 48];
 
 import { applyFont, fontNow } from './textLook';
@@ -51,7 +55,9 @@ export function useLayout(doc: Y.Doc | undefined) {
 export function PageTools({ editor, layout, setLayout, part = 'both', openRequest = 0, onRunning }: { editor: Editor; layout: Layout; setLayout: (p: Partial<Layout>) => void; part?: 'both' | 'setup' | 'fonts'; openRequest?: number; onRunning?: () => void }) {
   const [open, setOpen] = useState(false);
   const ref = useDismiss<HTMLSpanElement>(open, () => setOpen(false));
-  useEffect(() => { if (openRequest) setOpen(true); }, [openRequest]);
+  // Only a new request opens it: not one from before the toolbar was last drawn (Viewing, then Editing).
+  const asked = useRef(openRequest);
+  useEffect(() => { if (openRequest !== asked.current) { asked.current = openRequest; setOpen(true); } }, [openRequest]);
   // What the text shows: a heading's own size, and nothing where the words selected have several.
   const cur = part === 'setup' ? { family: null, pt: layout.pt } : fontNow(editor, layout);
   const sizeText = cur.pt === undefined ? '' : String(cur.pt), selectedSize = cur.pt ?? layout.pt;
@@ -107,7 +113,7 @@ export function PageTools({ editor, layout, setLayout, part = 'both', openReques
   );
 }
 
-const rootsOf = (el: HTMLElement) => [...el.querySelectorAll<HTMLElement>('.ProseMirror > *, .cd-view > :not(.task-body), .cd-view > .task-body > *')].filter((b) => b.getClientRects().length > 0);
+const rootsOf = (el: HTMLElement) => [...el.querySelectorAll<HTMLElement>('.ProseMirror > *, .cd-view > :not(.task-body), .cd-view > .task-body > *, .doc-ends')].filter((b) => b.getClientRects().length > 0);
 // A paged document: white sheets of the chosen size, with a line and a page number where each
 // page ends, and the same page size and margins when printed.
 export function Paper({ layout, children, appearance = 'auto', paged = layout.paged, editor, ruler = false, onMargins, onTabs, hf, sized = false }: { sized?: boolean; hf: RunHeads; editor?:Editor; layout: Layout; children: ReactNode; appearance?: 'auto' | 'white' | 'black'; paged?: boolean; ruler?: boolean; onMargins?: (m: import('./documentLayout').PageMargins) => void; onTabs?: (t: number[]) => void }) {
@@ -304,7 +310,7 @@ export function Paper({ layout, children, appearance = 'auto', paged = layout.pa
       const tall=roots.filter(b=>b.matches('.react-renderer, .studio-form')&&!b.querySelector('.pg-split, .pg-row-push')).map(b=>b.getBoundingClientRect()).map(r=>({top:(r.top-top)/scale,bottom:(r.bottom-top)/scale}));
       const over=(from:number,to:number)=>tall.some(b=>b.top<to-2&&b.bottom>from+2);
       const list=Array.from({length:count},(_,i):PageRun=>{const run=runs[i]??runs[runs.length-1],b=box(i,run.ids),y=i*stride,header=over(y,y+b.top),footer=over(y+s.h-b.bottom,y+s.h);return header||footer?{...run,under:{header,footer}}:run;});
-      if(JSON.stringify(list)!==JSON.stringify(hfRef.current.pages))hfRef.current.setPages(list);});if(placer.on)settle(ro,mo);measuring=false;
+      if(JSON.stringify(list)!==JSON.stringify(hfRef.current.pages))hfRef.current.setPages(list);});if(placer.on)settle(ro,mo);measuring=false;window.dispatchEvent(new CustomEvent(PAGED));
     };
     const schedule=()=>{cancelAnimationFrame(frame);frame=requestAnimationFrame(measure);};
     const ro=new ResizeObserver(schedule),mo=new MutationObserver(records=>{if(records.some(r=>r.type!=='attributes'||r.attributeName!=='style'))schedule();});
@@ -346,15 +352,17 @@ export function Paper({ layout, children, appearance = 'auto', paged = layout.pa
     hf.close();
     if (at && editor) editor.commands.setTextSelection(at.pos);
   };
+  const extras = useSheetSvg(layout, s, mg);
   return (
     <div className={paged ? 'pg-desk' : undefined} ref={desk}>
       <div className={paged ? 'pg-column' : 'pg-flow-column'}>
       {paged && ruler && <Ruler width={s.w} zoom={zoom} margins={mg} onChange={(m2) => onMargins?.(m2)} canEdit={!!onMargins} editor={editor} tabs={layout.tabs} onTabs={onTabs} />}
-      <div ref={paperRef} onDoubleClick={leave} className={paged ? 'pg-paper' + (layout.sized ? ' is-sized' : '') + (hf.at ? ' pg-running-on' : '') : 'pg-flow' + (sized ? ' is-sized' : '')} data-paper-theme={appearance} style={paged ? { ['--pg-z' as string]: zoom / 100, width: s.w, minHeight: pages * s.h + (pages-1)*pageGap, padding: `${first.top}px ${mg.right}px ${last.bottom}px ${mg.left}px`, ...(layout.pageColour && appearance !== 'black' ? { ['--pg-page-colour' as string]: layout.pageColour } : {}), ['--pg-font' as string]: `'${layout.font}'`, ['--pg-pt' as string]: `${layout.pt}pt`, ['--pg-line-height' as string]: layout.lineSpacing, ['--pg-columns' as string]: layout.columns, zoom: zoom / 100 } : sized ? { ['--pg-pt' as string]: `${layout.pt}pt` } : undefined}>
-        {paged&&Array.from({length:pages},(_,i)=><div key={'sheet-'+i} className="pg-sheet" aria-hidden="true" style={{top:i*stride,height:s.h}}/>)}
-        <div ref={ref} className={paged ? 'pg-text' : undefined} onMouseDownCapture={hold}>
+      <div ref={paperRef} onDoubleClick={leave} className={paged ? 'pg-paper' + (layout.sized ? ' is-sized' : '') + (hf.at ? ' pg-running-on' : '') : 'pg-flow' + (sized ? ' is-sized' : '') + (readLines(layout.lineNumbers) ? ' has-lines' : '')} data-paper-theme={appearance} data-stride={paged ? stride : undefined} data-first={startOf(layout)} data-format={layout.numberFormat ?? 'n'} style={paged ? { ['--pg-z' as string]: zoom / 100, width: s.w, minHeight: pages * s.h + (pages-1)*pageGap, padding: `${first.top}px ${mg.right}px ${last.bottom}px ${mg.left}px`, ...(layout.pageColour && appearance !== 'black' ? { ['--pg-page-colour' as string]: layout.pageColour } : {}), ['--pg-font' as string]: `'${layout.font}'`, ['--pg-pt' as string]: `${layout.pt}pt`, ['--pg-line-height' as string]: layout.lineSpacing, ['--pg-columns' as string]: layout.columns, zoom: zoom / 100 } : sized ? { ['--pg-pt' as string]: `${layout.pt}pt` } : undefined}>
+        {paged&&Array.from({length:pages},(_,i)=><div key={'sheet-'+i} className="pg-sheet" aria-hidden="true" style={{top:i*stride,height:s.h}} {...(extras?{dangerouslySetInnerHTML:{__html:extras}}:{})}/>)}
+        <div ref={ref} className={[paged ? 'pg-text' : '', layout.hyphenate ? 'doc-hyphens' : ''].filter(Boolean).join(' ') || undefined} lang={langOf(layout) ?? undefined} onMouseDownCapture={hold}>
           {children}
         </div>
+        <LineNumberLayer layout={layout} paper={paperRef} stride={paged ? stride : null} />
         {paged && repeated.map((r, i) => (
           <div key={'repeat-' + i} aria-hidden="true">
             <span className="pg-repeat-mask" style={{ top: r.maskTop, height: r.top - r.maskTop, left: r.left - 2, width: r.width + 4, ['--pg-a' as string]: `${r.pageEnd - r.maskTop}px`, ['--pg-b' as string]: `${r.gapEnd - r.maskTop}px`, ['--pg-desk' as string]: r.desk }} />

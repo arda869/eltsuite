@@ -61,14 +61,25 @@ export function PCheck({ on, mixed = false, set, children, tip, disabled }: { di
 }
 
 // A choice of a few: segmented buttons with a label above.
-export function PSeg<T extends string>({ label, value, options, set }: { label: string; value: T; options: readonly (readonly [T, string])[] | { value: T; label: string }[]; set: (v: T) => void }) {
+/** One fewer, one more: the − and + of every panel, one frame 36 px high with the value between them. */
+export function PStep({ value, up, down, less, more }: { value: string; up?: () => void; down?: () => void; less: string; more: string }) {
+  return (
+    <span className="el-step" role="group">
+      <button type="button" aria-label={less} disabled={!down} onClick={down}>−</button>
+      <span className="el-step-v" aria-live="polite">{value}</span>
+      <button type="button" aria-label={more} disabled={!up} onClick={up}>+</button>
+    </span>
+  );
+}
+
+export function PSeg<T extends string>({ label, value, options, set, said }: { label: string; /** What a screen reader says for a choice whose word is also used nearby. */ said?: (label: string) => string; value: T; options: readonly (readonly [T, string])[] | { value: T; label: string }[]; set: (v: T) => void }) {
   const list = (options as readonly unknown[]).map((o) => (Array.isArray(o) ? { value: o[0] as T, label: o[1] as string } : (o as { value: T; label: string })));
   return (
     <div className="el-field">
       <span className="el-label">{label}</span>
       <span className="el-seg" role="radiogroup" aria-label={label}>
         {list.map((o) => (
-          <button key={o.value} type="button" role="radio" aria-checked={value === o.value} className={value === o.value ? 'on' : ''} onClick={() => set(o.value)}>
+          <button key={o.value} type="button" role="radio" aria-label={said?.(o.label)} aria-checked={value === o.value} className={value === o.value ? 'on' : ''} onClick={() => set(o.value)}>
             {o.label}
           </button>
         ))}

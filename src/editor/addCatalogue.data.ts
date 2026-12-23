@@ -16,11 +16,21 @@ export const GROUP_DATA: AddGroupData[] = [
  {
   "id": "texts",
   "name": "Texts, sound and video",
-  "rail": "Read, listen and watch",
-  "line": "Things for learners to read, listen to and watch.",
+  "rail": "Listen, watch and follow",
+  "line": "Things for learners to listen to, watch and follow.",
   "see": "Questions about a text or a recording are in Questions.",
   "seeGroup": "questions",
   "icon": "script",
+  "only": ""
+ },
+ {
+  "id": "reading",
+  "name": "Reading",
+  "rail": "Messages, magazines, menus",
+  "line": "Texts that look like the real thing.",
+  "see": "Recordings and dialogues are in Texts, sound and video.",
+  "seeGroup": "texts",
+  "icon": "page",
   "only": ""
  },
  {
@@ -433,9 +443,9 @@ export const CARD_DATA: AddCardData[] = [
  },
  {
   "id": "reading-text",
-  "group": "texts",
+  "group": "reading",
   "name": "Reading text",
-  "line": "Learners read an article, an email, a web page or a note.",
+  "line": "Learners read a page, an email, a web page or a note.",
   "who": "",
   "paper": "",
   "onPaper": "As on screen.",
@@ -457,7 +467,388 @@ export const CARD_DATA: AddCardData[] = [
    {
     "key": "textbox",
     "name": "Reading text",
-    "line": "Learners read an article, an email, a web page or a note."
+    "line": "A sheet of paper with a torn edge: letters and stories."
+   },
+   {
+    "key": "read-box",
+    "name": "Plain box",
+    "line": "A plain coloured box for any text."
+   },
+   {
+    "key": "read-notebook",
+    "name": "Notebook",
+    "line": "Lined paper with a margin: diaries and notes."
+   },
+   {
+    "key": "read-sticky",
+    "name": "Sticky note",
+    "line": "A short note on a yellow square."
+   },
+   {
+    "key": "read-email",
+    "name": "Email",
+    "line": "A mail window with the sender, the subject and the message."
+   },
+   {
+    "key": "read-browser",
+    "name": "Web page",
+    "line": "A browser window with an address: blogs and articles."
+   },
+   {
+    "key": "read-message",
+    "name": "Text message",
+    "line": "A message on a phone, from the left or the right."
+   }
+  ]
+ },
+ {
+  "id": "information-box",
+  "group": "reading",
+  "name": "Information box",
+  "line": "Learners see a rule, a tip or useful language in a box.",
+  "who": "",
+  "paper": "",
+  "onPaper": "As on screen.",
+  "words": [
+   "callout",
+   "box",
+   "tip",
+   "note",
+   "useful phrases",
+   "functional language",
+   "exam tip",
+   "culture",
+   "fact",
+   "objectives",
+   "aims",
+   "goals",
+   "can-do",
+   "in this lesson you will",
+   "rule",
+   "grammar",
+   "form",
+   "guided discovery",
+   "common mistake",
+   "language focus",
+   "remember",
+   "notice",
+   "watch out",
+   "lesson aims",
+   "grammar box",
+   "information box"
+  ],
+  "old": [
+   "Callout",
+   "Lesson aims",
+   "Grammar box"
+  ],
+  "kinds": [
+   {
+    "key": "info",
+    "name": "With your own label",
+    "line": "A box with a label and a symbol you choose."
+   },
+   {
+    "key": "b-useful",
+    "name": "Useful language",
+    "line": "Phrases grouped by what they do.",
+    "startAs": "info"
+   },
+   {
+    "key": "b-tip",
+    "name": "Tip",
+    "line": "A study, exam or learning tip.",
+    "startAs": "info"
+   },
+   {
+    "key": "b-didyouknow",
+    "name": "Did you know?",
+    "line": "A fact or a note about culture.",
+    "startAs": "info"
+   },
+   {
+    "key": "b-note",
+    "name": "Note paper",
+    "line": "A sticky note for examples or a list.",
+    "startAs": "info"
+   },
+   {
+    "key": "b-aims",
+    "name": "Lesson aims",
+    "line": "Learners see what they will do in this lesson.",
+    "startAs": "info"
+   },
+   {
+    "key": "b-rule",
+    "name": "Remember",
+    "line": "A short rule with its form.",
+    "startAs": "info"
+   },
+   {
+    "key": "b-notice",
+    "name": "Notice",
+    "line": "Examples and a question. The answer is behind a button.",
+    "startAs": "info"
+   },
+   {
+    "key": "b-watch",
+    "name": "Watch out",
+    "line": "A common mistake crossed out, with the right form.",
+    "startAs": "info"
+   }
+  ]
+ },
+ {
+  "id": "read-feature",
+  "group": "reading",
+  "name": "Magazine feature",
+  "line": "A big photo, a headline, an introduction and two columns.",
+  "who": "",
+  "paper": "",
+  "onPaper": "As on screen.",
+  "words": [
+   "article",
+   "magazine",
+   "feature",
+   "story",
+   "headline",
+   "reading",
+   "true story"
+  ],
+  "old": [],
+  "kinds": [
+   {
+    "key": "read-feature",
+    "name": "Magazine feature",
+    "line": "A big photo, a headline, an introduction and two columns."
+   }
+  ]
+ },
+ {
+  "id": "read-cutting",
+  "group": "reading",
+  "name": "Newspaper cutting",
+  "line": "A news story cut from a paper, with torn edges.",
+  "who": "",
+  "paper": "",
+  "onPaper": "As on screen.",
+  "words": [
+   "news",
+   "newspaper",
+   "report",
+   "article",
+   "headline",
+   "reading",
+   "journalist"
+  ],
+  "old": [],
+  "kinds": [
+   {
+    "key": "read-cutting",
+    "name": "Newspaper cutting",
+    "line": "A news story cut from a paper, with torn edges."
+   }
+  ]
+ },
+ {
+  "id": "read-interview",
+  "group": "reading",
+  "name": "Interview",
+  "line": "A portrait, an introduction, then questions and answers.",
+  "who": "",
+  "paper": "",
+  "onPaper": "As on screen.",
+  "words": [
+   "questions and answers",
+   "q and a",
+   "magazine interview",
+   "reading",
+   "portrait"
+  ],
+  "old": [],
+  "kinds": [
+   {
+    "key": "read-interview",
+    "name": "Interview",
+    "line": "A portrait, an introduction, then questions and answers."
+   }
+  ]
+ },
+ {
+  "id": "read-profiles",
+  "group": "reading",
+  "name": "People profiles",
+  "line": "Two to four people, each with a photo and their words.",
+  "who": "",
+  "paper": "",
+  "onPaper": "As on screen.",
+  "words": [
+   "people",
+   "meet",
+   "bio",
+   "biography",
+   "magazine profile",
+   "readers’ stories",
+   "reading"
+  ],
+  "old": [],
+  "kinds": [
+   {
+    "key": "read-profiles",
+    "name": "People profiles",
+    "line": "Two to four people, each with a photo and their words."
+   }
+  ]
+ },
+ {
+  "id": "read-quiz",
+  "group": "reading",
+  "name": "Magazine quiz",
+  "line": "Questions with answers a, b and c, and a “Mostly a” result.",
+  "who": "",
+  "paper": "",
+  "onPaper": "As on screen.",
+  "words": [
+   "personality quiz",
+   "mostly a",
+   "magazine",
+   "are you a",
+   "reading"
+  ],
+  "old": [],
+  "kinds": [
+   {
+    "key": "read-quiz",
+    "name": "Magazine quiz",
+    "line": "Questions with answers a, b and c, and a “Mostly a” result."
+   }
+  ]
+ },
+ {
+  "id": "read-review",
+  "group": "reading",
+  "name": "Review",
+  "line": "A poster or photo, a star rating and a verdict.",
+  "who": "",
+  "paper": "",
+  "onPaper": "As on screen.",
+  "words": [
+   "film",
+   "book",
+   "restaurant",
+   "stars",
+   "rating",
+   "critic",
+   "reading"
+  ],
+  "old": [],
+  "kinds": [
+   {
+    "key": "read-review",
+    "name": "Review",
+    "line": "A poster or photo, a star rating and a verdict."
+   }
+  ]
+ },
+ {
+  "id": "read-guide",
+  "group": "reading",
+  "name": "City guide",
+  "line": "A place name, a tall photo and numbered things to do.",
+  "who": "",
+  "paper": "",
+  "onPaper": "As on screen.",
+  "words": [
+   "travel",
+   "city",
+   "places",
+   "tourist",
+   "holiday",
+   "things to do",
+   "reading"
+  ],
+  "old": [],
+  "kinds": [
+   {
+    "key": "read-guide",
+    "name": "City guide",
+    "line": "A place name, a tall photo and numbered things to do."
+   }
+  ]
+ },
+ {
+  "id": "read-postcard",
+  "group": "reading",
+  "name": "Postcard",
+  "line": "A picture on the front and a message on the back.",
+  "who": "",
+  "paper": "",
+  "onPaper": "Both sides print.",
+  "words": [
+   "holiday",
+   "writing home",
+   "stamp",
+   "greetings",
+   "reading"
+  ],
+  "old": [],
+  "kinds": [
+   {
+    "key": "read-postcard",
+    "name": "Postcard",
+    "line": "A picture on the front and a message on the back."
+   }
+  ]
+ },
+ {
+  "id": "read-ads",
+  "group": "reading",
+  "name": "Small ads",
+  "line": "Notices on a board, with tear-off strips.",
+  "who": "",
+  "paper": "",
+  "onPaper": "The ads print without the board.",
+  "words": [
+   "notices",
+   "noticeboard",
+   "for sale",
+   "classified",
+   "adverts",
+   "cork board",
+   "reading"
+  ],
+  "old": [],
+  "kinds": [
+   {
+    "key": "read-ads",
+    "name": "Small ads",
+    "line": "Notices on a board, with tear-off strips."
+   }
+  ]
+ },
+ {
+  "id": "read-menu",
+  "group": "reading",
+  "name": "Café menu",
+  "line": "Dishes, descriptions and prices that line up.",
+  "who": "",
+  "paper": "",
+  "onPaper": "As on screen.",
+  "words": [
+   "food",
+   "restaurant",
+   "prices",
+   "dishes",
+   "ordering",
+   "café",
+   "reading"
+  ],
+  "old": [],
+  "kinds": [
+   {
+    "key": "read-menu",
+    "name": "Café menu",
+    "line": "Dishes, descriptions and prices that line up."
    }
   ]
  },
@@ -2159,103 +2550,6 @@ export const CARD_DATA: AddCardData[] = [
     "name": "Set the time",
     "line": "Learners move the hands and send their time.",
     "startAs": "clock-show"
-   }
-  ]
- },
- {
-  "id": "information-box",
-  "group": "boxes",
-  "name": "Information box",
-  "line": "Learners see a rule, a tip or useful language in a box.",
-  "who": "",
-  "paper": "",
-  "onPaper": "As on screen.",
-  "words": [
-   "callout",
-   "box",
-   "tip",
-   "note",
-   "useful phrases",
-   "functional language",
-   "exam tip",
-   "culture",
-   "fact",
-   "objectives",
-   "aims",
-   "goals",
-   "can-do",
-   "in this lesson you will",
-   "rule",
-   "grammar",
-   "form",
-   "guided discovery",
-   "common mistake",
-   "language focus",
-   "remember",
-   "notice",
-   "watch out",
-   "lesson aims",
-   "grammar box",
-   "information box"
-  ],
-  "old": [
-   "Callout",
-   "Lesson aims",
-   "Grammar box"
-  ],
-  "kinds": [
-   {
-    "key": "info",
-    "name": "With your own label",
-    "line": "A box with a label and a symbol you choose."
-   },
-   {
-    "key": "b-useful",
-    "name": "Useful language",
-    "line": "Phrases grouped by what they do.",
-    "startAs": "info"
-   },
-   {
-    "key": "b-tip",
-    "name": "Tip",
-    "line": "A study, exam or learning tip.",
-    "startAs": "info"
-   },
-   {
-    "key": "b-didyouknow",
-    "name": "Did you know?",
-    "line": "A fact or a note about culture.",
-    "startAs": "info"
-   },
-   {
-    "key": "b-note",
-    "name": "Note paper",
-    "line": "A sticky note for examples or a list.",
-    "startAs": "info"
-   },
-   {
-    "key": "b-aims",
-    "name": "Lesson aims",
-    "line": "Learners see what they will do in this lesson.",
-    "startAs": "info"
-   },
-   {
-    "key": "b-rule",
-    "name": "Remember",
-    "line": "A short rule with its form.",
-    "startAs": "info"
-   },
-   {
-    "key": "b-notice",
-    "name": "Notice",
-    "line": "Examples and a question. The answer is behind a button.",
-    "startAs": "info"
-   },
-   {
-    "key": "b-watch",
-    "name": "Watch out",
-    "line": "A common mistake crossed out, with the right form.",
-    "startAs": "info"
    }
   ]
  },

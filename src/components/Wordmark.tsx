@@ -1,15 +1,15 @@
 import { AppLogo } from './AppGrid';
 
 // ELT Suite: a rounded tile with an E drawn from lines (like the lines of a lesson),
-// then the name in Karla ExtraBold, as in the brand kit (Super Admin → Brand kit). The tile takes
-// the organisation's colour (--brand, set by OrgLook); the name is always ink.
+// then the name in Karla ExtraBold, as in the brand kit (Super Admin → Brand kit). The tile
+// is always terracotta and the name ink.
 export const MARK = (fill = '#d98f63') =>
   `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48"><rect width="48" height="48" rx="12" fill="${fill}"/><rect x="14" y="12" width="5.5" height="24" rx="2.75" fill="#fff"/><rect x="14" y="12" width="21" height="5.5" rx="2.75" fill="#fff"/><rect x="14" y="21.25" width="15" height="5.5" rx="2.75" fill="#fff"/><rect x="14" y="30.5" width="21" height="5.5" rx="2.75" fill="#fff"/></svg>`;
 
 export function Mark({ size = 26 }: { size?: number }) {
   return (
     <svg className="wm-mark" width={size} height={size} viewBox="0 0 48 48" aria-hidden="true">
-      <rect width="48" height="48" rx="12" fill="#d98f63" style={{ fill: 'var(--brand, #d98f63)' }} />
+      <rect width="48" height="48" rx="12" fill="#d98f63" />
       <rect x="14" y="12" width="5.5" height="24" rx="2.75" fill="#fff" />
       <rect x="14" y="12" width="21" height="5.5" rx="2.75" fill="#fff" />
       <rect x="14" y="21.25" width="15" height="5.5" rx="2.75" fill="#fff" />

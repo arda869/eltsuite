@@ -2,6 +2,8 @@
 // The task settings pane (Teach live → Interaction) offers only what makes sense for what the task holds.
 import type { JSONContent } from '@tiptap/core';
 import type { Dist } from './groups';
+import { spacesIn, wayOfSpace } from './followWay';
+import { questionIds } from './questions';
 import { ANY_INTERACTION, KIND_INTERACTION, interactionOfMode, type Interaction, type InteractionRule } from '../communicative/interactionRules';
 export type { Interaction, InteractionRule } from '../communicative/interactionRules';
 
@@ -61,12 +63,20 @@ export function interactionRule(content: JSONContent | null | undefined): Intera
   return { allowed, start: allowed.includes(rules[0].start) ? rules[0].start : allowed[0], why };
 }
 
+const pickIn = (n: JSONContent | null | undefined): JSONContent | undefined => !n ? undefined : n.type === 'randomPick' ? n : n.content?.reduce<JSONContent | undefined>((f, c) => f ?? pickIn(c), undefined);
+
 /** The way this task is done: the teacher's choice when it is allowed, else what an older activity saved, else the start. */
 export function interactionOf(task: { interaction?: Interaction | null; content: JSONContent | null }): Interaction {
   const rule = interactionRule(task.content);
   if (task.interaction && rule.allowed.includes(task.interaction)) return task.interaction;
   const old = interactionOfMode(activitiesIn(task.content)[0]?.mode);
   if (old && rule.allowed.includes(old)) return old;
+  // An older pack of cards said who plays itself (`play`): that is this task's way until the teacher chooses one.
+  const pack = pickIn(task.content);
+  if (pack) { const said: Interaction = pack.attrs?.play === 'class' ? 'class' : 'own'; if (rule.allowed.includes(said)) return said; }
+  // The same for a drawing board or a shared document, when it is all there is to do in the task.
+  const spaces = spacesIn(task.content);
+  if (spaces.length && !activitiesIn(task.content).length && !questionIds(task.content).length) return wayOfSpace(spaces[0]);
   return rule.start;
 }
 

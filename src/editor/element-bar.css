@@ -66,7 +66,8 @@
 .ipa-chip.is-editing .ipa-input { display: inline-flex; border-bottom: 1.5px solid var(--accent); padding-bottom: 0; }
 .ipa-chip.is-editing .ipa-input input { box-sizing: content-box; height: 1.4em; min-width: 4ch; border: 0; padding: 0 2px; background: transparent; font: 1em var(--ipa-font, var(--serif)); color: var(--ink); outline: none; }
 .ipa-keys { box-sizing: border-box; width: 440px; max-width: calc(100vw - 16px); padding: 12px; border: 1px solid var(--hair-strong); border-radius: 12px; background: var(--paper); box-shadow: 0 10px 30px rgba(30, 26, 20, .16); font-family: var(--sans); line-height: 1.3; }
-.el-panel .el-swatches { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+/* Room round the circles for the chosen one's ring and the one under the pointer, so neither is cut at the edge. */
+.el-panel .el-swatches { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 4px; }
 .el-panel .el-swatches .hl-sw, .el-panel .el-swatches .hl-none { width: 30px; height: 30px; }
 /* A phonemic chart is a block: on a line of its own, full width. */
 .ph-chart-node { display: block; }
@@ -93,7 +94,9 @@
 .ProseMirror.has-el-bar > .react-renderer, .ProseMirror.has-el-bar .el-lift { position: relative; }
 .ProseMirror.has-el-bar .el-lift:not(.el-lift-inline) { outline: none !important; }
 .ProseMirror.has-el-bar .el-lift:not(.el-lift-inline)::after {
-  content: ''; position: absolute; inset: -12px; border-radius: 14px; pointer-events: none;
+  /* 12 px out at the sides (it takes in the question numbers), 3 px above and below: clear of the lines of words
+     next to the element. */
+  content: ''; position: absolute; inset: -3px -12px; border-radius: 10px; pointer-events: none;
   border: 1px solid color-mix(in srgb, var(--accent) 62%, #e7dfd6);
 }
 .ProseMirror.has-el-bar .el-lift-inline {
@@ -136,3 +139,12 @@
 .drop-chip.is-editing.keeps-size { position: relative; padding: 0 8px; border: 1px dashed var(--accent); }
 /* A chosen letter gap keeps its lines for letters: no line under the whole gap. */
 .gap-node.is-selected .gap-chip:has(.lg-preview):not(.is-editing), .gap-chip:has(.lg-preview):not(.is-editing):hover { border-bottom-color: transparent; box-shadow: none; background: none; }
+/* A pile of cards fans out a little past its own box: the line goes round the pile too. */
+.ProseMirror.has-el-bar .el-lift.node-randomPick:not(.el-lift-inline)::after { left: -22px; }
+/* One fewer, one more (PStep): one frame, 36 px high, the value between the − and the +. */
+.el-step { display: inline-flex; align-items: center; height: 36px; border: 1px solid var(--hair-strong); border-radius: 8px; overflow: hidden; background: var(--paper); }
+.el-step > button { width: 34px; height: 34px; border: 0; background: transparent; color: var(--ink); font: 500 16px var(--sans); cursor: pointer; }
+.el-step > button:hover:not(:disabled) { background: color-mix(in srgb, var(--accent) 10%, transparent); }
+.el-step > button:disabled { color: var(--muted); opacity: .5; cursor: default; }
+.el-step > button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.el-step-v { min-width: 48px; padding: 0 8px; text-align: center; font: 500 13px var(--sans); font-variant-numeric: tabular-nums; white-space: nowrap; }

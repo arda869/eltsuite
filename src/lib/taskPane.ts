@@ -1,6 +1,7 @@
 // What the task pane beside a lesson's task shows, and the versions each learner or pair gets.
 // No tabs: the pane's parts follow where the teacher is (a lesson taught live, homework, the Paper view)
 // and what the task holds. Everything here is worked out from the task, so the editor and its tests agree.
+import { spacesIn } from './followWay';
 import type { JSONContent } from '@tiptap/core';
 import { questionAcceptsTypedAnswer, questionIds, scoreQuestion, splitKey } from './questions';
 import { communicativeIn } from './interaction';
@@ -29,7 +30,9 @@ export const typedQuestions = (content: JSONContent | null | undefined) => quest
 
 /** While planning, the pane asks how a task is done when learners have something to do in it. A text to read
  *  has no such setting there; while teaching, the menu on the task is always at hand. */
-export const offersInteraction = (content: JSONContent | null | undefined) => questionIds(content ?? null).length > 0 || communicativeIn(content).length > 0;
+/** A pack of cards, a wheel or boxes to open: who plays it is the task's way of working. */
+const hasPick = (n: JSONContent | null | undefined): boolean => !!n && (n.type === 'randomPick' || !!n.content?.some(hasPick));
+export const offersInteraction = (content: JSONContent | null | undefined) => questionIds(content ?? null).length > 0 || communicativeIn(content).length > 0 || hasPick(content) || spacesIn(content).length > 0;
 
 export type PaneParts = { interaction: boolean; versions: boolean; checking: boolean; spelling: boolean; exam: boolean; any: boolean };
 /**

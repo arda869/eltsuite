@@ -55,3 +55,9 @@ export async function getPublicCard(id: string): Promise<PublicHubCard | null> {
   const snapshot = await getDoc(ref(id));
   return snapshot.exists() ? snapshot.data() as PublicHubCard : null;
 }
+/** The saved picture of an activity's first printed page, if it is of what is published now. */
+export async function publicPageOf(card: PublicHubCard): Promise<string | null> {
+  const snapshot = await getDoc(doc(db, 'resourceHubPublicPreviews', card.id)).catch(() => null);
+  const data = snapshot?.data();
+  return typeof data?.page === 'string' && data.publishedAt === card.publishedAt ? data.page : null;
+}

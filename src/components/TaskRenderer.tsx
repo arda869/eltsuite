@@ -2,6 +2,13 @@ import { fieldMarks } from '../collab/running';
 import { fieldText } from '../collab/merge/fill';
 import { readEquation } from '../collab/math/equationCss';
 import { useContext } from 'react';
+import { blockProps } from '../collab/word/viewBlock';
+import { refData } from '../collab/refs';
+import { headList } from '../collab/word/ListView';
+import { readKeys, ReadEnds, ReadList, ReadNote, ReadXref } from '../collab/word/ReadRefs';
+import { boxesOf } from '../collab/box';
+import { DocLook } from '../collab/word/docLook';
+import { bulletMark, numberJson } from '../collab/numbering';
 import { GapInput } from './GapInput';
 import { DeckPlayer } from '../flash/DeckPlayer';
 import { dropSourceNumbers, olStarts } from '../lib/olNumbers';
@@ -76,6 +83,7 @@ import { AttrWords, ListWords, RichInline } from '../communicative/richText';
 import { inlineOf } from '../communicative/richFields';
 import { RichAnswer } from './RichAnswer';
 import { BoxFrame, type BoxAttrs } from '../editor/TextBox';
+import { BoxMedia, ReadingContent, countPieces } from '../editor/ReadingFrame';
 import { drawnCards, isAnswered, normalise, pickState, questionIds, scoreQuestion, splitKey, splitWords, textOf, type AnswerKey, type PickState, type Response, type Responses } from '../lib/questions';
 import { PickStage, type PickLook } from './PickStage';
 import { NUMBERED_TYPES, numberQuestions, paragraphLead, questionLeads, readOnlyClock } from '../lib/questionNumbers';
@@ -102,6 +110,10 @@ type Props = {
   onToggleFlag?: (id: string) => void;
   // "Draw a card" played together: the class pile, and who is looking at it.
   shared?: Record<string, SharedPick>;
+  /** Who plays a random pick: the task's own way of working. Whole class is one pile for the class; On their own
+   *  and In groups draw in their own copy of the task (a group shares its copy). Not given (a document, a
+   *  preview): the pick's own choice (`play`) stands. */
+  pickTogether?: boolean;
   onSharedDraw?: (pickId: string, next: PickState, seq: number) => void;
   onSharedReset?: (pickId: string) => void;
   teacher?: boolean;
@@ -238,12 +250,16 @@ export function questionCount(content: JSONContent | null | undefined): number {
 }
 // Reflection blocks are answered but not numbered.
 
-export function TaskRenderer({ content: contentIn, responses: responsesIn, onChange, results: resultsIn, checkedQuestionIds, checkedSubTasks, checkingSubTask, onCheckSubTask, disabled, hideAnswers, layout = 'single', colScroll = 'separate', revealed: revealedIn, flags, onToggleFlag, shared, onSharedDraw, onSharedReset, teacher, onOpenTask, onOpenNotebook, taskState, classmates, selfId, received, classId, itemId, taskId, boardMe, teacherMarks, writingReview, liveHere, asExample, numberAs, reviewAllParts }: Props) {
+export function TaskRenderer({ content: contentIn, responses: responsesIn, onChange, results: resultsIn, checkedQuestionIds, checkedSubTasks, checkingSubTask, onCheckSubTask, disabled, hideAnswers, layout = 'single', colScroll = 'separate', revealed: revealedIn, flags, onToggleFlag, shared, pickTogether, onSharedDraw, onSharedReset, teacher, onOpenTask, onOpenNotebook, taskState, classmates, selfId, received, classId, itemId, taskId, boardMe, teacherMarks, writingReview, liveHere, asExample, numberAs, reviewAllParts }: Props) {
   const offlineActivity = useContext(LocalActivityMode);
   // A coursebook's own numbers before gaps are left out: we number the questions.
   const content = useMemo(() => intonRunsDeep(dropSourceNumbers(contentIn)), [contentIn]);
   // Numbered lists carry on through the task, so no two questions share a number.
   const listStart = useMemo(() => olStarts(content), [content]);
+  // A Collab document being read: its own numbers, as they are where it is written (collab/numbering.ts).
+  const docLook = useContext(DocLook), docNums = useMemo(() => (docLook && content ? numberJson(content, docLook.headNumbers) : null), [docLook?.headNumbers, content]); // eslint-disable-line react-hooks/exhaustive-deps
+  const docRefs = useMemo(() => { if (!docLook || !content) return null; const refs = refData(content, docLook.headNumbers), heads = headList(refs); return { refs, heads, keys: readKeys(refs, heads) }; }, [docLook?.headNumbers, content]); // eslint-disable-line react-hooks/exhaustive-deps
+  const docBoxes = useMemo(() => (docLook && content ? boxesOf(content, docLook.styles) : null), [docLook?.styles, content]); // eslint-disable-line react-hooks/exhaustive-deps
   const ungraded = useMemo(() => {
     const ids = new Set<string>();
     const visit = (node: JSONContent) => { if (node.attrs?.noCorrectAnswer && node.attrs.id) ids.add(String(node.attrs.id)); node.content?.forEach(visit); };
@@ -267,6 +283,7 @@ export function TaskRenderer({ content: contentIn, responses: responsesIn, onCha
   const lockedId = (id: string) => !!disabled || (checkedQuestionIds ? checkedQuestionIds.includes(id) : !!resultsIn);
   const locked = disabled || (!!results && !checkedQuestionIds);
   const training = useTrainingClass(classId);
+  const boxMedia = useMemo(() => ({ classId }), [classId]);
   // A recording's pause points: one line for an answer, kept with the task's other answers and never marked.
   const pauseUse: PauseUse = { answers: responsesIn, onAnswer: onChange && !teacher && !!taskId ? (id, text) => onChange(id, text) : undefined, locked: lockedId };
   const narrow = useNarrow();
@@ -314,7 +331,8 @@ export function TaskRenderer({ content: contentIn, responses: responsesIn, onCha
   // Numbering: the same as on paper and in the editor (src/lib/questionNumbers.ts). Only the cards
   // of a random pick that were drawn are numbered, in the order they were drawn.
   // A pick played together uses the class pile; otherwise this person's own draws.
-  const sharedOn = (node: JSONContent) => node.attrs?.play === 'class' && !!shared;
+  // One answer to who plays: the task's way of working when it has one, else what the pick itself was given.
+  const sharedOn = (node: JSONContent) => (pickTogether ?? node.attrs?.play === 'class') && !!shared;
   const pickOf = (node: JSONContent): PickState => {
     const id = node.attrs?.id as string;
     if (sharedOn(node)) return { h: shared?.[id]?.h ?? [], b: shared?.[id]?.b ?? [] };
@@ -958,7 +976,16 @@ export function TaskRenderer({ content: contentIn, responses: responsesIn, onCha
       case 'refList':
         return <div key={key} className="reflist"><h2 className="reflist-h">{refsTitle(citationStyle)}</h2>{citationSources.map((source, i) => <p className="reflist-item" key={source.id || i}>{reference(source, citationStyle, i + 1).map((piece, j) => piece.i ? <i key={j}>{piece.t}</i> : <span key={j}>{piece.t}</span>)}</p>)}</div>;
       case 'doc':
-        return <>{kids()}</>;
+        return <>{kids()}{docRefs && node === content && <ReadEnds refs={docRefs.refs} keys={docRefs.keys} />}</>;
+      case 'toc':
+        return docRefs ? <ReadList key={key} node={node} {...docRefs} /> : null;
+      case 'crossRef':
+        return docRefs ? <ReadXref key={key} node={node} {...docRefs} /> : <span key={key}>{String(node.attrs?.last ?? '')}</span>;
+      case 'footnote':
+        return docRefs ? <ReadNote key={key} node={node} refs={docRefs.refs} id={docRefs.keys.get(node)} /> : null;
+      case 'indexEntry':
+      case 'bookmark':
+        return docRefs ? <span key={key} data-ref-id={docRefs.keys.get(node)} /> : null;
       case 'paragraph': {
         // A question whose options are listed under it (multiple choice as a list, true or false…):
         // its number goes at the start of the question, as on paper, not beside the options.
@@ -966,20 +993,24 @@ export function TaskRenderer({ content: contentIn, responses: responsesIn, onCha
         if (lead) leadNum.add(lead);
         return (
           <div key={key} className={'para' + (lead ? ' q-lead' : '') + (follows ? ' q-follow' : '')} data-bk={key}>
-            <p style={{ textAlign: node.attrs?.textAlign || undefined, marginInlineStart: node.attrs?.indent ? `${Math.max(0, Math.min(8, Number(node.attrs.indent))) * 12.7}mm` : undefined }}>{lead && num(lead)}{kids()}</p>
+            <p {...blockProps(node.attrs, docBoxes?.get(node))} data-ref-id={docRefs?.keys.get(node)} data-cap-kind={docRefs?.refs.caps.has(node) ? node.attrs?.cap : undefined} data-cap-label={docRefs?.refs.caps.has(node) ? docRefs.refs.caps.get(node) + '. ' : undefined}>{lead && num(lead)}{kids()}</p>
             {notesFor(node)}
           </div>
         );
       }
       case 'heading':
         return (
-          <h3 key={key} data-bk={key} data-level={node.attrs?.level ?? 1} style={{ textAlign: node.attrs?.textAlign || undefined, marginInlineStart: node.attrs?.indent ? `${Math.max(0, Math.min(8, Number(node.attrs.indent))) * 12.7}mm` : undefined }}>
-            {kids()}
+          <h3 key={key} data-ref-id={docRefs?.keys.get(node)} data-bk={key} data-level={node.attrs?.level ?? 1} {...blockProps(node.attrs, docBoxes?.get(node))}>
+            {docNums?.heads.has(node) && <span className="num">{docNums.heads.get(node)!.label}</span>}{kids()}
           </h3>
         );
       case 'bulletList':
-        return <ul key={key}>{kids()}</ul>;
+        return <ul key={key} data-bullet={node.attrs?.bullet || undefined} className={bulletMark(node.attrs?.bullet) ? 'num-own' : undefined}>{bulletMark(node.attrs?.bullet) ? node.content?.map((li, i) => <li key={i} data-bk={`${key}-${i}`} data-num={bulletMark(node.attrs?.bullet)!}>{li.content?.map((c, j) => render(c, `${key}-${i}-${j}`))}</li>) : kids()}</ul>;
       case 'orderedList':
+        if (docNums?.lists.has(node)) {
+          const l = docNums.lists.get(node)!;
+          return <ol key={key} type={l.drawn ? undefined : (node.attrs?.listType ?? '1')} start={l.start} className={l.drawn ? 'num-own' : undefined} style={l.drawn ? { ['--num-w' as string]: `${l.width}em` } : undefined}>{node.content?.map((li, i) => <li key={i} data-bk={`${key}-${i}`} data-num={l.drawn ? docNums.items.get(li)?.label : undefined}>{li.content?.map((c, j) => render(c, `${key}-${i}-${j}`))}</li>)}</ol>;
+        }
         return (
           <ol key={key} type={(node.attrs?.listType ?? '1') as '1' | 'a' | 'A' | 'i' | 'I'} start={listStart.get(node) ?? node.attrs?.start ?? 1}>
             {kids()}
@@ -1033,9 +1064,11 @@ export function TaskRenderer({ content: contentIn, responses: responsesIn, onCha
       }
       case 'textBox':
         return (
-          <BoxFrame key={key} attrs={node.attrs as BoxAttrs}>
-            {kids()}
-          </BoxFrame>
+          <BoxMedia.Provider key={key} value={boxMedia}>
+            <BoxFrame attrs={node.attrs as BoxAttrs} counts={countPieces(node.content)}>
+              <ReadingContent node={node} k={key} render={render} />
+            </BoxFrame>
+          </BoxMedia.Provider>
         );
       case 'dialogue': {
         const sp: string[] = Array.isArray(node.attrs?.speakers) && node.attrs.speakers.length ? node.attrs.speakers : ['A', 'B'];

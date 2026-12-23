@@ -497,7 +497,7 @@ export async function inviteTeachers(o: Org, rows: { name: string; email: string
   for (const r of rows) {
     const email = r.email.trim().toLowerCase();
     if (!/^\S+@\S+\.\S+$/.test(email)) continue;
-    await addDoc(collection(db, 'orgInvites'), { org: o.id, orgName: o.name, color: o.brand?.color ?? '', logo: o.brand?.wide || o.brand?.logo || '', email, name: r.name.trim(), title: (r.title ?? '').trim(), ...(r.admin ? { admin: true } : {}), by: by.uid, byName: by.name, at: Date.now(), status: 'pending' });
+    await addDoc(collection(db, 'orgInvites'), { org: o.id, orgName: o.name, logo: o.brand?.wide || o.brand?.logo || '', email, name: r.name.trim(), title: (r.title ?? '').trim(), ...(r.admin ? { admin: true } : {}), by: by.uid, byName: by.name, at: Date.now(), status: 'pending' });
     n++;
   }
   return n;

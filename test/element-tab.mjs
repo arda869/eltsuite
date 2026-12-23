@@ -181,11 +181,26 @@ try {
   return {hit,onHandle:!!rail&&handles.some(b=>b.left<rail.right&&b.right>rail.left&&b.top<rail.bottom&&b.bottom>rail.top),shown:getComputedStyle(document.querySelector('.el-quick')).visibility!=='hidden'};
  });
  const clear=async what=>{await steady(bar);await p.mouse.move(700,880);await p.waitForTimeout(200);const c=await covered();assert.ok(c.shown,what+': the small bar is hidden');assert.deepEqual(c.hit,[],what+': the small bar covers '+c.hit.join(', '));assert.equal(c.onHandle,false,what+': the six dots are on a pane’s handle');};
+ // A board game fills the page, so no place on it is free. Its bar used to stand over the top edge of the page, on
+ // the task's heading; nothing may stand above an activity, so it now stands at the bottom of the part of the page
+ // that shows, at the right, inside the window (over the board's corner there). Still: shown, off the heading and
+ // the words outside the board, and the six dots off the pane handles. test/bar-never-above.mjs follows it as the
+ // page scrolls.
+ const clearTall=async what=>{await steady(bar);await p.mouse.move(700,880);await p.waitForTimeout(200);const c=await covered();assert.ok(c.shown,what+': the small bar is hidden');assert.equal(c.onHandle,false,what+': the six dots are on a pane’s handle');
+  const g=await p.evaluate(()=>{const q=document.querySelector('.el-quick').getBoundingClientRect(),el=document.querySelector('.ProseMirror .el-lift').getBoundingClientRect(),pm=document.querySelector('.lesson-task-surface__editor .ProseMirror, .task-editor .ProseMirror');let clip=pm;while(clip&&!/auto|scroll/.test(getComputedStyle(clip).overflowY))clip=clip.parentElement;const c=clip.getBoundingClientRect(),pg=pm.getBoundingClientRect();
+   // words outside the board: the lines before and after it, and the task's heading
+   const out=[],range=document.createRange(),lift=document.querySelector('.ProseMirror .el-lift'),walker=document.createTreeWalker(pm.closest('.task-frame')??pm,NodeFilter.SHOW_TEXT);for(let n=walker.nextNode();n;n=walker.nextNode()){if(lift.contains(n)||!n.textContent.trim())continue;range.selectNodeContents(n);for(const r of range.getClientRects())if(r.width>1&&r.left<q.right+3&&r.right>q.left-3&&r.top<q.bottom+3&&r.bottom>q.top-3){out.push(n.textContent.trim().slice(0,40));break;}}
+   return {q:{top:q.top,bottom:q.bottom,left:q.left,right:q.right},el:{top:el.top,bottom:el.bottom},clipBottom:Math.min(c.bottom,innerHeight-8),pageRight:pg.right,out,w:innerWidth,h:innerHeight};});
+  assert.ok(g.el.bottom+6+(g.q.bottom-g.q.top)>g.clipBottom,what+': the fixture leaves room under it, so this is not the tall case');
+  assert.ok(g.q.top>=g.el.top-1,what+': the small bar stands above the board: '+JSON.stringify(g));
+  assert.ok(Math.abs(g.clipBottom-g.q.bottom)<=16&&Math.abs(g.pageRight-g.q.right)<=16,what+': the small bar is not at the bottom right of the part of the page that shows: '+JSON.stringify(g));
+  assert.ok(g.q.left>=0&&g.q.top>=0&&g.q.right<=g.w&&g.q.bottom<=g.h,what+': the small bar is outside the window');
+  assert.deepEqual(g.out,[],what+': the small bar covers words outside the board: '+g.out.join(', '));};
  await open('Tab gaps');
  {const lines=await p.locator('.task-editor p:has(.gap-chip)').count();assert.ok(lines>=3,'the gap task has three lines');
   for(const [n,name] of [[0,'first'],[1,'middle'],[lines-1,'last']]){await clickMid(p.locator('.task-editor p:has(.gap-chip)').nth(n).locator('.gap-chip').first());await bar.waitFor();await clear(`a gap on the ${name} line`);await p.keyboard.press('Escape');}}
  await open('Tab picture');await clickMid(p.locator('.task-editor img[alt^="A red circle"]').first());await bar.waitFor();await clear('a picture');await p.keyboard.press('Escape');
- await open('Tab board');await clickMid(p.locator('.ca-editor-node [data-sq="4"]').first());await bar.waitFor();await clear('a board game');await p.keyboard.press('Escape');await p.keyboard.press('Escape');
+ await open('Tab board');await clickMid(p.locator('.ca-editor-node [data-sq="4"]').first());await bar.waitFor();await clearTall('a board game');await p.keyboard.press('Escape');await p.keyboard.press('Escape');
  console.log('PASS the small bar covers nothing written, and the six dots keep off the pane handles');
 
  // 5. The teacher closed the pane: it stays closed, and the bar has “Settings”, which opens it.

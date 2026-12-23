@@ -4,7 +4,7 @@ import { useAuth } from '../lib/auth';
 import { addRows, type Card, type FlashConfig } from '../lib/flash';
 import { newSharedDoc } from '../lib/sharedDocs';
 import { UiIcon } from '../components/UiIcon';
-import { FlashCard } from './FlashSet';
+import { FlashCard } from './FlashCard';
 import { StudyHub } from './Modes';
 import { answersToCheck } from './scoring';
 import { deckDocId, forWho, GOAL_MAX, mySets, takeDeck, useOf, WAYS, WHO, whoLabel, type Deck, type DeckUse, type DoneRule, type SetChoice } from './deck';

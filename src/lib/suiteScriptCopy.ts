@@ -17,18 +17,23 @@ export async function suiteScriptCopyNodes(content: JSONContent[], uid: string, 
   };
   const findMedia = async (mediaId: string) => (await getArchive()).find(item => (item.home?.classId === space && item.home.mediaId === mediaId) || item.copies?.[space] === mediaId)?.id;
   async function visit(node: JSONContent): Promise<JSONContent> {
+    // A reading text (a text box, or one person, place or ad in it) can hold a photo in `src`. It travels as a
+    // checked reference like a picture; a reference left behind after its photo was removed does not travel.
+    const box = node.type === 'textBox' || node.type === 'textBoxPart';
+    const boxPhoto = box && typeof node.attrs?.src === 'string' && !!node.attrs.src;
+    if (box && !boxPhoto && node.attrs?.suiteRef) { const { suiteRef: _old, ...kept } = node.attrs; node = { ...node, attrs: kept }; }
     const attrs = node.attrs ?? {};
     let source: { kind: 'archive' | 'sharedDoc'; id: string } | null = null;
     // A file copied into Class media keeps its opaque, checked source reference.
     // Recheck it for this teacher and Class on every export; an ID saved in a
     // task must never grant access by itself.
     const savedRef = typeof attrs.suiteRef === 'string' ? attrs.suiteRef : '';
-    const copiedMedia = (node.type === 'picture' || node.type === 'pdfBlock')
+    const copiedMedia = (node.type === 'picture' || node.type === 'pdfBlock' || boxPhoto)
       ? typeof attrs.src === 'string' && attrs.src.startsWith('media:')
       : (node.type === 'media' || node.type === 'inlineMedia') && !!attrs.media;
     if (savedRef && copiedMedia) {
       const ref = await resolveSuiteScriptReference(savedRef, { mode: 'class', classId: space, mediaCopy: true });
-      const image = node.type === 'picture'
+      const image = (node.type === 'picture' || boxPhoto)
         && (ref.kind === 'archive' && ref.itemType === 'image'
           || ref.kind === 'sharedDoc' && ref.itemType === 'file' && /^image\/(png|jpeg|webp|gif)$/.test(ref.mime ?? ''));
       const pdf = node.type === 'pdfBlock' && ref.kind === 'sharedDoc'
@@ -44,7 +49,7 @@ export async function suiteScriptCopyNodes(content: JSONContent[], uid: string, 
       const id = source ? '' : attrs.archiveId || (attrs.media ? await findMedia(attrs.media) : '');
       if (id) source = { kind: 'archive', id };
       else if (!source && attrs.media) throw new Error('This recording is not in My Files. Save it there before copying it as SuiteScript.');
-    } else if (node.type === 'picture') {
+    } else if (node.type === 'picture' || boxPhoto) {
       const fileId = typeof attrs.src === 'string' && attrs.src.startsWith('file:') ? attrs.src.slice(5) : '';
       const mediaId = typeof attrs.src === 'string' && attrs.src.startsWith('media:') ? attrs.src.slice(6) : '';
       if (!source && fileId) source = { kind: 'sharedDoc', id: fileId };
@@ -57,6 +62,14 @@ export async function suiteScriptCopyNodes(content: JSONContent[], uid: string, 
     } else if (node.type === 'collab') {
       if (attrs.fileDoc) source = { kind: 'sharedDoc', id: attrs.fileDoc };
       else if (attrs.docKey) throw new Error('This class-only shared document must be saved in My Files before copying it as SuiteScript.');
+    }
+    if (boxPhoto && source) {
+      // Everything it holds but the photo's place in the class stays; that place is never written out.
+      const { src: _src, suiteRef: _ref, ...rest } = attrs;
+      const raw = suiteScriptRawAssetPath({ ...node, attrs: rest });
+      if (raw) throw new Error(`This element has a picture, recording or file at ${raw}. Save that item in My Files and add it with its SuiteScript reference before copying.`);
+      const children = node.content?.length ? await Promise.all(node.content.map(visit)) : node.content;
+      return { ...node, attrs: { ...rest, suiteRef: savedRef && copiedMedia ? savedRef : await ensureSuiteScriptReference(source.kind, source.id) }, ...(children ? { content: children } : {}) };
     }
     const nested = suiteScriptRawAssetPath(node, !!source);
     if (nested) throw new Error(`This element has a picture, recording or file at ${nested}. Save that item in My Files and add it with its SuiteScript reference before copying.`);

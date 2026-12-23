@@ -92,7 +92,7 @@ export async function sheetSounds(classId: string, items: WsItem[], accentHex = 
         const QR = await import('qrcode');
         const params = new URLSearchParams({c:accent,...(mode !== 'karaoke'?{s:mode}:{})});
         info.url = `${learnOrigin()}/play/${classId}/${id}?${params}`;
-        const look = { margin: 0, errorCorrectionLevel: 'M' as const, color: { dark: '#2b2a28', light: '#ffffff' } };
+        const look = { margin: 0, errorCorrectionLevel: 'M' as const, color: { dark: '#000000', light: '#ffffff' } };
         [info.svg, info.png] = await Promise.all([QR.toString(info.url, { ...look, type: 'svg' }), QR.toDataURL(info.url, { ...look, margin: 1, width: 320 })]);
       }
       out[id] = info;

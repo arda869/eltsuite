@@ -17,13 +17,16 @@ import type { AnswerRule } from './scoring';
 export type Roles = { target?: string; meaning?: string; example?: string; ipa?: string; audio?: string };
 
 export const wordy = (f?: Field | null) => !!f && (f.type === 'text' || f.type === 'rich');
+// The word class (“noun”) is a note on the card, never what learners are asked for or shown as an answer.
+export const CLASS_FIELD = 'pos';
+const asks = (f?: Field | null) => wordy(f) && f!.id !== CLASS_FIELD;
 export const looksLikeExample = (f: Field) => f.id === 'example' || /example|sentence/i.test(f.name);
 
 export function rolesOf(cfg: FlashConfig): Roles {
   const by = (id?: string | null) => (id ? cfg.fields.find((f) => f.id === id) : undefined);
   const chosen = cfg.roles ?? {};
   const onCard = [...cfg.front, ...cfg.back];
-  const firstOn = (ids: string[], not: (string | undefined)[]) => ids.map(by).find((f) => wordy(f) && !not.includes(f!.id))?.id;
+  const firstOn = (ids: string[], not: (string | undefined)[]) => ids.map(by).find((f) => asks(f) && !not.includes(f!.id))?.id;
   const example = chosen.example === null ? undefined : wordy(by(chosen.example)) ? chosen.example! : cfg.fields.find((f) => wordy(f) && looksLikeExample(f) && onCard.includes(f.id))?.id;
   const target = wordy(by(chosen.target)) && chosen.target !== example ? chosen.target! : firstOn(cfg.front, [example]) ?? firstOn(onCard, [example]);
   const meaning = wordy(by(chosen.meaning)) && chosen.meaning !== target && chosen.meaning !== example ? chosen.meaning! : firstOn(cfg.back, [target, example]) ?? firstOn(cfg.front, [target, example]);
@@ -161,7 +164,7 @@ export function sidesOf(cfg: FlashConfig, card: Card): Sides {
   const exOnCard = !!r.example && (cfg.front.includes(r.example) || cfg.back.includes(r.example));
   const side = (ids: string[], which: 'front' | 'back') => {
     let lead = [r.target, r.meaning].find((id) => id && ids.includes(id) && has(id));
-    lead ??= ids.find((id) => wordy(field(id)) && id !== r.example && has(id));
+    lead ??= ids.find((id) => asks(field(id)) && id !== r.example && has(id));
     const media = (type: Field['type']) => { for (const id of ids) { const v = card.f[id]; if (field(id)?.type === type && typeof v === 'string' && v) return v; } return undefined; };
     const exOn = !!r.example && ids.includes(r.example) && has(r.example);
     const asksForTarget = !!targetSide && targetSide !== which;

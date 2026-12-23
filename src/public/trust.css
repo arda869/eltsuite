@@ -34,6 +34,7 @@
 .tr-sec li::marker { color: var(--tr-dot); }
 .tr-table { width: 100%; margin: 8px 0 16px; border-collapse: collapse; font: 400 15px/1.5 Karla, Arial, sans-serif; color: var(--tr-ink); }
 .tr-table th { padding: 8px 12px 8px 0; border-bottom: 2px solid var(--tr-ink); font-weight: 800; text-align: left; font-size: 13px; letter-spacing: .04em; }
+.pub .tr-table tbody th { width: 28%; padding: 12px 12px 12px 0; border-bottom: 1px solid var(--tr-hair); font-size: 15px; letter-spacing: 0; text-transform: none; color: var(--tr-ink); vertical-align: top; }
 .tr-table td { padding: 12px 12px 12px 0; border-bottom: 1px solid var(--tr-hair); vertical-align: top; }
 .tr-table td:first-child { font-weight: 700; }
 .tr-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px; margin-top: 48px; padding-top: 24px; border-top: 1px solid var(--tr-hair); font: 500 15px/1.5 Karla, Arial, sans-serif; }

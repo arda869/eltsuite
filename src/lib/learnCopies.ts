@@ -21,9 +21,9 @@ export function useLearnCopies(o: Input) {
   const shared = o.on && !!place;
   const copyId = place ?? learnerCopy(uid);
   const live = o.on && place !== undefined && !!uid;
-  const { ready, data } = useCopy(o.classId, main, copyId, live);
+  const { ready, data, pointers } = useCopy(o.classId, main, copyId, live);
   const typing = useCopyAnswers({ classId: o.classId, taskId: main, copyId: live ? copyId : '', versionId: version, uid, saved: data?.r?.[version] });
-  const move = useBeHere(o.classId, main, copyId, o.me, live);
+  const { move, point } = useBeHere(o.classId, main, copyId, o.me, live);
 
   // On their own: what they write goes to the copy, and what the teacher writes there comes to them.
   // `agreed` is the last answer both sides had, so two changes at once are put together.
@@ -58,7 +58,7 @@ export function useLearnCopies(o: Input) {
   return {
     shared, group: shared && !!place && place.startsWith('g-'), ready: !o.on || (place !== undefined && (!shared || ready)),
     responses: typing.responses, write: typing.write, settled: typing.settled, done, key: done && key?.of === of ? key.key : null,
-    people: data?.p ?? {}, move, visiting: !shared && isLearnerCopy(copyId) && Object.values(data?.p ?? {}).some((p) => p.teacher),
+    people: data?.p ?? {}, move, point, pointers, visiting: !shared && isLearnerCopy(copyId) && Object.values(data?.p ?? {}).some((p) => p.teacher),
   };
 }
 

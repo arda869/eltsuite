@@ -27,6 +27,38 @@ export async function resolveSuiteScriptContent(content: JSONContent[], destinat
       ...base,
       content: await Promise.all(node.content.map((child, index) => visit(child, `${path}.${index + 1}`))),
     };
+    if (typeof id === 'string' && (node.type === 'textBox' || node.type === 'textBoxPart')) {
+      // A reading text with a photo: the text always comes through. Its photo comes with it only when the
+      // reference is checked for this class; if not, the text arrives without it and the teacher is told.
+      const { suiteRef: _ref, src: typed, ...rest } = node.attrs ?? {};
+      const raw = suiteScriptRawAssetPath({ ...node, attrs: rest });
+      if (raw || typed) {
+        warnings.push(`${path}: ${raw ?? 'attrs.src'} contains a file or media value that needs a verified SuiteScript reference. Choose that item from My Files.`);
+        return unavailable('Item', false);
+      }
+      try {
+        if (destination.mode === 'private' || destination.mode === 'resourceHub') throw new Error('destination audience unknown');
+        const ref = await resolveSuiteScriptReference(id, destination.mode === 'class' ? { ...destination, mediaCopy: true } : destination);
+        let media = '';
+        if (ref.kind === 'sharedDoc') {
+          if (destination.mode !== 'class' || ref.itemType !== 'file' || !/^image\/(png|jpeg|webp|gif)$/.test(ref.mime ?? '')) throw new Error('unsupported image');
+          const file = await loadAnyFile(ref.sourceId);
+          if (file.type !== ref.mime) throw new Error('file type changed');
+          media = await saveImage(destination.classId, await preparePicture(file));
+        } else {
+          if (ref.kind !== 'archive' || ref.itemType !== 'image') throw new Error('wrong type');
+          const source = ref.home;
+          if (!source?.classId || !source.mediaId) throw new Error('missing media');
+          const destClass = destination.mode === 'class' ? destination.classId : source.classId;
+          media = (ref.copies?.[destClass] ?? (source.classId === destClass ? source.mediaId : '')) || (await carryMedia(source.classId, destClass, [{ media: source.mediaId }]))[source.mediaId];
+        }
+        if (!media) throw new Error('missing media');
+        return withChildren({ ...node, attrs: { ...rest, src: `media:${media}`, suiteRef: id } });
+      } catch {
+        warnings.push(`${path}: The photo in this text is unavailable here. Add it again from My Files.`);
+        return withChildren({ ...node, attrs: { ...rest, src: '' } });
+      }
+    }
     if (typeof id === 'string') {
       const type = node.type === 'picture' ? 'Image' : node.type === 'pdfBlock' ? 'PDF' : node.type === 'collab' ? 'Shared document' : node.attrs?.kind === 'video' ? 'Video' : 'Audio';
       const inline = node.type === 'picture' || node.type === 'inlineMedia';

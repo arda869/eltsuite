@@ -1,0 +1,38 @@
+/* The class video at the top of the live pane (ClassVideo.tsx). */
+.cv-slot { flex: none; min-width: 0; }
+.cv { display: flex; flex-direction: column; gap: 6px; padding-bottom: 10px; margin-bottom: 8px; border-bottom: 1px solid var(--rm-line); }
+.cv.is-folded { padding-bottom: 6px; }
+.cv-head { display: flex; align-items: center; gap: 6px; min-height: 30px; }
+.cv-fold { flex: 1; min-width: 0; height: 30px; display: flex; align-items: center; gap: 6px; padding: 0 8px; margin-left: -8px; border: 0; border-radius: 8px; background: none; color: inherit; font: 13px var(--sans); text-align: left; cursor: pointer; }
+.cv-fold:hover { background: var(--rm-soft); }
+.cv-fold b { flex: none; font-weight: 700; }
+.cv-fold .ui-chevron { flex: none; color: var(--muted); }
+.cv-line { flex: 1; min-width: 0; margin-left: 4px; text-align: right; color: var(--muted); font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cv-body { max-height: 40vh; overflow-y: auto; scrollbar-width: thin; padding: 3px; margin: 0 -3px; }
+.cv-body[hidden] { display: none; }
+.cv-body .rm-grid.few { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.cv-more { display: block; margin-top: 6px; }
+.cv .rm-ctl.small > button, .cv .rm-ctl.small .rm-more > button { width: 30px; height: 30px; border-radius: 8px; }
+@media (pointer: coarse) { .cv-fold { height: 36px; } .cv .rm-ctl.small > button, .cv .rm-ctl.small .rm-more > button { width: 36px; height: 36px; } }
+/* A low screen: smaller pictures, two rows of them, so the tab below keeps its room. */
+@media (max-height: 760px) {
+  .cv-body { max-height: 128px; }
+  .cv-body .rm-grid, .cv-body .rm-grid.few { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; }
+  .cv-body .rm-name { font-size: 11px; }
+  .cv-body .rm-off { place-items: start center; padding-top: 5px; }
+  .cv-body .rm-off > * { scale: 0.8; transform-origin: top; }
+  .rm-pane .rm-tabs { padding-bottom: 6px; }
+  .rm-pane > .rm-ctl { padding-top: 8px; margin-top: 8px; }
+  .rm-pane > .rm-ctl > button, .rm-pane > .rm-ctl .rm-more > button { height: 34px; }
+}
+
+/* Beside the settings while the teacher edits during the lesson: only the video, over the tabs. */
+.task-side.folds > .cv-over { flex: none; padding: 10px 12px 0; }
+.cv-over .rm-pane { height: auto; }
+
+/* The learner's strip */
+.cv-pictures { flex: none; align-self: flex-start; width: 34px; height: 34px; display: grid; place-items: center; border: 0; border-radius: 10px; background: none; color: var(--muted); cursor: pointer; }
+.cv-pictures:hover { background: var(--rm-soft); color: var(--ink); }
+.rm-strip.is-folded .rm-st { flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: flex-start; gap: 4px 12px; }
+.rm-strip.is-folded .rm-st .rm-ctl { margin-left: auto; }
+@media (max-width: 700px) { .rm-strip.is-folded .rm-st { flex-wrap: nowrap; } .rm-strip.is-folded .rm-st .idle { display: none; } }

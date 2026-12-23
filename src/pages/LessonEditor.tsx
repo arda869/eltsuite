@@ -47,7 +47,7 @@ import { Fragment, lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, 
 import { createPortal } from 'react-dom';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { draftsFromLesson, draftsFromSelection, type CardDraft } from '../flash/drafts';
-import { doc, getDoc, getDocs, writeBatch, onSnapshot, orderBy, query, updateDoc } from 'firebase/firestore';
+import { doc, getDoc, getDocs, writeBatch, onSnapshot, orderBy, query, setDoc, updateDoc } from 'firebase/firestore';
 import type { SharedDoc } from '../lib/sharedDocs';
 import { LESSON_VIEW_EVENT, type LessonView } from '../lessons/lessonView';
 import { AddToClassButton, FileLessonMenu, QrGlyph } from '../lessons/LessonFile';
@@ -119,7 +119,7 @@ import { copyLesson, copyTask as copyTaskIn } from '../lib/copy';
 import { recordResourceMetric } from '../resourceHub/usageMetrics';
 import { LessonModeContext } from '../lib/lessonModeContext';
 import { ActivityHalfContext, TaskInteractionContext } from '../communicative/wayContext';
-import { hasHalves } from '../lib/interaction';
+import { hasHalves, interactionOf } from '../lib/interaction';
 import { ViewAsLearner } from '../components/ViewAsLearner';
 import { Avatar } from '../components/avatars';
 import { ClassAvatarsContext, useLearnerAvatars } from '../lib/avatars';
@@ -162,6 +162,8 @@ import { LIVE_POPOUT_SIZES, PopoutSizeSwitch } from '../components/PopoutSizeSwi
 import { useEngine } from '../lib/callEngine';
 import { JoinProjector } from '../components/JoinProjector';
 import { drawShared, useSharedPicks } from '../lib/picks';
+import { followWay, picksIn, setTaskHasWay, spacesIn, VisitedSpace } from '../lib/followWay';
+import { PickPlay } from '../components/PickPlay';
 import { useClassmates } from '../lib/learners';
 import { applyAccess, familyOf, isVariant, LEVELS, makeVariant, roleOf, ROLE_NAMES, unlinkVariant, useClassLevels, useGroupSets, useTaskBodies } from '../lib/groups';
 import { GroupsDialog } from '../components/GroupsDialog';
@@ -171,7 +173,7 @@ import { ElementPaneOpener } from '../editor/ElementTab';
 import { SettingsPane } from '../components/SettingsPane';
 import { ChoicePicker, wayChoices } from '../components/TaskPane';
 import { CopyCursors, CopyRow, Faces, facesIn } from '../components/Copies';
-import { CLASS_COPY, isLearnerCopy } from '../lib/copies';
+import { CLASS_COPY, groupsFor, isLearnerCopy } from '../lib/copies';
 import { clearCopy } from '../lib/copyStore';
 import { setTaskWay, useTeachCopies, VisitedRoom } from '../lib/teachCopies';
 import type { Interaction } from '../lib/interaction';
@@ -838,6 +840,25 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
     copies.open(id);
   };
   const changeWay = (to: Interaction) => void setTaskWay(classId, itemId, fam, to, { file: isFile, sets: groupSets, learners: classmates.map((m) => m.id), liveSet: live?.groupSetId }).catch(() => tell('We couldn’t save that just now. Check your connection and try again.'));
+  // Who plays a pack of cards is the task's way of working: chosen under Teach live, not in its settings (lib/followWay.ts).
+  const pickMain = task ? fam[0] ?? task : undefined;
+  const pickWayNow: Interaction | undefined = way ?? (pickMain ? interactionOf(pickMain) : undefined);
+  const wayGroups = task ? groupsFor({ task, tasks, sets: groupSets, liveSet: live?.groupSetId })?.id : undefined;
+  const taskHasWay = item?.type === 'lesson' && !task?.exam && canTeachLive(modeOfItem(item));
+  useEffect(() => { setTaskHasWay(taskHasWay); return () => setTaskHasWay(false); }, [taskHasWay]);
+  // Its drawing boards and shared documents are for the same people as the task, in every version, whichever
+  // menu the way was chosen in. Nothing is written until the teacher has chosen a way.
+  useEffect(() => {
+    if (!taskHasWay || !canEdit || viewer || !pickMain?.interaction || !task || !draft) return;
+    const to = interactionOf(pickMain), next = followWay(draft.content, to, wayGroups);
+    if (next !== draft.content) { change({ content: next }); setEditorKey(task.id + ':' + Date.now() + ':way'); }
+    void Promise.all([
+      // A version kept private has its words elsewhere: it catches up when the teacher opens it.
+      ...fam.filter((f) => f.id !== task.id && f.content && !f.restricted).map((f) => { const c = followWay(f.content!, to, wayGroups); return c === f.content ? undefined : setTaskFlags(classId, itemId, f.id, { content: c }); }),
+      // Who may open each document (functions/collab/access.js) goes by the class's list of them.
+      ...(isFile ? [] : spacesIn(next).filter((n) => n.type === 'collab' && n.attrs?.docKey).map((n) => setDoc(doc(db, 'classes', classId, 'collabs', String(n.attrs!.docKey)), { scope: n.attrs!.scope, groupSet: n.attrs!.groupSet || '' }, { merge: true }))),
+    ]).catch(() => tell('We couldn’t save that just now. Check your connection and try again.'));
+  }, [taskHasWay, pickMain?.interaction, wayGroups, task?.id, fam.length, !!draft, canEdit, viewer]); // eslint-disable-line react-hooks/exhaustive-deps
   const clearCopyNow = async () => {
     if (!copies.active || !copies.main) return;
     const name = copies.active.id === CLASS_COPY ? 'the class’s' : `${copies.active.name}’s`;
@@ -1476,7 +1497,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
     void put(place).then(() => showUndo(place === 'sheet' ? 'Moved to a worksheet.' : 'Moved back to the lesson.', () => put(was)))
       .catch(() => setCopyMsg('We couldn’t save that just now. Check your connection and try again.'));
   };
-  const sheetData = useSheet(item?.title ?? '', sheetTasks, { classId: media, itemId, accent: th.accent, className: c?.name, level: c?.level, cover: c?.cover, lessonStyle: lessonStyleOf(c), density }, sheet && mode === 'edit', lessonLetter === 'A' && !shownVariant ? tasks : undefined);
+  const sheetData = useSheet(item?.title ?? '', sheetTasks, { classId: media, itemId, accent: th.accent, className: c?.name, level: c?.level, cover: c?.cover, lessonStyle: lessonStyleOf(c), density }, sheet && mode === 'edit');
   // In the Paper view, with a task selected and not while typing: Ctrl+Shift+Enter starts it in the
   // next column, Ctrl+Enter on a new page (again to take the break away). In a task's text the keys
   // keep doing what they do there.
@@ -1537,7 +1558,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
                   )}
                 </div>
                 <div className="frame-body">
-                  <LessonTaskSurface content={draft.content} classId={media} layout={task.layout} colScroll={task.colScroll} onExit={flush} after={!viewer && task.kind !== 'section' && item?.type === 'lesson' && <LessonStart
+                  <LessonTaskSurface content={draft.content} classId={media} classmates={classmates} layout={task.layout} colScroll={task.colScroll} onExit={flush} after={!viewer && task.kind !== 'section' && item?.type === 'lesson' && <LessonStart
                     lesson={(isFile ? 'file/' + itemId : `${classId}/${itemId}`) + (rawTasks.length > 1 ? '/' + task.id : '')}
                     task={rawTasks.length > 1}
                     blank={isBlankTask({ ...draft, kind: task.kind, identity: task.identity })}
@@ -1574,7 +1595,8 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
   // Presenting, or sharing the screen in a call, is what learners see: live answers stay in the teacher’s own window then.
   const liveReady = !!(task && draft && teachingHere && !editWhileTeaching && !preview && previewKey);
   const livePlace = liveAnswersPlace({ present, popped: !!popout, sharing: sharingScreen });
-  const callHere = !isFile && !viewer && liveReady && callScreenOn && !callFailed && !!c && videoHere && callOpen?.classId === c.id;
+  const callOn = !isFile && !viewer && callScreenOn && !callFailed && !!c && videoHere && callOpen?.classId === c.id;
+  const callHere = callOn && liveReady;
   // Where the call is drawn: over the task on a phone, else in the right pane or its own window. With nowhere
   // to go (the pane closed, or full screen) the call window shows it.
   const callDocked = callHere && (phone || !!popout || (panels.right && !present));
@@ -1592,6 +1614,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
               codes={c?.codes ?? DEFAULT_CODES}
               annotations={teacherAnns}
               onSpotlight={(qid, text) => setLive(classId, { spotlight: { taskId: task.id, qid, text, at: Date.now() } })}
+              tools={draft && pickWayNow && picksIn(draft.content).length > 0 ? <PickPlay content={draft.content} way={pickWayNow} onChange={(content) => change({ content })} /> : undefined}
               people={callDocked ? undefined :
                 <div className="lp-people">
                   <span className="session-count">
@@ -1784,6 +1807,8 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
   // A task with nothing to set keeps its pane, which says so; the Paper view and a heading have none.
   const settingsEmpty = settingsHere && !pane.any && (paperView || task?.kind === 'section');
   const settingsOpen = settingsHere && !settingsEmpty;
+  // Editing during the lesson: the class video stays, over the tabs of the settings.
+  const callEditing = callOn && teachingHere && editWhileTeaching && settingsOpen && panels.right && !panels.compact && !phone;
   // The menus under the top bar (File, Edit, View…): only while building the lesson.
   const menuBar = item && !viewer && !phone && !teachScreen && !present && !boardView && suiteStructure !== 'activity' ? <LessonMenus
     api={taskApi}
@@ -1794,6 +1819,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
     canTryAsLearner={canTryAsLearner(lessonMode)}
     isLesson={item.type === 'lesson'}
     view={{ editing: mode === 'edit', learner: mode === 'preview', paper: sheet && mode === 'edit', taskList: panels.left, settings: panels.right && !settingsEmpty, noSettings: settingsEmpty, notes: notesPane.open }}
+    density={{ value: density, set: chooseDensity }}
     hasTask={!!task && task.kind !== 'section'}
     newTask={() => void insertAt(null, 'blank')}
     type={isFile ? (lessonMode ? { value: lessonMode, inClass: false, set: (to) => to !== 'self' && changeMyType(to) } : undefined) : { value: kindOfItem(item), inClass: true, set: (to) => to === 'self' || !lessonMode ? void changeKind(classId, item, to).catch(typeFailed) : changeMyType(to) }}
@@ -1879,7 +1905,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
           {menuBar ? null : teachScreen ? <>{!teachOverTask && teachStatus}{status !== 'saved' && saveState}</> : saveState}
         <span className="icon-row tb-icons">
         {/* Building the lesson, the video room's note and button are in Teach; teaching, they stay here. */}
-        {c && !viewer && (!menuBar || teachingHere) && videoHere && <TeacherLiveVideo c={c} live={live} teachingHere={teachingHere} groupSets={groupSets} itemId={itemId} docked={callDocked} />}
+        {c && !viewer && (!menuBar || teachingHere) && videoHere && <TeacherLiveVideo c={c} live={live} teachingHere={teachingHere} groupSets={groupSets} itemId={itemId} docked={callDocked || callEditing} />}
         {!teachOverTask && teachTools}
         {/* While teaching, AI tools move into ••• (board 09). Building the lesson, they are in Tools. */}
         {!preview && !teachScreen && !menuBar && <details className="lesson-support-tools" ref={aiMenuRef} onToggle={e => placeActionsMenu(e.currentTarget)}><summary aria-label="Actions" data-tip="Actions"><AiMark /> <span className="tbar-label">Actions</span></summary><div className="lesson-support-actions"><ActionsPanel tiles={actionTiles} onChosen={() => { if (aiMenuRef.current) aiMenuRef.current.open = false; }} footnote={mode === 'edit' && !boardView && !task ? 'Select a task to edit it, differentiate it or check how learners did on it.' : undefined} /></div></details>}
@@ -1964,12 +1990,12 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
           <div className="live-popout-head live-popout-controls"><PopoutSizeSwitch value={popoutSize} onChange={resizePopout} /><button type="button" onClick={dock} aria-label="Dock live answers" title="Dock live answers"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M14 4v16M11 9l-3 3 3 3M8 12h6"/></svg></button><button type="button" onClick={dock} aria-label="Close live answers window" title="Close window"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" aria-hidden="true"><path d="m6 6 12 12M6 18 18 6"/></svg></button></div>
           {callDocked ? <div className="rm-window" ref={setCallWindow} /> : livePanel}
         </div>, popout.target)}
-      {callHere && task && c && (
+      {(callHere || callEditing) && task && c && (
         <Safe onFail={() => { setCallFailed(true); setCallStage('task'); void tell('Part of the call screen stopped working. Your call is still on: it’s in its own window now.'); }}>
           <LessonCall
             c={c} live={live} itemId={itemId} tasks={tasks} task={task} sets={groupSets} roster={classmates} presence={presence} signals={signals}
-            avatars={classAvatars.byLearner} answers={livePanel} sharing={sharingScreen} own={!!popout}
-            pane={!callDocked ? null : popout ? callWindow : phone ? null : callPane} strip={callDocked && phone && !popout ? callStrip : null} center={callDocked ? callCenter : null}
+            avatars={classAvatars.byLearner} answers={livePanel} sharing={sharingScreen} own={callHere && !!popout} only={callEditing}
+            pane={callEditing ? callPane : !callDocked ? null : popout ? callWindow : phone ? null : callPane} strip={callDocked && phone && !popout ? callStrip : null} center={callDocked ? callCenter : null}
             stage={callStage} setStage={setCallStage}
             onNext={(id) => { void select(id, true); void setLive(classId, { sync: true, show: 'task', compare: null }); }}
             record={callOpen && <RecordButton call={callOpen} className="" />}
@@ -2000,7 +2026,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
       {item === null && <p className="placeholder">We couldn’t find this lesson.</p>}
 
       {item && (
-        <LessonEditorShell context={isFile ? 'lesson' : 'class'} fileId={file?.id} panels={panels} resizeLeft={!present} resizeRight={suiteStructure !== 'task' && !present && !preview && !!task && !!draft && !settingsEmpty} className={'lesson-layout' + (teachScreen ? ' teaching' : '') + (present ? ' present' : '') + (fullscreen && present ? ' fullscreen' : '') + panels.cls + (suiteStructure === 'task' ? ' suite-task-mode no-right' : settingsEmpty && panels.right ? ' no-right' : '')} outline={<nav className="task-list" aria-label="Tasks">
+        <LessonEditorShell context={isFile ? 'lesson' : 'class'} fileId={file?.id} panels={panels} teaching={teachScreen} resizeLeft={!present} resizeRight={suiteStructure !== 'task' && !present && !preview && !!task && !!draft && !settingsEmpty} className={'lesson-layout' + (teachScreen ? ' teaching' : '') + (present ? ' present' : '') + (fullscreen && present ? ' fullscreen' : '') + panels.cls + (suiteStructure === 'task' ? ' suite-task-mode no-right' : settingsEmpty && panels.right ? ' no-right' : '')} outline={<nav className="task-list" aria-label="Tasks">
             {panels.compact && <button className="btn small-btn compact-panel-close" onClick={panels.toggleLeft}>Close task list</button>}
             {/* The lesson's title is in the top bar only (renamed there). */}
             {/* How the lesson is taught is in File › Lesson type, not here. */}
@@ -2122,7 +2148,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
             </aside>
           )}
 {task && draft && settingsOpen && (
-            <SettingsPane label="Task settings" first={item?.type === 'lesson' ? 'Teach live' : 'Task'} quiet={teachingHere} off={!panels.right || panels.compact}>
+            <SettingsPane label="Task settings" first={item?.type === 'lesson' ? 'Teach live' : 'Task'} quiet={teachingHere} off={!panels.right || panels.compact} above={callEditing && <div className="cv-over" ref={setCallPane} />}>
               <TaskPane
                 liveGrouping={live?.groupSetId ?? null}
                 parts={pane}
@@ -2236,6 +2262,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
                 {!preview && <ReactionBurst signals={signals} />}
                 <div
                   ref={teachBodyRef}
+                  tabIndex={0}
                   hidden={!preview && boardView}
                   className={'frame-body' + (preview || copies.canType ? '' : ' teach-view')}
                   onClick={(e) => {
@@ -2246,9 +2273,9 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
                 >
                   {NOTEBOOK && !preview && user && inkMode === 'off' && <SelectionNote container={teachBodyRef} c={c} me={{ uid: user.uid, name: (user.displayName || 'Teacher').split(' ')[0], teacher: true }} onAdd={toNotebook} />}
                   {!preview && <AnnotationLayer container={teachBodyRef} annotations={teacherAnns} classId={classId} taskId={task.id} canAnnotate={teachingHere && inkMode === 'off'} me={{ uid: user?.uid ?? '', name: (user?.displayName || 'Teacher').split(' ')[0], teacher: true }} />}
-                  {!preview && copies.active && <CopyCursors body={teachBodyRef} people={copies.here} self={user?.uid ?? ''} version={task.id} onMove={copies.move} sig={copies.responses} />}
+                  {!preview && copies.active && <CopyCursors body={teachBodyRef} people={copies.here} self={user?.uid ?? ''} version={task.id} onMove={copies.move} sig={copies.responses} point={copies.point} pointers={copies.pointers} />}
                   {!preview && fam.length > 1 && famMain && <TeacherVersionComparison classId={classId} itemId={itemId} taskId={famMain.id} />}
-                  <LocalLearnerPreviewMode.Provider value={preview && isFile ? Math.max(0, fam.findIndex(version => version.id === task.id)) : null}><LocalActivityMode.Provider value={preview}><VisitedRoom.Provider value={preview ? null : copies.room}><TaskRenderer
+                  <VisitedSpace.Provider value={!preview && copies.active ? (copies.active.id.startsWith('g-') ? copies.active.id.slice(2) : isLearnerCopy(copies.active.id) ? copies.active.people[0]?.id ?? null : null) : null}><LocalLearnerPreviewMode.Provider value={preview && isFile ? Math.max(0, fam.findIndex(version => version.id === task.id)) : null}><LocalActivityMode.Provider value={preview}><VisitedRoom.Provider value={preview ? null : copies.room}><TaskRenderer
                     content={previewKey?.content ?? null}
                     responses={!preview && copies.active ? copies.responses : previewResponses}
                     onChange={(id, v) => (!preview && copies.active ? copies.write(id, v) : setPreviewResponses((r) => ({ ...r, [id]: v })))}
@@ -2267,9 +2294,10 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
                     onOpenTask={(id) => select(id)}
                     onOpenNotebook={(id) => (setNbFocus(id), setNbOpen(true))}
                     shared={preview ? undefined : sharedPicks}
+                    pickTogether={pickWayNow === 'class'}
                     onSharedDraw={(pickId, next, seq) => drawShared(classId, task.id, pickId, next.h, next.b, seq, live?.teacherName || 'Teacher').catch((e) => console.error(e))}
                     onSharedReset={(pickId) => drawShared(classId, task.id, pickId, [], [], (sharedPicks[pickId]?.seq ?? 0) + 1, '').catch((e) => console.error(e))}
-                  /></VisitedRoom.Provider></LocalActivityMode.Provider></LocalLearnerPreviewMode.Provider>
+                  /></VisitedRoom.Provider></LocalActivityMode.Provider></LocalLearnerPreviewMode.Provider></VisitedSpace.Provider>
                 </div>
                 <div className="frame-foot">
                   {preview && lessonStyleOf(c) === 'young' && previewKey && (() => {
@@ -2432,7 +2460,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
         </div>
       )}
       {announcing && <AnnounceDialog classId={classId} roster={classmates} onClose={() => setAnnouncing(false)} />}
-      {worksheet && <WorksheetDialog classId={classId} itemId={itemId} letter={lessonLetter} onClose={() => setWorksheet(false)} />}
+      {worksheet && <WorksheetDialog classId={classId} itemId={itemId} onClose={() => setWorksheet(false)} />}
       {recordingsOpen && <LessonRecordingsDialog classId={classId} itemId={itemId} onClose={() => setRecordingsOpen(false)} />}
       {recapOpen && c && item && <RecapDialog c={c} item={item} items={nbItems} onClose={() => setRecapOpen(false)} />}
       {cardDrafts && (

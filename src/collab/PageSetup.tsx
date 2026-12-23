@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { MARGINS, PAGE_COLOURS, PX_PER_CM, SIZES, marginsOf, type Layout, type PageMargins } from './documentLayout';
 import { NSelect } from '../components/Select';
+import { linesAbout, LinesPart, marksAbout, MarksPart, useSheetSvg } from './word/PageExtras';
 import { SteadyDialog } from '../components/Window';
 import './document-windows.css';
 
@@ -19,7 +20,7 @@ export function savedPageDefault(): Partial<Layout> | null {
 // Pageless, orientation, paper size), Margins (exact margins on each side, in centimetres or
 // inches), Page colour, and Text, header and footer. The window keeps one height whichever part is
 // open. Nothing changes until Apply page setup.
-type Part = 'paper' | 'margins' | 'colour' | 'text';
+type Part = 'paper' | 'margins' | 'colour' | 'marks' | 'lines' | 'text';
 export function PageSetupDialog({ layout, onApply, onClose, onRunning }: { layout: Layout; onApply: (p: Partial<Layout>) => void; onClose: () => void; onRunning?: () => void }) {
   const [d, setD] = useState<Layout>(() => ({ ...layout, margin: marginsOf(layout) }));
   const [unit, setUnit] = useState<Unit>(() => { try { return localStorage.getItem('cd.marginUnit') === 'in' ? 'in' : 'cm'; } catch { return 'cm'; } });
@@ -49,14 +50,16 @@ export function PageSetupDialog({ layout, onApply, onClose, onRunning }: { layou
   };
   const saveDefault = () => {
     // Headers and footers are this document's own words, so they stay out of the default.
-    const { header: _h, footer: _f, headerFirst: _hf, footerFirst: _ff, hfRich: _r, running: _t, runLogo: _l, ...rest } = d;
-    void _h; void _f; void _hf; void _ff; void _r; void _t; void _l;
+    const { header: _h, footer: _f, headerFirst: _hf, footerFirst: _ff, hfRich: _r, running: _t, runLogo: _l, watermark: _w, ...rest } = d;
+    void _h; void _f; void _hf; void _ff; void _r; void _t; void _l; void _w;
     try { localStorage.setItem(DEFAULT_KEY, JSON.stringify(rest)); setSaved(true); } catch { /* fine */ }
   };
   // The little page shows the orientation, margins and colour as you change them.
   const scale = 96 / Math.max(width, height);
+  const drawn = useSheetSvg(d, { w: width, h: height }, d.margin!);
   const mini = (
     <div className="ps-mini" aria-hidden="true" style={{ width: width * scale, height: height * scale, background: d.pageColour || '#fff' }}>
+      {drawn && <span className="ps-drawn" dangerouslySetInnerHTML={{ __html: drawn }} />}
       <i style={{ top: d.margin!.top * scale, bottom: d.margin!.bottom * scale, left: d.margin!.left * scale, right: d.margin!.right * scale }} />
     </div>
   );
@@ -141,6 +144,8 @@ export function PageSetupDialog({ layout, onApply, onClose, onRunning }: { layou
             <p className="ps-note">The colour shows on screen and prints. Light colours keep the text easy to read.</p>
           </>,
         },
+        { k: 'marks', label: 'Watermark and border', icon: 'watermark', disabled: pageless, about: marksAbout(d), body: <MarksPart d={d} set={set} mini={mini} /> },
+        { k: 'lines', label: 'Lines and language', icon: 'lineSpacing', about: linesAbout(d), body: <LinesPart d={d} set={set} /> },
         {
           k: 'text', label: 'Text, header and footer', icon: 'headerFooter', disabled: pageless, about: `${d.font}, ${d.pt} pt${d.pageNumbers ? ', page numbers' : ''}`,
           body: <div className="ps-grid">

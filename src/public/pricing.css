@@ -1,19 +1,34 @@
-/* 2.17 Pricing. */
-.pr { max-width: 960px; margin: 0 auto; padding: 48px 24px 64px; display: grid; gap: 32px; }
-.pr-intro h1 { font: 600 clamp(36px, 4vw, 52px)/1.08 var(--serif); color: #262420; }
-.pr-table-wrap { overflow-x: auto; }
-.pr-table { width: 100%; min-width: 560px; border-collapse: separate; border-spacing: 0; font-size: 16px; line-height: 1.5; }
+/* Pricing: plans side by side, then the comparison. */
+.pub .pr { max-width: 1104px; margin: 0 auto; padding: 64px 24px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 48px; color: #262420; }
+.pr-intro { display: grid; gap: 16px; max-width: 720px; }
+.pub .pr-intro h1 { margin: 0; font: 600 clamp(36px, 4vw, 52px)/1.08 var(--serif); }
+.pub .pr-intro p { margin: 0; font-size: 19px; line-height: 1.5; color: #4a4642; }
+.pub .pr h2 { margin: 0; font: 600 28px/1.2 var(--serif); }
+.pr-plans { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin: 0; padding: 0; list-style: none; }
+.pr-plans > li { display: grid; grid-template-rows: auto auto auto auto 1fr; gap: 16px; padding: 24px; border: 1px solid #e4e2df; border-radius: 16px; background: #fff; }
+.pr-plans > li.is-main { border-color: #d98f63; box-shadow: inset 0 0 0 1px #d98f63; background: #fdf8f5; }
+.pub .pr-plans h2 { font-size: 26px; }
+.pub .pr-plans p { margin: 0; }
+.pub .pr-plans .pr-line { min-height: 3em; font-size: 16px; line-height: 1.5; color: #4a4642; }
+.pr-price { display: grid; gap: 4px; }
+.pr-price strong { font: 600 36px/1.1 var(--serif); }
+.pr-price span { font-size: 15px; color: #4a4642; }
+.pub .pr-plans :is(.pub-main-button, .pub-secondary) { width: 100%; min-height: 44px; justify-content: center; box-sizing: border-box; }
+.pr-plans ul { display: grid; align-content: start; gap: 8px; margin: 0; padding: 16px 0 0; border-top: 1px solid #e4e2df; list-style: none; font-size: 16px; line-height: 1.45; }
+.pr-plans ul li { position: relative; padding-left: 24px; }
+.pr-plans ul li::before { content: ''; position: absolute; left: 3px; top: .3em; width: 5px; height: 10px; border: solid #975f40; border-width: 0 2px 2px 0; transform: rotate(45deg); }
+.pub .pr-note { margin: -24px 0 0; font-size: 16px; color: #4a4642; }
+.pr-video { display: grid; gap: 12px; padding: 32px; border-radius: 16px; background: #f4f4f3; }
+.pub .pr-video p { max-width: 720px; margin: 0; font-size: 17px; line-height: 1.5; color: #4a4642; }
+.pr-table-wrap { margin-top: 16px; overflow-x: auto; }
+.pr-table { width: 100%; min-width: 680px; border-collapse: collapse; font-size: 16px; line-height: 1.45; }
+.pub .pr-table th { letter-spacing: 0; text-transform: none; color: #262420; }
 .pr-table :is(th, td) { padding: 16px; text-align: left; vertical-align: top; border-bottom: 1px solid #e4e2df; }
-.pr-table thead th { font: 800 22px/1.2 var(--serif); color: #262420; }
-.pr-table thead th:last-child, .pr-table td:last-child { background: #fbf3ee; }
-.pr-table thead th:last-child { border-radius: 16px 16px 0 0; }
-.pr-table tbody th { width: 26%; font: 700 15px/1.4 var(--sans); color: #4a4642; }
-.pr-price strong { font: 600 36px/1 var(--serif); color: #262420; }
-.pr-line td { color: #4a4642; }
-.pr-buttons td { border-bottom: 0; }
-.pr-buttons td:last-child { border-radius: 0 0 16px 16px; }
-.pr-buttons .pub-main-button { min-height: 44px; }
-.pr-thirteen { font: 600 18px/1.5 var(--serif); color: #262420; }
-.pr-questions dl { display: grid; gap: 24px; margin: 0; }
-.pr-questions dt { font: 700 17px/1.4 var(--sans); color: #262420; }
-.pr-questions dd { margin: 4px 0 0; font-size: 16px; line-height: 1.5; color: #4a4642; }
+.pr-table thead th { font: 600 20px/1.2 var(--serif); }
+.pr-table tbody th { width: 28%; padding-left: 0; font: 700 16px/1.45 var(--sans); }
+.pr-table :is(th, td):nth-child(3) { background: #fdf8f5; }
+.pub .pr-thirteen { margin: 0; font: 600 20px/1.5 var(--serif); }
+.pr-questions { display: grid; gap: 24px; max-width: 760px; }
+.pub .pr-questions p { font-size: 17px; }
+.pub .pr-questions > p a { color: #8c5331; font-weight: 700; text-underline-offset: 3px; }
+@media (max-width: 860px) { .pr-plans { grid-template-columns: 1fr; } .pub .pr-plans .pr-line { min-height: 0; } .pub .pr { padding: 32px 24px 48px; } .pr-video { padding: 24px; } }

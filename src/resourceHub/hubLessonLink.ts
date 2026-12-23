@@ -4,7 +4,7 @@ import { db } from '../lib/firebase';
 import { familyOf, isVariant } from '../lib/groups';
 import { mediaDoc } from '../lib/media';
 import type { Task } from '../lib/tasks';
-import type { HubEditorSection, HubResourceDraft } from './hubEditorData';
+import { getResourceDraft, publishResource, saveResourceDraft, sendResourceForReview, validateResource, type HubEditorSection, type HubResourceDraft, type HubResourceEdition } from './hubEditorData';
 
 /* A Resource Hub lesson or activity is published from a standalone lesson (a lesson file in My Files),
  * made in the same lesson editor as Classes. Publishing copies what the lesson holds now: each task
@@ -23,7 +23,7 @@ async function carryPictures(content: JSONContent, owner: string): Promise<JSONC
   const ids = new Set<string>();
   const find = (node: JSONContent) => {
     const src = node.attrs?.src;
-    if (['picture', 'image'].includes(node.type ?? '') && typeof src === 'string' && src.startsWith('media:')) ids.add(src.slice(6));
+    if (['picture', 'image', 'textBox', 'textBoxPart'].includes(node.type ?? '') && typeof src === 'string' && src.startsWith('media:')) ids.add(src.slice(6));
     node.content?.forEach(find);
   };
   find(content);
@@ -36,7 +36,7 @@ async function carryPictures(content: JSONContent, owner: string): Promise<JSONC
   }));
   const swap = (node: JSONContent): JSONContent => {
     const src = node.attrs?.src;
-    const next = ['picture', 'image'].includes(node.type ?? '') && typeof src === 'string' && src.startsWith('media:') && data.has(src.slice(6)) ? { ...node, attrs: { ...node.attrs, src: data.get(src.slice(6)) } } : node;
+    const next = ['picture', 'image', 'textBox', 'textBoxPart'].includes(node.type ?? '') && typeof src === 'string' && src.startsWith('media:') && data.has(src.slice(6)) ? { ...node, attrs: { ...node.attrs, src: data.get(src.slice(6)) } } : node;
     return next.content ? { ...next, content: next.content.map(swap) } : next;
   };
   return swap(content);
@@ -91,6 +91,20 @@ export function sectionsHash(sections: HubEditorSection[]): string {
   let hash = 5381;
   for (let index = 0; index < text.length; index++) hash = ((hash << 5) + hash + text.charCodeAt(index)) | 0;
   return `${text.length}-${(hash >>> 0).toString(36)}`;
+}
+
+/** What Publish does: copies what the lesson holds now into the draft, and publishes the draft. `check`
+ * runs on the finished copy before anything is saved. The release publishes with it too. */
+export async function publishFromLesson(draft: HubResourceDraft, savedRevision: number, uid: string, check?: (ready: HubResourceDraft) => Promise<void>): Promise<{ edition: HubResourceEdition; draft: HubResourceDraft | null }> {
+  const { sections } = await sectionsFromLesson(draft.sourceFile!);
+  const ready = { ...draft, sections, sourceHash: sectionsHash(sections) };
+  const problems = validateResource(ready);
+  if (problems.length) throw new Error(problems.join(' '));
+  await check?.(ready);
+  const next = await saveResourceDraft(ready, savedRevision);
+  await sendResourceForReview(draft.id, next.revision);
+  const edition = await publishResource(draft.id, next.revision + 1, uid);
+  return { edition, draft: await getResourceDraft(draft.id) };
 }
 
 /** Drafts made in the old Resource Hub editor, which is gone: not linked to a lesson. Published

@@ -1,5 +1,5 @@
 /* Board 24: the activity's game box on a table, before it starts, and its opening. */
-.gb-table { display: flex; flex-direction: column; align-items: center; gap: 16px; padding: 32px 24px; border-radius: 16px; background: radial-gradient(ellipse at 50% 30%, #f7f1e8, #ebe3d6); }
+.gb-table { display: flex; flex-direction: column; align-items: center; gap: calc(16px * var(--dn-space, 1)) 16px; padding: calc(32px * var(--dn-space, 1)) 24px; border-radius: 16px; background: radial-gradient(ellipse at 50% 30%, #f7f1e8, #ebe3d6); }
 .gb-box { width: min(300px, 100%); }
 .gb-box svg { width: 100%; height: auto; display: block; filter: drop-shadow(0 22px 22px rgba(60,40,20,.28)); transition: transform .45s cubic-bezier(.2,.8,.2,1), filter .45s; transform-origin: 50% 80%; }
 /* On hover the box lifts and tips towards you a little, like picking it off the shelf. */

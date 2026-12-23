@@ -1,3 +1,4 @@
+import { WordPassword } from '../collab/word/Password';
 import { DestinationPicker } from '../components/WorkWindows';
 import { Window } from '../components/Window';
 import {useResourceColumns} from '../components/ResizableColumns';
@@ -761,7 +762,23 @@ export function MediaArchive() {
   // Any other file: kept as it is, to download and open elsewhere. A Word file can become a
   // Collab document instead.
   const anyIn = useRef<HTMLInputElement>(null);
-  const [word, setWord] = useState<{ f: File; lost: string[] | null; html?: string; title?: string; failed?: boolean } | null>(null);
+  const [word, setWord] = useState<{ f: File; lost: string[] | null; html?: string; title?: string; failed?: boolean; locked?: 'ask' | 'busy' | 'wrong' } | null>(null);
+  // `file` is what was uploaded; `data` is what to read: the same file, or what was inside it once its password is given.
+  const readWord = (file: File, data: Blob) => {
+    void Promise.all([import('../lib/docxImport'), import('../collab/word/start')]).then(async ([{ docxToHtml, NeedsPassword }, { packStart }]) => {
+      try {
+        const r = await docxToHtml(data, file.name);
+        setWord((x) => (x?.f === file ? { ...x, lost: r.lost, html: packStart(r.html, r.start), title: r.title, locked: undefined } : x));
+      } catch (e) { setWord((x) => (x?.f === file ? { ...x, lost: [], ...(e instanceof NeedsPassword ? { locked: 'ask' as const } : { failed: true, locked: undefined }) } : x)); }
+    }).catch(() => setWord((x) => (x?.f === file ? { ...x, lost: [], failed: true, locked: undefined } : x)));
+  };
+  // The password is used here, on this device, and forgotten.
+  const unlockWord = async (file: File, password: string) => {
+    setWord((x) => (x?.f === file ? { ...x, locked: 'busy' } : x));
+    const { openWord, WrongPassword } = await import('../collab/word/office');
+    try { readWord(file, await openWord(new Uint8Array(await file.arrayBuffer()), password)); }
+    catch (e) { setWord((x) => (x?.f === file ? { ...x, ...(e instanceof WrongPassword ? { locked: 'wrong' as const } : { failed: true, locked: undefined }) } : x)); }
+  };
   const upload = async (list: File[]) => {
     if (!uid) return;
     const big = list.filter((f) => f.size > MAX_FILE);
@@ -770,10 +787,7 @@ export function MediaArchive() {
     const w = ok.find(isWord);
     if (w) {
       setWord({ f: w, lost: null });
-      void import('../lib/docxImport').then(({ docxToHtml }) => docxToHtml(w, w.name)).then(
-        (r) => setWord((x) => (x?.f === w ? { ...x, lost: r.lost, html: r.html, title: r.title } : x)),
-        () => setWord((x) => (x?.f === w ? { ...x, lost: [], failed: true } : x)),
-      );
+      readWord(w, w);
     }
     const others = ok.filter((f) => f !== w);
     for (let i = 0; i < others.length; i++) {
@@ -1503,11 +1517,13 @@ export function MediaArchive() {
       <p>You can write in it together with colleagues and learners, right here. Or keep the Word file as it is, to download and open in Word.</p>
               {word.lost === null ? (
                 <p className="hint">Reading the file…</p>
+              ) : word.locked ? (
+                <WordPassword busy={word.locked === 'busy'} wrong={word.locked === 'wrong'} onOpen={(p) => void unlockWord(word.f, p)} />
               ) : word.failed ? (
                 <p className="ma-word-warn">We couldn’t read this Word file, so it can only be kept as it is.</p>
               ) : (
                 <div className="ma-word-warn">
-                  <strong>Some things may not come across.</strong> Text, headings, lists, tables, pictures and links do. Check the new document against the Word file.
+                  <strong>Some things may not come across.</strong> Text and its look, lists, tables, pictures, links, headers and footers, notes, comments and tracked changes do. Check the new document against the Word file.
                   {word.lost.length > 0 && (
                     <>
                       <span className="ma-word-l">In this file, these won’t:</span>

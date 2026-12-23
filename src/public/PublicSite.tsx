@@ -7,12 +7,12 @@ import './public-v2.css';
 
 export const publicLaunch = { checkout: false } as const;
 
-const TITLES: Record<string, string> = { '/': 'Everything you need to teach', '/tour': 'Tour', '/resources': 'Resource Hub', '/professional-learning': 'Professional learning', '/schools': 'For schools and teaching teams', '/pricing': 'Pricing', '/about': 'About', '/signin': 'Teacher sign in', '/contact': 'Contact', '/help': 'Help', '/ai-and-your-teaching': 'AI and your teaching', '/accessibility': 'Accessibility statement', '/cookies': 'Cookies and storage', '/privacy': 'Privacy notice', '/privacy/learners': 'Privacy for learners', '/terms': 'Terms of use', '/acceptable-use': 'Acceptable use', '/security': 'Security', '/services-we-use': 'Services we use', '/data-processing': 'For schools: how we handle data', '/trust': 'Trust and privacy' };
+const TITLES: Record<string, string> = { '/': 'Everything you need to teach', '/tour': 'Tour', '/resources': 'Resource Hub', '/professional-learning': 'Professional learning', '/schools': 'For schools and teaching teams', '/pricing': 'Pricing', '/about': 'About', '/signin': 'Teacher sign in', '/contact': 'Contact', '/help': 'Help', '/ai-and-your-teaching': 'AI and your teaching', '/accessibility': 'Accessibility statement', '/cookies': 'Cookie policy', '/safeguarding': 'Safeguarding', '/privacy': 'Privacy notice', '/privacy/learners': 'Privacy for learners', '/terms': 'Terms of use', '/acceptable-use': 'Acceptable use', '/security': 'Security', '/services-we-use': 'Services we use', '/data-processing': 'For schools: how we handle data', '/trust': 'Trust and privacy' };
 const DESCRIPTION = 'ELT Suite is a teaching space for ELT professionals. Plan lessons, teach them live, see every learner’s answer and grow as a teacher. Open by invitation.';
 const FOOTER: { heading: string; links: [string, string][] }[] = [
   { heading: 'Explore', links: [['/resources', 'Resource Hub'], ['/tour', 'Tour'], ['/pricing', 'Pricing']] },
   { heading: 'ELT Suite', links: [['/about', 'About'], ['/help', 'Help'], ['/contact', 'Contact']] },
-  { heading: 'Trust', links: [['/ai-and-your-teaching', 'AI and your teaching'], ['/privacy', 'Privacy'], ['/terms', 'Terms'], ['/cookies', 'Cookies and storage'], ['/accessibility', 'Accessibility']] },
+  { heading: 'Trust', links: [['/ai-and-your-teaching', 'AI and your teaching'], ['/privacy', 'Privacy'], ['/terms', 'Terms'], ['/cookies', 'Cookie policy'], ['/safeguarding', 'Safeguarding'], ['/accessibility', 'Accessibility']] },
 ];
 const NAV: [string, string, string[]][] = [['/', 'Home', ['/']], ['/resources', 'Resource Hub', ['/resources']], ['/tour', 'Tour', ['/tour', '/explore']], ['/pricing', 'Pricing', ['/pricing']], ['/about', 'About', ['/about']]];
 export const SCHOOLS = 'mailto:arda@eltsuite.com?subject=' + encodeURIComponent('ELT Suite for schools');
@@ -80,7 +80,7 @@ export function PublicLayout({ children }: { children: ReactNode }) {
           <div className="pub-footer-group" key={heading}><strong>{heading}</strong>
             {links.map(([to, label]) => <Link key={to} to={to}>{label}</Link>)}
             {heading === 'ELT Suite' && <a className="pub-schools" href={SCHOOLS} aria-describedby="pub-schools-note">For schools</a>}
-            {heading === 'ELT Suite' && <small id="pub-schools-note">For schools: we’re not ready for schools just yet. If you’d like to hear when we are, email us.</small>}
+            {heading === 'ELT Suite' && <small id="pub-schools-note">For schools: email us, and we’ll work out a plan with you.</small>}
           </div>
         ))}</nav>
         <div className="pub-footer-bottom"><span>© {new Date().getFullYear()} ELT Suite</span><span>Learners: join your class at <a href={LEARN_URL}>learn.eltsuite.com</a></span></div>
@@ -142,26 +142,6 @@ export function AboutPage() {
           <p>See what ELT Suite does, then try it with your classes.</p>
           <div className="pub-actions"><MainButton /><Link className="pub-secondary" to="/#plan">See what it does</Link></div>
         </section>
-      </main>
-    </PublicLayout>
-  );
-}
-
-export function ContactPage() {
-  return (
-    <PublicLayout>
-      <main id="public-main" className="pub-page pub-contact">
-        <header className="pub-page-hero">
-          <span className="pub-kicker">CONTACT</span>
-          <h1>We’d like to hear from you.</h1>
-          <p className="pub-lede">Have a question about ELT Suite, feedback to share or an idea you’d like to discuss?</p>
-          <p>Get in touch. We welcome conversations about English language teaching and the platform we’re building.</p>
-        </header>
-        <div className="pub-contact-card">
-          <span className="pub-kicker">EMAIL</span>
-          <a className="pub-contact-mail" href="mailto:arda@eltsuite.com">arda@eltsuite.com <span aria-hidden="true">↗</span></a>
-          <p className="pub-note">Opens your email application.</p>
-        </div>
       </main>
     </PublicLayout>
   );

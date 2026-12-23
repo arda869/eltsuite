@@ -15,10 +15,17 @@ export function youngSheetCss(origin = '') {
 .ex-task-icon svg { display: block; width: 7mm; height: 7mm; }
 .ex-cont { font: 600 8pt/1.3 Karla, sans-serif; color: #6f6a64; white-space: nowrap; }
 .ex-body { padding-left: 11mm; }
+.ex-head .subex-l { margin-right: -1.6mm; }
 .col { display: flow-root; }
 .callout, .tbox.s-info, .tbox.s-box, .tbox.s-email, .tbox.s-browser { background: var(--tint); border-color: var(--accent); }
 .tbox.s-email .tbox-body, .tbox.s-browser .tbox-body { background: #fff; }
 .tbox.s-sticky { position: relative; transform: none; border: 1pt solid var(--accent); background: var(--tint); border-radius: 4mm; box-shadow: none; }
+.unit .ws-box .tbox.bx.bx.bx { --bx-head: var(--serif); --bx-hw: 700; --bx-tt: none; }
+.unit .ws-box .tbox.bx.bx.bx.ty-hand { --bx-head: Kalam, var(--serif); }
+.unit .ws-box .tbox.bx .bx-cut { font-family: var(--serif); }
+.unit .ws-box .tbox.bx :is(.bx-head, .bx-head2, .bx-paper, .bx-meet-a) { font-family: var(--serif); font-weight: 700; text-transform: none; }
+.unit .ws-box .tbox.bx .bx-meet-a { font-style: normal; } .unit .ws-box .tbox.bx .bx-hand { font-family: Kalam, var(--serif); }
+.unit .ws-box .tbox.bx.s-ads .bx-title { font-family: var(--serif); font-weight: 700; font-style: normal; text-transform: none; }
 .tbox.s-sticky .tbox-body { font-family: Kalam, 'Atkinson Hyperlegible', sans-serif; }
 .tbox.s-sticky .tbox-title { color: var(--accent-ink); }
 .tbox.s-sticky::after { content: none; }

@@ -1,31 +1,43 @@
+import { useEffect, useState } from 'react';
 import { useParams, useSearchParams } from 'react-router-dom';
-import { Wordmark } from '../components/Wordmark';
+import { getFunctions, httpsCallable } from 'firebase/functions';
+import { app } from '../lib/firebase';
 import { useManifest } from '../lib/archive';
+import type { Credit } from '../lib/credit';
 import { MediaPlayer, type ScriptMode } from '../media/Player';
+import { PlayShell } from './PlayShell';
 
-// The page a worksheet's QR code opens: the sound or video with its script, on any phone,
-// without signing in.
+// The page a code for one sound or video opens (a Collab document's, a PDF's, an older worksheet's), with its
+// script, on any phone, without signing in. The server says whether it is still there, and whose work it is.
 export function PlayPage() {
   const { classId = '', mediaId = '' } = useParams();
   const [q] = useSearchParams();
-  const c = (q.get('c') ?? '').replace(/[^0-9a-f]/gi, '');
   const s = q.get('s') as ScriptMode | null;
   const m = useManifest(classId, mediaId);
+  const [page, setPage] = useState<{ credit: Credit } | null | undefined>();
+  useEffect(() => {
+    let off = false;
+    setPage(undefined);
+    httpsCallable<{ classId: string; mediaId: string }, { credit: Credit }>(getFunctions(app, 'us-central1'), 'mediaPage')({ classId, mediaId }).then(
+      ({ data }) => !off && setPage(data),
+      // Only the server’s own “it isn’t here” closes it: on a weak connection the sound can still play.
+      (e) => !off && setPage(String((e as { code?: string }).code ?? '').includes('not-found') ? null : { credit: { name: '' } }),
+    );
+    return () => void (off = true);
+  }, [classId, mediaId]);
+  useEffect(() => { if (m?.title) document.title = m.title; }, [m?.title]);
   return (
-    <div className="play-page" style={c.length === 6 ? ({ ['--accent' as string]: '#' + c, ['--accent-text' as string]: `color-mix(in srgb, #${c} 80%, #2b2a28)` } as React.CSSProperties) : undefined}>
-      <header className="play-top">
-        <Wordmark />
-      </header>
-      <main className="play-main">
-        {m === null ? (
-          <p className="placeholder">This sound or video isn’t here any more. Ask your teacher.</p>
-        ) : (
-          <>
-            {m?.title && <h1 className="play-title">{m.title}</h1>}
-            <MediaPlayer bare classId={classId} mediaId={mediaId} itemId={q.get('i') || undefined} taskId={q.get('t') || undefined} qrGrant={q.get('g') || undefined} manifest={m} scriptMode={s && ['karaoke', 'after', 'button', 'none'].includes(s) ? s : 'karaoke'} />
-          </>
-        )}
-      </main>
-    </div>
+    <PlayShell accent={q.get('c') ?? ''} credit={page && m ? page.credit : undefined}>
+      {m === null || page === null ? (
+        <p className="placeholder">This sound or video isn’t here any more. Ask your teacher.</p>
+      ) : m === undefined || page === undefined ? (
+        <p className="placeholder" role="status">One moment…</p>
+      ) : (
+        <div className="pl-one">
+          {m.title && <h1 className="pl-title">{m.title}</h1>}
+          <MediaPlayer bare classId={classId} mediaId={mediaId} itemId={q.get('i') || undefined} taskId={q.get('t') || undefined} qrGrant={q.get('g') || undefined} manifest={m} scriptMode={s && ['karaoke', 'after', 'button', 'none'].includes(s) ? s : 'karaoke'} />
+        </div>
+      )}
+    </PlayShell>
   );
 }

@@ -1,6 +1,6 @@
 // A diagram, a timeline and a drawing board keep their settings beside the page, not above themselves on it:
-// the kind of diagram and “Add a branch”, a timeline's marks, NOW and its ends, who draws together on a board
-// and how it shows. Each still does its job from the settings.
+// the kind of diagram and “Add a branch”, a timeline's marks, NOW and its ends, and how a
+// board shows. Who draws together on a board is the task's choice, under Teach live. Each still does its job from the settings.
 // Run with the test dev server: BASE_URL=http://localhost:5197 node test/settings-off-the-page.mjs
 // OFF_SHOTS=dir saves pictures.
 import {chromium} from 'playwright';
@@ -59,14 +59,17 @@ try {
  await shot('timeline');console.log('PASS a timeline: Add a mark, NOW and the ends are in its settings, not above it');
  await p.keyboard.press('Escape');
 
- // 3. The drawing board: who draws together and how it shows.
+ // 3. The drawing board: how it shows; who draws together is under Teach live.
  await choose('Off board','drawBoard',b=>({x:b.x+b.width-6,y:b.y+6}));
  assert.equal((await p.locator('.el-tabs [role="tab"][aria-selected="true"]').innerText()).trim(),'Board');
- await win.getByRole('radiogroup',{name:'One board for'}).getByRole('radio',{name:'Each group',exact:true}).click();await until('who draws does not change',async()=>(await attrs('drawBoard')).scope==='group');
- await win.getByText('Groups',{exact:true}).waitFor();
+ // Who draws together is the task's own choice, under Teach live: the board's settings have no second one.
+ assert.equal(await win.getByRole('radiogroup',{name:'One board for'}).count(),0,'the board asks who draws together beside Teach live');
  await pick('Shows','Full screen');await until('how it shows does not change',async()=>(await attrs('drawBoard')).display==='full');
  assert.deepEqual(await onPage('drawBoard'),[]);
- await shot('board');console.log('PASS a drawing board: who draws together and how it shows are in its settings, not above it');
+ await p.locator('.el-tabs [role="tab"]',{hasText:'Teach live'}).click();
+ for(const [way,scope] of [['In groups','group'],['On their own','solo'],['Whole class','class']]){const who=p.locator('.task-pane [data-setting="who"]');await who.getByRole('button',{name:/^Interaction/}).or(who.getByRole('combobox',{name:/Interaction/})).first().click();await p.getByRole('option',{name:new RegExp('^'+way)}).first().click();await until('the board does not follow '+way,async()=>p.evaluate(scope=>{const t=Object.values(JSON.parse(localStorage.mockfs)).find(v=>v?.title==='Off board'&&v.kind==='task');return JSON.stringify(t?.content??null).includes(`"scope":"${scope}"`);},scope));}
+ console.log('PASS a drawing board: who draws together is chosen under Teach live, and the board follows it');
+ await shot('board');console.log('PASS a drawing board: how it shows is in its settings, not above it');
  assert.deepEqual(errors,[],'page errors: '+errors.join(' | '));
  console.log('PASS settings off the page');
 } catch(e){ if(SHOTS)await p.screenshot({path:`${SHOTS}/fail.png`}).catch(()=>{}); throw e; } finally { await browser.close(); }

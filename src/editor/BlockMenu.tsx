@@ -259,6 +259,33 @@ export function BlockMenu({ editor, pos: start, anchor, space, onClose, actionsO
 // the line it draws, a + adds an empty line below the part. Both stand in the edge of the page. Inside a sub-task, its parts have them too.
 export function BlockHandles({ editor, host, space, elements }: { editor: Editor; host: HTMLElement | null; space: string; /** Parts that have their own grip in an element bar (ElementBar). */ elements?: (type: string) => boolean }) {
   const [hover, setHover] = useState<{ pos: number; top: number; left: number; below: number; own: boolean; lifted: boolean } | null>(null);
+  // Whether the block here leaves its six dots to a chosen element: it is that element, or it is a line inside it
+  // level with the element's own dots (the two would stand side by side).
+  const liftedAt = (pos: number, own: boolean) => {
+    let d: Node | null = null;
+    try { d = editor.view.nodeDOM(pos); } catch { return false; }
+    if (!(d instanceof HTMLElement)) return false;
+    if (own && d.matches('.el-lift')) return true;
+    const lift = d.closest('.el-lift'), rail = document.querySelector('.el-rail');
+    if (!lift || lift === d || !rail) return false;
+    const a = d.getBoundingClientRect(), b = rail.getBoundingClientRect();
+    return b.height > 0 && a.top < b.bottom + 4 && Math.min(a.bottom, a.top + 28) > b.top - 4;
+  };
+  // One set of six dots for a chosen element: once the block under the pointer is chosen (it was not when the
+  // pointer last moved), its dots are the element's own, and this handle goes.
+  useEffect(() => {
+    const look = () => setHover((old) => {
+      if (!old || editor.isDestroyed) return old;
+      const lifted = liftedAt(old.pos, old.own);
+      return lifted === old.lifted ? old : { ...old, lifted };
+    });
+    // The mark of a chosen element is drawn a moment after the selection moves: look then, and once more.
+    let t = 0;
+    const again = () => { requestAnimationFrame(look); window.clearTimeout(t); t = window.setTimeout(look, 160); };
+    editor.on('selectionUpdate', again);
+    editor.on('transaction', again);
+    return () => { window.clearTimeout(t); editor.off('selectionUpdate', again); editor.off('transaction', again); };
+  }, [editor]);
   const [shown, setShown] = useState(false);
   const [menu, setMenu] = useState<{ pos: number; anchor: DOMRect } | null>(null);
   const hide = useRef(0);
@@ -320,7 +347,7 @@ export function BlockHandles({ editor, host, space, elements }: { editor: Editor
       const isTable = editor.state.doc.nodeAt(pos)?.type.name === 'table';
       // Once an element (a question, a box, a table…) is being edited, its dots are in its rail (ElementBar).
       const own = !!elements?.(editor.state.doc.nodeAt(pos)?.type.name ?? '');
-      const lifted = own && t.matches('.el-lift');
+      const lifted = (own && t.matches('.el-lift')) || liftedAt(pos, own);
       keep();
       const r = t.getBoundingClientRect();
       const w = el.getBoundingClientRect();

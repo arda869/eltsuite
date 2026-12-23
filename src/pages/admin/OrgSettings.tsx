@@ -236,12 +236,9 @@ function IconPicker({ at, value, onPick, onClose }: { at: DOMRect; value: string
 }
 
 // ------------------------------------------------------------------ branding
-const COLOURS = ['#c8764a', '#3667a6', '#2f7f6f', '#7a4fa3', '#b64a3c', '#a8701f', '#4f6b7a', '#2f2e2d'];
-const COLOUR_NAMES: Record<string, string> = { '#c8764a': 'Clay', '#3667a6': 'Blue', '#2f7f6f': 'Teal', '#7a4fa3': 'Violet', '#b64a3c': 'Brick', '#a8701f': 'Ochre', '#4f6b7a': 'Slate', '#2f2e2d': 'Charcoal' };
 export function OrgBrand({ d }: { d: OrgData }) {
   const { org } = d;
   const b = org.brand ?? {};
-  const color = b.color ?? '#5d6f80';
   const [busy, setBusy] = useState<'' | 'logo' | 'wide'>('');
   const [err, setErr] = useState('');
   const save = (x: Partial<typeof b>, what: string) => void saveBrand(org, { ...b, ...x }).then(() => d.note('Changed the branding', what));
@@ -285,19 +282,8 @@ export function OrgBrand({ d }: { d: OrgData }) {
     </div>
   );
   return (
-    <div className="hq-page" style={{ ['--org' as string]: color }}>
-      <PageHead title="Branding" lede={`Your colour and logo, for every teacher in ${org.name}: at the top of each page, and on worksheets, tests and invitations. Classes keep their own colours.`} />
-      <Panel title="Colour">
-        <div className="hq-swatches" role="radiogroup" aria-label="Colour">
-          {COLOURS.map((c) => (
-            <button key={c} type="button" role="radio" aria-checked={b.color === c} className={'hq-sw' + (b.color === c ? ' on' : '')} style={{ background: c }} onClick={() => save({ color: c }, COLOUR_NAMES[c])} aria-label={COLOUR_NAMES[c]} />
-          ))}
-          <label className="hq-sw-own">
-            <OwnColour value={color} onSave={(c) => save({ color: c }, c)} />
-            <span>Your own</span>
-          </label>
-        </div>
-      </Panel>
+    <div className="hq-page">
+      <PageHead title="Branding" lede={`Your logo, for every teacher in ${org.name}: at the top of each page, and on worksheets, tests and invitations.`} />
       <Panel title="Logos">
         <div className="hq-logos">
           {slot('logo', 'Square logo', 'The mark on its own, for small places: next to ELT Suite at the top of the screen. A square PNG, at least 256 px.')}
@@ -340,18 +326,6 @@ export function OrgBrand({ d }: { d: OrgData }) {
       </Panel>
     </div>
   );
-}
-
-// A colour of their own: saved once they stop moving the picker, not at every step.
-function OwnColour({ value, onSave }: { value: string; onSave: (c: string) => void }) {
-  const [v, setV] = useState(value);
-  useEffect(() => setV(value), [value]);
-  useEffect(() => {
-    if (v === value) return;
-    const t = setTimeout(() => onSave(v), 500);
-    return () => clearTimeout(t);
-  }, [v]); // eslint-disable-line react-hooks/exhaustive-deps
-  return <input type="color" value={v} onChange={(e) => setV(e.target.value)} aria-label="Your own colour" />;
 }
 
 // ------------------------------------------------------------------ plan and space

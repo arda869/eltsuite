@@ -22,6 +22,17 @@ export function savedMediaMode(content, mediaId) {
   return modes.sort((a, b) => priority[a] - priority[b])[0] || null;
 }
 
+/** The grant for one placement of a recording: the same one each time. Its caller checks who asks. */
+export async function qrGrant(db, { classId, itemId, taskId, mediaId }) {
+  const key=[classId,itemId,taskId,mediaId].join('/');
+  const grants=db.collection('mediaQrGrants');
+  const old=await grants.where('key','==',key).limit(1).get();
+  if(!old.empty)return old.docs[0].id;
+  const ref=grants.doc();
+  await ref.set({key,classId,itemId,taskId,mediaId,createdAt:new Date()});
+  return ref.id;
+}
+
 export async function issueMediaQrGrantForTeacher(db, auth, input) {
   const {classId,itemId,taskId,mediaId}=input||{};
   if (![classId,itemId,taskId,mediaId].every(id)) throw new HttpsError('invalid-argument','Choose a recording in a task.');
@@ -36,13 +47,7 @@ export async function issueMediaQrGrantForTeacher(db, auth, input) {
   // A teacher may print before showing the task. The access callable checks
   // this placement's current visibility when a learner scans the QR code.
   if(task.kind==='section'||!savedMediaMode(content,mediaId))throw denied();
-  const key=[classId,itemId,taskId,mediaId].join('/');
-  const grants=db.collection('mediaQrGrants');
-  const old=await grants.where('key','==',key).limit(1).get();
-  if(!old.empty)return {grant:old.docs[0].id};
-  const ref=grants.doc();
-  await ref.set({key,classId,itemId,taskId,mediaId,createdAt:new Date()});
-  return {grant:ref.id};
+  return {grant:await qrGrant(db,{classId,itemId,taskId,mediaId})};
 }
 
 export async function accessMediaScript(db, auth, input, now = Date.now()) {

@@ -51,6 +51,8 @@ export function mapFlow(blocks: HTMLElement[], measureRect: (r: DOMRect) => Span
   const measure: Measure = (el) => measureRect(el.getBoundingClientRect());
   const pieces: Piece[] = [];
   const add = (el: HTMLElement, forcedBefore = false, as?: HTMLElement) => {
+    // Viewing puts each paragraph in a box of its own; it breaks as the paragraph does in the editor.
+    if (el.classList.contains('para') && el.children.length === 1 && TEXT.test(el.children[0].tagName)) el = el.children[0] as HTMLElement;
     if (!visible(el)) return;
     // A one-column section's blocks flow on their own; a section that starts a page moves as a whole
     // to the next page, so its first block goes with it.
@@ -59,6 +61,8 @@ export function mapFlow(blocks: HTMLElement[], measureRect: (r: DOMRect) => Span
       for (const c of [...el.children] as HTMLElement[]) { if (!visible(c)) continue; add(c, first && (forcedBefore || el.hasAttribute('data-new-page')), first ? as ?? el : undefined); first = false; }
       return;
     }
+    // Endnotes go on from page to page, a note at a time.
+    if (el.matches('.doc-ends')) { const parts = [...el.children].flatMap((c) => (c.tagName === 'OL' ? [...c.children] : [c])) as HTMLElement[]; parts.forEach((c, i) => add(c, i === 0 && forcedBefore, i ? undefined : as ?? el)); return; }
     const span = measure(el);
     const forced = forcedBefore || el.matches('.doc-page-break, [data-doc-page-break]');
     const inner: Piece['inner'] = [];
@@ -97,7 +101,7 @@ export function mapFlow(blocks: HTMLElement[], measureRect: (r: DOMRect) => Span
   pieces.forEach((p, i) => {
     const before = pieces[i - 1];
     if (before) {
-      gaps.push({ end: before.span.bottom, start: p.span.top, ok: !before.flow.keepNext && !leads(before.el, p.el), forced: p.forced || p.flow.breakBefore });
+      gaps.push({ end: before.span.bottom, start: p.span.top, ok: !before.flow.keepNext && !leads(before.el, p.el) && !under(before.el, p.el), forced: p.forced || p.flow.breakBefore });
       targets.push({ kind: 'block', el: p.target });
     }
     for (const x of p.inner) { gaps.push(x.gap); targets.push(x.target); }
@@ -106,6 +110,8 @@ export function mapFlow(blocks: HTMLElement[], measureRect: (r: DOMRect) => Span
   return { gaps, targets, total };
 }
 
+// A caption under a picture, chart or table stays with it.
+const under = (el: HTMLElement, next: HTMLElement) => !!next.dataset.capKind && next.dataset.keepNext !== 'true' && !NOT_EXERCISE.test(el.tagName) && !el.matches('.para, .doc-section, section[data-doc-section], .toc, .doc-toc');
 // A short paragraph just before a table, list, picture or task: its instructions (leadsExercise).
 const NOT_EXERCISE = /^(P|H[1-6]|BLOCKQUOTE|HR)$/;
 function leads(el: HTMLElement, next: HTMLElement) {
@@ -117,7 +123,7 @@ function leads(el: HTMLElement, next: HTMLElement) {
 // ------------------------------------------------------------------ the editor's pages
 // Moving things to the next page on screen, without touching the shared text: classes and CSS
 // properties on the rendered blocks, scoped to .pg-text so prints and copies never carry them.
-const PUSHED = ['pg-push', 'pg-row-push', 'pg-split'];
+const PUSHED = ['pg-push', 'pg-row-push', 'pg-split', 'pg-split-box'];
 const bands = new WeakMap<HTMLElement, { at: number; h: number }[]>();
 export function clearFlow(root: HTMLElement) {
   root.querySelectorAll<HTMLElement>('.pg-push, .pg-row-push, .pg-split').forEach(clearFlowOf);
@@ -125,7 +131,7 @@ export function clearFlow(root: HTMLElement) {
 export function clearFlowOf(el: HTMLElement) {
   if (el.matches('.pg-push, .pg-row-push, .pg-split')) {
     el.classList.remove(...PUSHED);
-    for (const p of ['--pg-margin', '--pg-pad', '--pg-split-h', '--pg-split-shape']) el.style.removeProperty(p);
+    for (const p of ['--pg-margin', '--pg-pad', '--pg-split-h', '--pg-split-shape', '--pg-split-open']) el.style.removeProperty(p);
     if (!el.getAttribute('style')) el.removeAttribute('style');
     if (!el.getAttribute('class')) el.removeAttribute('class');
     bands.delete(el);
@@ -160,6 +166,9 @@ export function splitAt(el: HTMLElement, at: number, delta: number) {
   el.classList.add('pg-split');
   el.style.setProperty('--pg-split-h', `${last.at + last.h}px`);
   el.style.setProperty('--pg-split-shape', `polygon(${pts.join(', ')})`);
+  // A box round the paragraph opens where the page ends: its colour and sides are not drawn between the pages.
+  const out = '-120px', far = 'calc(100% + 120px)', holes = list.flatMap((b) => [`${out} ${b.at}px`, `${far} ${b.at}px`, `${far} ${b.at + b.h}px`, `${out} ${b.at + b.h}px`, `${out} ${b.at}px`, `${out} ${out}`]);
+  if (el.classList.contains('is-boxed') || el.style.borderStyle || el.style.backgroundColor) { el.classList.add('pg-split-box'); el.style.setProperty('--pg-split-open', `polygon(evenodd, ${out} ${out}, ${far} ${out}, ${far} ${far}, ${out} ${far}, ${out} ${out}, ${holes.join(', ')})`); }
 }
 
 // A table's heading rows drawn again at the top of a page: a copy of how they look now, with no

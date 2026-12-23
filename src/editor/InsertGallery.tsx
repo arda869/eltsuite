@@ -6,6 +6,8 @@ import { pairPreviews } from '../communicative/pairGallery';
 import { AddWindow } from '../components/AddWindow';
 import { UiIcon } from '../components/UiIcon';
 import { REDRAWN } from './addPictures';
+import { ReadingSample } from './ReadingSample';
+import { BOX_STYLES } from './TextBox';
 import { ADD_CARDS, ADD_GROUPS, ADD_TITLE, TRY_WORDS, addLabel, addName, cardOfKey, everyday, groupOf, hiddenGroups, kindOfKey, liveKinds, paperWord, screenAndPaper, type AddCard, type AddGroupId, type AddHost, type AddKind } from './addCatalogue';
 import { searchAdds, type AddHit } from './addSearch';
 import './add-pictures.css';
@@ -488,6 +490,7 @@ const PREVIEW: Record<string, () => ReactNode> = {
       <Lines n={4} />
     </Box>
   ),
+  ...Object.fromEntries(BOX_STYLES.map((s) => ['read-' + s.key, () => <ReadingSample style={s.key} />])),
   info: () => (
     <Box label="Grammar" sym="!" tone="sand">
       <Sent>have / has + past participle</Sent>

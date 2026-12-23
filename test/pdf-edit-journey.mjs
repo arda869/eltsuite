@@ -378,7 +378,8 @@ export async function cleanScan(s, base, axe, found) {
   const now = await info(); assert.equal(now.pages, was.pages); assert.notEqual(now.sum, was.sum);
   assert.deepEqual(sent, [], 'the page is sent nowhere');
   await p.locator('.qb-i[aria-label^="Undo"]').click();
-  await p.waitForFunction(() => !document.querySelector('.ocr-word') && !document.querySelector('.qb-i[aria-label^="Redo"]').disabled, null, { timeout: 60000 });
+  // The photo from before is read by itself again, so its words may be back at once: what counts is the file.
+  await p.waitForFunction(() => !document.querySelector('.qb-i[aria-label^="Redo"]').disabled, null, { timeout: 60000 });
   assert.deepEqual(await info(), was, 'Undo brings back the very same file');
   return known(s);
 }

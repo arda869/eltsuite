@@ -1,0 +1,8 @@
+/* A file with its settings on the right (SidePane.tsx). The pane itself is the lesson editor's. */
+.side-pane-shell > .lesson-layout { flex: 1; min-height: 0; align-items: stretch; padding: 0 12px; box-sizing: border-box; }
+.side-pane-shell .center-col { min-height: 0; }
+.side-pane-shell .task-side.folds { min-height: 0; }
+.side-tabs { flex: none; gap: 16px; padding: 0 16px; }
+.side-tabs button { height: 36px; padding: 0; font: 600 13px var(--sans); white-space: nowrap; }
+.side-tabs button:hover:not(.on) { color: var(--ink); }
+@media (max-width: 900px) { .side-pane-shell > .lesson-layout { padding: 0; } }

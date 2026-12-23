@@ -53,6 +53,8 @@ jobs:
         run: npx --yes firebase-tools@14 emulators:exec --only firestore --config firebase.ai-usage.json --project demo-material-import 'node test/ai/materials-integration.mjs'
       - name: Resource Hub draft, edition and shelf access
         run: npx --yes firebase-tools@14 emulators:exec --only firestore --project demo-resource-hub 'node test/resource-hub-access.mjs && SESSION_TEST_PROJECT=demo-resource-hub node test/lesson-session-access.mjs' && node --test test/resource-hub-metrics.mjs test/resource-lesson-live.mjs test/lesson-session.mjs test/hub-fit.test.mjs test/hub-ideas.test.mjs
+      - name: Release publishing prepared worksheets to the Resource Hub
+        run: npx --yes firebase-tools@14 emulators:exec --only firestore,auth --config firebase.ai-usage.json --project demo-hub-publish 'node test/hub-publish.mjs'
       - name: Collab tab stops and indentation
         run: node test/doc-tabs.mjs
       - name: Collab page breaks, find and replace, accessibility check and line focus
@@ -78,7 +80,7 @@ jobs:
           node test/communicative-model.mjs
           node test/communicative-spot-authoring.mjs
           node test/communicative-ungraded.mjs
-          node --test test/maze.test.mjs test/activity-paper.test.mjs
+          node --test test/maze.test.mjs test/activity-paper.test.mjs test/reading-looks.test.mjs
           node --test test/communicative-pairs.test.mjs test/communicative-team-games.test.mjs functions/test/import-elements.mjs
           node --test test/communicative-writing-puzzles.mjs
           node --test test/communicative-games.mjs
@@ -126,6 +128,8 @@ jobs:
         run: npm run build:information-gap
       - name: Install Chromium
         run: npx playwright install --with-deps chromium
+      - name: Release making the Resource Hub's worksheet pictures again
+        run: npx --yes firebase-tools@14 emulators:exec --only firestore,auth --config firebase.ai-usage.json --project demo-hub-publish 'node test/hub-pictures.mjs'
       - name: PDF OCR, repeated-match search and searchable download
         run: node test/pdf-ocr.mjs
       - name: Communicative teacher and learner journeys and print exports (Firebase simulated)
@@ -182,6 +186,8 @@ jobs:
 
       - name: Resource Hub fits each class, Adapt for my class and Hub ideas in tasks (Firebase and AI simulated)
         run: node test/hub-fit-ui.mjs
+      - name: Resource Hub worksheet pictures and teacher's notes are the printed pages (Firebase simulated)
+        run: node --test test/teacher-notes.test.mjs && node test/hub-pages-ui.mjs
 
       - name: Find someone who, surveys and cue cards as a summary in the task, taught live (Firebase simulated)
         run: node test/communicative-summary.mjs
@@ -230,10 +236,13 @@ jobs:
       - name: Flashcard release checks, offline and back, a copy without media, long phrases (Firebase simulated)
         timeout-minutes: 10
         run: node test/flash-release.mjs
+      - name: Flashcards in a downloaded lesson and in the Resource Hub (Firebase simulated)
+        timeout-minutes: 10
+        run: node test/flash-elsewhere-ui.mjs
       - name: Flashcards ask for what the teacher chose, with language marks (Firebase simulated)
         timeout-minutes: 10
         run: |
-          node --test test/flash-cards.test.mjs
+          node --test test/flash-cards.test.mjs test/flash-list.test.mjs
           node test/flash-cards.mjs
       - name: Flashcards made from a lesson or with AI, checked by the teacher (Firebase simulated)
         timeout-minutes: 10

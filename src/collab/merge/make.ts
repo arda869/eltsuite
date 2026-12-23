@@ -5,7 +5,7 @@ import type { JSONContent } from '@tiptap/core';
 import type { Schema } from '@tiptap/pm/model';
 import { db } from '../../lib/firebase';
 import { newSharedDoc, type SharedDoc } from '../../lib/sharedDocs';
-import { startWith } from '../provider';
+import { writeState } from '../provider';
 import { runField, storedRunning, writeRunning } from '../runningStore';
 
 // The filled-in pages as a new Collab document in the teacher's My Files: the same page setup, styles, headers and
@@ -31,6 +31,6 @@ export async function makeMerged(o: { from: Y.Doc; fromId: string; content: JSON
     await Promise.all((rows?.docs ?? []).map((r) => setDoc(doc(db, 'sharedDocs', id, part, r.id), r.data())));
   }
   if (src?.citeStyle) await updateDoc(doc(db, 'sharedDocs', id), { citeStyle: src.citeStyle });
-  await startWith(made.docKey, state);
+  await writeState(made.docKey, state);
   return id;
 }

@@ -27,12 +27,15 @@ type ShellProps = {
   resizeRight?: boolean;
   lessonStyle?: string;
   fileId?: string;
+  teaching?: boolean;
 };
 
+const TEACHING_PANES = { ...PANE_WIDTHS, right: 260 };
 /** All three lesson destinations share pane ordering, widths and resize behaviour. */
-export function LessonEditorShell({ context, className = '', panels, outline, settings, children, overlays, resizeLeft = true, resizeRight = true, lessonStyle, fileId }: ShellProps) {
+export function LessonEditorShell({ context, className = '', panels, outline, settings, children, overlays, resizeLeft = true, resizeRight = true, lessonStyle, fileId, teaching = false }: ShellProps) {
   // The right-hand pane holds the task's settings and the chosen element's tab: 300 px unless the teacher sets it.
-  const panes = usePaneWidths(PANE_WIDTHS);
+  // While teaching it lists learners and answers, and the task needs the room.
+  const panes = usePaneWidths(teaching ? TEACHING_PANES : PANE_WIDTHS);
   return <SuiteScriptRepairContext.Provider value={fileId ? { kind: 'file', fileId } : context === 'hub' ? { kind: 'resourceHub' } : null}><div className={`lesson-editor-shell lesson-layout ${className}`} data-editor-context={context} data-lesson-style={lessonStyle} style={panes.style}>
     {outline}
     {panels.left && !panels.compact && resizeLeft && <PaneResizer side="left" width={panes.widths.left} onWidth={width => panes.set('left', width)} onReset={() => panes.reset('left')} />}
@@ -70,7 +73,7 @@ export function LessonSuiteScriptMenu({ onLesson, disabled = false }: { onLesson
 }
 
 /** An idle task shows its teacher answer view while the same editor stays mounted. */
-export function LessonTaskSurface({ children, after, content, classId = '', layout = 'single', colScroll = 'separate', onExit }: { children: ReactNode; after?: ReactNode; content: JSONContent; classId?: string; layout?: 'single' | 'two' | 'two-wide' | 'media'; colScroll?: 'separate' | 'together'; onExit?: () => void | boolean | Promise<void | boolean> }) {
+export function LessonTaskSurface({ children, after, content, classId = '', classmates, layout = 'single', colScroll = 'separate', onExit }: { children: ReactNode; after?: ReactNode; content: JSONContent; classId?: string; classmates?: { id: string; name: string }[]; layout?: 'single' | 'two' | 'two-wide' | 'media'; colScroll?: 'separate' | 'together'; onExit?: () => void | boolean | Promise<void | boolean> }) {
   const [editing, setEditing] = useState(true);
   const [error, setError] = useState('');
   const host = useRef<HTMLDivElement>(null);
@@ -123,7 +126,7 @@ export function LessonTaskSurface({ children, after, content, classId = '', layo
     <div className="lesson-task-surface__editor" onPointerDownCapture={editing ? undefined : () => { if (rowField()?.tools !== 'notes') setEditing(true); }}>{children}</div>
     {!editing && <div className="lesson-task-surface__preview" onClickCapture={event => { event.preventDefault(); event.stopPropagation(); if (!(event.target as Element).closest('.lesson-task-surface__edit')) markEditPoint(event.clientX, event.clientY); start((event.target as Element).closest('.lesson-task-surface__edit') ? undefined : { x: event.clientX, y: event.clientY }); }}>
       <button type="button" className="lesson-task-surface__edit" onClick={() => start()}>Edit task</button>
-      <EditorRestMode.Provider value={true}><LocalActivityMode.Provider value={true}><TaskRenderer content={answerView.content} responses={{}} revealed={answerView.key} disabled teacher reviewAllParts layout={layout} colScroll={colScroll} classId={classId} /></LocalActivityMode.Provider></EditorRestMode.Provider>
+      <EditorRestMode.Provider value={true}><LocalActivityMode.Provider value={true}><TaskRenderer content={answerView.content} responses={{}} revealed={answerView.key} disabled teacher reviewAllParts layout={layout} colScroll={colScroll} classId={classId} classmates={classmates} /></LocalActivityMode.Provider></EditorRestMode.Provider>
     </div>}
     {after}
   </div>;
