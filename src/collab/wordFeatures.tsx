@@ -78,7 +78,7 @@ export const Footnote = Node.create({
 type Heading = { level: number; text: string; pos: number };
 const headingsOf = (editor: Editor): Heading[] => {
   const out: Heading[] = [];
-  editor.state.doc.descendants((n, pos) => { if (n.type.name !== 'heading') return; const text = n.textBetween(0, n.content.size, ' ', () => '').trim(); if (text) out.push({ level: Number(n.attrs.level) || 1, text, pos }); });
+  editor.state.doc.descendants((n, pos) => { if (n.type.name !== 'heading' || Number(n.attrs.level) > 3) return; const text = n.textBetween(0, n.content.size, ' ', () => '').trim(); if (text) out.push({ level: Number(n.attrs.level) || 1, text, pos }); });
   return out;
 };
 function TocView({ editor, selected }: NodeViewProps) {
@@ -116,7 +116,7 @@ export const TableOfContents = Node.create({
 export function tocEntries(doc: JSONContent): { level: number; text: string }[] {
   const out: { level: number; text: string }[] = [];
   const text = (n: JSONContent): string => n.type === 'text' ? n.text ?? '' : (n.content ?? []).map(text).join('');
-  const walk = (n: JSONContent) => { if (n.type === 'heading') { const t = text(n).trim(); if (t) out.push({ level: Number(n.attrs?.level) || 1, text: t }); } else (n.content ?? []).forEach(walk); };
+  const walk = (n: JSONContent) => { if (n.type === 'heading') { const t = text(n).trim(); if (t && !(Number(n.attrs?.level) > 3)) out.push({ level: Number(n.attrs?.level) || 1, text: t }); } else (n.content ?? []).forEach(walk); };
   walk(doc);
   return out;
 }

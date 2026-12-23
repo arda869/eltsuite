@@ -18,3 +18,27 @@ html:root .text-pane .pg-fonts .pg-size-controls > input { flex: 1; width: 100%;
 .text-pane .el-swatches :is(.hl-sw, .hl-none, .tc-sw) { width: 24px; height: 24px; }
 .text-pane .custom-colour { gap: 4px; }
 html:root .text-pane .pg-fonts :is(.pg-font, .pg-size-controls) { margin: 0; }
+.text-more { display: inline-flex; align-items: center; gap: 4px; align-self: flex-start; height: 30px; padding: 0 8px; border: 0; border-radius: 8px; background: none; color: var(--muted); font: 600 12px var(--sans); cursor: pointer; }
+.text-more:hover { background: var(--surface); color: var(--ink); }
+.text-style-do { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr); gap: 8px; }
+.text-style-do .btn { min-width: 0; padding-inline: 8px; justify-content: center; }
+.text-style-do .btn.wide { grid-column: 1 / -1; }
+.tp-note { margin: 0; }
+/* Each style as it looks, in the pane and in the toolbar's menu (styles.ts). */
+.sm-title { font: 700 21px var(--serif); } .sm-subtitle { font: 16px var(--serif); color: var(--muted); }
+.sm-h4 { font: 700 16px var(--serif); } .sm-h5 { font: 700 14px var(--serif); color: var(--muted); } .sm-h6 { font: italic 14px var(--serif); color: var(--muted); }
+.sm-quote { font: italic 15px var(--serif); } .sm-caption { font: 13px var(--serif); color: var(--muted); } .sm-own { font: 15px var(--serif); }
+.text-style > span { display: block; overflow: hidden; text-overflow: ellipsis; }
+.sm-now { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 104px; }
+.sm-list { max-height: min(420px, calc(100vh - 200px)); overflow-y: auto; }
+/* The greys of the styles, readable on the page's own colour in light and dark. */
+:is(.cd-host, .cd-view, .editor-host) { --doc-muted: color-mix(in srgb, currentColor 74%, transparent); }
+.cd-text :is(h4, h5, h6), .cd-view h3:is([data-level='4'], [data-level='5'], [data-level='6']) { font-family: var(--serif); }
+.pg-text .ProseMirror :is(h4, h5, h6), .pg-text .cd-view h3 { font-family: var(--pg-font), Georgia, serif; }
+/* Viewing a document with pages, or a size of its own: the sizes and spaces it has while it is written. */
+html:root :is(.pg-text, .is-sized) .cd-view > .task-body { font: inherit; }
+html:root .pg-text .cd-view h3[data-level='1'] { font-size: 2em; }
+html:root .pg-text .cd-view h3[data-level='2'] { font-size: 1.5em; }
+html:root .pg-text .cd-view h3[data-level='3'] { font-size: 1.2em; }
+html:root .cd-view :is(.task-body, .doc-section) > .para { margin: 0; }
+html:root .cd-view :is(.task-body, .doc-section) > .para > p { margin-block: 0 .7em; }

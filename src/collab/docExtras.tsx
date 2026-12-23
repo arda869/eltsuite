@@ -1,4 +1,5 @@
 import { Window } from '../components/Window';
+import { ParagraphStyle } from './word/paragraphStyle';
 import { BUILDING_BLOCKS } from './buildingBlocks';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -197,7 +198,7 @@ export function PersonPicker({ people, onPick, onClose, anchor, initialQuery = '
   </div>,document.body);
 }
 
-export const EXTRA_NODES = [DateChip, PersonChip, Bookmark, ParagraphSpacing];
+export const EXTRA_NODES = [DateChip, PersonChip, Bookmark, ParagraphSpacing, ParagraphStyle];
 export { BUILDING_BLOCKS };
 export const newBookmarkId = () => Math.random().toString(36).slice(2, 9);
 export { today };

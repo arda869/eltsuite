@@ -1,4 +1,5 @@
 import { useContext } from 'react';
+import { blockProps } from '../collab/word/viewBlock';
 import { GapInput } from './GapInput';
 import { DeckPlayer } from '../flash/DeckPlayer';
 import { dropSourceNumbers, olStarts } from '../lib/olNumbers';
@@ -962,14 +963,14 @@ export function TaskRenderer({ content: contentIn, responses: responsesIn, onCha
         if (lead) leadNum.add(lead);
         return (
           <div key={key} className={'para' + (lead ? ' q-lead' : '') + (follows ? ' q-follow' : '')} data-bk={key}>
-            <p style={{ textAlign: node.attrs?.textAlign || undefined, marginInlineStart: node.attrs?.indent ? `${Math.max(0, Math.min(8, Number(node.attrs.indent))) * 12.7}mm` : undefined }}>{lead && num(lead)}{kids()}</p>
+            <p {...blockProps(node.attrs)}>{lead && num(lead)}{kids()}</p>
             {notesFor(node)}
           </div>
         );
       }
       case 'heading':
         return (
-          <h3 key={key} data-bk={key} data-level={node.attrs?.level ?? 1} style={{ textAlign: node.attrs?.textAlign || undefined, marginInlineStart: node.attrs?.indent ? `${Math.max(0, Math.min(8, Number(node.attrs.indent))) * 12.7}mm` : undefined }}>
+          <h3 key={key} data-bk={key} data-level={node.attrs?.level ?? 1} {...blockProps(node.attrs)}>
             {kids()}
           </h3>
         );

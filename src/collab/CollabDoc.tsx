@@ -7,7 +7,10 @@ import { frontElementTab, useElementTab } from '../editor/elementTab';
 import { PANE_WIDTHS, SettingsPane } from '../components/SettingsPane';
 import { PaneResizer, usePaneWidths } from '../components/PaneResizer';
 import { PanelToggle, usePanels } from '../components/PanelToggles';
-import { TEXT_ALIGN, TEXT_STYLES as STYLES, TextPane, setTextStyle } from './TextPane';
+import { TEXT_ALIGN, TextPane } from './TextPane';
+import { isOwn, SHORT_LIST, stylesOf } from './styles';
+import { setLayoutStep, undoLayout } from './word/paragraphStyle';
+import { styleActions, type StyleActions } from './word/styleActions';
 import '../editor/elementsText';
 import '../editor/elementsMore';
 import { Toast } from '../components/Window';
@@ -444,6 +447,7 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
     setSourceOpen(true);
   };
   useEffect(() => editor?.setEditable(eff !== 'view'), [editor, eff]);
+  useEffect(() => undoLayout(editor, session.doc), [editor, session.doc]);
   // The tab stops set on the ruler, for Tab and for the tabs in the text.
   const tabKey = (layout.tabs ?? []).join(',');
   useEffect(() => {
@@ -543,20 +547,13 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
   }, [editor]);
   if (!editor) return <div className="cd cd-wait" />;
   // Viewing: the document as learners see it when it is presented, without suggestions still open.
-  const viewing = eff === 'view';
+  const viewing = eff === 'view', styleScope = docKey.replace(/[^\w-]/g, '');
   const viewDoc = viewing ? splitKey(withoutSuggestions(editor.getJSON())).content : null;
   const heads = headingsOf(editor.state.doc);
   // Paragraph styles: the paragraph you are in becomes the look of every paragraph of its kind.
-  const styleKey = (): 'p' | 'h1' | 'h2' | 'h3' => { const n = editor.state.selection.$from.parent; return n.type.name === 'heading' ? (`h${Math.min(3, Number(n.attrs.level) || 1)}` as 'h1') : 'p'; };
-  const styleLabel = () => STYLES.find((x) => x.k === styleKey())!.label;
-  const updateStyle = () => {
-    const font = editor.getAttributes('fontStyle') as { family?: string | null; pt?: number | null };
-    const colour = (editor.getAttributes('textColor') as { color?: string }).color ?? null;
-    // Headings are bold by their style, not a bold mark: weight changes only when you made it bold.
-    const bold = editor.isActive('bold') ? true : undefined;
-    setLayout({ styles: { ...(layout.styles ?? {}), [styleKey()]: JSON.parse(JSON.stringify({ family: font.family ?? null, pt: font.pt ?? null, color: colour, bold })) } });
-    void tell(`${styleLabel()} now looks like this paragraph across the document.`);
-  };
+  // What is set for the whole document is one step to undo, as a change to its text is.
+  const stepLayout = (p: Partial<Layout>) => setLayoutStep(editor, session.doc, p);
+  const styles = styleActions(hf.editor ?? editor, session.doc, layout);
   const goBookmark = (id: string) => {
     const b = bookmarksOf(editor.state.doc).find((x) => x.id === id);
     if (!b) return;
@@ -567,7 +564,7 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
   const goHeading = (h: Heading, i: number) => {
     if (viewing) {
       const same = heads.slice(0, i).filter((x) => x.text === h.text).length;
-      const el = [...(viewEl?.querySelectorAll('h1, h2, h3') ?? [])].filter((x) => x.textContent?.trim() === h.text)[same];
+      const el = [...(viewEl?.querySelectorAll('h1, h2, h3, h4, h5, h6') ?? [])].filter((x) => x.textContent?.trim() === h.text)[same];
       el?.scrollIntoView({ behavior: 'smooth', block: 'start' });
       return;
     }
@@ -707,7 +704,7 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
   // The writing tools, once each: the bar of a document and the smaller one of a class document inside a
   // lesson are made of the same tools, in the same order.
   // Page setup's Page numbers box adds a number to the footer, or takes the numbers away.
-  const applySetup = (p: Partial<Layout>) => { const { pageNumbers, ...rest } = p; if (pageNumbers !== undefined) hf.setNumbered(pageNumbers); if (Object.keys(rest).length) setLayout(rest); };
+  const applySetup = (p: Partial<Layout>) => { const { pageNumbers, ...rest } = p; if (pageNumbers !== undefined) hf.setNumbered(pageNumbers); if (Object.keys(rest).length) stepLayout(rest); };
   const barTools = (editor: Editor) => {
   const undoTools = (<>
     {T('undo', () => editor.chain().focus().undo().run(), undefined, !editor.can().undo())}
@@ -767,7 +764,7 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
         <PageTools editor={writingIn} layout={layout} setLayout={setLayout} part="fonts" />
       </span>
       <span className="pb-g">
-        <StyleMenu editor={writingIn} />
+        <StyleMenu editor={writingIn} layout={layout} actions={styles} />
       </span>
       <span className="pb-g">{textTools}</span>
       <span className="pb-g">
@@ -971,7 +968,7 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
       {paneOpen && <PaneResizer side="right" width={paneWidth} onWidth={(w) => panes.set('right', Math.max(PANE_WIDTHS.right, w))} onReset={() => panes.reset('right')} />}
       {docked && (writing
         ? <SettingsPane label="Side panel" first="Text" leave={() => writingIn?.view.focus()} off={!paneOpen} front={paneFront} also={{ name: `Comments${sugg.length + open.length ? ` (${sugg.length + open.length})` : ''}`, on: side !== 'none', pick: (on) => (on ? showNotes() : showText()), children: <div className="cd-side">{commentsBody()}</div> }}>
-            {(paneOpen || panels.moving) && side === 'none' && !(elTab.front && elTab.name !== null) && <TextPane editor={writingIn} layout={layout} setLayout={setLayout} canEdit={eff === 'edit'} running={inRunning} paged={paged} onUpdateStyle={updateStyle} />}
+            {(paneOpen || panels.moving) && side === 'none' && !(elTab.front && elTab.name !== null) && <TextPane editor={writingIn} layout={layout} setLayout={stepLayout} canEdit={eff === 'edit'} running={inRunning} paged={paged} styles={styles} />}
           </SettingsPane>
         : <SettingsPane label="Side panel" first="Comments" off front={paneFront}><div className="cd-side">{commentsBody()}</div></SettingsPane>)}
     </div>
@@ -1129,11 +1126,15 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
           ] },
           { label: 'Change case', icon: 'changeCase', disabled: !writing || editor.state.selection.empty, items: ([['sentence', 'Sentence case.'], ['lower', 'lowercase'], ['upper', 'UPPERCASE'], ['title', 'Capitalise Each Word']] as const).map(([k, l]) => ({ label: l, icon: 'changeCase', run: () => { changeCase(editor, k); } })) },
           { label: 'Paragraph styles', icon: 'styles', disabled: !writing, items: [
-            command('normalText', () => { editor.chain().focus().setParagraph().run(); }, { checked: editor.isActive('paragraph') }),
-            ...([1, 2, 3] as const).map((level) => command(`heading${level}`, () => { editor.chain().focus().setHeading({ level }).run(); }, { checked: editor.isActive('heading', { level }) })),
+            command('normalText', () => styles.use('p'), { checked: styles.now() === 'p' }),
+            { label: 'Title', icon: 'heading', checked: styles.now() === 'title', run: () => styles.use('title') },
+            ...([1, 2, 3] as const).map((level) => command(`heading${level}`, () => styles.use('h' + level), { checked: styles.now() === 'h' + level })),
+            ...stylesOf(layout.styles).filter((s) => isOwn(s.k)).slice(0, 6).map((s) => ({ label: s.label, icon: 'styles', checked: styles.now() === s.k, run: () => styles.use(s.k) })),
+            { label: 'More styles', icon: 'styles', items: stylesOf(layout.styles).filter((s) => !SHORT_LIST.includes(s.k)).map((s) => ({ label: s.label, icon: 'styles', checked: styles.now() === s.k, run: () => styles.use(s.k) })) },
             'sep' as const,
-            { label: `Update ${styleLabel()} to match`, icon: 'styles', run: () => updateStyle() },
-            { label: 'Reset paragraph styles', icon: 'resetStyles', disabled: !layout.styles || !Object.keys(layout.styles).length, run: () => setLayout({ styles: {} }) },
+            { label: `Update ${styles.label(styles.now())} to match`, icon: 'styles', disabled: eff !== 'edit' || inRunning, run: styles.update },
+            { label: 'Make a new style…', icon: 'add', keys: ['own style', 'custom style', 'named style'], disabled: eff !== 'edit' || inRunning, run: () => void styles.make() },
+            { label: 'Reset paragraph styles', icon: 'resetStyles', disabled: eff !== 'edit' || !Object.keys(layout.styles ?? {}).some((k) => !isOwn(k)), run: () => styles.reset() },
           ] },
           'sep',
           { label: 'Paragraph…', icon: 'paragraph', disabled: !writing, keys: ['keep with next', 'keep heading', 'keep lines together', 'widow', 'orphan', 'page break before', 'indents', 'spacing', 'line and page breaks'], run: () => setParagraphOpen('indents') },
@@ -1154,7 +1155,7 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
             command('numberedList', () => { editor.chain().focus().toggleOrderedList().run(); }),
             command('checklist', () => { editor.chain().focus().toggleTaskList().run(); }),
           ] },
-          { label: 'Columns', icon: 'columns', disabled: !writing, items: [1, 2, 3].map((columns) => ({ label: `${columns} ${columns === 1 ? 'column' : 'columns'}`, checked: (Number(editor.getAttributes('docSection').columns) || layout.columns) === columns, run: () => { if (!sectionColumns(editor, columns)) setLayout({ columns }); } })) },
+          { label: 'Columns', icon: 'columns', disabled: !writing, items: [1, 2, 3].map((columns) => ({ label: `${columns} ${columns === 1 ? 'column' : 'columns'}`, checked: (Number(editor.getAttributes('docSection').columns) || layout.columns) === columns, run: () => { if (!sectionColumns(editor, columns)) stepLayout({ columns }); } })) },
           ...(currentSectionOrientation(editor) !== undefined ? [{ label: 'This section', icon: 'portrait', disabled: !writing, items: (['landscape', 'portrait', null] as const).map((v) => ({ label: v === 'landscape' ? 'Landscape' : v === 'portrait' ? 'Portrait' : 'As the document', checked: currentSectionOrientation(editor) === v, run: () => void sectionOrientation(editor, v) })) }] : []),
           'sep',
           command('copyFormat', documentTools.copyFormatting, { disabled: !writing }),
@@ -1188,7 +1189,7 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
           { label: 'New window', icon: 'newWindow', keys: ['open again', 'side by side', 'second window'], run: () => { window.open(location.href, '_blank', 'noopener'); } },
         ] },
       ]} oneButton={phone} help={['sep', command('help', () => window.dispatchEvent(new Event('elt-open-help')))]} />)}
-      {layout.styles && <style>{stylesCss(layout.styles, `[data-doc-styles="${docKey.replace(/[^\w-]/g, '')}"] .ProseMirror`, (c) => textColor(c) ?? c, true)}</style>}
+      <style>{stylesCss(layout.styles, `[data-doc-styles="${styleScope}"] .ProseMirror`, (c) => textColor(c) ?? c, { strong: true, muted: 'var(--doc-muted)' })}{viewing && stylesCss(layout.styles, `[data-doc-styles="${styleScope}"].cd-view`, (c) => textColor(c) ?? c, { strong: true, view: true, muted: 'var(--doc-muted)' })}</style>
       {charsOpen && <SpecialChars onPick={(c) => { writingIn.chain().focus().insertContent(c).run(); }} onClose={() => setCharsOpen(false)} />}
       {copyToast && <Toast message={copyToast} onDismiss={() => setCopyToast('')} />}
       {personOpen && <PersonPicker anchor={personAnchor} people={Object.entries({ ...who, ...Object.fromEntries(people.filter(person => person.uid).map(person => [person.uid!, person])) }).map(([uid, person]) => ({ uid, name: person.name, color: person.color, online: people.some(current => current.uid === uid) }))} onPick={(person) => { setPersonOpen(false); const at = personTrigger.current; const insert = [{ type: 'personChip', attrs: { uid: person.uid, name: person.name, color: person.color } }, { type: 'text', text: ' ' }]; if (at !== null && at < editor.state.doc.content.size && editor.state.doc.textBetween(at, at + 1) === '@') editor.chain().focus().insertContentAt({ from: at, to: at + 1 }, insert).run(); else editor.chain().focus().insertContent(insert).run(); personTrigger.current = null; }} onClose={() => { setPersonOpen(false); personTrigger.current = null; editor.commands.focus(); }} />}
@@ -1207,17 +1208,14 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
             <NSelect
               className="ne-style tb-box"
               aria-label="Paragraph style"
-              value={editor.isActive('heading', { level: 1 }) ? 'h1' : editor.isActive('heading', { level: 2 }) ? 'h2' : editor.isActive('heading', { level: 3 }) ? 'h3' : 'p'}
-              onChange={(e) => {
-                const v = e.target.value;
-                const c = editor.chain().focus();
-                (v === 'p' ? c.setParagraph() : c.setHeading({ level: Number(v.slice(1)) as 1 | 2 | 3 })).run();
-              }}
+              value={styles.now()}
+              onChange={(e) => styles.use(e.target.value)}
             >
               <option value="p">Normal text</option>
               <option value="h1">Heading 1</option>
               <option value="h2">Heading 2</option>
               <option value="h3">Heading 3</option>
+              {!['p', 'h1', 'h2', 'h3'].includes(styles.now()) && <option value={styles.now()}>{styles.label(styles.now())}</option>}
             </NSelect>
           )}
           {listTools}
@@ -1284,7 +1282,7 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
           <EditorClassContext.Provider value={{ classId: mediaSpace || classId, classmates: [] }}>
             {(() => {
               const hostEl = (
-                <div className={'editor-host' + (page ? ' cd-host' : '') + (paged ? ' pg-host' : '')} ref={setHost} hidden={viewing || sourceOpen} data-doc-styles={docKey.replace(/[^\w-]/g, '')}>
+                <div className={'editor-host' + (page ? ' cd-host' : '') + (paged ? ' pg-host' : '')} ref={setHost} hidden={viewing || sourceOpen} data-doc-styles={styleScope}>
                   <EditorContent editor={editor} className={page ? 'doc cd-doc' : undefined} />
                   {writing && !sourceOpen && !inRunning && <BlockHandles editor={editor} host={host} space={classId} elements={(type) => hasElementBar(type, DOC_OWN_TOOLS)} />}
                   {writing && !sourceOpen && !inRunning && <ElementBar editor={editor} host={host} space={classId} skip={DOC_OWN_TOOLS} />}
@@ -1293,7 +1291,7 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
                 </div>
               );
               const contents = <>
-                {viewing && <div className={'cd-view' + (page ? ' doc cd-doc' : ' doc')} ref={setViewEl}>
+                {viewing && <div className={'cd-view' + (page ? ' doc cd-doc' : ' doc')} ref={setViewEl} data-doc-styles={styleScope}>
                   <TaskRenderer content={viewDoc} responses={viewResp} onChange={(id, r) => setViewResp((x) => ({ ...x, [id]: r }))} classId={classId} />
                 </div>}
                 {hostEl}
@@ -1331,7 +1329,7 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
                 />}
               </>;
               return (
-                <Paper hf={hf} sized={!!layout.sized && !phone} editor={editor} layout={layout} appearance={paperAppearance} paged={paged} ruler={showRuler} onMargins={eff === 'edit' && !locked ? (m) => setLayout({ margin: m }) : undefined} onTabs={eff === 'edit' && !locked ? (t) => setLayout({ tabs: t }) : undefined}>
+                <Paper hf={hf} sized={!!layout.sized && !phone} editor={editor} layout={layout} appearance={paperAppearance} paged={paged} ruler={showRuler} onMargins={eff === 'edit' && !locked ? (m) => stepLayout({ margin: m }) : undefined} onTabs={eff === 'edit' && !locked ? (t) => stepLayout({ tabs: t }) : undefined}>
                   {contents}
                 </Paper>
               );
@@ -1525,7 +1523,7 @@ function DownloadMenu({ onExport, teacher, size }: { size?: number; onExport: (k
 
 // Someone in the document: who they are, and a message to them.
 // Paragraph styles, each shown as it looks.
-function StyleMenu({ editor }: { editor: Editor }) {
+function StyleMenu({ editor, layout, actions }: { editor: Editor; layout: Layout; actions: StyleActions }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLSpanElement>(null);
   const focusOption = (index: number) => requestAnimationFrame(() => ref.current?.querySelectorAll<HTMLButtonElement>('.sm-o')[index]?.focus());
@@ -1538,9 +1536,10 @@ function StyleMenu({ editor }: { editor: Editor }) {
     document.addEventListener('keydown', esc, true);
     return () => (document.removeEventListener('mousedown', away), document.removeEventListener('keydown', esc, true));
   }, [open, editor]);
-  const cur = editor.isActive('heading', { level: 1 }) ? 'h1' : editor.isActive('heading', { level: 2 }) ? 'h2' : editor.isActive('heading', { level: 3 }) ? 'h3' : 'p';
-  const pick = (k: (typeof STYLES)[number]['k']) => {
-    setTextStyle(editor, k);
+  // The short list, the teacher's own, and the one the text has now. The rest are in the pane and the Format menu.
+  const cur = actions.now(), STYLES = stylesOf(layout.styles).filter((s) => SHORT_LIST.includes(s.k) || isOwn(s.k) || s.k === cur);
+  const pick = (k: string) => {
+    actions.use(k);
     setOpen(false);
   };
   return (
@@ -1548,7 +1547,7 @@ function StyleMenu({ editor }: { editor: Editor }) {
       <button type="button" className="sm-btn tb-box" aria-haspopup="listbox" aria-expanded={open} aria-label="Paragraph style" onMouseDown={(e) => e.preventDefault()} onClick={() => setOpen((v) => !v)} onKeyDown={(e) => {
         if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); e.stopPropagation(); setOpen(true); focusOption(e.key === 'ArrowUp' ? STYLES.length - 1 : 0); }
       }}>
-        <span>{STYLES.find((x) => x.k === cur)?.label}</span>
+        <span className="sm-now">{actions.label(cur)}</span>
         <Chevron open={open} size={12} />
       </button>
       {open && (
