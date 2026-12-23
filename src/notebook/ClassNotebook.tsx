@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type DragEvent, type ReactNode } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type DragEvent, type ReactNode } from 'react';
 import type { Editor } from '@tiptap/react';
 import { createPortal } from 'react-dom';
 import { SettingsPane } from '../components/SettingsPane';
 import { Bin } from './Bin';
+import type { PrintScope } from './PrintNotebook';
 import { PageSettings } from './PageSettings';
 import { DefinitionPop } from '../editor/Definition';
 import { LinkPop } from '../editor/LessonLink';
@@ -23,6 +24,8 @@ import { PageCanvas, type CanvasHandle } from './PageCanvas';
 import { NotebookBar, type BarTab } from './Toolbar';
 import type { Tool } from './tools';
 import './notebook.css';
+
+const PrintNotebook = lazy(() => import('./PrintNotebook').then((m) => ({ default: m.PrintNotebook })));
 
 export type Place = { sid: string; pid: string | null };
 const fail = (e: unknown) => { console.error('notebook', e); void tell('We couldn’t do that just now. Check your connection and try again.'); };
@@ -115,6 +118,7 @@ export function ClassNotebook({ classId, me, lessons, lessonsReady = true, archi
   const [editor, setEditor] = useState<Editor | null>(null);
   const [settings, setSettings] = useState(false);
   const [bin, setBin] = useState(false);
+  const [print, setPrint] = useState<PrintScope | null>(null);
   const [picture, setPicture] = useState(false);
   const [link, setLink] = useState(false);
   const [define, setDefine] = useState(false);
@@ -140,6 +144,7 @@ export function ClassNotebook({ classId, me, lessons, lessonsReady = true, archi
     { label: 'Colour', icon: 'design', onClick: () => window.setTimeout(() => openMenuAt(root.current!.querySelector(`[data-section="${t.id}"]`)!, COLOURS.map((c, i) => ({ label: c.name, drawn: <i className="cnb-swatch" style={{ background: c.c }} />, checked: colourOf(t.colour) === c.c, onClick: () => void setSection(classId, me, t, { colour: i }, tree.pages).catch(fail) }))), 0) },
     t.lessonHidden ? { label: 'Hidden with its lesson', icon: 'hide', disabled: true, onClick: () => {} }
       : { label: t.hidden ? 'Show to learners' : 'Hide from learners', icon: t.hidden ? 'revealAll' : 'hide', onClick: () => void setSection(classId, me, t, { hidden: !t.hidden }, tree.pages).catch(fail) },
+    { label: 'Print or make a PDF…', icon: 'print', onClick: () => { openTab(t); setPrint('section'); } },
     ...(t.doc && !lessons.some((l) => l.id === t.itemId) ? ['sep' as const, { label: 'Delete section…', icon: 'trash', danger: true, onClick: async () => {
       const n = tree.pages.filter((p) => p.sid === t.id).length;
       if (await ask(`Delete “${t.title}”? ${n ? `Its ${n === 1 ? 'page goes' : `${n} pages go`} to the notebook’s bin for 30 days.` : 'It has no pages.'}`, { ok: 'Delete section', danger: true })) await deleteSection(classId, me, t, tree.pages).catch(fail);
@@ -167,6 +172,8 @@ export function ClassNotebook({ classId, me, lessons, lessonsReady = true, archi
         { label: p.locked ? 'Let learners write' : 'Learners can only read', icon: p.locked ? 'unlock' : 'lock', onClick: () => void setPage(classId, p, { locked: !p.locked }, !tab?.hidden).catch(fail) },
         { label: p.hidden ? 'Show to learners' : 'Hide from learners', icon: p.hidden ? 'revealAll' : 'hide', onClick: () => void setPage(classId, p, { hidden: !p.hidden }, !tab?.hidden).catch(fail) },
       ] : []),
+      'sep',
+      { label: 'Print or make a PDF…', icon: 'print', onClick: () => { setPlace({ sid: p.sid, pid: p.id }); setPrint('page'); } },
       ...(own ? ['sep' as const, { label: 'Delete page', icon: 'trash', danger: true, onClick: () => void removePage(p) }] : []),
     ];
   };
@@ -183,6 +190,17 @@ export function ClassNotebook({ classId, me, lessons, lessonsReady = true, archi
     window.addEventListener('keydown', key);
     return () => window.removeEventListener('keydown', key);
   }, [canPoint]);
+
+  // Ctrl+P prints the notebook, not the screen it is on.
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => {
+      if (e.key.toLowerCase() !== 'p' || !(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey || document.querySelector('[role=dialog]')) return;
+      e.preventDefault(); e.stopPropagation();
+      setPrint('page');
+    };
+    window.addEventListener('keydown', key, true);
+    return () => window.removeEventListener('keydown', key, true);
+  }, []);
 
   // Ctrl+Z is the page's own, wherever the cursor is in it.
   const keys = (e: React.KeyboardEvent) => {
@@ -235,7 +253,7 @@ export function ClassNotebook({ classId, me, lessons, lessonsReady = true, archi
     <EditorClassContext.Provider value={{ classId, classmates: [] }}>
       <div ref={root} className={'cnb' + (wide ? ' is-wide' : ' is-narrow') + (panel ? ' has-panel' : '')} style={{ ['--c' as string]: accent } as CSSProperties} onKeyDownCapture={keys}>
         {!bin && <NotebookBar page={page} editor={editor} writes={mayWrite} tool={tool} setTool={setTool} tab={bar} setTab={setBar} zoom={zoom} setZoom={setZoom} onFit={() => canvas.current?.fit()}
-          onNote={() => canvas.current?.newNote()} onPicture={() => setPicture(true)} onDefinition={() => setDefine(true)} onLink={onLink}
+          onNote={() => canvas.current?.newNote()} onPicture={() => setPicture(true)} onDefinition={() => setDefine(true)} onLink={onLink} onPrint={() => setPrint('page')}
           points={teacher} settings={mayWrite ? { open: onPane ? !!pane : settings, toggle: onPane ?? (() => { setSettings(!settings); setPanel(''); }) } : undefined}
           start={<>{onBack && <button type="button" className="cnb-to-task" onClick={onBack}><UiIcon name="back" size={16} /><span>Back to the task</span></button>}{wide ? null : <button type="button" className="cnb-where" aria-expanded={!!panel} onClick={() => { setPanel(panel ? '' : 'pages'); setSettings(false); }}><UiIcon name="notebook" size={18} /><span>{meta?.title || (meta ? 'Untitled page' : tab?.title ?? 'Sections')}</span></button>}</>}
           end={<><Status provider={page?.provider} /><People people={people} /></>} />}
@@ -258,6 +276,7 @@ export function ClassNotebook({ classId, me, lessons, lessonsReady = true, archi
           </>)}
         </div>
         {gone && <div className="cnb-gone" role="status">{gone.length > 1 ? `${gone.length} pages are in the bin` : `“${gone[0].title || 'Untitled page'}” is in the bin`}{teacher && <button type="button" className="btn link" onClick={() => { const g = gone; setGone(null); void Promise.all(g.map((p) => restorePage(classId, p, !tab?.hidden))).then(() => setPlace({ sid: g[0].sid, pid: g[0].id }), fail); }}>Put back</button>}</div>}
+        {print && <Suspense fallback={null}><PrintNotebook classId={classId} tabs={tabs} pages={tree.pages} page={meta} tab={tab} open={page} first={print} only={!!only} teacher={teacher} onClose={() => setPrint(null)} /></Suspense>}
         {picture && <PictureDialog classId="" onClose={() => setPicture(false)} pick={{ title: 'Add a picture', options: null, open: true, onPick: (src, about) => void fetch(src).then((r) => r.blob()).then((b) => canvas.current?.addPicture(b, about.alt, about.credit)).catch(fail) }} />}
         {editor && !editor.isDestroyed && <>
           <DefinitionPop editor={editor} open={define} onClose={() => setDefine(false)} />

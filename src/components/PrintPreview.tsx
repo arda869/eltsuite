@@ -8,7 +8,7 @@ import { UiIcon } from './UiIcon';
 const ZOOMS = [0.5, 0.75, 1, 1.25, 1.5, 2];
 const EDGE = 24, GAP = 20;
 
-export function PrintPreview({ draw, on }: { draw: () => Promise<string>; /** Changes when the pages do; '' when nothing prints. */ on: string }) {
+export function PrintPreview({ draw, on, none = 'Tick a version and its pages will appear here.' }: { /** What it says when nothing prints. */ none?: string; draw: () => Promise<string>; /** Changes when the pages do; '' when nothing prints. */ on: string }) {
   const desk = useRef<HTMLDivElement>(null), host = useRef<HTMLDivElement>(null);
   const frame = useRef<HTMLIFrameElement | null>(null);
   const tops = useRef<number[]>([]);
@@ -129,7 +129,7 @@ export function PrintPreview({ draw, on }: { draw: () => Promise<string>; /** Ch
     <section className="prv" aria-label="Preview">
       <div className="prv-desk" ref={desk} tabIndex={0} role="group" aria-label={pages ? `The pages as they will print, ${pages} in all` : 'The pages as they will print'} aria-busy={busy} onScroll={scrolled}>
         <div ref={host} className="prv-host" />
-        {!on && <p className="prv-say">Tick a version and its pages will appear here.</p>}
+        {!on && <p className="prv-say">{none}</p>}
       </div>
       {busy && <span className="prv-busy" role="status">{pages ? 'Updating the pages…' : 'Getting the pages ready…'}</span>}
       {failed && (

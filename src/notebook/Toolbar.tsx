@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
+import { keyLabel } from '../lib/keys';
 import type { Editor } from '@tiptap/react';
 import { Chevron } from '../components/Chevron';
 import { Glyph } from '../components/CommandIcons';
@@ -24,9 +25,9 @@ const SHAPES: { f: ShapeKind; label: string }[] = [{ f: 'line', label: 'Line' },
 const STYLES: [string, string, 1 | 2 | 3 | 0][] = [['Text', 'text', 0], ['Heading 1', 'heading', 1], ['Heading 2', 'heading', 2], ['Heading 3', 'heading', 3]];
 
 /** The notebook's bar: four groups of tools, one row at a time. `end`: what stays at the right of the tabs. */
-export function NotebookBar({ page, editor, writes, tool, setTool, tab, setTab, zoom, setZoom, onFit, onNote, onPicture, onDefinition, onLink, points, settings, start, end }: {
+export function NotebookBar({ page, editor, writes, tool, setTool, tab, setTab, zoom, setZoom, onFit, onNote, onPicture, onDefinition, onLink, onPrint, points, settings, start, end }: {
   page: PageDoc | null; editor: Editor | null; writes: boolean; tool: Tool; setTool: (t: Tool) => void; tab: BarTab; setTab: (t: BarTab) => void;
-  zoom: number; setZoom: (z: number) => void; onFit: () => void; onNote: () => void; onPicture: () => void; onDefinition: () => void; onLink: () => void; /** They may point (teachers). */ points?: boolean; /** The page's settings, in the pane at the right. */ settings?: { open: boolean; toggle: () => void }; start?: ReactNode; end?: ReactNode;
+  zoom: number; setZoom: (z: number) => void; onFit: () => void; onNote: () => void; onPicture: () => void; onDefinition: () => void; onLink: () => void; onPrint: () => void; /** They may point (teachers). */ points?: boolean; /** The page's settings, in the pane at the right. */ settings?: { open: boolean; toggle: () => void }; start?: ReactNode; end?: ReactNode;
 }) {
   const [, tick] = useState(0);
   useEffect(() => {
@@ -62,7 +63,7 @@ export function NotebookBar({ page, editor, writes, tool, setTool, tab, setTab, 
         {on === 'home' && <HomeTools e={e} onDefinition={onDefinition} onNote={onNote} />}
         {on === 'insert' && <InsertTools e={e} page={page} onNote={onNote} onPicture={onPicture} onLink={onLink} />}
         {on === 'draw' && <DrawTools tool={tool} setTool={setTool} />}
-        {on === 'view' && page && <ViewTools settings={settings} zoom={zoom} setZoom={setZoom} onFit={onFit} />}
+        {on === 'view' && page && <ViewTools onPrint={onPrint} settings={settings} zoom={zoom} setZoom={setZoom} onFit={onFit} />}
       </div>
     </div>
   );
@@ -172,7 +173,7 @@ function DrawTools({ tool, setTool }: { tool: Tool; setTool: (t: Tool) => void }
 type Pens = { pen: { c: string; s: number }; marker: { c: string; s: number }; shape: { f: ShapeKind; c: string; s: number } };
 const FIRST: Pens = { pen: { c: 'blue', s: 3.5 }, marker: { c: 'yellow', s: 20 }, shape: { f: 'rect', c: 'ink', s: 2 } };
 
-function ViewTools({ zoom, setZoom, onFit, settings }: { zoom: number; setZoom: (z: number) => void; onFit: () => void; settings?: { open: boolean; toggle: () => void } }) {
+function ViewTools({ onPrint, zoom, setZoom, onFit, settings }: { onPrint: () => void; zoom: number; setZoom: (z: number) => void; onFit: () => void; settings?: { open: boolean; toggle: () => void } }) {
   return <>
     {settings && <>
       <button type="button" className={'tool cnb-wide cnb-settings-btn' + (settings.open ? ' on' : '')} aria-expanded={settings.open} onClick={settings.toggle}><UiIcon name="settings" size={18} /> Page settings</button>
@@ -184,5 +185,7 @@ function ViewTools({ zoom, setZoom, onFit, settings }: { zoom: number; setZoom: 
       <ToolButton label="Zoom in" disabled={zoom >= 3} onClick={() => setZoom(Math.min(3, Math.floor(zoom * 10 + 1.01) / 10))}><UiIcon name="zoomIn" /></ToolButton>
       <ToolButton label="Fit the page to the screen" onClick={onFit}><UiIcon name="fitPage" /></ToolButton>
     </span>
+    <Sep />
+    <button type="button" className="tool cnb-wide" data-tip={`Print, or make a PDF (${keyLabel('Mod+P')})`} onClick={onPrint}><UiIcon name="print" size={18} /> Print</button>
   </>;
 }

@@ -1,0 +1,31 @@
+import * as Y from 'yjs';
+import type { JSONContent } from '@tiptap/core';
+import { yXmlFragmentToProsemirrorJSON } from 'y-prosemirror';
+import { readState } from '../collab/provider';
+import { pageKey } from './data';
+import type { Item, Look } from './pageDoc';
+
+// A page read once, without opening it: to print it, find words in it or look at how it was.
+export type ReadPage = { items: Item[]; look: Look; notes: Record<string, JSONContent> };
+
+export function pageOf(doc: Y.Doc): ReadPage {
+  const notes: ReadPage['notes'] = {}, items: Item[] = [];
+  doc.getMap<Y.Map<unknown>>('items').forEach((m, id) => {
+    if (!(m instanceof Y.Map) || !m.get('k')) return;
+    const text = m.get('text');
+    if (text instanceof Y.XmlFragment) notes[id] = yXmlFragmentToProsemirrorJSON(text) as JSONContent;
+    items.push({ ...Object.fromEntries([...m.entries()].filter(([k]) => k !== 'text')), id } as Item);
+  });
+  return { items: items.sort((a, b) => a.t - b.t || (a.id < b.id ? -1 : 1)), look: doc.getMap('look').toJSON() as Look, notes };
+}
+export async function readPage(classId: string, pid: string): Promise<ReadPage> {
+  const s = await readState(pageKey(classId, pid), true), doc = new Y.Doc();
+  if (s) Y.applyUpdate(doc, s);
+  const out = pageOf(doc);
+  doc.destroy();
+  return out;
+}
+
+const words = (n: JSONContent): string => (n.type === 'text' ? n.text ?? '' : n.type === 'hardBreak' ? ' ' : [n.attrs?.text, ...(n.content ?? []).map(words)].filter((x) => typeof x === 'string' && x).join(n.content?.some((c) => c.type === 'text') ? '' : ' '));
+export const wordsOf = (note: JSONContent | undefined) => (note ? words(note).replace(/\s+/g, ' ').trim() : '');
+export const hasWords = (note: JSONContent | undefined) => !!wordsOf(note) || !!note?.content?.some((c) => !['paragraph', 'heading'].includes(c.type ?? ''));
