@@ -1,6 +1,6 @@
-import { collection, deleteDoc, doc, getDoc, getDocs, serverTimestamp, updateDoc, type DocumentReference } from 'firebase/firestore';
-import { db } from './firebase';
-import { removeLearner, type Learner } from './learners';
+import { doc, serverTimestamp, updateDoc } from 'firebase/firestore';
+import { getFunctions, httpsCallable } from 'firebase/functions';
+import { app, db } from './firebase';
 import type { ClassDoc } from './classes';
 
 export const DELETE_AFTER_DAYS = 30;
@@ -13,39 +13,8 @@ export async function restoreClass(c: ClassDoc) {
   await updateDoc(doc(db, 'classes', c.id), { status: 'active', deletedAt: null });
 }
 
-async function deleteAll(refs: DocumentReference[]) {
-  for (let i = 0; i < refs.length; i += 20) await Promise.all(refs.slice(i, i + 20).map((r) => deleteDoc(r)));
+// Removes a class for good: learner accounts, answers, lessons, everything. The server does it
+// (functions/learners/class.js), because learners' private notes and receipts are closed to teachers.
+export async function purgeClass(c: ClassDoc) {
+  await httpsCallable<{ classId: string }, { deleted: boolean }>(getFunctions(app, 'us-central1'), 'deleteClass', { timeout: 540_000 })({ classId: c.id });
 }
-const docsOf = async (...path: [string, ...string[]]) => (await getDocs(collection(db, ...path))).docs.map((d) => d.ref);
-
-// Removes a class for good: learner accounts, answers, lessons, everything.
-export async function purgeClass(c: ClassDoc, onStep?: (s: string) => void) {
-  const id = c.id;
-  onStep?.('Removing learner accounts');
-  const learners = await getDocs(collection(db, 'classes', id, 'learners'));
-  for (const l of learners.docs) {
-    const pin = ((await getDoc(doc(db, 'classes', id, 'secrets', l.id))).data()?.pin as string) ?? '';
-    await removeLearner(c, { id: l.id, ...(l.data() as Omit<Learner, 'id'>) }, pin);
-  }
-  onStep?.('Removing lessons');
-  const items = await getDocs(collection(db, 'classes', id, 'items'));
-  for (const it of items.docs) {
-    const tasks = await getDocs(collection(db, 'classes', id, 'items', it.id, 'tasks'));
-    for (const t of tasks.docs) {
-      await deleteAll([...(await docsOf('classes', id, 'items', it.id, 'tasks', t.id, 'private')), ...(await docsOf('classes', id, 'items', it.id, 'tasks', t.id, 'versions'))]);
-    }
-    await deleteAll(tasks.docs.map((d) => d.ref));
-  }
-  await deleteAll(items.docs.map((d) => d.ref));
-  onStep?.('Removing answers and activity');
-  const boards = await getDocs(collection(db, 'classes', id, 'boards'));
-  for (const b of boards.docs) await deleteAll(await docsOf('classes', id, 'boards', b.id, 'posts'));
-  const threads = await getDocs(collection(db, 'classes', id, 'threads'));
-  for (const t of threads.docs) await deleteAll(await docsOf('classes', id, 'threads', t.id, 'posts'));
-  const nb = await getDocs(collection(db, 'classes', id, 'notebook'));
-  for (const e of nb.docs) await deleteAll(await docsOf('classes', id, 'notebook', e.id, 'history'));
-  for (const sub of ['answers', 'feedback', 'notices', 'picks', 'presence', 'live', 'avatars', 'media', 'topics', 'secrets', 'members', 'boards', 'threads', 'annotations', 'announcements', 'groupSets', 'levelChoices', 'examRuns', 'surveyResponses', 'surveyDone', 'surveyResults', 'notebook', 'myNotes', 'attendance', 'mistakes', 'recaps']) await deleteAll(await docsOf('classes', id, sub));
-  await deleteDoc(doc(db, 'classCodes', c.classCode));
-  await deleteDoc(doc(db, 'classes', id));
-}
-

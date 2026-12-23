@@ -8939,6 +8939,7 @@ const J = {
       const c = { id: 'delete-check', teacherId: 'teacher1', name: 'Deletion check', level: 'B1', themeColor: 'flame', classCode: 'DELETECHK', status: 'deleted' };
       fs['classes/delete-check'] = c;
       fs['classCodes/DELETECHK'] = { classId: c.id, roster: [] };
+      fs['classes/delete-check/myNotes/n1'] = { uid: 'someone', kind: 'flash' };
       localStorage.setItem('mockfs', JSON.stringify(fs));
       sessionStorage.setItem('mockfs-faults', JSON.stringify([{ op: 'delete', path: 'classCodes/DELETECHK', count: 1, code: 'unavailable' }]));
       const { purgeClass } = await import('/src/lib/deletion.ts');
@@ -8947,9 +8948,38 @@ const J = {
       const remained = !!JSON.parse(localStorage.getItem('mockfs'))['classes/delete-check'];
       sessionStorage.removeItem('mockfs-faults');
       await purgeClass(c);
-      return { failed, remained, removed: !JSON.parse(localStorage.getItem('mockfs'))['classes/delete-check'] };
+      return { failed, remained, removed: !Object.keys(JSON.parse(localStorage.getItem('mockfs'))).some((k) => k.startsWith('classes/delete-check')) };
     });
     if (!result.failed || !result.remained || !result.removed) throw Error('Class deletion did not stop and recover: ' + JSON.stringify(result));
+    return s;
+  },
+  'Recently deleted classes wait behind a quiet link, and go for good': async b => {
+    const s = await session(b);
+    await s.p.evaluate(() => {
+      const fs = JSON.parse(localStorage.getItem('mockfs'));
+      const day = 86400000;
+      const put = (id, name, ago) => { fs['classes/' + id] = { teacherId: 'teacher1', name, level: 'B1', themeColor: 'flame', classCode: id.toUpperCase(), status: 'deleted', deletedAt: { __ts: Date.now() - ago * day }, createdAt: { __ts: Date.now() - 60 * day } }; fs['classCodes/' + id.toUpperCase()] = { classId: id, roster: [] }; fs[`classes/${id}/surveyDone/a`] = { uid: 'x' }; };
+      put('bin-old', 'Old class', 40); put('bin-a', 'Autumn class', 3); put('bin-b', 'Spring class', 12);
+      localStorage.setItem('mockfs', JSON.stringify(fs));
+    });
+    await s.p.goto(BASE + '/classes', { waitUntil: 'load' });
+    const has = (id) => s.p.evaluate((id) => Object.keys(JSON.parse(localStorage.getItem('mockfs'))).some((k) => k.startsWith('classes/' + id)), id);
+    // The class past its 30 days goes by itself; the others are out of sight until asked for.
+    const link = s.p.getByRole('button', { name: 'Recently deleted (2)' });
+    await link.waitFor();
+    if (await has('bin-old')) throw Error('A class past its 30 days was left behind.');
+    if (await s.p.getByText('Autumn class').count()) throw Error('Deleted classes show on the Classes page.');
+    await link.click();
+    const w = s.p.getByRole('dialog', { name: 'Recently deleted' });
+    await w.getByText('Goes for good in 27 days').waitFor();
+    await w.getByRole('button', { name: 'Restore Autumn class' }).click();
+    await s.p.locator('.class-card', { hasText: 'Autumn class' }).waitFor();
+    await w.getByRole('button', { name: 'Delete Spring class for good' }).click();
+    await s.p.getByRole('alertdialog').or(s.p.getByRole('dialog', { name: /Delete Spring class for good/ })).getByRole('button', { name: /^Delete/ }).last().click();
+    await w.getByText('No deleted classes.').waitFor();
+    if (await has('bin-b')) throw Error('“Delete for good” left some of the class behind.');
+    await w.getByRole('button', { name: 'Close' }).click();
+    if (await s.p.getByRole('button', { name: /Recently deleted/ }).count()) throw Error('An empty Recently deleted still shows.');
     return s;
   },
   'Lesson editor blocks task switching after a failed save and restores the draft': async b => {

@@ -9522,6 +9522,14 @@ details[open] > summary.chevron-after::after { transform: rotate(180deg); }
 .th-need.wait:hover { background: color-mix(in srgb, #c8764a 24%, var(--paper, #fff)); }
 .th-card-actions { display: flex; align-items: center; gap: 8px; }
 .th-card-actions .btn { min-height: 30px; }
+/* Deleted classes wait behind one quiet link, at the end of the page. */
+.th-deleted { align-self: flex-start; margin-top: 8px; color: var(--muted); font-weight: 400; }
+.th-bin { list-style: none; margin: 0; padding: 0; }
+.th-bin li { display: flex; align-items: center; gap: 8px; padding: 8px 0; }
+.th-bin li + li { border-top: 1px solid var(--line); }
+.th-bin li > span { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.th-bin li b { font-weight: 600; overflow-wrap: anywhere; }
+.th-bin .btn { flex: none; }
 @media (max-width: 760px) { .th-today { grid-template-columns: 1fr; } .th-next-actions .th-teach { margin-left: 0; } }
 
 /* Learner home: My words (board 17 D) */

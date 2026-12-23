@@ -17,6 +17,7 @@ import { Loader } from '../components/Loader';
 import { acceptInvite, declineInvite, emailKey, syncLiveTeachers, useInvites, useTeacherClasses } from '../lib/coteach';
 import { TopBar } from '../components/TopBar';
 import { MainNav } from './ColleaguesPage';
+import { Window } from '../components/Window';
 import { NewClassDialog } from '../components/NewClassDialog';
 import { LearnerActivity } from '../components/LearnerActivity';
 import { classNeeds, needsLabels, type NeedsAnswer } from '../lib/needs';
@@ -74,6 +75,8 @@ export function TeacherHome() {
   const [error, setError] = useState('');
   const [creating, setCreating] = useState(false);
   const [showArchived, setShowArchived] = useState(false);
+  const [showDeleted, setShowDeleted] = useState(false);
+  const [deleteError, setDeleteError] = useState('');
   const [demoStep, setDemoStep] = useState('');
   async function makeDemo() {
     if (!user) return;
@@ -120,13 +123,21 @@ export function TeacherHome() {
     if (!due.length || purging) return;
     (async () => {
       for (const c of due) {
-        setPurging(c.name);
-        await purgeClass(c).catch((e) => { console.error(e); setError(`Could not finish deleting ${c.name}. Its remaining records are still available for retry.`); });
+        setPurging(c.id);
+        // The teacher didn’t ask for this just now, so a failure waits quietly for the next visit.
+        await purgeClass(c).catch(console.error);
       }
       setPurging('');
     })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [deleted.length]);
+  const deleteNow = async (c: ClassDoc) => {
+    if (!(await ask(`Delete ${c.name} for good? Its lessons, learner accounts and answers go too. You can’t undo this.`))) return;
+    setDeleteError('');
+    setPurging(c.id);
+    await purgeClass(c).catch((e) => { console.error(e); setDeleteError(`We couldn’t finish deleting ${c.name}. It’s still here. Check your connection and try again.`); });
+    setPurging('');
+  };
   const { items, live } = useClassDetails(active.map((c) => c.id));
   const waiting = useClassWaiting(active.map((c) => c.id));
   // Work from before the counts began is flagged once, in the classes I can mark.
@@ -370,40 +381,6 @@ export function TeacherHome() {
             </div>
           )}
 
-          {deleted.length > 0 && (
-            <section style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-              <span className="eyebrow" style={{ fontSize: 11 }}>
-                Recently deleted
-              </span>
-              {purging && <span className="hint">Removing {purging} for good…</span>}
-              {deleted.map((c) => (
-                <div key={c.id} className="row-between" style={{ maxWidth: 640 }}>
-                  <span style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}>
-                    <span style={{ fontFamily: 'var(--serif)', fontSize: 14, color: 'var(--muted)' }}>{c.name}</span>
-                    <span className="hint">removed for good in {daysLeft(c)} {daysLeft(c) === 1 ? 'day' : 'days'}</span>
-                  </span>
-                  <span style={{ display: 'flex', gap: 6 }}>
-                    <button className="btn small-btn" onClick={() => restoreClass(c)}>
-                      Restore
-                    </button>
-                    <button
-                      className="btn small-btn danger"
-                      disabled={!!purging}
-                      onClick={async () => {
-                        if (!(await ask(`Delete ${c.name} for good? You can’t undo this.`))) return;
-                        setPurging(c.name);
-                        await purgeClass(c).catch((e) => { console.error(e); setError(`Could not finish deleting ${c.name}. Try again when your connection returns.`); });
-                        setPurging('');
-                      }}
-                    >
-                      Delete now
-                    </button>
-                  </span>
-                </div>
-              ))}
-            </section>
-          )}
-
           {showArchived && archived.length > 0 && (
             <section style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
               <span className="eyebrow" style={{ fontSize: 11 }}>
@@ -424,6 +401,10 @@ export function TeacherHome() {
               ))}
             </section>
           )}
+
+          {deleted.length > 0 && (
+            <button type="button" className="btn small-btn link th-deleted" onClick={() => { setDeleteError(''); setShowDeleted(true); }}>Recently deleted ({deleted.length})</button>
+          )}
         </main>
 
         {active.length > 0 && (
@@ -432,6 +413,27 @@ export function TeacherHome() {
           </aside>
         )}
       </PageFrame>
+
+      {showDeleted && (
+        <Window title="Recently deleted" sub={`Classes stay here for ${DELETE_AFTER_DAYS} days. Then they go for good.`} onClose={() => setShowDeleted(false)}>
+          {deleteError && <p className="error" role="alert">{deleteError}</p>}
+          {!deleted.length && <p className="hint">No deleted classes. A class you delete waits here in case you want it back.</p>}
+          <ul className="th-bin">
+            {deleted.map((c) => (
+              <li key={c.id}>
+                <span>
+                  <b>{c.name}</b>
+                  <span className="hint" role={purging === c.id ? 'status' : undefined}>
+                    {purging === c.id ? 'Deleting for good…' : daysLeft(c) ? `Goes for good in ${daysLeft(c)} ${daysLeft(c) === 1 ? 'day' : 'days'}` : 'Goes for good today'}
+                  </span>
+                </span>
+                <button type="button" className="btn small-btn" aria-label={`Restore ${c.name}`} disabled={purging === c.id} onClick={() => void restoreClass(c).catch((e) => { console.error(e); setDeleteError(`We couldn’t restore ${c.name} just now. Check your connection and try again.`); })}>Restore</button>
+                <button type="button" className="btn small-btn danger" aria-label={`Delete ${c.name} for good`} disabled={!!purging} onClick={() => void deleteNow(c)}>Delete for good</button>
+              </li>
+            ))}
+          </ul>
+        </Window>
+      )}
 
       {creating && user && (
         <NewClassDialog
