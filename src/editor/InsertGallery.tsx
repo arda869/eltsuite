@@ -6,6 +6,8 @@ import { pairPreviews } from '../communicative/pairGallery';
 import { AddWindow } from '../components/AddWindow';
 import { UiIcon } from '../components/UiIcon';
 import { REDRAWN } from './addPictures';
+import { MINI_GAMES } from '../minigames/model';
+import { WORLDS } from '../minigames/worlds';
 import { ReadingSample } from './ReadingSample';
 import { BOX_STYLES } from './TextBox';
 import { ADD_CARDS, ADD_GROUPS, ADD_TITLE, TRY_WORDS, addLabel, addName, cardOfKey, everyday, groupOf, hiddenGroups, kindOfKey, liveKinds, paperWord, screenAndPaper, type AddCard, type AddGroupId, type AddHost, type AddKind } from './addCatalogue';
@@ -827,6 +829,7 @@ Object.assign(PREVIEW, {
  'learner-development':()=> <Box label="Evidence over time"><Sent>First attempt → revision</Sent><Sent>What changed? <Gap w={60}/></Sent></Box>,
  research:()=> <Box label="A classroom inquiry"><Sent>Question → evidence → insight</Sent><Line w="85%" faint/></Box>,
 });
+for (const g of MINI_GAMES) PREVIEW['mini-' + g.k] = () => <img className="gl-world" src={WORLDS[g.k]} alt="" loading="lazy" />;
 for(const form of STUDIO_FORMS)PREVIEW['studio-'+form.kind]=()=> <Box label={form.name} tone="grey">{form.fields.slice(0,2).map(([key,label])=><Sent key={key}>{label}<Gap w={45}/></Sent>)}</Box>;
 // ------------------------------------------------------------------ pictures
 

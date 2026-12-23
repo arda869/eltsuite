@@ -1,7 +1,7 @@
 /* The minigames' own look: rounded letters, glass buttons and a cream plate, over a world that fills the screen.
    The frame everyone shares stands inside it (shape.ts); what is read and pressed round it is placed here. */
 @font-face { font-family: 'Lilita One'; src: url('/fonts/lilita/LilitaOne-Regular.ttf') format('truetype'); font-display: swap; }
-.mini-outer { width: 100%; min-height: 300px; }
+.mini-outer { width: 100%; min-height: 260px; }
 .mini-outer.is-fill { height: 100%; }
 .mini-none { margin: 0; padding: 32px 16px; text-align: center; color: #66615b; }
 .mini { --m-ink: #43264a; position: relative; width: 100%; height: 100%; overflow: hidden; border-radius: 16px; box-sizing: border-box; color: #fff; font-family: 'Lilita One', Karla, sans-serif; font-size: 18px; line-height: 1.2; letter-spacing: 0.2px; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; outline: none; isolation: isolate; border: 0; padding: 0; margin: 0; background: #7cc6f5; }
@@ -10,6 +10,7 @@
 .mini-safe { position: absolute; visibility: hidden; pointer-events: none; padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
 .mini .mini-said { position: absolute !important; width: 1px; height: 1px; margin: -1px !important; overflow: hidden; clip-path: inset(50%); white-space: nowrap; font-weight: inherit; }
 .mini-back { position: absolute; inset: 0; background: linear-gradient(#2f8fe6, #9bdcff 62%, #e6f3ff); }
+html:root .mini-back img { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; margin: 0; border-radius: 0; object-fit: cover; }
 .mini[data-game='maze'] .mini-back { background: linear-gradient(#1a1147, #3d2a86); }
 .mini-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 .mini-frame { position: absolute; }
@@ -111,3 +112,12 @@
 .mini-listen { min-height: 48px; margin: 0; padding: 4px 24px; border: 0; border-radius: 24px; color: #43264a; font: inherit; font-size: 20px; cursor: pointer; background: linear-gradient(#ffe9a6, #ffc53d); box-shadow: inset 0 -4px 0 #d9952a; }
 .mini-listen:disabled { opacity: 0.6; cursor: default; }
 .mini-again li b:has(+ span:empty) { max-width: 100%; }
+
+/* The class leaderboard, with the result. */
+.mini .mini-board { width: 100%; margin: 8px 0 0; text-align: left; }
+.mini .mini-board h4 { margin: 0 0 4px; }
+.mini .mini-board ol { margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; }
+.mini .mini-board li { display: grid; grid-template-columns: 20px minmax(0, 1fr) auto; gap: 8px; margin: 0; padding: 2px 12px; border-radius: 12px; font-size: 16px; line-height: 24px; background: #fff; }
+.mini .mini-board li.is-me { background: #ffe08a; }
+.mini-board b, .mini-board i { font-weight: 400; font-style: normal; }
+.mini-board span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }

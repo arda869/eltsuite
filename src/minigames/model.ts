@@ -18,21 +18,28 @@ export type MiniGame = { game: MiniKind; title: string; items: MiniItem[]; setti
 // What a finished game hands back. missed holds the words that took more than one try.
 export type MiniResult = { score: number; right: number; total: number; seconds: number; missed: string[] };
 
-// labels: what the two columns are called, where they aren't a word and its clue. group: the part of the start page and
-// the settings a game stands in; one that says nothing is a word game. optional: the second column can be left empty.
+// labels: what the two columns are called, where they aren't a word and its clue. group: the part of the start
+// page and the settings a game stands in; one that says nothing is a word game. words: what else a teacher may
+// search for. about: what Add says about it, in two or three short sentences.
+// optional: the second column can be left empty.
 export type MiniGroup = 'words' | 'sentences' | 'sounds';
-export const MINI_GAMES: { k: MiniKind; name: string; line: string; min: number; labels?: [string, string]; group?: MiniGroup; optional?: true }[] = [
-  { k: 'bridge', name: 'Word bridge', line: 'Spell the word to build the bridge.', min: 1 },
-  { k: 'popup', name: 'Pop-ups', line: 'Words pop up. Tap the one that fits the clue.', min: 3 },
-  { k: 'maze', name: 'Maze run', line: 'Run to the right word before you’re caught.', min: 4 },
+export const MINI_GROUPS: { k: MiniGroup; name: string }[] = [{ k: 'words', name: 'Words' }, { k: 'sentences', name: 'Sentences' }, { k: 'sounds', name: 'Sounds and speaking' }];
+export const MINI_GAMES: { k: MiniKind; name: string; line: string; min: number; labels?: [string, string]; group?: MiniGroup; words?: string[]; about?: string; optional?: true }[] = [
+  { k: 'bridge', name: 'Word bridge', line: 'Spell the word to build the bridge.', min: 1, words: ['spelling', 'spell', 'letters', 'guess the word', 'hangman'], about: 'Learners read the clue and spell the word, letter by letter. Each right letter lays a plank, and the bridge falls away behind them. You see each answer as they play.' },
+  { k: 'popup', name: 'Pop-ups', line: 'Words pop up. Tap the one that fits the clue.', min: 3, words: ['match', 'meaning', 'quick'], about: 'Learners read the clue and tap the word that fits before it ducks away. The other words in your list are the wrong answers. You see each answer as they play.' },
+  { k: 'maze', name: 'Maze run', line: 'Run to the right word before you’re caught.', min: 4, words: ['match', 'meaning', 'chase'], about: 'Learners read the clue and run through a maze to the word that fits, away from the chasers. The other words in your list are the wrong answers. You see each answer as they play.' },
   { k: 'safari', name: 'Sound safari', line: 'Hear a word, then photograph the animal that carries it.', min: 2, labels: ['Word', 'Similar word'], group: 'sounds' },
   { k: 'drums', name: 'Stress drums', line: 'Tap the rhythm of a word. The strong syllable goes on the big drum.', min: 1, labels: ['Word', 'Stress pattern'], group: 'sounds' },
   { k: 'potato', name: 'Hot potato', line: 'Say an answer, then pass the potato before it goes off.', min: 1, labels: ['Topic', 'Example'], group: 'sounds', optional: true },
-  { k: 'train', name: 'Sentence train', line: 'Couple the words in order before the train leaves.', min: 1, labels: ['Sentence', 'Clue'], group: 'sentences', optional: true },
-  { k: 'bugs', name: 'Bug hunt', line: 'Find the bugs that sit on mistakes, and mend the sentence.', min: 1, labels: ['Correct sentence', 'Sentence with a mistake'], group: 'sentences' },
-  { k: 'echo', name: 'Echo cave', line: 'Hear a sentence, then rebuild it as its echo fades.', min: 1, labels: ['Sentence', 'Clue'], group: 'sentences', optional: true },
+  { k: 'train', name: 'Sentence train', line: 'Couple the words in order before the train leaves.', min: 1, labels: ['Sentence', 'Clue'], group: 'sentences', optional: true, words: ['word order', 'unscramble', 'jumbled'], about: 'Learners couple the words in order, and the train pulls away with the sentence. It leaves without them if they take too long. You see each answer as they play.' },
+  { k: 'bugs', name: 'Bug hunt', line: 'Find the bugs that sit on mistakes, and mend the sentence.', min: 1, labels: ['Correct sentence', 'Mistaken sentence'], group: 'sentences', words: ['error correction', 'mistakes', 'grammar', 'proofreading'], about: 'Learners look for the bugs that sit on mistakes, and choose the right words. Some bugs sit on words that are fine. You see each answer as they play.' },
+  { k: 'echo', name: 'Echo cave', line: 'Hear a sentence, then rebuild it as its echo fades.', min: 1, labels: ['Sentence', 'Clue'], group: 'sentences', optional: true, words: ['dictation', 'listening', 'word order'], about: 'Learners hear a sentence and rebuild it from bubbles while the words fade. You choose how many times they can hear it. You see each answer as they play.' },
 ];
 export const MINI_SETTINGS: MiniSettings = { time: 0, lives: 3, shuffle: true, sound: true };
+export const miniLabels = (k: string): [string, string] => MINI_GAMES.find((g) => g.k === k)?.labels ?? ['Word', 'Clue'];
+export const miniGroup = (k: string): MiniGroup => MINI_GAMES.find((g) => g.k === k)?.group ?? 'words';
+// The groups that have a game, each with its games.
+export const miniGroups = () => MINI_GROUPS.map((g) => ({ ...g, games: MINI_GAMES.filter((x) => miniGroup(x.k) === g.k) })).filter((g) => g.games.length);
 export const miniName = (k: string) => MINI_GAMES.find((g) => g.k === k)?.name ?? 'Minigame';
 export const newMini = (game: MiniKind = 'bridge'): MiniGame => ({ game, title: '', items: [{ w: '', c: '' }, { w: '', c: '' }, { w: '', c: '' }, { w: '', c: '' }], settings: { ...MINI_SETTINGS } });
 // The words that can be played: a word and its clue, both written. `game` says which game they are for: in some the

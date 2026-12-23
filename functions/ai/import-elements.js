@@ -34,6 +34,11 @@ const OLD_BOARD_STYLE={spiral:'snake',path:'snake',track:'ring',circles:'ring',b
 export function withoutRetiredKinds(elements=[]){
  return elements.map(e=>{
   if(e?.kind==='ca-board'&&typeof e.data?.boardStyle==='string'&&Object.hasOwn(OLD_BOARD_STYLE,e.data.boardStyle))return {...e,data:{...e.data,boardStyle:OLD_BOARD_STYLE[e.data.boardStyle]}};
+  // Hangman became the minigame Word bridge: the same words and clues, spelled letter by letter.
+  if(e?.kind==='ca-hangman'){
+   const items=(Array.isArray(e.data?.cards)?e.data.cards:[]).map(card=>({word:String(card?.title??'').trim().slice(0,200),clue:String(card?.clue||card?.text||'').trim().slice(0,1000)})).filter(x=>x.word);
+   if(items.length)return {...e,kind:'minigame',prompt:[e.prompt,e.data?.instruction].map(x=>String(x??'').trim()).filter(Boolean).join('\n\n'),data:{game:'bridge',title:'',items}};
+  }
   if(e?.kind!=='ca-caseConference')return e;
   const d=e.data??{},cards=Array.isArray(d.cards)?d.cards:[];
   const line=card=>[card.title,card.text].map(x=>String(x??'').trim()).filter(Boolean).join(': ');
@@ -77,7 +82,11 @@ export function importRequirements(elements=[]){
    if(kind==='survey'&&cards.some(card=>card.options.length<2||card.options.some(option=>!option.trim())))return [...explicit,'Give each survey question at least two answers before starting.'];
    if(kind==='sealedBids'&&cards.some(card=>card.verdict==='incorrect'&&!card.correction?.trim()))return [...explicit,'Sealed bids: give the correct version of each incorrect sentence before starting.'];
    if(kind==='pairedCrossword'&&cards.filter(card=>String(card.title??'').replace(/[^\p{L}]/gu,'').length>=2).length<2)return [...explicit,'Paired crossword: add at least two words that share a letter before starting.'];
-   if(kind==='hangman'&&cards.some(card=>!/[a-z]/i.test(String(card.title??'').normalize('NFD'))))return [...explicit,'Hangman: write a word on each card before starting.'];
+  }
+  if(e.kind==='minigame'){
+   const least={popup:3,maze:4}[d.game]??1,words=(d.items??[]).filter(x=>/\p{L}/u.test(x.word));
+   if(words.length<least)return [...explicit,least===1?'Minigame: write a word before starting.':`Minigame: this game needs at least ${least} words before starting.`];
+   if(d.items.some(x=>!x.clue.trim()))return [...explicit,'Minigame: write a clue for each word before starting.'];
   }
   if(e.kind==='calendar-pair'&&d.freeA.filter(x=>d.freeB.includes(x)).length!==1)return [...explicit,'Find a time together: give both learners free times, with exactly one time when both are free, before making this task visible.'];
   if(e.kind==='collab'&&e.data.scope==='group')return [...explicit,'Shared document: create the class groups or choose whole-class collaboration before making this task visible.'];
@@ -143,6 +152,8 @@ export function nativeImportedElements(elements=[],prefix='import',{addBank=true
    nodes=[...paragraphs(e.prompt),{type:'survey',attrs:{id,title:d.title,anonymous:true,mode:'scored',questions,profiles:d.results.map((r,j)=>({id:id+'_p'+j,from:Math.min(r.from,r.to),to:Math.max(r.from,r.to),name:r.name,text:r.text}))}}];
   }
   else if(e.kind==='flashdeck')nodes=[...paragraphs(e.prompt),{type:'flashDeck',attrs:{id,deck:{setId:'',title:'Flashcards',cfg:{fields:[{id:'word',name:'Front',type:'text'},{id:'meaning',name:'Back',type:'text'}],front:['word'],back:['meaning'],look:{style:'classic',font:'serif',size:'m',pic:'top',align:'center'}},cards:d.cards.map((c,j)=>({id:id+'_c'+j,order:j,f:{word:c.front,meaning:c.back}})),copiedAt:0},use:{ways:['flashcards','match'],who:'individual',ask:'back'}}}];
+  // The same shape as newMini() in src/minigames/model.ts; the player fills in any setting left out.
+  else if(e.kind==='minigame')nodes=[...paragraphs(e.prompt),{type:'miniGame',attrs:{id,mini:{game:d.game,title:d.title,items:d.items.map(x=>({w:x.word.trim(),c:x.clue.trim()})),settings:{time:0,lives:3,shuffle:true,sound:true}},board:false}}];
   else if(['drawcard','wheel','boxes'].includes(e.kind))nodes=[...paragraphs(e.prompt),{type:'randomPick',attrs:{id,mode:e.kind==='drawcard'?'cards':e.kind,repeat:d.repeat,play:'own',whoDraws:'teacher'},content:d.cards.map(c=>({type:'pickCard',attrs:{title:c.title},content:paragraphs(c.text)}))}];
   else if(e.kind==='speaking')nodes=[...paragraphs(e.prompt),{type:'speakingPractice',attrs:{id,...d,contextSeeded:true,contextApplied:true,feedbackMode:'task',focusOptions:[d.focus],lessonId:''}}];
   else if(e.kind.startsWith('ca-')){

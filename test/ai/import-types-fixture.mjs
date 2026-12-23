@@ -28,6 +28,7 @@ const data={
  'pq-crossword':{words:[{word:'CAT',clue:'A small pet that says meow.'},{word:'CAR',clue:'A vehicle with four wheels.'},{word:'TRAIN',clue:'It travels on rails.'}],from:''},
  'pq-wordsearch':{words:[{word:'ELEPHANT',clue:'A large animal with a trunk.'},{word:'CROCODILE',clue:'An animal with sharp teeth.'},{word:'BUTTERFLY',clue:'An insect with colourful wings.'}],from:''},
  survey:{title:'Class feedback',anonymous:true,questions:[{type:'single',prompt:'Choose a topic.',options:['Travel','Food'],max:5,low:'',high:''}]},
+ minigame:{game:'bridge',title:'',items:[{word:'airport',clue:'A place where planes land.'},{word:'ticket',clue:'You need it to travel.'}]},
  flashdeck:{cards:[{front:'take off',back:'leave the ground'},{front:'look after',back:'take care of'}]},
  drawcard:{repeat:false,cards:[{title:'A',text:'Describe a favourite place.'},{title:'B',text:'Describe a favourite meal.'}]},wheel:{repeat:false,cards:[{title:'A',text:'Talk about travel.'},{title:'B',text:'Talk about food.'}]},boxes:{repeat:false,cards:[{title:'A',text:'Describe a friend.'},{title:'B',text:'Describe a pet.'}]},
  speaking:{title:'Make a plan',scenario:'You and a friend choose an afternoon activity.',focus:'Ask for clarification.',learnerRole:'A friend making plans',partnerRole:'A friend with another idea',level:'A2',seconds:120},
@@ -40,7 +41,7 @@ const data={
  'tt-custom':{title:'Observation notes',fields:[{label:'Evidence observed',kind:'long',hint:'Record what happened, not an interpretation.',value:''}]}
 };
 for(const kind of ['analysis','plan','observe','loop','rehearsal','exam','reflection'])data['tt-'+kind]={title:'Teacher development',mode:'complete',fields:[]};
-for(const kind of ['board','bingo','dominoes','memory','strips','cue','survey','findSomeone','ranking','opinion','spot','taboo','speaking','guessChart','languageMaze','logicGrid','formFill','sealedBids','compareAccounts','findPartner','backToBoard','pairedCrossword','hangman','passWrite','tiles','snap','counters']){
+for(const kind of ['board','bingo','dominoes','memory','strips','cue','survey','findSomeone','ranking','opinion','spot','taboo','speaking','guessChart','languageMaze','logicGrid','formFill','sealedBids','compareAccounts','findPartner','backToBoard','pairedCrossword','passWrite','tiles','snap','counters']){
  const value=newImportElement('ca-'+kind).data;
  value.cards=value.cards.map((card,n)=>({...card,title:'Card '+(n+1),text:'Discuss this place.',...('match'in card?{match:'Matching place '+(n+1)}:{}),...('options'in card?{options:['Yes','No']}:{}),...('picture'in card&&kind==='spot'?{picture:'https://example.com/spot-'+n+'.png',alt:'Version '+(n+1)}:{})}));
  if(kind==='spot')value.differences=[{x:35,y:45,radius:5,label:'Changed sign'}];
@@ -50,7 +51,6 @@ for(const kind of ['board','bingo','dominoes','memory','strips','cue','survey','
  if(kind==='sealedBids')value.budget=300;
  if(kind==='sealedBids')value.cards=value.cards.map((card,n)=>n%2?{...card,verdict:'incorrect',correction:'Corrected place '+(n+1)}:{...card,verdict:'correct',correction:''});
  if(kind==='pairedCrossword')value.cards=value.cards.map((card,n)=>({...card,title:['airport','train','port','taxi','rail','bike'][n%6]+(n>5?String.fromCharCode(97+n):''),clue:'A word about travel.'}));
- if(kind==='hangman')value.cards=value.cards.map(card=>({...card,clue:'A place in town.'}));
  if(kind==='counters'){value.cards[0].special='start';value.cards.at(-1).special='finish';}
  data['ca-'+kind]=value;
 }

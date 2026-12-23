@@ -7,6 +7,8 @@ import { naturalHeight, shapeOf, type Edges, type Shape } from './shape';
 import { Sounds } from './sound';
 import { loadFrom, MiniVoice, SAYS, saidIn, type Load } from './voice';
 import type { Hit, Move, World, WorldApi } from './world';
+import { MINI_WHOLE } from './together';
+import { WORLDS } from './worlds';
 import type { Engine } from './three/engine';
 import './minigames.css';
 
@@ -34,8 +36,8 @@ export type MiniPlayerProps = {
   fill?: boolean;
   /** To look at, not to play. */
   still?: boolean;
-  /** Stands with the result (the class's leaderboard). */
-  aside?: ReactNode;
+  /** Stands with the result (the class's leaderboard), and where this learner is in it now (“2nd”). */
+  aside?: ReactNode; place?: string;
 };
 
 const Icon = ({ d, fill }: { d: string; fill?: boolean }) => <svg width="20" height="20" viewBox="0 0 24 24" fill={fill ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth={fill ? 0 : 2.4} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={d} /></svg>;
@@ -48,7 +50,7 @@ const calmNow = () => typeof window !== 'undefined' && window.matchMedia('(prefe
 const canDraw = () => { if ((window as { __miniPlain?: boolean }).__miniPlain) return false; try { const gl = document.createElement('canvas').getContext('webgl2'); gl?.getExtension('WEBGL_lose_context')?.loseContext(); return !!gl; } catch { return false; } };
 const NOBODY: MiniPerson[] = [];
 
-export function MiniPlayer({ game, onAnswer, onDone, start = false, saved, onPlay, seed: givenSeed, me = '', people = NOBODY, clock = Date.now, space, load, fill = false, still = false, aside }: MiniPlayerProps) {
+export function MiniPlayer({ game, onAnswer, onDone, start = false, saved, onPlay, seed: givenSeed, me = '', people = NOBODY, clock = Date.now, space, load, fill = false, still = false, aside, place = '' }: MiniPlayerProps) {
   const [ownSeed] = useState(() => Math.random().toString(36).slice(2, 10));
   const seed = givenSeed ?? ownSeed, words = useMemo(() => wordsOf(game), [game]), kind = kindOf(game.game), held = !!onPlay, others = people.filter((p) => p.id !== me).length;
   const [own, setOwn] = useState<MiniPlay | null>(null);
@@ -58,6 +60,7 @@ export function MiniPlayer({ game, onAnswer, onDone, start = false, saved, onPla
   const [loud, setLoud] = useState(game.settings.sound), [full, setFull] = useState(false);
   const [size, setSize] = useState({ w: 0, h: 0, safe: { top: 0, right: 0, bottom: 0, left: 0 } as Edges });
   const [width, setWidth] = useState(0), [screen, setScreen] = useState(() => (typeof window === 'undefined' ? 800 : window.innerHeight));
+  const [spare, setSpare] = useState(0);
   const outer = useRef<HTMLDivElement>(null), root = useRef<HTMLDivElement>(null), canvas = useRef<HTMLCanvasElement>(null), safe = useRef<HTMLSpanElement>(null), layer = useRef<HTMLDivElement>(null);
   const engine = useRef<Engine | null>(null), world = useRef<World | null>(null), sounds = useRef<Sounds>(), voice = useRef<MiniVoice | null>(null);
   // For somebody who can't hear, and for a device that has no voice: the word is shown for a moment instead of said.
@@ -139,12 +142,13 @@ export function MiniPlayer({ game, onAnswer, onDone, start = false, saved, onPla
     if (!o || !r) return;
     const look = () => {
       const s = safe.current ? getComputedStyle(safe.current) : null, n = (v?: string) => (r.matches('.is-full') ? parseFloat(v ?? '') || 0 : 0);
-      setWidth(o.clientWidth); setScreen(window.innerHeight);
+      setWidth(o.clientWidth); setScreen(window.innerHeight); if (!r.matches('.is-full')) setSpare(spareIn(o, part));
       const next = { w: r.clientWidth, h: r.clientHeight, safe: { top: n(s?.paddingTop), right: n(s?.paddingRight), bottom: n(s?.paddingBottom), left: n(s?.paddingLeft) } };
       setSize((was) => (JSON.stringify(was) === JSON.stringify(next) ? was : next));
     };
+    const part = partOf(o);
     look();
-    const watch = new ResizeObserver(look); watch.observe(o); watch.observe(r);
+    const watch = new ResizeObserver(look); watch.observe(o); watch.observe(r); if (part) watch.observe(part);
     window.addEventListener('resize', look);
     return () => { watch.disconnect(); window.removeEventListener('resize', look); };
   }, [full, words.length]);
@@ -159,6 +163,8 @@ export function MiniPlayer({ game, onAnswer, onDone, start = false, saved, onPla
     try { if (on) { r.setAttribute('popover', 'manual'); r.showPopover?.(); } else { r.hidePopover?.(); r.removeAttribute('popover'); } } catch { /* it covers the page without it */ }
     setFull(on);
   }, []);
+
+  useEffect(() => { if (!full) return; document.dispatchEvent(new Event(MINI_WHOLE)); return () => { window.setTimeout(() => document.dispatchEvent(new Event(MINI_WHOLE))); }; }, [full]);
 
   const close = useCallback(() => { engine.current?.dispose(); engine.current = null; world.current = null; shown.current = null; }, []);
   const api = useCallback((p: MiniPlay): WorldApi => ({
@@ -211,7 +217,7 @@ export function MiniPlayer({ game, onAnswer, onDone, start = false, saved, onPla
   const again = () => { const p = now.current.play; if (p && !p.d) commit(newPlay(p.k, now.current.clock(), p)); begin(); };
   const running = inside && !!play && !play.z && (state === 'world' || state === 'plain');
   // Somebody else in the copy started it: this screen is in it too.
-  useEffect(() => { if (!still && !inside && others > 0 && play && !play.d && !play.z) void enter(); }, [still, inside, others, play, enter]);
+  useEffect(() => { if (still || inside || !others || !play || play.d || play.z) return; root.current?.scrollIntoView({ block: 'center' }); void enter(); }, [still, inside, others, play, enter]);
   // A new play (Play again, pressed by anyone) needs the world of its own order.
   const go = play?.go ?? 0;
   useEffect(() => { if (state === 'world' && go && go !== built.current && !play?.d) void enter(); }, [go, state, enter, play?.d]);
@@ -317,11 +323,11 @@ export function MiniPlayer({ game, onAnswer, onDone, start = false, saved, onPla
   const has = playing && play && moment && !moment.ended && people.length > 1 ? kind.with?.(seedOf(play), moment.i, { ...play, m: play.m && play.m.t >= moment.from ? play.m : undefined }, people.map((p) => p.id)) : undefined;
   const hasIt = !has ? '' : has === me ? 'You have it' : `${people.find((p) => p.id === has)?.name || 'Somebody'} has it`;
   return (
-    <div ref={outer} className={'mini-outer' + (fill ? ' is-fill' : '')} style={fill || !width ? undefined : { height: naturalHeight(width, letters, screen) }}>
+    <div ref={outer} className={'mini-outer' + (fill ? ' is-fill' : '')} style={fill || !width ? undefined : { height: naturalHeight(width, letters, screen, spare) }}>
       <div ref={root} className={`mini is-${shape.how}${shape.low ? ' is-low' : ''}${full ? ' is-full' : ''}${playing ? ' is-on' : ''}`} data-game={game.game} tabIndex={-1} onPointerUpCapture={wake} onKeyDown={key} role="group" aria-label={title}
         style={{ '--plate': `${shape.plate.h}px`, '--plate-w': `${shape.plate.w}px`, '--text': `${shape.text}px`, '--col': `${shape.col}px`, '--st': `${size.safe.top}px`, '--sl': `${size.safe.left}px`, '--sr': `${size.safe.right}px`, '--sb': `${size.safe.bottom}px` } as CSSProperties}>
         <span ref={safe} className="mini-safe" aria-hidden="true" />
-        <div className="mini-back" aria-hidden="true" />
+        <div className="mini-back" aria-hidden="true">{!playing && WORLDS[game.game] && <img src={WORLDS[game.game]} alt="" />}</div>
         {(state === 'loading' || state === 'world') && <canvas key={build} data-build={build} ref={canvas} className="mini-canvas" aria-hidden="true" />}
         {playing && state === 'world' && <div className="mini-frame" style={frame}>
           <div className="mini-pad" role="img" aria-label="The picture" onPointerDown={down(null)} onPointerMove={moving(false)} onPointerUp={up} onPointerCancel={() => { grip.current = null; }} />
@@ -351,6 +357,7 @@ export function MiniPlayer({ game, onAnswer, onDone, start = false, saved, onPla
             {kind.talk ? <span className="mini-pill">{many(mark?.p ?? 0, kind.talk)}</span>
               : <span className="mini-pill"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d={STAR} fill="#ffd23e" /></svg><b className="mini-said">Score </b>{play ? scoreOf(play) : 0}</span>}
             {lives !== null && !kind.talk && <span className="mini-pill mini-lives" role="img" aria-label={`${lives} of ${game.settings.lives} tries left`}>{game.settings.lives > 3 ? <><svg width="18" height="18" viewBox="0 0 24 24"><path d={HEART} fill="#ff5470" /></svg>{lives}</> : Array.from({ length: game.settings.lives }, (_, i) => <svg key={i} width="18" height="18" viewBox="0 0 24 24"><path d={HEART} fill={i < lives! ? '#ff5470' : '#ffffff4d'} /></svg>)}</span>}
+            {place && <span className="mini-pill"><b className="mini-said">Your place in the class </b>{place}</span>}
             {turnName && <span className="mini-pill mini-turn">{turnName}</span>}
             {hasIt && <span className={'mini-pill' + (has === me ? ' mini-turn' : '')}>{hasIt}</span>}
           </div>
@@ -387,5 +394,19 @@ const many = (n: number, [one, more]: [string, string]) => `${n} ${n === 1 ? one
 const stop = (s: string) => (/[.!?…]$/.test(s) ? s : s + '.');
 const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
 const starsOf = (r: MiniResult) => (!r.right ? 0 : !r.missed.length ? 3 : r.right / r.total >= 0.6 ? 2 : 1);
+/** The part of the page round the game that scrolls on its own, if there is one: a lesson's task. */
+function partOf(e: HTMLElement) {
+  for (let p = e.parentElement; p && p !== document.body; p = p.parentElement) if (/auto|scroll/.test(getComputedStyle(p).overflowY)) return p;
+  return null;
+}
+/** How high that part is with nothing in the game's place, less its own edges. 0: it grows with what is in it, so the screen decides. */
+function spareIn(e: HTMLElement, part: HTMLElement | null) {
+  if (!part) return 0;
+  const was = e.style.height, css = getComputedStyle(part);
+  e.style.height = e.style.minHeight = '0px';
+  const high = part.clientHeight - parseFloat(css.paddingTop) - parseFloat(css.paddingBottom);
+  e.style.height = was; e.style.minHeight = '';
+  return high > 240 && high < window.innerHeight ? Math.floor(high) : 0;
+}
 const placeOf = (h: Hit) => ({ left: `${h.x * 100}%`, top: `${h.y * 100}%`, width: `${h.w * 100}%`, height: `${h.h * 100}%` });
 export default MiniPlayer;

@@ -37,10 +37,9 @@ const communicativeFields={
  sealedBids:{cards:list(obj({...cardBase,verdict:choice('correct','incorrect'),correction:short,note:short}),1,30),budget:integer(1,100000),teamScoring:bool},
  compareAccounts:{cards:list(obj(cardBase),1,20)},
  findPartner:{cards:list(obj({...cardBase,match:short,matchPicture:short,matchAlt:short}),2,50)},
- // Team games: words the class explains to a guesser, a crossword in two halves, and hangman. The word is the card's title.
+ // Team games: words the class explains to a guesser, and a crossword in two halves. The word is the card's title.
  backToBoard:{cards:list(obj(cardBase),1,30),teamScoring:bool},
  pairedCrossword:{cards:list(obj({...cardBase,clue:short}),1,30)},
- hangman:{cards:list(obj({...cardBase,clue:short}),1,30),lives:integer(3,10)},
  // Pass and write: optional opening lines (title), one story each. Four-sided tiles: one pair for each touching edge.
  passWrite:{cards:list(obj(cardBase),1,30),passLines:integer(2,12)},
  tiles:{cards:list(obj({...cardBase,match:short}),4,24),tileRows:{...integer(2,4),enum:[2,3,4]},tileCols:{...integer(2,4),enum:[2,3,4]}},
@@ -49,7 +48,7 @@ const communicativeFields={
  snap:{cards:list(obj({...cardBase,match:short}),4,24),snapPenalty:choice('card','wait','none')},
  counters:{cards:list(obj({...cardBase,special:choice('','start','finish','back','miss','again'),move:integer(1,99)}),4,100),counterCols:integer(2,6),counterOccupied:choice('block','share','bump'),counterWin:choice('finish','all','points'),counterAccept:choice('most','all','teacher')},
 };
-const communicativeLabels={board:'Board game',bingo:'Bingo',dominoes:'Dominoes',memory:'Pelmanism',strips:'Strip story',cue:'Cue cards',survey:'Communicative survey',findSomeone:'Find someone who',ranking:'Ranking',opinion:'Opinion line',spot:'Spot the difference',taboo:'Taboo cards',speaking:'Timer',guessChart:'Guess my answers',languageMaze:'Language maze',logicGrid:'Logic grid',formFill:'Real-world form completion',sealedBids:'Sealed bids',compareAccounts:'Compare two accounts',findPartner:'Find your partner',backToBoard:'Back to the board',pairedCrossword:'Paired crossword',hangman:'Hangman',passWrite:'Pass and write',tiles:'Four-sided tiles',snap:'Snap',counters:'Counters on a board'};
+const communicativeLabels={board:'Board game',bingo:'Bingo',dominoes:'Dominoes',memory:'Pelmanism',strips:'Strip story',cue:'Cue cards',survey:'Communicative survey',findSomeone:'Find someone who',ranking:'Ranking',opinion:'Opinion line',spot:'Spot the difference',taboo:'Taboo cards',speaking:'Timer',guessChart:'Guess my answers',languageMaze:'Language maze',logicGrid:'Logic grid',formFill:'Real-world form completion',sealedBids:'Sealed bids',compareAccounts:'Compare two accounts',findPartner:'Find your partner',backToBoard:'Back to the board',pairedCrossword:'Paired crossword',passWrite:'Pass and write',tiles:'Four-sided tiles',snap:'Snap',counters:'Counters on a board'};
 // The looks of a text box made for reading (src/editor/readingLooks.ts); how a source text is marked up for
 // them is in material-contract.js. They share the boxedText kind, so the complete schema stays in its budget.
 export const READING_LOOKS=['feature','cutting','interview','profiles','quiz','review','guide','postcard','ads','menu'];
@@ -97,6 +96,7 @@ const entries=[
  ['survey','Survey','Ratings, emoji, thumbs, single/multiple choices, ranking and open survey responses.',{title:short,anonymous:bool,questions:list(obj({type:choice('scale','emoji','thumbs','single','multi','rank','text'),prompt:required,options:extras,max:integer(2,10),low:short,high:short}),1,20)}],
  ['survey-scored','Scored questionnaire','A quiz about the reader with points for each answer and a key to the totals. points: one per option, in order (scale: one per number up to max). results: each score range, its name and description. No points in the source: use survey.',{title:short,questions:list(obj({type:choice('single','multi','scale'),prompt:required,options:extras,points:list(integer(-99,99),0,20),max:integer(2,10),low:short,high:short}),1,20),results:list(obj({from:integer(-999,999),to:integer(-999,999),name:short,text:short}),1,8)}],
  ['flashdeck','Flashcards','Words and meanings as cards.',{cards:list(obj({front:word,back:required}),2,100)}],
+ ['minigame','Minigame','A quick game learners play on screen from words and their clues. bridge: spell each word. popup: find the word for its clue. maze: run to the word for its clue. popup needs at least 3 words, maze at least 4.',{game:choice('bridge','popup','maze'),title:short,items:list(obj({word,clue:short}),1,60)}],
  ...['drawcard','wheel','boxes'].map((kind,i)=>[kind,['Draw a card','Spin the wheel','Open a box'][i],'Randomly reveal supplied discussion prompts or role cards. Do not replace scored questions with plain cards.',{repeat:bool,cards:list(obj({title:short,text:required}),2,30)}]),
  ['speaking','AI conversation','A roleplay with a defined learner role, partner role and speaking focus; teacher setup is required before learners can start.',{title:text(1,120),scenario:text(1,1500),focus:text(1,1000),learnerRole:text(1,200),partnerRole:text(1,200),level:choice('Pre-A1','A1','A2','B1','B2','C1','C2'),seconds:{...integer(60,300),enum:[60,120,180,240,300]}}],
  ...Object.entries(communicativeFields).map(([kind,fields])=>['ca-'+kind,communicativeLabels[kind],kind==='speaking'?'A timer or stopwatch: a classroom tool, not a communicative activity. Set seconds, timerDirection and timerFor.':'Native communicative activity. Put supplied prompts, role text and picture references in cards. Instruction may be empty for teacher-written directions; never invent a source picture.',{instruction:str,...fields}]),
