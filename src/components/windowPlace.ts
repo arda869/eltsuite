@@ -26,7 +26,7 @@ function placeMessages() {
   if (left >= ROOM + 2 * GAP) set('beside', `${GAP}px`, 'auto', 'auto', `${GAP}px`, Math.min(320, left - 2 * GAP));
   else if (innerWidth - right >= ROOM + 2 * GAP) set('beside', 'auto', `${GAP}px`, 'auto', `${GAP}px`, Math.min(320, innerWidth - right - 2 * GAP));
   else if (innerHeight - bottom >= 96) set('under', `${GAP}px`, 'auto', 'auto', `${GAP}px`, innerWidth - 2 * GAP);
-  else { const w = Math.min(480, top.right - top.left - top.close - 36); set('header', 'auto', `${Math.round(innerWidth - top.right + top.close + 20)}px`, `${Math.round(top.top + 12)}px`, 'auto', w); }
+  else { const w = Math.min(600, top.right - top.left - top.close - 36); set('header', 'auto', `${Math.round(innerWidth - top.right + top.close + 20)}px`, `${Math.round(top.top + 12)}px`, 'auto', w); }
 }
 
 export function keepPlace(el: HTMLElement): () => void {

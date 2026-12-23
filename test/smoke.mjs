@@ -7566,14 +7566,19 @@ const J = {
     const s = await session(b), { p, demo } = s;
     await p.setViewportSize({ width: 1280, height: 800 });
     await keepsSize({ p, B: BASE, demo, names: ['Add to the task', 'Add pictures', 'Sound or video', 'Import a task', 'Activity type', 'Special characters (lesson)', 'Link to', 'Class settings', 'Invite learners', 'Copy to another class', 'Lesson recap', 'Share with colleagues (lesson)', 'Make a class', 'Worksheet'] });
-    // A message about what was done goes beside the window, never over it.
-    const over = await p.evaluate(async () => {
-      const { showUndo } = await import('/src/components/UndoToast.tsx'); showUndo('This is a face-to-face lesson now, and its tasks go on paper.', () => {});
-      await new Promise((r) => setTimeout(r, 400));
-      const w = document.querySelector('.ws-dialog').getBoundingClientRect(), t = [...document.querySelectorAll('.undo-toast, .toasts > *')].filter((e) => e.getClientRects().length).map((e) => e.getBoundingClientRect());
-      return { shown: t.length, over: t.some((r) => r.right > w.left && r.left < w.right && r.bottom > w.top && r.top < w.bottom) };
-    });
-    if (!over.shown || over.over) throw Error('A message covers the Worksheet window, or none showed: ' + JSON.stringify(over));
+    // A message about what was done goes beside the window. Where there is no room, it goes on the window's
+    // title row, clear of Close, and never on its page or buttons.
+    for (const [width, beside] of [[1720, true], [1280, false]]) {
+      await p.setViewportSize({ width, height: 800 });
+      const over = await p.evaluate(async () => {
+        const { showUndo } = await import('/src/components/UndoToast.tsx'); showUndo('This is a face-to-face lesson now, and its tasks go on paper.', () => {});
+        await new Promise((r) => setTimeout(r, 400));
+        const w = document.querySelector('.ws-dialog'), t = [...document.querySelectorAll('.undo-toast, .toasts > *')].filter((e) => e.getClientRects().length).map((e) => e.getBoundingClientRect());
+        const on = (e) => { const b = e?.getBoundingClientRect(); return !!b && t.some((r) => r.right > b.left + 1 && r.left < b.right - 1 && r.bottom > b.top + 1 && r.top < b.bottom - 1); };
+        return { shown: t.length, window: on(w), page: on(w.querySelector('.wn-body')), foot: on(w.querySelector('.wn-foot')), close: on(w.querySelector('.win-acts')) };
+      });
+      if (!over.shown || over.page || over.foot || over.close || (beside && over.window)) throw Error(`A message covers the Worksheet window at ${width}, or none showed: ` + JSON.stringify(over));
+    }
     // Keyboard shortcuts opens on the window itself: no ring round its page until the keyboard goes there.
     const shortcuts = await openers({ p, B: BASE, demo, menu: async (top, item) => { await p.getByRole('menuitem', { name: top, exact: true }).click(); await p.locator('.document-menu-popup').getByRole('menuitem', { name: item }).first().click(); } })['Keyboard shortcuts']();
     const ring = () => p.evaluate(() => ({ on: document.activeElement?.className ?? '', line: getComputedStyle(document.querySelector('.sc-cols')).outlineStyle, w: getComputedStyle(document.activeElement).outlineStyle }));
