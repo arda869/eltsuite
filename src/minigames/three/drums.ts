@@ -1,6 +1,6 @@
 import * as T from 'three';
 import { wordsOf, type MiniMark, type MiniSteer } from '../rules';
-import { beatsOf, judge, rhythm, tapsSaid, type Beat, type Tap } from '../soundRules';
+import { beatsOf, rhythm, tapOnto, tapsIn, tapsSaid, verdict, type Beat, type Tap } from '../soundRules';
 import type { Hit, World } from '../world';
 import { at, COLOURS, ease, group, mesh, type V3 } from './kit';
 import type { Stage } from './stage';
@@ -9,8 +9,6 @@ import type { Stage } from './stage';
 // Then the band plays it as it should go, with each syllable lighting up as it is heard. The taps are shared as they
 // are made (`steer`), so everyone sees and hears them.
 
-/** What is steered: which try these taps belong to, and the taps so far, in game seconds. */
-type Taps = { k: number; taps: Tap[] };
 const SMALL = -2.75, BIG = 2.05, FLOOR = -3.2;
 
 export function drumsWorld(stage: Stage): World {
@@ -67,7 +65,7 @@ export function drumsWorld(stage: Stage): World {
   const beads = new T.Group(), blocks = new T.Group(), confetti = kit.confetti(api.calm ? 0 : 40); scene.add(beads, blocks, confetti);
   const pearl = kit.toy('#a8f6ff', { glow: '#5fe0f0', glowBy: 0.5 }), ember = kit.toy('#ffb08a', { glow: '#ff7a4a', glowBy: 0.55 }), ROW = 2.35;
   type Block = { g: T.Group; strong: boolean; home: V3; lit: number };
-  let index = 0, beats: Beat[] = [], mark: MiniMark = {}, over: '' | 'right' | 'missed' = '', taps: Tap[] = [], shown = 0, told = -1, now = 0, laid: Block[] = [], play: { q: number; at: number[]; n: number } | null = null, wait = 0, sad = 0;
+  let beats: Beat[] = [], mark: MiniMark = {}, over: '' | 'right' | 'missed' = '', taps: Tap[] = [], steer: MiniSteer | null = null, shown = 0, by = '', told = -1, now = 0, laid: Block[] = [], play: { q: number; at: number[]; n: number } | null = null, wait = 0, sad = 0;
 
   const strike = (big: boolean, quiet = false) => { const d = drums[big ? 1 : 0]; d.hit = 0; if (!quiet) api.sound(big ? 'boom' : 'tok'); };
   const showTaps = () => {
@@ -88,30 +86,31 @@ export function drumsWorld(stage: Stage): World {
   };
   const perform = (after: number) => { play = { q: -after, at: rhythm(beats).at, n: 0 }; };
   const load = (i: number, _from: number, m: MiniMark) => {
-    index = i; beats = beatsOf(words[i].c); mark = m; over = m.r ? 'right' : m.x ? 'missed' : ''; taps = []; shown = 0; told = -1; play = null; wait = 0; sad = 0; blocks.clear(); laid = []; beads.clear();
+    beats = beatsOf(words[i].c); mark = m; over = m.r ? 'right' : m.x ? 'missed' : ''; taps = []; steer = null; shown = 0; told = -1; play = null; wait = 0; sad = 0; blocks.clear(); laid = []; beads.clear();
     if (over) lay();
     api.hits(over ? [] : hits); drums.forEach((d) => d.pal.arms('up'));
   };
   const settle = () => {
-    const k = mark.n ?? 0, last = taps[taps.length - 1];
-    if (over || !last || told === k) return;
-    // The screen that tapped says what came of it, or another one soon after if that one has gone.
-    if (!api.mine() && now - last.t < 3.6) return;
-    const r = judge(beats, taps, now);
+    const k = mark.n ?? 0;
+    if (over || told === k) return;
+    const r = verdict(steer, api.me, k, beats, now);
     if (r.state === 'going') return;
     told = k;
     if (r.state === 'right') api.right(); else api.wrong(tapsSaid(taps));
   };
   const tap = (big: boolean) => {
-    if (over || (taps.length && told === (mark.n ?? 0))) return;
-    api.steer({ k: mark.n ?? 0, taps: [...taps, { big, t: Math.round(now * 1000) / 1000 }].slice(-12) } satisfies Taps);
+    if (over || told === (mark.n ?? 0)) return;
+    const more = tapOnto(steer, api.me, mark.n ?? 0, beats, big, now);
+    if (more) api.steer(more);
   };
   return {
     load,
     steer: (m: MiniSteer | null) => {
-      const v = m?.v as Taps | undefined;
-      if (over || !v || !Array.isArray(v.taps) || v.k !== (mark.n ?? 0)) return;
-      taps = v.taps.map((t) => ({ big: !!t.big, t: Number(t.t) || 0 }));
+      const next = tapsIn(m, mark.n ?? 0);
+      if (over || !m || !next.length) return;
+      // Two people began at once: the one that is kept is played from its start.
+      if (m.u !== by) shown = 0;
+      steer = m; by = m.u; taps = next;
       for (let i = shown; i < taps.length; i++) strike(taps[i].big);
       if (taps.length !== shown) { shown = taps.length; showTaps(); }
     },

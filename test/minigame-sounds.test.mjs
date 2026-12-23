@@ -5,6 +5,8 @@ import { build } from 'esbuild';
 // The rules of the sound games: Sound safari, Stress drums and Hot potato.
 const b = await build({ entryPoints: ['src/minigames/soundRules.ts'], bundle: true, write: false, format: 'esm', logLevel: 'error' });
 const r = await import('data:text/javascript;base64,' + Buffer.from(b.outputFiles[0].text).toString('base64'));
+const p2 = await build({ stdin: { contents: "export * from './src/minigames/rules.ts'; export { kindOf } from './src/minigames/kinds.ts'; export { newMini, playable, MINI_GAMES } from './src/minigames/model.ts';", resolveDir: process.cwd(), loader: 'ts' }, bundle: true, write: false, format: 'esm', logLevel: 'error' });
+const m = await import('data:text/javascript;base64,' + Buffer.from(p2.outputFiles[0].text).toString('base64'));
 const words = [{ w: 'ship', c: 'sheep, chip' }, { w: 'cup', c: 'cap' }, { w: 'bed', c: 'bad; bird, BAD, bed' }, { w: 'live', c: 'leave' }];
 
 test('safari: the words a word is mixed up with, each once and never itself', () => {
@@ -112,4 +114,45 @@ test('potato: the holder sits in the middle, and nobody sits twice', () => {
     assert.equal(new Set(s.map((x) => x.p.id)).size, s.length); assert.equal(s.length, n);
     if (n > 1) assert.equal(s.find((x) => x.place === 1).p.id, r.nextHolder(there, 's', at));
   }
+});
+
+const gameOf = (game, items, settings = {}) => ({ ...m.newMini(game), items, settings: { time: 0, lives: 3, shuffle: false, sound: true, ...settings } });
+test('drums: one person taps a try at a time, and says what came of it', () => {
+  const beats = r.beatsOf('ba-NA-na'), by = (u, v) => ({ t: 0, u, v });
+  const one = r.tapOnto(null, 'mia', 0, beats, false, 1), two = r.tapOnto(by('mia', one), 'mia', 0, beats, true, 1.4);
+  assert.deepEqual(two, { k: 0, taps: [{ big: false, t: 1 }, { big: true, t: 1.4 }] });
+  assert.equal(r.tapOnto(by('mia', two), 'ken', 0, beats, false, 1.8), null, 'somebody else is tapping');
+  const three = r.tapOnto(by('mia', two), 'mia', 0, beats, false, 1.9), all = by('mia', three);
+  assert.equal(r.tapOnto(all, 'mia', 0, beats, false, 2.1), null, 'the beats are all in');
+  assert.equal(r.verdict(all, 'mia', 0, beats, 2).state, 'right');
+  assert.equal(r.verdict(all, 'ken', 0, beats, 2).state, 'going');
+  assert.equal(r.verdict(all, 'ken', 0, beats, 6).state, 'right', 'the one who tapped has gone');
+  assert.deepEqual(r.tapsIn(all, 1), [], 'the next try starts empty');
+  assert.deepEqual(r.tapsIn(by('mia', { k: 0, taps: 'x' }), 0), []);
+});
+test('drums: a word that says no strong syllable can’t be played', () => {
+  assert.deepEqual(m.playable([{ w: 'banana', c: 'ba-na-na' }, { w: 'cat', c: 'cat' }, { w: 'about', c: 'a-BOUT' }], 'drums').map((x) => x.w), ['cat', 'about']);
+});
+test('potato: a topic needs no example, and its other games still need a clue', () => {
+  const items = [{ w: 'Things in a kitchen', c: '' }];
+  assert.equal(m.playable(items, 'potato').length, 1); assert.equal(m.playable(items, 'bridge').length, 0); assert.equal(m.playable(items).length, 0);
+});
+test('potato: a round ends at the same second on every screen, with nobody named', () => {
+  const g = gameOf('potato', [{ w: 'Fruit', c: '' }, { w: 'Jobs', c: 'a cook' }]), play = m.newPlay('s', 0), at = r.fuse(m.seedOf(play), 0);
+  assert.equal(m.tidy(g, play, at - 0.1), play);
+  const a = m.tidy(g, m.lettersPlaced(play, 0, 7, 5), at + 0.05), b = m.tidy(g, m.lettersPlaced(play, 0, 7, 5), at + 3);
+  assert.deepEqual(a.a, b.a); assert.equal(a.a[0].r, 1); assert.equal(a.a[0].p, 7); assert.equal(a.a[0].u, undefined);
+  assert.deepEqual(m.rowsOf(g, a).map((x) => [x.state, x.placed]), [['right', 7], ['now', 0]]);
+  // Two passes said at once count up, never down.
+  assert.equal(m.mergePlays(play, m.lettersPlaced(play, 0, 2, 3), m.lettersPlaced(play, 0, 1, 3)).a[0].p, 2);
+});
+test('safari: the plain version offers what the animals carry', () => {
+  const g = gameOf('safari', words), c = m.choicesFor(g, 0, 4, 'x:1:0');
+  assert.deepEqual([...c].sort(), ['chip', 'sheep', 'ship']);
+  assert.ok(!m.kindOf('safari').ask(words[0]).includes('ship'), 'the word is not on the plate');
+});
+test('the end of a word stays longer where it is played back', () => {
+  const end = (k, items) => { const g = gameOf(k, items), p = m.answerRight(g, m.newPlay('s', 0), 0, 5); return [6.9, 9.4, 9.8].map((t) => m.momentOf(g, p, t).ended); };
+  assert.deepEqual(end('drums', [{ w: 'cat', c: 'cat' }, { w: 'about', c: 'a-BOUT' }]), [true, true, false]);
+  assert.deepEqual(end('safari', words), [true, false, false]);
 });

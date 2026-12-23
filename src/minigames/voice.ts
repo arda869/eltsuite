@@ -128,6 +128,8 @@ export class MiniVoice {
       start(() => finish());
     });
   }
+  /** Whether the browser is still waiting for somebody to press something before it lets this page make a sound. */
+  waiting() { return typeof navigator !== 'undefined' && navigator.userActivation?.hasBeenActive === false; }
   stop() { this.turn++; this.end?.(); this.end = null; }
   close() { this.stop(); void this.ctx?.close().catch(() => {}); this.ctx = null; this.clips.clear(); }
 }

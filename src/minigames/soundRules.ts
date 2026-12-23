@@ -1,4 +1,5 @@
 import type { MiniItem } from './model';
+import type { MiniSteer } from './rules';
 
 // The rules of the three sound games, with nothing drawn. The random number comes from the shared seed, so every
 // screen in a copy works out the same thing by itself.
@@ -73,6 +74,26 @@ export function judge(beats: Beat[], taps: Tap[], now: number): Tapped {
   const gaps = taps.slice(1).map((x, i) => x.t - taps[i].t);
   return { state: 'right', ...(gaps.some((g) => g > 1.1) ? { slow: true } : {}) };
 }
+// The taps of the try that is on are steered (world.ts), so everyone hears the drums: k is which try they belong to.
+export type Tapping = { k: number; taps: Tap[] };
+/** The taps made so far in try n. */
+export function tapsIn(m: MiniSteer | null | undefined, n: number): Tap[] {
+  const v = m?.v as Tapping | undefined;
+  return v && v.k === n && Array.isArray(v.taps) ? v.taps.map((t) => ({ big: !!t.big, t: Number(t.t) || 0 })) : [];
+}
+/** How long after the last tap another screen says what came of it, if the one that tapped has gone. */
+const GONE = 3.6;
+/** One tap more, or null when it doesn't count: the beats are all in, or somebody else is tapping this one. */
+export function tapOnto(m: MiniSteer | null | undefined, me: string, n: number, beats: Beat[], big: boolean, now: number): Tapping | null {
+  const taps = tapsIn(m, n), last = taps[taps.length - 1];
+  if (last && (taps.length >= beats.length || (m!.u !== me && now - last.t < GONE))) return null;
+  return { k: n, taps: [...taps, { big, t: Math.round(now * 1000) / 1000 }] };
+}
+/** What came of try n, for this screen to say: 'going' while there is nothing to say, or while it is another's to say. */
+export function verdict(m: MiniSteer | null | undefined, me: string, n: number, beats: Beat[], now: number): Tapped {
+  const taps = tapsIn(m, n), last = taps[taps.length - 1];
+  return !last || (m!.u !== me && now - last.t < GONE) ? { state: 'going' } : judge(beats, taps, now);
+}
 /** Taps as the teacher reads them: small BIG small. */
 export const tapsSaid = (taps: Tap[]) => taps.map((x) => (x.big ? 'BIG' : 'small')).join(' ');
 /** When each beat should sound, in seconds: the strong one is longer. */
@@ -97,6 +118,7 @@ export function beatsFrom(word: string, ipa: string): string {
   const parts = syllables(w, said.n, said.strong, !/[iɪeəuʊaɒʌɔɑɜː]$/.test(ipa));
   return parts.length === said.n ? parts.map((x, i) => (i === said.strong ? x.toLocaleUpperCase('en') : x)).join('-') : '';
 }
+const lastWhere = <T,>(list: T[], is: (x: T) => boolean) => { for (let i = list.length - 1; i >= 0; i--) if (is(list[i])) return i; return -1; };
 /** The letters of a word cut into n syllables, or fewer when it can't be done. */
 function syllables(w: string, n: number, strong: number, closed: boolean): string[] {
   let at: [number, number][] = [...w.matchAll(/[aeiouy]+/g)].map((m) => { let a = m.index!; const b = a + m[0].length; if (a > 0 && w[a] === 'u' && /[qg]/.test(w[a - 1]) && b - a > 1) a++; if (a === 0 && w[0] === 'y' && b > 1) a++; return [a, b] as [number, number]; });
@@ -111,7 +133,7 @@ function syllables(w: string, n: number, strong: number, closed: boolean): strin
   }
   // Two vowels said apart: pi-A-no, cre-ATE. The last pair first.
   while (at.length < n) {
-    const k = at.findLastIndex(([a, b]) => b - a > 1 && !/[tscgx]i[aou]/.test(w.slice(a - 1, b)) && !/^(ee|ea|oo|ou|ai|ay|ey|oy|oi|au|ew)$/.test(w.slice(a, b))), any = k >= 0 ? k : at.findLastIndex(([a, b]) => b - a > 1);
+    const k = lastWhere(at, ([a, b]) => b - a > 1 && !/[tscgx]i[aou]/.test(w.slice(a - 1, b)) && !/^(ee|ea|oo|ou|ai|ay|ey|oy|oi|au|ew)$/.test(w.slice(a, b))), any = k >= 0 ? k : lastWhere(at, ([a, b]) => b - a > 1);
     if (any < 0) return [];
     const [a, b] = at[any], mid = b - a > 2 ? b - 1 : a + 1;
     at = [...at.slice(0, any), [a, mid], [mid, b], ...at.slice(any + 1)];
@@ -158,3 +180,9 @@ export function seats(there: Person[], seed: string, at: string): { p: Person; p
   if (n === 4) out.push({ p: round[(k + 2) % 4], place: 2 });
   return out;
 }
+
+/** What is steered: who it was passed to, and how many times it has been passed in this round. */
+export type Passed = { to: string; n: number };
+export const passedTo = (m: MiniSteer | null | undefined): string | null => { const v = m?.v as Passed | undefined; return typeof v?.to === 'string' ? v.to : null; };
+/** Friends to pass it round when there is one screen for the whole room. They have no names. */
+export const FRIENDS: Person[] = Array.from({ length: 5 }, (_, i) => ({ id: 'friend' + i, name: '' }));

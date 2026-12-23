@@ -172,6 +172,7 @@ export function safariWorld(stage: Stage): World {
     },
     press: (id) => {
       const w = walkers.find((x) => x.hit.id === id); if (!w?.word || over || tried.includes(w.word)) return;
+      api.sound('shutter');
       if (w.word === words[index].w) api.right(); else api.wrong(w.word);
     },
     tick: (dt, g) => {
