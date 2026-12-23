@@ -1,4 +1,5 @@
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as RPointer } from 'react';
+import { flushSync } from 'react-dom';
 import type { Editor } from '@tiptap/react';
 import { colorOf } from '../collab/personColour';
 import { tell } from '../lib/ask';
@@ -41,8 +42,8 @@ export const PageCanvas = forwardRef<CanvasHandle, {
   useEffect(() => { setSel((s) => { const n = s.filter((id) => page.get(id)); return n.length === s.length ? s : n; }); }, [items, page]);
   const chosen = useMemo(() => (sel.length ? sel : active ? [active] : []), [sel, active]);
   useEffect(() => {
-    const aw = page.provider.awareness, was = (aw.getLocalState()?.nb ?? {}) as { sel?: string[] };
-    if (!same(was.sel ?? [], chosen)) aw.setLocalStateField('nb', { sel: chosen });
+    const aw = page.provider.awareness, was = (aw.getLocalState()?.cnb ?? {}) as { sel?: string[] };
+    if (!same(was.sel ?? [], chosen)) aw.setLocalStateField('cnb', { sel: chosen });
   }, [chosen, page]);
   useEffect(() => { page.provider.awareness.setLocalStateField('user', user); }, [page, user]);
 
@@ -54,7 +55,7 @@ export const PageCanvas = forwardRef<CanvasHandle, {
     if (was && f && !/[^\s]/.test(f.toString().replace(/<\/?paragraph[^>]*>/g, ''))) page.remove([was], true);
     now.current.active = next;
     setActive(next);
-    if (!next) { now.current.onEditor(null); (document.activeElement as HTMLElement | null)?.closest('.nb-note') && (document.activeElement as HTMLElement).blur(); }
+    if (!next) { now.current.onEditor(null); (document.activeElement as HTMLElement | null)?.closest('.cnb-note') && (document.activeElement as HTMLElement).blur(); }
   }, [page]);
   useEffect(() => () => leave(null), [leave]);
   const editing = useCallback((id: string, e: Editor) => { leave(id); setSel([]); now.current.onEditor(e); }, [leave]);
@@ -65,8 +66,11 @@ export const PageCanvas = forwardRef<CanvasHandle, {
     if (!writes) return;
     leave(null);
     const room = scroller.current ? scroller.current.clientWidth / now.current.zoom : 800;
-    const id = page.add({ k: 'note', x: Math.max(8, Math.round(x)), y: Math.max(8, Math.round(y)), w: Math.min(WIDTH, Math.max(220, Math.round(room - 32))) }, { quiet: true });
-    setFresh(id); setSel([]);
+// At once, so the first letter typed after the click lands in it.
+    flushSync(() => {
+      const id = page.add({ k: 'note', x: Math.max(8, Math.round(x)), y: Math.max(8, Math.round(y)), w: Math.min(WIDTH, Math.max(220, Math.round(room - 32))) }, { quiet: true });
+      setFresh(id); setSel([]);
+    });
   }, [leave, page, writes]);
 
   // ------------------------------------------------------------------ moving and widening
@@ -117,7 +121,7 @@ export const PageCanvas = forwardRef<CanvasHandle, {
     const ids = now.current.sel.includes(id) ? now.current.sel : [id];
     if (go) { e.preventDefault(); e.stopPropagation(); setSel(ids); moveBy(ids, ...go); }
     else if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); e.stopPropagation(); removeItems(ids); sheet.current?.focus({ preventScroll: true }); }
-    else if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); (sheet.current?.querySelector(`[data-note="${id}"] .nb-text`) as HTMLElement | null)?.focus(); }
+    else if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); (sheet.current?.querySelector(`[data-note="${id}"] .cnb-text`) as HTMLElement | null)?.focus(); }
   }, [moveBy, removeItems]);
 
   // ------------------------------------------------------------------ pictures
@@ -186,7 +190,7 @@ export const PageCanvas = forwardRef<CanvasHandle, {
   const live = (ink: Person['ink'], force = false) => {
     if (!force && Date.now() - sent.current < 160) return;
     sent.current = Date.now();
-    page.provider.awareness.setLocalStateField('nb', { ...(page.provider.awareness.getLocalState()?.nb as object), ink });
+    page.provider.awareness.setLocalStateField('cnb', { ...(page.provider.awareness.getLocalState()?.cnb as object), ink });
   };
   const layerDown = (e: RPointer) => {
     const t = now.current.tool;
@@ -274,7 +278,7 @@ export const PageCanvas = forwardRef<CanvasHandle, {
     return { x, y, w: Math.max(...b.map((k) => k.x + k.w)) - x, h: Math.max(...b.map((k) => k.y + k.h)) - y };
   };
   const pageDown = (e: RPointer) => {
-    if (e.button || (e.target as Element).closest('.nb-note, .nb-head, .nb-chosen')) return;
+    if (e.button || (e.target as Element).closest('.cnb-note, .cnb-head, .cnb-chosen')) return;
     const start = at(e), hit = [...now.current.items].reverse().find((i) => i.k === 'shape' && touches(i, start.x, start.y, 5 / zoom));
     if (hit) return startMove(e, hit.id);
     if (e.pointerType !== 'mouse') return;
@@ -288,7 +292,7 @@ export const PageCanvas = forwardRef<CanvasHandle, {
     });
   };
   const pageClick = (e: React.MouseEvent) => {
-    if (dragged.current || (e.target as Element).closest('.nb-note, .nb-head, .nb-chosen, .nb-pic')) return;
+    if (dragged.current || (e.target as Element).closest('.cnb-note, .cnb-head, .cnb-chosen, .cnb-pic')) return;
     const p = at(e);
     if (now.current.items.some((i) => i.k === 'shape' && touches(i, p.x, p.y, 5 / zoom))) return;
     if (now.current.sel.length || (now.current.active && !writes)) { setSel([]); leave(null); return; }
@@ -314,7 +318,7 @@ export const PageCanvas = forwardRef<CanvasHandle, {
       const files = [...(e.clipboardData?.files ?? [])].filter((f) => f.type.startsWith('image/'));
       const words = e.clipboardData?.getData('text/plain').trim();
       if (files.length) { e.preventDefault(); files.forEach((f) => void addPicture(f)); }
-      else if (words && document.activeElement === sheet.current) { e.preventDefault(); newNote(); window.setTimeout(() => { const ed = now.current.active; if (ed) (sheet.current?.querySelector(`[data-note="${ed}"] .nb-text`) as unknown as { editor?: Editor } | null)?.editor?.commands.insertContent(words.split(/\n+/).map((t) => ({ type: 'paragraph', content: [{ type: 'text', text: t }] }))); }, 60); }
+      else if (words && document.activeElement === sheet.current) { e.preventDefault(); newNote(); window.setTimeout(() => { const ed = now.current.active; if (ed) (sheet.current?.querySelector(`[data-note="${ed}"] .cnb-text`) as unknown as { editor?: Editor } | null)?.editor?.commands.insertContent(words.split(/\n+/).map((t) => ({ type: 'paragraph', content: [{ type: 'text', text: t }] }))); }, 60); }
     };
     document.addEventListener('paste', paste);
     return () => document.removeEventListener('paste', paste);
@@ -328,17 +332,17 @@ export const PageCanvas = forwardRef<CanvasHandle, {
   const mine = sel.length > 0 && writes && sel.some((id) => { const i = page.get(id); return i && page.mayChange(i); });
   const layer = tool.k !== 'type' && writes;
   return (
-    <div ref={scroller} className={'nb-scroll' + (look.colour ? ' has-colour' : '')} style={{ ['--nb-page' as string]: look.colour || undefined }} onKeyDown={escape}
+    <div ref={scroller} className={'cnb-scroll' + (look.colour ? ' has-colour' : '')} style={{ ['--cnb-page' as string]: look.colour || undefined }} onKeyDown={escape}
       onDragOver={(e) => { if (writes && e.dataTransfer.types.includes('Files')) e.preventDefault(); }}
       onDrop={(e) => { const files = [...e.dataTransfer.files].filter((f) => f.type.startsWith('image/')); if (!files.length || !writes) return; e.preventDefault(); const p = at(e); files.forEach((f, n) => void addPicture(f, '', '', { x: p.x + n * 24, y: p.y + n * 24 })); }}>
-      <div className="nb-room" style={{ width: w * zoom, height: h * zoom }}>
-        <div ref={sheet} className={'nb-sheet' + (look.lines ? ` is-${look.lines}` : '')} style={{ width: w, height: h, transform: `scale(${zoom})` }} tabIndex={0} role="group"
+      <div className="cnb-room" style={{ width: w * zoom, height: h * zoom }}>
+        <div ref={sheet} className={'cnb-sheet' + (look.lines ? ` is-${look.lines}` : '')} style={{ width: w, height: h, transform: `scale(${zoom})` }} tabIndex={0} role="group"
           aria-label={`${meta.title || 'Untitled page'}.${writes ? ' Press Enter to write a note.' : ''}`} onPointerDown={pageDown} onClick={pageClick} onKeyDown={pageKey}>
           <PageHead meta={meta} may={mayTitle && writes} onTitle={onTitle} onDone={() => { if (!page.all().length) newNote(); }} />
           {items.map((i) => (i.k === 'pic' ? <PicBox key={i.id} classId={classId} item={i} off={off(i.id)} size={widen?.id === i.id ? widen : i} chosen={sel.includes(i.id)} who={others.get(i.id)?.[0]} onDown={(e) => startMove(e, i.id)} onKey={(e) => itemKey(e, i.id)} /> : null))}
           {items.map((i) => (i.k === 'note' ? <NoteBox key={i.id} page={page} item={i} user={user} writes={writes} mayMove={writes && page.mayChange(i)} active={active === i.id} selected={sel.includes(i.id)} others={others.get(i.id) ?? NONE}
             dx={off(i.id).dx} dy={off(i.id).dy} w={widen?.id === i.id ? widen.w : i.w} fresh={fresh === i.id} space={classId} onEditor={editing} onHeight={onHeight} onMove={startMove} onWiden={startWiden} onKey={itemKey} onLink={onLink} onPictures={pictureBy} /> : null))}
-          <svg className="nb-ink" width={w} height={h} aria-hidden="true">
+          <svg className="cnb-ink" width={w} height={h} aria-hidden="true">
             {items.map((i) => {
               if (i.k !== 'ink' && i.k !== 'shape') return null;
               const o = off(i.id), s = widen?.id === i.id && i.k === 'shape' ? { ...i, w: widen.w, h: widen.h! } : i;
@@ -347,15 +351,15 @@ export const PageCanvas = forwardRef<CanvasHandle, {
             {people.map((p) => p.ink && <g key={p.id}><Stroke {...p.ink} /></g>)}
             {draw && (tool.k === 'pen' || tool.k === 'marker') && <Stroke p={draw.p} c={tool.c} s={tool.s} m={tool.k === 'marker'} />}
             {draw && tool.k === 'shape' && draw.p.length > 3 && <Shape s={{ k: 'shape', id: '', by: '', t: 0, f: tool.f, x: draw.p[0], y: draw.p[1], w: draw.p[3] - draw.p[0], h: draw.p[4] - draw.p[1], c: tool.c, s: tool.s }} />}
-            {draw && tool.k === 'lasso' && <polyline className="nb-loop" points={chunk(draw.p).map((q) => q.join()).join(' ')} />}
-            {draw && tool.k === 'type' && <rect className="nb-loop" x={Math.min(draw.p[0], draw.p[3])} y={Math.min(draw.p[1], draw.p[4])} width={Math.abs(draw.p[3] - draw.p[0])} height={Math.abs(draw.p[4] - draw.p[1])} />}
-            {draw && tool.k === 'eraser' && <circle className="nb-rubber" cx={draw.p[0]} cy={draw.p[1]} r={8 / zoom} />}
+            {draw && tool.k === 'lasso' && <polyline className="cnb-loop" points={chunk(draw.p).map((q) => q.join()).join(' ')} />}
+            {draw && tool.k === 'type' && <rect className="cnb-loop" x={Math.min(draw.p[0], draw.p[3])} y={Math.min(draw.p[1], draw.p[4])} width={Math.abs(draw.p[3] - draw.p[0])} height={Math.abs(draw.p[4] - draw.p[1])} />}
+            {draw && tool.k === 'eraser' && <circle className="cnb-rubber" cx={draw.p[0]} cy={draw.p[1]} r={8 / zoom} />}
           </svg>
-          {layer && <div className={`nb-layer is-${tool.k}`} onPointerDown={layerDown} />}
+          {layer && <div className={`cnb-layer is-${tool.k}`} onPointerDown={layerDown} />}
           {chosenBox && !(one?.k === 'note') && (
-            <div className="nb-chosen" style={{ left: chosenBox.x - 6, top: chosenBox.y - 6, width: (widen?.id === one?.id && widen?.h !== undefined ? Math.abs(widen.w) : chosenBox.w) + 12, height: (widen?.id === one?.id && widen?.h !== undefined ? Math.abs(widen.h) : chosenBox.h) + 12, transform: drag ? `translate(${drag.dx}px, ${drag.dy}px)` : undefined }}
+            <div className="cnb-chosen" style={{ left: chosenBox.x - 6, top: chosenBox.y - 6, width: (widen?.id === one?.id && widen?.h !== undefined ? Math.abs(widen.w) : chosenBox.w) + 12, height: (widen?.id === one?.id && widen?.h !== undefined ? Math.abs(widen.h) : chosenBox.h) + 12, transform: drag ? `translate(${drag.dx}px, ${drag.dy}px)` : undefined }}
               onPointerDown={(e) => sel.length && startMove(e, sel[0])}>
-              {mine && one && (one.k === 'pic' || (one.k === 'shape' && one.w > 0 && one.h > 0)) && <span className="nb-corner" onPointerDown={(e) => startWiden(e, one.id)} aria-hidden="true" />}
+              {mine && one && (one.k === 'pic' || (one.k === 'shape' && one.w > 0 && one.h > 0)) && <span className="cnb-corner" onPointerDown={(e) => startWiden(e, one.id)} aria-hidden="true" />}
             </div>
           )}
         </div>
@@ -379,7 +383,7 @@ function squareUp(f: ShapeItem['f'], x: number, y: number, x2: number, y2: numbe
 
 function Stroke({ p, c, s, m }: { p: number[]; c: string; s: number; m?: boolean }) {
   const d = useMemo(() => inkPath(p, s, m), [p, s, m]);
-  return <path d={d} fill={inkColour(c)} className={m ? 'nb-marker' : undefined} />;
+  return <path d={d} fill={inkColour(c)} className={m ? 'cnb-marker' : undefined} />;
 }
 function Shape({ s }: { s: ShapeItem }) {
   const look = { stroke: inkColour(s.c), strokeWidth: s.s, fill: 'none', strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const }, b = boxOf(s);
@@ -390,11 +394,11 @@ function Shape({ s }: { s: ShapeItem }) {
 function PicBox({ classId, item, off, size, chosen, who, onDown, onKey }: { classId: string; item: PicItem; off: { dx: number; dy: number }; size: { w: number; h?: number }; chosen: boolean; who?: Person; onDown: (e: RPointer) => void; onKey: (e: React.KeyboardEvent) => void }) {
   const url = usePictureUrl(classId, item.src);
   return (
-    <div className={'nb-pic' + (chosen ? ' is-selected' : '') + (who ? ' is-others' : '')} style={{ left: item.x, top: item.y, width: size.w, height: size.h, transform: off.dx || off.dy ? `translate(${off.dx}px, ${off.dy}px)` : undefined, ['--who' as string]: who?.color }}
+    <div className={'cnb-pic' + (chosen ? ' is-selected' : '') + (who ? ' is-others' : '')} style={{ left: item.x, top: item.y, width: size.w, height: size.h, transform: off.dx || off.dy ? `translate(${off.dx}px, ${off.dy}px)` : undefined, ['--who' as string]: who?.color }}
       tabIndex={0} role="img" aria-label={item.alt || 'Picture'} onPointerDown={onDown} onKeyDown={onKey}>
-      {who && <span className="nb-who">{who.name.split(' ')[0]}</span>}
-      {url ? <img src={url} alt="" draggable={false} /> : <span className="nb-pic-wait">{url === null ? 'We couldn’t load this picture.' : ''}</span>}
-      {item.credit && <span className="nb-credit">{item.credit}</span>}
+      {who && <span className="cnb-who">{who.name.split(' ')[0]}</span>}
+      {url ? <img src={url} alt="" draggable={false} /> : <span className="cnb-pic-wait">{url === null ? 'We couldn’t load this picture.' : ''}</span>}
+      {item.credit && <span className="cnb-credit">{item.credit}</span>}
     </div>
   );
 }
@@ -410,7 +414,7 @@ function PageHead({ meta, may, onTitle, onDone }: { meta: Page; may: boolean; on
   useEffect(() => () => { if (timer.current) send(last.current); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useLayoutEffect(() => { const el = ref.current; if (el) { el.style.height = 'auto'; el.style.height = `${el.scrollHeight}px`; } }, [text]);
   return (
-    <header className="nb-head">
+    <header className="cnb-head">
       {may ? (
         <textarea ref={ref} rows={1} value={text} placeholder="Untitled page" aria-label="Page title" maxLength={200} onFocus={() => { mine.current = true; }}
           onChange={(e) => { const t = e.target.value.replace(/\n/g, ' '); setText(t); window.clearTimeout(timer.current); timer.current = window.setTimeout(() => send(t), 500); }}

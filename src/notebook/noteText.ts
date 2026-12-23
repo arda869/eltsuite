@@ -17,7 +17,7 @@ export const TAGS: { k: Tag; label: string }[] = [
 /** A tag stands beside a line: notebook.css draws it. */
 export const NoteTags = Extension.create({
   name: 'noteTags',
-  addGlobalAttributes: () => [{ types: ['paragraph', 'heading'], attributes: { nbTag: { default: null, keepOnSplit: false, parseHTML: (el: HTMLElement) => el.getAttribute('data-nb-tag'), renderHTML: (a: { nbTag?: string | null }) => (a.nbTag ? { 'data-nb-tag': a.nbTag } : {}) } } }],
+  addGlobalAttributes: () => [{ types: ['paragraph', 'heading'], attributes: { nbTag: { default: null, keepOnSplit: false, parseHTML: (el: HTMLElement) => el.getAttribute('data-cnb-tag'), renderHTML: (a: { nbTag?: string | null }) => (a.nbTag ? { 'data-cnb-tag': a.nbTag } : {}) } } }],
 });
 export const tagNow = (e: Editor): Tag | null => (e.getAttributes('paragraph').nbTag ?? e.getAttributes('heading').nbTag ?? null) as Tag | null;
 export function setTag(e: Editor, tag: Tag) {

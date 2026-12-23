@@ -124,15 +124,24 @@ export function useUndo(page: PageDoc | null) {
 export type Person = { id: number; uid: string; name: string; color: string; sel?: string[]; ink?: { p: number[]; c: string; s: number; m?: boolean } | null };
 /** The others on this page, one row for each screen they have it open on. */
 export function usePeople(page: PageDoc | null): Person[] {
-  const [states, setStates] = useState<Map<number, Record<string, unknown>>>(new Map());
+  const [people, setPeople] = useState<Person[]>([]);
   useEffect(() => {
-    if (!page) return setStates(new Map());
-    const aw = page.provider.awareness, f = () => setStates(new Map(aw.getStates()));
+    if (!page) return setPeople([]);
+    const aw = page.provider.awareness;
+    let was = '', due = false, on = true;
+    const read = () => {
+      due = false;
+      if (!on) return;
+      const now = [...aw.getStates()].filter(([id, s]) => id !== page.doc.clientID && (s.user as { name?: string } | undefined)?.name).map(([id, s]): Person => {
+        const u = s.user as { uid: string; name: string; color: string }, n = s.cnb as { sel?: string[]; ink?: Person['ink'] } | undefined;
+        return { id, uid: u.uid, name: u.name, color: u.color, sel: n?.sel, ink: n?.ink };
+      }), key = JSON.stringify(now);
+      if (key !== was) { was = key; setPeople(now); } // a cursor that moves is the note's own business
+    };
+    // Not at once: a note being drawn says who is in it, and nothing may change then.
+    const f = () => { if (!due) { due = true; queueMicrotask(read); } };
     f(); aw.on('change', f);
-    return () => aw.off('change', f);
+    return () => { on = false; aw.off('change', f); };
   }, [page]);
-  return useMemo(() => [...states].filter(([id, s]) => id !== page?.doc.clientID && (s.user as { name?: string } | undefined)?.name).map(([id, s]) => {
-    const u = s.user as { uid: string; name: string; color: string }, n = s.nb as { sel?: string[]; ink?: Person['ink'] } | undefined;
-    return { id, uid: u.uid, name: u.name, color: u.color, sel: n?.sel, ink: n?.ink };
-  }), [states, page]);
+  return people;
 }

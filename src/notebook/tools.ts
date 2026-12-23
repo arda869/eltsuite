@@ -7,7 +7,7 @@ export const INKS = [
   { k: 'ink', label: 'Black' }, { k: 'blue', label: 'Blue' }, { k: 'plum', label: 'Purple' }, { k: 'amber', label: 'Orange' }, { k: 'rose', label: 'Pink' }, { k: 'grey', label: 'Grey' },
 ] as const;
 export const MARKERS = [{ k: 'yellow', label: 'Yellow' }, { k: 'sky', label: 'Light blue' }, { k: 'pink', label: 'Light pink' }, { k: 'mint', label: 'Mint' }] as const;
-export const inkColour = (k: string) => `var(--nb-${/^[a-z]+$/.test(k) ? k : 'ink'})`;
+export const inkColour = (k: string) => `var(--cnb-${/^[a-z]+$/.test(k) ? k : 'ink'})`;
 export const PEN_SIZES = [{ s: 2, label: 'Thin' }, { s: 3.5, label: 'Medium' }, { s: 6, label: 'Thick' }];
 export const MARKER_SIZES = [{ s: 12, label: 'Thin' }, { s: 20, label: 'Medium' }, { s: 32, label: 'Thick' }];
 export const isDrawing = (t: Tool) => t.k !== 'type' && t.k !== 'lasso';

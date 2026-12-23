@@ -80,6 +80,7 @@ export function ClassPage() {
   // The class, tried again a few times before giving up: right after signing in, or when the
   // connection drops, the first read can fail even though the class is there.
   const [why, setWhy] = useState<{ code: string; attempt: number }>({ code: '', attempt: 0 });
+  useEffect(() => { if (tab !== 'notebook') keepPlace(null, true); }, [tab]);
   useEffect(() => {
     let timer = 0;
     const stop = onSnapshot(
@@ -234,7 +235,7 @@ export function ClassPage() {
             user && (
               <Suspense fallback={<Loader full label="Opening the notebook" />}>
                 <ClassNotebook classId={c.id} me={{ uid: user.uid, name: profile?.displayName || user.displayName || 'Teacher', teacher: true }} lessons={lessonsInOrder(topics, items)} archived={c.status !== 'active'}
-                  start={{ sid: params.get('section'), pid: params.get('page') }} onPlace={(p) => keepPlace(p)} />
+                  start={{ sid: params.get('section'), pid: params.get('page') }} onPlace={(p) => keepPlace(p, true)} />
               </Suspense>
             )
           )}

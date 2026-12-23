@@ -1,4 +1,4 @@
-import { memo, useEffect, useMemo, useRef, useState, type PointerEvent as RPointer } from 'react';
+import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as RPointer } from 'react';
 import { EditorContent, useEditor, type Editor } from '@tiptap/react';
 import CollaborationCursor from '@tiptap/extension-collaboration-cursor';
 import Placeholder from '@tiptap/extension-placeholder';
@@ -36,7 +36,7 @@ export const NoteBox = memo(function NoteBox({ page, item, user, writes, mayMove
     ] : [],
     editable: writes,
     editorProps: {
-      attributes: { class: 'nb-text cd-text', spellcheck: 'true', role: 'textbox', 'aria-multiline': 'true', 'aria-label': 'Note' },
+      attributes: { class: 'cnb-text cd-text', spellcheck: 'true', role: 'textbox', 'aria-multiline': 'true', 'aria-label': 'Note' },
       transformPastedHTML: cleanPastedHTML,
       handlePaste: (_v, e) => {
         const files = [...(e.clipboardData?.files ?? [])].filter((f) => f.type.startsWith('image/'));
@@ -52,7 +52,7 @@ export const NoteBox = memo(function NoteBox({ page, item, user, writes, mayMove
     onFocus: ({ editor: e }) => cb.current.onEditor(item.id, e as Editor),
   }, [page, text]);
   useEffect(() => { editor?.setEditable(writes, false); }, [editor, writes]);
-  useEffect(() => { if (fresh && editor) { editor.commands.focus('end', { scrollIntoView: false }); cb.current.onEditor(item.id, editor); } }, [fresh, editor, item.id]);
+  useLayoutEffect(() => { if (fresh && editor) { editor.view.focus(); cb.current.onEditor(item.id, editor); } }, [fresh, editor, item.id]);
   // Nobody sees the box of a note with nothing in it, but its writer.
   const [empty, setEmpty] = useState(true);
   useEffect(() => {
@@ -70,15 +70,15 @@ export const NoteBox = memo(function NoteBox({ page, item, user, writes, mayMove
   }, [item.id, onHeight]);
   const who = others[0];
   return (
-    <div ref={box} data-note={item.id} className={'nb-note' + (active ? ' is-active' : '') + (selected ? ' is-selected' : '') + (empty ? ' is-empty' : '') + (who ? ' is-others' : '') + (mayMove ? '' : ' is-fixed')}
+    <div ref={box} data-note={item.id} className={'cnb-note' + (active ? ' is-active' : '') + (selected ? ' is-selected' : '') + (empty ? ' is-empty' : '') + (who ? ' is-others' : '') + (mayMove ? '' : ' is-fixed')}
       style={{ left: item.x, top: item.y, width: w, transform: dx || dy ? `translate(${dx}px, ${dy}px)` : undefined, ['--who' as string]: who?.color }}>
-      {mayMove && <button type="button" className="nb-grip" aria-label="Move this note" data-tip="Drag to move. Click to select." onPointerDown={(e) => onMove(e, item.id)} onKeyDown={(e) => onKey(e, item.id)} />}
-      {who && <span className="nb-who">{others.map((o) => o.name.split(' ')[0]).join(', ')}</span>}
-      <div className="editor-host nb-host" ref={setHost}>
+      {mayMove && <button type="button" className="cnb-grip" aria-label="Move this note" data-tip="Drag to move. Click to select." onPointerDown={(e) => onMove(e, item.id)} onKeyDown={(e) => onKey(e, item.id)} />}
+      {who && <span className="cnb-who">{others.map((o) => o.name.split(' ')[0]).join(', ')}</span>}
+      <div className="editor-host cnb-host" ref={setHost}>
         <EditorContent editor={editor} className="doc" />
         {editor && active && writes && <NoteTools editor={editor} host={host} space={space} onLink={onLink} />}
       </div>
-      {mayMove && <span className="nb-side" onPointerDown={(e) => onWiden(e, item.id)} aria-hidden="true" />}
+      {mayMove && <span className="cnb-side" onPointerDown={(e) => onWiden(e, item.id)} aria-hidden="true" />}
     </div>
   );
 });

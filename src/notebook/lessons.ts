@@ -9,12 +9,12 @@ export function lessonsInOrder(topics: Topic[], items: Item[]): Lesson[] {
     .map((i) => ({ id: i.id, title: i.title || 'Untitled lesson', hidden: !!i.hidden || !!topics.find((t) => t.id === i.topicId)?.hidden }));
 }
 
-/** The open page stays in the address, so a link or a reload opens it. */
-export function keepPlace(p: { sid: string; pid: string | null }) {
+/** The open page stays in the address, so a link or a reload opens it. `tab`: the class page's tab; null when it closes. */
+export function keepPlace(p: { sid: string; pid: string | null } | null, tab?: boolean) {
   try {
-    const u = new URL(location.href);
-    u.searchParams.set('section', p.sid);
-    if (p.pid) u.searchParams.set('page', p.pid); else u.searchParams.delete('page');
+    const u = new URL(location.href), set = (k: string, v?: string | null) => (v ? u.searchParams.set(k, v) : u.searchParams.delete(k));
+    if (tab) { if (p) set('tab', 'notebook'); else if (u.searchParams.get('tab') === 'notebook') set('tab'); }
+    set('section', p?.sid); set('page', p?.pid);
     if (u.href !== location.href) window.history.replaceState(window.history.state, '', u);
   } catch { /* the address is a convenience */ }
 }

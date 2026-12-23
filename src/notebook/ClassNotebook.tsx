@@ -120,7 +120,7 @@ export function ClassNotebook({ classId, me, lessons, lessonsReady = true, archi
   };
   const sectionMenu = (t: Tab): MenuItem[] => [
     ...(t.itemId && t.doc?.itemId !== undefined && lessons.some((l) => l.id === t.itemId) ? [] : [{ label: 'Rename…', icon: 'rename', onClick: async () => { const title = (await askText('Name the section', t.title, { ok: 'Save' }))?.trim(); if (title) await setSection(classId, me, t, { title }, tree.pages).catch(fail); } }] as MenuItem[]),
-    { label: 'Colour', icon: 'design', onClick: () => window.setTimeout(() => openMenuAt(root.current!.querySelector(`[data-section="${t.id}"]`)!, COLOURS.map((c, i) => ({ label: c.name, drawn: <i className="nb-swatch" style={{ background: c.c }} />, checked: colourOf(t.colour) === c.c, onClick: () => void setSection(classId, me, t, { colour: i }, tree.pages).catch(fail) }))), 0) },
+    { label: 'Colour', icon: 'design', onClick: () => window.setTimeout(() => openMenuAt(root.current!.querySelector(`[data-section="${t.id}"]`)!, COLOURS.map((c, i) => ({ label: c.name, drawn: <i className="cnb-swatch" style={{ background: c.c }} />, checked: colourOf(t.colour) === c.c, onClick: () => void setSection(classId, me, t, { colour: i }, tree.pages).catch(fail) }))), 0) },
     t.lessonHidden ? { label: 'Hidden with its lesson', icon: 'hide', disabled: true, onClick: () => {} }
       : { label: t.hidden ? 'Show to learners' : 'Hide from learners', icon: t.hidden ? 'revealAll' : 'hide', onClick: () => void setSection(classId, me, t, { hidden: !t.hidden }, tree.pages).catch(fail) },
     ...(t.doc && !lessons.some((l) => l.id === t.itemId) ? ['sep' as const, { label: 'Delete section…', icon: 'trash', danger: true, onClick: async () => {
@@ -162,21 +162,21 @@ export function ClassNotebook({ classId, me, lessons, lessonsReady = true, archi
   };
 
   const accent = tab ? colourOf(tab.colour) : theme().accent;
-  if (access.failed) return <div className="nb nb-empty" role="alert"><p>We couldn’t open the notebook. Check your connection, and we’ll try again in a moment.</p></div>;
+  if (access.failed) return <div className="cnb cnb-empty" role="alert"><p>We couldn’t open the notebook. Check your connection, and we’ll try again in a moment.</p></div>;
   const sectionList = (
-    <nav className="nb-sections" aria-label="Sections">
+    <nav className="cnb-sections" aria-label="Sections">
       <ul>
         {tabs.map((t) => (
           <li key={t.id} style={{ ['--c' as string]: colourOf(t.colour) }}>
-            <button type="button" data-section={t.id} className={'nb-section' + (t.id === place.sid ? ' on' : '')} aria-current={t.id === place.sid ? 'true' : undefined} onClick={() => openTab(t)} onContextMenu={(e) => writes && teacher && openMenu(e, sectionMenu(t))}>
-              <span className="nb-section-name">{t.title}</span>
-              {teacher && t.hidden && <span className="nb-flag" data-tip={t.lessonHidden ? 'Learners can’t see this lesson yet' : 'Hidden from learners'}><UiIcon name="hide" size={14} /><span className="sr-only">Hidden from learners</span></span>}
+            <button type="button" data-section={t.id} className={'cnb-section' + (t.id === place.sid ? ' on' : '')} aria-current={t.id === place.sid ? 'true' : undefined} onClick={() => openTab(t)} onContextMenu={(e) => writes && teacher && openMenu(e, sectionMenu(t))}>
+              <span className="cnb-section-name">{t.title}</span>
+              {teacher && t.hidden && <span className="cnb-flag" data-tip={t.lessonHidden ? 'Learners can’t see this lesson yet' : 'Hidden from learners'}><UiIcon name="hide" size={14} /><span className="sr-only">Hidden from learners</span></span>}
             </button>
-            {teacher && writes && <button type="button" className="nb-more" aria-label={`${t.title}: more`} aria-haspopup="menu" onClick={(e) => openMenuAt(e.currentTarget, sectionMenu(t))}><UiIcon name="more" size={16} /></button>}
+            {teacher && writes && <button type="button" className="cnb-more" aria-label={`${t.title}: more`} aria-haspopup="menu" onClick={(e) => openMenuAt(e.currentTarget, sectionMenu(t))}><UiIcon name="more" size={16} /></button>}
           </li>
         ))}
       </ul>
-      {teacher && writes && <button type="button" className="nb-add" onClick={() => void newSection()}><UiIcon name="plus" size={16} /> Add a section</button>}
+      {teacher && writes && <button type="button" className="cnb-add" onClick={() => void newSection()}><UiIcon name="plus" size={16} /> Add a section</button>}
     </nav>
   );
   const pageList = (
@@ -186,25 +186,25 @@ export function ClassNotebook({ classId, me, lessons, lessonsReady = true, archi
   );
   return (
     <EditorClassContext.Provider value={{ classId, classmates: [] }}>
-      <div ref={root} className={'nb' + (wide ? ' is-wide' : ' is-narrow') + (panel ? ' has-panel' : '')} style={{ ['--c' as string]: accent } as CSSProperties} onKeyDownCapture={keys}>
+      <div ref={root} className={'cnb' + (wide ? ' is-wide' : ' is-narrow') + (panel ? ' has-panel' : '')} style={{ ['--c' as string]: accent } as CSSProperties} onKeyDownCapture={keys}>
         <NotebookBar page={page} editor={editor} writes={mayWrite} tool={tool} setTool={setTool} tab={bar} setTab={setBar} zoom={zoom} setZoom={setZoom} onFit={() => canvas.current?.fit()}
           onNote={() => canvas.current?.newNote()} onPicture={() => setPicture(true)} onDefinition={() => setDefine(true)} onLink={onLink}
-          start={wide ? undefined : <button type="button" className="nb-where" aria-expanded={!!panel} onClick={() => setPanel(panel ? '' : 'pages')}><UiIcon name="notebook" size={18} /><span>{meta?.title || (meta ? 'Untitled page' : tab?.title ?? 'Sections')}</span></button>}
+          start={wide ? undefined : <button type="button" className="cnb-where" aria-expanded={!!panel} onClick={() => setPanel(panel ? '' : 'pages')}><UiIcon name="notebook" size={18} /><span>{meta?.title || (meta ? 'Untitled page' : tab?.title ?? 'Sections')}</span></button>}
           end={<><Status provider={page?.provider} /><People people={people} /></>} />
-        <div className="nb-body">
-          {wide ? <>{sectionList}{pageList}</> : panel && <><button type="button" className="nb-shade" aria-label="Close the list" onClick={() => setPanel('')} /><div className="nb-slide" key={panel}>{panel === 'sections' ? sectionList : pageList}</div></>}
-          <main className="nb-main">
+        <div className="cnb-body">
+          {wide ? <>{sectionList}{pageList}</> : panel && <><button type="button" className="cnb-shade" aria-label="Close the list" onClick={() => setPanel('')} /><div className="cnb-slide" key={panel}>{panel === 'sections' ? sectionList : pageList}</div></>}
+          <main className="cnb-main">
             {!ready ? <Loader full label="Opening the notebook" /> : meta && page ? (
               <>
-                {!teacher && meta.locked && <p className="nb-note-line"><UiIcon name="lock" size={14} /> You can read this page. Your teacher writes on it.</p>}
-                {teacher && !meta.shown && <p className="nb-note-line"><UiIcon name="hide" size={14} /> Learners can’t see this page yet.</p>}
+                {!teacher && meta.locked && <p className="cnb-note-line"><UiIcon name="lock" size={14} /> You can read this page. Your teacher writes on it.</p>}
+                {teacher && !meta.shown && <p className="cnb-note-line"><UiIcon name="hide" size={14} /> Learners can’t see this page yet.</p>}
                 <PageCanvas key={page.pid} ref={canvas} classId={classId} page={page} meta={meta} me={me} writes={mayWrite} tool={tool} zoom={zoom} setZoom={setZoom} mayTitle={teacher || meta.by === me.uid}
                   onTitle={(t) => { if (t !== meta.title) void renamePage(classId, meta.id, t).catch((e) => console.error('notebook title', e)); }} onEditor={setEditor} onLink={onLink} onUploading={onUploading} onTool={setTool} />
               </>
             ) : <Nothing tab={tab} none={!tabs.length} writes={writes} teacher={teacher} onAdd={() => void newPage()} onSection={() => void newSection()} waiting={!!meta} />}
           </main>
         </div>
-        {gone && <div className="nb-gone" role="status">{gone.length > 1 ? `${gone.length} pages are in the bin` : `“${gone[0].title || 'Untitled page'}” is in the bin`}{teacher && <button type="button" className="btn link" onClick={() => { const g = gone; setGone(null); void Promise.all(g.map((p) => restorePage(classId, p, !tab?.hidden))).then(() => setPlace({ sid: g[0].sid, pid: g[0].id }), fail); }}>Put back</button>}</div>}
+        {gone && <div className="cnb-gone" role="status">{gone.length > 1 ? `${gone.length} pages are in the bin` : `“${gone[0].title || 'Untitled page'}” is in the bin`}{teacher && <button type="button" className="btn link" onClick={() => { const g = gone; setGone(null); void Promise.all(g.map((p) => restorePage(classId, p, !tab?.hidden))).then(() => setPlace({ sid: g[0].sid, pid: g[0].id }), fail); }}>Put back</button>}</div>}
         {picture && <PictureDialog classId="" onClose={() => setPicture(false)} pick={{ title: 'Add a picture', options: null, open: true, onPick: (src, about) => void fetch(src).then((r) => r.blob()).then((b) => canvas.current?.addPicture(b, about.alt, about.credit)).catch(fail) }} />}
         {editor && !editor.isDestroyed && <>
           <DefinitionPop editor={editor} open={define} onClose={() => setDefine(false)} />
@@ -226,15 +226,15 @@ function Status({ provider }: { provider?: RtdbProvider }) {
 function StatusOf({ provider }: { provider: RtdbProvider }) {
   const s = useCollabSaveStatus(provider);
   useCloseGuard(s !== 'saved');
-  return s === 'error' ? <span className="nb-problem" role="status">We can’t save just now. Your notes are still here, and we’ll keep trying.</span> : null;
+  return s === 'error' ? <span className="cnb-problem" role="status">We can’t save just now. Your notes are still here, and we’ll keep trying.</span> : null;
 }
 
 function People({ people }: { people: Person[] }) {
   const each = people.filter((p, i) => people.findIndex((q) => q.uid === p.uid) === i);
   if (!each.length) return null;
-  return <span className="nb-people" role="group" aria-label={`Also here: ${each.map((p) => p.name).join(', ')}`}>
+  return <span className="cnb-people" role="group" aria-label={`Also here: ${each.map((p) => p.name).join(', ')}`}>
     {each.slice(0, 5).map((p) => <span key={p.uid} data-tip={p.name} style={{ ['--who' as string]: p.color }}><PersonFace id={p.uid} name={p.name} size={26} /></span>)}
-    {each.length > 5 && <span className="nb-people-more">+{each.length - 5}</span>}
+    {each.length > 5 && <span className="cnb-people-more">+{each.length - 5}</span>}
   </span>;
 }
 
@@ -243,7 +243,7 @@ function Nothing({ tab, none, writes, teacher, onAdd, onSection, waiting }: { ta
   let words: ReactNode, button: ReactNode = null;
   if (none) { words = teacher ? 'Each lesson you add to the class has a section here. You can add sections of your own too.' : 'Your class’s notes will be here.'; if (teacher && writes) button = <button type="button" className="btn primary" onClick={onSection}>Add a section</button>; }
   else { words = writes ? 'No pages here yet. Add one and everyone in the class can write on it.' : 'No pages here yet.'; if (writes) button = <button type="button" className="btn primary" onClick={onAdd}>Add a page</button>; }
-  return <div className="nb-empty"><p>{words}</p>{button}</div>;
+  return <div className="cnb-empty"><p>{words}</p>{button}</div>;
 }
 
 function PageList({ list, place, teacher, title, onBack, onOpen, onAdd, menu, onMove }: {
@@ -253,23 +253,23 @@ function PageList({ list, place, teacher, title, onBack, onOpen, onAdd, menu, on
   const [over, setOver] = useState<string | null>(null); // the page it would go before; '' is the end
   const drop = (e: DragEvent) => { e.preventDefault(); if (drag && over !== null && over !== drag) onMove(drag, over || null); setDrag(null); setOver(null); };
   return (
-    <nav className="nb-pages" aria-label="Pages">
-      {onBack && <button type="button" className="nb-back" onClick={onBack}><UiIcon name="back" size={16} /><span>{title}</span></button>}
-      {onAdd && <button type="button" className="nb-add" onClick={onAdd}><UiIcon name="plus" size={16} /> Add a page</button>}
+    <nav className="cnb-pages" aria-label="Pages">
+      {onBack && <button type="button" className="cnb-back" onClick={onBack}><UiIcon name="back" size={16} /><span>{title}</span></button>}
+      {onAdd && <button type="button" className="cnb-add" onClick={onAdd}><UiIcon name="plus" size={16} /> Add a page</button>}
       <ul onDragOver={(e) => { if (drag) { e.preventDefault(); if (e.target === e.currentTarget) setOver(''); } }} onDrop={drop}>
         {list.map((p) => (
           <li key={p.id} className={(over === p.id && drag ? 'is-over' : '') + (drag === p.id ? ' is-dragged' : '')} draggable={teacher} onDragStart={(e) => { e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', p.title); setDrag(p.id); }} onDragEnd={() => { setDrag(null); setOver(null); }}
             onDragOver={(e) => { if (!drag) return; e.preventDefault(); const r = e.currentTarget.getBoundingClientRect(), i = list.indexOf(p); setOver(e.clientY < r.top + r.height / 2 ? p.id : list[i + 1]?.id ?? ''); }}>
-            <button type="button" className={'nb-page' + (p.id === place.pid ? ' on' : '')} style={{ paddingLeft: 12 + p.level * 16 }} aria-current={p.id === place.pid ? 'page' : undefined} onClick={() => onOpen(p)} onContextMenu={(e) => menu && openMenu(e, menu(p))}>
-              <span className="nb-page-name">{p.title || 'Untitled page'}</span>
-              {p.locked && <span className="nb-flag" data-tip="Learners can only read"><UiIcon name="lock" size={13} /><span className="sr-only">Learners can only read</span></span>}
-              {teacher && p.hidden && <span className="nb-flag" data-tip="Hidden from learners"><UiIcon name="hide" size={13} /><span className="sr-only">Hidden from learners</span></span>}
+            <button type="button" className={'cnb-page' + (p.id === place.pid ? ' on' : '')} style={{ paddingLeft: 12 + p.level * 16 }} aria-current={p.id === place.pid ? 'page' : undefined} onClick={() => onOpen(p)} onContextMenu={(e) => menu && openMenu(e, menu(p))}>
+              <span className="cnb-page-name">{p.title || 'Untitled page'}</span>
+              {p.locked && <span className="cnb-flag" data-tip="Learners can only read"><UiIcon name="lock" size={13} /><span className="sr-only">Learners can only read</span></span>}
+              {teacher && p.hidden && <span className="cnb-flag" data-tip="Hidden from learners"><UiIcon name="hide" size={13} /><span className="sr-only">Hidden from learners</span></span>}
             </button>
-            {menu && <button type="button" className="nb-more" aria-label={`${p.title || 'Untitled page'}: more`} aria-haspopup="menu" onClick={(e) => openMenuAt(e.currentTarget, menu(p))}><UiIcon name="more" size={16} /></button>}
+            {menu && <button type="button" className="cnb-more" aria-label={`${p.title || 'Untitled page'}: more`} aria-haspopup="menu" onClick={(e) => openMenuAt(e.currentTarget, menu(p))}><UiIcon name="more" size={16} /></button>}
           </li>
         ))}
       </ul>
-      {over === '' && drag && <span className="nb-drop-end" aria-hidden="true" />}
+      {over === '' && drag && <span className="cnb-drop-end" aria-hidden="true" />}
     </nav>
   );
 }

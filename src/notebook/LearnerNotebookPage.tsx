@@ -42,7 +42,7 @@ export function LearnerNotebookPage() {
       <PageFrame kind="plain" className="cw-page is-notebook">
         <h1 className="sr-only">Class notebook</h1>
         {c ? <ClassNotebook classId={classId} me={{ uid: user.uid, name: profile.displayName, teacher: false }} lessons={lessons} lessonsReady={!!topics && !!items} archived={c.status !== 'active' || isProxyTab()}
-          start={{ sid: params.get('section'), pid: params.get('page') }} onPlace={keepPlace} /> : <Loader full label="Opening the notebook" />}
+          start={{ sid: params.get('section'), pid: params.get('page') }} onPlace={(p) => keepPlace(p)} /> : <Loader full label="Opening the notebook" />}
       </PageFrame>
     </div>
   );
