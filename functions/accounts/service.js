@@ -77,7 +77,7 @@ export async function processDeletion(db, identities, realtime, uid) {
           }
         }
       }
-      for (const root of ['sessions', 'copies', 'classOwners', 'classTeachers', 'notebookAccess', 'notebookFlags', 'notebookPages']) await realtime.ref(`${root}/${c.id}`).remove();
+      for (const root of ['sessions', 'copies', 'classOwners', 'classTeachers', 'notebookAccess', 'notebookFlags', 'notebookPages', 'notebookPoint']) await realtime.ref(`${root}/${c.id}`).remove();
       if (c.get('classCode')) await db.doc(`classCodes/${c.get('classCode')}`).delete();
       const lessonCode = c.data().session?.code;
       if (lessonCode) await dropLessonCode(db, lessonCode, claim => claim.get('classId') === c.id);

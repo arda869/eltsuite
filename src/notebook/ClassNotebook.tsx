@@ -24,15 +24,16 @@ export type Place = { sid: string; pid: string | null };
 const fail = (e: unknown) => { console.error('notebook', e); void tell('We couldn’t do that just now. Check your connection and try again.'); };
 
 /** A class's notebook: sections down the left, the pages of the one that is open, and the page itself. */
-export function ClassNotebook({ classId, me, lessons, lessonsReady = true, archived, start, onPlace }: {
+export function ClassNotebook({ classId, me, lessons, lessonsReady = true, archived, start, only, follow, onPlace, onBack }: {
   classId: string; me: Me; lessons: Lesson[]; lessonsReady?: boolean; archived?: boolean; start?: { sid?: string | null; pid?: string | null }; onPlace?: (p: Place) => void;
+  /** In a lesson: that lesson's section alone. */ only?: boolean; /** The page the teacher is on, while the class follows them. */ follow?: string | null; /** Back to the task. */ onBack?: () => void;
 }) {
   const access = useNotebookAccess(classId, me.uid);
   const teacher = me.teacher && access.role !== 'learner';
   const writes = !!access.role && access.role !== 'viewer' && !archived && !access.archived;
   const tree = useTree(classId, teacher, !!access.role);
   const ready = tree.loaded && lessonsReady;
-  const tabs = useMemo(() => tabsOf(tree, lessons, teacher), [tree, lessons, teacher]);
+  const tabs = useMemo(() => tabsOf(tree, lessons, teacher).filter((t) => !only || t.id === start?.sid), [tree, lessons, teacher, only, start?.sid]);
   const [place, setPlace] = useState<Place>({ sid: start?.sid ?? '', pid: start?.pid ?? null });
   const [panel, setPanel] = useState<'' | 'sections' | 'pages'>(''); // the sliding lists, where there is no room for both beside the page
   const root = useRef<HTMLDivElement>(null);
@@ -40,15 +41,20 @@ export function ClassNotebook({ classId, me, lessons, lessonsReady = true, archi
   useEffect(() => {
     const el = root.current;
     if (!el) return;
-    const o = new ResizeObserver(() => setWide(el.clientWidth >= 900));
+    const o = new ResizeObserver(() => setWide(el.clientWidth >= (only ? 680 : 900)));
     o.observe(el);
     return () => o.disconnect();
-  }, []);
+  }, [only]);
 
   // Where this opens: the page asked for, else the last page here, else the first section with a page.
   const lastKey = `ll.nbLast:${classId}`;
   useEffect(() => {
     if (!ready || !tabs.length) return;
+    if (follow) {
+      const p = tree.pages.find((x) => x.id === follow);
+      if (p && p.id !== place.pid) setPlace({ sid: p.sid, pid: p.id });
+      return;
+    }
     const page = place.pid ? tree.pages.find((p) => p.id === place.pid) : undefined;
     if (page && page.sid === place.sid) return;
     if (page) return setPlace({ sid: page.sid, pid: page.id });
@@ -60,9 +66,12 @@ export function ClassNotebook({ classId, me, lessons, lessonsReady = true, archi
       if (p) return setPlace({ sid: p.sid, pid: p.id });
       sid = (tabs.find((t) => t.id === was.sid) ?? tabs.find((t) => tree.pages.some((x) => x.sid === t.id)) ?? tabs[0]).id;
     }
-    const first = tree.pages.find((p) => p.sid === sid);
+    // In a lesson: the page they had open there last.
+    let last: Partial<Place> = {};
+    if (only) try { last = JSON.parse(localStorage.getItem(lastKey) ?? '{}') as Partial<Place>; } catch { /* no last place */ }
+    const first = tree.pages.find((p) => p.sid === sid && p.id === last.pid) ?? tree.pages.find((p) => p.sid === sid);
     if ((first?.id ?? null) !== place.pid || sid !== place.sid) setPlace({ sid, pid: first?.id ?? null });
-  }, [ready, tabs, tree.pages, place, lastKey]);
+  }, [ready, tabs, tree.pages, place, lastKey, follow, only]);
   useEffect(() => { if (place.sid && ready) { onPlace?.(place); try { localStorage.setItem(lastKey, JSON.stringify(place)); } catch { /* fine */ } } }, [place, ready]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const tab = tabs.find((t) => t.id === place.sid);
@@ -84,10 +93,10 @@ export function ClassNotebook({ classId, me, lessons, lessonsReady = true, archi
   // A lesson renamed, hidden or shown since: its section follows.
   const matching = useRef(false);
   useEffect(() => {
-    if (!ready || !teacher || !writes || matching.current) return;
+    if (!ready || only || !teacher || !writes || matching.current) return;
     matching.current = true;
     void matchLessons(classId, me, tabs, tree).catch((e) => console.error('notebook', e)).finally(() => { matching.current = false; });
-  }, [ready, teacher, writes, tabs, tree, classId, me]);
+  }, [ready, only, teacher, writes, tabs, tree, classId, me]);
 
   const mayWrite = writes && !!meta && (teacher || !meta.locked);
   const page = usePageDoc(classId, meta ? meta.id : null, useSteady(me, teacher), mayWrite);
@@ -156,6 +165,7 @@ export function ClassNotebook({ classId, me, lessons, lessonsReady = true, archi
 
   // Ctrl+Z is the page's own, wherever the cursor is in it.
   const keys = (e: React.KeyboardEvent) => {
+    if (teacher && page && e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey && e.code === 'KeyP') { e.preventDefault(); setTool((t) => ({ k: t.k === 'laser' ? 'type' : 'laser' })); return; }
     if (!page || !(e.ctrlKey || e.metaKey) || e.altKey || (e.target as Element).closest('input, textarea, [role=dialog]')) return;
     const k = e.key.toLowerCase();
     if (k === 'z' || (k === 'y' && !e.shiftKey)) { e.preventDefault(); e.stopPropagation(); if (!mayWrite) return; if (k === 'y' || e.shiftKey) page.undo.redo(); else page.undo.undo(); }
@@ -180,8 +190,8 @@ export function ClassNotebook({ classId, me, lessons, lessonsReady = true, archi
     </nav>
   );
   const pageList = (
-    <PageList list={list} place={place} teacher={teacher && writes} title={tab?.title ?? ''} onBack={wide ? undefined : () => setPanel('sections')}
-      onOpen={(p) => { setPlace({ sid: p.sid, pid: p.id }); setPanel(''); }} onAdd={writes && tab ? () => void newPage() : undefined}
+    <PageList list={list} place={place} teacher={teacher && writes} title={tab?.title ?? ''} onBack={wide || only ? undefined : () => setPanel('sections')}
+      onOpen={(p) => { setPlace({ sid: p.sid, pid: p.id }); setPanel(''); }} locked={!!follow} onAdd={writes && tab && !follow ? () => void newPage() : undefined}
       menu={writes ? pageMenu : undefined} onMove={(id, before) => void movePage(classId, list, id, before).catch(fail)} />
   );
   return (
@@ -189,12 +199,13 @@ export function ClassNotebook({ classId, me, lessons, lessonsReady = true, archi
       <div ref={root} className={'cnb' + (wide ? ' is-wide' : ' is-narrow') + (panel ? ' has-panel' : '')} style={{ ['--c' as string]: accent } as CSSProperties} onKeyDownCapture={keys}>
         <NotebookBar page={page} editor={editor} writes={mayWrite} tool={tool} setTool={setTool} tab={bar} setTab={setBar} zoom={zoom} setZoom={setZoom} onFit={() => canvas.current?.fit()}
           onNote={() => canvas.current?.newNote()} onPicture={() => setPicture(true)} onDefinition={() => setDefine(true)} onLink={onLink}
-          start={wide ? undefined : <button type="button" className="cnb-where" aria-expanded={!!panel} onClick={() => setPanel(panel ? '' : 'pages')}><UiIcon name="notebook" size={18} /><span>{meta?.title || (meta ? 'Untitled page' : tab?.title ?? 'Sections')}</span></button>}
+          points={teacher}
+          start={<>{onBack && <button type="button" className="cnb-to-task" onClick={onBack}><UiIcon name="back" size={16} /><span>Back to the task</span></button>}{wide ? null : <button type="button" className="cnb-where" aria-expanded={!!panel} onClick={() => setPanel(panel ? '' : 'pages')}><UiIcon name="notebook" size={18} /><span>{meta?.title || (meta ? 'Untitled page' : tab?.title ?? 'Sections')}</span></button>}</>}
           end={<><Status provider={page?.provider} /><People people={people} /></>} />
         <div className="cnb-body">
-          {wide ? <>{sectionList}{pageList}</> : panel && <><button type="button" className="cnb-shade" aria-label="Close the list" onClick={() => setPanel('')} /><div className="cnb-slide" key={panel}>{panel === 'sections' ? sectionList : pageList}</div></>}
+          {wide ? <>{only ? null : sectionList}{pageList}</> : panel && <><button type="button" className="cnb-shade" aria-label="Close the list" onClick={() => setPanel('')} /><div className="cnb-slide" key={panel}>{panel === 'sections' && !only ? sectionList : pageList}</div></>}
           <main className="cnb-main">
-            {!ready ? <Loader full label="Opening the notebook" /> : meta && page ? (
+            {!ready ? <Loader full label="Opening the notebook" /> : follow && meta?.id !== follow ? <NotYet /> : meta && page ? (
               <>
                 {!teacher && meta.locked && <p className="cnb-note-line"><UiIcon name="lock" size={14} /> You can read this page. Your teacher writes on it.</p>}
                 {teacher && !meta.shown && <p className="cnb-note-line"><UiIcon name="hide" size={14} /> Learners can’t see this page yet.</p>}
@@ -246,8 +257,15 @@ function Nothing({ tab, none, writes, teacher, onAdd, onSection, waiting }: { ta
   return <div className="cnb-empty"><p>{words}</p>{button}</div>;
 }
 
-function PageList({ list, place, teacher, title, onBack, onOpen, onAdd, menu, onMove }: {
-  list: Page[]; place: Place; teacher: boolean; title: string; onBack?: () => void; onOpen: (p: Page) => void; onAdd?: () => void; menu?: (p: Page) => MenuItem[]; onMove: (id: string, before: string | null) => void;
+/** The teacher is on a page this learner can't see, or one that is still on its way. */
+function NotYet() {
+  const [late, setLate] = useState(false);
+  useEffect(() => { const t = window.setTimeout(() => setLate(true), 1500); return () => window.clearTimeout(t); }, []);
+  return late ? <div className="cnb-empty" role="status"><p>Your teacher is on a page that is not ready yet. It will open here when it is.</p></div> : <Loader full label="Opening the page" />;
+}
+
+function PageList({ list, place, teacher, title, locked, onBack, onOpen, onAdd, menu, onMove }: {
+  list: Page[]; place: Place; teacher: boolean; title: string; /** The teacher is moving the class. */ locked?: boolean; onBack?: () => void; onOpen: (p: Page) => void; onAdd?: () => void; menu?: (p: Page) => MenuItem[]; onMove: (id: string, before: string | null) => void;
 }) {
   const [drag, setDrag] = useState<string | null>(null);
   const [over, setOver] = useState<string | null>(null); // the page it would go before; '' is the end
@@ -260,7 +278,7 @@ function PageList({ list, place, teacher, title, onBack, onOpen, onAdd, menu, on
         {list.map((p) => (
           <li key={p.id} className={(over === p.id && drag ? 'is-over' : '') + (drag === p.id ? ' is-dragged' : '')} draggable={teacher} onDragStart={(e) => { e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', p.title); setDrag(p.id); }} onDragEnd={() => { setDrag(null); setOver(null); }}
             onDragOver={(e) => { if (!drag) return; e.preventDefault(); const r = e.currentTarget.getBoundingClientRect(), i = list.indexOf(p); setOver(e.clientY < r.top + r.height / 2 ? p.id : list[i + 1]?.id ?? ''); }}>
-            <button type="button" className={'cnb-page' + (p.id === place.pid ? ' on' : '')} style={{ paddingLeft: 12 + p.level * 16 }} aria-current={p.id === place.pid ? 'page' : undefined} onClick={() => onOpen(p)} onContextMenu={(e) => menu && openMenu(e, menu(p))}>
+            <button type="button" className={'cnb-page' + (p.id === place.pid ? ' on' : '')} style={{ paddingLeft: 12 + p.level * 16 }} aria-current={p.id === place.pid ? 'page' : undefined} disabled={locked && p.id !== place.pid} data-tip={locked && p.id !== place.pid ? 'Your teacher is moving the class' : undefined} onClick={() => onOpen(p)} onContextMenu={(e) => menu && openMenu(e, menu(p))}>
               <span className="cnb-page-name">{p.title || 'Untitled page'}</span>
               {p.locked && <span className="cnb-flag" data-tip="Learners can only read"><UiIcon name="lock" size={13} /><span className="sr-only">Learners can only read</span></span>}
               {teacher && p.hidden && <span className="cnb-flag" data-tip="Hidden from learners"><UiIcon name="hide" size={13} /><span className="sr-only">Hidden from learners</span></span>}

@@ -101,6 +101,15 @@ try {
   await assertSucceeds(set(R(teacher, `${p1}/snap`), { s: 'AAAA' }));
   await assertSucceeds(remove(R(teacher, `${p1}/u/a`)));
 
+  // ---- the teacher's pointer
+  const dot = { n: 1, w: 'Ada', p: '10,20,0;14,22,60' };
+  await assertSucceeds(set(R(teacher, 'notebookPoint/c1/p1/teacher'), dot));
+  await assertSucceeds(get(R(mia, 'notebookPoint/c1/p1')));
+  await assertFails(set(R(mia, 'notebookPoint/c1/p1/mia'), dot));
+  await assertFails(set(R(co, 'notebookPoint/c1/p1/teacher'), dot));
+  await assertFails(set(R(teacher, 'notebookPoint/c1/p1/teacher'), { ...dot, p: 'x'.repeat(301) }));
+  await assertFails(get(R(other, 'notebookPoint/c1/p1')));
+
   // ---- a page learners can only read
   await assertSucceeds(set(R(teacher, 'notebookFlags/c1/p/p1/l'), true));
   await assertFails(set(R(mia, 'notebookFlags/c1/p/p1/l'), null));

@@ -11,6 +11,7 @@ import { useEditorKeys } from '../editor/editorKeys';
 import { DOC_GROUPS } from '../collab/docKit';
 import { BUILD } from '../collab/guard';
 import type { NoteItem, PageDoc, Person } from './pageDoc';
+import { drawCursor, drawSelection } from './cursors';
 import { NOTE_NODES, NoteTags, noteCommands, noteSync } from './noteText';
 
 export type NoteUser = { name: string; color: string; uid: string };
@@ -32,7 +33,7 @@ export const NoteBox = memo(function NoteBox({ page, item, user, writes, mayMove
     extensions: text ? [
       ...NOTE_NODES, NoteTags, noteSync(text, page.undo),
       Placeholder.configure({ placeholder: 'Write, or type / for more', showOnlyWhenEditable: true }),
-      CollaborationCursor.configure({ provider: page.provider, user: { ...user, build: BUILD } }),
+      CollaborationCursor.configure({ provider: page.provider, user: { ...user, build: BUILD }, render: drawCursor, selectionRender: drawSelection }),
     ] : [],
     editable: writes,
     editorProps: {

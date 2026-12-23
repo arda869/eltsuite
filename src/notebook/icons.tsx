@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 
 // The notebook's own small icons, drawn in the same line as the rest of the app's (UiIcon.tsx).
 const P: Record<string, ReactNode> = {
+  laser: <><circle cx="15.5" cy="8.5" r="3" fill="currentColor" /><path d="M4 20l6.5-6.5M15.5 2.5v1M21.5 8.5h-1M19.700 4.300l-.7.7M19.700 12.700l-.7-.7" /></>,
   type: <><path d="M9 4.5c1.5 0 3 .7 3 2v11c0 1.3 1.5 2 3 2M15 4.5c-1.5 0-3 .7-3 2M9 19.5c1.5 0 3-.7 3-2" /><path d="M10 12h4" /></>,
   lasso: <><path d="M12 4.5c4.7 0 8 2.3 8 5.3s-3.3 5.3-8 5.3-8-2.3-8-5.3 3.3-5.3 8-5.3z" strokeDasharray="3.2 2.6" /><path d="M8.5 14.5c-1.6.5-1.9 2.2-.7 2.9 1.3.8 2.2-1.2.8-2.7M8 17.5c.2 1.3-.4 2.3-1.7 2.7" /></>,
   line: <path d="M5 19 19 5" />,

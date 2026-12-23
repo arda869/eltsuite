@@ -24,6 +24,7 @@ export type LiveState = {
   liveQuiz?: { runId: string; code: string; title: string; itemId: string; taskId: string; at: number } | null; // a game is being played live (set by the game service)
   games?: Record<string, { runId: string; code: string; title: string; mode: 'live' | 'self'; itemId: string; taskId: string; blockId: string | null; at: number } | null>; // games running in the class, by game block (or task)
   board?: { open: boolean; page: string } | null; // the lesson board, and the page the teacher is on
+  notebook?: { page: string } | null; // the teacher is in the class notebook, on this page
   video?: boolean | null; // the teacher is in the class video room: learners are asked to join
   videoRooms?: Record<string, { url: string; name: string }> | null; // the earlier call screen only (lib/roomsSwitch): its group rooms, by group
   groupsOn?: { at: number; taskId: string } | null; // learners are working in groups on this task; who is where is in groupRooms

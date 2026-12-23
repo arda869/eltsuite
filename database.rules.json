@@ -288,6 +288,29 @@
           }
         }
       }
+    },
+    "notebookPoint": {
+      "$classId": {
+        "$page": {
+          ".read": "auth != null && (root.child('notebookAccess').child($classId).child('who').child(auth.uid).val() === 'teacher' || root.child('notebookAccess').child($classId).child('who').child(auth.uid).val() === 'viewer' || (root.child('notebookAccess').child($classId).child('who').child(auth.uid).val() === 'learner' && root.child('notebookFlags').child($classId).child('p').child($page).child('s').isString() && root.child('notebookFlags').child($classId).child('p').child($page).child('h').val() !== true && root.child('notebookFlags').child($classId).child('p').child($page).child('d').val() !== true && root.child('notebookFlags').child($classId).child('s').child(root.child('notebookFlags').child($classId).child('p').child($page).child('s').val()).exists() && root.child('notebookFlags').child($classId).child('s').child(root.child('notebookFlags').child($classId).child('p').child($page).child('s').val()).child('h').val() !== true))",
+          "$uid": {
+            ".write": "auth != null && auth.uid === $uid && (root.child('notebookAccess').child($classId).child('who').child(auth.uid).val() === 'teacher' || !newData.exists())",
+            ".validate": "newData.hasChildren(['n', 'w', 'p'])",
+            "n": {
+              ".validate": "newData.isNumber()"
+            },
+            "w": {
+              ".validate": "newData.isString() && newData.val().length <= 40"
+            },
+            "p": {
+              ".validate": "newData.isString() && newData.val().length <= 300"
+            },
+            "$other": {
+              ".validate": false
+            }
+          }
+        }
+      }
     }
   }
 }

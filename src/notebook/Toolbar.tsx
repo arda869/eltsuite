@@ -25,9 +25,9 @@ const SHAPES: { f: ShapeKind; label: string }[] = [{ f: 'line', label: 'Line' },
 const STYLES: [string, string, 1 | 2 | 3 | 0][] = [['Text', 'text', 0], ['Heading 1', 'heading', 1], ['Heading 2', 'heading', 2], ['Heading 3', 'heading', 3]];
 
 /** The notebook's bar: four groups of tools, one row at a time. `end`: what stays at the right of the tabs. */
-export function NotebookBar({ page, editor, writes, tool, setTool, tab, setTab, zoom, setZoom, onFit, onNote, onPicture, onDefinition, onLink, start, end }: {
+export function NotebookBar({ page, editor, writes, tool, setTool, tab, setTab, zoom, setZoom, onFit, onNote, onPicture, onDefinition, onLink, points, start, end }: {
   page: PageDoc | null; editor: Editor | null; writes: boolean; tool: Tool; setTool: (t: Tool) => void; tab: BarTab; setTab: (t: BarTab) => void;
-  zoom: number; setZoom: (z: number) => void; onFit: () => void; onNote: () => void; onPicture: () => void; onDefinition: () => void; onLink: () => void; start?: ReactNode; end?: ReactNode;
+  zoom: number; setZoom: (z: number) => void; onFit: () => void; onNote: () => void; onPicture: () => void; onDefinition: () => void; onLink: () => void; /** They may point (teachers). */ points?: boolean; start?: ReactNode; end?: ReactNode;
 }) {
   const [, tick] = useState(0);
   useEffect(() => {
@@ -38,7 +38,7 @@ export function NotebookBar({ page, editor, writes, tool, setTool, tab, setTab, 
   }, [editor]);
   const shown = writes ? TABS : TABS.filter(([k]) => k === 'view');
   const on = shown.some(([k]) => k === tab) ? tab : 'view';
-  const pick = (k: BarTab) => { setTab(k); if (k !== 'draw' && tool.k !== 'type') setTool({ k: 'type' }); };
+  const pick = (k: BarTab) => { setTab(k); if (k !== 'draw' && tool.k !== 'type' && tool.k !== 'laser') setTool({ k: 'type' }); };
   const e = writes && editor && !editor.isDestroyed ? editor : null;
   return (
     <div className="cnb-bar">
@@ -47,7 +47,10 @@ export function NotebookBar({ page, editor, writes, tool, setTool, tab, setTab, 
         <div className="cnb-tabs" role="tablist" aria-label="Tools">
           {shown.map(([k, label]) => <button key={k} type="button" role="tab" id={`cnb-tab-${k}`} aria-selected={on === k} aria-controls="cnb-tools" className={on === k ? 'on' : ''} onClick={() => pick(k)}>{label}</button>)}
         </div>
-        <span className="cnb-bar-end">{end}</span>
+        <span className="cnb-bar-end">
+          {end}
+          {points && <ToolButton label="Pointer" tip="Pointer: everyone on this page sees where you point (Alt+P). Escape puts it away" className="cnb-laser-btn" on={tool.k === 'laser'} disabled={!page} onClick={() => setTool({ k: tool.k === 'laser' ? 'type' : 'laser' })}><NbIcon name="laser" /></ToolButton>}
+        </span>
       </div>
       <div className="cnb-tools ne-bar" id="cnb-tools" role="toolbar" aria-label={TABS.find(([k]) => k === on)![1]}>
         {writes && on !== 'view' && <UndoTools page={page} />}

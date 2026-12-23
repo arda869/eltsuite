@@ -7,6 +7,8 @@ import { usePictureUrl, keepPicture } from './media';
 import { arrowHead, boxOf, inkPath, inLoop, touches, type Box } from './ink';
 import { useItems, useLook, usePeople, type Item, type PageDoc, type Person, type PicItem, type ShapeItem } from './pageDoc';
 import { NoteBox } from './NoteBox';
+import { Laser } from './Laser';
+import { showNames } from './cursors';
 import { inkColour, type Tool } from './tools';
 import type { Me, Page } from './data';
 
@@ -46,6 +48,8 @@ export const PageCanvas = forwardRef<CanvasHandle, {
     if (!same(was.sel ?? [], chosen)) aw.setLocalStateField('cnb', { sel: chosen });
   }, [chosen, page]);
   useEffect(() => { page.provider.awareness.setLocalStateField('user', user); }, [page, user]);
+
+  useEffect(() => (sheet.current ? showNames(page.provider.awareness, sheet.current) : undefined), [page]);
 
   /** Leaves the note being written in. One with nothing in it goes. */
   const leave = useCallback((next: string | null = null) => {
@@ -333,9 +337,10 @@ export const PageCanvas = forwardRef<CanvasHandle, {
   const chosenBox = sel.length ? around(sel) : null;
   const one = sel.length === 1 ? page.get(sel[0]) : undefined;
   const mine = sel.length > 0 && writes && sel.some((id) => { const i = page.get(id); return i && page.mayChange(i); });
-  const layer = tool.k !== 'type' && writes;
+  const layer = tool.k !== 'type' && tool.k !== 'laser' && writes;
   return (
-    <div ref={scroller} className={'cnb-scroll' + (look.colour ? ' has-colour' : '')} style={{ ['--cnb-page' as string]: look.colour || undefined }} onKeyDown={escape}
+    <div className="cnb-view">
+    <div ref={scroller} className={'cnb-scroll' + (tool.k === 'laser' ? ' is-pointing' : '') + (look.colour ? ' has-colour' : '')} style={{ ['--cnb-page' as string]: look.colour || undefined }} onKeyDown={escape}
       onDragOver={(e) => { if (writes && e.dataTransfer.types.includes('Files')) e.preventDefault(); }}
       onDrop={(e) => { const files = [...e.dataTransfer.files].filter((f) => f.type.startsWith('image/')); if (!files.length || !writes) return; e.preventDefault(); const p = at(e); files.forEach((f, n) => void addPicture(f, '', '', { x: p.x + n * 24, y: p.y + n * 24 })); }}>
       <div className="cnb-room" style={{ width: w * zoom, height: h * zoom }}>
@@ -364,6 +369,7 @@ export const PageCanvas = forwardRef<CanvasHandle, {
             {draw && tool.k === 'type' && <rect className="cnb-loop" x={Math.min(draw.p[0], draw.p[3])} y={Math.min(draw.p[1], draw.p[4])} width={Math.abs(draw.p[3] - draw.p[0])} height={Math.abs(draw.p[4] - draw.p[1])} />}
             {draw && tool.k === 'eraser' && <circle className="cnb-rubber" cx={draw.p[0]} cy={draw.p[1]} r={8 / zoom} />}
           </svg>
+          {tool.k === 'laser' && <div className="cnb-layer is-laser" />}
           {layer && <div className={`cnb-layer is-${tool.k}`} onPointerDown={layerDown} />}
           {chosenBox && !(one?.k === 'note') && (
             <div className="cnb-chosen" style={{ left: chosenBox.x - 6, top: chosenBox.y - 6, width: (widen?.id === one?.id && widen?.h !== undefined ? Math.abs(widen.w) : chosenBox.w) + 12, height: (widen?.id === one?.id && widen?.h !== undefined ? Math.abs(widen.h) : chosenBox.h) + 12, transform: drag ? `translate(${drag.dx}px, ${drag.dy}px)` : undefined }}
@@ -373,6 +379,8 @@ export const PageCanvas = forwardRef<CanvasHandle, {
           )}
         </div>
       </div>
+    </div>
+    <Laser classId={classId} pid={page.pid} me={me} on={tool.k === 'laser'} scroller={scroller} sheet={sheet} zoom={zoom} onDone={() => onTool({ k: 'type' })} />
     </div>
   );
 });
