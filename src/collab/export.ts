@@ -10,6 +10,10 @@ import { layPages, needsLogo, runCss, runPaper, type RunPaper } from './runningP
 export { needsLogo };
 import { indentCss, indentsOf } from './DocumentStructure';
 import type { WsItem, WsTask } from '../lib/worksheet';
+import type { Thread } from './Comments';
+import { boxMark, finishWord, WHOLE, type Commented, type Finish } from './word/finish';
+import { wordPicture, wordsAndPictures, type WordPicture } from './word/pictures';
+import { BOX_TONES } from '../editor/TextBox';
 import {studioDefinition} from './studioForms';
 import type { JSONContent } from '@tiptap/react';
 import { textColor } from '../editor/TextColor';
@@ -19,12 +23,15 @@ import { questionIds as questionsIn } from '../lib/questions';
 import { inText, orderFor, piecesText, reference, refsTitle, type CiteStyle, type Piece, type Source } from '../lib/cite';
 
 // Shared documents as files: a Word document, or a page to print or save as PDF. Suggestions
-// are shown as if accepted; comments are left out. Citations and the reference list are written
+// are shown as if accepted and comments are left out, unless a Word download keeps them (`review`). Citations and the reference list are written
 // in the document's citation style, so an assignment can go straight to a tutor.
 
 export type ExportOpts = { style: CiteStyle; font: string; size: number; spacing: number; title: boolean; pageNumbers: boolean; wordCount: boolean; answerKey?: boolean; layout?: Layout;
   // For headers and footers: whose document it is, and where its pictures are kept.
-  author?: string; space?: string };
+  author?: string; space?: string;
+  // In a Word document: the comments and suggestions to keep, for someone who may see them. Without it the file is a
+  // clean copy, with suggestions as if accepted and no comments.
+  review?: { threads: Record<string, Thread> } };
 export const EXPORT_DEFAULT: ExportOpts = { style: 'apa', font: 'Arial', size: 12, spacing: 1.5, title: false, pageNumbers: true, wordCount: false, answerKey: true };
 export const FONTS = ['Arial', 'Calibri', 'Times New Roman', 'Georgia', 'Verdana'];
 
@@ -36,7 +43,8 @@ const layoutOptions = (o: ExportOpts): ExportOpts => o.layout ? { ...o, font: o.
 const worksheetNodes = new WeakMap<JSONContent, string>();
 const answerKeyRows = new WeakMap<JSONContent, { n: string; text: string }[]>();
 // A shared document can allow learner downloads without exposing its answer key.
-export const exportForRole = (options: ExportOpts, teacher: boolean): ExportOpts => teacher ? options : { ...options, answerKey: false };
+// Comments and suggestions go only to people who can comment (mayReview): someone who can only read gets a clean copy.
+export const exportForRole = (options: ExportOpts, teacher: boolean, mayReview = teacher): ExportOpts => ({ ...options, ...(teacher ? {} : { answerKey: false }), review: mayReview ? options.review : undefined });
 // The pieces of a document the print engine draws (questions, tables for tasks, timelines…), each as
 // a task of its own, in order.
 export async function printableTasks(json: JSONContent): Promise<[JSONContent, WsTask][]> {
@@ -337,7 +345,8 @@ thead { display: table-header-group; } thead tr:last-child { break-after: avoid;
   if (!w.closed) w.setTimeout(() => w.print(), 50);
 }
 
-type Run = { text: string; footnote?: number; superScript?: boolean; subScript?: boolean; bold?: boolean; italics?: boolean; underline?: object; strike?: boolean; color?: string; shading?: object; font?: string; size?: number; field?: FieldKind; image?: JSONContent['attrs'] };
+type Run = { text: string; footnote?: number; superScript?: boolean; subScript?: boolean; bold?: boolean; italics?: boolean; underline?: object; strike?: boolean; color?: string; shading?: object; font?: string; size?: number; field?: FieldKind; image?: JSONContent['attrs'];
+  endnote?: number; picture?: WordPicture; link?: string; change?: { del: boolean; by: string; block: boolean }; comments?: number[] };
 // Words with their bold, colour and size, as Word writes them.
 function marked(r: Run, marks: NonNullable<JSONContent['marks']>): Run {
   for (const m of marks) {
@@ -353,11 +362,26 @@ function marked(r: Run, marks: NonNullable<JSONContent['marks']>): Run {
   }
   return r;
 }
+// For the Word file being written: its notes and pictures, and the comments kept in it by their numbers.
+let word = { notes: new WeakMap<JSONContent, { end: boolean; id: number }>(), pics: new WeakMap<JSONContent, WordPicture>(), threads: [] as string[] };
+// Links, and in a download that keeps them, whose suggestion the words are and which comments are on them.
+function reviewed(r: Run, marks: NonNullable<JSONContent['marks']>, o: ExportOpts) {
+  for (const m of marks) {
+    if (m.type === 'link' && /^(https?:\/\/|mailto:)/i.test(String(m.attrs?.href))) r.link = String(m.attrs!.href);
+    else if (o.review && (m.type === 'suggestIns' || m.type === 'suggestDel')) r.change = { del: m.type === 'suggestDel', by: String(m.attrs?.name || 'Someone'), block: !!m.attrs?.block };
+    else if (m.type === 'comment' && o.review?.threads[m.attrs?.id] && !o.review.threads[m.attrs!.id].resolved) {
+      const id = String(m.attrs!.id);
+      if (!word.threads.includes(id)) word.threads.push(id);
+      r.comments = [...(r.comments ?? []), word.threads.indexOf(id)];
+    }
+  }
+}
 function runsOf(nodes: JSONContent[] | undefined, o: ExportOpts, out: Run[] = []): Run[] {
   for (const n of nodes ?? []) {
+    if (!o.review && n.marks?.some((m) => m.type === 'suggestDel')) continue;
+    const from = out.length;
     if (n.type === 'text') {
       const marks = n.marks ?? [];
-      if (marks.some((m) => m.type === 'suggestDel')) continue;
       const r = marked({ text: n.text ?? '' }, marks);
       out.push(r);
       const def = marks.find((m) => m.type === 'definition')?.attrs?.data;
@@ -366,6 +390,7 @@ function runsOf(nodes: JSONContent[] | undefined, o: ExportOpts, out: Run[] = []
     else if (n.type === 'cite' && n.attrs?.src) out.push({ text: inText(n.attrs.src, o.style, n.attrs.page, n.attrs.narrative, numOf(n.attrs.src)) });
     else if (n.type === 'ipa') out.push({ text: `/${n.attrs?.text ?? ''}/`, font: 'Segoe UI' });
     else if (n.type === 'stress') (n.attrs?.syllables ?? []).forEach((s: string, i: number) => out.push(i === Number(n.attrs?.stressed ?? 0) ? { text: s, bold: true, underline: {} } : { text: s }));
+    else if (word.pics.has(n)) out.push({ text: '', picture: word.pics.get(n) });
     else if (n.type === 'image' && n.attrs?.runW) out.push({ text: '', image: n.attrs });
     else if (n.type === 'sym') out.push({ text: ` ${n.attrs?.text ?? ''} `, bold: true });
     else if (n.type === 'hardBreak') out.push({ text: '\n' });
@@ -373,8 +398,9 @@ function runsOf(nodes: JSONContent[] | undefined, o: ExportOpts, out: Run[] = []
     else if (n.type === 'dateChip') out.push({ text: chipDate(String(n.attrs?.date ?? '')) });
     else if (n.type === 'personChip') out.push({ text: '@' + String(n.attrs?.name ?? ''), bold: true });
     else if (n.type === 'bookmark') { /* not printed */ }
-    else if (n.type === 'footnote') { if (footnoteNumber(n)) out.push({ text: '', footnote: footnoteNumber(n) }); }
+    else if (n.type === 'footnote') { const f = word.notes.get(n); if (f) out.push(f.end ? { text: '', endnote: f.id } : { text: '', footnote: f.id }); }
     else runsOf(n.content, o, out);
+    if (n.marks?.length) for (const r of out.slice(from)) reviewed(r, n.marks, o);
   }
   return out;
 }
@@ -382,9 +408,10 @@ function runsOf(nodes: JSONContent[] | undefined, o: ExportOpts, out: Run[] = []
 // The organisation's logo at the top of every page, only when the document asks for it.
 // Downloads from Collab carry no ELT Suite branding or credit line. See lib/brand.ts.
 export type BrandMark = { png: Uint8Array; w: number; h: number; name: string };
-export async function downloadDocx(json: JSONContent, title: string, o: ExportOpts = EXPORT_DEFAULT) {
+export async function downloadDocx(json: JSONContent, title: string, o: ExportOpts = EXPORT_DEFAULT, password = '') {
   const { orgMark } = await import('../lib/brand');
-  const blob = await docxBlob(json, title, o, needsLogo(o.layout) ? await orgMark().catch(() => null) : null);
+  const made = await docxBlob(json, title, o, needsLogo(o.layout) ? await orgMark().catch(() => null) : null);
+  const blob = password ? await (await import('./word/office')).lockWord(new Uint8Array(await made.arrayBuffer()), password) : made;
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
   a.download = `${(title || 'Document').replace(/[^\w\- ]+/g, '').trim() || 'Document'}.docx`;
@@ -400,15 +427,47 @@ export async function docxBlob(json: JSONContent, title: string, o: ExportOpts =
   const sz = o.size * 2;
   const line = Math.round(o.spacing * 240);
   const al = (n: JSONContent) => ({ center: AlignmentType.CENTER, right: AlignmentType.RIGHT, justify: AlignmentType.JUSTIFIED }[n.attrs?.textAlign as string] ?? undefined);
-  const run = (r: Run, extra: Record<string, unknown> = {}) => (r.footnote ? new D.FootnoteReferenceRun(r.footnote) : r.text === '\t' ? new TextRun({ children: [new D.Tab()], font: r.font ?? o.font, size: r.size ?? sz } as never) : new TextRun({ ...r, font: r.font ?? o.font, size: r.size ?? sz, ...extra } as never));
+  // Its notes and pictures, ready before the words are written.
+  const finish: Finish = { comments: [], endnotes: [], boxes: [] }, footnotes: string[] = [], pages = o.layout ? pageMetrics(o.layout) : null, pageRoom = pages ? Math.round((o.layout!.orientation === 'landscape' ? Math.max(pages.w, pages.h) : Math.min(pages.w, pages.h)) - pages.m.left - pages.m.right) : 604;
+  word = { notes: new WeakMap(), pics: new WeakMap(), threads: [] };
+  const ready = async (n: JSONContent) => {
+    if (n.type === 'footnote') { const end = n.attrs?.kind === 'end', list = end ? finish.endnotes : footnotes; list.push(String(n.attrs?.text ?? '')); word.notes.set(n, { end, id: list.length }); }
+    if (wordsAndPictures(n)) {
+      const pics = await Promise.all(n.content!.filter((c) => c.type === 'picture').map(async (c) => [c, await wordPicture(c, pageRoom)] as const));
+      if (pics.every(([, p]) => p)) { worksheetNodes.delete(n); for (const [c, p] of pics) word.pics.set(c, p!); }
+    }
+    for (const c of n.content ?? []) await ready(c);
+  };
+  await ready(json);
+  const own = (r: Run) => { const { text: _t, footnote: _f, endnote: _e, picture: _p, link: _l, change: _c, comments: _m, field: _d, image: _i, ...rest } = r; void [_t, _f, _e, _p, _l, _c, _m, _d, _i]; return rest; };
+  const run = (r: Run, extra: Record<string, unknown> = {}) => {
+    if (r.footnote) return new D.FootnoteReferenceRun(r.footnote);
+    if (r.endnote) return new TextRun({ superScript: true, children: [new D.BuilderElement<{ id: number }>({ name: 'w:endnoteReference', attributes: { id: { key: 'w:id', value: r.endnote } } })] } as never);
+    if (r.picture) return new ImageRun({ type: r.picture.type, data: r.picture.data, transformation: { width: r.picture.w, height: r.picture.h }, altText: { title: '', name: 'Picture', description: r.picture.alt } } as never);
+    const look = { font: r.font ?? o.font, size: r.size ?? sz, ...(r.link ? { color: '0563C1', underline: {} } : {}), ...own(r), ...extra, ...(r.font ? { font: r.font } : {}), ...(r.size ? { size: r.size } : {}) };
+    const words = r.text === '\t' ? { children: [new D.Tab()] } : r.text === '\n' ? { break: 1 } : { text: r.text };
+    if (!r.change) return new TextRun({ ...look, ...words } as never);
+    return new (r.change.del ? D.DeletedTextRun : D.InsertedTextRun)({ ...look, ...words, id: (r.change.block ? WHOLE : 10000) + changes++, author: r.change.by } as never);
+  };
+  let changes = 0;
+  // Words as Word writes them, with their links and the marks of their comments (each run marked; finishWord joins them).
+  const words = (list: Run[], extra: Record<string, unknown> = {}) => {
+    const all: { link?: string; kids: unknown[] }[] = [];
+    for (const r of list) {
+      const kids = [...(r.comments ?? []).map((c) => new D.CommentRangeStart(c)), run(r, extra), ...(r.comments ?? []).flatMap((c) => [new D.CommentRangeEnd(c), new TextRun({ children: [new D.CommentReference(c)] })])], last = all[all.length - 1];
+      if (last && r.link && last.link === r.link) last.kids.push(...kids); else all.push({ link: r.link, kids });
+    }
+    return all.flatMap((x) => (x.link ? [new D.ExternalHyperlink({ link: x.link, children: x.kids as never })] : x.kids)) as InstanceType<typeof TextRun>[];
+  };
   // The tab stops set on the ruler, in twentieths of a point.
   const tabStops = (o.layout?.tabs ?? []).map((t) => ({ type: D.TabStopType.LEFT, position: Math.round(t * 15) }));
-  const para = (runs: Run[], opts: Record<string, unknown> = {}) => new Paragraph({ spacing: { after: 160, line }, ...(tabStops.length ? { tabStops } : {}), ...opts, children: runs.map((r) => run(r)) });
+  const para = (runs: Run[], opts: Record<string, unknown> = {}) => new Paragraph({ spacing: { after: 160, line }, ...(tabStops.length ? { tabStops } : {}), ...opts, children: words(runs) });
   // Line and page breaks, as Word keeps them: the same rules as the Pages view, Print and the PDF.
   const flowDocx = (type: string, attrs?: Record<string, unknown>) => { const f = flowOf(type, attrs); return { ...(f.keepNext ? { keepNext: true } : {}), ...(f.keepLines ? { keepLines: true } : {}), widowControl: f.widowControl, ...(f.breakBefore ? { pageBreakBefore: true } : {}) }; };
   // A paragraph's indents (px) in twips: the left edge, the first line or a hanging indent, the right edge.
   const indentOf = (n: JSONContent) => { const i = indentsOf(n.attrs); return i.left || i.first || i.right ? { indent: { left: Math.round(i.left * 15), right: Math.round(i.right * 15), ...(i.first < 0 ? { hanging: Math.round(-i.first * 15) } : i.first > 0 ? { firstLine: Math.round(i.first * 15) } : {}) } } : {}; };
   type Block = InstanceType<typeof Paragraph> | InstanceType<typeof D.Table>;
+  const sectionRoom = (turned: string | null) => (pages ? Math.round(((turned ?? o.layout!.orientation) === 'landscape' ? Math.max(pages.w, pages.h) : Math.min(pages.w, pages.h)) - pages.m.left - pages.m.right) : 604);
   let out: Block[] = [];
   const sectionParts: { children: Block[]; columns: number; newPage: boolean; orient?: string | null; ids: RunIds }[] = [];
   let ids = NO_IDS;
@@ -429,17 +488,46 @@ export async function docxBlob(json: JSONContent, title: string, o: ExportOpts =
     const w = Math.min(560, dims.w);
     return new Paragraph({ alignment: AlignmentType.CENTER, spacing: { after: 160 }, children: [new ImageRun({ type: src.startsWith('data:image/png') ? 'png' : 'jpg', data: bytes, transformation: { width: w, height: Math.round((dims.h / dims.w) * w) } } as never)] });
   };
+  // Where a paragraph stands: in a list (its first paragraph has the bullet or number), a quote, a cell or a tick list.
   // A heading row keeps with the row after it, so a table never starts with its headings alone.
-  const cellParas = (c: JSONContent, look: ResolvedCell, keep = false) => {
-    const w = cellWords(look, COLLAB_ACCENT), list = (c.content ?? []).map((p) => new Paragraph({ spacing: { after: 0, line: 260 }, ...(keep ? { keepNext: true } : {}), alignment: al(p) ?? w.align, children: runsOf(p.content, o).map((r) => run({ ...r, ...(look.head || w.bold ? { bold: true } : {}), ...(w.color && !r.color ? { color: w.color } : {}) }, { size: sz - 2 })) }));
-    return list.length ? list : [new Paragraph({ children: [] })];
+  type At = { list?: { ref: string; level: number; first: boolean }; indent?: number; quote?: boolean; lead?: Run[]; cell?: { look: Record<string, unknown>; color?: string; bold: boolean; align?: unknown; keep: boolean }; room: number; boxed?: boolean };
+  const HEADS: Record<number, [size: number, before: number, after: number]> = { 1: [2, 1.1, 0.35], 2: [1.5, 1, 0.3], 3: [1.2, 0.9, 0.3] }; // as the page draws them (.pg-text)
+  const headStyle = (l: number) => { const st = o.layout?.styles?.[('h' + l) as 'h1'], pt = Number(st?.pt) || o.size * HEADS[l][0]; return { pt, run: { font: st?.family || o.font, size: Math.round(pt * 2), bold: st?.bold ?? true, color: st?.color && hex(st.color) ? hex(st.color).slice(1) : 'auto' }, paragraph: { spacing: { before: Math.round(pt * HEADS[l][1] * 20), after: Math.round(pt * HEADS[l][2] * 20) } } }; };
+  // Everything a paragraph is written with, in one place, from its own settings and where it stands.
+  const paraOpts = (n: JSONContent, at: At): Record<string, unknown> => {
+    const a = n.attrs ?? {}, level = n.type === 'heading' ? Math.min(3, Math.max(1, Number(a.level ?? 2))) : 0, given = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? Math.round(v * 20) : undefined);
+    const base = at.cell ? { after: 0, line: o.layout ? line : 260 } : level ? (o.layout ? { ...headStyle(level).paragraph.spacing, line } : { before: 240, after: 120 }) : { after: 160, line };
+    const before = given(a.spaceBefore), after = given(a.spaceAfter), lines = Number(a.lineHeight), left = at.list ? 720 * (at.list.level + 1) : at.indent ?? 0, indent = indentOf(n).indent;
+    return {
+      ...(level ? { heading: level === 1 ? HeadingLevel.HEADING_1 : level === 2 ? HeadingLevel.HEADING_2 : HeadingLevel.HEADING_3 } : at.quote ? { style: 'Quote' } : {}),
+      spacing: { ...base, ...(before !== undefined ? { before } : {}), ...(after !== undefined ? { after } : {}), ...(lines > 0 ? { line: Math.round(lines * 240) } : {}) },
+      alignment: al(n) ?? at.cell?.align, ...flowDocx(level ? 'heading' : 'paragraph', level ? a : flowAttrsOf(n)), ...(at.cell?.keep ? { keepNext: true } : {}), ...(tabStops.length && !at.cell && !level ? { tabStops } : {}),
+      ...(at.list?.first ? { numbering: { reference: at.list.ref, level: at.list.level } } : left ? { indent: { left: left + (indent?.left ?? 0), ...(at.lead ? { hanging: 360 } : {}) } } : at.quote ? { indent: { left: 720 + (indent?.left ?? 0) } } : indent ? { indent } : {}),
+    };
   };
-  const walk = async (n: JSONContent, list?: { kind: 'bullet' | 'number'; i: number }) => {
+  const lists: { reference: string; levels: object[] }[] = [];
+  const listRef = (n: JSONContent, level: number) => {
+    const reference = 'list' + lists.length, kind = String(n.attrs?.listType ?? '1');
+    const L = D.LevelFormat, format = n.type === 'bulletList' ? L.BULLET : { a: L.LOWER_LETTER, A: L.UPPER_LETTER, i: L.LOWER_ROMAN, I: L.UPPER_ROMAN }[kind] ?? L.DECIMAL;
+    lists.push({ reference, levels: Array.from({ length: level + 1 }, (_, i) => ({ level: i, format, text: n.type === 'bulletList' ? ['•', '◦', '▪'][Math.min(2, i)] : `%${i + 1}.`, start: Math.max(0, Number(n.attrs?.start ?? 1) || 1), alignment: AlignmentType.LEFT, style: { paragraph: { indent: { left: 720 * (i + 1), hanging: 360 } } } })) });
+    return reference;
+  };
+  // What `nodes` come to, on their own: for a cell, or a box.
+  const inside = async (nodes: JSONContent[] | undefined, at: At) => { const kept = out; out = []; try { for (const c of nodes ?? []) await walk(c, at); return out; } finally { out = kept; } };
+  const plainBox = (n: JSONContent) => { const a = n.attrs ?? {}; return (a.style ?? 'box') === 'box' && !a.label && !a.meta && (a.numbering ?? 'none') === 'none' && (a.width ?? 'full') === 'full' && !JSON.stringify(n.content ?? []).includes('"footnote"'); };
+  const walk = async (n: JSONContent, at: At): Promise<void> => {
+    if (n.type === 'textBox' && !at.boxed && plainBox(n)) {
+      // A box of words is a text box in Word, as tall as it is on paper.
+      const pic = worksheetNodes.has(n) ? await import('./paperImage').then(({ paperPng }) => paperPng(worksheetNodes.get(n)!, o.font, at.room)).catch(() => null) : null;
+      const i = finish.boxes.push({ w: at.room, h: Math.max(40, Math.round(pic?.h ?? 30 + plainText(n).length / 3)), fill: (BOX_TONES.find((t) => t.key === n.attrs?.tone)?.bg ?? '#f4f4f3').slice(1).toUpperCase() }) - 1;
+      out.push(new Paragraph(boxMark(i)), ...(await inside(n.content, { room: at.room - 32, boxed: true })), new Paragraph(boxMark(i, true)));
+      return;
+    }
     if (worksheetNodes.has(n)) {
       // Its printed look as a picture, so nothing is lost in Word; the words alone if that fails.
       const { paperPng } = await import('./paperImage');
       const m = o.layout ? pageMetrics(o.layout) : null;
-      const width = m ? Math.round(Math.min(m.w, m.h) - m.m.left - m.m.right) : 600;
+      const width = at.cell || at.boxed ? at.room : m ? Math.round(Math.min(m.w, m.h) - m.m.left - m.m.right) : 600;
       const pic = await paperPng(worksheetNodes.get(n)!, o.font, Math.max(240, width)).catch(() => null);
       if (pic) {
         out.push(new Paragraph({ spacing: { after: 160 }, children: [new ImageRun({ type: 'png', data: pic.png, transformation: { width: Math.round(pic.w), height: Math.round(pic.h) } } as never)] }));
@@ -453,10 +541,10 @@ export async function docxBlob(json: JSONContent, title: string, o: ExportOpts =
     }
     switch (n.type) {
       case 'doc':
-        for (const c of n.content ?? []) await walk(c);
+        for (const c of n.content ?? []) await walk(c, at);
         return;
       case 'paragraph':
-        out.push(para(list?.kind === 'number' ? [{ text: `${list.i}. ` }, ...runsOf(n.content, o)] : runsOf(n.content, o), { alignment: al(n), ...indentOf(n), ...flowDocx('paragraph', flowAttrsOf(n)), ...(list?.kind === 'bullet' ? { bullet: { level: 0 } } : {}) }));
+        out.push(new Paragraph({ ...paraOpts(n, at), children: at.cell ? words([...(at.lead ?? []), ...runsOf(n.content, o)].map((r) => ({ ...r, ...(at.cell!.bold ? { bold: true } : {}), ...(at.cell!.color && !r.color ? { color: at.cell!.color } : {}) })), at.cell.look) : words([...(at.lead ?? []), ...runsOf(n.content, o)]) }));
         return;
       case 'studioForm': {const a=n.attrs||{},f=studioDefinition(a.kind);out.push(para([{text:String(a.title||f?.name||'Studio form'),bold:true}]));if(a.kind==='reading'){out.push(para([{text:'Reference',bold:true}]));out.push(para([{text:String(a.reference?.title?piecesText(reference(a.reference as Source,o.style)):a.fields?.source||'')}]));}for(const [key,label] of f?.fields||[]){out.push(para([{text:label,bold:true}]));out.push(para([{text:String(a.fields?.[key]||'')}]));}for(const e of a.examples||[])out.push(para([{text:[e.text,e.source,e.location,e.licence].filter(Boolean).join(' · ')}]));return;}
       case 'docPageBreak':
@@ -469,48 +557,64 @@ export async function docxBlob(json: JSONContent, title: string, o: ExportOpts =
         orient = (n.attrs?.orientation as string | null) ?? null;
         const before = ids;
         ids = { header: n.attrs?.headerId ?? ids.header, footer: n.attrs?.footerId ?? ids.footer };
-        for (const child of n.content ?? []) await walk(child);
+        for (const child of n.content ?? []) await walk(child, { room: Math.max(200, Math.round((sectionRoom(orient) - 24 * (columns - 1)) / columns)) });
         finishSection();
         orient = null;
         ids = before;
         columns = o.layout?.columns ?? 1;
         newPage = false;
         return; }
-      case 'toc':
-        out.push(new Paragraph({ spacing: { after: 120 }, children: [new TextRun({ text: 'Contents', bold: true, font: o.font, size: sz + 2 })] }));
-        for (const h of tocEntries(json)) out.push(new Paragraph({ spacing: { after: 60 }, indent: { left: (h.level - 1) * 360 }, children: [new TextRun({ text: h.text, font: o.font, size: sz })] }));
-        return;
+      case 'toc': {
+        // A real one: the headings now, and Word fills in the pages when it is updated.
+        out.push(new Paragraph({ style: 'TOCHeading', spacing: { after: 120 }, children: [new TextRun({ text: 'Contents', bold: true, font: o.font, size: sz + 2 })] }));
+        const list = tocEntries(json), mark = (type: string) => new TextRun({ children: [new D.BuilderElement<{ type: string }>({ name: 'w:fldChar', attributes: { type: { key: 'w:fldCharType', value: type } } })] } as never);
+        const code = new D.BuilderElement<{ space: string }>({ name: 'w:instrText', attributes: { space: { key: 'xml:space', value: 'preserve' } } });
+        (code as unknown as { root: unknown[] }).root.push(' TOC \\o "1-3" \\h \\z \\u ');
+        list.forEach((h, i) => out.push(new Paragraph({ style: 'TOC' + Math.min(3, Math.max(1, h.level)), spacing: { after: 60 }, indent: { left: (h.level - 1) * 360 }, children: [...(i ? [] : [mark('begin'), new TextRun({ children: [code] } as never), mark('separate')]), new TextRun({ text: h.text, font: o.font, size: sz }), ...(i === list.length - 1 ? [mark('end')] : [])] })));
+        return; }
       case 'heading': {
-        const l = Number(n.attrs?.level ?? 2);
-        out.push(new Paragraph({ heading: l === 1 ? HeadingLevel.HEADING_1 : l === 2 ? HeadingLevel.HEADING_2 : HeadingLevel.HEADING_3, alignment: al(n), spacing: { before: 240, after: 120 }, ...flowDocx('heading', n.attrs), children: runsOf(n.content, o).map((r) => run({ ...r, bold: true }, { size: sz + (l === 1 ? 6 : l === 2 ? 3 : 1), color: '000000', italics: l === 3 || r.italics })) }));
+        const l = Math.min(3, Math.max(1, Number(n.attrs?.level ?? 2)));
+        // With pages of its own a document's headings look as they do there (its styles); without, as they always have.
+        out.push(new Paragraph({ ...paraOpts(n, at), children: o.layout ? words(runsOf(n.content, o), { font: undefined, size: undefined }) : words(runsOf(n.content, o).map((r) => ({ ...r, bold: true, italics: l === 3 || r.italics })), { size: sz + (l === 1 ? 6 : l === 2 ? 3 : 1), color: '000000' }) }));
         return;
       }
       case 'bulletList':
       case 'orderedList': {
-        let i = 0;
+        const level = Math.min(8, at.list ? at.list.level + 1 : 0), ref = listRef(n, level);
         for (const li of n.content ?? []) {
-          i++;
-          for (const c of li.content ?? []) await walk(c, { kind: n.type === 'bulletList' ? 'bullet' : 'number', i });
+          const kids = li.content ?? [];
+          if (!['paragraph', 'heading'].includes(kids[0]?.type ?? '') || worksheetNodes.has(kids[0])) out.push(new Paragraph({ ...paraOpts({ type: 'paragraph' }, { ...at, list: { ref, level, first: true } }), children: [] }));
+          for (const [i, c] of kids.entries()) await walk(c, { ...at, indent: undefined, lead: undefined, list: { ref, level, first: !i } });
         }
         return;
       }
       case 'blockquote':
-        for (const c of n.content ?? []) out.push(para(runsOf(c.content, o), { indent: { left: 720 } }));
+        for (const c of n.content ?? []) await walk(c, { ...at, quote: true });
         return;
-      case 'taskList':
-        for (const li of n.content ?? []) out.push(para([{ text: li.attrs?.checked ? '☑ ' : '☐ ' }, ...runsOf((li.content ?? [])[0]?.content, o)]));
-        return;
+      case 'taskList': {
+        const left = (at.list ? 720 * (at.list.level + 1) : at.indent ?? 0) + 360;
+        for (const li of n.content ?? []) for (const [i, c] of (li.content ?? []).entries()) await walk(c, { ...at, list: undefined, indent: left, lead: i ? undefined : [{ text: li.attrs?.checked ? '☑ ' : '☐ ' }] });
+        return; }
       case 'horizontalRule':
         out.push(new Paragraph({ spacing: { after: 160 }, border: { bottom: { style: BorderStyle.SINGLE, size: 6, color: '999999', space: 1 } }, children: [] }));
         return;
       case 'table': {
         // Heading rows repeat at the top of each page (Table → Repeat heading rows); no row splits across two pages.
-        const t = paperTable(n), b = { style: BorderStyle.SINGLE, size: 4, color: '777777' }, m = o.layout ? pageMetrics(o.layout) : null;
-        out.push(docxTable(D, t, {
-          accent: COLLAB_ACCENT, room: m ? m.w - m.m.left - m.m.right : 604, headFill: 'F0F0F0', margins: { top: 60, bottom: 60, left: 100, right: 100 },
+        const t = paperTable(n), b = { style: BorderStyle.SINGLE, size: 4, color: '777777' }, cells = new Map<ResolvedCell, Block[]>(), full = t.fit === 'fixed' ? Math.min(t.width!, at.room) : at.room;
+        for (const [ri, r] of t.rows.entries()) for (const c of r.cells) {
+          const w = cellWords(c, COLLAB_ACCENT), wide = t.cols ? (t.cols.slice(c.c, c.c + c.cs).reduce((x, y) => x + y, 0) / 100) * full : full / Math.max(1, r.cells.length);
+          const kids = await inside((c.source as JSONContent).content, { boxed: at.boxed, room: Math.max(40, Math.round(wide - 16)), cell: { look: o.layout ? {} : { size: sz - 2 }, color: w.color, bold: c.head || w.bold, align: w.align, keep: ri < t.heads } });
+          // Word wants a paragraph last in a cell.
+          if (!kids.length || kids[kids.length - 1] instanceof D.Table) kids.push(new Paragraph({ children: [] }));
+          cells.set(c, kids);
+        }
+        // Columns nobody has set are equal, and said so in the file: programs guess otherwise.
+        const across = Math.max(1, ...t.rows.flatMap((r) => r.cells.map((c) => c.c + c.cs)));
+        out.push(docxTable(D, t.cols ? t : { ...t, cols: Array.from({ length: across }, () => 100 / across) }, {
+          accent: COLLAB_ACCENT, room: at.room, headFill: 'F0F0F0', margins: { top: 60, bottom: 60, left: 100, right: 100 },
           borders: { top: b, bottom: b, left: b, right: b, insideHorizontal: b, insideVertical: b },
-          children: (c, ri) => cellParas(c.source as JSONContent, c, ri < t.heads),
-        }), new Paragraph({ spacing: { after: 120 }, children: [] }));
+          children: (c) => cells.get(c)!,
+        }), new Paragraph({ style: 'AfterTable', spacing: { after: at.cell ? 0 : 120 }, children: [] }));
         return;
       }
       case 'image': {
@@ -523,10 +627,10 @@ export async function docxBlob(json: JSONContent, title: string, o: ExportOpts =
         for (const [i, s] of cited(json, o.style).entries()) out.push(new Paragraph({ spacing: { after: 160, line }, indent: { left: 720, hanging: 720 }, children: reference(s, o.style, i + 1).map((p: Piece) => new TextRun({ text: p.t, italics: !!p.i, font: o.font, size: sz })) }));
         return;
       default:
-        for (const c of n.content ?? []) await walk(c, list);
+        for (const c of n.content ?? []) await walk(c, at);
     }
   };
-  await walk(json);
+  await walk(json, { room: Math.max(200, Math.round((pageRoom - 24 * (columns - 1)) / columns)) });
   if (showKey(json, o)) {
     out.push(new Paragraph({ heading: HeadingLevel.HEADING_2, pageBreakBefore: true, spacing: { after: 200 }, children: [new TextRun({ text: 'Answer key', bold: true, font: o.font, size: sz + 3, color: '000000' })] }));
     for (const r of keyRowsFor(json)) out.push(new Paragraph({ spacing: { after: 100, line }, indent: { left: 900, hanging: 900 }, children: [new TextRun({ text: r.n + '\t', bold: true, font: o.font, size: sz, color: '66615B' }), new TextRun({ text: r.text, font: o.font, size: sz })] }));
@@ -534,18 +638,25 @@ export async function docxBlob(json: JSONContent, title: string, o: ExportOpts =
   if (o.wordCount) out.push(new Paragraph({ spacing: { before: 360 }, children: [new TextRun({ text: `Word count: ${wordCount(json)} (without the reference list)`, font: o.font, size: sz - 2, color: '555555' })] }));
   finishSection();
   const metrics = o.layout ? pageMetrics(o.layout) : null;
-  const notes = numberFootnotes(json);
   const paper = o.layout ? await runPaper(o.layout, { title, author: o.author, space: o.space, logo: brand }) : null;
   const parts = sectionParts.length ? sectionParts : [{ children: [], columns: 1, newPage: true, ids: NO_IDS }];
   const heads = await wordRunning(D, paper, o, brand, parts);
   const numbers = paper && isNumbered(paper.running) ? { formatType: { n: D.NumberFormat.DECIMAL, a: D.NumberFormat.LOWER_LETTER, A: D.NumberFormat.UPPER_LETTER, i: D.NumberFormat.LOWER_ROMAN, I: D.NumberFormat.UPPER_ROMAN }[paper.layout.numberFormat ?? 'n'] } : null;
+  const body = o.layout?.styles?.p;
   const doc = new Document({
     title: title || 'Document', ...(o.author ? { creator: o.author } : {}), ...(o.layout?.evenDifferent ? { evenAndOddHeaderAndFooters: true } : {}),
-    ...(notes.length ? { footnotes: Object.fromEntries(notes.map((f) => [f.n, { children: [new Paragraph({ children: [new TextRun({ text: f.text, font: o.font, size: sz - 4 })] })] }])) } : {}),
-    styles: { default: { document: { run: { font: o.font, size: sz } } } },
+    ...(footnotes.length ? { footnotes: Object.fromEntries(footnotes.map((text, i) => [i + 1, { children: text.split('\n').map((t) => new Paragraph({ children: [new TextRun({ text: t, font: o.font, size: sz - 4 })] })) }])) } : {}),
+    ...(o.layout?.pageColour && /^#[0-9a-f]{6}$/i.test(o.layout.pageColour) ? { background: { color: o.layout.pageColour.slice(1).toUpperCase() } } : {}),
+    ...(lists.length ? { numbering: { config: lists as never } } : {}),
+    styles: {
+      default: { document: { run: { font: body?.family || o.font, size: Math.round((Number(body?.pt) || o.size) * 2), ...(body?.color && hex(body.color) ? { color: hex(body.color).slice(1) } : {}), ...(body?.bold ? { bold: true } : {}) }, ...(o.layout ? { paragraph: { spacing: { after: 160, line } } } : {}) }, ...(o.layout ? { heading1: headStyle(1), heading2: headStyle(2), heading3: headStyle(3) } : {}) },
+      paragraphStyles: [{ id: 'Quote', name: 'Quote', basedOn: 'Normal', next: 'Normal', quickFormat: true, paragraph: { indent: { left: 720 } } }, { id: 'AfterTable', name: 'After table', basedOn: 'Normal' }, { id: 'TOCHeading', name: 'TOC Heading', basedOn: 'Normal', next: 'Normal' }, ...[1, 2, 3].map((i) => ({ id: 'TOC' + i, name: 'toc ' + i, basedOn: 'Normal', next: 'Normal' }))],
+    },
     sections: parts.map((part, i) => ({ properties: { type: part.newPage ? D.SectionType.NEXT_PAGE : D.SectionType.CONTINUOUS, column: { count: part.columns, space: 360 }, page: { ...(metrics ? { size: { width: Math.round(Math.min(metrics.w, metrics.h) * 15), height: Math.round(Math.max(metrics.w, metrics.h) * 15), orientation: (part.orient ?? o.layout!.orientation) === 'landscape' ? D.PageOrientation.LANDSCAPE : D.PageOrientation.PORTRAIT } } : {}), margin: { top: metrics ? Math.round(metrics.m.top * 15) : 1440, bottom: metrics ? Math.round(metrics.m.bottom * 15) : 1440, left: metrics ? Math.round(metrics.m.left * 15) : 1440, right: metrics ? Math.round(metrics.m.right * 15) : 1440, ...(o.layout ? { header: Math.round(headerDistance(o.layout) * 15), footer: Math.round(footerDistance(o.layout) * 15) } : {}) }, ...(numbers ? { pageNumbers: { ...numbers, ...(i === 0 ? { start: startOf(paper!.layout) } : {}) } } : {}) }, ...(i === 0 && o.layout?.firstDifferent ? { titlePage: true } : {}) }, ...heads[i], children: part.children })),
   });
-  return Packer.toBlob(doc);
+  const said = (m: Thread | NonNullable<Thread['r']>[string]) => ({ name: m.name || 'Someone', text: m.text ?? '', at: m.at || Date.now() });
+  finish.comments = word.threads.map((id): Commented => { const t = o.review!.threads[id]; return { ...said(t), replies: Object.values(t.r ?? {}).sort((x, y) => x.at - y.at).map(said) }; });
+  return finishWord(await Packer.toBlob(doc), finish);
 }
 
 // Word's own headers and footers, for each section: real fields (page numbers, the date, the title and
@@ -558,7 +669,7 @@ async function wordRunning(D: typeof import('docx'), paper: RunPaper | null, o: 
   const branded = brand && !needsLogo(o.layout) ? [new Paragraph({ alignment: AlignmentType.RIGHT, children: [new ImageRun({ data: brand.png, transformation: { width: Math.round((brand.w / brand.h) * 28), height: 28 }, type: 'png' } as never)] })] : [];
   if (!paper) return parts.map((_, i) => (i ? none : { headers: branded.length ? { default: new Header({ children: branded }) } : undefined, footers: o.pageNumbers ? { default: new Footer({ children: [new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun({ children: [PageNumber.CURRENT], font: o.font, size: o.size * 2 - 2 })] })] }) } : undefined }));
   const { layout, running, ctx } = paper, m = pageMetrics(layout);
-  const look = (r: Run) => { const { text: _t, field: _f, image: _i, footnote: _n, ...rest } = r; void _t; void _f; void _i; void _n; return { ...rest, font: r.font ?? o.font, size: r.size ?? o.size * 2 }; };
+  const look = (r: Run) => { const { text: _t, field: _f, image: _i, footnote: _n, endnote: _e, picture: _p, link: _l, change: _c, comments: _m, ...rest } = r; void [_t, _f, _i, _n, _e, _p, _l, _c, _m]; return { ...rest, font: r.font ?? o.font, size: r.size ?? o.size * 2 }; };
   const picture = async (a: NonNullable<Run['image']>) => {
     if (!a.src) return null;
     const data = new Uint8Array(await (await fetch(String(a.src))).arrayBuffer());

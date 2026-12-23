@@ -1,4 +1,5 @@
 import { imageToData } from './flash';
+import { BOX_TONES } from '../editor/TextBox';
 import { HIGHLIGHTS } from '../editor/Highlight';
 import { TEXT_COLORS } from './textColours';
 import { colorOf } from '../collab/people';
@@ -30,7 +31,7 @@ const hl = (hex: string) => HIGHLIGHTS.find((h) => h.bg === hex)?.key ?? (hex ==
 const ink = (hex: string) => TEXT_COLORS.find((t) => t.c === hex)?.key ?? hex;
 
 type Story = { rels: Map<string, { target: string; type: string; external: boolean }>; running: boolean };
-type Ctx = { story: Story; cell?: { run: RunLook; para: ParaLook }; depth: number };
+type Ctx = { story: Story; cell?: { run: RunLook; para: ParaLook; head: boolean }; depth: number };
 type Block = { html: string; list: { numId: string; lvl: number } | null; style: string; tight: boolean; left: number; empty: boolean; toc: boolean; quote: boolean; check: boolean | null; tag: string };
 type Field = { code: string; shown: boolean; hide: boolean; link: string };
 
@@ -133,7 +134,8 @@ export async function docxToHtml(file: Blob, name = ''): Promise<DocxResult> {
     if (r.underline && !link) s = `<u>${s}</u>`;
     if (r.strike) s = `<s>${s}</s>`;
     if (r.mark) s = `<mark data-color="${hl(r.mark)}">${s}</mark>`;
-    if ((r.color ?? '') !== to.color && !link) s = `<span data-tc="${r.color ? ink(r.color) : 'black'}">${s}</span>`;
+    // #262420 is our own ink: what a coloured cell's words have when nobody chose a colour.
+    if ((r.color ?? '') !== to.color && !link && !(r.color === '#262420' && !to.color)) s = `<span data-tc="${r.color ? ink(r.color) : 'black'}">${s}</span>`;
     const family = r.font && r.font !== to.font ? r.font : '', pt = r.pt && !near(r.pt, to.pt, 0.2) ? r.pt : 0;
     if (family || pt) s = `<span data-font="" style="${family ? `font-family:'${esc(family)}';` : ''}${pt ? `font-size:${pt}pt` : ''}">${s}</span>`;
     return s;
@@ -252,7 +254,7 @@ export async function docxToHtml(file: Blob, name = ''): Promise<DocxResult> {
     const boxes = all(el, 'w:txbxContent').filter((x) => { for (let u = x.parentElement; u && u !== el; u = u.parentElement) if (u.nodeName === 'w:txbxContent' || u.nodeName === 'mc:Fallback') return false; return true; });
     if (boxes.length) {
       if (p.ctx.depth > 6) return '';
-      for (const b of boxes) { const inner = await blocks(kids(b), { ...p.ctx, depth: p.ctx.depth + 1 }); if (inner.replace(/<p[^>]*><\/p>/g, '')) p.after.push(p.ctx.story.running ? inner : `<div data-text-box="" style="box" tone="mist">${inner}</div>`); }
+      for (const b of boxes) { const inner = await blocks(kids(b), { ...p.ctx, depth: p.ctx.depth + 1 }); if (inner.replace(/<p[^>]*><\/p>/g, '')) p.after.push(p.ctx.story.running ? inner : `<div data-text-box="" style="box" tone="${toneOf(el)}">${inner}</div>`); }
       return '';
     }
     if (all(el, 'c:chart').length || all(el, 'dgm:relIds').length) { lost.add('Charts and SmartArt'); return ''; }
@@ -287,7 +289,7 @@ export async function docxToHtml(file: Blob, name = ''): Promise<DocxResult> {
     const running = ctx.story.running, level = running ? 0 : levelOf(style, direct.outline);
     // What the words look like before any of their own settings, and what the page gives them already.
     const runLook = S.over<RunLook>(S.dRun, ctx.cell?.run, S.runOf(style));
-    const to = level ? headLook[level] : { font: base.font, pt: base.pt, color: base.color, bold: false };
+    const to = level ? headLook[level] : { font: base.font, pt: base.pt, color: base.color, bold: !!ctx.cell?.head }; // a heading cell is bold by itself
     const l = look.numId && look.numId !== '0' ? lists.get(look.numId) : undefined;
     let list = l && look.numId ? { numId: look.numId, lvl: Math.max(0, Math.min(8, look.lvl ?? [...l.levels].find(([, x]) => x.text === '%none')?.[0] ?? 0)) } : null;
     const stops = (look.tabs ?? []).filter((t) => t.val !== 'clear' && t.val !== 'bar'), sheet: P = { ctx, run: runLook, to, after: [], stops: [...stops], tab: 0, points: [] };
@@ -298,9 +300,14 @@ export async function docxToHtml(file: Blob, name = ''): Promise<DocxResult> {
     if (look.rtl) lost.add('Right-to-left paragraphs');
     if (kid(pr, 'w:framePr')) lost.add('The exact place of text in frames');
     if (all(p, 'w:rPrChange').length || kid(pr, 'w:pPrChange')) lost.add('Tracked changes to how text looks (we kept the new look)');
-    const mark = kid(pr, 'w:rPr'); if (mark && (kid(mark, 'w:ins') || kid(mark, 'w:del'))) lost.add('Tracked changes to paragraph breaks (we kept the text as it is now)');
     if (!running) for (const s of all(p, 'w:softHyphen')) s.remove();
     let inner = await runs(p, sheet);
+    // A whole paragraph that came or went is one suggestion, and goes with its words.
+    const mark = kid(pr, 'w:rPr'), came = mark && kid(mark, 'w:ins') ? 'ins' : mark && kid(mark, 'w:del') ? 'del' : '';
+    if (came) {
+      if (new RegExp(`^(<${came} [^>]*>(?:(?!</${came}>).)*</${came}>)+$`).test(inner)) inner = inner.replace(new RegExp(`<${came} data-s=""`, 'g'), `<${came} data-s="" block="true"`);
+      else if (inner) lost.add('Tracked changes to paragraph breaks (we kept the text as it is now)');
+    }
     for (const t of sheet.points) { placed.add(t); t.quote = (p.textContent ?? '').trim().slice(0, 160); if (inner.replace(/<[^>]*>|\u0001/g, '')) inner = `<span data-comment="${t.id}">${inner.split(BREAK).join(`</span>${BREAK}<span data-comment="${t.id}">`)}</span>`; }
     // A numbered heading keeps its number as words.
     if (level && list) { const n = label(list.numId, list.lvl); if (n && l!.levels.get(list.lvl)?.fmt !== 'bullet') { inner = esc(n) + ' ' + inner; numbered = 'yes'; } list = null; }
@@ -309,10 +316,12 @@ export async function docxToHtml(file: Blob, name = ''): Promise<DocxResult> {
     const box = edges.length || look.fill ? { ...Object.fromEntries(edges), ...(look.pad ? { pad: look.pad } : {}), ...(look.fill ? { fill: look.fill } : {}) } : null;
     if (box && !running) lost.add('Borders and shading around paragraphs');
     const attrs = paraAttrs(look, { level, list: !!list, cell: !!ctx.cell, running, pt: runLook.pt ?? base.pt }) + (box ? ` data-box="${esc(JSON.stringify(box))}"` : '') + (info?.name === 'caption' ? ' data-pstyle="caption"' : '');
-    const quote = !running && !ctx.cell && /^(intense )?quote$/.test(info?.name ?? ''), toc = !running && /^toc \d$/.test(info?.name ?? '');
+    const quote = !running && !ctx.cell && /^(intense )?quote$/.test(info?.name ?? ''), toc = !running && /^toc (\d|heading)$/.test(info?.name ?? '');
     const tick = /^((?:<[^>]+>)*)\s*([☐☑☒])\s?/.exec(inner), check = tick && !level && !running && !ctx.cell ? tick[2] !== '☐' : null;
     if (check !== null) { inner = tick![1] + inner.slice(tick![0].length); list = null; }
     const tag = level ? 'h' + level : 'p', pieces = inner.split(BREAK), out: Block[] = [];
+    // The small space our own files leave after a table.
+    if (bare && info?.name === 'after table') return [];
     const breakBefore = look.breakBefore && !running && !ctx.cell;
     if (breakBefore && bare && !sheet.after.length) return [block('<div data-doc-page-break=""></div>', { style, tag: 'break' })];
     pieces.forEach((x, i) => {
@@ -373,7 +382,8 @@ export async function docxToHtml(file: Blob, name = ''): Promise<DocxResult> {
     let out = '', group = '';
     const stack: { tag: string; lvl: number; key: string; numId: string; type: string; left: number }[] = [];
     const close = (to: number) => { while (stack.length && stack[stack.length - 1].lvl >= to) out += `</li></${stack.pop()!.tag}>`; };
-    const leave = (next = '') => { if (group && group !== next) { out += group === 'quote' ? '</blockquote>' : group === 'check' ? '</ul>' : ''; group = ''; } };
+    const ticks: number[] = []; // how far in each tick list inside another stands
+    const leave = (next = '') => { if (group && group !== next) { out += group === 'quote' ? '</blockquote>' : group === 'check' ? '</li></ul>'.repeat(ticks.length) : ''; group = ''; ticks.length = 0; } };
     for (let i = 0; i < items.length; i++) {
       const b = items[i];
       // “No space between paragraphs of the same style” belongs to the pair, so it is worked out here.
@@ -384,7 +394,7 @@ export async function docxToHtml(file: Blob, name = ''): Promise<DocxResult> {
       if (b.toc) { close(0); if (group !== 'toc') { leave(); out += '<nav data-toc=""></nav>'; group = 'toc'; } continue; }
       if (b.list) {
         leave();
-        const l = lists.get(b.list.numId)!, lv = l.levels.get(b.list.lvl) ?? { fmt: 'bullet', text: '', start: 1 }, bullet = lv.fmt === 'bullet' || lv.fmt === 'none', tag = bullet ? 'ul' : 'ol', type = bullet ? bulletOf(lv.text) : listTypeOf(lv.fmt), key = l.again ? b.list.numId : 'a' + l.abs;
+        const l = lists.get(b.list.numId)!, lv = l.levels.get(b.list.lvl) ?? { fmt: 'bullet', text: '', start: 1 }, bullet = lv.fmt === 'bullet' || lv.fmt === 'none', tag = bullet ? 'ul' : 'ol', shape = bullet ? bulletOf(lv.text) : '', type = !bullet ? listTypeOf(lv.fmt) : shape === ['', 'circle', 'square'][Math.min(2, b.list.lvl)] ? '' : shape || 'disc', key = l.again ? b.list.numId : 'a' + l.abs;
         if (!bullet && /%\d.*%\d/.test(lv.text) && !toldList) { toldList = true; lost.add('List numbers with several parts, such as 1.1 (each level counts by itself)'); }
         const counted = counts.get(key) ?? [], n = (counted[b.list.lvl] ?? lv.start - 1) + 1;
         counted[b.list.lvl] = n; counted.length = b.list.lvl + 1; counts.set(key, counted);
@@ -404,7 +414,14 @@ export async function docxToHtml(file: Blob, name = ''): Promise<DocxResult> {
       const top = stack[stack.length - 1];
       if (top && b.left > 0 && b.left === top.left && b.tag === 'p' && !b.empty && b.check === null) { out += b.html.replace(/ data-(indent-px|first-line)="[^"]*"/g, ''); continue; }
       close(0);
-      if (b.check !== null) { if (group !== 'check') { leave(); out += '<ul data-type="taskList">'; group = 'check'; } out += `<li data-type="taskItem" data-checked="${b.check}">${b.html.replace(/ data-(indent-px|first-line)="[^"]*"/g, '')}</li>`; continue; }
+      if (b.check !== null) { 
+        leave('check'); group = 'check';
+        while (ticks.length > 1 && b.left < ticks[ticks.length - 1]) { ticks.pop(); out += '</li></ul>'; }
+        if (!ticks.length || b.left > ticks[ticks.length - 1]) { ticks.push(b.left); out += '<ul data-type="taskList">'; } else out += '</li>';
+        out += `<li data-type="taskItem" data-checked="${b.check}">${b.html.replace(/ data-(indent-px|first-line)="[^"]*"/g, '')}`;
+        continue;
+      }
+      if (group === 'check' && b.left > 0 && b.left === ticks[ticks.length - 1] && b.tag === 'p' && !b.empty) { out += b.html.replace(/ data-(indent-px|first-line)="[^"]*"/g, ''); continue; }
       if (b.quote) { if (group !== 'quote') { leave(); out += '<blockquote>'; group = 'quote'; } out += b.html.replace(/ data-(indent-px|first-line|indent-right)="[^"]*"/g, ''); continue; }
       leave();
       out += b.html;
@@ -514,6 +531,14 @@ export async function docxToHtml(file: Blob, name = ''): Promise<DocxResult> {
   };
 }
 
+// The nearest of our box colours to the one in the file.
+const toneOf = (el: Element) => {
+  const c = all(el, 'wps:spPr').flatMap((s) => kids(s)).filter((x) => x.nodeName === 'a:solidFill').flatMap((x) => all(x, 'a:srgbClr'))[0]?.getAttribute('val') ?? all(el, 'v:shape')[0]?.getAttribute('fillcolor')?.replace('#', '') ?? '';
+  const rgb = (h: string) => [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16));
+  if (!/^[0-9a-f]{6}$/i.test(c)) return 'mist';
+  const want = rgb(c);
+  return [...BOX_TONES].sort((a, b) => [a, b].map((t) => rgb(t.bg.slice(1)).reduce((n, v, i) => n + (v - want[i]) ** 2, 0)).reduce((x, y) => x - y))[0].key;
+};
 const blobUrl = (b: Blob) =>
   new Promise<string>((res, rej) => {
     const r = new FileReader();

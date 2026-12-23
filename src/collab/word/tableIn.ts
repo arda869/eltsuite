@@ -19,7 +19,7 @@ const readEdges = (b: Element | null) => {
 const fillOf = (pr: Element | null) => { const s = kid(pr, 'w:shd'), f = s?.getAttribute('w:fill'); return s ? (f && /^[0-9a-f]{6}$/i.test(f) ? '#' + f.toLowerCase() : '') : undefined; };
 const margins = (m: Element | null) => (m ? Object.fromEntries(SIDES.map((s) => [s, num(kid(m, 'w:' + s) ?? kid(m, s === 'left' ? 'w:start' : s === 'right' ? 'w:end' : ''), 'w:w')]).filter(([, v]) => v !== undefined)) as Partial<Record<Side, number>> : {});
 
-export async function tableHtml(t: Element, S: Styles, o: { room: number; lost: (what: string) => void; cell: (els: Element[], look: { run: RunLook; para: ParaLook }) => Promise<string> }): Promise<string> {
+export async function tableHtml(t: Element, S: Styles, o: { room: number; lost: (what: string) => void; cell: (els: Element[], look: { run: RunLook; para: ParaLook; head: boolean }) => Promise<string> }): Promise<string> {
   const pr = kid(t, 'w:tblPr'), styleId = val(kid(pr, 'w:tblStyle')) ?? S.table, chain = S.chain(styleId);
   const part = (el: Element | null, tcPr: Element | null, tblPr: Element | null): Part => ({ run: S.run(kid(el, 'w:rPr')), para: S.para(kid(el, 'w:pPr')), edges: { ...readEdges(kid(tblPr, 'w:tblBorders')), ...readEdges(kid(tcPr, 'w:tcBorders')) }, fill: fillOf(tcPr) ?? fillOf(tblPr), valign: val(kid(tcPr, 'w:vAlign')) ?? undefined });
   const mix = (a: Part, b: Part): Part => ({ run: S.over(a.run, b.run), para: S.over(a.para, b.para), edges: { ...a.edges, ...b.edges }, fill: b.fill ?? a.fill, valign: b.valign ?? a.valign });
@@ -90,8 +90,7 @@ export async function tableHtml(t: Element, S: Styles, o: { room: number; lost: 
     looks.set(x, look);
     if (use.firstRow && x.r === 0 && !heads && look.run.bold && x.rs === 1) heads = 1;
   }
-  for (const x of cells) { const l = looks.get(x)!; x.html = await o.cell(kids(x.el), { run: l.run, para: l.para }); }
-  if (cells.some((x) => x.pad)) o.lost('Different padding in single cells of a table');
+  for (const x of cells) { const l = looks.get(x)!; x.html = await o.cell(kids(x.el), { run: l.run, para: l.para, head: x.r < heads }); }
 
   // How wide it is, and where it stands.
   const px = (n: number) => Math.round(n / 15);
@@ -103,8 +102,14 @@ export async function tableHtml(t: Element, S: Styles, o: { room: number; lost: 
   }
   const sum = grid.slice(0, cols).reduce((s, w) => s + w, 0), tw = kid(pr, 'w:tblW'), type = tw?.getAttribute('w:type') ?? 'auto', wide = type === 'pct' ? (num(tw, 'w:w') ?? 5000) / 5000 : (type === 'dxa' && num(tw, 'w:w') ? num(tw, 'w:w')! : sum) / 15 / o.room;
   const fit = !grid.length || (type === 'auto' && !tw && !sum) ? 'content' : wide >= 0.96 ? 'page' : 'fixed';
-  const scale = fit === 'fixed' && sum ? (wide * o.room * 15) / sum : 1;
+  const scale = sum && fit !== 'content' ? ((fit === 'page' ? 1 : wide) * o.room * 15) / sum : 1;
   const mar = { top: 0, left: 108, right: 108, bottom: 0, ...chain.reduce((m, s) => ({ ...m, ...margins(kid(kid(s.el, 'w:tblPr'), 'w:tblCellMar')) }), {}), ...margins(kid(pr, 'w:tblCellMar')) } as Record<Side, number>;
+  // Every cell can have its own; a table here has one for them all, so the most common is kept.
+  const pads = new Map<string, number>();
+  for (const x of cells) { const k = SIDES.map((e) => x.pad?.[e] ?? mar[e]).join(); pads.set(k, (pads.get(k) ?? 0) + 1); }
+  const most = [...pads].sort((x, y) => y[1] - x[1])[0][0].split(',').map(Number);
+  SIDES.forEach((e, i) => { mar[e] = most[i]; });
+  if (pads.size > 1) o.lost('Different padding in single cells of a table');
   const jc = val(kid(pr, 'w:jc')) ?? '', place = jc === 'center' ? 'center' : jc === 'right' || jc === 'end' ? 'right' : '';
   if (kid(pr, 'w:tblpPr')) o.lost('The exact place of tables that float beside text');
 

@@ -4,7 +4,8 @@
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
 import { spawn } from 'node:child_process';
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { strFromU8, unzipSync } from 'fflate';
 
 const port = process.env.WORD_FILES_PORT || '5358', base = 'http://127.0.0.1:' + port, shots = process.env.SHOTS;
 const up = () => fetch(base + '/dev.html').then((r) => r.ok, () => false);
@@ -75,7 +76,7 @@ try {
   const thread = d.locator('.cm-card').filter({ hasText: 'Is it too hard?' }).first();
   await thread.waitFor();
   assert.match(await thread.innerText(), /Marta Silva/);
-  assert.match(await thread.innerText(), /from the Word file/);
+  assert.match(await thread.innerText(), /From the Word file/);
   await thread.click(); await shot('comments');
   // The copy it started from goes once the document has its own.
   const id = d.url().match(/\/doc\/([^/?#]+)/)[1];
@@ -84,6 +85,107 @@ try {
   await until(() => d.evaluate(() => document.querySelector('.ProseMirror').innerText.includes('Before you read')), 'and the document is still all there');
   await until(() => d.locator('.cd-page').innerText().then((t) => /City English/.test(t)), 'with its headers');
   say('what it started from is not kept');
+
+  // 2. The download asks what to keep when there is something to keep.
+  const pick = async (page, top, ...path) => {
+    await page.getByRole('menuitem', { name: top, exact: true }).click();
+    for (const [i, name] of path.entries()) { const m = page.locator('.document-menu-popup').last(); await m.getByRole('menuitem', typeof name === 'string' ? { name, exact: true } : { name }).click(); if (i < path.length - 1) await page.locator('.document-submenu').nth(i).waitFor(); }
+  };
+  const got = async (page, act) => { const [f] = await Promise.all([page.waitForEvent('download'), act()]); return { name: f.suggestedFilename(), bytes: readFileSync(await f.path()) }; };
+  const inWord = (b) => Object.entries(unzipSync(b)).filter(([k]) => /xml$/.test(k)).map(([, v]) => strFromU8(v)).join('\n');
+  const win = d.getByRole('dialog', { name: 'Download' });
+  await pick(d, 'File', 'Download', 'Word document (.docx)');
+  await win.waitFor(); await shot('download');
+  assert.ok(await win.getByRole('radio', { name: /Keep them/ }).isChecked(), 'keeping them is chosen');
+  assert.match(await win.innerText(), /1 comment and 2 suggestions/);
+  let f = await got(d, () => win.getByRole('button', { name: 'Download', exact: true }).click());
+  assert.match(f.name, /\.docx$/);
+  for (const re of [/Is it too hard\?/, /I think it is fine/, /w:author="Marta Silva"/, /<w:ins /, /<w:del /]) assert.match(inWord(f.bytes), re);
+  await win.waitFor({ state: 'detached' });
+  await pick(d, 'File', 'Download', 'Word document (.docx)');
+  await win.getByRole('radio', { name: /A clean copy/ }).check();
+  f = await got(d, () => win.getByRole('button', { name: 'Download', exact: true }).click());
+  assert.doesNotMatch(inWord(f.bytes), /too hard|Marta|goed|<w:ins |<w:del /, 'a clean copy');
+  say('the download keeps comments and suggestions, or leaves them all out');
+
+  // 3. A password on a Word file and on a PDF: typed twice, never kept, and the file is locked.
+  await pick(d, 'File', 'Download', 'With a password…');
+  await win.getByLabel('Password', { exact: true }).fill('river 7 Ünal'); await win.getByLabel('The same again').fill('river 8');
+  await win.getByRole('button', { name: 'Download', exact: true }).click();
+  await win.getByRole('alert').filter({ hasText: 'aren’t the same' }).waitFor(); await shot('download-password');
+  await win.getByLabel('The same again').fill('river 7 Ünal');
+  f = await got(d, () => win.getByRole('button', { name: 'Download', exact: true }).click());
+  assert.equal(f.bytes.subarray(0, 8).toString('hex'), 'd0cf11e0a1b11ae1', 'a locked Word file');
+  assert.ok(!f.bytes.includes('Before you read'));
+  w = await choose('Locked by us.docx', f.bytes);
+  await w.getByLabel('This file has a password').fill('river 7 Ünal'); await w.getByRole('button', { name: 'Open the file' }).click();
+  await until(async () => await w.getByRole('button', { name: 'Make a Collab document' }).isEnabled(), 'our own locked file opens');
+  await d.goto(`${base}/doc/${id}`); await ready(d);
+  await until(() => d.evaluate(() => document.querySelector('.ProseMirror').innerText.includes('Before you read')), 'the document again');
+  await pick(d, 'File', 'Download', 'With a password…');
+  await win.getByRole('radio', { name: 'PDF' }).check();
+  assert.ok(await win.getByRole('radio', { name: /Keep them/ }).isDisabled(), 'a PDF is always clean');
+  await win.getByLabel('Password', { exact: true }).fill('river 7 Ünal'); await win.getByLabel('The same again').fill('river 7 Ünal');
+  f = await got(d, () => win.getByRole('button', { name: 'Download', exact: true }).click());
+  assert.match(f.name, /\.pdf$/); assert.ok(f.bytes.includes('/Encrypt') && f.bytes.includes('/AESV3'), 'a locked PDF');
+  if (shots) writeFileSync(`${shots}/locked.pdf`, f.bytes);
+  assert.ok(!(await d.evaluate(() => JSON.stringify({ ...localStorage, ...sessionStorage }))).includes('river 7'), 'the password isn’t kept');
+  say('a Word file and a PDF can have a password');
+
+  // 4. Comparing: with an earlier version, and with another document. A new document has the differences.
+  const words = () => d.evaluate(() => document.querySelector('.ProseMirror').innerText), cmp = d.getByRole('dialog', { name: 'Compare documents' });
+  const put = (html) => d.evaluate((h) => document.querySelector('.ProseMirror').editor.commands.setContent(h), html);
+  const make = async (title, html) => {
+    await d.goto(base + '/archive'); await d.locator('text=+ New').first().click({ timeout: 120000 });
+    await d.click('[role=menuitem]:has-text("Collab document")'); await d.waitForURL(/\/doc\//); await ready(d); await put(html);
+    const name = d.getByRole('textbox', { name: /title|name/i }).first(); await name.fill(title); await name.press('Enter'); await d.waitForTimeout(1500);
+    return d.url().match(/\/doc\/([^/?#]+)/)[1];
+  };
+  const oldId = await make('Market plan, May', '<h1>Market day</h1><p>We goed to the market on Monday.</p><p>This paragraph goes.</p><ul><li><p>Apples</p></li><li><p>Pears</p></li></ul>');
+  const before = await words();
+  const newId = await make('Market plan, June', '<h1>Market day</h1><p>We went to the market on Friday.</p><ul><li><p>Apples</p></li><li><p>Plums and figs</p></li><li><p>Bread</p></li></ul><p>A new end.</p>');
+  const now = await words();
+  await pick(d, 'Tools', 'Compare documents…'); await cmp.waitFor();
+  await cmp.getByRole('radio', { name: /Market plan, May/ }).waitFor(); await shot('compare');
+  await cmp.getByRole('searchbox').fill('may'); await cmp.getByRole('radio', { name: /Market plan, May/ }).check();
+  await cmp.getByRole('button', { name: 'Compare', exact: true }).click();
+  await cmp.getByRole('button', { name: 'Open it' }).waitFor(); await shot('compare-done');
+  assert.match(await cmp.innerText(), /\d+ additions/);
+  await cmp.getByRole('button', { name: 'Open it' }).click();
+  await d.waitForURL((u) => !u.pathname.includes(newId)); await ready(d);
+  await until(async () => /goed/.test(await words()) && /went/.test(await words()), 'both words are there'); await d.waitForTimeout(800); await shot('compared');
+  const bothId = d.url().match(/\/doc\/([^/?#]+)/)[1];
+  await pick(d, 'Tools', 'Review suggestions', /^Accept all/); // every change taken: the newer one
+  await until(async () => (await words()) === now || [await words(), now], 'accepted, it is the newer document');
+  await pick(d, 'Edit', 'Undo');
+  await until(async () => /goed/.test(await words()), 'one undo brings them back');
+  await pick(d, 'Tools', 'Review suggestions', /^Reject all/);
+  await until(async () => (await words()) === before || [await words(), before], 'rejected, it is the older one');
+  for (const [i, was] of [[oldId, before], [newId, now]]) { await d.goto(`${base}/doc/${i}`); await ready(d); await until(async () => (await words()) === was || await words(), 'the documents compared are as they were'); }
+  assert.ok(bothId !== oldId && bothId !== newId);
+  // An earlier version of the same document.
+  await pick(d, 'File', 'Version history…');
+  await d.getByLabel('Version name').fill('First draft'); await d.getByLabel('Version name').press('Enter');
+  await d.locator('.document-version-list').getByText('First draft').waitFor();
+  await d.getByRole('button', { name: 'Close version history' }).click();
+  await put('<h1>Market day</h1><p>We went to the sea on Friday.</p>'); await d.waitForTimeout(600);
+  await pick(d, 'Tools', 'Compare documents…');
+  await cmp.getByRole('tab', { name: 'An earlier version' }).click();
+  await cmp.getByRole('radio', { name: /First draft/ }).check(); await shot('compare-version');
+  await cmp.getByRole('button', { name: 'Compare', exact: true }).click(); await cmp.getByRole('button', { name: 'Open it' }).click();
+  await d.waitForURL((u) => !u.pathname.includes(newId)); await ready(d);
+  await until(async () => /A new end/.test(await words()) && /sea/.test(await words()), 'the version and the document');
+  say('two documents, or a version, are compared in a new one');
+
+  // 5. Small and dark, the windows fit.
+  await d.emulateMedia({ colorScheme: 'dark' }); await d.evaluate(() => { document.documentElement.dataset.theme = 'dark'; });
+  await d.setViewportSize({ width: 390, height: 780 }); await d.waitForTimeout(500);
+  await d.keyboard.press('Escape'); await shot('phone');
+  const fits = () => d.evaluate(() => { const b = document.querySelector('.wf-win').getBoundingClientRect(); return b.left >= 0 && b.right <= innerWidth && b.top >= 0 && b.bottom <= innerHeight + 1 && document.documentElement.scrollWidth <= innerWidth; });
+  await pick(d, 'Tools', 'Compare documents…'); await cmp.waitFor(); await shot('compare-phone-dark'); assert.ok(await fits(), 'Compare fits a phone');
+  await cmp.getByRole('button', { name: 'Close' }).first().click();
+  await pick(d, 'File', 'Download', 'With a password…'); await win.waitFor(); await shot('download-phone-dark'); assert.ok(await fits(), 'Download fits a phone');
+  say('the windows fit a phone, in the dark');
   assert.deepEqual(errors, []);
   console.log('PASS');
 } finally {

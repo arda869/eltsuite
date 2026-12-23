@@ -9,6 +9,11 @@ import { CommentMark, SuggestDel, SuggestIns } from '../src/collab/suggest';
 import { FontStyle } from '../src/collab/fontStyle';
 import { DocTab, DocumentIndent, DocumentSection, PageBreak } from '../src/collab/DocumentStructure';
 import { packStart, runningFrom, unpackStart } from '../src/collab/word/start';
+import { docxBlob, EXPORT_DEFAULT, exportForRole } from '../src/collab/export';
+import { LAYOUT_DEFAULT, type Layout } from '../src/collab/documentLayout';
+import { colorOf } from '../src/collab/people';
+import type { Thread } from '../src/collab/Comments';
+import { strFromU8, unzipSync } from 'fflate';
 import { bare, richWordFile } from './word-files-fixture';
 
 const status = document.querySelector('pre')!, results: string[] = [];
@@ -69,6 +74,58 @@ try {
   assert(flat(heads.header as JSONContent).filter((n) => n.type === 'docTab').length === 2, 'Header words on the left and right');
   const again = unpackStart(packStart(got.html, got.start));
   assert(again.html === got.html && JSON.stringify(again.start) === JSON.stringify(got.start) && unpackStart('<p>Hi</p>').start === null, 'What a document starts with travels with its text');
+
+  // Out again and back in: nothing is lost on the way.
+  const threads = Object.fromEntries(comments.map((c) => [c.id, { by: 'x', name: c.name, color: '', text: c.text, at: c.at, quote: c.quote, r: Object.fromEntries(c.replies.map((x, i) => ['r' + i, { by: 'x', color: '', ...x }])) } as Thread]));
+  const whole = { ...LAYOUT_DEFAULT, ...layout, running: heads } as Layout, opts = { ...EXPORT_DEFAULT, layout: whole, review: { threads } };
+  const made = await docxBlob(structuredClone(doc), got.title, opts); out.__made = await b64(made);
+  const back = await docxToHtml(made, 'Market.docx'); out.__back = back;
+  // Pictures are written again on the way in, so only that there is one is compared (a cropped one is
+  // cut for good); and a short line before a table or
+  // list is kept with it in the file, as the page keeps it (keepNext).
+  const settle = (n: JSONContent): JSONContent => ({ ...n, ...(n.attrs ? { attrs: { ...n.attrs, ...(n.attrs.src ? { src: 'picture' } : {}), ...(n.attrs.crop ? { crop: '', ar: 0 } : {}), ...('keepNext' in n.attrs ? { keepNext: null } : {}) } } : {}), ...(n.marks ? { marks: [...n.marks].sort((a, b) => a.type.localeCompare(b.type)) } : {}), ...(n.content ? { content: n.content.map(settle) } : {}) });
+  const differs = (a: unknown, b: unknown, at = ''): string => {
+    if (a && b && typeof a === 'object' && typeof b === 'object') { for (const k of new Set([...Object.keys(a), ...Object.keys(b)])) { const d = differs((a as Record<string, unknown>)[k], (b as Record<string, unknown>)[k], `${at}/${k}`); if (d) return d; } return ''; }
+    return a === b ? '' : `${at}: ${JSON.stringify(a)?.slice(0, 300)} became ${JSON.stringify(b)?.slice(0, 300)}`;
+  };
+  const same = (a: unknown, b: unknown, what: string) => { const d = differs(a, b); assert(!d, what + (d ? ' – ' + d : '')); };
+  same(settle(doc), settle(parse(back.html)), 'Out to Word and back: the document is the same');
+  same(layout, back.start.layout, 'Its page and styles are the same');
+  same(running, back.start.running, 'Its headers and footers are the same');
+  same(comments, back.start.comments, 'Its comments and replies are the same');
+  assert(!back.lost.length, 'And nothing is named as lost: ' + back.lost.join());
+
+  // One written here, with what Collab has of its own.
+  const P = (x: string, a = '') => `<p${a}>${x}</p>`, cut = flat(doc).find((n) => n.type === 'picture')!.attrs!.src;
+  const change = (tag: string, words: string) => `<${tag} data-s="" block="true" by="word:Ana" name="Ana" color="${colorOf('word:Ana')}">${words}</${tag}>`;
+  const ours = parse([
+    '<h1>Ours</h1><nav data-toc=""></nav><h2>Part <em>one</em></h2>',
+    P('Raised<sup>2</sup> and lowered<sub>2</sub>, <u>under</u>, <s>out</s>, <mark data-color="green">green</mark>, <span data-tc="red">ink</span>.<br>A new line.'),
+    `<ul data-type="taskList"><li data-type="taskItem" data-checked="true">${P('Done')}<ul data-type="taskList"><li data-type="taskItem" data-checked="false">${P('Part of it')}</li></ul></li><li data-type="taskItem" data-checked="false">${P('To do')}${P('More about it')}</li></ul>`,
+    `<blockquote>${P('One')}${P('Two', ' style="text-align:right"')}</blockquote><hr>`,
+    `<ol type="A" start="3"><li>${P('Third')}${P('Still third')}<ul><li>${P('Dot')}</li></ul></li><li>${P('Fourth')}</li></ol><ol><li>${P('Another list')}</li></ol>`,
+    `<table><tbody><tr><th>${P('Head')}</th><th>${P('Two')}</th></tr><tr><td>${P('Cell')}<ul><li>${P('In a cell')}</li></ul></td><td>${P('Plain')}</td></tr></tbody></table>`,
+    P('After the table'), '<div data-doc-page-break=""></div>',
+    P(`Words and <img src="${cut}" alt="Cut" w="120" crop="0.1 0.1 0.5 0.5" ar="1.5"> a cropped picture.`),
+    `<div data-text-box="" style="box" tone="sky">${P('In <strong>a</strong> box')}<ul><li>${P('With a list')}</li></ul></div>`,
+    P('Far in', ' data-indent-px="96" data-first-line="-24"'), P('Kept', ' data-keep-next="true"'), P('Loose', ' style="line-height:1.8"'),
+    P(change('ins', 'A paragraph that came')), P(change('del', 'One that went')), P('And the end'),
+  ].join('')), oursOut = await docxBlob(structuredClone(ours), 'Ours', { ...EXPORT_DEFAULT, layout: { ...LAYOUT_DEFAULT, paged: true } as Layout, review: { threads: {} } });
+  out.__ours = await b64(oursOut);
+  const oursBack = await docxToHtml(oursOut, 'Ours.docx'); out.__oursBack = oursBack;
+  same(settle(ours), settle(parse(oursBack.html)), 'A document made here comes back from Word the same');
+  assert(!oursBack.lost.length, 'With nothing lost: ' + oursBack.lost.join());
+
+  // A clean copy has none of it, and neither does anyone get it who may not see it.
+  const names = /Marta|Tom Reed|too hard|goed|w:ins |w:del |commentRange/;
+  const open = async (b: Blob) => Object.entries(unzipSync(new Uint8Array(await b.arrayBuffer()))).filter(([k]) => /xml|rels/.test(k)).map(([, v]) => strFromU8(v)).join('\n');
+  const clean = await open(await docxBlob(structuredClone(doc), got.title, { ...opts, review: undefined }));
+  assert(!names.test(clean) && clean.includes('went'), 'A clean copy has suggestions as if accepted, and no comments');
+  assert(!names.test(await open(await docxBlob(structuredClone(doc), got.title, exportForRole(opts, false)))), 'Someone who can only read gets a clean copy, whatever was asked for');
+  const learner = await open(await docxBlob(structuredClone(doc), got.title, exportForRole(opts, false, true)));
+  assert(names.test(learner), 'A learner who can comment can keep them');
+  const done = { ...threads[comments[0].id], resolved: true } as Thread;
+  assert(!/too hard/.test(await open(await docxBlob(structuredClone(doc), got.title, { ...opts, review: { threads: { [comments[0].id]: done } } }))), 'Finished comments stay out of the file');
 
   // The same document saved by another program (LibreOffice), which writes much of it another way.
   const lo = await docxToHtml(await (await fetch('/test/fixtures/saved-elsewhere.docx')).blob()), loDoc = parse(lo.html);

@@ -227,10 +227,13 @@ export async function readState(key: string, strict=false): Promise<Uint8Array |
   return parts.length ? Y.mergeUpdates(parts) : null;
 }
 
+/** What a new document starts with, already as shared text. */
+export const writeState = (to: string, state: Uint8Array) => update(collabRef(to), { snap: { s: b64(state), at: serverTimestamp(), by: 'copy' }, init: { at: Date.now() } });
+
 // A new document that begins with everything written in another one so far.
 export async function copyState(from: string, to: string) {
   const s = await readState(from);
   if (!s) return false;
-  await update(collabRef(to), { snap: { s: b64(s), at: serverTimestamp(), by: 'copy' }, init: { at: Date.now() } });
+  await writeState(to, s);
   return true;
 }
