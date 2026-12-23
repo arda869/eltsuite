@@ -1,4 +1,4 @@
-import { lazy, Suspense, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../lib/auth';
 import { FileLink, useOpenFile } from '../lib/openFile';
@@ -31,7 +31,8 @@ import { KIND_LABEL as LESSON_LABEL, kindOfItem, type KindKey } from '../lib/ite
 import { KindTile } from '../components/LessonModeSwitch';
 import { FilePreview, ago } from './FilesHome';
 import { MakeRow, type MakeCard } from '../startPages/MakeRow';
-import { BlankPage, UploadPage } from '../startPages/Preview';
+import { BlankPage } from '../startPages/Preview';
+import { JoinPdfs, PdfDrop, PdfPicture, usePdfMaking } from '../pdf/PdfList';
 import { TemplateBrowser } from '../startPages/TemplateBrowser';
 import { APP_COLOUR, TEMPLATES } from '../startPages/catalogue';
 import { setStartPrefs, useStartPrefs } from '../startPages/prefs';
@@ -103,13 +104,12 @@ export function AppFiles({ app }: { app: AppKey }) {
   const [browsing, setBrowsing] = useState(false);
   const [sharing, setSharing] = useState<SharedDoc | null>(null);
   const [adding, setAdding] = useState<SharedDoc | null>(null);
-  const [dropping, setDropping] = useState(false);
   const starter = useMake();
   const [making, setMaking] = useState<'ask' | 'together' | null>(null);
   const [doing, setBusy] = useState('');
   const busy = starter.busy || doing;
   const open = useOpenFile();
-  const pdfIn = useRef<HTMLInputElement>(null);
+  const pdfs = usePdfMaking(starter);
   const scripts = useClassScripts(archive, !!q.trim());
   const inLib = useMemo(() => new Set((drives ?? []).map((f) => f.id)), [drives]);
 
@@ -186,7 +186,7 @@ export function AppFiles({ app }: { app: AppKey }) {
       : app === 'reading'
         ? [{ label: 'New Reading Journal', run: () => void make('pd') }]
           : app === 'pdf'
-          ? [{ label: 'New PDF', run: () => pdfIn.current?.click() }]
+          ? [{ label: 'New PDF', menu: true, run: (el) => openMenuAt(el, pdfs.menu) }]
           : [
               { label: 'New', run: () => setMaking('ask') },
             ];
@@ -205,10 +205,9 @@ export function AppFiles({ app }: { app: AppKey }) {
     { id: 'speech', name: 'Speech from a script', about: 'AI voices read your dialogue', art: <SpeechArt />, onPick: () => open('/media/recording/new?start=speech') },
     { id: 'song', name: 'Song', about: 'AI sings the words you choose', art: <SongArt />, onPick: () => open('/media/recording/new?start=song') },
     { id: 'together', name: 'Record together', about: 'On a call with colleagues', art: <TogetherArt />, onPick: () => makeMedia('together') },
-  ] : !starts ? [] : [
+  ] : !starts ? [] : starts === 'pdf' ? pdfs.cards : [
     starts === 'lessons' ? { id: 'new', name: 'Blank lesson', about: 'Start from nothing', art: <BlankPage />, menu: true, onPick: starter.blankLesson }
-      : starts === 'collab' ? { id: 'new', name: 'Blank document', about: 'Start from nothing', art: <BlankPage />, onPick: starter.blankDoc }
-        : { id: 'new', name: 'Upload a PDF', about: 'Then write on it', art: <UploadPage />, onPick: () => pdfIn.current?.click() },
+      : { id: 'new', name: 'Blank document', about: 'Start from nothing', art: <BlankPage />, onPick: starter.blankDoc },
     ...TEMPLATES[starts].map((t) => starter.card(t)),
   ];
 
@@ -295,12 +294,6 @@ export function AppFiles({ app }: { app: AppKey }) {
       {/^New/.test(n.label) ? '+ ' : ''}{n.label}
     </button>
   ));
-  // A PDF dropped anywhere on the page is uploaded.
-  const drop = app !== 'pdf' ? undefined : {
-    onDragOver: (e: React.DragEvent) => { if (e.dataTransfer.types.includes('Files')) { e.preventDefault(); setDropping(true); } },
-    onDragLeave: (e: React.DragEvent) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDropping(false); },
-    onDrop: (e: React.DragEvent) => { if (e.dataTransfer.files.length) { e.preventDefault(); setDropping(false); void starter.uploadPdf(e.dataTransfer.files[0]); } },
-  };
   const heading = (by: Sort['by'], label: string) => (
     <button type="button" className={sort?.by === by ? 'on' : ''} aria-pressed={sort?.by === by} aria-label={`Sort by ${label.toLowerCase()}${sort?.by === by ? (sort.up ? ', now going up' : ', now going down') : ''}`} onClick={() => sortBy(by)}>
       {label}{sort?.by === by && <Chevron open={sort.up} />}
@@ -315,11 +308,12 @@ export function AppFiles({ app }: { app: AppKey }) {
   );
   const more = (e: Entry) => <button type="button" className="af-more" aria-label={`More for ${e.title}`} aria-haspopup="menu" onClick={(ev) => openMenuAt(ev.currentTarget, menuFor(e))}><UiIcon name="more" size={18} /></button>;
   const icon = (e: Entry) => (e.lesson ? <KindTile kind={e.lesson} /> : <FileIcon kind={e.kind} size={30} label={false} />);
+  const preview = (e: Entry) => <FilePreview p={{ kind: e.kind, title: e.title, colour: a.color }} />;
   const things = FILTER[app].replace('Filter these ', '');
   return (
     <div className="shell af-shell" style={{ ['--app' as string]: a.color }}>
       <TopBar {...(app === 'reading' ? { title: a.name, path: [{ label: 'My Files', to: '/my-files' }] } : {})}><MainNav on="" /></TopBar>
-      <PageFrame className={'af' + (dropping ? ' dropping' : '')} label={a.name} {...drop}>
+      <PageFrame className="af" label={a.name}>
         <h1 className="sr-only">{a.name}</h1>
         {starts || app === 'media' ? (
           <MakeRow app={app} title={MAKE[starts ?? 'media']} cards={cards} busy={!!busy} {...(starts ? { more: () => setBrowsing(true) } : { things: 'ways to start' })} actions={<span className="af-head">{buttons}</span>} />
@@ -385,7 +379,7 @@ export function AppFiles({ app }: { app: AppKey }) {
             {shown.map((e) => (
               <li key={e.id} className="af-card" onContextMenu={(ev) => openMenu(ev, menuFor(e))}>
                 <FileLink to={e.to} className="af-open">
-                  <FilePreview p={{ kind: e.kind, title: e.title, colour: a.color }} />
+                  {app === 'pdf' ? <PdfPicture id={e.id} at={e.at} instead={preview(e)} /> : preview(e)}
                   <span className="af-t"><b title={e.title}>{e.title}</b><span>{[e.who ? `From ${e.who}` : '', longOf(e), ago(e.at)].filter(Boolean).join(' · ')}</span></span>
                 </FileLink>
                 <span className="af-acts">{star(e)}{more(e)}</span>
@@ -425,7 +419,7 @@ export function AppFiles({ app }: { app: AppKey }) {
           </div>
         )}
       </PageFrame>
-      <input ref={pdfIn} type="file" accept="application/pdf,.pdf" hidden onChange={(e) => (e.target.files?.[0] && void starter.uploadPdf(e.target.files[0]), (e.target.value = ''))} />
+      {app === 'pdf' && <>{pdfs.inputs}<PdfDrop onDrop={pdfs.drop} />{pdfs.joining && <JoinPdfs key={pdfs.joining} photos={pdfs.joining === 'photos'} making={pdfs} onClose={() => pdfs.setJoining('')} />}</>}
       {browsing && starts && <TemplateBrowser kicker={a.name} list={TEMPLATES[starts]} makeLabel={makeLabel} menu={asksFirst} busy={busy} onMake={starter.fromTemplate} onClose={() => setBrowsing(false)} />}
       {sharing && <Suspense fallback={null}><ShareDialog d={sharing} onClose={() => setSharing(null)} /></Suspense>}
       {adding && <Suspense fallback={null}><CopyToClass docId={adding.id} title={adding.title} type={adding.ltype} mode={adding.mode} onClose={() => setAdding(null)} /></Suspense>}

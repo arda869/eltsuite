@@ -1,6 +1,7 @@
 import type { Editor } from '@tiptap/core';
 import type { Node as PMNode } from '@tiptap/pm/model';
 import { MARK_COLORS, inkColor } from './colours';
+import type { Art } from './Art';
 import { latin, textLayerWords, type LayerWord } from '../lib/pdfText';
 
 // The PDF as it looks in ELT Suite: the original pages, untouched and sharp, with the highlights and
@@ -67,7 +68,7 @@ export async function annotatedPdf(bytes: Uint8Array, editor: Editor, opts: Expo
       if (pts.length < 2) return;
       const d = pts.map((p, i) => `${i ? 'L' : 'M'}${(p[0] * W).toFixed(2)} ${(p[1] * H).toFixed(2)}`).join(' ');
       const [r, g, bl] = hexRgb(inkColor(String(a.color || 'ink')));
-      page.drawSvgPath(d, { x: 0, y: H, borderColor: rgb(r, g, bl), borderWidth: Math.max(1.2, W / 420), borderLineCap: 1 as never });
+      page.drawSvgPath(d, { x: 0, y: H, borderColor: rgb(r, g, bl), borderWidth: Math.max(1.2, W / 420) * (Number(a.t) || 1), borderLineCap: 1 as never });
     } else if (child.type.name === 'pdfBox') {
       if (a.key && !opts.answers) return;
       // The box as it shows on the page, without its handle bar or selection.
@@ -78,7 +79,15 @@ export async function annotatedPdf(bytes: Uint8Array, editor: Editor, opts: Expo
       jobs.push((async () => {
         const rect = box.getBoundingClientRect();
         if (!rect.width) return;
-        const png = await toPng(box, { pixelRatio: 3, cacheBust: true, filter: (n) => !(n instanceof HTMLElement && (n.classList.contains('pdf-box-bar') || n.classList.contains('ProseMirror-gapcursor'))), style: { boxShadow: 'none', outline: 'none', inset: '0px' } }); // inset: the copy must not keep its place on the page, or its words fall outside the picture
+        const art = a.art as Art | null;
+        // A picture goes in as it is, at its own size; its words, if any, are only its credit.
+        if (art?.kind === 'pic') {
+          const pic = art.src.startsWith('data:image/png') ? await pdf.embedPng(art.src) : await pdf.embedJpg(art.src), pw = Number(a.w) * W, ph = pw / (art.ar || 1), px = Number(a.x) * W, py = H - Number(a.y) * H;
+          page.drawImage(pic, { x: px, y: py - ph, width: pw, height: ph });
+          if (art.credit) { const font = await pdf.embedFont(StandardFonts.Helvetica), t = latin(art.credit); if (t) page.drawText(t, { x: px, y: py - ph - 7, size: Math.min(6, 6 * (pw / Math.max(1, font.widthOfTextAtSize(t, 6)))), font, color: rgb(0.4, 0.38, 0.35) }); }
+          return;
+        }
+        const png = await toPng(box, { pixelRatio: 3, cacheBust: true, filter: (n) => !(n instanceof HTMLElement && (n.classList.contains('pdf-box-bar') || n.classList.contains('ProseMirror-gapcursor'))), style: { boxShadow: 'none', outline: 'none', transform: 'none', inset: '0px' } }); // inset: the copy must not keep its place on the page, or its words fall outside the picture
         const img = await pdf.embedPng(png);
         const w = Number(a.w) * W;
         const h = w * (rect.height / rect.width);

@@ -14,6 +14,8 @@ import { makeFromTemplate } from './make';
 import type { MakingApp, StartTemplate } from './types';
 
 const THING: Record<MakingApp, string> = { lessons: 'lesson', collab: 'document', pdf: 'PDF' };
+export const tooBig = (name: string) => `“${name}” is over 30 MB, the most a PDF here can be. Make it smaller first, for example by saving it with smaller pictures.`;
+export const whyNot = (name: string, e: unknown) => (e instanceof Error && e.name === 'PasswordException' ? `“${name}” has a password. Save a copy without the password, then upload it.` : `We couldn’t open “${name}” as a PDF. Check that it opens on your device, then try again.`);
 /** The button in More templates. */
 export const makeLabel = (t: StartTemplate) => `Make this ${THING[t.app]}`;
 /** A lesson asks its type first, as New lesson does. */
@@ -27,13 +29,15 @@ export function useMake() {
   const [busy, setBusy] = useState('');
   const making = useRef(false);
   const run = async (doing: string, failed: string, make: (owner: { uid: string; name: string }) => Promise<string>) => {
-    if (!user || making.current) return;
+    if (!user || making.current) return false;
     making.current = true;
     setBusy(doing);
     try {
       open(`/doc/${await make({ uid: user.uid, name: user.displayName || 'Teacher' })}`);
+      return true;
     } catch (e) {
       void tell(e instanceof Error && e.cause === 'say' ? e.message : failed);
+      return false;
     } finally {
       making.current = false;
       setBusy('');
@@ -54,10 +58,10 @@ export function useMake() {
       if (await ask(`“${f.name}” isn’t a PDF. You can add other files in My Files.`, { ok: 'Go to My Files' })) open('/my-files');
       return;
     }
-    if (f.size > MAX_PDF) return void tell('That PDF is over 30 MB. Make it smaller first, for example by saving it with smaller pictures.');
+    if (f.size > MAX_PDF) return void tell(tooBig(f.name));
     await run(`Uploading ${f.name}…`, `We couldn’t upload ${f.name}. Check your connection and try again.`, async (me) => {
       const bytes = new Uint8Array(await f.arrayBuffer());
-      const pages = await openPdf(bytes).then(pageSizes).catch(() => { throw new Error('We couldn’t open that file as a PDF. Check that it opens on your device, then try again.', { cause: 'say' }); });
+      const pages = await openPdf(bytes).then(pageSizes).catch((e) => { throw new Error(whyNot(f.name, e), { cause: 'say' }); });
       const id = await newSharedDoc(me, 'pdf', f.name.replace(/\.pdf$/i, ''));
       await saveFilePdf(id, bytes, pages);
       return id;

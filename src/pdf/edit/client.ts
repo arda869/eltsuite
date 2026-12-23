@@ -1,8 +1,9 @@
 import { loadOriginalPdf } from '../pdfData';
-import type { Ask, Change, Made, PageBlocks, PdfEdit, PictureEdit } from './types';
+import type { Ask, Change, Gap, Made, PageBlocks, PageWords, PdfEdit, PictureEdit, Stamp } from './types';
 import { loadPicture } from './records';
+import type { Level, Smaller } from './smaller';
 
-// Asking the engine (worker.ts) from the page. Other PDF tools use listBlocks and replaceWithGap.
+// Asking the engine (worker.ts) from the page. Other PDF tools use listBlocks, listWords and setGaps.
 
 // why: 'restricted' · 'encrypted' · 'damaged' · 'locked' · or what went wrong
 export class EditError extends Error { constructor(public why: string) { super('pdf-edit:' + why); } }
@@ -50,8 +51,18 @@ const picturesFor = async (p: PdfRef, edits: PdfEdit[]) => Object.fromEntries(aw
 export const listBlocks = async (p: PdfRef, page: number, edits: PdfEdit[] = []) => send<PageBlocks>({ kind: 'blocks', key: await ready(p), page, edits });
 export const makeEdit = async (p: PdfRef, page: number, block: string, change: Change, edits: PdfEdit[]) => send<Made>({ kind: 'edit', key: await ready(p), page, block, change, base: p.rev, edits });
 export const makeFit = async (p: PdfRef, page: number, block: string, change: Change, edits: PdfEdit[]) => send<Made | null>({ kind: 'fit', key: await ready(p), page, block, change, base: p.rev, edits });
-// Chosen words out, a gap in. `length` is 'same' or a length in points; `removed` is for an answer key.
-export const replaceWithGap = async (p: PdfRef, page: number, block: string, from: number, to: number, length: 'same' | number, edits: PdfEdit[] = []) => send<Made & { removed: string }>({ kind: 'gap', key: await ready(p), page, block, from, to, length, base: p.rev, edits });
+// The words of a page one by one, for tools that work by clicking a word (Make gaps, Highlight).
+export const listWords = async (p: PdfRef, page: number, edits: PdfEdit[] = []) => send<PageWords>({ kind: 'words', key: await ready(p), page, edits });
+// The gaps of a block, all of them: none puts it back as it was. `length` is 'same' as the words, or in points.
+export const setGaps = async (p: PdfRef, page: number, block: string, gaps: Gap[], length: 'same' | number, edits: PdfEdit[] = []) => send<Made>({ kind: 'gaps', key: await ready(p), page, block, gaps, length, base: p.rev, edits });
+// The same changes with the answers in the gaps, for the teacher's copy.
+export const withAnswersIn = async (p: PdfRef, page: number, edits: PdfEdit[]) => send<PdfEdit[]>({ kind: 'answers', key: await ready(p), page, edits });
+// A page's changes with its words in the clearer font, where they can be.
+export const clearerPage = async (p: PdfRef, page: number, edits: PdfEdit[]) => { const r = await send<{ edits: PdfEdit[]; left: number }>({ kind: 'clearer', key: await ready(p), page, edits }); return { ...r, edits: r.edits.map((e) => (e.base ? e : { ...e, base: p.rev })) }; };
 export const letterFont = async (p: PdfRef, page: number, letter: number) => send<Uint8Array | null>({ kind: 'font', key: await ready(p), page, letter });
 export const editedPage = async (p: PdfRef, page: number, edits: PdfEdit[]) => send<Uint8Array>({ kind: 'page', key: await ready(p), page, edits, pictures: await picturesFor(p, edits) });
 export const editedFile = async (p: PdfRef, edits: PdfEdit[]) => send<Uint8Array>({ kind: 'apply', key: await ready(p), page: 0, edits, pictures: await picturesFor(p, edits) });
+// The file with lighter pictures, and what that saves.
+export const smallerFile = async (p: PdfRef, level: Level) => send<Smaller>({ kind: 'smaller', bytes: await loadOriginalPdf(p.src, p.classId ?? '', p.rev), level });
+// A finished file: some of its pages, as a file of their own that holds nothing of the others, and words put on them.
+export const finishPdf = (bytes: Uint8Array, keep: number[] | null, stamps: Stamp[]) => send<Uint8Array>({ kind: 'finish', bytes, keep, stamps });

@@ -12,19 +12,19 @@ export const MAX_PDF = 30 * 1024 * 1024;
 const PART = 450 * 1024;
 export type PageSize = { w: number; h: number };
 
-const toBase64 = (bytes: Uint8Array) => {
+export const toBase64 = (bytes: Uint8Array) => {
   let s = '';
   for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
   return btoa(s);
 };
-const fromBase64 = (s: string) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+export const fromBase64 = (s: string) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
 const join = (parts: Uint8Array[]) => {
   const out = new Uint8Array(parts.reduce((n, p) => n + p.length, 0));
   let at = 0;
   for (const p of parts) out.set(p, at), (at += p.length);
   return out;
 };
-const split = (bytes: Uint8Array) => Array.from({ length: Math.max(1, Math.ceil(bytes.length / PART)) }, (_, k) => bytes.subarray(k * PART, (k + 1) * PART));
+export const partsOf = (bytes: Uint8Array) => Array.from({ length: Math.max(1, Math.ceil(bytes.length / PART)) }, (_, k) => bytes.subarray(k * PART, (k + 1) * PART));
 
 // pdf.js loads only when a PDF is opened.
 let lib: Promise<typeof import('pdfjs-dist')> | null = null;
@@ -51,7 +51,7 @@ export async function pageSizes(pdf: PDFDocumentProxy): Promise<PageSize[]> {
 // A PDF in Files: its parts live in the file.
 const filePart = (id: string, k: number) => doc(db, 'sharedDocs', id, 'pdf', 'p' + k);
 export async function saveFilePdf(id: string, bytes: Uint8Array, pages: PageSize[], rev = 0) {
-  const parts = split(bytes);
+  const parts = partsOf(bytes);
   await Promise.all(parts.map((p, k) => setDoc(filePart(id, k), { part: k, data: toBase64(p) })));
   await updateDoc(doc(db, 'sharedDocs', id), { size: Math.round((bytes.length * 4) / 3), updatedAt: serverTimestamp() });
   await setDoc(doc(db, 'sharedDocs', id, 'pdf', 'info'), { parts: parts.length, bytes: bytes.length, pages, rev });
@@ -59,7 +59,7 @@ export async function saveFilePdf(id: string, bytes: Uint8Array, pages: PageSize
 // A PDF in a class, for a lesson.
 export async function saveClassPdf(classId: string, bytes: Uint8Array, pages: PageSize[], title: string) {
   const ref = doc(mediaCol(classId));
-  const parts = split(bytes);
+  const parts = partsOf(bytes);
   await Promise.all(parts.map((p, k) => setDoc(mediaDoc(classId, `${ref.id}_p${k}`), { part: k, data: toBase64(p), size: p.length })));
   await setDoc(ref, { kind: 'pdf', title, size: 0, parts: parts.length, bytes: bytes.length, pages });
   return ref.id;
@@ -76,6 +76,11 @@ export function loadOriginalPdf(src: string, classId = '', rev = 0): Promise<Uin
         const id = src.slice(5);
         const info = await getDoc(doc(db, 'sharedDocs', id, 'pdf', 'info'));
         const n = Number(info.data()?.parts ?? 0);
+        // Open in its editor, and Undo has just gone back past a page change: that version of the file.
+        if (n && isLive(src) && (Number(info.data()?.rev) || 0) !== rev) {
+          const was = await import('./versions').then((v) => v.versionBytes(id, rev));
+          if (was) return join(was);
+        }
         if (!n) {
           const all = await getDocs(collection(db, 'sharedDocs', id, 'pdf'));
           return join(all.docs.filter((d) => d.id.startsWith('p')).sort((a, b) => a.data().part - b.data().part).map((d) => fromBase64(d.data().data)));

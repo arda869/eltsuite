@@ -72,7 +72,7 @@ export const FROM_EDITS = 'pdf-edits'; // the origin of these changes, so Undo k
 const mirror = (fileId: string) => doc(db, 'sharedDocs', fileId, 'pdf', 'edits');
 const inForce = (m: Y.Map<PdfEdit>, rev: number) => [...m.values()].filter((e) => e && e.base === rev && (e.k === 'text' || e.k === 'picture'));
 
-export type EditStore = { save: (e: PdfEdit) => void; remove: (id: string) => void; clear: () => void; stop: () => void };
+export type EditStore = { save: (e: PdfEdit) => void; saveAll: (l: [string, PdfEdit | null][]) => void; remove: (id: string) => void; clear: () => void; stop: () => void };
 export function bindEdits(d: Y.Doc, fileId: string, revOf: () => number, by: string, write: boolean): EditStore {
   const src = 'file:' + fileId, m = editsMap(d);
   let timer = 0, dirty = false;
@@ -116,16 +116,29 @@ export function bindEdits(d: Y.Doc, fileId: string, revOf: () => number, by: str
   const act = (f: () => void) => { if (write) d.transact(f, FROM_EDITS); };
   return {
     save: (e) => act(() => m.set(e.id, { ...e, at: Date.now(), by })),
+    saveAll: (l) => act(() => l.forEach(([id, e]) => (e ? m.set(id, { ...e, at: Date.now(), by }) : m.delete(id)))),
     remove: (id) => act(() => m.delete(id)),
     clear: () => act(() => { for (const k of [...m.keys()]) m.delete(k); }),
     stop: () => { copy(); window.clearTimeout(timer); window.clearTimeout(later); window.removeEventListener('pagehide', copy); m.unobserve(changed); d.off('update', read); },
   };
 }
+// Both are called inside the step that changes the pages, so Undo takes all of it back together.
 export function moveEdits(d: Y.Doc, map: (number | null)[], from: number, rev: number) {
   const m = editsMap(d);
   if (!m.size) return;
   const next = movedEdits(inForce(m, from), map, rev);
-  d.transact(() => { for (const k of [...m.keys()]) m.delete(k); next.forEach((e) => m.set(e.id, e)); }, 'pdf-pages'); // not undone on its own: the file changed too
+  for (const k of [...m.keys()]) m.delete(k);
+  next.forEach((e) => m.set(e.id, e));
+}
+// The changed words of a page that was copied, for the copy. Read before the pages move, written after.
+export function copyEdits(d: Y.Doc, pairs: { from: number; to: number }[], from: number, rev: number) {
+  const m = editsMap(d), had = inForce(m, from), made = pairs.flatMap((p) => movedEdits(had.filter((e) => e.page === p.from), Object.assign([] as (number | null)[], { [p.from]: p.to }), rev));
+  return () => made.forEach((e) => m.set(e.id, e));
+}
+// Words a colleague changed on pages that Undo has since put back: they go with their page.
+export function takeEditsAlong(d: Y.Doc, left: number, now: number, to: (page: number) => number | null) {
+  const m = editsMap(d);
+  for (const [k, e] of [...m.entries()]) if (e.base === left) { m.delete(k); const page = to(e.page); if (page !== null) movedEdits([e], Object.assign([] as (number | null)[], { [e.page]: page }), now).forEach((x) => m.set(x.id, x)); }
 }
 
 // ---- without the editor ------------------------------------------------------------------------

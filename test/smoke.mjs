@@ -10,7 +10,8 @@ import {roomsJourneys} from './rooms-journeys.mjs';
 import {standaloneLinksGone} from './standalone-links-gone.mjs';
 import {startPagesLook,startPagesFiles,startPagesTemplates} from './start-pages.mjs';
 import {resourcesLayout,fieldCut} from './resources-layout.mjs';
-import { editRefused, editTogether, editWords } from './pdf-edit-journey.mjs';
+import { abCopies, explainWords, largerPrint, pictureAndCode, smallerFile, printSavers } from './pdf-tools-more.mjs';
+import { cleanScan, editRefused, editTogether, editWords, pdfList, teacherTools } from './pdf-edit-journey.mjs';
 import { boxDrawn } from './pdf-box-drawn.mjs';
 import {chooseSelect} from './select.mjs';
 import {neverLost,controlsInReach,replacing} from './recording-editor.mjs';
@@ -1827,6 +1828,15 @@ const J = {
   'PDF: change the page’s own words, undo, download and go back to the original': async b => { const s = await session(b); return editWords(s, BASE, A11Y && axe, A11Y_FOUND); },
   'PDF: two teachers change words at once, and pages turn under them': async b => { const s = await session(b); return editTogether(s, BASE); },
   'PDF: pages whose words can’t be changed say why': async b => { const s = await session(b); return editRefused(s, BASE, A11Y && axe, A11Y_FOUND); },
+  'PDF: gaps, the two copies, a header and an exercise on the board; the page never moves': async b => { const s = await session(b); return teacherTools(s, BASE, A11Y && axe, A11Y_FOUND); },
+  'PDF: the list shows first pages, and starts a PDF four ways': async b => { const s = await session(b); return pdfList(s, BASE, A11Y && axe, A11Y_FOUND); },
+  'PDF: Learner A and Learner B copies, and neither holds the other’s part': async b => { const s = await session(b); return abCopies(s, BASE, A11Y && axe, A11Y_FOUND); },
+  'PDF: two pages on a sheet, a booklet and black and white, as they will print': async b => { const s = await session(b); return printSavers(s, BASE, A11Y && axe, A11Y_FOUND); },
+  'PDF: a picture and a sound’s QR code on the page, and in the learner’s copy': async b => { const s = await session(b); return pictureAndCode(s, BASE, A11Y && axe, A11Y_FOUND); },
+  'PDF: larger print on more pages or on A3, with nothing cut off': async b => { const s = await session(b); return largerPrint(s, BASE, A11Y && axe, A11Y_FOUND); },
+  'PDF: a smaller file keeps its words, notes and changes, and the original comes back': async b => { const s = await session(b); return smallerFile(s, BASE, A11Y && axe, A11Y_FOUND); },
+  'PDF: words are explained at the foot of the page, or on a page at the end': async b => { const s = await session(b); return explainWords(s, BASE, A11Y && axe, A11Y_FOUND); },
+  'PDF: a photo of a page is cleaned up here, and Undo brings it back': async b => { const s = await session(b); return cleanScan(s, BASE, A11Y && axe, A11Y_FOUND); },
   'PDF: a text box is seen in the download, where it stands on the page': async b => { const s = await session(b); return boxDrawn(s, BASE); },
   'SuiteScript PDF picker uses an authorised Organisation File': async b => {
     const s = await session(b);

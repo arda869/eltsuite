@@ -150,17 +150,64 @@ test('a scan says it is a picture; protected PDFs are refused, with the reason',
   await assert.rejects(async () => open(await fixture('restricted')), (e) => e.why === 'restricted');
   await assert.rejects(async () => open(await fixture('locked')), (e) => ['restricted', 'encrypted'].includes(e.why));
 });
-test('a gap instead of words: the same length or a set one, and the words come back for the answer key', async () => {
-  const bytes = await fixture('worksheet'), ed = await open(bytes), b = (await ed.listBlocks(0)).blocks.find((x) => x.text.startsWith('Maria'));
-  const from = b.text.indexOf('quick breakfast');
-  const r = await ed.replaceWithGap(0, b.id, from, from + 'quick breakfast'.length, 'same', 0);
-  assert.equal(r.removed, 'quick breakfast'); assert.equal(r.clash, null);
-  const long = r.edit.runs.map((x) => x.t).join('').match(/_+/)[0].length;
-  const s = await ed.replaceWithGap(0, b.id, from, from + 5, 120, 0);
-  assert.equal(s.removed, 'quick'); assert.ok(s.edit.runs.map((x) => x.t).join('').match(/_+/)[0].length > 15);
-  assert.ok(long >= 10 && long <= 18, `about as long as the words: ${long}`);
-  const after = await textOf(await saveWith(bytes, [r.edit]));
-  assert.ok(!after.includes('quick breakfast')); assert.match(after, /has a _{8,} with her brother/);
+test('gaps: the words leave the file, and come back exactly when the gap is taken away', async () => {
+  const bytes = await fixture('worksheet'), ed = await open(bytes), b = (await ed.listWords(0)).blocks.find((x) => x.text.startsWith('Maria'));
+  const from = b.text.indexOf('quick breakfast'), gap = { id: 'g1', from, to: from + 'quick breakfast'.length };
+  assert.deepEqual(b.words.filter((w) => w.from >= gap.from && w.to <= gap.to).map((w) => w.t), ['quick', 'breakfast']);
+  const same = await ed.setGaps(0, b.id, [gap], 'same', 0), set = await ed.setGaps(0, b.id, [gap], 120, 0);
+  const wide = (r) => r.edit.runs.find((x) => x.gw).gw;
+  assert.equal(same.clash, null); assert.equal(wide(set), 120); assert.ok(wide(same) > 40 && wide(same) < 110, `about as long as the words: ${wide(same)}`);
+  const saved = await saveWith(bytes, [same.edit]);
+  assert.ok(!(await textOf(saved)).includes('quick'));
+  assert.match((await textOf(saved)).replace(/\s+/g, ' '), /has a with her brother/);
+  assert.equal((await ed.setGaps(0, b.id, [], 'same', 0, [same.edit])).edit, null, 'no gaps: nothing left to change');
+  const [g] = (await ed.listWords(0, [same.edit])).blocks.find((x) => x.id === b.id).gaps;
+  assert.equal(g.answer, 'quick breakfast'); assert.ok(g.view.w > 0);
+});
+test('gaps: the teacher’s copy has the answers, a first letter shows, and words round a gap can still be changed', async () => {
+  const bytes = await fixture('worksheet'), ed = await open(bytes), b = (await ed.listWords(0)).blocks.find((x) => x.text.startsWith('Maria'));
+  const from = b.text.indexOf('quick'), gap = { id: 'g1', from, to: from + 5, also: ['small'], first: true };
+  const { edit } = await ed.setGaps(0, b.id, [gap], 90, 0);
+  const pupil = (await textOf(await saveWith(bytes, [edit]))).replace(/\s+/g, ' ');
+  assert.ok(!pupil.includes('quick') && !pupil.includes('small')); assert.match(pupil, /has a q\s?breakfast/);
+  assert.match((await textOf(await saveWith(bytes, await ed.answersIn(0, [edit])))).replace(/\s+/g, ' '), /has a quick \/ small breakfast/);
+  const block = (await ed.listBlocks(0, [edit])).blocks.find((x) => x.id === b.id);
+  const next = await ed.makeEdit(0, b.id, { runs: block.runs.map((r) => ({ ...r, t: r.t.replace('Maria', 'Marianna') })) }, 0, [edit]);
+  const again = (await ed.listWords(0, [next.edit])).blocks.find((x) => x.id === b.id);
+  assert.match(again.text, /^Marianna .*has a quick breakfast/); assert.deepEqual(again.gaps.map((x) => [x.answer, x.also, x.first]), [['quick', ['small'], true]]);
+});
+// A page like a worksheet: a narrow column, a last sentence of one line, and a heading close under it.
+const column = async (last, under = 24) => {
+  const d = await lib.PDFDocument.create(), f = await d.embedFont('Helvetica'), page = d.addPage([595, 842]);
+  const write = (t, y, size = 12) => page.drawText(t, { x: 60, y, size, font: f });
+  ['Last summer Lena stayed with her grandmother,', 'who lived in a small house near the sea and', 'who never wanted a telephone of her own.'].forEach((t, k) => write(t, 700 - k * 16));
+  write(last, 640); write('2 Answer the questions', 640 - under, 14);
+  return d.save();
+};
+const MM15 = (15 * 72) / 25.4;
+test('gaps: never too short to write in, and clear of what follows: a line more, then shorter, then smaller letters', async () => {
+  const text = 'She rang her and held the phone near it.', wides = (e) => e.runs.filter((r) => r.gw).map((r) => r.gw);
+  const make = async (under, length) => {
+    const bytes = await column(text, under), ed = await open(bytes), b = (await ed.listWords(0)).blocks.find((x) => x.text.startsWith('She rang')), at = (w) => b.text.indexOf(w), gap = (w) => ({ id: w, from: at(w), to: at(w) + w.length });
+    const made = await ed.setGaps(0, b.id, [gap('rang'), gap('held')], length, 0), now = (await ed.listBlocks(0, [made.edit])).blocks, me = now.find((x) => x.id === b.id), head = now.find((x) => x.text.includes('Answer'));
+    assert.ok(!/rang|held/.test(await textOf(await saveWith(bytes, [made.edit]))));
+    return { ...made, lines: me.lines, clear: (head.view.y - me.view.y - me.view.h) * 842 };
+  };
+  const roomy = await make(60, 120);
+  assert.deepEqual([roomy.lines, roomy.clash, roomy.edit.long, ...wides(roomy.edit)], [2, null, undefined, 120, 120], 'with room under it, a line more');
+  for (const length of [120, 60, 'same']) {
+    const full = await make(24, length), w = wides(full.edit);
+    assert.deepEqual([full.lines, full.clash, full.edit.long], [1, null, undefined], `${length}: with none, the lines it had`);
+    assert.ok(w.every((x) => x >= MM15 - 0.01), `${length}: long enough to write in`); assert.equal(w[0], w[1], 'the gaps are alike');
+    assert.ok((full.edit.fit ?? 1) >= 0.94);
+  }
+});
+test('gaps: a paragraph too full for them says so, and its gaps can still be written in', async () => {
+  const ed = await open(await column('She rang her and he held it by a red box as I sat.', 40)), b = (await ed.listWords(0)).blocks.find((x) => x.text.startsWith('She rang'));
+  // Every short word is a gap: at their shortest they are still wider than the words.
+  const gaps = []; for (const m of b.text.matchAll(/\S+/g)) gaps.push({ id: 'g' + gaps.length, from: m.index, to: m.index + m[0].length });
+  const made = await ed.setGaps(0, b.id, gaps, 90, 0);
+  assert.equal(made.edit.long, true, 'it is said'); assert.ok(made.edit.runs.filter((r) => r.gw).every((r) => r.gw >= MM15 - 0.01)); assert.equal((await ed.listWords(0, [made.edit])).blocks.find((x) => x.id === b.id).long, made.edit.long);
 });
 test('too long: it says what it touches, and Make it fit ends that', async () => {
   const ed = await open(await fixture('worksheet')), b = (await ed.listBlocks(0)).blocks.find((x) => x.text.startsWith('Maria'));
@@ -206,3 +253,50 @@ test('pictures: moved, made smaller, deleted', async () => {
   assert.ok((await images(bytes)) > 0); assert.equal(await images(gone), 0, 'and its data leaves the file');
 });
 void assets; void engine;
+test('the clearer font: every paragraph that can be edited, gaps kept, and nothing on top of its neighbours', async () => {
+  const bytes = await fixture('worksheet'), ed = await open(bytes), words = await ed.listWords(0), b = words.blocks.find((x) => /quick breakfast/.test(x.text)), w = b.words.find((x) => x.t === 'quick');
+  const gap = (await ed.setGaps(0, b.id, [{ id: 'g', from: w.from, to: w.to }], 60, 0)).edit, { edits, left } = await ed.clearer(0, [gap]);
+  assert.ok(edits.length >= 8, `${edits.length} changed, ${left} left`);
+  const after = await ed.listBlocks(0, edits), before = await ed.listBlocks(0, [gap]);
+  assert.deepEqual(after.blocks.map((x) => x.text.replace(/\n/g, ' ')), before.blocks.map((x) => x.text.replace(/\n/g, ' ')), 'the same words');
+  assert.ok(after.blocks.every((x) => x.lines <= before.blocks.find((y) => y.id === x.id).lines + 1)); assert.ok(after.blocks.every((x) => !x.clash || x.clash === before.blocks.find((y) => y.id === x.id).clash));
+  assert.equal(edits.find((e) => e.id === b.id).gaps.length, 1);
+  const out = await saveWith(bytes, edits), text = await textOf(out); assert.match(text, /walks to the station/); assert.doesNotMatch(text, /quick/);
+  const doc = await lib.PDFDocument.load(out); assert.ok(doc.context.enumerateIndirectObjects().some(([, o]) => /Atkinson/.test(String(o))), 'drawn in Atkinson');
+});
+test('a copy of some pages holds nothing of the others, also when a link leads to one', async () => {
+  const d = await lib.PDFDocument.create(), f = await d.embedFont('Helvetica'), one = d.addPage([400, 400]), two = d.addPage([400, 400]);
+  one.drawText('For learners', { x: 40, y: 300, size: 14, font: f }); two.drawText('SECRETKEY', { x: 40, y: 300, size: 14, font: f });
+  const link = (more) => d.context.register(d.context.obj({ Type: 'Annot', Subtype: 'Link', Rect: [0, 0, 50, 50], ...more }));
+  one.node.set(lib.PDFName.of('Annots'), d.context.obj([link({ Dest: [two.ref, lib.PDFName.of('Fit')] }), link({ A: { S: 'GoTo', D: [two.ref, lib.PDFName.of('Fit')] } }), link({ P: two.ref, A: { S: 'URI', URI: lib.PDFString.of('https://example.com/web') } })]));
+  const copy = await engine.finish(lib, await d.save(), [0], [], assets), doc = await lib.PDFDocument.load(copy), all = [];
+  for (const [, o] of doc.context.enumerateIndirectObjects()) { all.push(o.toString()); if (o instanceof lib.PDFRawStream) all.push(Buffer.from(lib.decodePDFRawStream(o).decode()).toString('latin1')); }
+  const text = all.join('\n'), hex = Buffer.from('SECRETKEY').toString('hex');
+  assert.ok(!text.includes('SECRETKEY') && !text.toLowerCase().includes(hex), 'the other page isn’t in it');
+  assert.ok(text.includes('example.com/web'), 'a link to the web stays');
+});
+
+const Sm = await bundle('src/pdf/edit/smaller.ts');
+test('smaller file: each way of saving a picture’s points is read back exactly', () => {
+  const w = 5, h = 5, comps = 3, row = w * comps, px = Uint8Array.from({ length: row * h }, (_, i) => (i * 37 + (i >> 3) * 11) & 255), out = [];
+  for (let y = 0; y < h; y++) { out.push(y); for (let x = 0; x < row; x++) { const i = y * row + x, l = x >= comps ? px[i - comps] : 0, u = y ? px[i - row] : 0, c = x >= comps && y ? px[i - row - comps] : 0, p = l + u - c, d = [l, u, c].map((v) => Math.abs(p - v)), pa = d[0] <= d[1] && d[0] <= d[2] ? l : d[1] <= d[2] ? u : c; out.push((px[i] - [0, l, u, (l + u) >> 1, pa][y]) & 255); } }
+  assert.deepEqual(Sm.unfilter(Uint8Array.from(out), w, h, comps), px);
+  assert.equal(Sm.unfilter(Uint8Array.from(out.slice(0, 20)), w, h, comps), null, 'a broken one is left alone');
+});
+test('smaller file: only photos are made again, at the size their largest place needs, and the words stay', async () => {
+  const doc = await lib.PDFDocument.load(await fixture('worksheet')), ctx = doc.context, N = (k) => lib.PDFName.of(k);
+  let seed = 7; const rnd = () => (seed = (seed * 48271) % 2147483647) / 2147483647;
+  const w = 1200, h = 800, noise = Uint8Array.from({ length: w * h * 3 }, () => rnd() * 255), flat = Uint8Array.from({ length: w * h * 3 }, (_, i) => (((i / 3) | 0) % 7 < 3 && rnd() > 0.5 ? 200 : 30));
+  const pic = (data, o = {}) => ctx.register(ctx.flateStream(data, { Type: 'XObject', Subtype: 'Image', Width: w, Height: h, BitsPerComponent: 8, ColorSpace: 'DeviceRGB', ...o }));
+  const photo = pic(noise), drawing = pic(flat), turned = pic(noise, { Decode: [1, 0, 1, 0, 1, 0] }), pages = doc.getPages();
+  const put = (pg, name, ref, x, y, bw, bh) => { pg.node.setXObject(N(name), ref); pg.pushOperators(lib.pushGraphicsState(), lib.concatTransformationMatrix(bw, 0, 0, bh, x, y), lib.drawObject(name), lib.popGraphicsState()); };
+  put(pages[0], 'P1', photo, 400, 40, 90, 60); put(pages[0], 'P3', drawing, 40, 40, 90, 60); put(pages[0], 'P4', turned, 200, 40, 90, 60);
+  const extra = doc.addPage([595, 842]); put(extra, 'P1', photo, 40, 400, 180, 120);
+  const before = await doc.save(), asked = [];
+  const r = await Sm.smaller(lib, before, 'print', async (from, tw, th) => { asked.push([from.w, tw, th]); return new Uint8Array(5000).fill(1); }, (b) => open(b));
+  assert.deepEqual(asked, [[1200, 500, 333]], '180 pt wide at 200 dpi'); assert.equal(r.done, 1); assert.equal(r.left, 2); assert.equal(r.from, before.length); assert.equal(r.to, r.bytes.length); assert.ok(r.to < r.from - 2e6);
+  assert.equal(await textOf(r.bytes), await textOf(before), 'the same words');
+  // Nothing to gain: the same file back.
+  const plain = await fixture('worksheet'), same = await Sm.smaller(lib, plain, 'screen', async () => assert.fail('no pictures here'), (b) => open(b));
+  assert.equal(same.to, plain.length); assert.equal(same.bytes, plain);
+});
