@@ -224,6 +224,9 @@ jobs:
       - name: Flashcard release checks, offline and back, a copy without media, long phrases (Firebase simulated)
         timeout-minutes: 10
         run: node test/flash-release.mjs
+      - name: Flashcards in a downloaded lesson and in the Resource Hub (Firebase simulated)
+        timeout-minutes: 10
+        run: node test/flash-elsewhere-ui.mjs
       - name: Flashcards ask for what the teacher chose, with language marks (Firebase simulated)
         timeout-minutes: 10
         run: |

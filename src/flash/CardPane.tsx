@@ -18,26 +18,19 @@ import { isDoc } from './text';
 // that have no place on its row; then what every card holds and looks like; then practising it.
 
 export type Tab = 'card' | 'every' | 'practise';
+export const paneTabs = (canEdit: boolean): [Tab, string][] => [['card', 'This card'], ...(canEdit ? [['every', 'Every card'] as [Tab, string]] : []), ['practise', 'Practise']];
 const Setting = ({ name, hint, children }: { name: string; hint?: ReactNode; children: ReactNode }) => <div className="fl-set"><div className="fl-set-h"><b>{name}</b>{hint && <span>{hint}</span>}</div>{children}</div>;
 
-export function CardPane({ set, cfg, cards, card, tab, setTab, canEdit, onConfig, put, putField, onPicture, onDelete, focusIpa, progress, starred, shared, classKnown, onPractise, onMode, onShare, onWall, owner, onClose }: {
-  set: string; cfg: FlashConfig; cards: Card[]; card?: Card; tab: Tab; setTab: (t: Tab) => void; canEdit: boolean; onConfig: (c: FlashConfig) => void;
+export function CardPane({ set, cfg, cards, card, tab, canEdit, onConfig, put, putField, onPicture, onDelete, focusIpa, progress, starred, shared, classKnown, onPractise, onMode, onShare, onWall, owner }: {
+  set: string; cfg: FlashConfig; cards: Card[]; card?: Card; tab: Tab; canEdit: boolean; onConfig: (c: FlashConfig) => void;
   put: (card: Card, part: Part, v: CardValue) => void; putField: (card: Card, f: Field, v: CardValue) => void; onPicture: (card: Card) => void; onDelete: (card: Card) => void; focusIpa: number;
   progress: Progress; starred: number; shared: SharedIn[]; classKnown: { known: number; learning: number; learners: number } | null;
-  onPractise: () => void; onMode: (m: Mode) => void; onShare?: () => void; onWall: () => void; owner: boolean; onClose: () => void;
+  onPractise: () => void; onMode: (m: Mode) => void; onShare?: () => void; onWall: () => void; owner: boolean;
 }) {
   const [turned, setTurned] = useState(false);
   useEffect(() => setTurned(false), [card?.id]);
-  const tabs: [Tab, string][] = [['card', 'This card'], ...(canEdit ? [['every', 'Every card'] as [Tab, string]] : []), ['practise', 'Practise']];
   return (
-    <aside className="fl-pane" aria-label="Settings">
-      <div className="fl-pane-t">
-        <span className="seg" role="tablist" aria-label="Settings for">
-          {tabs.map(([k, l]) => <button key={k} type="button" role="tab" aria-selected={tab === k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{l}</button>)}
-        </span>
-        <button type="button" className="fl-ic fl-pane-x" aria-label="Close the settings" onClick={onClose}><UiIcon name="close" size={18} /></button>
-      </div>
-      <div className="fl-pane-b" key={tab}>
+    <div className="fl-pane">
         {tab === 'every' && canEdit ? <Design cfg={cfg} onChange={onConfig} sample={card ?? cards[0]} cards={cards} />
           : tab === 'practise' ? <Practise {...{ set, cfg, cards, progress, starred, shared, classKnown, onPractise, onMode, onShare, onWall, owner }} />
           : !card ? <p className="fl-none">{cards.length ? 'Choose a word in the list to see its card here.' : 'Your first card will show here as soon as you type a word.'}</p>
@@ -48,8 +41,7 @@ export function CardPane({ set, cfg, cards, card, tab, setTab, canEdit, onConfig
             </div>
             {canEdit && <ThisCard key={card.id} {...{ set, cfg, card, put, putField, onPicture, onDelete, focusIpa }} />}
           </>}
-      </div>
-    </aside>
+    </div>
   );
 }
 

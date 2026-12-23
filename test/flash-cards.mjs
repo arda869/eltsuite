@@ -231,6 +231,22 @@ const cases = {
     assert.match(html, /pr-sd/, 'the back keeps its weak vowel');
   },
 
+  async '6 the settings fold away like a lesson’s, stay folded, and the list has equal room each side'(s) {
+    const id = await seedSet(s.p, 'Folding', WORDS.slice(0, 3), FIELDS);
+    await openSet(s.p, id);
+    const pane = s.p.locator('.task-side'), room = () => s.p.evaluate(() => { const l = document.querySelector('.fl-rows').getBoundingClientRect(), d = document.querySelector('.pane-resizer')?.getBoundingClientRect(); return Math.abs(l.left - ((d ? d.left + d.width / 2 : innerWidth) - l.right)); });
+    assert.ok(await room() <= 2, 'equal room with the settings open');
+    await s.p.getByRole('button', { name: 'Hide the card settings', exact: true }).click();
+    await pane.waitFor({ state: 'hidden' });
+    assert.ok(await room() <= 2, 'equal room with the settings folded');
+    await s.p.reload();
+    await s.p.locator('.fl-row').first().waitFor();
+    assert.equal(await pane.isVisible(), false, 'still folded when the set is opened again');
+    await s.p.getByRole('menuitem', { name: 'View', exact: true }).click();
+    await s.p.locator('.document-menu-popup').getByText('Card settings', { exact: true }).click();
+    await pane.waitFor();
+  },
+
   async '2 IPA first on the back is shown, never the answer to write'(s) {
     const id = await seedSet(s.p, 'IPA first', WORDS.slice(1), FIELDS);
     await openSet(s.p, id);

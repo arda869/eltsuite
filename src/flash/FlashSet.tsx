@@ -24,7 +24,8 @@ import { useAiPilot } from '../ai/pilot';
 import { AnswerNotice } from './AnswerCheck';
 import { LEVELS, said, suggestFor } from './AiCards';
 import { CardList, type Drafted, type ListActions, type Spot, type Strength, type TextPart } from './CardList';
-import { CardPane, type Tab } from './CardPane';
+import { CardPane, paneTabs, type Tab } from './CardPane';
+import { SidePaneLayout, usePanels } from '../components/SidePane';
 import { ClassWall } from './ClassWall';
 import { wordStats, type LearnerRecord } from './classReport';
 import { mediaValue, useRecorder } from './fields';
@@ -46,7 +47,6 @@ const FillAi = lazy(() => import('./AiCards').then((m) => ({ default: m.FillAi }
 // A flashcard set: one list of words to type into, the card on the right as learners see it, and
 // practising it. The menus and the tools are drawn in the page's bar (DocPage.tsx).
 
-const phone = () => window.matchMedia('(max-width: 900px)').matches;
 function useSmall() {
   const [is, set] = useState(() => window.matchMedia('(max-width: 700px)').matches);
   useEffect(() => { const m = window.matchMedia('(max-width: 700px)'), on = () => set(m.matches); m.addEventListener('change', on); return () => m.removeEventListener('change', on); }, []);
@@ -84,7 +84,7 @@ export function FlashSet({ d, canEdit, menuSlot, toolSlot, sharing, setSharing, 
   const [sel, setSel] = useState<string | null>(null);
   const [spot, setSpot] = useState<Spot | null>(null);
   const [tab, setTab] = useState<Tab>('card');
-  const [pane, setPane] = useState(() => !phone());
+  const panels = usePanels('ll.flashPanels', 1100);
   const [q, setQ] = useState('');
   const [finding, setFinding] = useState(false);
   const [by, setBy] = useState(() => keep.get('ll.fsGroup.' + d.id));
@@ -311,7 +311,7 @@ export function FlashSet({ d, canEdit, menuSlot, toolSlot, sharing, setSharing, 
   const recFor = useRef<Card | undefined>(undefined);
   const searchBox = useRef<HTMLInputElement>(null);
   const find = () => { setFinding(true); requestAnimationFrame(() => searchBox.current?.focus()); };
-  const showPane = (t: Tab) => { setTab(t); setPane(true); };
+  const showPane = (t: Tab) => { setTab(t); if (!panels.right) panels.toggleRight(); };
   const setWordClass = (label: string) => card && put(card, 'class', label);
 
   if (!cards) return <div className="dp-msg">Opening the cards…</div>;
@@ -363,7 +363,7 @@ export function FlashSet({ d, canEdit, menuSlot, toolSlot, sharing, setSharing, 
       ...(empty.length ? [{ label: `Delete ${empty.length} empty ${empty.length === 1 ? 'card' : 'cards'}…`, icon: 'trash', danger: true, run: () => void deleteSet(empty.length).then((ok) => { if (ok) void Promise.all(empty.map((c) => removeCard(d.id, c.id))); }) }] : []),
     ] },
     { label: 'View', items: [
-      { label: 'Settings', checked: pane, run: () => setPane((v) => !v), keys: ['pane', 'right side'] },
+      { label: 'Card settings', checked: panels.right, run: panels.toggleRight, keys: ['pane', 'right side'] },
       { label: 'Show in class', icon: 'present', disabled: !cards.length, run: () => setOpen('wall') },
       ...(tagFields.length ? ['sep' as const, { label: 'Keep the list in order', checked: !group, run: () => groupBy('') }, ...tagFields.map((f) => ({ label: `Group by ${f.name.toLowerCase()}`, checked: group?.id === f.id, run: () => groupBy(f.id) }))] : []),
     ] },
@@ -386,14 +386,14 @@ export function FlashSet({ d, canEdit, menuSlot, toolSlot, sharing, setSharing, 
     { label: 'Practise', items: practiseMenu },
   ] : [
     { label: 'File', items: [{ label: 'Print', icon: 'print', disabled: !cards.length, items: [{ label: 'Cut-out cards', run: () => printCards(cur, shown, title, 'cards') }, { label: 'Word list', run: () => printCards(cur, shown, title, 'list') }] }] },
-    { label: 'View', items: [{ label: 'Find a word', icon: 'find', run: find, shortcut: 'Mod+F' }, { label: 'Settings', checked: pane, run: () => setPane((v) => !v) }, { label: 'Show in class', icon: 'present', disabled: !cards.length, run: () => setOpen('wall') }] },
+    { label: 'View', items: [{ label: 'Find a word', icon: 'find', run: find, shortcut: 'Mod+F' }, { label: 'Card settings', checked: panels.right, run: panels.toggleRight }, { label: 'Show in class', icon: 'present', disabled: !cards.length, run: () => setOpen('wall') }] },
     { label: 'Practise', items: practiseMenu },
   ];
   const toMenu = (items: DocumentMenuItem[]): (MenuItem | 'sep')[] => items.map((i) => (i === 'sep' ? i : { label: i.label, icon: i.icon, disabled: i.disabled, onClick: 'run' in i ? i.run : () => {} }));
 
   return (
     <ToolRowContext.Provider value={row}>
-    <div className={'fl' + (pane ? ' has-pane' : '')}>
+    <div className="fl side-pane-shell">
       {menuSlot && createPortal(<DocumentMenuBar className="lesson-menubar" label="Flashcards menus" editor={ed} menus={menus} help={['sep', command('help', () => window.dispatchEvent(new Event('elt-open-help')))]} oneButton={small} />, menuSlot)}
       {toolSlot && cards.length > 0 && createPortal(<span className="fl-bar-a">
         <button type="button" className="btn fl-show" aria-label="Show in class" data-tip="Show in class" onClick={() => setOpen('wall')}><UiIcon name="present" size={17} /></button>
@@ -416,11 +416,10 @@ export function FlashSet({ d, canEdit, menuSlot, toolSlot, sharing, setSharing, 
           <span className="fl-sp" />
           {finding || q ? <span className="fl-find"><UiIcon name="search" size={15} /><input ref={searchBox} type="search" aria-label="Find a word" value={q} placeholder="Find a word" onChange={(e) => setQ(e.target.value)} onBlur={() => !q && setFinding(false)} onKeyDown={(e) => { if (e.key === 'Escape') { setQ(''); setFinding(false); } }} /></span>
             : <ToolButton label="Find a word" tip="Find a word" onClick={find}><Glyph icon="find" /></ToolButton>}
-          <ToolButton label="Settings" tip={pane ? 'Close the settings' : 'Settings'} on={pane} onClick={() => setPane((v) => !v)}><UiIcon name="settings" size={18} /></ToolButton>
           <input ref={file} type="file" hidden accept="audio/*" onChange={(e) => { const f = e.target.files?.[0], c = cardRef.current; e.target.value = ''; if (f && c) void mediaValue('audio', f).then((v) => v && put(c, 'audio', v)); }} />
         </div>
       )}
-      <div className="fl-body">
+      <SidePaneLayout panels={panels} label="Card settings" tabs={paneTabs(canEdit)} tab={tab} onTab={setTab} pane={<CardPane {...{ set: d.id, cfg: cur, cards: list, card: card ?? (canEdit ? undefined : list[0]), tab, canEdit, onConfig: (c: FlashConfig) => change(c), put, putField: (c: Card, f: Field, v: CardValue) => saveField(c, f, v), onPicture: (c: Card) => setPicFor(c.id), onDelete: remove, focusIpa: ipaAt, progress, starred: stars.size, shared, classKnown, onPractise: practise, onMode: (m: Mode) => setOpen(m), onShare: canEdit ? () => setSharing(true) : undefined, onWall: () => setOpen('wall'), owner: isOwner }} />}>
         <main className="fl-main" onClick={(e) => { if (e.target === e.currentTarget) setSel(null); }}>
           {!canEdit && finding && <span className="fl-find solo"><UiIcon name="search" size={15} /><input ref={searchBox} type="search" aria-label="Find a word" value={q} placeholder="Find a word" onChange={(e) => setQ(e.target.value)} /></span>}
           {!cards.length && !canEdit ? <div className="ma-empty"><strong>No cards yet</strong><span className="hint">Cards appear here when the set’s owner adds them.</span></div>
@@ -450,8 +449,7 @@ export function FlashSet({ d, canEdit, menuSlot, toolSlot, sharing, setSharing, 
               <PictureCredits cards={shown} />
             </>}
         </main>
-        {pane && <CardPane {...{ set: d.id, cfg: cur, cards: list, card: card ?? (canEdit ? undefined : list[0]), tab, setTab, canEdit, onConfig: (c: FlashConfig) => change(c), put, putField: (c: Card, f: Field, v: CardValue) => saveField(c, f, v), onPicture: (c: Card) => setPicFor(c.id), onDelete: remove, focusIpa: ipaAt, progress, starred: stars.size, shared, classKnown, onPractise: practise, onMode: (m: Mode) => setOpen(m), onShare: canEdit ? () => setSharing(true) : undefined, onWall: () => setOpen('wall'), owner: isOwner, onClose: () => setPane(false) }} />}
-      </div>
+      </SidePaneLayout>
       {picFor && (() => {
         const c = list.find((x) => x.id === picFor);
         if (!c) return null;
