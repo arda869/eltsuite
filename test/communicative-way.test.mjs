@@ -103,9 +103,9 @@ test('random pairs use everyone once, and an odd learner makes a three', () => {
 });
 
 test('the words: one set for teachers, one for learners, and the Add window agrees with each kind’s start', async () => {
-  assert.deepEqual(WAY_NAME, { own: 'On their own', groups: 'In pairs or groups', class: 'As a class' });
+  assert.deepEqual(WAY_NAME, { own: 'On their own', groups: 'In groups', class: 'Whole class' });
   assert.deepEqual(WAY_NAME_LEARNER, { own: 'On your own', groups: 'With your group', class: 'With the whole class' });
-  assert.deepEqual(m.summaryChips(configFromNode(communicativeFixture('cue'), 'groups')).slice(1), ['In pairs or groups']);
+  assert.deepEqual(m.summaryChips(configFromNode(communicativeFixture('cue'), 'groups')).slice(1), ['In groups']);
   const cards = { 'find-someone-who': 'findSomeone', 'role-cards': 'cue', 'class-survey': 'survey', 'opinion-line': 'opinion', 'order-and-rank': 'strips', 'spot-the-difference': 'spot', 'guess-my-answers': 'guessChart', 'fill-in-a-form': 'formFill', 'find-your-partner': 'findPartner', 'pass-and-write': 'passWrite', 'board-game': 'board', bingo: 'bingo', dominoes: 'dominoes', pelmanism: 'memory', taboo: 'taboo', 'language-maze': 'languageMaze', 'logic-grid': 'logicGrid', hangman: 'hangman', 'sealed-bids': 'sealedBids' };
   for (const [id, kind] of Object.entries(cards)) assert.equal(m.ADD_CARDS.find(c => c.id === id)?.who, WAY_NAME[KIND_INTERACTION[kind].start], id);
   // The old names of the mode are gone from the activity code.

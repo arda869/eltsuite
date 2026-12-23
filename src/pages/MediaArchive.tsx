@@ -989,7 +989,7 @@ export function MediaArchive() {
       return {
         path, name, locked: inClasses(path),
         where: inClasses(path) ? `In my classes · ${files}` : `In My Files · ${files}`,
-        colour: inClasses(path) ? classColour.get(name) ?? '#5d6f80' : 'var(--app-c, #3667a6)',
+        colour: inClasses(path) ? classColour.get(name) ?? '#5d6f80' : 'var(--app-c, #2f6f9f)',
         onOpen: () => openFolder(path),
         onMenu: (el) => openMenuAt(el, renameThere(folderMenu(path), parentOf(path), 'f:' + path)),
       };
@@ -1012,7 +1012,7 @@ export function MediaArchive() {
   const itemBytesOf = (f: (i: ArchiveItem) => boolean) => (allItems ?? []).filter(f).reduce((n, i) => n + spaceOf(i), 0);
   const spaceParts = [
     { label: 'Lessons', bytes: lessonBytes + docBytesOf((d) => d.kind === 'lesson'), colour: '#c8764a' },
-    { label: 'Recordings', bytes: itemBytesOf((i) => i.kind === 'audio' || i.kind === 'video'), colour: '#a8473a' },
+    { label: 'Recordings', bytes: itemBytesOf((i) => i.kind === 'audio' || i.kind === 'video'), colour: '#3f7a50' },
     { label: 'Pictures', bytes: itemBytesOf((i) => i.kind === 'image'), colour: '#6d5bd0' },
     { label: 'Other files', bytes: docBytesOf((d) => d.kind !== 'lesson'), colour: '#a9a49d' },
   ];
@@ -1054,7 +1054,7 @@ export function MediaArchive() {
     <div role="row" tabIndex={0} key={en.key} data-sel={en.key} data-cut={cutIds.includes(en.key)} draggable={renaming !== en.key} onDragStart={dragE(en)} className={'ma-lrow' + (sel.has(en.key) ? ' chosen' : '')} onClick={renaming === en.key ? undefined : clickE(en)} onAuxClick={middleE(en)} onContextMenu={menuE(en)}>
       <span role="cell" className="ma-lname" style={{ ['--depth' as string]: depth }}>
         {pickBox(en.key, en.name)}
-        {en.item && en.kind === 'image' && (en.item.thumb || en.item.link) ? <img className="ma-lthumb" src={en.item.thumb || en.item.link} alt="" draggable={false} /> : <FileIcon kind={en.kind} size={phone ? 24 : 18} label={false} sub={en.cls?.type && en.cls.type !== 'lesson' ? en.cls.type : subOf(en)} />}
+        {en.item && en.kind === 'image' && (en.item.thumb || en.item.link) ? <img className="ma-lthumb" src={en.item.thumb || en.item.link} alt="" draggable={false} /> : <FileIcon kind={en.kind} size={phone ? 24 : 18} sub={en.cls?.type && en.cls.type !== 'lesson' ? en.cls.type : subOf(en)} />}
         {phone ? <span className="ma-lstack">{nameOf(en.key, en.name, 'ma-lname-t')}<span className="ma-lmeta">{[kindOf(en), en.at ? dayOf(en.at) : ''].filter(Boolean).join(' · ')}</span></span> : nameOf(en.key, en.name, 'ma-lname-t')}
         {starred.includes(en.key) && <span className="ma-star" aria-label="Starred" role="img"><UiIcon name="star" size={14} /></span>}
         {en.item && sharedIds.has(en.item.id) && <SharedMark />}
@@ -1795,7 +1795,7 @@ function Detail({ uid, item, folders, shared, onOpen, onClose }: { uid: string; 
           ) : (
             [...new Map(uses.map((u) => [u.classId + u.itemId, u])).values()].map((u) => (
               <Link key={u.classId + u.itemId} to={`/class/${u.classId}/lesson/${u.itemId}`} className="ma-use">
-                <FileIcon kind="lesson" size={22} label={false} />
+                <FileIcon kind="lesson" size={22} />
                 <span>
                   <b>{u.lesson}</b>
                   <span className="hint">

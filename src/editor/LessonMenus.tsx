@@ -54,7 +54,6 @@ export type LessonMenuContext = {
   flashcards?: () => void;
   teachLive?: () => void;
   groups?: () => void;
-  differentiate?: () => void;
   insights?: () => void;
   lessonWords: () => number;
   // The lesson as a whole, where it lives in a class: the same actions as its ••• menu in the class.
@@ -221,7 +220,7 @@ export function LessonMenus(c: LessonMenuContext) {
       { label: 'Definition…', icon: 'definition', disabled: noText, run: () => c.api?.definition() },
       ...(c.flashcards ? ['sep' as const, { label: 'Make flashcards from this lesson…', icon: 'copy', keys: ['word bank', 'glossary'], run: c.flashcards }] : []),
     ] },
-    ...(c.teachLive || c.groups || c.differentiate || c.teachExtra?.length ? [{ label: 'Teach', items: [
+    ...(c.teachLive || c.groups || c.teachExtra?.length || c.whoSees || c.taskVersions || c.afterCheck ? [{ label: 'Teach', items: [
       ...(c.teachLive ? [{ label: 'Teach live', icon: 'play', run: c.teachLive }] : []),
       ...(c.teachExtra ?? []),
       ...(c.videoRoom ? [{ label: 'Open the video room', icon: 'video', keys: ['call', 'video'], run: c.videoRoom }] : []),
@@ -230,7 +229,6 @@ export function LessonMenus(c: LessonMenuContext) {
       'sep',
       ...(c.whoSees ? [{ label: 'Who sees this…', icon: 'person', keys: ['audience', 'only some learners', 'groups', 'hide from'], disabled: !c.canEdit || !c.hasTask, run: c.whoSees }] : []),
       ...(c.taskVersions ? [{ label: c.taskVersions.label, icon: 'copy', keys: ['make version b', 'learner a', 'learner b', 'learner versions', 'level versions', 'give out versions', 'role cards'], disabled: !c.canEdit || !c.hasTask, run: c.taskVersions.run }] : []),
-      ...(c.differentiate ? [{ label: 'Differentiate the activity…', icon: 'group', disabled: !c.hasTask, run: c.differentiate }] : []),
       ...(c.afterCheck ? ['sep' as const, { label: 'After checking', icon: 'answers', keys: ['show answers', 'try again'], disabled: !c.canEdit || !c.hasTask, items: ([['reveal', 'Show answers'], ['retry', 'Try again'], ['none', 'No checking']] as const).map(([k, label]) => ({ label, checked: c.afterCheck!.value === k, run: () => c.afterCheck!.set(k) })) }] : []),
     ] as DocumentMenuItem[] }] : []),
     { label: 'Tools', items: [

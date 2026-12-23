@@ -1,5 +1,5 @@
-// The public site's teaching examples (SOW-011, 2.05): the pronunciation marks in the T1 picture and
-// on the old homepage sentence, and the Learner A and Learner B sheets in the T3 picture. The pictures
+// The public site's teaching examples (SOW-011, 2.05): the pronunciation marks in the T1 picture, on the
+// old homepage sentence and on the home page's, and the Learner A and Learner B sheets in the T3 picture. The pictures
 // are made from test/public-shots-lesson.js (test/public-shots.mjs), so the data is what is checked.
 // Pronunciation is standard southern British English, as in the Cambridge dictionary.
 // Run: node --test test/public-examples.test.mjs
@@ -7,6 +7,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { GAP_A, GAP_B, PHRASES, PRONUNCIATION } from './public-shots-lesson.js';
+import { NOTES } from './home-shots-lesson.js';
 
 const VOWEL = /^[iɪeɛæaɑɒɔoʊuʌəɜ]/;
 const bare = (ipa) => ipa.replace(/[ˈˌ/]/g, '');
@@ -85,12 +86,6 @@ test('T1: the IPA for “opinion” and “idea”', () => {
   const ipa = pron[3].content.filter((n) => n.type === 'ipa').map((n) => n.attrs.text);
   assert.deepEqual(ipa, [SSBE.opinion, SSBE.idea]);
   assert.deepEqual(ipa, ['əˈpɪnjən', 'aɪˈdɪə']);
-});
-
-test('T1: the alt text says what the picture shows', () => {
-  const shots = readFileSync(new URL('../src/public/shots.ts', import.meta.url), 'utf8');
-  const alt = shots.match(/\bt1: shot\('t1', '([^']*)'\)/)?.[1];
-  assert.equal(alt, 'A Collab document with the sentence “In my opinion, it’s a good idea.” marked up: stress dots over PIN, GOOD and DE, a fall-rise over “opinion”, a schwa over “a”, linking between “good” and “idea”, and the IPA for “opinion” and “idea”.');
 });
 
 // ------------------------------------------------------------------ the old homepage sentence
@@ -172,4 +167,20 @@ test('T3: each sheet’s example question asks about someone that learner needs 
     const row = rows.find((r) => r[col.Name].text === name);
     assert.ok(row[col.Opinion].gap && row[col.Reason].gap, `${sheet.variant} already knows what ${name} thinks`);
   }
+});
+
+// ------------------------------------------------------------------ the home page: It’s a good idea
+
+test('the home page’s sentence is marked for grammar and for sound', () => {
+  const s = marked(NOTES.content.content.find((n) => n.content?.some((c) => c.type === 'plink')));
+  assert.equal(s.sentence, 'It’s a good idea');
+  const label = (t) => s.withMark('glabel', (m) => m.attrs.text === t).map((r) => r.text);
+  assert.deepEqual([label('Adj'), label('N')], [['good'], ['idea']]);
+  // It’s‿a: a final consonant into a first vowel.
+  assert.deepEqual(s.links, [{ k: 'link', at: 4 }]);
+  assert.ok(realLink(SSBE['it’s'], SSBE.a));
+  assert.deepEqual(s.withMark('speechSound', (m) => m.attrs.k === 'schwa').map((r) => r.text), ['a']);
+  assert.equal(s.withMark('inton', (m) => m.attrs.t === 'rise').map((r) => r.text).join(''), 'good idea');
+  const shots = readFileSync(new URL('../src/public/homeShots.ts', import.meta.url), 'utf8');
+  assert.match(shots, /In “It’s a good idea”, “good” is labelled Adj and “idea” N\. A link joins “It’s” and “a”, a schwa sits over “a” and an arrow rises over “idea”\./);
 });

@@ -1,7 +1,7 @@
 // Make a sound smaller before it is stored: one channel (speech needs only one), resampled, and
 // encoded as MP3 at the chosen quality. Runs in the browser, several times faster than real time.
-import { bufferOf, decodeSound, toMono } from './sound';
-import { mp3InWorker } from './soundJobs';
+import { decodeSound, toMono } from './sound';
+import { fillBuffer, mp3InWorker } from './soundJobs';
 
 export type SoundQuality = 'clear' | 'standard' | 'small';
 export const SOUND_QUALITY: { k: SoundQuality; label: string; about: string; kbps: number; rate: number }[] = [
@@ -18,7 +18,7 @@ export async function encodeMp3(mono: Float32Array, rate: number, quality: Sound
   if (rate !== q.rate) {
     const off = new OfflineAudioContext(1, Math.max(1, Math.ceil((mono.length / rate) * q.rate)), q.rate);
     const src = off.createBufferSource();
-    src.buffer = bufferOf(mono, rate);
+    src.buffer = await fillBuffer(mono, rate);
     src.connect(off.destination);
     src.start();
     x = (await off.startRendering()).getChannelData(0);

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { initializeApp, deleteApp } from 'firebase/app';
 import { getFirestore, connectFirestoreEmulator, collection, doc, setDoc, updateDoc, getDoc, getDocs, query, where, terminate, increment, serverTimestamp, runTransaction, writeBatch, deleteDoc } from 'firebase/firestore';
-import { assessTaskForLearner, resubmitCorrectionForLearner, runExamForLearner } from '../functions/learning/assessment.js';
+import { assessCopyForLearner, assessTaskForLearner, resubmitCorrectionForLearner, runExamForLearner } from '../functions/learning/assessment.js';
 import { checkSubTaskForLearner } from '../functions/learning/check-subtask.js';
 import { syncClassAccess } from '../functions/learning/class-access.js';
 import { resolveLearner } from '../functions/learning/join.js';
@@ -214,6 +214,24 @@ try {
   await admin.doc('classes/c1/answers/t1_learner').update({ checked: false, score: 0, total: 0, responses: { q1: 'correct' } });
   await assert.rejects(() => assessTaskForLearner(admin, { uid: 'other' }, { classId: 'c1', itemId: 'i1', taskId: 't1' }), { code: 'permission-denied' });
   await assert.rejects(() => assessTaskForLearner(admin, { uid: 'learner', token: { proxyBy: 'teacher' } }, { classId: 'c1', itemId: 'i1', taskId: 't1' }), { code: 'permission-denied' });
+  // A group's shared copy: only its people check it, only a group copy has a check, and the key comes after.
+  const rt = {};
+  const copyDb = { ref: (path) => ({
+    child: (c) => copyDb.ref(`${path}/${c}`), get: async () => ({ val: () => rt[path] ?? null }), set: async (v) => { rt[path] = v; },
+    update: async (v) => { for (const [k, x] of Object.entries(v)) { if (x === null) for (const at of Object.keys(rt)) { if (at === `${path}/${k}`) delete rt[at]; } else rt[`${path}/${k}`] = x; } },
+  }) };
+  const copyCheck = (uid, action, token = {}) => assessCopyForLearner(admin, copyDb, { uid, token }, { classId: 'c1', itemId: 'i1', taskId: 't1', action });
+  await assert.rejects(() => copyCheck('learner', 'check'), { code: 'permission-denied' });
+  for (const place of ['class', 'l-learner']) { rt['copies/c1/t1/who/learner'] = place; await assert.rejects(() => copyCheck('learner', 'check'), { code: 'permission-denied' }); }
+  rt['copies/c1/t1/who/learner'] = 'g-p1';
+  await assert.rejects(() => copyCheck('other', 'check'), { code: 'permission-denied' });
+  await assert.rejects(() => copyCheck('learner', 'check', { proxyBy: 'teacher' }), { code: 'permission-denied' });
+  assert.deepEqual(await copyCheck('learner', 'read'), { key: null, checked: false }, 'no key before the group has checked');
+  const copyDone = await copyCheck('learner', 'check');
+  assert.equal(copyDone.checked, true); assert.equal(copyDone.key.q1.answers[0], 'correct');
+  assert.equal(rt['copies/c1/t1/c/g-p1/done/t1'].by, 'learner');
+  assert.equal((await copyCheck('learner', 'read')).checked, true);
+  await assert.rejects(() => copyCheck('learner', 'reset'), { code: 'permission-denied' });
   const checked = await assessTaskForLearner(admin, { uid: 'learner' }, { classId: 'c1', itemId: 'i1', taskId: 't1' });
   assert.equal(checked.checked, true);
   assert.equal((await admin.doc('classes/c1/answers/t1_learner').get()).get('score'), 1);

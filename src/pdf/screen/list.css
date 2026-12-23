@@ -1,0 +1,20 @@
+/* The app's colour for words and icons: lighter on dark. */
+:root { --pds-ink: var(--app-deep, var(--accent-text)); }
+:root[data-theme='dark'] { --pds-ink: color-mix(in srgb, var(--app-c, var(--accent)) 52%, #fff); }
+/* The PDF app's start page: first pages on the cards, dropping a file, and joining. */
+.pl-drop { position: fixed; inset: 0; z-index: 300; display: grid; place-items: center; background: color-mix(in srgb, var(--paper) 82%, transparent); pointer-events: none; }
+.pl-drop span { display: flex; align-items: center; gap: 12px; padding: 24px 32px; border: 2px dashed #1f7a7a; border-radius: 16px; background: var(--paper); font: 600 16px var(--sans); }
+.pl-join { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.pl-join li { display: flex; align-items: center; gap: 8px; min-height: 36px; padding: 0 4px 0 12px; border-radius: 10px; background: var(--surface); }
+.pl-join span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pl-join .pds-ib { display: grid; place-items: center; width: 30px; height: 30px; padding: 0; border: 0; border-radius: 8px; background: none; color: var(--ink); cursor: pointer; }
+.pl-join .pds-ib:disabled { opacity: .3; }
+.pl-join .up svg { transform: rotate(-90deg); } .pl-join .down svg { transform: rotate(90deg); }
+.pl-join img { width: 36px; height: 48px; margin: 4px 0; border-radius: 4px; object-fit: cover; }
+
+/* The same size as every card's picture. */
+.pl-pic { position: relative; display: block; height: 150px; overflow: hidden; border-radius: 8px; background: #ecebe8; }
+.pl-pic > img { display: block; width: 74%; margin: 16px auto 0; border-radius: 3px 3px 0 0; background: #fff; box-shadow: 0 0 0 1px rgba(0, 0, 0, .08), 0 6px 16px -8px rgba(40, 30, 20, .4); }
+.pl-n { position: absolute; right: 8px; bottom: 8px; padding: 0 8px; border-radius: 10px; background: var(--paper); color: var(--ink); font: 500 12px/20px var(--sans); box-shadow: 0 1px 3px rgba(0, 0, 0, .2); }
+.af-card:is(:hover, :focus-within) .pl-pic { background: color-mix(in srgb, var(--app) 13%, var(--paper)); }
+:root[data-theme='dark'] .pl-pic { background: color-mix(in srgb, var(--paper) 70%, #000); }

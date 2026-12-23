@@ -127,7 +127,7 @@ try {
   review = page.getByRole('dialog', { name: 'Review the suggested fix' });
   await review.getByRole('button', { name: 'Use the fix' }).click();
   await page.waitForFunction(() => /hidden: false,/.test(document.querySelector('textarea[aria-label="SuiteScript source"]')?.value ?? ''));
-  await editor.getByRole('button', { name: 'Saved' }).waitFor();
+  await editor.locator('.ss-source__status button[data-state=saved]').waitFor();
 
   // 4.29: SuiteScript pops out in three sizes, and docks back.
   const [popup] = await Promise.all([context.waitForEvent('page'), editor.getByRole('button', { name: 'Pop out SuiteScript' }).click()]);

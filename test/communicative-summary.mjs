@@ -37,9 +37,9 @@ const shot = async (target, name) => {
   if (tall) await page.setViewportSize(view);
 };
 const KINDS = [
-  { kind: 'findSomeone', label: 'Find someone who', task: 'Weekend mingle', slug: 'find-someone', chips: ['10 prompts', 'As a class', 'List', 'Extra detail'], first: 'went to the cinema', more: 'and 2 more', useful: 'Did you…? · Yes, I did. · No, I didn’t.', grid: 'Prompts', ready: 'Learners need 6 to 16 prompts. You have 10.' },
-  { kind: 'survey', label: 'Survey', task: 'After class survey', slug: 'survey', chips: ['3 questions', 'As a class'], first: 'How do you get to class?', more: '', useful: 'Most of us… · Some people… · Nobody…', grid: 'Questions', ready: 'All 3 questions have at least two answers to choose from.' },
-  { kind: 'cue', label: 'Cue cards', task: 'Phone shop role play', slug: 'cue-cards', chips: ['3 cards', 'As a class'], first: 'You are a customer in a shop', more: '', useful: 'Could I…? · I’m afraid… · Would you like…?', grid: 'Cards', ready: '3 cards to share out. Each learner sees only their own.' },
+  { kind: 'findSomeone', label: 'Find someone who', task: 'Weekend mingle', slug: 'find-someone', chips: ['10 prompts', 'Whole class', 'List', 'Extra detail'], first: 'went to the cinema', more: 'and 2 more', useful: 'Did you…? · Yes, I did. · No, I didn’t.', grid: 'Prompts', ready: 'Learners need 6 to 16 prompts. You have 10.' },
+  { kind: 'survey', label: 'Survey', task: 'After class survey', slug: 'survey', chips: ['3 questions', 'Whole class'], first: 'How do you get to class?', more: '', useful: 'Most of us… · Some people… · Nobody…', grid: 'Questions', ready: 'All 3 questions have at least two answers to choose from.' },
+  { kind: 'cue', label: 'Cue cards', task: 'Phone shop role play', slug: 'cue-cards', chips: ['3 cards', 'Whole class'], first: 'You are a customer in a shop', more: '', useful: 'Could I…? · I’m afraid… · Would you like…?', grid: 'Cards', ready: '3 cards to share out. Each learner sees only their own.' },
 ];
 
 try {

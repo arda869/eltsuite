@@ -14,6 +14,7 @@ import {
 import { useEffect, useState } from "react";
 import { getFunctions, httpsCallable } from "firebase/functions";
 import { app, db } from "../lib/firebase";
+import { loadManifest, soundUrl } from "../lib/archive";
 import type { VideoAsset, VideoProject } from "./model";
 const assets = collection(db, "videoAssets");
 const PART = 450 * 1024;
@@ -115,7 +116,17 @@ export async function saveAsset(
     throw e;
   }
 }
+// A finished video is used from where it is saved (media:<class or user space>/<media id>), never copied.
+export const mediaAsset = (space: string, mediaId: string) => `media:${space}/${mediaId}`;
 export async function assetBlob(id: string) {
+  if (id.startsWith("media:")) {
+    const at = id.lastIndexOf("/"), space = id.slice(6, at), mediaId = id.slice(at + 1);
+    const m = await loadManifest(space, mediaId);
+    if (!m || m.kind === "link") throw Error("A finished video in this project was deleted, so it can’t play here.");
+    const r = await fetch(await soundUrl(space, mediaId, m));
+    if (!r.ok) throw Error("We couldn’t open this video. Check your connection and try again.");
+    return r.blob();
+  }
   const ref = doc(assets, id),
     s = await getDoc(ref);
   if (!s.exists() || !s.data().ready)
@@ -239,5 +250,46 @@ export async function mediaInfo(
     el.removeAttribute("src");
     el.load();
     URL.revokeObjectURL(url);
+  }
+}
+
+// ------------------------------------------------------------------ MP4 on our servers
+// The WebM goes up as a file that never shows in anyone's library (it is never marked ready); our function
+// makes the MP4 beside it; the MP4 comes back and both are deleted. The server clears any that were left.
+export async function toMp4(webm: Blob, seconds: number, uid: string, progress: (p: number, what: "up" | "convert" | "down") => void): Promise<Blob> {
+  const from = doc(assets), parts = Math.ceil(webm.size / PART);
+  const drop = async (id: string, n: number) => {
+    for (let i = 0; i < n; i += 400) {
+      const b = writeBatch(db);
+      for (let k = i; k < Math.min(n, i + 400); k++) b.delete(doc(assets, id, "parts", String(k)));
+      await b.commit();
+    }
+    await deleteDoc(doc(assets, id));
+  };
+  let made: { id: string; parts: number } | null = null;
+  try {
+    await setDoc(from, { owner: uid, ownerName: "", name: "To convert", kind: "video", duration: seconds, description: "", voice: "", org: "", readers: [], parts, size: webm.size, type: "video/webm", ready: false, temp: true, createdAt: Date.now() });
+    const bytes = new Uint8Array(await webm.arrayBuffer());
+    for (let k = 0; k < parts; k++) {
+      const chunk = bytes.subarray(k * PART, (k + 1) * PART);
+      let data = "";
+      for (let j = 0; j < chunk.length; j += 32768) data += String.fromCharCode(...chunk.subarray(j, j + 32768));
+      await setDoc(doc(from, "parts", String(k)), { data: btoa(data), size: chunk.length });
+      progress((k + 1) / parts, "up");
+    }
+    progress(0, "convert");
+    const { data } = await httpsCallable<{ assetId: string; requestId: string }, { assetId: string; parts: number }>(getFunctions(app, "us-central1"), "convertVideo", { timeout: 1_860_000 })({ assetId: from.id, requestId: from.id });
+    made = { id: data.assetId, parts: data.parts };
+    const out: BlobPart[] = [];
+    for (let i = 0; i < data.parts; i++) {
+      const p = await getDoc(doc(assets, data.assetId, "parts", String(i)));
+      if (!p.exists()) throw Error("missing part");
+      out.push(Uint8Array.from(atob(p.data().data), (c) => c.charCodeAt(0)));
+      progress((i + 1) / data.parts, "down");
+    }
+    return new Blob(out, { type: "video/mp4" });
+  } finally {
+    void drop(from.id, parts).catch(() => {});
+    if (made) void drop(made.id, made.parts).catch(() => {});
   }
 }

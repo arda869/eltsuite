@@ -111,7 +111,7 @@ export function QuizFile({ d, canEdit }: { d: SharedDoc; canEdit: boolean }) {
       <header className="qe-bar">
         <h2>Game</h2>
         <span className="qe-status" role="status">
-          {canEdit ? status : 'You can view this game'}
+          {canEdit ? (status === 'Not saved' ? status : '') : 'You can view this game'}
         </span>
         <button type="button" className="btn" disabled={!ready || !!busy} onClick={() => void host('self')} title={ready ? 'Players join with a code and play at their own pace' : 'Finish every question first'}>
           {busy === 'self' ? 'Starting…' : 'Share for own pace'}

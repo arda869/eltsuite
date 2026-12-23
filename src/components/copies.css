@@ -1,0 +1,56 @@
+/* Copies of a task while it is taught live (Copies.tsx): faces, cursors, the rows under a task and the
+   tools at the task's top right. Spacing from 4, 8, 12, 16 and 24 px. */
+.cp-faces { display: inline-flex; align-items: center; flex: none; }
+.cp-face { display: inline-flex; flex: none; border-radius: 50%; background: var(--paper); box-shadow: 0 0 0 2px var(--paper); }
+.cp-face + .cp-face { margin-left: -6px; }
+.cp-face.is-away > * { opacity: .45; }
+.cp-face.is-away > .avatar-fallback { opacity: 1; background: var(--paper); box-shadow: inset 0 0 0 1px var(--hair); }
+.cp-more { align-items: center; justify-content: center; background: var(--track); color: var(--ink); font: 700 11px/1 var(--sans); }
+
+.cp-cursors { position: absolute; inset: 0; z-index: 6; pointer-events: none; }
+.cp-cur { position: absolute; left: 0; top: 0; width: 0; border-left: 2px solid var(--c); transition: transform .12s ease-out; }
+.cp-cur b { position: absolute; bottom: calc(100% - 4px); left: -2px; padding: 0 6px; border-radius: 6px 6px 6px 0; background: var(--c); color: #fff; font: 700 11px/16px var(--sans); white-space: nowrap; }
+.cp-cur.is-teacher { border-left-width: 3px; }
+.cp-cur.is-teacher b { left: -3px; padding: 0 8px; font-size: 13px; line-height: 20px; }
+.cp-cur.is-ring { box-sizing: border-box; border: 2px solid var(--c); border-radius: 8px; }
+.cp-cur.is-ring b { bottom: 100%; }
+@media (prefers-reduced-motion: reduce) { .cp-cur { transition: none; } }
+
+.copy-row .task-pick { gap: 8px; min-height: 32px; padding-top: 0; padding-bottom: 0; }
+.copy-row .variant-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cp-letters { flex: none; color: var(--muted); font: 700 11px/1 var(--sans); }
+
+/* Top right of the task: how it is done, the version, Edit, and everyone in this copy. */
+.frame-head { position: relative; }
+.task-tools { position: absolute; top: 16px; right: 24px; z-index: 5; display: flex; align-items: center; gap: 12px; }
+.task-tools .done-edit { position: static; }
+.task-tools .cp-way { position: relative; display: inline-flex; }
+.task-tools .tp-pick.is-small { height: 30px; margin: 0; padding: 0 12px; border: 1px solid var(--hair-strong); background: var(--paper); }
+.task-tools .tp-menu { left: auto; right: 0; top: 36px; width: 320px; }
+.task-tools .tp-v { width: 30px; height: 30px; }
+.frame-head:has(> .task-tools) > :is(.ver-badge, .aid-row, .task-title) { padding-right: var(--tools, 0px); }
+.frame-head.has-tools { --tools: 340px; }
+.frame-head.has-faces { --tools: 160px; }
+@media (max-width: 1180px) {
+  .frame-head.has-tools { --tools: 0px; }
+  .frame-head.has-tools > .task-tools { position: static; order: -1; align-self: flex-end; }
+}
+@media (max-width: 640px) {
+  .frame-head > .task-tools { right: 16px; top: 10px; }
+  .frame-head.has-faces { --tools: 96px; }
+}
+
+/* A whole class's answers in the Answers tab: each question's answer, and who wrote it. */
+.lp-class { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
+.lp-class li { display: grid; grid-template-columns: 20px minmax(0, 1fr) auto; gap: 12px; align-items: center; min-height: 40px; padding: 8px 0; border-bottom: 1px solid var(--hair); font: 500 14px/1.4 var(--sans); }
+.lp-class .n { font: 600 14px/1.4 var(--serif); color: var(--accent-text); }
+.lp-class .v { overflow-wrap: anywhere; }
+.lp-class .v.is-empty { color: var(--muted); }
+.lp-class .v.right { text-decoration: underline 2px var(--right); text-underline-offset: 4px; }
+.lp-class .v.wrong { text-decoration: underline 2px var(--wrong); text-underline-offset: 4px; }
+.lg-count { margin-left: auto; padding-left: 8px; color: var(--muted); font: 500 11.5px/1 var(--sans); white-space: nowrap; }
+.lg-row.is-visited .lg-name { font-weight: 700; }
+.lg-row.is-visited > * { background: var(--tint); }
+.lgrid.has-counts { grid-template-columns: max-content repeat(var(--cols), minmax(52px, 1fr)); }
+.check-error { padding: 12px 24px; }
+.check-error p { margin: 0; }

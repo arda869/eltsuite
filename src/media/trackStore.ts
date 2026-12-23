@@ -34,13 +34,14 @@ export async function saveTracks(classId: string, p: Project, sources: Record<st
   const todo = used.filter((id) => !saved.has(id));
   const delay = todo.length ? await mp3Delay(rate) : 0;
   let done = 0;
-  for (const id of todo) {
+  // Side by side, each sent as soon as it is ready.
+  await Promise.all(todo.map(async (id) => {
     const data = sources[id];
     const blob = await encodeMp3(data, rate, 'clear');
     const { mediaId } = await saveSound(classId, blob, { title: `${names[id] || 'Track'} (track)`, duration: +(data.length / rate).toFixed(3) });
     saved.set(id, { id, name: names[id] || 'Track', classId, mediaId, len: data.length / rate, delay });
     onProgress?.(++done / todo.length);
-  }
+  }));
   const out: SavedProject = { v: 1, project: p, sources: used.map((id) => saved.get(id)!).filter(Boolean) };
   return JSON.stringify(out);
 }

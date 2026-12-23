@@ -546,7 +546,7 @@ export const declineInvite = (inv: OrgInvite, uid: string) => updateDoc(doc(db, 
 export const APP_LIST: { k: string; name: string; about: string }[] = [
   { k: 'classes', name: 'Classes', about: 'Classes, lessons, self-practice and live teaching' },
   { k: 'lessons', name: 'Lessons', about: 'Every lesson a teacher makes, in one list' },
-  { k: 'timetable', name: 'Timetable', about: 'Classes and meetings, video rooms and calls' },
+  { k: 'timetable', name: 'Calendar', about: 'Classes and meetings, video rooms and calls' },
   { k: 'files', name: 'My Files', about: 'Lessons, documents, flashcards and reading' },
   { k: 'messages', name: 'Messages', about: 'In People: chats with learners and other teachers' },
   { k: 'colleagues', name: 'Colleagues', about: 'In People: the teachers they work with, and what they share' },

@@ -50,7 +50,7 @@ import { AiActivityDock } from './components/AiActivity';
 import { FilePictureViewer } from './components/FilePictureViewer';
 import { RouteTitle } from './components/routeApp';
 
-const PublicHome=lazy(()=>import('./public/DesignPage').then(m=>({default:m.DesignHome})));
+const PublicHome=lazy(()=>import('./public/HomePage').then(m=>({default:m.HomePage})));
 const PublicError=lazy(()=>import('./public/PublicSite').then(m=>({default:m.PublicError})));
 const ResourcesPage=lazy(()=>import('./public/PublicHub').then(m=>({default:m.PublicResourcesPage})));
 const PublicActivityPage=lazy(()=>import('./public/PublicHub').then(m=>({default:m.PublicActivityPage})));
@@ -153,7 +153,9 @@ function ClassAssistantRedirect() {
 function RouteErrorBoundary({ children }: { children: React.ReactNode }) {
   const { user } = useAuth();
   const { pathname } = useLocation();
-  return <AppError key={`${user?.uid ?? 'guest'}:${pathname}`}>{children}</AppError>;
+  // A video takes an address of its own at its first Save, and nothing in it may start again: VideoEditor sees to that.
+  const place = pathname.replace(/^\/media\/video\/.*/, '/media/video');
+  return <AppError key={`${user?.uid ?? 'guest'}:${place}`}>{children}</AppError>;
 }
 
 function NoAccess() {

@@ -156,7 +156,7 @@ try {
     }, kind);
     assert.equal(made[kind].added, kind, retired ? `an older ${label} is in the task` : `the gallery’s ${label} card adds a ${label} activity`);
     assert.deepEqual(made[kind].issues, [], `${label} is ready to start once its cards are filled in`);
-    await t.locator('.save-state').filter({ hasText: /^Saved/ }).first().waitFor();
+    await t.locator('.save-state.saved').first().waitFor({ state: 'attached' });
     // The lesson's own save has stored it, and learners can't read the cards from the lesson: they are sealed away.
     await t.waitForFunction(({ prefix, id }) => Object.entries(JSON.parse(localStorage.getItem('mockfs'))).some(([k, v]) => k.startsWith(prefix) && JSON.stringify(v).includes(id)), { prefix: `classes/${d.classId}/items/${d.itemId}/`, id: made[kind].id });
   }

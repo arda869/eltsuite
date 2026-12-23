@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { AppLogo } from '../components/AppGrid';
 import { DeviceFrame } from './DeviceFrame';
-import { Closing } from './HomeRest';
+import { Closing } from './HomeClosing';
 import { PublicLayout } from './PublicSite';
 import { SHOTS, type Shot } from './shots';
 import './home-top.css';
@@ -19,7 +19,7 @@ const PARTS: Part[] = [
     { id: 'classes', app: 'classes', name: 'Classes', lines: ['Keep each class with its lessons, learners and work.', 'Add your learners’ names. They sign in with the class code and a PIN.'] },
     { id: 'lesson-editor', name: 'Lesson editor', lines: ['Bring text, questions, pictures and recordings together, with your notes beside each activity.', 'Mark stress and phonemic symbols as you would on the board.', 'See it on Screen and on Paper as you write.'] },
     { id: 'resource-hub', app: 'resourcehub', name: 'Resource Hub', lines: ['Find a ready activity and look through every page.', 'Adapt it for your class, or copy it straight into a lesson.'] },
-    { id: 'timetable', app: 'timetable', name: 'Timetable', lines: ['Your classes and meetings, week by week.'] },
+    { id: 'timetable', app: 'timetable', name: 'Calendar', lines: ['Your classes and meetings, week by week.'] },
     { id: 'home', app: 'home', name: 'Home', lines: ['Your day at a glance, and the work you last opened.'] },
   ] },
   { id: 'make', menu: 'Make materials', heading: 'Make materials that fit your lesson.', shots: [SHOTS.t5, SHOTS.t2], entries: [

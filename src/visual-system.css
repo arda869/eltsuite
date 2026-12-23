@@ -9,7 +9,7 @@
   --space-7: 32px;
   --space-8: 48px;
   --space-9: 64px;
-  --page-gutter: var(--space-6);
+  --page-gutter: var(--space-7);
 }
 
 /* A page edge is shared by the header and its content. Editors keep their
@@ -25,8 +25,6 @@
 :root[data-theme='dark'] .suite-mark b,
 :root[data-theme='dark'] .suite-mark b[style] { color: var(--ink); }
 :root .suite-mark.dark .suite-k { color: var(--studio-dim, #a6a19b); }
-.app-logo { background: linear-gradient(150deg, color-mix(in srgb, var(--app) 82%, #fff), var(--app)); }
-.fk-game { --fk: #996525; }
 .shell:not(.wide) .field { gap: var(--space-2); }
 .learner-entry { max-width: 1200px; margin-inline: auto; padding-inline: 24px; }
 .learner-entry .intro { max-width: 520px; }

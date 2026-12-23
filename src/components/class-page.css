@@ -1,4 +1,4 @@
-/* A class's page: one row (its tabs, Invite learners and ⋯), the next lesson, what waits for you, then
+/* A class's page: its cover with its name, one row (its tabs, Invite learners and ⋯), the next lesson, what waits for you, then
    the lessons by topic, in the page frame (PageFrame.tsx). */
 .cw-page { display: flex; flex-direction: column; gap: 16px; }
 .cw-page > * { flex-shrink: 0; }
@@ -17,10 +17,16 @@
 .class-page .lessons { gap: 16px; }
 .lessons h2 { margin: 0; font-family: var(--serif); font-weight: 600; color: var(--ink); }
 
-/* The next lesson, with the class's cover fading in from the right (above it on a phone). */
+/* The class's cover, fading in from the right, with its name in full (the bar may cut a long one). */
+.cw-cover { position: relative; overflow: hidden; display: flex; align-items: center; min-height: 128px; box-sizing: border-box; border: 1px solid var(--hair); border-radius: 16px; background: var(--paper); }
+.cw-cover-art { position: absolute; inset: 0 0 0 auto; width: 62%; height: 100%; border-radius: 0; background-size: cover; background-position: center; -webkit-mask-image: linear-gradient(90deg, transparent, #000 45%); mask-image: linear-gradient(90deg, transparent, #000 45%); }
+.cw-cover-text { position: relative; max-width: 52%; padding: 16px 24px; }
+.cw-cover h1 { margin: 0; font: 600 28px/1.2 var(--serif); letter-spacing: -.01em; color: var(--ink); overflow-wrap: anywhere; text-wrap: balance; }
+.cw-cover p { margin: 4px 0 0; color: var(--muted); font: 14.5px/1.4 var(--sans); }
+
+/* The next lesson. */
 .cw-next { position: relative; overflow: hidden; border: 1px solid var(--hair); border-radius: 16px; background: var(--paper); }
-.cw-next-art { position: absolute; inset: 0 0 0 auto; width: 46%; height: 100%; border-radius: 0; background-size: cover; background-position: center; -webkit-mask-image: linear-gradient(90deg, transparent, #000 45%); mask-image: linear-gradient(90deg, transparent, #000 45%); }
-.cw-next-text { position: relative; display: flex; flex-direction: column; gap: 4px; max-width: 56%; padding: 24px; }
+.cw-next-text { position: relative; display: flex; flex-direction: column; gap: 4px; padding: 24px; }
 .cw-next-text p { margin: 0; }
 .cw-next-when { color: var(--accent-text); font: 700 13.5px/1.4 var(--sans); }
 .cw-next h2 { font-size: 28px; line-height: 1.2; overflow-wrap: anywhere; }
@@ -99,7 +105,10 @@
   .class-page .topbar .bar-left :is(.suite-mark, .suite-names) { flex: 1 1 0; min-width: 0; }
   .cw-top .cw-tabs { gap: 20px; }
   .cw-next { display: flex; flex-direction: column; }
-  .cw-next-art { position: static; width: 100%; height: 80px; -webkit-mask-image: none; mask-image: none; }
+  .cw-cover { display: block; min-height: 0; }
+  .cw-cover-art { position: static; display: block; width: 100%; height: 72px; -webkit-mask-image: none; mask-image: none; }
+  .cw-cover-text { max-width: none; padding: 12px 16px; }
+  .cw-cover h1 { font-size: 24px; }
   .cw-next-text { max-width: none; padding: 16px; }
   .cw-next h2 { font-size: 24px; }
   .cw-next-acts .btn { flex: 1 1 auto; justify-content: center; height: 44px; }

@@ -15,9 +15,9 @@ import { pathToFileURL } from 'node:url';
 const require = createRequire(import.meta.url);
 const { build } = createRequire(require.resolve('vite/package.json'))('esbuild');
 const out = await mkdtemp(join(tmpdir(), 'lesson-modes-'));
-await build({ entryPoints: ['src/lib/lessonMode.ts', 'src/lib/itemKind.ts', 'src/lib/classList.ts', 'src/components/FileMarks.ts'], bundle: true, format: 'esm', platform: 'node', outdir: out });
+await build({ entryPoints: ['src/lib/lessonMode.ts', 'src/lib/itemKind.ts', 'src/lib/classList.ts', 'src/components/suiteIcons.ts'], bundle: true, format: 'esm', platform: 'node', outdir: out });
 const load = (f) => import(pathToFileURL(join(out, f)));
-const m = await load('lib/lessonMode.js'), k = await load('lib/itemKind.js'), list = await load('lib/classList.js'), marks = await load('components/FileMarks.js');
+const m = await load('lib/lessonMode.js'), k = await load('lib/itemKind.js'), list = await load('lib/classList.js'), marks = await load('components/suiteIcons.js');
 const { creationTypeOf } = await import('../functions/ai/creation-type.js');
 
 test('a lesson with no mode is online', () => {
@@ -109,17 +109,13 @@ test('nothing new is stored as f2f, and each type has its icon and colour under 
   assert.deepEqual(Object.keys(m.MODE_LABEL), m.MODES);
   assert.deepEqual(Object.keys(m.MODE_ABOUT), m.MODES);
   assert.deepEqual(Object.keys(m.MODE_ICON), m.MODES);
-  const [tiles, styles, fileIcon] = await Promise.all(['src/components/lessonMode.css', 'src/styles.css', 'src/components/FileIcon.tsx'].map((f) => readFile(f, 'utf8')));
-  for (const mode of m.MODES) {
-    assert.ok(marks.FILE_MARKS[mode], 'a file mark for ' + mode);
-    assert.match(fileIcon, new RegExp(`^  ${mode}: \\{ icon: '${m.MODE_ICON[mode]}'`, 'm'), 'a file icon for ' + mode);
-    if (mode === 'online') continue; // the colour every tile starts with
-    assert.ok(tiles.includes(`.kind-tile[data-kind='${mode}'], [data-tone='${mode}']`), 'a tile colour for ' + mode);
-    assert.ok(tiles.includes(`:is(.kind-tile[data-kind='${mode}'], [data-tone='${mode}'])`), 'a dark tile colour for ' + mode);
-    assert.ok(styles.includes(`.file-ic.ls-${mode} {`), 'a file colour for ' + mode);
-  }
-  assert.equal(marks.FILE_MARKS.f2f, undefined);
-  for (const css of [tiles, styles]) assert.doesNotMatch(css, /['-]f2f\b/, 'no style is left under the older value');
+  // Its file, its tile and its menu item: one shape each, in the colour of Lessons.
+  const drawn = m.MODES.map((mode) => marks.iconMarkup(marks.FILE_LOOK[mode].icon));
+  assert.equal(new Set(drawn).size, m.MODES.length, 'a shape of its own for each type');
+  for (const mode of m.MODES) assert.equal(marks.FILE_LOOK[mode].colour, marks.APP_COLOURS.lessons, mode);
+  for (const kind of Object.keys(k.KIND_ICON)) assert.ok(marks.FILE_LOOK[kind], 'a file look for ' + kind);
+  assert.equal(marks.FILE_LOOK.f2f, undefined);
+  for (const f of ['src/components/lessonMode.css', 'src/styles.css']) assert.doesNotMatch(await readFile(f, 'utf8'), /['-]f2f\b/, 'no style is left under the older value');
 });
 
 test('homework, exams and practice have no mode and keep every option', () => {

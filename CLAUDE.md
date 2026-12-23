@@ -287,6 +287,29 @@ Saving in the Recording editor also keeps each raw sound the clips use (its own 
 and the project (`project` on the media manifest), via `src/media/trackStore.ts`. Opening it again
 rebuilds every track, lined up past the MP3 lead-in. Older recordings open as one mixed track.
 
+## Media Editor, video mode
+
+Recordings and videos share one bar, transport and timeline (`src/media/EditorBar.tsx`, `Timeline.tsx`): change them
+there, for both. Save keeps the project (`users/{uid}/videoProjects`). Finish (`src/video/FinishWindow.tsx`,
+`makeVideo.ts`) makes one file in My Files, a download, or both, with the captions as its script; `videoProject` on
+the file leads back to its project. The browser records the MP4 when it can; if not, `convertVideo`
+(`functions/video/convert.js`) makes it on our servers and deletes its copies within a day. If that fails the
+teacher gets a WebM. A recording shows no video controls.
+
+The mix is kept up to date in a worker (`src/lib/liveMix.ts`, `src/media/useLiveMix.ts`): only the part an edit
+changes is added up again, and it matches `mixdown` in `mix.ts`. The count of three, the microphone check and the
+script to read are shared parts (`src/media/TakeCheck.tsx`), as is the effects list (`EffectMenu.tsx`).
+
+## Listening tools for recordings
+
+`src/lib/listening.ts` (markers, gaps to repeat, shorter pauses, the slower copy), `loudness.ts`, `stretch.ts`
+and `soundFiles.ts` do the work in the browser; `src/media/ListeningTools.tsx` is the panel, the marker card and
+Download. Markers stay in the project. Pause points also go on the sound's record (`pauses`, fifty at most) and
+travel with every copy. Only the player in a task stops at them (`pauses` on `MediaPlayer`,
+`src/media/PausePoints.tsx`); the page a printed QR code opens plays straight through. A line a learner writes
+there is in the task's `responses` as `pause_{media}_{point}`, never marked. Music that dips under speech is
+`speechDips` and `dipGains` in `src/lib/mix.ts`, for recordings and videos.
+
 ## Record together
 
 `src/pages/StudioSession.tsx`, `src/lib/studio.ts`: a WebRTC call (microphone and camera) between the

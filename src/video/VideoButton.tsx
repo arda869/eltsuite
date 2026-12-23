@@ -72,7 +72,7 @@ export function VideoButton({
         `${props["aria-label"] || label}${hint ? ` · ${hint}` : ""}`
       }
     >
-      <UiIcon name={name} size={16} />
+      {name !== "none" && <UiIcon name={name} size={16} />}
       <span>{children}</span>
     </button>
   );

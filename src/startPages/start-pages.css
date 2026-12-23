@@ -25,7 +25,7 @@ html:root .mk-make-h .mk-more:hover { border-color: var(--app-deep, var(--app));
 
 /* A page. Paper is white and its ink dark whatever the theme, as it will print. */
 .mk-paper {
-  --ink: #262420; --muted: #66615b; --paper: #fff; --paper-soft: #f6f5f2; --surface: #f4f3f0; --hair: #e2dfda; --hair-strong: #c9c5be; --accent: #d98f63; --dp: #2f6f9f;
+  --ink: #262420; --muted: #66615b; --paper: #fff; --paper-soft: #f6f5f2; --surface: #f4f3f0; --hair: #e2dfda; --hair-strong: #c9c5be; --accent: #d98f63; --dp: #3f63a8;
   position: relative; display: block; width: 100%; aspect-ratio: 794 / 1123; overflow: hidden; border-radius: 4px 4px 0 0; background: #fff; color: #262420; box-shadow: 0 1px 3px rgba(40, 34, 28, .16), 0 6px 18px -10px rgba(40, 34, 28, .3); pointer-events: none; user-select: none;
 }
 :root[data-theme='dark'] .mk-paper { filter: brightness(.9); }

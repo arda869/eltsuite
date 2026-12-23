@@ -267,3 +267,9 @@ html:root .suite-mark > :is(.app-logo, svg:first-child) { width:28px !important;
 html:root .suite-mark .suite-k { font:800 9.5px/1 var(--sans); letter-spacing:.14em; }
 html:root .suite-mark b, html:root .suite-mark b[style], html:root .suite-mark.dark b { font:500 20px/1.05 var(--serif); letter-spacing:-.01em; }
 @media (max-width:700px) { html:root .suite-mark b, html:root .suite-mark b[style], html:root .suite-mark.dark b { font-size:17px; } }
+
+/* A learner's lesson: 16 px between the top bar and the task (the bar laps 4 px over what follows). */
+.lesson-shell > .topbar ~ .lesson-layout.learner { margin-top: 20px; }
+@media (max-width: 760px) { .lesson-shell > .topbar ~ .lesson-layout.learner { margin-top: 12px; } }
+/* The bar’s full-width line is drawn behind it. Its own border would be a second line 1 px away. */
+:root .topbar.learner-top { border-bottom-color: transparent; }

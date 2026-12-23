@@ -14,18 +14,23 @@ import { pathToFileURL } from 'node:url';
 const require = createRequire(import.meta.url);
 const { build } = createRequire(require.resolve('vite/package.json'))('esbuild');
 const out = await mkdtemp(join(tmpdir(), 'app-colours-'));
-await build({ entryPoints: ['src/lib/lessonStyle.ts'], bundle: true, format: 'esm', platform: 'node', outdir: out });
-const { strongAccent, contrastWithWhite } = await import(pathToFileURL(join(out, 'lessonStyle.js')).href);
+await build({ entryPoints: ['src/lib/lessonStyle.ts', 'src/components/suiteIcons.ts'], outbase: 'src', bundle: true, format: 'esm', platform: 'node', outdir: out });
+const { strongAccent, contrastWithWhite } = await import(pathToFileURL(join(out, 'lib/lessonStyle.js')).href);
 
 // Every colour an app or place is given: the app list, Home's, and the places in routeApp.ts.
 const colours = new Set();
-for (const file of ['src/components/AppGrid.tsx', 'src/components/routeApp.tsx']) {
-  for (const m of readFileSync(file, 'utf8').matchAll(/(?:color|HOME_COLOR)\s*[:=]\s*'(#[0-9a-f]{6})'|at\('[^']+',\s*'(#[0-9a-f]{6})'/gi)) colours.add((m[1] ?? m[2]).toLowerCase());
+for (const file of ['src/components/suiteIcons.ts', 'src/components/AppGrid.tsx', 'src/components/routeApp.tsx']) {
+  for (const m of readFileSync(file, 'utf8').matchAll(/(?:color|HOME_COLOR|colour)\s*[:=]\s*'(#[0-9a-f]{6})'|at\('[^']+',\s*'(#[0-9a-f]{6})'/gi)) colours.add((m[1] ?? m[2]).toLowerCase());
 }
 
+const { APP_COLOURS } = await import(pathToFileURL(join(out, 'components/suiteIcons.js')).href);
+for (const c of Object.values(APP_COLOURS)) colours.add(c);
+
 test('every app colour is found', () => {
-  // Home, Classes, My Files, Collab, Resource Hub, Media Editor, PDF, Messages, Timetable at least.
-  for (const c of ['#8b3d6b', '#c8764a', '#3667a6', '#2f6f9f', '#74762f', '#a8473a', '#a6463a', '#7a4fa3', '#8a6a4a']) assert.ok(colours.has(c), c);
+  assert.ok(Object.keys(APP_COLOURS).length >= 12);
+  for (const c of Object.values(APP_COLOURS)) assert.ok(colours.has(c), c);
+  // No two apps share one.
+  assert.equal(new Set(Object.values(APP_COLOURS)).size, Object.keys(APP_COLOURS).length);
 });
 
 test('white text on every app’s deep shade reaches 4.5:1', () => {

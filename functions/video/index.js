@@ -1,4 +1,6 @@
-import {finishAsyncAttempt} from '../costs/ledger.js';
+import {beginAttempt,finishAsyncAttempt,settleAttempt} from '../costs/ledger.js';
+import {selectCostFeature} from '../costs/context.js';
+import {clearOldConversions,convertAsset,ENCODER,TIME_LIMIT} from './convert.js';
 import { usageContext, chargeFeature } from '../ai/feature-usage.js';
 import { liveMediaModelFor } from '../ai/live-routing.js';
 import { planVideo } from "./planner.js";
@@ -382,6 +384,30 @@ export const videoStudio = onCall(
   },
 );
 
+// A finished video as an MP4 (convert.js). It has a function of its own, with more time and memory, so a long
+// conversion never holds up the rest.
+export const convertVideo = onCall(
+  { region: "us-central1", maxInstances: 5, concurrency: 1, timeoutSeconds: TIME_LIMIT, memory: "2GiB", cpu: 2 },
+  async (req) => {
+    const uid = await authorizeTeacher(req);
+    const assetId = req.data?.assetId;
+    if (typeof assetId !== "string" || !/^[\w-]{1,100}$/.test(assetId)) throw error("invalid-argument", "Choose a video to convert.");
+    selectCostFeature("videoConvert", uid);
+    try {
+      return await convertAsset({
+        db: DB(), uid, assetId,
+        begin: () => beginAttempt({ provider: "eltsuite", model: ENCODER, ceilingMicroUsd: 100000 }),
+        settle: (attempt, result) => settleAttempt(attempt, { basis: "calculated_units", ...result }),
+      });
+    } catch (e) {
+      if (e instanceof HttpsError) throw e;
+      if (["permission-denied", "invalid-argument", "not-found", "resource-exhausted"].includes(e.code)) throw error(e.code, e.message);
+      console.error("video_conversion_failed", e.code || "", String(e.message).slice(0, 300));
+      throw error("internal", "We couldn’t make the MP4 just now. Your project is still here.");
+    }
+  },
+);
+
 // Persist finished outputs even when the teacher closes the editor.
 export const refreshVideoJobs = onSchedule(
   {
@@ -393,6 +419,7 @@ export const refreshVideoJobs = onSchedule(
     memory: "512MiB",
   },
   async () => {
+    await clearOldConversions(DB()).catch(() => console.warn("Old conversions could not be cleared"));
     const working = await DB()
       .collection("videoJobs")
       .where("status", "==", "working")

@@ -11,7 +11,7 @@ type WaySettings = { mode?: Mode; way?: Interaction; dominoPlay?: 'chain' | 'han
 
 export const WAYS: readonly Interaction[] = ['own', 'groups', 'class'];
 /** The names teachers read, and the ones learners read. */
-export const WAY_NAME: Record<Interaction, string> = { own: 'On their own', groups: 'In pairs or groups', class: 'As a class' };
+export const WAY_NAME: Record<Interaction, string> = { own: 'On their own', groups: 'In groups', class: 'Whole class' };
 export const WAY_NAME_LEARNER: Record<Interaction, string> = { own: 'On your own', groups: 'With your group', class: 'With the whole class' };
 
 export const ruleOf = (kind: string): InteractionRule => KIND_INTERACTION[kind] ?? ANY_INTERACTION;

@@ -51,6 +51,17 @@ try{
   await assertFails(getDoc(doc(visitor,`classes/${classId}/mediaScripts/${mediaId}`)));
   assert.deepEqual((await assertSucceeds(getDoc(doc(teacher,`classes/${classId}/mediaScripts/${mediaId}`)))).data().script,script);
   await assertFails(setDoc(doc(teacher,`classes/${classId}/media/new-public`),{kind:'audio',size:0,public:true,script}));
+  // Pause points: the class's teacher writes them, fifty at most; learners only read them.
+  const points=n=>Array.from({length:n},(_,i)=>({t:i,name:`Marker ${i+1}`}));
+  const paused=who=>doc(who,`classes/${classId}/media/paused`),sound={kind:'audio',size:0,public:true};
+  await assertSucceeds(setDoc(paused(teacher),{...sound,pauses:points(50)}));
+  await assertFails(setDoc(paused(teacher),{...sound,pauses:points(51)}));
+  await assertFails(setDoc(doc(teacher,`classes/${classId}/media/paused-new`),{...sound,pauses:points(51)}));
+  await assertFails(setDoc(paused(teacher),{...sound,pauses:'7 seconds'}));
+  await assertFails(setDoc(paused(learner),{pauses:points(1)},{merge:true}));
+  await assertFails(setDoc(paused(visitor),{pauses:points(1)},{merge:true}));
+  assert.equal((await assertSucceeds(getDoc(paused(learner)))).data().pauses.length,50);
+  await assertSucceeds(setDoc(paused(teacher),sound)); // none again, as every sound was before
 
   await denies(accessMediaScript(admin,null,input('karaoke')));
   await denies(accessMediaScript(admin,auth(outsiderId),input('karaoke')));

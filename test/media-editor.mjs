@@ -139,7 +139,7 @@ export async function waysIn(s, base, axe, out) {
   const { p, demo } = s;
   await p.setViewportSize({ width: 1440, height: 900 });
   const blankRecording = async (what) => { await p.locator('.sx .sx-main').waitFor({ timeout: 30000 }); assert.equal(await p.getByLabel('Name', { exact: true }).inputValue(), 'Recording', what); assert.match(await p.locator('.ed-line').innerText(), /Recording · My Files\s*· Not saved yet/); };
-  const blankVideo = async () => { await p.getByLabel('Video name').waitFor({ timeout: 30000 }); assert.match(await p.locator('.ed-line').innerText(), /Video · Being made\s*· Not saved yet/); };
+  const blankVideo = async () => { await p.getByLabel('Video name').waitFor({ timeout: 30000 }); assert.match(await p.locator('.ed-line').innerText(), /Video · Being made( · Test preview)?\s*· Not saved yet/); };
 
   // The same start page as Lessons, Collab and PDF: a row of ways to start, that folds away.
   await p.goto(`${base}/media`); const starts = p.locator('.mk-cards .mk-card'); await starts.first().waitFor();

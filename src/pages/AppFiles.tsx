@@ -1,4 +1,4 @@
-import { lazy, Suspense, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../lib/auth';
 import { FileLink, useOpenFile } from '../lib/openFile';
@@ -21,6 +21,7 @@ import { lessonStar } from '../lib/starKey';
 import { useSharedWithMe, type Share } from '../lib/sharing';
 import { fmtTime } from '../lib/sound';
 import { NewMedia, type NewKind } from '../media/NewMedia';
+import { backToNew } from '../media/returnFocus';
 import { RecordingArt, SongArt, SpeechArt, TogetherArt, VideoArt } from '../media/startCards';
 import { SHOWS, fileMedia, keepShow, lineOf, projectLength, projectLine, projectWords, showNow, useClassScripts, useVideoProjects, type Show } from '../media/mediaList';
 import { removeProject, saveProject, type SavedProject } from '../video/library';
@@ -30,7 +31,8 @@ import { KIND_LABEL as LESSON_LABEL, kindOfItem, type KindKey } from '../lib/ite
 import { KindTile } from '../components/LessonModeSwitch';
 import { FilePreview, ago } from './FilesHome';
 import { MakeRow, type MakeCard } from '../startPages/MakeRow';
-import { BlankPage, UploadPage } from '../startPages/Preview';
+import { BlankPage } from '../startPages/Preview';
+import { JoinPdfs, PdfDrop, PdfPicture, usePdfMaking } from '../pdf/PdfList';
 import { TemplateBrowser } from '../startPages/TemplateBrowser';
 import { APP_COLOUR, TEMPLATES } from '../startPages/catalogue';
 import { setStartPrefs, useStartPrefs } from '../startPages/prefs';
@@ -56,9 +58,9 @@ type Media = { is: 'audio' | 'video'; line: string; length: number; words: strin
 const APP: Record<AppKey, { name: string; kinds: DocKind[]; color: string; empty: string }> = {
   lessons: { name: 'Lessons', kinds: ['lesson'], color: APP_COLOUR.lessons, empty: 'Lessons you make in your classes or on their own will appear here. Choose New lesson to start one.' },
   collab: { name: 'Collab', kinds: ['doc'], color: APP_COLOUR.collab, empty: 'Documents you write, on your own or with others, will appear here. Choose New document to start one.' },
-  reading: { name: 'Reading Journal', kinds: ['pd'], color: '#6b5a8a', empty: 'The books and articles you read will appear here, with your notes and citations. Choose New Reading Journal to start one.' },
+  reading: { name: 'Reading Journal', kinds: ['pd'], color: '#4d6b8a', empty: 'The books and articles you read will appear here, with your notes and citations. Choose New Reading Journal to start one.' },
   pdf: { name: 'PDF', kinds: ['pdf'], color: APP_COLOUR.pdf, empty: 'PDFs you add will appear here, ready to write on. Upload one, or drop it on this page.' },
-  media: { name: 'Media Editor', kinds: [], color: '#a8473a', empty: 'Recordings and videos you make or add to My Files will appear here. Choose New to make one.' },
+  media: { name: 'Media Editor', kinds: [], color: '#3f7a50', empty: 'Recordings and videos you make or add to My Files will appear here. Choose New to make one.' },
 };
 // The box on the page only narrows the list; the one in the bar looks everywhere.
 const FILTER: Record<AppKey, string> = { lessons: 'Filter these lessons', collab: 'Filter these documents', reading: 'Filter these journals', pdf: 'Filter these PDFs', media: 'Filter this list' };
@@ -102,13 +104,12 @@ export function AppFiles({ app }: { app: AppKey }) {
   const [browsing, setBrowsing] = useState(false);
   const [sharing, setSharing] = useState<SharedDoc | null>(null);
   const [adding, setAdding] = useState<SharedDoc | null>(null);
-  const [dropping, setDropping] = useState(false);
   const starter = useMake();
   const [making, setMaking] = useState<'ask' | 'together' | null>(null);
   const [doing, setBusy] = useState('');
   const busy = starter.busy || doing;
   const open = useOpenFile();
-  const pdfIn = useRef<HTMLInputElement>(null);
+  const pdfs = usePdfMaking(starter);
   const scripts = useClassScripts(archive, !!q.trim());
   const inLib = useMemo(() => new Set((drives ?? []).map((f) => f.id)), [drives]);
 
@@ -124,8 +125,8 @@ export function AppFiles({ app }: { app: AppKey }) {
     const ofFile = (d: SharedDoc): Entry => ({ ...ofDoc(d), kind: fileMedia(d)!, media: { is: fileMedia(d)!, line: '', length: 0, words: '' } });
     const ofClass = (d: LibDoc): Entry => ({ id: 'k:' + d.key, star: 'k:' + d.key, title: d.title, kind: d.kind, who: '', where: d.className, at: d.updated, to: `/doc/k/${encodeURIComponent(d.key)}?kind=${d.kind}&t=${encodeURIComponent(d.title)}&c=${encodeURIComponent(d.classId)}&m=edit,suggest,comment` });
     const fit = (d: SharedDoc) => a.kinds.includes(d.kind);
-    // A finished video is edited in a project of its own (file-…): one row for the two of them.
-    const finished = new Set((archive ?? []).map((r) => 'file-' + r.id));
+    // A finished video opens the project it was made from (or one of its own, file-…): one row for the two of them.
+    const finished = new Set((archive ?? []).flatMap((r) => ['file-' + r.id, ...(r.videoProject && !r.deletedAt ? [r.videoProject] : [])]));
     const own = app === 'media' ? [...(archive ?? []).filter((r) => !r.deletedAt && (r.kind === 'audio' || r.kind === 'video')).map(ofItem), ...(projects ?? []).filter((p) => !finished.has(p.id)).map(ofProject)] : [...(mine ?? []).filter((d) => fit(d) && !(d.folder && inLib.has(d.folder))).map(ofDoc), ...(app === 'collab' ? (lib?.docs ?? []).map(ofClass) : []), ...(app === 'lessons' ? (inClass ?? []).map(ofLesson) : [])];
     const shared = app === 'media' ? (shares ?? []).filter((x) => x.kind === 'media' && (x.archive?.kind === 'audio' || x.archive?.kind === 'video')).map(ofShare) : [...(withMe ?? []).filter((d) => fit(d) && !(d.folder && inLib.has(d.folder))).map(ofDoc), ...(app === 'lessons' ? classWithMe.map(ofLesson) : [])];
     const inFolders = [...(mine ?? []), ...(withMe ?? [])].filter((d) => !!d.folder && inLib.has(d.folder));
@@ -185,7 +186,7 @@ export function AppFiles({ app }: { app: AppKey }) {
       : app === 'reading'
         ? [{ label: 'New Reading Journal', run: () => void make('pd') }]
           : app === 'pdf'
-          ? [{ label: 'New PDF', run: () => pdfIn.current?.click() }]
+          ? [{ label: 'New PDF', menu: true, run: (el) => openMenuAt(el, pdfs.menu) }]
           : [
               { label: 'New', run: () => setMaking('ask') },
             ];
@@ -204,10 +205,9 @@ export function AppFiles({ app }: { app: AppKey }) {
     { id: 'speech', name: 'Speech from a script', about: 'AI voices read your dialogue', art: <SpeechArt />, onPick: () => open('/media/recording/new?start=speech') },
     { id: 'song', name: 'Song', about: 'AI sings the words you choose', art: <SongArt />, onPick: () => open('/media/recording/new?start=song') },
     { id: 'together', name: 'Record together', about: 'On a call with colleagues', art: <TogetherArt />, onPick: () => makeMedia('together') },
-  ] : !starts ? [] : [
+  ] : !starts ? [] : starts === 'pdf' ? pdfs.cards : [
     starts === 'lessons' ? { id: 'new', name: 'Blank lesson', about: 'Start from nothing', art: <BlankPage />, menu: true, onPick: starter.blankLesson }
-      : starts === 'collab' ? { id: 'new', name: 'Blank document', about: 'Start from nothing', art: <BlankPage />, onPick: starter.blankDoc }
-        : { id: 'new', name: 'Upload a PDF', about: 'Then write on it', art: <UploadPage />, onPick: () => pdfIn.current?.click() },
+      : { id: 'new', name: 'Blank document', about: 'Start from nothing', art: <BlankPage />, onPick: starter.blankDoc },
     ...TEMPLATES[starts].map((t) => starter.card(t)),
   ];
 
@@ -290,16 +290,10 @@ export function AppFiles({ app }: { app: AppKey }) {
       </div>
     );
   const buttons = news.map((n, i) => (
-    <button key={n.label} type="button" className={'btn ' + (i < news.length - 1 ? 'ghost' : 'primary')} disabled={!!busy} aria-haspopup={n.menu ? 'menu' : undefined} onClick={(e) => n.run(e.currentTarget)}>
+    <button key={n.label} type="button" ref={app === 'media' ? backToNew : undefined} className={'btn ' + (i < news.length - 1 ? 'ghost' : 'primary')} disabled={!!busy} aria-haspopup={n.menu ? 'menu' : undefined} onClick={(e) => n.run(e.currentTarget)}>
       {/^New/.test(n.label) ? '+ ' : ''}{n.label}
     </button>
   ));
-  // A PDF dropped anywhere on the page is uploaded.
-  const drop = app !== 'pdf' ? undefined : {
-    onDragOver: (e: React.DragEvent) => { if (e.dataTransfer.types.includes('Files')) { e.preventDefault(); setDropping(true); } },
-    onDragLeave: (e: React.DragEvent) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDropping(false); },
-    onDrop: (e: React.DragEvent) => { if (e.dataTransfer.files.length) { e.preventDefault(); setDropping(false); void starter.uploadPdf(e.dataTransfer.files[0]); } },
-  };
   const heading = (by: Sort['by'], label: string) => (
     <button type="button" className={sort?.by === by ? 'on' : ''} aria-pressed={sort?.by === by} aria-label={`Sort by ${label.toLowerCase()}${sort?.by === by ? (sort.up ? ', now going up' : ', now going down') : ''}`} onClick={() => sortBy(by)}>
       {label}{sort?.by === by && <Chevron open={sort.up} />}
@@ -313,12 +307,13 @@ export function AppFiles({ app }: { app: AppKey }) {
     </button>
   );
   const more = (e: Entry) => <button type="button" className="af-more" aria-label={`More for ${e.title}`} aria-haspopup="menu" onClick={(ev) => openMenuAt(ev.currentTarget, menuFor(e))}><UiIcon name="more" size={18} /></button>;
-  const icon = (e: Entry) => (e.lesson ? <KindTile kind={e.lesson} /> : <FileIcon kind={e.kind} size={30} label={false} />);
+  const icon = (e: Entry) => (e.lesson ? <KindTile kind={e.lesson} /> : <FileIcon kind={e.kind} size={30} />);
+  const preview = (e: Entry) => <FilePreview p={{ kind: e.kind, title: e.title, colour: a.color }} />;
   const things = FILTER[app].replace('Filter these ', '');
   return (
     <div className="shell af-shell" style={{ ['--app' as string]: a.color }}>
       <TopBar {...(app === 'reading' ? { title: a.name, path: [{ label: 'My Files', to: '/my-files' }] } : {})}><MainNav on="" /></TopBar>
-      <PageFrame className={'af' + (dropping ? ' dropping' : '')} label={a.name} {...drop}>
+      <PageFrame className="af" label={a.name}>
         <h1 className="sr-only">{a.name}</h1>
         {starts || app === 'media' ? (
           <MakeRow app={app} title={MAKE[starts ?? 'media']} cards={cards} busy={!!busy} {...(starts ? { more: () => setBrowsing(true) } : { things: 'ways to start' })} actions={<span className="af-head">{buttons}</span>} />
@@ -384,7 +379,7 @@ export function AppFiles({ app }: { app: AppKey }) {
             {shown.map((e) => (
               <li key={e.id} className="af-card" onContextMenu={(ev) => openMenu(ev, menuFor(e))}>
                 <FileLink to={e.to} className="af-open">
-                  <FilePreview p={{ kind: e.kind, title: e.title, colour: a.color }} />
+                  {app === 'pdf' ? <PdfPicture id={e.id} at={e.at} instead={preview(e)} /> : preview(e)}
                   <span className="af-t"><b title={e.title}>{e.title}</b><span>{[e.who ? `From ${e.who}` : '', longOf(e), ago(e.at)].filter(Boolean).join(' · ')}</span></span>
                 </FileLink>
                 <span className="af-acts">{star(e)}{more(e)}</span>
@@ -415,7 +410,7 @@ export function AppFiles({ app }: { app: AppKey }) {
         ) : (
           <div className="af-empty">
             <span className="af-empty-ico">
-              <FileIcon kind={app === 'media' ? (show === 'video' ? 'video' : 'audio') : (a.kinds[0] as FileKind)} size={44} label={false} />
+              <FileIcon kind={app === 'media' ? (show === 'video' ? 'video' : 'audio') : (a.kinds[0] as FileKind)} size={44} />
             </span>
             {app === 'media' ? <MediaEmpty tab={tab} show={show} searching={!!s} library={libName(org)} onNew={() => (show === 'all' ? setMaking('ask') : makeMedia(show === 'video' ? 'video' : 'recording'))} /> : <>
             <strong>{s ? 'Nothing matches' : tab === 'starred' ? 'Nothing starred yet' : tab === 'shared' ? 'Nothing shared with you yet' : tab === 'library' ? 'Nothing in the library yet' : `No ${things} yet`}</strong>
@@ -424,7 +419,7 @@ export function AppFiles({ app }: { app: AppKey }) {
           </div>
         )}
       </PageFrame>
-      <input ref={pdfIn} type="file" accept="application/pdf,.pdf" hidden onChange={(e) => (e.target.files?.[0] && void starter.uploadPdf(e.target.files[0]), (e.target.value = ''))} />
+      {app === 'pdf' && <>{pdfs.inputs}<PdfDrop onDrop={pdfs.drop} />{pdfs.joining && <JoinPdfs key={pdfs.joining} photos={pdfs.joining === 'photos'} making={pdfs} onClose={() => pdfs.setJoining('')} />}</>}
       {browsing && starts && <TemplateBrowser kicker={a.name} list={TEMPLATES[starts]} makeLabel={makeLabel} menu={asksFirst} busy={busy} onMake={starter.fromTemplate} onClose={() => setBrowsing(false)} />}
       {sharing && <Suspense fallback={null}><ShareDialog d={sharing} onClose={() => setSharing(null)} /></Suspense>}
       {adding && <Suspense fallback={null}><CopyToClass docId={adding.id} title={adding.title} type={adding.ltype} mode={adding.mode} onClose={() => setAdding(null)} /></Suspense>}

@@ -1,11 +1,12 @@
 // Who does a task when it is taught live: learners on their own, in pairs or groups, or as a class.
 // The task settings pane (Teach live → Interaction) offers only what makes sense for what the task holds.
 import type { JSONContent } from '@tiptap/core';
+import type { Dist } from './groups';
 import { ANY_INTERACTION, KIND_INTERACTION, interactionOfMode, type Interaction, type InteractionRule } from '../communicative/interactionRules';
 export type { Interaction, InteractionRule } from '../communicative/interactionRules';
 
-export const INTERACTIONS: Interaction[] = ['own', 'groups', 'class'];
-export const INTERACTION_NAME: Record<Interaction, string> = { own: 'On their own', groups: 'In pairs or groups', class: 'As a class' };
+export const INTERACTIONS: Interaction[] = ['class', 'own', 'groups'];
+export const INTERACTION_NAME: Record<Interaction, string> = { own: 'On their own', groups: 'In groups', class: 'Whole class' };
 /** One line under the choice: what learners experience. */
 export const INTERACTION_WHAT: Record<Interaction, string> = {
   own: 'Each learner has their own copy. Only you see their answers.',
@@ -69,8 +70,11 @@ export function interactionOf(task: { interaction?: Interaction | null; content:
   return rule.start;
 }
 
-/** Shared copies of ordinary tasks (gaps, choices, writing) with live cursors are the next step of this work.
- *  Until they exist, the pane offers Interaction only for tasks that hold a communicative activity, so it never
- *  promises a shared copy that isn't there. The step that builds shared copies removes this. */
-export const ORDINARY_TASKS_SHARE = false;
-export const offersInteraction = (content: JSONContent | null | undefined): boolean => ORDINARY_TASKS_SHARE || communicativeIn(content).length > 0;
+type Kept = { interaction?: Interaction | null; dist?: Dist | null; distKept?: Dist | null };
+/** What is saved on the main task when the teacher changes how it is done. A whole class works on one
+ *  version, the first until the teacher picks another; how the versions were given out comes back after. */
+export function interactionPatch(main: Kept & { id: string }, versions: number, to: Interaction): Kept {
+  if (to === 'class' && versions > 1 && main.dist?.mode !== 'same') return { interaction: to, dist: { mode: 'same', sameId: main.id }, distKept: main.dist ?? null };
+  if (to !== 'class' && main.distKept) return { interaction: to, dist: main.distKept, distKept: null };
+  return { interaction: to };
+}

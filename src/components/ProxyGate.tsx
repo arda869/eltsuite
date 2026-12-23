@@ -9,7 +9,7 @@ import { useAuth } from '../lib/auth';
 export function ProxyGate({ children }: { children: ReactNode }) {
   const [info, setInfo] = useState(readProxy);
   const [error, setError] = useState('');
-  const { user, ready } = useAuth();
+  const { user, ready, profile } = useAuth();
   const navigate = useNavigate();
   // The bar takes room at the top, so lesson screens shrink by its height and still fit the window.
   const bar = useRef<HTMLDivElement>(null);
@@ -39,6 +39,8 @@ export function ProxyGate({ children }: { children: ReactNode }) {
       .catch(() => setError(info.token ? 'We couldn’t sign in as them. The pass is good for an hour: close this tab and try again.' : 'We couldn’t open this learner’s view. Their PIN may have changed. Refresh the Learners list and try again.'));
   }, [info, ready, navigate]);
   if (!info) return <>{children}</>;
+  // Their own name, once their profile is here: a learner's sign-in address is a code nobody would know.
+  const name = profile && 'displayName' in profile && profile.displayName ? profile.displayName : info.name.includes('@') ? '' : info.name;
   const close = async () => {
     await signOut(auth).catch(() => {});
     writeProxy(null);
@@ -63,7 +65,7 @@ export function ProxyGate({ children }: { children: ReactNode }) {
     <>
       <div className="proxy-bar" role="status" ref={bar}>
         <span>
-          Viewing as <strong>{info.name}</strong>. Anything you do here is done as {info.name.split(' ')[0]}{info.classId ? ': answers, posts and attendance' : ''}.
+          Viewing as <strong>{name || 'this person'}</strong>. Anything you do here is done as {name ? name.split(' ')[0] : 'them'}{info.classId ? ': answers, posts and attendance' : ''}.{!info.classId && profile?.role === 'learner' && ' You can’t play activities or check answers in this view.'}
         </span>
         <button type="button" className="btn small-btn" onClick={close}>
           Close this view

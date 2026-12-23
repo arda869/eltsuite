@@ -2779,11 +2779,12 @@
         "How do I open a PDF worksheet?"
       ],
       "keywords": "upload and annotate a pdf how do i write on a pdf? can learners work on a pdf together? how do i open a pdf worksheet?",
-      "summary": "The PDF app supports PDF files with its own annotation and sharing context. Rebuilding it into native lesson tasks is a different workflow.",
+      "summary": "The PDF app opens PDFs, photos of pages and blank pages. Write, draw and comment on them, arrange their pages, and share them.",
       "steps": [
-        "Open PDF and use its upload/new-file control to add your document.",
-        "Open the PDF and use the available annotation tools. Check the sharing context before inviting others to work on it.",
-        "Use the offered download controls to keep a copy of the annotated work. Choose Import existing materials in Classes when you want editable native tasks instead of a PDF page."
+        "Open PDF and choose Upload a PDF, Make one from photos, Join PDFs or Blank page. You can also drop a file anywhere on the list.",
+        "Use the bar over the page to highlight, draw, add a text box or a comment. Choose Add for a question, a recording or a shape.",
+        "Choose Arrange pages to move, turn, copy, add or delete pages. Undo brings a page back, until you close the PDF.",
+        "Choose Download PDF to keep a copy with your notes. Choose Make a lesson task to turn an exercise into a task in a lesson."
       ],
       "source": "src/pages/AppFiles.tsx; src/pdf/PdfFile.tsx; src/pdf/PdfStack.tsx",
       "href": "/pdf",
@@ -2793,10 +2794,75 @@
       "requiresAi": false,
       "related": [
         "pdf-edit-text",
+        "pdf-gaps-copies",
+        "pdf-clean-scan",
         "material-import"
       ],
       "benefit": "",
-      "reviewedAt": "2026-11-01",
+      "reviewedAt": "2026-12-22",
+      "verification": "Source reviewed; availability depends on account and device."
+    },
+    {
+      "id": "pdf-gaps-copies",
+      "category": "Documents and PDFs",
+      "title": "Make gaps and copies for learners from a PDF",
+      "questions": [
+        "How do I make gaps in a PDF?",
+        "How do I make an answer key for a PDF?",
+        "How do I print a learner’s copy without the answers?"
+      ],
+      "keywords": "pdf gaps gap fill cloze answer key word box learner copy teacher copy print name line header footer page number show in class board",
+      "summary": "Click words in a PDF to make gaps. The answer key fills itself, and you get a copy for learners and a copy for you.",
+      "steps": [
+        "Open the PDF on a computer or tablet and choose Make gaps. Click a word to make a gap. Click the gap again to change it, or to put the word back.",
+        "Choose a word box if you want one, mixed up or A to Z. Choose Header and footer for a name line, the class, the unit and page numbers.",
+        "Choose Copies for learners. The learner’s copy is a file of its own, without the answers or your notes. Print both, download them, or add the learner’s copy to a lesson.",
+        "Give learners the learner’s copy. If you share the PDF itself, people you share it with can find the answers in it.",
+        "Choose Show in class to put one exercise on the board and show the answers one at a time."
+      ],
+      "source": "src/pdf/screen/MakeGaps.tsx; src/pdf/screen/Copies.tsx; src/pdf/screen/ShowInClass.tsx",
+      "href": "/pdf",
+      "action": "Open PDF",
+      "app": "pdf",
+      "requiresPilot": false,
+      "requiresAi": false,
+      "related": [
+        "pdf-work",
+        "pdf-edit-text"
+      ],
+      "benefit": "",
+      "reviewedAt": "2026-12-22",
+      "verification": "Source reviewed; availability depends on account and device."
+    },
+    {
+      "id": "pdf-clean-scan",
+      "category": "Documents and PDFs",
+      "title": "Clean up a photo or scan of a page",
+      "questions": [
+        "How do I straighten a scanned page?",
+        "How do I remove shadows from a photo of a worksheet?",
+        "How do I make a PDF from phone photos?"
+      ],
+      "keywords": "scan photo pdf clean up straighten crooked shadow grey desk edges read words ocr phone photos pages",
+      "summary": "Clean up a scan straightens the page, takes away shadows and the desk, and reads the words. It happens on your computer.",
+      "steps": [
+        "Open the PDF on a computer or tablet and choose Clean up a scan. Move the line on the page to see it before and after.",
+        "Turn off anything you don’t want, then choose Clean up this page. Undo brings the photo back, until you close the PDF.",
+        "To start from photos, open PDF and choose Make one from photos. Put them in order, and leave Clean them up on.",
+        "Words are read best in English. You can then search and copy them, but you can’t change words that are part of a picture."
+      ],
+      "source": "src/pdf/screen/CleanScan.tsx; src/pdf/screen/cleanScan.ts; src/pdf/ocr.ts",
+      "href": "/pdf",
+      "action": "Open PDF",
+      "app": "pdf",
+      "requiresPilot": false,
+      "requiresAi": false,
+      "related": [
+        "pdf-work",
+        "pdf-gaps-copies"
+      ],
+      "benefit": "",
+      "reviewedAt": "2026-12-22",
       "verification": "Source reviewed; availability depends on account and device."
     },
     {
@@ -2824,6 +2890,70 @@
       "requiresAi": false,
       "related": [
         "pdf-work"
+      ],
+      "benefit": "",
+      "reviewedAt": "2026-12-22",
+      "verification": "Source reviewed; availability depends on account and device."
+    },
+    {
+      "id": "pdf-print-copies",
+      "category": "Documents and PDFs",
+      "title": "Learner A and B, larger print and smaller files from a PDF",
+      "questions": [
+        "How do I make Learner A and Learner B copies of a PDF?",
+        "How do I print a PDF in larger print?",
+        "How do I make a PDF file smaller?",
+        "How do I print a PDF as a booklet?"
+      ],
+      "keywords": "pdf learner a b information gap pair work larger print big font low vision a3 clearer font booklet two pages on a sheet save paper black and white ink smaller file size",
+      "summary": "Under Print and copies, a PDF can become pair work copies, larger print, a booklet or a smaller file.",
+      "steps": [
+        "Open the PDF on a computer or tablet. For pair work, choose Learner A and B and mark the parts only one learner sees. Each copy leaves out the other learner’s part.",
+        "Choose Print savers for two pages on a sheet, a booklet to fold, or black and white.",
+        "Choose Larger print for a copy with bigger words, on more A4 pages or on A3. You can also use the clearer font. We tell you if a page can’t be made larger well.",
+        "Choose Smaller file to make the pictures lighter. You see the size before and after, and can bring the original back."
+      ],
+      "source": "src/pdf/screen/AbCopies.tsx; src/pdf/screen/PrintSavers.tsx; src/pdf/screen/LargerPrint.tsx; src/pdf/screen/SmallerFile.tsx",
+      "href": "/pdf",
+      "action": "Open PDF",
+      "app": "pdf",
+      "requiresPilot": false,
+      "requiresAi": false,
+      "related": [
+        "pdf-gaps-copies",
+        "pdf-explain-words"
+      ],
+      "benefit": "",
+      "reviewedAt": "2026-12-22",
+      "verification": "Source reviewed; availability depends on account and device."
+    },
+    {
+      "id": "pdf-explain-words",
+      "category": "Documents and PDFs",
+      "title": "Explain words and add pictures or QR codes to a PDF",
+      "questions": [
+        "How do I add meanings to a PDF?",
+        "How do I add a glossary to a worksheet?",
+        "How do I put a QR code for a recording on a PDF?",
+        "How do I add a picture to a PDF?"
+      ],
+      "keywords": "pdf explain words meaning glossary vocabulary foot of the page word list picture image qr code sound recording video link add",
+      "summary": "Write short meanings for words in a PDF, and add pictures or a QR code for a sound or video.",
+      "steps": [
+        "Open the PDF on a computer or tablet and choose Explain words. Click a word and write what it means.",
+        "Choose Foot of the page or A page at the end, then choose Put them on the page. If there’s no room at the foot, we offer a new page.",
+        "To add a picture or a QR code, choose Add in the bar over the page. Drag it where you want it.",
+        "The meanings, pictures and codes are in the copies for learners, on paper and in the download."
+      ],
+      "source": "src/pdf/screen/ExplainWords.tsx; src/pdf/screen/QrWindow.tsx; src/pdf/Art.tsx",
+      "href": "/pdf",
+      "action": "Open PDF",
+      "app": "pdf",
+      "requiresPilot": false,
+      "requiresAi": false,
+      "related": [
+        "pdf-work",
+        "pdf-gaps-copies"
       ],
       "benefit": "",
       "reviewedAt": "2026-12-22",

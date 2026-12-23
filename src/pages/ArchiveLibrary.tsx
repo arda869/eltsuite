@@ -185,7 +185,7 @@ export function ArchiveTasks({ uid }: { uid: string }) {
                 ])
               }
             >
-              <FileIcon kind="task" size={30} label={false} />
+              <FileIcon kind="task" size={30} />
               <span className="al-main">
                 <Link to={`/class/${t.classId}/lesson/${t.itemId}?task=${t.id}`} className="al-title">
                   {t.title}
@@ -551,7 +551,7 @@ export function ArchiveShared({ uid }: { uid: string }) {
             const taught = (s.kind ?? 'lesson') === 'lesson' ? (s.item ? modeOfItem(s.item) : lessonModeOf({ mode: s.lessonMode })) : null;
             return (
             <div key={s.id} className="al-row" style={{ ['--cc' as string]: 'var(--accent)' }}>
-              <FileIcon kind={(s.kind ?? 'lesson') as FileKind} size={30} label={false} sub={taught ?? (s.item?.type as string | undefined)} />
+              <FileIcon kind={(s.kind ?? 'lesson') as FileKind} size={30} sub={taught ?? (s.item?.type as string | undefined)} />
               <span className="al-main">
                 <Link to={`/s/${s.id}`} className="al-title">
                   {s.title}

@@ -32,7 +32,7 @@ export const classTeachingAccessChanged = onDocumentWritten({ document: 'classes
   if (before && after && before.teacherId === after.teacherId
       && JSON.stringify(before.coTeachers ?? {}) === JSON.stringify(after.coTeachers ?? {})) return;
   if (!event.data?.after.exists) {
-    await getDatabase(undefined, RTDB).ref().update({ [`classOwners/${event.params.classId}`]: null, [`classTeachers/${event.params.classId}`]: null });
+    await getDatabase(undefined, RTDB).ref().update({ [`classOwners/${event.params.classId}`]: null, [`classTeachers/${event.params.classId}`]: null, [`copies/${event.params.classId}`]: null });
     await refreshClassDocumentAccess(getFirestore(), getDatabase(undefined, RTDB), event.params.classId, Date.parse(event.time ?? '') || Date.now());
     return;
   }

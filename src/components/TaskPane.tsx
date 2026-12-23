@@ -9,6 +9,7 @@ import { INTERACTIONS, INTERACTION_NAME, INTERACTION_WHAT, interactionOf, intera
 import { questionIds, questionAcceptsTypedAnswer, questionSpellingOverride, withQuestionSpellingOverride } from '../lib/questions';
 import { groupVersions, groupingPatch, groupingToFill, isPairs, namesLine, nextRoomVersion, nextSameVersion, roomVersion, rolesOf, shuffleGroups, swapRole, typedQuestions, unusedVersions, versionLetters, versionName, versionWayOf, type PaneParts, type VersionWay } from '../lib/taskPane';
 import { setTaskFlags, type Task } from '../lib/tasks';
+import { setTaskWay } from '../lib/teachCopies';
 import { tr } from '../lib/terms';
 import { tell } from '../lib/ask';
 import './task-pane.css';
@@ -24,7 +25,7 @@ type Person = { id: string; name: string };
 const svg = (inner: ReactNode, size = 20) => (
   <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{inner}</svg>
 );
-const ICON = {
+export const ICON = {
   own: svg(<><circle cx="12" cy="8" r="3.6" /><path d="M4.8 20c1-3.9 3.8-5.9 7.2-5.9s6.2 2 7.2 5.9" /></>),
   groups: svg(<><circle cx="8" cy="9" r="3.2" /><circle cx="16" cy="9" r="3.2" /><path d="M2 19.5c.8-3.3 3.1-5 6-5 1.600 0 3 .5 4 1.500 1-1 2.400-1.500 4-1.500 2.900 0 5.200 1.700 6 5" /></>),
   class: svg(<><rect x="3" y="3.5" width="18" height="9" rx="1.8" /><circle cx="6.5" cy="17.5" r="1.7" /><circle cx="12" cy="17.5" r="1.7" /><circle cx="17.5" cy="17.5" r="1.7" /><path d="M7.5 8h9" /></>),
@@ -117,6 +118,12 @@ const CHECKS: Choice<'reveal' | 'retry' | 'none'>[] = [
   { v: 'none', name: 'No checking', what: 'Answers are saved for you to see. Learners don’t check.', icon: ICON.none },
 ];
 
+/** The three ways to do a task, for its picker here and at the task's top right while teaching. */
+export const wayChoices = (content: JSONContent | null): Choice<Interaction>[] => {
+  const rule = interactionRule(content);
+  return INTERACTIONS.map((w) => ({ v: w, name: INTERACTION_NAME[w], what: tr(INTERACTION_WHAT[w]), icon: ICON[w], off: rule.allowed.includes(w) ? undefined : tr(rule.why?.[w] ?? 'This task can’t be done this way.') }));
+};
+
 export type TaskPaneProps = {
   parts: PaneParts;
   /** A lesson that is taught live: the pane is “Teach live”. */
@@ -153,7 +160,6 @@ export function TaskPane({ parts, live, file, liveGrouping, classId, itemId, tas
   const saved = sets.find((s) => s.id === main.grouping) ?? (d.mode === 'role' || d.mode === 'room' ? sets.find((s) => s.id === d.groupSetId) : undefined);
   // The same order the server uses: the task's own grouping, then the one chosen in the Teach live bar.
   const set = file ? undefined : saved ?? sets.find((s) => s.id === liveGrouping) ?? sets[0];
-  const all = (patch: Parameters<typeof setTaskFlags>[3]) => Promise.all(fam.map((f) => setTaskFlags(classId, itemId, f.id, patch)));
   const failed = () => void tell('We couldn’t save that just now. Check your connection and try again.');
   const setDist = (next: Dist) => setTaskFlags(classId, itemId, main.id, { dist: definedFields(next) }).catch(failed);
 
@@ -212,7 +218,7 @@ export function TaskPane({ parts, live, file, liveGrouping, classId, itemId, tas
   const everyone = roomVersion(d, fam, { id: '', name: '', members: [] });
 
   const setInteraction = (to: Interaction) => {
-    void all({ interaction: to }).catch(failed);
+    void setTaskWay(classId, itemId, fam, to, { file, sets, learners: roster.map((r) => r.id), liveSet: liveGrouping }).catch(failed);
   };
 
   const typed = typedQuestions(content);
@@ -246,7 +252,13 @@ export function TaskPane({ parts, live, file, liveGrouping, classId, itemId, tas
   return (
     <div className="lesson-settings task-pane">
       {before}
-      {live && <h2 className="tp-title"><i aria-hidden="true" />Teach live</h2>}
+      {live && parts.any && <h2 className="tp-title"><i aria-hidden="true" />Teach live</h2>}
+      {!parts.any && (
+        <div className="tp-empty">
+          <h3>Nothing to set yet</h3>
+          <p>{live ? 'Add a question or an activity to this task. How learners do it and how it is checked appear here.' : 'Add a question with a correct answer to this task. How it is checked appears here.'}</p>
+        </div>
+      )}
       <div className="lesson-settings__panel">
         {(parts.interaction || parts.versions) && (
           <section className="lesson-setting" data-setting="who">
@@ -254,7 +266,7 @@ export function TaskPane({ parts, live, file, liveGrouping, classId, itemId, tas
             {parts.interaction && (
               <ChoicePicker label="Interaction" value={way} onChange={setInteraction}
                 fixed={rule.allowed.length === 1 ? rule.fixed ?? 'This task is always done this way.' : undefined}
-                options={INTERACTIONS.map((w) => ({ v: w, name: INTERACTION_NAME[w], what: tr(INTERACTION_WHAT[w]), icon: ICON[w], off: rule.allowed.includes(w) ? undefined : tr(rule.why?.[w] ?? 'This task can’t be done this way.') }))} />
+                options={wayChoices(content)} />
             )}
             {/* Cue cards and Spot the difference hold their versions themselves, one for each partner. */}
             {parts.interaction && !parts.versions && ownVersions && (

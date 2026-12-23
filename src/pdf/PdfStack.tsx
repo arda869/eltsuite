@@ -208,13 +208,27 @@ function Page({ pdf: whole, n, size, words, src, classId, rev }: { pdf: PDFDocum
   );
 }
 
+// Boxes are laid out as on a page this wide, then drawn at the size the page is shown at: zooming never
+// moves a line of their text. Boxes from before keep the look they had at this width.
+export const BOX_W = 1280;
 export function PdfStack({ src, classId = '', pages, children, onDown, tool, first = 0, rev = 0 }: { src: string; classId?: string; pages: PageSize[]; children?: ReactNode; onDown?: (e: React.PointerEvent<HTMLDivElement>) => void; tool?: string; first?: number; rev?: number }) {
   const { pdf, error } = usePdf(src, classId, rev);
   const spread = useSpread();
+  // How wide the pages are drawn, for boxes that keep their size on the page (PdfNodes, BOX_W).
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const f = () => el.style.setProperty('--pdf-k', String(el.clientWidth / BOX_W));
+    f();
+    const ro = new ResizeObserver(f);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
   // Keep the text layer for selection and annotation, without opening a dictionary on click.
   const words = !tool || tool === 'select';
   return (
-    <div className={'pdf-stack' + (tool ? ' tool-' + tool : '') + (words ? ' with-words' : '') + (spread ? ' spread' : '')} onPointerDown={onDown}>
+    <div ref={ref} className={'pdf-stack' + (tool ? ' tool-' + tool : '') + (words ? ' with-words' : '') + (spread ? ' spread' : '')} onPointerDown={onDown}>
       <div className="pdf-pages" contentEditable={false} suppressContentEditableWarning>
         {pages.map((p, i) => (pdf ? <Page key={i} pdf={pdf} n={i + first} size={p} words={words} src={src} classId={classId} rev={rev} /> : <span key={i} className="pdf-page pdf-wait" style={{ aspectRatio: `${p.w} / ${p.h}` }} />))}
         {error && <span className="pdf-err">{error}</span>}
@@ -225,7 +239,7 @@ export function PdfStack({ src, classId = '', pages, children, onDown, tool, fir
 }
 
 // A small picture of one page, for the list of pages.
-export function PdfThumb({ src, classId = '', n, size, rev = 0 }: { src: string; classId?: string; n: number; size: PageSize; rev?: number }) {
+export function PdfThumb({ src, classId = '', n, size, rev = 0, wide = 120 }: { src: string; classId?: string; n: number; size: PageSize; rev?: number; wide?: number }) {
   const { pdf: whole } = usePdf(src, classId, rev);
   const ref = useRef<HTMLCanvasElement>(null);
   const [seen, setSeen] = useState(false);
@@ -244,7 +258,7 @@ export function PdfThumb({ src, classId = '', n, size, rev = 0 }: { src: string;
     let task: { cancel: () => void; promise: Promise<unknown> } | null = null;
     void pdf.getPage(page).then((pg) => {
       if (!live || !ref.current) return;
-      const vp = pg.getViewport({ scale: (120 / pg.getViewport({ scale: 1 }).width) * Math.min(2, window.devicePixelRatio || 1) });
+      const vp = pg.getViewport({ scale: (wide / pg.getViewport({ scale: 1 }).width) * Math.min(2, window.devicePixelRatio || 1) });
       // Drawn aside, so a page whose words changed keeps its old picture until the new one is ready.
       const c = document.createElement('canvas');
       c.width = Math.round(vp.width);
@@ -256,7 +270,7 @@ export function PdfThumb({ src, classId = '', n, size, rev = 0 }: { src: string;
       live = false;
       task?.cancel();
     };
-  }, [pdf, seen, page]);
+  }, [pdf, seen, page, wide]);
   return <canvas ref={ref} className="pdf-thumb" style={{ aspectRatio: `${size.w} / ${size.h}` }} aria-hidden="true" />;
 }
 

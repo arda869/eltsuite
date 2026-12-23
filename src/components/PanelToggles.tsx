@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import './panel-motion.css';
+import { useEffect, useRef, useState } from 'react';
 
 // Remembered open/closed state for the side panels of a lesson screen.
 export function usePanels(key: string, compactWidth = 0) {
@@ -28,22 +29,27 @@ export function usePanels(key: string, compactWidth = 0) {
     media.addEventListener('change', update);
     return () => media.removeEventListener('change', update);
   }, [compactWidth]);
+  // Panes slide only when they are opened or closed, never as the page opens (panel-motion.css).
+  const [moving, setMoving] = useState(false);
+  const still = useRef(0);
+  useEffect(() => () => window.clearTimeout(still.current), []);
+  const move = () => { setMoving(true); window.clearTimeout(still.current); still.current = window.setTimeout(() => setMoving(false), 320); };
   const shownLeft = compact ? compactLeft : left;
   const shownRight = compact ? compactRight : right;
   return {
     compact,
     left: shownLeft,
     right: shownRight,
-    toggleLeft: () => compact ? (setCompactRight(false), setCompactLeft(v => !v)) : setLeft((v) => (save(key + '.left', !v), !v)),
-    toggleRight: () => compact ? (setCompactLeft(false), setCompactRight(v => !v)) : setRight((v) => (save(key + '.right', !v), !v)),
-    cls: (shownLeft ? '' : ' no-left') + (shownRight ? '' : ' no-right') + (compact ? ' compact-panels' : ''),
+    toggleLeft: () => (move(), compact) ? (setCompactRight(false), setCompactLeft(v => !v)) : setLeft((v) => (save(key + '.left', !v), !v)),
+    toggleRight: () => (move(), compact) ? (setCompactLeft(false), setCompactRight(v => !v)) : setRight((v) => (save(key + '.right', !v), !v)),
+    cls: (shownLeft ? '' : ' no-left') + (shownRight ? '' : ' no-right') + (compact ? ' compact-panels' : '') + (moving ? ' panels-moving' : ''),
   };
 }
 
-// An arrow pointing the way the panel will move: in to hide it, out to show it.
+// An arrow pointing the way the panel will move: in to hide it, out to show it. It turns as the panel moves.
 const CHEV = (dir: 'l' | 'r') => (
-  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-    <path d={dir === 'l' ? 'M15 5l-7 7 7 7' : 'M9 5l7 7-7 7'} />
+  <svg className={dir === 'r' ? 'is-turned' : ''} width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="M15.5 5l-7 7 7 7" />
   </svg>
 );
 

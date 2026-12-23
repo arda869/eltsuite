@@ -1,0 +1,175 @@
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
+import { Avatar } from './avatars';
+import { tr } from '../lib/terms';
+import { movedTo } from '../lib/copies';
+import type { Here } from '../lib/copyStore';
+import './copies.css';
+
+// What a shared copy of a task looks like: who is in it (their pictures), and where each person is
+// typing (their cursor, with their name; the teacher's is a little larger).
+
+export type Face = { id: string; name: string; avatar?: string | null; away?: boolean; /** The person looking at this. */ you?: boolean };
+export function Faces({ people, size, max = 6, label }: { people: Face[]; size: number; max?: number; label?: string }) {
+  if (!people.length) return null;
+  const names = people.map((p) => (p.you ? 'You' : p.name) + (p.away ? ' (not here now)' : '')).join(', ');
+  return (
+    <span className="cp-faces" role="img" aria-label={label ? `${label}: ${names}` : names} data-tip={names}>
+      {people.slice(0, max).map((p) => <span key={p.id} className={'cp-face' + (p.away ? ' is-away' : '')}><Avatar k={p.avatar ?? undefined} name={p.name} size={size} /></span>)}
+      {people.length > max && <span className="cp-face cp-more" style={{ width: size, height: size }}>+{people.length - max}</span>}
+    </span>
+  );
+}
+
+/** Everyone in a copy now, with the picture they have in the class. */
+export const facesIn = (people: Record<string, Here>, self: string | undefined, avatars: Record<string, string>): Face[] =>
+  Object.entries(people).map(([id, p]) => ({ id, name: p.n, avatar: p.a ?? (p.l ? avatars[p.l] : undefined), you: id === self }));
+
+const firstName = (n: string) => n.split(' ')[0];
+/** A colour for each person, the same on every screen (the players' colours). */
+const tint = (uid: string) => {
+  let h = 0;
+  for (let i = 0; i < uid.length; i++) h = (h * 31 + uid.charCodeAt(i)) >>> 0;
+  return `var(--pp-${(h % 8) + 1})`;
+};
+
+type TextBox = HTMLInputElement | HTMLTextAreaElement;
+const TYPED = 'input:not([type=radio]):not([type=checkbox]):not([type=range]):not([type=file]):not([type=button]), textarea, [contenteditable=true]';
+const isBox = (e: Element | null): e is TextBox => !!e && (e.tagName === 'INPUT' || e.tagName === 'TEXTAREA') && e.matches(TYPED);
+const boxesIn = (q: Element) => [...q.querySelectorAll<HTMLElement>(TYPED)];
+
+/** The place in a rich answer's text, counted in characters. */
+function placeIn(root: HTMLElement): number | null {
+  const s = root.ownerDocument.getSelection();
+  if (!s?.focusNode || !root.contains(s.focusNode)) return null;
+  const r = root.ownerDocument.createRange();
+  r.selectNodeContents(root);
+  r.setEnd(s.focusNode, s.focusOffset);
+  return r.toString().length;
+}
+function rectIn(root: HTMLElement, at: number): DOMRect {
+  const walk = root.ownerDocument.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  let left = at, last: Text | null = null;
+  for (let n = walk.nextNode() as Text | null; n; n = walk.nextNode() as Text | null) {
+    last = n;
+    if (left <= n.length) break;
+    left -= n.length;
+  }
+  if (!last) { const b = root.getBoundingClientRect(); return new DOMRect(b.left, b.top, 0, 22); }
+  const r = root.ownerDocument.createRange();
+  r.setStart(last, Math.min(left, last.length));
+  r.collapse(true);
+  const b = r.getBoundingClientRect();
+  return b.height ? b : root.getBoundingClientRect();
+}
+let ruler: CanvasRenderingContext2D | null = null;
+function rectInBox(box: TextBox, at: number): DOMRect {
+  const css = getComputedStyle(box), b = box.getBoundingClientRect();
+  ruler ??= document.createElement('canvas').getContext('2d');
+  if (!ruler) return new DOMRect(b.left, b.top, 0, b.height);
+  ruler.font = `${css.fontStyle} ${css.fontWeight} ${css.fontSize} ${css.fontFamily}`;
+  const width = (s: string) => ruler!.measureText(s).width + (parseFloat(css.letterSpacing) || 0) * s.length;
+  const pad = parseFloat(css.paddingLeft) + parseFloat(css.borderLeftWidth);
+  if (box.tagName === 'TEXTAREA') {
+    const lines = box.value.slice(0, at).split('\n'), line = parseFloat(css.lineHeight) || parseFloat(css.fontSize) * 1.4;
+    return new DOMRect(b.left + Math.min(b.width - 4, pad + width(lines[lines.length - 1])), b.top + Math.min(b.height - line, parseFloat(css.paddingTop) + (lines.length - 1) * line - box.scrollTop), 0, line);
+  }
+  const all = width(box.value), start = css.textAlign === 'center' ? Math.max(pad, (b.width - all) / 2) : pad;
+  return new DOMRect(b.left + Math.max(0, Math.min(b.width, start + width(box.value.slice(0, at)) - box.scrollLeft)), b.top, 0, b.height);
+}
+
+type Flag = { uid: string; name: string; teacher: boolean; x: number; y: number; h: number; ring?: { w: number; h: number } };
+
+/**
+ * Lays everyone else's cursors over the task, and says where this person is. `version` is the version on
+ * the screen: someone working on another one is in the copy, but has no cursor here.
+ */
+export function CopyCursors({ body, people, self, version, onMove, sig }: { body: RefObject<HTMLElement>; people: Record<string, Here>; self: string; version: string; onMove: (c: Pick<Here, 'v' | 'q' | 'i' | 's'> | null) => void; sig: unknown }) {
+  const layer = useRef<HTMLDivElement>(null);
+  const [flags, setFlags] = useState<Flag[]>([]);
+  // Where this person is typing.
+  useEffect(() => {
+    const el = body.current;
+    if (!el) return;
+    const say = () => {
+      const a = el.ownerDocument.activeElement as HTMLElement | null, q = a && el.contains(a) ? a.closest('[data-qid]') : null;
+      if (!a || !q) return onMove({ v: version });
+      const i = boxesIn(q).indexOf(a);
+      let s: number | null = null;
+      try { s = i < 0 ? null : isBox(a) ? a.selectionStart : placeIn(a); } catch { /* a box with no cursor place */ }
+      onMove({ v: version, q: q.getAttribute('data-qid'), i, s });
+    };
+    say();
+    const out = () => window.setTimeout(say, 0);
+    el.addEventListener('focusin', say); el.addEventListener('focusout', out); el.addEventListener('click', out); el.addEventListener('input', out);
+    document.addEventListener('selectionchange', say);
+    return () => { el.removeEventListener('focusin', say); el.removeEventListener('focusout', out); el.removeEventListener('click', out); el.removeEventListener('input', out); document.removeEventListener('selectionchange', say); };
+  }, [body, version, onMove]);
+  // A partner's letters arriving in the box this person is typing in: their cursor keeps its place.
+  const mine = useRef<{ box: TextBox; value: string; at: number } | null>(null);
+  useEffect(() => {
+    const note = () => {
+      const a = document.activeElement;
+      try { mine.current = isBox(a) && body.current?.contains(a) && a.selectionStart !== null ? { box: a, value: a.value, at: a.selectionStart } : null; } catch { mine.current = null; }
+    };
+    // First of all listeners: the page may be drawn again before the last one hears of a letter typed here.
+    document.addEventListener('selectionchange', note);
+    document.addEventListener('input', note, true);
+    return () => { document.removeEventListener('selectionchange', note); document.removeEventListener('input', note, true); };
+  }, [body]);
+  useLayoutEffect(() => {
+    const m = mine.current;
+    if (!m || document.activeElement !== m.box || m.box.value === m.value) return;
+    const at = movedTo(m.value, m.box.value, m.at);
+    try { m.box.setSelectionRange(at, at); } catch { /* no cursor in this kind of box */ }
+    mine.current = { box: m.box, value: m.box.value, at };
+  }, [sig]);
+
+  const others = JSON.stringify(Object.entries(people).filter(([uid, p]) => uid !== self && p.q && (!p.v || p.v === version)));
+  const place = useCallback(() => {
+    const el = body.current, l = layer.current;
+    if (!el || !l) return;
+    const o = l.getBoundingClientRect(), next: Flag[] = [];
+    for (const [uid, p] of JSON.parse(others) as [string, Here][]) {
+      const q = el.querySelector(`[data-qid="${CSS.escape(p.q!)}"]`);
+      if (!q) continue;
+      const box = typeof p.i === 'number' && p.i >= 0 ? boxesIn(q)[p.i] : undefined;
+      const at = box ? p.s ?? 0 : 0;
+      const r = !box ? q.getBoundingClientRect() : isBox(box) ? rectInBox(box, Math.min(at, box.value.length)) : rectIn(box, at);
+      next.push({ uid, name: p.teacher ? p.n : firstName(p.n), teacher: !!p.teacher, x: r.left - o.left, y: r.top - o.top, h: r.height, ...(box ? {} : { ring: { w: r.width, h: r.height } }) });
+    }
+    setFlags((was) => (JSON.stringify(was) === JSON.stringify(next) ? was : next));
+  }, [body, others]);
+  useLayoutEffect(place, [place, sig]);
+  useEffect(() => {
+    const el = body.current;
+    if (!el) return;
+    const o = new ResizeObserver(place);
+    o.observe(el);
+    void document.fonts?.ready.then(place);
+    return () => o.disconnect();
+  }, [body, place]);
+  return (
+    <div ref={layer} className="cp-cursors" aria-hidden="true">
+      {flags.map((f) => (
+        <span key={f.uid} className={'cp-cur' + (f.teacher ? ' is-teacher' : '') + (f.ring ? ' is-ring' : '')} data-who={f.uid}
+          style={{ ['--c' as string]: f.teacher ? 'var(--accent-strong)' : tint(f.uid), transform: `translate(${Math.round(f.x)}px, ${Math.round(f.y)}px)`, height: Math.round(f.h), width: f.ring ? Math.round(f.ring.w) : undefined }}>
+          <b>{f.name}</b>
+        </span>
+      ))}
+    </div>
+  );
+}
+
+/** One copy in the task list, under its task: the learner or group, the versions they have, who is there. */
+export function CopyRow({ name, letters, faces, on, onOpen }: { name: string; letters: string; faces: Face[]; on: boolean; onOpen: () => void }) {
+  return (
+    <div className={'task-row variant-row copy-row' + (on ? ' on' : '')}>
+      <button type="button" className="task-pick" aria-current={on ? 'true' : undefined} title={on ? undefined : tr(`Open ${name}’s copy`)} onClick={onOpen}>
+        <span className="n variant-n" aria-hidden="true">↳</span>
+        <span className="variant-label">{name}</span>
+        {letters && <span className="cp-letters">{letters}</span>}
+        <Faces people={faces} size={20} max={4} label="In this copy" />
+      </button>
+    </div>
+  );
+}

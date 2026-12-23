@@ -1,18 +1,13 @@
-/* What something in a class is (lib/lessonMode, lib/itemKind): one icon and one colour for each lesson
-   type and for self-practice, in every list. --kb is the tile, --ki the icon on it. */
-.kind-tile, [data-tone] { --kb: #fbeee5; --ki: #8f5433; }
-.kind-tile[data-kind='devices'], [data-tone='devices'] { --kb: #e4f1f0; --ki: #2c6766; }
-.kind-tile[data-kind='printouts'], [data-tone='printouts'] { --kb: #e8edf7; --ki: #455f94; }
-.kind-tile[data-kind='self'], [data-tone='self'] { --kb: #efeaf4; --ki: #6d4f7d; }
-.kind-tile[data-kind='exam'], [data-tone='exam'] { --kb: #ecebe7; --ki: #5b554d; }
-:root[data-theme='dark'] :is(.kind-tile, [data-tone]) { --kb: #40291c; --ki: #f0b894; }
-:root[data-theme='dark'] :is(.kind-tile[data-kind='devices'], [data-tone='devices']) { --kb: #1d3535; --ki: #8fd0ce; }
-:root[data-theme='dark'] :is(.kind-tile[data-kind='printouts'], [data-tone='printouts']) { --kb: #252e42; --ki: #aebfe8; }
-:root[data-theme='dark'] :is(.kind-tile[data-kind='self'], [data-tone='self']) { --kb: #372c3f; --ki: #d3b6e2; }
-:root[data-theme='dark'] :is(.kind-tile[data-kind='exam'], [data-tone='exam']) { --kb: #38352f; --ki: #d3ccc1; }
-.kind-tile { flex: none; display: inline-grid; place-items: center; width: 40px; height: 40px; border-radius: 10px; background: var(--kb); color: var(--ki); }
+/* What something in a class is (lib/lessonMode, lib/itemKind): its shape on a pale tile, as its file's icon
+   (src/icons.css). In a menu the line icon sits on the same tile: --kb is the tile, --ki the icon on it. */
+[data-tone] { --kb: #f2e6e2; --ki: #8a4430; }
+[data-tone='self'] { --kb: #f7eae4; --ki: #8f5433; }
+[data-tone='exam'] { --kb: #ecebe7; --ki: #5b554d; }
+:root[data-theme='dark'] [data-tone] { --kb: #3b2620; --ki: #eab09c; }
+:root[data-theme='dark'] [data-tone='self'] { --kb: #40291c; --ki: #f0b894; }
+:root[data-theme='dark'] [data-tone='exam'] { --kb: #38352f; --ki: #d3ccc1; }
+.kind-tile { flex: none; display: inline-grid; place-items: center; width: 40px; height: 40px; border-radius: 10px; background: var(--si-tile); }
 .kind-tile.small { width: 24px; height: 24px; border-radius: 6px; }
-/* In a menu the icon sits on its tile too. */
 .ctx-menu .ctx-item > .ctx-ic[data-tone] { flex: 0 0 24px; width: 24px; height: 24px; border-radius: 6px; background: var(--kb); color: var(--ki); }
 .ctx-item .ctx-tick { flex: none; width: 16px; color: var(--app-deep, var(--accent-text)); }
 /* The deep shade is for light menus; on dark ones the app's own colour, lightened. */

@@ -9,3 +9,7 @@ export function assessTask(classId: string, itemId: string, taskId: string, acti
 export function resubmitCorrection(classId: string, taskId: string, questionId: string) {
   return httpsCallable<{ classId: string; taskId: string; questionId: string }, { saved: boolean }>(getFunctions(app, 'us-central1'), 'resubmitCorrection')({ classId, taskId, questionId });
 }
+/** Checks a group's shared copy of a task (src/lib/copyStore.ts), reads its key again, or opens it for the wrong answers. */
+export function assessCopy(classId: string, itemId: string, taskId: string, action: 'check' | 'read' | 'reset') {
+  return httpsCallable<Record<string, unknown>, { key: AnswerKey | null; checked: boolean }>(getFunctions(app, 'us-central1'), 'assessTask')({ classId, itemId, taskId, action, shared: true }).then(r => r.data);
+}

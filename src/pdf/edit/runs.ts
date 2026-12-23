@@ -3,7 +3,7 @@ import type { EditRun } from './types';
 
 export const textOf = (runs: EditRun[]) => runs.map((r) => r.t).join('');
 type Look = Partial<Pick<EditRun, 'b' | 'i' | 'u' | 'z' | 'c' | 'f'>>;
-const same = (a: EditRun, b: EditRun) => a.s === b.s && a.b === b.b && a.i === b.i && !!a.u === !!b.u && a.z === b.z && a.c === b.c && a.f === b.f && a.r === b.r;
+const same = (a: EditRun, b: EditRun) => a.s === b.s && a.b === b.b && a.i === b.i && !!a.u === !!b.u && a.z === b.z && a.c === b.c && a.f === b.f && a.r === b.r && a.k === b.k && a.gw === b.gw;
 export function join(runs: EditRun[]): EditRun[] {
   const out: EditRun[] = [];
   for (const r of runs) { const l = out[out.length - 1]; if (!r.t) continue; if (l && same(l, r)) l.t += r.t; else out.push({ ...r }); }
@@ -18,6 +18,11 @@ export function dress(runs: EditRun[], from: number, to: number, look: Look): Ed
     if (x >= y) return [r];
     return [{ ...r, t: r.t.slice(0, x) }, { ...r, ...look, t: r.t.slice(x, y) }, { ...r, t: r.t.slice(y) }];
   }));
+}
+// The space before each of these places becomes the end of a line.
+export function breakAt(runs: EditRun[], at: number[]): EditRun[] {
+  let k = 0;
+  return runs.map((r) => { const t = [...r.t].map((c, i) => (c === ' ' && at.includes(k + i + 1) ? '\n' : c)).join(''); k += r.t.length; return { ...r, t }; });
 }
 // The pieces in a stretch of the words.
 export function within(runs: EditRun[], from: number, to: number): EditRun[] {

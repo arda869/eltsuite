@@ -20,8 +20,10 @@ html:root .suite-icon > :is(.app-logo, svg:first-child), html:root .wordmark .wm
 html:root .suite-back { position: absolute; inset: 0; display: grid; place-items: center; border-radius: 8px; background: var(--app, var(--ink)); color: #fff; opacity: 0; transition: opacity 120ms ease; pointer-events: none; }
 html:root :is(.suite-icon.can-back:is(:hover, :focus-visible), a:is(:hover, :focus-visible) > .suite-mark .suite-icon.can-back) .suite-back { opacity: 1; }
 html:root .suite-icon:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
-html:root .suite-names { display: flex; flex-direction: column; justify-content: center; gap: 2px; min-width: 0; }
+html:root .suite-names { display: flex; flex-direction: column; justify-content: center; gap: 0; min-width: 0; }
 html:root .suite-path { display: flex; align-items: center; gap: 4px; min-width: 0; height: 14px; font: 600 11.5px/14px var(--sans); letter-spacing: .01em; color: var(--muted); white-space: nowrap; overflow: hidden; }
+/* The way here sits close over the name, as one label. The name keeps its full line, so no letter is cut. */
+html:root .suite-path + b.suite-title { margin-top: -4px; }
 html:root .suite-path :is(a, .suite-k) { padding: 0; margin: 0; font: inherit; letter-spacing: inherit; text-transform: none; color: inherit; text-decoration: none; overflow: hidden; text-overflow: ellipsis; }
 html:root .suite-path a:hover { color: var(--ink); text-decoration: underline; text-underline-offset: 2px; }
 html:root .suite-path a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 2px; }
@@ -77,11 +79,14 @@ html:root .mode-btn.is-primary:not(.live):hover { filter: brightness(.95); }
    src/media/EditorBar.tsx). The app's icon goes back, a 32 px tile shows the kind, then the title above
    the kind, where it lives and whether it is saved. --ed-* follow the bar it sits in: dark or light. */
 html:root .studio-bar { gap: var(--id-gap); }
-html:root .ed-mark { --ed-ink: var(--ink); --ed-dim: var(--muted); --ed-tile: color-mix(in srgb, #a8473a 12%, var(--paper)); --ed-glyph: color-mix(in srgb, #a8473a 80%, var(--ink)); --app: #a8473a; display: flex; align-items: center; gap: var(--id-gap); flex: 0 1 auto; min-width: 0; color: var(--ed-ink); }
+html:root .ed-mark { --ed-ink: var(--ink); --ed-dim: var(--muted); --ed-tile: color-mix(in srgb, #3f7a50 14%, var(--paper)); --ed-glyph: color-mix(in srgb, #3f7a50 80%, var(--ink)); --app: #3f7a50; display: flex; align-items: center; gap: var(--id-gap); flex: 0 1 auto; min-width: 0; color: var(--ed-ink); }
 html:root .sx-bar .ed-mark { --ed-ink: var(--studio-ink); --ed-dim: var(--studio-dim); --ed-tile: rgba(255, 255, 255, .09); --ed-glyph: var(--studio-ink); }
 html:root .ed-mark .suite-icon .app-logo { width: 28px !important; height: 28px !important; }
-html:root .ed-kind { display: grid; place-items: center; flex: none; width: 32px; height: 32px; border-radius: 8px; background: var(--ed-tile); color: var(--ed-glyph); }
+html:root .ed-kind { display: grid; place-items: center; flex: none; width: 32px; height: 32px; border-radius: 8px; background: var(--ed-tile); --si-d: var(--ed-glyph); --si-l: color-mix(in srgb, var(--ed-glyph) 55%, transparent); --si-w: var(--studio-bg, var(--paper)); }
 html:root .ed-names { display: flex; flex-direction: column; justify-content: center; gap: 2px; min-width: 0; }
+/* The title and the small line: one above the other, or side by side where the menus are under them. */
+html:root .ed-stack { display: contents; }
+html:root .ed-top { display: flex; align-items: center; gap: 8px; min-width: 0; }
 html:root .ed-line { display: flex; min-width: 0; height: 14px; font: 600 11.5px/14px var(--sans); letter-spacing: .01em; color: var(--ed-dim); white-space: nowrap; }
 html:root .ed-line > span:first-child { overflow: hidden; text-overflow: ellipsis; }
 html:root .ed-line > [role='status'] { flex: none; white-space: pre; }
@@ -192,8 +197,8 @@ html:root:has(.suite-mark.has-menus) { --suite-header-height: 92px; --pill-base:
 html:root[data-theme='dark']:has(.suite-mark.has-menus) { --pill-base: var(--page); }
 html:root[data-app-bar]:has(.suite-mark.has-menus) { --app-line: var(--row-rule); }
 html:root[data-theme='dark']:has(.suite-mark.has-menus) { --row-rule: rgba(255, 255, 255, .07); }
-html:root[data-app-bar]:has(.dp.k-doc) { --accent: var(--app-c); --accent-text: var(--app-deep); --accent-strong: var(--app-deep); }
-html:root[data-theme='dark'][data-app-bar]:has(.dp.k-doc) .btn.primary:not(:disabled) { background: var(--app-deep); border-color: var(--app-deep); color: #fff; }
+html:root[data-app-bar]:has(:is(.dp.k-doc, .dp.k-pdf)) { --accent: var(--app-c); --accent-text: var(--app-deep); --accent-strong: var(--app-deep); }
+html:root[data-theme='dark'][data-app-bar]:has(:is(.dp.k-doc, .dp.k-pdf)) .btn.primary:not(:disabled) { background: var(--app-deep); border-color: var(--app-deep); color: #fff; }
 html:root .suite-mark.has-menus, html:root :is(.topbar.suite-topbar, .dp-bar) > .suite-mark.has-menus { --id-icon: 32px; gap: 14px; align-self: center; }
 html:root .suite-mark.has-menus > .suite-icon > :is(.app-logo, svg:first-child) { width: 32px !important; height: 32px !important; }
 /* The title and menus stay on a narrower screen, where a lesson's bar otherwise keeps only its icon. */
@@ -206,16 +211,53 @@ html:root :is(.topbar.suite-topbar, .dp-bar):has(> .suite-mark.has-menus) { flex
 html:root .dp-bar:has(> .suite-mark.has-menus) { z-index: 60; }
 html:root :is(.topbar.suite-topbar, .dp-bar) > .suite-mark.has-menus { height: 56px; }
 html:root .suite-menu-row { order: 99; box-sizing: border-box; display: flex; align-items: center; flex: 0 0 calc(100% + 2 * var(--suite-gutter, 12px)); height: 36px; min-width: 0; margin: 0 calc(-1 * var(--suite-gutter, 12px)); padding: 0 var(--suite-gutter, 12px); border-top: 1px solid var(--row-rule); }
-html:root .suite-line { display: flex; align-items: center; gap: 10px; min-width: 0; height: 24px; }
-html:root .suite-mark.has-menus b.suite-title, html:root .suite-mark.has-menus b.suite-title[style] { flex: 0 1 auto; font: 500 18px/24px var(--serif); }
-html:root .suite-mark.has-menus .suite-title :is(input.dp-title, .dp-title) { height: 22px; min-height: 22px; line-height: 22px; color: inherit; }
+html:root .suite-line { display: flex; align-items: center; gap: 10px; min-width: 0; height: 22px; }
+html:root .suite-mark.has-menus b.suite-title, html:root .suite-mark.has-menus b.suite-title[style] { flex: 0 1 auto; font: 500 18px/22px var(--serif); }
+html:root .suite-mark.has-menus .suite-title :is(input.dp-title, .dp-title) { height: 20px; min-height: 20px; line-height: 20px; color: inherit; }
 html:root .suite-line .save-state { flex: none; display: inline-flex; align-items: center; gap: 8px; font: 500 12px/24px var(--sans); color: var(--soft); white-space: nowrap; }
 html:root .suite-line .suite-note { flex: 0 1 auto; min-width: 0; font: 500 12px/24px var(--sans); color: var(--soft); white-space: nowrap; }
 html:root .suite-slot { display: contents; }
 html:root .suite-menus:has(> .suite-slot:empty) { display: none; }
-html:root .suite-menus .document-menubar, html:root .dp.k-doc .suite-menus .document-menubar { position: relative; top: auto !important; z-index: 1; display: flex; flex-wrap: nowrap; gap: 0; width: auto; height: 30px; min-height: 30px; margin: 0; padding: 0; border: 0; background: transparent; box-shadow: none; }
+html:root .suite-menus .document-menubar, html:root .dp:is(.k-doc, .k-pdf) .suite-menus .document-menubar { position: relative; top: auto !important; z-index: 1; display: flex; flex-wrap: nowrap; gap: 0; width: auto; height: 30px; min-height: 30px; margin: 0; padding: 0; border: 0; background: transparent; box-shadow: none; }
 html:root .suite-menus .document-menu-trigger { height: 30px; padding: 0 10px; border-radius: 8px; font: 500 13.5px/30px var(--sans); color: var(--ink); }
 html:root .suite-menus .document-menu-trigger:is(:hover, .on) { background: var(--menu-hover); }
+
+/* The bar is one block, 52 px: the title, its menus right under it (their words 21 px apart, line to line, and 14 px
+   apart along the row), and the icon and the right-hand buttons centred beside both. Where the menus would run
+   into the buttons (data-top-tall, measured in TopBar.tsx) they have a line of their own (70 px). */
+@media (min-width: 641px) {
+  html:root:has(.suite-mark.has-menus) { --suite-header-height: 52px; }
+  html:root :is(.topbar.suite-topbar, .dp-bar):has(> .suite-mark.has-menus) { flex-wrap: nowrap; align-items: center; }
+  html:root :is(.topbar.suite-topbar, .dp-bar) > .suite-mark.has-menus { height: 52px; }
+  html:root .suite-mark.has-menus > .suite-names { align-self: flex-start; padding-top: 5px; }
+  html:root .suite-menu-row { position: absolute; left: calc(var(--suite-gutter, 12px) + 40px); bottom: 2px; width: auto; height: 24px; margin: 0; padding: 0; border-top: 0; }
+  html:root .suite-menu-row.suite-menu-row .document-menubar.document-menubar { height: 24px; min-height: 24px; }
+  html:root .suite-menu-row.suite-menu-row .document-menu-trigger { height: 24px; min-height: 24px; padding: 0 7px; border-radius: 6px; line-height: 24px; }
+  html:root[data-top-tall]:has(.suite-mark.has-menus) { --suite-header-height: 70px; }
+  html:root[data-top-tall] :is(.topbar.suite-topbar, .dp-bar):has(> .suite-mark.has-menus) { align-items: flex-start; }
+  html:root[data-top-tall] :is(.topbar.suite-topbar, .dp-bar):has(> .suite-mark.has-menus) > :not(.suite-menu-row) { margin-top: 5px; }
+  html:root[data-top-tall] :is(.topbar.suite-topbar, .dp-bar) > .suite-mark.has-menus.has-menus.has-menus { align-self: flex-start; height: 36px; }
+  html:root[data-top-tall] .suite-mark.has-menus > .suite-names { align-self: flex-end; padding-top: 0; }
+}
+/* Folded (FoldTop, Ctrl+Shift+F): only the tools stay. Never without the button that brings the bar back, and
+   not while something couldn't be saved, as the bar says so. */
+html:root .top-fold { display: inline-grid; place-items: center; flex: none; width: 30px; height: 30px; margin: 0 0 0 auto; padding: 0; border: 0; border-radius: 8px; background: transparent; color: inherit; cursor: pointer; }
+html:root .top-fold:hover { background: var(--tools-pill-hover, rgba(255, 255, 255, .08)); }
+html:root .overflow-group:has(> .top-fold) { margin-left: auto; }
+@media (max-width: 640px) { html:root .top-fold, html:root .overflow-group:has(> .top-fold) { display: none; } }
+@media (min-width: 641px) {
+  html:root[data-top-folded]:has(.top-fold):not(:has(.save-state.problem)) { --suite-header-height: 0px; }
+  html:root[data-top-folded]:has(.top-fold):not(:has(.save-state.problem)) :is(.topbar.suite-topbar, .dp-bar:has(> .suite-mark.has-menus), .sx-bar) { display: none; }
+}
+@media (min-width: 641px) { html:root[data-top-folded]:not(:has(.save-state.problem)) .lesson-tools-row { margin-top: 4px; } }
+/* A document scrolls under its tools: a plain strip behind them, and behind the ruler, so no words show in the
+   gaps between the bar, the tools and the ruler. */
+.cd-top-back { position: fixed; z-index: 54; top: 0; left: 0; right: 0; height: calc(var(--cd-bar-bottom, 104px) + 4px); background: var(--surface); }
+html:root .dp.k-doc .cd-main > :is(.dn, .cd-side) { z-index: 56; }
+html:root .dp.k-doc .cd-page.pg-on { padding-top: 4px; } /* the ruler rests where it stays */
+.cd-top-back.has-ruler { height: calc(var(--cd-bar-bottom, 104px) + 32px); }
+@media (max-width: 640px) { .cd-top-back { display: none; } }
+@media print { .cd-top-back { display: none; } }
 
 /* A class lesson's bar already spans the window, so its background needs no bleed past the edges. The
    bleed made the page wider than the window, and anything scrolled into view could push the bar sideways. */
@@ -250,7 +292,7 @@ html:root .tb-box, html:root :is(.lesson-tools-row, .cd-pagebar, .toolbar, .ne-b
 html:root[data-theme='dark'] .tb-box.tb-box, html:root[data-theme='dark'] :is(.lesson-tools-row, .cd-pagebar, .toolbar, .ne-bar) .tb-box.tb-box { background: var(--paper); border-color: rgba(255, 255, 255, .16); }
 html:root :is(.lesson-tools-row, .cd-pagebar, .toolbar, .ne-bar) .tb-box.tb-box:hover:not(:disabled) { background: #fff; border-color: rgba(38, 36, 32, .3); }
 html:root[data-theme='dark'] :is(.lesson-tools-row, .cd-pagebar, .toolbar, .ne-bar) .tb-box.tb-box:hover:not(:disabled) { background: var(--paper); border-color: rgba(255, 255, 255, .3); }
-html:root .tb-box.tb-box :is(.sel-v, span) { font: inherit; color: inherit; }
+html:root .tb-box.tb-box :is(.sel-v, span) { font: inherit; line-height: 18px; color: inherit; }
 html:root .tb-box.tb-box > :is(.sel-chev, .chev, svg:last-child) { margin-left: auto; flex: none; }
 /* The size: one box, − 12 + inside it, nothing drawn between them. */
 html:root .tb-box.pg-size-controls { gap: 0; padding: 0 2px; cursor: default; }

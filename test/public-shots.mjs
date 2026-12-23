@@ -6,7 +6,7 @@
 // Laptop shots are 1440 × 900 at 2x; phone shots 390 × 797 (the screen under the status bar) at 3x;
 // paper shots are one A4 page. Alt text for each lives in src/public/shots.ts.
 import { chromium } from 'playwright';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { PRONUNCIATION } from './public-shots-lesson.js';
 
 const BASE = process.env.BASE || 'http://127.0.0.1:5197';
@@ -237,7 +237,8 @@ const shots = {
 };
 
 for (const [name, run] of Object.entries(shots)) {
-  if (only.length && !only.includes(name)) continue;
+  // Without names: only the pictures the site still shows.
+  if (only.length ? !only.includes(name) : !existsSync(out + name + '.webp')) continue;
   try {
     const png = await Promise.race([run(), new Promise((_, no) => setTimeout(() => no(Error('timed out')), 90000))]).finally(() => p.setViewportSize({ width: 1440, height: 900 }));
     writeFileSync(raw + name + '.png', png);

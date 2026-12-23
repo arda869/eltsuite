@@ -41,7 +41,7 @@ export function RouteTitle() {
     const known = pathname !== '/' && (a.name !== 'Classes' || pathname.startsWith('/class'));
     document.title = known ? `${a.k === 'people' && learner ? 'Messages' : a.name} · ELT Suite` : 'ELT Suite';
     const listed = appAt(pathname);
-    setAppFavicon(listed ? { color: listed.color, glyph: listed.glyph } : null);
+    setAppFavicon(listed ? { color: listed.color, icon: listed.icon } : null);
   }, [pathname, learner]);
   return null;
 }

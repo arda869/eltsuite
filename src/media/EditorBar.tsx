@@ -1,12 +1,13 @@
 import { useEffect, useState, type MouseEvent, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { APP_MARKS, AppGlyph, AppLogo, appLogoStroke } from '../components/AppGrid';
+import { AppLogo, Shape } from '../components/AppGrid';
 import { UiIcon } from '../components/UiIcon';
 import { getClass } from '../lib/classes';
 import { Chevron } from '../components/Chevron';
 import { openMenuAt, type MenuItem } from '../components/ContextMenu';
 import { MessagesButton } from '../components/MessagesButton';
 import { HelpMenu } from '../help/HelpMenu';
+import { AccountMenu, AppsGridButton } from '../components/TopBar';
 
 // The top bar of the Recording and Video editors, built the same way as every top bar (board 09):
 // where you are on the left, the tools for this editor next (every one 36 px high, its label beside
@@ -15,7 +16,8 @@ import { HelpMenu } from '../help/HelpMenu';
 // The top left of everything Media Editor opens, as src/identity.css builds it for a file: the app's icon,
 // which goes back, then a tile for the kind (a microphone or a screen with a play sign), then the title
 // above one small line: the kind, where it lives and whether it is saved.
-export function EditorMark({ kind, kindName, where, saved, back, children }: {
+export function EditorMark({ kind, kindName, where, saved, back, menus, children }: {
+  menus?: ReactNode; // its menus (File, Edit…) under the title, as in every file; the small line is then beside the title
   kind: 'audio' | 'video';
   kindName?: string;
   where?: string;
@@ -29,13 +31,16 @@ export function EditorMark({ kind, kindName, where, saved, back, children }: {
         <AppLogo k="media" size={28} />
         <span className="suite-back" aria-hidden="true"><UiIcon name="back" size={16} /></span>
       </Link>
-      <span className="ed-kind" data-kind={kind} aria-hidden="true"><AppGlyph glyph={kind === 'video' ? APP_MARKS.video : APP_MARKS.recordings} size={17} strokeWidth={appLogoStroke(36)} /></span>
+      <span className="ed-kind" data-kind={kind} aria-hidden="true"><Shape icon={kind} size={20} /></span>
       <span className="ed-names">
+        <span className={menus ? 'ed-top' : 'ed-stack'}>
         {children}
         <span className="ed-line">
           <span>{kindName ?? (kind === 'video' ? 'Video' : 'Recording')}{where ? ` · ${where}` : ''}</span>
           {saved && <span role="status">{' · '}{saved}</span>}
         </span>
+        </span>
+        {menus && <div className="sx-menus">{menus}</div>}
       </span>
     </span>
   );
@@ -98,7 +103,7 @@ export function EditorTool({ label, icon, iconNode, iconOnly, primary, active, d
   );
 }
 
-// Your things, at the right end of the bar: Messages and Help, after a hairline.
+// Your things, at the right end of the bar, as inside every file: Messages, Help, the apps and you.
 export function EditorBarYours() {
   return (
     <>
@@ -106,7 +111,73 @@ export function EditorBarYours() {
       <span className="sx-yours">
         <MessagesButton />
         <HelpMenu />
+        <AppsGridButton current="media" />
+        <AccountMenu />
       </span>
+    </>
+  );
+}
+
+export type KeyGroup = [string, [string, string][]];
+type MarkProps = Omit<Parameters<typeof EditorMark>[0], 'children'>;
+
+// The one bar of the Recording editor and video mode, its zones always in this order: where you are, anything
+// it has to say, Shortcuts, this mode's tools, Save, •••, then your things. Video mode's menus (File, Edit,
+// Add, Help) have a row of their own under it, as inside a lesson or a document. children: what opens under
+// the bar (the card that asks how to save).
+export function EditorBar({ mark, name, menus, status, keys, tools, save, more, children }: {
+  mark: MarkProps;
+  name: ReactNode;
+  menus?: ReactNode;
+  status?: ReactNode;
+  keys: { open: boolean; set: (f: (v: boolean) => boolean) => void; groups: KeyGroup[] };
+  tools: ReactNode;
+  save: { disabled?: boolean; tip?: string; onClick: () => void };
+  more: { label: string; menu: () => MenuItem[] };
+  children?: ReactNode;
+}) {
+  return (
+    <>
+      <div className="sx-bar">
+        <EditorMark {...mark} menus={menus}>{name}</EditorMark>
+        {status}
+        <span className="sx-fill" />
+        <span className="sx-tools">
+          <EditorTool iconOnly icon="keyboard" label="Shortcuts" tip="Shortcuts (?)" active={keys.open} expanded={keys.open} onClick={() => keys.set((v) => !v)} />
+          {tools}
+          <EditorTool primary icon="check" label="Save" tip={save.tip} disabled={save.disabled} onClick={save.onClick} />
+          <EditorTool iconOnly icon="more" label={more.label} menu={more.menu} />
+        </span>
+        <EditorBarYours />
+        {keys.open && (
+          <div className="sx-keys" role="dialog" aria-label="Shortcuts">
+            <span className="sx-keys-h">
+              <strong>Shortcuts</strong>
+              <button type="button" className="sx-x" onClick={() => keys.set(() => false)} aria-label="Close">
+                ×
+              </button>
+            </span>
+            <div className="sx-keys-grid">
+              {keys.groups.map(([g, list]) => (
+                <section key={g}>
+                  <h5>{g}</h5>
+                  {list.map(([k, what]) => (
+                    <span key={k + what} className="sx-key">
+                      <span className="sx-kbd">
+                        {k.split(' ').map((x, i) => (
+                          <kbd key={i}>{x}</kbd>
+                        ))}
+                      </span>
+                      <span>{what}</span>
+                    </span>
+                  ))}
+                </section>
+              ))}
+            </div>
+          </div>
+        )}
+        {children}
+      </div>
     </>
   );
 }

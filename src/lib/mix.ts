@@ -13,9 +13,15 @@ export const VOICE_FX: { k: VoiceFx; label: string; about: string }[] = [
 ];
 
 export type Clip = { caption?: string; id: string; src: string; a: number; b: number; at: number; gain: number; fx: VoiceFx; fadeIn: number; fadeOut: number };
-export type Track = { songRole?:'vocals'|'instrumental'; id: string; name: string; kind: 'voice' | 'sfx'; clips: Clip[]; gain: number; mute: boolean; solo: boolean; noise: 0 | 1 | 2; echo: 0 | 1 | 2 };
+export type Track = { songRole?:'vocals'|'instrumental'; id: string; name: string; kind: 'voice' | 'sfx'; clips: Clip[]; gain: number; mute: boolean; solo: boolean; noise: number; echo: 0 | 1 | 2;
+  /** Even out this voice: brought to one loudness. level is what does it, worked out by the editor and never saved. */ even?: boolean; level?: number;
+  /** This is music. */ music?: boolean;
+  /** Quieter under speech, by this many dB. */ under?: boolean; dip?: number };
 export type Line = { id: string; text: string; who?: string; a: number; b: number; track?: string }; // track: the recording it is the script of
-export type Project = { tracks: Track[]; lines: Line[]; gain: number; loud: boolean };
+// A named moment. A pause point (pause) also stops the learner’s player: ask is its question, wait the seconds it
+// waits (none: until they press Play on), answer whether learners write one.
+export type Marker = { id: string; t: number; name: string; pause?: boolean; ask?: string; wait?: number; answer?: boolean };
+export type Project = { tracks: Track[]; lines: Line[]; gain: number; loud: boolean; markers?: Marker[] };
 
 export const clipLen = (c: Clip) => Math.max(0, c.b - c.a);
 export const clipEnd = (c: Clip) => c.at + clipLen(c);
@@ -351,22 +357,79 @@ export function renderClip(c: Clip, src: Float32Array, rate: number, srcVer = ''
   return y;
 }
 
+// ------------------------------------------------------------------ music under speech
+
+export const DIPS = [{ db: 6, label: 'A little' }, { db: 12, label: 'Clearly' }, { db: 18, label: 'A lot' }];
+const DOWN = 0.3, UP = 0.8; // seconds: down before speech starts, and back after it ends
+export type Dip = [number, number]; // where the speech is, with close ones joined
+
+// Where people speak: every clip on a voice track that is heard and isn’t music. Silence isn’t speech.
+export function speechDips(p: Project): Dip[] {
+  const solo = p.tracks.some((t) => t.solo);
+  return joinDips(p.tracks.filter((t) => t.kind === 'voice' && !t.music && t.songRole !== 'instrumental' && !t.mute && (!solo || t.solo) && t.gain > 0)
+    .flatMap((t) => t.clips.filter((c) => c.src !== 'silence' && c.gain > 0 && clipLen(c) > 0).map((c): Dip => [c.at, clipEnd(c)])));
+}
+// Speech that starts again before the music would be back keeps it down, so it doesn’t pump between words.
+export function joinDips(spans: Dip[]): Dip[] {
+  const out: Dip[] = [];
+  for (const [a, b] of [...spans].sort((x, y) => x[0] - y[0])) {
+    const last = out[out.length - 1];
+    if (last && a <= last[1] + DOWN + UP) last[1] = Math.max(last[1], b);
+    else out.push([a, b]);
+  }
+  return out;
+}
+// The music’s volume at a moment, and over a stretch of samples: for this mix and for the video engine.
+export function dipAt(dips: Dip[], db: number, t: number): number {
+  for (const [a, b] of dips) {
+    if (t >= b + UP) continue;
+    if (t <= a - DOWN) break;
+    return 10 ** (-(db * Math.min(1, (t - a + DOWN) / DOWN, (b + UP - t) / UP)) / 20);
+  }
+  return 1;
+}
+export function dipGains(dips: Dip[], db: number, rate: number, from: number, n: number): Float32Array {
+  const g = new Float32Array(n).fill(1), low = 10 ** (-db / 20);
+  for (const [a, b] of dips) {
+    const s = Math.max(0, Math.ceil((a - DOWN) * rate) - from), e = Math.min(n, Math.ceil((b + UP) * rate) - from);
+    if (s >= n) break;
+    const flat = Math.ceil(a * rate) - from, end = Math.floor(b * rate) - from;
+    for (let i = s; i < e; i++) g[i] = i >= flat && i <= end ? low : 10 ** (-(db * Math.min(1, ((from + i) / rate - a + DOWN) / DOWN, (b + UP - (from + i) / rate) / UP)) / 20);
+  }
+  return g;
+}
+export const dipSpan = ([a, b]: Dip): [number, number] => [a - DOWN, b + UP];
+export const dipDb = (t: Track) => (t.under ? t.dip ?? 12 : 0);
+export const trackGain = (t: Track) => (t.level === undefined ? t.gain : t.gain * t.level);
+
 // Everything heard together. Sources are by id; tracks that are muted (or not soloed when
 // another is) are left out. A soft limit keeps the loudest parts from crackling.
 export function mixdown(p: Project, sources: Record<string, Float32Array>, rate: number, versions: Record<string, string> = {}, length?: number): Float32Array {
-  const len = Math.ceil((length ?? projectLen(p) + 0.05) * rate) + rate * 2;
+  const len = mixLength(p, rate, length);
   const out = new Float32Array(len);
   const solo = p.tracks.some((t) => t.solo);
+  const dips = speechDips(p);
   for (const t of p.tracks) {
     if (t.mute || (solo && !t.solo)) continue;
+    const gain = trackGain(t), db = dips.length ? dipDb(t) : 0;
     for (const c of t.clips) {
       const src = sources[c.src];
       if (!src) continue;
       const y = renderClip(c, src, rate, versions[c.src]);
       const o = Math.round(c.at * rate);
-      for (let i = 0; i < y.length && o + i < len; i++) if (o + i >= 0) out[o + i] += y[i] * t.gain;
+      if (db) {
+        const g = dipGains(dips, db, rate, o, y.length);
+        for (let i = 0; i < y.length && o + i < len; i++) if (o + i >= 0) out[o + i] += y[i] * gain * g[i];
+      } else for (let i = 0; i < y.length && o + i < len; i++) if (o + i >= 0) out[o + i] += y[i] * gain;
     }
   }
+  return finishMix(out, p, rate, length);
+}
+// The room a mix needs, with two seconds for an echo to ring out.
+export const mixLength = (p: Project, rate: number, length?: number) => Math.ceil((length ?? projectLen(p) + 0.05) * rate) + rate * 2;
+// The sum of every clip, made into what is heard: cut to its length, at its volume, with a soft limit.
+export function finishMix(out: Float32Array, p: Project, rate: number, length?: number): Float32Array {
+  const len = Math.min(out.length, mixLength(p, rate, length));
   let end = Math.ceil((length ?? projectLen(p)) * rate);
   // let an echo ring out at the very end
   while (end < len - 1 && Math.abs(out[end]) > 0.0005) end++;

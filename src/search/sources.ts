@@ -48,7 +48,7 @@ const SETTINGS: [string, string, string][] = [
   ['Get started list', '/settings#set-home', 'Home checklist, show or hide'],
   ['Text toolbar', '/settings#set-text-toolbar', 'Formatting tools, toolbar order'],
   ['Spelling', '/settings#set-spelling', 'British, American, spelling rules for answers'],
-  ['Calendar', '/settings#set-calendar', 'Timetable, calendar feed, time zone'],
+  ['Calendar', '/settings#set-calendar', 'Calendar feed, time zone'],
   ['Picture quality and storage', '/settings#set-pictures-and-storage', 'Pictures, space, storage, quality'],
   ['Sound effects', '/settings#set-sound-effects', 'Your own sound effects'],
   ['Sound recordings', '/settings#set-sound-recordings', 'Accents, phonemic chart recordings, British, American'],
@@ -199,7 +199,7 @@ export function useSearchIndex(active: boolean): { entries: Indexed[]; status: s
     const out: Entry[] = [];
     for (const a of SUITE_APPS) if (a.to && (teacher ? !a.only : !a.teacher)) out.push({ key: 'app:' + a.k, group: 'Apps', title: a.name, text: a.about, to: a.to, icon: a.k, keys: OLD_NAMES[a.k] });
     if (teacher) {
-      out.push({ key: 'calls:history', group: 'Apps', title: 'Call history', text: 'Who came to your classes, meetings and calls, and for how long', sub: 'Timetable', to: '/timetable?history', icon: 'timetable', keys: 'Rooms attendance recent calls video call' });
+      out.push({ key: 'calls:history', group: 'Apps', title: 'Call history', text: 'Who came to your classes, meetings and calls, and for how long', sub: 'Calendar', to: '/timetable?history', icon: 'timetable', keys: 'Rooms attendance recent calls video call' });
       for (const [t, to, about] of SETTINGS) out.push({ key: 'set:' + t, group: 'Settings', title: t, sub: t === 'Settings' ? about : 'Settings', keys: about, to, icon: 'settings' });
       for (const c of colleagues ?? []) out.push({ key: 'col:' + c.id, group: 'Colleagues', title: c.name, sub: [c.title, c.orgName].filter(Boolean).join(' · ') || 'Colleague', keys: ['colleague teacher', c.email].filter(Boolean).join(' '), to: `/people?p=${encodeURIComponent(c.id)}`, icon: 'person' });
       if (isSuper) {

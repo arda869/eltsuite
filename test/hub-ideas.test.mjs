@@ -126,7 +126,7 @@ test('the summary kinds, their header chips and the ready line', () => {
   assert.deepEqual([...m.SUMMARY_KINDS], ['findSomeone', 'survey', 'cue']);
   assert.equal(m.isSummaryKind('board'), false);
   const fs = m.configFromNode(activity('f', 'findSomeone', Array.from({ length: 6 }, (_, i) => card(`c${i}`, `prompt ${i + 1}`)), { showFollowUp: true, nameOnce: true }));
-  assert.deepEqual(m.summaryChips(fs), ['6 prompts', 'As a class', 'List', 'Extra detail', 'Each name once']);
+  assert.deepEqual(m.summaryChips(fs), ['6 prompts', 'Whole class', 'List', 'Extra detail', 'Each name once']);
   assert.deepEqual(m.readyLine(fs, m.validateActivity(fs)), { ready: true, text: 'Learners need 6 to 16 prompts. You have 6.' });
   const short = m.configFromNode(activity('f', 'findSomeone', [card('a', 'went out'), card('b', '')]));
   assert.equal(m.hasItemWords(short), true);
@@ -139,7 +139,7 @@ test('the summary kinds, their header chips and the ready line', () => {
   assert.equal(line.ready, false);
   assert.match(line.text, /^Add text or a picture to item 2\. And 1 more thing to finish\.$/);
   const cue = m.configFromNode(activity('c', 'cue', [card('a', 'Guest')], { mode: 'groups' }));
-  assert.deepEqual(m.summaryChips(cue), ['1 card', 'In pairs or groups']);
+  assert.deepEqual(m.summaryChips(cue), ['1 card', 'In groups']);
   assert.equal(m.readyLine(cue, []).text, '1 card to share out. Each learner sees only their own.');
   const survey = m.configFromNode(activity('s', 'survey', [card('a', 'How?', { options: ['A', 'B'] }), card('b', 'Why?', { options: ['C', 'D'] })]));
   assert.equal(m.readyLine(survey, []).text, 'All 2 questions have at least two answers to choose from.');

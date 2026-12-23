@@ -66,7 +66,7 @@ export function TaskWindow({ uid, task, onClose }: { uid: string; task: LibTask;
     <div className="scrim lt-scrim" onMouseDown={(e) => e.target === e.currentTarget && void close()}>
       <div className="dialog lt-window" role="dialog" aria-label={`Edit ${task.title}`}>
         <div className="lt-head">
-          <FileIcon kind="task" size={26} label={false} />
+          <FileIcon kind="task" size={26} />
           <span className="lt-where">
             My Files{task.folder ? ` › ${task.folder.split('/').join(' › ')}` : ''}
             {task.uses.length > 0 && (
@@ -75,7 +75,7 @@ export function TaskWindow({ uid, task, onClose }: { uid: string; task: LibTask;
               </span>
             )}
           </span>
-          <span className={'lt-status ' + status}>{status === 'saving' ? 'Saving…' : status === 'error' ? 'Not saved' : 'Saved'}</span>
+          <span className={'lt-status ' + status}>{status === 'error' ? 'Not saved' : ''}</span>
           <button type="button" className="icon-btn" onClick={() => void close()} aria-label="Close" data-tip="Close">
             <CloseIcon />
           </button>
@@ -176,7 +176,7 @@ export function TaskDetail({ task, onOpen, onDownload, onRemove, onClose }: { ta
           ) : (
             uses.map((u) => (
               <Link key={u.key} to={`/class/${u.classId}/lesson/${u.itemId}?task=${u.taskId}`} className="ma-use">
-                <FileIcon kind="lesson" size={22} label={false} />
+                <FileIcon kind="lesson" size={22} />
                 <span>
                   <b>{u.lesson}</b>
                   <span className="hint">

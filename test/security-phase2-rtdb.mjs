@@ -54,6 +54,36 @@ try {
   await assertFails(get(ref(attacker, 'collabAccess/file1')));
   await env.withSecurityRulesDisabled(async ctx => { await set(ref(ctx.database(), 'collabAccess/file1/read/viewer'), null); });
   await assertFails(get(ref(viewer, 'collab/file1')));
+  // Copies of a task taught live: the teacher says who is in which; a learner reaches only theirs.
+  const mia = env.authenticatedContext('mia').database(), leo = env.authenticatedContext('leo').database();
+  const said = (b, v = '"went"') => ({ v, b, t: 1 });
+  const at = 'copies/c1/t1';
+  await assertFails(set(ref(mia, `${at}/who/mia`), 'g-1'));
+  await assertFails(set(ref(attacker, `${at}/who/attacker`), 'class'));
+  await assertSucceeds(set(ref(co, `${at}/who`), { mia: 'g-1', leo: 'g-2' }));
+  await assertSucceeds(get(ref(mia, `${at}/who/mia`)));
+  await assertFails(get(ref(mia, `${at}/who/leo`)));
+  await assertSucceeds(set(ref(mia, `${at}/c/g-1/r/t1/q1`), said('mia')));
+  await assertFails(set(ref(mia, `${at}/c/g-1/r/t1/q1`), said('leo')));
+  await assertFails(set(ref(mia, `${at}/c/g-1/r/t1/q1`), said('mia', 'x'.repeat(100001))));
+  await assertFails(set(ref(leo, `${at}/c/g-1/r/t1/q1`), said('leo')));
+  await assertFails(get(ref(leo, `${at}/c/g-1`)));
+  await assertFails(get(ref(mia, `${at}/c`)));
+  await assertSucceeds(get(ref(mia, `${at}/c/g-1`)));
+  await assertSucceeds(get(ref(owner, `${at}/c`)));
+  await assertSucceeds(set(ref(owner, `${at}/c/g-1/r/t1/q1`), said('teacher')));
+  await assertSucceeds(set(ref(mia, `${at}/c/g-1/p/mia`), { n: 'Mia' }));
+  await assertFails(set(ref(mia, `${at}/c/g-1/p/leo`), { n: 'Leo' }));
+  await assertFails(set(ref(mia, `${at}/c/g-2/p/mia`), { n: 'Mia' }));
+  // On their own: only that learner and the teacher.
+  await assertSucceeds(set(ref(leo, `${at}/c/l-leo/r/t1/q1`), said('leo')));
+  await assertFails(get(ref(mia, `${at}/c/l-leo`)));
+  await assertSucceeds(set(ref(owner, `${at}/c/l-leo/r/t1/q1`), said('teacher')));
+  // Checked: the group can read it and nobody in it can change it, or say it is checked themselves.
+  await assertFails(set(ref(mia, `${at}/c/g-1/done/t1`), { by: 'mia', at: 1 }));
+  await env.withSecurityRulesDisabled(async ctx => { await set(ref(ctx.database(), `${at}/c/g-1/done/t1`), { by: 'mia', at: 1 }); });
+  await assertFails(set(ref(mia, `${at}/c/g-1/r/t1/q1`), said('mia')));
+  await assertFails(get(ref(attacker, 'copies/c1')));
   // Flashcards race: only the class's teachers run it; a learner writes only their own answer, once,
   // while a question is open.
   const learner = env.authenticatedContext('learner').database();

@@ -7,4 +7,5 @@ export function resolveSpelling(...layers:(Spelling|null|undefined)[]):Required<
 // Conservative typo repairs only: never rewrite real words, names, grammar or dialect.
 const TYPOS:Record<string,string>={teh:'the',adn:'and',hte:'the',thier:'their',recieve:'receive',recieved:'received',becuase:'because',beacuse:'because',seperate:'separate',definately:'definitely',occured:'occurred',untill:'until',wich:'which',woudl:'would',shoudl:'should',coudl:'could',langauge:'language',exmaple:'example',studnet:'student',studnets:'students',teachre:'teacher'};
 export function typoCorrection(word:string){const fixed=TYPOS[word.toLowerCase()];if(!fixed)return null;return word===word.toUpperCase()?fixed.toUpperCase():/^[A-Z]/.test(word)?fixed[0].toUpperCase()+fixed.slice(1):fixed;}
-export function words(text:string){return [...text.matchAll(/[A-Za-z]+(?:['’][A-Za-z]+)*/g)].map(m=>({word:m[0],start:m.index!,end:m.index!+m[0].length}));}
+// A word touching \uFFFC runs into a gap or a picture, so it may be only part of a word: it isn't checked.
+export function words(text:string){return [...text.matchAll(/[A-Za-z]+(?:['’][A-Za-z]+)*/g)].filter(m=>text[m.index!-1]!=='\uFFFC'&&text[m.index!+m[0].length]!=='\uFFFC').map(m=>({word:m[0],start:m.index!,end:m.index!+m[0].length}));}

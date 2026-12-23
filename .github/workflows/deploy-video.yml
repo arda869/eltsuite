@@ -20,7 +20,7 @@ jobs:
       - name: Install locked dependencies
         run: npm ci && npm --prefix functions ci --no-audit --no-fund
       - name: Video behavior, binding and diagnostic privacy checks
-        run: node --test test/video-model.test.mjs test/video-provider.test.mjs test/video-inline.test.mjs test/video-secret-binding.test.mjs test/video-connection.test.mjs
+        run: node --test test/video-model.test.mjs test/video-provider.test.mjs test/video-inline.test.mjs test/video-secret-binding.test.mjs test/video-connection.test.mjs test/video-convert.test.mjs
       - name: Prepare existing cloud credentials
         env:
           SA: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
@@ -40,7 +40,7 @@ jobs:
           . functions/.env.lesson-lit
           set +a
           set -o pipefail
-          npx --yes firebase-tools@14 deploy --only functions:videoStudio,functions:refreshVideoJobs --project lesson-lit --non-interactive --force 2>&1 | tee "$RUNNER_TEMP/video-deploy.log"
+          npx --yes firebase-tools@14 deploy --only functions:videoStudio,functions:convertVideo,functions:refreshVideoJobs --project lesson-lit --non-interactive --force 2>&1 | tee "$RUNNER_TEMP/video-deploy.log"
           grep -q 'Deploy complete!' "$RUNNER_TEMP/video-deploy.log"
       - name: Verify live binding and non-billable authentication
         env:

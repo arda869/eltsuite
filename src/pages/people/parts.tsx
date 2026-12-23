@@ -98,7 +98,7 @@ export function ThingIcon({ t }: { t: Thing }) {
         <UiIcon name="classes" size={16} />
       </span>
     );
-  return <FileIcon kind={t.icon.file} sub={t.icon.sub} size={26} label={false} />;
+  return <FileIcon kind={t.icon.file} sub={t.icon.sub} size={26} />;
 }
 export function ThingRow({ t }: { t: Thing }) {
   const [gone, setGone] = useState(false);

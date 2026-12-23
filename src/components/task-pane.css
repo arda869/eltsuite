@@ -69,3 +69,8 @@
 .task-dialog .aud { display: flex; flex-direction: column; gap: 12px; }
 .task-dialog .aud h2 { margin: 8px 0 0; font: 700 13px/1.3 var(--sans); color: var(--ink); }
 .tp-initials { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; font: 700 10px/1 var(--sans); color: #fff; }
+
+/* Nothing to set in this task yet: the pane stays and says how to fill it. */
+.tp-empty { padding: 16px; border: 1px dashed var(--hair-strong); border-radius: 12px; }
+.tp-empty h3 { margin: 0 0 4px; font: 600 14px/1.35 var(--sans); color: var(--ink); }
+.tp-empty p { margin: 0; font: 400 13px/1.5 var(--sans); color: var(--muted); text-wrap: pretty; }

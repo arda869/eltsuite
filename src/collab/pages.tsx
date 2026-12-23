@@ -290,8 +290,11 @@ export function Paper({ layout, children, appearance = 'auto', paged = layout.pa
     ro.observe(bar);
     const menu = shell.querySelector<HTMLElement>('.document-menubar');
     if (menu) ro.observe(menu);
+    // Folding the title and menus away (FoldTop) moves the toolbar up without changing its size.
+    const fold = new MutationObserver(set);
+    fold.observe(document.documentElement, { attributes: true, attributeFilter: ['data-top-folded', 'data-top-tall'] });
     window.addEventListener('resize', set);
-    return () => { ro.disconnect(); window.removeEventListener('resize', set); shell.style.removeProperty('--cd-bar-bottom'); };
+    return () => { ro.disconnect(); fold.disconnect(); window.removeEventListener('resize', set); shell.style.removeProperty('--cd-bar-bottom'); };
   }, []);
   return (
     <div className={paged ? 'pg-desk' : undefined} ref={desk}>

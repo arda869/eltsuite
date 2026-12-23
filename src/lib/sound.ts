@@ -11,7 +11,7 @@ export const EFFECTS: { k: Effect; label: string; dur: number }[] = [
 ];
 // Something added to the sound: at a time in the original recording, lasting dur seconds.
 export type Insert = { id: string; at: number; kind: Effect; dur: number };
-export type NoiseLevel = 0 | 1 | 2; // off, light, strong
+export type NoiseLevel = 0 | 1 | 2; // off, light, strong. A track’s background noise may also be set between them.
 // cuts: stretches taken out of the middle; fades: seconds at each end of the finished sound.
 export type Cut = { id: string; a: number; b: number };
 export type Edit = { start: number; end: number; gain: number; even: boolean; noise: NoiseLevel; inserts: Insert[]; cuts?: Cut[]; fadeIn?: number; fadeOut?: number; echo?: NoiseLevel };
@@ -92,22 +92,16 @@ function fft(re: Float64Array, im: Float64Array, inverse = false) {
   if (inverse) for (let i = 0; i < n; i++) (re[i] /= n), (im[i] /= n);
 }
 
-// Spectral gating: learn the steady background noise from the quietest moments, then turn each
-// frequency down whenever it is no louder than that noise. Rumble below 80 Hz is removed too.
-export async function reduceNoise(x: Float32Array, rate: number, level: NoiseLevel, onProgress?: (p: number) => void): Promise<Float32Array> {
-  if (!level) return x;
-  const N = rate > 32000 ? 2048 : 1024;
-  const hop = N / 2; // half-overlapping frames with a square-root window: half the work of quarter steps
-  const bins = N / 2 + 1;
+// The background noise of a sound: the average spectrum of its quietest tenth.
+export function noiseOf(x: Float32Array, rate: number): Float64Array {
+  const N = rate > 32000 ? 2048 : 1024, hop = N / 2, bins = N / 2 + 1;
   const win = new Float64Array(N).map((_, i) => Math.sqrt(0.5 - 0.5 * Math.cos((2 * Math.PI * i) / N)));
   const frames = Math.max(1, Math.ceil((x.length + N) / hop));
-  const pad = new Float32Array(frames * hop + N);
-  pad.set(x, N / 2);
-  // 1. The noise: the average spectrum of the quietest tenth of the sound.
+  const at = (i: number) => (i >= 0 && i < x.length ? x[i] : 0);
   const energy = new Float64Array(frames);
   for (let f = 0; f < frames; f++) {
     let e = 0;
-    for (let i = 0; i < N; i += 4) e += pad[f * hop + i] ** 2;
+    for (let i = 0, o = f * hop - hop; i < N; i += 4) e += at(o + i) ** 2;
     energy[f] = e;
   }
   const order = Array.from(energy.keys()).sort((a, b) => energy[a] - energy[b]);
@@ -116,14 +110,33 @@ export async function reduceNoise(x: Float32Array, rate: number, level: NoiseLev
   const re = new Float64Array(N);
   const im = new Float64Array(N);
   for (const f of quiet) {
-    for (let i = 0; i < N; i++) (re[i] = pad[f * hop + i] * win[i]), (im[i] = 0);
+    for (let i = 0; i < N; i++) (re[i] = at(f * hop - hop + i) * win[i]), (im[i] = 0);
     fft(re, im);
     for (let b = 0; b < bins; b++) noise[b] += Math.hypot(re[b], im[b]) / quiet.length;
   }
-  const over = level === 2 ? 2.2 : 1.6; // how far above the noise a sound must be to keep
-  const floor = level === 2 ? 0.08 : 0.25; // how far the noise is turned down
+  return noise;
+}
+
+// Spectral gating: learn the steady background noise from the quietest moments, then turn each
+// frequency down whenever it is no louder than that noise. Rumble below 80 Hz is removed too.
+// level: 1 is Reduce and 2 is More; the numbers between them, and below 1, do as much less or more.
+// noise: the background learned from the whole sound, when only a stretch of it is cleaned.
+export async function reduceNoise(x: Float32Array, rate: number, level: number, onProgress?: (p: number) => void, noise = noiseOf(x, rate)): Promise<Float32Array> {
+  if (!level) return x;
+  const N = rate > 32000 ? 2048 : 1024;
+  const hop = N / 2; // half-overlapping frames with a square-root window: half the work of quarter steps
+  const bins = N / 2 + 1;
+  const win = new Float64Array(N).map((_, i) => Math.sqrt(0.5 - 0.5 * Math.cos((2 * Math.PI * i) / N)));
+  const frames = Math.max(1, Math.ceil((x.length + N) / hop));
+  const pad = new Float32Array(frames * hop + N);
+  pad.set(x, N / 2);
+  const re = new Float64Array(N);
+  const im = new Float64Array(N);
+  const over = level === 2 ? 2.2 : level > 1 ? 1.6 + 0.6 * (level - 1) : 1.6; // how far above the noise a sound must be to keep
+  const floor = level === 2 ? 0.08 : level === 1 ? 0.25 : level > 1 ? 0.25 * 0.32 ** (level - 1) : 0.25 ** level; // how far the noise is turned down
+  const rumble = level < 1 ? 1 - level : 0;
   const low = Math.ceil((80 / rate) * N);
-  // 2. Each frame: a gain for each frequency, smoothed over time to avoid a watery sound.
+  // Each frame: a gain for each frequency, smoothed over time to avoid a watery sound.
   const out = new Float64Array(pad.length);
   const norm = new Float64Array(pad.length);
   let prev = new Float64Array(bins).fill(1);
@@ -134,7 +147,7 @@ export async function reduceNoise(x: Float32Array, rate: number, level: NoiseLev
     fft(re, im);
     for (let b = 0; b < bins; b++) {
       const m = Math.hypot(re[b], im[b]);
-      const target = b < low ? 0 : m > noise[b] * over ? 1 : floor;
+      const target = b < low ? rumble : m > noise[b] * over ? 1 : floor;
       // open quickly, close slowly
       g[b] = target > prev[b] ? prev[b] + (target - prev[b]) * 0.7 : prev[b] + (target - prev[b]) * 0.25;
     }

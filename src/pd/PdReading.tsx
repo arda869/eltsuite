@@ -185,18 +185,12 @@ function NoteBox({ value, onSave, placeholder }: { value: JSONContent | null | u
   const pending = useRef<JSONContent | null>(null);
   const saveRef = useRef(onSave);
   saveRef.current = onSave;
-  const [state, setState] = useState<'' | 'saving' | 'saved'>('');
   const flush = () => {
     window.clearTimeout(t.current);
     const v = pending.current;
     if (!v) return;
     pending.current = null;
-    try {
-      saveRef.current(v);
-      setState('saved');
-    } catch {
-      setState('');
-    }
+    try { saveRef.current(v); } catch { pending.current = v; }
   };
   useEffect(() => () => flush(), []); // eslint-disable-line react-hooks/exhaustive-deps
   return (
@@ -207,7 +201,6 @@ function NoteBox({ value, onSave, placeholder }: { value: JSONContent | null | u
         content={value ?? { type: 'doc', content: [{ type: 'paragraph' }] }}
         onChange={(c) => {
           pending.current = c;
-          setState('saving');
           window.clearTimeout(t.current);
           t.current = window.setTimeout(flush, 700);
         }}
@@ -215,9 +208,6 @@ function NoteBox({ value, onSave, placeholder }: { value: JSONContent | null | u
         compact
         placeholder={placeholder}
       />
-      <span className="pd-note-state hint" role="status" aria-live="polite">
-        {state === 'saving' ? 'Saving…' : state === 'saved' ? 'Saved' : ''}
-      </span>
     </div>
   );
 }

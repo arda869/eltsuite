@@ -1,5 +1,6 @@
 import { onCall, HttpsError } from 'firebase-functions/v2/https';
 import { getFirestore, FieldValue } from 'firebase-admin/firestore';
+import { getDatabase } from 'firebase-admin/database';
 import { questionIds, scoreQuestion, toMarkIds } from './question-core.js';
 import { agreedPairResponses } from './calendar-pair-answers.js';
 
@@ -93,8 +94,52 @@ export async function assessTaskForLearner(db, auth, data, now = Date.now()) {
   });
 }
 
-export const assessTask = onCall({ region: 'us-central1', maxInstances: 10 }, request =>
-  assessTaskForLearner(getFirestore(), request.auth, request.data));
+// A group's shared copy of a task, taught live (src/lib/copyStore.ts): checking it closes the copy for the
+// whole group and gives each of them the key. Nobody's own answers are read or changed. The whole class's
+// copy is the teacher's to check, by showing the answers.
+export async function assessCopyForLearner(db, realtime, auth, data, now = Date.now()) {
+  const uid = auth?.uid;
+  if (!uid) throw new HttpsError('unauthenticated', 'Sign in first.');
+  if (auth.token?.proxyBy) throw denied();
+  const { classId, itemId, taskId, action = 'check' } = data ?? {};
+  if (![classId, itemId, taskId].every(id => validId(id) && !/[.#$[\]]/.test(id)) || !['check', 'read', 'reset'].includes(action))
+    throw new HttpsError('invalid-argument', 'Choose an activity.');
+  const root = db.doc(`classes/${classId}`);
+  const itemRef = root.collection('items').doc(itemId), taskRef = itemRef.collection('tasks').doc(taskId);
+  const [member, item, task] = await Promise.all([root.collection('members').doc(uid).get(), itemRef.get(), taskRef.get()]);
+  if (!member.exists || !item.exists || !task.exists) throw denied();
+  const i = item.data(), t = task.data();
+  if (i.hidden || i.locked || t.hidden || t.locked || t.kind === 'section' || i.type === 'exam' || t.exam
+      || (t.restricted && !(t.allowed ?? []).includes(member.get('learnerId')))) throw denied();
+  const at = realtime.ref(`copies/${classId}/${t.family ?? taskId}`);
+  const place = (await at.child(`who/${uid}`).get()).val();
+  if (typeof place !== 'string' || !place.startsWith('g-')) throw denied();
+  const copy = at.child(`c/${place}`);
+  const done = (await copy.child(`done/${taskId}`).get()).val();
+  if (action === 'check' && !done) await copy.child(`done/${taskId}`).set({ by: uid, at: now });
+  if (action === 'read' && !done) return { key: null, checked: false };
+  const key = (await taskRef.collection('private').doc('key').get()).data() ?? {};
+  if (action !== 'reset') return { key, checked: true };
+  if (!done || t.afterCheck !== 'retry') throw denied();
+  const content = t.restricted ? (await taskRef.collection('private').doc('body').get()).get('content') : t.content;
+  const saved = (await copy.child(`r/${taskId}`).get()).val() ?? {};
+  const responses = {}, recordOf = {};
+  for (const [k, record] of Object.entries(saved)) {
+    try { const id = decodeURIComponent(k); responses[id] = JSON.parse(record.v); recordOf[id] = k; } catch { /* left as it is */ }
+  }
+  const gone = {};
+  for (const q of questionIds(content, responses)) {
+    const score = scoreQuestion(key[q.id], responses[q.id]) ?? { got: 0, max: 0 };
+    if (score.max > 0 && score.got < score.max && q.type !== 'writing' && recordOf[q.id]) gone[`r/${taskId}/${recordOf[q.id]}`] = null;
+  }
+  await copy.update({ ...gone, [`done/${taskId}`]: null });
+  return { key: null, checked: false };
+}
+
+const RTDB = 'https://lesson-lit-default-rtdb.asia-southeast1.firebasedatabase.app';
+export const assessTask = onCall({ region: 'us-central1', maxInstances: 10 }, request => request.data?.shared === true
+  ? assessCopyForLearner(getFirestore(), getDatabase(undefined, RTDB), request.auth, request.data)
+  : assessTaskForLearner(getFirestore(), request.auth, request.data));
 
 export async function resubmitCorrectionForLearner(db, auth, data, now = Date.now()) {
   const uid = auth?.uid;

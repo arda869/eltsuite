@@ -1,75 +1,69 @@
-import { NSelect } from '../components/Select';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent, type WheelEvent } from "react";
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { StudioDivider, useStudioPanels } from "./StudioPanels";
 import { UiIcon } from "../components/UiIcon";
 import { VideoDialog } from "./VideoDialog";
-import { VideoButton, VIDEO_SHORTCUTS } from "./VideoButton";
-import { detachAudio, insertPause, rippleDelete } from "./operations";
-import {
-  useEffect,
-  useRef,
-  useState,
-  type PointerEvent as ReactPointerEvent,
-} from "react";
+import { VideoButton } from "./VideoButton";
+import { DocumentMenuBar, type DocumentMenuItem } from "../components/DocumentMenuBar";
+import { showToast } from "../components/Window";
 import type { From } from "../lib/openFile";
 import { useLeaveGuard } from "../lib/leaveGuard";
-import {
-  useLocation,
-  useNavigate,
-  useParams,
-  useSearchParams,
-} from "react-router-dom";
-import { updateDoc } from "firebase/firestore";
+import { isMac, keyLabel } from "../lib/keys";
+import { askText } from "../lib/ask";
 import { useAuth } from "../lib/auth";
 import { useMyOrg } from "../lib/admin";
 import { useColleagues } from "../lib/sharing";
 import { appAt, setAppFavicon } from "../components/AppGrid";
-import { EditorBarYours, EditorMark, EditorTool, useMediaPlace } from "../media/EditorBar";
-import { mediaDoc } from "../lib/media";
-import {
-  archiveAdd,
-  archiveGet,
-  resourceFolderForClass,
-  loadManifest,
-  soundUrl,
-  saveSound,
-} from "../lib/archive";
-import {
-  blankProject,
-  clipFor,
-  duration,
-  end,
-  id as newId,
-  length,
-  splitClip,
-  time,
-  track,
-  validProject,
-  type VideoAsset,
-  type VideoClip,
-  type VideoProject,
-  type VideoTrack,
-} from "./model";
-import {
-  assetBlob,
-  listProjects,
-  loadProject,
-  mediaInfo,
-  saveAsset,
-  saveProject,
-  shareAsset,
-  useVideoLibrary,
-  videoCall,
-} from "./library";
+import { EditorBar, EditorTool, useMediaPlace, type KeyGroup } from "../media/EditorBar";
+import { fitStretch, keepPlace } from "../lib/timelineEdits";
+import { useEditorLeft } from "../media/returnFocus";
+import { ClipBox, HEAD_W, Playhead, Ruler, TrackHead, Transport, zoomWheel } from "../media/Timeline";
+import { NewMedia, type NewKind } from "../media/NewMedia";
+import { askDiscard, askGoBack, askLeave, useUnloadWarning } from "../media/unsavedWork";
+import { archiveGet, loadManifest, useArchive } from "../lib/archive";
+import { blankProject, clipFor, duration, end, id as newId, length, splitClip, time, track, validProject, type VideoAsset, type VideoClip, type VideoProject, type VideoTrack } from "./model";
+import { assetBlob, loadProject, mediaAsset, mediaInfo, saveAsset, saveProject, shareAsset, useVideoLibrary, videoCall } from "./library";
+import { detachAudio, insertPause, rippleDelete } from "./operations";
 import { VideoEngine } from "./engine";
 import { AssetPreview } from "./CharacterLibrary";
+import { FinishWindow, MakingWindow, makingWords, type Making } from "./FinishWindow";
+import { Inspector } from "./Inspector";
+import { nextVersion, type FinishChoices } from "./finish";
+import { makeVideo } from "./makeVideo";
+import { fileTaken, waitingFile } from "./openHere";
 import "./video.css";
+
+const RecordTogether = lazy(() => import("../pages/StudioSession").then((m) => ({ default: m.RecordTogether })));
+
 type Props = {
   initialFile?: File;
   classId?: string;
   onSaved?: (s: { mediaId: string; archiveId: string; title: string }) => void;
   onBack?: () => void;
 };
-export function VideoEditor({ initialFile, classId, onSaved, onBack }: Props) {
+const MOD = isMac ? "⌘" : "Ctrl";
+const KEYS: KeyGroup[] = [
+  ["Playing", [["Space", "Play or pause"], ["← →", "Move 0.1 second"], ["Shift ← →", "Move 1 second"], ["Home End", "Go to the start or the end"], ["L", "Loop the clip you picked, or the whole video"], ["+ −", "Zoom the timeline"], ["Z", "Zoom to the picked clip"]]],
+  ["Clips", [[`${MOD} B`, "Split at the playhead"], [`${MOD} D`, "Duplicate the clip"], [`${MOD} C X V`, "Copy, cut or paste a clip"], ["Delete", "Delete the clip"], ["Shift Delete", "Ripple delete: also close the gap on this track"]]],
+  ["Making", [["R", "Record a voice-over, and stop"], ["C", "Add a caption"], ["M", "Mute the track"], ["S", "Hear only this track"]]],
+  ["This video", [[`${MOD} S`, "Save"], [`${MOD} E`, "Finish the video"], [`${MOD} Z`, "Undo"], [`${MOD} Y`, "Redo"], ["Alt /", "Search the menus"], ["?", "Every shortcut"]]],
+];
+const KIND_NAMES = { video: "Video", audio: "Sound", caption: "Caption" } as const;
+
+// One video at a time. Its first Save gives it an address of its own without starting it again; opening
+// another video, or going back to the saved one, starts afresh.
+export function VideoEditor(props: Props) {
+  const { id } = useParams();
+  const at = useLocation().key;
+  const route = props.onSaved ? "" : id ?? "new";
+  const same = useRef<Record<string, string>>({});
+  const [again, setAgain] = useState(0);
+  const key = same.current[route] ?? (route === "new" ? `new ${at}` : route);
+  const becomes = (address: string) => { same.current = { [address]: key }; };
+  return <Editor key={`${key} ${again}`} {...props} routeId={route || undefined} becomes={becomes} reopen={() => setAgain((n) => n + 1)} />;
+}
+
+function Editor({ initialFile, classId, onSaved, onBack, routeId, becomes, reopen }: Props & { routeId?: string; becomes: (address: string) => void; reopen: () => void }) {
   useEffect(() => {
     const previous = document.title;
     document.title = "Media Editor · ELT Suite";
@@ -83,255 +77,212 @@ export function VideoEditor({ initialFile, classId, onSaved, onBack }: Props) {
     uid = user?.uid || "",
     org = useMyOrg(),
     colleagues = useColleagues(uid);
-  // Inside a lesson (onSaved) the address belongs to the lesson, not to a video.
-  const { id: addressId } = useParams();
-  const routeId = onSaved ? undefined : addressId;
   const [search] = useSearchParams();
-  const [importArchive, setImportArchive] = useState<string | null>(null);
   const navigate = useNavigate();
-  // A video from My Files keeps one project, at its own address: file-<its id>.
-  const place = useMediaPlace(classId ?? "");
-  const fromFile = !initialFile && routeId?.startsWith("file-") ? routeId.slice(5) : search.get("archive");
   const from = (useLocation().state as { from?: From } | null)?.from;
-  const clipboard = useRef<{
-    clip: VideoClip;
-    kind: VideoTrack["kind"];
-  } | null>(null);
-  const [simulated, setSimulated] = useState(false);
-  const [leaving, setLeaving] = useState(false);
-  const [showShortcuts, setShowShortcuts] = useState(false);
-  const [projectId] = useState(() =>
-    initialFile || !routeId ? newId() : routeId !== "new" ? routeId : search.get("archive") ? `file-${search.get("archive")}` : newId(),
-  );
+  const place = useMediaPlace(classId ?? "");
+  // A finished video opens the project it was made from (file-<its id>). One with no project opens as one clip.
+  const [given] = useState(() => initialFile ?? (routeId === "new" ? waitingFile() : null));
+  useEffect(fileTaken, []);
+  const fromFile = given ? null : routeId?.startsWith("file-") ? routeId.slice(5) : search.get("archive");
+  const [projectId, setProjectId] = useState(() => (fromFile ? `file-${fromFile}` : routeId && routeId !== "new" ? routeId : newId()));
+  const [kept, setKept] = useState(false); // there is a saved project to go back to
+
   const [p, setP] = useState<VideoProject>(blankProject),
     [ready, setReady] = useState(false),
     [dirty, setDirty] = useState(false),
+    [saving, setSaving] = useState(false),
     [busy, setBusy] = useState(""),
     [message, setMessage] = useState(""),
+    [done, setDone] = useState(""),
     [head, setHead] = useState(0),
     [playing, setPlaying] = useState(false),
+    [meter, setMeter] = useState(0),
+    [loop, setLoop] = useState(false),
     [selected, setSelected] = useState(""),
     [selectedTrack, setSelectedTrack] = useState(""),
-    [zoom, setZoom] = useState(36),
-    [exportProgress, setExportProgress] = useState<number | null>(null),
-    [projects, setProjects] = useState<{ id: string; title: string }[]>([]),
+    [trackOpen, setTrackOpen] = useState(false), // the track's own settings are in the inspector
+    [shut, setShut] = useState(false),
+    [keysOpen, setKeysOpen] = useState(false),
+    [asking, setAsking] = useState(false),
+    [together, setTogether] = useState(false),
+    [finishing, setFinishing] = useState(false),
+    [making, setMaking] = useState<Making | null>(null),
+    [away, setAway] = useState(false), // carrying on while the MP4 is made
+    [takeAt, setTakeAt] = useState<number | null>(null),
+    [simulated, setSimulated] = useState(false),
     [sharing, setSharing] = useState<VideoAsset | null>(null),
     [shareOrg, setShareOrg] = useState(false),
     [readers, setReaders] = useState<string[]>([]);
-  const panels = useStudioPanels(
-    p.tracks.some((t) => t.clips.some((c) => c.id === selected)),
+  const panels = useStudioPanels(true, 64);
+  const { items: library, error: libraryError } = useVideoLibrary(uid, org?.id || "");
+  const archive = useArchive(uid);
+  // Finished videos can go into another video from where they are saved, without a second copy.
+  const finished = useMemo<VideoAsset[]>(
+    () =>
+      (archive ?? [])
+        .filter((a) => a.kind === "video" && a.home && !a.link && !a.deletedAt)
+        .map((a) => ({ id: mediaAsset(a.home!.classId, a.home!.mediaId), owner: "", ownerName: "", name: a.name, kind: "video", type: "video/mp4", size: a.size, parts: 1, duration: a.duration ?? 0, description: "Finished video", voice: "", org: "", readers: [], createdAt: a.createdAt, ready: true })),
+    [archive],
   );
-  const { items: assets, error: libraryError } = useVideoLibrary(
-    uid,
-    org?.id || "",
-  );
+  const assets = useMemo(() => [...library, ...finished], [library, finished]);
+  // Before, finishing also made a copy here: the finished video itself stands for the two.
+  const names = new Set(finished.map((a) => a.name));
+  const media = library.filter((a) => a.kind !== "character" && !(a.description === "Edited video" && a.owner === uid && names.has(a.name)));
+  // The finished video this project already made.
+  const before = (archive ?? []).find((a) => !a.deletedAt && !!a.home && (a.videoProject === projectId || `file-${a.id}` === projectId)) ?? null;
+
   const sourceInput = useRef<HTMLInputElement>(null),
     canvas = useRef<HTMLCanvasElement>(null),
+    scroller = useRef<HTMLDivElement>(null),
+    inspector = useRef<HTMLDivElement>(null),
     engine = useRef<VideoEngine>(),
     past = useRef<VideoProject[]>([]),
     future = useRef<VideoProject[]>([]),
+    group = useRef({ name: "", at: 0 }),
     projectRef = useRef(p),
     dirtyRef = useRef(dirty),
-    initialized = useRef(false);
+    readyRef = useRef(ready),
+    clipboard = useRef<{ clip: VideoClip; kind: VideoTrack["kind"] } | null>(null),
+    alive = useRef(true);
   projectRef.current = p;
   dirtyRef.current = dirty;
-  const say = (s: string) => setMessage(s);
+  readyRef.current = ready;
+  const locked = !!busy || making?.stage === "record";
+  const long = duration(p);
+  const say = (s: string) => { setDone(""); setMessage(s); };
   const ownerName = profile?.displayName || "Teacher";
+  const fileMeta = { owner: uid, ownerName, description: "", voice: "", org: "", readers: [] as string[] };
+  useEditorLeft();
+  useEffect(() => {
+    alive.current = true;
+    return () => void (alive.current = false);
+  }, []);
+
+  // ---- Opening
+  const oneClip = (name: string, asset: VideoAsset) =>
+    setP((cur) => ({ ...cur, title: name, tracks: cur.tracks.map((t) => (t.id === cur.tracks.find((x) => x.kind === "video")?.id ? { ...t, clips: [clipFor(asset, 0)] } : t)) }));
   useEffect(() => {
     if (!uid) return;
     let gone = false;
     void (async () => {
       try {
-        if (!initialFile && ((routeId && routeId !== "new") || fromFile)) {
-          const saved = await loadProject(uid, projectId);
-          // The first time a video is opened there is no project yet: start one with it.
-          if (!saved && fromFile) {
-            if (!gone) setImportArchive(fromFile);
-          }
-          else if (!saved || !validProject(saved)) {
-            say(
-              "This video project could not be opened. Return to the library and choose another project.",
-            );
+        const saved = !given && routeId && (routeId !== "new" || fromFile) ? await loadProject(uid, projectId) : null;
+        if (gone) return;
+        if (saved) {
+          if (!validProject(saved)) return say("We couldn’t open this video. Go back to Media Editor and choose another one.");
+          setP(saved);
+          setKept(true);
+        } else if (fromFile) {
+          setBusy("Opening your video…");
+          const item = await archiveGet(uid, fromFile).catch(() => null);
+          // Not in this teacher's files: a lesson says where the video is.
+          const space = item?.home?.classId ?? search.get("class"), mediaId = item?.home?.mediaId ?? search.get("media");
+          if (item?.link || (item && item.kind !== "video") || !space || !mediaId) throw Error("This video can’t be opened here. Upload the original video file to edit it.");
+          const m = await loadManifest(space, mediaId);
+          if (!m || m.kind === "link") throw Error("This video isn’t available any more.");
+          const made = item?.videoProject ?? m.videoProject;
+          if (made && (await loadProject(uid, made).catch(() => null))) {
+            if (!gone) navigate(`/media/video/${made}`, { replace: true, state: from ? { from } : undefined });
             return;
           }
-          else if (!gone) setP(saved);
-        }
-        if (!gone) setReady(true);
-        setProjects(await listProjects(uid));
-        const status = await videoCall<{
-          simulated?: boolean;
-        }>({ action: "status" });
-        if (!gone) {
-          setSimulated(!!status.simulated);
-        }
+          const id = mediaAsset(space, mediaId), name = item?.name || m.title || "Video";
+          const long = item?.duration || m.duration || (await mediaInfo(await assetBlob(id))).duration;
+          if (gone) return;
+          oneClip(name, { id, duration: long } as VideoAsset);
+          say("This video’s project isn’t in your files, so it opens as one clip.");
+        } else if (!given && routeId && routeId !== "new") return say("We couldn’t find this video. It may have been deleted. Go back to Media Editor and choose another one.");
+        if (gone) return;
+        setBusy("");
+        setReady(true);
+        const status = await videoCall<{ simulated?: boolean }>({ action: "status" });
+        if (!gone) setSimulated(!!status.simulated);
       } catch (e) {
-        if (!gone) {
-          say((e as Error).message);
-          setReady(true);
-        }
+        if (gone) return;
+        setBusy("");
+        say((e as Error).message);
+        setReady(true);
       }
     })();
-    return () => {
-      gone = true;
-    };
-  }, [uid, projectId]); // eslint-disable-line react-hooks/exhaustive-deps
+    return () => void (gone = true);
+  }, [uid]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (!ready || !canvas.current) return;
-    const e = new VideoEngine(
-      canvas.current,
-      projectRef.current,
-      assetBlob,
-      setHead,
-      () => setPlaying(false),
-      say,
-    );
+    const e = new VideoEngine(canvas.current, projectRef.current, assetBlob, setHead, () => setPlaying(false), say);
     engine.current = e;
     return () => {
+      // A video being made goes on: it is put together from the file it already has.
       e.dispose();
       engine.current = undefined;
     };
   }, [ready]);
+  useEffect(() => engine.current?.update(p), [p]);
   useEffect(() => {
-    engine.current?.update(p);
-  }, [p]);
-  useEffect(() => {
-    const unload = (e: BeforeUnloadEvent) => {
-      if (dirtyRef.current) {
-        e.preventDefault();
-        e.returnValue = "";
-      }
-    };
-    window.addEventListener("beforeunload", unload);
-    return () => window.removeEventListener("beforeunload", unload);
-  }, []);
-  const edit = (next: VideoProject, remember = true) => {
-    if (exportProgress !== null) return;
+    if (!playing) return setMeter(0);
+    const t = window.setInterval(() => setMeter(engine.current?.level() ?? 0), 80);
+    return () => window.clearInterval(t);
+  }, [playing]);
+
+  // ---- Changing it
+  const remember = (was: VideoProject) => {
+    past.current = [...past.current, was].slice(-60);
+    future.current = [];
+  };
+  // together: a run of small changes to one thing (typing, a slider) is one step to undo.
+  const edit = (next: VideoProject, together = "") => {
+    if (making?.stage === "record") return;
     engine.current?.pause();
-    if (!validProject(next))
-      return say(
-        "Keep the project under one hour, with up to 30 tracks. Check the clip times.",
-      );
-    if (remember) {
-      past.current.push(projectRef.current);
-      past.current = past.current.slice(-60);
-      future.current = [];
-    }
+    if (!validProject(next)) return say("A video can be up to one hour, with up to 30 tracks. Check the clip’s times.");
+    const now = Date.now();
+    if (!together || group.current.name !== together || now - group.current.at > 1200) remember(projectRef.current);
+    group.current = { name: together, at: now };
     setP(next);
     setDirty(true);
   };
-  const undo = () => {
-    const prev = past.current.pop();
-    if (prev) {
-      future.current.push(p);
-      setP(prev);
-      setDirty(true);
-    }
+  const step = (a: typeof past, b: typeof past) => {
+    const to = a.current.pop();
+    if (!to) return;
+    b.current.push(p);
+    group.current.name = "";
+    engine.current?.pause();
+    setP(to);
+    setDirty(true);
   };
-  const redo = () => {
-    const next = future.current.pop();
-    if (next) {
-      past.current.push(p);
-      setP(next);
-      setDirty(true);
-    }
-  };
-  const setClip = (patch: Partial<VideoClip>) => {
-    const a = assets.find(
-      (a) =>
-        a.id ===
-        projectRef.current.tracks
-          .flatMap((t) => t.clips)
-          .find((c) => c.id === selected)?.asset,
-    );
-    if (
-      patch.out !== undefined &&
-      a &&
-      ["video", "audio"].includes(a.kind) &&
-      patch.out > a.duration + 0.01
-    )
-      return say("The clip cannot extend past the end of its source.");
-    edit({
-      ...p,
-      tracks: p.tracks.map((t) => ({
-        ...t,
-        clips: t.clips.map((c) => (c.id === selected ? { ...c, ...patch } : c)),
-      })),
-    });
-  };
-  const picked = p.tracks
-      .flatMap((t) => t.clips)
-      .find((c) => c.id === selected),
+  const undo = () => step(past, future), redo = () => step(future, past);
+  const picked = p.tracks.flatMap((t) => t.clips).find((c) => c.id === selected),
     pickedTrack = p.tracks.find((t) => t.clips.some((c) => c.id === selected)),
     pickedAsset = assets.find((a) => a.id === picked?.asset);
-  const addAsset = (a: VideoAsset) => {
-    const current = projectRef.current;
-    const kind = a.kind === "audio" ? "audio" : "video",
-      target =
-        current.tracks.find((t) => t.id === selectedTrack && t.kind === kind) ||
-        current.tracks.find((t) => t.kind === kind);
-    if (!target) return;
-    const at = Math.max(0, ...target.clips.map(end)),
-      clip = clipFor(a, at);
-    edit({
-      ...current,
-      tracks: current.tracks.map((t) =>
-        t.id === target.id ? { ...t, clips: [...t.clips, clip] } : t,
-      ),
-    });
-    setSelected(clip.id);
-    setSelectedTrack(target.id);
+  const chooseTrack = (id: string, open = false) => { setSelectedTrack(id); setTrackOpen(open); };
+  const setTracks = (f: (t: VideoTrack) => VideoTrack, together = "") => edit({ ...p, tracks: p.tracks.map(f) }, together);
+  const setTrack = (id: string, patch: Partial<VideoTrack>, together = "") => setTracks((t) => (t.id === id ? { ...t, ...patch } : t), together);
+  const addClip = (trackId: string, c: VideoClip) => {
+    setTracks((t) => (t.id === trackId ? { ...t, clips: [...t.clips, c] } : t));
+    setSelected(c.id);
+    chooseTrack(trackId);
   };
-  const upload = async (files: File[], addToProject = false) => {
+  const setClip = (patch: Partial<VideoClip>, together = "") => {
+    if (patch.out !== undefined && pickedAsset && ["video", "audio"].includes(pickedAsset.kind) && pickedAsset.duration && patch.out > pickedAsset.duration + 0.01)
+      return say("The clip can’t go past the end of its file.");
+    setTracks((t) => ({ ...t, clips: t.clips.map((c) => (c.id === selected ? { ...c, ...patch } : c)) }), together);
+  };
+  const trackFor = (kind: VideoTrack["kind"]) => p.tracks.find((t) => t.id === selectedTrack && t.kind === kind) || p.tracks.find((t) => t.kind === kind);
+  const addAsset = (a: VideoAsset) => {
+    const target = trackFor(a.kind === "audio" ? "audio" : "video");
+    if (target) addClip(target.id, clipFor(a, Math.max(0, ...target.clips.map(end))));
+  };
+  const upload = async (files: File[], toTimeline = false) => {
     engine.current?.pause();
-    setBusy("Uploading media…");
+    setBusy("Uploading…");
     say("");
     try {
       for (const f of files) {
         const info = await mediaInfo(f);
-        const id = await saveAsset(
-          f,
-          {
-            owner: uid,
-            ownerName,
-            name: f.name,
-            kind: info.kind,
-            duration: info.duration,
-            description: "",
-            voice: "",
-            org: "",
-            readers: [],
-          },
-          (n) => setBusy(`Uploading ${f.name} · ${Math.round(n * 100)}%`),
-        );
-        say(`${f.name} is in your media library.`);
-        if ((initialFile && f === initialFile) || addToProject) {
-          const asset = {
-            id,
-            owner: uid,
-            ownerName,
-            name: f.name,
-            kind: info.kind,
-            duration: info.duration,
-            type: f.type,
-            size: f.size,
-            parts: 1,
-            description: "",
-            voice: "",
-            org: "",
-            readers: [],
-            createdAt: Date.now(),
-            ready: true,
-          };
-          const clip = clipFor(asset, 0);
-          setP((cur) => ({
-            ...cur,
-            title: f.name.replace(/\.[^.]+$/, ""),
-            tracks: cur.tracks.map((t) =>
-              t.id === cur.tracks.find((x) => x.kind === "video")?.id
-                ? { ...t, clips: [clip] }
-                : t,
-            ),
-          }));
+        const id = await saveAsset(f, { ...fileMeta, name: f.name, kind: info.kind, duration: info.duration }, (n) => setBusy(`Uploading ${f.name} · ${Math.round(n * 100)}%`));
+        if (!alive.current) return;
+        say(`${f.name} is in your media. Add it to the timeline when you’re ready.`);
+        if (toTimeline) {
+          say("");
+          oneClip(f.name.replace(/\.[^.]+$/, ""), { id, duration: info.duration } as VideoAsset);
           setDirty(true);
         }
       }
@@ -341,119 +292,147 @@ export function VideoEditor({ initialFile, classId, onSaved, onBack }: Props) {
       setBusy("");
     }
   };
+  const began = useRef(false);
   useEffect(() => {
-    if (ready && initialFile && !initialized.current) {
-      initialized.current = true;
-      void upload([initialFile]);
-    }
+    if (!ready || !given || began.current) return;
+    began.current = true;
+    void upload([given], true);
   }, [ready]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => {
-    if (!ready || !importArchive || initialized.current || !uid) return;
-    initialized.current = true;
-    setBusy("Opening your video…");
-    void (async () => {
-      try {
-        const archived = await archiveGet(uid, importArchive);
-        if (!archived?.home || archived.kind !== "video" || archived.link)
-          throw Error("Upload the original video file to edit it.");
-        const manifest = await loadManifest(
-          archived.home.classId,
-          archived.home.mediaId,
-        );
-        if (!manifest || manifest.kind === "link")
-          throw Error("This video is not available for editing.");
-        const url = await soundUrl(
-          archived.home.classId,
-          archived.home.mediaId,
-          manifest,
-        );
-        const response = await fetch(url);
-        if (!response.ok) throw Error("We couldn’t open this video.");
-        const blob = await response.blob();
-        await upload(
-          [new File([blob], archived.name, { type: blob.type })],
-          true,
-        );
-      } catch (e) {
-        say((e as Error).message);
-        setBusy("");
-      }
-    })();
-  }, [ready, importArchive, uid]); // eslint-disable-line react-hooks/exhaustive-deps
-  const save = async (move = true) => {
-    say("");
-    setBusy("Saving project…");
-    const snapshot = p;
-    try {
-      await saveProject(uid, projectId, snapshot);
-      if (projectRef.current === snapshot) setDirty(false);
-      if (move && !onBack && routeId === "new")
-        navigate(`/media/video/${projectId}`, { replace: true });
-      setProjects(await listProjects(uid));
-      return true;
-    } catch {
-      say("We couldn’t save the project. Keep this tab open and try again.");
-      return false;
-    } finally {
-      setBusy("");
-    }
+  const remove = () => {
+    if (!picked) return;
+    setTracks((t) => ({ ...t, clips: t.clips.filter((c) => c.id !== selected) }));
+    setSelected("");
   };
+  const ripple = () => {
+    if (!picked) return;
+    edit(rippleDelete(p, selected));
+    setSelected("");
+  };
+  const canSplit = !!picked && head > picked.at + 0.02 && head < end(picked) - 0.02;
+  const split = () => canSplit && setTracks((t) => ({ ...t, clips: t.clips.flatMap((c) => (c.id === selected ? splitClip(c, head) : [c])) }));
+  const duplicate = () => picked && pickedTrack && addClip(pickedTrack.id, { ...picked, id: newId(), at: end(picked) });
+  const copy = () => { if (picked && pickedTrack) clipboard.current = { clip: structuredClone(picked), kind: pickedTrack.kind }; };
+  const cut = () => { copy(); remove(); };
+  const paste = () => {
+    const c = clipboard.current, target = c && trackFor(c.kind);
+    if (c && target) addClip(target.id, { ...c.clip, id: newId(), at: head });
+  };
+  const canDetach = pickedTrack?.kind === "video" && !!picked?.asset && pickedAsset?.kind === "video";
+  const addCaption = () => {
+    const target = trackFor("caption");
+    if (target) addClip(target.id, { ...clipFor({ id: "", duration: 4 } as VideoAsset, head), text: "Your caption", y: 0.85 });
+    else say("Add a caption track first: Add, then Caption track.");
+  };
+  const addTrack = (kind: VideoTrack["kind"]) => edit({ ...p, tracks: [...p.tracks, track(kind, `${KIND_NAMES[kind]} ${p.tracks.filter((t) => t.kind === kind).length + 1}`)] });
+  const moveTrack = (id: string, by: -1 | 1) => {
+    const tracks = [...p.tracks], i = tracks.findIndex((t) => t.id === id);
+    if (!tracks[i + by]) return;
+    [tracks[i], tracks[i + by]] = [tracks[i + by], tracks[i]];
+    edit({ ...p, tracks });
+  };
+  const rename = async (t: VideoTrack) => {
+    const name = (await askText("Track name", t.name, { ok: "Rename" }))?.trim();
+    if (name) edit({ ...projectRef.current, tracks: projectRef.current.tracks.map((x) => (x.id === t.id ? { ...x, name: name.slice(0, 80) } : x)) });
+  };
+
+  // ---- The timeline
+  const [vw, setVw] = useState(800), [scroll, setScroll] = useState(0);
+  const [zoom, setZoom] = useState<number | null>(null); // pixels a second; null shows it all
+  const [held, setHeld] = useState<number | null>(null); // while a clip is dragged, the scale stays put
+  useEffect(() => {
+    const el = scroller.current;
+    if (!el) return;
+    const o = new ResizeObserver(() => setVw(Math.max(100, el.clientWidth - HEAD_W)));
+    o.observe(el);
+    return () => o.disconnect();
+  }, []);
+  const fit = vw / Math.max(20, long * 1.08), pps = held ?? (zoom === null ? fit : Math.max(fit, zoom));
+  const view = (next: number, to: number) => {
+    const el = scroller.current;
+    setZoom(next <= fit * 1.01 ? null : next);
+    requestAnimationFrame(() => el && (el.scrollLeft = to));
+  };
+  // Around the pointer (at), or keeping the playhead where it is, as in the Recording editor.
+  const zoomTo = (by: number, at?: number) => {
+    const next = Math.max(fit, Math.min(160, pps * by));
+    view(next, at === undefined ? keepPlace({ head, scroll, width: vw, pps, next }) : Math.max(0, ((at - HEAD_W + scroll) / pps) * next - (at - HEAD_W)));
+  };
+  const zoomFit = () => {
+    if (!picked) return;
+    const f = fitStretch(picked.at, picked.at + length(picked), vw, { min: fit, max: 160 });
+    view(f.pps, f.scroll);
+  };
+  const wheel = (e: WheelEvent) => {
+    const by = zoomWheel(e);
+    if (!by) return;
+    e.preventDefault();
+    zoomTo(by, e.clientX - scroller.current!.getBoundingClientRect().left);
+  };
+  // While it plays, the timeline follows.
+  useEffect(() => {
+    const el = scroller.current;
+    if (playing && el && (head * pps < el.scrollLeft || head * pps > el.scrollLeft + vw - 24)) el.scrollLeft = Math.max(0, head * pps - 24);
+  }, [head]); // eslint-disable-line react-hooks/exhaustive-deps
+  const width = Math.max(vw, (long + (zoom === null ? 0 : 10)) * pps);
+  const seek = (t: number) => {
+    if (making?.stage === "record") return;
+    engine.current?.seek(t);
+    if (playing) void engine.current?.play(Math.max(0, Math.min(long, t)));
+  };
+  const scrub = (e: ReactPointerEvent) => {
+    if (e.button !== 0) return;
+    const at = (x: number) => (x - scroller.current!.getBoundingClientRect().left - HEAD_W + scroller.current!.scrollLeft) / pps;
+    if (e.clientX < scroller.current!.getBoundingClientRect().left + HEAD_W) return;
+    engine.current?.pause();
+    engine.current?.seek(at(e.clientX));
+    const move = (ev: PointerEvent) => engine.current?.seek(at(ev.clientX));
+    const up = () => {
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", up);
+    };
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", up);
+  };
+  useEffect(() => {
+    if (engine.current) engine.current.range = !loop ? null : picked ? { a: picked.at, b: end(picked) } : { a: 0, b: long };
+  });
   const play = () => {
     if (playing) {
       engine.current?.pause();
       setPlaying(false);
-    } else {
-      setPlaying(true);
-      void engine.current?.play(head >= duration(p) ? 0 : head).catch((e) => {
-        setPlaying(false);
-        say(e.message);
-      });
+      return;
     }
-  };
-  const remove = () => {
-    if (!picked) return;
-    edit({
-      ...p,
-      tracks: p.tracks.map((t) => ({
-        ...t,
-        clips: t.clips.filter((c) => c.id !== selected),
-      })),
-    });
-    setSelected("");
-  };
-  const split = () => {
-    if (!picked) return;
-    edit({
-      ...p,
-      tracks: p.tracks.map((t) => ({
-        ...t,
-        clips: t.clips.flatMap((c) =>
-          c.id === selected ? splitClip(c, head) : [c],
-        ),
-      })),
+    if (!ready || !long) return;
+    const part = engine.current?.range;
+    const at = part && (head < part.a || head >= part.b - 0.05) ? part.a : head >= long - 0.01 ? 0 : head;
+    setPlaying(true);
+    void engine.current?.play(at).catch((e) => {
+      setPlaying(false);
+      say(e.message);
     });
   };
   const drag = (
     e: ReactPointerEvent,
     c: VideoClip,
     tr: VideoTrack,
-    mode: "move" | "in" | "out",
+    side: "move" | "l" | "r",
   ) => {
-    if (exportProgress !== null) return;
+    if (locked || e.button !== 0) return;
     e.preventDefault();
     e.stopPropagation();
-    (e.currentTarget.closest("button") as HTMLButtonElement | null)?.focus();
+    (e.currentTarget as HTMLElement).closest<HTMLElement>("button")?.focus();
     setSelected(c.id);
-    setSelectedTrack(tr.id);
+    chooseTrack(tr.id);
     engine.current?.pause();
+    const mode = side === "l" ? "in" : side === "r" ? "out" : "move";
     const start = e.clientX,
+      per = pps,
       original = projectRef.current;
     const source = assets.find((a) => a.id === c.asset);
     const speed = c.speed || 1;
-    past.current.push(original);
-    future.current = [];
+    let moved = false;
     const move = (ev: PointerEvent) => {
-      const dt = (ev.clientX - start) / zoom;
+      const dt = (ev.clientX - start) / per;
       let next = { ...c };
       let to = tr.id;
       if (mode === "move") {
@@ -492,87 +471,35 @@ export function VideoEditor({ initialFile, classId, onSaved, onBack }: Props) {
         })),
       };
       if (validProject(project)) {
+        if (!moved) {
+          if (Math.abs(ev.clientX - start) < 3) return;
+          moved = true;
+          remember(original);
+          setHeld(per);
+        }
         setP(project);
         setDirty(true);
       }
     };
     const up = () => {
+      setHeld(null);
       document.removeEventListener("pointermove", move);
       document.removeEventListener("pointerup", up);
     };
     document.addEventListener("pointermove", move);
     document.addEventListener("pointerup", up);
   };
-  const exportVideo = async (saveToLibrary: boolean) => {
-    if (!engine.current) return;
-    setExportProgress(0);
-    say("");
-    try {
-      const blob = await engine.current.export(setExportProgress);
-      if (saveToLibrary && blob.size > 100 * 1024 * 1024)
-        throw Error(
-          "This export is over 100 MB. Download it, or shorten the video before saving it to the library.",
-        );
-      if (saveToLibrary) {
-        setBusy("Saving the finished video…");
-        const space = classId || `user:${uid}`,
-          result = await saveSound(space, blob, {
-            title: p.title,
-            duration: duration(p),
-          });
-        await updateDoc(mediaDoc(space, result.mediaId), { video: true });
-        const archiveId = await archiveAdd(uid, {
-          name: p.title,
-          kind: "video",
-          folder: await resourceFolderForClass(uid,space),
-          tags: [],
-          size: blob.size,
-          home: { classId: space, mediaId: result.mediaId },
-          duration: duration(p),
-        });
-        const assetId = await saveAsset(blob, {
-          owner: uid,
-          ownerName,
-          name: p.title,
-          kind: "video",
-          duration: duration(p),
-          description: "Edited video",
-          voice: "",
-          org: "",
-          readers: [],
-        });
-        say(
-          `Finished video saved to your resources library and video library.`,
-        );
-        onSaved?.({ mediaId: result.mediaId, archiveId, title: p.title });
-        void assetId;
-      } else {
-        const url = URL.createObjectURL(blob),
-          a = document.createElement("a");
-        a.href = url;
-        a.download = `${p.title.replace(/[\\/:*?"<>|]/g, "-")}.${blob.type.includes("mp4") ? "mp4" : "webm"}`;
-        a.click();
-        setTimeout(() => URL.revokeObjectURL(url), 10000);
-        say("Video exported.");
-      }
-    } catch (e) {
-      say((e as Error).message);
-    } finally {
-      setExportProgress(null);
-      setBusy("");
-    }
-  };
   const freezeFrame = async () => {
     engine.current?.pause();
     if (!canvas.current) return;
-    setBusy("Saving pause frame…");
+    setBusy("Holding the picture…");
     try {
       const at = head,
         snapshot = projectRef.current;
       const blob = await new Promise<Blob>((resolve, reject) =>
         canvas.current!.toBlob(
           (b) =>
-            b ? resolve(b) : reject(Error("Could not capture this frame.")),
+            b ? resolve(b) : reject(Error("We couldn’t take that picture. Move the playhead and try again.")),
           "image/png",
         ),
       );
@@ -588,10 +515,10 @@ export function VideoEditor({ initialFile, classId, onSaved, onBack }: Props) {
         readers: [],
       });
       if (projectRef.current !== snapshot)
-        throw Error("The project changed. Capture the frame again.");
+        throw Error("The video changed while we did that. Try again.");
       edit(insertPause(snapshot, at, asset));
       say(
-        "A three-second pause and question have been added. Edit the question in Clip settings.",
+        "A three-second pause with a question is on the timeline. Change its words in Clip settings.",
       );
     } catch (e) {
       say((e as Error).message);
@@ -599,968 +526,463 @@ export function VideoEditor({ initialFile, classId, onSaved, onBack }: Props) {
       setBusy("");
     }
   };
-  const addCaption = () => {
-    const target = p.tracks.find((t) => t.kind === "caption");
-    if (!target) return;
-    const c = {
-      ...clipFor({ id: "", duration: 4 } as VideoAsset, head),
-      text: "Your caption",
-      y: 0.85,
-    };
-    edit({
-      ...p,
-      tracks: p.tracks.map((t) =>
-        t.id === target.id ? { ...t, clips: [...t.clips, c] } : t,
-      ),
-    });
-    setSelected(c.id);
-  };
+
+  // ---- Recording a voice-over
+  const recorder = useRef<MediaRecorder>();
   const record = async () => {
+    if (recorder.current?.state === "recording") return recorder.current.stop();
+    if (locked) return;
     engine.current?.pause();
-    setBusy("Recording voice-over…");
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      const r = new MediaRecorder(stream),
-        chunks: Blob[] = [];
+      const r = new MediaRecorder(stream), chunks: Blob[] = [];
       r.ondataavailable = (e) => chunks.push(e.data);
       r.onstop = () => {
         stream.getTracks().forEach((t) => t.stop());
+        recorder.current = undefined;
         if (!alive.current) return;
-        const blob = new Blob(chunks, { type: r.mimeType });
-        void upload([new File([blob], "Voice-over.webm", { type: blob.type })]);
+        setTakeAt(null);
+        void upload([new File(chunks, "Voice-over.webm", { type: r.mimeType })]);
       };
+      if (!alive.current) return stream.getTracks().forEach((t) => t.stop());
       r.start();
       recorder.current = r;
-      setBusy("Recording… Press Stop recording when finished.");
+      say("");
+      setTakeAt(Date.now());
     } catch {
-      say("We couldn’t start the microphone. Check browser permissions.");
-      setBusy("");
+      say("We couldn’t use your microphone. Allow it in your browser’s settings for this site, then try again.");
     }
   };
-  const recorder = useRef<MediaRecorder>();
-  const alive = useRef(true);
+  const [, tick] = useState(0);
   useEffect(() => {
-    alive.current = true;
-    return () => {
-      alive.current = false;
+    if (takeAt === null) return;
+    const t = window.setInterval(() => tick((n) => n + 1), 250);
+    return () => window.clearInterval(t);
+  }, [takeAt]);
+  useEffect(
+    () => () => {
       const r = recorder.current;
-      if (r?.state === "recording") {
-        r.onstop = null;
-        r.stop();
-        r.stream.getTracks().forEach((t) => t.stop());
+      if (r?.state !== "recording") return;
+      r.onstop = null;
+      r.stop();
+      r.stream.getTracks().forEach((t) => t.stop());
+    },
+    [],
+  );
+
+  // ---- Saving
+  // address: whether this page takes the video's own address (not when it is about to close).
+  const busySaving = useRef(false), saveAgain = useRef<() => void>();
+  const save = async (address = true, as: { id: string; project: VideoProject } = { id: projectId, project: projectRef.current }) => {
+    if (!ready || !uid) return false;
+    busySaving.current = true;
+    const now = projectRef.current;
+    say("");
+    setSaving(true);
+    try {
+      await saveProject(uid, as.id, as.project);
+      if (projectRef.current === now) setDirty(false);
+      setKept(true);
+      if (address && !onSaved && routeId !== as.id) {
+        becomes(as.id);
+        navigate(`/media/video/${as.id}`, { replace: true, state: from ? { from } : undefined });
       }
-    };
-  }, []);
-  const duplicate = () => {
-    if (picked)
-      edit({
-        ...p,
-        tracks: p.tracks.map((t) =>
-          t.id === pickedTrack?.id
-            ? {
-                ...t,
-                clips: [
-                  ...t.clips,
-                  { ...picked, id: newId(), at: end(picked) },
-                ],
-              }
-            : t,
-        ),
-      });
+      return true;
+    } catch {
+      say("We couldn’t save this just now. Check your connection and try again. Your work is still here.");
+      return false;
+    } finally {
+      setSaving(false);
+      busySaving.current = false;
+    }
   };
+  // Ctrl S while the last Save is still going, or while the video is still opening: saved straight after.
+  saveAgain.current = () => void save();
+  const saveKey = async () => {
+    for (let i = 0; (busySaving.current || !readyRef.current) && alive.current && i < 300; i++) await new Promise((ok) => setTimeout(ok, 100));
+    if (alive.current && dirtyRef.current) saveAgain.current?.();
+  };
+  const saveAsNew = async () => {
+    const title = (await askText("Save as a new video. The new video goes to My Files. This one stays as it is.", nextVersion(p.title), { ok: "Save as a new video" }))?.trim().slice(0, 160);
+    if (!title) return;
+    const id = newId(), project = { ...p, title };
+    if (!(await save(true, { id, project }))) return;
+    setProjectId(id);
+    setP(project);
+    setDirty(false);
+  };
+  const discard = async () => {
+    if (!kept) {
+      if (dirty && !(await askDiscard("video"))) return;
+      free();
+      return exit();
+    }
+    if (dirty && (await askGoBack())) reopen();
+  };
+  const exit = () => (onBack ? onBack() : navigate(from?.to ?? "/media", { state: from?.state }));
+  const free = useUnloadWarning(dirty || !!making || takeAt !== null);
+  const leave = async (go: () => void) => {
+    if (making?.stage === "record") return;
+    if (dirty) {
+      const a = await askLeave("video");
+      if (a === "stay" || (a === "save" && !(await save(false)))) return;
+    }
+    go();
+  };
+  useLeaveGuard(dirty, (go) => void leave(go));
+  const goTo = (to: string) => void leave(() => navigate(to));
+  const newMedia = (k: NewKind) => {
+    setAsking(false);
+    if (k === "together") return setTogether(true);
+    goTo(k === "video" ? "/media/video/new" : "/media/recording/new");
+  };
+
+  // ---- Finishing
+  const openFinish = () => {
+    if (!ready || locked || !long) return;
+    if (making) return say("A video is still being made. You can finish again when it’s ready.");
+    engine.current?.pause();
+    setFinishing(true);
+  };
+  const finish = async (choices: FinishChoices) => {
+    setFinishing(false);
+    if (!engine.current) return;
+    let project = p;
+    say("");
+    setAway(false);
+    setMaking({ stage: "record", p: 0, seconds: long });
+    try {
+      if (choices.library) {
+        // Taking the place of a video this project plays: the project keeps the one it has, in its own media.
+        if (choices.replace && before?.home) {
+          const was = mediaAsset(before.home.classId, before.home.mediaId);
+          if (project.tracks.some((t) => t.clips.some((c) => c.asset === was))) {
+            const id = await saveAsset(await assetBlob(was), { ...fileMeta, name: before.name, kind: "video", duration: before.duration ?? 0 });
+            const swap = (x: VideoProject) => ({ ...x, tracks: x.tracks.map((t) => ({ ...t, clips: t.clips.map((c) => (c.asset === was ? { ...c, asset: id } : c)) })) });
+            project = swap(project);
+            past.current = past.current.map(swap);
+            future.current = future.current.map(swap);
+            setP(project);
+            projectRef.current = project;
+            engine.current.update(project);
+          }
+        }
+        // The finished video opens this project again, so it is saved first.
+        await saveProject(uid, projectId, project);
+        setKept(true);
+        if (projectRef.current === project) setDirty(false);
+      }
+      const made = await makeVideo({ engine: engine.current, project, projectId, choices, uid, space: classId || `user:${uid}`, before, progress: (m) => alive.current && setMaking(m) });
+      if (!alive.current) showToast(made.said);
+      else {
+        setMessage("");
+        setDone(made.said + (made.archiveId ? "|" + project.title : ""));
+        if (!onSaved && made.archiveId && routeId !== projectId) {
+          becomes(projectId);
+          navigate(`/media/video/${projectId}`, { replace: true, state: from ? { from } : undefined });
+        }
+      }
+      if (made.mediaId && made.archiveId) onSaved?.({ mediaId: made.mediaId, archiveId: made.archiveId, title: project.title });
+    } catch (e) {
+      if (alive.current) say((e as Error).message);
+      else showToast((e as Error).message);
+    } finally {
+      if (alive.current) setMaking(null);
+    }
+  };
+
+  // ---- Keys
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        setShowShortcuts(false);
-        setSharing(null);
-        setLeaving(false);
-        document
-          .querySelectorAll(".vx details.vx-tools-menu[open]")
-          .forEach((el) => el.removeAttribute("open"));
-        return;
-      }
-      if (
-        showShortcuts ||
-        sharing ||
-        leaving ||
-        (e.target as HTMLElement).closest("[role=dialog]")
-      )
-        return;
-      const mod = e.metaKey || e.ctrlKey,
-        k = e.key.toLowerCase(),
-        field = (e.target as HTMLElement).closest(
-          "input,textarea,select,[contenteditable=true]",
-        );
+      if (e.defaultPrevented) return;
+      if (e.key === "Escape") return setKeysOpen(false);
+      const on = e.target as HTMLElement;
+      if (sharing || asking || together || finishing || (making && !away) || (on.closest("[role=dialog]") && !on.closest(".sx-full, .sx-keys")) || on.closest("[role=menu]") || document.querySelector(".ask-scrim")) return;
+      const mod = e.metaKey || e.ctrlKey, k = e.key.toLowerCase(), field = on.closest("input:not([type=range]),textarea,select,[contenteditable=true]");
       if (mod && k === "s") {
         e.preventDefault();
-        if (!busy && exportProgress === null) void save();
+        if (locked) return;
+        if (busySaving.current || !ready) void saveKey();
+        else void save();
         return;
       }
-      if (field || busy || exportProgress !== null) return;
+      if (mod && k === "e") {
+        e.preventDefault(), e.stopPropagation();
+        openFinish();
+        return;
+      }
+      if (field || e.altKey) return;
+      // An open list, the menus, a slider and the edges of the panels have their own arrows, Home and End.
+      if (on.closest("[role=listbox], [aria-haspopup=listbox][aria-expanded=true]")) return;
+      if (/^(Arrow|Home$|End$)/.test(e.key) && on.closest("input, [role=separator], [role=menubar]")) return;
+      if (!mod && k === "r") {
+        e.preventDefault(), e.stopPropagation();
+        void record();
+        return;
+      }
+      if (locked) return;
       let handled = true;
       if (mod && k === "z") e.shiftKey ? redo() : undo();
+      else if (mod && k === "y") redo();
       else if (mod && k === "b") split();
       else if (mod && k === "d") duplicate();
-      else if (mod && (k === "c" || k === "x")) {
-        if (picked && pickedTrack) {
-          clipboard.current = {
-            clip: structuredClone(picked),
-            kind: pickedTrack.kind,
-          };
-          if (k === "x") remove();
-        }
-      } else if (mod && k === "v") {
-        const copy = clipboard.current;
-        if (copy) {
-          const target =
-            p.tracks.find(
-              (t) => t.id === selectedTrack && t.kind === copy.kind,
-            ) || p.tracks.find((t) => t.kind === copy.kind);
-          if (target) {
-            const clip = { ...copy.clip, id: newId(), at: head };
-            edit({
-              ...p,
-              tracks: p.tracks.map((t) =>
-                t.id === target.id ? { ...t, clips: [...t.clips, clip] } : t,
-              ),
-            });
-            setSelected(clip.id);
-          }
-        }
-      } else if (mod && k === "y") redo();
-      else if (mod && k === "e") void exportVideo(false);
+      else if (mod && k === "c") copy();
+      else if (mod && k === "x") cut();
+      else if (mod && k === "v") paste();
+      else if (mod) handled = false;
       else if (e.key === " ") {
-        const button = (e.target as HTMLElement).closest("button");
-        if (button && !button.classList.contains("vx-clip")) return;
+        const button = on.closest("button, a, summary, input");
+        if (button && !button.classList.contains("sx-clip")) return;
         play();
-      } else if (e.key === "Home") engine.current?.seek(0);
-      else if (e.key === "End") engine.current?.seek(duration(p));
-      else if (e.key === "ArrowLeft" || e.key === "ArrowRight")
-        engine.current?.seek(
-          head + (e.key === "ArrowLeft" ? -1 : 1) * (e.shiftKey ? 1 : 0.1),
-        );
-      else if (e.key === "Delete" || e.key === "Backspace")
-        e.shiftKey ? edit(rippleDelete(p, selected)) : remove();
-      else if (!mod && k === "c") addCaption();
-      else if (!mod && k === "m") {
-        const target =
-          pickedTrack || p.tracks.find((t) => t.id === selectedTrack);
-        if (target)
-          edit({
-            ...p,
-            tracks: p.tracks.map((t) =>
-              t.id === target.id ? { ...t, mute: !t.mute } : t,
-            ),
-          });
-      } else if (e.key === "+" || e.key === "=")
-        setZoom((z) => Math.min(160, z + 8));
-      else if (e.key === "-") setZoom((z) => Math.max(8, z - 8));
-      else if (e.key === "?") setShowShortcuts(true);
+      } else if (e.key === "Home") seek(0);
+      else if (e.key === "End") seek(long);
+      else if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
+        seek(head + (e.key === "ArrowLeft" ? -1 : 1) * (e.shiftKey ? 1 : 0.1));
+      } else if (e.key === "Delete" || e.key === "Backspace") e.shiftKey ? ripple() : remove();
+      else if (k === "c") addCaption();
+      else if (k === "l") setLoop((v) => !v);
+      else if (k === "m" || k === "s") {
+        const t = pickedTrack || p.tracks.find((x) => x.id === selectedTrack);
+        if (t && t.kind !== "caption") setTrack(t.id, k === "m" ? { mute: !t.mute } : { solo: !t.solo });
+      } else if (e.key === "+" || e.key === "=") zoomTo(1.6);
+      else if (e.key === "-") zoomTo(1 / 1.6);
+      else if (k === "z") zoomFit();
+      else if (e.key === "?") setKeysOpen((v) => !v);
       else handled = false;
-      if (handled) e.preventDefault();
+      if (handled) e.preventDefault(), e.stopPropagation();
     };
-    window.addEventListener("keydown", key);
-    return () => window.removeEventListener("keydown", key);
+    // Before the app's own keys (? and two-letter ones), as in the Recording editor.
+    window.addEventListener("keydown", key, true);
+    return () => window.removeEventListener("keydown", key, true);
   });
-  const exit = () => {
-    if (goBack.current) goBack.current();
-    else if (onBack) onBack();
-    else navigate(from?.to ?? "/media", { state: from?.state });
+
+  const setVideo = (patch: Partial<Pick<VideoProject, "width" | "height" | "background">>, together = "") => edit({ ...p, ...patch }, together);
+  const showSize = () => {
+    setSelected("");
+    setTrackOpen(false);
+    requestAnimationFrame(() => inspector.current?.querySelector<HTMLElement>(".sx-insp button, .sx-insp input")?.focus());
   };
-  // Leaving saves the project first. Only if that fails is there something to decide.
-  const goBack = useRef<(() => void) | null>(null);
-  const finish = async (go: (() => void) | null = null) => {
-    goBack.current = go;
-    if (!dirty || (await save(false))) exit();
-    else setLeaving(true);
-  };
-  useLeaveGuard(dirty, (go) => void finish(go));
-  const timelineWidth = Math.max(900, (duration(p) + 10) * zoom);
-  const locked = !!busy || exportProgress !== null;
+  const recording = takeAt !== null;
+  const recordTool = { label: recording ? "Stop recording" : "Record a voice-over", hint: "R", icon: recording ? "videoStop" : "mic", disabled: locked, run: () => void record() };
+  const menus: { label: string; items: DocumentMenuItem[] }[] = [
+    { label: "File", items: [
+      ...(onSaved ? [] : [
+        { label: "New…", icon: "plus", run: () => setAsking(true) },
+        { label: "Open from the list…", icon: "folder", run: () => goTo("/media?show=videos") },
+        "sep" as const,
+      ]),
+      { label: "Save", icon: "videoSave", hint: keyLabel("Mod+S"), disabled: !ready || locked || saving, run: () => void save() },
+      { label: "Save as a new video…", icon: "copyall", disabled: !ready || locked || saving, run: () => void saveAsNew() },
+      { label: "Video size and background…", icon: "landscape", disabled: locked, run: showSize },
+      { label: "Finish the video…", icon: "export", hint: keyLabel("Mod+E"), disabled: !ready || locked || !long, run: openFinish },
+      "sep",
+      { label: "Discard changes", icon: "trash", danger: true, disabled: locked || (kept && !dirty), run: () => void discard() },
+    ] },
+    { label: "Edit", items: [
+      { label: "Undo", icon: "undo", hint: keyLabel("Mod+Z"), disabled: locked || !past.current.length, run: undo },
+      { label: "Redo", icon: "redo", hint: keyLabel("Mod+Y"), disabled: locked || !future.current.length, run: redo },
+      "sep",
+      { label: "Cut", icon: "cut", hint: keyLabel("Mod+X"), disabled: locked || !picked, run: cut },
+      { label: "Copy", icon: "copy", hint: keyLabel("Mod+C"), disabled: !picked, run: copy },
+      { label: "Paste", icon: "paste", hint: keyLabel("Mod+V"), disabled: locked || !clipboard.current, run: paste },
+      { label: "Duplicate", icon: "duplicate", hint: keyLabel("Mod+D"), disabled: locked || !picked, run: duplicate },
+      { label: "Split at the playhead", icon: "videoSplit", hint: keyLabel("Mod+B"), disabled: locked || !canSplit, run: split },
+      { label: "Detach the sound", icon: "videoDetach", disabled: locked || !canDetach, run: () => edit(detachAudio(p, selected)) },
+      "sep",
+      { label: "Delete", icon: "trash", hint: "Del", disabled: locked || !picked, run: remove },
+      { label: "Ripple delete", icon: "videoRipple", hint: "Shift+Del", keys: ["close the gap", "remove"], disabled: locked || !picked, run: ripple },
+      "sep",
+      { label: "Reset the panels", icon: "settings", keys: ["layout"], run: () => { panels.reset(); setShut(false); } },
+    ] },
+    { label: "Add", items: [
+      { label: "Upload media…", icon: "upload", disabled: locked, run: () => sourceInput.current?.click() },
+      recordTool,
+      { label: "Caption", icon: "videoCaptions", hint: "C", disabled: locked, run: addCaption },
+      { label: "Pause for a question", icon: "videoPause", disabled: locked || !long || p.tracks.length > 28, run: () => void freezeFrame() },
+      "sep",
+      ...(["video", "audio", "caption"] as const).map((kind) => ({ label: `${KIND_NAMES[kind]} track`, icon: kind === "video" ? "video" : kind === "audio" ? "music" : "videoCaptions", disabled: locked || p.tracks.length >= 30, run: () => addTrack(kind) })),
+    ] },
+  ];
+  const openTrack = trackOpen && !picked ? p.tracks.find((t) => t.id === selectedTrack) : undefined;
+  const soloed = p.tracks.some((t) => t.solo);
+  const [doneText, doneTitle] = done.split("|");
+  const card = (a: VideoAsset) => (
+    <article key={a.id}>
+      {a.description === "Finished video" ? <span className="vx-thumb"><UiIcon name="video" size={26} /></span> : <AssetPreview asset={a} />}
+      <b>{a.name}</b>
+      <small>{a.kind === "image" ? "Still image · no motion" : `${KIND_NAMES[a.kind as "video"] ?? a.kind} · ${time(a.duration)}`}</small>
+      <VideoButton icon="none" disabled={locked} onClick={() => addAsset(a)}>{a.kind === "image" ? "Add still image" : "Add to timeline"}</VideoButton>
+      {a.owner === uid && (
+        <VideoButton
+          icon="none"
+          onClick={() => {
+            setSharing(a);
+            setShareOrg(!!a.org);
+            setReaders(a.readers);
+          }}
+        >
+          Share
+        </VideoButton>
+      )}
+    </article>
+  );
   return (
-    <div className="daw sx vx" aria-label="Media Editor: video" data-own-keys="" style={panels.style}>
-      <header className="sx-bar">
-        <EditorMark
-          kind="video"
-          where={onBack ? place : fromFile ? "My Files" : "Being made"}
-          saved={
-            dirty
-              ? "Unsaved changes"
-              : routeId === "new" || (!routeId && !!onBack && !projects.some((x) => x.id === projectId))
-                ? "Not saved yet"
-                : "Saved"
-          }
-          back={{
+    <div className="daw sx vx" role="region" aria-label="Media Editor: video" data-own-keys="" style={panels.style}>
+      <EditorBar
+        mark={{
+          kind: "video",
+          where: (onBack ? place : fromFile ? "My Files" : "Being made") + (simulated ? " · Test preview" : ""),
+          saved: saving ? "Saving…" : dirty ? "Unsaved changes" : kept ? "Saved" : "Not saved yet",
+          back: {
             to: from?.to ?? "/media",
             state: from?.state,
             label: `Back to ${onBack ? "where you were" : from?.label ?? "Media Editor"}`,
             onClick: (e) => {
               e.preventDefault();
-              void finish();
+              void leave(exit);
             },
-          }}
-        >
-        <input
-          className="sx-name"
-          aria-label="Video name"
-          size={Math.max(8, p.title.length + 1)}
-          value={p.title}
-          maxLength={160}
-          onChange={(e) => edit({ ...p, title: e.target.value })}
-        />
-        </EditorMark>
-        {simulated && (
-          <span
-            className="vx-test-badge"
-            title="Some media services are simulated in this local test preview."
-          >
-            Test preview
-          </span>
-        )}
-        <span className="sx-fill" />
-        {/* What you can do here: Shortcuts, Save, Export (Export, Add to library). The mark at the left leaves. */}
-        <span className="sx-tools">
-          <EditorTool
-            iconOnly
-            icon="videoKeyboard"
-            label="Shortcuts"
-            tip="Shortcuts (?)"
-            onClick={() => setShowShortcuts(true)}
-          />
-          <EditorTool
-            icon="videoSave"
-            label="Save"
-            name="Save project"
-            tip="Save project (⌘/Ctrl S)"
-            disabled={!ready || locked}
-            onClick={() => void save()}
-          />
-          <EditorTool
-            primary
-            icon="export"
-            label="Export"
-            tip="Export the video, or add it to your library"
-            disabled={!ready || locked || !duration(p)}
-            menu={() => [
-              { label: "Export video", icon: "export", hint: "⌘/Ctrl E", onClick: () => void exportVideo(false) },
-              { label: "Add to library", icon: "archive", onClick: () => void exportVideo(true) },
-            ]}
-          />
-        </span>
-        <EditorBarYours />
-      </header>
-      {(message || libraryError) && (
+          },
+        }}
+        name={<input className="sx-name" aria-label="Video name" size={Math.max(8, p.title.length + 1)} value={p.title} maxLength={160} disabled={locked} onChange={(e) => edit({ ...p, title: e.target.value }, "title")} />}
+        menus={<DocumentMenuBar label="Video menus" menus={menus} onShortcuts={() => setKeysOpen(true)} />}
+        keys={{ open: keysOpen, set: setKeysOpen, groups: KEYS }}
+        tools={<>
+          <EditorTool icon={recording ? "videoStop" : "mic"} label={recording ? "Stop" : "Record"} name={recording ? "Stop recording" : "Record a voice-over"} tip={recording ? "Stop recording (R)" : "Record a voice-over (R)"} active={recording} className={recording ? "sx-tool-rec" : undefined} disabled={!ready || locked} onClick={() => void record()} />
+          <EditorTool icon="export" label="Finish" tip={`Finish the video (${keyLabel("Mod+E")})`} disabled={!ready || locked || !long} onClick={openFinish} />
+        </>}
+        save={{ disabled: !ready || locked || saving, tip: `Save (${keyLabel("Mod+S")})`, onClick: () => void save() }}
+        more={{ label: "More: save as, discard changes", menu: () => [
+          { label: "Save as a new video…", icon: "copyall", disabled: !ready || locked || saving, onClick: () => void saveAsNew() },
+          "sep",
+          { label: "Discard changes", icon: "trash", danger: true, disabled: locked || (kept && !dirty), onClick: () => void discard() },
+        ] }}
+      />
+      {(message || done || libraryError || (making && away)) && (
         <div role="status" className="vx-message">
-          {message || libraryError}
-          <VideoButton onClick={() => say("")} aria-label="Dismiss message">
-            ×
-          </VideoButton>
+          <span>{making && away ? `${makingWords(making)}…` : message || doneText || libraryError}</span>
+          {making && away && making.stage !== "convert" && <progress max={1} value={making.p} aria-label="Making your video" />}
+          {done && !(making && away) && doneTitle !== undefined && <Link to={`/my-files?show=files&q=${encodeURIComponent(doneTitle)}`} onClick={(e) => { if (dirty) { e.preventDefault(); goTo(`/my-files?show=files&q=${encodeURIComponent(doneTitle)}`); } }}>Open in My Files</Link>}
+          {(message || done) && !(making && away) && <button type="button" className="sx-x" aria-label="Dismiss message" onClick={() => say("")}>×</button>}
         </div>
       )}
-      {exportProgress !== null && (
-        <div className="vx-message">
-          Exporting · {Math.round(exportProgress * 100)}% · Keep this tab
-          visible.
-          <progress max={1} value={exportProgress} />
-          <VideoButton onClick={() => engine.current?.cancelExport()}>
-            Cancel export
-          </VideoButton>
-        </div>
-      )}
-      <div className={"vx-workspace" + (picked ? "" : " no-selection")}>
-        <aside className="vx-left">
-          <div className="vx-tabs"><strong>Media</strong></div>
-          <div className="vx-side-body">
+      <input ref={sourceInput} type="file" multiple accept="video/*,audio/*,image/*" hidden onChange={(e) => { void upload(Array.from(e.target.files || [])); e.target.value = ""; }} />
+      <div className={"vx-workspace" + (shut ? " panel-shut" : "")}>
+        <nav className="vx-rail" aria-label="Panels">
+          <button type="button" aria-expanded={!shut} onClick={() => setShut((v) => !v)}><UiIcon name="folder" size={18} />Media</button>
+        </nav>
+        {!shut && (
+          <>
+            <aside className="vx-left" aria-label="Media">
+              <div className="vx-side-body" tabIndex={0} role="group" aria-label="Your media">
+                <h2>Media</h2>
                 <div className="vx-actions">
-                  <VideoButton
-                    disabled={locked}
-                    onClick={() => sourceInput.current?.click()}
-                  >
-                    Upload media
-                  </VideoButton>
-                  <VideoButton disabled={locked} onClick={() => void record()}>
-                    Record voice-over
-                  </VideoButton>
-                  {recorder.current?.state === "recording" && (
-                    <VideoButton onClick={() => recorder.current?.stop()}>
-                      Stop recording
-                    </VideoButton>
-                  )}
+                  <VideoButton icon="upload" disabled={!ready || locked} onClick={() => sourceInput.current?.click()}>Upload media</VideoButton>
+                  <VideoButton icon={recording ? "videoStop" : "mic"} disabled={!ready || locked} onClick={() => void record()}>{recording ? "Stop recording" : "Record a voice-over"}</VideoButton>
                 </div>
-                <input
-                  ref={sourceInput}
-                  type="file"
-                  multiple
-                  accept="video/*,audio/*,image/*"
-                  hidden
-                  onChange={(e) => {
-                    void upload(Array.from(e.target.files || []));
-                    e.target.value = "";
-                  }}
-                />
-                <p className="vx-help">
-                  Add a file to the library, then place it on a track. Originals
-                  stay unchanged.
-                </p>
-                <label>
-                  Open a saved project
-                  <NSelect
-                    value=""
-                    disabled={dirty || locked}
-                    onChange={(e) => {
-                      if (e.target.value)
-                        window.location.href = `/media/video/${e.target.value}`;
-                    }}
-                  >
-                    <option value="">Choose a project</option>
-                    {projects.map((x) => (
-                      <option value={x.id} key={x.id}>
-                        {x.title}
-                      </option>
-                    ))}
-                  </NSelect>
-                </label>
-                <div className="vx-asset-grid">
-                  {assets
-                    .filter((a) => a.kind !== "character")
-                    .map((a) => (
-                      <article key={a.id}>
-                        <AssetPreview asset={a} />
-                        <b>{a.name}</b>
-                        <small>
-                          {a.kind === "image" ? "Still image · no motion" : `${a.kind} · ${time(a.duration)}`}
-                        </small>
-                        <VideoButton
-                          disabled={locked}
-                          onClick={() => addAsset(a)}
-                        >
-                          {a.kind === "image" ? "Add still image" : "Add to timeline"}
-                        </VideoButton>
-                        {a.owner === uid && (
-                          <VideoButton
-                            onClick={() => {
-                              setSharing(a);
-                              setShareOrg(!!a.org);
-                              setReaders(a.readers);
-                            }}
-                          >
-                            Share
-                          </VideoButton>
-                        )}
-                      </article>
-                    ))}
-                </div>
-          </div>
-        </aside>
-        <StudioDivider
-          label="Resize media library"
-          orientation="vertical"
-          value={panels.sizes.library}
-          min={180}
-          max={panels.limits.library}
-          onChange={(n) => panels.change("library", n)}
-          onReset={() => panels.change("library", 280)}
-        />
+                <p className="vx-help">Files you add stay here. Put one on the timeline when you need it. The file itself never changes.</p>
+                {media.length > 0 && <div className="vx-asset-grid">{media.map(card)}</div>}
+                {finished.length > 0 && (
+                  <>
+                    <h3>Finished videos</h3>
+                    <div className="vx-asset-grid">{finished.map(card)}</div>
+                  </>
+                )}
+              </div>
+            </aside>
+            <StudioDivider label="Resize the media panel" orientation="vertical" value={panels.sizes.library} min={180} max={panels.limits.library} onChange={(n) => panels.change("library", n)} onReset={() => panels.change("library", 280)} />
+          </>
+        )}
         <main className="vx-centre">
           <div className="vx-preview">
-            {!duration(p) && (
+            {!long && (
               <div className="vx-preview-empty">
                 <UiIcon name="video" size={34} />
-                <b>Your video preview</b>
-                <span>Upload a video or image to start editing.</span>
+                <b>Your video shows here</b>
+                <span>Upload a video or a picture, then add it to the timeline.</span>
               </div>
             )}
-            <canvas
-              ref={canvas}
-              aria-label="Video preview"
-              style={{ aspectRatio: `${p.width}/${p.height}` }}
-            />
-          </div>
-          <div className="daw-transport vx-transport">
-            <VideoButton
-              disabled={!ready || locked || !duration(p)}
-              onClick={play}
-              className="daw-play"
-              aria-label={playing ? "Pause" : "Play"}
-            >
-              {playing ? "Pause" : "Play"}
-            </VideoButton>
-            <VideoButton
-              className="daw-b"
-              aria-label="To the start"
-              disabled={exportProgress !== null}
-              onClick={() => {
-                engine.current?.pause();
-                engine.current?.seek(0);
-              }}
-            >
-              Start
-            </VideoButton>
-            <output className="daw-lcd">
-              <b>{time(head)}</b>
-              <span>/ {time(duration(p))}</span>
-            </output>
-            <label>
-              Canvas
-              <NSelect
-                value={`${p.width}x${p.height}`}
-                disabled={locked}
-                onChange={(e) => {
-                  const [width, height] = e.target.value.split("x").map(Number);
-                  edit({ ...p, width, height });
-                }}
-              >
-                <option>1280x720</option>
-                <option>720x1280</option>
-                <option>720x720</option>
-              </NSelect>
-            </label>
-            <label>
-              Background
-              <input
-                type="color"
-                value={p.background}
-                disabled={locked}
-                onChange={(e) => edit({ ...p, background: e.target.value })}
-              />
-            </label>
-          </div>
-          <input
-            type="range"
-            aria-label="Playhead"
-            min={0}
-            max={Math.max(0.1, duration(p))}
-            step={0.05}
-            value={head}
-            disabled={exportProgress !== null}
-            onChange={(e) => engine.current?.seek(Number(e.target.value))}
-          />
-          <div className="vx-tools">
-            <VideoButton
-              disabled={!past.current.length || locked}
-              onClick={undo}
-            >
-              Undo
-            </VideoButton>
-            <VideoButton
-              disabled={!future.current.length || locked}
-              onClick={redo}
-            >
-              Redo
-            </VideoButton>
-            <VideoButton disabled={!picked || locked} onClick={split}>
-              Split at playhead
-            </VideoButton>
-            <VideoButton disabled={!picked || locked} onClick={remove}>
-              Remove clip
-            </VideoButton>
-            <VideoButton disabled={locked} onClick={addCaption}>
-              Add caption
-            </VideoButton>
-            <details
-              className="vx-tools-menu"
-              onBlur={(e) => {
-                if (!e.currentTarget.contains(e.relatedTarget as Node))
-                  e.currentTarget.removeAttribute("open");
-              }}
-            >
-              <summary>
-                <UiIcon name="more" size={16} />
-                More tools
-              </summary>
-              <div
-                className="vx-tools-pop"
-                onClick={(e) =>
-                  e.currentTarget.parentElement?.removeAttribute("open")
-                }
-              >
-                <VideoButton
-                  disabled={locked || !picked}
-                  onClick={() => edit(rippleDelete(p, selected))}
-                >
-                  Ripple delete on track
-                </VideoButton>
-                <VideoButton
-                  disabled={locked || !picked}
-                  onClick={() => {
-                    if (picked)
-                      edit({
-                        ...p,
-                        tracks: p.tracks.map((t) =>
-                          t.id === pickedTrack?.id
-                            ? {
-                                ...t,
-                                clips: [
-                                  ...t.clips,
-                                  { ...picked, id: newId(), at: end(picked) },
-                                ],
-                              }
-                            : t,
-                        ),
-                      });
-                  }}
-                >
-                  Duplicate
-                </VideoButton>
-                <VideoButton
-                  disabled={
-                    locked ||
-                    pickedTrack?.kind !== "video" ||
-                    !picked?.asset ||
-                    pickedAsset?.kind !== "video"
-                  }
-                  onClick={() => edit(detachAudio(p, selected))}
-                >
-                  Detach audio
-                </VideoButton>
-                <VideoButton
-                  disabled={locked || !duration(p) || p.tracks.length > 28}
-                  onClick={() => void freezeFrame()}
-                >
-                  Pause for a question
-                </VideoButton>
-                <VideoButton icon="settings" onClick={panels.reset}>
-                  Reset panel layout
-                </VideoButton>
-              </div>
-            </details>
-            <label>
-              Timeline zoom
-              <input
-                type="range"
-                min={8}
-                max={160}
-                value={zoom}
-                onChange={(e) => setZoom(Number(e.target.value))}
-              />
-            </label>
+            <canvas ref={canvas} role="img" aria-label="Video preview" style={{ aspectRatio: `${p.width}/${p.height}` }} />
           </div>
         </main>
-        {picked && (
-          <StudioDivider
-            label="Resize clip settings"
-            orientation="vertical"
-            value={panels.sizes.inspector}
-            min={180}
-            max={panels.limits.inspector}
-            direction={-1}
-            onChange={(n) => panels.change("inspector", n)}
-            onReset={() => panels.change("inspector", 240)}
+        <StudioDivider label="Resize the settings" orientation="vertical" value={panels.sizes.inspector} min={180} max={panels.limits.inspector} direction={-1} onChange={(n) => panels.change("inspector", n)} onReset={() => panels.change("inspector", 280)} />
+        <div ref={inspector} style={{ display: "contents" }}>
+          <Inspector
+            p={p} clip={picked} clipTrack={pickedTrack} asset={pickedAsset} track={openTrack} locked={locked}
+            setClip={setClip} setTrack={setTrack} moveTrack={moveTrack} setVideo={setVideo}
+            moveTo={(id) => {
+              if (!picked) return;
+              setTracks((t) => ({ ...t, clips: [...t.clips.filter((c) => c.id !== selected), ...(t.id === id ? [picked] : [])] }));
+              chooseTrack(id);
+            }}
           />
-        )}
-        <aside className="vx-inspector">
-          <h2>Clip settings</h2>
-          {picked ? (
-            <div className="vx-fields">
-              <b>
-                {picked.text ? "Caption" : pickedAsset?.name || "Media clip"}
-              </b>
-              {picked.text !== undefined && (
-                <label>
-                  Caption
-                  <textarea
-                    value={picked.text}
-                    rows={3}
-                    maxLength={2000}
-                    onChange={(e) => setClip({ text: e.target.value })}
-                  />
-                </label>
-              )}
-              <ClipNumber
-                label="Timeline start"
-                value={picked.at}
-                disabled={locked}
-                change={(v) => setClip({ at: v })}
-              />
-              <ClipNumber
-                label="Duration"
-                value={length(picked)}
-                disabled={locked}
-                change={(v) =>
-                  setClip({ out: picked.in + v * (picked.speed || 1) })
-                }
-              />
-              {picked.text === undefined && (
-                <>
-                  <label>
-                    Playback speed
-                    <NSelect
-                      value={picked.speed || 1}
-                      disabled={locked}
-                      onChange={(e) =>
-                        setClip({
-                          speed: Number(e.target.value),
-                          fadeIn: 0,
-                          fadeOut: 0,
-                        })
-                      }
-                    >
-                      {[0.25, 0.5, 0.75, 1, 1.25, 1.5, 2, 3, 4].map((v) => (
-                        <option value={v} key={v}>
-                          {v}×
-                        </option>
-                      ))}
-                    </NSelect>
-                  </label>
-                  <label>
-                    Volume · {Math.round(picked.gain * 100)}%
-                    <input
-                      type="range"
-                      min={0}
-                      max={2}
-                      step={0.05}
-                      value={picked.gain}
-                      disabled={locked}
-                      onChange={(e) =>
-                        setClip({ gain: Number(e.target.value) })
-                      }
-                    />
-                  </label>
-                </>
-              )}
-              {pickedTrack?.kind === "video" && (
-                <label>
-                  Frame
-                  <NSelect
-                    value={picked.fit}
-                    disabled={locked}
-                    onChange={(e) =>
-                      setClip({ fit: e.target.value as VideoClip["fit"] })
-                    }
-                  >
-                    <option value="contain">Fit whole picture</option>
-                    <option value="cover">Crop to fill</option>
-                  </NSelect>
-                </label>
-              )}
-              <details className="vx-inspector-more">
-                <summary>Position and fades</summary>
-                <ClipNumber
-                  label="Scale"
-                  value={picked.scale}
-                  disabled={locked}
-                  change={(v) => setClip({ scale: v })}
-                />
-                <ClipNumber
-                  label="Opacity"
-                  value={picked.opacity}
-                  disabled={locked}
-                  change={(v) => setClip({ opacity: v })}
-                />
-                <ClipNumber
-                  label="Horizontal position"
-                  value={picked.x}
-                  disabled={locked}
-                  change={(v) => setClip({ x: v })}
-                />
-                <ClipNumber
-                  label="Vertical position"
-                  value={picked.y}
-                  disabled={locked}
-                  change={(v) => setClip({ y: v })}
-                />
-                <ClipNumber
-                  label="Fade in"
-                  value={picked.fadeIn}
-                  disabled={locked}
-                  change={(v) => setClip({ fadeIn: v })}
-                />
-                <ClipNumber
-                  label="Fade out"
-                  value={picked.fadeOut}
-                  disabled={locked}
-                  change={(v) => setClip({ fadeOut: v })}
-                />
-              </details>
-              <details className="vx-inspector-more">
-                <summary>Source and track</summary>
-                <ClipNumber
-                  label="Source in"
-                  value={picked.in}
-                  disabled={locked}
-                  change={(v) => setClip({ in: v })}
-                />
-                <ClipNumber
-                  label="Source out"
-                  value={picked.out}
-                  disabled={locked}
-                  change={(v) => setClip({ out: v })}
-                />
-                <label>
-                  Move to track
-                  <NSelect
-                    value={pickedTrack?.id}
-                    disabled={locked}
-                    onChange={(e) => {
-                      edit({
-                        ...p,
-                        tracks: p.tracks.map((t) => ({
-                          ...t,
-                          clips: [
-                            ...t.clips.filter((c) => c.id !== selected),
-                            ...(t.id === e.target.value ? [picked] : []),
-                          ],
-                        })),
-                      });
-                      setSelectedTrack(e.target.value);
-                    }}
-                  >
-                    {p.tracks
-                      .filter((t) => t.kind === pickedTrack?.kind)
-                      .map((t) => (
-                        <option key={t.id} value={t.id}>
-                          {t.name}
-                        </option>
-                      ))}
-                  </NSelect>
-                </label>
-              </details>
-            </div>
-          ) : (
-            <p className="vx-help">
-              Select a clip to trim, crop, position or fade it. Drag a clip to
-              move it; drag either edge to trim.
-            </p>
-          )}
-        </aside>
+        </div>
       </div>
-      <StudioDivider
-        label="Resize timeline"
-        orientation="horizontal"
-        value={panels.sizes.timeline}
-        min={150}
-        max={panels.limits.timeline}
-        direction={-1}
-        onChange={(n) => panels.change("timeline", n)}
-        onReset={() =>
-          panels.change("timeline", Math.round(window.innerHeight * 0.32))
-        }
+      <StudioDivider label="Resize timeline" orientation="horizontal" value={panels.sizes.timeline} min={150} max={panels.limits.timeline} direction={-1} onChange={(n) => panels.change("timeline", n)} onReset={() => panels.change("timeline", Math.round(window.innerHeight * 0.32))} />
+      <Transport
+        head={head} total={long} playing={playing} stopWord="Pause" nudgeKeys={false} disabled={!ready || locked || !long} meter={meter}
+        onStart={() => seek(0)} onNudge={(s) => seek(head + s)} onPlay={play}
+        record={{ on: recording, busy: !ready || locked, label: recording ? "Stop recording" : "Record a voice-over", tip: recording ? "Stop recording (R)" : "Record a voice-over (R)", note: recording ? `Recording ${time((Date.now() - takeAt) / 1000)}` : undefined, onClick: () => void record() }}
+        loop={{ on: loop, label: picked ? "Loop the clip" : "Loop the video", onClick: () => setLoop((v) => !v) }}
+        split={{ disabled: locked || !canSplit, onClick: split }}
+        undo={{ disabled: locked || !past.current.length, onClick: undo }}
+        redo={{ disabled: locked || !future.current.length, onClick: redo }}
+        zoom={{ label: pps <= fit * 1.01 ? "All" : `${Math.round((pps / fit) * 10) / 10}×`, canOut: pps > fit * 1.01, onOut: () => zoomTo(1 / 1.6), onAll: () => setZoom(null), onIn: () => zoomTo(1.6), fit: { off: !picked, tip: "Pick a clip first", onClick: zoomFit } }}
       />
-      <section className="vx-timeline" aria-label="Video timeline">
-        <div className="vx-ruler" style={{ width: timelineWidth + 168 }}>
-          <div className="vx-track-head">
-            Tracks · upper layers appear in front
-          </div>
-          <div
-            className="vx-ruler-lane"
-            onClick={(e) =>
-              engine.current?.seek(
-                Math.max(
-                  0,
-                  (e.clientX - e.currentTarget.getBoundingClientRect().left) /
-                    zoom,
-                ),
-              )
-            }
-          >
-            {Array.from(
-              { length: Math.ceil(timelineWidth / (zoom * 5)) },
-              (_, i) => (
-                <span key={i} style={{ left: i * zoom * 5 }}>
-                  {time(i * 5)}
-                </span>
-              ),
-            )}
-          </div>
-        </div>
-        {p.tracks.map((t, index) => (
-          <div
-            key={t.id}
-            className={"vx-track" + (selectedTrack === t.id ? " chosen" : "")}
-            data-vtrack={t.id}
-            style={{ width: timelineWidth + 168 }}
-          >
-            <div className="vx-track-head">
-              <input
-                aria-label={`Track name ${index + 1}`}
-                value={t.name}
-                onChange={(e) =>
-                  edit({
-                    ...p,
-                    tracks: p.tracks.map((tr) =>
-                      tr.id === t.id ? { ...tr, name: e.target.value } : tr,
-                    ),
-                  })
-                }
+      <div className="sx-tl" ref={scroller} role="region" aria-label="Video timeline" onScroll={(e) => setScroll(e.currentTarget.scrollLeft)} onWheel={wheel}>
+        <div className="sx-inner" style={{ width: width + HEAD_W }}>
+          <Ruler label="Tracks" pps={pps} scroll={scroll} width={vw} onPointerDown={scrub} />
+          {p.tracks.map((t) => (
+            <div key={t.id} className={`sx-row is-${t.kind}` + (t.hidden || (t.kind !== "caption" && (t.mute || (soloed && !t.solo && t.kind === "audio"))) ? " muted" : "") + (selectedTrack === t.id ? " picked" : "")} data-vtrack={t.id}>
+              <TrackHead
+                name={t.name} tip="Double-click to rename"
+                onPick={() => { setSelected(""); chooseTrack(t.id, true); }} onRename={() => void rename(t)}
+                eye={t.kind === "audio" ? undefined : { on: t.hidden, onClick: () => setTrack(t.id, { hidden: !t.hidden }) }}
+                mute={t.kind === "caption" ? undefined : { on: t.mute, onClick: () => setTrack(t.id, { mute: !t.mute }) }}
+                solo={t.kind === "caption" ? undefined : { on: !!t.solo, onClick: () => setTrack(t.id, { solo: !t.solo }) }}
+                gain={t.kind === "caption" ? undefined : { value: t.gain ?? 1, onChange: (gain) => setTrack(t.id, { gain }, "tg" + t.id) }}
               />
-              <div>
-                <VideoButton
-                  aria-pressed={t.mute}
-                  aria-label={`Mute ${t.name}`}
-                  onClick={() =>
-                    edit({
-                      ...p,
-                      tracks: p.tracks.map((tr) =>
-                        tr.id === t.id ? { ...tr, mute: !tr.mute } : tr,
-                      ),
-                    })
-                  }
-                >
-                  M
-                </VideoButton>
-                <VideoButton
-                  aria-pressed={t.hidden}
-                  aria-label={`Hide ${t.name}`}
-                  onClick={() =>
-                    edit({
-                      ...p,
-                      tracks: p.tracks.map((tr) =>
-                        tr.id === t.id ? { ...tr, hidden: !tr.hidden } : tr,
-                      ),
-                    })
-                  }
-                >
-                  Hide
-                </VideoButton>
-                <VideoButton
-                  disabled={index === 0}
-                  aria-label={`Move ${t.name} up`}
-                  onClick={() => {
-                    const tracks = [...p.tracks];
-                    [tracks[index - 1], tracks[index]] = [
-                      tracks[index],
-                      tracks[index - 1],
-                    ];
-                    edit({ ...p, tracks });
-                  }}
-                >
-                  ↑
-                </VideoButton>
-              </div>
+              <span
+                className="sx-lane" tabIndex={0} role="group" aria-label={`${t.name} clips`}
+                onFocus={(e) => { if (e.target === e.currentTarget) chooseTrack(t.id); }}
+                onPointerDown={(e) => {
+                  if (e.target !== e.currentTarget) return;
+                  setSelected("");
+                  chooseTrack(t.id);
+                  scrub(e);
+                }}
+              >
+                {t.clips.map((c) => {
+                  const name = c.text ?? assets.find((a) => a.id === c.asset)?.name ?? "Media", w = Math.max(10, length(c) * pps);
+                  return (
+                    <ClipBox
+                      key={c.id} kind={t.kind === "caption" ? "words" : t.kind === "audio" ? "sound" : "picture"} state={c.id === selected ? " picked" : ""}
+                      style={{ left: c.at * pps, width: w }} onDown={(side) => (e) => drag(e, c, t, side)}
+                      button={{ label: `${name || "Caption"} at ${time(c.at)}`, picked: c.id === selected, onClick: () => { setSelected(c.id); chooseTrack(t.id); } }}
+                    >
+                      {w > 30 && <span className="sx-clip-name">{name || "Caption"}{w > 90 && <small>{time(length(c))}</small>}{(c.speed || 1) !== 1 && <em>{c.speed}×</em>}</span>}
+                    </ClipBox>
+                  );
+                })}
+              </span>
             </div>
-            <div
-              className="vx-lane"
-              tabIndex={0}
-              role="group"
-              aria-label={`${t.name} clips`}
-              onFocus={() => setSelectedTrack(t.id)}
-              onClick={(e) => {
-                setSelectedTrack(t.id);
-                if (e.target === e.currentTarget) e.currentTarget.focus();
-              }}
-            >
-              {t.clips.map((c) => (
-                <VideoButton
-                  key={c.id}
-                  className={`vx-clip ${t.kind}${c.id === selected ? " picked" : ""}`}
-                  style={{
-                    left: c.at * zoom,
-                    width: Math.max(10, length(c) * zoom),
-                  }}
-                  onClick={() => {
-                    setSelected(c.id);
-                    setSelectedTrack(t.id);
-                  }}
-                  onPointerDown={(e) => drag(e, c, t, "move")}
-                  aria-label={`${c.text || assets.find((a) => a.id === c.asset)?.name || "Clip"} at ${time(c.at)}`}
-                >
-                  <span
-                    className="vx-trim left"
-                    onPointerDown={(e) => drag(e, c, t, "in")}
-                  />
-                  <span>
-                    {c.text ||
-                      assets.find((a) => a.id === c.asset)?.name ||
-                      "Media"}
-                    <small>{time(length(c))}</small>
-                  </span>
-                  <span
-                    className="vx-trim right"
-                    onPointerDown={(e) => drag(e, c, t, "out")}
-                  />
-                </VideoButton>
-              ))}
-              <span className="vx-head" style={{ left: head * zoom }} />
-            </div>
-          </div>
-        ))}
-        <div className="vx-actions vx-add-track">
-          {(["video", "audio", "caption"] as const).map((kind) => (
-            <VideoButton
-              key={kind}
-              disabled={locked || p.tracks.length >= 30}
-              onClick={() =>
-                edit({
-                  ...p,
-                  tracks: [
-                    ...p.tracks,
-                    track(
-                      kind,
-                      `${kind[0].toUpperCase() + kind.slice(1)} ${p.tracks.filter((t) => t.kind === kind).length + 1}`,
-                    ),
-                  ],
-                })
-              }
-            >
-              Add {kind} track
-            </VideoButton>
           ))}
-        </div>
-      </section>
-      <footer className="vx-shortcut-hint">
-        Space · Play / pause <span>⌘/Ctrl B · Split</span>
-        <span>C · Caption</span>
-        <span className="vx-footer-help">? · Keyboard shortcuts</span>
-      </footer>
-      {leaving && (
-        <VideoDialog
-          name="Save your video project"
-          onClose={() => setLeaving(false)}
-        >
-          <h2>We couldn’t save your project</h2>
-          <p>
-            Check your connection and try again. If you discard the changes since
-            your last save, you can’t get them back. Uploaded media stays in your
-            library.
-          </p>
-          <div className="vx-actions">
-            <VideoButton
-              disabled={!!busy}
-              onClick={async () => {
-                if (await save(false)) exit();
-              }}
-            >
-              Save and leave
-            </VideoButton>
-            <VideoButton disabled={!!busy} onClick={exit}>
-              Discard changes
-            </VideoButton>
-            <VideoButton disabled={!!busy} onClick={() => setLeaving(false)}>
-              Keep editing
-            </VideoButton>
+          <div className="sx-row sx-addtrack">
+            <span className="sx-head-cell"><span className="hint">Add a track</span></span>
+            <span className="sx-lane">
+              {(["video", "audio", "caption"] as const).map((kind) => (
+                <button key={kind} type="button" className="sx-add" disabled={locked || p.tracks.length >= 30} onClick={() => addTrack(kind)}>+ {KIND_NAMES[kind]} track</button>
+              ))}
+            </span>
           </div>
-        </VideoDialog>
-      )}
-      {showShortcuts && (
-        <VideoDialog
-          name="Keyboard shortcuts for video"
-          onClose={() => setShowShortcuts(false)}
-        >
-          <h2>Keyboard shortcuts</h2>
-          <p className="vx-help">
-            Shortcuts work while editing the timeline. Typing fields keep their
-            normal keys. Use ⌘ on Mac or Ctrl on Windows.
-          </p>
-          <dl className="vx-shortcuts">
-            {VIDEO_SHORTCUTS.map(([keys, action]) => (
-              <div key={keys}>
-                <dt>
-                  <kbd>{keys}</kbd>
-                </dt>
-                <dd>{action}</dd>
-              </div>
-            ))}
-          </dl>
-          <VideoButton onClick={() => setShowShortcuts(false)}>
-            Close
-          </VideoButton>
-        </VideoDialog>
-      )}
-      {busy && (
-        <div role="status" className="vx-busy">
-          {busy}
+          <Playhead at={head * pps} />
         </div>
-      )}
+      </div>
+      {busy && <div role="status" className="vx-busy">{busy}</div>}
+      <span className="hint daw-keys">Space · Play or pause&nbsp;&nbsp;&nbsp;{MOD} B · Split&nbsp;&nbsp;&nbsp;C · Caption&nbsp;&nbsp;&nbsp;R · Record a voice-over&nbsp;&nbsp;&nbsp;? · Every shortcut</span>
+      {asking && <NewMedia onPick={newMedia} onClose={() => setAsking(false)} />}
+      {together && <Suspense fallback={null}><RecordTogether onClose={() => setTogether(false)} /></Suspense>}
+      {finishing && <FinishWindow project={p} before={before} onMake={(c) => void finish(c)} onClose={() => setFinishing(false)} />}
+      {making && !away && <MakingWindow m={making} onStop={() => engine.current?.cancelExport()} onHide={() => setAway(true)} />}
       {sharing && (
         <VideoDialog
           name={`Share ${sharing.name}`}
@@ -1620,34 +1042,5 @@ export function VideoEditor({ initialFile, classId, onSaved, onBack }: Props) {
         </VideoDialog>
       )}
     </div>
-  );
-}
-
-function ClipNumber({
-  label,
-  value,
-  change,
-  disabled,
-}: {
-  label: string;
-  value: number;
-  change: (n: number) => void;
-  disabled: boolean;
-}) {
-  return (
-    <label>
-      {label}
-      <input
-        aria-label={label}
-        type="number"
-        step={0.1}
-        min={0}
-        value={Number(value.toFixed(3))}
-        disabled={disabled}
-        onChange={(e) => {
-          if (e.target.value !== "") change(Number(e.target.value));
-        }}
-      />
-    </label>
   );
 }

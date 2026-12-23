@@ -1,0 +1,139 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { get, onDisconnect, onValue, ref, remove, runTransaction, set, update } from 'firebase/database';
+import { rtdb } from './firebase';
+import { answerKeyOf, mergeAnswer, questionOf, type Saved } from './copies';
+import type { Response, Responses } from './questions';
+
+// The copies of a task while it is taught live, in the Realtime Database (database.rules.json, "copies"):
+//   copies/{class}/{task}/who/{uid}            which shared copy a learner works in; written by the teacher
+//   copies/{class}/{task}/c/{copy}/r/{version}/{question}   one answer: { v: JSON, b: who wrote it, t: when }
+//   copies/{class}/{task}/c/{copy}/p/{uid}     who is in the copy now, and where they are typing
+//   copies/{class}/{task}/c/{copy}/done/{version}   the group has checked it; written by the server
+// A learner reads and writes only the copy they are in. {task} is always the main task of its versions.
+
+/** Someone in a copy now. q, i, s: the question, which of its boxes, and the place in the text. */
+export type Here = { n: string; a?: string | null; l?: string | null; teacher?: boolean; v?: string | null; q?: string | null; i?: number | null; s?: number | null };
+export type CopyData = { r?: Record<string, Record<string, Saved>>; p?: Record<string, Here>; done?: Record<string, { by: string; at: number }> };
+export type Me = { uid: string } & Pick<Here, 'n' | 'a' | 'l' | 'teacher'>;
+
+/** Only people who have said who they are. */
+const named = (c: CopyData): CopyData => (c.p ? { ...c, p: Object.fromEntries(Object.entries(c.p).filter(([, h]) => !!h?.n)) } : c);
+
+const base = (classId: string, taskId: string) => `copies/${classId}/${taskId}`;
+
+/** The shared copy this learner works in. undefined: not known yet; null: their own. */
+export function useMyPlace(classId: string, taskId: string, uid: string | undefined, on: boolean) {
+  const at = on && classId && taskId && uid ? `${base(classId, taskId)}/who/${uid}` : '';
+  const [place, setPlace] = useState<{ at: string; id: string | null } | null>(null);
+  useEffect(() => {
+    if (!at) return;
+    // With no word from the database, they work on their own until there is.
+    const wait = window.setTimeout(() => setPlace((p) => (p?.at === at ? p : { at, id: null })), 4000);
+    const stop = onValue(ref(rtdb, at), (s) => setPlace({ at, id: (s.val() as string | null) ?? null }), () => setPlace({ at, id: null }));
+    return () => { window.clearTimeout(wait); stop(); };
+  }, [at]);
+  return !at ? null : place?.at === at ? place.id : undefined;
+}
+
+/** Every copy of one task, for its teachers. */
+export function useCopies(classId: string, taskId: string, on: boolean) {
+  const at = on && classId && taskId ? `${base(classId, taskId)}/c` : '';
+  const [data, setData] = useState<{ at: string; c: Record<string, CopyData> } | null>(null);
+  useEffect(() => {
+    if (!at) return;
+    return onValue(ref(rtdb, at), (s) => setData({ at, c: Object.fromEntries(Object.entries((s.val() as Record<string, CopyData> | null) ?? {}).map(([id, c]) => [id, named(c)])) }), () => {});
+  }, [at]);
+  return data?.at === at ? data.c : EMPTY;
+}
+const EMPTY: Record<string, CopyData> = {};
+
+/** One copy, for whoever works in it. */
+export function useCopy(classId: string, taskId: string, copyId: string, on = true) {
+  const at = on && classId && taskId && copyId ? `${base(classId, taskId)}/c/${copyId}` : '';
+  const [data, setData] = useState<{ at: string; c: CopyData } | null>(null);
+  useEffect(() => {
+    if (!at) return;
+    return onValue(ref(rtdb, at), (s) => setData({ at, c: named((s.val() as CopyData | null) ?? {}) }), () => {});
+  }, [at]);
+  return { ready: !!at && data?.at === at, data: data?.at === at ? data.c : null };
+}
+
+/**
+ * Typing in a copy. What this person types shows at once and stays until the database has it, so a slower
+ * change from someone else never takes it off the screen; both are then put together (mergeAnswer).
+ */
+export function useCopyAnswers(o: { classId: string; taskId: string; copyId: string; versionId: string; uid: string; saved: Record<string, Saved> | undefined; onFail?: () => void }) {
+  const at = o.classId && o.taskId && o.copyId && o.versionId ? `${base(o.classId, o.taskId)}/c/${o.copyId}/r/${o.versionId}` : '';
+  const [mine, setMine] = useState<{ at: string; values: Record<string, { v: Response; n: number }> }>({ at, values: {} });
+  const local = mine.at === at ? mine.values : NONE;
+  const n = useRef(0);
+  const shown = useRef<Responses>({});
+  const responses = useMemo(() => {
+    const out: Responses = {};
+    for (const [k, s] of Object.entries(o.saved ?? {})) { try { out[questionOf(k)] = JSON.parse(s.v) as Response; } catch { /* left out */ } }
+    for (const [q, x] of Object.entries(local)) out[q] = x.v;
+    return out;
+  }, [o.saved, local]);
+  shown.current = responses;
+  const fail = useRef(o.onFail);
+  fail.current = o.onFail;
+  const write = useCallback((q: string, next: Response) => {
+    if (!at) return;
+    const from = shown.current[q], turn = ++n.current;
+    shown.current = { ...shown.current, [q]: next };
+    setMine((m) => ({ at, values: { ...(m.at === at ? m.values : {}), [q]: { v: next, n: turn } } }));
+    const settle = () => setMine((m) => {
+      if (m.at !== at || m.values[q]?.n !== turn) return m;
+      const { [q]: _gone, ...rest } = m.values; // eslint-disable-line @typescript-eslint/no-unused-vars
+      return { at, values: rest };
+    });
+    runTransaction(ref(rtdb, `${at}/${answerKeyOf(q)}`), (cur: Saved | null) => {
+      let theirs: unknown;
+      try { theirs = cur ? JSON.parse(cur.v) : undefined; } catch { theirs = undefined; }
+      return { v: JSON.stringify(mergeAnswer(from, next, theirs) ?? null), b: o.uid, t: Date.now() };
+    }).then(settle, () => { settle(); fail.current?.(); });
+  }, [at, o.uid]);
+  return { responses, write, settled: !Object.keys(local).length };
+}
+const NONE: Record<string, { v: Response; n: number }> = {};
+
+/** Says this person is in the copy, and where they are typing, until they leave it. */
+export function useBeHere(classId: string, taskId: string, copyId: string, me: Me | null, on: boolean) {
+  const at = on && classId && taskId && copyId && me?.uid ? `${base(classId, taskId)}/c/${copyId}/p/${me.uid}` : '';
+  const who = JSON.stringify(me ? { n: me.n, a: me.a ?? null, l: me.l ?? null, ...(me.teacher ? { teacher: true } : {}) } : null);
+  useEffect(() => {
+    if (!at) return;
+    const r = ref(rtdb, at);
+    const say = () => void set(r, JSON.parse(who)).catch(() => {});
+    // After a lost connection the database has taken this person out: they say they are here again.
+    const stop = onValue(ref(rtdb, '.info/connected'), (s) => { if (s.val()) { void onDisconnect(r).remove().catch(() => {}); say(); } });
+    return () => { stop(); void onDisconnect(r).cancel().catch(() => {}); void remove(r).catch(() => {}); };
+  }, [at, who]);
+  const last = useRef(''), timer = useRef<number>(), now = useRef('');
+  // A move said just after leaving must not bring back a person who has gone.
+  useEffect(() => { now.current = at; last.current = ''; return () => { now.current = ''; window.clearTimeout(timer.current); }; }, [at]);
+  return useCallback((c: Pick<Here, 'v' | 'q' | 'i' | 's'> | null) => {
+    if (!at || now.current !== at) return;
+    const next = { v: c?.v ?? null, q: c?.q ?? null, i: c?.i ?? null, s: c?.s ?? null }, j = JSON.stringify(next);
+    if (j === last.current) return;
+    window.clearTimeout(timer.current);
+    timer.current = window.setTimeout(() => { last.current = j; void update(ref(rtdb, at), next).catch(() => {}); }, 90);
+  }, [at]);
+}
+
+/** The teacher's screen says which shared copy each learner is in, for every task of the lesson. */
+export async function savePlaces(classId: string, places: Record<string, Record<string, string>>) {
+  const patch = Object.fromEntries(Object.entries(places).map(([taskId, who]) => [`${taskId}/who`, Object.keys(who).length ? who : null]));
+  if (Object.keys(patch).length) await update(ref(rtdb, `copies/${classId}`), patch);
+}
+/** Empties a copy for a new start. */
+export const clearCopy = (classId: string, taskId: string, copyId: string) =>
+  update(ref(rtdb, `${base(classId, taskId)}/c/${copyId}`), { r: null, done: null });
+
+/** The answers in the shared copy this learner was in, or nothing. */
+export async function sharedAnswers(classId: string, taskId: string, versionId: string, uid: string): Promise<Record<string, Saved> | null> {
+  const place = (await get(ref(rtdb, `${base(classId, taskId)}/who/${uid}`))).val() as string | null;
+  if (!place) return null;
+  // One read of the whole copy: that is what the rules let its people read.
+  return ((await get(ref(rtdb, `${base(classId, taskId)}/c/${place}`))).val() as CopyData | null)?.r?.[versionId] ?? null;
+}

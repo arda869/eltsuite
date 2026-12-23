@@ -151,7 +151,7 @@ export const pushCallRing = onDocumentWritten({ document: 'callRings/{key}', reg
   await sendTo([event.params.key], { title: String(r.title || r.byName || 'Incoming call').slice(0, 80), body: callBody(r.kind, r.byName), link: '/', tag: 'ring-' + event.params.key, call: '1' }, 60);
 });
 
-export { videoStudio, refreshVideoJobs } from './video/index.js';
+export { videoStudio, convertVideo, refreshVideoJobs } from './video/index.js';
 
 export { adminAiUsage } from './ai/admin-usage.js';
 

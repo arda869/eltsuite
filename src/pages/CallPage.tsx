@@ -1,3 +1,4 @@
+import { APP_COLOURS } from '../components/suiteIcons';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../lib/auth';
@@ -37,8 +38,8 @@ export function CallPage() {
     <div className="kp">
       <header className="kp-top">
         {profile?.role === 'teacher' ? (
-          <Link to="/timetable" className="kp-brand" aria-label="ELT Suite Timetable: go to your timetable">
-            <SuiteMark app="Timetable" color="#8a6a4a" iconKey="timetable" />
+          <Link to="/timetable" className="kp-brand" aria-label="ELT Suite Calendar: go to your calendar">
+            <SuiteMark app="Calendar" color={APP_COLOURS.timetable} iconKey="timetable" />
           </Link>
         ) : (
           <Link to="/" className="kp-brand" aria-label="ELT Suite">

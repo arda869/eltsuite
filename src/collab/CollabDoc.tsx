@@ -1,3 +1,6 @@
+import { SaveState } from '../components/SaveState';
+import { FoldTop } from '../components/FoldTop';
+import { useOffline } from '../lib/useOffline';
 import { ElementBar, hasElementBar } from '../editor/ElementBar';
 import { ElementPaneOpener, ElementTabs } from '../editor/ElementTab';
 import { frontElementTab } from '../editor/elementTab';
@@ -198,6 +201,7 @@ export function CollabDoc({ docKey, title, template, modes, teacher, me, classId
 
 function CollabInner({ docKey, title, template, modes, teacher, me, classId, mediaSpace, display = 'inline', canDownload, head, page, heading, onCitationStyle, toolSlot, menuSlot, besideSlot, session }: CollabProps & { session: CollabSession }) {
   const saveStatus = useCollabSaveStatus(session.provider);
+  const offline = useOffline();
   const author: Author = { by: me.uid, name: me.name || 'Someone', color: colorOf(me.uid) };
   const allowed = modeChoices(modes, teacher);
   const [mode, setMode] = useState<CollabMode>(allowed[0] ?? 'view');
@@ -752,10 +756,11 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
         {commentTool}
         {addTool}
       </span>
+      <FoldTop />
     </OverflowToolbar>
   );
   // The menus go into the top bar, under the document's name, as in Google Docs.
-  const savedNote = besideSlot ? createPortal(<span className={'save-state cd-saved ' + saveStatus} role="status">{saveStatus === 'saved' ? 'Saved' : saveStatus === 'error' ? 'Not saved' : 'Saving…'}</span>, besideSlot) : null;
+  const savedNote = besideSlot ? createPortal(<SaveState className={'cd-saved' + (saveStatus === 'error' ? ' error' : '')} status={saveStatus === 'saved' ? 'saved' : 'pending'} />, besideSlot) : null;
   const inBar = (menus: ReactNode) => (menuSlot ? createPortal(menus, menuSlot) : menus);
   const pageTools0 = page && toolSlot
     ? createPortal(
@@ -1016,6 +1021,7 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
       {lineFocus.overlay}
       {paragraphOpen && <ParagraphDialog editor={editor} initialTab={paragraphOpen} onClose={() => { setParagraphOpen(false); editor.commands.focus(); }} />}
       {page && history.panel}
+      {page && <div className={'cd-top-back' + (paged && showRuler ? ' has-ruler' : '')} aria-hidden="true" />}
       {writing && page && PageBar()}
       {writing && !page && (
         <div className="ne-bar cd-bar" role="toolbar" aria-label="Formatting">
@@ -1073,7 +1079,8 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
           )}
         </div>
       )}
-      {saveStatus !== 'saved' && <div className={'cd-save-status ' + saveStatus} role="status">{saveStatus === 'error' ? <>Changes are still on this device. <button type="button" className="btn small-btn" onClick={() => session.provider.retrySave()}>Retry save</button></> : 'Saving changes…'}</div>}
+      {saveStatus === 'error' ? <div className="cd-save-status error" role="status">Changes are still on this device. <button type="button" className="btn small-btn" onClick={() => session.provider.retrySave()}>Retry save</button></div>
+        : saveStatus === 'pending' && offline && <div className="cd-save-status" role="status">You’re offline. Your changes are on this device and save when you’re back.</div>}
       <div className={'cd-main' + (page && !showSide ? ' no-side' : '') + (page ? ' has-nav' + (navCollapsed || narrow ? ' nav-collapsed' : '') : '')}>
         {narrow && navOver && <div className="cd-scrim" onClick={() => setNavOver(false)} />}
         {page && (!narrow || navOver) && <DocNav doc={session.doc} tabs={tabs} current={tabId} onTab={(id) => (openTab(id), setNavOver(false))} heads={heads} onHeading={(i) => (goHeading(heads[i], i), setNavOver(false))} bookmarks={bookmarksOf(editor.state.doc)} onBookmark={(id) => (goBookmark(id), setNavOver(false))} canEdit={eff === 'edit' && !locked} collapsed={!narrow && navCollapsed} onCollapse={(v) => (narrow ? setNavOver(!v) : setNavCollapsed(v))} />}
