@@ -19,8 +19,7 @@ export type MiniGame = { game: MiniKind; title: string; items: MiniItem[]; setti
 export type MiniResult = { score: number; right: number; total: number; seconds: number; missed: string[] };
 
 // labels: what the two columns are called, where they aren't a word and its clue. group: the part of the start page and
-// the settings a game stands in; one that says nothing is a word game. optional: the second column can be left empty,
-// and where it has no name there is none.
+// the settings a game stands in; one that says nothing is a word game. optional: the second column can be left empty.
 export type MiniGroup = 'words' | 'sentences' | 'sounds';
 export const MINI_GAMES: { k: MiniKind; name: string; line: string; min: number; labels?: [string, string]; group?: MiniGroup; optional?: true }[] = [
   { k: 'bridge', name: 'Word bridge', line: 'Spell the word to build the bridge.', min: 1 },
@@ -31,7 +30,7 @@ export const MINI_GAMES: { k: MiniKind; name: string; line: string; min: number;
   { k: 'potato', name: 'Hot potato', line: 'Say an answer, then pass the potato before it goes off.', min: 1, labels: ['Topic', 'Example'], group: 'sounds', optional: true },
   { k: 'train', name: 'Sentence train', line: 'Couple the words in order before the train leaves.', min: 1, labels: ['Sentence', 'Clue'], group: 'sentences', optional: true },
   { k: 'bugs', name: 'Bug hunt', line: 'Find the bugs that sit on mistakes, and mend the sentence.', min: 1, labels: ['Correct sentence', 'Sentence with a mistake'], group: 'sentences' },
-  { k: 'echo', name: 'Echo cave', line: 'Hear a sentence, then rebuild it as its echo fades.', min: 1, labels: ['Sentence', ''], group: 'sentences', optional: true },
+  { k: 'echo', name: 'Echo cave', line: 'Hear a sentence, then rebuild it as its echo fades.', min: 1, labels: ['Sentence', 'Clue'], group: 'sentences', optional: true },
 ];
 export const MINI_SETTINGS: MiniSettings = { time: 0, lives: 3, shuffle: true, sound: true };
 export const miniName = (k: string) => MINI_GAMES.find((g) => g.k === k)?.name ?? 'Minigame';

@@ -30,7 +30,7 @@ export function drumsWorld(stage: Stage): World {
   // Stars, a moon, and small lights that drift.
   const stars = kit.keep(new T.InstancedMesh(kit.ball, kit.mat('#ffffff', { rough: 1, coat: 0, glow: '#fff3d0', glowBy: 2 }), 130)), o = new T.Object3D();
   for (let i = 0; i < 130; i++) { o.position.set(kit.rr(-60, 60), kit.rr(3, 44), kit.rr(-75, -60)); o.scale.setScalar(kit.rr(0.05, 0.2)); o.updateMatrix(); stars.setMatrixAt(i, o.matrix); }
-  const moon = mesh(kit.sph, kit.mat('#fff4d6', { rough: 1, coat: 0, glow: '#ffe9b0', glowBy: 0.85 }), 13.5, 15.5, -52, 3); moon.castShadow = moon.receiveShadow = false;
+  const moon = mesh(kit.sph, kit.mat('#fff4d6', { rough: 1, coat: 0, glow: '#ffe9b0', glowBy: 0.85 }), 13.5, 15.5, -52, 3); moon.castShadow = moon.receiveShadow = false; for (const m of [moon.material, stars.material]) (m as T.MeshStandardMaterial).fog = false;
   scene.add(stars, moon);
   const flies = Array.from({ length: api.calm ? 0 : 16 }, (_, i) => { const f = mesh(kit.ball, kit.mat('#ffef9a', { glow: '#ffe45a', glowBy: 2.4 }), 0, 0, 0, 0.055); f.castShadow = false; f.userData.at = [kit.rr(-9, 9), kit.rr(-2, 3), kit.rr(-6, -2), i * 1.7]; scene.add(f); return f; });
   const line = new T.Group(), lamps: T.Mesh[] = [];

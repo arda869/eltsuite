@@ -117,7 +117,7 @@ export function MiniSounds({ game, onChange, space }: { game: MiniGame; onChange
           const s = soundOf(game.sounds, say), mine = rec?.say === say, making = busy?.say === say;
           return (
             <li key={say}>
-              <button type="button" className="mini-hear" aria-pressed={playing === say} aria-label={`${playing === say ? 'Stop' : 'Play'} “${say}”`} disabled={locked || (!s && !device)} onClick={() => void hear(say)}><UiIcon name={playing === say ? 'videoStop' : 'videoPlay'} size={16} /></button>
+              <button type="button" className="mini-play" aria-pressed={playing === say} aria-label={`${playing === say ? 'Stop' : 'Play'} “${say}”`} disabled={locked || (!s && !device)} onClick={() => void hear(say)}><UiIcon name={playing === say ? 'videoStop' : 'videoPlay'} size={16} /></button>
               <span className="mini-say"><b>{say}</b><small>{mine ? `Recording… ${secs} s` : making ? (busy.how === 'make' ? 'Making…' : 'One moment…') : s ? (s.by === 'own' ? 'Your recording' : 'Made with our voices') : 'The device’s voice'}</small></span>
               {mine ? <button type="button" className="btn small-btn" onClick={() => rec.r.stop()}>Stop</button> : <span className="mini-acts">
                 <button type="button" aria-label={`Record “${say}” yourself`} data-tip="Record it yourself" disabled={locked} onClick={() => void start(say)}><UiIcon name="mic" size={16} /></button>

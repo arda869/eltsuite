@@ -25,7 +25,7 @@ export function potatoWorld(stage: Stage): World {
 
   // A picnic on a hill: a checked cloth, a hedge with flowers, bunting between two trees.
   const set = new T.Group(), grass = kit.mat('#8fd05a', { rough: 0.9, coat: 0, sheen: '#efffb8' });
-  set.add(mesh(kit.sph, grass, 0, FLOOR - 9.75, -0.5, [46, 9.6, 24]), mesh(kit.sph, kit.mat('#6fc07a', { rough: 1, coat: 0 }), -20, FLOOR - 5, -30, [28, 9.5, 12]), mesh(kit.sph, kit.mat('#7ccf8a', { rough: 1, coat: 0 }), 18, FLOOR - 5.5, -32, [32, 10.5, 12]), mesh(kit.sph, kit.mat('#a9c4d8', { rough: 1, coat: 0 }), 0, FLOOR - 6, -48, [70, 12, 10]));
+  set.add(mesh(kit.sph, grass, 0, FLOOR - 9.75, -0.5, [46, 9.6, 24]), mesh(kit.sph, kit.mat('#6fc07a', { rough: 1, coat: 0 }), -20, FLOOR - 5, -30, [28, 9.5, 12]), mesh(kit.sph, kit.mat('#7ccf8a', { rough: 1, coat: 0 }), 18, FLOOR - 5.5, -32, [32, 10.5, 12]), mesh(kit.sph, kit.mat('#9fb8ee', { rough: 1, coat: 0 }), 0, FLOOR - 6, -48, [70, 12, 10]));
   const cloth = new T.Group(), red = kit.mat('#ff7a86', { rough: 0.9, coat: 0 }), pale = kit.mat('#fff6ee', { rough: 0.9, coat: 0 }), pink = kit.mat('#ffc0c4', { rough: 0.9, coat: 0 }), tile = kit.box(1.02, 0.05, 1.02, 0.02);
   for (let i = -4; i <= 4; i++) for (let j = -3; j <= 2; j++) cloth.add(mesh(tile, (i + 9) % 2 && (j + 9) % 2 ? red : (i + 9) % 2 || (j + 9) % 2 ? pink : pale, i, FLOOR - 0.1, j - 0.1));
   cloth.children.forEach((c) => { c.castShadow = false; }); set.add(cloth);
@@ -35,8 +35,12 @@ export function potatoWorld(stage: Stage): World {
   // A basket, apples, a jug.
   const straw = kit.mat('#d99a55', { rough: 0.8 }), basket = group(mesh(kit.cyl(0.62, 0.5, 0.62, 20), straw, 0, 0.3, 0), mesh(kit.ring(0.6, 0.07), kit.mat('#b87a3c'), 0, 0.6, 0), mesh(kit.ring(0.55, 0.055, Math.PI), kit.mat('#b87a3c'), 0, 0.6, 0));
   basket.children[1].rotation.x = Math.PI / 2; for (const [x, z, c] of [[-0.2, 0.1, '#ff5f6d'], [0.22, 0.05, '#8fd04a'], [0, -0.2, '#ff5f6d']] as const) basket.add(mesh(kit.sph, kit.toy(c), x, 0.68, z, 0.24));
-  set.add(at(basket, -1.5, FLOOR - 0.08, -1.9, 0.4), mesh(kit.sph, kit.toy('#ff5f6d'), 1.25, FLOOR + 0.12, -1.6, 0.22), mesh(kit.sph, kit.toy('#ffa62b'), 1.72, FLOOR + 0.12, -1.35, 0.22), mesh(kit.cyl(0.24, 0.3, 0.7, 20), kit.toy('#7fd3ff'), 0.45, FLOOR + 0.28, -2.2), mesh(kit.cyl(0.18, 0.15, 0.3, 16), kit.toy('#ffd23e'), 0.98, FLOOR + 0.08, -2.35));
+  set.add(at(basket, -0.75, FLOOR - 0.08, -3, 0.4), mesh(kit.sph, kit.toy('#ff5f6d'), 1.25, FLOOR + 0.12, -1.6, 0.22), mesh(kit.sph, kit.toy('#ffa62b'), 1.72, FLOOR + 0.12, -1.35, 0.22), mesh(kit.cyl(0.24, 0.3, 0.7, 20), kit.toy('#7fd3ff'), 0.45, FLOOR + 0.28, -2.2), mesh(kit.cyl(0.18, 0.15, 0.3, 16), kit.toy('#ffd23e'), 0.98, FLOOR + 0.08, -2.35));
   for (let i = 0; i < 18; i++) { const x = kit.rr(-14, 14); set.add(at(kit.flower(['#ff7aa8', '#ffffff', '#ffd23e', '#a98bff'][i % 4], kit.rr(1, 1.5)), x, FLOOR - 0.15 - x * x * 0.011, Math.abs(x) > 5.4 ? kit.rr(-3, 2) : kit.rr(-4.6, -4))); }
+  // A tall phone sees the grass in front too.
+  const front = (x: number, z: number) => FLOOR - 9.75 + 9.6 * Math.sqrt(Math.max(0, 1 - (x / 46) ** 2 - ((z + 0.5) / 24) ** 2));
+  for (let i = 0; i < 22; i++) { const x = kit.rr(-6, 6), z = kit.rr(4, 8.5); set.add(at(kit.flower(['#ff7aa8', '#ffffff', '#ffd23e', '#a98bff'][i % 4], kit.rr(1, 1.4)), x, front(x, z) - 0.04, z)); }
+  scene.add(kit.grass(kit.fine ? 900 : 420, () => { const x = kit.rr(-7, 7), z = kit.rr(3.4, 9); return [x, front(x, z) - 0.05, z]; }, '#9bdc62'));
   const flag = kit.keep(new T.ExtrudeGeometry(new T.Shape([new T.Vector2(-0.3, 0), new T.Vector2(0.3, 0), new T.Vector2(0, -0.62)]), { depth: 0.04, bevelEnabled: false }));
   const sag = (x: number) => 3.75 - Math.cos((x / 8) * 1.2) * 0.9;
   for (let i = -12; i <= 12; i++) { const x = i * 0.86, f = mesh(flag, kit.mat(COLOURS[(i + 14) % 7], { rough: 0.8 }), x, sag(x) + 1.05, -4); f.rotation.z = Math.sin(x / 8 * 1.2) * 0.13; set.add(f); const s = mesh(kit.cap(0.02, 0.86, 6), kit.mat('#ffffff'), x + 0.43, (sag(x) + sag(x + 0.86)) / 2 + 1.05, -4); s.rotation.z = Math.PI / 2 + Math.atan2(sag(x + 0.86) - sag(x), 0.86); set.add(s); }
@@ -76,7 +80,7 @@ export function potatoWorld(stage: Stage): World {
   // One screen for everyone: the potato goes round friends with no names, and any press passes it on.
   const alone = () => api.people().length < 2, everyone = () => (alone() ? FRIENDS : api.people());
   const hit: Hit = { id: 'potato', label: 'Pass the potato', x: 0.5, y: 0.66, w: 0.4, h: 0.58, key: ' ' };
-  const hands = (s: Seat) => new T.Vector3(0, 0.66, 0.78).multiplyScalar(s.g.scale.x).applyEuler(new T.Euler(0, s.g.rotation.y, 0)).add(s.g.position);
+  const hands = (s: Seat) => new T.Vector3(0, 0.67, 0.8).multiplyScalar(s.g.scale.x).applyEuler(new T.Euler(0, s.g.rotation.y, 0)).add(s.g.position);
   const pose = (place: number) => { const q = PLACES[place]; return { p: new T.Vector3(...q.at), s: q.size, r: q.turn }; };
   /** Everyone moves up one: whoever has the potato comes to the middle. */
   const seat = (jump: boolean) => {
