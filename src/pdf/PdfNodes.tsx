@@ -136,12 +136,12 @@ function BlockView({ node, editor, getPos }: NodeViewProps) {
       tr.setSelection(TextSelection.create(tr.doc, end + 2));
       editor.view.dispatch(tr.scrollIntoView());
       editor.view.focus();
-      // and once more after the box is drawn, so what you type goes in it
-      // The box is drawn a moment later: then put the cursor in it, so what you type goes there.
+      // The box is drawn a moment later (longer on a slow computer): then put the cursor in it, so what you type goes there.
       const place = (tries = 0) => {
         const bodies = editor.view.dom.querySelectorAll('.pdf-box .pdf-box-body');
         const p = bodies[bodies.length - 1]?.querySelector('p');
-        if (!p) return void (tries < 12 && window.setTimeout(() => place(tries + 1), 25));
+        if (!p) return void (tries < 200 && window.setTimeout(() => place(tries + 1), 25));
+        if (p.textContent) return; // typing has started: the cursor is already in it
         editor.view.focus();
         const r = document.createRange();
         r.setStart(p, 0);

@@ -82,6 +82,9 @@ html:root .sx-bar .ed-mark { --ed-ink: var(--studio-ink); --ed-dim: var(--studio
 html:root .ed-mark .suite-icon .app-logo { width: 28px !important; height: 28px !important; }
 html:root .ed-kind { display: grid; place-items: center; flex: none; width: 32px; height: 32px; border-radius: 8px; background: var(--ed-tile); color: var(--ed-glyph); }
 html:root .ed-names { display: flex; flex-direction: column; justify-content: center; gap: 2px; min-width: 0; }
+/* The title and the small line: one above the other, or side by side where the menus are under them. */
+html:root .ed-stack { display: contents; }
+html:root .ed-top { display: flex; align-items: center; gap: 8px; min-width: 0; }
 html:root .ed-line { display: flex; min-width: 0; height: 14px; font: 600 11.5px/14px var(--sans); letter-spacing: .01em; color: var(--ed-dim); white-space: nowrap; }
 html:root .ed-line > span:first-child { overflow: hidden; text-overflow: ellipsis; }
 html:root .ed-line > [role='status'] { flex: none; white-space: pre; }

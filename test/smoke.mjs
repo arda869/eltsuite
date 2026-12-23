@@ -7068,6 +7068,8 @@ const J = {
     await see(d, '.ProseMirror', 'the document');
     await d.locator('.ProseMirror').click();
     await d.keyboard.type('A sentence the owner saved.');
+    // Nothing says “Saved”, so wait for the state itself, with the sentence written.
+    await d.waitForFunction(() => document.querySelector('.save-state')?.dataset.state === 'saved' && Object.values(JSON.parse(localStorage.getItem('mockrtdb') || '{}').collab ?? {}).some((c) => Object.keys(c.u ?? {}).length));
     await d.locator('.cd-save-status').waitFor({ state: 'hidden' });
     const baseline = await d.evaluate(() => {
       const id = location.pathname.split('/').at(-1);
