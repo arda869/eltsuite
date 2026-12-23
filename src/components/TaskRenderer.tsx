@@ -1,4 +1,5 @@
 import { useContext } from 'react';
+import { GapInput } from './GapInput';
 import { DeckPlayer } from '../flash/DeckPlayer';
 import { dropSourceNumbers, olStarts } from '../lib/olNumbers';
 import { LocalActivity, LocalActivityMode } from '../communicative/LocalActivity';
@@ -465,21 +466,7 @@ export function TaskRenderer({ content: contentIn, responses: responsesIn, onCha
     return (
       <span key={key} className="gap-wrap" data-qid={id}>
         {num(id)}
-        <input
-          key={id + pf(id)}
-          className={'gap-input' + pf(id)}
-          placeholder=" "
-          aria-label={`Question ${numbers[id]}`}
-          value={value}
-          disabled={disabled}
-          autoComplete="off"
-          autoCapitalize="off"
-          autoCorrect="off"
-          spellCheck={false}
-          size={Math.max(6, value.length + 1)}
-          style={value ? { width: `${Math.max(7, Math.ceil(value.length * 1.4) + 2)}ch`, maxWidth: '100%' } : undefined}
-          onChange={(e) => onChange?.(id, e.target.value)}
-        />
+        <GapInput key={id + pf(id)} className={pf(id)} aria-label={`Question ${numbers[id]}`} value={value} disabled={disabled} onChange={(e) => onChange?.(id, e.target.value)} />
         {node.attrs?.stem && <span className="wf-stem">{node.attrs.stem}</span>}
         {revealChip(node)}
       </span>

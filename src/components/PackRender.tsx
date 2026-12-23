@@ -1,3 +1,4 @@
+import { GapInput } from './GapInput';
 import { AttrWords, attrParts, ListWords, RichInline } from '../communicative/richText';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { diffWords, highlightGroups, packAnswerText, scorePack, type PackKey, type PackKind, type Placed } from '../lib/pack';
@@ -125,7 +126,7 @@ function Fix({ id, data, value, onChange, result, locked, num, hideAnswers, attr
               {s && s.got === 2 ? TICK : !hideAnswers && <span className="fix">{k?.fixes?.[0]}</span>}
             </span>
           ) : (
-            <input className="gap-input" aria-label="The correction" value={fix} disabled={locked} placeholder=" " size={Math.max(8, fix.length + 1)} autoComplete="off" autoCorrect="off" autoCapitalize="off" spellCheck={false} onChange={(e) => onChange?.({ pick, fix: e.target.value })} />
+            <GapInput min={8} aria-label="The correction" value={fix} disabled={locked} onChange={(e) => onChange?.({ pick, fix: e.target.value })} />
           )}
         </span>
       )}
@@ -202,7 +203,7 @@ function Transform({ id, data, value, onChange, result, locked, num, hideAnswers
             {s?.max === 0 ? <span className="sr-only">No answer key yet. Your teacher can review this answer.</span> : s?.got ? TICK : !hideAnswers && <span className="fix">{result.k.answers?.[0]}</span>}
           </span>
         ) : (
-          <input className="gap-input pq-tr-input" aria-label="Your answer" value={v} disabled={locked} placeholder=" " size={Math.max(14, v.length + 1)} autoComplete="off" autoCorrect="off" autoCapitalize="off" spellCheck={false} onChange={(e) => onChange?.(e.target.value)} />
+          <GapInput min={14} className="pq-tr-input" aria-label="Your answer" value={v} disabled={locked} onChange={(e) => onChange?.(e.target.value)} />
         )}{' '}
         <AttrWords attrs={attrs} field="after" text={String(data.after ?? '')} classId={classId} />
       </p>

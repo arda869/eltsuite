@@ -20,7 +20,6 @@ import { AddToClassWindow, openAddMenu, type Adding } from './AddToClass';
 import { Chevron } from './Chevron';
 import { openMenuAt, type MenuItem } from './ContextMenu';
 import { CopyDialog } from './CopyDialog';
-import { CoverArt } from './Covers';
 import { ItemDateWindow } from './ItemDate';
 import { ItemTile, kindChoices } from './LessonModeSwitch';
 import { RecapDialog } from './Recap';
@@ -304,7 +303,7 @@ function FirstSteps({ learners, lessons, onLearners, onAdd }: { learners: number
   );
 }
 
-// The next lesson by date, with the class's cover: what it is and the way straight into it.
+// The next lesson by date: what it is and the way straight into it.
 function NextLesson({ c, items }: { c: ClassDoc; items: Item[] }) {
   const [printing, setPrinting] = useState(false);
   const next = nextLesson(items);
@@ -314,7 +313,6 @@ function NextLesson({ c, items }: { c: ClassDoc; items: Item[] }) {
   const link = next.schedule!.url || (c.video?.url ? '' : c.meeting?.url);
   return (
     <section className="cw-next" aria-label="Next lesson">
-      <CoverArt cover={c.cover} classId={c.id} className="cw-next-art" />
       <div className="cw-next-text">
         <p className="cw-next-when">Next lesson · {dayAndTime(at)}</p>
         <h2>{next.title}</h2>
