@@ -1,5 +1,7 @@
 import { useContext } from 'react';
 import { blockProps } from '../collab/word/viewBlock';
+import { DocLook } from '../collab/word/docLook';
+import { bulletMark, numberJson } from '../collab/numbering';
 import { GapInput } from './GapInput';
 import { DeckPlayer } from '../flash/DeckPlayer';
 import { dropSourceNumbers, olStarts } from '../lib/olNumbers';
@@ -241,6 +243,8 @@ export function TaskRenderer({ content: contentIn, responses: responsesIn, onCha
   const content = useMemo(() => intonRunsDeep(dropSourceNumbers(contentIn)), [contentIn]);
   // Numbered lists carry on through the task, so no two questions share a number.
   const listStart = useMemo(() => olStarts(content), [content]);
+  // A Collab document being read: its own numbers, as they are where it is written (collab/numbering.ts).
+  const docLook = useContext(DocLook), docNums = useMemo(() => (docLook && content ? numberJson(content, docLook.headNumbers) : null), [docLook?.headNumbers, content]); // eslint-disable-line react-hooks/exhaustive-deps
   const ungraded = useMemo(() => {
     const ids = new Set<string>();
     const visit = (node: JSONContent) => { if (node.attrs?.noCorrectAnswer && node.attrs.id) ids.add(String(node.attrs.id)); node.content?.forEach(visit); };
@@ -971,12 +975,16 @@ export function TaskRenderer({ content: contentIn, responses: responsesIn, onCha
       case 'heading':
         return (
           <h3 key={key} data-bk={key} data-level={node.attrs?.level ?? 1} {...blockProps(node.attrs)}>
-            {kids()}
+            {docNums?.heads.has(node) && <span className="num">{docNums.heads.get(node)!.label}</span>}{kids()}
           </h3>
         );
       case 'bulletList':
-        return <ul key={key}>{kids()}</ul>;
+        return <ul key={key} data-bullet={node.attrs?.bullet || undefined} className={bulletMark(node.attrs?.bullet) ? 'num-own' : undefined}>{bulletMark(node.attrs?.bullet) ? node.content?.map((li, i) => <li key={i} data-bk={`${key}-${i}`} data-num={bulletMark(node.attrs?.bullet)!}>{li.content?.map((c, j) => render(c, `${key}-${i}-${j}`))}</li>) : kids()}</ul>;
       case 'orderedList':
+        if (docNums?.lists.has(node)) {
+          const l = docNums.lists.get(node)!;
+          return <ol key={key} type={l.drawn ? undefined : (node.attrs?.listType ?? '1')} start={l.start} className={l.drawn ? 'num-own' : undefined} style={l.drawn ? { ['--num-w' as string]: `${l.width}em` } : undefined}>{node.content?.map((li, i) => <li key={i} data-bk={`${key}-${i}`} data-num={l.drawn ? docNums.items.get(li)?.label : undefined}>{li.content?.map((c, j) => render(c, `${key}-${i}-${j}`))}</li>)}</ol>;
+        }
         return (
           <ol key={key} type={(node.attrs?.listType ?? '1') as '1' | 'a' | 'A' | 'i' | 'I'} start={listStart.get(node) ?? node.attrs?.start ?? 1}>
             {kids()}

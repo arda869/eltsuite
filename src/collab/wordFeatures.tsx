@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
+import { numberJson, numbersOf } from './numbering';
+import { headNumbersOf, numbersKey } from './word/listStyles';
 import { Mark, Node, mergeAttributes, type Editor, type JSONContent } from '@tiptap/core';
 import { NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from '@tiptap/react';
 import { ParagraphFlow } from './paragraphFlow';
@@ -75,18 +77,20 @@ export const Footnote = Node.create({
 });
 
 // ---------------------------------------------------------------------------------- table of contents
-type Heading = { level: number; text: string; pos: number };
+type Heading = { level: number; text: string; pos: number; num?: string };
 const headingsOf = (editor: Editor): Heading[] => {
-  const out: Heading[] = [];
-  editor.state.doc.descendants((n, pos) => { if (n.type.name !== 'heading' || Number(n.attrs.level) > 3) return; const text = n.textBetween(0, n.content.size, ' ', () => '').trim(); if (text) out.push({ level: Number(n.attrs.level) || 1, text, pos }); });
+  const out: Heading[] = [], nums = numbersOf(editor.state.doc, headNumbersOf(editor)).heads;
+  editor.state.doc.descendants((n, pos) => { if (n.type.name !== 'heading' || Number(n.attrs.level) > 3) return; const text = n.textBetween(0, n.content.size, ' ', () => '').trim(); if (text) out.push({ level: Number(n.attrs.level) || 1, text, pos, num: nums.get(pos)?.label }); });
   return out;
 };
 function TocView({ editor, selected }: NodeViewProps) {
   const [heads, setHeads] = useState<Heading[]>(() => headingsOf(editor));
   useEffect(() => {
     const update = () => setHeads(headingsOf(editor));
-    editor.on('update', update);
-    return () => { editor.off('update', update); };
+    // Also when the headings’ numbers are switched on or off.
+    const redrawn = ({ transaction: t }: { transaction: { getMeta: (k: typeof numbersKey) => unknown } }) => { if (t.getMeta(numbersKey)) update(); };
+    editor.on('update', update); editor.on('transaction', redrawn);
+    return () => { editor.off('update', update); editor.off('transaction', redrawn); };
   }, [editor]);
   const go = (h: Heading) => {
     editor.chain().setTextSelection(h.pos + 1).run();
@@ -97,7 +101,7 @@ function TocView({ editor, selected }: NodeViewProps) {
       <b className="doc-toc-h">Contents</b>
       {heads.length ? (
         <ol className="doc-toc-list">
-          {heads.map((h, i) => <li key={i} className={'lv' + h.level}><button type="button" onClick={() => go(h)}>{h.text}</button></li>)}
+          {heads.map((h, i) => <li key={i} className={'lv' + h.level}><button type="button" onClick={() => go(h)}>{h.num && <span className="doc-toc-num">{h.num}</span>}{h.text}</button></li>)}
         </ol>
       ) : <p className="doc-toc-empty">Headings appear here. Use Heading 1, 2 or 3 in the text and the contents update as you write.</p>}
     </NodeViewWrapper>
@@ -113,10 +117,10 @@ export const TableOfContents = Node.create({
   addNodeView: () => ReactNodeViewRenderer(TocView),
 });
 // The headings a downloaded table of contents lists, from the document's JSON.
-export function tocEntries(doc: JSONContent): { level: number; text: string }[] {
-  const out: { level: number; text: string }[] = [];
+export function tocEntries(doc: JSONContent, head: string | null = null): { level: number; text: string; num?: string; node: JSONContent }[] {
+  const out: { level: number; text: string; num?: string; node: JSONContent }[] = [], nums = numberJson(doc, head).heads;
   const text = (n: JSONContent): string => n.type === 'text' ? n.text ?? '' : (n.content ?? []).map(text).join('');
-  const walk = (n: JSONContent) => { if (n.type === 'heading') { const t = text(n).trim(); if (t && !(Number(n.attrs?.level) > 3)) out.push({ level: Number(n.attrs?.level) || 1, text: t }); } else (n.content ?? []).forEach(walk); };
+  const walk = (n: JSONContent) => { if (n.type === 'heading') { const t = text(n).trim(); if (t && !(Number(n.attrs?.level) > 3)) out.push({ level: Number(n.attrs?.level) || 1, text: t, num: nums.get(n)?.label, node: n }); } else (n.content ?? []).forEach(walk); };
   walk(doc);
   return out;
 }

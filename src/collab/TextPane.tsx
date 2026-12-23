@@ -15,6 +15,7 @@ import { Amount, Pick, TEXT_ALIGN } from './paneFields';
 import { setFlow } from './paragraphFlow';
 import { markMixed, paragraphNow, setParagraph } from './textLook';
 import { StyleSection } from './word/StyleSection';
+import { ListSection } from './word/ListSection';
 import type { StyleActions } from './word/styleActions';
 import '../editor/table.css';
 import './text-pane.css';
@@ -73,6 +74,7 @@ export function TextPane({ editor, layout, setLayout, canEdit, running, paged, s
             <Amount label="By" aria="Special indent by" unit="cm" value={now.first === undefined ? undefined : cm(Math.abs(now.first))} max={20} step={0.25} disabled={first === 'none'} set={(v) => { const by = Math.round((v ?? 0) * PX_PER_CM); setParagraph(editor, (n) => { const i = indentsOf(n.attrs); return { indent: 0, indentPx: i.left, firstLine: (i.first < 0 ? -by : by) || null }; }); }} />
           </div>
         </PSection>
+        <ListSection editor={editor} layout={layout} setLayout={setLayout} canEdit={canEdit && !running} />
         {paged && !running && <PSection title="Page flow">
           {FLOW.map(([k, label]) => <PCheck key={k} on={!!now.flow[k]} mixed={now.flow[k] === undefined} set={(on) => setFlow(editor, { [k]: on })}>{label}</PCheck>)}
           {canEdit && <PSeg label="Columns" value={String(columns)} options={[['1', '1'], ['2', '2'], ['3', '3']]} set={(v) => { if (!sectionColumns(editor, Number(v))) setLayout({ columns: Number(v) }); }} />}

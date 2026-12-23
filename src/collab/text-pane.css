@@ -34,11 +34,15 @@ html:root .text-pane .pg-fonts :is(.pg-font, .pg-size-controls) { margin: 0; }
 /* The greys of the styles, readable on the page's own colour in light and dark. */
 :is(.cd-host, .cd-view, .editor-host) { --doc-muted: color-mix(in srgb, currentColor 74%, transparent); }
 .cd-text :is(h4, h5, h6), .cd-view h3:is([data-level='4'], [data-level='5'], [data-level='6']) { font-family: var(--serif); }
-.pg-text .ProseMirror :is(h4, h5, h6), .pg-text .cd-view h3 { font-family: var(--pg-font), Georgia, serif; }
+.pg-text .ProseMirror :is(h4, h5, h6), html:root .pg-text .cd-view h3[data-level] { font-family: var(--pg-font), Georgia, serif; }
 /* Viewing a document with pages, or a size of its own: the sizes and spaces it has while it is written. */
 html:root :is(.pg-text, .is-sized) .cd-view > .task-body { font: inherit; }
 html:root .pg-text .cd-view h3[data-level='1'] { font-size: 2em; }
 html:root .pg-text .cd-view h3[data-level='2'] { font-size: 1.5em; }
 html:root .pg-text .cd-view h3[data-level='3'] { font-size: 1.2em; }
 html:root .cd-view :is(.task-body, .doc-section) > .para { margin: 0; }
-html:root .cd-view :is(.task-body, .doc-section) > .para > p { margin-block: 0 .7em; }
+.cd-view :where(.task-body, .doc-section) > .para > p { margin-block: 0 .7em; }
+.tp-bullet { font: 16px/1 var(--serif); }
+html:root .text-pane input.tp-start { height: 36px; box-sizing: border-box; width: 100%; padding: 0 12px; border: 1px solid var(--hair-strong); border-radius: 8px; background: var(--paper); color: var(--ink); font: 14px var(--sans); }
+.dn-num, .doc-toc-num { margin-inline-end: 8px; font-variant-numeric: tabular-nums; }
+.cd-doc ul[data-bullet='disc'] { list-style-type: disc; } .cd-doc ul[data-bullet='circle'] { list-style-type: circle; } .cd-doc ul[data-bullet='square'] { list-style-type: square; }

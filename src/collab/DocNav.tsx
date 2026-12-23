@@ -4,7 +4,7 @@ import { addTab, duplicateTab, moveTab, removeTab, renameTab, type DocTab } from
 import { openMenuAt } from '../components/ContextMenu';
 import { ask } from '../lib/ask';
 
-export type NavHeading = { text: string; level: number };
+export type NavHeading = { text: string; level: number; num?: string };
 
 // The left sidebar of a document page, as in Google Docs: the document's tabs, and under the open
 // tab its headings. Click a heading to go to it. Editors add, rename, move, copy and remove tabs.
@@ -87,7 +87,7 @@ export function DocNav({ doc, tabs, current, onTab, heads, onHeading, canEdit, c
                 <ul className="dn-outline" aria-label={`Headings in ${t.title}`}>
                   {heads.map((h, i) => (
                     <li key={i}>
-                      <button type="button" className={'dn-h l' + Math.min(3, h.level)} onClick={() => onHeading(i)}>{h.text || 'Untitled heading'}</button>
+                      <button type="button" className={'dn-h l' + Math.min(3, h.level)} onClick={() => onHeading(i)}>{h.num && <span className="dn-num">{h.num}</span>}{h.text || 'Untitled heading'}</button>
                     </li>
                   ))}
                 </ul>

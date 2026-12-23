@@ -136,7 +136,8 @@ export const DocumentIndent = Extension.create({
       Tab: () => {
         if (this.editor.isActive('table')) return false;
         if (!atStart() && inText() && this.editor.schema.nodes.docTab) return this.editor.chain().insertContent({ type: 'docTab' }).run();
-        return changeIndent(this.editor, 1);
+        // An item that can go no deeper stays, and the cursor with it.
+        return changeIndent(this.editor, 1) || this.editor.isActive('listItem') || this.editor.isActive('taskItem');
       },
       'Shift-Tab': () => !this.editor.isActive('table') && changeIndent(this.editor, -1),
       'Mod-Enter': () => this.editor.chain().focus().insertContent({ type: 'docPageBreak' }).run(),

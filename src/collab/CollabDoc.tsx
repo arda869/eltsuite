@@ -1,3 +1,4 @@
+import type { Node as PMNode } from '@tiptap/pm/model';
 import { SaveState } from '../components/SaveState';
 import { FoldTop } from '../components/FoldTop';
 import { useOffline } from '../lib/useOffline';
@@ -10,6 +11,9 @@ import { PanelToggle, usePanels } from '../components/PanelToggles';
 import { TEXT_ALIGN, TextPane } from './TextPane';
 import { isOwn, SHORT_LIST, stylesOf } from './styles';
 import { setLayoutStep, undoLayout } from './word/paragraphStyle';
+import { setHeadNumbers, listNow, setListStart, setNumbering, setBullet } from './word/listStyles';
+import { BULLETS, HEAD_SCHEMES, LIST_TYPES, numberingCss, numbersOf, SCHEMES } from './numbering';
+import { DocLook } from './word/docLook';
 import { styleActions, type StyleActions } from './word/styleActions';
 import '../editor/elementsText';
 import '../editor/elementsMore';
@@ -159,10 +163,10 @@ function assertSharedSuiteScriptSafe(nodes: JSONContent[]) {
   }
 }
 type DocumentMenus = { label: string; items: DocumentMenuItem[] }[];
-type Heading = { level: number; text: string; pos: number };
-const headingsOf = (d: { forEach: (f: (n: { type: { name: string }; attrs: Record<string, unknown>; textContent: string; nodeSize: number }, off: number) => void) => void }) => {
-  const out: Heading[] = [];
-  d.forEach((n, off) => n.type.name === 'heading' && n.textContent.trim() && out.push({ level: Number(n.attrs.level) || 1, text: n.textContent.trim(), pos: off }));
+type Heading = { level: number; text: string; pos: number; num?: string };
+const headingsOf = (d: PMNode, numbers: string | null | undefined) => {
+  const out: Heading[] = [], nums = numbersOf(d, numbers).heads;
+  d.forEach((n, off) => n.type.name === 'heading' && n.textContent.trim() && out.push({ level: Number(n.attrs.level) || 1, text: n.textContent.trim(), pos: off, num: nums.get(off)?.label }));
   return out;
 };
 
@@ -448,6 +452,7 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
   };
   useEffect(() => editor?.setEditable(eff !== 'view'), [editor, eff]);
   useEffect(() => undoLayout(editor, session.doc), [editor, session.doc]);
+  useEffect(() => { if (editor && !editor.isDestroyed) setHeadNumbers(editor, layout.headNumbers ?? null); }, [editor, layout.headNumbers]);
   // The tab stops set on the ruler, for Tab and for the tabs in the text.
   const tabKey = (layout.tabs ?? []).join(',');
   useEffect(() => {
@@ -549,10 +554,11 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
   // Viewing: the document as learners see it when it is presented, without suggestions still open.
   const viewing = eff === 'view', styleScope = docKey.replace(/[^\w-]/g, '');
   const viewDoc = viewing ? splitKey(withoutSuggestions(editor.getJSON())).content : null;
-  const heads = headingsOf(editor.state.doc);
+  const heads = headingsOf(editor.state.doc, layout.headNumbers);
   // Paragraph styles: the paragraph you are in becomes the look of every paragraph of its kind.
   // What is set for the whole document is one step to undo, as a change to its text is.
   const stepLayout = (p: Partial<Layout>) => setLayoutStep(editor, session.doc, p);
+  const docLook = { headNumbers: layout.headNumbers ?? null };
   const styles = styleActions(hf.editor ?? editor, session.doc, layout);
   const goBookmark = (id: string) => {
     const b = bookmarksOf(editor.state.doc).find((x) => x.id === id);
@@ -564,7 +570,7 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
   const goHeading = (h: Heading, i: number) => {
     if (viewing) {
       const same = heads.slice(0, i).filter((x) => x.text === h.text).length;
-      const el = [...(viewEl?.querySelectorAll('h1, h2, h3, h4, h5, h6') ?? [])].filter((x) => x.textContent?.trim() === h.text)[same];
+      const el = [...(viewEl?.querySelectorAll('h1, h2, h3, h4, h5, h6') ?? [])].filter((x) => x.textContent?.replace(x.querySelector(':scope > .num')?.textContent ?? '', '').trim() === h.text)[same];
       el?.scrollIntoView({ behavior: 'smooth', block: 'start' });
       return;
     }
@@ -1154,6 +1160,7 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
             command('bulletList', () => { editor.chain().focus().toggleBulletList().run(); }),
             command('numberedList', () => { editor.chain().focus().toggleOrderedList().run(); }),
             command('checklist', () => { editor.chain().focus().toggleTaskList().run(); }),
+            ...listItems(editor, layout, eff === 'edit' && !inRunning ? stepLayout : null),
           ] },
           { label: 'Columns', icon: 'columns', disabled: !writing, items: [1, 2, 3].map((columns) => ({ label: `${columns} ${columns === 1 ? 'column' : 'columns'}`, checked: (Number(editor.getAttributes('docSection').columns) || layout.columns) === columns, run: () => { if (!sectionColumns(editor, columns)) stepLayout({ columns }); } })) },
           ...(currentSectionOrientation(editor) !== undefined ? [{ label: 'This section', icon: 'portrait', disabled: !writing, items: (['landscape', 'portrait', null] as const).map((v) => ({ label: v === 'landscape' ? 'Landscape' : v === 'portrait' ? 'Portrait' : 'As the document', checked: currentSectionOrientation(editor) === v, run: () => void sectionOrientation(editor, v) })) }] : []),
@@ -1189,7 +1196,7 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
           { label: 'New window', icon: 'newWindow', keys: ['open again', 'side by side', 'second window'], run: () => { window.open(location.href, '_blank', 'noopener'); } },
         ] },
       ]} oneButton={phone} help={['sep', command('help', () => window.dispatchEvent(new Event('elt-open-help')))]} />)}
-      <style>{stylesCss(layout.styles, `[data-doc-styles="${styleScope}"] .ProseMirror`, (c) => textColor(c) ?? c, { strong: true, muted: 'var(--doc-muted)' })}{viewing && stylesCss(layout.styles, `[data-doc-styles="${styleScope}"].cd-view`, (c) => textColor(c) ?? c, { strong: true, view: true, muted: 'var(--doc-muted)' })}</style>
+      <style>{stylesCss(layout.styles, `[data-doc-styles="${styleScope}"] .ProseMirror`, (c) => textColor(c) ?? c, { strong: true, muted: 'var(--doc-muted)' })}{numberingCss('.cd')}{viewing && stylesCss(layout.styles, `[data-doc-styles="${styleScope}"].cd-view`, (c) => textColor(c) ?? c, { strong: true, view: true, muted: 'var(--doc-muted)' })}</style>
       {charsOpen && <SpecialChars onPick={(c) => { writingIn.chain().focus().insertContent(c).run(); }} onClose={() => setCharsOpen(false)} />}
       {copyToast && <Toast message={copyToast} onDismiss={() => setCopyToast('')} />}
       {personOpen && <PersonPicker anchor={personAnchor} people={Object.entries({ ...who, ...Object.fromEntries(people.filter(person => person.uid).map(person => [person.uid!, person])) }).map(([uid, person]) => ({ uid, name: person.name, color: person.color, online: people.some(current => current.uid === uid) }))} onPick={(person) => { setPersonOpen(false); const at = personTrigger.current; const insert = [{ type: 'personChip', attrs: { uid: person.uid, name: person.name, color: person.color } }, { type: 'text', text: ' ' }]; if (at !== null && at < editor.state.doc.content.size && editor.state.doc.textBetween(at, at + 1) === '@') editor.chain().focus().insertContentAt({ from: at, to: at + 1 }, insert).run(); else editor.chain().focus().insertContent(insert).run(); personTrigger.current = null; }} onClose={() => { setPersonOpen(false); personTrigger.current = null; editor.commands.focus(); }} />}
@@ -1270,7 +1277,7 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
                   <b>Contents</b>
                   {heads.map((h, i) => (
                     <button key={i} type="button" className={'l' + Math.min(3, h.level)} onClick={() => goHeading(h, i)}>
-                      {h.text}
+                      {h.num && <span className="dn-num">{h.num}</span>}{h.text}
                     </button>
                   ))}
                 </nav>
@@ -1292,7 +1299,7 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
               );
               const contents = <>
                 {viewing && <div className={'cd-view' + (page ? ' doc cd-doc' : ' doc')} ref={setViewEl} data-doc-styles={styleScope}>
-                  <TaskRenderer content={viewDoc} responses={viewResp} onChange={(id, r) => setViewResp((x) => ({ ...x, [id]: r }))} classId={classId} />
+                  <DocLook.Provider value={docLook}><TaskRenderer content={viewDoc} responses={viewResp} onChange={(id, r) => setViewResp((x) => ({ ...x, [id]: r }))} classId={classId} /></DocLook.Provider>
                 </div>}
                 {hostEl}
                 {sourceOpen && <SuiteScriptSourceEditor
@@ -1519,6 +1526,19 @@ function DownloadMenu({ onExport, teacher, size }: { size?: number; onExport: (k
       )}
     </span>
   );
+}
+
+// Format → Bullets and numbering: the bullets and numbers there are, starting again or going on, and numbered headings.
+function listItems(editor: Editor, layout: Layout, setLayout: ((p: Partial<Layout>) => void) | null): DocumentMenuItem[] {
+  const l = listNow(editor);
+  return [
+    'sep',
+    { label: 'Bullet style', icon: 'bulletList', items: BULLETS.map((b) => ({ label: `${b.mark}  ${b.label}`, checked: !!l && !l.ordered && (l.bullet || 'disc') === b.k, run: () => setBullet(editor, b.k) })) },
+    { label: 'Number style', icon: 'numberedList', keys: ['multilevel', 'levels', 'outline numbering'], items: [...LIST_TYPES, ...SCHEMES].map((t) => ({ label: t.label, checked: !!l?.ordered && (l.scheme ?? l.type) === t.k, run: () => setNumbering(editor, t.k) })) },
+    { label: 'Continue numbering', icon: 'numberedList', checked: !!l?.follow, disabled: !l?.ordered || !l.canFollow, run: () => setListStart(editor, { follow: true }) },
+    { label: 'Start again at 1', icon: 'numberedList', disabled: !l?.ordered || (!l.follow && l.start === 1), run: () => setListStart(editor, { follow: false, start: 1 }) },
+    { label: 'Number the headings', icon: 'heading', disabled: !setLayout, keys: ['numbered headings', 'chapter numbers'], items: [{ k: null, label: 'No numbers' }, ...HEAD_SCHEMES].map((h) => ({ label: h.label, checked: (layout.headNumbers ?? null) === h.k, run: () => setLayout?.({ headNumbers: h.k }) })) },
+  ];
 }
 
 // Someone in the document: who they are, and a message to them.

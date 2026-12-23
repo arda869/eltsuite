@@ -1,5 +1,6 @@
 import type { JSONContent } from '@tiptap/react';
 import type { DocStyles, Layout } from '../documentLayout';
+import { BULLETS, headType, isHeadScheme, schemeType, type Numbers } from '../numbering';
 import { isOwn, lookOf, styleKey, styleLabel, stylesOf } from '../styles';
 
 // What this part of Collab adds to a Word file: the styles here, and the rest beside it. export.ts calls these from
@@ -32,3 +33,53 @@ export function wordStyles(D: Docx, o: { font: string; size: number }, layout: L
     }];
   });
 }
+
+// ------------------------------------------------------------------------------------------ lists and numbered headings
+// Word's own numbering, for the lists whose numbers or bullets are ours (a scheme, going on, a drawn bullet) and for
+// numbered headings. The numbers themselves are the ones paper.ts worked out.
+const FMT: Record<string, 'DECIMAL' | 'LOWER_LETTER' | 'UPPER_LETTER' | 'LOWER_ROMAN' | 'UPPER_ROMAN'> = { '1': 'DECIMAL', a: 'LOWER_LETTER', A: 'UPPER_LETTER', i: 'LOWER_ROMAN', I: 'UPPER_ROMAN' };
+type Place = { reference: string; level: number };
+let places = new Map<JSONContent, Place>(), headPlaces = new Map<JSONContent, Place>();
+/** Whether this list, or one it is in, is one of ours. */
+export const wordList = (n: JSONContent) => { const li = n.content?.[0]; return !!li && places.has(li); };
+export const numberingOf = (li: JSONContent) => places.get(li);
+export const headNumbering = (n: JSONContent) => (n.type === 'heading' && headPlaces.has(n) ? { numbering: headPlaces.get(n)! } : {});
+const STEP = 426;
+export const wordIndent = (li: JSONContent) => ((places.get(li)?.level ?? 0) + 1) * STEP;
+export function wordNumbering(D: Docx) {
+  const configs = [...plan.values()].map((c) => ({ reference: c.reference, levels: Array.from({ length: 9 }, (_, i) => c.level(i)).map((l, i) => ({
+    level: i, format: l.bullet ? D.LevelFormat.BULLET : D.LevelFormat[FMT[l.type] ?? 'DECIMAL'], text: l.text, start: l.start, alignment: D.AlignmentType.LEFT, ...(c.head ? { suffix: D.LevelSuffix.SPACE } : {}),
+    style: { paragraph: { indent: c.head ? { left: 0, hanging: 0 } : { left: STEP * (i + 1), hanging: STEP } } },
+  })) }));
+  return configs.length ? { numbering: { config: configs } } : {};
+}
+type Plan = { reference: string; head?: boolean; level: (i: number) => { type: string; text: string; start: number; bullet?: boolean } };
+let plan = new Map<string, Plan>();
+/** Reads the document's numbers once, before its paragraphs are written. */
+export function planWord(doc: JSONContent, n: Numbers<JSONContent>, layout?: Layout) {
+  plan = new Map(); places = new Map(); headPlaces = new Map();
+  const legal = (i: number) => (i ? Array.from({ length: i + 1 }, (_, j) => `%${j + 1}`).join('.') : '%1.');
+  for (const [list, l] of n.lists) {
+    // A list that another goes on from is Word's too, so the numbers run on between them.
+    if (!l.drawn && ![...n.lists.values()].some((x) => x !== l && x.run === l.run && x.drawn)) continue;
+    // One set of numbers for a scheme and everything in it, and for a list and what goes on from it.
+    const outer = l.scheme ? [...n.lists].find(([o, x]) => x.scheme === l.scheme && contains(o, list)) : undefined, reference = `list-${outer ? outer[1].run : l.run}`;
+    if (!plan.has(reference)) { const s = l.scheme, type = String(list.attrs?.listType ?? '1'); plan.set(reference, { reference, level: (i) => ({ type: s ? schemeType(s, i) : type, text: s === 'legal' ? legal(i) : `%${i + 1}.`, start: i === l.level ? l.start : 1 }) }); }
+    list.content?.forEach((li) => places.set(li, { reference, level: l.level }));
+  }
+  const bullets = (x: JSONContent, level: number) => {
+    const list = x.type === 'bulletList', mark = list ? BULLETS.find((b) => b.k === x.attrs?.bullet)?.mark : undefined;
+    if (mark) { const reference = `bullet-${x.attrs!.bullet}`; plan.set(reference, { reference, level: () => ({ type: '1', text: mark, start: 1, bullet: true }) }); x.content?.forEach((li) => places.set(li, { reference, level })); }
+    x.content?.forEach((c) => bullets(c, list || x.type === 'orderedList' ? level + 1 : level));
+  };
+  bullets(doc, 0);
+  const s = layout?.headNumbers;
+  if (!isHeadScheme(s)) return;
+  let set = 0;
+  for (const [h, x] of n.heads) {
+    // Starting again needs numbers of its own, which open where the levels above have got to.
+    if (!set || x.restarts || (x.level === 0 && x.counts[0] === 1)) { set++; const from = x.counts, reference = `heads-${set}`; plan.set(reference, { reference, head: true, level: (i) => ({ type: headType(s, i), text: s === 'outline' ? `%${i + 1}.` : (s === 'unit' && i === 0 ? 'Unit ' : '') + Array.from({ length: i + 1 }, (_, j) => `%${j + 1}`).join('.'), start: from[i] ?? 1 }) }); }
+    headPlaces.set(h, { reference: `heads-${set}`, level: x.level });
+  }
+}
+const contains = (n: JSONContent, x: JSONContent): boolean => n === x || !!n.content?.some((c) => contains(c, x));

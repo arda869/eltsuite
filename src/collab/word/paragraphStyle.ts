@@ -34,6 +34,7 @@ export const ParagraphStyle = Extension.create({
 /** Gives the paragraphs in the selection a style. What was set by hand on them stays. */
 export function setTextStyle(editor: Editor, k: StyleKey, styles?: DocStyles) {
   const { schema } = editor.state, base = isOwn(k) ? styles?.[k]?.base ?? 'p' : k, level = /^h([1-6])$/.exec(base)?.[1];
+  editor.view.focus();
   const tr = editor.state.tr, type = level ? schema.nodes.heading : schema.nodes.paragraph, pstyle = /^(p|h[1-6])$/.test(k) ? null : k;
   for (const { node, pos } of textBlocks(editor)) {
     const at = tr.mapping.map(pos), $at = tr.doc.resolve(at), i = $at.index();
@@ -43,7 +44,6 @@ export function setTextStyle(editor: Editor, k: StyleKey, styles?: DocStyles) {
     tr.setNodeMarkup(at, as, { ...rest, ...(as === schema.nodes.heading ? { level: Number(level ?? node.attrs.level) || 1 } : {}), pstyle });
   }
   // The text has the cursor before it is drawn again, or the browser puts it somewhere else.
-  editor.view.focus();
   if (tr.docChanged) editor.view.dispatch(tr.scrollIntoView());
 }
 
@@ -96,9 +96,9 @@ export function setLayoutStep(editor: Editor | null, doc: Y.Doc, patch: Partial<
 }
 /** The style of the paragraph at the cursor becomes how that paragraph looks, for every paragraph of its style. */
 export function updateToMatch(editor: Editor, doc: Y.Doc, layout: Layout, k = styleAt(editor, layout.styles), more: TextStyle = {}, name?: string) {
+  editor.view.focus();
   const look = { ...lookNow(editor, layout), ...more }, { $from } = editor.state.selection, tr = editor.state.tr;
   if (name) look.name = name;
-  editor.view.focus();
   undoOf(editor)?.stopCapturing();
   setLayoutStep(editor, doc, { styles: { ...(layout.styles ?? {}), [k]: look } }, true);
   clearDirect(tr, $from.parent, $from.before(), look);
