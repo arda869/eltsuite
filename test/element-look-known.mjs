@@ -12,7 +12,7 @@ export const STILL_SWITCHES = ['tt-plan', 'tt-observe', 'x diagram'];
 //  the choices' words are 1 to 2 px narrower in the element than as printed (and dropdown with them);
 //  a second click opens the element in place of its printed look: bank, x timeline;
 //  tt-observe and x diagram as in a lesson.
-export const STILL_SWITCHES_COLLAB = ['chart', 'map', 'radio', 'dropdown', 'multi', 'truefalse', 'notgiven', 'bank', 'reveal', 'linkcard',
+export const STILL_SWITCHES_COLLAB = ['radio', 'dropdown', 'multi', 'truefalse', 'notgiven', 'bank', 'reveal', 'linkcard',
   'tt-custom', 'tt-analysis', 'tt-plan', 'tt-observe', 'tt-loop', 'tt-rehearsal', 'tt-exam', 'tt-reflection', 'x timeline', 'x diagram'];
 // Kinds a Collab document does not hold (its page has no such element).
 export const NOT_IN_COLLAB = [

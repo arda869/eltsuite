@@ -1,8 +1,13 @@
+import { resolveTable, documentTableCss, tableHtml, type ResolvedCell, type TableLike } from '../lib/tableModel';
+import { cellWords, docxTable } from '../lib/tableDocx';
 import { COLLAB_ACCENT, TIMELINE_CSS, paperFontsCss } from '../lib/paperPieces';
 import { numberFootnotes, footnoteNumber, tocEntries } from './wordFeatures';
 import { flowAttrs } from './paragraphFlow';
 import { flowOf, leadsExercise } from './pagination';
-import { fillFields, marginBoxesCss, stylesCss } from './documentLayout';
+import { stylesCss } from './documentLayout';
+import { fieldMarks, fieldText, footerDistance, hasTabs, headerDistance, isEmptyRun, isNumbered, marginBoxesCss, NO_IDS, runKey, startOf, tabCells, type FieldKind, type RunIds, type Slot } from './running';
+import { layPages, needsLogo, runCss, runPaper, type RunPaper } from './runningPaper';
+export { needsLogo };
 import { indentCss, indentsOf } from './DocumentStructure';
 import type { WsItem, WsTask } from '../lib/worksheet';
 import {studioDefinition} from './studioForms';
@@ -17,8 +22,10 @@ import { inText, orderFor, piecesText, reference, refsTitle, type CiteStyle, typ
 // are shown as if accepted; comments are left out. Citations and the reference list are written
 // in the document's citation style, so an assignment can go straight to a tutor.
 
-export type ExportOpts = { style: CiteStyle; font: string; size: number; spacing: number; title: boolean; pageNumbers: boolean; wordCount: boolean; answerKey?: boolean; layout?: Layout };
-export const EXPORT_DEFAULT: ExportOpts = { style: 'apa', font: 'Arial', size: 12, spacing: 1.5, title: true, pageNumbers: true, wordCount: false, answerKey: true };
+export type ExportOpts = { style: CiteStyle; font: string; size: number; spacing: number; title: boolean; pageNumbers: boolean; wordCount: boolean; answerKey?: boolean; layout?: Layout;
+  // For headers and footers: whose document it is, and where its pictures are kept.
+  author?: string; space?: string };
+export const EXPORT_DEFAULT: ExportOpts = { style: 'apa', font: 'Arial', size: 12, spacing: 1.5, title: false, pageNumbers: true, wordCount: false, answerKey: true };
 export const FONTS = ['Arial', 'Calibri', 'Times New Roman', 'Georgia', 'Verdana'];
 
 // A date chip as written text: Tue, 24 November 2026.
@@ -160,7 +167,7 @@ function inlineHtml(n: JSONContent, o: ExportOpts): string {
     return syl.map((s, i) => (i === Number(n.attrs?.stressed ?? 0) ? `<b class="st">${esc(s)}</b>` : esc(s))).join('');
   }
   if (n.type === 'sym') return `<span class="sym">${esc(String(n.attrs?.text ?? ''))}</span>`;
-  if (n.type === 'image' && n.attrs?.src) return `<img src="${esc(n.attrs.src)}" alt="${esc(n.attrs.alt ?? '')}">`;
+  if (n.type === 'image' && n.attrs?.src) return `<img src="${esc(n.attrs.src)}" alt="${esc(n.attrs.alt ?? '')}"${n.attrs.runW ? ` style="width:${Number(n.attrs.runW)}px;height:${Number(n.attrs.runH)}px"` : ''}>`;
   return (n.content ?? []).map((c) => inlineHtml(c, o)).join('');
 }
 const align = (n: JSONContent) => {
@@ -176,13 +183,11 @@ function markLeads(n: JSONContent) {
   kids.forEach((c, i) => { if (leadsExercise(c.type ?? '', c.attrs, plainText(c), kids[i + 1]?.type)) leads.add(c); if (c.type !== 'paragraph' && c.type !== 'text') markLeads(c); });
 }
 const flowAttrsOf = (n: JSONContent) => (leads.has(n) ? { ...n.attrs, keepNext: true } : n.attrs);
-// How many rows at the top of a table are heading rows (every cell a heading). A table that is all
-// headings has none, so it can still break between rows.
-export function headingRows(table: JSONContent): number {
-  const rows = table.content ?? [];
-  let h = 0;
-  while (h < rows.length && (rows[h].content ?? []).length > 0 && (rows[h].content ?? []).every((c) => c.type === 'tableHeader')) h++;
-  return h === rows.length ? 0 : h;
+// A table on paper. One from before tables had styles keeps the plain grid it has always printed with, unless
+// its lines or stripes were chosen; every other prints as it looks on the page.
+export function paperTable(n: JSONContent) {
+  const a = n.attrs ?? {}, asSeen = a.look || a.fit || a.striped || (a.lines ?? 'all') !== 'all';
+  return resolveTable((asSeen ? { ...n, attrs: { ...a, padY: a.padY ?? 7 } } : n) as TableLike);
 }
 // A timeline in a printed or downloaded document: drawn as the worksheet draws it, in the document's accent
 // (Collab's own colour) and in our typefaces.
@@ -220,12 +225,13 @@ function blockHtml(n: JSONContent, o: ExportOpts, doc: JSONContent, live?: Eleme
     case 'docPageBreak':
       return '<div data-doc-page-break="" class="doc-page-break"></div>';
     case 'docSection':
-      return `<section data-doc-section="" ${n.attrs?.orientation ? `data-orient="${n.attrs.orientation === 'landscape' ? 'landscape' : 'portrait'}"` : ''} ${n.attrs?.newPage ? 'data-new-page=""' : ''} style="column-count:${Math.max(1, Math.min(3, Number(n.attrs?.columns) || 1))};column-gap:18pt;column-span:all;${n.attrs?.newPage ? 'break-before:page' : ''}">${kids()}</section>`;
+      return `<section data-doc-section="" ${n.attrs?.orientation ? `data-orient="${n.attrs.orientation === 'landscape' ? 'landscape' : 'portrait'}"` : ''} ${n.attrs?.newPage ? 'data-new-page=""' : ''}${(['header', 'footer'] as const).map((k) => (n.attrs?.[k + 'Id'] ? ` data-${k}-id="${esc(String(n.attrs[k + 'Id']))}"` : '')).join('')} style="column-count:${Math.max(1, Math.min(3, Number(n.attrs?.columns) || 1))};column-gap:18pt;column-span:all;${n.attrs?.newPage ? 'break-before:page' : ''}">${kids()}</section>`;
     case 'paragraph':
       return `<p${align(n)}${flowAttrs('paragraph', flowAttrsOf(n))}>${inl() || '&nbsp;'}</p>`;
     case 'heading': {
       const l = Math.min(3, Math.max(1, Number(n.attrs?.level ?? 2)));
-      return `<h${l + 1}${align(n)}${flowAttrs('heading', n.attrs)}>${inl()}</h${l + 1}>`;
+      const h = o.layout ? l : l + 1; // on its own page a document's headings keep their levels, and its styles
+      return `<h${h}${align(n)}${flowAttrs('heading', n.attrs)}>${inl()}</h${h}>`;
     }
     case 'bulletList':
       return `<ul>${kids()}</ul>`;
@@ -236,22 +242,12 @@ function blockHtml(n: JSONContent, o: ExportOpts, doc: JSONContent, live?: Eleme
     case 'taskList':
       return `<ul style="list-style:none">${kids()}</ul>`;
     case 'taskItem':
-      return `<li>${n.attrs?.checked ? '☑' : '☐'} ${kids()}</li>`;
+      return `<li class="doc-check">${n.attrs?.checked ? '☑' : '☐'} <div>${kids()}</div></li>`;
     case 'blockquote':
       return `<blockquote>${kids()}</blockquote>`;
-    case 'table': {
+    case 'table':
       // Heading rows go in <thead>, so a printed table repeats them on each page it reaches.
-      const rows = n.content ?? [], h = headingRows(n), repeat = n.attrs?.repeatHeader !== false;
-      const head = h && repeat ? `<thead>${rows.slice(0, h).map((r) => blockHtml(r, o, doc)).join('')}</thead>` : '';
-      return `<table${repeat ? '' : ' data-repeat-header="false"'}>${head}<tbody>${rows.slice(head ? h : 0).map((r) => blockHtml(r, o, doc)).join('')}</tbody></table>`;
-    }
-    case 'tableRow':
-      return `<tr>${kids()}</tr>`;
-    case 'tableHeader':
-    case 'tableCell': {
-      const tag = n.type === 'tableHeader' ? 'th' : 'td';
-      return `<${tag} colspan="${Math.max(1,Number(n.attrs?.colspan)||1)}" rowspan="${Math.max(1,Number(n.attrs?.rowspan)||1)}">${kids()}</${tag}>`;
-    }
+      return tableHtml(paperTable(n), (c) => ((c as JSONContent).content ?? []).map((x) => blockHtml(x, o, doc)).join(''), { accent: COLLAB_ACCENT, head: true });
     case 'image':
       return inlineHtml(n, o);
     case 'horizontalRule':
@@ -264,6 +260,12 @@ function blockHtml(n: JSONContent, o: ExportOpts, doc: JSONContent, live?: Eleme
       return (n.content ?? []).map((c) => (c.type === 'text' ? inlineHtml(c, o) : blockHtml(c, o, doc))).join('');
   }
 }
+
+// A header or footer as it prints, its fields already filled in. Tabs set the line in three parts.
+// A document's own text as its Pages view shows it (.pg-text in styles.css), so a page ends at the same line on
+// screen, in print and in the PDF.
+const pageTextCss = (scope: string) => `${scope} p{margin:0 0 10px}${scope} :is(h1,h2,h3):not(.doc-title){font-weight:600;text-align:left}${scope} h1:not(.doc-title){font-size:2em;line-height:1.25;margin:1.1em 0 .35em}${scope} h2:not(.refs-h){font-size:1.5em;line-height:1.3;margin:1em 0 .3em}${scope} h3{font-size:1.2em;line-height:1.35;margin:.9em 0 .3em}${scope} :is(ul,ol){margin:0 0 .7em;padding-left:1.4em}${scope} blockquote{margin:8px 0;padding-left:14px;border-left:2px solid #c9c5be}${scope} hr{height:0;border:0;border-top:1px solid #a9a49d;margin:22px 0}${scope} table{font-size:inherit;margin:14px 0 18px}${scope} :is(td,th){padding:7px 8px}${scope} :is(td,th) p{margin:0}${scope} .doc-check{list-style:none;padding-left:0;display:flex;gap:.6em}${scope} ul:has(> .doc-check){padding-left:2px}${scope} > :first-child:not(.doc-title){margin-top:0}`;
+export const runningHtml = (json: JSONContent, o: ExportOpts) => (json.content ?? []).map((b) => (hasTabs(b) ? `<div class="run-tabs">${tabCells(b).map((c) => `<div>${(c.content ?? []).map((x) => inlineHtml(x, o)).join('')}</div>`).join('')}</div>` : blockHtml(b, o, json))).join('');
 
 // A block as it is on screen, without the editing controls.
 function cleanLive(el: Element): string {
@@ -289,27 +291,32 @@ export async function printDoc(json: JSONContent, title: string, o: ExportOpts =
   const live = liveRoot ? Array.from(liveRoot.children) : undefined;
   const needsApp = !!live && (json.content ?? []).some((c) => !plainOnly(c));
   const metrics = o.layout ? pageMetrics(o.layout) : null;
-  const footer = [o.layout?.footer ? cssString(o.layout.footer) : '', o.pageNumbers ? 'counter(page)' : ''].filter(Boolean).join(' " · " ');
   const words = wordCount(json);
-  // The organisation's logo in the header, when the document asks for it. Never ELT Suite's.
-  const runLogo = o.layout?.runLogo ? await import('../lib/brand').then((m) => m.orgMark()).then((b) => (b ? { url: b.dataUrl, w: b.w, h: b.h } : null)).catch(() => null) : null;
+  // Its headers and footers, on every page. The logo is only ever the organisation's own.
+  const paper = o.layout ? await runPaper(o.layout, { title, author: o.author, space: o.space }) : null, heads = !!paper && Object.keys(paper.running).length > 0;
   w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>${esc(title || 'Document')}</title>${needsApp ? `<base href="${location.origin}/">${appStyles()}` : ''}
 <style>
 html, body { background: ${o.layout?.pageColour && /^#[0-9a-f]{6}$/i.test(o.layout.pageColour) ? o.layout.pageColour : '#fff'} !important; min-height: 0 !important; display: block !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 .live { margin: 0 0 3mm; } .live .ProseMirror { min-height: 0 !important; font: inherit; } .live * { break-inside: avoid; }
-@page { size: ${metrics ? `${metrics.css} ${o.layout!.orientation}` : 'A4'}; margin: ${metrics ? `${metrics.m.top / 96}in ${metrics.m.right / 96}in ${metrics.m.bottom / 96}in ${metrics.m.left / 96}in` : '25mm'}; ${o.layout ? '' : `@top-center { content: none; } @bottom-center { content: ${footer || 'none'}; }`} }
-${o.layout ? marginBoxesCss({ ...o.layout, pageNumbers: o.pageNumbers }, { title, logo: runLogo }) : ''}
-${o.layout?.pageNumbers ? `@page:first { counter-reset: page ${o.layout.pageNumberStart}; }` : ''}
+${heads ? runCss(`${cssString(o.font)}, Arial, sans-serif`, o.size) : ''}
+</style>
+<style id="native-pages">
+@page { size: ${metrics ? `${metrics.css} ${o.layout!.orientation}` : 'A4'}; margin: ${metrics ? `${metrics.m.top / 96}in ${metrics.m.right / 96}in ${metrics.m.bottom / 96}in ${metrics.m.left / 96}in` : '25mm'}; ${o.layout ? '' : `@top-center { content: none; } @bottom-center { content: ${o.pageNumbers ? 'counter(page)' : 'none'}; }`} }
+${paper ? marginBoxesCss({ ...paper.layout, running: paper.running }, paper.ctx, (c) => textColor(c) ?? c) : ''}
+${paper && isNumbered(paper.running) ? `@page:first { counter-reset: page ${startOf(paper.layout)}; }` : ''}
 ${metrics ? `@page landscape { size: ${metrics.css} landscape; } @page portrait { size: ${metrics.css} portrait; } section[data-orient="landscape"] { page: landscape; break-before: page; } section[data-orient="portrait"] { page: portrait; break-before: page; }` : ''}
-${stylesCss(o.layout?.styles, 'body', (c) => textColor(c) ?? c)}
-body { font: ${o.size}pt/${o.spacing} ${cssString(o.font)}, Arial, sans-serif; color: #111; margin: 0; column-count: ${o.layout?.columns ?? 1}; column-gap: 18pt; }
+</style>
+<style>
+body { font: ${o.size}pt/${o.spacing} ${cssString(o.font)}, ${o.layout ? 'Georgia, serif' : 'Arial, sans-serif'}; color: #111; margin: 0; column-count: ${o.layout?.columns ?? 1}; column-gap: 18pt; }
 .doc-page-break { break-before: page; height:0 !important; min-height:0; } .doc-page-break span { display:none; }
 ${paperPieceCss()}
 .doc-worksheet .blank { display:inline-block; border-bottom:1px solid #333; min-width:3em; height:1em; vertical-align:baseline; } .doc-worksheet .qn { margin-right:.5em; } .doc-worksheet .stack { display:flex; gap:1em; flex-wrap:wrap; } .doc-worksheet .line { display:block; height:1.5em; border-bottom:1px solid #777; }
 h1 { font-size: ${o.size + 6}pt; margin: 0 0 6mm; text-align: center; } h2 { font-size: ${o.size + 3}pt; margin: 6mm 0 2mm; } h3 { font-size: ${o.size + 1}pt; margin: 5mm 0 2mm; } h4 { font-size: ${o.size}pt; font-style: italic; margin: 4mm 0 2mm; }
 p { margin: 0 0 3mm; } ul, ol { margin: 0 0 3mm; padding-left: 8mm; } blockquote { margin: 0 0 3mm 10mm; }
 table { border-collapse: collapse; width: 100%; margin: 3mm 0; } td, th { border: .5pt solid #666; padding: 1.5mm 2mm; vertical-align: top; text-align: left; } th { background: #f0f0f0; }
-td p, th p { margin: 0; } img { max-width: 100%; }
+${o.layout ? pageTextCss('body') : ''}
+${stylesCss(o.layout?.styles, 'body', (c) => textColor(c) ?? c)}
+${documentTableCss('table')} td p, th p { margin: 0; } img { max-width: 100%; }
 /* Line and page breaks (pagination.ts): the same rules as the Pages view and the downloads. */
 p, h1, h2, h3, h4, li, blockquote, tr, img, .doc-worksheet { break-inside: avoid; }
 p[data-keep-lines="false"] { break-inside: auto; orphans: 2; widows: 2; }
@@ -320,35 +327,46 @@ h1, h2, h3, h4, [data-keep-next="true"] { break-after: avoid; }
 thead { display: table-header-group; } thead tr:last-child { break-after: avoid; }
 .ref { padding-left: 12.7mm; text-indent: -12.7mm; } .ipa { font-family: 'Lucida Sans Unicode', 'Segoe UI', sans-serif; }
 .defn { color: #666; } .wc { color: #555; font-size: ${o.size - 1}pt; margin-top: 8mm; }
-</style></head><body>${o.title ? `<h1>${esc(title || 'Document')}</h1>` : ''}${blockHtml(json, o, json, live)}${keyHtml(json, o)}${notesHtml(json)}${o.wordCount ? `<p class="wc">Word count: ${words} (without the reference list)</p>` : ''}
-<script>${tabScript(o.layout?.tabs ?? [])}setTimeout(() => print(), ${needsApp ? 900 : 300});</script></body></html>`);
+</style></head><body>${o.title ? `<h1 class="doc-title">${esc(title || 'Document')}</h1>` : ''}${blockHtml(json, o, json, live)}${keyHtml(json, o)}${notesHtml(json)}${o.wordCount ? `<p class="wc">Word count: ${words} (without the reference list)</p>` : ''}
+<script>${tabScript(o.layout?.tabs ?? [])}${heads ? '' : `setTimeout(() => print(), ${needsApp ? 900 : 300});`}</script></body></html>`);
   w.document.close();
+  // With headers and footers, the pages are laid out here first, as in the Pages view.
+  if (!paper || !heads || !w.document.body) return;
+  await new Promise((r) => setTimeout(r, needsApp ? 900 : 100));
+  try { await layPages(w, paper, (j) => runningHtml(j, o)); } catch (e) { console.error(e); }
+  if (!w.closed) w.setTimeout(() => w.print(), 50);
 }
 
-type Run = { text: string; footnote?: number; superScript?: boolean; subScript?: boolean; bold?: boolean; italics?: boolean; underline?: object; strike?: boolean; color?: string; shading?: object; font?: string; size?: number };
+type Run = { text: string; footnote?: number; superScript?: boolean; subScript?: boolean; bold?: boolean; italics?: boolean; underline?: object; strike?: boolean; color?: string; shading?: object; font?: string; size?: number; field?: FieldKind; image?: JSONContent['attrs'] };
+// Words with their bold, colour and size, as Word writes them.
+function marked(r: Run, marks: NonNullable<JSONContent['marks']>): Run {
+  for (const m of marks) {
+    if (m.type === 'bold') r.bold = true;
+    else if (m.type === 'italic') r.italics = true;
+    else if (m.type === 'underline') r.underline = {};
+    else if (m.type === 'strike') r.strike = true;
+    else if (m.type === 'superscript') r.superScript = true;
+    else if (m.type === 'subscript') r.subScript = true;
+    else if (m.type === 'fontStyle') { if (m.attrs?.family) r.font = m.attrs.family; if (m.attrs?.pt) r.size = Number(m.attrs.pt) * 2; }
+    else if (m.type === 'textColor' && hex(m.attrs?.color)) r.color = hex(m.attrs?.color).slice(1);
+    else if (m.type === 'highlight') r.shading = { type: 'clear', color: 'auto', fill: highlightBg(m.attrs?.color).slice(1) };
+  }
+  return r;
+}
 function runsOf(nodes: JSONContent[] | undefined, o: ExportOpts, out: Run[] = []): Run[] {
   for (const n of nodes ?? []) {
     if (n.type === 'text') {
       const marks = n.marks ?? [];
       if (marks.some((m) => m.type === 'suggestDel')) continue;
-      const r: Run = { text: n.text ?? '' };
-      for (const m of marks) {
-        if (m.type === 'bold') r.bold = true;
-        else if (m.type === 'italic') r.italics = true;
-        else if (m.type === 'underline') r.underline = {};
-        else if (m.type === 'strike') r.strike = true;
-        else if (m.type === 'superscript') r.superScript = true;
-        else if (m.type === 'subscript') r.subScript = true;
-        else if (m.type === 'fontStyle') { if (m.attrs?.family) r.font = m.attrs.family; if (m.attrs?.pt) r.size = Number(m.attrs.pt) * 2; }
-        else if (m.type === 'textColor' && hex(m.attrs?.color)) r.color = hex(m.attrs?.color).slice(1);
-        else if (m.type === 'highlight') r.shading = { type: 'clear', color: 'auto', fill: highlightBg(m.attrs?.color).slice(1) };
-      }
+      const r = marked({ text: n.text ?? '' }, marks);
       out.push(r);
       const def = marks.find((m) => m.type === 'definition')?.attrs?.data;
       if (def?.meaning) out.push({ text: ` (${def.meaning})`, color: '666666' });
-    } else if (n.type === 'cite' && n.attrs?.src) out.push({ text: inText(n.attrs.src, o.style, n.attrs.page, n.attrs.narrative, numOf(n.attrs.src)) });
+    } else if (n.type === 'runField') out.push(marked({ text: '', field: n.attrs?.kind as FieldKind }, fieldMarks(n)));
+    else if (n.type === 'cite' && n.attrs?.src) out.push({ text: inText(n.attrs.src, o.style, n.attrs.page, n.attrs.narrative, numOf(n.attrs.src)) });
     else if (n.type === 'ipa') out.push({ text: `/${n.attrs?.text ?? ''}/`, font: 'Segoe UI' });
     else if (n.type === 'stress') (n.attrs?.syllables ?? []).forEach((s: string, i: number) => out.push(i === Number(n.attrs?.stressed ?? 0) ? { text: s, bold: true, underline: {} } : { text: s }));
+    else if (n.type === 'image' && n.attrs?.runW) out.push({ text: '', image: n.attrs });
     else if (n.type === 'sym') out.push({ text: ` ${n.attrs?.text ?? ''} `, bold: true });
     else if (n.type === 'hardBreak') out.push({ text: '\n' });
     else if (n.type === 'docTab') out.push({ text: '\t' });
@@ -366,7 +384,7 @@ function runsOf(nodes: JSONContent[] | undefined, o: ExportOpts, out: Run[] = []
 export type BrandMark = { png: Uint8Array; w: number; h: number; name: string };
 export async function downloadDocx(json: JSONContent, title: string, o: ExportOpts = EXPORT_DEFAULT) {
   const { orgMark } = await import('../lib/brand');
-  const blob = await docxBlob(json, title, o, o.layout?.runLogo ? await orgMark().catch(() => null) : null);
+  const blob = await docxBlob(json, title, o, needsLogo(o.layout) ? await orgMark().catch(() => null) : null);
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
   a.download = `${(title || 'Document').replace(/[^\w\- ]+/g, '').trim() || 'Document'}.docx`;
@@ -378,7 +396,7 @@ export async function docxBlob(json: JSONContent, title: string, o: ExportOpts =
   await prepareDocumentPrint(json);
   numberAll(json, o.style);
   const D = await import('docx');
-  const { Document, Packer, Paragraph, TextRun, HeadingLevel, AlignmentType, Table, TableRow, TableCell, WidthType, BorderStyle, Footer, PageNumber, ImageRun } = D;
+  const { Document, Packer, Paragraph, TextRun, HeadingLevel, AlignmentType, BorderStyle, ImageRun } = D;
   const sz = o.size * 2;
   const line = Math.round(o.spacing * 240);
   const al = (n: JSONContent) => ({ center: AlignmentType.CENTER, right: AlignmentType.RIGHT, justify: AlignmentType.JUSTIFIED }[n.attrs?.textAlign as string] ?? undefined);
@@ -390,13 +408,14 @@ export async function docxBlob(json: JSONContent, title: string, o: ExportOpts =
   const flowDocx = (type: string, attrs?: Record<string, unknown>) => { const f = flowOf(type, attrs); return { ...(f.keepNext ? { keepNext: true } : {}), ...(f.keepLines ? { keepLines: true } : {}), widowControl: f.widowControl, ...(f.breakBefore ? { pageBreakBefore: true } : {}) }; };
   // A paragraph's indents (px) in twips: the left edge, the first line or a hanging indent, the right edge.
   const indentOf = (n: JSONContent) => { const i = indentsOf(n.attrs); return i.left || i.first || i.right ? { indent: { left: Math.round(i.left * 15), right: Math.round(i.right * 15), ...(i.first < 0 ? { hanging: Math.round(-i.first * 15) } : i.first > 0 ? { firstLine: Math.round(i.first * 15) } : {}) } } : {}; };
-  type Block = InstanceType<typeof Paragraph> | InstanceType<typeof Table>;
+  type Block = InstanceType<typeof Paragraph> | InstanceType<typeof D.Table>;
   let out: Block[] = [];
-  const sectionParts: { children: Block[]; columns: number; newPage: boolean; orient?: string | null }[] = [];
+  const sectionParts: { children: Block[]; columns: number; newPage: boolean; orient?: string | null; ids: RunIds }[] = [];
+  let ids = NO_IDS;
   let orient: string | null = null;
   let columns = o.layout?.columns ?? 1;
   let newPage = true;
-  const finishSection = () => { if (out.length) sectionParts.push({ children: out, columns, newPage, orient }); out = []; };
+  const finishSection = () => { if (out.length) sectionParts.push({ children: out, columns, newPage, orient, ids }); out = []; };
   if (o.title) out.push(new Paragraph({ alignment: AlignmentType.CENTER, spacing: { after: 320 }, heading: HeadingLevel.TITLE, children: [new TextRun({ text: title || 'Document', bold: true, font: o.font, size: sz + 12 })] }));
   const img = async (src: string) => {
     if (!src.startsWith('data:image/')) return null;
@@ -411,7 +430,10 @@ export async function docxBlob(json: JSONContent, title: string, o: ExportOpts =
     return new Paragraph({ alignment: AlignmentType.CENTER, spacing: { after: 160 }, children: [new ImageRun({ type: src.startsWith('data:image/png') ? 'png' : 'jpg', data: bytes, transformation: { width: w, height: Math.round((dims.h / dims.w) * w) } } as never)] });
   };
   // A heading row keeps with the row after it, so a table never starts with its headings alone.
-  const cellParas = (c: JSONContent, head: boolean, keep = false) => (c.content ?? []).map((p) => new Paragraph({ spacing: { after: 0, line: 260 }, ...(keep ? { keepNext: true } : {}), children: runsOf(p.content, o).map((r) => run(head ? { ...r, bold: true } : r, { size: sz - 2 })) }));
+  const cellParas = (c: JSONContent, look: ResolvedCell, keep = false) => {
+    const w = cellWords(look, COLLAB_ACCENT), list = (c.content ?? []).map((p) => new Paragraph({ spacing: { after: 0, line: 260 }, ...(keep ? { keepNext: true } : {}), alignment: al(p) ?? w.align, children: runsOf(p.content, o).map((r) => run({ ...r, ...(look.head || w.bold ? { bold: true } : {}), ...(w.color && !r.color ? { color: w.color } : {}) }, { size: sz - 2 })) }));
+    return list.length ? list : [new Paragraph({ children: [] })];
+  };
   const walk = async (n: JSONContent, list?: { kind: 'bullet' | 'number'; i: number }) => {
     if (worksheetNodes.has(n)) {
       // Its printed look as a picture, so nothing is lost in Word; the words alone if that fails.
@@ -440,17 +462,20 @@ export async function docxBlob(json: JSONContent, title: string, o: ExportOpts =
       case 'docPageBreak':
         out.push(new Paragraph({ pageBreakBefore: true, children: [] }));
         return;
-      case 'docSection':
+      case 'docSection': {
         finishSection();
         columns = Math.max(1, Math.min(3, Number(n.attrs?.columns) || 1));
         newPage = !!n.attrs?.newPage;
         orient = (n.attrs?.orientation as string | null) ?? null;
+        const before = ids;
+        ids = { header: n.attrs?.headerId ?? ids.header, footer: n.attrs?.footerId ?? ids.footer };
         for (const child of n.content ?? []) await walk(child);
         finishSection();
         orient = null;
+        ids = before;
         columns = o.layout?.columns ?? 1;
         newPage = false;
-        return;
+        return; }
       case 'toc':
         out.push(new Paragraph({ spacing: { after: 120 }, children: [new TextRun({ text: 'Contents', bold: true, font: o.font, size: sz + 2 })] }));
         for (const h of tocEntries(json)) out.push(new Paragraph({ spacing: { after: 60 }, indent: { left: (h.level - 1) * 360 }, children: [new TextRun({ text: h.text, font: o.font, size: sz })] }));
@@ -480,10 +505,12 @@ export async function docxBlob(json: JSONContent, title: string, o: ExportOpts =
         return;
       case 'table': {
         // Heading rows repeat at the top of each page (Table → Repeat heading rows); no row splits across two pages.
-        const head = n.attrs?.repeatHeader !== false ? headingRows(n) : 0;
-        const rows = (n.content ?? []).map((r, ri) => new TableRow({ tableHeader: ri < head, cantSplit: true, children: (r.content ?? []).map((c) => new TableCell({ children: cellParas(c, c.type === 'tableHeader', ri < headingRows(n)), shading: c.type === 'tableHeader' ? { type: 'clear' as never, color: 'auto', fill: 'F0F0F0' } : undefined, margins: { top: 60, bottom: 60, left: 100, right: 100 } })) }));
-        const b = { style: BorderStyle.SINGLE, size: 4, color: '777777' };
-        out.push(new Table({ width: { size: 100, type: WidthType.PERCENTAGE }, rows, borders: { top: b, bottom: b, left: b, right: b, insideHorizontal: b, insideVertical: b } }), new Paragraph({ spacing: { after: 120 }, children: [] }));
+        const t = paperTable(n), b = { style: BorderStyle.SINGLE, size: 4, color: '777777' }, m = o.layout ? pageMetrics(o.layout) : null;
+        out.push(docxTable(D, t, {
+          accent: COLLAB_ACCENT, room: m ? m.w - m.m.left - m.m.right : 604, headFill: 'F0F0F0', margins: { top: 60, bottom: 60, left: 100, right: 100 },
+          borders: { top: b, bottom: b, left: b, right: b, insideHorizontal: b, insideVertical: b },
+          children: (c, ri) => cellParas(c.source as JSONContent, c, ri < t.heads),
+        }), new Paragraph({ spacing: { after: 120 }, children: [] }));
         return;
       }
       case 'image': {
@@ -505,40 +532,98 @@ export async function docxBlob(json: JSONContent, title: string, o: ExportOpts =
     for (const r of keyRowsFor(json)) out.push(new Paragraph({ spacing: { after: 100, line }, indent: { left: 900, hanging: 900 }, children: [new TextRun({ text: r.n + '\t', bold: true, font: o.font, size: sz, color: '66615B' }), new TextRun({ text: r.text, font: o.font, size: sz })] }));
   }
   if (o.wordCount) out.push(new Paragraph({ spacing: { before: 360 }, children: [new TextRun({ text: `Word count: ${wordCount(json)} (without the reference list)`, font: o.font, size: sz - 2, color: '555555' })] }));
-  const mark = (t: string) => new TextRun({ text: t, font: o.font, size: sz - 4, color: '8A847D', bold: !!o.layout?.runBold, italics: !!o.layout?.runItalic });
-  // A header or footer's text with its fields: the title and date written in, page numbers as Word fields.
-  const runText = (t: string) => fillFields(t.replace(/\{(page|pages)\}/g, '\u0000$1\u0000'), { title }, '', '').split('\u0000').filter(Boolean).map((p) => (p === 'page' ? new TextRun({ children: [PageNumber.CURRENT as never], font: o.font, size: sz - 4, color: '8A847D', bold: !!o.layout?.runBold, italics: !!o.layout?.runItalic }) : p === 'pages' ? new TextRun({ children: [PageNumber.TOTAL_PAGES as never], font: o.font, size: sz - 4, color: '8A847D', bold: !!o.layout?.runBold, italics: !!o.layout?.runItalic }) : mark(p)));
-  const alignOf = (a?: string) => (a === 'left' ? AlignmentType.LEFT : a === 'right' ? AlignmentType.RIGHT : AlignmentType.CENTER);
   finishSection();
-  // Footers: the text in the middle, the page number in its style and place; the first page can have its own.
-  const pageNo = () => {
-    const style = o.layout?.numberStyle ?? 'n';
-    const r = (x: unknown) => new TextRun({ children: [x as never], font: o.font, size: sz - 2 });
-    return style === 'page' ? [mark('Page '), r(PageNumber.CURRENT)] : style === 'of' ? [r(PageNumber.CURRENT), mark(' of '), r(PageNumber.TOTAL_PAGES)] : [r(PageNumber.CURRENT)];
-  };
-  const footerFor = (text: string) => {
-    const align = o.layout?.numberAlign ?? 'center';
-    const fAlign = o.layout?.footerAlign ?? 'center';
-    const num = o.pageNumbers;
-    return new Footer({ children: [
-      ...(text && fAlign !== 'center' ? [new Paragraph({ alignment: alignOf(fAlign), children: [...runText(text), ...(num && align === fAlign ? [mark('  ·  '), ...pageNo()] : [])] })] : []),
-      ...(num && align !== 'center' && align !== (text ? fAlign : '') ? [new Paragraph({ alignment: alignOf(align), children: pageNo() })] : []),
-      ...((text && fAlign === 'center') || (num && align === 'center') ? [new Paragraph({ alignment: AlignmentType.CENTER, children: [...(text && fAlign === 'center' ? runText(text) : []), ...(text && fAlign === 'center' && num && align === 'center' ? [mark('   ·   ')] : []), ...(num && align === 'center' ? pageNo() : [])] })] : []),
-    ] });
-  };
-  const firstDiff = !!o.layout?.firstDifferent;
-  const footers = { default: footerFor(o.layout?.footer ?? ''), ...(firstDiff ? { first: footerFor(o.layout?.footerFirst ?? '') } : {}) };
-  const { Header } = D;
-  const headerFor = (text: string) => new Header({ children: [...(brand ? [new Paragraph({ alignment: o.layout?.headerAlign === 'right' ? AlignmentType.LEFT : AlignmentType.RIGHT, children: [new ImageRun({ data: brand.png, transformation: { width: Math.round((brand.w / brand.h) * 28), height: 28 }, type: 'png' } as never)] })] : []), ...(text ? [new Paragraph({ alignment: alignOf(o.layout?.headerAlign), children: runText(text) })] : [])] });
-  const headers = brand || o.layout?.header || (firstDiff && o.layout?.headerFirst) ? { default: headerFor(o.layout?.header ?? ''), ...(firstDiff ? { first: headerFor(o.layout?.headerFirst ?? '') } : {}) } : undefined;
   const metrics = o.layout ? pageMetrics(o.layout) : null;
   const notes = numberFootnotes(json);
+  const paper = o.layout ? await runPaper(o.layout, { title, author: o.author, space: o.space, logo: brand }) : null;
+  const parts = sectionParts.length ? sectionParts : [{ children: [], columns: 1, newPage: true, ids: NO_IDS }];
+  const heads = await wordRunning(D, paper, o, brand, parts);
+  const numbers = paper && isNumbered(paper.running) ? { formatType: { n: D.NumberFormat.DECIMAL, a: D.NumberFormat.LOWER_LETTER, A: D.NumberFormat.UPPER_LETTER, i: D.NumberFormat.LOWER_ROMAN, I: D.NumberFormat.UPPER_ROMAN }[paper.layout.numberFormat ?? 'n'] } : null;
   const doc = new Document({
+    title: title || 'Document', ...(o.author ? { creator: o.author } : {}), ...(o.layout?.evenDifferent ? { evenAndOddHeaderAndFooters: true } : {}),
     ...(notes.length ? { footnotes: Object.fromEntries(notes.map((f) => [f.n, { children: [new Paragraph({ children: [new TextRun({ text: f.text, font: o.font, size: sz - 4 })] })] }])) } : {}),
     styles: { default: { document: { run: { font: o.font, size: sz } } } },
-    sections: (sectionParts.length ? sectionParts : [{ children: [], columns: 1, newPage: true }]).map((part, i) => ({ properties: { type: part.newPage ? D.SectionType.NEXT_PAGE : D.SectionType.CONTINUOUS, column: { count: part.columns, space: 360 }, page: { ...(metrics ? { size: { width: Math.round(Math.min(metrics.w, metrics.h) * 15), height: Math.round(Math.max(metrics.w, metrics.h) * 15), orientation: (part.orient ?? o.layout!.orientation) === 'landscape' ? D.PageOrientation.LANDSCAPE : D.PageOrientation.PORTRAIT } } : {}), margin: { top: metrics ? Math.round(metrics.m.top * 15) : 1440, bottom: metrics ? Math.round(metrics.m.bottom * 15) : 1440, left: metrics ? Math.round(metrics.m.left * 15) : 1440, right: metrics ? Math.round(metrics.m.right * 15) : 1440 }, ...(i === 0 && o.layout?.pageNumbers ? { pageNumbers: { start: o.layout.pageNumberStart } } : {}) }, ...(i === 0 && firstDiff ? { titlePage: true } : {}) }, headers, footers, children: part.children })),
+    sections: parts.map((part, i) => ({ properties: { type: part.newPage ? D.SectionType.NEXT_PAGE : D.SectionType.CONTINUOUS, column: { count: part.columns, space: 360 }, page: { ...(metrics ? { size: { width: Math.round(Math.min(metrics.w, metrics.h) * 15), height: Math.round(Math.max(metrics.w, metrics.h) * 15), orientation: (part.orient ?? o.layout!.orientation) === 'landscape' ? D.PageOrientation.LANDSCAPE : D.PageOrientation.PORTRAIT } } : {}), margin: { top: metrics ? Math.round(metrics.m.top * 15) : 1440, bottom: metrics ? Math.round(metrics.m.bottom * 15) : 1440, left: metrics ? Math.round(metrics.m.left * 15) : 1440, right: metrics ? Math.round(metrics.m.right * 15) : 1440, ...(o.layout ? { header: Math.round(headerDistance(o.layout) * 15), footer: Math.round(footerDistance(o.layout) * 15) } : {}) }, ...(numbers ? { pageNumbers: { ...numbers, ...(i === 0 ? { start: startOf(paper!.layout) } : {}) } } : {}) }, ...(i === 0 && o.layout?.firstDifferent ? { titlePage: true } : {}) }, ...heads[i], children: part.children })),
   });
   return Packer.toBlob(doc);
+}
+
+// Word's own headers and footers, for each section: real fields (page numbers, the date, the title and
+// the author update in Word), a middle and a right tab, the first and even pages their own, and
+// pictures. A section that keeps the one before says nothing, so Word links them.
+async function wordRunning(D: typeof import('docx'), paper: RunPaper | null, o: ExportOpts, brand: BrandMark | null, parts: { orient?: string | null; ids: RunIds }[]) {
+  const { Paragraph, TextRun, ImageRun, Table, AlignmentType, BorderStyle, Header, Footer, PageNumber } = D;
+  const line = 300, none = { headers: undefined as object | undefined, footers: undefined as object | undefined };
+  // The brand on a file from a folder download, when the document has no logo of its own in the header.
+  const branded = brand && !needsLogo(o.layout) ? [new Paragraph({ alignment: AlignmentType.RIGHT, children: [new ImageRun({ data: brand.png, transformation: { width: Math.round((brand.w / brand.h) * 28), height: 28 }, type: 'png' } as never)] })] : [];
+  if (!paper) return parts.map((_, i) => (i ? none : { headers: branded.length ? { default: new Header({ children: branded }) } : undefined, footers: o.pageNumbers ? { default: new Footer({ children: [new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun({ children: [PageNumber.CURRENT], font: o.font, size: o.size * 2 - 2 })] })] }) } : undefined }));
+  const { layout, running, ctx } = paper, m = pageMetrics(layout);
+  const look = (r: Run) => { const { text: _t, field: _f, image: _i, footnote: _n, ...rest } = r; void _t; void _f; void _i; void _n; return { ...rest, font: r.font ?? o.font, size: r.size ?? o.size * 2 }; };
+  const picture = async (a: NonNullable<Run['image']>) => {
+    if (!a.src) return null;
+    const data = new Uint8Array(await (await fetch(String(a.src))).arrayBuffer());
+    return new ImageRun({ type: data[0] === 0x89 ? 'png' : 'jpg', data, transformation: { width: Number(a.runW) || 200, height: Number(a.runH) || 100 }, ...(a.alt ? { altText: { title: String(a.alt), name: String(a.alt), description: String(a.alt) } } : {}) } as never);
+  };
+  const fieldRuns = (code: string, shown: string, r: Run) => {
+    const mark = (type: string) => new D.BuilderElement<{ type: string }>({ name: 'w:fldChar', attributes: { type: { key: 'w:fldCharType', value: type } } });
+    const instr = new D.BuilderElement<{ space: string }>({ name: 'w:instrText', attributes: { space: { key: 'xml:space', value: 'preserve' } } });
+    (instr as unknown as { root: unknown[] }).root.push(` ${code} `);
+    return [new TextRun({ ...look(r), children: [mark('begin') as never] } as never), new TextRun({ ...look(r), children: [instr as never] } as never), new TextRun({ ...look(r), children: [mark('separate') as never] } as never), new TextRun({ ...look(r), text: shown } as never), new TextRun({ ...look(r), children: [mark('end') as never] } as never)];
+  };
+  const CODE: Partial<Record<FieldKind, string>> = { page: 'PAGE', pages: 'NUMPAGES', date: 'DATE \\@ "d MMMM yyyy"', title: 'TITLE', author: 'AUTHOR' };
+  const runs = async (nodes: JSONContent[] | undefined, ink?: string) => {
+    const out = [];
+    for (const r of runsOf(nodes, o).map((x) => (ink && !x.color ? { ...x, color: ink } : x))) {
+      if (r.field === 'logo') { if (paper.png && ctx.logo) out.push(new ImageRun({ type: 'png', data: paper.png, transformation: { width: Math.round((ctx.logo.w / ctx.logo.h) * 28), height: 28 } } as never)); }
+      else if (r.field) out.push(...fieldRuns(CODE[r.field]!, fieldText(r.field, layout, 0, 1, ctx), r));
+      else if (r.image) { const p = await picture(r.image); if (p) out.push(p); }
+      else if (r.text === '\t') out.push(new TextRun({ ...look(r), children: [new D.Tab()] } as never));
+      else if (r.text === '\n') out.push(new TextRun({ ...look(r), break: 1 } as never));
+      else out.push(new TextRun({ ...look(r), text: r.text } as never));
+    }
+    return out;
+  };
+  const alignOf = (n: JSONContent) => ({ center: AlignmentType.CENTER, right: AlignmentType.RIGHT, justify: AlignmentType.JUSTIFIED })[n.attrs?.textAlign as 'center'];
+  type Item = InstanceType<typeof Paragraph> | InstanceType<typeof Table>;
+  type Words = ReturnType<typeof cellWords>;
+  const build = async (n: JSONContent, width: number, bullet = false, cell?: Words): Promise<Item[]> => {
+    if (n.type === 'image') { const p = await picture(n.attrs ?? {}); return p ? [new Paragraph({ children: [p] })] : []; }
+    if (n.type === 'horizontalRule') return [new Paragraph({ border: { bottom: { style: BorderStyle.SINGLE, size: 6, color: '999999', space: 1 } }, children: [] })];
+    if (n.type === 'table') {
+      const t = paperTable(n), b = { style: BorderStyle.SINGLE, size: 4, color: '777777' }, inside = new Map<ResolvedCell, Item[]>();
+      for (const c of t.rows.flatMap((r) => r.cells)) {
+        const words = cellWords(c, COLLAB_ACCENT), kids: Item[] = [];
+        for (const k of (c.source as JSONContent).content ?? []) kids.push(...(await build(k, width, false, { ...words, bold: words.bold || c.head })));
+        inside.set(c, kids.length ? kids : [new Paragraph({ children: [] })]);
+      }
+      return t.rows.length ? [docxTable(D, t, { accent: COLLAB_ACCENT, room: width / 15, headFill: 'F0F0F0', margins: { top: 60, bottom: 60, left: 100, right: 100 }, borders: { top: b, bottom: b, left: b, right: b, insideHorizontal: b, insideVertical: b }, children: (c) => inside.get(c)! })] : [];
+    }
+    if (n.type !== 'paragraph' && n.type !== 'heading') { const all: Item[] = []; for (const c of n.content ?? []) all.push(...(await build(c, width, bullet || n.type === 'bulletList', cell))); return all; }
+    const strong = cell?.bold || n.type === 'heading', content = strong ? (n.content ?? []).map((c) => (c.type === 'text' ? { ...c, marks: [...(c.marks ?? []), { type: 'bold' }] } : c)) : n.content;
+    return [new Paragraph({ spacing: { after: 0, line }, alignment: hasTabs(n) ? undefined : alignOf(n) ?? cell?.align, ...(bullet ? { bullet: { level: 0 } } : {}), ...(hasTabs(n) ? { tabStops: [{ type: D.TabStopType.CENTER, position: Math.round(width / 2) }, { type: D.TabStopType.RIGHT, position: Math.round(width) }] } : {}), children: await runs(content, cell?.color) })];
+  };
+  const any = !!branded.length || Object.values(running).some((j) => !isEmptyRun(j));
+  const slots = (part: 'header' | 'footer'): [string, Slot][] => [['default', part], ...(layout.firstDifferent ? [['first', `${part}First`] as [string, Slot]] : []), ...(layout.evenDifferent ? [['even', `${part}Even`] as [string, Slot]] : [])];
+  const out: (typeof none)[] = [];
+  let last = '';
+  for (const part of parts) {
+    const wide = (part.orient ?? layout.orientation) === 'landscape' ? Math.max(m.w, m.h) : Math.min(m.w, m.h), width = (wide - m.m.left - m.m.right) * 15, same = JSON.stringify([part.ids, width]);
+    if (!any || same === last) { out.push(none); continue; }
+    last = same;
+    const make = async (which: 'header' | 'footer') => {
+      const all: Record<string, object> = {};
+      for (const [k, slot] of slots(which)) {
+        const kids: Item[] = which === 'header' ? [...branded] : [];
+        for (const b of running[runKey(slot, part.ids[which])]?.content ?? []) kids.push(...(await build(b, width)));
+        // Word wants a paragraph last, and shows the section before when there is nothing at all.
+        if (!kids.length || kids[kids.length - 1] instanceof Table) kids.push(new Paragraph({ children: [] }));
+        all[k] = which === 'header' ? new Header({ children: kids }) : new Footer({ children: kids });
+      }
+      return all;
+    };
+    out.push({ headers: await make('header'), footers: await make('footer') });
+  }
+  return out;
 }
 
 // For slides: one text box as HTML, in the default style.
@@ -548,6 +633,6 @@ export const textHtml = (json: JSONContent) => blockHtml(json, EXPORT_DEFAULT, j
 export const docBodyHtml = (json: JSONContent, title: string, o: ExportOpts = EXPORT_DEFAULT) => {
   o = layoutOptions(o);
   numberAll(json, o.style);
-  const style = `font-family:${cssString(o.font)};font-size:${o.size}pt;line-height:${o.spacing};column-count:${o.layout?.columns ?? 1};column-gap:18pt`;
-  return `<style>${stylesCss(o.layout?.styles, '.doc-export', (c) => textColor(c) ?? c)}${paperPieceCss()}.doc-worksheet .blank{display:inline-block;border-bottom:1px solid #333;min-width:3em;height:1em}.doc-worksheet .qn{margin-right:.5em}.doc-worksheet .stack{display:flex;gap:1em;flex-wrap:wrap}.doc-worksheet .line{display:block;height:1.5em;border-bottom:1px solid #777}.doc-page-break{height:0!important;min-height:0}.doc-page-break span{display:none}</style><div class="doc-export" style="${style.replace(/"/g, '&quot;')}">${o.title ? `<h1>${esc(title || 'Document')}</h1>` : ''}${blockHtml(json, o, json)}${keyHtml(json, o)}${notesHtml(json)}</div>`;
+  const style = `font-family:${cssString(o.font)}${o.layout ? ', Georgia, serif' : ''};font-size:${o.size}pt;line-height:${o.spacing};column-count:${o.layout?.columns ?? 1};column-gap:18pt`;
+  return `<style>${o.layout ? pageTextCss('.pdfx .doc-export') : ''}${stylesCss(o.layout?.styles, '.pdfx .doc-export', (c) => textColor(c) ?? c)}${paperPieceCss()}.doc-worksheet .blank{display:inline-block;border-bottom:1px solid #333;min-width:3em;height:1em}.doc-worksheet .qn{margin-right:.5em}.doc-worksheet .stack{display:flex;gap:1em;flex-wrap:wrap}.doc-worksheet .line{display:block;height:1.5em;border-bottom:1px solid #777}.doc-page-break{height:0!important;min-height:0}.doc-page-break span{display:none}</style><div class="doc-export" style="${style.replace(/"/g, '&quot;')}">${o.title ? `<h1 class="doc-title">${esc(title || 'Document')}</h1>` : ''}${blockHtml(json, o, json)}${keyHtml(json, o)}${notesHtml(json)}</div>`;
 };

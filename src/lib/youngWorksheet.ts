@@ -61,8 +61,8 @@ export function youngSheetCss(origin = '') {
 .wordbox { background: #fff; border: 0; padding: 0; gap: 1.6mm 2mm; }
 .wordbox span { display: inline-flex; align-items: stretch; padding: 0 2.6mm 0 0 !important; border: 1pt solid var(--accent) !important; border-radius: 1.6mm !important; background: #fff; overflow: hidden; font-weight: 700; }
 .wordbox span::before { content: ''; width: 2mm; margin-right: 2mm; background: var(--accent); }
-.unit table { border-collapse: separate; border-spacing: 0; border: 1pt solid var(--accent); border-radius: 2.4mm; overflow: hidden; }
-.unit table th, .unit table tr:first-child > td { background: var(--tint); font-family: Karla, sans-serif; font-weight: 800; border-bottom: 1pt solid var(--accent); }
+.unit table:not(.tbl-set) { border-collapse: separate; border-spacing: 0; border: 1pt solid var(--accent); border-radius: 2.4mm; overflow: hidden; }
+.unit table:not(.tbl-set) th, .unit table:not(.tbl-set) tr:first-child > td { background: var(--tint); font-family: Karla, sans-serif; font-weight: 800; border-bottom: 1pt solid var(--accent); }
 .callout .c-label, .tbox.s-info .tbox-title { display: inline-block; padding: .4mm 3mm .6mm; border-radius: 99px; background: var(--accent); color: #fff !important; font: 800 9pt Karla, sans-serif; text-transform: none; letter-spacing: 0; }
 /* The approved Young learner look. Discs and labels with white words use the class colour's strong shade
    (4.5:1). Instructions 13pt, text 12pt, writing lines 9mm apart, as in a young learners' book. */

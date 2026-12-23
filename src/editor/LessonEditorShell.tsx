@@ -9,6 +9,7 @@ import { markEditPoint } from '../communicative/editPoint';
 import { splitKey } from '../lib/questions';
 import { auth } from '../lib/firebase';
 import { PaneResizer, usePaneWidths } from '../components/PaneResizer';
+import { PANE_WIDTHS } from '../components/SettingsPane';
 import { rowField } from './toolRow';
 import { SuiteScriptRepairContext } from './SuiteScriptRepair';
 import './lesson-editor-shell.css';
@@ -29,12 +30,12 @@ type ShellProps = {
   teaching?: boolean;
 };
 
-const EDITING_PANES = { left: 220, right: 300 }, TEACHING_PANES = { left: 220, right: 260 };
+const TEACHING_PANES = { ...PANE_WIDTHS, right: 260 };
 /** All three lesson destinations share pane ordering, widths and resize behaviour. */
 export function LessonEditorShell({ context, className = '', panels, outline, settings, children, overlays, resizeLeft = true, resizeRight = true, lessonStyle, fileId, teaching = false }: ShellProps) {
   // The right-hand pane holds the task's settings and the chosen element's tab: 300 px unless the teacher sets it.
   // While teaching it lists learners and answers, and the task needs the room.
-  const panes = usePaneWidths(teaching ? TEACHING_PANES : EDITING_PANES);
+  const panes = usePaneWidths(teaching ? TEACHING_PANES : PANE_WIDTHS);
   return <SuiteScriptRepairContext.Provider value={fileId ? { kind: 'file', fileId } : context === 'hub' ? { kind: 'resourceHub' } : null}><div className={`lesson-editor-shell lesson-layout ${className}`} data-editor-context={context} data-lesson-style={lessonStyle} style={panes.style}>
     {outline}
     {panels.left && !panels.compact && resizeLeft && <PaneResizer side="left" width={panes.widths.left} onWidth={width => panes.set('left', width)} onReset={() => panes.reset('left')} />}

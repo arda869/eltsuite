@@ -42,6 +42,9 @@ export function usePanels(key: string, compactWidth = 0) {
     right: shownRight,
     toggleLeft: () => (move(), compact) ? (setCompactRight(false), setCompactLeft(v => !v)) : setLeft((v) => (save(key + '.left', !v), !v)),
     toggleRight: () => (move(), compact) ? (setCompactLeft(false), setCompactRight(v => !v)) : setRight((v) => (save(key + '.right', !v), !v)),
+    moving,
+    /** Slide a pane that opens or closes for a reason of its own. */
+    move,
     cls: (shownLeft ? '' : ' no-left') + (shownRight ? '' : ' no-right') + (compact ? ' compact-panels' : '') + (moving ? ' panels-moving' : ''),
   };
 }

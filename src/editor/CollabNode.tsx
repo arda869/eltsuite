@@ -8,6 +8,7 @@ import { ROLES, modesFor, noteClass, useMyDocs, type DocRole, type SharedDoc } f
 import { db } from '../lib/firebase';
 import { useEditorClass } from './context';
 import { newId } from '../lib/tasks';
+import { NEW_DOC_PT } from '../collab/documentLayout';
 import { useGroupSets } from '../lib/groups';
 import { NoteEditor } from '../components/NoteEditor';
 import { UiIcon } from '../components/UiIcon';
@@ -173,7 +174,7 @@ function CollabView({ node, updateAttributes, deleteNode, editor, selected }: No
         <button type="button" className="btn small-btn" onClick={() => setFromFiles(true)} disabled={!classId}>
           From your files…
         </button>
-        <button type="button" className="btn link" onClick={() => updateAttributes({ docKey: newId() })} data-tip="Start a new, empty document for this task">
+        <button type="button" className="btn link" onClick={() => updateAttributes({ docKey: newId(), textSize: NEW_DOC_PT })} data-tip="Start a new, empty document for this task">
           Start a new document
         </button>
       </span>
@@ -181,7 +182,7 @@ function CollabView({ node, updateAttributes, deleteNode, editor, selected }: No
         <div className="co-choose">
           <span className="hint">{choosing.length ? 'This task will open the document you choose, with everything written in it so far.' : 'There are no other shared documents in this class yet.'}</span>
           {choosing.map((d) => (
-            <button key={d.id} type="button" className="ap-chip" onClick={() => (updateAttributes({ docKey: d.id, title: a.title || d.title, scope: d.scope || a.scope }), setChoosing(null))}>
+            <button key={d.id} type="button" className="ap-chip" onClick={() => (updateAttributes({ docKey: d.id, title: a.title || d.title, scope: d.scope || a.scope, textSize: null }), setChoosing(null))}>
               {d.title}
             </button>
           ))}
@@ -195,7 +196,7 @@ function CollabView({ node, updateAttributes, deleteNode, editor, selected }: No
           uid={user.uid}
           onCancel={() => setFromFiles(false)}
           onPick={async (d, role) => {
-            updateAttributes({ docKey: d.docKey, title: d.title, kind: d.kind, scope: 'class', modes: modesFor(role).filter((m) => m !== 'view' || role === 'view'), fileDoc: d.id });
+            updateAttributes({ docKey: d.docKey, title: d.title, kind: d.kind, scope: 'class', modes: modesFor(role).filter((m) => m !== 'view' || role === 'view'), fileDoc: d.id, textSize: d.textSize ?? null });
             const cn = await getDoc(doc(db, 'classes', classId)).then((x) => String(x.data()?.name ?? 'A class')).catch(() => 'A class');
             await noteClass(d, classId, cn, role).catch(() => {});
             setFromFiles(false);
@@ -225,13 +226,15 @@ export const CollabBlock = Node.create({
     start: { default: null },
     ownSlides: { default: false },
     fileDoc: { default: '' },
+    // A document started since they begin at 10.5 pt; older ones have none and stay as they are.
+    textSize: { default: null },
   }),
   parseHTML: () => [{ tag: 'div[data-collab]' }],
   renderHTML: ({ HTMLAttributes }) => ['div', mergeAttributes(HTMLAttributes, { 'data-collab': '' })],
   addNodeView: () => ReactNodeViewRenderer(withRest(CollabView, 'Shared document')),
 });
 
-export const newCollab = () => ({ type: 'collab', attrs: { id: newId(), docKey: newId(), kind: 'doc', title: '', scope: 'group', groupSet: '', modes: ['edit', 'suggest', 'comment'], display: 'expand', download: true, start: null } });
+export const newCollab = () => ({ type: 'collab', attrs: { id: newId(), docKey: newId(), kind: 'doc', title: '', scope: 'group', groupSet: '', modes: ['edit', 'suggest', 'comment'], display: 'expand', download: true, start: null, textSize: NEW_DOC_PT } });
 
 // A document from the teacher's files, added to a lesson: everyone in the class gets access, so
 // the teacher confirms that and chooses what learners can do.

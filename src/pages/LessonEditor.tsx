@@ -169,7 +169,8 @@ import { applyAccess, familyOf, isVariant, LEVELS, makeVariant, roleOf, ROLE_NAM
 import { GroupsDialog } from '../components/GroupsDialog';
 import { FileName } from '../components/FileName';
 import { TaskPane } from '../components/TaskPane';
-import { ElementPaneOpener, ElementTabs } from '../editor/ElementTab';
+import { ElementPaneOpener } from '../editor/ElementTab';
+import { SettingsPane } from '../components/SettingsPane';
 import { ChoicePicker, wayChoices } from '../components/TaskPane';
 import { CopyCursors, CopyRow, Faces, facesIn } from '../components/Copies';
 import { CLASS_COPY, groupsFor, isLearnerCopy } from '../lib/copies';
@@ -2147,9 +2148,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
             </aside>
           )}
 {task && draft && settingsOpen && (
-            <aside className="task-side folds" aria-label="Task settings">
-              {callEditing && <div className="cv-over" ref={setCallPane} />}
-              <ElementTabs first={item?.type === 'lesson' ? 'Teach live' : 'Task'} quiet={teachingHere} off={!panels.right || panels.compact}>
+            <SettingsPane label="Task settings" first={item?.type === 'lesson' ? 'Teach live' : 'Task'} quiet={teachingHere} off={!panels.right || panels.compact} above={callEditing && <div className="cv-over" ref={setCallPane} />}>
               <TaskPane
                 liveGrouping={live?.groupSetId ?? null}
                 parts={pane}
@@ -2169,8 +2168,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
                 // Only in an exam. A task already in exam mode elsewhere keeps it, so it can be turned off.
                 exam={item && pane.exam ? <ExamSettings classId={classId} item={item} task={task} /> : undefined}
               />
-              </ElementTabs>
-            </aside>
+            </SettingsPane>
           )}</>}>
 <div className="center-col">
           {teachOverTask && <div className="teach-bar teach-over-task">{teachTools}<span className="tb-status">{teachStatus}</span></div>}

@@ -95,7 +95,7 @@ body:has(.el-win.el-sheet) :is(.as-strip, .ct > .ct-ask) { position: static; }
 .el-win .el-form .cue-edit-list { display: grid; gap: 12px; }
 .el-win .el-form .cue-edit-row { display: grid; grid-template-columns: 1fr; gap: 8px; }
 
-/* Collab: the element's settings share the right-hand side with the comments. The tabs and the settings reach the
+/* Collab in a window too narrow for its pane: the element's settings share the right-hand side with the comments. The tabs and the settings reach the
    side's edges; the comments keep their own spacing. */
 .cd-side > .el-tabbed > .el-tab-rest:not([hidden]) { gap: 8px; }
 .cd-side > .el-tabbed.has-el > .el-tabs { margin: -12px -12px 8px; }

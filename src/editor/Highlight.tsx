@@ -41,8 +41,8 @@ export const Highlight = Mark.create({
   },
 });
 
-export function Swatches({ editor, onDone, compact }: { editor: Editor; onDone?: () => void; compact?: boolean }) {
-  const cur = editor.isActive('highlight') ? (editor.getAttributes('highlight').color as string) : '';
+export function Swatches({ editor, onDone, compact, mixed }: { editor: Editor; onDone?: () => void; compact?: boolean; /** The selection has several: none is marked. */ mixed?: boolean }) {
+  const cur = !mixed && editor.isActive('highlight') ? (editor.getAttributes('highlight').color as string) : '';
   return (
     <span className="hl-swatches" role="radiogroup" aria-label="Highlight colour">
       {(compact ? HIGHLIGHTS.filter((h) => QUICK_HIGHLIGHTS.includes(h.key)) : HIGHLIGHTS).map((h) => (

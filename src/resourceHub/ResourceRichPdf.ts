@@ -2,13 +2,14 @@ import { refText, resolveRef } from '../lib/identity';
 import type { JSONContent } from '@tiptap/react';
 import type { HubActivity, HubCollection } from './catalog';
 import { generatedAnswerLinesForSection } from './hubAnswerKey';
+import { cellCss, resolveTable, tone, type ResolvedCell, type ResolvedTable, type TableLike } from '../lib/tableModel';
 import { monoContours } from './monoPrint';
 
 type Section = NonNullable<HubActivity['editorSections']>[number];
 type PrintCollection = HubCollection & { paperAccent?: string; headerImage?: string };
 type RichPackOptions = { activity: HubActivity; collection?: PrintCollection; learnerIds: string[]; teacherIds: string[]; copies: number; paper: 'a4' | 'letter'; colour: 'colour' | 'mono' };
 type Run = { text: string; bold?: boolean; italic?: boolean; underline?: boolean; strike?: boolean; href?: string };
-type Block = { kind: 'text' | 'heading' | 'table'; runs?: Run[]; rows?: string[][]; level?: number };
+type Block = { kind: 'text' | 'heading' | 'table'; runs?: Run[]; rows?: string[][]; table?: TableLike; level?: number };
 
 const textOf = (node: JSONContent): string => node.text ?? (node.content ?? []).map(textOf).join('');
 const printNodes = new Set(['doc', 'text', 'paragraph', 'heading', 'bulletList', 'orderedList', 'listItem', 'table', 'tableRow', 'tableCell', 'tableHeader', 'gap', 'dropgap', 'choice', 'mcq', 'match', 'order', 'writing', 'wordbank', 'subTask',
@@ -57,7 +58,7 @@ function blocksOf(content: JSONContent, gapChars: number): Block[] {
     }
     if (node.type === 'image' || node.type === 'picture' || node.type === 'media') { blocks.push({ kind: 'text', runs: [{ text: `DIGITAL ONLY — ${node.type === 'media' ? 'Media' : 'Image'} is available in the Class activity and is not reproduced on this page.` }] }); return; }
     if (node.type === 'table') {
-      blocks.push({ kind: 'table', rows: (node.content ?? []).map(row => (row.content ?? []).map(cell => textOf(cell).trim())) });
+      blocks.push({ kind: 'table', table: node as TableLike, rows: (node.content ?? []).map(row => (row.content ?? []).map(cell => textOf(cell).trim())) });
       return;
     }
     if (node.type === 'wordbank') { blocks.push({ kind: 'text', runs: [{ text: `Word bank: ${[...dropAnswers, ...(node.attrs?.extras ?? [])].filter(Boolean).join(' · ')}` }] }); return; }
@@ -128,6 +129,7 @@ export async function makeEditorResourcePdf({ activity, collection, learnerIds, 
   let started = false, y = 0, sectionBottom = bottom;
   const ink = colour === 'mono' ? [0, 0, 0] as const : [58, 56, 48] as const;
   const accent = colour === 'mono' ? [0, 0, 0] as const : colourOf(collection?.paperAccent || collection?.accent);
+  const HUB_ACCENT = '#' + colourOf(collection?.paperAccent || collection?.accent).map((v) => Math.round(v).toString(16).padStart(2, '0')).join('');
   const setInk = (rgb: readonly number[]) => pdf.setTextColor(rgb[0], rgb[1], rgb[2]);
   const begin = (section: Section, placement: 'full' | 'top' | 'bottom' = 'full') => {
     if (started && placement !== 'bottom') pdf.addPage(paper, 'portrait');
@@ -181,26 +183,43 @@ export async function makeEditorResourcePdf({ activity, collection, learnerIds, 
     }
     y += lineHeight + (heading ? 4 : 3);
   };
-  const table = (rows: string[][]) => {
-    if (!rows.length) return;
-    const columns = Math.max(1, ...rows.map(row => row.length));
-    const cellWidth = contentWidth / columns;
-    for (const [rowIndex, row] of rows.entries()) {
-      pdf.setFont('Atkinson', rowIndex === 0 ? 'bold' : 'normal'); pdf.setFontSize(8.5); setInk(ink);
-      const cells = Array.from({ length: columns }, (_, col) => pdf.splitTextToSize(row[col] ?? '', cellWidth - 5) as string[]);
-      const rowHeight = Math.max(9, ...cells.map(cell => cell.length * 4.1 + 4));
-      if (y + rowHeight > sectionBottom) nextPage();
-      cells.forEach((cell, col) => {
-        pdf.setDrawColor(colour === 'mono' ? 0 : 194, colour === 'mono' ? 0 : 191, colour === 'mono' ? 0 : 181); pdf.rect(margin + col * cellWidth, y, cellWidth, rowHeight);
-        cell.forEach((line, lineIndex) => pdf.text(line, margin + col * cellWidth + 2.5, y + 5 + lineIndex * 4.1));
-      });
-      y += rowHeight;
+  const table = (words: string[][], t: ResolvedTable) => {
+    if (!words.length) return;
+    const count = Math.max(1, ...t.rows.flatMap(row => row.cells.map(c => c.c + c.cs)));
+    const mono = colour === 'mono', full = t.fit === 'fixed' ? Math.min(contentWidth, t.width! * 25.4 / 96) : contentWidth, left = margin + (t.align === 'center' ? (contentWidth - full) / 2 : t.align === 'right' ? contentWidth - full : 0);
+    const widths = Array.from({ length: count }, (_, i) => (t.cols ? (t.cols[i] / 100) * full : full / count));
+    const sum = (list: number[], from: number, n: number) => list.slice(from, from + n).reduce((a, b) => a + b, 0);
+    const font = (c: ResolvedCell) => { pdf.setFont('Atkinson', c.head || c.bold || (!t.heads && c.r === 0 && !t.set) ? 'bold' : 'normal'); pdf.setFontSize(8.5); };
+    const cells = t.rows.flatMap((row, ri) => row.cells.map((c, i) => { font(c); return { c, lines: pdf.splitTextToSize(words[ri]?.[i] ?? '', sum(widths, c.c, c.cs) - 5) as string[] }; }));
+    const heights = t.rows.map((row, ri) => Math.max(9, (row.height ?? 0) * 25.4 / 96, ...cells.filter(x => x.c.r === ri && x.c.rs === 1).map(x => x.lines.length * 4.1 + 4)));
+    for (const x of cells) if (x.c.rs > 1) { const last = x.c.r + x.c.rs - 1; heights[last] += Math.max(0, x.lines.length * 4.1 + 4 - sum(heights, x.c.r, x.c.rs)); }
+    const rgb = (hex: string): [number, number, number] => { const v = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16)); if (!mono) return v as [number, number, number]; const g = Math.round(v[0] * .299 + v[1] * .587 + v[2] * .114); return [g, g, g]; };
+    for (const rowIndex of t.rows.keys()) {
+      // Merged cells keep their rows together on one page.
+      if (!cells.some(x => x.c.r < rowIndex && x.c.r + x.c.rs > rowIndex)) { let n = 1; while (cells.some(x => x.c.r < rowIndex + n && x.c.r >= rowIndex && x.c.r + x.c.rs > rowIndex + n)) n++; if (y + sum(heights, rowIndex, n) > sectionBottom) nextPage(); }
+      for (const { c, lines } of cells.filter(x => x.c.r === rowIndex)) {
+        const x = left + sum(widths, 0, c.c), w = sum(widths, c.c, c.cs), h = sum(heights, c.r, c.rs), look = cellCss(c, HUB_ACCENT);
+        const fill = look['background-color'];
+        if (fill) { pdf.setFillColor(...rgb(fill)); pdf.rect(x, y, w, h, 'F'); }
+        if (t.set) ([[x, y, x + w, y], [x + w, y, x + w, y + h], [x, y + h, x + w, y + h], [x, y, x, y + h]] as const).forEach((at, i) => {
+          const l = c.lines[i];
+          if (!l) return;
+          pdf.setDrawColor(...rgb(tone(l.c, HUB_ACCENT)!)); pdf.setLineWidth(l.w * .353); pdf.setLineDashPattern(l.s === 'dashed' ? [1.4, 1] : l.s === 'dotted' ? [.4, .8] : [], 0); pdf.line(at[0], at[1], at[2], at[3]);
+        });
+        else { pdf.setDrawColor(mono ? 0 : 194, mono ? 0 : 191, mono ? 0 : 181); pdf.rect(x, y, w, h); }
+        pdf.setLineDashPattern([], 0); pdf.setLineWidth(.2);
+        font(c); if (look.color && /^#/.test(look.color)) pdf.setTextColor(...rgb(look.color)); else setInk(ink);
+        const top = c.valign === 'middle' ? (h - lines.length * 4.1) / 2 - 1 : c.valign === 'bottom' ? h - lines.length * 4.1 - 2.4 : 1;
+        lines.forEach((line, i) => pdf.text(line, c.align === 'center' ? x + w / 2 : c.align === 'right' ? x + w - 2.5 : x + 2.5, y + top + 4 + i * 4.1, { align: c.align === 'center' ? 'center' : c.align === 'right' ? 'right' : 'left' }));
+      }
+      y += heights[rowIndex];
     }
+    setInk(ink);
     y += 4;
   };
   const drawBlocks = (content: JSONContent) => {
     for (const block of blocksOf(content, gapChars)) {
-      if (block.kind === 'table') table(block.rows ?? []);
+      if (block.kind === 'table') table(block.rows ?? [], resolveTable(block.table!));
       else if (block.kind === 'heading') richLines(block.runs ?? [], block.level === 2 ? 15 : 12, true);
       else richLines(block.runs ?? []);
     }

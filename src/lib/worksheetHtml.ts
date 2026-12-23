@@ -14,6 +14,7 @@ import { examSheetCss } from './examWorksheet';
 import { numberingCss, themeWorksheetCss } from './themeWorksheet';
 import { YoungArt, youngIconLabel } from '../lessons/young';
 import { strongAccent } from './lessonStyle';
+import { resolveTable, tableBaseCss, tableHtml } from './tableModel';
 import { credit } from './brand';
 import { BoxFrame, type BoxAttrs } from '../editor/TextBox';
 import { BoxMedia, ReadingPiece } from '../editor/ReadingFrame';
@@ -304,6 +305,11 @@ function block(b: Block): string {
     case 'table': {
       // Sorting into columns: labelled columns with room to write, as on screen.
       if (b.head) return `<div class="sortcols">${b.rows[0].map((c, ci) => `<div class="sortcol"><span class="sortcol-h">${b.cells?.[0]?.[ci]?.length ? runs(b.cells[0][ci]) : esc(c)}</span>${'<span class="line"></span>'.repeat(b.rows.length - 1)}</div>`).join('')}</div>`;
+      if (b.table) {
+        // Its widths, colours, merged cells and lines as the teacher set them; with none set, the house look.
+        const t = resolveTable(b.table), at = new Map(t.rows.flatMap((r, ri) => r.cells.map((c, ci) => [c, b.cells?.[ri]?.[ci] ?? []] as const)));
+        return tableHtml(t, (_n, c) => runs(at.get(c)!), { className: 'grid' + (t.striped && !t.set ? ' striped' : '') + (t.lines !== 'all' && !t.set ? ` lines-${t.lines}` : '') });
+      }
       const puzzle = !b.structure && b.rows.length > 1 && b.rows.slice(1).every((r) => r.every((c) => c.length <= 2));
       return `<table class="${puzzle ? 'puzzle' : 'grid'}"><tbody>${b.rows
         .map((r, ri) => (ri === 0 && puzzle ? '' : `<tr>${r.map((c, ci) => { const rich = b.cells?.[ri]?.[ci]; const inner = rich && !puzzle ? runs(rich) : esc(c); const cell = b.structure?.[ri]?.[ci]; if (cell) { const tag = cell.header ? 'th' : 'td'; return `<${tag} rowspan="${cell.rowspan}" colspan="${cell.colspan}">${inner}</${tag}>`; } return ri === 0 ? `<th>${inner}</th>` : c === '■' ? '<td class="blk"></td>' : `<td>${/^\d+$/.test(c) && puzzle ? `<i>${esc(c)}</i>` : inner}</td>`; }).join('')}</tr>`))
@@ -551,7 +557,7 @@ ${SCORE_PAPER_CSS}
 ${TIMELINE_CSS}
 @font-face { font-family: Fraunces; src: url('${opts.origin ?? ''}/fonts/Fraunces.ttf') format('truetype'); font-weight: 100 900; font-display: block; }
 @font-face { font-family: Karla; src: url('${opts.origin ?? ''}/fonts/Karla.ttf') format('truetype'); font-weight: 200 800; font-display: block; }
-:root { --pa-w: ${room(pw - 2 * L.side)}mm; --pa-h: ${room(ph - L.band - L.foot - L.pad)}mm; --pa-bh: ${room(pw - L.band - L.foot - L.pad - 1)}mm; --accent: ${accent}; --accent-strong: ${strongAccent(accent)}; --accent-ink: color-mix(in srgb, var(--accent) 72%, black); --accent-text: var(--accent-ink); --tint: color-mix(in srgb, var(--accent) 10%, white); --ink: #262420; --muted: #66615b; --band: #ecebe7; --tint-line: color-mix(in srgb, var(--accent) 35%, white); --pw: ${pw}mm; --ph: ${ph}mm; --side: ${L.side}mm; }
+:root { --pa-w: ${room(pw - 2 * L.side)}mm; --pa-h: ${room(ph - L.band - L.foot - L.pad)}mm; --pa-bh: ${room(pw - L.band - L.foot - L.pad - 1)}mm; --accent: ${accent}; --accent-strong: ${strongAccent(accent)}; --tbl-strong: ${strongAccent(accent)}; --accent-ink: color-mix(in srgb, var(--accent) 72%, black); --accent-text: var(--accent-ink); --tint: color-mix(in srgb, var(--accent) 10%, white); --ink: #262420; --muted: #66615b; --band: #ecebe7; --tint-line: color-mix(in srgb, var(--accent) 35%, white); --pw: ${pw}mm; --ph: ${ph}mm; --side: ${L.side}mm; }
 @page { size: ${opts.paper === 'Letter' ? 'letter' : opts.paper ?? 'A4'}; margin: 0; }
 @page land { size: ${opts.paper === 'Letter' ? 'letter' : opts.paper ?? 'A4'} landscape; margin: 0; }
 * { box-sizing: border-box; }
@@ -643,6 +649,12 @@ p { margin: 0 0 1.4mm; }
 table.grid { border-collapse: collapse; width: auto; max-width: 100%; margin: 1mm 0 2.6mm; font-size: .95em; }
 table.grid th { text-align: left; font: 700 7.5pt Karla, sans-serif; letter-spacing: .04em; padding: 1.4mm 2mm; border-bottom: .9pt solid var(--ink); }
 table.grid td { padding: 1.4mm 2mm; border-bottom: .5pt solid #bdb8b1; height: 7mm; }
+${tableBaseCss('table.grid')}
+table.grid.striped tr:nth-child(even) > td { background-color: #f1f1ef; }
+table.grid.lines-none :is(td, th) { border-bottom-color: transparent; }
+table.grid :is(td, th) { white-space: pre-line; }
+table.grid:is(.tbl-set, .tbl-sized, .tbl-content) :is(td, th) { vertical-align: top; }
+table.grid.tbl-set th { font: 700 .95em Karla, sans-serif; letter-spacing: 0; }
 table.puzzle { border-collapse: collapse; margin: 1mm 0 2.6mm; }
 table.puzzle td { width: 6mm; height: 6mm; border: .7pt solid #57534d; text-align: center; font: 600 8.5pt Karla, sans-serif; position: relative; padding: 0; }
 table.puzzle td.blk { background: #dad8d4; border-color: #dad8d4; }
@@ -871,7 +883,9 @@ img.bw-version { filter: grayscale(1); }
 .ex-n { box-shadow: none !important; }
 .tbox.s-speech .speaker, .callout .c-label, .tbox.s-info .tbox-title { background: #fff !important; color: #1d1b18 !important; border: .9pt solid #1d1b18; }
 .wordbox span::before { background: #fff !important; border-right: .9pt solid #1d1b18; }
-.unit table th, .unit table tr:first-child > td { background: #fff !important; }
+.unit table:not(.tbl-set) th, .unit table:not(.tbl-set) tr:first-child > td { background: #fff !important; }
+/* A styled table keeps its light and dark: greys in place of colours. */
+.unit table.tbl-set { filter: grayscale(1); }
 `;
 
 // Young learner pages in black and white: the solid number circles and badges become outlined.

@@ -214,8 +214,8 @@
 .task-frame[data-lesson-style='exam'] .dialogue .dl-who { font: 700 15px var(--exam-face) !important; color: var(--x-ink) !important; background: none !important; }
 .task-frame[data-lesson-style='exam'] .dialogue .dl-text { background: none !important; border: 0 !important; }
 /* Tables, parts, reveal, diagrams */
-.task-frame[data-lesson-style='exam'] .task-table :is(td, th) { border-color: var(--x-ink) !important; }
-.task-frame[data-lesson-style='exam'] .task-table th { background: var(--x-soft) !important; color: var(--x-ink); font: 700 14px var(--exam-face); }
+.task-frame[data-lesson-style='exam'] .task-table:not(.tbl-set) :is(td, th) { border-color: var(--x-ink) !important; }
+.task-frame[data-lesson-style='exam'] .task-table:not(.tbl-set) th { background: var(--x-soft) !important; color: var(--x-ink); font: 700 14px var(--exam-face); }
 .task-frame[data-lesson-style='exam'] .subtask .st-band { background: #fff; border-bottom: 1px solid var(--x-ink); }
 .task-frame[data-lesson-style='exam'] .subtask .st-l { color: var(--x-ink); }
 .task-frame[data-lesson-style='exam'] .reveal-btn { border: 1px solid var(--x-ink); border-radius: 0; min-height: 40px; padding: 0 14px; font: 700 14px var(--exam-face); color: var(--x-ink); }

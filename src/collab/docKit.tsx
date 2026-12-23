@@ -8,10 +8,7 @@ import type { Editor } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
 import { FormatKeys } from '../editor/formatKeys';
 import Underline from '@tiptap/extension-underline';
-import Table from '@tiptap/extension-table';
-import TableRow from '@tiptap/extension-table-row';
-import TableHeader from '@tiptap/extension-table-header';
-import TableCell from '@tiptap/extension-table-cell';
+import { TABLE_NODES } from '../editor/tableKit';
 import Image from '@tiptap/extension-image';
 import TextAlign from '@tiptap/extension-text-align';
 import Link from '@tiptap/extension-link';
@@ -44,7 +41,7 @@ import { DiagramCell, DiagramNode, DG_KINDS } from '../editor/Diagram';
 import { DictCut } from '../editor/DictCut';
 import { TTNode } from '../training/Training';
 import { LessonLink } from '../editor/LessonLink';
-import { COMMANDS, cellAttrs, type Cmd } from '../editor/TaskEditor';
+import { COMMANDS, type Cmd } from '../editor/TaskEditor';
 import { runAdd } from '../editor/fromWords';
 import { Choice, Gap, Mcq } from '../editor/nodes';
 import { DropGap, Match, Order, WordBank, Writing } from '../editor/blocks';
@@ -77,20 +74,7 @@ export const DOC_NODES = [
   }),
   TaskList,
   TaskItem.configure({ nested: true }),
-  Table.extend({
-    addAttributes() {
-      return {
-        ...this.parent?.(),
-        striped: { default: false, parseHTML: (el: HTMLElement) => el.hasAttribute('data-striped'), renderHTML: (a: { striped: boolean }) => (a.striped ? { 'data-striped': '' } : {}) },
-        lines: { default: 'all', parseHTML: (el: HTMLElement) => el.getAttribute('data-lines') || 'all', renderHTML: (a: { lines: string }) => ({ 'data-lines': a.lines, class: 'lines-' + a.lines }) },
-        // Table → Repeat heading rows: the heading rows again at the top of each page the table reaches.
-        repeatHeader: { default: true, parseHTML: (el: HTMLElement) => el.getAttribute('data-repeat-header') !== 'false', renderHTML: (a: { repeatHeader: boolean }) => (a.repeatHeader === false ? { 'data-repeat-header': 'false' } : {}) },
-      };
-    },
-  }).configure({ resizable: false }),
-  TableRow,
-  TableHeader.extend({ addAttributes() { return { ...this.parent?.(), ...cellAttrs }; } }),
-  TableCell.extend({ addAttributes() { return { ...this.parent?.(), ...cellAttrs }; } }),
+  ...TABLE_NODES,
   Image.extend({ addAttributes() { return { ...this.parent?.(), decorative: { default: false, parseHTML: (el: HTMLElement) => el.hasAttribute('data-decorative'), renderHTML: (a: { decorative: boolean }) => (a.decorative ? { 'data-decorative': '' } : {}) } }; } }).configure({ inline: false, allowBase64: true }),
   Picture,
   InlineMedia,

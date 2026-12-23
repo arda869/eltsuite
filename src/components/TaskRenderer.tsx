@@ -45,7 +45,8 @@ import { DictCutout } from '../editor/DictCut';
 import { glabelAttrs } from '../editor/Symbols';
 import { highlightBg } from '../editor/Highlight';
 import { textColor } from '../editor/TextColor';
-import { cellBg } from '../editor/tableStyle';
+import { cellBg, cellCss, reactCss, resolveTable, tableClass, tableCss, type ResolvedCell, type TableLike } from '../lib/tableModel';
+import '../editor/table.css';
 import { Icon } from '../editor/Icons';
 import { Sym } from '../editor/Symbols';
 import { Board, type BoardAttrs, type BoardMe } from './Board';
@@ -940,6 +941,15 @@ export function TaskRenderer({ content: contentIn, responses: responsesIn, onCha
 
   // Document --------------------------------------------------------------------------------
 
+  // A cell of a table, dressed as its table says (src/lib/tableModel.ts).
+  const tableCell = (node: JSONContent, key: string, c?: ResolvedCell) => {
+    const Tag = node.type === 'tableHeader' ? 'th' : 'td';
+    return (
+      <Tag key={key} colSpan={c?.cs ?? node.attrs?.colspan ?? 1} rowSpan={c?.rs ?? node.attrs?.rowspan ?? 1} data-bg={c?.bg || undefined} style={c ? reactCss(cellCss(c)) : { backgroundColor: cellBg(node.attrs?.bg), textAlign: node.attrs?.align || undefined }}>
+        {node.content?.map((x, i) => render(x, key + '.' + i))}
+      </Tag>
+    );
+  };
   const renderInner = (node: JSONContent, key: string): ReactNode => {
     const kids = () => node.content?.map((c, i) => render(c, key + '.' + i));
     switch (node.type) {
@@ -984,28 +994,22 @@ export function TaskRenderer({ content: contentIn, responses: responsesIn, onCha
             {kids()}
           </li>
         );
-      case 'table':
+      case 'table': {
+        const t = resolveTable(node as TableLike);
         return (
           <div key={key} className="table-wrap-task" data-bk={key}>
-            <table className={'task-table lines-' + (node.attrs?.lines ?? 'all') + (node.attrs?.striped ? ' striped' : '')}>
-              <tbody>{kids()}</tbody>
+            <table className={['task-table lines-' + t.lines, t.striped && !t.set ? 'striped' : '', tableClass(t)].filter(Boolean).join(' ')} style={reactCss(tableCss(t))}>
+              {t.cols && <colgroup>{t.cols.map((w, i) => <col key={i} style={{ width: `${w}%` }} />)}</colgroup>}
+              <tbody>{t.rows.map((r, i) => <tr key={`${key}.${i}`} style={r.height ? { height: r.height } : undefined}>{r.cells.map((c, j) => tableCell(c.source as JSONContent, `${key}.${i}.${j}`, c))}</tr>)}</tbody>
             </table>
           </div>
         );
+      }
       case 'tableRow':
         return <tr key={key}>{kids()}</tr>;
       case 'tableHeader':
-        return (
-          <th key={key} colSpan={node.attrs?.colspan ?? 1} rowSpan={node.attrs?.rowspan ?? 1} style={{ backgroundColor: cellBg(node.attrs?.bg), textAlign: node.attrs?.align || undefined }}>
-            {kids()}
-          </th>
-        );
       case 'tableCell':
-        return (
-          <td key={key} colSpan={node.attrs?.colspan ?? 1} rowSpan={node.attrs?.rowspan ?? 1} style={{ backgroundColor: cellBg(node.attrs?.bg), textAlign: node.attrs?.align || undefined }}>
-            {kids()}
-          </td>
-        );
+        return tableCell(node, key);
       case 'pdfBlock': {
         const pages = (node.attrs?.pages ?? []) as PageSize[];
         return (
@@ -1409,7 +1413,7 @@ export function TaskRenderer({ content: contentIn, responses: responsesIn, onCha
       case 'docPageBreak':
         return <div key={key} className="doc-page-break" role="separator" aria-label="Page break"><span>Page break</span></div>;
       case 'docSection':
-        return <section key={key} className="doc-section" data-doc-section="" data-columns={Number(node.attrs?.columns) || 1} data-new-page={node.attrs?.newPage ? '' : undefined} style={{ columnCount: Math.max(1, Math.min(3, Number(node.attrs?.columns) || 1)), columnGap: 24, columnSpan: 'all' }}>{kids()}</section>;
+        return <section key={key} className="doc-section" data-doc-section="" data-columns={Number(node.attrs?.columns) || 1} data-new-page={node.attrs?.newPage ? '' : undefined} data-header-id={node.attrs?.headerId ?? undefined} data-footer-id={node.attrs?.footerId ?? undefined} style={{ columnCount: Math.max(1, Math.min(3, Number(node.attrs?.columns) || 1)), columnGap: 24, columnSpan: 'all' }}>{kids()}</section>;
       case 'subst':
         return <SubstSlot key={key} options={(node.attrs?.options as string[]) ?? []} lines={node.attrs?.lines as SubstLines | undefined} />;
       case 'dictCut':
@@ -1478,3 +1482,4 @@ function ActivityRefShow({ attrs, onOpen }: { attrs: Record<string, unknown>; on
   const id = view.id;
   return <RefChip view={view} onClick={!view.version && !view.missing && id && onOpen ? () => onOpen(id) : undefined} />;
 }
+

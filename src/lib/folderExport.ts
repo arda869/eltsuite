@@ -1,5 +1,6 @@
 import { allTabsJSON } from '../collab/tabs';
-import { footerSlots, runningOf } from '../collab/documentLayout';
+import { layoutOf } from '../collab/runningStore';
+import { footerDistance, headerDistance, idsAt, NO_IDS, type RunIds } from '../collab/running';
 import * as Y from 'yjs';
 import { yXmlFragmentToProsemirrorJSON } from 'y-prosemirror';
 import type { JSONContent } from '@tiptap/react';
@@ -16,7 +17,8 @@ import { piecesText, reference, type CiteStyle } from './cite';
 import type { ReadSource } from '../pd/PdReading';
 import { theme, type ThemeKey } from './themes';
 import { plainColours } from './pdfMake';
-import { pageMetrics, LAYOUT_DEFAULT, type Layout } from '../collab/documentLayout';
+import { pageMetrics, type Layout } from '../collab/documentLayout';
+import { documentTableCss } from './tableModel';
 import { paginate } from '../collab/pagination';
 import { mapFlow } from '../collab/pageFlowDom';
 
@@ -42,7 +44,7 @@ export { textLayerWords, drawTextLayer } from './pdfText';
 import { textLayerWords, drawTextLayer } from './pdfText';
 
 // A PDF of a document: its text laid out on A4 pages, with the brand at the top.
-export async function htmlToPdf(bodyHtml: string, brand: Brand | null, layout?: Layout, title = ''): Promise<Uint8Array> {
+export async function htmlToPdf(bodyHtml: string, brand: Brand | null, layout?: Layout, title = '', about: { author?: string; space?: string } = {}): Promise<Uint8Array> {
   const [{ jsPDF }, h2c] = await Promise.all([import('jspdf'), import('html2canvas')]);
   const host = document.createElement('div');
   const metrics = layout ? pageMetrics(layout) : null;
@@ -53,10 +55,14 @@ export async function htmlToPdf(bodyHtml: string, brand: Brand | null, layout?: 
   if (pageColour) host.style.background = pageColour;
   const worksheetStyle = bodyHtml.includes('class="doc-worksheet"')
     ? '@scope (.doc-export) {' + (await import('./worksheetHtml')).sheetCss({header:false,key:false}) + '}' : '';
-  host.innerHTML = `<style>${worksheetStyle}.pdfx h1{font-size:20pt;margin:0 0 18px;text-align:center}.pdfx h2{font-size:15pt;margin:18px 0 6px}.pdfx h3{font-size:13pt;margin:14px 0 6px}.pdfx p{margin:0 0 10px}.pdfx ul,.pdfx ol{margin:0 0 10px;padding-left:28px}.pdfx table{border-collapse:collapse;width:100%;margin:10px 0}.pdfx td,.pdfx th{border:.5pt solid #666;padding:5px 7px;vertical-align:top;text-align:left}.pdfx img,.pdfx svg{max-width:100%;height:auto}.pdfx{overflow-wrap:anywhere}.pdfx table{table-layout:fixed}.doc-worksheet .paper-card{border:1px dashed #777;padding:8px;margin:6px 0}.pdfx .brand{display:flex;justify-content:flex-end;margin:0 0 18px}.pdfx .brand img{height:30px}.pdfx .foot{margin-top:28px;color:#8a847d;font-size:9pt;text-align:center}</style><div class="pdfx" style="padding:0 4px">${brand ? `<div class="brand"><img src="${brand.dataUrl}" alt=""></div>` : ''}${bodyHtml}<p class="foot">${esc(credit().by)}<br><span style="font-size:8pt">${esc(credit().note)}</span></p></div>`;
+  host.innerHTML = `<style>${worksheetStyle}.pdfx h1{font-size:20pt;margin:0 0 18px;text-align:center}.pdfx h2{font-size:15pt;margin:18px 0 6px}.pdfx h3{font-size:13pt;margin:14px 0 6px}.pdfx p{margin:0 0 10px}.pdfx ul,.pdfx ol{margin:0 0 10px;padding-left:28px}.pdfx table{border-collapse:collapse;width:100%;margin:10px 0}.pdfx td,.pdfx th{border:.5pt solid #666;padding:5px 7px;vertical-align:top;text-align:left}.pdfx img,.pdfx svg{max-width:100%;height:auto}.pdfx{overflow-wrap:anywhere}.pdfx table{table-layout:fixed}.pdfx :is(td,th) p{margin:0}${documentTableCss('.pdfx table')}.doc-worksheet .paper-card{border:1px dashed #777;padding:8px;margin:6px 0}.pdfx .brand{display:flex;justify-content:flex-end;margin:0 0 18px}.pdfx .brand img{height:30px}.pdfx .foot{margin-top:28px;color:#8a847d;font-size:9pt;text-align:center}</style><div class="pdfx" style="padding:0 4px">${brand ? `<div class="brand"><img src="${brand.dataUrl}" alt=""></div>` : ''}${bodyHtml}<p class="foot">${esc(credit().by)}<br><span style="font-size:8pt">${esc(credit().note)}</span></p></div>`;
   host.dataset.pdfhost = '';
   document.body.append(host);
+  // Its headers and footers, drawn off to one side: measured first, then copied onto each page.
+  const heads = document.createElement('div');
+  heads.dataset.pdfhost = '';
   try {
+    const runs = layout ? await headsFor(layout, brand, title, about, heads, host) : null;
     await Promise.all([...host.querySelectorAll('img')].map((i) => (i.complete ? null : new Promise((r) => ((i.onload = r), (i.onerror = r))))));
     await document.fonts.ready;
     // A picture of the text, cut into A4 pages between blocks so no line is split.
@@ -66,6 +72,10 @@ export async function htmlToPdf(bodyHtml: string, brand: Brand | null, layout?: 
     const mt = metrics ? metrics.m.top * .75 : m, mb = metrics ? metrics.m.bottom * .75 : m, ml = metrics ? metrics.m.left * .75 : m, mr = metrics ? metrics.m.right * .75 : m;
     const k = (pageW - ml - mr) / host.offsetWidth; // pt per CSS pixel
     const room = (pageH - mt - mb) / k; // CSS pixels a page holds
+    // Which section each page starts in, for its header and footer.
+    const ids: RunIds[] = [idsAt(host.querySelector('.doc-export > :not(style)')?.closest('section') ? host.querySelector('.doc-export > section') : null)];
+    const roomOf = (page: number) => runs?.room(page, ids[page] ?? ids[ids.length - 1]) ?? { top: mt / k, bottom: mb / k };
+    const holds = (page: number) => (metrics ? metrics.h - roomOf(page).top - roomOf(page).bottom : room);
     const top = host.getBoundingClientRect().top;
     const total = host.offsetHeight;
     // Each page shows the flow from `from` to `to`, below a table's heading rows when it goes on.
@@ -75,8 +85,8 @@ export async function htmlToPdf(bodyHtml: string, brand: Brand | null, layout?: 
       const ends = [...host.querySelectorAll('.pdfx > *, .doc-export > *, .doc-worksheet > *, .pdfx li, .pdfx tr')].map((e) => e.getBoundingClientRect().bottom - top).sort((a, b) => a - b);
       const forced = [...host.querySelectorAll('[data-doc-page-break], section[data-new-page]')].map((e) => e.getBoundingClientRect().top - top).filter((n) => n > 1).sort((a, b) => a - b);
       const cuts: number[] = [0];
-      while (total - cuts[cuts.length - 1] > room || forced.some((n) => n > cuts[cuts.length - 1] + 1 && n < total - 1)) {
-        const from = cuts[cuts.length - 1];
+      while (total - cuts[cuts.length - 1] > holds(cuts.length - 1) || forced.some((n) => n > cuts[cuts.length - 1] + 1 && n < total - 1)) {
+        const from = cuts[cuts.length - 1], room = holds(cuts.length - 1);
         const nextForced = forced.find((n) => n > from + 1);
         const fit = ends.filter((e) => e > from + 40 && e <= from + room);
         cuts.push(nextForced && nextForced <= from + room ? nextForced : fit.length ? fit[fit.length - 1] : Math.min(total, from + room));
@@ -91,13 +101,13 @@ export async function htmlToPdf(bodyHtml: string, brand: Brand | null, layout?: 
       const blocks = ([...pdfx.children] as HTMLElement[]).flatMap((c) => (c.tagName === 'STYLE' ? [] : c.classList.contains('doc-export') ? ([...c.children] as HTMLElement[]).filter((x) => x.tagName !== 'STYLE') : [c]));
       const map = mapFlow(blocks, (r) => ({ top: r.top - top, bottom: r.bottom - top }), { lines: true, rows: true });
       let from = 0, repeat: { top: number; height: number } | null = null;
-      for (const c of paginate(total, room, map.gaps)) { pages.push({ from, to: c.end, repeat }); from = c.start; repeat = c.repeat; }
+      for (const c of paginate(total, (page, gap) => { if (page) ids[page] = gap >= 0 ? idsAt(map.targets[gap].el) : ids[page - 1]; return holds(page); }, map.gaps)) { pages.push({ from, to: c.end, repeat }); from = c.start; repeat = c.repeat; }
       pages.push({ from, to: total, repeat });
     }
     const pdf = new jsPDF({ unit: 'pt', format: metrics ? [pageW, pageH] : 'a4', orientation: layout?.orientation === 'landscape' ? 'landscape' : 'portrait' });
     const shown = pages.filter((p) => p.to - p.from >= 2);
-    const pageTotal = shown.length;
     const words = textLayerWords(host);
+    const drawn = runs ? await runs.draw(shown.map((_, i) => ids[i] ?? ids[ids.length - 1] ?? NO_IDS), h2c.default, pageColour || '#fff') : null;
     // A slice of the flow as a picture. Render only this part: a tall document can exceed the
     // browser's canvas limit even when every individual page fits comfortably.
     const slice = (y: number, h: number) => h2c.default(host, {
@@ -110,7 +120,7 @@ export async function htmlToPdf(bodyHtml: string, brand: Brand | null, layout?: 
     });
     for (let i = 0; i < shown.length; i++) {
       const { from, to, repeat } = shown[i];
-      const h = to - from, lift = repeat ? repeat.height : 0;
+      const h = to - from, lift = repeat ? repeat.height : 0, mt = roomOf(i).top * k;
       if (i) pdf.addPage();
       if (pageColour) { pdf.setFillColor(pageColour); pdf.rect(0, 0, pageW, pageH, 'F'); }
       if (repeat) {
@@ -123,28 +133,61 @@ export async function htmlToPdf(bodyHtml: string, brand: Brand | null, layout?: 
       // The page is a picture, so its words go over it as invisible text in their places:
       // the PDF can be searched, and its words selected and copied, in any PDF reader.
       drawTextLayer(pdf, words.filter((w) => w.y >= from && w.y < to), { ml, mt: mt + lift * k, k, from });
-      if (layout) {
-        pdf.setFontSize(9); pdf.setTextColor(80);
-        pdf.setFont('helvetica', layout.runBold && layout.runItalic ? 'bolditalic' : layout.runBold ? 'bold' : layout.runItalic ? 'italic' : 'normal');
-        // The first page can have its own header and footer; fields filled in; each in its place.
-        const r = runningOf(layout, i, pageTotal, { title });
-        const x = (a: 'left' | 'center' | 'right') => (a === 'left' ? ml : a === 'right' ? pageW - mr : pageW / 2);
-        const hy = Math.max(14, mt / 2);
-        if (r.header) pdf.text(r.header, x(r.headerAlign), hy, { align: r.headerAlign });
-        if (layout.runLogo && brand) {
-          const lh = 16, lw = (brand.w / brand.h) * lh;
-          pdf.addImage(brand.dataUrl, 'PNG', r.headerAlign === 'right' ? ml : pageW - mr - lw, hy - lh * 0.75, lw, lh);
-        }
-        const fy = pageH - Math.max(14, mb / 2);
-        const slots = footerSlots(r);
-        for (const a of ['left', 'center', 'right'] as const) if (slots[a]) pdf.text(slots[a], x(a), fy, { align: a });
-        pdf.setFont('helvetica', 'normal');
+      for (const d of drawn?.[i] ?? []) {
+        const y = d.part === 'header' ? headerDistance(layout!) * k : pageH - (footerDistance(layout!) + d.h) * k;
+        pdf.addImage(d.picture, 'JPEG', ml, y, pageW - ml - mr, d.h * k);
+        drawTextLayer(pdf, d.words, { ml, mt: y, k, from: 0 });
       }
     }
     return new Uint8Array(pdf.output('arraybuffer'));
   } finally {
     host.remove();
+    heads.remove();
   }
+}
+
+// The headers and footers of a PDF. Each page's is written out with its own number, all of them one
+// under another, and drawn together, so a long document takes no longer.
+async function headsFor(layout: Layout, brand: Brand | null, title: string, about: { author?: string; space?: string }, box: HTMLElement, body: HTMLElement) {
+  const [{ pageRunner, runCss, runPaper }, { EXPORT_DEFAULT, runningHtml }] = await Promise.all([import('../collab/runningPaper'), import('../collab/export')]);
+  const paper = await runPaper(layout, { title, ...about, logo: brand });
+  if (!Object.keys(paper.running).length) return null;
+  const m = pageMetrics(layout), width = m.w - m.m.left - m.m.right, o = { ...EXPORT_DEFAULT, layout, font: layout.font, size: layout.pt };
+  box.style.cssText = body.style.cssText;
+  box.innerHTML = `<style> .hfx table { border-collapse: collapse; } .hfx td, .hfx th { border: .5pt solid #666; padding: 5px 7px; vertical-align: top; text-align: left; } ${runCss(`'${layout.font.replace(/['<\\]/g, '')}', Georgia, serif`, layout.pt)} .hfx { width: ${width}px; } .hfx ul, .hfx ol { padding-left: 28px; }</style><div class="hfx"></div>`;
+  document.body.append(box);
+  const probe = box.querySelector<HTMLElement>('.hfx')!;
+  const loaded = (el: HTMLElement) => Promise.all([...el.querySelectorAll('img')].map((i) => (i.complete ? null : new Promise((r) => { i.onload = r; i.onerror = r; }))));
+  // Pictures carry their size, so a header can be measured before they load.
+  const run = pageRunner(paper, (j) => runningHtml(j, o), (h) => { probe.innerHTML = h; return probe.offsetHeight; });
+  type Drawn = { part: 'header' | 'footer'; h: number; picture: string; words: ReturnType<typeof textLayerWords> };
+  const draw = async (ids: RunIds[], h2c: typeof import('html2canvas').default, paperColour: string): Promise<Drawn[][]> => {
+    const out: Drawn[][] = ids.map(() => []);
+    probe.remove();
+    const wanted = ids.flatMap((x, page) => (['header', 'footer'] as const).map((part) => ({ page, part, html: run.at(part, page, ids.length, x) }))).filter((x) => x.html);
+    for (let at = 0; at < wanted.length; ) {
+      const rows: { page: number; part: 'header' | 'footer'; el: HTMLElement }[] = [];
+      const style = box.querySelector('style')!;
+      box.replaceChildren(style);
+      while (at < wanted.length && box.offsetHeight < 4000) {
+        const { html, ...x } = wanted[at++], el = document.createElement('div');
+        el.className = 'hfx';
+        el.innerHTML = html;
+        box.append(el);
+        rows.push({ ...x, el });
+      }
+      await loaded(box);
+      const c = await h2c(box, { scale: 2, useCORS: true, backgroundColor: paperColour, width, windowWidth: m.w, onclone: (d: Document) => { d.querySelectorAll<HTMLElement>('[data-pdfhost]').forEach((x) => (x.style.clipPath = 'none')); plainColours(d); } });
+      for (const r of rows) {
+        const h = r.el.offsetHeight, part = document.createElement('canvas');
+        part.width = c.width; part.height = Math.max(1, Math.round(h * 2));
+        part.getContext('2d')!.drawImage(c, 0, -Math.round(r.el.offsetTop * 2));
+        out[r.page].push({ part: r.part, h, picture: part.toDataURL('image/jpeg', 0.92), words: textLayerWords(r.el) });
+      }
+    }
+    return out;
+  };
+  return { room: (page: number, ids: RunIds) => run.room(page, ids, width, m.h), draw };
 }
 
 async function collabDoc(d: SharedDoc, brand: Brand | null): Promise<OutFile[]> {
@@ -152,11 +195,12 @@ async function collabDoc(d: SharedDoc, brand: Brand | null): Promise<OutFile[]> 
   const state = await yDoc(d.docKey);
   // Every tab of the document, in order.
   const json = allTabsJSON(state, (f) => yXmlFragmentToProsemirrorJSON(f)) as JSONContent;
-  const layout = { ...LAYOUT_DEFAULT, ...state.getMap('layout').toJSON() } as Layout;
+  const layout = layoutOf(state);
   state.destroy();
-  const o = { ...EXPORT_DEFAULT, layout, style: ((d as SharedDoc & { citeStyle?: CiteStyle }).citeStyle) || EXPORT_DEFAULT.style };
+  const about = { author: d.ownerName, space: 'doc:' + d.id };
+  const o = { ...EXPORT_DEFAULT, ...about, layout, style: ((d as SharedDoc & { citeStyle?: CiteStyle }).citeStyle) || EXPORT_DEFAULT.style };
   await prepareDocumentPrint(json, 'doc:' + d.id);
-  const [docx, pdf] = await Promise.all([docxBlob(json, d.title, o, brand).then(bytes), htmlToPdf(docBodyHtml(json, d.title, o), brand, layout, d.title)]);
+  const [docx, pdf] = await Promise.all([docxBlob(json, d.title, o, brand).then(bytes), htmlToPdf(docBodyHtml(json, d.title, o), brand, layout, d.title, about)]);
   return [{ name: safe(d.title) + '.docx', data: docx }, { name: safe(d.title) + '.pdf', data: pdf }];
 }
 
