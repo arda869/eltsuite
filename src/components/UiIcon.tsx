@@ -53,6 +53,7 @@ const P: Record<string, ReactNode> = {
   pick: <><rect x="4" y="4" width="16" height="16" rx="3" /><circle cx="8.5" cy="8.5" r="1" fill="currentColor" /><circle cx="15.5" cy="15.5" r="1" fill="currentColor" /><circle cx="12" cy="12" r="1" fill="currentColor" /><circle cx="15.5" cy="8.5" r="1" fill="currentColor" /><circle cx="8.5" cy="15.5" r="1" fill="currentColor" /></>,
   poll: <><path d="M5 20V13M10 20V8M15 20v-5M20 20V5" /></>,
   quiz: <><path d="M8 4h8v5a4 4 0 0 1-8 0z" /><path d="M8 6H5a3 3 0 0 0 3 3.5M16 6h3a3 3 0 0 1-3 3.5M12 13v3.5M8.5 20h7l-1-3.5h-5z" strokeLinejoin="round" /></>,
+  minigames: <><rect x="5" y="3" width="14" height="18" rx="3.5" /><rect x="8" y="6" width="8" height="5.5" rx="1" /><path d="M9.5 14.5v3.5M7.75 16.25h3.5" /><path d="M14 17.6h.01M16 15.2h.01" strokeWidth="2.4" strokeLinecap="round" /></>,
   annotate: <><path d="M15 4.5l4 4L9.5 18l-4.5 1 1-4.5z" strokeLinejoin="round" /><path d="M13 6.5l4 4" /><path d="M13.5 20h6" /></>,
   pen: <><path d="M15 4.5l4 4L8.5 19l-4.5 1 1-4.5z" strokeLinejoin="round" /><path d="M13 6.5l4 4" /></>,
   highlight: <><path d="M14 4l5 5-7.5 7.5h-5v-5z" strokeLinejoin="round" /><path d="M6.5 16.5 4 19h5l1-1" strokeLinejoin="round" /><path d="M11 20.5h9" strokeWidth="2.6" opacity=".45" /></>,

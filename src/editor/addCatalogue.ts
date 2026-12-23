@@ -1,3 +1,4 @@
+import { MINI_GAMES } from '../minigames/model';
 import { CARD_DATA, EVERYDAY_DATA, GOTO_DATA, GROUP_DATA } from './addCatalogue.data';
 
 // The one catalogue of everything the Add window can add (SOW-016): the groups in the rail, the
@@ -7,7 +8,7 @@ import { CARD_DATA, EVERYDAY_DATA, GOTO_DATA, GROUP_DATA } from './addCatalogue.
 // name and one place wherever you meet it. Element keys never change: a card only gathers the keys
 // of the commands that exist (TaskEditor's COMMANDS, Collab's docCommands).
 
-export type AddGroupId = 'questions' | 'texts' | 'reading' | 'speaking' | 'communicative' | 'games' | 'words' | 'pictures' | 'boxes' | 'teacher';
+export type AddGroupId = 'questions' | 'texts' | 'reading' | 'speaking' | 'communicative' | 'games' | 'minigames' | 'words' | 'pictures' | 'boxes' | 'teacher';
 export type PaperWord = '' | 'Screen only' | 'Paper only' | 'Paper: QR code' | 'Paper: cut-out cards' | 'Paper: a note';
 /** Who takes part: for a communicative activity, the way it starts with (KIND_INTERACTION in src/communicative/interactionRules.ts). */
 export type Who = '' | 'On their own' | 'In groups' | 'Whole class';
@@ -27,7 +28,12 @@ export type AddGroup = Omit<AddGroupData, 'id' | 'seeGroup'> & { id: AddGroupId;
 export type AddGoTo = Omit<AddGoToData, 'host'> & { host: 'lesson' | 'document' };
 
 export const ADD_GROUPS = GROUP_DATA as AddGroup[];
-export const ADD_CARDS = CARD_DATA as AddCard[];
+// Minigames: a card for each game there is, so a new game has its place here by itself.
+const MINI_CARDS: AddCard[] = MINI_GAMES.map((g) => ({
+  id: 'mini-' + g.k, group: 'minigames', name: g.name, line: g.line, who: '', paper: 'Paper: a note', onPaper: 'A line says it is played on screen.',
+  words: ['minigame', 'game', 'vocabulary', 'revision', ...(g.words ?? [])], old: [], kinds: [{ key: 'mini-' + g.k, name: g.name, line: g.line }],
+}));
+export const ADD_CARDS = [...(CARD_DATA as AddCard[]), ...MINI_CARDS];
 export const ADD_GOTO = GOTO_DATA as AddGoTo[];
 export const groupOf = (id: string) => ADD_GROUPS.find((g) => g.id === id);
 
@@ -94,7 +100,7 @@ export const TRY_WORDS: Record<AddHost, string[]> = { lesson: ['gap', 'listening
 export const ADD_TITLE: Record<AddHost, string> = { lesson: 'Add to the task', document: 'Add to the document', message: 'Add to the message' };
 
 /** Groups that never show in a host (Messages has no communicative activities or games). */
-export const hiddenGroups = (host: AddHost): AddGroupId[] => (host === 'message' ? ['communicative', 'games'] : []);
+export const hiddenGroups = (host: AddHost): AddGroupId[] => (host === 'message' ? ['communicative', 'games', 'minigames'] : []);
 
 // ------------------------------------------------------------------ Suggested here
 

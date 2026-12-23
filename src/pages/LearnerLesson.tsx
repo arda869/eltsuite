@@ -103,6 +103,7 @@ import { Chevron } from '../components/Chevron';
 import { useCloseGuard } from '../components/SaveState';
 import { CopyCursors, Faces, facesIn } from '../components/Copies';
 import { useKeepShared, useLearnCopies } from '../lib/learnCopies';
+import { MiniTogether, type MiniTogetherNow } from '../minigames/together';
 
 function feedbackFailure(error: unknown) {
   const code = (error as { code?: string })?.code ?? '';
@@ -374,6 +375,9 @@ export function LearnerLesson() {
   const ownReady = readyAnswer === `${classId}:${current}:${user?.uid ?? ''}`;
   const copies = useLearnCopies({ classId, itemId, task, me, on: liveHere && !selfPaced && !!task && !task.needsLevel && !examScope(item, task), ready: ownReady, own: ownResponses, checked: ownChecked, change: (id, v) => change(id, v) });
   const responses = copies.shared ? copies.responses : ownResponses;
+  // Who plays a minigame with them. Alone, a teacher who looks in is not a player.
+  const playing = JSON.stringify(copies.shared ? Object.entries(copies.people).map(([id, p]) => ({ id, name: p.n.split(' ')[0] })) : []), boards = JSON.stringify(copies.boards ?? null);
+  const together = useMemo<MiniTogetherNow | null>(() => (liveHere && user ? { me: user.uid, people: JSON.parse(playing), shared: copies.shared, boards: JSON.parse(boards) ?? undefined } : null), [liveHere, user, playing, copies.shared, boards]);
   const checked = copies.shared ? copies.done : ownChecked;
   const key = copies.shared ? copies.key : ownKey;
   useKeepShared({ classId, itemId, uid: user?.uid ?? '', learnerId, tasks, on: !liveHere && !!item && !selfPaced && item.type !== 'exam', saves, kept: (id, answers) => { if (id === current) setResponses(answers); } });
@@ -892,7 +896,7 @@ export function LearnerLesson() {
                   </div>
                 ) : (
                 <>{(task.family || task.variants?.length) && <LearnerVersionComparison classId={classId} itemId={itemId} taskId={task.family ?? task.id} />}
-                <TaskRenderer
+                <MiniTogether.Provider value={together}><TaskRenderer
                   content={task.content}
                   responses={responses}
                   onChange={change}
@@ -925,7 +929,7 @@ export function LearnerLesson() {
                   onSharedDraw={(pickId, next, seq) => drawShared(classId, current, pickId, next.h, next.b, seq, (profile?.role === 'learner' ? profile.displayName : '').split(' ')[0] || tr('A learner')).catch((e) => console.error(e))}
                   liveHere={liveHere}
                   onToggleFlag={task.locked ? undefined : toggleFlag}
-                /></>
+                /></MiniTogether.Provider></>
                 )}
               </div>
               {lessonStyleOf(c) === 'young' && !neutralResult && <YoungEffects taskId={task.id} answered={answered} checked={checked} got={score} total={result.total} />}

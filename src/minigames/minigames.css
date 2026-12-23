@@ -10,6 +10,7 @@
 .mini-safe { position: absolute; visibility: hidden; pointer-events: none; padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
 .mini .mini-said { position: absolute !important; width: 1px; height: 1px; margin: -1px !important; overflow: hidden; clip-path: inset(50%); white-space: nowrap; font-weight: inherit; }
 .mini-back { position: absolute; inset: 0; background: linear-gradient(#2f8fe6, #9bdcff 62%, #e6f3ff); }
+html:root .mini-back img { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; margin: 0; border-radius: 0; object-fit: cover; }
 .mini[data-game='maze'] .mini-back { background: linear-gradient(#1a1147, #3d2a86); }
 .mini[data-game='balloon'] .mini-back { background: linear-gradient(#5a48c4, #ff9a76 60%, #ff8f8f); }
 .mini[data-game='fruit'] .mini-back { background: linear-gradient(#3b9fec, #c6ecff 55%, #8fd06a); }
@@ -91,3 +92,12 @@
 .mini-choices button.is-wrong { text-decoration: line-through; }
 .mini-choices button:focus-visible { outline: 4px solid #fff; box-shadow: 0 0 0 6px #1c1b4acc; }
 @media (prefers-reduced-motion: reduce) { .mini-time i { transition: none; } }
+
+/* The class leaderboard, with the result. */
+.mini .mini-board { width: 100%; margin: 8px 0 0; text-align: left; }
+.mini .mini-board h4 { margin: 0 0 4px; }
+.mini .mini-board ol { margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; }
+.mini .mini-board li { display: grid; grid-template-columns: 20px minmax(0, 1fr) auto; gap: 8px; margin: 0; padding: 2px 12px; border-radius: 12px; font-size: 16px; line-height: 24px; background: #fff; }
+.mini .mini-board li.is-me { background: #ffe08a; }
+.mini-board b, .mini-board i { font-weight: 400; font-style: normal; }
+.mini-board span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
