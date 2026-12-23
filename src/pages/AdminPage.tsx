@@ -17,15 +17,6 @@ import type { OrgData, Go, SuperData } from './admin/types';
 import './admin.css';
 import './control.css';
 
-function readableTextOn(hex: string): '#fff' | '#000' {
-  const luminance = (colour: string) => {
-    const channels = [1, 3, 5].map((at) => parseInt(colour.slice(at, at + 2), 16) / 255)
-      .map((channel) => channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4);
-    return channels[0] * 0.2126 + channels[1] * 0.7152 + channels[2] * 0.0722;
-  };
-  const background = luminance(hex);
-  return 1.05 / (background + 0.05) >= (background + 0.05) / 0.05 ? '#fff' : '#000';
-}
 
 // The overview opens with the app. Load the deeper admin tools only when selected.
 const SuperUsage = lazy(() => import('./admin/Usage').then((m) => ({ default: m.SuperUsage })));
