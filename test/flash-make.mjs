@@ -176,8 +176,8 @@ const cases = {
     // words in a class, and are read for the cards.
     const itemId = await seedLesson(s, [LESSON[1], LESSON[0]]);
     await s.p.goto(`${base}/class/${s.demo.classId}/lesson/${itemId}`);
-    await s.p.getByRole('button', { name: 'More: groups, export, shortcuts' }).click();
-    await s.p.getByRole('menuitem', { name: /Make flashcards…/ }).click();
+    await s.p.getByRole('menuitem', { name: 'Language', exact: true }).click();
+    await s.p.getByRole('menuitem', { name: /^Make flashcards from this lesson/ }).click();
     const dlg = s.p.getByRole('dialog', { name: 'Make flashcards from this lesson' });
     await dlg.locator('.dr-row').first().waitFor();
     // Everything the lesson holds, each beside its sentence, and nothing ticked yet.
