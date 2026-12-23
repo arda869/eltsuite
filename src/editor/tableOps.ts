@@ -426,4 +426,4 @@ export function evenRows(editor: Editor) {
   return putHeights(editor, t, (i) => (i >= a && i < b ? each : undefined));
 }
 export const CM = 96 / 2.54;
-export const toCm = (px: number) => Math.round((px / CM) * 100) / 100;
+export const toCm = (px: number) => Math.round((px / CM) * 20) / 20;

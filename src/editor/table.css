@@ -9,6 +9,9 @@
 /* The soft fills are light, so in the dark theme words on them stay dark. */
 .table-wrap-task { max-width: 100%; }
 
+/* Chosen cells show it over any colour of their own. */
+.ProseMirror table .selectedCell::after { content: ''; position: absolute; inset: 0; z-index: 1; background: color-mix(in srgb, var(--accent) 22%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 55%, transparent); pointer-events: none; }
+
 /* Handles: a row's at its left, a column's above it, the whole table's at the corner, its size at the other. */
 .tbl-corner { position: absolute; z-index: 5; display: grid; place-items: center; width: 14px; height: 14px; margin: -20px 0 0 0; padding: 0; border: 0; border-radius: 4px; background: var(--paper); box-shadow: 0 0 0 1px var(--hair-strong); color: var(--soft); cursor: pointer; }
 .tbl-corner:hover { color: var(--ink); }

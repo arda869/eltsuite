@@ -1318,7 +1318,7 @@ mark.hl { color: inherit; padding: 0.05em 0.15em; margin: 0 -0.05em; border-radi
 
 /* Table styling */
 .task-table.striped tr:nth-child(even) td:not([style*="background"]) { background: var(--paper-soft); }
-.doc .ProseMirror table[data-striped] tr:nth-child(even) td:not([data-bg]) { background: var(--paper-soft); }
+.doc .ProseMirror table[data-striped]:not(.tbl-set) tr:nth-child(even) td:not([data-bg]) { background: var(--paper-soft); }
 
 /* Our emoji */
 .emo { display: inline-block; vertical-align: -0.2em; color: var(--ink); }
@@ -1401,7 +1401,7 @@ mark.hl { color: inherit; padding: 0.05em 0.15em; margin: 0 -0.05em; border-radi
 .doc .ProseMirror table.lines-none th, .doc .ProseMirror table.lines-none td { border-bottom: 1px dashed #ececec; }
 /* Coloured cells get a little room */
 .task-table td[style*="background"], .task-table th[style*="background"], .doc .ProseMirror td[data-bg], .doc .ProseMirror th[data-bg] { padding-left: 12px; padding-right: 12px; }
-.task-table.striped tr:nth-child(even) td:not([style*="background"]), .doc .ProseMirror table[data-striped] tr:nth-child(even) td:not([data-bg]) { background: #f8f8f7; }
+.task-table.striped tr:nth-child(even) td:not([style*="background"]), .doc .ProseMirror table[data-striped]:not(.tbl-set) tr:nth-child(even) td:not([data-bg]) { background: #f8f8f7; }
 .doc .ProseMirror .selectedCell::after { background: color-mix(in srgb, var(--accent) 12%, transparent); }
 
 /* Information box, redesigned: a quiet panel with a labelled rule */
@@ -4510,7 +4510,7 @@ button.up-name:hover { color: var(--accent-text); text-decoration: underline; }
 /* "All lines": a soft grid */
 :root[data-theme='dark'] .task-table.lines-all td + td, :root[data-theme='dark'] .task-table.lines-all th + th, :root[data-theme='dark'] .task-table.lines-all td + th, :root[data-theme='dark'] .task-table.lines-all th + td, :root[data-theme='dark'] .doc .ProseMirror table.lines-all td + td, :root[data-theme='dark'] .doc .ProseMirror table.lines-all th + th { border-left: 1px solid #505049; }
 :root[data-theme='dark'] .doc .ProseMirror table.lines-none th, :root[data-theme='dark'] .doc .ProseMirror table.lines-none td { border-bottom: 1px dashed #4c4c4c; }
-:root[data-theme='dark'] .task-table.striped tr:nth-child(even) td:not([style*="background"]), :root[data-theme='dark'] .doc .ProseMirror table[data-striped] tr:nth-child(even) td:not([data-bg]) { background: #2d2d29; }
+:root[data-theme='dark'] .task-table.striped tr:nth-child(even) td:not([style*="background"]), :root[data-theme='dark'] .doc .ProseMirror table[data-striped]:not(.tbl-set) tr:nth-child(even) td:not([data-bg]) { background: #2d2d29; }
 :root[data-theme='dark'] .tbox.s-info.t-grey { --tone: #2e2e28; --tone-line: #505049; --tone-ink: #bebebb; }
 :root[data-theme='dark'] .note-compose textarea { color: #bfbdbb; }
 :root[data-theme='dark'] .bd-note-text { color: #bfbdbb; }
