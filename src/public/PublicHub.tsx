@@ -1,14 +1,13 @@
-import { HubSheet } from '../resourceHub/HubSheet';
+import { Pages, TeacherPages } from '../resourceHub/HubPrintedPages';
+import { teacherPagesOf } from '../resourceHub/ResourceLessonPdf';
+import { activityOfCard } from '../resourceHub/publicPages';
+import { HubPagePreview, cardMeta } from './HubPagePreview';
 import { collectionFor } from '../resourceHub/catalog';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import type { JSONContent } from '@tiptap/react';
 import { Select } from '../components/Select';
-import { TaskRenderer } from '../components/TaskRenderer';
-import { InstrView } from '../editor/InstrEditor';
 import { AFTER_SIGN_IN } from '../lib/afterSignIn';
 import { HUB_COLLECTIONS } from '../resourceHub/catalog';
-import { RichContent } from '../resourceHub/RichContent';
 import { ResourceLivePreview } from '../resourceHub/ResourceLivePreview';
 import type { HubEditorSection, HubResourceDraft } from '../resourceHub/hubEditorData';
 import { getPublicCard, subscribePublicShelf, type PublicHubCard } from '../resourceHub/hubPublicShelf';
@@ -20,28 +19,6 @@ import './home-rest.css';
 import './public-hub.css';
 
 // ------------------------------------------------------------------ shared bits
-
-export const cardMeta = (c: PublicHubCard) => [c.level, c.aim || c.focus, `${c.minutes} minutes`, c.interaction].filter(Boolean);
-
-// Gaps show as the line a learner writes on; the rest is the page's own text.
-const lined = (node: JSONContent): JSONContent => node.type === 'gap' ? { type: 'text', text: '__________' } : node.content ? { ...node, content: node.content.map(lined) } : node;
-
-/** A small, readable picture of the first learner page: its title, instruction and text. */
-export function HubPagePreview({ card, big = false }: { card: PublicHubCard; big?: boolean }) {
-  const page = card.preview;
-  return (
-    <span className={'ph-page' + (big ? ' big' : '')} aria-hidden={big ? undefined : true}>
-      <span className="ph-sheet">
-        <span className="ph-sheet-head">{card.title}</span>
-        {page && <>
-          <strong className="ph-sheet-title">{page.title}</strong>
-          {page.instructions && <em className="ph-sheet-instr">{page.instructions}</em>}
-          <RichContent content={lined(page.content as JSONContent)} />
-        </>}
-      </span>
-    </span>
-  );
-}
 
 const sample = (title: string, lines: string[]): HubEditorSection => ({ id: title, title, audience: 'learner', kind: 'task', instructions: 'Read the task and answer.', content: { type: 'doc', content: lines.map((t) => ({ type: 'paragraph', content: [{ type: 'text', text: t }] })) } });
 // Shown only in development, until real activities are ticked (spec F: marked placeholders).
@@ -195,17 +172,7 @@ function LearnerPreview({ card, onClose }: { card: PublicHubCard; onClose: () =>
   );
 }
 
-function Section({ s, answers }: { s: HubEditorSection; answers?: boolean }) {
-  return (
-    <article className="pa-section">
-      <h3>{s.title}{s.versionLabel ? ` · ${s.versionLabel}` : ''}</h3>
-      {(s.instrDoc || s.instructions) && <InstrView doc={s.instrDoc ?? null} text={s.instructions} />}
-      {s.audience === 'learner' ? <TaskRenderer content={s.content as JSONContent} responses={{}} onChange={() => {}} disabled hideAnswers={!answers} /> : <RichContent content={s.content as JSONContent} />}
-    </article>
-  );
-}
-
-const TABS = [['learner', 'Learner pages'], ['notes', 'Teacher notes'], ['key', 'Answer key']] as const;
+const TABS = [['learner', 'Learner pages'], ['notes', 'Teacher’s notes'], ['answers', 'Answers']] as const;
 
 export function PublicActivityPage() {
   const { id = '' } = useParams();
@@ -214,7 +181,7 @@ export function PublicActivityPage() {
   const [ask, setAsk] = useState('');
   const [trying, setTrying] = useState(false);
   const [copied, setCopied] = useState(false);
-  useEffect(() => { let live = true; setCard(undefined); getPublicCard(id).then((c) => { if (live) setCard(c); }, () => { if (live) setCard(null); }); return () => { live = false; }; }, [id]);
+  useEffect(() => { let live = true; setCard(undefined); setTab('learner'); getPublicCard(id).then((c) => { if (live) setCard(c); }, () => { if (live) setCard(null); }); return () => { live = false; }; }, [id]);
   // Signing in from here comes back to this activity in the Resource Hub.
   useEffect(() => {
     if (!card) return;
@@ -222,16 +189,13 @@ export function PublicActivityPage() {
     document.addEventListener('click', keep, true);
     return () => document.removeEventListener('click', keep, true);
   }, [card]);
+  const activity = useMemo(() => card?.open ? activityOfCard(card) : null, [card]);
   if (card === undefined) return <PublicLayout><main id="public-main" className="pub-page pa"><p role="status">One moment…</p></main></PublicLayout>;
   if (!card) return (
     <PublicLayout><main id="public-main" className="pub-page pa"><div className="ph-empty"><h1>We couldn’t find that activity.</h1><p>It may have moved. Look for it in the Resource Hub.</p><Link className="pub-secondary" to="/resources">Browse the Resource Hub</Link></div></main></PublicLayout>
   );
-  const sections = card.sections ?? [];
-  const shown: Record<typeof TABS[number][0], HubEditorSection[]> = {
-    learner: sections.filter((s) => s.audience === 'learner'),
-    notes: sections.filter((s) => s.audience === 'teacher' && s.kind !== 'answer-key'),
-    key: sections.filter((s) => s.kind === 'answer-key'),
-  };
+  const has = activity ? { learner: true, ...teacherPagesOf(activity) } : { learner: false, notes: false, answers: false };
+  const tabs = TABS.filter(([k]) => k === 'learner' || has[k]);
   const asker = (name: string, label: ReactNode) => (
     <span className="pa-ask-wrap">
       <button type="button" className="pub-secondary pa-ask" aria-expanded={ask === name} aria-controls={'pa-' + name} onClick={() => setAsk(ask === name ? '' : name)}>{label}</button>
@@ -261,11 +225,11 @@ export function PublicActivityPage() {
         {card.open ? (
           <>
             <div className="pa-tabs" role="tablist" aria-label="Pages">
-              {TABS.map(([k, label]) => <button key={k} type="button" role="tab" id={'pa-tab-' + k} aria-controls="pa-panel" aria-selected={tab === k} tabIndex={tab === k ? 0 : -1} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}
-                onKeyDown={(e) => { const i = TABS.findIndex(([x]) => x === tab), step = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0; if (step) { const n = TABS[(i + step + TABS.length) % TABS.length][0]; setTab(n); document.getElementById('pa-tab-' + n)?.focus(); } }}>{label}</button>)}
+              {tabs.map(([k, label]) => <button key={k} type="button" role="tab" id={'pa-tab-' + k} aria-controls="pa-panel" aria-selected={tab === k} tabIndex={tab === k ? 0 : -1} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}
+                onKeyDown={(e) => { const i = tabs.findIndex(([x]) => x === tab), step = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0; if (step) { const n = tabs[(i + step + tabs.length) % tabs.length][0]; setTab(n); document.getElementById('pa-tab-' + n)?.focus(); } }}>{label}</button>)}
             </div>
             <div className="pa-pages" role="tabpanel" id="pa-panel" aria-labelledby={'pa-tab-' + tab} tabIndex={0}>
-              {tab === 'learner' && shown.learner.length ? <HubSheet title={card.title} level={card.level} lessonStyle={card.lessonStyle} sections={shown.learner} collection={collectionFor(card.collectionId)} zoom="width" /> : shown[tab].length ? shown[tab].map((s) => <Section key={s.id} s={s} answers={tab === 'key'} />) : <p className="ph-note">{tab === 'key' ? 'There’s no answer key for this activity.' : tab === 'notes' ? 'There are no teacher notes for this activity.' : 'There are no learner pages in this activity.'}</p>}
+              {activity && (tab === 'learner' ? <Pages activity={activity} collection={collectionFor(card.collectionId)} /> : <TeacherPages activity={activity} collection={collectionFor(card.collectionId)} only={tab} />)}
             </div>
             {trying && <LearnerPreview card={card} onClose={() => setTrying(false)} />}
           </>

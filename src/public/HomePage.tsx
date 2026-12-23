@@ -7,7 +7,7 @@ import { Clip } from './Clip';
 import { DeviceFrame } from './DeviceFrame';
 import { Closing } from './HomeClosing';
 import { HOME_SHOTS as S, type Part, type Picture } from './homeShots';
-import { HubPagePreview, cardMeta } from './PublicHub';
+import { HubPagePreview, cardMeta } from './HubPagePreview';
 import { MainButton, PublicLayout } from './PublicSite';
 import './home-page.css';
 import { Faq } from './Faq';
@@ -187,7 +187,7 @@ function Hub() {
               const page = pageOf(c.title);
               return (
                 <li key={c.id}><Link className="hp-sheet-link" to={`/resources/${c.id}`}>
-                  <span className="hp-sheet">{page ? <Pic of={page} /> : <HubPagePreview card={c} />}</span>
+                  <span className="hp-sheet"><HubPagePreview card={c} meanwhile={page && <Pic of={page} />} /></span>
                   <strong>{c.title}</strong><small>{cardMeta(c).join(' · ')}</small>
                   {!!c.homeAt && <small>Added {new Date(c.homeAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'long' })}</small>}
                 </Link></li>

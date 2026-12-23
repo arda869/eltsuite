@@ -118,7 +118,7 @@ export type FormItem = { type: 'stars' | 'faces' | 'thumbs' | 'scale' | 'choice'
 export type CutCard = { title: string; blocks: Block[]; titleRuns?: Run[] };
 // breakBefore: where this task starts on paper (a paper break, set in the Paper view; never on screen).
 // place: where the teacher chose to print its activity (src/communicative/paperKinds.ts).
-export type WsTask = { breakBefore?: PaperBreak; place?: 'sheet' | 'lesson'; identity?: import('./identity').ActivityIdentity | null; family?: string | null; activityBlocks?: Record<string, Block[]>; activityRuns?: Record<string, Record<string, Run[]>>; activities?: ActivityConfig[]; id?: string; variant?: string; online?: string[]; icon?: YoungAction | null; icons?: YoungAction[]; title: string; instructions?: string; instrRuns?: Run[]; notes?: string; media?: string[]; blocks: Block[]; answers: { n: number; label?: string; text: string }[]; marks: number; cutouts?: { mode: string; symbol: string; cards: CutCard[] }[] };
+export type WsTask = { breakBefore?: PaperBreak; place?: 'sheet' | 'lesson'; identity?: import('./identity').ActivityIdentity | null; family?: string | null; activityBlocks?: Record<string, Block[]>; activityRuns?: Record<string, Record<string, Run[]>>; activities?: ActivityConfig[]; id?: string; variant?: string; online?: string[]; icon?: YoungAction | null; icons?: YoungAction[]; title: string; instructions?: string; instrRuns?: Run[]; notes?: string; notesDoc?: JSONContent | null; media?: string[]; blocks: Block[]; answers: { n: number; label?: string; text: string }[]; marks: number; cutouts?: { mode: string; symbol: string; cards: CutCard[] }[] };
 export type WsItem = { kind: 'section'; title: string } | { kind: 'task'; task: WsTask };
 export type Paper = 'A4' | 'Letter' | 'A5';
 // How tightly a lesson prints: Cozy (one column, roomy) or Dense (two columns, tighter spacing).
@@ -131,7 +131,14 @@ export type MediaInfo = { url: string; svg: string; png: string; title: string; 
 // The one QR code of a printed lesson (src/lib/lessonCode.ts). Without an address it is only a drawing of one:
 // the Paper view shows where it goes, and the code is made when the lesson prints.
 export type LessonCode = { url: string; svg: string; png: string };
-export type Options = { code?: LessonCode | null; lessonStyle?: import('./lessonStyle').LessonStyle; header: boolean; collectionName?: string; fitReportId?: string; mono?: boolean; key: boolean; notes?: boolean; media?: MediaMap; sounds?: Record<string, MediaInfo>; qr?: boolean; taskIds?: string[]; paper?: Paper; accent?: string; className?: string; level?: string; columns?: 1 | 2; density?: Density; marks?: boolean; exam?: boolean; cover?: string; origin?: string; size?: 'standard' | 'large' | 'xl'; clear?: boolean; learner?: boolean; sheets?: string[]; lesson?: boolean; letter?: string }; // letter: the version printed, a circle after the title; sheets: which worksheets to print, by key (all when left out); lesson: false leaves the lesson's own pages out; learner: a learner's own copy (its key pages are not "for the teacher")
+// What a published activity says about itself, at the top of its teacher's notes.
+// about: what it is, in a sentence or two; summary: the aim when the notes start with the same words;
+// intro: notes for the whole activity; answers: answers written apart from the tasks.
+type NoteSource = { text?: string; doc?: JSONContent | null };
+export type TeacherGuide = { about?: string; facts: [string, string][]; aim?: string; language?: string; prepare?: string; leadIn?: string; intro?: (NoteSource & { title?: string })[]; answers?: (NoteSource & { title?: string })[] };
+export type Options = { code?: LessonCode | null; lessonStyle?: import('./lessonStyle').LessonStyle; header: boolean; collectionName?: string; fitReportId?: string; mono?: boolean; key: boolean; notes?: boolean; media?: MediaMap; sounds?: Record<string, MediaInfo>; qr?: boolean; taskIds?: string[]; paper?: Paper; accent?: string; className?: string; level?: string; columns?: 1 | 2; density?: Density; marks?: boolean; exam?: boolean; cover?: string; origin?: string; size?: 'standard' | 'large' | 'xl'; clear?: boolean; learner?: boolean; sheets?: string[]; lesson?: boolean; guide?: TeacherGuide; fromHub?: boolean; ownBrand?: boolean; letter?: string };
+// ownBrand: false leaves out the organisation's logo (a picture everyone sees).
+// letter: the version printed, a circle after the title; sheets: which worksheets to print, by key (all when left out); lesson: false leaves the lesson's own pages out; learner: a learner's own copy (its key pages are not "for the teacher")
 
 const abc = (x: string, y: string) => x.localeCompare(y, undefined, { sensitivity: 'base' });
 // The same order every time for the same words (a jumbled sentence stays jumbled the same way).
@@ -980,7 +987,7 @@ export function flattenTask(t: ExportTask, lessonStyle: import('./lessonStyle').
   const icons = lessonStyle === 'young' ? youngIcons(t.print?.icon && t.print.icon !== 'same' ? t.print.icon : t.ylIcon, t.content, instructions) : [];
   const icon = icons[0] ?? null;
   const breakBefore = t.print?.breakBefore === 'column' || t.print?.breakBefore === 'page' ? t.print.breakBefore : undefined;
-  return { ...(breakBefore ? { breakBefore } : {}), ...(t.print?.place === 'sheet' || t.print?.place === 'lesson' ? { place: t.print.place } : {}), ...(t.identity ? { identity: t.identity } : {}), ...(t.id ? {id:t.id} : {}), ...(t.family ? {family:t.family} : {}), ...(online.length ? { online: [...new Set(online)] } : {}), ...(icon ? { icon, icons } : {}), title: t.title, variant: t.variant ?? undefined, instructions, ...(instrRuns?.length ? { instrRuns } : {}), ...(t.notes?.trim() ? { notes: t.notes.trim() } : {}), ...(mediaUsed.length ? { media: mediaUsed } : {}), blocks, answers, marks, ...(activities.length ? { activities, activityBlocks, ...(Object.keys(activityRuns).length ? { activityRuns } : {}) } : {}), ...(cutouts.length ? { cutouts } : {}) };
+  return { ...(breakBefore ? { breakBefore } : {}), ...(t.print?.place === 'sheet' || t.print?.place === 'lesson' ? { place: t.print.place } : {}), ...(t.identity ? { identity: t.identity } : {}), ...(t.id ? {id:t.id} : {}), ...(t.family ? {family:t.family} : {}), ...(online.length ? { online: [...new Set(online)] } : {}), ...(icon ? { icon, icons } : {}), title: t.title, variant: t.variant ?? undefined, instructions, ...(instrRuns?.length ? { instrRuns } : {}), ...(t.notes?.trim() ? { notes: t.notes.trim() } : {}), ...(t.notesDoc?.content?.length ? { notesDoc: t.notesDoc } : {}), ...(mediaUsed.length ? { media: mediaUsed } : {}), blocks, answers, marks, ...(activities.length ? { activities, activityBlocks, ...(Object.keys(activityRuns).length ? { activityRuns } : {}) } : {}), ...(cutouts.length ? { cutouts } : {}) };
 }
 
 // The lesson as printed: section headings followed by their tasks. A section is kept only
@@ -1012,8 +1019,8 @@ export async function lessonDocx(title: string, items: WsItem[], opts: Options):
   // The lesson's pages, with the same worksheet and listening numbers as the PDF. A task in versions prints them
   // after the lesson, each on a page of its own (Worksheet 2A, 2B), and so do the cards to cut out. Boards and an
   // activity's own cards need the PDF: the lesson says which worksheet they are.
-  const { worksheetsOf, worksheetLine, printsInLesson } = await import('./worksheetHtml');
-  const sheets = worksheetsOf(items), numbers = mediaNumbers(items);
+  const { worksheetsOf, worksheetLine, printsInLesson, taskNumbers, isWorksheetOf } = await import('./worksheetHtml');
+  const sheets = worksheetsOf(items), taskNos = taskNumbers(items), numbers = mediaNumbers(items);
   const inVersions = new Map<string, WsTask[]>();
   for (const w of sheets.filter((x) => x.key.endsWith(':versions'))) {
     const family = w.key.slice(0, -':versions'.length);
@@ -1315,7 +1322,7 @@ export async function lessonDocx(title: string, items: WsItem[], opts: Options):
     const family = t.family ? inVersions.get(t.family) : undefined;
     if (family && family[0] !== t) { secMarks += t.marks; continue; } // printed with its first version
     if (family) t = { ...t, blocks: [] };
-    num++;
+    num = taskNos.get(it.task)!;
     secMarks += t.marks;
     const leadIndex=t.blocks.findIndex(b=>b.kind==='subtask');
     const lead = !t.instructions?.trim() && !(t.instrRuns ?? []).some((r) => (r.t ?? '').trim()) && leadIndex>=0 ? (t.blocks[leadIndex] as Extract<Block, { kind: 'subtask' }>) : null;
@@ -1325,7 +1332,7 @@ export async function lessonDocx(title: string, items: WsItem[], opts: Options):
       t = { ...t, blocks: [...t.blocks.slice(0,leadIndex), ...lead.blocks, ...t.blocks.slice(leadIndex+1)] };
     } else
     body.push(new Paragraph({ keepNext: true, keepLines: true, spacing: { before: 160, after: 80 }, children: [new TextRun({ text: `${num}  `, bold: true, font: SERIF, size: S(23), color: ACC_INK }), ...typeLabel(t.identity), ...mediaLabels(t.blocks), ...(t.instrRuns ? runsToDocx(t.instrRuns) : [new TextRun({ text: t.instructions?.trim() || t.title, font: SERIF, size: S(23) })])] }));
-    for (const w of sheets.filter((x) => x.taskNo === num)) body.push(new Paragraph({ keepNext: true, keepLines: true, shading: { fill: ACC_TINT, color: 'auto', type: 'clear' as never }, spacing: { after: 100 }, children: [new TextRun({ text: `Worksheet ${w.no}   `, bold: true, font: SANS, color: ACC_INK }), new TextRun({ text: worksheetLine(w), font: SERIF })] }));
+    for (const w of sheets.filter((x) => isWorksheetOf(x, it.task, num))) body.push(new Paragraph({ keepNext: true, keepLines: true, shading: { fill: ACC_TINT, color: 'auto', type: 'clear' as never }, spacing: { after: 100 }, children: [new TextRun({ text: `Worksheet ${w.no}   `, bold: true, font: SANS, color: ACC_INK }), new TextRun({ text: worksheetLine(w), font: SERIF })] }));
     // Activities need the PDF: one line says so, so nobody hands out a page with a hole.
     if (printsInLesson(t)) body.push(new Paragraph({ keepLines: true, spacing: { after: 100 }, children: [new TextRun({ text: 'This activity is in the PDF of this lesson.', font: SANS, italics: true })] }));
     body.push(...toParas(t.blocks, true));

@@ -38,11 +38,13 @@ import { optionLetter } from './surveyScore';
 import { snakeSvg } from './snake';
 import { cueCardsPaperHtml, CUE_PAPER_CSS } from './cueCards';
 import { panelsPaperHtml, PANELS_PAPER_CSS } from './picturePanels';
+import type { JSONContent } from '@tiptap/react';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { Icon } from '../editor/Icons';
 import { Sym } from '../editor/Symbols';
-import { mediaNumbers, type Block, type BoxPiece, type FormItem, type MediaNumber, type Options, type Run, type WsItem, type WsTask } from './worksheet';
+import { byTask, liftParts, linesHtml, noteParts, partBlocks, type NotePart } from './teacherNotes';
+import { flattenTask, mediaNumbers, type Block, type BoxPiece, type FormItem, type MediaNumber, type Options, type Run, type WsItem, type WsTask } from './worksheet';
 import { layoutOf } from '../editor/diagramTree';
 
 // The printed worksheet or test, laid out like a coursebook photocopiable: a grey header band
@@ -379,9 +381,12 @@ function versionFamilies(tasks: WsTask[]) {
   return families;
 }
 // Task numbers as printed: an activity printed in its versions is one task, with one number, as on screen.
-function taskNumbers(items: WsItem[]) {
+export function taskNumbers(items: WsItem[]) {
   const tasks = items.flatMap((i) => (i.kind === 'task' ? [i.task] : []));
-  const paired = new Set([...versionFamilies(tasks).values()].flat());
+  // Whatever its versions are called (A and B, Learner A, two stories), and however they are laid out.
+  const sets = new Map<string, number>();
+  for (const t of tasks) if (t.family) sets.set(t.family, (sets.get(t.family) ?? 0) + 1);
+  const paired = { has: (t: WsTask) => !!t.family && sets.get(t.family)! > 1 };
   const out = new Map<WsTask, number>(), seen = new Map<string, number>();
   let n = 0;
   for (const t of tasks) {
@@ -437,13 +442,15 @@ export function worksheetsOf(items: WsItem[], alone = false): Worksheet[] {
   return out;
 }
 
+/** Whether a worksheet goes with this task. Versions share a number, so a task's id decides; the sheet of a task in A and B is the whole family's. */
+export const isWorksheetOf = (w: Worksheet, t: WsTask, num: number) => (t.id ? w.taskId === t.id || (!!t.family && w.key === `${t.family}:versions`) : w.taskNo === num);
 /** "One each: A or B" and so on: who takes what, in words. */
 export const worksheetLine = (w: Worksheet) => w.line + (w.letters.length ? lettersLine(w.letters) : '');
 
 // Under the instruction in the lesson: which worksheet to take. Several in one task get a line each, with the
 // activity's name. An activity without a worksheet says where its words are.
 function worksheetLines(t: WsTask, sheets: Worksheet[], num: number): string {
-  const mine = sheets.filter((w) => w.taskNo === num);
+  const mine = sheets.filter((w) => isWorksheetOf(w, t, num));
   const own = mine.map((w) => `<p class="ws-ref" data-key="${esc(w.key)}"><b>Worksheet ${w.no}</b>${mine.length > 1 ? `<span class="ws-ref-what">${esc(w.title)}</span>` : ''}<span>${w.letters.length ? `<span class="ws-ref-each">${esc(w.line)}</span>${esc(lettersLine(w.letters))}` : esc(w.line)}</span></p>`);
   const words = (t.activities ?? []).filter((c) => kindOf(t, c).form === 'teacher').map((c) => `<p class="ws-ref ws-ref-plain"><b>${esc(ACTIVITY_LABELS[c.kind])}</b><span>${esc(kindOf(t, c).line)}</span></p>`);
   return [...own, ...words].join('');
@@ -750,9 +757,7 @@ svg.sym-mont { width: 1.05em; height: 1.05em; vertical-align: -.15em; }
 .gloss-h { display: block; font: 700 6.6pt Karla, sans-serif; letter-spacing: .12em; text-transform: uppercase; color: var(--accent-ink); margin-bottom: .6mm; }
 .gloss p { margin: .4mm 0; } .gloss-tr { color: #6f6a64; font-style: italic; }
 
-.tnotes { margin-top: 1.6mm; padding: 1.6mm 2.4mm; border-left: 1.6pt solid var(--accent); background: var(--tint); font: 8.6pt/1.45 Karla, sans-serif; color: #3d3a36; }
 .tnotes-h { display: block; font: 700 6.4pt Karla, sans-serif; letter-spacing: .12em; text-transform: uppercase; color: var(--accent-ink); margin-bottom: .6mm; }
-.tnotes p { margin: .3mm 0; }
 .tscript { margin-top: 1.6mm; padding: 1.6mm 2.4mm; border-left: 1.6pt solid var(--hair, #d8d4cd); font: 9pt/1.5 Fraunces, Georgia, serif; color: #2b2a28; }
 .tscript .tnotes-h i { font-style: normal; font-weight: 600; letter-spacing: 0; text-transform: none; color: #8a847d; margin-left: 1mm; }
 .tscript p { margin: .3mm 0; }
@@ -844,6 +849,7 @@ h1 { color: var(--ink); }
 
 /* Answer key */
 .key .ex-body p { margin-bottom: .6mm; }
+${teacherPages(opts) ? teacherCss(opts, L, small) : ''}
 ${opts.lessonStyle === 'young' ? youngSheetCss(opts.origin) : ''}
 ${opts.lessonStyle === 'exam' ? examSheetCss(opts.origin) : ''}
 ${themeWorksheetCss(opts.lessonStyle)}
@@ -853,6 +859,53 @@ ${printCss}
 ${opts.mono ? MONO_CSS : ''}
 ${opts.mono && opts.lessonStyle === 'young' ? YOUNG_MONO_CSS : ''}
 ${L.dense ? denseCss(opts) : ''}
+`;
+}
+
+// The teacher's pages, after the page's own look so they are the same for every lesson style.
+function teacherCss(opts: Options, L: SheetLayout, small: boolean) {
+  const cols = teacherCols(opts);
+  return `
+/* Teacher's notes */
+.key-page .cols { grid-template-columns: repeat(${cols}, minmax(0, 1fr)); column-gap: ${cols === 2 ? 8 : 0}mm; padding-top: ${L.dense || small ? 4.5 : 6}mm; }
+.key-page.later .cols { padding-top: var(--side); }
+.key-page .col { font: ${small ? '8.4pt' : '9pt'}/1.45 Fraunces, Georgia, serif; color: var(--ink); }
+.key-page .band { margin-bottom: 0; }
+.key-page .unit.key { padding: 0 0 1mm; border: 0; background: none; box-shadow: none; }
+.key-page .unit.key:not(.tn-more):not(:first-child) { padding-top: 4.5mm; }
+.key-page .ex-body.tn-body { padding: 0; font-size: 1em; }
+.key-page .tn-body p { margin: 0 0 .9mm; line-height: 1.45; font-size: 1em; }
+.key-page .tn-head { display: flex; align-items: baseline; gap: 2mm; margin: 0 0 1.6mm; padding: 0 0 1.1mm; border-bottom: .5pt solid #a9a49d; font: 800 1.16em/1.25 Karla, sans-serif; background: none; }
+.key-page .tn-head .ex-n { all: unset; flex: none; min-width: 3.4mm; font: 800 1em/1.25 Karla, sans-serif; color: var(--accent-ink); }
+.key-page .tn-head .ex-text { flex: 1; padding: 0; background: none; font: 800 1em/1.25 Karla, sans-serif !important; font-style: normal !important; color: var(--ink); }
+${opts.clear ? '' : '.key-page .tn-body :is(p, i, li) { font-family: Fraunces, Georgia, serif !important; } .key-page .tn-body :is(.tn-run, .qn) { font-family: Karla, sans-serif !important; } .key-page .tn-label { font: 700 6.6pt/1.3 Karla, sans-serif !important; } .key-page .tn-h { font-family: Karla, sans-serif !important; }'}
+.tn-h { margin: 1.4mm 0 .7mm; font: 700 1em/1.3 Karla, sans-serif; color: var(--ink); }
+.tn-body > .tn-h:first-child { margin-top: .8mm; } .tn-head + .tn-body > .tn-h:first-child { margin-top: 0; }
+.tn-run { font: 700 .97em Karla, sans-serif; }
+.tn-li { display: grid; grid-template-columns: 4.6mm minmax(0, 1fr); } .tn-li.deep { margin-left: 4.6mm; }
+.tn-li > b { font: 700 .97em/1.5 Karla, sans-serif; color: var(--accent-ink); } .tn-li.dot > b::before { content: ''; display: block; width: 1.1mm; height: 1.1mm; margin-top: 1.7mm; border-radius: 50%; background: var(--accent-ink); }
+.tn-label { display: block; margin: 0 0 .7mm; font: 700 6.6pt/1.3 Karla, sans-serif; letter-spacing: .08em; text-transform: uppercase; color: var(--accent-ink); }
+.tn-answers { margin: .8mm 0 1mm; padding: 1.6mm 0 1.1mm; border-top: .5pt solid #d6d3cd; border-bottom: .5pt solid #d6d3cd; }
+.unit.key:has(.tn-answers):has(+ .unit.key.tn-more .tn-answers) .tn-answers { margin-bottom: 0; border-bottom: 0; padding-bottom: 0; }
+.tn-ans.run { display: flex; flex-wrap: wrap; column-gap: 4mm; } .tn-ans .qn { min-width: 0; margin-right: 1.4mm; font: 700 .95em Karla, sans-serif; color: var(--ink); }
+.tn-aside { margin: 1mm 0 1.2mm; padding: .3mm 0 .1mm 3mm; border-left: 1.4pt solid var(--accent); }
+.key-page .tscript { margin: 0; font: inherit; } .key-page .unit.key:has(> .ex-body > .tscript) { padding-bottom: 0; } .key-page .tscript:not(.cont) { margin-top: 1mm; }
+.key-page .tcalls { margin: 1mm 0; } .key-page .tcalls .pa-how ol { margin: 0; padding-left: 4.6mm; } .key-page .tcalls .pa-how li { padding: 0; } .key-page .tcalls .pa-how li::marker { font: 700 1em Karla, sans-serif; color: var(--accent-ink); }
+.tn-glance { flex: none; padding: ${L.dense || small ? 4.5 : 6}mm var(--side) 0; font: ${small ? '8.4pt' : '9pt'}/1.42 Fraunces, Georgia, serif; }
+.tn-about { margin: 0 0 3.4mm; max-width: 165mm; font-size: 1.14em; line-height: 1.45; }
+.tn-facts { display: flex; flex-wrap: wrap; gap: 0; margin: 0; padding: 1.8mm 0; border-top: .5pt solid #a9a49d; border-bottom: .5pt solid #d6d3cd; }
+.tn-facts > div { display: flex; align-items: baseline; gap: 1.8mm; margin-right: 7mm; } .tn-facts dt { font: 700 6.6pt/1.4 Karla, sans-serif; letter-spacing: .08em; text-transform: uppercase; color: var(--accent-ink); } .tn-facts dd { margin: 0; font: 600 8.6pt/1.4 Karla, sans-serif; color: var(--ink); }
+.tn-top { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); column-gap: 7mm; padding: 2.6mm 0 1.6mm; border-bottom: .5pt solid #a9a49d; }
+.tn-top p { margin: 0 0 .8mm; }
+/* On a narrow screen the same pages run on as one column, at a size you can read. */
+html.reader body { padding: 0; background: #fff; }
+html.reader .page { width: auto; height: auto; margin: 0; box-shadow: none; overflow: visible; display: block; }
+html.reader .cols { display: block; padding: 5mm 5mm 0; } html.reader .page.later .cols { padding-top: 0; } html.reader .col { height: auto; overflow: visible; font-size: 12pt; line-height: 1.5; }
+html.reader .page:not(:last-child) .foot { display: none; } html.reader .foot { margin-top: 6mm; padding-left: 5mm; height: auto; min-height: 14mm; } html.reader .pn { display: none; }
+html.reader .band { grid-template-columns: 1fr; height: auto; } html.reader .band-right, html.reader .namebox { display: none; } html.reader .band-left { padding: 5mm 5mm 4mm; } html.reader .band-title { margin: 0; } html.reader .wsh { white-space: normal; } html.reader .band h1 { font-size: 17pt; }
+html.reader .tn-glance { padding: 5mm 5mm 0; font-size: 12pt; line-height: 1.5; } html.reader .tn-top { display: block; } html.reader .tn-top > div + div { margin-top: 3mm; }
+html.reader .tn-facts { row-gap: 1.5mm; } html.reader .tn-facts dd { font-size: 11pt; } html.reader :is(.tn-label, .tn-facts dt, .tnotes-h) { font-size: 8.6pt; } html.reader .tn-li, html.reader .tn-li.deep { grid-template-columns: 6.5mm minmax(0, 1fr); } html.reader .tn-li.dot > b::before { margin-top: 2.4mm; }
+html.reader .unit { zoom: 1 !important; margin-top: 0 !important; } html.reader .tcalls { overflow-x: auto; }
 `;
 }
 
@@ -951,6 +1004,94 @@ export function allVersionsHtml(title: string, versions: { letter: string; items
   return sheetDocument(`${title} · ${versions.map((v) => v.letter).join(', ').replace(/, ([^,]*)$/, ' and $1')}`, versions.map((v) => ({ title, letter: v.letter, items: v.items, sfx: '-' + v.letter.replace(/[^A-Za-z0-9]/g, '') })), opts);
 }
 
+// ---------------------------------------------------------------- Teacher's notes
+// The teacher's pages: what the activity is at the top, then each task with its steps, its answers right
+// under it, and small boxes for extra ideas, in two columns. The same pages on screen (Resource Hub) and on
+// paper. A plain answer key keeps the lesson's own layout.
+const teacherPages = (opts: Options) => !opts.learner && !!(opts.notes || opts.guide);
+const teacherCols = (opts: Options) => (opts.paper === 'A5' || opts.size === 'xl' ? 1 : 2);
+const drawn = (node: JSONContent) => flattenTask({ title: '', content: { type: 'doc', content: [node] } }).blocks.map(block).join('');
+const partsOf = (n: { text?: string; doc?: JSONContent | null }) => noteParts(n, drawn);
+
+/** The notes of a lesson when all of them are in one place: only then does its preparation go to the top. */
+function oneNote(items: WsItem[], opts: Options): NotePart[] | null {
+  if (!opts.guide || !opts.notes) return null;
+  const all = [...(opts.guide.intro ?? []), ...items.flatMap((i) => (i.kind === 'task' && i.task.notes ? [{ text: i.task.notes, doc: i.task.notesDoc }] : []))];
+  return all.length === 1 ? partsOf(all[0]) : null;
+}
+const alike = (x: string) => x.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+const same = (a: string, b: string) => !!alike(b) && alike(a).endsWith(alike(b));
+// The first words of the notes, when they only say the summary again: they go to the top as the aim.
+const opening = (parts: NotePart[] | null, aim: string) => { const p = parts?.[0]; return p && !p.label && p.lines.length && p.lines[0].kind === 'p' && same(p.lines[0].text, aim) ? p.lines[0] : null; };
+
+function glance(items: WsItem[], opts: Options): string {
+  const g = opts.guide;
+  if (!g || !opts.notes) return '';
+  const parts = oneNote(items, opts), top = parts ? liftParts(parts) : null, first = opening(parts, g.aim ?? '');
+  const cells = ([
+    ['Aim', first ? `<p>${first.html}</p>` : g.aim ? `<p>${esc(g.aim)}</p>` : ''],
+    ['Language', `${g.language && !alike(top?.language[0]?.text ?? '').startsWith(alike(g.language)) ? `<p>${esc(g.language)}</p>` : ''}${linesHtml(top?.language ?? [])}`],
+    ['To prepare', top?.prepare.length ? linesHtml(top.prepare) : g.prepare ? `<p>${esc(g.prepare)}</p>` : ''],
+  ] as const).filter(([, html]) => html);
+  return `<section class="tn-glance" aria-label="At a glance">${g.about ? `<p class="tn-about">${esc(g.about)}</p>` : ''}${g.facts.length ? `<dl class="tn-facts">${g.facts.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>` : ''}${cells.length ? `<div class="tn-top">${cells.map(([k, html]) => `<div><span class="tn-label">${k}</span>${html}</div>`).join('')}</div>` : ''}</section>`;
+}
+
+function teacherUnits(items: WsItem[], numOf: Map<WsTask, number>, opts: Options): string[] {
+  const tasks = items.flatMap((i) => (i.kind === 'task' ? [i.task] : [])), g = opts.guide;
+  const out: string[] = [];
+  // One numbered place on the page, in small blocks: the first keeps its heading, the next follow it closely.
+  const place = (head: string, blocks: string[]) => blocks.filter(Boolean).forEach((b, i) => out.push(`<div class="unit key${i ? ' tn-more' : ''}">${i ? '' : head}<div class="ex-body tn-body">${b}</div></div>`));
+  const heading = (title: string, n?: number) => `<div class="ex-head tn-head">${n ? `<b class="ex-n">${n}</b>` : ''}<span class="ex-text">${esc(title)}</span></div>`;
+  const only = (parts: NotePart[]) => (opts.notes ? parts : parts.filter((p) => p.role === 'answers'));
+  const single = oneNote(items, opts);
+  const tidy = (parts: NotePart[]) => {
+    if (!single) return parts;
+    const rest = liftParts(parts).rest, first = opening(rest, g?.aim ?? '');
+    return first ? [{ ...rest[0], lines: rest[0].lines.slice(1) }, ...rest.slice(1)].filter((p) => p.lines.length || p.label) : rest;
+  };
+  if (opts.notes && g?.leadIn) place(heading('Lead in'), [`<p>${esc(g.leadIn)}</p>`]);
+  const known = new Set(numOf.values()), told = new Map<number, NotePart['lines']>();
+  for (const intro of g?.intro ?? []) {
+    const { rest, tasks: lines } = byTask(only(tidy(partsOf(intro))), known);
+    lines.forEach((l, n) => told.set(n, [...(told.get(n) ?? []), ...l]));
+    place(intro.title ? heading(intro.title) : '', rest.flatMap(partBlocks));
+  }
+  const done = new Set<number>();
+  for (const t of tasks) {
+    const n = numOf.get(t)!;
+    if (done.has(n)) continue;
+    done.add(n);
+    const set = tasks.filter((x) => numOf.get(x) === n);
+    const parts: NotePart[] = [
+      ...(told.has(n) ? [{ role: 'plain' as const, label: '', lines: told.get(n)! }] : []),
+      ...only(set.flatMap((x) => (x.notes ? tidy(partsOf({ text: x.notes, doc: x.notesDoc })) : []))),
+    ];
+    const keyOf = (x: WsTask) => x.answers.map((a) => `${a.label ?? a.n} ${a.text}`).join('|');
+    let answered = opts.key ? set.filter((x) => x.answers.length) : [];
+    const oneKey = answered.length === set.length && new Set(answered.map(keyOf)).size === 1; // every version has the same answers
+    if (oneKey) answered = answered.slice(0, 1);
+    const answers = answered.map((x) => {
+      const short = Math.max(...x.answers.map((a) => a.text.length)) <= 44;
+      const which = set.length > 1 && !oneKey && x.variant ? (versionLetter(x.variant) ? `Learner ${versionLetter(x.variant)}` : x.variant) : '';
+      return `<div class="tn-answers"><span class="tn-label">Answers${which ? ` · ${esc(which)}` : ''}</span><div class="tn-ans${short ? ' run' : ''}">${x.answers.map((a) => `<p><b class="qn">${esc(String(a.label ?? a.n))}</b>${esc(a.text)}</p>`).join('')}</div></div>`;
+    });
+    const scripts = opts.key ? set.flatMap((x) => x.media ?? []).filter((id) => SOUNDS[id]?.script.length).flatMap((id) => {
+      const m = SOUNDS[id], label = MEDIA_NO[id]?.label ?? '';
+      return m.script.map((l, i) => `<div class="tscript${i ? ' cont' : ''}">${i ? '' : `<span class="tnotes-h">${label ? `${label} · ` : ''}${m.video ? 'Video script' : 'Audioscript'} <i>${esc(m.title)}</i></span>`}<p>${esc(l)}</p></div>`);
+    }) : [];
+    const calls = opts.notes ? set.flatMap(teacherPieces).map((p) => `<div class="tcalls">${p.html}</div>`) : [];
+    // The answers go right under the steps, before the boxes for extra ideas at the end.
+    let at = parts.length;
+    while (at && parts[at - 1].role === 'aside') at--;
+    const title = t.title.trim() && !/^(untitled )?task\s*\d*$/i.test(t.title.trim()) ? t.title.trim() : t.instructions?.trim() || t.activities?.map((c) => ACTIVITY_LABELS[c.kind]).join(', ') || t.title;
+    place(heading(title, n), [...parts.slice(0, at).flatMap(partBlocks), ...answers, ...calls, ...scripts, ...parts.slice(at).flatMap(partBlocks)]);
+  }
+  // Answers written apart from the tasks, unless they only say the tasks' own answers again.
+  const ours = new Set(tasks.map((t) => alike(t.answers.map((a) => `${a.label ?? a.n} ${a.text}`).join(' '))));
+  if (opts.key) for (const a of g?.answers ?? []) if (!ours.has(alike(a.text ?? ''))) place(heading(a.title || 'Answers'), partsOf(a).flatMap(partBlocks));
+  return out;
+}
+
 function sheetDocument(docTitle: string, parts: { title: string; items: WsItem[]; sfx: string; letter?: string }[], opts: Options) {
   MEDIA = opts.media ?? {};
   MONO = !!opts.mono;
@@ -960,12 +1101,13 @@ function sheetDocument(docTitle: string, parts: { title: string; items: WsItem[]
   MEDIA_NO = mediaNumbers(parts.flatMap((x) => x.items));
   STYLE = opts.lessonStyle ?? 'adult';
   // An organisation's teachers print with its logo and colour.
-  const org = currentOrg();
+  const org = opts.ownBrand === false ? undefined : currentOrg();
   const brandLogo = org?.brand?.wide || org?.brand?.logo || '';
   const accent = opts.accent || '#d98f63';
   const brandName = org?.name ?? '';
   const cols = sheetLayout(opts).cols;
   const marks = !!opts.marks;
+  const teacher = teacherPages(opts);
   const collectionName = opts.collectionName || '';
   const level = collectionLevel(opts.level);
   const pack = packArtOf(collectionName);
@@ -1055,29 +1197,31 @@ function sheetDocument(docTitle: string, parts: { title: string; items: WsItem[]
 
   // For the teacher: each exercise's answers and, when chosen, its teacher's notes.
   const keyUnits =
-    opts.key || opts.notes || alone
+    teacher ? teacherUnits(items, numOf, opts)
+    : opts.key || opts.notes || alone
       ? tasks
           .map((t, i) => {
             const answers = opts.key ? t.answers : [];
-            const notes = opts.notes ? t.notes ?? '' : '';
             const scripts = opts.key ? (t.media ?? []).filter((id) => SOUNDS[id]?.script.length).map((id) => ({ ...SOUNDS[id], label: MEDIA_NO[id]?.label ?? '' })) : [];
             // The words to call or explain are only ever here, with the teacher's notes.
             const callWords = (opts.notes && !opts.learner) || alone ? teacherPieces(t).map((p) => `<div class="tcalls">${p.html}</div>`).join('') : '';
-            if (!answers.length && !notes && !scripts.length && !callWords) return '';
+            if (!answers.length && !scripts.length && !callWords) return '';
             const sc = scripts.map((m) => `<div class="tscript"><span class="tnotes-h">${m.label ? `${m.label} · ` : ''}${m.video ? 'Video script' : 'Audioscript'} <i>${esc(m.title)}</i></span>${m.script.map((l) => `<p>${esc(l)}</p>`).join('')}</div>`).join('');
-            return `<div class="unit key"><div class="ex-head"><b class="ex-n">${numOf.get(t) ?? i + 1}</b><span class="ex-text">${esc(t.instructions?.trim() || t.title || t.activities?.map((c) => ACTIVITY_LABELS[c.kind]).join(', ') || '')}</span></div><div class="ex-body">${answers.map((a) => `<p><b class="qn">${esc(String(a.label ?? a.n))}</b>${esc(a.text)}</p>`).join('')}${sc}${callWords}${notes ? `<div class="tnotes"><span class="tnotes-h">Notes</span>${notes.split('\n').filter((l) => l.trim()).map((l) => `<p>${esc(l)}</p>`).join('')}</div>` : ''}</div></div>`;
+            return `<div class="unit key"><div class="ex-head"><b class="ex-n">${numOf.get(t) ?? i + 1}</b><span class="ex-text">${esc(t.instructions?.trim() || t.title || t.activities?.map((c) => ACTIVITY_LABELS[c.kind]).join(', ') || '')}</span></div><div class="ex-body">${answers.map((a) => `<p><b class="qn">${esc(String(a.label ?? a.n))}</b>${esc(a.text)}</p>`).join('')}${sc}${callWords}</div></div>`;
           })
           .filter(Boolean)
       : [];
 
   // Every page: the class and lesson, who made it, and the note that the content is theirs and ELT Suite
   // is only the tool, small, as a footnote.
-  const foot = `<footer class="foot"><span class="foot-l"><span>${esc([opts.className, title].filter(Boolean).join(' · '))}${letter ? ` ${versionSignHtml(letter)}` : ''} · ${esc(credit().by)}</span><span class="foot-note">${esc(credit().note)}</span></span><span class="pn"></span></footer>`;
+  // A Resource Hub activity is ours, not the work of the teacher who prints it, and its picture is the same for everyone.
+  const made = opts.fromHub ? { by: 'Made with ELT Suite', note: '' } : credit();
+  const foot = `<footer class="foot"><span class="foot-l"><span>${esc([opts.className, title].filter(Boolean).join(' · '))}${letter ? ` ${versionSignHtml(letter)}` : ''} · ${esc(made.by)}</span>${made.note ? `<span class="foot-note">${esc(made.note)}</span>` : ''}</span><span class="pn"></span></footer>`;
   return `<template id="u-main${sfx}">${opts.lesson === false ? '' : units.join('')}</template>
 <template id="worksheets${sfx}">${sheets.map((w) => worksheetSource(w, bandOf, { alone, name: !!opts.header, tile: closing ? '' : codeTile })).join('')}${alone || opts.lesson === false ? '' : halvesSource(tasks, numOf, band(title, '', undefined, 'B'))}</template>
 <template id="u-key${sfx}">${keyUnits.join('')}</template>
 <template id="band-main${sfx}">${bandOf(title)}</template>
-<template id="band-key${sfx}">${band(title + (opts.key && opts.notes ? ' · Answer key and notes' : opts.key ? ' · Answer key' : ' · Teacher’s notes'), '', undefined, letter)}</template>
+<template id="band-key${sfx}">${teacher ? band(title, '', { chip: opts.notes ? 'Teacher’s notes' : 'Answers', line: opts.notes && keyUnits.some((u) => u.includes('tn-answers')) ? 'With the answers' : '', name: false }, letter) + glance(items, opts) : band(title + ' · Answer key', '', undefined, letter)}</template>
 <template id="foot${sfx}">${foot}</template>`;
   };
   const templates = parts.map((p) => part(p.title, p.items, p.sfx, p.letter)).join('\n');
@@ -1098,7 +1242,7 @@ ${templates}
   if (!window.CSS || !CSS.supports('page', 'land')) document.documentElement.className += ' noland';
 })();
 (function () {
-  var COLS = ${cols};
+  var COLS = ${cols}, KEY_COLS = ${teacher ? teacherCols(opts) : cols};
   // One worksheet, or every version of it: each version's templates end in its own suffix.
   var PARTS = ${JSON.stringify(parts.map((p) => p.sfx))}, SFX = PARTS[0];
   function byId(id) { return document.getElementById(id + SFX); }
@@ -1203,7 +1347,7 @@ ${templates}
     var blank = col.getBoundingClientRect().bottom - kids[kids.length - 1].getBoundingClientRect().bottom;
     if (blank <= 0.5 || blank > SHARE) return;
     var gaps = [];
-    for (var k = 1; k < kids.length; k++) if (!kids[k - 1].classList.contains('section')) gaps.push(kids[k]);
+    for (var k = 1; k < kids.length; k++) if (!kids[k - 1].classList.contains('section') && !kids[k].classList.contains('tn-more')) gaps.push(kids[k]);
     if (!gaps.length) return;
     var each = Math.min(GROW, blank / gaps.length);
     gaps.forEach(function (g) { g.style.marginTop = each + 'px'; });
@@ -1307,6 +1451,18 @@ ${templates}
       nextCol();
     }
   }
+  // The last of the teacher's pages: what is left goes evenly into its columns, not all in the first.
+  function evenOut(page) {
+    var cols = page ? page.querySelectorAll('.col') : [];
+    if (cols.length !== 2) return;
+    var a = cols[0], b = cols[1], tall = function (c) { var last = c.lastElementChild; return last ? last.getBoundingClientRect().bottom - c.getBoundingClientRect().top : 0; };
+    [a, b].forEach(function (c) { Array.prototype.forEach.call(c.children, function (k) { k.style.marginTop = ''; }); });
+    while (a.children.length > 1) {
+      var before = Math.max(tall(a), tall(b)), last = a.lastElementChild;
+      b.insertBefore(last, b.firstChild);
+      if (Math.max(tall(a), tall(b)) >= before || over(b)) { a.appendChild(last); break; }
+    }
+  }
   function layout(preparing) {
     rootEl.innerHTML = '';
     var total = { pages: 0, key: 0, sheets: 0 };
@@ -1317,7 +1473,10 @@ ${templates}
     // The lesson, then the worksheets it uses, in order, then the teacher's pages.
     flow('u-main', 'band-main');
     layoutWorksheets(Array.prototype.slice.call(byId('worksheets').content.children), pagesEl, byId('foot').innerHTML, fitActivity, [pagesEl], pagesEl.querySelectorAll('.page').length);
+    var lessonCols = COLS; COLS = KEY_COLS;
     flow('u-key', 'band-key');
+    COLS = lessonCols;
+    ${teacher ? 'evenOut(Array.prototype.slice.call(pagesEl.querySelectorAll(\'.key-page\')).pop());' : ''}
     ${opts.lessonStyle === 'young' ? `// A final split may advance to an unused column. Do not print an empty trailing sheet.
     Array.prototype.slice.call(pagesEl.querySelectorAll('.page:not(.ws-sheet)')).forEach(function (page) {
       if (!page.querySelector('.unit')) page.remove();

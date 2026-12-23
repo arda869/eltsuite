@@ -56,11 +56,6 @@
 .rh-private-confirm .rh-primary { padding:10px 13px; }
 .rh-preview-stage.zoom-width>img { width:100%; max-height:none; }
 .rh-preview-stage.zoom-100>img { width:794px; max-width:none; max-height:none; }
-.rh-rich-sheet { flex:none; width:min(100%,620px); min-height:780px; padding:38px 42px; background:#fffefa; color:#302e28; box-shadow:0 13px 31px #332f261f; }
-.rh-rich-sheet>header { margin:0 0 27px; padding-bottom:18px; border-bottom:1px solid #ddd9cf; }
-.rh-rich-sheet>header span { color:#807d6e; font:800 10px var(--sans); letter-spacing:.11em; text-transform:uppercase; }
-.rh-content .rh-rich-sheet>header h2 { margin:8px 0; font:600 29px/1.2 var(--serif); }
-.rh-rich-sheet>header p { margin:0; color:#69665e; font:500 13px/1.5 var(--sans); }
 .rh-rich-content { color:#3d3a34; font:400 14px/1.6 var(--sans); overflow-wrap:anywhere; }
 .rh-rich-content p { margin:0 0 11px; }
 .rh-rich-content h2,.rh-rich-content h3,.rh-rich-content h4 { margin:19px 0 8px; font-family:var(--serif); line-height:1.25; }
@@ -69,8 +64,6 @@
 .rh-rich-content table { width:100%; margin:15px 0; border-collapse:collapse; }
 .rh-rich-content th,.rh-rich-content td { padding:7px 8px; border:1px solid #d7d4c9; text-align:left; vertical-align:top; }
 .rh-rich-content th { background:#f3f4e9; }
-.rh-preview-stage.zoom-width .rh-rich-sheet { width:100%; }
-.rh-preview-stage.zoom-100 .rh-rich-sheet { width:794px; max-width:none; }
 .rh-text-stage { min-height:560px; height:min(75vh,850px); }
 .rh-text-sheet { flex:none; width:min(100%,620px); min-height:850px; padding:35px 39px 24px; background:#fffefa; box-shadow:0 13px 31px #332f261f; color:#302e28; }
 .rh-text-sheet header { margin:0 0 25px; padding-bottom:15px; border-bottom:1px solid #dedbd2; }
@@ -185,7 +178,8 @@
 .rh-print-check b { font:700 13px var(--sans); }
 .rh-print-check small { margin-top:3px; color:var(--muted); font:500 11px var(--sans); }
 .rh-print-controls { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; margin:18px 0 6px; }
-.rh-print-controls .rh-field { margin:0; }
+.rh-print-controls { align-items:end; }
+.rh-print-controls .rh-field { margin:0; min-height:38px; justify-content:flex-end; }
 .rh-print-controls .rh-field input { min-height:38px; }
 .rh-toggle-line { display:flex; align-items:center; gap:8px; padding:12px 0; color:#4d4d43; font:600 12px var(--sans); cursor:pointer; }
 .rh-toggle-line input { accent-color:#8b3d6b; width:16px; height:16px; }
@@ -257,7 +251,6 @@ html:root .rh-glance-do { display: grid; gap: 3px; margin: 0; max-width: 70ch; c
   .rh-detail-actions { display:flex; flex-wrap:wrap; gap:6px; padding:8px; border-radius:10px 10px 0 0; }
   .rh-detail-actions h2,.rh-detail-actions>p,.rh-detail-information { display:none; }
   .rh-detail-actions button,.rh-detail-actions a { flex:1 1 120px; margin:0; min-height:42px; font-size:12px; }
-  .rh-rich-sheet { padding:24px; }
   .rh-worksheet-band { margin:-24px -24px 18px; }
   .rh-content .rh-band-left h2 { font-size:12pt; }
   .rh-band-left { padding-left:7mm; }

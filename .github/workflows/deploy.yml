@@ -113,6 +113,8 @@ jobs:
 
       - name: Install the test browser
         run: npx playwright install --with-deps chromium
+      - name: Release making the Resource Hub's worksheet pictures again
+        run: npx --yes firebase-tools@14 emulators:exec --only firestore,auth --config firebase.ai-usage.json --project demo-hub-publish 'node test/hub-pictures.mjs'
       - name: PDF OCR, repeated-match search and searchable download
         run: node test/pdf-ocr.mjs
       - name: PDF Edit text, its records, and searchable PDF text
@@ -388,6 +390,17 @@ jobs:
         env:
           GOOGLE_APPLICATION_CREDENTIALS: ${{ runner.temp }}/sa.json
         run: node scripts/hub-publish.mjs --publish
+
+      # Then the Resource Hub's small pictures: any that no longer match the printed page are made again from
+      # it. It writes only those pictures. Playwright's Chromium is already here from the browser checks.
+      - name: Check the Resource Hub's worksheet pictures
+        if: ${{ !cancelled() && steps.site.outcome == 'success' && github.ref == 'refs/heads/main' }}
+        timeout-minutes: 6
+        # Without its pictures the Hub draws the pages as they are opened, so this never fails a release.
+        continue-on-error: true
+        env:
+          GOOGLE_APPLICATION_CREDENTIALS: ${{ runner.temp }}/sa.json
+        run: node scripts/hub-pictures.mjs --save
 
       - name: Remove key
         if: always()

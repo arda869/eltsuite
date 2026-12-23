@@ -4438,8 +4438,13 @@ const J = {
     await axe(p,'Public Resource Hub',A11Y_FOUND);
     // 2.13: an open activity.
     await p.goto(BASE+'/resources/pub-opinions');
-    for(const tab of ['Learner pages','Teacher notes','Answer key'])await p.getByRole('tab',{name:tab}).click();
-    await p.getByText('1 opinion  2 think').waitFor();
+    // Its pages are the printed ones: the learner pages, the teacher's notes and the answers.
+    await p.locator('.pa-pages img.hb-pv-page').first().waitFor({timeout:30000});
+    const printed=p.frameLocator('.pa-pages .printed-sheet iframe');
+    await p.getByRole('tab',{name:'Teacher’s notes'}).click();
+    await printed.getByText('Learners complete the phrases alone, then check in pairs.').waitFor();
+    await p.getByRole('tab',{name:'Answers'}).click();
+    await printed.locator('.unit.key').filter({hasText:'opinion'}).first().getByText('think').first().waitFor();
     await p.getByRole('button',{name:'Print'}).click();
     await p.getByText('Make a free account to print, adapt and use this activity in your classes.').waitFor();
     await p.keyboard.press('Escape');
@@ -4523,9 +4528,10 @@ const J = {
     await p.evaluate(()=>{const fs=JSON.parse(localStorage.getItem('mockfs'));fs['sharedDocs/hubl/tasks/t2'].title='Talk more';localStorage.setItem('mockfs',JSON.stringify(fs));});
     await p.getByRole('button',{name:'Check the lesson again',exact:true}).click();
     await p.getByText(/The lesson has changed since you published it/).waitFor();
-    // Teachers see the lead in with the teacher's notes beside the page.
+    // Teachers see the lead in on the printed teacher's notes.
     await p.goto(`${BASE}/resource-hub?activity=lesson-${pub[0].id}`);
-    await p.locator('.hb-notes').getByText('Ask about the weekend.').first().waitFor();
+    await p.getByRole('tab',{name:'Teacher’s notes'}).click();
+    await p.frameLocator('.printed-sheet iframe').getByText('Ask about the weekend.').waitFor();
     if(s.errors.length)throw Error(s.errors.join('; '));
     return s;
   },

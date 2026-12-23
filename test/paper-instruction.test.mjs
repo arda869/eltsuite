@@ -102,9 +102,8 @@ test('print, Word and the Paper view take the instruction from the one place, an
   const worksheet = read('src/lib/worksheet.ts');
   assert.match(worksheet, /= taskInstructionOnPaper\(t\)/);
   assert.match(worksheet, /const paperOwn = subTaskPaperInstruction\(a\);/);
-  assert.match(read('src/resourceHub/HubSheet.tsx'), /= hubInstructionOnPaper\(s\)/);
-  // The Hub's own copies of a sub-task for paper keep the saved paper instruction first.
-  for (const path of ['src/resourceHub/HubSheet.tsx', 'src/resourceHub/ResourceDetail.tsx']) assert.ok(read(path).includes("instr: node.attrs?.paperInstr?.trim() || node.attrs?.instr || ''"), path);
+  // The Hub shows the print itself: its tasks carry the saved paper instruction, and the print picks it.
+  assert.match(read('src/resourceHub/resourceTasks.ts'), /instr: section\.printInstructions\?\.trim\(\)/);
   assert.ok(read('src/resourceHub/ResourceRichPdf.ts').includes("String(node.attrs?.paperInstr || node.attrs?.instr || '').trim()"));
   // The editor only ever takes one away: a sub-task's is set to '', a task's goes through withoutPaperInstruction.
   const subTask = read('src/editor/SubTask.tsx'), editor = read('src/pages/LessonEditor.tsx');
