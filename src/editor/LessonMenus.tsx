@@ -2,6 +2,8 @@ import { keyLabel } from '../lib/keys';
 import { DocumentMenuBar, type DocumentMenuItem } from '../components/DocumentMenuBar';
 import { command } from '../lib/editorCommands';
 import { MODES, type LessonMode } from '../lib/lessonMode';
+import { DENSITY } from '../components/DensityControl';
+import type { Density } from '../lib/worksheet';
 import { KIND_ICON, KIND_LABEL, type KindKey } from '../lib/itemKind';
 import '../components/lessonMode.css';
 import { ask, tell } from '../lib/ask';
@@ -29,6 +31,8 @@ export type LessonMenuContext = {
   isLesson: boolean;
   // noSettings: this task has nothing in the task pane here (the Paper view, a task with nothing to check).
   view: { editing: boolean; learner: boolean; paper: boolean; taskList: boolean; settings: boolean; noSettings?: boolean; notes: boolean };
+  // How closely the lesson sits, on screen and on paper (lib/density).
+  density?: { value: Density; set: (d: Density) => void };
   hasTask: boolean;
   newTask: () => void;
   // What it is: one of the three lesson types or, in a class, self-practice.
@@ -168,6 +172,7 @@ export function LessonMenus(c: LessonMenuContext) {
       ...(c.canTryAsLearner ? [{ label: 'As a learner', checked: c.view.learner, hint: keyLabel('Mod+Shift+P'), keys: ['preview'], run: c.asLearner }] : []),
       // Any lesson can be looked at on paper, online or face-to-face: it only changes what you see.
       { label: 'Paper view', checked: c.view.paper, hint: keyLabel('Mod+Alt+P'), keys: ['on paper', 'worksheet', 'print preview', 'pages'], run: () => c.paper(!c.view.paper) },
+      ...(c.density ? ['sep' as const, { label: 'Density', icon: 'lineSpacing', items: DENSITY.map(({ v, label, what }) => ({ label, note: what, checked: c.density!.value === v, keys: ['density', 'spacing', 'closer together', 'compact'], disabled: !c.canEdit, run: () => { if (c.density!.value !== v) c.density!.set(v); } })) }] : []),
       ...(c.versions && c.versions.length > 1 && c.openVersion ? ['sep' as const, { label: 'Learner versions', icon: 'group', items: c.versions.map((v) => ({ label: v.label, checked: v.on, run: () => c.openVersion!(v.id) })) }] : []),
       'sep',
       { label: 'Task list', checked: c.view.taskList, run: c.toggleTaskList },

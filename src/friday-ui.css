@@ -201,10 +201,10 @@
 .dp.k-doc .document-menubar { position: sticky; }
 .dp.k-doc .dp-acts .btn, .dp.k-doc .dp-acts .dp-ib, .dp.k-doc .dp-slot .cd-mode .sel { height: 36px; min-height:36px; box-sizing:border-box; }
 
-.pq-hl-turn {display:flex;align-items:baseline;gap:16px;margin:0 0 12px;}
+.pq-hl-turn {display:flex;align-items:baseline;gap: calc(16px * var(--dn-space, 1)) 16px;margin: 0 0 calc(12px * var(--dn-space, 1));}
 .pq-hl-speaker {flex:0 0 90px;font:600 14px var(--sans);color:var(--muted);overflow-wrap:anywhere;}
 .pq-hl-turn>span {min-width:0;flex:1;}
-@media(max-width:500px){.pq-hl-speaker{flex-basis:64px}.pq-hl-turn{gap:8px}}
+@media(max-width:500px){.pq-hl-speaker{flex-basis:64px}.pq-hl-turn{gap: calc(8px * var(--dn-space, 1)) 8px}}
 
 /* Search the menus (Alt+/) and the shortcut list. */
 .ms-dialog { width: min(560px, calc(100vw - 32px)); height: min(70vh, 480px); margin-top: 12vh; padding: 0; border: 0; border-radius: 14px; background: var(--paper); color: var(--ink); box-shadow: 0 24px 64px rgba(30, 26, 20, .3); }
@@ -393,7 +393,7 @@ body .dp .cd-main.has-nav .dn { top: 160px; max-height: calc(100dvh - 220px); }
 }
 
 /* A question at rest in a Collab document: its printed look, with a soft outline on hover. */
-.ar-rest > [role='button'] { margin: 4px -10px; padding: 6px 10px; border-radius: 10px; cursor: pointer; transition: box-shadow .15s, background .15s; }
+.ar-rest > [role='button'] { margin: calc(4px * var(--dn-space, 1)) -10px; padding: calc(6px * var(--dn-space, 1)) 10px; border-radius: 10px; cursor: pointer; transition: box-shadow .15s, background .15s; }
 .ar-rest > [role='button']:hover { background: color-mix(in srgb, var(--accent) 4%, transparent); box-shadow: 0 0 0 1px var(--hair); }
 .ar-rest > [role='button']:focus-visible { outline: 2px solid var(--accent-text); outline-offset: 2px; }
 /* A question at rest in a lesson: the learner's view, not clickable inside, one click opens its form. */

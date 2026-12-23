@@ -1,7 +1,7 @@
-// A long mixed lesson: every kind of thing a task can hold, for the Density checks (test/density-ui.mjs).
+// A long mixed lesson: every kind of thing a task can hold, for the Density checks (test/lesson-live-journeys.mjs).
 import { EMAIL_WINDOW, LOOKS, PHOTO, box } from './reading-looks-fixture.mjs';
 const text = (t, marks) => ({ type: 'text', text: t, ...(marks ? { marks: marks.map((type) => ({ type })) } : {}) });
-const p = (...c) => ({ type: 'paragraph', content: c.map((x) => (typeof x === 'string' ? text(x) : x)) });
+const p = (...c) => ({ type: 'paragraph', content: c.filter((x) => x !== '').map((x) => (typeof x === 'string' ? text(x) : x)) });
 const h = (t, level = 2) => ({ type: 'heading', attrs: { level }, content: [text(t)] });
 const li = (t) => ({ type: 'listItem', content: [p(t)] });
 const gap = (id, answer) => ({ type: 'gap', attrs: { id, answers: [answer] } });
@@ -61,9 +61,9 @@ export const TASKS = [
     { type: 'reveal', attrs: { label: 'Show an example' }, content: [p('Hi Dan, are you free on Sunday?')] },
     { type: 'reflect', attrs: { id: 'rf', about: 'self', title: 'How did it go?', items: [{ id: 'a', type: 'stars', prompt: 'How well did you do?' }, { id: 'b', type: 'checklist', prompt: 'I can…', options: ['invite somebody', 'say how long'] }, { id: 'c', type: 'text', prompt: 'One thing to practise' }] } } ] },
   { id: 'd8', title: 'Find someone who…', instructions: 'Ask your classmates. Write a different name each time.', content: [
-    activity('af', 'findSomeone', 'Ask and write a name.', ['has lived abroad', 'has sung in a choir', 'has never seen the sea', 'has walked up a mountain'].map((t, i) => card('f' + i, t, ''))) ] },
+    activity('af', 'findSomeone', 'Ask and write a name.', ['has lived abroad', 'has sung in a choir', 'has never seen the sea', 'has walked up a mountain', 'has met a neighbour this week', 'has been on a long walk'].map((t, i) => card('f' + i, t, t))) ] },
   { id: 'd9', title: 'Put them in order', instructions: 'Agree the best order with your partner.', content: [
-    activity('ar', 'ranking', 'Agree an order.', ['a good map', 'warm clothes', 'a friend', 'something to eat'].map((t, i) => card('r' + i, t, ''))) ] },
+    activity('ar', 'ranking', 'Agree an order.', ['a good map', 'warm clothes', 'a friend', 'something to eat'].map((t, i) => card('r' + i, t, t))) ] },
   ...Object.entries(LOOKS).map(([k, v]) => ({ id: 'look-' + k, title: 'Reading: ' + k, instructions: 'Read the text.', content: [v] })),
 ];
 export const SCRIPT = [['Presenter', 'Today I’m talking to Leila Haddad, who runs the Sunday walk.'], ['Leila', 'Hello. Thank you for having me on the programme.'], ['Presenter', 'So, Leila, how did it all begin?'], ['Leila', 'Well, I saw a card in the library window. It said that everybody was welcome, so I put on my old shoes and went along, even though it was raining and I didn’t know anybody at all.'], ['Presenter', 'And what was it like?'], ['Leila', 'Wet! But everybody was friendly.'], ['Presenter', 'How many people come now?'], ['Leila', 'About forty in the summer, and fifteen or so in the winter.'], ['Presenter', 'And is there a rule?'], ['Leila', 'Just one. You have to talk to somebody new.']]
@@ -81,6 +81,7 @@ export async function seedDense(page, demo, { density = 'cozy', style = 'adult',
       const s = splitKey({ type: 'doc', content: [...t.content, { type: 'paragraph' }] });
       fs[`classes/${c}/items/${id}/tasks/${t.id}`] = { kind: 'task', title: t.title, instructions: t.instructions, order: i, hidden: false, locked: false, content: s.content };
       fs[`classes/${c}/items/${id}/tasks/${t.id}/private/key`] = s.key;
+      if (Object.keys(s.activities).length) fs[`classes/${c}/items/${id}/tasks/${t.id}/private/activities`] = { nodes: s.activities };
     });
     // Forty seconds of quiet, so the script can be followed.
     const n = 8000 * 40, b = new Uint8Array(44 + n), v = new DataView(b.buffer), str = (at, s) => [...s].forEach((ch, i) => (b[at + i] = ch.charCodeAt(0)));

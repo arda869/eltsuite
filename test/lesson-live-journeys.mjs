@@ -83,4 +83,74 @@ export const lessonLiveJourneys = ({ session, axe, BASE, out }) => ({
     need(await p.evaluate(() => localStorage.getItem('ll.classVideoFolded')) === '1', 'The fold isn’t remembered');
     return s;
   },
+  'Dense on screen: everything in a task sits closer, chosen in the View menu, and Cozy stays as it was': async (b) => {
+    const s = await session(b), { p } = s, only = ['d1', 'd3', 'd6', 'd7'];
+    const open = async (id) => { await p.locator('.task-list .task-row').nth(only.indexOf(id)).click(); await p.locator('.frame-body .ProseMirror > *, .frame-body .task-body > *').filter({ visible: true }).first().waitFor(); await p.mouse.move(2, 2); await p.waitForTimeout(400); };
+    // Where each thing in the task sits, its text size and the space it carries.
+    const look = () => p.evaluate(() => {
+      for (const x of document.getAnimations()) try { x.finish(); } catch { x.cancel(); } // things that come in with a bounce have landed
+      const f = document.querySelector('main.task-frame'), top = f.getBoundingClientRect().top, body = f.querySelector('.frame-body');
+      const all = [...f.querySelectorAll('.frame-head, .frame-head *, .frame-body *')].filter((e) => !e.closest('svg') && e.getClientRects().length);
+      const text = all.filter((e) => [...e.childNodes].some((n) => n.nodeType === 3 && n.data.trim()));
+      return { density: f.dataset.density, space: getComputedStyle(f).getPropertyValue('--dn-space'), height: Math.max(...[...[...body.querySelectorAll('.ProseMirror, .task-body')].find((e) => e.offsetParent).children].filter((e) => e.offsetParent).map((e) => e.getBoundingClientRect().bottom)) + body.scrollTop - top,
+        sizes: text.map((e) => getComputedStyle(e).fontSize).join(), smallest: Math.min(...text.map((e) => parseFloat(getComputedStyle(e).fontSize))),
+        sig: all.map((e) => { const c = getComputedStyle(e), r = e.getBoundingClientRect(); return [Math.round(r.width), Math.round(r.height), c.padding, c.margin, c.lineHeight].join(' '); }).join('|') };
+    });
+    const choose = async (name) => {
+      await p.getByRole('menubar', { name: 'Lesson menus' }).getByRole('menuitem', { name: 'View', exact: true }).click();
+      await p.getByRole('menu', { name: 'View', exact: true }).getByRole('menuitem', { name: 'Density', exact: true }).click();
+      const row = p.getByRole('menuitemradio', { name: new RegExp('^' + name) }); await row.waitFor();
+      if (name === 'Dense') { need(/closer together/i.test(await row.innerText()), 'Dense doesn’t say what it does'); await axe(p, 'View menu: Density', out); }
+      await row.click(); await p.locator(`main.task-frame[data-density="${name.toLowerCase()}"]`).waitFor(); await p.waitForTimeout(300);
+    };
+    for (const [style, least] of [['adult', 0.12], ['young', 0.06], ['exam', 0.06]]) {
+      await seedDense(p, s.demo, { style, only });
+      await p.goto(`${BASE}/class/${s.demo.classId}/lesson/dense-lesson`); await p.locator('.task-list .task-row').first().waitFor();
+      const cozy = {}, dense = {};
+      for (const id of only) { await open(id); cozy[id] = await look(); need(cozy[id].density === 'cozy' && !cozy[id].space, 'Cozy should set nothing'); }
+      if (style === 'adult') {
+        // The app's own spacing, as Cozy has always had it.
+        const own = await p.evaluate(() => { const c = (q, k) => getComputedStyle(document.querySelector('.task-frame ' + q))[k]; return [c('.frame-head', 'padding'), c('.task-instr', 'lineHeight'), c('.rf', 'padding'), c('.rf', 'margin'), c('.pq-speak', 'padding')].join(' / '); });
+        need(own === '14px 24px 12px / 24px / 18px 20px 16px / 18px 0px 22px / 18px 20px', 'Cozy has changed: ' + own);
+      }
+      await open('d1'); await choose('Dense');
+      for (const id of only) {
+        await open(id); dense[id] = await look();
+        need(dense[id].height < cozy[id].height * (1 - least), `${style}, ${id}: Dense is ${Math.round(dense[id].height)}px and Cozy ${Math.round(cozy[id].height)}px`);
+        need(dense[id].sizes === cozy[id].sizes, `${style}, ${id}: Dense changed the size of the text`);
+      }
+      // A click to edit a question changes nothing's place.
+      await open('d3');
+      const rest = p.locator('.frame-body .ar-rest').first(), was = await rest.boundingBox(), next = await p.locator('.frame-body .ProseMirror > *').filter({ visible: true }).last().boundingBox();
+      await rest.click({ position: { x: 4, y: 4 } }); await p.waitForTimeout(400);
+      const now = await p.locator('.frame-body .ar-rest').first().boundingBox(), after = await p.locator('.frame-body .ProseMirror > *').filter({ visible: true }).last().boundingBox();
+      if (now) need(Math.abs(now.height - was.height) < 1 && Math.abs((after.y - now.y) - (next.y - was.y)) < 1, `${style}: a click moved the question (${was.height} to ${now.height})`);
+      // It is the lesson's: still there after opening it again; and Cozy comes back exactly.
+      await p.reload(); await p.locator('main.task-frame[data-density="dense"]').waitFor();
+      await choose('Cozy');
+      for (const id of only) { await open(id); need((await look()).sig === cozy[id].sig, `${style}, ${id}: Cozy isn’t the same after going to Dense and back`); }
+    }
+    // Pressed with a finger: nothing gets smaller than 30px because of Dense.
+    await p.goto(`${BASE}/dev.html?as=Mia`); await p.waitForFunction(() => !!window.__mockDone && !['teacher1', null, ''].includes(sessionStorage.getItem('mockuid')));
+    await p.setViewportSize({ width: 390, height: 844 });
+    const cdp = await p.context().newCDPSession(p);
+    await cdp.send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: true }); await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: true });
+    const pressed = ['d3', 'd6'];
+    for (const style of ['adult', 'young', 'exam']) {
+      const small = {};
+      for (const density of ['cozy', 'dense']) {
+        await seedDense(p, s.demo, { style, density, only: pressed });
+        small[density] = {};
+        for (const id of pressed) {
+          await p.goto(`${BASE}/learn/dense-lesson?task=${id}`); await p.locator('.task-body').first().waitFor(); await p.waitForTimeout(300);
+          need(await p.evaluate(() => matchMedia('(pointer: coarse)').matches), 'This check needs a touch screen');
+          small[density][id] = await p.locator('.task-body :is(button, .opt, label, textarea, input:not([type=radio], [type=checkbox])):visible').evaluateAll((els) => els.map((e) => [String(e.className || e.tagName), Math.round(e.getBoundingClientRect().height)]));
+          need(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${style}, ${id}: wider than the phone`);
+        }
+      }
+      for (const id of pressed) small.dense[id].forEach(([what, h], i) => { const c = small.cozy[id][i]?.[1] ?? 0; need(h >= Math.min(30, c), `${style}, ${id}: ${what} is ${h}px in Dense (${c}px in Cozy)`); });
+    }
+    await axe(p, 'Dense on a phone', out);
+    return s;
+  },
 });
