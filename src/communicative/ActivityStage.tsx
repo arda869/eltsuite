@@ -252,7 +252,7 @@ export function ActivityStage({ config: c, state: s, selfId, teacher = false, se
       const turnOf = !running ? undefined : canRoll ? rollerPerson : active;
       const winner = s.people.find(p => (s.positions[p.id] ?? 0) >= c.items.length - 1);
       const action = <MainAction
-        label={canRoll ? (teacher && rollerPerson ? `${verb} for ${firstName(rollerPerson.name)}` : verb) : undefined}
+        label={canRoll ? (teacher && rollerPerson ? `${roller === active?.id ? verb : `Next: ${verb.toLowerCase()}`} for ${firstName(rollerPerson.name)}` : verb) : undefined}
         rest={s.phase === 'ended' ? (winner ? <><b>{winner.id === selfId ? 'You' : firstName(winner.name)}</b> finished first</> : <>The game has ended</>) : canRoll || !running || !active ? undefined : roller === selfId ? <>You {verb.toLowerCase()} next</> : active.id === selfId && rollerPerson ? <><b>{firstName(rollerPerson.name)}</b> {verb.toLowerCase()}s next</> : <span className="mact-playing"><b>{firstName(active.name)}</b> is playing</span>}>{die}</MainAction>;
       inner = <div className={`ca-board-wrap bg bg-${style}`}>
         <div className="bg-board"><BoardDrawing c={c} people={s.people} positions={positions} colours={colours} activeId={active?.id} landedAt={landedAt}

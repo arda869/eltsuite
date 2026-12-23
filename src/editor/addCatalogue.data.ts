@@ -2560,7 +2560,7 @@ export const CARD_DATA: AddCardData[] = [
   "line": "Learners press a button to see a hint or an answer.",
   "who": "",
   "paper": "",
-  "onPaper": "The box, open.",
+  "onPaper": "With the answers, not on the learners’ page.",
   "words": [
    "toggle",
    "hidden",

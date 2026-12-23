@@ -9357,7 +9357,7 @@ details[open] > summary.chevron-after::after { transform: rotate(180deg); }
 @media (max-width: 1599px) { .suite-topbar:has(.tb-teach) .vc-soon .vc-pending-label { display: none; } }
 .suite-topbar:has(.tb-teach) .crumbs { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* While teaching the bar holds more, so on a laptop its labels give way to icons (their names stay as
-   tooltips) before the class and lesson name is cut short. Sync class keeps its words longest: they say
+   tooltips) before the class and lesson name is cut short. Follow me keeps its words longest: they say
    who is following. */
 @media (max-width: 1439px) {
   .suite-topbar:has(.tb-teach) :is(.tb-more .tbar-label, .lesson-script-label, .sp-launch-label, .sp-launch kbd) { display: none; }

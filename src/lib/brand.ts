@@ -68,6 +68,8 @@ async function make(): Promise<Brand> {
 
 // Who made a file, on everything exported: the teacher by name, and a short note that the
 // content is theirs and ELT Suite is the tool it was made with.
-export function credit(): { by: string; note: string } {
-  return creditWords({ name: (auth.currentUser?.displayName ?? '').trim(), org: currentOrg()?.name });
+export function credit(fromHub?: 'all' | 'some'): { by: string; note: string } {
+  return creditWords({ name: (auth.currentUser?.displayName ?? '').trim(), org: currentOrg()?.name }, fromHub);
 }
+/** How much of what prints was copied from the Resource Hub. */
+export const hubShare = (tasks: { fromHub?: boolean }[]): 'all' | 'some' | undefined => !tasks.some((t) => t.fromHub) ? undefined : tasks.every((t) => t.fromHub) ? 'all' : 'some';

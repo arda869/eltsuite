@@ -16,7 +16,7 @@ import { numberingCss, themeWorksheetCss } from './themeWorksheet';
 import { YoungArt, youngIconLabel } from '../lessons/young';
 import { strongAccent } from './lessonStyle';
 import { resolveTable, tableBaseCss, tableHtml } from './tableModel';
-import { credit } from './brand';
+import { credit, hubShare } from './brand';
 import { BoxFrame, type BoxAttrs } from '../editor/TextBox';
 import { BoxMedia, ReadingPiece } from '../editor/ReadingFrame';
 import { isReading } from '../editor/readingLooks';
@@ -1217,7 +1217,7 @@ function sheetDocument(docTitle: string, parts: { title: string; items: WsItem[]
   // Every page: the class and lesson, who made it, and the note that the content is theirs and ELT Suite
   // is only the tool, small, as a footnote.
   // A Resource Hub activity is ours, not the work of the teacher who prints it, and its picture is the same for everyone.
-  const made = opts.fromHub ? { by: 'Made with ELT Suite', note: '' } : credit();
+  const made = opts.fromHub ? { by: 'Made with ELT Suite', note: '' } : credit(hubShare(tasks));
   const foot = `<footer class="foot"><span class="foot-l"><span>${esc([opts.className, title].filter(Boolean).join(' · '))}${letter ? ` ${versionSignHtml(letter)}` : ''} · ${esc(made.by)}</span>${made.note ? `<span class="foot-note">${esc(made.note)}</span>` : ''}</span><span class="pn"></span></footer>`;
   return `<template id="u-main${sfx}">${opts.lesson === false ? '' : units.join('')}</template>
 <template id="worksheets${sfx}">${sheets.map((w) => worksheetSource(w, bandOf, { alone, name: !!opts.header, tile: closing ? '' : codeTile })).join('')}${alone || opts.lesson === false ? '' : halvesSource(tasks, numOf, band(title, '', undefined, 'B'))}</template>

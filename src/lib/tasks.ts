@@ -53,6 +53,7 @@ export type Task = {
   lib?: { uid: string; id: string } | null; // linked to a task in the teacher's resources library
   print?: PaperLook | null; // how it looks on the printed worksheet
   anchor?: string | null; // a stable name other tasks' references use; kept when the task is copied
+  fromHub?: boolean; // copied from the Resource Hub, so a printed page doesn't call it the teacher's own work
   identity?: import('./identity').ActivityIdentity | null; // its activity type: name, colour, icon
 };
 // How a task prints: the length of its gaps, the space for writing, and its own instruction on paper.

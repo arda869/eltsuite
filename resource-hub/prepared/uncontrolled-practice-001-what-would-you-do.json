@@ -23,15 +23,6 @@
        ]
       },
       {
-       "type": "paragraph",
-       "content": [
-        {
-         "type": "text",
-         "text": "These are real stories. Learners decide what they would do, then get the chance to read what really happened."
-        }
-       ]
-      },
-      {
        "type": "heading",
        "attrs": {
         "level": 3
@@ -48,7 +39,7 @@
        "content": [
         {
          "type": "text",
-         "text": "Copy one story per pair, either Stranded overnight or The wrong house. Cut out the cards and the ending, and keep the cards in number order."
+         "text": "Copy one story per pair, either Stranded overnight or The wrong house. Cut out the cards and keep them in number order. The endings are with the answers, so learners don’t see them early."
         }
        ]
       },
@@ -108,7 +99,7 @@
            "content": [
             {
              "type": "text",
-             "text": "Put learners in pairs and give each pair the cards for one story, face down and in order. Keep the endings for later."
+             "text": "Put learners in pairs and give each pair the cards for one story, face down and in order. Keep the endings to yourself for now."
             }
            ]
           }
@@ -306,7 +297,7 @@
            "content": [
             {
              "type": "text",
-             "text": "When a pair has finished the last card, they answer the questions at the end of their story. Then give them the ending to read."
+             "text": "When a pair has finished the last card, they answer the questions at the end of their story. Then read them the ending, or show it on the screen."
             }
            ]
           }
@@ -345,7 +336,7 @@
        "content": [
         {
          "type": "text",
-         "text": "You can run this as a jigsaw. Half the class gets one story and half gets the other. Then learners regroup and say "
+         "text": "Half the class gets one story and half gets the other. Then put two pairs with different stories together. They say "
         },
         {
          "type": "text",
@@ -355,27 +346,10 @@
            "type": "italic"
           }
          ]
-        }
-       ]
-      },
-      {
-       "type": "heading",
-       "attrs": {
-        "level": 3
-       },
-       "content": [
+        },
         {
          "type": "text",
-         "text": "Extra idea"
-        }
-       ]
-      },
-      {
-       "type": "paragraph",
-       "content": [
-        {
-         "type": "text",
-         "text": "Put two pairs who had different stories together. They tell each other what they decided and what really happened."
+         "text": " Then they tell each other what really happened."
         }
        ]
       }
@@ -548,7 +522,7 @@
          "content": [
           {
            "type": "text",
-           "text": "Deb Saxon was 19. She slept through the stop where she should have changed to a bus, and she arrived in Sydney at night with $20. Her luggage had gone on without her. A railway worker phoned her father, gave her somewhere to sleep and put her on the right train the next morning. Which of your decisions was closest to what Deb did?"
+           "text": "The real traveller was 19. She slept through the stop where she should have changed to a bus, and she arrived in Sydney at night with $20. Her luggage had gone on without her. A railway worker phoned her father, gave her somewhere to sleep and put her on the right train the next morning. Which of your decisions was closest to what she did?"
           }
          ]
         }
@@ -733,7 +707,7 @@
          "content": [
           {
            "type": "text",
-           "text": "Cal Hunter went to an auction to buy a flat in Glasgow. He bid on the wrong property and bought part of an old house in Dunoon. He and his partner, Claire Segeren, decided to keep it. After about four years of work, they got permission to move in. What would have made you stop?"
+           "text": "The real buyer went to an auction to buy a flat in the city. He bid on the wrong property and bought part of an old house by the sea. He and his partner decided to keep it. After about four years of work, they got permission to move in. What would have made you stop?"
           }
          ]
         }
@@ -757,7 +731,7 @@
   "prep": "Print and cut",
   "mode": "Face-to-face and online",
   "energy": 1,
-  "description": "A pairwork speaking activity with two real stories. Each pair gets one story on seven cards: the situation, then six decisions. They turn over one card at a time, say what they would do and why, and agree on one choice. At the end they read what really happened.",
+  "description": "A pairwork speaking activity with two real stories. Each pair gets one story on seven cards: the situation, then six decisions. They turn over one card at a time, say what they would do and why, and agree on one choice. At the end they find out what really happened.",
   "leadIn": "Ask learners if they have ever missed a stop, or bought the wrong thing by mistake. What did they do next?"
  }
 }

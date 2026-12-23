@@ -8,7 +8,8 @@ import type { JSONContent } from '@tiptap/react';
 import { newId } from './tasks';
 import { tableKept, withKept, type TableLike } from './tableModel';
 
-export type ExportTask = { id?: string; anchor?: string | null; identity?: import('./identity').ActivityIdentity | null; family?: string | null; variant?: string | null; print?: { place?: string | null; gap?: string; lines?: number | null; instr?: string; instrDoc?: JSONContent | null; show?: string; icon?: string; breakBefore?: 'column' | 'page' | null } | null; ylIcon?: string | null; title: string; instructions?: string; instrDoc?: JSONContent | null; hidden?: boolean; locked?: boolean; layout?: string; kind?: string; content: JSONContent; notes?: string; notesDoc?: JSONContent | null; exam?: { minutes: number | null } | null; mine?: import('./learnerPrint').PaperAnswers | null };
+// openBoxes: a reveal box prints open (Collab, where it is a toggle, not an answer). fromHub: see Task.
+export type ExportTask = { openBoxes?: boolean; fromHub?: boolean; id?: string; anchor?: string | null; identity?: import('./identity').ActivityIdentity | null; family?: string | null; variant?: string | null; print?: { place?: string | null; gap?: string; lines?: number | null; instr?: string; instrDoc?: JSONContent | null; show?: string; icon?: string; breakBefore?: 'column' | 'page' | null } | null; ylIcon?: string | null; title: string; instructions?: string; instrDoc?: JSONContent | null; hidden?: boolean; locked?: boolean; layout?: string; kind?: string; content: JSONContent; notes?: string; notesDoc?: JSONContent | null; exam?: { minutes: number | null } | null; mine?: import('./learnerPrint').PaperAnswers | null };
 
 // ---------------------------------------------------------------- export
 

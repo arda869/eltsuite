@@ -5916,7 +5916,7 @@ const J = {
     await fits('Video editor');
     return s;
   },
-  'Teach live: one top bar holds Sync class, the timer, Activities and Show, AI tools move into ••• and the keys still work (SOW-002, 1.20)': async (b) => {
+  'Teach live: one top bar holds Follow me, the timer, Activities and Show, AI tools move into ••• and the keys still work (SOW-002, 1.20)': async (b) => {
     const s = await session(b); const p = s.p;
     await p.setViewportSize({ width: 1440, height: 900 });
     await p.goto(`${BASE}/class/${s.demo.classId}/lesson/${s.demo.itemId}`);
@@ -5926,7 +5926,7 @@ const J = {
     await bar.getByRole('group', { name: 'Teaching tools' }).waitFor();
     // One bar: nothing of the old second row is left under it.
     if (await p.locator('.teach-bar, .session-strip').count()) throw Error('Teaching still has a second row of tools');
-    for (const [role, name] of [['button', 'Sync class'], ['button', 'Timer (T)'], ['button', 'Activities'], ['button', 'Show']]) {
+    for (const [role, name] of [['button', 'Follow me'], ['button', 'Timer (T)'], ['button', 'Activities'], ['button', 'Show']]) {
       const c = bar.getByRole(role, { name, exact: true });
       if (!await c.count()) throw Error(`${name} is not in the top bar while teaching`);
       const h = await c.evaluate((e) => Math.round(e.getBoundingClientRect().height));
@@ -5947,14 +5947,14 @@ const J = {
       if (cut > 1) throw Error(`At ${width} px the teaching bar cuts ${cut} px off where you are (the class and lesson name)`);
       const off = await p.evaluate(() => [...document.querySelector('.suite-topbar').querySelectorAll('*')].filter((e) => { const r = e.getBoundingClientRect(); return r.width && r.right > innerWidth + 1; }).map((e) => e.className).slice(0, 3));
       if (off.length) throw Error(`At ${width} px the teaching bar runs off the screen: ` + off.join(', '));
-      for (const name of ['Sync class', 'Timer (T)', 'Activities', 'Show']) if (!await bar.getByRole('button', { name, exact: true }).isVisible()) throw Error(`${name} is not in the teaching bar at ${width} px`);
+      for (const name of ['Follow me', 'Timer (T)', 'Activities', 'Show']) if (!await bar.getByRole('button', { name, exact: true }).isVisible()) throw Error(`${name} is not in the teaching bar at ${width} px`);
     }
     // On a phone the tools are icons and nothing, the place name included, hangs off the screen.
     await p.setViewportSize({ width: 390, height: 844 });
     await p.waitForTimeout(150);
     const offPhone = await p.evaluate(() => [...document.querySelector('.suite-topbar').querySelectorAll('*')].filter((e) => { const r = e.getBoundingClientRect(); return r.width && r.height && getComputedStyle(e).visibility !== 'hidden' && r.right > innerWidth + 1; }).map((e) => e.getAttribute('aria-label') || e.className).slice(0, 3));
     if (offPhone.length) throw Error('On a phone the teaching bar runs off the screen: ' + offPhone.join(', '));
-    for (const name of ['Sync class', 'Timer (T)', 'Activities']) if (!await bar.getByRole('button', { name, exact: true }).isVisible()) throw Error(`${name} is not in the teaching bar on a phone`);
+    for (const name of ['Follow me', 'Timer (T)', 'Activities']) if (!await bar.getByRole('button', { name, exact: true }).isVisible()) throw Error(`${name} is not in the teaching bar on a phone`);
     await p.setViewportSize({ width: 1440, height: 900 });
     // AI tools move into ••• while teaching.
     if (await bar.locator('.lesson-support-tools').count()) throw Error('AI tools should move into ••• while teaching');
@@ -5976,7 +5976,7 @@ const J = {
     await p.locator('.frame-head').first().click({ position: { x: 4, y: 4 } });
     await p.keyboard.press('s');
     await p.waitForFunction((k) => JSON.parse(localStorage.getItem('mockfs'))[k]?.sync === true, liveKey, { timeout: 5000 }).catch(() => { throw Error('S does not sync the class from the top bar'); });
-    await bar.getByRole('button', { name: 'Class follows you', exact: true }).waitFor();
+    await bar.getByRole('button', { name: 'Follow me', exact: true, pressed: true }).waitFor();
     await p.keyboard.press('t');
     await bar.locator('.timer-ctl .timer-menu').waitFor({ timeout: 4000 }).catch(() => { throw Error('T does not open the timer in the top bar'); });
     await p.keyboard.press('Escape');
@@ -6000,7 +6000,7 @@ const J = {
     if (phoneOff > 0) throw Error(`Your menu is cut off on a phone while teaching (${phoneOff} px)`);
     return s;
   },
-  'Teach live: full screen keeps Sync class, the timer, Activities and Show over the task, and they go back to the top bar after (SOW-002, 1.20)': async (b) => {
+  'Teach live: full screen keeps Follow me, the timer, Activities and Show over the task, and they go back to the top bar after (SOW-002, 1.20)': async (b) => {
     const s = await session(b); const p = s.p;
     await p.setViewportSize({ width: 1440, height: 900 });
     await p.goto(`${BASE}/class/${s.demo.classId}/lesson/${s.demo.itemId}`);
@@ -6018,9 +6018,9 @@ const J = {
     await p.locator('.lesson-layout.fullscreen').waitFor({ timeout: 5000 }).catch(() => { throw Error('F does not open full screen while teaching'); });
     // The top bar steps aside in full screen. The class’s tools must not go with it.
     const tools = p.getByRole('group', { name: 'Teaching tools' });
-    await tools.waitFor({ timeout: 4000 }).catch(() => { throw Error('Full screen hides Sync class, the timer, Activities and Show'); });
+    await tools.waitFor({ timeout: 4000 }).catch(() => { throw Error('Full screen hides Follow me, the timer, Activities and Show'); });
     if (await tools.count() !== 1) throw Error('The teaching tools are on the page twice in full screen');
-    for (const name of ['Sync class', 'Timer (T)', 'Activities', 'Show']) {
+    for (const name of ['Follow me', 'Timer (T)', 'Activities', 'Show']) {
       const c = tools.getByRole('button', { name, exact: true });
       if (!await c.isVisible().catch(() => false)) throw Error(`${name} cannot be seen in full screen`);
       const h = await c.evaluate((e) => Math.round(e.getBoundingClientRect().height));
@@ -6028,8 +6028,8 @@ const J = {
     }
     if (!await p.getByText(/^\d+ of \d+ here$/).isVisible()) throw Error('Full screen no longer says how many learners are in the lesson');
     const liveKey = `classes/${s.demo.classId}/live/state`;
-    await tools.getByRole('button', { name: 'Sync class', exact: true }).click();
-    await p.waitForFunction((k) => JSON.parse(localStorage.getItem('mockfs'))[k]?.sync === true, liveKey, { timeout: 5000 }).catch(() => { throw Error('Sync class does nothing in full screen'); });
+    await tools.getByRole('button', { name: 'Follow me', exact: true }).click();
+    await p.waitForFunction((k) => JSON.parse(localStorage.getItem('mockfs'))[k]?.sync === true, liveKey, { timeout: 5000 }).catch(() => { throw Error('Follow me does nothing in full screen'); });
     await p.locator('.frame-head').first().click({ position: { x: 4, y: 4 } });
     await p.keyboard.press('t');
     await tools.locator('.timer-menu').waitFor({ timeout: 4000 }).catch(() => { throw Error('T does not open the timer in full screen'); });
@@ -9882,6 +9882,39 @@ const J = {
     await p.locator('.task-row').filter({ hasText: 'What did they do?' }).first().click();
     await place.waitFor({ state: 'hidden' });
     if (s.errors.length) throw Error(s.errors.join('; '));
+    return s;
+  },
+  'A reveal box prints with the answers, never open on the learners’ page, until the teacher chooses it': async (b) => {
+    const s = await session(b);
+    const { p } = s, { classId } = s.demo;
+    await p.setViewportSize({ width: 1440, height: 900 });
+    await p.evaluate(async (c) => {
+      const f = await import('/test/mock/firestore.ts'), at = `classes/${c}/items/reveal-paper`;
+      await f.setDoc(f.doc({}, at), { title: 'Reveal on paper', topic: '', type: 'lesson', order: 88, status: 'draft', style: 'inherit', session: null });
+      await f.setDoc(f.doc({}, `${at}/tasks/r1`), { title: 'The end of the story', order: 0, kind: 'text', visible: true, content: { type: 'doc', content: [
+        { type: 'paragraph', content: [{ type: 'text', text: 'Say what you would do.' }] },
+        { type: 'reveal', attrs: { label: 'What really happened' }, content: [{ type: 'paragraph', content: [{ type: 'text', text: 'She slept at the station.' }] }] },
+      ] } });
+    }, classId);
+    // Printed the way the print window prints it: the learners' pages, and the pages with the answers.
+    const sheet = () => p.evaluate(async (c) => {
+      const { gatherLesson } = await import('/src/lib/transfer.ts'), { flattenWithSections } = await import('/src/lib/worksheet.ts'), { worksheetHtml } = await import('/src/lib/worksheetHtml.ts');
+      const { title, tasks } = await gatherLesson(c, 'reveal-paper');
+      const html = (key) => worksheetHtml(title, flattenWithSections(tasks), { header: true, key, notes: false, paper: 'A4', columns: 1, accent: '#d98f63', className: 'Demo class', level: 'B1' }).includes('She slept at the station.');
+      return { learners: html(false), withKey: html(true) };
+    }, classId);
+    const first = await sheet();
+    if (first.learners || !first.withKey) throw Error('A reveal box should print with the answers only: ' + JSON.stringify(first));
+    await p.goto(`${BASE}/class/${classId}/lesson/reveal-paper`);
+    await p.locator('.ProseMirror').getByText('She slept at the station.').click();
+    const paper = p.locator('.el-tab-host').getByRole('button', { name: 'On paper', exact: true });
+    await paper.waitFor();
+    if (!(await paper.innerText()).includes('With the answers')) throw Error('“On paper” should start as “With the answers”.');
+    await paper.click();
+    await p.getByRole('option', { name: 'On the learners’ page', exact: true }).click();
+    await p.waitForFunction((c) => JSON.stringify(JSON.parse(localStorage.getItem('mockfs'))[`classes/${c}/items/reveal-paper/tasks/r1`].content).includes('"paper":"page"'), classId, { timeout: 15000 });
+    if (!(await sheet()).learners) throw Error('A reveal box set to print on the learners’ page does not print there');
+    await axe(p, 'Reveal box settings', A11Y_FOUND);
     return s;
   },
   'Printing a lesson: everything learners can see prints, a whole lesson for each version ticked, and one QR code opens every sound and video on a phone': async (b) => {

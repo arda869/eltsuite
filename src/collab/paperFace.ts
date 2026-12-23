@@ -13,7 +13,7 @@ import './paper-face.css';
 let engine: Promise<{ html: (node: PmNode) => string; css: (accent: string) => string }> | null = null;
 function loadEngine() {
   engine ??= Promise.all([import('../lib/worksheet'), import('../lib/worksheetHtml')]).then(([ws, wh]) => ({
-    html: (node: PmNode) => wh.inlineWorksheetHtml(ws.flattenTask({ title: '', content: { type: 'doc', content: [node.toJSON()] } } as Parameters<typeof ws.flattenTask>[0])),
+    html: (node: PmNode) => wh.inlineWorksheetHtml(ws.flattenTask({ title: '', openBoxes: true, content: { type: 'doc', content: [node.toJSON()] } } as Parameters<typeof ws.flattenTask>[0])),
     css: (accent: string) => wh.sheetCss({ header: false, key: false, columns: 1, accent }),
   }));
   return engine;

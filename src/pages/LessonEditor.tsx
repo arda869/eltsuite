@@ -1665,7 +1665,8 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
   // Full screen puts the top bar away, so the class's tools sit in a strip over the task until it comes back.
   const teachOverTask = teachScreen && fullscreen && present;
   const timerOn = !!(live?.timer && (live.timer.up || live.timer.endsAt > Date.now()));
-  const syncLabel = live?.sync ? (live.syncRoom ? `${activeSet?.groups.find((g) => g.id === live.syncRoom)?.name ?? 'Group'} follows you` : 'Class follows you') : 'Sync class';
+  // One name whether it is on or off: on, it is lit and has a tick. Learners read “Following …” meanwhile.
+  const followers = live?.syncRoom ? activeSet?.groups.find((g) => g.id === live.syncRoom)?.name ?? 'This group' : 'Everyone';
   const teachStatus = teachScreen ? (
     <>
       <LiveChip here={inLesson.length} of={c?.learnerCount ?? 0} since={live?.startedAt?.toMillis?.()} />
@@ -1693,9 +1694,9 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
   ) : null;
   const teachTools = teachScreen ? (
     <span className="tb-teach" role="group" aria-label="Teaching tools">
-      <button type="button" className={'tb-sync' + (live?.sync ? ' on' : '')} aria-pressed={!!live?.sync} aria-label={syncLabel} onClick={toggleSync} data-tip={live?.sync ? tr('Learners follow you from task to task. Click to let them move freely (S)') : 'Bring everyone to the task you’re on, and keep them with you (S)'}>
-        <UiIcon name="sync" size={16} />
-        <span className="tbar-label">{syncLabel}</span>
+      <button type="button" className={'tb-sync' + (live?.sync ? ' on' : '')} aria-pressed={!!live?.sync} aria-label="Follow me" onClick={toggleSync} data-tip={live?.sync ? `${followers} moves to each task with you. Click to let them move freely (S)` : 'Bring everyone to the task you’re on, and keep them with you (S)'}>
+        <UiIcon name={live?.sync ? 'check' : 'followMe'} size={16} />
+        <span className="tbar-label">Follow me</span>
       </button>
       {activeSet && fam.length > 1 && (
         <NSelect className="sync-who" value={live?.syncRoom ?? ''} aria-label="Who follows you" onChange={(e) => syncWho(e.target.value || null)}>

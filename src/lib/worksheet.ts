@@ -11,7 +11,7 @@ import { richParts, splitInline, LIST_FIELDS, inlineOf } from '../communicative/
 import { richWordOf, richWordsOf } from '../editor/richWords';
 import { CRITERIA, DEVELOPMENT_FORMS, RATINGS, TT_KINDS, type TTKind, type TTField } from '../training/formDefinitions';
 import { studioDefinition } from '../collab/studioForms';
-import { credit } from './brand';
+import { credit, hubShare } from './brand';
 import type { TlAttrs } from '../editor/Timeline';
 import { cueAttrs, cueCardText, cueField } from './cueCards';
 import { panelsAttrs } from './picturePanels';
@@ -122,7 +122,7 @@ export type FormItem = { type: 'stars' | 'faces' | 'thumbs' | 'scale' | 'choice'
 export type CutCard = { title: string; blocks: Block[]; titleRuns?: Run[] };
 // breakBefore: where this task starts on paper (a paper break, set in the Paper view; never on screen).
 // place: where the teacher chose to print its activity (src/communicative/paperKinds.ts).
-export type WsTask = { breakBefore?: PaperBreak; place?: 'sheet' | 'lesson'; identity?: import('./identity').ActivityIdentity | null; family?: string | null; activityBlocks?: Record<string, Block[]>; activityRuns?: Record<string, Record<string, Run[]>>; activities?: ActivityConfig[]; id?: string; variant?: string; online?: string[]; icon?: YoungAction | null; icons?: YoungAction[]; title: string; instructions?: string; instrRuns?: Run[]; notes?: string; notesDoc?: JSONContent | null; media?: string[]; blocks: Block[]; answers: { n: number; label?: string; text: string }[]; marks: number; cutouts?: { mode: string; symbol: string; cards: CutCard[] }[] };
+export type WsTask = { fromHub?: boolean; breakBefore?: PaperBreak; place?: 'sheet' | 'lesson'; identity?: import('./identity').ActivityIdentity | null; family?: string | null; activityBlocks?: Record<string, Block[]>; activityRuns?: Record<string, Record<string, Run[]>>; activities?: ActivityConfig[]; id?: string; variant?: string; online?: string[]; icon?: YoungAction | null; icons?: YoungAction[]; title: string; instructions?: string; instrRuns?: Run[]; notes?: string; notesDoc?: JSONContent | null; media?: string[]; blocks: Block[]; answers: { n: number; label?: string; text: string }[]; marks: number; cutouts?: { mode: string; symbol: string; cards: CutCard[] }[] };
 export type WsItem = { kind: 'section'; title: string } | { kind: 'task'; task: WsTask };
 export type Paper = 'A4' | 'Letter' | 'A5';
 // How tightly a lesson prints: Cozy (one column, roomy) or Dense (two columns, tighter spacing).
@@ -727,6 +727,14 @@ export function flattenTask(t: ExportTask, lessonStyle: import('./lessonStyle').
       case 'textBox':
       case 'reveal':
       case 'revealBox': {
+        // A reveal box is closed until a learner opens it, so what it hides goes with the answers, not on the
+        // learners' page, unless the teacher chose the page (On paper, in its settings). Collab prints it open.
+        if (node.type !== 'textBox' && !t.openBoxes && a.paper !== 'page') {
+          const words = (x: JSONContent): string => x.text ?? (x.content ?? []).map(words).filter(Boolean).join(['doc', 'reveal', 'revealBox', 'bulletList', 'orderedList', 'listItem', 'table', 'tableRow'].includes(x.type ?? '') ? ' ' : '');
+          const text = words(node).replace(/\s+/g, ' ').trim();
+          if (text) answers.push({ n: 0, label: String(a.label ?? a.title ?? '').trim() || 'Answer', text });
+          return;
+        }
         const inner: Block[] = [];
         const prev = cur;
         cur = inner;
@@ -985,7 +993,8 @@ export function flattenTask(t: ExportTask, lessonStyle: import('./lessonStyle').
     const others = all.some((b) => (b.kind === 'p' && b.runs.some((r) => r.num !== undefined)) || b.kind === 'match');
     if (numbered.length === 1 && !others) {
       delete numbered[0].n;
-      if (answers[0]) answers[0].label = '';
+      const own = answers.find((x) => x.n > 0) ?? answers[0];
+      if (own) own.label = '';
     }
   }
   if (glossary.length) blocks.push({ kind: 'glossary', items: glossary.map(({ word, d }) => ({ word: word.trim(), d })) });
@@ -993,7 +1002,7 @@ export function flattenTask(t: ExportTask, lessonStyle: import('./lessonStyle').
   const icons = lessonStyle === 'young' ? youngIcons(t.print?.icon && t.print.icon !== 'same' ? t.print.icon : t.ylIcon, t.content, instructions) : [];
   const icon = icons[0] ?? null;
   const breakBefore = t.print?.breakBefore === 'column' || t.print?.breakBefore === 'page' ? t.print.breakBefore : undefined;
-  return { ...(breakBefore ? { breakBefore } : {}), ...(t.print?.place === 'sheet' || t.print?.place === 'lesson' ? { place: t.print.place } : {}), ...(t.identity ? { identity: t.identity } : {}), ...(t.id ? {id:t.id} : {}), ...(t.family ? {family:t.family} : {}), ...(online.length ? { online: [...new Set(online)] } : {}), ...(icon ? { icon, icons } : {}), title: t.title, variant: t.variant ?? undefined, instructions, ...(instrRuns?.length ? { instrRuns } : {}), ...(t.notes?.trim() ? { notes: t.notes.trim() } : {}), ...(t.notesDoc?.content?.length ? { notesDoc: t.notesDoc } : {}), ...(mediaUsed.length ? { media: mediaUsed } : {}), blocks, answers, marks, ...(activities.length ? { activities, activityBlocks, ...(Object.keys(activityRuns).length ? { activityRuns } : {}) } : {}), ...(cutouts.length ? { cutouts } : {}) };
+  return { ...(breakBefore ? { breakBefore } : {}), ...(t.print?.place === 'sheet' || t.print?.place === 'lesson' ? { place: t.print.place } : {}), ...(t.identity ? { identity: t.identity } : {}), ...(t.fromHub ? { fromHub: true } : {}), ...(t.id ? {id:t.id} : {}), ...(t.family ? {family:t.family} : {}), ...(online.length ? { online: [...new Set(online)] } : {}), ...(icon ? { icon, icons } : {}), title: t.title, variant: t.variant ?? undefined, instructions, ...(instrRuns?.length ? { instrRuns } : {}), ...(t.notes?.trim() ? { notes: t.notes.trim() } : {}), ...(t.notesDoc?.content?.length ? { notesDoc: t.notesDoc } : {}), ...(mediaUsed.length ? { media: mediaUsed } : {}), blocks, answers, marks, ...(activities.length ? { activities, activityBlocks, ...(Object.keys(activityRuns).length ? { activityRuns } : {}) } : {}), ...(cutouts.length ? { cutouts } : {}) };
 }
 
 // The lesson as printed: section headings followed by their tasks. A section is kept only
@@ -1428,7 +1437,7 @@ export async function lessonDocx(title: string, items: WsItem[], opts: Options):
   }
   const SIZES: Record<string, { width: number; height: number }> = { A4: { width: 11906, height: 16838 }, Letter: { width: 12240, height: 15840 }, A5: { width: 8391, height: 11906 } };
   // Who made it, at the end of the worksheet.
-  const cr = credit();
+  const cr = credit(hubShare(tasks));
   body.push(new Paragraph({ spacing: { before: 360, after: 40 }, border: { top: { style: BorderStyle.SINGLE, size: 4, color: 'D6D3CD', space: 6 } }, children: [new TextRun({ text: cr.by, font: SANS, size: S(14), bold: true, color: '4B4843' })] }));
   body.push(new Paragraph({ spacing: { after: 0 }, children: [new TextRun({ text: cr.note, font: SANS, size: S(13), color: '6F6A64' })] }));
   const doc = new Document({
