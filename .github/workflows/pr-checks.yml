@@ -128,6 +128,8 @@ jobs:
         run: npm run build:information-gap
       - name: Install Chromium
         run: npx playwright install --with-deps chromium
+      - name: Release making the Resource Hub's worksheet pictures again
+        run: npx --yes firebase-tools@14 emulators:exec --only firestore,auth --config firebase.ai-usage.json --project demo-hub-publish 'node test/hub-pictures.mjs'
       - name: PDF OCR, repeated-match search and searchable download
         run: node test/pdf-ocr.mjs
       - name: Communicative teacher and learner journeys and print exports (Firebase simulated)
@@ -184,6 +186,8 @@ jobs:
 
       - name: Resource Hub fits each class, Adapt for my class and Hub ideas in tasks (Firebase and AI simulated)
         run: node test/hub-fit-ui.mjs
+      - name: Resource Hub worksheet pictures and teacher's notes are the printed pages (Firebase simulated)
+        run: node --test test/teacher-notes.test.mjs && node test/hub-pages-ui.mjs
 
       - name: Find someone who, surveys and cue cards as a summary in the task, taught live (Firebase simulated)
         run: node test/communicative-summary.mjs
