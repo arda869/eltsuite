@@ -11,8 +11,11 @@
 .mini-say b { font-weight: 600; overflow-wrap: anywhere; }
 .mini-say small { font-size: 12px; line-height: 16px; color: var(--muted); }
 .mini-acts { display: flex; }
-.mini-hear, .mini-acts button { display: grid; place-items: center; flex: none; width: 30px; height: 30px; padding: 0; border: 0; border-radius: 8px; background: none; color: var(--muted); cursor: pointer; }
-.mini-hear { background: color-mix(in srgb, var(--accent) 12%, transparent); color: var(--accent-strong); border-radius: 50%; }
+.mini-play, .mini-acts button { display: grid; place-items: center; flex: none; width: 30px; height: 30px; padding: 0; border: 0; border-radius: 8px; background: none; color: var(--muted); cursor: pointer; }
+.mini-play { background: color-mix(in srgb, var(--accent) 12%, transparent); color: var(--accent-strong); border-radius: 50%; }
 .mini-acts button:hover { background: color-mix(in srgb, var(--ink) 7%, transparent); color: var(--ink); }
 .mini-sounds li button:disabled { opacity: 0.45; cursor: default; }
 .mini-sounds li button:focus-visible { outline: 2px solid var(--accent-strong); outline-offset: -2px; }
+.mini-syllables { display: grid; gap: 8px; justify-items: start; margin: 8px 0 16px; }
+.mini-syllables .hint { margin: 0; }
+.mini-wrong { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; font-size: 13px; color: var(--wrong); }

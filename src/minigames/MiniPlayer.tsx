@@ -251,7 +251,7 @@ export function MiniPlayer({ game, onAnswer, onDone, start = false, saved, onPla
   }, [over, play, inside]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const pause = () => { asking.current++; voice.current?.stop(); const p = now.current.play; if (p && !p.d) commit(p.z ? goOn(p, now.current.clock()) : pausePlay(p, now.current.clock())); };
-  const hear = () => { const on = !loud; setLoud(on); sounds.current!.on = on; if (on) { sounds.current!.play('tap'); setReading(false); setFlash(''); if (kind.listen) { voiceNow().warm(); if (inside && kind.listen === true) listen(); } } else { asking.current++; voice.current?.stop(); } };
+  const hear = () => { const on = !loud; setLoud(on); sounds.current!.on = on; if (on) { sounds.current!.play('tap'); now.current.reading = false; setReading(false); setFlash(''); if (kind.listen) { voiceNow().warm(); if (inside && kind.listen === true) listen(); } } else { asking.current++; voice.current?.stop(); } };
   // Somebody else began the game, and the browser waited for a press here before it would make a sound.
   const wake = () => { if (!waiting) return; setWaiting(false); voice.current?.warm(); if (kind.listen === true) listen(); };
   const read = () => { now.current.reading = true; setReading(true); voice.current?.stop(); listen(); };
