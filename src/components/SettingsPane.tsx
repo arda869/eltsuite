@@ -6,10 +6,10 @@ import './settings-pane.css';
 // editor and Collab use this one, with the same divider (PaneResizer.tsx), the same button that folds it away
 // (PanelToggles.tsx) and the same slide (panel-motion.css), in a `.lesson-layout`.
 export const PANE_WIDTHS = { left: 220, right: 300 };
-type Props = { label: string; /** Stands in place of the tabs until it is closed (a document's version history). */ front?: ReactNode } & ComponentProps<typeof ElementTabs>;
-export function SettingsPane({ label, front, off, ...tabs }: Props) {
+type Props = { label: string; /** Stands in place of the tabs until it is closed (a document's version history). */ front?: ReactNode; /** Escape on the tabs: back to the writing. */ leave?: () => void } & ComponentProps<typeof ElementTabs>;
+export function SettingsPane({ label, front, off, leave, ...tabs }: Props) {
   return (
-    <aside className={'task-side folds' + (front ? ' has-front' : '')} aria-label={label}>
+    <aside className={'task-side folds' + (front ? ' has-front' : '')} aria-label={label} onKeyDown={leave && ((e) => { if (e.key === 'Escape' && !e.defaultPrevented && (e.target as Element).closest('.el-tabs')) { e.preventDefault(); leave(); } })}>
       {front}
       <ElementTabs {...tabs} off={off || !!front} />
     </aside>

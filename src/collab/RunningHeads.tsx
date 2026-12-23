@@ -49,7 +49,8 @@ export function useRunningHeads({ session, layout, setLayout, body, canEdit, den
   const held = useRef<{ top: number; until: number } | null>(null);
   const setPane = (on: boolean) => { const el = document.querySelector('.pg-hf-edit > .pg-hf'); held.current = el ? { top: el.getBoundingClientRect().top, until: Date.now() + 1500 } : null; setPaneOpen(on); };
   // The options are a tab of the pane at the right: it opens for them. With no pane (a narrow screen) they are a panel.
-  const showOptions = () => { const t = elementTab(); if (t.host || t.open) { frontElementTab(true); t.open?.(); } else setPane(true); };
+  const [optionsAsked, setOptionsAsked] = useState(0);
+  const showOptions = () => { const t = elementTab(); setOptionsAsked((n) => n + 1); if (t.host || t.open) { frontElementTab(true); t.open?.(); } else setPane(true); };
   const [editor, setEditor] = useState<Editor | null>(null);
   const [request, setRequest] = useState<Request | null>(null);
   const [heights, setHeights] = useState<Record<string, number>>({});
@@ -140,7 +141,7 @@ export function useRunningHeads({ session, layout, setLayout, body, canEdit, den
     setLayout({ ...rest, hfRich: true, headerDistance: headerDistance(l), footerDistance: footerDistance(l), pageNumberStart: startOf(l), numberFormat: l.numberFormat ?? 'n', firstDifferent: !!l.firstDifferent, evenDifferent: !!l.evenDifferent });
     replaceRunning(doc, next);
   };
-  return { doc, session, layout, setLayout, running, ctx, canEdit, denied, at, setAt, start, close, write, request, pane, setPane, showOptions, editor, setEditor, held, setHeight, pages, setPages, pageRun, count, keyAt, box, shape, setNumbered, setSame, restore, numbered: isNumbered(running), me, color, space, point, distance: { header: headerDistance(layout), footer: footerDistance(layout) } };
+  return { doc, session, layout, setLayout, running, ctx, canEdit, denied, at, setAt, start, close, write, request, pane, setPane, showOptions, optionsAsked, editor, setEditor, held, setHeight, pages, setPages, pageRun, count, keyAt, box, shape, setNumbered, setSame, restore, numbered: isNumbered(running), me, color, space, point, distance: { header: headerDistance(layout), footer: footerDistance(layout) } };
 }
 
 // ------------------------------------------------------------------ a header or footer to read

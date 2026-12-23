@@ -44,7 +44,8 @@ try {
   await d.waitForLoadState('networkidle').catch(() => {}); // the dev server prepares packages and reloads once
   // A file as it was before documents had a size of their own.
   const older = (p, id) => p.evaluate((id) => { const fs = JSON.parse(localStorage.getItem('mockfs')); delete fs['sharedDocs/' + id].textSize; localStorage.setItem('mockfs', JSON.stringify(fs)); }, id);
-  const size = (p = d) => p.getByRole('textbox', { name: 'Font size', exact: true }).inputValue();
+  const bar = (p = d) => p.getByRole('toolbar', { name: 'Formatting', exact: true });
+  const size = (p = d) => bar(p).getByRole('textbox', { name: 'Font size', exact: true }).inputValue();
   const write = (p = d) => p.evaluate(() => {
     const L = 'Markets are places where people meet as well as shop. In many towns the weekly market is the busiest day of all. ', t = (text) => [{ type: 'text', text }];
     const cell = (text) => ({ type: 'tableCell', content: [{ type: 'paragraph', content: t(text) }] });
@@ -71,11 +72,11 @@ try {
   assert.ok(Math.abs(gap - 96) < 1.5, 'the text starts at the top margin: ' + gap);
   // Its size steps to whole points, and Page setup has it.
   await d.keyboard.press('ControlOrMeta+a');
-  await d.getByRole('button', { name: 'Increase font size', exact: true }).click();
+  await bar().getByRole('button', { name: 'Increase font size', exact: true }).click();
   await until(async () => (await size()) === '11', 'a step up is 11');
   await d.keyboard.press('ControlOrMeta+z');
   await until(async () => (await size()) === '10.5', 'undone');
-  await d.getByRole('button', { name: 'Decrease font size', exact: true }).click();
+  await bar().getByRole('button', { name: 'Decrease font size', exact: true }).click();
   await until(async () => (await size()) === '10', 'a step down is 10');
   await d.keyboard.press('ControlOrMeta+z');
   await menuPick(d, 'File', 'Page setup…');

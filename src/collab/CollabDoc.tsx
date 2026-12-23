@@ -970,8 +970,8 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
       {docked && (writing || paneOpen) && <div className="panel-toggles"><PanelToggle side="right" open={paneOpen} onClick={togglePane} label="the side panel" /></div>}
       {paneOpen && <PaneResizer side="right" width={paneWidth} onWidth={(w) => panes.set('right', Math.max(PANE_WIDTHS.right, w))} onReset={() => panes.reset('right')} />}
       {docked && (writing
-        ? <SettingsPane label="Side panel" first="Text" off={!paneOpen} front={paneFront} also={{ name: `Comments${sugg.length + open.length ? ` (${sugg.length + open.length})` : ''}`, on: side !== 'none', pick: (on) => (on ? showNotes() : showText()), children: <div className="cd-side">{commentsBody()}</div> }}>
-            {(paneOpen || panels.moving) && side === 'none' && <TextPane editor={writingIn} layout={layout} setLayout={setLayout} canEdit={eff === 'edit'} running={inRunning} paged={paged} onUpdateStyle={updateStyle} />}
+        ? <SettingsPane label="Side panel" first="Text" leave={() => writingIn?.view.focus()} off={!paneOpen} front={paneFront} also={{ name: `Comments${sugg.length + open.length ? ` (${sugg.length + open.length})` : ''}`, on: side !== 'none', pick: (on) => (on ? showNotes() : showText()), children: <div className="cd-side">{commentsBody()}</div> }}>
+            {(paneOpen || panels.moving) && side === 'none' && !(elTab.front && elTab.name !== null) && <TextPane editor={writingIn} layout={layout} setLayout={setLayout} canEdit={eff === 'edit'} running={inRunning} paged={paged} onUpdateStyle={updateStyle} />}
           </SettingsPane>
         : <SettingsPane label="Side panel" first="Comments" off front={paneFront}><div className="cd-side">{commentsBody()}</div></SettingsPane>)}
     </div>

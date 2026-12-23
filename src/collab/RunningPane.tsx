@@ -19,6 +19,8 @@ export function RunningPane({ hf, docked = false }: { hf: RunHeads; /** The page
   const title = runLabel(layout, part, page, run.own[part] ? run.section : -1);
   // Its tab, until a table in the header is chosen; then the table's, and this one again after it.
   useEffect(() => { chooseElement(owner, title); frontElementTab(true); return () => chooseElement(owner, null); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  // Asked for with its button while a table in the header is chosen: its tab again.
+  useEffect(() => { if (hf.optionsAsked) { chooseElement(owner, title); frontElementTab(true); } }, [hf.optionsAsked]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (tab.owner === owner) chooseElement(owner, title);
     else if (tab.name === null) { chooseElement(owner, title); frontElementTab(true); }

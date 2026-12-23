@@ -160,8 +160,9 @@ try {
   await d.evaluate(() => { const ed = document.querySelector('.pg-text .ProseMirror').editor; let pos = 0, k = 0; ed.state.doc.forEach((n, p) => { if (k++ === 12) pos = p + 1; }); ed.commands.setTextSelection(pos); });
   await menuPick(d, 'Insert', 'Break', 'Section break');
   await d.locator('.pg-text .doc-section').waitFor();
-  const last = (await d.locator('.pg-sheet').count()) - 1;
-  await d.mouse.dblclick(...await zone(last, 'bottom'));
+  // An empty footer takes less room, so the last page is asked for each time.
+  const lastPage = async () => { let sheetsNow = -1; await until(async () => { const n = await d.locator('.pg-sheet').count(), same = n === sheetsNow; sheetsNow = n; if (!same) await d.waitForTimeout(700); return same; }, 'the pages are laid out'); return sheetsNow - 1; };
+  await d.mouse.dblclick(...await zone(await lastPage(), 'bottom'));
   await footer.waitFor();
   await d.locator('.pg-run-quick').getByRole('button', { name: 'Options', exact: true }).click();
   const same = pane.getByRole('checkbox', { name: 'Same as the section before', exact: true });
@@ -169,7 +170,7 @@ try {
   await same.uncheck();
   await until(async () => /^Footer, section 2$/.test(await d.locator('.pg-run-tag').innerText()) || d.locator('.pg-run-tag').innerText(), 'then it has its own');
   await d.keyboard.press('Escape'); if (await footer.count()) await d.keyboard.press('Escape');
-  await d.mouse.dblclick(...await zone(last, 'bottom'));
+  await d.mouse.dblclick(...await zone(await lastPage(), 'bottom'));
   await footer.click(); await toEnd(); await d.keyboard.type(' · Answers');
   await until(async () => { const t = await feet(); return (/Answers$/.test(t.at(-1)) && !t[0].includes('Answers')) || t; }, 'only its pages change');
   await d.keyboard.press('Escape');
@@ -201,7 +202,7 @@ try {
   assert.equal(await tabOf('Text').count(), 1, 'the text’s own tab beside it');
   const optionsBox = await sizeOf(panel), page = await sizeOf(htable);
   await htable.locator('td').first().click();
-  await tabOf('Table').click();
+  await d.locator('.el-quick').getByRole('button', { name: 'Settings', exact: true }).click();
   const settings = panel.getByLabel('Table settings', { exact: true });
   await settings.waitFor();
   assert.equal(await d.locator('body > .el-win.el-sheet').count(), 0, 'nothing beside the pane'); assert.equal(await pane.count(), 0, 'one at a time');
@@ -229,8 +230,10 @@ try {
   assert.ok(await pane.isVisible()); assert.ok(!(await panel.locator('.cd-side').isVisible()));
   await d.getByRole('button', { name: 'Comments and suggestions', exact: true }).first().click();
   await panel.locator('.cd-side').waitFor();
-  await tabOf('Header').click();
-  await d.keyboard.press('Escape'); if (await header.count()) await d.keyboard.press('Escape');
+  await tabOf('Header').click(); await tabOf('Header').focus();
+  await d.keyboard.press('Escape');
+  await until(() => d.evaluate(() => !!document.activeElement?.closest('.pg-hf-edit .ProseMirror')), 'Escape in the pane goes back to the header');
+  await d.keyboard.press('Escape'); await d.waitForTimeout(300); if (await header.count()) await d.keyboard.press('Escape');
   await until(async () => (await header.count()) === 0, 'Escape goes back to the text');
   await d.waitForTimeout(500);
 
