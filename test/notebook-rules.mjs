@@ -154,6 +154,30 @@ try {
   await assertFails(getDoc(M(other, 'm1')));
   await assertFails(deleteDoc(M(leo, 'm1')));
 
+  // ---- files: teachers add them, the class downloads them
+  const F = (u, id) => doc(u.fs, 'classes/c1/nbFiles', id), part = (by, more = {}) => ({ by, page: 'p1', part: 0, size: 3, data: 'AAAA', at: 1, ...more });
+  await assertSucceeds(setDoc(F(co, 'f_p0'), part('co'))); await assertFails(setDoc(F(mia, 'g_p0'), part('mia')));
+  await assertFails(setDoc(F(teacher, 'g_p0'), part('teacher', { data: 'A'.repeat(900) }))); // its size is what storage counts
+  await assertFails(setDoc(F(viewer, 'g_p0'), part('viewer')));
+  await assertSucceeds(getDoc(F(leo, 'f_p0'))); await assertFails(getDocs(collection(leo.fs, 'classes/c1/nbFiles')));
+  await assertFails(getDoc(F(other, 'f_p0'))); await assertFails(getDoc(F(stranger, 'f_p0'))); await assertFails(deleteDoc(F(mia, 'f_p0')));
+
+  // ---- earlier versions: kept by anyone writing on the page, read and deleted by teachers
+  const V = (u, id) => doc(u.fs, 'classes/c1/nbVersions', id), D = (u, id) => doc(u.fs, 'classes/c1/nbVersionData', id);
+  const ver = (by, more = {}) => ({ page: 'p1', at: Date.now(), by, who: 'Mia', ...more }), dat = (by, more = {}) => ({ page: 'p1', at: Date.now(), by, s: 'AAAA', size: 3, ...more });
+  await assertSucceeds(setDoc(V(mia, 'v1'), ver('mia'))); await assertSucceeds(setDoc(D(mia, 'v1'), dat('mia')));
+  await assertFails(setDoc(V(leo, 'v1'), ver('leo'))); // kept once
+  await assertFails(setDoc(V(mia, 'v2'), ver('leo')));
+  await assertFails(setDoc(V(mia, 'v2'), ver('mia', { page: 'p3' }))); // a page they can't see
+  await assertFails(setDoc(V(mia, 'v2'), ver('mia', { at: Date.now() + 4e9 }))); // it would outstay its 30 days
+  await assertFails(setDoc(D(mia, 'v2'), dat('mia', { s: 'A'.repeat(900) }))); // its size is what storage counts
+  await assertFails(setDoc(V(other, 'v2'), ver('other'))); await assertFails(setDoc(V(viewer, 'v2'), ver('viewer')));
+  await assertFails(getDoc(D(mia, 'v1'))); await assertFails(getDocs(collection(mia.fs, 'classes/c1/nbVersions'))); await assertFails(deleteDoc(D(mia, 'v1')));
+  await assertSucceeds(getDoc(D(viewer, 'v1'))); await assertFails(deleteDoc(D(viewer, 'v1')));
+  await assertSucceeds(getDocs(query(collection(co.fs, 'classes/c1/nbVersions'), where('page', '==', 'p1'))));
+  await assertFails(getDoc(D(other, 'v1'))); await assertFails(getDoc(D(stranger, 'v1')));
+  await assertSucceeds(deleteDoc(D(co, 'v1'))); await assertSucceeds(deleteDoc(V(teacher, 'v1')));
+
   // ---- a lesson renamed or hidden: its section follows
   await admin.doc('classes/c1/items/i1').update({ title: 'Past simple 2', hidden: true });
   assert.deepEqual(await followLesson(admin, realtime, 'c1', 'i1'), { shown: false });
@@ -189,17 +213,21 @@ try {
   const put = async (id, sid, more) => { await c3.collection('nbPages').doc(id).set(page('teacher', sid, more)); await c3.collection('nbMedia').doc(`${id}-pic`).set({ by: 'teacher', page: id, type: 'image/jpeg', size: 1000, data: 'x', at: 1 }); await realtime.ref(`notebookPages/c3/${id}/u/a`).set(change('teacher')); await realtime.ref(`notebookFlags/c3/p/${id}`).set({ s: sid, by: 'teacher' }); };
   for (const [id, more] of Object.entries({ kept: { deletedAt: null }, binned: { deletedAt: now - 1000 }, old: { deletedAt: old }, asked: { deletedAt: now - 1000, purgeRequestedAt: now } })) await put(id, 's1', more);
   await put('gone1', 's2', { deletedAt: old });
+  const kept = (id, page, at) => Promise.all([c3.collection('nbVersions').doc(id).set({ page, at, by: 'teacher', who: 'Ada' }), c3.collection('nbVersionData').doc(id).set({ page, at, by: 'teacher', s: 'AAAA', size: 7 })]);
+  await kept('new', 'kept', now - 1000); await kept('past', 'kept', old); await kept('itspage', 'old', now - 1000);
   await c3.collection('nbSections').doc('s1').set(section('teacher', { deletedAt: old })); // it still has pages, so it waits for them
   await c3.collection('nbSections').doc('s2').set(section('teacher', { deletedAt: old }));
   await realtime.ref('notebookFlags/c3/s/s2').set({ by: 'teacher', h: true });
-  assert.equal(await notebookBytes(c3), 5000);
+  for (const p of ['kept', 'old']) await c3.collection('nbFiles').doc(`${p}_p0`).set(part('teacher', { page: p }));
+  assert.equal(await notebookBytes(c3), 5027);
   assert.equal(await purgeFileBin(admin, realtime, now), 3);
   assert.deepEqual((await c3.collection('nbPages').get()).docs.map((d) => d.id), ['binned', 'kept']);
   assert.deepEqual((await c3.collection('nbMedia').get()).docs.map((d) => d.id), ['binned-pic', 'kept-pic']);
   assert.deepEqual((await c3.collection('nbSections').get()).docs.map((d) => d.id), ['s1']);
   assert.deepEqual(Object.keys((await realtime.ref('notebookPages/c3').get()).val()), ['binned', 'kept']);
   assert.deepEqual((await realtime.ref('notebookFlags/c3').get()).val(), { p: { binned: { by: 'teacher', s: 's1' }, kept: { by: 'teacher', s: 's1' } } });
-  assert.equal(await notebookBytes(c3), 2000);
+  assert.equal(await notebookBytes(c3), 2010);
+  for (const c of ['nbVersions', 'nbVersionData']) assert.deepEqual((await c3.collection(c).get()).docs.map((d) => d.id), ['new']);
   assert.equal(await purgeFileBin(admin, realtime, now), 0);
   console.log('Class notebook rules: passed');
 } finally { await env.cleanup(); }

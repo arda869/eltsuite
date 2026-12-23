@@ -1891,6 +1891,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
   const titleField = !item ? '…' : titleEditable ? <FileName key={itemId} label="Lesson title" value={item.title} onSave={(title) => (isFile ? updateDoc(doc(db, 'sharedDocs', itemId), { title }) : updateItem(classId, itemId, { title }))} /> : item.title;
   const saveProblem = status === 'error' || status === 'waiting';
   const saveState = <SaveState className={status === 'saved' ? '' : status} status={status === 'saved' ? 'saved' : saveProblem ? 'problem' : 'pending'}>{status === 'waiting' ? 'Waiting for connection' : 'Not saved'}<button type="button" className="btn small-btn" onClick={() => void flush()}>Retry save</button></SaveState>;
+  const notebookBtn = canNotebook && <IconBtn icon="notebook" label="Notebook" className="cnb-open" active={nb.open} aria-pressed={nb.open} onClick={() => void flush().then((ok) => { if (ok) nb.toggle(); })} />;
   return (
     <ClassAvatarsContext.Provider value={classAvatars}>
     <ToolRowContext.Provider value={toolRow ? rowHost : null}>
@@ -1921,7 +1922,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
         {/* While teaching, AI tools move into ••• (board 09). Building the lesson, they are in Tools. */}
         {!preview && !teachScreen && !menuBar && <details className="lesson-support-tools" ref={aiMenuRef} onToggle={e => placeActionsMenu(e.currentTarget)}><summary aria-label="Actions" data-tip="Actions"><AiMark /> <span className="tbar-label">Actions</span></summary><div className="lesson-support-actions"><ActionsPanel tiles={actionTiles} onChosen={() => { if (aiMenuRef.current) aiMenuRef.current.open = false; }} footnote={mode === 'edit' && !boardView && !task ? 'Select a task to edit it, differentiate it or check how learners did on it.' : undefined} /></div></details>}
         {!viewer && mode === 'edit' && !teachingHere && item?.type === 'lesson' && !menuBar && <LessonSuiteScriptMenu onLesson={() => openSuiteStructure('activity')} disabled={!tasks.length} />}
-        {canNotebook && <IconBtn icon="notebook" label="Notebook" className="cnb-open" active={nb.open} aria-pressed={nb.open} onClick={() => void flush().then((ok) => { if (ok) nb.toggle(); })} />}
+        {!menuBar && notebookBtn}
         {/* The ••• menu's rows are all in the lesson's menus (File, Teach, Language, Help) while building it. */}
         {!menuBar && <div className="menu-anchor" ref={exportRef}>
           <IconBtn icon="more" label="More: groups, export, shortcuts" aria-expanded={exportOpen} aria-haspopup="menu" active={exportOpen} onClick={() => setExportOpen((v) => !v)} />
@@ -1967,6 +1968,8 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
         </div>}
         </span>
         <span className="topbar-right">
+          {/* Beside the menus it would take their room; with them it goes to the right, with “As a learner”. */}
+          {menuBar && notebookBtn}
           {offlineBusy && <span role="status">Preparing offline lesson…</span>}
           {!viewer && !teachingHere && canTryAsLearner(lessonMode) && (
             <IconBtn icon="revealAll" label="As a learner" className="as-learner-btn" active={mode === 'preview'} onClick={() => void changeMode(mode === 'preview' ? 'edit' : 'preview')} />

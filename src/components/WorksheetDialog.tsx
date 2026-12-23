@@ -20,6 +20,7 @@ import { WinActions, Window } from './Window';
 import type { ClassDoc, Item } from '../lib/classes';
 import { PdfPreview } from './PdfPreview';
 import { PrintPreview } from './PrintPreview';
+import { PrintChoice, PrintTick } from './PrintChoices';
 import { pdfName, worksheetPdf } from '../lib/pdfMake';
 
 
@@ -226,20 +227,7 @@ export function WorksheetDialog({ classId, itemId, learner, onClose }: { classId
       setBusy('');
     }
   };
-  const tick = (label: string, on: boolean, set: () => void, about?: string) => (
-    <label className="ws-tick">
-      <input type="checkbox" checked={on} onChange={set} />
-      <span>{label}{about && <small>{about}</small>}</span>
-    </label>
-  );
-  const choice = <T extends string | boolean>(name: string, said: string, value: T, set: (v: T) => void, all: [T, string][]) => (
-    <div className="ws-row">
-      <span aria-hidden="true">{name}</span>
-      <span className="sh-switch" role="radiogroup" aria-label={said}>
-        {all.map(([v, words]) => <button key={String(v)} type="button" role="radio" aria-checked={value === v} className={value === v ? 'on' : ''} onClick={() => set(v)}>{words}</button>)}
-      </span>
-    </div>
-  );
+  const tick = (label: string, on: boolean, set: () => void, about?: string) => <PrintTick label={label} about={about} on={on} onChange={set} />;
   const ready = !!lesson && !loadError && visible.length > 0;
   return (
     <>
@@ -276,8 +264,8 @@ export function WorksheetDialog({ classId, itemId, learner, onClose }: { classId
               <fieldset className="ws-group">
                 <legend>Look</legend>
                 {!learner && <DensityControl value={density} onChange={setDensity} />}
-                {choice('Colour', 'Print in colour or black and white', mono, setMono, [[false, 'Colour'], [true, 'Black and white']])}
-                {choice('Text size', 'Text size', size, setSize, [['standard', 'Standard'], ['large', 'Large'], ['xl', 'Extra large']])}
+                <PrintChoice name="Colour" said="Print in colour or black and white" value={mono} set={setMono} all={[[false, 'Colour'], [true, 'Black and white']]} />
+                <PrintChoice name="Text size" said="Text size" value={size} set={setSize} all={[['standard', 'Standard'], ['large', 'Large'], ['xl', 'Extra large']]} />
                 {tick('Clearer font', clear, () => setClear(!clear), 'Easier to read with dyslexia.')}
               </fieldset>
               <fieldset className="ws-group">

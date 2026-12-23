@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { collection, doc, getDoc, getDocs } from 'firebase/firestore';
+import { collection, doc, getDoc, getDocs, query, where } from 'firebase/firestore';
 import { db } from '../lib/firebase';
 import { useAuth } from '../lib/auth';
 import { useTeacherClasses } from '../lib/coteach';
@@ -13,6 +13,7 @@ import { useOrgs, useSuper, useTeachers } from '../lib/admin';
 import { useColleagues } from '../lib/sharing';
 import { usePublishedHubResources } from '../resourceHub/usePublishedHubResources';
 import { kvGet, kvSet } from './kv';
+import { letIn, pageWords } from '../notebook/words';
 import { keptEdits } from '../pdf/edit/records';
 import { scanEdits, textNow } from '../pdf/edit/scan';
 import { classScriptText, needsClassScript } from '../lib/classScripts';
@@ -199,6 +200,30 @@ export function useSearchIndex(active: boolean): { entries: Indexed[]; status: s
     return () => { live = false; work('classes', false); };
   }, [active, classKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // The pages of class notebooks: a teacher's classes, or the learner's own class and what its teachers show.
+  const [nbEntries, setNbEntries] = useState<Entry[]>([]);
+  const ownClass = profile?.role === 'learner' ? profile.classId : '';
+  const nbKey = teacher ? classKey : ownClass;
+  useEffect(() => {
+    if (!active || !nbKey) return;
+    let live = true;
+    work('class notebooks', true);
+    const out: Entry[] = [];
+    void each(nbKey.split(','), 4, async (c) => {
+      const at = (name: string) => { const all = collection(db, 'classes', c, name); return getDocs(ownClass ? query(all, where('shown', '==', true)) : all); };
+      const [pages, sections] = await Promise.all([at('nbPages'), at('nbSections')]);
+      const named = new Map(sections.docs.map((s) => [s.id, String(s.get('title') ?? '')])), cls = classes?.find((x) => x.id === c)?.name;
+      const here = pages.docs.filter((p) => !p.get('deletedAt'));
+      if (here.length && uid) await letIn(c, uid);
+      await each(here, 6, async (p) => {
+        const sid = String(p.get('sid') ?? ''), words = await pageWords(c, p.id).catch(() => ({ notes: '', pictures: '' }));
+        out.push({ key: `nb:${c}:${p.id}`, group: 'Class notebooks', title: String(p.get('title') || 'Untitled page'), sub: [cls, named.get(sid)].filter(Boolean).join(' · '), text: [words.notes, words.pictures].filter(Boolean).join('\n'), keys: 'class notebook notes page',
+          to: `${ownClass ? '/notebook?' : `/class/${c}?tab=notebook&`}section=${encodeURIComponent(sid)}&page=${encodeURIComponent(p.id)}`, at: Number(p.get('at')) || undefined, icon: 'notebook' });
+      });
+    }).then(() => { if (live) { setNbEntries(out); work('class notebooks', false); } });
+    return () => { live = false; work('class notebooks', false); };
+  }, [active, nbKey, uid]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const entries = useMemo(() => {
     const out: Entry[] = [];
     for (const a of SUITE_APPS) if (a.to && (teacher ? !a.only : !a.teacher)) out.push({ key: 'app:' + a.k, group: 'Apps', title: a.name, text: a.about, to: a.to, icon: a.k, keys: OLD_NAMES[a.k] });
@@ -229,9 +254,9 @@ export function useSearchIndex(active: boolean): { entries: Indexed[]; status: s
       const people = Object.entries(c.names).filter(([k]) => k !== me).map(([, v]) => v);
       out.push({ key: 'chat:' + c.id, group: 'Chats', title: c.title || people.join(', ') || 'Chat', sub: c.kind === 'group' ? `${c.members.length} people` : 'Chat', text: people.join(', '), to: `/people?c=${encodeURIComponent(c.id)}`, at: c.lastAt, icon: 'message' });
     }
-    out.push(...msgEntries);
+    out.push(...nbEntries, ...msgEntries);
     return out.map(indexed);
-  }, [teacher, allDocs, textOf, archive, scriptOf, videoEntries, hub.items, classEntries, switched, chats, msgEntries, me, uid, colleagues, isSuper, adminOrgs, allTeachers]);
+  }, [teacher, allDocs, textOf, archive, scriptOf, videoEntries, hub.items, classEntries, nbEntries, switched, chats, msgEntries, me, uid, colleagues, isSuper, adminOrgs, allTeachers]);
 
   const status = busy.length ? `Still looking through your ${busy.join(', ')}…` : '';
   return { entries, status };

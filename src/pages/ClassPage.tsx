@@ -4,7 +4,7 @@ import { tr, useClassTerms } from '../lib/terms';
 import { ask } from '../lib/ask';
 import { Loader } from '../components/Loader';
 import { lazy, Suspense, useEffect, useState } from 'react';
-import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { Link, Navigate, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { collection, doc, onSnapshot } from 'firebase/firestore';
 import { db } from '../lib/firebase';
 import { updateClass, type ClassDoc, type Item, type Topic } from '../lib/classes';
@@ -64,6 +64,9 @@ export function ClassPage() {
   const [portfolio, setPortfolio] = useState(wanted === 'portfolio');
   const [tab, setTab] = useState<Tab>(wanted === 'notebook' ? 'notebook' : wanted === 'discussion' || params.get('thread') ? 'discussion' : wanted === 'reports' ? 'reports' : wanted === 'portfolio' || wanted === 'learners' || params.get('learner') ? 'learners' : 'lessons');
   // Open the Learners tab with the names box ready (the Get started list, an empty class).
+  // Search can open a notebook page of the class that is open already.
+  const visit = useLocation().key;
+  useEffect(() => { if (wanted === 'notebook') setTab('notebook'); }, [visit, wanted]);
   const [addNow, setAddNow] = useState(params.get('add') === '1');
   const [learnerOpen, setLearnerOpen] = useState(params.get('learner') ?? '');
   const [thread, setThread] = useState<string | null>(params.get('thread'));
@@ -235,7 +238,7 @@ export function ClassPage() {
             user && (
               <Suspense fallback={<Loader full label="Opening the notebook" />}>
                 <ClassNotebook classId={c.id} me={{ uid: user.uid, name: profile?.displayName || user.displayName || 'Teacher', teacher: true }} lessons={lessonsInOrder(topics, items)} archived={c.status !== 'active'}
-                  start={{ sid: params.get('section'), pid: params.get('page') }} onPlace={(p) => keepPlace(p, true)} />
+                  start={{ sid: params.get('section'), pid: params.get('page'), at: visit }} onPlace={(p) => keepPlace(p, true)} />
               </Suspense>
             )
           )}

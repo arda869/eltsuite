@@ -286,4 +286,21 @@ export const roomsJourneys = ({ session, axe, BASE, out }) => ({
     const st = await stats(p); need(st.made === 1 && st.joins.length === 1 && !st.leaves.length, 'The window joined again: ' + JSON.stringify(st));
     return s;
   },
+  'Class notebook during a video call: it opens beside the call, whose third tab is the page’s settings': async (b) => {
+    const s = await session(b), { p } = s, d = await lesson(s, BASE);
+    await teach(p, s.at); await here(p, d, { Mia: {}, Leo: {} }); await call(p);
+    const pane = p.locator('.rm-pane');
+    await p.getByRole('button', { name: /^Notebook/ }).first().click();
+    await p.locator('.cnb-lesson .cnb-sheet').waitFor({ timeout: 60000 });
+    need(!(await pane.getByRole('tab', { name: 'Answers', exact: true }).count()), 'The task’s answers are offered while the notebook is open');
+    await pane.getByRole('tab', { name: 'Page', exact: true }).click();
+    await pane.getByRole('heading', { name: 'This page' }).waitFor();
+    await pane.getByRole('button', { name: 'Ruled lines' }).click(); await p.locator('.cnb-sheet.is-ruled').waitFor();
+    await axe(p, 'Class notebook: the page’s settings in a call', out);
+    if (process.env.SHOTS) await p.screenshot({ path: `${process.env.SHOTS}/call-page.png` });
+    await p.getByRole('button', { name: /^Notebook/ }).first().click();
+    await pane.getByRole('tab', { name: 'Answers', exact: true }).waitFor();
+    need((await stats(p)).joins.length === 1, 'Opening the notebook joined the call again');
+    return s;
+  },
 });

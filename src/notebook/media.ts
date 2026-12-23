@@ -32,14 +32,19 @@ async function load(classId: string, id: string): Promise<string> {
   }
   throw new Error('gone');
 }
+/** A picture's own data, or its address when it isn't kept with the notebook. */
+export function pictureData(classId: string, src: string) {
+  if (!src.startsWith('nb:')) return Promise.resolve(src);
+  const k = keyOf(classId, src.slice(3));
+  if (!known.has(k)) known.set(k, load(classId, src.slice(3)));
+  return known.get(k)!.catch((e) => { known.delete(k); throw e; });
+}
 export function usePictureUrl(classId: string, src: string) {
   const [url, setUrl] = useState<string | null>(() => (src.startsWith('nb:') ? '' : src));
   useEffect(() => {
     if (!src.startsWith('nb:')) return setUrl(src);
     let on = true;
-    const k = keyOf(classId, src.slice(3));
-    if (!known.has(k)) known.set(k, load(classId, src.slice(3)));
-    known.get(k)!.then((u) => on && setUrl(u), () => { known.delete(k); if (on) setUrl(null); });
+    pictureData(classId, src).then((u) => on && setUrl(u), () => on && setUrl(null));
     return () => { on = false; };
   }, [classId, src]);
   return url;

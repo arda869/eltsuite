@@ -7,12 +7,12 @@ import { rtdb } from '../lib/firebase';
 // update appended to a list; a client that finds the list long folds it into one snapshot.
 // Who is in the document, and where their cursor is, travels the same way (awareness).
 
-const b64 = (u: Uint8Array) => {
+export const b64 = (u: Uint8Array) => {
   let s = '';
   for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode(...u.subarray(i, i + 0x8000));
   return btoa(s);
 };
-const unb64 = (s: string) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+export const unb64 = (s: string) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
 // A page of a class notebook (src/notebook) is kept in a place of its own, with the class's own rules.
 const placeOf = (key: string) => (key.startsWith('notebookPages/') ? key : `collab/${key.replace(/[.#$[\]]/g, '_')}`);
 export const collabRef = (key: string, sub = '') => ref(rtdb, `${placeOf(key)}${sub ? '/' + sub : ''}`);

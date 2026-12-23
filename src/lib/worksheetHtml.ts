@@ -54,7 +54,7 @@ import { layoutOf } from '../editor/diagramTree';
 // browser before printing, so an exercise is never split between two columns or two pages
 // (unless it is longer than a whole column).
 
-const esc = (s: string) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
+export const esc = (s: string) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 const LET = 'abcdefghijklmnop';
 const SIZES: Record<string, [number, number]> = { A4: [210, 297], Letter: [215.9, 279.4], A5: [148, 210] };
 

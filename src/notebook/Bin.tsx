@@ -22,7 +22,7 @@ export function Bin({ classId, tree, tabs, writes, onOpen, onClose }: { classId:
     <section className="cnb-bin" aria-labelledby="cnb-bin-title">
       <button type="button" className="cnb-to-task" onClick={onClose}><UiIcon name="back" size={16} /><span>Back to the notebook</span></button>
       <h2 id="cnb-bin-title" tabIndex={-1} ref={(el) => { if (el && !el.dataset.seen) { el.dataset.seen = '1'; el.focus({ preventScroll: true }); } }}>Notebook bin</h2>
-      <p className="hint">Deleted pages stay here for {DAYS_KEPT} days, then they’re deleted for good. Only teachers see them. Pictures on them still count towards your storage.</p>
+      <p className="hint">Deleted pages stay here for {DAYS_KEPT} days, then they’re deleted for good. Only teachers see them. Pictures and files on them still count towards your storage.</p>
       {!rows.length ? <p className="cnb-bin-none">Nothing in the bin. Pages and sections you delete will be here for {DAYS_KEPT} days.</p> : (
         <ul className="file-bin-list">
           {rows.map((r) => (
@@ -31,7 +31,7 @@ export function Bin({ classId, tree, tabs, writes, onOpen, onClose }: { classId:
               <span className="file-bin-title"><b>{r.name}</b><span className="hint">{r.about} · {daysLeft(r.at) === 1 ? '1 day left' : `${daysLeft(r.at)} days left`}</span></span>
               {writes && <>
                 <button type="button" className="btn small-btn" disabled={busy} aria-label={`Put back ${r.what}`} onClick={() => void run(r.back)}>Put back</button>
-                <button type="button" className="btn small-btn danger" disabled={busy} aria-label={`Delete ${r.what} for good`} onClick={async () => { if (await ask(`Delete ${r.what} for good? The notes and pictures go too. You can’t undo this.`, { ok: 'Delete for good', danger: true })) await run(r.purge); }}>Delete for good</button>
+                <button type="button" className="btn small-btn danger" disabled={busy} aria-label={`Delete ${r.what} for good`} onClick={async () => { if (await ask(`Delete ${r.what} for good? The notes, pictures and files go too. You can’t undo this.`, { ok: 'Delete for good', danger: true })) await run(r.purge); }}>Delete for good</button>
               </>}
             </li>
           ))}

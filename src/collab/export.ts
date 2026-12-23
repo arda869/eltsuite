@@ -801,6 +801,13 @@ async function wordRunning(D: typeof import('docx'), paper: RunPaper | null, o: 
 // For slides: one text box as HTML, in the default style.
 export const textHtml = (json: JSONContent) => blockHtml(json, EXPORT_DEFAULT, json);
 
+/** Each block of a text as it prints, one by one: a note in a class notebook (src/notebook/printHtml.ts). */
+export async function blockPieces(json: JSONContent, space: string): Promise<string[]> {
+  await prepareDocumentPrint(json, space);
+  numberAll(json, EXPORT_DEFAULT.style);
+  return (json.content ?? []).map((n) => { const html = blockHtml(n, EXPORT_DEFAULT, json); return n.type === 'heading' ? html.replace(/^<h(\d)|h(\d)>$/g, (_m, a, b) => (a ? `<h${a - 1}` : `h${b - 1}>`)) : html; });
+}
+
 // The document as a page of HTML, for the PDF in a folder download.
 export const docBodyHtml = (json: JSONContent, title: string, o: ExportOpts = EXPORT_DEFAULT) => {
   o = layoutOptions(o);

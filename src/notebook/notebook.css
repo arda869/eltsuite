@@ -165,6 +165,14 @@ html[data-theme='dark'] .cnb-text [data-cnb-tag]::before { background: color-mix
 .cnb-pic img { display: block; width: 100%; height: 100%; border-radius: 4px; user-select: none; }
 .cnb-pic:focus-visible, .cnb-pic.is-others { box-shadow: 0 0 0 2px var(--who, var(--ink)); }
 .cnb-pic.is-selected { touch-action: none; }
+/* A note is a frame already: a sound or video in it has no rail of its own */
+.cnb-note .md-node.block-node { margin: 4px 0; padding: 0; box-shadow: none; }
+/* Where the keyboard is among the drawings; the frame round a chosen one shows it */
+.cnb-drawn { position: absolute; z-index: 1; outline: none; pointer-events: none; }
+.cnb-file { display: flex; align-items: center; gap: 12px; box-sizing: border-box; padding: 0 12px; border: 1px solid var(--hair-strong); border-radius: 8px; background: var(--paper); color: var(--ink); font: 14px/1.4 var(--sans); }
+.cnb-file > .ui-icon, .cnb-file > svg { flex: none; }
+.cnb-file-name { flex: 1; min-width: 0; } .cnb-file-name b, .cnb-file-name small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .cnb-file-name b { font-weight: 600; } .cnb-file-name small { color: var(--muted); font-size: 12.5px; }
+.cnb-file .icon-btn { flex: none; width: 36px; height: 36px; color: var(--ink); }
 .cnb-pic-wait { display: grid; place-items: center; height: 100%; padding: 8px; border-radius: 4px; background: var(--surface); color: var(--muted); font-size: 13px; text-align: center; }
 .cnb-credit { position: absolute; left: 0; right: 0; bottom: 0; overflow: hidden; padding: 2px 8px; border-radius: 0 0 4px 4px; background: rgba(38, 36, 32, .62); color: #fff; font-size: 11px; text-overflow: ellipsis; white-space: nowrap; opacity: 0; }
 .cnb-pic:hover .cnb-credit { opacity: 1; }
@@ -179,6 +187,27 @@ html[data-theme='dark'] .cnb-ink.is-marks { opacity: .6; mix-blend-mode: screen;
 .cnb-corner { position: absolute; right: -8px; bottom: -8px; width: 14px; height: 14px; box-sizing: border-box; border: 2px solid var(--ink); border-radius: 50%; background: var(--paper); cursor: nwse-resize; touch-action: none; }
 .cnb-gone { position: absolute; left: 50%; bottom: 16px; z-index: 60; display: flex; align-items: center; gap: 12px; padding: 10px 16px; border-radius: 12px; background: var(--ink); color: var(--on-ink); font-size: 14px; transform: translateX(-50%); }
 .cnb-gone .btn.link { color: inherit; text-decoration: underline; }
+
+/* Find (Find.tsx) */
+.cnb-find { position: absolute; right: 16px; top: 8px; z-index: 35; width: min(400px, calc(100% - 32px)); box-sizing: border-box; padding: 8px; border: 1px solid var(--hair); border-radius: 12px; background: var(--paper); box-shadow: 0 8px 24px rgba(51, 48, 44, .18); }
+.cnb-find-row { display: flex; align-items: center; gap: 4px; }
+.cnb-find-row input { flex: 1; min-width: 0; height: 36px; box-sizing: border-box; padding: 0 12px; border: 1px solid var(--hair-strong); border-radius: 8px; background: var(--paper); color: var(--ink); font: 14px var(--sans); }
+.cnb-find-row input::-webkit-search-cancel-button { display: none; }
+.cnb-find-row .icon-btn { flex: none; width: 30px; height: 30px; color: var(--ink); }
+.cnb-find-row .icon-btn:disabled { color: var(--muted); opacity: .5; }
+.cnb-find-n { flex: none; padding: 0 4px; color: var(--muted); font-size: 13px; white-space: nowrap; }
+.cnb-find-more { max-height: 320px; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--hair); overflow-y: auto; }
+.cnb-find-more h3 { margin: 0 8px 4px; color: var(--muted); font: 600 13px/1.4 var(--sans); }
+.cnb-find-more ul { margin: 0; padding: 0; list-style: none; }
+.cnb-find-more button { display: flex; flex-direction: column; gap: 2px; width: 100%; padding: 8px; border: 0; border-radius: 8px; background: none; color: var(--ink); font: 14px/1.4 var(--sans); text-align: left; cursor: pointer; }
+.cnb-find-more button:hover { background: var(--surface); }
+.cnb-find-more span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .cnb-find-more span, .cnb-find-more b { max-width: 100%; }
+.cnb-find-more small { color: var(--muted); font-size: 12.5px; }
+.cnb-find-more mark { border-radius: 2px; background: #f7dc55; color: #2b2925; }
+.cnb-bar-end > .tool { display: inline-grid; place-items: center; flex: none; width: 30px; height: 30px; padding: 0; border: 0; border-radius: 6px; background: none; color: var(--ink); cursor: pointer; }
+.cnb-bar-end > .tool:hover, .cnb-bar-end > .tool.on { background: color-mix(in srgb, var(--ink) 9%, transparent); }
+::highlight(cnb-find) { background-color: #f7dc55; color: #2b2925; }
+::highlight(cnb-find-now) { background-color: #e08a3c; color: #1d1b18; }
 
 /* The bin (Bin.tsx) */
 .cnb-bin { flex: 1; min-width: 0; padding: 16px 24px 32px; overflow-y: auto; }
@@ -231,3 +260,13 @@ html:root .shell.shell:has(> .cw-page.is-notebook) { box-sizing: border-box; hei
 }
 @media (prefers-reduced-motion: reduce) { .cnb-slide { animation: none; } }
 @media (hover: none) { .cnb-more { opacity: 1; } .cnb-note:not(.is-active, .is-selected) > .cnb-grip { opacity: 0; } }
+
+/* Version history (History.tsx): the page as it was, in the window's right side */
+.versions-dialog:has(.cnb-old) .versions-preview { padding-left: 0; max-height: none; height: min(58vh, 560px); overflow: hidden; }
+.cnb.cnb-old { height: 100%; min-height: 0; border: 0; border-radius: 0; }
+.wn .wn-foot .btn.cnb-old-clear { margin-right: auto; }
+@media (max-width: 720px) {
+  .versions-dialog:has(.cnb-old) .versions-grid { grid-template-columns: 1fr; grid-template-rows: auto 1fr; }
+  .versions-dialog:has(.cnb-old) .versions-list { max-height: 144px; }
+  .versions-dialog:has(.cnb-old) .versions-preview { height: 50vh; border-left: 0; border-top: 1px solid var(--hair); }
+}

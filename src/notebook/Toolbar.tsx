@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
+import { keyLabel } from '../lib/keys';
 import type { Editor } from '@tiptap/react';
 import { Chevron } from '../components/Chevron';
 import { Glyph } from '../components/CommandIcons';
@@ -12,6 +13,7 @@ import { SymbolTool } from '../editor/Symbols';
 import { TextColorTool } from '../editor/TextColor';
 import { EDITOR_COMMANDS, commandName, commandTip, type EditorCommandId } from '../lib/editorCommands';
 import { useToolGate } from '../lib/toolbarPrefs';
+import type { MediaTab } from '../media/MediaDialog';
 import { NbIcon } from './icons';
 import { arrows } from './PageSettings';
 import { TAGS, setTag, tagNow } from './noteText';
@@ -21,12 +23,13 @@ import { INKS, MARKERS, MARKER_SIZES, PEN_SIZES, inkColour, type Tool } from './
 export type BarTab = 'home' | 'insert' | 'draw' | 'view';
 const TABS: [BarTab, string][] = [['home', 'Home'], ['insert', 'Insert'], ['draw', 'Draw'], ['view', 'View']];
 const SHAPES: { f: ShapeKind; label: string }[] = [{ f: 'line', label: 'Line' }, { f: 'arrow', label: 'Arrow' }, { f: 'rect', label: 'Rectangle' }, { f: 'ellipse', label: 'Ellipse' }];
+const SOUND: [MediaTab, string, string][] = [['archive', 'folder', 'My Files'], ['upload', 'upload', 'Upload sound or video'], ['link', 'link', 'YouTube or link'], ['record', 'mic', 'Make a recording'], ['video', 'video', 'Make a video']];
 const STYLES: [string, string, 1 | 2 | 3 | 0][] = [['Text', 'text', 0], ['Heading 1', 'heading', 1], ['Heading 2', 'heading', 2], ['Heading 3', 'heading', 3]];
 
 /** The notebook's bar: four groups of tools, one row at a time. `end`: what stays at the right of the tabs. */
-export function NotebookBar({ page, editor, writes, tool, setTool, tab, setTab, zoom, setZoom, onFit, onNote, onPicture, onDefinition, onLink, points, settings, start, end }: {
+export function NotebookBar({ page, editor, writes, tool, setTool, tab, setTab, zoom, setZoom, onFit, onNote, onPicture, onSound, onFile, onDefinition, onLink, onPrint, points, settings, start, end }: {
   page: PageDoc | null; editor: Editor | null; writes: boolean; tool: Tool; setTool: (t: Tool) => void; tab: BarTab; setTab: (t: BarTab) => void;
-  zoom: number; setZoom: (z: number) => void; onFit: () => void; onNote: () => void; onPicture: () => void; onDefinition: () => void; onLink: () => void; /** They may point (teachers). */ points?: boolean; /** The page's settings, in the pane at the right. */ settings?: { open: boolean; toggle: () => void }; start?: ReactNode; end?: ReactNode;
+  zoom: number; setZoom: (z: number) => void; onFit: () => void; onNote: () => void; onPicture: () => void; /** Teachers add these. */ onSound?: (from: MediaTab) => void; onFile?: () => void; onDefinition: () => void; onLink: () => void; onPrint: () => void; /** They may point (teachers). */ points?: boolean; /** The page's settings, in the pane at the right. */ settings?: { open: boolean; toggle: () => void }; start?: ReactNode; end?: ReactNode;
 }) {
   const [, tick] = useState(0);
   useEffect(() => {
@@ -60,9 +63,9 @@ export function NotebookBar({ page, editor, writes, tool, setTool, tab, setTab, 
       <div className="cnb-tools ne-bar" id="cnb-tools" role="toolbar" aria-label={TABS.find(([k]) => k === on)![1]}>
         {writes && on !== 'view' && <UndoTools page={page} />}
         {on === 'home' && <HomeTools e={e} onDefinition={onDefinition} onNote={onNote} />}
-        {on === 'insert' && <InsertTools e={e} page={page} onNote={onNote} onPicture={onPicture} onLink={onLink} />}
+        {on === 'insert' && <InsertTools e={e} page={page} onNote={onNote} onPicture={onPicture} onSound={onSound} onFile={onFile} onLink={onLink} />}
         {on === 'draw' && <DrawTools tool={tool} setTool={setTool} />}
-        {on === 'view' && page && <ViewTools settings={settings} zoom={zoom} setZoom={setZoom} onFit={onFit} />}
+        {on === 'view' && page && <ViewTools onPrint={onPrint} settings={settings} zoom={zoom} setZoom={setZoom} onFit={onFit} />}
       </div>
     </div>
   );
@@ -114,7 +117,7 @@ function HomeTools({ e, onDefinition, onNote }: { e: Editor | null; onDefinition
   </>;
 }
 
-function InsertTools({ e, page, onNote, onPicture, onLink }: { e: Editor | null; page: PageDoc | null; onNote: () => void; onPicture: () => void; onLink: () => void }) {
+function InsertTools({ e, page, onNote, onPicture, onSound, onFile, onLink }: { onSound?: (from: MediaTab) => void; onFile?: () => void; e: Editor | null; page: PageDoc | null; onNote: () => void; onPicture: () => void; onLink: () => void }) {
   // In the note being written in, or in a note of its own.
   const table = () => {
     if (e) return void e.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run();
@@ -127,6 +130,8 @@ function InsertTools({ e, page, onNote, onPicture, onLink }: { e: Editor | null;
     <Big icon={<NbIcon name="note" />} label="Note" tip="Or click anywhere on the page" run={onNote} />
     <Big icon={<Glyph icon="picture" />} label="Picture" run={onPicture} />
     <Big icon={<Glyph icon="table" />} label="Table" run={table} />
+    {onSound && <button type="button" className="tool cnb-wide" aria-haspopup="menu" disabled={!page} onClick={(ev) => openMenuAt(ev.currentTarget, SOUND.map(([from, icon, label]): MenuItem => ({ label, icon, onClick: () => onSound(from) })))}><UiIcon name="mic" size={18} /><span>Sound or video</span> <Chevron size={10} /></button>}
+    {onFile && <Big icon={<UiIcon name="page" size={18} />} label="File" tip="For the class to download, up to 10 MB" run={onFile} />}
     <Sep />
     <Big icon={<Glyph icon="link" />} label="Link" tip="Select some words in a note first" disabled={!e || (e.state.selection.empty && !e.isActive('link'))} run={onLink} />
     <Big icon={<Glyph icon="date" />} label="Date" disabled={!e} run={() => e?.chain().focus().insertContent(new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })).run()} />
@@ -172,7 +177,7 @@ function DrawTools({ tool, setTool }: { tool: Tool; setTool: (t: Tool) => void }
 type Pens = { pen: { c: string; s: number }; marker: { c: string; s: number }; shape: { f: ShapeKind; c: string; s: number } };
 const FIRST: Pens = { pen: { c: 'blue', s: 3.5 }, marker: { c: 'yellow', s: 20 }, shape: { f: 'rect', c: 'ink', s: 2 } };
 
-function ViewTools({ zoom, setZoom, onFit, settings }: { zoom: number; setZoom: (z: number) => void; onFit: () => void; settings?: { open: boolean; toggle: () => void } }) {
+function ViewTools({ onPrint, zoom, setZoom, onFit, settings }: { onPrint: () => void; zoom: number; setZoom: (z: number) => void; onFit: () => void; settings?: { open: boolean; toggle: () => void } }) {
   return <>
     {settings && <>
       <button type="button" className={'tool cnb-wide cnb-settings-btn' + (settings.open ? ' on' : '')} aria-expanded={settings.open} onClick={settings.toggle}><UiIcon name="settings" size={18} /> Page settings</button>
@@ -184,5 +189,7 @@ function ViewTools({ zoom, setZoom, onFit, settings }: { zoom: number; setZoom: 
       <ToolButton label="Zoom in" disabled={zoom >= 3} onClick={() => setZoom(Math.min(3, Math.floor(zoom * 10 + 1.01) / 10))}><UiIcon name="zoomIn" /></ToolButton>
       <ToolButton label="Fit the page to the screen" onClick={onFit}><UiIcon name="fitPage" /></ToolButton>
     </span>
+    <Sep />
+    <button type="button" className="tool cnb-wide" data-tip={`Print, or make a PDF (${keyLabel('Mod+P')})`} onClick={onPrint}><UiIcon name="print" size={18} /> Print</button>
   </>;
 }

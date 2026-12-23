@@ -45,7 +45,7 @@ try {
   if (SHOTS) for (const [x, y, lines] of [[80, 220, ['Use it for things that happened at some time before now.', 'Never say when: I’ve been there last year.']], [80, 330, ['a stopover', 'to miss a connection', 'jet lag']]]) {
     await t.mouse.click(box.x + x, box.y + y); for (const l of lines) { await t.keyboard.type(l); if (l !== lines.at(-1)) await t.keyboard.press('Enter'); }
   }
-  await t.locator('.cnb-pages .cnb-add').click();
+  await t.getByRole('button', { name: 'Add a page' }).click();
   await t.waitForFunction(() => document.querySelectorAll('.cnb-page').length === 2);
   await t.locator('.cnb-page').first().click();
   await t.locator('.cnb-note', { hasText: 'Rome' }).waitFor();
@@ -176,6 +176,33 @@ try {
   assert.equal(await m.locator('.cnb-lesson').count(), 1);
   await button(m).click();
   await m.locator('.cnb-lesson').waitFor({ state: 'detached' });
+
+  // The bin, from inside the lesson: only what was deleted from its own section, for teachers.
+  assert.equal(await m.getByRole('button', { name: 'Bin', exact: true }).count(), 0);
+  await t.bringToFront();
+  await t.locator('.cnb-pages li').nth(1).hover(); await t.locator('.cnb-pages .cnb-more').nth(1).click();
+  await t.getByRole('menuitem', { name: 'Delete page' }).click();
+  await t.waitForFunction(() => document.querySelectorAll('.cnb-page').length === 1);
+  await t.locator('.cnb-pages').getByRole('button', { name: 'Bin', exact: true }).click();
+  await t.getByRole('heading', { name: 'Notebook bin' }).waitFor();
+  assert.equal(await t.locator('.file-bin-list li').count(), 1);
+  await shot(t, 'lesson-bin');
+  await t.getByRole('button', { name: /^Put back/ }).click();
+  await t.waitForFunction(() => document.querySelectorAll('.cnb-page').length === 2);
+
+  // The lesson copied to another class, by the app's own copying: its section there starts empty.
+  const copy = await t.evaluate(async ({ classId, itemId }) => {
+    const { doc, getDoc, setDoc } = await import('/test/mock/firestore.ts'), { db } = await import('/src/lib/firebase.ts'), { copyLesson } = await import('/src/lib/copy.ts');
+    await setDoc(doc(db, 'classes', 'copied'), { ...(await getDoc(doc(db, 'classes', classId))).data(), name: 'The other class' });
+    return copyLesson(classId, itemId, 'copied');
+  }, { classId, itemId });
+  const c = t; await c.goto(`${BASE}/class/copied/lesson/${copy}`);
+  await button(c).waitFor({ timeout: 60000 }); await button(c).click();
+  await c.locator('.cnb-lesson .cnb-sheet').waitFor({ timeout: 60000 });
+  assert.deepEqual(await c.locator('.cnb-page-name').allTextContents(), ['Class notes']);
+  await c.waitForTimeout(800);
+  assert.equal(await c.locator('.cnb-note, .cnb-pic, .cnb-ink path').count(), 0, 'nothing of the first class’s notes');
+
   assert.deepEqual(errors, []);
   console.log('Class notebook in a lesson: passed');
 } catch (e) {
