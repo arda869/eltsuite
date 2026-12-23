@@ -3,7 +3,7 @@ import type { ActivityConfig } from './model';
 import { currentPerson, type ActivityAction, type ActivityState } from './state';
 import { counterAccept, counterCols, counterLabel, counterLines, counterPlaces, counterRules, counterTargets, counterVoters, countersOf, ownerOf } from './counters';
 import { Picture } from './ActivityStage';
-import { CounterEnd } from './startFinish';
+import { CounterEnd, CounterRoad } from './startFinish';
 import { MainWords } from './richText';
 import './games.css';
 
@@ -43,20 +43,20 @@ export function Counters({ c, s, selfId, teacher, canAct, send }: Props) {
   return <div className="ct" style={{ ['--ct-cols' as string]: cols, ['--ct-rows' as string]: rows } as CSSProperties}>
     {s.counterWinner && <p className="ct-win" role="status">{s.counterWinner === selfId && !teacher ? 'You win.' : `${nameOf(s.counterWinner)} wins.`}</p>}
     <div className="ct-board">
-      <svg className="ct-lines" viewBox={`0 0 ${cols} ${rows}`} preserveAspectRatio="none" aria-hidden="true">
-        {lines.map(([a, b]) => { const p = at(index(a)), q = at(index(b)); return <line key={a + b} x1={p.x} y1={p.y} x2={q.x} y2={q.y} />; })}
+      <svg className="ct-lines pa-ct-lines" viewBox={`0 0 ${cols} ${rows}`} preserveAspectRatio="none" aria-hidden="true">
+        <CounterRoad lines={lines.map(([a, b]) => [at(index(a)), at(index(b))])} />
         {move && (() => { const p = at(index(move.from)), q = at(index(move.to)); return <line className="ct-move" x1={p.x} y1={p.y} x2={q.x} y2={q.y} />; })()}
       </svg>
       {c.items.map((item, n) => {
         const here = Object.entries(places).filter(([, where]) => where === item.id).map(([id]) => id);
         const target = targets.includes(item.id), has = here.some(k => mine.includes(k));
         const label = `Space ${n + 1}: ${counterLabel(item)}.${here.length ? ` Counters: ${here.map(k => nameOf(ownerOf(k))).join(', ')}.` : ''}${target ? ' You can move here.' : ''}${move?.to === item.id ? ' The move waiting for the group.' : ''}`;
-        return <button type="button" key={item.id} className={`ct-space ${item.special ?? ''} ${target ? 'target' : ''} ${has && myTurn ? 'yours' : ''} ${move?.to === item.id ? 'pending' : ''}`}
+        return <button type="button" key={item.id} className={`ct-space ${item.special ?? ''} ${here.length ? 'held' : ''} ${target ? 'target' : ''} ${has && myTurn ? 'yours' : ''} ${move?.to === item.id ? 'pending' : ''}`}
           style={{ gridColumn: n % cols + 1, gridRow: Math.floor(n / cols) + 1 }} aria-label={label} disabled={!myTurn || (!target && !has)} onClick={() => tapSpace(item.id)}>
           {item.special === 'start' || item.special === 'finish' ? <CounterEnd item={item} special={item.special} /> : <>
           <b className="ct-n" aria-hidden="true">{n + 1}</b>
           {item.picture?.src && <Picture item={item} />}{item.title.trim() && <span className="ct-text"><MainWords item={item} text={counterLabel(item)} /></span>}</>}
-          {here.length > 0 && <span className="ct-slot" aria-hidden="true">{here.map(k => <i key={k} className={`ct-counter ${k === chosen ? 'chosen' : ''}`} style={{ ['--c' as string]: colourOf(ownerOf(k)) } as CSSProperties}>{initials(s.people.find(p => p.id === ownerOf(k))?.name ?? '?')}{countersOf(c, ownerOf(k)).length > 1 && <sub>{k.slice(k.lastIndexOf(':') + 1)}</sub>}</i>)}</span>}
+          {here.length > 0 && <span className="ct-slot" style={{ ['--n' as string]: here.length } as CSSProperties} aria-hidden="true">{here.map(k => <i key={k} className={`ct-counter ${k === chosen ? 'chosen' : ''}`} style={{ ['--c' as string]: colourOf(ownerOf(k)) } as CSSProperties}>{initials(s.people.find(p => p.id === ownerOf(k))?.name ?? '?')}{countersOf(c, ownerOf(k)).length > 1 && <sub>{k.slice(k.lastIndexOf(':') + 1)}</sub>}</i>)}</span>}
         </button>;
       })}
     </div>

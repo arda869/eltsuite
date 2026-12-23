@@ -21,81 +21,13 @@
 
 /* ---------------------------------------------------------------- Board game */
 /* Paper squares on a soft board. Start is the accent, Finish is wrapped like a gift box. */
-.ca-board-stage { container-type: inline-size; width: 100%; display: grid; justify-items: center; }
-.ca-board-wrap .ca-board-stage .ca-board {
-  --g: 8px;
-  --sq: min(calc((100cqw - 32px - (var(--cols, 6) - 1) * var(--g)) / var(--cols, 6)), calc((100dvh - 380px - (var(--rows, 5) - 1) * var(--g)) / var(--rows, 5)));
-  position: relative; width: auto; max-height: none; gap: var(--g); padding: 16px; border-radius: 22px;
-  grid-template-columns: repeat(var(--cols, 6), var(--sq)); grid-template-rows: repeat(var(--rows, 5), var(--sq));
-  background: color-mix(in srgb, var(--ink) 7%, var(--paper));
-}
-.ca-board-stage .ca-board .ca-sq {
-  aspect-ratio: auto; overflow: visible; display: flex; flex-direction: column; gap: 3px;
-  padding: calc(var(--sq) * .09) calc(var(--sq) * .1); border: 0; border-radius: 14px;
-  background: var(--paper); box-shadow: var(--cp-lift-low);
-  font: 400 clamp(10px, calc(var(--sq) * .135), 15px)/1.25 var(--serif); color: var(--ink);
-  transition: transform .2s var(--ca-ease), box-shadow .2s;
-}
 /* Every other square takes a clear tint of the accent, so the path is easy to follow. */
-.ca-board-stage .ca-board .ca-sq:nth-child(even of .ca-sq):not(.start):not(.finish):not(.special) { background: color-mix(in srgb, var(--accent) 20%, var(--paper)); }
-.ca-board-stage .ca-sq-n { font: 700 clamp(9px, calc(var(--sq) * .11), 12px) var(--sans); color: var(--accent-text); letter-spacing: .04em; }
-.ca-board-stage .ca-sq-text { -webkit-line-clamp: 3; }
-.ca-board-stage .ca-sq .ca-pic { max-height: 44%; border-radius: 8px; }
 /* Start and Finish: option A (board.css .sf-sq), a light tint with a starting line or a chequered strip. */
-.ca-board-stage .ca-sq.start .ca-sq-n, .ca-board-stage .ca-sq.finish .ca-sq-n { display: none; }
-.ca-board-stage .ca-board .ca-sq.special { background: var(--paper); box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--accent) 55%, transparent), var(--cp-lift-low); color: var(--accent-text); font-style: italic; }
-.ca-board-stage .ca-board .ca-sq.sf-sq { box-shadow: none; }
 /* The square someone has just landed on lifts and pops, like a drawn card. */
-.ca-board-stage .ca-board .ca-sq.here { transform: translateY(-3px); box-shadow: 0 0 0 2.5px var(--accent), var(--ca-lift); animation: cp-pop .35s var(--ca-ease); }
-.ca-board-stage .ca-board .ca-sq.start.here, .ca-board-stage .ca-board .ca-sq.finish.here { animation: none; }
 /* Counters sit on the square's top-right corner, so they never cover the words. */
-.ca-board-stage .ca-sq .ca-pins { position: absolute; top: -8px; left: auto; right: -6px; bottom: auto; margin: 0; display: flex; z-index: 2; }
-.ca-board-stage .ca-sq .ca-pinname { margin-left: -8px; max-width: none; }
-.ca-board-stage .ca-sq .ca-pinname:first-child { margin-left: 0; }
-.ca-board-stage .ca-sq .ca-pin, .ca-board-side .ca-player .ca-pin { width: clamp(22px, calc(var(--sq, 80px) * .3), 30px); height: auto; aspect-ratio: 1; margin: 0; border-radius: 50%; transform: none; border: 2px solid var(--paper); background: var(--c); box-shadow: 0 3px 6px rgba(0, 0, 0, .25); animation: cp-pop .3s var(--ca-ease); }
-.ca-board-stage .ca-sq .ca-pin > span, .ca-board-side .ca-player .ca-pin > span { transform: none; }
-.ca-board-side .ca-player .ca-pin { width: 22px; animation: none; }
 /* Drawings on the board: the snakes and ladders. */
-.ca-board-art { position: absolute; inset: 0; pointer-events: none; z-index: 1; }
-.ca-board-art svg { display: block; width: 100%; height: 100%; overflow: visible; }
-.board-art .sp-edge { fill: none; stroke: color-mix(in srgb, var(--ink) 62%, var(--paper)); stroke-linejoin: miter; stroke-linecap: round; }
-.board-art .sp-cell { fill: none; stroke-linejoin: miter; stroke-linecap: butt; }
-.board-art .sp-cell.odd { stroke: var(--paper); }
-.board-art .sp-cell.even { stroke: color-mix(in srgb, var(--accent) 24%, var(--paper)); }
-.board-art .sp-cell.start, .board-art .sp-cell.finish { stroke: var(--accent); }
-.board-art .sp-cap { stroke-linecap: round; }
-.board-art .sp-div { stroke: color-mix(in srgb, var(--ink) 45%, var(--paper)); stroke-width: 1.2px; vector-effect: non-scaling-stroke; }
 /* Snakes and ladders: one ruled grid with bold lines between rows, like the printed board. */
-.ca-board-wrap .ca-board-stage .ca-board.ca-board-ladders { gap: 0; padding: 0; border-radius: 6px; background: var(--paper); border: 2.5px solid color-mix(in srgb, var(--ink) 80%, var(--paper)); overflow: hidden; }
-.ca-board-stage .ca-board.ca-board-ladders .ca-sq { border-radius: 0; box-shadow: none; border-right: 1px solid var(--hair-strong); border-bottom: 2.5px solid color-mix(in srgb, var(--ink) 80%, var(--paper)); }
-.ca-board-stage .ca-board.ca-board-ladders .ca-sq > :is(.ca-sq-n, .ca-sq-text, .ca-pic) { position: relative; z-index: 2; }
-.ca-board-stage .ca-board.ca-board-ladders .ca-sq > :is(.ca-sq-n, .ca-sq-text) { align-self: flex-start; padding: 2px 4px; border-radius: 4px; background: color-mix(in srgb, var(--paper) 94%, transparent); box-decoration-break: clone; }
-.ca-board-stage .ca-board.ca-board-ladders .ca-sq.start, .ca-board-stage .ca-board.ca-board-ladders .ca-sq.finish { background: color-mix(in srgb, var(--accent) 22%, var(--paper)); color: var(--ink); box-shadow: none; font: 800 clamp(11px, calc(var(--sq) * .16), 18px) var(--sans); }
-.ca-board-stage .ca-board.ca-board-ladders .ca-sq.start .ca-sq-text, .ca-board-stage .ca-board.ca-board-ladders .ca-sq.finish .ca-sq-text { background: none; padding: 0; }
-.ca-board-stage .ca-board.ca-board-ladders .ca-sq.here { transform: none; box-shadow: inset 0 0 0 3px var(--accent); animation: none; }
-.ca-board-stage .ca-board.ca-board-ladders .ca-sq.special { box-shadow: none; }
-.board-art .lad-out { stroke: #6b4423; stroke-width: .085; stroke-linecap: round; }
-.board-art .lad-in { stroke: #e0b27a; stroke-width: .048; stroke-linecap: round; }
-.board-art .sn-body { fill: #8cc79a; stroke: #2f6b45; stroke-width: 1.5px; vector-effect: non-scaling-stroke; }
-.board-art .sn-back { fill: none; stroke: #2f6b45; stroke-width: .05; stroke-dasharray: .07 .07; stroke-linecap: round; opacity: .8; }
-.board-art .sn-head { fill: #8cc79a; stroke: #2f6b45; stroke-width: 1.5px; vector-effect: non-scaling-stroke; }
-.board-art .sn-eye { fill: #1f2a22; }
-.board-art .sn-tongue { fill: none; stroke: #c8352a; stroke-width: 1.5px; vector-effect: non-scaling-stroke; stroke-linecap: round; }
 /* The die: white with rounded edges and depth, like a real one; the one is the accent. */
-.ca-board-side .ca-die {
-  border: 0; border-radius: 18px; margin: 0 10px 10px 0;
-  background: radial-gradient(circle at 30% 25%, #fff, #f6f4ef 60%, #ebe7df);
-  box-shadow: inset 0 2px 1px #fff, inset 0 -3px 6px rgba(0, 0, 0, .06),
-    1px 1px 0 #e2ded6, 2px 2px 0 #dcd7ce, 3px 3px 0 #d6d1c7, 4px 4px 0 #d0cbc0, 5px 5px 0 #cac4b8, 6px 6px 0 #c3bdb1,
-    10px 12px 18px -4px rgba(40, 30, 20, .35);
-}
-.ca-board-side .ca-die i { background: radial-gradient(circle at 45% 40%, #3a3835, #1d1b19); box-shadow: inset 0 1.5px 2px rgba(0, 0, 0, .6), 0 1px 0 #fff; }
-.ca-board-side .ca-die[data-face='1'] i:nth-child(5) { background: radial-gradient(circle at 45% 40%, color-mix(in srgb, var(--accent) 80%, #fff), var(--accent)); width: 18px; height: 18px; }
-.ca-board-side button.ca-die.ready { box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 45%, transparent), inset 0 2px 1px #fff, 1px 1px 0 #e2ded6, 2px 2px 0 #dcd7ce, 3px 3px 0 #d6d1c7, 4px 4px 0 #d0cbc0, 5px 5px 0 #cac4b8, 6px 6px 0 #c3bdb1, 10px 12px 18px -4px rgba(40, 30, 20, .35); }
-.ca-board-side button.ca-die.ready:hover { animation: cp-wiggle .5s ease; }
-.ca-board-side .ca-prompt { border: 0; position: relative; overflow: hidden; animation: cp-pop .45s var(--ca-ease); }
-.ca-board-side .ca-prompt::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: var(--accent); }
-@media (prefers-reduced-motion: reduce) { .ca-board-stage .ca-sq, .ca-board-stage .ca-sq .ca-pin, .ca-board-side .ca-prompt { animation: none !important; } }
 
 /* ---------------------------------------------------------------- Bingo: a printed card, circled in biro */
 .ca-bingo { gap: 0; padding: 0; overflow: hidden; border-radius: 16px; background: var(--paper); border: 0; box-shadow: var(--ca-lift); }
@@ -294,7 +226,6 @@ label.ca-switch input:checked { background: var(--accent); }
 label.ca-switch input:checked::after { transform: translateX(14px); }
 label.ca-switch input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 /* Start and Finish never break across lines on small squares. */
-.ca-board-stage .ca-sq.start .ca-sq-text, .ca-board-stage .ca-sq.finish .ca-sq-text { white-space: nowrap; letter-spacing: .08em; font-size: clamp(8px, calc(var(--sq) * .11), 13px); }
 .ca-next-roll { margin: 0; padding: 10px 14px; border-radius: 12px; background: var(--tint); color: var(--accent-text); font: 600 13px/1.4 var(--sans); }
 /* Bingo: the word and its call on two lines; learners read only the call. */
 .ca-callbody { display: inline-flex; flex-direction: column; gap: 2px; text-align: left; }

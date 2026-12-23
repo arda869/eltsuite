@@ -3,7 +3,7 @@ import { NSelect } from '../components/Select';
 import type { ActivityConfig, ActivitySettings } from './model';
 import { SNAP_PENALTIES, snapCardCount, snapPenalty } from './snap';
 import { COUNTER_ACCEPT, COUNTER_LINKS, COUNTER_OCCUPIED, COUNTER_WIN, counterAccept, counterCols, counterCount, counterLabel, counterLines, counterLinks, counterOccupied, counterTarget, counterWin, lineKey, touchingLines } from './counters';
-import { CounterEnd } from './startFinish';
+import { CounterEnd, CounterRoad } from './startFinish';
 import './games.css';
 
 type Props = { config: ActivityConfig; update: (patch: Partial<ActivitySettings>) => void };
@@ -48,7 +48,7 @@ function LineDrawer({ config: c, update }: Props) {
   return <div className="ct-draw" style={{ ['--ct-cols' as string]: cols }}>
     <span className="hint" role="status">{from ? `Choose another space to join it to space ${index(from) + 1}, or to take that line away.` : 'Choose two spaces to join them with a line. Choose them again to take the line away.'}</span>
     <div className="ct-board">
-      <svg className="ct-lines" viewBox={`0 0 ${cols} ${rows}`} preserveAspectRatio="none" aria-hidden="true">{lines.map(([a, b]) => { const p = at(index(a)), q = at(index(b)); return <line key={a + b} x1={p.x} y1={p.y} x2={q.x} y2={q.y} />; })}</svg>
+      <svg className="ct-lines pa-ct-lines" viewBox={`0 0 ${cols} ${rows}`} preserveAspectRatio="none" aria-hidden="true"><CounterRoad lines={lines.map(([a, b]) => [at(index(a)), at(index(b))])} /></svg>
       {c.items.map((item, n) => <button type="button" key={item.id} className={`ct-space ${item.special ?? ''} ${from === item.id ? 'on' : ''}`} style={{ gridColumn: n % cols + 1, gridRow: Math.floor(n / cols) + 1 }} aria-pressed={from === item.id} aria-label={`Space ${n + 1}: ${counterLabel(item) || 'empty'}. Joined to ${lines.filter(([a, b]) => a === item.id || b === item.id).map(([a, b]) => index(a === item.id ? b : a) + 1).join(', ') || 'no spaces'}.`} onClick={() => choose(item.id)}>
         {item.special === 'start' || item.special === 'finish' ? <CounterEnd item={item} special={item.special} /> : <><b className="ct-n" aria-hidden="true">{n + 1}</b><span className="ct-text">{counterLabel(item) || '…'}</span></>}
       </button>)}
