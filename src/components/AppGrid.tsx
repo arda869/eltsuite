@@ -28,7 +28,7 @@ const APPS: App[] = [
   { k: 'colleagues', icon: 'colleagues', group: 'share', name: 'Colleagues', about: 'The teachers you work with, and what you share', to: '/people?show=colleagues', teacher: true, only: 'site', color: '#4f6b7a' },
   { k: 'superadmin', icon: 'superadmin', group: 'run', name: 'Super Admin', about: 'Every teacher, organisation and app switch', to: '/admin', teacher: true, color: APP_COLOURS.superadmin },
   { k: 'orgadmin', icon: 'orgadmin', group: 'run', name: 'Organisation admin', about: 'Your organisation’s teachers, rules, branding and library', to: '/org-admin', teacher: true, color: APP_COLOURS.orgadmin },
-  { k: 'timetable', icon: 'timetable', group: 'teach', name: 'Timetable and calls', about: 'Your classes and meetings, your video rooms and calls', to: '/timetable', teacher: true, color: APP_COLOURS.timetable },
+  { k: 'timetable', icon: 'timetable', group: 'teach', name: 'Calendar', about: 'Your classes and meetings, your video rooms and calls', to: '/timetable', teacher: true, color: APP_COLOURS.timetable },
 ];
 // For the sign-in page's picture of the suite.
 export const SUITE_APPS: readonly Pick<App, 'k' | 'name' | 'about' | 'color' | 'icon' | 'to' | 'teacher' | 'only'>[] = APPS;

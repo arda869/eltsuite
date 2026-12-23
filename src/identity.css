@@ -20,8 +20,10 @@ html:root .suite-icon > :is(.app-logo, svg:first-child), html:root .wordmark .wm
 html:root .suite-back { position: absolute; inset: 0; display: grid; place-items: center; border-radius: 8px; background: var(--app, var(--ink)); color: #fff; opacity: 0; transition: opacity 120ms ease; pointer-events: none; }
 html:root :is(.suite-icon.can-back:is(:hover, :focus-visible), a:is(:hover, :focus-visible) > .suite-mark .suite-icon.can-back) .suite-back { opacity: 1; }
 html:root .suite-icon:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
-html:root .suite-names { display: flex; flex-direction: column; justify-content: center; gap: 2px; min-width: 0; }
+html:root .suite-names { display: flex; flex-direction: column; justify-content: center; gap: 0; min-width: 0; }
 html:root .suite-path { display: flex; align-items: center; gap: 4px; min-width: 0; height: 14px; font: 600 11.5px/14px var(--sans); letter-spacing: .01em; color: var(--muted); white-space: nowrap; overflow: hidden; }
+/* The way here sits close over the name, as one label. The name keeps its full line, so no letter is cut. */
+html:root .suite-path + b.suite-title { margin-top: -4px; }
 html:root .suite-path :is(a, .suite-k) { padding: 0; margin: 0; font: inherit; letter-spacing: inherit; text-transform: none; color: inherit; text-decoration: none; overflow: hidden; text-overflow: ellipsis; }
 html:root .suite-path a:hover { color: var(--ink); text-decoration: underline; text-underline-offset: 2px; }
 html:root .suite-path a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 2px; }

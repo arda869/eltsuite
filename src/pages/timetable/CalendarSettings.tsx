@@ -25,7 +25,7 @@ export function CalendarSettings({ uid, owner, Row, Toggle }: { uid: string; own
       await askToken({ consent: true });
       const { calendar } = await ourEvents().catch(() => ({ calendar: '' }));
       await saveGcalSetting(uid, { on: true, epoch: Date.now(), ...(calendar.includes('@') ? { email: calendar } : {}) });
-      setNote('Done. Your timetable goes to Google Calendar whenever you open it in ELT Suite.');
+      setNote('Done. Your classes and meetings go to Google Calendar whenever you open it in ELT Suite.');
     } catch (e) {
       setNote(e instanceof Error ? e.message : 'We couldn’t connect Google Calendar. Try again.');
     } finally {
@@ -53,8 +53,8 @@ export function CalendarSettings({ uid, owner, Row, Toggle }: { uid: string; own
   };
   return (
     <>
-      <Row title="Add my timetable to Google Calendar" hint={g?.on && g.email ? `On, in ${g.email}. Changes go there while ELT Suite is open.` : 'Your classes and meetings appear in your Google Calendar, with their video links and a link back here.'}>
-        <Toggle label="Add my timetable to Google Calendar" on={!!g?.on} onChange={(v) => !busy && void (v ? turnOn() : turnOff())} />
+      <Row title="Add my classes and meetings to Google Calendar" hint={g?.on && g.email ? `On, in ${g.email}. Changes go there while ELT Suite is open.` : 'Your classes and meetings appear in your Google Calendar, with their video links and a link back here.'}>
+        <Toggle label="Add my classes and meetings to Google Calendar" on={!!g?.on} onChange={(v) => !busy && void (v ? turnOn() : turnOff())} />
       </Row>
       {note && (
         <p className="hint" role="status" style={{ margin: 0, padding: '0 18px 12px' }}>

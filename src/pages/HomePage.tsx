@@ -210,7 +210,7 @@ export function HomePage() {
           <div className="hm-next-card quiet">
             <span className="hm-next-k">Nothing scheduled</span>
             <b>Plan your next lesson</b>
-            <span className="hint">Set a time on a lesson, or add classes to your timetable, and the next one shows here.</span>
+            <span className="hint">Set a time on a lesson, or add classes to your calendar, and the next one shows here.</span>
             <button type="button" className="btn" onClick={() => void make('lesson')}>Make a lesson</button>
           </div>
         )}
@@ -228,8 +228,8 @@ export function HomePage() {
         ))}
       </ul>
     ) : (
-      <p className="hm-empty">Nothing else today. Lessons with a time and your timetable show here.</p>
-    ), <Link to="/timetable" className="hm-more">Timetable</Link>),
+      <p className="hm-empty">Nothing else today. Lessons with a time and your meetings show here.</p>
+    ), <Link to="/timetable" className="hm-more">Calendar</Link>),
     needs: tile('needs', chats === null ? <p className="hm-empty" role="status">One moment…</p> : needs.length ? (
       <ul className="hm-needs">
         {needs.map((x) => (

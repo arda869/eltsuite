@@ -49,8 +49,8 @@ const PAGES: [RegExp, string][] = [
   [/^\/classes/, 'Classes'],
   [/^\/class\/[^/]+\/lesson\//, 'A lesson (editing)'],
   [/^\/class\//, 'A class'],
-  [/^\/timetable/, 'Timetable and calls'],
-  [/^\/rooms/, 'Timetable and calls'], // where Rooms was
+  [/^\/timetable/, 'Calendar'],
+  [/^\/rooms/, 'Calendar'], // where Rooms was
   [/^\/call\//, 'A call'],
   [/^\/archive/, 'My Files'],
   [/^\/collab/, 'Collab'],

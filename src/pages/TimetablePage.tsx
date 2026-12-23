@@ -475,7 +475,7 @@ function Week() {
         </button>
       </main>
       {pending && (
-        <Pop key={pending.start + ':' + pending.end} at={pending.at} label="Add to the timetable" onClose={() => setPending(null)} width={340} className="ttb-pop-quick">
+        <Pop key={pending.start + ':' + pending.end} at={pending.at} label="Add to the calendar" onClose={() => setPending(null)} width={340} className="ttb-pop-quick">
           <QuickCreate
             start={pending.start}
             end={pending.end}

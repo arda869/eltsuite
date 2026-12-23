@@ -143,7 +143,7 @@ export function SessionDialog({ init, classes, items, me, onClose, onSaved }: { 
           <div className="field">
             <span>Who</span>
             <MultiSelect label="Colleagues" value={s.attendees ?? []} options={colleagues.map((p) => ({ v: p.key, label: p.name }))} onChange={(v) => set({ attendees: v })} none="Nobody yet" foot="" />
-            <span className="hint">They see it in their timetable, and are called when it starts.</span>
+            <span className="hint">They see it in their calendar, and are called when it starts.</span>
             <GuestsField guests={guests} onChange={setGuests} />
           </div>
         )}

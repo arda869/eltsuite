@@ -535,7 +535,7 @@ const J = {
     const tiles = await s.p.locator('.apps-grid > i').evaluateAll(els => els.map(e => getComputedStyle(e).opacity));
     if (tiles.length !== 9 || tiles.filter(o => o === '1').length !== 1 || tiles.filter(o => o === '0.55').length !== 8) throw Error('The apps grid should be nine tiles, this app full and the others at 55%: ' + tiles.join(' '));
     await s.p.getByRole('button', { name: 'All apps', exact: true }).click();
-    await s.p.getByRole('menu', { name: 'All apps' }).getByRole('menuitem', { name: 'Timetable', exact: true }).waitFor();
+    await s.p.getByRole('menu', { name: 'All apps' }).getByRole('menuitem', { name: 'Calendar', exact: true }).waitFor();
     await s.p.keyboard.press('Escape');
     // At 390 px wide the pill becomes a search button, and nothing wraps or runs off the screen.
     await s.p.setViewportSize({ width: 390, height: 844 });
@@ -7330,7 +7330,7 @@ const J = {
     await s.p.goto(`${BASE}/rooms?view=old#now`);
     await s.p.waitForURL((u) => u.pathname === '/timetable' && u.search === '?view=old' && u.hash === '#now');
     await s.p.locator('.ttb-room', { hasText: '1 waiting' }).getByRole('button', { name: /^Open / }).waitFor();
-    if (!(await s.p.title()).includes('Timetable')) throw Error('Old Rooms links should open the Timetable.');
+    if (!(await s.p.title()).includes('Calendar')) throw Error('Old Rooms links should open the Calendar.');
     // Its card: the lesson, the groups, who is waiting. A learner only in the lesson is not waiting.
     await s.p.keyboard.press('a');
     await s.p.locator('.ttb-srow').first().click();
@@ -7380,7 +7380,7 @@ const J = {
       await s.p.keyboard.press('Control+k');
       const find = s.p.getByRole('combobox').or(s.p.locator('.sp-input, .sp input')).first();
       await find.fill(words);
-      await s.p.getByRole('option', { name: /^Timetable/ }).first().waitFor();
+      await s.p.getByRole('option', { name: /^Calendar/ }).first().waitFor();
       await s.p.keyboard.press('Escape');
     }
     // A call anyone can join with its link.
