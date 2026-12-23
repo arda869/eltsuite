@@ -1741,6 +1741,12 @@ const J = {
         await pane.locator('.lr-row').first().click();
         await pane.getByRole('button', { name: 'Show this screen to the class', exact: true }).waitFor();
         await pane.locator('.lr-row').first().click();
+        // With the pane closed nothing takes its place above the board, and the pane opens again with its commands.
+        await s.p.getByRole('button', { name: 'Hide the live answers', exact: true }).click();
+        await pane.waitFor({ state: 'hidden' });
+        if (await s.p.locator('.ca-run').count()) throw Error('Closing the pane put its commands above the board.');
+        await s.p.getByRole('button', { name: 'Show the live answers', exact: true }).click();
+        await pane.getByRole('button', { name: 'Activity commands' }).waitFor();
         // The die is the button. The piece moves, its square is marked and the card shows the square's words.
         const at = () => s.p.evaluate(d => Object.values(JSON.parse(localStorage.mockfs)[`classes/${d.classId}/activities/${d.taskId}_fit-snake/rooms/class`].state.positions).reduce((a, n) => a + n, 0), { classId: demo.classId, taskId });
         const before = await at();

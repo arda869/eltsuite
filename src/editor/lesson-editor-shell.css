@@ -191,3 +191,7 @@
 
 /* The row adds 44px above the editor: the buttons that hide the side panels keep their place mid-screen. */
 .classes-shell:has(> .lesson-tools-row) .panel-toggle { top: calc(min(50%, 50vh) - 22px); }
+
+/* A learner's lesson: 16 px between the top bar and the task (the bar laps 4 px over what follows). */
+.lesson-shell > .topbar + .lesson-layout.learner { margin-top: 20px; }
+@media (max-width: 760px) { .lesson-shell > .topbar + .lesson-layout.learner { margin-top: 12px; } }

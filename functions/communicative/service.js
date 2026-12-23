@@ -16,7 +16,7 @@ const changed = () => new HttpsError('aborted', 'The activity changed. Wait for 
 
 async function access(db, auth, data) {
   if (!auth?.uid) throw new HttpsError('unauthenticated', 'Sign in first.');
-  if (auth.token?.proxyBy) throw deny();
+  if (auth.token?.proxyBy) throw new HttpsError('permission-denied', 'You are viewing someone else’s account, so you can look but not play. A learner who signs in can play.');
   const { classId, itemId, taskId, activityId } = data;
   if (![classId, itemId, taskId, activityId].every(validId)) throw new HttpsError('invalid-argument', 'Choose an activity in a saved lesson.');
   const root = db.doc(`classes/${classId}`), itemRef = root.collection('items').doc(itemId), taskRef = itemRef.collection('tasks').doc(taskId);

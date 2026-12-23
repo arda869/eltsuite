@@ -982,7 +982,7 @@ export function LearnerLesson() {
                       <span className="hint">{tr('Your teacher will show the answers.')}</span>
                     ) : (
                       <button className="btn primary" disabled={busy || !answerReady || task.locked || answered === 0 || !!task.needsLevel} onClick={check}>
-                        {busy ? 'One moment…' : qs.every((q) => q.type === 'writing' || q.type === 'reflect') ? 'Hand in' : (<>Check<span className="foot-long"> answers</span></>)}
+                        {busy ? 'One moment…' : qs.every((q) => q.type === 'writing' || q.type === 'reflect') ? 'Hand in' : (<span>Check<span className="foot-long"> answers</span></span>)}
                       </button>
                     ))}
                   {canFinish ? (
