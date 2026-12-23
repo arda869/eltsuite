@@ -1,30 +1,15 @@
 import { useEffect, useRef, useState } from 'react';
-import { onDisconnect, onValue, ref, remove, serverTimestamp, set, update } from 'firebase/database';
+import { onDisconnect, onValue, ref, remove, serverTimestamp, update } from 'firebase/database';
 import { rtdb } from './firebase';
 import { getFunctions, httpsCallable } from 'firebase/functions';
 import { app } from './firebase';
 
 // Quick, short-lived live signals go through the Realtime Database:
-// the teacher's pointer, hand raises, "I'm stuck" and reactions.
+// hand raises, "I'm stuck" and reactions.
 
-// The teacher claims the class once so the database rules know who may move the pointer.
+// The teacher claims the class once so the database rules know who teaches it.
 export async function claimClass(classId: string, _uid: string) {
   await httpsCallable<{ classId: string }, { owner: string }>(getFunctions(app, 'us-central1'), 'claimLiveClass')({ classId });
-}
-
-export type Pointer = { taskId: string; bk: string; x: number; y: number; t: number; on: boolean };
-
-export function sendPointer(classId: string, p: Omit<Pointer, 't'>) {
-  return set(ref(rtdb, `sessions/${classId}/pointer`), { ...p, t: Date.now() }).catch(() => {});
-}
-
-export function usePointer(classId: string) {
-  const [p, setP] = useState<Pointer | null>(null);
-  useEffect(() => {
-    if (!classId) return;
-    return onValue(ref(rtdb, `sessions/${classId}/pointer`), (s) => setP(s.val()), () => {});
-  }, [classId]);
-  return p;
 }
 
 export type Reaction = 'thumbsup' | 'heart' | 'laugh' | 'wow' | 'clap';

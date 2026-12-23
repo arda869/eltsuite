@@ -35,6 +35,7 @@ import { spawn } from 'node:child_process';
 import { mkdirSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { chromium } from 'playwright';
+import { pointingLive } from './pointing-live.mjs';
 import { AI_FEATURES } from '../functions/ai/features.js';
 import { AI_ACTIONS, ALL_MODELS } from '../functions/ai/models.js';
 
@@ -1625,6 +1626,11 @@ const J = {
     await leo.waitForFunction(() => !document.querySelector('.cp-faces'));
     await has(leo, 0, 'went', 'Leo should keep what the class wrote.');
     for (const p of [mia, leo]) await p.close();
+    return s;
+  },
+  'Teach live: you see what the others in your copy point at and click, and never another group’s, another version’s or a test’s': async b => {
+    const s = await session(b);
+    await pointingLive(s, BASE, { axe: (p, name) => axe(p, name, A11Y_FOUND) });
     return s;
   },
   'A lesson file taught live: the class screens, with a lesson code, guests, copies, a game, checking, the end and its history': async b => { const s = await session(b); await teachFile(s, BASE, { axe: (p, name) => axe(p, name, A11Y_FOUND) }); return s; },

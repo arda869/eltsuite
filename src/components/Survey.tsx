@@ -225,7 +225,7 @@ export function SurveyBlock({ attrs, classId, me, teacher, itemId, taskId }: { a
   // A scored questionnaire: answers carry points and the total has a description.
   const profiles = isScored(attrs) ? cleanProfiles(attrs.profiles) : undefined;
   return (
-    <section className="sv-block" data-survey-id={attrs.id}>
+    <section className="sv-block" data-point-own data-survey-id={attrs.id}>
       <span className="sv-head">
         <span className="eyebrow">{profiles ? 'Questionnaire' : 'Survey'}</span>
         <span className="sv-anon">{anonymous ? 'Anonymous' : 'Your name is shown to your teacher'}</span>

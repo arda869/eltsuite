@@ -2,11 +2,12 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObje
 import { Avatar } from './avatars';
 import { tr } from '../lib/terms';
 import { movedTo } from '../lib/copies';
-import type { Here } from '../lib/copyStore';
+import type { Here, Pointers, Pointing } from '../lib/copyStore';
+import { PointingLayer, usePointing } from './Pointing';
 import './copies.css';
 
 // What a shared copy of a task looks like: who is in it (their pictures), and where each person is
-// typing (their cursor, with their name; the teacher's is a little larger).
+// typing (their cursor, with their name; the teacher's is a little larger) or pointing (Pointing.tsx).
 
 export type Face = { id: string; name: string; avatar?: string | null; away?: boolean; /** The person looking at this. */ you?: boolean };
 export function Faces({ people, size, max = 6, label }: { people: Face[]; size: number; max?: number; label?: string }) {
@@ -31,6 +32,10 @@ const tint = (uid: string) => {
   for (let i = 0; i < uid.length; i++) h = (h * 31 + uid.charCodeAt(i)) >>> 0;
   return `var(--pp-${(h % 8) + 1})`;
 };
+
+const colourOf = (uid: string, teacher: boolean) => (teacher ? 'var(--accent-strong)' : tint(uid));
+/** The name and colour a person has on the task: the same for their cursor and what they point at. */
+const look = (uid: string, p: Here) => ({ name: p.teacher ? p.n : firstName(p.n), tint: colourOf(uid, !!p.teacher) });
 
 type TextBox = HTMLInputElement | HTMLTextAreaElement;
 const TYPED = 'input:not([type=radio]):not([type=checkbox]):not([type=range]):not([type=file]):not([type=button]), textarea, [contenteditable=true]';
@@ -81,11 +86,15 @@ type Flag = { uid: string; name: string; teacher: boolean; x: number; y: number;
 
 /**
  * Lays everyone else's cursors over the task, and says where this person is. `version` is the version on
- * the screen: someone working on another one is in the copy, but has no cursor here.
+ * the screen: someone working on another one is in the copy, but has no cursor here. `point` says what this
+ * person points at; null where nothing is said (an exam).
  */
-export function CopyCursors({ body, people, self, version, onMove, sig }: { body: RefObject<HTMLElement>; people: Record<string, Here>; self: string; version: string; onMove: (c: Pick<Here, 'v' | 'q' | 'i' | 's'> | null) => void; sig: unknown }) {
+export function CopyCursors({ body, people, self, version, onMove, sig, point, pointers }: { body: RefObject<HTMLElement>; people: Record<string, Here>; self: string; version: string; onMove: (c: Pick<Here, 'v' | 'q' | 'i' | 's'> | null) => void; sig: unknown; point: ((h: Pointing | null, version: string) => void) | null; pointers: Pointers }) {
   const layer = useRef<HTMLDivElement>(null);
   const [flags, setFlags] = useState<Flag[]>([]);
+  const [pointing, setPointing] = useState('');
+  const same = Object.entries(people).some(([uid, p]) => uid !== self && p.v === version);
+  usePointing({ body, version, teacher: !!people[self]?.teacher, seen: same, point });
   // Where this person is typing.
   useEffect(() => {
     const el = body.current;
@@ -135,7 +144,7 @@ export function CopyCursors({ body, people, self, version, onMove, sig }: { body
       const box = typeof p.i === 'number' && p.i >= 0 ? boxesIn(q)[p.i] : undefined;
       const at = box ? p.s ?? 0 : 0;
       const r = !box ? q.getBoundingClientRect() : isBox(box) ? rectInBox(box, Math.min(at, box.value.length)) : rectIn(box, at);
-      next.push({ uid, name: p.teacher ? p.n : firstName(p.n), teacher: !!p.teacher, x: r.left - o.left, y: r.top - o.top, h: r.height, ...(box ? {} : { ring: { w: r.width, h: r.height } }) });
+      next.push({ uid, name: look(uid, p).name, teacher: !!p.teacher, x: r.left - o.left, y: r.top - o.top, h: r.height, ...(box ? {} : { ring: { w: r.width, h: r.height } }) });
     }
     setFlags((was) => (JSON.stringify(was) === JSON.stringify(next) ? was : next));
   }, [body, others]);
@@ -148,16 +157,18 @@ export function CopyCursors({ body, people, self, version, onMove, sig }: { body
     void document.fonts?.ready.then(place);
     return () => o.disconnect();
   }, [body, place]);
-  return (
+  const shown = pointing.split(',');
+  return (<>
+    <PointingLayer body={body} people={people} self={self} version={version} pointers={pointers} look={look} onShown={setPointing} />
     <div ref={layer} className="cp-cursors" aria-hidden="true">
       {flags.map((f) => (
-        <span key={f.uid} className={'cp-cur' + (f.teacher ? ' is-teacher' : '') + (f.ring ? ' is-ring' : '')} data-who={f.uid}
-          style={{ ['--c' as string]: f.teacher ? 'var(--accent-strong)' : tint(f.uid), transform: `translate(${Math.round(f.x)}px, ${Math.round(f.y)}px)`, height: Math.round(f.h), width: f.ring ? Math.round(f.ring.w) : undefined }}>
+        <span key={f.uid} className={'cp-cur' + (f.teacher ? ' is-teacher' : '') + (f.ring ? ' is-ring' : '') + (shown.includes(f.uid) ? ' is-pointing' : '')} data-who={f.uid}
+          style={{ ['--c' as string]: colourOf(f.uid, f.teacher), transform: `translate(${Math.round(f.x)}px, ${Math.round(f.y)}px)`, height: Math.round(f.h), width: f.ring ? Math.round(f.ring.w) : undefined }}>
           <b>{f.name}</b>
         </span>
       ))}
     </div>
-  );
+  </>);
 }
 
 /** One copy in the task list, under its task: the learner or group, the versions they have, who is there. */

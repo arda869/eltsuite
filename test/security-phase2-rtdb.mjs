@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { initializeTestEnvironment, assertFails, assertSucceeds } from '@firebase/rules-unit-testing';
-import { get, ref, set } from 'firebase/database';
+import { get, ref, set, update } from 'firebase/database';
 
 if (!process.env.FIREBASE_DATABASE_EMULATOR_HOST) throw Error('A disposable Realtime Database emulator is required.');
 const [host, port] = process.env.FIREBASE_DATABASE_EMULATOR_HOST.split(':');
@@ -75,6 +75,25 @@ try {
   await assertSucceeds(set(ref(mia, `${at}/c/g-1/p/mia`), { n: 'Mia' }));
   await assertFails(set(ref(mia, `${at}/c/g-1/p/leo`), { n: 'Leo' }));
   await assertFails(set(ref(mia, `${at}/c/g-2/p/mia`), { n: 'Mia' }));
+  // What someone points at: short, with a place from 0 to 1 and nothing else, only for themselves and only in their copy.
+  const points = (h) => ({ n: 'Mia', v: 't1', h });
+  await assertSucceeds(set(ref(mia, `${at}/c/g-1/p/mia`), points({ k: '|qq1~0|button#1x~0|', n: 5, c: 5 })));
+  await assertSucceeds(update(ref(mia, `${at}/c/g-1/p/mia`), { v: 't1', h: { k: '|b0~0||', n: 6, x: 0.5, y: 1 } }));
+  await assertFails(update(ref(mia, `${at}/c/g-1/p/mia`), { h: { k: 'x'.repeat(201), n: 7 } }));
+  await assertFails(update(ref(mia, `${at}/c/g-1/p/mia`), { h: { k: '', n: 7 } }));
+  await assertFails(update(ref(mia, `${at}/c/g-1/p/mia`), { h: { k: 1, n: 7 } }));
+  await assertFails(update(ref(mia, `${at}/c/g-1/p/mia`), { h: { k: 'a' } }));
+  await assertFails(update(ref(mia, `${at}/c/g-1/p/mia`), { h: { k: 'a', n: 7, x: 1.2, y: 0 } }));
+  await assertFails(update(ref(mia, `${at}/c/g-1/p/mia`), { h: { k: 'a', n: 7, x: 0, y: -1 } }));
+  await assertFails(update(ref(mia, `${at}/c/g-1/p/mia`), { h: { k: 'a', n: 7, words: 'the answer' } }));
+  await assertFails(update(ref(mia, `${at}/c/g-1/p/mia`), { h: 'a' }));
+  await assertFails(set(ref(leo, `${at}/c/g-1/p/leo/h`), { k: 'a', n: 1 }));
+  await assertFails(set(ref(leo, `${at}/c/g-1/p/mia/h`), { k: 'a', n: 1 }));
+  await assertSucceeds(update(ref(owner, `${at}/c/g-1/p/teacher`), { n: 'Teacher', teacher: true, h: { k: 'a', n: 1 } }));
+  await assertSucceeds(update(ref(mia, `${at}/c/g-1/p/mia`), { h: null }));
+  // A person who has gone is not brought back by a last movement.
+  await assertSucceeds(set(ref(mia, `${at}/c/g-1/p/mia`), null));
+  await assertFails(update(ref(mia, `${at}/c/g-1/p/mia`), { h: { k: 'a', n: 8 } }));
   // On their own: only that learner and the teacher.
   await assertSucceeds(set(ref(leo, `${at}/c/l-leo/r/t1/q1`), said('leo')));
   await assertFails(get(ref(mia, `${at}/c/l-leo`)));

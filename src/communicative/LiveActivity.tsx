@@ -171,11 +171,11 @@ export function LiveActivity({ node, classId, itemId, taskId, teacher, renderIte
       {groupsOpen && <GroupsDialog classId={classId} roster={roster} sets={sets} activeId={way === 'groups' ? taskWay.grouping ?? activeGroup : activeGroup} onActivate={id => void (way === 'groups' ? setTaskFlags(classId, itemId, taskId, { grouping: id }) : setLive(classId, {groupSetId: id}))} onClose={() => setGroupsOpen(false)} />}
       {!meta || !room ? <div className="ca ca-start">{auto === false
         ? <GameBox config={config} note="Starts for everyone in the class."><button type="button" className="btn primary" disabled={busy} onClick={() => void request({ op: 'prepare' })}><StartIcon />{busy ? 'Starting…' : 'Start the activity'}</button></GameBox>
-        : <GameBox config={config} note="It starts as soon as you or a learner opens this task."><GameBoxWaiting>Starting…</GameBoxWaiting></GameBox>}</div> : <div className={'gb-host' + (opening ? ' gb-is-opening' : '')}>{opening && <GameBoxOpening config={config} />}
+        : <GameBox config={config} note="It starts as soon as you or a learner opens this task."><GameBoxWaiting>Starting…</GameBoxWaiting></GameBox>}</div> : <div data-point-room={room.id} className={'gb-host' + (opening ? ' gb-is-opening' : '')}>{opening && <GameBoxOpening config={config} />}
         <ActivityStage classId={classId} config={room.config} state={room.state} selfId={user?.uid ?? ''} teacher send={send} busy={busy} renderItem={renderItem} fit pane={extras} />
       </div>}
     </div>;
   }
   if (!view?.state || !view.config) return <div className="ca ca-start"><GameBox config={config} note={view?.message || 'Keep this page open. Your activity will appear here.'}><GameBoxWaiting>{view?.pending ? 'Your group is not ready yet' : auto === false ? 'Waiting for your teacher to start' : 'Getting your activity ready…'}</GameBoxWaiting></GameBox>{error && <p role="alert">{error}{connectionFailed&&<button type="button" className="btn" onClick={()=>setSubscriptionTry(n=>n+1)}>Reconnect</button>}</p>}</div>;
-  return <div className={'gb-host' + (opening ? ' gb-is-opening' : '')}>{opening && <GameBoxOpening config={view.config} />}<ActivityStage classId={classId} config={view.config} state={view.state} selfId={user?.uid ?? ''} send={send} busy={busy} error={error} renderItem={renderItem} fit /></div>;
+  return <div data-point-room={view.roomId} className={'gb-host' + (opening ? ' gb-is-opening' : '')}>{opening && <GameBoxOpening config={view.config} />}<ActivityStage classId={classId} config={view.config} state={view.state} selfId={user?.uid ?? ''} send={send} busy={busy} error={error} renderItem={renderItem} fit /></div>;
 }
