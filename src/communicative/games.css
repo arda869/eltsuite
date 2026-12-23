@@ -80,7 +80,7 @@
 .ct-rules ul { margin: 8px 0 0; padding-left: 16px; }
 @media (max-width: 560px) {
   .ct-board { --gx: 10px; --gy: 18px; --road: 16px; }
-  .ct-text:not(.sf-text) { font-size: 13px; }
+  .ct-text:not(.sf-text) { font-size: clamp(12px, 14cqw, 13px); }
   .ct-space { padding: 6px; border-radius: 12px; }
   .sn-card { min-height: 160px; }
   .sn, .ct { margin-bottom: 64px; }
