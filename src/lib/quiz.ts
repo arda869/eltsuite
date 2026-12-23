@@ -51,7 +51,7 @@ export function quizQuestions(content: JSONContent | null) {
     n.content?.forEach((c) => walk(c, cards || n.type === 'randomPick'));
   };
   if (content) walk(content, false);
-  return questionIds(content).filter((q) => !['writing', 'reflect'].includes(q.type) && !inCards.has(q.id));
+  return questionIds(content).filter((q) => !['writing', 'reflect', 'miniGame'].includes(q.type) && !inCards.has(q.id));
 }
 
 // The top-level block that holds a question, shown on its own.
