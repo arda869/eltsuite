@@ -4,10 +4,11 @@ import { initialActivity } from './state';
 import { plainText, type ActivityConfig, type ActivityItem } from './model';
 import { savePrivateActivityPicture } from './privatePictures';
 import { preparePicture } from '../editor/PackNode';
+import { SquarePart } from './boardSquarePart';
 import { LEAST_FONT } from './boardFit';
 
 // A board game in the lesson editor: the board learners see, at its fixed size. Clicked, any square takes
-// typing where it is, with a small bar for what kind of square it is. Start and Finish stay where they are.
+// typing where it is, and what kind of square it is is set in the tab beside the page (boardSquarePart.tsx). Start and Finish stay where they are.
 
 // The square being typed on is lifted, and its words are typed exactly where they stand. When they no longer fit
 // there (or the square shows no words: a long board's numbers, a special square), the box opens over the square.
@@ -151,14 +152,14 @@ export function BoardTyping({ c, people, classId, active, select, onText, onSqua
       </div>
       {active && editing !== null && box && item && (
         <>
-          <div ref={bar} className="ca-sq-bar" role="toolbar" aria-label={`Square ${editing + 1}`}>
+          <SquarePart n={editing}>
             <span className="el-bseg" role="radiogroup" aria-label="Kind of square">
               {KINDS.map(([k, label]) => <button key={label} type="button" role="radio" aria-checked={(item.special ?? null) === k} className={'ne-btn' + ((item.special ?? null) === k ? ' on' : '')} onMouseDown={(e) => e.preventDefault()} onClick={() => onSquare(editing, { special: k, ...(k === 'back' ? { move: item.move || 2 } : {}) })}>{label}</button>)}
             </span>
             {item.special === 'back' && <label className="ca-sq-move">Squares<input type="number" min={1} max={48} value={item.move ?? 2} onChange={(e) => onSquare(editing, { special: 'back', move: Math.max(1, Math.min(48, Number(e.target.value) || 2)) })} /></label>}
             <button type="button" className="el-toggle" onMouseDown={(e) => e.preventDefault()} onClick={() => (item.picture?.src ? onPicture(editing, undefined) : file.current?.click())}>{item.picture?.src ? 'Remove picture' : 'Picture'}</button>
             <input ref={file} type="file" accept="image/*" hidden onChange={(e) => { void addPicture(e.target.files?.[0]); e.target.value = ''; }} />
-          </div>
+          </SquarePart>
           <textarea ref={field} data-autogrow="off" data-own-escape="" className="ca-sq-edit" aria-label={`Words on square ${editing + 1}`} value={draft} placeholder="Type a question or topic"
             rows={1} onChange={(e) => setDraft(e.target.value)}
             onBlur={() => commit()}

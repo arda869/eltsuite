@@ -1,3 +1,4 @@
+import { Window } from '../components/Window';
 import { useMemo, useState } from 'react';
 import { AiButton } from '../components/AiMark';
 import './suite-script-tools.css';
@@ -52,17 +53,15 @@ export function SuiteScriptRecovery({ problems, onContinue, onRestore, onClose, 
   const rows = problems.map(problem => { const match = problem.match(/^Line (\d+):\s*(.*)$/s); return match ? { line: Number(match[1]), text: match[2] } : { line: 0, text: problem }; });
   const lines = new Set(rows.filter(row => row.line).map(row => row.line)).size;
   const first = rows.find(row => row.line)?.line;
-  return <div className="ss-tools-overlay"><section className="ss-recovery" role="dialog" aria-modal="true" aria-label="SuiteScript needs a correction">
-    <header><span className="ss-recovery__icon" aria-hidden="true">!</span><div><h3>{lines ? `We couldn’t read ${lines === 1 ? '1 line' : `${lines} lines`}` : 'We couldn’t update the lesson'}</h3><p>Everything else is saved to the lesson. Learners still see the last working version.</p></div></header>
+  return <Window title={lines ? `We couldn’t read ${lines === 1 ? '1 line' : `${lines} lines`}` : 'We couldn’t update the lesson'} label="SuiteScript needs a correction" sub="Everything else is saved to the lesson. Learners still see the last working version." className="ss-recovery" inPlace outsideCloses={false} onClose={onContinue}
+    note={closing && <button type="button" className="btn link small" onClick={onClose}>Close SuiteScript</button>}
+    actions={<>
+      <button type="button" className="btn" onClick={onRestore}>Restore last working version</button>
+      {first && onGo && <button type="button" className="btn" onClick={() => onGo(first)}>Go to line {first}</button>}
+      <button type="button" className={onRepair ? 'btn' : 'btn primary'} onClick={onContinue}>Keep editing</button>
+      {onRepair && <AiButton type="button" className="btn primary" credits={1} onClick={onRepair}>Fix with AI</AiButton>}
+    </>}>
     <ol className="ss-recovery__lines">{rows.slice(0, 6).map((row, index) => <li key={index}><span className="ss-recovery__line">{row.line ? `Line ${row.line}` : 'Script'}</span><span>{row.text}</span></li>)}</ol>
     <p className="ss-recovery__safe"><span aria-hidden="true">✓</span> Your text is still here. Nothing has been deleted.</p>
-    <footer>
-      {onRepair && <AiButton type="button" className="ss-recovery__fix" credits={1} onClick={onRepair}>Fix with AI</AiButton>}
-      {first && onGo && <button type="button" onClick={() => onGo(first)}>Go to line {first}</button>}
-      <button type="button" onClick={onRestore}>Restore last working version</button>
-      <span className="ss-recovery__gap" />
-      {closing && <button type="button" onClick={onClose}>Close SuiteScript</button>}
-      <button type="button" onClick={onContinue}>Keep editing</button>
-    </footer>
-  </section></div>;
+  </Window>;
 }

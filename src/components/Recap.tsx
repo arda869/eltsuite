@@ -151,7 +151,7 @@ export function RecapDialog({ c, item, items, onClose }: { c: ClassDoc; item: It
   };
   return (
     <Window
-      kicker="Lesson recap" title={item.title} label="Lesson recap" size="xl" steady className="recap-dialog" bodyClassName="wn-assist"
+      kicker={item.title} title="Lesson recap" label="Lesson recap" size="xl" steady className="recap-dialog" bodyClassName="wn-assist"
       onClose={onClose}
       note={msg ? <span role="status">{msg}</span> : drafts && list.length ? `${shared} of ${list.length} shared` : undefined}
       actions={<>

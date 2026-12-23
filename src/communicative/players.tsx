@@ -152,7 +152,8 @@ export function useFitFrame(ref: RefObject<HTMLElement | null>, on = true) {
     const view = el.ownerDocument.defaultView ?? window;
     let frame: HTMLElement | null = null;
     for (let up = el.parentElement; up && up !== el.ownerDocument.documentElement; up = up.parentElement) {
-      if (/(auto|scroll)/.test(view.getComputedStyle(up).overflowY)) { frame = up; break; }
+      // The look in the lesson editor has a frame of its own, also while nothing in it needs scrolling.
+      if (up.classList.contains('ca-typing-frame') || /(auto|scroll)/.test(view.getComputedStyle(up).overflowY)) { frame = up; break; }
     }
     // The frame gives the activity its room: less padding under it while it fits (players.css).
     frame?.classList.add('ca-fit-frame');
@@ -212,6 +213,17 @@ export function FitBox({ on = true, className = '', children }: { on?: boolean; 
         if (parseFloat(view.getComputedStyle(el).fontSize) < min - 0.05) small.push(el);
       }
       for (const el of small) { el.style.fontSize = Math.ceil(min * 10) / 10 + 'px'; el.setAttribute('data-min-type', ''); }
+      // Words that must stay whole in a small place (a domino's half): where one runs past its place, that place's
+      // words are drawn smaller until it fits, down to 9 px. A word is never broken.
+      for (const el of i.querySelectorAll<HTMLElement>('[data-fit-words]')) {
+        const inside = [el, ...el.querySelectorAll<HTMLElement>('[data-min-type]')];
+        let size = Math.max(...inside.map((x) => parseFloat(view.getComputedStyle(x).fontSize) || 0));
+        const least = 9 / z;
+        while (size > least && (el.scrollWidth > el.clientWidth + 0.5 || el.scrollHeight > el.clientHeight + 0.5)) {
+          size = Math.max(least, size - 1);
+          for (const x of inside) { x.style.fontSize = size + 'px'; x.setAttribute('data-min-type', ''); }
+        }
+      }
     };
     const clear = () => { i.style.zoom = ''; i.style.height = ''; i.style.columnWidth = ''; i.style.columnGap = ''; i.style.columnFill = ''; };
     const sign = () => `${o.clientHeight}:${o.clientWidth}:${Math.round(i.getBoundingClientRect().height)}:${i.childElementCount}:${i.textContent?.length ?? 0}`;
@@ -223,9 +235,14 @@ export function FitBox({ on = true, className = '', children }: { on?: boolean; 
       setLive(fits);
       if (!fits) { floor(1); setPages(1); seen = sign(); return; }
       if (!o.parentElement?.classList.contains('fb-on')) { o.parentElement?.classList.add('fb-on'); }
-      const H = o.clientHeight, W = o.clientWidth; if (!H || !W) return;
+      // The room is measured without the page buttons: what fits whole is judged against all of it, so a view that
+      // was once paged does not stay paged for want of the 44 px its own buttons take.
+      const pager = o.parentElement?.querySelector<HTMLElement>(':scope > .fb-pager')?.offsetHeight ?? 0;
+      const H = o.clientHeight + pager, W = o.clientWidth; if (!H || !W) return;
       floor(1);
-      const tall = () => i.getBoundingClientRect().height;
+      // Drawn smaller as a whole (the lesson editor, in a short room): measured in its own pixels.
+      const k = (o.offsetHeight && o.getBoundingClientRect().height / o.offsetHeight) || 1;
+      const tall = () => i.getBoundingClientRect().height / k;
       let z = 1, n = 1;
       if (tall() > H + 1) {
         z = Math.max(0.875, Math.min(1, H / tall())); i.style.zoom = String(z); floor(z);
@@ -234,10 +251,18 @@ export function FitBox({ on = true, className = '', children }: { on?: boolean; 
       if (tall() > H + 1) {
         // Pages: the content flows into columns as wide and as tall as the room, and one shows at a time.
         const gap = 32, foot = 44;
-        i.style.height = (H - foot) / z + 'px'; i.style.columnWidth = W / z + 'px'; i.style.columnGap = gap + 'px'; i.style.columnFill = 'auto';
-        const range = doc.createRange(); range.selectNodeContents(i);
-        const right = Math.max(...[...range.getClientRects()].map(r => r.right), 0) - o.getBoundingClientRect().left + o.scrollLeft;
-        step.current = W + gap * z; n = Math.max(1, Math.ceil((right - 2) / step.current));
+        const paged = (zz: number) => {
+          z = zz; i.style.zoom = String(z); floor(z);
+          i.style.height = (H - foot) / z + 'px'; i.style.columnWidth = W / z + 'px'; i.style.columnGap = gap + 'px'; i.style.columnFill = 'auto';
+          const range = doc.createRange(); range.selectNodeContents(i);
+          const right = (Math.max(...[...range.getClientRects()].map(r => r.right), 0) - o.getBoundingClientRect().left) / k + o.scrollLeft;
+          step.current = W + gap * z; n = Math.max(1, Math.ceil((right - 2) / step.current));
+        };
+        // A little too tall (a bingo card, a table of dominoes): drawn smaller, down to seven tenths, all of it shows
+        // at once. Only what is longer than that (a long list) shows a page at a time, at the larger size.
+        let whole = false;
+        for (const zz of [0.8, 0.75, 0.7]) { i.style.zoom = String(zz); floor(zz); if (tall() <= H + 1) { z = zz; whole = true; break; } }
+        if (!whole) paged(0.875);
       }
       setPages(n); seen = sign();
     };

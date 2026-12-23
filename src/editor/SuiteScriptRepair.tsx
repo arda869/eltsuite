@@ -1,3 +1,4 @@
+import { Window } from '../components/Window';
 import { createContext, useContext, useEffect, useRef, useState } from 'react';
 import { getFunctions, httpsCallable } from 'firebase/functions';
 import { app } from '../lib/firebase';
@@ -64,15 +65,14 @@ export function SuiteScriptDiff({ before, after, from = 1, label }: { before: st
 export function SuiteScriptAnswerReview({ before, after, onUse, onClose }: { before: string; after: string; onUse: () => void; onClose: () => void }) {
   const rows = sideBySide(before.split('\n'), after.split('\n'));
   const changed = rows.filter(row => row.changed).length;
-  return <div className="ss-tools-overlay"><section className="ss-repair-review" role="dialog" aria-modal="true" aria-label="Review your AI’s answer">
-    <header><h3>Your AI’s answer</h3><span className="ss-repair-review__scope">Check it against what’s there now.</span></header>
+  return <Window title="Your AI’s answer" label="Review your AI’s answer" sub="Check it against what’s there now." size="xl" className="ss-repair-review" inPlace outsideCloses={false} onClose={onClose}
+    note={<><strong>{changed === 1 ? '1 line changes.' : `${changed} lines change.`}</strong> Nothing changes until you choose “Use the answer”.</>}
+    actions={<>
+      <button type="button" className="btn" onClick={onClose}>Dismiss</button>
+      <button type="button" className="btn primary" disabled={!changed} onClick={() => { onUse(); onClose(); }}>Use the answer</button>
+    </>}>
     {changed ? <div className="ss-repair-review__changes"><SuiteScriptDiff before={before.split('\n')} after={after.split('\n')} label="Your AI’s answer" /></div> : <p className="ss-repair-review__summary">The answer is the same as what’s there now.</p>}
-    <footer>
-      <span className="ss-repair-review__count"><strong>{changed === 1 ? '1 line changes.' : `${changed} lines change.`}</strong> Nothing changes until you choose “Use the answer”.</span>
-      <button type="button" onClick={onClose}>Dismiss</button>
-      <button type="button" className="ss-repair-review__use" disabled={!changed} onClick={() => { onUse(); onClose(); }}>Use the answer</button>
-    </footer>
-  </section></div>;
+  </Window>;
 }
 
 /**
@@ -106,19 +106,18 @@ export function SuiteScriptRepair({ source, problems, scope, destination, valida
   // An older server returns the whole script only: compare all of it.
   const changes: Change[] = suggestion ? suggestion.changes ?? [{ id: 'all', from: 1, before: original.current.split('\n'), after: suggestion.source.split('\n') }] : [];
   const changedLines = changes.reduce((sum, change) => sum + sideBySide(change.before, change.after, change.from).filter(row => row.changed).length, 0);
-  return <div className="ss-tools-overlay"><section className="ss-repair-review" role="dialog" aria-modal="true" aria-label="Review the suggested fix">
-    <header><h3>{suggestion ? 'Suggested fix' : 'Fix with AI'}</h3>{suggestion && <span className="ss-repair-review__scope">{suggestion.lines ? `Only the ${suggestion.lines} lines around the problems were sent.` : 'Only the lines with problems change.'}</span>}</header>
+  return <Window steady title={suggestion ? 'Suggested fix' : 'Fix with AI'} label="Review the suggested fix" sub={suggestion ? (suggestion.lines ? `Only the ${suggestion.lines} lines around the problems were sent.` : 'Only the lines with problems change.') : undefined} size="xl" className="ss-repair-review" inPlace outsideCloses={false} onClose={onClose}
+    note={suggestion && <><strong>{changedLines === 1 ? '1 line changes.' : `${changedLines} lines change.`}</strong> Nothing changes until you choose “Use the fix”.</>}
+    actions={<>
+      {!busy && (suggestion || error) && <AiButton type="button" className="btn" credits={1} onClick={() => void start()}>Try again</AiButton>}
+      <button type="button" className="btn" onClick={onClose}>{suggestion ? 'Dismiss' : 'Keep editing'}</button>
+      {suggestion && <button type="button" className="btn primary" onClick={() => void apply()}>Use the fix</button>}
+    </>}>
     {busy && <AiProgress label="Making a fix…" detail="Only the lines with problems, and a little around them, are sent." />}
     {error && <p className="ss-repair-error" role="alert">{error}</p>}
     {suggestion && <>
       <p className="ss-repair-review__summary">{suggestion.summary}</p>
       <div className="ss-repair-review__changes">{changes.map(change => <SuiteScriptDiff key={change.id} before={change.before} after={change.after} from={change.from} label="With the fix" />)}</div>
     </>}
-    <footer>
-      {suggestion && <span className="ss-repair-review__count"><strong>{changedLines === 1 ? '1 line changes.' : `${changedLines} lines change.`}</strong> Nothing changes until you choose “Use the fix”.</span>}
-      {!busy && (suggestion || error) && <AiButton type="button" credits={1} onClick={() => void start()}>Try again</AiButton>}
-      <button type="button" onClick={onClose}>{suggestion ? 'Dismiss' : 'Keep editing'}</button>
-      {suggestion && <button type="button" className="ss-repair-review__use" onClick={() => void apply()}>Use the fix</button>}
-    </footer>
-  </section></div>;
+  </Window>;
 }

@@ -146,7 +146,7 @@ import { prepareSuiteScriptBundleForClass, replaceSelectedSuiteScriptActivityTas
 import { notesRef, taskRef } from '../lib/tasks';
 import { DOTS } from '../editor/nodes';
 import { TaskRenderer } from '../components/TaskRenderer';
-import { IdentityDialog, IdentityMark, RefsContext, VersionSign } from '../components/Identity';
+import { IdentityDialog, IdentityMark, RefsContext, VersionName } from '../components/Identity';
 import { anchorOf, lessonIdentities, refTargets, versionLetter, type ActivityIdentity } from '../lib/identity';
 import { placeChoice, type PlaceChoice } from '../communicative/paperKinds';
 import { showUndo } from '../components/UndoToast';
@@ -167,6 +167,7 @@ import { applyAccess, familyOf, isVariant, LEVELS, makeVariant, roleOf, ROLE_NAM
 import { GroupsDialog } from '../components/GroupsDialog';
 import { FileName } from '../components/FileName';
 import { TaskPane } from '../components/TaskPane';
+import { ElementPaneOpener, ElementTabs } from '../editor/ElementTab';
 import { ChoicePicker, wayChoices } from '../components/TaskPane';
 import { CopyCursors, CopyRow, Faces, facesIn } from '../components/Copies';
 import { CLASS_COPY, isLearnerCopy } from '../lib/copies';
@@ -515,7 +516,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
       void tell('We couldn’t save the activity type just now. Check your connection and try again.');
     }
   }
-  const vBadge = (t?: Task) => { const l = versionLetter(t?.variant) || (t && !t.variant ? 'A' : ''); return <span className="ver-badge">{l ? <VersionSign v={l} /> : <i aria-hidden="true" />}{vLabel(t)}</span>; };
+  const vBadge = (t?: Task) => { const l = versionLetter(t?.variant) || (t && !t.variant ? 'A' : ''); return <span className="ver-badge">{l ? <VersionName word={/^learner/i.test(t?.variant ?? '') ? 'Learner' : 'Version'} v={l} /> : <><i aria-hidden="true" />{vLabel(t)}</>}</span>; };
   const tagOf = (lid: string) => {
     const parts: string[] = [];
     const er = examRuns.find((r) => r.learnerId === lid);
@@ -936,7 +937,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
       }
       if (e.code === 'KeyP' && e.altKey && !e.shiftKey && (isMacKeys ? e.metaKey : e.ctrlKey) && !phone && !viewer && (mode === 'edit' || mode === 'preview')) { e.preventDefault(); showPaper(!(sheet && mode === 'edit')); return; }
       // Escape leaves As a learner, also from an answer box, unless it is closing something on top.
-      if (e.key === 'Escape' && preview && !viewer && !phone && !e.defaultPrevented && !document.querySelector('.scrim, [role=menu], [role=listbox], [role=dialog]')) { e.preventDefault(); void changeMode('edit'); return; }
+      if (e.key === 'Escape' && preview && !viewer && !phone && !e.defaultPrevented && !document.querySelector('.wn-back:not(.wn-hidden), [role=menu], [role=listbox], [role=dialog]')) { e.preventDefault(); void changeMode('edit'); return; }
       if (t.closest('input, textarea, select, [contenteditable="true"]') || e.metaKey || e.ctrlKey || e.altKey) return;
       // ? opens the app's shortcuts panel (components/Shortcuts), on the teaching keys here.
       if (e.key === '?') return;
@@ -2056,7 +2057,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
                     <span className="n">{tasks.filter((x) => x.kind !== 'section' && !isVariant(x)).findIndex((x) => x.id === t.id) + 1}</span>
                   )}
                   {isVariant(t) ? (
-                    <span className="variant-label">{t.variant && /^[A-Z]$/.test(t.variant) ? `Version ${t.variant}` : t.variant}</span>
+                    <span className="variant-label">{t.variant && /^[A-Z]$/.test(t.variant) ? <VersionName word="Version" v={t.variant} /> : t.variant}</span>
                   ) : (
                     <span className={t.hidden ? 'hidden-title' : ''}>{t.id === selected && draft && editorKey.startsWith(t.id + ':') ? draft.title || 'Untitled task' : t.title || 'Untitled task'}</span>
                   )}
@@ -2098,7 +2099,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
                 <div key={l} className={'task-row variant-row half-row' + (t.id === selected && half === l ? ' on' : '')}>
                   <button type="button" className="task-pick" aria-pressed={t.id === selected && half === l} onClick={() => { setLessonLetter(l); if (t.id !== selected) void select(t.id); }}>
                     <span className="n variant-n" aria-hidden="true">↳</span>
-                    <span className="variant-label">Learner {l}</span>
+                    <span className="variant-label"><VersionName word="Learner" v={l} /></span>
                   </button>
                 </div>
               ))}
@@ -2112,7 +2113,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
               })}
             </Fragment>))}
             {!viewer&&!teachingHere&&!preview&&<TaskInsert label="Add at the end" text="Add a task" ai={aiPilot&&!isFile} hub classes={!isFile} here={{classId,itemId}} open={openTaskInsert==='end'} onOpenChange={open=>setOpenTaskInsert(open?'end':null)} onChoose={kind=>void insertAt(null,kind)} onFound={found=>addFound(found, null)}/>}
-          </nav>} settings={<>{callDocked && !popout && !phone ? <aside className="task-side live-panel rm-host" data-stage={callStage} aria-label="The call and live answers" ref={setCallPane} /> : liveReady && !(callDocked && phone && !popout) && (livePlace.page === 'window-note' ? <aside className="task-side live-panel live-popout-placeholder"><span className="live-popout-note"><b>{callDocked ? 'The call and live answers are in their own window.' : 'Live answers are in their own window.'}</b> Move it to your other screen. Docking brings it back here, at the same place.</span><button type="button" className="btn small-btn" onClick={() => popout?.window.focus()}>Show the window</button><button type="button" className="btn small-btn" onClick={dock}>Dock back</button></aside> : livePlace.page === 'share-note' ? <aside className="task-side live-panel live-popout-placeholder" aria-label="Live answers"><span className="live-popout-note"><b>Live answers are hidden while you share your screen.</b> Learners can’t see them. Open them in their own window to keep watching.</span><button type="button" className="btn small-btn" onClick={() => void popOut()}>Open in a separate window</button></aside> : livePlace.page === 'panel' ? livePanel : null)}
+          </nav>} settings={<>{/* The pane is closed: an element's small bar offers “Settings”, which opens it. */}<ElementPaneOpener open={settingsOpen && !panels.right && !panels.compact ? panels.toggleRight : null} floats={settingsEmpty && !panels.compact} />{callDocked && !popout && !phone ? <aside className="task-side live-panel rm-host" data-stage={callStage} aria-label="The call and live answers" ref={setCallPane} /> : liveReady && !(callDocked && phone && !popout) && (livePlace.page === 'window-note' ? <aside className="task-side live-panel live-popout-placeholder"><span className="live-popout-note"><b>{callDocked ? 'The call and live answers are in their own window.' : 'Live answers are in their own window.'}</b> Move it to your other screen. Docking brings it back here, at the same place.</span><button type="button" className="btn small-btn" onClick={() => popout?.window.focus()}>Show the window</button><button type="button" className="btn small-btn" onClick={dock}>Dock back</button></aside> : livePlace.page === 'share-note' ? <aside className="task-side live-panel live-popout-placeholder" aria-label="Live answers"><span className="live-popout-note"><b>Live answers are hidden while you share your screen.</b> Learners can’t see them. Open them in their own window to keep watching.</span><button type="button" className="btn small-btn" onClick={() => void popOut()}>Open in a separate window</button></aside> : livePlace.page === 'panel' ? livePanel : null)}
 {task && draft && viewer && (
             <aside className="task-side" aria-label="Viewing">
               <span className="eyebrow">Viewing</span>
@@ -2121,6 +2122,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
           )}
 {task && draft && settingsOpen && (
             <aside className="task-side folds" aria-label="Task settings">
+              <ElementTabs first={item?.type === 'lesson' ? 'Teach live' : 'Task'} quiet={teachingHere} off={!panels.right || panels.compact}>
               <TaskPane
                 liveGrouping={live?.groupSetId ?? null}
                 parts={pane}
@@ -2140,6 +2142,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
                 // Only in an exam. A task already in exam mode elsewhere keeps it, so it can be turned off.
                 exam={item && pane.exam ? <ExamSettings classId={classId} item={item} task={task} /> : undefined}
               />
+              </ElementTabs>
             </aside>
           )}</>}>
 <div className="center-col">

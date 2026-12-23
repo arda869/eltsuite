@@ -1,13 +1,8 @@
 /* Use your own AI (board 11). Spacing from 4, 8, 12, 16, 24, 32; controls 36 px, 30 px when small. */
-.own-ai-overlay { position: fixed; inset: 0; z-index: 10020; display: grid; place-items: center; padding: 24px; overflow: auto; background: #1c1a1766; }
-.own-ai { box-sizing: border-box; display: flex; flex-direction: column; width: min(720px, 100%); max-height: calc(100dvh - 48px); overflow: hidden; border-radius: 16px; background: var(--paper, #fff); color: var(--ink, #262420); box-shadow: 0 32px 64px -24px #1e1a1466, 0 0 0 1px #0000000f; font: 14px/1.5 var(--sans, Karla, Arial, sans-serif); }
-.own-ai__head { display: flex; align-items: flex-start; gap: 12px; padding: 24px 24px 16px; }
-.own-ai__head small { display: block; margin-bottom: 4px; color: var(--accent-text, #9a4a2a); font: 800 11px var(--sans, Karla, Arial, sans-serif); letter-spacing: .12em; text-transform: uppercase; }
-.own-ai__head h2 { margin: 0; font: 600 24px/1.2 var(--serif, Fraunces, Georgia, serif); }
-.own-ai__head p { max-width: 560px; margin: 8px 0 0; color: var(--muted, #66615b); font-size: 15px; }
-.own-ai__x { flex: none; display: grid; place-items: center; width: 36px; height: 36px; margin-left: auto; padding: 0; border: 1px solid transparent; border-radius: 10px; background: transparent; color: var(--muted, #66615b); cursor: pointer; }
-.own-ai__x:hover, .own-ai__x:focus-visible { border-color: var(--hair-strong, #d6d3cd); color: var(--ink, #262420); }
-.own-ai__body { overflow: auto; }
+.own-ai-back.wn-back { z-index: 10020; }
+.wn.own-ai { --wn-w: 720px; --wn-h: 720px; }
+.own-ai .own-ai__body { gap: 0; padding: 0; }
+.own-ai__step:first-child { border-top: 0; }
 .own-ai__step { display: grid; grid-template-columns: 32px minmax(0, 1fr); gap: 16px; padding: 16px 24px; border-top: 1px solid var(--hair, #ecebe8); }
 .own-ai__n { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: #f1f0ed; color: var(--muted, #66615b); font: 800 14px var(--sans, Karla, Arial, sans-serif); }
 .own-ai__step.is-on .own-ai__n { background: var(--accent, #c4643c); color: #fff; }
@@ -57,19 +52,13 @@
 .own-ai__how h3 { margin: 0 0 8px; font: 700 15px var(--sans, Karla, Arial, sans-serif); }
 .own-ai__how ol { display: grid; gap: 8px; margin: 0 0 12px; padding-left: 24px; }
 .own-ai__how p { margin: 0; }
-.own-ai__foot { display: flex; align-items: center; gap: 8px; padding: 12px 24px; border-top: 1px solid var(--hair, #ecebe8); background: #faf9f7; color: var(--muted, #66615b); font-size: 13px; }
-.own-ai__foot span { flex: 1; text-align: right; }
 @media (max-width: 640px) {
-  .own-ai-overlay { padding: 0; place-items: stretch; }
-  .own-ai { width: 100%; max-height: 100dvh; border-radius: 0; }
-  .own-ai__head, .own-ai__step, .own-ai__how, .own-ai__foot { padding-left: 16px; padding-right: 16px; }
+  .own-ai__step, .own-ai__how { padding-left: 16px; padding-right: 16px; }
   .own-ai__step { grid-template-columns: 1fr; gap: 8px; }
   .own-ai__opts { grid-template-columns: 1fr; }
   .own-ai__ais { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .own-ai__foot { flex-wrap: wrap; }
-  .own-ai__foot span { text-align: left; }
 }
-:root[data-theme="dark"] .own-ai__how, :root[data-theme="dark"] .own-ai__foot { background: var(--surface, #1f1d1a); }
+:root[data-theme="dark"] .own-ai__how { background: var(--surface, #1f1d1a); }
 :root[data-theme="dark"] .own-ai__n { background: var(--selected, #34302b); }
 :root[data-theme="dark"] .own-ai__tips { color: var(--ink, #eeeae4); }
 :root[data-theme="dark"] .own-ai__found { border-color: #3f5f46; background: #1f2b22; }

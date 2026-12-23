@@ -5,15 +5,16 @@
 .discovery-launch:hover { box-shadow: 0 6px 24px var(--shadow); transform: translateY(-2px); }
 .discovery-launch > svg { color: var(--discovery-tone); }
 .discovery-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--discovery-tone); }
-.discovery-panel { position: fixed; left: 20px; bottom: calc(120px + env(safe-area-inset-bottom)); z-index: 75; display: flex; flex-direction: column; width: 408px; max-width: calc(100vw - 40px); height: min(680px, calc(100dvh - 150px)); border: 1px solid var(--hair); border-radius: 24px; background: var(--paper); color: var(--ink); box-shadow: 0 20px 70px var(--shadow); overflow: hidden; animation: discovery-in .22s ease-out; }
-.discovery-header { display: flex; align-items: center; justify-content: space-between; padding: 24px 24px 18px; gap: 12px; }
+/* One size for its three views and its guides. */
+.discovery-panel { position: fixed; left: 20px; top: 20px; bottom: calc(72px + env(safe-area-inset-bottom)); z-index: 75; display: flex; flex-direction: column; width: 620px; max-width: calc(100vw - 40px);  border: 1px solid var(--hair); border-radius: 24px; background: var(--paper); color: var(--ink); box-shadow: 0 20px 70px var(--shadow); overflow: hidden; animation: discovery-in .22s ease-out; }
+.discovery-header { display: flex; align-items: center; justify-content: space-between; padding: 14px 24px 8px; gap: 12px; }
 .discovery-eyebrow { font-size: 10px; font-weight: 700; letter-spacing: .14em; color: var(--discovery-tone); }
-.discovery-header h2 { font-size: 27px; letter-spacing: -.035em; margin-top: 5px; }
+.discovery-header h2 { font-size: 23px; letter-spacing: -.035em; margin-top: 5px; }
 .discovery-close { align-self: flex-start; border: 0; background: var(--surface); border-radius: 50%; font-size: 24px; line-height: 1; width: 36px; height: 36px; }
-.discovery-tabs { display: flex; gap: 4px; padding: 4px; margin: 0 24px 4px; border-radius: 12px; background: var(--surface); }
+.discovery-tabs { display: flex; gap: 4px; padding: 4px; margin: 0 24px; border-radius: 12px; background: var(--surface); }
 .discovery-tabs button { flex: 1; border: 0; background: transparent; color: var(--muted); border-radius: 9px; padding: 8px 4px; font-size: 12px; font-weight: 600; }
 .discovery-tabs button[aria-pressed=true] { background: var(--paper); color: var(--ink); box-shadow: 0 1px 4px var(--shadow); }
-.discovery-content { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 6px 24px 24px; }
+.discovery-content { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-gutter: stable; padding: 6px 14px 24px 24px; }
 .discovery-intro { color: var(--muted); font-size: 15px; margin: 16px 0 20px; }
 .discovery-card { padding: 24px; border: 1px solid var(--hair); border-radius: 20px; background: linear-gradient(145deg, color-mix(in srgb, var(--accent) 9%, var(--paper)), var(--paper) 70%); }
 .discovery-symbol { display: grid; place-items: center; flex: 0 0 56px; width: 56px; height: 56px; border: 1px solid color-mix(in srgb, var(--accent) 20%, transparent); border-radius: 18px; color: var(--discovery-tone); background: color-mix(in srgb, var(--accent) 12%, var(--paper)); }
@@ -59,10 +60,6 @@
 .discovery-art { display: block; width: 100%; height: auto; margin: 0; }
 .discovery-welcome > .discovery-art { margin-bottom: 16px; max-height: 120px; }
 .discovery-welcome > h3 { margin-top: 0; }
-.discovery-panel.with-guide { width: 620px; top: 20px; bottom: 72px; height: auto; }
-.discovery-panel.with-guide .discovery-header { padding-top: 14px; padding-bottom: 8px; }
-.discovery-panel.with-guide .discovery-tabs { margin-bottom: 0; }
-.discovery-panel.with-guide .discovery-header h2 { font-size: 23px; }
 .discovery-back { display: flex; align-items: center; gap: 4px; border: 0; background: transparent; color: var(--muted); padding: 5px 0; min-height: 30px; font-size: 12px; }
 .discovery-back:hover { color: var(--ink); }
 .discovery-guide-heading { display: flex; align-items: center; gap: 14px; margin: 8px 0 14px; }
@@ -92,7 +89,7 @@
 @keyframes discovery-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 @media (max-width: 640px) {
   .discovery-launch { left: 12px; padding: 0 12px; }
-  .discovery-panel, .discovery-panel.with-guide { inset: 0; width: 100%; max-width: none; height: 100dvh; border-radius: 0; padding-top: env(safe-area-inset-top); padding-bottom: env(safe-area-inset-bottom); z-index: 180; }
+  .discovery-panel { inset: 0; width: 100%; max-width: none; height: 100dvh; border-radius: 0; padding-top: env(safe-area-inset-top); padding-bottom: env(safe-area-inset-bottom); z-index: 180; }
   .discovery-content { padding-bottom: 28px; }
   .discovery-setting { gap: 10px; }
   .discovery-flow-layout { grid-template-columns: 1fr; gap: 18px; }

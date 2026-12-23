@@ -2,6 +2,8 @@ import { SaveState } from '../components/SaveState';
 import { FoldTop } from '../components/FoldTop';
 import { useOffline } from '../lib/useOffline';
 import { ElementBar, hasElementBar } from '../editor/ElementBar';
+import { ElementPaneOpener, ElementTabs } from '../editor/ElementTab';
+import { frontElementTab } from '../editor/elementTab';
 import '../editor/elementsText';
 import '../editor/elementsMore';
 import { Toast } from '../components/Window';
@@ -48,7 +50,7 @@ import { suggestFor } from '../editor/addCatalogue';
 import { docCommands, DOC_GROUPS, DOC_NODES, PRON_KEYS, PIC_EVENT, addPictures, pickPictures } from './docKit';
 import { PictureDialog } from '../editor/Picture';
 import { SlashMenu, useSlash, SUITE_TYPES } from '../editor/TaskEditor';
-import { leaveSelection, questionFromWords } from '../editor/fromWords';
+import { questionFromWords } from '../editor/fromWords';
 import { clickOnPage } from './pageClick';
 import { isSuiteScript, parseSuiteScript, suiteScriptMessageSafe, toSuiteScript } from '../lib/suiteScript';
 import { suiteScriptCopyNodes } from '../lib/suiteScriptCopy';
@@ -58,6 +60,8 @@ import { InsertGallery } from '../editor/InsertGallery';
 import { BlockHandles } from '../editor/BlockMenu';
 import { TableHandles } from '../editor/TableHandles';
 import { TableInsert } from '../editor/TableInsert';
+import { TableTool } from '../editor/TablePicker';
+import { insertTableItem, tableItems } from '../editor/tableMenu';
 import { LinkPop } from '../editor/LessonLink';
 import { EditorContextMenu } from '../editor/ContextMenu';
 import { openMenuAt } from '../components/ContextMenu';
@@ -81,6 +85,7 @@ import { TaskRenderer } from '../components/TaskRenderer';
 import { FontStyle, PageTools, Paper, useLayout } from './pages';
 import type { Layout } from './documentLayout';
 import { useRunningHeads } from './RunningHeads';
+import { useOnePanel } from '../components/SidePanel';
 import { RunningPane } from './RunningPane';
 import { DocNav, DocTabStrip } from './DocNav';
 import { NARROW, useMedia, usePhone } from '../lib/useMedia';
@@ -95,10 +100,10 @@ import { yXmlFragmentToProsemirrorJSON } from 'y-prosemirror';
 import { PdfPreview } from '../components/PdfPreview';
 import { splitKey, type Responses } from '../lib/questions';
 
-// Tables and lists keep a document's own tools.
 // Comment on the selection: the key the document runs itself.
 const COMMENT_KEY = keyLabel('Mod+Alt+M');
-const DOC_OWN_TOOLS = ['table', 'orderedList'] as const;
+// Lists keep a document's own tools.
+const DOC_OWN_TOOLS = ['orderedList'] as const;
 
 // A document the class writes together, live: everyone's cursor and name, editing,
 // suggesting (changes others accept or reject) and comments, as in Google Docs.
@@ -252,6 +257,8 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
   const [threads, setThreads] = useState<Record<string, Thread>>({});
   const [who, setWho] = useState<Record<string, { name: string; color: string }>>({});
   const [draft, setDraft] = useState<{ quote: string } | null>(null);
+  // A comment being written comes in front of an element's settings in the side.
+  useEffect(() => { if (draft) frontElementTab(false); }, [draft]);
   const [draftText, setDraftText] = useState('');
   const [activeComment, setActiveComment] = useState<string | null>(null);
   const [hoverComment, setHoverComment] = useState<string | null>(null);
@@ -280,6 +287,8 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
   const setNavCollapsed = (v: boolean) => { setNavCollapsedState(v); try { localStorage.setItem('cd.navCollapsed', v ? '1' : ''); } catch { /* fine */ } };
   // On a phone the words fill the screen and flow, whatever the page setup, which printing and downloads keep.
   const phone = usePhone(), narrow = useMedia(NARROW);
+  // Where the comments lie over the page, they and the settings at the right take turns (SidePanel.tsx).
+  useOnePanel(!!page && narrow && (side !== 'none' || !!draft), () => { setSide('none'); setDraft(null); });
   const paged = !!page && layout.paged && !phone, viewing0 = eff === 'view';
   // On narrow screens the tabs and outline are a panel over the page, opened from the bar and closed after a choice.
   const [navOver, setNavOver] = useState(false);
@@ -339,6 +348,8 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
             } catch (error) { void tell(`SuiteScript could not be pasted here: ${error instanceof Error ? error.message : String(error)}`); }
             return true;
           }
+          // Cells copied from a spreadsheet come with a picture of themselves: the table is what was meant.
+          if (/<table[\s>]/i.test(e.clipboardData?.getData('text/html') ?? '')) return false;
           const files = Array.from(e.clipboardData?.files ?? []).filter((f) => f.type.startsWith('image/'));
           if (!files.length || !edRef.current) return false;
           void addPictures(edRef.current, files);
@@ -644,11 +655,6 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
     <ToolButton label={commandName(id)} tip={commandTip(id)} on={on} disabled={disabled} onClick={run}><Glyph icon={EDITOR_COMMANDS[id].icon} /></ToolButton>
   );
   const writing = eff === 'edit' || eff === 'suggest';
-  // Insert → Table and Table → Insert table: one list of sizes.
-  const tableSizes = [2, 3, 4, 5].map((cols) => ({ label: `${cols} columns × 3 rows`, icon: 'table', run: () => { (leaveSelection(hf.editor ?? editor), hf.editor ?? editor).chain().focus().insertTable({ rows: 3, cols, withHeaderRow: true }).run(); } }));
-  // The table the cursor is in, for the Table menu.
-  const table = (() => { const $f = (hf.editor ?? editor).state.selection.$from; for (let d = $f.depth; d > 0; d--) if ($f.node(d).type.name === 'table') return $f.node(d); return null; })();
-  const headingRow = !!table && table.childCount > 0 && table.child(0).childCount > 0 && Array.from({ length: table.child(0).childCount }, (_, i) => table.child(0).child(i)).every((c) => c.type.name === 'tableHeader');
   // Words selected in the text, or anywhere else on the page (the title, say).
   const fieldSel = (() => {
     const a = document.activeElement as HTMLInputElement | HTMLTextAreaElement | null;
@@ -692,7 +698,7 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
     </ToolButton>
   );
   const pictureTool = <ToolButton label="Picture" onClick={() => pickPictures(editor)}><Glyph icon="picture" /></ToolButton>;
-  const tableTool = <ToolButton label="Table" on={editor.isActive('table')} onClick={() => (leaveSelection(editor), editor).chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run()}><Glyph icon="table" /></ToolButton>;
+  const tableTool = <TableTool editor={editor} />;
   return { undoTools, textTools, listTools, alignTool, pictureTool, tableTool };
   };
   const { undoTools, textTools, listTools, alignTool, pictureTool, tableTool } = barTools(writingIn);
@@ -907,7 +913,7 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
         ] },
         { label: 'Insert', items: [
           command('picture', () => pickPictures(writingIn), { disabled: !writing }),
-          { label: 'Table', icon: 'table', disabled: !writing, items: tableSizes },
+          insertTableItem(writingIn, 'Table', !writing),
           command('link', () => setLinkOpen(true), { disabled: !writing || writingIn.state.selection.empty }),
           ...(canComment && !inRunning ? [{ label: 'Comment', icon: 'comment', hint: COMMENT_KEY, disabled: !quote, run: startComment }] : []),
           'sep',
@@ -1002,22 +1008,9 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
           { label: 'Check accessibility…', icon: 'accessibility', keys: ['alternative text', 'alt text', 'contrast', 'headings', 'screen reader'], run: a11y.open },
         ] },
         ...((editor: Editor): DocumentMenus => [{ label: 'Table', items: [
-          { label: 'Insert table', icon: 'table', disabled: !writing, items: tableSizes },
+          insertTableItem(editor, 'Insert table', !writing),
           'sep',
-          { label: 'Insert row above', icon: 'rowAdd', disabled: !writing || !table, run: () => { editor.chain().focus().addRowBefore().run(); } },
-          { label: 'Insert row below', icon: 'rowAdd', disabled: !writing || !table, run: () => { editor.chain().focus().addRowAfter().run(); } },
-          { label: 'Insert column left', icon: 'colAdd', disabled: !writing || !table, run: () => { editor.chain().focus().addColumnBefore().run(); } },
-          { label: 'Insert column right', icon: 'colAdd', disabled: !writing || !table, run: () => { editor.chain().focus().addColumnAfter().run(); } },
-          'sep',
-          { label: 'Delete row', icon: 'rowDelete', disabled: !writing || !table, run: () => { editor.chain().focus().deleteRow().run(); } },
-          { label: 'Delete column', icon: 'rowDelete', disabled: !writing || !table, run: () => { editor.chain().focus().deleteColumn().run(); } },
-          { label: 'Delete table', icon: 'rowDelete', danger: true, disabled: !writing || !table, run: () => { editor.chain().focus().deleteTable().run(); } },
-          'sep',
-          { label: 'Merge cells', icon: 'merge', disabled: !writing || !editor.can().mergeCells(), run: () => { editor.chain().focus().mergeCells().run(); } },
-          { label: 'Split cell', icon: 'merge', disabled: !writing || !editor.can().splitCell(), run: () => { editor.chain().focus().splitCell().run(); } },
-          'sep',
-          { label: 'Heading row', checked: headingRow, disabled: !writing || !table, keys: ['header row', 'table headings'], run: () => { editor.chain().focus().toggleHeaderRow().run(); } },
-          { label: 'Repeat heading rows on each page', checked: headingRow && table?.attrs.repeatHeader !== false, disabled: !writing || !table || !headingRow, keys: ['repeat header', 'repeat row', 'heading rows'], run: () => { editor.chain().focus().updateAttributes('table', { repeatHeader: table?.attrs.repeatHeader === false }).run(); } },
+          ...tableItems(editor, writing),
         ] },
         ])(writingIn),
         { label: 'Window', items: [
@@ -1093,7 +1086,7 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
       )}
       {saveStatus === 'error' ? <div className="cd-save-status error" role="status">Changes are still on this device. <button type="button" className="btn small-btn" onClick={() => session.provider.retrySave()}>Retry save</button></div>
         : saveStatus === 'pending' && offline && <div className="cd-save-status" role="status">You’re offline. Your changes are on this device and save when you’re back.</div>}
-      <div className={'cd-main' + (page && !showSide && !(hf.pane && inRunning) ? ' no-side' : '') + (page ? ' has-nav' + (navCollapsed || narrow ? ' nav-collapsed' : '') : '')}>
+      <div className={'cd-main' + (page && !showSide ? ' no-side' : '') + (page ? ' has-nav' + (navCollapsed || narrow ? ' nav-collapsed' : '') : '')}>
         {narrow && navOver && <div className="cd-scrim" onClick={() => setNavOver(false)} />}
         {page && (!narrow || navOver) && <DocNav doc={session.doc} tabs={tabs} current={tabId} onTab={(id) => (openTab(id), setNavOver(false))} heads={heads} onHeading={(i) => (goHeading(heads[i], i), setNavOver(false))} bookmarks={bookmarksOf(editor.state.doc)} onBookmark={(id) => (goBookmark(id), setNavOver(false))} canEdit={eff === 'edit' && !locked} collapsed={!narrow && navCollapsed} onCollapse={(v) => (narrow ? setNavOver(!v) : setNavCollapsed(v))} />}
         <div className={'cd-page' + (paged ? ' pg-on' : '')} onMouseDown={writing && !viewing && !sourceOpen && !inRunning ? (e) => clickOnPage(editor, e) : undefined}>
@@ -1179,7 +1172,11 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
         {canComment && !inRunning && <MarginComment editor={editor} onComment={startComment} />}
         {(activeComment || hoverComment) && <style>{[activeComment, hoverComment].filter(Boolean).map((id) => `.cm-mark[data-comment="${String(id).replace(/[^\w-]/g, '')}"]`).join(',')}{'{ background: color-mix(in srgb, var(--accent) 30%, transparent) !important; box-shadow: 0 2px 0 var(--accent); }'}</style>}
         {hf.pane && inRunning && <RunningPane hf={hf} />}
-        {(!page || showSide) && !(hf.pane && inRunning) && <aside className={'cd-side' + (side === 'none' && !sugg.length && !open.length ? ' empty' : '')}>
+        {/* The settings of an element (src/editor/ElementTab.tsx) and of a header or footer share this side with the
+            comments, as tabs. With the side closed they stand at the right by themselves (SidePanel.tsx). */}
+        {page && <ElementPaneOpener open={null} floats={!showSide && !narrow && !history.isOpen && !inRunning} />}
+        {(!page || showSide) && <aside className={'cd-side' + (side === 'none' && !sugg.length && !open.length ? ' empty' : '')}>
+          <ElementTabs first="Comments" off={!page || narrow}>
           {page && narrow && <button type="button" className="win-btn cd-side-x" aria-label="Close comments and suggestions" onClick={() => (setSide('none'), setDraft(null))}><UiIcon name="close" size={17} /></button>}
           <span className="seg small-seg cd-tabs">
             <button type="button" className={side !== 'people' ? 'on' : ''} onClick={() => setSide('notes')}>
@@ -1302,6 +1299,7 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
               {!sugg.length && !open.length && !draft && <span className="hint cd-none">{eff === 'suggest' ? 'Type to suggest a change. Others see it in your colour.' : 'Suggestions and comments show here.'}</span>}
             </>
           )}
+          </ElementTabs>
         </aside>}
       </div>
       <EditorClassContext.Provider value={{ classId: mediaSpace || classId, classmates: [] }}>
@@ -1344,6 +1342,7 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
           ]}
         />
       )}
+      {inRunning && hf.editor && writing && <EditorContextMenu key="running" editor={hf.editor} host={hf.editor.view.dom.closest<HTMLElement>('.pg-hf')} linkLabel="Add a link" onLink={() => setLinkOpen(true)} actions={{}} />}
       {writing && <SlashMenu editor={editor} slash={slash} groups={DOC_GROUPS} />}
       {gallery && (
         <InsertGallery

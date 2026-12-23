@@ -133,7 +133,7 @@ function People() {
   useEffect(() => {
     if (!pane) return;
     panRef.current?.querySelector<HTMLElement>('.pp-pan-x')?.focus();
-    const esc = (e: KeyboardEvent) => e.key === 'Escape' && !e.defaultPrevented && !document.querySelector('.scrim, .wn-back, .ctx-menu') && closePane();
+    const esc = (e: KeyboardEvent) => e.key === 'Escape' && !e.defaultPrevented && !document.querySelector('.wn-back, .ctx-menu') && closePane();
     document.addEventListener('keydown', esc);
     return () => document.removeEventListener('keydown', esc);
   }, [pane]);

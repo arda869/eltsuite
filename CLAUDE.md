@@ -247,6 +247,17 @@ every tab. `running.ts` is the plain logic every view and download shares, `runn
 `header`, `footer` and settings are read by `legacyRunning` and moved once (`hfRich`), never deleted. Downloads need
 `layout.running`: use `layoutOf(doc)`. Print lays out each page itself (`layPages`); text in columns uses the
 browser’s page margins instead. Version history keeps them inside its layout.
+A table in one has the text’s own table tools and is printed and downloaded through `tableModel.ts`. The settings at the
+right (a table’s, a header’s) are one panel, `src/components/SidePanel.tsx`: one frame and size, one open at a time.
+
+## Tables
+
+Lessons and Collab share one table. `src/lib/tableModel.ts` (`resolveTable`) decides widths, colours, lines and
+styles once, for the editor, learners, paper, PDF, Word and the Hub; never style a table anywhere else. A table
+with none of the newer settings keeps its old look. `src/editor/tableOps.ts` changes tables, `TablePanel.tsx` is the
+settings tab, `tableMenu.tsx` the rows of Collab's Table menu and the right-click menu, `TableHandles.tsx` the
+handles and borders that drag, `pasteTable.ts` reads tables from other programs. Tests: `test/tables.test.mjs`
+and `test/tables-ui.mjs`.
 
 ## PDF files: export and OCR
 

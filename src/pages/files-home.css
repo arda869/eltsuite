@@ -40,7 +40,7 @@
 :root[data-theme='dark'] .fh-filters .ma-tool.on:not([aria-pressed]) { color: var(--ink); }
 .fh-filters .ma-tool[aria-pressed='true'] { background: var(--paper); color: var(--ink); border-color: var(--hair); }
 .fh-filters .ma-tool[aria-pressed='false'] { color: var(--muted); }
-:is(.ma-toolline, .hb-tools, .hb-pv-head) .ma-views { height: 36px; box-sizing: border-box; }
+:is(.ma-toolline, .hb-tools) .ma-views { height: 36px; box-sizing: border-box; }
 
 /* Kickers: small capitals */
 .fh-kick { margin: 0 0 12px; font: 700 10.5px var(--sans); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }

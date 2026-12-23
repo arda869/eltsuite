@@ -5,11 +5,12 @@ import { RowRemove } from './rowKeys';
 import { mergeAttributes, Node } from '@tiptap/core';
 import { NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from '@tiptap/react';
 import { useState } from 'react';
+import { createPortal } from 'react-dom';
+import { useOwnForm } from './elementTab';
 import { newId } from '../lib/tasks';
 import { blankCue, cueAttrs, type CueAttrs, type CueCard } from '../lib/cueCards';
 import './cue-cards.css';
 import { registerElement } from './elementKinds';
-import { useWorking } from './keepSelected';
 import { ElementPanel, PSeg } from './ElementPanel';
 import { RichAttrField } from './RichAttrField';
 import { AttrWords } from '../communicative/richText';
@@ -87,10 +88,10 @@ export function CueCardsView({ attrs }: { attrs: Record<string, unknown> }) {
 
 // ---- Editing -------------------------------------------------------------------------------------
 
-function CueCardsEditor({ node, updateAttributes, selected }: NodeViewProps) {
+// The cards keep the look learners see, chosen or not. Their form (each card's lines) is in the element's settings.
+function CueCardsEditor({ node, updateAttributes, selected, editor, getPos }: NodeViewProps) {
   const a = cueAttrs(node.attrs);
-  const [working, focusProps] = useWorking(selected);
-  const tab = working ? 'edit' : 'look';
+  const form = useOwnForm(editor, getPos);
   const set = (p: Partial<CueAttrs>) => updateAttributes(p);
   const patch = (i: number, p: Partial<CueCard>) => set({ cards: a.cards.map((c, k) => (k === i ? { ...c, ...p } : c)) });
   const stop = (e: React.KeyboardEvent) => e.stopPropagation();
@@ -101,9 +102,10 @@ function CueCardsEditor({ node, updateAttributes, selected }: NodeViewProps) {
   );
   const move = (i: number, d: number) => { const cards = [...a.cards]; const [c] = cards.splice(i, 1); cards.splice(i + d, 0, c); set({ cards }); };
   return (
-    <NodeViewWrapper className={'block-node cue-node' + (selected ? ' is-selected' : '')} contentEditable={false} {...focusProps}>
-      {tab === 'look' ? <CueCardsView attrs={node.attrs} /> : (
-        <div className="cue-edit-list" data-rows>
+    <NodeViewWrapper className={'block-node cue-node' + (selected ? ' is-selected' : '')} contentEditable={false}>
+      <CueCardsView attrs={node.attrs} />
+      {form && createPortal(
+        <div className="cue-edit-list" data-rows role="group" aria-label="The cards">
           {a.cards.map((c, i) => (
             <fieldset key={c.id} className="cue-edit" data-row>
               <legend>Card {i + 1}</legend>
@@ -124,7 +126,8 @@ function CueCardsEditor({ node, updateAttributes, selected }: NodeViewProps) {
             </fieldset>
           ))}
           <button type="button" className="btn small" style={{ alignSelf: 'flex-start' }} onClick={() => set({ cards: [...a.cards, blankCue({ kicker: `Card ${String.fromCharCode(65 + a.cards.length)}` })] })}>Add a card</button>
-        </div>
+        </div>,
+        form,
       )}
     </NodeViewWrapper>
   );

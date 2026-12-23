@@ -1,5 +1,5 @@
+import { Window } from '../components/Window';
 import { useState } from 'react';
-import { onBackdrop } from '../lib/ask';
 import { UiIcon } from '../components/UiIcon';
 import type { Deck } from './deck';
 import { wayLabel, type DeckUse } from './deck';
@@ -29,10 +29,12 @@ export function DeckPreview({ deck, use, onClose }: { deck: Deck; use: DeckUse; 
   const card = deck.cards[i];
   if (!card) return null;
   return (
-    <div className="scrim" {...onBackdrop(onClose)}>
-      <div className="dialog deck-preview" role="dialog" aria-modal="true" aria-labelledby="deck-preview-h" onKeyDown={(e) => e.key === 'Escape' && onClose()}>
-        <h2 id="deck-preview-h">What learners get</h2>
-        <p className="hint">Card by card, in each way you chose. {use.ask === 'front' ? 'Learners answer with the front.' : 'Learners answer with the back.'}</p>
+    <Window steady title="What learners get" size="md" className="deck-preview" onClose={onClose}
+      actions={<>
+        <button type="button" className="btn primary" onClick={onClose}>Done</button>
+      </>}
+    >
+      <p className="hint">Card by card, in each way you chose. {use.ask === 'front' ? 'Learners answer with the front.' : 'Learners answer with the back.'}</p>
         <div className="deck-preview-nav">
           <button type="button" className="btn small-btn" disabled={i === 0} onClick={() => setI(i - 1)} aria-label="Previous card"><UiIcon name="prev" size={14} /></button>
           <span>Card {i + 1} of {deck.cards.length}</span>
@@ -68,8 +70,6 @@ export function DeckPreview({ deck, use, onClose }: { deck: Deck; use: DeckUse; 
             })}
           </ul>
         </MarksOf>
-        <div className="dialog-actions"><button type="button" className="btn primary" onClick={onClose}>Done</button></div>
-      </div>
-    </div>
+    </Window>
   );
 }

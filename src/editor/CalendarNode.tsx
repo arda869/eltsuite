@@ -1,3 +1,4 @@
+import { learnerHtml } from '../lib/identity';
 import { mergeAttributes, Node } from '@tiptap/core';
 import { NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from '@tiptap/react';
 import { useMemo, useState } from 'react';
@@ -212,7 +213,7 @@ const SCISSORS = '<span class="scissors"><svg viewBox="0 0 24 24" width="1em" he
 /** Find a time together on paper: two cut-out cards (dashed, the same size), Learner A's on top, scissors between. */
 function pairPaperHtml(a: CalAttrs, title: string): string {
   const days = calDays(a), times = calTimes(a), free = pairFree(a);
-  const card = (role: 'A' | 'B') => `<div class="cal-pp-card"><p class="cal-pp-head"><b class="cal-pp-role">Learner ${role}</b> Find a time to meet your partner for ${pairLength(a.step)}. Ask and answer. Don’t show your partner this card.</p><table class="cal-p-week"><thead><tr><th></th>${days.map(d => `<th>${esc(a.view === 'day' ? d.label : d.short)}</th>`).join('')}</tr></thead><tbody>${times.map(t => `<tr><th>${esc(timeLabel(t))}</th>${days.map((_, i) => free[role].includes(slotId(i, t)) ? '<td class="cal-pp-free">Free</td>' : '<td class="cal-pp-busy">Busy</td>').join('')}</tr>`).join('')}</tbody></table><p class="cal-pp-write">We agreed: <span></span></p></div>`;
+  const card = (role: 'A' | 'B') => `<div class="cal-pp-card"><p class="cal-pp-head"><b class="cal-pp-role">${learnerHtml(role)}</b> Find a time to meet your partner for ${pairLength(a.step)}. Ask and answer. Don’t show your partner this card.</p><table class="cal-p-week"><thead><tr><th></th>${days.map(d => `<th>${esc(a.view === 'day' ? d.label : d.short)}</th>`).join('')}</tr></thead><tbody>${times.map(t => `<tr><th>${esc(timeLabel(t))}</th>${days.map((_, i) => free[role].includes(slotId(i, t)) ? '<td class="cal-pp-free">Free</td>' : '<td class="cal-pp-busy">Busy</td>').join('')}</tr>`).join('')}</tbody></table><p class="cal-pp-write">We agreed: <span></span></p></div>`;
   return `<div class="cal-p cal-pp">${title}${card('A')}<div class="cal-pp-cut" aria-hidden="true">${SCISSORS}</div>${card('B')}</div>`;
 }
 

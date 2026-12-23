@@ -14,14 +14,15 @@ import { Chevron } from '../components/Chevron';
 import { newId } from '../lib/tasks';
 import { PictureField, preparePicture, useImageSrc } from '../editor/PackNode';
 import { useEditorClass } from '../editor/context';
-import { ResponseSettings } from './ResponseSettings';
 import { ActivityStage } from './ActivityStage';
 import { moveChild } from './moveChild';
 import { ActivityPaperPreview } from './PaperPreview';
 import { ItemGrid, gridColumns, richColumns, type GridChange } from './ItemGrid';
 import { ItemCards } from './ItemCards';
-import { mainWords, ownTitle } from './richFields';
-import { ACTIVITY_LABELS, VERSIONED_KINDS, OFFERED_KINDS, RETIRED_KINDS, RETIRED_NOTE, versionLetter, BOARD_RULE, BOARD_SQUARES, boardSquares, boardMoverOf, configFromNode, isBlankMaze, plainText, sameActivityPictureFrame, validateActivity, type ActivityKind, type ActivitySettings, type ActivityItem, ACTIVITY_COLOURS, boardStyleOf } from './model';
+import { ownTitle } from './richFields';
+import { applyGridAt, setPictureAt } from './activityEdits';
+import { ActivitySettingsFields } from './ActivitySettingsFields';
+import { ACTIVITY_LABELS, VERSIONED_KINDS, OFFERED_KINDS, RETIRED_KINDS, RETIRED_NOTE, versionLetter, BOARD_RULE, BOARD_SQUARES, boardSquares, boardMoverOf, configFromNode, isBlankMaze, plainText, sameActivityPictureFrame, validateActivity, type ActivityKind, type ActivitySettings, type ActivityItem, boardStyleOf } from './model';
 import { MazeMaker, mazeDraftOf, mazeSummary, type MazeDraft } from './MazeMaker';
 import { MazePicture } from './MazeBoard';
 import { mazeSettingsOf } from './maze';
@@ -32,17 +33,18 @@ import { HubIdeasButton, HubIdeasDrawer } from './HubIdeas';
 import { recordResourceMetric } from '../resourceHub/usageMetrics';
 import { SummaryBody, SummaryHeader } from './ActivitySummary';
 import { hasItemWords, isSummaryKind, itemNoun, readyLine } from './summary';
-import { PAIR_KINDS, isPairKind } from './pairModel';
-import { PAIR_DEFAULTS, PairActivitySettings, PairItemSettings } from './PairActivitySettings';
+import { PAIR_KINDS } from './pairModel';
+import { PAIR_DEFAULTS, PairItemSettings } from './PairActivitySettings';
 import { newCommunicativeActivity } from './newActivity';
 export { newCommunicativeActivity };
 import { deleteWithUndo } from '../editor/deleteWithUndo';
 import { BAR_EDITORS } from '../editor/elementKinds';
 import { BOARD_SHAPES, resizeBoardAt } from './BoardPanel';
-import { DOMINO_PLAYS, savedSettings, wayOfSettings } from './way';
+import { savedSettings, wayOfSettings } from './way';
 import { useActivityHalf, useTaskInteraction } from './wayContext';
-import { DOMINO_PLAY_NAME, DOMINO_PLAY_WHAT, TEAMS_LABEL } from './wayWords';
 import { BoardTyping } from './BoardTyping';
+import { ActivityTyping } from './ActivityTyping';
+import { choosePart, isTypedKind, onActivityAsk, setIdeaCount, useChosenPart } from './activityParts';
 
 export const ActivityCardAttributes = Extension.create({
   name: 'activityCardAttributes',
@@ -133,7 +135,7 @@ function ActivityEditorView({ node, editor, getPos, updateAttributes, deleteNode
     // A resting card field turns into its editor on mousedown and marks the press (`wokeCardField`): its words are gone by now, but it is not a click away.
     // The press that added it (a row of the “/” menu) isn't a click away either: it began before this was listening.
     const since = performance.now();
-    const away = (e: MouseEvent) => { const t = e.target as HTMLElement; if (e.timeStamp >= since && wrap.current && !wokeCardField(e) && !wrap.current.contains(t) && !t.closest('.ca-preview-back, .hub-ideas-back, .sel-list, .ctx-menu, [role=menu], .scrim, .dialog, .wn-back, .undo-toast-wrap, .el-win, .el-rail, .el-strip')) setActive(false); };
+    const away = (e: MouseEvent) => { const t = e.target as HTMLElement; if (e.timeStamp >= since && wrap.current && !wokeCardField(e) && !wrap.current.contains(t) && !t.closest('.ca-preview-back, .hub-ideas-back, .sel-list, .ctx-menu, [role=menu], .dialog, .wn-back, .undo-toast-wrap, .el-win, .el-rail, .el-strip')) setActive(false); };
     document.addEventListener('mousedown', away);
     return () => document.removeEventListener('mousedown', away);
   }, [active]);
@@ -166,6 +168,7 @@ function ActivityEditorView({ node, editor, getPos, updateAttributes, deleteNode
   const pictureA = useImageSrc(classId, spotPictureA?.src ?? '');
   const people = [{ id: 'preview-a', name: 'Learner A' }, { id: 'preview-b', name: 'Learner B' }];
   const half = useActivityHalf();
+  const chosenPart = useChosenPart(c.id);
   const settings = (patch: Partial<ActivitySettings>) => { updateAttributes({ settings: savedSettings({ ...c.settings, ...patch }, { ...node.attrs.settings, ...patch }) }); setPreview(false); };
   const cardAt = (n: number) => {
     const pos = typeof getPos === 'function' ? getPos() : undefined;
@@ -199,66 +202,13 @@ function ActivityEditorView({ node, editor, getPos, updateAttributes, deleteNode
   // then each changed cell. Everything is one step, so one undo takes it back.
   const applyGrid = (changes: GridChange[], add: number) => {
     const pos = typeof getPos === 'function' ? getPos() : undefined; if (typeof pos !== 'number') return;
-    editor.commands.command(({ tr, state }) => {
-      const { pickCard, paragraph } = state.schema.nodes;
-      const here = () => tr.doc.nodeAt(pos);
-      const childAt = (n: number) => { const parent = here(); if (!parent || n >= parent.childCount) return null; let at = pos + 1; for (let i = 0; i < n; i++) at += parent.child(i).nodeSize; return { at, node: parent.child(n) }; };
-      if (add > 0) {
-        const parent = here(); if (!parent) return false;
-        const index = c.kind === 'board' ? Math.max(0, parent.childCount - 1) : parent.childCount;
-        const at = index < parent.childCount ? childAt(index)!.at : pos + parent.nodeSize - 1;
-        tr.insert(at, Array.from({ length: add }, () => pickCard.create({ activityItemId: newId(), title: '' }, paragraph.create())));
-      }
-      // A card's words go in place of the words it had; a picture or question it holds from before stays.
-      const ownName = ownTitle(c.kind) || c.kind === 'caseConference';
-      const para = (v: string): JSONContent => v ? { type: 'paragraph', content: [{ type: 'text', text: v }] } : { type: 'paragraph' };
-      const hasWords = (n: PMNode) => !!mainWords({ title: '', content: n.toJSON().content }, true).text;
-      for (const ch of [...changes].sort((a, b) => b.row - a.row)) {
-        const card = childAt(ch.row); if (!card) continue;
-        const attrs = { ...card.node.attrs }, v = ch.value;
-        const rich = { ...(attrs.rich ?? {}) } as Record<string, JSONContent>;
-        let words: JSONContent[] | null = null;
-        if (ch.key === 'title') {
-          if (ownName) { if (ch.doc) rich.title = ch.doc; else delete rich.title; }
-          else if (ch.doc) words = ch.doc.content ?? [para(v)];
-          else if (hasWords(card.node) || !attrs.title) words = [para('')];
-          attrs.title = v;
-        }
-        else if (ch.key === 'special') { attrs.special = v || null; if (v === 'back' && !attrs.move) attrs.move = 2; }
-        else if (ch.key === 'move') attrs.move = Math.max(1, Math.min(99, Number.parseInt(v, 10) || 2));
-        else if (ch.key === 'accepted') attrs.accepted = v.split('|').map(x => x.trim()).filter(Boolean);
-        else if (ch.key === 'options') attrs.options = v.split(/;|\n/).map(x => x.trim()).filter(Boolean);
-        else if (ch.key === 'taboo') attrs.taboo = v.split(/,|;|\n/).map(x => x.trim()).filter(Boolean).slice(0, 5);
-        else if (ch.key === 'useful') attrs.useful = v.split(/\s*·\s*|\n/).map(x => x.trim()).filter(Boolean).join('\n');
-        else if (ch.key === 'text') words = ch.doc?.content ?? [para(v)];
-        else attrs[ch.key] = v;
-        if (!['title', 'text', 'special', 'move', 'accepted'].includes(ch.key)) { if (ch.doc) rich[ch.key] = ch.doc; else delete rich[ch.key]; }
-        attrs.rich = Object.keys(rich).length ? rich : null;
-        tr.setNodeMarkup(card.at, undefined, attrs);
-        if (words) {
-          const fresh = childAt(ch.row)!, kept = mainWords({ title: '', content: fresh.node.toJSON().content }, true);
-          const next = [...words, ...(kept.inContent ? [kept.inContent] : []), ...kept.rest];
-          try { tr.replaceWith(fresh.at + 1, fresh.at + fresh.node.nodeSize - 1, next.map(n => state.schema.nodeFromJSON(n))); }
-          catch { tr.replaceWith(fresh.at + 1, fresh.at + fresh.node.nodeSize - 1, paragraph.create(null, v ? state.schema.text(v) : null)); }
-        }
-      }
-      return true;
-    });
+    applyGridAt(editor, pos, c.kind, changes, add);
     setPreview(false);
   };
   // A card's picture: its own, in place of one it held in its text from before.
   const setPicture = (n: number, key: 'picture' | 'matchPicture', picture: ActivityItem['picture']) => {
-    const at = cardAt(n); if (at === null) return;
-    editor.commands.command(({ tr, state }) => {
-      const card = tr.doc.nodeAt(at); if (!card) return false;
-      tr.setNodeMarkup(at, undefined, { ...card.attrs, [key]: picture ?? null });
-      const json = card.toJSON().content as JSONContent[] | undefined, old = key === 'picture' ? mainWords({ title: '', content: json }, true).inContent : undefined;
-      if (old && json) {
-        const next = json.filter(x => x !== old);
-        tr.replaceWith(at + 1, at + card.nodeSize - 1, (next.length ? next : [{ type: 'paragraph' }]).map(x => state.schema.nodeFromJSON(x)));
-      }
-      return true;
-    });
+    const pos = typeof getPos === 'function' ? getPos() : undefined; if (typeof pos !== 'number') return;
+    setPictureAt(editor, pos, n, key, picture);
     setPreview(false);
   };
   const removeRows = (rows: number[]) => {
@@ -340,7 +290,6 @@ function ActivityEditorView({ node, editor, getPos, updateAttributes, deleteNode
   const halfId = half === 'B' ? 'preview-b' : 'preview-a';
   const halfLook = teachLook && half && VERSIONED_KINDS.includes(c.kind) ? (() => { try { const run = transition(c, teachLook, { type: 'start' }, { id: 'teacher', teacher: true }, Date.now()); return { c: configForLearner(c, run, halfId), s: stateForLearner(c, run, halfId) }; } catch { return null; } })() : null;
   // The items, as a grid. Find someone who, surveys and cue cards put them first while editing (board 10, 2).
-  const colours = <div className="ca-setting ca-colour-setting"><span>Colours</span><span className="ca-swatches" role="radiogroup" aria-label="Colours">{ACTIVITY_COLOURS.map(o => <button key={o.v} type="button" role="radio" aria-checked={(c.settings.colours ?? 'class') === o.v} aria-label={o.label} title={o.label} className={`ca-swatch ca-pal-${o.v} ${(c.settings.colours ?? 'class') === o.v ? 'on' : ''}`} onClick={() => settings({ colours: o.v })} />)}</span></div>;
   // Cue cards start as one card, the same for everyone. Added versions are lettered like a task's versions.
   const minItems = c.kind === 'board' ? 12 : 1;
   // A card with no title is called by its words elsewhere; here an empty title stays empty, with the words in their own column.
@@ -348,6 +297,34 @@ function ActivityEditorView({ node, editor, getPos, updateAttributes, deleteNode
   const gridBlock = gridColumns(c.kind).length > 0 && !mazeOwnsItems && <div className="ca-grid-wrap" contentEditable={false}><div className="ca-grid-head"><b>{c.kind === 'board' ? 'Squares' : c.kind === 'findSomeone' ? 'Prompts' : c.kind === 'survey' ? 'Questions' : c.kind === 'cue' ? 'Cards' : ['dominoes', 'memory', 'findPartner', 'tiles'].includes(c.kind) ? 'Pairs' : c.kind === 'passWrite' ? 'Opening lines' : c.kind === 'snap' ? 'Groups of matching cards' : c.kind === 'counters' ? 'Spaces, in reading order' : c.kind === 'strips' ? 'Strips, in the correct order' : 'Items'}</b><span className="hint">{c.kind === 'cue' ? (c.items.length > 1 ? `Versions ${c.items.map((_, n) => versionLetter(n)).join(', ')}: each learner in a group gets a different card.` : 'One card, the same for everyone. Add a version and each learner in a group gets a different card.') : itemNoun(c.kind, c.items.length)}</span>{c.kind === 'languageMaze' && <button type="button" className="btn small-btn" onClick={() => setMaking(mazeDraftOf(c))}>Make a new maze in three steps</button>}{c.kind === 'cue' && !showCards && <button type="button" className="btn small-btn" onClick={() => add()}>Add a version</button>}<ViewSwitch view={view} onView={showView} /></div>{showCards
     ? <ItemCards columns={richColumns(c.kind, gridColumns(c.kind))} items={gridItems} noun={itemNounOne(c.kind)} onChange={(row, key, value, doc) => applyGrid([{ row, key, value, doc }], 0)} onPicture={setPicture} onRemove={n => changeWithUndo(editor, 'Card removed.', () => removeRows([n]))} removable={c.items.length > minItems} letters={c.kind === 'cue' && c.items.length > 1} fixed={n => c.kind === 'board' && (n === 0 || n === c.items.length - 1)} addLabel={c.kind === 'cue' ? 'Add a version' : `Add a ${itemNounOne(c.kind)}`} canAdd={c.kind !== 'board' || c.items.length < boardSquares(c.settings.boardStyle).max} onAdd={() => c.kind === 'board' ? resizeBoard(c.items.length + 1) : add()} />
     : <ItemGrid kind={c.kind} items={gridItems} noun={itemNounOne(c.kind)} maxRows={c.kind === 'board' ? 48 : 200} minRows={minItems} letters={c.kind === 'cue' && c.items.length > 1} onChange={applyGrid} onRemove={rows => changeWithUndo(editor, rows.length > 1 ? 'Rows removed.' : 'Row removed.', () => removeRows(rows))} onPicture={setPicture} onMove={(from, to) => { const pos = typeof getPos === 'function' ? getPos() : undefined; if (typeof pos === 'number') { moveChild(editor, pos, from, to); setPreview(false); } }} />}</div>;
+  const previewWin = previewOpen && createPortal(<div className="ca-preview-back" role="presentation" onMouseDown={e => e.target === e.currentTarget && setPreviewOpen(false)}><div className="ca-preview-win" role="dialog" aria-modal="true" aria-label={`Preview: ${ACTIVITY_LABELS[c.kind]}`}><header className="ca-preview-win-head"><b>{ACTIVITY_LABELS[c.kind]}</b><span className="hint">Preview</span><button type="button" className="btn small-btn" onClick={() => setPreviewOpen(false)}>Close</button></header><div className="ca-editor-preview"><div className="ca-preview-bar"><span className="seg small-seg" role="radiogroup" aria-label="Preview"><button type="button" role="radio" aria-checked={!onPaper} className={!onPaper ? 'on' : ''} onClick={() => setOnPaper(false)}>On screen</button><button type="button" role="radio" aria-checked={onPaper} className={onPaper ? 'on' : ''} onClick={() => setOnPaper(true)}>On paper</button></span>{preview && previewState ? <span className="ca-view-as" role="radiogroup" aria-label="View the preview as">{[{ id: 'teacher', name: 'Teacher view' }, ...people.map(p => ({ id: p.id, name: `As ${p.name}` }))].map(v => <button key={v.id} type="button" role="radio" aria-checked={previewRole === v.id} className={previewRole === v.id ? 'on' : ''} onClick={() => setPreviewRole(v.id)}>{v.name}</button>)}</span> : !onPaper && <span className="hint">Type / in a card to add a picture.</span>}{!onPaper && <button className="btn primary small-btn" type="button" onClick={startPreview}>{preview ? 'Start again' : 'Try the activity'}</button>}</div>{issues.length > 0 && <details className="ca-validation" role="status"><summary>{issues.length === 1 ? 'One thing to finish before you can start' : `${issues.length} things to finish before you can start`}</summary><ul>{issues.map((issue, n) => <li key={n}>{issue.message}</li>)}</ul></details>}{error && <p role="alert">{error}</p>}{onPaper && <ActivityPaperPreview node={node.toJSON()} classId={classId} />}{!onPaper && preview && previewState && <div className="ca-preview-screen"><ActivityStage classId={classId} teacher={previewRole === 'teacher'} config={previewRole === 'teacher' ? c : configForLearner(c, previewState, previewRole)} state={previewRole === 'teacher' ? previewState : stateForLearner(c, previewState, previewRole)} selfId={previewRole} send={previewAction} error={error} progressHere /></div>}</div></div></div>, document.body);
+  // Every kind in TYPED_KINDS is edited on its own look, as a learner sees it: its words are typed where they
+  // are (ActivityTyping), and the rest is in the edit window beside it (ActivityPanel).
+  // The edit window's buttons (ActivityPanel): the try-out, the paper view and Hub ideas open here.
+  const typed = isTypedKind(c.kind) && BAR_EDITORS.has(editor), ideaCount = ideas?.length ?? 0;
+  useEffect(() => { if (typed) setIdeaCount(c.id, ideaCount); }, [typed, c.id, ideaCount]);
+  useEffect(() => (typed ? onActivityAsk((what, ed, at) => { if (ed !== editor || typeof getPos !== 'function' || getPos() !== at) return; if (what === 'ideas') setIdeasOpen(true); else { setOnPaper(what === 'paper'); setPreviewOpen(true); } }) : undefined), [typed, c.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (typed) {
+    const select = () => { const pos = typeof getPos === 'function' ? getPos() : undefined; if (typeof pos === 'number' && !(editor.state.selection instanceof NodeSelection && editor.state.selection.from === pos)) editor.commands.setNodeSelection(pos); };
+    const plain = (v: string): JSONContent => ({ type: 'doc', content: [v ? { type: 'paragraph', content: [{ type: 'text', text: v }] } : { type: 'paragraph' }] });
+    return <NodeViewWrapper ref={wrap} data-half={half && VERSIONED_KINDS.includes(c.kind) ? half : undefined} className={`ca ca-editor-node block-node ca-editing-${c.kind} ca-cards-hidden ca-typed ${active ? 'is-typing' : ''}`} onMouseDown={(e: React.MouseEvent) => { if (!active && wrap.current?.contains(e.target as HTMLElement)) { setActive(true); select(); } }}
+      // A click anywhere on the activity chooses it, so its edit window opens: also the first click, before the lesson has the cursor.
+      onClick={(e: React.MouseEvent) => { const t = e.target as HTMLElement, pos = typeof getPos === 'function' ? getPos() : undefined; if (typeof pos !== 'number' || !t.closest('.ca-typing') || t.closest('button, textarea, input')) return; const sel = editor.state.selection; /* The activity itself, never a cursor in its cards, which are not on show: typing there would be lost from sight. */ if (!editor.isFocused || !(sel instanceof NodeSelection && sel.from === pos)) editor.chain().focus(undefined, { scrollIntoView: false }).setNodeSelection(pos).run(); }}>
+      <div contentEditable={false}>
+        <RestGuard fallback={<p className="hint">{ACTIVITY_LABELS[c.kind]}: {issues[0]?.message ?? 'Click to edit.'}</p>}>
+          <ActivityTyping c={c} half={half && VERSIONED_KINDS.includes(c.kind) ? half : undefined} classId={classId} active={editor.isEditable} chosen={chosenPart} select={() => { setActive(true); select(); }}
+            onChoose={part => choosePart(c.id, part)}
+            onText={(part, v) => applyGrid([{ row: part.row, key: part.key, value: v, ...(part.key === 'title' || part.key === 'text' ? { doc: plain(v) } : {}) }], 0)} />
+        </RestGuard>
+        {issues.length > 0 && <p className="hint ca-rest-missing">Still to do: {issues[0].message}</p>}
+        {used && <p className="ca-hub-used" role="status"><span>{used.text}</span><button type="button" className="btn small-btn" onClick={undoIdea}>Undo</button></p>}
+        {ideaError && <p className="ca-hub-used ca-hub-failed" role="alert"><span>{ideaError}</span></p>}
+        {ideasOpen && ideas && <HubIdeasDrawer kind={c.kind} ideas={ideas} own={ownItems(node.toJSON()).length} classId={classId} lessonId={lessonId} onUse={applyIdea} onClose={() => { setIdeasOpen(false); (ideasButton.current ?? document.querySelector<HTMLElement>('.el-win .ca-panel-ideas'))?.focus(); }} />}
+        {previewWin}
+      </div>
+      <NodeViewContent className="pick-cards ca-rich-items" />
+    </NodeViewWrapper>;
+  }
   // A board game in an editor with the edit window: the board as learners see it, typed on square by
   // square; who plays, its size, shape, colour and rules are in the edit window (BoardPanel).
   if (c.kind === 'board' && BAR_EDITORS.has(editor)) {
@@ -380,34 +357,14 @@ function ActivityEditorView({ node, editor, getPos, updateAttributes, deleteNode
     <div className={'ca-editor' + (onPaper ? ' on-paper' : '')} contentEditable={false}>
       {summary && <div className="ca-sum-section">Settings</div>}
       <div className="ca-editor-side">
-        {!summary && colours}
-        {isPairKind(c.kind) && <PairActivitySettings config={c} update={settings}/>}
-        {c.kind === 'board' && <><label className="ca-setting">Number of squares<input key={c.items.length} type="number" min={boardSquares(c.settings.boardStyle).min} max={boardSquares(c.settings.boardStyle).max} defaultValue={c.items.length} onBlur={e=>resizeBoard(Number(e.target.value))}/><small>{boardSquares(c.settings.boardStyle).min} to {boardSquares(c.settings.boardStyle).max} squares for this style, including Start and Finish.</small></label><label className="ca-setting">Board style<NSelect value={boardStyleOf(c.settings.boardStyle)} onChange={e => settings({ boardStyle: e.target.value as ActivitySettings['boardStyle'] })}>{BOARD_SHAPES.map(([v, l]) => <option key={v} value={v}>{l} ({BOARD_SQUARES[v].min}–{BOARD_SQUARES[v].max} squares)</option>)}</NSelect></label>{boardStyleOf(c.settings.boardStyle) === 'ring' && <label className="ca-setting">In the middle of the board<input defaultValue={c.settings.boardCentre ?? ''} maxLength={60} placeholder="For example: Tell us about…" onBlur={e => settings({ boardCentre: e.target.value.trim() || undefined })} /><small>A question or topic everyone can see, such as “Do you…?” or “Speak for 30 seconds”.</small></label>}<label className="ca-setting">How learners move<NSelect value={boardMoverOf(c.settings.mover)} onChange={e => settings({ mover: e.target.value as ActivitySettings['mover'] })}><option value="die">Roll a die (1 to 6)</option><option value="coin">Flip a coin (1 or 2 squares)</option></NSelect><small>{BOARD_RULE[boardMoverOf(c.settings.mover)]} Learners see this beside the board.</small></label><label className="ca-setting">Turn order<NSelect value={c.settings.turnOrder ?? 'fixed'} onChange={e => settings({ turnOrder: e.target.value as ActivitySettings['turnOrder'] })}><option value="fixed">Set order</option><option value="random">Random</option></NSelect></label></>}
-        {c.kind === 'memory' && <label className="ca-setting">Card layout<NSelect value={c.settings.memoryLayout ?? 'single'} onChange={e => settings({ memoryLayout: e.target.value as 'single' | 'two' })}><option value="single">One grid</option><option value="two">Two groups</option></NSelect><small>In two groups, turn over one card from each group.</small></label>}
-        {['memory','taboo'].includes(c.kind)&&<label className="ca-setting">Turn order<NSelect value={c.settings.turnOrder??'fixed'} onChange={e=>settings({turnOrder:e.target.value as 'fixed'|'random'})}><option value="fixed">Set order</option><option value="random">Random</option></NSelect></label>}
-        {['board','memory','taboo'].includes(c.kind)&&way==='class'&&<label className="ca-switch"><input type="checkbox" checked={!!c.settings.teamScoring} onChange={e=>settings({teamScoring:e.target.checked})}/>{TEAMS_LABEL}</label>}
-        {c.kind==='findSomeone'&&<label className="ca-setting">Layout<NSelect value={c.settings.layout??'list'} onChange={e=>settings({layout:e.target.value as 'list'|'grid'})}><option value="list">List</option><option value="grid">Grid</option></NSelect></label>}
-        {summary && colours}
-        {c.kind === 'dominoes' && <label className="ca-setting">How to play<NSelect value={c.settings.dominoPlay ?? 'chain'} onChange={e => settings({ dominoPlay: e.target.value as 'chain' | 'hands' | 'team' | 'solo' })}>{DOMINO_PLAYS[way].map(play => <option key={play} value={play}>{DOMINO_PLAY_NAME[way === 'own' ? 'own' : 'groups'][play]}</option>)}</NSelect><small>{DOMINO_PLAY_WHAT[way === 'own' ? 'own' : 'groups'][c.settings.dominoPlay ?? 'chain']}</small></label>}
-        {c.kind === 'bingo' && <label className="ca-switch"><input type="checkbox" checked={!!c.settings.randomColours} onChange={e => settings({ randomColours: e.target.checked })} />Each card in its own colour</label>}
-        {c.kind === 'bingo' && <label className="ca-setting">Number of printed cards<input type="number" min="1" max="100" value={c.settings.printCards ?? 12} onChange={e=>settings({printCards:Number(e.target.value)})}/></label>}
-        {c.kind === 'bingo' && <><label className="ca-setting">Card size<NSelect value={c.settings.gridSize ?? 4} onChange={e => settings({ gridSize: Number(e.target.value) as 3 | 4 | 5, freeCentre: false })}>{[3, 4, 5].map(n => <option value={n} key={n}>{n} × {n}</option>)}</NSelect></label><label className="ca-switch"><input type="checkbox" checked={!!c.settings.freeCentre} onChange={e => settings({ freeCentre: e.target.checked })} />Free centre square</label><label className="ca-setting">Calls visible to learners<NSelect value={c.settings.learnerCalls ?? (c.settings.showCalls ? 'current' : 'none')} onChange={e => settings({ learnerCalls: e.target.value as ActivitySettings['learnerCalls'] })}><option value="none">Hide calls</option><option value="current">Current call only</option><option value="list">Calls so far only</option></NSelect></label><label className="ca-setting">Win rule<NSelect value={c.settings.winRule ?? 'line'} onChange={e => settings({ winRule: e.target.value as ActivitySettings['winRule'] })}><option value="line">One line</option><option value="twoLines">Two lines</option><option value="full">Full card</option></NSelect></label></>}
-        {c.kind === 'taboo' && <label className="ca-setting">Seconds per turn<input type="number" min={15} max="180" value={c.settings.seconds ?? 60} onChange={e => settings({ seconds: Number(e.target.value) })} /></label>}
-        {c.kind === 'speaking' && <><label className="ca-setting">Counts<NSelect value={c.settings.timerDirection ?? 'down'} onChange={e => settings({ timerDirection: e.target.value as 'down' | 'up' })}><option value="down">Down</option><option value="up">Up</option></NSelect></label>{c.settings.timerDirection !== 'up' && <label className="ca-setting">Count down from<span className="ca-time-input"><input type="number" min={0} max={60} aria-label="Minutes" value={Math.floor((c.settings.seconds ?? 60) / 60)} onChange={e => settings({ seconds: Math.max(0, Number(e.target.value)) * 60 + (c.settings.seconds ?? 60) % 60 })} /><span>min</span><input type="number" min={0} max={59} aria-label="Seconds" value={(c.settings.seconds ?? 60) % 60} onChange={e => settings({ seconds: Math.floor((c.settings.seconds ?? 60) / 60) * 60 + Math.min(59, Math.max(0, Number(e.target.value))) })} /><span>sec</span></span></label>}<label className="ca-setting">Timer size<NSelect value={c.settings.timerSize ?? 'large'} onChange={e => settings({ timerSize: e.target.value as 'large' | 'inline' })}><option value="large">Large</option><option value="inline">One line</option></NSelect></label></>}
-        {c.kind === 'taboo' && <label className="ca-switch"><input type="checkbox" checked={c.settings.scoring !== false} onChange={e => settings({ scoring: e.target.checked })} />Keep score</label>}
-        {['strips', 'ranking'].includes(c.kind) && <label className="ca-setting">Order and rank<NSelect value={c.kind} onChange={e => { updateAttributes({ kind: e.target.value, settings: savedSettings({ ...c.settings, noCorrectAnswer: e.target.value === 'ranking', layout: 'list' }, node.attrs.settings) }); setPreview(false); }}><option value="strips">Right order</option><option value="ranking">Group ranking</option></NSelect></label>}
-        {!mazeOwnsItems && <ResponseSettings config={c} update={settings} />}
-        {c.kind === 'ranking' && <label className="ca-setting">Layout<NSelect value={c.settings.layout ?? 'list'} onChange={e => settings({ layout: e.target.value as ActivitySettings['layout'] })}><option value="list">Ranked list</option><option value="diamond">Diamond 9</option></NSelect></label>}
-        {c.kind === 'findSomeone' && <><label className="ca-switch"><input type="checkbox" checked={!!c.settings.nameOnce} onChange={e => settings({ nameOnce: e.target.checked })} />Use each name once</label><label className="ca-switch"><input type="checkbox" checked={!!c.settings.showFollowUp} onChange={e => settings({ showFollowUp: e.target.checked })} />Ask for one extra detail</label></>}
-        {c.kind === 'opinion' && <><label className="ca-setting">Learners see other pins<NSelect value={c.settings.pinsVisible ?? 'reveal'} onChange={e => settings({ pinsVisible: e.target.value as 'reveal' | 'after' | 'always' })}><option value="reveal">When you reveal them</option><option value="after">After they save their own pin</option><option value="always">All the time</option></NSelect></label><label className="ca-setting">After saving, learners can<NSelect value={c.settings.pinMove === false ? 'no' : 'yes'} onChange={e => settings({ pinMove: e.target.value === 'yes' })}><option value="yes">Move their pin</option><option value="no">Not move their pin</option></NSelect></label><label className="ca-setting">Left label<input value={c.settings.lowLabel ?? ''} placeholder="Strongly disagree" onChange={e => settings({ lowLabel: e.target.value })} /></label><label className="ca-setting">Right label<input value={c.settings.highLabel ?? ''} placeholder="Strongly agree" onChange={e => settings({ highLabel: e.target.value })} /></label><label className="ca-switch"><input type="checkbox" checked={c.settings.showNames !== false} onChange={e => settings({ showNames: e.target.checked })} />Show names after revealing</label><label className="ca-switch"><input type="checkbox" checked={!!c.settings.askReason} onChange={e => settings({ askReason: e.target.checked })} />Ask for a reason</label></>}
-        {['ranking', 'cue', 'findSomeone'].includes(c.kind) && <label className="ca-setting">Useful language (optional)<textarea rows={3} value={c.settings.useful ?? ''} onChange={e => settings({ useful: e.target.value })} /></label>}
+        <ActivitySettingsFields c={c} way={way} summary={summary} saved={node.attrs.settings} settings={settings} updateAttributes={attrs => { updateAttributes(attrs); setPreview(false); }} mazeOwnsItems={mazeOwnsItems} board={c.kind === 'board' && <><label className="ca-setting">Number of squares<input key={c.items.length} type="number" min={boardSquares(c.settings.boardStyle).min} max={boardSquares(c.settings.boardStyle).max} defaultValue={c.items.length} onBlur={e=>resizeBoard(Number(e.target.value))}/><small>{boardSquares(c.settings.boardStyle).min} to {boardSquares(c.settings.boardStyle).max} squares for this style, including Start and Finish.</small></label><label className="ca-setting">Board style<NSelect value={boardStyleOf(c.settings.boardStyle)} onChange={e => settings({ boardStyle: e.target.value as ActivitySettings['boardStyle'] })}>{BOARD_SHAPES.map(([v, l]) => <option key={v} value={v}>{l} ({BOARD_SQUARES[v].min}–{BOARD_SQUARES[v].max} squares)</option>)}</NSelect></label>{boardStyleOf(c.settings.boardStyle) === 'ring' && <label className="ca-setting">In the middle of the board<input defaultValue={c.settings.boardCentre ?? ''} maxLength={60} placeholder="For example: Tell us about…" onBlur={e => settings({ boardCentre: e.target.value.trim() || undefined })} /><small>A question or topic everyone can see, such as “Do you…?” or “Speak for 30 seconds”.</small></label>}<label className="ca-setting">How learners move<NSelect value={boardMoverOf(c.settings.mover)} onChange={e => settings({ mover: e.target.value as ActivitySettings['mover'] })}><option value="die">Roll a die (1 to 6)</option><option value="coin">Flip a coin (1 or 2 squares)</option></NSelect><small>{BOARD_RULE[boardMoverOf(c.settings.mover)]} Learners see this beside the board.</small></label><label className="ca-setting">Turn order<NSelect value={c.settings.turnOrder ?? 'fixed'} onChange={e => settings({ turnOrder: e.target.value as ActivitySettings['turnOrder'] })}><option value="fixed">Set order</option><option value="random">Random</option></NSelect></label></>} />
       </div>
       {!summary && <div className="ca-preview-open">
         <button type="button" className="btn" onClick={() => (setOnPaper(false), setPreviewOpen(true))}>Preview on screen</button>
         <button type="button" className="btn" onClick={() => (setOnPaper(true), setPreviewOpen(true))}>Preview on paper</button>
         {issues.length > 0 && <span className="hint">{issues.length === 1 ? 'One thing to finish' : `${issues.length} things to finish`} before you can start.</span>}
       </div>}
-      {previewOpen && createPortal(<div className="ca-preview-back" role="presentation" onMouseDown={e => e.target === e.currentTarget && setPreviewOpen(false)}><div className="ca-preview-win" role="dialog" aria-modal="true" aria-label={`Preview: ${ACTIVITY_LABELS[c.kind]}`}><header className="ca-preview-win-head"><b>{ACTIVITY_LABELS[c.kind]}</b><span className="hint">Preview</span><button type="button" className="btn small-btn" onClick={() => setPreviewOpen(false)}>Close</button></header><div className="ca-editor-preview"><div className="ca-preview-bar"><span className="seg small-seg" role="radiogroup" aria-label="Preview"><button type="button" role="radio" aria-checked={!onPaper} className={!onPaper ? 'on' : ''} onClick={() => setOnPaper(false)}>On screen</button><button type="button" role="radio" aria-checked={onPaper} className={onPaper ? 'on' : ''} onClick={() => setOnPaper(true)}>On paper</button></span>{preview && previewState ? <span className="ca-view-as" role="radiogroup" aria-label="View the preview as">{[{ id: 'teacher', name: 'Teacher view' }, ...people.map(p => ({ id: p.id, name: `As ${p.name}` }))].map(v => <button key={v.id} type="button" role="radio" aria-checked={previewRole === v.id} className={previewRole === v.id ? 'on' : ''} onClick={() => setPreviewRole(v.id)}>{v.name}</button>)}</span> : !onPaper && <span className="hint">Type / in a card to add a picture.</span>}{!onPaper && <button className="btn primary small-btn" type="button" onClick={startPreview}>{preview ? 'Start again' : 'Try the activity'}</button>}</div>{issues.length > 0 && <details className="ca-validation" role="status"><summary>{issues.length === 1 ? 'One thing to finish before you can start' : `${issues.length} things to finish before you can start`}</summary><ul>{issues.map((issue, n) => <li key={n}>{issue.message}</li>)}</ul></details>}{error && <p role="alert">{error}</p>}{onPaper && <ActivityPaperPreview node={node.toJSON()} classId={classId} />}{!onPaper && preview && previewState && <div className="ca-preview-screen"><ActivityStage classId={classId} teacher={previewRole === 'teacher'} config={previewRole === 'teacher' ? c : configForLearner(c, previewState, previewRole)} state={previewRole === 'teacher' ? previewState : stateForLearner(c, previewState, previewRole)} selfId={previewRole} send={previewAction} error={error} progressHere /></div>}</div></div></div>, document.body)}
+      {previewWin}
     </div>
     {mazeOwnsItems && <div className="ca-grid-wrap ca-maze-made" contentEditable={false}>
       <div className="ca-grid-head"><b>The maze</b><span className="hint">{blankMaze ? 'No maze yet' : mazeSummary(c)}</span><button type="button" className={`btn small-btn ${blankMaze ? 'primary' : ''}`} onClick={() => setMaking(mazeDraftOf(c))}>{blankMaze ? 'Make the maze' : 'Change the maze'}</button></div>
@@ -468,4 +425,4 @@ export const CommunicativeActivity = Node.create({
 const EDIT_NOW = new Set<string>();
 // A language maze added from the menu opens Make a maze straight away.
 const MAKE_MAZE_NOW = new Set<string>();
-export const COMMUNICATIVE_INSERTS = OFFERED_KINDS.map(kind => ({ key: `activity-${kind}`, label: ACTIVITY_LABELS[kind], hint: defaults[kind], group: 'Blocks' as const, run: (e: NodeViewProps['editor']) => {const node=newCommunicativeActivity(kind);if(kind==='languageMaze')MAKE_MAZE_NOW.add(node.attrs.id);if(kind!=='board')EDIT_NOW.add(node.attrs.id);const {$from}=e.state.selection;for(let depth=1;depth<=$from.depth;depth++)if($from.node(depth).type.name==='communicativeActivity')return e.chain().focus().insertContentAt($from.after(depth),[node,{type:'paragraph'}]).run();return e.chain().focus().insertContent([node,{type:'paragraph'}]).run();} }));
+export const COMMUNICATIVE_INSERTS = OFFERED_KINDS.map(kind => ({ key: `activity-${kind}`, label: ACTIVITY_LABELS[kind], hint: defaults[kind], group: 'Blocks' as const, run: (e: NodeViewProps['editor']) => {const node=newCommunicativeActivity(kind);if(kind==='languageMaze')MAKE_MAZE_NOW.add(node.attrs.id);if(kind!=='board')EDIT_NOW.add(node.attrs.id);const sel=e.state.selection;/* A chosen activity (its edit window is open) is never replaced: the new one goes after it. */if(sel instanceof NodeSelection&&sel.node.type.name==='communicativeActivity')return e.chain().focus().insertContentAt(sel.to,[node,{type:'paragraph'}]).run();const {$from}=sel;for(let depth=1;depth<=$from.depth;depth++)if($from.node(depth).type.name==='communicativeActivity')return e.chain().focus().insertContentAt($from.after(depth),[node,{type:'paragraph'}]).run();return e.chain().focus().insertContent([node,{type:'paragraph'}]).run();} }));

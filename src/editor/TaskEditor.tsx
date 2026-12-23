@@ -52,10 +52,9 @@ import StarterKit from '@tiptap/starter-kit';
 import Image from '@tiptap/extension-image';
 import Underline from '@tiptap/extension-underline';
 import Placeholder from '@tiptap/extension-placeholder';
-import Table from '@tiptap/extension-table';
-import TableRow from '@tiptap/extension-table-row';
-import TableCell from '@tiptap/extension-table-cell';
-import TableHeader from '@tiptap/extension-table-header';
+import { TABLE_NODES } from './tableKit';
+import { insertTable } from './tableOps';
+import { TableTool } from './TablePicker';
 import { Choice, Gap, Mcq, newChoice, newGap } from './nodes';
 import { FreshIds, jsonClip } from './clipboard';
 import { TableInsert } from './TableInsert';
@@ -95,9 +94,9 @@ import { EditorClassContext } from './context';
 import { Highlight, HighlightTool } from './Highlight';
 import { FormatKeys } from './formatKeys';
 import { ToolButton } from '../components/ToolButton';
+import { useHeldHeight } from '../components/heldHeight';
 import { Glyph } from '../components/CommandIcons';
 import { ADD_TIP, commandTip } from '../lib/editorCommands';
-import { Chevron } from '../components/Chevron';
 import { TextColor, TextColorTool } from './TextColor';
 import { IconNode, IconTool } from './Icons';
 import { SymNode, SymbolTool } from './Symbols';
@@ -110,9 +109,8 @@ import { INLINE, inlineKind, type InlineKind } from '../flash/deck';
 import { BankLinkNode } from './BankLink';
 import type { PackKind } from '../lib/pack';
 import { Mention, MentionMenu, useMentionMenu } from './Mention';
-import { cellBg } from './tableStyle';
-import { LessonLink, LinkPop, type LinkPlace } from './LessonLink';
-import { ActivityRefNode, insertActivityRef, REF_TOOL_FACE } from './ActivityRef';
+import { LessonLink, LINK_LABEL, LinkPop, type LinkPlace } from './LessonLink';
+import { ActivityRefNode } from './ActivityRef';
 import { PickCard, RandomPick, newRandomPick } from './RandomPick';
 import { TextBox, newTextBox } from './TextBox';
 import { ColumnBreak, DropGap, Match, Order, WordBank, Writing, newColumnBreak, newDropGap, newMatch, newOrder, newWordBank, newWriting } from './blocks';
@@ -322,7 +320,7 @@ const ALL_COMMANDS: Cmd[] = [
     group: 'Text',
     run: () => void window.dispatchEvent(new CustomEvent('ll:add-picture')),
   },
-  { key: 'table', label: 'Table', hint: '3 × 3, with a header row', group: 'Text', run: (e) => e.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run() },
+  { key: 'table', label: 'Table', hint: '3 × 3, with a header row', group: 'Text', run: (e) => insertTable(e) },
   { key: 'quote', label: 'Quote', hint: 'Set a passage apart', group: 'Text', run: (e) => e.chain().focus().toggleBlockquote().run() },
   ...BLOCK_CMDS,
 ];
@@ -379,7 +377,7 @@ export function useSlash(editor: Editor | null, extra: Cmd[] = [], textOnly = fa
       const start = from - m[1].length - 1;
       // Closed with Escape: it stays closed for this "/", until a new one is typed.
       if (dismissed.current === start) return setState(null);
-      const coords = editor.view.coordsAtPos(from);
+      const coords = editor.view.coordsAtPos(start); // by the /, so the menu stays put while you type
       // Screen positions: the menu is drawn on the page itself, so a scrolling chat box or a
       // zoomed task can't cut it off.
       // A new / starts with the short list again.
@@ -467,11 +465,6 @@ const ICON = (d: React.ReactNode) => (
   </svg>
 );
 
-export const cellAttrs = {
-  bg: { default: '', parseHTML: (el: HTMLElement) => el.getAttribute('data-bg') || '', renderHTML: (a: { bg: string }) => (a.bg ? { 'data-bg': a.bg, style: `background-color: ${cellBg(a.bg)}` } : {}) },
-  align: { default: '', parseHTML: (el: HTMLElement) => el.getAttribute('data-align') || '', renderHTML: (a: { align: string }) => (a.align ? { 'data-align': a.align, style: `text-align: ${a.align}` } : {}) },
-};
-
 // The Add window's Go to rows in a lesson: the Notes pane, Add a task and AI open in the lesson
 // (LessonEditor listens for ll:add-goto); symbols, emoji and definitions are this toolbar's own.
 function lessonGoTo(editor: Editor, close: () => void, definition: () => void) {
@@ -549,7 +542,6 @@ export const TOOL_FACE: Record<string, React.ReactNode> = {
   definition: <Glyph icon="definition" />,
   link: <Glyph icon="link" />,
   // Questions opens a list, as Add opens its window: a word and the drawn chevron.
-  questions: <span className="ti-row tb-word">Questions<Chevron size={12} /></span>,
   add: ICON(<><rect x="1.5" y="1.5" width="5" height="5" rx="1.2" /><rect x="9.5" y="1.5" width="5" height="5" rx="1.2" /><rect x="1.5" y="9.5" width="5" height="5" rx="1.2" /><path d="M12 9.5v5M9.5 12h5" /></>),
 };
 // A toolbar button: its name for screen readers, and a tip with its shortcut if it has one.
@@ -588,14 +580,13 @@ export const TrailingLine = Extension.create({
 // The text tools, in their order: [key, tool, off]. `field`: the cursor is in an element's own text or
 // the instruction (the lesson's row acts on it), so the tools that can't apply there are off.
 type ToolAction = { open: boolean; run: () => void };
-type FormatOpts = { field: boolean; fieldTools?: RowField['tools']; textOnly: boolean; idle?: boolean; definition?: () => void; link?: () => void; questions: ToolAction; add: ToolAction };
+type FormatOpts = { field: boolean; fieldTools?: RowField['tools']; textOnly: boolean; idle?: boolean; definition?: () => void; link?: () => void; add: ToolAction };
 export function formatTools(editor: Editor, o: FormatOpts): [string, React.ReactNode, boolean][] {
   const f = o.field;
   // The teacher's notes hold headings, lists and links to web pages besides the marks, and none of the language tools.
   const notes = f && o.fieldTools === 'notes';
   const line = f && !notes;
   const words = !f || o.fieldTools === 'all' || o.fieldTools === 'words' || o.fieldTools === 'card';
-  const hasRef = !f || o.fieldTools === 'all';
   const linked = editor.isActive('lessonLink') || editor.isActive('link');
   const list: [string, React.ReactNode, boolean][] = [
     ['bold', BTN('Bold', editor.isActive('bold'), () => editor.chain().focus().toggleBold().run(), TOOL_FACE.bold, commandTip('bold')), false],
@@ -607,17 +598,10 @@ export function formatTools(editor: Editor, o: FormatOpts): [string, React.React
     ['heading', BTN('Heading', !line && editor.isActive('heading'), () => editor.chain().focus().toggleHeading({ level: 3 }).run(), TOOL_FACE.heading, commandTip('heading3', 'Heading')), line],
     ['bullets', BTN('Bulleted list', !line && editor.isActive('bulletList'), () => editor.chain().focus().toggleBulletList().run(), TOOL_FACE.bullets, commandTip('bulletList')), line],
     ['numbers', BTN('Numbered list', !line && editor.isActive('orderedList'), () => editor.chain().focus().toggleOrderedList().run(), TOOL_FACE.numbers, commandTip('numberedList')), line],
-    ['link', BTN(linked ? 'Change the link' : 'Link the selected words to another task or a web page', linked, () => o.link?.(), TOOL_FACE.link, commandTip('link', 'Link')), !(words || notes) || !o.link],
-    ['ref', BTN('Refer to another activity or to Learner A or B, inside the sentence', editor.isActive('activityRef'), () => void insertActivityRef(editor), REF_TOOL_FACE, 'Refer to a task: a task number learners can click'), !hasRef],
-    ['table', BTN('Insert a table', !f && editor.isActive('table'), () => (leaveSelection(editor), editor.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run()), TOOL_FACE.table, 'Table'), f],
+    ['link', BTN(linked ? 'Change the link' : LINK_LABEL, linked, () => o.link?.(), TOOL_FACE.link, commandTip('link', 'Link')), !(words || notes) || !o.link],
+    ['table', <TableTool key="table" editor={editor} />, f],
     ['definition', BTN(editor.isActive('definition') ? 'Edit the definition' : 'Add a definition to the selected word', editor.isActive('definition'), () => o.definition?.(), TOOL_FACE.definition, 'Definition: select a word, then add its meaning'), !words || !o.definition],
     ['sep', <span key="sep" className="tool-sep" />, false],
-    ...(!o.textOnly
-      ? ([
-          // Every question type behind one button; the language tools beside it, as icons, in Collab's order.
-          ['questions', <button key="q" type="button" className="tool tb-qs" aria-haspopup="dialog" aria-expanded={o.questions.open} aria-label="Questions" data-tip="Questions: gaps, choices, matching and more" onMouseDown={(e) => e.preventDefault()} onClick={o.questions.run}>{TOOL_FACE.questions}</button>, f],
-        ] as [string, React.ReactNode, boolean][])
-      : []),
     ['pron', <ProsodyTool key="p" editor={editor} />, notes],
     ['symbols', <SymbolTool key="s" editor={editor} />, notes],
     ['icons', <IconTool key="i" editor={editor} />, f],
@@ -687,7 +671,7 @@ export function IdleToolRow() {
   const none = { open: false, run: () => {} };
   return (
     <div className="toolbar tb-compact tb-idle" role="toolbar" aria-label="Formatting" aria-orientation="horizontal" aria-disabled="true" data-tip="Choose a task to edit, and its text tools work here">
-      <ToolSlots tools={formatTools(editor, { field: false, textOnly: false, idle: true, questions: none, add: none })} place={place} moreOpen={moreOpen} setMoreOpen={setMoreOpen} />
+      <ToolSlots tools={formatTools(editor, { field: false, textOnly: false, idle: true, add: none })} place={place} moreOpen={moreOpen} setMoreOpen={setMoreOpen} />
     </div>
   );
 }
@@ -777,18 +761,7 @@ export function TaskEditor({ row = false, upgradeOld = false, content, onChange,
         },
       }),
       Underline,
-      Table.extend({
-        addAttributes() {
-          return {
-            ...this.parent?.(),
-            striped: { default: false, parseHTML: (el: HTMLElement) => el.hasAttribute('data-striped'), renderHTML: (a: { striped: boolean }) => (a.striped ? { 'data-striped': '' } : {}) },
-            lines: { default: 'all', parseHTML: (el: HTMLElement) => el.getAttribute('data-lines') || 'all', renderHTML: (a: { lines: string }) => ({ 'data-lines': a.lines, class: 'lines-' + a.lines }) },
-          };
-        },
-      }).configure({ resizable: false }),
-      TableRow,
-      TableHeader.extend({ addAttributes() { return { ...this.parent?.(), ...cellAttrs }; } }),
-      TableCell.extend({ addAttributes() { return { ...this.parent?.(), ...cellAttrs }; } }),
+      ...TABLE_NODES,
       Image,
       Picture,
       jsonClip(Gap, 'span', 'data-gap'),
@@ -896,6 +869,8 @@ export function TaskEditor({ row = false, upgradeOld = false, content, onChange,
           return true;
         }
         void view;
+        // Cells copied from a spreadsheet come with a picture of themselves: the table is what was meant.
+        if (/<table[\s>]/i.test(e.clipboardData?.getData('text/html') ?? '')) return false;
         const files = Array.from(e.clipboardData?.files ?? []).filter((f) => f.type.startsWith('image/'));
         if (!files.length || !classRef.current) return false;
         pastePictures(files);
@@ -1047,7 +1022,7 @@ export function TaskEditor({ row = false, upgradeOld = false, content, onChange,
     editor,
     gallery: (start) => setGallery(start ? { start } : {}),
     add: (key) => { const c = COMMANDS.find((x) => x.key === key); if (!c) return; placeForBlock(editor, c); c.run(editor); },
-    link: () => { if (editor.state.selection.empty && !editor.isActive('lessonLink') && !editor.isActive('link')) return void tell('Select the words to link first.'); setLinkOpen(true); },
+    link: () => setLinkOpen(true),
     definition: () => { if (editor.state.selection.empty && !editor.isActive('definition')) return void tell('Select a word or phrase first, then add its definition.'); setDefOpen(true); },
     tool: (label) => {
       const find = () => tbRef.current?.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`);
@@ -1122,15 +1097,8 @@ export function TaskEditor({ row = false, upgradeOld = false, content, onChange,
       }
       setDefOpen(true);
     },
-    link: field ? fieldLink : () => {
-      if (editor.state.selection.empty && !editor.isActive('lessonLink') && !editor.isActive('link')) {
-        void tell('Select the words to link first.');
-        return;
-      }
-      setLinkOpen(true);
-    },
-    questions: { open: gallery?.start === 'questions', run: () => setGallery({ start: 'questions' }) },
-    add: { open: !!gallery && !gallery.start, run: () => setGallery({}) },
+    link: field ? fieldLink : () => setLinkOpen(true),
+    add: { open: !!gallery, run: () => setGallery({}) },
   });
   const toolbar = (
     <div ref={tbRef} style={sourceMode ? { display: 'none' } : undefined} className={'toolbar' + (compact ? ' tb-compact' + (toolsOpen ? ' open' : '') : '') + (field ? ' tb-field' : '')} role="toolbar" aria-label="Formatting" aria-orientation="horizontal" onKeyDown={(e) => toolbarKeys(e, ed)} onClickCapture={(e) => toolbarClick(e)} onFocus={(e) => toolbarFocus(e)}>
@@ -1296,6 +1264,7 @@ export function SlashMenu({ editor, slash, groups }: { editor: Editor; slash: Sl
   useEffect(() => {
     slashRef.current?.querySelector('.slash-item.on')?.scrollIntoView({ block: 'nearest' });
   }, [slash.index, slash.state]);
+  useHeldHeight(slashRef, slash.state && slash.state.from + 1);
 
   if (!slash.state) return null;
   return createPortal(

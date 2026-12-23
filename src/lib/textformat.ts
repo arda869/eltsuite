@@ -5,6 +5,7 @@ import { listLabel } from './listLabel';
 // as a [[raw]] block, so an export can always be imported again without losing work.
 import type { JSONContent } from '@tiptap/react';
 import { newId } from './tasks';
+import { tableKept, withKept, type TableLike } from './tableModel';
 
 export type ExportTask = { id?: string; anchor?: string | null; identity?: import('./identity').ActivityIdentity | null; family?: string | null; variant?: string | null; print?: { place?: string | null; gap?: string; lines?: number | null; instr?: string; instrDoc?: JSONContent | null; show?: string; icon?: string; breakBefore?: 'column' | 'page' | null } | null; ylIcon?: string | null; title: string; instructions?: string; instrDoc?: JSONContent | null; hidden?: boolean; locked?: boolean; layout?: string; kind?: string; content: JSONContent; notes?: string; exam?: { minutes: number | null } | null; mine?: import('./learnerPrint').PaperAnswers | null };
 
@@ -63,6 +64,8 @@ function block(n: JSONContent, out: string[], listPrefix = '') {
     case 'table': {
       const rows = (n.content ?? []).map((r) => (r.content ?? []).map((c) => (c.content ?? []).map((p) => inline(p.content)).join(' ').replace(/\|/g, '\\|')));
       if (!rows.length) return;
+      const kept = tableKept(n as TableLike);
+      if (kept) out.push(`[[table ${JSON.stringify(kept)}]]`);
       out.push('| ' + rows[0].join(' | ') + ' |', '|' + rows[0].map(() => ' --- |').join(''));
       rows.slice(1).forEach((r) => out.push('| ' + r.join(' | ') + ' |'));
       out.push('');
@@ -405,6 +408,7 @@ function packImport(kind: string, a: Record<string, string>, content: string[], 
 export function importLesson(text: string): ImportResult {
   const lines = text.replace(/\r\n?/g, '\n').split('\n');
   const errors: ImportError[] = [];
+  let tableLook: ReturnType<typeof tableKept> = null;
   const tasks: ImportedTask[] = [];
   let title = '';
   let cur: ImportedTask | null = null;
@@ -651,6 +655,12 @@ export function importLesson(text: string): ImportResult {
       body.push({ type: ordered ? 'orderedList' : 'bulletList', content: items });
       continue;
     }
+    // How the table under it looks: widths, style, colours, lines and merged cells.
+    if (/^\[\[table \{.*\}\]\]$/.test(l)) {
+      try { tableLook = JSON.parse(l.slice(8, -2)); } catch { errors.push({ line: ln, message: 'We couldn’t read this table’s settings' }); }
+      i++;
+      continue;
+    }
     if (l.startsWith('|')) {
       const rows: string[][] = [];
       while (i < lines.length && lines[i].trim().startsWith('|')) {
@@ -658,10 +668,12 @@ export function importLesson(text: string): ImportResult {
         if (!/^\|[\s\-:|]+\|$/.test(r)) rows.push(r.replace(/^\||\|$/g, '').split(/(?<!\\)\|/).map((c) => c.trim().replace(/\\\|/g, '|')));
         i++;
       }
-      body.push({
+      const table: JSONContent = {
         type: 'table',
         content: rows.map((r, ri) => ({ type: 'tableRow', content: r.map((c) => ({ type: ri === 0 ? 'tableHeader' : 'tableCell', content: [para(c, ln)] })) })),
-      });
+      };
+      body.push(tableLook ? withKept(table as TableLike, tableLook) as JSONContent : table);
+      tableLook = null;
       continue;
     }
     if (l.startsWith('> ')) {

@@ -1,3 +1,4 @@
+import { WinActions } from '../../components/Window';
 import { copyText } from '../../lib/copyText';
 import { useEffect, useState } from 'react';
 import { LimitError } from '../../lib/limitError';
@@ -195,7 +196,7 @@ function NewClass({ d, onClose, onMade }: { d: OrgData; onClose: () => void; onM
     }
   };
   return (
-    <Sheet title="Make a class" onClose={onClose} wide>
+    <Sheet title="Make a class" onClose={onClose} wide steady>
       {training && (
         <span className="seg hq-seg" role="radiogroup" aria-label="What kind of class">
           {(
@@ -245,16 +246,14 @@ function NewClass({ d, onClose, onMade }: { d: OrgData; onClose: () => void; onM
       </div>
       {kind === 'training' && !teachers.length && <p className="hint">Make a teacher a teacher trainer in Teachers first.</p>}
       {err && <p className="error">{err}</p>}
-      <div className="hq-sheet-f">
-        <span className="hint">The class starts with your rules for learners' emails and names.</span>
-        <span style={{ flex: 1 }} />
+      <WinActions note="The class starts with your rules for learners’ emails and names.">
         <button type="button" className="btn" onClick={onClose}>
           Cancel
         </button>
         <button type="button" className="btn primary" disabled={!who || !name.trim() || busy} onClick={() => void make()}>
           Make the class
         </button>
-      </div>
+      </WinActions>
     </Sheet>
   );
 }

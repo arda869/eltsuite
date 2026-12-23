@@ -37,10 +37,11 @@
 .ttc-ic:disabled { opacity: 0.45; cursor: default; }
 
 /* The card that opens from “Call a person” */
-.ttc-callcard { display: flex; flex-direction: column; gap: 4px; padding: 14px 18px 16px; }
+.ttc-callcard { display: flex; flex-direction: column; gap: 4px; height: min(420px, 62vh); padding: 14px 18px 16px; }
 .ttc-callcard h2 { margin: 0 0 4px; font: 600 19px/1.25 var(--serif); }
-.ttc-callcard .ttc-list { max-height: min(360px, 45vh); overflow: auto; margin: 0 -6px; padding: 0 6px; }
+.ttc-callcard .ttc-list { flex: 1; min-height: 0; overflow: auto; scrollbar-gutter: stable; margin: 0 -6px; padding: 0 6px; }
 .ttc-callcard .ttc-row { padding: 7px 0; border-top: 0; }
+.ttc-callcard > :not(.ttc-list) { flex: none; }
 .ttc-callfoot { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; padding-top: 12px; border-top: 1px solid var(--hair); }
 .ttc-callfoot .btn { display: inline-flex; align-items: center; gap: 6px; }
 

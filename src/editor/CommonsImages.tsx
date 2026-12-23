@@ -13,6 +13,7 @@ export function CommonsImages({ onPick }: { onPick: (blob: Blob, title: string, 
   return (
     <section>
       <form
+        className="commons-form"
         onSubmit={async (e) => {
           e.preventDefault();
           if (!q.trim()) return;
@@ -28,7 +29,7 @@ export function CommonsImages({ onPick }: { onPick: (blob: Blob, title: string, 
           }
         }}
       >
-        <label>
+        <label className="commons-find">
           Search Wikimedia Commons
           <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="For example, a street market" />
         </label>

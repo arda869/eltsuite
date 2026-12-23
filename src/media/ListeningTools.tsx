@@ -157,7 +157,7 @@ export function SlowerWindow({ p, title, speed: first, onMake, onClose }: { p: P
   };
   const busy = done !== null;
   return (
-    <Window kicker="Media Editor" title="Make a slower version" onClose={onClose} size="sm"
+    <Window title="Make a slower version" onClose={onClose} size="sm"
       actions={<>
         <button type="button" className="btn" onClick={onClose}>Cancel</button>
         <button type="button" className="btn primary" disabled={busy} onClick={() => void make()}>Make a slower version</button>

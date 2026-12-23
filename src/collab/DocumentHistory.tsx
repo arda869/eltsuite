@@ -61,6 +61,7 @@ export function useDocumentHistory(editor: Editor | null, docKey: string, uid: s
   });
   return {
     open: () => setOpen(true),
+    isOpen: open,
     panel: open && <section className="document-find document-history" role="dialog" aria-label="Version history" onKeyDown={(e) => e.key === 'Escape' && setOpen(false)}>
       <div className="document-find-heading"><strong>Version history</strong><button type="button" className="win-x" aria-label="Close version history" data-tip="Close" onClick={() => setOpen(false)}><WinCloseIcon /></button></div>
       <p className="hint">Changed documents get an automatic version every five minutes while open. The latest 50 versions are listed.</p>

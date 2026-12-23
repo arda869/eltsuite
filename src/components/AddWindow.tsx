@@ -15,8 +15,8 @@ export type AddSource<K extends string> = { k: K; label: string; icon: string; a
 
 export function AddWindow<K extends string>({ title, kicker, heading, sources, source, onSource, onClose, children, options, status, onDropFiles, wide, head, railLabel = 'Where from', closeDisabled, size, search, sub, railFoot, initial, onKey, className = '' }: {
   title: string;
-  /** The small words above the title (default: the title). */
-  kicker?: ReactNode | null;
+  /** The small words above the title. */
+  kicker?: ReactNode;
   /** A longer title, when the window is about one thing (“Copy “Unit 4” to the library”). */
   heading?: ReactNode;
   sources: AddSource<K>[];
@@ -79,7 +79,7 @@ export function AddWindow<K extends string>({ title, kicker, heading, sources, s
             </span>
           </header>
         ) : (
-          <WinHead id={id + 't'} title={heading ?? title} kicker={kicker === null ? undefined : kicker ?? title} sub={sub} onClose={close} closeDisabled={closeDisabled} />
+          <WinHead id={id + 't'} title={heading ?? title} kicker={kicker} sub={sub} onClose={close} closeDisabled={closeDisabled} />
         )}
         {head && <div className="wn-head-more">{head}</div>}
         <div className="wn-body wn-split">

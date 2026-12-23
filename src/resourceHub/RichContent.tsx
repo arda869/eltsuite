@@ -1,5 +1,7 @@
 import type { ReactNode } from 'react';
 import type { JSONContent } from '@tiptap/react';
+import { cellCss, reactCss, resolveTable, tableClass, tableCss, type TableLike } from '../lib/tableModel';
+import '../editor/table.css';
 
 const safeLink = (value: unknown): string | undefined => {
   if (typeof value !== 'string') return undefined;
@@ -30,7 +32,10 @@ function renderNode(node: JSONContent, key: string): ReactNode {
     case 'blockquote': return <blockquote key={key}>{children}</blockquote>;
     case 'hardBreak': return <br key={key} />;
     case 'horizontalRule': return <hr key={key} />;
-    case 'table': return <table key={key}><tbody>{children}</tbody></table>;
+    case 'table': {
+      const t = resolveTable(node as TableLike), said = tableClass(t);
+      return <table key={key} className={said || undefined} style={reactCss(tableCss(t))}>{t.cols && <colgroup>{t.cols.map((w, i) => <col key={i} style={{ width: `${w}%` }} />)}</colgroup>}<tbody>{t.rows.map((r, i) => <tr key={i} style={r.height ? { height: r.height } : undefined}>{r.cells.map((c, j) => { const Tag = c.head ? 'th' : 'td'; return <Tag key={j} colSpan={c.cs} rowSpan={c.rs} style={reactCss(cellCss(c))}>{(c.source as JSONContent).content?.map((x, k) => renderNode(x, `${key}-${i}-${j}-${k}`))}</Tag>; })}</tr>)}</tbody></table>;
+    }
     case 'tableRow': return <tr key={key}>{children}</tr>;
     case 'tableHeader': return <th key={key} colSpan={Number(node.attrs?.colspan) || 1} rowSpan={Number(node.attrs?.rowspan) || 1}>{children}</th>;
     case 'tableCell': return <td key={key} colSpan={Number(node.attrs?.colspan) || 1} rowSpan={Number(node.attrs?.rowspan) || 1}>{children}</td>;

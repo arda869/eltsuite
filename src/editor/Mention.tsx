@@ -1,6 +1,7 @@
 import { mergeAttributes, Node } from '@tiptap/core';
 import type { Editor } from '@tiptap/react';
 import { useEffect, useRef, useState } from 'react';
+import { useHeldHeight } from '../components/heldHeight';
 import { composing } from '../lib/keys';
 import { registerElement } from './elementKinds';
 
@@ -42,7 +43,8 @@ export function useMentionMenu(editor: Editor | null, people: { id: string; name
       if (!m || m[1].includes('  ')) return (dismissed.current = -1), setState(null);
       const from = $from.pos - m[1].length - 1;
       if (dismissed.current === from) return setState(null);
-      const c = editor.view.coordsAtPos($from.pos);
+      // By the @, so the list doesn’t follow the words as you type.
+      const c = editor.view.coordsAtPos(from);
       setState({ from, query: m[1], top: c.bottom + 6, left: c.left });
       setIndex(0);
     };
@@ -90,12 +92,19 @@ export function useMentionMenu(editor: Editor | null, people: { id: string; name
 
 export function MentionMenu({ menu }: { menu: ReturnType<typeof useMentionMenu> }) {
   const mouse = useRef(false);
+  const list = useRef<HTMLDivElement>(null);
+  const from = menu.state?.from, open = from !== undefined && menu.items.length > 0;
+  useHeldHeight(list, open && from + 1);
+  // As many as it opened with: it keeps that height and place while you type.
+  const first = useRef({ from: -1, n: 0 });
+  if (open && first.current.from !== from) first.current = { from, n: menu.items.length };
+  if (!open) first.current.from = -1;
   if (!menu.state || !menu.items.length) return null;
   // Below the @, or above it when there is no room below.
-  const h = 34 + menu.items.length * 36;
+  const h = 34 + first.current.n * 36;
   const top = menu.state.top + h > window.innerHeight - 8 ? Math.max(8, menu.state.top - h - 30) : menu.state.top;
   return (
-    <div className="mention-menu" id="mention-list" style={{ position: 'fixed', top, left: Math.max(8, Math.min(menu.state.left, window.innerWidth - 238)) }} role="listbox" aria-label="Tag someone" onMouseMove={() => (mouse.current = true)}>
+    <div ref={list} className="mention-menu" id="mention-list" style={{ position: 'fixed', top, left: Math.max(8, Math.min(menu.state.left, window.innerWidth - 238)) }} role="listbox" aria-label="Tag someone" onMouseMove={() => (mouse.current = true)}>
       <span className="slash-group" aria-hidden="true">Tag someone</span>
       {menu.items.map((p, i) => (
         <div

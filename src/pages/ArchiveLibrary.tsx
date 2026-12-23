@@ -1,3 +1,4 @@
+import { Window } from '../components/Window';
 import { FileName } from '../components/FileName';
 import { useOpenFile } from '../lib/openFile';
 import { openDocPicture } from '../lib/pictures';
@@ -430,37 +431,19 @@ export function ArchiveDocs({ uid }: { uid: string }) {
       )}
       {sharing && <ShareDialog what={{ kind: 'doc', title: sharing.title, src: { classId: sharing.classId, docKey: sharing.key, docKind: sharing.kind } }} onClose={() => setSharing(null)} />}
       {open && c && (
-        <div className="scrim" onClick={() => setOpen(null)}>
-          <div className="dialog al-open" role="dialog" aria-label={open.title} onClick={(e) => e.stopPropagation()} style={{ ['--accent' as string]: theme(c.themeColor).accent, ['--accent-text' as string]: theme(c.themeColor).text }}>
-            <div className="row-between">
-              <span className="al-open-h">
-                <h2 style={{ margin: 0 }}>{open.title}</h2>
-                <span className="hint">
-                  {c.name} · {SCOPE[open.scope]}
-                </span>
-              </span>
-              <span style={{ display: 'flex', gap: 8 }}>
-                <button type="button" className="btn small-btn" onClick={() => (setSharing(open), setOpen(null))}>
-                  Share…
-                </button>
-                {open.uses[0] && (
-                  <Link className="btn small-btn" to={`/class/${open.uses[0].classId}/lesson/${open.uses[0].itemId}?task=${open.uses[0].id}`}>
-                    Go to the task
-                  </Link>
-                )}
-                <button type="button" className="btn small-btn" onClick={() => setOpen(null)}>
-                  Close
-                </button>
-              </span>
-            </div>
-            <CollabTask
+        <Window steady title={open.title} label={open.title} kicker={`${c.name} · ${SCOPE[open.scope]}`} size="xl" className="al-open" onClose={() => setOpen(null)} contained box={{ style: { ['--accent' as string]: theme(c.themeColor).accent, ['--accent-text' as string]: theme(c.themeColor).text } }}
+          actions={<>
+            <button type="button" className="btn" onClick={() => (setSharing(open), setOpen(null))}>Share…</button>
+            {open.uses[0] && <Link className="btn" to={`/class/${open.uses[0].classId}/lesson/${open.uses[0].itemId}?task=${open.uses[0].id}`}>Go to the task</Link>}
+          </>}
+        >
+      <CollabTask
               a={{ id: open.key, title: open.title, start: null, modes: ['edit', 'suggest', 'comment'], download: true, groupSet: '', ...(open.attrs ?? {}), docKey: open.key, kind: open.kind, scope: (open.scope as CollabAttrs['scope']) || 'class', display: 'inline' }}
               classId={open.classId}
               teacher
               classmates={mates}
             />
-          </div>
-        </div>
+    </Window>
       )}
     </>
   );

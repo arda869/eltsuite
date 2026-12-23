@@ -104,7 +104,7 @@ export function usePicks(list: string[] | (() => string[]), open: (key: string, 
     if (!on) return;
     const key = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement;
-      if (e.defaultPrevented || t.closest?.('input, textarea, select, [contenteditable=true], [role=separator], [role=menu], [role=dialog], [role=alertdialog], .scrim') || document.querySelector('.ctx-menu, .scrim')) return;
+      if (e.defaultPrevented || t.closest?.('input, textarea, select, [contenteditable=true], [role=separator], [role=menu], [role=dialog], [role=alertdialog], .wn-back') || document.querySelector('.ctx-menu, .scrim')) return;
       const order = now();
       const inFiles = t === document.body || !!t.closest?.(SEL);
       if (e.key === 'Escape') return clear();
@@ -128,7 +128,7 @@ export function usePicks(list: string[] | (() => string[]), open: (key: string, 
     const away = (e: MouseEvent) => {
       const t = e.target as HTMLElement;
       if (e.button !== 0 || e.shiftKey || e.metaKey || e.ctrlKey || !sel.size || t === document.documentElement) return;
-      if (t.closest(`${SEL}, button, a, input, select, textarea, label, .ctx-menu, .scrim, .ma-selbar, .ma-detail, [role=dialog], [role=separator]`)) return;
+      if (t.closest(`${SEL}, button, a, input, select, textarea, label, .ctx-menu, .wn-back, .ma-selbar, .ma-detail, [role=dialog], [role=separator]`)) return;
       clear();
     };
     window.addEventListener('keydown', key);

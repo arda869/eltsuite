@@ -319,6 +319,8 @@ export function accountWords(text: string, others: readonly string[]): { text: s
   const sets = others.map(bag);
   return text.split(/(\s+)/).filter(Boolean).map(part => { const key = wordKey(part); return { text: part, different: !!key && sets.some(set => !set.has(key)) }; });
 }
+/** Whether the accounts of one question match: nothing to say until everyone has answered it. */
+export const accountVerdict = (values: readonly string[]): 'same' | 'different' | null => (values.length < 2 || values.some(v => !v.trim()) ? null : sameAccount(values) ? 'same' : 'different');
 export const sameAccount = (values: readonly string[]) => values.length < 2 || values.every(v => v.split(/\s+/).map(wordKey).filter(Boolean).join(' ') === values[0].split(/\s+/).map(wordKey).filter(Boolean).join(' '));
 
 /** Teacher progress for these activities: the same shape as every other activity's result. */

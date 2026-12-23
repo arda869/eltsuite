@@ -1,6 +1,7 @@
 // The @ menu of every SuiteScript code box: what you can type after @, the starters it inserts and the
 // list it shows. The field editor and the whole task and lesson editors use this one menu.
-import type { KeyboardEvent } from 'react';
+import { useRef, type KeyboardEvent } from 'react';
+import { useHeldHeight } from '../components/heldHeight';
 import starterCatalogJson from './suiteScriptStarterCatalog.json';
 import questionCatalogJson from './suiteScriptQuestionCatalog.json';
 
@@ -150,9 +151,10 @@ export function findSuiteScriptSuggestion({ value, caret, available, extra = [],
   }
   if (!items.length) return null;
   const line = before.split('\n').length - 1;
-  const col = current.length;
+  // By the start of the command, with room for a whole list, so it stays put while you type the rest.
+  const col = Math.max(0, current.length - (caret - start));
   const width = node?.clientWidth ?? 600, height = node?.clientHeight ?? 420;
-  const rows = mode === 'command' && !before.endsWith('@') ? Math.min(items.length, 9) : Math.min(items.length, 8);
+  const rows = mode === 'file' ? 2 : 8;
   return { mode, items, start, end, top: Math.max(8, Math.min(16 + line * 24 - (node?.scrollTop ?? 0) + 25, height - 32 - rows * 26)), left: Math.max(10, Math.min(16 + col * fontSize * 0.62 - (node?.scrollLeft ?? 0), width - 320)) };
 }
 
@@ -166,8 +168,10 @@ export function suggestionKey(event: KeyboardEvent<HTMLTextAreaElement>, state: 
 }
 
 export function SuiteScriptSuggestionList({ state, index, onChoose }: { state: SuggestionState; index: number; onChoose: (item: Suggestion) => void }) {
+  const box = useRef<HTMLDivElement>(null);
+  useHeldHeight(box, `${state.mode}${state.start}`);
   return (
-    <div className="ss-source__suggestions" role="listbox" aria-label={state.mode === 'question' ? 'Question types' : state.mode === 'file' ? 'File source' : 'SuiteScript commands'} style={{ top: state.top, left: state.left }}>
+    <div ref={box} className="ss-source__suggestions" role="listbox" aria-label={state.mode === 'question' ? 'Question types' : state.mode === 'file' ? 'File source' : 'SuiteScript commands'} style={{ top: state.top, left: state.left }}>
       <div className="ss-source__suggest-head">{state.mode === 'question' ? 'QUESTION TYPE' : state.mode === 'file' ? 'ADD FILE' : 'SUGGESTED COMMANDS'} <span>↑ ↓ &nbsp; Enter</span></div>
       <div className="ss-source__suggest-list">{state.items.map((item, i) => <button key={`${item.key}-${i}`} type="button" role="option" aria-selected={i === index} className={i === index ? 'on' : ''} onMouseDown={event => event.preventDefault()} onClick={() => onChoose(item)}>{item.label}</button>)}</div>
     </div>

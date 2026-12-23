@@ -1,7 +1,8 @@
+import { TIMELINE_CSS } from './paperPieces';
 import { fitActivity } from './activityFit';
 import { worksheetMeasurementScript } from './worksheetMeasure';
 import { collectionLevel, collectionLevelColour, openFloorSvg, packArtOf, packColour, packSvg, usesOpenFloor } from './collectionHeader';
-import { identityCss, identityHtml, refHtml, versionLetter, versionSignHtml } from './identity';
+import { identityCss, identityHtml, learnerHtml, refHtml, versionLetter, versionSignHtml } from './identity';
 import { printActivity, type ActivityPrintPiece } from '../communicative/print';
 import { CARDS_PAPER, lettersLine, paperKind, VERSIONS_PAPER, WIDE_KINDS, isPairSheet, type PaperForm } from '../communicative/paperKinds';
 import { ACTIVITY_LABELS } from '../communicative/model';
@@ -13,6 +14,7 @@ import { examSheetCss } from './examWorksheet';
 import { numberingCss, themeWorksheetCss } from './themeWorksheet';
 import { YoungArt, youngIconLabel } from '../lessons/young';
 import { strongAccent } from './lessonStyle';
+import { resolveTable, tableBaseCss, tableHtml } from './tableModel';
 import { credit } from './brand';
 import { BoxFrame, type BoxAttrs } from '../editor/TextBox';
 import { MARK } from '../components/Wordmark';
@@ -277,7 +279,7 @@ function block(b: Block): string {
       return `<figure class="ws-fig ws-fig-${b.figure.kind}">${src ? `<img src="${src}" alt="${esc(b.figure.title || (b.figure.kind === 'chart' ? 'Chart' : 'Map'))}">` : ''}${b.caption ? `<figcaption>${b.rich?.caption ? runs(b.rich.caption) : esc(b.caption)}</figcaption>` : ''}</figure>`;
     }
     case 'timeline':
-      return `<figure class="tl">${b.a.title ? `<figcaption class="tl-title">${b.rich?.title ? runs(b.rich.title) : esc(b.a.title)}</figcaption>` : ''}${timelineSvgString(b.a)}${b.a.sentence ? `<p class="tl-sentence">${b.rich?.sentence ? runs(b.rich.sentence) : esc(b.a.sentence)}</p>` : ''}</figure>`;
+      return `<figure class="tl">${b.a.title ? `<figcaption class="tl-title">${b.rich?.title ? runs(b.rich.title) : esc(b.a.title)}</figcaption>` : ''}${timelineSvgString(b.a, 'var(--accent, #a6463a)')}${b.a.sentence ? `<p class="tl-sentence">${b.rich?.sentence ? runs(b.rich.sentence) : esc(b.a.sentence)}</p>` : ''}</figure>`;
     case 'note':
       return `<p class="note">${esc(b.text.replace(/^\[|\]$/g, ''))}</p>`;
     case 'box':
@@ -297,6 +299,11 @@ function block(b: Block): string {
     case 'table': {
       // Sorting into columns: labelled columns with room to write, as on screen.
       if (b.head) return `<div class="sortcols">${b.rows[0].map((c, ci) => `<div class="sortcol"><span class="sortcol-h">${b.cells?.[0]?.[ci]?.length ? runs(b.cells[0][ci]) : esc(c)}</span>${'<span class="line"></span>'.repeat(b.rows.length - 1)}</div>`).join('')}</div>`;
+      if (b.table) {
+        // Its widths, colours, merged cells and lines as the teacher set them; with none set, the house look.
+        const t = resolveTable(b.table), at = new Map(t.rows.flatMap((r, ri) => r.cells.map((c, ci) => [c, b.cells?.[ri]?.[ci] ?? []] as const)));
+        return tableHtml(t, (_n, c) => runs(at.get(c)!), { className: 'grid' + (t.striped && !t.set ? ' striped' : '') + (t.lines !== 'all' && !t.set ? ` lines-${t.lines}` : '') });
+      }
       const puzzle = !b.structure && b.rows.length > 1 && b.rows.slice(1).every((r) => r.every((c) => c.length <= 2));
       return `<table class="${puzzle ? 'puzzle' : 'grid'}"><tbody>${b.rows
         .map((r, ri) => (ri === 0 && puzzle ? '' : `<tr>${r.map((c, ci) => { const rich = b.cells?.[ri]?.[ci]; const inner = rich && !puzzle ? runs(rich) : esc(c); const cell = b.structure?.[ri]?.[ci]; if (cell) { const tag = cell.header ? 'th' : 'td'; return `<${tag} rowspan="${cell.rowspan}" colspan="${cell.colspan}">${inner}</${tag}>`; } return ri === 0 ? `<th>${inner}</th>` : c === '■' ? '<td class="blk"></td>' : `<td>${/^\d+$/.test(c) && puzzle ? `<i>${esc(c)}</i>` : inner}</td>`; }).join('')}</tr>`))
@@ -438,9 +445,9 @@ function worksheetLines(t: WsTask, sheets: Worksheet[], num: number): string {
 const inLesson = (t: WsTask) => (t.activities ?? []).filter((c) => isInline(t, c)).flatMap((c) => activityPieces(t, c).filter((p) => !p.cutout && !p.teacher && (!p.letter || p.letter === 'A')).map((p) => p.html));
 // Learner A's half is in the task; the others' are on the last page of the lesson, and the task says which page.
 const halves = (t: WsTask) => (t.activities ?? []).filter((c) => isInline(t, c) && isPairSheet(c.kind)).flatMap((c) => activityPieces(t, c).filter((p) => p.letter && p.letter !== 'A').map((p) => ({ ...p, key: `${t.id ?? ''}:${c.id}:${p.letter}` })));
-const whoIsWhere = (t: WsTask) => { const others = halves(t); return others.length ? `<p class="ws-ref ab-ref"><span><b>Learner A</b> This is yours.</span>${others.map((h) => `<span><b>Learner ${esc(h.letter ?? '')}</b> Go to page <b class="ab-page" data-half="${esc(h.key)}">…</b>.</span>`).join('')}</p>` : ''; };
+const whoIsWhere = (t: WsTask) => { const others = halves(t); return others.length ? `<p class="ws-ref ab-ref"><span><b>${learnerHtml('A')}</b> This is yours.</span>${others.map((h) => `<span><b>${learnerHtml(h.letter ?? '')}</b> Go to page <b class="ab-page" data-half="${esc(h.key)}">…</b>.</span>`).join('')}</p>` : ''; };
 function halvesSource(tasks: WsTask[], numbers: Map<WsTask, number>, band: string): string {
-  const bits = tasks.flatMap((t) => halves(t).map((h) => `<div class="ws-bit" data-half="${esc(h.key)}" data-task="${esc(t.id ?? '')}">${taskUnit({ ...t, blocks: [], activities: [] }, numbers.get(t)!, false, `<p class="ws-ref"><span><b>Learner ${esc(h.letter ?? '')}</b> This is yours. Don’t show it to learner A.</span></p>`, `<div class="pa-piece">${h.html}</div>`)}</div>`));
+  const bits = tasks.flatMap((t) => halves(t).map((h) => `<div class="ws-bit" data-half="${esc(h.key)}" data-task="${esc(t.id ?? '')}">${taskUnit({ ...t, blocks: [], activities: [] }, numbers.get(t)!, false, `<p class="ws-ref"><span><b>${learnerHtml(h.letter ?? '')}</b> This is yours. Don’t show it to learner A.</span></p>`, `<div class="pa-piece">${h.html}</div>`)}</div>`));
   return bits.length ? `<section class="ws-src" data-form="end">${band}${bits.join('')}</section>` : '';
 }
 /** Whether an activity of this task prints in the lesson itself. */
@@ -459,7 +466,7 @@ function worksheetSource(w: Worksheet, band: (title: string, qr: string, head: B
   const sheets = w.sheets(), qr = sheets.some((b) => b.html.includes('qr-plain')) ? o.tile : '';
   const head = (letter = '', name = false) => band(w.title, qr, { chip: `Worksheet${o.alone ? '' : ` ${w.no}`}${letter}`, line: [o.alone ? '' : `Task ${w.taskNo}`, letter ? `Learner ${letter}` : '', w.each].filter(Boolean).join(' · '), name: name && o.name });
   // On half a page: whose half it is, and a line for the name.
-  const who = (letter: string) => `<div class="ws-who"><b>Learner ${esc(letter)}</b>${o.name ? '<span>Name</span><i></i>' : ''}</div>`;
+  const who = (letter: string) => `<div class="ws-who"><b>${learnerHtml(letter)}</b>${o.name ? '<span>Name</span><i></i>' : ''}</div>`;
   return `<section class="ws-src" data-form="${w.form}"${w.repeat ? ' data-repeat="1"' : ''} data-key="${esc(w.key)}" data-task="${esc(w.taskId)}">${w.letters.length ? head() : ''}${sheets.map((b) => `<div class="ws-bit" data-form="${b.form}"${b.letter ? ` data-letter="${esc(b.letter)}"` : ''}${b.own ? ' data-own="1"' : ''}>${head(b.letter, b.form === 'portrait')}${b.letter ? who(b.letter) : ''}${b.html}</div>`).join('')}</section>`;
 }
 // What only the teacher sees: how a game works, the words to explain or to call. They print with the teacher's notes.
@@ -518,10 +525,10 @@ ${CLOCK_PAPER_CSS}
 ${SCORE_PAPER_CSS}
 .ws-snk { margin: 2mm 0 4mm; break-inside: avoid; } .ws-snk svg { display: block; width: 100%; height: auto; overflow: visible; } .ws-snk text { font-family: var(--serif, Fraunces), serif; font-weight: 600; fill: #262420; } .ws-snk .snk-ring { fill: none; stroke: var(--accent); stroke-opacity: .25; stroke-linecap: round; stroke-linejoin: round; } .dgw-steps { display: flex; flex-direction: column; align-items: center; } .k-steps .dgw-c { max-width: 100%; box-sizing: border-box; padding: 2mm 4mm; border: .9pt solid #a9a49d; text-align: center; background: #fff; } .dgw-down { display: block; width: 4.4mm; height: 3.2mm; margin: 1.2mm 0; fill: var(--accent); } .dgw-pyr { display: flex; flex-direction: column; align-items: center; gap: 1mm; } .dgw-pyr .dgw-c { background: color-mix(in srgb, var(--accent) 16%, #fff); padding: 2.5mm 6mm; text-align: center; box-sizing: border-box; }
 .cal-p { margin: 2mm 0 4mm; break-inside: avoid; } .cal-p-title { margin: 0 0 1.5mm; font: 800 8pt/1.2 Karla, sans-serif; letter-spacing: .06em; text-transform: uppercase; color: var(--accent, #a6463a); } .cal-p table { width: 100%; border-collapse: collapse; table-layout: fixed; } .cal-p th { padding: 1.2mm 1.5mm; font: 700 7.6pt/1.2 Karla, sans-serif; color: #66615b; text-align: left; border-bottom: .3mm solid #a9a49d; } .cal-p-week tbody th { width: 15mm; font-weight: 600; border-bottom: .2mm solid #d6d3cd; vertical-align: top; } .cal-p td { padding: 1.2mm 1.5mm; height: 9mm; border-bottom: .2mm solid #d6d3cd; border-left: .2mm solid #ecebe7; vertical-align: top; font: 400 9pt/1.3 Fraunces, serif; } .cal-p-month td { height: 15mm; } .cal-p-month td b { display: block; font: 700 7pt Karla, sans-serif; color: #66615b; } .cal-p-month td.out { color: #a9a49d; background: #f6f5f2; } .cal-p-ev { display: block; } .cal-p-ev.ex { font-style: italic; } .cal-p-blank { display: block; height: 5mm; border-bottom: .3mm solid #262420; } .cal-p-blank small { display: block; font: 400 6.8pt Karla, sans-serif; color: #66615b; } .cal-p-how { margin: 1.5mm 0 0; font: 400 8pt Karla, sans-serif; color: #66615b; } .cal-pp-card { padding: 4mm 5mm; border: .9pt dashed #6f6a64; break-inside: avoid; } .cal-pp-head { margin: 0 0 2mm; font: 400 9.6pt/1.45 Fraunces, serif; color: #262420; } .cal-pp-role { display: inline-block; margin-right: 2mm; padding: .6mm 2.2mm; border-radius: 1.6mm; background: var(--accent, #a6463a); color: #fff; font: 800 7.6pt/1.3 Karla, sans-serif; letter-spacing: .04em; text-transform: uppercase; vertical-align: .3mm; } .cal-p td.cal-pp-free { font: 600 8pt Karla, sans-serif; color: #262420; } .cal-p td.cal-pp-busy { background: #ecebe7; font: 400 8pt Karla, sans-serif; color: #66615b; } .cal-pp-write { display: flex; align-items: flex-end; gap: 2mm; margin: 3mm 0 0; font: 700 8pt Karla, sans-serif; color: #66615b; } .cal-pp-write span { flex: 1; height: 5mm; border-bottom: .3mm solid #262420; } .cal-pp-cut { display: flex; align-items: center; height: 8mm; } .cal-pp-cut .scissors { display: block; line-height: 0; font-size: 12pt; color: var(--accent-ink, var(--accent, #a6463a)); } .ws-fig { margin: 3mm auto 4mm; max-width: 150mm; break-inside: avoid; } .ws-fig img { display: block; width: 100%; height: auto; border: .25mm solid #d6d3cd; border-radius: 2mm; } .ws-fig-map img { max-height: 115mm; object-fit: contain; } .ws-fig figcaption { margin-top: 1.5mm; color: #66615b; font: italic 400 9pt/1.4 Fraunces, serif; text-align: center; } .tl { margin: 3mm 0 4mm; break-inside: avoid; } .tl-svg { width: 100%; height: auto; display: block; color: #2b2a28; } .tl-title { font-weight: 600; font-size: 10pt; margin-bottom: 1mm; } .tl-sentence { font-style: italic; margin: 1mm 0 0; text-align: center; }
-.tl-line { stroke: #2b2a28; stroke-width: 2.5; color: #2b2a28; } .tl-end { font: 600 11px sans-serif; letter-spacing: .1em; fill: #8a847d; } .tl-now line { stroke: #2b2a28; stroke-width: 3; } .tl-now text { font: 700 13px sans-serif; letter-spacing: .1em; fill: #2b2a28; } .tl-label { font: 15px Georgia, serif; } .tl-q { font: 700 34px Georgia, serif; } .tl-hit { display: none; }
+${TIMELINE_CSS}
 @font-face { font-family: Fraunces; src: url('${opts.origin ?? ''}/fonts/Fraunces.ttf') format('truetype'); font-weight: 100 900; font-display: block; }
 @font-face { font-family: Karla; src: url('${opts.origin ?? ''}/fonts/Karla.ttf') format('truetype'); font-weight: 200 800; font-display: block; }
-:root { --pa-w: ${room(pw - 2 * L.side)}mm; --pa-h: ${room(ph - L.band - L.foot - L.pad)}mm; --pa-bh: ${room(pw - L.band - L.foot - L.pad - 1)}mm; --accent: ${accent}; --accent-strong: ${strongAccent(accent)}; --accent-ink: color-mix(in srgb, var(--accent) 72%, black); --accent-text: var(--accent-ink); --tint: color-mix(in srgb, var(--accent) 10%, white); --ink: #262420; --muted: #66615b; --band: #ecebe7; --tint-line: color-mix(in srgb, var(--accent) 35%, white); --pw: ${pw}mm; --ph: ${ph}mm; --side: ${L.side}mm; }
+:root { --pa-w: ${room(pw - 2 * L.side)}mm; --pa-h: ${room(ph - L.band - L.foot - L.pad)}mm; --pa-bh: ${room(pw - L.band - L.foot - L.pad - 1)}mm; --accent: ${accent}; --accent-strong: ${strongAccent(accent)}; --tbl-strong: ${strongAccent(accent)}; --accent-ink: color-mix(in srgb, var(--accent) 72%, black); --accent-text: var(--accent-ink); --tint: color-mix(in srgb, var(--accent) 10%, white); --ink: #262420; --muted: #66615b; --band: #ecebe7; --tint-line: color-mix(in srgb, var(--accent) 35%, white); --pw: ${pw}mm; --ph: ${ph}mm; --side: ${L.side}mm; }
 @page { size: ${opts.paper === 'Letter' ? 'letter' : opts.paper ?? 'A4'}; margin: 0; }
 @page land { size: ${opts.paper === 'Letter' ? 'letter' : opts.paper ?? 'A4'} landscape; margin: 0; }
 * { box-sizing: border-box; }
@@ -613,6 +620,12 @@ p { margin: 0 0 1.4mm; }
 table.grid { border-collapse: collapse; width: auto; max-width: 100%; margin: 1mm 0 2.6mm; font-size: .95em; }
 table.grid th { text-align: left; font: 700 7.5pt Karla, sans-serif; letter-spacing: .04em; padding: 1.4mm 2mm; border-bottom: .9pt solid var(--ink); }
 table.grid td { padding: 1.4mm 2mm; border-bottom: .5pt solid #bdb8b1; height: 7mm; }
+${tableBaseCss('table.grid')}
+table.grid.striped tr:nth-child(even) > td { background-color: #f1f1ef; }
+table.grid.lines-none :is(td, th) { border-bottom-color: transparent; }
+table.grid :is(td, th) { white-space: pre-line; }
+table.grid:is(.tbl-set, .tbl-sized, .tbl-content) :is(td, th) { vertical-align: top; }
+table.grid.tbl-set th { font: 700 .95em Karla, sans-serif; letter-spacing: 0; }
 table.puzzle { border-collapse: collapse; margin: 1mm 0 2.6mm; }
 table.puzzle td { width: 6mm; height: 6mm; border: .7pt solid #57534d; text-align: center; font: 600 8.5pt Karla, sans-serif; position: relative; padding: 0; }
 table.puzzle td.blk { background: #dad8d4; border-color: #dad8d4; }
@@ -833,7 +846,9 @@ img.bw-version { filter: grayscale(1); }
 .ex-n { box-shadow: none !important; }
 .tbox.s-speech .speaker, .callout .c-label, .tbox.s-info .tbox-title { background: #fff !important; color: #1d1b18 !important; border: .9pt solid #1d1b18; }
 .wordbox span::before { background: #fff !important; border-right: .9pt solid #1d1b18; }
-.unit table th, .unit table tr:first-child > td { background: #fff !important; }
+.unit table:not(.tbl-set) th, .unit table:not(.tbl-set) tr:first-child > td { background: #fff !important; }
+/* A styled table keeps its light and dark: greys in place of colours. */
+.unit table.tbl-set { filter: grayscale(1); }
 `;
 
 // Young learner pages in black and white: the solid number circles and badges become outlined.

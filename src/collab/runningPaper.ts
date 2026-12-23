@@ -1,5 +1,6 @@
 import type { JSONContent } from '@tiptap/react';
 import { nextStop } from './DocumentStructure';
+import { documentTableCss } from '../lib/tableModel';
 import { pageMetrics, type Layout } from './documentLayout';
 import { paginate } from './pagination';
 import { mapFlow } from './pageFlowDom';
@@ -37,7 +38,7 @@ export async function runPaper(layout: Layout, about: { title: string; author?: 
 }
 
 // How a header or footer is set on paper: the document's type, set close (running.css on screen).
-export const runCss = (font: string, pt: number) => `.hfx { font: ${pt}pt/1.25 ${font}; color: #111; } .hfx p, .hfx h2, .hfx h3, .hfx h4, .hfx ul, .hfx ol, .hfx table { margin: 0 !important; } .hfx p { min-height: 1.25em; line-height: 1.25; } .hfx table { width: 100%; } .hfx img { max-width: 100%; vertical-align: middle; } .run-tabs { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); } .run-tabs > :nth-child(2) { text-align: center; } .run-tabs > :nth-child(3) { text-align: right; }`;
+export const runCss = (font: string, pt: number) => `.hfx { font: ${pt}pt/1.25 ${font}; color: #111; } .hfx p, .hfx h2, .hfx h3, .hfx h4, .hfx ul, .hfx ol { margin: 0 !important; } .hfx table { margin-block: 0 !important; } .hfx p { min-height: 1.25em; line-height: 1.25; } .hfx table { width: 100%; } ${documentTableCss('.hfx table')} .hfx img { max-width: 100%; vertical-align: middle; } .run-tabs { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); } .run-tabs > :nth-child(2) { text-align: center; } .run-tabs > :nth-child(3) { text-align: right; }`;
 
 // The header and footer of each page: which one it is, what it says there, and how tall it is.
 export function pageRunner(paper: RunPaper, html: (json: JSONContent) => string, measure: (html: string, width: number) => number) {

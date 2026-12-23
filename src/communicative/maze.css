@@ -55,7 +55,7 @@ button.ca-mz-sq { cursor: pointer; }
 .ca-mz-way::after { content: ''; position: absolute; inset: -4px; border-radius: 50%; border: 2px solid var(--accent); opacity: 0; animation: ca-mz-pulse 2.6s ease-out infinite; pointer-events: none; }
 .ca-mz-way:hover, .ca-mz-way:focus-visible { transform: translateY(-2px) scale(1.06); background: var(--accent); color: #fff; box-shadow: 0 2px 4px rgba(0,0,0,.1), 0 10px 22px -8px rgba(0,0,0,.35); outline: none; }
 .ca-mz-way:focus-visible { box-shadow: 0 0 0 3px var(--paper), 0 0 0 5px var(--accent); }
-.ca-mz-way.back { width: 26px; height: 26px; margin: -13px 0 0 -13px; border-color: var(--hair-strong); color: var(--muted); box-shadow: 0 1px 3px rgba(0,0,0,.1); }
+.ca-mz-way.back { width: 30px; height: 30px; margin: -15px 0 0 -15px; border-color: var(--hair-strong); color: var(--muted); box-shadow: 0 1px 3px rgba(0,0,0,.1); }
 .ca-mz-way.back svg { width: 14px; height: 14px; }
 .ca-mz-way.back::after { display: none; }
 .ca-mz-way.back:hover, .ca-mz-way.back:focus-visible { background: var(--paper); color: var(--ink); border-color: var(--muted); }

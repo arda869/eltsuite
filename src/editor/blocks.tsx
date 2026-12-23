@@ -40,7 +40,9 @@ function DropGapView(p: NodeViewProps) {
   return (
     <NodeViewWrapper as="span" className={'gap-node drop-node' + (selected ? ' is-selected' : '')}>
       {editing ? (
-        <span className={'drop-chip is-editing' + (node.attrs.example ? ' is-example' : '')} contentEditable={false}>
+        // With its word already there it keeps its size and place while the word is typed (as a gap does).
+        <span className={'drop-chip is-editing' + (!fresh && node.attrs.answer ? ' keeps-size' : '') + (node.attrs.example ? ' is-example' : '')} contentEditable={false}>
+          {!fresh && !!node.attrs.answer && <span className="gap-under" aria-hidden="true">{value || '\u00a0'}</span>}
           <input
             ref={input}
             className="gap-in"

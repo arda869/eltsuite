@@ -82,7 +82,7 @@ try {
   await d.locator('.cd-pagebar').getByRole('button', { name: /^Bold/ }).click();
   await d.keyboard.type('Weekend market'); await d.keyboard.press('Tab');
   await d.locator('.pg-run-quick').getByRole('button', { name: 'Options', exact: true }).click();
-  const pane = d.getByRole('complementary', { name: 'Header and footer options' });
+  const pane = d.getByLabel('Header and footer options', { exact: true });
   await pane.getByRole('button', { name: 'Author', exact: true }).click();
   const heads = () => d.locator('.pg-running-header').allInnerTexts().then((t) => t.map(clean)), feet = () => d.locator('.pg-running-footer').allInnerTexts().then((t) => t.map(clean));
   await until(async () => { const t = await heads(); return (t.length >= 3 && t.every((x) => /^Unit 4 ?Weekend market ?\S+$/.test(x))) || t; }, 'the header shows on every page as you write');
@@ -183,6 +183,59 @@ try {
   await d.keyboard.press('Escape');
   await d.waitForTimeout(500);
 
+  // 9b. A table in the header has the same tools and settings as one in the text, in the one panel at the right.
+  await menuPick(d, 'Insert', 'Header and footer', 'Header');
+  await header.waitFor();
+  await d.locator('.pg-hf-edit .ProseMirror').evaluate((el) => { el.editor.chain().focus('end').insertTable({ rows: 2, cols: 2, withHeaderRow: true }).run(); });
+  await d.keyboard.type('Room 12');
+  const htable = d.locator('.pg-hf-edit .ProseMirror table'), panel = d.locator('body > .el-win.el-sheet'), sizeOf = async (l) => { await d.waitForTimeout(400); const b = await l.boundingBox(); return [b.x, b.y, b.width, b.height].map(Math.round).join(); };
+  await htable.locator('td').first().click();
+  await d.locator('.el-quick').waitFor();
+  assert.equal(await panel.count(), 0, 'a click only selects');
+  const before = await sizeOf(htable);
+  await htable.locator('td').last().click(); await d.waitForTimeout(400);
+  assert.equal(await sizeOf(htable), before, 'and nothing moves');
+  await htable.locator('td').last().hover();
+  assert.equal(await d.locator('.pg-hf-edit .tbl-handle').count(), 2, 'the row and column handles are there');
+  await d.locator('.pg-run-quick').getByRole('button', { name: 'Options', exact: true }).click();
+  await pane.waitFor();
+  const optionsBox = await sizeOf(panel);
+  await htable.locator('td').first().click();
+  assert.ok(await pane.isVisible(), 'choosing the table leaves the options open');
+  await d.locator('.el-quick').getByRole('button', { name: 'Settings', exact: true }).click();
+  const settings = d.getByRole('dialog', { name: 'Table settings', exact: true });
+  await settings.waitFor();
+  assert.equal(await panel.count(), 1, 'one panel at a time'); assert.equal(await pane.count(), 0);
+  assert.equal(await sizeOf(panel), optionsBox, 'the same place and size');
+  await settings.getByRole('button', { name: 'Add a row', exact: true }).click();
+  await until(async () => (await htable.locator('tr').count()) === 3, 'a row is added from the settings');
+  await settings.getByRole('radio', { name: 'Page width', exact: true }).click();
+  await settings.getByRole('radio', { name: 'Grey, soft', exact: true }).first().click();
+  await settings.locator('.tp-styles button').nth(2).click();
+  await d.locator('.pg-run-quick').getByRole('button', { name: 'Options', exact: true }).click();
+  await until(async () => (await pane.count()) === 1 && (await panel.count()) === 1, 'and back to the options');
+  await panel.getByRole('button', { name: 'Close', exact: true }).click();
+  await until(async () => (await panel.count()) === 0, 'the X closes it');
+  await menuPick(d, 'Table', 'Insert row below');
+  await until(async () => (await htable.locator('tr').count()) === 4, 'the Table menu works in the header');
+  const copy = d.locator('.pg-running .pg-running-header table').first();
+  await until(async () => (await copy.locator('tr').count()) === 4 && /tbl-set/.test(await copy.getAttribute('class')), 'every page shows it');
+  const both = [await htable.boundingBox(), await copy.boundingBox()].map((b) => [b.width, b.height].map(Math.round));
+  assert.ok(Math.abs(both[0][0] - both[1][0]) < 2 && Math.abs(both[0][1] - both[1][1]) < 3, 'at the size it is written: ' + JSON.stringify(both));
+  // With the comments open, the options are a tab beside them, in the same place.
+  await d.getByRole('button', { name: 'Comments and suggestions', exact: true }).first().click();
+  await d.locator('.cd-side').waitFor();
+  assert.equal(await sizeOf(d.locator('.cd-side')), optionsBox, 'the comments stand in the same place');
+  await d.locator('.pg-run-quick').getByRole('button', { name: 'Options', exact: true }).click();
+  await d.locator('.cd-side').getByRole('tab', { name: 'Header', exact: true, selected: true }).waitFor();
+  assert.ok(await d.locator('.cd-side').getByLabel('Header and footer options', { exact: true }).isVisible()); assert.equal(await panel.count(), 0);
+  await d.getByRole('button', { name: 'Comments and suggestions', exact: true }).first().click();
+  await until(async () => (await d.locator('.cd-side').count()) === 0 && (await panel.count()) === 1, 'and the panel again without them');
+  await panel.getByRole('button', { name: 'Close', exact: true }).click();
+  await d.keyboard.press('Escape'); if (await header.count()) await d.keyboard.press('Escape');
+  await until(async () => (await header.count()) === 0, 'Escape goes back to the text');
+  await d.waitForTimeout(500);
+
   // 10. Print lays the same pages out; the PDF and the Word file carry them too.
   const sheets = await d.locator('.pg-sheet').count();
   await ctx.addInitScript(() => { if (location.href === 'about:blank') window.print = () => {}; });
@@ -194,6 +247,9 @@ try {
   for (const [i, t] of paper.entries()) { assert.ok(t.includes('Weekend market') && t.includes('Fifth line together'), `print: the header is on page ${i + 1}`); assert.match(t, new RegExp(`Page [ivx]+ of ${paper.length}`), `print: the footer is on page ${i + 1}`); }
   assert.ok(paper.at(-1).includes('Answers') && !paper[0].includes('Answers'), 'print: the section has its own footer');
   assert.ok((await w.locator('.hfx-header img').count()) === paper.length, 'print: the picture is in every header');
+  assert.equal(await w.locator('.hfx-header table.tbl-set').count(), paper.length, 'print: the table is in every header, in its style');
+  const ink = await w.locator('.hfx-header table.tbl-set').first().evaluate((t) => [t.offsetWidth, t.closest('.hfx').offsetWidth, getComputedStyle(t.querySelector('td, th')).backgroundColor, getComputedStyle(t.querySelector('td:not(:first-child), th')).borderTopStyle]);
+  assert.ok(Math.abs(ink[0] - ink[1]) < 2 && ink[2] !== 'rgba(0, 0, 0, 0)', 'print: its width and colours: ' + ink);
   await w.close();
   const [docx] = await Promise.all([d.waitForEvent('download'), menuPick(d, 'File', 'Download', 'Word document (.docx)')]);
   const zip = unzipSync(new Uint8Array(readFileSync(await docx.path())));
@@ -201,13 +257,15 @@ try {
   assert.ok(parts.some(([n, x]) => n.includes('header') && /w:instrText[^>]*> AUTHOR /.test(x) && /w:val="center"/.test(x) && x.includes('<w:drawing>')), 'Word: a header with a field, tabs and the picture');
   assert.ok(parts.some(([n, x]) => n.includes('footer') && / PAGE </.test(x) && / NUMPAGES </.test(x)), 'Word: page number fields');
   assert.ok(parts.some(([n, x]) => n.includes('footer') && x.includes('Answers')) && parts.some(([n, x]) => n.includes('footer') && !x.includes('Answers')), 'Word: the section has its own footer');
+  const tbl = parts.map(([n, x]) => (n.includes('header') ? x : '')).find((x) => x.includes('<w:tbl>')) ?? '';
+  assert.ok(tbl.includes('Room 12') && (tbl.match(/<w:tr[ >]/g) ?? []).length === 4 && /<w:shd [^>]*w:fill="[0-9A-F]{6}"/.test(tbl) && /w:tblW [^>]*w:type="pct"/.test(tbl), 'Word: the table with its colours and width: ' + tbl.slice(tbl.indexOf('<w:tbl>'), tbl.indexOf('<w:tbl>') + 500));
   assert.match(strFromU8(zip['word/document.xml']), /w:pgNumType[^>]*w:fmt="lowerRoman"/);
   await menuPick(d, 'File', 'Download', 'PDF, searchable');
   const save = d.getByRole('button', { name: /^(Save|Download)/ }).first();
   await save.waitFor({ timeout: 90000 });
   const [pdf] = await Promise.all([d.waitForEvent('download'), save.click()]);
   const pdfPages = await words(readFileSync(await pdf.path()));
-  for (const [i, t] of pdfPages.entries()) assert.ok(t.includes('Weekend market') && new RegExp(`Page [ivx]+ of ${pdfPages.length}`).test(t), `PDF: header and footer on page ${i + 1}: ${t.slice(0, 80)}`);
+  for (const [i, t] of pdfPages.entries()) assert.ok(t.includes('Weekend market') && /room 12/i.test(t) && new RegExp(`Page [ivx]+ of ${pdfPages.length}`).test(t), `PDF: header and footer on page ${i + 1}: ${t.slice(0, 80)}`);
   await d.keyboard.press('Escape');
 
   // 11. Suggesting and viewing: a double-click explains, and nothing opens.

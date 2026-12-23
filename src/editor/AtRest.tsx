@@ -2,14 +2,17 @@ import { NodeViewContent, NodeViewWrapper, type NodeViewProps } from '@tiptap/re
 import { NodeSelection, TextSelection } from '@tiptap/pm/state';
 import { undoDepth } from '@tiptap/pm/history';
 import { numberFromDecorations, type NumberSpec } from './questionNumbering';
-import { useEffect, useLayoutEffect, useRef, useState, type ComponentType, type ReactElement } from 'react';
+import { createContext, useEffect, useLayoutEffect, useRef, useState, type ComponentType, type ReactElement } from 'react';
+import { createPortal } from 'react-dom';
+import { useElementForm } from './elementTab';
+import { useElementAct } from './elementKinds';
 
-// In a Collab document a question shows how it prints whenever you are not working on it. Click it
-// and its editor opens right there; click anywhere else in the document and it goes back to the
-// printed look. The printed look is drawn by the print engine itself, so it is what prints.
+// In a Collab document a question shows how it prints. Click it and it is chosen: it keeps the
+// printed look, and its form is in its settings beside the page. The printed look is drawn by the print engine itself, so it is what prints.
 // In a lesson (Classes, lesson files, the Resource Hub editor) the same thing happens on screen: away
 // from a question, it shows as learners see it, with its answers filled in for the teacher. Click it
-// and its form and its element bar come back. A question just added opens straight into its form.
+// and it is chosen: it keeps that look, and its form is in its settings beside the page (the element's tab).
+// A question just added opens straight into its form.
 
 type Sheet = { css: string; html: string };
 let cssCache: Promise<string> | null = null;
@@ -125,18 +128,49 @@ function useInside(p: NodeViewProps, on: boolean) {
   return inside;
 }
 
+const posOf = (p: NodeViewProps) => { try { const at = p.getPos(); return typeof at === 'number' ? at : -1; } catch { return -1; } };
+
 /** A question block that rests as learners see it. `holdsContent`: the block has text of its own
- * (Random pick's cards), which stays in the page, hidden, while it rests. */
-export function withRest(View: ComponentType<NodeViewProps>, label: string, { holdsContent = false }: { holdsContent?: boolean } = {}) {
+ * (Random pick's cards), which stays in the page, hidden, while it rests. `ownPanel`: its settings panel holds
+ * its whole form, so chosen it keeps its look and nothing of it is drawn into the form's place. */
+/** Whether the element's own view was asked to open in the page (withRest's `inPlaceAct`). */
+export const InPlace = createContext(false);
+
+export function withRest(View: ComponentType<NodeViewProps>, label: string, { holdsContent = false, ownPanel = false, inPlaceAct = '' }: { holdsContent?: boolean; ownPanel?: boolean; inPlaceAct?: string } = {}) {
   return function Resting(p: NodeViewProps) {
+    // `inPlaceAct`: a choice of the element (elementAct) that opens its own view in the page (Random pick's cards),
+    // until the element is left.
+    const [inPlace, setInPlace] = useState(false);
+    const askedAt = useRef(0);
+    useElementAct(inPlaceAct ? p.getPos : undefined, inPlaceAct ? { [inPlaceAct]: () => {
+      if (inPlace) return;
+      askedAt.current = Date.now(); setInPlace(true);
+      // The cursor goes into what opened (the first card), once it is drawn; the page may move it as the view changes.
+      const into = (tries: number) => requestAnimationFrame(() => {
+        const pos = p.getPos();
+        if (typeof pos !== 'number') return;
+        const { from, to } = p.editor.state.selection;
+        if (from > pos && to < pos + p.node.nodeSize) { p.editor.view.focus(); return; }
+        try { p.editor.view.dispatch(p.editor.state.tr.setSelection(TextSelection.near(p.editor.state.doc.resolve(pos + 2), 1))); p.editor.view.focus(); } catch { /* stays chosen */ }
+        if (tries > 0) into(tries - 1);
+      });
+      into(3);
+    } } : {});
     const [focus, setFocus] = useState(false);
     const [sheet, setSheet] = useState<Sheet | null>(null);
     const [screen, setScreen] = useState<Screen | null>(null);
     const collab = inCollab(p);
     const lesson = !collab && p.editor.isEditable && inLesson(p);
-    const inside = useInside(p, lesson);
+    const inside = useInside(p, lesson || collab);
     const justAdded = useJustAdded(p, lesson);
-    const away = (collab && !p.selected && !focus) || (lesson && !p.selected && !focus && !inside && !justAdded);
+    // In a lesson a click only chooses the question: it keeps the look learners see, and its form is drawn in its
+    // settings beside the page (the element's tab). One just added, with nothing to show yet, starts in its form.
+    // An element whose settings hold its whole form (ownPanel) keeps its look from the start, new or not.
+    const keeps = !inPlace && ((lesson && (ownPanel || (!justAdded && !holdsContent))) || (collab && p.editor.isEditable && (!holdsContent || ownPanel)));
+    const slot = useElementForm();
+    const here = keeps && !ownPanel && slot && slot.editor === p.editor && slot.pos === posOf(p) ? slot.el : null;
+    const away = !inPlace && ((collab && ((!p.selected && !focus) || keeps)) || (lesson && ((!p.selected && !focus && !inside && !justAdded) || keeps)));
+    useEffect(() => { if (inPlace && !p.selected && !focus && !inside && Date.now() - askedAt.current > 500) setInPlace(false); }, [inPlace, p.selected, focus, inside]);
     const at = useRef<{ x: number; y: number; text: string } | null>(null);
     // Wait for the mouse button to come up before the editor folds away, so the page doesn't move
     // under a click that is still going on.
@@ -161,6 +195,7 @@ export function withRest(View: ComponentType<NodeViewProps>, label: string, { ho
     // Back in its editor: put the cursor (or the focus) where the teacher clicked.
     useEffect(() => {
       const point = at.current;
+      if (keeps) { at.current = null; return; }
       if (resting || !point) return;
       at.current = null;
       // A field may be a card-editor field (its own small editor), which can mount a frame or two later.
@@ -203,7 +238,7 @@ export function withRest(View: ComponentType<NodeViewProps>, label: string, { ho
     // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [collab, lesson]);
     if (!resting || (lesson ? !screen : !sheet)) {
-      return <View {...p} />;
+      return <InPlace.Provider value={inPlace}><View {...p} /></InPlace.Provider>;
     }
     const open = () => {
       const pos = p.getPos();
@@ -215,8 +250,8 @@ export function withRest(View: ComponentType<NodeViewProps>, label: string, { ho
         <div
           role={p.editor.isEditable ? 'button' : undefined}
           tabIndex={p.editor.isEditable ? 0 : undefined}
-          aria-label={p.editor.isEditable ? `${label}. Click to change it` : label}
-          data-tip={p.editor.isEditable ? 'Click to change' : undefined}
+          aria-label={p.editor.isEditable ? `${label}. Click to choose it` : label}
+          data-tip={p.editor.isEditable ? 'Click to choose it' : undefined}
           onMouseDown={(e) => { if (p.editor.isEditable) { e.preventDefault(); const words = [...e.currentTarget.querySelectorAll('.ar-screen *')].find((n) => { if (n.children.length || !n.textContent?.trim()) return false; const r = n.getBoundingClientRect(); return e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom; });
               at.current = { x: e.clientX, y: e.clientY, text: words?.textContent?.trim() ?? '' }; open(); } }}
           onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); } }}
@@ -224,6 +259,7 @@ export function withRest(View: ComponentType<NodeViewProps>, label: string, { ho
           {lesson && screen ? <div className="ar-screen" aria-hidden="true">{screen(p.node, numberFromDecorations(p.decorations))}</div> : sheet && <Paper sheet={sheet} />}
         </div>
         {holdsContent && <NodeViewContent className="ar-held" hidden />}
+        {here && createPortal(<div className="ar-form" role="group" aria-label={label}><View {...p} /></div>, here)}
       </NodeViewWrapper>
     );
   };

@@ -4,6 +4,7 @@ import { Link, useLocation, useNavigate, useParams, useSearchParams } from "reac
 import { StudioDivider, useStudioPanels } from "./StudioPanels";
 import { UiIcon } from "../components/UiIcon";
 import { VideoDialog } from "./VideoDialog";
+import { WinActions } from "../components/Window";
 import { VideoButton } from "./VideoButton";
 import { DocumentMenuBar, type DocumentMenuItem } from "../components/DocumentMenuBar";
 import { showToast } from "../components/Window";
@@ -989,7 +990,6 @@ function Editor({ initialFile, classId, onSaved, onBack, routeId, becomes, reope
           name={`Share ${sharing.name}`}
           onClose={() => setSharing(null)}
         >
-          <h2>Share {sharing.name}</h2>
           {org && (
             <label>
               <input
@@ -1019,7 +1019,9 @@ function Editor({ initialFile, classId, onSaved, onBack, routeId, becomes, reope
               </label>
             ))}
           </fieldset>
-          <VideoButton
+          <WinActions>
+          <button type="button" className="btn" onClick={() => setSharing(null)}>Cancel</button>
+          <button type="button" className="btn primary"
             disabled={!!busy}
             onClick={async () => {
               setBusy("Saving sharing…");
@@ -1038,8 +1040,8 @@ function Editor({ initialFile, classId, onSaved, onBack, routeId, becomes, reope
             }}
           >
             Save sharing
-          </VideoButton>
-          <VideoButton onClick={() => setSharing(null)}>Cancel</VideoButton>
+          </button>
+          </WinActions>
         </VideoDialog>
       )}
     </div>

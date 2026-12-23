@@ -35,7 +35,7 @@ export function ShortcutRunner() {
       const plain = !combo.includes('Mod') && !combo.includes('Ctrl') && !combo.includes('Alt');
       // Plain keys and sequences never while typing, in a window on top, or in an editor with keys of its own
       // (data-own-keys: the Recording and Video editors, where G, F and S are tools).
-      if (plain && (typingIn(e.target) || document.querySelector('.scrim, [role="dialog"][aria-modal="true"], [data-own-keys]'))) { first = ''; return; }
+      if (plain && (typingIn(e.target) || document.querySelector('.wn-back:not(.wn-hidden), [role="dialog"][aria-modal="true"], [data-own-keys]'))) { first = ''; return; }
       const seq = first ? first + ' ' + combo : combo;
       const hit = bound.find((b) => b.k === seq);
       if (hit && canRunHere(hit.k, !!document.fullscreenElement)) {

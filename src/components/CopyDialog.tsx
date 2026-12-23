@@ -63,7 +63,7 @@ export function CopyDialog({ kind, fromClass, itemId, taskId, title, onClose, on
   }
 
   return (
-    <Window kicker="Copy" title={<>Copy “{title}”</>} label="Copy to" onClose={onClose} closeDisabled={busy} size="md" steady className="wn-dest"
+    <Window title={<>Copy “{title}”</>} label="Copy to" onClose={onClose} closeDisabled={busy} size="md" steady className="wn-dest"
       actions={<>
         <button type="button" className="btn" onClick={onClose} disabled={busy}>Cancel</button>
         <button type="button" className="btn primary" disabled={busy || !toClass || (kind === 'task' && !toItem)} onClick={go}>{busy ? 'Copying…' : 'Copy'}</button>

@@ -1,57 +1,68 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { NSelect } from '../components/Select';
-import { UiIcon } from '../components/UiIcon';
+import { SidePanel } from '../components/SidePanel';
+import { PCheck, PSection } from '../editor/ElementPanel';
+import { chooseElement, frontElementTab, useElementTab } from '../editor/elementTab';
+import '../editor/table.css';
 import { PX_PER_CM, pageMetrics } from './documentLayout';
 import { FIELDS, NUMBER_FORMATS, isEmptyRun, startOf, type FieldKind, type NumberFormat, type Part } from './running';
 import { insertFields } from './RunField';
 import { runLabel, type RunHeads } from './RunningHeads';
 
-// The settings of headers and footers, in the panel on the right while you write one: what you can
-// add, how pages are numbered, which pages differ, and how far from the paper's edge they are.
+// The settings of headers and footers, at the right while you write one: what you can add, how pages are numbered,
+// which pages differ, and how far from the paper's edge they are. They stand where an element's settings do: a tab
+// beside the comments, or, with the comments closed, the same panel (SidePanel.tsx).
 export function RunningPane({ hf }: { hf: RunHeads }) {
-  const { at, layout, editor } = hf;
+  const { at, layout, editor } = hf, tab = useElementTab(), owner = useRef({}).current;
+  const part: Part = at?.part ?? 'header', other: Part = part === 'header' ? 'footer' : 'header', page = at?.page ?? 0, run = hf.pageRun(page);
+  const title = runLabel(layout, part, page, run.own[part] ? run.section : -1);
+  // Its tab, until a table in the header is chosen; then the table's, and this one again after it.
+  useEffect(() => { chooseElement(owner, title); frontElementTab(true); return () => chooseElement(owner, null); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (tab.owner === owner) chooseElement(owner, title);
+    else if (tab.name === null) { chooseElement(owner, title); frontElementTab(true); }
+  }, [tab.owner, tab.name, title]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!at) return null;
-  const part = at.part, other: Part = part === 'header' ? 'footer' : 'header', run = hf.pageRun(at.page);
   const add = (...parts: (FieldKind | { text: string })[]) => { if (editor) insertFields(editor, parts); };
   const set = hf.setLayout;
   const back = () => { hf.setPane(false); editor?.view.focus(); };
-  return (
-    <aside className="cd-side run-pane" aria-label="Header and footer options" onKeyDown={(e) => { if (e.key === 'Escape' && !e.defaultPrevented) { e.preventDefault(); back(); } }}>
-      <div className="run-pane-head">
-        <b>{runLabel(layout, part, at.page, run.own[part] ? run.section : -1)}</b>
-        <button type="button" className="win-btn" aria-label="Close the options" data-tip="Close" onClick={back}><UiIcon name="close" size={17} /></button>
-      </div>
-      <section aria-labelledby="run-add">
-        <h3 id="run-add">Add</h3>
-        <div className="run-adds">
-          <button type="button" className="btn small-btn" onClick={() => add('page')}>Page number</button>
-          <button type="button" className="btn small-btn" onClick={() => add({ text: 'Page ' }, 'page', { text: ' of ' }, 'pages')}>Page 1 of 4</button>
-          {FIELDS.filter((f) => f.k !== 'page' && (f.k !== 'author' || hf.ctx.author) && (f.k !== 'logo' || hf.ctx.logo)).map((f) => <button key={f.k} type="button" className="btn small-btn" onClick={() => add(f.k)}>{f.label}</button>)}
-        </div>
-        <p className="hint">They go where your cursor is. Press Tab for the centre, and again for the right.</p>
-      </section>
-      <section aria-labelledby="run-numbers">
-        <h3 id="run-numbers">Page numbers</h3>
-        <div className="run-row"><span>Style</span><NSelect aria-label="Page number style" value={layout.numberFormat ?? 'n'} onChange={(e) => set({ numberFormat: e.target.value as NumberFormat })}>{NUMBER_FORMATS.map((f) => <option key={f.k} value={f.k}>{f.label}</option>)}</NSelect></div>
-        <Num label="Start at" value={startOf(layout)} max={9999} onValue={(pageNumberStart) => set({ pageNumberStart })} />
-      </section>
-      <section aria-labelledby="run-pages">
-        <h3 id="run-pages">Pages that differ</h3>
-        <label className="run-check"><input type="checkbox" checked={!!layout.firstDifferent} onChange={(e) => set({ firstDifferent: e.target.checked })} />Different first page</label>
-        <label className="run-check"><input type="checkbox" checked={!!layout.evenDifferent} onChange={(e) => set({ evenDifferent: e.target.checked })} />Different odd and even pages</label>
-        {run.section >= 0 && <label className="run-check"><input type="checkbox" checked={!run.own[part]} onChange={(e) => hf.setSame(part, e.target.checked)} />Same as the section before</label>}
-      </section>
-      <section aria-labelledby="run-place">
-        <h3 id="run-place">Distance from the edge</h3>
-        <Distance hf={hf} part="header" />
-        <Distance hf={hf} part="footer" />
-      </section>
-      <section className="run-end">
-        <button type="button" className="btn" onClick={() => hf.start({ page: at.page, part: other })}>Go to the {other}</button>
-        <button type="button" className="btn" disabled={isEmptyRun(hf.running[hf.keyAt(part, at.page)])} onClick={() => { editor?.chain().focus().clearContent(true).run(); }}>Remove this {part}</button>
-      </section>
-    </aside>
+  const button = (label: string, onClick: () => void, disabled = false) => <button key={label} type="button" className="btn" disabled={disabled} onClick={onClick}>{label}</button>;
+  const keys = { onKeyDown: (e: React.KeyboardEvent) => { if (e.key === 'Escape' && !e.defaultPrevented) { e.preventDefault(); back(); } } }, label = 'Header and footer options';
+  const body = (
+    <div className="el-win-body">
+      <div className="el-panel"><div className="el-panel-in tp-panel run-pane">
+        <PSection title="Add">
+          <div className="tp-two">
+            {button('Page number', () => add('page'))}
+            {button('Page 1 of 4', () => add({ text: 'Page ' }, 'page', { text: ' of ' }, 'pages'))}
+            {FIELDS.filter((f) => f.k !== 'page' && (f.k !== 'author' || hf.ctx.author) && (f.k !== 'logo' || hf.ctx.logo)).map((f) => button(f.label, () => add(f.k)))}
+          </div>
+          <p className="hint">They go where your cursor is. Press Tab for the centre, and again for the right.</p>
+        </PSection>
+        <PSection title="Page numbers">
+          <div className="tp-two">
+            <span className="el-field"><span className="el-label">Style</span><NSelect aria-label="Page number style" value={layout.numberFormat ?? 'n'} onChange={(e) => set({ numberFormat: e.target.value as NumberFormat })}>{NUMBER_FORMATS.map((f) => <option key={f.k} value={f.k}>{f.label}</option>)}</NSelect></span>
+            <Num label="Start at" value={startOf(layout)} max={9999} onValue={(pageNumberStart) => set({ pageNumberStart })} />
+          </div>
+        </PSection>
+        <PSection title="Pages that differ">
+          <PCheck on={!!layout.firstDifferent} set={(on) => set({ firstDifferent: on })}>Different first page</PCheck>
+          <PCheck on={!!layout.evenDifferent} set={(on) => set({ evenDifferent: on })}>Different odd and even pages</PCheck>
+          {run.section >= 0 && <PCheck on={!run.own[part]} set={(on) => hf.setSame(part, on)}>Same as the section before</PCheck>}
+        </PSection>
+        <PSection title="Distance from the edge">
+          <div className="tp-two"><Distance hf={hf} part="header" /><Distance hf={hf} part="footer" /></div>
+        </PSection>
+        <PSection title={part === 'header' ? 'This header' : 'This footer'}>
+          {button(`Go to the ${other}`, () => hf.start({ page: at.page, part: other }))}
+          {button(`Remove this ${part}`, () => { editor?.chain().focus().clearContent(true).run(); }, isEmptyRun(hf.running[hf.keyAt(part, at.page)]))}
+        </PSection>
+      </div></div>
+    </div>
   );
+  if (!tab.host) return createPortal(<SidePanel {...keys} title={title} label={label} asked onClose={back}>{body}</SidePanel>, document.body);
+  return tab.owner === owner && tab.front ? createPortal(<div {...keys} className="el-win in-tab" role="group" aria-label={label}>{body}</div>, tab.host) : null;
 }
 
 const unitNow = () => { try { return localStorage.getItem('cd.marginUnit') === 'in' ? 'in' : 'cm'; } catch { return 'cm'; } };
@@ -63,9 +74,9 @@ function Distance({ hf, part }: { hf: RunHeads; part: Part }) {
 function Num({ label, unit, value, max, step = 1, onValue }: { label: string; unit?: string; value: number; max: number; step?: number; onValue: (n: number) => void }) {
   const [typed, setTyped] = useState<string | null>(null);
   return (
-    <label className="run-row"><span>{label}</span>
-      <span className="run-num"><input type="number" min={0} max={max} step={step} value={typed ?? value} aria-label={unit ? `${label}, in ${unit === 'cm' ? 'centimetres' : 'inches'}` : label}
-        onChange={(e) => { setTyped(e.target.value); const n = Number(e.target.value); if (e.target.value.trim() && Number.isFinite(n) && n >= 0 && n <= max) onValue(step === 1 ? Math.round(n) : n); }} onBlur={() => setTyped(null)} />{unit && <small aria-hidden="true">{unit}</small>}</span>
+    <label className="el-field"><span className="el-label">{label}</span>
+      <span className="tp-cm"><input type="number" min={0} max={max} step={step} value={typed ?? value} aria-label={unit ? `${label}, in ${unit === 'cm' ? 'centimetres' : 'inches'}` : label}
+        onChange={(e) => { setTyped(e.target.value); const n = Number(e.target.value); if (e.target.value.trim() && Number.isFinite(n) && n >= 0 && n <= max) onValue(step === 1 ? Math.round(n) : n); }} onBlur={() => setTyped(null)} />{unit && <i aria-hidden="true">{unit}</i>}</span>
     </label>
   );
 }

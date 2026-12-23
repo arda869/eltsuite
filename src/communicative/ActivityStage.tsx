@@ -32,6 +32,8 @@ import { GameBox, GameBoxOpening, GameBoxWaiting, useOpening } from './GameBox';
 import { currentPerson, learnerCallVisibility, nextRoller, opinionsShown, surveyCounts, type ActivityAction, type ActivityState } from './state';
 
 export type ActivityStageProps = {
+  /** In the lesson editor: what an activity with nothing to show yet says, in place of the learners' waiting line. */
+  emptyNote?: string;
   /** Keep the learner tracking inside the activity (a preview window), not in the right-hand pane. */
   progressHere?: boolean;
   config: ActivityConfig; state: ActivityState; selfId: string; teacher?: boolean;
@@ -140,7 +142,7 @@ export function CoinFace({ face }: { face: 'heads' | 'tails' }) {
 
 // How long a square's words are, so the type can shrink to fit a small square or a long question.
 
-export function ActivityStage({ config: c, state: s, selfId, teacher = false, send, busy = false, error, renderItem, classId = '', progressHere = false, fit = false, pane }: ActivityStageProps) {
+export function ActivityStage({ config: c, state: s, selfId, teacher = false, send, busy = false, error, renderItem, classId = '', progressHere = false, fit = false, pane, emptyNote }: ActivityStageProps) {
   const [now, setNow] = useState(Date.now());
   const opening = useOpening(teacher ? null : s.phase === 'ready');
   const progressRoot = useRef<HTMLDivElement>(null);
@@ -308,11 +310,13 @@ export function ActivityStage({ config: c, state: s, selfId, teacher = false, se
       break;
     case 'memory': {
       const two = c.settings.memoryLayout === 'two';
-      const renderCards = (side?: 'a' | 'b') => <div className="ca-memory">{s.deck.filter(id => !side || (s.deckSides?.[id] ?? s.deckMap?.[id]?.side) === side).map((id, n) => {
+      // The number of columns that leaves the fullest last row, as wide as tall or wider (16 cards as 4 × 4, 12 as 4 × 3, 20 as 5 × 4).
+      const columnsFor = (n: number) => { let best = Math.max(1, Math.ceil(Math.sqrt(n))), most = -1; for (let k = best; k <= Math.max(best, 7); k++) { const full = n % k === 0 ? 1 : (n % k) / k; if (full > most + 1e-9) { most = full; best = k; } } return best; };
+      const renderCards = (side?: 'a' | 'b') => { const ids = s.deck.filter(id => !side || (s.deckSides?.[id] ?? s.deckMap?.[id]?.side) === side); return <div className="ca-memory" style={{ ['--mc-cols' as string]: columnsFor(ids.length) }}>{ids.map((id, n) => {
         const face = s.deckMap?.[id] ?? { itemId: id.slice(0, -2), side: s.deckSides?.[id] ?? (id.endsWith(':b') ? 'b' : 'a') }, item = itemById(face.itemId), won = s.won[face.itemId], up = !!won || s.faceUp.includes(id);
         const sameGroup = two && s.faceUp.length === 1 && (s.deckSides?.[s.faceUp[0]] ?? s.deckMap?.[s.faceUp[0]]?.side) === face.side;
-        return <button type="button" key={id} className={`ca-mcard ${up ? 'up' : ''} ${won ? 'won' : ''}`} disabled={!canAct || !myTurn || up || s.faceUp.length === 2 || sameGroup} aria-label={up ? `${item?.title ?? ''}: ${face.side === 'b' ? item?.match ?? '' : 'first half'}` : `Turn over ${side ? `group ${side.toUpperCase()} ` : ''}card ${n + 1}`} onClick={() => send({ type: 'flip', cardId: id })}>{up ? <span className="face">{face.side === 'b' ? <>{item && <Picture item={{ ...item, picture: item.matchPicture }} />}{item?.match}</> : item ? body(item) : ''}{won && <small>Matched by {s.people.find(p => p.id === won)?.name}</small>}</span> : <span className="pk-back" aria-hidden="true">{n + 1}</span>}</button>;
-      })}</div>;
+        return <button type="button" key={id} className={`ca-mcard ${up ? 'up' : ''} ${won ? 'won' : ''}`} disabled={!canAct || !myTurn || up || s.faceUp.length === 2 || sameGroup} aria-label={up ? `${item?.title ?? ''}: ${face.side === 'b' ? item?.match ?? '' : 'first half'}` : `Turn over ${side ? `group ${side.toUpperCase()} ` : ''}card ${n + 1}`} onClick={() => send({ type: 'flip', cardId: id })}>{up ? <span className="face">{face.side === 'b' ? <>{item && <Picture item={{ ...item, picture: item.matchPicture }} />}{item?.match}</> : item ? body(item) : ''}{won && <small title={`Matched by ${s.people.find(p => p.id === won)?.name ?? ''}`}><span className="sr-only">Matched by </span>{(s.people.find(p => p.id === won)?.name ?? '').split(' ')[0]}</small>}</span> : <span className="pk-back" aria-hidden="true">{n + 1}</span>}</button>;
+      })}</div>; };
       inner = <>{two ? <><p className="hint">Turn over one card from each group.</p><div className="ca-memory-groups">{(['a', 'b'] as const).map(side => <section key={side}><h4>Group {side.toUpperCase()}</h4>{renderCards(side)}</section>)}</div></> : renderCards()}{s.faceUp.length === 2 && myTurn && <button type="button" className="btn primary ca-go" disabled={busy} onClick={() => send({ type: 'settle' })}>Turn back and change turns</button>}</>;
       break;
     }
@@ -422,7 +426,7 @@ export function ActivityStage({ config: c, state: s, selfId, teacher = false, se
     action={sideAction} /> : null;
   return <MediaClass.Provider value={classId}><section ref={flipBox} className={`ca ca-kind-${c.kind} ca-pal-${c.settings.colours ?? 'class'}`} aria-label={ACTIVITY_LABELS[c.kind]}>
     {error && <p role="alert" className="ca-error">{error}</p>}
-    <div ref={progressRoot} className={'ca-fit-main' + (stageSide ? ' ca-with-side' : '')}><div className={'ca-stage-main gb-host' + (opening ? ' gb-is-opening' : '')}>{opening && <GameBoxOpening config={c} />}{waiting ? <GameBox config={c} note="Keep this activity open. It will start here."><GameBoxWaiting>Waiting for your teacher to start</GameBoxWaiting></GameBox> : isBoard ? inner : <FitBox on={fit} className={teacher ? 'fb-teacher' : 'fb-learner'}>{inner}</FitBox>}</div>{stageSide}{teacher && side && createPortal(<ProgressPanel config={c} state={s} selected={respondent} onSelect={setInspected} extras={{ ...pane, next: nextStep, menu: [{ items: commands }, ...(pane?.menu ?? [])] }} />, side)}</div>
+    <div ref={progressRoot} className={'ca-fit-main' + (stageSide ? ' ca-with-side' : '')}><div className={'ca-stage-main gb-host' + (opening ? ' gb-is-opening' : '')}>{opening && <GameBoxOpening config={c} />}{waiting ? <GameBox config={c} note={emptyNote ? undefined : 'Keep this activity open. It will start here.'}><GameBoxWaiting>{emptyNote ?? 'Waiting for your teacher to start'}</GameBoxWaiting></GameBox> : isBoard ? inner : <FitBox on={fit} className={teacher ? 'fb-teacher' : 'fb-learner'}>{inner}</FitBox>}</div>{stageSide}{teacher && side && createPortal(<ProgressPanel config={c} state={s} selected={respondent} onSelect={setInspected} extras={{ ...pane, next: nextStep, menu: [{ items: commands }, ...(pane?.menu ?? [])] }} />, side)}</div>
     {noPane && <div className="ca-run"><span className={`ca-state ${running ? 'live' : ''}`}><i aria-hidden="true" />{s.phase === 'ready' ? 'Ready' : running ? 'Running' : s.phase === 'revealed' ? 'Comparing' : 'Ended'}</span>{commands.filter(x => x.label !== 'Swap roles').map(x => <button type="button" className="btn small-btn" key={x.label} disabled={x.disabled} onClick={x.onClick}>{x.label}</button>)}{nextStep && <button type="button" className="btn primary ca-next" disabled={nextStep.disabled} onClick={nextStep.onClick}>{nextStep.label}</button>}{commands.filter(x => x.label === 'Swap roles').map(x => <button type="button" className="btn" key={x.label} disabled={x.disabled} onClick={x.onClick}>{x.label}</button>)}</div>}
     {paneHere}
     {s.phase === 'ended' && (isBoard || stageSide ? <p role="status" className="sr-only">This activity has ended.</p> : <p role="status" className="ca-ended">This activity has ended.</p>)}

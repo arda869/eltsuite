@@ -5,10 +5,9 @@ import { newId } from '../lib/tasks';
 import { Grip } from './nodes';
 import { PickStage } from '../components/PickStage';
 import { PICK_COLOURS, PICK_MOTIFS, motifBackground, pickMotif, type PickLook } from '../components/pickLooks';
-import { useState } from 'react';
+import { useContext, useEffect, useState } from 'react';
 import type { JSONContent } from '@tiptap/core';
 import { ItemGrid, type GridChange, type GridColumn } from '../communicative/ItemGrid';
-import { ViewSwitch } from '../communicative/ActivityEditor';
 import { fieldDoc, mainWords, wordsParagraph } from '../communicative/richFields';
 import { CardField } from './RichAttrField';
 import { moveChild } from '../communicative/moveChild';
@@ -16,7 +15,9 @@ import type { ActivityItem } from '../communicative/model';
 import '../communicative/pieces.css';
 import type { Node as PMNode } from '@tiptap/pm/model';
 import { deleteWithUndo } from './deleteWithUndo';
-import { withRest } from './AtRest';
+import { InPlace, withRest } from './AtRest';
+import { useElementAct, type ElementProps } from './elementKinds';
+import { PHint, PSeg } from './ElementPanel';
 
 // The cards as a table, the same one the communicative activities use: a name and the words on each card.
 // The card text uses the card editor (words and marks). Pictures and questions go in the cards themselves (Cards).
@@ -53,18 +54,9 @@ export const PICK_MODES: { key: PickMode; label: string }[] = [
   { key: 'boxes', label: 'Open a box' },
 ];
 
-function RandomPickView(props: NodeViewProps) {
-  const { node, updateAttributes, deleteNode, editor, getPos, selected } = props;
-  const mode = (node.attrs.mode ?? 'cards') as PickMode;
-  const repeat = !!node.attrs.repeat;
-  const play = node.attrs.play === 'class' ? 'class' : 'own';
-  const whoDraws = node.attrs.whoDraws === 'anyone' ? 'anyone' : 'teacher';
-  const [view, setView] = useState<'cards' | 'table'>(() => { try { return localStorage.getItem('ca.itemView') === 'cards' ? 'cards' : 'table'; } catch { return 'table'; } });
-  const showView = (v: 'cards' | 'table') => { setView(v); try { localStorage.setItem('ca.itemView', v); } catch { /* fine */ } };
-  const showCards = view === 'cards';
-  const here = () => (typeof getPos === 'function' ? getPos() : undefined);
+// The cards as rows: what the table shows, and its edits written straight into the cards, in one step (one undo).
+function usePickCards(editor: NodeViewProps['editor'], node: PMNode, here: () => number | undefined) {
   const items: ActivityItem[] = node.content.content.map((c, i) => ({ id: String(c.attrs.id ?? i), title: String(c.attrs.title ?? ''), content: c.toJSON().content ?? [], ...(c.attrs.titleDoc ? { rich: { title: c.attrs.titleDoc } } : {}) }));
-  // The table writes straight into the cards, in one step (one undo).
   const applyGrid = (changes: GridChange[], add: number) => {
     const pos = here(); if (typeof pos !== 'number') return;
     editor.commands.command(({ tr, state }) => {
@@ -87,6 +79,63 @@ function RandomPickView(props: NodeViewProps) {
     const drop = [...new Set(rows)].sort((a, b) => b - a).slice(0, Math.max(0, node.childCount - 1));
     editor.commands.command(({ tr }) => { for (const n of drop) { const parent = tr.doc.nodeAt(pos); if (!parent || n >= parent.childCount) continue; let at = pos + 1; for (let i = 0; i < n; i++) at += parent.child(i).nodeSize; tr.delete(at, at + parent.child(n).nodeSize); } return true; });
   };
+  const grid = <ItemGrid columns={PICK_COLUMNS((node.attrs.mode ?? 'cards') as PickMode)} items={items} label="Cards" minRows={1} onChange={applyGrid} onRemove={rows => changeWithUndo(editor, rows.length > 1 ? 'Cards removed.' : 'Card removed.', () => removeRows(rows))} onMove={(from, to) => { const pos = here(); if (typeof pos === 'number') moveChild(editor, pos, from, to); }} noun="card" />;
+  return { grid };
+}
+
+// Random pick's settings, beside the page: how it's played, the card back, then its cards as a table. Nothing of
+// this is drawn on the page, which shows what learners see.
+export function RandomPickPanel({ editor, node, pos, update }: ElementProps) {
+  const { grid } = usePickCards(editor, node, () => pos);
+  const play = node.attrs.play === 'class' ? 'class' : 'own';
+  return (
+    <div className="pick-panel">
+      <section className="el-sec" aria-label="How it’s played">
+        <h4 className="el-sec-title">How it’s played</h4>
+        <PSeg label="Cards" value={node.attrs.repeat ? 'repeat' : 'once'} options={[['once', 'Each card once'], ['repeat', 'Cards can repeat']] as const} set={(v) => update({ repeat: v === 'repeat' })} />
+        <PSeg label="Who plays" value={play} options={[['own', 'Each learner alone'], ['class', 'Together']] as const} set={(v) => update({ play: v })} />
+        <PHint>{play === 'class' ? 'One pile for the class. Every draw shows on everyone’s screen.' : 'Every learner draws on their own screen.'}</PHint>
+        {play === 'class' && <PSeg label="Who can draw" value={node.attrs.whoDraws === 'anyone' ? 'anyone' : 'teacher'} options={[['teacher', 'Only I draw'], ['anyone', 'Any learner']] as const} set={(v) => update({ whoDraws: v })} />}
+      </section>
+      <section className="el-sec" aria-label="Card back">
+        <h4 className="el-sec-title">Card back</h4>
+        <div className="el-field">
+          <span className="el-label">Pattern</span>
+          <span className="pick-look" role="radiogroup" aria-label="Pattern">
+            {PICK_MOTIFS.map((m) => { const on = pickMotif(node.attrs.motif) === m.key, bg = motifBackground(m.key, '#975f40'); return (
+              <button key={m.key} type="button" role="radio" aria-checked={on} title={m.label} aria-label={m.label} className={'motif-sw' + (on ? ' on' : '')} style={{ backgroundImage: bg.image, backgroundSize: bg.size === 'cover' ? 'cover' : '12px auto', backgroundRepeat: bg.repeat }} onClick={() => update({ motif: m.key })} />
+            ); })}
+          </span>
+        </div>
+        <div className="el-field">
+          <span className="el-label">Colour</span>
+          <span className="pick-look" role="radiogroup" aria-label="Colour">
+            {PICK_COLOURS.map((c) => { const on = (node.attrs.look ?? 'graphite') === c.key; return (
+              <button key={c.key} type="button" role="radio" aria-checked={on} title={c.label} aria-label={c.label} className={'colour-dot' + (on ? ' on' : '')} style={{ background: c.bg }} onClick={() => update({ look: c.key })}><i style={{ background: c.fg }} /></button>
+            ); })}
+          </span>
+        </div>
+      </section>
+      <section className="el-sec" aria-label="Cards">
+        <h4 className="el-sec-title">Cards <span className="hint">{node.childCount}</span></h4>
+        {grid}
+        <PHint>For a picture or a question on a card, choose Edit the cards.</PHint>
+      </section>
+    </div>
+  );
+}
+
+// On the page: what learners see. “Edit the cards” (its small bar and settings) opens the cards under it, to
+// type on them and put pictures and questions on them; they close again when the element is left.
+function RandomPickView(props: NodeViewProps) {
+  const { node, updateAttributes, deleteNode, editor, getPos, selected } = props;
+  const mode = (node.attrs.mode ?? 'cards') as PickMode;
+  const asked = useContext(InPlace);
+  const [cards, setCards] = useState(asked);
+  useEffect(() => { if (!asked) setCards(false); }, [asked]);
+  useElementAct(getPos, { cards: () => setCards((c) => !c) });
+  // A reader's page, and editors with no small bar, have nothing to ask with: there the cards are always open.
+  const showCards = cards || !editor.isEditable || !editor.view.dom.classList.contains('has-el-bar');
   const addCard = () => {
     const pos = typeof getPos === 'function' ? getPos() : undefined;
     if (typeof pos !== 'number') return;
@@ -94,7 +143,7 @@ function RandomPickView(props: NodeViewProps) {
     editor.chain().insertContentAt(end, newPickCard(node.childCount)).focus(end + 2).run();
   };
   return (
-    <NodeViewWrapper className={'pick-node block-node mode-' + mode + (selected ? ' is-selected' : '') + (showCards ? '' : ' pick-cards-hidden')}>
+    <NodeViewWrapper className={'pick-node block-node mode-' + mode + (selected ? ' is-selected' : '') + (showCards ? ' pick-cards-open' : ' pick-cards-hidden')} data-el-cards={showCards ? 'on' : undefined} data-in-place={cards ? '' : undefined}>
       <div className="mcq-tools pick-tools" contentEditable={false}>
         <Grip editor={editor} getPos={getPos} />
         <span className="block-label">Random pick</span>
@@ -109,55 +158,11 @@ function RandomPickView(props: NodeViewProps) {
           Delete
         </button>
       </div>
-      <div className="pick-settings" contentEditable={false}>
-        <span className="seg small-seg" role="radiogroup" aria-label="Repeats">
-          <button type="button" role="radio" aria-checked={!repeat} className={!repeat ? 'on' : ''} onClick={() => updateAttributes({ repeat: false })} title="Once a card is drawn it leaves the pile">
-            Each card once
-          </button>
-          <button type="button" role="radio" aria-checked={repeat} className={repeat ? 'on' : ''} onClick={() => updateAttributes({ repeat: true })} title="Every draw is from the full pile">
-            Cards can repeat
-          </button>
-        </span>
-        <span className="seg small-seg" role="radiogroup" aria-label="Who plays">
-          <button type="button" role="radio" aria-checked={play === 'own'} className={play === 'own' ? 'on' : ''} onClick={() => updateAttributes({ play: 'own' })} title="Every learner draws on their own screen">
-            Each learner plays alone
-          </button>
-          <button type="button" role="radio" aria-checked={play === 'class'} className={play === 'class' ? 'on' : ''} onClick={() => updateAttributes({ play: 'class' })} title="One pile for the class; every draw shows on everyone’s screen">
-            Together, on every screen
-          </button>
-        </span>
-        {play === 'class' && (
-          <span className="seg small-seg" role="radiogroup" aria-label="Who can draw">
-            <button type="button" role="radio" aria-checked={whoDraws === 'teacher'} className={whoDraws === 'teacher' ? 'on' : ''} onClick={() => updateAttributes({ whoDraws: 'teacher' })}>
-              Only I draw
-            </button>
-            <button type="button" role="radio" aria-checked={whoDraws === 'anyone'} className={whoDraws === 'anyone' ? 'on' : ''} onClick={() => updateAttributes({ whoDraws: 'anyone' })}>
-              Any learner can draw
-            </button>
-          </span>
-        )}
-        <span className="pick-look" role="radiogroup" aria-label="Motif">
-          <span className="hint">Motif</span>
-          {PICK_MOTIFS.map((m) => { const on = pickMotif(node.attrs.motif) === m.key, bg = motifBackground(m.key, '#975f40'); return (
-            <button key={m.key} type="button" role="radio" aria-checked={on} title={m.label} aria-label={m.label} className={'motif-sw' + (on ? ' on' : '')} style={{ backgroundImage: bg.image, backgroundSize: bg.size === 'cover' ? 'cover' : '12px auto', backgroundRepeat: bg.repeat }} onClick={() => updateAttributes({ motif: m.key })} />
-          ); })}
-        </span>
-        <span className="pick-look" role="radiogroup" aria-label="Colour">
-          <span className="hint">Colour</span>
-          {PICK_COLOURS.map((c) => { const on = (node.attrs.look ?? 'graphite') === c.key; return (
-            <button key={c.key} type="button" role="radio" aria-checked={on} title={c.label} aria-label={c.label} className={'colour-dot' + (on ? ' on' : '')} style={{ background: c.bg }} onClick={() => updateAttributes({ look: c.key })}><i style={{ background: c.fg }} /></button>
-          ); })}
-        </span>
-      </div>
       <div className={'pick-preview pick-preview-' + mode} contentEditable={false}>
         <PickPreview mode={mode} look={(node.attrs.look ?? 'graphite') as PickLook} motif={pickMotif(node.attrs.motif)} titles={node.content.content.map((c) => c.attrs.title as string)} />
       </div>
-      <div className="ca-grid-wrap" contentEditable={false}>
-        <div className="ca-grid-head"><b>Cards</b><span className="hint">{node.childCount} {node.childCount === 1 ? 'card' : 'cards'}</span><ViewSwitch view={view} onView={showView} /></div>
-        {!showCards && <ItemGrid columns={PICK_COLUMNS(mode)} items={items} label="Cards" minRows={1} onChange={applyGrid} onRemove={rows => changeWithUndo(editor, rows.length > 1 ? 'Cards removed.' : 'Card removed.', () => removeRows(rows))} onMove={(from, to) => { const pos = here(); if (typeof pos === 'number') moveChild(editor, pos, from, to); }} noun="card" />}
-      </div>
       <NodeViewContent className="pick-cards" />
-      {showCards && <div className="pick-foot" contentEditable={false}>
+      {showCards && editor.isEditable && <div className="pick-foot" contentEditable={false}>
         <button type="button" className="btn small-btn dashed" onClick={addCard}>
           Add a card
         </button>
@@ -228,7 +233,7 @@ export const RandomPick = Node.create({
   }),
   parseHTML: () => [{ tag: 'div[data-random-pick]' }],
   renderHTML: ({ HTMLAttributes }) => ['div', mergeAttributes(HTMLAttributes, { 'data-random-pick': '' }), 0],
-  addNodeView: () => ReactNodeViewRenderer(withRest(RandomPickView, 'Random pick', { holdsContent: true })),
+  addNodeView: () => ReactNodeViewRenderer(withRest(RandomPickView, 'Random pick', { holdsContent: true, ownPanel: true, inPlaceAct: 'cards' })),
 });
 
 export const newPickCard = (_i = 0) => ({ type: 'pickCard', attrs: { title: '' }, content: [{ type: 'paragraph' }] });

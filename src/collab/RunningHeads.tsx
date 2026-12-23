@@ -7,6 +7,11 @@ import { TaskRenderer } from '../components/TaskRenderer';
 import { Glyph } from '../components/CommandIcons';
 import { cleanPastedHTML } from '../editor/pasteClean';
 import { useEditorKeys } from '../editor/editorKeys';
+import { ElementBar } from '../editor/ElementBar';
+import { elementKinds } from '../editor/elementKinds';
+import { elementTab, frontElementTab } from '../editor/elementTab';
+import { TableHandles } from '../editor/TableHandles';
+import { TableInsert } from '../editor/TableInsert';
 import { newId } from '../lib/tasks';
 import { ask, tell } from '../lib/ask';
 import { DOC_NODES, addPictures } from './docKit';
@@ -209,6 +214,8 @@ function Measured({ children, onHeight, live }: { children: React.ReactNode; onH
 }
 
 // ------------------------------------------------------------------ writing one
+// A table is set up as it is in the text (its handles, its settings); everything else is plain writing here.
+const notTables = () => elementKinds().map(([type]) => type).filter((type) => type !== 'table');
 // What scrolls the page: the document's own window, or the whole page.
 function scrollerOf(el: Element): Element {
   for (let x = el.parentElement; x && x !== document.body; x = x.parentElement) if (/auto|scroll/.test(getComputedStyle(x).overflowY) && x.scrollHeight > x.clientHeight) return x;
@@ -271,7 +278,9 @@ function RunningEditor({ hf, field, page, part, stride, size, side, zoom }: { hf
     setFieldValues(editor, { ...Object.fromEntries(FIELDS.map((f) => [f.k, fieldText(f.k, layout, page, count, ctx)])), logo: ctx.logo?.url ?? '' });
     window.dispatchEvent(new Event('doc-tabs-changed'));
   }, [editor, layout, page, count, ctx]);
-  const wrap = useRef<HTMLDivElement>(null);
+  const wrap = useRef<HTMLDivElement>(null), [host, setHost] = useState<HTMLElement | null>(null);
+  const hold = useCallback((el: HTMLDivElement | null) => { (wrap as { current: HTMLDivElement | null }).current = el; setHost(el); }, []);
+  const plain = useMemo(notTables, []);
   useLayoutEffect(() => {
     const el = wrap.current;
     if (!el) return;
@@ -292,15 +301,18 @@ function RunningEditor({ hf, field, page, part, stride, size, side, zoom }: { hf
   const k = zoom / 100;
   return (
     <div className="pg-hf-edit" style={{ top: page * stride, height: size.h }}>
-      <div ref={wrap} className={`pg-running-${part} pg-hf doc cd-doc`} style={{ left: side.left, right: side.right, ...(part === 'header' ? { top: hf.distance.header } : { bottom: hf.distance.footer }) }}>
+      <div ref={hold} className={`pg-running-${part} pg-hf doc cd-doc`} style={{ left: side.left, right: side.right, ...(part === 'header' ? { top: hf.distance.header } : { bottom: hf.distance.footer }) }}>
         <EditorContent editor={editor} />
+        {editor && host && <TableHandles editor={editor} host={host} />}
+        {editor && host && <TableInsert editor={editor} host={host} />}
+        {editor && host && <ElementBar editor={editor} host={host} space={hf.space} skip={plain} />}
       </div>
       <div className={'pg-run-area ' + part} style={part === 'header' ? { top: room.top } : { bottom: room.bottom }}>
         <div className="pg-run-quick" role="toolbar" aria-label={`${label} tools`} style={{ zoom: 1 / k }} onMouseDown={(e) => e.preventDefault()}>
           <span className="pg-run-tag">{runLabel(layout, part, page, run.own[part] ? run.section : -1)}</span>
           <span className="pg-run-acts">
             <button type="button" className="btn small-btn" onClick={() => editor && insertFields(editor, ['page'])}><Glyph icon="pageNumbers" size={15} /> Page number</button>
-            <button type="button" className="btn small-btn" aria-expanded={hf.pane} onClick={() => hf.setPane(!hf.pane)}><Glyph icon="headerFooter" size={15} /> Options</button>
+            <button type="button" className="btn small-btn" aria-expanded={hf.pane} onClick={() => { const t = elementTab(); if (hf.pane && t.host && !t.front) frontElementTab(true); else hf.setPane(!hf.pane); }}><Glyph icon="headerFooter" size={15} /> Options</button>
           </span>
         </div>
       </div>

@@ -186,7 +186,6 @@ html:root .shell.rh-app-shell > .topbar.suite-topbar { width:calc(100% + var(--s
 .hb-empty { max-width:560px; margin:0 auto; padding:48px 24px; text-align:center; }
 .hb-empty h2 { font-size:24px; }
 .hb-empty p { margin:8px 0 16px; color:var(--hb-text); font:400 14.5px/1.5 var(--sans); }
-.hb-pv-missing { inset:auto; left:50%; top:20%; width:min(560px,calc(100% - 32px)); padding:8px 24px; transform:translateX(-50%); }
 
 /* A collection's header in the page */
 .hb-coll-head { display:flex; align-items:center; gap:16px; margin-bottom:16px; }

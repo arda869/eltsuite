@@ -23,6 +23,8 @@ import { scoredForm, scorePaperLines, type FormScore } from './surveyPaper';
 import { listLabel } from './listLabel';
 import { dropSourceNumbers, olStarts } from './olNumbers';
 import type { JSONContent } from '@tiptap/react';
+import { resolveTable, type TableLike } from './tableModel';
+import { cellWords, docxTable } from './tableDocx';
 import { Document, Packer, Paragraph, TextRun, Table, TableRow, TableCell, WidthType, AlignmentType, HeadingLevel, BorderStyle, SectionType, ImageRun, ColumnBreak, PageBreak } from 'docx';
 import type { ExportTask } from './textformat';
 import { youngIcons, type YoungAction } from '../lessons/young';
@@ -88,7 +90,7 @@ export type Block =
   | { kind: 'box'; words: string[]; label: string; rich?: (Run[] | null)[]; used?: string[] } // rich: each word with its marks, printed in place of the plain one; used: words an example has used, crossed out
   | { kind: 'match'; left: string[]; right: string[]; n: number; mine?: string[]; leftRuns?: (Run[] | null)[]; rightRuns?: (Run[] | null)[] }
   | { kind: 'lines'; n: number; count: number; prompt?: string; text?: string } // text: a learner's own answer, written on the lines
-  | { kind: 'table'; rows: string[][]; head?: boolean; structure?: { header: boolean; colspan: number; rowspan: number }[][]; cells?: Run[][][] }
+  | { kind: 'table'; rows: string[][]; head?: boolean; structure?: { header: boolean; colspan: number; rowspan: number }[][]; cells?: Run[][][]; table?: TableLike }
   | { kind: 'note'; text: string }
   | { kind: 'pagebreak' }
   | { kind: 'callout'; label: string; tone: string; symbol: string; style: string; blocks: Block[]; box?: Record<string, unknown>; labelRuns?: Run[] }
@@ -426,7 +428,7 @@ export function flattenTask(t: ExportTask, lessonStyle: import('./lessonStyle').
       }
       case 'table':
         // Plain text for Word and puzzles; the formatting (bold, colours…) for the print.
-        cur.push({ kind: 'table', structure: (node.content ?? []).map(row => (row.content ?? []).map(cell => ({header: cell.type === 'tableHeader', colspan: Math.max(1, Number(cell.attrs?.colspan) || 1), rowspan: Math.max(1, Number(cell.attrs?.rowspan) || 1)}))), rows: (node.content ?? []).map((r) => (r.content ?? []).map((c) => text(c).trim())), cells: (node.content ?? []).map((r) => (r.content ?? []).map((c) => (c.content ?? []).flatMap((pp, k) => [...(k ? [{ t: ' ' }] : []), ...runsOf(pp.content)]))) });
+        cur.push({ kind: 'table', table: node as TableLike, structure: (node.content ?? []).map(row => (row.content ?? []).map(cell => ({header: cell.type === 'tableHeader', colspan: Math.max(1, Number(cell.attrs?.colspan) || 1), rowspan: Math.max(1, Number(cell.attrs?.rowspan) || 1)}))), rows: (node.content ?? []).map((r) => (r.content ?? []).map((c) => text(c).trim())), cells: (node.content ?? []).map((r) => (r.content ?? []).map((c) => (c.content ?? []).flatMap((pp, k) => [...(k ? [{ t: '\n' }] : []), ...runsOf(pp.content)]))) });
         return;
       case 'match': {
         // Each row is a question, numbered on from the questions before it, as on screen.
@@ -644,7 +646,8 @@ export function flattenTask(t: ExportTask, lessonStyle: import('./lessonStyle').
               for (let i = 0; i < c.len; i++) rows[c.dir === 'across' ? c.row : c.row + i][c.dir === 'across' ? c.col + i : c.col] = i === 0 ? String(c.n) : ' ';
             });
             cur.push({ kind: 'p', runs: [pre, { t: 'Crossword', bold: true }] });
-            cur.push({ kind: 'table', rows: [rows[0].map(() => ''), ...rows] });
+            // No words yet (a new crossword, or one whose answers have not arrived): no grid to draw.
+            if (rows.length) cur.push({ kind: 'table', rows: [rows[0].map(() => ''), ...rows] });
             (['across', 'down'] as const).forEach((dir) => {
               const list = pub.clues.filter((c: { dir: string }) => c.dir === dir).sort((a: { n: number }, b: { n: number }) => a.n - b.n);
               if (list.length) cur.push({ kind: 'p', runs: [{ t: dir[0].toUpperCase() + dir.slice(1) + ': ', bold: true }, { t: list.map((c: { n: number; clue: string; len: number }) => `${c.n} ${c.clue} (${c.len})`).join('  ·  ') }] });
@@ -654,8 +657,8 @@ export function flattenTask(t: ExportTask, lessonStyle: import('./lessonStyle').
           case 'wordsearch': {
             const rows: string[][] = Array.from({ length: pub.size }, (_, r) => (pub.grid as string[]).slice(r * pub.size, (r + 1) * pub.size));
             cur.push({ kind: 'p', runs: [pre, { t: 'Word search', bold: true }] });
-            cur.push({ kind: 'table', rows: [rows[0].map(() => ''), ...rows] });
-            cur.push({ kind: 'p', runs: [{ t: 'Find: ', bold: true }, { t: pub.clues.map((c: { clue: string; len: number }) => `${c.clue} (${c.len})`).join('  ·  ') }] });
+            if (rows.length) cur.push({ kind: 'table', rows: [rows[0].map(() => ''), ...rows] });
+            if ((pub.clues ?? []).length) cur.push({ kind: 'p', runs: [{ t: 'Find: ', bold: true }, { t: pub.clues.map((c: { clue: string; len: number }) => `${c.clue} (${c.len})`).join('  ·  ') }] });
             break;
           }
           case 'snake': {
@@ -1017,13 +1020,13 @@ export async function lessonDocx(title: string, items: WsItem[], opts: Options):
     () => [],
   );
   const label = (t: string) => new TextRun({ text: t.toUpperCase(), bold: true, font: SANS, size: S(15), color: '8A847D', characterSpacing: 30 });
-  const runsToDocx = (runs: Run[]): (TextRun | ImageRun)[] =>
+  const runsToDocx = (runs: Run[], as: { font?: string; size?: number } = {}): (TextRun | ImageRun)[] =>
     runs.flatMap((r) => {
       if (r.letters) return [new TextRun({ text: ' ' + Array.from(r.letters).map((c) => (c === '_' ? '_' : c === ' ' ? '  ' : c)).join(' ') + ' ', font: SANS })];
       if (r.blank) return [new TextRun({ text: '\u00A0'.repeat(Math.max(6, Math.min(18, Math.round(r.blank * 0.6)))), underline: {} })];
       if (r.options) return [new TextRun({ text: ' ' + r.options.join('  /  ') + ' ', font: SANS, size: S(20) })];
       if (r.stack) return r.stack.map((o) => new TextRun({ text: '      ' + o, break: 1, font: SERIF }));
-      if (r.aref) return [new TextRun({ text: r.aref.version ? ` [${r.aref.version}] ${r.aref.label}` : refText(r.aref), bold: true, font: SANS, color: (r.aref.colour || '').replace('#', '') || ACC_INK })];
+      if (r.aref) return [new TextRun({ text: refText(r.aref), bold: true, font: SANS, color: (r.aref.colour || '').replace('#', '') || ACC_INK })];
       if (r.num !== undefined) return [new TextRun({ text: ` ${r.ql ?? r.num} `, bold: true, font: SERIF, color: ACC_INK })];
       if (r.ol) return [new TextRun({ text: `${r.ol}  `, bold: true, font: SANS, color: '8A847D' })];
       const q = /^\s*\((\d+)\)\s*$/.exec(r.t ?? '');
@@ -1068,7 +1071,8 @@ export async function lessonDocx(title: string, items: WsItem[], opts: Options):
           bold: r.bold,
           italics: r.italic,
           strike: r.s,
-          font: SERIF,
+          font: as.font ?? SERIF,
+          size: as.size,
           ...(r.u ? { underline: {} } : r.def ? { underline: { type: 'dotted' as never, color: ACC_INK } } : {}),
           ...(r.color ? { color: hex(r.color) } : {}),
           ...(r.hl ? { shading: { type: 'clear' as never, color: 'auto', fill: hex(r.hl) } } : {}),
@@ -1196,7 +1200,17 @@ export async function lessonDocx(title: string, items: WsItem[], opts: Options):
             rows: Array.from({ length: Math.max(b.left.length, b.right.length) }, (_, i) => new TableRow({ cantSplit: true, children: [new TableCell({ borders: noBorders, children: [new Paragraph({ keepNext: kn, keepLines: true, children: b.left[i] ? [new TextRun({ text: `${b.n ? b.n + i : i + 1}  `, bold: true, color: ACC, font: SANS, size: S(18) }), new TextRun({ text: b.left[i], font: SERIF }), new TextRun({ text: '   ______', font: SERIF })] : [] })] }), new TableCell({ borders: noBorders, children: [new Paragraph({ keepNext: kn, keepLines: true, children: b.right[i] ? [new TextRun({ text: `${LET[i]}  `, bold: true, color: '8A847D', font: SANS, size: S(18) }), new TextRun({ text: b.right[i], font: SERIF })] : [] })] })] })),
           }),
         );
-      else if (b.kind === 'table') out.push(new Table({ width: { size: 100, type: WidthType.PERCENTAGE }, rows: b.rows.map((r, ri) => new TableRow({ cantSplit: true, children: r.map((c) => new TableCell({ shading: ri === 0 ? { fill: 'F7EFE9', color: 'auto', type: 'clear' as never } : c === '■' ? { fill: 'E6E3DE', color: 'auto', type: 'clear' as never } : undefined, children: [new Paragraph({ keepNext: kn, keepLines: true, children: [new TextRun({ text: c === '■' ? '' : c, bold: ri === 0, font: ri === 0 ? SANS : SERIF, size: ri === 0 ? 18 : 22 })] })] })) })) }));
+      else if (b.kind === 'table' && b.table) {
+        const t = resolveTable(b.table);
+        out.push(docxTable({ Table, TableRow, TableCell }, t, {
+          accent: '#' + ACC, room: 640, headFill: 'F7EFE9',
+          children: (c, ri, i) => {
+            const w = cellWords(c, '#' + ACC), lines: Run[][] = [[]];
+            for (const r of b.cells?.[ri]?.[i] ?? []) if (r.t === '\n') lines.push([]); else lines[lines.length - 1].push(r.t === undefined ? r : { ...r, ...(c.head || w.bold ? { bold: true } : {}), ...(w.color && !r.color ? { color: '#' + w.color } : {}) });
+            return lines.map((l) => new Paragraph({ keepNext: kn, keepLines: true, alignment: w.align, children: runsToDocx(l, c.head ? { font: SANS, size: S(t.set ? 20 : 18) } : {}) }));
+          },
+        }), new Paragraph({ keepNext: kn, keepLines: true, text: '' }));
+      } else if (b.kind === 'table') out.push(new Table({ width: { size: 100, type: WidthType.PERCENTAGE }, rows: b.rows.map((r, ri) => new TableRow({ cantSplit: true, children: r.map((c) => new TableCell({ shading: ri === 0 ? { fill: 'F7EFE9', color: 'auto', type: 'clear' as never } : c === '■' ? { fill: 'E6E3DE', color: 'auto', type: 'clear' as never } : undefined, children: [new Paragraph({ keepNext: kn, keepLines: true, children: [new TextRun({ text: c === '■' ? '' : c, bold: ri === 0, font: ri === 0 ? SANS : SERIF, size: ri === 0 ? 18 : 22 })] })] })) })) }));
     }
     return out;
   };

@@ -52,8 +52,7 @@ export function NewClassDialog({ teacherId, onClose, onCreated }: { teacherId: s
   // The three steps keep their fields while you move between them (the shared steady dialog).
   const go = (next: number) => { if (next === 0 || name.trim()) setStep(next); };
   return (
-    <SteadyDialog
-      kicker="Classes" title="Make a class" label="Make a class" size="lg" numbered railLabel="Steps" className="new-class-dialog"
+    <SteadyDialog title="Make a class" label="Make a class" size="lg" numbered railLabel="Steps" className="new-class-dialog"
       onClose={onClose} closeDisabled={busy} onSubmit={() => void submit()}
       section={String(step)} onSection={(k) => go(Number(k))}
       note={error ? <span className="error" role="alert">{error}</span> : !name.trim() ? 'Enter a class name to continue. Dates and profile details are optional.' : `Step ${step + 1} of 3`}

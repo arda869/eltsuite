@@ -9,7 +9,6 @@ import { documentClipboard } from '../collab/documentClipboard';
 import { wordCount } from '../collab/export';
 import { clearTextFormatting, textColourItems } from './formatKeys';
 import { moveBlock } from './editorKeys';
-import { insertActivityRef } from './ActivityRef';
 import type { TaskEditorApi } from './TaskEditor';
 import { BOX_STYLES, type BoxStyle } from './TextBox';
 import { recordInto } from './MediaNode';
@@ -171,7 +170,6 @@ export function LessonMenus(c: LessonMenuContext) {
     { label: 'Insert', items: [
       command('elements', () => c.api?.gallery(), { disabled: noText }),
       'sep',
-      { label: 'Question…', icon: 'questions', keys: ['gap', 'choice', 'matching', 'true or false'], disabled: noText, run: () => c.api?.gallery('questions') },
       { label: 'Text box', icon: 'reading', disabled: noText, items: BOX_STYLES.map((b) => ({ label: b.label, keys: ['text box', 'reading text'], run: () => addBox(b.key) })) },
       command('picture', () => c.api?.add('image'), { disabled: noText }),
       { label: 'Sound or video…', icon: 'sound', disabled: noText, run: () => c.api?.add('media') },
@@ -179,7 +177,6 @@ export function LessonMenus(c: LessonMenuContext) {
       command('table', () => c.api?.add('table'), { disabled: noText }),
       'sep',
       command('link', () => c.api?.link(), { disabled: noText }),
-      { label: 'Reference to another task', icon: 'refTask', keys: ['refer', 'learner a', 'learner b'], disabled: noText, run: () => void insertActivityRef(ed!) },
       { label: 'Definition…', icon: 'definition', disabled: noText, run: () => c.api?.definition() },
       { label: 'Icon…', icon: 'emoji', keys: ['emoji'], disabled: noText, run: () => c.api?.tool('Add an icon') },
       command('special', c.specialCharacters, { disabled: noText }),

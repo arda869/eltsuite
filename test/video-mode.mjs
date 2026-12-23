@@ -143,7 +143,7 @@ export async function finishing(s, base, axe, out) {
   await p.keyboard.press('Control+e'); const w = p.getByRole('dialog', { name: 'Finish the video' }); await w.waitFor();
   await w.getByText('captions kept as the script').waitFor(); await axe(p, 'Finish the video', out);
   // Another shape says so; too big a file says what to do. Then a wide 1080p video, for My Files and to download.
-  const size = async (v) => { await w.getByRole('button', { name: 'Size' }).click(); await p.locator(`.vx .sel-list:visible [data-value="${v}"]`).click(); };
+  const size = async (v) => { await w.getByRole('button', { name: 'Size' }).click(); await p.locator(`.sel-list:visible [data-value="${v}"]`).click(); };
   await size('720x1280'); await w.getByText('This size is another shape').waitFor(); await size('1920x1080'); assert.equal(await w.getByText('This size is another shape').count(), 0);
   await make(p); await p.getByText('Keep this tab open and in front until it’s ready.').waitFor(); await ready(p);
   await p.getByText('It’s in My Files, and the MP4 is in your downloads.').waitFor();

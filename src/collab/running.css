@@ -9,7 +9,9 @@
 .pg-paper .pg-hf :is(.ProseMirror, .task-body) { min-height: 0; margin: 0; padding: 0; font: inherit; line-height: inherit; color: inherit; column-count: 1; }
 .pg-paper .pg-hf .ProseMirror { outline: none; white-space: pre-wrap; }
 .pg-paper .pg-hf :is(p, h1, h2, h3, ul, ol, table, .para, .task-body > *) { margin-block: 0; }
-.pg-paper .pg-hf p { min-height: 1.25em; font-size: inherit; line-height: inherit; }
+.pg-paper .pg-hf p { font-size: inherit; line-height: inherit; }
+/* An empty line is a line tall, as it is written and as it is read (in a table's cells too). */
+.pg-paper .pg-hf :is(p, .para) { min-height: 1lh; }
 .pg-paper .pg-hf table { width: 100%; }
 .pg-paper .pg-hf img { max-width: 100%; }
 .pg-paper .pg-hf .task-img[src^='data:image/svg'] { display: inline-block; height: 28px; width: auto; margin: 0; vertical-align: middle; border: 0; border-radius: 0; }
@@ -33,18 +35,6 @@
 @media (prefers-reduced-motion: no-preference) { .pg-text { transition: opacity .15s; } }
 @media print { .pg-running, .pg-hf-edit, .pg-hf-measure { display: none !important; } .pg-paper.pg-running-on .pg-text { opacity: 1; } }
 
-.run-pane { --control-h: 36px; font: 14px var(--sans); color: var(--ink); }
-.run-pane-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 15px; }
-.run-pane > section { display: flex; flex-direction: column; gap: 8px; padding: 12px 0; border-top: 1px solid var(--hair); }
-.run-pane h3 { margin: 0; font: 600 13px var(--sans); color: var(--muted); }
+/* The panel: the shared one (components/SidePanel.tsx), with the panels' own fields and buttons. */
 .run-pane .hint { margin: 0; }
-.run-adds { display: flex; flex-wrap: wrap; gap: 8px; }
-.run-adds .btn { height: 30px; min-height: 30px; box-sizing: border-box; }
-.run-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 36px; }
-.run-row :is(.nsel, .nsel > .sel) { width: 120px; }
-.run-num { position: relative; width: 120px; }
-.run-num input { width: 100%; height: 36px; box-sizing: border-box; padding: 0 36px 0 12px; border: 1px solid var(--hair-strong); border-radius: 8px; background: var(--paper); color: var(--ink); font: 14px var(--sans); }
-.run-num small { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); color: var(--muted); pointer-events: none; }
-.run-check { display: flex; align-items: center; gap: 8px; min-height: 24px; cursor: pointer; }
-.run-end { align-items: stretch; }
-.run-end .btn { justify-content: center; height: 36px; min-height: 36px; box-sizing: border-box; }
+.run-pane .tp-two { align-items: stretch; }

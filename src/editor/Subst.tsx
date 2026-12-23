@@ -2,7 +2,8 @@ import { mergeAttributes, Node } from '@tiptap/core';
 import { NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from '@tiptap/react';
 import { useEffect, useRef, useState } from 'react';
 import { updateKeep } from './keepSelected';
-import { registerElement } from './elementKinds';
+import { registerElement, type ElementProps } from './elementKinds';
+import { ElementPanel, PField, PHint } from './ElementPanel';
 import '../lib/extras.css';
 
 // A substitution slot: the words that can go in one place of a sentence, stacked between two
@@ -33,7 +34,8 @@ function SubstView(p: NodeViewProps) {
   // The words are typed in place, one on each line, stacked as learners see them.
   const [fresh, setFresh] = useState(options.length === 0);
   const [focused, setFocused] = useState(false);
-  const editing = selected || fresh || focused;
+  // Chosen, the slot keeps the look learners see; its words are typed in its settings (or here, while it is new).
+  const editing = fresh || focused;
   const [text, setText] = useState(options.join('\n'));
   const joined = options.join('\n');
   useEffect(() => {
@@ -72,7 +74,7 @@ function SubstView(p: NodeViewProps) {
           />
         </span>
       ) : (
-        <span contentEditable={false} onMouseDown={() => { clicked.current = true; }} title="Click to change the words">
+        <span contentEditable={false} onMouseDown={() => { clicked.current = true; }} title="Click to choose it">
           <SubstSlot options={options} lines={node.attrs.lines} />
         </span>
       )}
@@ -80,8 +82,22 @@ function SubstView(p: NodeViewProps) {
   );
 }
 
+function SubstPanel({ node, update }: ElementProps) {
+  return (
+    <ElementPanel
+      answer={
+        <>
+          <PField label="The words" area rows={4} value={((node.attrs.options ?? []) as string[]).join('\n')} placeholder={'Lisbon\nIstanbul\nHong Kong'} aria="The words that can go here, one on each line" set={(v) => update({ options: v.split('\n').map((x) => x.trim()).filter(Boolean) })} />
+          <PHint>One on each line.</PHint>
+        </>
+      }
+    />
+  );
+}
+
 registerElement('subst', {
   name: 'Substitution slot',
+  Panel: SubstPanel,
   choices: ({ node, update }) => [
     { type: 'seg', label: 'Lines', value: node.attrs.lines ?? 'both', options: SUBST_LINES.map(([k, l]) => ({ value: k, label: l === 'Both' ? 'Both lines' : l })), set: (v) => update({ lines: v }) },
   ],

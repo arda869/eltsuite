@@ -109,7 +109,6 @@ export function NewChat({ dir, onClose, onOpen, group = false }: { dir: Director
   const heading = group ? 'New group' : 'New message';
   return (
     <Window
-      kicker={dir.me.role === 'teacher' ? 'People' : 'Messages'}
       title={heading}
       label={heading}
       onClose={onClose}
@@ -827,10 +826,15 @@ function ShareMaterial({ c, me, to, onClose }: { c: Chat; me: Person; to: string
     finally {setBusy('');}
   };
   return (
-    <div className="scrim" onClick={onClose}>
-      <div className="dialog it-dialog" role="dialog" aria-label="Share material" onClick={(e) => e.stopPropagation()}>
-        <h2 style={{ margin: 0 }}>Share material</h2>
-        <span className="hint">Colleagues in this chat get a read-only copy they can copy into their own classes.</span>
+    <Window steady title="Share material" label="Share material" size="md" className="it-dialog" onClose={onClose} contained
+      actions={<>
+        <button type="button" className="btn" onClick={onClose}>
+            Cancel
+          </button>
+          <button type="button" className="btn primary" disabled={!!busy || !Object.keys(selected).length} onClick={() => void send()}>{busy ? 'Sharing…' : `Share ${Object.keys(selected).length || ''} ${Object.keys(selected).length === 1 ? 'item' : 'items'}`}</button>
+      </>}
+    >
+      <span className="hint">Colleagues in this chat get a read-only copy they can copy into their own classes.</span>
         <span className="seg small-seg" role="tablist" aria-label="Material type">
           {(
             [
@@ -865,14 +869,7 @@ function ShareMaterial({ c, me, to, onClose }: { c: Chat; me: Person; to: string
         </div>
         <div className="destination-summary"><strong>{Object.keys(selected).length} selected</strong><br/>For {to.map(id => c.names[id] || 'a colleague').join(', ')}. Recipients can view the material and make their own copy.</div>
         {error && <p role="alert" className="error">{error}</p>}
-        <span className="sh-foot">
-          <button type="button" className="btn" onClick={onClose}>
-            Cancel
-          </button>
-          <button type="button" className="btn primary" disabled={!!busy || !Object.keys(selected).length} onClick={() => void send()}>{busy ? 'Sharing…' : `Share ${Object.keys(selected).length || ''} ${Object.keys(selected).length === 1 ? 'item' : 'items'}`}</button>
-        </span>
-      </div>
-    </div>
+    </Window>
   );
 }
 
@@ -920,7 +917,7 @@ function CopyElement({ c, m, onClose }: { c: Chat; m: Msg; onClose: () => void }
     }
   };
   return (
-    <Window kicker="Messages" title="Copy to a lesson" label="Copy to a lesson" onClose={onClose} closeDisabled={busy} size="md" steady className="wn-dest"
+    <Window title="Copy to a lesson" label="Copy to a lesson" onClose={onClose} closeDisabled={busy} size="md" steady className="wn-dest"
       actions={<>
         <button type="button" className="btn" onClick={onClose} disabled={busy}>Cancel</button>
         <button type="button" className="btn primary" disabled={busy || !toItem} onClick={go}>{busy ? 'Copying…' : 'Copy'}</button>
@@ -1089,20 +1086,12 @@ function MsgInfo({ m, c, me, receipts, onClose }: { m: Msg; c: Chat; me: Person;
     );
   };
   return (
-    <div className="scrim" onClick={onClose}>
-      <div className="dialog mi-dialog" role="dialog" aria-label="Message info" onClick={(e) => e.stopPropagation()}>
-        <h2>Message info</h2>
-        <p className="mi-text">{m.text || (m.file ? m.file.title : m.share ? m.share.title : 'A task element')}</p>
+    <Window steady title="Message info" label="Message info" size="sm" className="mi-dialog" onClose={onClose} contained>
+      <p className="mi-text">{m.text || (m.file ? m.file.title : m.share ? m.share.title : 'A task element')}</p>
         <p className="hint">Sent {when(m.at)}</p>
         <ul className="mi-list">{others.map(row)}</ul>
         {!receipts && <p className="hint">Your read receipts are off, so you don’t see when others read your messages. Turn them on in Message settings, under the bell.</p>}
-        <div className="row-between" style={{ justifyContent: 'flex-end' }}>
-          <button type="button" className="btn" onClick={onClose}>
-            Close
-          </button>
-        </div>
-      </div>
-    </div>
+    </Window>
   );
 }
 
@@ -1151,7 +1140,7 @@ function ForwardDialog({ m, from, me, onClose }: { m: Msg; from: Chat; me: Perso
     }
   };
   return (
-    <Window kicker={me.role === 'teacher' ? 'People' : 'Messages'} title="Forward to…" label="Forward" onClose={onClose} closeDisabled={busy} size="md" steady className="fw-win"
+    <Window title="Forward to…" label="Forward" onClose={onClose} closeDisabled={busy} size="md" steady className="fw-win"
       note={picked.length ? `${picked.length} chosen` : 'Choose one or more chats'}
       actions={<>
         <button type="button" className="btn" onClick={onClose}>Cancel</button>

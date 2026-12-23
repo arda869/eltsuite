@@ -28,6 +28,16 @@ const only = process.argv.find((a) => a.startsWith('--only='))?.slice(7).toLower
 const shots = process.argv.find((a) => a.startsWith('--shots='))?.slice(8);
 if (shots) await mkdir(shots, { recursive: true });
 
+// An element's settings: in the tab on the right, or opened with Settings on its small bar when the pane is closed.
+async function elementSettings(p) {
+  const win = p.locator('.el-win');
+  const button = p.locator('.el-quick').getByRole('button', { name: 'Settings', exact: true });
+  for (let i = 0; i < 40; i++) {
+    if (await win.count() && await win.first().isVisible()) return;
+    if (await button.count()) { await button.click(); await win.first().waitFor(); return; }
+    await p.waitForTimeout(250);
+  }
+}
 async function up() {
   if (await fetch(base).then((r) => r.ok, () => false)) return null;
   const vite = spawn(process.execPath, ['node_modules/vite/bin/vite.js', '--config', 'test/vite.config.ts', '--port', String(port), '--strictPort', '--host', '127.0.0.1'], { stdio: 'pipe', detached: true });
@@ -495,7 +505,7 @@ const cases = {
     const preview = clean(await dlg.locator('.deck-reuse-task').innerText());
     for (const [w, m] of TRAVEL.slice(0, 4)) assert.ok(preview.includes(m) && preview.includes(w), `the quiz asks about “${w}”`);
     assert.ok(!preview.includes('luggage') && !preview.includes('aisle seat'), 'the quiz holds no phrase that was not chosen');
-    await accessible(s.p, 'A quick quiz from the hardest phrases', '.scrim');
+    await accessible(s.p, 'A quick quiz from the hardest phrases', '.wn-back');
     await shot(s.p, '3.05-quick-quiz-preview');
     await phoneShot(s.p, '3.05-quick-quiz-preview-phone');
     // Cancel leaves everything as it was.
@@ -557,7 +567,7 @@ const cases = {
     await dlg.getByRole('radio', { name: 'Pair task', exact: true }).click();
     await dlg.locator('.deck-reuse-task').getByText('Learner A').first().waitFor();
     assert.equal(await dlg.locator('.deck-reuse-task h3').innerText(), 'Pair task: Trip words');
-    await accessible(s.p, 'A pair task from chosen phrases', '.scrim');
+    await accessible(s.p, 'A pair task from chosen phrases', '.wn-back');
     await shot(s.p, '3.05-pair-task-preview');
     const before2 = await fsOf(s.p);
     await dlg.getByRole('button', { name: 'Save as a new lesson draft', exact: true }).click();
@@ -595,11 +605,12 @@ const cases = {
     await add.getByRole('option', { name: 'Add flashcards · match', exact: true }).click();
     const node = s.p.locator('.deck-node').last();
     await node.evaluate((x) => x.scrollIntoView({ block: 'center' }));
-    // One click selects it, and its name is in its bar.
+    // One click selects it. With no set yet it has no settings: its small bar carries its name.
     await node.click({ position: { x: 4, y: 4 } });
-    await s.p.locator('.el-win .el-name', { hasText: 'Match the cards' }).waitFor();
+    await s.p.getByRole('toolbar', { name: 'Match the cards: quick choices', exact: true }).waitFor();
     await node.locator('.deck-pick-b', { hasText: 'Inline words' }).click();
     // With a set, the element shows what learners get and its setup is in the edit window.
+    await elementSettings(s.p);
     await s.p.locator('.el-win .deck-head', { hasText: '6 cards' }).waitFor();
     assert.equal(await node.locator('.deck-setup').count(), 0, 'the element keeps its learner look while it is chosen');
     const attrs = await editor.evaluate((el) => el.editor.getJSON().content.filter((n) => n.type === 'flashDeck').pop()?.attrs);
@@ -608,9 +619,9 @@ const cases = {
     await node.scrollIntoViewIfNeeded();
     await shot(s.p, '3.03-match-the-cards-element-in-a-lesson');
     // Take the element out again, so the demo lesson is as it was.
-    await s.p.locator('.el-win .el-name', { hasText: 'Match the cards' }).waitFor();
-    await s.p.locator('.el-win .el-more').click();
-    await s.p.getByRole('menuitem', { name: 'Delete', exact: true }).click();
+    await elementSettings(s.p);
+    await s.p.locator('.el-tabs [role="tab"][aria-selected="true"], .el-win .el-name', { hasText: 'Match the cards' }).waitFor();
+    await s.p.locator('.el-win .block-menu.is-inline').getByRole('button', { name: /^Delete/ }).click();
     // A learner in a lesson with the element goes straight into Match. Each pair is a game answer.
     const { item, key } = await lessonWith(s, set, 'Match lesson', { ways: ['match'], who: 'individual', ask: 'back' });
     const mia = await as(s, 'Mia', `/learn/${item}`, PHONE);

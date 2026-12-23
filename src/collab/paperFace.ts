@@ -4,8 +4,8 @@ import './paper-face.css';
 
 // In a Collab document, an element you are not working on looks as it will print: the timeline,
 // calendar, word bank or matching task drawn in the worksheet house style, not its editing panels.
-// Click it (or move the cursor onto it) and its editor opens in the same place; click away and it
-// goes back to paper. People who can only read the document always see the paper look.
+// Click it and it is chosen, keeping its paper look, with its settings beside the page; click it again and
+// its editor opens in the same place. Click away and it goes back to paper. People who can only read the document always see the paper look.
 //
 // The paper look is the print engine's own drawing (flattenTask + inlineWorksheetHtml, with the
 // worksheet house style), inside a shadow root so its styles never leak into the document.
@@ -36,7 +36,7 @@ function paperFace(view: ReturnType<NodeViewRenderer>, props: NodeViewRendererPr
   paper.className = 'pf-paper';
   paper.contentEditable = 'false';
   paper.setAttribute('role', 'button');
-  paper.setAttribute('aria-label', `${props.node.type.name}: click to edit`);
+  paper.setAttribute('aria-label', `${props.node.type.name}. Click to choose it; click again to change it`);
   paper.tabIndex = -1;
   const shadow = paper.attachShadow({ mode: 'open' });
   const edit = document.createElement('div');
@@ -50,7 +50,17 @@ function paperFace(view: ReturnType<NodeViewRenderer>, props: NodeViewRendererPr
   let drawn = '';
   let timer = 0;
   const editable = () => props.editor.isEditable;
-  const sync = () => host.classList.toggle('pf-active', editable() && (selected || focused));
+  // A question that keeps its printed look while chosen (src/editor/AtRest.tsx: its form is in its settings)
+  // stays on paper here too, so choosing it changes nothing on the page.
+  const rests = () => { const dom = view.dom as HTMLElement; return !!dom.classList?.contains('ar-rest') || !!dom.querySelector?.('.ar-rest'); };
+  // A click chooses the element and it keeps its printed look. A click on it once it is chosen opens it to be
+  // changed where it is; it goes back to paper when the cursor leaves it.
+  let entered = false;
+  // An element can also ask to be open where it is (Random pick's “Edit the cards”: data-in-place on its view).
+  const asks = () => { const dom = view.dom as HTMLElement; return !!dom.matches?.('[data-in-place]') || !!dom.querySelector?.('[data-in-place]'); };
+  const sync = () => host.classList.toggle('pf-active', editable() && (asks() || ((focused || (selected && entered)) && !rests())));
+  const watch = new MutationObserver(() => sync());
+  watch.observe(edit, { subtree: true, childList: true, attributes: true, attributeFilter: ['data-in-place'] });
   const draw = () => {
     window.clearTimeout(timer);
     timer = window.setTimeout(() => {
@@ -71,6 +81,7 @@ function paperFace(view: ReturnType<NodeViewRenderer>, props: NodeViewRendererPr
   paper.addEventListener('mousedown', (event) => {
     if (!editable()) return;
     event.preventDefault();
+    if (selected && !rests()) { entered = true; sync(); return; }
     const pos = typeof props.getPos === 'function' ? props.getPos() : undefined;
     if (typeof pos === 'number') props.editor.chain().focus().setNodeSelection(pos).run();
   });
@@ -89,13 +100,13 @@ function paperFace(view: ReturnType<NodeViewRenderer>, props: NodeViewRendererPr
       return ok;
     },
     selectNode() { selected = true; sync(); view.selectNode?.(); },
-    deselectNode() { selected = false; sync(); view.deselectNode?.(); },
+    deselectNode() { selected = false; entered = false; sync(); view.deselectNode?.(); },
     stopEvent(event: Event) { return paper.contains(event.target as globalThis.Node) ? false : view.stopEvent?.(event) ?? false; },
     ignoreMutation(mutation) {
       if (paper.contains(mutation.target as globalThis.Node) || mutation.target === host) return true;
       return view.ignoreMutation ? view.ignoreMutation(mutation) : true;
     },
-    destroy() { window.clearTimeout(timer); view.destroy?.(); },
+    destroy() { window.clearTimeout(timer); watch.disconnect(); view.destroy?.(); },
   };
 }
 

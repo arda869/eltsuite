@@ -28,7 +28,7 @@ test('A type used once has no number; a type used twice is numbered within the t
   const t = I.refTargets(lesson());
   assert.equal(I.refText(I.resolveRef({ kind: 'activity', anchor: 't1' }, t)), 'Activation');
   assert.equal(I.refText(I.resolveRef({ kind: 'activity', anchor: 't3' }, t)), 'Pronunciation 2');
-  assert.equal(I.refText(I.resolveRef({ kind: 'activity', anchor: 't4' }, t)), 'Exercise 4');
+  assert.equal(I.refText(I.resolveRef({ kind: 'activity', anchor: 't4' }, t)), 'Task 4');
 });
 
 test('Renaming the type or reordering the lesson changes the label, not the target', () => {

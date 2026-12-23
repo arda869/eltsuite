@@ -118,6 +118,10 @@
 .pr-gl[data-shape='plain']::after { border-color: transparent; background: transparent; box-shadow: none; }
 .pr-gl[data-shape='mont']::after { content: ''; width: 1.05em; height: 1.05em; min-width: 0; padding: 0; border: 0; border-radius: 0; background: center / contain no-repeat; box-shadow: none; font-size: 0.8em; }
 :is(p, li, td, th, h3, .dlg-line):has(.pr-gl:not([data-at='inline'])) { line-height: 2.8 !important; }
+/* Words given a size of their own carry a label of that size: they ask for its room themselves, so it never
+   reaches the line above. A heading of any level does the same. */
+span[style*='font-size'] > .pr-gl:not([data-at='inline']) { line-height: 3.9; }
+:is(h1, h2, h4, h5, h6):has(.pr-gl:not([data-at='inline'])) { line-height: 2.8 !important; }
 .pr-gl[data-shape='mont'][data-text='noun']::after { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 3.5L21 20H3z' fill='%232f2e2d'/%3E%3C/svg%3E"); }
 .pr-gl[data-shape='mont'][data-text='verb']::after { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='12' r='8.5' fill='%23b4483c'/%3E%3C/svg%3E"); }
 .pr-gl[data-shape='mont'][data-text='adjective']::after { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 7l6.5 11h-13z' fill='%232f4e7a'/%3E%3C/svg%3E"); }

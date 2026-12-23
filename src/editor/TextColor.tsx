@@ -3,24 +3,11 @@ import type { Editor } from '@tiptap/react';
 import { usePopPos } from './usePopPos';
 import { useEffect, useRef, useState } from 'react';
 import { Glyph } from '../components/CommandIcons';
+import { TEXT_COLORS, textColor } from '../lib/textColours';
 
-// Text colour, from a short palette that sits well with the rest of the page.
-export const TEXT_COLORS = [
-  { key: 'grey', label: 'Grey', c: '#85847f' },
-  { key: 'accent', label: 'Class colour', c: 'var(--accent-text)' },
-  { key: 'blue', label: 'Blue', c: '#2f5fa8' },
-  { key: 'green', label: 'Green', c: '#3f7a4f' },
-  { key: 'plum', label: 'Plum', c: '#7a4a86' },
-  { key: 'red', label: 'Red', c: '#a4473b' },
-  { key: 'black', label: 'Black', c: '#111111' },
-  { key: 'white', label: 'White', c: '#ffffff' },
-  { key: 'teal', label: 'Teal', c: '#147d82' },
-  { key: 'orange', label: 'Orange', c: '#b85c12' },
-  { key: 'navy', label: 'Navy', c: '#253a72' },
-  { key: 'rose', label: 'Rose', c: '#ac386a' },
-];
+// Text colour, from a short palette that sits well with the rest of the page (src/lib/textColours.ts).
+export { TEXT_COLORS, textColor };
 const QUICK_COLORS = ['accent', 'blue', 'green', 'red', 'grey'];
-export const textColor = (k?: string) => k && /^#[0-9a-f]{6}$/i.test(k) ? k : TEXT_COLORS.find((t) => t.key === k)?.c;
 
 export const TextColor = Mark.create({
   name: 'textColor',
