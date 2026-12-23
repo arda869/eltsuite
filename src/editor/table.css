@@ -5,7 +5,7 @@
 :is(.doc .ProseMirror table, .task-table, .rh-rich-content table).tbl-sized :is(td, th) { min-width: 0; overflow-wrap: anywhere; }
 :is(.doc .ProseMirror table, .task-table, .rh-rich-content table).tbl-set { border-collapse: collapse; border: 0; --tbl-paper: var(--paper, #fff); --tbl-strong: var(--accent-text, var(--accent)); }
 :is(.doc .ProseMirror table, .task-table, .rh-rich-content table).tbl-set:not(.look-simple) th { font: 700 14px/1.45 var(--sans); letter-spacing: 0; text-transform: none; color: var(--ink); }
-:root[data-theme='dark'] .tbl-set { --tbl-strong: color-mix(in srgb, var(--accent) 62%, #000); }
+:root[data-theme='dark'] :is(.doc .ProseMirror table, .task-table, .rh-rich-content table).tbl-set { --tbl-strong: color-mix(in srgb, var(--accent) 62%, #000); }
 /* The soft fills are light, so in the dark theme words on them stay dark. */
 .table-wrap-task { max-width: 100%; }
 

@@ -237,6 +237,15 @@ who can open a document see its tabs. Downloads, Print and the folder export inc
 exact margins per side (`layout.margin`, px at 96 per inch) and a page colour (`layout.pageColour`);
 `marginsOf` falls back to the old presets. Every control in a toolbar row has one height.
 
+## Tables
+
+Lessons and Collab share one table. `src/lib/tableModel.ts` (`resolveTable`) decides widths, colours, lines and
+styles once, for the editor, learners, paper, PDF, Word and the Hub; never style a table anywhere else. A table
+with none of the newer settings keeps its old look. `src/editor/tableOps.ts` changes tables, `TablePanel.tsx` is the
+settings tab, `tableMenu.tsx` the rows of Collab's Table menu and the right-click menu, `TableHandles.tsx` the
+handles and borders that drag, `pasteTable.ts` reads tables from other programs. Tests: `test/tables.test.mjs`
+and `test/tables-ui.mjs`.
+
 ## PDF files: export and OCR
 
 Download PDF and Print (`src/pdf/pdfExport.ts`) keep the original pages and draw highlights and

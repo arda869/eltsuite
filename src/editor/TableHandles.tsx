@@ -114,6 +114,25 @@ export function TableHandles({ editor, host }: { editor: Editor; host: HTMLEleme
     return () => { mark(null); window.clearTimeout(hide.current); host.removeEventListener('mousemove', mv); host.removeEventListener('mouseleave', lv); host.removeEventListener('pointerdown', down, true); host.removeEventListener('dblclick', twice, true); };
   }, [editor, host]);
 
+  // The table changes size under the handles (another width, a new row, more words): they go with it.
+  const held = spot?.tablePos;
+  useEffect(() => {
+    const table = held === undefined || !host ? null : tableDom(editor, held);
+    if (!table) return;
+    const watch = new ResizeObserver(() => setSpot((was) => {
+      const node = was && editor.state.doc.nodeAt(was.tablePos);
+      if (!was || node?.type.name !== 'table' || !table.isConnected) return null;
+      const map = TableMap.get(node);
+      if (was.row >= map.height || was.col >= map.width) return null;
+      const cell = editor.view.nodeDOM(was.tablePos + 1 + map.map[was.row * map.width + was.col]) as HTMLElement | null;
+      if (!cell?.getBoundingClientRect) return null;
+      const t = boxOf(table);
+      return { ...was, top: t.top, left: t.left, right: t.left + t.w, bottom: t.top + t.h, cell: boxOf(cell) };
+    }));
+    watch.observe(table);
+    return () => watch.disconnect();
+  }, [editor, host, held]);
+
   const startMove = (e: React.PointerEvent, kind: 'row' | 'column') => {
     const s = spot, table = s && tableDom(editor, s.tablePos);
     if (!s || !table || e.button !== 0) return;

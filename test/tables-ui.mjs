@@ -44,6 +44,7 @@ async function journey(place, shots) {
   const z = await table().evaluate((x) => x.getBoundingClientRect().width / x.offsetWidth), room = z * await table().evaluate((x) => { const s = getComputedStyle(x.parentElement); return x.parentElement.clientWidth - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight); });
   await pick('Table width', 'Page width'); await p.waitForTimeout(150);
   near((await box(table())).width, room, 2, 'Page width fills the page');
+  if (await p.locator('.tbl-size').isVisible()) { const c = await box(p.locator('.tbl-size')), b = await box(table()); near(c.x + c.width / 2, b.x + b.width, 3, 'the corner goes with the table'); }
   if (shots.wide) await shot(shots.wide);
   const byHand = await widths(); await press('Even out columns'); await p.waitForTimeout(150);
   const even = await widths(); assert.ok(Math.max(...even) - Math.min(...even) <= 2 && Math.max(...byHand) - Math.min(...byHand) > 20, 'Even out columns');

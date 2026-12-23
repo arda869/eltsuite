@@ -11,10 +11,12 @@ import Text from '@tiptap/extension-text';
 import { EditorState, TextSelection } from '@tiptap/pm/state';
 import { CellSelection, TableMap } from '@tiptap/pm/tables';
 import * as docx from 'docx';
+import * as Y from 'yjs';
+import { prosemirrorJSONToYDoc, yDocToProsemirrorJSON } from 'y-prosemirror';
 import JSZip from 'jszip';
 
 const built = await build({
-  stdin: { contents: "export * from './src/lib/tableModel.ts'; export * from './src/lib/tableDocx.ts'; export * as ops from './src/editor/tableOps.ts'; export { TABLE_NODES } from './src/editor/tableKit.ts'; export { exportLesson, importLesson } from './src/lib/textformat.ts'; export { hexOf } from './src/editor/pasteTable.ts';", resolveDir: new URL('..', import.meta.url).pathname, loader: 'ts' },
+  stdin: { contents: "export * from './src/lib/tableModel.ts'; export * from './src/lib/tableDocx.ts'; export * as ops from './src/editor/tableOps.ts'; export { toSuiteScript, parseSuiteScript } from './src/lib/suiteScript.ts'; export { TABLE_NODES } from './src/editor/tableKit.ts'; export { exportLesson, importLesson } from './src/lib/textformat.ts'; export { hexOf } from './src/editor/pasteTable.ts';", resolveDir: new URL('..', import.meta.url).pathname, loader: 'ts' },
   bundle: true, platform: 'node', format: 'esm', packages: 'external', write: false, loader: { '.css': 'empty' },
 });
 const target = new URL('./.tables.mjs', import.meta.url);
@@ -181,6 +183,31 @@ test('a lesson’s text file keeps a table’s settings both ways', () => {
   const plain = T.exportLesson('Lesson', [{ title: 'T', content: { type: 'doc', content: [ABC()] } }]);
   assert.doesNotMatch(plain, /\[\[table/, 'a plain table is written as it always was');
 });
+test('SuiteScript keeps a table’s settings both ways', () => {
+  const back = T.parseSuiteScript(T.toSuiteScript([DRESSED()]));
+  assert.deepEqual(back.errors, []);
+  const norm = (t) => schema.nodeFromJSON({ type: 'doc', content: [t] }).toJSON();
+  assert.deepEqual(norm(back.content.find((n) => n.type === 'table')), norm(DRESSED()));
+});
+
+test('two people work on one table at once: a colour here and a word there both stay', () => {
+  const full = getSchema([Document, Paragraph, Text, ...T.TABLE_NODES]);
+  const one = prosemirrorJSONToYDoc(full, { type: 'doc', content: [DRESSED()] }, 'default'), two = new Y.Doc();
+  Y.applyUpdate(two, Y.encodeStateAsUpdate(one));
+  const table = (d) => d.getXmlFragment('default').get(0);
+  table(one).setAttribute('fit', 'content'); table(one).get(1).get(0).setAttribute('bg', 'accent-3');
+  table(two).get(1).get(1).get(0).insert(0, [new Y.XmlText('Hello ')]);
+  Y.applyUpdate(two, Y.encodeStateAsUpdate(one)); Y.applyUpdate(one, Y.encodeStateAsUpdate(two));
+  const a = yDocToProsemirrorJSON(one, 'default'), b = yDocToProsemirrorJSON(two, 'default');
+  assert.deepEqual(a, b);
+  const t = full.nodeFromJSON(a).child(0);
+  assert.equal(t.attrs.fit, 'content');
+  assert.equal(t.child(1).child(0).attrs.bg, 'accent-3');
+  assert.match(t.child(1).child(1).textContent, /^Hello /);
+  // Everything else is as it was dressed.
+  assert.equal(t.attrs.look, full.nodeFromJSON(DRESSED()).attrs.look);
+});
+
 test('a Word download keeps widths, merged cells, shading, lines and the heading row', async () => {
   const t = T.resolveTable({ ...DRESSED(), attrs: { ...DRESSED().attrs } });
   const made = T.docxTable(docx, t, { accent: '#2f6f9f', room: 640, children: (c) => { const w = T.cellWords(c, '#2f6f9f'); return [new docx.Paragraph({ alignment: w.align, children: [new docx.TextRun({ text: 'x', color: w.color, bold: w.bold })] })]; } });
