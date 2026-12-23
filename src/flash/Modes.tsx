@@ -91,7 +91,7 @@ export function StudyHub({ set, cfg, cards, owner, start = null, modes, at, scop
     const plan = reviewPlan(cards, study.progress, { starred: opts.starred });
     return { known: k, learning: l, fresh: cards.length - k - l, due: plan.due.length, next: plan.next, starred: s, said };
   }, [cards, study.progress, opts.starred]);
-  if (!cards.length) return <div className="ma-empty"><strong>No cards yet</strong><span className="hint">Add cards in Cards or Table, then come back to study them.</span></div>;
+  if (!cards.length) return <div className="ma-empty"><strong>No cards yet</strong><span className="hint">Add a few words to the set, then come back to practise them.</span></div>;
   const props = { set, cfg, cards: pool, all: cards, study, opts };
   if (mode) {
     return (
@@ -725,7 +725,7 @@ function Spell({ cfg, cards, study, opts }: ModeProps) {
   const s = c ? targetFirst(cfg, sidesOf(cfg, c)) : null;
   const say = (rate = 1) => s && play({ text: voice ? s.front : '', audio: s.frontAudio }, opts.accent, rate);
   useEffect(() => { const t = window.setTimeout(() => say(), 250); return () => window.clearTimeout(t); }, [i]); // eslint-disable-line react-hooks/exhaustive-deps
-  if (!usable.length) return <div className="ma-empty"><strong>Listen and write is off for this set</strong><span className="hint">{listening(cfg, cards, voice).why} Add a recording to the cards in Cards or Table.</span></div>;
+  if (!usable.length) return <div className="ma-empty"><strong>Listen and write is off for this set</strong><span className="hint">{listening(cfg, cards, voice).why} Add a recording to the cards.</span></div>;
   if (!c || !s) return <Done title={`${score} of ${usable.length} spelt right`} actions={<button type="button" className="btn primary" onClick={() => (setI(0), setScore(0), setFb(null))}>Spell them again</button>} />;
   return (
     <div className="st-spell">

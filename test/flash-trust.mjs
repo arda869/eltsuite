@@ -92,10 +92,11 @@ const WHOLE = { fields: [{ id: 'word', name: 'Front', type: 'text' }, { id: 'mea
 const progressOf = (p, set, uid = 'teacher1') => p.evaluate(({ set, uid }) => JSON.parse(localStorage.getItem('mockfs') || '{}')[`sharedDocs/${set}/study/${uid}`]?.cards ?? {}, { set, uid });
 async function openSet(s, id) {
   await s.p.goto(`${base}/doc/${id}`);
-  await s.p.locator('.fsx-tiles').waitFor({ timeout: 30000 });
+  await s.p.locator('.fl-row[data-card]').first().waitFor({ timeout: 30000 });
+  await s.p.getByRole('tab', { name: 'Practise', exact: true }).click();
 }
 async function tile(s, name) {
-  await s.p.locator(`.fsx-tile:has(strong:text-is("${name}"))`).click();
+  await s.p.locator('.fl-way').filter({ hasText: new RegExp(`^\\s*${name}$`) }).click();
 }
 // Write: the meaning is shown and the word is written.
 async function write(s, typed) {
@@ -372,7 +373,7 @@ const cases = {
     try {
       await openSet(s, id);
       await s.p.waitForTimeout(300);
-      assert.match(await s.p.locator('.fsx-modes-k').innerText(), /1 due now/i, 'only the starred card that is due is counted');
+      assert.match(await s.p.locator('.fsx-due').innerText(), /Review the word that’s due/, 'only the starred card that is due is counted');
       await s.p.locator('.fsx-due').click();
       await s.p.getByRole('button', { name: 'Show the answer', exact: true }).click();
       assert.equal((await s.p.locator('.st-prompt-t').first().innerText()).trim(), 'take off', 'Review opened the starred card');

@@ -6,7 +6,7 @@ import { plainOf, type Card, type CardValue, type Field, type FlashConfig } from
 import { AlsoRight } from './AnswerCheck';
 import { Design, CreditLine, FieldInput, FieldRow, GapPicker, MediaInput } from './fields';
 import { FlashCard } from './FlashCard';
-import { MODES, WhoStudies, type Mode } from './Modes';
+import { MODES, studyOptions, WhoStudies, type Mode } from './Modes';
 import { extraFields, placeOf, type Part } from './places';
 import { reviewPlan } from './review';
 import type { SharedIn } from './SetPage';
@@ -119,7 +119,7 @@ function Practise({ set, cfg, cards, progress, starred, shared, classKnown, onPr
   const heard = listening(cfg, cards, voice);
   let k = 0, l = 0;
   for (const c of cards) { const p = progress[c.id]; if (known(p)) k++; else if (learning(p)) l++; }
-  const due = reviewPlan(cards, progress).due.length;
+  const due = reviewPlan(cards, progress, { starred: studyOptions().starred }).due.length;
   if (!cards.length) return <p className="fl-none">Add a few words, then practise them here.</p>;
   const bar = (a: number, b: number) => <span className="fl-bar" aria-hidden="true"><i className="k" style={{ flex: a }} /><i className="l" style={{ flex: b }} /><i style={{ flex: Math.max(0, cards.length - a - b) }} /></span>;
   return (

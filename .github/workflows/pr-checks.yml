@@ -227,7 +227,7 @@ jobs:
       - name: Flashcards ask for what the teacher chose, with language marks (Firebase simulated)
         timeout-minutes: 10
         run: |
-          node --test test/flash-cards.test.mjs
+          node --test test/flash-cards.test.mjs test/flash-list.test.mjs
           node test/flash-cards.mjs
       - name: Flashcards made from a lesson or with AI, checked by the teacher (Firebase simulated)
         timeout-minutes: 10

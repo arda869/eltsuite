@@ -7223,25 +7223,6 @@ const J = {
     await see(f, '.fl-wc.on:has-text("take care of")', 'the turned card');
     await axe(f, 'Show in class', A11Y_FOUND);
     await f.keyboard.press('Escape');
-    // Practise: one button, a few kinds of question, and a summary of the words.
-    await f.getByRole('button', { name: 'Practise', exact: true }).first().click();
-    await see(f, '.fl-q', 'the first question');
-    await axe(f, 'Practise', A11Y_FOUND);
-    for (let n = 0; n < 60 && !(await f.locator('.fl-sum').count()); n++) {
-      const kind = /k-(\w+)/.exec(await f.locator('.fl-q').getAttribute('class'))?.[1];
-      if (kind === 'flip') { await f.getByRole('button', { name: 'Turn it over', exact: true }).click(); await f.getByRole('button', { name: 'I know it', exact: true }).click(); }
-      else if (kind === 'choose') { const t = (await f.locator('.fl-ask').innerText()).trim(); const right = { 'take off': 'leave the ground', 'look after': 'take care of', 'put off': 'make something happen later', 'give up': 'stop trying' }[t]; await f.locator('.st-opt', { hasText: right }).click(); await f.getByRole('button', { name: 'Continue', exact: true }).click(); }
-      else {
-        const t = (await f.locator('.fl-hint-m').innerText()).trim();
-        await f.getByLabel('Your answer').fill({ 'leave the ground': 'take off', 'take care of': 'look after', 'make something happen later': 'put off', 'stop trying': 'give up' }[t] ?? 'unknown');
-        await f.getByRole('button', { name: 'Check', exact: true }).click();
-        await f.getByRole('button', { name: 'Continue', exact: true }).click();
-      }
-      await f.waitForTimeout(60);
-    }
-    await see(f, '.fl-sum:has-text("got every one right"):has-text("Learnt today")', 'the summary');
-    await axe(f, 'Practise summary', A11Y_FOUND);
-    await f.getByRole('button', { name: 'Finish', exact: true }).click();
     // Write, from the ways to practise: the meaning is shown and the word is written; a wrong word comes back at the end.
     await f.getByRole('tab', { name: 'Practise', exact: true }).click();
     if (await f.locator('.fl-way').count() !== 6) throw Error('The set should offer six ways to practise');
@@ -7319,6 +7300,37 @@ const J = {
     // Progress is saved for the person.
     const saved = await f.evaluate(() => { const id = location.pathname.split('/').at(-1); const k = Object.keys(JSON.parse(localStorage.getItem('mockfs') || '{}')).find((x) => x.startsWith(`sharedDocs/${id}/study/`)); return !!k; });
     if (!saved) throw Error('Study progress was not saved');
+    return s;
+  },
+  'Flashcards: one Practise mixes the questions and ends with the words learnt': async (b) => {
+    const s = await session(b);
+    const f = await newFile(s, 'Flashcards');
+    await f.getByRole('button', { name: /^Paste a list/ }).click();
+    await f.getByLabel('Cards to import').fill('take off\tleave the ground\nlook after\ttake care of\nput off\tmake something happen later\ngive up\tstop trying');
+    await f.waitForTimeout(300);
+    await f.getByRole('button', { name: 'Add 4 cards', exact: true }).click();
+    await see(f, '.fl-row[data-card] >> nth=3', 'the cards in the set');
+    // Practise: one button, a few kinds of question, and a summary of the words.
+    await f.getByRole('button', { name: 'Practise', exact: true }).first().click();
+    await see(f, '.fl-q', 'the first question');
+    await axe(f, 'Practise', A11Y_FOUND);
+    for (let n = 0; n < 60 && !(await f.locator('.fl-sum').count()); n++) {
+      const kind = /k-(\w+)/.exec(await f.locator('.fl-q').getAttribute('class'))?.[1];
+      if (kind === 'flip') { await f.getByRole('button', { name: 'Turn it over', exact: true }).click(); await f.getByRole('button', { name: 'I know it', exact: true }).click(); }
+      else if (kind === 'choose') { const t = (await f.locator('.fl-ask').innerText()).trim(); const right = { 'take off': 'leave the ground', 'look after': 'take care of', 'put off': 'make something happen later', 'give up': 'stop trying' }[t]; await f.locator('.st-opt', { hasText: right }).click(); await f.getByRole('button', { name: 'Continue', exact: true }).click(); }
+      else {
+        const t = (await f.locator('.fl-hint-m').innerText()).trim();
+        await f.getByLabel('Your answer').fill({ 'leave the ground': 'take off', 'take care of': 'look after', 'make something happen later': 'put off', 'stop trying': 'give up' }[t] ?? 'unknown');
+        await f.getByRole('button', { name: 'Check', exact: true }).click();
+        await f.getByRole('button', { name: 'Continue', exact: true }).click();
+      }
+      await f.waitForTimeout(60);
+    }
+    await see(f, '.fl-sum:has-text("got every one right"):has-text("Learnt today")', 'the summary');
+    await axe(f, 'Practise summary', A11Y_FOUND);
+    await f.getByRole('button', { name: 'Finish', exact: true }).click();
+    const saved = await f.evaluate(() => { const id = location.pathname.split('/').at(-1); const fs = JSON.parse(localStorage.getItem('mockfs') || '{}'); return Object.keys(fs[`sharedDocs/${id}/study/teacher1`]?.cards ?? {}).length; });
+    if (saved !== 4) throw Error(`Practise should save progress for all 4 words, saved ${saved}`);
     return s;
   },
   'Collab restores an edit after a rejected write': async b => {

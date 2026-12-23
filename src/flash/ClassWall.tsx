@@ -23,9 +23,7 @@ export function fitWall(w: number, h: number, n: number): { cols: number; rows: 
     const r = Math.max(1, Math.floor((h + GAP_PX) / (ch * 0.86 + GAP_PX)));
     if (c * r >= n) return { cols: c, rows: Math.max(1, Math.ceil(n / c)) };
   }
-  const cw = (w - GAP_PX * (cols - 1)) / cols;
   const c4 = phone ? cols : Math.min(4, cols), w4 = (w - GAP_PX * (c4 - 1)) / c4;
-  void cw;
   return { cols: c4, rows: Math.max(1, Math.floor((h + GAP_PX) / (w4 * 0.7 + GAP_PX))) };
 }
 
@@ -99,7 +97,8 @@ export function ClassWall({ cfg, cards, title, strength, opts, onClose }: { cfg:
             const covered = (hide === 'words' && !!pic) || (hide === 'pictures' && !!pic && !s.front);
             const say = () => play({ text: s.front, audio: s.frontAudio }, opts.accent);
             return (
-              <div key={c.id} className={'fl-wc' + (on ? ' on' : '') + (pic && hide !== 'pictures' ? ' has-pic' : '') + (covered ? ' covered' : '')} role="button" tabIndex={0} style={{ ['--i' as string]: i }}
+              <div key={c.id} className="fl-wcell">
+              <div className={'fl-wc' + (on ? ' on' : '') + (pic && hide !== 'pictures' ? ' has-pic' : '') + (covered ? ' covered' : '')} role="button" tabIndex={0} style={{ ['--i' as string]: i }}
                 aria-label={on ? `${s.front}: ${s.back}. Turn it back` : covered ? `Card ${at * per + i + 1}, word hidden. Turn it over` : `${s.front || 'Picture card'}. Turn it over`} onClick={() => flip(c.id)}
                 onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); flip(c.id); } }}>
                 <span className="fl-wc-in">
@@ -116,7 +115,8 @@ export function ClassWall({ cfg, cards, title, strength, opts, onClose }: { cfg:
                     {st && <i className={'fl-wl is-' + st.kind} />}
                   </span>
                 </span>
-                {s.front && !covered && <button type="button" className="fl-wsay" tabIndex={-1} aria-label={`Listen to ${s.front}`} onClick={(e) => { e.stopPropagation(); say(); }}><Speaker size={20} /></button>}
+              </div>
+              {s.front && !covered && <button type="button" className="fl-wsay" aria-label={`Listen to ${s.front}`} onClick={(e) => { e.stopPropagation(); say(); }}><Speaker size={20} /></button>}
               </div>
             );
           })}

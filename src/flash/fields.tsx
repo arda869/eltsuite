@@ -305,7 +305,7 @@ export function Design({ cfg, onChange, sample, cards = [] }: { cfg: FlashConfig
       <div className="fs-styles" role="radiogroup" aria-label="Card style">
         {STYLES.map((s) => (
           <button key={s.k} type="button" role="radio" aria-checked={cfg.look.style === s.k} className={'fs-style' + (cfg.look.style === s.k ? ' on' : '')} onClick={() => look({ style: s.k })}>
-            <FlashCard cfg={{ ...cfg, look: { ...cfg.look, style: s.k, size: 's' } }} card={demo} flipped={false} />
+            <span className="fs-style-c" ref={(el) => { if (el) el.inert = true; }}><FlashCard cfg={{ ...cfg, look: { ...cfg.look, style: s.k, size: 's' } }} card={demo} flipped={false} /></span>
             <span>{s.label}</span>
           </button>
         ))}

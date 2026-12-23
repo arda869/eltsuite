@@ -79,7 +79,7 @@ export function openers({ p, B, demo, menu }) {
     if (button) { await p.locator('.hb-pv').getByRole('button', { name: button }).click(); await rest(p, 900); }
     return wn();
   };
-  const cards = async (button) => {
+  const cards = async (top, item, sub) => {
     if (!set) set = await p.evaluate(async () => {
       const { doc, setDoc, serverTimestamp } = await import('/test/mock/firestore.ts');
       const flash = { fields: [{ id: 'word', name: 'Expression', type: 'text' }, { id: 'meaning', name: 'Meaning', type: 'text' }, { id: 'example', name: 'Example', type: 'text' }], front: ['word'], back: ['meaning', 'example'], look: { style: 'classic', font: 'serif', size: 'm', pic: 'top', align: 'center' }, answers: 'whole' };
@@ -88,7 +88,7 @@ export function openers({ p, B, demo, menu }) {
       for (let i = 0; i < 14; i++) await setDoc(doc({}, `sharedDocs/setsize/cards/c${i}`), { order: i, f: { word: 'word ' + i, meaning: 'its meaning ' + i, example: '' } });
       return 'setsize';
     });
-    await go(`${B}/doc/${set}`); await p.locator('.fs-bar').waitFor({ timeout: 30000 }); await p.getByRole('button', { name: button, exact: true }).first().click(); await wn().waitFor(); return wn();
+    await go(`${B}/doc/${set}`); await p.locator('.fl-tools').waitFor({ timeout: 30000 }); await menu(top, item); if (sub) await p.getByRole('menuitem', { name: sub }).last().click(); await wn().waitFor(); return wn();
   };
   return {
     'Add to the task': () => add(),
@@ -135,10 +135,10 @@ export function openers({ p, B, demo, menu }) {
     'Resource Hub: add to a class': () => hub('Add to a class'),
     'Resource Hub: adapt': () => hub('Adapt for my class'),
     'Resource Hub: PDF': () => hub('Download PDF'),
-    'Flashcards: import': () => cards('Import'),
-    'Flashcards: ask AI': () => cards('Ask AI'),
-    'Flashcards: fill with AI': () => cards('Fill with AI'),
-    'Flashcards: share with a class': () => cards('Share with a class'),
+    'Flashcards: import': () => cards('File', /^Import cards/),
+    'Flashcards: ask AI': () => cards('Insert', /^Make cards with AI/),
+    'Flashcards: fill with AI': () => cards('Insert', /^Fill what/),
+    'Flashcards: share with a class': () => cards('File', 'Share', /^With a class/),
     'Link to': async () => { await editor(); await p.locator('.task-editor .ProseMirror li').first().dblclick({ position: { x: 12, y: 10 } }); await p.keyboard.press('Control+k'); const d = p.getByRole('dialog', { name: 'Link', exact: true }); await d.waitFor(); return d; },
     'GIFs': async () => { await p.evaluate(async () => { const { doc, setDoc } = await import('/test/mock/firestore.ts'); await setDoc(doc({}, 'admin', 'gif'), { giphyKey: 'test-giphy-web-sdk-key' }); });
       await p.route('https://api.giphy.com/**', (r) => { const none = /zzqx/.test(r.request().url()), few = /pre/.test(r.request().url()); return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: none ? [] : Array.from({ length: few ? 2 : 24 }, (_, i) => ({ id: 'cat' + i, title: 'Happy cat', alt_text: 'Happy cat', images: { downsized: { url: 'https://media.giphy.com/media/cat-one/giphy.gif' }, fixed_width_small: { url: 'https://media.giphy.com/media/cat-one/giphy.gif' } } })) }) }); });
