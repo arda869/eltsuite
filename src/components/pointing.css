@@ -5,18 +5,25 @@
 .task-frame:has(> .pt-layer) { position: relative; }
 .pt-mark { position: absolute; left: 0; top: 0; z-index: 1; }
 .pt-mark.is-teacher { z-index: 2; }
-/* Two people on one thing: one ring round the other. */
-.pt-ring, .pt-pulse { position: absolute; inset: calc(-3px - var(--i) * 4px); border-radius: calc(8px + var(--i) * 4px); }
+/* A ring lies on the thing's own edge, with its corners and tilt; round plain words it leaves them room (pointEdge.ts).
+   Two people on one thing: one ring round the other. */
+.pt-one { position: absolute; inset: 0; rotate: var(--turn, 0deg); }
+.pt-ring, .pt-pulse { position: absolute; inset: calc(-1 * var(--oy, 0px)) calc(-1 * var(--ox, 0px)); border-radius: var(--r, 8px); }
 .pt-ring { border: 2px solid var(--c); }
-.pt-one.is-teacher .pt-ring { inset: -5px; border-width: 4px; border-radius: 10px; box-shadow: 0 0 0 4px color-mix(in srgb, var(--c) 24%, transparent), 0 0 20px 6px color-mix(in srgb, var(--c) 42%, transparent); }
+.pt-one.is-teacher .pt-ring { border-width: 4px; box-shadow: 0 0 0 4px color-mix(in srgb, var(--c) 24%, transparent), 0 0 20px 6px color-mix(in srgb, var(--c) 42%, transparent); }
 .is-spot .pt-pulse { inset: -8px; border-radius: 50%; }
 .pt-arrow { position: absolute; width: 18px; height: 18px; fill: var(--c); stroke: #fff; stroke-width: 1.6; stroke-linejoin: round; }
-.pt-one.is-teacher .pt-arrow { left: calc(100% - 8px); top: calc(100% - 8px); width: 30px; height: 30px; filter: drop-shadow(0 1px 3px rgba(0, 0, 0, .35)); }
+.pt-one.is-teacher .pt-arrow { left: calc(100% + var(--ox, 0px) - 12px); top: calc(100% + var(--oy, 0px) - 12px); width: 30px; height: 30px; filter: drop-shadow(0 1px 3px rgba(0, 0, 0, .35)); }
 .is-spot .pt-arrow, .is-spot .pt-one.is-teacher .pt-arrow { left: -3px; top: -2px; }
 .is-spot .pt-one.is-teacher .pt-arrow { filter: drop-shadow(0 0 6px var(--c)) drop-shadow(0 1px 2px rgba(0, 0, 0, .35)); }
 .pt-tags { position: absolute; left: 0; top: 0; display: flex; align-items: flex-end; gap: 4px; width: max-content; }
 .pt-tags b { overflow: hidden; max-width: 160px; padding: 0 6px; border-radius: 6px; background: var(--c); color: #fff; font: 700 11px/16px var(--sans); text-overflow: ellipsis; white-space: nowrap; }
 .pt-tags b.is-teacher { padding: 0 8px; font-size: 14px; line-height: 24px; box-shadow: 0 1px 4px rgba(0, 0, 0, .25); }
+/* Words somebody has selected: shaded line by line, the teacher's a little stronger and underlined. */
+.pt-text { --shade: 26%; position: absolute; inset: 0; z-index: 0; }
+.pt-text.is-teacher { --shade: 36%; z-index: 1; }
+.pt-shades i { position: absolute; border-radius: 2px; background: color-mix(in srgb, var(--c) var(--shade), transparent); }
+.pt-text.is-teacher .pt-shades i { box-shadow: 0 2px 0 var(--c); }
 .pt-one, .pt-tags b { transition: opacity .4s ease-out; }
 .pt-one.is-fading, .pt-tags b.is-fading { opacity: 0; }
 .pt-pulse { border: 3px solid var(--c); opacity: 0; animation: pt-pulse .6s ease-out; }

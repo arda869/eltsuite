@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObje
 import { Avatar } from './avatars';
 import { tr } from '../lib/terms';
 import { movedTo } from '../lib/copies';
-import type { Here, Pointers, Pointing } from '../lib/copyStore';
+import type { Here, Pointers, Say } from '../lib/copyStore';
 import { PointingLayer, usePointing } from './Pointing';
 import './copies.css';
 
@@ -89,7 +89,7 @@ type Flag = { uid: string; name: string; teacher: boolean; x: number; y: number;
  * the screen: someone working on another one is in the copy, but has no cursor here. `point` says what this
  * person points at; null where nothing is said (an exam).
  */
-export function CopyCursors({ body, people, self, version, onMove, sig, point, pointers }: { body: RefObject<HTMLElement>; people: Record<string, Here>; self: string; version: string; onMove: (c: Pick<Here, 'v' | 'q' | 'i' | 's'> | null) => void; sig: unknown; point: ((h: Pointing | null, version: string) => void) | null; pointers: Pointers }) {
+export function CopyCursors({ body, people, self, version, onMove, sig, point, pointers }: { body: RefObject<HTMLElement>; people: Record<string, Here>; self: string; version: string; onMove: (c: Pick<Here, 'v' | 'q' | 'i' | 's'> | null) => void; sig: unknown; point: Say | null; pointers: Pointers }) {
   const layer = useRef<HTMLDivElement>(null);
   const [flags, setFlags] = useState<Flag[]>([]);
   const [pointing, setPointing] = useState('');

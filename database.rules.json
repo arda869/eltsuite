@@ -100,6 +100,15 @@
                     "x": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 1" },
                     "y": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 1" },
                     "$other": { ".validate": false }
+                  },
+                  "t": {
+                    ".validate": "newData.hasChildren(['k', 'to', 'a', 'b', 'n'])",
+                    "k": { ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 200" },
+                    "to": { ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 200" },
+                    "a": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 1000" },
+                    "b": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 1000" },
+                    "n": { ".validate": "newData.isNumber()" },
+                    "$other": { ".validate": false }
                   }
                 }
               }

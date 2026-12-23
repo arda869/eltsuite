@@ -53,12 +53,20 @@ export async function pointingLive({ ctx, p: T, demo: d }, BASE, { axe = async (
     for (const p of [T, M, L]) { await p.locator('.task-list :is(.task-pick, button)', { hasText: title }).first().dispatchEvent('click'); await p.locator('.task-frame .task-title', { hasText: title }).waitFor(); await p.waitForTimeout(500); }
   };
   const aside = (p) => p.mouse.move(4, 4);
-  /** Whose mark lies on this thing here: its outline is round the thing itself, whatever the size of the screen. */
+  /** Whose mark lies on this thing here, whatever the size of the screen: on all of it, or round what it shows. */
   const on = (p, thing) => thing.evaluate((el) => {
     const r = el.getBoundingClientRect();
-    return [...document.querySelectorAll('.pt-mark')].filter((m) => { const b = m.getBoundingClientRect(); return getComputedStyle(m).visibility === 'visible' && Math.abs(b.left - r.left) < 2 && Math.abs(b.top - r.top) < 2 && Math.abs(b.right - r.right) < 2 && Math.abs(b.bottom - r.bottom) < 2; })
+    return [...document.querySelectorAll('.pt-mark')].filter((m) => { const b = m.getBoundingClientRect(); return getComputedStyle(m).visibility === 'visible' && b.width * b.height > r.width * r.height * 0.3 && b.left > r.left - 2 && b.top > r.top - 2 && b.right < r.right + 2 && b.bottom < r.bottom + 2; })
       .flatMap((m) => [...m.querySelectorAll('.pt-one')].filter((o) => !o.classList.contains('is-fading')).map((o) => o.dataset.who));
   });
+  /** How far this person's outline lies outside something, on each side: its outer line and its inner one. */
+  const round = (p, who, thing) => thing.evaluate((el, who) => {
+    const ring = document.querySelector(`.pt-one[data-who="${who}"] .pt-ring`), b = ring.getBoundingClientRect(), range = document.createRange();
+    range.selectNodeContents(el);
+    const own = parseFloat(getComputedStyle(el).borderTopWidth) > 0, all = own ? [el.getBoundingClientRect()] : [...range.getClientRects()].filter((r) => r.width > 2), wide = parseFloat(getComputedStyle(ring).borderTopWidth);
+    const out = [Math.min(...all.map((r) => r.left)) - b.left, Math.min(...all.map((r) => r.top)) - b.top, b.right - Math.max(...all.map((r) => r.right)), b.bottom - Math.max(...all.map((r) => r.bottom))];
+    return { most: Math.max(...out), room: Math.min(out[0], out[2]) - wide, over: Math.min(out[1], out[3]) - wide, corner: parseFloat(getComputedStyle(ring).borderTopLeftRadius) - parseFloat(getComputedStyle(el).borderTopLeftRadius) };
+  }, who);
   const sees = (p, thing, who, what) => until(p, what, async () => (await on(p, thing)).includes(who));
   const none = async (p, what) => assert.equal(await p.locator(mark).count(), 0, what);
   /** What each person has said they point at, anywhere: nothing may even be sent where it may not be seen. */
@@ -96,6 +104,10 @@ export async function pointingLive({ ctx, p: T, demo: d }, BASE, { axe = async (
   assert.deepEqual([look.hidden, look.clicks], ['true', 'none'], 'the marks can be read out or clicked');
   assert.deepEqual(await L.locator('.frame-body').evaluate((e) => [e.scrollHeight, e.scrollWidth]), tall, 'the marks move the page');
   await axe(L, 'A learner sees what others point at');
+  // An answer has no line of its own, so the outline leaves it room; the second person's goes round the first.
+  const [near, far] = [await round(L, teacher, option(L, 'To the harbour')), await round(L, mia, option(L, 'To the harbour'))];
+  assert.ok(near.room >= 7 && near.over >= 3 && near.most <= 16, 'the outline sits too close to the answer, or too far: ' + JSON.stringify(near));
+  assert.ok(far.room >= near.room + 4, 'the two outlines lie on each other: ' + JSON.stringify([near, far]));
   await option(T, 'To the harbour').hover({ position: { x: 9, y: 9 } }); await option(M, 'Before breakfast').hover(); await sees(L, option(L, 'Before breakfast'), mia, 'Mia’s mark does not move on'); await pair('ordinary-task', T, L);
   // They stop: a moment later the marks are gone, with nothing more said.
   const words = await said(mia);
@@ -109,6 +121,21 @@ export async function pointingLive({ ctx, p: T, demo: d }, BASE, { axe = async (
   const wordAt = async (p, w) => { const r = await word(p, w); await p.mouse.move(r.x + r.width / 2, r.y + r.height / 2); };
   await wordAt(T, 'breakfast');
   await until(L, 'Leo does not see the word the teacher points at', async () => { const r = await word(L, 'breakfast'); return L.locator('.pt-mark.is-teacher').evaluateAll((all, r) => all.some((m) => Math.abs(m.getBoundingClientRect().x - r.x) < 2 && Math.abs(m.getBoundingClientRect().y - r.y) < 2), r); });
+  // Selected words: the same ones are shaded on the others' screens for as long as they are selected, never on one's own.
+  const pick = async (p, from, to) => { const [a, b] = [await word(p, from), await word(p, to)]; await p.mouse.move(a.x + 1, a.y + a.height / 2); await p.mouse.down(); await p.mouse.move(b.right - 1, b.y + b.height / 2, { steps: 8 }); await p.mouse.up(); };
+  const shaded = (p, who) => p.evaluate((who) => [...document.querySelectorAll(`.pt-text[data-text="${who}"] .pt-shades i`)].map((i) => i.getBoundingClientRect().toJSON()), who);
+  const lies = async (p, who, from, to) => { const [a, b, s] = [await word(p, from), await word(p, to), await shaded(p, who)]; return s.length > 0 && Math.abs(s[0].left - a.left) < 3 && Math.abs(s.at(-1).right - b.right) < 3; };
+  await pick(T, 'walked', 'breakfast'); await pick(M, 'watched', 'boats');
+  await until(L, 'Leo does not see the words the teacher selects', () => lies(L, teacher, 'walked', 'breakfast'));
+  await until(L, 'Leo does not see the words Mia selects', () => lies(L, mia, 'watched', 'boats'));
+  await until(T, 'the teacher does not see the words Mia selects', () => lies(T, mia, 'watched', 'boats'));
+  assert.equal((await shaded(M, mia)).length, 0, 'Mia sees her own selection twice');
+  await L.waitForTimeout(3200); assert.ok(await lies(L, mia, 'watched', 'boats'), 'the shading fades while the words are still selected');
+  assert.ok(!(await said(mia)).join().includes('watched'), 'the words themselves are sent');
+  await pair('selected-words', T, L);
+  for (const p of [T, M]) { const r = await word(p, 'Where'); await p.mouse.click(r.x + 2, r.y - 4); await p.evaluate(() => getSelection().removeAllRanges()); }
+  await until(L, 'the shading stays when nothing is selected', async () => !(await L.locator('.pt-text').count()), 4000);
+  await wordAt(T, 'breakfast'); await L.locator('.pt-mark.is-teacher').waitFor();
   await aside(T);
   await until(L, 'the mark stays when the teacher leaves the task', async () => !(await L.locator('.pt-mark.is-teacher').count()), 1200);
   // Less motion: the outline alone, nothing grows.
@@ -138,6 +165,9 @@ export async function pointingLive({ ctx, p: T, demo: d }, BASE, { axe = async (
   await sees(L, square(L, 7), teacher, 'Leo does not see the square the teacher points at'); await sees(M, square(M, 7), teacher, 'Mia does not see the square the teacher points at');
   await square(M, 3).hover(); await sees(T, square(T, 3), mia, 'the teacher does not see the square Mia points at');
   await square(T, 7).hover({ position: { x: 14, y: 14 } }); await square(M, 3).hover({ position: { x: 14, y: 14 } }); await L.waitForTimeout(250); await pair('board-game', T, L);
+  // The outline has the corners of what it goes round: soft on a soft square.
+  const soft = await L.locator(`.pt-one[data-who="${mia}"] .pt-ring`).evaluate((e) => getComputedStyle(e).borderTopLeftRadius);
+  assert.ok(!/^0(px|%)?$/.test(soft), 'the outline of a soft square has square corners: ' + soft);
 
   // Random pick: the pile lights up, and the draw is seen as a click.
   await aside(M); await aside(T); await open('Card pack');

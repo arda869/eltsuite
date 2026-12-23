@@ -85,6 +85,12 @@ function caretAt(doc: Document, x: number, y: number): { node: Node; at: number 
   const r = d.caretRangeFromPoint?.(x, y);
   return r ? { node: r.startContainer, at: r.startOffset } : null;
 }
+/** The block of running text this is in. */
+function blockOf(node: Node, root: Element): Element {
+  let block = node.parentElement!;
+  while (block !== root && !block.matches(PART) && inline(block) && block.parentElement) block = block.parentElement;
+  return block;
+}
 const inside = (r: DOMRect, x: number, y: number) => x >= r.left - 1 && x <= r.right + 1 && y >= r.top - 1 && y <= r.bottom + 1;
 
 /** The control, square or cell this belongs to, if any. */
@@ -97,16 +103,19 @@ export function thingOf(target: Element, root: Element): Element | null {
   return el;
 }
 
+/** The name of something on this screen; null when it has none. */
+function nameOf(el: Element, root: Element, asPlace: boolean, more = ''): string | null {
+  const room = roomOf(el), part = el.closest(PART), at = part && roomOf(part) === room && root.contains(part) ? part : null;
+  const host = at ?? room ?? root, partAt = at ? `${partName(at)}~${partsNamed(root, room, partName(at)).indexOf(at)}` : '';
+  const k = `${room ? hash(room.getAttribute('data-point-room')!) : ''}|${partAt}|${el === host ? '' : thingName(el, host, at ?? part, room, asPlace)}|${more}`;
+  // Not counted among its like: part of something hidden, so it has no name.
+  return k.length <= LONGEST && !k.includes('~-1') ? k : null;
+}
+
 /** What is at this place of the screen, or null when there is nothing to name or nobody else may know. */
 export function pointAt(target: Element, x: number, y: number, root: Element, teacher: boolean): Pointed | null {
   if (!root.contains(target) || target.closest(HIDDEN) || (!teacher && target.closest('[data-point-own]'))) return null;
-  const name = (el: Element, asPlace: boolean, more = '') => {
-    const room = roomOf(el), part = el.closest(PART), at = part && roomOf(part) === room && root.contains(part) ? part : null;
-    const host = at ?? room ?? root, partAt = at ? `${partName(at)}~${partsNamed(root, room, partName(at)).indexOf(at)}` : '';
-    const k = `${room ? hash(room.getAttribute('data-point-room')!) : ''}|${partAt}|${el === host ? '' : thingName(el, host, at ?? part, room, asPlace)}|${more}`;
-    // Not counted among its like: part of something hidden, so it has no name.
-    return k.length <= LONGEST && !k.includes('~-1') ? k : null;
-  };
+  const name = (el: Element, asPlace: boolean, more?: string) => nameOf(el, root, asPlace, more);
   const thing = thingOf(target, root);
   if (thing) { const k = name(thing, false); return k ? { k } : null; }
   const place = (el: Element): Pointed | null => {
@@ -121,8 +130,7 @@ export function pointAt(target: Element, x: number, y: number, root: Element, te
   // Running text: the word.
   const caret = caretAt(target.ownerDocument, x, y);
   if (caret?.node.nodeType === 3 && target.contains(caret.node)) {
-    let block = caret.node.parentElement!;
-    while (block !== root && !block.matches(PART) && inline(block) && block.parentElement) block = block.parentElement;
+    const block = blockOf(caret.node, root);
     if (block !== root) {
       const all = wordsIn(block), i = all.findIndex((w) => w.node === caret.node && caret.at >= w.from && caret.at <= w.to);
       if (i >= 0 && [...rangeOf(all[i]).getClientRects()].some((r) => inside(r, x, y))) { const k = name(block, false, `${i}.${wordHash(all[i])}`); if (k) return { k }; }
@@ -182,3 +190,55 @@ export function findPointed(k: string, root: Element): Found | null {
   return near ? { el, word: rangeOf(near.w) } : null;
 }
 function splitLast(s: string): [string, number] { const i = s.lastIndexOf('~'); return i < 0 ? ['', 0] : [s.slice(0, i), Number(s.slice(i + 1))]; }
+
+/** Selected words, by their first and last word: k and to are names of words, a and b the places in them. */
+export type Selected = { k: string; to: string; a: number; b: number };
+
+/** The parts of the text nodes in a range that are words on the screen. */
+function piecesOf(range: Range): { node: Text; from: number; to: number }[] {
+  const top = range.commonAncestorContainer, within = top.nodeType === 1 ? (top as Element) : top.parentElement!;
+  return textNodes(within).filter((n) => range.intersectsNode(n)).map((node) => {
+    const from = node === range.startContainer ? range.startOffset : 0, to = node === range.endContainer ? range.endOffset : node.data.length, text = node.data.slice(from, to);
+    return { node, from: from + (text.length - text.trimStart().length), to: to - (text.length - text.trimEnd().length) };
+  }).filter((p) => p.to > p.from);
+}
+
+/** What is selected in the task, or null when nothing is, or nobody else may know. What someone selects in a box they type in is theirs. */
+export function selectedIn(sel: Selection | null, root: Element, teacher: boolean): Selected | null {
+  if (!sel?.rangeCount || sel.isCollapsed) return null;
+  const range = sel.getRangeAt(0), secret = HIDDEN + (teacher ? '' : ', [data-point-own]');
+  if (!range.intersectsNode(root)) return null;
+  const pieces = piecesOf(range).filter((p) => root.contains(p.node) && !p.node.parentElement!.closest(secret) && p.node.parentElement!.getClientRects().length);
+  const name = (node: Text, at: number) => {
+    const block = blockOf(node, root), all = wordsIn(block), i = all.findIndex((w) => w.node === node && at >= w.from && at < w.to), k = i < 0 || block === root ? null : nameOf(block, root, false, `${i}.${wordHash(all[i])}`);
+    return k && { k, at: at - all[i].from };
+  };
+  if (!pieces.length) return null;
+  const first = pieces[0], last = pieces[pieces.length - 1], from = name(first.node, first.from), to = name(last.node, last.to - 1);
+  return from && to ? { k: from.k, to: to.k, a: from.at, b: to.at + 1 } : null;
+}
+
+/** The same words on this screen, or null when they aren't here. */
+export function findSelected(s: Selected, root: Element): Range | null {
+  const from = findPointed(s.k, root)?.word, to = findPointed(s.to, root)?.word;
+  if (!from || !to) return null;
+  const range = root.ownerDocument.createRange(), at = (r: Range, n: number) => Math.min(r.endOffset, r.startOffset + n);
+  range.setStart(from.startContainer, at(from, s.a)); range.setEnd(to.startContainer, at(to, s.b));
+  return range.collapsed ? null : range;
+}
+
+/** Where its words are on the screen: one box for each line. */
+export function rectsOf(range: Range): Line[] {
+  const lines: Line[] = [];
+  for (const p of piecesOf(range)) {
+    if (p.node.parentElement!.closest(HIDDEN)) continue;
+    for (const r of rangeOf(p).getClientRects()) {
+      if (r.width < 1 || r.height < 1) continue;
+      const line = lines[lines.length - 1], mid = (r.top + r.bottom) / 2;
+      if (line && mid > line.top && mid < line.bottom && r.left - line.right < 12 && r.left >= line.left) { line.right = Math.max(line.right, r.right); line.top = Math.min(line.top, r.top); line.bottom = Math.max(line.bottom, r.bottom); }
+      else lines.push({ left: r.left, top: r.top, right: r.right, bottom: r.bottom });
+    }
+  }
+  return lines;
+}
+type Line = { left: number; top: number; right: number; bottom: number };

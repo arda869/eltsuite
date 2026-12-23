@@ -91,6 +91,13 @@ try {
   await assertFails(set(ref(leo, `${at}/c/g-1/p/mia/h`), { k: 'a', n: 1 }));
   await assertSucceeds(update(ref(owner, `${at}/c/g-1/p/teacher`), { n: 'Teacher', teacher: true, h: { k: 'a', n: 1 } }));
   await assertSucceeds(update(ref(mia, `${at}/c/g-1/p/mia`), { h: null }));
+  // Selected words: the names of the first and last, never the words.
+  const words = { k: '|b0~0||1.abcd', to: '|b0~0||4.efgh', a: 0, b: 3, n: 1 };
+  await assertSucceeds(update(ref(mia, `${at}/c/g-1/p/mia`), { v: 't1', t: words }));
+  await assertFails(update(ref(mia, `${at}/c/g-1/p/mia`), { t: { ...words, said: 'the answer' } }));
+  await assertFails(update(ref(mia, `${at}/c/g-1/p/mia`), { t: { ...words, to: 'x'.repeat(201) } }));
+  await assertFails(update(ref(mia, `${at}/c/g-1/p/mia`), { t: { k: 'a', n: 1 } }));
+  await assertSucceeds(update(ref(mia, `${at}/c/g-1/p/mia`), { t: null }));
   // A person who has gone is not brought back by a last movement.
   await assertSucceeds(set(ref(mia, `${at}/c/g-1/p/mia`), null));
   await assertFails(update(ref(mia, `${at}/c/g-1/p/mia`), { h: { k: 'a', n: 8 } }));
