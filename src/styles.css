@@ -1057,6 +1057,8 @@ a.btn.primary { color: #ffffff; }
 .dc-mistake { flex-direction: row; gap: 10px; font-size: 13px; }
 .dc-mistake .dc-k { color: var(--wrong); }
 .def-pop { position: absolute; z-index: 40; width: 380px; max-height: 70vh; overflow: auto; background: var(--paper); border: 1px solid rgba(0,0,0,0.08); border-radius: 14px; box-shadow: 0 18px 40px -14px rgba(0,0,0,0.25); padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; font-family: var(--sans); }
+/* Over the settings beside what was clicked (.el-win, 61). */
+.def-pop.def-pop { z-index: 62; }
 .def-pop:not(.link-pop) { height: min(560px, 70vh); scrollbar-gutter: stable; }
 .def-pop-head { display: flex; align-items: baseline; gap: 10px; }
 /* The definition panel inside a definition card's Settings: the same fields, the same spacing. */
@@ -7388,6 +7390,9 @@ input.dg-cell-label:focus { outline: none; }
 .hm-dates.ph-done { color: var(--soft); }
 .lib-name input { width: 280px; height: 38px; padding: 0 12px; border: 1px solid var(--hair-strong); border-radius: 10px; background: var(--paper); font: 14px var(--sans); }
 .lib-name input { width: 280px; height: 38px; padding: 0 12px; border: 1px solid var(--hair-strong); border-radius: 10px; background: var(--paper); font: 14px var(--sans); }
+/* The search stays at the top of its list. */
+.sel-list .sel-q[type="search"] { position: sticky; top: 0; z-index: 1; box-shadow: 0 -4px 0 6px var(--sel-bg, var(--card, #fff)) !important; }
+.sel-list:has(> * .sel-q[type="search"], > .sel-q[type="search"]) { scroll-padding-top: 44px; }
 .sel-q { width: calc(100% - 8px); margin: 2px 4px 6px; height: 34px; padding: 0 10px; border: 1px solid var(--hair-strong); border-radius: 8px; font: 14px var(--sans); background: var(--paper); color: var(--ink); box-sizing: border-box; }
 .sel-none { display: block; padding: 8px 12px; font-size: 13px; color: var(--muted); }
 .oc-form { display: grid !important; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; align-items: end; }

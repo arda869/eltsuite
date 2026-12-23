@@ -19,7 +19,7 @@
 .vx :is(.vx-fields, .vx-side-body) :is(input:not([type='range'], [type='checkbox'], [type='radio'], [type='color']), textarea) { box-sizing: border-box; width: 100%; min-width: 0; min-height: 36px; padding: 8px 12px; border: 1px solid var(--studio-edge); border-radius: 8px; background: var(--studio-field); color: var(--studio-ink); font: 13px var(--sans); }
 .vx .vx-fields textarea { resize: vertical; font: 14px/1.5 var(--serif); }
 .vx .nsel > .sel { min-width: 0; width: 100%; min-height: 36px; border-color: var(--studio-edge); background: var(--studio-field); color: var(--studio-ink); }
-.vx .sel-list { --menu-hover: var(--menu-hover-dark); border: 1px solid var(--studio-edge); background: #292623; color: var(--studio-ink); }
+.vx .sel-list { --sel-bg: #292623; --menu-hover: var(--menu-hover-dark); border: 1px solid var(--studio-edge); background: #292623; color: var(--studio-ink); }
 .vx .sel-list .sel-o { color: var(--studio-ink); }
 .vx .sel-list .sel-q { border-color: var(--studio-edge); background: var(--studio-field); color: var(--studio-ink); }
 .vx :is(input[type='checkbox'], input[type='radio'], input[type='range']) { accent-color: var(--accent); }
