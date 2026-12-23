@@ -1,0 +1,28 @@
+/* Word files: opening one with a password, choosing what a download keeps, and comparing two documents. */
+.wf-pass { display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: end; margin: 4px 0 8px; }
+.wf-pass .field input { height: 36px; box-sizing: border-box; }
+.wf-pass .btn { height: 36px; }
+.wf-pass p { grid-column: 1 / -1; margin: 0; }
+.wf-wrong { color: var(--danger, #b3261e); font: 14px/1.5 var(--sans); }
+@media (max-width: 480px) { .wf-pass { grid-template-columns: 1fr; } }
+.cm-from { display: block; margin-top: 2px; color: var(--ink-soft, #66615b); font: 12px/1.4 var(--sans); }
+.wn.wf-win .wn-body { display: flex; flex-direction: column; gap: 16px; }
+.wf-win fieldset { border: 0; margin: 0; min-width: 0; }
+.wf-two { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.wf-two legend { grid-column: 1 / -1; }
+.wf-lock { padding: 0 12px; display: grid; grid-template-columns: 1fr 1fr; gap: 8px 12px; }
+.wf-lock legend { padding: 0; margin-bottom: 8px; font: 600 12.5px var(--sans); color: var(--ink); }
+.wf-lock .field { margin: 0; min-width: 0; } .wf-lock .field input { width: 100%; height: 36px; box-sizing: border-box; }
+.wf-lock p { grid-column: 1 / -1; margin: 0; min-height: 3em; }
+.wn.wf-cmp { --wn-h: 600px; }
+.wf-tabs { display: flex; gap: 4px; padding: 4px; border-radius: 12px; background: var(--tint); }
+.wf-tabs button { flex: 1; height: 36px; border: 0; border-radius: 9px; background: none; color: var(--ink); font: 600 14px var(--sans); cursor: pointer; }
+.wf-tabs button[aria-selected='true'] { background: var(--card, #fff); }
+.wf-tabs button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.wf-cmp input[type="search"] { flex: none; width: 100%; height: 36px; box-sizing: border-box; padding: 0 12px; border: 1px solid var(--line, #d6d3cd); border-radius: 10px; background: var(--card, #fff); color: var(--ink); }
+.wf-list { flex: 1; min-height: 120px; overflow-y: auto; display: flex; flex-direction: column; gap: 4px; }
+.wf-row { align-items: center; } .wf-row input { margin: 0; flex: none; } .wf-row > span { min-width: 0; } .wf-row b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wf-row.on { background: var(--tint); }
+.wf-first, .wf-win .wf-wrong { margin: 0; }
+.wf-done { margin: 0; font: 15px/1.6 var(--sans); } .wf-done ul { padding-left: 20px; }
+:root[data-theme='dark'] :is(.sg-ins, .sg-del) { color: color-mix(in srgb, var(--sg) 45%, #fff); }

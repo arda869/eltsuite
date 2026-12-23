@@ -19,13 +19,13 @@ await withDocument(async ({ d, editor, text, set, at, menu, shot, print, word, c
   await editor((e) => e.commands.undo()); await until(async () => { const a = await box('We use the present'); return (a.bg === 'rgba(0, 0, 0, 0)' && a.l === 'solid') || a; }, 'undo'); await editor((e) => e.commands.redo());
 
   // 2. One side only.
-  await at('A line under'); await section.getByRole('radio', { name: 'Bottom', exact: true }).click(); await choose('Line', 'Double');
+  await at('A line under'); await section.getByRole('radio', { name: 'Bottom side', exact: true }).click(); await choose('Line', 'Double');
   await until(async () => { const a = await box('A line under'); return (a.b === 'double' && a.t === 'none' && a.l === 'none') || a; }, 'a line under');
   await shot('box-pane');
 
   // 3. A box that goes on to the next page is open between them, and no colour falls on the desk.
   await editor((e) => { let pos = 0; e.state.doc.forEach((n, off) => { if (n.attrs.keepLines === false) pos = off + 5; }); e.chain().setTextSelection(pos).focus().run(); });
-  await section.getByRole('radio', { name: 'All', exact: true }).click(); await choose('Line', 'Solid'); await section.getByRole('radio', { name: 'Yellow', exact: true }).click();
+  await section.getByRole('radio', { name: 'All sides', exact: true }).click(); await choose('Line', 'Solid'); await section.getByRole('radio', { name: 'Yellow', exact: true }).click();
   await d.locator('.cd-host .pg-split-box').waitFor();
   const gap = await d.evaluate(() => { const p = document.querySelector('.cd-host .pg-split-box'); p.scrollIntoView({ block: 'center' }); const b = [...document.querySelectorAll('.pg-break')].map((x) => x.getBoundingClientRect()).find((r) => { const q = p.getBoundingClientRect(); return r.top > q.top && r.top < q.bottom; }); return b && { over: document.elementsFromPoint(b.left + 200, b.top + 12).includes(p) }; });
   assert.deepEqual(gap, { over: false }, 'the box is not between the pages');

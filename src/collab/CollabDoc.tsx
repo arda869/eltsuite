@@ -91,6 +91,10 @@ import { useToolGate } from '../lib/toolbarPrefs';
 import { newId } from '../lib/tasks';
 import { UiIcon } from '../components/UiIcon';
 import { claimStart, collabRef, setLock, watchFlags } from './provider';
+import { CompareWindow } from './word/CompareWindow';
+import { DownloadWindow, reviewIn, reviewWords, type Review } from './word/DownloadWindow';
+import { colorOf } from './people';
+import { applyStart, forgetStart, unpackStart } from './word/start';
 import { CommentMark, commentSpots, listSuggestions, resolveAll, resolveSuggestion, SuggestDel, SuggestIns, Suggestions, type Author, type CollabMode } from './suggest';
 import { downloadDocx, wordCount, documentStats, printDoc, exportForRole, EXPORT_DEFAULT, FONTS, type ExportOpts } from './export';
 import { CiteTool, useCiteStyle } from '../editor/Cite';
@@ -123,12 +127,7 @@ const DOC_OWN_TOOLS = ['orderedList'] as const;
 // A document the class writes together, live: everyone's cursor and name, editing,
 // suggesting (changes others accept or reject) and comments, as in Google Docs.
 
-const COLORS = ['#3d6fb6', '#7a5cb8', '#c7772f', '#b8508f', '#4f6b7a', '#a8861a', '#4a55a8', '#8a6a4a', '#2f7f95', '#9a5b2e'];
-export const colorOf = (uid: string) => {
-  let h = 0;
-  for (const ch of uid) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
-  return COLORS[h % COLORS.length];
-};
+export { colorOf };
 export const MODE_LABEL: Record<CollabMode, { label: string; about: string; icon: string }> = {
   edit: { label: 'Editing', about: 'Change the text directly', icon: 'edit' },
   suggest: { label: 'Suggesting', about: 'Suggest changes and add comments. Others accept or reject them.', icon: 'discuss' },
@@ -232,6 +231,7 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
   const [toc, setToc] = useState(false);
   const [viewEl, setViewEl] = useState<HTMLDivElement | null>(null);
   const [pdfError,setPdfError] = useState('');
+  const [fileFor, setFileFor] = useState<{ doc: JSONContent; name: string; review: Review | null } | null>(null), [comparing, setComparing] = useState(false);
   const [pdfPrev, setPdfPrev] = useState<{ bytes: Uint8Array; name: string } | null>(null);
   useEffect(() => {
     if (!allowed.includes(mode)) setMode(allowed[0] ?? 'view');
@@ -483,13 +483,18 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
     session.provider.whenSynced(async () => {
       setSynced(true);
       beNew.current();
-      if (!template || tabId !== 'default' || session.doc.getXmlFragment('default').length > 0) return;
-      if (await claimStart(docKey))
-        editor
-          .chain()
-          .command(({ tr }) => (tr.setMeta('collab-ok', true), true))
-          .setContent(template)
-          .run();
+      if (!template || tabId !== 'default') return;
+      const word = typeof template === 'string' ? unpackStart(template) : null;
+      const forget = () => { if (word?.start && live.current.mode === 'edit' && mediaSpace?.startsWith('doc:')) forgetStart(session.provider, mediaSpace.slice(4)); };
+      if (session.doc.getXmlFragment('default').length > 0) return forget();
+      if (!(await claimStart(docKey))) return;
+      // From a Word file: its page, headers and comments come with its text (word/start.ts).
+      editor
+        .chain()
+        .command(({ tr }) => (tr.setMeta('collab-ok', true), true))
+        .setContent(word?.html ?? template, false, word?.start ? { preserveWhitespace: 'full' } : undefined)
+        .run();
+      if (word?.start) { await applyStart(session.doc, docKey, word.start, me.uid); forget(); }
     });
     const aw = session.provider.awareness;
     const f = () => {
@@ -594,7 +599,7 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
   const quote = sel.empty ? '' : editor.state.doc.textBetween(sel.from, sel.to, ' ').slice(0, 160);
 
   // The document as a PDF, opened in the viewer to save in My Files or download.
-  const makePdf = async (o: ExportOpts) => {
+  const makePdf = async (o: ExportOpts, password = '') => {
     o = exportForRole(o, !!teacher);
     setPdfError('');
     try {
@@ -602,12 +607,19 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
       const content = allTabsJSON(session.doc, (f) => yXmlFragmentToProsemirrorJSON(f)) as JSONContent;
       await prepareDocumentPrint(content, mediaSpace || classId);
       const bytes = await htmlToPdf(docBodyHtml(content, title, o), needsLogo(o.layout) ? await orgMark() : null, o.layout, title, { author: author0, space: mediaSpace || classId });
+      if (password) return saveBytes(await (await import('./word/pdfLock')).lockPdf(bytes, password), title || 'Document');
       setPdfPrev({ bytes, name: title || 'Document' });
     } catch (e) {
+      if (password) throw e;
       setPdfError('We couldn’t make the PDF just now. Try the download again.');
       console.error(e);
     }
   };
+  // A Word file can keep comments and suggestions, for people who can comment here (word/DownloadWindow.tsx).
+  const mayReview = allowed.some((m) => m !== 'view');
+  const reviewOf = (json: JSONContent): Review | null => { const r = mayReview ? reviewIn(json, threads) : null; return r && (r.comments || r.suggestions) ? r : null; };
+  const wordFile = (json: JSONContent, name: string, keep: boolean, password = '', o: ExportOpts = { ...EXPORT_DEFAULT, author: author0, space: mediaSpace || classId, layout: fullLayout }) => downloadDocx(json, name, exportForRole({ ...o, style: citeStyle, review: keep ? { threads } : undefined }, !!teacher, mayReview), password);
+  const downloadWord = (json: JSONContent, name: string) => { const review = reviewOf(json); if (review) setFileFor({ doc: json, name, review }); else void wordFile(json, name, false); };
   const startComment = () => {
     if (!quote) return;
     setDraft({ quote });
@@ -845,6 +857,8 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
       {personAt && <PersonCard p={personAt.p} r={personAt.r} me={me.uid} onClose={() => setPersonAt(null)} />}
       {picFor && <PictureDialog editor={picFor} classId="" onClose={() => setPicFor(null)} />}
       {pdfError && <p role="alert">{pdfError}</p>}
+      {fileFor && <DownloadWindow start="word" keepFirst={!!teacher} review={fileFor.review} onClose={() => setFileFor(null)} onDownload={(c) => (c.kind === 'word' ? wordFile(fileFor.doc, fileFor.name, c.keep, c.password) : makePdf({ ...EXPORT_DEFAULT, author: author0, space: mediaSpace || classId, style: citeStyle, layout: fullLayout }, c.password))} />}
+      {comparing && <CompareWindow doc={session.doc} docKey={docKey} title={title} me={{ uid: me.uid, name: author.name }} schema={editor.schema} here={() => editor.getJSON()} onClose={() => setComparing(false)} />}
       {pdfPrev && <PdfPreview bytes={pdfPrev.bytes} name={pdfPrev.name} onClose={() => setPdfPrev(null)} />}
     </>
   );
@@ -1017,7 +1031,7 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
             <UiIcon name={flags.lock ? 'lock' : 'unlock'} size={14} /> {flags.lock ? 'Locked' : 'Lock'}
           </button>
         )}
-        {(teacher || canDownload) && <DownloadMenu teacher={!!teacher} size={layout.sized ? layout.pt : undefined} onExport={(kind, o) => (kind === 'word' ? void downloadDocx(editor.getJSON(), title, exportForRole({ ...o, style: citeStyle, layout: page ? fullLayout : undefined }, !!teacher)) : void makePdf({ ...o, style: citeStyle, layout: page ? fullLayout : undefined }))} />}
+        {(teacher || canDownload) && <DownloadMenu teacher={!!teacher} review={() => reviewOf(editor.getJSON())} size={layout.sized ? layout.pt : undefined} onExport={(kind, o, keep) => (kind === 'word' ? void wordFile(editor.getJSON(), title, keep, '', { ...o, layout: page ? fullLayout : undefined }) : void makePdf({ ...o, style: citeStyle, layout: page ? fullLayout : undefined }))} />}
         
         {page && (
           <button type="button" className={'cd-icon cd-cmt' + (notesShown ? ' on' : '')} aria-pressed={notesShown} onClick={toggleNotes} aria-label="Comments and suggestions" data-tip="Comments and suggestions">
@@ -1041,9 +1055,10 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
           { label: 'Version history…', icon: 'history', run: history.open },
           'sep',
           { label: 'Download', icon: 'download', disabled: !(teacher || canDownload), items: [
-            { label: tabs.length > 1 ? 'Word document (all tabs)' : 'Word document (.docx)', icon: 'word', run: () => void downloadDocx(wholeDoc(), title, exportForRole({ ...EXPORT_DEFAULT, author: author0, space: mediaSpace || classId, style: citeStyle, layout: fullLayout }, !!teacher)) },
-            ...(tabs.length > 1 ? [{ label: 'Word document (this tab)', icon: 'word', run: () => void downloadDocx(editor.getJSON(), `${title} – ${tabs.find((t) => t.id === tabId)?.title ?? ''}`, exportForRole({ ...EXPORT_DEFAULT, author: author0, space: mediaSpace || classId, style: citeStyle, layout: fullLayout }, !!teacher)) }] : []),
+            { label: tabs.length > 1 ? 'Word document (all tabs)' : 'Word document (.docx)', icon: 'word', run: () => downloadWord(wholeDoc(), title) },
+            ...(tabs.length > 1 ? [{ label: 'Word document (this tab)', icon: 'word', run: () => downloadWord(editor.getJSON(), `${title} – ${tabs.find((t) => t.id === tabId)?.title ?? ''}`) }] : []),
             { label: tabs.length > 1 ? 'PDF, searchable (all tabs)' : 'PDF, searchable', icon: 'pdf', run: () => void makePdf({ ...EXPORT_DEFAULT, author: author0, space: mediaSpace || classId, style: citeStyle, layout: fullLayout }) },
+            { label: 'With a password…', icon: 'password', keys: ['protect', 'encrypt', 'lock'], run: () => setFileFor({ doc: wholeDoc(), name: title, review: reviewOf(wholeDoc()) }) },
             { label: 'Plain text (.txt)', icon: 'plainText', run: () => downloadText(editor.getText({ blockSeparator: '\n\n' }), title) },
           ] },
           { label: tabs.length > 1 ? 'Print (all tabs)' : 'Print', icon: 'print', disabled: !(teacher || canDownload), run: () => printDoc(wholeDoc(), title, exportForRole({ ...EXPORT_DEFAULT, author: author0, space: mediaSpace || classId, style: citeStyle, layout: fullLayout }, !!teacher), editor.view.dom) },
@@ -1198,6 +1213,7 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
               { label: `Accept all (${sugg.length})`, icon: 'accept', run: () => editor.view.dispatch(resolveAll(editor.state, true)) },
               { label: `Reject all (${sugg.length})`, icon: 'reject', run: () => editor.view.dispatch(resolveAll(editor.state, false)) }] : []),
           ] },
+          ...(teacher ? [{ label: 'Compare documents…', icon: 'compare' as const, keys: ['differences', 'versions', 'changes'], run: () => setComparing(true) }] : []),
           { label: 'Contributions', icon: 'contributions', run: () => showNotes('people') },
           'sep',
           { label: 'Check accessibility…', icon: 'accessibility', keys: ['alternative text', 'alt text', 'contrast', 'headings', 'screen reader'], run: a11y.open },
@@ -1449,7 +1465,10 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
   return big ? createPortal(<div className="cd-overlay">{body}</div>, document.body) : body;
 }
 
-function DownloadMenu({ onExport, teacher, size }: { size?: number; onExport: (kind: 'word' | 'pdf', o: ExportOpts) => void; teacher: boolean }) {
+const saveBytes = (bytes: Uint8Array, name: string) => { const u = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' })), a = document.createElement('a'); a.href = u; a.download = `${name.replace(/[\\/:*?"<>|]+/g, ' ').trim() || 'Document'}.pdf`; a.click(); window.setTimeout(() => URL.revokeObjectURL(u), 60_000); };
+
+function DownloadMenu({ onExport, teacher, size, review }: { size?: number; onExport: (kind: 'word' | 'pdf', o: ExportOpts, keep: boolean) => void; teacher: boolean; review: () => Review | null }) {
+  const [keep, setKeep] = useState(false);
   const [open, setOpen] = useState<'' | 'menu' | 'word' | 'pdf'>('');
   const [o, setO] = useState<ExportOpts>(() => {
     try {
@@ -1469,13 +1488,14 @@ function DownloadMenu({ onExport, teacher, size }: { size?: number; onExport: (k
     document.addEventListener('mousedown', close);
     return () => document.removeEventListener('mousedown', close);
   }, [open]);
+  const kept = open === 'word' ? review() : null;
   const go = () => {
     try {
       localStorage.setItem('ll.exportOpts', JSON.stringify({ ...o, v: 2 }));
     } catch {
       /* fine */
     }
-    onExport(open as 'word' | 'pdf', o);
+    onExport(open as 'word' | 'pdf', o, keep);
     setOpen('');
   };
   return (
@@ -1535,6 +1555,9 @@ function DownloadMenu({ onExport, teacher, size }: { size?: number; onExport: (k
           </label>
           {teacher && <label className="check-row">
             <input type="checkbox" checked={o.answerKey !== false} onChange={(e) => setO({ ...o, answerKey: e.target.checked })} /> Answer key at the end, when there are questions
+          </label>}
+          {open === 'word' && kept && <label className="check-row">
+            <input type="checkbox" checked={keep} onChange={(e) => setKeep(e.target.checked)} /> Keep comments and suggestions ({reviewWords(kept)})
           </label>}
           <button type="button" className="btn primary small-btn" onClick={go}>
             Download

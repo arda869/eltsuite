@@ -11,7 +11,8 @@ import { ySyncPluginKey } from 'y-prosemirror';
 export type Author = { by: string; name: string; color: string };
 export type CollabMode = 'edit' | 'suggest' | 'comment' | 'view';
 
-const authorAttrs = { by: { default: '' }, name: { default: '' }, color: { default: '' } };
+// `block`: the whole paragraph came or went, so it goes with its words (Compare, and changes from a Word file).
+const authorAttrs = { by: { default: '' }, name: { default: '' }, color: { default: '' }, block: { default: null } };
 
 export const SuggestIns = Mark.create({
   name: 'suggestIns',
@@ -26,7 +27,7 @@ export const SuggestDel = Mark.create({
   inclusive: false,
   excludes: 'suggestIns',
   addAttributes: () => authorAttrs,
-  parseHTML: () => [{ tag: 'del[data-s]' }],
+  parseHTML: () => [{ tag: 'del[data-s]', priority: 60 }],
   renderHTML: ({ HTMLAttributes }) => ['del', { 'data-s': '', class: 'sg-del', title: `${HTMLAttributes.name} suggests deleting this`, style: `--sg:${HTMLAttributes.color}` }, 0],
 });
 export const CommentMark = Mark.create({
@@ -177,12 +178,32 @@ export function listSuggestions(doc: PMNode): Suggestion[] {
   return out;
 }
 
+// Takes words out, and the paragraph (list item, row) that only held them when they were all of it.
+function take(tr: Transaction, from: number, to: number) {
+  let whole = true;
+  tr.doc.nodesBetween(from, to, (n) => { if (n.isInline && !n.marks.some((m) => m.attrs.block)) whole = false; });
+  tr.delete(from, to);
+  let $p = tr.doc.resolve(from);
+  if (!whole || !$p.parent.isTextblock || $p.parent.content.size) return;
+  let d = $p.depth;
+  const cell = (n: PMNode) => n.type.name === 'tableCell' || n.type.name === 'tableHeader';
+  while (d > 1 && $p.node(d - 1).childCount === 1 && !cell($p.node(d - 1))) d--;
+  if (d > 1 && cell($p.node(d - 1)) && $p.node(d - 1).childCount === 1) {
+    // A cell stays, empty, until its whole row is.
+    const row = $p.node(d - 2);
+    if (row.textContent || row.childCount < 1) return;
+    d = $p.node(d - 3).childCount === 1 ? d - 3 : d - 2;
+  }
+  if ($p.node(d - 1).childCount === 1) return; // the last paragraph of a document or a box
+  tr.delete($p.before(d), $p.after(d));
+}
+
 export function resolveSuggestion(state: EditorState, s: Pick<Suggestion, 'kind' | 'from' | 'to'>, accept: boolean): Transaction {
   const { ins, del } = types(state);
   const tr = state.tr;
   const keep = (s.kind === 'ins') === accept;
   if (keep) tr.removeMark(s.from, s.to, s.kind === 'ins' ? ins : del);
-  else tr.delete(s.from, s.to);
+  else take(tr, s.from, s.to);
   return tr.setMeta('collab-ok', true);
 }
 
@@ -193,7 +214,7 @@ export function resolveAll(state: EditorState, accept: boolean): Transaction {
   [...list].reverse().forEach((s) => {
     const keep = (s.kind === 'ins') === accept;
     if (keep) tr.removeMark(s.from, s.to, s.kind === 'ins' ? ins : del);
-    else tr.delete(s.from, s.to);
+    else take(tr, s.from, s.to);
   });
   return tr.setMeta('collab-ok', true);
 }
