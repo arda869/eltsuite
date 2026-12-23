@@ -6,8 +6,8 @@
 .ca-board .pa-road { position: absolute; }
 .ca-board .ca-sq { position: absolute; z-index: 1; box-sizing: border-box; border: 1.5px solid var(--pa-edge); border-radius: min(14px, 16%); background: var(--paper); color: var(--ink); font: 500 var(--sqf, 14px)/1.22 var(--serif); transition: box-shadow .25s; }
 .ca-board .ca-sq.special { border-width: 2.6px; }
-.ca-board .ca-sq.t.l { border-top-left-radius: 45%; } .ca-board .ca-sq.t.r { border-top-right-radius: 45%; }
-.ca-board .ca-sq.b.l { border-bottom-left-radius: 45%; } .ca-board .ca-sq.b.r { border-bottom-right-radius: 45%; }
+.ca-board .ca-sq.t.l { border-top-left-radius: 36%; } .ca-board .ca-sq.t.r { border-top-right-radius: 36%; }
+.ca-board .ca-sq.b.l { border-bottom-left-radius: 36%; } .ca-board .ca-sq.b.r { border-bottom-right-radius: 36%; }
 .ca-sq-n { position: absolute; font: 800 14px/1 var(--sans); font-variant-numeric: tabular-nums; color: var(--pa-edge); }
 .ca-board .pa-counter-slot { position: absolute; box-sizing: border-box; border: 1px dashed var(--pa-quiet); border-radius: 50%; }
 .ca-sq-icon { display: block; --pa-edge: var(--accent-text); }
@@ -143,5 +143,5 @@
    lets it be, so the whole board shows. */
 .ca-board-typed, .react-renderer:has(> .ca-board-typed) { max-width: 820px; }
 .ca-board-typing :is(.ca-run, .ca-turn, .ca-head, .as-side) { display: none; }
-.ca .ca-board-typing .ca-board-wrap.bg { grid-template-columns: minmax(0, 1fr); }
-.ca .ca-board-typing .bg .bg-board { aspect-ratio: auto; height: clamp(320px, calc(100dvh - 470px), 480px); }
+.ca-board-typing .ca .ca-board-wrap.bg { grid-template-columns: minmax(0, 1fr); }
+.ca-board-typing .ca:not([data-fit]) .ca-board-wrap.bg .bg-board { aspect-ratio: auto; height: clamp(400px, calc(100dvh - 470px), 480px); }
