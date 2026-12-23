@@ -37,23 +37,14 @@ try {
  const words=l=>l.evaluateAll(list=>list.map(e=>(e.getAttribute('aria-label')||e.textContent||'').replace(/\s+/g,' ').trim()).filter(Boolean));
 
  // What every element's tab and small bar must be.
- // alone: the task has nothing for the pane (no “Teach live” to stand beside), so on a wide screen the same
- // settings stand at the right by themselves, in the page's margin, under the element's name.
- async function wholeTab(name,what,alone=false){
-  if(alone){
-   const sheet=p.locator('.el-win.el-sheet');await steady(bar);
-   // They stand there by themselves only when the chosen element is clear of their place; else “Settings” opens them.
-   const room=await p.evaluate(()=>document.querySelector('.ProseMirror .el-lift').getBoundingClientRect().right<=innerWidth-316);
-   assert.equal(await sheet.count()>0,room,`${what}: the settings ${room?'do not open beside the element':'open over the element'}`);
-   if(!room)await bar.getByRole('button',{name:'Settings',exact:true}).click();
-   await sheet.waitFor();assert.equal((await sheet.locator('.el-name').innerText()).trim(),name,what+': the settings are named after the element');
-   assert.equal(await p.locator('.el-tabs').count(),0,what+': tabs show although the task has nothing for the pane');
-  } else {
-   await tab.waitFor();assert.equal((await tab.innerText()).trim(),name,what+': the tab is named after the element');
-   assert.deepEqual(await words(p.locator('.el-tabs [role="tab"]')),['Teach live',name],what+': the pane has two tabs');
-   await p.locator('.task-side.folds .el-win.in-tab').waitFor();
-  }
-  const pane=await steady(alone?p.locator('.el-win.el-sheet'):side),b=await steady(bar),view=p.viewportSize();
+ // A task with nothing to set keeps its pane, which says so: its elements' settings are a tab there like any other
+ // (they stood by themselves in the page's margin before the pane stayed).
+ async function wholeTab(name,what){
+  await tab.waitFor();assert.equal((await tab.innerText()).trim(),name,what+': the tab is named after the element');
+  assert.deepEqual(await words(p.locator('.el-tabs [role="tab"]')),['Teach live',name],what+': the pane has two tabs');
+  await p.locator('.task-side.folds .el-win.in-tab').waitFor();
+  assert.equal(await p.locator('.el-win.el-sheet').count(),0,what+': the settings also stand by themselves, outside the pane');
+  const pane=await steady(side),b=await steady(bar),view=p.viewportSize();
   assert.ok(pane.width>=299.5,`${what}: the pane is ${pane.width} px, under 300`);
   assert.ok(b.x>=0&&b.y>=0&&b.x+b.width<=view.width&&b.y+b.height<=view.height,what+': the small bar is outside the screen');
   const b2=await steady(bar);assert.ok(b2.x+b2.width<=pane.x+1,what+': the small bar is under the settings');
@@ -118,7 +109,7 @@ try {
  await open('Tab picture');
  const img=p.locator('img[alt^="A red circle"]:visible').first();await clickMid(img);await p.waitForTimeout(500);
  if(!await bar.count())await clickMid(p.locator('.task-editor img[alt^="A red circle"]').first());
- assert.deepEqual(await wholeTab('Picture','picture',true),['Size','Replace']);
+ assert.deepEqual(await wholeTab('Picture','picture'),['Size','Replace']);
  // One Size group in the tab: the named size, then the exact one for screen and paper. A size typed by hand reads “Custom”.
  {const look=await win.locator('.el-sec').filter({has:p.locator('.pic-size-preset')}).evaluate(el=>[...el.querySelectorAll('.el-label')].map(e=>e.textContent.trim()));
   assert.deepEqual(look.slice(0,2),['Size','Exact size for'],'picture: the size is not one group: '+look.join(', '));
@@ -130,9 +121,9 @@ try {
  await bar.getByRole('button',{name:'Replace',exact:true}).click();const add=p.getByRole('dialog',{name:'Replace the picture'});await add.waitFor();await p.keyboard.press('Escape');await add.waitFor({state:'detached'});
  console.log('PASS a picture: Size and Replace on the bar, and in the tab');
  await p.keyboard.press('Escape');
- // On a wide screen the margin holds them: they open with the picture, and nothing of the task is covered.
+ // On a wide screen too they are the pane's tab, and nothing of the task is covered.
  await p.setViewportSize({width:1900,height:900});await p.waitForTimeout(500);
- await clickMid(p.locator('.task-editor img[alt^="A red circle"]').first());await wholeTab('Picture','picture, wide screen',true);
+ await clickMid(p.locator('.task-editor img[alt^="A red circle"]').first());await wholeTab('Picture','picture, wide screen');
  await p.keyboard.press('Escape');await p.setViewportSize({width:1440,height:900});await p.waitForTimeout(500);
 
  // 3. A board game: the chosen square first, then the whole board. No bar stands over the square.
@@ -171,7 +162,7 @@ try {
  await p.keyboard.press('Escape');
  await open('Tab table');
  await p.locator('.task-editor td').first().click();await bar.waitFor();
- assert.deepEqual(await wholeTab('Table','table',true),['Add a row','Add a column']);
+ assert.deepEqual(await wholeTab('Table','table'),['Add a row','Add a column']);
  {const rows=await p.locator('.task-editor tr').count();await bar.getByRole('button',{name:'Add a row',exact:true}).click();await p.waitForFunction(n=>document.querySelectorAll('.task-editor tr').length===n+1,rows);}
  console.log('PASS multiple choice (Add an option, Mark the answer) and a table (Add a row, Add a column)');
  await p.keyboard.press('Escape');await p.keyboard.press('Escape');
