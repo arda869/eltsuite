@@ -8,6 +8,7 @@ import { newMini, type MiniItem, type MiniKind } from '../src/minigames/model';
 
 // One minigame on a page of its own, for test/minigames-player.mjs and for pictures.
 // &recorded=ship|sheep gives these words a recording: a short tone, asked for by its id (window.miniAsked).
+// window.miniClock stands in for the time, for a picture of one moment.
 // ?game= &words=a:clue|b:clue &time= &lives= &shuffle=0 &rush=0 &sound=0 &seed= &fill=1 &start=1
 /** A fifth of a second of sound, as a data URL. */
 const tone = () => { const n = 1600, b = new DataView(new ArrayBuffer(44 + n * 2)), put = (at: number, s: string) => [...s].forEach((c, i) => b.setUint8(at + i, c.charCodeAt(0))); put(0, 'RIFF'); b.setUint32(4, 36 + n * 2, true); put(8, 'WAVEfmt '); b.setUint32(16, 16, true); b.setUint16(20, 1, true); b.setUint16(22, 1, true); b.setUint32(24, 8000, true); b.setUint32(28, 16000, true); b.setUint16(32, 2, true); b.setUint16(34, 16, true); put(36, 'data'); b.setUint32(40, n * 2, true); for (let i = 0; i < n; i++) b.setInt16(44 + i * 2, Math.sin(i / 3) * 9000, true); return 'data:audio/wav;base64,' + btoa(String.fromCharCode(...new Uint8Array(b.buffer))); };
@@ -31,7 +32,7 @@ function Shared({ children }: { children: (p: Partial<MiniPlayerProps>) => React
   const onPlay = (mine: MiniPlay) => { const theirs = readPlay(), next = theirs ? mergePlays(base.current, mine, theirs) : mine; base.current = next; localStorage.setItem(kept, JSON.stringify(next)); setPlay(next); };
   return children({ saved: play, onPlay, me, people: people.map((n) => ({ id: n, name: n })) });
 }
-const only = (p: Partial<MiniPlayerProps>) => <MiniPlayer game={game} seed={q.get('seed') ?? 'a'} fill={!!q.get('fill')} start={!!q.get('start')} me={me} load={async (id) => { asked.push(id); return tone(); }} onAnswer={(a) => log.push(a)} onDone={(r) => log.push({ done: r })} {...p} />;
+const only = (p: Partial<MiniPlayerProps>) => <MiniPlayer game={game} seed={q.get('seed') ?? 'a'} fill={!!q.get('fill')} clock={() => (window as { miniClock?: number }).miniClock ?? Date.now()} start={!!q.get('start')} me={me} load={async (id) => { asked.push(id); return tone(); }} onAnswer={(a) => log.push(a)} onDone={(r) => log.push({ done: r })} {...p} />;
 // &fields=1: what a teacher sets for a game about sounds, at the width of the settings on the right.
 function Fields() { const [g, set] = useState(game); Object.assign(window, { miniGame: g }); return <div style={{ width: 320, padding: 16 }}><MiniSoundFields game={g} onChange={set} space="user:teacher1" /></div>; }
 createRoot(document.getElementById('root')!).render(<div style={q.get('fill') ? { height: '100dvh' } : { maxWidth: 1100, margin: '0 auto', padding: 8 }}>{q.get('fields') ? <Fields /> : share ? <Shared>{only}</Shared> : only({})}</div>);

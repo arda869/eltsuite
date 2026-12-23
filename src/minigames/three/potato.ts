@@ -47,7 +47,7 @@ export function potatoWorld(stage: Stage): World {
   scene.add(kit.bake(set));
   scene.add(kit.grass(kit.fine ? 2600 : 900, () => { let x = 0, z = 0; do { x = kit.rr(-14, 14); z = kit.rr(-4.8, 3.4); } while (Math.abs(x) < 4.6 && z > -3.7 && z < 2.7); return [x, FLOOR - 0.17 - x * x * 0.011, z]; }, '#9bdc62'));
   const white = kit.cloudMat('#fff4ee', 0.25), clouds = new T.Group();
-  for (const [x, y, z, w] of [[-10, 9, -34, 4], [8, 11, -38, 5], [21, 9, -36, 4], [-24, 13, -42, 5], [0, 18, -46, 5]] as const) clouds.add(at(kit.cloud(white, w, 8), x, y, z));
+  for (const [x, y, z, w] of [[-7, 4.9, -36, 2.4], [8.5, 5.6, -38, 2.8], [-10, 14, -34, 4], [8, 15, -38, 5], [21, 9, -36, 4], [-24, 13, -42, 5], [0, 18, -46, 5]] as const) clouds.add(at(kit.cloud(white, w, 8), x, y, z));
   scene.add(clouds);
 
   // Whoever is there: up to five at a time, each with a name on a little sign.
