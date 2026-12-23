@@ -11,12 +11,21 @@ export type MiniGame = { game: MiniKind; title: string; items: MiniItem[]; setti
 // What a finished game hands back. missed holds the words that took more than one try.
 export type MiniResult = { score: number; right: number; total: number; seconds: number; missed: string[] };
 
-export const MINI_GAMES: { k: MiniKind; name: string; line: string; min: number }[] = [
-  { k: 'bridge', name: 'Word bridge', line: 'Spell the word to build the bridge.', min: 1 },
-  { k: 'popup', name: 'Pop-ups', line: 'Words pop up. Tap the one that fits the clue.', min: 3 },
-  { k: 'maze', name: 'Maze run', line: 'Run to the right word before you’re caught.', min: 4 },
+// labels: what the two columns are called, where they aren't a word and its clue. group: the part of the start
+// page and the settings a game stands in; one that says nothing is a word game. words: what else a teacher may
+// search for. about: what Add says about it, in two or three short sentences.
+export type MiniGroup = 'words' | 'sentences' | 'sounds';
+export const MINI_GROUPS: { k: MiniGroup; name: string }[] = [{ k: 'words', name: 'Words' }, { k: 'sentences', name: 'Sentences' }, { k: 'sounds', name: 'Sounds and speaking' }];
+export const MINI_GAMES: { k: MiniKind; name: string; line: string; min: number; labels?: [string, string]; group?: MiniGroup; words?: string[]; about?: string }[] = [
+  { k: 'bridge', name: 'Word bridge', line: 'Spell the word to build the bridge.', min: 1, words: ['spelling', 'spell', 'letters', 'guess the word', 'hangman'], about: 'Learners read the clue and spell the word, letter by letter. Each right letter lays a plank, and the bridge falls away behind them. You see each answer as they play.' },
+  { k: 'popup', name: 'Pop-ups', line: 'Words pop up. Tap the one that fits the clue.', min: 3, words: ['match', 'meaning', 'quick'], about: 'Learners read the clue and tap the word that fits before it ducks away. The other words in your list are the wrong answers. You see each answer as they play.' },
+  { k: 'maze', name: 'Maze run', line: 'Run to the right word before you’re caught.', min: 4, words: ['match', 'meaning', 'chase'], about: 'Learners read the clue and run through a maze to the word that fits, away from the chasers. The other words in your list are the wrong answers. You see each answer as they play.' },
 ];
 export const MINI_SETTINGS: MiniSettings = { time: 0, lives: 3, shuffle: true, sound: true };
+export const miniLabels = (k: string): [string, string] => MINI_GAMES.find((g) => g.k === k)?.labels ?? ['Word', 'Clue'];
+export const miniGroup = (k: string): MiniGroup => MINI_GAMES.find((g) => g.k === k)?.group ?? 'words';
+// The groups that have a game, each with its games.
+export const miniGroups = () => MINI_GROUPS.map((g) => ({ ...g, games: MINI_GAMES.filter((x) => miniGroup(x.k) === g.k) })).filter((g) => g.games.length);
 export const miniName = (k: string) => MINI_GAMES.find((g) => g.k === k)?.name ?? 'Minigame';
 export const newMini = (game: MiniKind = 'bridge'): MiniGame => ({ game, title: '', items: [{ w: '', c: '' }, { w: '', c: '' }, { w: '', c: '' }, { w: '', c: '' }], settings: { ...MINI_SETTINGS } });
 // The words that can be played: a word and its clue, both written.

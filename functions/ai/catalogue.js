@@ -237,6 +237,10 @@ export const taskCatalogue = [
     "description": "One of the teacher's flashcard sets, studied the ways the teacher chooses. Needs teacher setup."
   },
   {
+    "key": "minigame",
+    "description": "A quick game learners play on screen from your words and clues: spell a word to cross a bridge, tap the word that fits, or run to it through a maze."
+  },
+  {
     "key": "drawcard",
     "description": "A pile of cards with your content on each. Learners draw one at random. Good for speaking prompts."
   },

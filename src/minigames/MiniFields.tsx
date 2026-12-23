@@ -1,0 +1,129 @@
+import { useEffect, useId, useRef, type ClipboardEvent, type KeyboardEvent, type ReactNode } from 'react';
+import { NSelect } from '../components/Select';
+import { UiIcon } from '../components/UiIcon';
+import { showUndo } from '../components/UndoToast';
+import { kindOf } from './kinds';
+import { MINI_GAMES, miniGroup, miniGroups, miniLabels, playable, type MiniGame, type MiniItem } from './model';
+import { WORLDS } from './worlds';
+import './mini-fields.css';
+
+// Everything a teacher sets for a minigame, on the right wherever one is made: its words and clues, then
+// which game they play in and how. Both take a whole game and hand back a whole game.
+
+type Fields = { game: MiniGame; onChange: (g: MiniGame) => void };
+export const MOST_WORDS = 40;
+
+/** Says what a game still needs before it can be played, or nothing. */
+export function miniNeeds(g: Pick<MiniGame, 'game' | 'items'>) {
+  const need = MINI_GAMES.find((x) => x.k === g.game)!, have = playable(g.items).length;
+  const [word, clue] = miniLabels(g.game).map((l) => l.toLowerCase());
+  if (have < need.min) return `${need.name} needs ${need.min === 1 ? `a ${word} with its ${clue}` : `${need.min} ${word}s, each with a ${clue}`}.${have ? ` You have ${have}.` : ''}`;
+  // Sorting needs somewhere else to put a word.
+  if ((g.game as string) === 'sort' && new Set(playable(g.items).map((i) => i.c.toLowerCase())).size < 2) return `${need.name} needs two groups or more. Give some words a different group.`;
+  return '';
+}
+
+export function MiniWords({ game, onChange }: Fields) {
+  const { items } = game;
+  const [word, clue] = miniLabels(game.game), low = word.toLowerCase();
+  // A sentence needs more room than a word.
+  const long = miniGroup(game.game) === 'sentences', most = long ? 160 : 40;
+  const list = useRef<HTMLOListElement>(null);
+  const now = useRef(game);
+  now.current = game;
+  // The box to go to once its row is there.
+  const goTo = useRef<[row: number, part: 'w' | 'c'] | null>(null);
+  const focus = (row: number, part: 'w' | 'c') => list.current?.children[row]?.querySelector<HTMLElement>(`[data-part='${part}']`)?.focus();
+  useEffect(() => { if (goTo.current) { focus(...goTo.current); goTo.current = null; } }, [items.length]);
+  const put = (next: MiniItem[]) => onChange({ ...now.current, items: next.slice(0, MOST_WORDS) });
+  const set = (i: number, part: 'w' | 'c', v: string) => put(items.map((x, k) => (k === i ? { ...x, [part]: v } : x)));
+  const add = () => { goTo.current = [items.length, 'w']; put([...items, { w: '', c: '' }]); };
+  const remove = (i: number) => {
+    const gone = items[i];
+    goTo.current = items.length > 1 ? [Math.min(i, items.length - 2), 'w'] : null;
+    put(items.filter((_, k) => k !== i));
+    if (gone.w.trim() || gone.c.trim()) showUndo(`Deleted “${gone.w.trim() || gone.c.trim()}”.`, () => put([...now.current.items.slice(0, i), gone, ...now.current.items.slice(i)]));
+  };
+  const key = (e: KeyboardEvent, i: number, part: 'w' | 'c') => {
+    if (e.key !== 'Enter' || e.nativeEvent.isComposing) return;
+    e.preventDefault();
+    if (part === 'w') focus(i, 'c');
+    else if (i < items.length - 1) focus(i + 1, 'w');
+    else if (items.length < MOST_WORDS) add();
+  };
+  // Rows from a spreadsheet, or a list of lines, fill the words from here on.
+  const paste = (e: ClipboardEvent, i: number, part: 'w' | 'c') => {
+    const rows = e.clipboardData.getData('text/plain').replace(/\r/g, '').split('\n').filter((l) => l.trim()).map((l) => l.split('\t').map((x) => x.trim()));
+    if (rows.length < 2 && (rows[0]?.length ?? 0) < 2) return;
+    e.preventDefault();
+    const next = [...items];
+    rows.forEach((r, k) => {
+      const was = next[i + k] ?? { w: '', c: '' };
+      next[i + k] = r.length > 1 && part === 'w' ? { ...was, w: r[0].slice(0, most), c: r[1].slice(0, 160) } : { ...was, [part]: r[0].slice(0, part === 'w' ? most : 160) };
+    });
+    put(next);
+  };
+  return (
+    <div className="mini-words">
+      <p className="hint">Type a {low}, then {clue === 'Clue' ? 'a clue for it' : `its ${clue.toLowerCase()}`}. You can also paste two columns from a spreadsheet.</p>
+      <ol ref={list}>
+        {items.map((x, i) => (
+          <li key={i}>
+            <span className="mini-n" aria-hidden="true">{i + 1}</span>
+            <span className="mini-pair">
+              {long ? <textarea data-part="w" rows={1} aria-label={`${word} ${i + 1}`} placeholder={word} maxLength={most} value={x.w} autoComplete="off" onChange={(e) => set(i, 'w', e.target.value)} onKeyDown={(e) => key(e, i, 'w')} onPaste={(e) => paste(e, i, 'w')} />
+                : <input data-part="w" type="text" aria-label={`${word} ${i + 1}`} placeholder={word} maxLength={most} value={x.w} autoComplete="off" onChange={(e) => set(i, 'w', e.target.value)} onKeyDown={(e) => key(e, i, 'w')} onPaste={(e) => paste(e, i, 'w')} />}
+              <textarea data-part="c" rows={1} aria-label={`${clue} ${i + 1}`} placeholder={clue} maxLength={160} value={x.c} onChange={(e) => set(i, 'c', e.target.value)} onKeyDown={(e) => key(e, i, 'c')} onPaste={(e) => paste(e, i, 'c')} />
+            </span>
+            <button type="button" className="mini-x" aria-label={`Delete ${low} ${i + 1}`} data-tip="Delete" onClick={() => remove(i)}><UiIcon name="trash" size={16} /></button>
+          </li>
+        ))}
+      </ol>
+      <button type="button" className="btn small-btn" disabled={items.length >= MOST_WORDS} onClick={add}><UiIcon name="plus" size={14} /> Add a {low}</button>
+      {items.length >= MOST_WORDS && <p className="hint">A game holds {MOST_WORDS} words.</p>}
+    </div>
+  );
+}
+
+const TIMES: [number, string][] = [[0, 'No time limit'], [60, '1 minute'], [120, '2 minutes'], [180, '3 minutes'], [300, '5 minutes'], [600, '10 minutes']];
+const LIVES: [number, string][] = [[0, 'As many tries as they like'], [1, '1'], [2, '2'], [3, '3'], [4, '4'], [5, '5']];
+
+/** Which game, and how it is played. `first` goes above it, for a file's title. */
+export function MiniOptions({ game, onChange, first }: Fields & { first?: ReactNode }) {
+  const s = game.settings, line = useId(), rush = kindOf(game.game).rush;
+  const set = (patch: Partial<MiniGame['settings']>) => onChange({ ...game, settings: { ...s, ...patch } });
+  const listed = (all: [number, string][], v: number, say: (n: number) => string) => (all.some(([n]) => n === v) ? all : [...all, [v, say(v)] as [number, string]]);
+  return (
+    <div className="mini-opts">
+      {first}
+      <fieldset className="mini-pick">
+        <legend>Game</legend>
+        {miniGroups().map((s, _, all) => (
+          <div key={s.k} role="group" aria-label={s.name}>
+            {all.length > 1 && <h4>{s.name}</h4>}
+            <div className="mini-games">
+              {s.games.map((g) => (
+                <label key={g.k} className={game.game === g.k ? 'on' : ''}>
+                  <input type="radio" name="mini-game" checked={game.game === g.k} aria-describedby={game.game === g.k ? line : undefined} onChange={() => onChange({ ...game, game: g.k })} />
+                  <img src={WORLDS[g.k]} alt="" />
+                  <b>{g.name}</b>
+                </label>
+              ))}
+            </div>
+          </div>
+        ))}
+        <p className="hint" id={line}>{MINI_GAMES.find((g) => g.k === game.game)?.line}</p>
+      </fieldset>
+      <label className="field"><span>Time</span>
+        <NSelect aria-label="Time" value={s.time} onChange={(e) => set({ time: Number(e.target.value) })}>{listed(TIMES, s.time, (n) => `${n} seconds`).map(([v, l]) => <option key={v} value={v}>{l}</option>)}</NSelect>
+      </label>
+      <label className="field"><span>Lives</span>
+        <NSelect aria-label="Lives" value={s.lives} onChange={(e) => set({ lives: Number(e.target.value) })}>{listed(LIVES, s.lives, String).map(([v, l]) => <option key={v} value={v}>{l}</option>)}</NSelect>
+      </label>
+      {/* The game's own hurry (Word bridge crumbles), where it has one. */}
+      {rush && <div><label className="switch-row"><span>{rush.name}</span><input type="checkbox" role="switch" checked={s.rush !== false} aria-describedby={line + 'r'} onChange={(e) => set({ rush: e.target.checked })} /></label><p className="hint" id={line + 'r'}>{rush.hint}</p></div>}
+      <label className="switch-row"><span>Shuffle the words</span><input type="checkbox" role="switch" checked={s.shuffle} onChange={(e) => set({ shuffle: e.target.checked })} /></label>
+      <label className="switch-row"><span>Sound</span><input type="checkbox" role="switch" checked={s.sound} onChange={(e) => set({ sound: e.target.checked })} /></label>
+    </div>
+  );
+}

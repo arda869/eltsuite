@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { findPointed, findSelected, covers, pointAt, rectsOf, selectedIn, type Found, type Pointed } from '../lib/pointAt';
 import { boxOf, edgeOf, type Edge } from '../lib/pointEdge';
 import type { Here, Pointers, Say, Selecting } from '../lib/copyStore';
+import { MINI_WHOLE } from '../minigames/together';
 import './pointing.css';
 
 // Seeing what the others in the same copy point at and click, while a task is taught live. The thing itself
@@ -47,7 +48,8 @@ export function usePointing({ body, version, teacher, seen, point }: { body: Ref
       point({ h: { ...p, n, ...(click ? { c: n } : {}) } }, version);
     };
     const move = (e: PointerEvent | DragEvent) => {
-      if ('pointerType' in e && e.pointerType === 'touch') return;
+      // A finger that moves scrolls the page; in a game it plays, so it shows where it is.
+      if ('pointerType' in e && e.pointerType === 'touch' && !(e.target as Element).closest('.mini-frame')) return;
       // The page moving under a still pointer is not pointing.
       if (at && at.x === e.clientX && at.y === e.clientY) return;
       at = { t: e.target as Element, x: e.clientX, y: e.clientY };
@@ -92,7 +94,13 @@ export function PointingLayer({ body, people, self, version, pointers, look, onS
   const [now, setNow] = useState(0);
   const who = useRef({ people, look });
   who.current = { people, look };
-  useLayoutEffect(() => setHost(body.current?.closest<HTMLElement>('.task-frame') ?? null), [body]);
+  // A game on the whole screen lies over everything else, so the marks go into it (MiniPlayer says when).
+  useLayoutEffect(() => {
+    const frame = body.current?.closest<HTMLElement>('.task-frame') ?? null, find = () => setHost(frame?.querySelector<HTMLElement>('.mini.is-full') ?? frame);
+    find();
+    document.addEventListener(MINI_WHOLE, find);
+    return () => document.removeEventListener(MINI_WHOLE, find);
+  }, [body]);
 
   useEffect(() => {
     // What was pointed at before this screen opened is over.
@@ -269,7 +277,7 @@ function ringsOn(box: HTMLElement, { line, corners, turn, pad: [px, py] }: Edge)
 /** The part of the screen this thing can be seen in: the task's frame, less what is scrolled away. */
 function visible(el: Element, frame: DOMRect) {
   let left = Math.max(0, frame.left), top = Math.max(0, frame.top), right = Math.min(window.innerWidth, frame.right), bottom = Math.min(window.innerHeight, frame.bottom);
-  for (let p = el.parentElement; p && !p.matches('.task-frame'); p = p.parentElement) {
+  for (let p = el.parentElement; p && !p.matches('.task-frame, .mini.is-full'); p = p.parentElement) {
     const css = getComputedStyle(p), cx = css.overflowX !== 'visible', cy = css.overflowY !== 'visible';
     if (!cx && !cy) continue;
     const r = p.getBoundingClientRect();
