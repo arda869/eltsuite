@@ -1306,7 +1306,7 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
           <EditorClassContext.Provider value={{ classId: mediaSpace || classId, classmates: [] }}>
             {(() => {
               const hostEl = (
-                <div className={'editor-host' + (page ? ' cd-host' : '') + (paged ? ' pg-host' : '')} ref={setHost} hidden={viewing || sourceOpen} data-doc-styles={styleScope}>
+                <div className={'editor-host' + (page ? ' cd-host' : '') + (paged ? ' pg-host' : '')} ref={setHost} hidden={viewing || sourceOpen} data-doc-styles={styleScope} data-reading={writing ? undefined : ''}>
                   <EditorContent editor={editor} className={page ? 'doc cd-doc' : undefined} />
                   {writing && !sourceOpen && !inRunning && <BlockHandles editor={editor} host={host} space={classId} elements={(type) => hasElementBar(type, DOC_OWN_TOOLS)} />}
                   {writing && !sourceOpen && !inRunning && <ElementBar editor={editor} host={host} space={classId} skip={DOC_OWN_TOOLS} />}
