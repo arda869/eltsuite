@@ -1,0 +1,193 @@
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import type { Editor } from '@tiptap/react';
+import { Chevron } from '../components/Chevron';
+import { Glyph } from '../components/CommandIcons';
+import { openMenuAt, type MenuItem } from '../components/ContextMenu';
+import { ToolButton } from '../components/ToolButton';
+import { UiIcon } from '../components/UiIcon';
+import { PAGE_COLOURS } from '../collab/documentLayout';
+import { HighlightTool } from '../editor/Highlight';
+import { IconTool } from '../editor/Icons';
+import { ProsodyTool } from '../editor/Prosody';
+import { SymbolTool } from '../editor/Symbols';
+import { TextColorTool } from '../editor/TextColor';
+import { EDITOR_COMMANDS, commandName, commandTip, type EditorCommandId } from '../lib/editorCommands';
+import { useToolGate } from '../lib/toolbarPrefs';
+import { useDismiss } from '../lib/useDismiss';
+import { NbIcon } from './icons';
+import { TAGS, setTag, tagNow } from './noteText';
+import { useLook, useUndo, type PageDoc, type ShapeKind } from './pageDoc';
+import { INKS, MARKERS, MARKER_SIZES, PEN_SIZES, inkColour, type Tool } from './tools';
+
+export type BarTab = 'home' | 'insert' | 'draw' | 'view';
+const TABS: [BarTab, string][] = [['home', 'Home'], ['insert', 'Insert'], ['draw', 'Draw'], ['view', 'View']];
+const SHAPES: { f: ShapeKind; label: string }[] = [{ f: 'line', label: 'Line' }, { f: 'arrow', label: 'Arrow' }, { f: 'rect', label: 'Rectangle' }, { f: 'ellipse', label: 'Ellipse' }];
+const STYLES: [string, string, 1 | 2 | 3 | 0][] = [['Text', 'text', 0], ['Heading 1', 'heading', 1], ['Heading 2', 'heading', 2], ['Heading 3', 'heading', 3]];
+
+/** The notebook's bar: four groups of tools, one row at a time. `end`: what stays at the right of the tabs. */
+export function NotebookBar({ page, editor, writes, tool, setTool, tab, setTab, zoom, setZoom, onFit, onNote, onPicture, onDefinition, onLink, start, end }: {
+  page: PageDoc | null; editor: Editor | null; writes: boolean; tool: Tool; setTool: (t: Tool) => void; tab: BarTab; setTab: (t: BarTab) => void;
+  zoom: number; setZoom: (z: number) => void; onFit: () => void; onNote: () => void; onPicture: () => void; onDefinition: () => void; onLink: () => void; start?: ReactNode; end?: ReactNode;
+}) {
+  const [, tick] = useState(0);
+  useEffect(() => {
+    if (!editor) return;
+    const f = () => tick((n) => n + 1);
+    editor.on('transaction', f);
+    return () => void editor.off('transaction', f);
+  }, [editor]);
+  const shown = writes ? TABS : TABS.filter(([k]) => k === 'view');
+  const on = shown.some(([k]) => k === tab) ? tab : 'view';
+  const pick = (k: BarTab) => { setTab(k); if (k !== 'draw' && tool.k !== 'type') setTool({ k: 'type' }); };
+  const e = writes && editor && !editor.isDestroyed ? editor : null;
+  return (
+    <div className="nb-bar">
+      <div className="nb-bar-top">
+        {start}
+        <div className="nb-tabs" role="tablist" aria-label="Tools">
+          {shown.map(([k, label]) => <button key={k} type="button" role="tab" id={`nb-tab-${k}`} aria-selected={on === k} aria-controls="nb-tools" className={on === k ? 'on' : ''} onClick={() => pick(k)}>{label}</button>)}
+        </div>
+        <span className="nb-bar-end">{end}</span>
+      </div>
+      <div className="nb-tools ne-bar" id="nb-tools" role="toolbar" aria-label={TABS.find(([k]) => k === on)![1]}>
+        {writes && on !== 'view' && <UndoTools page={page} />}
+        {on === 'home' && <HomeTools e={e} onDefinition={onDefinition} onNote={onNote} />}
+        {on === 'insert' && <InsertTools e={e} page={page} onNote={onNote} onPicture={onPicture} onLink={onLink} />}
+        {on === 'draw' && <DrawTools tool={tool} setTool={setTool} />}
+        {on === 'view' && page && <ViewTools page={page} writes={writes} zoom={zoom} setZoom={setZoom} onFit={onFit} />}
+      </div>
+    </div>
+  );
+}
+
+const Sep = () => <span className="tool-sep" aria-hidden="true" />;
+function UndoTools({ page }: { page: PageDoc | null }) {
+  const can = useUndo(page);
+  return <span className="nb-g">
+    <ToolButton label="Undo" tip={commandTip('undo')} disabled={!can.undo} onClick={() => page?.undo.undo()}><Glyph icon="undo" /></ToolButton>
+    <ToolButton label="Redo" tip={commandTip('redo')} disabled={!can.redo} onClick={() => page?.undo.redo()}><Glyph icon="redo" /></ToolButton>
+  </span>;
+}
+
+function HomeTools({ e, onDefinition, onNote }: { e: Editor | null; onDefinition: () => void; onNote: () => void }) {
+  const gate = useToolGate();
+  const T = (id: EditorCommandId, run: (e: Editor) => void, on?: boolean) => <ToolButton label={commandName(id)} tip={commandTip(id)} on={!!e && on} disabled={!e} onClick={() => e && run(e)}><Glyph icon={EDITOR_COMMANDS[id].icon} /></ToolButton>;
+  const style = e ? STYLES.find(([, , l]) => l && e.isActive('heading', { level: l })) ?? STYLES[0] : STYLES[0];
+  const tag = e ? tagNow(e) : null;
+  return <>
+    <Sep />
+    <button type="button" className="tool nb-style" disabled={!e} aria-haspopup="menu" aria-label={`Style: ${style[0]}`} onMouseDown={(ev) => ev.preventDefault()}
+      onClick={(ev) => e && openMenuAt(ev.currentTarget, STYLES.map(([label, , l]): MenuItem => ({ label, checked: style[2] === l, onClick: () => { const c = e.chain().focus(); if (l) c.setHeading({ level: l }).run(); else c.setParagraph().run(); } })))}>{style[0]} <Chevron size={10} /></button>
+    <Sep />
+    <span className="nb-g">
+      {T('bold', (x) => x.chain().focus().toggleBold().run(), e?.isActive('bold'))}
+      {T('italic', (x) => x.chain().focus().toggleItalic().run(), e?.isActive('italic'))}
+      {T('underline', (x) => x.chain().focus().toggleUnderline().run(), e?.isActive('underline'))}
+      {e ? <><TextColorTool editor={e} /><HighlightTool editor={e} /></> : <>
+        <ToolButton label="Text colour" disabled onClick={() => {}}><Glyph icon="textColour" /></ToolButton><ToolButton label="Highlight" disabled onClick={() => {}}><Glyph icon="highlight" /></ToolButton></>}
+    </span>
+    <Sep />
+    <span className="nb-g">
+      {T('bulletList', (x) => x.chain().focus().toggleBulletList().run(), e?.isActive('bulletList'))}
+      {T('numberedList', (x) => x.chain().focus().toggleOrderedList().run(), e?.isActive('orderedList'))}
+      {T('checklist', (x) => x.chain().focus().toggleTaskList().run(), e?.isActive('taskList'))}
+    </span>
+    <Sep />
+    <span className="nb-g" role="group" aria-label="Tags">
+      {TAGS.map((t) => <ToolButton key={t.k} label={t.label} tip={`Tag: ${t.label.toLowerCase()}`} className={`nb-tag is-${t.k}`} on={tag === t.k} disabled={!e} onClick={() => e && setTag(e, t.k)}><NbIcon name={t.k} /></ToolButton>)}
+    </span>
+    <Sep />
+    {e ? <span className="nb-g">
+      {gate('definition') !== 'hide' && <ToolButton label="Definition" tip="Definition: select a word, then add its meaning" on={e.isActive('definition')} disabled={e.state.selection.empty && !e.isActive('definition')} onClick={onDefinition}><Glyph icon="definition" /></ToolButton>}
+      {gate('pron') !== 'hide' && <ProsodyTool editor={e} />}
+      {gate('symbols') !== 'hide' && <SymbolTool editor={e} />}
+      {gate('icons') !== 'hide' && <IconTool editor={e} />}
+    </span> : <button type="button" className="tool nb-wide" onClick={onNote}><NbIcon name="note" /> New note</button>}
+  </>;
+}
+
+function InsertTools({ e, page, onNote, onPicture, onLink }: { e: Editor | null; page: PageDoc | null; onNote: () => void; onPicture: () => void; onLink: () => void }) {
+  // In the note being written in, or in a note of its own.
+  const table = () => {
+    if (e) return void e.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run();
+    onNote();
+    window.setTimeout(() => (document.activeElement as unknown as { editor?: Editor } | null)?.editor?.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run(), 80);
+  };
+  const Big = ({ icon, label, run, disabled, tip }: { icon: ReactNode; label: string; run: () => void; disabled?: boolean; tip?: string }) => <button type="button" className="tool nb-wide" data-tip={tip} disabled={disabled || !page} onMouseDown={(x) => x.preventDefault()} onClick={run}>{icon} {label}</button>;
+  return <>
+    <Sep />
+    <Big icon={<NbIcon name="note" />} label="Note" tip="Or click anywhere on the page" run={onNote} />
+    <Big icon={<Glyph icon="picture" />} label="Picture" run={onPicture} />
+    <Big icon={<Glyph icon="table" />} label="Table" run={table} />
+    <Sep />
+    <Big icon={<Glyph icon="link" />} label="Link" tip="Select some words in a note first" disabled={!e || (e.state.selection.empty && !e.isActive('link'))} run={onLink} />
+    <Big icon={<Glyph icon="date" />} label="Date" disabled={!e} run={() => e?.chain().focus().insertContent(new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })).run()} />
+  </>;
+}
+
+function DrawTools({ tool, setTool }: { tool: Tool; setTool: (t: Tool) => void }) {
+  // The pens are kept as they were left, on this device.
+  const [pens, setPens] = useState(() => { try { const p = JSON.parse(localStorage.getItem('ll.nbPens') ?? ''); if (p.pen && p.marker && p.shape) return p as Pens; } catch { /* the first time */ } return FIRST; });
+  const keep = (p: Pens) => { setPens(p); try { localStorage.setItem('ll.nbPens', JSON.stringify(p)); } catch { /* fine */ } };
+  const use = (k: 'pen' | 'marker', c = pens[k].c, s = pens[k].s) => { keep({ ...pens, [k]: { c, s } }); setTool({ k, c, s }); };
+  const shape = (f = pens.shape.f, c = pens.shape.c, s = pens.shape.s) => { keep({ ...pens, shape: { f, c, s } }); setTool({ k: 'shape', f, c, s }); };
+  const colours = tool.k === 'marker' ? MARKERS : INKS, sizes = tool.k === 'marker' ? MARKER_SIZES : PEN_SIZES;
+  const has = tool.k === 'pen' || tool.k === 'marker' || tool.k === 'shape';
+  const set = (c?: string, s?: number) => { if (tool.k === 'shape') shape(tool.f, c ?? tool.c, s ?? tool.s); else if (tool.k === 'pen' || tool.k === 'marker') use(tool.k, c ?? tool.c, s ?? tool.s); };
+  return <>
+    <Sep />
+    <span className="nb-g">
+      <ToolButton label="Write and move" on={tool.k === 'type'} onClick={() => setTool({ k: 'type' })}><NbIcon name="type" /></ToolButton>
+      <ToolButton label="Choose by drawing round things" on={tool.k === 'lasso'} onClick={() => setTool({ k: 'lasso' })}><NbIcon name="lasso" /></ToolButton>
+      <ToolButton label="Eraser" tip="Eraser: takes away whole strokes" on={tool.k === 'eraser'} onClick={() => setTool({ k: 'eraser' })}><UiIcon name="eraser" /></ToolButton>
+    </span>
+    <Sep />
+    <span className="nb-g">
+      <button type="button" className={'tool nb-pen' + (tool.k === 'pen' ? ' on' : '')} aria-label="Pen" data-tip="Pen" aria-pressed={tool.k === 'pen'} onClick={() => use('pen')}><UiIcon name="pen" /><i style={{ background: inkColour(pens.pen.c) }} /></button>
+      <button type="button" className={'tool nb-pen' + (tool.k === 'marker' ? ' on' : '')} aria-label="Highlighter" data-tip="Highlighter" aria-pressed={tool.k === 'marker'} onClick={() => use('marker')}><UiIcon name="highlight" /><i style={{ background: inkColour(pens.marker.c) }} /></button>
+    </span>
+    <Sep />
+    <span className="nb-g" role="group" aria-label="Shapes">
+      {SHAPES.map((x) => <ToolButton key={x.f} label={x.label} on={tool.k === 'shape' && tool.f === x.f} onClick={() => shape(x.f)}><NbIcon name={x.f} /></ToolButton>)}
+    </span>
+    {has && <>
+      <Sep />
+      <span className="nb-g" role="radiogroup" aria-label="Colour">
+        {colours.map((c) => <button key={c.k} type="button" role="radio" className="nb-dot" aria-checked={tool.c === c.k} aria-label={c.label} data-tip={c.label} style={{ ['--c' as string]: inkColour(c.k) }} onClick={() => set(c.k)} />)}
+      </span>
+      <span className="nb-g" role="radiogroup" aria-label="Thickness">
+        {sizes.map((z, i) => <button key={z.s} type="button" role="radio" className="tool nb-size" aria-checked={tool.s === z.s} aria-label={z.label} data-tip={z.label} onClick={() => set(undefined, z.s)}><i style={{ height: 2 + i * 2.5 }} /></button>)}
+      </span>
+    </>}
+  </>;
+}
+type Pens = { pen: { c: string; s: number }; marker: { c: string; s: number }; shape: { f: ShapeKind; c: string; s: number } };
+const FIRST: Pens = { pen: { c: 'blue', s: 3.5 }, marker: { c: 'yellow', s: 20 }, shape: { f: 'rect', c: 'ink', s: 2 } };
+
+function ViewTools({ page, writes, zoom, setZoom, onFit }: { page: PageDoc; writes: boolean; zoom: number; setZoom: (z: number) => void; onFit: () => void }) {
+  const look = useLook(page);
+  const [open, setOpen] = useState(false);
+  const ref = useDismiss<HTMLSpanElement>(open, () => setOpen(false)), btn = useRef<HTMLButtonElement>(null);
+  const LINES = [['', 'plain', 'Plain'], ['ruled', 'ruled', 'Ruled lines'], ['squared', 'squared', 'Squares']] as const;
+  return <>
+    {writes && <>
+      <span className="nb-colour" ref={ref}>
+        <button ref={btn} type="button" className="tool nb-wide" aria-haspopup="true" aria-expanded={open} onClick={() => setOpen(!open)}><i className="nb-page-dot" style={{ background: look.colour || 'var(--paper)' }} /> Page colour <Chevron open={open} size={10} /></button>
+        {open && <span className="nb-pop" role="radiogroup" aria-label="Page colour" style={{ left: btn.current?.getBoundingClientRect().left, top: (btn.current?.getBoundingClientRect().bottom ?? 0) + 4 }}>
+          {PAGE_COLOURS.map((c) => <button key={c.label} type="button" role="radio" className="nb-dot is-page" aria-checked={(look.colour ?? '') === c.v} aria-label={c.label} data-tip={c.label} style={{ ['--c' as string]: c.v || '#fff' }} onClick={() => { page.setLook({ colour: c.v }); setOpen(false); }} />)}
+        </span>}
+      </span>
+      <Sep />
+      <span className="nb-g" role="group" aria-label="Lines">
+        {LINES.map(([v, icon, label]) => <ToolButton key={v} label={label} on={(look.lines ?? '') === v} onClick={() => page.setLook({ lines: v })}><NbIcon name={icon} /></ToolButton>)}
+      </span>
+      <Sep />
+    </>}
+    <span className="nb-g">
+      <ToolButton label="Zoom out" disabled={zoom <= 0.3} onClick={() => setZoom(Math.max(0.3, Math.ceil(zoom * 10 - 1.01) / 10))}><UiIcon name="zoomOut" /></ToolButton>
+      <button type="button" className="tool nb-zoom" aria-label={`Zoom ${Math.round(zoom * 100)}%. Back to 100%`} data-tip="Back to 100%" onClick={() => setZoom(1)}>{Math.round(zoom * 100)}%</button>
+      <ToolButton label="Zoom in" disabled={zoom >= 3} onClick={() => setZoom(Math.min(3, Math.floor(zoom * 10 + 1.01) / 10))}><UiIcon name="zoomIn" /></ToolButton>
+      <ToolButton label="Fit the page to the screen" onClick={onFit}><UiIcon name="fitPage" /></ToolButton>
+    </span>
+  </>;
+}

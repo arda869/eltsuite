@@ -1,0 +1,49 @@
+import { useEffect, useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import { collection, doc, onSnapshot, query, where } from 'firebase/firestore';
+import { db } from '../lib/firebase';
+import { useAuth } from '../lib/auth';
+import { isProxyTab } from '../lib/proxy';
+import type { ClassDoc, Item, Topic } from '../lib/classes';
+import { theme } from '../lib/themes';
+import { LearnerBar } from '../components/LearnerBar';
+import { Loader } from '../components/Loader';
+import { PageFrame } from '../components/PageFrame';
+import { LearnerNav } from '../pages/ColleaguesPage';
+import { ClassNotebook } from './ClassNotebook';
+import { keepPlace, lessonsInOrder } from './lessons';
+
+// The class notebook for a learner: the lessons they can see, and the sections their teacher added.
+export function LearnerNotebookPage() {
+  const { user, profile } = useAuth();
+  const classId = profile?.role === 'learner' ? profile.classId : '';
+  const [c, setC] = useState<ClassDoc | null>(null);
+  const [topics, setTopics] = useState<Topic[] | null>(null);
+  const [items, setItems] = useState<Item[] | null>(null);
+  const [params] = useSearchParams();
+  useEffect(() => {
+    if (!classId) return;
+    const rows = (s: { docs: { id: string; data: () => object }[] }) => s.docs.map((d) => ({ id: d.id, ...d.data() }));
+    const u = [
+      onSnapshot(doc(db, 'classes', classId), (s) => { if (s.exists()) setC({ id: s.id, ...(s.data() as Omit<ClassDoc, 'id'>) }); }, () => {}),
+      onSnapshot(query(collection(db, 'classes', classId, 'topics'), where('hidden', '==', false)), (s) => setTopics(rows(s) as Topic[]), () => setTopics([])),
+      onSnapshot(query(collection(db, 'classes', classId, 'items'), where('hidden', '==', false)), (s) => setItems(rows(s) as Item[]), () => setItems([])),
+    ];
+    return () => u.forEach((x) => x());
+  }, [classId]);
+  // A lesson in a hidden topic isn't on their list, so its section isn't either.
+  const lessons = useMemo(() => lessonsInOrder(topics ?? [], (items ?? []).filter((i) => !i.topicId || topics?.some((t) => t.id === i.topicId))), [topics, items]);
+  const t = theme(c?.themeColor);
+  if (!user || profile?.role !== 'learner') return null;
+  return (
+    <div className="shell" style={{ ['--accent' as string]: t.accent, ['--accent-text' as string]: t.text }}>
+      <LearnerBar classId={classId} c={c} here="Notebook" />
+      <LearnerNav on="notebook" phoneOnly />
+      <PageFrame kind="plain" className="cw-page is-notebook">
+        <h1 className="sr-only">Class notebook</h1>
+        {c ? <ClassNotebook classId={classId} me={{ uid: user.uid, name: profile.displayName, teacher: false }} lessons={lessons} lessonsReady={!!topics && !!items} archived={c.status !== 'active' || isProxyTab()}
+          start={{ sid: params.get('section'), pid: params.get('page') }} onPlace={keepPlace} /> : <Loader full label="Opening the notebook" />}
+      </PageFrame>
+    </div>
+  );
+}

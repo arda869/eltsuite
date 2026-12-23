@@ -33,6 +33,7 @@ import { openChat } from '../lib/chat';
 import { createPortal } from 'react-dom';
 import { AnswerKey } from './AnswerKey';
 import { CommentThread, MarginComment, type Thread } from './Comments';
+import { colorOf } from './personColour';
 import { PersonFace } from '../components/avatars';
 import { EditorContent, useEditor, type Editor, type JSONContent } from '@tiptap/react';
 import { Fragment } from '@tiptap/pm/model';
@@ -102,12 +103,7 @@ const DOC_OWN_TOOLS = ['table', 'orderedList'] as const;
 // A document the class writes together, live: everyone's cursor and name, editing,
 // suggesting (changes others accept or reject) and comments, as in Google Docs.
 
-const COLORS = ['#3d6fb6', '#7a5cb8', '#c7772f', '#b8508f', '#4f6b7a', '#a8861a', '#4a55a8', '#8a6a4a', '#2f7f95', '#9a5b2e'];
-export const colorOf = (uid: string) => {
-  let h = 0;
-  for (const ch of uid) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
-  return COLORS[h % COLORS.length];
-};
+export { colorOf };
 export const MODE_LABEL: Record<CollabMode, { label: string; about: string; icon: string }> = {
   edit: { label: 'Editing', about: 'Change the text directly', icon: 'edit' },
   suggest: { label: 'Suggesting', about: 'Suggest changes and add comments. Others accept or reject them.', icon: 'discuss' },

@@ -3,7 +3,7 @@ import { PageFrame } from '../components/PageFrame';
 import { tr, useClassTerms } from '../lib/terms';
 import { ask } from '../lib/ask';
 import { Loader } from '../components/Loader';
-import { useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { collection, doc, onSnapshot } from 'firebase/firestore';
 import { db } from '../lib/firebase';
@@ -25,11 +25,14 @@ import { useClassmates } from '../lib/learners';
 import { LearnersTab } from '../components/LearnersTab';
 import { ClassSettingsDialog } from '../components/ClassSettingsDialog';
 import { DiscussionBoard, DiscussionSettingsPanel } from '../components/Discussion';
-import { Notebook } from '../components/Notebook';
 import { Reports } from '../components/Reports';
 import { ClassRecordings } from '../components/Recordings';
+import { keepPlace, lessonsInOrder } from '../notebook/lessons';
 import { useAuth } from '../lib/auth';
 import { JoinProjector } from '../components/JoinProjector';
+
+// The notebook's editor is large: it loads when its tab opens.
+const ClassNotebook = lazy(() => import('../notebook/ClassNotebook').then((m) => ({ default: m.ClassNotebook })));
 
 type Tab = 'lessons' | 'learners' | 'notebook' | 'reports' | 'discussion';
 
@@ -55,17 +58,16 @@ export function ClassPage() {
   const [c, setC] = useState<ClassDoc | null | undefined>(undefined);
   const roster = useClassmates(c?.classCode ?? undefined);
   const [params] = useSearchParams();
-  const focusEntry = params.get('entry');
   const wanted = params.get('tab');
   // Portfolios live on each learner's page now: an old link to them opens the learners, and the
   // learner chosen opens at their portfolio.
   const [portfolio, setPortfolio] = useState(wanted === 'portfolio');
-  const [tab, setTab] = useState<Tab>(wanted === 'discussion' || params.get('thread') ? 'discussion' : wanted === 'reports' ? 'reports' : wanted === 'portfolio' || wanted === 'learners' || params.get('learner') ? 'learners' : 'lessons');
+  const [tab, setTab] = useState<Tab>(wanted === 'notebook' ? 'notebook' : wanted === 'discussion' || params.get('thread') ? 'discussion' : wanted === 'reports' ? 'reports' : wanted === 'portfolio' || wanted === 'learners' || params.get('learner') ? 'learners' : 'lessons');
   // Open the Learners tab with the names box ready (the Get started list, an empty class).
   const [addNow, setAddNow] = useState(params.get('add') === '1');
   const [learnerOpen, setLearnerOpen] = useState(params.get('learner') ?? '');
   const [thread, setThread] = useState<string | null>(params.get('thread'));
-  const { user } = useAuth();
+  const { user, profile } = useAuth();
   const [resultsItem, setResultsItem] = useState<Item | null>(null);
   const [inviting, setInviting] = useState(false);
   const phone = usePhone();
@@ -176,7 +178,7 @@ export function ClassPage() {
       {c && contentError && <div className="class-missing" role="alert"><h1 className="page-title">We couldn’t load the class content</h1><p>Check your connection and try again.</p><button type="button" className="btn" onClick={() => window.location.reload()}>Try again</button></div>}
 
       {c && contentReady && (
-        <PageFrame kind="plain" className="cw-page">
+        <PageFrame kind="plain" className={'cw-page' + (tab === 'notebook' ? ' is-notebook' : '')}>
           <header className="cw-cover">
             <CoverArt cover={c.cover} classId={c.id} className="cw-cover-art" />
             <div className="cw-cover-text">
@@ -186,7 +188,7 @@ export function ClassPage() {
           </header>
           <div className="cw-top">
             <nav className="tabs cw-tabs" aria-label="Class sections">
-              {([['lessons', 'Lessons'], ['learners', tr('Learners')], ['discussion', 'Discussion'], ['reports', 'Reports']] as const).map(([k, label]) => (
+              {([['lessons', 'Lessons'], ['learners', tr('Learners')], ['notebook', 'Class notebook'], ['discussion', 'Discussion'], ['reports', 'Reports']] as const).map(([k, label]) => (
                 <button key={k} type="button" className={tab === k ? 'on' : ''} aria-current={tab === k ? 'page' : undefined} onClick={() => (k === 'learners' ? goLearners() : k === 'reports' ? (setResultsItem(null), setTab(k)) : setTab(k))}>
                   {label}{k === 'learners' && <> <span className="count">{learners.length}</span></>}
                 </button>
@@ -229,7 +231,12 @@ export function ClassPage() {
               </div>
             )
           ) : (
-            user && <Notebook classId={c.id} c={c} me={{ uid: user.uid, name: (user.displayName || 'Teacher').split(' ')[0], teacher: true }} items={[...items].sort((a, b) => a.order - b.order)} topics={[...topics].sort((a, b) => a.order - b.order)} roster={roster} focus={focusEntry} />
+            user && (
+              <Suspense fallback={<Loader full label="Opening the notebook" />}>
+                <ClassNotebook classId={c.id} me={{ uid: user.uid, name: profile?.displayName || user.displayName || 'Teacher', teacher: true }} lessons={lessonsInOrder(topics, items)} archived={c.status !== 'active'}
+                  start={{ sid: params.get('section'), pid: params.get('page') }} onPlace={(p) => keepPlace(p)} />
+              </Suspense>
+            )
           )}
         </PageFrame>
       )}

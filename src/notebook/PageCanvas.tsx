@@ -1,0 +1,422 @@
+import { forwardRef, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as RPointer } from 'react';
+import type { Editor } from '@tiptap/react';
+import { colorOf } from '../collab/personColour';
+import { tell } from '../lib/ask';
+import { usePictureUrl, keepPicture } from './media';
+import { arrowHead, boxOf, inkPath, inLoop, touches, type Box } from './ink';
+import { useItems, useLook, usePeople, type Item, type PageDoc, type Person, type PicItem, type ShapeItem } from './pageDoc';
+import { NoteBox } from './NoteBox';
+import { inkColour, type Tool } from './tools';
+import type { Me, Page } from './data';
+
+export const TOP = 128; // the first note goes under the title and the date
+export const LEFT = 56;
+const WIDTH = 380;
+export type CanvasHandle = { newNote: () => void; addPicture: (file: Blob, alt?: string, credit?: string) => Promise<void>; removeSelected: () => void; fit: () => void };
+
+const dateLine = (at: number) => new Date(at).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) + ', ' + new Date(at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+const same = (a: string[], b: string[]) => a.length === b.length && a.every((x, i) => x === b[i]);
+
+export const PageCanvas = forwardRef<CanvasHandle, {
+  classId: string; page: PageDoc; meta: Page; me: Me; writes: boolean; tool: Tool; zoom: number; setZoom: (z: number) => void; mayTitle: boolean;
+  onTitle: (t: string) => void; onEditor: (e: Editor | null) => void; onLink: () => void; onUploading: (d: 1 | -1) => void; onTool: (t: Tool) => void;
+}>(function PageCanvas({ classId, page, meta, me, writes, tool, zoom, setZoom, mayTitle, onTitle, onEditor, onLink, onUploading, onTool }, handle) {
+  const items = useItems(page), look = useLook(page), people = usePeople(page);
+  const scroller = useRef<HTMLDivElement>(null), sheet = useRef<HTMLDivElement>(null);
+  const [active, setActive] = useState<string | null>(null);
+  const [fresh, setFresh] = useState<string | null>(null);
+  const [sel, setSel] = useState<string[]>([]);
+  const [drag, setDrag] = useState<{ ids: string[]; dx: number; dy: number } | null>(null);
+  const [widen, setWiden] = useState<{ id: string; w: number; h?: number } | null>(null);
+  const [draw, setDraw] = useState<{ p: number[] } | null>(null); // what is being drawn now, or the loop round things
+  const heights = useRef(new Map<string, number>());
+  const [, grown] = useState(0);
+  const [view, setView] = useState({ w: 800, h: 600 });
+  const user = useMemo(() => ({ name: me.name || 'Someone', color: colorOf(me.uid), uid: me.uid }), [me.name, me.uid]);
+  const box = useCallback((i: Item) => boxOf(i, heights.current.get(i.id)), []);
+  const now = useRef({ items, active, sel, zoom, tool, onEditor });
+  now.current = { items, active, sel, zoom, tool, onEditor };
+
+  // Things that have gone (deleted by someone else, or undone) are no longer chosen.
+  useEffect(() => { setSel((s) => { const n = s.filter((id) => page.get(id)); return n.length === s.length ? s : n; }); }, [items, page]);
+  const chosen = useMemo(() => (sel.length ? sel : active ? [active] : []), [sel, active]);
+  useEffect(() => {
+    const aw = page.provider.awareness, was = (aw.getLocalState()?.nb ?? {}) as { sel?: string[] };
+    if (!same(was.sel ?? [], chosen)) aw.setLocalStateField('nb', { sel: chosen });
+  }, [chosen, page]);
+  useEffect(() => { page.provider.awareness.setLocalStateField('user', user); }, [page, user]);
+
+  /** Leaves the note being written in. One with nothing in it goes. */
+  const leave = useCallback((next: string | null = null) => {
+    const was = now.current.active;
+    if (was === next) return;
+    const f = was ? page.text(was) : undefined;
+    if (was && f && !/[^\s]/.test(f.toString().replace(/<\/?paragraph[^>]*>/g, ''))) page.remove([was], true);
+    now.current.active = next;
+    setActive(next);
+    if (!next) { now.current.onEditor(null); (document.activeElement as HTMLElement | null)?.closest('.nb-note') && (document.activeElement as HTMLElement).blur(); }
+  }, [page]);
+  useEffect(() => () => leave(null), [leave]);
+  const editing = useCallback((id: string, e: Editor) => { leave(id); setSel([]); now.current.onEditor(e); }, [leave]);
+  useEffect(() => { if (tool.k !== 'type') leave(null); if (tool.k !== 'type' && tool.k !== 'lasso') setSel([]); }, [tool, leave]);
+
+  const at = (e: { clientX: number; clientY: number }) => { const r = sheet.current!.getBoundingClientRect(); return { x: (e.clientX - r.left) / now.current.zoom, y: (e.clientY - r.top) / now.current.zoom }; };
+  const makeNote = useCallback((x: number, y: number) => {
+    if (!writes) return;
+    leave(null);
+    const room = scroller.current ? scroller.current.clientWidth / now.current.zoom : 800;
+    const id = page.add({ k: 'note', x: Math.max(8, Math.round(x)), y: Math.max(8, Math.round(y)), w: Math.min(WIDTH, Math.max(220, Math.round(room - 32))) }, { quiet: true });
+    setFresh(id); setSel([]);
+  }, [leave, page, writes]);
+
+  // ------------------------------------------------------------------ moving and widening
+  const dragged = useRef(false); // the click that ends a drag is not a click
+  const track = (e: RPointer, move: (dx: number, dy: number) => void, end: (dx: number, dy: number, moved: boolean) => void) => {
+    const x0 = e.clientX, y0 = e.clientY, z = now.current.zoom;
+    let far = false;
+    const d = (ev: PointerEvent) => [(ev.clientX - x0) / z, (ev.clientY - y0) / z] as const;
+    const on = (ev: PointerEvent) => { if (!far && Math.hypot(ev.clientX - x0, ev.clientY - y0) < 4) return; far = true; move(...d(ev)); };
+    const off = (ev: PointerEvent) => { window.removeEventListener('pointermove', on); window.removeEventListener('pointerup', off); window.removeEventListener('pointercancel', off); if (far) { dragged.current = true; window.setTimeout(() => { dragged.current = false; }, 0); } end(...d(ev), far && ev.type === 'pointerup'); };
+    window.addEventListener('pointermove', on); window.addEventListener('pointerup', off); window.addEventListener('pointercancel', off);
+  };
+  const moveBy = useCallback((ids: string[], dx: number, dy: number) => {
+    const list = ids.map((id) => page.get(id)).filter((i): i is Item => !!i && page.mayChange(i));
+    if (!list.length) return;
+    // Never off the top or the left of the page.
+    const left = Math.min(...list.map((i) => box(i).x)), top = Math.min(...list.map((i) => box(i).y)), x = Math.max(dx, 4 - left), y = Math.max(dy, 4 - top);
+    page.patch(Object.fromEntries(list.map((i) => [i.id, { x: Math.round(i.x + x), y: Math.round(i.y + y) }])));
+  }, [box, page]);
+  const startMove = useCallback((e: RPointer, id: string) => {
+    if (e.button || !writes) return;
+    e.stopPropagation(); e.preventDefault();
+    (e.currentTarget as HTMLElement).focus?.({ preventScroll: true });
+    const s = now.current.sel, ids = s.includes(id) ? s : e.shiftKey ? [...s, id] : [id];
+    leave(null); setSel(ids);
+    const mine = ids.filter((x) => { const i = page.get(x); return i && page.mayChange(i); });
+    track(e, (dx, dy) => setDrag({ ids: mine, dx, dy }), (dx, dy, moved) => { setDrag(null); if (moved) moveBy(mine, dx, dy); });
+  }, [leave, moveBy, page, writes]);
+  const startWiden = useCallback((e: RPointer, id: string) => {
+    if (e.button) return;
+    e.stopPropagation(); e.preventDefault();
+    const i = page.get(id);
+    if (!i || i.k === 'ink') return;
+    // A picture keeps its shape; a shape is pulled either way; a note only gets wider.
+    const to = (dx: number, dy: number) => i.k === 'note' ? { id, w: Math.max(120, Math.round(i.w + dx)) }
+      : i.k === 'pic' ? (() => { const w = Math.max(48, Math.round(i.w + Math.max(dx, (dy * i.w) / i.h))); return { id, w, h: Math.round((w * i.h) / i.w) }; })()
+      : { id, w: Math.round(i.w + dx), h: Math.round(i.h + dy) };
+    track(e, (dx, dy) => setWiden(to(dx, dy)), (dx, dy, moved) => { setWiden(null); if (moved) { const { w, h } = to(dx, dy) as { w: number; h?: number }; page.patch({ [id]: h === undefined ? { w } : { w, h } }); } });
+  }, [page]);
+  const removeItems = useCallback((ids: string[]) => {
+    const mine = ids.filter((id) => { const i = page.get(id); return i && page.mayChange(i); });
+    if (mine.length < ids.length) void tell('You can take away what you added. Ask your teacher about the rest.');
+    if (mine.length) page.remove(mine);
+    setSel([]);
+  }, [page]);
+  const itemKey = useCallback((e: React.KeyboardEvent, id: string) => {
+    const step = e.shiftKey ? 40 : 10, go = ({ ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] } as Record<string, [number, number]>)[e.key];
+    const ids = now.current.sel.includes(id) ? now.current.sel : [id];
+    if (go) { e.preventDefault(); e.stopPropagation(); setSel(ids); moveBy(ids, ...go); }
+    else if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); e.stopPropagation(); removeItems(ids); sheet.current?.focus({ preventScroll: true }); }
+    else if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); (sheet.current?.querySelector(`[data-note="${id}"] .nb-text`) as HTMLElement | null)?.focus(); }
+  }, [moveBy, removeItems]);
+
+  // ------------------------------------------------------------------ pictures
+  const addPicture = useCallback(async (file: Blob, alt = '', credit = '', to?: { x: number; y: number }) => {
+    if (!writes) return;
+    onUploading(1);
+    try {
+      const pic = await keepPicture(classId, me.uid, page.pid, file);
+      const w = Math.min(420, pic.w), s = scroller.current!, z = now.current.zoom;
+      const spot = to ?? { x: Math.max(LEFT, s.scrollLeft / z + LEFT), y: Math.max(TOP, s.scrollTop / z + 96) };
+      const id = page.add({ k: 'pic', x: Math.round(spot.x), y: Math.round(spot.y), w, h: Math.round((w * pic.h) / pic.w), src: pic.src, alt, credit });
+      onTool({ k: 'type' }); setSel([id]);
+      await pic.saved;
+    } catch (e) {
+      console.error('notebook picture', e);
+      void tell('We couldn’t add that picture. Check your connection and try again.');
+    } finally { onUploading(-1); }
+  }, [classId, me.uid, onTool, onUploading, page, writes]);
+  const pictureBy = useCallback((files: File[], id: string) => {
+    const i = page.get(id);
+    files.forEach((f, n) => void addPicture(f, '', '', i ? { x: i.x + n * 24, y: i.y + box(i).h + 16 + n * 24 } : undefined));
+  }, [addPicture, box, page]);
+
+  // ------------------------------------------------------------------ the page itself
+  const extent = items.reduce((m, i) => { const b = box(i); return { w: Math.max(m.w, b.x + b.w), h: Math.max(m.h, b.y + b.h) }; }, { w: 0, h: 0 });
+  const w = Math.max(view.w / zoom, extent.w + 160), h = Math.max(view.h / zoom, extent.h + 360);
+  const onHeight = useCallback((id: string, n: number) => { if (heights.current.get(id) !== n) { heights.current.set(id, n); grown((x) => x + 1); } }, []);
+  useLayoutEffect(() => {
+    const el = scroller.current!;
+    const f = () => setView({ w: el.clientWidth, h: el.clientHeight });
+    f();
+    const o = new ResizeObserver(f);
+    o.observe(el);
+    return () => o.disconnect();
+  }, []);
+  // On a small screen the page opens as wide as what is on it.
+  const widest = useRef(0);
+  widest.current = extent.w;
+  const fit = useCallback(() => { const el = scroller.current; if (el) setZoom(Math.max(0.4, Math.min(1, el.clientWidth / Math.max(320, widest.current + 24)))); }, [setZoom]);
+  useEffect(() => { page.provider.whenSynced(() => { if ((scroller.current?.clientWidth ?? 999) < 640) window.setTimeout(fit, 60); }); }, [page, fit]);
+
+  const newNote = useCallback(() => {
+    const low = page.all().filter((i) => i.k !== 'ink').reduce((m, i) => { const b = box(i); return Math.max(m, b.y + b.h); }, 0);
+    makeNote(LEFT, low ? low + 20 : TOP);
+  }, [box, makeNote, page]);
+  useImperativeHandle(handle, () => ({ newNote, addPicture, removeSelected: () => removeItems(now.current.sel), fit }), [newNote, addPicture, removeItems, fit]);
+
+  // Zoom with Ctrl and the wheel, or two fingers, towards the pointer.
+  const zoomAt = useCallback((z: number, cx: number, cy: number) => {
+    const el = scroller.current!, r = el.getBoundingClientRect(), old = now.current.zoom, next = Math.max(0.3, Math.min(3, z));
+    const px = (el.scrollLeft + cx - r.left) / old, py = (el.scrollTop + cy - r.top) / old;
+    now.current.zoom = next; setZoom(next);
+    requestAnimationFrame(() => { el.scrollLeft = px * next - (cx - r.left); el.scrollTop = py * next - (cy - r.top); });
+  }, [setZoom]);
+  useEffect(() => {
+    const el = scroller.current!;
+    const wheel = (e: WheelEvent) => { if (!e.ctrlKey && !e.metaKey) return; e.preventDefault(); zoomAt(now.current.zoom * Math.exp(-e.deltaY / 300), e.clientX, e.clientY); };
+    el.addEventListener('wheel', wheel, { passive: false });
+    return () => el.removeEventListener('wheel', wheel);
+  }, [zoomAt]);
+
+  // ------------------------------------------------------------------ drawing
+  const fingers = useRef(new Map<number, { x: number; y: number }>());
+  const penSeen = useRef(false);
+  const sent = useRef(0);
+  const live = (ink: Person['ink'], force = false) => {
+    if (!force && Date.now() - sent.current < 160) return;
+    sent.current = Date.now();
+    page.provider.awareness.setLocalStateField('nb', { ...(page.provider.awareness.getLocalState()?.nb as object), ink });
+  };
+  const layerDown = (e: RPointer) => {
+    const t = now.current.tool;
+    if (e.pointerType === 'pen') penSeen.current = true;
+    if (e.pointerType === 'touch') {
+      fingers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      // Two fingers, or one while there is a pen, move the page.
+      if (fingers.current.size > 1 || penSeen.current) { setDraw(null); live(null, true); return pan(); }
+    }
+    if (e.button) return;
+    e.preventDefault();
+    const start = at(e), reach = (e.pointerType === 'touch' ? 14 : 7) / now.current.zoom;
+    if (t.k === 'lasso') {
+      const s = now.current.sel, b = around(s);
+      if (b && start.x > b.x - 8 && start.x < b.x + b.w + 8 && start.y > b.y - 8 && start.y < b.y + b.h + 8) return startMove(e, s[0]);
+    }
+    const hits = new Set<string>();
+    const rub = (p: { x: number; y: number }) => { const ids = now.current.items.filter((i) => (i.k === 'ink' || i.k === 'shape') && !hits.has(i.id) && page.mayChange(i) && touches(i, p.x, p.y, reach)).map((i) => i.id); ids.forEach((i) => hits.add(i)); if (ids.length) page.doc.transact(() => ids.forEach((i) => page.items.delete(i)), 'notebook'); };
+    if (t.k === 'eraser') { page.undo.stopCapturing(); rub(start); }
+    let p = [round(start.x), round(start.y), press(e)];
+    setDraw({ p });
+    const id = e.pointerId;
+    const stop = () => { window.removeEventListener('pointermove', on); window.removeEventListener('pointerup', off); window.removeEventListener('pointercancel', off); setDraw(null); };
+    const on = (ev: PointerEvent) => {
+      if (ev.pointerId !== id) return;
+      if (ev.pointerType === 'touch' && fingers.current.size > 1) return stop();
+      for (const c of ev.getCoalescedEvents?.() ?? [ev]) {
+        const q = at(c);
+        if (t.k === 'eraser') { rub(q); p = [q.x, q.y, 50]; continue; }
+        if (t.k === 'shape') { p = [...p.slice(0, 3), ...squareUp(t.f, p[0], p[1], q.x, q.y, ev.shiftKey), 50]; continue; }
+        if (Math.hypot(q.x - p[p.length - 3], q.y - p[p.length - 2]) < 1.2) continue;
+        p = [...p, round(q.x), round(q.y), press(c)];
+      }
+      setDraw({ p });
+      if (t.k === 'pen' || t.k === 'marker') live({ p: thin(p, 120), c: t.c, s: t.s, m: t.k === 'marker' });
+    };
+    const off = (ev: PointerEvent) => {
+      if (ev.pointerId !== id) return;
+      stop();
+      if (t.k === 'pen' || t.k === 'marker') {
+        live(null, true);
+        if (ev.type === 'pointercancel') return;
+        const [x, y] = p, rel = p.map((n, i) => (i % 3 === 0 ? round(n - x) : i % 3 === 1 ? round(n - y) : n));
+        page.undo.stopCapturing();
+        page.add({ k: 'ink', x, y, p: rel, c: t.c, s: t.s, m: t.k === 'marker' || undefined });
+      } else if (t.k === 'shape' && p.length > 3) {
+        const [x, y, , x2, y2] = p;
+        if (Math.hypot(x2 - x, y2 - y) < 6) return;
+        page.undo.stopCapturing();
+        setSel([page.add({ k: 'shape', f: t.f, x: round(x), y: round(y), w: round(x2 - x), h: round(y2 - y), c: t.c, s: t.s })]);
+      } else if (t.k === 'lasso') {
+        const loop = chunk(p);
+        if (loop.length < 4) { const hit = [...now.current.items].reverse().find((i) => hitAt(i, p[0], p[1], reach)); setSel(hit ? [hit.id] : []); }
+        else setSel(now.current.items.filter((i) => inLoop(box(i), loop)).map((i) => i.id));
+      }
+    };
+    window.addEventListener('pointermove', on); window.addEventListener('pointerup', off); window.addEventListener('pointercancel', off);
+  };
+  // Two fingers on a drawing layer, where the browser doesn't scroll by itself.
+  const panning = useRef(false);
+  const pan = () => {
+    if (panning.current) return;
+    panning.current = true;
+    const el = scroller.current!, mid = () => { const f = [...fingers.current.values()]; return { x: f.reduce((s, p) => s + p.x, 0) / f.length, y: f.reduce((s, p) => s + p.y, 0) / f.length, d: f.length > 1 ? Math.hypot(f[0].x - f[1].x, f[0].y - f[1].y) : 0 }; };
+    let was = mid();
+    const on = (ev: PointerEvent) => {
+      if (!fingers.current.has(ev.pointerId)) return;
+      fingers.current.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
+      const m = mid();
+      el.scrollLeft -= m.x - was.x; el.scrollTop -= m.y - was.y;
+      if (was.d && m.d && Math.abs(m.d - was.d) > 1) zoomAt((now.current.zoom * m.d) / was.d, m.x, m.y);
+      was = m;
+    };
+    const off = (ev: PointerEvent) => { fingers.current.delete(ev.pointerId); if (fingers.current.size) { was = mid(); return; } panning.current = false; window.removeEventListener('pointermove', on); window.removeEventListener('pointerup', off); window.removeEventListener('pointercancel', off); };
+    window.addEventListener('pointermove', on); window.addEventListener('pointerup', off); window.addEventListener('pointercancel', off);
+  };
+  useEffect(() => { const up = (e: PointerEvent) => { if (!panning.current) fingers.current.delete(e.pointerId); }; window.addEventListener('pointerup', up); window.addEventListener('pointercancel', up); return () => { window.removeEventListener('pointerup', up); window.removeEventListener('pointercancel', up); }; }, []);
+
+  // ------------------------------------------------------------------ clicks on the page while writing
+  const hitAt = (i: Item, x: number, y: number, reach: number) => { if (i.k === 'ink' || i.k === 'shape') return touches(i, x, y, reach); const b = box(i); return x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h; };
+  const around = (ids: string[]): Box | null => {
+    const b = ids.map((id) => page.get(id)).filter((i): i is Item => !!i).map(box);
+    if (!b.length) return null;
+    const x = Math.min(...b.map((k) => k.x)), y = Math.min(...b.map((k) => k.y));
+    return { x, y, w: Math.max(...b.map((k) => k.x + k.w)) - x, h: Math.max(...b.map((k) => k.y + k.h)) - y };
+  };
+  const pageDown = (e: RPointer) => {
+    if (e.button || (e.target as Element).closest('.nb-note, .nb-head, .nb-chosen')) return;
+    const start = at(e), hit = [...now.current.items].reverse().find((i) => i.k === 'shape' && touches(i, start.x, start.y, 5 / zoom));
+    if (hit) return startMove(e, hit.id);
+    if (e.pointerType !== 'mouse') return;
+    // Dragging over an empty place chooses what is in it.
+    track(e, (dx, dy) => { window.getSelection()?.removeAllRanges(); setDraw({ p: [start.x, start.y, 50, start.x + dx, start.y + dy, 50] }); }, (dx, dy, moved) => {
+      setDraw(null);
+      if (!moved) return;
+      const r = { x: Math.min(start.x, start.x + dx), y: Math.min(start.y, start.y + dy), w: Math.abs(dx), h: Math.abs(dy) };
+      leave(null);
+      setSel(now.current.items.filter((i) => { const b = box(i); return b.x < r.x + r.w && b.x + b.w > r.x && b.y < r.y + r.h && b.y + b.h > r.y; }).map((i) => i.id));
+    });
+  };
+  const pageClick = (e: React.MouseEvent) => {
+    if (dragged.current || (e.target as Element).closest('.nb-note, .nb-head, .nb-chosen, .nb-pic')) return;
+    const p = at(e);
+    if (now.current.items.some((i) => i.k === 'shape' && touches(i, p.x, p.y, 5 / zoom))) return;
+    if (now.current.sel.length || (now.current.active && !writes)) { setSel([]); leave(null); return; }
+    if (!writes) return leave(null);
+    makeNote(p.x - 12, p.y - 22);
+  };
+  const pageKey = (e: React.KeyboardEvent) => {
+    if (e.target !== sheet.current) return;
+    if (e.key === 'Enter') { e.preventDefault(); newNote(); }
+    else if (now.current.sel.length) itemKey(e, now.current.sel[0]);
+  };
+  // Escape: out of a note, then nothing chosen.
+  const escape = (e: React.KeyboardEvent) => {
+    if (e.key !== 'Escape' || e.defaultPrevented) return;
+    if (now.current.active) { const id = now.current.active; e.stopPropagation(); leave(null); if (page.get(id)) setSel([id]); sheet.current?.focus({ preventScroll: true }); }
+    else if (now.current.sel.length) { e.stopPropagation(); setSel([]); }
+  };
+  useEffect(() => {
+    if (!writes) return;
+    const paste = (e: ClipboardEvent) => {
+      if (e.defaultPrevented || (e.target as Element | null)?.closest?.('input, textarea, [contenteditable=true]') || document.querySelector('[role=dialog]')) return;
+      if (!sheet.current?.offsetParent) return;
+      const files = [...(e.clipboardData?.files ?? [])].filter((f) => f.type.startsWith('image/'));
+      const words = e.clipboardData?.getData('text/plain').trim();
+      if (files.length) { e.preventDefault(); files.forEach((f) => void addPicture(f)); }
+      else if (words && document.activeElement === sheet.current) { e.preventDefault(); newNote(); window.setTimeout(() => { const ed = now.current.active; if (ed) (sheet.current?.querySelector(`[data-note="${ed}"] .nb-text`) as unknown as { editor?: Editor } | null)?.editor?.commands.insertContent(words.split(/\n+/).map((t) => ({ type: 'paragraph', content: [{ type: 'text', text: t }] }))); }, 60); }
+    };
+    document.addEventListener('paste', paste);
+    return () => document.removeEventListener('paste', paste);
+  }, [addPicture, newNote, writes]);
+
+  const off = (id: string) => (drag?.ids.includes(id) ? drag : { dx: 0, dy: 0 });
+  const others = useMemo(() => { const m = new Map<string, Person[]>(); for (const p of people) for (const id of p.sel ?? []) { const l = m.get(id) ?? []; if (!l.some((x) => x.uid === p.uid)) m.set(id, [...l, p]); } return m; }, [people]);
+  const NONE = useRef<Person[]>([]).current;
+  const chosenBox = sel.length ? around(sel) : null;
+  const one = sel.length === 1 ? page.get(sel[0]) : undefined;
+  const mine = sel.length > 0 && writes && sel.some((id) => { const i = page.get(id); return i && page.mayChange(i); });
+  const layer = tool.k !== 'type' && writes;
+  return (
+    <div ref={scroller} className={'nb-scroll' + (look.colour ? ' has-colour' : '')} style={{ ['--nb-page' as string]: look.colour || undefined }} onKeyDown={escape}
+      onDragOver={(e) => { if (writes && e.dataTransfer.types.includes('Files')) e.preventDefault(); }}
+      onDrop={(e) => { const files = [...e.dataTransfer.files].filter((f) => f.type.startsWith('image/')); if (!files.length || !writes) return; e.preventDefault(); const p = at(e); files.forEach((f, n) => void addPicture(f, '', '', { x: p.x + n * 24, y: p.y + n * 24 })); }}>
+      <div className="nb-room" style={{ width: w * zoom, height: h * zoom }}>
+        <div ref={sheet} className={'nb-sheet' + (look.lines ? ` is-${look.lines}` : '')} style={{ width: w, height: h, transform: `scale(${zoom})` }} tabIndex={0} role="group"
+          aria-label={`${meta.title || 'Untitled page'}.${writes ? ' Press Enter to write a note.' : ''}`} onPointerDown={pageDown} onClick={pageClick} onKeyDown={pageKey}>
+          <PageHead meta={meta} may={mayTitle && writes} onTitle={onTitle} onDone={() => { if (!page.all().length) newNote(); }} />
+          {items.map((i) => (i.k === 'pic' ? <PicBox key={i.id} classId={classId} item={i} off={off(i.id)} size={widen?.id === i.id ? widen : i} chosen={sel.includes(i.id)} who={others.get(i.id)?.[0]} onDown={(e) => startMove(e, i.id)} onKey={(e) => itemKey(e, i.id)} /> : null))}
+          {items.map((i) => (i.k === 'note' ? <NoteBox key={i.id} page={page} item={i} user={user} writes={writes} mayMove={writes && page.mayChange(i)} active={active === i.id} selected={sel.includes(i.id)} others={others.get(i.id) ?? NONE}
+            dx={off(i.id).dx} dy={off(i.id).dy} w={widen?.id === i.id ? widen.w : i.w} fresh={fresh === i.id} space={classId} onEditor={editing} onHeight={onHeight} onMove={startMove} onWiden={startWiden} onKey={itemKey} onLink={onLink} onPictures={pictureBy} /> : null))}
+          <svg className="nb-ink" width={w} height={h} aria-hidden="true">
+            {items.map((i) => {
+              if (i.k !== 'ink' && i.k !== 'shape') return null;
+              const o = off(i.id), s = widen?.id === i.id && i.k === 'shape' ? { ...i, w: widen.w, h: widen.h! } : i;
+              return <g key={i.id} data-ink={i.id} transform={`translate(${o.dx + (i.k === 'ink' ? i.x : 0)} ${o.dy + (i.k === 'ink' ? i.y : 0)})`}>{s.k === 'ink' ? <Stroke p={s.p} c={s.c} s={s.s} m={s.m} /> : <Shape s={s} />}</g>;
+            })}
+            {people.map((p) => p.ink && <g key={p.id}><Stroke {...p.ink} /></g>)}
+            {draw && (tool.k === 'pen' || tool.k === 'marker') && <Stroke p={draw.p} c={tool.c} s={tool.s} m={tool.k === 'marker'} />}
+            {draw && tool.k === 'shape' && draw.p.length > 3 && <Shape s={{ k: 'shape', id: '', by: '', t: 0, f: tool.f, x: draw.p[0], y: draw.p[1], w: draw.p[3] - draw.p[0], h: draw.p[4] - draw.p[1], c: tool.c, s: tool.s }} />}
+            {draw && tool.k === 'lasso' && <polyline className="nb-loop" points={chunk(draw.p).map((q) => q.join()).join(' ')} />}
+            {draw && tool.k === 'type' && <rect className="nb-loop" x={Math.min(draw.p[0], draw.p[3])} y={Math.min(draw.p[1], draw.p[4])} width={Math.abs(draw.p[3] - draw.p[0])} height={Math.abs(draw.p[4] - draw.p[1])} />}
+            {draw && tool.k === 'eraser' && <circle className="nb-rubber" cx={draw.p[0]} cy={draw.p[1]} r={8 / zoom} />}
+          </svg>
+          {layer && <div className={`nb-layer is-${tool.k}`} onPointerDown={layerDown} />}
+          {chosenBox && !(one?.k === 'note') && (
+            <div className="nb-chosen" style={{ left: chosenBox.x - 6, top: chosenBox.y - 6, width: (widen?.id === one?.id && widen?.h !== undefined ? Math.abs(widen.w) : chosenBox.w) + 12, height: (widen?.id === one?.id && widen?.h !== undefined ? Math.abs(widen.h) : chosenBox.h) + 12, transform: drag ? `translate(${drag.dx}px, ${drag.dy}px)` : undefined }}
+              onPointerDown={(e) => sel.length && startMove(e, sel[0])}>
+              {mine && one && (one.k === 'pic' || (one.k === 'shape' && one.w > 0 && one.h > 0)) && <span className="nb-corner" onPointerDown={(e) => startWiden(e, one.id)} aria-hidden="true" />}
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+});
+
+const round = (n: number) => Math.round(n * 10) / 10;
+const press = (e: { pointerType: string; pressure: number }) => (e.pointerType === 'pen' && e.pressure ? Math.round(e.pressure * 100) : 50);
+const chunk = (p: number[]) => { const out: number[][] = []; for (let i = 0; i + 1 < p.length; i += 3) out.push([p[i], p[i + 1]]); return out; };
+const thin = (p: number[], most: number) => { const n = p.length / 3, step = Math.ceil(n / most); if (step < 2) return p; const out: number[] = []; for (let i = 0; i < n; i += step) out.push(p[i * 3], p[i * 3 + 1], p[i * 3 + 2]); return [...out, ...p.slice(-3)]; };
+/** Shift: a square, a circle, or a line that is level, upright or halfway. */
+function squareUp(f: ShapeItem['f'], x: number, y: number, x2: number, y2: number, on: boolean): [number, number] {
+  if (!on) return [x2, y2];
+  const dx = x2 - x, dy = y2 - y;
+  if (f === 'rect' || f === 'ellipse') { const s = Math.max(Math.abs(dx), Math.abs(dy)); return [x + Math.sign(dx || 1) * s, y + Math.sign(dy || 1) * s]; }
+  const a = Math.round(Math.atan2(dy, dx) / (Math.PI / 4)) * (Math.PI / 4), l = Math.hypot(dx, dy);
+  return [x + l * Math.cos(a), y + l * Math.sin(a)];
+}
+
+function Stroke({ p, c, s, m }: { p: number[]; c: string; s: number; m?: boolean }) {
+  const d = useMemo(() => inkPath(p, s, m), [p, s, m]);
+  return <path d={d} fill={inkColour(c)} className={m ? 'nb-marker' : undefined} />;
+}
+function Shape({ s }: { s: ShapeItem }) {
+  const look = { stroke: inkColour(s.c), strokeWidth: s.s, fill: 'none', strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const }, b = boxOf(s);
+  if (s.f === 'rect') return <rect x={b.x} y={b.y} width={b.w} height={b.h} rx={4} {...look} />;
+  if (s.f === 'ellipse') return <ellipse cx={b.x + b.w / 2} cy={b.y + b.h / 2} rx={b.w / 2} ry={b.h / 2} {...look} />;
+  return <path d={`M${s.x} ${s.y}L${s.x + s.w} ${s.y + s.h}${s.f === 'arrow' ? arrowHead(s) : ''}`} {...look} />;
+}
+function PicBox({ classId, item, off, size, chosen, who, onDown, onKey }: { classId: string; item: PicItem; off: { dx: number; dy: number }; size: { w: number; h?: number }; chosen: boolean; who?: Person; onDown: (e: RPointer) => void; onKey: (e: React.KeyboardEvent) => void }) {
+  const url = usePictureUrl(classId, item.src);
+  return (
+    <div className={'nb-pic' + (chosen ? ' is-selected' : '') + (who ? ' is-others' : '')} style={{ left: item.x, top: item.y, width: size.w, height: size.h, transform: off.dx || off.dy ? `translate(${off.dx}px, ${off.dy}px)` : undefined, ['--who' as string]: who?.color }}
+      tabIndex={0} role="img" aria-label={item.alt || 'Picture'} onPointerDown={onDown} onKeyDown={onKey}>
+      {who && <span className="nb-who">{who.name.split(' ')[0]}</span>}
+      {url ? <img src={url} alt="" draggable={false} /> : <span className="nb-pic-wait">{url === null ? 'We couldn’t load this picture.' : ''}</span>}
+      {item.credit && <span className="nb-credit">{item.credit}</span>}
+    </div>
+  );
+}
+
+function PageHead({ meta, may, onTitle, onDone }: { meta: Page; may: boolean; onTitle: (t: string) => void; onDone: () => void }) {
+  const [text, setText] = useState(meta.title);
+  const mine = useRef(false), timer = useRef(0), save = useRef(onTitle), ref = useRef<HTMLTextAreaElement>(null);
+  save.current = onTitle;
+  useEffect(() => { if (!mine.current) setText(meta.title); }, [meta.title]);
+  const send = (t: string) => { window.clearTimeout(timer.current); timer.current = 0; save.current(t.trim()); };
+  const last = useRef(text);
+  last.current = text;
+  useEffect(() => () => { if (timer.current) send(last.current); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useLayoutEffect(() => { const el = ref.current; if (el) { el.style.height = 'auto'; el.style.height = `${el.scrollHeight}px`; } }, [text]);
+  return (
+    <header className="nb-head">
+      {may ? (
+        <textarea ref={ref} rows={1} value={text} placeholder="Untitled page" aria-label="Page title" maxLength={200} onFocus={() => { mine.current = true; }}
+          onChange={(e) => { const t = e.target.value.replace(/\n/g, ' '); setText(t); window.clearTimeout(timer.current); timer.current = window.setTimeout(() => send(t), 500); }}
+          onBlur={() => { mine.current = false; if (timer.current) send(text); }} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); e.currentTarget.blur(); onDone(); } }} />
+      ) : <h2>{meta.title || 'Untitled page'}</h2>}
+      <p>{dateLine(meta.at)}</p>
+    </header>
+  );
+}
