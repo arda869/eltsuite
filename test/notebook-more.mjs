@@ -108,6 +108,42 @@ try {
   await m.goto(`${BASE}/notebook`); await m.locator('.cnb-note', { hasText: 'a stopover' }).waitFor({ timeout: 60000 });
   await m.keyboard.press('Control+f'); await m.getByRole('searchbox', { name: 'Find in the notebook' }).fill('jet lag'); await m.getByText('On 1 other page').waitFor();
 
+  assert.equal(await m.getByRole('button', { name: /: more$/ }).first().click().then(() => m.getByRole('menuitem', { name: 'Version history…' }).count()), 0, 'earlier versions are for teachers');
+  await m.keyboard.press('Escape');
+
+  // ---- earlier versions: the page before each ten minutes' first change, put back, and undone
+  await t.goto(`${BASE}/class/${classId}?tab=notebook&section=${new URL(t.url()).searchParams.get('section')}&page=${new URL(t.url()).searchParams.get('page')}`);
+  const note = t.locator('.cnb-note', { hasText: 'a stopover' });
+  await note.waitFor({ timeout: 60000 });
+  const later = (p) => p.evaluate(() => { const real = Date.now; Date.now = () => real() + 11 * 60000; });
+  await later(t);
+  await note.locator('.cnb-text').click(); await t.keyboard.press('Control+End'); await t.keyboard.type(', a layover'); await done();
+  await t.waitForTimeout(500);
+  await later(t);
+  await note.locator('.cnb-grip').focus(); await t.keyboard.press('Delete'); await note.waitFor({ state: 'detached' });
+  await t.waitForTimeout(500);
+  await t.locator('.cnb-pages li').first().hover(); await t.locator('.cnb-pages .cnb-more').first().click(); await t.getByRole('menuitem', { name: 'Version history…' }).click();
+  const old = t.getByRole('dialog', { name: 'Version history' });
+  await old.locator('.versions-list button').nth(1).waitFor();
+  assert.equal(await old.locator('.versions-list button').count(), 2);
+  await old.locator('.cnb-note', { hasText: 'a stopover, a layover' }).waitFor();
+  await t.waitForTimeout(400);
+  await axe(t, 'Version history');
+  await shot(t, 'history');
+  if (process.env.SHOTS) { await t.setViewportSize({ width: 390, height: 780 }); await shot(t, 'history-phone'); await t.setViewportSize({ width: 1360, height: 860 }); }
+  await old.locator('.versions-list button').nth(1).click();
+  await old.locator('.cnb-note').filter({ hasText: /^a stopover$/ }).waitFor();
+  await old.locator('.versions-list button').first().click();
+  await old.locator('.cnb-note', { hasText: 'a stopover, a layover' }).waitFor();
+  await old.getByRole('button', { name: 'Restore this version' }).click();
+  await t.getByRole('dialog').last().getByRole('button', { name: 'Restore this version' }).last().click();
+  await old.waitFor({ state: 'detached' });
+  await t.locator('.cnb-main .cnb-note', { hasText: 'a stopover, a layover' }).waitFor();
+  await m.locator('.cnb-page', { hasText: 'Class notes' }).click(); await m.locator('.cnb-note', { hasText: 'a stopover, a layover' }).waitFor();
+  await t.locator('.cnb-sheet').focus(); await t.keyboard.press('Control+z');
+  await t.locator('.cnb-main .cnb-note', { hasText: 'a stopover' }).waitFor({ state: 'detached' });
+  await t.keyboard.press('Control+y'); await t.locator('.cnb-main .cnb-note', { hasText: 'a stopover' }).waitFor();
+
   assert.deepEqual(errors, []);
-  console.log('Class notebook, printing and finding: passed');
+  console.log('Class notebook, printing, finding and versions: passed');
 } finally { await browser.close(); }

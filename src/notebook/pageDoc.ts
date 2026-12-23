@@ -1,9 +1,11 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import * as Y from 'yjs';
 import { ySyncPluginKey } from 'y-prosemirror';
+import { Awareness } from 'y-protocols/awareness';
 import { RtdbProvider } from '../collab/provider';
 import { pageKey, type Me } from './data';
 import { onRow } from './rows';
+import { keepVersions } from './history';
 
 // What is on one page: a Y.Doc of its own, so a large notebook opens one page at a time. Everything on the page
 // is in one map, `items`: notes (whose words are a shared text inside), pictures, shapes and strokes of the pen.
@@ -24,6 +26,9 @@ export type Look = { colour?: string; lines?: '' | 'ruled' | 'squared' };
 const MINE = 'notebook'; // changes this person can undo
 const QUIET = 'notebook-quiet'; // an empty note as it opens, and going again when nothing was typed
 
+/** A note with nothing in it. */
+export const blankText = (f: Y.XmlFragment | undefined) => !f || !/[^\s]/.test(f.toString().replace(/<\/?paragraph[^>]*>/g, ''));
+
 export class PageDoc {
   doc = new Y.Doc();
   provider: RtdbProvider;
@@ -34,10 +39,16 @@ export class PageDoc {
   private byId = new Map<string, Item>();
   private heard = new Set<() => void>();
 
-  constructor(classId: string, public pid: string, readonly me: Me, writable: boolean) {
-    this.provider = new RtdbProvider(pageKey(classId, pid), this.doc, me.uid, writable, me.teacher);
+  private stop = () => {};
+
+  /** `old`: the page as it was kept earlier (history.ts), read from here and tied to nothing. */
+  constructor(classId: string, public pid: string, readonly me: Me, writable: boolean, readonly old?: Uint8Array) {
+    if (old) this.provider = { awareness: new Awareness(this.doc), whenSynced: (f: () => void) => f(), destroy: () => {} } as unknown as RtdbProvider;
+    else this.provider = new RtdbProvider(pageKey(classId, pid), this.doc, me.uid, writable, me.teacher);
+    if (writable && !old) this.stop = keepVersions({ classId, pid, doc: this.doc, me, ready: () => this.provider.synced, quiet: QUIET, blank: () => this.list.every((i) => i.k === 'note' && blankText(this.text(i.id))) });
     this.undo = new Y.UndoManager([this.items, this.look], { trackedOrigins: new Set([MINE, ySyncPluginKey]), captureTimeout: 600, captureTransaction: (tr) => tr.meta.get('addToHistory') !== false });
     this.items.observeDeep(this.read);
+    if (old) Y.applyUpdate(this.doc, old);
   }
   private read = (events: Y.YEvent<Y.AbstractType<unknown>>[]) => {
     const ids = new Set<string>();
@@ -91,10 +102,25 @@ export class PageDoc {
       if (p.lines) for (const i of this.list) if (i.k === 'note' && onRow(i.y) !== i.y) this.items.get(i.id)?.set('y', onRow(i.y));
     }, MINE);
   }
+  /** The page as it was: its things and its look. Undo takes it back again. */
+  goBack(state: Uint8Array) {
+    const was = new Y.Doc();
+    Y.applyUpdate(was, state);
+    this.undo.stopCapturing();
+    this.doc.transact(() => {
+      for (const id of [...this.items.keys()]) this.items.delete(id);
+      was.getMap<Y.Map<unknown>>('items').forEach((m, id) => this.items.set(id, m.clone()));
+      for (const k of [...this.look.keys()]) this.look.delete(k);
+      was.getMap<string>('look').forEach((v, k) => this.look.set(k, v));
+    }, MINE);
+    this.undo.stopCapturing();
+    was.destroy();
+  }
   destroy() {
     // A teacher's screen folds a long list of changes as it leaves, so the page opens quickly next time.
     this.items.unobserveDeep(this.read);
     this.undo.destroy();
+    this.stop();
     this.provider.destroy();
     this.doc.destroy();
   }

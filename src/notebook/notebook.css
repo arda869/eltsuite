@@ -252,3 +252,13 @@ html:root .shell.shell:has(> .cw-page.is-notebook) { box-sizing: border-box; hei
 }
 @media (prefers-reduced-motion: reduce) { .cnb-slide { animation: none; } }
 @media (hover: none) { .cnb-more { opacity: 1; } .cnb-note:not(.is-active, .is-selected) > .cnb-grip { opacity: 0; } }
+
+/* Version history (History.tsx): the page as it was, in the window's right side */
+.versions-dialog:has(.cnb-old) .versions-preview { padding-left: 0; max-height: none; height: min(58vh, 560px); overflow: hidden; }
+.cnb.cnb-old { height: 100%; min-height: 0; border: 0; border-radius: 0; }
+.wn .wn-foot .btn.cnb-old-clear { margin-right: auto; }
+@media (max-width: 720px) {
+  .versions-dialog:has(.cnb-old) .versions-grid { grid-template-columns: 1fr; grid-template-rows: auto 1fr; }
+  .versions-dialog:has(.cnb-old) .versions-list { max-height: 144px; }
+  .versions-dialog:has(.cnb-old) .versions-preview { height: 50vh; border-left: 0; border-top: 1px solid var(--hair); }
+}

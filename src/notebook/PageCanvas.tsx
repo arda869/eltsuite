@@ -5,7 +5,7 @@ import { colorOf } from '../collab/personColour';
 import { tell } from '../lib/ask';
 import { usePictureUrl, keepPicture } from './media';
 import { arrowHead, boxOf, inkPath, inLoop, touches, type Box } from './ink';
-import { useItems, useLook, usePeople, type Item, type PageDoc, type Person, type NoteItem, type PicItem, type ShapeItem } from './pageDoc';
+import { blankText, useItems, useLook, usePeople, type Item, type PageDoc, type Person, type NoteItem, type PicItem, type ShapeItem } from './pageDoc';
 import { NoteBox } from './NoteBox';
 import { Laser } from './Laser';
 import { showNames } from './cursors';
@@ -59,7 +59,7 @@ export const PageCanvas = forwardRef<CanvasHandle, {
     const was = now.current.active;
     if (was === next) return;
     const f = was ? page.text(was) : undefined;
-    if (was && f && !/[^\s]/.test(f.toString().replace(/<\/?paragraph[^>]*>/g, ''))) page.remove([was], true);
+    if (was && f && blankText(f)) page.remove([was], true);
     now.current.active = next;
     setActive(next);
     if (!next) { now.current.onEditor(null); (document.activeElement as HTMLElement | null)?.closest('.cnb-note') && (document.activeElement as HTMLElement).blur(); }
@@ -407,7 +407,7 @@ export const PageCanvas = forwardRef<CanvasHandle, {
         </div>
       </div>
     </div>
-    <Laser classId={classId} pid={page.pid} me={me} on={tool.k === 'laser'} scroller={scroller} sheet={sheet} zoom={zoom} onDone={() => onTool({ k: 'type' })} />
+    {!page.old && <Laser classId={classId} pid={page.pid} me={me} on={tool.k === 'laser'} scroller={scroller} sheet={sheet} zoom={zoom} onDone={() => onTool({ k: 'type' })} />}
     </div>
   );
 });

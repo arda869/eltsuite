@@ -27,6 +27,7 @@ import { NotebookBar, type BarTab } from './Toolbar';
 import type { Tool } from './tools';
 import './notebook.css';
 
+const History = lazy(() => import('./History').then((m) => ({ default: m.History })));
 const PrintNotebook = lazy(() => import('./PrintNotebook').then((m) => ({ default: m.PrintNotebook })));
 
 export type Place = { sid: string; pid: string | null };
@@ -130,6 +131,7 @@ export function ClassNotebook({ classId, me, lessons, lessonsReady = true, archi
   const [bin, setBin] = useState(false);
   const [find, setFind] = useState(false);
   const [print, setPrint] = useState<PrintScope | null>(null);
+  const [history, setHistory] = useState(false);
   const [picture, setPicture] = useState(false);
   const [link, setLink] = useState(false);
   const [define, setDefine] = useState(false);
@@ -185,6 +187,7 @@ export function ClassNotebook({ classId, me, lessons, lessonsReady = true, archi
       ] : []),
       'sep',
       { label: 'Print or make a PDF…', icon: 'print', onClick: () => { setPlace({ sid: p.sid, pid: p.id }); setPrint('page'); } },
+      ...(teacher ? [{ label: 'Version history…', icon: 'history', onClick: () => { setPlace({ sid: p.sid, pid: p.id }); setHistory(true); } }] as MenuItem[] : []),
       ...(own ? ['sep' as const, { label: 'Delete page', icon: 'trash', danger: true, onClick: () => void removePage(p) }] : []),
     ];
   };
@@ -236,7 +239,7 @@ export function ClassNotebook({ classId, me, lessons, lessonsReady = true, archi
     else if (wasOver.current && (!document.activeElement || document.activeElement === document.body)) root.current?.querySelector<HTMLElement>('.cnb-settings-btn')?.focus({ preventScroll: true });
     wasOver.current = over;
   }, [over]);
-  const pageSettings = page && meta && mayWrite && !bin ? <PageSettings page={page} meta={meta} teacher={teacher} sectionHidden={!!tab?.hidden} onSet={(patch) => void setPage(classId, meta, patch, !tab?.hidden).catch(fail)} /> : null;
+  const pageSettings = page && meta && mayWrite && !bin ? <PageSettings page={page} meta={meta} teacher={teacher} sectionHidden={!!tab?.hidden} onSet={(patch) => void setPage(classId, meta, patch, !tab?.hidden).catch(fail)} onHistory={() => setHistory(true)} /> : null;
 
   const accent = tab ? colourOf(tab.colour) : theme().accent;
   if (access.failed) return <div className="cnb cnb-empty" role="alert"><p>We couldn’t open the notebook. Check your connection, and we’ll try again in a moment.</p></div>;
@@ -291,6 +294,7 @@ export function ClassNotebook({ classId, me, lessons, lessonsReady = true, archi
         </div>
         {gone && <div className="cnb-gone" role="status">{gone.length > 1 ? `${gone.length} pages are in the bin` : `“${gone[0].title || 'Untitled page'}” is in the bin`}{teacher && <button type="button" className="btn link" onClick={() => { const g = gone; setGone(null); void Promise.all(g.map((p) => restorePage(classId, p, !tab?.hidden))).then(() => setPlace({ sid: g[0].sid, pid: g[0].id }), fail); }}>Put back</button>}</div>}
         {print && <Suspense fallback={null}><PrintNotebook classId={classId} tabs={tabs} pages={tree.pages} page={meta} tab={tab} open={page} first={print} only={!!only} teacher={teacher} onClose={() => setPrint(null)} /></Suspense>}
+        {history && page && meta && <Suspense fallback={null}><History classId={classId} page={page} meta={meta} me={me} onClose={() => setHistory(false)} /></Suspense>}
         {picture && <PictureDialog classId="" onClose={() => setPicture(false)} pick={{ title: 'Add a picture', options: null, open: true, onPick: (src, about) => void fetch(src).then((r) => r.blob()).then((b) => canvas.current?.addPicture(b, about.alt, about.credit)).catch(fail) }} />}
         {editor && !editor.isDestroyed && <>
           <DefinitionPop editor={editor} open={define} onClose={() => setDefine(false)} />

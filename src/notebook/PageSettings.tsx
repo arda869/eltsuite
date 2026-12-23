@@ -5,6 +5,7 @@ import { PAGE_COLOURS } from '../collab/documentLayout';
 import { NbIcon } from './icons';
 import type { Page } from './data';
 import { useLook, type PageDoc } from './pageDoc';
+import { HISTORY_DAYS } from './history';
 
 // The open page's own settings, in the pane at the right (SettingsPane.tsx): the lesson's pane while the notebook
 // is in a lesson, the notebook's own on the class's page.
@@ -18,7 +19,7 @@ const SEE: Choice<'all' | 'teacher'>[] = [
   { v: 'teacher', name: 'Only teachers', what: 'Hidden from learners until you show it.', icon: <UiIcon name="hide" size={20} /> },
 ];
 
-export function PageSettings({ page, meta, teacher, sectionHidden, onSet }: { page: PageDoc; meta: Page; /** They decide who reads and writes. */ teacher: boolean; sectionHidden: boolean; onSet: (patch: { hidden?: boolean; locked?: boolean }) => void }) {
+export function PageSettings({ page, meta, teacher, sectionHidden, onSet, onHistory }: { onHistory: () => void; page: PageDoc; meta: Page; /** They decide who reads and writes. */ teacher: boolean; sectionHidden: boolean; onSet: (patch: { hidden?: boolean; locked?: boolean }) => void }) {
   const look = useLook(page);
   return (
     <div className="lesson-settings task-pane cnb-settings">
@@ -44,6 +45,11 @@ export function PageSettings({ page, meta, teacher, sectionHidden, onSet }: { pa
           <section className="lesson-setting">
             <h3>Who sees it</h3>
             <ChoicePicker label="Who sees it" value={meta.hidden || sectionHidden ? 'teacher' : 'all'} options={SEE} fixed={sectionHidden ? 'The whole section is hidden from learners.' : undefined} onChange={(v) => onSet({ hidden: v === 'teacher' })} />
+          </section>
+          <section className="lesson-setting">
+            <h3>Version history</h3>
+            <p className="hint">See the page as it was in the last {HISTORY_DAYS} days, or go back to it.</p>
+            <button type="button" className="btn small-btn" onClick={onHistory}><UiIcon name="history" size={16} /> See earlier versions</button>
           </section>
         </>}
       </div>
