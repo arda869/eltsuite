@@ -52,7 +52,7 @@ await withDocument(async ({ d, editor, text, set, at, menu, shot, print, word })
   await d.locator('.cd-mode button, .cd-mode select').first().click(); await d.getByRole('option', { name: /Viewing/ }).click();
   await d.locator('.cd-view h3 .num').first().waitFor();
   assert.deepEqual(await d.locator('.cd-view .task-body :is(h2,h3,h4) > .num').allTextContents(), ['1', '1.1', '5', '5.1']);
-  assert.deepEqual(await d.evaluate(() => [...document.querySelectorAll('.cd-view li')].map((x) => x.getAttribute('data-num'))), ['1.', '1.1', '1.2', '7.', '8.', '✓', '✓']);
+  assert.deepEqual(await d.evaluate(() => [...document.querySelectorAll('.cd-view li:not(nav li)')].map((x) => x.getAttribute('data-num'))), ['1.', '1.1', '1.2', '7.', '8.', '✓', '✓']);
   await shot('numbering-viewing');
   await d.locator('.cd-mode button, .cd-mode select').first().click(); await d.getByRole('option', { name: /Editing/ }).click(); await d.locator('.cd-host .ProseMirror').waitFor();
 
