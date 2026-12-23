@@ -61,7 +61,7 @@ try {
   assert.ok(!(await db.doc('classCodes/GONE1').get()).exists);
   assert.ok(!(await db.doc('users/learner1').get()).exists);
   assert.deepEqual(removedAccounts, ['learner1']);
-  assert.deepEqual(removedLive, ['sessions/gone', 'copies/gone', 'classOwners/gone', 'classTeachers/gone']);
+  assert.deepEqual(removedLive, ['sessions/gone', 'copies/gone', 'classOwners/gone', 'classTeachers/gone', 'notebookAccess/gone', 'notebookFlags/gone', 'notebookPages/gone', 'notebookPoint/gone']);
   assert.ok((await db.doc('users/trainee').get()).exists, 'a teacher on a course keeps their account');
   for (const path of ['classes/kept', 'classes/kept/myNotes/n1', 'classCodes/KEPT1']) assert.ok((await db.doc(path).get()).exists, path);
   assert.deepEqual(await run({ uid: 'teacher', token: {} }), { deleted: true });

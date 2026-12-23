@@ -14,7 +14,47 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # The browser journeys, a quarter on each of four machines: one machine doing all of them slowed down until
+  # journeys ran out of time. Every journey still runs once, and all four must pass before anything goes live.
+  smoke:
+    name: Smoke and accessibility tests (${{ matrix.lane }} of 4)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        lane: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install
+        run: npm ci
+      - name: Install backend test dependencies
+        run: npm --prefix functions ci --no-audit --no-fund
+      - name: Build
+        env:
+          VITE_ELT_AI_PILOT: 'true'
+        run: npm run build
+      - name: Install the test browser
+        run: npx playwright install --with-deps chromium
+      - name: Smoke and accessibility tests
+        env:
+          SMOKE_LANE: ${{ matrix.lane }}/4
+        run: |
+          set +e
+          npm run a11y 2>&1 | tee "$RUNNER_TEMP/smoke.log"
+          code=${PIPESTATUS[0]}
+          { echo '### Smoke tests'; echo '```'; tail -60 "$RUNNER_TEMP/smoke.log"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          if [ $code -ne 0 ]; then
+            { grep -aE "^✗|^   |serious|did not start" "$RUNNER_TEMP/smoke.log" | head -12; tail -8 "$RUNNER_TEMP/smoke.log"; } | while IFS= read -r l; do echo "::error::$l"; done
+          fi
+          exit $code
+
   deploy:
+    needs: smoke
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
@@ -177,43 +217,6 @@ jobs:
 
       - name: Material import review and every native task type (AI and Firebase simulated)
         run: node test/material-import.mjs && node test/material-native-types.mjs
-
-      - name: Verify the existing smoke result for the PR 412 release
-        id: smoke-verification
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          verified_sha=f2abaef3a7631ddfe9313bbf2c92d90eb286d787
-          verified_run=48555776483
-          verified_job=149184484582
-          if git fetch --no-tags --depth=1 origin "$verified_sha" &&
-             git diff --quiet "$verified_sha" HEAD -- . ':(exclude).github/workflows/deploy.yml' &&
-             gh api "repos/$GITHUB_REPOSITORY/actions/jobs/$verified_job" |
-               jq -e --arg sha "$verified_sha" --argjson run "$verified_run" '
-                 .head_sha == $sha and .run_id == $run and .head_branch == "main" and .status == "completed"
-                 and any(.steps[]; .name == "Smoke and accessibility tests" and .status == "completed" and .conclusion == "success")
-               ' > /dev/null; then
-            echo 'reuse=true' >> "$GITHUB_OUTPUT"
-            echo "Reusing the passing smoke and accessibility suite from run $verified_run on identical application and test files."
-          fi
-
-      - name: Recheck the learner gap browser journey
-        if: steps.smoke-verification.outputs.reuse == 'true'
-        timeout-minutes: 3
-        run: node test/smoke.mjs --a11y '--only=Gaps sit inside their sentence'
-
-      - name: Smoke and accessibility tests
-        if: steps.smoke-verification.outputs.reuse != 'true'
-        timeout-minutes: 75
-        run: |
-          set +e
-          npm run a11y 2>&1 | tee "$RUNNER_TEMP/smoke.log"
-          code=${PIPESTATUS[0]}
-          { echo '### Smoke tests'; echo '```'; tail -60 "$RUNNER_TEMP/smoke.log"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
-          if [ $code -ne 0 ]; then
-            { grep -aE "^✗|^   |serious|did not start" "$RUNNER_TEMP/smoke.log" | head -12; tail -8 "$RUNNER_TEMP/smoke.log"; } | while IFS= read -r l; do echo "::error::$l"; done
-          fi
-          exit $code
 
       - name: Check deploy key
         env:

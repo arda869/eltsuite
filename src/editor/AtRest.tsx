@@ -67,6 +67,9 @@ const inLesson = (p: NodeViewProps) => !!(p.editor.view.dom as HTMLElement).clos
 // Its number is its number in the whole task (src/editor/questionNumbering.ts), not 1 on its own.
 type Screen = (content: NodeViewProps['node'], at: NumberSpec | null) => ReactElement;
 let screenCache: Promise<Screen> | null = null;
+// Kept once it has arrived, so a question shows its look from its first moment: its form never flashes in the page,
+// or moves to its settings while the teacher is already typing in it.
+let screenReady: Screen | null = null;
 function screenView() {
   // Shared parts (a board, a shared document, activities) show on their own, not live: nothing is made
   // or joined while the teacher is only looking.
@@ -75,7 +78,7 @@ function screenView() {
     const id = node.attrs?.id as string | undefined;
     const numberAs = id && at ? { [id]: { n: at.qnN, listed: at.qnListed, sub: at.qnSub || undefined } } : undefined;
     return <LocalActivityMode.Provider value={true}><TaskRenderer content={content} responses={{}} revealed={key} disabled teacher reviewAllParts numberAs={numberAs} /></LocalActivityMode.Provider>;
-  });
+  }).then((v) => (screenReady = v));
   return screenCache;
 }
 
@@ -97,8 +100,8 @@ function useJustAdded(p: NodeViewProps, on: boolean) {
     const leave = (e: Event) => {
       const pos = p.getPos();
       const dom = typeof pos === 'number' ? p.editor.view.nodeDOM(pos) : null;
-      // Its element bar and settings belong to it: working there keeps it open.
-      if ((e.target as Element | null)?.closest?.('.el-win, .el-rail, .el-strip, .el-bar, .el-panel')) return;
+      // Its element bar, its settings and the list of a drop-down in its form belong to it: working there keeps it open.
+      if ((e.target as Element | null)?.closest?.('.el-win, .el-rail, .el-strip, .el-bar, .el-panel, .sel-list')) return;
       if (!(dom instanceof Element && dom.contains(e.target as Node))) setHeld(false);
     };
     const t = window.setTimeout(() => { document.addEventListener('mousedown', leave, true); document.addEventListener('keydown', leave, true); }, 0);
@@ -158,7 +161,7 @@ export function withRest(View: ComponentType<NodeViewProps>, label: string, { ho
     } } : {});
     const [focus, setFocus] = useState(false);
     const [sheet, setSheet] = useState<Sheet | null>(null);
-    const [screen, setScreen] = useState<Screen | null>(null);
+    const [screen, setScreen] = useState<Screen | null>(() => screenReady);
     const collab = inCollab(p);
     const lesson = !collab && p.editor.isEditable && inLesson(p);
     const inside = useInside(p, lesson || collab);
@@ -264,7 +267,7 @@ export function withRest(View: ComponentType<NodeViewProps>, label: string, { ho
               at.current = { x: e.clientX, y: e.clientY, text: words?.textContent?.trim() ?? '' }; open(); } }}
           onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); } }}
         >
-          {lesson && screen ? <div className="ar-screen" aria-hidden="true">{screen(p.node, numberFromDecorations(p.decorations))}</div> : sheet && <Paper sheet={sheet} />}
+          {lesson && screen ? <div className="ar-screen" aria-hidden="true" {...{ inert: '' }}>{screen(p.node, numberFromDecorations(p.decorations))}</div> : sheet && <Paper sheet={sheet} />}
         </div>
         {holdsContent && <NodeViewContent className="ar-held" hidden />}
         {here && createPortal(<div className="ar-form" role="group" aria-label={label}><View {...p} /></div>, here)}
