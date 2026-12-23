@@ -210,7 +210,7 @@
 .bx.s-guide { display: flex; gap: 1.5em; align-items: stretch; }
 .s-guide.photo-left { flex-direction: row-reverse; }
 .s-guide .bx-main { flex: 1; min-width: 0; }
-.s-guide .bx-kick { color: var(--muted); }
+.s-guide .bx-kick { color: var(--muted); } .s-guide .bx-main > :is(.bx-kick, .bx-hand) { display: block; }
 .bx-hand { font: 700 2em/1 Caveat, cursive; color: var(--bx-text); }
 .s-guide .bx-hand { margin-top: .2em; }
 .s-guide .bx-head { font-size: 4.5em; line-height: 1.05; }
