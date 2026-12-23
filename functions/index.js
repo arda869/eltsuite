@@ -2,6 +2,7 @@ export { deleteAccount, finishAccountDeletion, retryAccountDeletions } from './a
 export { sendUnreadMessageSummaries } from './notifications/digest.js';
 export { sendPendingInvitations } from './notifications/invitations.js';
 export { deleteLearnerIdentity } from './learners/delete.js';
+export { deleteClass } from './learners/class.js';
 export { classroomGameDraft } from './games/index.js';
 export { communicativeActivity } from './communicative/index.js';
 export { quizShow } from './quiz/index.js';
@@ -47,6 +48,7 @@ export { suiteScriptReference, indexSuiteScriptArchive, indexSuiteScriptSharedDo
 export { recordingDialogue } from './speech/dialogue.js';
 export { recordResourceHubMetric, recordResourceHubSearch } from './resource-hub/metrics.js';
 export { resourceLessonLive } from './resource-hub/live.js';
+export { lessonSession, tidyLessonSessions } from './resource-hub/session-endpoints.js';
 export { recordingLyrics, recordingSong, recordingSongResult, recordingSongLesson } from './songs/index.js';
 export { recordingSpeech, recordingTranscript, recordingVoiceOptions } from './speech/index.js';
 export { briefImage } from './ai/brief-image.js';

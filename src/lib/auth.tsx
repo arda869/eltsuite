@@ -1,3 +1,4 @@
+import { isGuestTab } from './proxy';
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { onAuthStateChanged, signOut, type User } from 'firebase/auth';
 import { doc, updateDoc } from 'firebase/firestore';
@@ -102,7 +103,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // Joining a game only needs Firebase sign-in. The game service checks class
   // membership itself, so a slow profile read must not block a live round.
   const gameJoinRoute = /^\/game(?:\/|$)/.test(window.location.pathname);
-  if (user && profileError && !gameJoinRoute) return <main className="signin"><section className="card" aria-labelledby="profile-setup-title">
+  // A learner who joined a lesson with its code: with the account gone, their tab says the lesson has ended.
+  const lessonOver = isGuestTab() && !profileConnectionError;
+  if (user && profileError && !gameJoinRoute && !lessonOver) return <main className="signin"><section className="card" aria-labelledby="profile-setup-title">
     <h1 id="profile-setup-title">We couldn’t open your account</h1>
     <p role="alert">{profileError}</p>
     <button type="button" className="btn primary" onClick={() => { retryGeneration.current += 1; void retryProfile(user).catch(() => {}); setProfileError(''); setReady(false); setAttempt((n) => n + 1); }}>Retry loading account</button>

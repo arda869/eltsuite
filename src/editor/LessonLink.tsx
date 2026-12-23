@@ -4,6 +4,9 @@ import type { Editor } from '@tiptap/react';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useBankPages } from '../lib/notebookPages';
 import { useEditorClass } from './context';
+import { RefChip, useRefs } from '../components/Identity';
+import { refSnap, resolveRef, type RefAttrs } from '../lib/identity';
+import { leaveSelection } from './fromWords';
 
 // A link inside the text that takes learners to another place in the lesson.
 // "kind" leaves room for notebook pages and other places later.
@@ -29,22 +32,32 @@ export const LINK_ICON = (
   </svg>
 );
 
+export const LINK_LABEL = 'Link to a task, a learner or a web page';
+type LinkTab = 'task' | 'learner' | 'web' | 'notebook' | 'suite';
+const isWeb = (u: string) => /^https:\/\//i.test(u.trim());
+
+// One window for every link. With words selected, the words become the link. With none, the link
+// brings its own: the task's number (“Task 2”), “Learner A”, or the page's title.
 export function LinkPop({ editor, open, onClose, places }: { editor: Editor; open: boolean; onClose: () => void; places: LinkPlace[] }) {
   const ref = useRef<HTMLDivElement>(null);
   const [pos, setPos] = useState({ top: 0, left: 0 });
   const [q, setQ] = useState('');
-  const [tab, setTab] = useState<'task' | 'web' | 'notebook' | 'suite'>('task');
+  const [tab, setTab] = useState<LinkTab>('task');
   const { classId } = useEditorClass();
+  const { targets, versions } = useRefs();
   const pages = useBankPages(classId, open);
-  const [url, setUrl] = useState('');
+  const [url, setUrl] = useState(''), [words, setWords] = useState('');
   const current = editor.getAttributes('lessonLink').taskId as string | undefined;
   const existing = editor.isActive('lessonLink');
+  const own = editor.state.selection.empty && !existing && !editor.isActive('link'); // nothing selected: the link brings its words
+  const refs = !!targets && !!editor.schema.nodes.activityRef;
+  const tabs: [LinkTab, string][] = [...(places.length || targets ? [['task', 'Task'] as [LinkTab, string]] : []), ...(refs ? [['learner', 'Learner'] as [LinkTab, string]] : []), ['web', 'Web page'], ['notebook', 'Notebook'], ['suite', 'ELT Suite']];
 
   useEffect(() => {
     if (open && existing) editor.chain().extendMarkRange('lessonLink').run();
     const web = editor.getAttributes('link').href as string | undefined;
     if (open && web) editor.chain().extendMarkRange('link').run();
-    setUrl(web ?? '');
+    setUrl(web ?? ''); setWords('');
     setTab(web ? 'web' : editor.getAttributes('lessonLink').kind === 'notebook' ? 'notebook' : places.length ? 'task' : 'suite');
     setQ('');
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -52,18 +65,27 @@ export function LinkPop({ editor, open, onClose, places }: { editor: Editor; ope
 
   useLayoutEffect(() => {
     if (!open) return;
-    const c = editor.view.coordsAtPos(editor.state.selection.from);
-    const room = window.innerHeight - c.bottom - 16;
-    setPos({ top: room > 300 ? c.bottom + 8 : Math.max(8, c.top - 8 - Math.min(560, window.innerHeight * 0.7)), left: Math.max(8, Math.min(c.left - 20, window.innerWidth - 320 - 8)) });
+    const c = editor.view.coordsAtPos(editor.state.selection.from), box = ref.current, w = box?.offsetWidth ?? 380, h = box?.offsetHeight ?? 380;
+    const below = c.bottom + 8, top = below + h <= window.innerHeight - 8 ? below : c.top - 8 - h;
+    setPos({ top: Math.max(8, Math.min(top, window.innerHeight - h - 8)), left: Math.max(8, Math.min(c.left - 20, window.innerWidth - w - 8)) });
   }, [open, editor]);
+
+  const mark = (attrs: Record<string, string>, title: string) => {
+    const chain = editor.chain().focus();
+    if (own) chain.insertContent([{ type: 'text', text: title, marks: [{ type: 'lessonLink', attrs }] }]).run();
+    else chain.extendMarkRange('lessonLink').setMark('lessonLink', attrs).run();
+    onClose();
+  };
+  const web = () => {
+    const u = url.trim();
+    if (own) editor.chain().focus().insertContent([{ type: 'text', text: words.trim() || u.replace(/^https:\/\/(www\.)?/i, '').replace(/\/$/, ''), marks: [{ type: 'link', attrs: { href: u } }] }]).run();
+    else editor.chain().extendMarkRange('lessonLink').unsetMark('lessonLink').setLink({ href: u }).run();
+  };
 
   useEffect(() => {
     if (!open) return;
     // A web address typed but not added yet is kept when the panel closes.
-    const keepWeb = () => {
-      const u = url.trim();
-      if (tab === 'web' && /^https:\/\//i.test(u) && u !== (editor.getAttributes('link').href ?? '')) editor.chain().extendMarkRange('lessonLink').unsetMark('lessonLink').setLink({ href: u }).run();
-    };
+    const keepWeb = () => { if (tab === 'web' && isWeb(url) && url.trim() !== (editor.getAttributes('link').href ?? '')) web(); };
     const down = (e: MouseEvent) => ref.current && !ref.current.contains(e.target as Node) && !(e.target as Element).closest?.('.sel-list') && (keepWeb(), onClose());
     // Escape closes this panel only, keeps the address, and the cursor goes back to the text.
     const key = (e: KeyboardEvent) => e.key === 'Escape' && (e.preventDefault(), e.stopPropagation(), keepWeb(), onClose(), editor.commands.focus());
@@ -76,87 +98,81 @@ export function LinkPop({ editor, open, onClose, places }: { editor: Editor; ope
   });
 
   if (!open) return null;
-  const choose = (taskId: string) => {
-    editor.chain().focus().extendMarkRange('lessonLink').setMark('lessonLink', { kind: 'task', taskId }).run();
+  const refer = (a: RefAttrs) => {
+    leaveSelection(editor, 'ref');
+    editor.chain().focus().insertContent({ type: 'activityRef', attrs: { ...a, snap: refSnap(resolveRef(a, targets)) } }).run();
     onClose();
   };
+  const refOf = (id: string): RefAttrs | null => { const t = refs && own ? targets!.find((x) => x.id === id) : undefined; return t ? { kind: 'activity', anchor: t.anchor, version: '' } : null; };
   const list = places.filter((p) => (p.title || '').toLowerCase().includes(q.trim().toLowerCase()));
+  const remove = (type: 'lessonLink' | 'link') => (
+    <button type="button" className="btn link small link-remove" onClick={() => { const c = editor.chain().focus().extendMarkRange(type); (type === 'link' ? c.unsetLink() : c.unsetMark(type)).run(); onClose(); }}>
+      Delete link
+    </button>
+  );
 
   return (
     <div ref={ref} className="def-pop link-pop" style={{ position: 'fixed', top: pos.top, left: pos.left }} role="dialog" aria-label="Link">
       <span className="pop-type">Link to</span>
       <div className="seg small-seg" role="tablist" aria-label="Link to">
-        <button type="button" role="tab" aria-selected={tab === 'task'} className={tab === 'task' ? 'on' : ''} onClick={() => setTab('task')}>
-          A task in this lesson
-        </button>
-        <button type="button" role="tab" aria-selected={tab === 'web'} className={tab === 'web' ? 'on' : ''} onClick={() => setTab('web')}>
-          A web page
-        </button>
-        <button type="button" role="tab" aria-selected={tab === 'notebook'} className={tab === 'notebook' ? 'on' : ''} onClick={() => setTab('notebook')}>
-          Notebook
-        </button>
-        <button type="button" role="tab" aria-selected={tab==='suite'} onClick={()=>setTab('suite')}>ELT Suite</button>
+        {tabs.map(([k, name]) => <button key={k} type="button" role="tab" aria-selected={tab === k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{name}</button>)}
       </div>
-      {tab==='suite'&&<InternalLinks onPick={(url,title)=>{const chain=editor.chain().focus().unsetMark('lessonLink').setLink({href:url});if(editor.state.selection.empty)chain.insertContent(title);chain.run();onClose();}}/>}
-      {tab === 'web' && (
-        <form
-          className="link-web"
-          onSubmit={(e) => {
-            e.preventDefault();
-            const u = url.trim();
-            if (!/^https:\/\//i.test(u)) return;
-            editor.chain().focus().extendMarkRange('lessonLink').unsetMark('lessonLink').setLink({ href: u }).run();
-            onClose();
-          }}
-        >
-          <input autoFocus className="link-search" aria-label="Web address" type="url" inputMode="url" autoComplete="off" autoCapitalize="off" spellCheck={false} enterKeyHint="go" value={url} placeholder="https://…" onChange={(e) => setUrl(e.target.value)} />
-          {url.trim() && !/^https:\/\//i.test(url.trim()) && <span className="error">The link must start with https://</span>}
-          <span style={{ display: 'flex', gap: 8 }}>
-            <button type="submit" className="btn small-btn primary" disabled={!/^https:\/\//i.test(url.trim())}>
-              Add link
-            </button>
-            {editor.isActive('link') && (
-              <button type="button" className="btn link small" onClick={() => (editor.chain().focus().extendMarkRange('link').unsetLink().run(), onClose())}>
-                Delete link
+      <div className="link-body" role="tabpanel" aria-label={tabs.find(([k]) => k === tab)?.[1]}>
+        {tab === 'task' && (
+          <>
+            <span className="hint">{own ? 'Adds the task’s number at your cursor. Learners tap it to go there.' : 'Learners tap your words to go to the task.'}</span>
+            {places.length > 6 && <input className="link-search" type="search" aria-label="Find a task" enterKeyHint="search" autoFocus value={q} placeholder="Find a task" onChange={(e) => setQ(e.target.value)} />}
+            <div className="link-list">
+              {list.length === 0 && <span className="hint">{q.trim() ? 'No task has that in its title.' : 'No other tasks in this lesson yet.'}</span>}
+              {list.map((p) => {
+                const r = refOf(p.id);
+                return (
+                  <button key={p.id} type="button" className={'link-item' + (current === p.id ? ' on' : '')} onClick={() => (r ? refer(r) : mark({ kind: 'task', taskId: p.id, entryId: '' }, p.title || 'Untitled task'))}>
+                    {r ? <span className="link-ref"><RefChip view={resolveRef(r, targets)} /></span> : <span className="n">{p.n}</span>}
+                    <span>{p.title || 'Untitled task'}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </>
+        )}
+        {tab === 'learner' && (
+          <>
+            <span className="hint">Adds the sign, such as Learner A, {own ? 'at your cursor' : 'after your words'}. Learners never see another version’s task.</span>
+            <div className="link-list">
+              {(versions.length ? versions : ['A', 'B']).map((v) => (
+                <button key={v} type="button" className="link-item" onClick={() => refer({ kind: 'version', version: v, anchor: '' })}>
+                  <RefChip view={resolveRef({ kind: 'version', version: v }, targets)} />
+                </button>
+              ))}
+            </div>
+          </>
+        )}
+        {tab === 'web' && (
+          <form className="link-web" onSubmit={(e) => { e.preventDefault(); if (!isWeb(url)) return; web(); editor.commands.focus(); onClose(); }}>
+            <input autoFocus className="link-search" aria-label="Web address" type="url" inputMode="url" autoComplete="off" autoCapitalize="off" spellCheck={false} enterKeyHint="go" value={url} placeholder="https://…" onChange={(e) => setUrl(e.target.value)} />
+            {own && <input className="link-search" aria-label="Words to show" value={words} placeholder="Words to show" onChange={(e) => setWords(e.target.value)} />}
+            {url.trim() && !isWeb(url) && <span className="error">The link must start with https://</span>}
+            <span style={{ display: 'flex', gap: 8 }}>
+              <button type="submit" className="btn small-btn primary" disabled={!isWeb(url)}>Add link</button>
+              {editor.isActive('link') && remove('link')}
+            </span>
+          </form>
+        )}
+        {tab === 'notebook' && (
+          <div className="link-list">
+            {pages.length === 0 && <span className="hint">No grammar or vocabulary pages yet. Add them in the class Notebook.</span>}
+            {pages.map((p) => (
+              <button key={p.id} type="button" className={'link-item' + (editor.getAttributes('lessonLink').entryId === p.id ? ' on' : '')} onClick={() => mark({ kind: 'notebook', entryId: p.id, taskId: '' }, p.title)}>
+                <span className="n">{p.bank === 'vocab' ? 'V' : 'G'}</span>
+                <span>{p.title}</span>
               </button>
-            )}
-          </span>
-        </form>
-      )}
-      {tab === 'task' && places.length > 6 && <input className="link-search" type="search" aria-label="Find a task" enterKeyHint="search" autoFocus value={q} placeholder="Find a task" onChange={(e) => setQ(e.target.value)} />}
-      {tab === 'task' && <div className="link-list">
-        {list.length === 0 && <span className="hint">No other tasks in this lesson yet.</span>}
-        {list.map((p) => (
-          <button key={p.id} type="button" className={'link-item' + (current === p.id ? ' on' : '')} onClick={() => choose(p.id)}>
-            <span className="n">{p.n}</span>
-            <span>{p.title || 'Untitled task'}</span>
-          </button>
-        ))}
-      </div>}
-      {tab === 'notebook' && (
-        <div className="link-list">
-          {pages.length === 0 && <span className="hint">No grammar or vocabulary pages yet. Add them in the class Notebook.</span>}
-          {pages.map((p) => (
-            <button key={p.id} type="button" className={'link-item' + (editor.getAttributes('lessonLink').entryId === p.id ? ' on' : '')} onClick={() => (editor.chain().focus().extendMarkRange('lessonLink').setMark('lessonLink', { kind: 'notebook', entryId: p.id, taskId: '' }).run(), onClose())}>
-              <span className="n">{p.bank === 'vocab' ? 'V' : 'G'}</span>
-              <span>{p.title}</span>
-            </button>
-          ))}
-        </div>
-      )}
-      {tab === 'task' && existing && (
-        <button
-          type="button"
-          className="btn link small"
-          style={{ alignSelf: 'flex-start' }}
-          onClick={() => {
-            editor.chain().focus().extendMarkRange('lessonLink').unsetMark('lessonLink').run();
-            onClose();
-          }}
-        >
-          Delete link
-        </button>
-      )}
+            ))}
+          </div>
+        )}
+        {tab === 'suite' && <InternalLinks onPick={(url, title) => { const chain = editor.chain().focus().unsetMark('lessonLink').setLink({ href: url }); if (editor.state.selection.empty) chain.insertContent(title); chain.run(); onClose(); }} />}
+      </div>
+      {existing && (tab === 'task' || tab === 'notebook') && remove('lessonLink')}
     </div>
   );
 }

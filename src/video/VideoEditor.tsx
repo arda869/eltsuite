@@ -1,8 +1,10 @@
+import { FileName } from "../components/FileName";
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent, type WheelEvent } from "react";
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { StudioDivider, useStudioPanels } from "./StudioPanels";
 import { UiIcon } from "../components/UiIcon";
 import { VideoDialog } from "./VideoDialog";
+import { WinActions } from "../components/Window";
 import { VideoButton } from "./VideoButton";
 import { DocumentMenuBar, type DocumentMenuItem } from "../components/DocumentMenuBar";
 import { showToast } from "../components/Window";
@@ -843,7 +845,7 @@ function Editor({ initialFile, classId, onSaved, onBack, routeId, becomes, reope
             },
           },
         }}
-        name={<input className="sx-name" aria-label="Video name" size={Math.max(8, p.title.length + 1)} value={p.title} maxLength={160} disabled={locked} onChange={(e) => edit({ ...p, title: e.target.value }, "title")} />}
+        name={<FileName className="sx-name" label="Video name" least={8} value={p.title} disabled={locked} onType={(title) => edit({ ...p, title }, "title")} />}
         menus={<DocumentMenuBar label="Video menus" menus={menus} onShortcuts={() => setKeysOpen(true)} />}
         keys={{ open: keysOpen, set: setKeysOpen, groups: KEYS }}
         tools={<>
@@ -988,7 +990,6 @@ function Editor({ initialFile, classId, onSaved, onBack, routeId, becomes, reope
           name={`Share ${sharing.name}`}
           onClose={() => setSharing(null)}
         >
-          <h2>Share {sharing.name}</h2>
           {org && (
             <label>
               <input
@@ -1018,7 +1019,9 @@ function Editor({ initialFile, classId, onSaved, onBack, routeId, becomes, reope
               </label>
             ))}
           </fieldset>
-          <VideoButton
+          <WinActions>
+          <button type="button" className="btn" onClick={() => setSharing(null)}>Cancel</button>
+          <button type="button" className="btn primary"
             disabled={!!busy}
             onClick={async () => {
               setBusy("Saving sharing…");
@@ -1037,8 +1040,8 @@ function Editor({ initialFile, classId, onSaved, onBack, routeId, becomes, reope
             }}
           >
             Save sharing
-          </VideoButton>
-          <VideoButton onClick={() => setSharing(null)}>Cancel</VideoButton>
+          </button>
+          </WinActions>
         </VideoDialog>
       )}
     </div>

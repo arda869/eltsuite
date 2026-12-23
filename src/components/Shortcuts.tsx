@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { keyLabel, typingIn } from '../lib/keys';
 import { COMMANDS, fullScreenOnly, useKeys } from '../lib/shortcuts';
 import { onPeople } from './messagesList';
+import { Window } from './Window';
 
 // One "Keyboard shortcuts" panel for the whole app: ? (when not typing) or Ctrl+/ (⌘/ on a Mac)
 // anywhere. It lists what works where, with the keys of this computer, and opens on the place
@@ -207,7 +208,6 @@ export function ShortcutsHost() {
   const [open, setOpen] = useState<string | null>(null);
   const keys = useKeys();
   const back = useRef<HTMLElement | null>(null);
-  const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
     opener = (place) => {
       back.current = document.activeElement as HTMLElement | null;
@@ -239,41 +239,14 @@ export function ShortcutsHost() {
     back.current = null;
     window.setTimeout(() => el?.isConnected && el.focus({ preventScroll: true }), 0);
   };
-  useEffect(() => {
-    if (!open) return;
-    box.current?.querySelector<HTMLElement>('.sc-close')?.focus();
-    const key = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        e.preventDefault();
-        e.stopPropagation();
-        close();
-      } else if (e.key === 'Tab' && box.current) {
-        // Keep Tab inside the panel.
-        const f = Array.from(box.current.querySelectorAll<HTMLElement>('button, [tabindex="0"]'));
-        if (!f.length) return;
-        const i = f.indexOf(document.activeElement as HTMLElement);
-        if (e.shiftKey && i <= 0) (e.preventDefault(), f[f.length - 1].focus());
-        else if (!e.shiftKey && i === f.length - 1) (e.preventDefault(), f[0].focus());
-      }
-    };
-    document.addEventListener('keydown', key, true);
-    return () => document.removeEventListener('keydown', key, true);
-  }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!open) return null;
   const menus: Place[] = (menuGroups?.() ?? []).filter((g) => g.rows.length).map((g) => ({ id: 'menu-' + g.title, title: g.title, rows: g.rows.map(([hint, what]): Row => [[hint], what]) }));
   const all = [...changeable(keys), ...PLACES];
   const first = all.find((p) => p.id === open);
   const order = menus.length && (open === 'menus' || open === 'writing' || open === 'documents') ? [...menus, ...all] : first ? [first, ...all.filter((p) => p !== first)] : all;
   return (
-    <div className="scrim sc-scrim" onMouseDown={(e) => e.target === e.currentTarget && close()}>
-      <div ref={box} className="dialog sc-panel" role="dialog" aria-modal="true" aria-labelledby="sc-title">
-        <div className="sc-head">
-          <h2 id="sc-title">Keyboard shortcuts</h2>
-          <a className="btn link" href="/settings#set-keyboard-shortcuts" onClick={() => setOpen(null)}>Change shortcuts</a>
-          <button type="button" className="btn sc-close" onClick={close}>
-            Close
-          </button>
-        </div>
+    <Window steady title="Keyboard shortcuts" size="xl" className="sc-panel" initial="window" onClose={close}
+      headActions={<a className="btn link small-btn" href="/settings#set-keyboard-shortcuts" onClick={() => setOpen(null)}>Change shortcuts</a>}>
         <div className="sc-cols" tabIndex={0} aria-label="Shortcuts by place">
           {order.map((p) => (
             <section key={p.id} className="sc-place" aria-labelledby={'sc-' + p.id}>
@@ -297,7 +270,6 @@ export function ShortcutsHost() {
             </section>
           ))}
         </div>
-      </div>
-    </div>
+    </Window>
   );
 }

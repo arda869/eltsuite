@@ -1,0 +1,53 @@
+/* Files and folders as tiles (FileTile.tsx). Chosen ones are filled in the app's own colour. */
+.ftile-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(212px, 1fr)); gap: 16px; }
+.ftile-folders { display: grid; grid-template-columns: repeat(auto-fill, minmax(212px, 1fr)); gap: 12px; }
+.ftile-file, .ftile-folder { --tile: var(--app-c, var(--app, var(--accent))); position: relative; min-width: 0; box-sizing: border-box; border: 1px solid var(--hair); border-radius: 12px; background: var(--paper); color: var(--ink); font-family: var(--sans); text-align: left; user-select: none; -webkit-touch-callout: none; }
+.ftile-file:hover, .ftile-folder:hover { border-color: color-mix(in srgb, var(--tile) 45%, var(--hair)); background: color-mix(in srgb, var(--tile) 3%, var(--paper)); }
+:is(.ftile-file, .ftile-folder).chosen { border-color: var(--app-deep, var(--tile)); background: color-mix(in srgb, var(--tile) 15%, var(--paper)); box-shadow: inset 0 0 0 1px var(--app-deep, var(--tile)); }
+:is(.ftile-file, .ftile-folder)[data-cut] { opacity: .55; }
+.ftile-folder.drop { border-color: var(--app-deep, var(--tile)); background: color-mix(in srgb, var(--tile) 22%, var(--paper)); box-shadow: inset 0 0 0 1px var(--app-deep, var(--tile)); }
+
+.ftile-main { display: flex; flex-direction: column; width: 100%; min-width: 0; box-sizing: border-box; margin: 0; padding: 0 8px; border: 0; border-radius: 11px; background: none; color: inherit; font: inherit; text-align: left; text-decoration: none; cursor: default; }
+.ftile-main:focus-visible { outline: 2px solid var(--app-deep, var(--tile)); outline-offset: 2px; }
+.ftile-h { display: flex; align-items: center; gap: 8px; height: 44px; padding: 0 32px 0 4px; min-width: 0; }
+.ftile-file:has(.af-star) .ftile-h { padding-right: 64px; }
+.ftile-h > :first-child { flex: none; }
+.ftile-name { min-width: 0; font: 600 13.5px/1.3 var(--sans); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ftile-prev { position: relative; display: block; }
+.ftile-f { display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 4px; min-width: 0; }
+.ftile-main:not(:has(.ftile-f)) { padding-bottom: 8px; }
+.ftile-note { min-width: 0; font-size: 12.5px; font-weight: 400; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.chosen .ftile-note { color: var(--ink); }
+.ftile-acts { position: absolute; top: 7px; right: 6px; display: flex; }
+.ftile-more, .ftile-acts .af-star { flex: none; display: grid; place-items: center; width: 30px; height: 30px; min-height: 0; padding: 0; border: 0; border-radius: 8px; background: none; color: var(--muted); cursor: pointer; }
+.ftile-more:hover, .ftile-acts .af-star:hover { background: color-mix(in srgb, var(--ink) 7%, transparent); color: var(--ink); }
+/* Its box takes the place of its icon */
+.ftile-file .ma-pick { top: 12px; left: 12px; }
+.ftile-file:has(> .ma-pick):is(:hover, :focus-within, .chosen) .ftile-h > :first-child { opacity: 0; }
+.ftile-file:is(:hover, :focus-within) .ma-pick { opacity: 1; }
+.ftile-file .ma-badges { position: absolute; top: 8px; right: 8px; display: flex; gap: 4px; }
+.ftile-file .ma-rename { width: 100%; min-width: 0; margin: 0; text-align: left; }
+
+.ftile-folder { display: flex; align-items: center; height: 60px; }
+.ftile-folder .ftile-main { flex-direction: row; align-items: center; gap: 12px; height: 100%; padding: 0 36px 0 12px; }
+.ftile-folder .ftile-acts { top: 14px; }
+.ftile-ft { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+
+/* A heading the bar for chosen files can lie over */
+.ftile-heading { min-height: 44px; display: flex; align-items: center; }
+.ma-selbar .btn.small-btn { white-space: nowrap; }
+.ma-toolwrap .ma-selbar { box-shadow: 0 0 0 1px color-mix(in srgb, var(--app-c, var(--app, var(--accent))) 40%, var(--hair)); background: color-mix(in srgb, var(--app-c, var(--app, var(--accent))) 8%, var(--paper)); }
+.ma-toolwrap .ma-selbar .btn .ui-icon { color: var(--app-deep, var(--accent)); }
+:root[data-theme='dark'] .ma-toolwrap .ma-selbar .btn .ui-icon { color: var(--ink); }
+
+@media (max-width: 640px) {
+  .ftile-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  .ftile-folders { grid-template-columns: minmax(0, 1fr); }
+}
+@media (pointer: coarse) { .ftile-acts { top: 2px; right: 2px; } .ftile-folder .ftile-acts { top: 10px; } .ftile-more, .ftile-acts .af-star { width: 40px; height: 40px; } .ftile-h { padding-right: 40px; } }
+/* Over a row of tools that has wrapped, the bar keeps its own height. */
+.ma-toolwrap > .ma-selbar, .ma-main > .ma-toolwrap > .ma-selbar { min-height: 36px; height: auto; max-height: none; }
+.ma-toolwrap.ftile-heading > .ma-selbar { height: 100%; }
+a.ftile-main:hover, a.ftile-main:hover .ftile-name { color: var(--ink); }
+/* On a phone every action stays in reach, on a second line when there are many. */
+@container (max-width: 640px) { .ma-toolwrap > .ma-selbar, .ma-main > .ma-toolwrap > .ma-selbar { flex-wrap: wrap; row-gap: 8px; height: auto; padding: 6px 8px; } }

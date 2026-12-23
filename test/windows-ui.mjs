@@ -142,7 +142,9 @@ try {
   await shareButton.click();
   const share = p.getByRole('dialog', { name: /^Share “/ });
   await share.getByRole('heading', { name: 'People with access' }).waitFor();
-  await share.getByText('Share', { exact: true }).first().waitFor();
+  // The title says it all, so there is no small line above it.
+  await share.getByRole('heading', { name: /^Share “/ }).waitFor();
+  assert.equal(await share.locator('.win-kicker').count(), 0);
   const add = share.getByRole('combobox', { name: 'Add colleagues, learners and classes' });
   await add.click();
   await share.getByRole('listbox').waitFor();
@@ -154,7 +156,7 @@ try {
   await p.keyboard.press('Escape');
   await share.waitFor({ state: 'detached' });
   assert.equal(await shareButton.evaluate((el) => el === document.activeElement), true, 'Focus goes back to Share');
-  pass('Share: kicker and title, people search under the field, Escape twice, focus back');
+  pass('Share: the title, people search under the field, Escape twice, focus back');
 
   // 3. Page setup: a steady dialog with one height for every part.
   await p.getByRole('menuitem', { name: 'File', exact: true }).click();

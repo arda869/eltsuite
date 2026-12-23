@@ -21,7 +21,7 @@ export type Row = {
 };
 export type Section = { id: string; label: string; rows: Row[] };
 
-export function PeopleList({ sections, q, label }: { sections: Section[]; q: string; label: string }) {
+export function PeopleList({ sections, q, label, id = 'pp' }: { sections: Section[]; q: string; label: string; id?: string }) {
   const held = useRef(false);
   const timer = useRef(0);
   const hold = (r: Row) => ({
@@ -49,8 +49,8 @@ export function PeopleList({ sections, q, label }: { sections: Section[]; q: str
   return (
     <div className="pp-list" role="listbox" aria-label={label} onKeyDown={keys}>
       {sections.map((s) => (
-        <div key={s.id} role="group" aria-labelledby={'pp-s-' + s.id}>
-          <span className="pp-k" id={'pp-s-' + s.id} role="presentation">{s.label}</span>
+        <div key={s.id} role="group" aria-labelledby={`${id}-s-${s.id}`}>
+          <span className="pp-k" id={`${id}-s-${s.id}`} role="presentation">{s.label}</span>
           {s.rows.map((r) => (
             <button key={r.key} type="button" role="option" aria-selected={!!r.on} disabled={r.busy} className={'pp-row' + (r.on ? ' on' : '') + (r.fresh ? ' new' : '')} onClick={() => (held.current ? (held.current = false) : r.open())} onContextMenu={r.menu ? (e) => openMenu(e, r.menu!()) : undefined} {...hold(r)}>
               {r.face}

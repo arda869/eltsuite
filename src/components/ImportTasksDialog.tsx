@@ -1,3 +1,4 @@
+import { WinActions, Window } from './Window';
 import { GROUP_ONE, groupOf } from '../lib/itemKind';
 import { NSelect } from './Select';
 import { useEffect, useMemo, useState } from 'react';
@@ -74,10 +75,8 @@ export function ImportTasksDialog({ classId, itemId, onClose, onDone }: { classI
   }
 
   return (
-    <div className="scrim" onClick={onClose}>
-      <div className="dialog it-dialog" role="dialog" aria-label="Copy tasks in" onClick={(e) => e.stopPropagation()}>
-        <h2 style={{ margin: 0 }}>Copy tasks in</h2>
-        <span className="hint">From any lesson or self-practice in your classes. Pictures, sounds and answer keys come with them.</span>
+    <Window steady title="Copy tasks in" label="Copy tasks in" size="md" className="it-dialog" onClose={onClose} contained>
+      <span className="hint">From any lesson or self-practice in your classes. Pictures, sounds and answer keys come with them.</span>
         <div className="it-pick">
           <label className="field">
             Class
@@ -130,16 +129,14 @@ export function ImportTasksDialog({ classId, itemId, onClose, onDone }: { classI
         </div>
         {withCollab && <CollabChoice value={collab} onChange={setCollab} />}
         {err && <span className="error">{err}</span>}
-        <span style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', alignItems: 'center' }}>
-          {busy && <span className="hint">{busy}</span>}
+        <WinActions note={busy || undefined}>
           <button className="btn" onClick={onClose}>
             Cancel
           </button>
           <button className="btn primary" disabled={!!busy || !chosen.length} onClick={go}>
             {chosen.length > 1 ? `Copy ${chosen.length} tasks in` : 'Copy in'}
           </button>
-        </span>
-      </div>
-    </div>
+        </WinActions>
+    </Window>
   );
 }

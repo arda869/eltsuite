@@ -21,9 +21,10 @@ import { joinClassVideo } from '../components/VideoCall';
 import { openCallNow } from '../lib/calls';
 import { useLessonScreen } from '../lib/roomsSwitch';
 import { tr, useClassTerms } from '../lib/terms';
+import { LessonOver } from '../lessons/LessonOver';
 import { ask } from '../lib/ask';
 import { InstrView } from '../editor/InstrEditor';
-import { IdentityMark, RefsContext, VersionSign } from '../components/Identity';
+import { IdentityMark, RefsContext, VersionName } from '../components/Identity';
 import { refTargets, versionLetter } from '../lib/identity';
 import { Loader } from '../components/Loader';
 import { UiIcon } from '../components/UiIcon';
@@ -290,8 +291,12 @@ export function LearnerLesson() {
     if (synced && syncTo) setCurrent(syncTo);
   }, [synced, syncTo]);
   const [params, setParams] = useSearchParams();
+  // A lesson joined with a code (lib/lessonSession.ts): no video call, no class around it, and an end.
+  const session = c?.session;
+  const [sessionSeen, setSessionSeen] = useState(false);
+  const sessionOver = !!session?.endedAt && !sessionSeen;
   const leaveEnd = () => { if (params.has('end')) setParams({}, { replace: true }); };
-  const go = (id: string) => { if (!synced) { setCurrent(id); leaveEnd(); } setTaskListOpen(false); };
+  const go = (id: string) => { if (!synced) { setCurrent(id); leaveEnd(); setSessionSeen(!!session?.endedAt); } setTaskListOpen(false); };
   // The end of the lesson has its own address, so Back returns to the last task. A teacher who
   // starts leading takes the learner back into the lesson. An exam has its own hand-in instead.
   const ended = params.get('end') === '1' && !synced && !!item && item.type !== 'exam' && !item.locked && tasks.some((t) => !t.locked && t.kind !== 'section');
@@ -697,15 +702,15 @@ export function LearnerLesson() {
     <div className="shell wide lesson-shell" data-lesson-style={lessonStyleOf(c)} data-spelling={JSON.stringify([c?.spelling])} style={{ ['--accent' as string]: th.accent, ['--accent-text' as string]: th.text, ['--accent-strong' as string]: strongAccent(th.accent) }}>
       <LearnerBar classId={classId} c={c} here={item?.title ?? '…'}>
           {lessonStyleOf(c) === 'young' && <YoungSoundToggle />}
-          {hasVideoRoom(modeOfItem(item)) && c?.meeting?.url && c.meeting.visibility === 'always' && <IconLink icon="call" label="Join the call" href={c.meeting.url} />}
-          <IconLink icon="discuss" label="Class discussion" to="/discuss" />
+          {!session && hasVideoRoom(modeOfItem(item)) && c?.meeting?.url && c.meeting.visibility === 'always' && <IconLink icon="call" label="Join the call" href={c.meeting.url} />}
+          {!session && <IconLink icon="discuss" label="Class discussion" to="/discuss" />}
           {NOTEBOOK && <IconBtn icon="notebook" label="Notebook" active={nbOpen} onClick={() => setNbOpen(true)} />}
           {printing.print && <IconBtn icon="print" label="Print this lesson" onClick={() => setPrintOpen(true)} />}
       </LearnerBar>
 
       <AnnouncementCards classId={classId} learnerId={learnerId} />
       {live?.liveQuiz && Date.now() - (live.liveQuiz.at || 0) < 4 * 3600 * 1000 && <LearnerQuizBanner quiz={live.liveQuiz} />}
-      {item && hasVideoRoom(modeOfItem(item)) && (callScreenOn && !callFailed && c && learnerId
+      {item && !session && hasVideoRoom(modeOfItem(item)) && (callScreenOn && !callFailed && c && learnerId
         ? liveHere && <Safe onFail={() => { setCallFailed(true); setCallStrip(false); }}><LearnerCall c={c} live={live} itemId={itemId} uid={user?.uid} learnerId={learnerId} name={profile?.role === 'learner' ? profile.displayName : ''} openTask={(id) => { const t = entryFor(id); if (t && !t.locked) setCurrent(t.id); }} onStrip={setCallStrip} /></Safe>
         : <LearnerLiveVideo c={c} live={live} myRoomId={myRoom?.id} itemId={itemId} />)}
       {NOTEBOOK && nbMe && <NotebookDrawer open={nbOpen} onClose={() => (setNbOpen(false), setNbPrefill(null), setNbFocus(null))} classId={classId} c={c} me={nbMe} items={nbItems.filter((i) => !i.topicId || nbTopics.some((t) => t.id === i.topicId))} topics={nbTopics} prefill={nbPrefill} onPrefillDone={() => setNbPrefill(null)} focus={nbFocus} context={{ itemId, taskId: current }} />}
@@ -757,8 +762,10 @@ export function LearnerLesson() {
           </div>
         )}
         <main data-lesson-style={lessonStyleOf(c)} data-density={densityOf(item)} data-activity-number={tasks.filter(t => t.kind !== 'section').findIndex(t => t.id === task?.id) + 1 || undefined} className="task-frame" style={{ ['--ts' as string]: TEXT_SCALE[profile?.textSize ?? 'M'] }}>
-          {!ended && answerReady && checkError && <div role="alert" className="check-error"><p>{checkError}</p>{checked && <button className="btn" disabled={busy} onClick={()=>void retryFeedback()}>Load feedback again</button>}</div>}
-          {ended && user && item ? (
+          {!sessionOver && !ended && answerReady && checkError && <div role="alert" className="check-error"><p>{checkError}</p>{checked && <button className="btn" disabled={busy} onClick={()=>void retryFeedback()}>Load feedback again</button>}</div>}
+          {sessionOver ? (
+            <div className="frame-inner"><LessonOver onBack={() => setSessionSeen(true)} /></div>
+          ) : ended && user && item ? (
             <LessonEnd classId={classId} uid={user.uid} learnerId={learnerId} name={profile?.role === 'learner' ? profile.displayName : ''} item={item} tasks={tasks} closed={closedTasks} saves={saves} young={lessonStyleOf(c) === 'young'} onBack={leaveEnd} />
           ) : task && !answerReady ? (
             <div className="frame-inner"><p className="hint" role={checkError ? 'alert' : 'status'}>{checkError || 'Loading your answers…'}</p></div>
@@ -768,8 +775,7 @@ export function LearnerLesson() {
                 {(copies.shared || copies.visiting) && <span className="task-tools"><Faces size={30} label="In this copy" people={facesIn(copies.people, user?.uid, classAvatars.byLearner)} /></span>}
                 {!task.levels && (task.variant || task.family || (task.variants?.length ?? 0) > 0) && (
                   <span className="ver-badge">
-                    {versionLetter(task.variant) || !task.variant ? <VersionSign v={versionLetter(task.variant) || 'A'} /> : <i aria-hidden="true" />}
-                    {task.variant ? (/^[A-Z]$/.test(task.variant) ? `Version ${task.variant}` : task.variant) : 'Version A'}
+                    {versionLetter(task.variant) || !task.variant ? <VersionName word={/^learner/i.test(task.variant ?? '') ? 'Learner' : 'Version'} v={versionLetter(task.variant) || 'A'} /> : <><i aria-hidden="true" />{task.variant}</>}
                   </span>
                 )}
                 {task.identity && <div className="aid-row"><IdentityMark identity={task.identity} /></div>}
@@ -997,7 +1003,7 @@ export function LearnerLesson() {
                 <h1 className="task-title">This lesson is unavailable</h1>
                 <p>{itemLoadState === 'missing' ? 'This lesson may have been removed or is no longer shared with you.' : 'We couldn’t load this lesson. Check your connection, then try again.'}</p>
                 <div className="foot-acts">
-                  <Link className="btn" to="/">Back to class home</Link>
+                  {!session && <Link className="btn" to="/">Back to class home</Link>}
                   <button className="btn" type="button" onClick={() => window.location.reload()}>Try again</button>
                 </div>
               </div>

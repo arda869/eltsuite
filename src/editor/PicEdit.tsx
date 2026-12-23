@@ -1,5 +1,5 @@
+import { WinActions, Window } from '../components/Window';
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent as RPointerEvent } from 'react';
-import { createPortal } from 'react-dom';
 import { useImageSrc } from './PackNode';
 
 // Picture editing that never changes the stored picture: a crop and a colour filter are kept on the
@@ -238,11 +238,9 @@ export function PictureEditor({ classId, src, crop, filter, onSave, onClose }: {
   };
 
   const fcss = filterCss(filt);
-  return createPortal(
-    <div className="scrim" onClick={onClose}>
-      <div className="dialog pe-dialog" role="dialog" aria-label="Edit picture" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
-        <h2 style={{ margin: 0 }}>Edit picture</h2>
-        <div className="pe-stage" ref={stage}>
+  return (
+    <Window steady title="Edit picture" label="Edit picture" size="md" className="pe-dialog" onClose={onClose} contained="keys">
+      <div className="pe-stage" ref={stage}>
           {url ? (
             <div className="pe-wrap" style={{ width: disp.w, height: disp.h }} onPointerMove={move} onPointerUp={up} onPointerCancel={up}>
               <img src={url} alt="" draggable={false} style={{ filter: fcss }} onLoad={(e) => setNat({ w: e.currentTarget.naturalWidth || 400, h: e.currentTarget.naturalHeight || 300 })} />
@@ -284,8 +282,7 @@ export function PictureEditor({ classId, src, crop, filter, onSave, onClose }: {
             ))}
           </div>
         </div>
-        <span className="pe-actions">
-          <button
+        <WinActions note={<button
             type="button"
             className="btn link"
             onClick={() => {
@@ -295,18 +292,15 @@ export function PictureEditor({ classId, src, crop, filter, onSave, onClose }: {
             }}
           >
             Reset
-          </button>
-          <span style={{ flex: 1 }} />
+          </button>}>
           <button type="button" className="btn" onClick={onClose}>
             Cancel
           </button>
           <button type="button" className="btn primary" onClick={save} disabled={!nat}>
             Save
           </button>
-        </span>
-      </div>
-    </div>,
-    document.body,
+        </WinActions>
+    </Window>
   );
 }
 

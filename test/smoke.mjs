@@ -6,11 +6,14 @@ async function blankTask(p){const gap=p.locator('.task-insert').last();await gap
 import {seedPeople} from './people-seed.mjs';
 import {documentChrome,highlightJourney} from './tuesday-latest.mjs';
 import {documentSharing} from './document-sharing.mjs';
+import {teachFile,teachFromHub,sessionInNoList} from './session-class-ui.mjs';
 import {roomsJourneys} from './rooms-journeys.mjs';
 import {standaloneLinksGone} from './standalone-links-gone.mjs';
 import {startPagesLook,startPagesFiles,startPagesTemplates} from './start-pages.mjs';
+import { filesSelect } from './files-select.mjs';
 import {resourcesLayout,fieldCut} from './resources-layout.mjs';
 import { abCopies, explainWords, largerPrint, pictureAndCode, smallerFile, printSavers } from './pdf-tools-more.mjs';
+import { firstClickStays, scanEdges, scanReadAndChanged } from './pdf-scan-journey.mjs';
 import { cleanScan, editRefused, editTogether, editWords, pdfList, teacherTools } from './pdf-edit-journey.mjs';
 import { boxDrawn } from './pdf-box-drawn.mjs';
 import {chooseSelect} from './select.mjs';
@@ -22,6 +25,7 @@ import {saving,features,finishing,again,onlySound} from './video-mode.mjs';
 import {tuesdayForms,tuesdayLinks} from './tuesday.mjs';
 import {reviewAi,returnDuringAi,backgroundSongAudit,suiteCohesionAudit} from './cohesion.mjs';
 import {pageWidths} from './page-widths.mjs';
+import { keepsSize, openers } from './window-size.mjs';
 // Smoke tests: the journeys teachers and learners take most, run in a real browser against the
 // app with stand-ins for Firebase (test/vite.config.ts). Run with: npm run smoke
 // Each journey fails on a crash in the page, a missing screen, or something that does not stay.
@@ -607,8 +611,8 @@ const J = {
     if (lb.y < bb.y + bb.height || lb.y > bb.y + bb.height + 16) throw Error('The list should open just under the Messages button.');
     // The Companion has gone: the list holds people and groups only.
     if (await list.getByText(/Companion/).count()) throw Error('Teacher’s Companion is still in Messages.');
-    await list.getByRole('searchbox', { name: 'Find someone to message' }).fill('Mia');
-    await list.getByRole('button', { name: /Mia Chan/ }).click();
+    await list.getByRole('searchbox', { name: 'Find a person or a group' }).fill('Mia');
+    await list.getByRole('option', { name: /Mia Chan/ }).click();
     await list.waitFor({ state: 'hidden' });
     const win = s.p.locator('.dock-bar .dock-win').filter({ hasText: 'Mia Chan' });
     await win.waitFor();
@@ -782,6 +786,35 @@ const J = {
       if (!(await node.locator('.ca-rest-stage').isVisible())) throw Error(`${kind}: the picture went when the cursor moved on.`);
       if (await node.locator('.ca-rest-missing').count()) throw Error(`${kind}: a new one should start filled, with nothing still to do.`);
     }
+    return s;
+  },
+  'Renaming: one click picks the whole name, Enter keeps it, Escape and an empty name bring the old one back': async b => {
+    const s = await session(b);
+    await s.p.goto(`${BASE}/class/${s.demo.classId}/lesson/${s.demo.itemId}`);
+    const name = s.p.getByRole('textbox', { name: 'Lesson title' });
+    await name.waitFor({ timeout: 30000 });
+    const first = await name.inputValue();
+    const picked = () => name.evaluate((el) => el.value.slice(el.selectionStart, el.selectionEnd));
+    const place = () => name.evaluate((el) => { const r = el.getBoundingClientRect(); return [r.left, r.top, r.height].map(Math.round).join(); });
+    const before = await place();
+    await name.click();
+    if (await picked() !== first) throw Error(`One click picked “${await picked()}”, not the whole name.`);
+    if (await place() !== before) throw Error('The name moves when it is clicked.');
+    // The box round it is there and nothing cuts it off.
+    const box = await name.evaluate((el) => { const g = getComputedStyle(el); let cut = false; for (let n = el.parentElement; n && !n.matches('.suite-mark'); n = n.parentElement) { const r = n.getBoundingClientRect(), e = el.getBoundingClientRect(); if (getComputedStyle(n).overflowX !== 'visible' && (r.left > e.left - 3 || r.top > e.top - 3 || r.bottom < e.bottom + 3)) cut = true; } return { ring: g.boxShadow, cut }; });
+    if (!/3px/.test(box.ring) || box.cut) throw Error('The name has no clear box while it is typed: ' + JSON.stringify(box));
+    // A second click puts the cursor in the name.
+    await s.p.waitForTimeout(600);
+    await name.click();
+    if (await picked()) throw Error('A second click should put the cursor in the name.');
+    await name.fill('Something else'); await s.p.keyboard.press('Escape');
+    if (await name.inputValue() !== first) throw Error('Escape did not bring the old name back.');
+    await name.fill('   '); await s.p.keyboard.press('Enter');
+    if (await name.inputValue() !== first) throw Error('An empty name did not become the old one again.');
+    await name.click(); await s.p.keyboard.type('Travel  plans '); await s.p.keyboard.press('Enter');
+    await s.p.waitForFunction(({ c, i }) => JSON.parse(localStorage.getItem('mockfs'))[`classes/${c}/items/${i}`].title === 'Travel plans', { c: s.demo.classId, i: s.demo.itemId }, { timeout: 15000 });
+    if (await name.inputValue() !== 'Travel plans') throw Error('The new name does not show.');
+    if (await name.evaluate((el) => el === document.activeElement)) throw Error('Enter should leave the name.');
     return s;
   },
   'Blank lesson: task 1 opens ready with ways to start, and learners never see it empty': async b => {
@@ -1592,6 +1625,9 @@ const J = {
     for (const p of [mia, leo]) await p.close();
     return s;
   },
+  'A lesson file taught live: the class screens, with a lesson code, guests, copies, a game, checking, the end and its history': async b => { const s = await session(b); await teachFile(s, BASE, { axe: (p, name) => axe(p, name, A11Y_FOUND) }); return s; },
+  'A Resource Hub activity taught live: copied to My Files, then the same class screens': async b => { const s = await session(b); await teachFromHub(s, BASE); return s; },
+  'A lesson file taught live is in no list of classes, search or admin page': async b => { const s = await session(b, { owner: true }); await sessionInNoList(s, BASE); return s; },
   'Teach live: every communicative activity fits its frame, with who is playing and what to do beside it': async b => {
     const s = await session(b);
     const demo = await s.p.evaluate(async () => {
@@ -2067,6 +2103,9 @@ const J = {
   'PDF: a smaller file keeps its words, notes and changes, and the original comes back': async b => { const s = await session(b); return smallerFile(s, BASE, A11Y && axe, A11Y_FOUND); },
   'PDF: words are explained at the foot of the page, or on a page at the end': async b => { const s = await session(b); return explainWords(s, BASE, A11Y && axe, A11Y_FOUND); },
   'PDF: a photo of a page is cleaned up here, and Undo brings it back': async b => { const s = await session(b); return cleanScan(s, BASE, A11Y && axe, A11Y_FOUND); },
+  'PDF: a scan is read by itself, and a line of it is changed, found, downloaded and undone': async b => { const s = await session(b); return scanReadAndChanged(s, BASE, A11Y && axe, A11Y_FOUND); },
+  'PDF: a phone asks before it reads a scan, a changed scan is turned, and crooked words say why not': async b => { const s = await session(b); return scanEdges(s, BASE); },
+  'PDF: the first click on a page leaves it where it is, with every tool': async b => { const s = await session(b); return firstClickStays(s, BASE); },
   'PDF: a text box is seen in the download, where it stands on the page': async b => { const s = await session(b); return boxDrawn(s, BASE); },
   'SuiteScript PDF picker uses an authorised Organisation File': async b => {
     const s = await session(b);
@@ -2518,20 +2557,22 @@ const J = {
   'Lesson editor: visual questions, rich picture descriptions and precise add controls':async b=>{
     const s=await session(b);
     await s.p.goto(`${BASE}/class/${s.demo.classId}/lesson/${s.demo.itemId}`);
-    // Questions opens the Add window on Questions (SOW-016): one list of questions, not two.
-    await s.p.getByRole('button',{name:'Questions',exact:true}).click();
+    // One Add button: questions are the first group in its window, not a second button beside it.
+    if(await s.p.locator('.lesson-tools-row').getByRole('button',{name:/^Questions/}).count())throw Error('Questions is a second button for the Add window');
+    await s.p.locator('.lesson-tools-row .tb-add').first().click();
     const questions=s.p.getByRole('dialog',{name:'Add to the task',exact:true});
     await questions.waitFor();
+    const questionSearch=questions.getByRole('searchbox',{name:'Search what you can add',exact:true});
+    const qOutline=await questionSearch.evaluate(el=>({width:getComputedStyle(el).outlineWidth,style:getComputedStyle(el).outlineStyle,focus:document.activeElement===el}));
+    if(qOutline.style!=='none'||!qOutline.focus)throw Error('The search should have focus, with one focus ring: '+JSON.stringify(qOutline));
+    await questions.getByRole('tab',{name:'Questions',exact:true}).click();
     mkdirSync('outputs',{recursive:true});await questions.screenshot({path:'outputs/questions-dropdown-preview.png'});
-    if(await questions.getByRole('tab',{name:'Questions',exact:true}).getAttribute('aria-selected')!=='true')throw Error('Questions did not open the Add window on Questions');
+    if(await questions.getByRole('tab',{name:'Questions',exact:true}).getAttribute('aria-selected')!=='true')throw Error('The Add window did not open Questions');
     const cards=await questions.locator('.add-grid .gallery-cell').count();
     if(cards<6||cards>12)throw Error(`Questions should show up to 12 picture cards, found ${cards}`);
     if(await questions.getByText('Corpus Explorer').count()||await questions.getByText('Spin the wheel').count())throw Error('Non-question tools appear in Questions');
     const card=questions.locator('.add-grid .gallery-cell').first();
     if(!await card.locator('.gallery-pic > *').count())throw Error('Question card has no visual preview');
-    const questionSearch=questions.getByRole('searchbox',{name:'Search what you can add',exact:true});
-    const qOutline=await questionSearch.evaluate(el=>({width:getComputedStyle(el).outlineWidth,style:getComputedStyle(el).outlineStyle,focus:document.activeElement===el}));
-    if(qOutline.style!=='none'||!qOutline.focus)throw Error('The search should have focus, with one focus ring: '+JSON.stringify(qOutline));
     await questionSearch.fill('Gap fill');
     await questions.getByRole('option',{name:'Add gap',exact:true}).click();
     await s.p.locator('.task-editor .gap-node').first().waitFor();
@@ -2554,7 +2595,7 @@ const J = {
     if(!(await caption.innerText()).includes('The shapes are a red circle and'))throw Error('Picture description did not stay editable: '+JSON.stringify(await caption.innerText()));
     await s.p.keyboard.press('ControlOrMeta+b');await s.p.keyboard.type(' a blue square');await s.p.keyboard.press('ControlOrMeta+b');
     await caption.locator('strong').filter({hasText:'a blue square'}).waitFor();
-    await s.p.getByRole('button',{name:'Questions',exact:true}).click();
+    await s.p.locator('.lesson-tools-row .tb-add').first().click();
     const inlineQuestions=s.p.getByRole('dialog',{name:'Add to the task',exact:true});
     await inlineQuestions.getByRole('searchbox',{name:'Search what you can add',exact:true}).fill('Gap fill');
     await inlineQuestions.getByRole('option',{name:'Add gap',exact:true}).click();
@@ -2711,8 +2752,8 @@ const J = {
       const list=s.p.locator('.dock-pop');
       await list.waitFor();
       const width=await list.locator('.dock-win').evaluate(el=>parseFloat(getComputedStyle(el).width));
-      await list.getByRole('searchbox',{name:'Find someone to message'}).fill(name);
-      await list.getByRole('button',{name:new RegExp(name)}).first().click();
+      await list.getByRole('searchbox',{name:'Find a person or a group'}).fill(name);
+      await list.getByRole('option',{name:new RegExp(name)}).first().click();
       const win=s.p.locator('.dock-bar .dock-win').filter({has:s.p.locator('.dock-title',{hasText:name})});
       await win.waitFor();
       return {win,width};
@@ -3402,7 +3443,7 @@ const J = {
     for (const layout of ['Icons', 'List']) {
       await p.getByRole('radiogroup', { name: 'View' }).getByRole('radio', { name: layout }).click();
       const row = p.locator('[data-sel]').filter({ hasText: 'At the beach' }).first();
-      await row.click();
+      await row.dblclick();
       await view('At the beach').getByRole('img', { name: 'At the beach' }).waitFor();
       if (p.url() !== at || s.ctx.pages().length !== 1) throw Error(`${layout}: the picture opened somewhere else.`);
       // As large as fits, and all of it.
@@ -3413,7 +3454,7 @@ const J = {
       if (!await row.evaluate((el) => el.contains(document.activeElement) || el === document.activeElement)) throw Error(`${layout}: focus didn’t go back to the picture’s row.`);
     }
     // The pictures in the list, either side: the buttons and the arrow keys.
-    await p.locator('[data-sel]').filter({ hasText: 'At the beach' }).first().click();
+    await p.locator('[data-sel]').filter({ hasText: 'At the beach' }).first().dblclick();
     await view('At the beach').getByText('1 of 4').waitFor();
     await axe(p, 'A picture from My Files', A11Y_FOUND);
     if (!await view('At the beach').getByRole('button', { name: 'Previous picture' }).isDisabled()) throw Error('There is a picture before the first.');
@@ -3451,11 +3492,11 @@ const J = {
 
     // My Files’ start page, Shared with me, and Search.
     await p.goto(`${BASE}/my-files`);
-    await p.getByRole('button', { name: 'Sunset in the park', exact: true }).first().click();
+    await p.getByRole('row', { name: 'Sunset in the park', exact: true }).first().dblclick();
     await view('Sunset in the park').getByRole('img').waitFor();
     await p.keyboard.press('Escape');
     await p.goto(`${BASE}/my-files?show=shared`);
-    await p.getByRole('link', { name: /Market in Izmir/ }).click();
+    await p.getByRole('link', { name: /Market in Izmir/ }).dblclick();
     await view('Market in Izmir').getByRole('img').waitFor();
     if (await view('Market in Izmir').getByRole('button', { name: 'Share' }).count()) throw Error('A colleague’s picture offers Share.');
     await p.keyboard.press('Escape');
@@ -4213,9 +4254,9 @@ const J = {
     const bar=p.locator('.lesson-tools-row .toolbar').first();
     await p.locator('.instr-wrap .ProseMirror').first().click();
     await p.locator('.lesson-tools-row .toolbar.tb-field').waitFor();
-    for(const [name,what] of [['Link the selected words to another task or a web page','Link'],[/^Refer to another activity or to Learner A or B/,'Refer to']])if(!await bar.getByRole('button',{name}).isEnabled())throw Error(`The instruction has no ${what} button`);
+    for(const [name,what] of [['Link to a task, a learner or a web page','Link']])if(!await bar.getByRole('button',{name}).isEnabled())throw Error(`The instruction has no ${what} button`);
     await p.locator('.instr-wrap .ProseMirror').first().evaluate(el=>{const ed=el.editor;let at=-1;ed.state.doc.descendants((n,pos)=>{if(at<0&&n.isText&&n.text.includes('Task 1'))at=pos+n.text.indexOf('Task 1');});ed.chain().focus().setTextSelection({from:at,to:at+6}).run();});
-    await bar.getByRole('button',{name:'Link the selected words to another task or a web page'}).click();
+    await bar.getByRole('button',{name:'Link to a task, a learner or a web page'}).click();
     const pop=p.getByRole('dialog',{name:'Link'});await pop.waitFor();
     await pop.locator('.link-item',{hasText:'Useful language'}).click();
     await p.waitForFunction(()=>!!document.querySelector('.instr-wrap .ProseMirror [data-lesson-link], .instr-wrap .ProseMirror a, .instr-wrap .ProseMirror .lesson-link'));
@@ -4273,7 +4314,7 @@ const J = {
     await p.locator('.task-list .task-row').nth(1).click();
     const instr=p.locator('.frame-head .instr-wrap .ProseMirror').first();await instr.waitFor();await instr.click();
     // The same Link button as the task's own: the lesson's one row of tools acts on the instruction. One control per job.
-    const NAME='Link the selected words to another task or a web page';
+    const NAME='Link to a task, a learner or a web page';
     await p.locator('.lesson-tools-row .toolbar.tb-field').waitFor();
     if(await p.locator('.frame-head .instr-bar').count())throw Error('The instruction has a bar of its own besides the lesson’s row');
     if(!await p.locator(`.lesson-tools-row [aria-label="${NAME}"]`).isEnabled())throw Error('The row’s Link button is not ready for the instruction');
@@ -4282,7 +4323,7 @@ const J = {
     await pick('the warm-up');await bar.getByRole('button',{name:NAME}).click();await pop.waitFor();
     await pop.locator('.link-item',{hasText:'Warm-up'}).click();
     await pick('the BBC page');await bar.getByRole('button',{name:NAME}).click();await pop.waitFor();
-    await pop.getByRole('tab',{name:'A web page'}).click();
+    await pop.getByRole('tab',{name:'Web page'}).click();
     await pop.getByLabel('Web address').fill('https://www.bbc.co.uk/learningenglish');
     await pop.getByRole('button',{name:'Add link'}).click();
     const where={c:demo.classId,i:demo.itemId,t:ids.read};
@@ -4590,13 +4631,18 @@ const J = {
     await p.locator('.task-row').filter({hasText:'What do you think?'}).first().click();
     await p.locator('.instr-wrap .ProseMirror').first().click();await p.keyboard.press('End');
     await p.locator('.lesson-tools-row .toolbar.tb-field').waitFor();
-    await p.locator('.lesson-tools-row').getByRole('button',{name:/^Refer to another activity or to Learner A or B/}).click();
-    // The new reference opens its edit window; what it refers to is chosen in the window's top row.
-    await elementSettings(p);
-    // In the pane's tab the settings are a group; standing by themselves (this task has no pane) they are a dialog.
-    const pop=p.locator('.el-win[aria-label="Reference settings"]');await pop.waitFor();
-    await p.locator('.el-bar').getByRole('radio',{name:'A learner version'}).click();
-    await pop.getByRole('button',{name:/Learner B/}).first().waitFor({timeout:4000}).catch(()=>{throw Error('Refer to does not offer Learner B in a task without versions')});
+    await p.locator('.lesson-tools-row').getByRole('button',{name:'Link to a task, a learner or a web page'}).click();
+    // One Link window: with no words selected, a learner's sign goes in at the cursor.
+    const pop=p.getByRole('dialog',{name:'Link',exact:true});await pop.waitFor();
+    const size=()=>pop.evaluate(e=>e.offsetWidth+'x'+e.offsetHeight),popSize=await size();
+    for(const name of ['Web page','Notebook','ELT Suite','Task','Learner']){await pop.getByRole('tab',{name,exact:true}).click();if(await size()!==popSize)throw Error(`The Link window changes size on ${name}: ${popSize}, then ${await size()}`);}
+    await pop.getByRole('button',{name:/Learner B/}).first().waitFor({timeout:4000}).catch(()=>{throw Error('Link does not offer Learner B in a task without versions')});
+    await pop.getByRole('button',{name:/Learner B/}).first().click();
+    await p.waitForFunction(()=>JSON.stringify(document.querySelector('.instr-wrap .ProseMirror').editor.getJSON()).includes('"version":"B"'));
+    // And a task's number, the same way.
+    await p.locator('.lesson-tools-row').getByRole('button',{name:'Link to a task, a learner or a web page'}).click();
+    await pop.getByRole('tab',{name:'Task',exact:true}).click();await pop.locator('.link-item').first().click();
+    await p.locator('.instr-wrap .aref',{hasText:/^Task\s*1$/}).waitFor();
     if(s.errors.length)throw Error(s.errors.join('; '));
     return s;
   },
@@ -4831,7 +4877,7 @@ const J = {
     await d.getByLabel('Lyrics',{exact:true}).fill('Hello, hello, sing with me.');await d.getByLabel('I’ve reviewed the lyrics. Use these exact words.').check();await d.getByRole('button',{name:'Make song',exact:true}).click();await returnDuringAi(s.p,'Classroom song');
     await d.getByText(/Preparing sing-along tracks/).waitFor();if(await d.getByRole('button',{name:'Add song to timeline'}).isEnabled())throw Error('Add should explain why tracks are not ready');
     await d.getByRole('button',{name:'Sing-along · no vocals',exact:true}).click();const audio=d.locator('audio');
-    await audio.evaluate(el=>el.play());await s.p.waitForFunction(()=>document.querySelector('dialog audio')?.currentTime>.1);await audio.evaluate(el=>el.pause());
+    await audio.evaluate(el=>el.play());await s.p.waitForFunction(()=>document.querySelector('.song-dialog audio')?.currentTime>.1);await audio.evaluate(el=>el.pause());
     await s.p.setViewportSize({width:390,height:844});if(await d.evaluate(el=>el.scrollWidth>el.clientWidth+2))throw Error('Sing-along controls overflow on mobile');await axe(s.p,'Song stems phone preview',A11Y_FOUND);await s.p.setViewportSize({width:1300,height:900});
     await axe(s.p,'Song stems preview',A11Y_FOUND);if(process.env.SONG_STEMS_SCREENSHOT)await s.p.screenshot({path:process.env.SONG_STEMS_SCREENSHOT});
     await d.getByRole('button',{name:'Vocals only',exact:true}).click();await d.getByRole('button',{name:'Full song',exact:true}).click();await d.getByRole('button',{name:'Add song to timeline'}).click();await d.waitFor({state:'hidden'});
@@ -5165,21 +5211,21 @@ const J = {
     };
     // A folder: there and back with the mark, then with the browser.
     await p.goto(`${BASE}/my-files?show=files`);
-    await p.locator('.ma-fcard', { hasText: 'Holidays' }).click(); await p.locator('.ma-fcard', { hasText: 'Spain' }).click();
+    await p.locator('.ma-fcard', { hasText: 'Holidays' }).dblclick(); await p.locator('.ma-fcard', { hasText: 'Spain' }).dblclick();
     const card = p.locator('.ma-card:not(.ma-fcard)', { hasText: 'Trip notes' });
-    await card.click(); await inFile('Spain', 'A folder'); await mark.click(); await card.waitFor();
-    await card.click(); await inFile('Spain', 'A folder'); await p.goBack(); await card.waitFor();
+    await card.dblclick(); await inFile('Spain', 'A folder'); await mark.click(); await card.waitFor();
+    await card.dblclick(); await inFile('Spain', 'A folder'); await p.goBack(); await card.waitFor();
     // Its box chooses it, without opening it.
     await card.hover(); await p.getByRole('checkbox', { name: 'Choose Trip notes' }).click(); await see(p, '.ma-selbar', 'the bar for chosen files');
     if (!p.url().includes('/my-files')) throw Error('Choosing a file should not open it.');
-    // Ctrl or ⌘ click and the middle button: a new tab, and this one stays.
-    for (const how of [{ modifiers: ['ControlOrMeta'] }, { button: 'middle' }]) {
-      const [tab] = await Promise.all([s.ctx.waitForEvent('page'), card.click(how)]);
+    // Ctrl or ⌘ with Enter, and the middle button: a new tab, and this one stays. (Ctrl click chooses more: test/files-select.mjs.)
+    for (const go of [() => card.locator('[data-main]').press('ControlOrMeta+Enter'), () => card.click({ button: 'middle' })]) {
+      const [tab] = await Promise.all([s.ctx.waitForEvent('page'), go()]);
       await tab.waitForURL(`**/doc/${id}`); await tab.close();
       if (!p.url().includes('/my-files')) throw Error('A new tab should leave My Files where it is.');
     }
     // An app’s list and Home.
-    await p.goto(`${BASE}/collab`); await p.locator('.af-open', { hasText: 'Trip notes' }).click(); await inFile('Collab', 'An app'); await mark.click(); await p.waitForURL('**/collab');
+    await p.goto(`${BASE}/collab`); await p.locator('.af-open', { hasText: 'Trip notes' }).dblclick(); await inFile('Collab', 'An app'); await mark.click(); await p.waitForURL('**/collab');
     await p.goto(`${BASE}/`); await p.locator(`a[href="/doc/${id}"]`).first().click(); await inFile('Home', 'Home'); await p.goBack(); await p.waitForURL(`${BASE}/`);
     // Search: coming back finds the same words.
     const box = p.locator('.sp-input');
@@ -5191,7 +5237,7 @@ const J = {
     // An address opened by itself goes to the file’s app; a title half typed is kept on Back.
     await p.goto(`${BASE}/doc/${id}`); await p.locator('.ProseMirror').waitFor();
     if (!/Back to Collab/.test(await mark.getAttribute('aria-label'))) throw Error('With nowhere to go back to, the mark goes to the file’s app.');
-    await p.goto(`${BASE}/collab`); await p.locator('.af-open', { hasText: 'Trip notes' }).click(); await inFile('Collab', 'An app');
+    await p.goto(`${BASE}/collab`); await p.locator('.af-open', { hasText: 'Trip notes' }).dblclick(); await inFile('Collab', 'An app');
     await p.locator('.dp-title').first().fill('Trip notes, day two'); await p.goBack(); await see(p, '.af-open:has-text("Trip notes, day two")', 'the new title, saved on leaving');
     return s;
   },
@@ -5207,9 +5253,9 @@ const J = {
     const row = p.locator('.af-open', { hasText: 'Station' }), name = p.locator('.daw').getByLabel('Name', { exact: true });
     const mute = p.getByRole('button', { name: /^Mute/ }).first();
     // Nothing changed: Back just goes back.
-    await row.click(); await p.waitForURL(`**/media/recording/${id}`); await name.waitFor(); await mute.waitFor(); await p.goBack(); await row.waitFor();
+    await row.dblclick(); await p.waitForURL(`**/media/recording/${id}`); await name.waitFor(); await mute.waitFor(); await p.goBack(); await row.waitFor();
     // Something changed: it asks, stays when told to, and saves before it leaves.
-    await row.click(); await name.waitFor(); await mute.click(); await p.goBack();
+    await row.dblclick(); await name.waitFor(); await mute.click(); await p.goBack();
     await p.getByRole('button', { name: 'Keep editing' }).click(); await name.waitFor();
     if (!p.url().includes(`/media/recording/${id}`)) throw Error('Keep editing should stay in the editor, at its address.');
     await p.goBack(); await p.getByRole('button', { name: 'Save and leave' }).click(); await p.waitForURL('**/media', { timeout: 60000 }); await row.waitFor();
@@ -5245,7 +5291,7 @@ const J = {
     }
     for (const [old, now] of [['Personal files', 'My Files']]) { await search(old); await p.waitForFunction((n) => document.querySelector('.sp-title')?.textContent === n, now); await p.keyboard.press('Escape'); }
     // Ctrl+K in a document: a link with words selected, Search without. The apps grid is there too.
-    await p.locator('.af-open', { hasText: 'Market day doc' }).click(); const text = p.locator('.ProseMirror').first(); await text.click(); await p.keyboard.type('Bring a list');
+    await p.locator('.af-open', { hasText: 'Market day doc' }).dblclick(); const text = p.locator('.ProseMirror').first(); await text.click(); await p.keyboard.type('Bring a list');
     if (await p.locator('.apps-grid-btn').count() !== 1) throw Error('A file should have the apps grid.');
     await p.keyboard.press('ControlOrMeta+k'); await p.locator('.sp-input').waitFor(); await p.keyboard.press('Escape'); await p.locator('.sp-input').waitFor({ state: 'detached' });
     await text.click(); await p.keyboard.press('ControlOrMeta+a'); await p.keyboard.press('ControlOrMeta+k'); await p.waitForTimeout(600);
@@ -5335,6 +5381,7 @@ const J = {
     await p.setViewportSize({ width: 768, height: 1024 }); await p.waitForTimeout(300);
     return s;
   },
+  'My Files: a click chooses, two clicks or Enter open, Ctrl and Shift choose more, and on touch a tap opens and holding chooses': async (b) => { const s = await session(b); await filesSelect(s, b, BASE, axe, A11Y_FOUND); return s; },
   'My Files on phones: a list, ⋮ opens an action sheet, and + makes something': async (b) => {
     const s = await session(b);
     await s.p.evaluate(() => {
@@ -7047,8 +7094,8 @@ const J = {
     await s.p.goto(`${BASE}/archive?show=files`);
     await see(s.p, '.ma-card', 'the files in Files');
     await axe(s.p, 'Files', A11Y_FOUND);
-    // Opening a file again, with a click, in this tab.
-    await s.p.locator('.ma-files .ma-card:has-text("flashcards")').first().click();
+    // Opening a file again, with a double click, in this tab.
+    await s.p.locator('.ma-files .ma-card:has-text("flashcards")').first().dblclick();
     await see(s.p, 'text=No cards yet. Add your first words.', 'flashcards opened from Files');
     return s;
   },
@@ -7450,6 +7497,34 @@ const J = {
     if (!await editor.evaluate(el => document.activeElement === el)) throw Error('The message box lost focus after the second send');
     return s;
   },
+  'Windows keep one size: tabs, searches and folds in a lesson and a class': async (b) => {
+    const s = await session(b), { p, demo } = s;
+    await p.setViewportSize({ width: 1280, height: 800 });
+    await keepsSize({ p, B: BASE, demo, names: ['Add to the task', 'Add pictures', 'Sound or video', 'Import a task', 'Activity type', 'Special characters (lesson)', 'Link to', 'Class settings', 'Invite learners', 'Copy to another class', 'Lesson recap', 'Share with colleagues (lesson)', 'Make a class', 'Worksheet'] });
+    // A message about what was done goes beside the window, never over it.
+    const over = await p.evaluate(async () => {
+      const { showUndo } = await import('/src/components/UndoToast.tsx'); showUndo('This is a face-to-face lesson now, and its tasks go on paper.', () => {});
+      await new Promise((r) => setTimeout(r, 400));
+      const w = document.querySelector('.ws-dialog').getBoundingClientRect(), t = [...document.querySelectorAll('.undo-toast, .toasts > *')].filter((e) => e.getClientRects().length).map((e) => e.getBoundingClientRect());
+      return { shown: t.length, over: t.some((r) => r.right > w.left && r.left < w.right && r.bottom > w.top && r.top < w.bottom) };
+    });
+    if (!over.shown || over.over) throw Error('A message covers the Worksheet window, or none showed: ' + JSON.stringify(over));
+    // Keyboard shortcuts opens on the window itself: no ring round its page until the keyboard goes there.
+    const shortcuts = await openers({ p, B: BASE, demo, menu: async (top, item) => { await p.getByRole('menuitem', { name: top, exact: true }).click(); await p.locator('.document-menu-popup').getByRole('menuitem', { name: item }).first().click(); } })['Keyboard shortcuts']();
+    const ring = () => p.evaluate(() => ({ on: document.activeElement?.className ?? '', line: getComputedStyle(document.querySelector('.sc-cols')).outlineStyle, w: getComputedStyle(document.activeElement).outlineStyle }));
+    const first = await ring();
+    if (!/\bwn\b/.test(first.on) || first.line !== 'none' || first.w !== 'none') throw Error('Keyboard shortcuts opens with a ring round its page: ' + JSON.stringify(first));
+    await shortcuts.waitFor();
+    return s;
+  },
+  'Windows keep one size: files, messages, the calendar, Resource Hub and phones': async (b) => {
+    const s = await session(b), { p, demo } = s;
+    await p.setViewportSize({ width: 1280, height: 800 });
+    await keepsSize({ p, B: BASE, demo, names: ['Special characters (Collab)', 'Find and replace', 'Version history (Collab)', 'Share (Collab)', 'Search the menus', 'Calendar: add', 'Calendar: time zone list', 'New chat', 'New group', 'Templates', 'Move to a folder', 'Share (My Files)', 'Search everything (Ctrl+K)', 'Discover', 'Make a song', 'Make a dialogue', 'Resource Hub: add to a class', 'Resource Hub: adapt', 'Resource Hub: PDF', 'Flashcards: import', 'Flashcards: share with a class'] });
+    await p.setViewportSize({ width: 390, height: 800 });
+    await keepsSize({ p, B: BASE, demo, max: 8, names: ['Make a class', 'Lesson recap', 'Move to a folder', 'New chat', 'Search everything (Ctrl+K)', 'Flashcards: import'] });
+    return s;
+  },
   'GIF picker: GIPHY search and a sent picture in dark mode': async (b) => {
     const s = await session(b);
     await s.p.evaluate(async () => {
@@ -7458,7 +7533,9 @@ const J = {
       localStorage.setItem('ll.theme', 'dark');
     });
     const calls = [];
+    let slow = 0;
     await s.p.route('https://api.giphy.com/**', async route => {
+      if (slow) await new Promise(r => setTimeout(r, slow));
       const url = new URL(route.request().url());
       calls.push(url.pathname + url.search);
       if (url.searchParams.get('rating') !== 'g') throw Error('GIF search did not request G-rated results');
@@ -7473,10 +7550,19 @@ const J = {
     const picker = s.p.getByRole('dialog', { name: 'GIFs' });
     await picker.getByRole('button', { name: 'Happy cat' }).waitFor();
     await picker.getByText('Powered by GIPHY').waitFor();
-    await picker.getByRole('textbox', { name: 'Search for a GIF' }).fill('cat');
+    await picker.getByRole('searchbox', { name: 'Search for a GIF' }).fill('cat');
     await s.p.waitForFunction(() => document.querySelector('.gif-q')?.value === 'cat');
     await picker.getByRole('button', { name: 'Happy cat' }).waitFor();
+    for (let i = 0; i < 50 && !calls.some(url => url.includes('q=cat')); i++) await s.p.waitForTimeout(100);
     if (!calls.some(url => url.includes('/search') && url.includes('q=cat'))) throw Error('GIPHY did not receive the search term');
+    // The window keeps its size, and the GIFs from before stay, while a search runs.
+    slow = 900;
+    const sizes = picker.evaluate(el => new Promise(done => { const seen = []; const t0 = performance.now(); const look = () => { seen.push([Math.round(el.getBoundingClientRect().height), el.querySelectorAll('.gif-i').length]); performance.now() - t0 < 1600 ? requestAnimationFrame(look) : done(seen); }; look(); }));
+    await picker.getByRole('button', { name: 'Well done' }).click();
+    const seen = await sizes;
+    if (new Set(seen.map(x => x[0])).size !== 1 || seen.some(x => !x[1])) throw Error('The GIF window changed size, or emptied, while it searched: ' + JSON.stringify([...new Set(seen.map(String))]));
+    slow = 0;
+    await picker.getByRole('button', { name: 'Happy cat' }).waitFor();
     const gridFits = await picker.locator('.gif-grid').evaluate(el => el.scrollWidth <= el.clientWidth + 1 && el.getBoundingClientRect().right <= innerWidth + 1);
     if (!gridFits) throw Error('The GIF picker scrolls horizontally or extends past the phone');
     await axe(s.p, 'GIPHY picker in dark mode on phone', A11Y_FOUND);
@@ -7484,6 +7570,11 @@ const J = {
     await s.p.screenshot({ path: 'outputs/giphy-picker-dark-phone.png' });
     await picker.getByRole('button', { name: 'Happy cat' }).click();
     await s.p.waitForFunction(() => Object.values(JSON.parse(localStorage.getItem('mockfs'))).some(m => m?.text === 'GIF' && JSON.stringify(m.content).includes('media.giphy.com/media/cat-one/giphy.gif')));
+    // A reaction sits clear of the message's time.
+    const sent = s.p.locator('.bub.mine').last();
+    await sent.locator('.bub-emo button').first().dispatchEvent('click');
+    await sent.locator('.bub-reacts').waitFor();
+    if (await sent.evaluate(el => el.querySelector('.bub-reacts').getBoundingClientRect().top < el.querySelector('.bub-meta').getBoundingClientRect().bottom)) throw Error('A reaction covers the time of the message.');
     return s;
   },
   'Timetable: a class added, its video rooms and calls': async (b) => {
@@ -8959,6 +9050,7 @@ const J = {
       const c = { id: 'delete-check', teacherId: 'teacher1', name: 'Deletion check', level: 'B1', themeColor: 'flame', classCode: 'DELETECHK', status: 'deleted' };
       fs['classes/delete-check'] = c;
       fs['classCodes/DELETECHK'] = { classId: c.id, roster: [] };
+      fs['classes/delete-check/myNotes/n1'] = { uid: 'someone', kind: 'flash' };
       localStorage.setItem('mockfs', JSON.stringify(fs));
       sessionStorage.setItem('mockfs-faults', JSON.stringify([{ op: 'delete', path: 'classCodes/DELETECHK', count: 1, code: 'unavailable' }]));
       const { purgeClass } = await import('/src/lib/deletion.ts');
@@ -8967,9 +9059,38 @@ const J = {
       const remained = !!JSON.parse(localStorage.getItem('mockfs'))['classes/delete-check'];
       sessionStorage.removeItem('mockfs-faults');
       await purgeClass(c);
-      return { failed, remained, removed: !JSON.parse(localStorage.getItem('mockfs'))['classes/delete-check'] };
+      return { failed, remained, removed: !Object.keys(JSON.parse(localStorage.getItem('mockfs'))).some((k) => k.startsWith('classes/delete-check')) };
     });
     if (!result.failed || !result.remained || !result.removed) throw Error('Class deletion did not stop and recover: ' + JSON.stringify(result));
+    return s;
+  },
+  'Recently deleted classes wait behind a quiet link, and go for good': async b => {
+    const s = await session(b);
+    await s.p.evaluate(() => {
+      const fs = JSON.parse(localStorage.getItem('mockfs'));
+      const day = 86400000;
+      const put = (id, name, ago) => { fs['classes/' + id] = { teacherId: 'teacher1', name, level: 'B1', themeColor: 'flame', classCode: id.toUpperCase(), status: 'deleted', deletedAt: { __ts: Date.now() - ago * day }, createdAt: { __ts: Date.now() - 60 * day } }; fs['classCodes/' + id.toUpperCase()] = { classId: id, roster: [] }; fs[`classes/${id}/surveyDone/a`] = { uid: 'x' }; };
+      put('bin-old', 'Old class', 40); put('bin-a', 'Autumn class', 3); put('bin-b', 'Spring class', 12);
+      localStorage.setItem('mockfs', JSON.stringify(fs));
+    });
+    await s.p.goto(BASE + '/classes', { waitUntil: 'load' });
+    const has = (id) => s.p.evaluate((id) => Object.keys(JSON.parse(localStorage.getItem('mockfs'))).some((k) => k.startsWith('classes/' + id)), id);
+    // The class past its 30 days goes by itself; the others are out of sight until asked for.
+    const link = s.p.getByRole('button', { name: 'Recently deleted (2)' });
+    await link.waitFor();
+    if (await has('bin-old')) throw Error('A class past its 30 days was left behind.');
+    if (await s.p.getByText('Autumn class').count()) throw Error('Deleted classes show on the Classes page.');
+    await link.click();
+    const w = s.p.getByRole('dialog', { name: 'Recently deleted' });
+    await w.getByText('Goes for good in 27 days').waitFor();
+    await w.getByRole('button', { name: 'Restore Autumn class' }).click();
+    await s.p.locator('.class-card', { hasText: 'Autumn class' }).waitFor();
+    await w.getByRole('button', { name: 'Delete Spring class for good' }).click();
+    await s.p.getByRole('alertdialog').or(s.p.getByRole('dialog', { name: /Delete Spring class for good/ })).getByRole('button', { name: /^Delete/ }).last().click();
+    await w.getByText('No deleted classes.').waitFor();
+    if (await has('bin-b')) throw Error('“Delete for good” left some of the class behind.');
+    await w.getByRole('button', { name: 'Close' }).click();
+    if (await s.p.getByRole('button', { name: /Recently deleted/ }).count()) throw Error('An empty Recently deleted still shows.');
     return s;
   },
   'Lesson editor blocks task switching after a failed save and restores the draft': async b => {
@@ -9170,7 +9291,7 @@ const J = {
     if (process.env.ELT_RECOVERY_SCREENSHOT) await s.p.screenshot({ path: process.env.ELT_RECOVERY_SCREENSHOT });
     await s.p.setViewportSize({ width: 390, height: 760 });
     await s.p.evaluate(() => { localStorage.setItem('ll.theme', 'dark'); document.documentElement.dataset.theme = 'dark'; });
-    const fitsPhone = await recovery.evaluate(el => { const r = el.getBoundingClientRect(); return r.left >= 8 && r.right <= innerWidth - 8 && r.top >= 8 && r.bottom <= innerHeight - 8; });
+    const fitsPhone = await recovery.evaluate(el => { const r = el.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && r.top >= 8 && r.bottom <= innerHeight; }); // A sheet from the bottom, as every window is on a phone.
     if (!fitsPhone) throw Error('Cache recovery dialog does not fit a phone');
     await axe(s.p, 'Firestore cache recovery on a dark phone', A11Y_FOUND);
     if (process.env.ELT_RECOVERY_PHONE_SCREENSHOT) await s.p.screenshot({ path: process.env.ELT_RECOVERY_PHONE_SCREENSHOT });
@@ -9428,7 +9549,7 @@ const J = {
       await p.keyboard.press('Enter');
     };
     const ways = {
-      'the Questions menu': async () => { await p.locator('.lesson-tools-row .toolbar button', { hasText: 'Questions' }).first().click(); await pick('gap'); },
+      'Questions in the Add window': async () => { await p.locator('.lesson-tools-row .tb-add').first().click(); const d = p.getByRole('dialog', { name: /^Add/ }).last(); await d.getByRole('tab', { name: 'Questions', exact: true }).click(); await d.getByRole('button', { name: /^Add gap/i }).or(d.locator('.gallery-card')).first().click(); await p.waitForTimeout(400); if (await d.isVisible()) await pick('gap'); },
       'the Add button': async () => { await p.locator('.lesson-tools-row .tb-add').first().click(); await pick('gap'); },
       'the “/” menu': async () => { await p.keyboard.type('/gap', { delay: 30 }); await see(p, '.slash-float', 'the “/” menu'); await p.waitForTimeout(400); await p.keyboard.press('Enter'); },
     };

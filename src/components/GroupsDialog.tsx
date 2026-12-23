@@ -1,3 +1,4 @@
+import { Window } from './Window';
 import { NSelect } from './Select';
 import { ask } from '../lib/ask';
 import { useEffect, useState } from 'react';
@@ -17,16 +18,8 @@ export function GroupsDialog({ classId, roster, sets, activeId, onActivate, onCl
   }, [sets, sel]);
 
   return (
-    <div className="scrim" onClick={onClose}>
-      <div className="dialog groups-dialog" role="dialog" aria-label="Groupings" onClick={(e) => e.stopPropagation()}>
-        <div className="gd-head">
-          <h2 style={{ margin: 0 }}>Groupings</h2>
-          <span className="hint">Saved ways to split the class. An online lesson starts its groups from the one you’re using.</span>
-          <button type="button" className="icon-btn gd-close" aria-label="Close" onClick={onClose}>
-            ×
-          </button>
-        </div>
-        <div className="gd-body">
+    <Window steady title="Groupings" label="Groupings" sub="Saved ways to split the class. An online lesson starts its groups from the one you’re using." size="lg" className="groups-dialog" onClose={onClose} contained>
+      <div className="gd-body">
           <nav className="gd-sets" aria-label="Saved groupings">
             {sets.map((s) => (
               <button key={s.id} type="button" className={'gd-set' + (s.id === sel && !making ? ' on' : '')} onClick={() => (setSel(s.id), setMaking(false))}>
@@ -59,8 +52,7 @@ export function GroupsDialog({ classId, roster, sets, activeId, onActivate, onCl
             )}
           </div>
         </div>
-      </div>
-    </div>
+    </Window>
   );
 }
 

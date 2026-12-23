@@ -14,7 +14,7 @@
 /* The chart and map editors, opened from a task, in the app's colours. */
 .fig-modal-host { --dz: var(--accent, #a6463a); --dz-panel: var(--card, #fff); --dz-ink: var(--ink, #262420); --dz-line: var(--hair, #e5e1d8); --dz-muted: var(--muted, #66615b); }
 /* In Classes the main button is ink, like every main button there: white on a light class colour is too faint. */
-.fig-modal-host .dz-figure-dialog footer button.primary, .fig-modal-host .dz-figure-dialog > header button.primary { background: var(--ink, #262420) !important; border-color: var(--ink, #262420) !important; color: var(--on-ink, #fff) !important; }
+.fig-modal-host .dz-figure-dialog > header button.primary { background: var(--ink, #262420) !important; border-color: var(--ink, #262420) !important; color: var(--on-ink, #fff) !important; }
 /* The caption in the card editor (src/editor/RichAttrField.tsx): the same quiet box as before. */
 .cf.fig-caption-in:hover, .cf.fig-caption-in:focus-within { border-color: var(--hair); background: var(--card, #fff); }
 .cf.fig-caption-in .cf-words.task-instr { font: italic 400 14px/1.4 var(--serif); text-align: center; }

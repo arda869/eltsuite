@@ -17,8 +17,7 @@ import { useAuth } from '../lib/auth';
 import { tell } from '../lib/ask';
 import { theme } from '../lib/themes';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { lessonLiveApi, type LessonTeacherState } from '../resourceHub/lessonLiveApi';
-import { StandaloneLessonInvite } from '../resourceHub/StandaloneLessonInvite';
+import { startLessonSession } from '../lib/lessonSession';
 import { openMenuAt, type MenuItem } from '../components/ContextMenu';
 import type { ActivityIdentity } from '../lib/identity';
 import { IconBtn, UiIcon } from '../components/UiIcon';
@@ -27,14 +26,13 @@ import { Window } from '../components/Window';
 // A whole lesson kept in Files: sections and tasks, written here, then added to any class as a
 // new lesson. Answers stay with the tasks.
 
-// A small QR mark for "Invite learners".
+// A small QR mark.
 export const QrGlyph = () => <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true" style={{ verticalAlign: '-2px', marginRight: 4 }}><rect x="3.5" y="3.5" width="6.5" height="6.5" rx="1" /><rect x="14" y="3.5" width="6.5" height="6.5" rx="1" /><rect x="3.5" y="14" width="6.5" height="6.5" rx="1" /><path d="M14 14h2.5v2.5H14zM18 18h2.5v2.5H18zM14 20.5h2M20.5 14v2" /></svg>;
 
 export type LessonRow = { id: string; order: number; kind: 'task' | 'section'; title: string; instructions: string; instrDoc?: JSONContent | null; content: JSONContent; print?: Paper | null; layout?: 'single' | 'two' | 'two-wide' | 'media'; colScroll?: 'separate' | 'together'; interaction?: import('../lib/interaction').Interaction | null; teacherNotes?: string; teacherNotesDoc?: JSONContent | null; anchor?: string; identity?: ActivityIdentity | null };
 const rowsCol = (id: string) => collection(db, 'sharedDocs', id, 'tasks');
 const notesCol = (id: string) => collection(db, 'sharedDocs', id, 'taskNotes');
 const EMPTY: JSONContent = { type: 'doc', content: [{ type: 'paragraph' }] };
-export const hasCommunicativeActivity = (node?: JSONContent | null): boolean => !!node && (node.type === 'communicativeActivity' || !!node.content?.some(hasCommunicativeActivity));
 
 export function useRows(id?: string) {
   const [rows, setRows] = useState<LessonRow[] | null>(null);
@@ -123,7 +121,7 @@ function AddToClass({ rows, title, type, mode, onClose }: { rows: LessonRow[]; t
   // Two columns that each scroll on their own, so a long lesson or many classes never push the
   // buttons off the screen.
   return (
-    <Window size="lg" className="lf-add" bodyClassName="lf-add__body" kicker="Lesson" title={`Add “${title}” to a class`} sub="The tasks you choose become a new lesson in the class, with their answers. The original stays here." onClose={onClose} closeDisabled={!!busy}
+    <Window steady size="lg" className="lf-add" bodyClassName="lf-add__body" title={`Add “${title}” to a class`} sub="The tasks you choose become a new lesson in the class, with their answers. The original stays here." onClose={onClose} closeDisabled={!!busy}
       note={!taskCount ? <span className="lf-copy-error" role="alert">Choose at least one task to copy.</span> : `${taskCount} ${taskCount === 1 ? 'task' : 'tasks'}${picked ? ` · a new lesson in ${picked.name}` : ''}`}
       actions={<><button type="button" className="btn" onClick={onClose} disabled={!!busy}>Cancel</button><button type="button" className="btn primary" disabled={!!busy || !taskCount || !picked} onClick={() => void go()}>{busy ? 'Adding…' : picked ? `Add to ${picked.name}` : 'Add to the class'}</button></>}>
       <section className="lf-add__col" aria-labelledby="lf-add-tasks">
@@ -164,14 +162,11 @@ export function LessonFile({ d, canEdit, headerSlot, viewSlot, menuSlot, besideS
 // `onItems`: the lesson's menus show these rows (Teach and Format), so there's no ••• button; the
 // windows still open from here.
 export type FileMenuRows = { teach: DocumentMenuItem[]; format: DocumentMenuItem[] };
-export function FileLessonMenu({ d, canEdit, hasTasks, hasCommunicative, beforeLive, onWorksheet, onItems }: { d: SharedDoc; canEdit: boolean; hasTasks: boolean; hasCommunicative: boolean; beforeLive: () => Promise<boolean>; onWorksheet?: () => void; onItems?: (rows: FileMenuRows) => void }) {
+export function FileLessonMenu({ d, canEdit, hasTasks, beforeLive, onWorksheet, onItems }: { d: SharedDoc; canEdit: boolean; hasTasks: boolean; beforeLive: () => Promise<boolean>; onWorksheet?: () => void; onItems?: (rows: FileMenuRows) => void }) {
   const navigate = useNavigate();
   const [liveBusy, setLiveBusy] = useState(false);
   const [liveError, setLiveError] = useState('');
-  const [liveInvite, setLiveInvite] = useState<{ runId: string; code: string } | null>(null);
-  const [liveInviteOpen, setLiveInviteOpen] = useState(false);
   const [styling, setStyling] = useState(false);
-  useEffect(() => { setLiveInvite(null); setLiveInviteOpen(false); }, [d.id]);
   const fileOrigin = d as SharedDoc & { originClassId?: string; sourceClassId?: string; classId?: string };
   const standaloneLive = canEdit && d.standaloneLesson === true && !fileOrigin.originClassId && !fileOrigin.sourceClassId && !fileOrigin.classId;
   const style = lessonStyleOf(d);
@@ -180,14 +175,7 @@ export function FileLessonMenu({ d, canEdit, hasTasks, hasCommunicative, beforeL
     setLiveBusy(true); setLiveError('');
     try {
       if (!(await beforeLive())) { setLiveError('We couldn’t save the lesson just now. Check your connection and try again.'); return; }
-      if (liveInvite) {
-        const current = await lessonLiveApi<LessonTeacherState>('teacherState', { runId: liveInvite.runId });
-        if (!current.run.expired && current.run.status === 'running') { navigate(`/resource-hub/lesson/live/${encodeURIComponent(liveInvite.runId)}`); return; }
-        if (!current.run.expired && current.run.status === 'lobby' && current.code) { setLiveInvite({ runId: liveInvite.runId, code: current.code }); setLiveInviteOpen(true); return; }
-      }
-      const result = await lessonLiveApi<{ runId: string; code: string }>('start', { fileId: d.id });
-      setLiveInvite(result);
-      setLiveInviteOpen(true);
+      navigate(await startLessonSession(d.id));
     }
     catch (cause) { setLiveError((cause as Error).message); }
     finally { setLiveBusy(false); }
@@ -202,7 +190,7 @@ export function FileLessonMenu({ d, canEdit, hasTasks, hasCommunicative, beforeL
   }, [teachNow, standaloneLive, hasTasks]); // eslint-disable-line react-hooks/exhaustive-deps
   const rows: MenuItem[] = [
       // Online or face-to-face is switched under the lesson's title, in the editor (one control).
-      ...(standaloneLive && canTeachLive(modeOfItem(d)) ? [{ label: liveBusy ? 'Starting…' : 'Invite learners', icon: 'groups', hint: hasCommunicative && !liveInvite ? 'Learners do the other tasks; play games from a Class lesson' : 'live, with a code or QR code', disabled: liveBusy || !hasTasks, onClick: () => void startLive() }, { label: 'Teaching history', icon: 'history', onClick: () => navigate(`/lesson-file/${encodeURIComponent(d.id)}/history`) }, 'sep' as const] : []),
+      ...(standaloneLive && canTeachLive(modeOfItem(d)) ? [{ label: liveBusy ? 'Starting…' : 'Teach live', icon: 'present', hint: 'Learners join with a code', disabled: liveBusy || !hasTasks, onClick: () => void startLive() }, { label: 'Teaching history', icon: 'history', onClick: () => navigate(`/lesson-file/${encodeURIComponent(d.id)}/history`) }, 'sep' as const] : []),
       ...(onWorksheet ? [{ label: 'Worksheet…', icon: 'print', hint: 'Print, PDF or Word, with an answer key', disabled: !hasTasks, onClick: onWorksheet }] : []),
       { label: 'Visual style…', icon: 'design', hint: { adult: 'Adult', exam: 'Exam Prep', young: 'Young learner' }[style], disabled: !canEdit, onClick: () => setStyling(true) },
   ];
@@ -212,14 +200,12 @@ export function FileLessonMenu({ d, canEdit, hasTasks, hasCommunicative, beforeL
   useEffect(() => {
     const rowsNow = rows.filter((r): r is Exclude<MenuItem, 'sep'> => r !== 'sep');
     const item = (r: Exclude<MenuItem, 'sep'>): DocumentMenuItem => ({ label: r.label, icon: r.icon, disabled: r.disabled, keys: r.hint ? [r.hint] : undefined, run: () => { const now = latest.current.find((x): x is Exclude<MenuItem, 'sep'> => x !== 'sep' && x.icon === r.icon); now?.onClick(); } });
-    report.current?.({ teach: rowsNow.filter(r => r.icon === 'groups' || r.icon === 'history').map(item), format: rowsNow.filter(r => r.icon === 'design').map(item) });
-  }, [liveBusy, hasTasks, hasCommunicative, !!liveInvite, standaloneLive, style, canEdit]); // eslint-disable-line react-hooks/exhaustive-deps
+    report.current?.({ teach: rowsNow.filter(r => r.icon === 'present' || r.icon === 'history').map(item), format: rowsNow.filter(r => r.icon === 'design').map(item) });
+  }, [liveBusy, hasTasks, standaloneLive, style, canEdit]); // eslint-disable-line react-hooks/exhaustive-deps
   return <>
     {!onItems && <IconBtn icon="more" label="More" className="lf-lesson-menu" aria-haspopup="menu" onClick={event => openMenuAt(event.currentTarget, rows)} />}
-    {standaloneLive && hasCommunicative && !liveInvite && <span className="lf-live-limit" role="note">Live games: teach from a Class lesson</span>}
     {liveError && <span role="alert" className="rll-error">{liveError}</span>}
     {styling && <StyleDialog value={style} onClose={() => setStyling(false)} onSave={(v) => void updateDoc(doc(db, 'sharedDocs', d.id), { lessonStyle: v }).then(() => setStyling(false))} />}
-    {liveInviteOpen && liveInvite && <StandaloneLessonInvite code={liveInvite.code} runId={liveInvite.runId} onClose={() => setLiveInviteOpen(false)} onViewRoom={() => navigate(`/resource-hub/lesson/live/${encodeURIComponent(liveInvite.runId)}`)} />}
   </>;
 }
 
@@ -237,16 +223,14 @@ export function AddToClassButton({ d, hasTasks }: { d: SharedDoc; hasTasks: bool
 function StyleDialog({ value, onClose, onSave }: { value: LessonStyle; onClose: () => void; onSave: (v: LessonStyle) => void }) {
   const [v, setV] = useState(value);
   return (
-    <div className="scrim" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="dialog" role="dialog" aria-label="Visual style">
-        <h2>Visual style</h2>
-        <LessonStylePicker value={v} onChange={setV} />
-        <span className="hint">When you add this lesson to a class, it takes the class’s style.</span>
-        <div className="dialog-actions">
-          <button type="button" className="btn ghost" onClick={onClose}>Cancel</button>
+    <Window title="Visual style" label="Visual style" size="sm" onClose={onClose}
+      actions={<>
+        <button type="button" className="btn" onClick={onClose}>Cancel</button>
           <button type="button" className="btn primary" onClick={() => onSave(v)}>Save</button>
-        </div>
-      </div>
-    </div>
+      </>}
+    >
+      <LessonStylePicker value={v} onChange={setV} />
+        <span className="hint">When you add this lesson to a class, it takes the class’s style.</span>
+    </Window>
   );
 }

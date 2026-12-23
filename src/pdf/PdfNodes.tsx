@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Node, mergeAttributes, type Editor } from '@tiptap/core';
 import { NodeViewContent, NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from '@tiptap/react';
-import { TextSelection } from '@tiptap/pm/state';
+import { Plugin, TextSelection } from '@tiptap/pm/state';
 import { useEditorClass } from '../editor/context';
 import { openMenuAt } from '../components/ContextMenu';
 import { BOX_W, PdfStack, fromStack, toStack, useSpread } from './PdfStack';
@@ -484,7 +484,23 @@ export const PdfBlock = Node.create({
   parseHTML: () => [{ tag: 'div[data-pdf]' }],
   renderHTML: ({ HTMLAttributes }) => ['div', mergeAttributes(HTMLAttributes, { 'data-pdf': '' }), 0],
   addNodeView: () => ReactNodeViewRenderer(BlockView),
+  addProseMirrorPlugins: () => [stayPut()],
 });
+// A press on the page itself gives the editor the focus, and the editor then brings its cursor into
+// view: in some box pages away, or after the last page. The page stays where it was pressed; writing
+// and the keyboard still bring the cursor into view.
+function stayPut() {
+  let onPage = false;
+  return new Plugin({
+    props: { handleScrollToSelection: () => onPage },
+    view: (view) => {
+      const press = (e: Event) => { const t = e.target as HTMLElement; onPage = view.dom.contains(t) && !!t.closest('.pdf-stack') && !t.closest('.pdf-box'); }, key = () => { onPage = false; };
+      window.addEventListener('pointerdown', press, true);
+      window.addEventListener('keydown', key, true);
+      return { destroy: () => { window.removeEventListener('pointerdown', press, true); window.removeEventListener('keydown', key, true); } };
+    },
+  });
+}
 
 export const PdfBox = Node.create({
   name: 'pdfBox',

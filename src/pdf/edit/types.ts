@@ -20,7 +20,21 @@ export type TextEdit = {
   fit0?: number; lead0?: number; gl?: number; long?: boolean; // the size and line spacing it had before the gaps · how long they are, in points · too full for them
 };
 export type PictureEdit = { k: 'picture'; id: string; page: number; base: number; at?: number; by?: string; n: number; del?: boolean; m?: [number, number, number, number]; src?: string }; // m: left, bottom, right, top in points
-export type PdfEdit = TextEdit | PictureEdit;
+// A line of a scanned page, as read and looked at (scan.ts). p: where its letters stand, at its left end, a share of the
+// page as shown · a: which way it runs, in degrees · w, up, dn: how long, and how far above and below, in points · size: of
+// its letters · sx: how much wider or narrower than our font · words: each with its start and length · paper: the colour
+// behind it, from left to right.
+export type ScanLine = {
+  id: string; page: number; p: [number, number]; a: number; w: number; up: number; dn: number; size: number; sx: number;
+  words: [string, number, number][]; font: string; bold: boolean; italic: boolean; color: string; paper: string[]; unsure?: boolean;
+};
+export type ScanEdit = {
+  k: 'scan'; id: string; page: number; base: number; at?: number; by?: string;
+  line: ScanLine; runs: EditRun[]; from: number; to: number; // [] when deleted; the characters written again
+  cover: [number, number]; x: number; wide: number[]; tail: number | null; // what is covered, along the line · where the new words start, and how long each row is · the old word the picture goes on from
+  mx: number; my: number; lead: number; fit?: number; sq?: number; // moved right and up · “Make it fit” · squeezed to its place
+};
+export type PdfEdit = TextEdit | PictureEdit | ScanEdit;
 
 export type ViewBox = { x: number; y: number; w: number; h: number; turn: number }; // shares of the page as shown, turned round its top left
 export type BlockStyle = { font: string; label: string; key: string; kind: 'serif' | 'sans' | 'mono' | 'hand'; size: number; color: string; bold: boolean; italic: boolean };
@@ -28,8 +42,9 @@ export type BlockStyle = { font: string; label: string; key: string; kind: 'seri
 export type Block = {
   id: string; page: number; g: Range[]; text: string; runs: EditRun[]; styles: Record<number, BlockStyle>;
   align: Align; track: number; lead: number; size: number; indent: number; lines: number; width: number;
-  u: number; view: ViewBox; room: number; locked: '' | 'unreadable' | 'vertical' | 'rtl' | 'script';
+  u: number; view: ViewBox; room: number; locked: '' | 'unreadable' | 'vertical' | 'rtl' | 'script' | 'crooked' | 'photo';
   marker?: string; markerView?: ViewBox; edit?: TextEdit; clash?: Clash;
+  scan?: ScanLine; scanEdit?: ScanEdit; // a line of a scanned page
 };
 // Every word on a page with the places it takes up (two when it is cut by a hyphen); from and to count in the block's whole words.
 export type WordBox = { from: number; to: number; t: string; views: ViewBox[] };
@@ -38,10 +53,10 @@ export type WordBlock = { id: string; text: string; bold: boolean; size: number;
 export type PageWords = { page: number; kind: PageBlocks['kind']; blocks: WordBlock[] };
 export type Clash = 'text' | 'picture' | 'line' | 'box' | 'page' | null;
 export type PagePicture = { id: string; n: number; view: ViewBox; m: [number, number, number, number]; locked: '' | 'turned' | 'inline'; edit?: PictureEdit };
-export type PageBlocks = { page: number; kind: 'text' | 'scan' | 'empty'; ocr: boolean; blocks: Block[]; pictures: PagePicture[]; width: number; height: number };
+export type PageBlocks = { page: number; kind: 'text' | 'scan' | 'empty'; ocr: boolean; blocks: Block[]; pictures: PagePicture[]; width: number; height: number; read?: boolean; conf?: number }; // read, conf: a scan whose words were read, and how surely
 export type FontNote = { from: string; to: string; missing: string[] };
 export type Change = { runs: EditRun[]; align?: Align; width?: number; moveX?: number; moveY?: number; lead?: number; fit?: number };
-export type Made = { edit: TextEdit | null; note: FontNote | null; clash: Clash; noLetters?: string[]; face?: string }; // face: which of our fonts draws it, if any
+export type Made = { edit: TextEdit | null; scan?: ScanEdit | null; note: FontNote | null; clash: Clash; noLetters?: string[]; face?: string }; // face: which of our fonts draws it, if any
 // Everything a screen can ask the worker. `key` names the PDF, already sent with 'open'.
 export type Ask =
   | { kind: 'open'; key: string; bytes: Uint8Array }
@@ -51,6 +66,7 @@ export type Ask =
   | { kind: 'gaps'; key: string; page: number; block: string; gaps: Gap[]; length: 'same' | number; base: number; edits: PdfEdit[] }
   | { kind: 'smaller'; bytes: Uint8Array; level: Level }
   | { kind: 'finish'; bytes: Uint8Array; keep: number[] | null; stamps: Stamp[] }
+  | { kind: 'scan'; line: ScanLine; runs: EditRun[]; mx: number; my: number; lead?: number; fit?: number; base: number }
   | { kind: 'font'; key: string; page: number; letter: number }
   | { kind: 'page' | 'apply'; key: string; page: number; edits: PdfEdit[]; pictures: Record<string, { type: string; bytes: Uint8Array }> };
 // Words, lines and boxes put on finished pages (a header, a page number, “Teacher’s copy”), in points

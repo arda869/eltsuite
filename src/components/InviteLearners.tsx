@@ -17,7 +17,7 @@ export function InviteLearnersWindow({ c, learners, onAdd, onQr, onClose }: { c:
     () => setError(`We couldn’t copy it. Your class code is ${c.classCode}.`),
   );
   return (
-    <Window size="sm" kicker={c.name} title={tr('Invite learners')} onClose={onClose} className="invite-window" note={error || undefined}>
+    <Window size="sm" title={tr('Invite learners')} onClose={onClose} className="invite-window" note={error || undefined}>
       <div className={'inv-first' + (learners ? '' : ' none')} role="note">
         <p>{learners ? tr(HOW_LEARNERS_JOIN) : tr(`${NAMES_FIRST}. ${HOW_LEARNERS_JOIN}`)}</p>
         <button type="button" className={'btn' + (learners ? '' : ' primary')} onClick={onAdd}>{tr(learners ? 'Add more learners' : 'Add learners')}</button>

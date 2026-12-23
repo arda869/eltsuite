@@ -4,12 +4,12 @@ import { doc, getDoc } from 'firebase/firestore';
 import { db } from '../lib/firebase';
 import { HOW_LEARNERS_JOIN } from '../lib/joining';
 import { copyText } from '../lib/copyText';
-import { classJoinLink, lessonJoinLink } from '../lib/site';
+import { classJoinLink, lessonJoinLink, sessionJoinLink } from '../lib/site';
 import './joinProjector.css';
 
-type Props = { className: string; classCode: string; classId: string; lesson?: { id: string; title: string }; onClose: () => void };
+type Props = { className: string; classCode: string; classId: string; lesson?: { id: string; title: string }; /** A lesson file taught live: its six-digit code, and learners type any name. */ lessonCode?: string; onClose: () => void };
 
-export function JoinProjector({ className, classCode, classId, lesson, onClose }: Props) {
+export function JoinProjector({ className, classCode, classId, lesson, lessonCode, onClose }: Props) {
   const root = useRef<HTMLDivElement>(null);
   const [qr, setQr] = useState('');
   const [error, setError] = useState(false);
@@ -19,12 +19,13 @@ export function JoinProjector({ className, classCode, classId, lesson, onClose }
   const [noNames, setNoNames] = useState(false);
   useEffect(() => {
     let active = true;
+    if (lessonCode) return;
     getDoc(doc(db, 'classCodes', classCode)).then((s) => active && setNoNames(!(s.data()?.roster ?? []).length), () => {});
     return () => { active = false; };
-  }, [classCode]);
+  }, [classCode, lessonCode]);
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
-  const url = lesson ? lessonJoinLink(classCode, classId, lesson.id) : classJoinLink(classCode);
+  const url = lessonCode ? sessionJoinLink(lessonCode) : lesson ? lessonJoinLink(classCode, classId, lesson.id) : classJoinLink(classCode);
 
   useEffect(() => {
     let active = true;
@@ -52,14 +53,14 @@ export function JoinProjector({ className, classCode, classId, lesson, onClose }
 
   return <div ref={root} className="join-projector" role="dialog" aria-modal="true" aria-label={`Invite learners to ${lesson?.title ?? className}`}>
     <header className="join-projector-head">
-      <div><span className="eyebrow">Invite learners</span><h1>{lesson?.title ?? className}</h1><p>{lesson ? `Join ${className} and open this lesson` : `Join ${className}`}</p></div>
+      <div><span className="eyebrow">Invite learners</span><h1>{lesson?.title ?? className}</h1><p>{lessonCode ? 'Scan the code or open the link, then type your name' : lesson ? `Join ${className} and open this lesson` : `Join ${className}`}</p></div>
       <button type="button" className="btn" onClick={onClose} aria-label="Close learner invitation" autoFocus>Close <span aria-hidden="true">×</span></button>
     </header>
     <div className="join-projector-main">
       <div className="join-projector-qr" aria-label="QR code for learners to join">
         {qr ? <img src={qr} alt={`Scan to join ${lesson?.title ?? className}`} /> : <span role="status">{error ? 'QR code unavailable. Learners can use the code below.' : 'Preparing QR code…'}</span>}
       </div>
-      <div className="join-projector-instructions"><span className="eyebrow">Or type this class code</span><strong>{classCode}</strong><p>{noNames ? <span role="note">No learners in this class yet. {HOW_LEARNERS_JOIN}</span> : 'Open the learner site. Type this code, your name and your PIN.'}</p><button type="button" className="btn" onClick={() => void copyText(url).then(() => setCopied(true)).catch(() => setCopyError(true))}>{copied ? 'Link copied' : 'Copy join link'}</button>{copyError && <span role="alert">Couldn’t copy. Learners can type the class code instead.</span>}</div>
+      <div className="join-projector-instructions"><span className="eyebrow">{lessonCode ? 'Or type this lesson code' : 'Or type this class code'}</span><strong>{lessonCode ? `${lessonCode.slice(0, 3)} ${lessonCode.slice(3)}` : classCode}</strong><p>{lessonCode ? <>Go to <b>{sessionJoinLink('').replace(/^https?:\/\//, '')}</b></> : noNames ? <span role="note">No learners in this class yet. {HOW_LEARNERS_JOIN}</span> : 'Open the learner site. Type this code, your name and your PIN.'}</p><button type="button" className="btn" onClick={() => void copyText(url).then(() => setCopied(true)).catch(() => setCopyError(true))}>{copied ? 'Link copied' : 'Copy join link'}</button>{copyError && <span role="alert">Couldn’t copy. Learners can type the class code instead.</span>}</div>
     </div>
     <footer>Press Esc to return to the {lesson ? 'lesson' : 'class'}.</footer>
   </div>;

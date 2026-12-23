@@ -1,21 +1,25 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { GiphyFetch } from '@giphy/js-fetch-api';
 import { doc, onSnapshot, setDoc } from 'firebase/firestore';
 import { db } from '../lib/firebase';
 import { useSuper } from '../lib/admin';
 import { saveImage } from '../lib/media';
 import { useDismiss } from '../lib/useDismiss';
+import { UiIcon } from './UiIcon';
 
 // GIFs for messages: GIPHY's Web SDK fetches G-rated GIFs so learners can use this picker too.
 // A super admin adds the browser SDK key once in admin/gif. It is a client-side key.
 
+// The picker opens at one size and keeps it: while a new search runs, the GIFs from before stay, dimmed.
+
 type Gif = { id: string; alt: string; full: string; tiny: string; w: number; h: number };
 
-async function search(key: string, q: string): Promise<Gif[]> {
+const PAGE = 24;
+async function search(key: string, q: string, offset = 0): Promise<Gif[]> {
   const gf = new GiphyFetch(key);
   const { data } = q.trim()
-    ? await gf.search(q.trim().slice(0, 50), { limit: 24, rating: 'g', lang: 'en' })
-    : await gf.trending({ limit: 24, rating: 'g' });
+    ? await gf.search(q.trim().slice(0, 50), { limit: PAGE, offset, rating: 'g', lang: 'en' })
+    : await gf.trending({ limit: PAGE, offset, rating: 'g' });
   return data.filter((x) => x.images?.downsized?.url && x.images?.fixed_width?.url)
     .map((x) => ({ id: String(x.id), alt: x.alt_text || x.title || 'GIF', full: x.images.downsized.url, tiny: x.images.fixed_width.url, w: x.images.fixed_width.width || 200, h: x.images.fixed_width.height || 200 }));
 }
@@ -37,12 +41,47 @@ async function searchTenor(key: string, q: string): Promise<Gif[]> {
     .map((x) => ({ id: x.id, alt: x.content_description ?? 'GIF', full: x.media_formats.gif.url, tiny: x.media_formats.tinygif.url, w: x.media_formats.tinygif.dims[0], h: x.media_formats.tinygif.dims[1] }));
 }
 
+// What teachers and learners send most, one click each.
+const QUICK = ['Well done', 'Thank you', 'Good luck', 'Hello', 'Happy birthday'];
+
+// The window keeps one size from the moment it opens: as tall as the chat has room for, up to 440 px.
+function useRoom(ref: React.RefObject<HTMLElement>) {
+  const [h, setH] = useState(0);
+  useLayoutEffect(() => {
+    const box = ref.current?.parentElement, chat = box?.closest<HTMLElement>('.chat');
+    if (!box || !chat) return;
+    const fit = () => setH(Math.round(Math.max(220, Math.min(440, box.getBoundingClientRect().top - chat.querySelector('.chat-body')!.getBoundingClientRect().top - 14))));
+    fit();
+    const ro = new ResizeObserver(fit);
+    ro.observe(chat);
+    return () => ro.disconnect();
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  return h || undefined;
+}
+
+// Whole GIFs side by side, each in the shape it has: the next one goes in the shorter column.
+function columnsOf(list: Gif[], n: number) {
+  const cols = Array.from({ length: n }, () => ({ h: 0, gifs: [] as Gif[] }));
+  for (const g of list) {
+    const c = cols.reduce((a, b) => (b.h < a.h - 0.01 ? b : a));
+    c.gifs.push(g);
+    c.h += g.h / g.w;
+  }
+  return cols.map((c) => c.gifs);
+}
+
 export function GifPicker({ space, onPick, onClose }: { space: string; onPick: (src: string, alt: string) => void; onClose: () => void }) {
   const isSuper = useSuper();
   const [key, setKey] = useState<string | null>(null);
   const [oldKey, setOldKey] = useState('');
   const [q, setQ] = useState('');
   const [list, setList] = useState<Gif[] | null>(null);
+  const [looking, setLooking] = useState(false); // the GIFs from before stay until the new ones are here
+  const [end, setEnd] = useState(false);
+  const adding = useRef(false);
+  const round = useRef(0);
+  const grid = useRef<HTMLDivElement>(null);
+  const input = useRef<HTMLInputElement>(null);
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
   const [newKey, setNewKey] = useState('');
@@ -50,6 +89,8 @@ export function GifPicker({ space, onPick, onClose }: { space: string; onPick: (
   const [retry, setRetry] = useState(0);
   const file = useRef<HTMLInputElement>(null);
   const ref = useDismiss<HTMLDivElement>(true, onClose);
+  const height = useRoom(ref);
+  const cols = (ref.current?.offsetWidth ?? 0) >= 460 ? 3 : 2;
   const provider = key ? 'giphy' : oldKey ? 'tenor' : '';
   useEffect(() => onSnapshot(doc(db, 'admin', 'gif'), (snapshot) => {
     setKey(String(snapshot.data()?.giphyKey ?? '').trim());
@@ -58,15 +99,36 @@ export function GifPicker({ space, onPick, onClose }: { space: string; onPick: (
   useEffect(() => {
     if (!provider) return;
     let current = true;
-    setList(null);
+    round.current += 1;
+    adding.current = false;
+    setLooking(true);
     const t = window.setTimeout(() => {
-      setErr('');
-      (provider === 'giphy' ? search(key!, q) : searchTenor(oldKey, q)).then((items) => current && setList(items), () => {
-        if (current) { setList([]); setErr('We couldn’t reach the GIF library just now. Check your connection and try again.'); }
+      (provider === 'giphy' ? search(key!, q) : searchTenor(oldKey, q)).then((items) => {
+        if (!current) return;
+        setErr('');
+        setList(items);
+        setEnd(provider !== 'giphy' || items.length < PAGE / 2);
+        setLooking(false);
+        grid.current?.scrollTo({ top: 0 });
+      }, () => {
+        if (current) { setList((l) => l ?? []); setLooking(false); setErr('We couldn’t reach the GIF library just now. Check your connection and try again.'); }
       });
     }, q ? 300 : 0);
     return () => { current = false; window.clearTimeout(t); };
   }, [key, oldKey, provider, q, retry]);
+  // Near the end of the GIFs, more of them come.
+  const more = async () => {
+    const el = grid.current, mine = round.current;
+    if (!el || !list || end || looking || adding.current || el.scrollHeight - el.scrollTop - el.clientHeight > 300) return;
+    adding.current = true;
+    const next = await search(key!, q, list.length).catch(() => null);
+    if (mine !== round.current) return;
+    adding.current = false;
+    if (!next) return;
+    const have = new Set(list.map((g) => g.id)), fresh = next.filter((g) => !have.has(g.id));
+    setList([...list, ...fresh]);
+    if (!fresh.length) setEnd(true);
+  };
   const upload = async (f: File) => {
     if (f.type !== 'image/gif') return setErr('That isn’t a GIF. Choose a file that ends in .gif.');
     if (f.size > 600 * 1024) return setErr('That GIF is over 600 KB. Choose a smaller one, or search for one above.');
@@ -93,9 +155,20 @@ export function GifPicker({ space, onPick, onClose }: { space: string; onPick: (
     } finally { setBusy(false); }
   };
   return (
-    <div className="gif-pop" ref={ref} role="dialog" aria-label="GIFs">
+    <div className={'gif-pop' + (provider && !editingKey ? ' has-grid' : '')} ref={ref} role="dialog" aria-label="GIFs" style={provider && !editingKey ? { height } : undefined}>
       {provider && !editingKey ? (
-        <input className="gif-q" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search for a GIF" aria-label="Search for a GIF" autoFocus enterKeyHint="search" />
+        <>
+          <span className="gif-find">
+            <UiIcon name="search" size={16} />
+            <input ref={input} className="gif-q" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search for a GIF" aria-label="Search for a GIF" autoFocus enterKeyHint="search" autoComplete="off" />
+            {looking && list && <span className="gif-wait" aria-hidden="true" />}
+          </span>
+          <span className="gif-quick" role="group" aria-label="Quick searches">
+            {QUICK.map((w) => (
+              <button key={w} type="button" aria-pressed={q === w} className={q === w ? 'on' : ''} onClick={() => (setQ(q === w ? '' : w), input.current?.focus())}>{w}</button>
+            ))}
+          </span>
+        </>
       ) : key === '' || editingKey ? (
         <div className="gif-nokey">
           {isSuper ? (
@@ -117,14 +190,19 @@ export function GifPicker({ space, onPick, onClose }: { space: string; onPick: (
         </div>
       ) : null}
       {provider && !editingKey && (
-        <div className="gif-grid" aria-busy={list === null}>
-          {list === null && <span className="hint">One moment…</span>}
-          {list?.map((g) => (
-            <button key={g.id} type="button" className="gif-i" onClick={() => onPick(g.full, g.alt)} aria-label={g.alt} style={{ aspectRatio: `${g.w} / ${g.h}` }}>
-              <img src={g.tiny} alt="" loading="lazy" />
-            </button>
-          ))}
-          {list && !list.length && !err && <span className="hint">No GIFs for that. Try another word.</span>}
+        <div ref={grid} className={'gif-grid' + (looking ? ' is-looking' : '')} aria-busy={looking} onScroll={() => void more()}>
+          {list === null
+            ? Array.from({ length: cols }, (_, c) => <span key={c} className="gif-col" aria-hidden="true">{[1.1, 0.75, 1, 0.8].map((r, i) => <i key={i} className="gif-blank" style={{ aspectRatio: String(1 / (c % 2 ? 1.7 - r : r)) }} />)}</span>)
+            : columnsOf(list, cols).map((gifs, c) => (
+                <span key={c} className="gif-col">
+                  {gifs.map((g) => (
+                    <button key={g.id} type="button" className="gif-i" onClick={() => onPick(g.full, g.alt)} aria-label={g.alt} style={{ aspectRatio: `${g.w} / ${g.h}` }}>
+                      <img src={g.tiny} alt="" loading="lazy" />
+                    </button>
+                  ))}
+                </span>
+              ))}
+          {list && !list.length && !err && !looking && <span className="hint gif-none">No GIFs for that. Try another word.</span>}
         </div>
       )}
       {err && <span className="error" role="alert">{err} {provider && !editingKey && <button type="button" className="btn link small" onClick={() => setRetry((n) => n + 1)}>Try again</button>}</span>}

@@ -11,6 +11,7 @@ import { PanelToggle, usePanels } from '../components/PanelToggles';
 import { IconBtn } from '../components/UiIcon';
 import { Icon } from '../editor/Icons';
 import { LiveDock, REACTIONS } from '../components/LiveExtras';
+import { joinLessonSession } from '../lib/lessonSession';
 import { lessonLiveApi, loadLessonSeat, saveLessonSeat, type LessonLearnerState, type LessonSeat } from './lessonLiveApi';
 import './resourceLessonLive.css';
 import './learner-live-bar.css';
@@ -42,6 +43,8 @@ export function ResourceLessonLiveLearner() {
     if (!name.trim()) { setError('Add your name to join.'); return; }
     setBusy(true); setError('');
     try {
+      // The lesson opens in the class lesson screen. Only a lesson started before this version stays here.
+      if (await joinLessonSession(code, name.trim())) return;
       const result = await lessonLiveApi<LessonSeat>('join', { code, name: name.trim() });
       const next = { runId: result.runId, pid: result.pid, token: result.token, name: result.name, code };
       saveLessonSeat(next); setSeat(next);

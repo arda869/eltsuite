@@ -1,7 +1,7 @@
+import { Window } from '../components/Window';
 import { LocalActivityMode } from '../communicative/LocalActivity';
 import { Fragment, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { createPortal } from 'react-dom';
 import { doc, getDoc } from 'firebase/firestore';
 import { db } from '../lib/firebase';
 import type { JSONContent } from '@tiptap/react';
@@ -57,29 +57,16 @@ export function TaskWindow({ uid, task, onClose }: { uid: string; task: LibTask;
     await flush();
     onClose();
   };
-  useEffect(() => {
-    const k = (e: KeyboardEvent) => e.key === 'Escape' && !(e.target as HTMLElement).closest('.ProseMirror') && void close();
-    window.addEventListener('keydown', k);
-    return () => window.removeEventListener('keydown', k);
-  });
-  return createPortal(
-    <div className="scrim lt-scrim" onMouseDown={(e) => e.target === e.currentTarget && void close()}>
-      <div className="dialog lt-window" role="dialog" aria-label={`Edit ${task.title}`}>
-        <div className="lt-head">
-          <FileIcon kind="task" size={26} />
-          <span className="lt-where">
-            My Files{task.folder ? ` › ${task.folder.split('/').join(' › ')}` : ''}
-            {task.uses.length > 0 && (
-              <span className="lib-link small">
-                <ChainIcon /> In {task.uses.length} {task.uses.length === 1 ? 'lesson' : 'lessons'}: changes reach {task.uses.length === 1 ? 'it' : 'them all'}
-              </span>
-            )}
-          </span>
-          <span className={'lt-status ' + status}>{status === 'error' ? 'Not saved' : ''}</span>
-          <button type="button" className="icon-btn" onClick={() => void close()} aria-label="Close" data-tip="Close">
-            <CloseIcon />
-          </button>
-        </div>
+  return (
+    <Window steady title="Edit a task" label={`Edit ${task.title}`} kicker={`My Files${task.folder ? ` › ${task.folder.split('/').join(' › ')}` : ''}`} size="xl" className="lt-window" onClose={() => void close()}
+      box={{ onKeyDown: (e) => { if (e.key === 'Escape' && (e.target as HTMLElement).closest('.ProseMirror')) e.preventDefault(); } }}
+      sub={task.uses.length > 0 && (
+        <span className="lib-link small">
+          <ChainIcon /> In {task.uses.length} {task.uses.length === 1 ? 'lesson' : 'lessons'}: changes reach {task.uses.length === 1 ? 'it' : 'them all'}
+        </span>
+      )}
+      headActions={<span className={'lt-status ' + status}>{status === 'error' ? 'Not saved' : ''}</span>}
+    >
         <div className="lt-body">
           <div className="frame-head">
             <input className="task-title input" value={title} placeholder="Task title" aria-label="Task title" onChange={(e) => (setTitle(e.target.value), change({ title: e.target.value }))} />
@@ -89,9 +76,7 @@ export function TaskWindow({ uid, task, onClose }: { uid: string; task: LibTask;
             <TaskEditor content={content} onChange={(c) => (setContent(c), change({ content: c }))} classId={'user:' + uid} />
           </div>
         </div>
-      </div>
-    </div>,
-    document.body,
+    </Window>
   );
 }
 
@@ -211,11 +196,9 @@ export function FolderDetail({ path, items, tasks, folders, onOpen, onRename, on
     <aside className="ma-detail" aria-label={name}>
       <div className="ma-detail-head">
         <span className="pop-type">{here ? 'You’re in' : 'Folder'}</span>
-        {!here && (
-          <button type="button" className="ma-x big" onClick={onClose} aria-label="Close">
-            ×
-          </button>
-        )}
+        <button type="button" className="ma-x big" onClick={onClose} aria-label="Close">
+          ×
+        </button>
       </div>
       <div className="lt-folder" onDoubleClick={here ? undefined : onOpen}>
         <FolderIcon size={64} locked={locked} />
@@ -253,7 +236,7 @@ export function FolderDetail({ path, items, tasks, folders, onOpen, onRename, on
           <UiIcon name="trash" size={14} /> Delete the folder
         </button>
       )}
-      {here && <span className="hint ma-here-tip">Click a file or folder to open it. To see more about a file here, tick its box.</span>}
+      {here && <span className="hint ma-here-tip">Click a file to see more about it here. Double-click opens it.</span>}
     </aside>
   );
 }

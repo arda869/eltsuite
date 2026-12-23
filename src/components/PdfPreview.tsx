@@ -1,3 +1,4 @@
+import { FileName } from './FileName';
 import { copyText } from '../lib/copyText';
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -103,7 +104,7 @@ export function PdfPreview({ bytes, name, onClose, onDownload }: { bytes: Uint8A
           <UiIcon name="annotate" size={16} />
         </span>
         <span className="pv-names">
-          <input className="dp-title" value={title} onChange={(e) => setTitle(e.target.value)} aria-label="File name" disabled={!!id} />
+          <FileName label="File name" value={title} onType={setTitle} disabled={!!id} />
           <span className="dp-sub">{id ? 'Saved in My Files' : canSave ? 'Not saved yet' : 'Download it to keep it'}</span>
         </span>
         <span className="dp-acts">

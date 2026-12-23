@@ -459,8 +459,7 @@ export function RecordTogether({ onClose }: { onClose: () => void }) {
     }
   };
   return (
-    <Window
-      kicker="Record together" title="Choose who records with you" label="Record together" size="md" steady className="ss-invite"
+    <Window title="Choose who records with you" label="Record together" size="md" steady className="ss-invite"
       onClose={onClose} closeDisabled={busy}
       sub="For a dialogue or an interview. You meet in a video call with its own chat, and they get the link there. Each of you records your own voice. Everyone sees the tracks as they record, and can open them all afterwards."
       note={err ? <span className="error" role="alert">{err}</span> : picked.length ? `${picked.length} chosen · everyone needs headphones` : 'Everyone needs headphones.'}

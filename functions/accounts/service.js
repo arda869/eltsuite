@@ -38,6 +38,11 @@ export async function requestDeletion(db, identities, auth, data) {
   return { accepted: true };
 }
 const ignoreMissing = async fn => { try { await fn(); } catch(e) { if(e.code !== 'auth/user-not-found') throw e; } };
+// A six-digit code is used again by other lessons, so it goes only while it still opens this one.
+async function dropLessonCode(db, code, belongs) {
+  const claim = db.doc(`resourceLessonCodes/${code}`);
+  await db.runTransaction(async tx => { const s = await tx.get(claim); if (s.exists && belongs(s)) tx.delete(claim); });
+}
 // A lease and durable job let a scheduled retry resume partial cleanup without relying on an open tab.
 export async function processDeletion(db, identities, realtime, uid) {
   const job = db.doc(`accountDeletions/${uid}`);
@@ -74,6 +79,8 @@ export async function processDeletion(db, identities, realtime, uid) {
       }
       for (const root of ['sessions', 'copies', 'classOwners', 'classTeachers']) await realtime.ref(`${root}/${c.id}`).remove();
       if (c.get('classCode')) await db.doc(`classCodes/${c.get('classCode')}`).delete();
+      const lessonCode = c.data().session?.code;
+      if (lessonCode) await dropLessonCode(db, lessonCode, claim => claim.get('classId') === c.id);
       await purge(c.ref);
     }
     for (const collection of ['sharedDocs', 'sharedFolders', 'videoAssets', 'classroomObservations', 'observationCoachPackets', 'linguisticsInvestigations', 'linguisticsCoachPackets', 'linguisticsEmbeds', 'shares', 'sessions']) {
@@ -81,6 +88,11 @@ export async function processDeletion(db, identities, realtime, uid) {
         if (item.get('docKey')) await realtime.ref('collab/' + item.get('docKey').replace(/[.#$[\]]/g, '_')).remove();
         await purge(item.ref);
       }
+    }
+    // Lessons taught live before they had a class of their own.
+    for (const run of (await db.collection('resourceLessonRuns').where('owner', '==', uid).get()).docs) {
+      if (run.get('code')) await dropLessonCode(db, run.get('code'), claim => claim.get('runId') === run.id);
+      await purge(run.ref);
     }
     for (const collection of ['teacherSfx', 'teacherSounds', 'faces']) for (const row of (await db.collection(collection).where('by', '==', uid).get()).docs) await purge(row.ref);
     const email = lower((await job.get()).get('email'));

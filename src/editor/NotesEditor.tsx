@@ -83,6 +83,7 @@ export function NotesEditor({ doc, text, onChange, placeholder, className = '' }
 export function NotesView({ doc, text }: { doc?: JSONContent | null; text: string }) {
   const editor = useEditor({
     editable: false,
+    editorProps: { attributes: { role: 'textbox', 'aria-multiline': 'true', 'aria-readonly': 'true', 'aria-label': 'Notes' } },
     extensions: [StarterKit.configure({ heading: { levels: [3, 4] }, codeBlock: false, code: false }), Underline, Highlight, TextColor, Link.configure({ openOnClick: true })],
     content: doc ?? textToDoc(text),
   });

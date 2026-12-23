@@ -3,9 +3,6 @@
 .race-k { font: 800 11px var(--sans); letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent-text); }
 
 /* Setting up */
-.race-setup { width: min(640px, calc(100vw - 32px)); max-height: calc(100vh - 64px); overflow: auto; display: flex; flex-direction: column; gap: 12px; }
-.race-setup h2 { margin: 0; font: 600 20px var(--serif); }
-.race-setup > .hint { margin: 0; }
 .race-field { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; border: 0; min-width: 0; }
 .race-field legend { padding: 0; margin-bottom: 8px; font: 600 13px var(--sans); color: var(--ink); }
 .race-field .seg { align-self: flex-start; flex-wrap: wrap; }

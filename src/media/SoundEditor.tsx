@@ -1,3 +1,4 @@
+import { FileName } from '../components/FileName';
 import './session-window.css';
 import { AiMark } from '../components/AiMark';
 import { RecordingTranscript } from './RecordingTranscript';
@@ -714,7 +715,6 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
   const [saveAsk, setSaveAsk] = useState<'new' | 'replace' | null>(null);
   // How this recording was saved last (over the old one, or as a new one): Ctrl S does the same again.
   const saveChoice = useRef<'new' | 'replace' | null>(null);
-  const nameRef = useRef<HTMLInputElement>(null);
   recOn.current = !!rec;
   const recTrack = useRef('');
   const [mic, setMic] = useState<Mic>({ device: '', noise: true, echo: true, auto: false });
@@ -1018,7 +1018,7 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
       if (speechOpen || songOpen || together) return;
       const el = e.target as HTMLElement;
       // A question or a menu on top has the keys.
-      if ([...document.querySelectorAll('.scrim')].some((x) => root.current && root.current.compareDocumentPosition(x) & Node.DOCUMENT_POSITION_FOLLOWING) || el.closest('[role="menu"], [role="listbox"]')) return;
+      if ([...document.querySelectorAll('.wn-back:not(.wn-hidden)')].some((x) => root.current && root.current.compareDocumentPosition(x) & Node.DOCUMENT_POSITION_FOLLOWING) || el.closest('[role="menu"], [role="listbox"]')) return;
       const mod = e.metaKey || e.ctrlKey;
       const k = e.key.toLowerCase();
       // While it counts in, Escape stops it and nothing else happens.
@@ -1859,7 +1859,7 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
           if (unsaved) void leaveBy('mark');
           else onBack();
         } } }}
-        name={<input ref={nameRef} className="sx-name" size={Math.max(18, title.length + 2)} value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Name the recording" aria-label="Name" />}
+        name={<FileName className="sx-name" label="Name" least={18} value={title} onType={setTitle} placeholder="Name the recording" />}
         status={<>
           {transcribing && <span className="sx-transcribing" role="status"><AiMark active size={18} /> Drafting an editable script…</span>}
           {error && <span className="hint warn">{error}</span>}

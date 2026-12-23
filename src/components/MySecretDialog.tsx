@@ -1,3 +1,4 @@
+import { WinActions, Window } from './Window';
 import { useState } from 'react';
 import { changeMySecret } from '../lib/learners';
 
@@ -24,15 +25,11 @@ export function MySecretDialog({ classId, classCode, learnerId, onClose }: { cla
     }
   };
   return (
-    <div className="scrim" onClick={onClose}>
-      <div className="dialog" role="dialog" aria-label="Change how I sign in" onClick={(e) => e.stopPropagation()}>
-        <h2 style={{ margin: 0 }}>Change how I sign in</h2>
-        {done ? (
+    <Window title="Change how I sign in" label="Change how I sign in" size="sm" onClose={onClose} contained>
+      {done ? (
           <>
             <p className="notice">Done. Next time, sign in with your new {kind === 'pin' ? 'PIN' : 'password'}{kind === 'password' ? ' (choose “I use a password”)' : ''}.</p>
-            <button type="button" className="btn primary" onClick={onClose}>
-              Close
-            </button>
+            <WinActions><button type="button" className="btn primary" onClick={onClose}>Done</button></WinActions>
           </>
         ) : (
           <>
@@ -59,17 +56,16 @@ export function MySecretDialog({ classId, classCode, learnerId, onClose }: { cla
             </label>
             <span className="hint">Your teacher can’t see it or reset it for you, so choose something you’ll remember.</span>
             {msg && <span className="error">{msg}</span>}
-            <span style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
+            <WinActions>
               <button type="button" className="btn" onClick={onClose}>
                 Cancel
               </button>
               <button type="button" className="btn primary" disabled={!ok || busy} onClick={save}>
                 {busy ? 'Saving…' : 'Save'}
               </button>
-            </span>
+            </WinActions>
           </>
         )}
-      </div>
-    </div>
+    </Window>
   );
 }

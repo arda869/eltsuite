@@ -62,7 +62,7 @@ function LessonPicker({ uid, current, title, action, onPick, onClose }: { uid: s
     try { await onPick({ id: file.id, title: file.title }); }
     catch (cause) { setError(`We couldn’t link that lesson just now. ${friendlyError(cause)}`); setBusy(false); }
   };
-  return <Window kicker="Resource Hub" title={title} label={title} onClose={onClose} closeDisabled={busy} size="md" steady className="wn-dest rhe-link-win"
+  return <Window title={title} label={title} onClose={onClose} closeDisabled={busy} size="md" steady className="wn-dest rhe-link-win"
     note={<Link to="/files">Open My Files</Link>}
     actions={<><button type="button" className="btn" disabled={busy} onClick={onClose}>Cancel</button><button type="button" className="btn primary" disabled={!chosen || busy || chosen === current} onClick={() => void pick()}>{busy ? 'Linking…' : action}</button></>}>
       <p className="rhe-card-intro">Choose one of your lessons in My Files. You change the lesson there, in the lesson editor. The Resource Hub keeps the copy you publish.</p>

@@ -1,5 +1,5 @@
 import { keyLabel } from '../lib/keys';
-import { ActivityRefNode, insertActivityRef, REF_TOOL_FACE } from './ActivityRef';
+import { ActivityRefNode } from './ActivityRef';
 import { InlineMedia, newInlineMedia } from './MediaNode';
 import { EditorClassContext, useEditorClass } from './context';
 import { Glyph } from '../components/CommandIcons';
@@ -13,7 +13,7 @@ import { dropRowField, fieldUsesRow, setRowField, useRowVersion, useToolRow } fr
 import { EditorContent, useEditor, type Editor, type EditorOptions, type JSONContent } from '@tiptap/react';
 import { isSuiteScript, parseSuiteScript, toSuiteScript } from '../lib/suiteScript';
 import { SUITE_TYPES, TOOL_FACE } from './TaskEditor';
-import { LessonLink, LinkPop, type LinkPlace } from './LessonLink';
+import { LessonLink, LINK_LABEL, LinkPop, type LinkPlace } from './LessonLink';
 import { useEditorKeys } from './editorKeys';
 import { resolveSuiteScriptContent } from '../lib/suiteScriptResolve';
 import { suiteScriptCopyNodes } from '../lib/suiteScriptCopy';
@@ -252,7 +252,6 @@ export function InstrEditor({ places = [], doc, text, classId: givenClass, lesso
         setDefOpen(true);
       } : undefined,
       link: withWords ? () => {
-        if (editor.state.selection.empty && !editor.isActive('lessonLink') && !editor.isActive('link')) return void tell('Select the words to link first.');
         setLinkOpen(true);
       } : undefined,
     });
@@ -364,15 +363,13 @@ export function InstrEditor({ places = [], doc, text, classId: givenClass, lesso
         {tools === 'card' && onPicture && <><span className="tool-sep" aria-hidden="true" /><button type="button" className={'tool ne-pic' + (pictureOn ? ' on' : '')} data-tip="Add a picture to this card, or paste one" aria-label="Picture" aria-pressed={pictureOn} onMouseDown={(e) => e.preventDefault()} onClick={onPicture}><Glyph icon="picture" /><span>Picture</span></button></>}
         {(all || wordTools) && <span className="tool-sep" aria-hidden="true" />}
         {(all || wordTools) && <ToolButton
-          label={linked ? 'Change the link' : 'Link the selected words to another task or a web page'}
+          label={linked ? 'Change the link' : LINK_LABEL}
           tip={commandTip('link', linked ? 'Change the link' : 'Link')}
           on={linked}
           onClick={() => {
-            if (editor.state.selection.empty && !linked) return void tell('Select the words to link first.');
             setLinkOpen(true);
           }}
         >{TOOL_FACE.link}</ToolButton>}
-        {all && <ToolButton label="Refer to another activity or to Learner A or B" on={editor.isActive('activityRef')} onClick={() => void insertActivityRef(editor)}>{REF_TOOL_FACE}</ToolButton>}
       </div>}
       <DefinitionPop editor={editor} open={defOpen} onClose={() => setDefOpen(false)} />
       {!sourceMode && <ElementBar editor={editor} host={wrapHost} space={givenClass || ctx.classId} />}

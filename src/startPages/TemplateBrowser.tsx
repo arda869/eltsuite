@@ -12,8 +12,7 @@ const tint = (t: StartTemplate) => ({ ['--app' as string]: APP_COLOUR[t.app] });
 // More templates: every template of an app in its groups on the left, and the chosen one's first page,
 // large, on the right. On a phone the page opens in place of the list.
 
-export function TemplateBrowser({ kicker, list, makeLabel, menu, busy, onMake, onClose }: {
-  kicker: string;
+export function TemplateBrowser({ list, makeLabel, menu, busy, onMake, onClose }: {
   list: StartTemplate[];
   /** “Make this lesson” */
   makeLabel: (t: StartTemplate) => string;
@@ -35,7 +34,7 @@ export function TemplateBrowser({ kicker, list, makeLabel, menu, busy, onMake, o
     if (first && on.group !== g) setOn(first);
   };
   return (
-    <Window size="xl" steady kicker={kicker} title="More templates" onClose={onClose} className={'mk-win' + (looking ? ' looking' : '')} bodyClassName="wn-split mk-win-b"
+    <Window size="xl" steady title="More templates" onClose={onClose} className={'mk-win' + (looking ? ' looking' : '')} bodyClassName="wn-split mk-win-b"
       note={busy || undefined}
       actions={<>
         <button type="button" className="btn ghost mk-back" onClick={() => setLooking(false)}><UiIcon name="back" size={16} /> All templates</button>

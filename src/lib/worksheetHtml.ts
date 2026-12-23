@@ -2,7 +2,7 @@ import { TIMELINE_CSS } from './paperPieces';
 import { fitActivity } from './activityFit';
 import { worksheetMeasurementScript } from './worksheetMeasure';
 import { collectionLevel, collectionLevelColour, openFloorSvg, packArtOf, packColour, packSvg, usesOpenFloor } from './collectionHeader';
-import { identityCss, identityHtml, refHtml, versionLetter, versionSignHtml } from './identity';
+import { identityCss, identityHtml, learnerHtml, refHtml, versionLetter, versionSignHtml } from './identity';
 import { printActivity, type ActivityPrintPiece } from '../communicative/print';
 import { CARDS_PAPER, lettersLine, paperKind, VERSIONS_PAPER, WIDE_KINDS, isPairSheet, type PaperForm } from '../communicative/paperKinds';
 import { ACTIVITY_LABELS } from '../communicative/model';
@@ -439,9 +439,9 @@ function worksheetLines(t: WsTask, sheets: Worksheet[], num: number): string {
 const inLesson = (t: WsTask) => (t.activities ?? []).filter((c) => isInline(t, c)).flatMap((c) => activityPieces(t, c).filter((p) => !p.cutout && !p.teacher && (!p.letter || p.letter === 'A')).map((p) => p.html));
 // Learner A's half is in the task; the others' are on the last page of the lesson, and the task says which page.
 const halves = (t: WsTask) => (t.activities ?? []).filter((c) => isInline(t, c) && isPairSheet(c.kind)).flatMap((c) => activityPieces(t, c).filter((p) => p.letter && p.letter !== 'A').map((p) => ({ ...p, key: `${t.id ?? ''}:${c.id}:${p.letter}` })));
-const whoIsWhere = (t: WsTask) => { const others = halves(t); return others.length ? `<p class="ws-ref ab-ref"><span><b>Learner A</b> This is yours.</span>${others.map((h) => `<span><b>Learner ${esc(h.letter ?? '')}</b> Go to page <b class="ab-page" data-half="${esc(h.key)}">…</b>.</span>`).join('')}</p>` : ''; };
+const whoIsWhere = (t: WsTask) => { const others = halves(t); return others.length ? `<p class="ws-ref ab-ref"><span><b>${learnerHtml('A')}</b> This is yours.</span>${others.map((h) => `<span><b>${learnerHtml(h.letter ?? '')}</b> Go to page <b class="ab-page" data-half="${esc(h.key)}">…</b>.</span>`).join('')}</p>` : ''; };
 function halvesSource(tasks: WsTask[], numbers: Map<WsTask, number>, band: string): string {
-  const bits = tasks.flatMap((t) => halves(t).map((h) => `<div class="ws-bit" data-half="${esc(h.key)}" data-task="${esc(t.id ?? '')}">${taskUnit({ ...t, blocks: [], activities: [] }, numbers.get(t)!, false, `<p class="ws-ref"><span><b>Learner ${esc(h.letter ?? '')}</b> This is yours. Don’t show it to learner A.</span></p>`, `<div class="pa-piece">${h.html}</div>`)}</div>`));
+  const bits = tasks.flatMap((t) => halves(t).map((h) => `<div class="ws-bit" data-half="${esc(h.key)}" data-task="${esc(t.id ?? '')}">${taskUnit({ ...t, blocks: [], activities: [] }, numbers.get(t)!, false, `<p class="ws-ref"><span><b>${learnerHtml(h.letter ?? '')}</b> This is yours. Don’t show it to learner A.</span></p>`, `<div class="pa-piece">${h.html}</div>`)}</div>`));
   return bits.length ? `<section class="ws-src" data-form="end">${band}${bits.join('')}</section>` : '';
 }
 /** Whether an activity of this task prints in the lesson itself. */
@@ -460,7 +460,7 @@ function worksheetSource(w: Worksheet, band: (title: string, qr: string, head: B
   const sheets = w.sheets(), qr = sheets.some((b) => b.html.includes('qr-plain')) ? o.tile : '';
   const head = (letter = '', name = false) => band(w.title, qr, { chip: `Worksheet${o.alone ? '' : ` ${w.no}`}${letter}`, line: [o.alone ? '' : `Task ${w.taskNo}`, letter ? `Learner ${letter}` : '', w.each].filter(Boolean).join(' · '), name: name && o.name });
   // On half a page: whose half it is, and a line for the name.
-  const who = (letter: string) => `<div class="ws-who"><b>Learner ${esc(letter)}</b>${o.name ? '<span>Name</span><i></i>' : ''}</div>`;
+  const who = (letter: string) => `<div class="ws-who"><b>${learnerHtml(letter)}</b>${o.name ? '<span>Name</span><i></i>' : ''}</div>`;
   return `<section class="ws-src" data-form="${w.form}"${w.repeat ? ' data-repeat="1"' : ''} data-key="${esc(w.key)}" data-task="${esc(w.taskId)}">${w.letters.length ? head() : ''}${sheets.map((b) => `<div class="ws-bit" data-form="${b.form}"${b.letter ? ` data-letter="${esc(b.letter)}"` : ''}${b.own ? ' data-own="1"' : ''}>${head(b.letter, b.form === 'portrait')}${b.letter ? who(b.letter) : ''}${b.html}</div>`).join('')}</section>`;
 }
 // What only the teacher sees: how a game works, the words to explain or to call. They print with the teacher's notes.

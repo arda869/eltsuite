@@ -143,10 +143,10 @@ export function Reports({ c, items: all, learners, initialItem }: { c: ClassDoc;
   const month = monthNumbers(all);
   return (
     <div className="rp">
-      <dl className="rp-month" aria-label="This month">
+      {!c.session && <dl className="rp-month" aria-label="This month">
         <div><dt>{month.taught === 1 ? 'lesson' : 'lessons'} taught this month</dt><dd>{month.taught}</dd></div>
         <div><dt>self-practice with a date this month</dt><dd>{month.set}</dd></div>
-      </dl>
+      </dl>}
       <div className="rp-bar">
         <span className="seg small-seg rp-views" role="tablist">
           {(
@@ -155,8 +155,8 @@ export function Reports({ c, items: all, learners, initialItem }: { c: ClassDoc;
               ['learner', 'One learner'],
               ['item', 'One item'],
               ['attendance', 'Attendance'],
-              ['mistakes', 'Mistake areas'],
-              ...(discussionSettings(c).track ? [['discussion', 'Discussion'] as const] : []),
+              ...(c.session ? [] : [['mistakes', 'Mistake areas'] as const]),
+              ...(!c.session && discussionSettings(c).track ? [['discussion', 'Discussion'] as const] : []),
             ] as const
           ).map(([k, label]) => (
             <button key={k} type="button" role="tab" aria-selected={view === k} className={view === k ? 'on' : ''} onClick={() => setView(k)}>

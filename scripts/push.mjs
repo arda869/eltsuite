@@ -51,6 +51,7 @@ for (const c of chats.docs) {
 // Announcements sent in the last few hours, once each, to the learners they are for.
 const classes = await db.collection('classes').get();
 for (const cl of classes.docs) {
+  if (cl.data().status === 'session') continue; // a lesson file taught live: it has no announcements
   const anns = await cl.ref.collection('announcements').where('sendAt', '>', now - 3 * 3600e3).get();
   for (const a of anns.docs) {
     const v = a.data();

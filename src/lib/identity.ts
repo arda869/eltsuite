@@ -104,7 +104,7 @@ export function resolveRef(a: RefAttrs, targets: RefTarget[] | null): RefView {
     const n = same.length > 1 ? same.findIndex((x) => x.anchor === t.anchor) + 1 : undefined;
     return { label: t.identity.name, n, icon: t.identity.icon, colour: t.identity.colour, missing: false, title: t.title, id: t.id };
   }
-  return { label: 'Exercise', n: t.n, missing: false, title: t.title, id: t.id };
+  return { label: 'Task', n: t.n, missing: false, title: t.title, id: t.id };
 }
 
 export const refSnap = (v: RefView): RefSnap | null => (v.missing ? null : JSON.parse(JSON.stringify({ label: v.label, n: v.n, icon: v.icon, colour: v.colour, version: v.version })));
@@ -136,12 +136,14 @@ export function refAnchors(n: JSONContent | null | undefined, out = new Set<stri
 
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 
-// The Learner A / B sign: a letter in a small tile. A is solid, B an outline, C and on a double
+// The Learner A / B sign: a letter in a small circle. A is solid, B an outline, C and on a double
 // outline, so the shape tells them apart as well as the letter.
-export const versionSignHtml = (v: string) => `<span class="vsign" data-v="${esc(v)}" aria-hidden="true">${esc(v)}</span>`;
+export const versionSignHtml = (v: string) => `<span class="vsign" data-v="${esc(v)}">${esc(v)}</span>`;
+// “Learner A”: the word, then the letter in its circle. The letter is shown once.
+export const learnerHtml = (v: string) => `<span class="vname">Learner ${versionSignHtml(v)}</span>`;
 
 export function refHtml(v: RefView): string {
-  if (v.version) return `<span class="aref aref-v">${versionSignHtml(v.version)}<span class="aref-t">${esc(v.label)}</span></span>`;
+  if (v.version) return `<span class="aref aref-v"><span class="aref-t">${learnerHtml(v.version)}</span></span>`;
   const style = v.colour ? ` style="--aid:${esc(v.colour)}"` : '';
   return `<span class="aref${v.icon ? ' has-icon' : ''}"${style}>${v.icon ? iconSvg(v.icon, '1.05em', 2.1) : ''}<span class="aref-t">${esc(v.label)}${v.n ? ` <b>${v.n}</b>` : ''}</span></span>`;
 }
@@ -157,11 +159,12 @@ export const identityCss = `
 .aref .aid-svg { display: inline-block; vertical-align: -.14em; margin-right: .22em; }
 .aref b { font-weight: 800; }
 .aref-v { color: var(--accent-ink, #262420); }
-.vsign { display: inline-block; min-width: 1.25em; padding: .1em .16em; margin-right: .25em; border-radius: .28em; font: 800 .82em/1 Karla, sans-serif; text-align: center; vertical-align: .06em; box-sizing: border-box; background: var(--accent, #262420); color: #fff; border: .09em solid var(--accent, #262420); }
+.vsign { display: inline-block; width: 1.6em; height: 1.6em; padding: 0; border-radius: 50%; font: 800 .78em/1.42em Karla, sans-serif; text-align: center; vertical-align: .06em; box-sizing: border-box; background: var(--accent, #262420); color: #fff; border: .09em solid var(--accent, #262420); }
 .vsign[data-v="B"] { background: #fff; color: var(--accent-ink, #262420); }
 .vsign:not([data-v="A"]):not([data-v="B"]) { background: #fff; color: var(--accent-ink, #262420); box-shadow: inset 0 0 0 .12em #fff, inset 0 0 0 .2em var(--accent, #262420); }
 .ex-aid { display: inline-block; margin-right: .6mm; padding: .75mm 1.7mm .7mm; border: .25mm solid var(--aid); border-radius: .8mm; background: var(--aid); color: #fff; font: 800 7.2pt/1 Karla, sans-serif; letter-spacing: .07em; text-transform: uppercase; white-space: nowrap; vertical-align: .12em; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
 .ex-aid .aid-svg { display: inline-block; vertical-align: -.17em; margin: -.25em .45em -.25em -.15em; }
+.vname { white-space: nowrap; }
 .pa-role .vsign, .ws-vsign .vsign { font-size: 1em; }
 .ws-vsign { margin-right: 1.5mm; }
 `;

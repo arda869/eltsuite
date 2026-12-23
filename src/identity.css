@@ -35,8 +35,6 @@ html:root .suite-mark b.suite-title, html:root .suite-mark b.suite-title[style],
 html:root .suite-mark.is-file b.suite-title, html:root .is-file .suite-mark b.suite-title { max-width: 360px; }
 /* A file's title is renamed where it shows */
 html:root .suite-title :is(input.dp-title, .dp-title) { display: block; box-sizing: content-box; height: 22px; min-height: 22px; line-height: 22px; max-width: 100%; margin: 0 0 0 -4px; padding: 0 4px; border: 1px solid transparent; border-radius: 6px; background: transparent; font: inherit; letter-spacing: inherit; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-html:root .suite-title input.dp-title:hover { border-color: var(--hair); }
-html:root .suite-title input.dp-title:focus-visible { outline: 2px solid var(--accent); outline-offset: 0; }
 html:root .wordmark { gap: var(--id-gap); }
 
 /* What follows the name keeps the same rhythm */
@@ -91,8 +89,6 @@ html:root .ed-line { display: flex; min-width: 0; height: 14px; font: 600 11.5px
 html:root .ed-line > span:first-child { overflow: hidden; text-overflow: ellipsis; }
 html:root .ed-line > [role='status'] { flex: none; white-space: pre; }
 html:root .ed-names input.sx-name { height: 26px; min-height: 0; margin: 0 0 0 -7px; padding: 0 6px; border: 1px solid transparent; border-radius: 6px; background: transparent; box-shadow: none; font: 500 20px/24px var(--serif); letter-spacing: -.01em; }
-html:root .ed-names input.sx-name:hover { border-color: var(--studio-line); }
-html:root .ed-names input.sx-name:focus { outline: none; border-color: var(--accent); background: #22201e; }
 html:root .ed-title { display: block; min-width: 0; max-width: 420px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 500 20px/24px var(--serif); letter-spacing: -.01em; }
 /* A phone that opens an editor anyway: the top left keeps a line of its own, the tools sit under it. */
 @media (max-width: 640px) { html:root .ed-mark { flex: 1 1 0; } html:root .ed-kind { display: none; } }
@@ -321,15 +317,15 @@ html:root:root :is(.ctx-menu, .tb-menu, .help-menu-pop):focus-within :is([role^=
 /* The same soft opening for every other pop-up: dialogs and windows (confirmations, Share, the Add window),
    the definition, footnote and extras pop-ups, and tooltips. Dialogs rise into place; a tooltip above its
    control comes up, one below comes down. Their backdrops only fade. */
-html:root :is(.wn, .dialog, .vx-share, .def-pop, .def-card, .dx-pop, .doc-fn-pop, .tip-float, .sp-back > .sp, .hb-pv, .document-find, .own-ai, .rh-dialog, .rll-dialog, .rll-invite-dialog, dialog:is(.ms-dialog, .speech-dialog, .dx-dialog, .ps-dialog, .aid-dialog)) { animation: suite-pop-in 120ms ease-out backwards; }
-html:root :is(.wn, .dialog, .vx-share, .tip-float, .sp-back > .sp, .hb-pv, .own-ai, .rh-dialog, .rll-dialog, .rll-invite-dialog, dialog) { --pop-from: 4px; }
+html:root :is(.wn, .def-pop, .def-card, .dx-pop, .doc-fn-pop, .tip-float, .sp-back > .sp, .document-find, .rll-invite-dialog, dialog.ms-dialog) { animation: suite-pop-in 120ms ease-out backwards; }
+html:root :is(.wn, .tip-float, .sp-back > .sp, .rll-invite-dialog, dialog) { --pop-from: 4px; }
 html:root .tip-float.below { --pop-from: -4px; }
-html:root :is(.wn-back, .scrim, .hb-pv-dim) { animation: suite-fade-in 120ms ease-out backwards; }
+html:root .wn-back { animation: suite-fade-in 120ms ease-out backwards; }
 @keyframes suite-fade-in { from { opacity: 0; } }
 /* A phone's action sheet keeps its own rise from the bottom edge. */
 html:root .ctx-menu.ctx-sheet { animation: ctx-rise .18s ease-out; }
 @media (prefers-reduced-motion: reduce) {
-  html:root :is(.menu, .ctx-menu, .block-menu, .hl-pop, .el-win, .lesson-support-actions, .apps-pop, .sel-list, [role='menu'], .wn, .dialog, .vx-share, .def-pop, .def-card, .dx-pop, .doc-fn-pop, .tip-float, .wn-back, .scrim, .hb-pv-dim, .slash-float, .sm-list, .mention-menu, .mention-picker, .cd-person, .tp-menu, .wpp-pop, .ts-pop:not(.ts-inline), .lang-pop, .timer-menu, .fs-colmenu, .lr-menu, .help-menu-pop, .sp-back > .sp, .hb-pv, .document-find, .own-ai, .rh-dialog, .rll-dialog, .rll-invite-dialog, dialog:is(.ms-dialog, .speech-dialog, .dx-dialog, .ps-dialog, .aid-dialog)), html:root .ctx-menu.ctx-sheet { animation: none; }
+  html:root :is(.menu, .ctx-menu, .block-menu, .hl-pop, .el-win, .lesson-support-actions, .apps-pop, .sel-list, [role='menu'], .wn, .def-pop, .def-card, .dx-pop, .doc-fn-pop, .tip-float, .wn-back, .slash-float, .sm-list, .mention-menu, .mention-picker, .cd-person, .tp-menu, .wpp-pop, .ts-pop:not(.ts-inline), .lang-pop, .timer-menu, .fs-colmenu, .lr-menu, .help-menu-pop, .sp-back > .sp, .document-find, .rll-invite-dialog, dialog.ms-dialog), html:root .ctx-menu.ctx-sheet { animation: none; }
 }
 
 /* One highlight for "this one" in every menu and dropdown list: a faint ink pill, 8 px round, with the

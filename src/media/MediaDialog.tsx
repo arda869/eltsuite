@@ -125,7 +125,7 @@ export function MediaDialog({ classId, tab: start = 'record', onPick, onClose, f
       onClose={onClose}
       status={busy}
       onDropFiles={(f) => take2(f)}
-      wide={tab === 'archive'}
+      wide={!noArchive}
     >
       {tab === 'upload' || tab === 'record' ? (
         <>

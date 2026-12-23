@@ -1,3 +1,4 @@
+import { WinActions } from '../../components/Window';
 import { copyText } from '../../lib/copyText';
 import { useMemo, useRef, useState } from 'react';
 import { useAuth } from '../../lib/auth';
@@ -234,18 +235,16 @@ function BulkSpace({ d, uids, onClose, onDone }: { d: OrgData; uids: string[]; o
         <input type="number" min={0} max={d.org.limitGb} value={gb} onChange={(e) => setGb(e.target.value)} />
       </label>
       <span className="hint">The default for everyone is {fmtGb(d.org.perTeacherGb ?? 1)}. {d.org.name} has {fmtGb(d.org.limitGb)} in all.</span>
-      <div className="hq-sheet-f">
-        <button type="button" className="btn link small" onClick={() => void save(null)}>
+      <WinActions note={<button type="button" className="btn link small" onClick={() => void save(null)}>
           Back to the default
-        </button>
-        <span style={{ flex: 1 }} />
+        </button>}>
         <button type="button" className="btn" onClick={onClose}>
           Cancel
         </button>
         <button type="button" className="btn primary" disabled={!ok} onClick={() => void save(n)}>
           Save
         </button>
-      </div>
+      </WinActions>
     </Sheet>
   );
 }
@@ -265,15 +264,14 @@ function AddExisting({ d, onClose }: { d: OrgData; onClose: () => void }) {
     <Sheet title="Add a teacher who has an account" onClose={onClose}>
       <span className="hint">They join {d.org.name} at once, with its plan and space, and leave any organisation they’re in now. To ask them first, invite them instead.</span>
       <Select value={add} search placeholder="Choose a teacher…" options={free.map((t) => ({ v: t.uid, label: t.name || t.email, hint: t.email + (d.allAccounts[t.uid]?.org ? ` · now in ${d.orgs.find((o) => o.id === d.allAccounts[t.uid]?.org)?.name ?? 'another organisation'}` : '') }))} onChange={setAdd} label="Teacher to add" className="grow" />
-      <div className="hq-sheet-f">
-        <span style={{ flex: 1 }} />
+      <WinActions>
         <button type="button" className="btn" onClick={onClose}>
           Cancel
         </button>
         <button type="button" className="btn primary" disabled={!add} onClick={() => void go()}>
           Add to {d.org.name}
         </button>
-      </div>
+      </WinActions>
     </Sheet>
   );
 }
@@ -660,7 +658,7 @@ function InviteSheet({ d, onClose, onSent }: { d: OrgData; onClose: () => void; 
     }
   };
   return (
-    <Sheet title="Invite teachers" onClose={onClose} wide>
+    <Sheet title="Invite teachers" onClose={onClose} wide steady>
       <span className="seg hq-seg" role="radiogroup" aria-label="How to add them">
         {(
           [
@@ -732,16 +730,14 @@ function InviteSheet({ d, onClose, onSent }: { d: OrgData; onClose: () => void; 
           {owner && ready.length > room ? ' As a super admin you can still invite them, but they can’t join until the limit is raised.' : ''}
         </span>
       )}
-      <div className="hq-sheet-f">
-        <span className="hint">They see what you can set and see before they say yes.</span>
-        <span style={{ flex: 1 }} />
+      <WinActions note="They see what you can set and see before they say yes.">
         <button type="button" className="btn" onClick={onClose}>
           Cancel
         </button>
         <button type="button" className="btn primary" disabled={!ready.length || busy || overLimit} onClick={() => void send()}>
           {ready.length > 1 ? `Invite ${ready.length} teachers` : 'Invite'}
         </button>
-      </div>
+      </WinActions>
     </Sheet>
   );
 }

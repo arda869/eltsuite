@@ -1,5 +1,5 @@
 import { loadOriginalPdf } from '../pdfData';
-import type { Ask, Change, Gap, Made, PageBlocks, PageWords, PdfEdit, PictureEdit, Stamp } from './types';
+import type { Ask, Change, EditRun, Gap, Made, PageBlocks, PageWords, PdfEdit, PictureEdit, ScanLine, Stamp } from './types';
 import { loadPicture } from './records';
 import type { Level, Smaller } from './smaller';
 
@@ -51,6 +51,8 @@ const picturesFor = async (p: PdfRef, edits: PdfEdit[]) => Object.fromEntries(aw
 export const listBlocks = async (p: PdfRef, page: number, edits: PdfEdit[] = []) => send<PageBlocks>({ kind: 'blocks', key: await ready(p), page, edits });
 export const makeEdit = async (p: PdfRef, page: number, block: string, change: Change, edits: PdfEdit[]) => send<Made>({ kind: 'edit', key: await ready(p), page, block, change, base: p.rev, edits });
 export const makeFit = async (p: PdfRef, page: number, block: string, change: Change, edits: PdfEdit[]) => send<Made | null>({ kind: 'fit', key: await ready(p), page, block, change, base: p.rev, edits });
+// A line of a scanned page with other words (scan.ts).
+export const makeScan = (line: ScanLine, runs: EditRun[], at: { mx: number; my: number; lead?: number; fit?: number }, base: number) => send<Made>({ kind: 'scan', line, runs, ...at, base });
 // The words of a page one by one, for tools that work by clicking a word (Make gaps, Highlight).
 export const listWords = async (p: PdfRef, page: number, edits: PdfEdit[] = []) => send<PageWords>({ kind: 'words', key: await ready(p), page, edits });
 // The gaps of a block, all of them: none puts it back as it was. `length` is 'same' as the words, or in points.

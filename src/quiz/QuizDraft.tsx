@@ -2,6 +2,7 @@ import { teacherPanel } from '../ai/teacherPanel';
 // Questions for a live quiz, drafted by AI from a short description and, if you like, a class and a lesson.
 import { useEffect, useState } from 'react';
 import { collection, getDocs, query, where } from 'firebase/firestore';
+import { notSession } from '../lib/classes';
 import { getFunctions, httpsCallable } from 'firebase/functions';
 import { app, db } from '../lib/firebase';
 import { useAuth } from '../lib/auth';
@@ -26,7 +27,7 @@ function QuizDraftPanel({ gameId, existingCount = 0, onApply }: { gameId: string
   const [classes, setClasses] = useState<{ id: string; name: string }[]>([]), [lessons, setLessons] = useState<{ id: string; name: string }[]>([]);
   const [draft, setDraft] = useState<GameRound[] | null>(null), [busy, setBusy] = useState(false), [error, setError] = useState(''), [done, setDone] = useState('');
   useAiActivity({ active: busy, title: 'Game questions', detail: 'Writing and checking your questions…', error });
-  useEffect(() => { if (!user || !open) return; void getDocs(query(collection(db, 'classes'), where('teacherId', '==', user.uid))).then(s => setClasses(s.docs.map(d => ({ id: d.id, name: d.data().name || 'Class' })))).catch(() => {}); }, [user, open]);
+  useEffect(() => { if (!user || !open) return; void getDocs(query(collection(db, 'classes'), where('teacherId', '==', user.uid))).then(s => setClasses(s.docs.filter(d => notSession(d.data())).map(d => ({ id: d.id, name: d.data().name || 'Class' })))).catch(() => {}); }, [user, open]);
   useEffect(() => { setLessonId(''); setLessons([]); if (classId) void getDocs(collection(db, 'classes', classId, 'items')).then(s => setLessons(s.docs.filter(d => d.data().kind !== 'topic').map(d => ({ id: d.id, name: d.data().title || 'Lesson' })))).catch(() => {}); }, [classId]);
 
   const create = async () => {

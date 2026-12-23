@@ -16,6 +16,7 @@ import { teacherWords } from '../communicative/paperKinds';
 import { theme } from '../lib/themes';
 import { coverMarkup } from './Covers';
 import { Loader } from './Loader';
+import { WinActions, Window } from './Window';
 import type { ClassDoc, Item } from '../lib/classes';
 import { PdfPreview } from './PdfPreview';
 import { pdfName, worksheetPdf } from '../lib/pdfMake';
@@ -249,20 +250,16 @@ export function WorksheetDialog({ classId, itemId, letter: startLetter = 'A', le
     }
   };
   return (
-    <div className="scrim" onClick={onClose}>
-      <div className="dialog ws-dialog" role="dialog" aria-label="Worksheet" onClick={(e) => e.stopPropagation()}>
-        <h2 style={{ margin: 0 }}>Worksheet</h2>
+    <>
+      <Window steady title="Worksheet" className="ws-dialog" contained onClose={onClose}>
         {loadError ? (
           <>
             <span className="load-error">{loadError}</span>
-            <span style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
-              <button type="button" className="btn" onClick={onClose}>
-                Close
-              </button>
+            <WinActions>
               <button type="button" className="btn primary" onClick={() => setAttempt((a) => a + 1)}>
                 Try again
               </button>
-            </span>
+            </WinActions>
           </>
         ) : !lesson ? (
           <Loader label="Getting the tasks ready" />
@@ -402,12 +399,8 @@ export function WorksheetDialog({ classId, itemId, letter: startLetter = 'A', le
                 {learner ? 'One QR code for the lesson’s sounds and videos, so you can play them on a phone' : 'One QR code for the lesson’s sounds and videos, so learners can play them on a phone'}
               </label>
             )}
-            {busy && <span className="hint">{busy}</span>}
             {exportError && <span className="load-error" role="alert">{exportError}</span>}
-            <span style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', flexWrap: 'wrap' }}>
-              <button type="button" className="btn" onClick={onClose}>
-                Close
-              </button>
+            <WinActions note={busy}>
               {!learner && (
                 <button type="button" className="btn" disabled={!ids.size || !!busy || all || off.has('lesson')} onClick={docx} data-tip={all ? 'Word makes one worksheet at a time. Choose a worksheet above.' : undefined}>
                   Word file (.docx)
@@ -422,12 +415,12 @@ export function WorksheetDialog({ classId, itemId, letter: startLetter = 'A', le
               <button type="button" className="btn primary" disabled={nothing || !!busy} onClick={() => void makePdf()}>
                 PDF
               </button>
-            </span>
+            </WinActions>
           </>
         )}
-      </div>
+      </Window>
       {preview && <PdfPreview bytes={preview.bytes} name={preview.name} onClose={() => setPreview(null)} />}
-    </div>
+    </>
   );
 }
 

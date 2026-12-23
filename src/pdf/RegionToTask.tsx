@@ -1,4 +1,3 @@
-import { UiIcon } from '../components/UiIcon';
 import { Window } from '../components/Window';
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -100,7 +99,8 @@ async function cut(src: string, rev: number, first: number, r: Region): Promise<
     const h = (it.height || 10) / base.height;
     words.push({ t: it.str, x: x / base.width, y: y / base.height - h, h });
   }
-  if (words.reduce((n, w) => n + w.t.length, 0) < 20) words = ocrWordsOf(src, first + r.page).map((w) => ({ t: w.t, x: w.x, y: w.y, h: w.h }));
+  const read = ocrWordsOf(src, first + r.page, { w: base.width, h: base.height });
+  if (read.length) words = read.map((w) => ({ t: w.t, x: w.x, y: w.y, h: w.h }));
   const inside = words.filter((w) => w.x >= r.x - 0.005 && w.x <= r.x + r.w && w.y + w.h / 2 >= r.y && w.y + w.h / 2 <= r.y + r.h).sort((a, b) => a.y - b.y || a.x - b.x);
   const lines: W[][] = [];
   for (const w of inside) {
@@ -145,12 +145,12 @@ export function RegionToTaskDialog({ region, src, rev, first, title, exercise, o
     }
   };
   return (
-    <Window className="rtt-dialog" size="lg" kicker="From this PDF" title={done ? 'The task is in your lesson' : exercise?.n ? `Make a task from ${exercise.name}` : 'Make a task from this part'} icon={<UiIcon name="task" size={20} />} color="#1f7a7a" onClose={onClose}
+    <Window steady className="rtt-dialog" size="lg" title={done ? 'The task is in your lesson' : exercise?.n ? `Make a task from ${exercise.name}` : 'Make a task from this part'} onClose={onClose}
       actions={
         <>
           {done ? (
             <>
-              <button type="button" className="btn" onClick={onClose}>Close</button>
+              <button type="button" className="btn" onClick={onClose}>Done</button>
               <a className="btn primary" href={`/class/${done.classId}/lesson/${done.itemId}?task=${done.taskId}`} target="_blank" rel="noopener noreferrer">Open the task</a>
             </>
           ) : (

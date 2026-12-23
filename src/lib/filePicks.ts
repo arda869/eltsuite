@@ -1,0 +1,160 @@
+import { useEffect, useRef, useState, type KeyboardEvent as KeyEvent, type MouseEvent as ClickEvent, type PointerEvent as PressEvent } from 'react';
+import { newTab, type Click } from './openFile';
+
+// Choosing and opening files, one way wherever file tiles and rows appear. With a mouse, a click chooses,
+// Ctrl or ⌘ and Shift choose several, and a double-click opens. With a finger, a tap opens and holding
+// chooses; then taps add to the choice. With the keyboard, the arrows move, Space chooses and Enter opens
+// (with Ctrl, in a new tab). A click on empty space or Escape clears.
+
+const HOLD = 450;
+const SEL = '[data-sel]';
+const elOf = (k: string) => document.querySelector<HTMLElement>(`[data-sel="${CSS.escape(k)}"]`);
+
+export type Picks = ReturnType<typeof usePicks>;
+
+/** list: what is on the page, in the order it is read. */
+export function usePicks(list: string[] | (() => string[]), open: (key: string, e?: Click) => void, on = true) {
+  const [sel, setSel] = useState<Set<string>>(new Set());
+  const anchor = useRef<string | null>(null);
+  const cursor = useRef<string | null>(null);
+  const finger = useRef(false);
+  const hold = useRef<{ timer: number; x: number; y: number; done: boolean }>({ timer: 0, x: 0, y: 0, done: false });
+
+  const now = () => (typeof list === 'function' ? list() : list);
+  const toggle = (key: string) => {
+    anchor.current = cursor.current = key;
+    setSel((s) => (s.has(key) ? new Set([...s].filter((x) => x !== key)) : new Set([...s, key])));
+  };
+  const select = (key: string, e?: { shiftKey: boolean; metaKey: boolean; ctrlKey: boolean }) => {
+    if (e?.shiftKey && anchor.current) {
+      const order = now();
+      const a = order.indexOf(anchor.current), b = order.indexOf(key);
+      if (a >= 0 && b >= 0) { cursor.current = key; return setSel(new Set(order.slice(Math.min(a, b), Math.max(a, b) + 1))); }
+    }
+    if (e?.metaKey || e?.ctrlKey) return toggle(key);
+    anchor.current = cursor.current = key;
+    setSel(new Set([key]));
+  };
+  const clear = () => setSel(new Set());
+  const all = () => setSel(new Set(now()));
+  const stopHold = () => window.clearTimeout(hold.current.timer);
+  // A button inside the row (its ⋮, its box) does its own job.
+  const inner = (e: { target: EventTarget; currentTarget: EventTarget }) => {
+    const b = (e.target as Element).closest('button, a, input'), me = e.currentTarget as Element;
+    return !!b && b !== me && me.contains(b);
+  };
+
+  /** What a tile's or row's own element needs. menu: its right-click menu. */
+  const press = (key: string) => ({
+    onPointerDown: (e: PressEvent) => {
+      hold.current.done = false;
+      stopHold();
+      if (e.pointerType !== 'touch' || inner(e)) return;
+      hold.current = { x: e.clientX, y: e.clientY, done: false, timer: window.setTimeout(() => { hold.current.done = true; toggle(key); }, HOLD) };
+    },
+    onPointerMove: (e: PressEvent) => { if (Math.hypot(e.clientX - hold.current.x, e.clientY - hold.current.y) > 10) stopHold(); },
+    onPointerUp: stopHold,
+    onPointerCancel: stopHold,
+    onClick: (e: ClickEvent) => {
+      if (inner(e)) return;
+      e.preventDefault();
+      if (hold.current.done) return void (hold.current.done = false);
+      // No pointer: Enter, or a screen reader's “activate”.
+      if (e.detail === 0) return open(key, e);
+      if (finger.current) return sel.size ? toggle(key) : open(key, null);
+      select(key, e);
+    },
+    onDoubleClick: (e: ClickEvent) => {
+      if (inner(e) || finger.current || e.shiftKey || e.metaKey || e.ctrlKey) return;
+      e.preventDefault();
+      open(key, null);
+    },
+    onAuxClick: (e: ClickEvent) => {
+      if (e.button !== 1 || inner(e)) return;
+      e.preventDefault();
+      open(key, e);
+    },
+    onKeyDown: (e: KeyEvent) => {
+      if (e.target !== e.currentTarget) return;
+      if (e.key === ' ') { e.preventDefault(); if (e.shiftKey) select(key, e); else toggle(key); }
+      if (e.key === 'Enter') { e.preventDefault(); open(key, e.ctrlKey || e.metaKey ? { ctrlKey: true, metaKey: true, button: 0 } : null); }
+    },
+    // Space presses a button when it is let go, which would open the file.
+    onKeyUp: (e: KeyEvent) => { if (e.key === ' ' && e.target === e.currentTarget) e.preventDefault(); },
+  });
+  /** A right-click chooses what it is on and shows its menu; holding a finger there only chooses. */
+  const menu = (key: string, show: (e: ClickEvent) => void) => (e: ClickEvent) => {
+    if (finger.current) {
+      e.preventDefault();
+      e.stopPropagation();
+      stopHold();
+      if (!hold.current.done) { hold.current.done = true; toggle(key); }
+      return;
+    }
+    if (!sel.has(key)) select(key);
+    show(e);
+  };
+
+  useEffect(() => {
+    const point = (e: PointerEvent) => void (finger.current = e.pointerType === 'touch');
+    window.addEventListener('pointerdown', point, true);
+    return () => { window.removeEventListener('pointerdown', point, true); stopHold(); };
+  }, []);
+  useEffect(() => {
+    if (!on) return;
+    const key = (e: KeyboardEvent) => {
+      const t = e.target as HTMLElement;
+      if (e.defaultPrevented || t.closest?.('input, textarea, select, [contenteditable=true], [role=separator], [role=menu], [role=dialog], [role=alertdialog], .wn-back') || document.querySelector('.ctx-menu, .scrim')) return;
+      const order = now();
+      const inFiles = t === document.body || !!t.closest?.(SEL);
+      if (e.key === 'Escape') return clear();
+      if ((e.metaKey || e.ctrlKey) && e.key === 'a') return e.preventDefault(), all();
+      if (!inFiles || !order.length) return;
+      if (e.key.startsWith('Arrow') && !e.altKey) {
+        e.preventDefault();
+        const here = t.closest?.<HTMLElement>(SEL)?.dataset.sel;
+        const from = here && order.includes(here) ? here : cursor.current && order.includes(cursor.current) ? cursor.current : '';
+        const to = from ? stepFrom(order, from, e.key) : order[0];
+        if (!to) return;
+        select(to, { shiftKey: e.shiftKey, metaKey: false, ctrlKey: false });
+        const el = elOf(to);
+        el?.scrollIntoView({ block: 'nearest' });
+        (el?.tabIndex === 0 ? el : el?.querySelector<HTMLElement>('[data-main]'))?.focus({ preventScroll: true });
+      } else if (e.key === 'Enter' && t === document.body && sel.size === 1) {
+        e.preventDefault();
+        open([...sel][0], newTab({ ctrlKey: e.ctrlKey, metaKey: e.metaKey, button: 0 }) ? { ctrlKey: true, metaKey: true, button: 0 } : null);
+      }
+    };
+    const away = (e: MouseEvent) => {
+      const t = e.target as HTMLElement;
+      if (e.button !== 0 || e.shiftKey || e.metaKey || e.ctrlKey || !sel.size || t === document.documentElement) return;
+      if (t.closest(`${SEL}, button, a, input, select, textarea, label, .ctx-menu, .wn-back, .ma-selbar, .ma-detail, [role=dialog], [role=separator]`)) return;
+      clear();
+    };
+    window.addEventListener('keydown', key);
+    window.addEventListener('mousedown', away);
+    return () => { window.removeEventListener('keydown', key); window.removeEventListener('mousedown', away); };
+  });
+  return { sel, setSel, select, toggle, clear, all, press, menu };
+}
+
+// The next item with the arrow keys, as laid out on the screen: left and right in order, up and
+// down to the nearest item in the row above or below.
+export function stepFrom(order: string[], from: string, key: string): string {
+  const i = order.indexOf(from);
+  if (key === 'ArrowLeft') return order[Math.max(0, i - 1)];
+  if (key === 'ArrowRight') return order[Math.min(order.length - 1, i + 1)];
+  const rect = (k: string) => elOf(k)?.getBoundingClientRect();
+  const r0 = rect(from);
+  if (!r0) return from;
+  const down = key === 'ArrowDown';
+  let best = '';
+  let bestD = Infinity;
+  for (const k of order) {
+    const r = rect(k);
+    if (!r || (down ? r.top <= r0.top + 4 : r.top >= r0.top - 4)) continue;
+    const d = Math.abs(r.top - r0.top) * 4 + Math.abs(r.left + r.width / 2 - (r0.left + r0.width / 2));
+    if (d < bestD) (bestD = d), (best = k);
+  }
+  return best || from;
+}

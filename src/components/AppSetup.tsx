@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useAuth } from '../lib/auth';
 import { disablePush, enablePush, isStandalone, lastPushDiagnostic, pushErrorText, pushState, type PushState } from '../lib/push';
+import { Window } from './Window';
 
 // "ELT Suite on this device": put it on the home screen like an app, and turn on notifications.
 
@@ -51,12 +52,7 @@ export function AppSetupDialog({ onClose }: { onClose: () => void }) {
   const diagnostic = lastPushDiagnostic();
   const installed = isStandalone();
   return (
-    <div className="scrim ask-scrim" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="dialog app-setup" role="dialog" aria-label="ELT Suite on this device">
-        <span className="as-icon" aria-hidden="true">
-          <img src="/icons/icon-192.png" alt="" />
-        </span>
-        <h2 className="ask-head">ELT Suite on this device</h2>
+    <Window title="ELT Suite on this device" size="sm" className="app-setup" onClose={onClose} actions={<button type="button" className="btn primary" onClick={onClose}>Done</button>}>
         <p className="ask-rest">Open it from your home screen like an app, and get a notification when a message or an announcement comes in.</p>
 
         <div className="as-step">
@@ -112,13 +108,6 @@ export function AppSetupDialog({ onClose }: { onClose: () => void }) {
             {diagnostic && diagnostic.step !== 'saved' && <span className="hint">Setup code: {diagnostic.step} · {diagnostic.code || 'unknown'}</span>}
           </div>
         </div>
-
-        <span className="ask-acts">
-          <button type="button" className="btn" onClick={onClose}>
-            Done
-          </button>
-        </span>
-      </div>
-    </div>
+    </Window>
   );
 }
