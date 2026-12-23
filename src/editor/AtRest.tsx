@@ -170,7 +170,15 @@ export function withRest(View: ComponentType<NodeViewProps>, label: string, { ho
     const slot = useElementForm();
     const here = keeps && !ownPanel && slot && slot.editor === p.editor && slot.pos === posOf(p) ? slot.el : null;
     const away = !inPlace && ((collab && ((!p.selected && !focus) || keeps)) || (lesson && ((!p.selected && !focus && !inside && !justAdded) || keeps)));
-    useEffect(() => { if (inPlace && !p.selected && !focus && !inside && Date.now() - askedAt.current > 500) setInPlace(false); }, [inPlace, p.selected, focus, inside]);
+    // Left: the look comes back. Just after it is asked for, the cursor is still on its way in, so look again shortly.
+    const [, lookAgain] = useState(0);
+    useEffect(() => {
+      if (!inPlace || p.selected || focus || inside) return;
+      const since = Date.now() - askedAt.current;
+      if (since > 500) { setInPlace(false); return; }
+      const t = window.setTimeout(() => lookAgain((n) => n + 1), 520 - since);
+      return () => window.clearTimeout(t);
+    });
     const at = useRef<{ x: number; y: number; text: string } | null>(null);
     // Wait for the mouse button to come up before the editor folds away, so the page doesn't move
     // under a click that is still going on.
