@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useLocation, useSearchParams } from 'react-router-dom';
 import { collection, doc, onSnapshot, query, where } from 'firebase/firestore';
 import { db } from '../lib/firebase';
 import { useAuth } from '../lib/auth';
@@ -20,7 +20,7 @@ export function LearnerNotebookPage() {
   const [c, setC] = useState<ClassDoc | null>(null);
   const [topics, setTopics] = useState<Topic[] | null>(null);
   const [items, setItems] = useState<Item[] | null>(null);
-  const [params] = useSearchParams();
+  const [params] = useSearchParams(), visit = useLocation().key;
   useEffect(() => {
     if (!classId) return;
     const rows = (s: { docs: { id: string; data: () => object }[] }) => s.docs.map((d) => ({ id: d.id, ...d.data() }));
@@ -42,7 +42,7 @@ export function LearnerNotebookPage() {
       <PageFrame kind="plain" className="cw-page is-notebook">
         <h1 className="sr-only">Class notebook</h1>
         {c ? <ClassNotebook classId={classId} me={{ uid: user.uid, name: profile.displayName, teacher: false }} lessons={lessons} lessonsReady={!!topics && !!items} archived={c.status !== 'active' || isProxyTab()}
-          start={{ sid: params.get('section'), pid: params.get('page') }} onPlace={(p) => keepPlace(p)} /> : <Loader full label="Opening the notebook" />}
+          start={{ sid: params.get('section'), pid: params.get('page'), at: visit }} onPlace={(p) => keepPlace(p)} /> : <Loader full label="Opening the notebook" />}
       </PageFrame>
     </div>
   );

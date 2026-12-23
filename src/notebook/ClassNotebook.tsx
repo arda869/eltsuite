@@ -3,6 +3,7 @@ import type { Editor } from '@tiptap/react';
 import { createPortal } from 'react-dom';
 import { SettingsPane } from '../components/SettingsPane';
 import { Bin } from './Bin';
+import { Find } from './Find';
 import type { PrintScope } from './PrintNotebook';
 import { PageSettings } from './PageSettings';
 import { DefinitionPop } from '../editor/Definition';
@@ -16,6 +17,7 @@ import { openMenu, openMenuAt, type MenuItem } from '../components/ContextMenu';
 import { PersonFace } from '../components/avatars';
 import { UiIcon } from '../components/UiIcon';
 import { ask, askText, tell } from '../lib/ask';
+import { keyLabel } from '../lib/keys';
 import { theme } from '../lib/themes';
 import type { RtdbProvider } from '../collab/provider';
 import { COLOURS, DEEPEST, addPage, addSection, colourOf, deletePage, deleteSection, lessonSection, matchLessons, movePage, renamePage, restorePage, setPage, setPageLevel, setSection, tabsOf, useNotebookAccess, useTree, withSubpages, type Lesson, type Me, type Page, type Tab } from './data';
@@ -32,7 +34,7 @@ const fail = (e: unknown) => { console.error('notebook', e); void tell('We could
 
 /** A class's notebook: sections down the left, the pages of the one that is open, and the page itself. */
 export function ClassNotebook({ classId, me, lessons, lessonsReady = true, archived, start, only, follow, onPlace, onBack, pane, onPane }: {
-  classId: string; me: Me; lessons: Lesson[]; lessonsReady?: boolean; archived?: boolean; start?: { sid?: string | null; pid?: string | null }; onPlace?: (p: Place) => void;
+  classId: string; me: Me; lessons: Lesson[]; lessonsReady?: boolean; archived?: boolean; start?: { sid?: string | null; pid?: string | null; /** Changes when an address opens this page again. */ at?: string }; onPlace?: (p: Place) => void;
   /** In a lesson: that lesson's section alone. */ only?: boolean; /** The page the teacher is on, while the class follows them. */ follow?: string | null; /** Back to the task. */ onBack?: () => void;
   /** The lesson's own pane holds the page's settings: where (null while it is closed), and how it opens. */ pane?: HTMLElement | null; onPane?: () => void;
 }) {
@@ -53,6 +55,14 @@ export function ClassNotebook({ classId, me, lessons, lessonsReady = true, archi
     o.observe(el);
     return () => o.disconnect();
   }, [only]);
+
+  // A page opened from Search while the notebook is here already.
+  const asked = useRef(start?.at);
+  useEffect(() => {
+    if (only || start?.at === asked.current) return;
+    asked.current = start?.at;
+    if (start?.sid) { setBin(false); setPlace({ sid: start.sid, pid: start.pid ?? null }); }
+  }, [only, start?.at, start?.sid, start?.pid]);
 
   // Where this opens: the page asked for, else the last page here, else the first section with a page.
   const lastKey = `ll.nbLast:${classId}`;
@@ -118,6 +128,7 @@ export function ClassNotebook({ classId, me, lessons, lessonsReady = true, archi
   const [editor, setEditor] = useState<Editor | null>(null);
   const [settings, setSettings] = useState(false);
   const [bin, setBin] = useState(false);
+  const [find, setFind] = useState(false);
   const [print, setPrint] = useState<PrintScope | null>(null);
   const [picture, setPicture] = useState(false);
   const [link, setLink] = useState(false);
@@ -191,12 +202,14 @@ export function ClassNotebook({ classId, me, lessons, lessonsReady = true, archi
     return () => window.removeEventListener('keydown', key);
   }, [canPoint]);
 
-  // Ctrl+P prints the notebook, not the screen it is on.
+  // Ctrl+P prints the notebook, not the screen it is on, and Ctrl+F finds in all of it.
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
-      if (e.key.toLowerCase() !== 'p' || !(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey || document.querySelector('[role=dialog]')) return;
+      const k = e.key.toLowerCase();
+      if ((k !== 'p' && k !== 'f') || !(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey || document.querySelector('[role=dialog]')) return;
       e.preventDefault(); e.stopPropagation();
-      setPrint('page');
+      if (k === 'p') setPrint('page');
+      else { setBin(false); setFind(true); root.current?.querySelector<HTMLInputElement>('.cnb-find input')?.select(); }
     };
     window.addEventListener('keydown', key, true);
     return () => window.removeEventListener('keydown', key, true);
@@ -256,11 +269,12 @@ export function ClassNotebook({ classId, me, lessons, lessonsReady = true, archi
           onNote={() => canvas.current?.newNote()} onPicture={() => setPicture(true)} onDefinition={() => setDefine(true)} onLink={onLink} onPrint={() => setPrint('page')}
           points={teacher} settings={mayWrite ? { open: onPane ? !!pane : settings, toggle: onPane ?? (() => { setSettings(!settings); setPanel(''); }) } : undefined}
           start={<>{onBack && <button type="button" className="cnb-to-task" onClick={onBack}><UiIcon name="back" size={16} /><span>Back to the task</span></button>}{wide ? null : <button type="button" className="cnb-where" aria-expanded={!!panel} onClick={() => { setPanel(panel ? '' : 'pages'); setSettings(false); }}><UiIcon name="notebook" size={18} /><span>{meta?.title || (meta ? 'Untitled page' : tab?.title ?? 'Sections')}</span></button>}</>}
-          end={<><Status provider={page?.provider} /><People people={people} /></>} />}
+          end={<><Status provider={page?.provider} /><People people={people} /><button type="button" className={'tool' + (find ? ' on' : '')} aria-label="Find in the notebook" data-tip={`Find in the notebook (${keyLabel('Mod+F')})`} aria-pressed={find} onClick={() => setFind(!find)}><UiIcon name="search" size={18} /></button></>} />}
         <p className="sr-only" role="status">{follow && meta?.id === follow ? `Your teacher moved the class to the page “${meta.title || 'Untitled page'}”.` : ''}</p>
         <div className="cnb-body">
           {wide ? <>{only ? null : sectionList}{!bin && pageList}</> : panel && <><button type="button" className="cnb-shade" aria-label="Close the list" onClick={() => setPanel('')} /><div className="cnb-slide" key={panel} ref={slide} onKeyDown={(e) => { if (e.key === 'Escape' && !e.defaultPrevented) { e.stopPropagation(); setPanel(''); } }}>{panel === 'sections' && !only ? sectionList : pageList}</div></>}
           <div className="cnb-main">
+            {find && !bin && <Find classId={classId} tabs={tabs} pages={tree.pages} pid={meta?.id ?? null} host={root} onOpen={(p) => { if (!follow) setPlace({ sid: p.sid, pid: p.id }); }} onClose={() => { setFind(false); root.current?.querySelector<HTMLElement>('.cnb-sheet')?.focus({ preventScroll: true }); }} />}
             {!ready ? <Loader full label="Opening the notebook" /> : bin ? <Bin classId={classId} tree={tree} tabs={tabs} writes={writes} onClose={() => setBin(false)} onOpen={(sid, pid) => { setBin(false); setPlace({ sid, pid }); }} /> : follow && meta?.id !== follow ? <NotYet /> : meta && page ? (
               <>
                 {!teacher && meta.locked && <p className="cnb-note-line"><UiIcon name="lock" size={14} /> You can read this page. Your teacher writes on it.</p>}

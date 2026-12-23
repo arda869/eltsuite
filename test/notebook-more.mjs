@@ -77,6 +77,37 @@ try {
   assert.deepEqual(pages.map((p) => p.title), ['Class notes', '', 'Travel words']); assert.match(pages[2].words, /jet lag/);
   await t.keyboard.press('Escape'); await win.waitFor({ state: 'detached' });
 
+  // ---- find on this page, and on the others
+  await t.keyboard.press('Control+f');
+  const find = t.getByRole('search', { name: 'Find in the notebook' });
+  await find.getByRole('searchbox').fill('JET');
+  await find.getByText('Not on this page').waitFor();
+  await find.getByText('On 1 other page').waitFor();
+  await shot(t, 'find');
+  await axe(t, 'Find in the notebook');
+  await find.getByRole('button', { name: /Travel words/ }).click();
+  await find.getByText('1 of 1').waitFor();
+  await find.getByRole('searchbox').fill('row ');
+  await find.getByRole('button', { name: /Class notes/ }).click();
+  await find.getByText('1 of 31').waitFor();
+  await find.getByRole('searchbox').press('Shift+Enter');
+  await find.getByText('31 of 31').waitFor();
+  assert.equal(await t.evaluate(() => [...CSS.highlights.get('cnb-find-now')].map(String).join()), 'row');
+  assert.ok(await t.locator('.cnb-scroll').evaluate((e) => e.scrollTop > 200), 'it goes there');
+  await shot(t, 'find-page');
+  await t.keyboard.press('Escape'); await find.waitFor({ state: 'detached' });
+
+  // ---- from Search, while the notebook is open and from Home; and a learner's own
+  const palette = async (p, words, name) => { await p.keyboard.press('Control+k'); await p.getByRole('combobox', { name: 'Search ELT Suite' }).fill(words); await p.getByRole('option', { name }).click(); };
+  await palette(t, 'jet lag', /Travel words/);
+  await t.locator('.cnb-note', { hasText: 'jet lag' }).waitFor();
+  await t.goto(`${BASE}/`); await t.getByRole('button', { name: /Search/ }).first().waitFor();
+  await palette(t, 'stopover', /Class notes/);
+  await t.locator('.cnb-note', { hasText: 'a stopover' }).waitFor({ timeout: 60000 });
+  const m = await open(context, '/notebook?as=Mia');
+  await m.goto(`${BASE}/notebook`); await m.locator('.cnb-note', { hasText: 'a stopover' }).waitFor({ timeout: 60000 });
+  await m.keyboard.press('Control+f'); await m.getByRole('searchbox', { name: 'Find in the notebook' }).fill('jet lag'); await m.getByText('On 1 other page').waitFor();
+
   assert.deepEqual(errors, []);
   console.log('Class notebook, printing and finding: passed');
 } finally { await browser.close(); }
