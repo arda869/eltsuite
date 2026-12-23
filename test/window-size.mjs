@@ -130,6 +130,7 @@ export function openers({ p, B, demo, menu }) {
     'Search everything (Ctrl+K)': async () => { await go(B + '/classes'); await p.getByRole('button', { name: 'Make a class', exact: true }).first().waitFor(); await p.keyboard.press('Control+k'); const d = p.locator('.sp-back > .sp'); await d.waitFor(); return d; },
     'Make a song': () => speech('Make song'),
     'Make a dialogue': () => speech('Make speech'),
+    'Discover': async () => { await go(B + '/classes'); await p.getByRole('button', { name: 'Help', exact: true }).click(); await p.getByRole('menuitem', { name: /Discover/ }).click(); const d = p.locator('#discovery-panel'); await d.waitFor(); return d; },
     'Resource Hub: activity': () => hub(),
     'Resource Hub: add to a class': () => hub('Add to a class'),
     'Resource Hub: adapt': () => hub('Adapt for my class'),
