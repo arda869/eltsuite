@@ -8,7 +8,7 @@
 import {chromium} from 'playwright';
 import assert from 'node:assert/strict';
 import fsn from 'node:fs';
-import {STILL_SWITCHES} from './element-look-known.mjs';
+import {STILL_SWITCHES,BAR_NOT_CHECKED} from './element-look-known.mjs';
 const BASE=process.env.BASE_URL??'http://localhost:5197',ONLY=process.env.LOOK_ONLY?.split(',').filter(Boolean),SHOTS=process.env.LOOK_SHOTS;
 const browser=await chromium.launch({headless:true,...(process.platform==='darwin'?{channel:'chrome'}:{})}),p=await browser.newPage({viewport:{width:1440,height:900}}),errors=[];
 p.on('pageerror',e=>{errors.push(e.message);if(process.env.LOOK_STACK)console.log(String(e.stack).split('\n').slice(0,6).join('\n'));});
@@ -16,13 +16,15 @@ try {
  await p.goto(BASE+'/dev.html?seed&as=teacher');await p.waitForFunction(()=>{if (!window.__mockDone) return false;return !!localStorage.mockdemo},null,{timeout:180000});await p.waitForLoadState('networkidle');
  const d=await p.evaluate(async(ONLY)=>{
   const d=JSON.parse(localStorage.mockdemo),fs=await import('/test/mock/firestore.ts'),{addTask}=await import('/src/lib/tasks.ts'),{communicativeFixture}=await import('/test/communicative-fixtures.ts');
-  const {importElements}=await import('/test/ai/import-types-fixture.mjs'),{nativeImportedElements}=await import('/functions/ai/import-elements.js'),parts=await import('/src/communicative/activityParts.ts');const {flattenTask}=await import('/src/lib/worksheet.ts');
+  const {importElements}=await import('/test/ai/import-types-fixture.mjs'),{nativeImportedElements}=await import('/functions/ai/import-elements.js'),parts=await import('/src/communicative/activityParts.ts');const {flattenTask}=await import('/src/lib/worksheet.ts');const {mergeKey}=await import('/src/lib/questions.ts');
   const prefix=`classes/${d.classId}/items/${d.itemId}/tasks/`;const clear0=async()=>{for(const k of Object.keys(JSON.parse(localStorage.getItem('mockfs'))))if(k.startsWith(prefix))await fs.deleteDoc(fs.doc({},k));};
   const made=[];
   for(const [kind,el] of Object.entries(importElements)){
    if(kind.startsWith('ca-'))continue; // the activities come from their own fixtures, below
    let out;try{out=nativeImportedElements([structuredClone(el)],'look_'+kind.replace(/\W/g,''),{addBank:false});}catch(e){made.push({kind,skip:String(e.message||e)});continue;}
-   const content=Array.isArray(out)?out:out.content;if(!content?.length){made.push({kind,skip:'the import makes nothing for it'});continue;}
+   // The import gives the learners' copy and the answers apart, as a task is stored: the editor shows them joined.
+   const stored=Array.isArray(out)?out:out.content;if(!stored?.length){made.push({kind,skip:'the import makes nothing for it'});continue;}
+   const content=Array.isArray(out)?stored:mergeKey({type:'doc',content:stored},out.key??{}).content;
    // What the fixture makes must at least lay out (the lesson reads every task): one that cannot is named, not clicked.
    try{flattenTask({title:'Look',instruction:'',content:{type:'doc',content}});}catch(e){made.push({kind,skip:'the fixture’s element cannot be laid out: '+String(e.message||e)});continue;}
    made.push({kind,content});
@@ -31,6 +33,9 @@ try {
   const list=made.filter(m=>!ONLY||ONLY.includes(m.kind));
   await clear0();
   await addTask(d.classId,d.itemId,0,'task',{title:'Look start',instructions:'Read.',content:{type:'doc',content:[{type:'paragraph',content:[{type:'text',text:'A line of words.'}]}]}});
+  // Every registered kind of element, and those the fixtures make (for the small bar's check, below).
+  await import('/src/pages/LessonEditor.tsx');const types=n=>[n.type,...(n.content??[]).flatMap(types)];
+  d.registered=(await import('/src/editor/elementKinds.ts')).elementKinds().map(([t])=>t);d.types=Object.fromEntries(list.filter(m=>m.content).map(m=>[m.kind,[...new Set(m.content.flatMap(types))]]));
   d.kinds=list.map(m=>({kind:m.kind,skip:m.skip}));d.made=Object.fromEntries(list.filter(m=>m.content).map(m=>[m.kind,m.content]));
   return d;
  },ONLY??null);
@@ -100,6 +105,17 @@ try {
   // A click chooses: it never changes what the lesson holds.
   row.changed=await docOf()!==docBefore;
   row.switches=row.moved||!row.sameWords||row.changed;
+  // The small bar offers nothing the settings lack: each of its choices is there too, in the same words.
+  if(bar){
+   const quick=await p.locator('.el-quick > :not(.el-more):not(.el-settings)').evaluateAll(list=>list.map(e=>(e.textContent||'').replace(/\s+/g,' ').trim()).filter(Boolean));
+   const opener=p.locator('.el-quick').getByRole('button',{name:'Settings',exact:true});
+   if(!await p.locator('.el-win').count()&&await opener.count()&&await opener.isVisible()){await opener.click();await p.locator('.el-win').first().waitFor({timeout:5000}).catch(()=>{});}
+   const inTab=await p.locator('.el-win').first().evaluate(el=>[...el.querySelectorAll('button, .el-label, [role="combobox"]')].map(e=>(e.textContent||'').replace(/\s+/g,' ').trim()),null,{timeout:3000}).catch(()=>null);
+   row.quick=quick;row.chosen=await p.evaluate(()=>{const e=document.querySelector('.lesson-task-surface__editor .ProseMirror')?.editor,s=e?.state.selection;return s?.node?.type.name??null;});
+   if(quick.length>2)row.barFault=`the small bar has ${quick.length} choices`;
+   else if(quick.length&&!inTab)row.barFault='the small bar shows, but its settings do not open';
+   else{const lacks=quick.filter(q=>!inTab.includes(q));if(lacks.length)row.barFault=`on the small bar but not in the settings: ${lacks.join(', ')}`;}
+  }
   if(SHOTS){if(row.switches||process.env.LOOK_KEEP)await p.screenshot({path:`${SHOTS}/${safe}-2.png`});if(process.env.LOOK_KEEP){const b=p.locator('.el-quick').getByRole('button',{name:'Settings',exact:true});if(await b.count()){await b.click();await p.waitForTimeout(500);await p.screenshot({path:`${SHOTS}/${safe}-3.png`});}}if(!row.switches)fsn.rmSync(`${SHOTS}/${safe}-1.png`,{force:true});}
   rows.push(row);
   await p.keyboard.press('Escape');await p.keyboard.press('Escape');
@@ -110,7 +126,14 @@ try {
  console.log(`\n${bad.length} still switch view:`);for(const r of bad)console.log('  '+line(r));
  if(skipped.length)console.log('\nNot made: '+skipped.join('; '));
  if(process.env.LOOK_JSON)fsn.writeFileSync(process.env.LOOK_JSON,JSON.stringify(rows,null,1));
+ const barFaults=rows.filter(r=>r.barFault);
+ console.log(`\nThe small bar offers nothing the settings lack: ${rows.filter(r=>r.bar&&!r.barFault).length} of ${rows.filter(r=>r.bar).length} elements with a small bar`);for(const r of barFaults)console.log('  '+r.kind+': '+r.barFault);
+ assert.deepEqual(barFaults.map(r=>r.kind+': '+r.barFault),[],'The small bar and the settings differ');
+ // Which registered kinds the fixtures made, so each one's bar was compared with its settings.
+ const madeTypes=new Set(Object.values(d.types).flat()),unmade=d.registered.filter(t=>!madeTypes.has(t)).sort();
+ console.log('\nRegistered kinds no fixture makes (their bar is not compared here): '+(unmade.join(', ')||'none'));
  if(!ONLY){
+  assert.deepEqual(unmade,[...BAR_NOT_CHECKED].sort(),'The registered kinds no fixture makes differ from BAR_NOT_CHECKED (test/element-look-known.mjs)');
   // The list of those known to switch may only shrink: a new one fails, and one that is put right must leave the list.
   const known=new Set(STILL_SWITCHES),now=new Set(bad.map(r=>r.kind));
   const fresh=[...now].filter(k=>!known.has(k)),mended=[...known].filter(k=>!now.has(k)&&rows.some(r=>r.kind===k));

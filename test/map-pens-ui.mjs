@@ -53,10 +53,10 @@ try {
   await page.goto(`${base}/class/${demo.classId}/lesson/${demo.itemId}?as=teacher`);
   await page.getByRole('button', { name: /Directions on the map(?:$|\s)/ }).first().click();
   await page.locator('.lesson-task-surface__preview').click();
-  // Clicking the map opens it; its bar (the element bar) also holds Edit the map.
+  // A click chooses the map; Edit the map is on its small bar and in its settings.
   await page.locator('.fig-node').first().click({ position: { x: 40, y: 40 } });
   const map = page.getByRole('dialog', { name: 'Edit map' });
-  await map.waitFor({ timeout: 3000 }).catch(() => page.locator('.el-bar').getByRole('button', { name: 'Edit the map', exact: true }).click());
+  await map.waitFor({ timeout: 3000 }).catch(() => page.locator('.el-quick, .el-win').getByRole('button', { name: 'Edit the map', exact: true }).first().click());
   await map.waitFor();
   const canvas = map.getByLabel('Editable map canvas');
   const canvasWidth = async () => (await canvas.boundingBox()).width;

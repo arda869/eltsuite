@@ -74,7 +74,7 @@ try {
   // The task opens as learners see it; “Edit task” opens it for editing.
   await t.getByRole('button', { name: 'Edit task', exact: true }).click();
   // Away from the cursor each clock shows as learners see it; clicking the third opens its form.
-  await t.getByRole('button', { name: 'Clock. Click to change it', exact: true }).nth(2).click();
+  await t.getByRole('button', { name: 'Clock. Click to choose it', exact: true }).nth(2).click();
   const open = t.locator('.ck-node').first();
   await open.waitFor();
   const answer = open.getByLabel('Answer time', { exact: true });

@@ -411,6 +411,9 @@ export function ElementBar({ editor, host, space, skip = [] }: { editor: Editor;
     // The right-hand pane holds the element's tab: the bar stays off it.
     const pane = elementTab().host?.closest('.task-side, .el-tabbed')?.getBoundingClientRect();
     if (pane && pane.width && pane.left > 200) wide = Math.min(wide, pane.left - 8);
+    // The same when the settings stand by themselves at the right: the bar stays beside them, not under them.
+    const sheet = document.querySelector('.el-win.el-sheet')?.getBoundingClientRect();
+    if (sheet && sheet.width && sheet.left > 200 && sheet.height > window.innerHeight / 2) wide = Math.min(wide, sheet.left - 8);
     const w = win.offsetWidth || 120, h = win.offsetHeight || 36;
     const others = barsInView([win, railRef.current]);
     // The page scrolls in a box (the lesson's frame): above its top edge, and below its bottom, nothing shows.
@@ -425,10 +428,12 @@ export function ElementBar({ editor, host, space, skip = [] }: { editor: Editor;
       if (ar.bottom > clipTop + 160) clipBottom = Math.min(clipBottom, ar.bottom);
     }
     let ceiling = clipTop;
-    const across = (o: Box) => o.left < box.right && o.right > box.left;
+    // A window over most of the element hides its bar. One that stands over a part of it (the element's own settings,
+    // standing by themselves at the right) does not: the bar keeps clear of it instead.
+    const covers = (o: Box) => Math.min(o.right, box.right) - Math.max(o.left, box.left) > (box.right - box.left) / 2;
     // Bars over the page (the task's formatting bar) keep the small bar under them.
     for (const o of others) if (o.bottom <= box.top && o.bottom > ceiling - 1 && o.top < clipTop + 80) ceiling = Math.max(ceiling, o.bottom + 6);
-    const hide = r.bottom < clipTop || r.top > clipBottom || others.some((o) => across(o) && o.top <= r.top + 1 && o.bottom >= r.bottom - 1);
+    const hide = r.bottom < clipTop || r.top > clipBottom || others.some((o) => covers(o) && o.top <= r.top + 1 && o.bottom >= r.bottom - 1);
     const floor = Math.min(window.innerHeight - 8, clipBottom);
     const side = (left: number) => Math.round(Math.max(8, Math.min(left, wide - w)));
     const fits = (top: number, left: number) => top >= ceiling && top + h <= floor && !others.some((o) => meets({ left, top, right: left + w, bottom: top + h }, o));

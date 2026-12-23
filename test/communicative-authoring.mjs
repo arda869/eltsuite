@@ -106,7 +106,7 @@ try {
  await insert('Long answer');await p.locator('.q-block:has(.writing-edit)').last().click({position:{x:4,y:4}});await p.locator('.el-tabs [role="tab"][aria-selected="true"]').getByText('Long answer',{exact:true}).waitFor();assert.equal(await barToggle().count(),0);await p.keyboard.press('Escape');
  console.log('PASS writing has no No correct answer');
  await p.waitForTimeout(1600);await open('Question settings verification');
- for(const [type,selector] of [['gap','.gap-node'],['choice','.choice-node'],['pq','.pq-node']]){if(type==='pq')await p.getByRole('button',{name:'Question. Click to change it',exact:true}).last().click();const node=p.locator(selector).last();await pick(type,node);assert.equal(await barToggle().getAttribute('aria-pressed'),'true',type+' persisted');await p.keyboard.press('Escape');}
+ for(const [type,selector] of [['gap','.gap-node'],['choice','.choice-node'],['pq','.pq-node']]){if(type==='pq')await p.getByRole('button',{name:'Question. Click to choose it',exact:true}).last().click();const node=p.locator(selector).last();await pick(type,node);assert.equal(await barToggle().getAttribute('aria-pressed'),'true',type+' persisted');await p.keyboard.press('Escape');}
  console.log('PASS gap, choice and pack No correct answer settings saved and reopened');
 
 

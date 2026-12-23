@@ -3,6 +3,16 @@
 import { chromium } from 'playwright';
 import assert from 'node:assert/strict';
 
+// An element's settings: in the tab on the right, or opened with Settings on its small bar when the pane is closed.
+async function elementSettings(p) {
+  const win = p.locator('.el-win');
+  const button = p.locator('.el-quick').getByRole('button', { name: 'Settings', exact: true });
+  for (let i = 0; i < 40; i++) {
+    if (await win.count() && await win.first().isVisible()) return;
+    if (await button.count()) { await button.click(); await win.first().waitFor(); return; }
+    await p.waitForTimeout(250);
+  }
+}
 const base = process.env.TEST_BASE || 'http://127.0.0.1:5184';
 const browser = await chromium.launch();
 const context = await browser.newContext({ viewport: { width: 1360, height: 900 } });
@@ -44,10 +54,11 @@ try {
   await studio.getByRole('button', { name: 'Save', exact: true }).click();
   await studio.getByRole('dialog', { name: 'Save the recording' }).getByRole('button', { name: 'Save', exact: true }).click();
   await studio.getByText('The recording and its script were added to your lesson.').waitFor();
-  // The recording's own actions are in its bar, which shows when it is clicked.
+  // The recording's own actions are in its settings, which show when it is clicked (or from Settings on its small bar).
   await lesson.locator('.md-node .mp-bar').first().waitFor();
   await lesson.locator('.md-node').first().click({ position: { x: 8, y: 8 } });
-  await lesson.locator('.el-bar').getByRole('button', { name: 'Edit in Media Editor' }).waitFor();
+  await elementSettings(lesson);
+  await lesson.locator('.el-win').getByRole('button', { name: 'Edit in Media Editor' }).waitFor();
   const scripts = await studio.evaluate(() => Object.entries(JSON.parse(localStorage.getItem('mockfs') || '{}')).filter(([key]) => key.includes('/archive/')).map(([, value]) => value.script || []));
   assert(scripts.some(lines => lines.some(line => line.text === 'Reviewed classroom words.')));
   console.log('PASS Saved audio and script return to the open lesson');

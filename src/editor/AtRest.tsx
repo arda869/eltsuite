@@ -225,8 +225,8 @@ export function withRest(View: ComponentType<NodeViewProps>, label: string, { ho
         <div
           role={p.editor.isEditable ? 'button' : undefined}
           tabIndex={p.editor.isEditable ? 0 : undefined}
-          aria-label={p.editor.isEditable ? `${label}. Click to change it` : label}
-          data-tip={p.editor.isEditable ? 'Click to change' : undefined}
+          aria-label={p.editor.isEditable ? `${label}. Click to choose it` : label}
+          data-tip={p.editor.isEditable ? 'Click to choose it' : undefined}
           onMouseDown={(e) => { if (p.editor.isEditable) { e.preventDefault(); const words = [...e.currentTarget.querySelectorAll('.ar-screen *')].find((n) => { if (n.children.length || !n.textContent?.trim()) return false; const r = n.getBoundingClientRect(); return e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom; });
               at.current = { x: e.clientX, y: e.clientY, text: words?.textContent?.trim() ?? '' }; open(); } }}
           onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); } }}

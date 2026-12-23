@@ -63,7 +63,7 @@ export const DialogueLine = Node.create({
   defining: true,
   addAttributes: () => ({ who: { default: 0, parseHTML: (el: HTMLElement) => Number(el.getAttribute('data-who')) || 0, renderHTML: (a: { who: number }) => ({ 'data-who': a.who }) } }),
   parseHTML: () => [{ tag: 'div[data-dline]', contentElement: '.dl-text' }],
-  renderHTML: ({ HTMLAttributes }) => ['div', mergeAttributes(HTMLAttributes, { 'data-dline': '', class: 'dl' }), ['span', { class: 'dl-who', contenteditable: 'false', title: 'Click to change who says this' }], ['div', { class: 'dl-text' }, 0]],
+  renderHTML: ({ HTMLAttributes }) => ['div', mergeAttributes(HTMLAttributes, { 'data-dline': '', class: 'dl' }), ['span', { class: 'dl-who', contenteditable: 'false', title: 'Who says this line. Change it in the dialogue’s settings' }], ['div', { class: 'dl-text' }, 0]],
   addKeyboardShortcuts() {
     return {
       // Enter: a new line for the next speaker. Enter on an empty last line: leave the dialogue.

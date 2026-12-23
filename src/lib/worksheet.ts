@@ -644,7 +644,8 @@ export function flattenTask(t: ExportTask, lessonStyle: import('./lessonStyle').
               for (let i = 0; i < c.len; i++) rows[c.dir === 'across' ? c.row : c.row + i][c.dir === 'across' ? c.col + i : c.col] = i === 0 ? String(c.n) : ' ';
             });
             cur.push({ kind: 'p', runs: [pre, { t: 'Crossword', bold: true }] });
-            cur.push({ kind: 'table', rows: [rows[0].map(() => ''), ...rows] });
+            // No words yet (a new crossword, or one whose answers have not arrived): no grid to draw.
+            if (rows.length) cur.push({ kind: 'table', rows: [rows[0].map(() => ''), ...rows] });
             (['across', 'down'] as const).forEach((dir) => {
               const list = pub.clues.filter((c: { dir: string }) => c.dir === dir).sort((a: { n: number }, b: { n: number }) => a.n - b.n);
               if (list.length) cur.push({ kind: 'p', runs: [{ t: dir[0].toUpperCase() + dir.slice(1) + ': ', bold: true }, { t: list.map((c: { n: number; clue: string; len: number }) => `${c.n} ${c.clue} (${c.len})`).join('  ·  ') }] });
@@ -654,8 +655,8 @@ export function flattenTask(t: ExportTask, lessonStyle: import('./lessonStyle').
           case 'wordsearch': {
             const rows: string[][] = Array.from({ length: pub.size }, (_, r) => (pub.grid as string[]).slice(r * pub.size, (r + 1) * pub.size));
             cur.push({ kind: 'p', runs: [pre, { t: 'Word search', bold: true }] });
-            cur.push({ kind: 'table', rows: [rows[0].map(() => ''), ...rows] });
-            cur.push({ kind: 'p', runs: [{ t: 'Find: ', bold: true }, { t: pub.clues.map((c: { clue: string; len: number }) => `${c.clue} (${c.len})`).join('  ·  ') }] });
+            if (rows.length) cur.push({ kind: 'table', rows: [rows[0].map(() => ''), ...rows] });
+            if ((pub.clues ?? []).length) cur.push({ kind: 'p', runs: [{ t: 'Find: ', bold: true }, { t: pub.clues.map((c: { clue: string; len: number }) => `${c.clue} (${c.len})`).join('  ·  ') }] });
             break;
           }
           case 'snake': {

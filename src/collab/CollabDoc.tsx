@@ -1161,7 +1161,7 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
         {(activeComment || hoverComment) && <style>{[activeComment, hoverComment].filter(Boolean).map((id) => `.cm-mark[data-comment="${String(id).replace(/[^\w-]/g, '')}"]`).join(',')}{'{ background: color-mix(in srgb, var(--accent) 30%, transparent) !important; box-shadow: 0 2px 0 var(--accent); }'}</style>}
         {/* An element's settings (src/editor/ElementTab.tsx) share this side with the comments, as tabs. With the side
             closed they stand at the right by themselves where the page leaves room, so the page never moves. */}
-        {page && <ElementPaneOpener open={null} floats={!showSide && !narrow} />}
+        {page && <ElementPaneOpener open={null} floats={!showSide && !narrow && !history.isOpen} />}
         {(!page || showSide) && <aside className={'cd-side' + (side === 'none' && !sugg.length && !open.length ? ' empty' : '')}>
           <ElementTabs first="Comments" off={!page || narrow}>
           {page && narrow && <button type="button" className="win-btn cd-side-x" aria-label="Close comments and suggestions" onClick={() => (setSide('none'), setDraft(null))}><UiIcon name="close" size={17} /></button>}

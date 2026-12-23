@@ -50,7 +50,10 @@ function paperFace(view: ReturnType<NodeViewRenderer>, props: NodeViewRendererPr
   let drawn = '';
   let timer = 0;
   const editable = () => props.editor.isEditable;
-  const sync = () => host.classList.toggle('pf-active', editable() && (selected || focused));
+  // A question that keeps its printed look while chosen (src/editor/AtRest.tsx: its form is in its settings)
+  // stays on paper here too, so choosing it changes nothing on the page.
+  const rests = () => { const dom = view.dom as HTMLElement; return !!dom.classList?.contains('ar-rest') || !!dom.querySelector?.('.ar-rest'); };
+  const sync = () => host.classList.toggle('pf-active', editable() && (selected || focused) && !rests());
   const draw = () => {
     window.clearTimeout(timer);
     timer = window.setTimeout(() => {

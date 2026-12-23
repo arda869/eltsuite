@@ -90,7 +90,7 @@ try {
   await t.getByRole('button', { name: 'Edit task', exact: true }).click();
   // It shows as learners see it; clicking it chooses it, and its form is in its settings (from the small bar's
   // “Settings” where the pane is closed).
-  await t.getByRole('button', { name: 'Survey. Click to change it', exact: true }).first().click();
+  await t.getByRole('button', { name: 'Survey. Click to choose it', exact: true }).first().click();
   { const win = t.locator('.el-win'), button = t.locator('.el-quick').getByRole('button', { name: 'Settings', exact: true }); await win.or(button).first().waitFor(); if (!await win.count()) await button.click(); await win.first().waitFor(); }
   const node = t.locator('.sv-node').first();
   await node.waitFor();

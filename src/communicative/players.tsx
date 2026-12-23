@@ -224,7 +224,10 @@ export function FitBox({ on = true, className = '', children }: { on?: boolean; 
       setLive(fits);
       if (!fits) { floor(1); setPages(1); seen = sign(); return; }
       if (!o.parentElement?.classList.contains('fb-on')) { o.parentElement?.classList.add('fb-on'); }
-      const H = o.clientHeight, W = o.clientWidth; if (!H || !W) return;
+      // The room is measured without the page buttons: what fits whole is judged against all of it, so a view that
+      // was once paged does not stay paged for want of the 44 px its own buttons take.
+      const pager = o.parentElement?.querySelector<HTMLElement>(':scope > .fb-pager')?.offsetHeight ?? 0;
+      const H = o.clientHeight + pager, W = o.clientWidth; if (!H || !W) return;
       floor(1);
       // Drawn smaller as a whole (the lesson editor, in a short room): measured in its own pixels.
       const k = (o.offsetHeight && o.getBoundingClientRect().height / o.offsetHeight) || 1;
