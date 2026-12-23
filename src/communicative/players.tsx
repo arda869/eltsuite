@@ -86,8 +86,58 @@ export function MainAction({ children, label, rest }: { children?: ReactNode; la
   return <div className="mact">{children}{label && <span className="mact-label">{label}</span>}{rest && <p className="mact-rest" role="status">{rest}</p>}</div>;
 }
 
+/** A phone: the same width at which every activity goes to one column. */
+export function usePhone() {
+  const q = '(max-width: 759px)', [phone, setPhone] = useState(() => typeof window !== 'undefined' && window.matchMedia(q).matches);
+  useEffect(() => { const m = window.matchMedia(q), look = () => setPhone(m.matches); look(); m.addEventListener('change', look); return () => m.removeEventListener('change', look); }, []);
+  return phone;
+}
+
+/**
+ * On a phone, a strip (whose turn it is, and what to do now) stays at the foot of the screen while the
+ * activity scrolls (.as-strip and .ct-ask, players.css). It sits above Previous and Next where that row
+ * stays in view too: --foot-b is the height of the row.
+ */
+export function usePinned(ref: RefObject<HTMLElement | null>, on = true) {
+  useLayoutEffect(() => {
+    const el = ref.current; if (!el || !on) return;
+    const foot = el.closest('.task-frame')?.querySelector<HTMLElement>('.frame-foot');
+    const measure = () => {
+      let up = el.parentElement;
+      while (up && up !== document.body && !/(auto|scroll)/.test(getComputedStyle(up).overflowY)) up = up.parentElement;
+      const stays = !!foot && !!up?.contains(foot) && getComputedStyle(foot).position === 'sticky';
+      el.style.setProperty('--foot-b', stays ? `${foot.getBoundingClientRect().height / ((foot as HTMLElement & { currentCSSZoom?: number }).currentCSSZoom ?? 1)}px` : 'env(safe-area-inset-bottom, 0px)');
+    };
+    measure();
+    const ro = new ResizeObserver(measure); if (foot) ro.observe(foot);
+    window.addEventListener('resize', measure);
+    return () => { ro.disconnect(); window.removeEventListener('resize', measure); el.style.removeProperty('--foot-b'); };
+  }, [ref, on]);
+}
+
+/** The slim strip of a board game on a phone: whose turn it is, and the die. */
+function TurnStrip({ who, colour, self, action }: { who?: Player; colour?: number; self: boolean; action: ReactNode }) {
+  const strip = useRef<HTMLDivElement>(null);
+  usePinned(strip);
+  // Rolling brings the whole board into view, so the learner sees where their counter lands.
+  const show = (e: { target: EventTarget }) => {
+    const el = strip.current, board = el?.closest('.ca-board-wrap')?.querySelector('.bg-board');
+    if (!el || !board || !(e.target as Element).closest('button:not(:disabled)')) return;
+    const b = board.getBoundingClientRect();
+    if (b.top >= 56 && b.bottom <= el.getBoundingClientRect().top + 1) return;
+    board.scrollIntoView({ block: 'start', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  };
+  return <div className="as-strip" ref={strip} role="group" aria-label="Whose turn it is" onClickCapture={show}>
+    {who && <><PlayerPiece player={who} colour={colour} size={36} /><b className="as-strip-turn">{self ? 'Your turn' : `${firstName(who.name)}’s turn`}</b></>}
+    {action}
+  </div>;
+}
+
 /** The composed side of an activity: players, the card, the main action, on one calm surface. */
-export function ActivitySide({ players, card, action, label = 'Your game' }: { players?: ReactNode; card?: ReactNode; action?: ReactNode; label?: string }) {
+export function ActivitySide({ players, card, action, label = 'Your game', turn }: { players?: ReactNode; card?: ReactNode; action?: ReactNode; label?: string;
+  /** On a phone, the action leaves the side for a strip that stays in view, with the player whose turn it is. */ turn?: { who?: Player; colour?: number; self: boolean } }) {
+  const phone = usePhone();
+  if (turn && phone) return <aside className="as-side as-pinned" aria-label={label}><div className="as-rest">{players}<div className="as-card">{card}</div></div><TurnStrip {...turn} action={action} /></aside>;
   return <aside className="as-side" aria-label={label}>{players}<div className="as-card">{card}</div>{action}</aside>;
 }
 
