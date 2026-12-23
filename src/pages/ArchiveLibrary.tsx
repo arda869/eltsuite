@@ -1,4 +1,4 @@
-import { FileLink, useOpenFile } from '../lib/openFile';
+import { useOpenFile } from '../lib/openFile';
 import { openDocPicture } from '../lib/pictures';
 import { copyText } from '../lib/copyText';
 import { NSelect } from '../components/Select';
@@ -6,12 +6,15 @@ import { ask, tell } from '../lib/ask';
 import { showUndo } from '../components/UndoToast';
 import { useAuth } from '../lib/auth';
 import { KIND_LABEL, rolesFor, moveToFolder, newDocInFolder, newFolder, removeFolder, restoreFolder, removeSharedDoc, restoreSharedDoc, renameFolder, sendFolderInChat, shareFolder, unshareFolder, useFolderDocs, useFolders, useMyDocs, type DocKind, type SharedDoc, type SharedFolder } from '../lib/sharedDocs';
-import { DocIcon, SharePeople } from './DocPage';
+import { SharePeople } from './DocPage';
 import { useDirectory } from '../lib/directory';
 import { exportLesson } from '../lib/textformat';
 import { openMenu, type MenuItem } from '../components/ContextMenu';
-import { FileIcon, type FileKind } from '../components/FileIcon';
-import { useEffect, useMemo, useState } from 'react';
+import { FileIcon, kindColour, type FileKind } from '../components/FileIcon';
+import { FolderTile, PickHow, TileGrid } from '../components/FileTile';
+import { usePicks } from '../lib/filePicks';
+import { FilePreview } from './FilesHome';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { collection, getDocs } from 'firebase/firestore';
 import { db } from '../lib/firebase';
@@ -234,41 +237,32 @@ export function ArchiveTasks({ uid }: { uid: string }) {
 }
 
 // Documents, slides, flashcards and reading in the teacher's own files, and shared folders.
-function DocCard({ d, among, shared, folders }: { d: SharedDoc; /** The files beside it, for the pictures either side of a picture. */ among: SharedDoc[]; shared: boolean; folders?: SharedFolder[] }) {
-  const menu: MenuItem[] = [
-    { label: 'Open in a new tab', icon: 'open', onClick: () => void window.open(`/doc/${d.id}`, '_blank', 'noopener') },
-    { label: 'Copy the link', icon: 'link', onClick: () => void navigator.clipboard?.writeText(`${location.origin}/doc/${d.id}`).catch(() => {}) },
-    'sep',
-    ...(!shared && folders?.length ? folders.filter((f) => f.id !== d.folder).map((f): MenuItem => ({ label: `Move to ${f.name}`, icon: 'move', onClick: () => void moveToFolder(d, f) })) : []),
-    ...(!shared && d.folder ? [{ label: 'Move out of the folder', icon: 'moveOut', onClick: () => void moveToFolder(d, null) } as MenuItem] : []),
-    ...(!shared ? ['sep' as MenuItem, { label: 'Delete', icon: 'trash', danger: true, onClick: () => void removeSharedDoc(d.id).then(() => showUndo(`Deleted “${d.title}”.`, () => restoreSharedDoc(d)), () => tell('We couldn’t delete that just now. Check your connection and try again.')) } as MenuItem] : []),
-  ];
+function DocGrid({ docs, uid, from, folders, heading }: { docs: SharedDoc[]; uid: string; from: string; folders?: SharedFolder[]; heading?: ReactNode }) {
+  const open = useOpenFile(from);
+  const menuFor = (d: SharedDoc): MenuItem[] => {
+    const shared = d.owner !== uid;
+    return [
+      { label: 'Open', icon: 'fullscreen', onClick: () => { if (!openDocPicture(d, docs)) open(`/doc/${d.id}`); } },
+      { label: 'Open in a new tab', icon: 'open', onClick: () => void window.open(`/doc/${d.id}`, '_blank', 'noopener') },
+      { label: 'Copy the link', icon: 'link', onClick: () => void navigator.clipboard?.writeText(`${location.origin}/doc/${d.id}`).catch(() => {}) },
+      'sep',
+      ...(!shared && folders?.length ? folders.filter((f) => f.id !== d.folder).map((f): MenuItem => ({ label: `Move to ${f.name}`, icon: 'move', onClick: () => void moveToFolder(d, f) })) : []),
+      ...(!shared && d.folder ? [{ label: 'Move out of the folder', icon: 'moveOut', onClick: () => void moveToFolder(d, null) } as MenuItem] : []),
+      ...(!shared ? ['sep' as MenuItem, { label: 'Delete', icon: 'trash', danger: true, onClick: () => void removeSharedDoc(d.id).then(() => showUndo(`Deleted “${d.title}”.`, () => restoreSharedDoc(d)), () => tell('We couldn’t delete that just now. Check your connection and try again.')) } as MenuItem] : []),
+    ];
+  };
   return (
-    <FileLink to={`/doc/${d.id}`} label={shared ? 'Shared with me' : 'Shared folders'} className={'al-doc fd-doc k-' + d.kind} data-sel={'d:' + d.id} onClick={(e) => openDocPicture(d, among, e) && e.preventDefault()} onContextMenu={(e) => menu.length && openMenu(e, menu)}>
-      <span className={'al-doc-art k-' + d.kind}>
-        {d.kind === 'flash' || d.kind === 'pd' || d.kind === 'lesson' ? (
-          <DocIcon kind={d.kind} sub={d.kind === 'lesson' ? modeOfItem(d) ?? undefined : undefined} />
-        ) : false ? (
-          null
-        ) : (
-          <>
-            <em />
-            <em />
-            <em />
-            <em className="short" />
-          </>
-        )}
-      </span>
-      <span className="al-doc-t">
-        <b>{d.title}</b>
-        <span className="al-meta">
-          {KIND_LABEL[d.kind]} · {shared ? `From ${d.ownerName}` : Object.keys(d.members ?? {}).length ? `Shared with ${Object.keys(d.members).length}` : 'Only you'}
-          {d.classes && Object.keys(d.classes).length > 0 && ` · ${Object.values(d.classes).map((c) => c.name).join(', ')}`}
-        </span>
-      </span>
-    </FileLink>
+    <TileGrid from={from} heading={heading} items={docs.map((d) => ({
+      id: 'd:' + d.id, name: d.title, to: `/doc/${d.id}`, menu: () => tidy(menuFor(d)),
+      icon: <FileIcon kind={d.kind as FileKind} size={20} sub={d.kind === 'lesson' ? modeOfItem(d) ?? undefined : undefined} />,
+      preview: <FilePreview p={{ kind: d.kind as FileKind, title: d.title, colour: kindColour(d.kind as FileKind) }} />,
+      note: [KIND_LABEL[d.kind], d.owner !== uid ? `From ${d.ownerName}` : Object.keys(d.members ?? {}).length ? `Shared with ${Object.keys(d.members).length}` : 'Only you', Object.values(d.classes ?? {}).map((c) => c.name).join(', ')].filter(Boolean).join(' · '),
+      open: (e) => { if (!openDocPicture(d, docs, e)) open(`/doc/${d.id}`, e); },
+    }))} />
   );
 }
+// No line at the end of a menu, or two together.
+const tidy = (items: MenuItem[]) => items.filter((it, i, a) => it !== 'sep' || (i > 0 && i < a.length - 1 && a[i + 1] !== 'sep'));
 
 function NewButtons({ make }: { make: (k: DocKind) => void }) {
   return (
@@ -313,7 +307,7 @@ function FolderView({ f, uid, onBack, folders }: { f: SharedFolder; uid: string;
         Everything in it is shared with everyone in it{own ? ', and uses your space' : `, and uses ${f.ownerName.split(' ')[0]}’s space`}.
       </span>
       {canAdd && <NewButtons make={(k) => void newDocInFolder(f, { uid, name: user?.displayName || 'Teacher' }, k).then((id) => open(`/doc/${id}`), () => tell('We couldn’t make the file just now. Check your connection and try again.'))} />}
-      {docs && docs.length > 0 ? <div className="al-grid">{docs.map((d) => <DocCard key={d.id} d={d} among={docs} shared={d.owner !== uid} folders={folders} />)}</div> : <span className="hint fd-none">{docs ? 'Nothing in this folder yet.' : ''}</span>}
+      {docs && docs.length > 0 ? <DocGrid docs={docs} uid={uid} from="Shared folders" folders={folders} /> : <span className="hint fd-none">{docs ? 'Nothing in this folder yet.' : ''}</span>}
       {own && (
         <button type="button" className="btn link small set-danger fd-del" onClick={() => { const inside = docs ?? []; void Promise.all(inside.map((d) => moveToFolder(d, null))).then(() => removeFolder(f)).then(() => (onBack(), showUndo(`Deleted the folder “${f.name}”. The files in it stay in your documents.`, () => restoreFolder(f, inside))), () => tell('We couldn’t delete that folder just now. Check your connection and try again.')); }}>
           Delete the folder
@@ -353,12 +347,12 @@ export function FileDocs({ uid, mode }: { uid: string; mode: 'folders' | 'shared
   const allFolders = [...(folders.mine ?? []), ...(folders.withMe ?? [])].filter((f) => !(f as { org?: string }).org);
   const open = allFolders.find((f) => f.id === openId);
   const setOpen = (id: string) => setQs((q) => (id ? q.set('folder', id) : q.delete('folder'), q), { replace: true });
+  const picks = usePicks(allFolders.map((f) => f.id), (k) => setOpen(k), mode === 'folders' && !open);
   if (mode === 'shared') {
     const list = (withMe ?? []).filter((d) => !d.folder);
     return list.length ? (
       <section className="fd">
-        <h2 className="fd-h">Files shared with you</h2>
-        <div className="al-grid">{list.map((d) => <DocCard key={d.id} d={d} among={list} shared />)}</div>
+        <DocGrid docs={list} uid={uid} from="Shared with me" heading={<h2 className="fd-h">Files shared with you</h2>} />
       </section>
     ) : null;
   }
@@ -369,20 +363,9 @@ export function FileDocs({ uid, mode }: { uid: string; mode: 'folders' | 'shared
         <h1 className="page-title">Shared folders</h1>
       </div>
       <span className="hint">A shared folder is shared with everyone in it: colleagues, or learners for documents and slides. Everything in it uses the owner’s space.</span>
+      <PickHow />
       <div className="fd-folders">
-        {allFolders.map((f) => (
-          <button key={f.id} type="button" className="fd-folder" onClick={() => setOpen(f.id)}>
-            <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M3.5 7.5A1.5 1.5 0 0 1 5 6h4l2 2h8a1.5 1.5 0 0 1 1.5 1.5v8A1.5 1.5 0 0 1 19 19H5a1.5 1.5 0 0 1-1.5-1.5z" fill="currentColor" />
-              <circle cx="15.5" cy="13" r="1.8" fill="#fff" />
-              <path d="M12.6 17c.4-1.6 1.6-2.4 2.9-2.4s2.5.8 2.9 2.4" stroke="#fff" strokeWidth="1.3" fill="none" />
-            </svg>
-            <span>
-              <b>{f.name}</b>
-              <span className="hint">{f.owner === uid ? `${Object.keys(f.members ?? {}).length ? `Shared with ${Object.keys(f.members).length}` : 'Only you'}` : `From ${f.ownerName}`}</span>
-            </span>
-          </button>
-        ))}
+        {allFolders.map((f) => <FolderTile key={f.id} id={f.id} name={f.name} picks={picks} note={f.owner === uid ? (Object.keys(f.members ?? {}).length ? `Shared with ${Object.keys(f.members).length}` : 'Only you') : `From ${f.ownerName}`} menu={() => [{ label: 'Open', icon: 'folder', onClick: () => setOpen(f.id) }]} />)}
         <button type="button" className="fd-folder fd-folder-new" onClick={async () => setOpen(await newFolder({ uid, name: user?.displayName || 'Teacher' }, 'Shared folder'))}>
           <span>+ New shared folder</span>
         </button>
@@ -439,40 +422,11 @@ export function ArchiveDocs({ uid }: { uid: string }) {
           <span className="hint">{lib.docs.length ? 'Try another search or class.' : 'Shared documents and slides you add to a task appear here.'}</span>
         </div>
       ) : (
-        <div className="al-grid">
-          {shown.map((d) => (
-            <button key={d.classId + d.key} type="button" className="al-doc" style={{ ['--cc' as string]: color(d.classId) }} onClick={() => setOpen(d)}>
-              <span className={'al-doc-art k-' + d.kind}>
-                {d.kind === 'slides' ? (
-                  <>
-                    <i />
-                    <i />
-                    <b />
-                  </>
-                ) : (
-                  <>
-                    <em />
-                    <em />
-                    <em />
-                    <em className="short" />
-                  </>
-                )}
-              </span>
-              <span className="al-doc-t">
-                <b>{d.title}</b>
-                <span className="al-meta">
-                  <span className="al-cls">
-                    <i />
-                    {d.className}
-                  </span>
-                  <span>{d.kind === 'slides' ? 'Slides' : 'Collab document'}</span>
-                  <span>{SCOPE[d.scope] ?? ''}</span>
-                </span>
-                <span className="hint">{d.uses.length ? `In ${d.uses.map((u) => `${u.itemTitle} · ${u.title}`).slice(0, 2).join('; ')}${d.uses.length > 2 ? ` and ${d.uses.length - 2} more` : ''}` : 'Not in a task now'}</span>
-              </span>
-            </button>
-          ))}
-        </div>
+        <TileGrid items={shown.map((d) => ({
+          id: d.classId + d.key, name: d.title, open: () => setOpen(d),
+          icon: <FileIcon kind={d.kind} size={20} />, preview: <FilePreview p={{ kind: d.kind, title: d.title, colour: color(d.classId) }} />,
+          note: [d.className, SCOPE[d.scope], d.uses.length ? `In ${d.uses[0].itemTitle}${d.uses.length > 1 ? ` and ${d.uses.length - 1} more` : ''}` : 'Not in a task now'].filter(Boolean).join(' · '),
+        }))} />
       )}
       {sharing && <ShareDialog what={{ kind: 'doc', title: sharing.title, src: { classId: sharing.classId, docKey: sharing.key, docKind: sharing.kind } }} onClose={() => setSharing(null)} />}
       {open && c && (

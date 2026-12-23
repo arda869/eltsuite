@@ -41,10 +41,10 @@ export async function saving(s, base) {
   await p.getByLabel('Video name').fill('First change'); await back.click(); await btn(p, 'Keep editing').click();
   assert.equal(await p.getByLabel('Video name').inputValue(), 'First change'); await saved(p, 'Unsaved changes');
   await back.click(); await p.getByText('You have changes that aren’t saved yet').waitFor(); await btn(p, 'Discard changes').click(); await p.waitForURL('**/media'); assert.equal((await projects(p))[copy].title, 'Market for beginners');
-  await p.locator('.af-open', { hasText: 'Market for beginners' }).click(); await saved(p, '· Saved');
+  await p.locator('.af-open', { hasText: 'Market for beginners' }).dblclick(); await saved(p, '· Saved');
   await p.getByLabel('Video name').fill('Second change'); await p.goBack(); await btn(p, 'Save and leave').click(); await p.locator('.af-open', { hasText: 'Second change' }).waitFor(); assert.equal((await projects(p))[copy].title, 'Second change');
   // Discard changes goes back to what was saved, after asking.
-  await p.locator('.af-open', { hasText: 'Second change' }).click(); await saved(p, '· Saved');
+  await p.locator('.af-open', { hasText: 'Second change' }).dblclick(); await saved(p, '· Saved');
   await p.getByLabel('Video name').fill('Third change'); await choose(p, 'File', 'Discard changes');
   await p.getByText('The video goes back to how it was when you last saved. You can’t undo this.').waitFor();
   await btn(p, 'Keep editing').click(); assert.equal(await p.getByLabel('Video name').inputValue(), 'Third change');
@@ -54,7 +54,7 @@ export async function saving(s, base) {
   await p.waitForFunction(() => /video\/[\w-]{8,}$/.test(location.pathname)); assert(await btn(p, 'Undo').isEnabled()); assert.equal(await clips(p).count(), 1); await p.keyboard.press('Control+z'); assert.equal(await clips(p).count(), 0); await p.keyboard.press('Control+y'); await p.keyboard.press('Control+s'); await saved(p, '· Saved');
   // The list, with Videos chosen, opens another project.
   await choose(p, 'File', 'Open from the list…'); await p.waitForURL('**/media?show=videos'); assert.equal(await p.getByRole('radio', { name: /^Videos/ }).getAttribute('aria-checked'), 'true');
-  await p.locator('.af-open', { hasText: 'Market day' }).click(); await p.waitForURL('**/media/video/trip'); await saved(p, '· Saved'); assert.equal(await clips(p).count(), 4);
+  await p.locator('.af-open', { hasText: 'Market day' }).dblclick(); await p.waitForURL('**/media/video/trip'); await saved(p, '· Saved'); assert.equal(await clips(p).count(), 4);
 }
 
 export async function features(s, base, axe, out) {

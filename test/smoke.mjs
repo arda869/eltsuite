@@ -9,6 +9,7 @@ import {documentSharing} from './document-sharing.mjs';
 import {roomsJourneys} from './rooms-journeys.mjs';
 import {standaloneLinksGone} from './standalone-links-gone.mjs';
 import {startPagesLook,startPagesFiles,startPagesTemplates} from './start-pages.mjs';
+import { filesSelect } from './files-select.mjs';
 import {resourcesLayout,fieldCut} from './resources-layout.mjs';
 import { abCopies, explainWords, largerPrint, pictureAndCode, smallerFile, printSavers } from './pdf-tools-more.mjs';
 import { cleanScan, editRefused, editTogether, editWords, pdfList, teacherTools } from './pdf-edit-journey.mjs';
@@ -3266,7 +3267,7 @@ const J = {
     for (const layout of ['Icons', 'List']) {
       await p.getByRole('radiogroup', { name: 'View' }).getByRole('radio', { name: layout }).click();
       const row = p.locator('[data-sel]').filter({ hasText: 'At the beach' }).first();
-      await row.click();
+      await row.dblclick();
       await view('At the beach').getByRole('img', { name: 'At the beach' }).waitFor();
       if (p.url() !== at || s.ctx.pages().length !== 1) throw Error(`${layout}: the picture opened somewhere else.`);
       // As large as fits, and all of it.
@@ -3277,7 +3278,7 @@ const J = {
       if (!await row.evaluate((el) => el.contains(document.activeElement) || el === document.activeElement)) throw Error(`${layout}: focus didn’t go back to the picture’s row.`);
     }
     // The pictures in the list, either side: the buttons and the arrow keys.
-    await p.locator('[data-sel]').filter({ hasText: 'At the beach' }).first().click();
+    await p.locator('[data-sel]').filter({ hasText: 'At the beach' }).first().dblclick();
     await view('At the beach').getByText('1 of 4').waitFor();
     await axe(p, 'A picture from My Files', A11Y_FOUND);
     if (!await view('At the beach').getByRole('button', { name: 'Previous picture' }).isDisabled()) throw Error('There is a picture before the first.');
@@ -3315,11 +3316,11 @@ const J = {
 
     // My Files’ start page, Shared with me, and Search.
     await p.goto(`${BASE}/my-files`);
-    await p.getByRole('button', { name: 'Sunset in the park', exact: true }).first().click();
+    await p.getByRole('row', { name: 'Sunset in the park', exact: true }).first().dblclick();
     await view('Sunset in the park').getByRole('img').waitFor();
     await p.keyboard.press('Escape');
     await p.goto(`${BASE}/my-files?show=shared`);
-    await p.getByRole('link', { name: /Market in Izmir/ }).click();
+    await p.getByRole('link', { name: /Market in Izmir/ }).dblclick();
     await view('Market in Izmir').getByRole('img').waitFor();
     if (await view('Market in Izmir').getByRole('button', { name: 'Share' }).count()) throw Error('A colleague’s picture offers Share.');
     await p.keyboard.press('Escape');
@@ -5027,21 +5028,21 @@ const J = {
     };
     // A folder: there and back with the mark, then with the browser.
     await p.goto(`${BASE}/my-files?show=files`);
-    await p.locator('.ma-fcard', { hasText: 'Holidays' }).click(); await p.locator('.ma-fcard', { hasText: 'Spain' }).click();
+    await p.locator('.ma-fcard', { hasText: 'Holidays' }).dblclick(); await p.locator('.ma-fcard', { hasText: 'Spain' }).dblclick();
     const card = p.locator('.ma-card:not(.ma-fcard)', { hasText: 'Trip notes' });
-    await card.click(); await inFile('Spain', 'A folder'); await mark.click(); await card.waitFor();
-    await card.click(); await inFile('Spain', 'A folder'); await p.goBack(); await card.waitFor();
+    await card.dblclick(); await inFile('Spain', 'A folder'); await mark.click(); await card.waitFor();
+    await card.dblclick(); await inFile('Spain', 'A folder'); await p.goBack(); await card.waitFor();
     // Its box chooses it, without opening it.
     await card.hover(); await p.getByRole('checkbox', { name: 'Choose Trip notes' }).click(); await see(p, '.ma-selbar', 'the bar for chosen files');
     if (!p.url().includes('/my-files')) throw Error('Choosing a file should not open it.');
-    // Ctrl or ⌘ click and the middle button: a new tab, and this one stays.
-    for (const how of [{ modifiers: ['ControlOrMeta'] }, { button: 'middle' }]) {
-      const [tab] = await Promise.all([s.ctx.waitForEvent('page'), card.click(how)]);
+    // Ctrl or ⌘ with Enter, and the middle button: a new tab, and this one stays. (Ctrl click chooses more: test/files-select.mjs.)
+    for (const go of [() => card.locator('[data-main]').press('ControlOrMeta+Enter'), () => card.click({ button: 'middle' })]) {
+      const [tab] = await Promise.all([s.ctx.waitForEvent('page'), go()]);
       await tab.waitForURL(`**/doc/${id}`); await tab.close();
       if (!p.url().includes('/my-files')) throw Error('A new tab should leave My Files where it is.');
     }
     // An app’s list and Home.
-    await p.goto(`${BASE}/collab`); await p.locator('.af-open', { hasText: 'Trip notes' }).click(); await inFile('Collab', 'An app'); await mark.click(); await p.waitForURL('**/collab');
+    await p.goto(`${BASE}/collab`); await p.locator('.af-open', { hasText: 'Trip notes' }).dblclick(); await inFile('Collab', 'An app'); await mark.click(); await p.waitForURL('**/collab');
     await p.goto(`${BASE}/`); await p.locator(`a[href="/doc/${id}"]`).first().click(); await inFile('Home', 'Home'); await p.goBack(); await p.waitForURL(`${BASE}/`);
     // Search: coming back finds the same words.
     const box = p.locator('.sp-input');
@@ -5053,7 +5054,7 @@ const J = {
     // An address opened by itself goes to the file’s app; a title half typed is kept on Back.
     await p.goto(`${BASE}/doc/${id}`); await p.locator('.ProseMirror').waitFor();
     if (!/Back to Collab/.test(await mark.getAttribute('aria-label'))) throw Error('With nowhere to go back to, the mark goes to the file’s app.');
-    await p.goto(`${BASE}/collab`); await p.locator('.af-open', { hasText: 'Trip notes' }).click(); await inFile('Collab', 'An app');
+    await p.goto(`${BASE}/collab`); await p.locator('.af-open', { hasText: 'Trip notes' }).dblclick(); await inFile('Collab', 'An app');
     await p.locator('.dp-title').first().fill('Trip notes, day two'); await p.goBack(); await see(p, '.af-open:has-text("Trip notes, day two")', 'the new title, saved on leaving');
     return s;
   },
@@ -5069,9 +5070,9 @@ const J = {
     const row = p.locator('.af-open', { hasText: 'Station' }), name = p.locator('.daw').getByLabel('Name', { exact: true });
     const mute = p.getByRole('button', { name: /^Mute/ }).first();
     // Nothing changed: Back just goes back.
-    await row.click(); await p.waitForURL(`**/media/recording/${id}`); await name.waitFor(); await mute.waitFor(); await p.goBack(); await row.waitFor();
+    await row.dblclick(); await p.waitForURL(`**/media/recording/${id}`); await name.waitFor(); await mute.waitFor(); await p.goBack(); await row.waitFor();
     // Something changed: it asks, stays when told to, and saves before it leaves.
-    await row.click(); await name.waitFor(); await mute.click(); await p.goBack();
+    await row.dblclick(); await name.waitFor(); await mute.click(); await p.goBack();
     await p.getByRole('button', { name: 'Keep editing' }).click(); await name.waitFor();
     if (!p.url().includes(`/media/recording/${id}`)) throw Error('Keep editing should stay in the editor, at its address.');
     await p.goBack(); await p.getByRole('button', { name: 'Save and leave' }).click(); await p.waitForURL('**/media', { timeout: 60000 }); await row.waitFor();
@@ -5107,7 +5108,7 @@ const J = {
     }
     for (const [old, now] of [['Personal files', 'My Files']]) { await search(old); await p.waitForFunction((n) => document.querySelector('.sp-title')?.textContent === n, now); await p.keyboard.press('Escape'); }
     // Ctrl+K in a document: a link with words selected, Search without. The apps grid is there too.
-    await p.locator('.af-open', { hasText: 'Market day doc' }).click(); const text = p.locator('.ProseMirror').first(); await text.click(); await p.keyboard.type('Bring a list');
+    await p.locator('.af-open', { hasText: 'Market day doc' }).dblclick(); const text = p.locator('.ProseMirror').first(); await text.click(); await p.keyboard.type('Bring a list');
     if (await p.locator('.apps-grid-btn').count() !== 1) throw Error('A file should have the apps grid.');
     await p.keyboard.press('ControlOrMeta+k'); await p.locator('.sp-input').waitFor(); await p.keyboard.press('Escape'); await p.locator('.sp-input').waitFor({ state: 'detached' });
     await text.click(); await p.keyboard.press('ControlOrMeta+a'); await p.keyboard.press('ControlOrMeta+k'); await p.waitForTimeout(600);
@@ -5197,6 +5198,7 @@ const J = {
     await p.setViewportSize({ width: 768, height: 1024 }); await p.waitForTimeout(300);
     return s;
   },
+  'My Files: a click chooses, two clicks or Enter open, Ctrl and Shift choose more, and on touch a tap opens and holding chooses': async (b) => { const s = await session(b); await filesSelect(s, b, BASE, axe, A11Y_FOUND); return s; },
   'My Files on phones: a list, ⋮ opens an action sheet, and + makes something': async (b) => {
     const s = await session(b);
     await s.p.evaluate(() => {
@@ -6909,8 +6911,8 @@ const J = {
     await s.p.goto(`${BASE}/archive?show=files`);
     await see(s.p, '.ma-card', 'the files in Files');
     await axe(s.p, 'Files', A11Y_FOUND);
-    // Opening a file again, with a click, in this tab.
-    await s.p.locator('.ma-files .ma-card:has-text("flashcards")').first().click();
+    // Opening a file again, with a double click, in this tab.
+    await s.p.locator('.ma-files .ma-card:has-text("flashcards")').first().dblclick();
     await see(s.p, 'text=No cards yet. Add your first words.', 'flashcards opened from Files');
     return s;
   },

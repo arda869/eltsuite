@@ -1,16 +1,17 @@
-import { useRef, useState, type ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { Chevron } from '../components/Chevron';
-import { FileIcon, FolderIcon, kindColour, type FileKind } from '../components/FileIcon';
-import { openMenuAt, type MenuItem } from '../components/ContextMenu';
+import { FileTile, FolderTile, PickHow } from '../components/FileTile';
+import { FileIcon, kindColour, type FileKind } from '../components/FileIcon';
+import { openMenu, openMenuAt, type MenuItem } from '../components/ContextMenu';
 import { UiIcon } from '../components/UiIcon';
 import { formatBytes } from '../lib/archive';
 import { useDismiss } from '../lib/useDismiss';
-import type { Click } from '../lib/openFile';
+import type { Picks } from '../lib/filePicks';
 import './files-home.css';
 
-// My Files' Home (SOW-029, 14): the start page. Folders you use, then the files for this week, each with
-// the reason it is there in teacher terms. The tools row (FileFilters) is the same control in Home and in
+// My Files' Home (SOW-029, 14): the start page. Folders you use, then suggested files (this week's lessons first,
+// then the latest), each with the reason it is there in teacher terms, then things to make. The tools row (FileFilters) is the same control in Home and in
 // the My Files folders, so the files list filters the same way in both.
 
 // ---------------------------------------------------------------- filters
@@ -125,78 +126,56 @@ export function ahead(t: number, now = Date.now()) {
 }
 
 // ---------------------------------------------------------------- what Home shows
-export type HomeFolder = { path: string; name: string; where: string; colour: string; locked: boolean; onOpen: () => void; onMenu: (el: HTMLElement) => void };
+type Drag = React.ComponentProps<typeof FileTile>['drag'];
+export type HomeFolder = { path: string; name: string; where: string; locked: boolean; over: boolean; menu: () => MenuItem[]; drag: Drag };
 export type Preview = { kind: FileKind; sub?: string; title: string; colour: string; img?: string; caption?: string };
 export type HomeFile = {
-  key: string; name: string; kindLabel: string; kind: FileKind; sub?: string;
+  key: string; name: string; /** The box it is renamed in. */ title?: ReactNode; kindLabel: string; kind: FileKind; sub?: string;
   reason: string; owner: string; ownerInitials: string; mine: boolean; location: string;
-  preview: Preview; starred: boolean;
-  onOpen: (e: Click) => void; onMenu: (el: HTMLElement) => void; onContext: (e: React.MouseEvent) => void;
+  preview: Preview; marks?: ReactNode; starred: boolean; menu: () => MenuItem[]; drag: Drag;
 };
 
-export function HomeView({ head, make, tools, folders, files, view, ready, empty }: { head: ReactNode; make?: ReactNode; tools: ReactNode; folders: HomeFolder[]; files: HomeFile[]; view: 'grid' | 'list'; ready: boolean; empty: ReactNode }) {
-  // A click anywhere on a file but its ⋮ opens it; a double click (a habit from folders) still opens it once.
-  const last = useRef({ key: '', at: 0 });
-  const open = (f: HomeFile, e: React.MouseEvent) => {
-    if ((e.target as HTMLElement).closest('.fh-more')) return;
-    const t = Date.now();
-    if (last.current.key === f.key && t - last.current.at < 800) return;
-    last.current = { key: f.key, at: t };
-    f.onOpen(e);
-  };
-  const opens = (f: HomeFile) => ({ onClick: (e: React.MouseEvent) => open(f, e), onAuxClick: (e: React.MouseEvent) => e.button === 1 && open(f, e) });
+export function HomeView({ head, make, tools, picks, folders, files, view, ready, empty, all }: { head: ReactNode; make?: ReactNode; tools: ReactNode; picks: Picks; folders: HomeFolder[]; files: HomeFile[]; view: 'grid' | 'list'; ready: boolean; empty: ReactNode; /** The way to every file. */ all: ReactNode }) {
+  const avatar = (f: HomeFile) => <span className={'fh-av' + (f.mine ? ' me' : '')} aria-hidden="true">{f.ownerInitials}</span>;
   return (
     <>
       {head}
-      {make}
       {tools}
+      <PickHow />
       {folders.length > 0 && (
         <section className="fh-sec" aria-labelledby="fh-folders">
           <h2 className="fh-kick" id="fh-folders">Folders you use</h2>
-          <div className="fh-folders">
-            {folders.map((f) => (
-              <div key={f.path} className="fh-folder" style={{ ['--accent' as string]: f.colour }}>
-                <button type="button" className="fh-folder-open" onClick={f.onOpen}>
-                  <FolderIcon size={30} locked={false} />
-                  <span className="fh-folder-t">
-                    <b>{f.name}</b>
-                    <small>{f.where}</small>
-                  </span>
-                </button>
-                <button type="button" className="fh-more" aria-label={`More for ${f.name}`} aria-haspopup="menu" onClick={(e) => f.onMenu(e.currentTarget)}>
-                  <UiIcon name="more" size={16} />
-                </button>
-              </div>
-            ))}
+          <div className="ftile-folders">
+            {folders.map((f) => <FolderTile key={f.path} id={'f:' + f.path} name={f.name} picks={picks} note={f.where} locked={f.locked} over={f.over} menu={f.menu} drag={f.drag} />)}
           </div>
         </section>
       )}
-      <section className="fh-sec" aria-labelledby="fh-week">
-        <h2 className="fh-kick" id="fh-week">Files for this week</h2>
+      <section className="fh-sec" aria-labelledby="fh-files">
+        <div className="fh-sec-h"><h2 className="fh-kick" id="fh-files">Suggested files</h2>{files.length > 0 && all}</div>
         {!files.length ? (
           ready ? empty : <p className="hint" role="status">One moment…</p>
         ) : view === 'list' ? (
-          <div className="fh-table" role="table" aria-label="Files for this week">
+          <div className="fh-table" role="grid" aria-multiselectable="true" aria-labelledby="fh-files">
             <div className="fh-tr fh-th" role="row">
               <span role="columnheader">Name</span>
               <span role="columnheader">Why it’s here</span>
               <span role="columnheader">Owner</span>
               <span role="columnheader">Location</span>
-              <span role="columnheader" aria-label="More" />
+              <span role="columnheader"><span className="sr-only">More</span></span>
             </div>
             {files.map((f) => (
-              <div key={f.key} className="fh-tr" role="row" tabIndex={0} {...opens(f)} onKeyDown={(e) => e.key === 'Enter' && e.target === e.currentTarget && f.onOpen(e.ctrlKey || e.metaKey ? { metaKey: true, ctrlKey: true, button: 0 } : null)} onContextMenu={f.onContext}>
-                <span role="cell" className="fh-name">
+              <div key={f.key} className={'fh-tr' + (picks.sel.has(f.key) ? ' chosen' : '')} role="row" tabIndex={0} data-sel={f.key} aria-selected={picks.sel.has(f.key)} aria-label={f.name} {...(f.title ? {} : picks.press(f.key))} onContextMenu={picks.menu(f.key, (e) => openMenu(e, f.menu()))} {...f.drag}>
+                <span role="gridcell" className="fh-name">
                   <FileIcon kind={f.kind} size={24} sub={f.sub} />
-                  <button type="button" className="fh-link">{f.name}</button>
+                  {f.title ?? <b className="ftile-name" title={f.name}>{f.name}</b>}
                   {f.starred && <span className="ma-star" aria-label="Starred" role="img"><UiIcon name="star" size={13} /></span>}
                   <em>{f.kindLabel}</em>
                 </span>
-                <span role="cell" className="fh-why">{f.reason}</span>
-                <span role="cell" className="fh-own">{f.mine ? 'me' : <><span className="fh-av" aria-hidden="true">{f.ownerInitials}</span>{f.owner}</>}</span>
-                <span role="cell" className="fh-loc"><UiIcon name="folder" size={15} />{f.location}</span>
-                <span role="cell" className="fh-mo">
-                  <button type="button" className="fh-more" aria-label={`More for ${f.name}`} aria-haspopup="menu" onClick={(e) => f.onMenu(e.currentTarget)}>
+                <span role="gridcell" className="fh-why">{f.reason}</span>
+                <span role="gridcell" className="fh-own">{f.mine ? 'me' : <>{avatar(f)}{f.owner}</>}</span>
+                <span role="gridcell" className="fh-loc"><UiIcon name="folder" size={15} />{f.location}</span>
+                <span role="gridcell" className="fh-mo">
+                  <button type="button" className="ftile-more" aria-label={`More for ${f.name}`} aria-haspopup="menu" onClick={(e) => openMenuAt(e.currentTarget, f.menu())}>
                     <UiIcon name="more" size={18} />
                   </button>
                 </span>
@@ -204,28 +183,12 @@ export function HomeView({ head, make, tools, folders, files, view, ready, empty
             ))}
           </div>
         ) : (
-          <div className="fh-cards">
-            {files.map((f) => (
-              <article key={f.key} className="fh-card" onContextMenu={f.onContext} {...opens(f)}>
-                <div className="fh-card-h">
-                  <FileIcon kind={f.kind} size={20} sub={f.sub} />
-                  <button type="button" className="fh-link" title={f.name}>{f.name}</button>
-                  <button type="button" className="fh-more" aria-label={`More for ${f.name}`} aria-haspopup="menu" onClick={(e) => f.onMenu(e.currentTarget)}>
-                    <UiIcon name="more" size={16} />
-                  </button>
-                </div>
-                <button type="button" className="fh-prev-btn" tabIndex={-1} aria-hidden="true">
-                  <FilePreview p={f.preview} />
-                </button>
-                <div className="fh-card-f">
-                  <span className={'fh-av' + (f.mine ? ' me' : '')} aria-hidden="true">{f.ownerInitials}</span>
-                  <span className="fh-card-why">{f.reason}</span>
-                </div>
-              </article>
-            ))}
+          <div className="ftile-grid">
+            {files.map((f) => <FileTile key={f.key} id={f.key} name={f.name} title={f.title} picks={picks} menu={f.menu} drag={f.drag} icon={<FileIcon kind={f.kind} size={20} sub={f.sub} />} preview={<FilePreview p={f.preview} />} marks={f.marks} lead={avatar(f)} note={f.reason} />)}
           </div>
         )}
       </section>
+      {make && <div className="fh-sec fh-make">{make}</div>}
     </>
   );
 }
