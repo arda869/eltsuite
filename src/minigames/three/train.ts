@@ -92,7 +92,7 @@ export function trainWorld(stage: Stage): World {
   fox.scale.setScalar(0.47); fox.position.set(0.42, 0.62, 0.02); fox.rotation.y = -0.35; fox.arms('cheer');
   engine.add(eng, ...engWheels, fox); scene.add(engine);
   const ENGINE = 1.95;
-  const puffs = Array.from({ length: 9 }, () => { const p = new T.Mesh(kit.ball, kit.mat('#ffffff', { rough: 1, coat: 0, glow: '#ffffff', glowBy: 0.15, opacity: 0.85 })); p.visible = false; scene.add(p); return { p, q: 9, from: new T.Vector3() }; });
+  const puffs = Array.from({ length: 9 }, () => { const p = new T.Mesh(kit.sph, kit.mat('#ffffff', { rough: 1, coat: 0, glow: '#ffffff', glowBy: 0.15, opacity: 0.85 })); p.visible = false; scene.add(p); return { p, q: 9, from: new T.Vector3() }; });
   let puffAt = 0, nextPuff = 0;
   const puff = (n = 1) => { for (let i = 0; i < n; i++) { const s = puffs[puffAt++ % puffs.length]; s.q = -i * 0.12; s.from.set(engine.position.x - 0.55 * unit, engine.position.y + 1.25 * unit, engine.position.z); } };
   const confetti = kit.confetti(api.calm ? 0 : 34); scene.add(confetti);
@@ -217,7 +217,7 @@ export function trainWorld(stage: Stage): World {
       clock.rotation.z = still && !over && left < 0.2 && RUSH ? Math.sin(g * 16) * 0.05 : 0;
       if (still && g > nextPuff) { nextPuff = g + (over === 'right' || over === 'late' ? 0.22 : left < 0.2 ? 0.6 : 1.7); puff(1); }
       pose(dt); confetti.tick(dt);
-      puffs.forEach((s) => { s.q += dt; const k = s.q / 1.5; s.p.visible = k > 0 && k < 1; if (s.p.visible) { s.p.position.set(s.from.x + k * 0.7, s.from.y + k * 1.5, s.from.z); s.p.scale.setScalar(unit * (0.1 + 0.22 * Math.sin(Math.min(1, k * 1.25) * Math.PI))); } });
+      puffs.forEach((s) => { s.q += dt; const k = s.q / 1.5; s.p.visible = k > 0 && k < 1; if (s.p.visible) { s.p.position.set(s.from.x - k * 0.3, s.from.y + k * 1.5, s.from.z); s.p.scale.setScalar(unit * (0.1 + 0.22 * Math.sin(Math.min(1, k * 1.25) * Math.PI))); } });
     },
     dispose: () => pie.geometry.dispose(),
   };
