@@ -47,7 +47,7 @@ try {
  },PAGE);
  const settled=async()=>{let last=null;for(let i=0;i<40;i++){const m=await measure();if(m&&last&&m.text===last.text&&m.height===last.height&&m.top===last.top&&i>=3)return m;last=m;await p.waitForTimeout(250);}return last;};
  const docOf=()=>p.evaluate((PAGE)=>JSON.stringify(document.querySelector(PAGE)?.editor?.getJSON()??null),PAGE);
- const rows=[],skipped=[];
+ const rows=[],skipped=[];const controls=[];
  for(const {kind,skip,content,at} of d.list){
   if(skip){skipped.push(`${kind} (${skip})`);continue;}
   const safe=kind.replace(/\W+/g,'-'),errs=errors.length;
@@ -79,6 +79,8 @@ try {
   await p.mouse.click(point.x,point.y);await p.waitForTimeout(400);await p.mouse.move(700,890);
   const after=await settled(),bar=await p.locator('.el-quick').count();
   if(!after){rows.push({kind,fault:'nothing shows after the click'});continue;}
+  // LOOK_CONTROLS=file lists the choices each chosen element still shows on the page itself (a sweep, not a check).
+  if(process.env.LOOK_CONTROLS){const found=await p.evaluate((PAGE)=>{const out=[];const seen=root=>{for(const e of root.querySelectorAll('select, [role="radiogroup"], [role="combobox"], input[type="checkbox"], input[type="radio"], .seg, .nsel, [aria-haspopup="listbox"]')){if(!e.getClientRects().length||e.closest('.pf-paper'))continue;if(e.parentElement?.closest('[role="radiogroup"], .seg'))continue;out.push((e.getAttribute('aria-label')||e.closest('label')?.innerText||e.innerText||e.className||e.tagName).replace(/\s+/g,' ').trim().slice(0,50));}};const host=document.querySelector(PAGE);if(host)seen(host);return out;},PAGE);controls.push({kind,found});}
   const row={kind,dTop:after.top-before.top,dHeight:after.height-before.height,dWidth:after.width-before.width,sameWords:after.text===before.text,bar:!!bar};
   if(!row.sameWords){let i=0;while(i<before.text.length&&before.text[i]===after.text[i])i++;row.was=before.text.slice(Math.max(0,i-20),i+50);row.now=after.text.slice(Math.max(0,i-20),i+50);}
   row.moved=Math.abs(row.dTop)>3||Math.abs(row.dHeight)>4||Math.abs(row.dWidth)>4;
@@ -95,6 +97,7 @@ try {
  console.log(`\n${bad.length} still switch view:`);for(const r of bad)console.log('  '+line(r));
  if(skipped.length)console.log('\nNot made: '+skipped.join('; '));
  if(process.env.LOOK_JSON)fsn.writeFileSync(process.env.LOOK_JSON,JSON.stringify(rows,null,1));
+ if(process.env.LOOK_CONTROLS)fsn.writeFileSync(process.env.LOOK_CONTROLS,JSON.stringify(controls,null,1));
  if(!ONLY){
   // The lists of those known to switch, and of kinds documents do not hold, may only shrink.
   const known=new Set(STILL_SWITCHES_COLLAB),now=new Set(bad.map(r=>r.kind));

@@ -1,6 +1,6 @@
 import { CommunicativePanel } from '../communicative/ActivityPanel';
 import { isTypedKind } from '../communicative/activityParts';
-import { registerElement, type BarChoice } from './elementKinds';
+import { elementAct, registerElement, type BarChoice } from './elementKinds';
 import { addPartLabel, askActivity, choosePart } from '../communicative/activityParts';
 import { BOARD_SHAPES, boardCount, boardSettingsWith, resizeBoardAt } from '../communicative/BoardPanel';
 import { applyGridAt } from '../communicative/activityEdits';
@@ -15,10 +15,13 @@ import { ACTIVITY_LABELS, type ActivityKind } from '../communicative/model';
 registerElement('randomPick', {
   name: 'Random pick',
   within: true,
-  choices: ({ node, update }) => [
-    { type: 'seg', label: 'Show as', value: String(node.attrs.mode ?? 'cards'), options: PICK_MODES.map((m) => ({ value: m.key, label: m.label })), set: (v) => update({ mode: v }) },
+  choices: ({ node, update, pos }) => [
+    { type: 'seg', label: 'Show as', quick: true, value: String(node.attrs.mode ?? 'cards'), options: PICK_MODES.map((m) => ({ value: m.key, label: m.label })), set: (v) => update({ mode: v }) },
+    { type: 'button', label: 'Edit the cards', quick: true, tip: 'Open the cards under it, to type on them and add pictures and questions', run: () => elementAct(pos, 'cards') },
   ],
   Panel: RandomPickPanel,
+  // A new pack has nothing on its cards yet: its settings open, where the cards are typed.
+  empty: (node) => !node.textContent.trim() && node.content.content.every((c) => !String(c.attrs.title ?? '').trim()),
 });
 
 registerElement('communicativeActivity', {

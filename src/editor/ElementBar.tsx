@@ -510,7 +510,8 @@ export function ElementBar({ editor, host, space, skip = [] }: { editor: Editor;
     if (best) { top = best.top; left = best.left; }
     else top = Math.max(ceiling, Math.min(above, floor - h));
     // A block's six dots: a rail outside its ring, in the margin, as tall as the block (at most 28 px).
-    const rail = inline ? stripAt(dom!) : { left: Math.round(box.left - 8 - RAIL_W), top: Math.round(Math.max(box.top, Math.min(box.bottom - 28, (box.top + box.bottom) / 2 - 14))), height: 28 };
+    // Beside a tall block they sit near its top (where the eye starts), not level with its middle.
+    const rail = inline ? stripAt(dom!) : { left: Math.round(box.left - 8 - RAIL_W), top: Math.round(Math.max(box.top, Math.min(box.bottom - 28, box.bottom - box.top > 200 ? Math.max(box.top + 12, Math.min(clipTop + 8, box.bottom - 40)) : (box.top + box.bottom) / 2 - 14))), height: 28 };
     // The six dots keep clear of the handles that fold the panes away.
     if (rail && !inline) {
       for (const t of document.querySelectorAll('.panel-toggle')) {

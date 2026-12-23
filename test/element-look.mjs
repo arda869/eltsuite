@@ -53,7 +53,7 @@ try {
     // Each one under its own name, so the row clicked is never the one before it, on its way out.
     window.__lookN=(window.__lookN??0)+1;const title='Look here '+window.__lookN;await addTask(d.classId,d.itemId,1,'task',{title,instructions:'Do this.',content:{type:'doc',content:made[kind]}});return title;};},{d:{classId:d.classId,itemId:d.itemId},made:d.made});
  };
- const rows=[],skipped=[];
+ const rows=[],skipped=[];const controls=[];
  // What the task shows: its box and its words, as a teacher reads them.
  const measure=which=>p.evaluate((which)=>{
   const host=document.querySelector(which==='rest'?'.lesson-task-surface__preview':'.lesson-task-surface__editor .ProseMirror');if(!host)return null;
@@ -113,6 +113,8 @@ try {
   await p.mouse.click(point.x,point.y);await p.waitForTimeout(400);await p.mouse.move(700,890);
   const after=await settled(),bar=await p.locator('.el-quick').count(),tab=await p.locator('.el-tabs [role="tab"][aria-selected="true"], .el-win .el-name').first().innerText({timeout:500}).catch(()=>'');
   if(!after){rows.push({kind,fault:'nothing shows after the click'});continue;}
+  // LOOK_CONTROLS=file lists the choices each chosen element still shows on the page itself (a sweep, not a check).
+  if(process.env.LOOK_CONTROLS){const found=await p.evaluate((PAGE)=>{const out=[];const seen=root=>{for(const e of root.querySelectorAll('select, [role="radiogroup"], [role="combobox"], input[type="checkbox"], input[type="radio"], .seg, .nsel, [aria-haspopup="listbox"]')){if(!e.getClientRects().length||e.closest('.pf-paper'))continue;if(e.parentElement?.closest('[role="radiogroup"], .seg'))continue;out.push((e.getAttribute('aria-label')||e.closest('label')?.innerText||e.innerText||e.className||e.tagName).replace(/\s+/g,' ').trim().slice(0,50));}};const host=document.querySelector(PAGE);if(host)seen(host);return out;},'.lesson-task-surface__editor .ProseMirror');controls.push({kind,found});}
   const row={kind,dTop:after.top-before.top,dHeight:after.height-before.height,dWidth:after.width-before.width,sameWords:after.text===before.text&&after.boxes.every(b=>!b||before.text.includes(b.replace(/\s+/g,' '))),bar:!!bar,tab:tab.trim()};
   if(!row.sameWords){let i=0;while(i<before.text.length&&before.text[i]===after.text[i])i++;row.was=before.text.slice(Math.max(0,i-20),i+50);row.now=after.text.slice(Math.max(0,i-20),i+50);}
   // The lift is 2 px and the ring stands outside the element: nothing else may move or change size.
@@ -141,6 +143,7 @@ try {
  console.log(`\n${bad.length} still switch view:`);for(const r of bad)console.log('  '+line(r));
  if(skipped.length)console.log('\nNot made: '+skipped.join('; '));
  if(process.env.LOOK_JSON)fsn.writeFileSync(process.env.LOOK_JSON,JSON.stringify(rows,null,1));
+ if(process.env.LOOK_CONTROLS)fsn.writeFileSync(process.env.LOOK_CONTROLS,JSON.stringify(controls,null,1));
  const barFaults=rows.filter(r=>r.barFault);
  console.log(`\nThe small bar offers nothing the settings lack: ${rows.filter(r=>r.bar&&!r.barFault).length} of ${rows.filter(r=>r.bar).length} elements with a small bar`);for(const r of barFaults)console.log('  '+r.kind+': '+r.barFault);
  assert.deepEqual(barFaults.map(r=>r.kind+': '+r.barFault),[],'The small bar and the settings differ');

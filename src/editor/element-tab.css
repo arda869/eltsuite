@@ -106,12 +106,22 @@ body:has(.el-win.el-sheet) :is(.as-strip, .ct > .ct-ask) { position: static; }
 /* Settings opened from the small bar stand at the right, and the page makes room for them: they never cover
    what they change. (Settings that stand there by themselves only do so where the margin is already free.) */
 @media (min-width: 721px) { body:has(> .el-win.el-sheet.is-asked) .dp.k-doc .cd-main.no-side { padding-right: 308px; box-sizing: border-box; } }
+/* The same in a lesson whose right-hand pane is closed: the page makes room, and the settings stand under the tools. */
+@media (min-width: 721px) {
+  body:has(> .el-win.el-sheet.is-asked) .lesson-editor-shell.no-right { padding-right: 308px; box-sizing: border-box; }
+  body:has(.lesson-editor-shell) > .el-win.el-sheet { top: 144px; }
+}
 /* Forms drawn in the settings: one column in the pane's width. */
 .el-form .speak-setup { padding: 12px; border-radius: 12px; }
 .el-form .speak-setup h3 { font-size: 18px; margin: 8px 0; }
 .el-form .speak-setup-grid { grid-template-columns: 1fr; }
-.pick-panel { display: flex; flex-direction: column; gap: 12px; }
-.pick-panel .pick-settings { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; margin: 0; padding: 0; }
-.pick-panel .pick-settings .seg { display: flex; flex-direction: column; align-items: stretch; align-self: stretch; }
-.pick-panel .pick-settings .seg > button { justify-content: flex-start; text-align: left; min-height: 30px; }
-.pick-panel .pick-settings > * { max-width: 100%; flex-wrap: wrap; }
+/* Random pick's settings: short labelled groups, then its cards. */
+.pick-panel .el-sec { display: flex; flex-direction: column; gap: 8px; }
+.pick-panel .el-sec:first-child { padding-top: 0; }
+.pick-panel .el-sec-title { margin: 0; }
+.pick-panel .el-sec-title .hint { margin-left: 4px; font-weight: 500; }
+.pick-panel .pick-look { display: flex; flex-wrap: wrap; gap: 8px; }
+/* On the page it shows what learners see: no line of its own at the left (the chosen element's ring is enough),
+   and its cards only while they are being edited. */
+.ProseMirror.has-el-bar .pick-node { border-left: 0; padding-left: 0; }
+.ProseMirror.has-el-bar .pick-node.pick-cards-hidden > .pick-cards, .ProseMirror.has-el-bar .pick-node.pick-cards-hidden > [data-node-view-content] { display: none; }

@@ -56,7 +56,11 @@ function paperFace(view: ReturnType<NodeViewRenderer>, props: NodeViewRendererPr
   // A click chooses the element and it keeps its printed look. A click on it once it is chosen opens it to be
   // changed where it is; it goes back to paper when the cursor leaves it.
   let entered = false;
-  const sync = () => host.classList.toggle('pf-active', editable() && (focused || (selected && entered)) && !rests());
+  // An element can also ask to be open where it is (Random pick's “Edit the cards”: data-in-place on its view).
+  const asks = () => { const dom = view.dom as HTMLElement; return !!dom.matches?.('[data-in-place]') || !!dom.querySelector?.('[data-in-place]'); };
+  const sync = () => host.classList.toggle('pf-active', editable() && (asks() || ((focused || (selected && entered)) && !rests())));
+  const watch = new MutationObserver(() => sync());
+  watch.observe(edit, { subtree: true, childList: true, attributes: true, attributeFilter: ['data-in-place'] });
   const draw = () => {
     window.clearTimeout(timer);
     timer = window.setTimeout(() => {
@@ -102,7 +106,7 @@ function paperFace(view: ReturnType<NodeViewRenderer>, props: NodeViewRendererPr
       if (paper.contains(mutation.target as globalThis.Node) || mutation.target === host) return true;
       return view.ignoreMutation ? view.ignoreMutation(mutation) : true;
     },
-    destroy() { window.clearTimeout(timer); view.destroy?.(); },
+    destroy() { window.clearTimeout(timer); watch.disconnect(); view.destroy?.(); },
   };
 }
 
