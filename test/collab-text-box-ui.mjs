@@ -19,7 +19,7 @@ await withDocument(async ({ d, editor, text, set, at, menu, shot, print, word, c
   await editor((e) => e.commands.undo()); await until(async () => { const a = await box('We use the present'); return (a.bg === 'rgba(0, 0, 0, 0)' && a.l === 'solid') || a; }, 'undo'); await editor((e) => e.commands.redo());
 
   // 2. One side only.
-  await at('A line under'); await section.getByRole('radio', { name: 'Bottom', exact: true }).click(); await choose('Line', 'Double');
+  await at('A line under'); await section.getByRole('radio', { name: 'Bottom side', exact: true }).click(); await choose('Line', 'Double');
   await until(async () => { const a = await box('A line under'); return (a.b === 'double' && a.t === 'none' && a.l === 'none') || a; }, 'a line under');
   await shot('box-pane');
 

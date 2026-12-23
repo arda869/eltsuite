@@ -14,7 +14,7 @@ export function BoxSection({ editor }: { editor: Editor }) {
   const mixed = edge === undefined, widths = edge && !WIDTHS.includes(edge.w) ? [...WIDTHS, edge.w].sort((a, b) => a - b) : WIDTHS;
   return (
     <PSection title="Borders and shading">
-      <PSeg label="Side" value={side} options={SIDE} set={setSide} />
+      <PSeg label="Side" value={side} options={SIDE} said={(l) => (l === 'All' ? 'All sides' : l + ' side')} set={setSide} />
       <div className="tp-two">
         <Pick label="Line" value={mixed ? undefined : edge?.s ?? 'none'} options={[['none', 'None'], ...LINES.map((l) => [l.k, l.label] as [string, string])]} set={(v) => setBox(editor, side, { edge: v === 'none' ? null : { s: v as Line } })} />
         <Pick label="Thickness" value={mixed ? undefined : String(edge?.w ?? 1)} options={widths.map((w) => [String(w), `${w} pt`])} set={(v) => setBox(editor, side, { edge: { w: Number(v) } })} />
