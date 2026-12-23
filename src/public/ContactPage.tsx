@@ -1,3 +1,4 @@
+import { COMPANY } from './company';
 import { Link } from 'react-router-dom';
 import { INVITATION_REQUEST, LEARN_URL, PublicLayout, SCHOOLS } from './PublicSite';
 import { useSignUpOpen } from '../lib/signup';
@@ -22,6 +23,7 @@ export function ContactPage() {
           <h1>We’d like to hear from you</h1>
           <p>ELT Suite started with a love of English language teaching, and it gets better when teachers talk to us. Ask a question, tell us what isn’t working, or share an idea.</p>
           <p className="ct-mail"><a href={`mailto:${MAIL}`}>{MAIL}</a><span>This opens your email app.</span></p>
+          <p className="ct-post">By post: {COMPANY.name}, {COMPANY.address}</p>
         </header>
         <ul className="ct-ways">
           {ways.map(([h, text, action, href]) => <li key={h}><h2>{h}</h2><p>{text}</p><a href={href}>{action}</a></li>)}
