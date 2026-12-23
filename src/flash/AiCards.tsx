@@ -23,8 +23,8 @@ type Ask = { action: 'ask'; request: string; level: string; count: number };
 type Fill = { action: 'fill'; level: string; want: string[]; cards: { id: string; expression: string; meaning: string; example: string }[] };
 const drafts = () => httpsCallable<Ask | Fill, { cards: (Drafted | Filled)[] }>(getFunctions(app, 'us-central1'), 'flashcardDrafts', { timeout: 120000 });
 
-const LEVELS = ['Pre-A1', 'A1', 'A2', 'B1', 'B2', 'C1', 'C2'];
-const said = (e: unknown, fallback: string) => {
+export const LEVELS = ['Pre-A1', 'A1', 'A2', 'B1', 'B2', 'C1', 'C2'];
+export const said = (e: unknown, fallback: string) => {
   const m = e instanceof Error ? e.message : '';
   return m && !/^internal$/i.test(m) ? m : fallback;
 };
@@ -145,6 +145,14 @@ const WANT: { k: 'meaning' | 'example' | 'picture'; label: string }[] = [
   { k: 'example', label: 'Example sentences' },
   { k: 'picture', label: 'Pictures from Wikimedia Commons' },
 ];
+
+// Meanings and examples for the cards that lack them, shown lightly on the list for the teacher to take or
+// leave (CardList.tsx). The same job as Fill with AI, one credit for up to thirty cards.
+export async function suggestFor(cfg: FlashConfig, cards: Card[], level: string): Promise<Map<string, { meaning?: string; example?: string; find?: string }>> {
+  const noExample = cfg.roles?.example === null;
+  const r = await drafts()({ action: 'fill', level, want: noExample ? ['meaning'] : ['meaning', 'example'], cards: fillable(cfg, cards).filter((c) => !c.meaning || (!noExample && !c.example)) });
+  return new Map((r.data.cards as Filled[]).map((c) => [c.id, { meaning: c.meaning?.trim() || undefined, example: c.example?.trim() || undefined, find: c.picture?.trim() || undefined }]));
+}
 
 // Fill with AI: meanings, examples and pictures for the cards that lack them, each for the teacher to
 // accept. Only the cards' own words are sent.

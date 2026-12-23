@@ -5,7 +5,8 @@ import { db } from '../lib/firebase';
 import { UiIcon } from '../components/UiIcon';
 import { ask } from '../lib/ask';
 import type { Card, FlashConfig } from '../lib/flash';
-import { FlashCard } from './FlashSet';
+import { FlashCard } from './FlashCard';
+import { PractiseSession, sessionReady } from './Session';
 import {
   canSpeak, check, choices, known, learning, listening, listenOf, makeTest, normalise, play, promptOf, revealed, rolesOf, saidKnown, showsFront, shuffle, sidesOf, summarise, targetFirst,
   useProgress, useVoice, withGap, type Accent, type ProgressAt, type ProgressScope, type Ask, type Progress, type Question, type Sides, type Study, type Verdict,
@@ -33,13 +34,13 @@ export const MODES: { k: Mode; label: string; about: string; icon: string }[] = 
   { k: 'review', label: 'Review', about: 'The cards that are due today, spaced out so they stay in your memory.', icon: 'calendar' },
 ];
 
-type Opts = { ask: Ask; starred: boolean; accent: Accent; audio: boolean };
+export type Opts = { ask: Ask; starred: boolean; accent: Accent; audio: boolean };
 const OPTS_KEY = 'll.flashStudy';
 const readOpts = (): Opts => { try { return { ask: 'back', starred: false, accent: 'en-GB', audio: false, ...JSON.parse(localStorage.getItem(OPTS_KEY) || '{}') }; } catch { return { ask: 'back', starred: false, accent: 'en-GB', audio: false }; } };
 // The study options as last chosen, so the set page counts due cards as Review will open them.
 export const studyOptions = readOpts;
 
-const Speaker = ({ size = 16 }: { size?: number }) => <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z" /><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12" /></svg>;
+export const Speaker = ({ size = 16 }: { size?: number }) => <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z" /><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12" /></svg>;
 const Chev = () => <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>;
 
 // The ways to study a set. A deck in a lesson or a class passes the ways its teacher chose (modes),
@@ -48,24 +49,30 @@ const Chev = () => <svg width="14" height="14" viewBox="0 0 24 24" fill="none" s
 // what counts as done, so the learner sees what is left.
 // The way “Practise these” opens: one that asks for answers first, so cards can become known.
 const PRACTISE_WITH: Mode[] = ['learn', 'write', 'flashcards', 'spell', 'test', 'match', 'review'];
+// Practice time: the taps and keys while a way of studying is open (saved with a class only).
+export function usePracticeTime(study: Study, on: boolean) {
+  useEffect(() => {
+    if (!on) return;
+    const beat = () => study.active();
+    const hidden = () => { if (document.visibilityState === 'hidden') study.rest(); };
+    const leave = () => study.rest();
+    beat();
+    window.addEventListener('pointerdown', beat, true);
+    window.addEventListener('keydown', beat, true);
+    document.addEventListener('visibilitychange', hidden);
+    window.addEventListener('pagehide', leave);
+    return () => { window.removeEventListener('pointerdown', beat, true); window.removeEventListener('keydown', beat, true); document.removeEventListener('visibilitychange', hidden); window.removeEventListener('pagehide', leave); study.rest(); };
+  }, [on]); // eslint-disable-line react-hooks/exhaustive-deps
+}
+
 export function StudyHub({ set, cfg, cards, owner, start = null, modes, at, scope = 'own', ask: askAs, title, done }: { set: string; cfg: FlashConfig; cards: Card[]; owner: boolean; start?: Mode | null; modes?: Mode[]; at?: ProgressAt; scope?: ProgressScope; ask?: Ask; title?: string; done?: DoneRule }) {
   const study = useProgress(set, at, scope);
   const [mode, setMode] = useState<Mode | null>(start ?? (modes?.length === 1 ? modes[0] : null));
   // Opening the set, then each way of studying, is noted for the teacher (in a class only).
   useEffect(() => { study.opened(mode ?? undefined); }, [mode]); // eslint-disable-line react-hooks/exhaustive-deps
-  // Practice time: the taps and keys while a way of studying is open (saved with a class only).
-  useEffect(() => {
-    if (!mode) return;
-    const on = () => study.active();
-    const hidden = () => { if (document.visibilityState === 'hidden') study.rest(); };
-    const leave = () => study.rest();
-    on();
-    window.addEventListener('pointerdown', on, true);
-    window.addEventListener('keydown', on, true);
-    document.addEventListener('visibilitychange', hidden);
-    window.addEventListener('pagehide', leave);
-    return () => { window.removeEventListener('pointerdown', on, true); window.removeEventListener('keydown', on, true); document.removeEventListener('visibilitychange', hidden); window.removeEventListener('pagehide', leave); study.rest(); };
-  }, [mode]); // eslint-disable-line react-hooks/exhaustive-deps
+  // One session that mixes the ways, on the whole screen (Session.tsx).
+  const [session, setSession] = useState(false);
+  usePracticeTime(study, !!mode || session);
   // The cards behind a count (“6 still learning”), open as a list, and the ones being practised.
   const [bucket, setBucket] = useState<Bucket | null>(null);
   const [subset, setSubset] = useState<{ b: Bucket; ids: string[] } | null>(null);
@@ -117,6 +124,7 @@ export function StudyHub({ set, cfg, cards, owner, start = null, modes, at, scop
     setBucket(null);
     setMode(way);
   };
+  const ready = sessionReady(list.map((m) => m.k), cfg, cards);
   const inOpen = bucket ? inBucket(cards, study.progress, bucket) : [];
   return (
     <MarksOf cfg={cfg} cards={cards}>
@@ -144,7 +152,8 @@ export function StudyHub({ set, cfg, cards, owner, start = null, modes, at, scop
           return <p className="hint st-said">You said you know {counts.said === 1 ? '1 card' : `${counts.said} cards`}.{where ? ` Answer ${counts.said === 1 ? 'it' : 'each one'} right twice in ${where} to make ${counts.said === 1 ? 'it' : 'them'} known.` : ''}</p>;
         })()}
         </div>
-        {counts.due > 0 && list.some((m) => m.k === 'review') && <button type="button" className="btn primary" onClick={() => setMode('review')}>Review {counts.due} due {counts.due === 1 ? 'card' : 'cards'}</button>}
+        {ready && <button type="button" className="btn primary st-go" onClick={() => setSession(true)}>Practise</button>}
+        {counts.due > 0 && list.some((m) => m.k === 'review') && <button type="button" className={'btn' + (ready ? '' : ' primary')} onClick={() => setMode('review')}>Review {counts.due} due {counts.due === 1 ? 'card' : 'cards'}</button>}
       </section>
       {bucket && inOpen.length > 0 && (
         <section id="st-bucket" className="st-bucket" aria-label={`${BUCKET_LABEL[bucket]}: ${inOpen.length === 1 ? '1 card' : `${inOpen.length} cards`}`}>
@@ -197,6 +206,7 @@ export function StudyHub({ set, cfg, cards, owner, start = null, modes, at, scop
         )}
       </section>
       {owner && <WhoStudies set={set} total={cards.length} />}
+      {session && <PractiseSession cfg={cfg} cards={pool.length ? pool : cards} all={cards} study={study} opts={opts} ways={list.map((m) => m.k)} title={title} onClose={() => setSession(false)} />}
     </div>
     </MarksOf>
   );
@@ -208,7 +218,7 @@ type ModeProps = { set: string; cfg: FlashConfig; cards: Card[]; all: Card[]; st
 // right” changes the attempt it follows instead of adding another. dir is the side the learner
 // answers with.
 // src labels an answer given in a game (Match): it is kept apart, and never counts as recall.
-function useAttempts(study: Study, mode: Mode, dir: Ask) {
+export function useAttempts(study: Study, mode: Mode, dir: Ask) {
   const sid = useRef(sessionId());
   const n = useRef(0);
   return (card: string, kind: PromptKind, help: Help, out: Attempt['out'], src?: Played): Attempt => {
@@ -218,19 +228,19 @@ function useAttempts(study: Study, mode: Mode, dir: Ask) {
   };
 }
 // A written answer's outcome: a near miss is shown and asked again, never credited.
-const writtenOut = (v: Verdict, typed: string): Attempt['out'] => (v === 'right' ? 'right' : v === 'close' && typed ? 'near' : 'wrong');
+export const writtenOut = (v: Verdict, typed: string): Attempt['out'] => (v === 'right' ? 'right' : v === 'close' && typed ? 'near' : 'wrong');
 
-function StarButton({ on, onClick }: { on: boolean; onClick: () => void }) {
+export function StarButton({ on, onClick }: { on: boolean; onClick: () => void }) {
   return <button type="button" className={'st-star' + (on ? ' on' : '')} aria-pressed={on} aria-label={on ? 'Starred. Remove the star' : 'Star this card'} title={on ? 'Starred' : 'Star'} onClick={(e) => (e.stopPropagation(), onClick())}><UiIcon name="star" size={16} /></button>;
 }
-function SayButton({ s, side, accent }: { s: Sides; side: 'front' | 'back'; accent: Accent }) {
+export function SayButton({ s, side, accent }: { s: Sides; side: 'front' | 'back'; accent: Accent }) {
   const text = side === 'front' ? s.front : s.back, audio = side === 'front' ? s.frontAudio : s.backAudio;
   if (!text && !audio) return null;
   return <button type="button" className="st-say" aria-label="Listen" title="Listen" onClick={(e) => (e.stopPropagation(), play({ text, audio }, accent))}><Speaker /></button>;
 }
 // The side learners see: its picture, its words with their marks, IPA when the side shows the
 // expression, and the example (with the gap when the expression is the answer).
-function Prompt({ s, accent, label }: { s: Sides; accent: Accent; label?: string }) {
+export function Prompt({ s, accent, label }: { s: Sides; accent: Accent; label?: string }) {
   const words = s.front || (s.frontAudio && !s.frontPic && !s.frontCue && !s.frontIpa ? 'Listen' : '');
   return (
     <div className="st-prompt">
@@ -307,7 +317,7 @@ function Flashcards({ cfg, cards, study, opts }: ModeProps) {
   const p = study.progress[c.id];
   return (
     <div className="st-fc">
-      <div className="st-desk">
+      <div className="st-table">
       <div className="st-meter" aria-hidden="true"><i style={{ width: `${(i / list.length) * 100}%` }} /></div>
       <div className={'st-fc-card' + (list.length - i > 2 ? ' more2' : list.length - i > 1 ? ' more1' : '') + (fly ? ' fly-' + fly : '')} key={c.id}>
         <FlashCard cfg={shown} card={c} flipped={flip} onFlip={() => setFlip((f) => !f)} big sides={s ?? undefined} exId={rolesOf(cfg).example} />
@@ -352,7 +362,7 @@ function Written({ answer, rule, onDone, hint }: { answer: string; rule: AnswerR
     </form>
   );
 }
-function Feedback({ verdict, answer, typed, onNext, onOverride, ipa }: { verdict: Verdict; answer: string; typed?: string; onNext: () => void; onOverride?: () => void; ipa?: string }) {
+export function Feedback({ verdict, answer, typed, onNext, onOverride, ipa }: { verdict: Verdict; answer: string; typed?: string; onNext: () => void; onOverride?: () => void; ipa?: string }) {
   const ref = useRef<HTMLButtonElement>(null);
   useEffect(() => ref.current?.focus(), []);
   // A near miss is shown with the difference, but it isn't right: it may be a different word.
@@ -369,7 +379,7 @@ function Feedback({ verdict, answer, typed, onNext, onOverride, ipa }: { verdict
     </div>
   );
 }
-function Options({ options, answer, picked, onPick }: { options: string[]; answer: string; picked: string | null; onPick: (o: string) => void }) {
+export function Options({ options, answer, picked, onPick }: { options: string[]; answer: string; picked: string | null; onPick: (o: string) => void }) {
   useEffect(() => {
     const k = (e: KeyboardEvent) => { if (picked !== null) return; const n = Number(e.key); if (n >= 1 && n <= options.length) onPick(options[n - 1]); };
     window.addEventListener('keydown', k);
@@ -736,7 +746,7 @@ function Spell({ cfg, cards, study, opts }: ModeProps) {
     </div>
   );
 }
-function Letters({ typed, answer }: { typed: string; answer: string }) {
+export function Letters({ typed, answer }: { typed: string; answer: string }) {
   const a = answer.trim(), t = typed.trim();
   return <span className="st-letters" aria-label={`You wrote ${t}. The word is ${a}.`}>{[...a].map((ch, n) => <span key={n} className={t[n] && t[n].toLowerCase() === ch.toLowerCase() ? 'ok' : 'no'}>{ch}</span>)}</span>;
 }
@@ -818,7 +828,7 @@ function Review({ cfg, cards, study, opts }: ModeProps) {
 
 // ------------------------------------------------------------------ the owner's view of progress
 
-function WhoStudies({ set, total }: { set: string; total: number }) {
+export function WhoStudies({ set, total }: { set: string; total: number }) {
   const [rows, setRows] = useState<{ id: string; name: string; known: number; learning: number; said: number; helped: number; alone: number; at: number }[] | null>(null);
   useEffect(() => onSnapshot(collection(db, 'sharedDocs', set, 'study'), (s) => setRows(s.docs.map((d) => {
     const cards = (d.data().cards ?? {}) as Progress;

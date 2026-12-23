@@ -1,18 +1,22 @@
 import './commons-images.css';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { searchPictures, type WebPic } from '../lib/commons';
 
 // Pictures from Wikimedia Commons, in the picture window: search, then choose one. It keeps its credit.
 
-export function CommonsImages({ onPick }: { onPick: (blob: Blob, title: string, credit?: string) => Promise<void> }) {
-  const [q, setQ] = useState('');
+// find: words to look for as the tab opens (a flashcard's own word).
+export function CommonsImages({ onPick, find = '' }: { onPick: (blob: Blob, title: string, credit?: string) => Promise<void>; find?: string }) {
+  const [q, setQ] = useState(find);
   const [pics, setPics] = useState<WebPic[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [searched, setSearched] = useState(false);
+  const form = useRef<HTMLFormElement>(null);
+  useEffect(() => { if (find.trim()) form.current?.requestSubmit(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <section>
       <form
+        ref={form}
         className="commons-form"
         onSubmit={async (e) => {
           e.preventDefault();

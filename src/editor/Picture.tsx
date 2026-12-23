@@ -589,12 +589,13 @@ const savedQuality = (): PicQuality => {
 // pick: the window for one card's picture (src/communicative/CardEditor.tsx). The picture goes to
 // onPick in place of the task, kept private to the activity, and the card's own options (where the
 // picture goes) take the place of size and label.
-export type PicturePick = { title: string; options: ReactNode; onPick: (src: string, about: { alt: string; credit: string }) => void };
+// find: words to look for first, so the window opens on Wikimedia Commons with them typed in.
+export type PicturePick = { title: string; find?: string; options: ReactNode; onPick: (src: string, about: { alt: string; credit: string }) => void };
 export function PictureDialog({ editor, classId, onClose, pick }: { editor?: Editor; classId: string; onClose: () => void; pick?: PicturePick }) {
   const { user, profile } = useAuth();
   // Learners can add pictures to a document they may edit, but AI is for teachers.
   const canMake = profile?.role === 'teacher' && !isProxyTab();
-  const [tab, setTab] = useState<'new' | 'archive' | 'commons' | 'ai'>('archive');
+  const [tab, setTab] = useState<'new' | 'archive' | 'commons' | 'ai'>(pick?.find ? 'commons' : 'archive');
   const [alt, setAlt] = useState('');
   const [size, setSize] = useState<PicSize>('m');
   const [quality, setQualityState] = useState<PicQuality>(savedQuality);
@@ -747,7 +748,7 @@ export function PictureDialog({ editor, classId, onClose, pick }: { editor?: Edi
           </div>
         </>
       ) : tab === 'ai' ? null
-        : tab === 'commons' ? <CommonsImages onPick={fromCommons} />
+        : tab === 'commons' ? <CommonsImages onPick={fromCommons} find={pick?.find} />
         : <ArchivePicker uid={user?.uid} kind="image" multiple={!pick} onPick={fromArchive} busy={!!busy} onUpload={() => setTab('new')} />}
       {/* Kept while the window is open, so a description or a picture being made isn’t lost by looking elsewhere. */}
       {canMake && <div hidden={tab !== 'ai'}><MakePicture onUse={useMade} /></div>}

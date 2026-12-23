@@ -26,31 +26,31 @@
 
 /* Between the two, a long name gives way to the buttons, so the bar stays one line with the menus under it. */
 @media (min-width: 641px) and (max-width: 1100px) {
-  html:root .dp:is(.k-doc, .k-pdf) > .dp-bar > .suite-mark.has-menus { flex: 1 1 0; min-width: 0; }
-  html:root .dp:is(.k-doc, .k-pdf) > .dp-bar > .dp-acts { flex: 0 0 auto; flex-wrap: nowrap; }
-  html:root .dp:is(.k-doc, .k-pdf) > .dp-bar .suite-names { min-width: 0; }
+  html:root .dp:is(.k-doc, .k-pdf, .k-flash) > .dp-bar > .suite-mark.has-menus { flex: 1 1 0; min-width: 0; }
+  html:root .dp:is(.k-doc, .k-pdf, .k-flash) > .dp-bar > .dp-acts { flex: 0 0 auto; flex-wrap: nowrap; }
+  html:root .dp:is(.k-doc, .k-pdf, .k-flash) > .dp-bar .suite-names { min-width: 0; }
 }
 @media (min-width: 641px) and (max-width: 860px) {
-  html:root .dp:is(.k-doc, .k-pdf) > .dp-bar :is(.cd-people, .org-logo) { display: none; }
+  html:root .dp:is(.k-doc, .k-pdf, .k-flash) > .dp-bar :is(.cd-people, .org-logo) { display: none; }
 }
 @media (max-width: 640px) {
   /* The bar: the title, Saved and Share; under them the outline, Menu, the mode, comments, messages and you. */
-  html:root:has(.dp:is(.k-doc, .k-pdf) .suite-mark.has-menus) { --suite-header-height: 96px; }
-  html:root .dp:is(.k-doc, .k-pdf) > .dp-bar:has(> .suite-mark.has-menus) { gap: 8px; row-gap: 0; padding-inline: 12px; align-items: center; }
-  html:root .dp:is(.k-doc, .k-pdf) > .dp-bar::after { content: ''; order: 3; flex: 0 0 100%; height: 0; }
-  html:root .dp:is(.k-doc, .k-pdf) > .dp-bar > .dp-acts, html:root .dp:is(.k-doc, .k-pdf) > .dp-bar > .dp-acts > .dp-slot { display: contents; }
-  html:root .dp:is(.k-doc, .k-pdf) > .dp-bar > .suite-mark.has-menus { order: 1; flex: 1 1 0; min-width: 0; height: 52px; gap: 10px; }
-  html:root .dp:is(.k-doc, .k-pdf) > .dp-bar .suite-names { flex: 1 1 auto; min-width: 0; }
-  html:root .dp:is(.k-doc, .k-pdf) > .dp-bar .suite-mark b.suite-title[class] { flex: 0 1 auto; min-width: 0; max-width: none; overflow: hidden; }
-  html:root .dp:is(.k-doc, .k-pdf) > .dp-bar .suite-note { display: none; }
-  html:root .dp:is(.k-doc, .k-pdf) > .dp-bar .dp-share { order: 2; }
-  html:root .dp:is(.k-doc, .k-pdf) > .dp-bar .cd-navbtn { order: 4; margin-right: 0; }
-  html:root .dp:is(.k-doc, .k-pdf) > .dp-bar > .suite-menu-row { order: 5; flex: 0 0 auto; height: 44px; margin: 0; padding: 0; border: 0; }
-  html:root .dp:is(.k-doc, .k-pdf) > .dp-bar :is(.cd-mode, .cd-locked) { order: 6; min-width: 0; }
-  html:root .dp:is(.k-doc, .k-pdf) > .dp-bar .cd-cmt { order: 7; margin-left: auto; }
-  html:root .dp:is(.k-doc, .k-pdf) > .dp-bar .pml { order: 8; }
-  html:root .dp:is(.k-doc, .k-pdf) > .dp-bar .account-anchor { order: 9; }
-  html:root .dp:is(.k-doc, .k-pdf) > .dp-bar :is(.help-menu, .org-logo, .cd-people) { display: none; }
+  html:root:has(.dp:is(.k-doc, .k-pdf, .k-flash) .suite-mark.has-menus) { --suite-header-height: 96px; }
+  html:root .dp:is(.k-doc, .k-pdf, .k-flash) > .dp-bar:has(> .suite-mark.has-menus) { gap: 8px; row-gap: 0; padding-inline: 12px; align-items: center; }
+  html:root .dp:is(.k-doc, .k-pdf, .k-flash) > .dp-bar::after { content: ''; order: 3; flex: 0 0 100%; height: 0; }
+  html:root .dp:is(.k-doc, .k-pdf, .k-flash) > .dp-bar > .dp-acts, html:root .dp:is(.k-doc, .k-pdf, .k-flash) > .dp-bar > .dp-acts > .dp-slot { display: contents; }
+  html:root .dp:is(.k-doc, .k-pdf, .k-flash) > .dp-bar > .suite-mark.has-menus { order: 1; flex: 1 1 0; min-width: 0; height: 52px; gap: 10px; }
+  html:root .dp:is(.k-doc, .k-pdf, .k-flash) > .dp-bar .suite-names { flex: 1 1 auto; min-width: 0; }
+  html:root .dp:is(.k-doc, .k-pdf, .k-flash) > .dp-bar .suite-mark b.suite-title[class] { flex: 0 1 auto; min-width: 0; max-width: none; overflow: hidden; }
+  html:root .dp:is(.k-doc, .k-pdf, .k-flash) > .dp-bar .suite-note { display: none; }
+  html:root .dp:is(.k-doc, .k-pdf, .k-flash) > .dp-bar .dp-share { order: 2; }
+  html:root .dp:is(.k-doc, .k-pdf, .k-flash) > .dp-bar .cd-navbtn { order: 4; margin-right: 0; }
+  html:root .dp:is(.k-doc, .k-pdf, .k-flash) > .dp-bar > .suite-menu-row { order: 5; flex: 0 0 auto; height: 44px; margin: 0; padding: 0; border: 0; }
+  html:root .dp:is(.k-doc, .k-pdf, .k-flash) > .dp-bar :is(.cd-mode, .cd-locked) { order: 6; min-width: 0; }
+  html:root .dp:is(.k-doc, .k-pdf, .k-flash) > .dp-bar .cd-cmt { order: 7; margin-left: auto; }
+  html:root .dp:is(.k-doc, .k-pdf, .k-flash) > .dp-bar .pml { order: 8; }
+  html:root .dp:is(.k-doc, .k-pdf, .k-flash) > .dp-bar .account-anchor { order: 9; }
+  html:root .dp:is(.k-doc, .k-pdf, .k-flash) > .dp-bar :is(.help-menu, .org-logo, .cd-people) { display: none; }
   html:root .suite-menus .document-menubar.is-one { height: 36px; min-height: 36px; overflow: visible; }
   html:root .document-menu-one { height: 36px; min-height: 36px; padding: 0 12px; gap: 6px; display: inline-flex; align-items: center; font: 600 13.5px var(--sans); }
 
@@ -71,11 +71,11 @@
   body .dp.k-doc .cd-main.has-nav.has-nav > .cd-side { inset: auto 0 var(--kb, 0px) 0; z-index: 90; width: auto; max-height: min(56dvh, calc(var(--vv-h, 100dvh) - 120px)); padding: 12px 16px calc(16px + env(safe-area-inset-bottom)); border-width: 1px 0 0; border-radius: 16px 16px 0 0; }
 
   /* While the keyboard is open the bar follows the part of the page you can see (src/lib/viewport.ts). */
-  html:root[data-keyboard] .dp:is(.k-doc, .k-pdf) > .dp-bar { top: var(--vv-top, 0px); }
+  html:root[data-keyboard] .dp:is(.k-doc, .k-pdf, .k-flash) > .dp-bar { top: var(--vv-top, 0px); }
   html:root[data-keyboard] .dp.k-doc .ne-bar.cd-pagebar.single-toolbar { top: calc(var(--suite-header-height) + 4px + var(--vv-top, 0px)); }
 }
 @media (max-width: 410px) {
   /* The mode is its picture here; its name is in the list it opens. */
-  html:root .dp:is(.k-doc, .k-pdf) > .dp-bar .cd-mode .sel-v { display: none; }
+  html:root .dp:is(.k-doc, .k-pdf, .k-flash) > .dp-bar .cd-mode .sel-v { display: none; }
 }
 @media print { .cd-scrim { display: none; } }
