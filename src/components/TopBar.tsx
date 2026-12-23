@@ -350,7 +350,7 @@ function useMenusFit(mark: RefObject<HTMLDivElement>, on: boolean) {
       if (!menu || !bar.offsetWidth) return;
       const last = menu.lastElementChild?.getBoundingClientRect(), first = menu.firstElementChild?.getBoundingClientRect();
       const width = last && first ? last.right - first.left : 0;
-      const end = bar.getBoundingClientRect().left + 48 + width + 12;
+      const end = bar.getBoundingClientRect().left + 52 + width + 12;
       root.toggleAttribute('data-top-tall', end > Math.min(...[...bar.children].flatMap(lefts), Infinity));
     };
     const ro = new ResizeObserver(fit), mo = new MutationObserver(fit);

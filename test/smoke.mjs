@@ -548,7 +548,7 @@ const J = {
     // Everything saves on its own, so the bar never says so. The menus sit right under the name.
     if (/Sav(ed|ing)/.test(await s.p.locator('.suite-topbar').innerText())) throw Error('The bar should not say Saved or Saving.');
     const near = await s.p.evaluate(() => document.querySelector('.document-menu-trigger').getBoundingClientRect().top - document.querySelector('.suite-line').getBoundingClientRect().bottom);
-    if (near < -1 || near > 4) throw Error(`The menus should sit right under the lesson’s name (${near} px).`);
+    if (near < -3 || near > 0) throw Error(`The menus should sit right under the lesson’s name (${near} px).`);
     // Text size and reading, from your menu.
     await s.p.locator('.suite-topbar .avatar').click();
     await s.p.getByRole('menuitem', { name: 'Text size and reading' }).click();
@@ -5560,7 +5560,7 @@ const J = {
     if (!/^Video · Being made( · Test preview)? · Not saved yet$/.test(video.app) || video.icon !== 28 || video.list.map((t) => t.name).join('|') !== 'Shortcuts|Record a voice-over|Finish|Save|More: save as, discard changes' || !video.list[3].primary || video.list[3].menu) throw Error('Video editor tools: ' + JSON.stringify(video));
     // Where you are: the kind and the save state sit beside the video's name, and its menus right under it, as in every file.
     const under = await p.evaluate(() => { const n = document.querySelector('.sx-bar .sx-name').getBoundingClientRect(), l = document.querySelector('.sx-bar .ed-line').getBoundingClientRect(), m = document.querySelector('.sx-bar .document-menu-trigger').getBoundingClientRect(); return { beside: Math.round(l.left - n.right), gap: Math.round(m.top - n.bottom), left: Math.round(m.left - n.left) }; });
-    if (under.beside < 0 || under.beside > 12 || under.gap < 0 || under.gap > 6 || Math.abs(under.left) > 8) throw Error("The video's save state and menus are not beside and under its name: " + JSON.stringify(under));
+    if (under.beside < 0 || under.beside > 12 || under.gap < -3 || under.gap > 0 || Math.abs(under.left) > 8) throw Error("The video's save state and menus are not beside and under its name: " + JSON.stringify(under));
     await p.getByRole('button', { name: 'Shortcuts', exact: true }).click();
     await p.getByRole('dialog', { name: 'Shortcuts', exact: true }).waitFor();
     await p.keyboard.press('Escape');

@@ -206,9 +206,9 @@ html:root :is(.topbar.suite-topbar, .dp-bar):has(> .suite-mark.has-menus) { flex
 html:root .dp-bar:has(> .suite-mark.has-menus) { z-index: 60; }
 html:root :is(.topbar.suite-topbar, .dp-bar) > .suite-mark.has-menus { height: 56px; }
 html:root .suite-menu-row { order: 99; box-sizing: border-box; display: flex; align-items: center; flex: 0 0 calc(100% + 2 * var(--suite-gutter, 12px)); height: 36px; min-width: 0; margin: 0 calc(-1 * var(--suite-gutter, 12px)); padding: 0 var(--suite-gutter, 12px); border-top: 1px solid var(--row-rule); }
-html:root .suite-line { display: flex; align-items: center; gap: 10px; min-width: 0; height: 24px; }
-html:root .suite-mark.has-menus b.suite-title, html:root .suite-mark.has-menus b.suite-title[style] { flex: 0 1 auto; font: 500 18px/24px var(--serif); }
-html:root .suite-mark.has-menus .suite-title :is(input.dp-title, .dp-title) { height: 22px; min-height: 22px; line-height: 22px; color: inherit; }
+html:root .suite-line { display: flex; align-items: center; gap: 10px; min-width: 0; height: 22px; }
+html:root .suite-mark.has-menus b.suite-title, html:root .suite-mark.has-menus b.suite-title[style] { flex: 0 1 auto; font: 500 18px/22px var(--serif); }
+html:root .suite-mark.has-menus .suite-title :is(input.dp-title, .dp-title) { height: 20px; min-height: 20px; line-height: 20px; color: inherit; }
 html:root .suite-line .save-state { flex: none; display: inline-flex; align-items: center; gap: 8px; font: 500 12px/24px var(--sans); color: var(--soft); white-space: nowrap; }
 html:root .suite-line .suite-note { flex: 0 1 auto; min-width: 0; font: 500 12px/24px var(--sans); color: var(--soft); white-space: nowrap; }
 html:root .suite-slot { display: contents; }
@@ -217,20 +217,22 @@ html:root .suite-menus .document-menubar, html:root .dp:is(.k-doc, .k-pdf) .suit
 html:root .suite-menus .document-menu-trigger { height: 30px; padding: 0 10px; border-radius: 8px; font: 500 13.5px/30px var(--sans); color: var(--ink); }
 html:root .suite-menus .document-menu-trigger:is(:hover, .on) { background: var(--menu-hover); }
 
-/* The bar is one block, 60 px: the title, its menus right under it, and the icon and the right-hand buttons
-   centred beside both. Where the menus would run into the buttons (data-top-tall, measured in TopBar.tsx) they
-   have a line of their own (82 px). */
+/* The bar is one block, 52 px: the title, its menus right under it (their words 21 px apart, line to line, and 14 px
+   apart along the row), and the icon and the right-hand buttons centred beside both. Where the menus would run
+   into the buttons (data-top-tall, measured in TopBar.tsx) they have a line of their own (70 px). */
 @media (min-width: 641px) {
-  html:root:has(.suite-mark.has-menus) { --suite-header-height: 60px; }
+  html:root:has(.suite-mark.has-menus) { --suite-header-height: 52px; }
   html:root :is(.topbar.suite-topbar, .dp-bar):has(> .suite-mark.has-menus) { flex-wrap: nowrap; align-items: center; }
-  html:root :is(.topbar.suite-topbar, .dp-bar) > .suite-mark.has-menus { height: 60px; }
-  html:root .suite-mark.has-menus > .suite-names { align-self: flex-start; padding-top: 4px; }
-  html:root .suite-menu-row { position: absolute; left: calc(var(--suite-gutter, 12px) + 36px); bottom: 1px; width: auto; height: 30px; margin: 0; padding: 0; border-top: 0; }
-  html:root[data-top-tall]:has(.suite-mark.has-menus) { --suite-header-height: 82px; }
+  html:root :is(.topbar.suite-topbar, .dp-bar) > .suite-mark.has-menus { height: 52px; }
+  html:root .suite-mark.has-menus > .suite-names { align-self: flex-start; padding-top: 5px; }
+  html:root .suite-menu-row { position: absolute; left: calc(var(--suite-gutter, 12px) + 40px); bottom: 2px; width: auto; height: 24px; margin: 0; padding: 0; border-top: 0; }
+  html:root .suite-menu-row.suite-menu-row .document-menubar.document-menubar { height: 24px; min-height: 24px; }
+  html:root .suite-menu-row.suite-menu-row .document-menu-trigger { height: 24px; min-height: 24px; padding: 0 7px; border-radius: 6px; line-height: 24px; }
+  html:root[data-top-tall]:has(.suite-mark.has-menus) { --suite-header-height: 70px; }
   html:root[data-top-tall] :is(.topbar.suite-topbar, .dp-bar):has(> .suite-mark.has-menus) { align-items: flex-start; }
-  html:root[data-top-tall] :is(.topbar.suite-topbar, .dp-bar):has(> .suite-mark.has-menus) > :not(.suite-menu-row) { margin-top: 7px; }
-  html:root[data-top-tall] :is(.topbar.suite-topbar, .dp-bar) > .suite-mark.has-menus.has-menus { height: 36px; }
-  html:root[data-top-tall] .suite-mark.has-menus > .suite-names { align-self: center; padding-top: 0; }
+  html:root[data-top-tall] :is(.topbar.suite-topbar, .dp-bar):has(> .suite-mark.has-menus) > :not(.suite-menu-row) { margin-top: 5px; }
+  html:root[data-top-tall] :is(.topbar.suite-topbar, .dp-bar) > .suite-mark.has-menus.has-menus.has-menus { align-self: flex-start; height: 36px; }
+  html:root[data-top-tall] .suite-mark.has-menus > .suite-names { align-self: flex-end; padding-top: 0; }
 }
 /* Folded (FoldTop, Ctrl+Shift+F): only the tools stay. Never without the button that brings the bar back, and
    not while something couldn't be saved, as the bar says so. */
