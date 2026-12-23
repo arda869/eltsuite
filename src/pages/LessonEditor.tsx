@@ -1594,7 +1594,8 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
   // Presenting, or sharing the screen in a call, is what learners see: live answers stay in the teacher’s own window then.
   const liveReady = !!(task && draft && teachingHere && !editWhileTeaching && !preview && previewKey);
   const livePlace = liveAnswersPlace({ present, popped: !!popout, sharing: sharingScreen });
-  const callHere = !isFile && !viewer && liveReady && callScreenOn && !callFailed && !!c && videoHere && callOpen?.classId === c.id;
+  const callOn = !isFile && !viewer && callScreenOn && !callFailed && !!c && videoHere && callOpen?.classId === c.id;
+  const callHere = callOn && liveReady;
   // Where the call is drawn: over the task on a phone, else in the right pane or its own window. With nowhere
   // to go (the pane closed, or full screen) the call window shows it.
   const callDocked = callHere && (phone || !!popout || (panels.right && !present));
@@ -1805,6 +1806,8 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
   // A task with nothing to set keeps its pane, which says so; the Paper view and a heading have none.
   const settingsEmpty = settingsHere && !pane.any && (paperView || task?.kind === 'section');
   const settingsOpen = settingsHere && !settingsEmpty;
+  // Editing during the lesson: the class video stays, over the tabs of the settings.
+  const callEditing = callOn && teachingHere && editWhileTeaching && settingsOpen && panels.right && !panels.compact && !phone;
   // The menus under the top bar (File, Edit, View…): only while building the lesson.
   const menuBar = item && !viewer && !phone && !teachScreen && !present && !boardView && suiteStructure !== 'activity' ? <LessonMenus
     api={taskApi}
@@ -1900,7 +1903,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
           {menuBar ? null : teachScreen ? <>{!teachOverTask && teachStatus}{status !== 'saved' && saveState}</> : saveState}
         <span className="icon-row tb-icons">
         {/* Building the lesson, the video room's note and button are in Teach; teaching, they stay here. */}
-        {c && !viewer && (!menuBar || teachingHere) && videoHere && <TeacherLiveVideo c={c} live={live} teachingHere={teachingHere} groupSets={groupSets} itemId={itemId} docked={callDocked} />}
+        {c && !viewer && (!menuBar || teachingHere) && videoHere && <TeacherLiveVideo c={c} live={live} teachingHere={teachingHere} groupSets={groupSets} itemId={itemId} docked={callDocked || callEditing} />}
         {!teachOverTask && teachTools}
         {/* While teaching, AI tools move into ••• (board 09). Building the lesson, they are in Tools. */}
         {!preview && !teachScreen && !menuBar && <details className="lesson-support-tools" ref={aiMenuRef} onToggle={e => placeActionsMenu(e.currentTarget)}><summary aria-label="Actions" data-tip="Actions"><AiMark /> <span className="tbar-label">Actions</span></summary><div className="lesson-support-actions"><ActionsPanel tiles={actionTiles} onChosen={() => { if (aiMenuRef.current) aiMenuRef.current.open = false; }} footnote={mode === 'edit' && !boardView && !task ? 'Select a task to edit it, differentiate it or check how learners did on it.' : undefined} /></div></details>}
@@ -1985,12 +1988,12 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
           <div className="live-popout-head live-popout-controls"><PopoutSizeSwitch value={popoutSize} onChange={resizePopout} /><button type="button" onClick={dock} aria-label="Dock live answers" title="Dock live answers"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M14 4v16M11 9l-3 3 3 3M8 12h6"/></svg></button><button type="button" onClick={dock} aria-label="Close live answers window" title="Close window"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" aria-hidden="true"><path d="m6 6 12 12M6 18 18 6"/></svg></button></div>
           {callDocked ? <div className="rm-window" ref={setCallWindow} /> : livePanel}
         </div>, popout.target)}
-      {callHere && task && c && (
+      {(callHere || callEditing) && task && c && (
         <Safe onFail={() => { setCallFailed(true); setCallStage('task'); void tell('Part of the call screen stopped working. Your call is still on: it’s in its own window now.'); }}>
           <LessonCall
             c={c} live={live} itemId={itemId} tasks={tasks} task={task} sets={groupSets} roster={classmates} presence={presence} signals={signals}
-            avatars={classAvatars.byLearner} answers={livePanel} sharing={sharingScreen} own={!!popout}
-            pane={!callDocked ? null : popout ? callWindow : phone ? null : callPane} strip={callDocked && phone && !popout ? callStrip : null} center={callDocked ? callCenter : null}
+            avatars={classAvatars.byLearner} answers={livePanel} sharing={sharingScreen} own={callHere && !!popout} only={callEditing}
+            pane={callEditing ? callPane : !callDocked ? null : popout ? callWindow : phone ? null : callPane} strip={callDocked && phone && !popout ? callStrip : null} center={callDocked ? callCenter : null}
             stage={callStage} setStage={setCallStage}
             onNext={(id) => { void select(id, true); void setLive(classId, { sync: true, show: 'task', compare: null }); }}
             record={callOpen && <RecordButton call={callOpen} className="" />}
@@ -2144,6 +2147,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
           )}
 {task && draft && settingsOpen && (
             <aside className="task-side folds" aria-label="Task settings">
+              {callEditing && <div className="cv-over" ref={setCallPane} />}
               <ElementTabs first={item?.type === 'lesson' ? 'Teach live' : 'Task'} quiet={teachingHere} off={!panels.right || panels.compact}>
               <TaskPane
                 liveGrouping={live?.groupSetId ?? null}
@@ -2259,6 +2263,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
                 {!preview && <ReactionBurst signals={signals} />}
                 <div
                   ref={teachBodyRef}
+                  tabIndex={0}
                   hidden={!preview && boardView}
                   className={'frame-body' + (preview || copies.canType ? '' : ' teach-view')}
                   onClick={(e) => {
