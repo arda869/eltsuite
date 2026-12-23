@@ -4,23 +4,30 @@ import { useCallback, useEffect, useState } from 'react';
 const LIMITS = { left: [160, 460], right: [220, 620] } as const;
 const KEY = 'll.paneWidths';
 
-export function usePaneWidths(defaults = { left: 220, right: 260 }) {
-  const [w, setW] = useState<{ left: number; right: number }>(() => {
+type Widths = { left: number; right: number };
+const USUAL: Widths = { left: 220, right: 260 };
+
+/** Only a width the person has set is remembered; any other is the usual one for the screen they are on. */
+export function usePaneWidths(usual: Widths = USUAL) {
+  const [own, setOwn] = useState<Partial<Widths>>(() => {
     try {
-      return { ...defaults, ...JSON.parse(localStorage.getItem(KEY) ?? '{}') };
+      const saved = JSON.parse(localStorage.getItem(KEY) ?? '{}') as Partial<Widths>;
+      // The usual widths used to be saved as if they had been set.
+      return Object.fromEntries(Object.entries(saved).filter(([side, px]) => px !== USUAL[side as keyof Widths]));
     } catch {
-      return defaults;
+      return {};
     }
   });
   useEffect(() => {
     try {
-      localStorage.setItem(KEY, JSON.stringify(w));
+      localStorage.setItem(KEY, JSON.stringify(own));
     } catch {
       /* private window */
     }
-  }, [w]);
-  const set = useCallback((side: 'left' | 'right', px: number) => setW((cur) => ({ ...cur, [side]: Math.round(Math.min(LIMITS[side][1], Math.max(LIMITS[side][0], px))) })), []);
-  const reset = useCallback((side: 'left' | 'right') => setW((cur) => ({ ...cur, [side]: defaults[side] })), [defaults]);
+  }, [own]);
+  const w: Widths = { ...usual, ...own };
+  const set = useCallback((side: 'left' | 'right', px: number) => setOwn((cur) => ({ ...cur, [side]: Math.round(Math.min(LIMITS[side][1], Math.max(LIMITS[side][0], px))) })), []);
+  const reset = useCallback((side: 'left' | 'right') => setOwn(({ [side]: _, ...rest }) => rest), []);
   return { widths: w, set, reset, style: { ['--lw' as string]: `${w.left}px`, ['--rw' as string]: `${w.right}px` } };
 }
 
