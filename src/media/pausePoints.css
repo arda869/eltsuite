@@ -5,7 +5,7 @@
 .pp-tick::after { content: ''; position: absolute; left: 7px; top: 4px; width: 10px; height: 10px; border-radius: 99px; background: var(--accent-text); box-shadow: 0 0 0 2px var(--paper); }
 .pp-tick:is(:hover, .on)::after { transform: scale(1.25); }
 .pp-tick:focus-visible { outline: 2px solid var(--accent); border-radius: 8px; }
-.pp-card { display: flex; flex-direction: column; gap: 12px; padding: 16px; border-radius: 12px; background: var(--tint); color: var(--ink); font-family: var(--sans); }
+.pp-card { scroll-margin: 16px; display: flex; flex-direction: column; gap: 12px; padding: 16px; border-radius: 12px; background: var(--tint); color: var(--ink); font-family: var(--sans); }
 .pp-ask { display: flex; flex-direction: column; gap: 4px; }
 .pp-ask b { font: 700 13px var(--sans); color: var(--accent-text); }
 .pp-q { font: 500 17px/1.45 var(--serif); overflow-wrap: anywhere; }

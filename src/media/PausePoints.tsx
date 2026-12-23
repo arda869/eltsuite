@@ -76,12 +76,15 @@ export function PauseCard({ points, open, mediaId, use, teacher, waiting, blocke
     const t = window.setTimeout(() => (left > 1 ? setLeft(left - 1) : go.current()), 1000);
     return () => window.clearTimeout(t);
   }, [open, left, held]);
+  // It opens under the player, which on a phone can be below the screen: bring all of it, with its button, into view.
+  const card = useRef<HTMLSpanElement>(null);
+  useEffect(() => { if (open) card.current?.scrollIntoView({ block: 'nearest' }); }, [open]);
   const answers = points.filter((p) => p.id !== open?.id && String(use.answers?.[pauseAnswerId(mediaId, p)] ?? '').trim());
   const n = open ? points.indexOf(open) + 1 : 0;
   return (
     <>
       {open && (
-        <span className="pp-card" role="group" aria-label={`Stop and think, question ${n}`}>
+        <span ref={card} className="pp-card" role="group" aria-label={`Stop and think, question ${n}`}>
           <span role="status" className="pp-ask">
             <b>Stop and think · Question {n}</b>
             {open.ask && <span className="pp-q">{open.ask}</span>}
