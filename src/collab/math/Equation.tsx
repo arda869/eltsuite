@@ -36,7 +36,7 @@ export const Equation = Node.create({
     return ({ node, editor, getPos }) => {
       const dom = document.createElement('span');
       dom.className = 'eq-node'; dom.contentEditable = 'false';
-      const draw = (n: PMNode) => { dom.innerHTML = equationHtml(n.attrs); dom.classList.toggle('is-new', !String(n.attrs.source).trim()); };
+      const draw = (n: PMNode) => { dom.innerHTML = equationHtml(n.attrs); dom.classList.toggle('is-new', !String(n.attrs.source).trim()); dom.classList.toggle('is-own', !!n.attrs.display); };
       draw(node);
       dom.addEventListener('dblclick', () => { const pos = typeof getPos === 'function' ? getPos() : undefined; if (typeof pos === 'number' && editor.isEditable) openElementSettings(editor, pos); });
       return { dom, update: (n) => { if (n.type.name !== 'equation') return false; draw(n); return true; }, ignoreMutation: () => true };

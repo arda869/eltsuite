@@ -1,4 +1,7 @@
 .eq-node { display: inline-block; max-width: 100%; border-radius: 4px; cursor: pointer; }
+/* Room for the six dots at its left edge, without moving a word. */
+.eq-node { padding: 0 4px; margin: 0 -4px; }
+.eq-node.is-own { padding: 0 12px; margin: 0 -12px; }
 .ProseMirror[contenteditable='true'] .eq-node:hover { background: color-mix(in srgb, var(--accent) 8%, transparent); }
 .eq-node.ProseMirror-selectednode { outline: 2px solid var(--accent); outline-offset: 2px; }
 .eq-source.eq-source { box-sizing: border-box; width: 100%; min-height: 84px; margin: 0; padding: 8px 12px; border: 1px solid var(--hair-strong); border-radius: 8px; background: var(--paper); color: var(--ink); font: 14px/1.5 ui-monospace, "Liberation Mono", Consolas, monospace; resize: vertical; }
