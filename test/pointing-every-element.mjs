@@ -10,6 +10,8 @@ import assert from 'node:assert/strict';
 const BASE=process.env.BASE_URL??'http://localhost:5197',ONLY=process.env.POINT_ONLY?.split(',').filter(Boolean);
 const browser=await chromium.launch({headless:true,...(process.platform==='darwin'?{channel:'chrome'}:{})}),ctx=await browser.newContext({viewport:{width:1440,height:900},reducedMotion:'reduce'});
 const T=await ctx.newPage(),errors=[];ctx.on('page',p=>p.on('pageerror',e=>errors.push(e.message)));T.on('pageerror',e=>errors.push(e.message));
+// Draws nothing in its fixture: a retired element, and only one with its old model is still shown.
+const EMPTY=['x investigation'];
 // Kinds whose choices the others can't see yet: a learner's pointing stays on their own screen.
 const OWN=['activity survey','activity opinion','activity guessChart','activity sealedBids','survey'];
 try{
@@ -24,7 +26,7 @@ try{
     made.push({kind,content:Array.isArray(out)?c:mergeKey({type:'doc',content:c},out.key??{}).content});}catch(e){skipped.push(kind+': '+String(e.message||e));}
   }
   for(const kind of ACTIVITY_KINDS){const ways=KIND_INTERACTION[kind].allowed;made.push({kind:'activity '+kind,content:[communicativeFixture(kind)],way:ways.includes('groups')?'groups':ways.at(-1)});}
-  for(const x of await (await import('/test/element-look-extra.mjs')).extraElements())if(x.only!=='collab'&&x.content)made.push(x);
+  for(const x of await (await import('/test/element-look-extra.mjs')).extraElements())if(x.only!=='collab'&&x.content){if(x.at==='pdfBlock')x.content[0].attrs.pages=[{w:595,h:842}];made.push(x);}
   const list=made.filter(m=>!ONLY||ONLY.includes(m.kind)),fs=JSON.parse(localStorage.mockfs),C=`classes/${d.classId}`,R=`${C}/items/${d.itemId}/tasks/`;
   for(const k of Object.keys(fs))if(k.startsWith(R)||k.startsWith(`${C}/groupSets/`)||k.startsWith(`${C}/answers/`))delete fs[k];
   const L=Object.entries(fs).filter(([k])=>k.startsWith(`${C}/learners/`)).map(([k,v])=>({id:k.split('/').pop(),first:v.displayName.split(' ')[0]})),pair=['Mia','Leo'].map(n=>L.find(l=>l.first===n).id);
@@ -83,7 +85,7 @@ try{
  }
  for(const w of wrong)console.log('WRONG '+w);
  assert.deepEqual(wrong,[],`${wrong.length} wrong`);
- const dead=rows.filter(r=>!OWN.includes(r.kind)&&/^0\+0\//.test(r['teacher>Mia']));
+ const dead=rows.filter(r=>!OWN.includes(r.kind)&&!EMPTY.includes(r.kind)&&/^0\+0\//.test(r['teacher>Mia']));
  assert.deepEqual(dead.map(r=>r.kind),[],'nothing at all can be pointed at in these');
  assert.deepEqual(errors,[],'page errors');
  console.log(`PASS pointing: ${rows.length} elements`);
