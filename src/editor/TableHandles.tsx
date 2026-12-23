@@ -1,234 +1,158 @@
 import { zoomOf } from '../lib/zoom';
 import { useEffect, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
 import type { Editor } from '@tiptap/react';
-import { Fragment, type Node as PMNode } from '@tiptap/pm/model';
-import { TextSelection } from '@tiptap/pm/state';
-import { UiIcon } from '../components/UiIcon';
+import { TableMap } from '@tiptap/pm/tables';
 import { HOVER_HIDE_MS } from './hoverTiming';
+import { choose, columnEdges, dragColumn, fitColumn, LEAST, moveLine, roomFor, setRowHeight, setTableWidth, tableDom, toCm } from './tableOps';
 
-// Drag handles for the rows and columns of a table: drag one to move the row or column,
-// click it for more (add before or after, duplicate, move, delete).
+// Tools on a table while the pointer is on it. A click only selects: the row, the column or, at the top left
+// corner, the whole table. Drag a row or column's handle to move it, a line between cells to change a size, the
+// bottom right corner for the whole table. Double-click a column's line to fit its words. Right-click a handle
+// for everything else (the shared menu). Nothing changes until the button is let go.
 
-type Spot = { tablePos: number; row: number; col: number; rowTop: number; rowH: number; colLeft: number; colW: number; top: number; left: number };
-const DOTS_V = (
-  <svg width="10" height="16" viewBox="0 0 10 16" aria-hidden="true">
-    {[3, 8, 13].map((y) => [2.5, 7.5].map((x) => <circle key={`${x}-${y}`} cx={x} cy={y} r="1.4" fill="currentColor" />))}
+type Spot = { tablePos: number; row: number; col: number; top: number; left: number; right: number; bottom: number; cell: { top: number; left: number; w: number; h: number } };
+type Edge = { kind: 'col' | 'row'; index: number; tablePos: number; table: HTMLTableElement };
+type Drawn = { guide?: { kind: 'row' | 'col'; at: number; drop?: boolean }; ghost?: { w: number; h: number }; says?: { x: number; y: number; text: string }; box: { top: number; left: number; w: number; h: number } };
+const dots = (across: boolean) => (
+  <svg width={across ? 16 : 10} height={across ? 10 : 16} viewBox={across ? '0 0 16 10' : '0 0 10 16'} aria-hidden="true">
+    {[3, 8, 13].map((a) => [2.5, 7.5].map((b) => <circle key={`${a}-${b}`} cx={across ? a : b} cy={across ? b : a} r="1.4" fill="currentColor" />))}
   </svg>
 );
-const DOTS_H = (
-  <svg width="16" height="10" viewBox="0 0 16 10" aria-hidden="true">
-    {[3, 8, 13].map((x) => [2.5, 7.5].map((y) => <circle key={`${x}-${y}`} cx={x} cy={y} r="1.4" fill="currentColor" />))}
-  </svg>
-);
+const NEAR = 4;
 
-function tableAt(editor: Editor, cell: HTMLElement) {
-  const inside = editor.view.posAtDOM(cell, 0);
+/** The table a cell on the page is in, and the cell's place in it, counting merged cells. */
+export function cellAt(editor: Editor, cell: HTMLElement) {
+  let inside: number;
+  try { inside = editor.view.posAtDOM(cell, 0); } catch { return null; }
   const $p = editor.state.doc.resolve(inside);
-  for (let d = $p.depth; d > 0; d--) if ($p.node(d).type.name === 'table') return { tablePos: $p.before(d), row: $p.index(d), col: $p.index(d + 1), node: $p.node(d) };
+  for (let d = $p.depth; d > 1; d--) if ($p.node(d).type.spec.tableRole === 'cell' || $p.node(d).type.spec.tableRole === 'header_cell') {
+    const tablePos = $p.before(d - 2), rect = TableMap.get($p.node(d - 2)).findCell($p.before(d) - tablePos - 1);
+    return { tablePos, node: $p.node(d - 2), rect };
+  }
   return null;
 }
-const rowsOf = (t: PMNode) => Array.from({ length: t.childCount }, (_, i) => t.child(i));
-const cellsOf = (r: PMNode) => Array.from({ length: r.childCount }, (_, i) => r.child(i));
-const move = <T,>(a: T[], from: number, to: number) => {
-  const b = [...a];
-  const [x] = b.splice(from, 1);
-  b.splice(to, 0, x);
-  return b;
-};
+const ownCell = (editor: Editor, el: EventTarget | null) => { const c = (el as HTMLElement | null)?.closest?.('td, th') as HTMLElement | null; return c && editor.view.dom.contains(c) && !c.closest('[contenteditable="false"]') ? c : null; };
 
 export function TableHandles({ editor, host }: { editor: Editor; host: HTMLElement | null }) {
   const [spot, setSpot] = useState<Spot | null>(null);
-  const [drag, setDrag] = useState<{ kind: 'row' | 'col'; to: number; line: number } | null>(null);
-  const [menu, setMenu] = useState<{ kind: 'row' | 'col'; anchor: DOMRect; s: Spot } | null>(null);
-  const hide = useRef(0);
-  const dragging = useRef(false);
+  const [drawn, setDrawn] = useState<Drawn | null>(null);
+  const hide = useRef(0), busy = useRef(false);
+
+  const boxOf = (el: Element) => { const h = host!.getBoundingClientRect(), r = el.getBoundingClientRect(), z = zoomOf(host); return { top: (r.top - h.top) / z, left: (r.left - h.left) / z, w: r.width / z, h: r.height / z }; };
+  /** Follow the pointer until it is let go. Escape gives up. */
+  const follow = (e: PointerEvent | React.PointerEvent, cursor: string, move: (dx: number, dy: number, ev: PointerEvent) => void, done: (moved: boolean) => void) => {
+    let moved = false;
+    const x0 = e.clientX, y0 = e.clientY;
+    const mv = (ev: PointerEvent) => { if (!moved && Math.hypot(ev.clientX - x0, ev.clientY - y0) < 4) return; moved = busy.current = true; if (cursor) host?.classList.add(cursor); else document.body.classList.add('is-dragging-table'); move(ev.clientX - x0, ev.clientY - y0, ev); };
+    const end = (keep: boolean) => {
+      window.removeEventListener('pointermove', mv); window.removeEventListener('pointerup', up); window.removeEventListener('pointercancel', no); window.removeEventListener('keydown', key, true);
+      if (cursor) host?.classList.remove(cursor); document.body.classList.remove('is-dragging-table');
+      busy.current = false; setDrawn(null);
+      if (keep) done(moved);
+      if (moved) setSpot(null);
+    };
+    const up = () => end(true), no = () => end(false);
+    const key = (ev: KeyboardEvent) => { if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); end(false); } };
+    window.addEventListener('pointermove', mv); window.addEventListener('pointerup', up); window.addEventListener('pointercancel', no); window.addEventListener('keydown', key, true);
+  };
 
   useEffect(() => {
     if (!host) return;
-    const mv = (e: MouseEvent) => {
-      if (dragging.current || !editor.isEditable) return;
-      const t = e.target as HTMLElement;
-      if (t.closest('.tbl-handle, .block-menu')) return window.clearTimeout(hide.current);
-      const cell = t.closest('td, th') as HTMLElement | null;
-      if (!cell || !editor.view.dom.contains(cell)) {
-        window.clearTimeout(hide.current);
-        hide.current = window.setTimeout(() => setSpot(null), HOVER_HIDE_MS);
-        return;
-      }
-      const info = tableAt(editor, cell);
-      const table = cell.closest('table');
-      if (!info || !table) return;
-      window.clearTimeout(hide.current);
-      const h = host.getBoundingClientRect();
-      const tr = (cell.parentElement as HTMLElement).getBoundingClientRect();
-      const c = cell.getBoundingClientRect();
-      const tb = table.getBoundingClientRect();
-      const z = zoomOf(host);
-      setSpot({ tablePos: info.tablePos, row: info.row, col: info.col, rowTop: (tr.top - h.top) / z, rowH: tr.height / z, colLeft: (c.left - h.left) / z, colW: c.width / z, top: (tb.top - h.top) / z, left: (tb.left - h.left) / z });
+    const edgeAt = (e: MouseEvent): Edge | null => {
+      const cell = ownCell(editor, e.target), table = cell?.closest('table') as HTMLTableElement | null;
+      if (!cell || !table) return null;
+      const c = cell.getBoundingClientRect(), right = c.right - e.clientX <= NEAR, left = e.clientX - c.left <= NEAR, bottom = c.bottom - e.clientY <= NEAR, top = e.clientY - c.top <= NEAR;
+      if (!right && !left && !bottom && !top) return null;
+      const at = cellAt(editor, cell);
+      if (!at) return null;
+      if (right || (left && at.rect.left > 0)) return { kind: 'col', index: right ? at.rect.right : at.rect.left, tablePos: at.tablePos, table };
+      if (bottom || (top && at.rect.top > 0)) return { kind: 'row', index: bottom ? at.rect.bottom : at.rect.top, tablePos: at.tablePos, table };
+      return null;
     };
-    const lv = () => (window.clearTimeout(hide.current), (hide.current = window.setTimeout(() => setSpot(null), HOVER_HIDE_MS)));
-    host.addEventListener('mousemove', mv);
-    host.addEventListener('mouseleave', lv);
-    return () => (host.removeEventListener('mousemove', mv), host.removeEventListener('mouseleave', lv));
+    const mark = (k: Edge['kind'] | null) => { host.classList.toggle('tbl-on-col', k === 'col'); host.classList.toggle('tbl-on-row', k === 'row'); };
+    const away = () => { window.clearTimeout(hide.current); hide.current = window.setTimeout(() => setSpot(null), HOVER_HIDE_MS); };
+    const mv = (e: MouseEvent) => {
+      if (busy.current || !editor.isEditable) return;
+      if ((e.target as HTMLElement).closest?.('.tbl-handle, .tbl-corner, .tbl-size')) { mark(null); return window.clearTimeout(hide.current); }
+      const cell = ownCell(editor, e.target), table = cell?.closest('table');
+      mark(e.buttons ? null : edgeAt(e)?.kind ?? null);
+      const info = cell && table ? cellAt(editor, cell) : null;
+      if (!cell || !table || !info) return away();
+      window.clearTimeout(hide.current);
+      const t = boxOf(table);
+      setSpot({ tablePos: info.tablePos, row: info.rect.top, col: info.rect.left, top: t.top, left: t.left, right: t.left + t.w, bottom: t.top + t.h, cell: boxOf(cell) });
+    };
+    const down = (e: PointerEvent) => {
+      if (e.button !== 0 || e.pointerType === 'touch' || !editor.isEditable) return;
+      const g = edgeAt(e);
+      if (!g) return;
+      // The line is held, not the words beside it: the selection stays as it was.
+      e.preventDefault();
+      e.stopPropagation();
+      const z = zoomOf(g.table), hz = zoomOf(host), box = boxOf(g.table);
+      if (g.kind === 'col') {
+        const edges = columnEdges(g.table).map((x) => (x - g.table.getBoundingClientRect().left) / z), last = g.index === edges.length - 1, was = edges[g.index];
+        const least = edges[g.index - 1] + LEAST, most = last ? Math.max(was, roomFor(g.table)) : edges[g.index + 1] - LEAST;
+        let to = was;
+        follow(e, 'tbl-on-col', (dx) => { to = Math.max(least, Math.min(was + dx / z, most)); setDrawn({ box, guide: { kind: 'col', at: box.left + (to * z) / hz }, says: { x: box.left + (to * z) / hz, y: box.top, text: `${toCm(to - edges[g.index - 1])} cm` } }); }, (moved) => { if (moved) dragColumn(editor, g.tablePos, g.index, to - was); });
+      } else {
+        const row = g.table.rows[g.index - 1].getBoundingClientRect(), h = row.height / z, y = boxOf(g.table.rows[g.index - 1]).top;
+        let to = h;
+        follow(e, 'tbl-on-row', (_dx, dy) => { to = Math.max(12, h + dy / z); const at = y + (to * z) / hz; setDrawn({ box, guide: { kind: 'row', at }, says: { x: box.left, y: at, text: `${toCm(to)} cm` } }); }, (moved) => { if (moved) setRowHeight(editor, to, { pos: g.tablePos, row: g.index - 1 }); });
+      }
+    };
+    const twice = (e: MouseEvent) => {
+      const g = editor.isEditable ? edgeAt(e) : null;
+      if (!g) return;
+      e.preventDefault(); e.stopPropagation();
+      if (g.kind === 'col') fitColumn(editor, g.tablePos, g.index - 1);
+      else setRowHeight(editor, null, { pos: g.tablePos, row: g.index - 1 });
+    };
+    const lv = () => { mark(null); away(); };
+    host.addEventListener('mousemove', mv); host.addEventListener('mouseleave', lv);
+    host.addEventListener('pointerdown', down, true); host.addEventListener('dblclick', twice, true);
+    return () => { mark(null); window.clearTimeout(hide.current); host.removeEventListener('mousemove', mv); host.removeEventListener('mouseleave', lv); host.removeEventListener('pointerdown', down, true); host.removeEventListener('dblclick', twice, true); };
   }, [editor, host]);
 
-  const tableNode = (s: Spot) => editor.state.doc.nodeAt(s.tablePos);
-  const replace = (s: Spot, t: PMNode) => {
-    const old = tableNode(s);
-    if (!old) return;
-    editor.view.dispatch(editor.state.tr.replaceWith(s.tablePos, s.tablePos + old.nodeSize, t));
-  };
-  const reorder = (s: Spot, kind: 'row' | 'col', from: number, to: number) => {
-    const t = tableNode(s);
-    if (!t || from === to) return;
-    if (kind === 'row') replace(s, t.type.create(t.attrs, Fragment.fromArray(move(rowsOf(t), from, to))));
-    else replace(s, t.type.create(t.attrs, Fragment.fromArray(rowsOf(t).map((r) => (r.childCount > Math.max(from, to) ? r.type.create(r.attrs, Fragment.fromArray(move(cellsOf(r), from, to))) : r)))));
-  };
-  const cellPos = (s: Spot, row: number, col: number) => {
-    const t = tableNode(s);
-    if (!t) return s.tablePos + 1;
-    let p = s.tablePos + 1;
-    for (let r = 0; r < row; r++) p += t.child(r).nodeSize;
-    p += 1;
-    const rr = t.child(row);
-    for (let c = 0; c < Math.min(col, rr.childCount - 1); c++) p += rr.child(c).nodeSize;
-    return p;
-  };
-  const at = (s: Spot, row = s.row, col = s.col) => {
-    const p = cellPos(s, row, col);
-    editor.view.dispatch(editor.state.tr.setSelection(TextSelection.near(editor.state.doc.resolve(p + 1))));
-    return editor.chain().focus();
-  };
-  const dupRow = (s: Spot) => {
-    const t = tableNode(s);
-    if (!t) return;
-    const rows = rowsOf(t);
-    rows.splice(s.row + 1, 0, rows[s.row].copy(rows[s.row].content));
-    replace(s, t.type.create(t.attrs, Fragment.fromArray(rows)));
-  };
-  const dupCol = (s: Spot) => {
-    const t = tableNode(s);
-    if (!t) return;
-    replace(s, t.type.create(t.attrs, Fragment.fromArray(rowsOf(t).map((r) => {
-      const cs = cellsOf(r);
-      if (!cs[s.col]) return r;
-      cs.splice(s.col + 1, 0, cs[s.col].copy(cs[s.col].content));
-      return r.type.create(r.attrs, Fragment.fromArray(cs));
-    }))));
-  };
-
-  // Drag: follow the pointer, show where it will land, move on release; a click opens the menu.
-  const start = (e: React.PointerEvent, kind: 'row' | 'col') => {
-    if (!spot || e.button !== 0) return;
+  const startMove = (e: React.PointerEvent, kind: 'row' | 'column') => {
+    const s = spot, table = s && tableDom(editor, s.tablePos);
+    if (!s || !table || e.button !== 0) return;
     e.preventDefault();
-    const s = spot;
-    const el = editor.view.nodeDOM(s.tablePos) as HTMLElement | null;
-    const table = (el?.querySelector?.('table') ?? el) as HTMLTableElement | null;
-    if (!table || !host) return;
-    const x0 = e.clientX;
-    const y0 = e.clientY;
-    const anchor = (e.currentTarget as HTMLElement).getBoundingClientRect();
-    let moved = false;
-    let to = kind === 'row' ? s.row : s.col;
-    const h = host.getBoundingClientRect();
-    const mv = (ev: PointerEvent) => {
-      if (!moved && Math.hypot(ev.clientX - x0, ev.clientY - y0) < 4) return;
-      moved = true;
-      dragging.current = true;
-      document.body.classList.add('is-dragging-table');
-      if (kind === 'row') {
-        const rows = Array.from(table.rows);
-        let i = rows.findIndex((r) => ev.clientY < r.getBoundingClientRect().top + r.getBoundingClientRect().height / 2);
-        if (i < 0) i = rows.length;
-        to = i > s.row ? i - 1 : i;
-        const ref = rows[Math.min(i, rows.length - 1)].getBoundingClientRect();
-        setDrag({ kind, to, line: ((i >= rows.length ? ref.bottom : ref.top) - h.top) / zoomOf(host) });
-      } else {
-        const cells = Array.from(table.rows[0]?.cells ?? []);
-        let i = cells.findIndex((c) => ev.clientX < c.getBoundingClientRect().left + c.getBoundingClientRect().width / 2);
-        if (i < 0) i = cells.length;
-        to = i > s.col ? i - 1 : i;
-        const ref = cells[Math.min(i, cells.length - 1)].getBoundingClientRect();
-        setDrag({ kind, to, line: ((i >= cells.length ? ref.right : ref.left) - h.left) / zoomOf(host) });
-      }
-    };
-    const up = () => {
-      window.removeEventListener('pointermove', mv);
-      window.removeEventListener('pointerup', up);
-      document.body.classList.remove('is-dragging-table');
-      dragging.current = false;
-      setDrag(null);
-      if (!moved) return setMenu({ kind, anchor, s });
-      reorder(s, kind, kind === 'row' ? s.row : s.col, to);
-      setSpot(null);
-    };
-    window.addEventListener('pointermove', mv);
-    window.addEventListener('pointerup', up);
+    const shift = e.shiftKey, row = kind === 'row', i = row ? s.row : s.col, box = boxOf(table);
+    let to = i;
+    follow(e, '', (_x, _y, ev) => {
+      const h = host!.getBoundingClientRect(), z = zoomOf(host);
+      const lines = row ? [...[...table.rows].map((r) => r.getBoundingClientRect().top), table.getBoundingClientRect().bottom] : columnEdges(table), p = row ? ev.clientY : ev.clientX;
+      to = lines.reduce((best, x, n) => (Math.abs(x - p) < Math.abs(lines[best] - p) ? n : best), 0);
+      setDrawn({ box, guide: { kind: row ? 'row' : 'col', at: (lines[to] - (row ? h.top : h.left)) / z, drop: true } });
+    }, (moved) => { if (!moved) choose(editor, kind, { pos: s.tablePos, r: s.row, c: s.col, extend: shift }); else moveLine(editor, s.tablePos, kind, i, to); });
   };
+  const startSize = (e: React.PointerEvent) => {
+    const s = spot, table = s && tableDom(editor, s.tablePos);
+    if (!s || !table || e.button !== 0) return;
+    e.preventDefault();
+    const box = boxOf(table), z = zoomOf(table), hz = zoomOf(host), r = table.getBoundingClientRect(), most = roomFor(table), least = LEAST * (columnEdges(table).length - 1);
+    let w = r.width / z, h = r.height / z;
+    follow(e, '', (dx, dy) => { w = Math.max(least, Math.min((r.width + dx) / z, most)); h = Math.max(20, (r.height + dy) / z); setDrawn({ box, ghost: { w: (w * z) / hz, h: (h * z) / hz }, says: { x: box.left + (w * z) / hz, y: box.top + (h * z) / hz, text: `${toCm(w)} × ${toCm(h)} cm` } }); }, (moved) => { if (moved) setTableWidth(editor, w, s.tablePos, h / (r.height / z)); });
+  };
+  // A right-click on a handle is a right-click on what it stands for: it is chosen before the menu opens.
+  const menu = (part: 'row' | 'column' | 'table') => (e: React.PointerEvent) => { if (spot && e.button === 2) choose(editor, part, { pos: spot.tablePos, r: spot.row, c: spot.col }); };
 
-  const t = spot && tableNode(spot);
-  const tableBox = t && spot ? (editor.view.nodeDOM(spot.tablePos) as HTMLElement | null)?.getBoundingClientRect() : null;
+  const s = spot && editor.state.doc.nodeAt(spot.tablePos)?.type.name === 'table' ? spot : null;
+  const g = drawn?.guide;
   return (
     <>
-      {spot && t && (
+      {s && !drawn && (
         <>
-          <span className="tbl-handle row" style={{ top: spot.rowTop + spot.rowH / 2, left: spot.left - 26 }} onPointerDown={(e) => start(e, 'row')} role="button" aria-label="Row: drag to move, click for options" data-tip="Drag to move the row · click for options">
-            {DOTS_V}
-          </span>
-          <span className="tbl-handle col" style={{ top: spot.top - 13, left: spot.colLeft + spot.colW / 2 }} onPointerDown={(e) => start(e, 'col')} role="button" aria-label="Column: drag to move, click for options" data-tip="Drag to move the column · click for options">
-            {DOTS_H}
-          </span>
+          <button type="button" tabIndex={-1} className="tbl-corner" style={{ top: s.top, left: s.left - 23 }} onMouseDown={(e) => e.preventDefault()} onClick={() => choose(editor, 'table', { pos: s.tablePos, r: 0, c: 0 })} onPointerDown={menu('table')} aria-label="Select the table" data-tip="Select the table"><svg width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="currentColor" strokeWidth="1.2" aria-hidden="true"><path d="M1 1h8v8H1zM5 1v8M1 5h8" /></svg></button>
+          <button type="button" tabIndex={-1} className="tbl-handle row" style={{ top: s.cell.top + s.cell.h / 2, left: s.left - 23 }} onPointerDown={(e) => { menu('row')(e); startMove(e, 'row'); }} aria-label="Row: click to select, drag to move" data-tip="Click to select the row · drag to move it">{dots(false)}</button>
+          <button type="button" tabIndex={-1} className="tbl-handle col" style={{ top: s.top - 13, left: s.cell.left + s.cell.w / 2 }} onPointerDown={(e) => { menu('column')(e); startMove(e, 'column'); }} aria-label="Column: click to select, drag to move" data-tip="Click to select the column · drag to move it">{dots(true)}</button>
+          <span className="tbl-size" style={{ top: s.bottom, left: s.right }} onPointerDown={startSize} aria-hidden="true" />
         </>
       )}
-      {drag && spot && host && tableBox && (
-        <span
-          className="tbl-drop"
-          style={drag.kind === 'row' ? { top: drag.line - 1, left: (tableBox.left - host.getBoundingClientRect().left) / zoomOf(host), width: tableBox.width / zoomOf(host), height: 3 } : { left: drag.line - 1, top: (tableBox.top - host.getBoundingClientRect().top) / zoomOf(host), height: tableBox.height / zoomOf(host), width: 3 }}
-        />
-      )}
-      {menu && <TableMenu kind={menu.kind} anchor={menu.anchor} onClose={() => setMenu(null)} s={menu.s} count={(() => { const n = tableNode(menu.s); return menu.kind === 'row' ? n?.childCount ?? 0 : n?.child(0).childCount ?? 0; })()} ops={{
-        before: () => (menu.kind === 'row' ? at(menu.s).addRowBefore().run() : at(menu.s).addColumnBefore().run()),
-        after: () => (menu.kind === 'row' ? at(menu.s).addRowAfter().run() : at(menu.s).addColumnAfter().run()),
-        dup: () => (menu.kind === 'row' ? dupRow(menu.s) : dupCol(menu.s)),
-        up: () => reorder(menu.s, menu.kind, menu.kind === 'row' ? menu.s.row : menu.s.col, (menu.kind === 'row' ? menu.s.row : menu.s.col) - 1),
-        down: () => reorder(menu.s, menu.kind, menu.kind === 'row' ? menu.s.row : menu.s.col, (menu.kind === 'row' ? menu.s.row : menu.s.col) + 1),
-        del: () => (menu.kind === 'row' ? at(menu.s).deleteRow().run() : at(menu.s).deleteColumn().run()),
-      }} />}
+      {drawn && g && <span className={g.drop ? 'tbl-drop' : 'tbl-guide'} style={g.kind === 'row' ? { top: g.at - 1, left: drawn.box.left, width: drawn.box.w, height: g.drop ? 3 : 2 } : { left: g.at - 1, top: drawn.box.top, height: drawn.box.h, width: g.drop ? 3 : 2 }} />}
+      {drawn?.ghost && <span className="tbl-ghost" style={{ top: drawn.box.top, left: drawn.box.left, width: drawn.ghost.w, height: drawn.ghost.h }} />}
+      {drawn?.says && <span className="tbl-cm" style={{ top: drawn.says.y, left: drawn.says.x }}>{drawn.says.text}</span>}
     </>
-  );
-}
-
-function TableMenu({ kind, anchor, s, count, ops, onClose }: { kind: 'row' | 'col'; anchor: DOMRect; s: Spot; count: number; ops: Record<'before' | 'after' | 'dup' | 'up' | 'down' | 'del', () => void>; onClose: () => void }) {
-  const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const down = (e: MouseEvent) => ref.current && !ref.current.contains(e.target as Node) && onClose();
-    const key = (e: KeyboardEvent) => e.key === 'Escape' && (e.preventDefault(), e.stopPropagation(), onClose());
-    document.addEventListener('mousedown', down);
-    document.addEventListener('keydown', key, true);
-    return () => (document.removeEventListener('mousedown', down), document.removeEventListener('keydown', key, true));
-  }, [onClose]);
-  const i = kind === 'row' ? s.row : s.col;
-  const go = (f: () => void) => () => (f(), onClose());
-  const B = (label: string, f: () => void, icon: React.ReactNode, disabled = false) => (
-    <button type="button" role="menuitem" disabled={disabled} onMouseDown={(e) => e.preventDefault()} onClick={go(f)}>
-      <span className="bm-ic" aria-hidden="true">{icon}</span>
-      {label}
-    </button>
-  );
-  const row = kind === 'row';
-  return createPortal(
-    <div ref={ref} className="menu block-menu" role="menu" style={{ left: Math.max(8, Math.min(anchor.left, window.innerWidth - Math.min(280, window.innerWidth - 16) - 8)), top: Math.max(8, Math.min(anchor.bottom + 6, window.innerHeight - Math.min(300, window.innerHeight - 16) - 8)) }} onMouseDown={(e) => e.stopPropagation()}>
-      <span className="bm-h">{row ? `Row ${i + 1}` : `Column ${i + 1}`}</span>
-      {B(row ? 'Add a row above' : 'Add a column to the left', ops.before, '+')}
-      {B(row ? 'Add a row below' : 'Add a column to the right', ops.after, '+')}
-      {B(row ? 'Duplicate the row' : 'Duplicate the column', ops.dup, <UiIcon name="copyall" size={15} />)}
-      <span className="bm-sep" />
-      {B(row ? 'Move up' : 'Move left', ops.up, row ? '↑' : '←', i === 0)}
-      {B(row ? 'Move down' : 'Move right', ops.down, row ? '↓' : '→', i >= count - 1)}
-      <span className="bm-sep" />
-      {B(row ? 'Delete the row' : 'Delete the column', ops.del, <UiIcon name="trash" size={15} />)}
-    </div>,
-    document.body,
   );
 }

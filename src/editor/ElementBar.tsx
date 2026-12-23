@@ -164,6 +164,8 @@ export function ElementBar({ editor, host, space, skip = [] }: { editor: Editor;
   const owner = useRef({}).current;
   const tab = useElementTab();
   const barRef = useRef<HTMLDivElement>(null);
+  // Settings that are showing stay until something else is chosen, also when the element grows wider under them.
+  const kept = useRef<number | null>(null);
   const panelRef = useRef<HTMLDivElement>(null);
   const railRef = useRef<HTMLDivElement>(null);
 
@@ -699,7 +701,8 @@ export function ElementBar({ editor, host, space, skip = [] }: { editor: Editor;
   // chosen element is clear of that place (so it is never covered and nothing moves); else “Settings” on the
   // small bar opens them.
   const margin = () => { const el = pos === null ? null : editor.view.nodeDOM(pos); return el instanceof HTMLElement && el.getBoundingClientRect().right <= window.innerWidth - (300 + 16); };
-  const sheet = !tab.host && (panel !== null || (tab.floats && shut !== pos && pos !== null && margin()));
+  const sheet = !tab.host && (panel !== null || (tab.floats && shut !== pos && pos !== null && (kept.current === pos || margin())));
+  kept.current = sheet ? pos : null;
   const openSettings = () => {
     frontElementTab(true);
     if (tab.host) return;

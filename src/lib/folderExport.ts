@@ -17,6 +17,7 @@ import type { ReadSource } from '../pd/PdReading';
 import { theme, type ThemeKey } from './themes';
 import { plainColours } from './pdfMake';
 import { pageMetrics, LAYOUT_DEFAULT, type Layout } from '../collab/documentLayout';
+import { documentTableCss } from './tableModel';
 import { paginate } from '../collab/pagination';
 import { mapFlow } from '../collab/pageFlowDom';
 
@@ -53,7 +54,7 @@ export async function htmlToPdf(bodyHtml: string, brand: Brand | null, layout?: 
   if (pageColour) host.style.background = pageColour;
   const worksheetStyle = bodyHtml.includes('class="doc-worksheet"')
     ? '@scope (.doc-export) {' + (await import('./worksheetHtml')).sheetCss({header:false,key:false}) + '}' : '';
-  host.innerHTML = `<style>${worksheetStyle}.pdfx h1{font-size:20pt;margin:0 0 18px;text-align:center}.pdfx h2{font-size:15pt;margin:18px 0 6px}.pdfx h3{font-size:13pt;margin:14px 0 6px}.pdfx p{margin:0 0 10px}.pdfx ul,.pdfx ol{margin:0 0 10px;padding-left:28px}.pdfx table{border-collapse:collapse;width:100%;margin:10px 0}.pdfx td,.pdfx th{border:.5pt solid #666;padding:5px 7px;vertical-align:top;text-align:left}.pdfx img,.pdfx svg{max-width:100%;height:auto}.pdfx{overflow-wrap:anywhere}.pdfx table{table-layout:fixed}.doc-worksheet .paper-card{border:1px dashed #777;padding:8px;margin:6px 0}.pdfx .brand{display:flex;justify-content:flex-end;margin:0 0 18px}.pdfx .brand img{height:30px}.pdfx .foot{margin-top:28px;color:#8a847d;font-size:9pt;text-align:center}</style><div class="pdfx" style="padding:0 4px">${brand ? `<div class="brand"><img src="${brand.dataUrl}" alt=""></div>` : ''}${bodyHtml}<p class="foot">${esc(credit().by)}<br><span style="font-size:8pt">${esc(credit().note)}</span></p></div>`;
+  host.innerHTML = `<style>${worksheetStyle}.pdfx h1{font-size:20pt;margin:0 0 18px;text-align:center}.pdfx h2{font-size:15pt;margin:18px 0 6px}.pdfx h3{font-size:13pt;margin:14px 0 6px}.pdfx p{margin:0 0 10px}.pdfx ul,.pdfx ol{margin:0 0 10px;padding-left:28px}.pdfx table{border-collapse:collapse;width:100%;margin:10px 0}.pdfx td,.pdfx th{border:.5pt solid #666;padding:5px 7px;vertical-align:top;text-align:left}.pdfx img,.pdfx svg{max-width:100%;height:auto}.pdfx{overflow-wrap:anywhere}.pdfx table{table-layout:fixed}.pdfx :is(td,th) p{margin:0}${documentTableCss('.pdfx table')}.doc-worksheet .paper-card{border:1px dashed #777;padding:8px;margin:6px 0}.pdfx .brand{display:flex;justify-content:flex-end;margin:0 0 18px}.pdfx .brand img{height:30px}.pdfx .foot{margin-top:28px;color:#8a847d;font-size:9pt;text-align:center}</style><div class="pdfx" style="padding:0 4px">${brand ? `<div class="brand"><img src="${brand.dataUrl}" alt=""></div>` : ''}${bodyHtml}<p class="foot">${esc(credit().by)}<br><span style="font-size:8pt">${esc(credit().note)}</span></p></div>`;
   host.dataset.pdfhost = '';
   document.body.append(host);
   try {

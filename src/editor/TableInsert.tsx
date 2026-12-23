@@ -1,6 +1,7 @@
 import { zoomOf } from '../lib/zoom';
 import { useEffect, useRef, useState } from 'react';
 import { HOVER_HIDE_MS } from './hoverTiming';
+import { addLines } from './tableOps';
 import type { Editor } from '@tiptap/react';
 
 type Spot = { kind: 'col' | 'row'; x: number; y: number; len: number; cell: HTMLElement; after: boolean; table: HTMLElement };
@@ -24,6 +25,7 @@ export function TableInsert({ editor, host }: { editor: Editor; host: HTMLElemen
     };
     const move = (e: MouseEvent) => {
       const t = e.target as HTMLElement;
+      if (e.buttons) return hide();
       if (t.closest('.tbl-insert')) return window.clearTimeout(later.current);
       const cell = t.closest('td, th') as HTMLElement | null;
       const table = cell?.closest('table') as HTMLElement | null;
@@ -68,9 +70,8 @@ export function TableInsert({ editor, host }: { editor: Editor; host: HTMLElemen
   if (!spot) return null;
   const insert = () => {
     const pos = editor.view.posAtDOM(spot.cell, 0);
-    const chain = editor.chain().focus().setTextSelection(pos);
-    if (spot.kind === 'col') (spot.after ? chain.addColumnAfter() : chain.addColumnBefore()).run();
-    else (spot.after ? chain.addRowAfter() : chain.addRowBefore()).run();
+    editor.chain().focus().setTextSelection(pos).run();
+    addLines(editor, spot.kind === 'col' ? 'column' : 'row', spot.after, 1);
     current.current = null;
     setSpotNow(null);
   };

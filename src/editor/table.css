@@ -1,0 +1,74 @@
+/* Tables on the page (src/editor/tableKit.ts, src/components/TaskRenderer.tsx) and their tools. What a table's
+   settings mean is in src/lib/tableModel.ts; this only gives them room among the page's own table rules. */
+:is(.doc .ProseMirror table, .task-table, .rh-rich-content table).tbl-sized { width: var(--tbl-w) !important; max-width: 100%; table-layout: fixed; }
+:is(.doc .ProseMirror table, .task-table, .rh-rich-content table).tbl-content { width: max-content !important; max-width: 100%; table-layout: auto; }
+:is(.doc .ProseMirror table, .task-table, .rh-rich-content table).tbl-sized :is(td, th) { min-width: 0; overflow-wrap: anywhere; }
+:is(.doc .ProseMirror table, .task-table, .rh-rich-content table).tbl-set { border-collapse: collapse; border: 0; --tbl-paper: var(--paper, #fff); --tbl-strong: var(--accent-text, var(--accent)); }
+:is(.doc .ProseMirror table, .task-table, .rh-rich-content table).tbl-set:not(.look-simple) th { font: 700 14px/1.45 var(--sans); letter-spacing: 0; text-transform: none; color: var(--ink); }
+:root[data-theme='dark'] .tbl-set { --tbl-strong: color-mix(in srgb, var(--accent) 62%, #000); }
+/* The soft fills are light, so in the dark theme words on them stay dark. */
+.table-wrap-task { max-width: 100%; }
+
+/* Handles: a row's at its left, a column's above it, the whole table's at the corner, its size at the other. */
+.tbl-corner { position: absolute; z-index: 5; display: grid; place-items: center; width: 14px; height: 14px; margin: -20px 0 0 0; padding: 0; border: 0; border-radius: 4px; background: var(--paper); box-shadow: 0 0 0 1px var(--hair-strong); color: var(--soft); cursor: pointer; }
+.tbl-corner:hover { color: var(--ink); }
+.tbl-size { position: absolute; z-index: 5; width: 10px; height: 10px; margin: -5px 0 0 -5px; border-radius: 3px; background: var(--paper); box-shadow: 0 0 0 1.5px var(--accent); cursor: nwse-resize; touch-action: none; }
+.tbl-size::before { content: ''; position: absolute; inset: -6px; }
+.tbl-guide { position: absolute; z-index: 6; background: var(--accent); pointer-events: none; }
+.tbl-ghost { position: absolute; z-index: 6; border: 1.5px dashed var(--accent); pointer-events: none; }
+.tbl-cm { position: absolute; z-index: 7; padding: 4px 8px; border-radius: 6px; background: var(--ink); color: var(--paper); font: 600 11.5px/1 var(--sans); white-space: nowrap; pointer-events: none; transform: translate(8px, 8px); }
+.tbl-on-col, .tbl-on-col .ProseMirror :is(td, th, p) { cursor: col-resize !important; }
+.tbl-on-row, .tbl-on-row .ProseMirror :is(td, th, p) { cursor: row-resize !important; }
+@media (hover: none), (max-width: 760px) { .tbl-corner, .tbl-size { display: none; } }
+/* What the contents alone need, measured for a moment and put back before anything is drawn. */
+table.tbl-measure.tbl-measure tr { height: auto !important; }
+table.tbl-measure.is-wide.is-wide.is-wide { width: max-content !important; max-width: none !important; table-layout: auto !important; }
+table.tbl-measure.is-wide colgroup { display: none; }
+/* Choosing a table draws a thin line round it: nothing moves, and it casts no shadow. */
+.ProseMirror.has-el-bar table.el-lift:not(.el-lift-inline) { top: 0; transition: none; }
+.ProseMirror.has-el-bar table.el-lift:not(.el-lift-inline)::after { inset: -8px; border-radius: 8px; box-shadow: none; }
+
+/* The size picker. */
+.hl-pop.tp-pop { padding: 0; }
+.tp-pick { box-sizing: border-box; width: 264px; padding: 12px; font-family: var(--sans); }
+.document-submenu > .tp-pick { padding: 8px; }
+.tp-grid { display: grid; grid-template-columns: repeat(10, 1fr); gap: 2px; touch-action: none; }
+.tp-grid button { aspect-ratio: 1; min-width: 0; padding: 0; border: 1px solid var(--hair-strong); border-radius: 4px; background: var(--paper); cursor: pointer; }
+.tp-grid button.on { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 24%, var(--paper)); }
+.tp-grid button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.tp-size { height: 16px; margin: 8px 0 12px; font: 500 12.5px/16px var(--sans); color: var(--muted); text-align: center; }
+.tp-size b { color: var(--ink); font-size: 14px; }
+.tp-exact { display: grid; grid-template-columns: 1fr 1fr auto; gap: 8px; align-items: end; padding-top: 12px; border-top: 1px solid var(--hair); }
+.tp-exact label { display: flex; flex-direction: column; gap: 4px; min-width: 0; font-size: 12px; color: var(--muted); }
+.tp-exact input { box-sizing: border-box; width: 100%; height: 36px; padding: 0 8px; border: 1px solid var(--hair-strong); border-radius: 8px; background: var(--paper); font: 500 13px var(--sans); color: var(--ink); }
+.tp-exact .btn { height: 36px; min-height: 36px; }
+
+/* The settings tab. */
+.tp-panel .el-sec:first-child { padding-top: 8px; }
+.tp-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; align-items: end; }
+.tp-panel .tp-two :is(.btn, .ne-btn), .tp-panel .el-sec-body > .btn { box-sizing: border-box; width: 100%; height: 36px; padding: 0 8px; border: 1px solid var(--hair-strong); border-radius: 8px; background: var(--paper); font: 600 12.5px/1.15 var(--sans); color: var(--ink); justify-content: center; white-space: nowrap; }
+.tp-panel .tp-two :is(.btn, .ne-btn):disabled { opacity: .45; }
+.tp-split { display: grid; grid-template-columns: 1fr 1fr 1.4fr; gap: 8px; align-items: end; }
+.tp-panel .tp-split .btn { height: 36px; padding: 0 8px; border-radius: 8px; font: 600 12.5px var(--sans); justify-content: center; }
+.tp-cm { position: relative; display: block; }
+.tp-cm i { position: absolute; right: 12px; top: 0; font: 500 12px/36px var(--sans); color: var(--muted); pointer-events: none; }
+.tp-ticks { display: grid; grid-template-columns: 1fr 1fr; column-gap: 8px; }
+.tp-ticks .el-check { gap: 8px; }
+.tp-styles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.tp-styles button { display: flex; flex-direction: column; gap: 8px; padding: 8px; border: 1px solid var(--hair-strong); border-radius: 8px; background: var(--paper); font: 500 12px var(--sans); color: var(--ink); cursor: pointer; }
+.tp-styles button.on { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); font-weight: 700; }
+.tp-mini { width: 100%; height: 56px; border-collapse: collapse; table-layout: fixed; --tbl-paper: var(--paper, #fff); --tbl-strong: var(--accent-text, var(--accent)); }
+:root[data-theme='dark'] .tp-mini { --tbl-strong: color-mix(in srgb, var(--accent) 62%, #000); }
+.tp-mini td { height: 14px; vertical-align: middle; color: var(--ink); }
+.tp-mini i { display: block; width: 62%; height: 2px; margin: 0 auto; border-radius: 2px; background: currentColor; opacity: .55; }
+.tp-colours { display: grid; grid-template-columns: repeat(8, 1fr); gap: 4px; }
+.tp-colours button { aspect-ratio: 1; min-width: 0; padding: 0; border: 1px solid rgba(0, 0, 0, .12); border-radius: 6px; cursor: pointer; }
+:root[data-theme='dark'] .tp-colours button { border-color: rgba(255, 255, 255, .2); }
+.tp-colours button.on { box-shadow: 0 0 0 2px var(--paper), 0 0 0 4px var(--ink); z-index: 1; }
+.tp-colour-end { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 36px; }
+.tp-panel .tp-colour-end .btn { height: 30px; min-height: 30px; padding: 0 12px; font: 600 12px var(--sans); }
+.tp-panel .tp-colour-end .btn.on { border-color: var(--accent); }
+.tp-borders { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; }
+.tp-borders button { display: grid; place-items: center; height: 36px; padding: 0; border: 1px solid var(--hair-strong); border-radius: 8px; background: var(--paper); color: var(--ink); cursor: pointer; }
+.tp-borders button:hover { background: var(--surface); }
+.tp-panel :is(.tp-colours, .tp-borders, .tp-styles) button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }

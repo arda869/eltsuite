@@ -50,7 +50,7 @@ import { suggestFor } from '../editor/addCatalogue';
 import { docCommands, DOC_GROUPS, DOC_NODES, PRON_KEYS, PIC_EVENT, addPictures, pickPictures } from './docKit';
 import { PictureDialog } from '../editor/Picture';
 import { SlashMenu, useSlash, SUITE_TYPES } from '../editor/TaskEditor';
-import { leaveSelection, questionFromWords } from '../editor/fromWords';
+import { questionFromWords } from '../editor/fromWords';
 import { clickOnPage } from './pageClick';
 import { isSuiteScript, parseSuiteScript, suiteScriptMessageSafe, toSuiteScript } from '../lib/suiteScript';
 import { suiteScriptCopyNodes } from '../lib/suiteScriptCopy';
@@ -60,6 +60,8 @@ import { InsertGallery } from '../editor/InsertGallery';
 import { BlockHandles } from '../editor/BlockMenu';
 import { TableHandles } from '../editor/TableHandles';
 import { TableInsert } from '../editor/TableInsert';
+import { TableTool } from '../editor/TablePicker';
+import { insertTableItem, tableItems } from '../editor/tableMenu';
 import { LinkPop } from '../editor/LessonLink';
 import { EditorContextMenu } from '../editor/ContextMenu';
 import { openMenuAt } from '../components/ContextMenu';
@@ -94,10 +96,10 @@ import { yXmlFragmentToProsemirrorJSON } from 'y-prosemirror';
 import { PdfPreview } from '../components/PdfPreview';
 import { splitKey, type Responses } from '../lib/questions';
 
-// Tables and lists keep a document's own tools.
 // Comment on the selection: the key the document runs itself.
 const COMMENT_KEY = keyLabel('Mod+Alt+M');
-const DOC_OWN_TOOLS = ['table', 'orderedList'] as const;
+// Lists keep a document's own tools.
+const DOC_OWN_TOOLS = ['orderedList'] as const;
 
 // A document the class writes together, live: everyone's cursor and name, editing,
 // suggesting (changes others accept or reject) and comments, as in Google Docs.
@@ -341,6 +343,8 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
             } catch (error) { void tell(`SuiteScript could not be pasted here: ${error instanceof Error ? error.message : String(error)}`); }
             return true;
           }
+          // Cells copied from a spreadsheet come with a picture of themselves: the table is what was meant.
+          if (/<table[\s>]/i.test(e.clipboardData?.getData('text/html') ?? '')) return false;
           const files = Array.from(e.clipboardData?.files ?? []).filter((f) => f.type.startsWith('image/'));
           if (!files.length || !edRef.current) return false;
           void addPictures(edRef.current, files);
@@ -640,11 +644,6 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
     <ToolButton label={commandName(id)} tip={commandTip(id)} on={on} disabled={disabled} onClick={run}><Glyph icon={EDITOR_COMMANDS[id].icon} /></ToolButton>
   );
   const writing = eff === 'edit' || eff === 'suggest';
-  // Insert → Table and Table → Insert table: one list of sizes.
-  const tableSizes = [2, 3, 4, 5].map((cols) => ({ label: `${cols} columns × 3 rows`, icon: 'table', run: () => { (leaveSelection(editor), editor).chain().focus().insertTable({ rows: 3, cols, withHeaderRow: true }).run(); } }));
-  // The table the cursor is in, for the Table menu.
-  const table = (() => { const $f = editor.state.selection.$from; for (let d = $f.depth; d > 0; d--) if ($f.node(d).type.name === 'table') return $f.node(d); return null; })();
-  const headingRow = !!table && table.childCount > 0 && table.child(0).childCount > 0 && Array.from({ length: table.child(0).childCount }, (_, i) => table.child(0).child(i)).every((c) => c.type.name === 'tableHeader');
   // Words selected in the text, or anywhere else on the page (the title, say).
   const fieldSel = (() => {
     const a = document.activeElement as HTMLInputElement | HTMLTextAreaElement | null;
@@ -683,7 +682,7 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
     </ToolButton>
   );
   const pictureTool = <ToolButton label="Picture" onClick={() => pickPictures(editor)}><Glyph icon="picture" /></ToolButton>;
-  const tableTool = <ToolButton label="Table" on={editor.isActive('table')} onClick={() => (leaveSelection(editor), editor).chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run()}><Glyph icon="table" /></ToolButton>;
+  const tableTool = <TableTool editor={editor} />;
   // Each language tool only where the class allows it (learners write in these bars too).
   const languageTools = (<>
     {gate('definition') !== 'hide' && <ToolButton label="Definition" tip="Definition: select a word, then add its meaning" on={editor.isActive('definition')} disabled={editor.state.selection.empty && !editor.isActive('definition')} onClick={() => setDefOpen(true)}><Glyph icon="definition" /></ToolButton>}
@@ -897,7 +896,7 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
         ] },
         { label: 'Insert', items: [
           command('picture', () => pickPictures(editor), { disabled: !writing }),
-          { label: 'Table', icon: 'table', disabled: !writing, items: tableSizes },
+          insertTableItem(editor, 'Table', !writing),
           command('link', () => setLinkOpen(true), { disabled: !writing || editor.state.selection.empty }),
           ...(canComment ? [{ label: 'Comment', icon: 'comment', hint: COMMENT_KEY, disabled: !quote, run: startComment }] : []),
           'sep',
@@ -991,22 +990,9 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
           { label: 'Check accessibility…', icon: 'accessibility', keys: ['alternative text', 'alt text', 'contrast', 'headings', 'screen reader'], run: a11y.open },
         ] },
         { label: 'Table', items: [
-          { label: 'Insert table', icon: 'table', disabled: !writing, items: tableSizes },
+          insertTableItem(editor, 'Insert table', !writing),
           'sep',
-          { label: 'Insert row above', icon: 'rowAdd', disabled: !writing || !table, run: () => { editor.chain().focus().addRowBefore().run(); } },
-          { label: 'Insert row below', icon: 'rowAdd', disabled: !writing || !table, run: () => { editor.chain().focus().addRowAfter().run(); } },
-          { label: 'Insert column left', icon: 'colAdd', disabled: !writing || !table, run: () => { editor.chain().focus().addColumnBefore().run(); } },
-          { label: 'Insert column right', icon: 'colAdd', disabled: !writing || !table, run: () => { editor.chain().focus().addColumnAfter().run(); } },
-          'sep',
-          { label: 'Delete row', icon: 'rowDelete', disabled: !writing || !table, run: () => { editor.chain().focus().deleteRow().run(); } },
-          { label: 'Delete column', icon: 'rowDelete', disabled: !writing || !table, run: () => { editor.chain().focus().deleteColumn().run(); } },
-          { label: 'Delete table', icon: 'rowDelete', danger: true, disabled: !writing || !table, run: () => { editor.chain().focus().deleteTable().run(); } },
-          'sep',
-          { label: 'Merge cells', icon: 'merge', disabled: !writing || !editor.can().mergeCells(), run: () => { editor.chain().focus().mergeCells().run(); } },
-          { label: 'Split cell', icon: 'merge', disabled: !writing || !editor.can().splitCell(), run: () => { editor.chain().focus().splitCell().run(); } },
-          'sep',
-          { label: 'Heading row', checked: headingRow, disabled: !writing || !table, keys: ['header row', 'table headings'], run: () => { editor.chain().focus().toggleHeaderRow().run(); } },
-          { label: 'Repeat heading rows on each page', checked: headingRow && table?.attrs.repeatHeader !== false, disabled: !writing || !table || !headingRow, keys: ['repeat header', 'repeat row', 'heading rows'], run: () => { editor.chain().focus().updateAttributes('table', { repeatHeader: table?.attrs.repeatHeader === false }).run(); } },
+          ...tableItems(editor, writing),
         ] },
         { label: 'Window', items: [
           { label: 'New window', icon: 'newWindow', keys: ['open again', 'side by side', 'second window'], run: () => { window.open(location.href, '_blank', 'noopener'); } },

@@ -1,6 +1,6 @@
 import { UiIcon } from './UiIcon';
 import { CommandIcon, commandKey, hasCommandIcon } from './CommandIcons';
-import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { useDismiss } from '../lib/useDismiss';
 import { useMenuKeys } from './menuKeys';
 import { MenuSearch } from './MenuSearch';
@@ -16,7 +16,8 @@ import { holdSelection } from '../editor/holdSelection';
 // tone: the row's icon sits on its own colour and stays there, so a setting that is on is ticked on the right.
 export type DocumentMenuCommand = { label: string; run: () => void; disabled?: boolean; checked?: boolean; hint?: string; icon?: string; tone?: string; danger?: boolean; keys?: string[]; shortcut?: string };
 // A sub-menu: opens to the side on hover, click or →, and closes with ← or Escape.
-export type DocumentSubmenu = { label: string; icon?: string; items: DocumentMenuItem[]; disabled?: boolean };
+// panel: what the sub-menu shows in place of its rows, where there is room for it (the table size picker).
+export type DocumentSubmenu = { label: string; icon?: string; items: DocumentMenuItem[]; disabled?: boolean; panel?: (close: () => void) => ReactNode };
 export type DocumentMenuItem = DocumentMenuCommand | DocumentSubmenu | 'sep';
 export const isSubmenu = (item: DocumentMenuItem): item is DocumentSubmenu => item !== 'sep' && 'items' in item;
 // Every command in a menu, sub-menus opened out, with where it sits ("Format › Text").
@@ -178,7 +179,7 @@ export function DocumentMenuBar({ menus: raw, help = [], editor, className = '',
   </div>;
 }
 
-export type SubAt = { key: string; items: DocumentMenuItem[]; from: HTMLButtonElement; label: string };
+export type SubAt = { key: string; items: DocumentMenuItem[]; from: HTMLButtonElement; label: string; panel?: DocumentSubmenu['panel'] };
 
 // The rows of a menu or sub-menu. A sub-menu row opens its flyout on hover, click, → or Enter.
 export function MenuRows({ items, close, sub, setSub }: { items: DocumentMenuItem[]; close: () => void; sub: SubAt | null; setSub: (s: SubAt | null) => void }) {
@@ -188,7 +189,7 @@ export function MenuRows({ items, close, sub, setSub }: { items: DocumentMenuIte
     if (item === 'sep') return <span key={j} className="ctx-sep" role="separator" />;
     if (isSubmenu(item)) {
       const key = item.label + j;
-      const open = (from: HTMLButtonElement) => setSub({ key, items: item.items, from, label: item.label });
+      const open = (from: HTMLButtonElement) => setSub({ key, items: item.items, from, label: item.label, panel: item.panel });
       return <button key={j} type="button" role="menuitem" aria-haspopup="menu" aria-expanded={sub?.key === key} data-sub="1" className={'ctx-item ctx-sub' + (sub?.key === key ? ' open' : '')} disabled={item.disabled}
         onMouseDown={(e) => e.preventDefault()} onClick={(e) => open(e.currentTarget)}
         onPointerEnter={(e) => { const el = e.currentTarget; window.clearTimeout(hover.current); hover.current = window.setTimeout(() => open(el), 120); }}
@@ -243,7 +244,7 @@ export function Flyout({ at, close, back }: { at: SubAt; close: () => void; back
         else if (e.key === 'ArrowLeft' || e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); back(); }
         else if (e.key === 'Tab') { e.preventDefault(); close(); }
       }}>
-      <MenuRows items={at.items} close={close} sub={inner} setSub={setInner} />
+      {at.panel ? at.panel(close) : <MenuRows items={at.items} close={close} sub={inner} setSub={setInner} />}
     </div>
     {inner && <Flyout key={inner.key} at={inner} close={close} back={() => { inner.from.focus({ preventScroll: true }); setInner(null); }} />}
   </>;

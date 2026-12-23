@@ -1396,7 +1396,7 @@ mark.hl { color: inherit; padding: 0.05em 0.15em; margin: 0 -0.05em; border-radi
 .doc .ProseMirror table.lines-all td + td, .doc .ProseMirror table.lines-all th + th { border-left: 1px solid #e7e7e4; }
 /* "Rows": only lines between rows (the default look above) */
 /* "None": no lines at all */
-.task-table.lines-none, .task-table.lines-none th, .task-table.lines-none td { border-color: transparent !important; }
+.task-table.lines-none:not(.tbl-set), .task-table.lines-none:not(.tbl-set) :is(th, td) { border-color: transparent !important; }
 .doc .ProseMirror table.lines-none { border-top-color: #e6e6e6; border-bottom-color: #e6e6e6; }
 .doc .ProseMirror table.lines-none th, .doc .ProseMirror table.lines-none td { border-bottom: 1px dashed #ececec; }
 /* Coloured cells get a little room */
@@ -4607,7 +4607,7 @@ button.up-name:hover { color: var(--accent-text); text-decoration: underline; }
 .bm-sep { height: 1px; margin: 4px 6px; background: var(--hair); }
 .bm-arrow, .bm-cut { font-size: 14px; line-height: 1; }
 .bm-sel { width: 12px; height: 12px; border: 1.5px dashed currentColor; border-radius: 3px; }
-.tbl-handle { position: absolute; z-index: 4; display: grid; place-items: center; border-radius: 6px; color: var(--soft); cursor: grab; background: var(--paper); box-shadow: 0 0 0 1px var(--hair); touch-action: none; }
+.tbl-handle { position: absolute; z-index: 4; display: grid; place-items: center; border-radius: 6px; color: var(--soft); padding: 0; border: 0; cursor: grab; background: var(--paper); box-shadow: 0 0 0 1px var(--hair); touch-action: none; }
 .tbl-handle.row { width: 16px; height: 22px; margin-top: -11px; }
 .tbl-handle.col { width: 22px; height: 14px; margin-left: -11px; margin-top: -7px; }
 .tbl-handle:hover { color: var(--ink); box-shadow: 0 0 0 1px var(--hair-strong); }
