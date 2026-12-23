@@ -4,8 +4,8 @@
 import assert from 'node:assert/strict';
 import { writeFileSync } from 'node:fs';
 import { collabDoc, P, T, until } from './collab-doc-kit.mjs';
-await collabDoc(Number(process.env.EQUATIONS_PORT || 5955), async ({ d, ctx, setDoc, shot, menuPick, editor, json, pane }) => {
-  const all = async () => { const out = []; const walk = (n) => { if (n.type === 'equation') out.push(n.attrs); n.content?.forEach(walk); }; walk(await json()); return out; };
+await collabDoc(Number(process.env.EQUATIONS_PORT || 5955), async ({ ready, d, ctx, setDoc, shot, menuPick, editor, json, pane }) => {
+  const all = async () => { const out = []; const walk = (n) => { if (n.type === 'equation') out.push({ source: n.attrs.source, display: n.attrs.display }); n.content?.forEach(walk); }; walk(await json()); return out; };
   const box = pane.getByRole('textbox', { name: 'Equation', exact: true });
   // An empty paragraph: on its own line, ready to type in. Enter goes back to the words.
   await setDoc({ type: 'paragraph' }); await editor((e) => { e.commands.focus('start'); }); await menuPick('Insert', 'Equation'); await box.waitFor();
@@ -49,6 +49,10 @@ await collabDoc(Number(process.env.EQUATIONS_PORT || 5955), async ({ d, ctx, set
   if (process.env.KEEP) { writeFileSync(process.env.KEEP + '/t.docx', Buffer.from(files.docx, 'base64')); writeFileSync(process.env.KEEP + '/t.pdf', Buffer.from(files.pdf, 'base64')); }
   assert.equal((files.xml.match(/<m:oMath[ >]/g) ?? []).length, 9, 'real equations (a box with more than words is a picture)'); assert.equal((files.xml.match(/<m:oMathPara /g) ?? []).length, 3); assert.ok(!files.back.lost.join().includes('Equation'));
   const was = await all(); await editor((e, html) => { e.commands.setContent(html); }, files.back.html); await d.waitForTimeout(500); const back = await all(); assert.equal(back.length, 9); assert.deepEqual(back.map((a) => a.display), was.filter((a) => !a.source.startsWith('"speed"')).map((a) => a.display));
+
+  // Its colour is there for everyone, and after opening the document again.
+  await editor((e) => { let at = 0; e.state.doc.descendants((n, p) => { if (n.type.name === 'equation' && !at) at = p; }); e.chain().setTextSelection({ from: at, to: at + 1 }).setMark('textColor', { color: '#b3261e' }).run(); }); await d.waitForTimeout(1500); await d.reload(); await ready(); await d.waitForTimeout(1200);
+  assert.equal(await editor((e) => { let c = null; e.state.doc.descendants((n) => { if (n.type.name === 'equation' && !c) c = n.marks.find((m) => m.type.name === 'textColor')?.attrs.color ?? 'none'; }); return c; }), '#b3261e');
 
   // Dark, viewing, a phone.
   await d.evaluate(() => { document.documentElement.dataset.theme = 'dark'; }); await shot('equations-dark'); await d.evaluate(() => { document.documentElement.dataset.theme = 'light'; });
