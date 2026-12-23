@@ -68,7 +68,7 @@
 
 /* A chosen picture: the ring goes round the picture itself (its place in the line is only a line high). */
 .ProseMirror.has-el-bar .el-lift-inline.node-picture { background: none; box-shadow: none; }
-.ProseMirror.has-el-bar .el-lift-inline.node-picture .pic { box-shadow: 0 0 0 4px var(--paper), 0 0 0 6px color-mix(in srgb, var(--accent) 62%, #e7dfd6), 0 16px 30px -14px rgba(51, 48, 44, .34); }
+.ProseMirror.has-el-bar .el-lift-inline.node-picture .pic { box-shadow: 0 0 0 2px var(--paper), 0 0 0 3px color-mix(in srgb, var(--accent) 62%, #e7dfd6); }
 
 /* Ticks one under another are 36 px rows, with no gap between them. */
 .el-panel .el-sec-body > .el-check + .el-check { margin-top: -8px; }
@@ -117,10 +117,11 @@ body:has(.el-win.el-sheet) :is(.as-strip, .ct > .ct-ask) { position: static; }
 .el-form .speak-setup-grid { grid-template-columns: 1fr; }
 /* Random pick's settings: short labelled groups, then its cards. */
 .pick-panel .el-sec { display: flex; flex-direction: column; gap: 8px; }
-.pick-panel .el-sec:first-child { padding-top: 0; }
+/* The first group has the same room above it as the others (12 px under the line that ends the choices above). */
+.pick-panel .el-sec:first-child { padding-top: 12px; }
 .pick-panel .el-sec-title { margin: 0; }
 .pick-panel .el-sec-title .hint { margin-left: 4px; font-weight: 500; }
-.pick-panel .pick-look { display: flex; flex-wrap: wrap; gap: 8px; }
+.pick-panel .pick-look { display: flex; flex-wrap: wrap; gap: 8px; padding: 2px; }
 /* On the page it shows what learners see: no line of its own at the left (the chosen element's ring is enough),
    and its cards only while they are being edited. */
 .ProseMirror.has-el-bar .pick-node { border-left: 0; padding-left: 0; }
