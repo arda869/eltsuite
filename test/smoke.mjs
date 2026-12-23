@@ -9509,7 +9509,7 @@ const J = {
       await p.keyboard.press('Enter');
     };
     const ways = {
-      'the Questions menu': async () => { await p.locator('.lesson-tools-row .toolbar button', { hasText: 'Questions' }).first().click(); await pick('gap'); },
+      'Questions in the Add window': async () => { await p.locator('.lesson-tools-row .tb-add').first().click(); const d = p.getByRole('dialog', { name: /^Add/ }).last(); await d.getByRole('tab', { name: 'Questions', exact: true }).click(); await d.getByRole('button', { name: /^Add gap/i }).or(d.locator('.gallery-card')).first().click(); await p.waitForTimeout(400); if (await d.isVisible()) await pick('gap'); },
       'the Add button': async () => { await p.locator('.lesson-tools-row .tb-add').first().click(); await pick('gap'); },
       'the “/” menu': async () => { await p.keyboard.type('/gap', { delay: 30 }); await see(p, '.slash-float', 'the “/” menu'); await p.waitForTimeout(400); await p.keyboard.press('Enter'); },
     };
