@@ -237,4 +237,3 @@ export async function copyState(from: string, to: string) {
   await writeState(to, s);
   return true;
 }
-

@@ -22,7 +22,8 @@ await withDocument(async ({ d, editor, text, set, at, css, menu, shot, print, wo
   await at('Quotation'); await until(async () => (await radio('Quote').count()) === 1, 'the current style shows');
   const [title, body] = [parseFloat(await css('.cd-host p[data-pstyle=title]', 'fontSize')), parseFloat(await css('.cd-host .ProseMirror > p:last-child', 'fontSize'))];
   assert.ok(Math.abs(title / body - 2.4) < 0.05, `a title is large: ${title} ${body}`);
-  // After a title comes ordinary writing.
+  // After a title comes ordinary writing. (The wait: changes made within half a second are one step to undo.)
+  await d.waitForTimeout(700);
   await editor((e) => { e.chain().setTextSelection(1 + 'Market day'.length).focus().run(); }); await d.keyboard.press('Enter'); await d.keyboard.type('x');
   assert.deepEqual(await key(), ['paragraph', null, null]);
   await d.keyboard.press('Control+z'); await editor((e) => { if (e.state.doc.child(1).textContent !== 'A reading lesson for B1') e.commands.undo(); });

@@ -34,7 +34,7 @@ await collabDoc(Number(process.env.CORRECTIONS_PORT || 5952), async ({ d, setDoc
   await menuPick('Tools', 'Automatic corrections…'); assert.equal(await win.getByLabel('Change it to, row 1').inputValue(), 'past perfect simple'); await win.getByRole('checkbox', { name: /^Curly quotes/ }).check(); await win.getByRole('button', { name: 'Done' }).click();
 
   // Suggesting: what is put right is still a suggestion, and nobody else's words change.
-  await fresh(P('They said ')); await d.locator('.cd-mode button').first().click(); await d.getByRole('option', { name: /^Suggesting/ }).first().click(); await editor((e) => { e.commands.focus('end'); });
+  await fresh(P('They said ')); await d.locator('.cd-mode button').first().click(); await d.getByRole('option', { name: /^Suggesting/ }).first().click(); await editor((e) => { e.commands.focus('end'); }); await d.waitForTimeout(400); await editor((e) => { e.commands.focus('end'); });
   await type('"yes" - loudly'); await says('They said “yes” – loudly', 'in a suggestion');
   const runs = (await json()).content[0].content; assert.deepEqual(runs.map((r) => !!r.marks?.some((m) => m.type === 'suggestIns')), [false, true], JSON.stringify(runs));
   await d.locator('.cd-mode button').first().click(); await d.getByRole('option', { name: /^Editing/ }).first().click();

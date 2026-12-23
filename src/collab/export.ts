@@ -306,7 +306,7 @@ export async function printDoc(json: JSONContent, title: string, o: ExportOpts =
   const w = window.open('', '_blank');
   if (!w) return;
   await writePages(w, json, title, o, liveRoot);
-  if (!w.closed && w.document.documentElement.id === 'laid') w.setTimeout(() => w.print(), 50);
+  if (!w.closed && w.document?.documentElement?.id === 'laid') w.setTimeout(() => w.print(), 50);
 }
 // Writes the document into a window as it prints, its pages laid out when they have to be.
 async function writePages(w: Window, json: JSONContent, title: string, o: ExportOpts, liveRoot?: Element | null) {
