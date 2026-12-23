@@ -1,8 +1,9 @@
 import type { ActivityItem } from './model';
+import { ownWords, roadPaths } from './boardPlan';
+import './boardShapes.css';
 
-// Start and Finish on a board (option A): Start has a dashed starting line and an arrow, Finish a
-// chequered strip, with a big word and a small line under it. The same on screen and on paper
-// (print.ts draws it in HTML, with the accent colour only).
+// Start and Finish. On a board (the board game, counters on a board) they are double rings, as on paper. In the list
+// of squares in the editor they are cards: a dashed starting line and an arrow, or a chequered strip.
 
 /** The small line under Start and Finish when the teacher hasn't written one of their own. */
 export const startFinishLine = (item: Pick<ActivityItem, 'special' | 'title'>) => {
@@ -18,8 +19,13 @@ export function StartFinishArt({ special }: { special: 'start' | 'finish' }) {
     : <span className="sf-chequer" aria-hidden="true" />;
 }
 
-
-/** Start or Finish on a counters board, as on the board game (option A): the art, the big word and the small line. */
+/** Start or Finish on a counters board, as on the board game: a double ring with the word and the teacher's own line. */
 export function CounterEnd({ item, special }: { item: Pick<ActivityItem, 'special' | 'title'>; special: 'start' | 'finish' }) {
-  return <><StartFinishArt special={special} /><span className="ct-text sf-text"><span className="sf-word">{special === 'start' ? 'Start' : 'Finish'}</span><small className="sf-small">{startFinishLine(item)}</small></span></>;
+  return <span className="ct-text sf-text pa-ring"><b className="sf-word">{special === 'start' ? 'Start' : 'Finish'}</b>{ownWords(item) && <small className="sf-small">{ownWords(item)}</small>}</span>;
+}
+
+type Point = { x: number; y: number };
+/** The road between the spaces of a counters board, as on paper: under the spaces, which are always solid. */
+export function CounterRoad({ lines }: { lines: [Point, Point][] }) {
+  return <g dangerouslySetInnerHTML={{ __html: roadPaths(lines.map(([p, q]) => `M${p.x} ${p.y}L${q.x} ${q.y}`).join('')) }} />;
 }

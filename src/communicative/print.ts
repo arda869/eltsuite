@@ -5,7 +5,8 @@ import { counterCols, counterCount, counterLabel, counterLines, counterRules } f
 import { solvedTiles, tileGrid, turned } from './tiles';
 import { BOARD_RULE, bingoCards, boardMoverOf, dominoTiles, plainText, shuffled, type ActivityConfig, type ActivityItem, type Participant } from './model';
 import { printPairActivity } from './pairPrint';
-import { printBoard, roadLines, squareInside } from './boardPrint';
+import { roadLines } from './boardPlan';
+import { printBoard, squareInside } from './boardPrint';
 import { PAPER_SHAPES, thingToWrite } from './paperShapes';
 
 const esc = (value: unknown) => String(value ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]!);

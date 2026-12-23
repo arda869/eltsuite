@@ -128,14 +128,6 @@
 .ca-vtabs { display: flex; }   /* phones show versions as tabs: .seg */
 
 /* ---------- #3 Board game ---------- */
-.ca-board { display: grid; grid-template-columns: repeat(var(--cols, 6), 1fr); gap: 7px; padding: 14px; border-radius: 20px; background: var(--tint); }
-.ca-sq { position: relative; aspect-ratio: 1; border-radius: 12px; background: var(--paper); border: 1px solid rgba(0,0,0,.06); padding: 7px 8px;
-  display: flex; flex-direction: column; justify-content: space-between; font: 400 11.5px/1.25 var(--serif); color: var(--ink); }
-.ca-sq b { font: 700 11px var(--sans); color: var(--soft); }
-.ca-sq.special { background: var(--tint-strong); font: 600 11.5px/1.25 var(--sans); color: var(--accent-text); }
-.ca-sq.here { box-shadow: 0 0 0 2.5px var(--c, var(--accent)); }
-.ca-sq.ladder::after, .ca-sq.snake::after { position: absolute; right: 7px; bottom: 5px; font: 700 13px var(--sans); }
-.ca-sq.ladder::after { content: '↑'; color: var(--right); } .ca-sq.snake::after { content: '↓'; color: var(--wrong); }
 .ca-pins { position: absolute; top: -9px; right: -5px; display: flex; }
 .ca-pin { width: 24px; height: 24px; margin-left: -9px; border-radius: 50% 50% 50% 0; transform: rotate(-45deg); background: var(--c); border: 2px solid #fff;
   box-shadow: 0 2px 4px rgba(0,0,0,.25); display: grid; place-items: center; }
@@ -328,7 +320,6 @@
 @media (prefers-reduced-motion: reduce) { .ca *, .ca *::before, .ca *::after { animation: none !important; transition: none !important; } }
 @media (max-width: 640px) {
   .ca-editor { grid-template-columns: 1fr; } .ca-editor-side { border-right: 0; border-bottom: 1px solid var(--hair); }
-  .ca-board { --cols: 5; gap: 5px; padding: 8px; } .ca-sq { font-size: 10px; padding: 5px; }
   .ca-speak { grid-template-columns: 1fr; justify-items: center; text-align: center; }
   .ca-domino { width: 100%; }
 }
@@ -339,7 +330,6 @@
 .ca-bingo.mini .ca-cell.on::after { display: none; }
 .ca-bingo.mini .ca-cell.on { background: var(--tint-strong); }
 /* Board on the shared screen: lower squares so the whole board fits */
-.ca-screen .ca-board .ca-sq { aspect-ratio: 1.25; }
 
 /* Interactive controls extend the supplied reference components. */
 .ca-setting, .ca-item label, .ca-paste label { display: flex; flex-direction: column; gap: 5px; font: 400 13px var(--sans); }
@@ -361,7 +351,6 @@
 .ca-diamond-live .ca-rank-item { grid-column: span 2; display: flex; flex-direction: column; text-align: center; }
 .ca-diamond-live .ca-rank-item:nth-child(1), .ca-diamond-live .ca-rank-item:nth-child(9) { grid-column: 3 / span 2; }
 .ca-diamond-live .ca-rank-item:nth-child(2), .ca-diamond-live .ca-rank-item:nth-child(7) { grid-column: 2 / span 2; }
-.ca-board .ca-sq { min-width: 0; overflow-wrap: anywhere; }
 .ca-pins { display: flex; flex-wrap: wrap; gap: 3px; }
 .ca-pin { position: relative; }
 .ca-memory .ca-mcard { min-height: 100px; }
@@ -412,9 +401,6 @@
 .ca-turn-order {padding-left:1.25rem;}
 .ca-turn-order li {display:flex;align-items:center;gap:.5rem;margin:.4rem 0;}
 .ca-turn-order li > span {flex:1;}
-.ca-board .ca-pins {position:static;justify-content:flex-start;gap:4px;margin-top:8px;}
-.ca-board .ca-pinname {max-width:48px;font:600 9px/1.2 var(--sans);text-align:center;}
-.ca-board .ca-pin {margin:0;}
 .ca-token-name {overflow-wrap:anywhere;}
 .ca-share-screen {display:flex;align-items:end;flex-wrap:wrap;gap:.75rem;margin:1rem 0;}
 .ca-share-screen .hint {flex-basis:100%;margin:0;}
@@ -468,18 +454,7 @@
 @keyframes ca-pop { from { transform: scale(.85); opacity: 0; } }
 
 /* ---------- Board game: the whole board fits the screen, die beside it ---------- */
-.ca-board-wrap { display: grid; grid-template-columns: minmax(0, 1fr) minmax(200px, 260px); gap: 16px; align-items: start; }
-.ca-board-wrap .ca-board { --sq: min(calc((100cqw - 320px - var(--cols, 6) * 7px) / var(--cols, 6)), calc((100dvh - 380px) / var(--rows, 6))); grid-template-columns: repeat(var(--cols, 6), var(--sq, 1fr)); grid-template-rows: repeat(var(--rows, 6), var(--sq, auto)); justify-content: center; align-content: center; width: 100%; }
-.ca-board-wrap { container-type: inline-size; }
-.ca-board-wrap .ca-sq { aspect-ratio: auto; min-height: 0; overflow: hidden; display: flex; flex-direction: column; gap: 2px; font: 500 clamp(9px, calc(var(--sq, 80px) * .13), 14px)/1.2 var(--sans); }
-.ca-board-wrap .ca-sq .ca-pic { max-height: 40%; width: 100%; border-radius: 6px; }
-.ca-sq-n { font: 700 10px var(--sans); color: var(--soft); }
-.ca-sq-text { overflow: hidden; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; }
-.ca-board-wrap .ca-pins { margin-top: auto; }
 /* The three board styles look different, not only run differently. */
-.ca-board-snake .ca-sq:nth-child(odd) { background: color-mix(in srgb, var(--accent) 6%, var(--paper)); }
-.ca-board-path .ca-sq { border-radius: 4px; }
-.ca-board-side { position: sticky; top: 8px; display: flex; flex-direction: column; gap: 12px; }
 .ca-dice-row { display: flex; align-items: center; gap: 12px; }
 .ca-roll { flex: 1; height: 48px; border-radius: 12px; font-size: 15px; }
 button.ca-die { flex: none; perspective: 400px; transition: transform .15s var(--ca-ease), box-shadow .15s; }
@@ -494,8 +469,6 @@ button.ca-die.ready:hover { transform: translateY(-2px) rotate(-4deg); }
 .ca-player small { color: var(--muted); font-weight: 500; }
 .ca-player.now { border-color: var(--c); box-shadow: 0 0 0 2px color-mix(in srgb, var(--c) 30%, transparent); }
 .ca-player .ca-pin { width: 20px; height: 20px; }
-.ca-board-side .ca-prompt-text { font-size: 20px; }
-@media (max-width: 860px) { .ca-board-wrap { grid-template-columns: 1fr; } .ca-board-side { position: static; } .ca-board-wrap .ca-board { max-height: none; --sq: calc((100cqw - 28px - var(--cols, 6) * 7px) / var(--cols, 6)); } }
 @media (prefers-reduced-motion: reduce) { button.ca-die.ready, .ca-die.rolling, .ca-player-tag { animation: none; } }
 
 /* ---------- Bingo, learner: a small card, marked by hand ---------- */
@@ -549,11 +522,11 @@ button.ca-die.ready:hover { transform: translateY(-2px) rotate(-4deg); }
 @media (max-width: 640px) { .ca-head-row > .eyebrow { flex-basis: 100%; } .ca-head-row .ca-you::before { content: none; } }
 
 /* ---------- One picture shape across all activities ---------- */
-.ca .ca-pic, .ca :is(.ca-strip-text, .ca-prompt-text, .ca-cell, .ca-mcard, .ca-sq, .ca-call-now) img { display: block; width: 100%; height: auto; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 10px; }
+.ca .ca-pic, .ca :is(.ca-strip-text, .ca-prompt-text, .ca-cell, .ca-mcard, .ca-call-now) img { display: block; width: 100%; height: auto; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 10px; }
 .ca :is(.ca-strip-text, .ca-prompt-text) img { max-width: 220px; max-height: 165px; margin: 4px 0; }
 .ca .ca-cell img, .ca .ca-cell .ca-pic { max-height: 64px; }
 /* Text in activities is always the app's own type, never a pasted-in font. */
-.ca :is(.ca-strip-text, .ca-prompt-text, .ca-cell, .ca-mcard, .ca-sq, .ca-call-now) :is(p, span, li, b, i, em, strong) { font-family: inherit; }
+.ca :is(.ca-strip-text, .ca-prompt-text, .ca-cell, .ca-mcard, .ca-call-now) :is(p, span, li, b, i, em, strong) { font-family: inherit; }
 
 /* Paper preview while authoring: the real print engine, filling the preview pane. */
 .ca-paper { display: flex; flex-direction: column; gap: 8px; min-height: 0; }

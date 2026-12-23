@@ -1494,7 +1494,8 @@ const J = {
     await learner.goto(`${BASE}/learn/${demo.itemId}?as=Mia`);
     await s.p.locator('.mode-btn').click();
     await s.p.getByRole('menuitemradio', { name: /Teaching/ }).click();
-    // What must hold on a screen with a board game on it: nothing scrolls, nothing readable is under 14 px,
+    // What must hold on a screen with a board game on it: nothing scrolls, nothing readable is under 14 px (the words on the
+    // squares, which the card shows large, 12 px),
     // and none of the strips that used to stand above the board is there.
     const faults = page => page.evaluate(() => {
       const out = [], ca = document.querySelector('.ca-kind-board');
@@ -1509,7 +1510,7 @@ const J = {
       for (const el of ca.querySelectorAll('*')) {
         if (![...el.childNodes].some(n => n.nodeType === 3 && n.textContent.trim()) || el.closest('.sr-only, [hidden]')) continue;
         const cs = getComputedStyle(el), r = el.getBoundingClientRect();
-        if (cs.display !== 'none' && cs.visibility !== 'hidden' && r.width > 0 && parseFloat(cs.fontSize) < 14) out.push(`“${el.textContent.trim().slice(0, 20)}” is ${cs.fontSize}`);
+        if (cs.display !== 'none' && cs.visibility !== 'hidden' && r.width > 0 && parseFloat(cs.fontSize) < (el.closest('[data-sq] .ca-sq-text') ? 12 : 14)) out.push(`“${el.textContent.trim().slice(0, 20)}” is ${cs.fontSize}`);
       }
       const stage = ca.querySelector('.ca-board-stage'), board = ca.querySelector('.bg-board')?.getBoundingClientRect(), side = ca.querySelector('.as-side')?.getBoundingClientRect();
       if (!side || !board) out.push('the board has no side beside it');

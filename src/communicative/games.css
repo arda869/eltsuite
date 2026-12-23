@@ -26,33 +26,37 @@
 .sn-groups-teacher summary { display: inline-flex; align-items: center; gap: 8px; min-height: 30px; cursor: pointer; font: 600 14px var(--sans); list-style: none; }
 .sn-groups-teacher[open] summary { margin-bottom: 8px; }
 
-/* Counters on a board: spaces in a grid, joined by lines drawn underneath them. */
+/* Counters on a board: the same squares, road and double rings as the board game and its paper copy (boardShapes.css). */
 .ct { display: grid; gap: 12px; }
-.ct-board { position: relative; display: grid; grid-template-columns: repeat(var(--ct-cols), minmax(0, 1fr)); grid-auto-rows: minmax(88px, auto); gap: 24px 16px; width: min(100%, calc(var(--ct-cols) * 180px)); margin: 0 auto; }
-.ct-lines { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
-.ct-lines line { stroke: var(--hair-strong, #a9a49d); stroke-width: 3; vector-effect: non-scaling-stroke; stroke-linecap: round; }
-.ct-lines line.ct-move { stroke: var(--accent); stroke-dasharray: 6 6; stroke-width: 3; }
-.ct-space { position: relative; z-index: 1; display: grid; grid-template-rows: auto 1fr auto; gap: 4px; min-width: 0; padding: 8px; border: 1.5px solid var(--hair-strong, var(--hair)); border-radius: 16px; background: var(--paper); color: var(--ink); text-align: center; font: inherit; cursor: default; }
-.ct-space:disabled { opacity: 1; }
-/* Start and Finish as on the board game (option A, src/communicative/startFinish.tsx): a dashed starting
-   line and an arrow, or a chequered strip, then the big word and a small line, on a light accent tint. */
-.ct-space.start, .ct-space.finish { --sf: var(--accent); overflow: hidden; grid-template-rows: auto 1fr auto; background: color-mix(in srgb, var(--sf) 10%, var(--paper)); border-color: color-mix(in srgb, var(--sf) 40%, transparent); color: var(--ink); text-align: left; }
-.ct-space.start { padding-left: 24px; }
-.ct-space.finish { grid-template-rows: 1fr auto; padding-top: 32px; }
-.ct-space .sf-arrow { position: static; justify-self: start; width: 40px; height: 20px; }
-.ct-space .sf-chequer { height: 24px; background-size: 12px 12px; }
-.ct-space .ct-text.sf-text { align-self: end; font: inherit; }
-.ct-space .sf-word { font-size: 22px; }
+.ct-board { --gx: 20px; --gy: 24px; --road: 22px; --pa-edge: var(--accent-text); --pa-paper: var(--paper); position: relative; display: grid; grid-template-columns: repeat(var(--ct-cols), minmax(0, 1fr)); grid-auto-rows: minmax(96px, 1fr); gap: var(--gy) var(--gx); width: min(100%, calc(var(--ct-cols) * 190px)); margin: 0 auto; }
+/* Half a gap larger on every side, so each space's centre is the centre of its cell. */
+.ct-lines { inset: calc(var(--gy) / -2) calc(var(--gx) / -2); width: calc(100% + var(--gx)); height: calc(100% + var(--gy)); pointer-events: none; }
+.ct-lines :is(path, line) { vector-effect: non-scaling-stroke; }
+.ct-lines .edge { stroke-width: var(--road); } .ct-lines .road { stroke-width: calc(var(--road) - 3px); } .ct-lines .mid { stroke-width: 2px; stroke-dasharray: 6 5; }
+.ct-lines line.ct-move { stroke: var(--accent); stroke-width: 5px; stroke-dasharray: 8 6; }
+.ct-space { position: relative; z-index: 1; container-type: inline-size; display: grid; grid-template: 'n slot' auto 'pic pic' auto 'text text' 1fr / auto minmax(0, 1fr); gap: 6px 4px; min-width: 0; padding: 8px; border: 1.5px solid var(--pa-edge); border-radius: 14px; background: var(--paper); color: var(--ink); text-align: left; font: inherit; cursor: default; }
+.ct-space:disabled { opacity: 1; color: var(--ink); }
+.ct-space.start, .ct-space.finish { container-type: size; border: 0; background: none; }
+.ct-space .pa-ring { background: color-mix(in srgb, var(--accent) 10%, var(--paper)); font: inherit; }
+.ct-space .pa-ring .sf-word { font: 800 clamp(13px, calc(var(--d) * .2), 20px)/1 var(--sans); letter-spacing: 0; color: var(--pa-edge); }
+.ct-space .pa-ring .sf-small { max-width: 80%; margin-top: 3px; font: 600 12px/1.1 var(--sans); }
+/* Counters at Start or Finish stand under its word. */
+.ct-space.held .pa-ring .sf-word { transform: translateY(calc(var(--d) * -.2)); }
+.ct-space.held .pa-ring .sf-small { display: none; }
+.ct-space:is(.start, .finish) .ct-slot { --room: 100cqw; grid-area: auto; position: absolute; left: 0; right: 0; top: 60%; justify-content: center; transform: translateY(-50%); }
 .ct-space.yours, .ct-space.target { cursor: pointer; }
 .ct-space.target { outline: 2px dashed var(--accent); outline-offset: 3px; }
 .ct-space.target:hover, .ct-space.yours:hover { box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 24%, transparent); }
-.ct-space.pending { outline: 2px dashed var(--accent); outline-offset: 3px; background: var(--tint); }
+.ct-space.pending { outline: 2px dashed var(--accent); outline-offset: 3px; }
 .ct-space:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
-.ct-n { justify-self: start; display: grid; place-items: center; min-width: 24px; height: 24px; padding: 0 4px; border-radius: 12px; background: var(--tint); color: var(--accent-ink, var(--accent)); font: 800 12px/1 var(--sans); }
-.ct-text { align-self: center; font: 500 15px/1.3 var(--serif); overflow-wrap: anywhere; }
-.ct-space .ca-pic { align-self: center; justify-self: center; width: auto; max-width: 100%; height: 56px; border-radius: 8px; }
-.ct-slot { display: flex; justify-content: center; flex-wrap: wrap; gap: 4px; padding-top: 4px; border-top: 1px dashed var(--hair); }
-.ct-counter { position: relative; display: inline-grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--c); color: #fff; font: 700 11px/1 var(--sans); font-style: normal; box-shadow: 0 0 0 2px var(--paper); }
+.ct-n { grid-area: n; align-self: start; font: 800 14px/1 var(--sans); font-variant-numeric: tabular-nums; color: var(--pa-edge); }
+.ct-text:not(.sf-text) { grid-area: text; align-self: end; font: 500 16px/1.22 var(--serif); overflow-wrap: break-word; }
+.ct-space .ca-pic { grid-area: pic; justify-self: start; width: auto; max-width: 100%; height: 56px; border-radius: 8px; }
+/* The counters stand at the top, beside the number; many of them overlap, never touching the words. */
+.ct-slot { --room: calc(100cqw - 28px); grid-area: slot; display: flex; justify-content: flex-end; min-height: 28px; }
+.ct-slot .ct-counter { flex: none; }
+.ct-slot .ct-counter + .ct-counter { margin-left: calc(clamp(6px, (var(--room) - 32px) / max(1, var(--n) - 1), 32px) - 28px); }
+.ct-counter { position: relative; display: inline-grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: color-mix(in srgb, var(--c) 68%, #000); color: #fff; font: 700 12px/1 var(--sans); font-style: normal; box-shadow: 0 0 0 2px var(--paper); }
 .ct-counter sub { position: absolute; right: -4px; bottom: -4px; display: grid; place-items: center; width: 14px; height: 14px; border-radius: 50%; background: var(--paper); color: var(--ink); font: 700 9px/1 var(--sans); }
 .ct-counter.chosen { box-shadow: 0 0 0 2px var(--paper), 0 0 0 4px var(--ink); }
 .ct-ask { display: grid; gap: 8px; max-width: 560px; width: 100%; margin: 0 auto; padding: 16px; border: 1px solid var(--hair); border-radius: 16px; background: var(--paper); box-sizing: border-box; }
@@ -75,17 +79,16 @@
 :is(.ct-rules, .sn-groups-teacher)[open] > summary::before { transform: none; }
 .ct-rules ul { margin: 8px 0 0; padding-left: 16px; }
 @media (max-width: 560px) {
-  .ct-board { gap: 16px 8px; grid-auto-rows: minmax(80px, auto); }
-  .ct-text { font-size: 13px; }
-  .ct-space { padding: 4px; border-radius: 12px; }
-  .ct-counter { width: 24px; height: 24px; font-size: 10px; }
+  .ct-board { --gx: 10px; --gy: 18px; --road: 16px; }
+  .ct-text:not(.sf-text) { font-size: clamp(12px, 14cqw, 13px); }
+  .ct-space { padding: 6px; border-radius: 12px; }
   .sn-card { min-height: 160px; }
   .sn, .ct { margin-bottom: 64px; }
 }
 
 /* The teacher's editor: the board's lines, drawn by choosing two spaces. */
 .ct-draw { display: grid; gap: 8px; }
-.ct-draw .ct-board { grid-auto-rows: minmax(48px, auto); gap: 16px 12px; width: 100%; }
-.ct-draw .ct-space { cursor: pointer; padding: 4px; }
+.ct-draw .ct-board { --gx: 12px; --gy: 16px; --road: 12px; grid-auto-rows: minmax(64px, 1fr); width: 100%; }
+.ct-draw .ct-space { cursor: pointer; padding: 6px; }
 .ct-draw .ct-space.on { outline: 2px solid var(--ink); outline-offset: 2px; }
-.ct-draw .ct-text { font-size: 12px; }
+.ct-draw .ct-text:not(.sf-text) { font-size: 12px; }
