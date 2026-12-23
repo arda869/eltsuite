@@ -38,7 +38,7 @@ const PINS: Record<string, string[]> = {
   listen: ['card:sound-or-video', 'card:dictation'], listening: ['card:sound-or-video', 'card:dictation'],
   cloze: ['card:gap-fill'], flashcard: ['card:flashcards'], note: ['goto:teacher-s-notes'], picture: ['card:picture'],
   'speaking pair': ['card:speaking-prompt'], table: ['card:table'], heading: ['card:heading'],
-  match: ['card:matching'], phonemic: ['card:sounds'], 'phonemic chart': ['card:sounds'],
+  'text box': ['card:reading-text'], match: ['card:matching'], phonemic: ['card:sounds'], 'phonemic chart': ['card:sounds'],
 };
 
 type Fields = { name: string; kinds: string; words: string[]; line: string };

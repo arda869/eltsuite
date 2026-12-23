@@ -71,6 +71,7 @@ import { AttrWords, ListWords, RichInline } from '../communicative/richText';
 import { inlineOf } from '../communicative/richFields';
 import { RichAnswer } from './RichAnswer';
 import { BoxFrame, type BoxAttrs } from '../editor/TextBox';
+import { BoxMedia, ReadingContent, countPieces } from '../editor/ReadingFrame';
 import { drawnCards, isAnswered, normalise, pickState, questionIds, scoreQuestion, splitKey, splitWords, textOf, type AnswerKey, type PickState, type Response, type Responses } from '../lib/questions';
 import { PickStage, type PickLook } from './PickStage';
 import { NUMBERED_TYPES, numberQuestions, paragraphLead, questionLeads, readOnlyClock } from '../lib/questionNumbers';
@@ -262,6 +263,7 @@ export function TaskRenderer({ content: contentIn, responses: responsesIn, onCha
   const lockedId = (id: string) => !!disabled || (checkedQuestionIds ? checkedQuestionIds.includes(id) : !!resultsIn);
   const locked = disabled || (!!results && !checkedQuestionIds);
   const training = useTrainingClass(classId);
+  const boxMedia = useMemo(() => ({ classId }), [classId]);
   // A recording's pause points: one line for an answer, kept with the task's other answers and never marked.
   const pauseUse: PauseUse = { answers: responsesIn, onAnswer: onChange && !teacher && !!taskId ? (id, text) => onChange(id, text) : undefined, locked: lockedId };
   const narrow = useNarrow();
@@ -1025,9 +1027,11 @@ export function TaskRenderer({ content: contentIn, responses: responsesIn, onCha
       }
       case 'textBox':
         return (
-          <BoxFrame key={key} attrs={node.attrs as BoxAttrs}>
-            {kids()}
-          </BoxFrame>
+          <BoxMedia.Provider key={key} value={boxMedia}>
+            <BoxFrame attrs={node.attrs as BoxAttrs} counts={countPieces(node.content)}>
+              <ReadingContent node={node} k={key} render={render} />
+            </BoxFrame>
+          </BoxMedia.Provider>
         );
       case 'dialogue': {
         const sp: string[] = Array.isArray(node.attrs?.speakers) && node.attrs.speakers.length ? node.attrs.speakers : ['A', 'B'];

@@ -78,6 +78,7 @@ function block(n) {
   switch (n.type) {
     case 'doc':
       return kids;
+    case 'boxLine':
     case 'paragraph':
       return `<p style="margin:0 0 12px;font:15px/1.6 Georgia,serif;color:#2b2a28">${inline(n.content) || '&nbsp;'}</p>`;
     case 'heading':

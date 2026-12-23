@@ -11,7 +11,8 @@ import { clearTextFormatting, textColourItems } from './formatKeys';
 import { moveBlock } from './editorKeys';
 import { insertActivityRef } from './ActivityRef';
 import type { TaskEditorApi } from './TaskEditor';
-import { BOX_STYLES, type BoxStyle } from './TextBox';
+import { boxStylesFor, type BoxStyle } from './TextBox';
+import { setBoxStyle } from './ReadingPart';
 import { recordInto } from './MediaNode';
 
 // The lesson editor's menus, under the top bar as in Collab: the same menu bar (DocumentMenuBar),
@@ -106,7 +107,15 @@ export function LessonMenus(c: LessonMenuContext) {
     let at = -1;
     ed.state.doc.descendants((n, p) => { if (n.type.name === 'textBox' && p < ed.state.selection.from) at = p; });
     const n = at >= 0 ? ed.state.doc.nodeAt(at) : null;
-    if (n) ed.view.dispatch(ed.state.tr.setNodeMarkup(at, undefined, { ...n.attrs, style }));
+    if (n) setBoxStyle(ed, at, style);
+  };
+  // The box the caret is in, or the one that is selected.
+  const styleBox = (style: BoxStyle) => {
+    if (!ed) return;
+    const { $from, from } = ed.state.selection;
+    let at = ed.state.doc.nodeAt(from)?.type.name === 'textBox' ? from : -1;
+    for (let d = $from.depth; at < 0 && d > 0; d--) if ($from.node(d).type.name === 'textBox') at = $from.before(d);
+    if (at >= 0) setBoxStyle(ed, at, style);
   };
   const inBox = !!ed?.isActive('textBox');
   const boxStyle = (ed?.getAttributes('textBox').style as BoxStyle | undefined) ?? 'box';
@@ -172,7 +181,7 @@ export function LessonMenus(c: LessonMenuContext) {
       command('elements', () => c.api?.gallery(), { disabled: noText }),
       'sep',
       { label: 'Question…', icon: 'questions', keys: ['gap', 'choice', 'matching', 'true or false'], disabled: noText, run: () => c.api?.gallery('questions') },
-      { label: 'Text box', icon: 'reading', disabled: noText, items: BOX_STYLES.map((b) => ({ label: b.label, keys: ['text box', 'reading text'], run: () => addBox(b.key) })) },
+      { label: 'Text box', icon: 'reading', disabled: noText, items: boxStylesFor().map((b) => ({ label: b.label, keys: ['text box', 'reading text'], run: () => addBox(b.key) })) },
       command('picture', () => c.api?.add('image'), { disabled: noText }),
       { label: 'Sound or video…', icon: 'sound', disabled: noText, run: () => c.api?.add('media') },
       { label: 'Record your voice…', icon: 'mic', keys: ['recording', 'microphone'], disabled: noText, run: () => { c.api?.add('media'); recordInto(ed!); } },
@@ -205,7 +214,7 @@ export function LessonMenus(c: LessonMenuContext) {
         command('bulletList', () => { chain().toggleBulletList().run(); }),
         command('numberedList', () => { chain().toggleOrderedList().run(); }),
       ] },
-      { label: 'Text box style', icon: 'box', keys: ['reading text', 'email', 'web page'], disabled: noText || !inBox, items: BOX_STYLES.map((b) => ({ label: b.label, checked: inBox && boxStyle === b.key, run: () => { chain().updateAttributes('textBox', { style: b.key }).run(); } })) },
+      { label: 'Text box style', icon: 'box', keys: ['reading text', 'email', 'web page'], disabled: noText || !inBox, items: boxStylesFor(inBox ? boxStyle : undefined).map((b) => ({ label: b.label, checked: inBox && boxStyle === b.key, run: () => styleBox(b.key) })) },
       'sep',
       command('copyFormat', c.copyFormatting, { disabled: noText }),
       command('applyFormat', c.applyFormatting, { disabled: noText || !c.hasFormatting }),

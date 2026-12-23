@@ -23,7 +23,7 @@ async function carryPictures(content: JSONContent, owner: string): Promise<JSONC
   const ids = new Set<string>();
   const find = (node: JSONContent) => {
     const src = node.attrs?.src;
-    if (['picture', 'image'].includes(node.type ?? '') && typeof src === 'string' && src.startsWith('media:')) ids.add(src.slice(6));
+    if (['picture', 'image', 'textBox', 'textBoxPart'].includes(node.type ?? '') && typeof src === 'string' && src.startsWith('media:')) ids.add(src.slice(6));
     node.content?.forEach(find);
   };
   find(content);
@@ -36,7 +36,7 @@ async function carryPictures(content: JSONContent, owner: string): Promise<JSONC
   }));
   const swap = (node: JSONContent): JSONContent => {
     const src = node.attrs?.src;
-    const next = ['picture', 'image'].includes(node.type ?? '') && typeof src === 'string' && src.startsWith('media:') && data.has(src.slice(6)) ? { ...node, attrs: { ...node.attrs, src: data.get(src.slice(6)) } } : node;
+    const next = ['picture', 'image', 'textBox', 'textBoxPart'].includes(node.type ?? '') && typeof src === 'string' && src.startsWith('media:') && data.has(src.slice(6)) ? { ...node, attrs: { ...node.attrs, src: data.get(src.slice(6)) } } : node;
     return next.content ? { ...next, content: next.content.map(swap) } : next;
   };
   return swap(content);

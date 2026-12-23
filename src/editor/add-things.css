@@ -190,3 +190,10 @@
 /* The toolbar's + Add: the word with the plus, the height of the tools beside it. It can't be hidden. */
 .toolbar .tool.tb-add { gap: 4px; padding: 0 12px 0 8px; font: 600 13.5px var(--sans); color: var(--accent-text); white-space: nowrap; }
 .toolbar .tool.tb-add:hover { background: color-mix(in srgb, var(--accent-text) 9%, transparent); }
+
+/* A reading text as it really looks, small (src/editor/ReadingSample.tsx). */
+.gallery-pic:has(.gl-real) { padding: 0 !important; overflow: hidden; }
+.gl-real { display: block; flex: none; align-self: flex-start; box-sizing: border-box; width: 640px; max-height: 340px; padding: 14px 20px 0; zoom: .34; pointer-events: none; text-align: left; }
+.gl-real .bx-wrap, .gl-real .tbox { margin: 0; }
+.gl-real .tbox:not(.bx) { font-size: 26px; } .gl-real .tbox-title { font-size: 20px !important; } .gl-real .tbox:is(.s-paper, .s-browser, .s-email) .tbox-title { font-size: 28px !important; }
+.gl-real:has(.s-message) { width: 300px; zoom: .72; } .gl-real:has(.s-sticky, .s-notebook, .s-box) { width: 460px; zoom: .46; }

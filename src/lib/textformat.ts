@@ -1,3 +1,4 @@
+import { isReading } from '../editor/readingLooks';
 import { listLabel } from './listLabel';
 // Text convention for exporting and importing lessons (see the brief, section 7).
 // Export works from the editor content (answers included). Import builds editor content
@@ -108,6 +109,8 @@ function block(n: JSONContent, out: string[], listPrefix = '') {
       return;
     }
     case 'textBox':
+      // A look made of its own lines and pieces keeps them all only as it is.
+      if (isReading(a.style) || a.more || a.src) { out.push('[[raw]]', JSON.stringify(n), '[[/raw]]', ''); return; }
       out.push(`[[box style=${a.style ?? 'box'} tone=${a.tone ?? 'grey'}${a.label ? ` label="${String(a.label).replace(/"/g, "'")}"` : ''}]]`);
       (n.content ?? []).forEach((c) => block(c, out));
       out.push('[[/box]]', '');

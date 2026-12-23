@@ -15,6 +15,9 @@ import { YoungArt, youngIconLabel } from '../lessons/young';
 import { strongAccent } from './lessonStyle';
 import { credit } from './brand';
 import { BoxFrame, type BoxAttrs } from '../editor/TextBox';
+import { BoxMedia, ReadingPiece } from '../editor/ReadingFrame';
+import { isReading } from '../editor/readingLooks';
+import readingCss from '../editor/reading-styles.css?raw';
 import { MARK } from '../components/Wordmark';
 import { currentOrg } from './admin';
 import appCss from '../styles.css?raw';
@@ -37,7 +40,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { Icon } from '../editor/Icons';
 import { Sym } from '../editor/Symbols';
-import { mediaNumbers, type Block, type FormItem, type MediaNumber, type Options, type Run, type WsItem, type WsTask } from './worksheet';
+import { mediaNumbers, type Block, type BoxPiece, type FormItem, type MediaNumber, type Options, type Run, type WsItem, type WsTask } from './worksheet';
 import { layoutOf } from '../editor/diagramTree';
 
 // The printed worksheet or test, laid out like a coursebook photocopiable: a grey header band
@@ -254,6 +257,7 @@ function block(b: Block): string {
         .map(({ word, d }) => `<p>${d.image&&(MEDIA[d.image]?.data||!d.image.startsWith('media:'))?`<img style="width:90px;height:90px;object-fit:contain;float:right" src="${esc(MEDIA[d.image]?.data||d.image)}" alt="${esc(d.imageAlt||word)}">`:''}<b>${esc(word)}</b>${d.pos ? ` <i>(${esc(d.pos)})</i>` : ''}${d.ipa ? ` <span class="ipa">${esc(d.ipa)}</span>` : ''}${d.meaning ? ` ${esc(d.meaning)}` : ''}${translationsFor(d, null).map(([l, v]) => ` <span class="gloss-tr">${esc(l)}: ${esc(v)}</span>`).join('')}</p>`)
         .join('')}</div>`;
     case 'p':
+      if (b.as) return `<p class="bx-l bx-${esc(b.as)}"><span>${runs(b.runs)}</span></p>`;
       if (b.heading) return `<p class="sub">${runs(b.runs)}</p>`;
       if (b.list === 'number' && b.mark !== undefined) return `<p class="li label"><span class="mk">${esc(b.mark)}</span><span>${runs(b.runs)}</span></p>`;
       if (b.list === 'bullet' && b.mark === '') return `<p class="li"><span class="mk"></span><span>${runs(b.runs)}</span></p>`;
@@ -306,6 +310,7 @@ function block(b: Block): string {
       return `<div class="subex"><div class="subex-h"><b class="subex-l">${esc(b.letter)}</b><span>${b.runs?.length ? runs(b.runs) : esc(b.text)}</span></div><div class="subex-b">${b.blocks.map(block).join('')}</div></div>`;
     case 'callout': {
       // Text boxes print exactly as they look on screen: the same drawing and the same styles.
+      if (b.part) return pieceHtml(b.part, b.blocks.map(block).join(''));
       if (b.box) return boxHtml(b.box, b.blocks.map(block).join(''));
       // emails, web pages and notes become a framed text in a sans font, like a coursebook "realia" box;
       // rule and tip boxes get a light grey tint with their label
@@ -507,6 +512,7 @@ export function sheetCss(opts: Options) {
   // The room for an activity on a page, in mm (larger print is a zoom, so it leaves less).
   const room = (mm: number) => (mm / (opts.size === 'xl' ? 1.4 : opts.size === 'large' ? 1.2 : 1)).toFixed(1);
   return `${BOX_CSS}
+${readingCss.replaceAll("url('/fonts/", `url('${opts.origin ?? ''}/fonts/`)}
 ${extrasCss}
 ${identityCss}
 .dcut { break-inside: avoid; } .dcut-wrap { break-inside: avoid; }
@@ -1285,8 +1291,14 @@ ${templates}
       return new Promise(function (resolve) { img.onload = resolve; img.onerror = resolve; });
     })).then(function () { return document.fonts ? document.fonts.ready : null; }).then(function () { layout(); }, function () { layout(); });
   } };
+  // The headline letters a reading look uses (src/editor/reading-styles.css), and only those.
+  function readingFonts() {
+    var out = {};
+    [].forEach.call(document.querySelectorAll('.tbox.bx, .tbox.bx *'), function (el) { var s = getComputedStyle(el); out[s.fontStyle + ' ' + s.fontWeight + ' 10pt ' + s.fontFamily] = 1; });
+    return Object.keys(out);
+  }
   if (document.fonts && document.fonts.load) {
-    Promise.all(['400 10pt Fraunces', '600 10pt Fraunces', 'italic 400 10pt Fraunces', '400 10pt Karla', '700 10pt Karla', '800 10pt Karla'${opts.lessonStyle === 'exam' ? ", '400 10pt Exam Sans', '700 10pt Exam Sans', 'italic 400 10pt Exam Sans', 'italic 700 10pt Exam Sans'" : ''}${opts.lessonStyle === 'young' ? ", '400 10pt Atkinson Hyperlegible', '700 10pt Atkinson Hyperlegible', '400 10pt Kalam', '400 10pt Lesson IPA'" : ''}].map(function (f) { return document.fonts.load(f); }))
+    Promise.all(['400 10pt Fraunces', '600 10pt Fraunces', 'italic 400 10pt Fraunces', '400 10pt Karla', '700 10pt Karla', '800 10pt Karla'${opts.lessonStyle === 'exam' ? ", '400 10pt Exam Sans', '700 10pt Exam Sans', 'italic 400 10pt Exam Sans', 'italic 700 10pt Exam Sans'" : ''}${opts.lessonStyle === 'young' ? ", '400 10pt Atkinson Hyperlegible', '700 10pt Atkinson Hyperlegible', '400 10pt Kalam', '400 10pt Lesson IPA'" : ''}].concat(readingFonts()).map(function (f) { return document.fonts.load(f); }))
       .then(function () { return document.fonts.ready; })
       .then(go, go);
     setTimeout(go, 4000); // never wait for ever
@@ -1326,8 +1338,16 @@ ${rulesFor(appCss, (s) => /\.tbox|paper-wrap/.test(s))}
 .ws-box .tbox.s-message .bubble { font-family: var(--sans); font-size: 10pt; }
 .ws-box .tbox.s-notebook { line-height: 1.65; } .ws-box .tbox.s-notebook .tbox-title { font-size: 1em; line-height: 1.65; }
 .ws-box .paper-wrap { filter: drop-shadow(0 0 .6px rgba(51,48,44,.45)); } .ws-box .paper-wrap .tbox.s-paper { transform: none; }`;
+// A photo in a reading look, read with the sheet's other pictures; one that couldn't be read leaves no gap.
+const printedPhoto = (src: string) => MEDIA[src]?.data ?? (/^(media:|private-activity:|activity-picture:|comparison-picture:)/.test(src) ? '' : src);
+function pieceHtml(p: BoxPiece, inner: string) {
+  if (p.kind === 'quote') return `<div class="bx-quote">${inner}</div>`;
+  const html = renderToStaticMarkup(createElement(BoxMedia.Provider, { value: { resolve: printedPhoto } }, createElement(ReadingPiece, { kind: p.kind, src: p.src, alt: p.alt, n: p.n, style: p.style, noTitle: p.noTitle, contact: p.contact, children: createElement('span', { 'data-ws-slot': '' }) })));
+  return html.replace('<span data-ws-slot=""></span>', () => inner);
+}
 function boxHtml(a: Record<string, unknown>, inner: string) {
   const attrs = { style: 'box', tone: 'grey', label: '', meta: '', side: 'left', symbol: '', numbering: 'none', ...a } as BoxAttrs;
-  const html = renderToStaticMarkup(createElement(BoxFrame, { attrs: { ...attrs, numbering: attrs.numbering === 'lines' ? 'paras' : attrs.numbering }, children: createElement('span', { 'data-ws-slot': '' }) }));
-  return `<div class="ws-box">${html.replace('<span data-ws-slot=""></span>', inner)}</div>`;
+  const reading = isReading(attrs.style);
+  const html = renderToStaticMarkup(createElement(BoxMedia.Provider, { value: { resolve: printedPhoto } }, createElement(BoxFrame, { attrs: { ...attrs, numbering: attrs.numbering === 'lines' ? 'paras' : attrs.numbering }, paper: true, counts: reading ? { items: (inner.match(/class="bx-part bx-item/g) ?? []).length, results: (inner.match(/class="bx-part bx-result/g) ?? []).length } : undefined, children: createElement('span', { 'data-ws-slot': '' }) })));
+  return `<div class="ws-box">${html.replace('<span data-ws-slot=""></span>', () => inner)}</div>`;
 }
