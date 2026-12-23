@@ -7595,7 +7595,7 @@ const J = {
     const { scan, sweep } = await import('./dark.mjs');
     await s.p.evaluate(() => localStorage.setItem('ll.theme', 'dark'));
     const found = [];
-    for (const r of ['/', '/classes', '/resource-hub', '/settings', '/admin', '/timetable', '/collab', '/linguistics']) {
+    for (const r of ['/', '/classes', '/my-files', '/resource-hub', '/settings', '/admin', '/timetable', '/collab', '/linguistics']) {
       await s.p.goto(BASE + r); await s.p.waitForTimeout(1200);
       found.push(...await scan(s.p, r), ...await sweep(s.p, r + ' hover', 'main button:visible, nav a:visible, nav button:visible', 20));
     }
