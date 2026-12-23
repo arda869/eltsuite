@@ -17,9 +17,13 @@ export function Svg({ icon, size = '1em', stroke = 1.9 }: { icon: string; size?:
   return html ? <span className="aid-ic" aria-hidden="true" dangerouslySetInnerHTML={{ __html: html }} /> : null;
 }
 
-// The Learner A / B sign. A is solid, B an outline, others a double outline.
+// The Learner A / B sign: the letter in a circle. A is solid, B an outline, others a double outline.
 export function VersionSign({ v }: { v: string }) {
-  return <span className="vsign" data-v={v} aria-hidden="true">{v}</span>;
+  return <span className="vsign" data-v={v}>{v}</span>;
+}
+// “Learner A”, “Version B”: the word, then the letter in its circle. The letter is shown once.
+export function VersionName({ word, v }: { word: 'Learner' | 'Version'; v: string }) {
+  return <span className="vname">{word} <VersionSign v={v} /></span>;
 }
 
 // The identity above a task heading.
@@ -38,7 +42,7 @@ export function RefChip({ view, onClick, editing }: { view: RefView; onClick?: (
   const text = refText(view);
   const tip = view.missing ? 'This activity is no longer in the lesson. Choose another or remove the reference.' : view.title ? `${text}: ${view.title}` : text;
   const inner = view.version ? (
-    <><VersionSign v={view.version} /><span className="aref-t">{view.label}</span></>
+    <span className="aref-t"><VersionName word="Learner" v={view.version} /></span>
   ) : (
     <>{view.icon && <Svg icon={view.icon} size="1.05em" stroke={2.1} />}<span className="aref-t">{view.label}{view.n ? <> <b>{view.n}</b></> : null}</span></>
   );
