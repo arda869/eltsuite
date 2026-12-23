@@ -22,6 +22,7 @@ import { Avatar } from '../avatars';
 import { TaskRenderer } from '../TaskRenderer';
 import { useCallKeys, Voices } from '../CallScreen';
 import { joinClassVideo } from '../VideoCall';
+import { ClassVideo, useVideoFolded, useVideoHost, VideoSlot, whoNow } from './ClassVideo';
 import { ago, AnswerLine, answerText, Btn, CallControls, Ic, Menu, rightText, RTile, Sheet, workOf, type Choice } from './parts';
 
 // The call inside an online lesson, for the teacher: people, groups and answers beside the task, or the
@@ -45,6 +46,7 @@ type Props = {
   sharing: boolean; // the page is on a shared screen, so nothing private is drawn on it
   pane: HTMLElement | null; // where the pane goes: beside the task, or its own window
   own: boolean; // the pane is in its own window
+  only?: boolean; // the teacher is editing: the class video alone, over the settings' tabs
   center: HTMLElement | null;
   strip: HTMLElement | null; // on a phone, over the task
   stage: Stage;
@@ -80,6 +82,8 @@ export function LessonCall(p: Props) {
   const visible = !!(p.pane || p.strip);
   useDockCall(c.id, here && visible);
   const note = useCallKeys(open, s);
+  const [folded, setFolded] = useVideoFolded();
+  const videoHost = useVideoHost(p.own);
   const [tab, setTab] = useState<Tab>('people');
   const [now, setNow] = useState(Date.now());
   useEffect(() => {
@@ -358,13 +362,6 @@ export function LessonCall(p: Props) {
   };
   const peoplePane = (
     <>
-      {stage !== 'video' && (
-        <div className="rm-grid">
-          {s.tiles.slice(0, 11).map((t) => <RTile key={t.id} t={t} s={s} name={tileName(t)} hand={handOf(t)} />)}
-          {!running && !p.strip && <button type="button" className="rm-tile rm-switch" onClick={videoFirst}><Ic n="grid" s={18} />Video first</button>}
-        </div>
-      )}
-      {stage !== 'video' && s.tiles.length > 11 && <span className="rm-soft">{s.tiles.length - 11} more in the list below</span>}
       {learnersWatch && stage !== 'video' && (
         <div className="rm-row"><Ic n="eye" s={16} /><span className="g">Learners see you large</span><Btn size="sm" onClick={showTask}>Show the task</Btn></div>
       )}
@@ -582,24 +579,10 @@ export function LessonCall(p: Props) {
     </div>
   );
   const visited = groups.find((g) => g.id === at) ?? null;
-  const me = s.tiles.find((t) => t.local);
   const others = states.filter((x) => x.g.id !== at);
   const runPane = (
     <>
-      {visited ? (
-        <div className="rm-grid one">
-          {s.status !== 'joined' && <span className="rm-tile rm-switch" role="status">Going to Group {numberOf(groups, visited.id)}…</span>}
-          {s.status === 'joined' && visited.seats.map((x) => {
-            const t = s.tiles.find((y) => y.key === x.id);
-            return t ? <RTile key={x.id} t={t} s={s} name={name(x.id)} hand={handIds.includes(x.id)} sheet={x.sheet} face={54} /> : <span key={x.id} className="rm-tile"><span className="rm-off">{face(x.id, 54)}</span><span className="rm-name">{name(x.id)}</span><Sheet n={x.sheet} /><span className="rm-over"><Ic n="plug" s={13} />Not in the room</span></span>;
-          })}
-        </div>
-      ) : (
-        <>
-          {me && <RTile t={me} s={s} name="You, in the main room" face={54} />}
-          <span className="rm-soft">Nobody in the groups can hear you. Choose Listen or Join to go to a group.</span>
-        </>
-      )}
+      {!visited && <span className="rm-soft">You’re in the main room. Nobody in the groups can hear you. Choose Listen or Join to go to a group.</span>}
       {stage !== 'board' && !visited && !p.sharing && <Btn size="bar" icon="groups" onClick={() => setStage('board')}>See all the groups</Btn>}
       {(visited || p.strip) && (
         <section>
@@ -726,6 +709,27 @@ export function LessonCall(p: Props) {
   );
   const hide = p.sharing && !p.own && tab !== 'people';
 
+  // The class video: the same pictures above every tab, for the room the teacher is in.
+  const showVideo = !!p.only || stage !== 'video';
+  const seats = visited && s.status === 'joined' ? visited.seats : null;
+  const classVideo = (
+    <ClassVideo folded={folded} onFold={setFolded} now={visited ? `Group ${numberOf(groups, visited.id)} · ${whoNow(s, firstName)}` : whoNow(s, firstName)}
+      line={visited ? (s.status === 'joined' ? `Group ${numberOf(groups, visited.id)}` : '') : running ? 'The main room' : `${s.tiles.length} here`}
+      controls={p.only ? controls(true) : undefined} tools={<CallControls s={s} call={open} small plain onLeave={leave} />}>
+      {visited && !seats ? <span className="rm-soft" role="status">Going to Group {numberOf(groups, visited.id)}…</span> : (
+        <div className={'rm-grid' + (seats && seats.length < 3 ? ' few' : '')}>
+          {seats?.map((x) => {
+            const t = s.tiles.find((y) => y.key === x.id);
+            return t ? <RTile key={x.id} t={t} s={s} name={name(x.id)} hand={handIds.includes(x.id)} sheet={x.sheet} /> : <span key={x.id} className="rm-tile"><span className="rm-off">{face(x.id, 36)}</span><span className="rm-name">{name(x.id)}</span><Sheet n={x.sheet} /><span className="rm-over"><Ic n="plug" s={13} />Not in the room</span></span>;
+          })}
+          {!seats && s.tiles.slice(0, 11).map((t) => <RTile key={t.id} t={t} s={s} name={tileName(t)} hand={handOf(t)} />)}
+          {!seats && !running && !p.strip && !p.only && <button type="button" className="rm-tile rm-switch" onClick={videoFirst}><Ic n="grid" s={18} />Video first</button>}
+        </div>
+      )}
+      {!seats && s.tiles.length > 11 && <span className="rm-soft cv-more">And {s.tiles.length - 11} more, listed in People</span>}
+    </ClassVideo>
+  );
+
   const pane = (
     <div className="rm-pane">
       {!p.strip && <RecordingNotice call={open} />}
@@ -741,6 +745,7 @@ export function LessonCall(p: Props) {
       {s.lost && <div className="rm-note" role="alert"><span><Ic n="plug" s={18} /><span><b>Your connection has gone.</b> We’re trying to get it back. The lesson and answers are safe.</span></span></div>}
       {s.status === 'error' && !open.group && <div className="rm-note" role="alert"><span><Ic n="warn" s={18} /><span>{s.error || 'The call stopped.'}</span></span><span className="rm-acts"><Btn size="sm" primary onClick={() => void startEngine(open)}>Join again</Btn></span></div>}
       {s.status === 'joined' && (note || s.error) && <div className="rm-note" role="status"><span><span className="g">{note || s.error}</span>{s.error && !note && <button type="button" className="rm-link" onClick={clearError}>Close</button>}</span></div>}
+      {showVideo && <VideoSlot host={videoHost} />}
       <div className="rm-body" role="tabpanel" aria-label={tab === 'people' ? 'People' : tab === 'groups' ? 'Groups' : 'Answers'}>
         {s.status === 'joining' && !open.group && <span className="rm-soft" role="status">Joining the call…</span>}
         {hide ? shareNote : tab === 'people' ? peoplePane : tab === 'groups' ? (running ? runPane : planPane) : answersPane}
@@ -756,8 +761,9 @@ export function LessonCall(p: Props) {
   return (
     <>
       <Voices tiles={s.tiles} />
-      {p.pane && createPortal(pane, p.pane)}
-      {p.strip && createPortal(<PhoneStrip notice={<RecordingNotice call={open} />} title={visited ? `Group ${numberOf(groups, visited.id)}` : c.name} line={hands.length ? `${nameList(hands.map(([, h]) => firstName(h.name)))} ${hands.length === 1 ? 'has a hand up' : 'have hands up'}` : visited ? 'You’re with this group' : running ? `Groups working${live?.timer && !live.timer.up ? ` · ${clockText(live.timer.endsAt - now)}` : ''}` : `${hereList.length} here`} tile={s.tiles.find((t) => t.id === s.speaker) ?? s.tiles.find((t) => !t.local) ?? me} s={s} label={tileName} controls={(extra) => controls(true, extra)}>{pane}</PhoneStrip>, p.strip)}
+      {showVideo && createPortal(classVideo, videoHost)}
+      {p.pane && createPortal(p.only ? <div className="rm-pane">{!p.own && <RecordingNotice call={open} />}<VideoSlot host={videoHost} /></div> : pane, p.pane)}
+      {p.strip && createPortal(<PhoneStrip notice={<RecordingNotice call={open} />} title={visited ? `Group ${numberOf(groups, visited.id)}` : c.name} line={hands.length ? `${nameList(hands.map(([, h]) => firstName(h.name)))} ${hands.length === 1 ? 'has a hand up' : 'have hands up'}` : visited ? 'You’re with this group' : running ? `Groups working${live?.timer && !live.timer.up ? ` · ${clockText(live.timer.endsAt - now)}` : ''}` : `${hereList.length} here`} tile={s.tiles.find((t) => t.id === s.speaker) ?? s.tiles.find((t) => !t.local) ?? s.tiles[0]} s={s} label={tileName} controls={(extra) => controls(true, extra)}>{pane}</PhoneStrip>, p.strip)}
       {p.center && stageNode && createPortal(stageNode, p.center)}
     </>
   );

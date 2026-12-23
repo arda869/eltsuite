@@ -457,15 +457,16 @@ export function Karaoke({ lines, time, duration, onSeek, big }: { lines: ScriptL
     if (Math.abs(b.scrollTop - top) > 4) b.scrollTo({ top, behavior: 'smooth' });
   }, [now]);
   return (
-    <div className={'kl' + (big ? ' big' : '') + (timed ? ' timed' : '')} ref={box}>
+    <div className={'kl' + (big ? ' big' : '') + (timed ? ' timed' : '')} ref={box} role="group" aria-label="Script" tabIndex={big ? undefined : 0}>
       {lines.map((l, i) => {
         const state = !timed ? '' : i === now ? ' now' : i < now ? ' past' : '';
         const words: ReactNode = l.text; // the line lights up as a whole: word timing inside a line is only a guess
         return (
-          <p key={i} className={'kl-line' + state + (onSeek && l.t !== null ? ' seekable' : '') + (l.who ? ' has-who' : '')} onClick={() => onSeek && l.t !== null && onSeek(l.t)}>
+          // Not a <p>: a lesson's own paragraph spacing would open the lines up again.
+          <div key={i} className={'kl-line' + state + (onSeek && l.t !== null ? ' seekable' : '') + (l.who ? ' has-who' : '')} onClick={() => onSeek && l.t !== null && onSeek(l.t)}>
             {l.who && <b className={'kl-who sp' + (cast.indexOf(l.who) % 4)}>{l.who}</b>}
             {words}
-          </p>
+          </div>
         );
       })}
     </div>
