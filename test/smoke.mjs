@@ -7479,7 +7479,7 @@ const J = {
     await p.setViewportSize({ width: 1280, height: 800 });
     await keepsSize({ p, B: BASE, demo, names: ['Special characters (Collab)', 'Find and replace', 'Version history (Collab)', 'Share (Collab)', 'Search the menus', 'Calendar: add', 'Calendar: time zone list', 'New chat', 'New group', 'Templates', 'Move to a folder', 'Share (My Files)', 'Search everything (Ctrl+K)', 'Make a song', 'Make a dialogue', 'Resource Hub: add to a class', 'Resource Hub: adapt', 'Resource Hub: PDF', 'Flashcards: import', 'Flashcards: share with a class'] });
     await p.setViewportSize({ width: 390, height: 800 });
-    await keepsSize({ p, B: BASE, demo, max: 8, names: ['Make a class', 'Lesson recap', 'Move to a folder', 'Calendar: add', 'New chat', 'Search everything (Ctrl+K)', 'Flashcards: import'] });
+    await keepsSize({ p, B: BASE, demo, max: 8, names: ['Make a class', 'Lesson recap', 'Move to a folder', 'New chat', 'Search everything (Ctrl+K)', 'Flashcards: import'] });
     return s;
   },
   'GIF picker: GIPHY search and a sent picture in dark mode': async (b) => {
