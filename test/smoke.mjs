@@ -1799,6 +1799,9 @@ const J = {
       await see(s.p, '.ca-live-host .ca-kind-board .bg-board [data-sq]', `the ${style} board in Teach live`, 30000);
       await see(learner, '.ca-kind-board .bg-board [data-sq]', `the ${style} board on the learner’s screen`, 30000);
       for (const [who, page] of [['teacher', s.p], ['learner', learner]]) {
+        // The board before this one may still be going away: what is judged is the one that stays.
+        await page.waitForFunction((shape) => { const all = document.querySelectorAll('.ca-kind-board .ca-board-wrap'); return all.length === 1 && all[0].classList.contains('bg-' + shape); }, shapeOf[style], { timeout: 15000 }).catch(() => {});
+        await page.locator('.ca-kind-board .ca-board-wrap').first().waitFor({ state: 'attached' });
         const shown = await page.evaluate(() => { const wrap = document.querySelector('.ca-kind-board .ca-board-wrap'); return { shape: [...wrap.classList].find(c => /^bg-./.test(c))?.slice(3), squares: wrap.querySelectorAll('[data-sq]').length, words: wrap.closest('.ca').textContent }; });
         if (shown.shape !== shapeOf[style] || shown.squares !== 24) throw Error(`${style}, ${who}: it should open as ${shapeOf[style]} with its 24 squares, and showed ${JSON.stringify({ shape: shown.shape, squares: shown.squares })}.`);
       }
