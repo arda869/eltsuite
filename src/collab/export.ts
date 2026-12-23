@@ -25,7 +25,7 @@ import { inText, orderFor, piecesText, reference, refsTitle, type CiteStyle, typ
 export type ExportOpts = { style: CiteStyle; font: string; size: number; spacing: number; title: boolean; pageNumbers: boolean; wordCount: boolean; answerKey?: boolean; layout?: Layout;
   // For headers and footers: whose document it is, and where its pictures are kept.
   author?: string; space?: string };
-export const EXPORT_DEFAULT: ExportOpts = { style: 'apa', font: 'Arial', size: 12, spacing: 1.5, title: true, pageNumbers: true, wordCount: false, answerKey: true };
+export const EXPORT_DEFAULT: ExportOpts = { style: 'apa', font: 'Arial', size: 12, spacing: 1.5, title: false, pageNumbers: true, wordCount: false, answerKey: true };
 export const FONTS = ['Arial', 'Calibri', 'Times New Roman', 'Georgia', 'Verdana'];
 
 // A date chip as written text: Tue, 24 November 2026.
@@ -230,7 +230,8 @@ function blockHtml(n: JSONContent, o: ExportOpts, doc: JSONContent, live?: Eleme
       return `<p${align(n)}${flowAttrs('paragraph', flowAttrsOf(n))}>${inl() || '&nbsp;'}</p>`;
     case 'heading': {
       const l = Math.min(3, Math.max(1, Number(n.attrs?.level ?? 2)));
-      return `<h${l + 1}${align(n)}${flowAttrs('heading', n.attrs)}>${inl()}</h${l + 1}>`;
+      const h = o.layout ? l : l + 1; // on its own page a document's headings keep their levels, and its styles
+      return `<h${h}${align(n)}${flowAttrs('heading', n.attrs)}>${inl()}</h${h}>`;
     }
     case 'bulletList':
       return `<ul>${kids()}</ul>`;
@@ -241,7 +242,7 @@ function blockHtml(n: JSONContent, o: ExportOpts, doc: JSONContent, live?: Eleme
     case 'taskList':
       return `<ul style="list-style:none">${kids()}</ul>`;
     case 'taskItem':
-      return `<li>${n.attrs?.checked ? '☑' : '☐'} ${kids()}</li>`;
+      return `<li class="doc-check">${n.attrs?.checked ? '☑' : '☐'} <div>${kids()}</div></li>`;
     case 'blockquote':
       return `<blockquote>${kids()}</blockquote>`;
     case 'table':
@@ -261,6 +262,9 @@ function blockHtml(n: JSONContent, o: ExportOpts, doc: JSONContent, live?: Eleme
 }
 
 // A header or footer as it prints, its fields already filled in. Tabs set the line in three parts.
+// A document's own text as its Pages view shows it (.pg-text in styles.css), so a page ends at the same line on
+// screen, in print and in the PDF.
+const pageTextCss = (scope: string) => `${scope} p{margin:0 0 10px}${scope} :is(h1,h2,h3):not(.doc-title){font-weight:600;text-align:left}${scope} h1:not(.doc-title){font-size:2em;line-height:1.25;margin:1.1em 0 .35em}${scope} h2:not(.refs-h){font-size:1.5em;line-height:1.3;margin:1em 0 .3em}${scope} h3{font-size:1.2em;line-height:1.35;margin:.9em 0 .3em}${scope} :is(ul,ol){margin:0 0 .7em;padding-left:1.4em}${scope} blockquote{margin:8px 0;padding-left:14px;border-left:2px solid #c9c5be}${scope} hr{height:0;border:0;border-top:1px solid #a9a49d;margin:22px 0}${scope} table{font-size:inherit;margin:14px 0 18px}${scope} :is(td,th){padding:7px 8px}${scope} :is(td,th) p{margin:0}${scope} .doc-check{list-style:none;padding-left:0;display:flex;gap:.6em}${scope} ul:has(> .doc-check){padding-left:2px}${scope} > :first-child:not(.doc-title){margin-top:0}`;
 export const runningHtml = (json: JSONContent, o: ExportOpts) => (json.content ?? []).map((b) => (hasTabs(b) ? `<div class="run-tabs">${tabCells(b).map((c) => `<div>${(c.content ?? []).map((x) => inlineHtml(x, o)).join('')}</div>`).join('')}</div>` : blockHtml(b, o, json))).join('');
 
 // A block as it is on screen, without the editing controls.
@@ -303,14 +307,15 @@ ${paper && isNumbered(paper.running) ? `@page:first { counter-reset: page ${star
 ${metrics ? `@page landscape { size: ${metrics.css} landscape; } @page portrait { size: ${metrics.css} portrait; } section[data-orient="landscape"] { page: landscape; break-before: page; } section[data-orient="portrait"] { page: portrait; break-before: page; }` : ''}
 </style>
 <style>
-${stylesCss(o.layout?.styles, 'body', (c) => textColor(c) ?? c)}
-body { font: ${o.size}pt/${o.spacing} ${cssString(o.font)}, Arial, sans-serif; color: #111; margin: 0; column-count: ${o.layout?.columns ?? 1}; column-gap: 18pt; }
+body { font: ${o.size}pt/${o.spacing} ${cssString(o.font)}, ${o.layout ? 'Georgia, serif' : 'Arial, sans-serif'}; color: #111; margin: 0; column-count: ${o.layout?.columns ?? 1}; column-gap: 18pt; }
 .doc-page-break { break-before: page; height:0 !important; min-height:0; } .doc-page-break span { display:none; }
 ${paperPieceCss()}
 .doc-worksheet .blank { display:inline-block; border-bottom:1px solid #333; min-width:3em; height:1em; vertical-align:baseline; } .doc-worksheet .qn { margin-right:.5em; } .doc-worksheet .stack { display:flex; gap:1em; flex-wrap:wrap; } .doc-worksheet .line { display:block; height:1.5em; border-bottom:1px solid #777; }
 h1 { font-size: ${o.size + 6}pt; margin: 0 0 6mm; text-align: center; } h2 { font-size: ${o.size + 3}pt; margin: 6mm 0 2mm; } h3 { font-size: ${o.size + 1}pt; margin: 5mm 0 2mm; } h4 { font-size: ${o.size}pt; font-style: italic; margin: 4mm 0 2mm; }
 p { margin: 0 0 3mm; } ul, ol { margin: 0 0 3mm; padding-left: 8mm; } blockquote { margin: 0 0 3mm 10mm; }
 table { border-collapse: collapse; width: 100%; margin: 3mm 0; } td, th { border: .5pt solid #666; padding: 1.5mm 2mm; vertical-align: top; text-align: left; } th { background: #f0f0f0; }
+${o.layout ? pageTextCss('body') : ''}
+${stylesCss(o.layout?.styles, 'body', (c) => textColor(c) ?? c)}
 ${documentTableCss('table')} td p, th p { margin: 0; } img { max-width: 100%; }
 /* Line and page breaks (pagination.ts): the same rules as the Pages view and the downloads. */
 p, h1, h2, h3, h4, li, blockquote, tr, img, .doc-worksheet { break-inside: avoid; }
@@ -322,7 +327,7 @@ h1, h2, h3, h4, [data-keep-next="true"] { break-after: avoid; }
 thead { display: table-header-group; } thead tr:last-child { break-after: avoid; }
 .ref { padding-left: 12.7mm; text-indent: -12.7mm; } .ipa { font-family: 'Lucida Sans Unicode', 'Segoe UI', sans-serif; }
 .defn { color: #666; } .wc { color: #555; font-size: ${o.size - 1}pt; margin-top: 8mm; }
-</style></head><body>${o.title ? `<h1>${esc(title || 'Document')}</h1>` : ''}${blockHtml(json, o, json, live)}${keyHtml(json, o)}${notesHtml(json)}${o.wordCount ? `<p class="wc">Word count: ${words} (without the reference list)</p>` : ''}
+</style></head><body>${o.title ? `<h1 class="doc-title">${esc(title || 'Document')}</h1>` : ''}${blockHtml(json, o, json, live)}${keyHtml(json, o)}${notesHtml(json)}${o.wordCount ? `<p class="wc">Word count: ${words} (without the reference list)</p>` : ''}
 <script>${tabScript(o.layout?.tabs ?? [])}${heads ? '' : `setTimeout(() => print(), ${needsApp ? 900 : 300});`}</script></body></html>`);
   w.document.close();
   // With headers and footers, the pages are laid out here first, as in the Pages view.
@@ -628,6 +633,6 @@ export const textHtml = (json: JSONContent) => blockHtml(json, EXPORT_DEFAULT, j
 export const docBodyHtml = (json: JSONContent, title: string, o: ExportOpts = EXPORT_DEFAULT) => {
   o = layoutOptions(o);
   numberAll(json, o.style);
-  const style = `font-family:${cssString(o.font)};font-size:${o.size}pt;line-height:${o.spacing};column-count:${o.layout?.columns ?? 1};column-gap:18pt`;
-  return `<style>${stylesCss(o.layout?.styles, '.doc-export', (c) => textColor(c) ?? c)}${paperPieceCss()}.doc-worksheet .blank{display:inline-block;border-bottom:1px solid #333;min-width:3em;height:1em}.doc-worksheet .qn{margin-right:.5em}.doc-worksheet .stack{display:flex;gap:1em;flex-wrap:wrap}.doc-worksheet .line{display:block;height:1.5em;border-bottom:1px solid #777}.doc-page-break{height:0!important;min-height:0}.doc-page-break span{display:none}</style><div class="doc-export" style="${style.replace(/"/g, '&quot;')}">${o.title ? `<h1>${esc(title || 'Document')}</h1>` : ''}${blockHtml(json, o, json)}${keyHtml(json, o)}${notesHtml(json)}</div>`;
+  const style = `font-family:${cssString(o.font)}${o.layout ? ', Georgia, serif' : ''};font-size:${o.size}pt;line-height:${o.spacing};column-count:${o.layout?.columns ?? 1};column-gap:18pt`;
+  return `<style>${o.layout ? pageTextCss('.pdfx .doc-export') : ''}${stylesCss(o.layout?.styles, '.pdfx .doc-export', (c) => textColor(c) ?? c)}${paperPieceCss()}.doc-worksheet .blank{display:inline-block;border-bottom:1px solid #333;min-width:3em;height:1em}.doc-worksheet .qn{margin-right:.5em}.doc-worksheet .stack{display:flex;gap:1em;flex-wrap:wrap}.doc-worksheet .line{display:block;height:1.5em;border-bottom:1px solid #777}.doc-page-break{height:0!important;min-height:0}.doc-page-break span{display:none}</style><div class="doc-export" style="${style.replace(/"/g, '&quot;')}">${o.title ? `<h1 class="doc-title">${esc(title || 'Document')}</h1>` : ''}${blockHtml(json, o, json)}${keyHtml(json, o)}${notesHtml(json)}</div>`;
 };

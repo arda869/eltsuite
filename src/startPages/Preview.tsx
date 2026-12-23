@@ -56,7 +56,6 @@ function DocPagePreview({ t }: { t: DocTemplate }) {
   const html = useMemo(() => docHtml(t.content()).replace(/<input[^>]*>/g, '<i class="mk-check"></i>'), [t]); // a tick box in a picture isn’t one
   return (
     <div className="mk-doc cd-doc doc">
-      <div className="dp-h1">{t.name}</div>
       <div className="ProseMirror" dangerouslySetInnerHTML={{ __html: html }} />
     </div>
   );

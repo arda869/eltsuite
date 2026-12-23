@@ -208,6 +208,8 @@ jobs:
         run: node test/collab-word-ui.mjs
       - name: Collab headers and footers on the page, in print, PDF and Word (Firebase simulated)
         run: node test/collab-header-footer-ui.mjs
+      - name: How a Collab document starts, and older ones unchanged (Firebase simulated)
+        run: node test/collab-new-doc-ui.mjs
       - name: Shared windows (board 08) and the windows moved onto them (Firebase simulated)
         run: node test/windows-ui.mjs
       - name: The rest of board 08 (AI windows, copy, PDF, pictures, toast, find, map editor, live bar) (Firebase simulated)

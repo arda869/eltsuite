@@ -107,7 +107,7 @@ export function nativeImportedElements(elements=[],prefix='import',{addBank=true
   else if(e.kind==='upload')nodes=[...paragraphs(e.prompt),{type:'upload',attrs:{id,...d,shrink:true}}];
   else if(['board','postits'].includes(e.kind))nodes=[{type:'board',attrs:{id,mode:e.kind,prompt:e.prompt,...d}}];
   else if(e.kind==='drawboard')nodes=[{type:'drawBoard',attrs:{id,prompt:e.prompt}}];
-  else if(e.kind==='collab')nodes=[...paragraphs(e.prompt),{type:'collab',attrs:{id,docKey:id,kind:'doc',title:d.title,scope:d.scope,groupSet:'',modes:['edit','suggest','comment'],display:'expand',download:true,start:{type:'doc',content:paragraphs(d.start)}}}];
+  else if(e.kind==='collab')nodes=[...paragraphs(e.prompt),{type:'collab',attrs:{id,docKey:id,kind:'doc',title:d.title,scope:d.scope,groupSet:'',modes:['edit','suggest','comment'],display:'expand',download:true,textSize:10.5,start:{type:'doc',content:paragraphs(d.start)}}}];
   else if(e.kind==='survey')nodes=[...paragraphs(e.prompt),{type:'survey',attrs:{id,title:d.title,anonymous:d.anonymous,questions:d.questions.map((v,j)=>({...v,id:id+'_s'+j}))}}];
   else if(e.kind==='survey-scored'){
    // A scored questionnaire (src/lib/surveyScore.ts): the survey element with points and score ranges.

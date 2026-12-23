@@ -259,6 +259,13 @@ settings tab, `tableMenu.tsx` the rows of Collab's Table menu and the right-clic
 handles and borders that drag, `pasteTable.ts` reads tables from other programs. Tests: `test/tables.test.mjs`
 and `test/tables-ui.mjs`.
 
+A new document starts at 10.5 pt (`NEW_DOC_PT` in `documentLayout.ts`). Its file (`textSize`) or its block in a
+lesson says so, and `firstLayout` writes the size into the document while it is still empty. `LAYOUT_DEFAULT.pt`
+stays 12: it is the size of every older document that never had one saved, so never change it or guess that a
+document is new because it has no layout. The file's name is in the bar, never on the page, in print or in a
+download, unless the teacher adds the Document title field or ticks “The title at the top”. Print and the PDF
+use `pageTextCss` (`export.ts`), the same sizes and spacing as the Pages view: change both together.
+
 ## PDF files: export and OCR
 
 Download PDF and Print (`src/pdf/pdfExport.ts`) keep the original pages and draw highlights and

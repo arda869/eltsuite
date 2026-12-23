@@ -7,7 +7,21 @@ export type NumberStyle = 'n' | 'page' | 'of';
 export type Align = 'left' | 'center' | 'right';
 // hfRich: headers and footers are rich text of their own in the document (running.ts). Older documents
 // keep them as plain words in header, footer and the settings beside them, read by legacyRunning().
-export type Layout = { hfRich?: boolean; evenDifferent?: boolean; headerDistance?: number; footerDistance?: number; numberFormat?: import('./running').NumberFormat; running?: import('./running').Running; headerAlign?: Align; footerAlign?: Align; runBold?: boolean; runItalic?: boolean; runLogo?: boolean; firstDifferent?: boolean; headerFirst?: string; footerFirst?: string; numberStyle?: NumberStyle; numberAlign?: 'left' | 'center' | 'right'; styles?: DocStyles; paged: boolean; size: PageSize; margins: Margins; margin?: PageMargins | null; pageColour?: string; font: string; pt: number; orientation: 'portrait' | 'landscape'; lineSpacing: number; columns: number; header: string; footer: string; pageNumbers: boolean; pageNumberStart: number; tabs?: number[] };
+// sized: a new document, whose size shows on its pageless page and in a lesson too (older ones keep the app's reading size there).
+export type Layout = { sized?: boolean; hfRich?: boolean; evenDifferent?: boolean; headerDistance?: number; footerDistance?: number; numberFormat?: import('./running').NumberFormat; running?: import('./running').Running; headerAlign?: Align; footerAlign?: Align; runBold?: boolean; runItalic?: boolean; runLogo?: boolean; firstDifferent?: boolean; headerFirst?: string; footerFirst?: string; numberStyle?: NumberStyle; numberAlign?: 'left' | 'center' | 'right'; styles?: DocStyles; paged: boolean; size: PageSize; margins: Margins; margin?: PageMargins | null; pageColour?: string; font: string; pt: number; orientation: 'portrait' | 'landscape'; lineSpacing: number; columns: number; header: string; footer: string; pageNumbers: boolean; pageNumberStart: number; tabs?: number[] };
+// A document made since December 2026 starts at this size. It is written into the document as it is first opened
+// (firstLayout): LAYOUT_DEFAULT below stays at 12, the size of every older document that never had one saved.
+export const NEW_DOC_PT = 10.5;
+/** What a new document starts with. `made` is the size on its file or its lesson block, there only since then, and
+ * `empty` that nothing is written or set in it yet. Two people opening it at once write the same thing. */
+export function firstLayout(made: number | null | undefined, empty: boolean, saved: Partial<Layout> | null): Partial<Layout> | null {
+  if (!empty) return null;
+  const { pt, ...rest } = saved ?? {};
+  // A default saved before then holds 12 because every document did, not because it was chosen.
+  const chosen = pt && (pt !== 12 || saved?.sized) ? pt : undefined;
+  if (!made) return saved;
+  return { ...rest, pt: chosen ?? made, sized: true };
+}
 export const LAYOUT_DEFAULT: Layout = { paged: false, size: 'a4', margins: 'normal', font: 'Georgia', pt: 12, orientation: 'portrait', lineSpacing: 1.5, columns: 1, header: '', footer: '', pageNumbers: false, pageNumberStart: 1 };
 // Every page is A4 now. Documents saved with Letter or A5 open and print on A4.
 const A4 = { label: 'A4 (21 × 29.7 cm)', w: 794, h: 1123, css: 'A4' };

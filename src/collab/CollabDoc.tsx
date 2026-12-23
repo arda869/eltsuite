@@ -83,7 +83,7 @@ import { useCollabSession, useCollabSaveStatus, type CollabSession } from './ses
 import { ShowMarks, marksKey } from './marks';
 import { TaskRenderer } from '../components/TaskRenderer';
 import { FontStyle, PageTools, Paper, useLayout } from './pages';
-import type { Layout } from './documentLayout';
+import { firstLayout, type Layout } from './documentLayout';
 import { useRunningHeads } from './RunningHeads';
 import { useOnePanel } from '../components/SidePanel';
 import { RunningPane } from './RunningPane';
@@ -173,7 +173,7 @@ export type CollabProps = {
   canDownload?: boolean;
   head?: ReactNode; // shown above the document (who it belongs to, a picker)
   page?: boolean; // its own page, like a Loop page: a wide canvas, tools on selection and "/"
-  heading?: ReactNode; // the page title, at the top of the canvas
+  textSize?: number; // the size a document made since December 2026 starts at (documentLayout.ts)
   onCitationStyle?: () => void;
   toolSlot?: HTMLElement | null; // on its own page: the tools go up into the page's top bar
   besideSlot?: HTMLElement | null; // whether it is saved, beside the title
@@ -201,13 +201,13 @@ function contributions(doc: Y.Doc, pud: Y.PermanentUserData): Map<string, number
   return out;
 }
 
-export function CollabDoc({ docKey, title, template, modes, teacher, me, classId, mediaSpace, display = 'inline', canDownload, head, page, heading, onCitationStyle, toolSlot, menuSlot, besideSlot, author }: CollabProps) {
+export function CollabDoc({ docKey, title, template, modes, teacher, me, classId, mediaSpace, display = 'inline', canDownload, head, page, textSize, onCitationStyle, toolSlot, menuSlot, besideSlot, author }: CollabProps) {
   const session = useCollabSession(docKey, me.uid, !!teacher || modes.includes('edit') || modes.includes('suggest'));
   if (!session) return <div className="cd cd-wait" />;
-  return <CollabInner {...{ docKey, title, template, modes, teacher, me, classId, mediaSpace, display, canDownload, head, page, heading, onCitationStyle, toolSlot, menuSlot, besideSlot, author }} session={session} />;
+  return <CollabInner {...{ docKey, title, template, modes, teacher, me, classId, mediaSpace, display, canDownload, head, page, textSize, onCitationStyle, toolSlot, menuSlot, besideSlot, author }} session={session} />;
 }
 
-function CollabInner({ docKey, title, template, modes, teacher, me, classId, mediaSpace, display = 'inline', canDownload, head, page, heading, onCitationStyle, toolSlot, menuSlot, besideSlot, author: author0, session }: CollabProps & { session: CollabSession }) {
+function CollabInner({ docKey, title, template, modes, teacher, me, classId, mediaSpace, display = 'inline', canDownload, head, page, textSize, onCitationStyle, toolSlot, menuSlot, besideSlot, author: author0, session }: CollabProps & { session: CollabSession }) {
   const saveStatus = useCollabSaveStatus(session.provider);
   const offline = useOffline();
   const author: Author = { by: me.uid, name: me.name || 'Someone', color: colorOf(me.uid) };
@@ -275,12 +275,16 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
     setTabWanted(id);
     if (page) try { const u = new URL(location.href); if (id === 'default') u.searchParams.delete('tab'); else u.searchParams.set('tab', id); window.history.replaceState(window.history.state, '', u); } catch { /* address is a convenience */ }
   };
-  // A new document starts from your saved page setup (Page setup > Set as default).
-  useEffect(() => {
-    if (!synced || !page || eff !== 'edit' || session.doc.getMap('layout').size > 0 || session.doc.getXmlFragment('default').length > 0) return;
-    const d = savedPageDefault();
-    if (d) setLayout(d);
-  }, [synced]); // eslint-disable-line react-hooks/exhaustive-deps
+  // A new document starts from your saved page setup (Page setup > Set as default) and at 10.5 pt. An older one, or
+  // a copy of one, has no size on its file or already has words, and stays as it is (firstLayout).
+  const beNew = useRef(() => {});
+  beNew.current = () => {
+    if (eff !== 'edit' && eff !== 'suggest') return;
+    const m = session.doc.getMap('layout'), empty = !m.size && !session.doc.getXmlFragment('default').length;
+    const first = firstLayout(textSize, empty, page ? savedPageDefault() : null);
+    if (first) setLayout(first);
+  };
+  useEffect(() => { if (synced) beNew.current(); }, [synced, eff]);
   const [showRuler, setShowRulerState] = useState(() => { try { return localStorage.getItem('cd.ruler') !== '0'; } catch { return true; } });
   const setShowRuler = (v: boolean) => { setShowRulerState(v); try { localStorage.setItem('cd.ruler', v ? '1' : '0'); } catch { /* fine */ } };
   const [navCollapsed, setNavCollapsedState] = useState(() => { try { return localStorage.getItem('cd.navCollapsed') === '1' || window.innerWidth < 1100; } catch { return false; } });
@@ -397,6 +401,11 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
     const id = location.hash.slice(4);
     window.setTimeout(() => document.getElementById('bm-' + id)?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 300);
   }, [synced, editor]);
+  // An empty document is ready to write in: the cursor is in it.
+  useEffect(() => {
+    if (!editor || !synced || !page || phone || eff !== 'edit' || !editor.isEmpty || document.activeElement !== document.body) return;
+    editor.commands.focus('start', { scrollIntoView: false });
+  }, [editor, synced]); // eslint-disable-line react-hooks/exhaustive-deps
   const edRef = useRef(editor);
   // A CollabDoc component can be reused while navigating between documents.
   // Never carry a source draft or its position into a different document.
@@ -453,6 +462,7 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
     if (!editor) return;
     session.provider.whenSynced(async () => {
       setSynced(true);
+      beNew.current();
       if (!template || tabId !== 'default' || session.doc.getXmlFragment('default').length > 0) return;
       if (await claimStart(docKey))
         editor
@@ -838,7 +848,7 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
             <UiIcon name={flags.lock ? 'lock' : 'unlock'} size={14} /> {flags.lock ? 'Locked' : 'Lock'}
           </button>
         )}
-        {(teacher || canDownload) && <DownloadMenu teacher={!!teacher} onExport={(kind, o) => (kind === 'word' ? void downloadDocx(editor.getJSON(), title, exportForRole({ ...o, style: citeStyle, layout: page ? fullLayout : undefined }, !!teacher)) : void makePdf({ ...o, style: citeStyle, layout: page ? fullLayout : undefined }))} />}
+        {(teacher || canDownload) && <DownloadMenu teacher={!!teacher} size={layout.sized ? layout.pt : undefined} onExport={(kind, o) => (kind === 'word' ? void downloadDocx(editor.getJSON(), title, exportForRole({ ...o, style: citeStyle, layout: page ? fullLayout : undefined }, !!teacher)) : void makePdf({ ...o, style: citeStyle, layout: page ? fullLayout : undefined }))} />}
         
         {page && (
           <button type="button" className={'cd-icon cd-cmt' + (showSide ? ' on' : '')} onClick={() => setSide(showSide ? 'none' : 'notes')} aria-label="Comments and suggestions" data-tip="Comments and suggestions">
@@ -953,8 +963,8 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
             command('highlight', () => { if (editor.isActive('highlight')) editor.chain().focus().unsetMark('highlight').run(); else editor.chain().focus().setMark('highlight', { color: 'yellow' }).run(); }),
             { label: 'Text colour', icon: 'textColour', items: textColourItems(editor) },
             'sep',
-            { label: 'Bigger text', icon: 'text', run: () => { stepTextSize(editor, 1); } },
-            { label: 'Smaller text', icon: 'text', run: () => { stepTextSize(editor, -1); } },
+            { label: 'Bigger text', icon: 'text', run: () => { stepTextSize(editor, 1, layout.pt); } },
+            { label: 'Smaller text', icon: 'text', run: () => { stepTextSize(editor, -1, layout.pt); } },
           ] },
           { label: 'Change case', icon: 'changeCase', disabled: !writing || editor.state.selection.empty, items: ([['sentence', 'Sentence case.'], ['lower', 'lowercase'], ['upper', 'UPPERCASE'], ['title', 'Capitalise Each Word']] as const).map(([k, l]) => ({ label: l, icon: 'changeCase', run: () => { changeCase(editor, k); } })) },
           { label: 'Paragraph styles', icon: 'styles', disabled: !writing, items: [
@@ -1160,8 +1170,7 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
                 />}
               </>;
               return (
-                <Paper hf={hf} editor={editor} layout={layout} appearance={paperAppearance} paged={paged} ruler={showRuler} onMargins={eff === 'edit' && !locked ? (m) => setLayout({ margin: m }) : undefined} onTabs={eff === 'edit' && !locked ? (t) => setLayout({ tabs: t }) : undefined}>
-                  {heading}
+                <Paper hf={hf} sized={!!layout.sized && !phone} editor={editor} layout={layout} appearance={paperAppearance} paged={paged} ruler={showRuler} onMargins={eff === 'edit' && !locked ? (m) => setLayout({ margin: m }) : undefined} onTabs={eff === 'edit' && !locked ? (t) => setLayout({ tabs: t }) : undefined}>
                   {contents}
                 </Paper>
               );
@@ -1378,15 +1387,19 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
   return big ? createPortal(<div className="cd-overlay">{body}</div>, document.body) : body;
 }
 
-function DownloadMenu({ onExport, teacher }: { onExport: (kind: 'word' | 'pdf', o: ExportOpts) => void; teacher: boolean }) {
+function DownloadMenu({ onExport, teacher, size }: { size?: number; onExport: (kind: 'word' | 'pdf', o: ExportOpts) => void; teacher: boolean }) {
   const [open, setOpen] = useState<'' | 'menu' | 'word' | 'pdf'>('');
   const [o, setO] = useState<ExportOpts>(() => {
     try {
-      return { ...EXPORT_DEFAULT, ...JSON.parse(localStorage.getItem('ll.exportOpts') || '{}') };
+      // Choices kept before the title was left out by default had it ticked for everyone.
+      const { v, title, ...kept } = JSON.parse(localStorage.getItem('ll.exportOpts') || '{}');
+      return { ...EXPORT_DEFAULT, ...kept, ...(v === 2 ? { title } : {}) };
     } catch {
       return EXPORT_DEFAULT;
     }
   });
+  // A document with a size of its own downloads at that size.
+  useEffect(() => { if (size) setO((x) => ({ ...x, size })); }, [size]);
   const ref = useRef<HTMLSpanElement>(null);
   useEffect(() => {
     if (!open) return;
@@ -1396,7 +1409,7 @@ function DownloadMenu({ onExport, teacher }: { onExport: (kind: 'word' | 'pdf', 
   }, [open]);
   const go = () => {
     try {
-      localStorage.setItem('ll.exportOpts', JSON.stringify(o));
+      localStorage.setItem('ll.exportOpts', JSON.stringify({ ...o, v: 2 }));
     } catch {
       /* fine */
     }
@@ -1432,7 +1445,7 @@ function DownloadMenu({ onExport, teacher }: { onExport: (kind: 'word' | 'pdf', 
           <label>
             Size
             <NSelect value={o.size} onChange={(e) => setO({ ...o, size: Number(e.target.value) })}>
-              {[10, 11, 12, 14].map((n) => (
+              {[...new Set([10, 10.5, 11, 12, 14, o.size])].sort((a, b) => a - b).map((n) => (
                 <option key={n} value={n}>
                   {n} pt
                 </option>
