@@ -238,22 +238,10 @@ export function SharedWindow({ id, onClose }: { id: string; onClose: () => void 
       }
     });
   }, [id]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => {
-    const esc = (e: KeyboardEvent) => e.key === 'Escape' && !copying && onClose();
-    document.addEventListener('keydown', esc);
-    return () => document.removeEventListener('keydown', esc);
-  }, [onClose, copying]);
   return (
-    <div className="scrim sp-scrim" onClick={onClose}>
-      <div className="dialog sp-window" role="dialog" aria-label="Shared material" onClick={(e) => e.stopPropagation()}>
-        <div className="sp-window-bar">
-          <button type="button" className="btn link small" onClick={() => navigate(`/s/${id}`)}>
-            Open as a page
-          </button>
-          <button type="button" className="icon-btn" onClick={onClose} aria-label="Close">
-            <span aria-hidden="true" style={{ fontSize: 18, lineHeight: 1 }}>×</span>
-          </button>
-        </div>
+    <Window title="Shared material" label="Shared material" size="xl" steady className="sp-window" onClose={onClose} contained
+      headActions={<button type="button" className="btn link small" onClick={() => navigate(`/s/${id}`)}>Open as a page</button>}
+    >
         <div className="sp sp-in-window">
           {sh === undefined ? (
             <Loader label="Opening what was shared" />
@@ -267,8 +255,7 @@ export function SharedWindow({ id, onClose }: { id: string; onClose: () => void 
           )}
         </div>
         {copying && sh && sh !== 'denied' && <CopyOut sh={sh} tasks={tasks} onClose={() => setCopying(false)} />}
-      </div>
-    </div>
+    </Window>
   );
 }
 
@@ -352,7 +339,7 @@ function CopyOut({ sh, tasks, onClose }: { sh: Share; tasks: SharedTask[]; onClo
     }
   }
   return (
-    <Window kicker="Shared with you" title="Make my own copy" label="Make my own copy" onClose={onClose} closeDisabled={!!busy} size="md" steady className="wn-dest"
+    <Window title="Make my own copy" label="Make my own copy" onClose={onClose} closeDisabled={!!busy} size="md" steady className="wn-dest"
       note={busy ? <span role="status">{busy}</span> : undefined}
       actions={<>
         <button type="button" className="btn" onClick={onClose} disabled={!!busy}>Cancel</button>

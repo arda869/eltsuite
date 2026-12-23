@@ -1,3 +1,4 @@
+import { Window } from '../components/Window';
 import { NSelect } from '../components/Select';
 import { useEffect, useRef, useState } from 'react';
 import { CHART_PALETTE, drawFigure, type ChartFigure } from './figures';
@@ -20,9 +21,8 @@ export function ChartEditor({figure:f,onSave,onClose}:{figure:ChartFigure;onSave
   const renameSeries=(i:number,name:string)=>patch({series:f.series.map((s,j)=>i===j?{...s,name}:s)});
   const preview=useRef<HTMLCanvasElement>(null);
   useEffect(()=>{const g=preview.current?.getContext('2d');if(g)drawFigure(g,f,800,560);},[f]);
-  return <div className="dz-figure-modal" role="dialog" aria-modal="true" aria-label="Edit chart"><div className="dz-figure-dialog">
-    <header><span><strong>Edit chart</strong><small>Change the figures and see the finished chart beside them.</small></span><button type="button" onClick={onClose} aria-label="Close chart editor">×</button></header>
-    <div className="dz-figure-work"><div className="dz-figure-controls">
+  return <Window title="Edit chart" sub="Change the figures and see the finished chart beside them." steady className="dz-chart-window" bodyClassName="dz-figure-work" contained="keys" outsideCloses={false} onClose={onClose} actions={<button type="button" className="btn primary" onClick={onClose}>Done</button>}>
+    <div className="dz-figure-controls">
       <div className="dz-figure-formrow"><Field name="Title" value={f.title} onChange={title=>patch({title})}/><label className="dz-field"><span>Type</span><NSelect value={f.chart} onChange={ev=>patch({chart:ev.target.value as ChartFigure['chart']})}><option value="bars">Bar chart</option><option value="lines">Line graph</option><option value="pie">Pie chart</option><option value="table">Table</option></NSelect></label></div>
       {f.chart==='bars'&&<label className="dz-figure-check"><input type="checkbox" checked={!!f.horizontal} onChange={ev=>patch({horizontal:ev.target.checked})}/> Horizontal bars</label>}
       <h3>Data</h3><p className="dz-figure-help">Edit each value directly. Add rows for categories and columns for series. Pie charts use one series per pie.</p>
@@ -33,8 +33,7 @@ export function ChartEditor({figure:f,onSave,onClose}:{figure:ChartFigure;onSave
       {f.series.map((s,i)=><div key={i} className="dz-figure-series">{f.chart!=='pie'&&<input type="color" aria-label={`${s.name} colour`} value={s.color} onChange={ev=>patch({series:f.series.map((x,j)=>j===i?{...x,color:ev.target.value}:x)})}/>}<span>{s.name}</span>{f.chart==='lines'&&<label><input type="checkbox" checked={!!s.dashed} onChange={ev=>patch({series:f.series.map((x,j)=>j===i?{...x,dashed:ev.target.checked}:x)})}/> Dashed</label>}<button type="button" disabled={f.series.length===1} onClick={()=>patch({series:f.series.filter((_,j)=>i!==j)})} aria-label={`Remove ${s.name}`}>×</button></div>)}
       {f.chart!=='pie'&&f.chart!=='table'&&<><h3>Axes</h3><div className="dz-figure-formrow"><NumberField name="Minimum" value={f.min} onChange={min=>patch({min})}/><NumberField name="Maximum" value={f.max} onChange={max=>patch({max})}/><NumberField name="Tick interval" value={f.step} onChange={step=>patch({step})}/></div><div className="dz-figure-formrow"><Field name="Horizontal axis" value={f.xLabel||''} onChange={xLabel=>patch({xLabel})}/><Field name="Vertical axis" value={f.yLabel||''} onChange={yLabel=>patch({yLabel})}/></div><label className="dz-figure-check"><input type="checkbox" checked={!!f.showValues} onChange={ev=>patch({showValues:ev.target.checked})}/> Show values on chart</label></>}
       <div className="dz-figure-formrow"><Field name="Unit or suffix" value={f.unit||''} onChange={unit=>patch({unit})} placeholder="%, £m, millions…"/><Field name="Footnote" value={f.footnote||''} onChange={footnote=>patch({footnote})}/></div>
-    </div><div className="dz-figure-live"><p>Live preview</p><canvas ref={preview} width={800} height={560}/><small>All labels, bars and lines are rendered in the download too.</small></div></div>
-    <footer><button type="button" className="btn primary" onClick={onClose}>Done</button></footer>
-  </div></div>;
+    </div><div className="dz-figure-live"><p>Live preview</p><canvas ref={preview} width={800} height={560}/><small>All labels, bars and lines are rendered in the download too.</small></div>
+  </Window>;
 }
 

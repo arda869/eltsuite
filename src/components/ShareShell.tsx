@@ -31,11 +31,11 @@ export function ShareShell({ name, onClose, link, linkNote, children }: {
   };
   return (
     <Window
-      kicker="Share"
       title={<>Share “{name}”</>}
       label={`Share “${name}”`}
       onClose={onClose}
       size="md"
+      steady
       className="s2"
       bodyClassName="s2-body"
       note={copyError && <span className="s2-msg err" role="alert">{copyError}</span>}

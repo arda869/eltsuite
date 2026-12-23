@@ -85,7 +85,7 @@ function Discovery({ uid, goal }: { uid: string; goal: string }) {
   if (!open && (quietWorkflow || /^\/(welcome|tour|privacy|terms|auth|join|invite)(\/|$)/.test(location.pathname))) return null;
   return <div className="discovery" data-private>
 
-    {open && <section id="discovery-panel" className={'discovery-panel' + (activeGuide ? ' with-guide' : '')} role="dialog" aria-label="ELT Suite feature discovery" onKeyDown={e => { if (e.key === 'Escape') { e.stopPropagation(); close(); } }}>
+    {open && <section id="discovery-panel" className="discovery-panel" role="dialog" aria-label="ELT Suite feature discovery" onKeyDown={e => { if (e.key === 'Escape') { e.stopPropagation(); close(); } }}>
       <header className="discovery-header"><div><span className="discovery-eyebrow">ELT SUITE ASSISTANT</span><h2>A little discovery.</h2></div><button ref={closeButton} className="discovery-close" type="button" aria-label="Close feature discovery" onClick={close}>×</button></header>
       <nav className="discovery-tabs" aria-label="Discovery views">{[['for-you', 'For you'], ['features', 'Your features'], ['preferences', 'Preferences']].map(([id, label]) => <button type="button" key={id} aria-pressed={tab === id} onClick={() => { setTab(id); setGuide(''); }}>{label}</button>)}</nav>
       <div ref={content} className="discovery-content" aria-busy={busy}>

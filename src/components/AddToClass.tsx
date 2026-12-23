@@ -58,7 +58,8 @@ export function AddToClassWindow({ c, adding, topics, items, onClose, onAdded }:
   }
   return (
     <Window
-      size={self && cards ? 'md' : 'sm'}
+      size={self ? 'md' : 'sm'}
+      steady={self}
       kicker={`Add to ${c.name}`}
       title={topic ? 'New topic' : self ? SELF_PRACTICE : MODE_LABEL[what]}
       sub={topic ? 'Topics group your lessons, like the units of a coursebook.' : self ? 'Learners do it in their own time, and can try again.' : `${MODE_ABOUT[what]}.`}

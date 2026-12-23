@@ -1,8 +1,8 @@
+import { Window } from '../components/Window';
 import { lazy, Suspense, useState } from 'react';
 import { NSelect } from '../components/Select';
 import { getFunctions, httpsCallable } from 'firebase/functions';
 import { app } from '../lib/firebase';
-import { onBackdrop } from '../lib/ask';
 import { AiButton } from '../components/AiMark';
 import { AiProgress } from '../components/AiSteps';
 import { searchPictures, type WebPic } from '../lib/commons';
@@ -115,10 +115,13 @@ export function AskAi({ setId, onClose, onOpenSet }: { setId?: string; onClose: 
     );
   }
   return (
-    <div className="scrim" {...onBackdrop(onClose)}>
-      <form className="dialog ai-cards" role="dialog" aria-modal="true" aria-labelledby="ai-ask-h" onKeyDown={(e) => e.key === 'Escape' && onClose()} onSubmit={(e) => (e.preventDefault(), void run())}>
-        <h2 id="ai-ask-h">Ask AI for cards</h2>
-        <p className="hint">Say what the cards are for. AI drafts chunks, not single words: collocations, fixed phrases and sentence frames, each with a meaning and an example. You check every card before it’s added.</p>
+    <Window steady title="Ask AI for cards" size="sm" className="ai-cards" onClose={onClose} onSubmit={() => void run()}
+      actions={<>
+        <button type="button" className="btn" onClick={onClose}>Cancel</button>
+          <AiButton type="submit" className="btn primary" credits={1} working={busy} disabled={busy || request.trim().length < 3}>Draft the cards</AiButton>
+      </>}
+    >
+      <p className="hint">Say what the cards are for. AI drafts chunks, not single words: collocations, fixed phrases and sentence frames, each with a meaning and an example. You check every card before it’s added.</p>
         <label className="ai-f ai-f-wide">What should the cards teach?
           <textarea className="fs-in" rows={3} maxLength={300} value={request} placeholder="Travel phrases for a weekend away, with examples" onChange={(e) => setRequest(e.target.value)} autoFocus />
         </label>
@@ -133,12 +136,7 @@ export function AskAi({ setId, onClose, onOpenSet }: { setId?: string; onClose: 
         <p className="hint">Only your request, the level and the number are sent. Nothing about your classes or learners.</p>
         {busy && <AiProgress label="Drafting the cards…" detail="This can take up to a minute." />}
         {error && <p className="error" role="alert">{error}</p>}
-        <div className="dialog-actions">
-          <button type="button" className="btn" onClick={onClose}>Cancel</button>
-          <AiButton type="submit" className="btn primary" credits={1} working={busy} disabled={busy || request.trim().length < 3}>Draft the cards</AiButton>
-        </div>
-      </form>
-    </div>
+    </Window>
   );
 }
 
@@ -182,10 +180,13 @@ export function FillAi({ setId, cfg, cards, onClose }: { setId: string; cfg: Fla
     );
   }
   return (
-    <div className="scrim" {...onBackdrop(onClose)}>
-      <form className="dialog ai-cards" role="dialog" aria-modal="true" aria-labelledby="ai-fill-h" onKeyDown={(e) => e.key === 'Escape' && onClose()} onSubmit={(e) => (e.preventDefault(), void run())}>
-        <h2 id="ai-fill-h">Fill with AI</h2>
-        {!todo.length ? (
+    <Window steady title="Fill with AI" size="sm" className="ai-cards" onClose={onClose} onSubmit={() => void run()}
+      actions={<>
+        <button type="button" className="btn" onClick={onClose}>{todo.length ? 'Cancel' : 'Close'}</button>
+          {!!todo.length && <AiButton type="submit" className="btn primary" credits={1} working={busy} disabled={busy || !want.size}>Suggest for {todo.length} {todo.length === 1 ? 'card' : 'cards'}</AiButton>}
+      </>}
+    >
+      {!todo.length ? (
           <p>Every card with words already has a meaning, an example and a picture. There’s nothing to fill.</p>
         ) : (
           <>
@@ -202,11 +203,6 @@ export function FillAi({ setId, cfg, cards, onClose }: { setId: string; cfg: Fla
         )}
         {busy && <AiProgress label="Getting suggestions…" detail="This can take up to a minute." />}
         {error && <p className="error" role="alert">{error}</p>}
-        <div className="dialog-actions">
-          <button type="button" className="btn" onClick={onClose}>{todo.length ? 'Cancel' : 'Close'}</button>
-          {!!todo.length && <AiButton type="submit" className="btn primary" credits={1} working={busy} disabled={busy || !want.size}>Suggest for {todo.length} {todo.length === 1 ? 'card' : 'cards'}</AiButton>}
-        </div>
-      </form>
-    </div>
+    </Window>
   );
 }

@@ -1,5 +1,6 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type InputHTMLAttributes, type KeyboardEvent } from 'react';
 import { createPortal } from 'react-dom';
+import { useHeldHeight } from './heldHeight';
 
 type Props = Omit<InputHTMLAttributes<HTMLInputElement>, 'value' | 'onChange' | 'list'> & {
   value: string;
@@ -42,7 +43,8 @@ export function SuggestionInput({ value, onChange, suggestions, ...inputProps }:
     window.addEventListener('scroll', place, true);
     window.addEventListener('resize', place);
     return () => (window.removeEventListener('scroll', place, true), window.removeEventListener('resize', place));
-  }, [visible, shown.length]);
+  }, [visible]);
+  useHeldHeight(list, visible && position.width);
 
   useEffect(() => {
     if (!visible) return;

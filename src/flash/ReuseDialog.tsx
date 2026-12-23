@@ -1,8 +1,8 @@
+import { Window } from '../components/Window';
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { doc, getDoc } from 'firebase/firestore';
 import { db } from '../lib/firebase';
-import { onBackdrop } from '../lib/ask';
 import { createLessonFromImport } from '../lib/transfer';
 import { TaskRenderer } from '../components/TaskRenderer';
 import { REUSE, reuseProblems, taskFrom, type Phrase, type ReuseKind } from './reuse';
@@ -40,23 +40,24 @@ export function ReuseDialog({ classId, itemId, setTitle, phrases, chosen, kind: 
   }
   if (made) {
     return (
-      <div className="scrim" {...onBackdrop(onClose)}>
-        <div className="dialog deck-reuse" role="dialog" aria-modal="true" aria-labelledby="deck-reuse-h" onKeyDown={(e) => e.key === 'Escape' && onClose()}>
-          <h2 id="deck-reuse-h">Saved as a new lesson draft</h2>
-          <p className="hint" role="status">“{draft?.title}” is in this class, hidden from learners. Open it to edit the task, then show the lesson when you’re ready.</p>
-          <div className="dialog-actions">
-            <button type="button" className="btn" onClick={onClose}>Close</button>
+      <Window title="Saved as a new lesson draft" size="sm" className="deck-reuse-done" onClose={onClose}
+      actions={<>
+        <button type="button" className="btn" onClick={onClose}>Done</button>
             <Link className="btn primary" to={`/class/${classId}/lesson/${made}`}>Open the draft</Link>
-          </div>
-        </div>
-      </div>
+      </>}
+    >
+      <p className="hint" role="status">“{draft?.title}” is in this class, hidden from learners. Open it to edit the task, then show the lesson when you’re ready.</p>
+    </Window>
     );
   }
   return (
-    <div className="scrim" {...onBackdrop(onClose)}>
-      <div className="dialog deck-reuse" role="dialog" aria-modal="true" aria-labelledby="deck-reuse-h" onKeyDown={(e) => e.key === 'Escape' && onClose()}>
-        <h2 id="deck-reuse-h">Make a task from these phrases</h2>
-        <p className="hint">The task is saved as a new lesson draft, hidden from learners. Only the phrases and their meanings go in: no learner’s name or results.</p>
+    <Window steady title="Make a task from these phrases" size="lg" className="deck-reuse" onClose={onClose}
+      actions={<>
+        <button type="button" className="btn" onClick={onClose}>Cancel</button>
+          <button type="button" className="btn primary" disabled={!draft || busy} onClick={() => void save()}>{busy ? 'Saving…' : 'Save as a new lesson draft'}</button>
+      </>}
+    >
+      <p className="hint">The task is saved as a new lesson draft, hidden from learners. Only the phrases and their meanings go in: no learner’s name or results.</p>
         <span className="seg small-seg" role="radiogroup" aria-label="Kind of task">
           {REUSE.map((r) => <button key={r.k} type="button" role="radio" aria-checked={kind === r.k} className={kind === r.k ? 'on' : ''} onClick={() => setKind(r.k)}>{r.label}</button>)}
         </span>
@@ -86,11 +87,6 @@ export function ReuseDialog({ classId, itemId, setTitle, phrases, chosen, kind: 
           </section>
         </div>
         {error && <p className="error" role="alert">{error}</p>}
-        <div className="dialog-actions">
-          <button type="button" className="btn" onClick={onClose}>Cancel</button>
-          <button type="button" className="btn primary" disabled={!draft || busy} onClick={() => void save()}>{busy ? 'Saving…' : 'Save as a new lesson draft'}</button>
-        </div>
-      </div>
-    </div>
+    </Window>
   );
 }

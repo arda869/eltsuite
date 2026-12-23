@@ -25,6 +25,7 @@ import {saving,features,finishing,again,onlySound} from './video-mode.mjs';
 import {tuesdayForms,tuesdayLinks} from './tuesday.mjs';
 import {reviewAi,returnDuringAi,backgroundSongAudit,suiteCohesionAudit} from './cohesion.mjs';
 import {pageWidths} from './page-widths.mjs';
+import { keepsSize, openers } from './window-size.mjs';
 // Smoke tests: the journeys teachers and learners take most, run in a real browser against the
 // app with stand-ins for Firebase (test/vite.config.ts). Run with: npm run smoke
 // Each journey fails on a crash in the page, a missing screen, or something that does not stay.
@@ -2556,20 +2557,22 @@ const J = {
   'Lesson editor: visual questions, rich picture descriptions and precise add controls':async b=>{
     const s=await session(b);
     await s.p.goto(`${BASE}/class/${s.demo.classId}/lesson/${s.demo.itemId}`);
-    // Questions opens the Add window on Questions (SOW-016): one list of questions, not two.
-    await s.p.getByRole('button',{name:'Questions',exact:true}).click();
+    // One Add button: questions are the first group in its window, not a second button beside it.
+    if(await s.p.locator('.lesson-tools-row').getByRole('button',{name:/^Questions/}).count())throw Error('Questions is a second button for the Add window');
+    await s.p.locator('.lesson-tools-row .tb-add').first().click();
     const questions=s.p.getByRole('dialog',{name:'Add to the task',exact:true});
     await questions.waitFor();
+    const questionSearch=questions.getByRole('searchbox',{name:'Search what you can add',exact:true});
+    const qOutline=await questionSearch.evaluate(el=>({width:getComputedStyle(el).outlineWidth,style:getComputedStyle(el).outlineStyle,focus:document.activeElement===el}));
+    if(qOutline.style!=='none'||!qOutline.focus)throw Error('The search should have focus, with one focus ring: '+JSON.stringify(qOutline));
+    await questions.getByRole('tab',{name:'Questions',exact:true}).click();
     mkdirSync('outputs',{recursive:true});await questions.screenshot({path:'outputs/questions-dropdown-preview.png'});
-    if(await questions.getByRole('tab',{name:'Questions',exact:true}).getAttribute('aria-selected')!=='true')throw Error('Questions did not open the Add window on Questions');
+    if(await questions.getByRole('tab',{name:'Questions',exact:true}).getAttribute('aria-selected')!=='true')throw Error('The Add window did not open Questions');
     const cards=await questions.locator('.add-grid .gallery-cell').count();
     if(cards<6||cards>12)throw Error(`Questions should show up to 12 picture cards, found ${cards}`);
     if(await questions.getByText('Corpus Explorer').count()||await questions.getByText('Spin the wheel').count())throw Error('Non-question tools appear in Questions');
     const card=questions.locator('.add-grid .gallery-cell').first();
     if(!await card.locator('.gallery-pic > *').count())throw Error('Question card has no visual preview');
-    const questionSearch=questions.getByRole('searchbox',{name:'Search what you can add',exact:true});
-    const qOutline=await questionSearch.evaluate(el=>({width:getComputedStyle(el).outlineWidth,style:getComputedStyle(el).outlineStyle,focus:document.activeElement===el}));
-    if(qOutline.style!=='none'||!qOutline.focus)throw Error('The search should have focus, with one focus ring: '+JSON.stringify(qOutline));
     await questionSearch.fill('Gap fill');
     await questions.getByRole('option',{name:'Add gap',exact:true}).click();
     await s.p.locator('.task-editor .gap-node').first().waitFor();
@@ -2592,7 +2595,7 @@ const J = {
     if(!(await caption.innerText()).includes('The shapes are a red circle and'))throw Error('Picture description did not stay editable: '+JSON.stringify(await caption.innerText()));
     await s.p.keyboard.press('ControlOrMeta+b');await s.p.keyboard.type(' a blue square');await s.p.keyboard.press('ControlOrMeta+b');
     await caption.locator('strong').filter({hasText:'a blue square'}).waitFor();
-    await s.p.getByRole('button',{name:'Questions',exact:true}).click();
+    await s.p.locator('.lesson-tools-row .tb-add').first().click();
     const inlineQuestions=s.p.getByRole('dialog',{name:'Add to the task',exact:true});
     await inlineQuestions.getByRole('searchbox',{name:'Search what you can add',exact:true}).fill('Gap fill');
     await inlineQuestions.getByRole('option',{name:'Add gap',exact:true}).click();
@@ -4251,9 +4254,9 @@ const J = {
     const bar=p.locator('.lesson-tools-row .toolbar').first();
     await p.locator('.instr-wrap .ProseMirror').first().click();
     await p.locator('.lesson-tools-row .toolbar.tb-field').waitFor();
-    for(const [name,what] of [['Link the selected words to another task or a web page','Link'],[/^Refer to another activity or to Learner A or B/,'Refer to']])if(!await bar.getByRole('button',{name}).isEnabled())throw Error(`The instruction has no ${what} button`);
+    for(const [name,what] of [['Link to a task, a learner or a web page','Link']])if(!await bar.getByRole('button',{name}).isEnabled())throw Error(`The instruction has no ${what} button`);
     await p.locator('.instr-wrap .ProseMirror').first().evaluate(el=>{const ed=el.editor;let at=-1;ed.state.doc.descendants((n,pos)=>{if(at<0&&n.isText&&n.text.includes('Task 1'))at=pos+n.text.indexOf('Task 1');});ed.chain().focus().setTextSelection({from:at,to:at+6}).run();});
-    await bar.getByRole('button',{name:'Link the selected words to another task or a web page'}).click();
+    await bar.getByRole('button',{name:'Link to a task, a learner or a web page'}).click();
     const pop=p.getByRole('dialog',{name:'Link'});await pop.waitFor();
     await pop.locator('.link-item',{hasText:'Useful language'}).click();
     await p.waitForFunction(()=>!!document.querySelector('.instr-wrap .ProseMirror [data-lesson-link], .instr-wrap .ProseMirror a, .instr-wrap .ProseMirror .lesson-link'));
@@ -4311,7 +4314,7 @@ const J = {
     await p.locator('.task-list .task-row').nth(1).click();
     const instr=p.locator('.frame-head .instr-wrap .ProseMirror').first();await instr.waitFor();await instr.click();
     // The same Link button as the task's own: the lesson's one row of tools acts on the instruction. One control per job.
-    const NAME='Link the selected words to another task or a web page';
+    const NAME='Link to a task, a learner or a web page';
     await p.locator('.lesson-tools-row .toolbar.tb-field').waitFor();
     if(await p.locator('.frame-head .instr-bar').count())throw Error('The instruction has a bar of its own besides the lesson’s row');
     if(!await p.locator(`.lesson-tools-row [aria-label="${NAME}"]`).isEnabled())throw Error('The row’s Link button is not ready for the instruction');
@@ -4320,7 +4323,7 @@ const J = {
     await pick('the warm-up');await bar.getByRole('button',{name:NAME}).click();await pop.waitFor();
     await pop.locator('.link-item',{hasText:'Warm-up'}).click();
     await pick('the BBC page');await bar.getByRole('button',{name:NAME}).click();await pop.waitFor();
-    await pop.getByRole('tab',{name:'A web page'}).click();
+    await pop.getByRole('tab',{name:'Web page'}).click();
     await pop.getByLabel('Web address').fill('https://www.bbc.co.uk/learningenglish');
     await pop.getByRole('button',{name:'Add link'}).click();
     const where={c:demo.classId,i:demo.itemId,t:ids.read};
@@ -4628,13 +4631,18 @@ const J = {
     await p.locator('.task-row').filter({hasText:'What do you think?'}).first().click();
     await p.locator('.instr-wrap .ProseMirror').first().click();await p.keyboard.press('End');
     await p.locator('.lesson-tools-row .toolbar.tb-field').waitFor();
-    await p.locator('.lesson-tools-row').getByRole('button',{name:/^Refer to another activity or to Learner A or B/}).click();
-    // The new reference opens its edit window; what it refers to is chosen in the window's top row.
-    await elementSettings(p);
-    // In the pane's tab the settings are a group; standing by themselves (this task has no pane) they are a dialog.
-    const pop=p.locator('.el-win[aria-label="Reference settings"]');await pop.waitFor();
-    await p.locator('.el-bar').getByRole('radio',{name:'A learner version'}).click();
-    await pop.getByRole('button',{name:/Learner B/}).first().waitFor({timeout:4000}).catch(()=>{throw Error('Refer to does not offer Learner B in a task without versions')});
+    await p.locator('.lesson-tools-row').getByRole('button',{name:'Link to a task, a learner or a web page'}).click();
+    // One Link window: with no words selected, a learner's sign goes in at the cursor.
+    const pop=p.getByRole('dialog',{name:'Link',exact:true});await pop.waitFor();
+    const size=()=>pop.evaluate(e=>e.offsetWidth+'x'+e.offsetHeight),popSize=await size();
+    for(const name of ['Web page','Notebook','ELT Suite','Task','Learner']){await pop.getByRole('tab',{name,exact:true}).click();if(await size()!==popSize)throw Error(`The Link window changes size on ${name}: ${popSize}, then ${await size()}`);}
+    await pop.getByRole('button',{name:/Learner B/}).first().waitFor({timeout:4000}).catch(()=>{throw Error('Link does not offer Learner B in a task without versions')});
+    await pop.getByRole('button',{name:/Learner B/}).first().click();
+    await p.waitForFunction(()=>JSON.stringify(document.querySelector('.instr-wrap .ProseMirror').editor.getJSON()).includes('"version":"B"'));
+    // And a task's number, the same way.
+    await p.locator('.lesson-tools-row').getByRole('button',{name:'Link to a task, a learner or a web page'}).click();
+    await pop.getByRole('tab',{name:'Task',exact:true}).click();await pop.locator('.link-item').first().click();
+    await p.locator('.instr-wrap .aref',{hasText:/^Task\s*1$/}).waitFor();
     if(s.errors.length)throw Error(s.errors.join('; '));
     return s;
   },
@@ -4869,7 +4877,7 @@ const J = {
     await d.getByLabel('Lyrics',{exact:true}).fill('Hello, hello, sing with me.');await d.getByLabel('I’ve reviewed the lyrics. Use these exact words.').check();await d.getByRole('button',{name:'Make song',exact:true}).click();await returnDuringAi(s.p,'Classroom song');
     await d.getByText(/Preparing sing-along tracks/).waitFor();if(await d.getByRole('button',{name:'Add song to timeline'}).isEnabled())throw Error('Add should explain why tracks are not ready');
     await d.getByRole('button',{name:'Sing-along · no vocals',exact:true}).click();const audio=d.locator('audio');
-    await audio.evaluate(el=>el.play());await s.p.waitForFunction(()=>document.querySelector('dialog audio')?.currentTime>.1);await audio.evaluate(el=>el.pause());
+    await audio.evaluate(el=>el.play());await s.p.waitForFunction(()=>document.querySelector('.song-dialog audio')?.currentTime>.1);await audio.evaluate(el=>el.pause());
     await s.p.setViewportSize({width:390,height:844});if(await d.evaluate(el=>el.scrollWidth>el.clientWidth+2))throw Error('Sing-along controls overflow on mobile');await axe(s.p,'Song stems phone preview',A11Y_FOUND);await s.p.setViewportSize({width:1300,height:900});
     await axe(s.p,'Song stems preview',A11Y_FOUND);if(process.env.SONG_STEMS_SCREENSHOT)await s.p.screenshot({path:process.env.SONG_STEMS_SCREENSHOT});
     await d.getByRole('button',{name:'Vocals only',exact:true}).click();await d.getByRole('button',{name:'Full song',exact:true}).click();await d.getByRole('button',{name:'Add song to timeline'}).click();await d.waitFor({state:'hidden'});
@@ -7489,6 +7497,34 @@ const J = {
     if (!await editor.evaluate(el => document.activeElement === el)) throw Error('The message box lost focus after the second send');
     return s;
   },
+  'Windows keep one size: tabs, searches and folds in a lesson and a class': async (b) => {
+    const s = await session(b), { p, demo } = s;
+    await p.setViewportSize({ width: 1280, height: 800 });
+    await keepsSize({ p, B: BASE, demo, names: ['Add to the task', 'Add pictures', 'Sound or video', 'Import a task', 'Activity type', 'Special characters (lesson)', 'Link to', 'Class settings', 'Invite learners', 'Copy to another class', 'Lesson recap', 'Share with colleagues (lesson)', 'Make a class', 'Worksheet'] });
+    // A message about what was done goes beside the window, never over it.
+    const over = await p.evaluate(async () => {
+      const { showUndo } = await import('/src/components/UndoToast.tsx'); showUndo('This is a face-to-face lesson now, and its tasks go on paper.', () => {});
+      await new Promise((r) => setTimeout(r, 400));
+      const w = document.querySelector('.ws-dialog').getBoundingClientRect(), t = [...document.querySelectorAll('.undo-toast, .toasts > *')].filter((e) => e.getClientRects().length).map((e) => e.getBoundingClientRect());
+      return { shown: t.length, over: t.some((r) => r.right > w.left && r.left < w.right && r.bottom > w.top && r.top < w.bottom) };
+    });
+    if (!over.shown || over.over) throw Error('A message covers the Worksheet window, or none showed: ' + JSON.stringify(over));
+    // Keyboard shortcuts opens on the window itself: no ring round its page until the keyboard goes there.
+    const shortcuts = await openers({ p, B: BASE, demo, menu: async (top, item) => { await p.getByRole('menuitem', { name: top, exact: true }).click(); await p.locator('.document-menu-popup').getByRole('menuitem', { name: item }).first().click(); } })['Keyboard shortcuts']();
+    const ring = () => p.evaluate(() => ({ on: document.activeElement?.className ?? '', line: getComputedStyle(document.querySelector('.sc-cols')).outlineStyle, w: getComputedStyle(document.activeElement).outlineStyle }));
+    const first = await ring();
+    if (!/\bwn\b/.test(first.on) || first.line !== 'none' || first.w !== 'none') throw Error('Keyboard shortcuts opens with a ring round its page: ' + JSON.stringify(first));
+    await shortcuts.waitFor();
+    return s;
+  },
+  'Windows keep one size: files, messages, the calendar, Resource Hub and phones': async (b) => {
+    const s = await session(b), { p, demo } = s;
+    await p.setViewportSize({ width: 1280, height: 800 });
+    await keepsSize({ p, B: BASE, demo, names: ['Special characters (Collab)', 'Find and replace', 'Version history (Collab)', 'Share (Collab)', 'Search the menus', 'Calendar: add', 'Calendar: time zone list', 'New chat', 'New group', 'Templates', 'Move to a folder', 'Share (My Files)', 'Search everything (Ctrl+K)', 'Discover', 'Make a song', 'Make a dialogue', 'Resource Hub: add to a class', 'Resource Hub: adapt', 'Resource Hub: PDF', 'Flashcards: import', 'Flashcards: share with a class'] });
+    await p.setViewportSize({ width: 390, height: 800 });
+    await keepsSize({ p, B: BASE, demo, max: 8, names: ['Make a class', 'Lesson recap', 'Move to a folder', 'New chat', 'Search everything (Ctrl+K)', 'Flashcards: import'] });
+    return s;
+  },
   'GIF picker: GIPHY search and a sent picture in dark mode': async (b) => {
     const s = await session(b);
     await s.p.evaluate(async () => {
@@ -9255,7 +9291,7 @@ const J = {
     if (process.env.ELT_RECOVERY_SCREENSHOT) await s.p.screenshot({ path: process.env.ELT_RECOVERY_SCREENSHOT });
     await s.p.setViewportSize({ width: 390, height: 760 });
     await s.p.evaluate(() => { localStorage.setItem('ll.theme', 'dark'); document.documentElement.dataset.theme = 'dark'; });
-    const fitsPhone = await recovery.evaluate(el => { const r = el.getBoundingClientRect(); return r.left >= 8 && r.right <= innerWidth - 8 && r.top >= 8 && r.bottom <= innerHeight - 8; });
+    const fitsPhone = await recovery.evaluate(el => { const r = el.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && r.top >= 8 && r.bottom <= innerHeight; }); // A sheet from the bottom, as every window is on a phone.
     if (!fitsPhone) throw Error('Cache recovery dialog does not fit a phone');
     await axe(s.p, 'Firestore cache recovery on a dark phone', A11Y_FOUND);
     if (process.env.ELT_RECOVERY_PHONE_SCREENSHOT) await s.p.screenshot({ path: process.env.ELT_RECOVERY_PHONE_SCREENSHOT });
@@ -9513,7 +9549,7 @@ const J = {
       await p.keyboard.press('Enter');
     };
     const ways = {
-      'the Questions menu': async () => { await p.locator('.lesson-tools-row .toolbar button', { hasText: 'Questions' }).first().click(); await pick('gap'); },
+      'Questions in the Add window': async () => { await p.locator('.lesson-tools-row .tb-add').first().click(); const d = p.getByRole('dialog', { name: /^Add/ }).last(); await d.getByRole('tab', { name: 'Questions', exact: true }).click(); await d.getByRole('button', { name: /^Add gap/i }).or(d.locator('.gallery-card')).first().click(); await p.waitForTimeout(400); if (await d.isVisible()) await pick('gap'); },
       'the Add button': async () => { await p.locator('.lesson-tools-row .tb-add').first().click(); await pick('gap'); },
       'the “/” menu': async () => { await p.keyboard.type('/gap', { delay: 30 }); await see(p, '.slash-float', 'the “/” menu'); await p.waitForTimeout(400); await p.keyboard.press('Enter'); },
     };

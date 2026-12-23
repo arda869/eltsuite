@@ -70,7 +70,7 @@
 :root[data-theme='dark'] .hq-pill.on { border-color: var(--ink); color: var(--ink); }
 .hq-search { height: 36px; border-radius: 12px; }
 .hq-empty { background: var(--paper); box-shadow: 0 0 0 1px var(--hair); }
-:is(.hq-panel, .hq-card, .hq-table-wrap, .dialog) .hq-empty { background: none; box-shadow: none; }
+:is(.hq-panel, .hq-card, .hq-table-wrap) .hq-empty { background: none; box-shadow: none; }
 
 /* ------------------------------------------------------------------ overview: figures as tiles */
 .hq-figs { gap: 12px; border: 0; background: none; overflow: visible; grid-template-columns: repeat(auto-fit, minmax(168px, 1fr)); }

@@ -7,7 +7,7 @@
    These rules have no extra weight (:where), so a part of the app that draws its own box wins. */
 :root { --control-h: 40px; --control-r: 10px; --control-sm: 30px; }
 @media (max-width: 600px) { :root { --control-h: 44px; } }
-:where(.dp-bar, .dp.k-doc .dp-acts, .ps-dialog, .set-card, .ic-form, .teacher-password-actions, .dx-dialog-head, .ps-foot) { --control-h: 36px; }
+:where(.dp-bar, .dp.k-doc .dp-acts, .ps-dialog, .set-card, .ic-form, .teacher-password-actions) { --control-h: 36px; }
 :where(.cd-pagebar.single-toolbar.ne-bar, .pg-run-opts, .pg-run-line, .ca-paper-bar, .dx-pop-row, .pdff-ocr, .pcm-acts) { --control-h: 32px; }
 @media (min-width: 601px) {
   :where(.lib-shell, .rh-app-shell, .rhe-shell, .hq, .learners, .rp-bar, .ht-tile) { --control-h: 36px; }

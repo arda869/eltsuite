@@ -9,6 +9,8 @@ import {chromium} from 'playwright';
 import assert from 'node:assert/strict';
 import fsn from 'node:fs';
 import {STILL_SWITCHES,BAR_NOT_CHECKED} from './element-look-known.mjs';
+import {snapShape,shapeSteps,shapeFaults} from './shape.mjs';
+const HOST='.lesson-task-surface__preview, .lesson-task-surface__editor .ProseMirror';
 const BASE=process.env.BASE_URL??'http://localhost:5197',ONLY=process.env.LOOK_ONLY?.split(',').filter(Boolean),SHOTS=process.env.LOOK_SHOTS;
 const browser=await chromium.launch({headless:true,...(process.platform==='darwin'?{channel:'chrome'}:{})}),p=await browser.newPage({viewport:{width:1440,height:900}}),errors=[];
 p.on('pageerror',e=>{errors.push(e.message);if(process.env.LOOK_STACK)console.log(String(e.stack).split('\n').slice(0,6).join('\n'));});
@@ -51,7 +53,9 @@ try {
   await p.evaluate(async({d,made})=>{const fs=await import('/test/mock/firestore.ts'),{addTask}=await import('/src/lib/tasks.ts');const prefix=`classes/${d.classId}/items/${d.itemId}/tasks/`;
    window.__look=async kind=>{for(const [k,v] of Object.entries(JSON.parse(localStorage.getItem('mockfs'))))if(k.startsWith(prefix)&&k.split('/').length===6&&v.title!=='Look start')await fs.deleteDoc(fs.doc({},k));
     // Each one under its own name, so the row clicked is never the one before it, on its way out.
-    window.__lookN=(window.__lookN??0)+1;const title='Look here '+window.__lookN;await addTask(d.classId,d.itemId,1,'task',{title,instructions:'Do this.',content:{type:'doc',content:made[kind]}});return title;};},{d:{classId:d.classId,itemId:d.itemId},made:d.made});
+    window.__lookN=(window.__lookN??0)+1;const title='Look here '+window.__lookN;// Every task starts with a plain line: the place a click goes to when it leaves the element.
+    const first=made[kind][0],plain=first?.type==='paragraph'&&first.content?.length===1&&first.content[0].text==='Complete the source activity.';
+    await addTask(d.classId,d.itemId,1,'task',{title,instructions:'Do this.',content:{type:'doc',content:plain?made[kind]:[{type:'paragraph',content:[{type:'text',text:'Complete the source activity.'}]},...made[kind]]}});return title;};},{d:{classId:d.classId,itemId:d.itemId},made:d.made});
  };
  const rows=[],skipped=[];const controls=[];
  // What the task shows: its box and its words, as a teacher reads them.
@@ -90,7 +94,7 @@ try {
   if(await plain.count()&&(await plain.innerText()).trim()==='Complete the source activity.'&&await plain.evaluate(e=>!e.querySelector('.react-renderer, img'))){const r=await plain.boundingBox();await p.mouse.click(r.x+6,r.y+r.height/2);await p.waitForTimeout(300);}
   const docOf=()=>p.evaluate(()=>JSON.stringify(document.querySelector('.lesson-task-surface__editor .ProseMirror')?.editor?.getJSON()??null));
   await p.mouse.move(700,890);
-  const before=await settled(),docBefore=await docOf();
+  const before=await settled(),docBefore=await docOf(),shape0=await p.evaluate(snapShape,HOST);
   if(!before||!Number.isFinite(before.height)){rows.push({kind,fault:'nothing shows'});continue;}
   // It is this element's task that is open (not the one before it, or the first).
   if(!docBefore||docBefore.includes('A line of words.')){rows.push({kind,fault:'its task did not open: the lesson shows '+String(docBefore).slice(0,120)+' | tasks: '+(await p.locator('.task-row').allInnerTexts()).join(' / ').replace(/\s+/g,' ')+' | wanted '+title});if(SHOTS)await p.screenshot({path:`${SHOTS}/${safe}-notopen.png`});continue;}
@@ -111,7 +115,7 @@ try {
   if(!point){rows.push({kind,fault:'nothing to click'});continue;}
   if(SHOTS)await p.screenshot({path:`${SHOTS}/${safe}-1.png`});
   await p.mouse.click(point.x,point.y);await p.waitForTimeout(400);await p.mouse.move(700,890);
-  const after=await settled(),bar=await p.locator('.el-quick').count(),tab=await p.locator('.el-tabs [role="tab"][aria-selected="true"], .el-win .el-name').first().innerText({timeout:500}).catch(()=>'');
+  const after=await settled(),shape1=await p.evaluate(snapShape,HOST),bar=await p.locator('.el-quick').count(),tab=await p.locator('.el-tabs [role="tab"][aria-selected="true"], .el-win .el-name').first().innerText({timeout:500}).catch(()=>'');
   if(!after){rows.push({kind,fault:'nothing shows after the click'});continue;}
   // LOOK_CONTROLS=file lists the choices each chosen element still shows on the page itself (a sweep, not a check).
   if(process.env.LOOK_CONTROLS){const found=await p.evaluate((PAGE)=>{const out=[];const seen=root=>{for(const e of root.querySelectorAll('select, [role="radiogroup"], [role="combobox"], input[type="checkbox"], input[type="radio"], .seg, .nsel, [aria-haspopup="listbox"]')){if(!e.getClientRects().length||e.closest('.pf-paper'))continue;if(e.parentElement?.closest('[role="radiogroup"], .seg'))continue;out.push((e.getAttribute('aria-label')||e.closest('label')?.innerText||e.innerText||e.className||e.tagName).replace(/\s+/g,' ').trim().slice(0,50));}};const host=document.querySelector(PAGE);if(host)seen(host);return out;},'.lesson-task-surface__editor .ProseMirror');controls.push({kind,found});}
@@ -121,7 +125,12 @@ try {
   row.moved=Math.abs(row.dTop)>3||Math.abs(row.dHeight)>4||Math.abs(row.dWidth)>4;
   // A click chooses: it never changes what the lesson holds.
   row.changed=await docOf()!==docBefore;
-  row.switches=row.moved||!row.sameWords||row.changed;
+  // The firm check: nothing in the task moves, changes size or appears, to half a pixel: at the click, at a second
+  // click, at a click on a gap or an option inside it, and after a click away (test/shape.mjs).
+  row.shape=shapeFaults(await shapeSteps(p,{host:HOST,rest:shape0,first:shape1,point,settled,away:async()=>{
+   const r=await p.locator('.lesson-task-surface__editor .ProseMirror > p').first().boundingBox();return r?{x:r.x+6,y:r.y+r.height/2}:null;}}));
+  row.changed=row.changed||await docOf()!==docBefore;
+  row.switches=row.moved||!row.sameWords||row.changed||row.shape.length>0;
   // The small bar offers nothing the settings lack: each of its choices is there too, in the same words.
   if(bar){
    const quick=await p.locator('.el-quick > :not(.el-more):not(.el-settings)').evaluateAll(list=>list.map(e=>(e.textContent||'').replace(/\s+/g,' ').trim()).filter(Boolean));
@@ -137,7 +146,7 @@ try {
   rows.push(row);
   await p.keyboard.press('Escape');await p.keyboard.press('Escape');
  }
- const line=r=>r.fault?`${r.kind}: ${r.fault}`:`${r.kind}: ${r.moved?`moves or changes size (top ${r.dTop}, height ${r.dHeight}, width ${r.dWidth}) `:''}${r.changed?'the click changes the lesson ':''}${r.sameWords?'':`words change (“${r.was}” → “${r.now}”) `}${r.bar?'':'[no small bar] '}${r.tab?`[${r.tab}]`:'[no settings]'}`;
+ const line=r=>r.fault?`${r.kind}: ${r.fault}`:`${r.kind}: ${r.moved?`moves or changes size (top ${r.dTop}, height ${r.dHeight}, width ${r.dWidth}) `:''}${r.changed?'the click changes the lesson ':''}${r.sameWords?'':`words change (“${r.was}” → “${r.now}”) `}${(r.shape??[]).join(' | ')} ${r.bar?'':'[no small bar] '}${r.tab?`[${r.tab}]`:'[no settings]'}`;
  const bad=rows.filter(r=>r.fault||r.switches),good=rows.filter(r=>!r.fault&&!r.switches);
  console.log(`\n${good.length} of ${rows.length} elements keep their look when clicked:`);console.log(good.map(r=>r.kind).join(', '));
  console.log(`\n${bad.length} still switch view:`);for(const r of bad)console.log('  '+line(r));

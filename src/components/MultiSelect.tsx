@@ -1,6 +1,7 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { Chevron } from './Chevron';
+import { useHeldHeight } from './heldHeight';
 
 // A drop-down in the app's own style (the same look as Select) where you can tick more than one choice.
 // The value is a list; callers that store text can join it with ", ".
@@ -22,6 +23,7 @@ export function MultiSelect({ value, options, onChange, label, placeholder = 'Ch
     const up = r.bottom + 6 + h > window.innerHeight - 8 && r.top > h + 14;
     setAt({ left: Math.max(8, Math.min(r.left, window.innerWidth - width - 8)), top: up ? r.top - 6 - h : r.bottom + 6, width });
   }, [open]);
+  useHeldHeight(list, open && at.width);
   useEffect(() => {
     if (!open) return;
     const close = (e: MouseEvent) => { if (!btn.current?.contains(e.target as Node) && !list.current?.contains(e.target as Node)) setOpen(false); };

@@ -1,3 +1,4 @@
+import { WinActions, Window } from '../components/Window';
 import { RowRemove } from './rowKeys';
 import { RichAttrField, RichListField, RichWordField } from './RichAttrField';
 import { keepRichWords, withRichWords } from './richWords';
@@ -637,10 +638,8 @@ function NotebookWordPicker({ classId, onPick, onClose }: { classId: string; onP
   const [q, setQ] = useState('');
   const shown = vocab.filter((e) => !q || `${e.data.word} ${e.data.def?.meaning ?? ''}`.toLowerCase().includes(q.toLowerCase()));
   return (
-    <div className="scrim" onClick={onClose}>
-      <div className="dialog" role="dialog" aria-label="Words from the class notebook" onClick={(e) => e.stopPropagation()}>
-        <h2 style={{ margin: 0 }}>Words from the class notebook</h2>
-        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search" aria-label="Search" onKeyDown={(e) => e.stopPropagation()} />
+    <Window steady title="Words from the class notebook" label="Words from the class notebook" size="sm" onClose={onClose} contained>
+      <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search" aria-label="Search" onKeyDown={(e) => e.stopPropagation()} />
         {!vocab.length ? (
           <span className="hint">No words in the class notebook yet.</span>
         ) : (
@@ -654,16 +653,15 @@ function NotebookWordPicker({ classId, onPick, onClose }: { classId: string; onP
             ))}
           </div>
         )}
-        <span style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
+        <WinActions>
           <button type="button" className="btn" onClick={onClose}>
             Cancel
           </button>
           <button type="button" className="btn primary" disabled={!sel.size} onClick={() => onPick(vocab.filter((e) => sel.has(e.id)).map((e) => ({ word: e.data.word!, clue: e.data.def?.meaning ?? '' })))}>
             Add {sel.size || ''} {sel.size === 1 ? 'word' : 'words'}
           </button>
-        </span>
-      </div>
-    </div>
+        </WinActions>
+    </Window>
   );
 }
 

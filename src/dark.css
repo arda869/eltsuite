@@ -216,10 +216,7 @@
 :root[data-theme='dark'] .rh-outline-panel { background: var(--surface); border-color: var(--hair); }
 :root[data-theme='dark'] .rh-outline-icon { background: color-mix(in srgb, #e9eddd 22%, var(--paper)); color: color-mix(in srgb, #657231 55%, #fff); }
 :root[data-theme='dark'] .rh-outline-panel p { color: var(--muted); }
-:root[data-theme='dark'] .rh-dialog { background: var(--paper); border-color: var(--hair); }
-:root[data-theme='dark'] .rh-dialog-head h2 { color: var(--ink); }
 :root[data-theme='dark'] .rh-dialog h3 { color: var(--ink); }
-:root[data-theme='dark'] .rh-dialog-foot { background: var(--surface); }
 :root[data-theme='dark'] .rh-form-error { color: color-mix(in srgb, #a64732 50%, #fff); }
 :root[data-theme='dark'] .rh-muted { color: var(--muted); }
 :root[data-theme='dark'] .rh-field { color: var(--muted); }
@@ -277,8 +274,6 @@
 :root[data-theme='dark'] .rll-task-progress span { background: var(--surface); color: var(--muted); }
 :root[data-theme='dark'] .rll-submit-bar { background: var(--paper); }
 :root[data-theme='dark'] .rll-submit-bar span { color: var(--muted); }
-:root[data-theme='dark'] .rll-dialog { background: var(--paper); border-color: var(--hair); }
-:root[data-theme='dark'] .rll-dialog p { color: var(--muted); }
 :root[data-theme='dark'] .rll-signal { background: color-mix(in srgb, #f8ede5 22%, var(--paper)); color: color-mix(in srgb, #8b5236 55%, #fff); }
 
 /* resourceHub/standaloneLessonInvite.css */

@@ -26,7 +26,7 @@ export function MyFilesRow({ onUploadPdf }: { onUploadPdf: () => void }) {
     <>
       <MakeRow app="files" title="Make something new" cards={cards} busy={!!make.busy} more={() => setBrowsing(true)} />
       <span className="sr-only" role="status">{make.busy}</span>
-      {browsing && <TemplateBrowser kicker="My Files" list={all} makeLabel={makeLabel} menu={asksFirst} busy={make.busy} onMake={make.fromTemplate} onClose={() => setBrowsing(false)} />}
+      {browsing && <TemplateBrowser list={all} makeLabel={makeLabel} menu={asksFirst} busy={make.busy} onMake={make.fromTemplate} onClose={() => setBrowsing(false)} />}
     </>
   );
 }

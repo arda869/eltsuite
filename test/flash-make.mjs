@@ -80,7 +80,7 @@ async function accessible(p, name) {
   const found = await p.evaluate(async () => {
     const finite = document.getAnimations().filter((a) => a.effect?.getComputedTiming().iterations !== Infinity);
     await Promise.race([Promise.allSettled(finite.map((a) => a.finished)), new Promise((r) => setTimeout(r, 2000))]);
-    const res = await window.axe.run({ include: [['.scrim']] }, { resultTypes: ['violations'], runOnly: ['wcag2a', 'wcag2aa'] });
+    const res = await window.axe.run({ include: [['.wn-back']] }, { resultTypes: ['violations'], runOnly: ['wcag2a', 'wcag2aa'] });
     return res.violations.map((v) => `${v.id} (${v.nodes.length}): ${v.help} at ${v.nodes.slice(0, 3).map((x) => x.target.join(' ')).join('; ')}`);
   });
   assert.deepEqual(found, [], `${name} has accessibility problems`);

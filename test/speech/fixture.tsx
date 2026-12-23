@@ -11,6 +11,7 @@ const {SpeakingActivity}=await import('../../src/speaking/SpeakingActivity');
 const {setDoc,doc}=await import('../mock/firestore');
 await import('../../src/styles.css');
 await import('../../src/cohesion.css');
+await import('../../src/windows.css');
 const {AiActivityDock}=await import('../../src/components/AiActivity');
 const params=new URLSearchParams(location.search),mode=params.get('mode')||'recording';
 if(params.has('fakeRtc'))(await import('./fakeRtc')).installFakeRtc();

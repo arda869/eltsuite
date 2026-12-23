@@ -1,60 +1,30 @@
-/* ELT Suite windows: one look for every pop-out window, whichever part of the suite opens it.
-   A window is paper on a soft, blurred scrim, with 20px corners, a hairline and one shadow. Its header
-   has the app's icon, a small kicker, the title and square window buttons; its footer keeps the
-   actions at the bottom right. `.dialog` (ui-polish.css) is the reference; the selectors below bring
-   the windows that grew their own styles into line. html:root beats the stylesheets that load later
-   with their pages. New windows: use `.scrim > .dialog` and <WinHead> (components/Window.tsx). */
+/* ELT Suite windows: one frame for every window, whichever part of the suite opens it.
+   A page on a tint: the frame is the app's colour, very light; the title and a round Close sit on it at
+   the top; the body is a white page inside; the footer sits on the tint, a note on the left and the
+   actions on the right. The page scrolls; the header and the footer stay. On a phone it is a sheet from
+   the bottom. Built once, in components/Window.tsx: a window's own styles set its size (--wn-w, --wn-h)
+   and what is on its page, never the frame. */
 
-/* 1. The window itself */
-html:root :is(dialog.speech-dialog, dialog.ms-dialog, dialog.dx-dialog, dialog.ps-dialog, dialog.aid-dialog, .rh-dialog, .rll-invite-dialog, .rll-dialog, .dz-figure-dialog) {
-  background: var(--paper); color: var(--ink); border: 0; border-radius: 20px;
-  box-shadow: 0 0 0 1px var(--hair), 0 2px 6px rgba(38, 36, 32, .06), 0 28px 64px -12px rgba(38, 36, 32, .34);
-  font-family: var(--sans);
+/* 1. The header */
+.win-head { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.win-head.can-drag { cursor: move; user-select: none; -webkit-user-select: none; touch-action: none; }
+.win-titles { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.win-head:has(.win-sub) { align-items: flex-start; }
+.win-head:has(.win-sub) .win-titles { padding: 6px 0 4px; }
+.win-kicker { font: 600 12px/1.3 var(--sans); color: var(--muted); overflow-wrap: anywhere; }
+html:root .win-head h2 { margin: 0; font: 600 19px/1.25 var(--serif); letter-spacing: -.01em; color: var(--ink); text-wrap: balance; overflow-wrap: anywhere; }
+.win-sub { font: 13.5px/1.45 var(--sans); color: var(--muted); max-width: 72ch; }
+.win-acts { flex: none; display: flex; align-items: center; gap: 4px; margin-left: auto; }
+
+/* 2. Window buttons: Close, Minimise, Pop out. Round and quiet, the same everywhere. */
+html:root :is(.win-x, .win-btn) {
+  flex: none; width: 36px; height: 36px; min-width: 36px; min-height: 36px; padding: 0; display: grid; place-items: center;
+  border: 0; border-radius: 50%; background: transparent; color: var(--muted); cursor: pointer; box-shadow: none;
 }
-
-/* 2. What's behind it */
-html:root :is(.rh-overlay, .cd-overlay, .rll-dialog-backdrop, .rll-invite-scrim, .hq-scrim, .sg-scrim, .dz-figure-modal, .rhe-preview-overlay) {
-  background: rgba(38, 36, 32, .34); backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px);
-}
-html:root :is(dialog.speech-dialog, dialog.ms-dialog, dialog.dx-dialog, dialog.ps-dialog, dialog.aid-dialog)::backdrop {
-  background: rgba(38, 36, 32, .34); backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px);
-}
-
-/* 3. The header */
-.win-head { display: flex; align-items: flex-start; gap: 14px; min-width: 0; }
-.win-icon {
-  flex: none; display: grid; place-items: center; width: 42px; height: 42px; border-radius: 12px; color: #fff;
-  background: linear-gradient(150deg, color-mix(in srgb, var(--app, var(--accent)) 82%, #fff), var(--app, var(--accent)));
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .18), 0 2px 6px -2px color-mix(in srgb, var(--app, var(--accent)) 60%, transparent);
-}
-.win-titles { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; padding-top: 1px; }
-.win-kicker { font: 800 10.5px/1.25 var(--sans); letter-spacing: .14em; text-transform: uppercase; color: color-mix(in srgb, var(--app, var(--accent-text)) 72%, var(--ink)); }
-html:root .win-head h2 { margin: 0; font: 600 21px/1.25 var(--serif); letter-spacing: -.01em; color: var(--ink); text-wrap: balance; }
-.win-sub { font: 14px/1.5 var(--sans); color: var(--muted); max-width: 64ch; }
-.win-acts { flex: none; display: flex; align-items: center; gap: 6px; margin-left: auto; }
-
-/* The same headers, in the windows that have their own markup */
-html:root :is(.speech-head, .song-header, .rh-dialog-head, .dx-dialog-head, .aid-head, .rll-invite-head) h2 { font: 600 21px/1.25 var(--serif); letter-spacing: -.01em; color: var(--ink); margin: 2px 0 0; }
-html:root :is(.speech-head, .song-header) p:not(.song-eyebrow) { font: 14px/1.5 var(--sans); color: var(--muted); margin: 4px 0 0; }
-html:root :is(.speech-eyebrow, .song-eyebrow, .rll-invite-kicker) { font: 800 10.5px/1.25 var(--sans); letter-spacing: .14em; text-transform: uppercase; color: var(--accent-text); margin: 0; }
-html:root .recording-transcript .speech-eyebrow { color: inherit; }
-html:root :is(.speech-head-icon, .song-heading-icon) { width: 42px; height: 42px; border-radius: 12px; background: var(--surface); box-shadow: inset 0 0 0 1px var(--hair); }
-
-/* 4. Window buttons: Close, Minimise, Pop out. Square, quiet, the same everywhere. */
-html:root :is(.win-x, .win-btn, .speech-x, .song-close, .rll-invite-close, .speech-window-actions .btn, .song-header .ai-minimise) {
-  width: 36px; height: 36px; min-width: 36px; min-height: 36px; padding: 0; display: grid; place-items: center;
-  border: 1px solid var(--hair); border-radius: 10px; background: var(--paper); color: var(--muted); cursor: pointer; box-shadow: none;
-}
-html:root :is(.win-x, .win-btn, .speech-x, .song-close, .rll-invite-close, .speech-window-actions .btn, .song-header .ai-minimise):hover:not(:disabled) { background: var(--surface); color: var(--ink); border-color: var(--hair-strong); }
-html:root :is(.win-x, .win-btn, .speech-x, .song-close, .rll-invite-close):focus-visible { outline: 2px solid var(--accent-text); outline-offset: 2px; }
-
-/* 5. The footer: actions bottom right, one height */
-html:root :is(.speech-footer, .song-footer, .rh-dialog-foot, .ps-foot, .aid-foot, .rll-invite-foot) { background: var(--paper); border-top: 1px solid var(--hair); }
-html:root :is(.speech-footer, .song-footer, .rh-dialog-foot, .ps-foot, .aid-foot, .rll-invite-foot, .rh-dialog-actions) .btn { height: var(--control-h); min-height: var(--control-h); padding: 0 18px; border-radius: 11px; }
-html:root :is(.speech-dialog, .rh-dialog, .dx-dialog, .ps-dialog, .aid-dialog, .rll-invite-dialog) .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+html:root :is(.win-x, .win-btn):hover:not(:disabled) { background: color-mix(in srgb, var(--ink) 8%, transparent); color: var(--ink); }
+html:root :is(.win-x, .win-btn):focus-visible { outline: 2px solid var(--accent-text); outline-offset: -2px; }
 
 /* 6. Make a task from this part (PDF) */
-html:root .dialog.rtt-dialog { width: min(880px, 100%); gap: 20px; }
 .rtt-body { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(280px, 1fr); gap: 24px; align-items: start; }
 .rtt-pic { margin: 0; display: grid; place-items: center; min-height: 200px; padding: 14px; border-radius: 14px; background: var(--surface); box-shadow: inset 0 0 0 1px var(--hair); }
 .rtt-pic img { display: block; max-width: 100%; max-height: 52vh; object-fit: contain; background: #fff; border-radius: 4px; box-shadow: 0 6px 18px -10px rgba(0, 0, 0, .4); }
@@ -64,12 +34,6 @@ html:root .dialog.rtt-dialog { width: min(880px, 100%); gap: 20px; }
 .rtt-check small { display: block; margin-top: 2px; color: var(--muted); font-size: 12.5px; }
 .rtt-done { margin: 0; font: 15px/1.55 var(--serif); }
 @media (max-width: 700px) { .rtt-body { grid-template-columns: 1fr; } }
-
-/* Actions at the foot of a .dialog: bottom right, a little apart, one height. */
-html:root .dialog > .dialog-actions { display: flex; align-items: center; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
-html:root .dialog > .dialog-actions .btn { height: var(--control-h); min-height: var(--control-h); padding: 0 18px; border-radius: 11px; }
-html:root .dialog > .dialog-actions .btn.primary { min-width: 104px; }
-
 
 /* Collab: saving never moves the page. While it saves, a small note waits a moment and then shows in
    the corner; if saving fails it stays there with Retry. */
@@ -87,39 +51,85 @@ html:root .cd-save-status.error { color: var(--wrong); background: color-mix(in 
 .ss-mark-name { font: 500 19px/1 var(--serif); letter-spacing: -.01em; color: var(--ink); }
 
 /* ===================================================================================
-   The six window patterns (board 08, components/Window.tsx and AddWindow.tsx).
-   One window: paper, 20 px corners, a header with a kicker and the title, a hairline, the body,
-   and a footer with a note on the left and the actions on the right. Controls are 36 px (30 px
-   small). Spacing from 4, 8, 12, 16, 24, 32. On a phone the window is a sheet from the bottom.
+   The frame, and the six patterns inside it (components/Window.tsx and AddWindow.tsx).
+   Controls are 36 px (30 px small). Spacing from 4, 8, 12, 16, 24, 32.
    =================================================================================== */
 .wn-back { position: fixed; inset: 0; z-index: 1450; display: grid; place-items: center; padding: 24px; background: rgba(38, 36, 32, .34); backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px); }
 .wn-back.wn-hidden { display: none; }
-.wn { --control-h: 36px; position: relative; display: flex; flex-direction: column; width: min(var(--wn-w, 640px), 100%); max-height: calc(100dvh - 48px); margin: 0; border-radius: 20px; background: var(--paper); color: var(--ink); font-family: var(--sans); box-shadow: 0 0 0 1px var(--hair), 0 2px 6px rgba(38, 36, 32, .06), 0 28px 64px -12px rgba(38, 36, 32, .34); overflow: hidden; }
+/* --wn-c: the colour of the app the window opens in (TopBar sets --app-c, and --app-deep, dark enough for white words on it: the main button). */
+.wn {
+  --control-h: 36px; --wn-c: var(--win-c, var(--app-c, var(--accent))); --wn-tint: color-mix(in srgb, var(--wn-c) 8%, var(--paper));
+  --wn-deep: var(--win-deep, var(--app-deep, color-mix(in srgb, var(--accent) 72%, #000)));
+  position: relative; box-sizing: border-box; display: flex; flex-direction: column; gap: 0; width: min(var(--wn-w, 640px), 100%); max-width: 100%; max-height: calc(100dvh - 48px); margin: 0; padding: 0; border: 0;
+  border-radius: 20px; background: var(--wn-tint); color: var(--ink); font-family: var(--sans); font-size: 14px; text-align: left;
+  box-shadow: 0 0 0 1px var(--hair), 0 2px 6px rgba(38, 36, 32, .06), 0 28px 64px -12px rgba(38, 36, 32, .34); overflow: hidden;
+}
+:root[data-theme='dark'] .wn { --wn-tint: color-mix(in srgb, var(--wn-c) 18%, var(--paper)); }
 .wn:focus { outline: none; }
+/* One size for as long as it is open, for a window with tabs, steps, a search or something to load:
+   its page scrolls, and the room for the scrollbar (10px) is always kept so the words don't shift. */
+.wn-xs { --wn-w: 420px; }
 .wn-sm { --wn-w: 480px; }
 .wn-md { --wn-w: 640px; }
 .wn-lg { --wn-w: 820px; }
 .wn-xl { --wn-w: 1000px; }
+:where(.wn-sm.steady) { --wn-h: 520px; }
+:where(.wn-md.steady) { --wn-h: 600px; }
+:where(.wn-lg.steady) { --wn-h: 660px; }
+:where(.wn-xl.steady) { --wn-h: 740px; }
 .wn.steady { height: min(var(--wn-h, 600px), calc(100dvh - 48px)); }
-.wn > .win-head { flex: none; align-items: center; padding: 20px 24px 16px; border-bottom: 1px solid var(--hair); }
-.wn > .win-head .win-kicker { color: var(--accent-text); }
-.wn-head-more { flex: none; display: flex; flex-wrap: wrap; gap: 8px; padding: 0 24px 16px; margin-top: -4px; border-bottom: 1px solid var(--hair); }
-.wn > .win-head:has(+ .wn-head-more) { border-bottom: 0; }
-.wn-body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 16px 24px 24px; display: flex; flex-direction: column; gap: 16px; }
-.wn-foot { flex: none; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 16px 24px; border-top: 1px solid var(--hair); background: color-mix(in srgb, var(--surface) 45%, var(--paper)); }
+.wn > .win-head { flex: none; padding: 12px 12px 12px 20px; }
+.wn-head-more { flex: none; display: flex; flex-wrap: wrap; gap: 8px; padding: 0 20px 12px; }
+.wn-body { flex: 1 1 auto; min-height: 0; margin: 0 8px; overflow-y: auto; overscroll-behavior: contain; scrollbar-gutter: stable; padding: 20px 10px 24px 20px; display: flex; flex-direction: column; gap: 16px; border-radius: 14px; background: var(--paper); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--wn-c) 14%, var(--paper)); }
+/* With no footer the tint shows under the page as it does at its sides. */
+.wn-slot { flex: none; }
+.wn-slot:empty { display: none; }
+.wn:not(:has(> .wn-foot, > .wn-slot > .wn-foot)) > .wn-body { margin-bottom: 8px; }
+/* A short page keeps its height; it never shrinks what is on it to fit. */
+.wn-body > * { flex-shrink: 0; }
+.wn-body > :is(p, h2, h3) { margin: 0; }
+.wn-foot { flex: none; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 12px 16px; }
 .wn-note { flex: 1 1 160px; min-width: 0; font: 13px/1.45 var(--sans); color: var(--muted); }
+.wn-note:empty { flex-basis: 0; }
 .wn-acts { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: flex-end; margin-left: auto; }
-.wn-foot .btn, .wn-acts .btn { height: var(--control-h); min-height: var(--control-h); padding: 0 16px; border-radius: 10px; font-weight: 600; }
-.wn-foot .btn.primary { background: color-mix(in srgb, var(--accent) 72%, #000); border-color: color-mix(in srgb, var(--accent) 72%, #000); color: #fff; min-width: 96px; }
-.wn-foot .btn.primary:not(:disabled):hover { background: color-mix(in srgb, var(--accent) 64%, #000); }
+.wn-foot .btn, .wn-acts .btn { height: var(--control-h); min-height: var(--control-h); padding: 0 16px; border-radius: 10px; font-size: 14px; font-weight: 600; }
+.wn-foot .btn.primary { background: var(--wn-deep); border-color: var(--wn-deep); color: #fff; }
+.wn-foot .btn.primary:not(:disabled):hover { background: color-mix(in srgb, var(--wn-deep) 88%, #000); }
 .wn-foot .btn.primary:disabled { opacity: .5; }
 .wn-label { margin: 0; font: 800 10.5px/1.3 var(--sans); letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
-.wn-body .field > span:first-child, .wn-field-label { font: 800 10.5px/1.3 var(--sans); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
+.wn-body .field > span:first-child, .wn-field-label { font: 600 13.5px/1.3 var(--sans); color: var(--ink); }
+
+/* Dark: the main button in a light shade of the app's colour with dark words, as buttons are everywhere. */
+html:root[data-theme='dark'] .wn-foot .btn.primary { background: color-mix(in srgb, var(--wn-c) 58%, #fff); border-color: transparent; color: #1f1d1a; }
+html:root[data-theme='dark'] .wn-foot .btn.primary:not(:disabled):hover { background: color-mix(in srgb, var(--wn-c) 44%, #fff); }
+html:root[data-theme='dark'] .wn-foot .btn.primary.danger-btn, html:root[data-theme='dark'] .wn-foot .btn.primary.danger-btn:not(:disabled):hover { background: var(--ink); border-color: var(--ink); color: var(--paper); }
 
 /* What opens over a window (a list from a select, a confirmation) sits above it. */
-html:root body:has(.wn-back) :is(.sel-list, .ask-scrim, .ctx-scrim, .ctx-menu) { z-index: 1470; }
+html:root body:has(.wn-back) :is(.sel-list, .ctx-scrim, .ctx-menu, .block-menu, .slash.slash-float, .fs-colmenu, .cd-person, .sel-note, .drag-card, .sx-sfxpop, .adm-icons, .hq-icons, .toasts, .ma-toast, .hq-toast, .ttb-toast, .busy-toast, .conn-banner, .ring) { z-index: 1470; }
+/* A message that comes up while a window is open goes beside the window, never over it
+   (components/windowPlace.ts finds the room). */
+html[data-messages] :is(.toasts, .ma-toast, .hq-toast, .ttb-toast, .busy-toast, .undo-toast-wrap, .spelling-toast, .wn-toast-wrap) { left: var(--msg-l); right: var(--msg-r); top: var(--msg-t); bottom: var(--msg-b); z-index: 1470; box-sizing: border-box; width: auto; min-width: 0; max-width: var(--msg-w); margin: 0; transform: none; animation: none; }
+html[data-messages] .undo-toast { max-width: 100%; }
+html[data-messages] .wn-toast { white-space: normal; }
+html:root .wn:focus, html:root .wn:focus-visible { outline: none; }
+html:root body:has(.wn-back) .pv { z-index: 1455; }
+html:root .wn-back.ask-scrim { z-index: 1460; }
+
+/* The “are you sure?”, notice and question boxes (lib/ask.tsx): the same frame, narrower. The question
+   is the title, what goes is on the page, the answers are on the tint. */
+.ask .wn-body { padding: 16px 10px 16px 20px; gap: 12px; font: 14.5px/1.55 var(--sans); }
+.ask-rest { color: var(--muted); text-wrap: pretty; }
+.ask-list { margin: 0; padding: 0; list-style: none; border: 1px solid var(--hair); border-radius: 12px; max-height: 220px; overflow-y: auto; }
+.ask-list li { padding: 8px 12px; font: 14px/1.45 var(--sans); overflow-wrap: anywhere; }
+.ask-list li + li { border-top: 1px solid var(--hair); }
+.ask-input { box-sizing: border-box; width: 100%; height: 40px; padding: 0 12px; border: 1px solid var(--hair-strong); border-radius: 10px; background: var(--paper); color: var(--ink); font: 15px var(--sans); }
+.ask-input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 18%, transparent); }
+.wn-foot .btn.primary.danger-btn { background: var(--ink); border-color: var(--ink); color: var(--paper); }
+.wn-foot .btn.primary.danger-btn:not(:disabled):hover { background: color-mix(in srgb, var(--ink) 86%, var(--paper)); }
 
 /* Sections or sources on the left, one at a time on the right (steady dialog, picker window). */
+/* Parts that scroll on their own keep the room for their own scrollbar. */
+.wn-body:is(.wn-split, .wn-assist, .mm-body, .song-page, .speech-panes, .dz-figure-work) { scrollbar-gutter: auto; }
 .wn-body.wn-split { flex-direction: row; gap: 0; padding: 0; overflow: hidden; }
 .wn-rail { flex: none; width: 232px; display: flex; flex-direction: column; gap: 4px; padding: 12px 8px; background: color-mix(in srgb, var(--surface) 55%, var(--paper)); border-right: 1px solid var(--hair); overflow-y: auto; }
 .wn-ri { display: flex; align-items: flex-start; gap: 12px; min-height: 36px; padding: 8px 12px; border: 0; border-radius: 12px; background: none; color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
@@ -141,14 +151,14 @@ html:root body:has(.wn-back) :is(.sel-list, .ask-scrim, .ctx-scrim, .ctx-menu) {
 .wn-rail-slim .wn-ri-ic { width: 24px; height: 24px; margin: 0; }
 .wn-rail-slim .wn-ri-t b { font: 600 11.5px/1.2 var(--sans); }
 .wn-rail-slim .wn-ri.on { background: color-mix(in srgb, var(--accent) 14%, var(--paper)); box-shadow: none; color: var(--accent-text); }
-.wn-pages { flex: 1; min-width: 0; min-height: 0; display: grid; overflow-y: auto; overscroll-behavior: contain; }
-.wn-page { grid-area: 1 / 1; min-width: 0; padding: 16px 24px 24px; display: flex; flex-direction: column; gap: 16px; }
+.wn-pages { flex: 1; min-width: 0; min-height: 0; display: grid; overflow-y: auto; scrollbar-gutter: stable; overscroll-behavior: contain; }
+.wn-page { grid-area: 1 / 1; min-width: 0; padding: 16px 14px 24px 24px; display: flex; flex-direction: column; gap: 16px; }
 .wn-page:not(.on) { visibility: hidden; pointer-events: none; }
 
 /* AI assistant window: what to change on the left, the preview on the right. */
 .wn-body.wn-assist { flex-direction: row; gap: 0; padding: 0; overflow: hidden; }
-.wn-ask { flex: 1 1 50%; min-width: 0; overflow-y: auto; overscroll-behavior: contain; padding: 16px 24px 24px; display: flex; flex-direction: column; gap: 16px; }
-.wn-see { flex: 1 1 50%; min-width: 0; overflow-y: auto; overscroll-behavior: contain; padding: 16px 24px 24px; display: flex; flex-direction: column; gap: 12px; background: color-mix(in srgb, var(--surface) 45%, var(--paper)); border-left: 1px solid var(--hair); }
+.wn-ask { flex: 1 1 50%; min-width: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-gutter: stable; padding: 16px 14px 24px 24px; display: flex; flex-direction: column; gap: 16px; }
+.wn-see { flex: 1 1 50%; min-width: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-gutter: stable; padding: 16px 14px 24px 24px; display: flex; flex-direction: column; gap: 12px; background: color-mix(in srgb, var(--surface) 45%, var(--paper)); border-left: 1px solid var(--hair); }
 .wn-see-empty { margin: auto 0; padding: 32px 16px; text-align: center; color: var(--muted); font: 14px/1.5 var(--sans); }
 .wn-chips { display: flex; flex-wrap: wrap; gap: 8px; }
 .wn-chip { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 12px; border: 1px solid var(--hair-strong); border-radius: 999px; background: var(--paper); color: var(--ink); font: 600 13px var(--sans); cursor: pointer; }
@@ -226,15 +236,15 @@ html:root body:has(.wn-back) :is(.sel-list, .ask-scrim, .ctx-scrim, .ctx-menu) {
   .wn-back { place-items: end stretch; padding: 0; }
   .wn { width: 100%; max-height: calc(100dvh - 16px); border-radius: 20px 20px 0 0; }
   .wn.steady { height: calc(100dvh - 16px); }
-  .wn > .win-head { padding: 16px 16px 12px; }
-  .wn-head-more { padding: 0 16px 12px; }
-  .wn-body { padding: 12px 16px 16px; }
-  .wn-foot { padding: 12px 16px calc(12px + env(safe-area-inset-bottom)); }
+  .wn-body { padding: 16px; scrollbar-gutter: auto; }
+  .ask .wn-body { padding: 16px 20px; }
+  .wn:not(:has(> .wn-foot, > .wn-slot > .wn-foot)) > .wn-body { margin-bottom: calc(8px + env(safe-area-inset-bottom)); }
+  .wn-foot { padding: 12px 12px calc(12px + env(safe-area-inset-bottom)); }
   .wn-body.wn-split, .wn-body.wn-assist { flex-direction: column; overflow-y: auto; }
   .wn-rail { width: auto; flex-direction: row; overflow-x: auto; overflow-y: hidden; padding: 8px; border-right: 0; border-bottom: 1px solid var(--hair); scrollbar-width: none; }
   .wn-ri { flex: none; align-items: center; }
   .wn-ri-t small { display: none; }
-  .wn-pages { overflow: visible; }
+  .wn-pages { overflow: visible; scrollbar-gutter: auto; }
   .wn-page { padding: 12px 16px 16px; }
   .wn-ask, .wn-see { flex: none; overflow: visible; padding: 12px 16px 16px; }
   .wn-see { border-left: 0; border-top: 1px solid var(--hair); }

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { createPortal } from 'react-dom';
+import { WinActions, Window } from '../components/Window';
 import { collection, getDocs } from 'firebase/firestore';
 import { useAuth } from '../lib/auth';
 import { db } from '../lib/firebase';
@@ -50,11 +50,6 @@ export function ResourceCopy({ activity, onClose, preferredClassId }: { activity
     return () => { active = false; };
   }, [classId]);
 
-  useEffect(() => {
-    const key = (event: KeyboardEvent) => { if (event.key === 'Escape' && !busy) onClose(); };
-    window.addEventListener('keydown', key);
-    return () => window.removeEventListener('keydown', key);
-  }, [busy, onClose]);
 
   const selectedCount = parts.size;
   const destinationOptions = useMemo(() => [
@@ -89,18 +84,13 @@ export function ResourceCopy({ activity, onClose, preferredClassId }: { activity
     } finally { setBusy(false); }
   };
 
-  return createPortal(
-    <div className="rh-overlay" onMouseDown={event => event.target === event.currentTarget && !busy && onClose()}>
-      <section className="rh-dialog rh-copy" role="dialog" aria-modal="true" aria-labelledby="rh-copy-title">
-        <header className="rh-dialog-head">
-          <div><span className="rh-eyebrow">Make it yours</span><h2 id="rh-copy-title">{compactClass ? `Copy to ${selectedClass.name}` : 'Copy to a class'}</h2><p>Choose where to put independent, editable tasks. Your source activity stays unchanged.</p></div>
-          <button type="button" className="rh-icon-button" aria-label="Close" onClick={onClose} disabled={busy}>×</button>
-        </header>
+  return (
+    <Window steady className="rh-dialog rh-copy" size="lg" title={compactClass ? `Copy to ${selectedClass.name}` : 'Copy to a class'} sub="Choose where to put independent, editable tasks. Your source activity stays unchanged." onClose={onClose} closeDisabled={busy}>
         {result ? <div className="rh-copy-success">
           <div className="rh-success-mark" aria-hidden="true">✓</div>
           <h3>Ready to edit in {selectedClass?.name}</h3>
           <p>{selectedCount} task{selectedCount === 1 ? '' : 's'} copied to “{result.title}”. The answer key and teaching notes are stored in the lesson’s private teacher area. For A/B versions, choose how to give them to learners under Versions, beside the task in the Class lesson.</p>
-          <div className="rh-dialog-actions"><button type="button" className="rh-secondary" onClick={onClose}>Done</button><a className="rh-primary" href={`/class/${result.classId}/lesson/${result.itemId}`}>Open editable lesson ↗</a></div>
+          <WinActions><button type="button" className="btn" onClick={onClose}>Done</button><a className="btn primary" href={`/class/${result.classId}/lesson/${result.itemId}`}>Open editable lesson ↗</a></WinActions>
         </div> : <>
           <div className="rh-copy-body">
             <div className="rh-copy-main">
@@ -124,12 +114,10 @@ export function ResourceCopy({ activity, onClose, preferredClassId }: { activity
               <div className="rh-private-note">Teacher notes and answer keys are never added to learner-visible content.</div>
             </div>
           </div>
-          <footer className="rh-dialog-foot">
-            <span className="rh-form-error" role="alert">{error || (!classId ? 'Choose a class to continue.' : !selectedCount ? 'Choose at least one task.' : '')}</span>
-            <div className="rh-dialog-actions"><button type="button" className="rh-secondary" onClick={onClose} disabled={busy}>Cancel</button><button type="button" className="rh-primary" disabled={!classId || !selectedCount || busy || lessons === null} onClick={() => void copy()}>{busy ? 'Copying…' : `Copy ${selectedCount} task${selectedCount === 1 ? '' : 's'}`}</button></div>
-          </footer>
+          <WinActions note={<span className="rh-form-error" role="alert">{error || (!classId ? 'Choose a class to continue.' : !selectedCount ? 'Choose at least one task.' : '')}</span>}>
+            <button type="button" className="btn" onClick={onClose} disabled={busy}>Cancel</button><button type="button" className="btn primary" disabled={!classId || !selectedCount || busy || lessons === null} onClick={() => void copy()}>{busy ? 'Copying…' : `Copy ${selectedCount} task${selectedCount === 1 ? '' : 's'}`}</button>
+          </WinActions>
         </>}
-      </section>
-    </div>, document.body,
+    </Window>
   );
 }

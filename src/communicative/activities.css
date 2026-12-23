@@ -385,9 +385,6 @@
 .ca-crop-preview img {width:100%;height:100%;display:block;}
 .ca-crop-controls {display:flex;flex-wrap:wrap;gap:.75rem;}
 .ca-crop-controls label {flex:1;min-width:8rem;}
-.ca-compare-dialog {width:min(96vw,1100px);max-height:90dvh;overflow:auto;}
-.ca-compare-dialog header,.ca-compare-dialog footer {display:flex;align-items:center;gap:1rem;flex-wrap:wrap;}
-.ca-compare-dialog header h2 {margin-right:auto;}
 .ca-version-panels {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,20rem),1fr));gap:1rem;}
 .ca-version-panels > section {min-width:0;padding:1rem;}
 .ca-version-panels .task-render {min-width:0;}
@@ -563,10 +560,7 @@ button.ca-die.ready:hover { transform: translateY(-2px) rotate(-4deg); }
 details.ca-validation > summary { cursor: pointer; font-weight: 600; }
 /* Preview in a window of its own. */
 .ca-preview-open { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 6px 0; }
-.ca-preview-back { position: fixed; inset: 0; z-index: 1400; display: grid; place-items: center; padding: 20px; background: rgba(28, 26, 23, .45); }
-.ca-preview-win { width: min(1100px, 100%); max-height: calc(100dvh - 40px); overflow: auto; border-radius: 20px; background: var(--paper); box-shadow: 0 24px 70px rgba(0, 0, 0, .3); padding: 0 22px 22px; }
-.ca-preview-win-head { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; gap: 10px; padding: 16px 0 12px; background: var(--paper); border-bottom: 1px solid var(--hair); margin-bottom: 14px; }
-.ca-preview-win-head .btn { margin-left: auto; }
+.wn.ca-preview-win { --wn-w: 1100px; --wn-h: 860px; }
 .ca-preview-win .ca-editor-preview { display: block !important; width: 100%; }
 /* The settings use the whole width now the preview opens in its own window. */
 .ca-editor { grid-template-columns: 1fr !important; }

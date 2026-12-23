@@ -55,6 +55,12 @@
 
 /* Short content is typed where learners see it: answers in the gap, IPA between its slashes. */
 .gap-chip.is-editing, .drop-chip.is-editing { padding: 0 2px 1px; background: var(--paper-soft, var(--surface)); border-bottom: 1.5px solid var(--accent); }
+/* A chosen gap that has its answer is the gap it was: same padding, same line under it (coloured, no thicker),
+   with the typing box standing over its words. Nothing beside it moves. */
+.gap-chip.is-editing.keeps-size { position: relative; padding: 0 6px 1px; border-bottom: 1px solid var(--accent); box-shadow: 0 .5px 0 var(--accent); }
+:is(.gap-chip, .drop-chip).keeps-size .gap-under { visibility: hidden; white-space: pre; }
+:is(.gap-chip, .drop-chip).keeps-size .gap-in { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; min-width: 0; padding: 0; box-sizing: border-box; line-height: inherit; }
+.gap-node.is-selected .gap-chip:not(.is-editing), .gap-chip:not(.is-editing):hover { border-bottom-width: 1px; box-shadow: 0 .5px 0 var(--accent); }
 .gap-in { box-sizing: content-box; height: 1.25em; min-height: 0; vertical-align: baseline; min-width: 4ch; max-width: 40ch; padding: 0 2px; border: 0; background: transparent; font: inherit; line-height: 1.25; color: var(--right, var(--ink)); text-align: center; outline: none; }
 .ipa-chip.is-editing { display: inline-flex; align-items: center; background: var(--surface); }
 .ipa-chip.is-editing .ipa-input { display: inline-flex; border-bottom: 1.5px solid var(--accent); padding-bottom: 0; }
@@ -80,20 +86,19 @@
 .el-win .el-start { flex: none; display: inline-flex; align-items: center; gap: 4px; }
 .el-win .el-start-l { font-size: 12px; color: var(--muted); }
 
-/* The element being edited keeps its learner look, lifted like a card picked up from the desk: a soft
-   shadow, a thin warm ring and 2 px up. It never changes shape. A block's ring stands 12 px outside it, so
+/* The chosen element keeps its learner look. Only a thin line shows that it is chosen, drawn outside it:
+   no raised frame, no shadow. It never moves or changes shape. A block's ring stands 12 px outside it, so
    it takes in its question numbers; an element in a line has its ring inside its own box, so it never
    touches the words or numbers next to it. */
 .ProseMirror.has-el-bar > .react-renderer, .ProseMirror.has-el-bar .el-lift { position: relative; }
-.ProseMirror.has-el-bar .el-lift:not(.el-lift-inline) { top: -2px; outline: none !important; transition: top .15s; }
+.ProseMirror.has-el-bar .el-lift:not(.el-lift-inline) { outline: none !important; }
 .ProseMirror.has-el-bar .el-lift:not(.el-lift-inline)::after {
   content: ''; position: absolute; inset: -12px; border-radius: 14px; pointer-events: none;
-  border: 1px solid color-mix(in srgb, var(--accent) 30%, #e7dfd6);
-  box-shadow: 0 16px 30px -14px rgba(51, 48, 44, .34), 0 3px 8px -3px rgba(51, 48, 44, .12);
+  border: 1px solid color-mix(in srgb, var(--accent) 62%, #e7dfd6);
 }
 .ProseMirror.has-el-bar .el-lift-inline {
-  top: -2px; border-radius: 7px; outline: none !important; background-color: var(--paper);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 34%, #e7dfd6), 0 8px 16px -10px rgba(51, 48, 44, .4), 0 2px 4px -2px rgba(51, 48, 44, .14);
+  border-radius: 7px; outline: none !important;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 62%, #e7dfd6);
 }
 @media (prefers-reduced-motion: reduce) { .ProseMirror.has-el-bar .el-lift { transition: none; } }
 /* Lifted, an element has the one ring and no outline of its own inside it. */
@@ -112,6 +117,22 @@
 .ProseMirror.has-el-bar .el-lift-inline.node-choice .choice-node .choice-chip,
 .ProseMirror.has-el-bar .el-lift-inline.node-gap .gap-node .gap-chip,
 .ProseMirror.has-el-bar .el-lift-inline.node-dropgap .drop-chip {
-  border-radius: 7px; background: var(--paper);
-  box-shadow: 0 0 0 1px var(--paper), 0 0 0 2px color-mix(in srgb, var(--accent) 38%, #e7dfd6), 0 10px 16px -8px rgba(51, 48, 44, .34);
+  border-radius: 7px;
+  box-shadow: 0 0 0 2px var(--paper), 0 0 0 3px color-mix(in srgb, var(--accent) 62%, #e7dfd6);
 }
+
+/* A chosen choice is the choice it was. Its options are typed where they stand, with each mark the size of the
+   letter or circle learners see, so nothing in it or after it moves when it is clicked. */
+.choice-chip.is-editing .c-opt-edit { gap: 6px; }
+.choice-node.d-dropdown .choice-chip.is-editing .c-opt-edit { gap: 0; }
+.choice-chip.is-editing .c-opt-in-wrap { min-width: 1ch; }
+.choice-chip.is-editing .cf.c-opt-in { min-width: 1ch; padding: 0; border: 0; box-shadow: 0 1px 0 var(--hair-strong); }
+.choice-chip.is-editing .cf.c-opt-in:focus-within { box-shadow: 0 1px 0 var(--accent); }
+.choice-chip.is-editing .c-mark { width: 18px; height: 18px; border: 1.5px solid var(--hair-strong); background: none; font: 600 10px var(--sans); color: #696969; box-sizing: border-box; }
+.choice-chip.is-editing .c-mark.right { background: #7f9c84; border-color: #7f9c84; color: #fff; }
+.choice-node.d-radio .choice-chip.is-editing .c-mark { display: inline-flex; width: auto; height: auto; border: 0; background: none; }
+
+/* A chosen drag-and-drop gap keeps its dashed edge at the same thickness; a letter gap shows no new line. */
+.drop-chip.is-editing.keeps-size { position: relative; padding: 0 8px; border: 1px dashed var(--accent); }
+/* A chosen letter gap keeps its lines for letters: no line under the whole gap. */
+.gap-node.is-selected .gap-chip:has(.lg-preview):not(.is-editing), .gap-chip:has(.lg-preview):not(.is-editing):hover { border-bottom-color: transparent; box-shadow: none; background: none; }

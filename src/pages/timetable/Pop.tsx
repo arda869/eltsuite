@@ -1,3 +1,4 @@
+import { Window } from '../../components/Window';
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 
@@ -41,7 +42,7 @@ export function useMove() {
 }
 
 // Clicks in these are not "outside": drop-down lists and tooltips open in their own layer.
-const INSIDE = '.sel-list, .tip-float, .scrim';
+const INSIDE = '.sel-list, .tip-float, .wn-back';
 
 export function Pop({ at, onClose, label, className = '', children, width = 360 }: { at: Anchor; onClose: () => void; label: string; className?: string; children: ReactNode; width?: number }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -82,7 +83,7 @@ export function Pop({ at, onClose, label, className = '', children, width = 360 
     };
     const key = (e: KeyboardEvent) => {
       // Escape closes an open drop-down first, then the card.
-      if (e.key !== 'Escape' || e.defaultPrevented || document.querySelector('.scrim, .sel-list')) return;
+      if (e.key !== 'Escape' || e.defaultPrevented || document.querySelector('.wn-back:not(.wn-hidden), .sel-list')) return;
       e.preventDefault();
       close.current();
     };
@@ -108,18 +109,18 @@ export type ScopeReq = { verb: string; title: string; day: string; resolve: (v: 
 export function ScopeAsk({ req, onDone }: { req: ScopeReq; onDone: () => void }) {
   const [v, setV] = useState<'one' | 'all'>('one');
   const done = (r: 'one' | 'all' | null) => (req.resolve(r), onDone());
-  useEffect(() => {
-    const key = (e: KeyboardEvent) => e.key === 'Escape' && (e.preventDefault(), done(null));
-    document.addEventListener('keydown', key);
-    return () => document.removeEventListener('keydown', key);
-  });
-  return createPortal(
-    <div className="scrim ttb-scrim" onMouseDown={(e) => e.target === e.currentTarget && done(null)}>
-      <form className="dialog ttb-scope" role="dialog" aria-label={`${req.verb} a repeating session`} onSubmit={(e) => (e.preventDefault(), done(v))}>
-        <h2>
-          {req.verb} “{req.title}”
-        </h2>
-        <div className="ttb-scope-opts" role="radiogroup" aria-label="Which">
+  return (
+    <Window title={<>{req.verb} “{req.title}”</>} label={`${req.verb} a repeating session`} size="xs" className="ttb-scope" onClose={() => done(null)} onSubmit={() => done(v)}
+      actions={<>
+        <button type="button" className="btn" onClick={() => done(null)}>
+            Cancel
+          </button>
+          <button type="submit" className="btn primary">
+            {req.verb}
+          </button>
+      </>}
+    >
+      <div className="ttb-scope-opts" role="radiogroup" aria-label="Which">
           {(
             [
               ['one', `Only this one`, req.day],
@@ -135,17 +136,7 @@ export function ScopeAsk({ req, onDone }: { req: ScopeReq; onDone: () => void })
             </button>
           ))}
         </div>
-        <div className="row-between" style={{ justifyContent: 'flex-end' }}>
-          <button type="button" className="btn" onClick={() => done(null)}>
-            Cancel
-          </button>
-          <button type="submit" className="btn primary">
-            {req.verb}
-          </button>
-        </div>
-      </form>
-    </div>,
-    document.body,
+    </Window>
   );
 }
 
@@ -166,20 +157,13 @@ export const SHORTCUTS: [string[], string][] = [
 ];
 export function Shortcuts({ onClose }: { onClose: () => void }) {
   useEffect(() => {
-    const key = (e: KeyboardEvent) => (e.key === 'Escape' || e.key === '?') && (e.preventDefault(), onClose());
+    const key = (e: KeyboardEvent) => e.key === '?' && (e.preventDefault(), onClose());
     document.addEventListener('keydown', key);
     return () => document.removeEventListener('keydown', key);
   });
-  return createPortal(
-    <div className="scrim ttb-scrim" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="dialog ttb-keys" role="dialog" aria-label="Keyboard shortcuts">
-        <div className="row-between">
-          <h2>Keyboard shortcuts</h2>
-          <button type="button" className="btn small-btn" onClick={onClose} autoFocus>
-            Close
-          </button>
-        </div>
-        <dl>
+  return (
+    <Window title="Keyboard shortcuts" label="Keyboard shortcuts" size="sm" className="ttb-keys" onClose={onClose}>
+      <dl>
           {SHORTCUTS.map(([keys, what]) => (
             <div key={what}>
               <dt>
@@ -195,9 +179,7 @@ export function Shortcuts({ onClose }: { onClose: () => void }) {
           ))}
         </dl>
         <p className="hint">Drag across the hours to add a class over that time. Drag a session to move it, or its lower edge to change its length.</p>
-      </div>
-    </div>,
-    document.body,
+    </Window>
   );
 }
 

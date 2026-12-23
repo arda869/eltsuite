@@ -1,4 +1,5 @@
-import { createContext, useContext, useEffect, useId, useMemo, useRef, useState } from 'react';
+import { Window } from './Window';
+import { createContext, useContext, useId, useMemo, useState } from 'react';
 import { IDENTITY_COLOURS, cleanIdentity, newIdentityId, refText, resolveRef, type ActivityIdentity, type RefAttrs, type RefTarget, type RefView } from '../lib/identity';
 import { IDENTITY_ICONS, iconOf, iconSvg, searchIcons } from '../lib/identityIcons';
 import './identity.css';
@@ -16,9 +17,13 @@ export function Svg({ icon, size = '1em', stroke = 1.9 }: { icon: string; size?:
   return html ? <span className="aid-ic" aria-hidden="true" dangerouslySetInnerHTML={{ __html: html }} /> : null;
 }
 
-// The Learner A / B sign. A is solid, B an outline, others a double outline.
+// The Learner A / B sign: the letter in a circle. A is solid, B an outline, others a double outline.
 export function VersionSign({ v }: { v: string }) {
-  return <span className="vsign" data-v={v} aria-hidden="true">{v}</span>;
+  return <span className="vsign" data-v={v}>{v}</span>;
+}
+// “Learner A”, “Version B”: the word, then the letter in its circle. The letter is shown once.
+export function VersionName({ word, v }: { word: 'Learner' | 'Version'; v: string }) {
+  return <span className="vname">{word} <VersionSign v={v} /></span>;
 }
 
 // The identity above a task heading.
@@ -37,7 +42,7 @@ export function RefChip({ view, onClick, editing }: { view: RefView; onClick?: (
   const text = refText(view);
   const tip = view.missing ? 'This activity is no longer in the lesson. Choose another or remove the reference.' : view.title ? `${text}: ${view.title}` : text;
   const inner = view.version ? (
-    <><VersionSign v={view.version} /><span className="aref-t">{view.label}</span></>
+    <span className="aref-t"><VersionName word="Learner" v={view.version} /></span>
   ) : (
     <>{view.icon && <Svg icon={view.icon} size="1.05em" stroke={2.1} />}<span className="aref-t">{view.label}{view.n ? <> <b>{view.n}</b></> : null}</span></>
   );
@@ -73,12 +78,7 @@ export function IdentityDialog({ value, used, onSave, onClose }: DialogProps) {
   const [icon, setIcon] = useState(value?.icon ?? '');
   const [q, setQ] = useState('');
   const [id, setId] = useState(value?.id ?? '');
-  const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
-  useEffect(() => {
-    const d = ref.current;
-    if (d && !d.open) d.showModal?.();
-  }, []);
   const list = searchIcons(q);
   const groups = [...new Set(list.map((i) => i.group))];
   const preview = cleanIdentity({ id: id || 'preview', name: name || 'Activity type', colour, icon });
@@ -90,12 +90,13 @@ export function IdentityDialog({ value, used, onSave, onClose }: DialogProps) {
     if (v) onSave(v, scope);
   };
   return (
-    <dialog ref={ref} className="aid-dialog" aria-labelledby={titleId} onCancel={(e) => (e.preventDefault(), onClose())} onClick={(e) => e.target === ref.current && onClose()}>
-      <form method="dialog" className="aid-form" onSubmit={(e) => (e.preventDefault(), save('all'))}>
-        <header className="aid-head">
-          <h2 id={titleId}>Activity type</h2>
-          <p>Give this activity a name, a colour and an icon. It shows above the activity, in links to it, on screen and on paper.</p>
-        </header>
+    <Window steady title="Activity type" sub="Give this activity a name, a colour and an icon. It shows above the activity, in links to it, on screen and on paper." className="aid-dialog" contained="keys" onClose={onClose} onSubmit={() => save('all')}
+      note={value && <button type="button" className="btn link small" onClick={() => onSave(null, 'here')}>Remove from this activity</button>}
+      actions={<>
+        <button type="button" className="btn" onClick={onClose}>Cancel</button>
+        {shared && id === value?.id && <button type="button" className="btn" disabled={!name.trim()} onClick={() => save('here')}>Save for this activity only</button>}
+        <button type="submit" className="btn primary" disabled={!name.trim()}>{shared && id === value?.id ? 'Save for all activities of this type' : 'Save'}</button>
+      </>}>
         {used.length > 0 && (
           <div className="aid-used">
             <span className="aid-cap">In this lesson</span>
@@ -158,15 +159,6 @@ export function IdentityDialog({ value, used, onSave, onClose }: DialogProps) {
             {iconOf(icon) === undefined && !icon && <p className="aid-note">Without an icon, the name and colour show the type.</p>}
           </div>
         </div>
-        <footer className="aid-foot">
-          {value && <button type="button" className="btn link small" onClick={() => onSave(null, 'here')}>Remove from this activity</button>}
-          <span className="aid-foot-r">
-            <button type="button" className="btn" onClick={onClose}>Cancel</button>
-            {shared && id === value?.id && <button type="button" className="btn" disabled={!name.trim()} onClick={() => save('here')}>Save for this activity only</button>}
-            <button type="submit" className="btn primary" disabled={!name.trim()}>{shared && id === value?.id ? 'Save for all activities of this type' : 'Save'}</button>
-          </span>
-        </footer>
-      </form>
-    </dialog>
+    </Window>
   );
 }

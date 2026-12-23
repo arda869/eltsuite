@@ -1,3 +1,4 @@
+import { WinActions } from '../../components/Window';
 import { DeleteAccountDialog } from '../../components/DeleteAccountDialog';
 import { saveRecordingSwitches, watchRecordingSwitches, type RecordingSwitches } from '../../lib/recordings';
 import { DEFAULT_STUDIO_MINUTES, setStudioLimit, watchStudioLimit } from '../../lib/studio';
@@ -206,15 +207,14 @@ function BulkPlan({ d, list, onClose, onDone }: { d: SuperData; list: Teacher[];
     <Sheet title={`Plan for ${plural(alone.length, 'teacher')}`} onClose={onClose}>
       {alone.length < list.length && <p className="hint">{plural(list.length - alone.length, 'teacher')} in an organisation keep the organisation's plan.</p>}
       <Select value={plan} options={PLANS.map((p) => ({ v: p.k, label: p.label, hint: p.about }))} onChange={setPlan} label="Plan" />
-      <div className="hq-sheet-f">
-        <span style={{ flex: 1 }} />
+      <WinActions>
         <button type="button" className="btn" onClick={onClose}>
           Cancel
         </button>
         <button type="button" className="btn primary" disabled={!alone.length} onClick={() => void Promise.all(alone.map((t) => saveAccount(t, { plan, limitGb: PLANS.find((p) => p.k === plan)?.gb }))).then(() => onDone(`${plural(alone.length, 'teacher')} on the ${PLANS.find((p) => p.k === plan)?.label} plan.`))}>
           Save
         </button>
-      </div>
+      </WinActions>
     </Sheet>
   );
 }
@@ -230,15 +230,14 @@ function BulkOrg({ d, list, onClose, onDone }: { d: SuperData; list: Teacher[]; 
     <Sheet title={`Organisation for ${plural(list.length, 'teacher')}`} onClose={onClose}>
       <p className="hint">They take the organisation’s plan and space at once, without being asked. To ask them first, invite them from the organisation instead.</p>
       <Select value={to} options={[{ v: '', label: 'None: on their own' }, ...d.orgs.map((o) => ({ v: o.id, label: o.name }))]} onChange={setTo} label="Organisation" search />
-      <div className="hq-sheet-f">
-        <span style={{ flex: 1 }} />
+      <WinActions>
         <button type="button" className="btn" onClick={onClose}>
           Cancel
         </button>
         <button type="button" className="btn primary" onClick={() => void save()}>
           {org ? `Move to ${org.name}` : 'Take them out'}
         </button>
-      </div>
+      </WinActions>
     </Sheet>
   );
 }
@@ -514,15 +513,14 @@ function NewOrg({ onClose, onMade }: { onClose: () => void; onMade: (id: string)
         <input className="hq-in" autoFocus value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && make()} placeholder="For example: Sunrise Language School" maxLength={80} />
       </label>
       <p className="hint">It starts on the School plan with 50 GB. Next, add the person who runs it as an admin.</p>
-      <div className="hq-sheet-f">
-        <span style={{ flex: 1 }} />
+      <WinActions>
         <button type="button" className="btn" onClick={onClose}>
           Cancel
         </button>
         <button type="button" className="btn primary" disabled={!name.trim()} onClick={make}>
           Make the organisation
         </button>
-      </div>
+      </WinActions>
     </Sheet>
   );
 }

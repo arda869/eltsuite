@@ -225,24 +225,18 @@
 .ttb-morelist-d { padding: 0 6px 6px; font: 500 15px var(--serif); }
 
 /* "This one, or every week?", the shortcuts, the full form */
-.ttb-scrim { z-index: 76; animation: ttb-fade .15s ease-out; }
-.ttb-scope { max-width: 400px; }
-.ttb-scope h2 { margin: 0; font: 500 20px/1.25 var(--serif); }
 .ttb-scope-opts { display: flex; flex-direction: column; gap: 6px; }
 .ttb-scope-opts button { display: flex; gap: 12px; align-items: center; padding: 11px 12px; border: 0; border-radius: 12px; background: var(--surface); color: var(--ink); font: inherit; text-align: left; cursor: pointer; box-shadow: inset 0 0 0 1px transparent; transition: box-shadow .12s, background .12s; }
 .ttb-scope-opts button > span { display: flex; flex-direction: column; }
 .ttb-scope-opts button i { flex: none; width: 18px; height: 18px; border-radius: 50%; box-shadow: inset 0 0 0 2px var(--hair-strong); transition: box-shadow .12s; }
 .ttb-scope-opts button.on { background: color-mix(in srgb, var(--accent) 9%, var(--paper)); box-shadow: inset 0 0 0 1.5px var(--accent-text); }
 .ttb-scope-opts button.on i { box-shadow: inset 0 0 0 5px var(--accent-text); }
-.ttb-keys { max-width: 460px; }
-.ttb-keys h2 { margin: 0; font: 500 20px var(--serif); }
 .ttb-keys dl { margin: 0; display: grid; gap: 0; }
 .ttb-keys dl > div { display: grid; grid-template-columns: 150px minmax(0, 1fr); align-items: center; gap: 12px; padding: 7px 2px; border-bottom: 1px solid var(--hair); }
 .ttb-keys dd { margin: 0; font-size: 14px; }
 .ttb-keys kbd { display: inline-grid; place-items: center; min-width: 24px; height: 24px; padding: 0 7px; border-radius: 6px; background: var(--surface); box-shadow: inset 0 -1px 0 var(--hair-strong), 0 0 0 1px var(--hair); font: 600 12px var(--sans); }
 .ttb-or { margin: 0 6px; color: var(--muted); font-size: 12px; }
-.ttb-keys .hint { margin: 0; }
-.ttb-dialog { max-width: 580px; max-height: calc(100vh - 20vh); overflow: auto; }
+.wn.ttb-dialog { --wn-w: 580px; --wn-h: 760px; }
 .ttb-two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .ttb-two .ttb-span { grid-column: 1 / -1; margin-top: -4px; }
 .ttb-when { display: grid; grid-template-columns: 1.3fr 1fr 1.2fr; gap: 10px; }
@@ -321,7 +315,7 @@
   .ttb-two { grid-template-columns: 1fr; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .ttb-slide, .ttb-view, .ttb-pop, .ttb-pop.in, .ttb-ghost, .ttb-toast, .ttb-scrim { animation: none !important; }
+  .ttb-slide, .ttb-view, .ttb-pop, .ttb-pop.in, .ttb-ghost, .ttb-toast { animation: none !important; }
   .ttb, .ttb-side { transition: none; }
 }
 .ttb-ev.ic { padding-right: 22px; }
@@ -353,10 +347,8 @@
 .ttb-grip { display: block; width: 44px; height: 5px; margin: 8px auto -4px; border-radius: 3px; background: var(--hair-strong); cursor: grab; touch-action: none; }
 .ttb-grip:hover { background: var(--muted); }
 .ttb-grip::before { content: ''; display: block; height: 22px; margin: -9px -40px 0; }
-.ttb-dlg-h { cursor: grab; user-select: none; touch-action: none; }
 body.ttb-moving, body.ttb-moving * { cursor: grabbing !important; user-select: none; }
-@media (max-width: 640px) { .ttb-grip { cursor: default; } .ttb-dlg-h { cursor: auto; } }
-.ttb-scrim { background: rgba(32, 30, 28, .2); }
+@media (max-width: 640px) { .ttb-grip { cursor: default; } }
 
 /* Repeat, as in a calendar: how often, on which days, until when. */
 .ttb-rep-box { display: flex; flex-direction: column; gap: 10px; margin-top: 8px; padding: 12px; border-radius: 12px; background: color-mix(in srgb, var(--ink) 4%, var(--paper)); }

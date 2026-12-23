@@ -1,5 +1,6 @@
+import { Window } from './Window';
 import { NSelect } from './Select';
-import { closeUnlessTyped, onBackdrop } from '../lib/ask';
+import { closeUnlessTyped } from '../lib/ask';
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { importLesson, type ImportResult } from '../lib/textformat';
@@ -69,11 +70,8 @@ export function ImportDialog({ classId, topics, onClose }: { classId: string; to
   }
 
   return (
-    <div className="scrim" {...onBackdrop(() => void closeUnlessTyped(!!text.trim(), onClose))}>
-      <div className="dialog import-dialog" role="dialog" aria-label="Import a lesson" onClick={(e) => e.stopPropagation()}>
-        <div className="row-between">
-          <h2 style={{ margin: 0 }}>Import a lesson</h2>
-          <span style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+    <Window steady title="Import a lesson" label="Import a lesson" size="xl" className="import-dialog" onClose={() => void closeUnlessTyped(!!text.trim(), onClose)} contained
+      head={<span style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
             <NSelect value={format} onChange={(e) => setFormat(e.target.value as typeof format)} aria-label="File format">
               <option value="auto">Work out the format</option>
               <option value="text">Lesson text (.md)</option>
@@ -83,9 +81,29 @@ export function ImportDialog({ classId, topics, onClose }: { classId: string; to
               Upload a file
               <input type="file" accept=".md,.txt,.gift,.json,text/plain,text/markdown,application/json" hidden onChange={(e) => e.target.files?.[0]?.text().then(setText)} />
             </label>
-          </span>
-        </div>
-        <div className="import-grid">
+          </span>}
+      note={busy || undefined}
+      actions={<>
+        <label className="field" style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+            Topic
+            <NSelect value={topicId} onChange={(e) => setTopicId(e.target.value)}>
+              {topics.map((t) => (
+                <option key={t.id} value={t.id}>
+                  {t.name}
+                </option>
+              ))}
+              <option value="">Unsorted</option>
+            </NSelect>
+          </label>
+          <button className="btn" onClick={onClose}>
+              Cancel
+            </button>
+            <button className="btn primary" disabled={!ready || busy.startsWith('Importing')} onClick={create}>
+              {busy.startsWith('Importing') ? 'Importing…' : src?.kind === 'bundle' && src.bundle.format === 'lessonlit-class' ? 'Import all lessons' : 'Import lesson'}
+            </button>
+      </>}
+    >
+      <div className="import-grid">
           <div className="import-src">
             <textarea value={text} spellCheck={false} placeholder={'# Lesson title\n\n## Task 1: Warm-up\nI {{have been|\'ve been}} to Tokyo.\nShe {{?go|*goes|going}} to work.\n\nYou can also paste a Moodle GIFT file, or upload a full copy (.lessonlit.json) made with Export → Full copy.'} onChange={(e) => setText(e.target.value)} />
           </div>
@@ -170,29 +188,6 @@ export function ImportDialog({ classId, topics, onClose }: { classId: string; to
             )}
           </div>
         </div>
-        <div className="row-between">
-          <label className="field" style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-            Topic
-            <NSelect value={topicId} onChange={(e) => setTopicId(e.target.value)}>
-              {topics.map((t) => (
-                <option key={t.id} value={t.id}>
-                  {t.name}
-                </option>
-              ))}
-              <option value="">Unsorted</option>
-            </NSelect>
-          </label>
-          <span style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-            {busy && <span className="hint">{busy}</span>}
-            <button className="btn" onClick={onClose}>
-              Cancel
-            </button>
-            <button className="btn primary" disabled={!ready || busy.startsWith('Importing')} onClick={create}>
-              {busy.startsWith('Importing') ? 'Importing…' : src?.kind === 'bundle' && src.bundle.format === 'lessonlit-class' ? 'Import all lessons' : 'Import lesson'}
-            </button>
-          </span>
-        </div>
-      </div>
-    </div>
+    </Window>
   );
 }

@@ -15,6 +15,7 @@ import { lessonLiveApi, type LessonLiveAnswer, type LessonLiveParticipant, type 
 import { lessonSessionApi, type PastLesson } from '../lib/lessonSession';
 import { LessonSessionResults } from './LessonSessionResults';
 import { sessionJoinLink as lessonJoinLink } from '../lib/site';
+import { ask } from '../lib/ask';
 import './resourceLessonLive.css';
 
 const sourceLink = (run: LessonLiveRun) => run.sourceKind === 'file' && run.fileId ? `/doc/${encodeURIComponent(run.fileId)}` : `/resource-hub?activity=lesson-${encodeURIComponent(run.resourceId || '')}`;
@@ -57,7 +58,6 @@ export function ResourceLessonLiveTeacher() {
   const [qr, setQr] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const [confirmEnd, setConfirmEnd] = useState(false);
   const refresh = useCallback(async () => {
     try { setState(await lessonLiveApi<LessonTeacherState>('teacherState', { runId })); setError(''); }
     catch (cause) { setError((cause as Error).message); }
@@ -93,7 +93,8 @@ export function ResourceLessonLiveTeacher() {
   const where = finished ? run?.expired ? 'This live lesson has expired. Results are saved in teaching history.' : 'This lesson has ended. Results are saved in teaching history.' : run?.status === 'running' ? `Task ${current + 1} of ${run.taskIds.length} · ${run.taskTitles[run.currentTaskId || ''] || 'Live now'}` : code ? 'Invite learners with the code or QR. Start when they are ready.' : run ? 'The join code has expired. Start a new live lesson to invite learners.' : '';
   // A slim live bar instead of a large header (board 08, row 44): where the lesson is, the code, who
   // has joined, the code shown large, teaching history and Leave. The lesson gets the rest.
-  return <div className="shell rll-shell"><TopBar file noApps {...hubOrLessons(run?.sourceKind === 'file')} title={run?.title ?? 'Live lesson'} end={running ? <EndLesson disabled={busy} onEnd={() => setConfirmEnd(true)} /> : undefined}>{running && <LiveChip here={people.length} />}</TopBar><main className="rll-wrap rll-wrap-bar">
+  const endLesson = async () => { if (await ask('End the lesson? Learners will leave the live task. Their names and submitted answers will stay in Teaching history.', { ok: 'End the lesson', cancel: 'Keep teaching' })) void change('end'); };
+  return <div className="shell rll-shell"><TopBar file noApps {...hubOrLessons(run?.sourceKind === 'file')} title={run?.title ?? 'Live lesson'} end={running ? <EndLesson disabled={busy} onEnd={() => void endLesson()} /> : undefined}>{running && <LiveChip here={people.length} />}</TopBar><main className="rll-wrap rll-wrap-bar">
     <header className={`rll-livebar ${finished ? 'ended' : run?.status || 'loading'}`} aria-label="Live lesson">
       {!running && <span className="rll-livebar-state"><i aria-hidden="true" />{phase}</span>}
       <span className="rll-livebar-what"><h1>{run?.title || 'Live lesson'}</h1><small>{where}</small></span>
@@ -111,7 +112,6 @@ export function ResourceLessonLiveTeacher() {
       {!finished && run.status === 'running' && <><div className="rll-card-heading"><div><span className="rll-kicker">TASK {current + 1} OF {run.taskIds.length}</span>{task?.identity && <div className="aid-row"><IdentityMark identity={task.identity} /></div>}<h2>{task?.title || run.taskTitles[run.currentTaskId || '']}</h2></div><span className="rll-count">{state?.answers.length || 0} submitted</span></div>{task && <div className="rll-task-display"><InstrView doc={task.instrDoc} text={task.instructions} /><LocalActivityMode.Provider value={true}><TaskRenderer content={splitKey(task.content, true).content} responses={{}} disabled layout={task.layout ?? 'single'} colScroll={task.colScroll ?? 'separate'} /></LocalActivityMode.Provider></div>}<div className="rll-actions">{nextId && <button type="button" className="rll-primary" disabled={busy} onClick={() => void change('advance', nextId)}>Next task →</button>}</div></>}
       {finished && <div className="rll-ended"><span aria-hidden="true">✓</span><h2>{run.expired ? 'Session expired' : 'Lesson finished'}</h2><p>Joined learners and their submitted answers are saved.</p><Link className="rll-primary" to={`${historyLink(run)}?run=${encodeURIComponent(run.runId)}`}>View results</Link></div>}
     </section><aside className="rll-card rll-people"><div className="rll-card-heading"><div><span className="rll-kicker">IN THE ROOM</span><h2>Learners & answers</h2></div><span className="rll-count">{state?.participants.length || 0}</span></div><AnswerRows participants={state?.participants || []} answers={state?.answers || []} /></aside></div>}
-    {confirmEnd && <div className="rll-dialog-backdrop" onMouseDown={event => { if (event.target === event.currentTarget) setConfirmEnd(false); }}><section role="dialog" aria-modal="true" aria-labelledby="rll-end-title" className="rll-dialog"><h2 id="rll-end-title">End the lesson?</h2><p>Learners will leave the live task. Their names and submitted answers will stay in Teaching history.</p><div className="rll-actions"><button type="button" className="rll-secondary" onClick={() => setConfirmEnd(false)}>Keep teaching</button><button type="button" className="rll-primary" disabled={busy} onClick={() => { setConfirmEnd(false); void change('end'); }}>End the lesson</button></div></section></div>}
   </main></div>;
 }
 

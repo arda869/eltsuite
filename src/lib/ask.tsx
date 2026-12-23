@@ -1,16 +1,16 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { installDialogFocus, installImeGuard } from './keys';
+import { useEffect, useRef, useState } from 'react';
+import { installImeGuard } from './keys';
 import { ShortcutsHost } from '../components/Shortcuts';
+import { Window } from '../components/Window';
 
 // Every page loads this file: the keys typed with an input method never act half-way through a word.
 installImeGuard();
-if (typeof document !== 'undefined') queueMicrotask(installDialogFocus);
 
 // The app's own "are you sure?", notice and question boxes, in place of the browser's grey ones.
 // ask() resolves true or false, tell() when it is closed, askText() with the text or null.
 
 // alt: a third answer, between Cancel and the main button. list and after: the things a question is about, one to
-// a line, and what comes after them. foot: a small line under the buttons.
+// a line, and what comes after them. foot: a small line beside the buttons.
 type More = { alt?: string; list?: string[]; after?: string; foot?: string };
 type Req = More & { kind: 'ask' | 'tell' | 'text'; message: string; ok: string; cancel: string; danger: boolean; value: string; check?: (v: string) => string; resolve: (v: unknown) => void };
 type Opts = { ok?: string; cancel?: string; danger?: boolean; title?: string };
@@ -114,26 +114,6 @@ export function AskHost() {
   );
 }
 
-// A small drawing for what the box is about.
-const ICONS: Record<string, ReactNode> = {
-  trash: <path d="M4 7h16M9 7V4.8h6V7M6.5 7l.8 12.2h9.4L17.5 7M10 11v5M14 11v5" />,
-  leave: <path d="M14 4h4.5A1.5 1.5 0 0 1 20 5.5v13a1.5 1.5 0 0 1-1.5 1.5H14M10 16l-4-4 4-4M6 12h10" />,
-  archive: <path d="M4 5h16v4H4zM5.5 9v9.5h13V9M10 13h4" />,
-  send: <path d="M5 12.5l4.5 4.5L19 7.5" />,
-  info: <path d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 11v5.5M12 7.6v.1" />,
-  pen: <path d="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4" />,
-  question: <path d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM9.6 9.4a2.5 2.5 0 1 1 3.6 2.3c-.8.4-1.2 1-1.2 1.8v.5M12 17v.1" />,
-};
-function iconFor(r: Req) {
-  if (r.kind === 'tell') return 'info';
-  if (r.kind === 'text') return 'pen';
-  if (/^(delete|remove|clear)\b/i.test(r.message)) return 'trash';
-  if (/^(leave|stop)\b/i.test(r.message)) return 'leave';
-  if (/^archive\b/i.test(r.message)) return 'archive';
-  if (/^submit\b/i.test(r.message)) return 'send';
-  return 'question';
-}
-
 function muteHeldEnter() {
   const held = (e: KeyboardEvent) => { if (e.key === 'Enter' && e.repeat) e.preventDefault(); };
   const up = () => { window.removeEventListener('keydown', held, true); window.removeEventListener('keyup', up, true); };
@@ -169,41 +149,30 @@ function AskBox({ r, done }: { r: Req; done: (v: unknown) => void }) {
   const m = /^(.*?[?.!])\s+(.+)$/s.exec(r.message);
   const head = m && m[1].length < 90 ? m[1] : r.message;
   const rest = m && m[1].length < 90 ? m[2] : /^delete\b/i.test(r.message) ? 'You can’t undo this.' : '';
+  const page = !!(rest || r.list?.length || r.after || r.kind === 'text');
   return (
-    <div className="scrim ask-scrim" onMouseDown={(e) => e.target === e.currentTarget && no()}>
-      <div className={'dialog ask' + (r.danger ? ' danger' : '')} role={r.kind === 'tell' ? 'alertdialog' : 'dialog'} aria-modal="true" aria-label={head}>
-        <span className={'ask-ic ic-' + iconFor(r)} aria-hidden="true">
-          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
-            {ICONS[iconFor(r)]}
-          </svg>
-        </span>
-        <p className="ask-head">{head}</p>
-        {rest && <p className="ask-rest">{rest}</p>}
-        {!!r.list?.length && <ul className="ask-list">{r.list.map((x, i) => <li key={i}>{x}</li>)}</ul>}
-        {r.after && <p className="ask-rest">{r.after}</p>}
-        {r.kind === 'text' && <input ref={inRef} className="ask-input" aria-label={head} enterKeyHint="done" value={text} aria-invalid={wrong ? true : undefined} aria-describedby={wrong ? 'ask-wrong' : undefined} onChange={(e) => (setText(e.target.value), setWrong(''))} onKeyDown={(e) => {
-          if (e.key !== 'Enter') return;
-          // One press is one answer: a key held down neither answers a box that has just opened nor, once
-          // it closes, presses the button it was opened from again.
-          e.preventDefault();
-          if (e.repeat) return;
-          muteHeldEnter();
-          yes();
-        }} />}
-        {wrong && <p className="error" id="ask-wrong" role="alert">{wrong}</p>}
-        <span className="ask-acts">
-          {r.kind !== 'tell' && r.cancel && (
-            <button type="button" className="btn" onClick={no}>
-              {r.cancel}
-            </button>
-          )}
-          {r.alt && <button type="button" className="btn" onClick={() => done('alt')}>{r.alt}</button>}
-          <button ref={okRef} type="button" className={'btn primary' + (r.danger ? ' danger-btn' : '')} onClick={yes}>
-            {r.ok}
-          </button>
-        </span>
-        {r.foot && <p className="ask-foot">{r.foot}</p>}
-      </div>
-    </div>
+    <Window
+      size="xs" role={r.kind === 'tell' ? 'alertdialog' : 'dialog'} className={'ask' + (r.danger ? ' danger' : '')} backClassName="ask-scrim"
+      title={<span className="ask-head">{head}</span>} label={head} onClose={no} bare={!page} note={r.foot}
+      actions={<>
+        {r.kind !== 'tell' && r.cancel && <button type="button" className="btn" onClick={no}>{r.cancel}</button>}
+        {r.alt && <button type="button" className="btn" onClick={() => done('alt')}>{r.alt}</button>}
+        <button ref={okRef} type="button" className={'btn primary' + (r.danger ? ' danger-btn' : '')} onClick={yes}>{r.ok}</button>
+      </>}
+    >
+      {rest && <p className="ask-rest">{rest}</p>}
+      {!!r.list?.length && <ul className="ask-list">{r.list.map((x, i) => <li key={i}>{x}</li>)}</ul>}
+      {r.after && <p className="ask-rest">{r.after}</p>}
+      {r.kind === 'text' && <input ref={inRef} className="ask-input" aria-label={head} enterKeyHint="done" value={text} aria-invalid={wrong ? true : undefined} aria-describedby={wrong ? 'ask-wrong' : undefined} onChange={(e) => (setText(e.target.value), setWrong(''))} onKeyDown={(e) => {
+        if (e.key !== 'Enter') return;
+        // One press is one answer: a key held down neither answers a box that has just opened nor, once
+        // it closes, presses the button it was opened from again.
+        e.preventDefault();
+        if (e.repeat) return;
+        muteHeldEnter();
+        yes();
+      }} />}
+      {wrong && <p className="error" id="ask-wrong" role="alert">{wrong}</p>}
+    </Window>
   );
 }

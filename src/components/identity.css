@@ -30,26 +30,27 @@ button.aref:focus-visible { outline: 2px solid var(--accent); outline-offset: 2p
 .aref.is-missing::after { content: ' ?'; font-weight: 800; }
 .aref.is-editing { box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 30%, transparent); }
 
-/* The sign: a letter in a small tile. A solid, B an outline, others a double outline, so the
+/* The sign: a letter in a small circle. A solid, B an outline, others a double outline, so the
    shape tells them apart without colour. */
 .vsign {
   display: inline-block;
-  min-width: 1.3em;
-  padding: .12em .18em;
-  margin-right: .28em;
+  width: 1.6em;
+  height: 1.6em;
+  padding: 0;
   box-sizing: border-box;
-  border-radius: .3em;
+  border-radius: 50%;
   border: .09em solid var(--accent, var(--ink));
   background: var(--accent, var(--ink));
   color: var(--accent-on, #fff);
-  font: 800 .84em/1 var(--sans);
+  font: 800 .8em/1.42em var(--sans);
   text-align: center;
   vertical-align: .08em;
   text-decoration: none;
 }
 .vsign[data-v="B"] { background: var(--paper, #fff); color: var(--accent-text, var(--ink)); }
 .vsign:not([data-v="A"]):not([data-v="B"]) { background: var(--paper, #fff); color: var(--accent-text, var(--ink)); box-shadow: inset 0 0 0 .12em var(--paper, #fff), inset 0 0 0 .2em var(--accent, var(--ink)); }
-.ver-badge .vsign { font-size: 1.05em; margin: 0 .1em 0 -.2em; letter-spacing: 0; }
+.vname { white-space: nowrap; }
+.ver-badge .vsign { font-size: 1.05em; letter-spacing: 0; }
 
 /* The identity above a task heading. */
 .aid-mark {
@@ -75,11 +76,6 @@ button.aid-mark:focus-visible { outline: 2px solid var(--aid); outline-offset: 1
 .aid-row { display: flex; align-items: center; gap: 14px; min-height: 18px; margin: 0 0 6px; }
 
 /* The picker. */
-.aid-dialog { width: min(680px, calc(100vw - 32px)); max-height: min(860px, calc(100vh - 32px)); padding: 0; border: 0; border-radius: 16px; background: var(--paper, #fff); color: var(--ink); box-shadow: 0 24px 64px rgba(30, 26, 20, .28); }
-.aid-dialog::backdrop { background: rgba(30, 26, 20, .38); }
-.aid-form { display: flex; flex-direction: column; gap: 16px; padding: 22px 24px 0; max-height: inherit; overflow: auto; box-sizing: border-box; }
-.aid-head h2 { font: 500 22px/1.2 var(--serif); margin: 0 0 4px; }
-.aid-head p { margin: 0; color: var(--muted); font-size: 13.5px; max-width: 52ch; }
 .aid-cap { display: block; margin-bottom: 6px; font: 700 11px/1.2 var(--sans); letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
 .aid-cap small { margin-left: 6px; font-weight: 500; letter-spacing: 0; text-transform: none; }
 .aid-field { display: block; }
@@ -110,11 +106,7 @@ button.aid-mark:focus-visible { outline: 2px solid var(--aid); outline-offset: 1
 .aid-preview-card { padding: 14px 16px; border: 1px solid var(--line); border-radius: 12px; }
 .aid-preview-line { margin: 8px 0 0; font: 400 15px/1.55 var(--serif); }
 .aid-note { margin: 6px 0 0; font-size: 12px; color: var(--muted); }
-.aid-foot { position: sticky; bottom: 0; display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin: 0 -24px; padding: 14px 24px 18px; border-top: 1px solid var(--line); background: var(--paper, #fff); }
-.aid-foot-r { display: flex; gap: 8px; flex-wrap: wrap; margin-left: auto; }
 @media (max-width: 560px) {
-  .aid-form { padding: 18px 16px 0; }
-  .aid-foot { margin: 0 -16px; padding: 12px 16px 16px; }
   .aid-icon-row { grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); }
 }
 

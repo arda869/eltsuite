@@ -8,6 +8,7 @@ import {chromium} from 'playwright';
 import assert from 'node:assert/strict';
 import fsn from 'node:fs';
 import {STILL_SWITCHES_COLLAB,NOT_IN_COLLAB} from './element-look-known.mjs';
+import {snapShape,shapeSteps,shapeFaults} from './shape.mjs';
 const BASE=process.env.BASE_URL??'http://localhost:5197',ONLY=process.env.LOOK_ONLY?.split(',').filter(Boolean),SHOTS=process.env.LOOK_SHOTS;
 const browser=await chromium.launch({headless:true,...(process.platform==='darwin'?{channel:'chrome'}:{})}),p=await browser.newPage({viewport:{width:1440,height:900}}),errors=[];
 p.on('pageerror',e=>errors.push(e.message));
@@ -47,7 +48,7 @@ try {
  },PAGE);
  const settled=async()=>{let last=null;for(let i=0;i<40;i++){const m=await measure();if(m&&last&&m.text===last.text&&m.height===last.height&&m.top===last.top&&i>=3)return m;last=m;await p.waitForTimeout(250);}return last;};
  const docOf=()=>p.evaluate((PAGE)=>JSON.stringify(document.querySelector(PAGE)?.editor?.getJSON()??null),PAGE);
- const rows=[],skipped=[];const controls=[];
+ const rows=[],skipped=[];const controls=[];if(process.env.SHAPE_FROM)await p.evaluate(()=>{globalThis.__shapeFrom=true;});
  for(const {kind,skip,content,at} of d.list){
   if(skip){skipped.push(`${kind} (${skip})`);continue;}
   const safe=kind.replace(/\W+/g,'-'),errs=errors.length;
@@ -63,7 +64,7 @@ try {
   // Nothing of the element is chosen to begin with: the cursor goes in the plain first line.
   {const r=await p.locator(PAGE+' > p').first().boundingBox();await p.mouse.click(r.x+6,r.y+r.height/2);await p.waitForTimeout(300);}
   await p.mouse.move(700,890);
-  const before=await settled(),docBefore=await docOf();
+  const before=await settled(),docBefore=await docOf(),shape0=await p.evaluate(snapShape,PAGE);
   if(!before){rows.push({kind,fault:'nothing shows'});continue;}
   // Click the element itself: the first thing of it on the page, a little inside its top left corner.
   const nodePoint=!at?null:await p.evaluate(({PAGE,type})=>{const e=document.querySelector(PAGE)?.editor;let pos=-1;e?.state.doc.descendants((n,at)=>{if(pos<0&&n.type.name===type)pos=at;return pos<0;});const dom=pos<0?null:e.view.nodeDOM(pos);const r=dom?.getBoundingClientRect?.();return r&&r.width>0?{x:r.left+Math.min(r.width/2,40),y:r.top+Math.min(r.height/2,16)}:null;},{PAGE,type:at});
@@ -77,7 +78,7 @@ try {
   if(!point){rows.push({kind,fault:'nothing to click'});continue;}
   if(SHOTS)await p.screenshot({path:`${SHOTS}/collab-${safe}-1.png`});
   await p.mouse.click(point.x,point.y);await p.waitForTimeout(400);await p.mouse.move(700,890);
-  const after=await settled(),bar=await p.locator('.el-quick').count();
+  const after=await settled(),shape1=await p.evaluate(snapShape,PAGE),bar=await p.locator('.el-quick').count();
   if(!after){rows.push({kind,fault:'nothing shows after the click'});continue;}
   // LOOK_CONTROLS=file lists the choices each chosen element still shows on the page itself (a sweep, not a check).
   if(process.env.LOOK_CONTROLS){const found=await p.evaluate((PAGE)=>{const out=[];const seen=root=>{for(const e of root.querySelectorAll('select, [role="radiogroup"], [role="combobox"], input[type="checkbox"], input[type="radio"], .seg, .nsel, [aria-haspopup="listbox"]')){if(!e.getClientRects().length||e.closest('.pf-paper'))continue;if(e.parentElement?.closest('[role="radiogroup"], .seg'))continue;out.push((e.getAttribute('aria-label')||e.closest('label')?.innerText||e.innerText||e.className||e.tagName).replace(/\s+/g,' ').trim().slice(0,50));}};const host=document.querySelector(PAGE);if(host)seen(host);return out;},PAGE);controls.push({kind,found});}
@@ -85,13 +86,17 @@ try {
   if(!row.sameWords){let i=0;while(i<before.text.length&&before.text[i]===after.text[i])i++;row.was=before.text.slice(Math.max(0,i-20),i+50);row.now=after.text.slice(Math.max(0,i-20),i+50);}
   row.moved=Math.abs(row.dTop)>3||Math.abs(row.dHeight)>4||Math.abs(row.dWidth)>4;
   row.changed=await docOf()!==docBefore;
-  row.switches=row.moved||!row.sameWords||row.changed;
+  // The firm check: nothing on the page moves, changes size or appears, to half a pixel: at the click, at a second
+  // click, at a click on a gap or an option inside it, and after a click away (test/shape.mjs).
+  row.shape=shapeFaults(await shapeSteps(p,{host:PAGE,rest:shape0,first:shape1,point,settled,away:async()=>{const r=await p.locator(PAGE+' > p').first().boundingBox();return r?{x:r.x+6,y:r.y+r.height/2}:null;}}));
+  row.changed=row.changed||await docOf()!==docBefore;
+  row.switches=row.moved||!row.sameWords||row.changed||row.shape.length>0;
   if(errors.length>errs){row.fault='the page stops: '+[...new Set(errors.slice(errs))].join(' | ').slice(0,200);errors.length=errs;}
   if(SHOTS){if(row.switches)await p.screenshot({path:`${SHOTS}/collab-${safe}-2.png`});else fsn.rmSync(`${SHOTS}/collab-${safe}-1.png`,{force:true});}
   rows.push(row);
   await p.keyboard.press('Escape');await p.keyboard.press('Escape');
  }
- const line=r=>r.fault?`${r.kind}: ${r.fault}`:`${r.kind}: ${r.moved?`moves or changes size (top ${r.dTop}, height ${r.dHeight}, width ${r.dWidth}) `:''}${r.changed?'the click changes the document ':''}${r.sameWords?'':`words change (“${r.was}” → “${r.now}”) `}${r.bar?'':'[no small bar]'}`;
+ const line=r=>r.fault?`${r.kind}: ${r.fault}`:`${r.kind}: ${r.moved?`moves or changes size (top ${r.dTop}, height ${r.dHeight}, width ${r.dWidth}) `:''}${r.changed?'the click changes the document ':''}${r.sameWords?'':`words change (“${r.was}” → “${r.now}”) `}${(r.shape??[]).join(' | ')} ${r.bar?'':'[no small bar]'}`;
  const tried=rows.filter(r=>!r.absent),bad=tried.filter(r=>r.fault||r.switches),good=tried.filter(r=>!r.fault&&!r.switches);
  console.log(`\n${good.length} of ${tried.length} elements keep their look when clicked in a document:`);console.log(good.map(r=>r.kind).join(', '));
  console.log(`\n${bad.length} still switch view:`);for(const r of bad)console.log('  '+line(r));

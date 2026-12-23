@@ -4,6 +4,7 @@
 // instead. They can preview, try again or replace before they use it. The finished asset is saved to
 // My Files like any other upload and takes the placeholder's place. Learners never see the placeholder
 // or its brief.
+import { Window } from '../components/Window';
 import { RowRemove } from './rowKeys';
 import { Node, mergeAttributes } from '@tiptap/core';
 import { NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from '@tiptap/react';
@@ -28,7 +29,8 @@ import { elementAct, registerElement, useElementAct } from './elementKinds';
 
 const RATE = 24000;
 const ICON: Record<BriefKind, string> = { image: 'picture', recording: 'mic', song: 'music', sound: 'bell' };
-const stop = (e: React.KeyboardEvent) => e.stopPropagation();
+// Typing stays in the field; Escape and Tab are the window's.
+const stop = (e: React.KeyboardEvent) => { if (e.key !== 'Escape' && e.key !== 'Tab') e.stopPropagation(); };
 
 export type Made = { kind: 'image'; blob: Blob; url: string; alt: string; ai: boolean } | { kind: 'audio'; blob: Blob; url: string; title: string; script: ScriptLine[]; duration: number; ai: boolean };
 
@@ -216,8 +218,6 @@ export function BriefDialog({ brief, onBrief, onUse, onClose }: { brief: MediaBr
   const [made, setMade] = useState<Made | null>(null);
   const [voices, setVoices] = useState<SpeechVoiceOptions | null>(null);
   const file = useRef<HTMLInputElement>(null);
-  const dialog = useRef<HTMLDialogElement>(null);
-  useEffect(() => { dialog.current?.showModal(); }, []);
   useEffect(() => {
     if (brief.kind !== 'recording') return;
     let alive = true;
@@ -254,12 +254,20 @@ export function BriefDialog({ brief, onBrief, onUse, onClose }: { brief: MediaBr
     try { await onUse(made); } catch { setError('We couldn’t save that just now. Check your connection and try again. Nothing is lost.'); setBusy(''); }
   };
   return (
-    <dialog ref={dialog} className="mb-dialog" onCancel={(e) => { e.preventDefault(); if (!busy) onClose(); }} aria-label={`${KIND_NAME[b.kind as BriefKind]} to make`}>
-      <header className="mb-head">
-        <span className="mb-kind"><UiIcon name={ICON[b.kind as BriefKind]} />{KIND_NAME[b.kind as BriefKind]} to make</span><span className="mb-private">Teachers only</span>{b.kind === 'image' && b.variant && <span className="mb-version">{b.variant}</span>}
-        <button type="button" className="icon-btn" aria-label="Close" disabled={!!busy} onClick={onClose}>×</button>
-      </header>
-      <div className="mb-body">{b.kind === 'image' && b.placement && <p className="mb-placement">{b.size} · {b.placement.widthMm} × {b.placement.heightMm} mm on paper · {b.style || 'Choose a style'}</p>}
+    <Window title={`${KIND_NAME[b.kind as BriefKind]} to make`} sub={b.kind === 'image' && b.variant ? `Teachers only · ${b.variant}` : 'Teachers only'} steady className="mb-dialog" contained="keys" outsideCloses={false} onClose={onClose} closeDisabled={!!busy}
+      note={made ? undefined : briefCost(b)}
+      actions={<>
+        {made ? <>
+          <button type="button" className="btn" disabled={!!busy} onClick={() => setMade(null)}>Edit the brief</button>
+          <button type="button" className="btn" disabled={!!busy} onClick={() => file.current?.click()}>Upload instead</button>
+          {made.ai && <button type="button" className="btn" disabled={!!busy} onClick={() => void generate()}>Try again</button>}
+          <button type="button" className="btn primary" disabled={!!busy} onClick={() => void use()}>Use this</button>
+        </> : <>
+          <button type="button" className="btn" disabled={!!busy} onClick={() => file.current?.click()}>Upload instead</button>
+          <button type="button" className="btn primary" disabled={!!busy || missing.length > 0 || b.kind === 'recording' && !voices} onClick={() => void generate()}>Generate</button>
+        </>}
+      </>}>
+      {b.kind === 'image' && b.placement && <p className="mb-placement">{b.size} · {b.placement.widthMm} × {b.placement.heightMm} mm on paper · {b.style || 'Choose a style'}</p>}
         {made ? (
           <div className="mb-result">
             {made.kind === 'image' ? <img src={made.url} alt={made.alt} /> : <audio src={made.url} controls />}
@@ -270,21 +278,8 @@ export function BriefDialog({ brief, onBrief, onUse, onClose }: { brief: MediaBr
         {!made && missing.length > 0 && <p className="mb-missing">Before generating, add {missing.join(', ')}.</p>}
         {busy && <div className="mb-busy" role="status"><span>{busy}</span>{progress > 0 && <progress value={progress} max={1} />}</div>}
         {error && <p className="error" role="alert">{error}</p>}
-      </div>
-      <footer className="mb-foot">
-        {!made && <span className="mb-cost">{briefCost(b)}</span>}
         <input ref={file} type="file" hidden accept={b.kind === 'image' ? 'image/*' : 'audio/*'} onChange={(e) => { void upload(e.target.files?.[0]); e.target.value = ''; }} />
-        {made ? <>
-          <button type="button" className="btn ghost" disabled={!!busy} onClick={() => setMade(null)}>Edit the brief</button>
-          <button type="button" className="btn ghost" disabled={!!busy} onClick={() => file.current?.click()}>Upload instead</button>
-          {made.ai && <button type="button" className="btn ghost" disabled={!!busy} onClick={() => void generate()}>Try again</button>}
-          <button type="button" className="btn primary" disabled={!!busy} onClick={() => void use()}>Use this</button>
-        </> : <>
-          <button type="button" className="btn ghost" disabled={!!busy} onClick={() => file.current?.click()}>Upload instead</button>
-          <button type="button" className="btn primary" disabled={!!busy || missing.length > 0 || b.kind === 'recording' && !voices} onClick={() => void generate()}>Generate</button>
-        </>}
-      </footer>
-    </dialog>
+    </Window>
   );
 }
 

@@ -335,7 +335,7 @@ function Week() {
     if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey) return;
     const t = e.target as HTMLElement;
     const typing = t instanceof HTMLInputElement ? !['checkbox', 'radio', 'button'].includes(t.type) : !!t.closest?.('textarea, select, [contenteditable="true"], .sel-list');
-    if (typing || editing || scope || help || grouping || document.querySelector('.scrim, .sel-list')) return;
+    if (typing || editing || scope || help || grouping || document.querySelector('.wn-back:not(.wn-hidden), .sel-list')) return;
     const focused = (document.activeElement as HTMLElement | null)?.closest<HTMLElement>('[data-occ]')?.dataset.occ;
     const target = picked?.ev ?? evs.find((x) => x.key === focused);
     const k = e.key;
@@ -373,7 +373,7 @@ function Week() {
       <TopBar>
         <MainNav on="home" />
       </TopBar>
-      <h1 className="ttb-sr">Timetable</h1>
+      <h1 className="ttb-sr">Calendar</h1>
       <main className={'ttb' + (drawer ? ' drawer' : '')}>
         <aside className="ttb-side" aria-label="Days and calendars">
           <button type="button" className="ttb-new" onClick={() => (closeAll(), setDrawer(false), setEditing(fresh()))}>

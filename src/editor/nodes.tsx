@@ -226,7 +226,10 @@ function GapView(p: NodeViewProps) {
   return (
     <NodeViewWrapper as="span" className={'gap-node' + (selected ? ' is-selected' : '') + (editing ? ' is-editing' : '') + (node.attrs.example ? ' is-example' : '')}>
       {editing ? (
-        <span className="gap-chip is-editing" contentEditable={false}>
+        // A gap that already has its answer keeps its size and place while the answer is typed: the words stay
+        // under the typing box, unseen, and give the gap its width. A new gap has none yet.
+        <span className={'gap-chip is-editing' + (!fresh && answers.length ? ' keeps-size' : '')} contentEditable={false}>
+          {!fresh && answers.length > 0 && <span className="gap-under" aria-hidden="true">{value.trim() ? value.split('|').map((x) => x.trim()).filter(Boolean).join(' / ') || '\u00a0' : '\u00a0'}</span>}
           <input
             ref={inputRef}
             className="gap-in"

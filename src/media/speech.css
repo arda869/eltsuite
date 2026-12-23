@@ -1,11 +1,4 @@
-.speech-dialog { color: #263a3b; background: #f8faf8; border: 1px solid #cdd9d4; border-radius: 20px; width: min(960px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); padding: 0; box-shadow: 0 24px 90px #0006; }
-.speech-dialog[open] { display: flex; flex-direction: column; }
-.speech-dialog::backdrop { background: #101e24b8; backdrop-filter: blur(4px); }
-.speech-head { display: flex; align-items: flex-start; gap: 16px; justify-content: space-between; padding: 25px 28px 20px; border-bottom: 1px solid #dce4df; }
 .speech-eyebrow { text-transform: uppercase; font-size: 10px; font-weight: 750; letter-spacing: .16em; color: #55766b; }
-.speech-head h2 { font-size: 25px; letter-spacing: -.035em; margin: 6px 0; }
-.speech-head p { margin: 0; color: #58716c; font-size: 13px; }
-.speech-body { padding: 8px 28px 24px; overflow-y: auto; }
 .speech-section { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin: 18px 0 12px; }
 .speech-section h3 { margin: 0; font-size: 16px; }
 .speech-speakers { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; }
@@ -17,8 +10,6 @@
 .speech-dialog input,.speech-dialog textarea,.speech-dialog select { box-sizing: border-box; width: 100%; min-height: 36px; border: 1px solid #cbd8d0; border-radius: 7px; padding: 8px 10px; background: #fff; color: #243832; font: inherit; font-size: 13px; font-weight: 400; }
 .speech-dialog textarea { resize: vertical; line-height: 1.55; }
 .speech-dialog :focus-visible { outline: 3px solid #45927c; outline-offset: 2px; }
-.speech-dialog .btn { background: #fff; color: #294e42; border: 1px solid #bdcec4; border-radius: 8px; min-height: 36px; padding: 7px 12px; font-size: 12px; cursor: pointer; }
-.speech-dialog .btn.primary { background: #285e4f; border-color: #285e4f; color: white; }
 .speech-dialog button:disabled { opacity: .5; cursor: default; }
 .speech-hint { font-size: 12px; line-height: 1.6; color: #61736b; margin: 8px 0 18px; }
 .speech-lines { display: grid; gap: 15px; margin-bottom: 14px; }
@@ -30,22 +21,20 @@
 .speech-takebar label { flex: 1; max-width: 280px; margin-right: auto; }
 .speech-transcript { font-size: 12px; color: #567066; line-height: 1.5; }
 .speech-paste { padding: 15px; background: #eaf1ed; border-radius: 10px; }
-.speech-footer { border-top: 1px solid #dce4df; background: #eff4f0; padding: 15px 28px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
 .speech-feedback { font-size: 11px; color: #596e65; }
 .speech-feedback p { margin: 6px 0 0; max-width: 540px; }
 .speech-feedback [role=alert] { color: #9e342c; }
-.speech-actions { display: flex; flex-wrap: wrap; gap: 8px; }
-@media(max-width:600px) { .speech-dialog { width: calc(100vw - 12px); max-height: calc(100dvh - 12px); border-radius: 12px; } .speech-head,.speech-footer { padding: 16px; } .speech-head h2 { font-size: 21px; } .speech-body { padding: 0 14px 20px; } .speech-speakers { grid-template-columns: 1fr; } .speech-line-top { flex-wrap: wrap; } .speech-line-top label { flex-basis: 36%; } .speech-takebar { flex-wrap: wrap; } .speech-takebar label { flex-basis: 100%; max-width: none; } .speech-actions { width: 100%; } .speech-actions .primary { flex: 1; } }
+@media(max-width:600px) { .speech-speakers { grid-template-columns: 1fr; } .speech-line-top { flex-wrap: wrap; } .speech-line-top label { flex-basis: 36%; } .speech-takebar { flex-wrap: wrap; } .speech-takebar label { flex-basis: 100%; max-width: none; } }
 .recording-script-page { max-width: 1100px; margin: 24px auto; padding: 0 20px; }
-.recording-script-page .se-dialog { width: 100%; max-width: none; max-height: none; box-shadow: none; }
+.recording-script-page .se-page { display: flex; flex-direction: column; gap: 12px; padding: 20px; }
 .recording-transcript{min-width:0;min-height:0;overflow:hidden;display:flex;flex-direction:column;background:#f8faf8;color:#243c32;border-left:1px solid #cddbcf;padding:20px;box-sizing:border-box;}.recording-transcript header{display:flex;gap:12px;align-items:center;justify-content:space-between;}.recording-transcript h3{margin:5px 0;font-size:19px;}.recording-transcript>p{font-size:12px;line-height:1.6;color:#5e7667;}.recording-script-rows{overflow-y:auto;display:flex;flex-direction:column;gap:12px;padding-bottom:20px;}.recording-script-rows>div{border:1px solid #d8e2d9;border-radius:10px;background:#fff;padding:13px;display:flex;flex-direction:column;gap:8px;}.recording-script-rows>div.effect{background:#fff7e9;border-color:#e4d2ae;}.recording-script-time{background:none;border:0;padding:0;text-align:left;color:#3e7458;font-size:11px;cursor:pointer;}.recording-script-rows label{display:flex;align-items:center;gap:10px;font-size:11px;}.recording-script-rows textarea,.recording-script-rows input,.recording-script-rows select{background:#fff;color:#213c2b;border:1px solid #cbd8cd;border-radius:6px;padding:7px;font:inherit;font-size:13px;box-sizing:border-box;width:100%;}.recording-script-rows textarea{line-height:1.6;resize:vertical;}.recording-effect-label{text-transform:uppercase;font-size:9px;letter-spacing:.1em;color:#86643a;font-weight:700;}.recording-script-rows small{font-size:10px;color:#806440;}
 
 /* The script is the primary writing surface; per-line production controls stay tucked away. */
 .speech-script{background:#fff;border:1px solid #d4dfd7;border-radius:14px;margin:12px 0;overflow:visible}.speech-script-row{display:grid;grid-template-columns:150px minmax(0,1fr) 40px;gap:10px;align-items:start;padding:14px 12px;border-bottom:1px solid #e8ede9}.speech-script-row:last-child{border-bottom:0}.speech-script-speaker{display:flex;align-items:center;gap:8px;min-height:36px;min-width:0}.speech-line-number{font-size:10px;color:#698074;font-variant-numeric:tabular-nums}.speech-script-speaker .sel{min-width:0;flex:1}.speech-script-row>textarea{border:0!important;box-shadow:none;background:transparent;font-size:16px!important;line-height:1.65;resize:none;overflow:hidden;padding:5px 3px;min-height:37px}.speech-line-settings>summary{cursor:pointer;list-style:none;padding:9px 2px;color:#597568;font-size:13px}.speech-line-settings[open]{grid-column:1/-1;display:flex;flex-direction:column}.speech-line-settings[open]>summary{align-self:flex-end}.speech-line-settings>div{padding:14px;background:#f0f5f1;border-radius:10px;display:grid;gap:12px}.speech-line-buttons{display:flex;flex-wrap:wrap;gap:7px}.speech-voice-preview{grid-column:1/-1;justify-self:start}.speech-speakers label:nth-of-type(3){grid-column:1/-1}.speech-hint kbd{font-family:inherit;background:#e8eee9;border-radius:4px;padding:2px 4px;font-size:11px}.speech-section{flex-wrap:wrap}.speech-section h3{margin-right:auto}.speech-line-settings summary:focus-visible{outline:2px solid #285e4f;outline-offset:3px}
 @media(max-width:600px){.speech-script-row{grid-template-columns:minmax(0,1fr) 38px;gap:3px;padding:10px 12px}.speech-script-speaker{grid-column:1;grid-row:1}.speech-script-row>textarea{grid-column:1/-1;grid-row:2}.speech-line-settings{grid-column:2;grid-row:1}.speech-line-settings[open]{grid-column:1/-1;grid-row:3}.speech-line-settings[open]>summary{padding:8px}.speech-voice-preview{width:100%}}
 /* A single writing sheet, with a compact cast above it. */
-.speech-dialog{width:min(1120px,calc(100vw - 32px));background:#f6f8f6}.speech-head{background:linear-gradient(120deg,#edf4ee,#f8faf7);padding:28px 32px}.speech-head h2{font-size:29px}.speech-body{padding:8px 32px 28px}.speech-speakers{grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px}.speech-speakers .speech-cast-card{display:grid;grid-template-columns:42px minmax(0,1fr) auto;align-items:center;padding:16px;border-radius:16px;border-color:#d1dfd6;box-shadow:0 3px 12px #20453406}.speech-cast-card legend{font-size:10px;letter-spacing:.08em;text-transform:uppercase}.speech-avatar{grid-row:1/3;align-self:start;width:40px;height:40px;border-radius:14px;display:grid;place-items:center;font-size:19px;font-weight:700;background:#e1eee4;color:#355e46}.cast-1 .speech-avatar{background:#eee6f5;color:#715189}.cast-2 .speech-avatar{background:#f9eadb;color:#865c32}.cast-3 .speech-avatar{background:#e1edf7;color:#3e6687}.speech-cast-card label{grid-column:2}.speech-cast-card .speech-voice-preview{grid-column:3;grid-row:1/3;align-self:center;white-space:nowrap}.speech-preview-note{color:#596e65;font-size:11px;margin:10px 0}.speech-script{border-radius:16px;box-shadow:0 5px 24px #18382906;min-height:230px;background:#fff}.speech-table-head{display:grid;grid-template-columns:174px 1fr 120px;padding:12px 20px 12px 48px;background:#f0f5f1;border-bottom:1px solid #dce5df;border-radius:16px 16px 0 0;font-size:10px;text-transform:uppercase;letter-spacing:.1em;color:#607267;font-weight:700}.speech-script-row{grid-template-columns:20px 150px minmax(0,1fr) 80px 28px;gap:10px;padding:17px 16px;align-items:start;transition:background .15s,box-shadow .15s}.speech-script-row:focus-within{background:#f8fbf7;box-shadow:inset 3px 0 #55856a}.speech-script-row.drop-target{box-shadow:inset 0 3px #397457;background:#edf6ef}.speech-drag{border:0;background:transparent;color:#7c8e82;cursor:grab;padding:8px 3px;touch-action:none}.speech-drag:active{cursor:grabbing}.speech-row-actions{display:flex;gap:4px;padding-top:2px}.speech-row-actions .btn{padding:4px;min-width:36px;min-height:34px;font-size:19px;border-color:transparent;background:transparent}.speech-row-actions .btn:hover:not(:disabled){background:#e7f0e9;border-color:#c3d7c9}.speech-script-row .speech-line-settings{grid-column:5}.speech-script-row .speech-line-settings[open]{grid-column:1/-1}.speech-sr{position:absolute;width:1px;height:1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}.speech-hint{max-width:760px}.speech-line-number{display:none}
-@media(max-width:650px){.speech-head{padding:20px}.speech-head h2{font-size:23px}.speech-body{padding:4px 14px 20px}.speech-table-head{display:none}.speech-script-row{grid-template-columns:20px minmax(0,1fr) 80px 24px;padding:12px 10px;gap:6px}.speech-drag{grid-column:1;grid-row:1}.speech-script-speaker{grid-column:2;grid-row:1}.speech-row-actions{grid-column:3;grid-row:1}.speech-script-row .speech-line-settings{grid-column:4;grid-row:1}.speech-script-row>textarea{grid-column:2/-1;grid-row:2}.speech-script-row .speech-line-settings[open]{grid-column:1/-1;grid-row:3}.speech-cast-card .speech-voice-preview{width:auto}}
+.speech-speakers{grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px}.speech-speakers .speech-cast-card{display:grid;grid-template-columns:42px minmax(0,1fr) auto;align-items:center;padding:16px;border-radius:16px;border-color:#d1dfd6;box-shadow:0 3px 12px #20453406}.speech-cast-card legend{font-size:10px;letter-spacing:.08em;text-transform:uppercase}.speech-avatar{grid-row:1/3;align-self:start;width:40px;height:40px;border-radius:14px;display:grid;place-items:center;font-size:19px;font-weight:700;background:#e1eee4;color:#355e46}.cast-1 .speech-avatar{background:#eee6f5;color:#715189}.cast-2 .speech-avatar{background:#f9eadb;color:#865c32}.cast-3 .speech-avatar{background:#e1edf7;color:#3e6687}.speech-cast-card label{grid-column:2}.speech-cast-card .speech-voice-preview{grid-column:3;grid-row:1/3;align-self:center;white-space:nowrap}.speech-preview-note{color:#596e65;font-size:11px;margin:10px 0}.speech-script{border-radius:16px;box-shadow:0 5px 24px #18382906;min-height:230px;background:#fff}.speech-table-head{display:grid;grid-template-columns:174px 1fr 120px;padding:12px 20px 12px 48px;background:#f0f5f1;border-bottom:1px solid #dce5df;border-radius:16px 16px 0 0;font-size:10px;text-transform:uppercase;letter-spacing:.1em;color:#607267;font-weight:700}.speech-script-row{grid-template-columns:20px 150px minmax(0,1fr) 80px 28px;gap:10px;padding:17px 16px;align-items:start;transition:background .15s,box-shadow .15s}.speech-script-row:focus-within{background:#f8fbf7;box-shadow:inset 3px 0 #55856a}.speech-script-row.drop-target{box-shadow:inset 0 3px #397457;background:#edf6ef}.speech-drag{border:0;background:transparent;color:#7c8e82;cursor:grab;padding:8px 3px;touch-action:none}.speech-drag:active{cursor:grabbing}.speech-row-actions{display:flex;gap:4px;padding-top:2px}.speech-row-actions .btn{padding:4px;min-width:36px;min-height:34px;font-size:19px;border-color:transparent;background:transparent}.speech-row-actions .btn:hover:not(:disabled){background:#e7f0e9;border-color:#c3d7c9}.speech-script-row .speech-line-settings{grid-column:5}.speech-script-row .speech-line-settings[open]{grid-column:1/-1}.speech-sr{position:absolute;width:1px;height:1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}.speech-hint{max-width:760px}.speech-line-number{display:none}
+@media(max-width:650px){.speech-table-head{display:none}.speech-script-row{grid-template-columns:20px minmax(0,1fr) 80px 24px;padding:12px 10px;gap:6px}.speech-drag{grid-column:1;grid-row:1}.speech-script-speaker{grid-column:2;grid-row:1}.speech-row-actions{grid-column:3;grid-row:1}.speech-script-row .speech-line-settings{grid-column:4;grid-row:1}.speech-script-row>textarea{grid-column:2/-1;grid-row:2}.speech-script-row .speech-line-settings[open]{grid-column:1/-1;grid-row:3}.speech-cast-card .speech-voice-preview{width:auto}}
 /* Who a drafted dialogue is for: a class (and lesson), or a course and age group. */
 .speech-audience { margin: 0 0 6px; padding: 0; border: 0; min-width: 0; }
 .speech-audience legend { padding: 0; margin-bottom: 8px; font-weight: 650; font-size: 13px; }
@@ -54,13 +43,10 @@
 .speech-audience-switch button[aria-checked='true'] { background: #fff; color: #243832; box-shadow: 0 1px 3px #0002; font-weight: 600; }
 .speech-audience-switch button:disabled { opacity: .5; cursor: default; }
 
-:root[data-theme='dark'] .speech-dialog { color: var(--ink); background: var(--bg); border-color: var(--hair-strong); }
-:root[data-theme='dark'] .speech-dialog :is(fieldset, .speech-paste, .speech-foot, .speech-footer, .speech-script-line) { color: var(--ink); background: var(--surface); border-color: var(--hair); }
+:root[data-theme='dark'] .speech-dialog :is(fieldset, .speech-paste, .speech-script-line) { color: var(--ink); background: var(--surface); border-color: var(--hair); }
 :root[data-theme='dark'] .speech-dialog :is(input, textarea, select) { color: var(--ink); background: var(--paper); border-color: var(--hair-strong); }
-:root[data-theme='dark'] .speech-dialog :is(label, legend, .speech-head p, .speech-eyebrow, .speech-note, .hint) { color: var(--muted); }
+:root[data-theme='dark'] .speech-dialog :is(label, legend, .speech-eyebrow, .speech-note, .hint) { color: var(--muted); }
 /* The header, script and buttons follow the dark theme too, so the title and actions stay readable. */
-:root[data-theme='dark'] .speech-head { background: var(--surface); border-color: var(--hair); }
-:root[data-theme='dark'] .speech-head h2 { color: var(--ink); }
 :root[data-theme='dark'] .speech-dialog .btn:not(.primary) { background: var(--paper); color: var(--ink); border-color: var(--hair-strong); }
 :root[data-theme='dark'] .speech-dialog .btn:disabled { opacity: .55; }
 :root[data-theme='dark'] .speech-dialog :is(.speech-script, .speech-script-row) { background: var(--paper); border-color: var(--hair); color: var(--ink); }
@@ -84,10 +70,8 @@
 :root[data-theme='dark'] .speech-hint kbd { background: var(--surface); color: var(--ink); box-shadow: inset 0 0 0 1px var(--hair-strong); }
 /* Second pass: one row per speaker with every control the same height, a clear way to start, and
    the same header as the song window. */
-.speech-head { align-items: center; }
 .speech-head-icon { width: 48px; height: 48px; flex: none; display: grid; place-items: center; border-radius: 14px; background: #fff; box-shadow: 0 0 0 1px #d6e2da; }
 .speech-head-text { flex: 1; min-width: 0; }
-.speech-head p { max-width: 640px; font-size: 13.5px; line-height: 1.5; }
 .speech-x { width: 40px; height: 40px; padding: 0; display: grid; place-items: center; }
 .speech-window-actions { display: flex; gap: 8px; align-items: center; }
 .speech-window-actions .btn { height: 40px; min-width: 40px; }
@@ -110,9 +94,8 @@
 /* Third pass (Monday wishes): the ELT Suite window. The cast sits in a column on the left, the script
    is the page on the right, and each speaker keeps one colour on their card and on their lines.
    Shared window parts (header, buttons, footer) come from windows.css. */
-.speech-dialog.speech-dialog:not(.song-dialog) { width: min(1180px, calc(100vw - 32px)); height: min(820px, calc(100dvh - 32px)); background: var(--paper); color: var(--ink); --c0: #3f7a50; --c1: #2f6f9f; --c2: #6d5bd0; --c3: #4f7a5a; }
-.speech-dialog > .win-head { padding: 22px 26px 18px; border-bottom: 1px solid var(--hair); flex: none; }
-.speech-dialog.speech-dialog .speech-panes { flex: 1; min-height: 0; display: grid; grid-template-columns: 330px minmax(0, 1fr); padding: 0; overflow: hidden; }
+.wn.speech-dialog { --wn-w: 1180px; --wn-h: 820px; --c0: #3f7a50; --c1: #2f6f9f; --c2: #6d5bd0; --c3: #4f7a5a; }
+.speech-dialog .wn-body.speech-panes { display: grid; grid-template-columns: 330px minmax(0, 1fr); gap: 0; padding: 0; overflow: hidden; }
 .speech-panes > .speech-cast { padding: 18px 18px 22px 26px; border-right: 1px solid var(--hair); background: var(--paper-soft); overflow-y: auto; }
 .speech-panes > .speech-sheet { padding: 18px 26px 26px; overflow-y: auto; min-width: 0; }
 .speech-dialog .speech-panes .speech-section { margin: 0 0 12px; align-items: center; }
@@ -159,15 +142,12 @@
 .speech-dialog .speech-panes .speech-start-card:hover:not(:disabled) { border-color: var(--accent); box-shadow: 0 8px 22px -16px rgba(38, 36, 32, .5); }
 .speech-dialog .speech-panes .speech-start-card span { color: var(--muted); }
 .speech-dialog .speech-panes > .speech-sheet > .btn { height: 38px; border-radius: 10px; }
-.speech-dialog .speech-footer { flex: none; padding: 14px 26px; }
 .speech-dialog .speech-feedback { font-size: 12.5px; color: var(--muted); }
 .speech-dialog :focus-visible { outline-color: var(--accent-text); }
 @media (max-width: 860px) {
-  .speech-dialog.speech-dialog:not(.song-dialog) { height: calc(100dvh - 16px); }
-  .speech-dialog.speech-dialog .speech-panes { grid-template-columns: 1fr; overflow-y: auto; }
+  .speech-dialog .wn-body.speech-panes { grid-template-columns: 1fr; overflow-y: auto; }
   .speech-panes > .speech-cast, .speech-panes > .speech-sheet { overflow: visible; border-right: 0; padding-inline: 16px; }
   .speech-panes > .speech-cast { border-bottom: 1px solid var(--hair); }
-  .speech-dialog > .win-head { padding: 16px; }
 }
 @media (max-width: 650px) { .speech-dialog .speech-panes .speech-script-row { grid-template-columns: 20px minmax(0, 1fr) 80px 24px; padding: 12px 10px; } }
 .speech-dialog.speech-dialog .btn:not(.primary):not(.win-btn):not(.win-x) { color: var(--ink); border-color: var(--hair-strong); background: var(--paper); }
@@ -184,11 +164,10 @@ html:root .sx .recording-script-rows > div.effect { background: #33271f; border-
 html:root .sx .recording-script-rows :is(textarea, input) { background: #171615; color: #ece8e1; border-color: rgba(255, 255, 255, .22); }
 html:root .sx .recording-transcript header .btn { background: rgba(255, 255, 255, .06); color: #ece8e1; border-color: rgba(255, 255, 255, .16); }
 html:root .sx .recording-transcript header .btn:hover { background: rgba(255, 255, 255, .12); }
-html:root .sx > .sel-list { --menu-hover: var(--menu-hover-dark); border: 1px solid #61564c; background: #292623; color: #ece8e1; }
+html:root .sx > .sel-list { --menu-hover: var(--menu-hover-dark); border: 1px solid #61564c; --sel-bg: #292623; background: #292623; color: #ece8e1; }
 html:root .sx > .sel-list :is(.sel-o, .sel-tick) { color: #ece8e1; }
 
 /* Where new speech or a new song goes: one control in both windows */
-.speech-footer .speech-actions { margin-left: auto; }
 .speech-dialog .add-where { padding: 0; border: 0; background: none; }
 .add-where { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin: 0; padding: 0; border: 0; min-width: 0; font-size: 13px; }
 .add-where legend { float: left; margin: 0 8px 0 0; padding: 0; font: 600 13px var(--sans); color: var(--ink); }

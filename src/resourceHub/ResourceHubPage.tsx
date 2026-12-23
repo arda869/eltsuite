@@ -1,3 +1,4 @@
+import { Window } from '../components/Window';
 import { markStep } from '../start/steps';
 import { scrollPageTo } from '../lib/pageScroll';
 import { useEffect, useMemo, useState, type CSSProperties, type ReactNode } from 'react';
@@ -372,7 +373,7 @@ export function ResourceHubPage() {
       openAdd={params.get('add') === '1'} onAddOpened={() => change({ add: '' })} onClose={closeActivity}
       onOpen={id => { hub.recordViewed(id); change({ activity: id }); }} preferredClassId={preferredClass?.id} addClassId={preferredClass?.id || pickedClassId || undefined} classes={classes} pickedClassId={preferredClass?.id || pickedClassId}
       saved={hub.savedIds.includes(selectedActivity.id)} onSaveChange={() => toggleSaved(selectedActivity)} />
-      : <div className="hb-pv-dim" onMouseDown={event => event.target === event.currentTarget && closeActivity()}><section className="hb-pv hb-pv-missing rh-app-shell" role="dialog" aria-modal="true" aria-labelledby="hb-missing"><div className="hb-empty"><h2 id="hb-missing">We couldn’t find this activity</h2><p>It may have moved or been taken out of the Resource Hub. The collections have everything that’s here now.</p><button type="button" className="hb-btn" autoFocus onClick={closeActivity}>Go to the Resource Hub</button></div></section></div>)}
+      : <Window size="sm" title="We couldn’t find this activity" onClose={closeActivity} actions={<button type="button" className="btn primary" data-autofocus="" onClick={closeActivity}>Go to the Resource Hub</button>}><p>It may have moved or been taken out of the Resource Hub. The collections have everything that’s here now.</p></Window>)}
     {adding && <ResourceCopy activity={adding} preferredClassId={pickedClassId || undefined} onClose={() => setAdding(null)} />}
   </div>;
 }
