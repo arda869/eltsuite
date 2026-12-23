@@ -12,6 +12,9 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 for (let i = 0; ; i++) { try { if ((await fetch(BASE)).ok) break; } catch { /* not up yet */ } if (i > 120) { server.kill(); throw new Error('The test server did not start'); } await wait(500); }
 const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 
+// A new test server gets everything ready on the first page, which can take a minute on a busy machine. No check starts before it has.
+{ const p = await browser.newPage(); await p.goto(`${BASE}?game=sort&start=1&words=a:1|b:2|c:1|d:2`); await p.locator('.mini.is-on').waitFor({ timeout: 240000 }); await p.close(); }
+
 const SORT = 'information:Uncountable|chair:Countable|advice:Uncountable|coffee:Both of them|sheep:Countable';
 const WORDS = 'station:Trains stop here.|environmentally friendly:Good for the planet, or not bad for it|café:You can buy coffee and cake here.|conversation:Two or more people talking|ticket:You need one to travel by train.';
 const GAMES = { balloon: WORDS, fruit: WORDS, sort: SORT };
