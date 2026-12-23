@@ -31,8 +31,9 @@ export function shapeOf(w: number, h: number, letters: number, safe: Edges = NON
   const p = how === 'wide' ? { w: W - 660, ...widePlate } : how === 'side' ? { w: col - 16, ...sidePlate } : { w: W - 16, ...tallPlate };
   return { how, w, h, frame: { x, y, w: fw, h: fh }, plate: { w: p.w, h: p.h }, text: p.size, col, low: H < 330 };
 }
-/** How high a game stands in a page this wide, so all of it is on the screen at once. */
-export function naturalHeight(w: number, letters: number, screen: number) {
-  if (w < 620) { const p = plateFor(letters, w - 16, 130, w < 400 ? 20 : 26); return Math.round(Math.min(w * 0.75 + 60 + p.h + 14 + 60, Math.max(300, screen - 24))); }
-  return Math.round(clamp(w * 0.64, 300, Math.min(680, Math.max(300, screen - (screen < 500 ? 16 : 150)))));
+/** How high a game stands in a page this wide, so all of it is on the screen at once. `room`: how high the part of the
+ *  page it stands in is, when that part scrolls on its own (a lesson's task). */
+export function naturalHeight(w: number, letters: number, screen: number, room = 0) {
+  if (w < 620) { const p = plateFor(letters, w - 16, 130, w < 400 ? 20 : 26); return Math.round(Math.min(w * 0.75 + 60 + p.h + 14 + 60, room ? Math.max(260, room) : Math.max(300, screen - 24))); }
+  return Math.round(clamp(w * 0.64, room ? 260 : 300, room ? Math.max(260, Math.min(760, room)) : Math.min(680, Math.max(300, screen - (screen < 500 ? 16 : 150)))));
 }
