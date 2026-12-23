@@ -48,6 +48,7 @@ import { openChat } from '../lib/chat';
 import { createPortal } from 'react-dom';
 import { AnswerKey } from './AnswerKey';
 import { CommentThread, MarginComment, type Thread } from './Comments';
+import { colorOf } from './personColour';
 import { PersonFace } from '../components/avatars';
 import { EditorContent, useEditor, type Editor, type JSONContent } from '@tiptap/react';
 import { Fragment } from '@tiptap/pm/model';

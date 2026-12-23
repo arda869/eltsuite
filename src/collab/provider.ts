@@ -13,7 +13,9 @@ const b64 = (u: Uint8Array) => {
   return btoa(s);
 };
 const unb64 = (s: string) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
-export const collabRef = (key: string, sub = '') => ref(rtdb, `collab/${key.replace(/[.#$[\]]/g, '_')}${sub ? '/' + sub : ''}`);
+// A page of a class notebook (src/notebook) is kept in a place of its own, with the class's own rules.
+const placeOf = (key: string) => (key.startsWith('notebookPages/') ? key : `collab/${key.replace(/[.#$[\]]/g, '_')}`);
+export const collabRef = (key: string, sub = '') => ref(rtdb, `${placeOf(key)}${sub ? '/' + sub : ''}`);
 
 export class RtdbProvider {
   doc: Y.Doc;
@@ -35,7 +37,8 @@ export class RtdbProvider {
   private awRef: DatabaseReference;
   private dead = false;
 
-  constructor(key: string, doc: Y.Doc, uid: string, writable = true) {
+  // folds: may fold the list of changes into a snapshot. In a class notebook only a teacher's screen does.
+  constructor(key: string, doc: Y.Doc, uid: string, writable = true, private folds = true) {
     this.key = key;
     this.doc = doc;
     this.uid = uid;
@@ -118,7 +121,7 @@ export class RtdbProvider {
       }),
     );
     // Fold a long list into one snapshot, keeping only what was read.
-    if (this.writable && this.seen.size > 250) void this.compact();
+    if (this.writable && this.folds && this.seen.size > 250) void this.compact();
     // Who is here.
     const aw = collabRef(this.key, 'aw');
     const apply = (c: { key: string | null; val: () => unknown }) => {
@@ -173,7 +176,7 @@ export class RtdbProvider {
   };
 
   async compact() {
-    if (!this.writable) return;
+    if (!this.writable || !this.folds) return;
     const keys = [...this.seen];
     const patch: Record<string, unknown> = { snap: { s: b64(Y.encodeStateAsUpdate(this.doc)), at: serverTimestamp(), by: this.uid } };
     keys.forEach((k) => (patch['u/' + k] = null));
