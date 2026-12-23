@@ -1,0 +1,8 @@
+/* Word files: opening one with a password, choosing what a download keeps, and comparing two documents. */
+.wf-pass { display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: end; margin: 4px 0 8px; }
+.wf-pass .field input { height: 36px; box-sizing: border-box; }
+.wf-pass .btn { height: 36px; }
+.wf-pass p { grid-column: 1 / -1; margin: 0; }
+.wf-wrong { color: var(--danger, #b3261e); font: 14px/1.5 var(--sans); }
+@media (max-width: 480px) { .wf-pass { grid-template-columns: 1fr; } }
+.cm-from { display: block; margin-top: 2px; color: var(--ink-soft, #66615b); font: 12px/1.4 var(--sans); }

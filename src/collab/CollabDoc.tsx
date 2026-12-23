@@ -80,6 +80,8 @@ import { useToolGate } from '../lib/toolbarPrefs';
 import { newId } from '../lib/tasks';
 import { UiIcon } from '../components/UiIcon';
 import { claimStart, collabRef, setLock, watchFlags } from './provider';
+import { colorOf } from './people';
+import { applyStart, forgetStart, unpackStart } from './word/start';
 import { CommentMark, commentSpots, listSuggestions, resolveAll, resolveSuggestion, SuggestDel, SuggestIns, Suggestions, type Author, type CollabMode } from './suggest';
 import { downloadDocx, wordCount, documentStats, printDoc, exportForRole, EXPORT_DEFAULT, FONTS, type ExportOpts } from './export';
 import { CiteTool, useCiteStyle } from '../editor/Cite';
@@ -112,12 +114,7 @@ const DOC_OWN_TOOLS = ['orderedList'] as const;
 // A document the class writes together, live: everyone's cursor and name, editing,
 // suggesting (changes others accept or reject) and comments, as in Google Docs.
 
-const COLORS = ['#3d6fb6', '#7a5cb8', '#c7772f', '#b8508f', '#4f6b7a', '#a8861a', '#4a55a8', '#8a6a4a', '#2f7f95', '#9a5b2e'];
-export const colorOf = (uid: string) => {
-  let h = 0;
-  for (const ch of uid) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
-  return COLORS[h % COLORS.length];
-};
+export { colorOf };
 export const MODE_LABEL: Record<CollabMode, { label: string; about: string; icon: string }> = {
   edit: { label: 'Editing', about: 'Change the text directly', icon: 'edit' },
   suggest: { label: 'Suggesting', about: 'Suggest changes and add comments. Others accept or reject them.', icon: 'discuss' },
@@ -469,13 +466,18 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
     session.provider.whenSynced(async () => {
       setSynced(true);
       beNew.current();
-      if (!template || tabId !== 'default' || session.doc.getXmlFragment('default').length > 0) return;
-      if (await claimStart(docKey))
-        editor
-          .chain()
-          .command(({ tr }) => (tr.setMeta('collab-ok', true), true))
-          .setContent(template)
-          .run();
+      if (!template || tabId !== 'default') return;
+      const word = typeof template === 'string' ? unpackStart(template) : null;
+      const forget = () => { if (word?.start && live.current.mode === 'edit' && mediaSpace?.startsWith('doc:')) forgetStart(session.provider, mediaSpace.slice(4)); };
+      if (session.doc.getXmlFragment('default').length > 0) return forget();
+      if (!(await claimStart(docKey))) return;
+      // From a Word file: its page, headers and comments come with its text (word/start.ts).
+      editor
+        .chain()
+        .command(({ tr }) => (tr.setMeta('collab-ok', true), true))
+        .setContent(word?.html ?? template, false, word?.start ? { preserveWhitespace: 'full' } : undefined)
+        .run();
+      if (word?.start) { await applyStart(session.doc, docKey, word.start, me.uid); forget(); }
     });
     const aw = session.provider.awareness;
     const f = () => {

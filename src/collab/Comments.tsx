@@ -1,3 +1,4 @@
+import './word/files.css';
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { Editor } from '@tiptap/react';
@@ -10,7 +11,7 @@ import { openMenuAt } from '../components/ContextMenu';
 // the card) to open the thread; replies, editing and deleting your own words, and Mark as done are
 // all on the card. Threads marked as done stay in the Done list and can be opened again.
 
-export type Msg = { by: string; name: string; color: string; text: string; at: number; edited?: number };
+export type Msg = { by: string; name: string; color: string; text: string; at: number; edited?: number; from?: 'word' };
 export type Thread = Msg & { quote?: string; resolved?: boolean; resolvedBy?: string; resolvedAt?: number; r?: Record<string, Msg> };
 
 // “Just now”, “5 min ago”, “14:05”, “Yesterday 14:05”, “24 Nov”.
@@ -34,7 +35,7 @@ function Message({ m, mine, onEdit, onDelete, deleteLabel }: { m: Msg; mine: boo
   const save = () => { const t = text.trim(); if (t && t !== m.text) onEdit?.(t); setEditing(false); };
   return (
     <div className="cm-msg">
-      <span className="cm-face"><PersonFace id={m.by} name={m.name} size={28} /></span>
+      <span className="cm-face"><PersonFace id={m.from ? undefined : m.by} name={m.name} size={28} /></span>
       <div className="cm-body">
         <span className="cm-who">
           <b>{m.name}</b>
@@ -66,7 +67,7 @@ function Message({ m, mine, onEdit, onDelete, deleteLabel }: { m: Msg; mine: boo
             </span>
           </span>
         ) : (
-          <span className="cm-text">{m.text}</span>
+          <span className="cm-text">{m.text}{m.from === 'word' && <small className="cm-from">From the Word file</small>}</span>
         )}
       </div>
     </div>
@@ -103,12 +104,12 @@ export function CommentThread({ id, t, me, active, onOpen, onReply, onResolve, o
           <button type="button" className="cm-btn" onClick={(e) => { e.stopPropagation(); onReopen(); }}>Open again</button>
         )}
       </span>
-      <Message m={t} mine={t.by === me} onEdit={(x) => onEdit(null, x)} onDelete={() => onDelete(null)} deleteLabel="Delete this comment" />
+      <Message m={t} mine={t.by === me} onEdit={t.from ? undefined : (x) => onEdit(null, x)} onDelete={() => onDelete(null)} deleteLabel="Delete this comment" />
       {replies.length > 0 && !active && (
         <span className="cm-count">{replies.length === 1 ? '1 reply' : `${replies.length} replies`}</span>
       )}
       {active && replies.map(([rid, r]) => (
-        <Message key={rid} m={r} mine={r.by === me} onEdit={(x) => onEdit(rid, x)} onDelete={() => onDelete(rid)} deleteLabel="Delete" />
+        <Message key={rid} m={r} mine={r.by === me} onEdit={r.from ? undefined : (x) => onEdit(rid, x)} onDelete={() => onDelete(rid)} deleteLabel="Delete" />
       ))}
       {active && !t.resolved && (
         <span className="cm-reply" onClick={(e) => e.stopPropagation()}>

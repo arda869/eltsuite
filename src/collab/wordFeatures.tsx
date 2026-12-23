@@ -66,8 +66,10 @@ export const Footnote = Node.create({
   group: 'inline',
   inline: true,
   atom: true,
-  addAttributes: () => ({ text: { default: '' } }),
-  parseHTML: () => [{ tag: 'sup[data-footnote]', getAttrs: (el) => ({ text: (el as HTMLElement).getAttribute('data-text') ?? '' }) }],
+  // kind: a footnote ('foot'), or an endnote ('end') at the end of the document.
+  addAttributes: () => ({ text: { default: '' }, kind: { default: 'foot', parseHTML: (el: HTMLElement) => (el.getAttribute('data-kind') === 'end' ? 'end' : 'foot'), renderHTML: (a: { kind: string }) => (a.kind === 'end' ? { 'data-kind': 'end' } : {}) } }),
+  // Before superscript, which would take it for raised words.
+  parseHTML: () => [{ tag: 'sup[data-footnote]', priority: 60, getAttrs: (el) => ({ text: (el as HTMLElement).getAttribute('data-text') ?? '' }) }],
   renderHTML: ({ HTMLAttributes, node }) => ['sup', mergeAttributes(HTMLAttributes, { 'data-footnote': '', 'data-text': node.attrs.text })],
   renderText: () => '',
   addNodeView: () => ReactNodeViewRenderer(FootnoteView),

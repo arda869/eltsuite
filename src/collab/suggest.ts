@@ -26,7 +26,7 @@ export const SuggestDel = Mark.create({
   inclusive: false,
   excludes: 'suggestIns',
   addAttributes: () => authorAttrs,
-  parseHTML: () => [{ tag: 'del[data-s]' }],
+  parseHTML: () => [{ tag: 'del[data-s]', priority: 60 }],
   renderHTML: ({ HTMLAttributes }) => ['del', { 'data-s': '', class: 'sg-del', title: `${HTMLAttributes.name} suggests deleting this`, style: `--sg:${HTMLAttributes.color}` }, 0],
 });
 export const CommentMark = Mark.create({
