@@ -1,0 +1,36 @@
+import { kindOf } from './kinds';
+import type { MiniGame } from './model';
+import { choicesFor, markOf, nextSlot, slotsOf, traysOf, usedTiles, wordsOf, type MiniPlay } from './rules';
+import type { Sound } from './sound';
+
+// The same words and the same rules with nothing drawn in 3D: for a device that can't show the worlds. Every game has
+// it: its letters are put in order, or its answers are chosen (kinds.ts). `hurry`: seconds a word may take.
+export function PlainGame({ game, play, moment, act, ready, hurry, sound }: {
+  game: MiniGame; play: MiniPlay; moment: { i: number; from: number; ended: boolean }; ready: boolean; hurry: number | null; sound: (n: Sound) => void;
+  act: { right: () => void; wrong: (said: string) => void; placed: (n: number) => void };
+}) {
+  const it = wordsOf(game)[moment.i], mark = markOf(play, moment.i), kind = kindOf(game.game), seed = `${play.k}:${play.go}:${moment.i}`, off = !ready || moment.ended;
+  if (!it) return null;
+  const rush = hurry !== null && !off && <p className="mini-hurry">{kind.rush?.name}: be quick</p>;
+  if (kind.plain === 'letters') {
+    const slots = slotsOf(it.w), placed = mark.p ?? 0, next = nextSlot(slots, placed), trays = traysOf(it.w, seed);
+    let part = 0, from = 0;
+    while (part < trays.length - 1 && placed >= from + trays[part].length) from += trays[part++].length;
+    const tray = trays[part] ?? [], used = usedTiles(tray, slots.filter((s) => !s.given).slice(from), placed - from);
+    let n = 0;
+    return <>
+      <p className="mini-slots" role="img" aria-label={`${placed} of ${slots.filter((s) => !s.given).length} letters in place`}>{slots.map((s, i) => { const has = s.given || n++ < placed || moment.ended; return s.ch === ' ' ? <i key={i} className="gap" /> : <i key={i} className={(has ? 'in' : '') + (i === next && !moment.ended ? ' next' : '')}>{has ? s.ch : ''}</i>; })}</p>
+      {rush}
+      <div className="mini-choices is-letters" role="group" aria-label="Letters">{tray.map((ch, i) => <button key={i} type="button" data-point={'t' + i} disabled={off || used.has(i)} onClick={() => {
+        if (slots[next]?.ch !== ch) { sound('wrong'); act.wrong(ch); return; }
+        sound('place'); act.placed(placed + 1);
+        if (nextSlot(slots, placed + 1) < 0) { sound('word'); act.right(); }
+      }}>{ch}</button>)}</div>
+    </>;
+  }
+  const right = kind.answer(it);
+  return <>{rush}<div className="mini-choices" role="group" aria-label="Words">{choicesFor(game, moment.i, kind.choices, seed).map((w) => {
+    const tried = mark.w?.includes(w);
+    return <button key={w} type="button" data-point={w} disabled={off || tried} className={moment.ended && w === right ? 'is-right' : tried ? 'is-wrong' : ''} onClick={() => { if (w === right) { sound('word'); act.right(); } else { sound('wrong'); act.wrong(w); } }}>{w}</button>;
+  })}</div></>;
+}
