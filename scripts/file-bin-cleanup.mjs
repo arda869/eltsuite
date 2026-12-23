@@ -48,7 +48,7 @@ export async function purgeFileBin(db, rtdb, now = Date.now()) {
   return removed;
 }
 
-/** A class notebook's deleted pages (classes/{c}/nbPages), with their pictures and what was written on them. */
+/** A class notebook's deleted pages (classes/{c}/nbPages), with their pictures, files, earlier versions and what was written on them. */
 async function purgeNotebookBin(ref, rtdb, now, claim, failures) {
   const due = async (name) => (await ref.collection(name).where('deletedAt', '>', 0).get()).docs.filter((d) => dueForPurge(d.data(), now));
   let removed = 0;
@@ -59,7 +59,7 @@ async function purgeNotebookBin(ref, rtdb, now, claim, failures) {
   for (const page of await due('nbPages')) {
     try {
       if (!(await claim(page.ref))) continue;
-      for (const c of ['nbMedia', 'nbVersionData', 'nbVersions']) for (const d of (await ref.collection(c).where('page', '==', page.id).select().get()).docs) await d.ref.delete();
+      for (const c of ['nbMedia', 'nbFiles', 'nbVersionData', 'nbVersions']) for (const d of (await ref.collection(c).where('page', '==', page.id).select().get()).docs) await d.ref.delete();
       for (const node of [`notebookPages/${ref.id}/${page.id}`, `notebookPoint/${ref.id}/${page.id}`, `notebookFlags/${ref.id}/p/${page.id}`]) await rtdb.ref(node).remove();
       await page.ref.delete();
       removed++;

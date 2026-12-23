@@ -125,7 +125,7 @@ try {
   await t.locator('.cnb-pages li').first().hover(); await t.locator('.cnb-pages .cnb-more').first().click(); await t.getByRole('menuitem', { name: 'Version history…' }).click();
   const old = t.getByRole('dialog', { name: 'Version history' });
   await old.locator('.versions-list button').nth(1).waitFor();
-  assert.equal(await old.locator('.versions-list button').count(), 2);
+  assert.ok(await old.locator('.versions-list button').count() >= 2); // one more when the test runs across the end of a ten minutes
   await old.locator('.cnb-note', { hasText: 'a stopover, a layover' }).waitFor();
   await t.waitForTimeout(400);
   await axe(t, 'Version history');
@@ -144,6 +144,56 @@ try {
   await t.locator('.cnb-main .cnb-note', { hasText: 'a stopover' }).waitFor({ state: 'detached' });
   await t.keyboard.press('Control+y'); await t.locator('.cnb-main .cnb-note', { hasText: 'a stopover' }).waitFor();
 
+  // ---- a sound, a video and a file: the teacher adds them, the class plays and downloads them, paper has a code
+  await t.locator('.cnb-pages .cnb-page', { hasText: 'Travel words' }).click(); await t.locator('.cnb-note', { hasText: 'jet lag' }).waitFor();
+  await t.getByRole('tab', { name: 'Insert' }).click();
+  await t.getByRole('button', { name: 'Sound or video' }).click();
+  await t.getByRole('menuitem', { name: 'YouTube or link' }).click();
+  const add = t.getByRole('dialog');
+  await add.getByRole('textbox').first().fill('https://example.com/airport.mp3');
+  await add.getByRole('button', { name: /^Add/ }).last().click();
+  await t.locator('.cnb-note .md-node .mp-bar').waitFor();
+  await t.locator('.cnb-bar input[type=file], .cnb > input[type=file]').setInputFiles({ name: 'Homework list.docx', mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', buffer: Buffer.alloc(620 * 1024, 'words ') });
+  await t.locator('.cnb-file', { hasText: 'Homework list.docx' }).waitFor();
+  assert.match(await t.locator('.cnb-file').innerText(), /Word document · 620 KB/);
+  await t.keyboard.press('ArrowRight');
+  await axe(t, 'Sound and files on a page');
+  await shot(t, 'sound-files');
+  await m.locator('.cnb-page', { hasText: 'Travel words' }).click();
+  await m.locator('.cnb-note .mp-bar').waitFor();
+  const [got] = await Promise.all([m.waitForEvent('download'), m.getByRole('button', { name: 'Download Homework list.docx' }).click()]);
+  assert.equal(got.suggestedFilename(), 'Homework list.docx');
+  assert.equal(readFileSync(await got.path()).length, 620 * 1024);
+  await m.getByRole('tab', { name: 'Insert' }).click();
+  assert.equal(await m.getByRole('button', { name: 'Sound or video' }).count(), 0);
+  await shot(m, 'sound-files-learner');
+  await t.keyboard.press('Control+p');
+  await win.getByText('Page 1 of 1').waitFor({ timeout: 60000 });
+  await shot(t, 'print-sound');
+  await t.keyboard.press('Escape'); await win.waitFor({ state: 'detached' });
+
+  // ---- drawings by keyboard: one stop for them all, then from one to the next
+  await t.getByRole('tab', { name: 'Draw' }).click();
+  for (const [name, y] of [['Rectangle', 380], ['Ellipse', 470]]) {
+    await t.getByRole('button', { name, exact: true }).click();
+    const b = await sheet.boundingBox(); await t.mouse.move(b.x + 600, b.y + y); await t.mouse.down(); await t.mouse.move(b.x + 700, b.y + y + 60, { steps: 6 }); await t.mouse.up();
+  }
+  await t.getByRole('button', { name: 'Write and move' }).click();
+  await t.locator('.cnb-drawn').focus();
+  assert.match(await t.locator('.cnb-drawn').getAttribute('aria-label'), /^Rectangle, black\. Drawing 1 of 2$/);
+  assert.equal(await t.locator('.cnb-drawn').count(), 1);
+  await t.keyboard.press('PageDown');
+  assert.match(await t.locator('.cnb-drawn').getAttribute('aria-label'), /^Ellipse, black\. Drawing 2 of 2$/);
+  const oval = () => t.locator('.cnb-ink ellipse').evaluate((e) => [+e.getAttribute('cx'), +e.getAttribute('rx')]);
+  const was = await oval();
+  await t.keyboard.press('ArrowRight'); await t.keyboard.press('Alt+ArrowRight');
+  assert.deepEqual(await oval(), [was[0] + 15, was[1] + 5]);
+  await t.locator('.cnb-chosen').waitFor();
+  await shot(t, 'drawing-keyboard');
+  await t.keyboard.press('Delete');
+  await t.locator('.cnb-ink ellipse').waitFor({ state: 'detached' });
+  assert.equal(await t.locator('.cnb-ink rect').count(), 1);
+
   assert.deepEqual(errors, []);
-  console.log('Class notebook, printing, finding and versions: passed');
+  console.log('Class notebook, printing, finding, versions, sound, files and drawings by keyboard: passed');
 } finally { await browser.close(); }

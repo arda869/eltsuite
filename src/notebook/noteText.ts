@@ -38,4 +38,6 @@ export const noteSync = (text: Y.XmlFragment, undo: Y.UndoManager) => Extension.
 
 // The "/" menu in a note. A picture goes on the page itself (PageCanvas.tsx), where it can be moved and drawn on.
 let cached: Cmd[] | null = null;
-export const noteCommands = () => (cached ??= docCommands().filter((c) => ['Basic', 'Media', 'Language'].includes(c.group) && !c.key.startsWith('studio-') && !['image', 'chart', 'map', 'calendar'].includes(c.key)));
+const noteAll = () => (cached ??= docCommands().filter((c) => ['Basic', 'Media', 'Language'].includes(c.group) && !c.key.startsWith('studio-') && !['image', 'chart', 'map', 'calendar'].includes(c.key)));
+/** A video in a line is the teacher's to add: it is kept with the class. */
+export const noteCommands = (teacher: boolean) => (teacher ? noteAll() : noteAll().filter((c) => c.key !== 'inline-video'));

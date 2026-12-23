@@ -26,6 +26,6 @@ export async function readPage(classId: string, pid: string): Promise<ReadPage> 
   return out;
 }
 
-const words = (n: JSONContent): string => (n.type === 'text' ? n.text ?? '' : n.type === 'hardBreak' ? ' ' : [n.attrs?.text, ...(n.content ?? []).map(words)].filter((x) => typeof x === 'string' && x).join(n.content?.some((c) => c.type === 'text') ? '' : ' '));
+const words = (n: JSONContent): string => (n.type === 'text' ? n.text ?? '' : n.type === 'hardBreak' ? ' ' : [n.attrs?.text ?? (n.type === 'media' ? n.attrs?.title : ''), ...(n.content ?? []).map(words)].filter((x) => typeof x === 'string' && x).join(n.content?.some((c) => c.type === 'text') ? '' : ' '));
 export const wordsOf = (note: JSONContent | undefined) => (note ? words(note).replace(/\s+/g, ' ').trim() : '');
 export const hasWords = (note: JSONContent | undefined) => !!wordsOf(note) || !!note?.content?.some((c) => !['paragraph', 'heading'].includes(c.type ?? ''));

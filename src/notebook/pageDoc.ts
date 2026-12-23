@@ -6,6 +6,7 @@ import { RtdbProvider } from '../collab/provider';
 import { pageKey, type Me } from './data';
 import { onRow } from './rows';
 import { keepVersions } from './history';
+import type { KeptFile } from './files';
 
 // What is on one page: a Y.Doc of its own, so a large notebook opens one page at a time. Everything on the page
 // is in one map, `items`: notes (whose words are a shared text inside), pictures, shapes and strokes of the pen.
@@ -19,7 +20,9 @@ export type InkItem = Base & { k: 'ink'; p: number[]; c: string; s: number; m?: 
 export type ShapeKind = 'line' | 'arrow' | 'rect' | 'ellipse';
 /** From (x, y) to (x + w, y + h): a line can go up or to the left, so either can be less than 0. */
 export type ShapeItem = Base & { k: 'shape'; f: ShapeKind; w: number; h: number; c: string; s: number };
-export type Item = NoteItem | PicItem | InkItem | ShapeItem;
+/** A file to download (files.ts). */
+export type FileItem = Base & KeptFile & { k: 'file'; w: number; h: number };
+export type Item = NoteItem | PicItem | FileItem | InkItem | ShapeItem;
 export type NewItem = { [K in Item['k']]: Omit<Extract<Item, { k: K }>, 'id' | 'by' | 't'> }[Item['k']];
 export type Look = { colour?: string; lines?: '' | 'ruled' | 'squared' };
 

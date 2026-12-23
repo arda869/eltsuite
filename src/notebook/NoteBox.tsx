@@ -17,11 +17,13 @@ import { NOTE_NODES, NoteTags, noteCommands, noteSync } from './noteText';
 
 export type NoteUser = { name: string; color: string; uid: string };
 const OWN_TOOLS = ['table', 'orderedList'] as const;
+/** Sound and video are the teacher's to add and change: they are kept with the class. */
+const LEARNER_SKIPS = [...OWN_TOOLS, 'media', 'inlineMedia'] as const;
 
 /** One note: a shared text in a box that moves by its top edge and is made wider by its side. */
-export const NoteBox = memo(function NoteBox({ page, item, user, writes, mayMove, active, selected, others, dx, dy, w, fresh, space, lined, hint, onEditor, onHeight, onMove, onWiden, onKey, onLink, onPictures }: {
+export const NoteBox = memo(function NoteBox({ page, item, user, writes, mayMove, active, selected, others, dx, dy, w, fresh, space, teacher, lined, hint, onEditor, onHeight, onMove, onWiden, onKey, onLink, onPictures }: {
   page: PageDoc; item: NoteItem; user: NoteUser; writes: boolean; mayMove: boolean; active: boolean; selected: boolean; others: Person[];
-  dx: number; dy: number; w: number; fresh: boolean; space: string; lined: boolean; hint: string;
+  dx: number; dy: number; w: number; fresh: boolean; space: string; teacher: boolean; lined: boolean; hint: string;
   onEditor: (id: string, e: Editor) => void; onHeight: (id: string, h: number) => void; onMove: (e: RPointer, id: string) => void; onWiden: (e: RPointer, id: string) => void;
   onKey: (e: React.KeyboardEvent, id: string) => void; onLink: () => void; onPictures: (files: File[], id: string) => void;
 }) {
@@ -80,22 +82,22 @@ export const NoteBox = memo(function NoteBox({ page, item, user, writes, mayMove
       {who && <span className="cnb-who">{others.map((o) => o.name.split(' ')[0]).join(', ')}</span>}
       <div className="editor-host cnb-host" ref={setHost}>
         <EditorContent editor={editor} className="doc" />
-        {editor && active && writes && <NoteTools editor={editor} host={host} space={space} onLink={onLink} />}
+        {editor && active && writes && <NoteTools editor={editor} host={host} space={space} teacher={teacher} onLink={onLink} />}
       </div>
       {mayMove && <span className="cnb-side" onPointerDown={(e) => onWiden(e, item.id)} aria-hidden="true" />}
     </div>
   );
 });
 
-function NoteTools({ editor, host, space, onLink }: { editor: Editor; host: HTMLDivElement | null; space: string; onLink: () => void }) {
-  const slash = useSlash(editor, useMemo(noteCommands, []), false, false, () => true, undefined, 'document');
+function NoteTools({ editor, host, space, teacher, onLink }: { editor: Editor; host: HTMLDivElement | null; space: string; teacher: boolean; onLink: () => void }) {
+  const slash = useSlash(editor, useMemo(() => noteCommands(teacher), [teacher]), false, false, () => true, undefined, 'document');
   useEditorKeys(editor, () => {
     if (editor.state.selection.empty && !editor.isActive('link')) return false;
     onLink();
     return true;
   });
   return <>
-    <ElementBar editor={editor} host={host} space={space} skip={OWN_TOOLS} />
+    <ElementBar editor={editor} host={host} space={space} skip={teacher ? OWN_TOOLS : LEARNER_SKIPS} />
     <TableHandles editor={editor} host={host} />
     <TableInsert editor={editor} host={host} />
     <SlashMenu editor={editor} slash={slash} groups={DOC_GROUPS} />

@@ -749,6 +749,15 @@ service cloud.firestore {
                 && request.resource.data.deletedAt is number && request.resource.data.deletedAt > request.time.toMillis() - 172800000 && request.resource.data.deletedAt < request.time.toMillis() + 172800000 && request.resource.data.deletedBy == request.auth.uid))));
         allow delete: if teachesClass(classId);
       }
+      // Files on its pages, in parts, added by teachers (src/notebook/files.ts). Named by an id nobody can guess.
+      match /nbFiles/{part} {
+        allow get: if viewsClass(classId) || memberOf(classId);
+        allow list: if viewsClass(classId);
+        allow create: if nbOpen() && teachesClass(classId) && hasRoom(classData(classId).teacherId)
+          && request.resource.data.keys().hasOnly(['by', 'page', 'part', 'size', 'data', 'at']) && request.resource.data.by == request.auth.uid
+          && request.resource.data.data is string && request.resource.data.data.size() < 700000 && request.resource.data.size is number && request.resource.data.size >= request.resource.data.data.size() * 0.7;
+        allow delete: if teachesClass(classId);
+      }
       // A page as it was earlier (src/notebook/history.ts): kept by the screen of whoever writes on it, read only by
       // teachers, deleted after 30 days by scripts/file-bin-cleanup.mjs.
       function nbVersion() {

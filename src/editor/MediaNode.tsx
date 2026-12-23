@@ -117,7 +117,7 @@ function MediaView({ node, updateAttributes, editor, getPos, selected }: NodeVie
           <span className="im-chip-t">{a.title || label}</span>
         </>
       ) : (
-        <MediaPlayer inline={false} classId={space} mediaId={a.media} title={a.title} scriptMode={a.scriptMode} plays={a.plays} teacher mute={a.mute ?? []} onMute={(m) => updateAttributes({ mute: m })} />
+        <MediaPlayer inline={false} classId={space} mediaId={a.media} title={a.title} scriptMode={a.scriptMode} plays={a.plays} teacher={profile?.role !== 'learner'} mute={a.mute ?? []} onMute={(m) => updateAttributes({ mute: m })} />
       )}
       {dialog && (
         <MediaDialog

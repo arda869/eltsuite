@@ -28,7 +28,7 @@ export async function pageWords(classId: string, pid: string): Promise<PageWords
   const down = [...items].sort((a, b) => a.y - b.y || a.x - b.x);
   const now: Cached = {
     v, notes: down.map((i) => (i.k === 'note' ? wordsOf(notes[i.id]) : '')).filter(Boolean).join('\n').slice(0, 60_000),
-    pictures: down.map((i) => (i.k === 'pic' ? i.alt ?? '' : '')).filter(Boolean).join('\n').slice(0, 4000),
+    pictures: down.map((i) => (i.k === 'pic' ? i.alt ?? '' : i.k === 'file' ? i.name : '')).filter(Boolean).join('\n').slice(0, 4000),
   };
   void kvSet(key, now);
   return now;

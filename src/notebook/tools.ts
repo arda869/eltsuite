@@ -11,3 +11,4 @@ export const inkColour = (k: string) => `var(--cnb-${/^[a-z]+$/.test(k) ? k : 'i
 export const PEN_SIZES = [{ s: 2, label: 'Thin' }, { s: 3.5, label: 'Medium' }, { s: 6, label: 'Thick' }];
 export const MARKER_SIZES = [{ s: 12, label: 'Thin' }, { s: 20, label: 'Medium' }, { s: 32, label: 'Thick' }];
 export const isDrawing = (t: Tool) => t.k !== 'type' && t.k !== 'laser' && t.k !== 'lasso';
+export const inkName = (k: string) => ([...INKS, ...MARKERS].find((c) => c.k === k)?.label ?? 'Black').toLowerCase();

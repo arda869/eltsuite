@@ -3,6 +3,7 @@ import { blockPieces } from '../collab/export';
 import { esc, sheetParts } from '../lib/worksheetHtml';
 import { arrowHead, boxOf, inkPath } from './ink';
 import { pictureData } from './media';
+import { fileKindName } from '../lib/fileStore';
 import { hasWords, type ReadPage } from './read';
 import { firstLine } from './rows';
 import { inkColour } from './tools';
@@ -40,6 +41,7 @@ async function source(p: PrintPage, o: PrintLook) {
       const src = await pictureData(o.classId, i.src).catch(() => '');
       return src ? `<div class="nbp-i cnb-pic" style="left:${i.x}px;top:${i.y}px;width:${i.w}px;height:${i.h}px"><img src="${esc(src)}" alt="${esc(i.alt ?? '')}">${i.credit ? `<span class="cnb-credit">${esc(i.credit)}</span>` : ''}</div>` : '';
     }
+    if (i.k === 'file') return `<div class="nbp-i cnb-pic cnb-file" style="left:${i.x}px;top:${i.y}px;width:${i.w}px;height:${i.h}px"><span class="cnb-file-name"><b>${esc(i.name)}</b><small>${esc(fileKindName(i.name))} · in your class notebook</small></span></div>`;
     return hasWords(notes[i.id]) ? `<div class="nbp-i cnb-note" style="left:${i.x}px;top:${i.y}px;width:${i.w}px"><div class="cnb-text cd-text">${await noteHtml(o.classId, notes[i.id])}</div></div>` : '';
   }));
   const lined = o.lines && look.lines, colour = o.lines && !o.mono && /^#[0-9a-f]{6}$/i.test(look.colour ?? '') ? look.colour! : '';

@@ -46,5 +46,5 @@ export async function liveActivityBytes(classRef){
   return bytes;
 }
 
-/** The pictures on a class notebook's pages, and the pages' earlier versions. The rules check the size each one gives. */
-export const notebookBytes = async (ref) => (await Promise.all(['nbMedia', 'nbVersionData'].map((c) => ref.collection(c).select('size').get()))).flatMap((s) => s.docs).reduce((n, d) => n + (Number(d.get('size')) || 0), 0);
+/** The pictures and files on a class notebook's pages, and the pages' earlier versions. The rules check the size each one gives. */
+export const notebookBytes = async (ref) => (await Promise.all(['nbMedia', 'nbFiles', 'nbVersionData'].map((c) => ref.collection(c).select('size').get()))).flatMap((s) => s.docs).reduce((n, d) => n + (Number(d.get('size')) || 0), 0);

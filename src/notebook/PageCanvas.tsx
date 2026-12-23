@@ -4,27 +4,32 @@ import type { Editor } from '@tiptap/react';
 import { colorOf } from '../collab/personColour';
 import { tell } from '../lib/ask';
 import { usePictureUrl, keepPicture } from './media';
+import { downloadFile, FILE_MAX, fileIcon, keepFile } from './files';
+import { fileKindName, sizeText } from '../lib/fileStore';
+import { UiIcon } from '../components/UiIcon';
+import { XmlElement } from 'yjs';
+import type { Picked } from '../media/MediaDialog';
 import { arrowHead, boxOf, inkPath, inLoop, touches, type Box } from './ink';
-import { blankText, useItems, useLook, usePeople, type Item, type PageDoc, type Person, type NoteItem, type PicItem, type ShapeItem } from './pageDoc';
+import { blankText, useItems, useLook, usePeople, type Item, type PageDoc, type Person, type FileItem, type InkItem, type NoteItem, type PicItem, type ShapeItem } from './pageDoc';
 import { NoteBox } from './NoteBox';
 import { Laser } from './Laser';
 import { showNames } from './cursors';
 import { firstLine, onRow, ROW, rowAt } from './rows';
-import { inkColour, type Tool } from './tools';
+import { inkColour, inkName, type Tool } from './tools';
 import type { Me, Page } from './data';
 
 export const TOP = 128; // the first note goes under the title and the date
 export const LEFT = 56;
 const WIDTH = 380;
-export type CanvasHandle = { newNote: () => void; addPicture: (file: Blob, alt?: string, credit?: string) => Promise<void>; removeSelected: () => void; fit: () => void };
+export type CanvasHandle = { newNote: () => void; addPicture: (file: Blob, alt?: string, credit?: string) => Promise<void>; addFile: (f: File) => Promise<void>; addSound: (p: Picked) => void; removeSelected: () => void; fit: () => void };
 
 const dateLine = (at: number) => new Date(at).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) + ', ' + new Date(at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
 const same = (a: string[], b: string[]) => a.length === b.length && a.every((x, i) => x === b[i]);
 
 export const PageCanvas = forwardRef<CanvasHandle, {
   classId: string; page: PageDoc; meta: Page; me: Me; writes: boolean; tool: Tool; zoom: number; setZoom: (z: number) => void; mayTitle: boolean;
-  onTitle: (t: string) => void; onEditor: (e: Editor | null) => void; onLink: () => void; onUploading: (d: 1 | -1) => void; onTool: (t: Tool) => void;
-}>(function PageCanvas({ classId, page, meta, me, writes, tool, zoom, setZoom, mayTitle, onTitle, onEditor, onLink, onUploading, onTool }, handle) {
+  onTitle: (t: string) => void; onEditor: (e: Editor | null) => void; onLink: () => void; onUploading: (d: 1 | -1) => void; onTool: (t: Tool) => void; /** A sound or video dropped on the page, to be added like any other. */ onSound?: (f: File) => void;
+}>(function PageCanvas({ classId, page, meta, me, writes, tool, zoom, setZoom, mayTitle, onTitle, onEditor, onLink, onUploading, onTool, onSound }, handle) {
   const items = useItems(page), look = useLook(page), people = usePeople(page);
   const scroller = useRef<HTMLDivElement>(null), sheet = useRef<HTMLDivElement>(null);
   const [active, setActive] = useState<string | null>(null);
@@ -136,6 +141,9 @@ export const PageCanvas = forwardRef<CanvasHandle, {
       e.preventDefault(); e.stopPropagation();
       const w = Math.max(only.k === 'note' ? 120 : 48, only.w + go[0]);
       page.patch({ [id]: only.k === 'pic' ? { w, h: Math.round((w * only.h) / only.w) } : { w } });
+    } else if (e.altKey && go && ids.length === 1 && only?.k === 'shape' && page.mayChange(only)) {
+      e.preventDefault(); e.stopPropagation();
+      page.patch({ [id]: { w: only.w + go[0], h: only.h + go[1] } });
     } else if (go) {
       e.preventDefault(); e.stopPropagation(); setSel(ids);
       moveBy(ids, go[0], now.current.lined && ids.some((x) => page.get(x)?.k === 'note') ? Math.sign(go[1]) * ROW * (e.shiftKey ? 3 : 1) : go[1]);
@@ -144,14 +152,25 @@ export const PageCanvas = forwardRef<CanvasHandle, {
     else if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); (sheet.current?.querySelector(`[data-note="${id}"] .cnb-text`) as HTMLElement | null)?.focus(); }
   }, [moveBy, page, removeItems]);
 
+  /** Where something new goes: at the top of what is showing, under anything already there, and into view. */
+  const nextSpot = useCallback((w: number, h: number) => {
+    const s = scroller.current!, z = now.current.zoom, x = Math.round(Math.max(LEFT, s.scrollLeft / z + LEFT));
+    let y = Math.round(Math.max(TOP, s.scrollTop / z + 96));
+    for (let under: Box | undefined, n = 0; n < 500; n++) {
+      under = page.all().filter((i) => i.k !== 'ink').map(box).find((b) => b.x < x + w && b.x + b.w > x && b.y < y + h && b.y + b.h > y - 8);
+      if (!under) break;
+      y = Math.round(under.y + under.h + 16);
+    }
+    window.setTimeout(() => { if ((y + h) * z > s.scrollTop + s.clientHeight) s.scrollTo({ top: (y + h + 24) * z - s.clientHeight, behavior: 'smooth' }); }, 60);
+    return { x, y };
+  }, [box, page]);
   // ------------------------------------------------------------------ pictures
   const addPicture = useCallback(async (file: Blob, alt = '', credit = '', to?: { x: number; y: number }) => {
     if (!writes) return;
     onUploading(1);
     try {
       const pic = await keepPicture(classId, me.uid, page.pid, file);
-      const w = Math.min(420, pic.w), s = scroller.current!, z = now.current.zoom;
-      const spot = to ?? { x: Math.max(LEFT, s.scrollLeft / z + LEFT), y: Math.max(TOP, s.scrollTop / z + 96) };
+      const w = Math.min(420, pic.w), spot = to ?? nextSpot(w, (w * pic.h) / pic.w);
       const id = page.add({ k: 'pic', x: Math.round(spot.x), y: Math.round(spot.y), w, h: Math.round((w * pic.h) / pic.w), src: pic.src, alt, credit });
       onTool({ k: 'type' }); setSel([id]);
       await pic.saved;
@@ -159,7 +178,29 @@ export const PageCanvas = forwardRef<CanvasHandle, {
       console.error('notebook picture', e);
       void tell('We couldn’t add that picture. Check your connection and try again.');
     } finally { onUploading(-1); }
-  }, [classId, me.uid, onTool, onUploading, page, writes]);
+  }, [classId, me.uid, nextSpot, onTool, onUploading, page, writes]);
+  // ------------------------------------------------------------------ sound, video and files (teachers)
+  const addFile = useCallback(async (f: File, to?: { x: number; y: number }) => {
+    if (!writes || !me.teacher) return;
+    if (f.size > FILE_MAX) return void tell(`“${f.name}” is ${sizeText(f.size)}. Files in a notebook can be up to ${sizeText(FILE_MAX)}. Put it in My Files and share it with your class instead.`);
+    const spot = to ?? nextSpot(320, 56);
+    onUploading(1);
+    try {
+      const kept = await keepFile(classId, me.uid, page.pid, f);
+      onTool({ k: 'type' }); setSel([page.add({ k: 'file', ...kept, x: Math.round(spot.x), y: Math.round(spot.y), w: 320, h: 56 })]);
+    } catch (e) { console.error('notebook file', e); void tell(`We couldn’t add “${f.name}”. Check your connection and your storage, then try again.`); }
+    finally { onUploading(-1); }
+  }, [classId, me, nextSpot, onTool, onUploading, page, writes]);
+  /** A sound or video stands in a note of its own, played by the same player as in a lesson. */
+  const addSound = useCallback((p: Picked) => {
+    const spot = nextSpot(p.kind === 'video' ? 480 : WIDTH, p.kind === 'video' ? 320 : 120), y = now.current.lined ? onRow(spot.y, true) : spot.y;
+    const id = page.add({ k: 'note', x: spot.x, y, w: p.kind === 'video' ? 480 : WIDTH }, { fill: (f) => {
+      const m = new XmlElement('media');
+      for (const [k, v] of Object.entries({ media: p.mediaId, archiveId: p.archiveId, kind: p.kind, title: p.title, scriptMode: 'none', plays: 0 })) m.setAttribute(k, v as string);
+      f.insert(0, [m, new XmlElement('paragraph')]);
+    } });
+    onTool({ k: 'type' }); setSel([id]);
+  }, [nextSpot, onTool, page]);
   const pictureBy = useCallback((files: File[], id: string) => {
     const i = page.get(id);
     files.forEach((f, n) => void addPicture(f, '', '', i ? { x: i.x + n * 24, y: i.y + box(i).h + 16 + n * 24 } : undefined));
@@ -188,7 +229,7 @@ export const PageCanvas = forwardRef<CanvasHandle, {
     const y = low ? low + 20 : TOP;
     makeNote(LEFT, now.current.lined ? onRow(y, true) : y);
   }, [box, makeNote, page]);
-  useImperativeHandle(handle, () => ({ newNote, addPicture, removeSelected: () => removeItems(now.current.sel), fit: () => fit() }), [newNote, addPicture, removeItems, fit]);
+  useImperativeHandle(handle, () => ({ newNote, addPicture, addFile, addSound, removeSelected: () => removeItems(now.current.sel), fit: () => fit() }), [newNote, addPicture, addFile, addSound, removeItems, fit]);
 
   // Zoom with Ctrl and the wheel, or two fingers, towards the pointer.
   const zoomAt = useCallback((z: number, cx: number, cy: number) => {
@@ -358,25 +399,35 @@ export const PageCanvas = forwardRef<CanvasHandle, {
   // The Tab key and a screen reader go down the page as it is seen. The order waits while something is being
   // written in or moved, so the focus is never taken away.
   const order = useRef<string[]>([]), hint = useId();
-  const boxes = items.filter((i): i is PicItem | NoteItem => i.k === 'pic' || i.k === 'note');
+  const boxes = items.filter((i): i is PicItem | NoteItem | FileItem => i.k === 'pic' || i.k === 'note' || i.k === 'file');
   if (!active && !sel.length && !drag) order.current = [...boxes].sort((a, b) => (Math.abs(a.y - b.y) > 24 ? a.y - b.y : a.x - b.x)).map((i) => i.id);
   const rank = (id: string) => { const n = order.current.indexOf(id); return n < 0 ? 1e6 : n; };
-  const inOrder = [...boxes].sort((a, b) => rank(a.id) - rank(b.id)), drawn = items.length - boxes.length;
+  const inOrder = [...boxes].sort((a, b) => rank(a.id) - rank(b.id)), drawn = items.filter((i): i is InkItem | ShapeItem => i.k === 'ink' || i.k === 'shape');
   return (
     <div className="cnb-view">
     <div ref={scroller} className={'cnb-scroll' + (tool.k === 'laser' ? ' is-pointing' : '') + (look.colour ? ' has-colour' : '')} style={{ ['--cnb-page' as string]: look.colour || undefined }} onKeyDown={escape}
       onDragOver={(e) => { if (writes && e.dataTransfer.types.includes('Files')) e.preventDefault(); }}
-      onDrop={(e) => { const files = [...e.dataTransfer.files].filter((f) => f.type.startsWith('image/')); if (!files.length || !writes) return; e.preventDefault(); const p = at(e); files.forEach((f, n) => void addPicture(f, '', '', { x: p.x + n * 24, y: p.y + n * 24 })); }}>
+      onDrop={(e) => {
+        const all = [...e.dataTransfer.files];
+        if (!all.length || !writes) return;
+        e.preventDefault();
+        const p = at(e), files = all.filter((f) => f.type.startsWith('image/')), rest = all.filter((f) => !files.includes(f)), sound = rest.find((f) => /^(audio|video)\//.test(f.type));
+        files.forEach((f, n) => void addPicture(f, '', '', { x: p.x + n * 24, y: p.y + n * 24 }));
+        if (rest.length && !me.teacher) return void tell('You can add pictures to the notebook. Ask your teacher to add other files.');
+        rest.filter((f) => f !== sound).forEach((f, n) => void addFile(f, { x: p.x, y: p.y + n * 72 }));
+        if (sound) onSound?.(sound);
+      }}>
       <div className="cnb-room" style={{ width: w * zoom, height: h * zoom }}>
         <div ref={sheet} className={'cnb-sheet' + (look.lines ? ` is-lined is-${look.lines}` : '')} style={{ width: w, height: h, transform: `scale(${zoom})` }} tabIndex={0} role="group"
           aria-label={`${meta.title || 'Untitled page'}.${writes ? ' Press Enter to write a note.' : ''}`} onPointerDown={pageDown} onClick={pageClick} onKeyDown={pageKey}>
           {lined && <div className="cnb-rules" style={{ top: firstLine(headEnd) }} />}
           <PageHead onEnd={setHeadEnd} meta={meta} may={mayTitle && writes} onTitle={onTitle} onDone={() => { if (!page.all().length) newNote(); }} />
           {inOrder.map((i) => (i.k === 'pic' ? <PicBox key={i.id} classId={classId} item={i} off={off(i.id)} size={widen?.id === i.id ? widen : i} chosen={sel.includes(i.id)} who={others.get(i.id)?.[0]} onDown={(e) => startMove(e, i.id)} hint={writes ? hint : undefined} onKey={(e) => itemKey(e, i.id)} />
+            : i.k === 'file' ? <FileBox key={i.id} classId={classId} item={i} off={off(i.id)} chosen={sel.includes(i.id)} who={others.get(i.id)?.[0]} onDown={(e) => startMove(e, i.id)} hint={writes ? hint : undefined} onKey={(e) => itemKey(e, i.id)} />
             : <NoteBox key={i.id} page={page} item={i} user={user} writes={writes} mayMove={writes && page.mayChange(i)} active={active === i.id} selected={sel.includes(i.id)} others={others.get(i.id) ?? NONE}
-            dx={off(i.id).dx} dy={off(i.id).dy} w={widen?.id === i.id ? widen.w : i.w} fresh={fresh === i.id} space={classId} lined={lined} onEditor={editing} onHeight={onHeight} onMove={startMove} onWiden={startWiden} hint={hint} onKey={itemKey} onLink={onLink} onPictures={pictureBy} />))}
+            dx={off(i.id).dx} dy={off(i.id).dy} w={widen?.id === i.id ? widen.w : i.w} fresh={fresh === i.id} space={classId} teacher={me.teacher} lined={lined} onEditor={editing} onHeight={onHeight} onMove={startMove} onWiden={startWiden} hint={hint} onKey={itemKey} onLink={onLink} onPictures={pictureBy} />))}
           <span id={hint} hidden>Arrow keys move it, with Shift for bigger steps. Alt with the left or right arrow makes it narrower or wider. Delete takes it away.</span>
-          {drawn > 0 && <p className="sr-only">{drawn === 1 ? '1 drawing on this page.' : `${drawn} drawings on this page.`}</p>}
+          {drawn.length > 0 && <Drawings list={drawn} box={box} off={off} writes={writes} onChoose={setSel} onKey={itemKey} />}
           {/* The highlighter's strokes are apart, so the words under them stay as dark as they were. */}
           <svg className="cnb-ink is-marks" width={w} height={h} aria-hidden="true">
             {items.map((i) => (i.k === 'ink' && i.m ? <g key={i.id} data-ink={i.id} transform={`translate(${off(i.id).dx + i.x} ${off(i.id).dy + i.y})`}><Stroke p={i.p} c={i.c} s={i.s} m /></g> : null))}
@@ -443,6 +494,45 @@ function PicBox({ classId, item, off, size, chosen, who, hint, onDown, onKey }: 
       {who && <span className="cnb-who">{who.name.split(' ')[0]}</span>}
       {url ? <img src={url} alt="" draggable={false} /> : <span className="cnb-pic-wait">{url === null ? 'We couldn’t load this picture.' : ''}</span>}
       {item.credit && <span className="cnb-credit">{item.credit}</span>}
+    </div>
+  );
+}
+
+/** The drawings by keyboard: one stop for the Tab key, however many strokes there are, and Page Up and Page Down from one to the next. */
+function Drawings({ list, box, off, writes, onChoose, onKey }: { list: (InkItem | ShapeItem)[]; box: (i: Item) => Box; off: (id: string) => { dx: number; dy: number }; writes: boolean; onChoose: React.Dispatch<React.SetStateAction<string[]>>; onKey: (e: React.KeyboardEvent, id: string) => void }) {
+  const [at, setAt] = useState(''), [here, setHere] = useState(false), last = useRef(0), hint = useId();
+  const down = [...list].sort((a, b) => { const p = box(a), q = box(b); return Math.abs(p.y - q.y) > 24 ? p.y - q.y : p.x - q.x; });
+  let n = down.findIndex((i) => i.id === at);
+  if (n < 0) n = Math.min(last.current, down.length - 1); // the one that was here has gone
+  last.current = n;
+  const now = down[n], b = box(now), o = off(now.id), said = `${now.k === 'shape' ? { line: 'Line', arrow: 'Arrow', rect: 'Rectangle', ellipse: 'Ellipse' }[now.f] : now.m ? 'Highlighter' : 'Pen stroke'}, ${inkName(now.c)}. Drawing ${n + 1} of ${down.length}`;
+  useEffect(() => { if (here) onChoose([now.id]); }, [here, now.id, onChoose]);
+  const key = (e: React.KeyboardEvent) => {
+    const to = e.key === 'PageDown' ? n + 1 : e.key === 'PageUp' ? n - 1 : e.key === 'Home' ? 0 : e.key === 'End' ? down.length - 1 : null;
+    if (to !== null) { e.preventDefault(); e.stopPropagation(); setAt(down[Math.max(0, Math.min(down.length - 1, to))].id); }
+    else if (writes && e.key !== 'Enter') { setAt(now.id); onKey(e, now.id); }
+  };
+  return <>
+    <div className="cnb-drawn" tabIndex={0} role="group" aria-roledescription="drawing" aria-label={said} aria-describedby={hint} style={{ left: b.x + o.dx, top: b.y + o.dy, width: b.w, height: b.h }}
+      onFocus={() => { setAt(now.id); setHere(true); }} onBlur={() => { setHere(false); onChoose((s) => (s.length === 1 && s[0] === now.id ? [] : s)); }} onKeyDown={key} />
+    <span id={hint} hidden>Page Up and Page Down go to the other drawings.{writes ? ' Arrow keys move it, with Shift for bigger steps. Alt with an arrow key makes a shape bigger or smaller. Delete takes it away.' : ''}</span>
+    <span className="sr-only" role="status">{here ? said : ''}</span>
+  </>;
+}
+
+function FileBox({ classId, item, off, chosen, who, hint, onDown, onKey }: { classId: string; item: FileItem; off: { dx: number; dy: number }; chosen: boolean; who?: Person; hint?: string; onDown: (e: RPointer) => void; onKey: (e: React.KeyboardEvent) => void }) {
+  const [busy, setBusy] = useState(false);
+  const get = async () => {
+    setBusy(true);
+    try { await downloadFile(classId, item); } catch (e) { console.error('notebook file', e); void tell('We couldn’t download that file just now. Check your connection and try again.'); } finally { setBusy(false); }
+  };
+  return (
+    <div className={'cnb-pic cnb-file' + (chosen ? ' is-selected' : '') + (who ? ' is-others' : '')} style={{ left: item.x, top: item.y, width: item.w, height: item.h, transform: off.dx || off.dy ? `translate(${off.dx}px, ${off.dy}px)` : undefined, ['--who' as string]: who?.color }}
+      tabIndex={0} role="group" aria-label={`File: ${item.name}`} aria-describedby={hint} onPointerDown={onDown} onKeyDown={(e) => { if (e.target === e.currentTarget) onKey(e); }}>
+      {who && <span className="cnb-who">{who.name.split(' ')[0]}</span>}
+      <UiIcon name={fileIcon(item.name)} size={24} />
+      <span className="cnb-file-name"><b>{item.name}</b><small>{fileKindName(item.name)} · {sizeText(item.bytes)}</small></span>
+      <button type="button" className="icon-btn" aria-label={`Download ${item.name}`} data-tip="Download" disabled={busy} onPointerDown={(e) => e.stopPropagation()} onClick={() => void get()}><UiIcon name="download" size={18} /></button>
     </div>
   );
 }
