@@ -12,6 +12,9 @@ import { TEXT_ALIGN, TextPane } from './TextPane';
 import { isOwn, SHORT_LIST, stylesOf } from './styles';
 import { setLayoutStep, undoLayout } from './word/paragraphStyle';
 import { setHeadNumbers, listNow, setListStart, setNumbering, setBullet } from './word/listStyles';
+import { CrossRefDialog } from './word/RefPane';
+import { addCaption, markEntry } from './word/refNodes';
+import { CAP_KINDS } from './refs';
 import { setBoxStyles } from './word/paragraphBox';
 import { BULLETS, HEAD_SCHEMES, LIST_TYPES, numberingCss, numbersOf, SCHEMES } from './numbering';
 import { DocLook } from './word/docLook';
@@ -560,6 +563,7 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
   // Paragraph styles: the paragraph you are in becomes the look of every paragraph of its kind.
   // What is set for the whole document is one step to undo, as a change to its text is.
   const stepLayout = (p: Partial<Layout>) => setLayoutStep(editor, session.doc, p);
+  const [refOpen, setRefOpen] = useState(false);
   const docLook = { headNumbers: layout.headNumbers ?? null, styles: layout.styles };
   const styles = styleActions(hf.editor ?? editor, session.doc, layout);
   const goBookmark = (id: string) => {
@@ -619,7 +623,7 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
       { id: 'page-break', run: go(() => { editor.chain().focus().insertContent({ type: 'docPageBreak' }).run(); }) },
       { id: 'section-break', run: go(() => { if (!insertDocumentSection(editor, layout.columns)) void tell('Place the cursor in a top-level paragraph to start a new section.'); }) },
       { id: 'footnote', run: go(() => { editor.chain().focus().insertContent({ type: 'footnote', attrs: { text: '' } }).run(); }) },
-      { id: 'table-of-contents', run: go(() => { editor.chain().focus().insertContent({ type: 'toc' }).run(); }) },
+      { id: 'table-of-contents', run: go(() => { editor.chain().focus().insertContent({ type: 'toc', attrs: { pages: true } }).run(); }) },
       { id: 'link', run: go(() => { if (editor.state.selection.empty) void tell('Select the words to link first.'); else setLinkOpen(true); }) },
       { id: 'bookmark', run: go(() => { editor.chain().focus().insertContent({ type: 'bookmark', attrs: { id: newBookmarkId(), label: editor.state.doc.textBetween(editor.state.selection.from, editor.state.selection.to).slice(0, 80) } }).run(); }) },
       { id: 'date', run: go(() => { editor.chain().focus().insertContent({ type: 'dateChip', attrs: { date: today() } }).run(); }) },
@@ -976,7 +980,7 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
       {paneOpen && <PaneResizer side="right" width={paneWidth} onWidth={(w) => panes.set('right', Math.max(PANE_WIDTHS.right, w))} onReset={() => panes.reset('right')} />}
       {docked && (writing
         ? <SettingsPane label="Side panel" first="Text" leave={() => writingIn?.view.focus()} off={!paneOpen} front={paneFront} also={{ name: `Comments${sugg.length + open.length ? ` (${sugg.length + open.length})` : ''}`, on: side !== 'none', pick: (on) => (on ? showNotes() : showText()), children: <div className="cd-side">{commentsBody()}</div> }}>
-            {(paneOpen || panels.moving) && side === 'none' && !(elTab.front && elTab.name !== null) && <TextPane editor={writingIn} layout={layout} setLayout={stepLayout} canEdit={eff === 'edit'} running={inRunning} paged={paged} styles={styles} />}
+            {(paneOpen || panels.moving) && side === 'none' && !(elTab.front && elTab.name !== null) && <TextPane editor={writingIn} layout={layout} setLayout={stepLayout} canEdit={eff === 'edit'} running={inRunning} paged={paged} styles={styles} onPickRef={() => setRefOpen(true)} />}
           </SettingsPane>
         : <SettingsPane label="Side panel" first="Comments" off front={paneFront}><div className="cd-side">{commentsBody()}</div></SettingsPane>)}
     </div>
@@ -1028,7 +1032,7 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
           </button>
         ) : null}
       </div>}
-      {page && writing && <span className="document-page-setup"><PageTools editor={editor} layout={{ ...layout, pageNumbers: hf.numbered }} setLayout={applySetup} part="setup" openRequest={pageSetupRequest} onRunning={eff === 'edit' && !locked ? () => void hf.write('header') : undefined} /></span>}
+      {page && writing && <span className="document-page-setup"><EditorClassContext.Provider value={{ classId: mediaSpace || classId, classmates: [] }}><PageTools editor={editor} layout={{ ...layout, pageNumbers: hf.numbered }} setLayout={applySetup} part="setup" openRequest={pageSetupRequest} onRunning={eff === 'edit' && !locked ? () => void hf.write('header') : undefined} /></EditorClassContext.Provider></span>}
       {page && writing && profileTeacher && <span className="document-citation"><CiteTool editor={editor} openRequest={citationRequest} /></span>}
       {page && inBar(<DocumentMenuBar editor={writingIn} menus={[
         { label: 'File', items: [
@@ -1104,7 +1108,17 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
             { label: 'Page numbers', icon: 'pageNumbers', keys: ['number the pages'], run: () => void hf.write('footer', true) },
           ] },
           { ...command('footnote', () => {}), disabled: !writing || inRunning, run: () => { editor.chain().focus().insertContent({ type: 'footnote', attrs: { text: '' } }).run(); } },
-          { label: 'Table of contents', icon: 'toc', disabled: !writing || inRunning, run: () => { editor.chain().focus().insertContent({ type: 'toc' }).run(); } },
+          { label: 'Endnote', icon: 'footnote', hint: keyLabel('Mod+Alt+D'), disabled: !writing || inRunning, keys: ['note at the end', 'sources'], run: () => { editor.chain().focus().insertContent({ type: 'footnote', attrs: { text: '', kind: 'end' } }).run(); } },
+          { label: 'Table of contents', icon: 'toc', disabled: !writing || inRunning, run: () => { editor.chain().focus().insertContent({ type: 'toc', attrs: { pages: true } }).run(); } },
+          { label: 'References', icon: 'bookmark', disabled: !writing || inRunning, items: [
+            { label: 'Caption', icon: 'labels', keys: ['table 1', 'figure 1', 'label'], run: () => { if (!addCaption(editor)) void tell('Place the cursor next to the table or picture, then choose Caption again.'); } },
+            { label: 'Cross-reference…', icon: 'link', keys: ['see table', 'see page', 'refer to'], run: () => setRefOpen(true) },
+            'sep',
+            ...CAP_KINDS.map((k) => ({ label: `List of ${k.toLowerCase()}s`, icon: 'toc' as const, run: () => { editor.chain().focus().insertContent({ type: 'toc', attrs: { of: k, pages: true } }).run(); } })),
+            'sep',
+            { label: 'Index entry', icon: 'bookmark', keys: ['mark a word for the index'], run: () => markEntry(editor) },
+            { label: 'Index', icon: 'toc', keys: ['words and page numbers'], run: () => { editor.chain().focus().insertContent({ type: 'toc', attrs: { of: 'index', pages: true } }).run(); } },
+          ] },
           { label: 'Tab', icon: 'tab', disabled: eff !== 'edit' || locked, run: () => { openTab(addTab(session.doc, undefined, tabId)); setNavCollapsed(false); } },
           'sep',
           { label: 'Date', icon: 'date', disabled: !writing, run: () => { writingIn.chain().focus().insertContent({ type: 'dateChip', attrs: { date: today() } }).run(); } },
@@ -1201,7 +1215,8 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
       <style>{stylesCss(layout.styles, `[data-doc-styles="${styleScope}"] .ProseMirror`, (c) => textColor(c) ?? c, { strong: true, muted: 'var(--doc-muted)' })}{numberingCss('.cd')}{viewing && stylesCss(layout.styles, `[data-doc-styles="${styleScope}"].cd-view`, (c) => textColor(c) ?? c, { strong: true, view: true, muted: 'var(--doc-muted)' })}</style>
       {charsOpen && <SpecialChars onPick={(c) => { writingIn.chain().focus().insertContent(c).run(); }} onClose={() => setCharsOpen(false)} />}
       {copyToast && <Toast message={copyToast} onDismiss={() => setCopyToast('')} />}
-      {personOpen && <PersonPicker anchor={personAnchor} people={Object.entries({ ...who, ...Object.fromEntries(people.filter(person => person.uid).map(person => [person.uid!, person])) }).map(([uid, person]) => ({ uid, name: person.name, color: person.color, online: people.some(current => current.uid === uid) }))} onPick={(person) => { setPersonOpen(false); const at = personTrigger.current; const insert = [{ type: 'personChip', attrs: { uid: person.uid, name: person.name, color: person.color } }, { type: 'text', text: ' ' }]; if (at !== null && at < editor.state.doc.content.size && editor.state.doc.textBetween(at, at + 1) === '@') editor.chain().focus().insertContentAt({ from: at, to: at + 1 }, insert).run(); else editor.chain().focus().insertContent(insert).run(); personTrigger.current = null; }} onClose={() => { setPersonOpen(false); personTrigger.current = null; editor.commands.focus(); }} />}
+      {refOpen && writing && <CrossRefDialog editor={editor} onClose={() => setRefOpen(false)} />}
+        {personOpen && <PersonPicker anchor={personAnchor} people={Object.entries({ ...who, ...Object.fromEntries(people.filter(person => person.uid).map(person => [person.uid!, person])) }).map(([uid, person]) => ({ uid, name: person.name, color: person.color, online: people.some(current => current.uid === uid) }))} onPick={(person) => { setPersonOpen(false); const at = personTrigger.current; const insert = [{ type: 'personChip', attrs: { uid: person.uid, name: person.name, color: person.color } }, { type: 'text', text: ' ' }]; if (at !== null && at < editor.state.doc.content.size && editor.state.doc.textBetween(at, at + 1) === '@') editor.chain().focus().insertContentAt({ from: at, to: at + 1 }, insert).run(); else editor.chain().focus().insertContent(insert).run(); personTrigger.current = null; }} onClose={() => { setPersonOpen(false); personTrigger.current = null; editor.commands.focus(); }} />}
       {page && documentTools.panel}
       {page && !docked && a11y.panel}
       {lineFocus.overlay}

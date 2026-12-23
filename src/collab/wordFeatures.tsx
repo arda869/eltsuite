@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
-import { numberJson, numbersOf } from './numbering';
-import { headNumbersOf, numbersKey } from './word/listStyles';
+import { listOf } from './refs';
+import { headList, listNodes, ListView } from './word/ListView';
+import { goTo, pagesOf, refsNow, useRefs } from './word/refNodes';
 import { Mark, Node, mergeAttributes, type Editor, type JSONContent } from '@tiptap/core';
 import { NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from '@tiptap/react';
 import { ParagraphFlow } from './paragraphFlow';
@@ -29,7 +30,7 @@ export const Subscript = Mark.create({
 // A footnote is a small number in the text; its words live with it. The numbers count up through
 // the document on screen (a CSS counter) and when downloaded or printed (numberFootnotes).
 function FootnoteView({ node, updateAttributes, editor, deleteNode }: NodeViewProps) {
-  const [open, setOpen] = useState(!node.attrs.text && editor.isEditable);
+  const [open, setOpen] = useState(!node.attrs.text && editor.isEditable), end = node.attrs.kind === 'end', what = end ? 'Endnote' : 'Footnote', small = what.toLowerCase();
   const [text, setText] = useState(String(node.attrs.text ?? ''));
   const ref = useRef<HTMLSpanElement>(null);
   useEffect(() => setText(String(node.attrs.text ?? '')), [node.attrs.text]);
@@ -45,17 +46,18 @@ function FootnoteView({ node, updateAttributes, editor, deleteNode }: NodeViewPr
   const save = () => { if (text !== node.attrs.text) updateAttributes({ text }); };
   return (
     <NodeViewWrapper as="span" className="doc-fn-wrap" contentEditable={false} ref={ref}>
-      <button type="button" className="doc-fn" title={node.attrs.text || 'Empty footnote'} aria-label={`Footnote: ${node.attrs.text || 'empty'}`} onClick={() => setOpen((v) => !v)} />
+      <button type="button" className={'doc-fn' + (end ? ' is-end' : '')} title={node.attrs.text || `Empty ${small}`} aria-label={`${what}: ${node.attrs.text || 'empty'}`} onClick={() => setOpen((v) => !v)} />
       {open && (
-        <span className="doc-fn-pop" role="dialog" aria-label="Footnote">
-          <b>Footnote</b>
-          <textarea ref={area} readOnly={!editor.isEditable} value={text} rows={3} placeholder="Write the footnote…" aria-label="Footnote text"
+        <span className="doc-fn-pop" role="dialog" aria-label={what}>
+          <b>{what}</b>
+          <textarea ref={area} readOnly={!editor.isEditable} value={text} rows={3} placeholder={`Write the ${small}…`} aria-label={`${what} text`}
             onChange={(e) => setText(e.target.value)} onBlur={save}
             onKeyDown={(e) => { if (e.key === 'Escape' || (e.key === 'Enter' && (e.metaKey || e.ctrlKey))) { e.preventDefault(); save(); setOpen(false); editor.commands.focus(); } }} />
           {editor.isEditable && (
             <span className="doc-fn-row">
               <button type="button" className="btn small-btn" onClick={() => { save(); setOpen(false); editor.commands.focus(); }}>Done</button>
-              <button type="button" className="btn small-btn ghost" onClick={() => { deleteNode(); editor.commands.focus(); }}>Remove footnote</button>
+              <button type="button" className="btn small-btn ghost" onClick={() => { deleteNode(); editor.commands.focus(); }}>Remove {small}</button>
+              <button type="button" className="btn small-btn ghost" onClick={() => updateAttributes({ kind: end ? 'foot' : 'end' })}>Make it {end ? 'a footnote' : 'an endnote'}</button>
             </span>
           )}
         </span>
@@ -68,42 +70,28 @@ export const Footnote = Node.create({
   group: 'inline',
   inline: true,
   atom: true,
-  addAttributes: () => ({ text: { default: '' } }),
+  addAttributes: () => ({
+    text: { default: '' },
+    // 'end': an endnote, listed after the text. `id` is there when a cross-reference points to it.
+    kind: { default: 'foot', parseHTML: (el) => (el.getAttribute('data-kind') === 'end' ? 'end' : 'foot'), renderHTML: (a) => (a.kind === 'end' ? { 'data-kind': 'end' } : {}) },
+    id: { default: '', parseHTML: (el) => el.getAttribute('data-id') ?? '', renderHTML: (a) => (a.id ? { 'data-id': a.id } : {}) },
+  }),
   parseHTML: () => [{ tag: 'sup[data-footnote]', getAttrs: (el) => ({ text: (el as HTMLElement).getAttribute('data-text') ?? '' }) }],
   renderHTML: ({ HTMLAttributes, node }) => ['sup', mergeAttributes(HTMLAttributes, { 'data-footnote': '', 'data-text': node.attrs.text })],
   renderText: () => '',
   addNodeView: () => ReactNodeViewRenderer(FootnoteView),
-  addKeyboardShortcuts() { return { 'Mod-Alt-f': () => this.editor.commands.insertContent({ type: this.name, attrs: { text: '' } }) }; },
+  addKeyboardShortcuts() { return { 'Mod-Alt-f': () => this.editor.commands.insertContent({ type: this.name, attrs: { text: '' } }), 'Mod-Alt-d': () => this.editor.commands.insertContent({ type: this.name, attrs: { text: '', kind: 'end' } }) }; },
 });
 
 // ---------------------------------------------------------------------------------- table of contents
-type Heading = { level: number; text: string; pos: number; num?: string };
-const headingsOf = (editor: Editor): Heading[] => {
-  const out: Heading[] = [], nums = numbersOf(editor.state.doc, headNumbersOf(editor)).heads;
-  editor.state.doc.descendants((n, pos) => { if (n.type.name !== 'heading' || Number(n.attrs.level) > 3) return; const text = n.textBetween(0, n.content.size, ' ', () => '').trim(); if (text) out.push({ level: Number(n.attrs.level) || 1, text, pos, num: nums.get(pos)?.label }); });
-  return out;
-};
-function TocView({ editor, selected }: NodeViewProps) {
-  const [heads, setHeads] = useState<Heading[]>(() => headingsOf(editor));
-  useEffect(() => {
-    const update = () => setHeads(headingsOf(editor));
-    // Also when the headings’ numbers are switched on or off.
-    const redrawn = ({ transaction: t }: { transaction: { getMeta: (k: typeof numbersKey) => unknown } }) => { if (t.getMeta(numbersKey)) update(); };
-    editor.on('update', update); editor.on('transaction', redrawn);
-    return () => { editor.off('update', update); editor.off('transaction', redrawn); };
-  }, [editor]);
-  const go = (h: Heading) => {
-    editor.chain().setTextSelection(h.pos + 1).run();
-    (editor.view.nodeDOM(h.pos) as HTMLElement | null)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  };
+function TocView({ editor, node, selected }: NodeViewProps) {
+  const of = listOf(node.attrs.of), read = () => { const refs = refsNow(editor), heads = of === 'headings' ? headList(refs) : [], nodes = listNodes(of, heads, refs); return { refs, heads, nodes }; };
+  const now = read(), wants = of === 'index' || !!node.attrs.pages;
+  const paged = useRefs(editor, () => (wants ? read().nodes.map((n) => pagesOf(editor.view, [n])) : [])).some(Boolean);
+  const name = of === 'index' ? 'Index' : of === 'headings' ? 'Table of contents' : `List of ${of.toLowerCase()}s`;
   return (
-    <NodeViewWrapper as="nav" className={'doc-toc' + (selected ? ' on' : '')} contentEditable={false} aria-label="Table of contents" data-drag-handle="">
-      <b className="doc-toc-h">Contents</b>
-      {heads.length ? (
-        <ol className="doc-toc-list">
-          {heads.map((h, i) => <li key={i} className={'lv' + h.level}><button type="button" onClick={() => go(h)}>{h.num && <span className="doc-toc-num">{h.num}</span>}{h.text}</button></li>)}
-        </ol>
-      ) : <p className="doc-toc-empty">Headings appear here. Use Heading 1, 2 or 3 in the text and the contents update as you write.</p>}
+    <NodeViewWrapper as="nav" className={'doc-toc' + (selected ? ' on' : '')} contentEditable={false} aria-label={name} data-drag-handle="">
+      <ListView of={of} heads={now.heads} refs={now.refs} paged={paged} pages={(n) => (wants ? pagesOf(editor.view, n) : null)} go={(n) => goTo(editor, n)} />
     </NodeViewWrapper>
   );
 }
@@ -112,25 +100,21 @@ export const TableOfContents = Node.create({
   group: 'block',
   atom: true,
   draggable: true,
+  // What it lists (headings unless it says so), and whether with page numbers: older ones have none.
+  addAttributes: () => ({
+    of: { default: null, parseHTML: (el) => { const v = el.getAttribute('data-of'); return v && listOf(v) !== 'headings' ? v : null; }, renderHTML: (a) => (a.of ? { 'data-of': a.of } : {}) },
+    pages: { default: null, parseHTML: (el) => el.getAttribute('data-pages') === 'true' || null, renderHTML: (a) => (a.pages ? { 'data-pages': 'true' } : {}) },
+  }),
   parseHTML: () => [{ tag: 'nav[data-toc]' }],
   renderHTML: ({ HTMLAttributes }) => ['nav', mergeAttributes(HTMLAttributes, { 'data-toc': '' })],
   addNodeView: () => ReactNodeViewRenderer(TocView),
 });
-// The headings a downloaded table of contents lists, from the document's JSON.
-export function tocEntries(doc: JSONContent, head: string | null = null): { level: number; text: string; num?: string; node: JSONContent }[] {
-  const out: { level: number; text: string; num?: string; node: JSONContent }[] = [], nums = numberJson(doc, head).heads;
-  const text = (n: JSONContent): string => n.type === 'text' ? n.text ?? '' : (n.content ?? []).map(text).join('');
-  const walk = (n: JSONContent) => { if (n.type === 'heading') { const t = text(n).trim(); if (t && !(Number(n.attrs?.level) > 3)) out.push({ level: Number(n.attrs?.level) || 1, text: t, num: nums.get(n)?.label, node: n }); } else (n.content ?? []).forEach(walk); };
-  walk(doc);
-  return out;
-}
-
 // Footnotes in reading order, numbered from 1, for downloads and printing.
 let footnoteNumbers = new WeakMap<JSONContent, number>();
 export function numberFootnotes(doc: JSONContent): { n: number; text: string }[] {
   footnoteNumbers = new WeakMap();
   const list: { n: number; text: string }[] = [];
-  const walk = (n: JSONContent) => { if (n.type === 'footnote') { footnoteNumbers.set(n, list.length + 1); list.push({ n: list.length + 1, text: String(n.attrs?.text ?? '') }); } (n.content ?? []).forEach(walk); };
+  const walk = (n: JSONContent) => { if (n.type === 'footnote' && n.attrs?.kind !== 'end') { footnoteNumbers.set(n, list.length + 1); list.push({ n: list.length + 1, text: String(n.attrs?.text ?? '') }); } (n.content ?? []).forEach(walk); };
   walk(doc);
   return list;
 }

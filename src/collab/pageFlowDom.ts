@@ -61,6 +61,8 @@ export function mapFlow(blocks: HTMLElement[], measureRect: (r: DOMRect) => Span
       for (const c of [...el.children] as HTMLElement[]) { if (!visible(c)) continue; add(c, first && (forcedBefore || el.hasAttribute('data-new-page')), first ? as ?? el : undefined); first = false; }
       return;
     }
+    // Endnotes go on from page to page, a note at a time.
+    if (el.matches('.doc-ends')) { const parts = [...el.children].flatMap((c) => (c.tagName === 'OL' ? [...c.children] : [c])) as HTMLElement[]; parts.forEach((c, i) => add(c, i === 0 && forcedBefore, i ? undefined : as ?? el)); return; }
     const span = measure(el);
     const forced = forcedBefore || el.matches('.doc-page-break, [data-doc-page-break]');
     const inner: Piece['inner'] = [];
@@ -99,7 +101,7 @@ export function mapFlow(blocks: HTMLElement[], measureRect: (r: DOMRect) => Span
   pieces.forEach((p, i) => {
     const before = pieces[i - 1];
     if (before) {
-      gaps.push({ end: before.span.bottom, start: p.span.top, ok: !before.flow.keepNext && !leads(before.el, p.el), forced: p.forced || p.flow.breakBefore });
+      gaps.push({ end: before.span.bottom, start: p.span.top, ok: !before.flow.keepNext && !leads(before.el, p.el) && !under(before.el, p.el), forced: p.forced || p.flow.breakBefore });
       targets.push({ kind: 'block', el: p.target });
     }
     for (const x of p.inner) { gaps.push(x.gap); targets.push(x.target); }
@@ -108,6 +110,8 @@ export function mapFlow(blocks: HTMLElement[], measureRect: (r: DOMRect) => Span
   return { gaps, targets, total };
 }
 
+// A caption under a picture, chart or table stays with it.
+const under = (el: HTMLElement, next: HTMLElement) => !!next.dataset.capKind && next.dataset.keepNext !== 'true' && !NOT_EXERCISE.test(el.tagName) && !el.matches('.para, .doc-section, section[data-doc-section], .toc, .doc-toc');
 // A short paragraph just before a table, list, picture or task: its instructions (leadsExercise).
 const NOT_EXERCISE = /^(P|H[1-6]|BLOCKQUOTE|HR)$/;
 function leads(el: HTMLElement, next: HTMLElement) {

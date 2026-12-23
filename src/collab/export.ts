@@ -1,7 +1,7 @@
 import { resolveTable, documentTableCss, tableHtml, type ResolvedCell, type TableLike } from '../lib/tableModel';
 import { cellWords, docxTable } from '../lib/tableDocx';
 import { COLLAB_ACCENT, TIMELINE_CSS, paperFontsCss } from '../lib/paperPieces';
-import { numberFootnotes, footnoteNumber, tocEntries } from './wordFeatures';
+import { numberFootnotes, footnoteNumber } from './wordFeatures';
 import { flowAttrs } from './paragraphFlow';
 import { flowOf, leadsExercise } from './pagination';
 import { stylesCss } from './documentLayout';
@@ -9,7 +9,10 @@ import { fieldMarks, fieldText, footerDistance, hasTabs, headerDistance, isEmpty
 import { layPages, needsLogo, runCss, runPaper, type RunPaper } from './runningPaper';
 export { needsLogo };
 import { indentsOf } from './DocumentStructure';
-import { headNumHtml, listTag, markHtml, paperCss, paperBlock, paperNumbers, preparePaper } from './word/paper';
+import { capHtml, endsHtml, headNumHtml, listHtml, listTag, markHtml, needsPages, paperRefs, paperCss, paperBlock, paperNumbers, preparePaper, refHtml } from './word/paper';
+import { hasExtras, hyphenCss, langOf, readWatermark } from './word/pageExtras';
+import { extrasDocx, wordMark } from './word/extrasDocx';
+import { fieldDocx, listDocx, planFields, wrapNote, wrapRef } from './word/fields';
 import { boxDocx, headNumbering, numberingOf, wordIndent, planWord, wordList, wordNumbering, wordStyleOf, wordStyles } from './word/text';
 import type { WsItem, WsTask } from '../lib/worksheet';
 import {studioDefinition} from './studioForms';
@@ -160,8 +163,8 @@ function inlineHtml(n: JSONContent, o: ExportOpts): string {
   if (n.type === 'docTab') return '<span class="doc-tab" style="white-space:pre">\t</span>';
   if (n.type === 'dateChip') return esc(chipDate(String(n.attrs?.date ?? '')));
   if (n.type === 'personChip') return '@' + esc(String(n.attrs?.name ?? ''));
-  if (n.type === 'bookmark') return '';
-  if (n.type === 'footnote') return `<sup class="fn-ref">${footnoteNumber(n) || ''}</sup>`;
+  const ref = refHtml(n); // word/paper
+  if (ref !== null) return ref;
   if (n.type === 'cite' && n.attrs?.src) return esc(inText(n.attrs.src, o.style, n.attrs.page, n.attrs.narrative, numOf(n.attrs.src)));
   if (n.type === 'ipa') return `<span class="ipa">/${esc(String(n.attrs?.text ?? ''))}/</span>`;
   if (n.type === 'stress') {
@@ -193,17 +196,12 @@ export function paperTable(n: JSONContent) {
 const paperPieceCss = () => `${paperFontsCss(typeof location === 'undefined' ? '' : location.origin)} .doc-worksheet { --accent: ${COLLAB_ACCENT}; } ${TIMELINE_CSS} .tl svg { display: block; width: 100%; height: auto; overflow: visible; }`;
 // What the plain exporter writes itself; anything else (text boxes, timelines, sound cards,
 // pronunciation marks) is printed as it looks on screen.
-const PLAIN_BLOCKS = new Set(['paragraph', 'heading', 'toc', 'footnote', 'bulletList', 'orderedList', 'listItem', 'taskList', 'taskItem', 'blockquote', 'table', 'tableRow', 'tableHeader', 'tableCell', 'image', 'refList', 'horizontalRule', 'text', 'hardBreak', 'cite', 'ipa', 'stress', 'sym', 'docPageBreak', 'docTab', 'docSection', 'dateChip', 'personChip', 'bookmark']);
+const PLAIN_BLOCKS = new Set(['paragraph', 'heading', 'toc', 'footnote', 'bulletList', 'orderedList', 'listItem', 'taskList', 'taskItem', 'blockquote', 'table', 'tableRow', 'tableHeader', 'tableCell', 'image', 'refList', 'horizontalRule', 'text', 'hardBreak', 'cite', 'ipa', 'stress', 'sym', 'docPageBreak', 'docTab', 'docSection', 'dateChip', 'personChip', 'bookmark', 'crossRef', 'indexEntry']);
 const PLAIN_MARKS = new Set(['bold', 'italic', 'underline', 'strike', 'superscript', 'subscript', 'textColor', 'highlight', 'definition', 'suggestIns', 'suggestDel', 'comment', 'link']);
 export function plainOnly(n: JSONContent): boolean {
   if (!PLAIN_BLOCKS.has(n.type ?? '')) return false;
   if ((n.marks ?? []).some((m) => !PLAIN_MARKS.has(m.type))) return false;
   return (n.content ?? []).every(plainOnly);
-}
-// The table of contents as it prints: the headings, indented by level.
-function tocHtml(doc: JSONContent, layout?: Layout) {
-  const list = tocEntries(doc, layout?.headNumbers);
-  return `<nav class="toc"><p class="toc-h"><b>Contents</b></p>${list.map((h) => `<p class="toc-l${h.level}" style="margin:0 0 1.5mm ${(h.level - 1) * 6}mm">${h.num ? `<span class="num">${esc(h.num)}</span> ` : ''}${esc(h.text)}</p>`).join('')}</nav>`;
 }
 // Footnotes, numbered, after the text (the numbers in the text match).
 function notesHtml(doc: JSONContent) {
@@ -219,14 +217,14 @@ function blockHtml(n: JSONContent, o: ExportOpts, doc: JSONContent, live?: Eleme
     case 'doc':
       return kids();
     case 'toc':
-      return tocHtml(doc, o.layout);
+      return listHtml(n); // word/paper
     case 'studioForm': {const a=n.attrs||{},f=studioDefinition(a.kind),ref=a.kind==='reading'?(a.reference?.title?piecesText(reference(a.reference as Source,o.style)):a.fields?.source||''):'';return '<section><h2>'+esc(String(a.title||f?.name||'Studio form'))+'</h2>'+(a.kind==='reading'?'<h3>Reference</h3><p>'+esc(String(ref))+'</p>':'')+(f?.fields||[]).map(([key,label])=>'<h3>'+esc(label)+'</h3><p>'+esc(String(a.fields?.[key]||'')).replaceAll('\n','<br>')+'</p>').join('')+(a.examples||[]).map((e:any)=>'<blockquote>'+esc(String(e.text||''))+'</blockquote><p>'+esc([e.source,e.location,e.licence].filter(Boolean).join(' · '))+'</p>').join('')+'</section>';}
     case 'docPageBreak':
       return '<div data-doc-page-break="" class="doc-page-break"></div>';
     case 'docSection':
       return `<section data-doc-section="" ${n.attrs?.orientation ? `data-orient="${n.attrs.orientation === 'landscape' ? 'landscape' : 'portrait'}"` : ''} ${n.attrs?.newPage ? 'data-new-page=""' : ''}${(['header', 'footer'] as const).map((k) => (n.attrs?.[k + 'Id'] ? ` data-${k}-id="${esc(String(n.attrs[k + 'Id']))}"` : '')).join('')} style="column-count:${Math.max(1, Math.min(3, Number(n.attrs?.columns) || 1))};column-gap:18pt;column-span:all;${n.attrs?.newPage ? 'break-before:page' : ''}">${kids()}</section>`;
     case 'paragraph':
-      return `<p${align(n)}${flowAttrs('paragraph', flowAttrsOf(n))}>${inl() || '&nbsp;'}</p>`;
+      return `<p${align(n)}${flowAttrs('paragraph', flowAttrsOf(n))}>${capHtml(n)}${inl() || '&nbsp;'}</p>`;
     case 'heading': {
       const l = Math.min(6, Math.max(1, Number(n.attrs?.level ?? 2)));
       const h = o.layout ? l : Math.min(6, l + 1); // on its own page a document's headings keep their levels, and its styles
@@ -284,6 +282,11 @@ export async function printDoc(json: JSONContent, title: string, o: ExportOpts =
   // Open synchronously so browser popup blocking does not consume the user's click.
   const w = window.open('', '_blank');
   if (!w) return;
+  await writePages(w, json, title, o, liveRoot);
+  if (!w.closed && w.document.documentElement.id === 'laid') w.setTimeout(() => w.print(), 50);
+}
+// Writes the document into a window as it prints, its pages laid out when they have to be.
+async function writePages(w: Window, json: JSONContent, title: string, o: ExportOpts, liveRoot?: Element | null) {
   await prepareDocumentPrint(json);
   o = layoutOptions(o);
   numberAll(json, o.style, o.layout);
@@ -293,7 +296,9 @@ export async function printDoc(json: JSONContent, title: string, o: ExportOpts =
   const words = wordCount(json);
   // Its headers and footers, on every page. The logo is only ever the organisation's own.
   const paper = o.layout ? await runPaper(o.layout, { title, author: o.author, space: o.space }) : null, heads = !!paper && Object.keys(paper.running).length > 0;
-  w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>${esc(title || 'Document')}</title>${needsApp ? `<base href="${location.origin}/">${appStyles()}` : ''}
+  // Laid out here first when it has headers or the text gives page numbers (word/paper).
+  const textHtml = `${blockHtml(json, o, json, live)}${endsHtml()}${keyHtml(json, o)}${notesHtml(json)}`, laid = heads || (!!paper && (needsPages(textHtml) || hasExtras(o.layout)));
+  w.document.write(`<!doctype html><html${langOf(o.layout) ? ` lang="${langOf(o.layout)}"` : ''}><head><meta charset="utf-8"><title>${esc(title || 'Document')}</title>${needsApp ? `<base href="${location.origin}/">${appStyles()}` : ''}
 <style>
 html, body { background: ${o.layout?.pageColour && /^#[0-9a-f]{6}$/i.test(o.layout.pageColour) ? o.layout.pageColour : '#fff'} !important; min-height: 0 !important; display: block !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 .live { margin: 0 0 3mm; } .live .ProseMirror { min-height: 0 !important; font: inherit; } .live * { break-inside: avoid; }
@@ -313,6 +318,7 @@ ${paperPieceCss()}
 h1 { font-size: ${o.size + 6}pt; margin: 0 0 6mm; text-align: center; } h2 { font-size: ${o.size + 3}pt; margin: 6mm 0 2mm; } h3 { font-size: ${o.size + 1}pt; margin: 5mm 0 2mm; } h4 { font-size: ${o.size}pt; font-style: italic; margin: 4mm 0 2mm; }
 p { margin: 0 0 3mm; } ul, ol { margin: 0 0 3mm; padding-left: 8mm; } blockquote { margin: 0 0 3mm 10mm; }
 table { border-collapse: collapse; width: 100%; margin: 3mm 0; } td, th { border: .5pt solid #666; padding: 1.5mm 2mm; vertical-align: top; text-align: left; } th { background: #f0f0f0; }
+${o.layout?.hyphenate ? hyphenCss('body') : ''}
 ${o.layout ? pageTextCss('body') : ''}
 ${paperCss('body')}
 ${stylesCss(o.layout?.styles, 'body', (c) => textColor(c) ?? c, { paragraphs: !o.layout })}
@@ -327,17 +333,31 @@ h1, h2, h3, h4, h5, h6, [data-keep-next="true"] { break-after: avoid; }
 thead { display: table-header-group; } thead tr:last-child { break-after: avoid; }
 .ref { padding-left: 12.7mm; text-indent: -12.7mm; } .ipa { font-family: 'Lucida Sans Unicode', 'Segoe UI', sans-serif; }
 .defn { color: #666; } .wc { color: #555; font-size: ${o.size - 1}pt; margin-top: 8mm; }
-</style></head><body>${o.title ? `<h1 class="doc-title">${esc(title || 'Document')}</h1>` : ''}${blockHtml(json, o, json, live)}${keyHtml(json, o)}${notesHtml(json)}${o.wordCount ? `<p class="wc">Word count: ${words} (without the reference list)</p>` : ''}
-<script>${tabScript(o.layout?.tabs ?? [])}${heads ? '' : `setTimeout(() => print(), ${needsApp ? 900 : 300});`}</script></body></html>`);
+</style></head><body>${o.title ? `<h1 class="doc-title">${esc(title || 'Document')}</h1>` : ''}${textHtml}${o.wordCount ? `<p class="wc">Word count: ${words} (without the reference list)</p>` : ''}
+<script>${tabScript(o.layout?.tabs ?? [])}${laid ? '' : `setTimeout(() => print(), ${needsApp ? 900 : 300});`}</script></body></html>`);
   w.document.close();
   // With headers and footers, the pages are laid out here first, as in the Pages view.
-  if (!paper || !heads || !w.document.body) return;
+  if (!paper || !laid || !w.document.body) return;
   await new Promise((r) => setTimeout(r, needsApp ? 900 : 100));
   try { await layPages(w, paper, (j) => runningHtml(j, o)); } catch (e) { console.error(e); }
-  if (!w.closed) w.setTimeout(() => w.print(), 50);
+  // It prints once its pages are ready.
+  w.document.documentElement.id = 'laid';
+}
+// The page numbers a document's contents, index and references give, as it prints: for the Word file.
+async function paperPages(json: JSONContent, title: string, o: ExportOpts): Promise<Map<string, string>> {
+  numberAll(json, o.style, o.layout);
+  if (!o.layout || !needsPages(blockHtml(json, o, json))) return new Map();
+  const frame = document.createElement('iframe');
+  frame.setAttribute('aria-hidden', 'true');
+  frame.style.cssText = 'position:fixed;left:-3000px;top:0;width:1200px;height:900px;border:0;visibility:hidden';
+  document.body.append(frame);
+  try {
+    await writePages(frame.contentWindow!, json, title, o);
+    return new Map([...frame.contentDocument!.querySelectorAll<HTMLElement>('[data-pages-for]')].map((h) => [h.dataset.pagesFor!, h.textContent ?? '']));
+  } catch (e) { console.error(e); return new Map(); } finally { frame.remove(); }
 }
 
-type Run = { text: string; footnote?: number; superScript?: boolean; subScript?: boolean; bold?: boolean; italics?: boolean; underline?: object; strike?: boolean; color?: string; shading?: object; font?: string; size?: number; field?: FieldKind; image?: JSONContent['attrs'] };
+type Run = { text: string; footnote?: number; /** word/text */ node?: JSONContent; superScript?: boolean; subScript?: boolean; bold?: boolean; italics?: boolean; underline?: object; strike?: boolean; color?: string; shading?: object; font?: string; size?: number; field?: FieldKind; image?: JSONContent['attrs'] };
 // Words with their bold, colour and size, as Word writes them.
 function marked(r: Run, marks: NonNullable<JSONContent['marks']>): Run {
   for (const m of marks) {
@@ -372,8 +392,8 @@ function runsOf(nodes: JSONContent[] | undefined, o: ExportOpts, out: Run[] = []
     else if (n.type === 'docTab') out.push({ text: '\t' });
     else if (n.type === 'dateChip') out.push({ text: chipDate(String(n.attrs?.date ?? '')) });
     else if (n.type === 'personChip') out.push({ text: '@' + String(n.attrs?.name ?? ''), bold: true });
-    else if (n.type === 'bookmark') { /* not printed */ }
-    else if (n.type === 'footnote') { if (footnoteNumber(n)) out.push({ text: '', footnote: footnoteNumber(n) }); }
+    else if (n.type === 'bookmark' || n.type === 'crossRef' || n.type === 'indexEntry') out.push({ text: '', node: n }); // word/text
+    else if (n.type === 'footnote') { if (footnoteNumber(n)) out.push({ text: '', footnote: footnoteNumber(n), node: n }); else out.push({ text: paperRefs.notes.get(n)?.label ?? '', superScript: true }); }
     else runsOf(n.content, o, out);
   }
   return out;
@@ -394,23 +414,25 @@ export async function downloadDocx(json: JSONContent, title: string, o: ExportOp
 export async function docxBlob(json: JSONContent, title: string, o: ExportOpts = EXPORT_DEFAULT, brand: BrandMark | null = null): Promise<Blob> {
   o = layoutOptions(o);
   await prepareDocumentPrint(json);
+  const pageNumbers = await paperPages(json, title, o); // word/text
   numberAll(json, o.style, o.layout);
+  planFields(json, pageNumbers); // word/text
   planWord(json, paperNumbers, o.layout); // word/text
   const D = await import('docx');
   const { Document, Packer, Paragraph, TextRun, HeadingLevel, AlignmentType, BorderStyle, ImageRun } = D;
   const sz = o.size * 2;
   const line = Math.round(o.spacing * 240);
   const al = (n: JSONContent) => ({ center: AlignmentType.CENTER, right: AlignmentType.RIGHT, justify: AlignmentType.JUSTIFIED }[n.attrs?.textAlign as string] ?? undefined);
-  const run = (r: Run, extra: Record<string, unknown> = {}) => (r.footnote ? new D.FootnoteReferenceRun(r.footnote) : r.text === '\t' ? new TextRun({ children: [new D.Tab()], font: r.font ?? o.font, size: r.size ?? sz } as never) : new TextRun({ ...r, font: r.font ?? o.font, size: r.size ?? sz, ...extra } as never));
+  const run = (r: Run, extra: Record<string, unknown> = {}) => (r.footnote ? wrapNote(D, r.node!, new D.FootnoteReferenceRun(r.footnote) as never) : r.node ? fieldDocx(D, r.node) : r.text === '\t' ? new TextRun({ children: [new D.Tab()], font: r.font ?? o.font, size: r.size ?? sz } as never) : new TextRun({ ...r, font: r.font ?? o.font, size: r.size ?? sz, ...extra } as never));
   // The tab stops set on the ruler, in twentieths of a point.
   const tabStops = (o.layout?.tabs ?? []).map((t) => ({ type: D.TabStopType.LEFT, position: Math.round(t * 15) }));
-  const para = (runs: Run[], opts: Record<string, unknown> = {}) => new Paragraph({ spacing: { after: 160, line }, ...(tabStops.length ? { tabStops } : {}), ...opts, children: runs.map((r) => run(r)) });
+  const para = (runs: Run[], opts: Record<string, unknown> = {}, n?: JSONContent) => new Paragraph({ spacing: { after: 160, line }, ...(tabStops.length ? { tabStops } : {}), ...opts, children: (n ? wrapRef(D, n, runs.map((r) => run(r)) as never) : runs.map((r) => run(r))) as never });
   // Line and page breaks, as Word keeps them: the same rules as the Pages view, Print and the PDF.
   const flowDocx = (type: string, attrs?: Record<string, unknown>) => { const f = flowOf(type, attrs); return { ...(f.keepNext ? { keepNext: true } : {}), ...(f.keepLines ? { keepLines: true } : {}), widowControl: f.widowControl, ...(f.breakBefore ? { pageBreakBefore: true } : {}) }; };
   // A paragraph's indents (px) in twips: the left edge, the first line or a hanging indent, the right edge.
   const indentOf = (n: JSONContent) => { const i = indentsOf(n.attrs); return i.left || i.first || i.right ? { indent: { left: Math.round(i.left * 15), right: Math.round(i.right * 15), ...(i.first < 0 ? { hanging: Math.round(-i.first * 15) } : i.first > 0 ? { firstLine: Math.round(i.first * 15) } : {}) } } : {}; };
   // A paragraph in a named style (word/text): the style says how it looks, and only what was set on its words is written on them.
-  const inStyle = (n: JSONContent, more: object = {}) => new Paragraph({ ...headNumbering(n), ...more, style: wordStyleOf(n, o.layout?.styles), ...(al(n) ? { alignment: al(n) } : {}), ...indentOf(n), ...boxDocx(D, n), ...flowDocx(n.type!, flowAttrsOf(n)), children: runsOf(n.content, o).map((r) => (r.footnote ? run(r) : r.text === '\t' ? new TextRun({ children: [new D.Tab()] }) : new TextRun({ ...r } as never))) });
+  const inStyle = (n: JSONContent, more: object = {}) => new Paragraph({ ...headNumbering(n), ...more, style: wordStyleOf(n, o.layout?.styles), ...(al(n) ? { alignment: al(n) } : {}), ...indentOf(n), ...boxDocx(D, n), ...flowDocx(n.type!, flowAttrsOf(n)), children: wrapRef(D, n, runsOf(n.content, o).map((r) => (r.node ? run(r) : r.text === '\t' ? new TextRun({ children: [new D.Tab()] }) : new TextRun({ ...r } as never))) as never) as never });
   type Block = InstanceType<typeof Paragraph> | InstanceType<typeof D.Table>;
   let out: Block[] = [];
   const sectionParts: { children: Block[]; columns: number; newPage: boolean; orient?: string | null; ids: RunIds }[] = [];
@@ -460,7 +482,7 @@ export async function docxBlob(json: JSONContent, title: string, o: ExportOpts =
         return;
       case 'paragraph':
         if (!list && wordStyleOf(n, o.layout?.styles)) { out.push(inStyle(n)); return; } // word/text
-        out.push(para(list?.kind === 'number' ? [{ text: `${list.i}. ` }, ...runsOf(n.content, o)] : runsOf(n.content, o), { alignment: al(n), ...indentOf(n), ...boxDocx(D, n), ...flowDocx('paragraph', flowAttrsOf(n)), ...(list?.kind === 'bullet' ? { bullet: { level: 0 } } : {}) }));
+        out.push(para(list?.kind === 'number' ? [{ text: `${list.i}. ` }, ...runsOf(n.content, o)] : runsOf(n.content, o), { alignment: al(n), ...indentOf(n), ...boxDocx(D, n), ...flowDocx('paragraph', flowAttrsOf(n)), ...(list?.kind === 'bullet' ? { bullet: { level: 0 } } : {}) }, n));
         return;
       case 'studioForm': {const a=n.attrs||{},f=studioDefinition(a.kind);out.push(para([{text:String(a.title||f?.name||'Studio form'),bold:true}]));if(a.kind==='reading'){out.push(para([{text:'Reference',bold:true}]));out.push(para([{text:String(a.reference?.title?piecesText(reference(a.reference as Source,o.style)):a.fields?.source||'')}]));}for(const [key,label] of f?.fields||[]){out.push(para([{text:label,bold:true}]));out.push(para([{text:String(a.fields?.[key]||'')}]));}for(const e of a.examples||[])out.push(para([{text:[e.text,e.source,e.location,e.licence].filter(Boolean).join(' · ')}]));return;}
       case 'docPageBreak':
@@ -481,18 +503,17 @@ export async function docxBlob(json: JSONContent, title: string, o: ExportOpts =
         newPage = false;
         return; }
       case 'toc':
-        out.push(new Paragraph({ spacing: { after: 120 }, children: [new TextRun({ text: 'Contents', bold: true, font: o.font, size: sz + 2 })] }));
-        for (const h of tocEntries(json, o.layout?.headNumbers)) out.push(new Paragraph({ spacing: { after: 60 }, indent: { left: (h.level - 1) * 360 }, children: [new TextRun({ text: (h.num ? h.num + ' ' : '') + h.text, font: o.font, size: sz })] }));
+        out.push(...listDocx(D, n, { font: o.font, size: sz, room: Math.round((o.layout ? pageMetrics(o.layout).w - pageMetrics(o.layout).m.left - pageMetrics(o.layout).m.right : 604) * 15) })); // word/text
         return;
       case 'heading': {
         if (wordStyleOf(n, o.layout?.styles)) { out.push(inStyle(n)); return; } // word/text
         const l = Number(n.attrs?.level ?? 2);
-        out.push(new Paragraph({ ...headNumbering(n), heading: l === 1 ? HeadingLevel.HEADING_1 : l === 2 ? HeadingLevel.HEADING_2 : HeadingLevel.HEADING_3, alignment: al(n), spacing: { before: 240, after: 120 }, ...flowDocx('heading', n.attrs), ...boxDocx(D, n), children: runsOf(n.content, o).map((r) => run({ ...r, bold: true }, { size: sz + (l === 1 ? 6 : l === 2 ? 3 : 1), color: '000000', italics: l === 3 || r.italics })) }));
+        out.push(new Paragraph({ ...headNumbering(n), heading: l === 1 ? HeadingLevel.HEADING_1 : l === 2 ? HeadingLevel.HEADING_2 : HeadingLevel.HEADING_3, alignment: al(n), spacing: { before: 240, after: 120 }, ...flowDocx('heading', n.attrs), ...boxDocx(D, n), children: wrapRef(D, n, runsOf(n.content, o).map((r) => run({ ...r, bold: true }, { size: sz + (l === 1 ? 6 : l === 2 ? 3 : 1), color: '000000', italics: l === 3 || r.italics })) as never) as never }));
         return;
       }
       case 'bulletList':
       case 'orderedList': {
-        if (wordList(n)) { for (const li of n.content ?? []) for (const [j, c] of (li.content ?? []).entries()) { if (c.type === 'paragraph') { const st = wordStyleOf(c, o.layout?.styles); out.push(st ? inStyle(c, j ? {} : { numbering: numberingOf(li) }) : para(runsOf(c.content, o), { alignment: al(c), ...boxDocx(D, c, false), ...flowDocx('paragraph', flowAttrsOf(c)), ...(j ? { indent: { left: wordIndent(li) } } : { numbering: numberingOf(li) }) })); } else await walk(c); } return; } // word/text
+        if (wordList(n)) { for (const li of n.content ?? []) for (const [j, c] of (li.content ?? []).entries()) { if (c.type === 'paragraph') { const st = wordStyleOf(c, o.layout?.styles); out.push(st ? inStyle(c, j ? {} : { numbering: numberingOf(li) }) : para(runsOf(c.content, o), { alignment: al(c), ...boxDocx(D, c, false), ...flowDocx('paragraph', flowAttrsOf(c)), ...(j ? { indent: { left: wordIndent(li) } } : { numbering: numberingOf(li) }) }, c)); } else await walk(c); } return; } // word/text
         let i = 0;
         for (const li of n.content ?? []) {
           i++;
@@ -533,6 +554,7 @@ export async function docxBlob(json: JSONContent, title: string, o: ExportOpts =
     }
   };
   await walk(json);
+  for (const e of paperRefs.end) out.push(para([{ text: e.label, superScript: true }, { text: ' ' + e.text }])); // endnotes until the merge with word-files, which writes Word’s own
   if (showKey(json, o)) {
     out.push(new Paragraph({ heading: HeadingLevel.HEADING_2, pageBreakBefore: true, spacing: { after: 200 }, children: [new TextRun({ text: 'Answer key', bold: true, font: o.font, size: sz + 3, color: '000000' })] }));
     for (const r of keyRowsFor(json)) out.push(new Paragraph({ spacing: { after: 100, line }, indent: { left: 900, hanging: 900 }, children: [new TextRun({ text: r.n + '\t', bold: true, font: o.font, size: sz, color: '66615B' }), new TextRun({ text: r.text, font: o.font, size: sz })] }));
@@ -545,11 +567,12 @@ export async function docxBlob(json: JSONContent, title: string, o: ExportOpts =
   const parts = sectionParts.length ? sectionParts : [{ children: [], columns: 1, newPage: true, ids: NO_IDS }];
   const heads = await wordRunning(D, paper, o, brand, parts);
   const numbers = paper && isNumbered(paper.running) ? { formatType: { n: D.NumberFormat.DECIMAL, a: D.NumberFormat.LOWER_LETTER, A: D.NumberFormat.UPPER_LETTER, i: D.NumberFormat.LOWER_ROMAN, I: D.NumberFormat.UPPER_ROMAN }[paper.layout.numberFormat ?? 'n'] } : null;
-  const doc = new Document({
+  const extras = extrasDocx(D, o.layout); // word/page extras: a border, line numbers, hyphens, the language
+  const doc = new Document({ ...extras.settings,
     title: title || 'Document', ...(o.author ? { creator: o.author } : {}), ...(o.layout?.evenDifferent ? { evenAndOddHeaderAndFooters: true } : {}),
     ...(notes.length ? { footnotes: Object.fromEntries(notes.map((f) => [f.n, { children: [new Paragraph({ children: [new TextRun({ text: f.text, font: o.font, size: sz - 4 })] })] }])) } : {}),
-    styles: { default: { document: { run: { font: o.font, size: sz } } }, paragraphStyles: wordStyles(D, o, o.layout, hex) }, ...wordNumbering(D), // word/text
-    sections: parts.map((part, i) => ({ properties: { type: part.newPage ? D.SectionType.NEXT_PAGE : D.SectionType.CONTINUOUS, column: { count: part.columns, space: 360 }, page: { ...(metrics ? { size: { width: Math.round(Math.min(metrics.w, metrics.h) * 15), height: Math.round(Math.max(metrics.w, metrics.h) * 15), orientation: (part.orient ?? o.layout!.orientation) === 'landscape' ? D.PageOrientation.LANDSCAPE : D.PageOrientation.PORTRAIT } } : {}), margin: { top: metrics ? Math.round(metrics.m.top * 15) : 1440, bottom: metrics ? Math.round(metrics.m.bottom * 15) : 1440, left: metrics ? Math.round(metrics.m.left * 15) : 1440, right: metrics ? Math.round(metrics.m.right * 15) : 1440, ...(o.layout ? { header: Math.round(headerDistance(o.layout) * 15), footer: Math.round(footerDistance(o.layout) * 15) } : {}) }, ...(numbers ? { pageNumbers: { ...numbers, ...(i === 0 ? { start: startOf(paper!.layout) } : {}) } } : {}) }, ...(i === 0 && o.layout?.firstDifferent ? { titlePage: true } : {}) }, ...heads[i], children: part.children })),
+    styles: { default: { document: { run: { font: o.font, size: sz, ...extras.run } } }, paragraphStyles: wordStyles(D, o, o.layout, hex) }, ...wordNumbering(D), // word/text
+    sections: parts.map((part, i) => ({ properties: { ...extras.section, type: part.newPage ? D.SectionType.NEXT_PAGE : D.SectionType.CONTINUOUS, column: { count: part.columns, space: 360 }, page: { ...extras.page, ...(metrics ? { size: { width: Math.round(Math.min(metrics.w, metrics.h) * 15), height: Math.round(Math.max(metrics.w, metrics.h) * 15), orientation: (part.orient ?? o.layout!.orientation) === 'landscape' ? D.PageOrientation.LANDSCAPE : D.PageOrientation.PORTRAIT } } : {}), margin: { top: metrics ? Math.round(metrics.m.top * 15) : 1440, bottom: metrics ? Math.round(metrics.m.bottom * 15) : 1440, left: metrics ? Math.round(metrics.m.left * 15) : 1440, right: metrics ? Math.round(metrics.m.right * 15) : 1440, ...(o.layout ? { header: Math.round(headerDistance(o.layout) * 15), footer: Math.round(footerDistance(o.layout) * 15) } : {}) }, ...(numbers ? { pageNumbers: { ...numbers, ...(i === 0 ? { start: startOf(paper!.layout) } : {}) } } : {}) }, ...(i === 0 && o.layout?.firstDifferent ? { titlePage: true } : {}) }, ...heads[i], children: part.children })),
   });
   return Packer.toBlob(doc);
 }
@@ -608,7 +631,7 @@ async function wordRunning(D: typeof import('docx'), paper: RunPaper | null, o: 
     const strong = cell?.bold || n.type === 'heading', content = strong ? (n.content ?? []).map((c) => (c.type === 'text' ? { ...c, marks: [...(c.marks ?? []), { type: 'bold' }] } : c)) : n.content;
     return [new Paragraph({ spacing: { after: 0, line }, alignment: hasTabs(n) ? undefined : alignOf(n) ?? cell?.align, ...(bullet ? { bullet: { level: 0 } } : {}), ...(hasTabs(n) ? { tabStops: [{ type: D.TabStopType.CENTER, position: Math.round(width / 2) }, { type: D.TabStopType.RIGHT, position: Math.round(width) }] } : {}), children: await runs(content, cell?.color) })];
   };
-  const any = !!branded.length || Object.values(running).some((j) => !isEmptyRun(j));
+  const mark = readWatermark(layout.watermark), any = !!mark || !!branded.length || Object.values(running).some((j) => !isEmptyRun(j));
   const slots = (part: 'header' | 'footer'): [string, Slot][] => [['default', part], ...(layout.firstDifferent ? [['first', `${part}First`] as [string, Slot]] : []), ...(layout.evenDifferent ? [['even', `${part}Even`] as [string, Slot]] : [])];
   const out: (typeof none)[] = [];
   let last = '';
@@ -616,6 +639,7 @@ async function wordRunning(D: typeof import('docx'), paper: RunPaper | null, o: 
     const wide = (part.orient ?? layout.orientation) === 'landscape' ? Math.max(m.w, m.h) : Math.min(m.w, m.h), width = (wide - m.m.left - m.m.right) * 15, same = JSON.stringify([part.ids, width]);
     if (!any || same === last) { out.push(none); continue; }
     last = same;
+    const draw = await wordMark(D, layout, paper.mark, wide, wide === m.w ? m.h : m.w); // word/page extras
     const make = async (which: 'header' | 'footer') => {
       const all: Record<string, object> = {};
       for (const [k, slot] of slots(which)) {
@@ -623,6 +647,7 @@ async function wordRunning(D: typeof import('docx'), paper: RunPaper | null, o: 
         for (const b of running[runKey(slot, part.ids[which])]?.content ?? []) kids.push(...(await build(b, width)));
         // Word wants a paragraph last, and shows the section before when there is nothing at all.
         if (!kids.length || kids[kids.length - 1] instanceof Table) kids.push(new Paragraph({ children: [] }));
+        if (draw && which === 'header') (kids.find((x) => x instanceof Paragraph) as InstanceType<typeof Paragraph>).addChildElement(draw() as never);
         all[k] = which === 'header' ? new Header({ children: kids }) : new Footer({ children: kids });
       }
       return all;
@@ -640,5 +665,5 @@ export const docBodyHtml = (json: JSONContent, title: string, o: ExportOpts = EX
   o = layoutOptions(o);
   numberAll(json, o.style, o.layout);
   const style = `font-family:${cssString(o.font)}${o.layout ? ', Georgia, serif' : ''};font-size:${o.size}pt;line-height:${o.spacing};column-count:${o.layout?.columns ?? 1};column-gap:18pt`;
-  return `<style>${o.layout ? pageTextCss('.pdfx .doc-export') : ''}${paperCss('.pdfx')}${stylesCss(o.layout?.styles, '.pdfx .doc-export', (c) => textColor(c) ?? c, { paragraphs: !o.layout })}${paperPieceCss()}.doc-worksheet .blank{display:inline-block;border-bottom:1px solid #333;min-width:3em;height:1em}.doc-worksheet .qn{margin-right:.5em}.doc-worksheet .stack{display:flex;gap:1em;flex-wrap:wrap}.doc-worksheet .line{display:block;height:1.5em;border-bottom:1px solid #777}.doc-page-break{height:0!important;min-height:0}.doc-page-break span{display:none}</style><div class="doc-export" style="${style.replace(/"/g, '&quot;')}">${o.title ? `<h1 class="doc-title">${esc(title || 'Document')}</h1>` : ''}${blockHtml(json, o, json)}${keyHtml(json, o)}${notesHtml(json)}</div>`;
+  return `<style>${o.layout?.hyphenate ? hyphenCss('.doc-export') : ''}${o.layout ? pageTextCss('.pdfx .doc-export') : ''}${paperCss('.pdfx')}${stylesCss(o.layout?.styles, '.pdfx .doc-export', (c) => textColor(c) ?? c, { paragraphs: !o.layout })}${paperPieceCss()}.doc-worksheet .blank{display:inline-block;border-bottom:1px solid #333;min-width:3em;height:1em}.doc-worksheet .qn{margin-right:.5em}.doc-worksheet .stack{display:flex;gap:1em;flex-wrap:wrap}.doc-worksheet .line{display:block;height:1.5em;border-bottom:1px solid #777}.doc-page-break{height:0!important;min-height:0}.doc-page-break span{display:none}</style><div class="doc-export" style="${style.replace(/"/g, '&quot;')}">${o.title ? `<h1 class="doc-title">${esc(title || 'Document')}</h1>` : ''}${blockHtml(json, o, json)}${endsHtml()}${keyHtml(json, o)}${notesHtml(json)}</div>`;
 };

@@ -1,3 +1,4 @@
+import { noLinesNow, setNoLines } from './word/PageExtras';
 import type { ReactNode } from 'react';
 import type { Editor } from '@tiptap/react';
 import { Glyph } from '../components/CommandIcons';
@@ -16,6 +17,8 @@ import { setFlow } from './paragraphFlow';
 import { markMixed, paragraphNow, setParagraph } from './textLook';
 import { StyleSection } from './word/StyleSection';
 import { ListSection } from './word/ListSection';
+import { CaptionSection, RefPane } from './word/RefPane';
+import { selectedNode } from './word/refNodes';
 import { BoxSection } from './word/BoxSection';
 import type { StyleActions } from './word/styleActions';
 import '../editor/table.css';
@@ -28,8 +31,9 @@ const LINES = [['', 'As the document'], ['1', 'Single'], ['1.15', '1.15'], ['1.5
 const FLOW = [['keepNext', 'Keep with next'], ['keepLines', 'Keep lines together'], ['widowControl', 'Widow and orphan control'], ['breakBefore', 'Start on a new page']] as const;
 const cm = (px: number) => Math.round((px / PX_PER_CM) * 100) / 100;
 
-export function TextPane({ editor, layout, setLayout, canEdit, running, paged, styles }: { editor: Editor; layout: Layout; setLayout: (p: Partial<Layout>) => void; /** Can change the whole document (not suggesting). */ canEdit: boolean; /** A header or footer is being written. */ running: boolean; paged: boolean; styles: StyleActions }) {
+export function TextPane({ editor, layout, setLayout, canEdit, running, paged, styles, onPickRef }: { /** Choose what a cross-reference points to. */ onPickRef: () => void;  editor: Editor; layout: Layout; setLayout: (p: Partial<Layout>) => void; /** Can change the whole document (not suggesting). */ canEdit: boolean; /** A header or footer is being written. */ running: boolean; paged: boolean; styles: StyleActions }) {
   const now = paragraphNow(editor, layout.styles);
+  if (selectedNode(editor, 'crossRef', 'indexEntry', 'footnote', 'toc')) return <div className="el-win in-tab text-pane"><div className="el-win-body"><div className="el-panel"><div className="el-panel-in tp-panel"><RefPane editor={editor} onPick={onPickRef} /></div></div></div></div>;
   if (!now) return <div className="el-win in-tab text-pane"><p className="hint text-pane-none">Click in some text to change how it looks.</p></div>;
   const tool = (id: EditorCommandId, run: () => void, on?: boolean) => <ToolButton key={id} label={commandName(id)} tip={commandTip(id)} on={on} onClick={run}><Glyph icon={EDITOR_COMMANDS[id].icon} /></ToolButton>;
   const mark = (id: 'bold' | 'italic' | 'underline' | 'strike' | 'superscript' | 'subscript') => tool(id, () => { editor.chain().focus().toggleMark(id).run(); }, editor.isActive(id));
@@ -75,10 +79,12 @@ export function TextPane({ editor, layout, setLayout, canEdit, running, paged, s
             <Amount label="By" aria="Special indent by" unit="cm" value={now.first === undefined ? undefined : cm(Math.abs(now.first))} max={20} step={0.25} disabled={first === 'none'} set={(v) => { const by = Math.round((v ?? 0) * PX_PER_CM); setParagraph(editor, (n) => { const i = indentsOf(n.attrs); return { indent: 0, indentPx: i.left, firstLine: (i.first < 0 ? -by : by) || null }; }); }} />
           </div>
         </PSection>
+        <CaptionSection editor={editor} />
         <ListSection editor={editor} layout={layout} setLayout={setLayout} canEdit={canEdit && !running} />
         <BoxSection editor={editor} />
         {paged && !running && <PSection title="Page flow">
           {FLOW.map(([k, label]) => <PCheck key={k} on={!!now.flow[k]} mixed={now.flow[k] === undefined} set={(on) => setFlow(editor, { [k]: on })}>{label}</PCheck>)}
+          {!!layout.lineNumbers && <PCheck on={!!noLinesNow(editor)} mixed={noLinesNow(editor) === undefined} set={(on) => setNoLines(editor, on)}>Leave out of the line numbers</PCheck>}
           {canEdit && <PSeg label="Columns" value={String(columns)} options={[['1', '1'], ['2', '2'], ['3', '3']]} set={(v) => { if (!sectionColumns(editor, Number(v))) setLayout({ columns: Number(v) }); }} />}
         </PSection>}
         </StyleSection>
