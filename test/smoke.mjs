@@ -6,6 +6,7 @@ async function blankTask(p){const gap=p.locator('.task-insert').last();await gap
 import {seedPeople} from './people-seed.mjs';
 import {documentChrome,highlightJourney} from './tuesday-latest.mjs';
 import {documentSharing} from './document-sharing.mjs';
+import {teachFile,teachFromHub,sessionInNoList} from './session-class-ui.mjs';
 import {roomsJourneys} from './rooms-journeys.mjs';
 import {standaloneLinksGone} from './standalone-links-gone.mjs';
 import {startPagesLook,startPagesFiles,startPagesTemplates} from './start-pages.mjs';
@@ -1599,6 +1600,9 @@ const J = {
     for (const p of [mia, leo]) await p.close();
     return s;
   },
+  'A lesson file taught live: the class screens, with a lesson code, guests, copies, a game, checking, the end and its history': async b => { const s = await session(b); await teachFile(s, BASE, { axe: (p, name) => axe(p, name, A11Y_FOUND) }); return s; },
+  'A Resource Hub activity taught live: copied to My Files, then the same class screens': async b => { const s = await session(b); await teachFromHub(s, BASE); return s; },
+  'A lesson file taught live is in no list of classes, search or admin page': async b => { const s = await session(b, { owner: true }); await sessionInNoList(s, BASE); return s; },
   'Teach live: every communicative activity fits its frame, with who is playing and what to do beside it': async b => {
     const s = await session(b);
     const demo = await s.p.evaluate(async () => {

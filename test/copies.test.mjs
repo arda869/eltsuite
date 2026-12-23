@@ -64,3 +64,10 @@ test('question ids become keys the database allows, and come back', () => {
   assert.equal(c.questionOf(c.answerKeyOf(id)), id);
   assert.deepEqual(c.readAnswers({ [c.answerKeyOf(id)]: { v: '[1,2]', b: 'x', t: 1 } }), { [id]: [1, 2] });
 });
+
+test('a pair with three people in it is called a group; a teacher’s own name stays', () => {
+  const sets = (name) => [{ id: 's1', name: 'Pairs', groups: [{ id: 'g1', name, members: ['mia', 'leo', 'ana'] }] }];
+  const named = (name) => c.copiesOf({ tasks: [], task: task({ interaction: 'groups' }), sets: sets(name), roster }).list[0].name;
+  assert.equal(named('Pair 1'), 'Group 1');
+  assert.equal(named('Pair work stars'), 'Pair work stars');
+});

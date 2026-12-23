@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { arrayRemove, arrayUnion, collection, deleteField, doc, getDocs, onSnapshot, query, updateDoc, where } from 'firebase/firestore';
 import { getFunctions, httpsCallable } from 'firebase/functions';
 import { app, db } from './firebase';
-import type { ClassDoc } from './classes';
+import { notSession, type ClassDoc } from './classes';
 
 // Co-teachers. The class owner invites another teacher by email. When that teacher signs in,
 // the invitation appears on their Classes page and they accept it, which adds them to the class.
@@ -80,7 +80,7 @@ export function useTeacherClasses(uid?: string | null) {
         // An empty local cache is not proof that this account has no classes.
         if (s.empty && s.metadata.fromCache) return;
         clearTimeout(slow);
-        setOwn(s.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<ClassDoc, 'id'>) })));
+        setOwn(s.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<ClassDoc, 'id'>) })).filter(notSession));
         setError('');
       },
       (e) => {
@@ -92,7 +92,7 @@ export function useTeacherClasses(uid?: string | null) {
     );
     const u2 = onSnapshot(query(collection(db, 'classes'), where('teacherIds', 'array-contains', uid)), { includeMetadataChanges: true }, (s) => {
       if (s.empty && s.metadata.fromCache) return;
-      setShared(s.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<ClassDoc, 'id'>) })));
+      setShared(s.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<ClassDoc, 'id'>) })).filter(notSession));
     }, () => setShared([]));
     return () => (u1(), u2(), clearTimeout(timer), clearTimeout(slow));
   }, [uid, attempt]);
@@ -110,7 +110,7 @@ export function useInvites(email?: string | null) {
   const [list, setList] = useState<ClassDoc[]>([]);
   useEffect(() => {
     if (!email) return;
-    return onSnapshot(query(collection(db, 'classes'), where('inviteEmails', 'array-contains', email.trim().toLowerCase())), (s) => setList(s.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<ClassDoc, 'id'>) }))), () => setList([]));
+    return onSnapshot(query(collection(db, 'classes'), where('inviteEmails', 'array-contains', email.trim().toLowerCase())), (s) => setList(s.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<ClassDoc, 'id'>) })).filter(notSession)), () => setList([]));
   }, [email]);
   return list;
 }
@@ -120,5 +120,5 @@ export async function allTeacherClasses(uid: string) {
   const seen = new Set<string>();
   const out: ClassDoc[] = [];
   for (const d of [...a.docs, ...(b?.docs ?? [])]) if (!seen.has(d.id)) (seen.add(d.id), out.push({ id: d.id, ...(d.data() as Omit<ClassDoc, 'id'>) }));
-  return out;
+  return out.filter(notSession);
 }

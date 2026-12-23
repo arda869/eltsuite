@@ -16,11 +16,13 @@ function docRef(path: string): any {
     get: () => snap(path),
     set: (v: Data, o?: { merge?: boolean; mergeFields?: string[] }) => setDoc(path, v, o),
     update: (v: Data) => fs.updateDoc(fs.doc({}, path) as never, v),
+    delete: () => fs.deleteDoc(fs.doc({}, path) as never),
     create: async (v: Data) => {
       if ((await snap(path)).exists) throw Error('Already exists');
       await fs.setDoc(fs.doc({}, path) as never, v);
     },
     collection: (c: string) => colRef(path + '/' + c),
+    listCollections: async () => [...new Set(Object.keys(JSON.parse(localStorage.getItem('mockfs') ?? '{}')).filter((k) => k.startsWith(path + '/')).map((k) => k.slice(path.length + 1).split('/')[0]))].map((c) => colRef(path + '/' + c)),
   };
 }
 async function setDoc(path: string, v: Data, o?: { merge?: boolean; mergeFields?: string[] }) {
@@ -42,8 +44,13 @@ async function setDoc(path: string, v: Data, o?: { merge?: boolean; mergeFields?
 }
 const colRef = (path: string): any => ({
   doc: (id?: string) => docRef(path + '/' + (id || Math.random().toString(36).slice(2, 12))),
-  where: (f: string, op: string, v: unknown) => ({ get: async () => wrap(await fs.getDocs(fs.query(fs.collection({}, path) as never, fs.where(f, op, v)))) }),
+  path,
+  where: (f: string, op: string, v: unknown) => narrowed(path, [[f, op, v]]),
   get: async () => wrap(await fs.getDocs(fs.collection({}, path) as never)),
+});
+const narrowed = (path: string, filters: [string, string, unknown][]): any => ({
+  where: (f: string, op: string, v: unknown) => narrowed(path, [...filters, [f, op, v]]),
+  get: async () => wrap(await fs.getDocs(fs.query(fs.collection({}, path) as never, ...(filters.map(([f, op, v]) => fs.where(f, op, v)) as never[])))),
 });
 const wrap = (s: unknown) => ({ docs: (s as { docs: { id: string; ref: { path: string }; data: () => Data }[] }).docs.map((d) => ({ id: d.id, ref: docRef(d.ref.path), data: () => d.data(), get: (key: string) => field(d.data(), key), exists: true })) });
 
@@ -51,6 +58,10 @@ export const adminDb = {
   getAll: (...refs: {path:string}[]) => Promise.all(refs.map(r=>snap(r.path))),
   doc: docRef,
   collection: colRef,
+  recursiveDelete: async (r: { path: string }) => {
+    const all = Object.keys(JSON.parse(localStorage.getItem('mockfs') ?? '{}')).filter((k) => k === r.path || k.startsWith(r.path + '/'));
+    for (const k of all) await fs.deleteDoc(fs.doc({}, k) as never);
+  },
   runTransaction: (fn: (tx: any) => Promise<unknown>) => fs.runTransaction({}, (raw: any) => fn({
     get: (r: { path: string }) => snap(r.path),
     getAll: (...refs: { path: string }[]) => Promise.all(refs.map(r => snap(r.path))),

@@ -1,7 +1,7 @@
 // Copies of a task while it is taught live. On their own, each learner has a copy; in groups, each group
 // shares one; as a whole class, everyone shares one. Everything here is worked out from the task, the
 // groups and the class list, so the teacher's screen and its tests agree.
-import { familyOf, resolveAccess, type GroupSet } from './groups';
+import { familyOf, resolveAccess, sizedName, type GroupSet } from './groups';
 import { interactionOf, type Interaction } from './interaction';
 import type { Response } from './questions';
 import type { Task } from './tasks';
@@ -62,7 +62,7 @@ export function copiesOf(o: Input): Copies {
     // A learner in two groups works in the first, as in the group activities.
     const people = g.members.map((id) => roster.find((p) => p.id === id)).filter((p): p is CopyPerson => !!p && !placed.has(p.id));
     people.forEach((p) => placed.add(p.id));
-    if (people.length) list.push(one(groupCopy(g.id), g.name, people));
+    if (people.length) list.push(one(groupCopy(g.id), sizedName(g.name, people.length), people));
   }
   // Nobody is left with nothing to do: a learner in no group has a copy of their own.
   return { way, list: [...list, ...roster.filter((p) => !placed.has(p.id)).map(alone)] };

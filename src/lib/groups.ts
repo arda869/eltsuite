@@ -48,11 +48,15 @@ function shuffled<T>(a: T[]) {
   return out;
 }
 // Random groups of a given size. Leftovers join the last groups, so there are no groups of one.
+/** “Pair 1” is “Group 1” once it has three or more in it. A name the teacher typed stays as it is. */
+export const sizedName = (name: string, size: number) => (size > 2 ? name.replace(/^Pair (\d+)$/, 'Group $1') : name);
 export function autoGroups(learnerIds: string[], size: number, prefix = 'Group'): Group[] {
   const ids = shuffled(learnerIds);
   const count = Math.max(1, Math.floor(ids.length / size));
   const groups: Group[] = Array.from({ length: count }, (_, i) => ({ id: gid(), name: `${prefix} ${i + 1}`, members: [] }));
   ids.forEach((id, i) => groups[i % count].members.push(id));
+  // An odd number leaves one “pair” with three people in it.
+  groups.forEach((g) => { g.name = sizedName(g.name, g.members.length); });
   return groups;
 }
 // Groups of similar level, from the learners' average scores (best first).

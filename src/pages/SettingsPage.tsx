@@ -11,6 +11,7 @@ import { answerOf, profileFieldsOf, saveProfileAnswer, useMyOrg, useTeacherProfi
 import { ProfileIcon } from '../components/ProfileIcons';
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
+import { notSession } from '../lib/classes';
 import { collection, doc, getDoc, onSnapshot, query, updateDoc, where } from 'firebase/firestore';
 import { auth, db, googleProvider } from '../lib/firebase';
 import { useAuth } from '../lib/auth';
@@ -157,8 +158,8 @@ export function SettingsPage() {
   useEffect(() => {
     if (!user || !teacher) return;
     const add = (ids: string[]) => setClassIds((cur) => [...new Set([...cur, ...ids])]);
-    const u1 = onSnapshot(query(collection(db, 'classes'), where('teacherId', '==', user.uid)), (s) => add(s.docs.map((d) => d.id)), () => {});
-    const u2 = onSnapshot(query(collection(db, 'classes'), where('teacherIds', 'array-contains', user.uid)), (s) => add(s.docs.map((d) => d.id)), () => {});
+    const u1 = onSnapshot(query(collection(db, 'classes'), where('teacherId', '==', user.uid)), (s) => add(s.docs.filter((d) => notSession(d.data())).map((d) => d.id)), () => {});
+    const u2 = onSnapshot(query(collection(db, 'classes'), where('teacherIds', 'array-contains', user.uid)), (s) => add(s.docs.filter((d) => notSession(d.data())).map((d) => d.id)), () => {});
     return () => (u1(), u2());
   }, [user, teacher]);
   useEffect(() => {

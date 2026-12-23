@@ -16,6 +16,7 @@ import { Fragment } from 'react';
 import { useAuth } from '../lib/auth';
 import { Mark } from './Wordmark';
 import { collection, onSnapshot, query, where } from 'firebase/firestore';
+import { notSession } from '../lib/classes';
 import { db } from '../lib/firebase';
 import { Avatar } from './avatars';
 import { AvatarPicker } from './AvatarPicker';
@@ -174,8 +175,8 @@ export function AccountMenu() {
   const [classIds, setClassIds] = useState<string[]>([]);
   useEffect(() => {
     if (!user || profile?.role !== 'teacher') return;
-    const u1 = onSnapshot(query(collection(db, 'classes'), where('teacherId', '==', user.uid)), (s) => setClassIds((cur) => [...new Set([...cur, ...s.docs.map((d) => d.id)])]), () => {});
-    const u2 = onSnapshot(query(collection(db, 'classes'), where('teacherIds', 'array-contains', user.uid)), (s) => setClassIds((cur) => [...new Set([...cur, ...s.docs.map((d) => d.id)])]), () => {});
+    const u1 = onSnapshot(query(collection(db, 'classes'), where('teacherId', '==', user.uid)), (s) => setClassIds((cur) => [...new Set([...cur, ...s.docs.filter((d) => notSession(d.data())).map((d) => d.id)])]), () => {});
+    const u2 = onSnapshot(query(collection(db, 'classes'), where('teacherIds', 'array-contains', user.uid)), (s) => setClassIds((cur) => [...new Set([...cur, ...s.docs.filter((d) => notSession(d.data())).map((d) => d.id)])]), () => {});
     return () => (u1(), u2());
   }, [user, profile?.role]);
   const ref = useRef<HTMLDivElement>(null);

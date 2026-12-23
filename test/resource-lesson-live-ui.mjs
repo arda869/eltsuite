@@ -153,7 +153,7 @@ try {
   if (screenshots) await teacher.screenshot({ path: `${screenshots}/live-lesson-file-layout-900.png` });
   await teacher.setViewportSize({ width: 1280, height: 850 });
   await openLessonMenu(teacher, 'Teach');
-  await teacher.getByRole('menuitem', { name: /Invite learners/ }).waitFor();
+  await teacher.getByRole('menuitem', { name: /^Teach live/ }).waitFor();
   await teacher.keyboard.press('Escape');
   await (await openLessonMenu(teacher, 'Tools')).getByRole('menuitem', { name: 'Use your own AI…', exact: true }).waitFor();
   await teacher.keyboard.press('Escape');
@@ -195,44 +195,20 @@ try {
   await teacher.setViewportSize({ width: 1280, height: 850 });
   if (screenshots) await teacher.screenshot({ path: `${screenshots}/live-lesson-file-entry.png` });
   await openLessonMenu(teacher, 'Teach');
-  await teacher.getByRole('menuitem', { name: /Invite learners/ }).click();
-  const invite = teacher.getByRole('dialog', { name: 'Invite learners live' });
-  await invite.getByText('482193', { exact: true }).waitFor();
-  assert.match(teacher.url(), /\/doc\/standalone-file/, 'invitation opens over the real file editor');
-  await invite.getByRole('img', { name: /QR code to join lesson/ }).waitFor();
-  const encodedLink = `${base}/lesson-join/482193`;
-  assert.equal(await invite.locator('.rll-invite-link span').innerText(), encodedLink, 'invitation displays the actual join route');
-  assert.match(await invite.getByRole('img', { name: /QR code to join lesson/ }).getAttribute('src') || '', /^data:image\/png;base64,/, 'invitation generates a QR image');
-  if (screenshots) await teacher.screenshot({ path: `${screenshots}/live-standalone-lesson-invite.png` });
-  await teacher.setViewportSize({ width: 390, height: 844 });
-  const mobileInvite = await invite.boundingBox();
-  assert.ok(mobileInvite && mobileInvite.x >= 0 && mobileInvite.x + mobileInvite.width <= 390, `invitation fits on a phone: ${JSON.stringify(mobileInvite)}`);
-  if (screenshots) await teacher.screenshot({ path: `${screenshots}/live-standalone-lesson-invite-mobile.png` });
-  await teacher.setViewportSize({ width: 1280, height: 850 });
-  // The production auth SDK persists sign-in across tabs. The local mock defaults
-  // to sessionStorage to isolate teacher/learner tabs, so opt this teacher into
-  // its cross-tab localStorage fallback before opening the projector tab.
-  await teacher.evaluate(() => localStorage.setItem('mockuid', 'teacher1'));
-  const projectorPage = context.waitForEvent('page');
-  await invite.getByRole('button', { name: 'Open the classroom screen and lobby' }).click();
-  const projector = await projectorPage;
-  await projector.getByRole('heading', { name: 'Join the lesson.' }).waitFor();
-  await projector.getByText('482193', { exact: true }).waitFor();
-  await projector.getByRole('img', { name: /QR code to join lesson/ }).waitFor();
-  assert.match(await projector.getByRole('img', { name: /QR code to join lesson/ }).getAttribute('src') || '', /^data:image\/png;base64,/, 'projector generates a QR image');
-  if (screenshots) await projector.screenshot({ path: `${screenshots}/live-standalone-lesson-projector.png` });
-  await projector.close();
-  await teacher.getByText('482193').waitFor();
-  assert.match(teacher.url(), /\/resource-hub\/lesson\/live\/file-run/);
+  // Teaching the file opens the class lesson screen, with its code (test/session-class-ui.mjs has the whole journey).
+  await teacher.getByRole('menuitem', { name: /^Teach live/ }).click();
+  await teacher.waitForURL('**/class/*/lesson/**');
+  await teacher.locator('.tb-code').waitFor();
+  if (screenshots) await teacher.screenshot({ path: `${screenshots}/live-standalone-lesson-class-screen.png` });
   await teacher.goto(`${base}/doc/class-origin-file`);
   await teacher.locator('.lesson-file-shell .task-list').waitFor();
   await openLessonMenu(teacher, 'Teach');
-  assert.equal(await teacher.getByRole('menuitem', { name: /Invite learners/ }).count(), 0);
+  assert.equal(await teacher.getByRole('menuitem', { name: /^Teach live/ }).count(), 0);
   await teacher.keyboard.press('Escape');
   await teacher.goto(`${base}/doc/legacy-file`);
   await teacher.locator('.lesson-file-shell .task-list').waitFor();
   await openLessonMenu(teacher, 'Teach');
-  assert.equal(await teacher.getByRole('menuitem', { name: /Invite learners/ }).count(), 0);
+  assert.equal(await teacher.getByRole('menuitem', { name: /^Teach live/ }).count(), 0);
   await teacher.keyboard.press('Escape');
   await teacher.evaluate(async () => {
     const { db } = await import('/src/lib/firebase.ts');
@@ -245,15 +221,9 @@ try {
   await teacher.goto(`${base}/doc/standalone-file`);
   await teacher.locator('.lesson-file-shell .task-frame .frame-inner').waitFor();
   await openLessonMenu(teacher, 'Teach');
-  // It still goes live (the game stays sealed for learners, see resource-lesson-live.mjs), and says so.
-  const blockedInvite = teacher.getByRole('menuitem', { name: /Invite learners/ });
-  assert.equal(await blockedInvite.isDisabled(), false, 'a standalone lesson with communicative cards can still go live');
-  // The Teach menu keeps its rows short; the note beside the lesson's controls says where games are played live.
-  const blockedReason = teacher.locator('.lf-live-limit');
-  assert.equal(await blockedReason.textContent(), 'Live games: teach from a Class lesson');
-  if (screenshots) await teacher.screenshot({ path: `${screenshots}/standalone-communicative-invite-blocked.png` });
-  assert.equal(await blockedReason.isVisible(), true, 'the full live limitation is visible beside the Lesson control');
-  assert.equal(await blockedReason.evaluate(el => el.scrollWidth <= el.clientWidth && el.scrollHeight <= el.clientHeight), true, 'the live limitation is not clipped');
+  // Games are played live too: the class lesson screen runs them, so there is no note about a limit.
+  assert.equal(await teacher.getByRole('menuitem', { name: /^Teach live/ }).isDisabled(), false, 'a standalone lesson with communicative cards can go live');
+  assert.equal(await teacher.locator('.lf-live-limit').count(), 0, 'no limit on live games');
   await teacher.keyboard.press('Escape');
   await teacher.getByRole('button', { name: 'As a learner', exact: true }).click();
   await teacher.locator('.lesson-file-shell .task-frame .ca-cue').waitFor();

@@ -8,7 +8,7 @@ import { learnerEmail, learnerPassword } from './learners';
 // copying this tab's sessionStorage depends on browser timing and can open the wrong account.
 
 const KEY = 'll.proxy';
-export type ProxyInfo = { email?: string; password?: string; token?: string; name: string; classId: string; path: string; signedIn?: boolean };
+export type ProxyInfo = { email?: string; password?: string; token?: string; name: string; classId: string; path: string; signedIn?: boolean; guest?: boolean; code?: string };
 
 export const isProxyTab = () => {
   try {
@@ -17,6 +17,8 @@ export const isProxyTab = () => {
     return false;
   }
 };
+// A learner who joined a live lesson with its code (lib/lessonSession.ts): signed in for this tab only.
+export const isGuestTab = () => !!readProxy()?.guest;
 export function readProxy(): ProxyInfo | null {
   try {
     return JSON.parse(sessionStorage.getItem(KEY) ?? 'null');
