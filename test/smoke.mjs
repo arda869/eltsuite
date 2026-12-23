@@ -3992,10 +3992,10 @@ const J = {
     const width=()=>p.locator('.center-col').first().evaluate(e=>e.getBoundingClientRect().width);
     const before=await width();
     await p.getByRole('button',{name:'Hide the task settings'}).click();
-    if(await p.locator('.lesson-layout > .task-side').first().isVisible())throw Error('The task settings stay on screen after Hide');
+    await p.locator('.lesson-layout > .task-side').first().waitFor({state:'hidden',timeout:2000}).catch(()=>{throw Error('The task settings stay on screen after Hide');});
     const mid=await width();if(mid<before+150)throw Error(`Hiding the settings only widened the task by ${mid-before}px`);
     await p.getByRole('button',{name:'Hide the task list'}).click();
-    if(await p.locator('.lesson-layout > .task-list').first().isVisible())throw Error('The task list stays on screen after Hide');
+    await p.locator('.lesson-layout > .task-list').first().waitFor({state:'hidden',timeout:2000}).catch(()=>{throw Error('The task list stays on screen after Hide');});
     if(await width()<mid+150)throw Error('Hiding the task list did not widen the task');
     await p.getByRole('button',{name:'Show the task settings'}).click();await p.getByRole('button',{name:'Show the task list'}).click();
     await p.locator('.lesson-layout > .task-side').first().waitFor();
@@ -5704,6 +5704,12 @@ const J = {
     await p.locator('.mode-btn').click();
     await p.getByRole('menuitemradio', { name: /Teaching/ }).click();
     await p.locator('.suite-topbar').getByRole('group', { name: 'Teaching tools' }).waitFor();
+    // With both side panes hidden, the buttons that bring them back show whole at the edges.
+    for (const what of ['the task list', 'the live answers']) await p.getByRole('button', { name: 'Hide ' + what, exact: true }).click();
+    await p.waitForTimeout(500);
+    const whole = await p.locator('.panel-toggle').evaluateAll(els => els.map(el => { const r = el.getBoundingClientRect(); return [r.left + 2, r.right - 2].every(x => el.contains(document.elementFromPoint(x, r.top + r.height / 2))); }));
+    if (whole.length !== 2 || whole.includes(false)) throw Error('While teaching, a button that shows a side pane is partly cut off: ' + JSON.stringify(whole));
+    for (const what of ['the task list', 'the live answers']) await p.getByRole('button', { name: 'Show ' + what, exact: true }).click();
     await p.locator('.frame-head').first().click({ position: { x: 4, y: 4 } });
     await p.keyboard.press('f');
     await p.locator('.lesson-layout.fullscreen').waitFor({ timeout: 5000 }).catch(() => { throw Error('F does not open full screen while teaching'); });

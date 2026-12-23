@@ -1,0 +1,23 @@
+/* The side panes of a lesson slide out past the edge and fade, and the task takes the room as they go
+   (PanelToggles.tsx adds .panels-moving while a pane opens or closes). */
+.panel-toggle > svg { transition: transform .24s cubic-bezier(.3, 0, .2, 1); }
+.panel-toggle > svg.is-turned { transform: rotate(180deg); }
+.lesson-layout.panels-moving > :is(.task-list, .task-side) {
+  transition: margin .24s cubic-bezier(.3, 0, .2, 1), opacity .2s ease, translate .24s cubic-bezier(.3, 0, .2, 1), display .24s allow-discrete;
+}
+.lesson-layout.no-left:not(.compact-panels) > .task-list { margin-left: calc(-1 * var(--lw, 220px)); opacity: 0; }
+.lesson-layout.no-right:not(.compact-panels) > .task-side { margin-right: calc(-1 * var(--rw, 260px)); opacity: 0; }
+.lesson-layout.no-right:not(.compact-panels) > .live-panel.rm-host { margin-right: calc(-1 * max(var(--rw, 260px), 372px)); }
+.lesson-layout.compact-panels.no-left > .task-list { translate: -24px 0; opacity: 0; }
+.lesson-layout.compact-panels.no-right > .task-side { translate: 24px 0; opacity: 0; }
+@starting-style {
+  .lesson-layout.panels-moving:not(.compact-panels) > .task-list { margin-left: calc(-1 * var(--lw, 220px)); opacity: 0; }
+  .lesson-layout.panels-moving:not(.compact-panels) > .task-side { margin-right: calc(-1 * var(--rw, 260px)); opacity: 0; }
+  .lesson-layout.panels-moving.compact-panels > .task-list { translate: -24px 0; opacity: 0; }
+  .lesson-layout.panels-moving.compact-panels > .task-side { translate: 24px 0; opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lesson-layout.panels-moving > :is(.task-list, .task-side), .panel-toggle > svg { transition: none; }
+}
+/* While teaching, the column cuts what runs over it above and below, but not the buttons at its sides. */
+:root .classes-shell .lesson-layout.teaching, :root .classes-shell .lesson-layout.teaching > .center-col { overflow: visible clip; }
