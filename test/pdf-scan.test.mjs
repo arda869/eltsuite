@@ -116,3 +116,36 @@ test('the page on the screen is read first, then those near it; a very long scan
   assert.equal(P.nextToRead([0, 1, ...all(100).map((k) => k + 80)], 40, [], false), null);
   assert.equal(P.nextToRead([0, 1, ...all(100).map((k) => k + 80)], 40, [], true), 80);
 });
+
+test('search reads a scanned page with its changed lines, and nothing is lost when a line isn’t found', () => {
+  const words = [...row('The cat sat', 60, 100), ...row('on the mat', 60, 130)], line = S.roughLine(0, S.linesOf(words, page)[0], page);
+  const edit = { k: 'scan', page: 0, line, runs: [{ t: 'The dog sat', s: -1 }] };
+  assert.equal(S.textNow('The cat\nsat\non the mat\n', [edit]).trim(), 'The dog sat on the mat');
+  assert.equal(S.textNow('Other words', [edit]), 'Other words\nThe dog sat');
+  assert.equal(S.textNow('The cat\nsat', []), 'The cat\nsat');
+});
+
+test('words read well turn with their page, and give the same lines to change; words read badly are read again', () => {
+  const words = [...row('The cat sat', 60, 100), ...row('on the mat', 60, 130)], side = { w: page.h, h: page.w }, had = S.scanBlocks(0, words, [], page);
+  const once = S.turnRead({ text: '', words, conf: 90 }, 1), back = S.turnRead(once, -1);
+  assert.equal(once.turn, 1); assert.equal(back.turn, 0);
+  assert.ok(once.words[0].x > 0.8 && once.words[0].h > once.words[0].w / 3);
+  back.words.forEach((w, i) => { for (const k of ['x', 'y', 'w', 'h']) assert.ok(Math.abs(w[k] - words[i][k]) < 0.0003); });
+  const now = S.scanBlocks(0, once.words, [], side, once.turn);
+  assert.deepEqual(now.map((b) => [b.text, b.view.turn]), had.map((b) => [b.text, 90]));
+  assert.ok(Math.abs(now[0].width - had[0].width) < 0.3);
+  assert.equal(S.turnRead({ text: '', words, conf: 35 }, 1), null);
+});
+
+test('a short line leans as the longer lines on its page do', () => {
+  const lean = (list, by) => list.map((w) => ({ ...w, y: w.y + ((w.x + w.w / 2) * page.w * Math.tan((by * Math.PI) / 180)) / page.h }));
+  const words = [...lean(row('Read the text then answer the questions', 60, 100), 9), ...lean(row('The end', 60, 200), 9)];
+  const [long, short] = S.scanBlocks(0, words, [], page);
+  assert.ok(Math.abs(long.scan.a - 9) < 0.4 && Math.abs(short.scan.a - 9) < 0.4, `${long.scan.a} ${short.scan.a}`);
+  assert.deepEqual([long.locked, short.locked], ['crooked', 'crooked']);
+});
+test('a badly read page offers words to click, not specks', () => {
+  const words = [...row('m', 60, 100), ...row('the train', 60, 200)];
+  assert.deepEqual(S.scanBlocks(0, words, [], page, 0, 36).map((b) => b.text), ['the train']);
+  assert.equal(S.scanBlocks(0, words, [], page, 0, 90).length, 2);
+});

@@ -8,6 +8,8 @@ import { tell } from '../lib/ask';
 import { newSharedDoc } from '../lib/sharedDocs';
 import { forgetPdf, loadOriginalPdf, loadPdf, openPdf, pageSizes, saveFilePdf, type PageSize } from './pdfData';
 import { copyEdits, moveEdits, takeEditsAlong } from './edit/records';
+import type { OcrWord } from './ocr';
+import { turnRead } from './edit/scan';
 import { follow, moveUnits, plan, stepOf, turnNote, type PageOp, type Paper, type Step, type Trail, type Unit } from './pagePlan';
 import { moveAb, type Ab } from './screen/abPlan';
 import { moveWords, type Words } from './screen/explain';
@@ -115,11 +117,15 @@ export async function changePages(editor: Editor, fileId: string, op: PageOp) {
     twins();
   }, FROM_PAGES);
   um?.stopCapturing();
-  // The words read from scans go with their pages; a turned page is read again later.
+  // The words read from scans go with their pages, and turn with them.
   const col = collection(db, 'sharedDocs', fileId, 'ocr'), all = await getDocs(col).catch(() => null);
   if (all?.docs.length) {
     const had = new Map(all.docs.map((d) => [Number(d.id.slice(1)), d.data()])), now = new Map<number, Record<string, unknown>>();
-    slots.forEach((s, to) => { if ('old' in s && had.has(s.old) && !step.turn?.[s.old] && !step.fresh?.includes(s.old)) now.set(to, had.get(s.old)!); });
+    slots.forEach((s, to) => { if (!('old' in s) || !had.has(s.old) || step.fresh?.includes(s.old)) return;
+      const data = had.get(s.old)!, dir = step.turn?.[s.old];
+      if (!dir) return void now.set(to, data);
+      try { const t = turnRead({ words: JSON.parse(String(data.words ?? '[]')) as OcrWord[], conf: Number(data.conf) || 0, turn: Number(data.turn) || 0 }, dir); if (t) now.set(to, { ...data, words: JSON.stringify(t.words), turn: t.turn }); } catch { /* damaged: read again */ }
+    });
     await Promise.all([...all.docs.filter((d) => !now.has(Number(d.id.slice(1)))).map((d) => deleteDoc(d.ref)), ...[...now].map(([n, data]) => setDoc(doc(col, 'p' + n), data))]);
   }
   void tidyVersions(fileId, next, originalOf(shared)).catch((e) => console.error('pdf versions', e));

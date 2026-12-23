@@ -1,3 +1,4 @@
+import { newWordsIn } from './searchNote';
 import { useEffect, useState } from 'react';
 import { collection, doc, onSnapshot, setDoc } from 'firebase/firestore';
 import type { PDFDocumentProxy } from 'pdfjs-dist';
@@ -13,7 +14,7 @@ import { scanEdits, wordsNow, wordsText, type Size } from './edit/scan';
 // them and nobody reads the same page twice.
 
 export type OcrWord = { t: string; x: number; y: number; w: number; h: number; c?: number }; // fractions of the page · c: how sure we are, out of 100, when that is under 80
-export type OcrPage = { text: string; words: OcrWord[]; conf: number };
+export type OcrPage = { text: string; words: OcrWord[]; conf: number; turn?: number }; // turn: quarter turns the page has had since it was read
 type Store = Record<number, OcrPage>;
 
 const ocrCol = (fileId: string) => collection(db, 'sharedDocs', fileId, 'ocr');
@@ -31,7 +32,7 @@ export function useOcr(fileId: string | undefined, src: string): Store {
       const next: Store = {};
       s.docs.forEach((d) => {
         const n = Number(d.id.replace(/^p/, ''));
-        try { if (Number.isInteger(n)) next[n] = { text: String(d.get('text') ?? ''), words: JSON.parse(String(d.get('words') ?? '[]')), conf: Number(d.get('conf')) || 0 }; } catch { /* a damaged page is read again */ }
+        try { if (Number.isInteger(n)) next[n] = { text: String(d.get('text') ?? ''), words: JSON.parse(String(d.get('words') ?? '[]')), conf: Number(d.get('conf')) || 0, turn: Number(d.get('turn')) || 0 }; } catch { /* a damaged page is read again */ }
       });
       byFile.set(src, next);
       setStore(next);
@@ -72,10 +73,13 @@ function getWorker(): Promise<Worker> {
   }).catch((e) => { worker = null; throw e; });
   return worker;
 }
+// Closed once the page it is on is done: closing it in the middle leaves the library talking to nobody.
+let job: Promise<unknown> = Promise.resolve();
 export async function stopOcr() {
   const w = worker;
   worker = null;
-  if (w) await (await w).terminate().catch(() => {});
+  await job;
+  if (w) await (await w.catch(() => null))?.terminate().catch(() => {});
 }
 
 // Read one page: drawn about 2,000 pixels wide (sharp enough for small print), then read.
@@ -96,10 +100,12 @@ export async function readPage(pdf: PDFDocumentProxy, n: number, stop?: AbortSig
 // Read a picture of a page (a scanned PDF page drawn above, or a Resource Hub kit page): the words
 // it shows and where each sits, as fractions of the picture.
 export async function readPicture(c: HTMLCanvasElement, stop?: AbortSignal): Promise<OcrPage> {
-  // A page being read can only be left by closing the reader, and then its answer never comes.
-  const left = new Promise<never>((_, no) => { const f = () => { no(new DOMException('Stopped', 'AbortError')); void stopOcr(); }; if (stop?.aborted) f(); else stop?.addEventListener('abort', f, { once: true }); });
+  // A page being read can't be left halfway, but nobody has to wait for it.
+  const left = new Promise<never>((_, no) => { const f = () => no(new DOMException('Stopped', 'AbortError')); if (stop?.aborted) f(); else stop?.addEventListener('abort', f, { once: true }); });
   left.catch(() => {});
-  const { data } = await Promise.race([getWorker().then((w) => w.recognize(c)), left]);
+  const read = getWorker().then((w) => w.recognize(c));
+  job = read.catch(() => {});
+  const { data } = await Promise.race([read, left]);
   const words = (data.words ?? [])
     .filter((w) => w.text.trim() && w.confidence > 30)
     .map((w) => ({ t: w.text, x: w.bbox.x0 / c.width, y: w.bbox.y0 / c.height, w: (w.bbox.x1 - w.bbox.x0) / c.width, h: (w.bbox.y1 - w.bbox.y0) / c.height, ...(w.confidence < 80 ? { c: Math.round(w.confidence) } : {}) }));
@@ -109,6 +115,7 @@ export async function readPicture(c: HTMLCanvasElement, stop?: AbortSignal): Pro
 
 export async function saveOcrPage(fileId: string, n: number, p: OcrPage) {
   await setDoc(doc(ocrCol(fileId), 'p' + n), { text: p.text.slice(0, 200_000), words: JSON.stringify(p.words).slice(0, 800_000), conf: p.conf, at: Date.now() });
+  newWordsIn(fileId);
 }
 
 // The words a scanner put under the picture of a page, as if we had read them: a piece of text at a

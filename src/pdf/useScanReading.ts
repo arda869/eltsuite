@@ -58,7 +58,7 @@ export function useScanReading({ fileId, src, rev, unread, cur, canEdit, hold, s
   useEffect(go, [go, left, cur, mode, hold, rev, canEdit]);
   useEffect(() => { awareness.on('change', go); return () => awareness.off('change', go); }, [awareness, go]);
   useEffect(() => { if (say !== 'done') return; const t = window.setTimeout(() => setSay(''), 8000); return () => window.clearTimeout(t); }, [say]);
-  useEffect(() => { live.current = true; return () => { live.current = false; quit.current?.abort(); awareness.setLocalStateField('pdfRead', null); }; }, [awareness]);
+  useEffect(() => { live.current = true; return () => { live.current = false; quit.current?.abort(); if (going.current) void stopOcr(); awareness.setLocalStateField('pdfRead', null); }; }, [awareness]);
   return {
     on, done, say, mode,
     long: unread.length > LONG && mode === 'auto',

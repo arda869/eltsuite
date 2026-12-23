@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import type * as Y from 'yjs';
 import { deleteDoc, doc, getDoc, setDoc } from 'firebase/firestore';
 import { db } from '../../lib/firebase';
+import { newWordsIn } from '../searchNote';
 import { movedEdits } from './moved';
 import type { PdfEdit, ScanEdit, TextEdit } from './types';
 
@@ -78,11 +79,12 @@ const inForce = (m: Y.Map<PdfEdit>, rev: number) => [...m.values()].filter((e) =
 export type EditStore = { save: (e: PdfEdit) => void; saveAll: (l: [string, PdfEdit | null][]) => void; remove: (id: string) => void; clear: () => void; stop: () => void };
 export function bindEdits(d: Y.Doc, fileId: string, revOf: () => number, by: string, write: boolean): EditStore {
   const src = 'file:' + fileId, m = editsMap(d);
-  let timer = 0, dirty = false;
+  let timer = 0, dirty = false, scans = false; // scans: words on a scanned page changed, which search reads
   const copy = () => {
     window.clearTimeout(timer);
     if (!dirty) return;
     dirty = false;
+    if (scans) { scans = false; newWordsIn(fileId); }
     const rev = revOf(), list = inForce(m, rev);
     (list.length ? setDoc(mirror(fileId), { rev, edits: JSON.stringify(list) }) : deleteDoc(mirror(fileId))).catch((e) => { console.error('pdf edits', e); dirty = true; });
   };
@@ -104,9 +106,10 @@ export function bindEdits(d: Y.Doc, fileId: string, revOf: () => number, by: str
     if (kept ? kept.rev !== rev || flat(had) !== flat(now) : now.length) { dirty = true; copy(); }
   }).catch(() => {});
   let wrote = false, later = 0;
-  const changed = (_: unknown, tr: Y.Transaction) => {
+  const changed = (ev: Y.YMapEvent<PdfEdit>, tr: Y.Transaction) => {
     read();
     if (!write) return;
+    if (tr.local && [...ev.changes.keys].some(([k, c]) => (m.get(k) ?? (c.oldValue as PdfEdit | undefined))?.k === 'scan')) scans = true;
     if (tr.local) { wrote = dirty = true; window.clearTimeout(timer); timer = window.setTimeout(copy, 1200); }
     if (wrote) { window.clearTimeout(later); later = window.setTimeout(check, 4000 + Math.random() * 2000); }
   };

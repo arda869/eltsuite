@@ -47,7 +47,7 @@ export function useTextEditing({ src, rev, pageCount, cur, active, store, editor
   const [hiddenIn, setHidden] = useState<Record<number, OcrWord[]>>({}); // words whoever scanned a page put under its picture
   const [looking, setLooking] = useState(''); // a line of a scan being looked at before it opens
   // The lines of a scan come from the words read on it (scan.ts), not from the page's own letters.
-  const pages = useMemo(() => Object.fromEntries(Object.entries(found).map(([n, p]) => { const words = p.kind === 'scan' ? ocr[+n]?.words ?? hiddenIn[+n] : undefined; return [n, words ? { ...p, conf: ocr[+n]?.conf ?? 100, read: true, blocks: scanBlocks(+n, words, scanEdits(edits, +n), { w: p.width, h: p.height }) } : p]; })) as Record<number, PageBlocks & { sig: string }>, [found, hiddenIn, ocr, edits]);
+  const pages = useMemo(() => Object.fromEntries(Object.entries(found).map(([n, p]) => { const words = p.kind === 'scan' ? ocr[+n]?.words ?? hiddenIn[+n] : undefined; return [n, words ? { ...p, conf: ocr[+n]?.conf ?? 100, read: true, blocks: scanBlocks(+n, words, scanEdits(edits, +n), { w: p.width, h: p.height }, ocr[+n]?.turn, ocr[+n]?.conf) } : p]; })) as Record<number, PageBlocks & { sig: string }>, [found, hiddenIn, ocr, edits]);
   const [problem, setProblem] = useState('');
   const [chosen, setChosen] = useState<Chosen | null>(null);
   const [draft, setDraft] = useState<Draft | null>(null);

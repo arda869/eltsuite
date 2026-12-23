@@ -42,7 +42,7 @@ export function FormatPanel({ te, onClose, onReadText, reading, onTextBox, onCle
           <div className="pte-say" role="status">
             {!here.read ? <p>{reading ? 'Reading the words on this scanned page… You can change them in a moment.' : 'This page is a scan: a picture of a page. Read the text first, then you can change its words.'}</p>
               : !here.blocks.length ? <p>We didn’t find any words on this page. To write something, put a text box on top.</p>
-              : <p>We couldn’t read this page well. It may be faint, crooked, in handwriting, or in a language we can’t read yet. We read English best. Click a line to type it again, or put a text box on top.</p>}
+              : <p>We couldn’t read this page well. It may be faint, crooked, on its side, in handwriting, or in a language we can’t read yet. We read English best. Click a line to type it again, or put a text box on top.</p>}
             {onClean && (here.conf ?? 100) < POOR && <p>Clean up a scan makes a grey or crooked page clear.</p>}
             <span className="pte-row">{onReadText && !here.read && !reading && <button type="button" className="btn small-btn primary" onClick={onReadText}>Read the text</button>}{onClean && <button type="button" className="btn small-btn" onClick={onClean}>Clean up a scan</button>}{onTextBox && <button type="button" className="btn small-btn" onClick={onTextBox}>Add a text box</button>}</span>
           </div>

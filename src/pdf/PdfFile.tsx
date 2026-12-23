@@ -574,7 +574,7 @@ function Inner({ d, canEdit, canComment, me, share, menuSlot, besideSlot, toolSl
             {exportError && <p className="pds-say bad" role="alert"><span>{exportError}</span><button type="button" onClick={() => setExportError('')}>Close</button></p>}
             {exportNote && <p className="pds-say pdff-reading" role="status"><span>{exportSkipping ? 'Finishing this page, then your download starts…' : exportNote}</span>{!exportSkipping && <button type="button" data-tip="Download with the pages read so far. The rest can’t be searched in this copy." onClick={() => { exportSkip.current = true; setExportSkipping(true); }}>Download now</button>}</p>}
             {busy && open !== 'arrange' && <p className="pds-say pdff-busy" role="status">{busy}</p>}
-            {canEdit && !open && !exportNote && !editingText && (reading.on !== null || reading.say || (reading.mode === 'off' && toRead.length > 0 && !noOcr)) && <ReadingNote r={reading} left={toRead.length} all={toRead.length === scanned?.length} close={() => { reading.close(); setNoOcr(true); }} />}
+            {canEdit && !open && !exportNote && !editingText && (reading.on !== null || reading.say || (reading.mode === 'off' && toRead.length > 0 && !noOcr)) && <ReadingNote change={pageEdit && !phone} r={reading} left={toRead.length} all={toRead.length === scanned?.length} close={() => { reading.close(); setNoOcr(true); }} />}
           </div>
         </div>
         {(side || drawer) && <aside className={'pds-side' + (side ? '' : ' over')} aria-label="Details">{panel ?? resting}</aside>}
@@ -622,7 +622,7 @@ function PdfSkeleton() {
   );
 }
 // Quietly, at the foot of the pages: the scanned pages being read. Nothing waits for it.
-function ReadingNote({ r, left, all, close }: { r: ScanReading; left: number; all: boolean; close: () => void }) {
+function ReadingNote({ r, change, left, all, close }: { r: ScanReading; change: boolean; left: number; all: boolean; close: () => void }) {
   const total = r.done + left;
   if (r.on !== null) return (
     <div className="pdff-ocr quiet">
@@ -634,10 +634,10 @@ function ReadingNote({ r, left, all, close }: { r: ScanReading; left: number; al
   );
   return (
     <div className="pdff-ocr" role="status">
-      <span>{r.say === 'done' ? 'You can now select, search and change the words on the scanned pages.'
+      <span>{r.say === 'done' ? `You can now ${change ? 'select, search and change' : 'select and search'} the words on the scanned pages.`
         : r.say === 'failed' ? 'We couldn’t read the scanned pages just now. Check your connection and try again. Your PDF is unchanged.'
         : r.say === 'stopped' ? `Stopped. ${left} ${left === 1 ? 'page isn’t' : 'pages aren’t'} read yet. You can carry on later.`
-        : all ? 'This PDF is a scan, so its words can’t be selected, searched or changed yet.' : `${left} ${left === 1 ? 'page is' : 'pages are'} scanned and not read yet.`}</span>
+        : all ? `This PDF is a scan, so its words can’t be ${change ? 'selected, searched or changed' : 'selected or searched'} yet.` : `${left} ${left === 1 ? 'page is' : 'pages are'} scanned and not read yet.`}</span>
       {left > 0 && r.say !== 'done' && <button type="button" className="btn small-btn primary" onClick={r.start}>{r.say === 'failed' ? 'Try again' : r.say === 'stopped' ? 'Carry on' : 'Read the text'}</button>}
       <button type="button" className="pds-ib" aria-label="Close this message" onClick={close}><Ic n="close" size={16} /></button>
     </div>

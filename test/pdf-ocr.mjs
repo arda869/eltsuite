@@ -1,4 +1,4 @@
-// A scanned PDF: Read the text (OCR, in the browser) gives it selectable words, and the download
+// A scanned PDF is read by itself (OCR, in the browser), which gives it selectable words, and the download
 // keeps the highlights and can be searched. Needs the dev server on 5197, as the other browser tests.
 import { chromium } from 'playwright';
 import assert from 'node:assert/strict';
@@ -44,12 +44,11 @@ const id = await p.evaluate(async (b64) => {
   const pages = await pageSizes(await openPdf(bytes)); const id = await newSharedDoc({ uid: 'teacher1', name: 'Arda' }, 'pdf', 'Travel stories (scan)'); await saveFilePdf(id, bytes, pages); return id;
 }, b64);
 await p.evaluate(id => { history.pushState({}, '', '/doc/' + id); dispatchEvent(new PopStateEvent('popstate')); }, id);
-await p.waitForTimeout(5000);
-await p.screenshot({ path: out.replace('.png', '-before.png') });
-const btn = p.getByRole('button', { name: 'Read the text' }); assert.equal(await btn.count(), 1, 'a scanned PDF offers to read its text');
-const t0 = Date.now(); await btn.click();
-await p.waitForTimeout(1500); await p.screenshot({ path: out.replace('.png', '-running.png') });
-await p.waitForFunction(() => /Done\.|couldn’t/.test(document.querySelector('.pdff-ocr')?.textContent || ''), null, { timeout: 120000 });
+const t0 = Date.now();
+await p.locator('.pdff-ocr').getByText('Reading the words on the scanned page…').waitFor({ timeout: 60000 });
+await p.screenshot({ path: out.replace('.png', '-running.png') });
+await p.waitForFunction(() => /You can now select|couldn’t/.test(document.querySelector('.pdff-ocr')?.textContent || ''), null, { timeout: 120000 });
+assert.match(await p.locator('.pdff-ocr').innerText(), /You can now select, search and change the words/);
 console.log('ocr secs', ((Date.now() - t0) / 1000).toFixed(1), await p.locator('.pdff-ocr').innerText());
 await p.waitForTimeout(1500);
 assert.ok(await p.locator('.ocr-word').count() > 40, 'the words are on the page');
@@ -97,7 +96,10 @@ const unread = await p.evaluate(async (b64) => {
   const pages = await pageSizes(await openPdf(bytes)); const id = await newSharedDoc({ uid: 'teacher1', name: 'Arda' }, 'pdf', 'Travel stories (scan, not read)'); await saveFilePdf(id, bytes, pages); return id;
 }, b64);
 await p.evaluate(id => { history.pushState({}, '', '/doc/' + id); dispatchEvent(new PopStateEvent('popstate')); }, unread);
-await p.getByRole('button', { name: 'Read the text' }).waitFor({ timeout: 30000 });
+// Reading is stopped at once, so the download has to do it.
+await p.locator('.pdff-ocr').getByRole('button', { name: 'Stop' }).click({ timeout: 60000 });
+await p.locator('.pdff-ocr').getByRole('button', { name: 'Carry on' }).waitFor();
+assert.equal(await p.locator('.ocr-word').count(), 0, 'it is not read yet');
 // A text box is drawn as a picture; its words go in as hidden text too.
 await p.getByRole('radio', { name: 'Text box', exact: true }).click();
 const sheet2 = await p.locator('.pdf-pagewrap').first().boundingBox();
@@ -121,7 +123,8 @@ const longId = await p.evaluate(async (b64) => {
   const pages = await pageSizes(await openPdf(bytes)); const id = await newSharedDoc({ uid: 'teacher1', name: 'Arda' }, 'pdf', 'A long scan'); await saveFilePdf(id, bytes, pages); return id;
 }, Buffer.from(await long.save()).toString('base64'));
 await p.evaluate(id => { history.pushState({}, '', '/doc/' + id); dispatchEvent(new PopStateEvent('popstate')); }, longId);
-await p.getByRole('button', { name: 'Read the text' }).waitFor({ timeout: 30000 });
+await p.locator('.pdff-ocr').getByRole('button', { name: 'Stop' }).click({ timeout: 60000 });
+await p.locator('.pdff-ocr').getByRole('button', { name: 'Carry on' }).waitFor();
 const dl3 = p.waitForEvent('download', { timeout: 180000 }); await p.getByRole('button', { name: /Download PDF/ }).click();
 await p.getByText(/Reading scanned page 1 of 6, so you can search the PDF/).waitFor({ timeout: 60000 });
 await p.screenshot({ path: out.replace('.png', '-reading.png') });
