@@ -3,6 +3,7 @@ import * as Y from 'yjs';
 import { ySyncPluginKey } from 'y-prosemirror';
 import { RtdbProvider } from '../collab/provider';
 import { pageKey, type Me } from './data';
+import { onRow } from './rows';
 
 // What is on one page: a Y.Doc of its own, so a large notebook opens one page at a time. Everything on the page
 // is in one map, `items`: notes (whose words are a shared text inside), pictures, shapes and strokes of the pen.
@@ -83,7 +84,13 @@ export class PageDoc {
     if (!quiet) this.undo.stopCapturing();
     this.doc.transact(() => ids.forEach((id) => this.items.delete(id)), quiet ? QUIET : MINE);
   }
-  setLook(p: Look) { this.doc.transact(() => { for (const [k, v] of Object.entries(p)) if (v) this.look.set(k, v); else this.look.delete(k); }, MINE); }
+  setLook(p: Look) {
+    this.doc.transact(() => {
+      for (const [k, v] of Object.entries(p)) if (v) this.look.set(k, v); else this.look.delete(k);
+      // A page that gets its lines puts its notes on them, and Undo takes both back.
+      if (p.lines) for (const i of this.list) if (i.k === 'note' && onRow(i.y) !== i.y) this.items.get(i.id)?.set('y', onRow(i.y));
+    }, MINE);
+  }
   destroy() {
     // A teacher's screen folds a long list of changes as it leaves, so the page opens quickly next time.
     this.items.unobserveDeep(this.read);

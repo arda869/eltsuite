@@ -107,8 +107,8 @@ html[data-theme='dark'] .cnb-scroll.has-colour { --cnb-paper: color-mix(in srgb,
 .cnb-room { position: relative; overflow: hidden; }
 .cnb-sheet { position: relative; transform-origin: 0 0; background-color: var(--cnb-paper); cursor: text; outline: none; }
 .cnb-sheet:focus-visible { box-shadow: inset 0 0 0 2px var(--accent); }
-.cnb-sheet.is-ruled { background-image: linear-gradient(var(--cnb-line) 1px, transparent 1px); background-size: 100% 28px; background-position: 0 108px; }
-.cnb-sheet.is-squared { background-image: linear-gradient(var(--cnb-line) 1px, transparent 1px), linear-gradient(90deg, var(--cnb-line) 1px, transparent 1px); background-size: 28px 28px; background-position: 0 108px, 0 0; }
+.cnb-rules { position: absolute; inset: 0; pointer-events: none; background-image: linear-gradient(var(--cnb-line) 1px, transparent 1px); background-size: 100% 28px; }
+.is-squared > .cnb-rules { background-image: linear-gradient(var(--cnb-line) 1px, transparent 1px), linear-gradient(90deg, var(--cnb-line) 1px, transparent 1px); background-size: 28px 28px; }
 .cnb-head { position: absolute; left: 56px; top: 24px; width: min(640px, calc(100% - 72px)); }
 .cnb-head textarea, .cnb-head h2 { display: block; width: 100%; margin: 0; padding: 0 0 6px; box-sizing: border-box; border: 0; border-bottom: 1px solid var(--hair-strong); border-radius: 0; background: none; color: var(--ink); font: 600 28px/1.25 var(--serif); letter-spacing: -.01em; resize: none; overflow: hidden; outline: none; }
 .cnb-head textarea:focus { border-bottom-color: var(--c); }
@@ -140,6 +140,15 @@ html[data-theme='dark'] .cnb-scroll.has-colour { --cnb-paper: color-mix(in srgb,
 .cnb .cnb-text h1 { font-size: 24px; } .cnb .cnb-text h2 { font-size: 20px; } .cnb .cnb-text h3 { font-size: 17px; }
 .cnb .cnb-text :is(ul, ol):not([data-type='taskList']) { padding-left: 24px; }
 .cnb .cnb-text table { margin: 6px 0; }
+/* On a ruled or squared page a row of writing is as tall as the space between two lines (rows.ts). A heading in
+   larger letters takes two, and stands on the line like the words round it. */
+.cnb .is-lined .cnb-text.cnb-text { min-height: 42px; }
+.cnb .is-lined .cnb-text.cnb-text :is(p, li, h1, h2, h3, ul, ol, div[data-type]) { line-height: 28px; }
+.cnb .is-lined .cnb-text.cnb-text :is(p, li, h1, h2, h3, ul, ol), .cnb .is-lined .cnb-text.cnb-text > * + * { margin-block: 0; }
+.cnb .is-lined .cnb-text.cnb-text :is(p, h1, h2, h3) :is(strong, em, u, s, a, code, sub, sup, mark, span[style]) { line-height: 0; }
+.cnb .is-lined .cnb-text.cnb-text > h1 { padding-block: 25.5px 2.5px; }
+.cnb .is-lined .cnb-text.cnb-text > h2 { padding-block: 26px 2px; }
+.cnb .is-lined .cnb-text.cnb-text > h3 { position: relative; top: -1px; }
 /* A tag stands in front of its line, in the note's own margin. */
 .cnb-text [data-cnb-tag] { position: relative; padding-left: 26px; }
 .cnb-text [data-cnb-tag]::before { content: ''; position: absolute; left: 0; top: .16em; width: 19px; height: 19px; background: var(--tag); -webkit-mask: var(--tag-icon) center / contain no-repeat; mask: var(--tag-icon) center / contain no-repeat; }

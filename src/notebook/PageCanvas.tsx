@@ -9,6 +9,7 @@ import { useItems, useLook, usePeople, type Item, type PageDoc, type Person, typ
 import { NoteBox } from './NoteBox';
 import { Laser } from './Laser';
 import { showNames } from './cursors';
+import { firstLine, onRow, ROW, rowAt } from './rows';
 import { inkColour, type Tool } from './tools';
 import type { Me, Page } from './data';
 
@@ -37,8 +38,10 @@ export const PageCanvas = forwardRef<CanvasHandle, {
   const [view, setView] = useState({ w: 800, h: 600 });
   const user = useMemo(() => ({ name: me.name || 'Someone', color: colorOf(me.uid), uid: me.uid }), [me.name, me.uid]);
   const box = useCallback((i: Item) => boxOf(i, heights.current.get(i.id)), []);
-  const now = useRef({ items, active, sel, zoom, tool, onEditor });
-  now.current = { items, active, sel, zoom, tool, onEditor };
+  const lined = !!look.lines;
+  const [headEnd, setHeadEnd] = useState(0);
+  const now = useRef({ items, active, sel, zoom, tool, onEditor, lined });
+  now.current = { items, active, sel, zoom, tool, onEditor, lined };
 
   // Things that have gone (deleted by someone else, or undone) are no longer chosen.
   useEffect(() => { setSel((s) => { const n = s.filter((id) => page.get(id)); return n.length === s.length ? s : n; }); }, [items, page]);
@@ -87,13 +90,18 @@ export const PageCanvas = forwardRef<CanvasHandle, {
     const off = (ev: PointerEvent) => { window.removeEventListener('pointermove', on); window.removeEventListener('pointerup', off); window.removeEventListener('pointercancel', off); if (far) { dragged.current = true; window.setTimeout(() => { dragged.current = false; }, 0); } end(...d(ev), far && ev.type === 'pointerup'); };
     window.addEventListener('pointermove', on); window.addEventListener('pointerup', off); window.addEventListener('pointercancel', off);
   };
+  /** On a ruled page, notes go up and down by whole rows, and take what is moved with them along. */
+  const byRows = useCallback((ids: string[], dy: number) => {
+    const note = now.current.lined && ids.map((id) => page.get(id)).filter((i): i is NoteItem => i?.k === 'note').sort((a, b) => a.y - b.y)[0];
+    return note ? onRow(note.y + dy) - note.y : dy;
+  }, [page]);
   const moveBy = useCallback((ids: string[], dx: number, dy: number) => {
     const list = ids.map((id) => page.get(id)).filter((i): i is Item => !!i && page.mayChange(i));
     if (!list.length) return;
     // Never off the top or the left of the page.
-    const left = Math.min(...list.map((i) => box(i).x)), top = Math.min(...list.map((i) => box(i).y)), x = Math.max(dx, 4 - left), y = Math.max(dy, 4 - top);
+    const left = Math.min(...list.map((i) => box(i).x)), top = Math.min(...list.map((i) => box(i).y)), x = Math.max(dx, 4 - left), y = byRows(list.map((i) => i.id), Math.max(dy, 4 - top));
     page.patch(Object.fromEntries(list.map((i) => [i.id, { x: Math.round(i.x + x), y: Math.round(i.y + y) }])));
-  }, [box, page]);
+  }, [box, byRows, page]);
   const startMove = useCallback((e: RPointer, id: string) => {
     if (e.button || !writes) return;
     e.stopPropagation(); e.preventDefault();
@@ -101,8 +109,8 @@ export const PageCanvas = forwardRef<CanvasHandle, {
     const s = now.current.sel, ids = s.includes(id) ? s : e.shiftKey ? [...s, id] : [id];
     leave(null); setSel(ids);
     const mine = ids.filter((x) => { const i = page.get(x); return i && page.mayChange(i); });
-    track(e, (dx, dy) => setDrag({ ids: mine, dx, dy }), (dx, dy, moved) => { setDrag(null); if (moved) moveBy(mine, dx, dy); });
-  }, [leave, moveBy, page, writes]);
+    track(e, (dx, dy) => setDrag({ ids: mine, dx, dy: byRows(mine, dy) }), (dx, dy, moved) => { setDrag(null); if (moved) moveBy(mine, dx, dy); });
+  }, [byRows, leave, moveBy, page, writes]);
   const startWiden = useCallback((e: RPointer, id: string) => {
     if (e.button) return;
     e.stopPropagation(); e.preventDefault();
@@ -128,10 +136,13 @@ export const PageCanvas = forwardRef<CanvasHandle, {
       e.preventDefault(); e.stopPropagation();
       const w = Math.max(only.k === 'note' ? 120 : 48, only.w + go[0]);
       page.patch({ [id]: only.k === 'pic' ? { w, h: Math.round((w * only.h) / only.w) } : { w } });
-    } else if (go) { e.preventDefault(); e.stopPropagation(); setSel(ids); moveBy(ids, ...go); }
+    } else if (go) {
+      e.preventDefault(); e.stopPropagation(); setSel(ids);
+      moveBy(ids, go[0], now.current.lined && ids.some((x) => page.get(x)?.k === 'note') ? Math.sign(go[1]) * ROW * (e.shiftKey ? 3 : 1) : go[1]);
+    }
     else if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); e.stopPropagation(); removeItems(ids); sheet.current?.focus({ preventScroll: true }); }
     else if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); (sheet.current?.querySelector(`[data-note="${id}"] .cnb-text`) as HTMLElement | null)?.focus(); }
-  }, [moveBy, removeItems]);
+  }, [moveBy, page, removeItems]);
 
   // ------------------------------------------------------------------ pictures
   const addPicture = useCallback(async (file: Blob, alt = '', credit = '', to?: { x: number; y: number }) => {
@@ -174,7 +185,8 @@ export const PageCanvas = forwardRef<CanvasHandle, {
 
   const newNote = useCallback(() => {
     const low = page.all().filter((i) => i.k !== 'ink').reduce((m, i) => { const b = box(i); return Math.max(m, b.y + b.h); }, 0);
-    makeNote(LEFT, low ? low + 20 : TOP);
+    const y = low ? low + 20 : TOP;
+    makeNote(LEFT, now.current.lined ? onRow(y, true) : y);
   }, [box, makeNote, page]);
   useImperativeHandle(handle, () => ({ newNote, addPicture, removeSelected: () => removeItems(now.current.sel), fit: () => fit() }), [newNote, addPicture, removeItems, fit]);
 
@@ -306,7 +318,7 @@ export const PageCanvas = forwardRef<CanvasHandle, {
     if (now.current.items.some((i) => i.k === 'shape' && touches(i, p.x, p.y, 5 / zoom))) return;
     if (now.current.sel.length || (now.current.active && !writes)) { setSel([]); leave(null); return; }
     if (!writes) return leave(null);
-    makeNote(p.x - 12, p.y - 22);
+    makeNote(p.x - 12, now.current.lined ? rowAt(p.y) : p.y - 22);
   };
   const pageKey = (e: React.KeyboardEvent) => {
     if (e.target !== sheet.current) return;
@@ -356,12 +368,13 @@ export const PageCanvas = forwardRef<CanvasHandle, {
       onDragOver={(e) => { if (writes && e.dataTransfer.types.includes('Files')) e.preventDefault(); }}
       onDrop={(e) => { const files = [...e.dataTransfer.files].filter((f) => f.type.startsWith('image/')); if (!files.length || !writes) return; e.preventDefault(); const p = at(e); files.forEach((f, n) => void addPicture(f, '', '', { x: p.x + n * 24, y: p.y + n * 24 })); }}>
       <div className="cnb-room" style={{ width: w * zoom, height: h * zoom }}>
-        <div ref={sheet} className={'cnb-sheet' + (look.lines ? ` is-${look.lines}` : '')} style={{ width: w, height: h, transform: `scale(${zoom})` }} tabIndex={0} role="group"
+        <div ref={sheet} className={'cnb-sheet' + (look.lines ? ` is-lined is-${look.lines}` : '')} style={{ width: w, height: h, transform: `scale(${zoom})` }} tabIndex={0} role="group"
           aria-label={`${meta.title || 'Untitled page'}.${writes ? ' Press Enter to write a note.' : ''}`} onPointerDown={pageDown} onClick={pageClick} onKeyDown={pageKey}>
-          <PageHead meta={meta} may={mayTitle && writes} onTitle={onTitle} onDone={() => { if (!page.all().length) newNote(); }} />
+          {lined && <div className="cnb-rules" style={{ top: firstLine(headEnd) }} />}
+          <PageHead onEnd={setHeadEnd} meta={meta} may={mayTitle && writes} onTitle={onTitle} onDone={() => { if (!page.all().length) newNote(); }} />
           {inOrder.map((i) => (i.k === 'pic' ? <PicBox key={i.id} classId={classId} item={i} off={off(i.id)} size={widen?.id === i.id ? widen : i} chosen={sel.includes(i.id)} who={others.get(i.id)?.[0]} onDown={(e) => startMove(e, i.id)} hint={writes ? hint : undefined} onKey={(e) => itemKey(e, i.id)} />
             : <NoteBox key={i.id} page={page} item={i} user={user} writes={writes} mayMove={writes && page.mayChange(i)} active={active === i.id} selected={sel.includes(i.id)} others={others.get(i.id) ?? NONE}
-            dx={off(i.id).dx} dy={off(i.id).dy} w={widen?.id === i.id ? widen.w : i.w} fresh={fresh === i.id} space={classId} onEditor={editing} onHeight={onHeight} onMove={startMove} onWiden={startWiden} hint={hint} onKey={itemKey} onLink={onLink} onPictures={pictureBy} />))}
+            dx={off(i.id).dx} dy={off(i.id).dy} w={widen?.id === i.id ? widen.w : i.w} fresh={fresh === i.id} space={classId} lined={lined} onEditor={editing} onHeight={onHeight} onMove={startMove} onWiden={startWiden} hint={hint} onKey={itemKey} onLink={onLink} onPictures={pictureBy} />))}
           <span id={hint} hidden>Arrow keys move it, with Shift for bigger steps. Alt with the left or right arrow makes it narrower or wider. Delete takes it away.</span>
           {drawn > 0 && <p className="sr-only">{drawn === 1 ? '1 drawing on this page.' : `${drawn} drawings on this page.`}</p>}
           {/* The highlighter's strokes are apart, so the words under them stay as dark as they were. */}
@@ -434,7 +447,7 @@ function PicBox({ classId, item, off, size, chosen, who, hint, onDown, onKey }: 
   );
 }
 
-function PageHead({ meta, may, onTitle, onDone }: { meta: Page; may: boolean; onTitle: (t: string) => void; onDone: () => void }) {
+function PageHead({ meta, may, onTitle, onDone, onEnd }: { onEnd: (y: number) => void; meta: Page; may: boolean; onTitle: (t: string) => void; onDone: () => void }) {
   const [text, setText] = useState(meta.title);
   const mine = useRef(false), timer = useRef(0), save = useRef(onTitle), ref = useRef<HTMLTextAreaElement>(null);
   save.current = onTitle;
@@ -444,8 +457,15 @@ function PageHead({ meta, may, onTitle, onDone }: { meta: Page; may: boolean; on
   last.current = text;
   useEffect(() => () => { if (timer.current) send(last.current); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useLayoutEffect(() => { const el = ref.current; if (el) { el.style.height = 'auto'; el.style.height = `${el.scrollHeight}px`; } }, [text]);
+  const head = useRef<HTMLElement>(null);
+  useLayoutEffect(() => {
+    const el = head.current!, o = new ResizeObserver(() => onEnd(el.offsetTop + el.offsetHeight));
+    onEnd(el.offsetTop + el.offsetHeight);
+    o.observe(el);
+    return () => o.disconnect();
+  }, [onEnd]);
   return (
-    <header className="cnb-head">
+    <header ref={head} className="cnb-head">
       {may ? (
         <textarea ref={ref} rows={1} value={text} placeholder="Untitled page" aria-label="Page title" maxLength={200} onFocus={() => { mine.current = true; }}
           onChange={(e) => { const t = e.target.value.replace(/\n/g, ' '); setText(t); window.clearTimeout(timer.current); timer.current = window.setTimeout(() => send(t), 500); }}

@@ -170,6 +170,75 @@ try {
   await axe(t, 'The notebook with its settings');
   await t.getByRole('button', { name: 'Page settings' }).click();
 
+  {
+  // On a ruled page the writing stands on the lines, at every zoom, and the lines start under the date.
+  await t.getByRole('button', { name: 'Add a page' }).click();
+  await t.locator('.cnb-note').waitFor({ state: 'detached' });
+  await t.locator('.cnb-head textarea').fill('On the lines');
+  const paper = t.locator('.cnb-sheet'), corner = async () => { const b = await paper.boundingBox(); return (x, y) => t.mouse.click(b.x + x, b.y + y); };
+  await (await corner())(90, 173);
+  await t.keyboard.type('Placed before the page had lines');
+  await t.keyboard.press('Escape'); await t.keyboard.press('Escape');
+  await t.getByRole('button', { name: 'Page settings' }).click();
+  await t.getByRole('complementary', { name: 'Page settings' }).getByRole('button', { name: 'Ruled lines' }).click();
+  await t.getByRole('button', { name: 'Page settings' }).click();
+  await t.locator('.cnb-sheet.is-ruled').waitFor();
+  await (await corner())(90, 260);
+  await t.keyboard.type('# A big heading'); await t.keyboard.press('Enter');
+  await t.keyboard.type('Body text that is long enough to go over the end of its first row and on to a second'); await t.keyboard.press('Enter');
+  await t.keyboard.type('- one'); await t.keyboard.press('Enter'); await t.keyboard.type('two'); await t.keyboard.press('Enter'); await t.keyboard.press('Enter');
+  await t.keyboard.type('## A smaller one'); await t.keyboard.press('Enter'); await t.keyboard.type('and '); await t.keyboard.press('Control+b'); await t.keyboard.type('bold'); await t.keyboard.press('Control+b'); await t.keyboard.type(' after it');
+  const offLines = (p) => p.evaluate(() => {
+    const zoom = document.querySelector('.cnb-sheet').getBoundingClientRect().width / document.querySelector('.cnb-sheet').offsetWidth, first = document.querySelector('.cnb-rules').getBoundingClientRect().top;
+    const pen = document.createElement('canvas').getContext('2d'), out = [];
+    for (const el of document.querySelectorAll('.cnb-text :is(p, h1, h2, h3)')) {
+      const walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+      for (let n; (n = walk.nextNode());) {
+        if (n.parentElement.closest('[class*=collaboration-cursor]')) continue;
+        const r = document.createRange(), look = getComputedStyle(n.parentElement); r.selectNodeContents(n);
+        pen.font = `${look.fontWeight} ${look.fontSize} ${look.fontFamily}`;
+        for (const box of r.getClientRects()) { const foot = (box.top - first) / zoom + pen.measureText('x').fontBoundingBoxAscent, over = ((foot % 28) + 28) % 28; if (Math.min(over, 28 - over) > 1.3) out.push(`${n.data.slice(0, 20)}: ${foot.toFixed(1)}`); }
+      }
+    }
+    const date = document.querySelector('.cnb-head p').getBoundingClientRect().bottom;
+    if (date > first) out.push('the lines run through the date');
+    return out;
+  });
+  assert.deepEqual(await offLines(t), []);
+  const big = t.locator('.cnb-note', { hasText: 'Body text' }), top = () => big.evaluate((e) => e.style.top);
+  // Dragged anywhere, and by keyboard, it goes to a line.
+  await big.hover(); const grip = await big.locator('.cnb-grip').boundingBox();
+  await t.mouse.move(grip.x + 40, grip.y + 6); await t.mouse.down(); await t.mouse.move(grip.x + 63, grip.y + 47, { steps: 5 }); await t.mouse.up();
+  assert.deepEqual(await offLines(t), []);
+  const was = parseInt(await top(), 10);
+  await big.locator('.cnb-grip').press('ArrowDown');
+  assert.equal(parseInt(await top(), 10) - was, 28);
+  if (process.env.SHOTS) await t.screenshot({ path: `${process.env.SHOTS}/ruled.png` });
+  await t.getByRole('button', { name: 'Zoom in' }).click(); await t.waitForTimeout(200);
+  assert.deepEqual(await offLines(t), []);
+  await t.getByRole('button', { name: 'Zoom out' }).click();
+  // Someone who looks, and clicks in the note, moves nothing.
+  const kept = await top();
+  await m.locator('.cnb-page', { hasText: 'On the lines' }).click();
+  await m.locator('.cnb-note', { hasText: 'Body text' }).locator('p').first().click();
+  await m.keyboard.press('Escape'); await m.waitForTimeout(300);
+  assert.equal(await top(), kept); assert.deepEqual(await offLines(m), []);
+  // On a phone, and with a title that takes three rows.
+  await t.locator('.cnb-head textarea').fill('A much longer name for this page, about where the lines begin when it takes more than one row of the page');
+  await t.waitForTimeout(900);
+  await t.setViewportSize({ width: 390, height: 800 }); await t.emulateMedia({ colorScheme: 'dark' });
+  await t.locator('.cnb.is-narrow').waitFor(); await t.waitForTimeout(500);
+  assert.deepEqual(await offLines(t), []);
+  if (process.env.SHOTS) await t.screenshot({ path: `${process.env.SHOTS}/ruled-phone.png` });
+  await t.setViewportSize({ width: 1360, height: 860 }); await t.emulateMedia({ colorScheme: 'light' });
+  await t.locator('.cnb.is-wide').waitFor();
+  const last = t.locator('.cnb-pages li', { hasText: 'A much longer name' });
+  await last.hover(); await last.getByRole('button', { name: /more$/ }).click(); await t.getByRole('menuitem', { name: 'Delete page' }).click();
+  await t.locator('.cnb-page').first().click();
+  await t.locator('.cnb-note', { hasText: 'New words' }).waitFor();
+  await t.waitForTimeout(300);
+  }
+
   // Delete, and put back.
   await menuOf('Delete page');
   await m.waitForFunction(() => document.querySelectorAll('.cnb-page').length === 1);
@@ -180,6 +249,9 @@ try {
   await m.waitForFunction(() => document.querySelectorAll('.cnb-page').length === 1);
   await t.getByRole('button', { name: 'Bin', exact: true }).click();
   const bin = t.getByRole('region', { name: 'Notebook bin' });
+  await bin.getByRole('button', { name: /^Delete “A much longer name/ }).click();
+  await t.getByRole('dialog').getByRole('button', { name: 'Delete for good' }).click();
+  await bin.getByText('A much longer name').waitFor({ state: 'detached' });
   await bin.getByText('30 days left').waitFor();
   await axe(t, 'The bin');
   if (process.env.SHOTS) await t.screenshot({ path: `${process.env.SHOTS}/bin.png` });
