@@ -84,6 +84,7 @@
 .hp-hub small { display: block; font-size: 16px; color: var(--hp-soft); }
 .hp-sheet-link { display: block; text-decoration: none; }
 .hp-sheet-link:hover strong { text-decoration: underline; text-underline-offset: 3px; }
+.hp-sheet .ph-page { height: 100%; aspect-ratio: auto; padding: 0; border-radius: 0; background: #fff; } .hp-sheet .ph-page > img { box-shadow: none; }
 .hp-sheet { display: block; aspect-ratio: 395 / 440; margin-bottom: 16px; overflow: hidden; border-radius: 6px; background: #fff; box-shadow: 0 16px 40px -18px rgba(90, 35, 69, .47); }
 
 /* Apps */

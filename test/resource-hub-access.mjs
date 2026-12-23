@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { initializeTestEnvironment, assertFails, assertSucceeds } from '@firebase/rules-unit-testing';
-import { doc, getDoc, setDoc, updateDoc } from 'firebase/firestore';
+import { collection, doc, getDoc, getDocs, setDoc, updateDoc } from 'firebase/firestore';
 
 const env = await initializeTestEnvironment({
   projectId: 'demo-resource-hub',
@@ -51,8 +51,17 @@ try {
   await no('Learner cannot read page pictures', getDoc(doc(learner, 'resourceHubPreviews', 'upr-001')));
   await no('Visitor cannot read page pictures', getDoc(doc(visitor, 'resourceHubPreviews', 'upr-001')));
   await no('Teacher cannot save page pictures', setDoc(doc(teacher, 'resourceHubPreviews', 'upr-001'), pages));
-  await no('Page pictures hold only their four fields', setDoc(doc(owner, 'resourceHubPreviews', 'upr-001'), { ...pages, extra: true }));
+  await no('Page pictures hold nothing more', setDoc(doc(owner, 'resourceHubPreviews', 'upr-001'), { ...pages, extra: true }));
   await no('Page pictures hold at most two pages', setDoc(doc(owner, 'resourceHubPreviews', 'upr-001'), { ...pages, pages: ['a', 'b', 'c'] }));
+  await yes('Page pictures say which look and page they are of', setDoc(doc(owner, 'resourceHubPreviews', 'upr-001'), { ...pages, look: '1-a', print: '2-b' }));
+  // The first of them, for visitors: anyone opens one, only the super admin saves it.
+  const first = { page: 'data:image/jpeg;base64,AAAA', publishedAt: 1, madeAt: 1, look: '1-a', print: '2-b' };
+  await yes('Owner saves a first page for visitors', setDoc(doc(owner, 'resourceHubPublicPreviews', 'upr-001'), first));
+  await yes('Visitor opens a first page', getDoc(doc(visitor, 'resourceHubPublicPreviews', 'upr-001')));
+  await no('Visitor cannot list the first pages', getDocs(collection(visitor, 'resourceHubPublicPreviews')));
+  await no('Visitor cannot save a first page', setDoc(doc(visitor, 'resourceHubPublicPreviews', 'upr-001'), first));
+  await no('Teacher cannot save a first page', setDoc(doc(teacher, 'resourceHubPublicPreviews', 'upr-001'), first));
+  await no('A first page for visitors holds nothing more', setDoc(doc(owner, 'resourceHubPublicPreviews', 'upr-001'), { ...first, notes: 'x' }));
   // Daily totals of use, for Most used this month: teachers read, nobody writes from a browser.
   await yes('Teacher reads daily use totals', getDoc(doc(teacher, 'resourceHubUsage', 'upr-001')));
   await no('Learner cannot read daily use totals', getDoc(doc(learner, 'resourceHubUsage', 'upr-001')));
@@ -75,6 +84,6 @@ try {
   await no('Owner cannot forge aggregate activity usage', setDoc(doc(owner, 'resourceHubMetrics', 'edition'), { views: 1000 }));
   await no('Teacher cannot forge aggregate activity usage', setDoc(doc(teacher, 'resourceHubMetrics', 'edition'), { views: 1000 }));
   await no('Owner cannot read individual usage records', getDoc(doc(owner, 'resourceHubMetrics', 'edition', 'actors', 'teacher')));
-  assert.equal(checks, 43);
+  assert.equal(checks, 50);
   console.log(`${checks} Resource Hub access checks passed`);
 } finally { await env.cleanup(); }
