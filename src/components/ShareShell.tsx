@@ -31,7 +31,6 @@ export function ShareShell({ name, onClose, link, linkNote, children }: {
   };
   return (
     <Window
-      kicker="Share"
       title={<>Share “{name}”</>}
       label={`Share “${name}”`}
       onClose={onClose}

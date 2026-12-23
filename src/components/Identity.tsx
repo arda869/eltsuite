@@ -1,4 +1,5 @@
-import { createContext, useContext, useEffect, useId, useMemo, useRef, useState } from 'react';
+import { Window } from './Window';
+import { createContext, useContext, useId, useMemo, useState } from 'react';
 import { IDENTITY_COLOURS, cleanIdentity, newIdentityId, refText, resolveRef, type ActivityIdentity, type RefAttrs, type RefTarget, type RefView } from '../lib/identity';
 import { IDENTITY_ICONS, iconOf, iconSvg, searchIcons } from '../lib/identityIcons';
 import './identity.css';
@@ -73,12 +74,7 @@ export function IdentityDialog({ value, used, onSave, onClose }: DialogProps) {
   const [icon, setIcon] = useState(value?.icon ?? '');
   const [q, setQ] = useState('');
   const [id, setId] = useState(value?.id ?? '');
-  const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
-  useEffect(() => {
-    const d = ref.current;
-    if (d && !d.open) d.showModal?.();
-  }, []);
   const list = searchIcons(q);
   const groups = [...new Set(list.map((i) => i.group))];
   const preview = cleanIdentity({ id: id || 'preview', name: name || 'Activity type', colour, icon });
@@ -90,12 +86,13 @@ export function IdentityDialog({ value, used, onSave, onClose }: DialogProps) {
     if (v) onSave(v, scope);
   };
   return (
-    <dialog ref={ref} className="aid-dialog" aria-labelledby={titleId} onCancel={(e) => (e.preventDefault(), onClose())} onClick={(e) => e.target === ref.current && onClose()}>
-      <form method="dialog" className="aid-form" onSubmit={(e) => (e.preventDefault(), save('all'))}>
-        <header className="aid-head">
-          <h2 id={titleId}>Activity type</h2>
-          <p>Give this activity a name, a colour and an icon. It shows above the activity, in links to it, on screen and on paper.</p>
-        </header>
+    <Window title="Activity type" sub="Give this activity a name, a colour and an icon. It shows above the activity, in links to it, on screen and on paper." className="aid-dialog" contained="keys" onClose={onClose} onSubmit={() => save('all')}
+      note={value && <button type="button" className="btn link small" onClick={() => onSave(null, 'here')}>Remove from this activity</button>}
+      actions={<>
+        <button type="button" className="btn" onClick={onClose}>Cancel</button>
+        {shared && id === value?.id && <button type="button" className="btn" disabled={!name.trim()} onClick={() => save('here')}>Save for this activity only</button>}
+        <button type="submit" className="btn primary" disabled={!name.trim()}>{shared && id === value?.id ? 'Save for all activities of this type' : 'Save'}</button>
+      </>}>
         {used.length > 0 && (
           <div className="aid-used">
             <span className="aid-cap">In this lesson</span>
@@ -158,15 +155,6 @@ export function IdentityDialog({ value, used, onSave, onClose }: DialogProps) {
             {iconOf(icon) === undefined && !icon && <p className="aid-note">Without an icon, the name and colour show the type.</p>}
           </div>
         </div>
-        <footer className="aid-foot">
-          {value && <button type="button" className="btn link small" onClick={() => onSave(null, 'here')}>Remove from this activity</button>}
-          <span className="aid-foot-r">
-            <button type="button" className="btn" onClick={onClose}>Cancel</button>
-            {shared && id === value?.id && <button type="button" className="btn" disabled={!name.trim()} onClick={() => save('here')}>Save for this activity only</button>}
-            <button type="submit" className="btn primary" disabled={!name.trim()}>{shared && id === value?.id ? 'Save for all activities of this type' : 'Save'}</button>
-          </span>
-        </footer>
-      </form>
-    </dialog>
+    </Window>
   );
 }

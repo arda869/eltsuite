@@ -1,3 +1,4 @@
+import { WinActions, Window } from './Window';
 import { LocalActivityMode } from '../communicative/LocalActivity';
 import { InstrView } from '../editor/InstrEditor';
 import { useEffect, useState } from 'react';
@@ -16,10 +17,8 @@ export function VersionsDialog({ classId, itemId, taskId, onClose, onRestore }: 
   }, [classId, itemId, taskId]);
   const when = (v: Version) => (v.at?.toMillis ? new Date(v.at.toMillis()).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }) : 'Just now');
   return (
-    <div className="scrim" onClick={onClose}>
-      <div className="dialog versions-dialog" role="dialog" aria-label="Version history" onClick={(e) => e.stopPropagation()}>
-        <h2 style={{ margin: 0 }}>Version history</h2>
-        {list === null ? (
+    <Window title="Version history" label="Version history" size="lg" className="versions-dialog" onClose={onClose} contained>
+      {list === null ? (
           <span className="hint">Loading…</span>
         ) : list.length === 0 ? (
           <span className="hint">No earlier versions yet. A version is kept every few minutes while you edit.</span>
@@ -46,7 +45,7 @@ export function VersionsDialog({ classId, itemId, taskId, onClose, onRestore }: 
             </div>
           </div>
         )}
-        <span style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
+        <WinActions>
           <button className="btn" onClick={onClose}>
             Close
           </button>
@@ -61,8 +60,7 @@ export function VersionsDialog({ classId, itemId, taskId, onClose, onRestore }: 
           >
             Restore this version
           </button>
-        </span>
-      </div>
-    </div>
+        </WinActions>
+    </Window>
   );
 }

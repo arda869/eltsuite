@@ -420,7 +420,7 @@ export function AppFiles({ app }: { app: AppKey }) {
         )}
       </PageFrame>
       {app === 'pdf' && <>{pdfs.inputs}<PdfDrop onDrop={pdfs.drop} />{pdfs.joining && <JoinPdfs key={pdfs.joining} photos={pdfs.joining === 'photos'} making={pdfs} onClose={() => pdfs.setJoining('')} />}</>}
-      {browsing && starts && <TemplateBrowser kicker={a.name} list={TEMPLATES[starts]} makeLabel={makeLabel} menu={asksFirst} busy={busy} onMake={starter.fromTemplate} onClose={() => setBrowsing(false)} />}
+      {browsing && starts && <TemplateBrowser list={TEMPLATES[starts]} makeLabel={makeLabel} menu={asksFirst} busy={busy} onMake={starter.fromTemplate} onClose={() => setBrowsing(false)} />}
       {sharing && <Suspense fallback={null}><ShareDialog d={sharing} onClose={() => setSharing(null)} /></Suspense>}
       {adding && <Suspense fallback={null}><CopyToClass docId={adding.id} title={adding.title} type={adding.ltype} mode={adding.mode} onClose={() => setAdding(null)} /></Suspense>}
       {making === 'ask' && <NewMedia onPick={makeMedia} onClose={() => setMaking(null)} />}

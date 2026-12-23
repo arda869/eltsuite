@@ -1,3 +1,4 @@
+import { Window } from './Window';
 import { ask } from '../lib/ask';
 import { useState } from 'react';
 import { useDismiss } from '../lib/useDismiss';
@@ -151,10 +152,8 @@ export function LessonBoard({
       </div>
       {cur && <Whiteboard key={cur.id} classId={classId} boardId={cur.id} uid={uid} teacher={teacher} people={people} />}
       {borrow && (
-        <div className="scrim" onClick={() => setBorrow(null)}>
-          <div className="dialog" role="dialog" aria-label="Add a page from another lesson" onClick={(e) => e.stopPropagation()}>
-            <h2 style={{ margin: 0 }}>Add a page from another lesson</h2>
-            <span className="hint">The page is shared: what you draw on it shows in both lessons.</span>
+        <Window title="Add a page from another lesson" label="Add a page from another lesson" size="sm" onClose={() => setBorrow(null)} contained>
+      <span className="hint">The page is shared: what you draw on it shows in both lessons.</span>
             <div className="lb-borrow">
               {borrow.length === 0 && <span className="hint">There are no other lessons in this class yet.</span>}
               {borrow.map(({ item: it, pages: ps }) => (
@@ -180,11 +179,7 @@ export function LessonBoard({
                 </div>
               ))}
             </div>
-            <button type="button" className="btn" style={{ alignSelf: 'flex-end' }} onClick={() => setBorrow(null)}>
-              Close
-            </button>
-          </div>
-        </div>
+    </Window>
       )}
     </div>
   );

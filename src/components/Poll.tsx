@@ -1,5 +1,5 @@
+import { WinActions, Window } from './Window';
 import { NSelect } from './Select';
-import { onBackdrop } from '../lib/ask';
 import { useState } from 'react';
 import { newQ, TYPE_LABELS, type SurveyQ, type SurveyType } from '../lib/survey';
 import { setLive, type LiveState } from '../lib/live';
@@ -22,13 +22,11 @@ export function PollDialog({ classId, poll, onClose }: { classId: string; poll?:
   const open = poll?.open;
   const launch = () => setLive(classId, { poll: { id: 'p' + newId(), q: { ...q, options: q.options?.filter((o) => o.trim()) }, anonymous, open: true, at: Date.now() } });
   return (
-    <div className="scrim" {...onBackdrop(onClose)}>
-      <div className="dialog poll-dialog" role="dialog" aria-label="Live poll" onClick={(e) => e.stopPropagation()}>
-        <h2 style={{ margin: 0 }}>Live poll</h2>
-        {poll ? (
+    <Window title="Live poll" label="Live poll" size="sm" className="poll-dialog" onClose={onClose} contained>
+      {poll ? (
           <>
             <TeacherResults classId={classId} surveyId={poll.id} questions={[poll.q]} anonymous={poll.anonymous} title={poll.q.prompt || 'Poll'} />
-            <span style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', flexWrap: 'wrap' }}>
+            <WinActions>
               {open ? (
                 <button type="button" className="btn" onClick={() => setLive(classId, { poll: { ...poll, open: false } })}>
                   Stop answers
@@ -44,7 +42,7 @@ export function PollDialog({ classId, poll, onClose }: { classId: string; poll?:
               <button type="button" className="btn primary" onClick={onClose}>
                 Close
               </button>
-            </span>
+            </WinActions>
           </>
         ) : (
           <>
@@ -91,18 +89,17 @@ export function PollDialog({ classId, poll, onClose }: { classId: string; poll?:
               <input type="checkbox" checked={anonymous} onChange={() => setAnonymous((v) => !v)} />
               Anonymous
             </label>
-            <span style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
+            <WinActions>
               <button type="button" className="btn" onClick={onClose}>
                 Cancel
               </button>
               <button type="button" className="btn primary" disabled={!q.prompt.trim() || ((q.type === 'single' || q.type === 'multi' || q.type === 'rank') && (q.options ?? []).filter((o) => o.trim()).length < 2)} onClick={launch}>
                 Ask the class
               </button>
-            </span>
+            </WinActions>
           </>
         )}
-      </div>
-    </div>
+    </Window>
   );
 }
 

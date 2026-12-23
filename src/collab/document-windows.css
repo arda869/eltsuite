@@ -18,10 +18,7 @@ html:root :is(.mention-head, .document-find) .win-x { width: 30px; height: 30px;
 .document-find-more summary { color: var(--muted); cursor: pointer; padding: 4px 0; }
 .document-find-more label { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin: 8px 0; }
 .document-find > p { grid-column: 1 / -1; }
-.ps-dialog.ps-dialog { height: min(720px,86dvh); max-height: 86dvh; overflow: hidden; }
-.ps-dialog .ps-form { box-sizing: border-box; height: 100%; min-height: 0; display: flex; flex-direction: column; }
-.ps-dialog .ps-body { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; padding-right: 3px; }
-.ps-dialog .ps-foot,.ps-dialog .ps-tabs,.ps-dialog h2 { flex: none; }
+.ps-dialog .ps-tabs, .ps-dialog h2 { flex: none; }
 @media (max-width: 520px) { .document-find.document-find { grid-template-columns: minmax(0,1fr); } }
 /* Find and replace (DocumentEditingTools.tsx; board 08, row 39): no heading line. Find, its four
    small switches, previous, next and Close in one row; Replace with and its two buttons in the next;
@@ -83,7 +80,6 @@ html:root :is(.mention-head, .document-find) .win-x { width: 30px; height: 30px;
 .document-find.document-check .document-check-write label { margin: 0; font-size: 12px; }
 .document-find.document-check .document-check-write input { height: 30px; min-height: 30px; }
 /* Format → Paragraph (ParagraphDialog.tsx): the Page setup window, steady at the height of its taller page. */
-.pgr-dialog.ps-dialog.ps-dialog { height: auto; width: min(620px, calc(100vw - 32px)); }
 .pgr-body { gap: 16px; }
 .pgr-pages { display: grid; }
 .pgr-page { grid-area: 1 / 1; display: flex; flex-direction: column; gap: 16px; }

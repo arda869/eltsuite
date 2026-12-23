@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
+import { Window } from '../components/Window';
 import { useNavigate } from 'react-router-dom';
 import type { JSONContent } from '@tiptap/react';
 import type { HubActivity, HubCollection } from './catalog';
@@ -167,8 +167,6 @@ export function ResourceDetail({ activity, collection, position, of, previous, n
   // Lessons taught live from the Hub before Teach live made a copy in My Files keep their history here.
   const historyId = activity.kind === 'lesson' && activity.id.startsWith('lesson-') ? activity.id.slice('lesson-'.length) : '';
   const visit = useRef({ activityId: '', requestId: '' });
-  const closeButton = useRef<HTMLButtonElement>(null);
-  const windowRef = useRef<HTMLElement>(null);
   useEffect(() => { setView('learner'); setDialog(null); setResponses({}); setPageCount(0); }, [activity.id]);
   useEffect(() => {
     if (visit.current.activityId !== activity.id) visit.current = { activityId: activity.id, requestId: crypto.randomUUID() };
@@ -176,42 +174,17 @@ export function ResourceDetail({ activity, collection, position, of, previous, n
   }, [activity.id]);
   // “Add to a class” from elsewhere opens the same window here.
   useEffect(() => { if (openAdd) { setDialog('copy'); onAddOpened?.(); } }, [openAdd]); // eslint-disable-line react-hooks/exhaustive-deps
-  // The window keeps the keyboard: Esc closes it (unless one of its own windows or menus is open), Tab stays inside.
-  useEffect(() => {
-    const before = document.activeElement as HTMLElement | null;
-    closeButton.current?.focus();
-    return () => { if (before?.isConnected) before.focus(); };
-  }, []);
-  useEffect(() => {
-    const key = (event: KeyboardEvent) => {
-      if (dialog || document.querySelector('.sel-list, [role="menu"]')) return;
-      if (event.key === 'Escape') { event.preventDefault(); onClose(); return; }
-      if (event.key !== 'Tab' || !windowRef.current) return;
-      const focusable = [...windowRef.current.querySelectorAll<HTMLElement>('button:not(:disabled), a[href], input:not(:disabled), select, textarea, [tabindex]:not([tabindex="-1"])')].filter(item => item.getClientRects().length);
-      const first = focusable[0], last = focusable.at(-1);
-      if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last?.focus(); }
-      else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus(); }
-    };
-    window.addEventListener('keydown', key);
-    return () => window.removeEventListener('keydown', key);
-  }, [dialog, onClose]);
   const views: [View, string][] = [['learner', 'Learner pages'], ...(docs.notes ? [['notes', 'Teacher’s notes'] as [View, string]] : []), ...(docs.answers ? [['answers', 'Answers'] as [View, string]] : [])];
   const shown = view === 'notes' ? docs.notes : view === 'answers' ? docs.answers : null;
   const onAnswer = (id: string, value: Response) => setResponses(current => ({ ...current, [id]: value }));
   const versionPosition = (index: number) => { const section = learnerSections[index]; return section.versionGroup ? learnerSections.filter(item => item.versionGroup === section.versionGroup).indexOf(section) : 0; };
   const kicker = [collection?.title, position && of ? `Activity ${two(position)} of ${two(of)}` : ''].filter(Boolean).join(' · ');
 
-  return createPortal(<div className="hb-pv-dim" onMouseDown={event => { if (event.target === event.currentTarget && !dialog) onClose(); }}>
-    <section ref={windowRef} className="hb-pv rh-app-shell" role="dialog" aria-modal="true" aria-labelledby="hb-pv-title">
-      <header className="hb-pv-head">
-        <div className="hb-pv-title">{kicker && <span className="hb-kicker">{kicker}</span>}<h2 id="hb-pv-title">{activity.title}</h2></div>
-        <div className="seg small-seg ma-views" role="radiogroup" aria-label="Show it">
-          <button type="button" role="radio" aria-checked={screen === 'paper'} className={screen === 'paper' ? 'on' : ''} onClick={() => setScreen('paper')}>Paper</button>
-          <button type="button" role="radio" aria-checked={screen === 'learner'} className={screen === 'learner' ? 'on' : ''} onClick={() => setScreen('learner')}>As a learner</button>
-        </div>
-        <button ref={closeButton} type="button" className="hb-icon-btn" aria-label="Close" data-tip="Close (Esc)" onClick={onClose}><UiIcon name="close" size={18} /></button>
-      </header>
-      <div className="hb-pv-body">
+  return <><Window className="hb-pv rh-app-shell" bodyClassName="hb-pv-body" steady title={activity.title} kicker={kicker} onClose={onClose} outsideCloses={!dialog}
+    headActions={<div className="seg small-seg ma-views" role="radiogroup" aria-label="Show it">
+      <button type="button" role="radio" aria-checked={screen === 'paper'} className={screen === 'paper' ? 'on' : ''} onClick={() => setScreen('paper')}>Paper</button>
+      <button type="button" role="radio" aria-checked={screen === 'learner'} className={screen === 'learner' ? 'on' : ''} onClick={() => setScreen('learner')}>As a learner</button>
+    </div>}>
         {screen === 'paper' ? <section className="hb-pv-left" aria-label="The activity, as it prints">
           <div className="hb-pv-tools">
             <div className="hb-views" role="tablist" aria-label="Pages">{views.map(([key, label]) => <button key={key} type="button" role="tab" aria-selected={view === key} className={view === key ? 'on' : ''} onClick={() => setView(key)}>{label}</button>)}</div>
@@ -253,10 +226,9 @@ export function ResourceDetail({ activity, collection, position, of, previous, n
             {next ? <button type="button" className="next" onClick={() => onOpen(next.id)}><small>Next<Chevron side size={11} /></small><b>{position ? `${two(position + 1)} ` : ''}{next.title}</b></button> : <span />}
           </nav>}
         </aside>
-      </div>
-    </section>
+    </Window>
     {dialog === 'print' && <ResourcePrint activity={activity} collection={collection} onClose={() => setDialog(null)} />}
     {dialog === 'copy' && <ResourceCopy activity={activity} preferredClassId={addClassId ?? preferredClassId} onClose={() => setDialog(null)} />}
     {dialog === 'adapt' && <ResourceAdapt activity={activity} preferredClassId={preferredClassId} onClose={() => setDialog(null)} />}
-  </div>, document.body);
+  </>;
 }

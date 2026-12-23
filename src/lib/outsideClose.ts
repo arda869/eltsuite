@@ -32,7 +32,7 @@ export function startOutsideClose() {
       const pop = popupOf(b);
       if (!pop || pop.contains(t)) continue;
       // Don't reach across dialogs: a menu in a page behind an open dialog stays as it is.
-      const scope = b.closest('dialog, .scrim');
+      const scope = b.closest('dialog, .wn-back');
       if (scope && !scope.contains(t)) continue;
       b.click();
     }

@@ -86,7 +86,7 @@ export function LessonTaskSurface({ children, after, content, classId = '', layo
       // Only leaving the task (another task, the task list, the top bar, another page) shows its answers.
       const frame = host.current?.closest('.frame-inner') ?? host.current;
       if (frame?.contains(target) || target.closest('.task-side, .sh-right, .lesson-tools-row')) return;
-      if (target.closest('[role="dialog"], [role="menu"], [role="menubar"], .scrim, .dialog, .tippy-box, .ss-source, .editor-pop, .context-menu')) return;
+      if (target.closest('[role="dialog"], [role="menu"], [role="menubar"], .wn-back, .tippy-box, .ss-source, .editor-pop, .context-menu')) return;
       void Promise.resolve(exit.current?.()).then(saved => { if (saved !== false) { setEditing(false); setError(''); } }).catch(cause => setError(cause instanceof Error ? cause.message : 'The task could not be saved. Keep editing and try again.'));
     };
     document.addEventListener('pointerdown', outside);

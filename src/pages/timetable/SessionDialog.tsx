@@ -1,3 +1,4 @@
+import { Window } from '../../components/Window';
 import { useEffect, useMemo, useState } from 'react';
 import { addSession, saveSession, useZones, zoneOf, type Guest, type Session } from '../../lib/sessions';
 import { nthOf, repeatOf, repeatText, timeAt, type Freq, type Repeat } from '../../lib/repeat';
@@ -112,10 +113,17 @@ export function SessionDialog({ init, classes, items, me, onClose, onSaved }: { 
     }
   };
   return (
-    <div className="scrim ttb-scrim" onMouseDown={(e) => e.target === e.currentTarget && !busy && onClose()}>
-      <form className="dialog ttb-dialog" style={mv.style} role="dialog" aria-label={s.id ? 'Change the session' : 'A new session'} onSubmit={(e) => (e.preventDefault(), ok && void save())} onKeyDown={(e) => e.key === 'Escape' && !busy && !e.defaultPrevented && (e.preventDefault(), onClose())}>
-        <h2 className="ttb-dlg-h" onPointerDown={mv.onPointerDown} title="Drag to move">{s.id ? 'Change the session' : 'Add to the timetable'}</h2>
-        <span className="seg" role="radiogroup" aria-label="What">
+    <Window title={s.id ? 'Change the session' : 'Add to Calendar'} label={s.id ? 'Change the session' : 'A new session'} size="sm" className="ttb-dialog" onClose={onClose} closeDisabled={busy} onSubmit={() => ok && void save()} onHeadPointerDown={mv.onPointerDown} box={{ style: mv.style }}
+      actions={<>
+        <button type="button" className="btn" onClick={onClose} disabled={busy}>
+            Cancel
+          </button>
+          <button type="submit" className="btn primary" disabled={!ok || busy}>
+            {busy ? 'Saving…' : s.id ? 'Save' : 'Add'}
+          </button>
+      </>}
+    >
+      <span className="seg" role="radiogroup" aria-label="What">
           {(
             [
               ['class', 'A class'],
@@ -212,16 +220,7 @@ export function SessionDialog({ init, classes, items, me, onClose, onSaved }: { 
           <span>Notes (optional)</span>
           <textarea rows={2} value={s.notes ?? ''} onChange={(e) => set({ notes: e.target.value })} />
         </label>
-        <div className="row-between" style={{ justifyContent: 'flex-end' }}>
-          <button type="button" className="btn" onClick={onClose} disabled={busy}>
-            Cancel
-          </button>
-          <button type="submit" className="btn primary" disabled={!ok || busy}>
-            {busy ? 'Saving…' : s.id ? 'Save' : 'Add'}
-          </button>
-        </div>
-      </form>
-    </div>
+    </Window>
   );
 }
 

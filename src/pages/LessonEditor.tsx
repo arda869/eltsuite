@@ -930,7 +930,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
       }
       if (e.code === 'KeyP' && e.altKey && !e.shiftKey && (isMacKeys ? e.metaKey : e.ctrlKey) && !phone && !viewer && (mode === 'edit' || mode === 'preview')) { e.preventDefault(); showPaper(!(sheet && mode === 'edit')); return; }
       // Escape leaves As a learner, also from an answer box, unless it is closing something on top.
-      if (e.key === 'Escape' && preview && !viewer && !phone && !e.defaultPrevented && !document.querySelector('.scrim, [role=menu], [role=listbox], [role=dialog]')) { e.preventDefault(); void changeMode('edit'); return; }
+      if (e.key === 'Escape' && preview && !viewer && !phone && !e.defaultPrevented && !document.querySelector('.wn-back:not(.wn-hidden), [role=menu], [role=listbox], [role=dialog]')) { e.preventDefault(); void changeMode('edit'); return; }
       if (t.closest('input, textarea, select, [contenteditable="true"]') || e.metaKey || e.ctrlKey || e.altKey) return;
       // ? opens the app's shortcuts panel (components/Shortcuts), on the teaching keys here.
       if (e.key === '?') return;

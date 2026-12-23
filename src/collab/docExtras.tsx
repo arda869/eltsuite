@@ -1,3 +1,4 @@
+import { Window } from '../components/Window';
 import { BUILDING_BLOCKS } from './buildingBlocks';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -142,13 +143,10 @@ const CHARS: { group: string; list: [string, string][] }[] = [
 ];
 export function SpecialChars({ onPick, onClose }: { onPick: (c: string) => void; onClose: () => void }) {
   const [q, setQ] = useState('');
-  const ref = useRef<HTMLDialogElement>(null);
-  useEffect(() => { ref.current?.showModal?.(); }, []);
   const words = q.toLowerCase().split(/\s+/).filter(Boolean);
   const groups = useMemo(() => CHARS.map((g) => ({ ...g, list: g.list.filter(([c, name]) => !words.length || words.every((w) => name.includes(w) || c === w)) })).filter((g) => g.list.length), [q]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
-    <dialog ref={ref} className="dx-dialog" aria-labelledby="dx-sc-h" onCancel={(e) => (e.preventDefault(), onClose())} onClick={(e) => e.target === ref.current && onClose()}>
-      <div className="dx-dialog-head"><h2 id="dx-sc-h">Special characters</h2><button type="button" className="btn" onClick={onClose}>Close</button></div>
+    <Window title="Special characters" className="dx-dialog" onClose={onClose}>
       <input className="dx-in dx-search" type="search" autoFocus placeholder="Find a character, for example arrow or e acute" aria-label="Find a character" value={q} onChange={(e) => setQ(e.target.value)} />
       <div className="dx-chars">
         {groups.map((g) => (
@@ -159,7 +157,7 @@ export function SpecialChars({ onPick, onClose }: { onPick: (c: string) => void;
         ))}
         {!groups.length && <p className="hint">Nothing matches “{q}”.</p>}
       </div>
-    </dialog>
+    </Window>
   );
 }
 

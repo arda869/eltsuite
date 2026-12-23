@@ -1,6 +1,7 @@
+import { Window } from '../components/Window';
 import { useMemo, useState } from 'react';
 import { addRows, plainOf, type Card, type CardValue, type FlashConfig } from '../lib/flash';
-import { closeUnlessTyped, onBackdrop } from '../lib/ask';
+import { closeUnlessTyped } from '../lib/ask';
 import type { JSONContent } from '@tiptap/react';
 import { rolesOf, sidesOf, type Cue } from './sides';
 import { hasMarks, isDoc } from './text';
@@ -58,10 +59,13 @@ export function ImportCards({ set, cfg, count, onClose, quizlet }: { set: string
   };
   const close = () => void closeUnlessTyped(!!text.trim(), onClose);
   return (
-    <div className="scrim" {...onBackdrop(close)}>
-      <div className="dialog fi-dialog" role="dialog" aria-modal="true" aria-labelledby="fi-h" onKeyDown={(e) => e.key === 'Escape' && close()}>
-        <h2 id="fi-h">{quizlet ? 'Bring a Quizlet set' : 'Import cards'}</h2>
-        {quizlet && <ol className="fi-steps"><li>In Quizlet, open your set and choose Export.</li><li>Keep “Between term and definition” as Tab and “Between rows” as New line.</li><li>Copy the text, then paste it below.</li></ol>}
+    <Window title={quizlet ? 'Bring a Quizlet set' : 'Import cards'} size="md" className="fi-dialog" onClose={close}
+      actions={<>
+        <button type="button" className="btn" onClick={close}>Cancel</button>
+          <button type="button" className="btn primary" disabled={!rows.length || busy} onClick={() => void add()}>{busy ? 'Adding…' : `Add ${rows.length || ''} ${rows.length === 1 ? 'card' : 'cards'}`.replace('  ', ' ')}</button>
+      </>}
+    >
+      {quizlet && <ol className="fi-steps"><li>In Quizlet, open your set and choose Export.</li><li>Keep “Between term and definition” as Tab and “Between rows” as New line.</li><li>Copy the text, then paste it below.</li></ol>}
         <p className="hint">Paste a list from a spreadsheet, a document or another flashcard site. Each card goes on its own line, with the front and the back separated by a tab, comma or dash.</p>
         <textarea className="fs-in fi-text" value={text} onChange={(e) => paste(e.target.value)} placeholder={'take off\tleave the ground\nlook after\ttake care of\nput off\tmake something happen later'} aria-label="Cards to import" autoFocus rows={8} spellCheck={false} />
         <div className="fi-seps">
@@ -82,12 +86,7 @@ export function ImportCards({ set, cfg, count, onClose, quizlet }: { set: string
           )}
           {rows.length > 5 && <span className="hint">and {rows.length - 5} more</span>}
         </div>
-        <div className="dialog-actions">
-          <button type="button" className="btn" onClick={close}>Cancel</button>
-          <button type="button" className="btn primary" disabled={!rows.length || busy} onClick={() => void add()}>{busy ? 'Adding…' : `Add ${rows.length || ''} ${rows.length === 1 ? 'card' : 'cards'}`.replace('  ', ' ')}</button>
-        </div>
-      </div>
-    </div>
+    </Window>
   );
 }
 

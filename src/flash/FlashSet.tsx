@@ -1,3 +1,4 @@
+import { WinActions, Window } from '../components/Window';
 import { NSelect } from '../components/Select';
 import { Fragment, lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import type { JSONContent } from '@tiptap/react';
@@ -450,20 +451,14 @@ function Table({ set, cfg, cards, canEdit, onChange }: { set: string; cfg: Flash
         />
       )}
       {edit && editCard && (
-        <div className="scrim" onMouseDown={(e) => e.target === e.currentTarget && setEdit(null)}>
-          <div className="dialog fs-celldlg" role="dialog" aria-label={edit.field.name}>
-            <b>
-              {edit.field.name} <span className="hint">· card {cards.findIndex((c) => c.id === editCard.id) + 1}</span>
-            </b>
+        <Window title={edit.field.name} label={edit.field.name} kicker={`Card ${cards.findIndex((c) => c.id === editCard.id) + 1}`} size="sm" className="fs-celldlg" onClose={() => setEdit(null)}>
             <FieldInput field={edit.field} v={editCard.f[edit.field.id] ?? null} onSave={(v) => void saveCell(set, editCard, edit.field, v)} autoFocus />
-            <span className="pe-actions">
-              <span style={{ flex: 1 }} />
+            <WinActions>
               <button type="button" className="btn primary" onClick={() => setEdit(null)}>
                 Done
               </button>
-            </span>
-          </div>
-        </div>
+            </WinActions>
+    </Window>
       )}
     </div>
   );

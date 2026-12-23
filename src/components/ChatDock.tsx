@@ -125,7 +125,7 @@ export function ChatDock() {
   useEffect(() => {
     let had = false;
     const check = () => {
-      const has = !!document.querySelector('.scrim:not(.dock-max-scrim)');
+      const has = !!document.querySelector('.wn-back:not(.wn-hidden)');
       if (has && !had && creatingRef.current === false && read().wins.some((w) => !w.min)) minimiseAll();
       had = has;
     };

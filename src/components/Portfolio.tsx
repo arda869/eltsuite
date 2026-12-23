@@ -1,3 +1,4 @@
+import { WinActions, Window } from './Window';
 import {PortfolioInvestigation} from '../linguistics/PortfolioInvestigation';
 import { useEffect, useState } from 'react';
 import { collection, deleteDoc, doc, onSnapshot, query, serverTimestamp, setDoc, where } from 'firebase/firestore';
@@ -191,10 +192,8 @@ function AddPiece({ onClose, onSave }: { onClose: () => void; onSave: (p: { titl
   const [note, setNote] = useState('');
   const [skill, setSkill] = useState('');
   return (
-    <div className="scrim" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="dialog" role="dialog" aria-label="Keep a piece of work">
-        <h2>Keep a piece of work</h2>
-        <label className="field">
+    <Window title="Keep a piece of work" label="Keep a piece of work" size="sm" onClose={onClose}>
+      <label className="field">
           What it is
           <input aria-label="Title" autoFocus value={title} onChange={(e) => setTitle(e.target.value)} placeholder="For example: Presentation about a city" maxLength={100} />
         </label>
@@ -206,16 +205,15 @@ function AddPiece({ onClose, onSave }: { onClose: () => void; onSave: (p: { titl
           Your note
           <textarea aria-label="What it shows, and what to work on next." value={note} onChange={(e) => setNote(e.target.value)} rows={4} placeholder="What it shows, and what to work on next." />
         </label>
-        <span style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
+        <WinActions>
           <button type="button" className="btn" onClick={onClose}>
             Cancel
           </button>
           <button type="button" className="btn primary" disabled={!title.trim()} onClick={() => onSave({ title: title.trim(), note: note.trim(), skill })}>
             Keep it
           </button>
-        </span>
-      </div>
-    </div>
+        </WinActions>
+    </Window>
   );
 }
 

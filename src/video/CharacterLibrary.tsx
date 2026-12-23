@@ -2,6 +2,7 @@ import { NSelect } from '../components/Select';
 import { useAiActivity } from '../components/AiActivity';
 import { AiProgress } from '../components/AiSteps';
 import { VideoDialog } from "./VideoDialog";
+import { WinActions } from "../components/Window";
 import { VideoButton } from "./VideoButton";
 import { doc, updateDoc } from "firebase/firestore";
 import { db } from "../lib/firebase";
@@ -286,7 +287,6 @@ export function CharacterLibrary({
           name={`Share ${sharing.name}`}
           onClose={() => setSharing(null)}
         >
-          <h3>Share {sharing.name}</h3>
           <p>
             Colleagues can reuse this design. Only you can change its sharing.
           </p>
@@ -319,8 +319,9 @@ export function CharacterLibrary({
               </label>
             ))}
           </fieldset>
-          <div className="vx-actions">
-            <VideoButton
+          <WinActions>
+            <button type="button" className="btn" onClick={() => setSharing(null)}>Cancel</button>
+            <button type="button" className="btn primary"
               disabled={!!busy}
               onClick={async () => {
                 setBusy("Saving sharing…");
@@ -339,9 +340,8 @@ export function CharacterLibrary({
               }}
             >
               Save sharing
-            </VideoButton>
-            <VideoButton onClick={() => setSharing(null)}>Cancel</VideoButton>
-          </div>
+            </button>
+          </WinActions>
         </VideoDialog>
       )}
     </div>

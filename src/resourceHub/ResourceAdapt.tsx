@@ -1,6 +1,6 @@
 import { AiButton } from '../components/AiMark';
 import { useEffect, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
+import { WinActions, Window } from '../components/Window';
 import { db } from '../lib/firebase';
 import { collection, getDocs } from 'firebase/firestore';
 import { Select } from '../components/Select';
@@ -57,17 +57,12 @@ export function ResourceAdapt({ activity, onClose, preferredClassId }: { activit
     return () => { active = false; };
   }, [classId]);
 
-  useEffect(() => {
-    const key = (event: KeyboardEvent) => { if (event.key === 'Escape' && !busy) onClose(); };
-    window.addEventListener('keydown', key);
-    return () => window.removeEventListener('keydown', key);
-  }, [busy, onClose]);
 
   // On a phone the review sits under the choices: bring it into view when it arrives, so the teacher
   // reads the changes before the button that adds them. Beside the choices (a laptop) it is already there.
   const reviewBox = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    const box = reviewBox.current, frame = box?.parentElement?.getBoundingClientRect();
+    const box = reviewBox.current, frame = box?.closest('.wn-body')?.getBoundingClientRect();
     if (!box || !frame || !review) return;
     const top = box.getBoundingClientRect().top;
     if (top < frame.top || top > frame.bottom - 120) box.scrollIntoView({ block: 'start' });
@@ -132,10 +127,8 @@ export function ResourceAdapt({ activity, onClose, preferredClassId }: { activit
     } finally { setBusy(false); }
   };
 
-  return createPortal(<div className="rh-overlay" onMouseDown={event => event.target === event.currentTarget && !busy && onClose()}>
-    <section className="rh-dialog rh-adapt" role="dialog" aria-modal="true" aria-labelledby="rh-adapt-title">
-      <header className="rh-dialog-head"><div><span className="rh-eyebrow">Adapt for my class</span><h2 id="rh-adapt-title">{activity.title}</h2><p>We’ll make an editable copy that fits your class. You see it before it’s added. The original stays as it is.</p></div><button type="button" className="rh-icon-button" aria-label="Close" onClick={onClose} disabled={busy}>×</button></header>
-      {saved ? <div className="rh-copy-success"><div className="rh-success-mark" aria-hidden="true">✓</div><h3>Ready in {selectedClass?.name}</h3><p>{where === 'existing' ? `The adapted tasks are at the end of “${saved.title}”.` : `“${saved.title}” is ready to edit.`} The original activity is unchanged. Answer keys and teaching notes are in the private teacher area.</p><div className="rh-dialog-actions"><button type="button" className="rh-secondary" onClick={onClose}>Done</button><a className="rh-primary" href={`/class/${saved.classId}/lesson/${saved.itemId}`}>Open the lesson</a></div></div> : <>
+  return <Window className="rh-dialog rh-adapt" size="xl" title="Adapt for my class" kicker={activity.title} sub="We’ll make an editable copy that fits your class. You see it before it’s added. The original stays as it is." onClose={onClose} closeDisabled={busy}>
+      {saved ? <div className="rh-copy-success"><div className="rh-success-mark" aria-hidden="true">✓</div><h3>Ready in {selectedClass?.name}</h3><p>{where === 'existing' ? `The adapted tasks are at the end of “${saved.title}”.` : `“${saved.title}” is ready to edit.`} The original activity is unchanged. Answer keys and teaching notes are in the private teacher area.</p><WinActions><button type="button" className="btn" onClick={onClose}>Done</button><a className="btn primary" href={`/class/${saved.classId}/lesson/${saved.itemId}`}>Open the lesson</a></WinActions></div> : <>
         <div className="rh-adapt-body">
           <div className="rh-adapt-setup">
             <h3>1 · Which class?</h3>
@@ -159,8 +152,7 @@ export function ResourceAdapt({ activity, onClose, preferredClassId }: { activit
             <HubAdaptReview sections={sections} review={review} kept={kept} disabled={busy || !!draftItemId} onToggle={path => setKept(current => { const next = new Set(current); if (next.has(path)) next.delete(path); else next.add(path); return next; })} />
           </div> : <div className="rh-adapt-placeholder"><span aria-hidden="true">✦</span><h3>Your original stays safe</h3><p>Choose a class and a change. We’ll suggest an editable version for you to check, one change at a time. Nothing is added to the class yet.</p><ul className="rh-adapt-parts">{sections.filter(section => section.audience === 'learner').map((section, index) => <li key={section.id ?? index}>{section.title || `Task ${index + 1}`}</li>)}</ul></div>}
         </div>
-          <footer className="rh-dialog-foot">{!review && <span className="rh-adapt-cost">Uses 1 AI credit. Nothing runs until you press Suggest adaptation.</span>}<span className="rh-form-error" role="alert">{error || (!classId ? 'Choose a class to continue.' : where === 'existing' && !lessonId ? 'Choose the lesson it goes into.' : !changes.length && !instruction.trim() ? 'Choose a change or add an instruction.' : '')}</span><div className="rh-dialog-actions"><button type="button" className="rh-secondary" onClick={onClose} disabled={busy}>Cancel</button>{review ? <><button type="button" className="rh-secondary" onClick={() => { setReview(null); setRequestId(''); }} disabled={busy || !!draftItemId}>Try another version</button><button type="button" className="rh-primary" onClick={() => void save()} disabled={busy || !kept.size}>{busy ? 'Adding…' : draftItemId ? 'Finish adding it to the class' : 'Add it to the class'}</button></> : <AiButton type="button" credits={1} className="rh-primary" onClick={() => void suggest()} disabled={busy || !classId || (where === 'existing' && !lessonId) || (!changes.length && !instruction.trim())}>{busy ? 'Preparing…' : 'Suggest adaptation'}</AiButton>}</div></footer>
+          <WinActions note={<>{!review && <span className="rh-adapt-cost">Uses 1 AI credit. Nothing runs until you press Suggest adaptation.</span>}<span className="rh-form-error" role="alert">{error || (!classId ? 'Choose a class to continue.' : where === 'existing' && !lessonId ? 'Choose the lesson it goes into.' : !changes.length && !instruction.trim() ? 'Choose a change or add an instruction.' : '')}</span></>}><button type="button" className="btn" onClick={onClose} disabled={busy}>Cancel</button>{review ? <><button type="button" className="btn" onClick={() => { setReview(null); setRequestId(''); }} disabled={busy || !!draftItemId}>Try another version</button><button type="button" className="btn primary" onClick={() => void save()} disabled={busy || !kept.size}>{busy ? 'Adding…' : draftItemId ? 'Finish adding it to the class' : 'Add it to the class'}</button></> : <AiButton type="button" credits={1} className="btn primary" onClick={() => void suggest()} disabled={busy || !classId || (where === 'existing' && !lessonId) || (!changes.length && !instruction.trim())}>{busy ? 'Preparing…' : 'Suggest adaptation'}</AiButton>}</WinActions>
       </>}
-    </section>
-  </div>, document.body);
+  </Window>;
 }

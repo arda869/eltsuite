@@ -1018,7 +1018,7 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
       if (speechOpen || songOpen || together) return;
       const el = e.target as HTMLElement;
       // A question or a menu on top has the keys.
-      if ([...document.querySelectorAll('.scrim')].some((x) => root.current && root.current.compareDocumentPosition(x) & Node.DOCUMENT_POSITION_FOLLOWING) || el.closest('[role="menu"], [role="listbox"]')) return;
+      if ([...document.querySelectorAll('.wn-back:not(.wn-hidden)')].some((x) => root.current && root.current.compareDocumentPosition(x) & Node.DOCUMENT_POSITION_FOLLOWING) || el.closest('[role="menu"], [role="listbox"]')) return;
       const mod = e.metaKey || e.ctrlKey;
       const k = e.key.toLowerCase();
       // While it counts in, Escape stops it and nothing else happens.

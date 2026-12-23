@@ -361,6 +361,19 @@ function useMenusFit(mark: RefObject<HTMLDivElement>, on: boolean) {
   }, [mark, on]);
 }
 
+/** The colour of the windows opened from a place without the coloured bar (the Media Editor's dark workspace). */
+export function useWindowColour(color: string) {
+  useLayoutEffect(() => {
+    const root = document.documentElement;
+    root.style.setProperty('--win-c', color);
+    root.style.setProperty('--win-deep', strongAccent(color));
+    return () => {
+      root.style.removeProperty('--win-c');
+      root.style.removeProperty('--win-deep');
+    };
+  }, [color]);
+}
+
 // The app's colour for the bar and the start page's side list, on the page root so both can use it.
 // Learners, who have no apps, keep the plain bar.
 export function useAppColour(color: string | null) {

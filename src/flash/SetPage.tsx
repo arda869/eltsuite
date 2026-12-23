@@ -1,3 +1,4 @@
+import { WinActions, Window } from '../components/Window';
 import { useEffect, useMemo, useState } from 'react';
 import { collection, getDocs, query, where } from 'firebase/firestore';
 import { db } from '../lib/firebase';
@@ -7,7 +8,6 @@ import { addItem, type Item } from '../lib/classes';
 import { plainOf, type Card, type FlashConfig } from '../lib/flash';
 import { UiIcon } from '../components/UiIcon';
 import { AiButton, AiMark, CreditCost } from '../components/AiMark';
-import { onBackdrop } from '../lib/ask';
 import { known, learning, listening, play, sidesOf, strengthOf, useProgress, useVoice } from './study';
 import { Words } from './CardText';
 import { MODES, studyOptions, type Mode } from './Modes';
@@ -223,13 +223,11 @@ export function ShareDialog({ set, title, onClose }: { set: string; title: strin
     }
   }
   return (
-    <div className="scrim" {...onBackdrop(onClose)}>
-      <div className="dialog fsx-share" role="dialog" aria-modal="true" aria-labelledby="fsx-share-h" onKeyDown={(e) => e.key === 'Escape' && onClose()}>
-        <h2 id="fsx-share-h">Share “{title || 'Flashcards'}” with a class</h2>
-        {done ? (
+    <Window title={<>Share “{title || 'Flashcards'}” with a class</>} size="md" className="fsx-share" onClose={onClose}>
+      {done ? (
           <>
             <p role="status">Shared with {done.join(' and ')}. Learners find it in their class under To do.</p>
-            <div className="dialog-actions"><button type="button" className="btn primary" onClick={onClose}>Done</button></div>
+            <WinActions><button type="button" className="btn primary" onClick={onClose}>Done</button></WinActions>
           </>
         ) : (
           <>
@@ -260,13 +258,12 @@ export function ShareDialog({ set, title, onClose }: { set: string; title: strin
             </fieldset>
             <p className="hint">The set stays yours. Learners practise a copy of it, so they can’t change it. You see who has practised in the class.</p>
             {error && <p className="error" role="alert">{error}</p>}
-            <div className="dialog-actions">
+            <WinActions>
               <button type="button" className="btn" onClick={onClose}>Cancel</button>
               <button type="button" className="btn primary" disabled={!pick.length || busy} onClick={() => void share()}>{busy ? 'Sharing…' : 'Share with the class'}</button>
-            </div>
+            </WinActions>
           </>
         )}
-      </div>
-    </div>
+    </Window>
   );
 }

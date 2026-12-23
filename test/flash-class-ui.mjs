@@ -495,7 +495,7 @@ const cases = {
     const preview = clean(await dlg.locator('.deck-reuse-task').innerText());
     for (const [w, m] of TRAVEL.slice(0, 4)) assert.ok(preview.includes(m) && preview.includes(w), `the quiz asks about “${w}”`);
     assert.ok(!preview.includes('luggage') && !preview.includes('aisle seat'), 'the quiz holds no phrase that was not chosen');
-    await accessible(s.p, 'A quick quiz from the hardest phrases', '.scrim');
+    await accessible(s.p, 'A quick quiz from the hardest phrases', '.wn-back');
     await shot(s.p, '3.05-quick-quiz-preview');
     await phoneShot(s.p, '3.05-quick-quiz-preview-phone');
     // Cancel leaves everything as it was.
@@ -557,7 +557,7 @@ const cases = {
     await dlg.getByRole('radio', { name: 'Pair task', exact: true }).click();
     await dlg.locator('.deck-reuse-task').getByText('Learner A').first().waitFor();
     assert.equal(await dlg.locator('.deck-reuse-task h3').innerText(), 'Pair task: Trip words');
-    await accessible(s.p, 'A pair task from chosen phrases', '.scrim');
+    await accessible(s.p, 'A pair task from chosen phrases', '.wn-back');
     await shot(s.p, '3.05-pair-task-preview');
     const before2 = await fsOf(s.p);
     await dlg.getByRole('button', { name: 'Save as a new lesson draft', exact: true }).click();

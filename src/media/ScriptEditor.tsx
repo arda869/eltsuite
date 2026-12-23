@@ -1,7 +1,6 @@
+import { WinActions, Window } from '../components/Window';
 import { NSelect } from '../components/Select';
-import { onBackdrop } from '../lib/ask';
 import { useEffect, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
 import type { Manifest, ScriptLine } from '../lib/archive';
 import { Karaoke, Transport, useEngine, useWave, Wave } from './Player';
 
@@ -138,14 +137,9 @@ export function ScriptEditor({ classId, mediaId, manifest, title, onSave, onClos
     }
   };
 
-  const content = (
-    <div className={embedded ? "recording-script-page" : "scrim"} {...(!embedded ? onBackdrop(onClose) : {})}>
-      <div className="dialog se-dialog" role={embedded ? "region" : "dialog"} aria-label="Script and timing" onClick={(ev) => ev.stopPropagation()} onKeyDown={(ev) => ev.stopPropagation()}>
-        <div className="se-head">
-          <h2 style={{ margin: 0 }}>Script and timing</h2>
-          <span className="hint">{title || e.m?.title}</span>
-        </div>
-        {e.video && <div className="mp-screen se-screen" ref={e.host} />}
+  const page = (
+    <>
+      {e.video && <div className="mp-screen se-screen" ref={e.host} />}
         <Transport e={e}>
           <Wave wave={wave} duration={duration} time={e.time} lines={bulk ? [] : L} onSeek={e.seek} onMove={(i, t) => set(i, { t })} height={64} />
         </Transport>
@@ -258,19 +252,28 @@ export function ScriptEditor({ classId, mediaId, manifest, title, onSave, onClos
             )}
           </>
         )}
-        <span className="pe-actions">
-          <span style={{ flex: 1 }} />
+        <WinActions>
           <button type="button" className="btn" onClick={onClose}>
             Cancel
           </button>
           <button type="button" className="btn primary" onClick={save} disabled={saving}>
             {saving ? 'Saving…' : 'Save'}
           </button>
-        </span>
+        </WinActions>
+    </>
+  );
+  if (!embedded) return <Window title="Script and timing" label="Script and timing" kicker={title || e.m?.title} size="lg" className="se-dialog" onClose={onClose} contained="keys">{page}</Window>;
+  return (
+    <div className="recording-script-page">
+      <div className="se-page" role="region" aria-label="Script and timing" onClick={(ev) => ev.stopPropagation()} onKeyDown={(ev) => ev.stopPropagation()}>
+        <div className="se-head">
+          <h2 style={{ margin: 0 }}>Script and timing</h2>
+          <span className="hint">{title || e.m?.title}</span>
+        </div>
+        {page}
       </div>
     </div>
   );
-  return embedded ? content : createPortal(content, document.body);
 }
 
 function TimeField({ value, onSet, now }: { value: number | null; onSet: (t: number | null) => void; now: number }) {

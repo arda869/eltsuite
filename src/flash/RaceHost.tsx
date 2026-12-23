@@ -1,7 +1,8 @@
+import { WinActions, Window } from '../components/Window';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { NSelect } from '../components/Select';
 import type { JSONContent } from '@tiptap/react';
-import { ask, onBackdrop } from '../lib/ask';
+import { ask } from '../lib/ask';
 import { newId } from '../lib/tasks';
 import { useOf, type Deck, type DeckUse } from './deck';
 import {
@@ -66,13 +67,11 @@ export function RaceSetup({ classId, itemId, decks, people, onClose, onStarted }
     }
   }
   return (
-    <div className="scrim" {...onBackdrop(onClose)}>
-      <div className="dialog race-setup" role="dialog" aria-modal="true" aria-labelledby="race-setup-h" onKeyDown={(e) => e.key === 'Escape' && onClose()}>
-        <h2 id="race-setup-h">Flashcards race</h2>
-        {!decks.length ? (
+    <Window title="Flashcards race" size="md" className="race-setup" onClose={onClose}>
+      {!decks.length ? (
           <>
             <p className="hint">There are no flashcards in this lesson yet. In the lesson editor, choose Add to the task, then Flashcards race under Flashcards, and choose a set. Then start the race here.</p>
-            <div className="dialog-actions"><button type="button" className="btn primary" onClick={onClose}>Close</button></div>
+            
           </>
         ) : (
           <>
@@ -107,14 +106,13 @@ export function RaceSetup({ classId, itemId, decks, people, onClose, onStarted }
                 : `${usable === 1 ? '1 question' : `${usable} questions`}, from ${chosen?.deck.cards.length ?? 0} cards. ${people.length ? `${people.length === 1 ? '1 learner' : `${people.length} learners`} in ${Math.min(teams, Math.max(1, people.length))} ${Math.min(teams, Math.max(1, people.length)) === 1 ? 'team' : 'teams'}.` : 'No learners have joined the lesson yet. You can mix the teams again before the first question.'}`}
             </p>
             {error && <p className="error" role="alert">{error}</p>}
-            <div className="dialog-actions">
+            <WinActions>
               <button type="button" className="btn" onClick={onClose}>Cancel</button>
               <button type="button" className="btn primary" disabled={!chosen || usable < 1 || busy} onClick={() => void start()}>{busy ? 'Starting…' : 'Start the race'}</button>
-            </div>
+            </WinActions>
           </>
         )}
-      </div>
-    </div>
+    </Window>
   );
 }
 

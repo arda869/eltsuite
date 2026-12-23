@@ -321,15 +321,15 @@ html:root:root :is(.ctx-menu, .tb-menu, .help-menu-pop):focus-within :is([role^=
 /* The same soft opening for every other pop-up: dialogs and windows (confirmations, Share, the Add window),
    the definition, footnote and extras pop-ups, and tooltips. Dialogs rise into place; a tooltip above its
    control comes up, one below comes down. Their backdrops only fade. */
-html:root :is(.wn, .dialog, .vx-share, .def-pop, .def-card, .dx-pop, .doc-fn-pop, .tip-float, .sp-back > .sp, .hb-pv, .document-find, .own-ai, .rh-dialog, .rll-dialog, .rll-invite-dialog, dialog:is(.ms-dialog, .speech-dialog, .dx-dialog, .ps-dialog, .aid-dialog)) { animation: suite-pop-in 120ms ease-out backwards; }
-html:root :is(.wn, .dialog, .vx-share, .tip-float, .sp-back > .sp, .hb-pv, .own-ai, .rh-dialog, .rll-dialog, .rll-invite-dialog, dialog) { --pop-from: 4px; }
+html:root :is(.wn, .def-pop, .def-card, .dx-pop, .doc-fn-pop, .tip-float, .sp-back > .sp, .document-find, .rll-invite-dialog, dialog.ms-dialog) { animation: suite-pop-in 120ms ease-out backwards; }
+html:root :is(.wn, .tip-float, .sp-back > .sp, .rll-invite-dialog, dialog) { --pop-from: 4px; }
 html:root .tip-float.below { --pop-from: -4px; }
-html:root :is(.wn-back, .scrim, .hb-pv-dim) { animation: suite-fade-in 120ms ease-out backwards; }
+html:root .wn-back { animation: suite-fade-in 120ms ease-out backwards; }
 @keyframes suite-fade-in { from { opacity: 0; } }
 /* A phone's action sheet keeps its own rise from the bottom edge. */
 html:root .ctx-menu.ctx-sheet { animation: ctx-rise .18s ease-out; }
 @media (prefers-reduced-motion: reduce) {
-  html:root :is(.menu, .ctx-menu, .block-menu, .hl-pop, .el-win, .lesson-support-actions, .apps-pop, .sel-list, [role='menu'], .wn, .dialog, .vx-share, .def-pop, .def-card, .dx-pop, .doc-fn-pop, .tip-float, .wn-back, .scrim, .hb-pv-dim, .slash-float, .sm-list, .mention-menu, .mention-picker, .cd-person, .tp-menu, .wpp-pop, .ts-pop:not(.ts-inline), .lang-pop, .timer-menu, .fs-colmenu, .lr-menu, .help-menu-pop, .sp-back > .sp, .hb-pv, .document-find, .own-ai, .rh-dialog, .rll-dialog, .rll-invite-dialog, dialog:is(.ms-dialog, .speech-dialog, .dx-dialog, .ps-dialog, .aid-dialog)), html:root .ctx-menu.ctx-sheet { animation: none; }
+  html:root :is(.menu, .ctx-menu, .block-menu, .hl-pop, .el-win, .lesson-support-actions, .apps-pop, .sel-list, [role='menu'], .wn, .def-pop, .def-card, .dx-pop, .doc-fn-pop, .tip-float, .wn-back, .slash-float, .sm-list, .mention-menu, .mention-picker, .cd-person, .tp-menu, .wpp-pop, .ts-pop:not(.ts-inline), .lang-pop, .timer-menu, .fs-colmenu, .lr-menu, .help-menu-pop, .sp-back > .sp, .document-find, .rll-invite-dialog, dialog.ms-dialog), html:root .ctx-menu.ctx-sheet { animation: none; }
 }
 
 /* One highlight for "this one" in every menu and dropdown list: a faint ink pill, 8 px round, with the

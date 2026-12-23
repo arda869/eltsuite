@@ -1,9 +1,9 @@
+import { WinActions, Window } from '../components/Window';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { NSelect } from '../components/Select';
 import { useAuth } from '../lib/auth';
 import { addCards, patchCards, saveConfig, type Card, type FlashConfig } from '../lib/flash';
 import { newSharedDoc } from '../lib/sharedDocs';
-import { onBackdrop } from '../lib/ask';
 import { UiIcon } from '../components/UiIcon';
 import { configFor, entriesOf, FROM_LABEL, gappedOf, markDuplicates, mergeInto, patchesOf, rowsOf, type CardDraft } from './drafts';
 import { findWords } from './sides';
@@ -104,18 +104,16 @@ export default function DraftReview({ heading, intro, drafts: start, from, defau
   }
 
   return (
-    <div className="scrim" {...onBackdrop(onClose)}>
-      <div className="dialog dr" role="dialog" aria-modal="true" aria-labelledby="dr-h" onKeyDown={(e) => e.key === 'Escape' && onClose()}>
-        <h2 id="dr-h">{heading}</h2>
-        {done ? (
+    <Window title={heading} size="xl" className="dr" onClose={onClose}>
+      {done ? (
           <>
             <p role="status">{fill
               ? `${done.n === 1 ? 'One card has' : `${done.n} cards have`} what you ticked. Nothing else in the set changed.`
               : `${done.n === 1 ? 'One card is' : `${done.n} cards are`} in “${done.title}”. The drafts you didn’t tick weren’t added.`}</p>
-            <div className="dialog-actions">
+            <WinActions>
               {onOpenSet && !setId && <button type="button" className="btn" onClick={() => onOpenSet(done.id)}>Open the set</button>}
               <button type="button" className="btn primary" onClick={onClose}>Done</button>
-            </div>
+            </WinActions>
           </>
         ) : (
           <>
@@ -186,15 +184,13 @@ export default function DraftReview({ heading, intro, drafts: start, from, defau
               </ol>
             )}
             {error && <p className="error" role="alert">{error}</p>}
-            <div className="dialog-actions dr-acts">
+            <WinActions note={<span className="dr-count" aria-live="polite">{n} of {shown.length} ticked</span>}>
               {canTickAll && <button type="button" className="btn" onClick={() => setList((l) => { const ids = new Set(shown.filter((d) => !d.dupOf && !d.inSet).map((d) => d.id)); return l.map((d) => (ids.has(d.id) ? { ...d, keep: true } : d)); })}><UiIcon name="check" size={14} /> Tick all</button>}
-              <span className="hint dr-count" aria-live="polite">{n} of {shown.length} ticked</span>
               <button type="button" className="btn" onClick={onClose}>Cancel</button>
               <button type="button" className="btn primary" disabled={!n || busy || !user || !ready} onClick={() => void make()}>{busy ? (fill ? 'Saving…' : 'Making the cards…') : label}</button>
-            </div>
+            </WinActions>
           </>
         )}
-      </div>
-    </div>
+    </Window>
   );
 }

@@ -237,9 +237,6 @@ button.st-count:focus-visible { outline: 2px solid var(--accent); outline-offset
 }
 
 /* import */
-.fi-dialog { width: min(640px, 94vw); display: flex; flex-direction: column; gap: 12px; }
-.fi-dialog h2 { margin: 0; }
-.fi-dialog .hint { margin: 0; }
 .fi-text { width: 100%; min-height: 150px; resize: vertical; font: 14px/1.5 ui-monospace, 'SFMono-Regular', Menlo, monospace; tab-size: 12; }
 .fi-seps { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .fi-seps fieldset { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 0; padding: 12px; border: 1px solid var(--hair); border-radius: 12px; }
@@ -439,7 +436,7 @@ a.fsx-pill.on:hover { background: color-mix(in srgb, var(--accent) 22%, var(--ca
 .fi-steps { margin: 0 0 8px; padding-left: 24px; font: 14px/1.5 var(--sans); color: var(--ink); }
 
 /* board 19 D: share with a class */
-.fsx-share { width: min(560px, calc(100vw - 32px)); }
+.wn.fsx-share { --wn-w: 560px; }
 .fsx-share-f { display: flex; flex-direction: column; gap: 8px; margin: 0 0 16px; padding: 0; border: 0; font: 600 14px var(--sans); color: var(--ink); }
 .fsx-share-f legend { padding: 0; margin-bottom: 8px; }
 .fsx-share-f .fs-in { width: 200px; height: 36px; }
@@ -468,7 +465,6 @@ a.fsx-pill.on:hover { background: color-mix(in srgb, var(--accent) 22%, var(--ca
 .fsx-check { display: flex; align-items: center; gap: 16px; margin: 0 0 16px; padding: 12px 16px; border: 1px solid var(--hair); border-left: 3px solid var(--accent, #c8764a); border-radius: 12px; background: var(--paper); }
 .fsx-check > span { display: flex; flex-direction: column; gap: 4px; flex: 1; min-width: 0; }
 .fsx-check strong { font: 700 14px var(--sans); }
-.fsx-checkdlg { width: min(640px, calc(100vw - 32px)); }
 .fsx-check-l { list-style: none; margin: 12px 0; padding: 0; max-height: min(52vh, 480px); overflow: auto; border-top: 1px solid var(--hair); }
 .fsx-check-l li { display: flex; align-items: center; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--hair); }
 .fsx-check-t { display: flex; flex-direction: column; gap: 4px; flex: 1; min-width: 0; }
@@ -568,10 +564,8 @@ a.fsx-pill.on:hover { background: color-mix(in srgb, var(--accent) 22%, var(--ca
 }
 
 /* A task for the next lesson from chosen phrases (ReuseDialog.tsx). */
-.deck-reuse { width: min(880px, calc(100vw - 32px)); max-height: calc(100vh - 64px); overflow: auto; display: flex; flex-direction: column; gap: 12px; }
-.deck-reuse h2 { margin: 0; font: 600 20px var(--serif); }
-.deck-reuse > .hint { margin: 0; }
-.deck-reuse > .seg { align-self: flex-start; }
+.wn.deck-reuse { --wn-w: 880px; }
+.deck-reuse .wn-body > .seg { align-self: flex-start; }
 .deck-reuse-cols { display: grid; grid-template-columns: minmax(0, 280px) minmax(0, 1fr); gap: 16px; align-items: start; }
 @media (max-width: 720px) { .deck-reuse-cols { grid-template-columns: minmax(0, 1fr); } }
 .deck-reuse-list { margin: 0; padding: 0; border: 0; min-width: 0; }
@@ -622,9 +616,6 @@ a.fsx-pill.on:hover { background: color-mix(in srgb, var(--accent) 22%, var(--ca
 
 /* What learners get: the preview after a set is copied in. */
 .deck-preview-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
-.deck-preview { width: min(640px, calc(100vw - 32px)); max-height: calc(100vh - 64px); overflow: auto; display: flex; flex-direction: column; gap: 12px; }
-.deck-preview h2 { margin: 0; font: 600 20px var(--serif); }
-.deck-preview > .hint { margin: 0; }
 .deck-preview-nav { display: flex; align-items: center; gap: 12px; font: 600 13px var(--sans); }
 .deck-preview-l { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
 .deck-preview-w { padding: 12px 16px; border: 1px solid var(--hair); border-radius: 12px; background: var(--paper); }
@@ -637,12 +628,12 @@ a.fsx-pill.on:hover { background: color-mix(in srgb, var(--accent) 22%, var(--ca
 .deck-preview-pic { width: 48px; height: 48px; object-fit: cover; border-radius: 6px; }
 
 /* Card drafts to check (DraftReview.tsx): each draft beside where it came from. */
-.dialog.dr { width: min(960px, calc(100vw - 32px)); max-height: calc(100vh - 48px); display: flex; flex-direction: column; gap: 12px; }
+.wn.dr { --wn-w: 960px; }
 .dr-dest { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
 .dr-dest .seg { flex: 0 0 auto; }
 .dr-dest .seg button { flex: 0 0 auto; padding: 0 12px; }
 .dr-dest .fs-in { height: 36px; min-width: 240px; }
-.dr-list { list-style: none; margin: 0; padding: 0; overflow: auto; min-height: 0; flex: 1 1 auto; display: flex; flex-direction: column; gap: 8px; }
+.dr-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
 .dr-row { display: grid; grid-template-columns: 24px minmax(0, 1fr) minmax(0, 1.3fr); gap: 12px; align-items: start; padding: 12px; border: 1px solid var(--hair); border-radius: 12px; background: var(--paper); }
 .dr-row.on { border-color: color-mix(in srgb, var(--accent) 45%, var(--hair)); background: var(--row-on); }
 .dr-row.dup { background: var(--surface); }
@@ -660,23 +651,17 @@ a.fsx-pill.on:hover { background: color-mix(in srgb, var(--accent) 22%, var(--ca
 .dr-pic { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .dr-pic img { width: 64px; height: 48px; object-fit: cover; border-radius: 6px; border: 1px solid var(--hair); }
 .dr-note { font: 400 12.5px/1.45 var(--sans); color: var(--muted); }
-.dr-acts { flex-wrap: wrap; align-items: center; }
-.dr-count { margin-right: auto; }
 @media (max-width: 720px) {
   .dr-row { grid-template-columns: 24px minmax(0, 1fr); }
   .dr-card { grid-column: 2; }
   .dr-f, .dr-see { grid-template-columns: 1fr; gap: 4px; }
 }
-/* On a phone the sheet's buttons sit on one line under the count, clear of the bottom edge. */
 @media (max-width: 600px) {
-  :root .dialog.dr > .dr-acts:last-child { bottom: calc(-20px - env(safe-area-inset-bottom)); margin: 4px -20px calc(-20px - env(safe-area-inset-bottom)); padding: 12px 20px calc(16px + env(safe-area-inset-bottom)); border-radius: 0; gap: 8px; }
-  .dr-acts .dr-count { flex-basis: 100%; order: -1; margin: 0; }
-  .dr-acts .btn.primary { margin-left: auto; }
   .dr-dest .fs-in { min-width: 0; flex: 1 1 100%; }
 }
 
 /* Ask AI and Fill with AI (AiCards.tsx), and what AI suggested in the check. */
-.dialog.ai-cards { width: min(520px, calc(100vw - 32px)); }
+.wn.ai-cards { --wn-w: 520px; }
 .ai-f { display: flex; flex-direction: column; gap: 4px; font: 600 12px var(--sans); color: var(--muted); }
 .ai-f .fs-in { height: 36px; font: 400 14px var(--sans); color: var(--ink); }
 .ai-f textarea.fs-in { height: auto; min-height: 84px; padding: 8px 12px; resize: vertical; line-height: 1.45; }
@@ -685,7 +670,6 @@ a.fsx-pill.on:hover { background: color-mix(in srgb, var(--accent) 22%, var(--ca
 .ai-want { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; border: 0; }
 .ai-want legend { padding: 0; margin-bottom: 4px; font: 600 12px var(--sans); color: var(--muted); }
 .ai-want .check { display: flex; align-items: center; gap: 8px; font: 400 14px var(--sans); color: var(--ink); }
-.dialog.ai-cards .ai-button.btn { height: 36px; }
 .dr-f > span { display: flex; flex-direction: column; gap: 2px; }
 .dr-ai { font: 700 10.5px/1.2 var(--sans); font-style: normal; letter-spacing: 0.03em; text-transform: uppercase; color: var(--accent-text); }
 .dr-pics { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-left: 112px; }

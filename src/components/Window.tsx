@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useRef, useState, type ClipboardEvent as ReactClipboardEvent, type FormEvent, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, type ReactNode, type RefObject } from 'react';
+import { createContext, useContext, useEffect, useId, useMemo, useRef, useState, type ClipboardEvent as ReactClipboardEvent, type FormEvent, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type HTMLAttributes, type ReactNode, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
 import { UiIcon } from './UiIcon';
 
@@ -14,9 +14,11 @@ import { UiIcon } from './UiIcon';
 //                     they can be checked.
 //   Toast           – showToast() / <Toast>: a small green message for 2.5 seconds that never
 //                     takes focus.
-// All of them share <Window>: the header (kicker, title, Close), the footer (a note on the left, the
-// actions on the right), Escape, Tab staying inside, focus going back where it was, and a sheet on
-// a phone. Styles: `.wn-*` and `.win-*` in windows.css.
+// All of them share <Window>, a white page on a tint of the app's colour: the title and Close on the
+// tint, the page, then the footer on the tint (a note on the left, the actions on the right). It also
+// does Escape, Tab staying inside, focus going back where it was, and a sheet on a phone. Every window
+// in ELT Suite is this one, the “are you sure?” boxes too (lib/ask.tsx). Styles: `.wn-*` and `.win-*`
+// in windows.css; a window's own class sets only its size (`--wn-w`, `--wn-h`) and what is on its page.
 
 const FIELDS = 'button:not(:disabled),input:not(:disabled):not([type="hidden"]),select:not(:disabled),textarea:not(:disabled),a[href],[tabindex]:not([tabindex="-1"]),[contenteditable="true"]';
 /** The things in a window that Tab reaches, in order. */
@@ -24,6 +26,13 @@ export function fieldsIn(root: HTMLElement) {
   return Array.from(root.querySelectorAll<HTMLElement>(FIELDS)).filter((el) => el.tabIndex >= 0 && el.getClientRects().length > 0 && !el.closest('[inert],[aria-hidden="true"]'));
 }
 const open: HTMLElement[] = [];
+
+// Where focus last was outside a window: a menu that opened one may have gone by the time it closes.
+let lastOutside: HTMLElement | null = null;
+if (typeof document !== 'undefined') document.addEventListener('focusin', (e) => {
+  const t = e.target;
+  if (t instanceof HTMLElement && !t.closest('.wn-back, [role="menu"], .menu')) lastOutside = t;
+}, true);
 
 /**
  * What every window does with the keyboard: Escape closes it (unless something inside it, such as
@@ -42,7 +51,7 @@ export function useWindowKeys(box: RefObject<HTMLElement | null>, onClose: () =>
   const shown = useRef(false);
   if (enabled && !shown.current) {
     const now = typeof document !== 'undefined' ? document.activeElement : null;
-    before.current = now instanceof HTMLElement && now !== document.body && !box.current?.contains(now) ? now : null;
+    before.current = now instanceof HTMLElement && now !== document.body && !box.current?.contains(now) ? now : lastOutside;
     const sel = before.current?.isContentEditable ? document.getSelection() : null;
     caret.current = sel?.rangeCount && before.current!.contains(sel.getRangeAt(0).startContainer) ? sel.getRangeAt(0).cloneRange() : null;
   }
@@ -50,37 +59,54 @@ export function useWindowKeys(box: RefObject<HTMLElement | null>, onClose: () =>
   useEffect(() => {
     const el = box.current;
     if (!enabled || !el) return;
-    const previous = before.current, range = caret.current;
+    // The window's own document: an editor can be popped out into a page of its own.
+    const doc = el.ownerDocument;
+    const previous = before.current, range = caret.current, behind = lastOutside;
     open.push(el);
-    const frame = window.requestAnimationFrame(() => {
-      if (el.contains(document.activeElement)) return;
+    const enter = () => {
       const first = (initial ? el.querySelector<HTMLElement>(initial) : null) ?? el.querySelector<HTMLElement>('[data-autofocus]') ?? fieldsIn(el).find((f) => !f.closest('.win-acts')) ?? el;
       first.focus({ preventScroll: true });
-    });
-    // Escape while the page behind has focus (after a click on the scrim, say).
+    };
+    const frame = window.requestAnimationFrame(() => { if (!el.contains(doc.activeElement)) enter(); });
+    // What had focus may go as the page of the window loads: the window keeps it then.
+    const settle = window.setTimeout(() => { if ((doc.activeElement === doc.body || doc.activeElement === el) && open.at(-1) === el) enter(); }, 400);
+    // Escape and Tab while nothing in the window has focus (after a click on the scrim, or when a button went).
     const loose = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape' || e.defaultPrevented || open.at(-1) !== el || el.contains(document.activeElement)) return;
-      if ((document.activeElement as HTMLElement | null)?.closest?.('[role="listbox"],[role="menu"],.menu')) return;
+      if (e.key === 'Tab' && !e.defaultPrevented && open.at(-1) === el && doc.activeElement === doc.body && !doc.querySelector('.pv')) {
+        const items = fieldsIn(el);
+        if (items.length) { e.preventDefault(); items[e.shiftKey ? items.length - 1 : 0].focus(); }
+        return;
+      }
+      if (e.key !== 'Escape' || e.defaultPrevented || open.at(-1) !== el || el.contains(doc.activeElement)) return;
+      // A PDF shown over the window has its own Escape.
+      if (doc.querySelector('.pv')) return;
+      if ((doc.activeElement as HTMLElement | null)?.closest?.('[role="listbox"],[role="menu"],.menu,[role="dialog"]:not(.wn)')) return;
       e.preventDefault();
       close.current();
     };
-    document.addEventListener('keydown', loose);
+    doc.addEventListener('keydown', loose);
     return () => {
       window.cancelAnimationFrame(frame);
-      document.removeEventListener('keydown', loose);
+      window.clearTimeout(settle);
+      doc.removeEventListener('keydown', loose);
       const at = open.indexOf(el);
       if (at >= 0) open.splice(at, 1);
-      const now = document.activeElement;
-      if (previous?.isConnected && (!now || now === document.body || el.contains(now) || !now.isConnected)) {
-        previous.focus({ preventScroll: true });
-        const sel = document.getSelection();
-        if (range && sel && range.startContainer.isConnected && range.endContainer.isConnected && previous.contains(range.startContainer)) { sel.removeAllRanges(); sel.addRange(range); }
+      const now = doc.activeElement;
+      const back = previous?.isConnected ? previous : behind?.isConnected ? behind : null;
+      if (back && (!now || now === doc.body || el.contains(now) || !now.isConnected)) {
+        back.focus({ preventScroll: true });
+        const sel = doc.getSelection();
+        if (range && sel && range.startContainer.isConnected && range.endContainer.isConnected && back.contains(range.startContainer)) { sel.removeAllRanges(); sel.addRange(range); }
       }
     };
   }, [enabled]); // eslint-disable-line react-hooks/exhaustive-deps
   return (e: ReactKeyboardEvent<HTMLElement>) => {
+    // From a window opened by this one: that one's own keys.
+    if (!box.current?.contains(e.target as Node)) return;
     if (e.key === 'Escape') {
       if (e.defaultPrevented || e.nativeEvent.isComposing) return;
+      // An open menu or picker inside the window closes first (they listen for Escape themselves).
+      if (box.current?.querySelector('.menu, .hl-pop, .def-pop, .gap-pop')) return;
       e.preventDefault();
       e.stopPropagation();
       close.current();
@@ -89,7 +115,7 @@ export function useWindowKeys(box: RefObject<HTMLElement | null>, onClose: () =>
     if (e.key !== 'Tab' || !box.current) return;
     const items = fieldsIn(box.current);
     if (!items.length) { e.preventDefault(); return; }
-    const first = items[0], last = items[items.length - 1], now = document.activeElement;
+    const first = items[0], last = items[items.length - 1], now = box.current.ownerDocument.activeElement;
     if (e.shiftKey && (now === first || now === box.current)) { e.preventDefault(); last.focus(); }
     else if (!e.shiftKey && (now === last || !box.current.contains(now))) { e.preventDefault(); first.focus(); }
   };
@@ -97,23 +123,22 @@ export function useWindowKeys(box: RefObject<HTMLElement | null>, onClose: () =>
 
 // ------------------------------------------------------------------ the header and footer
 
-// The one header every ELT Suite window uses: the app's icon on its colour (when it has one), a
-// small kicker saying what the window is for, the title, any window buttons (minimise, pop out)
-// and Close.
-export function WinHead({ id, title, kicker, icon, color, sub, onClose, closeDisabled, children }: {
+// The one header every ELT Suite window uses, on the tint: the title, a small line above it only where
+// it says something the title doesn't (the class, the lesson), any window buttons (minimise, pop out)
+// and Close. No icons, and no app names: the window opens in the app and has its colour.
+export function WinHead({ id, title, kicker, sub, onClose, closeDisabled, onPointerDown, children }: {
   id: string;
   title: ReactNode;
   kicker?: ReactNode;
-  icon?: ReactNode;
-  color?: string;
   sub?: ReactNode;
   onClose?: () => void;
   closeDisabled?: boolean;
+  /** For a window that can be dragged by its header (Calendar). */
+  onPointerDown?: (e: ReactPointerEvent<HTMLElement>) => void;
   children?: ReactNode;
 }) {
   return (
-    <header className="win-head">
-      {icon && <span className="win-icon" style={color ? { ['--app' as string]: color } : undefined} aria-hidden="true">{icon}</span>}
+    <header className={'win-head' + (onPointerDown ? ' can-drag' : '')} onPointerDown={onPointerDown}>
       <span className="win-titles">
         {kicker && <span className="win-kicker">{kicker}</span>}
         <h2 id={id}>{title}</h2>
@@ -150,6 +175,15 @@ export function WinFoot({ note, children, className = '' }: { note?: ReactNode; 
   );
 }
 
+/** The actions, for a window whose page decides them (a form, then “Done”): written on the page, shown in
+ * the window's footer. Outside a window they stay where they are. */
+const FootSlot = createContext<HTMLElement | null | undefined>(undefined);
+export function WinActions({ note, children }: { note?: ReactNode; children?: ReactNode }) {
+  const slot = useContext(FootSlot);
+  if (slot === undefined) return <div className="dialog-actions">{note}{children}</div>;
+  return slot && createPortal(<WinFoot note={note}>{children}</WinFoot>, slot);
+}
+
 /** “2 credits · nothing changes until you apply”: what an AI window says before anything runs. */
 export function creditNote(credits: number, after = 'nothing changes until you apply') {
   return `${credits} ${credits === 1 ? 'credit' : 'credits'} · ${after}`;
@@ -157,18 +191,16 @@ export function creditNote(credits: number, after = 'nothing changes until you a
 
 // ------------------------------------------------------------------ the window
 
-export type WinSize = 'sm' | 'md' | 'lg' | 'xl';
+export type WinSize = 'xs' | 'sm' | 'md' | 'lg' | 'xl';
 export type WindowProps = {
   title: ReactNode;
   kicker?: ReactNode;
   sub?: ReactNode;
-  icon?: ReactNode;
-  color?: string;
   /** The accessible name, when the title isn't plain words. */
   label?: string;
   onClose: () => void;
   closeDisabled?: boolean;
-  /** Width: sm 480, md 640, lg 820, xl 1000 px (all the screen on a phone). */
+  /** Width: xs 420, sm 480, md 640, lg 820, xl 1000 px (all the screen on a phone). */
   size?: WinSize;
   /** A fixed height whatever is inside (picker windows, steady dialogs). */
   steady?: boolean;
@@ -195,44 +227,65 @@ export type WindowProps = {
   onSubmit?: () => void;
   /** Something pasted anywhere in the window (a screenshot, say). */
   onPaste?: (e: ReactClipboardEvent<HTMLElement>) => void;
-  /** Leave out the body (a window that is only its title and buttons). */
+  /** Leave out the page (a window that is only its title and buttons). */
   bare?: boolean;
+  /** 'alertdialog' for a message that must be answered. */
+  role?: 'dialog' | 'alertdialog';
+  /** Clicks in the window stay in it, for one opened from inside something that listens for them (a
+   * card, a block in the lesson editor); 'keys': its keys too. */
+  contained?: boolean | 'keys';
+  /** Drawn where it is written, not over the whole page: for an editor that can be popped out into a
+   * page of its own (SuiteScript). */
+  inPlace?: boolean;
+  /** Drag the window by its header. */
+  onHeadPointerDown?: (e: ReactPointerEvent<HTMLElement>) => void;
+  /** Anything else for the window's own element (style, data-*, drop handlers). */
+  box?: HTMLAttributes<HTMLElement> & { ref?: (el: HTMLElement | null) => void; [data: `data-${string}`]: string | undefined };
   className?: string;
+  /** A class for what is behind the window. */
+  backClassName?: string;
   bodyClassName?: string;
   children?: ReactNode;
 };
 
-export function Window({ title, kicker, sub, icon, color, label, onClose, closeDisabled, size = 'md', steady, note, actions, footer, head, headActions, initial, hidden, outsideCloses = true, onOutsideClick, onSubmit, onPaste, bare, className = '', bodyClassName = '', children }: WindowProps) {
+export function Window({ title, kicker, sub, label, onClose, closeDisabled, size = 'md', steady, note, actions, footer, head, headActions, initial, hidden, outsideCloses = true, onOutsideClick, onSubmit, onPaste, bare, role = 'dialog', contained, inPlace, onHeadPointerDown, box: more, className = '', backClassName = '', bodyClassName = '', children }: WindowProps) {
   const box = useRef<HTMLElement | null>(null);
+  const [slot, setSlot] = useState<HTMLElement | null>(null);
   const id = useId();
   const close = () => { if (!closeDisabled) onClose(); };
   const onKeyDown = useWindowKeys(box, close, { initial, enabled: !hidden });
+  const { ref: boxRef, ...rest } = more ?? {};
   const props = {
-    ref: (el: HTMLElement | null) => { box.current = el; },
+    ...rest,
+    ref: (el: HTMLElement | null) => { box.current = el; boxRef?.(el); },
     className: `wn wn-${size}${steady ? ' steady' : ''} ${className}`,
-    role: 'dialog',
+    role,
+    // It takes focus itself while its page is loading.
+    tabIndex: -1,
     'aria-modal': true,
     'aria-labelledby': label ? undefined : id + 't',
     'aria-label': label,
-    onKeyDown,
-    onPaste,
+    onKeyDown: (e: ReactKeyboardEvent<HTMLElement>) => { rest.onKeyDown?.(e); onKeyDown(e); if (contained === 'keys') e.stopPropagation(); },
+    ...(onPaste ? { onPaste } : {}),
   } as const;
   const inner = (
     <>
-      <WinHead id={id + 't'} title={title} kicker={kicker} sub={sub} icon={icon} color={color} onClose={close} closeDisabled={closeDisabled}>{headActions}</WinHead>
+      <WinHead id={id + 't'} title={title} kicker={kicker} sub={sub} onClose={close} closeDisabled={closeDisabled} onPointerDown={onHeadPointerDown}>{headActions}</WinHead>
       {head && <div className="wn-head-more">{head}</div>}
-      {!bare && <div className={'wn-body ' + bodyClassName}>{children}</div>}
+      {!bare && <FootSlot.Provider value={slot}><div className={'wn-body ' + bodyClassName}>{children}</div></FootSlot.Provider>}
       {footer ?? ((note || actions) && <WinFoot note={note}>{actions}</WinFoot>)}
+      <div className="wn-slot" ref={setSlot} />
     </>
   );
-  return createPortal(
-    <div className={'wn-back' + (hidden ? ' wn-hidden' : '')} role="presentation" onMouseDown={(e) => { if (!onOutsideClick && outsideCloses && e.target === e.currentTarget) close(); }} onClick={onOutsideClick && ((e) => { if (e.target === e.currentTarget) onOutsideClick(e); })}>
+  // A press that starts on the backdrop, not a text selection that ends there.
+  const frame = (
+    <div className={'wn-back' + (hidden ? ' wn-hidden' : '') + (backClassName ? ' ' + backClassName : '')} role="presentation" onMouseDown={(e) => { if (!onOutsideClick && outsideCloses && e.target === e.currentTarget) close(); }} onClick={(e) => { if (e.target === e.currentTarget) onOutsideClick?.(e); if (contained) e.stopPropagation(); }}>
       {onSubmit
-        ? <form {...props} noValidate onSubmit={(e: FormEvent) => { e.preventDefault(); onSubmit(); }}>{inner}</form>
+        ? <form {...props} noValidate onSubmit={(e: FormEvent) => { e.preventDefault(); if (contained) e.stopPropagation(); if (e.target === e.currentTarget) onSubmit(); }}>{inner}</form>
         : <section {...props}>{inner}</section>}
-    </div>,
-    document.body,
+    </div>
   );
+  return inPlace ? frame : createPortal(frame, document.body);
 }
 
 // ------------------------------------------------------------------ the rail of sections or sources

@@ -1,5 +1,6 @@
 import { useEffect, useState, type MouseEvent, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
+import { APP_COLOURS } from '../components/suiteIcons';
 import { AppLogo, Shape } from '../components/AppGrid';
 import { UiIcon } from '../components/UiIcon';
 import { getClass } from '../lib/classes';
@@ -7,7 +8,7 @@ import { Chevron } from '../components/Chevron';
 import { openMenuAt, type MenuItem } from '../components/ContextMenu';
 import { MessagesButton } from '../components/MessagesButton';
 import { HelpMenu } from '../help/HelpMenu';
-import { AccountMenu, AppsGridButton } from '../components/TopBar';
+import { AccountMenu, AppsGridButton, useWindowColour } from '../components/TopBar';
 
 // The top bar of the Recording and Video editors, built the same way as every top bar (board 09):
 // where you are on the left, the tools for this editor next (every one 36 px high, its label beside
@@ -25,6 +26,8 @@ export function EditorMark({ kind, kindName, where, saved, back, menus, children
   back: { label: string; to: string; state?: unknown; name?: string; onClick?: (e: MouseEvent) => void };
   children: ReactNode;
 }) {
+  // The windows opened here take the Media Editor's colour; the dark workspace keeps its own.
+  useWindowColour(APP_COLOURS.media);
   return (
     <span className="ed-mark">
       <Link to={back.to} state={back.state} className="suite-icon can-back" aria-label={back.name ?? back.label} data-tip={back.label} onClick={back.onClick}>

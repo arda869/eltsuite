@@ -1,3 +1,4 @@
+import { WinActions, Window } from './Window';
 import { useState } from 'react';
 import type { ClassDoc } from '../lib/classes';
 import { softDeleteClass } from '../lib/deletion';
@@ -9,10 +10,8 @@ export function DeleteClassDialog({ c, onClose, onDeleted }: { c: ClassDoc; onCl
   const [busy, setBusy] = useState(false);
   const ok = typed.trim().toLowerCase() === c.name.trim().toLowerCase();
   return (
-    <div className="scrim" onClick={onClose}>
-      <div className="dialog" role="dialog" aria-label="Delete class" onClick={(e) => e.stopPropagation()}>
-        <h2 style={{ margin: 0 }}>Delete {c.name}?</h2>
-        <p style={{ margin: 0 }}>
+    <Window title={<>Delete {c.name}?</>} label="Delete class" size="sm" onClose={onClose} contained>
+      <p style={{ margin: 0 }}>
           This removes all lessons and work, <strong>{c.learnerCount ?? 0} learner accounts</strong>, their answers, feedback and board posts, and the class code.
         </p>
         <p className="hint" style={{ margin: 0 }}>
@@ -25,12 +24,12 @@ export function DeleteClassDialog({ c, onClose, onDeleted }: { c: ClassDoc; onCl
           Type the class name to confirm
           <input value={typed} onChange={(e) => setTyped(e.target.value)} placeholder={c.name} autoFocus />
         </label>
-        <span style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
+        <WinActions>
           <button className="btn" onClick={onClose}>
             Cancel
           </button>
           <button
-            className="btn danger"
+            className="btn primary danger-btn"
             disabled={!ok || busy}
             onClick={async () => {
               setBusy(true);
@@ -40,8 +39,7 @@ export function DeleteClassDialog({ c, onClose, onDeleted }: { c: ClassDoc; onCl
           >
             Delete class
           </button>
-        </span>
-      </div>
-    </div>
+        </WinActions>
+    </Window>
   );
 }

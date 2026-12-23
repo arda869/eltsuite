@@ -1,6 +1,5 @@
-import { useEffect, useRef, useState, type ClipboardEvent, type KeyboardEvent, type ReactNode } from 'react';
-import { createPortal } from 'react-dom';
-import { WinHead } from '../components/Window';
+import { useEffect, useState, type ClipboardEvent, type KeyboardEvent, type ReactNode } from 'react';
+import { Window } from '../components/Window';
 import { Select } from '../components/Select';
 import { newId } from '../lib/tasks';
 import { LanguageMaze, MazeSquares } from './MazeBoard';
@@ -132,7 +131,6 @@ export function MazeMaker({ start, where, mode, onAdd, onCancel }: { start: Maze
   const [good, setGood] = useState<MazeDraft | null>(null);
   const [picked, setPicked] = useState(-1);
   const [trying, setTrying] = useState<ActivityState | null>(null);
-  const dialog = useRef<HTMLDivElement>(null);
   const label = labelOf(draft);
   const started = draft.path.length >= 2 && draft.wrong.length >= 1;
 
@@ -167,13 +165,6 @@ export function MazeMaker({ start, where, mode, onAdd, onCancel }: { start: Maze
   const people = [{ id: 'try-a', name: 'Learner A' }];
   const tryIt = () => { if (!ok || !draft.layout) return; const c = tryConfig(draft.layout); setPicked(-1); setTrying(transition(c, initialActivity(c, people), { type: 'start' }, { id: 'teacher', teacher: true }, Date.now())); };
   const trySend = (a: ActivityAction) => { if (!trying || !draft.layout) return; try { setTrying(transition(tryConfig(draft.layout), trying, a, { id: 'try-a', teacher: false }, Date.now())); } catch { /* a step the maze doesn't allow */ } };
-
-  useEffect(() => {
-    const key = (e: globalThis.KeyboardEvent) => { if (e.key === 'Escape' && !(e.target as HTMLElement).closest?.('[role=listbox], .sel-list')) { if (picked >= 0) setPicked(-1); else onCancel(); } };
-    document.addEventListener('keydown', key);
-    return () => document.removeEventListener('keydown', key);
-  }, [picked, onCancel]);
-  useEffect(() => { dialog.current?.querySelector<HTMLElement>('[role=radio][aria-checked=true]')?.focus(); }, []);
 
   const routeIndex = (i: number) => shown ? shown.route.indexOf(i) : -1;
   const look = (i: number) => {
@@ -213,10 +204,13 @@ export function MazeMaker({ start, where, mode, onAdd, onCancel }: { start: Maze
   </div>;
   else preview = <div className="mm-empty"><p>Your maze appears here.</p><p className="hint">{draft.path.length < 2 ? `Type at least two ${draft.kind === 'sounds' ? 'phrases' : 'words'} for the way out, in order.` : 'Add at least one wrong turn.'}</p></div>;
 
-  return createPortal(<div className="scrim mm-scrim" role="presentation" onMouseDown={e => e.target === e.currentTarget && onCancel()}>
-    <div ref={dialog} className="dialog mm-dialog" role="dialog" aria-modal="true" aria-labelledby="mm-title">
-      <WinHead id="mm-title" kicker={where ? `In “${where}”` : 'Language maze'} title={mode === 'change' ? 'Change the maze' : 'Make a maze'} icon={<MazeIcon />} onClose={onCancel} />
-      <div className="mm-body">
+  return <Window title={mode === 'change' ? 'Change the maze' : 'Make a maze'} kicker={where ? `In “${where}”` : undefined} size="xl" className="mm-dialog" bodyClassName="mm-body" initial="[role=radio][aria-checked=true]" onClose={onCancel}
+    box={{ onKeyDown: e => { if (e.key === 'Escape' && picked >= 0 && !e.defaultPrevented) { e.preventDefault(); e.stopPropagation(); setPicked(-1); } } }}
+    note="On screen, learners choose the way with arrows. On paper, they draw it."
+    actions={<>
+      <button type="button" className="btn" onClick={onCancel}>Cancel</button>
+      <button type="button" className="btn primary" disabled={!ok} onClick={() => ok && draft.layout && onAdd({ ...draft, layout: draft.layout })}>{mode === 'new' ? 'Add the maze' : 'Save the maze'}</button>
+    </>}>
         <div className="mm-left">
           <section className="mm-step" aria-labelledby="mm-s1"><h3 id="mm-s1"><i>1</i>The kind and size</h3>
             <div className="mm-kinds" role="radiogroup" aria-label="What kind of maze?">
@@ -243,19 +237,9 @@ export function MazeMaker({ start, where, mode, onAdd, onCancel }: { start: Maze
           {!trying && started && firstProblem && <div className="mm-problem" role="alert"><p>{firstProblem}</p>{good && <button type="button" className="btn small-btn" onClick={goBack}>Go back to the last working maze</button>}</div>}
           {!trying && ok && <p className="hint">Want to change a square? Click it to change its word or open a wall. The maze is checked again after every change.</p>}
         </section>
-      </div>
-      <div className="dialog-actions mm-foot">
-        <span className="hint">On screen, learners choose the way with arrows. On paper, they draw it.</span>
-        <button type="button" className="btn" onClick={onCancel}>Cancel</button>
-        <button type="button" className="btn primary" disabled={!ok} onClick={() => ok && draft.layout && onAdd({ ...draft, layout: draft.layout })}>{mode === 'new' ? 'Add the maze' : 'Save the maze'}</button>
-      </div>
-    </div>
-  </div>, document.body);
+  </Window>;
 }
 
-export function MazeIcon() {
-  return <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 4h16v16H4zM4 9h6M14 4v5h-4M20 14h-6v6M9 20v-6h-5" /></svg>;
-}
 function DiceIcon() {
   return <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="4" /><circle cx="9" cy="9" r="1.3" fill="currentColor" stroke="none" /><circle cx="15" cy="15" r="1.3" fill="currentColor" stroke="none" /><circle cx="15" cy="9" r="1.3" fill="currentColor" stroke="none" /><circle cx="9" cy="15" r="1.3" fill="currentColor" stroke="none" /></svg>;
 }

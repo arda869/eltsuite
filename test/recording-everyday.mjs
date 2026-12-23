@@ -316,7 +316,7 @@ export async function atThePlayhead(s, base, axe, out, ai) {
   await d.getByRole('radio', { name: 'Adults', exact: true }).check(); await d.getByRole('button', { name: 'Next: music' }).click(); await d.getByRole('radio', { name: 'Pop', exact: true }).check(); await d.getByRole('radio', { name: '30 seconds', exact: true }).check(); await d.getByRole('button', { name: 'Next: lyrics' }).click();
   await d.getByLabel('Lyrics', { exact: true }).fill('Hello, hello, sing with me.'); await d.getByLabel('I’ve reviewed the lyrics. Use these exact words.').check(); await d.getByRole('button', { name: 'Make song', exact: true }).click(); await ai.back(p, 'Classroom song');
   assert(await d.getByRole('radio', { name: 'At the playhead · 0:05.0' }).isChecked()); await axe(p, 'Make song: where it goes', out);
-  await p.waitForFunction(() => [...document.querySelectorAll('dialog button')].some((b) => /Add song to timeline/.test(b.textContent) && !b.disabled), null, { timeout: 60000 });
+  await p.waitForFunction(() => [...document.querySelectorAll('.song-dialog button')].some((b) => /Add song to timeline/.test(b.textContent) && !b.disabled), null, { timeout: 60000 });
   await d.getByRole('button', { name: 'Add song to timeline' }).click(); await d.waitFor({ state: 'hidden' });
   const song = (await added()).filter((n) => n.includes(', clip,')); assert(song.length > 0 && song.every((n) => /, clip, 0:05\.0 to /.test(n)), song.join(' | '));
 }

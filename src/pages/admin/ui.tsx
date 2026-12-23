@@ -1,3 +1,4 @@
+import { Window } from '../../components/Window';
 import { createContext, useContext, useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { Avatar } from '../../components/avatars';
@@ -208,7 +209,7 @@ export function Drawer({ title, sub, pic, onClose, children, foot }: { title: st
     const before = document.activeElement as HTMLElement | null;
     ref.current?.querySelector<HTMLElement>('.hq-drawer-x')?.focus();
     const key = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !document.querySelector('.sel-list, .dialog.ask')) onClose();
+      if (e.key === 'Escape' && !document.querySelector('.sel-list, .wn-back:not(.wn-hidden)')) onClose();
       if (e.key !== 'Tab' || !ref.current) return;
       const f = [...ref.current.querySelectorAll<HTMLElement>('button, [href], input, textarea, [tabindex]:not([tabindex="-1"])')].filter((x) => !x.hasAttribute('disabled'));
       if (!f.length) return;
@@ -252,29 +253,7 @@ export function DrawerPart({ title, children }: { title: string; children: React
 
 // A small dialog for one form, in the app's own look.
 export function Sheet({ title, onClose, children, wide }: { title: string; onClose: () => void; children: ReactNode; wide?: boolean }) {
-  const host = useContext(PortalHost);
-  const hid = useId();
-  useEffect(() => {
-    const key = (e: KeyboardEvent) => e.key === 'Escape' && !document.querySelector('.sel-list') && onClose();
-    document.addEventListener('keydown', key);
-    return () => document.removeEventListener('keydown', key);
-  }, [onClose]);
-  return createPortal(
-    <div className="hq-scrim center" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className={'hq-sheet' + (wide ? ' wide' : '')} role="dialog" aria-modal="true" aria-labelledby={hid}>
-        <header className="hq-sheet-h">
-          <h2 id={hid}>{title}</h2>
-          <button type="button" className="hq-drawer-x" aria-label="Close" onClick={onClose}>
-            <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round">
-              <path d="M6 6l12 12M18 6L6 18" />
-            </svg>
-          </button>
-        </header>
-        {children}
-      </div>
-    </div>,
-    host ?? document.body,
-  );
+  return <Window title={title} size={wide ? 'lg' : 'sm'} className="hq-sheet" onClose={onClose}>{children}</Window>;
 }
 
 // A short note that says what just happened, and goes by itself.

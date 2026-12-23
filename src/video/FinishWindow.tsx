@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { NSelect } from '../components/Select';
 import { findUses, formatBytes, type ArchiveItem } from '../lib/archive';
-import { VideoDialog } from './VideoDialog';
+import { Window } from '../components/Window';
 import { captionScript, LIBRARY_LIMIT, minutes, mp4Possible, sameShape, sizeName, sizeOf, VIDEO_SIZES, type FinishChoices, type VideoFormat } from './finish';
 import { duration, type VideoProject } from './model';
 
@@ -22,9 +22,12 @@ export function FinishWindow({ project: p, before, onMake, onClose }: { project:
   const tooBig = c.library && size > LIBRARY_LIMIT;
   const mp4 = mp4Possible(long, c.width, c.height, c.smaller);
   return (
-    <VideoDialog name="Finish the video" onClose={onClose}>
-      <form className="vf" onSubmit={(e) => { e.preventDefault(); onMake(mp4 ? c : { ...c, format: 'webm' }); }}>
-        <h2>Finish the video</h2>
+    <Window title="Finish the video" className="vf" contained="keys" onClose={onClose} onSubmit={() => onMake(mp4 ? c : { ...c, format: 'webm' })}
+      note={<>{minutes(long)} · about {formatBytes(size)}{words > 0 ? (c.captions === 'script' ? ' · captions kept as the script' : ' · captions in the picture') : ''}</>}
+      actions={<>
+          <button type="button" className="btn" onClick={onClose}>Cancel</button>
+          <button type="submit" className="btn primary" disabled={(!c.library && !c.download) || tooBig || (!!before && c.library && uses === null)}>Make the video</button>
+      </>}>
         <p>Make the finished video from this project. The project stays as it is, so you can change it and finish again.</p>
         <div className="vf-list">
           <label className="vf-choice"><input type="checkbox" checked={c.library} onChange={(e) => set({ library: e.target.checked })} /><b>Add to My Files and lessons</b><small>Kept once in My Files, ready for any lesson.{words > 0 && c.captions === 'script' ? ' Learners can turn the captions on or off.' : ''}</small></label>
@@ -62,13 +65,7 @@ export function FinishWindow({ project: p, before, onMake, onClose }: { project:
         <label className="vf-choice"><input type="checkbox" checked={c.smaller} onChange={(e) => set({ smaller: e.target.checked })} /><b>Smaller file</b><small>For email and phones. About {formatBytes(sizeOf(long, c.width, c.height, true))} instead of {formatBytes(full)}.</small></label>
         {!mp4 && <p className="vf-warn">This video is too long for us to make an MP4 from this browser, so it will be a WebM. {c.smaller ? 'Google Chrome and Edge open it.' : 'A smaller file may fit.'}</p>}
         {tooBig && <p className="vf-warn" role="alert">This video is over 100 MB. {c.smaller ? 'Download it, or make it shorter.' : 'Choose Smaller file, or download it.'}</p>}
-        <div className="vf-foot">
-          <span>{minutes(long)} · about {formatBytes(size)}{words > 0 ? (c.captions === 'script' ? ' · captions kept as the script' : ' · captions in the picture') : ''}</span>
-          <button type="button" className="vx-button" onClick={onClose}>Cancel</button>
-          <button type="submit" className="vx-button primary" disabled={(!c.library && !c.download) || tooBig || (!!before && c.library && uses === null)}>Make the video</button>
-        </div>
-      </form>
-    </VideoDialog>
+    </Window>
   );
 }
 
@@ -80,14 +77,11 @@ export const makingWords = (m: Making) => WHAT[m.stage];
 export function MakingWindow({ m, onStop, onHide }: { m: Making; onStop: () => void; onHide: () => void }) {
   const here = m.stage === 'record';
   return (
-    <VideoDialog name="Making your video" onClose={() => !here && onHide()}>
-      <div className="vf">
-        <h2>Making your video…</h2>
+    <Window title="Making your video…" label="Making your video" size="sm" className="vf" contained="keys" onClose={onHide} closeDisabled={here}
+      actions={here ? <button type="button" className="btn" onClick={onStop}>Stop</button> : <button type="button" className="btn primary" onClick={onHide}>Carry on working</button>}>
         <div className="vf-bar" role="progressbar" aria-label="Making your video" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(m.p * 100)}><span style={{ width: `${Math.round(m.p * 100)}%` }} /></div>
         <div className="vf-now" role="status"><span>{WHAT[m.stage]}</span>{here ? <span>{minutes(m.p * m.seconds)} of {minutes(m.seconds)}</span> : m.stage !== 'convert' && <span>{Math.round(m.p * 100)}%</span>}</div>
         <p>{here ? 'Keep this tab open and in front until it’s ready.' : 'You can carry on working. Keep this tab open, and we’ll say when it’s ready.'}</p>
-        <div className="vf-foot"><span />{here ? <button type="button" className="vx-button" onClick={onStop}>Stop</button> : <button type="button" className="vx-button" onClick={onHide}>Carry on working</button>}</div>
-      </div>
-    </VideoDialog>
+    </Window>
   );
 }

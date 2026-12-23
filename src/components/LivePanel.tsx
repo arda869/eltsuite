@@ -1,3 +1,4 @@
+import { Window } from './Window';
 import { ActivitySideSlot } from '../communicative/sideSlot';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { WinPopOutIcon } from './Window';
@@ -427,13 +428,9 @@ function LearnerDetail({ classId, taskId, learner, answer, content, answerKey, o
     window.setTimeout(() => setSaved(''), 1500);
   }
   return (
-    <div className="scrim" onClick={onClose}>
-      <div className="dialog detail-dialog" role="dialog" aria-label={learner.displayName} onClick={(e) => e.stopPropagation()}>
-        <div className="row-between">
-          <h2 style={{ margin: 0 }}>{learner.displayName}</h2>
-          <span className="hint">{!answer ? 'No answers yet' : allOpen ? `No correct answer · ${answer.checked ? 'submitted' : 'in progress'}` : `${result.max ? `${result.got} of ${result.max} correct` : 'No automatic score'}${answer.checked ? ' · checked' : ' · not checked yet'}`}</span>
-        </div>
-        <div className="detail-body">
+    <Window title={learner.displayName} label={learner.displayName} size="lg" className="detail-dialog" onClose={onClose} contained
+      sub={<>{!answer ? 'No answers yet' : allOpen ? `No correct answer · ${answer.checked ? 'submitted' : 'in progress'}` : `${result.max ? `${result.got} of ${result.max} correct` : 'No automatic score'}${answer.checked ? ' · checked' : ' · not checked yet'}`}</>}>
+      <div className="detail-body">
           <TaskRenderer content={content} responses={answer?.responses ?? {}} results={answerKey} disabled teacherMarks={answer?.marks} classId={classId} />
         </div>
         {onSpotlight && answer && questions.some(q => !ungradedQuestion(q.id, answerKey, nodes) && isAnswered(answer.responses?.[q.id])) && (
@@ -511,11 +508,7 @@ function LearnerDetail({ classId, taskId, learner, answer, content, answerKey, o
             })}
           </div>
         )}
-        <button className="btn" style={{ alignSelf: 'flex-end' }} onClick={onClose}>
-          Close
-        </button>
-      </div>
-    </div>
+    </Window>
   );
 }
 

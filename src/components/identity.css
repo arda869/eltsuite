@@ -75,11 +75,6 @@ button.aid-mark:focus-visible { outline: 2px solid var(--aid); outline-offset: 1
 .aid-row { display: flex; align-items: center; gap: 14px; min-height: 18px; margin: 0 0 6px; }
 
 /* The picker. */
-.aid-dialog { width: min(680px, calc(100vw - 32px)); max-height: min(860px, calc(100vh - 32px)); padding: 0; border: 0; border-radius: 16px; background: var(--paper, #fff); color: var(--ink); box-shadow: 0 24px 64px rgba(30, 26, 20, .28); }
-.aid-dialog::backdrop { background: rgba(30, 26, 20, .38); }
-.aid-form { display: flex; flex-direction: column; gap: 16px; padding: 22px 24px 0; max-height: inherit; overflow: auto; box-sizing: border-box; }
-.aid-head h2 { font: 500 22px/1.2 var(--serif); margin: 0 0 4px; }
-.aid-head p { margin: 0; color: var(--muted); font-size: 13.5px; max-width: 52ch; }
 .aid-cap { display: block; margin-bottom: 6px; font: 700 11px/1.2 var(--sans); letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
 .aid-cap small { margin-left: 6px; font-weight: 500; letter-spacing: 0; text-transform: none; }
 .aid-field { display: block; }
@@ -110,11 +105,7 @@ button.aid-mark:focus-visible { outline: 2px solid var(--aid); outline-offset: 1
 .aid-preview-card { padding: 14px 16px; border: 1px solid var(--line); border-radius: 12px; }
 .aid-preview-line { margin: 8px 0 0; font: 400 15px/1.55 var(--serif); }
 .aid-note { margin: 6px 0 0; font-size: 12px; color: var(--muted); }
-.aid-foot { position: sticky; bottom: 0; display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin: 0 -24px; padding: 14px 24px 18px; border-top: 1px solid var(--line); background: var(--paper, #fff); }
-.aid-foot-r { display: flex; gap: 8px; flex-wrap: wrap; margin-left: auto; }
 @media (max-width: 560px) {
-  .aid-form { padding: 18px 16px 0; }
-  .aid-foot { margin: 0 -16px; padding: 12px 16px 16px; }
   .aid-icon-row { grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); }
 }
 

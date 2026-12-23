@@ -136,7 +136,7 @@ export function ClassSettingsDialog({ c, onClose }: { c: ClassDoc; onClose: () =
 
   return (
     <Window
-      kicker="Class settings" title={c.name} label="Class settings" size="lg" steady className="cs-dialog" bodyClassName="wn-split"
+      kicker={c.name} title="Class settings" label="Class settings" size="lg" steady className="cs-dialog" bodyClassName="wn-split"
       onClose={() => (leaving ? setLeaving(false) : tryClose())} closeDisabled={busy} onSubmit={() => void submit()}
       note={leaving
         ? <span className="cs-foot-msg" role="alert">Close without saving? Your changes to this class go. You can’t undo this.</span>

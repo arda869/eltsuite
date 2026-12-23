@@ -797,7 +797,7 @@ export function MediaArchive() {
   const menuF = (f: string) => (e: React.MouseEvent) => (sel.has('f:' + f) || setSel(new Set(['f:' + f])), openMenu(e, folderMenu(f)));
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
-      if (e.defaultPrevented || section !== 'media' || editing || (e.target as HTMLElement).closest('input, textarea, select, [contenteditable=true], [role=separator], .scrim')) return;
+      if (e.defaultPrevented || section !== 'media' || editing || (e.target as HTMLElement).closest('input, textarea, select, [contenteditable=true], [role=separator], .wn-back')) return;
       if ((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='x'&&(movable.length||selFolders.length)){e.preventDefault();beginCut([...movable.map(x=>x.key),...selFolders.map(f=>'f:'+f)]);}
       else if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='v'&&cutIds.length){e.preventDefault();void pasteCut();}
       else if ((e.metaKey || e.ctrlKey) && e.key === 'a') e.preventDefault(), setSel(new Set(order));
@@ -1468,10 +1468,20 @@ export function MediaArchive() {
         <input ref={anyIn} type="file" multiple hidden onChange={(e) => (e.target.files?.length && addFiles(Array.from(e.target.files)), (e.target.value = ''))} />
         {pdfBusy && <span className="ma-toast" role="status">{pdfBusy}</span>}
         {word && (
-          <div className="scrim" onMouseDown={(e) => e.target === e.currentTarget && setWord(null)}>
-            <div className="dialog ma-word" role="dialog" aria-label="A Word file">
-              <h2>Turn “{word.f.name}” into a Collab document?</h2>
-              <p>You can write in it together with colleagues and learners, right here. Or keep the Word file as it is, to download and open in Word.</p>
+          <Window title={<>Turn “{word.f.name}” into a Collab document?</>} label="A Word file" size="md" className="ma-word" onClose={() => setWord(null)}
+      actions={<>
+        <button type="button" className="btn" onClick={() => setWord(null)}>
+                  Cancel
+                </button>
+                <button type="button" className="btn" onClick={() => void keepWord(word.f)}>
+                  Keep it as a Word file
+                </button>
+                <button type="button" className="btn primary" disabled={!word.html} onClick={() => void wordToCollab()}>
+                  Make a Collab document
+                </button>
+      </>}
+    >
+      <p>You can write in it together with colleagues and learners, right here. Or keep the Word file as it is, to download and open in Word.</p>
               {word.lost === null ? (
                 <p className="hint">Reading the file…</p>
               ) : word.failed ? (
@@ -1491,39 +1501,25 @@ export function MediaArchive() {
                   )}
                 </div>
               )}
-              <div className="row-between" style={{ justifyContent: 'flex-end' }}>
-                <button type="button" className="btn" onClick={() => setWord(null)}>
-                  Cancel
-                </button>
-                <button type="button" className="btn" onClick={() => void keepWord(word.f)}>
-                  Keep it as a Word file
-                </button>
-                <button type="button" className="btn primary" disabled={!word.html} onClick={() => void wordToCollab()}>
-                  Make a Collab document
-                </button>
-              </div>
-            </div>
-          </div>
+    </Window>
         )}
         {exporting && <WorksheetDialog classId={exporting.classId} itemId={exporting.itemId} onClose={() => setExporting(null)} />}
         {dialog && space && <MediaDialog classId={space} tab={dialog.tab} file={dialog.file} folder={folder} noArchive onPictures={(f) => void addPictures(f)} onClose={() => setDialog(null)} onPick={() => setDialog(null)} />}
         {toOrg && <ToOrgDialog d={toOrg} folders={orgFolders} me={{ uid: uid ?? '', name: user?.displayName || 'Teacher' }} onClose={() => setToOrg(null)} />}
         {moving && <MoveDialog uid={uid!} folders={allFolders.filter((f) => !inClasses(f))} names={moving.map(entry => entry.name)} count={moving.length} from={moving.length === 1 ? moving[0].folder : null} onClose={() => setMoving(null)} onMove={(to) => (void moveTo(moving, to), setMoving(null))} />}
         {sharingLesson && !lessonWarned && (
-        <div className="scrim" onMouseDown={(e) => e.target === e.currentTarget && setSharingLesson(null)}>
-          <div className="dialog" role="alertdialog" aria-label="Share the lesson">
-            <h2>Share “{sharingLesson.title}”</h2>
-            <p>The colleagues you share it with edit the lesson in {sharingLesson.className} itself. Every change they make shows straight away in the class, for you and your learners.</p>
-            <div className="row-between" style={{ justifyContent: 'flex-end' }}>
-              <button type="button" className="btn" onClick={() => setSharingLesson(null)}>
+        <Window title={<>Share “{sharingLesson.title}”</>} label="Share the lesson" size="sm" role="alertdialog" onClose={() => setSharingLesson(null)}
+      actions={<>
+        <button type="button" className="btn" onClick={() => setSharingLesson(null)}>
                 Cancel
               </button>
               <button type="button" className="btn primary" onClick={() => setLessonWarned(true)}>
                 I understand, share it
               </button>
-            </div>
-          </div>
-        </div>
+      </>}
+    >
+      <p>The colleagues you share it with edit the lesson in {sharingLesson.className} itself. Every change they make shows straight away in the class, for you and your learners.</p>
+    </Window>
       )}
       {sharingLesson && lessonWarned && dir && (
         <DocSharePeople
@@ -1566,7 +1562,7 @@ function MoveDialog({ uid, folders, names, count, from, onClose, onMove }: { uid
       if (path) { setMade(current => [...current,path]); setTo(path); }
     } catch { setError('We couldn’t make the folder. Check your connection and try again.'); }
   };
-  return <Window kicker="My Files" title={count === 1 ? 'Move to a folder' : `Move ${count} items to a folder`} label="Move" onClose={onClose} size="md" steady className="wn-dest ma-move-win"
+  return <Window title={count === 1 ? 'Move to a folder' : `Move ${count} items to a folder`} label="Move" onClose={onClose} size="md" steady className="wn-dest ma-move-win"
     head={<>{names.slice(0,3).map((n, i) => <span key={i} className="wn-chip ma-move-chip">{n}</span>)}{names.length > 3 && <span className="wn-chip ma-move-chip">and {names.length - 3} more</span>}</>}
     note={<>Move to <b>My Files{to ? ` / ${to}` : ''}</b></>}
     actions={<><button type="button" className="btn" onClick={onClose}>Cancel</button><button type="button" className="btn primary" disabled={from !== null && to === from} onClick={() => onMove(to)}>Move here</button></>}>
@@ -1896,7 +1892,7 @@ function ToOrgDialog({ d, folders, me, onClose }: { d: SharedDoc; folders: Drive
     }
   };
   return (
-    <Window kicker="Organisation library" title="Copy to the organisation library" label="Copy to the organisation library" onClose={onClose} closeDisabled={!!busy} size="md" steady className="wn-dest"
+    <Window title="Copy to the organisation library" label="Copy to the organisation library" onClose={onClose} closeDisabled={!!busy} size="md" steady className="wn-dest"
       note={busy ? <span role="status">{busy}</span> : undefined}
       actions={<>
         <button type="button" className="btn" onClick={onClose} disabled={!!busy}>Cancel</button>

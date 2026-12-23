@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
+import { Window } from '../components/Window';
+import { useState } from 'react';
 import type { Editor } from '@tiptap/react';
 import { yUndoPluginKey } from 'y-prosemirror';
 import { NSelect } from '../components/Select';
@@ -28,7 +29,6 @@ const BREAKS: { k: keyof PageFlow; label: string; note: string }[] = [
 ];
 
 export function ParagraphDialog({ editor, initialTab = 'indents', onClose }: { editor: Editor; initialTab?: 'indents' | 'breaks'; onClose: () => void }) {
-  const ref = useRef<HTMLDialogElement>(null);
   const [tab, setTab] = useState(initialTab);
   const [start] = useState<Draft>(() => {
     const n = editor.state.selection.$from.parent, i = indentsOf(n.attrs), s = currentSpacing(editor), f = currentFlow(editor);
@@ -40,7 +40,6 @@ export function ParagraphDialog({ editor, initialTab = 'indents', onClose }: { e
   });
   const [d, setD] = useState<Draft>(start);
   const set = (p: Partial<Draft>) => setD((x) => ({ ...x, ...p }));
-  useEffect(() => { ref.current?.showModal?.(); }, []);
   const changed = (k: keyof Draft) => d[k] !== start[k];
   const apply = () => {
     // Checked again now: the document may have been locked since the window opened.
@@ -80,9 +79,10 @@ export function ParagraphDialog({ editor, initialTab = 'indents', onClose }: { e
   const k = 0.32;
   const sample = 'Read the conversation and underline the phrases for making plans. Then practise it with a partner.';
   return (
-    <dialog ref={ref} className="ps-dialog pgr-dialog" aria-labelledby="pd-title" onCancel={(e) => (e.preventDefault(), onClose())} onClick={(e) => e.target === ref.current && onClose()}>
-      <form className="ps-form" onSubmit={(e) => (e.preventDefault(), apply())}>
-        <h2 id="pd-title">Paragraph</h2>
+    <Window title="Paragraph" size="lg" className="ps-dialog pgr-dialog" onClose={onClose} onSubmit={apply} actions={<>
+      <button type="button" className="btn" onClick={onClose}>Cancel</button>
+      <button type="submit" className="btn primary">Apply</button>
+    </>}>
         <div className="ps-tabs" role="tablist" aria-label="Paragraph settings">
           <button type="button" role="tab" id="pd-t1" aria-controls="pd-p" aria-selected={tab === 'indents'} className={tab === 'indents' ? 'on' : ''} onClick={() => setTab('indents')}>Indents and spacing</button>
           <button type="button" role="tab" id="pd-t2" aria-controls="pd-p" aria-selected={tab === 'breaks'} className={tab === 'breaks' ? 'on' : ''} onClick={() => setTab('breaks')}>Line and page breaks</button>
@@ -127,14 +127,6 @@ export function ParagraphDialog({ editor, initialTab = 'indents', onClose }: { e
             </div>
           </div>
         </div>
-        <footer className="ps-foot">
-          <span />
-          <span className="ps-foot-r">
-            <button type="button" className="btn" onClick={onClose}>Cancel</button>
-            <button type="submit" className="btn primary">Apply</button>
-          </span>
-        </footer>
-      </form>
-    </dialog>
+    </Window>
   );
 }

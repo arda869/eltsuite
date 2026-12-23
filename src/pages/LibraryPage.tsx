@@ -77,7 +77,7 @@ export function FolderPane({ f, uid, me }: { f: DriveFolder; uid: string; me: { 
   // Arrows move between files; Enter opens the one chosen.
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
-      if ((e.target as HTMLElement).closest('input, textarea, .scrim')) return;
+      if ((e.target as HTMLElement).closest('input, textarea, .wn-back')) return;
       const ids = shown.map((d) => d.id);
       if (e.key.startsWith('Arrow') && ids.length) {
         e.preventDefault();

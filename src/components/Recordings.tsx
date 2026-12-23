@@ -1,5 +1,6 @@
+import { Window } from './Window';
 import { useEffect, useState } from 'react';
-import { ask, onBackdrop, tell } from '../lib/ask';
+import { ask, tell } from '../lib/ask';
 import { tr } from '../lib/terms';
 import { askRecording, RECORDING_DAYS, recordingError, shareRecording, useMayRecord, useRecordings, type Recording } from '../lib/recordings';
 import { IconBtn, UiIcon } from './UiIcon';
@@ -22,15 +23,9 @@ function Watch({ r, onClose }: { r: Recording; onClose: () => void }) {
     return () => void (dead = true);
   }, [r.classId, r.id]);
   return (
-    <div className="scrim" {...onBackdrop(onClose)}>
-      <div className="dialog lrec-watch" role="dialog" aria-modal="true" aria-label={r.title}>
-        <div className="lrec-watch-h">
-          <h2>{r.title}</h2>
-          <IconBtn icon="close" label={tr('Close')} onClick={onClose} />
-        </div>
-        {error ? <p className="error" role="alert">{error}</p> : url ? <video src={url} controls autoPlay playsInline controlsList="nodownload" onError={() => setError('We couldn’t play the recording. Close it and open it again.')} /> : <p className="hint" role="status">{tr('One moment…')}</p>}
-      </div>
-    </div>
+    <Window title={r.title} label={r.title} className="lrec-watch" onClose={onClose} size="xl">
+      {error ? <p className="error" role="alert">{error}</p> : url ? <video src={url} controls autoPlay playsInline controlsList="nodownload" onError={() => setError('We couldn’t play the recording. Close it and open it again.')} /> : <p className="hint" role="status">{tr('One moment…')}</p>}
+    </Window>
   );
 }
 
@@ -127,15 +122,9 @@ export function ClassRecordings({ classId }: { classId: string }) {
 
 export function LessonRecordingsDialog({ classId, itemId, onClose }: { classId: string; itemId: string; onClose: () => void }) {
   return (
-    <div className="scrim" {...onBackdrop(onClose)}>
-      <div className="dialog" role="dialog" aria-modal="true" aria-label="Lesson recordings">
-        <div className="lrec-watch-h">
-          <h2>Lesson recordings</h2>
-          <IconBtn icon="close" label="Close" onClick={onClose} />
-        </div>
-        <LessonRecordings classId={classId} itemId={itemId} />
-      </div>
-    </div>
+    <Window title="Lesson recordings" label="Lesson recordings" onClose={onClose} size="sm">
+      <LessonRecordings classId={classId} itemId={itemId} />
+    </Window>
   );
 }
 

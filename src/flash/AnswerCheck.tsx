@@ -1,6 +1,6 @@
+import { Window } from '../components/Window';
 import { useEffect, useMemo, useState } from 'react';
 import { checkAnswers, setAlts, type Card, type FlashConfig } from '../lib/flash';
-import { onBackdrop } from '../lib/ask';
 import { ambiguous, answersToCheck, partsOf, type ToCheck } from './scoring';
 
 // Sets made before answers were taken whole split a typed answer on “/”, “;”, “,” and “ or ”, so
@@ -48,10 +48,13 @@ function AnswerCheck({ set, cfg, cards, list, onClose }: { set: string; cfg: Fla
     }
   }
   return (
-    <div className="scrim" {...onBackdrop(onClose)}>
-      <div className="dialog fsx-checkdlg" role="dialog" aria-modal="true" aria-labelledby="fsx-check-h" onKeyDown={(e) => e.key === 'Escape' && onClose()}>
-        <h2 id="fsx-check-h">Check answers with more than one part</h2>
-        <p className="hint">From now on, learners type the whole answer on the card. For each answer here, say whether one part on its own is also right. The words on your cards don’t change.</p>
+    <Window title="Check answers with more than one part" size="md" className="fsx-checkdlg" onClose={onClose}
+      actions={<>
+        <button type="button" className="btn" onClick={onClose}>Cancel</button>
+          <button type="button" className="btn primary" disabled={busy} onClick={() => void save()}>{busy ? 'Saving…' : 'Use these answers'}</button>
+      </>}
+    >
+      <p className="hint">From now on, learners type the whole answer on the card. For each answer here, say whether one part on its own is also right. The words on your cards don’t change.</p>
         <ul className="fsx-check-l">
           {list.map((t) => {
             const k = key(t);
@@ -72,12 +75,7 @@ function AnswerCheck({ set, cfg, cards, list, onClose }: { set: string; cfg: Fla
         </ul>
         <p className="hint">You can change these later: open a card and edit “Also right”.</p>
         {error && <p className="error" role="alert">{error}</p>}
-        <div className="dialog-actions">
-          <button type="button" className="btn" onClick={onClose}>Cancel</button>
-          <button type="button" className="btn primary" disabled={busy} onClick={() => void save()}>{busy ? 'Saving…' : 'Use these answers'}</button>
-        </div>
-      </div>
-    </div>
+    </Window>
   );
 }
 

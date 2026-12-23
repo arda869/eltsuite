@@ -1,3 +1,4 @@
+import { Window } from './Window';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { doc, getDoc } from 'firebase/firestore';
 import { db } from '../lib/firebase';
@@ -56,16 +57,10 @@ export function AvatarPicker({ classIds, onClose }: { classIds: string[]; onClos
   }
 
   return (
-    <div className="scrim" onClick={onClose}>
-      <div className="dialog av-dialog" role="dialog" aria-label="Choose a profile picture" onClick={(e) => e.stopPropagation()}>
-        <div className="av-head">
-          <Avatar k={mine} name={name} size={56} />
-          <div>
-            <h2 style={{ margin: 0 }}>Choose your picture</h2>
-            <span className="hint">Everyone in your class has a different one.</span>
-          </div>
-        </div>
-        <div className="av-grid" role="radiogroup" aria-label="Pictures">
+    <Window title="Choose your picture" label="Choose a profile picture" sub="Everyone in your class has a different one." size="md" className="av-dialog" onClose={onClose} contained
+      actions={<button type="button" className="btn" onClick={onClose}>{mine ? 'Done' : 'Later'}</button>}>
+      <Avatar k={mine} name={name} size={56} />
+      <div className="av-grid" role="radiogroup" aria-label="Pictures">
           {AVATARS.map((a) => {
             const t = taken[a.key];
             return (
@@ -87,10 +82,6 @@ export function AvatarPicker({ classIds, onClose }: { classIds: string[]; onClos
           </div>
         )}
         {err && <span className="error">{err}</span>}
-        <button className="btn" style={{ alignSelf: 'flex-end' }} onClick={onClose}>
-          {mine ? 'Done' : 'Later'}
-        </button>
-      </div>
-    </div>
+    </Window>
   );
 }
