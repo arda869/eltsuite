@@ -1,6 +1,7 @@
 import type { DocStyles, Layout, TextStyle } from '../documentLayout';
 import { BULLETS, type HeadScheme } from '../numbering';
 import { isCap, LIST_NAMES, listOf, newAnchor, type Show } from '../refs';
+import { lookOf } from '../styles';
 import { readBorder, readLines, readWatermark, type BorderLine } from './pageExtras';
 
 // What this part of Collab reads from a Word file, whatever reads the rest (lib/docxImport.ts): paragraph styles,
@@ -57,16 +58,20 @@ export function readWord(z: Parts, body: Element) {
   const chain = (id: string) => { const out: Element[] = []; for (let s = styleOf.get(id); s && out.length < 10 && !out.includes(s); s = styleOf.get(val(kid(s, 'w:basedOn')) ?? '')) if (s.getAttribute('w:default') !== '1') out.push(s); return out; };
   const said = (id: string, part: 'w:rPr' | 'w:pPr', name: string) => { for (const s of chain(id)) { const e = kid(kid(s, part), name); if (e) return e; } return null; };
   const levelOf = (id: string) => { const m = /^heading (\d)$/.exec(nameOf(id)); return m ? Math.min(6, Number(m[1])) : 0; };
-  const look = (id: string): TextStyle => {
-    const r = (n: string) => said(id, 'w:rPr', n), p = (n: string) => said(id, 'w:pPr', n), out: TextStyle = {}, n = (e: Element | null, a: string) => { const v = e?.getAttribute(a); return v == null || !Number.isFinite(Number(v)) ? undefined : Number(v); };
-    const family = r('w:rFonts')?.getAttribute('w:ascii'), size = Number(val(r('w:sz'))), color = val(r('w:color')), jc = val(p('w:jc')), sp = p('w:spacing'), ind = p('w:ind'), line = n(sp, 'w:line');
-    if (family) out.family = family; if (size) out.pt = size / 2; if (hex(color)) out.color = hex(color);
-    if (r('w:b')) out.bold = isOn(r('w:b')); if (r('w:i')) out.italic = isOn(r('w:i')); if (r('w:u')) out.underline = isOn(r('w:u'));
+  // What a style doesn't say, Word takes from its Normal style and then the document. Ours start from their own look, so
+  // it is written down.
+  const plain = [...styleOf.values()].find((s) => s.getAttribute('w:default') === '1'), usual = (part: 'w:rPr' | 'w:pPr', name: string) => kid(kid(plain, part), name) ?? kid(kid(all(styleDoc, `${part}Default`)[0], part), name);
+  const look = (id: string, key: string): TextStyle => {
+    const r = (n: string) => said(id, 'w:rPr', n) ?? usual('w:rPr', n), p = (n: string) => said(id, 'w:pPr', n) ?? usual('w:pPr', n), out: TextStyle = {}, n = (e: Element | null, a: string) => { const v = e?.getAttribute(a); return v == null || !Number.isFinite(Number(v)) ? undefined : Number(v); };
+    const family = r('w:rFonts')?.getAttribute('w:ascii'), size = Number(val(r('w:sz'))), color = val(r('w:color')), jc = val(p('w:jc')), sp = p('w:spacing'), ind = p('w:ind'), side = (a: string) => n(said(id, 'w:pPr', 'w:spacing'), a) ?? n(usual('w:pPr', 'w:spacing'), a), line = side('w:line');
+    if (family) out.family = family; if (size) out.pt = size / 2; if (hex(color) && hex(color) !== '#000000') out.color = hex(color); else if (lookOf(key).muted) out.color = '#262420';
+    out.bold = isOn(r('w:b')); out.italic = isOn(r('w:i')); if (r('w:u')) out.underline = isOn(r('w:u'));
     if (jc) out.align = { center: 'center', right: 'right', end: 'right', both: 'justify', left: 'left', start: 'left' }[jc] ?? null;
     if (line && (sp!.getAttribute('w:lineRule') ?? 'auto') === 'auto') out.line = String(Math.round((line / 240) * 100) / 100);
-    const before = n(sp, 'w:before'), after = n(sp, 'w:after'), left = n(ind, 'w:left') ?? n(ind, 'w:start'), right = n(ind, 'w:right') ?? n(ind, 'w:end'), first = n(ind, 'w:firstLine'), hang = n(ind, 'w:hanging');
-    if (before !== undefined) out.before = before / 20; if (after !== undefined) out.after = after / 20;
-    if (left) out.left = Math.round(left / 15); if (right) out.right = Math.round(right / 15); if (first || hang) out.first = Math.round((first ?? -hang!) / 15);
+    const before = side('w:before'), after = side('w:after'), left = n(ind, 'w:left') ?? n(ind, 'w:start'), right = n(ind, 'w:right') ?? n(ind, 'w:end'), first = n(ind, 'w:firstLine'), hang = n(ind, 'w:hanging');
+    out.before = (before ?? 0) / 20; out.after = (after ?? 0) / 20;
+    const built = lookOf(key);
+    if (left || built.left) out.left = Math.round((left ?? 0) / 15); if (right || built.right) out.right = Math.round((right ?? 0) / 15); if (first || hang) out.first = Math.round((first ?? -hang!) / 15);
     return out;
   };
   const paras = all(body, 'w:p'), ids = new Map<string, string>();
@@ -77,7 +82,7 @@ export function readWord(z: Parts, body: Element) {
     let key = name === 'title' || name === 'subtitle' || name === 'quote' ? name : ids.get(id);
     if (!key && (/^Owns/.test(id) || ['1', 'true'].includes(styleOf.get(id)?.getAttribute('w:customStyle') ?? '')) && !levelOf(id) && !said(id, 'w:pPr', 'w:outlineLvl') && !said(id, 'w:pPr', 'w:numPr') && ids.size < 40 && !chain(id).some((s) => levelOf(s.getAttribute('w:styleId') ?? ''))) key = 's-w' + id.toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 24) + ids.size;
     if (!key || kid(pr, 'w:numPr')) continue;
-    if (!styles[key]) styles[key] = { ...look(id), ...(key.startsWith('s-') ? { name: (val(kid(styleOf.get(id), 'w:name')) ?? id).slice(0, 60) } : {}) };
+    if (!styles[key]) styles[key] = { ...look(id, key), ...(key.startsWith('s-') ? { name: (val(kid(styleOf.get(id), 'w:name')) ?? id).slice(0, 60) } : {}) };
     ids.set(id, key); ps!.remove(); say(p, { pstyle: key });
   }
 
@@ -99,7 +104,7 @@ export function readWord(z: Parts, body: Element) {
   for (const p of paras) {
     const id = val(kid(kid(p, 'w:pPr'), 'w:pStyle')) ?? '', n = levelOf(id) ? null : numOf(p, id), l = n?.levels?.get(n.lvl);
     if (!l) continue;
-    if (l.fmt === 'bullet') { const k = SIGNS[l.text]; if (k) say(p, { bullet: k }); } else if (/^%1\.%2/.test(n!.levels!.get(1)?.text ?? '') && n!.levels!.get(0)?.fmt === 'decimal') say(p, { legal: true });
+    if (l.fmt === 'bullet') { const k = SIGNS[l.text]; if (k) say(p, { bullet: k === ['disc', 'circle', 'square'][Math.min(2, n!.lvl)] ? '' : k }); } else if (/^%1\.%2/.test(n!.levels!.get(1)?.text ?? '') && n!.levels!.get(0)?.fmt === 'decimal') say(p, { legal: true });
   }
 
   // ---------------------------------------------------------------- borders and shading
@@ -220,7 +225,7 @@ export function readWord(z: Parts, body: Element) {
             if (x.anchor) block.setAttribute('data-anchor', x.anchor);
             if (x.quiet) block.setAttribute('data-no-lines', 'true');
             if (x.plain) block.setAttribute('data-head-num', 'off');
-            if (x.bullet) { const ul = li?.parentElement; if (ul?.tagName === 'UL' && !ul.hasAttribute('data-bullet')) ul.setAttribute('data-bullet', x.bullet); }
+            if (x.bullet !== undefined) { const ul = li?.parentElement; if (ul?.tagName === 'UL') { if (x.bullet) ul.setAttribute('data-bullet', x.bullet); else ul.removeAttribute('data-bullet'); } } // the usual one for its level needs no name
             if (x.legal) { let ol = li?.closest('ol'); for (let up = ol?.parentElement?.closest('ol'); up; up = ol?.parentElement?.closest('ol')) ol = up; if (ol && !ol.hasAttribute('data-scheme')) ol.setAttribute('data-scheme', 'legal'); }
           }
         }

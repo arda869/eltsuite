@@ -64,7 +64,7 @@ try {
   await d.waitForTimeout(1500);
   await shot('opened');
   const doc = await d.evaluate(() => document.querySelector('.ProseMirror').innerHTML + JSON.stringify(document.querySelector('.ProseMirror').editor.getJSON()));
-  for (const [re, what] of [[/<h2/, 'headings'], [/"kind":"end"/, 'the endnote'], [/<ins/, 'suggestions'], [/data-comment/, 'comments'], [/<table/, 'the table'], [/tbox-node/, 'the text box'], [/doc-section/, 'the section']]) assert.ok(re.test(doc), what);
+  for (const [re, what] of [[/<h1/, 'headings'], [/data-pstyle="title"/, 'the title'], [/"kind":"end"/, 'the endnote'], [/<ins/, 'suggestions'], [/data-comment/, 'comments'], [/<table/, 'the table'], [/tbox-node/, 'the text box'], [/doc-section/, 'the section']]) assert.ok(re.test(doc), what);
   await d.evaluate(() => document.querySelector('.doc-section')?.scrollIntoView({ block: 'center' })); await shot('opened-end');
   await until(async () => { const n = await d.locator('.pg-sheet').count(); return n >= 2 || n; }, 'pages');
   const heads = await d.locator('.cd-page').innerText();

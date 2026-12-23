@@ -526,7 +526,7 @@ export async function docxToHtml(file: Blob, name = ''): Promise<DocxResult> {
   });
   const coreTitle = all(z.xml('docProps/core.xml'), 'dc:title')[0]?.textContent?.trim();
   // A heading at the very top names the document. It stays in the text too: the page shows nothing but its words.
-  const top = /^<h1[^>]*>(.*?)<\/h1>/.exec(html), topText = top ? new DOMParser().parseFromString(top[1], 'text/html').body.textContent?.trim() ?? '' : '';
+  const top = /^<(h1|p(?= [^>]*data-pstyle="title"))[^>]*>(.*?)<\/\1>/.exec(html), topText = top ? new DOMParser().parseFromString(top[2], 'text/html').body.textContent?.trim() ?? '' : '';
   return {
     html: html || '<p></p>', title: (topText || name.replace(/\.docx$/i, '') || coreTitle || 'Word document').slice(0, 200), lost: [...lost],
     start: { layout, running, comments: threads.filter((t) => t.done || placed.has(t)).map(({ from: _f, ...t }) => (void _f, { ...t, replies: t.replies.sort((a, b) => a.at - b.at) })) as WordComment[] },

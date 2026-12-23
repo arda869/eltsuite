@@ -34,12 +34,12 @@ try {
   const run = (words: string) => all.find((n) => n.type === 'text' && n.text!.includes(words))!;
   const marked = (words: string, type: string) => { const m = run(words)?.marks?.find((x) => x.type === type); return m && (m.attrs ?? {}); };
 
-  assert(got.title === 'A walk to the market' && para('A walk').type === 'heading', 'The title names the document and stays on the page');
+  assert(got.title === 'A walk to the market' && para('A walk').attrs!.pstyle === 'title', 'The title names the document and stays on the page');
   assert(layout.font === 'Georgia' && layout.pt === 11 && layout.lineSpacing === 1.15, 'The font, size and line spacing of the text');
   assert(JSON.stringify(layout.margin) === JSON.stringify({ top: 76, bottom: 95, left: 132, right: 113 }), 'Each margin');
   assert(layout.headerDistance === 38 && layout.footerDistance === 45 && layout.pageNumberStart === 3 && layout.numberFormat === 'i', 'Where headers and footers sit, and how pages are numbered');
-  assert(layout.styles?.h1?.family === 'Verdana' && layout.styles.h1.pt === 26 && layout.styles.h2?.pt === 16 && layout.styles.h2.color === '#c00000', 'How headings look');
-  assert(para('Before you read').attrs!.level === 2, 'Headings come one level under a title');
+  assert(layout.styles?.title?.family === 'Verdana' && layout.styles.title.pt === 26 && layout.styles.h1?.pt === 16 && layout.styles.h1.color === '#c00000', 'How headings look');
+  assert(para('Before you read').attrs!.level === 1, 'Headings keep their own level beside a title');
   assert(marked('picture', 'bold') !== undefined && marked('key words', 'highlight')?.color === 'yellow' && marked('red ink', 'textColor')?.color, 'Bold, highlights from a style, and colours');
   assert(marked('big letters', 'fontStyle')?.family === 'Arial' && Number(marked('big letters', 'fontStyle')?.pt) === 18, 'Fonts and sizes');
   const set = para('A paragraph set in').attrs!;
@@ -54,7 +54,7 @@ try {
   const lists = doc.content!.filter((n) => ['orderedList', 'bulletList'].includes(n.type!));
   assert(lists.length === 4 && lists[0].content!.length === 2 && flat(lists[0]).some((n) => n.attrs?.listType === 'a'), 'Lists inside lists');
   assert(lists[1].attrs!.start === 3 && lists[2].attrs!.start === 5, 'Lists that go on, and lists that start again');
-  assert(all.some((n) => n.type === 'blockquote' && text(n) === 'Read this aloud.'), 'Quotes');
+  assert(para('Read this aloud.').attrs!.pstyle === 'quote', 'Quotes');
   assert(marked('the guide', 'link')?.href === 'https://example.com/guide?a=1&b=2' && !marked('no script', 'link'), 'Links to the web, and no others');
   assert(all.some((n) => n.type === 'docTab') && layout.tabs?.[0] === 302, 'Tabs and tab stops');
   const table = all.find((n) => n.type === 'table')!, rows = table.content!;
