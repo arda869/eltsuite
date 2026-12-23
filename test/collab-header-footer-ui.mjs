@@ -39,12 +39,16 @@ try {
   await d.waitForFunction(() => !!window.__mockDone && !!localStorage.getItem('mockdemo'), null, { timeout: 180000 });
   await d.waitForTimeout(500); // dev.html may still be opening its own page
   await d.goto(base + '/archive').catch(() => d.goto(base + '/archive'));
-  await d.locator('text=+ New').first().click();
+  await d.locator('text=+ New').first().click({ timeout: 120000 });
   await d.click('[role=menuitem]:has-text("Collab document")');
   await d.waitForURL(/\/doc\//);
-  await d.waitForFunction(() => document.querySelector('.ProseMirror')?.editor);
+  await d.waitForFunction(() => document.querySelector('.ProseMirror')?.editor, null, { timeout: 120000 });
+  // The dev server prepares packages as pages first ask for them and reloads the page when it has: let it finish.
+  await d.waitForLoadState('networkidle').catch(() => {});
+  await d.reload();
+  await d.waitForFunction(() => document.querySelector('.ProseMirror')?.editor, null, { timeout: 120000 });
   await d.locator('.ProseMirror').click();
-  await d.waitForTimeout(600);
+  await d.waitForTimeout(1500);
   await d.evaluate(() => { const L = 'Markets are places where people meet as well as shop. In many towns the weekly market is the busiest day of all. '; document.querySelector('.ProseMirror').editor.commands.setContent({ type: 'doc', content: Array.from({ length: 24 }, () => ({ type: 'paragraph', content: [{ type: 'text', text: L.repeat(4) }] })) }); });
 
   // The editor hears of the browser's own cursor moves a moment later; a person never types that fast.
@@ -210,14 +214,14 @@ try {
   await d.reload();
   await d.waitForFunction(() => document.querySelector('.ProseMirror')?.editor);
   await d.locator('.pg-running-header', { hasText: 'Fifth line together' }).first().waitFor();
-  const mode = async (from, to) => { await d.getByRole('button', { name: new RegExp(from) }).first().click(); await d.getByRole('menuitemradio', { name: new RegExp('^' + to) }).or(d.getByRole('menuitem', { name: new RegExp('^' + to) })).or(d.getByRole('option', { name: new RegExp('^' + to) })).first().click(); };
-  await mode('Editing', 'Suggesting');
+  const mode = async (to) => { await d.locator('.cd-mode button').first().click(); await d.getByRole('option', { name: new RegExp('^' + to) }).first().click(); };
+  await mode('Suggesting');
   await d.mouse.dblclick(...await zone(0, 'top'));
   await d.getByText('Headers and footers don’t take suggestions or comments').waitFor();
   assert.equal(await header.count(), 0);
   await d.keyboard.press('Escape');
   await d.waitForTimeout(300);
-  await mode('Suggesting', 'Viewing');
+  await mode('Viewing');
   await d.mouse.dblclick(...await zone(0, 'top'));
   await d.waitForTimeout(500);
   assert.equal(await header.count(), 0, 'nobody writes a header while viewing');

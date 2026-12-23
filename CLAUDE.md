@@ -237,6 +237,17 @@ who can open a document see its tabs. Downloads, Print and the folder export inc
 exact margins per side (`layout.margin`, px at 96 per inch) and a page colour (`layout.pageColour`);
 `marginsOf` falls back to the old presets. Every control in a toolbar row has one height.
 
+## Collab documents: headers and footers
+
+Headers and footers are rich text in the same Y.Doc (`hf-header`, `hf-footerFirst`, and `hf-<id>:header` for a
+section with its own, `headerId`/`footerId` on `docSection`; none means the same as the section before), one set for
+every tab. `running.ts` is the plain logic every view and download shares, `runningStore.ts` the shared text,
+`RunningHeads.tsx` writing on the page, `RunningPane.tsx` the panel on the right, `runningPaper.ts` paper. A field
+(`RunField.ts`) keeps its formatting in `fmt`, because shared text only formats words. Older documents’ plain
+`header`, `footer` and settings are read by `legacyRunning` and moved once (`hfRich`), never deleted. Downloads need
+`layout.running`: use `layoutOf(doc)`. Print lays out each page itself (`layPages`); text in columns uses the
+browser’s page margins instead. Version history keeps them inside its layout.
+
 ## PDF files: export and OCR
 
 Download PDF and Print (`src/pdf/pdfExport.ts`) keep the original pages and draw highlights and

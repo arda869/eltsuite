@@ -56,7 +56,7 @@ jobs:
       - name: Collab tab stops and indentation
         run: node test/doc-tabs.mjs
       - name: Collab page breaks, find and replace, accessibility check and line focus
-        run: node --test test/collab-word.test.mjs
+        run: node --test test/collab-word.test.mjs && node test/collab-running.mjs
       - name: Standalone lesson live teaching journey (Firebase simulated)
         run: |
           npx playwright install --with-deps chromium
@@ -206,6 +206,8 @@ jobs:
         run: node test/friday-wishes-ui.mjs
       - name: Collab first-build worksheet in Pages view, print, PDF and Word (Firebase simulated)
         run: node test/collab-word-ui.mjs
+      - name: Collab headers and footers on the page, in print, PDF and Word (Firebase simulated)
+        run: node test/collab-header-footer-ui.mjs
       - name: Shared windows (board 08) and the windows moved onto them (Firebase simulated)
         run: node test/windows-ui.mjs
       - name: The rest of board 08 (AI windows, copy, PDF, pictures, toast, find, map editor, live bar) (Firebase simulated)

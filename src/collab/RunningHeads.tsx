@@ -225,6 +225,8 @@ function RunningEditor({ hf, field, page, part, stride, size, side, zoom }: { hf
   const edRef = useRef<Editor | null>(null);
   const [, tick] = useState(0);
   const editor = useEditor({
+    // After this has drawn: an editor in shared text tells everyone who is here as it starts.
+    immediatelyRender: false,
     extensions: [
       ...DOC_NODES, FontStyle, PageBreak, DocumentSection, DocumentIndent, DocTab, ShowMarks, RunField,
       RunKeys.configure({ close: () => live.current.close() }),
