@@ -13,7 +13,7 @@ export const HOME_SHOTS = {
   editor: win('home-editor', 'The lesson editor with a B1 lesson, “Have you ever…?”, open on a board game with a question on every square.'),
   live: film(win('home-live', 'Teaching the board game live: six learners’ counters on the winding path, the question for this turn, and how far each learner has got.')),
   paperView: win('home-paper-view', 'The Paper view: the lesson as a printed A4 page on the left, and the task’s editor on the right.'),
-  language: film(win('home-language', 'Language notes in Collab. In “It’s a good idea”, “good” is labelled Adj and “idea” N. A link joins “It’s” and “a”, a schwa sits over “a” and an arrow rises over “idea”.')),
+  language: film(win('home-language', 'A document in Collab called “Making plans”, with the menus and tools above it. In “It’s a good idea”, “good” is labelled Adj and “idea” N. A link joins “It’s” and “a”, a schwa sits over “a” and an arrow rises over “idea”.')),
   recording: film(win('home-recording', 'The Recording editor with two speakers, Flo and Dan, each on their own track, and the script beside them.')),
   path: win('home-path', 'The same board game on a learner’s screen, with everyone’s counters on the path and the question for this turn.'),
   phone: { src: '/shots/home-phone.webp', alt: 'A task on a learner’s phone: five questions with gaps, three of them filled in.', w: 390, h: 797, clip: '/shots/home-phone.mp4' } as Picture,

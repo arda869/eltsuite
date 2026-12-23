@@ -2524,20 +2524,22 @@ const J = {
   'Lesson editor: visual questions, rich picture descriptions and precise add controls':async b=>{
     const s=await session(b);
     await s.p.goto(`${BASE}/class/${s.demo.classId}/lesson/${s.demo.itemId}`);
-    // Questions opens the Add window on Questions (SOW-016): one list of questions, not two.
-    await s.p.getByRole('button',{name:'Questions',exact:true}).click();
+    // One Add button: questions are the first group in its window, not a second button beside it.
+    if(await s.p.locator('.lesson-tools-row').getByRole('button',{name:/^Questions/}).count())throw Error('Questions is a second button for the Add window');
+    await s.p.locator('.lesson-tools-row .tb-add').first().click();
     const questions=s.p.getByRole('dialog',{name:'Add to the task',exact:true});
     await questions.waitFor();
+    const questionSearch=questions.getByRole('searchbox',{name:'Search what you can add',exact:true});
+    const qOutline=await questionSearch.evaluate(el=>({width:getComputedStyle(el).outlineWidth,style:getComputedStyle(el).outlineStyle,focus:document.activeElement===el}));
+    if(qOutline.style!=='none'||!qOutline.focus)throw Error('The search should have focus, with one focus ring: '+JSON.stringify(qOutline));
+    await questions.getByRole('tab',{name:'Questions',exact:true}).click();
     mkdirSync('outputs',{recursive:true});await questions.screenshot({path:'outputs/questions-dropdown-preview.png'});
-    if(await questions.getByRole('tab',{name:'Questions',exact:true}).getAttribute('aria-selected')!=='true')throw Error('Questions did not open the Add window on Questions');
+    if(await questions.getByRole('tab',{name:'Questions',exact:true}).getAttribute('aria-selected')!=='true')throw Error('The Add window did not open Questions');
     const cards=await questions.locator('.add-grid .gallery-cell').count();
     if(cards<6||cards>12)throw Error(`Questions should show up to 12 picture cards, found ${cards}`);
     if(await questions.getByText('Corpus Explorer').count()||await questions.getByText('Spin the wheel').count())throw Error('Non-question tools appear in Questions');
     const card=questions.locator('.add-grid .gallery-cell').first();
     if(!await card.locator('.gallery-pic > *').count())throw Error('Question card has no visual preview');
-    const questionSearch=questions.getByRole('searchbox',{name:'Search what you can add',exact:true});
-    const qOutline=await questionSearch.evaluate(el=>({width:getComputedStyle(el).outlineWidth,style:getComputedStyle(el).outlineStyle,focus:document.activeElement===el}));
-    if(qOutline.style!=='none'||!qOutline.focus)throw Error('The search should have focus, with one focus ring: '+JSON.stringify(qOutline));
     await questionSearch.fill('Gap fill');
     await questions.getByRole('option',{name:'Add gap',exact:true}).click();
     await s.p.locator('.task-editor .gap-node').first().waitFor();
@@ -2560,7 +2562,7 @@ const J = {
     if(!(await caption.innerText()).includes('The shapes are a red circle and'))throw Error('Picture description did not stay editable: '+JSON.stringify(await caption.innerText()));
     await s.p.keyboard.press('ControlOrMeta+b');await s.p.keyboard.type(' a blue square');await s.p.keyboard.press('ControlOrMeta+b');
     await caption.locator('strong').filter({hasText:'a blue square'}).waitFor();
-    await s.p.getByRole('button',{name:'Questions',exact:true}).click();
+    await s.p.locator('.lesson-tools-row .tb-add').first().click();
     const inlineQuestions=s.p.getByRole('dialog',{name:'Add to the task',exact:true});
     await inlineQuestions.getByRole('searchbox',{name:'Search what you can add',exact:true}).fill('Gap fill');
     await inlineQuestions.getByRole('option',{name:'Add gap',exact:true}).click();
@@ -4219,9 +4221,9 @@ const J = {
     const bar=p.locator('.lesson-tools-row .toolbar').first();
     await p.locator('.instr-wrap .ProseMirror').first().click();
     await p.locator('.lesson-tools-row .toolbar.tb-field').waitFor();
-    for(const [name,what] of [['Link the selected words to another task or a web page','Link'],[/^Refer to another activity or to Learner A or B/,'Refer to']])if(!await bar.getByRole('button',{name}).isEnabled())throw Error(`The instruction has no ${what} button`);
+    for(const [name,what] of [['Link to a task, a learner or a web page','Link']])if(!await bar.getByRole('button',{name}).isEnabled())throw Error(`The instruction has no ${what} button`);
     await p.locator('.instr-wrap .ProseMirror').first().evaluate(el=>{const ed=el.editor;let at=-1;ed.state.doc.descendants((n,pos)=>{if(at<0&&n.isText&&n.text.includes('Task 1'))at=pos+n.text.indexOf('Task 1');});ed.chain().focus().setTextSelection({from:at,to:at+6}).run();});
-    await bar.getByRole('button',{name:'Link the selected words to another task or a web page'}).click();
+    await bar.getByRole('button',{name:'Link to a task, a learner or a web page'}).click();
     const pop=p.getByRole('dialog',{name:'Link'});await pop.waitFor();
     await pop.locator('.link-item',{hasText:'Useful language'}).click();
     await p.waitForFunction(()=>!!document.querySelector('.instr-wrap .ProseMirror [data-lesson-link], .instr-wrap .ProseMirror a, .instr-wrap .ProseMirror .lesson-link'));
@@ -4279,7 +4281,7 @@ const J = {
     await p.locator('.task-list .task-row').nth(1).click();
     const instr=p.locator('.frame-head .instr-wrap .ProseMirror').first();await instr.waitFor();await instr.click();
     // The same Link button as the task's own: the lesson's one row of tools acts on the instruction. One control per job.
-    const NAME='Link the selected words to another task or a web page';
+    const NAME='Link to a task, a learner or a web page';
     await p.locator('.lesson-tools-row .toolbar.tb-field').waitFor();
     if(await p.locator('.frame-head .instr-bar').count())throw Error('The instruction has a bar of its own besides the lesson’s row');
     if(!await p.locator(`.lesson-tools-row [aria-label="${NAME}"]`).isEnabled())throw Error('The row’s Link button is not ready for the instruction');
@@ -4288,7 +4290,7 @@ const J = {
     await pick('the warm-up');await bar.getByRole('button',{name:NAME}).click();await pop.waitFor();
     await pop.locator('.link-item',{hasText:'Warm-up'}).click();
     await pick('the BBC page');await bar.getByRole('button',{name:NAME}).click();await pop.waitFor();
-    await pop.getByRole('tab',{name:'A web page'}).click();
+    await pop.getByRole('tab',{name:'Web page'}).click();
     await pop.getByLabel('Web address').fill('https://www.bbc.co.uk/learningenglish');
     await pop.getByRole('button',{name:'Add link'}).click();
     const where={c:demo.classId,i:demo.itemId,t:ids.read};
@@ -4596,11 +4598,18 @@ const J = {
     await p.locator('.task-row').filter({hasText:'What do you think?'}).first().click();
     await p.locator('.instr-wrap .ProseMirror').first().click();await p.keyboard.press('End');
     await p.locator('.lesson-tools-row .toolbar.tb-field').waitFor();
-    await p.locator('.lesson-tools-row').getByRole('button',{name:/^Refer to another activity or to Learner A or B/}).click();
-    // The new reference opens its edit window; what it refers to is chosen in the window's top row.
-    const pop=p.getByRole('dialog',{name:'Reference settings window'});await pop.waitFor();
-    await p.locator('.el-bar').getByRole('radio',{name:'A learner version'}).click();
-    await pop.getByRole('button',{name:/Learner B/}).first().waitFor({timeout:4000}).catch(()=>{throw Error('Refer to does not offer Learner B in a task without versions')});
+    await p.locator('.lesson-tools-row').getByRole('button',{name:'Link to a task, a learner or a web page'}).click();
+    // One Link window: with no words selected, a learner's sign goes in at the cursor.
+    const pop=p.getByRole('dialog',{name:'Link',exact:true});await pop.waitFor();
+    const size=()=>pop.evaluate(e=>e.offsetWidth+'x'+e.offsetHeight),popSize=await size();
+    for(const name of ['Web page','Notebook','ELT Suite','Task','Learner']){await pop.getByRole('tab',{name,exact:true}).click();if(await size()!==popSize)throw Error(`The Link window changes size on ${name}: ${popSize}, then ${await size()}`);}
+    await pop.getByRole('button',{name:/Learner B/}).first().waitFor({timeout:4000}).catch(()=>{throw Error('Link does not offer Learner B in a task without versions')});
+    await pop.getByRole('button',{name:/Learner B/}).first().click();
+    await p.waitForFunction(()=>JSON.stringify(document.querySelector('.instr-wrap .ProseMirror').editor.getJSON()).includes('"version":"B"'));
+    // And a task's number, the same way.
+    await p.locator('.lesson-tools-row').getByRole('button',{name:'Link to a task, a learner or a web page'}).click();
+    await pop.getByRole('tab',{name:'Task',exact:true}).click();await pop.locator('.link-item').first().click();
+    await p.locator('.instr-wrap .aref',{hasText:/^Task\s*1$/}).waitFor();
     if(s.errors.length)throw Error(s.errors.join('; '));
     return s;
   },

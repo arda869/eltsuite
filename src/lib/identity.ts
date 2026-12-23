@@ -104,7 +104,7 @@ export function resolveRef(a: RefAttrs, targets: RefTarget[] | null): RefView {
     const n = same.length > 1 ? same.findIndex((x) => x.anchor === t.anchor) + 1 : undefined;
     return { label: t.identity.name, n, icon: t.identity.icon, colour: t.identity.colour, missing: false, title: t.title, id: t.id };
   }
-  return { label: 'Exercise', n: t.n, missing: false, title: t.title, id: t.id };
+  return { label: 'Task', n: t.n, missing: false, title: t.title, id: t.id };
 }
 
 export const refSnap = (v: RefView): RefSnap | null => (v.missing ? null : JSON.parse(JSON.stringify({ label: v.label, n: v.n, icon: v.icon, colour: v.colour, version: v.version })));

@@ -20,7 +20,6 @@ export const TOOLS: { k: string; label: string }[] = [
   { k: 'table', label: 'Table' },
   { k: 'definition', label: 'Definition' },
   { k: 'link', label: 'Link' },
-  { k: 'questions', label: 'Questions' },
   { k: 'icons', label: 'Icons' },
   { k: 'symbols', label: 'Grammar: signs, word classes and labels' },
   { k: 'pron', label: 'Pronunciation' },

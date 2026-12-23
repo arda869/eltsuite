@@ -145,10 +145,15 @@ const BY_LABEL: Record<string, keyof typeof P> = {
 export const commandKey = (label: string) => label.replace(/…/g, '').replace(/\s*\(.*\)\s*$/, '').trim();
 
 export const hasCommandIcon = (icon: string) => Object.hasOwn(P, icon);
-// IPA is typed, not drawn: /ə/ in our own Fraunces, in the same 24×24 box so it scales with the icon.
-const Shape = ({ k }: { k: string }) => k === 'ipa'
-  ? <text x="11.6" y="17" textAnchor="middle" fontFamily="Fraunces, serif" fontWeight="650" fontSize="16" letterSpacing="-1" fill="currentColor" stroke="currentColor" strokeWidth=".3" strokeLinejoin="round">/ə/</text>
-  : <path d={P[k]} />;
+// Letters are typed, not drawn, in our own faces, in the same 24×24 box so they scale with the icon.
+const Typed = ({ size, y, sans, children }: { size: number; y: number; sans?: boolean; children: string }) => (
+  <text x="12" y={y} textAnchor="middle" fontFamily={sans ? 'Karla, sans-serif' : 'Fraunces, serif'} fontWeight={sans ? 800 : 600} fontSize={size} fill="currentColor" stroke="none">{children}</text>
+);
+const Shape = ({ k }: { k: string }) =>
+  k === 'ipa' ? <Typed size={30} y={19.6}>ə</Typed>
+    : k === 'labels' ? <><Typed sans size={14.5} y={13.5}>Adj</Typed><path d="M2 17.2c0 2.2 1.4 3 3.2 3h13.6c1.8 0 3.2-.8 3.2-3" /></>
+      : k === 'wordCount' ? <><Typed sans size={13} y={14}>123</Typed><path d="M3 19h18" /></>
+        : <path d={P[k]} />;
 export type GlyphName = keyof typeof P;
 // One icon from the shared set, at any size: 16 px in menus, 18 px in a toolbar.
 // `bar` draws a colour bar under it (text colour, highlight): the colour the button will use.

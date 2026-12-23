@@ -30,7 +30,7 @@ const USES: { id: string; name: string; line: string; shot: Picture; phone: Part
   { id: 'make', name: 'Make a lesson', line: 'Build it task by task', shot: S.editor, phone: [240, 100, 640, 560] },
   { id: 'teach', name: 'Teach it live', line: 'Everyone on the same task', shot: S.live, phone: [250, 180, 640, 560] },
   { id: 'print', name: 'Print it', line: 'Clean pages, with a key', shot: S.paperView, phone: [250, 150, 620, 542] },
-  { id: 'language', name: 'Speaks your language', line: 'Grammar and sound marks', shot: S.language, phone: [80, 104, 1036, 780] },
+  { id: 'language', name: 'Speaks your language', line: 'Grammar and sound marks', shot: S.language, phone: [0, 0, 960, 723] },
   { id: 'record', name: 'Record a listening', line: 'A voice for each speaker', shot: S.recording, phone: [0, 80, 640, 560] },
 ];
 
@@ -129,7 +129,7 @@ const Activities = () => (
 // ------------------------------------------------------------------ language
 
 const LANGUAGE: { name: string; line: string; shot: Picture; part: Part }[] = [
-  { name: 'Grammar and sounds', line: 'Label verb forms and word classes. Mark stress, intonation and the schwa. It works on any text, the way you would do it on the board.', shot: S.language, part: [80, 104, 1036, 780] },
+  { name: 'Grammar and sounds', line: 'Write in Collab, then label verb forms and word classes. Mark stress, intonation and the schwa, the way you would on the board.', shot: S.language, part: [0, 0, 960, 723] },
   { name: 'Timelines for tenses', line: 'Mark events, periods and repeated actions on a line, then write the sentence they show.', shot: S.timeline, part: [394, 130, 870, 677] },
   { name: 'Gaps, choices and matching', line: 'Put them together in one task. Answers are checked for you, on screen and in the printed key.', shot: S.questions, part: [250, 122, 620, 482] },
   { name: 'Learner A and Learner B', line: 'Make a version for each partner. Everyone sees only their own page.', shot: S.partners, part: [250, 122, 640, 498] },

@@ -1,7 +1,5 @@
-import { leaveSelection } from './fromWords';
 import { mergeAttributes, Node } from '@tiptap/core';
-import { Glyph } from '../components/CommandIcons';
-import { NodeViewWrapper, ReactNodeViewRenderer, type Editor, type NodeViewProps } from '@tiptap/react';
+import { NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from '@tiptap/react';
 import { useEffect, useState } from 'react';
 import { NodeSelection } from '@tiptap/pm/state';
 import { openElementSettings, registerElement, type ElementProps } from './elementKinds';
@@ -63,17 +61,16 @@ function RefPanel({ node, update }: ElementProps) {
     <ElementPanel
       answer={
         <>
-          {view.missing && a.anchor && <p className="aref-warn">“{refText(view)}” is no longer in this lesson. Choose another activity or delete the reference.</p>}
-          {!a.anchor && tab === 'activity' && <PHint>Choose the activity this refers to.</PHint>}
+          {view.missing && a.anchor && <p className="aref-warn">“{refText(view)}” is no longer in this lesson. Choose another task or delete this.</p>}
+          {!a.anchor && tab === 'activity' && <PHint>Choose the task this refers to.</PHint>}
           {tab === 'activity' && (
             <>
-              {(targets?.length ?? 0) > 6 && <input className="link-search" type="search" aria-label="Find an activity" value={q} placeholder="Find an activity" onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => e.stopPropagation()} />}
+              {(targets?.length ?? 0) > 6 && <input className="link-search" type="search" aria-label="Find a task" value={q} placeholder="Find a task" onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => e.stopPropagation()} />}
               <span className="link-list">
-                {!targets && <span className="hint">Save this activity in a lesson to refer to its other activities.</span>}
-                {targets && list.length === 0 && <span className="hint">No other activities in this lesson yet.</span>}
+                {!targets && <span className="hint">Save this task in a lesson to refer to its other tasks.</span>}
+                {targets && list.length === 0 && <span className="hint">No other tasks in this lesson yet.</span>}
                 {list.map((t) => (
                   <button key={t.anchor} type="button" className={'link-item' + (a.anchor === t.anchor ? ' on' : '')} onClick={() => choose({ kind: 'activity', anchor: t.anchor, version: '' })}>
-                    <span className="n">{t.n}</span>
                     <span>
                       <RefChip view={resolveRef({ kind: 'activity', anchor: t.anchor }, targets)} />
                       {t.title && <span className="aref-title"> {t.title}</span>}
@@ -106,7 +103,7 @@ registerElement('activityRef', {
       type: 'seg',
       label: 'Refer to',
       value: node.attrs.kind === 'version' ? 'version' : 'activity',
-      options: [{ value: 'activity', label: 'An activity' }, { value: 'version', label: 'A learner version' }],
+      options: [{ value: 'activity', label: 'A task' }, { value: 'version', label: 'A learner' }],
       set: (v) => update(v === 'version' ? { kind: 'version', version: node.attrs.version || 'A', anchor: '' } : { kind: 'activity', version: '' }),
     },
   ],
@@ -131,8 +128,3 @@ export const ActivityRefNode = Node.create({
   renderHTML: ({ HTMLAttributes }) => ['span', mergeAttributes(HTMLAttributes, { 'data-aref': '' })],
   addNodeView: () => ReactNodeViewRenderer(ActivityRefView),
 });
-
-export const insertActivityRef = (editor: Editor) => { leaveSelection(editor, 'ref'); return editor.chain().focus().insertContent({ type: 'activityRef', attrs: { fresh: true } }).run(); };
-
-// A task number with an arrow: “go to task 2”.
-export const REF_TOOL_FACE = <Glyph icon="refTask" />;
