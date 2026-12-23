@@ -6261,7 +6261,7 @@ const J = {
     await text.fill('Notes and notes. Plain target.');
     await text.press('ControlOrMeta+Home');
     for (let i = 0; i < 5; i++) await text.press('Shift+ArrowRight');
-    await d.getByRole('button', { name: /^Bold/ }).click();
+    await d.getByRole('toolbar', { name: 'Formatting', exact: true }).getByRole('button', { name: /^Bold/ }).click();
     await d.getByRole('menuitem', { name: 'Format', exact: true }).click();
     await d.getByRole('menuitem', { name: 'Copy text formatting', exact: true }).click();
     await d.getByRole('menuitem', { name: 'Edit', exact: true }).click();
@@ -6483,7 +6483,7 @@ const J = {
     await text.fill('Notes and notes. Plain target.');
     await text.press('ControlOrMeta+Home');
     for (let i = 0; i < 5; i++) await text.press('Shift+ArrowRight');
-    await d.getByRole('button', { name: /^Bold/ }).click();
+    await d.getByRole('toolbar', { name: 'Formatting', exact: true }).getByRole('button', { name: /^Bold/ }).click();
     await d.getByRole('menuitem', { name: 'Format', exact: true }).click();
     await d.getByRole('menuitem', { name: 'Copy text formatting', exact: true }).click();
     await d.getByRole('menuitem', { name: 'Edit', exact: true }).click();
@@ -6521,10 +6521,10 @@ const J = {
     const text = d.getByRole('textbox', { name: 'Document text', exact: true });
     await text.fill('Teaching notes');
     await text.press('ControlOrMeta+a');
-    const size = d.getByRole('textbox', { name: 'Font size', exact: true });
+    const size = d.getByRole('toolbar', { name: 'Formatting', exact: true }).getByRole('textbox', { name: 'Font size', exact: true });
     await size.fill('18');
     await size.press('Enter');
-    await d.getByRole('button', { name: 'Increase font size', exact: true }).click();
+    await d.getByRole('toolbar', { name: 'Formatting', exact: true }).getByRole('button', { name: 'Increase font size', exact: true }).click();
     await see(d, '[data-font][style*="19pt"]', 'the selected text at 19 pt');
     await d.getByRole('menuitem', { name: 'File', exact: true }).click();
     await d.getByRole('menuitem', { name: 'Page setup…', exact: true }).click();
