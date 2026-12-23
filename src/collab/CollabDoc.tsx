@@ -53,6 +53,7 @@ import { HighlightTool } from '../editor/Highlight';
 import { suggestFor } from '../editor/addCatalogue';
 import { AutoCorrect, isAsWritten, toggleAsWritten } from './writing/autoCorrect';
 import { useCorrections } from './writing/settings';
+import { DictationBar } from './dictation/DictationBar';
 import { CorrectionsWindow } from './writing/CorrectionsWindow';
 import { docCommands, DOC_GROUPS, DOC_NODES, PRON_KEYS, PIC_EVENT, addPictures, pickPictures } from './docKit';
 import { PictureDialog } from '../editor/Picture';
@@ -319,7 +320,7 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
     return () => window.removeEventListener(PIC_EVENT, f);
   }, []);
 
-  const corrections = useCorrections(me.uid, !!profileTeacher), [correctionsOpen, setCorrectionsOpen] = useState(false);
+  const corrections = useCorrections(me.uid, !!profileTeacher), [correctionsOpen, setCorrectionsOpen] = useState(false), [dictating, setDictating] = useState(false);
   const editor = useEditor(
     {
       extensions: [
@@ -1175,6 +1176,7 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
         ...(languageRows.length && !inRunning ? [{ label: 'Language', items: languageRows }] : []),
         { label: 'Tools', items: [
           { label: 'Word count', icon: 'wordCount', run: () => { const s = documentStats(editor.getJSON()); void tell(`Document: ${s.words} words. Selection: ${selWords} words. ${s.characters} characters (${s.charactersNoSpaces} without spaces), ${s.paragraphs} paragraphs. About ${s.readingMinutes} minutes to read. Reference list excluded.`); } },
+          ...(profileTeacher ? [{ label: 'Dictate', icon: 'dictate', checked: dictating || undefined, disabled: !writing && !dictating, keys: ['voice', 'speech to text', 'microphone', 'type by voice', 'speak'], run: () => setDictating(true) }] : []),
           { label: isReading() ? 'Stop reading aloud' : 'Read aloud', icon: 'readAloud', run: () => { if (!readAloud(editor)) void tell('Select some text, or put the cursor where reading should start.'); } },
           'sep',
           { label: 'Review suggestions', icon: 'review', disabled: !sugg.length, items: [
@@ -1201,6 +1203,7 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
       {layout.styles && <style>{stylesCss(layout.styles, `[data-doc-styles="${docKey.replace(/[^\w-]/g, '')}"] .ProseMirror`, (c) => textColor(c) ?? c, true)}</style>}
       {charsOpen && <SpecialChars onPick={(c) => { writingIn.chain().focus().insertContent(c).run(); }} onClose={() => setCharsOpen(false)} />}
       {correctionsOpen && <CorrectionsWindow uid={me.uid} teacher={!!profileTeacher} value={corrections.value} save={corrections.save} onClose={() => setCorrectionsOpen(false)} />}
+      {dictating && !viewing && <DictationBar editor={writingIn} onClose={() => { setDictating(false); writingIn.commands.focus(); }} />}
       {copyToast && <Toast message={copyToast} onDismiss={() => setCopyToast('')} />}
       {personOpen && <PersonPicker anchor={personAnchor} people={Object.entries({ ...who, ...Object.fromEntries(people.filter(person => person.uid).map(person => [person.uid!, person])) }).map(([uid, person]) => ({ uid, name: person.name, color: person.color, online: people.some(current => current.uid === uid) }))} onPick={(person) => { setPersonOpen(false); const at = personTrigger.current; const insert = [{ type: 'personChip', attrs: { uid: person.uid, name: person.name, color: person.color } }, { type: 'text', text: ' ' }]; if (at !== null && at < editor.state.doc.content.size && editor.state.doc.textBetween(at, at + 1) === '@') editor.chain().focus().insertContentAt({ from: at, to: at + 1 }, insert).run(); else editor.chain().focus().insertContent(insert).run(); personTrigger.current = null; }} onClose={() => { setPersonOpen(false); personTrigger.current = null; editor.commands.focus(); }} />}
       {page && documentTools.panel}

@@ -1,0 +1,10 @@
+.dic-bar { position: fixed; left: 50%; bottom: 24px; z-index: 900; transform: translateX(-50%); display: flex; align-items: center; gap: 12px; box-sizing: border-box; width: min(520px, calc(100vw - 24px)); min-height: 60px; padding: 12px; border: 1px solid var(--hair-strong, var(--line)); border-radius: 16px; background: var(--paper); color: var(--ink); box-shadow: 0 8px 28px #0003; font: 14px/1.35 var(--sans); }
+.dic-mic { --level: 0; position: relative; flex: none; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: var(--surface, #eee); color: var(--muted); }
+.is-on .dic-mic { background: #b3261e; color: #fff; box-shadow: 0 0 0 calc(var(--level) * 10px) #b3261e40; transition: box-shadow .08s linear; }
+.dic-text { flex: 1; min-width: 0; display: grid; }
+.dic-text > span { color: var(--muted); font-size: 13px; }
+.dic-bar .btn { flex: none; min-height: 36px; }
+.dic-win { --wn-w: 500px; }
+.dic-about > p { margin: 0 0 12px; } .dic-about > p:last-child { margin: 0; } .dic-about ul { margin: 0 0 12px; padding-left: 20px; } .dic-about li { margin: 4px 0; }
+@media (max-width: 520px) { .dic-bar { flex-wrap: wrap; } .dic-bar .ai-mark { display: none; } }
+@media (prefers-reduced-motion: reduce) { .is-on .dic-mic { transition: none; } }

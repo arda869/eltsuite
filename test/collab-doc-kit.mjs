@@ -9,14 +9,14 @@ export const T = (text, ...marks) => ({ type: 'text', text, ...(marks.length ? {
 export const P = (...c) => ({ type: 'paragraph', content: c.map((x) => (typeof x === 'string' ? T(x) : x)) });
 export const until = async (f, what) => { let got; for (let i = 0; i < 100; i++) { got = await f(); if (got === true) return; await new Promise((r) => setTimeout(r, 100)); } assert.fail(what + ': ' + JSON.stringify(got)); };
 
-export async function collabDoc(port, run) {
+export async function collabDoc(port, run, opts = {}) {
   const base = 'http://127.0.0.1:' + port, SHOTS = process.env.SHOTS, up = () => fetch(base + '/dev.html').then((r) => r.ok, () => false);
   assert.ok(process.env.REUSE || !(await up()), `port ${port} is free`);
   const server = process.env.REUSE ? null : spawn(process.execPath, ['node_modules/vite/bin/vite.js', '--config', 'test/vite.config.ts', '--port', String(port), '--strictPort', '--host', '127.0.0.1'], { stdio: 'ignore', detached: true });
   let browser;
   try {
     for (let i = 0; i < 240 && !(await up()); i++) await new Promise((r) => setTimeout(r, 500));
-    browser = await chromium.launch({ executablePath: process.env.SMOKE_BROWSER_PATH || undefined });
+    browser = await chromium.launch({ executablePath: process.env.SMOKE_BROWSER_PATH || undefined, args: opts.args });
     const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: SHOTS ? 2 : 1, acceptDownloads: true }), errors = globalThis.__errors = [];
     const d = await ctx.newPage();
     d.setDefaultTimeout(30000); d.setDefaultNavigationTimeout(180000); d.on('pageerror', (e) => errors.push(e.message));
