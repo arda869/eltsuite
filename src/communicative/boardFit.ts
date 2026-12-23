@@ -48,7 +48,7 @@ const EDGE = 1.5, BOLD = 2.6; // a square's line, and a special square's
 /** Start or Finish: a double ring, its word above the counters that stand in it. */
 function roundSquare(box: Box, item: Look, own: string, d: number, piece: number, measure: Measure, shift = 0): FitSquare {
   const word = item.special === 'start' ? 'Start' : 'Finish', x = box.w / 2 + shift, y = box.h / 2;
-  const font = clamp(d < 42 ? 10 : 12, Math.min(Math.max(d * 0.2, Math.min(14, d * 0.25)), (d * 0.76) / measure(word, 'label')), 26), up = d * 0.3;
+  const font = clamp(d < 38 ? 10 : 12, Math.min(Math.max(d * 0.2, Math.min(14, d * 0.25)), (d * 0.76) / measure(word, 'label')), 26), up = d * 0.3;
   const top = y - d / 2 + up + font * 0.55 + 1, low = Math.min(top + piece, y + d * 0.42), half = d * 0.42, off = low - y;
   const wide = Math.max(piece, 2 * Math.sqrt(Math.max(0, half * half - off * off)));
   return { ...box, shape: '', slot: { x: x - wide / 2, y: top, w: wide, h: piece, from: 'middle', most: Math.max(wide, box.w - 4) }, round: { d, x, y, font, up, small: !!own && d >= 92 && linesOf(own, d * 0.68, 12, 'label', measure) <= 2 } };
@@ -162,7 +162,7 @@ function laddersFit(items: Look[], own: string[], room: FitRoom, most: number, m
   const count = items.length, { rows, cols, cells } = laddersLayout(count);
   const h = Math.min(room.h / rows, (room.w / cols) * (room.phone ? 1.6 : 1.1)), w = Math.min(room.w / cols, h * 2), k = (w * cols) / 178, W = 178 / cols, H = h / k;
   const pieces = laddersPieces(count), heads = new Map(pieces.filter(p => p.kind === 'snake').map(p => [p.from, p.a.side]));
-  const numberSize = (font: number) => full(font) ? 14 : Math.max(11, Math.min(numberFor(font, h), w * 0.18));
+  const numberSize = (font: number) => full(font) ? 14 : Math.max(12, Math.min(numberFor(font, h), w * 0.18));
   const make = (u: number, font: number): (FitSquare | null)[] => {
     const clear = laddersClear(count, W, u), piece = pieceFor(font, w, h);
     return items.map((item, n) => {

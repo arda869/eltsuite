@@ -1382,6 +1382,90 @@ const J = {
     if (state !== 'running') throw Error(`The activity should be running for the whole class; it is ${state}.`);
     return s;
   },
+  'Learner on a phone: the die, whose turn it is and a counters game’s buttons stay in view with the whole board': async (b) => {
+    const s = await session(b);
+    const demo = await s.p.evaluate(async () => {
+      const d = JSON.parse(localStorage.mockdemo), store = JSON.parse(localStorage.mockfs);
+      const fsm = await import('/test/mock/firestore.ts'), { addTask } = await import('/src/lib/tasks.ts'), { communicativeFixture } = await import('/test/communicative-fixtures.ts');
+      const prefix = `classes/${d.classId}/items/${d.itemId}/tasks/`;
+      for (const key of Object.keys(store)) if (key.startsWith(prefix)) await fsm.deleteDoc(fsm.doc({}, key));
+      d.games = [];
+      for (const [name, kind, count, settings] of [['path', 'board', 20, { boardStyle: 'snake' }], ['ring', 'board', 16, { boardStyle: 'ring' }], ['ladders', 'board', 24, { boardStyle: 'ladders' }], ['forty', 'board', 40, { boardStyle: 'snake' }], ['counters', 'counters', 20, {}]]) {
+        const node = communicativeFixture(kind); Object.assign(node.attrs, { id: `strip-${name}`, settings: { ...node.attrs.settings, ...settings } });
+        const from = node.content;
+        if (count) node.content = Array.from({ length: count }, (_, i) => { const item = structuredClone(from[i % from.length]); Object.assign(item.attrs, { activityItemId: `strip-${name}-${i}`, special: i === 0 ? 'start' : i === count - 1 ? 'finish' : null, title: i === 0 ? 'Start' : i === count - 1 ? 'Finish' : (kind === 'counters' ? ['always', 'every day', 'sometimes'] : ['Have you ever missed a train?', 'Describe a good meal.', 'What have you always wanted to learn?'])[i % 3] }); return item; });
+        const id = await addTask(d.classId, d.itemId, d.games.length, 'task', { title: `Phone ${name}`, instructions: 'Take turns.', content: { type: 'doc', content: [node] } });
+        await fsm.updateDoc(fsm.doc({}, prefix + id), { interaction: 'class' });
+        d.games.push({ name, id });
+      }
+      return d;
+    });
+    const learner = await s.p.context().newPage();
+    await learner.goto(`${BASE}/dev.html?as=Mia`);
+    await learner.waitForFunction(() => { if (!window.__mockDone) return false; return !['teacher1', null, ''].includes(sessionStorage.getItem('mockuid')); });
+    await s.p.setViewportSize({ width: 1440, height: 900 }); await learner.setViewportSize({ width: 1440, height: 900 });
+    await s.p.goto(`${BASE}/class/${demo.classId}/lesson/${demo.itemId}?as=teacher`);
+    await learner.goto(`${BASE}/learn/${demo.itemId}?as=Mia`);
+    await s.p.locator('.mode-btn').click();
+    await s.p.getByRole('menuitemradio', { name: /Teaching/ }).click();
+    for (const { name, id } of demo.games) {
+      const counters = name === 'counters', strip = counters ? '.ct-ask' : '.as-strip', board = counters ? '.ct-board' : '.bg-board';
+      await learner.setViewportSize({ width: 1440, height: 900 });
+      for (const page of [s.p, learner]) await page.locator('button:visible', { hasText: `Phone ${name}` }).first().click();
+      await see(s.p, '.ca-live-host', `the ${name} game in Teach live`, 30000);
+      // Counters are played in pairs: the room is the one Mia is in.
+      const rooms = `classes/${demo.classId}/activities/${id}_strip-${name}/rooms/`;
+      const room = await (await s.p.waitForFunction((rooms) => Object.entries(JSON.parse(localStorage.mockfs)).find(([k, v]) => k.startsWith(rooms) && v.state?.people?.some((p) => p.name.startsWith('Mia')))?.[0], rooms, { timeout: 30000 })).jsonValue();
+      await learner.setViewportSize({ width: 390, height: 844 });
+      await see(learner, strip, `the strip of the ${name} game`, 30000);
+      // The others play until it is Mia's turn.
+      const mine = () => learner.waitForFunction((q) => document.querySelector(q)?.textContent.includes('Your turn') && !document.querySelector(`${q} button:disabled`), strip, { timeout: 5000 }).then(() => true, () => false);
+      for (let n = 0; !await mine(); n++) {
+        if (n > 8) throw Error(`${name}: it never became Mia’s turn.`);
+        await s.p.evaluate(async ({ room, type, ...where }) => {
+          const [{ runCommunicativeActivity }, { adminDb }] = await Promise.all([import('/functions/communicative/service.js'), import('/test/mock/quiz-admin.ts')]);
+          await runCommunicativeActivity(adminDb, { uid: 'teacher1', token: {} }, { ...where, op: 'command', roomId: room.split('/').pop(), expectedSeq: JSON.parse(localStorage.mockfs)[room].state.seq, command: type === 'roll' ? { type, die: 1 } : { type } });
+        }, { room, type: counters ? 'counterPass' : 'roll', classId: demo.classId, itemId: demo.itemId, taskId: id, activityId: `strip-${name}` });
+      }
+      if (!counters) {
+        // From the top of the page the die is in reach, and rolling brings the whole board into view.
+        await learner.evaluate(() => { for (const el of [document.scrollingElement, document.body]) el.scrollTop = 0; });
+        const label = await learner.locator('.as-strip .mact-label').innerText();
+        if (label !== 'Roll') throw Error(`${name}: beside the die it should say “Roll”, and says “${label}”.`);
+        await learner.locator('.as-strip .bp-die').click();
+        await learner.waitForFunction(() => { const b = document.querySelector('.bg-board').getBoundingClientRect(); return b.top >= 54 && b.bottom <= document.querySelector('.as-strip').getBoundingClientRect().top + 1; }, null, { timeout: 10000 }).catch(() => { throw Error(`${name}: rolling did not bring the whole board into view.`); });
+        await learner.waitForFunction(() => !!document.querySelector('.ca-sq.landed'), null, { timeout: 20000 });
+      }
+      for (const theme of ['light', 'dark']) for (const [w, h] of [[390, 844], [360, 740]]) for (const keyboard of [0, 300]) {
+        await learner.setViewportSize({ width: w, height: h });
+        const wrong = await learner.evaluate(async ({ theme, keyboard, strip, board }) => {
+          const root = document.documentElement, out = [], wait = () => new Promise((r) => setTimeout(r, 250));
+          root.dataset.theme = theme; root.toggleAttribute('data-keyboard', keyboard > 0); root.style.setProperty('--kb', `${keyboard}px`);
+          await wait();
+          const box = (q) => document.querySelector(q).getBoundingClientRect(), bottom = innerHeight - keyboard;
+          document.querySelector(board).scrollIntoView({ block: 'start' }); await wait();
+          const at = box(strip), top = box('.topbar').bottom;
+          if (at.bottom > bottom + 1 || at.top < top) out.push(`the strip is at ${Math.round(at.top)}–${Math.round(at.bottom)} of ${bottom}`);
+          if (!keyboard) {
+            if (at.bottom > box('.frame-foot').top + 1) out.push('the strip lies on Previous and Next');
+            for (const el of document.querySelectorAll(`${board} :is([data-sq], .ct-space), .ca-sq-open`)) { const r = el.getBoundingClientRect(); if (r.height && (r.bottom > at.top + 1 || r.top < top - 1)) { out.push(`${el.className} is not whole above the strip`); break; } }
+          }
+          for (const el of document.querySelectorAll(`${strip} button`)) { const r = el.getBoundingClientRect(), hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); if (!el.contains(hit)) out.push('something covers a button of the strip'); if (r.height < 36) out.push('a button of the strip is under 36 px'); }
+          for (const el of document.querySelectorAll(`${strip} *, ${board} *`)) if (!el.closest('.sr-only, svg, sub') && [...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim()) && el.getBoundingClientRect().width > 1 && parseFloat(getComputedStyle(el).fontSize) < 12) out.push(`“${el.textContent.trim().slice(0, 20)}” is under 12 px`);
+          if (root.scrollWidth > innerWidth) out.push('the page is wider than the screen');
+          // Scrolled to the end, the strip lies in its own place and covers nothing of the card or the scores.
+          for (const el of [document.scrollingElement, document.body]) el.scrollTop = 1e6; await wait();
+          const end = box(strip);
+          if (!keyboard) for (const el of document.querySelectorAll('.as-rest, .ct-scores, .ct-rules')) { const r = el.getBoundingClientRect(); if (r.top < end.bottom - 1 && end.top < r.bottom - 1) out.push(`${el.className} (${r.top}–${r.bottom}) is under the strip (${end.top}–${end.bottom}) at the end of the page`); }
+          root.toggleAttribute('data-keyboard', false); root.style.setProperty('--kb', '0px'); delete root.dataset.theme;
+          return out;
+        }, { theme, keyboard, strip, board });
+        if (wrong.length) throw Error(`${name}, ${w}x${h}, ${theme}, keyboard ${keyboard ? 'open' : 'closed'}: ${wrong.join('; ')}`);
+      }
+    }
+    await learner.close();
+    return s;
+  },
   'Teach live: every communicative activity fits its frame, with who is playing and what to do beside it': async b => {
     const s = await session(b);
     const demo = await s.p.evaluate(async () => {

@@ -16,9 +16,10 @@
 .ca .ca-board-wrap.bg .as-side .bp-die { transition: transform .2s; }
 @media (prefers-reduced-motion: reduce) { .ca .ca-board-wrap.bg .as-side .bp-die { transition: none; } }
 
-/* A phone: the board, as high as its words need, then the side under it, and the page scrolls. */
+/* A phone: the board, as high as its words need, then the card and the players under it, and the page scrolls. The strip with
+   the die stays in view under the board (players.css). */
 @media (max-width: 759px) {
-  .ca .ca-board-wrap.bg { grid-template-columns: minmax(0, 1fr); }
-  .ca .ca-board-wrap.bg .bg-board, .ca:not([data-fit]) .bg .bg-board { contain: inline-size; aspect-ratio: auto; padding-block: 4px; }
-  .ca .ca-board-wrap.bg .as-side { min-height: 320px; }
+  .ca .ca-board-wrap.bg { display: flex; flex-direction: column; }
+  .ca .ca-board-wrap.bg .bg-board, .ca:not([data-fit]) .bg .bg-board { flex: none; contain: inline-size; aspect-ratio: auto; padding-block: 4px; isolation: isolate; scroll-margin-top: 60px; }
+  .ca .ca-board-wrap.bg > .as-side.as-pinned { display: contents; }
 }
