@@ -1419,6 +1419,12 @@ const J = {
         if (/(auto|scroll)/.test(cs.overflowY) && el.scrollHeight - el.clientHeight > 1) out.push(`${String(el.className).split(' ')[0]} scrolls inside the activity`);
       }
       for (const old of ['.ca-run', '.ca-turn', '.ca-head', '.ca-rooms', '.ca-share-screen', '.ca-player', '.ca-players', '.tq-board']) if (document.querySelector('.frame ' + old)) out.push(`the old ${old} is still drawn`);
+      // Where an activity shows a page at a time, a page ends between rows: no word, button or square is in two pieces.
+      for (const el of ca.querySelectorAll('.fb-paged .fb-inner *')) {
+        if (el.children.length || el.closest('svg') || !el.textContent.trim() || getComputedStyle(el).display === 'inline') continue;
+        const rects = el.getClientRects();
+        if (rects.length > 1 && [...rects].reduce((a, r) => a + r.height, 0) < 160) { out.push(`“${el.textContent.trim().slice(0, 20)}” is cut in two at a page end`); break; }
+      }
       if ((document.querySelector('.frame')?.innerText ?? '').includes('Teacher view')) out.push('“Teacher view” is still on the screen');
       for (const el of ca.querySelectorAll('*')) {
         if (![...el.childNodes].some(n => n.nodeType === 3 && n.textContent.trim()) || el.closest('.sr-only, [hidden], svg')) continue;

@@ -116,3 +116,5 @@
 .ca-with-side > .as-side .mact { min-height: 0; flex-wrap: wrap; gap: 8px 12px; }
 .ca-with-side > .as-side .pl-row { min-height: 0; }
 .ca:not([data-fit]) .ca-with-side > .as-side .as-card { flex: none; }
+/* A page ends between rows: a bingo call is never cut through at the foot of a page. */
+.fb-paged .fb-inner :is(.ca-call, .ca-call-choice, .ca-calls > *) { break-inside: avoid; }

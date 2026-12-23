@@ -187,10 +187,18 @@ export function FitBox({ on = true, className = '', children }: { on?: boolean; 
       if (tall() > H + 1) {
         // Pages: the content flows into columns as wide and as tall as the room, and one shows at a time.
         const gap = 32, foot = 44;
-        i.style.height = (H - foot) / z + 'px'; i.style.columnWidth = W / z + 'px'; i.style.columnGap = gap + 'px'; i.style.columnFill = 'auto';
-        const range = doc.createRange(); range.selectNodeContents(i);
-        const right = (Math.max(...[...range.getClientRects()].map(r => r.right), 0) - o.getBoundingClientRect().left) / k + o.scrollLeft;
-        step.current = W + gap * z; n = Math.max(1, Math.ceil((right - 2) / step.current));
+        const paged = (zz: number) => {
+          z = zz; i.style.zoom = String(z); floor(z);
+          i.style.height = (H - foot) / z + 'px'; i.style.columnWidth = W / z + 'px'; i.style.columnGap = gap + 'px'; i.style.columnFill = 'auto';
+          const range = doc.createRange(); range.selectNodeContents(i);
+          const right = (Math.max(...[...range.getClientRects()].map(r => r.right), 0) - o.getBoundingClientRect().left) / k + o.scrollLeft;
+          step.current = W + gap * z; n = Math.max(1, Math.ceil((right - 2) / step.current));
+        };
+        // A little too tall (a bingo card, a table of dominoes): drawn smaller, down to seven tenths, all of it shows
+        // at once. Only what is longer than that (a long list) shows a page at a time, at the larger size.
+        let whole = false;
+        for (const zz of [0.8, 0.75, 0.7]) { i.style.zoom = String(zz); floor(zz); if (tall() <= H + 1) { z = zz; whole = true; break; } }
+        if (!whole) paged(0.875);
       }
       setPages(n); seen = sign();
     };

@@ -58,3 +58,5 @@
 .fb-on .fb-inner > .ca-memory .ca-mcard .face { padding: 6px; font-size: clamp(14px, calc(var(--mc-h) * .17), 19px); }
 .fb-on .fb-inner > .ca-memory .ca-mcard .face { overflow: hidden; gap: 0; line-height: 1.15; }
 .fb-on .fb-inner > .ca-memory .ca-mcard small { max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* A learner's bingo card is as large as the room's height allows, so all of it shows on one page. */
+.fb-on.fb-learner .fb-inner > .ca-bingo { width: clamp(280px, calc(100cqh - 120px), 520px); max-width: 100%; margin-inline: auto; }
