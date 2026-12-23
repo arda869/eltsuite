@@ -33,7 +33,7 @@ const USUAL: KindRules = { ask: (i) => i.c, answer: (i) => i.w, steps: () => [],
 const KINDS: Partial<Record<MiniKind, Partial<KindRules>>> = {
   // One hard word never ends Word bridge.
   bridge: { perWord: true, steps: (i) => lettersToPlace(i.w), rush: { name: 'The bridge crumbles', hint: 'It falls away behind the runner, slowly. Longer words get longer.', ends: bridgeEnds }, plain: 'letters', touch: 'Tap the letters in order, or drag them.', keys: 'Or type the word.' },
-  popup: { touch: 'Tap the word that fits the clue.', keys: 'Or press its number.' },
+  popup: { touch: 'Tap the word that fits the clue.', keys: 'Or press the number of its burrow.' },
   maze: { touch: 'Swipe to run, or tap where to go.', keys: 'Or use the arrow keys.' },
 };
 export const kindOf = (k: MiniKind): KindRules => ({ ...USUAL, ...KINDS[k] });

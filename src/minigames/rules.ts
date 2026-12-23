@@ -199,30 +199,65 @@ export function choicesFor(game: MiniGame, i: number, most: number, seed: string
 
 // Maze run -----------------------------------------------------------------------------
 
-// Its board: # is a hedge. Eleven cells across, so each is big enough to see on the smallest phone.
+// Its board: # is a hedge. Eleven cells across, so each is big enough to see on the smallest phone. The doors stand
+// outside it, over and under the second cell from each end, so nobody runs into one by passing.
 export const MAZE = ['...........', '.##.###.##.', '.#.......#.', '...#.#.#...', '.#.......#.', '.##.###.##.', '...........'] as const;
 export type Cell = { x: number; y: number };
-export const free = (map: readonly string[], c: Cell) => map[c.y]?.[c.x] === '.';
+export const DOORS: Cell[] = [{ x: 1, y: -1 }, { x: 9, y: -1 }, { x: 1, y: 7 }, { x: 9, y: 7 }];
+export const START: Cell = { x: 5, y: 2 };
 export const STEPS: Record<'up' | 'down' | 'left' | 'right', Cell> = { up: { x: 0, y: -1 }, down: { x: 0, y: 1 }, left: { x: -1, y: 0 }, right: { x: 1, y: 0 } };
-/** The four doors, one near each corner, and where the runner and the chasers start. */
-export function mazePlaces(map: readonly string[]) {
-  const w = map[0].length, h = map.length, mid = Math.floor(w / 2), cy = Math.floor(h / 2);
-  let start: Cell = { x: mid, y: cy };
-  for (let d = 0; d <= cy; d++) { const c = [cy - d, cy + d].map((y) => ({ x: mid, y })).find((q) => free(map, q)); if (c) { start = c; break; } }
-  return { doors: [{ x: 1, y: 0 }, { x: w - 2, y: 0 }, { x: 1, y: h - 1 }, { x: w - 2, y: h - 1 }] as Cell[], start, chasers: [{ x: 0, y: cy }, { x: w - 1, y: cy }] as Cell[] };
-}
-/** The shortest way from one cell to another: the cells after the first. Empty when there is none, or it is there.
- * `not`: cells to go round (another door). */
-export function pathTo(map: readonly string[], from: Cell, to: Cell, not: Cell[] = []): Cell[] {
+export const sameCell = (a: Cell, b: Cell) => a.x === b.x && a.y === b.y;
+/** Whether somebody can stand here. `shut`: doors that can't be used now. */
+export const free = (c: Cell, shut: number[] = []) => MAZE[c.y]?.[c.x] === '.' || DOORS.some((d, i) => sameCell(d, c) && !shut.includes(i));
+/** The shortest way to a cell: the cells after the first. Empty when there is none, or it is there already. It never
+ * goes through a door that is not where it is going. */
+export function pathTo(from: Cell, to: Cell, shut: number[] = []): Cell[] {
   const key = (c: Cell) => c.y * 100 + c.x, came = new Map<number, Cell | null>([[key(from), null]]), line = [from];
   while (line.length) {
     const c = line.shift()!;
-    if (c.x === to.x && c.y === to.y) { const out: Cell[] = []; for (let q: Cell | null = c; q; q = came.get(key(q)) ?? null) out.unshift(q); return out.slice(1); }
+    if (sameCell(c, to)) { const out: Cell[] = []; for (let q: Cell | null = c; q; q = came.get(key(q)) ?? null) out.unshift(q); return out.slice(1); }
     for (const s of Object.values(STEPS)) {
       const n = { x: c.x + s.x, y: c.y + s.y };
-      if (!free(map, n) || came.has(key(n)) || not.some((q) => q.x === n.x && q.y === n.y)) continue;
+      if (!free(n, shut) || came.has(key(n)) || (DOORS.some((d) => sameCell(d, n)) && !sameCell(n, to))) continue;
       came.set(key(n), c); line.push(n);
     }
   }
   return [];
 }
+/** Where the runner goes: along these cells, from this far past the first. All of it is said once, so every screen
+ * has it in the same place at the same time with nothing more to send. */
+export type Run = { f: number; c: [number, number][] };
+export const RUN = 3.1, CHASE = 1.75, SAFE = 3; // cells a second; and seconds of peace at the start and after being caught
+export const runFrom = (cells: Cell[], f = 0): Run => ({ f: Math.round(f * 1000) / 1000, c: cells.map((q) => [q.x, q.y]) });
+/** The runner this many seconds after it was sent: where it is, the cells to come, and whether it has got there. */
+export function runner(run: Run, seconds: number): { x: number; y: number; at: Cell; next: Cell; f: number; rest: Cell[]; there: boolean } {
+  const last = run.c.length - 1, s = Math.min(last, run.f + Math.max(0, seconds) * RUN), i = Math.min(Math.floor(s), Math.max(0, last - 1)), f = last ? s - i : 0;
+  const a = run.c[i], b = run.c[Math.min(last, i + 1)], cell = (q: [number, number]) => ({ x: q[0], y: q[1] });
+  return { x: a[0] + (b[0] - a[0]) * f, y: a[1] + (b[1] - a[1]) * f, at: cell(a), next: cell(b), f, rest: run.c.slice(Math.min(last, i + 1)).map(cell), there: s >= last };
+}
+/** Sent somewhere else on the way: it turns back at once when that is shorter, or goes on to the next cell first. */
+export function runTo(run: Run, seconds: number, to: Cell, shut: number[] = []): Run | null {
+  const r = runner(run, seconds);
+  if (r.there || r.f === 0 || r.f === 1) { const here = r.f === 1 || r.there ? r.next : r.at, way = pathTo(here, to, shut); return way.length ? runFrom([here, ...way]) : null; }
+  const on = sameCell(r.next, to) ? [] : pathTo(r.next, to, shut), back = sameCell(r.at, to) ? [] : pathTo(r.at, to, shut);
+  const canOn = on.length > 0 || sameCell(r.next, to), canBack = back.length > 0 || sameCell(r.at, to);
+  if (!canOn && !canBack) return null;
+  return canOn && (!canBack || on.length + 1 - r.f <= back.length + r.f) ? runFrom([r.at, r.next, ...on], r.f) : runFrom([r.next, r.at, ...back], 1 - r.f);
+}
+/** An arrow or a swipe: straight on until a hedge. Asked a little early, it turns at the next opening on its way. */
+export function runWay(run: Run, seconds: number, way: keyof typeof STEPS, shut: number[] = []): Run | null {
+  const r = runner(run, seconds), d = STEPS[way], go = (c: Cell) => { const out: Cell[] = []; for (let n = { x: c.x + d.x, y: c.y + d.y }; free(n, shut); n = { x: n.x + d.x, y: n.y + d.y }) out.push(n); return out; };
+  const moving = !r.there && r.f > 0;
+  if (moving && r.at.x - r.next.x === d.x && r.at.y - r.next.y === d.y) return runFrom([r.next, r.at, ...go(r.at)], 1 - r.f);
+  const ahead = moving ? r.rest : [r.there ? r.next : r.at];
+  for (let i = 0; i < ahead.length; i++) { const on = go(ahead[i]); if (on.length) return moving ? runFrom([r.at, ...ahead.slice(0, i + 1), ...on], r.f) : runFrom([...ahead.slice(0, i + 1), ...on]); }
+  return null;
+}
+const round = (corners: [number, number][]) => { const out: Cell[] = []; corners.forEach(([x, y], i) => { const [a, b] = corners[(i + 1) % corners.length]; const n = Math.abs(a - x) + Math.abs(b - y); for (let k = 0; k < n; k++) out.push({ x: x + (Math.sign(a - x) * k), y: y + (Math.sign(b - y) * k) }); }); return out; };
+const TOP = round([[0, 0], [10, 0], [10, 3], [8, 3], [8, 2], [2, 2], [2, 3], [0, 3]]), FOOT = round([[10, 6], [0, 6], [0, 3], [2, 3], [2, 4], [8, 4], [8, 3], [10, 3]]);
+/** The two who chase go round and round, one over the top half and one over the bottom, the other way about for some
+ * words. They are where the clock says, so they are in the same place on every screen. */
+export function chasers(seconds: number, flip: boolean): { x: number; y: number }[] {
+  return [TOP, FOOT].map((way) => { const s = (Math.max(0, seconds) * CHASE) % way.length, i = Math.floor(s), a = way[i], b = way[(i + 1) % way.length], f = s - i, x = a.x + (b.x - a.x) * f; return { x: flip ? 10 - x : x, y: a.y + (b.y - a.y) * f }; });
+}
+export const touching = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.hypot(a.x - b.x, a.y - b.y) < 0.62;
