@@ -9512,3 +9512,8 @@ html[data-theme='dark'] .live-chip b { color: #f0a998; }
 /* A lesson's bar on a phone has room for its name, not the way to it. */
 @media (max-width: 700px) { html:root .suite-topbar.is-file .suite-mark .suite-path { display: none; } }
 .mode-btn { white-space: nowrap; }
+
+.commons-form { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.commons-form .commons-find { display: flex; flex: 1 1 360px; align-items: center; gap: 12px; }
+.commons-form .commons-find input { flex: 1; min-width: 0; }
+.commons-form .hint { flex-basis: 100%; }
