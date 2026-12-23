@@ -1,0 +1,15 @@
+import type { MiniKind } from '../model';
+import type { World } from '../world';
+import type { Stage } from './stage';
+import { bridgeWorld } from './bridge';
+import { mazeWorld } from './maze';
+import { popupWorld } from './popup';
+
+// Every game's world. One line each: the function that builds it, how strongly bright things glow (strength, spread,
+// from how bright), and how much light comes from all round.
+export type WorldFile = { make: (stage: Stage) => World; glow: [number, number, number]; around: number };
+export const WORLDS: Partial<Record<MiniKind, WorldFile>> = {
+  bridge: { make: bridgeWorld, glow: [0.16, 0.45, 0.98], around: 0.2 },
+  popup: { make: popupWorld, glow: [0.16, 0.5, 0.95], around: 0.2 },
+  maze: { make: mazeWorld, glow: [0.38, 0.45, 0.95], around: 0.1 },
+};

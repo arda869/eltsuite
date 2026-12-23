@@ -1,10 +1,12 @@
 // Minigames: short on-screen games made from one list of words and clues, so a teacher types once and can
 // change game. A game stands in a lesson task (its own inline element) or is a file of its own (kind
 // 'minigame', whose content is one MiniGame).
-export type MiniItem = { w: string; c: string };
+// s: a sound to play for it (its address), in a game that is listened to.
+export type MiniItem = { w: string; c: string; s?: string };
 export type MiniKind = 'bridge' | 'popup' | 'maze';
+// rush: the game's own hurry (Word bridge crumbles), on unless the teacher turns it off.
 // time: seconds for the whole game, 0 for none. lives: 0 for as many tries as they like.
-export type MiniSettings = { time: number; lives: number; shuffle: boolean; sound: boolean };
+export type MiniSettings = { time: number; lives: number; shuffle: boolean; sound: boolean; rush?: boolean };
 export type MiniGame = { game: MiniKind; title: string; items: MiniItem[]; settings: MiniSettings };
 // What a finished game hands back. missed holds the words that took more than one try.
 export type MiniResult = { score: number; right: number; total: number; seconds: number; missed: string[] };
@@ -18,4 +20,4 @@ export const MINI_SETTINGS: MiniSettings = { time: 0, lives: 3, shuffle: true, s
 export const miniName = (k: string) => MINI_GAMES.find((g) => g.k === k)?.name ?? 'Minigame';
 export const newMini = (game: MiniKind = 'bridge'): MiniGame => ({ game, title: '', items: [{ w: '', c: '' }, { w: '', c: '' }, { w: '', c: '' }, { w: '', c: '' }], settings: { ...MINI_SETTINGS } });
 // The words that can be played: a word and its clue, both written.
-export const playable = (items: MiniItem[]) => items.map((i) => ({ w: i.w.trim(), c: i.c.trim() })).filter((i) => i.w && i.c);
+export const playable = (items: MiniItem[]) => items.map((i) => ({ w: i.w.trim(), c: i.c.trim(), ...(i.s ? { s: i.s } : {}) })).filter((i) => i.w && i.c);
