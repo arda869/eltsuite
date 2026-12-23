@@ -368,6 +368,18 @@ export function BlockHandles({ editor, host, space, elements }: { editor: Editor
     editor.commands.focus();
     setShown(false);
   };
+  // One set of six dots for a chosen element: once the block under the pointer is chosen (it was not when the
+  // pointer last moved), its dots are the element's own, and this handle goes.
+  useEffect(() => {
+    const again = () => requestAnimationFrame(() => setHover((old) => {
+      if (!old || !old.own || editor.isDestroyed) return old;
+      const d = editor.view.nodeDOM(old.pos);
+      const lifted = d instanceof HTMLElement && d.matches('.el-lift');
+      return lifted === old.lifted ? old : { ...old, lifted };
+    }));
+    editor.on('selectionUpdate', again);
+    return () => { editor.off('selectionUpdate', again); };
+  }, [editor]);
   const cls = visible ? '' : ' is-away';
   return (
     <>

@@ -419,11 +419,9 @@ export function ElementBar({ editor, host, space, skip = [] }: { editor: Editor;
     // The page scrolls in a box (the lesson's frame): above its top edge, and below its bottom, nothing shows.
     let clipTop = top0;
     let clipBottom = window.innerHeight - 8;
-    let scroller: HTMLElement | null = null;
     for (let a = dom?.parentElement ?? null; a; a = a.parentElement) {
       if (getComputedStyle(a).overflowY === 'visible') continue;
       const ar = a.getBoundingClientRect();
-      if (ar.top > clipTop) scroller = a;
       clipTop = Math.max(clipTop, ar.top);
       if (ar.bottom > clipTop + 160) clipBottom = Math.min(clipBottom, ar.bottom);
     }
@@ -437,8 +435,8 @@ export function ElementBar({ editor, host, space, skip = [] }: { editor: Editor;
     const floor = Math.min(window.innerHeight - 8, clipBottom);
     const side = (left: number) => Math.round(Math.max(8, Math.min(left, wide - w)));
     const fits = (top: number, left: number) => top >= ceiling && top + h <= floor && !others.some((o) => meets({ left, top, right: left + w, bottom: top + h }, o));
-    // Where the bar goes: on a place where nothing is written. Under the element, then above it, then beside it,
-    // each tried along the line; the nearest free place wins. With none free, the place that covers the least.
+    // Where the bar goes: on a place where nothing is written. Under the element, then (one in a line) above it, then
+    // beside it, each tried along the line; the nearest free place wins. With none free, the place that covers the least.
     const band = { top: box.top - h - 24, bottom: box.bottom + h + 24 };
     const written = contentRects(editor.view.dom, dom, band, inline);
     const cover = (top: number, left: number) => {
@@ -451,8 +449,6 @@ export function ElementBar({ editor, host, space, skip = [] }: { editor: Editor;
       return sum;
     };
     const under = box.bottom + 6, above = box.top - h - 6, beside = r.height >= 80 ? Math.round(Math.max(box.top + ring, ceiling + 2)) : Math.round(r.top + r.height / 2 - h / 2);
-    // Inside a block's top right corner, staying in view while a tall block scrolls under it.
-    const within = Math.max(box.top + ring + 2, ceiling + 2), withinLeft = side(box.right - ring - 8 - w);
     const home = inline ? side(r.left - 8) : side(Math.max(box.left, box.right - w));
     const page = editor.view.dom.getBoundingClientRect();
     const lo = Math.max(8, Math.round(page.left)), hi = Math.max(lo, Math.min(wide - w, Math.round(page.right - w)));
@@ -463,7 +459,8 @@ export function ElementBar({ editor, host, space, skip = [] }: { editor: Editor;
     xs.add(hi);
     type Try = { top: number; left: number; cost: number; far: number };
     let best: Try | null = null;
-    const rows: [number, number][] = [[under, 0], [above, 1], [beside, 2]];
+    // Over the element is a place for one in a line of words only: nothing stands above a block.
+    const rows: [number, number][] = inline ? [[under, 0], [above, 1], [beside, 2]] : [[under, 0], [beside, 2]];
     for (const [y, order] of rows) {
       for (const x of xs) {
         // Beside means beside: not over the element itself.
@@ -478,32 +475,9 @@ export function ElementBar({ editor, host, space, skip = [] }: { editor: Editor;
         if (!best || cost < best.cost - 0.5 || (Math.abs(cost - best.cost) <= 0.5 && far < best.far)) best = { top: y, left: x, cost, far };
       }
     }
-    // A block too tall for any of that has the bar in its corner.
-    if ((!best || best.cost > 0) && !inline && within + h + 8 <= Math.min(box.bottom, floor)) {
-      // A little higher or lower in the corner, wherever its drawing leaves most room.
-      for (const dy of [0, -4, -8, -12, 4, 8]) {
-        const y = within + dy;
-        if (y < box.top + 4 || !fits(y, withinLeft)) continue;
-        const cost = cover(y, withinLeft);
-        if (!best || cost < best.cost - 0.5) best = { top: y, left: withinLeft, cost, far: 0 };
-      }
-    }
-    // A block that fills the page leaves no free place on it: then the bar stands just over the page's top edge,
-    // on a free part of the task's heading (beside its instruction), where it covers nothing written.
-    if (best && best.cost > 0 && !inline && scroller?.parentElement && box.top < clipTop + h + 16) {
-      const y = Math.round(clipTop - h - 4);
-      const head: Box[] = [];
-      for (const sib of scroller.parentElement.children) if (sib !== scroller) head.push(...contentRects(sib as HTMLElement, null, { top: y - 8, bottom: y + h + 8 }, false, true));
-      const free = (x: number) => !head.some((c) => x < c.right + 8 && x + w > c.left - 8 && y < c.bottom + 4 && y + h > c.top - 4);
-      const edge = scroller.getBoundingClientRect();
-      if (y >= top0 && head.length) {
-        for (const x of [...xs].sort((a, b) => Math.abs(a - home) - Math.abs(b - home))) {
-          if (x < edge.left + 8 || x + w > edge.right - 8 || !free(x) || others.some((o) => meets({ left: x, top: y, right: x + w, bottom: y + h }, o))) continue;
-          best = { top: y, left: x, cost: 0, far: 0 };
-          break;
-        }
-      }
-    }
+    // Nothing stands above a block. One too tall to leave room under it (a board game, a long table) has the bar
+    // at the bottom of the part of the page that shows, at its right, inside the window.
+    if (!best && !inline) best = { top: Math.round(Math.min(floor, innerHeight - 8) - h - 8), left: hi, cost: 0, far: 0 };
     let top = above, left = home;
     // Its line is going under the top edge: the bar waits (its settings are still in the tab) till it is back.
     const cut = inline && !best && r.top < ceiling + 8;
