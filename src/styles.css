@@ -2641,7 +2641,7 @@ a.lc:hover { transform: translateY(-2px); box-shadow: 0 14px 28px -16px rgba(0,0
 .rd-row .seg button, .rd-opts { font-family: var(--sans); }
 
 /* ---- Worksheet export ---- */
-:is(.ws-tasks, .ws-what) { max-height: 220px; overflow: auto; }
+.ws-tasks { max-height: 220px; overflow: auto; }
 
 /* ---- Co-teachers ---- */
 .tp-list { list-style: none; margin: 4px 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
@@ -4200,7 +4200,37 @@ button.up-name:hover { color: var(--accent-text); text-decoration: underline; }
 .al-doc-art.k-slides i:first-child { left: 8%; } .al-doc-art.k-slides i:nth-child(2) { right: 8%; }
 .al-doc-t { display: flex; flex-direction: column; gap: 4px; } .al-doc-t b { font: 600 15px var(--serif); color: var(--ink); } .al-doc-t .hint { font-size: 12px; }
 .wn.al-open { --wn-w: 1180px; --wn-h: 860px; }
-.wn.ws-dialog { --wn-h: 760px; }
+.wn.ws-dialog { --wn-w: 1180px; --wn-h: 860px; }
+/* Print: the settings on the left, the pages on the right (WorksheetDialog, PrintPreview). */
+.ws-set { flex: none; width: 356px; box-sizing: border-box; padding: 20px 16px 24px 20px; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 24px; }
+.ws-group { min-width: 0; margin: 0; padding: 0; border: 0; display: flex; flex-direction: column; gap: 8px; }
+.ws-group legend { padding: 0; margin: 0 0 8px; font: 700 14px/1.3 var(--sans); color: var(--ink); }
+.ws-vers { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.ws-vers .ws-tick { align-items: center; min-height: 36px; padding: 0 12px; border: 1px solid var(--hair-strong); border-radius: 10px; }
+.ws-tick { display: flex; align-items: flex-start; gap: 8px; min-height: 24px; font: 14px/1.4 var(--sans); color: var(--ink); cursor: pointer; }
+.ws-tick input[type='checkbox'] { accent-color: var(--wn-deep); width: 16px; height: 16px; min-height: 16px; max-height: 16px; flex: 0 0 16px; padding: 0; margin: 2px 0 0; }
+.ws-vers .ws-tick input[type='checkbox'] { margin: 0; }
+.ws-tick small { display: block; font-size: 12.5px; color: var(--muted); }
+.ws-row, .ws-set .density-ctl { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 36px; font: 14px/1.4 var(--sans); color: var(--ink); }
+.ws-set .density-ctl .density-k { font: inherit; color: inherit; }
+.ws-set .sh-switch button { white-space: nowrap; }
+.prv { position: relative; flex: 1; min-width: 0; display: flex; flex-direction: column; border-left: 1px solid var(--hair); background: var(--surface); }
+.prv-desk { position: relative; flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; }
+.prv-desk:focus-visible { outline: 2px solid var(--accent-text); outline-offset: -2px; }
+.prv-frame { display: block; border: 0; pointer-events: none; }
+.prv-frame.getting-ready { position: fixed; left: 0; top: 0; width: 1200px; height: 1300px; z-index: -1; clip-path: inset(0 0 100% 0); }
+.prv-say { margin: 0; padding: 48px 24px; text-align: center; font: 14px/1.45 var(--sans); color: var(--muted); }
+.prv-busy, .prv-fail { position: absolute; left: 50%; bottom: 60px; translate: -50% 0; padding: 8px 12px; border-radius: 10px; background: var(--paper); box-shadow: 0 2px 12px rgba(38, 36, 32, .18); font: 13px/1.4 var(--sans); color: var(--ink); }
+.prv-busy { white-space: nowrap; }
+.prv-fail { width: min(360px, calc(100% - 48px)); box-sizing: border-box; display: flex; align-items: center; gap: 12px; }
+.prv-bar { flex: none; display: flex; align-items: center; gap: 4px; height: 44px; padding: 0 12px; border-top: 1px solid var(--hair); background: var(--paper); font: 13px/1 var(--sans); color: var(--ink); font-variant-numeric: tabular-nums; }
+.prv-bar .icon-btn { width: 30px; height: 30px; color: var(--ink); } .prv-bar .icon-btn:disabled { opacity: .4; } .prv-bar .ui-chevron.is-side.prv-back { transform: rotate(90deg); }
+.prv-at { min-width: 88px; text-align: center; } .prv-z { min-width: 44px; text-align: center; } .prv-gap { flex: 1; }
+@media (max-width: 860px) {
+  .ws-dialog .wn-body.wn-split { flex-direction: column; overflow-y: auto; }
+  .ws-set { width: auto; overflow: visible; padding: 16px; }
+  .prv { flex: none; height: 70vh; border-left: 0; border-top: 1px solid var(--hair); }
+}
 
 /* Sharing and colleagues */
 .sh-dialog { width: min(560px, calc(100vw - 32px)); display: flex; flex-direction: column; gap: 14px; }
@@ -4703,15 +4733,6 @@ body.is-resizing-pic, body.is-resizing-pic * { cursor: ew-resize !important; use
 :is(.task-table, .doc .ProseMirror table) :is(td, th) > .para + .para { margin-top: 4px; }
 .task-table td, .doc .ProseMirror td { padding-top: 7px; padding-bottom: 7px; line-height: 1.5; }
 
-/* Worksheet options: fits the screen, the settings side by side */
-.ws-dialog :is(.ws-tasks, .ws-what) { max-height: 168px; gap: 0; padding: 4px; border-radius: 12px; background: var(--surface); }
-.ws-dialog :is(.ws-tasks, .ws-what) .pop-check { padding: 5px 8px; border-radius: 8px; margin: 0; min-height: 0; }
-.ws-dialog :is(.ws-tasks, .ws-what) input[type='checkbox'] { width: 16px; height: 16px; min-height: 16px; max-height: 16px; flex: 0 0 16px; padding: 0; margin: 0; }
-.ws-dialog :is(.ws-tasks, .ws-what) .pop-check:hover { background: var(--paper); }
-.ws-opts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
-.ws-opts .seg { width: 100%; }
-.ws-opts .seg button { padding-left: 4px; padding-right: 4px; white-space: nowrap; }
-@media (max-width: 640px) { .ws-opts { grid-template-columns: 1fr; } }
 :where(input[type=checkbox], input[type=radio]) { accent-color: var(--accent, #d98f63); }
 
 /* Which version of a differentiated task this is: a small tag above the title */

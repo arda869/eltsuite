@@ -1496,7 +1496,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
     void put(place).then(() => showUndo(place === 'sheet' ? 'Moved to a worksheet.' : 'Moved back to the lesson.', () => put(was)))
       .catch(() => setCopyMsg('We couldn’t save that just now. Check your connection and try again.'));
   };
-  const sheetData = useSheet(item?.title ?? '', sheetTasks, { classId: media, itemId, accent: th.accent, className: c?.name, level: c?.level, cover: c?.cover, lessonStyle: lessonStyleOf(c), density }, sheet && mode === 'edit', lessonLetter === 'A' && !shownVariant ? tasks : undefined);
+  const sheetData = useSheet(item?.title ?? '', sheetTasks, { classId: media, itemId, accent: th.accent, className: c?.name, level: c?.level, cover: c?.cover, lessonStyle: lessonStyleOf(c), density }, sheet && mode === 'edit');
   // In the Paper view, with a task selected and not while typing: Ctrl+Shift+Enter starts it in the
   // next column, Ctrl+Enter on a new page (again to take the break away). In a task's text the keys
   // keep doing what they do there.
@@ -2456,7 +2456,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
         </div>
       )}
       {announcing && <AnnounceDialog classId={classId} roster={classmates} onClose={() => setAnnouncing(false)} />}
-      {worksheet && <WorksheetDialog classId={classId} itemId={itemId} letter={lessonLetter} onClose={() => setWorksheet(false)} />}
+      {worksheet && <WorksheetDialog classId={classId} itemId={itemId} onClose={() => setWorksheet(false)} />}
       {recordingsOpen && <LessonRecordingsDialog classId={classId} itemId={itemId} onClose={() => setRecordingsOpen(false)} />}
       {recapOpen && c && item && <RecapDialog c={c} item={item} items={nbItems} onClose={() => setRecapOpen(false)} />}
       {cardDrafts && (

@@ -934,7 +934,7 @@ export function worksheetHtml(title: string, items: WsItem[], opts: Options) {
 // with its letter in the header band and the footer, and has its own page numbers.
 export function allVersionsHtml(title: string, versions: { letter: string; items: WsItem[] }[], opts: Options) {
   if (versions.length === 1) return worksheetHtml(title, versions[0].items, { ...opts, letter: versions[0].letter });
-  return sheetDocument(`${title} · All versions`, versions.map((v) => ({ title, letter: v.letter, items: v.items, sfx: '-' + v.letter.replace(/[^A-Za-z0-9]/g, '') })), opts);
+  return sheetDocument(`${title} · ${versions.map((v) => v.letter).join(', ').replace(/, ([^,]*)$/, ' and $1')}`, versions.map((v) => ({ title, letter: v.letter, items: v.items, sfx: '-' + v.letter.replace(/[^A-Za-z0-9]/g, '') })), opts);
 }
 
 function sheetDocument(docTitle: string, parts: { title: string; items: WsItem[]; sfx: string; letter?: string }[], opts: Options) {

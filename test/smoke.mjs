@@ -4573,7 +4573,7 @@ const J = {
     if(s.errors.length)throw Error(s.errors.join('; '));
     return s;
   },
-  'Learner versions: the page shows the version you select, its mark starts the instruction line, All versions makes one PDF, and Refer to offers Learner B in any task once one task has it': async (b) => {
+  'Learner versions: the page shows the version you select, its mark starts the instruction line, the versions ticked make one PDF, and Refer to offers Learner B in any task once one task has it': async (b) => {
     const s=await session(b);const p=s.p;
     await p.setViewportSize({width:1500,height:950});
     const demo=await p.evaluate(async()=>(await import('/test/public-shots-seed.ts')).seedPublicShots());
@@ -4598,18 +4598,23 @@ const J = {
     await p.waitForFunction(()=>[...document.querySelectorAll('.sh-hit > div')].some(e=>e.shadowRoot?.textContent?.includes('The second B sentence.')),null,{timeout:10000}).catch(()=>{throw Error('Choosing B does not show the B version of every activity on the page')});
     await p.getByRole('menubar',{name:'Lesson menus'}).getByRole('menuitem',{name:'File',exact:true}).click();await p.getByRole('menu',{name:'File',exact:true}).getByRole('menuitem',{name:'Print',exact:true}).click();await p.getByRole('menu',{name:'Print',exact:true}).getByRole('menuitem',{name:/^Worksheet/}).click();
     const ws=p.getByRole('dialog',{name:'Worksheet'});await ws.waitFor();
-    if(await ws.getByRole('radio',{name:'Version B',exact:true}).getAttribute('aria-checked')!=='true')throw Error('Printing should start on Worksheet B when B is chosen');
-    await ws.getByRole('radio',{name:'Version A',exact:true}).click();
+    // Every version is ticked to begin with, and the pages on the right are the ones that will print.
+    const pages=()=>ws.locator('.prv-desk[aria-busy="false"]').waitFor({timeout:40000});
+    const drawn=()=>p.evaluate(()=>[...document.querySelector('.prv-frame:not(.getting-ready)').contentDocument.querySelectorAll('.page')].map(x=>x.textContent).join(' '));
+    for(const L of ['A','B'])if(!await ws.getByRole('checkbox',{name:'Version '+L,exact:true}).isChecked())throw Error('Every version should be ticked to begin with');
+    await pages();
+    let look=await drawn();if(!look.includes('Only learner B sees this sentence.')||!look.includes('The second B sentence.'))throw Error('The preview does not show the pages of Version B');
     await axe(p,'Worksheet A and B',A11Y_FOUND);
-    // All versions sits beside the worksheets and makes one PDF: Worksheet A, then B from a new page (SOW-002, 3.17).
-    await ws.getByRole('radio',{name:'All versions',exact:true}).click();
-    await ws.getByText(/One file with versions A and B\. Each starts on a new page, with its letter and its own answer key\./).waitFor();
-    if(!await ws.getByRole('button',{name:'Word file (.docx)'}).isDisabled())throw Error('Word should make one worksheet at a time, not all versions');
+    await ws.getByRole('checkbox',{name:'Version B',exact:true}).uncheck();
+    await p.waitForFunction(()=>!document.querySelector('.prv-frame:not(.getting-ready)')?.contentDocument.body.textContent.includes('Only learner B sees this sentence.'),null,{timeout:40000}).catch(()=>{throw Error('The preview still shows Version B after it is unticked')});
+    await ws.getByRole('checkbox',{name:'Version A',exact:true}).uncheck();
+    if(!await ws.getByRole('button',{name:'Print',exact:true}).isDisabled())throw Error('With no version ticked there is nothing to print');
+    await ws.getByRole('checkbox',{name:'Version A',exact:true}).check();await ws.getByRole('checkbox',{name:'Version B',exact:true}).check();await pages();
     // Every task prints: the window has no list of tasks to choose from.
     if(await ws.locator('.ws-tasks').count()||await ws.getByText('Tasks',{exact:true}).count())throw Error('The print window still asks which tasks');
     await ws.getByRole('button',{name:'PDF',exact:true}).click();
     const pv=p.locator('.pv');await pv.waitFor({timeout:60000});
-    if(!/All versions/.test(await pv.locator('.dp-title').inputValue()))throw Error('The PDF is not named for all versions: '+await pv.locator('.dp-title').inputValue());
+    if(!/A and B/.test(await pv.locator('.dp-title').inputValue()))throw Error('The PDF is not named for its versions: '+await pv.locator('.dp-title').inputValue());
     const [dl]=await Promise.all([p.waitForEvent('download'),pv.getByRole('button',{name:'Download',exact:true}).click()]);
     const bytes=[...readFileSync(await dl.path())];
     const pdfPages=await p.evaluate(async(b)=>{const {openPdf}=await import('/src/pdf/pdfData.ts');const pdf=await openPdf(new Uint8Array(b));const out=[];
@@ -4619,7 +4624,6 @@ const J = {
     if(!pdfPages.slice(startB).join(' ').includes('Only learner B sees this sentence.')||pdfPages.slice(startA,startB).join(' ').includes('Only learner B sees this sentence.'))throw Error('Each version in the PDF should hold its own tasks');
     if(!pdfPages.slice(startB).join(' ').includes('The second B sentence.'))throw Error('Worksheet B should hold every activity’s B version');
     await pv.getByRole('button',{name:'Close',exact:true}).click();await p.getByRole('button',{name:'Close without saving',exact:true}).click();await pv.waitFor({state:'hidden'});
-    await ws.getByRole('radio',{name:'Version A',exact:true}).click();
     await p.keyboard.press('Escape');await ws.waitFor({state:'hidden'}).catch(async()=>{await ws.getByRole('button',{name:'Cancel'}).click().catch(()=>p.mouse.click(5,5));});
     await p.locator('.task-row').first().click();
     await p.waitForFunction(()=>![...document.querySelectorAll('.sh-hit > div')].some(e=>e.shadowRoot?.textContent?.includes('Only learner B sees this sentence.')),null,{timeout:10000}).catch(()=>{throw Error('Selecting the main task still shows Version B')});
@@ -9821,7 +9825,7 @@ const J = {
     await p.goto(`${BASE}/class/${classId}/lesson/${itemId}`);
     await p.locator('.task-row').first().waitFor();
     await p.evaluate(() => (localStorage.setItem('ll.sheetView', '1'), window.dispatchEvent(new CustomEvent('elt:lesson-view', { detail: 'paper' }))));
-    await sheets(3);
+    await sheets(2);
     const task = (words) => p.locator('.sh-hit').filter({ hasText: words }).first();
     await p.locator('.task-row').filter({ hasText: 'Weekend talk' }).first().click();
     const place = p.locator('.sh-right .sh-pb-place');
@@ -9833,12 +9837,12 @@ const J = {
     await place.getByRole('button', { name: 'Move back to the lesson', exact: true }).click();
     await until('lesson');
     await place.getByText('This board has more room on a worksheet.').waitFor();
-    await sheets(2);
+    await sheets(1);
     await axe(p, 'Where an activity prints', A11Y_FOUND);
     await task('Play in groups of three or four').click({ button: 'right' });
     await p.getByRole('menuitem', { name: 'Move to a worksheet', exact: true }).click();
     await until('sheet');
-    await sheets(3);
+    await sheets(2);
     // What is cut out has no choice, and says why.
     await p.locator('.task-row').filter({ hasText: 'The late train' }).first().click();
     await place.getByText('This one is cut out, so it prints on its own worksheet.').waitFor();
@@ -9849,7 +9853,7 @@ const J = {
     if (s.errors.length) throw Error(s.errors.join('; '));
     return s;
   },
-  'Printing a lesson: Learner A and B half a page each, print only the worksheets you tick, and one QR code opens every sound and video on a phone': async (b) => {
+  'Printing a lesson: everything learners can see prints, a whole lesson for each version ticked, and one QR code opens every sound and video on a phone': async (b) => {
     const s = await session(b);
     const { p } = s, { classId } = s.demo;
     await p.setViewportSize({ width: 1440, height: 900 });
@@ -9858,14 +9862,14 @@ const J = {
     await p.locator('.task-row').first().waitFor();
     await p.evaluate(() => (localStorage.setItem('ll.sheetView', '1'), window.dispatchEvent(new CustomEvent('elt:lesson-view', { detail: 'paper' }))));
     // The Paper view: the same numbers in the tasks, and the worksheets after the lesson, the board right way round.
-    await p.waitForFunction(() => document.querySelector('.sh-worksheets')?.shadowRoot?.querySelectorAll('.ws-sheet').length === 3, null, { timeout: 20000 });
+    await p.waitForFunction(() => document.querySelector('.sh-worksheets')?.shadowRoot?.querySelectorAll('.ws-sheet').length === 2, null, { timeout: 20000 });
     // The tasks are drawn one after another: read the page when the last worksheet is named in its task.
-    await p.waitForFunction(() => [...document.querySelectorAll('.sh-hit > div')].some((e) => e.shadowRoot?.textContent.includes('Worksheet 3')), null, { timeout: 20000 }).catch(() => {});
+    await p.waitForFunction(() => [...document.querySelectorAll('.sh-hit > div')].some((e) => e.shadowRoot?.textContent.includes('Worksheet 2')), null, { timeout: 20000 }).catch(() => {});
     const view = await p.evaluate(() => {
       const lesson = [...document.querySelectorAll('.sh-hit > div')].map((e) => e.shadowRoot?.textContent ?? '').join(' '), root = document.querySelector('.sh-worksheets').shadowRoot, land = root.querySelector('.page.land').getBoundingClientRect(), sheet = document.querySelector('.sh-sheet').getBoundingClientRect();
       return { lesson, land: land.width > land.height, asWide: Math.abs(land.width - sheet.width) < 3, codes: document.querySelectorAll('.sh-sheet').length };
     });
-    for (const word of ['Listening 1', 'Listening 2', 'Video 1', 'Worksheet 1', 'Worksheet 2', 'Worksheet 3', 'Half a page each: ']) if (!view.lesson.includes(word)) throw Error(`The Paper view does not say “${word}”: ${view.lesson}`);
+    for (const word of ['Listening 1', 'Listening 2', 'Video 1', 'Worksheet 1', 'Worksheet 2']) if (!view.lesson.includes(word)) throw Error(`The Paper view does not say “${word}”: ${view.lesson}`);
     if (!view.land || !view.asWide) throw Error('The Paper view does not show the board on a landscape page: ' + JSON.stringify(view));
     await p.getByRole('menubar', { name: 'Lesson menus' }).getByRole('menuitem', { name: 'File', exact: true }).click();
     await p.getByRole('menu', { name: 'File', exact: true }).getByRole('menuitem', { name: 'Print', exact: true }).click();
@@ -9873,8 +9877,16 @@ const J = {
     const ws = p.getByRole('dialog', { name: 'Worksheet' });
     await ws.waitFor();
     await ws.getByText(/^Teacher’s notes/).click();
-    const what = await ws.locator('.ws-what label').allInnerTexts();
-    if (what.join('|') !== 'The lesson’s pages|Worksheet 1 · Weekend talk|Worksheet 2 · Journey plans · A and B|Worksheet 3 · The late train') throw Error('The print window lists other things to print: ' + what.join('|'));
+    // Nothing asks what to print. The pages on the right are the ones that print, and going through them works.
+    const ticks = await ws.locator('.ws-set input[type=checkbox]').evaluateAll((all) => all.map((x) => x.getAttribute('aria-label') ?? x.parentElement.querySelector('span').firstChild.textContent));
+    if (ticks.join('|') !== 'Version A|Version B|Clearer font|Name box in the header|Answer key on a separate page|Teacher’s notes|QR code for sound and video') throw Error('The print window asks other things: ' + ticks.join('|'));
+    await ws.getByText('Page 1 of 8', { exact: true }).waitFor({ timeout: 40000 });
+    await ws.getByRole('button', { name: 'Next page', exact: true }).click();
+    await ws.getByText('Page 2 of 8', { exact: true }).waitFor();
+    await ws.getByRole('button', { name: 'Zoom in', exact: true }).click();
+    await ws.getByText('Page 2 of 8', { exact: true }).waitFor();
+    await ws.getByRole('button', { name: 'Whole page', exact: true }).click();
+    if (await p.evaluate(() => Object.keys(JSON.parse(localStorage.getItem('mockfs'))).some((k) => k.startsWith('lessonCodes/')))) throw Error('Only looking at the pages made a public code');
     await axe(p, 'Print window', A11Y_FOUND);
     await p.evaluate(() => { window.open = () => ({ document: { write(h) { window.__printed = h; }, close() {} }, focus() {} }); });
     const print = async () => {
@@ -9886,27 +9898,42 @@ const J = {
       await out.waitForFunction(() => window.__laidOut, null, { timeout: 40000 });
       return out;
     };
-    const out = await print();
-    const saw = await out.evaluate(() => {
-      const pages = [...document.querySelectorAll('.page')], halves = document.querySelector('.page.halves'), box = halves.getBoundingClientRect(), cut = halves.querySelector('.ws-cut').getBoundingClientRect();
-      const [a, c] = [...halves.querySelectorAll('.ws-half')].map((x) => x.innerText.replace(/\s+/g, ' '));
+    const look = (page) => page.evaluate(() => {
+      const pages = [...document.querySelectorAll('.page')], halves = document.querySelector('.page.halves'), box = halves?.getBoundingClientRect(), cut = halves?.querySelector('.ws-cut').getBoundingClientRect();
+      const [a, c] = [...(halves?.querySelectorAll('.ws-half') ?? [])].map((x) => x.innerText.replace(/\s+/g, ' '));
       const code = document.querySelector('.code-end'), lesson = pages.filter((x) => x.querySelector('.code-end')), tile = code?.querySelector('.qr-code').getBoundingClientRect();
       const svg = code?.querySelector('svg').getBoundingClientRect(), page = pages[0].getBoundingClientRect();
       return {
         order: pages.map((x) => (x.matches('.key-page') ? 'teacher' : x.matches('.land') ? 'landscape' : x.matches('.halves') ? 'halves' : x.matches('.cut-page') ? 'cards' : 'lesson')).join(),
-        middle: Math.abs(cut.top + cut.height / 2 - (box.top + box.height / 2)), edge: cut.width / box.width, a, c,
+        middle: cut && Math.abs(cut.top + cut.height / 2 - (box.top + box.height / 2)), edge: cut && cut.width / box.width, a, c, fours: pages.map((x) => x.textContent),
         words: pages.map((x) => (/umbrella/.test(x.textContent) ? x.className : '')).filter(Boolean),
-        codes: document.querySelectorAll('.page .qr-code').length, closes: lesson.length === 1 && [...lesson[0].querySelectorAll('.unit')].at(-1) === code && !document.querySelector('.band-qr'), list: [...(code?.querySelectorAll('li') ?? [])].map((x) => x.textContent).join('|'), size: tile ? (tile.width / page.width) * 210 : 0, address: code?.querySelector('.ce-u').innerText.replace(/\s/g, ''), svg: svg && { x: svg.x, y: svg.y, width: svg.width, height: svg.height },
+        codes: document.querySelectorAll('.page .qr-code').length, closes: lesson.every((x) => [...x.querySelectorAll('.unit')].at(-1) === x.querySelector('.code-end')) && !document.querySelector('.band-qr'), list: [...(code?.querySelectorAll('li') ?? [])].map((x) => x.textContent).join('|'), size: tile ? (tile.width / page.width) * 210 : 0, address: code?.querySelector('.ce-u').innerText.replace(/\s/g, ''), svg: svg && { x: svg.x, y: svg.y, width: svg.width, height: svg.height },
         media: [...pages[0].querySelectorAll('.qr-plain')].map((x) => x.innerText.replace(/\s+/g, ' ').trim()), key: pages.at(-1).innerText.toLowerCase(),
         onLine: [...pages[0].querySelectorAll('.qr-plain')].every((x) => x.closest('.ex-head')), // named on the line of the instruction
       };
     });
-    if (saw.order !== 'lesson,landscape,halves,cards,teacher') throw Error('The pages come in another order: ' + saw.order);
-    if (saw.middle > 1 || saw.edge < 0.99) throw Error('The cut line is not across the exact middle of the page: ' + JSON.stringify(saw));
-    if (!/Learner A/.test(saw.a) || !/from platform 4/.test(saw.a) || /Learner B|7\.20|Garden Street/.test(saw.a)) throw Error('Learner A’s half shows the wrong words: ' + saw.a);
-    if (!/Learner B/.test(saw.c) || !/7\.20/.test(saw.c) || /Learner A|platform 4|10\.55/.test(saw.c)) throw Error('Learner B’s half shows the wrong words: ' + saw.c);
-    if (saw.words.length !== 1 || !saw.words[0].includes('key-page')) throw Error('The words to explain are not only on the teacher’s page: ' + saw.words);
-    if (saw.codes !== 1 || !saw.closes || Math.abs(saw.size - 20) > 1 || saw.list !== 'Listening 1 Weekend plans|Listening 2 At the airport|Video 1 Street interviews') throw Error('There should be one 20 mm code, after the last task, with what it plays: ' + JSON.stringify([saw.codes, saw.closes, saw.size, saw.list]));
+    // One lesson with its versions together, as the Resource Hub prints it: Learner A and B half a page each.
+    const together = await p.evaluate(async ({ classId, itemId }) => {
+      const { gatherLesson } = await import('/src/lib/transfer.ts'), { flattenWithSections } = await import('/src/lib/worksheet.ts'), { worksheetHtml } = await import('/src/lib/worksheetHtml.ts');
+      const { title, tasks } = await gatherLesson(classId, itemId);
+      return worksheetHtml(title, flattenWithSections(tasks), { header: true, key: true, notes: true, paper: 'A4', columns: 1, accent: '#d98f63', className: 'Demo class', level: 'B1' });
+    }, { classId, itemId });
+    const one = await b.newPage({ viewport: { width: 1300, height: 1200 } });
+    await one.setContent(together, { waitUntil: 'domcontentloaded' });
+    await one.waitForFunction(() => window.__laidOut, null, { timeout: 40000 });
+    const half = await look(one);
+    await one.close();
+    if (half.order !== 'lesson,landscape,halves,cards,teacher') throw Error('One lesson with its versions together prints in another order: ' + half.order);
+    const out = await print();
+    const saw = await look(out);
+    // A whole lesson for Version A, then one for Version B, each with its own words.
+    if (saw.order !== 'lesson,landscape,cards,teacher,lesson,landscape,cards,teacher') throw Error('The pages come in another order: ' + saw.order);
+    if (!/from platform 4/.test(saw.fours[0]) || /7\.20/.test(saw.fours[0]) || !/7\.20/.test(saw.fours[4]) || /from platform 4/.test(saw.fours[4])) throw Error('Each version should print its own words: ' + saw.fours[0] + ' | ' + saw.fours[4]);
+    if (half.middle > 1 || half.edge < 0.99) throw Error('The cut line is not across the exact middle of the page: ' + JSON.stringify(half));
+    if (!/Learner A/.test(half.a) || !/from platform 4/.test(half.a) || /Learner B|7\.20|Garden Street/.test(half.a)) throw Error('Learner A’s half shows the wrong words: ' + half.a);
+    if (!/Learner B/.test(half.c) || !/7\.20/.test(half.c) || /Learner A|platform 4|10\.55/.test(half.c)) throw Error('Learner B’s half shows the wrong words: ' + half.c);
+    if (saw.words.length !== 2 || !saw.words.every((x) => x.includes('key-page'))) throw Error('The words to explain are not only on the teacher’s page: ' + saw.words);
+    if (saw.codes !== 2 || !saw.closes || Math.abs(saw.size - 20) > 1 || saw.list !== 'Listening 1 Weekend plans|Listening 2 At the airport|Video 1 Street interviews') throw Error('There should be one 20 mm code in each version, after the last task, with what it plays: ' + JSON.stringify([saw.codes, saw.closes, saw.size, saw.list]));
     if (saw.media.join('|') !== 'Listening 1|Listening 2|Video 1|Listening 1' || !saw.onLine) throw Error('The tasks number the recordings and videos wrongly: ' + saw.media.join('|'));
     for (const word of ['listening 1 · audioscript', 'listening 2 · audioscript', 'video 1 · video script', 'give each team two minutes']) if (!saw.key.includes(word)) throw Error(`The teacher’s page does not have “${word}”: ${saw.key}`);
     // Read the code off the drawn page, square by square, against the address printed under it.
@@ -9920,7 +9947,7 @@ const J = {
     // A real print mixes the directions: only the board's page is landscape.
     const sizes = async (bytes) => p.evaluate(async (d) => { const pdf = await (await import('/src/pdf/pdfData.ts')).openPdf(new Uint8Array(d)); const all = []; for (let n = 1; n <= pdf.numPages; n++) { const v = (await pdf.getPage(n)).getViewport({ scale: 1 }); all.push(v.width > v.height ? 'L' : 'P'); } return all.join(''); }, [...bytes]);
     const printed = await sizes(await out.pdf({ preferCSSPageSize: true, printBackground: true }));
-    if (printed !== 'PLPPP') throw Error('The browser’s own print has other page directions: ' + printed);
+    if (printed !== 'PLPPPLPP') throw Error('The browser’s own print has other page directions: ' + printed);
     await out.close();
     // The app's PDF has the same pages.
     await ws.getByRole('button', { name: 'PDF', exact: true }).click();
@@ -9928,19 +9955,19 @@ const J = {
     await pv.waitFor({ timeout: 90000 });
     const [dl] = await Promise.all([p.waitForEvent('download'), pv.getByRole('button', { name: 'Download', exact: true }).click()]);
     const file = await sizes(readFileSync(await dl.path()));
-    if (file !== 'PLPPP') throw Error('The PDF has other page directions: ' + file);
+    if (file !== 'PLPPPLPP') throw Error('The PDF has other page directions: ' + file);
     await pv.getByRole('button', { name: 'Close', exact: true }).click();
     await p.getByRole('button', { name: 'Close without saving', exact: true }).click();
     await pv.waitFor({ state: 'hidden' });
-    // Only Worksheet 1.
-    for (const name of ['The lesson’s pages', /^Worksheet 2/, /^Worksheet 3/]) await ws.locator('.ws-what label').filter({ hasText: name }).locator('input').uncheck();
-    // The answer key and the notes have ticks of their own.
-    await ws.getByLabel('Answer key on a separate page', { exact: true }).uncheck();
-    await ws.getByLabel(/^Teacher’s notes/).uncheck();
-    const one = await print();
-    const only = await one.locator('.page').evaluateAll((all) => all.map((x) => x.innerText.replace(/\s+/g, ' ')));
-    if (only.length !== 1 || !/^Worksheet 1 Task 2 · One for each group Weekend talk/.test(only[0])) throw Error('Ticking only Worksheet 1 prints something else: ' + only.map((x) => x.slice(0, 80)).join(' | '));
-    await one.close();
+    // Only Version A, for learners: no answer key and no notes.
+    await ws.getByRole('checkbox', { name: 'Version B', exact: true }).uncheck();
+    await ws.getByRole('checkbox', { name: 'Answer key on a separate page', exact: true }).uncheck();
+    await ws.getByRole('checkbox', { name: /^Teacher’s notes/ }).uncheck();
+    await ws.getByText(/^Page \d of 3$/).waitFor({ timeout: 40000 });
+    const alone1 = await print();
+    const only = await alone1.locator('.page').evaluateAll((all) => all.map((x) => x.innerText.replace(/\s+/g, ' ')));
+    if (only.length !== 3 || !/Present perfect A/.test(only[0]) || only.some((x) => /7\.20|Answer key/.test(x))) throw Error('Ticking only Version A prints something else: ' + only.map((x) => x.slice(0, 80)).join(' | '));
+    await alone1.close();
     // The same list printed again has the same code.
     const saved = await p.evaluate(() => Object.keys(JSON.parse(localStorage.getItem('mockfs'))).filter((k) => k.startsWith('lessonCodes/')));
     if (saved.join() !== `lessonCodes/${code}`) throw Error('Printing again made another code: ' + saved);
