@@ -429,6 +429,12 @@ export function ElementBar({ editor, host, space, skip = [] }: { editor: Editor;
       clipTop = Math.max(clipTop, ar.top);
       if (ar.bottom > clipTop + 160) clipBottom = Math.min(clipBottom, ar.bottom);
     }
+    // In a document the page goes under the toolbar and the ruler, which stand over the top of that box.
+    let under0 = false;
+    for (const bar of document.querySelectorAll('.cd-pagebar, .cd-top-back, .pg-ruler')) {
+      const b = bar.getBoundingClientRect();
+      if (b.height && dom && bar.closest('.dp')?.contains(dom) && b.bottom > clipTop && b.top < clipTop + 160) { clipTop = b.bottom; under0 = true; }
+    }
     let ceiling = clipTop;
     // A window over most of the element hides its bar. One that stands over a part of it (the element's own settings,
     // standing by themselves at the right) does not: the bar keeps clear of it instead.
@@ -492,7 +498,7 @@ export function ElementBar({ editor, host, space, skip = [] }: { editor: Editor;
     }
     // A block that fills the page leaves no free place on it: then the bar stands just over the page's top edge,
     // on a free part of the task's heading (beside its instruction), where it covers nothing written.
-    if (best && best.cost > 0 && !inline && scroller?.parentElement && box.top < clipTop + h + 16) {
+    if (best && best.cost > 0 && !inline && !under0 && scroller?.parentElement && box.top < clipTop + h + 16) {
       const y = Math.round(clipTop - h - 4);
       const head: Box[] = [];
       for (const sib of scroller.parentElement.children) if (sib !== scroller) head.push(...contentRects(sib as HTMLElement, null, { top: y - 8, bottom: y + h + 8 }, false, true));

@@ -470,7 +470,7 @@ body .dp .cd-main.has-nav .dn { top: 160px; max-height: calc(100dvh - 220px); }
 .cm-btn:disabled { opacity: .5; cursor: default; }
 .cm-done-toggle { align-self: flex-start; display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 12px; border: 0; border-radius: 10px; background: none; color: var(--muted); font: 600 13px var(--sans); cursor: pointer; }
 .cm-done-toggle:hover { background: var(--surface); color: var(--ink); }
-.cm-margin { position: fixed; z-index: 70; width: 36px; height: 36px; display: grid; place-items: center; border: 0; border-radius: 50%; background: var(--paper); color: var(--accent-text); box-shadow: 0 0 0 1px var(--hair), 0 6px 18px -6px rgba(0, 0, 0, .3); cursor: pointer; animation: cm-pop .14s ease-out; }
+.cm-margin { position: fixed; z-index: 60; width: 36px; height: 36px; display: grid; place-items: center; border: 0; border-radius: 50%; background: var(--paper); color: var(--accent-text); box-shadow: 0 0 0 1px var(--hair), 0 6px 18px -6px rgba(0, 0, 0, .3); cursor: pointer; animation: cm-pop .14s ease-out; }
 .cm-margin:hover { background: color-mix(in srgb, var(--accent-text) 8%, var(--paper)); }
 @keyframes cm-pop { from { transform: scale(.7); opacity: 0; } }
 .cm-mark { cursor: pointer; transition: background .12s; }
