@@ -41,8 +41,9 @@ try {
  console.log('PASS Whole class: one pile, whatever the pack itself said; nothing above the cards');
  // How it's played is in the pane on the right while teaching, with the task's choice.
  const pane=T.locator('.live-panel section[aria-label="Card pack"]');await pane.waitFor();
- const who=pane.getByRole('radiogroup',{name:'Who plays'});
- assert.equal(await who.getByRole('radio',{name:'Whole class'}).getAttribute('aria-checked'),'true','the pane does not show Whole class');
+ // Who plays is the task's own menu, once: the pack's part of the pane has no second one.
+ assert.equal(await T.getByText('Who plays',{exact:true}).count(),0,'a second “Who plays” stands beside the task’s menu');
+ const menu=async n=>{await T.locator('.cp-way').first().click();await T.getByRole('option',{name:new RegExp('^'+n)}).first().click();};
  assert.match(await T.locator('.cp-way').first().innerText(),/Whole class/,'the task’s menu does not show Whole class');
  for(const old of ['Each learner alone','Together'])assert.equal(await T.getByRole('radio',{name:old,exact:true}).count(),0,`a second “${old}” choice shows beside the task’s`);
  const box=async l=>{const b=await l.boundingBox();return b&&b.x>=0&&b.y>=0&&b.x+b.width<=1440&&b.y+b.height<=900;};
@@ -53,23 +54,22 @@ try {
  await until('Cards can repeat is not kept on the task',async()=>(await kept())?.repeat===true);
  assert.equal((await kept()).play,'own','the pane rewrote the pack’s own choice');
  await until('the drawn card is lost when the cards can repeat',async()=>(await drawn(L)).includes(first)&&(await drawn(T)).includes(first));
- // On their own, from the pane: each learner's pile is their own. The task's menu says the same.
- await who.getByRole('radio',{name:'On their own',exact:true}).click();
+ // On their own, from the task's menu: each learner's pile is their own.
+ await menu('On their own');
  await until('the task does not become On their own',async()=>T.evaluate(()=>{const fs=JSON.parse(localStorage.mockfs);return Object.entries(fs).some(([k,v])=>k.endsWith('/tasks/pack')&&v.interaction==='own');}));
- await until('the task’s menu does not follow the pane',async()=>/On their own/.test(await T.locator('.cp-way').first().innerText()));
+ await until('the task’s menu does not say On their own',async()=>/On their own/.test(await T.locator('.cp-way').first().innerText()));
  await until('On their own: the learner still sees the class pile',async()=>(await drawn(L)).length===0);
  assert.equal(await pane.getByRole('radio',{name:'Only I draw'}).count(),0,'who can draw shows while learners play on their own');
- // Back to Whole class from the task's menu: the pane follows, and the card drawn before is still there.
- await T.locator('.cp-way').first().click();await T.getByRole('option',{name:/^Whole class/}).first().click();
- await until('the pane does not follow the task’s menu',async()=>(await who.getByRole('radio',{name:'Whole class'}).getAttribute('aria-checked'))==='true');
+ // Back to Whole class: the card drawn before is still there.
+ await menu('Whole class');
+ await pane.getByRole('radio',{name:'Any learner',exact:true}).waitFor();
  await until('the card drawn before is lost when the choice changes',async()=>(await drawn(L)).includes(first)&&(await drawn(T)).includes(first));
  await T.waitForTimeout(1200);
  if(SHOTS){await T.screenshot({path:`${SHOTS}/live-teacher-2x.png`});await L.screenshot({path:`${SHOTS}/live-learner-2x.png`});}
  // An older pack whose task has no choice saved: what the pack said is the task's way, so nothing contradicts it.
  await T.locator('.task-list, .lesson-left, nav').getByText('Old pack').first().click();
  await until('an older “Together” pack does not open as Whole class',async()=>/Whole class/.test(await T.locator('.cp-way').first().innerText().catch(()=>'')));
- await until('the pane does not show the older pack as Whole class',async()=>(await T.locator('.live-panel').getByRole('radiogroup',{name:'Who plays'}).getByRole('radio',{name:'Whole class'}).getAttribute('aria-checked').catch(()=>''))==='true');
- console.log('PASS how it’s played is changed mid-lesson from the pane and the task’s menu, the two agree, and the drawn card is kept');
+ console.log('PASS how it’s played is changed mid-lesson from the pane, who plays from the task’s menu, and the drawn card is kept');
  assert.deepEqual(errors,[],'page errors: '+errors.join(' | '));
  console.log('PASS random pick live');
 } catch(e){ if(SHOTS){await T.screenshot({path:`${SHOTS}/live-fail-teacher.png`}).catch(()=>{});await L?.screenshot({path:`${SHOTS}/live-fail-learner.png`}).catch(()=>{});} throw e; } finally { await browser.close(); }

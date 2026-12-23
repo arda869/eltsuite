@@ -43,11 +43,11 @@ import { InstrEditor, InstrView } from '../editor/InstrEditor';
 import { PaperInstrLine } from '../editor/PaperInstrLine';
 import { savedPaperInstruction, withoutPaperInstruction } from '../lib/paperInstruction';
 import { Loader } from '../components/Loader';
-import { Fragment, lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { draftsFromLesson, draftsFromSelection, type CardDraft } from '../flash/drafts';
-import { doc, getDoc, getDocs, writeBatch, onSnapshot, orderBy, query, updateDoc } from 'firebase/firestore';
+import { doc, getDoc, getDocs, writeBatch, onSnapshot, orderBy, query, setDoc, updateDoc } from 'firebase/firestore';
 import type { SharedDoc } from '../lib/sharedDocs';
 import { LESSON_VIEW_EVENT, type LessonView } from '../lessons/lessonView';
 import { AddToClassButton, FileLessonMenu, QrGlyph } from '../lessons/LessonFile';
@@ -119,7 +119,7 @@ import { copyLesson, copyTask as copyTaskIn } from '../lib/copy';
 import { recordResourceMetric } from '../resourceHub/usageMetrics';
 import { LessonModeContext } from '../lib/lessonModeContext';
 import { ActivityHalfContext, TaskInteractionContext } from '../communicative/wayContext';
-import { hasHalves, interactionOf, interactionRule } from '../lib/interaction';
+import { hasHalves, interactionOf } from '../lib/interaction';
 import { ViewAsLearner } from '../components/ViewAsLearner';
 import { Avatar } from '../components/avatars';
 import { ClassAvatarsContext, useLearnerAvatars } from '../lib/avatars';
@@ -162,7 +162,7 @@ import { LIVE_POPOUT_SIZES, PopoutSizeSwitch } from '../components/PopoutSizeSwi
 import { useEngine } from '../lib/callEngine';
 import { JoinProjector } from '../components/JoinProjector';
 import { drawShared, useSharedPicks } from '../lib/picks';
-import { picksIn, setPickInLesson } from '../lib/pickWay';
+import { followWay, picksIn, setTaskHasWay, spacesIn } from '../lib/followWay';
 import { PickPlay } from '../components/PickPlay';
 import { useClassmates } from '../lib/learners';
 import { applyAccess, familyOf, isVariant, LEVELS, makeVariant, roleOf, ROLE_NAMES, unlinkVariant, useClassLevels, useGroupSets, useTaskBodies } from '../lib/groups';
@@ -839,10 +839,24 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
     copies.open(id);
   };
   const changeWay = (to: Interaction) => void setTaskWay(classId, itemId, fam, to, { file: isFile, sets: groupSets, learners: classmates.map((m) => m.id), liveSet: live?.groupSetId }).catch(() => tell('We couldn’t save that just now. Check your connection and try again.'));
-  // Who plays a pack of cards is the task's way of working: chosen under Teach live, not in its settings (lib/pickWay.ts).
+  // Who plays a pack of cards is the task's way of working: chosen under Teach live, not in its settings (lib/followWay.ts).
   const pickMain = task ? fam[0] ?? task : undefined;
   const pickWayNow: Interaction | undefined = way ?? (pickMain ? interactionOf(pickMain) : undefined);
-  useEffect(() => { setPickInLesson(true); return () => setPickInLesson(false); }, []);
+  const taskHasWay = item?.type === 'lesson' && !task?.exam && canTeachLive(modeOfItem(item));
+  useEffect(() => { setTaskHasWay(taskHasWay); return () => setTaskHasWay(false); }, [taskHasWay]);
+  // Its drawing boards and shared documents are for the same people as the task, in every version, whichever
+  // menu the way was chosen in. Nothing is written until the teacher has chosen a way.
+  useEffect(() => {
+    if (!taskHasWay || !canEdit || viewer || !pickMain?.interaction || !task || !draft) return;
+    const to = interactionOf(pickMain), next = followWay(draft.content, to, pickMain.grouping);
+    if (next !== draft.content) { change({ content: next }); setEditorKey(task.id + ':' + Date.now() + ':way'); }
+    void Promise.all([
+      // A version kept private has its words elsewhere: it catches up when the teacher opens it.
+      ...fam.filter((f) => f.id !== task.id && f.content && !f.restricted).map((f) => { const c = followWay(f.content!, to, pickMain.grouping); return c === f.content ? undefined : setTaskFlags(classId, itemId, f.id, { content: c }); }),
+      // Who may open each document (functions/collab/access.js) goes by the class's list of them.
+      ...(isFile ? [] : spacesIn(next).filter((n) => n.type === 'collab' && n.attrs?.docKey).map((n) => setDoc(doc(db, 'classes', classId, 'collabs', String(n.attrs!.docKey)), { scope: n.attrs!.scope, groupSet: n.attrs!.groupSet || '' }, { merge: true }))),
+    ]).catch(() => tell('We couldn’t save that just now. Check your connection and try again.'));
+  }, [taskHasWay, pickMain?.interaction, pickMain?.grouping, task?.id, fam.length, !!draft, canEdit, viewer]); // eslint-disable-line react-hooks/exhaustive-deps
   const clearCopyNow = async () => {
     if (!copies.active || !copies.main) return;
     const name = copies.active.id === CLASS_COPY ? 'the class’s' : `${copies.active.name}’s`;

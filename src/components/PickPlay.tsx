@@ -1,7 +1,7 @@
 import type { JSONContent } from '@tiptap/core';
 import { PSeg } from '../editor/ElementPanel';
 import type { Interaction } from '../lib/interaction';
-import { picksIn, withPick } from '../lib/pickWay';
+import { picksIn, withPick } from '../lib/followWay';
 
 const KIND: Record<string, string> = { cards: 'Card pack', wheel: 'Wheel', boxes: 'Boxes' };
 

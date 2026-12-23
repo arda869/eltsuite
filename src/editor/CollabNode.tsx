@@ -1,3 +1,4 @@
+import { useTaskHasWay } from '../lib/followWay';
 import { NSelect } from '../components/Select';
 import { mergeAttributes, Node } from '@tiptap/core';
 import { NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from '@tiptap/react';
@@ -28,6 +29,7 @@ function CollabView({ node, updateAttributes, deleteNode, editor, selected }: No
   const { classId, classmates } = useEditorClass();
   const a = node.attrs as CollabAttrs;
   const sets = useGroupSets(classId);
+  const hasWay = useTaskHasWay();
   const [open, setOpen] = useState(false);
   const [choosing, setChoosing] = useState<CollabEntry[] | null>(null);
   const [tplOpen, setTplOpen] = useState(false);
@@ -68,6 +70,8 @@ function CollabView({ node, updateAttributes, deleteNode, editor, selected }: No
           <span>Name</span>
           <input value={a.title} onChange={(e) => updateAttributes({ title: e.target.value })} onKeyDown={(e) => e.stopPropagation()} placeholder={slides ? 'For example: Our trip to Japan' : 'For example: Our class story'} />
         </label>
+        {/* In a lesson taught live, who writes together is the task's own choice, under Teach live. */}
+        {(!hasWay || !!a.fileDoc) && <>
         <div className="md-set">
           <span>Who writes together</span>
           {seg(
@@ -94,6 +98,7 @@ function CollabView({ node, updateAttributes, deleteNode, editor, selected }: No
             </NSelect>
           </label>
         )}
+        </>}
         <div className="md-set">
           <span>Learners can</span>
           <span className="up-kinds">

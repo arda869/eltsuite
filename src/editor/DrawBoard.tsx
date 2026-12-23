@@ -1,3 +1,4 @@
+import { useTaskHasWay } from '../lib/followWay';
 import { NSelect } from '../components/Select';
 import { mergeAttributes, Node } from '@tiptap/core';
 import { NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from '@tiptap/react';
@@ -44,10 +45,12 @@ export const newDrawBoard = () => ({ type: 'drawBoard', attrs: { id: 'b' + newId
 // Who draws together and how the board shows are set in its settings, not above the board.
 function DrawBoardPanel({ node, space, update }: ElementProps) {
   const sets = useGroupSets(space);
+  const hasWay = useTaskHasWay();
   const scope = (node.attrs.scope ?? 'class') as 'class' | 'group' | 'solo';
   return (
     <>
-      <section className="el-sec" aria-label="Who draws together">
+      {/* In a lesson taught live this is the task's own choice, under Teach live. */}
+      {!hasWay && <section className="el-sec" aria-label="Who draws together">
         <h4 className="el-sec-title">Who draws together</h4>
         <PSeg label="One board for" value={scope} options={[['class', 'The class'], ['group', 'Each group'], ['solo', 'Each learner']] as const} set={(v) => update({ scope: v })} />
         {scope !== 'class' && (
@@ -60,7 +63,7 @@ function DrawBoardPanel({ node, space, update }: ElementProps) {
           </label>
         )}
         <PHint>{scope === 'class' ? 'Prepare it now: draw, type or add pictures. In the lesson you choose who draws, or lock it.' : (scope === 'group' ? 'Each group gets its own board' : 'Each learner gets their own board') + '; they draw on it unless you lock it.'}</PHint>
-      </section>
+      </section>}
       <section className="el-sec" aria-label="How it shows">
         <h4 className="el-sec-title">How it shows</h4>
         <label className="el-field">

@@ -92,7 +92,20 @@ export const TRUST: TrustDoc[] = [
         <p>If you’re a learner, or a learner’s parent or carer, ask the teacher or school first, as they decide about the class. We’ll help them answer.</p>
         <p>To ask about your rights, email <Mail subject="Privacy request" />. We’ll reply within one month.</p>
       </> },
-      { id: 'complain', h: 'If you’re not happy', body: <p>Email <Mail subject="Privacy complaint" /> and say what went wrong. We’ll tell you we have your complaint within 30 days, look into it and tell you the result as soon as we can. You can also complain to the Information Commissioner’s Office (ico.org.uk) or your local data protection authority at any time.</p> },
+      { id: 'complain', h: 'If you’re not happy', body: <p>Email <Mail subject="Privacy complaint" /> and say what went wrong. We’ll tell you we have your complaint within 30 days, look into it and tell you the result as soon as we can. You can also complain to the Information Commissioner’s Office (ico.org.uk) or your local data protection authority at any time. In Hong Kong, see <a href="#hong-kong">If you’re in Hong Kong</a>.</p> },
+      { id: 'hong-kong', h: 'If you’re in Hong Kong', body: <>
+        <p>Hong Kong’s Personal Data (Privacy) Ordinance protects your information too. This part adds to the rest of this notice. In the words of that law, we’re the data user for your own account. For learners’ information, the teacher or school is the data user and we’re its data processor.</p>
+        <ul>
+          <li><b>What you need to give us.</b> A teacher account needs your name, your email address and, for now, an invitation. A learner needs a name and a way to sign in. Without these, we can’t make the account or open the class. Everything else, such as a picture, is your choice. If you leave it out, only the tool that uses it won’t work.</li>
+          <li><b>What we use it for, and who gets it.</b> Only what’s under <a href="#why">Why we use it</a>, and only the people and services under <a href="#see">Who can see it</a>.</li>
+          <li><b>No direct marketing.</b> We don’t use your information for direct marketing or give it to anyone else for theirs. If that ever changes, we’ll ask you first, and you can say no.</li>
+          <li><b>Kept outside Hong Kong.</b> Your information is stored in the United States and Singapore, as <a href="#where">Where it’s stored</a> explains. Our contracts with the services that handle it ask them to keep it safe.</li>
+          <li><b>Seeing it and putting it right.</b> You can ask if we have information about you, ask for a copy, and ask us to correct it. We aim to reply within one month, and always within 40 days. If we can’t do what you ask in that time, we’ll write to you and say why. A parent, or someone else with parental responsibility, can ask for a child under 18. We may need to check who they are first.</li>
+          <li><b>Who to ask.</b> Write to the ELT Suite privacy contact at <Mail subject="Privacy request (Hong Kong)" />{COMPANY ? `, or by post at ${COMPANY.address}` : ''}. If you’re a learner, ask your teacher or school first.</li>
+          <li><b>If something goes wrong.</b> If a security problem could harm you, we’ll tell you and Hong Kong’s Privacy Commissioner as soon as we can.</li>
+          <li><b>If you’re not happy.</b> Please tell us first, so we can try to put it right. You can also complain in writing to the Office of the Privacy Commissioner for Personal Data (pcpd.org.hk).</li>
+        </ul>
+      </> },
       { id: 'children', h: 'Children', body: <p>Some learners are children. They join a class only through a teacher or school. We don’t show them adverts, sell anything about them or build profiles of them for our own use. Teachers and schools decide whether a parent or carer needs to agree first.</p> },
       { id: 'changes', h: 'Changes to this notice', body: <p>When we change this notice, we update the date at the top. If a change matters to how your information is used, we’ll tell you in ELT Suite or by email first.</p> },
     ],
@@ -108,10 +121,11 @@ export const TRUST: TrustDoc[] = [
     ],
     sections: [
       { id: 'keep', h: 'What we keep', body: <ul><li>Your name, as your teacher typed it.</li><li>Your picture, if you choose one.</li><li>Your PIN or password, kept safe.</li><li>Your answers, recordings, posts and messages in your class.</li><li>What your teacher writes about your work, and when you were in class.</li><li>Your email address, if you add it.</li><li>If you join a lesson with a lesson code, the name you type and your answers. We delete them 30 days after the lesson.</li><li>In an online lesson, your teacher can see if your microphone and connection work. This goes when you leave the lesson.</li></ul> },
+      { id: 'need', h: 'What you need to give', body: <p>You need a name and a way to sign in, such as a PIN. Without them, you can’t join the class. Your picture and your email address are your choice. We keep your information on computers in the United States and Singapore.</p> },
       { id: 'recording', h: 'When a lesson is recorded', body: <p>Some teachers can record an online lesson. If your teacher does this, you see “This lesson is being recorded” in the call. The recording can have your voice and your camera in it. You can turn off your camera and microphone. Your teacher can watch it, and can share it with your class. We delete it after {RECORDING_DAYS} days.</p> },
       { id: 'see', h: 'Who can see it', body: <ul><li>Your teacher can see your work in the class.</li><li>Your classmates can see things you share with the class, such as board posts.</li><li>Your school can see your class.</li><li>A few people at ELT Suite can look if there is a problem to fix.</li><li>Other people can’t see your work, unless you or your teacher share it.</li></ul> },
       { id: 'ai', h: 'Computers that help', body: <p>Some activities use a computer helper (AI). For example, it can listen to your speaking and give tips. It gets only what it needs for that activity. AI can be wrong. Ask your teacher if you’re not sure.</p> },
-      { id: 'help', h: 'If you have a question', body: <p>Talk to your teacher. They can change your name, remove your work or ask us for help. You can ask to see what we keep about you. A parent or carer can ask your school too.</p> },
+      { id: 'help', h: 'If you have a question', body: <p>Talk to your teacher. They can change your name, remove your work or ask us for help. You can ask to see what we keep about you. If something is wrong, you can ask to change it. A parent or carer can ask your school too.</p> },
     ],
   },
   {
@@ -166,7 +180,7 @@ export const TRUST: TrustDoc[] = [
     short: ['If someone is in danger now, call 999 or your local emergency number.', 'Tell us about any worry. We look at safety reports before anything else.', 'Teachers and schools decide who joins a class and who can write to whom.', 'Young learners and adults use ELT Suite. We build it with children in mind.'],
     review: true,
     sections: [
-      { id: 'now', h: 'If someone is in danger now', body: <><p>Call 999 in the UK, or the emergency number where you are. Don’t wait for us.</p><ul><li>Children and young people in the UK can call <b>Childline</b> free on 0800 1111, at any time, or visit childline.org.uk.</li><li>Adults worried about a child in the UK can call the <b>NSPCC Helpline</b> on 0808 800 5000.</li><li>In another country, contact your local child protection service or the police.</li></ul></> },
+      { id: 'now', h: 'If someone is in danger now', body: <><p>Call 999 in the UK or Hong Kong, or the emergency number where you are. Don’t wait for us.</p><ul><li>Children and young people in the UK can call <b>Childline</b> free on 0800 1111, at any time, or visit childline.org.uk.</li><li>Adults worried about a child in the UK can call the <b>NSPCC Helpline</b> on 0808 800 5000.</li><li>In another country, contact your local child protection service or the police.</li></ul></> },
       { id: 'report', h: 'Tell us about a worry', body: <><p>Email <Mail subject="Safeguarding" />. Say what you saw, where it is and when it happened. You don’t need to be sure. Please don’t send pictures or videos that show harm to a child: tell us where they are.</p><p>When you tell us, we will:</p><ul><li>look at it before our other work</li><li>remove or lock what could cause harm, and stop an account if we need to</li><li>keep a record of what we find</li><li>tell the school, the police or child protection services when a child may be at risk.</li></ul><p>We keep what you tell us as private as we can. We can’t promise to keep it secret if someone may be in danger.</p></> },
       { id: 'we', h: 'What we do', body: <ul>
         <li>Learners join through their teacher or school, with a class or lesson code. There is no public list of learners.</li>
@@ -306,10 +320,19 @@ export const TRUST: TrustDoc[] = [
           <li><b>Other services.</b> You agree that we can use the services on <Link to="/services-we-use">Services we use</Link>. We update that page before we add or replace one, and email organisations that ask to be told. If you have a good reason to object, tell us. If we can’t find an answer, you can stop using ELT Suite. We have contracts with the services that handle learners’ information for us, asking for the same protection. We stay responsible to you for what they do.</li>
           <li><b>People’s rights.</b> We help you answer when someone asks to see, correct or delete their information. If they ask us, we pass it on to you.</li>
           <li><b>Security problems.</b> If learners’ information is lost, changed or seen by someone who shouldn’t see it, we tell you without undue delay and give you what we know, so you can meet your own duties.</li>
-          <li><b>Assessments.</b> We help you with data protection impact assessments, and with questions from the Information Commissioner’s Office.</li>
+          <li><b>Assessments.</b> We help you with data protection impact assessments, and with questions from a regulator, such as the Information Commissioner’s Office or Hong Kong’s Privacy Commissioner.</li>
           <li><b>When you leave.</b> You choose whether we return the information or delete it. We then delete our copies, unless the law asks us to keep them.</li>
           <li><b>Checks.</b> We give you what you need to see that we keep to these terms. We allow and help with an audit by you or someone you choose, at a time we agree together.</li>
         </ol>
+        <h3>If you teach in Hong Kong</h3>
+        <p>These terms also cover Hong Kong’s Personal Data (Privacy) Ordinance. In its words, you’re the data user and we’re your data processor. That means:</p>
+        <ul>
+          <li>We keep learners’ information only as long as we need it to provide ELT Suite to you, then delete it as set out above.</li>
+          <li>We protect it from being seen, used, changed, lost or deleted by accident or by someone who shouldn’t. We ask the same of the services we use.</li>
+          <li>We help you answer a request to see or correct information within the 40 days the law allows.</li>
+          <li>If there’s a security problem, we give you what you need to tell the people affected and the Privacy Commissioner.</li>
+          <li>You tell learners, or their parents, that their information is stored outside Hong Kong. You can use our <Link to="/privacy">Privacy notice</Link> to do this.</li>
+        </ul>
         <h3>What you agree to do</h3>
         <ul>
           <li>Have a lawful reason to use learners’ information, and tell learners, parents and carers how it’s used.</li>
