@@ -12,6 +12,6 @@ export type WorldFile = { make: (stage: Stage) => World; glow: [number, number, 
 export const WORLDS: Partial<Record<MiniKind, WorldFile>> = {
   bridge: { make: bridgeWorld, glow: [0.16, 0.45, 0.98], around: 0.2 },
   balloon: { make: balloonWorld, glow: [0.08, 0.4, 1], around: 0.2 },
-  fruit: { make: fruitWorld, glow: [0.14, 0.5, 0.95], around: 0.2 },
-  sort: { make: sortWorld, glow: [0.14, 0.5, 0.95], around: 0.2 },
+  fruit: { make: fruitWorld, glow: [0.08, 0.45, 1], around: 0.2 },
+  sort: { make: sortWorld, glow: [0.08, 0.45, 1], around: 0.2 },
 };

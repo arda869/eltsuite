@@ -36,8 +36,10 @@ test('the belt speeds up gently, never past five seconds, and gives long words l
   for (let i = 0; i < 40; i++) { const s = m.beltSeconds(i, 'chair'); assert.ok(s <= last && last - s < 0.5 || i === 0); assert.ok(s >= 5); last = s; }
   assert.equal(last, 5);
   assert.ok(m.beltSeconds(3, 'environmentally friendly') > m.beltSeconds(3, 'chair'));
-  assert.ok(m.beltAt(0, 10) > 0 && m.beltAt(0, 10) < 0.3);
-  assert.ok(Math.abs(m.beltAt(10, 10) - m.beltAt(0, 10)) < 1e-9, 'it comes round again');
+  // It comes in from the left, all of it can be read for most of the way, and it comes round again.
+  const far = (m.FIELD.w + 6.2) / 2 + 0.4, xs = Array.from({ length: 101 }, (_, i) => m.beltX(i / 10, 10, far));
+  assert.ok(xs[0] < -2 && xs[0] > -far); assert.ok(Math.abs(m.beltX(10, 10, far) - xs[0]) < 1e-9);
+  assert.ok(xs.filter((x) => Math.abs(x) <= m.FIELD.w * (0.5 - m.EDGE) - 3.1).length >= 55, 'readable for more than half of the way');
 });
 
 test('every balloon comes up within seven seconds, and two in a column are always half the way apart', () => {
@@ -46,6 +48,48 @@ test('every balloon comes up within seven seconds, and two in a column are alway
     assert.ok(first <= 7, `balloon ${i}: ${first}`);
   }
   for (let t = 5; t < 60; t += 0.37) for (const [a, b] of [[0, 2], [1, 3]]) { const d = Math.abs(m.riseAt(t, a) - m.riseAt(t, b)); assert.ok(Math.min(d, 1 - d) > 0.49, `${t}`); }
+});
+
+// A sign as it is seen: leaning, larger when it is nearer. The camera stands 15.39 from the middle of the frame.
+const seen = (p) => { const near = 15.39 / (15.39 - p.z - 0.1), c = Math.abs(Math.cos(p.lean)), s = Math.abs(Math.sin(p.lean)), w = (m.SIGN.w * c + m.SIGN.h * s) * p.size * near / 2, h = (m.SIGN.w * s + m.SIGN.h * c) * p.size * near / 2; return { l: p.x * near - w, r: p.x * near + w, b: p.y * near - h, t: p.y * near + h }; };
+const cover = (a, b) => a.l < b.r && b.l < a.r && a.b < b.t && b.b < a.t;
+const side = m.FIELD.w * (0.5 - m.EDGE), foot = m.FIELD.h * (0.5 - m.EDGE);
+const WORLDS = { balloon: { at: m.balloonAt, gone: m.balloonGone, won: m.dropAt }, fruit: { at: m.fruitAt, gone: m.fruitGone, won: m.catchAt } };
+const seeded = (n) => () => { n = (n + 0x6d2b79f5) | 0; let t = Math.imul(n ^ (n >>> 15), 1 | n); t ^= t + Math.imul(t ^ (t >>> 7), 61 | t); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+
+test('no sign comes near the edge of the frame or covers another, for whole words played from many seeds', () => {
+  for (const [name, world] of Object.entries(WORLDS)) for (const calm of [false, true]) for (let seed = 1; seed <= 150; seed++) {
+    const rnd = seeded(seed), order = [0, 1, 2, 3].sort(() => rnd() - 0.5), right = order[0], wrongs = order.slice(1, 1 + Math.floor(rnd() * 3));
+    // When each is pressed: some wrong ones first, then the right one, each while it can be seen.
+    const visible = (i, t) => { const p = world.at(t, i, calm); return p && Math.abs(p.y) < 4.4; };
+    let t0 = rnd() * 30; const begin = Math.max(0, t0 - 3), pressed = new Map();
+    for (const i of [...wrongs, right]) { t0 += 0.2 + rnd() * 2; while (!visible(i, t0)) t0 += 0.05; pressed.set(i, t0); }
+    const end = pressed.get(right);
+    for (let t = begin; t < end + 2; t += 1 / 30) {
+      const signs = [];
+      for (let i = 0; i < m.PICKS; i++) {
+        const own = pressed.get(i), went = i === right ? Infinity : Math.min(own ?? Infinity, end);
+        let p, free = false;
+        if (i === right && t > end) p = world.won(world.at(end, i, calm), t - end, calm);
+        else if (t > went) { const q = t - went; free = true; p = q < 1.2 ? world.at(went, i, calm) : null; if (p) p = calm ? { ...p, size: Math.max(0.001, 1 - q * 2.5) } : world.gone(p, q); } else p = world.at(t, i, calm);
+        if (!p) continue;
+        const b = seen(p); if (b.t < -5 || b.b > 5) continue;
+        const where = () => `${name}${calm ? ' calm' : ''}, seed ${seed}, sign ${i}, ${t.toFixed(2)} s: ${JSON.stringify(b)}`;
+        if (!free && (b.l < -side || b.r > side)) assert.fail(`near a side: ${where()}`);
+        if (calm && !free && (b.b < -foot || b.t > foot)) assert.fail(`near the top or foot: ${where()}`);
+        for (const o of signs) if (cover(b, o.b)) assert.fail(`covers sign ${o.i} (${JSON.stringify(o.b)}): ${where()}`);
+        signs.push({ i, b });
+      }
+    }
+  }
+});
+
+test('a balloon is never over the word of another one', () => {
+  for (const calm of [false, true]) for (let t = 0; t < 40; t += 0.05) for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) {
+    const a = m.balloonAt(t, i, calm), b = m.balloonAt(t, j, calm); if (i === j || !a || !b) continue;
+    const high = calm ? 3.1 : 5.55, half = calm ? 0.95 : 1.7, bag = { l: a.x - half, r: a.x + half, b: a.y, t: a.y + high };
+    assert.ok(!cover(bag, seen(b)), `${calm} ${t} ${i} ${j}`);
+  }
 });
 
 test('one fruit at a time flies in each column, every one of them comes, and it lingers at the top', () => {

@@ -1,14 +1,14 @@
 import * as T from 'three';
-import { beltAt, beltSeconds, groupAt, groupsOf } from '../more';
+import { beltSeconds, beltX, FIELD, groupAt, groupsOf } from '../more';
 import { mix, wordsOf } from '../rules';
 import type { Hit, World } from '../world';
 import { at, clamp, COLOURS, ease, group, mesh, type V3 } from './kit';
-import { FIELD, hitOf, stand, teller } from './pick';
+import { hitOf, stand, teller } from './pick';
 import type { Stage } from './stage';
 
 // Speed sort: a parcel with a word comes along the belt, and goes to the truck of its group.
 
-const TRUCK = [COLOURS[0], COLOURS[3], COLOURS[2], COLOURS[1]], BELT = 2.55, PARCEL = { w: 6.6, h: 1.84 };
+const TRUCK = [COLOURS[0], COLOURS[3], COLOURS[2], COLOURS[1]], BELT = 2.36, PARCEL = { w: 6.2, h: 1.84 };
 
 export function sortWorld(stage: Stage): World {
   const { kit, scene, api } = stage, words = wordsOf(api.game), groups = groupsOf(api.game.items).slice(0, 4), n = groups.length;
@@ -27,7 +27,7 @@ export function sortWorld(stage: Stage): World {
   stage.light('#fff0d8', 3, [-5, 11, 11], '#d9ecff', '#d7b98f', 1.1, 12);
 
   // The yard the trucks stand in: two rows, the nearer one lower.
-  const rows = Math.ceil(n / 2), rowY = rows === 1 ? [-4.3] : [-1.75, -4.75], tall = rows === 1 ? 3.6 : 2.7, wide = n === 1 ? 7 : 6.35;
+  const rows = Math.ceil(n / 2), rowY = rows === 1 ? [-4.1] : [-1.5, -4.45], tall = rows === 1 ? 3.6 : 2.7, wide = 5.66;
   const grass = kit.mat('#8fcf7a', { rough: 1, coat: 0 }), road = kit.mat('#737893', { rough: 0.9, coat: 0 }), line = kit.mat('#fff2d8', { rough: 1, coat: 0 });
   rowY.forEach((y, r) => {
     const z = r - rows + 1, near = r === rows - 1;
@@ -36,8 +36,20 @@ export function sortWorld(stage: Stage): World {
   });
   for (let i = -9; i <= 9; i++) { const b = kit.bake(i % 2 ? kit.tree('#58b95a', 1) : kit.pine('#3da577', 1)); b.scale.setScalar(1.7); scene.add(at(b, i * 2.5, rowY[0] - 0.1, -3.4)); }
 
-  scene.add(kit.grass(kit.fine ? 900 : 400, () => [kit.rr(-14, 14), rowY[rows - 1], kit.rr(1.4, 11)], '#79bf63'));
-  for (let i = 0; i < 26; i++) scene.add(at(kit.bake(kit.flower(['#ff6f9f', '#ffffff', '#ffd23e', '#9d86ff'][i % 4], 1.3)), kit.rr(-11, 11), rowY[rows - 1], kit.rr(1.6, 9)));
+  scene.add(kit.grass(kit.fine ? 900 : 400, () => { const z = kit.rr(1.4, 9.4); return [kit.rr(-14, 14), rowY[rows - 1], z < 5.4 ? z : z + 2.3]; }, '#79bf63'));
+  for (let i = 0; i < 40; i++) scene.add(at(kit.bake(kit.flower(['#ff6f9f', '#ffffff', '#ffd23e', '#9d86ff'][i % 4], 1.3)), i % 2 ? kit.rr(-10, 10) : kit.rr(-3, 3), rowY[rows - 1], i % 2 ? kit.rr(1.6, 5.2) : kit.rr(8, 10.5)));
+  // What a tall phone shows above and below the frame: balloons and clouds, and a street with small cars.
+  for (let i = 0; i < 7; i++) { const c = at(kit.cloud(cm, kit.rr(2.8, 4.6), 7), [-11, 12, 2, -16, 15, -5, 9][i], 25 + i * 4, -46); clouds.push(c); scene.add(c); }
+  for (const [x, y, z, s, c] of [[-7, 13.5, -34, 1.5, '#ff5f6d'], [9, 19, -40, 1.7, '#ffa62b'], [-9, 30, -44, 1.6, '#a066ff'], [5, 38, -46, 1.5, '#35c26b']] as [number, number, number, number, string][]) { const b = group(mesh(kit.sph, kit.toy(c), 0, 0, 0, [1.15, 1.35, 1.15]), mesh(kit.cone(0.34, 0.5), kit.toy(c), 0, -1.35, 0), mesh(kit.box(0.5, 0.4, 0.5, 0.1), kit.mat('#a86c3e'), 0, -2, 0)); b.children[1].rotation.x = Math.PI; b.scale.setScalar(s); at(b, x, y, z); clouds.push(b); scene.add(b); }
+  const low = rowY[rows - 1]; scene.add(mesh(kit.box(90, 0.06, 1.9, 0.02), road, 0, low + 0.02, 6.6)); for (let i = -14; i <= 14; i++) scene.add(mesh(kit.box(0.6, 0.02, 0.07, 0.01), line, i * 1.6, low + 0.06, 6.6));
+  // Two who wait to cross, and bushes.
+  const near = (['bunny', 'cat'] as const).map((ears, i) => { const p = kit.pal({ ears, body: ['#ffd34f', '#ff8a5c'][i], belly: '#fff6ea', scarf: ['#2f9bff', '#35c26b'][i] }); p.scale.setScalar(0.72); p.arms(i ? 'cheer' : 'up'); scene.add(at(p, [-1.35, 0.95][i], low, 8.1)); return p; });
+  const leaf = kit.mat('#5fb95c', { rough: 0.8, coat: 0, sheen: '#eaffc4' }); for (const [x, z, s] of [[-2.3, 8.6, 0.5], [2.2, 8.4, 0.55], [-0.4, 9.9, 0.4], [1.9, 5, 0.5], [-2.6, 4.7, 0.55], [6, 5, 0.6], [-6.4, 5.2, 0.6]]) scene.add(kit.bake(group(mesh(kit.sph, leaf, x, low + s * 0.5, z, s), mesh(kit.sph, leaf, x + s * 0.8, low + s * 0.35, z, s * 0.7), mesh(kit.sph, leaf, x - s * 0.8, low + s * 0.4, z + 0.05, s * 0.75))));
+  const cars = ([['#ff6fb5', 1, 6.15], ['#ffa62b', 1, 6.15], ['#16c2c2', -1, 7.05], ['#a066ff', -1, 7.05]] as [string, number, number][]).map(([c, dir, z], i) => {
+    const g = group(mesh(kit.box(1.25, 0.34, 0.62, 0.12), kit.toy(c), 0, 0.33, 0), mesh(kit.box(0.68, 0.34, 0.54, 0.13), kit.mat('#d6f1ff', { rough: 0.15 }), -0.06, 0.6, 0), mesh(kit.box(0.6, 0.07, 0.5, 0.03), kit.toy(c), -0.06, 0.79, 0));
+    for (const x of [-0.38, 0.38]) { const w = mesh(kit.cyl(0.16, 0.16, 0.7, 18), kit.mat('#2f3146'), x, 0.17, 0); w.rotation.x = Math.PI / 2; g.add(w); }
+    const b = kit.bake(g); b.rotation.y = dir > 0 ? 0 : Math.PI; at(b, [-1.2, 0.9, 5, -4.4][i], low + 0.05, z, b.rotation.y); scene.add(b); return { b, dir, x: [-1.2, 0.9, 5, -4.4][i] };
+  });
   // The belt goes on past the edges of the picture.
   const grey = kit.mat('#4b4f66', { rough: 0.7 }), rib = kit.mat('#7c82a3'), belt = group(mesh(kit.box(90, 0.42, 1.5, 0.18), grey), mesh(kit.box(90, 0.24, 1.62, 0.1), kit.toy('#ffc94a'), 0, -0.3, 0)), ribs = new T.Group();
   for (let i = -30; i <= 30; i++) ribs.add(mesh(kit.box(0.1, 0.1, 1.42, 0.03), rib, i * 1.1, 0.19, 0));
@@ -45,8 +57,8 @@ export function sortWorld(stage: Stage): World {
   for (const x of [-21, -7.2, 7.2, 21]) scene.add(mesh(kit.box(0.5, 6, 0.5, 0.1), kit.mat('#ff8f5c'), x, BELT - 3.2, -1.5));
 
   const trucks = groups.map((name, i) => {
-    const r = Math.floor(i / 2), alone = r === rows - 1 && n % 2 === 1, x = alone ? 0 : (i % 2 ? 1 : -1) * 3.33, col = TRUCK[i], wheel = 0.36, base = wheel * 1.5, cab = 1.45, bed = wide - cab - 0.12, side = Math.max(1.84, tall - 0.95);
-    const g = group(), left = -wide / 2, board = kit.sign({ w: bed - 0.12, h: side - 0.12, wood: '#fffaf0', edge: col, ink: '#2c2350' }); board.say(name); board.position.set(left + bed / 2, base + side / 2, 0.62);
+    const r = Math.floor(i / 2), alone = r === rows - 1 && n % 2 === 1, x = alone ? 0 : (i % 2 ? 1 : -1) * 3.08, col = TRUCK[i], wheel = 0.36, base = wheel * 1.5, cab = 1.45, bed = wide - cab - 0.12, side = Math.max(1.84, tall - 0.95);
+    const g = group(), left = -wide / 2, board = kit.sign({ w: bed - 0.12, h: side - 0.12, wood: '#fffaf0', edge: col, ink: '#1d1440' }); board.say(name); board.position.set(left + bed / 2, base + side / 2, 0.62);
     g.add(mesh(kit.box(wide * 0.98, 0.24, 1.1, 0.08), kit.mat('#3b3e55'), 0, base - 0.05, 0), board, mesh(kit.box(bed, side * 0.94, 0.12, 0.05), kit.toy(col), left + bed / 2, base + side / 2, -0.55), mesh(kit.box(0.12, side * 0.94, 1.15, 0.05), kit.toy(col), left + 0.06, base + side / 2, 0));
     const ch = side * 1.04, cx = wide / 2 - cab / 2, glass = 0.92, driver = kit.pal({ body: ['#ffb35c', '#ff8fb8', '#7a8dff', '#ffd34f'][i], belly: '#fff3e2', ears: (['cat', 'bunny', 'bear', 'horn'] as const)[i] });
     g.add(mesh(kit.box(cab, ch, 1.2, 0.26), kit.toy(col), cx, base + ch / 2, 0), mesh(kit.box(cab * 0.78, glass, 0.1, 0.05), kit.mat('#d6f1ff', { rough: 0.15 }), cx, base + ch * 0.66, 0.59), mesh(kit.sph, kit.mat('#fff7cf', { glow: '#ffe28a', glowBy: 1.2 }), wide / 2 - 0.05, base + 0.34, 0.36, 0.15));
@@ -55,7 +67,7 @@ export function sortWorld(stage: Stage): World {
     const z = (r - rows + 1) * 1.6; g.position.set(x, rowY[r] + 0.06, z); scene.add(g);
     return { g, name, x, y: rowY[r] + 0.06, z, driver, wheels, load: new T.Vector3(x - cab / 2, rowY[r] + base + side * 0.95, z - 0.1), mid: base + side / 2, h: side + 0.5, bump: 0, shake: 0 };
   });
-  const sign = kit.sign({ w: PARCEL.w - 0.12, h: PARCEL.h - 0.12, wood: '#fffaf0', edge: '#8b5cf0', ink: '#2c2350' }), parcel = group(mesh(kit.box(PARCEL.w, PARCEL.h, 1, 0.12), kit.mat('#dba468', { rough: 0.85 })), sign); sign.position.z = 0.5;
+  const sign = kit.sign({ w: PARCEL.w - 0.12, h: PARCEL.h - 0.12, wood: '#fffaf0', edge: '#8b5cf0', ink: '#1d1440' }), parcel = group(mesh(kit.box(PARCEL.w, PARCEL.h, 1, 0.12), kit.mat('#dba468', { rough: 0.85 })), sign); sign.position.z = 0.5;
   for (const s of [-1, 1]) parcel.add(mesh(kit.box(0.42, PARCEL.h * 1.03, 0.8, 0.05), kit.toy('#ff6f91'), s * PARCEL.w * 0.38, 0, -0.15)); parcel.visible = false; scene.add(parcel);
   const confetti = kit.confetti(24); scene.add(confetti);
 
@@ -65,7 +77,7 @@ export function sortWorld(stage: Stage): World {
   let trip: { to: number; from: V3; q: number; ok: boolean } | null = null;
   const tell = teller(stage);
   stand(stage);
-  const onBelt = (): V3 => [api.calm ? 0 : (beltAt(now - since, seconds) - 0.5) * (FIELD.w + PARCEL.w * 1.1), BELT + 0.21 + PARCEL.h / 2, 0];
+  const onBelt = (): V3 => [api.calm ? 0 : beltX(now - since, seconds, (FIELD.w + PARCEL.w) / 2 + 0.4), BELT + 0.21 + PARCEL.h / 2, 0];
   const right = () => groupAt(groups, words[index].c);
   const send = (to: number, ok: boolean) => { if (trucks[to]) { trip = { to, from: parcel.position.toArray() as V3, q: 0, ok }; held = null; api.sound('hop'); } };
   const hits = () => {
@@ -113,7 +125,7 @@ export function sortWorld(stage: Stage): World {
             if (back >= 1) trip = null;
           }
         } else { const [x, y, z] = held ?? onBelt(), s = held ? 1 : Math.min(1, dt * 14); parcel.position.x = held ? x : Math.abs(parcel.position.x - x) > 6 ? x : parcel.position.x + (x - parcel.position.x) * s; parcel.position.y += (y - parcel.position.y) * s; parcel.position.z += (z - parcel.position.z) * s; parcel.scale.setScalar(held ? 0.86 : 1); parcel.rotation.z = held && move ? Math.sin(t * 9) * 0.02 : 0; }
-        if (move) ribs.position.x = ((t * (FIELD.w + PARCEL.w)) / seconds) % 1.1;
+        if (move) { const x = beltX(now - since, seconds, (FIELD.w + PARCEL.w) / 2 + 0.4); ribs.position.x = x - Math.round(x / 1.1) * 1.1; }
       }
       trucks.forEach((k, i) => {
         k.shake = Math.max(0, k.shake - dt); if (k.bump > 0.15) k.bump = Math.max(0, k.bump - dt * 1.6);
@@ -121,6 +133,8 @@ export function sortWorld(stage: Stage): World {
         if (api.calm) return;
         k.g.position.set(k.x + Math.sin(k.shake * 40) * k.shake * 0.22, k.y + (k.bump > 0.15 ? Math.abs(Math.sin(k.bump * 9)) * 0.22 * k.bump : k.bump * 0.5) + Math.sin(t * 13 + i) * 0.008, k.z);
       });
+      if (!api.calm) near.forEach((p, i) => { p.rotation.z = Math.sin(t * 1.6 + i * 2) * 0.07; });
+      if (!api.calm) cars.forEach((c) => { const w = 13, x = c.x + c.dir * t * 1.1 + w / 2; c.b.position.x = (((x % w) + w) % w) - w / 2; });
       if (!api.calm) clouds.forEach((o, i) => { o.position.x += dt * 0.06 * (i % 2 ? 1 : -1); });
       hits();
     },

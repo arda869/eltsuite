@@ -28,12 +28,23 @@ export function sortProblem(items: MiniItem[]): string {
  * never less than five. Longer words get longer. */
 export const beltSeconds = (done: number, word: string) => Math.max(5, 11 - done * 0.4) + Math.min(3, Math.max(0, word.length - 8) * 0.2);
 
-// Balloon pop and Fruit catch ------------------------------------------------------------
+// The frame, and what moves in it ---------------------------------------------------------
 //
 // Everything that moves is worked out from the time since the word came, so two devices showing the same copy show
-// the same moment. Four at most are on their way, in two columns, so words stay large on a phone.
+// the same moment. Four words at most are on their way, in two columns, so they stay large on a phone. No sign comes
+// nearer the sides of the frame than EDGE, and no sign ever covers another one (test/minigames-more.test.mjs).
 
-export const PICKS = 4;
+/** The frame in world units: it stands facing the viewer, its middle at 0, 0. */
+export const FIELD = { w: 40 / 3, h: 10 };
+/** The part of the frame's width kept free at each side. */
+export const EDGE = 0.03;
+/** A sign with its border, how far each column is from the middle, and how many words there are at once. */
+export const SIGN = { w: 5.32, h: 1.96 }, LANE = 3.38, PICKS = 4;
+/** Where a sign is: its middle, how near the viewer, how it leans, and its size. */
+export type Place = { x: number; y: number; z: number; lean: number; size: number };
+const column = (i: number) => (i % 2 ? 1 : -1) * LANE;
+const part = (v: number) => Math.min(1, Math.max(0, v)), smooth = (v: number) => { const k = part(v); return k * k * (3 - 2 * k); };
+
 /** Seconds for a balloon to rise from below the picture to above it. */
 export const RISE = 12;
 /** How far up balloon i is, 0 (just below the picture) to 1 (just above it), or null before it first comes up. The
@@ -42,6 +53,23 @@ export function riseAt(t: number, i: number): number | null {
   const k = t / RISE + [0.55, 0.38, 0.05, -0.12][i % PICKS];
   return k < 0 ? null : k % 1;
 }
+export function balloonAt(t: number, i: number, calm = false): Place | null {
+  if (calm) return { x: column(i), y: i < 2 ? 1.05 : -3.55, z: 0, lean: 0, size: 1 };
+  const k = riseAt(t, i);
+  return k === null ? null : { x: column(i) + Math.sin(t * 0.7 + i * 1.9) * 0.12, y: -10.4 + k * 16.6, z: 0, lean: Math.sin(t * 0.9 + i * 2.3) * 0.028, size: 1 };
+}
+/** A balloon that is let go, q seconds later: up from the upper half, down into the clouds from the lower one, so it
+ * never meets the other one of its column. */
+export const balloonGone = (p: Place, q: number): Place => ({ ...p, y: p.y + (p.y > 0 ? 1 : -1) * (2 * q + 16 * q * q), z: -Math.min(1.5, q * 4), lean: p.lean + Math.sin(q * 26) * 0.08 * Math.max(0, 1 - q * 1.6) });
+/** Where the word of the burst balloon comes down to. */
+export const LANDED = -1.4;
+/** How far down the parachute is, 0 to 1, q seconds after the burst. */
+export const dropped = (q: number, calm = false) => part((q - 0.2) / (calm ? 0.5 : 1.15));
+export function dropAt(p: Place, q: number, calm = false): Place {
+  const f = dropped(q, calm), k = smooth(f), y = Math.min(3.4, Math.max(-3.6, p.y));
+  return { x: p.x * (1 - k) + (calm ? 0 : -Math.sign(p.x) * Math.sin(f * Math.PI * 2) * 0.2), y: y + (LANDED - y) * k, z: 0.6 * k, lean: calm ? 0 : Math.sin(q * 5.2) * 0.1 * (1 - f) * part(f * 4), size: 1 - k * 0.42 };
+}
+
 /** Seconds a fruit is in the air. Its column is empty for as long again, less a moment, and the other fruit of the
  * column flies then. */
 export const FLIGHT = 4.6;
@@ -55,9 +83,30 @@ export function flightAt(t: number, i: number): number | null {
 /** Where a fruit is on its way: x from 0 to 1 along the throw, h its height, 1 at the top. It lingers near the top,
  * so its word can be read. */
 export function arcAt(k: number): { x: number; h: number } {
-  const s = Math.min(1, Math.max(0, k)) * 2 - 1, slow = Math.sign(s) * Math.pow(Math.abs(s), 1.6);
+  const s = part(k) * 2 - 1, slow = Math.sign(s) * Math.pow(Math.abs(s), 1.6);
   return { x: (slow + 1) / 2, h: 1 - slow * slow };
 }
+/** The sign of fruit i. The fruit itself stands above it. */
+export function fruitAt(t: number, i: number, calm = false): Place | null {
+  if (calm) return { x: column(i), y: i < 2 ? 1.35 : -3.3, z: 0, lean: 0, size: 1 };
+  const k = flightAt(t, i);
+  if (k === null) return null;
+  const a = arcAt(k), side = i % 2 ? 1 : -1;
+  return { x: column(i) + side * (0.05 - a.x * 0.1), y: -9 + a.h * (9 + (i < 2 ? 1.4 : 0.6)), z: 0, lean: (0.5 - a.x) * side * 0.12, size: 1 };
+}
+/** A fruit nobody wants drops into the grass. */
+export const fruitGone = (p: Place, q: number): Place => ({ ...p, y: p.y + 0.6 * q - 24 * q * q, lean: p.lean + (p.x > 0 ? -1 : 1) * Math.min(0.5, q * q * 3) });
+/** How near the basket a caught fruit is, 0 to 1, and where its word is then. */
+export const caughtBy = (q: number, calm = false) => part(q / (calm ? 0.4 : 0.85));
+export const BASKET = -2.3;
+export function catchAt(p: Place, q: number, calm = false): Place {
+  const k = caughtBy(q, calm), e = k * k * (2 - k), y = Math.min(1.6, Math.max(-3, p.y)), up = smooth((q - (calm ? 0.4 : 0.85)) / 0.3);
+  return { x: p.x * (1 - e), y: y + (BASKET - y) * e + (calm ? 0 : Math.sin(k * Math.PI) * 1.6) + up * 1.35, z: 1.2 * e, lean: calm ? 0 : p.lean * (1 - k), size: 1 - e * 0.45 };
+}
 
-/** How far along the belt a word is, 0 to 1, and round again. It comes in a little way at once. */
-export const beltAt = (t: number, seconds: number) => (Math.max(0, t) / seconds + 0.16) % 1;
+/** Where the word is on the belt, from the middle of the frame. It comes in, slows down while all of it can be read,
+ * leaves, and comes round again. */
+export function beltX(t: number, seconds: number, far: number): number {
+  const s = ((Math.max(0, t) / seconds + 0.12) % 1) * 2 - 1;
+  return far * (0.24 * s + 0.76 * s * s * s);
+}

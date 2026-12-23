@@ -1,13 +1,13 @@
 import * as T from 'three';
-import { arcAt, flightAt } from '../more';
+import { BASKET, catchAt, caughtBy, fruitAt, fruitGone, SIGN } from '../more';
 import type { World } from '../world';
-import { at, clamp, group, mesh, type Kit, type V3 } from './kit';
-import { pickWorld, type Choice } from './pick';
+import { at, clamp, group, mesh, type Kit } from './kit';
+import { pickWorld, put, type Choice } from './pick';
 import type { Stage } from './stage';
 
 // Fruit catch: fruit is tossed up in an orchard, each with a word. The right one is caught in the basket.
 
-const SIGN = { w: 5.6, h: 1.84 }, LANE = 3.72, SIZE = 1.4;
+const SIZE = 1.4, OVER = 1.62;
 const FRUIT = [{ c: '#ff4d5a', k: 'apple' }, { c: '#ffa21f', k: 'orange' }, { c: '#a9cf35', k: 'pear' }, { c: '#8d5bd8', k: 'plum' }] as const;
 
 function fruit(kit: Kit, { c, k }: (typeof FRUIT)[number]) {
@@ -46,53 +46,48 @@ export function fruitWorld(stage: Stage): World {
   const cm = kit.cloudMat('#fffaf0'), clouds = ([[-12, 9, -40, 3.6], [10, 12, -44, 4], [0, 17, -46, 3], [-16, 21, -48, 4]] as [number, number, number, number][]).map(([x, y, z, w]) => at(kit.cloud(cm, w, 7), x, y, z)); scene.add(...clouds);
   stage.light('#fff0cc', 3.2, [-6, 11, 9], '#cfeaff', '#8dbb5a', 1.05, 12);
 
+  // What a tall phone shows above and below the frame: a rainbow and high clouds, and the near end of the orchard.
+  ['#ff6f6f', '#ffb14a', '#ffe25a', '#6fd37a', '#5aa9ff', '#a583ff'].forEach((c, i) => { const o = mesh(kit.keep(new T.TorusGeometry(31 - i * 1.15, 0.6, 8, 90, Math.PI)), kit.mat(c, { rough: 1, coat: 0, opacity: 0.55, glow: c, glowBy: 0.25 }), 4, -4, -58); o.castShadow = o.receiveShadow = false; scene.add(o); });
+  for (let i = 0; i < 7; i++) { const c = at(kit.cloud(cm, kit.rr(2.8, 4.6), 7), [-12, 11, 1, -17, 15, -6, 8][i], 25 + i * 4, -46); clouds.push(c); scene.add(c); }
+  const crate = (x: number, z: number, ry: number, what: number) => {
+    const wood = kit.mat('#c98a4f', { rough: 0.85 }), g = group();
+    for (let i = 0; i < 3; i++) for (const s of [-1, 1]) g.add(mesh(kit.box(1.3, 0.2, 0.08, 0.03), wood, 0, 0.14 + i * 0.24, s * 0.42), mesh(kit.box(0.08, 0.2, 0.84, 0.03), wood, s * 0.62, 0.14 + i * 0.24, 0));
+    for (let i = 0; i < 8; i++) g.add(mesh(kit.ball, kit.toy([FRUIT[0].c, FRUIT[1].c, FRUIT[3].c][what]), -0.42 + (i % 4) * 0.28, 0.66 + (i % 3) * 0.05, i < 4 ? -0.18 : 0.16, 0.19));
+    const b = kit.bake(g); b.rotation.y = ry; b.position.set(x, high(x, z), z); return b;
+  };
+  scene.add(crate(-2.2, 6.4, 0.3, 0), crate(2.5, 7.3, -0.35, 1), crate(-1.4, 9.4, -0.1, 2));
+  const mate = kit.pal({ body: '#ff8fb8', belly: '#fff0f6', ears: 'bunny' }); mate.scale.setScalar(0.95); mate.arms('cheer'); scene.add(at(mate, 0.4, high(0.4, 6.2), 6.2, -0.2));
   // The one with the basket, held up over the head.
   const hero = kit.pal({ body: '#5a8dff', belly: '#e6eeff', ears: 'bear', scarf: '#ff6f91' }); hero.scale.setScalar(1.3); hero.arms('up');
   const weave = kit.mat('#cf9354', { rough: 0.85 }), band = kit.mat('#9c6436', { rough: 0.8 }), basket = group(mesh(kit.cyl(0.98, 0.76, 0.9, 40), weave, 0, 0.45, 0));
   for (let i = 0; i < 4; i++) { const r = mesh(kit.ring(0.79 + i * 0.06, 0.045), band, 0, 0.1 + i * 0.23, 0); r.rotation.x = Math.PI / 2; basket.add(r); }
   const rim = mesh(kit.ring(1, 0.09), band, 0, 0.92, 0); rim.rotation.x = Math.PI / 2; const inside = mesh(kit.keep(new T.CircleGeometry(0.97, 40)), kit.mat('#5c351c', { rough: 1, coat: 0 }), 0, 0.915, 0); inside.rotation.x = -Math.PI / 2; basket.add(rim, inside);
   const kept = FRUIT.map((f, i) => { const o = fruit(kit, f); o.scale.setScalar(0.36); o.position.set([-0.42, 0.36, -0.02, 0.1][i], 0.95, [0.1, 0.16, -0.3, 0.3][i]); o.rotation.z = [0.4, -0.3, 0.1, -0.2][i]; o.visible = false; basket.add(o); return o; });
-  const team = group(hero, basket), ground = high(0, 0.4); basket.position.y = 1.62; basket.scale.setScalar(0.84); team.position.set(0, ground, 0.4); scene.add(team);
+  const team = group(hero, basket), ground = high(0, -0.3); basket.position.y = 1.62; basket.scale.setScalar(0.84); team.position.set(0, ground, -0.3); scene.add(team);
 
   const picks: (Choice & { f: T.Group })[] = FRUIT.map((k, i) => {
-    const sign = kit.sign({ ...SIGN, wood: '#fffaf0', edge: k.c, ink: '#3b2a1e' }), f = fruit(kit, k);
-    sign.position.set(0, -0.8, 0); f.position.set(0, 0.85, -1.5);
+    const sign = kit.sign({ w: SIGN.w - 0.12, h: SIGN.h - 0.12, wood: '#fffaf0', edge: k.c, ink: '#26160c' }), f = fruit(kit, k);
+    f.position.set(0, OVER, -1.5);
     const g = group(f, sign); g.visible = false; scene.add(g); return { i, g, sign, f };
   });
   const confetti = kit.confetti(); scene.add(confetti);
-  let from: V3 | null = null, cheer = 0, sad = 0, landed = false;
+  let cheer = 0, sad = 0, landed = false;
 
   return pickWorld(stage, {
     picks,
-    move: (raw, t, calm) => {
-      const q = raw as (typeof picks)[number];
-      const s = q.i % 2 ? 1 : -1; q.g.scale.setScalar(1);
-      if (calm) { q.g.position.set(s * LANE, q.i < 2 ? 2.35 : -2.5, 0); q.g.rotation.z = 0; return true; }
-      const k = flightAt(t, q.i);
-      if (k === null) return false;
-      const a = arcAt(k), up = q.i < 2 ? 2.35 : 1.5;
-      q.g.position.set(s * (LANE + 0.06 - a.x * 0.12), -8.2 + a.h * (8.2 + up), 0); q.g.rotation.z = (a.x - 0.5) * -s * 0.16;
-      q.f.rotation.y = t * 0.8;
-      return true;
-    },
-    // Down into the grass, and it does not come back.
-    leave: (q, s, dt) => { if (api.calm) { q.g.scale.setScalar(Math.max(0.001, 1 - s * 2)); return; } q.g.position.y -= dt * (s < 0.12 ? -3 : 3 + s * 20); q.g.rotation.z += dt * (q.i % 2 ? -1.5 : 1.5) * Math.min(1, s * 4); },
-    won: (raw, s, dt) => {
-      const q = raw as (typeof picks)[number];
-      if (!from) { from = [q.g.position.x, clamp(q.g.position.y, -3, 3.4), q.g.position.z]; landed = false; }
-      const k = clamp(s / (api.calm ? 0.4 : 0.85), 0, 1), e = k * k * (2 - k), lift = Math.sin(k * Math.PI) * (api.calm ? 0 : 2.1), to = ground + 2.7;
-      q.g.position.set(from[0] * (1 - e), from[1] + (to - from[1]) * e + lift, 1.6 * e); q.g.rotation.z = api.calm ? 0 : (1 - k) * Math.sin(k * 9) * 0.12;
-      const size = 1 - e * 0.45; q.f.scale.setScalar(SIZE * size * (1 - e * 0.35)); q.f.rotation.y += dt * 5;
-      // The word stands over the basket for a moment.
-      q.sign.scale.setScalar(size); q.sign.position.set(0, -0.8 + e * 1.5, 0);
+    at: (t, i, calm) => { picks[i].f.rotation.y = calm ? 0.4 : t * 0.8; picks[i].f.scale.setScalar(calm ? SIZE * 0.85 : SIZE); return fruitAt(t, i, calm); },
+    gone: fruitGone,
+    won: (raw, was, q, dt) => {
+      const p = raw as (typeof picks)[number], k = caughtBy(q, api.calm);
+      put(p.g, catchAt(was, q, api.calm)); p.f.scale.setScalar(SIZE * (1 - k * 0.3)); p.f.rotation.y += dt * 5;
       if (k >= 1) {
-        if (!landed) { landed = true; cheer = 1; api.sound('word'); const free = kept.find((o) => !o.visible); if (free) free.visible = true; if (!api.calm) confetti.at(0, ground + 3.2, 1.4, 1); }
-        q.f.visible = false;
+        if (!landed) { landed = true; cheer = 1; api.sound('word'); const free = kept.find((o) => !o.visible); if (free) free.visible = true; if (!api.calm) confetti.at(0, BASKET + 1.6, 1.8, 1); }
+        p.f.visible = false;
       }
     },
-    fresh: () => { from = null; picks.forEach((q) => { q.f.visible = true; q.f.scale.setScalar(SIZE); q.sign.scale.setScalar(1); q.sign.position.set(0, -0.8, 0); q.g.rotation.z = 0; q.g.scale.setScalar(1); }); },
+    fresh: () => { landed = false; picks.forEach((p) => { p.f.visible = true; p.f.scale.setScalar(SIZE); }); },
     oops: () => { sad = 0.9; },
-    gone: () => api.sound('hop'),
+    got: () => api.sound('hop'),
     tick: (dt, t) => {
       confetti.tick(dt); cheer = Math.max(0, cheer - dt); sad = Math.max(0, sad - dt);
       hero.blink((t % 4.7) < 0.13 ? 0.12 : sad ? 0.55 : 1);
@@ -100,6 +95,7 @@ export function fruitWorld(stage: Stage): World {
       if (api.calm) return;
       const squash = cheer ? Math.sin(cheer * 16) * 0.07 * cheer : 0;
       team.position.y = ground + (cheer ? Math.abs(Math.sin(cheer * 8)) * 0.24 : 0); team.scale.set(1 - squash, 1 + squash, 1); team.rotation.z = sad ? Math.sin(sad * 22) * 0.08 : Math.sin(t * 1.7) * 0.03;
+      mate.rotation.z = Math.sin(t * 1.5) * 0.07; mate.blink((t + 1.6) % 4.4 < 0.13 ? 0.12 : 1);
       clouds.forEach((o, i) => { o.position.x += dt * 0.06 * (i % 2 ? 1 : -1); });
     },
   });
