@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import { Chevron } from '../components/Chevron';
 import { NSelect } from '../components/Select';
+import { Window } from '../components/Window';
 import { PField, PHint } from '../editor/ElementPanel';
 import { preparePicture } from '../editor/PackNode';
 import { useEditorClass } from '../editor/context';
@@ -109,16 +110,17 @@ function ActivityPanel({ editor, node, pos, update }: ElementProps) {
       </section>
       {main && !mazeOwnsItems && (
         <section className={'el-sec el-sec-more ca-panel-list' + (list ? ' is-open' : '')} data-cols={listCols.length}>
-          <button type="button" className="el-more-toggle" aria-expanded={list} onClick={e => { const sec = e.currentTarget.parentElement; setList(v => !v); requestAnimationFrame(() => sec?.scrollIntoView({ block: 'nearest' })); }}>{c.items.length === 1 ? `See the 1 ${noun} as a list` : `See all ${c.items.length} ${nouns} as a list`} <Chevron open={list} /></button>
+          <button type="button" className="el-more-toggle" aria-haspopup="dialog" aria-expanded={list} onClick={() => setList(v => !v)}>{c.items.length === 1 ? `See the 1 ${noun} as a list` : `See all ${c.items.length} ${nouns} as a list`} <Chevron open={list} /></button>
+          {/* The list needs more room than the tab has: it opens in a window of its own, over the page. */}
           {list && (
-            <div className="el-sec-body">
-              <PHint>Type in any line, or paste a list or a table to add many at once.</PHint>
+            <Window title={c.items.length === 1 ? `The 1 ${noun}` : `All ${c.items.length} ${nouns}`} kicker="Everything as a list" size="lg" onClose={() => setList(false)} className="ca-list-win" bodyClassName="ca-list-body" initial={'.ig [data-cell="0:0"]'}
+              note="Type in any line, or paste a list or a table to add many at once." actions={<button type="button" className="btn primary" onClick={() => setList(false)}>Done</button>}>
               <ItemGrid columns={listCols} items={gridItems} noun={noun} letters={c.kind === 'cue' && c.items.length > 1} label={up(nouns)}
                 onChange={(changes, addRows) => applyGridAt(editor, pos, c.kind, changes, addRows)}
                 onRemove={rows => changeWithUndo(editor, rows.length > 1 ? 'Rows removed.' : 'Row removed.', () => { removeCardsAt(editor, pos, rows); })}
                 onPicture={(row, key, picture) => setPictureAt(editor, pos, row, key, picture)}
                 onMove={(from, to) => moveChild(editor, pos, from, to)} />
-            </div>
+            </Window>
           )}
         </section>
       )}

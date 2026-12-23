@@ -3,13 +3,15 @@ import { NodeSelection, TextSelection } from '@tiptap/pm/state';
 import { undoDepth } from '@tiptap/pm/history';
 import { numberFromDecorations, type NumberSpec } from './questionNumbering';
 import { useEffect, useLayoutEffect, useRef, useState, type ComponentType, type ReactElement } from 'react';
+import { createPortal } from 'react-dom';
+import { useElementForm } from './elementTab';
 
-// In a Collab document a question shows how it prints whenever you are not working on it. Click it
-// and its editor opens right there; click anywhere else in the document and it goes back to the
-// printed look. The printed look is drawn by the print engine itself, so it is what prints.
+// In a Collab document a question shows how it prints. Click it and it is chosen: it keeps the
+// printed look, and its form is in its settings beside the page. The printed look is drawn by the print engine itself, so it is what prints.
 // In a lesson (Classes, lesson files, the Resource Hub editor) the same thing happens on screen: away
 // from a question, it shows as learners see it, with its answers filled in for the teacher. Click it
-// and its form and its element bar come back. A question just added opens straight into its form.
+// and it is chosen: it keeps that look, and its form is in its settings beside the page (the element's tab).
+// A question just added opens straight into its form.
 
 type Sheet = { css: string; html: string };
 let cssCache: Promise<string> | null = null;
@@ -125,6 +127,8 @@ function useInside(p: NodeViewProps, on: boolean) {
   return inside;
 }
 
+const posOf = (p: NodeViewProps) => { try { const at = p.getPos(); return typeof at === 'number' ? at : -1; } catch { return -1; } };
+
 /** A question block that rests as learners see it. `holdsContent`: the block has text of its own
  * (Random pick's cards), which stays in the page, hidden, while it rests. */
 export function withRest(View: ComponentType<NodeViewProps>, label: string, { holdsContent = false }: { holdsContent?: boolean } = {}) {
@@ -136,7 +140,12 @@ export function withRest(View: ComponentType<NodeViewProps>, label: string, { ho
     const lesson = !collab && p.editor.isEditable && inLesson(p);
     const inside = useInside(p, lesson);
     const justAdded = useJustAdded(p, lesson);
-    const away = (collab && !p.selected && !focus) || (lesson && !p.selected && !focus && !inside && !justAdded);
+    // In a lesson a click only chooses the question: it keeps the look learners see, and its form is drawn in its
+    // settings beside the page (the element's tab). One just added, with nothing to show yet, starts in its form.
+    const keeps = (lesson && !justAdded && !holdsContent) || (collab && p.editor.isEditable && !holdsContent);
+    const slot = useElementForm();
+    const here = keeps && slot && slot.editor === p.editor && slot.pos === posOf(p) ? slot.el : null;
+    const away = (collab && ((!p.selected && !focus) || keeps)) || (lesson && ((!p.selected && !focus && !inside && !justAdded) || keeps));
     const at = useRef<{ x: number; y: number; text: string } | null>(null);
     // Wait for the mouse button to come up before the editor folds away, so the page doesn't move
     // under a click that is still going on.
@@ -161,6 +170,7 @@ export function withRest(View: ComponentType<NodeViewProps>, label: string, { ho
     // Back in its editor: put the cursor (or the focus) where the teacher clicked.
     useEffect(() => {
       const point = at.current;
+      if (keeps) { at.current = null; return; }
       if (resting || !point) return;
       at.current = null;
       // A field may be a card-editor field (its own small editor), which can mount a frame or two later.
@@ -224,6 +234,7 @@ export function withRest(View: ComponentType<NodeViewProps>, label: string, { ho
           {lesson && screen ? <div className="ar-screen" aria-hidden="true">{screen(p.node, numberFromDecorations(p.decorations))}</div> : sheet && <Paper sheet={sheet} />}
         </div>
         {holdsContent && <NodeViewContent className="ar-held" hidden />}
+        {here && createPortal(<div className="ar-form" role="group" aria-label={label}><View {...p} /></div>, here)}
       </NodeViewWrapper>
     );
   };

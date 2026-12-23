@@ -91,15 +91,18 @@ try {
   console.log('PASS',kind,'edit window on the screen with the chosen part first; keyboard typing and undo');
   // Everything as a list: the table, in the edit window.
   await node.locator('.ca-typing').click({position:{x:4,y:4}});await win.locator('.ca-panel-all').waitFor();
-  const toggle=win.locator('.ca-panel-list .el-more-toggle');await toggle.click();await win.locator('.ca-panel-list .ig').waitFor();
-  assert.equal(await win.locator('.ig-row:not(.ig-head):not(.ig-ghost)').count(),d.counts[kind],kind+': the list does not hold every '+noun);
+  // Everything as a list: its own larger window, opened from the tab (the tab is too narrow for it).
+  const toggle=win.locator('.ca-panel-list .el-more-toggle'),listWin=p.locator('.ca-list-win');await toggle.click();await listWin.locator('.ig').waitFor();
+  {const r=await listWin.boundingBox(),v=p.viewportSize();assert.ok(r.width>=560&&r.x>=0&&r.y>=0&&r.x+r.width<=v.width&&r.y+r.height<=v.height,kind+': the list’s window is small or off the screen: '+JSON.stringify(r));}
+  assert.equal(await listWin.locator('.ig-row:not(.ig-head):not(.ig-ghost)').count(),d.counts[kind],kind+': the list does not hold every '+noun);
   // A click in a line of the list puts the cursor there: what is typed next goes in the list, not in the lesson.
-  await win.locator('.ig [data-cell="0:0"]').click();
-  assert.ok(await p.evaluate(()=>!!document.activeElement?.closest('.el-win .ig')),kind+': a click in the list does not put the cursor in it');
+  await listWin.locator('.ig [data-cell="0:0"]').click();
+  assert.ok(await p.evaluate(()=>!!document.activeElement?.closest('.ca-list-win .ig')),kind+': a click in the list does not put the cursor in it');
   await p.keyboard.press('End');await p.keyboard.type(' x');await node.locator('.ca-typing-look').waitFor();
   assert.equal(await p.locator('.ca-editor-node.ca-editing-'+kind).count(),1,kind+': typing in the list replaced the activity');
   await p.keyboard.press('Backspace');await p.keyboard.press('Backspace');
   const w2=await win.boundingBox();assert.ok(w2.x>=0&&w2.x+w2.width<=view.width&&w2.y+w2.height<=view.height,kind+': the edit window leaves the screen with the list open');
+  await listWin.getByRole('button',{name:'Done',exact:true}).click();await listWin.waitFor({state:'detached'});
   if(kind==='taboo'){
    // The words not to say are typed where they are, one a line, in their own type: Enter goes on to the next or adds one, and an empty word goes away.
    const words=d.taboo;const first=node.locator('[data-part="0:taboo:0"]');await first.waitFor();

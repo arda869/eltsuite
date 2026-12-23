@@ -79,3 +79,26 @@
 /* On a narrow screen the settings come up as a sheet from the bottom. A game's strip (the die, whose turn it is)
    lies in its own place under its board meanwhile, so neither covers the other. */
 body:has(.el-win.el-sheet) :is(.as-strip, .ct > .ct-ask) { position: static; }
+
+/* A question's own form, in its settings: the same form, in the tab's width. What is too wide scrolls inside it. */
+.el-win .el-form:empty { display: none; }
+.el-win .el-form { padding: 12px 16px 4px; border-bottom: 1px solid var(--hair); min-width: 0; }
+.el-win .el-form .ar-form { min-width: 0; overflow-x: auto; }
+.el-win .el-form .ar-form > [data-node-view-wrapper] { margin: 0; }
+
+/* A dialogue's speakers, in its settings: a name a row, with its × when there are more than two. */
+.el-panel .dlg-speakers { display: grid; gap: 8px; }
+.el-panel .dlg-speaker { display: flex; align-items: center; gap: 4px; }
+.el-panel .dlg-speaker input { flex: 1; min-width: 0; height: 36px; }
+.el-panel .dlg-speaker .ne-btn { flex: none; width: 36px; height: 36px; padding: 0; }
+/* The older cue cards' form, in their settings: one card under another, in the tab's width. */
+.el-win .el-form .cue-edit-list { display: grid; gap: 12px; }
+.el-win .el-form .cue-edit-row { display: grid; grid-template-columns: 1fr; gap: 8px; }
+
+/* Collab: the element's settings share the right-hand side with the comments. The tabs and the settings reach the
+   side's edges; the comments keep their own spacing. */
+.cd-side > .el-tabbed > .el-tab-rest:not([hidden]) { gap: 8px; }
+.cd-side > .el-tabbed.has-el > .el-tabs { margin: -12px -12px 8px; }
+.cd-side > .el-tabbed.has-el > .el-tab-host:not([hidden]) { margin: -8px -12px -12px; }
+/* Standing by themselves in a document, the settings start under its tools. */
+@media (min-width: 721px) { .dp.k-doc ~ .el-win.el-sheet, body:has(.dp.k-doc) > .el-win.el-sheet { top: 124px; } }

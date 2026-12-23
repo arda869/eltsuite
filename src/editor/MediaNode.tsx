@@ -168,12 +168,20 @@ function MediaPanel({ node, update }: ElementProps) {
   );
 }
 
-function mediaChoices({ node, pos, space }: ElementProps): BarChoice[] {
+function mediaChoices({ node, pos, space, editor }: ElementProps): BarChoice[] {
   const a = node.attrs as MediaAttrs;
   if (!a.media) return [];
   return [
+    // Play: the player's own button, so it plays and stops as it does for learners.
+    { type: 'button', label: 'Play', quick: true, tip: 'Play it here, or stop it', run: () => {
+      const dom = editor.view.nodeDOM(pos) as HTMLElement | null;
+      const button = dom?.querySelector<HTMLElement>('button[aria-label^="Play"], button[aria-label^="Pause"], button[aria-label^="Stop"]');
+      const media = dom?.querySelector<HTMLMediaElement>('audio, video');
+      if (button) button.click();
+      else if (media) void (media.paused ? media.play() : media.pause());
+    } },
+    { type: 'button', label: 'Replace', quick: true, run: () => mediaAct(pos) },
     { type: 'button', label: 'Edit in Media Editor', run: () => editMedia(a, space || a.space || '') },
-    { type: 'button', label: 'Replace', run: () => mediaAct(pos) },
   ];
 }
 const mediaName = (node: PMNode) => (!node.attrs.media ? 'Sound or video' : node.attrs.kind === 'video' ? 'Video' : 'Recording');

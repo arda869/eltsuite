@@ -120,8 +120,11 @@ try {
     if (k.kind === 'survey') {
       if ((await win.count()) === 0) { await node.locator('.ca-part').first().click(); await win.waitFor(); }
       await win.locator('.ca-panel-list .el-more-toggle').click();
-      await win.locator('.ig [data-cell="0:0"]').fill('How do you usually get to class?');
+      await t.locator('.ca-list-win .ig [data-cell="0:0"]').fill('How do you usually get to class?');
       await look.getByText('How do you usually get to class?').first().waitFor();
+      // The list is a window of its own: Done closes it.
+      await t.locator('.ca-list-win').getByRole('button', { name: 'Done', exact: true }).click();
+      await t.locator('.ca-list-win').waitFor({ state: 'detached' });
     }
     await t.keyboard.press('Escape');
   }

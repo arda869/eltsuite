@@ -1,4 +1,6 @@
 import { ElementBar, hasElementBar } from '../editor/ElementBar';
+import { ElementPaneOpener, ElementTabs } from '../editor/ElementTab';
+import { frontElementTab } from '../editor/elementTab';
 import '../editor/elementsText';
 import '../editor/elementsMore';
 import { Toast } from '../components/Window';
@@ -246,6 +248,8 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
   const [threads, setThreads] = useState<Record<string, Thread>>({});
   const [who, setWho] = useState<Record<string, { name: string; color: string }>>({});
   const [draft, setDraft] = useState<{ quote: string } | null>(null);
+  // A comment being written comes in front of an element's settings in the side.
+  useEffect(() => { if (draft) frontElementTab(false); }, [draft]);
   const [draftText, setDraftText] = useState('');
   const [activeComment, setActiveComment] = useState<string | null>(null);
   const [hoverComment, setHoverComment] = useState<string | null>(null);
@@ -1155,7 +1159,11 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
         </div>
         {canComment && <MarginComment editor={editor} onComment={startComment} />}
         {(activeComment || hoverComment) && <style>{[activeComment, hoverComment].filter(Boolean).map((id) => `.cm-mark[data-comment="${String(id).replace(/[^\w-]/g, '')}"]`).join(',')}{'{ background: color-mix(in srgb, var(--accent) 30%, transparent) !important; box-shadow: 0 2px 0 var(--accent); }'}</style>}
+        {/* An element's settings (src/editor/ElementTab.tsx) share this side with the comments, as tabs. With the side
+            closed they stand at the right by themselves where the page leaves room, so the page never moves. */}
+        {page && <ElementPaneOpener open={null} floats={!showSide && !narrow} />}
         {(!page || showSide) && <aside className={'cd-side' + (side === 'none' && !sugg.length && !open.length ? ' empty' : '')}>
+          <ElementTabs first="Comments" off={!page || narrow}>
           {page && narrow && <button type="button" className="win-btn cd-side-x" aria-label="Close comments and suggestions" onClick={() => (setSide('none'), setDraft(null))}><UiIcon name="close" size={17} /></button>}
           <span className="seg small-seg cd-tabs">
             <button type="button" className={side !== 'people' ? 'on' : ''} onClick={() => setSide('notes')}>
@@ -1278,6 +1286,7 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
               {!sugg.length && !open.length && !draft && <span className="hint cd-none">{eff === 'suggest' ? 'Type to suggest a change. Others see it in your colour.' : 'Suggestions and comments show here.'}</span>}
             </>
           )}
+          </ElementTabs>
         </aside>}
       </div>
       <EditorClassContext.Provider value={{ classId: mediaSpace || classId, classmates: [] }}>

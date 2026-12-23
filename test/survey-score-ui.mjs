@@ -88,15 +88,17 @@ try {
   await t.goto(`${BASE}/class/${d.classId}/lesson/${d.itemId}?as=teacher`);
   await t.getByRole('button', { name: new RegExp('Are you a planner\\?(?:$|\\s)') }).first().click();
   await t.getByRole('button', { name: 'Edit task', exact: true }).click();
-  // Away from the cursor it shows as learners see it; clicking it opens its form.
+  // It shows as learners see it; clicking it chooses it, and its form is in its settings (from the small bar's
+  // “Settings” where the pane is closed).
   await t.getByRole('button', { name: 'Survey. Click to change it', exact: true }).first().click();
+  { const win = t.locator('.el-win'), button = t.locator('.el-quick').getByRole('button', { name: 'Settings', exact: true }); await win.or(button).first().waitFor(); if (!await win.count()) await button.click(); await win.first().waitFor(); }
   const node = t.locator('.sv-node').first();
   await node.waitFor();
   // Its name is in its bar and “Score the answers” in its Settings.
   await node.getByRole('region', { name: 'What the score means' }).click({ position: { x: 4, y: 4 } });
-  await t.locator('.el-win .el-name').getByText('Scored questionnaire', { exact: true }).waitFor();
+  await t.locator('.el-tabs [role="tab"][aria-selected="true"], .el-win .el-name').getByText('Scored questionnaire', { exact: true }).waitFor();
   assert.equal(await t.locator('.el-panel').getByRole('checkbox', { name: /Score the answers/ }).isChecked(), true);
-  await t.keyboard.press('Escape');
+  // The form is part of the settings now, so they stay open while it is worked in.
   const ranges = node.getByRole('region', { name: 'What the score means' });
   await ranges.getByText('Scores run from 3 to 11.', { exact: true }).waitFor();
   assert.equal(await ranges.locator('.sv-range').count(), 3);
@@ -133,7 +135,7 @@ try {
   // The Add window has a scored questionnaire of its own.
   current = 'gallery';
   await t.locator('.task-editor .ProseMirror > p').last().click();
-  await t.locator('.task-editor .tb-add').click();
+  await t.locator('.lesson-tools-row .tb-add').first().click();
   const gallery = t.getByRole('dialog', { name: 'Add to the task', exact: true });
   // Look-alikes are one card with kinds (SOW-016): Questionnaire, with the scored one on its own page.
   await gallery.getByRole('searchbox', { name: 'Search what you can add' }).fill('questionnaire');
@@ -148,11 +150,11 @@ try {
   await gallery.waitFor({ state: 'detached' });
   const added = t.locator('.sv-node').last();
   await added.getByRole('region', { name: 'What the score means' }).click({ position: { x: 4, y: 4 } });
-  await t.locator('.el-win .el-name').getByText('Scored questionnaire', { exact: true }).waitFor();
+  { const win = t.locator('.el-win'), button = t.locator('.el-quick').getByRole('button', { name: 'Settings', exact: true }); await win.or(button).first().waitFor(); if (!await win.count()) await button.click(); await win.first().waitFor(); }
+  await t.locator('.el-tabs [role="tab"][aria-selected="true"], .el-win .el-name').getByText('Scored questionnaire', { exact: true }).waitFor();
   assert.equal(await added.locator('.sv-range').count(), 3, 'a new scored questionnaire starts with three ranges to name');
-  // Delete is in the bar's ⋯ menu.
-  await t.locator('.el-win .el-more').click();
-  await t.getByRole('menuitem', { name: 'Delete', exact: true }).click();
+  // Delete is with the settings (and in the small bar's ⋯ menu, which the open settings cover here).
+  await t.locator('.el-win .block-menu.is-inline').getByRole('button', { name: /^Delete/ }).click();
   await added.waitFor({ state: 'detached' });
   await t.waitForFunction(({ classId, itemId, taskId }) => JSON.stringify(JSON.parse(localStorage.getItem('mockfs'))[`classes/${classId}/items/${itemId}/tasks/${taskId}`].content).split('"type":"survey"').length === 2, d);
   pass('4.18 the Add window adds a scored questionnaire');

@@ -18,6 +18,8 @@ try {
    {title:'Tab picture',instructions:'Look at the picture.',content:{type:'doc',content:[P({type:'picture',attrs:{src:PIC,alt:'A red circle on sand',size:'m',id:'pic1'}}),P(t('Write three sentences about it.'))]}},
    {title:'Tab board',instructions:'Roll and move.',content:{type:'doc',content:[communicativeFixture('board')]}},
    {title:'Tab bingo',instructions:'Listen and mark.',content:{type:'doc',content:[communicativeFixture('bingo')]}},
+   {title:'Tab choice',instructions:'Choose.',content:{type:'doc',content:[P(t('Yesterday we '),{type:'choice',attrs:{id:'c1',options:['went','goes','gone'],correct:0,multi:false,display:'radio'}},t(' to school.'))]}},
+   {title:'Tab table',instructions:'Read.',content:{type:'doc',content:[{type:'table',content:[['Verb','Past'],['go','went']].map(r=>({type:'tableRow',content:r.map(c=>({type:'tableCell',content:[P(t(c))]}))}))},P(t('Use two of the verbs.'))]}},
   ];
   let n=0;for(const task of tasks)await addTask(d.classId,d.itemId,n++,'task',task);
   return d;
@@ -155,6 +157,23 @@ try {
  await p.locator('.ca-editor-node').first().click({position:{x:40,y:40}});await p.waitForTimeout(600);
  const quick=await wholeTab('Bingo','bingo');assert.equal(quick[1],'Try it');assert.match(quick[0],/^Add an? /);
  console.log('PASS a card activity: '+quick.join(' and '));
+ await p.keyboard.press('Escape');await p.keyboard.press('Escape');
+
+ // 4a. The other kinds have their two most used choices too: multiple choice and a table.
+ await open('Tab choice');
+ await clickMid(p.locator('.task-editor .choice-node').first());await bar.waitFor();
+ assert.deepEqual(await wholeTab(await tab.innerText().then(x=>x.trim()),'multiple choice'),['Add an option','Mark the answer']);
+ {const had=await p.evaluate(()=>document.querySelector('.task-editor .ProseMirror').editor.getJSON().content[0].content.find(n=>n.type==='choice').attrs);
+  await bar.locator('.sel').click();await p.getByRole('option',{name:'gone',exact:true}).click();
+  await p.waitForFunction(()=>document.querySelector('.task-editor .ProseMirror').editor.getJSON().content[0].content.find(n=>n.type==='choice').attrs.correct===2);
+  await bar.getByRole('button',{name:'Add an option',exact:true}).click();
+  await p.waitForFunction(n=>document.querySelector('.task-editor .ProseMirror').editor.getJSON().content[0].content.find(x=>x.type==='choice').attrs.options.length===n+1,had.options.length);}
+ await p.keyboard.press('Escape');
+ await open('Tab table');
+ await p.locator('.task-editor td').first().click();await bar.waitFor();
+ assert.deepEqual(await wholeTab('Table','table',true),['Add a row','Add a column']);
+ {const rows=await p.locator('.task-editor tr').count();await bar.getByRole('button',{name:'Add a row',exact:true}).click();await p.waitForFunction(n=>document.querySelectorAll('.task-editor tr').length===n+1,rows);}
+ console.log('PASS multiple choice (Add an option, Mark the answer) and a table (Add a row, Add a column)');
  await p.keyboard.press('Escape');await p.keyboard.press('Escape');
 
  // 4b. The small bar stands where nothing is written: not on a line of words, a picture or a square, and the

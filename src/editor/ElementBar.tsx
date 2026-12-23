@@ -9,7 +9,7 @@ import { BlockMenu } from './BlockMenu';
 import { DOTS, dragInline } from './nodes';
 import { dragBlock, nodeAtSafe } from './liftDrag';
 import { BAR_EDITORS, ELEMENT_STATE, ElementChoices, elementKind, elementName, kindFlag, OPEN_SETTINGS, quickChoices, type BarChoice, type ElementProps } from './elementKinds';
-import { chooseElement, elementTab, frontElementTab, useElementTab } from './elementTab';
+import { chooseElement, elementTab, frontElementTab, setElementForm, useElementTab } from './elementTab';
 export { openElementSettings } from './elementKinds';
 import { presetName, presetsHere, untouchedPreset } from './startAs';
 import './element-bar.css';
@@ -49,6 +49,8 @@ function contentRects(root: HTMLElement, own: HTMLElement | null, band: { top: n
     if ((!b.width && !b.height) || b.bottom < band.top || b.top > band.bottom) return;
     if (el === own && withOwn) return add(b);
     if (el.matches('img, svg, canvas, video, iframe, input, select, textarea, button, [data-sq], .gap-chip, .choice-chip, .drop-chip')) return add(b);
+    // A question drawn as it prints keeps its words in a closed-off part of the page: the whole of it counts.
+    if (el.shadowRoot) return add(b);
     for (const c of el.childNodes) {
       if (c.nodeType === 1) walk(c as Element);
       else if (c.nodeType === 3 && c.textContent && c.textContent.trim()) {
@@ -552,6 +554,14 @@ export function ElementBar({ editor, host, space, skip = [] }: { editor: Editor;
       {DOTS}
     </div>
   );
+  // The slot for the element's own form, while its settings show.
+  const [formEl, setFormEl] = useState<HTMLDivElement | null>(null);
+  const formRef = useCallback((el: HTMLDivElement | null) => setFormEl(el), []);
+  useEffect(() => {
+    if (!formEl || pos === null) return;
+    setElementForm({ el: formEl, editor, pos });
+    return () => setElementForm(null);
+  }, [formEl, editor, pos]);
   if (pos === null || !node || !kind) return pointed ? createPortal(pointed, document.body) : null;
   const update = (attrs: Record<string, unknown>) => {
     const now = nodeAtSafe(editor.state.doc, pos);
@@ -596,7 +606,8 @@ export function ElementBar({ editor, host, space, skip = [] }: { editor: Editor;
   const keep = (e: React.MouseEvent) => {
     // Clicks in the bar keep the cursor and the selection where they are.
     // A table in the window (an activity's list) is typed in like a field: its cells take the cursor.
-    if (!(e.target as HTMLElement).closest('input, textarea, .ig')) e.preventDefault();
+    // So is any field of the element's own form (its sides, options and cards are typed there).
+    if (!(e.target as HTMLElement).closest('input, textarea, select, .ig, [contenteditable="true"]')) e.preventDefault();
   };
   const Panel = kind.Panel && (kind.hasPanel?.(node) ?? true) ? kind.Panel : undefined;
   const grip = (
@@ -628,7 +639,10 @@ export function ElementBar({ editor, host, space, skip = [] }: { editor: Editor;
     </span>
   );
   const choiceEl = (c: BarChoice, i: number, small: boolean) =>
-    c.type === 'seg' ? (
+    c.type === 'seg' && small ? (
+      // On the small bar a row of choices is one short menu, under its name.
+      <Select key={i} className="el-bsel" label={c.label} caption={c.label} value={c.value} options={c.options.map((o) => ({ v: o.value, label: o.label }))} onChange={(v) => c.set(v)} />
+    ) : c.type === 'seg' ? (
       <span key={i} className="el-bseg" role="radiogroup" aria-label={c.label}>
         {c.options.map((o) => (
           <button key={o.value} type="button" role="radio" aria-checked={c.value === o.value} className={'ne-btn' + (c.value === o.value ? ' on' : '')} data-tip={o.tip} onClick={() => c.set(o.value)}>
@@ -702,6 +716,8 @@ export function ElementBar({ editor, host, space, skip = [] }: { editor: Editor;
         </div>
       )}
       <div className="el-win-body">
+        {/* A question's own form (its pairs, options, columns) is drawn here by the question itself (AtRest.tsx). */}
+        <div className="el-form" ref={formRef} />
         {row.length > 0 && (
           <div className="el-bar" role="toolbar" aria-label={name}>
             {row}

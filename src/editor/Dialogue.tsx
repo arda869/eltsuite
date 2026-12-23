@@ -3,7 +3,8 @@ import { mergeAttributes, Node } from '@tiptap/core';
 import { NodeViewContent, NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from '@tiptap/react';
 import { TextSelection } from '@tiptap/pm/state';
 import type { CSSProperties } from 'react';
-import { registerElement } from './elementKinds';
+import { registerElement, type ElementProps } from './elementKinds';
+import { ElementPanel, PSeg } from './ElementPanel';
 
 // A dialogue: lines said by A and B (or by named people). Each line can hold gaps, choices and
 // anything else that sits in a sentence. One line under the other, or the speakers side by side.
@@ -17,43 +18,22 @@ export const speakerVars = (speakers: string[]) => {
   return { ...Object.fromEntries(list.map((s, i) => [`--s${i}`, JSON.stringify(s || ' ')])), '--dw': longest <= 2 ? '28px' : `calc(${longest} * .55em + 18px)` } as CSSProperties;
 };
 
-function DialogueView({ node, updateAttributes, editor }: NodeViewProps) {
+function DialogueView({ node, editor }: NodeViewProps) {
   const speakers: string[] = Array.isArray(node.attrs.speakers) && node.attrs.speakers.length ? node.attrs.speakers : ['A', 'B'];
   const layout: DialogueLayout = node.attrs.layout === 'side' ? 'side' : 'stacked';
-  const setSpeaker = (i: number, v: string) => updateAttributes({ speakers: speakers.map((s, k) => (k === i ? v : s)) });
-  // A click on a speaker's name in a line gives that line to the next speaker.
+  // A click on a speaker's name in a line only puts the cursor in that line: who says it is chosen in the
+  // dialogue's settings (“This line”), with the speakers' names.
   const onClick = (e: React.MouseEvent) => {
     const who = (e.target as HTMLElement).closest('.dl-who');
     if (!who || !editor.isEditable) return;
     e.preventDefault();
     const line = who.closest('[data-dline]') as HTMLElement | null;
     if (!line) return;
-    const pos = editor.view.posAtDOM(line, 0) - 1;
-    const n = editor.state.doc.nodeAt(pos);
-    if (!n || n.type.name !== 'dialogueLine') return;
-    editor.view.dispatch(editor.state.tr.setNodeMarkup(pos, undefined, { ...n.attrs, who: ((Number(n.attrs.who) || 0) + 1) % speakers.length }));
+    const pos = editor.view.posAtDOM(line, 0);
+    try { editor.view.dispatch(editor.state.tr.setSelection(TextSelection.create(editor.state.doc, pos))); editor.view.focus(); } catch { /* the line has no place for the cursor */ }
   };
   return (
     <NodeViewWrapper className={'dialogue-node'}>
-      {editor.isEditable && (
-        <div className="dlg-tools" contentEditable={false}>
-          <span className="dlg-names" data-rows>
-            {speakers.map((s, i) => (
-              <span key={i} className="dlg-name" data-row>
-                <input value={s} size={Math.max(2, s.length + 1)} aria-label={`Speaker ${i + 1}`} placeholder={String.fromCharCode(65 + i)} onChange={(e) => setSpeaker(i, e.target.value)} onKeyDown={(e) => e.stopPropagation()} />
-                {speakers.length > 2 && (
-                  <RowRemove name="speaker" label="Remove this speaker" className="" onRemove={() => updateAttributes({ speakers: speakers.filter((_, k) => k !== i) })} />
-                )}
-              </span>
-            ))}
-            {speakers.length < 4 && (
-              <button type="button" className="dlg-add" onClick={() => updateAttributes({ speakers: [...speakers, String.fromCharCode(65 + speakers.length)] })}>
-                + Speaker
-              </button>
-            )}
-          </span>
-        </div>
-      )}
       <div className={'dialogue layout-' + layout + ' n' + speakers.length} style={speakerVars(speakers)} onMouseDown={onClick}>
         <NodeViewContent className="dlg-lines" />
       </div>
@@ -137,10 +117,45 @@ export const newDialogue = () => ({
   content: [{ type: 'dialogueLine', attrs: { who: 0 } }],
 });
 
+// The dialogue's settings: who says the line the cursor is in, then the speakers' names.
+function DialoguePanel({ node, pos, editor, update }: ElementProps) {
+  const speakers: string[] = Array.isArray(node.attrs.speakers) && node.attrs.speakers.length ? node.attrs.speakers : ['A', 'B'];
+  // The line the cursor is in, if it is one of this dialogue's.
+  const $from = editor.state.selection.$from;
+  let line = -1;
+  for (let d = $from.depth; d > 0; d--) if ($from.node(d).type.name === 'dialogueLine' && $from.before(d) > pos && $from.before(d) < pos + node.nodeSize) { line = $from.before(d); break; }
+  const lineNode = line >= 0 ? editor.state.doc.nodeAt(line) : null;
+  const who = lineNode ? Math.min(speakers.length - 1, Number(lineNode.attrs.who) || 0) : -1;
+  const say = (v: string) => { if (lineNode) editor.view.dispatch(editor.state.tr.setNodeMarkup(line, undefined, { ...lineNode.attrs, who: Number(v) })); };
+  return (
+    <ElementPanel
+      look={
+        <>
+          {lineNode && <PSeg label="This line is said by" value={String(who)} options={speakers.map((s, i) => [String(i), s || String.fromCharCode(65 + i)] as const)} set={say} />}
+          <div className="el-field dlg-speakers" data-rows>
+            <span className="el-label">Speakers</span>
+            {speakers.map((s, i) => (
+              <span key={i} className="el-row dlg-speaker" data-row>
+                <input className="el-input" value={s} aria-label={`Speaker ${i + 1}`} placeholder={String.fromCharCode(65 + i)} onChange={(e) => update({ speakers: speakers.map((x, k) => (k === i ? e.target.value : x)) })} onKeyDown={(e) => e.stopPropagation()} />
+                {speakers.length > 2 && <RowRemove name="speaker" label="Remove this speaker" className="ne-btn" onRemove={() => update({ speakers: speakers.filter((_, k) => k !== i) })} />}
+              </span>
+            ))}
+          </div>
+        </>
+      }
+    />
+  );
+}
+
 registerElement('dialogue', {
   name: 'Dialogue',
   within: true,
-  choices: ({ node, update }) => [
-    { type: 'seg', label: 'Layout', value: node.attrs.layout === 'side' ? 'side' : 'stacked', options: [{ value: 'stacked', label: 'One under the other' }, { value: 'side', label: 'Side by side' }], set: (v) => update({ layout: v }) },
-  ],
+  choices: ({ node, update }) => {
+    const speakers: string[] = Array.isArray(node.attrs.speakers) && node.attrs.speakers.length ? node.attrs.speakers : ['A', 'B'];
+    return [
+      { type: 'seg', label: 'Layout', value: node.attrs.layout === 'side' ? 'side' : 'stacked', options: [{ value: 'stacked', label: 'One under the other' }, { value: 'side', label: 'Side by side' }], set: (v) => update({ layout: v }) },
+      { type: 'button', label: 'Add a speaker', tip: 'Up to four people', disabled: speakers.length >= 4, run: () => update({ speakers: [...speakers, String.fromCharCode(65 + speakers.length)] }) },
+    ];
+  },
+  Panel: DialoguePanel,
 });

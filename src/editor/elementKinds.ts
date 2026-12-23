@@ -25,8 +25,9 @@ export type BarChoice = (
   | { type: 'select'; label: string; value: string; options: { value: string; label: string }[]; set: (value: string) => void }
   | { type: 'button'; label: string; tip?: string; pressed?: boolean; disabled?: boolean; run: () => void }
 ) & { quick?: boolean; /** The element's own settings place it in the tab (`useElementChoice`), not the row at the top. */ inPanel?: boolean };
-/** The small bar's buttons: the choices marked quick, two at most. */
-export const quickChoices = (choices: BarChoice[]) => choices.filter((c) => c.quick).slice(0, 2);
+/** The small bar's buttons, two at most: the choices marked quick, or, for a kind that marks none, its first two
+ * (a kind lists what is used most first). They are the tab's own choices, so the bar never offers what the tab lacks. */
+export const quickChoices = (choices: BarChoice[]) => { const quick = choices.filter((c) => c.quick); return (quick.length ? quick : choices).slice(0, 2); };
 
 export type ElementKind = {
   /** The element's name, in sentence case, as teachers know it. */

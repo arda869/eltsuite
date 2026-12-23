@@ -592,9 +592,19 @@ registerElement('choice', {
     const o = ((n.attrs.options ?? []) as string[]).map((x) => x.trim().toLowerCase()).join('|');
     return o === 'true|false' ? 'True or false' : o === 'true|false|not given' ? 'True, false or not given' : 'Multiple choice';
   },
-  choices: ({ node, update }) => [
-    { type: 'seg', label: 'Show as', value: node.attrs.display === 'radio' ? 'radio' : 'dropdown', options: DISPLAYS.map((d) => ({ value: d.key, label: d.label })), set: (v) => update({ display: v }) },
-  ],
+  choices: ({ node, update }) => {
+    const options = (node.attrs.options ?? []) as string[];
+    const multi = !!node.attrs.multi;
+    const right: number[] = multi ? (Array.isArray(node.attrs.correct) ? node.attrs.correct : []) : typeof node.attrs.correct === 'number' && node.attrs.correct >= 0 ? [node.attrs.correct] : [];
+    return [
+      { type: 'button', label: 'Add an option', quick: true, tip: 'One more option, at the end', run: () => update({ options: [...options, ''] }) },
+      // The answer, chosen from the options as they are written. With more than one answer, choosing one adds it or takes it away.
+      { type: 'select', label: 'Mark the answer', quick: true, value: multi || !right.length ? '' : String(right[0]),
+        options: options.map((o, i) => ({ value: String(i), label: (o.trim() || `Option ${i + 1}`) + (multi && right.includes(i) ? ' (an answer)' : '') })),
+        set: (v) => { const i = Number(v); if (!Number.isInteger(i) || i < 0) return; update({ correct: multi ? (right.includes(i) ? right.filter((x) => x !== i) : [...right, i].sort((x, y) => x - y)) : i, noCorrectAnswer: false }); } },
+      { type: 'seg', label: 'Show as', value: node.attrs.display === 'radio' ? 'radio' : 'dropdown', options: DISPLAYS.map((d) => ({ value: d.key, label: d.label })), set: (v) => update({ display: v }) },
+    ];
+  },
   example: true,
   noAnswer: true,
   Panel: ChoicePanel,
