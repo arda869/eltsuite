@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 
-// One rule for how wide a page is (src/components/page-frame.css). Pages for browsing have 24 px clear at both
+// One rule for how wide a page is (src/components/page-frame.css). Pages for browsing have 32 px clear at both
 // sides (16 px on tablets and phones) and use all the width inside; pages to read or fill in stay in a middle
 // column, 1080 px at most; screens to work in reach the edges. The top bar is in the same place on all of them.
 const BROWSE = (d) => [['/', '.hm-page'], ['/classes', '.home'], [`/class/${d.classId}`, '.cw-page'], ['/lessons', '.af'], ['/collab', '.af'], ['/pdf', '.af'], ['/media', '.af'], ['/reading', '.af'],
@@ -21,7 +21,7 @@ export async function pageWidths(s, BASE) {
   const p = s.p, seen = [];
   for (const width of [1440, 390]) {
     await p.setViewportSize({ width, height: 900 });
-    const gutter = width > 1024 ? 24 : 16, bars = new Map();
+    const gutter = width > 1024 ? 32 : 16, bars = new Map();
     for (const [path, sel] of [...BROWSE(s.demo), ...READ]) {
       await p.goto(BASE + path);
       // Super Admin asks for a bigger screen first on a phone.

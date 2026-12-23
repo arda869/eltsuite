@@ -1854,7 +1854,7 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
       }} />
       {together && <Suspense fallback={null}><RecordTogether onClose={() => setTogether(false)} /></Suspense>}
       <EditorBar
-        mark={{ kind: 'audio', where: place, saved: unsaved ? 'Unsaved changes' : source.blank || recId === 'new' ? 'Not saved yet' : 'Saved', back: { to: '/media', label: backLabel, name: `Leave the Recording editor: ${backLabel}`, onClick: (e) => {
+        mark={{ kind: 'audio', where: place, saved: unsaved ? 'Unsaved changes' : source.blank || recId === 'new' ? 'Not saved yet' : undefined, back: { to: '/media', label: backLabel, name: `Leave the Recording editor: ${backLabel}`, onClick: (e) => {
           e.preventDefault();
           if (unsaved) void leaveBy('mark');
           else onBack();

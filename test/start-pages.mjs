@@ -24,7 +24,7 @@ export async function startPagesLook(s, base, axe, found) {
         await p.goto(base + path);
         await p.getByRole('heading', { name: title, exact: true }).waitFor();
         await p.locator('.mk-cards').getByRole('button', { name: new RegExp('^' + blank) }).waitFor();
-        const e = await edges(p), space = width === 390 ? 16 : 24;
+        const e = await edges(p), space = width === 390 ? 16 : 32;
         if (e.left !== space || e.right !== space || e.wide) throw Error(`${name} at ${width} px should have ${space} px at both sides: ${JSON.stringify(e)}`);
         if (path === '/lessons') await p.waitForFunction(() => document.querySelectorAll('.mk-tile .mk-wait').length === 0);
         if (await p.getByRole('heading', { name: title, exact: true }).evaluate((h) => h.getBoundingClientRect().height > parseFloat(getComputedStyle(h).fontSize) * 1.8)) throw Error(`${name} at ${width} px: its heading should stay on one line.`);
@@ -46,7 +46,7 @@ export async function startPagesLook(s, base, axe, found) {
   const seen = [];
   for (const width of [1024, 1280, 1920, 2560]) {
     await p.setViewportSize({ width, height: 900 }); await p.goto(base + '/lessons'); await p.locator('.mk-cards > li').first().waitFor(); await p.waitForTimeout(200);
-    const e = await edges(p), space = width <= 1024 ? 16 : 24;
+    const e = await edges(p), space = width <= 1024 ? 16 : 32;
     if (e.left !== space || e.right !== space || e.wide || e.card !== (width <= 1024 ? 176 : 200)) throw Error(`Lessons at ${width} px: ${JSON.stringify(e)}`);
     if (width > 1024) seen.push(e.cards);
     await p.goto(base + '/my-files'); await p.locator('.fh-main .mk-cards > li').first().waitFor();
@@ -55,7 +55,7 @@ export async function startPagesLook(s, base, axe, found) {
   }
   await p.setViewportSize({ width: 1440, height: 900 }); await p.goto(base + '/lessons'); await p.locator('.mk-cards > li').first().waitFor();
   await p.getByRole('button', { name: /^Messages/ }).first().click(); await p.locator('.dock-win').first().waitFor();
-  const dock = await edges(p); if (dock.left !== 24 || dock.right !== 24 || dock.wide) throw Error(`Lessons with Messages open: ${JSON.stringify(dock)}`);
+  const dock = await edges(p); if (dock.left !== 32 || dock.right !== 32 || dock.wide) throw Error(`Lessons with Messages open: ${JSON.stringify(dock)}`);
   if (seen.some((n, i) => i && n <= seen[i - 1])) throw Error(`A wider page should show more templates: ${seen}`);
   // Folded away, it stays that way: after a reload, and on another device (the profile, not the browser).
   await p.setViewportSize({ width: 1440, height: 900 }); await p.goto(base + '/lessons');

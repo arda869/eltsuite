@@ -9,7 +9,7 @@
   --space-7: 32px;
   --space-8: 48px;
   --space-9: 64px;
-  --page-gutter: var(--space-6);
+  --page-gutter: var(--space-7);
 }
 
 /* A page edge is shared by the header and its content. Editors keep their

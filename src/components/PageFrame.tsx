@@ -1,7 +1,7 @@
 import type { CSSProperties, DragEvent, ReactNode } from 'react';
 
 // The one frame for a page's content, under the top bar. Every kind has the same clear space at both sides
-// (--page-gutter: 24 px, 16 px on tablets and phones); the frame scrolls and the bar above it stays.
+// (--page-gutter: 32 px, 16 px on tablets and phones); the frame scrolls and the bar above it stays.
 // Put it straight inside `.shell`.
 //   panel  a white panel with soft corners, for pages of lists and cards. It uses all the width.
 //   plain  no panel, for pages that are made of panels already (Home, Classes, Super Admin). It uses all the width.
