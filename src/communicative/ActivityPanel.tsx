@@ -99,6 +99,8 @@ function ActivityPanel({ editor, node, pos, update }: ElementProps) {
         <div className="el-sec-body ca-panel-settings">
           <ActivitySettingsFields c={c} way={way} saved={node.attrs.settings} settings={set} updateAttributes={update} mazeOwnsItems={mazeOwnsItems} part="main" />
           {!item && <PHint>Click any {noun} on the activity to type on it.</PHint>}
+          {/* Everything on the small bar is here too, with no part chosen as well. */}
+          {!item && choice(addPartLabel(c.kind)) && <div className="ca-panel-acts">{choice(addPartLabel(c.kind))}</div>}
         </div>
       </section>
       <section className="el-sec el-sec-more">

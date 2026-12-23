@@ -288,12 +288,13 @@ const J = {
       const pm = s.p.locator('.lesson-task-surface__editor .ProseMirror').first();
       await pm.getByText(after, { exact: true }).scrollIntoViewIfNeeded();
       await pm.locator(sel).first().click({ position: { x: 10, y: 8 } });
-      await s.p.locator('.el-win').first().waitFor();
+      // What stands by the element now is its small bar (its settings are in the tab beside the page).
+      await s.p.locator('.el-quick').first().waitFor();
       for (const hidden of [-20, 0, 8, 20, 40]) {
         const m = await s.p.evaluate(({ sel, after, hidden }) => {
           const pm = document.querySelector('.lesson-task-surface__editor .ProseMirror');
           // The text tools are the lesson's row above the task: the top edge is the task's scrolling box.
-          const el = pm.querySelector(sel), bar = document.querySelector('.el-win'), tb = document.querySelector('.lesson-tools-row .toolbar').getBoundingClientRect();
+          const el = pm.querySelector(sel), bar = document.querySelector('.el-quick'), tb = document.querySelector('.lesson-tools-row .toolbar').getBoundingClientRect();
           const scroller = el.closest('.frame-body'), edge = scroller.getBoundingClientRect().top;
           scroller.scrollTop += el.getBoundingClientRect().top - (edge - hidden);
           return new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => {
@@ -304,10 +305,10 @@ const J = {
             done({ shown: getComputedStyle(bar).visibility !== 'hidden', overNext: meets(r, next), overEl: meets(r, e), overBar: meets(r, tb), inBox: r.top >= edge - 1, topHidden: e.top < edge });
           })));
         }, { sel, after, hidden });
-        // The edit window goes beside a gap, clear of its sentence and the line after; a block's window goes
-        // under it (or over it). It never covers the element itself, the task's bar or the heading above.
-        if (m.shown && ((sel === '.gap-node' && m.overNext) || m.overEl || m.overBar || !m.inBox)) throw Error(`The edit window (${sel}, top ${hidden} px above the task’s top edge) covers ${m.overNext && sel === '.gap-node' ? 'the line after it' : m.overEl ? 'the element itself' : m.overBar ? 'the task’s bar' : 'the task’s heading above its scrolling box'}.`);
-        if (sel !== '.gap-node' && m.topHidden && !m.shown) throw Error(`With the top of the matching above the task’s top edge (${hidden} px), its edit window should still show: ${JSON.stringify(m)}.`);
+        // The small bar stands above a gap, clear of the gap and the line after; a block's goes above it or
+        // under it. It never covers the element itself, the task's bar or the heading above.
+        if (m.shown && ((sel === '.gap-node' && m.overNext) || m.overEl || m.overBar || !m.inBox)) throw Error(`The small bar (${sel}, top ${hidden} px above the task’s top edge) covers ${m.overNext && sel === '.gap-node' ? 'the line after it' : m.overEl ? 'the element itself' : m.overBar ? 'the task’s bar' : 'the task’s heading above its scrolling box'}.`);
+        if (sel !== '.gap-node' && m.topHidden && !m.shown) throw Error(`With the top of the matching above the task’s top edge (${hidden} px), its small bar should still show: ${JSON.stringify(m)}.`);
       }
       await s.p.keyboard.press('Escape');
     }
@@ -4284,7 +4285,7 @@ const J = {
     await p.locator('.lesson-tools-row .toolbar.tb-field').waitFor();
     await p.locator('.lesson-tools-row').getByRole('button',{name:/^Refer to another activity or to Learner A or B/}).click();
     // The new reference opens its edit window; what it refers to is chosen in the window's top row.
-    const pop=p.getByRole('dialog',{name:'Reference settings window'});await pop.waitFor();
+    const pop=p.getByRole('group',{name:'Reference settings',exact:true});await pop.waitFor();
     await p.locator('.el-bar').getByRole('radio',{name:'A learner version'}).click();
     await pop.getByRole('button',{name:/Learner B/}).first().waitFor({timeout:4000}).catch(()=>{throw Error('Refer to does not offer Learner B in a task without versions')});
     if(s.errors.length)throw Error(s.errors.join('; '));

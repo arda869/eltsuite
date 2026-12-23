@@ -27,6 +27,9 @@ export const partNoun = (kind: ActivityKind, many = false) => (NOUNS[kind] ?? ['
 /** The words on the button that adds one more part: “Add a card”, “Add an item”, “Add a version”. */
 export const addPartLabel = (kind: ActivityKind) => (kind === 'cue' ? 'Add a version' : `Add ${/^[aeiou]/.test(partNoun(kind)) ? 'an' : 'a'} ${partNoun(kind)}`);
 
+/** In the editor, an activity with nothing to show yet says how to begin (learners keep “Waiting for your teacher to start”). */
+export const emptyNote = (kind: ActivityKind) => `Nothing here yet. Add the first ${partNoun(kind)} on the right.`;
+
 /** The columns a teacher types words into (the others are choices). */
 export const textColumns = (kind: ActivityKind): GridColumn[] => gridColumns(kind).filter(col => !col.options && col.key !== 'move');
 

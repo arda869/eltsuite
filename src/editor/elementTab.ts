@@ -14,15 +14,18 @@ export type ElementTabState = {
   host: HTMLElement | null;
   /** Opens the pane when the teacher has closed it. */
   open: (() => void) | null;
+  /** This page has no pane at all just now (the task has nothing to set there): on a wide screen the
+   * element's settings stand at the right by themselves, over the page's margin, and nothing moves. */
+  floats: boolean;
   /** The element bar that chose it (a page can hold several editors). */
   owner: object | null;
 };
 
-let state: ElementTabState = { name: null, front: false, host: null, open: null, owner: null };
+let state: ElementTabState = { name: null, front: false, host: null, open: null, floats: false, owner: null };
 const listeners = new Set<() => void>();
 function set(next: Partial<ElementTabState>) {
   const merged = { ...state, ...next };
-  if (merged.name === state.name && merged.front === state.front && merged.host === state.host && merged.open === state.open && merged.owner === state.owner) return;
+  if (merged.name === state.name && merged.front === state.front && merged.host === state.host && merged.open === state.open && merged.floats === state.floats && merged.owner === state.owner) return;
   state = merged;
   listeners.forEach((l) => l());
 }
@@ -39,3 +42,4 @@ export function chooseElement(owner: object, name: string | null) {
 export const frontElementTab = (front: boolean) => set({ front });
 export const setElementTabHost = (host: HTMLElement | null) => set({ host });
 export const setElementPaneOpener = (open: (() => void) | null) => set({ open });
+export const setElementFloats = (floats: boolean) => set({ floats });

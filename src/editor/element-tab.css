@@ -42,7 +42,7 @@
 .el-win.el-sheet { position: fixed; z-index: 61; top: 64px; right: 8px; bottom: 8px; width: 300px; max-width: calc(100vw - 16px); border: 1px solid var(--hair-strong); border-radius: 12px; box-shadow: 0 12px 32px -8px rgba(30, 26, 20, .22), 0 2px 6px rgba(30, 26, 20, .08); overflow: hidden; }
 .el-win.el-sheet .el-win-head { justify-content: space-between; }
 @media (max-width: 720px) {
-  .el-win.el-sheet { top: auto; left: 0; right: 0; bottom: 0; width: auto; max-width: none; max-height: 70dvh; border-width: 1px 0 0; border-radius: 16px 16px 0 0; padding-bottom: env(safe-area-inset-bottom, 0px); }
+  .el-win.el-sheet { top: auto; left: 0; right: 0; bottom: 0; width: auto; max-width: none; max-height: 52dvh; border-width: 1px 0 0; border-radius: 16px 16px 0 0; padding-bottom: env(safe-area-inset-bottom, 0px); }
 }
 .el-tabbed.has-el .task-pane .tp-title { display: none; }
 /* A board square's own settings, at the top of the board game's tab. */
@@ -58,10 +58,14 @@
 /* The choices a panel places itself: full-width 36 px rows. */
 .el-panel .el-sec-body > .ne-btn { box-sizing: border-box; height: 36px; padding: 0 12px; border: 1px solid var(--hair-strong); border-radius: 8px; background: var(--paper); font: 600 12.5px var(--sans); color: var(--ink); }
 .el-panel .el-field > .sel.el-bsel { width: 100%; height: 36px; min-height: 36px; border-radius: 8px; font-size: 13px; }
-.el-win .block-menu.is-inline { align-self: stretch; width: auto; box-sizing: border-box; animation: none; }
+.el-win .block-menu.is-inline { align-self: stretch; width: auto; max-width: none; box-sizing: border-box; animation: none; }
 .el-win .ca-sq-bar.in-tab { height: auto; white-space: normal; }
 /* A field's hint is never cut: where it needs two lines at 300 px, the empty field is two lines tall. */
 .el-win .el-panel .ProseMirror p.is-editor-empty:first-child { display: grid; }
 .el-win .el-panel .ProseMirror p.is-editor-empty:first-child::before, .el-win .el-panel .ProseMirror p.is-editor-empty:first-child > * { grid-area: 1 / 1; float: none; height: auto; }
 .el-win .ca-board-size { align-items: flex-end; }
 .el-win.in-tab .el-panel .ca-panel-foot { position: static; background: none; }
+
+/* A chosen picture: the ring goes round the picture itself (its place in the line is only a line high). */
+.ProseMirror.has-el-bar .el-lift-inline.node-picture { background: none; box-shadow: none; }
+.ProseMirror.has-el-bar .el-lift-inline.node-picture .pic { box-shadow: 0 0 0 4px var(--paper), 0 0 0 6px color-mix(in srgb, var(--accent) 62%, #e7dfd6), 0 16px 30px -14px rgba(51, 48, 44, .34); }

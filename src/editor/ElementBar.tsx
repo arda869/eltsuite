@@ -134,6 +134,8 @@ export function ElementBar({ editor, host, space, skip = [] }: { editor: Editor;
   const [menu, setMenu] = useState<DOMRect | null>(null);
   // The small bar steps aside while the teacher types in the element, and comes back when the pointer moves.
   const [typing, setTyping] = useState(false);
+  // The settings that stand by themselves were closed for this element.
+  const [shut, setShut] = useState<number | null>(null);
   const owner = useRef({}).current;
   const tab = useElementTab();
   const barRef = useRef<HTMLDivElement>(null);
@@ -276,6 +278,8 @@ export function ElementBar({ editor, host, space, skip = [] }: { editor: Editor;
       const t = e.target as Node;
       if (e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey && view.dom.contains(t)) setTyping(true);
       if (e.key !== 'Escape' || e.defaultPrevented) return;
+      // An open ⋯ menu closes first, and the element stays chosen.
+      if (document.querySelector('.block-menu:not(.is-inline)')) return;
       // A field that finishes with Escape itself (a board square being typed on) has it first.
       if (t instanceof HTMLElement && t.closest('[data-own-escape]')) return;
       const inPanel = panelRef.current?.contains(t);
@@ -401,16 +405,25 @@ export function ElementBar({ editor, host, space, skip = [] }: { editor: Editor;
     const leftAt = inline ? side(r.left - 8) : side(Math.max(box.left, box.right - w));
     const above = box.top - h - 6, under = box.bottom + 6;
     // Inside a block's top right corner, staying in view while a tall block scrolls under it.
-    const within = Math.max(box.top + ring + 8, ceiling + 8), withinLeft = side(box.right - ring - 8 - w);
+    const within = Math.max(box.top + ring + 2, ceiling + 8), withinLeft = side(box.right - ring - 8 - w);
+    const beside = Math.round(r.top + r.height / 2 - h / 2), besideLeft = box.right + 6 + w <= wide ? Math.round(box.right + 6) : Math.round(Math.max(8, box.left - 6 - w));
+    // Above it; else under it, so nothing of the element is covered; a block too tall for that has it in its corner.
     let top = above, left = leftAt;
+    let cut = false;
     if (!fits(above, leftAt)) {
-      if (!inline && within + h + 8 <= Math.min(box.bottom, floor) && fits(within, withinLeft)) { top = within; left = withinLeft; }
+      // A tall thing in a line (a picture) has it in its corner, as a block too tall would: under it are the task's words.
+      if (inline && r.height >= 120 && within + h + 8 <= Math.min(box.bottom, floor) && fits(within + 4, withinLeft)) { top = within + 4; left = withinLeft; }
+      // A gap or other small thing in a line with no room above: beside it, on its own line, so the line after stays clear.
+      else if (inline && fits(beside, besideLeft)) { top = beside; left = besideLeft; }
+      // Its line is going under the top edge: the bar waits (its settings are still in the tab) till it is back.
+      else if (inline && r.top < ceiling + 8) cut = true;
       else if (fits(under, leftAt)) top = under;
+      else if (!inline && within + h + 8 <= Math.min(box.bottom, floor) && fits(within, withinLeft)) { top = within; left = withinLeft; }
       else top = Math.max(ceiling, Math.min(above, floor - h));
     }
     // A block's six dots: a rail outside its ring, in the margin, as tall as the block (at most 28 px).
     const rail = inline ? stripAt(dom!) : { left: Math.round(box.left - 8 - RAIL_W), top: Math.round(Math.max(box.top, Math.min(box.bottom - 28, (box.top + box.bottom) / 2 - 14))), height: 28 };
-    setPlace({ top: Math.round(top), left, hide, rail });
+    setPlace({ top: Math.round(top), left, hide: hide || cut, rail });
   }, [editor]);
   useLayoutEffect(() => {
     measure();
@@ -572,12 +585,16 @@ export function ElementBar({ editor, host, space, skip = [] }: { editor: Editor;
   // Where the settings are: the element's tab in the right-hand pane, or, with no pane to hold it, a sheet.
   const mine = tab.owner === owner;
   const inTab = mine && !!tab.host && tab.front;
-  const sheet = !tab.host && panel !== null;
+  // With no pane on the page, the settings stand at the right by themselves, where the pane would be, when the
+  // chosen element is clear of that place (so it is never covered and nothing moves); else “Settings” on the
+  // small bar opens them.
+  const margin = () => { const el = pos === null ? null : editor.view.nodeDOM(pos); return el instanceof HTMLElement && el.getBoundingClientRect().right <= window.innerWidth - (300 + 16); };
+  const sheet = !tab.host && (panel !== null || (tab.floats && shut !== pos && pos !== null && margin()));
   const openSettings = () => {
     frontElementTab(true);
     if (tab.host) return;
     if (tab.open) tab.open();
-    else setPanel(pos);
+    else { setPanel(pos); setShut(null); }
   };
   const win = (inTab || sheet) && (
     <div
@@ -591,7 +608,7 @@ export function ElementBar({ editor, host, space, skip = [] }: { editor: Editor;
       {sheet && (
         <div className="el-win-head">
           <span className="el-name">{name}</span>
-          <button type="button" className="ne-btn el-shut" onClick={() => setPanel(null)}>Close</button>
+          <button type="button" className="ne-btn el-shut" onClick={() => { setPanel(null); setShut(pos); }}>Close</button>
         </div>
       )}
       <div className="el-win-body">
