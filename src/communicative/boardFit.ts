@@ -48,7 +48,7 @@ const EDGE = 1.5, BOLD = 2.6; // a square's line, and a special square's
 /** Start or Finish: a double ring, its word above the counters that stand in it. */
 function roundSquare(box: Box, item: Look, own: string, d: number, piece: number, measure: Measure, shift = 0): FitSquare {
   const word = item.special === 'start' ? 'Start' : 'Finish', x = box.w / 2 + shift, y = box.h / 2;
-  const font = clamp(11, Math.min(d * 0.2, (d * 0.76) / measure(word, 'label')), 26), up = d * 0.3;
+  const font = clamp(d < 42 ? 10 : 12, Math.min(Math.max(d * 0.2, Math.min(14, d * 0.25)), (d * 0.76) / measure(word, 'label')), 26), up = d * 0.3;
   const top = y - d / 2 + up + font * 0.55 + 1, low = Math.min(top + piece, y + d * 0.42), half = d * 0.42, off = low - y;
   const wide = Math.max(piece, 2 * Math.sqrt(Math.max(0, half * half - off * off)));
   return { ...box, shape: '', slot: { x: x - wide / 2, y: top, w: wide, h: piece, from: 'middle', most: Math.max(wide, box.w - 4) }, round: { d, x, y, font, up, small: !!own && d >= 92 && linesOf(own, d * 0.68, 12, 'label', measure) <= 2 } };
@@ -59,7 +59,7 @@ function plainSquare(box: Box, corner: string, item: Look, own: string, n: numbe
   if (item.special === 'start' || item.special === 'finish') return roundSquare(box, item, own, Math.max(46, Math.min(box.w, box.h)), piece, measure);
   const line = item.special ? BOLD : EDGE, w = box.w - 2 * line, h = box.h - 2 * line;
   const at = (c: string) => corner.includes(c), left = at(' t l') ? w * 0.2 : 7, right = at(' t r') ? w * 0.17 : 3, size = numberFor(font, box.h), num = numberWide(n, measure) * size;
-  const number = { x: left, y: 6 }, x = at(' b l') ? w * 0.15 : 7, wide = w - x - (at(' b r') ? w * 0.15 : 5);
+  const number = { x: left, y: 6 }, foot = corner.includes(' b') ? 5 : 0, x = at(' b l') ? w * 0.15 : 7, wide = w - x - (at(' b r') ? w * 0.15 : 5);
   if (!full(font)) {
     // Its number, and the counters under it or beside it.
     const icon = item.special ? { x: Math.max(left + num + 3, w - right - size - 5), y: 2, w: size + 2, h: size + 2 } : undefined;
@@ -71,18 +71,18 @@ function plainSquare(box: Box, corner: string, item: Look, own: string, n: numbe
     const tall = linesOf(item.text, wide, label, 'label', measure) * label * 1.15;
     const beside = { x: left + num + 3, y: 2, w: icon.x - left - num - 5, h: piece, from: 'right' as const };
     const under = { x: 4, y: Math.max(21, 7 + size), w: w - 8, h: piece, from: 'right' as const };
-    const slot = beside.w >= piece + 18 && 2 + piece + tall + 6 <= h ? beside : under.y + piece + tall + 5 <= h ? under : beside.w >= piece && 2 + piece + tall + 6 <= h ? beside : null;
-    return slot && { ...box, shape: corner, number, icon, slot, words: { x, y: h - tall - 6, w: wide, h: tall + 1 } };
+    const slot = beside.w >= piece + 18 && 2 + piece + tall + 6 + foot <= h ? beside : under.y + piece + tall + 5 + foot <= h ? under : beside.w >= piece && 2 + piece + tall + 6 + foot <= h ? beside : null;
+    return slot && { ...box, shape: corner, number, icon, slot, words: { x, y: h - tall - 6 - foot, w: wide, h: tall + 1 } };
   }
-  const slot: Slot = { x: left + num + 4, y: 2, w: w - left - num - 4 - right, h: piece, from: 'right' }, y = 3 + piece, tall = h - y - 5;
+  const slot: Slot = { x: left + num + 4, y: 2, w: w - left - num - 4 - right, h: piece, from: 'right' }, y = 3 + piece, tall = h - y - 5 - foot;
   if (slot.w < piece || linesOf(item.text, wide, font, 'words', measure) * font * LINE + (item.picture ? 30 : 0) > tall) return null;
   return { ...box, shape: corner, number, spot: true, slot, words: { x, y, w: wide, h: tall } };
 }
 /** A number's width at 1 px: its figures are all as wide as a nought. */
 const numberWide = (n: number, measure: Measure) => measure('0'.repeat(String(n + 1).length), 'label');
 const full = (font: number) => font >= LEAST_FONT;
-const numberFor = (font: number, h: number) => full(font) ? 14 : clamp(13, h * 0.22, 18);
-const pieceFor = (font: number, w: number, h: number) => full(font) ? clamp(28, h * 0.28, 38) : clamp(20, Math.max(h - 22, Math.min(h - 6, w - 34)), 28);
+const numberFor = (font: number, h: number) => full(font) ? 14 : clamp(14, h * 0.22, 18);
+const pieceFor = (font: number, w: number, h: number) => full(font) ? clamp(28, h * 0.28, 38) : h >= 40 && w >= 52 ? 28 : clamp(20, Math.max(h - 22, Math.min(h - 6, w - 34)), 28);
 
 type Try = { fit: FitBoard; font: number };
 const looks = (items: ActivityItem[], textOf: (item: ActivityItem) => string): Look[] => items.map(i => ({ text: textOf(i).trim(), special: i.special, picture: !!i.picture?.src && !i.special }));
@@ -162,7 +162,7 @@ function laddersFit(items: Look[], own: string[], room: FitRoom, most: number, m
   const count = items.length, { rows, cols, cells } = laddersLayout(count);
   const h = Math.min(room.h / rows, (room.w / cols) * (room.phone ? 1.6 : 1.1)), w = Math.min(room.w / cols, h * 2), k = (w * cols) / 178, W = 178 / cols, H = h / k;
   const pieces = laddersPieces(count), heads = new Map(pieces.filter(p => p.kind === 'snake').map(p => [p.from, p.a.side]));
-  const numberSize = (font: number) => full(font) ? 14 : Math.max(11, Math.min(numberFor(font, h), w * 0.12));
+  const numberSize = (font: number) => full(font) ? 14 : Math.max(11, Math.min(numberFor(font, h), w * 0.18));
   const make = (u: number, font: number): (FitSquare | null)[] => {
     const clear = laddersClear(count, W, u), piece = pieceFor(font, w, h);
     return items.map((item, n) => {
@@ -202,8 +202,8 @@ function laddersFit(items: Look[], own: string[], room: FitRoom, most: number, m
   };
   // The snakes and ladders are as thick as on paper where there is room, and thinner before the words get small.
   const paper = (1.9 + 0.117 * H) * Math.min(1, W / 33);
-  let best = { u: paper * 0.62, font: 0, squares: [] as FitSquare[] };
-  for (const by of [1, 0.86, 0.74, 0.62]) { const { font, squares } = largest(size => make(paper * by, size), most); if (font > best.font + (best.font ? 0.9 : 0) || (!best.squares.length && !font && by === 0.62)) best = { u: paper * by, font, squares }; }
+  let best = { u: paper * 0.5, font: 0, squares: [] as FitSquare[] };
+  for (const by of [1, 0.86, 0.74, 0.62, 0.5]) { const { font, squares } = largest(size => make(paper * by, size), most); if (font > best.font + (best.font ? 0.9 : 0) || (!best.squares.length && !font && by === 0.5)) best = { u: paper * by, font, squares }; }
   return { shape: 'ladders', W: w * cols, H: h * rows, full: full(best.font), font: best.font || 14, numberFont: numberSize(best.font), piece: pieceFor(best.font, w, h), squares: best.squares, roads: [], road: 0,
     ladders: { grid: laddersGrid(count, W, H), art: laddersArt(count, W, H, best.u), H: rows * H } };
 }
