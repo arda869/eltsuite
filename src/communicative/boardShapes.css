@@ -1,0 +1,26 @@
+/* The shapes of a board game, the same on paper and on screen: the road, the double ring of Start and Finish, the
+   drawings on special squares, the snakes and the ladders. Lines are var(--pa-edge); what lies on a line is filled with
+   the paper's own colour (--pa-paper: white on paper, the theme's paper on screen). Paper: print.css. Screen: board.css. */
+.pa-special-icon { fill: none; stroke: var(--pa-edge); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.pa-special-icon .dots { stroke-width: 3; }
+.pa-ring { --d: min(100cqw, 100cqh); position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; justify-content: center; box-sizing: border-box; width: var(--d); height: var(--d); padding: 0 calc(var(--d) * .1); border: calc(var(--d) * .035) solid var(--pa-edge); border-radius: 50%; background: var(--pa-paper, #fff); text-align: center; color: var(--pa-edge); outline: .7pt solid var(--pa-edge); outline-offset: calc(var(--d) * -.075); }
+.pa-ring b { font: 800 calc(var(--d) * .2)/1 Karla, sans-serif; }
+.pa-ring small { max-width: 100%; margin-top: 1mm; font: 600 9pt/1.15 Karla, sans-serif; color: var(--muted); }
+.pa-road { position: relative; }
+.pa-road::before, .pa-road::after { content: ''; position: absolute; box-sizing: border-box; }
+.pa-road.h::before { left: 22%; right: 22%; top: 50%; height: var(--road); margin-top: calc(var(--road) / -2); border: solid var(--pa-edge); border-width: .8pt 0; background: var(--pa-paper, #fff); }
+.pa-road.h::after { left: 22%; right: 22%; top: 50%; border-top: 1.6pt dashed var(--accent); margin-top: -.8pt; }
+.pa-road.v::before { top: 22%; bottom: 22%; left: 50%; width: var(--road); margin-left: calc(var(--road) / -2); border: solid var(--pa-edge); border-width: 0 .8pt; background: var(--pa-paper, #fff); }
+.pa-road.v::after { top: 22%; bottom: 22%; left: 50%; border-left: 1.6pt dashed var(--accent); margin-left: -.8pt; }
+.pa-ct-lines { position: absolute; inset: 0; width: 100%; height: 100%; }
+.pa-ct-lines path { fill: none; }
+.pa-ct-lines .edge { stroke: var(--pa-edge); stroke-width: 7; } .pa-ct-lines .road { stroke: var(--pa-paper, #fff); stroke-width: 6.5; }
+.pa-ct-lines .mid { stroke: var(--accent); stroke-width: .5; stroke-dasharray: 1.6 1.4; }
+:is(.pa-ladders, .pa-rooms) > svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.pa-ladders > .pa-lad-art { z-index: 2; }
+.pa-ladders .edge { fill: var(--pa-paper, #fff); stroke: var(--pa-edge); stroke-width: .55; } .pa-ladders .ln { fill: none; stroke: var(--pa-edge); stroke-width: .24; }
+.pa-ladders .turn { fill: var(--pa-paper, #fff); stroke: var(--pa-edge); stroke-width: .3; stroke-linejoin: round; }
+.pa-ladders .sn-body { fill: var(--pa-paper, #fff); stroke: var(--pa-edge); stroke-width: .42; stroke-linejoin: round; }
+.pa-ladders .sn-head { fill: var(--pa-paper, #fff); stroke: var(--pa-edge); stroke-width: .075; stroke-linejoin: round; } .pa-ladders :is(.sn-mark, .sn-pupil) { fill: var(--pa-edge); stroke: none; }
+.pa-ladders :is(.sn-tongue, .sn-smile) { fill: none; stroke: var(--pa-edge); stroke-width: .06; stroke-linecap: round; stroke-linejoin: round; } .pa-ladders .sn-eye { fill: var(--pa-paper, #fff); stroke: var(--pa-edge); stroke-width: .055; }
+.pa-ladders .lad-gap { fill: none; } .pa-ladders :is(.lad-rail, .lad-rung) { fill: var(--pa-paper, #fff); stroke: var(--pa-edge); stroke-width: .34; stroke-linejoin: round; }

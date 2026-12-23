@@ -6,7 +6,8 @@ import { printActivity, type ActivityPrintPiece } from '../communicative/print';
 import { CARDS_PAPER, lettersLine, paperKind, VERSIONS_PAPER, WIDE_KINDS, isPairSheet, type PaperForm } from '../communicative/paperKinds';
 import { ACTIVITY_LABELS } from '../communicative/model';
 import { layoutWorksheets } from './worksheetPages';
-import activityPrintCss from '../communicative/print.css?raw';
+import printCss from '../communicative/print.css?raw';
+import boardShapesCss from '../communicative/boardShapes.css?raw';
 import { youngSheetCss } from './youngWorksheet';
 import { examSheetCss } from './examWorksheet';
 import { numberingCss, themeWorksheetCss } from './themeWorksheet';
@@ -797,7 +798,8 @@ ${opts.lessonStyle === 'young' ? youngSheetCss(opts.origin) : ''}
 ${opts.lessonStyle === 'exam' ? examSheetCss(opts.origin) : ''}
 ${themeWorksheetCss(opts.lessonStyle)}
 ${numberingCss(opts.lessonStyle)}
-${activityPrintCss}
+${boardShapesCss}
+${printCss}
 ${opts.mono ? MONO_CSS : ''}
 ${opts.mono && opts.lessonStyle === 'young' ? YOUNG_MONO_CSS : ''}
 ${L.dense ? denseCss(opts) : ''}
