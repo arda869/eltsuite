@@ -8,7 +8,8 @@ import { Select } from '../components/Select';
 import { BlockMenu } from './BlockMenu';
 import { DOTS, dragInline } from './nodes';
 import { dragBlock, nodeAtSafe } from './liftDrag';
-import { BAR_EDITORS, ELEMENT_STATE, elementKind, elementName, kindFlag, OPEN_SETTINGS, type BarChoice, type ElementProps } from './elementKinds';
+import { BAR_EDITORS, ELEMENT_STATE, ElementChoices, elementKind, elementName, kindFlag, OPEN_SETTINGS, quickChoices, type BarChoice, type ElementProps } from './elementKinds';
+import { chooseElement, elementTab, frontElementTab, useElementTab } from './elementTab';
 export { openElementSettings } from './elementKinds';
 import { presetName, presetsHere, untouchedPreset } from './startAs';
 import './element-bar.css';
@@ -16,15 +17,16 @@ import './element-bar.css';
 // The name inside a sentence: “Move gap”, but “Move IPA”.
 const inSentence = (name: string) => name.split(' ').map((w) => (w.length > 1 && w === w.toUpperCase() ? w : w.toLowerCase())).join(' ');
 
-// One edit window for every element in a task. Click an element (a gap, a picture, a table, a text
-// box, matching…) and it stays as learners see it, lifted like a card picked up from the desk, and this
-// window opens beside it: a header with its name and “Only you
-// see this”, its main choices (Example and No correct answer where they apply), then all its
-// settings (built from src/editor/ElementPanel.tsx), and ⋯ (Duplicate, Copy, Cut, Delete). Changes are
-// kept as they are made: click away, or press Escape, to finish. Its six dots stand at its left edge:
-// a block's in the margin outside its ring (the `el-lift` decoration below), and one in a line has a small
-// strip on the edge itself, grey while you point at it and in the class colour when it is chosen.
-
+// One way to edit every element in a task. Click an element (a gap, a picture, a table, a text box,
+// matching…) and it stays as learners see it, lifted like a card picked up from the desk. A small bar
+// stands by it with the one or two choices used most and ⋯ (Duplicate, Copy, Cut, Delete). Everything
+// it can be set to, the small bar's choices and the ⋯ actions included, is in its tab in the right-hand
+// pane (src/editor/ElementTab.tsx), built from src/editor/ElementPanel.tsx. Where there is no pane to
+// hold the tab (the teacher closed it, or the screen is narrow), the small bar has “Settings”, which
+// opens the pane, or the same settings as a sheet. Changes are kept as they are made: click away, or
+// press Escape, to finish. Its six dots stand at its left edge: a block's in the margin outside its ring
+// (the `el-lift` decoration below), and one in a line has a small strip on the edge itself, grey while
+// you point at it and in the class colour when it is chosen.
 
 // The room above the page that bars and panels keep clear of: under the app's top bar.
 function roof(): number {
@@ -83,7 +85,7 @@ function fromSelection(editor: Editor, skip: readonly string[]): number | null {
 }
 
 const inside = (el: EventTarget | null, sel: string) => el instanceof Element && !!el.closest(sel);
-const OURS = '.el-win, .el-rail, .el-strip, .el-bar, .el-panel, .block-menu, .menu, .sel-list, .nsel-pop, [role="listbox"], .modal, .win, .ask, [role="dialog"], .lesson-tools-row';
+const OURS = '.el-win, .el-quick, .el-tabs, .el-tab-host, .el-rail, .el-strip, .el-bar, .el-panel, .block-menu, .menu, .sel-list, .nsel-pop, [role="listbox"], .modal, .win, .ask, [role="dialog"], .lesson-tools-row';
 
 // The element with the bar is lifted (element-bar.css): a node decoration, so ProseMirror draws the class
 // itself and nobody else's edits take it away.
@@ -130,6 +132,10 @@ export function ElementBar({ editor, host, space, skip = [] }: { editor: Editor;
   const [pressing, setPressing] = useState(false);
   const [panel, setPanel] = useState<number | null>(null);
   const [menu, setMenu] = useState<DOMRect | null>(null);
+  // The small bar steps aside while the teacher types in the element, and comes back when the pointer moves.
+  const [typing, setTyping] = useState(false);
+  const owner = useRef({}).current;
+  const tab = useElementTab();
   const barRef = useRef<HTMLDivElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
   const railRef = useRef<HTMLDivElement>(null);
@@ -152,6 +158,10 @@ export function ElementBar({ editor, host, space, skip = [] }: { editor: Editor;
   const hover = useHoverStrip(editor, host, skip, pos);
   const node = pos === null ? null : nodeAtSafe(editor.state.doc, pos);
   const kind = node ? elementKind(node.type.name) : undefined;
+  // The right-hand pane shows this element's tab while it is chosen.
+  const tabName = node && kind ? elementName(node) : null;
+  useEffect(() => { chooseElement(owner, tabName); }, [owner, tabName]);
+  useEffect(() => () => chooseElement(owner, null), [owner]);
 
   // Lift the element the window is for: a block, or one in a line of text (a gap, a drop-down).
   useLayoutEffect(() => {
@@ -260,10 +270,12 @@ export function ElementBar({ editor, host, space, skip = [] }: { editor: Editor;
       if (!Number.isFinite(p) || !nodeAtSafe(editor.state.doc, p)) return;
       setAway(false);
       setPanel(p);
+      frontElementTab(true);
     };
     const keys = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape' || e.defaultPrevented) return;
       const t = e.target as Node;
+      if (e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey && view.dom.contains(t)) setTyping(true);
+      if (e.key !== 'Escape' || e.defaultPrevented) return;
       // A field that finishes with Escape itself (a board square being typed on) has it first.
       if (t instanceof HTMLElement && t.closest('[data-own-escape]')) return;
       const inPanel = panelRef.current?.contains(t);
@@ -292,6 +304,8 @@ export function ElementBar({ editor, host, space, skip = [] }: { editor: Editor;
     editor.on('focus', redraw);
     document.addEventListener('mousedown', down, true);
     const up = () => window.setTimeout(() => setPressing(false), 0);
+    const moved = () => setTyping(false);
+    window.addEventListener('pointermove', moved);
     window.addEventListener('mouseup', up, true);
     window.addEventListener('pointercancel', up, true);
     document.addEventListener('focusin', focus);
@@ -300,6 +314,7 @@ export function ElementBar({ editor, host, space, skip = [] }: { editor: Editor;
     window.addEventListener(ELEMENT_STATE, redraw);
     return () => {
       window.removeEventListener(ELEMENT_STATE, redraw);
+      window.removeEventListener('pointermove', moved);
       editor.off('transaction', onTr);
       editor.off('focus', redraw);
       document.removeEventListener('mousedown', down, true);
@@ -311,16 +326,17 @@ export function ElementBar({ editor, host, space, skip = [] }: { editor: Editor;
     };
   }, [editor, host, panel, skip]);
 
-  // Follow the element as the page scrolls or the text moves. The window goes beside the element where
-  // there is room (for one in a line of text, beside the words around it, so they stay readable), else
-  // under it, else over it. It never covers the element, the task's bars or the top of the window.
-  type Place = { top: number; left: number; width?: number; hide: boolean; maxHeight: number; side: 'right' | 'left' | 'below' | 'above' | 'over'; arrow: number; rail: { top: number; left: number; height: number } | null };
+  // Follow the element as the page scrolls or the text moves. The small bar stands just above the element,
+  // at its right end (a block) or its left (one in a line); where there is no room above, inside its top
+  // right corner (a block) or under it. It never goes past an edge of the window, under the top bar, over
+  // the task's own bars or onto the right-hand pane.
+  type Place = { top: number; left: number; hide: boolean; rail: { top: number; left: number; height: number } | null };
   const [place, setPlace0] = useState<Place | null>(null);
   // Only a real move sets state: setting the same place from a layout effect would keep re-rendering.
   const placeRef = useRef(place);
   const setPlace = (next: Place | null) => {
     const o = placeRef.current;
-    const same = (a: Place, b: Place) => Math.abs(a.top - b.top) < 1.5 && Math.abs(a.left - b.left) < 1.5 && a.hide === b.hide && Math.abs(a.maxHeight - b.maxHeight) < 1.5 && a.side === b.side && Math.abs(a.arrow - b.arrow) < 1.5
+    const same = (a: Place, b: Place) => Math.abs(a.top - b.top) < 1.5 && Math.abs(a.left - b.left) < 1.5 && a.hide === b.hide
       && (a.rail === b.rail || (!!a.rail && !!b.rail && Math.abs(a.rail.top - b.rail.top) < 1.5 && Math.abs(a.rail.left - b.rail.left) < 1.5 && Math.abs(a.rail.height - b.rail.height) < 1.5));
     if (o === next || (o && next && same(o, next))) return;
     placeRef.current = next;
@@ -355,15 +371,15 @@ export function ElementBar({ editor, host, space, skip = [] }: { editor: Editor;
     const line = dom && !node0?.isBlock ? listedLine(dom) : null;
     if (line) r = line.getBoundingClientRect();
     const inline = !node0?.isBlock && !line;
-    // A lifted block's ring stands 12 px outside it (element-bar.css); the window and the rail keep clear of it.
+    // A lifted block's ring stands 12 px outside it (element-bar.css); the bar and the rail keep clear of it.
     const ring = inline ? 4 : 12;
     const box: Box = { left: r.left - ring, top: r.top - ring, right: r.right + ring, bottom: r.bottom + ring };
     const top0 = roof();
-    const wide = document.documentElement.clientWidth; // without the scrollbar
-    const w = Math.min(WIN_W, wide - 16);
-    // Its full height: the header and the row, and all of the settings under them.
-    const body = win.querySelector<HTMLElement>('.el-panel');
-    const h = Math.max(48, win.offsetHeight - (body?.clientHeight ?? 0) + (body?.scrollHeight ?? 0));
+    let wide = document.documentElement.clientWidth - 8; // without the scrollbar
+    // The right-hand pane holds the element's tab: the bar stays off it.
+    const pane = elementTab().host?.closest('.task-side, .el-tabbed')?.getBoundingClientRect();
+    if (pane && pane.width && pane.left > 200) wide = Math.min(wide, pane.left - 8);
+    const w = win.offsetWidth || 120, h = win.offsetHeight || 36;
     const others = barsInView([win, railRef.current]);
     // The page scrolls in a box (the lesson's frame): above its top edge, and below its bottom, nothing shows.
     let clipTop = top0;
@@ -374,71 +390,27 @@ export function ElementBar({ editor, host, space, skip = [] }: { editor: Editor;
       clipTop = Math.max(clipTop, ar.top);
       if (ar.bottom > clipTop + 160) clipBottom = Math.min(clipBottom, ar.bottom);
     }
-    // Room for the window below the scrolling box too: only the window's own edge counts.
-    const floor = window.innerHeight - 8;
     let ceiling = clipTop;
     const across = (o: Box) => o.left < box.right && o.right > box.left;
-    // Bars over the page (the task's formatting bar) keep the window under them.
+    // Bars over the page (the task's formatting bar) keep the small bar under them.
     for (const o of others) if (o.bottom <= box.top && o.bottom > ceiling - 1 && o.top < clipTop + 80) ceiling = Math.max(ceiling, o.bottom + 6);
     const hide = r.bottom < clipTop || r.top > clipBottom || others.some((o) => across(o) && o.top <= r.top + 1 && o.bottom >= r.bottom - 1);
-    const free = (b: Box) => !others.some((o) => meets(b, o));
-    // Beside: right of the words around it (an element in a line) or of the element, from its top.
-    // Beside: right of the words around it (an element in a line) or of the element, from its top. Where
-    // the words further down are too wide, the window is shorter there and scrolls inside itself.
-    let next: Omit<Place, 'hide' | 'rail'> | null = null;
-    for (const tall of [h, 480, 400, 320, 240].filter((x, i) => i === 0 || x < h)) {
-      const top = Math.max(ceiling, Math.min(box.top - 8, floor - tall));
-      const height = Math.min(tall, floor - top);
-      if (height < Math.min(h, 240)) continue;
-      const sideLeft = Math.max(box.right, inline ? wordsRight(dom, top, top + height) : box.right) + 16;
-      if (sideLeft + w > wide - 8 || !free({ left: sideLeft, top, right: sideLeft + w, bottom: top + height })) continue;
-      next = { side: 'right', top, left: sideLeft, maxHeight: height, arrow: Math.max(12, Math.min(height - 24, (box.top + box.bottom) / 2 - top - 8)) };
-      break;
+    const floor = Math.min(window.innerHeight - 8, clipBottom);
+    const side = (left: number) => Math.round(Math.max(8, Math.min(left, wide - w)));
+    const fits = (top: number, left: number) => top >= ceiling && top + h <= floor && !others.some((o) => meets({ left, top, right: left + w, bottom: top + h }, o));
+    const leftAt = inline ? side(r.left - 8) : side(Math.max(box.left, box.right - w));
+    const above = box.top - h - 6, under = box.bottom + 6;
+    // Inside a block's top right corner, staying in view while a tall block scrolls under it.
+    const within = Math.max(box.top + ring + 8, ceiling + 8), withinLeft = side(box.right - ring - 8 - w);
+    let top = above, left = leftAt;
+    if (!fits(above, leftAt)) {
+      if (!inline && within + h + 8 <= Math.min(box.bottom, floor) && fits(within, withinLeft)) { top = within; left = withinLeft; }
+      else if (fits(under, leftAt)) top = under;
+      else top = Math.max(ceiling, Math.min(above, floor - h));
     }
-    // Where a little less than its width is free beside a block (the pane next to a task), the window is
-    // that much narrower and stands there, not under the block or on it.
-    const beside = Math.floor(wide - 8 - (r.right + 4));
-    if (!next && !inline && beside >= WIN_MIN && beside < w + 24) {
-      const width = Math.min(w, beside);
-      for (const tall of [h, 480, 400, 320, 240].filter((x, i) => i === 0 || x < h)) {
-        const top = Math.max(ceiling, Math.min(box.top - 8, floor - tall)), height = Math.min(tall, floor - top);
-        if (height < Math.min(h, 240) || !free({ left: wide - 8 - width, top, right: wide - 8, bottom: top + height })) continue;
-        next = { side: 'over', top, left: wide - 8 - width, width, maxHeight: height, arrow: 0 };
-        break;
-      }
-    }
-    const left = Math.max(8, Math.min(inline ? r.left - 16 : box.left, wide - w - 8));
-    const arrow = Math.max(12, Math.min(w - 28, (inline ? (r.left + r.right) / 2 : box.left + 40) - left - 8));
-    const under = box.bottom + 10, above = box.top - 10 - h;
-    if (!next && under + h <= floor && free({ left, top: under, right: left + w, bottom: under + h })) next = { side: 'below', top: under, left, maxHeight: floor - under, arrow };
-    if (!next && above >= ceiling && free({ left, top: above, right: left + w, bottom: above + h })) next = { side: 'above', top: above, left, maxHeight: h, arrow };
-    if (!next) {
-      // Left of it, past its six dots.
-      const top = Math.max(ceiling, Math.min(box.top - 8, floor - h)), height = Math.min(h, floor - top);
-      const leftOf = box.left - (inline ? 0 : 8 + RAIL_W) - 16 - w;
-      if (!inline && leftOf >= 8 && height >= Math.min(h, 240) && free({ left: leftOf, top, right: leftOf + w, bottom: top + height }))
-        next = { side: 'left', top, left: leftOf, maxHeight: height, arrow: Math.max(12, Math.min(height - 24, (box.top + box.bottom) / 2 - top - 8)) };
-    }
-    if (!next) {
-      // Not all of it fits anywhere: the larger side, scrolling inside itself.
-      const roomUnder = floor - Math.max(under, ceiling), roomAbove = box.top - 10 - ceiling, least = Math.min(h, 200);
-      if (roomUnder >= least) next = { side: 'below', top: Math.max(under, ceiling), left, maxHeight: roomUnder, arrow };
-      else if (roomAbove >= least) next = { side: 'above', top: box.top - 10 - Math.min(h, roomAbove), left, maxHeight: roomAbove, arrow };
-      else {
-        // The element fills the screen: over it, at the right of the window, never past an edge.
-        const from = floor - ceiling >= least ? ceiling : top0;
-        const height = Math.min(h, floor - from);
-        next = { side: 'over', top: Math.max(from, Math.min(box.top - 8, floor - height)), left: wide - w - 8, maxHeight: height, arrow: 0 };
-      }
-    }
-    // Whatever was chosen, all of it is inside the window.
-    const drawn = Math.min(h, next.maxHeight, floor - 8);
-    next.top = Math.max(8, Math.min(next.top, floor - drawn));
-    next.maxHeight = Math.min(next.maxHeight, floor - next.top);
-    next.left = Math.max(8, Math.min(next.left, wide - (next.width ?? w) - 8));
     // A block's six dots: a rail outside its ring, in the margin, as tall as the block (at most 28 px).
     const rail = inline ? stripAt(dom!) : { left: Math.round(box.left - 8 - RAIL_W), top: Math.round(Math.max(box.top, Math.min(box.bottom - 28, (box.top + box.bottom) / 2 - 14))), height: 28 };
-    setPlace({ ...next, top: Math.round(next.top), left: Math.round(next.left), maxHeight: Math.round(next.maxHeight), arrow: Math.round(next.arrow), hide, rail });
+    setPlace({ top: Math.round(top), left, hide, rail });
   }, [editor]);
   useLayoutEffect(() => {
     measure();
@@ -448,8 +420,6 @@ export function ElementBar({ editor, host, space, skip = [] }: { editor: Editor;
     const ro = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(() => measure());
     if (win && ro) {
       ro.observe(win);
-      const body = win.querySelector('.el-panel');
-      if (body?.firstElementChild) ro.observe(body.firstElementChild);
     }
     window.addEventListener('scroll', measure, true);
     window.addEventListener('resize', measure);
@@ -466,7 +436,7 @@ export function ElementBar({ editor, host, space, skip = [] }: { editor: Editor;
     if (!node || pos === null || seen.current === node) return;
     const fresh = seen.current === null || seen.current.type !== node.type;
     seen.current = node;
-    if (fresh && kind?.empty?.(node) && kind.Panel) setPanel(pos);
+    if (fresh && kind?.empty?.(node) && kind.Panel) { setPanel(pos); frontElementTab(true); }
   }, [node, pos, kind]);
 
   // Pointing at an element in a line shows its strip; pressing the strip chooses it or drags it.
@@ -554,30 +524,27 @@ export function ElementBar({ editor, host, space, skip = [] }: { editor: Editor;
       {DOTS}
     </span>
   );
-  const row = [
-    started && !own && (
-      <span key="start" className="el-start">
-        <span className="el-start-l" aria-hidden="true">Start as</span>
-        <Select className="el-bsel" label="Start as" value={started} options={presetsHere(node).map((p) => ({ v: p.key, label: presetName(p.key) }))} onChange={restart} />
+  const choiceEl = (c: BarChoice, i: number, small: boolean) =>
+    c.type === 'seg' ? (
+      <span key={i} className="el-bseg" role="radiogroup" aria-label={c.label}>
+        {c.options.map((o) => (
+          <button key={o.value} type="button" role="radio" aria-checked={c.value === o.value} className={'ne-btn' + (c.value === o.value ? ' on' : '')} data-tip={o.tip} onClick={() => c.set(o.value)}>
+            {o.label}
+          </button>
+        ))}
       </span>
-    ),
-    ...choices.map((c, i) =>
-      c.type === 'seg' ? (
-        <span key={i} className="el-bseg" role="radiogroup" aria-label={c.label}>
-          {c.options.map((o) => (
-            <button key={o.value} type="button" role="radio" aria-checked={c.value === o.value} className={'ne-btn' + (c.value === o.value ? ' on' : '')} data-tip={o.tip} onClick={() => c.set(o.value)}>
-              {o.label}
-            </button>
-          ))}
-        </span>
-      ) : c.type === 'select' ? (
-        ((s) => <Select key={i} className="el-bsel" label={s.label} value={s.value} options={s.options.map((o) => ({ v: o.value, label: o.label }))} onChange={(v) => s.set(v)} />)(startIn(c))
-      ) : (
-        <button key={i} type="button" className={'ne-btn' + (c.pressed ? ' on' : '')} aria-pressed={c.pressed} disabled={c.disabled} data-tip={c.tip} onClick={c.run}>
-          {c.label}
-        </button>
-      ),
-    ),
+    ) : c.type === 'select' ? (
+      ((sel) => <Select key={i} className="el-bsel" label={sel.label} caption={small ? sel.label : undefined} value={sel.value} options={sel.options.map((o) => ({ v: o.value, label: o.label }))} onChange={(v) => sel.set(v)} />)(startIn(c))
+    ) : (
+      <button key={i} type="button" className={'ne-btn' + (c.pressed ? ' on' : '')} aria-pressed={c.pressed} disabled={c.disabled} data-tip={c.tip} onClick={c.run}>
+        {c.label}
+      </button>
+    );
+  // Every choice, for the tab: those with a value under their label, the buttons together, then what
+  // this one element is (an example, with no correct answer).
+  const valued = choices.map((c, i) => [c, i] as const).filter(([c]) => c.type !== 'button');
+  const buttons = choices.map((c, i) => [c, i] as const).filter(([c]) => c.type === 'button');
+  const flags = [
     kindFlag(kind.example, node) && (
       <button key="example" type="button" className={'ne-btn el-toggle' + (node.attrs.example ? ' on' : '')} aria-pressed={!!node.attrs.example} data-tip="Example: learners see the answer, and it isn’t marked" onClick={() => update({ example: !node.attrs.example })}>
         Example
@@ -589,36 +556,82 @@ export function ElementBar({ editor, host, space, skip = [] }: { editor: Editor;
       </button>
     ),
   ].filter(Boolean);
-  // One window for every element: its name, its main choices, then the rest of its
-  // settings. Nothing to press when you're done: click away, or press Escape.
-  const win = (
+  const row = [
+    started && !own && (
+      <span key="start" className="el-choice el-start">
+        <span className="el-label el-start-l" aria-hidden="true">Start as</span>
+        <Select className="el-bsel" label="Start as" value={started} options={presetsHere(node).map((p) => ({ v: p.key, label: presetName(p.key) }))} onChange={restart} />
+      </span>
+    ),
+    ...(kind.placesChoices ? [] : valued).map(([c, i]) => <span key={i} className="el-choice"><span className="el-label" aria-hidden="true">{c.label}</span>{choiceEl(c, i, false)}</span>),
+    !kind.placesChoices && buttons.length > 0 && <span key="buttons" className="el-btns">{buttons.map(([c, i]) => choiceEl(c, i, false))}</span>,
+    flags.length > 0 && <span key="flags" className="el-choice"><span className="el-label" aria-hidden="true">This {inSentence(name)}</span><span className="el-btns">{flags}</span></span>,
+  ].filter(Boolean);
+  // A panel that places the choices itself asks for each by its label.
+  const placed = (label: string) => { const i = choices.findIndex((c) => c.label === label); return i < 0 ? null : choiceEl(choices[i], i, false); };
+  // Where the settings are: the element's tab in the right-hand pane, or, with no pane to hold it, a sheet.
+  const mine = tab.owner === owner;
+  const inTab = mine && !!tab.host && tab.front;
+  const sheet = !tab.host && panel !== null;
+  const openSettings = () => {
+    frontElementTab(true);
+    if (tab.host) return;
+    if (tab.open) tab.open();
+    else setPanel(pos);
+  };
+  const win = (inTab || sheet) && (
     <div
-      ref={barRef}
-      className={'el-win' + (block || listed ? ' is-block' : ' is-inline') + (place ? ' at-' + place.side : '')}
-      role="dialog"
-      aria-label={`${name} settings window`}
-      style={place ? { top: place.top, left: place.left, width: place.width, maxHeight: place.maxHeight, visibility: place.hide || pressing ? 'hidden' : undefined, pointerEvents: pressing ? 'none' : undefined, ['--el-arrow' as string]: `${place.arrow}px` } : { visibility: 'hidden', top: 0, left: 0 }}
+      ref={panelRef}
+      className={'el-win ' + (inTab ? 'in-tab' : 'el-sheet')}
+      role={inTab ? 'group' : 'dialog'}
+      aria-label={`${name} settings`}
       onMouseDown={keep}
       onKeyDown={(e) => e.key !== 'Escape' && (e.target as HTMLElement).closest('.el-panel') && e.stopPropagation()}
     >
-      <div className="el-win-head">
-        <span className="el-name">{name}</span>
-        <button type="button" className="ne-btn el-more" aria-label={`More for ${inSentence(name)}: duplicate, copy, move or delete`} aria-haspopup="menu" aria-expanded={!!menu} data-tip="Duplicate, copy, move or delete" onClick={(e) => setMenu(menu ? null : e.currentTarget.getBoundingClientRect())}>
-          ⋯
-        </button>
-      </div>
-      {row.length > 0 && (
-        <div className="el-bar" role="toolbar" aria-label={name}>
-          {row}
+      {sheet && (
+        <div className="el-win-head">
+          <span className="el-name">{name}</span>
+          <button type="button" className="ne-btn el-shut" onClick={() => setPanel(null)}>Close</button>
         </div>
       )}
-      {Panel && (
-        <div ref={panelRef} className="el-panel" role="group" aria-label={`${name} settings`}>
-          <div className="el-panel-in">
-            <Panel key={pos} {...props} />
+      <div className="el-win-body">
+        {row.length > 0 && (
+          <div className="el-bar" role="toolbar" aria-label={name}>
+            {row}
           </div>
-        </div>
+        )}
+        {Panel && (
+          <div className="el-panel" role="group" aria-label={`${name}: all settings`}>
+            <div className="el-panel-in">
+              <ElementChoices.Provider value={placed}><Panel key={pos} {...props} /></ElementChoices.Provider>
+            </div>
+          </div>
+        )}
+        <BlockMenu editor={editor} pos={pos} anchor={NO_ANCHOR} space={space} actionsOnly inline onClose={() => undefined} />
+      </div>
+    </div>
+  );
+  // The small bar by the element: its one or two most used choices, Settings where the pane doesn't show
+  // them, and ⋯. Everything here is in the tab too.
+  const quick = quickChoices(choices);
+  const bar = (
+    <div
+      ref={barRef}
+      className={'el-quick' + (block || listed ? ' is-block' : ' is-inline')}
+      role="toolbar"
+      aria-label={`${name}: quick choices`}
+      style={place ? { top: place.top, left: place.left, visibility: place.hide || pressing || typing ? 'hidden' : undefined, pointerEvents: pressing ? 'none' : undefined } : { visibility: 'hidden', top: 0, left: 0 }}
+      onMouseDown={keep}
+    >
+      {quick.map((c, i) => choiceEl(c, i, true))}
+      {!inTab && !sheet && (Panel || row.length > 0) && (
+        <button type="button" className="ne-btn el-settings" onClick={openSettings}>
+          Settings
+        </button>
       )}
+      <button type="button" className="ne-btn el-more" aria-label={`More for ${inSentence(name)}: duplicate, copy, cut or delete`} aria-haspopup="menu" aria-expanded={!!menu} data-tip="Duplicate, copy, cut or delete" onClick={(e) => setMenu(menu ? null : e.currentTarget.getBoundingClientRect())}>
+        ⋯
+      </button>
     </div>
   );
   // Its six dots: drag them to move it, click them for the menu.
@@ -629,7 +642,8 @@ export function ElementBar({ editor, host, space, skip = [] }: { editor: Editor;
   );
   return (
     <>
-      {createPortal(win, document.body)}
+      {createPortal(bar, document.body)}
+      {win && createPortal(win, inTab && tab.host ? tab.host : document.body)}
       {rail && createPortal(rail, document.body)}
       {pointed && createPortal(pointed, document.body)}
       {menu && <BlockMenu editor={editor} pos={pos} anchor={menu} space={space} actionsOnly onClose={() => setMenu(null)} />}
@@ -676,31 +690,10 @@ function useHoverStrip(editor: Editor, host: HTMLElement | null, skip: readonly 
   return at && at.pos !== chosen ? at : null;
 }
 
-const WIN_W = 340;
-/** The narrowest the window is drawn, to stand beside an element that fills its frame. */
-const WIN_MIN = 300;
+const NO_ANCHOR = { left: 0, top: 0, right: 0, bottom: 0, width: 0, height: 0 } as DOMRect;
 /** The line a multiple choice listed under its sentence stands in (it is lifted with it), or null. */
 function listedLine(dom: HTMLElement | null): HTMLElement | null {
   if (!(dom instanceof HTMLElement) || !dom.querySelector(':scope .choice-node.d-radio') && !dom.matches('.choice-node.d-radio')) return null;
   return dom.parentElement?.closest<HTMLElement>('p, li') ?? null;
 }
 const RAIL_W = 16;
-
-// How far right the words of the page go between two heights, from the element's own line: the window goes
-// beside them, so the sentence and the lines around it stay readable. Only words count: a block (a list of
-// options, a box) is as wide as the page, its words are not.
-function wordsRight(dom: HTMLElement | null, top: number, bottom: number): number {
-  if (!dom) return 0;
-  let right = dom.getBoundingClientRect().right;
-  const root = dom.closest('.ProseMirror') ?? dom;
-  const range = document.createRange();
-  const words = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
-  for (let t = words.nextNode(); t; t = words.nextNode()) {
-    if (!t.textContent?.trim()) continue;
-    const box = t.parentElement?.getBoundingClientRect();
-    if (!box || box.bottom < top || box.top > bottom) continue;
-    range.selectNodeContents(t);
-    for (const b of Array.from(range.getClientRects())) if (b.width && b.bottom >= top && b.top <= bottom) right = Math.max(right, b.right);
-  }
-  return right;
-}

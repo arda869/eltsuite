@@ -24,6 +24,9 @@ const NOUNS: Partial<Record<ActivityKind, [string, string]>> = {
 };
 export const partNoun = (kind: ActivityKind, many = false) => (NOUNS[kind] ?? ['item', 'items'])[many ? 1 : 0];
 
+/** The words on the button that adds one more part: “Add a card”, “Add an item”, “Add a version”. */
+export const addPartLabel = (kind: ActivityKind) => (kind === 'cue' ? 'Add a version' : `Add ${/^[aeiou]/.test(partNoun(kind)) ? 'an' : 'a'} ${partNoun(kind)}`);
+
 /** The columns a teacher types words into (the others are choices). */
 export const textColumns = (kind: ActivityKind): GridColumn[] => gridColumns(kind).filter(col => !col.options && col.key !== 'move');
 

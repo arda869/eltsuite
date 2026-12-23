@@ -163,6 +163,7 @@ import { useClassmates } from '../lib/learners';
 import { applyAccess, familyOf, isVariant, makeVariant, roleOf, ROLE_NAMES, unlinkVariant, useClassLevels, useGroupSets, useTaskBodies } from '../lib/groups';
 import { GroupsDialog } from '../components/GroupsDialog';
 import { TaskPane } from '../components/TaskPane';
+import { ElementTabs, useElementPaneOpener } from '../editor/ElementTab';
 import { TaskVersionsDialog, WhoSeesDialog } from '../components/TaskDialogs';
 import { paneParts } from '../lib/taskPane';
 import { ExamSettings } from '../components/ExamSettings';
@@ -1732,6 +1733,9 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
   const settingsHere = !!task && !!draft && suiteStructure !== 'task' && !viewer && !preview && !(teachingHere && !editWhileTeaching);
   const settingsOpen = settingsHere && pane.any;
   const settingsEmpty = settingsHere && !pane.any;
+  // The pane is closed: an element's small bar offers “Settings”, which opens it.
+  // eslint-disable-next-line react-hooks/rules-of-hooks -- always reached once the lesson has loaded
+  useElementPaneOpener(settingsOpen && !panels.right && !panels.compact ? panels.toggleRight : null);
   // The menus under the top bar (File, Edit, View…): only while building the lesson.
   const menuBar = item && !viewer && !phone && !teachScreen && !present && !boardView && suiteStructure !== 'activity' ? <LessonMenus
     api={taskApi}
@@ -2065,6 +2069,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
           )}
 {task && draft && settingsOpen && (
             <aside className="task-side folds" aria-label="Task settings">
+              <ElementTabs first={item?.type === 'lesson' ? 'Teach live' : 'Task'} quiet={teachingHere} off={!panels.right || panels.compact}>
               <TaskPane
                 liveGrouping={live?.groupSetId ?? null}
                 parts={pane}
@@ -2084,6 +2089,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
                 // Only in an exam. A task already in exam mode elsewhere keeps it, so it can be turned off.
                 exam={item && pane.exam ? <ExamSettings classId={classId} item={item} task={task} /> : undefined}
               />
+              </ElementTabs>
             </aside>
           )}</>}>
 <div className="center-col">

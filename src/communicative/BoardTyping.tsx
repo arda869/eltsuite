@@ -4,6 +4,7 @@ import { initialActivity } from './state';
 import { plainText, type ActivityConfig, type ActivityItem } from './model';
 import { savePrivateActivityPicture } from './privatePictures';
 import { preparePicture } from '../editor/PackNode';
+import { SquarePart } from './boardSquarePart';
 
 // A board game in the lesson editor: the board learners see, at its fixed size. Clicked, any square takes
 // typing where it is, with a small bar for what kind of square it is. Start and Finish stay where they are.
@@ -112,14 +113,14 @@ export function BoardTyping({ c, people, classId, active, select, onText, onSqua
       </div>
       {active && editing !== null && box && item && (
         <>
-          <div className="ca-sq-bar" role="toolbar" aria-label={`Square ${editing + 1}`} style={{ left: box.left, top: Math.max(0, box.top - 44) }}>
+          <SquarePart n={editing} style={{ left: box.left, top: Math.max(0, box.top - 44) }}>
             <span className="el-bseg" role="radiogroup" aria-label="Kind of square">
               {KINDS.map(([k, label]) => <button key={label} type="button" role="radio" aria-checked={(item.special ?? null) === k} className={'ne-btn' + ((item.special ?? null) === k ? ' on' : '')} onMouseDown={(e) => e.preventDefault()} onClick={() => onSquare(editing, { special: k, ...(k === 'back' ? { move: item.move || 2 } : {}) })}>{label}</button>)}
             </span>
             {item.special === 'back' && <label className="ca-sq-move">Squares<input type="number" min={1} max={48} value={item.move ?? 2} onChange={(e) => onSquare(editing, { special: 'back', move: Math.max(1, Math.min(48, Number(e.target.value) || 2)) })} /></label>}
             <button type="button" className="el-toggle" onMouseDown={(e) => e.preventDefault()} onClick={() => (item.picture?.src ? onPicture(editing, undefined) : file.current?.click())}>{item.picture?.src ? 'Remove picture' : 'Picture'}</button>
             <input ref={file} type="file" accept="image/*" hidden onChange={(e) => { void addPicture(e.target.files?.[0]); e.target.value = ''; }} />
-          </div>
+          </SquarePart>
           <textarea ref={field} data-autogrow="off" data-own-escape="" className="ca-sq-edit" aria-label={`Words on square ${editing + 1}`} value={draft} placeholder="Type a question or topic"
             style={{ left: box.left, top: box.top, width: box.width, height: box.height, fontSize: box.font }}
             onChange={(e) => setDraft(e.target.value)}

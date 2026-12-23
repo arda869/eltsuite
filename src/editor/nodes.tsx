@@ -14,6 +14,7 @@ import { ElementPanel, PCheck, PField, PHint, PNotes, PRich } from './ElementPan
 import { RichAttrField } from './RichAttrField';
 import { shiftRichList } from './richWords';
 import { AttrWords } from '../communicative/richText';
+import { addGapAfter, wordBoxForGaps } from './gapQuick';
 
 const LETTERS = 'abcdefghij';
 
@@ -282,6 +283,10 @@ registerElement('gap', {
   name: (n) => (n.attrs.stem ? 'Word formation' : n.attrs.letters ? 'Letter gaps' : 'Gap'),
   example: true,
   noAnswer: true,
+  choices: ({ editor, node, pos }) => [
+    { type: 'button', label: 'Add a gap', quick: true, tip: 'Another gap just after this one', run: () => addGapAfter(editor, pos, node) },
+    { type: 'button', label: 'Word box', quick: true, tip: 'A box with the words for the gaps, above the text', run: () => wordBoxForGaps(editor) },
+  ],
   Panel: GapPanel,
 });
 

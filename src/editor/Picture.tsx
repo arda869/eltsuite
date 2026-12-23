@@ -254,6 +254,8 @@ function PictureView({ node, updateAttributes, selected, editor, getPos }: NodeV
   const [briefOpen, setBriefOpen] = useState(false);
   const replacementFile = useRef<HTMLInputElement>(null);
   const [replacementError, setReplacementError] = useState('');
+  // “Replace” (its small bar and its tab): the one picture window, and the new picture takes this one's place.
+  const [replacing, setReplacing] = useState(false);
   const [editing, setEditing] = useState(false);
   const ref = useRef<HTMLSpanElement>(null);
   // Labels on the picture: "Add a label", then click where it goes.
@@ -265,6 +267,7 @@ function PictureView({ node, updateAttributes, selected, editor, getPos }: NodeV
       if (typeof getPos !== 'function' || getPos() !== d.pos) return;
       if (d.act === 'place') setPlacing(true);
       if (d.act === 'crop') setEditing(true);
+      if (d.act === 'replace') setReplacing(true);
     };
     window.addEventListener(PIC_ACT, on);
     return () => window.removeEventListener(PIC_ACT, on);
@@ -366,6 +369,7 @@ function PictureView({ node, updateAttributes, selected, editor, getPos }: NodeV
           }}
         />
       )}
+      {replacing && <PictureDialog classId={classId} onClose={() => setReplacing(false)} pick={{ title: 'Replace the picture', options: null, task: true, onPick: (src, about) => updateAttributes({ src, crop: '', ar: 0, generatedBrief: null, ...(about.alt ? { alt: about.alt } : {}), credit: about.credit }) }} />}
     </NodeViewWrapper>
   );
 }
@@ -461,8 +465,11 @@ function PicturePanel({ editor, node, pos, update }: ElementProps) {
 registerElement('picture', {
   name: 'Picture',
   within: true,
-  choices: ({ node, update }) => [
+  choices: ({ node, update, pos }) => [
     { type: 'seg', label: 'Position', value: String(node.attrs.align || ''), options: ALIGNS.map((o) => ({ value: o.k, label: o.label })), set: (v) => update({ align: v }) },
+    // A named size takes the place of a width and height typed or dragged.
+    { type: 'select', label: 'Size', quick: true, value: node.attrs.w ? '' : String(node.attrs.size || 'm'), options: PIC_SIZES.map((o) => ({ value: o.k, label: o.label })), set: (v) => update({ size: v, w: 0, h: 0 }) },
+    { type: 'button', label: 'Replace', quick: true, tip: 'Put another picture here', run: () => window.dispatchEvent(new CustomEvent(PIC_ACT, { detail: { pos, act: 'replace' } })) },
   ],
   Panel: PicturePanel,
 });
@@ -589,7 +596,7 @@ const savedQuality = (): PicQuality => {
 // pick: the window for one card's picture (src/communicative/CardEditor.tsx). The picture goes to
 // onPick in place of the task, kept private to the activity, and the card's own options (where the
 // picture goes) take the place of size and label.
-export type PicturePick = { title: string; options: ReactNode; onPick: (src: string, about: { alt: string; credit: string }) => void };
+export type PicturePick = { title: string; options: ReactNode; /** A picture of the task itself (not a card's): kept with the class, like any other. */ task?: boolean; onPick: (src: string, about: { alt: string; credit: string }) => void };
 export function PictureDialog({ editor, classId, onClose, pick }: { editor?: Editor; classId: string; onClose: () => void; pick?: PicturePick }) {
   const { user, profile } = useAuth();
   // Learners can add pictures to a document they may edit, but AI is for teachers.
@@ -616,7 +623,7 @@ export function PictureDialog({ editor, classId, onClose, pick }: { editor?: Edi
   const [busy, setBusy] = useState('');
   const [over, setOver] = useState(false);
   const file = useRef<HTMLInputElement>(null);
-  const inActivity = () => !!pick || (!!editor && insideCommunicativeActivity(editor));
+  const inActivity = () => (!!pick && !pick.task) || (!!editor && insideCommunicativeActivity(editor));
   const place = (srcs: string[], opts: Parameters<typeof insertPictures>[2]) => {
     if (pick) { if (srcs[0]) pick.onPick(srcs[0], { alt: opts?.alt ?? '', credit: opts?.credit ?? '' }); }
     else if (editor) insertPictures(editor, srcs, opts);

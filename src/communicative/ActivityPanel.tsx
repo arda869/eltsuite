@@ -4,9 +4,9 @@ import { NSelect } from '../components/Select';
 import { PField, PHint } from '../editor/ElementPanel';
 import { preparePicture } from '../editor/PackNode';
 import { useEditorClass } from '../editor/context';
-import type { ElementProps } from '../editor/elementKinds';
+import { useElementChoice, type ElementProps } from '../editor/elementKinds';
 import { applyGridAt, cardPos, removeCardsAt, setPictureAt } from './activityEdits';
-import { askActivity, choosePart, ONE_CARD_KINDS, partNoun, textColumns, useChosenPart, useIdeaCount } from './activityParts';
+import { addPartLabel, askActivity, choosePart, ONE_CARD_KINDS, partNoun, textColumns, useChosenPart, useIdeaCount } from './activityParts';
 import { ActivitySettingsFields } from './ActivitySettingsFields';
 import { BoardPanel } from './BoardPanel';
 import { ItemGrid, gridColumns, richColumns } from './ItemGrid';
@@ -36,6 +36,8 @@ function ActivityPanel({ editor, node, pos, update }: ElementProps) {
   const { classId } = useEditorClass();
   const set = (patch: Partial<ActivitySettings>) => update({ settings: savedSettings({ ...s, ...patch }, { ...node.attrs.settings, ...patch }) });
   const chosen = useChosenPart(c.id);
+  // “Add a card” and “Try it” are the element's choices (elementsMore.tsx): the small bar shows the same two.
+  const choice = useElementChoice();
   const [more, setMore] = useState(false), [list, setList] = useState(false), [note, setNote] = useState('');
   const file = useRef<HTMLInputElement>(null);
   const cols = gridColumns(c.kind), words = textColumns(c.kind), main = words[0];
@@ -86,7 +88,7 @@ function ActivityPanel({ editor, node, pos, update }: ElementProps) {
             {note && <p className={note.endsWith('…') ? 'el-hint' : 'error small'} role="status">{note}</p>}
             {c.kind === 'cue' && <PHint>{c.items.length > 1 ? `Versions ${c.items.map((_, i) => versionLetter(i)).join(', ')}: each learner in a group gets a different card.` : 'One card, the same for everyone. Add a version and each learner in a group gets a different card.'}</PHint>}
             <div className="ca-panel-acts">
-              <button type="button" className="ne-btn ca-panel-add" onClick={() => { applyGridAt(editor, pos, c.kind, [], 1); choosePart(c.id, { row: c.items.length, key: cols[0]?.key ?? 'title' }); }}>{c.kind === 'cue' ? 'Add a version' : `Add ${/^[aeiou]/.test(noun) ? 'an' : 'a'} ${noun}`}</button>
+              {choice(addPartLabel(c.kind))}
               {c.items.length > 1 && <button type="button" className="ne-btn ca-panel-remove" onClick={() => remove(n)}>Remove this {noun}</button>}
             </div>
           </div>
@@ -119,8 +121,8 @@ function ActivityPanel({ editor, node, pos, update }: ElementProps) {
         </section>
       )}
       <div className="ca-panel-foot">
-        <button type="button" className="ne-btn" onClick={() => askActivity(editor, pos, 'try')}>Try it</button>
-        <button type="button" className="ne-btn" onClick={() => askActivity(editor, pos, 'paper')}>See it on paper</button>
+        {choice('Try it')}
+        {choice('See it on paper')}
         {ideaCount > 0 && <button type="button" className="ne-btn ca-panel-ideas" aria-haspopup="dialog" onClick={() => askActivity(editor, pos, 'ideas')}>Ideas from the Resource Hub ({ideaCount})</button>}
       </div>
     </>

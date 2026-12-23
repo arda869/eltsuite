@@ -1,5 +1,5 @@
-import { useEffect, useRef } from 'react';
-import type { ComponentType } from 'react';
+import { createContext, useContext, useEffect, useRef } from 'react';
+import type { ComponentType, ReactNode } from 'react';
 import type { Editor } from '@tiptap/core';
 import type { Node as PMNode } from '@tiptap/pm/model';
 
@@ -18,10 +18,15 @@ export type ElementProps = {
   update: (attrs: Record<string, unknown>) => void;
 };
 
-export type BarChoice =
+/** `quick`: also on the small bar that stands by the chosen element (two at most, the ones used most).
+ * Every choice is in the element's tab in the right-hand pane; the small bar is only a shortcut to these. */
+export type BarChoice = (
   | { type: 'seg'; label: string; value: string; options: { value: string; label: string; tip?: string }[]; set: (value: string) => void }
   | { type: 'select'; label: string; value: string; options: { value: string; label: string }[]; set: (value: string) => void }
-  | { type: 'button'; label: string; tip?: string; pressed?: boolean; disabled?: boolean; run: () => void };
+  | { type: 'button'; label: string; tip?: string; pressed?: boolean; disabled?: boolean; run: () => void }
+) & { quick?: boolean };
+/** The small bar's buttons: the choices marked quick, two at most. */
+export const quickChoices = (choices: BarChoice[]) => choices.filter((c) => c.quick).slice(0, 2);
 
 export type ElementKind = {
   /** The element's name, in sentence case, as teachers know it. */
@@ -34,6 +39,9 @@ export type ElementKind = {
   noAnswer?: boolean | ((node: PMNode) => boolean);
   /** The Settings panel. Build it from ElementPanel so its sections keep one order. */
   Panel?: ComponentType<ElementProps>;
+  /** Its Settings panel puts each choice where it belongs among its sections (with useElementChoice),
+   * so the tab draws no row of choices above it. Each choice must be placed: a test checks the small bar's are. */
+  placesChoices?: boolean;
   /** Whether this one has anything to set (when only some of its kind do). */
   hasPanel?: (node: PMNode) => boolean;
   /** The bar also shows while the cursor is anywhere inside the element (boxes, tables, lists). */
@@ -47,7 +55,14 @@ export type ElementKind = {
   empty?: (node: PMNode) => boolean;
 };
 
+/** In a Settings panel: the control for one of the element's choices, by its label (the same control the
+ * small bar shows). Null when the element has no such choice just now. */
+export const ElementChoices = createContext<(label: string) => ReactNode>(() => null);
+export const useElementChoice = () => useContext(ElementChoices);
+
 const KINDS = new Map<string, ElementKind>();
+/** Every registered kind (for tests and lists). */
+export const elementKinds = () => [...KINDS.entries()];
 /** Editors that show the element bar. Old in-view grips step aside there, so each element has one grip. */
 export const BAR_EDITORS = new WeakSet<Editor>();
 export function registerElement(type: string, kind: ElementKind) {

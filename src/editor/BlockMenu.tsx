@@ -27,7 +27,8 @@ export function restoreSelection(editor: Editor, saved: SelectionBookmark) {
 
 // actionsOnly: the ⋯ menu of an element's bar (src/editor/ElementBar.tsx): only Duplicate, Copy, Cut
 // and Delete (the bar's grip moves it), and Delete says so with Undo.
-export function BlockMenu({ editor, pos: start, anchor, space, onClose, actionsOnly = false }: { editor: Editor; pos: number; anchor: DOMRect; space: string; onClose: () => void; actionsOnly?: boolean }) {
+// inline: the same actions as a list in the element's tab (src/editor/ElementTab.tsx), not a menu that opens.
+export function BlockMenu({ editor, pos: start, anchor, space, onClose, actionsOnly = false, inline = false }: { editor: Editor; pos: number; anchor: DOMRect; space: string; onClose: () => void; actionsOnly?: boolean; inline?: boolean }) {
   const ref = useRef<HTMLDivElement>(null);
   const [at, setAt] = useState({ left: anchor.left, top: anchor.bottom + 6 });
   const [note, setNote] = useState('');
@@ -68,6 +69,7 @@ export function BlockMenu({ editor, pos: start, anchor, space, onClose, actionsO
   }, [anchor]);
   // Opening the menu selects the part, so it shows what Delete, Ctrl+C and Ctrl+X act on.
   useEffect(() => {
+    if (inline) return;
     const n = nodeAtSafe(editor.state.doc, pos);
     if (n && !(editor.state.selection instanceof NodeSelection && editor.state.selection.from === pos)) {
       try {
@@ -76,8 +78,9 @@ export function BlockMenu({ editor, pos: start, anchor, space, onClose, actionsO
         /* not selectable */
       }
     }
-  }, [editor, pos]);
+  }, [editor, pos, inline]);
   useEffect(() => {
+    if (inline) return;
     // A click away closes the menu. A click in the text puts the caret there itself; anywhere else,
     // the caret goes back to where it was.
     const down = (e: MouseEvent) => {
@@ -193,14 +196,14 @@ export function BlockMenu({ editor, pos: start, anchor, space, onClose, actionsO
   };
   const cur = node.type.name === 'heading' ? 'h' : node.type.name === 'blockquote' ? 'q' : 'p';
   const Item = ({ icon, label, onClick, disabled, keys }: { icon?: React.ReactNode; label: string; onClick: () => void; disabled?: boolean; keys?: string }) => (
-    <button type="button" role="menuitem" disabled={disabled} onMouseDown={(e) => e.preventDefault()} onClick={onClick}>
+    <button type="button" role={inline ? undefined : 'menuitem'} disabled={disabled} onMouseDown={(e) => e.preventDefault()} onClick={onClick}>
       <span className="bm-ic" aria-hidden="true">{icon}</span>
       {label}
       {keys && <span className="bm-keys" aria-hidden="true">{keys}</span>}
     </button>
   );
-  return createPortal(
-    <div ref={ref} className="menu block-menu" role="menu" style={{ left: at.left, top: at.top }} onMouseDown={(e) => e.stopPropagation()} onClick={(e) => e.stopPropagation()} onPointerDown={(e) => e.stopPropagation()}>
+  const list = (
+    <div ref={ref} className={inline ? 'block-menu is-inline' : 'menu block-menu'} role={inline ? 'group' : 'menu'} aria-label={inline ? 'Duplicate, copy, cut or delete' : undefined} style={inline ? undefined : { left: at.left, top: at.top }} onMouseDown={(e) => e.stopPropagation()} onClick={(e) => e.stopPropagation()} onPointerDown={(e) => e.stopPropagation()}>
       {!actionsOnly && TEXTY.has(node.type.name) && (
         <>
           <span className="bm-h">Turn into</span>
@@ -246,9 +249,9 @@ export function BlockMenu({ editor, pos: start, anchor, space, onClose, actionsO
       )}
       <span className="bm-sep" />
       <Item icon={<UiIcon name="trash" size={15} />} label={node.type.name==='table' && !actionsOnly?'Delete table':'Delete'} keys="Del" onClick={run(del)} />
-    </div>,
-    document.body,
+    </div>
   );
+  return inline ? list : createPortal(list, document.body);
 }
 
 // The Notion-style handle that appears beside every top-level part (paragraphs, headings, lists,

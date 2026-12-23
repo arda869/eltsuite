@@ -84,7 +84,7 @@ try {
     // A click on its words chooses it: the edit window opens beside it, named after the activity.
     await node.locator('.ca-part').first().click();
     await win.waitFor();
-    assert.equal(await win.getAttribute('aria-label'), `${k.label} settings window`);
+    assert.equal(await win.getAttribute('aria-label'), `${k.label} settings`);
     const sections = await win.locator('.el-sec').evaluateAll(list => list.map(sec => sec.getAttribute('aria-label') ?? sec.querySelector('.el-more-toggle')?.textContent?.trim() ?? ''));
     // The chosen part first, then the whole activity, More settings, and everything as a list.
     assert.match(sections[0], /^This /); assert.equal(sections[1], 'The whole activity'); assert.equal(sections[2], 'More settings');
@@ -113,7 +113,7 @@ try {
     }
     // ••• holds Delete.
     if ((await win.count()) === 0) { await node.locator('.ca-part').first().click(); await win.waitFor(); }
-    await win.locator('.el-more').click();
+    await t.locator('.el-quick .el-more').click();
     await t.getByRole('menuitem', { name: 'Delete' }).waitFor();
     await t.keyboard.press('Escape');
     // A change in the list shows on the look straight away.

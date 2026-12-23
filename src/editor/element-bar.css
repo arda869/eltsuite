@@ -1,7 +1,7 @@
-/* One edit window for every element in a task (src/editor/ElementBar.tsx): 340 px, a header with the
-   element's name, its main choices in a row of 30 px buttons, then its settings.
-   It scrolls inside itself when the screen is short. A small point turns to the element it edits. */
-.el-win { position: fixed; z-index: 61; box-sizing: border-box; width: 340px; max-width: calc(100vw - 16px); display: flex; flex-direction: column; border: 1px solid var(--hair-strong); border-radius: 12px; background: var(--paper); box-shadow: 0 12px 32px -8px rgba(30, 26, 20, .22), 0 2px 6px rgba(30, 26, 20, .08); font: 400 13px var(--sans); color: var(--ink); text-align: left; white-space: normal; }
+/* An element's settings (src/editor/ElementBar.tsx): in its tab in the right-hand pane, or, where there is
+   no pane, a sheet (element-tab.css). Its choices are 36 px rows; it scrolls inside itself. */
+
+.el-win { box-sizing: border-box; display: flex; flex-direction: column; min-height: 0; background: var(--paper); font: 400 13px var(--sans); color: var(--ink); text-align: left; white-space: normal; }
 .el-win-head { --el-head: color-mix(in srgb, var(--accent) 6%, var(--paper)); flex: none; display: flex; align-items: center; gap: 4px; height: 44px; box-sizing: border-box; padding: 0 6px 0 12px; border-bottom: 1px solid var(--hair); border-radius: 11px 11px 0 0; background: var(--el-head); }
 .el-win .el-name { flex: 1 1 auto; min-width: 0; padding: 0 4px; font: 700 13.5px var(--sans); color: var(--ink); }
 .el-win .ne-btn { height: 30px; min-width: 30px; padding: 0 8px; display: inline-flex; align-items: center; justify-content: center; gap: 4px; flex: none; border-radius: 6px; font: 600 12px var(--sans); color: var(--muted); }
@@ -9,15 +9,8 @@
 .el-win .ne-btn.on { background: var(--tint, var(--surface)); color: var(--accent-text, var(--ink)); }
 .el-win .ne-btn:disabled { opacity: .4; cursor: default; }
 .el-win-head .el-more:hover { background: color-mix(in srgb, var(--accent) 10%, var(--paper)) !important; }
-/* The point: on the side that faces the element, in the colour of the part it touches. */
-.el-win::before { content: ''; position: absolute; width: 10px; height: 10px; box-sizing: border-box; background: var(--paper); border: 1px solid var(--hair-strong); border-right: 0; border-bottom: 0; pointer-events: none; }
-.el-win.at-below::before { top: -6px; left: var(--el-arrow, 24px); transform: rotate(45deg); background: color-mix(in srgb, var(--accent) 6%, var(--paper)); }
-.el-win.at-above::before { bottom: -6px; left: var(--el-arrow, 24px); transform: rotate(225deg); }
-.el-win.at-over::before { display: none; }
-.el-win.at-left::before { right: -6px; top: var(--el-arrow, 16px); transform: rotate(135deg); background: color-mix(in srgb, var(--accent) 6%, var(--paper)); }
-.el-win.at-right::before { left: -6px; top: var(--el-arrow, 16px); transform: rotate(-45deg); background: color-mix(in srgb, var(--accent) 6%, var(--paper)); }
 /* The main choices: one row of 30 px buttons (36 px with its padding), wrapping when there are many. */
-.el-win .el-bar { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 2px 4px; min-height: 36px; box-sizing: border-box; padding: 3px 8px; border-bottom: 1px solid var(--hair); }
+.el-win .el-bar { flex: none; display: flex; flex-direction: column; align-items: stretch; gap: 12px; box-sizing: border-box; padding: 16px 16px 12px; border-bottom: 1px solid var(--hair); }
 .el-grip { flex: none; display: inline-grid; place-items: center; width: 22px; height: 30px; border-radius: 6px; color: var(--accent); cursor: grab; touch-action: none; }
 .el-grip:hover, .el-grip:focus-visible { background: color-mix(in srgb, var(--accent) 10%, var(--paper)); }
 .el-bseg { flex: none; display: inline-flex; align-items: center; gap: 1px; height: 30px; border-radius: 7px; background: var(--surface); }
@@ -37,7 +30,7 @@
 .el-strip:hover { color: var(--ink); }
 :is(.el-rail.is-inline, .el-strip) .dots6 { width: 5px; height: 10px; }
 
-.el-panel { flex: 1 1 auto; min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 4px 16px 12px; border-radius: 0 0 12px 12px; }
+.el-panel { flex: none; padding: 4px 16px 12px; }
 .el-sec { padding: 12px 0 0; }
 .el-sec + .el-sec { margin-top: 12px; border-top: 1px solid var(--hair); }
 .el-sec-title { margin: 0 0 8px; font: 700 12px var(--sans); letter-spacing: 0; text-transform: none; color: var(--muted); }

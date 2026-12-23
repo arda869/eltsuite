@@ -57,4 +57,6 @@ test('What to do says what learners really do', () => {
   assert.match(whatNow(configFromNode(communicativeFixture('snap'), 'groups'), { phase: 'running', people, completed: [] }, 'a').text, /Call Snap/);
   assert.doesNotMatch(whatNow(run('survey').c, run('survey').s, 'a').text, /classmates|their answers/);
   assert.doesNotMatch(whatNow(run('formFill').c, run('formFill').s, 'a').text, /partner/);
+  // Counters on a board moves counters along lines: nothing is covered.
+  assert.match(whatNow(configFromNode(communicativeFixture('counters'), 'groups'), { phase: 'running', people, completed: [] }, 'a').text, /Move a counter/);
 });
