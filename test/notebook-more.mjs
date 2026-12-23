@@ -150,6 +150,12 @@ try {
   await t.getByRole('button', { name: 'Sound or video' }).click();
   await t.getByRole('menuitem', { name: 'YouTube or link' }).click();
   const add = t.getByRole('dialog');
+  // A made-up address, answered here on both pages with a tenth of a second of silence, so the check never
+  // depends on what is really there. Set only now: a print window can't open from a page whose requests are answered.
+  const wav = Buffer.alloc(44 + 1600);
+  wav.write('RIFF', 0); wav.writeUInt32LE(36 + 1600, 4); wav.write('WAVEfmt ', 8); wav.writeUInt32LE(16, 16); wav.writeUInt16LE(1, 20); wav.writeUInt16LE(1, 22);
+  wav.writeUInt32LE(8000, 24); wav.writeUInt32LE(16000, 28); wav.writeUInt16LE(2, 32); wav.writeUInt16LE(16, 34); wav.write('data', 36); wav.writeUInt32LE(1600, 40);
+  for (const page of [t, m]) await page.route('https://example.com/**', (r) => r.fulfill({ status: 200, contentType: 'audio/wav', headers: { 'Access-Control-Allow-Origin': '*' }, body: wav }));
   await add.getByRole('textbox').first().fill('https://example.com/airport.mp3');
   await add.getByRole('button', { name: /^Add/ }).last().click();
   await t.locator('.cnb-note .md-node .mp-bar').waitFor();
