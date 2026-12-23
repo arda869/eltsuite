@@ -22,7 +22,7 @@ export function FinishWindow({ project: p, before, onMake, onClose }: { project:
   const tooBig = c.library && size > LIBRARY_LIMIT;
   const mp4 = mp4Possible(long, c.width, c.height, c.smaller);
   return (
-    <Window title="Finish the video" className="vf" contained="keys" onClose={onClose} onSubmit={() => onMake(mp4 ? c : { ...c, format: 'webm' })}
+    <Window steady title="Finish the video" className="vf" contained="keys" onClose={onClose} onSubmit={() => onMake(mp4 ? c : { ...c, format: 'webm' })}
       note={<>{minutes(long)} · about {formatBytes(size)}{words > 0 ? (c.captions === 'script' ? ' · captions kept as the script' : ' · captions in the picture') : ''}</>}
       actions={<>
           <button type="button" className="btn" onClick={onClose}>Cancel</button>

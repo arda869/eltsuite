@@ -46,6 +46,7 @@ export function keepPlace(el: HTMLElement): () => void {
   };
   el.addEventListener('pointerdown', hold, true);
   el.addEventListener('keydown', hold, true);
+  el.addEventListener('input', hold, true);
   win.addEventListener('resize', again);
   const size = new ResizeObserver(placeMessages);
   size.observe(el);
@@ -66,6 +67,7 @@ export function keepPlace(el: HTMLElement): () => void {
   return () => {
     el.removeEventListener('pointerdown', hold, true);
     el.removeEventListener('keydown', hold, true);
+    el.removeEventListener('input', hold, true);
     win.removeEventListener('resize', again);
     doc.removeEventListener('pointerup', moved);
     size.disconnect();

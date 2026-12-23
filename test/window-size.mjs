@@ -12,6 +12,10 @@ const still = (win) => win.evaluate((e) => Promise.all(e.getAnimations().map((a)
 
 /** Everything in a window that changes what is on its page: returns [{ did, from, to }] for what moved it. */
 export async function poke(p, win, { max = 40, opened } = {}) {
+  // The same window all through, also when another opens over it.
+  const mark = 'w' + Math.random().toString(36).slice(2, 8);
+  await win.evaluate((e, m) => e.setAttribute('data-measured', m), mark);
+  win = p.locator(`[data-measured="${mark}"]`);
   const moved = []; let steps = 0;
   await still(win);
   let from = opened ?? await box(win);
@@ -43,6 +47,8 @@ export async function poke(p, win, { max = 40, opened } = {}) {
     if (await el.isDisabled().catch(() => true)) continue;
     await el.click({ timeout: 1500, force: false }).catch(() => el.evaluate((e) => e.click()).catch(() => {}));
     await rest(p);
+    // A window that opened over it goes again.
+    if (await win.evaluate((e) => [...document.querySelectorAll('.wn-back:not(.wn-hidden) .wn')].some((w) => w !== e && e.compareDocumentPosition(w) & 4)).catch(() => false)) { await p.keyboard.press('Escape'); await rest(p); }
     if (!(await look(name))) return { moved, steps, closedBy: name };
   }
   return { moved, steps };
@@ -56,6 +62,9 @@ export function openers({ p, B, demo, menu }) {
   const editor = async () => { await go(lesson); await p.locator('.task-list .task-row').first().waitFor({ timeout: 60000 }); await p.locator('.task-editor').first().waitFor(); };
   const doc = async () => { await go(B + '/doc/sd-plan'); await p.getByRole('button', { name: 'Share', exact: true }).waitFor(); await p.locator('.ProseMirror').first().waitFor(); };
   const add = async (what) => { await editor(); await p.getByRole('button', { name: 'Add', exact: true }).first().click(); await wn().waitFor(); if (what) { await wn().getByText(what, { exact: true }).first().click(); await rest(p, 1200); } return wn(); };
+  // Found with the window's own search, so it is the same wherever the row is.
+  const aiOn = () => p.evaluate(async () => { const { doc, setDoc } = await import('/test/mock/firestore.ts'); await setDoc(doc({}, 'aiPilot/teacher1'), { enabled: true }); });
+  const insert = async (what) => { await add(); await wn().getByRole('combobox').or(wn().getByRole('searchbox')).first().fill(what); await rest(p, 400); await p.keyboard.press('Enter'); await rest(p, 1200); };
   const classMenu = async (item) => { await go(cls); await p.getByRole('button', { name: 'Class actions' }).first().click(); await p.getByRole('menuitem', { name: item }).click(); await wn().waitFor(); return wn(); };
   const lessonMenu = async (item) => { await go(cls); await p.getByText('Present perfect: experiences').first().waitFor(); await p.getByRole('button', { name: /^(More|Lesson options|Options|Actions)/ }).last().click(); await p.getByRole('menuitem', { name: item }).first().click(); await wn().waitFor(); return wn(); };
   const speech = async (item) => { await go(B + '/test/speech/fixture.html?as=teacher'); await p.getByRole('button', { name: 'Make with AI', exact: true }).click(); await p.getByRole('menuitem', { name: item, exact: true }).click(); await wn().waitFor(); return wn(); };
@@ -84,9 +93,11 @@ export function openers({ p, B, demo, menu }) {
   return {
     'Add to the task': () => add(),
     'Add pictures': () => add('Picture'),
-    'Sound or video': async () => { await add('Sound or video').catch(() => {}); await p.getByText('YouTube or link', { exact: true }).first().click(); await wn().waitFor(); return wn(); },
-    'Chart': async () => { await editor(); await p.getByRole('button', { name: 'Add', exact: true }).first().click(); await wn().getByText('Chart', { exact: false }).first().click(); await rest(p, 800); await p.getByRole('button', { name: /^(Edit chart|Add|Insert)/ }).last().click(); await rest(p, 500); return wn(); },
-    'Import a task': async () => { await editor(); await p.locator('.task-insert').last().locator('summary').click(); await wn().getByText('New task', { exact: true }).click(); await wn().getByRole('button', { name: 'Import a task' }).last().click(); await rest(p, 500); return wn(); },
+    'Sound or video': async () => { await insert('Sound or video'); await p.getByText('YouTube or link', { exact: true }).first().click(); await wn().waitFor(); return wn(); },
+    'Activity type': async () => { await editor(); await p.getByRole('button', { name: 'Add an activity type' }).first().click(); await wn().waitFor(); return wn(); },
+    'Announcement': async () => { await go(cls); await p.getByRole('button', { name: 'Class actions' }).first().click(); await p.getByRole('menuitem', { name: 'Send an announcement' }).click(); await wn().waitFor(); return wn(); },
+    'Chart': async () => { await insert('Chart'); await p.getByRole('button', { name: 'Edit this chart' }).last().click(); await wn().waitFor(); return wn(); },
+    'Import a task': async () => { await aiOn(); await editor(); await p.locator('.task-insert').last().locator('summary').click(); await wn().getByText('New task', { exact: true }).click(); await p.getByRole('button', { name: 'Import a task' }).last().click(); await rest(p, 500); return wn(); },
     'Keyboard shortcuts': async () => { await editor(); await menu('Help', /shortcuts/i); await wn().waitFor(); return wn(); },
     'Worksheet': async () => {
       const print = async () => { await editor(); await menu('File', /^Print/); await p.getByRole('menuitem', { name: /^Worksheet/ }).last().click(); await wn().waitFor(); };
@@ -106,7 +117,6 @@ export function openers({ p, B, demo, menu }) {
     'Invite learners': async () => { await go(cls); await p.getByRole('button', { name: /Invite/ }).first().click(); await wn().waitFor(); return wn(); },
     'Copy to another class': () => lessonMenu(/^Copy to another class/),
     'Lesson recap': () => lessonMenu(/^Lesson recap/),
-    'Move to topic': () => lessonMenu(/^Move to topic/),
     'Set a date': () => lessonMenu(/^Set a date/),
     'Share with colleagues (lesson)': () => lessonMenu(/^Share with c/),
     'Make a class': async () => { await go(B + '/classes'); await p.getByRole('button', { name: 'Make a class', exact: true }).first().click(); await wn().waitFor(); return wn(); },
@@ -115,8 +125,8 @@ export function openers({ p, B, demo, menu }) {
     'New chat': () => people('New chat'),
     'New group': () => people('New group'),
     'Templates': async () => { await go(B + '/collab'); await p.getByRole('button', { name: 'More templates', exact: true }).click(); await wn().waitFor(); return wn(); },
-    'Move to a folder': async () => { await go(B + '/my-files?show=files'); await p.getByText('Speaking rubric, B2').last().click({ button: 'right' }); await p.getByRole('menuitem', { name: /^Move/ }).first().click(); await wn().waitFor(); return wn(); },
-    'Share (My Files)': async () => { await go(B + '/my-files?show=files'); await p.getByText('Speaking rubric, B2').last().click({ button: 'right' }); await p.getByRole('menuitem', { name: /^Share/ }).first().click(); await wn().waitFor(); return wn(); },
+    'Move to a folder': async () => { await go(B + '/my-files?show=files'); await p.getByText(/^Term plan/).first().click({ button: 'right' }); await p.getByRole('menuitem', { name: /^Move/ }).first().click(); await wn().waitFor(); return wn(); },
+    'Share (My Files)': async () => { await go(B + '/my-files?show=files'); await p.getByText(/^Term plan/).first().click({ button: 'right' }); await p.getByRole('menuitem', { name: /^Share/ }).first().click(); await wn().waitFor(); return wn(); },
     'Search everything (Ctrl+K)': async () => { await go(B + '/classes'); await p.getByRole('button', { name: 'Make a class', exact: true }).first().waitFor(); await p.keyboard.press('Control+k'); const d = p.locator('.sp-back > .sp'); await d.waitFor(); return d; },
     'Make a song': () => speech('Make song'),
     'Make a dialogue': () => speech('Make speech'),
@@ -128,13 +138,26 @@ export function openers({ p, B, demo, menu }) {
     'Flashcards: ask AI': () => cards('Ask AI'),
     'Flashcards: fill with AI': () => cards('Fill with AI'),
     'Flashcards: share with a class': () => cards('Share with a class'),
-    'Link to': async () => { await editor(); await p.locator('.task-editor .ProseMirror').first().click(); await p.keyboard.press('Control+k'); const d = p.getByRole('dialog', { name: 'Link', exact: true }); await d.waitFor(); return d; },
+    'Link to': async () => { await editor(); await p.locator('.task-editor .ProseMirror li').first().dblclick({ position: { x: 12, y: 10 } }); await p.keyboard.press('Control+k'); const d = p.getByRole('dialog', { name: 'Link', exact: true }); await d.waitFor(); return d; },
     'GIFs': async () => { await p.evaluate(async () => { const { doc, setDoc } = await import('/test/mock/firestore.ts'); await setDoc(doc({}, 'admin', 'gif'), { giphyKey: 'test-giphy-web-sdk-key' }); });
       await p.route('https://api.giphy.com/**', (r) => { const none = /zzqx/.test(r.request().url()), few = /pre/.test(r.request().url()); return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: none ? [] : Array.from({ length: few ? 2 : 24 }, (_, i) => ({ id: 'cat' + i, title: 'Happy cat', alt_text: 'Happy cat', images: { downsized: { url: 'https://media.giphy.com/media/cat-one/giphy.gif' }, fixed_width_small: { url: 'https://media.giphy.com/media/cat-one/giphy.gif' } } })) }) }); });
       await p.route('https://media.giphy.com/**', (r) => r.fulfill({ status: 200, contentType: 'image/gif', body: Buffer.from('R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=', 'base64') }));
       await go(B + '/messages'); await p.getByRole('searchbox', { name: 'Find a person, group or message' }).fill('Mia'); await p.getByRole('option', { name: /Mia Chan/ }).click(); await p.getByRole('button', { name: 'GIF', exact: true }).click(); const d = p.getByRole('dialog', { name: 'GIFs' }); await d.waitFor(); return d; },
-    'Help panel': async () => { await editor(); await p.getByRole('button', { name: /^Help/ }).first().click(); const d = p.locator('#elt-help-panel'); await d.waitFor(); return d; },
   };
+}
+
+/** The journey: each of these windows, by name; throws with what moved it. A window that won't open fails too. */
+export async function keepsSize({ p, B, demo, names, max = 14 }) {
+  await p.goto(B + '/dev.html?colleagues&as=teacher'); await p.waitForFunction(() => localStorage.mockcolleagues === '1', null, { timeout: 60000 });
+  const menu = async (top, item) => { await p.getByRole('menuitem', { name: top, exact: true }).click(); await p.locator('.document-menu-popup').getByRole('menuitem', { name: item }).first().click(); };
+  const all = openers({ p, B, demo, menu }), wrong = [];
+  for (const name of names) {
+    if (!all[name]) throw Error('No such window: ' + name);
+    const r = await poke(p, await all[name](), { max });
+    if (r.closedBy) wrong.push(`${name} closed at “${r.closedBy}”`);
+    for (const m of r.moved) wrong.push(`${name}, ${m.did}: ${m.from.join(' ')} to ${m.to.join(' ')}`);
+  }
+  if (wrong.length) throw Error('A window changed its size or place while it was open: ' + wrong.join('; '));
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1]).href) {

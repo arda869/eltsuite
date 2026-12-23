@@ -25,6 +25,7 @@ import {saving,features,finishing,again,onlySound} from './video-mode.mjs';
 import {tuesdayForms,tuesdayLinks} from './tuesday.mjs';
 import {reviewAi,returnDuringAi,backgroundSongAudit,suiteCohesionAudit} from './cohesion.mjs';
 import {pageWidths} from './page-widths.mjs';
+import { keepsSize, openers } from './window-size.mjs';
 // Smoke tests: the journeys teachers and learners take most, run in a real browser against the
 // app with stand-ins for Firebase (test/vite.config.ts). Run with: npm run smoke
 // Each journey fails on a crash in the page, a missing screen, or something that does not stay.
@@ -7451,6 +7452,34 @@ const J = {
     await s.p.keyboard.press('Enter');
     await s.p.locator('.bub-doc').filter({ hasText: 'Second message' }).waitFor();
     if (!await editor.evaluate(el => document.activeElement === el)) throw Error('The message box lost focus after the second send');
+    return s;
+  },
+  'Windows keep one size: tabs, searches and folds in a lesson and a class': async (b) => {
+    const s = await session(b), { p, demo } = s;
+    await p.setViewportSize({ width: 1280, height: 800 });
+    await keepsSize({ p, B: BASE, demo, names: ['Add to the task', 'Add pictures', 'Sound or video', 'Import a task', 'Activity type', 'Special characters (lesson)', 'Link to', 'Class settings', 'Invite learners', 'Copy to another class', 'Lesson recap', 'Share with colleagues (lesson)', 'Make a class', 'Worksheet'] });
+    // A message about what was done goes beside the window, never over it.
+    const over = await p.evaluate(async () => {
+      const { showUndo } = await import('/src/components/UndoToast.tsx'); showUndo('This is a face-to-face lesson now, and its tasks go on paper.', () => {});
+      await new Promise((r) => setTimeout(r, 400));
+      const w = document.querySelector('.ws-dialog').getBoundingClientRect(), t = [...document.querySelectorAll('.undo-toast, .toasts > *')].filter((e) => e.getClientRects().length).map((e) => e.getBoundingClientRect());
+      return { shown: t.length, over: t.some((r) => r.right > w.left && r.left < w.right && r.bottom > w.top && r.top < w.bottom) };
+    });
+    if (!over.shown || over.over) throw Error('A message covers the Worksheet window, or none showed: ' + JSON.stringify(over));
+    // Keyboard shortcuts opens on the window itself: no ring round its page until the keyboard goes there.
+    const shortcuts = await openers({ p, B: BASE, demo, menu: async (top, item) => { await p.getByRole('menuitem', { name: top, exact: true }).click(); await p.locator('.document-menu-popup').getByRole('menuitem', { name: item }).first().click(); } })['Keyboard shortcuts']();
+    const ring = () => p.evaluate(() => ({ on: document.activeElement?.className ?? '', line: getComputedStyle(document.querySelector('.sc-cols')).outlineStyle, w: getComputedStyle(document.activeElement).outlineStyle }));
+    const first = await ring();
+    if (!/\bwn\b/.test(first.on) || first.line !== 'none' || first.w !== 'none') throw Error('Keyboard shortcuts opens with a ring round its page: ' + JSON.stringify(first));
+    await shortcuts.waitFor();
+    return s;
+  },
+  'Windows keep one size: files, messages, the calendar, Resource Hub and phones': async (b) => {
+    const s = await session(b), { p, demo } = s;
+    await p.setViewportSize({ width: 1280, height: 800 });
+    await keepsSize({ p, B: BASE, demo, names: ['Special characters (Collab)', 'Find and replace', 'Version history (Collab)', 'Share (Collab)', 'Search the menus', 'Calendar: add', 'Calendar: time zone list', 'New chat', 'New group', 'Templates', 'Move to a folder', 'Share (My Files)', 'Search everything (Ctrl+K)', 'Make a song', 'Make a dialogue', 'Resource Hub: add to a class', 'Resource Hub: adapt', 'Resource Hub: PDF', 'Flashcards: import', 'Flashcards: share with a class'] });
+    await p.setViewportSize({ width: 390, height: 800 });
+    await keepsSize({ p, B: BASE, demo, max: 8, names: ['Make a class', 'Lesson recap', 'Move to a folder', 'Calendar: add', 'New chat', 'Search everything (Ctrl+K)', 'Flashcards: import'] });
     return s;
   },
   'GIF picker: GIPHY search and a sent picture in dark mode': async (b) => {

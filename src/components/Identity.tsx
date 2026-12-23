@@ -86,7 +86,7 @@ export function IdentityDialog({ value, used, onSave, onClose }: DialogProps) {
     if (v) onSave(v, scope);
   };
   return (
-    <Window title="Activity type" sub="Give this activity a name, a colour and an icon. It shows above the activity, in links to it, on screen and on paper." className="aid-dialog" contained="keys" onClose={onClose} onSubmit={() => save('all')}
+    <Window steady title="Activity type" sub="Give this activity a name, a colour and an icon. It shows above the activity, in links to it, on screen and on paper." className="aid-dialog" contained="keys" onClose={onClose} onSubmit={() => save('all')}
       note={value && <button type="button" className="btn link small" onClick={() => onSave(null, 'here')}>Remove from this activity</button>}
       actions={<>
         <button type="button" className="btn" onClick={onClose}>Cancel</button>
