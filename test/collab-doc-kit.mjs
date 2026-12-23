@@ -19,7 +19,7 @@ export async function collabDoc(port, run, opts = {}) {
     browser = await chromium.launch({ executablePath: process.env.SMOKE_BROWSER_PATH || undefined, args: opts.args });
     const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: SHOTS ? 2 : 1, acceptDownloads: true }), errors = globalThis.__errors = [];
     const d = await ctx.newPage();
-    d.setDefaultTimeout(Number(process.env.SLOW) || 30000); d.setDefaultNavigationTimeout(180000); d.on('pageerror', (e) => errors.push(e.message));
+    d.setDefaultTimeout(Number(process.env.SLOW) || 30000); d.setDefaultNavigationTimeout(180000); d.on('pageerror', (e) => errors.push(process.env.STACK ? e.stack : e.message));
     const shot = async (name, clip) => { if (SHOTS) { mkdirSync(SHOTS, { recursive: true }); await d.waitForTimeout(500); await d.screenshot({ path: `${SHOTS}/${name}.png`, ...(clip ? { clip } : {}) }); } };
     const menuPick = async (top, ...path) => {
       await d.getByRole('menuitem', { name: top, exact: true }).click();

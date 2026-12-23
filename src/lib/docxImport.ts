@@ -1,3 +1,4 @@
+import { ommlToSource } from '../collab/math/omml';
 import { pageIn, thingIn } from '../collab/word/thingsIn';
 import { unzipSync, strFromU8 } from 'fflate';
 import { imageToData } from './flash';
@@ -124,9 +125,12 @@ export async function docxToHtml(file: Blob, name = ''): Promise<DocxResult> {
         case 'w:del':
           lost.add('Tracked changes (we kept the text as it is now)');
           break;
+        // Equations (src/collab/math/omml.ts).
         case 'm:oMath':
+          out += `<span data-equation="${esc(ommlToSource(c as never))}"></span>`;
+          break;
         case 'm:oMathPara':
-          lost.add('Equations');
+          out += kids(c).filter((m) => m.nodeName === 'm:oMath').map((m) => `<span data-equation="${esc(ommlToSource(m as never))}" data-display=""></span>`).join('<br>');
           break;
         case 'w:commentRangeStart':
           lost.add('Comments');
@@ -210,7 +214,7 @@ export async function docxToHtml(file: Blob, name = ''): Promise<DocxResult> {
     const inner = await runs(p), before = boxes;
     boxes = '';
     const tag = h ? 'h' + h : 'p';
-    const st = align ? ` style="text-align:${align}"` : '';
+    const st = align || /^(?:<span data-equation="[^"]*" data-display=""><\/span>(?:<br>)?)+$/.test(inner) ? ` style="text-align:${align || 'center'}"` : '';
     const empty = !inner.replace(/<br>/g, '').trim();
     return { html: before + (empty ? '<p></p>' : `<${tag}${st}>${inner}</${tag}>`), list };
   };

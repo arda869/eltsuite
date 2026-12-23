@@ -52,6 +52,7 @@ import { onValue, push, set, update } from 'firebase/database';
 import { HighlightTool } from '../editor/Highlight';
 import { suggestFor } from '../editor/addCatalogue';
 import { NodeSelection } from '@tiptap/pm/state';
+import { ChosenAgain } from './chosenAgain';
 import { AutoCorrect, isAsWritten, toggleAsWritten } from './writing/autoCorrect';
 import { useCorrections } from './writing/settings';
 import { useThesaurus } from './thesaurus/Thesaurus';
@@ -67,6 +68,7 @@ import { suiteScriptCopyNodes } from '../lib/suiteScriptCopy';
 import { resolveSuiteScriptContent } from '../lib/suiteScriptResolve';
 import { SuiteScriptSourceEditor } from '../editor/SuiteScriptSourceEditor';
 import { SHAPES } from './objects/shapeDraw';
+import { insertEquation } from './math/Equation';
 import { insertShape } from './objects/Shape';
 import { InsertGallery } from '../editor/InsertGallery';
 import { BlockHandles } from '../editor/BlockMenu';
@@ -327,6 +329,7 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
     {
       extensions: [
         ...DOC_NODES,
+        ChosenAgain,
         AutoCorrect.configure({ suggesting: () => (live.current.mode === 'suggest' ? live.current.author.by : null) }),
         SuggestIns,
         SuggestDel,
@@ -1096,6 +1099,7 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
         { label: 'Insert', items: [
           command('picture', () => pickPictures(writingIn), { disabled: !writing }),
           insertTableItem(writingIn, 'Table', !writing),
+          { label: 'Equation', icon: 'equation', disabled: eff !== 'edit' || inRunning, keys: ['formula', 'maths', 'math', 'fraction', 'latex', 'square root', 'symbols'], run: () => insertEquation(editor) },
           { label: 'Shape', icon: 'shape', disabled: !writing || inRunning, items: SHAPES.map((s) => ({ label: s.label, icon: 'shape', keys: ['drawing', 'draw'], run: () => insertShape(editor, s.value) })) },
           command('link', () => setLinkOpen(true), { disabled: !writing || writingIn.state.selection.empty }),
           ...(canComment && !inRunning ? [{ label: 'Comment', icon: 'comment', hint: COMMENT_KEY, disabled: !quote, run: startComment }] : []),

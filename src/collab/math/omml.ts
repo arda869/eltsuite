@@ -7,7 +7,8 @@ const CHR: Record<Accent, string> = { bar: '\u0304', vec: '\u20D7', hat: '\u0302
 export function omml(source: string, display: boolean, look: { pt?: number; colour?: string } = {}): string {
   const rpr = `<w:rPr><w:rFonts w:ascii="Cambria Math" w:hAnsi="Cambria Math"/>${look.colour ? `<w:color w:val="${look.colour}"/>` : ''}${look.pt ? `<w:sz w:val="${Math.round(look.pt * 2)}"/>` : ''}</w:rPr>`;
   const ctrl = `<m:ctrlPr>${rpr}</m:ctrlPr>`;
-  const r = (v: string, how: 'i' | 'p' | 'nor' = 'i') => (v ? `<m:r>${how === 'nor' ? '<m:rPr><m:nor/></m:rPr>' : how === 'p' ? '<m:rPr><m:sty m:val="p"/></m:rPr>' : ''}${rpr}<m:t xml:space="preserve">${esc(v)}</m:t></m:r>` : '');
+  // A run of spaces alone is lost on the way into the file, so a mark with no width goes with it.
+  const r = (v0: string, how: 'i' | 'p' | 'nor' = 'i', v = v0 && !v0.trim() ? v0 + '\u2060' : v0) => (v ? `<m:r>${how === 'nor' ? '<m:rPr><m:nor/></m:rPr>' : how === 'p' ? '<m:rPr><m:sty m:val="p"/></m:rPr>' : ''}${rpr}<m:t xml:space="preserve">${esc(v)}</m:t></m:r>` : '');
   const e = (tag: string, m?: M) => `<m:${tag}>${m ? go(m) : ''}</m:${tag}>`;
   const go = (m: M): string => {
     switch (m.t) {
@@ -50,7 +51,7 @@ export function ommlToSource(el: El): string {
     const pr = kid(x, x.localName + 'Pr');
     switch (x.localName) {
       case 'r': {
-        const t = kids(x).filter((c) => c.localName === 't').map((c) => c.textContent ?? '').join(''), p = kid(x, 'rPr');
+        const t = kids(x).filter((c) => c.localName === 't').map((c) => c.textContent ?? '').join('').replace(/\u2060/g, ''), p = kid(x, 'rPr');
         if (!t) return '';
         if (FUNCS.has(t.trim())) return '\\' + t.trim();
         if (on(kid(p, 'nor'))) return `"${t.replace(/"/g, '')}"`;
@@ -64,7 +65,7 @@ export function ommlToSource(el: El): string {
       case 'sPre': return `{}_${g(kid(x, 'sub'))}^${g(kid(x, 'sup'))}${g(kid(x, 'e'))}`;
       case 'nary': { const c = val(kid(pr, 'chr')) ?? '∫', s = kid(x, 'sub'), u = kid(x, 'sup'), a = s && all(s), b = u && all(u); return `${NAMES[c] ?? c}${a ? `_{${a}}` : ''}${b ? `^{${b}}` : ''} ${kid(x, 'e') ? all(kid(x, 'e')!) : ''}`; }
       case 'd': { const o = kid(pr, 'begChr'), c = kid(pr, 'endChr'), sep = val(kid(pr, 'sepChr')) ?? '|'; return `\\left${delim(o ? val(o) ?? '' : '(')} ${kids(x).filter((k) => k.localName === 'e').map(all).join(sep === '|' ? ' \\mid ' : ` ${sep} `)} \\right${delim(c ? val(c) ?? '' : ')')}`; }
-      case 'm': return `\\begin{matrix}${kids(x).filter((k) => k.localName === 'mr').map((w) => kids(w).filter((k) => k.localName === 'e').map(all).join(' & ')).join(' \\\\ ')}\\end{matrix}`;
+      case 'm': { const left = val(kid(kid(kid(kid(pr, 'mcs'), 'mc'), 'mcPr'), 'mcJc')) === 'left' ? 'aligned' : 'matrix'; return `\\begin{${left}}${kids(x).filter((k) => k.localName === 'mr').map((w) => kids(w).filter((k) => k.localName === 'e').map(all).join(' & ')).join(' \\\\ ')}\\end{${left}}`; }
       case 'eqArr': return `\\begin{aligned}${kids(x).filter((k) => k.localName === 'e').map((w) => all(w).replace(/\\&/g, '')).join(' \\\\ ')}\\end{aligned}`;
       case 'func': return `${kid(x, 'fName') ? all(kid(x, 'fName')!) : ''} ${g(kid(x, 'e'))}`;
       case 'limLow': case 'limUpp': return `${kid(x, 'e') ? all(kid(x, 'e')!) : ''}${x.localName === 'limLow' ? '_' : '^'}${g(kid(x, 'lim'))}`;

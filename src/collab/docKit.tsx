@@ -55,6 +55,7 @@ import { EXTRA_NODES } from './docExtras';
 import { WORD_EXTENSIONS } from './wordFeatures';
 import { withPaperFace } from './paperFace';
 import { PlaceAttr } from './objects/placeNode';
+import { Equation } from './math/Equation';
 import { DocShape } from './objects/Shape';
 import './objects/PlacePanel';
 
@@ -102,6 +103,7 @@ export const DOC_NODES = [
   RevealBox,
   PlaceAttr,
   DocShape,
+  Equation,
   LinkCard,
   DialogueNode,
   DialogueLine,

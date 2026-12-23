@@ -73,6 +73,8 @@ export type Run = {
   ipa?: { text: string; accent: string; show: boolean };
   stress?: { syl: string[]; on: number; style: string };
   icon?: { name: string; tone: string };
+  /** An equation in a Collab document (src/collab/math). */
+  math?: { source: string; display: boolean };
   sym?: { text: string; shape: string; tone: string };
   pic?: { componentId?: string; placement?: PaperPlacement; bw?: string; caption?: Run[]; src: string; size: string; w?: number; mm?: number; hmm?: number; label: string; alt?: string; key?: string; crop?: string; filter?: string; pts?: { x: number; y: number }[]; tags?: { x: number; y: number; text: string; runs?: Run[] }[] };
   kw?: boolean; // a key word in a frame, as on screen
@@ -294,6 +296,7 @@ export function flattenTask(t: ExportTask, lessonStyle: import('./lessonStyle').
           else if (node.type === 'plink') out.push({ t: a.k === 'pause' ? ' | ' : a.k === 'stop' ? ' || ' : ['j', 'w', 'r'].includes(a.k) ? `‿/${a.k}/‿` : '‿', pl: { k: String(a.k ?? 'link'), s: String(a.s ?? 'under') } });
           else if (node.type === 'phonChart' || node.type === 'phonCard') out.push({ t: node.type === 'phonCard' ? ` /${String(a.sound ?? '')}/ ` : ' [phonemic chart] ', phon: { type: node.type, a: a as Record<string, unknown> } });
           else if (node.type === 'subst') out.push({ t: ` | ${((a.options ?? []) as string[]).join(' / ')} | `, subs: (a.options ?? []) as string[] });
+          else if (node.type === 'equation') out.push({ math: { source: String(a.source ?? ''), display: !!a.display } });
           else if (node.type === 'icon') out.push({ icon: { name: String(a.name ?? ''), tone: String(a.tone ?? 'ink') } });
           else if (node.type === 'sym') out.push({ sym: { text: String(a.text ?? ''), shape: String(a.shape ?? 'box'), tone: String(a.tone ?? 'ink') } });
       }
@@ -1036,6 +1039,7 @@ export async function lessonDocx(title: string, items: WsItem[], opts: Options):
       // Word stress: the stressed syllable in bold and underlined (Word has no box above a letter).
       if (r.stress) return r.stress.syl.map((sy, i) => new TextRun({ text: sy, font: SERIF, ...(i === r.stress!.on ? { bold: true, underline: {}, color: ACC_INK } : {}) }));
       if (r.sym) return [new TextRun({ text: ` ${r.sym.text} `, bold: true, font: SANS, size: S(16), border: { style: BorderStyle.SINGLE, size: 4, color: r.sym.tone === 'accent' ? ACC_INK : '3D3A36', space: 1 } })];
+      if (r.math) return [new TextRun({ text: r.math.source, font: SERIF, italics: true })];
       if (r.icon) return [];
       if (r.pic) {
         const m = opts.media?.[r.pic.key ?? r.pic.src];

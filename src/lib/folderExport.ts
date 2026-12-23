@@ -66,6 +66,7 @@ export async function htmlToPdf(bodyHtml: string, brand: Brand | null, layout?: 
     const runs = layout ? await headsFor(layout, brand, title, about, heads, host) : null;
     await Promise.all([...host.querySelectorAll('img')].map((i) => (i.complete ? null : new Promise((r) => ((i.onload = r), (i.onerror = r))))));
     await document.fonts.ready;
+    if (host.querySelector('.eq')) await (await import('../collab/math/equationCss')).equationPictures(host);
     // A picture of the text, cut into A4 pages between blocks so no line is split.
     const scale = 2;
     const pageW = metrics ? metrics.w * .75 : 595.28, pageH = metrics ? metrics.h * .75 : 841.89, m = metrics ? metrics.margin * .75 : 50;

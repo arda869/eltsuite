@@ -110,6 +110,7 @@ export async function thingPictures(list: PageThing[], h2c: typeof import('html2
     holder.append(page);
     putThing(page, { ...t, x: dx, y: dy }, 0);
     document.body.append(holder);
+    if (holder.querySelector('.eq')) await (await import('../math/equationCss')).equationPictures(holder);
     const c = await h2c(holder, { scale, backgroundColor: null, useCORS: true, logging: false, width: w, height: h, onclone: (d: Document) => { d.querySelectorAll<HTMLElement>('[data-pdfhost]').forEach((x) => { x.style.clipPath = 'none'; }); tidy(d); } });
     out.push({ t, x: t.x - dx, y: t.y - dy, w, h, png: c.toDataURL('image/png'), holder });
   }
@@ -145,11 +146,16 @@ const BOX_FILL: Record<string, string> = { grey: '#f4f4f3', mist: '#f8f8f7', san
 
 /** Each thing ready to stand in a Word paragraph: a real picture, shape or text box; a chart, a map or a
  * box with more than words in it as a picture of its paper look. */
+/** A piece of a Word file as we wrote it: the library puts an element with no name round what it reads. */
+export function rawXml(D: typeof import('docx'), xml: string): object {
+  const root = D.ImportedXmlComponent.fromXmlString(xml) as unknown as { root: object[]; rootKey?: string };
+  return root.rootKey ? root : root.root[0];
+}
 export async function wordThings(D: typeof import('docx'), json: JSONContent, o: { font: string; size: number }, words: (nodes: JSONContent[] | undefined) => Piece[]): Promise<Map<JSONContent, object>> {
   const out = new Map<JSONContent, object>(), list: JSONContent[] = [];
   const find = (n: JSONContent) => { if (n.type === 'placedThing' || n.type === 'placedBox') list.push(n); else n.content?.forEach(find); };
   find(json);
-  const raw = (xml: string) => { const root = D.ImportedXmlComponent.fromXmlString(`<w:r>${xml}</w:r>`) as unknown as { root: object[] }; return ('rootKey' in root && (root as unknown as { rootKey?: string }).rootKey === 'w:r' ? root : root.root[0]) as object; };
+  const raw = (xml: string) => { return rawXml(D, `<w:r>${xml}</w:r>`); };
   for (const n of list) {
     const a = attrsOf(n), src = a.node.attrs ?? {}, p = a.place;
     if (a.node.type === 'docShape') { out.set(n, raw(shapeXml({ ...SHAPE_DEFAULT, ...src } as ShapeAttrs, p, String(src.alt || src.text || 'Shape'), o.font, o.size * 2))); continue; }

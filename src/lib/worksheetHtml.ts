@@ -7,6 +7,7 @@ import { printActivity, type ActivityPrintPiece } from '../communicative/print';
 import { CARDS_PAPER, lettersLine, paperKind, VERSIONS_PAPER, WIDE_KINDS, isPairSheet, type PaperForm } from '../communicative/paperKinds';
 import { ACTIVITY_LABELS } from '../communicative/model';
 import { layoutWorksheets } from './worksheetPages';
+import { equationHtml } from '../collab/math/mathml';
 import printCss from '../communicative/print.css?raw';
 import boardShapesCss from '../communicative/boardShapes.css?raw';
 import { youngSheetCss } from './youngWorksheet';
@@ -131,6 +132,7 @@ function runs(rs: Run[]): string {
       }
       if (r.ipa) return `<span class="ipa">${r.ipa.show ? `<span class="ipa-acc">${r.ipa.accent === 'GA' ? 'US' : 'UK'}</span>` : ''}/${esc(r.ipa.text)}/</span>`;
       if (r.stress) return `<span class="stw st-${esc(r.stress.style)}">${r.stress.syl.map((s, i) => `<span class="${i === r.stress!.on ? 'on' : ''}">${esc(s)}</span>`).join('')}</span>`;
+      if (r.math) return equationHtml(r.math);
       if (r.icon) return `<span class="emo tone-${esc(r.icon.tone)}">${iconSvg(r.icon.name)}</span>`;
       if (r.sym) return symHtml(r.sym);
       if (r.pic) {

@@ -1,3 +1,4 @@
+import { readEquation } from '../collab/math/equationCss';
 import { useContext } from 'react';
 import { GapInput } from './GapInput';
 import { DeckPlayer } from '../flash/DeckPlayer';
@@ -1065,6 +1066,8 @@ export function TaskRenderer({ content: contentIn, responses: responsesIn, onCha
         const pa = node.attrs ?? {};
         return <span key={key} className={'pic-rendered' + (pa.align === 'center' || pa.align === 'right' ? ' pic-align-' + pa.align : '')}><PicFrame w={Number(pa.w) || 0} h={Number(pa.h) || 0} src={String(pa.src ?? '')} alt={pa.alt || node.content?.map(c => c.text ?? '').join(' ') || ''} size={pa.size} label={label} classId={classId ?? ''} crop={pa.crop} ar={Number(pa.ar) || 0} filter={pa.filter} cover={coverOf(pa)} tags={Array.isArray(pa.tags) ? pa.tags : undefined} tagAttrs={pa} enlarge />{node.content?.length ? <span className="pic-caption has-text">{kids()}</span> : null}{pa.credit&&<small className="pic-credit">{String(pa.credit)}</small>}</span>;
       }
+      case 'equation':
+        return <span key={key} dangerouslySetInnerHTML={{ __html: readEquation(node.attrs ?? {}) }} />;
       case 'docShape':
         return <span key={key} dangerouslySetInnerHTML={{ __html: shapeHtml({ ...SHAPE_DEFAULT, ...node.attrs } as ShapeAttrs) }} />;
       case 'image':

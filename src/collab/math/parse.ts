@@ -6,6 +6,8 @@ export type M =
   | { t: 'big'; v: string; sub?: M; sup?: M } | { t: 'fence'; open: string; close: string; of: M }
   | { t: 'grid'; rows: M[][]; left?: boolean } | { t: 'accent'; k: Accent; of: M } | { t: 'space'; em: number };
 export type Accent = 'bar' | 'vec' | 'hat' | 'dot' | 'line' | 'under';
+/** A word beside a letter or a number has a space between them: if x. */
+const wordy = (m: M) => m.t === 'text' && m.v.length > 1, plainish = (m: M) => m.t === 'id' || m.t === 'num' || m.t === 'frac' || m.t === 'root' || (m.t === 'script' && m.of.t !== 'text') || (m.t === 'text' && m.v.length > 1);
 const row = (of: M[]): M => (of.length === 1 ? of[0] : { t: 'row', of });
 
 export const GREEK: Record<string, string> = Object.fromEntries('alpha α beta β gamma γ delta δ epsilon ε zeta ζ eta η theta θ iota ι kappa κ lambda λ mu μ nu ν xi ξ pi π rho ρ sigma σ tau τ upsilon υ phi φ chi χ psi ψ omega ω Gamma Γ Delta Δ Theta Θ Lambda Λ Xi Ξ Pi Π Sigma Σ Phi Φ Psi Ψ Omega Ω'.split(' ').reduce<string[][]>((l, x, i) => (i % 2 ? (l[l.length - 1].push(x), l) : [...l, [x]]), []));
@@ -56,7 +58,7 @@ export function parse(source: string): { of: M; problems: string[] } {
     while (i < ts.length && !stop()) {
       if (is('/')) { i++; const b = i < ts.length && !stop() ? open(unit(stop)) : EMPTY, a = list.length ? open(list.pop()!) : EMPTY; list.push({ t: 'frac', a, b }); continue; }
       const before = i, u = unit(stop);
-      if (u) list.push(u);
+      if (u) { const last = list[list.length - 1]; if (last && ((wordy(last) && plainish(u)) || (wordy(u) && plainish(last)))) list.push({ t: 'space', em: 0.25 }); list.push(u); }
       if (i === before) i++;
     }
     return list.length ? row(list) : EMPTY;
