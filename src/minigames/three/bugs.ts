@@ -115,9 +115,10 @@ export function bugsWorld(stage: Stage): World {
       const x = 0.5 + (i % 2 ? 0.243 : -0.243), y = PICK.y[Math.floor(i / 2)], s = spot(stage, x, y, PICK.w, LEAST.h, PICK_Z), h = s.h * 0.86;
       const text = line(kit, m.text, s.w * 0.128, s.w * 0.9, '#ffffff'), leafy = kit.bake(group(mesh(kit.box(s.w, h, 0.3, 0.14), kit.toy('#2f9d57')), mesh(kit.box(s.w - 0.24, h - 0.24, 0.32, 0.1), kit.mat('#3bb067', { rough: 0.6, coat: 0.2 }))));
       text.position.z = 0.19; const g = group(leafy, text); g.position.copy(s.at); g.position.y -= api.calm ? 0 : 4 + i * 0.4; top.add(g);
-      picks.push({ g, ok: m.ok, text: m.text, to: s.at, shake: 9, off: false, hit: { id: 'o' + i, label: m.text, x, y, w: PICK.w, h: LEAST.h, key: String(i + 1) } });
+      const off = said.includes(chose(hunt, k, m.text)); g.visible = !off;
+      picks.push({ g, ok: m.ok, text: m.text, to: s.at, shake: 9, off, hit: { id: 'o' + i, label: m.text, x, y, w: PICK.w, h: LEAST.h, key: String(i + 1) } });
     });
-    if (k >= 0) api.say(`Choose the right words: ${picks.map((p) => p.text).join(', ')}.`);
+    if (k >= 0) api.say(`Choose the right words: ${picks.filter((p) => !p.off).map((p) => p.text).join(', ')}.`);
     say();
   };
 
@@ -133,7 +134,7 @@ export function bugsWorld(stage: Stage): World {
     mended = mark.f ?? 0; said = mark.w ?? [];
     if ((mark.n ?? 0) > (before.n ?? 0)) {
       const last = said.at(-1) ?? '', p = picks.find((q) => opened >= 0 && chose(hunt, opened, q.text) === last), leaf = p ? null : leaves.find((q) => q.shake > 8 && bare(q.g.userData.text as string) === last);
-      if (p) p.shake = 0; if (leaf) leaf.shake = 0;
+      if (p) { p.shake = 0; p.off = true; } if (leaf) leaf.shake = 0;
       api.sound('wrong'); api.say(p ? `Not ${p.text}. Try another.` : `${last} is right. Look at the other words.`);
     }
     if (mended !== (before.f ?? 0)) { if (opened >= 0 && mended & (1 << opened)) open(-1); lay(); api.sound('place'); if (allMended(hunt, mended) && !mark.r) { api.right(); return; } }
@@ -166,14 +167,14 @@ export function bugsWorld(stage: Stage): World {
       b.wings.forEach((w, n) => { w.visible = fly && b.q > 0; w.rotation.x = (n ? 1 : -1) * (0.4 + Math.sin(g * 60) * 0.5) * still; });
       b.legs.forEach((l, n) => { l.rotation.z = Math.sin(g * 14 + n * 2.1) * 0.4 * still * (held ? 2 : 1); });
     });
-    picks.forEach((p) => { near(p.g.position, p.to, dt || 1, 10); p.shake += dt; if (p.shake < 0.5) p.g.position.x += Math.sin(p.shake * 40) * 0.12 * (1 - p.shake * 2); });
+    picks.forEach((p) => { near(p.g.position, p.to, dt || 1, 10); p.shake += dt; if (p.shake < 0.5) p.g.position.x += Math.sin(p.shake * 40) * 0.12 * (1 - p.shake * 2); else if (p.off && p.g.visible) { const k = 1 - (p.shake - 0.5) * 3; p.g.scale.setScalar(Math.max(0.01, k)); p.g.visible = still > 0 && k > 0; } });
     const hop = over === 'right' ? Math.abs(Math.sin(g * 6)) * 0.35 * still : 0; bear.position.copy(home); duck += ((picks.length ? 4 : 0) - duck) * clamp(dt * 7 || 1, 0, 1); bear.position.y += hop - duck; bear.look(Math.sin(g * 0.7) * still, 0.8); bear.blink(still && g % 4.1 > 3.98 ? 0.1 : 1);
     confetti.tick(dt);
   };
 
   const press = (id: string) => {
     if (over) return;
-    const p = picks.find((q) => q.hit.id === id);
+    const p = picks.find((q) => q.hit.id === id && !q.off);
     if (p) { if (p.ok) api.mended(opened); else api.wrong(chose(hunt, opened, p.text)); return; }
     const leaf = leaves.find((q) => q.id === id); if (!leaf) return;
     const k = leaf.was < 0 ? -1 : bugOn(hunt, leaf.was, mended);

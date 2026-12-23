@@ -14,7 +14,7 @@ export * from './spell';
 
 /** One word. r: right. x: given up (no tries left). o: lost to the game's own hurry (with x). n: wrong tries. h: times caught (Maze run). w: what was chosen
  * or typed when it was wrong, in order, and y: who by. u: who got it right. p: parts of the answer in place so far
- * (kinds.ts, steps). t: when it was over, in game seconds. Nothing is ever undefined: the play is saved with the answers. */
+ * (kinds.ts, steps). f: which parts are put right, a bit for each, where they go in any order (Bug hunt; p counts them). t: when it was over, in game seconds. Nothing is ever undefined: the play is saved with the answers. */
 export type MiniMark = { r?: 1; x?: 1; o?: 1; n?: number; h?: number; w?: string[]; y?: string[]; u?: string; p?: number; f?: number; t?: number };
 /** Where something people steer together is going (the runner in Maze run). t: said at this game second. u: by whom.
  * v: whatever the world needs, plain data only. The newest one counts, whoever gave it. */
