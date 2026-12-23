@@ -10,6 +10,7 @@ import type {ClassLesson} from '../lib/classFiles';
 import type {JSONContent} from '@tiptap/react';
 import type {ExportTask} from '../lib/textformat';
 import {offlineHtml} from './html';
+import readingCss from '../editor/reading-styles.css?raw';
 import {lessonStyleOf,lessonFonts} from '../lib/lessonStyle';
 import {offlineLearnerScript,offlineMediaModes} from './scriptPolicy';
 
@@ -50,7 +51,9 @@ export async function makeOfflineFile(source:{doc?:SharedDoc;lesson?:ClassLesson
  if(auth.currentUser){const profile=(await getDoc(doc(db,'users',auth.currentUser.uid))).data();appearance={...appearance,textScale:TEXT_SCALE[(profile?.textSize||'M') as TextSize]||1,reading:profile?.reading||{}};}
  const [js,css]=await Promise.all(['player.js','style.css'].map(async file=>{const r=await fetch('/offline-player/'+file);if(!r.ok)throw Error('The offline player is not available yet. Please refresh and try again.');const text=await r.text();if(text.trimStart().startsWith('<!'))throw Error('The offline player is not available in this build.');return text;}));
  // Embed fonts as well as media: downloaded files cannot rely on the website.
- const fontCss=lessonFonts()+"\n@font-face{font-family:Karla;src:url('/fonts/Karla.ttf');font-weight:100 900;font-display:block}@font-face{font-family:Fraunces;src:url('/fonts/Fraunces.ttf');font-weight:100 900;font-display:block}";
+ const baseFonts=lessonFonts()+"\n@font-face{font-family:Karla;src:url('/fonts/Karla.ttf');font-weight:100 900;font-display:block}@font-face{font-family:Fraunces;src:url('/fonts/Fraunces.ttf');font-weight:100 900;font-display:block}";
+ // The reading texts' headline fonts, only for a lesson that has one of them.
+ const fontCss=baseFonts+(/"textBoxPart"|"style":"(?:feature|cutting|review|postcard)"/.test(JSON.stringify(payload))?'\n'+(readingCss.match(/@font-face\s*\{[^}]*\}/g)??[]).join('\n'):'');
  let embeddedFonts=fontCss;
  for(const match of [...fontCss.matchAll(/url\('([^']+)'\)/g)]) embeddedFonts=embeddedFonts.replace(match[0],"url('"+await embed(match[1],'')+"')");
  const html=offlineHtml(title,{title,...payload,...appearance,displayTheme:document.documentElement.dataset.theme==='dark'?'dark':'light',warnings:[...warnings]},js,css.replace(/@font-face\s*\{[^}]*\}/g,'')+'\n'+embeddedFonts);

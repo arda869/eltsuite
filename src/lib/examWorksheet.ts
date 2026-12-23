@@ -48,6 +48,8 @@ export function examSheetCss(origin = '') {
 /* Reading texts are set in the house serif, like a newspaper; everything else stays in the exam sans. */
 .unit .ws-box .tbox.s-paper .tbox-body, .unit .ws-box .tbox.s-paper .tbox-body * { font-family: Fraunces, Georgia, serif !important; }
 .unit .ws-box .tbox.s-paper .tbox-title { font-family: Fraunces, Georgia, serif !important; font-weight: 600 !important; font-size: 1.2em; }
+.unit .ws-box .tbox.bx.bx.bx { --bx-head: Fraunces, Georgia, serif; --bx-hw: 600; --bx-tt: none; }
+.unit .ws-box .tbox.bx :is(.tbox-body, .tbox-body *, .bx-head, .bx-head *, .bx-head2, .bx-head2 *, .bx-intro, .bx-stand, .bx-paper, .bx-hand, .bx-meet-a, .bx-verdict-t, .bx-lines, textarea.box-input):not(.bx-note, .bx-note *, .bx-price, .bx-price *, .bx-strips, .bx-strips *, input, select, .q-num, .bank-word, .drop-slot, .letter) { font-family: Fraunces, Georgia, serif !important; }
 .qr-kind { color: var(--accent-strong); }
 .mb-max, .total .mb-max, .pn { background: var(--accent-strong) !important; }
 .markbox, .total > span:first-child { border-color: var(--accent-strong); }

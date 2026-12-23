@@ -26,6 +26,7 @@ import {tuesdayForms,tuesdayLinks} from './tuesday.mjs';
 import {reviewAi,returnDuringAi,backgroundSongAudit,suiteCohesionAudit} from './cohesion.mjs';
 import {pageWidths} from './page-widths.mjs';
 import { keepsSize, openers } from './window-size.mjs';
+import { readingLooksJourneys } from './reading-looks-journeys.mjs';
 // Smoke tests: the journeys teachers and learners take most, run in a real browser against the
 // app with stand-ins for Firebase (test/vite.config.ts). Run with: npm run smoke
 // Each journey fails on a crash in the page, a missing screen, or something that does not stay.
@@ -250,6 +251,7 @@ async function openAssistant(p, section = 'help') {
 // ------------------------------------------------------------------ the journeys
 const A11Y_FOUND = [];
 const J = {
+  ...readingLooksJourneys((...a) => session(...a), BASE, slash),
   'Wishes: deleting a Hub resource preserves its editions and other number claims': async b => {
     const s = await session(b, {owner:true}); await deleteHubResource(s.p); return s;
   },

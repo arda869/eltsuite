@@ -294,7 +294,71 @@ export const taskCatalogue = [
   },
   {
     "key": "textbox",
-    "description": "A styled box for a reading text, an email, a web page, a note, a speech bubble or paper."
+    "description": "A reading text on a sheet of paper with a torn edge: a letter, a story or an article."
+  },
+  {
+    "key": "read-box",
+    "description": "A plain coloured box with an optional label, for any short text."
+  },
+  {
+    "key": "read-notebook",
+    "description": "A lined page with a margin, for a diary, notes or a letter."
+  },
+  {
+    "key": "read-sticky",
+    "description": "A short note on a yellow square."
+  },
+  {
+    "key": "read-email",
+    "description": "An email in a mail window: the sender, the subject and the message."
+  },
+  {
+    "key": "read-browser",
+    "description": "A web page in a browser window, with an address and a page title."
+  },
+  {
+    "key": "read-message",
+    "description": "A text message on a phone, with the sender’s name and the time."
+  },
+  {
+    "key": "read-feature",
+    "description": "A magazine article: a big photo with the headline on it, a coloured introduction, and text in one or two columns with a large first letter."
+  },
+  {
+    "key": "read-cutting",
+    "description": "A news story cut out of a newspaper: the paper’s name and date, a headline, who wrote it, and narrow columns."
+  },
+  {
+    "key": "read-interview",
+    "description": "A magazine interview: a portrait, an introduction, then questions and answers marked Q and A or with the speakers’ names."
+  },
+  {
+    "key": "read-profiles",
+    "description": "Two to four people side by side, each with a photo, a name, a short line about them and their own words."
+  },
+  {
+    "key": "read-quiz",
+    "description": "A quiz from a magazine for learners to read and talk about: questions with answers a, b and c, and what “Mostly a” means. Nothing is marked."
+  },
+  {
+    "key": "read-review",
+    "description": "A review of a film, a book or a place: a poster or photo, a rating in stars or out of 10, the review and a verdict."
+  },
+  {
+    "key": "read-guide",
+    "description": "A page from a travel guide: the name of a place, a photo and numbered things to do, each with a tip."
+  },
+  {
+    "key": "read-postcard",
+    "description": "A postcard learners can turn over: a picture on the front, a handwritten message, an address and a stamp on the back."
+  },
+  {
+    "key": "read-ads",
+    "description": "Small ads pinned to a board, each with a heading, a few words and how to get in touch, with tear-off strips if you want them."
+  },
+  {
+    "key": "read-menu",
+    "description": "A café menu in sections, with dishes, prices that line up and short descriptions."
   },
   {
     "key": "info",

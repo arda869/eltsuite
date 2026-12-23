@@ -114,7 +114,8 @@ import { cellBg } from './tableStyle';
 import { LessonLink, LINK_LABEL, LinkPop, type LinkPlace } from './LessonLink';
 import { ActivityRefNode } from './ActivityRef';
 import { PickCard, RandomPick, newRandomPick } from './RandomPick';
-import { TextBox, newTextBox } from './TextBox';
+import { READ_NAMES, READ_STYLES, TextBox, newTextBox, readingBox } from './TextBox';
+import { BoxLine, TextBoxPart } from './ReadingPart';
 import { ColumnBreak, DropGap, Match, Order, WordBank, Writing, newColumnBreak, newDropGap, newMatch, newOrder, newWordBank, newWriting } from './blocks';
 import { InsertGallery } from './InsertGallery';
 import { addLine, addName, cardOfKey, everyday, isStartAs, suggestFor, type AddGroupId, type AddHost } from './addCatalogue';
@@ -251,7 +252,8 @@ const ALL_COMMANDS: Cmd[] = [
   { key: 'linkcard', label: 'Link card', hint: 'A YouTube video, audio file or web page', group: 'Text', run: (e) => e.chain().focus().insertContent([{ type: 'linkCard', attrs: { url: '', title: '', note: '' } }, { type: 'paragraph' }]).run() },
   { key: 'pagebreak', label: 'Page break', hint: 'On paper, what comes next starts a new page', group: 'Text', run: (e) => e.chain().focus().insertContent([{ type: 'docPageBreak' }, { type: 'paragraph' }]).run() },
   { key: 'column', label: 'Next column', hint: 'Start the second column (two-column layout)', group: 'Text', run: (e) => e.chain().focus().insertContent([newColumnBreak(), { type: 'paragraph' }]).run() },
-  { key: 'textbox', label: 'Text box', hint: 'Reading texts, model answers, emails, web pages, speech bubbles…', group: 'Text', run: (e) => e.chain().focus().insertContent([newTextBox('paper'), { type: 'paragraph' }]).run() },
+  { key: 'textbox', label: 'Reading text', hint: 'A sheet of paper with a torn edge: letters, stories and articles', group: 'Text', run: (e) => e.chain().focus().insertContent([newTextBox('paper'), { type: 'paragraph' }]).run() },
+  ...READ_STYLES.map((style): Cmd => ({ key: 'read-' + style, label: READ_NAMES[style], hint: '', group: 'Text', run: (e) => e.chain().focus().insertContent([readingBox(style), { type: 'paragraph' }]).run() })),
   { key: 'info', label: 'Information box', hint: 'Grammar rules, tips, useful language', group: 'Text', run: (e) => e.chain().focus().insertContent([newTextBox('info', 'sand', 'Grammar', '!'), { type: 'paragraph' }]).run() },
   {
     key: 'stress',
@@ -356,7 +358,7 @@ const MORE: Cmd = { key: '__more', label: 'Everything you can add…', hint: 'Op
 const shownAs = (c: Cmd): Cmd => (cardOfKey(c.key) ? { ...c, label: addName(c.key, c.label), hint: addLine(c.key, c.hint) } : c);
 // The order of the groups in every / menu (lessons show Questions, Text, Blocks; documents Basic to Training).
 const GROUP_RANK: Cmd['group'][] = ['Basic', 'Media', 'Writing', 'Language', 'Questions', 'Text', 'Blocks', 'Training', 'More'];
-const TEXT_ONLY = ['inline-video', 'stress', 'ipa', 'subst', 'phonchart', 'phoncard', 'phonhow', 'heading', 'list', 'numbered', 'quote', 'table', 'textbox', 'info', 'dialogue'];
+const TEXT_ONLY = ['inline-video', 'stress', 'ipa', 'subst', 'phonchart', 'phoncard', 'phonhow', 'heading', 'list', 'numbered', 'quote', 'table', 'textbox', ...READ_STYLES.map((s) => 'read-' + s), 'info', 'dialogue'];
 export function useSlash(editor: Editor | null, extra: Cmd[] = [], textOnly = false, training = false, only?: (c: Cmd) => boolean, onAll?: (query: string) => void, host: AddHost = 'lesson') {
   const [state, setState] = useState<{ query: string; from: number; to: number; top: number; left: number; above: number } | null>(null);
   const [index, setIndex] = useState(0);
@@ -374,7 +376,7 @@ export function useSlash(editor: Editor | null, extra: Cmd[] = [], textOnly = fa
       if (!empty) return setState(null);
       const $from = editor.state.selection.$from;
       const before = $from.parent.textBetween(0, $from.parentOffset, undefined, '￼');
-      const m = before.match(/(?:^|\s)\/([a-z0-9 -]{0,20})$/i);
+      const m = before.match(/(?:^|\s)\/([\p{L}\p{N} -]{0,20})$/iu);
       if (!m) return (dismissed.current = -1), setState(null);
       const start = from - m[1].length - 1;
       // Closed with Escape: it stays closed for this "/", until a new one is typed.
@@ -796,6 +798,8 @@ export function TaskEditor({ row = false, upgradeOld = false, content, onChange,
       BankLinkNode,
       ColumnBreak,
       TextBox,
+      TextBoxPart,
+      BoxLine,
       RandomPick,
       PickCard,
       ActivityCardAttributes,

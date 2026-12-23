@@ -1,5 +1,5 @@
 import { splitKey } from './import-question-core.js';
-import { IMPORT_TYPE_BY_KIND } from './import-types.js';
+import { IMPORT_TYPE_BY_KIND, READING_LOOKS } from './import-types.js';
 const textNodes=text=>String(text||'').split('\n').flatMap((line,i)=>[...(i?[{type:'hardBreak'}]:[]),...(line?[{type:'text',text:line}]:[])]);
 const p=text=>({type:'paragraph',content:textNodes(text)});
 // A line with [[answer]] or [[answer/other answer]] gaps in it.
@@ -84,6 +84,33 @@ export function importRequirements(elements=[]){
   return explicit;
  }))];
 }
+// A text box in one of the reading looks, as the editor saves it (src/editor/readingLooks.ts). The marks at the
+// start of a line say what it is: > introduction, # a new piece (a question, person, place, ad or menu
+// section), ~ a small line, - an answer or “dish | price | description”, = a quiz result or a verdict.
+const PIECED=new Set(['interview','profiles','quiz','guide','ads','menu']);
+function readingBox(d){
+ const words=t=>t?{content:[{type:'text',text:t}]}:{},line=(as,t)=>({type:'boxLine',attrs:{as},...words(t)});
+ const content=[],more={},pieced=PIECED.has(d.style),small=[];let part=null;
+ const open=(kind='item')=>{part={type:'textBoxPart',attrs:{kind,src:'',alt:''},content:[]};content.push(part);return part.content;};
+ for(const raw of d.text.split('\n')){
+  const [,mark,t]=/^\s*([>#~=-]?)\s*(.*)$/.exec(raw);
+  if(!t.trim())continue;
+  if(mark==='>'){more.intro=more.intro?more.intro+' '+t:t;continue;}
+  if(mark==='='&&d.style==='review'){more.verdict=t;continue;}
+  if(mark==='='&&d.style==='quiz'){open('result').push({type:'paragraph',...words(t)});continue;}
+  if(mark==='#'&&pieced){open().push(line('title',t));continue;}
+  if(mark==='~'&&!pieced){small.push(t);continue;}
+  const into=pieced?part?.content??open():content;
+  if(mark==='~'&&!['quiz','menu','interview'].includes(d.style))into.push(line('note',t));
+  else if(mark==='-'&&d.style==='quiz')into.push(line('option',t));
+  else if(mark==='-'&&d.style==='menu'){const [dish,price='',about='']=t.split('|').map(x=>x.trim());into.push(line('dish',dish),line('price',price),...(about?[line('desc',about)]:[]));}
+  else into.push({type:'paragraph',...words(mark==='-'?'– '+t:mark==='#'||!mark||mark==='~'?t:mark+' '+t)});
+ }
+ if(small.length)more[d.style==='postcard'?'address':'byline']=small.join(d.style==='postcard'?'\n':' · ');
+ if(d.style==='quiz'&&!content.some(n=>n.attrs?.kind==='result'))more.results=false;
+ return {type:'textBox',attrs:{style:d.style,tone:d.tone,label:d.label,meta:'',side:'left',symbol:'',numbering:'none',width:'full',src:'',more:Object.keys(more).length?more:null},content:content.length?content:[{type:'paragraph'}]};
+}
+
 export function nativeImportedElements(elements=[],prefix='import',{addBank=true}={}){
  const content=[],notes=[];
  for(const [i,e] of withoutRetiredKinds(elements).entries()){
@@ -134,6 +161,7 @@ export function nativeImportedElements(elements=[],prefix='import',{addBank=true
    const data=Object.fromEntries(d.fields.map((f,j)=>[kind==='custom'?'field_'+j:f.name,f.value]));
    nodes=[...paragraphs(e.prompt),{type:'tt',attrs:{id,kind,title:d.title,mode:kind==='custom'?'complete':d.mode,data,...(kind==='custom'?{def:{id:id+'_form',name:d.title,fields:d.fields.map((f,j)=>({id:'field_'+j,label:f.label,kind:f.kind,hint:f.hint}))}}:{})}}];
   }else if(e.kind==='text')nodes=[...paragraphs(e.prompt),...paragraphs(d.text)];
+  else if(e.kind==='boxedText'&&READING_LOOKS.includes(d.style))nodes=[...paragraphs(e.prompt),readingBox(d)];
   else if(e.kind==='boxedText')nodes=[...paragraphs(e.prompt),{type:'textBox',attrs:{style:d.style,tone:d.tone,label:d.label,meta:'',side:'left',symbol:'',numbering:'none',width:'full'},content:paragraphs(d.text)}];
   else if(e.kind==='dialogue'){
    const speakers=[...new Set(d.turns.map(turn=>turn.speaker.trim()))];

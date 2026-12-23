@@ -5,7 +5,7 @@ import { newCalendar } from './CalendarNode';
 import { newClock } from './ClockNode';
 import { newFlashDeck } from './FlashDeckNode';
 import { newPicturePanels } from './PicturePanels';
-import { newTextBox } from './TextBox';
+import { newTextBox, READ_STYLES, readingBox } from './TextBox';
 import { BLOCKS } from './coursebook';
 import { INLINE } from '../flash/deck';
 import { addName, kindOfKey } from './addCatalogue';
@@ -54,6 +54,7 @@ const PRESETS: Record<string, StartPreset[]> = {
   ],
   textBox: [
     { key: 'textbox', make: () => newTextBox('paper') },
+    ...READ_STYLES.map((s) => ({ key: 'read-' + s, make: () => readingBox(s) })),
     { key: 'info', make: () => newTextBox('info', 'sand', 'Grammar', '!') },
     ...BOX_BLOCKS.map((b) => ({ key: 'b-' + b.key, make: () => b.make()[0] })),
   ],

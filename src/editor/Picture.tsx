@@ -608,7 +608,8 @@ const savedQuality = (): PicQuality => {
 // pick: the window for one card's picture (src/communicative/CardEditor.tsx). The picture goes to
 // onPick in place of the task, kept private to the activity, and the card's own options (where the
 // picture goes) take the place of size and label.
-export type PicturePick = { title: string; options: ReactNode; /** A picture of the task itself (not a card's): kept with the class, like any other. */ task?: boolean; onPick: (src: string, about: { alt: string; credit: string }) => void };
+// `open`: an ordinary picture of the lesson, kept with its others, for a photo learners simply see.
+export type PicturePick = { title: string; options: ReactNode; /** A picture of the task itself (not a card's): kept with the class, like any other. */ task?: boolean; open?: boolean; onPick: (src: string, about: { alt: string; credit: string }) => void };
 export function PictureDialog({ editor, classId, onClose, pick }: { editor?: Editor; classId: string; onClose: () => void; pick?: PicturePick }) {
   const { user, profile } = useAuth();
   // Learners can add pictures to a document they may edit, but AI is for teachers.
@@ -635,7 +636,7 @@ export function PictureDialog({ editor, classId, onClose, pick }: { editor?: Edi
   const [busy, setBusy] = useState('');
   const [over, setOver] = useState(false);
   const file = useRef<HTMLInputElement>(null);
-  const inActivity = () => (!!pick && !pick.task) || (!!editor && insideCommunicativeActivity(editor));
+  const inActivity = () => (!!pick && !pick.task && !pick.open) || (!!editor && insideCommunicativeActivity(editor));
   const place = (srcs: string[], opts: Parameters<typeof insertPictures>[2]) => {
     if (pick) { if (srcs[0]) pick.onPick(srcs[0], { alt: opts?.alt ?? '', credit: opts?.credit ?? '' }); }
     else if (editor) insertPictures(editor, srcs, opts);

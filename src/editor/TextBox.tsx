@@ -1,17 +1,23 @@
 import { mergeAttributes, Node } from '@tiptap/core';
 import { NodeViewContent, NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from '@tiptap/react';
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { registerElement, type ElementProps } from './elementKinds';
 import { ElementPanel, PSeg } from './ElementPanel';
+import { useEditorClass } from './context';
+import { BoxMedia, ReadingFrame } from './ReadingFrame';
+import { ReadingPanel } from './ReadingPanel';
+import { addPiece, PhotoPlace, piecesIn, setBoxStyle } from './ReadingPart';
+import { firstWords, isReading, moreOf, READING, startContent, type BoxMore, type ReadingStyle } from './readingLooks';
 
-// A container for reading texts and model answers, shown in one of several styles.
+// A container for reading texts and model answers, shown in one of several styles. The ones that look
+// like a page of a magazine, a menu or a postcard are drawn in ReadingFrame.tsx.
 
-export type BoxStyle = 'info' | 'box' | 'paper' | 'browser' | 'email' | 'notebook' | 'sticky' | 'speech' | 'message';
+export type BoxStyle = 'info' | 'box' | 'paper' | 'browser' | 'email' | 'notebook' | 'sticky' | 'speech' | 'message' | ReadingStyle;
 export type BoxTone = 'grey' | 'mist' | 'sand' | 'sage' | 'sky' | 'rose';
 
 export const BOX_STYLES: { key: BoxStyle; label: string }[] = [
   { key: 'info', label: 'Information box' },
-  { key: 'box', label: 'Box' },
+  { key: 'box', label: 'Plain box' },
   { key: 'paper', label: 'Reading text' },
   { key: 'browser', label: 'Web page' },
   { key: 'email', label: 'Email' },
@@ -19,19 +25,23 @@ export const BOX_STYLES: { key: BoxStyle; label: string }[] = [
   { key: 'sticky', label: 'Sticky note' },
   { key: 'speech', label: 'Speech bubble' },
   { key: 'message', label: 'Text message' },
+  ...(Object.keys(READING) as ReadingStyle[]).map((key) => ({ key, label: READING[key].label })),
 ];
-export const BOX_TONES: { key: BoxTone; label: string; bg: string }[] = [
-  { key: 'grey', label: 'Grey', bg: '#f4f4f3' },
-  { key: 'mist', label: 'Very light grey', bg: '#f8f8f7' },
-  { key: 'sand', label: 'Sand', bg: '#f6f1e8' },
-  { key: 'sage', label: 'Sage', bg: '#eef3ef' },
-  { key: 'sky', label: 'Sky', bg: '#eef2f6' },
-  { key: 'rose', label: 'Rose', bg: '#f7eeec' },
+/** The styles offered. A speech bubble does the same job as a text message, so it is only here for a box that already is one. */
+export const boxStylesFor = (now?: string) => BOX_STYLES.filter((s) => s.key !== 'speech' || now === 'speech');
+/** Six colours for every style, each with a light shade and a deep one for labels, bands, numbers and rules. */
+export const BOX_TONES: { key: BoxTone; label: string; bg: string; deep: string }[] = [
+  { key: 'grey', label: 'Grey', bg: '#f4f4f3', deep: '#33302c' },
+  { key: 'mist', label: 'Very light grey', bg: '#f8f8f7', deep: '#5f5e5a' },
+  { key: 'sand', label: 'Sand', bg: '#f6f1e8', deep: '#9a5130' },
+  { key: 'sage', label: 'Sage', bg: '#eef3ef', deep: '#4e6b55' },
+  { key: 'sky', label: 'Sky', bg: '#eef2f6', deep: '#2f4a78' },
+  { key: 'rose', label: 'Rose', bg: '#f7eeec', deep: '#a03d5e' },
 ];
 
 export const SYMBOLS = ['!', '?', 'i', '✓', '★', '✎', '→', '≠', '＋'];
 
-export type BoxAttrs = { style: BoxStyle; tone: BoxTone; label: string; meta: string; side: 'left' | 'right'; symbol: string; numbering?: 'none' | 'paras' | 'lines'; width?: 'full' | 'fit' };
+export type BoxAttrs = { style: BoxStyle; tone: BoxTone; label: string; meta: string; side: 'left' | 'right'; symbol: string; numbering?: 'none' | 'paras' | 'lines'; width?: 'full' | 'fit'; src?: string; more?: BoxMore | null };
 
 // Line numbers every five lines, in the margin of a reading text.
 function LineNumbered({ children }: { children: ReactNode }) {
@@ -68,8 +78,13 @@ function LineNumbered({ children }: { children: ReactNode }) {
 }
 
 // Shared frame used by both the editor and the learner view.
-export function BoxFrame({ attrs, children: kids, editable, onMeta }: { attrs: BoxAttrs; children: ReactNode; editable?: boolean; onMeta?: (patch: Partial<BoxAttrs>) => void }) {
+export function BoxFrame({ attrs, children: kids, editable, onMeta, counts, photoPlace, paper, preview }: { attrs: BoxAttrs; children: ReactNode; editable?: boolean; onMeta?: (patch: Partial<BoxAttrs>) => void; counts?: { items: number; results: number }; photoPlace?: ReactNode; paper?: boolean; /** A small picture of it: nothing in it can be pressed. */ preview?: boolean }) {
   let children = kids;
+  const setMore = (patch: BoxMore) => onMeta?.({ more: { ...moreOf(attrs as never), ...patch } });
+  if (isReading(attrs.style)) {
+    if (attrs.numbering === 'lines' && !editable && READING[attrs.style].numbering) children = <LineNumbered>{children}</LineNumbered>;
+    return <ReadingFrame attrs={attrs} counts={counts ?? { items: 1, results: 0 }} photoPlace={photoPlace} paper={paper} preview={preview} set={editable ? onMeta : undefined} setMore={editable ? setMore : undefined}>{children}</ReadingFrame>;
+  }
   const ce = editable ? { contentEditable: false as const } : {};
   const field = (key: 'label' | 'meta', placeholder: string, className: string) =>
     editable ? (
@@ -112,6 +127,23 @@ export function BoxFrame({ attrs, children: kids, editable, onMeta }: { attrs: B
         </div>
       );
     case 'email':
+      if (moreOf(attrs as never).look === 'window') {
+        const time = moreOf(attrs as never).extra ?? '';
+        return (
+          <div className={cls + ' mail-window'}>
+            <div className="tbox-chrome" {...ce}><span className="dots" aria-hidden="true"><i /><i /><i /></span><span className="mail-in">Inbox</span></div>
+            {field('label', 'Greetings from Lisbon', 'tbox-title')}
+            {(editable || attrs.meta || time) && (
+              <div className="mail-from" {...ce}>
+                <span className="mail-face" aria-hidden="true">{(attrs.meta || 'S').trim().charAt(0).toUpperCase()}</span>
+                {field('meta', 'Sara', 'v')}
+                {editable ? <input aria-label="To whom, and when" className="mail-when box-input" value={time} placeholder="to me · 09:14" onChange={(e) => setMore({ extra: e.target.value })} /> : time && <span className="mail-when">{time}</span>}
+              </div>
+            )}
+            <div className="tbox-body">{children}</div>
+          </div>
+        );
+      }
       return (
         <div className={cls}>
           <div className="tbox-mailhead" {...ce}>
@@ -185,11 +217,35 @@ function TextBoxView({ node, updateAttributes, selected, editor, getPos }: NodeV
     setBelow(el.getBoundingClientRect().top - limit < 44);
   };
   useLayoutEffect(() => { if (selected || caret) room(); }, [selected, caret]);
+  const { classId } = useEditorClass();
+  const media = useMemo(() => ({ classId }), [classId]);
+  const look = isReading(attrs.style) ? READING[attrs.style] : null;
+  const at = () => { const p = getPos(); return typeof p === 'number' ? p : null; };
+  // Enter in the last single line of the frame goes on to the text.
+  useEffect(() => {
+    const el = wrap.current;
+    const go = () => { const p = at(); if (p !== null) editor.chain().focus(p + 1).run(); };
+    el?.addEventListener('bx-enter', go);
+    return () => el?.removeEventListener('bx-enter', go);
+  });
+  const counts = look ? { items: piecesIn(node).length, results: piecesIn(node, 'result').length } : undefined;
+  const live = editor.isEditable;
   return (
     <NodeViewWrapper ref={wrap} onFocus={room} className={'tbox-node' + (selected ? ' is-selected' : '') + (caret ? ' has-caret' : '') + (below ? ' tools-below' : '')}>
-      <BoxFrame attrs={attrs} editable onMeta={(p) => updateAttributes(p)}>
-        <NodeViewContent className="tbox-content" />
-      </BoxFrame>
+      <BoxMedia.Provider value={media}>
+        <BoxFrame
+          attrs={attrs}
+          editable
+          counts={counts}
+          onMeta={(p) => updateAttributes(p)}
+          photoPlace={look?.photo && live ? <PhotoPlace label={look.photo === 'Picture side' ? 'Add the picture side' : `Add a ${look.photo.toLowerCase()}`} onPick={(src, alt, credit) => updateAttributes({ src, more: { ...moreOf(node.attrs), alt, credit } })} /> : null}
+        >
+          <NodeViewContent className="tbox-content" />
+        </BoxFrame>
+      </BoxMedia.Provider>
+      {look?.part && live && (selected || caret) && counts!.items < look.part.max && (
+        <button type="button" className="bx-more" contentEditable={false} onMouseDown={(e) => e.preventDefault()} onClick={() => { const p = at(); if (p !== null) addPiece(editor, p); }}>{look.part.add}</button>
+      )}
     </NodeViewWrapper>
   );
 }
@@ -197,7 +253,7 @@ function TextBoxView({ node, updateAttributes, selected, editor, getPos }: NodeV
 export const TextBox = Node.create({
   name: 'textBox',
   group: 'block',
-  content: 'block+',
+  content: '(block | textBoxPart)+',
   defining: true,
   isolating: true,
   draggable: true,
@@ -210,21 +266,50 @@ export const TextBox = Node.create({
     symbol: { default: '!' },
     numbering: { default: 'none' },
     width: { default: 'full' },
+    // The photo of a look that has one.
+    src: { default: '' },
+    // What only the newer looks need (readingLooks.ts), and an email's window. Older boxes have none.
+    more: {
+      default: null,
+      parseHTML: (el) => { try { const v = JSON.parse(el.getAttribute('data-more') || 'null'); return v && typeof v === 'object' && !Array.isArray(v) ? v : null; } catch { return null; } },
+      renderHTML: (a) => (a.more ? { 'data-more': JSON.stringify(a.more) } : {}),
+    },
   }),
   parseHTML: () => [{ tag: 'div[data-text-box]' }],
   renderHTML: ({ HTMLAttributes }) => ['div', mergeAttributes(HTMLAttributes, { 'data-text-box': '' }), 0],
   addNodeView: () => ReactNodeViewRenderer(TextBoxView),
 });
 
-export const newTextBox = (style: BoxStyle = 'box', tone: BoxTone = 'grey', label = '', symbol = '!') => ({
+export const newTextBox = (style: BoxStyle = 'box', tone: BoxTone = isReading(style) ? READING[style].tone : 'grey', label = '', symbol = '!') => ({
   type: 'textBox',
-  attrs: { style, tone, label, meta: '', side: 'left', symbol },
-  content: [{ type: 'paragraph' }],
+  attrs: { style, tone, label, meta: firstWords(style), side: 'left', symbol },
+  content: isReading(style) ? startContent(style) : [{ type: 'paragraph' }],
 });
 
+// The styles the Add window offers by name, beside Reading text and Information box, and a new box of each.
+export const READ_STYLES = BOX_STYLES.map((s) => s.key).filter((k) => !['info', 'paper', 'speech'].includes(k));
+export const READ_NAMES = Object.fromEntries(BOX_STYLES.map((s) => [s.key, s.label])) as Record<BoxStyle, string>;
+export const readingBox = (style: BoxStyle) => { const box = newTextBox(style); return style === 'email' ? { ...box, attrs: { ...box.attrs, more: { look: 'window' } } } : box; };
+
+function Colours({ value, set }: { value: BoxTone; set: (t: BoxTone) => void }) {
+  return (
+    <div className="el-field">
+      <span className="el-label">Colour</span>
+      <span className="hl-swatches el-swatches" role="radiogroup" aria-label="Colour">
+        {BOX_TONES.map((t) => (
+          <button key={t.key} type="button" role="radio" aria-checked={value === t.key} aria-label={t.label} data-tip={t.label} className={'hl-sw' + (value === t.key ? ' on' : '')} style={{ background: `linear-gradient(135deg, ${t.bg} 0 50%, ${t.deep} 50% 100%)` }} onClick={() => set(t.key)} />
+        ))}
+      </span>
+    </div>
+  );
+}
+
 // The box's Settings: its look. The style is chosen in its bar.
-function TextBoxPanel({ node, update }: ElementProps) {
+function TextBoxPanel(p: ElementProps) {
+  const { node, update } = p;
   const attrs = node.attrs as BoxAttrs;
+  const colour = <Colours value={attrs.tone} set={(tone) => update({ tone })} />;
+  if (isReading(attrs.style)) return <ReadingPanel {...p} colour={colour} />;
   return (
     <ElementPanel
       look={
@@ -241,14 +326,8 @@ function TextBoxPanel({ node, update }: ElementProps) {
               </span>
             </div>
           )}
-          <div className="el-field">
-            <span className="el-label">Colour</span>
-            <span className="hl-swatches el-swatches" role="radiogroup" aria-label="Colour">
-              {BOX_TONES.map((t) => (
-                <button key={t.key} type="button" role="radio" aria-checked={attrs.tone === t.key} aria-label={t.label} data-tip={t.label} className={'hl-sw' + (attrs.tone === t.key ? ' on' : '')} style={{ background: t.bg }} onClick={() => update({ tone: t.key })} />
-              ))}
-            </span>
-          </div>
+          {colour}
+          {attrs.style === 'email' && <PSeg label="Look" value={moreOf(node.attrs).look ?? 'simple'} options={[['simple', 'Simple'], ['window', 'In a window']] as const} set={(look) => update({ more: { ...moreOf(node.attrs), look } })} />}
           {['box', 'paper', 'browser', 'email', 'notebook'].includes(attrs.style) && (
             <PSeg label="Numbering" value={attrs.numbering ?? 'none'} options={[['none', 'None'], ['paras', 'Paragraph letters'], ['lines', 'Line numbers']] as const} set={(v) => update({ numbering: v })} />
           )}
@@ -265,12 +344,12 @@ function TextBoxPanel({ node, update }: ElementProps) {
 }
 
 registerElement('textBox', {
-  name: (n) => (n.attrs.style === 'info' ? 'Information box' : 'Text box'),
+  name: (n) => (n.attrs.style === 'info' ? 'Information box' : isReading(n.attrs.style) ? READING[n.attrs.style].label : 'Text box'),
   within: true,
   // The lesson boxes join its Style list while it is new; a reading text is the Reading text style.
-  ownStart: { choice: 'Style', same: { textbox: 'paper', info: 'info' } },
-  choices: ({ node, update }) => [
-    { type: 'select', label: 'Style', value: String(node.attrs.style ?? 'box'), options: BOX_STYLES.map((s) => ({ value: s.key, label: s.label })), set: (v) => update({ style: v }) },
+  ownStart: { choice: 'Style', same: { textbox: 'paper', info: 'info', ...Object.fromEntries(READ_STYLES.map((k) => ['read-' + k, k])) } },
+  choices: ({ editor, node, pos }) => [
+    { type: 'select', label: 'Style', value: String(node.attrs.style ?? 'box'), options: boxStylesFor(String(node.attrs.style)).map((s) => ({ value: s.key, label: s.label })), set: (v) => setBoxStyle(editor, pos, v) },
   ],
   Panel: TextBoxPanel,
 });
