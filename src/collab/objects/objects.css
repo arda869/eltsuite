@@ -6,7 +6,18 @@
 .pl-on [data-place] :is(.pic, .tbox, .tbox-node, .fig-block, .fig-node, .shp) { margin: 0 !important; max-width: none; }
 .pl-on [data-place] .pic-caption:not(.has-text):not(:focus-within) { position: absolute; top: 100%; }
 .pl-on .ProseMirror, .pl-on .cd-view { isolation: isolate; position: relative; }
-.pl-measure [data-place]:not(td *, th *, .tbox *, [data-text-box] *), .pl-measure .wrap-gap:not(.pl-live), .pl-hidden { display: none !important; }
+.pl-measure [data-place]:not(td *, th *, .tbox *, [data-text-box] *), .pl-measure .wrap-gap:not(.pl-live) { display: none !important; }
+/* The words of a paragraph that is drawn as a copy with gaps: only the things that stand in it still show. */
+.pl-measure .pl-hidden { display: none !important; }
+.pl-hidden { position: absolute !important; visibility: hidden; height: 0; width: 100%; margin: 0 !important; pointer-events: none; }
+.pl-hidden [data-place] { visibility: visible; pointer-events: auto; }
 .wrap-gap { user-select: none; }
 .wrap-gap > i { display: inline-block; height: 1px; vertical-align: baseline; }
 .pl-start { text-align: start !important; }
+/* Pageless has no page breaks of its own, so its bands and pushed blocks are drawn from here. */
+.pl-on .pg-push { margin-block-start: var(--pg-margin) !important; }
+.pl-on .pg-split::before { content: ''; float: left; width: 100%; height: var(--pg-split-h); shape-outside: var(--pg-split-shape); pointer-events: none; }
+/* A shape with no fill, on a dark page: its dark lines and words take the page's text colour. */
+.shp.is-clear .shp-svg [stroke='#262420'] { stroke: currentColor; }
+.shp.is-clear .shp-svg [fill='#262420'] { fill: currentColor; }
+.shp.is-clear .shp-words { color: inherit; }

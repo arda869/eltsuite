@@ -31,7 +31,7 @@ export const PLACED = '[data-place]';
 // Inside these a thing stays in line: they lay out their own words.
 const HOLDS = 'td, th, .tbox, [data-text-box], .doc-worksheet .doc-worksheet, .studio-form, .doc-section[data-columns="2"], .doc-section[data-columns="3"], .rev-box, .cd-key';
 export const canStand = (el: Element) => !el.parentElement?.closest(HOLDS);
-export const placedIn = (root: Element) => [...root.querySelectorAll<HTMLElement>(PLACED)].filter((el) => canStand(el) && !!readPlace(el.dataset.place) && !el.closest('.pl-copy'));
+export const placedIn = (root: Element) => [...root.querySelectorAll<HTMLElement>(PLACED)].filter((el) => canStand(el) && !!el.parentElement?.getClientRects().length && !!readPlace(el.dataset.place) && !el.closest('.pl-copy'));
 /** Below this width there is no room to go round things: they stand in line (a phone, a narrow window). */
 export const ROOM = 440;
 
@@ -167,7 +167,7 @@ function lay(flow: Flow, zones: Zone[], laid: Map<HTMLElement, Laid>, copies: Ma
     const out: Laid = laid.get(el) ?? { el, gaps: [], bands: [], push: 0 };
     laid.set(el, out);
     // A thing with parts to click or fill in is never copied: it goes below instead.
-    if (el.matches(TEXT) && !(flow.copy && el.querySelector('input, select, textarea, button:not(.wrap-gap)') && !el.isContentEditable)) {
+    if (el.matches(TEXT) && !(flow.copy && [...el.querySelectorAll('input, select, textarea, button')].some((x) => !x.closest(PLACED)) && !el.isContentEditable)) {
       let on = el;
       if (flow.copy) {
         on = el.cloneNode(true) as HTMLElement;

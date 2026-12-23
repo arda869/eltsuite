@@ -25,7 +25,7 @@ export function flowOfEl(el: Element): PageFlow {
   });
 }
 const PLAIN: PageFlow = { keepNext: false, keepLines: true, widowControl: true, breakBefore: false };
-const visible = (el: Element) => el.getClientRects().length > 0 && !(el as HTMLElement).dataset?.noFlow && !(el.matches('.pl-on [data-place]') && !(el as HTMLElement).matches('td *, th *'));
+const visible = (el: Element) => el.getClientRects().length > 0 && !(el as HTMLElement).dataset?.noFlow && !el.matches('.pl-hidden') && !(el.matches('.pl-on [data-place]') && !(el as HTMLElement).matches('td *, th *'));
 
 // The table inside a block (an editor's table sits in a wrapper).
 const tableOf = (el: HTMLElement): HTMLTableElement | null => (el.tagName === 'TABLE' ? (el as HTMLTableElement) : el.querySelector<HTMLTableElement>(':scope > table'));

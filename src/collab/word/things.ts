@@ -62,6 +62,8 @@ export function thingHtml(n: JSONContent): string {
   return `<${tag} class="pl-thing"${a.place ? ` data-place="${esc(JSON.stringify(a.place))}"` : ''} style="width:${a.w}px">${a.html}</${tag}>`;
 }
 export const thingsCss = () => `${DRAWN_CSS} ${PLACE_CSS} .pl-thing { display: inline-block; vertical-align: top; } div.pl-thing { display: block; } .pl-thing .ws-picture, .pl-thing .pic { display: block !important; position: relative; width: 100% !important; max-width: none !important; margin: 0 !important; } .pl-thing .pic { overflow: hidden; border-radius: 12px; } .pl-thing .has-tags { overflow: visible; } .pl-thing .pic > img { display: block; width: 100%; height: auto; max-width: none; } .pl-thing .pl-crop > img { height: 100%; object-fit: cover; } .pl-thing .pic-tag { position: absolute; transform: translate(-50%, -50%); background: #fff; border: .5pt solid #a9a49d; border-radius: 6px; padding: 1px 6px; font-size: .8em; line-height: 1.4; white-space: nowrap; } .pl-thing .pic-label { position: absolute; left: 6px; top: 6px; background: #fff; border-radius: 99px; padding: 0 7px; font-size: .85em; line-height: 1.5; } .pl-thing .ws-picture-caption, .pl-credit { display: block; font-size: .85em; line-height: 1.35; margin-top: 3px; } .pl-thing .doc-worksheet, .pl-thing .doc-worksheet > * { margin: 0 !important; }`;
+/** The worksheet's look for a box, chart or map that stands free, in the print window. */
+export const thingBoxCss = async () => `@scope (.pl-thing) {${(await import('../../lib/worksheetHtml')).sheetCss({ header: false, key: false }).replace(/@page[^}]*}/g, '')}}`;
 /** Puts the things' paper drawings where the screen's own are, in a block copied from the screen. */
 export function swapThings(copy: Element, block: JSONContent | undefined) {
   const list: JSONContent[] = [];
@@ -102,7 +104,11 @@ export async function thingPictures(list: PageThing[], h2c: typeof import('html2
     holder.dataset.pdfhost = '';
     holder.style.cssText = `position:fixed;left:0;top:0;width:${w}px;height:${h}px;z-index:-1;clip-path:inset(0 0 100% 0);pointer-events:none`;
     holder.className = 'pdfx';
-    putThing(holder, { ...t, x: dx, y: dy }, 0);
+    const page = document.createElement('div');
+    page.className = 'doc-export';
+    page.style.cssText = 'position:absolute;inset:0;margin:0;padding:0';
+    holder.append(page);
+    putThing(page, { ...t, x: dx, y: dy }, 0);
     document.body.append(holder);
     const c = await h2c(holder, { scale, backgroundColor: null, useCORS: true, logging: false, width: w, height: h, onclone: (d: Document) => { d.querySelectorAll<HTMLElement>('[data-pdfhost]').forEach((x) => { x.style.clipPath = 'none'; }); tidy(d); } });
     out.push({ t, x: t.x - dx, y: t.y - dy, w, h, png: c.toDataURL('image/png'), holder });
@@ -130,9 +136,9 @@ export function shapeXml(a: ShapeAttrs, p: Place | null, name: string, font: str
   const flat = a.kind === 'line' || a.kind === 'arrow' || a.kind === 'arrow2', y = flat ? Number(a.h) / 2 : 0, h = flat ? 0 : Number(a.h);
   const place = p && y ? { ...p, y: p.y + y } : p;
   const ln = line === 'none' ? '<a:ln><a:noFill/></a:ln>' : `<a:ln w="${Math.round(Number(a.lw) * 9525)}"><a:solidFill><a:srgbClr val="${hex(line)}"/></a:solidFill>${dash}${a.kind === 'arrow2' ? '<a:headEnd type="triangle"/>' : ''}${flat && a.kind !== 'line' ? '<a:tailEnd type="triangle"/>' : ''}</a:ln>`;
-  const words = inner || (a.text ? a.text.split('\n').map((t) => `<w:p><w:pPr><w:spacing w:after="0"/><w:jc w:val="center"/></w:pPr>${textRun({ text: t, color: '262420' }, font, half)}</w:p>`).join('') : '');
+  const words = inner || (a.text ? a.text.split('\n').map((t) => `<w:p><w:pPr><w:spacing w:before="0" w:after="0"/><w:jc w:val="center"/></w:pPr>${textRun({ text: t, color: '262420' }, font, half)}</w:p>`).join('') : '');
   const ins = box ? 'lIns="137160" tIns="91440" rIns="137160" bIns="91440"' : 'lIns="45720" tIns="45720" rIns="45720" bIns="45720"';
-  const graphic = `<a:graphic xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:graphicData uri="http://schemas.microsoft.com/office/word/2010/wordprocessingShape"><wps:wsp><wps:cNvSpPr${box ? ' txBox="1"' : ''}/><wps:spPr><a:xfrm${p?.rot ? ` rot="${Math.round(p.rot * 60000)}"` : ''}><a:off x="0" y="0"/><a:ext cx="${emu(a.w)}" cy="${emu(h)}"/></a:xfrm><a:prstGeom prst="${PRST[a.kind] ?? a.kind}"><a:avLst/></a:prstGeom>${open || fill === 'none' ? '<a:noFill/>' : `<a:solidFill><a:srgbClr val="${hex(fill)}"/></a:solidFill>`}${ln}</wps:spPr>${words ? `<wps:txbx><w:txbxContent>${words}</w:txbxContent></wps:txbx>` : ''}<wps:bodyPr rot="0" vert="horz" wrap="square" ${ins} anchor="${box ? 't' : 'ctr'}" anchorCtr="0">${box ? '<a:spAutoFit/>' : '<a:noAutofit/>'}</wps:bodyPr></wps:wsp></a:graphicData></a:graphic>`;
+  const graphic = `<a:graphic xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:graphicData uri="http://schemas.microsoft.com/office/word/2010/wordprocessingShape"><wps:wsp><wps:cNvSpPr${box ? ' txBox="1"' : ''}/><wps:spPr><a:xfrm${p?.rot ? ` rot="${Math.round(p.rot * 60000)}"` : ''}><a:off x="0" y="0"/><a:ext cx="${emu(a.w)}" cy="${emu(h)}"/></a:xfrm><a:prstGeom prst="${PRST[a.kind] ?? a.kind}">${box ? `<a:avLst><a:gd name="adj" fmla="val 6000"/></a:avLst>` : `<a:avLst/>`}</a:prstGeom>${open || fill === 'none' ? '<a:noFill/>' : `<a:solidFill><a:srgbClr val="${hex(fill)}"/></a:solidFill>`}${ln}</wps:spPr>${words ? `<wps:txbx><w:txbxContent>${words}</w:txbxContent></wps:txbx>` : ''}<wps:bodyPr rot="0" vert="horz" wrap="square" ${ins} anchor="${box ? 't' : 'ctr'}" anchorCtr="0">${box ? '<a:spAutoFit/>' : '<a:noAutofit/>'}</wps:bodyPr></wps:wsp></a:graphicData></a:graphic>`;
   return `<mc:AlternateContent><mc:Choice Requires="wps"><w:drawing>${anchorXml(place, Number(a.w), h, name, graphic)}</w:drawing></mc:Choice><mc:Fallback/></mc:AlternateContent>`;
 }
 const BOX_FILL: Record<string, string> = { grey: '#f4f4f3', mist: '#f8f8f7', sand: '#f6f1e8', sage: '#eef3ef', sky: '#eef2f6', rose: '#f7eeec' };
@@ -148,9 +154,9 @@ export async function wordThings(D: typeof import('docx'), json: JSONContent, o:
     const a = attrsOf(n), src = a.node.attrs ?? {}, p = a.place;
     if (a.node.type === 'docShape') { out.set(n, raw(shapeXml({ ...SHAPE_DEFAULT, ...src } as ShapeAttrs, p, String(src.alt || src.text || 'Shape'), o.font, o.size * 2))); continue; }
     if (a.node.type === 'textBox' && (a.node.content ?? []).every((c) => (c.type === 'paragraph' || c.type === 'heading') && (c.content ?? []).every((x) => ['text', 'hardBreak'].includes(x.type ?? '')))) {
-      const paras = [...(src.label ? [`<w:p><w:pPr><w:spacing w:after="80"/></w:pPr>${textRun({ text: String(src.label), bold: true, color: '66615B' }, o.font, o.size * 2 - 2)}</w:p>`] : []), ...(a.node.content ?? []).map((c) => `<w:p><w:pPr><w:spacing w:after="80"/>${['center', 'right'].includes(c.attrs?.textAlign) ? `<w:jc w:val="${c.attrs!.textAlign}"/>` : ''}</w:pPr>${words(c.content).map((r) => textRun({ ...r, ...(c.type === 'heading' ? { bold: true } : {}) }, o.font, o.size * 2)).join('')}</w:p>`)].join('');
+      const paras = [...(src.label ? [`<w:p><w:pPr><w:spacing w:before="0" w:after="80"/></w:pPr>${textRun({ text: String(src.label), bold: true, color: '66615B' }, o.font, o.size * 2 - 2)}</w:p>`] : []), ...(a.node.content ?? []).map((c) => `<w:p><w:pPr><w:spacing w:before="0" w:after="80"/>${['center', 'right'].includes(c.attrs?.textAlign) ? `<w:jc w:val="${c.attrs!.textAlign}"/>` : ''}</w:pPr>${words(c.content).map((r) => textRun({ ...r, ...(c.type === 'heading' ? { bold: true } : {}) }, o.font, o.size * 2)).join('')}</w:p>`)].join('');
       const lines = Math.max(2, Math.ceil((a.node.content ?? []).reduce((t, c) => t + Math.max(1, words(c.content).map((r) => r.text).join('').length / (a.w / (o.size * 0.62))), 0)) + (src.label ? 1 : 0));
-      out.set(n, raw(shapeXml({ ...SHAPE_DEFAULT, kind: 'roundRect', w: a.w, h: Math.round(lines * o.size * 1.75 + 20), fill: BOX_FILL[String(src.tone)] ?? '#f4f4f3', line: '#d6d3cd', lw: 1 }, p, String(src.label || 'Text box'), o.font, o.size * 2, paras, true)));
+      out.set(n, raw(shapeXml({ ...SHAPE_DEFAULT, kind: 'roundRect', w: a.w, h: Math.round(lines * o.size * 2 + 28), fill: BOX_FILL[String(src.tone)] ?? '#f4f4f3', line: '#d6d3cd', lw: 1 }, p, String(src.label || 'Text box'), o.font, o.size * 2, paras, true)));
       continue;
     }
     let data = a.png ?? '', w = a.w, h = a.h;

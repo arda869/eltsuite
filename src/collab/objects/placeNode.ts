@@ -86,7 +86,7 @@ export class Placer {
   any() { return placedIn(this.root).length > 0; }
   /** The words go round the things. `mutate` changes the page without the editor reading it back. */
   words(flow: Omit<Flow, 'root' | 'copy'>, mutate: (fn: () => void) => void) {
-    const ed = this.editor && !this.editor.isDestroyed && this.root.contains(this.editor.view.dom) ? this.editor : undefined;
+    const ed = this.editor && !this.editor.isDestroyed && this.root.contains(this.editor.view.dom) && this.editor.view.dom.getClientRects().length ? this.editor : undefined;
     if (ed?.view.composing && this.on) return;
     let laid: Laid[] = [];
     const room = flow.env.width >= ROOM && this.any();

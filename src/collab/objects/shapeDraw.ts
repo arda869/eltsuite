@@ -74,6 +74,6 @@ export function shapeSvg(a: ShapeAttrs): string {
 /** A shape on paper: its drawing with its words in the middle. */
 export function shapeHtml(a: ShapeAttrs): string {
   const name = a.alt || a.text || shapeName(a.kind);
-  return `<span class="shp" style="width:${Number(a.w) || 160}px;height:${Number(a.h) || 100}px" role="img" aria-label="${esc(name)}">${shapeSvg(a)}${a.text ? `<span class="shp-words shp-${a.kind}"><span>${esc(a.text).replace(/\n/g, '<br>')}</span></span>` : ''}</span>`;
+  return `<span class="shp${a.fill && !isOpen(a.kind) ? '' : ' is-clear'}" style="width:${Number(a.w) || 160}px;height:${Number(a.h) || 100}px" role="img" aria-label="${esc(name)}">${shapeSvg(a)}${a.text ? `<span class="shp-words shp-${a.kind}"><span>${esc(a.text).replace(/\n/g, '<br>')}</span></span>` : ''}</span>`;
 }
 export { DRAWN_CSS as SHAPE_CSS };

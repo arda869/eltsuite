@@ -64,7 +64,7 @@ export function turned(w: number, h: number, rot: number) {
   return { w: w * c + h * s, h: w * s + h * c };
 }
 /** Its layer in CSS: behind the words, among them, or over them. */
-export const layerOf = (p: Place) => (p.wrap === 'behind' ? -500 : p.wrap === 'front' ? 1000 : 500) + p.z;
+export const layerOf = (p: Place) => (p.wrap === 'behind' ? -500 : p.wrap === 'front' ? 1400 : 500) + p.z;
 
 /** One page of the text: which part of the flow it holds, and where that starts on the page. */
 export type Sheet = { from: number; top: number; room: number };

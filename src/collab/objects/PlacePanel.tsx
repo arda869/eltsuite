@@ -174,7 +174,7 @@ function PlacePanel({ editor, node, pos, update }: ElementProps) {
         </span></div>
         <div className="tp-two">
           <CmField label={p.from === 'page' ? 'From the page’s left' : 'From the text’s left'} value={p.x} min={-1000} max={2000} set={(x) => set({ x })} />
-          <CmField label={p.from === 'page' ? 'From the page’s top' : 'Below its paragraph’s top'} value={p.y} min={-2000} max={3000} set={(y) => set({ y })} />
+          <CmField label={p.from === 'page' ? 'From the page’s top' : 'From its paragraph'} value={p.y} min={-2000} max={3000} set={(y) => set({ y })} />
           {(p.wrap === 'square' || p.wrap === 'tb') && <CmField label="Distance from words" value={p.gap} max={190} step={0.1} set={(gap) => set({ gap })} />}
           <NumField label="Turn" unit="°" value={p.rot} min={-360} max={360} step={5} set={(rot) => set({ rot: ((rot % 360) + 360) % 360 })} />
           {wide && <CmField label="Width" value={p.w ?? free?.w ?? 300} min={60} max={1400} set={(w) => set({ w })} />}

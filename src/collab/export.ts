@@ -6,7 +6,7 @@ import { flowAttrs } from './paragraphFlow';
 import { flowOf, leadsExercise } from './pagination';
 import { stylesCss } from './documentLayout';
 import { fieldMarks, fieldText, footerDistance, hasTabs, headerDistance, isEmptyRun, isNumbered, marginBoxesCss, NO_IDS, runKey, startOf, tabCells, type FieldKind, type RunIds, type Slot } from './running';
-import { prepareThings, swapThings, thingHtml, thingsCss, wordThings } from './word/things';
+import { prepareThings, swapThings, thingBoxCss, thingHtml, thingsCss, wordThings } from './word/things';
 import { layPages, needsLogo, runCss, runPaper, type RunPaper } from './runningPaper';
 export { needsLogo };
 import { indentCss, indentsOf } from './DocumentStructure';
@@ -293,7 +293,7 @@ export async function printDoc(json: JSONContent, title: string, o: ExportOpts =
   const w = window.open('', '_blank');
   if (!w) return;
   await prepareDocumentPrint(json, '', o.space);
-  const things = JSON.stringify(json).includes('"placed');
+  const things = JSON.stringify(json).includes('"placed'), boxCss = things ? await thingBoxCss() : '';
   o = layoutOptions(o);
   numberAll(json, o.style);
   const live = liveRoot ? Array.from(liveRoot.children) : undefined;
@@ -306,7 +306,7 @@ export async function printDoc(json: JSONContent, title: string, o: ExportOpts =
 <style>
 html, body { background: ${o.layout?.pageColour && /^#[0-9a-f]{6}$/i.test(o.layout.pageColour) ? o.layout.pageColour : '#fff'} !important; min-height: 0 !important; display: block !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 .live { margin: 0 0 3mm; } .live .ProseMirror { min-height: 0 !important; font: inherit; } .live * { break-inside: avoid; }
-${things ? thingsCss() : ''}
+${things ? thingsCss() + boxCss : ''}
 ${heads ? runCss(`${cssString(o.font)}, Arial, sans-serif`, o.size) : ''}
 </style>
 <style id="native-pages">

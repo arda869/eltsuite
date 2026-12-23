@@ -17,7 +17,7 @@ export async function collabDoc(port, run) {
   try {
     for (let i = 0; i < 240 && !(await up()); i++) await new Promise((r) => setTimeout(r, 500));
     browser = await chromium.launch({ executablePath: process.env.SMOKE_BROWSER_PATH || undefined });
-    const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: SHOTS ? 2 : 1, acceptDownloads: true }), errors = [];
+    const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: SHOTS ? 2 : 1, acceptDownloads: true }), errors = globalThis.__errors = [];
     const d = await ctx.newPage();
     d.setDefaultTimeout(30000); d.setDefaultNavigationTimeout(180000); d.on('pageerror', (e) => errors.push(e.message));
     const shot = async (name, clip) => { if (SHOTS) { mkdirSync(SHOTS, { recursive: true }); await d.waitForTimeout(500); await d.screenshot({ path: `${SHOTS}/${name}.png`, ...(clip ? { clip } : {}) }); } };
@@ -43,6 +43,7 @@ export async function collabDoc(port, run) {
     const setDoc = async (...content) => { await editor((e, c) => { e.commands.setContent({ type: 'doc', content: c }); }, content); await d.waitForTimeout(500); };
     await run({ d, ctx, base, errors, shot, menuPick, ready, editor, setDoc, pane: d.locator('.cd-panes > .task-side'), json: () => editor((e) => e.getJSON()) });
     assert.deepEqual(errors, [], 'no page errors');
+  } catch (e) { if (globalThis.__errors?.length) console.error('page errors:', globalThis.__errors); throw e;
   } finally {
     await browser?.close();
     if (server) try { process.kill(-server.pid); } catch { /* gone */ }
