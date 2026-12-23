@@ -4,6 +4,7 @@
 .cp-face { display: inline-flex; flex: none; border-radius: 50%; background: var(--paper); box-shadow: 0 0 0 2px var(--paper); }
 .cp-face + .cp-face { margin-left: -6px; }
 .cp-face.is-away > * { opacity: .45; }
+.cp-face.is-away > .avatar-fallback { opacity: 1; background: var(--paper); box-shadow: inset 0 0 0 1px var(--hair); }
 .cp-more { align-items: center; justify-content: center; background: var(--track); color: var(--ink); font: 700 11px/1 var(--sans); }
 
 .cp-cursors { position: absolute; inset: 0; z-index: 6; pointer-events: none; }

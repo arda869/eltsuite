@@ -67,7 +67,7 @@ try {
   await p.getByRole('textbox', { name: 'Task title', exact: true }).first().waitFor({ timeout: 60000 });
   const planning = p.locator('.lesson-support-tools');
   const openPlanning = async () => { if (await planning.getAttribute('open') === null) await planning.locator(':scope > summary').click(); };
-  for (const [name, file] of [['Differentiate activity', 'differentiate'], ['Fill in the answer key', 'fill-in-the-answer-key'], ['Suggest next activity', 'suggest-next-activity']]) {
+  for (const [name, file] of [['Fill in the answer key', 'fill-in-the-answer-key'], ['Suggest next activity', 'suggest-next-activity']]) {
     await openPlanning();
     const opener = p.getByRole('button', { name, exact: true });
     await opener.click();

@@ -240,8 +240,16 @@ export function LearnerLesson() {
     const t = entryFor(id);
     return !t ? 'missing' : t.locked ? 'locked' : 'open';
   };
+  // A task whose versions are being given out again is closed to a learner for a moment: they go back to
+  // it as soon as their version is there, unless they have chosen another task by then.
+  const away = useRef<{ family: string; to: string; at: number } | null>(null);
   useEffect(() => {
-    setCurrent((cur) => (cur && tasks.some((t) => t.id === cur && !t.locked && t.kind !== 'section') ? cur : (entryFor(cur)?.id && !entryFor(cur)!.locked ? entryFor(cur)!.id : tasks.find((t) => !t.locked && t.kind !== 'section')?.id ?? '')));
+    const at = (id: string) => { const t = entryFor(id); return t && !t.locked && t.kind !== 'section' ? t.id : ''; };
+    const left = away.current, back = left && left.to === current && Date.now() - left.at < 15000 ? at(left.family) : '';
+    if (left && (back || left.to !== current)) away.current = null;
+    const next = back || at(current) || (tasks.find((t) => !t.locked && t.kind !== 'section')?.id ?? '');
+    if (current && !back && !at(current) && next) away.current = { family: rawTasks.find((t) => t.id === current)?.family ?? current, to: next, at: Date.now() };
+    setCurrent(next);
   }, [tasks]); // eslint-disable-line react-hooks/exhaustive-deps
   const groupSets = useGroupSets(classId);
 
@@ -360,7 +368,7 @@ export function LearnerLesson() {
   const responses = copies.shared ? copies.responses : ownResponses;
   const checked = copies.shared ? copies.done : ownChecked;
   const key = copies.shared ? copies.key : ownKey;
-  useKeepShared({ classId, itemId, uid: user?.uid ?? '', learnerId, tasks, on: !liveHere && !!item && !selfPaced && item.type !== 'exam', saves });
+  useKeepShared({ classId, itemId, uid: user?.uid ?? '', learnerId, tasks, on: !liveHere && !!item && !selfPaced && item.type !== 'exam', saves, kept: (id, answers) => { if (id === current) setResponses(answers); } });
   // A message about one copy says nothing about the next.
   useEffect(() => setCheckError(''), [copies.shared, copies.group]);
   // A lesson with printouts has no tasks to open here, except for a learner who answered it on screen

@@ -16,6 +16,9 @@ export type Here = { n: string; a?: string | null; l?: string | null; teacher?: 
 export type CopyData = { r?: Record<string, Record<string, Saved>>; p?: Record<string, Here>; done?: Record<string, { by: string; at: number }> };
 export type Me = { uid: string } & Pick<Here, 'n' | 'a' | 'l' | 'teacher'>;
 
+/** Only people who have said who they are. */
+const named = (c: CopyData): CopyData => (c.p ? { ...c, p: Object.fromEntries(Object.entries(c.p).filter(([, h]) => !!h?.n)) } : c);
+
 const base = (classId: string, taskId: string) => `copies/${classId}/${taskId}`;
 
 /** The shared copy this learner works in. undefined: not known yet; null: their own. */
@@ -38,7 +41,7 @@ export function useCopies(classId: string, taskId: string, on: boolean) {
   const [data, setData] = useState<{ at: string; c: Record<string, CopyData> } | null>(null);
   useEffect(() => {
     if (!at) return;
-    return onValue(ref(rtdb, at), (s) => setData({ at, c: (s.val() as Record<string, CopyData> | null) ?? {} }), () => {});
+    return onValue(ref(rtdb, at), (s) => setData({ at, c: Object.fromEntries(Object.entries((s.val() as Record<string, CopyData> | null) ?? {}).map(([id, c]) => [id, named(c)])) }), () => {});
   }, [at]);
   return data?.at === at ? data.c : EMPTY;
 }
@@ -50,7 +53,7 @@ export function useCopy(classId: string, taskId: string, copyId: string, on = tr
   const [data, setData] = useState<{ at: string; c: CopyData } | null>(null);
   useEffect(() => {
     if (!at) return;
-    return onValue(ref(rtdb, at), (s) => setData({ at, c: (s.val() as CopyData | null) ?? {} }), () => {});
+    return onValue(ref(rtdb, at), (s) => setData({ at, c: named((s.val() as CopyData | null) ?? {}) }), () => {});
   }, [at]);
   return { ready: !!at && data?.at === at, data: data?.at === at ? data.c : null };
 }
@@ -106,10 +109,11 @@ export function useBeHere(classId: string, taskId: string, copyId: string, me: M
     const stop = onValue(ref(rtdb, '.info/connected'), (s) => { if (s.val()) { void onDisconnect(r).remove().catch(() => {}); say(); } });
     return () => { stop(); void onDisconnect(r).cancel().catch(() => {}); void remove(r).catch(() => {}); };
   }, [at, who]);
-  const last = useRef(''), timer = useRef<number>();
-  useEffect(() => () => window.clearTimeout(timer.current), [at]);
+  const last = useRef(''), timer = useRef<number>(), now = useRef('');
+  // A move said just after leaving must not bring back a person who has gone.
+  useEffect(() => { now.current = at; last.current = ''; return () => { now.current = ''; window.clearTimeout(timer.current); }; }, [at]);
   return useCallback((c: Pick<Here, 'v' | 'q' | 'i' | 's'> | null) => {
-    if (!at) return;
+    if (!at || now.current !== at) return;
     const next = { v: c?.v ?? null, q: c?.q ?? null, i: c?.i ?? null, s: c?.s ?? null }, j = JSON.stringify(next);
     if (j === last.current) return;
     window.clearTimeout(timer.current);

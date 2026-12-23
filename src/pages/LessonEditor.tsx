@@ -1734,7 +1734,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
     finally { setOfflineBusy(false); }
   };
   // The task pane (TaskPane): what it holds follows where you are and what the task holds. With nothing
-  // to hold it isn't shown, nor is the button that opens it.
+  // to hold it says how to fill it.
   const paperView = sheet && mode === 'edit' && !preview;
   const paneContent = draft?.content ?? null;
   // Not a hook: this is below the early returns above.
@@ -1743,8 +1743,9 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
   const typeFailed = () => void tell('We couldn’t change the lesson just now. Check your connection and try again. Nothing in it has changed.');
   const changeMyType = (to: LessonMode) => { if (lessonMode) void switchLessonMode(file ? { fileId: file.id } : { classId, itemId }, lessonMode, to).then((done) => { if (done && mode === 'edit') setSheet(plansOnPaper(to)); }).catch(typeFailed); };
   const settingsHere = !!task && !!draft && suiteStructure !== 'task' && !viewer && !preview && !(teachingHere && !editWhileTeaching);
-  const settingsOpen = settingsHere && pane.any;
-  const settingsEmpty = settingsHere && !pane.any;
+  // A task with nothing to set keeps its pane, which says so; the Paper view and a heading have none.
+  const settingsEmpty = settingsHere && !pane.any && (paperView || task?.kind === 'section');
+  const settingsOpen = settingsHere && !settingsEmpty;
   // The menus under the top bar (File, Edit, View…): only while building the lesson.
   const menuBar = item && !viewer && !phone && !teachScreen && !present && !boardView && suiteStructure !== 'activity' ? <LessonMenus
     api={taskApi}

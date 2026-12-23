@@ -70,9 +70,6 @@ export function interactionOf(task: { interaction?: Interaction | null; content:
   return rule.start;
 }
 
-/** Every task that learners do can be done in every way: the copies are shared by lib/copyStore.ts. */
-export const offersInteraction = (content: JSONContent | null | undefined): boolean => !!content;
-
 type Kept = { interaction?: Interaction | null; dist?: Dist | null; distKept?: Dist | null };
 /** What is saved on the main task when the teacher changes how it is done. A whole class works on one
  *  version, the first until the teacher picks another; how the versions were given out comes back after. */

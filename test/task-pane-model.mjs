@@ -20,10 +20,22 @@ test('Checking only with a question that has a correct answer', () => {
 });
 test('a live lesson shows Interaction for an activity, then Checking', () => {
   const p = parts({ content: doc(game('board'), gap(['x'])) });
-  assert.equal(p.interaction, inter.offersInteraction(doc(game('board'))));
+  assert.equal(p.interaction, pane.offersInteraction(doc(game('board'))));
   assert.equal(p.interaction, true);
   assert.equal(p.checking, true);
   assert.equal(p.any, true);
+});
+test('a task with questions or an activity can be done in the three ways; a text to read has no setting', () => {
+  assert.equal(pane.offersInteraction(doc(gap(['x']))), true);
+  assert.equal(pane.offersInteraction(doc(para('Read this.'))), false);
+  assert.equal(pane.offersInteraction(null), false);
+});
+test('a whole class works on one version, and how versions were given out comes back after', () => {
+  const role = { mode: 'role', groupSetId: 's', roleMap: ['a', 'b'] };
+  const asClass = inter.interactionPatch({ id: 'a', dist: role }, 2, 'class');
+  assert.deepEqual(asClass, { interaction: 'class', dist: { mode: 'same', sameId: 'a' }, distKept: role });
+  assert.deepEqual(inter.interactionPatch({ id: 'a', ...asClass }, 2, 'groups'), { interaction: 'groups', dist: role, distKept: null });
+  assert.deepEqual(inter.interactionPatch({ id: 'a' }, 1, 'class'), { interaction: 'class' });
 });
 test('homework has no Teach live part', () => {
   const p = parts({ live: false, content: doc(game('board'), gap(['x'])), versions: 2 });

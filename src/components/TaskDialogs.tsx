@@ -20,7 +20,7 @@ export function WhoSeesDialog({ title, onClose, ...p }: ComponentProps<typeof Ta
 export function TaskVersionsDialog({ title, onClose, ...p }: Versions & { title: string; onClose: () => void }) {
   return (
     <Window size="sm" className="task-dialog" kicker={title || 'Task'} title="Versions" onClose={onClose} actions={<button type="button" className="btn primary" onClick={onClose}>Done</button>}>
-      {/* Making a version asks for its name and opens it; the groups window opens over the page: both close this one first. */}
+      {/* Making a version opens it; the groups window opens over the page: both close this one first. */}
       <TaskVersions {...p} onMakeVersion={(label) => { onClose(); p.onMakeVersion(label); }} onOpen={(id) => { onClose(); p.onOpen(id); }} onOpenGroups={(start) => { onClose(); p.onOpenGroups(start); }} />
     </Window>
   );

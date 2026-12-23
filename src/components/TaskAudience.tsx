@@ -156,24 +156,16 @@ function TaskAudience({
               </button>
             </span>
           ))}
-          <button type="button" className="btn dashed small-btn" onClick={() => onMakeVersion(nextLabel())}>
-            + Another version
+          <button type="button" className="btn small-btn" onClick={() => onMakeVersion(nextLabel())}>
+            Make {levels ? `a version: ${nextLabel()}` : `Version ${nextLabel()}`}
           </button>
-          <label className="aud-rename">
-            <span className="hint">Name of the open version</span>
-            <input key={task.id} className="aud-v-label" defaultValue={labelOf(task)} aria-label="Version name" onBlur={(e) => e.target.value.trim() && e.target.value.trim() !== labelOf(task) && setTaskFlags(classId, itemId, task.id, { variant: e.target.value.trim() })} />
-          </label>
         </div>
       ) : (
         <div className="aud-versions">
           <span className="hint">Learners always see one task here, with the same title.</span>
           <button type="button" className="btn small-btn" onClick={() => onMakeVersion('B')}>
-            Make version B
+            Make Version B
           </button>
-          <button type="button" className="btn small-btn" onClick={() => onMakeVersion('Challenge')}>
-            Make level versions
-          </button>
-          <span className="hint">Level versions: this task becomes Standard and you get a Challenge version. Add Easier next.</span>
         </div>
       )}
 

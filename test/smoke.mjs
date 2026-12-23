@@ -879,14 +879,10 @@ const J = {
     await s.p.locator('.task-title.input').first().waitFor();
     const [fileBg] = await page();
     if (fileBg !== classBg) throw Error(`A lesson file's page colour (${fileBg}) differs from a class lesson's (${classBg}).`);
-    // Versions are made from Teach › Make a version… (a small window), in a lesson file too.
+    // Teach › Make Version B makes it at once, with nothing to name, in a lesson file too.
     const teachRow = async (name) => { await s.p.getByRole('menubar', { name: 'Lesson menus' }).getByRole('menuitem', { name: 'Teach', exact: true }).click(); await s.p.getByRole('menu', { name: 'Teach', exact: true }).getByRole('menuitem', { name, exact: true }).click(); };
-    await teachRow('Make a version…');
-    const panel = s.p.getByRole('dialog', { name: 'Versions' });
-    await panel.getByRole('button', { name: 'Make version B', exact: true }).click();
-    await s.p.getByRole('button', { name: 'Next', exact: true }).click();
-    await s.p.getByRole('button', { name: 'Make it', exact: true }).click();
-    await s.p.waitForFunction(() => Object.entries(JSON.parse(localStorage.getItem('mockfs'))).some(([k, v]) => k.startsWith('sharedDocs/ab-file/tasks/') && k !== 'sharedDocs/ab-file/tasks/t1' && v.family === 't1' && v.variant === 'Version B'), null, { timeout: 10000 }).catch(() => { throw Error('Version B was not saved in the lesson file.'); });
+    await teachRow('Make Version B');
+    await s.p.waitForFunction(() => Object.entries(JSON.parse(localStorage.getItem('mockfs'))).some(([k, v]) => k.startsWith('sharedDocs/ab-file/tasks/') && k !== 'sharedDocs/ab-file/tasks/t1' && v.family === 't1' && v.variant === 'B'), null, { timeout: 10000 }).catch(() => { throw Error('Version B was not saved in the lesson file.'); });
     await see(s.p, '.task-list .task-row:has-text("Version B")', 'Version B in the task list');
     await teachRow('Versions…');
     await see(s.p, '.aud-version:has-text("Version A")', 'both versions in the Versions window');
@@ -1464,6 +1460,113 @@ const J = {
       }
     }
     await learner.close();
+    return s;
+  },
+  'Teach live: one shared copy for the class, one for each learner, one for each group': async b => {
+    const s = await session(b), T = s.p, { classId, itemId } = s.demo;
+    await T.evaluate(({ classId, itemId }) => {
+      const fs = JSON.parse(localStorage.mockfs), C = `classes/${classId}`, R = `${C}/items/${itemId}/tasks/`;
+      for (const k of Object.keys(fs)) if (k.startsWith(R) || k.startsWith(`${C}/groupSets/`) || k.startsWith(`${C}/answers/`)) delete fs[k];
+      const L = Object.entries(fs).filter(([k]) => k.startsWith(`${C}/learners/`)).map(([k, v]) => ({ id: k.split('/').pop(), first: v.displayName.split(' ')[0] }));
+      const pair = ['Mia', 'Leo'].map((n) => L.find((l) => l.first === n).id), rest = L.map((l) => l.id).filter((id) => !pair.includes(id));
+      fs[`${C}/groupSets/pairs`] = { name: 'Pairs', createdAt: 1, groups: [{ id: 'p1', name: 'Group 1', members: pair }, { id: 'p2', name: 'Group 2', members: rest }] };
+      const tx = (text) => ({ type: 'text', text }), gap = (id) => ({ type: 'gap', attrs: { id, answers: ['went'] } });
+      const doc = (id, words) => ({ type: 'doc', content: [1, 2, 3].map((n) => ({ type: 'paragraph', content: [tx(`${words} ${n}: she `), gap(id + n), tx(' home.')] })) });
+      const key = (id) => Object.fromEntries([1, 2, 3].map((n) => [id + n, { kind: 'gap', answers: ['went'] }]));
+      const put = (id, order, more) => { fs[R + id] = { kind: 'task', instructions: 'Complete the sentences.', order, hidden: false, locked: false, ...more }; fs[`${R}${id}/private/key`] = key(more.k); delete fs[R + id].k; };
+      put('one', 0, { title: 'Yesterday', content: doc('g', 'Line'), k: 'g' });
+      put('two', 1, { title: 'Partners', content: doc('a', 'Card A'), k: 'a', family: 'two', variant: 'A', variants: ['two-b'] });
+      put('two-b', 1.5, { title: 'Partners', content: doc('b', 'Card B'), k: 'b', family: 'two', variant: 'B' });
+      localStorage.mockfs = JSON.stringify(fs);
+    }, s.demo);
+    await T.setViewportSize({ width: 1440, height: 900 });
+    await T.goto(`${BASE}/class/${classId}/lesson/${itemId}?task=one`);
+    await T.locator('.mode-btn').click();
+    await T.getByRole('menuitemradio', { name: /Teaching/ }).click();
+    await T.locator('.live-panel').waitFor();
+    const learner = async (name) => {
+      const p = await s.ctx.newPage();
+      await p.setViewportSize({ width: 1280, height: 800 });
+      await p.goto(`${BASE}/dev.html?as=${name}`);
+      await p.waitForFunction(() => window.__mockDone && sessionStorage.getItem('mockuid') !== 'teacher1');
+      await p.goto(`${BASE}/learn/${itemId}?task=one`);
+      await p.locator('.task-frame .gap-input').first().waitFor();
+      return p;
+    };
+    const mia = await learner('Mia'), leo = await learner('Leo');
+    const box = (p, n) => p.locator('.task-frame .gap-input').nth(n);
+    const has = (p, n, v, why) => p.waitForFunction(([n, v]) => document.querySelectorAll('.task-frame .gap-input')[n]?.value === v, [n, v], { timeout: 10000 }).catch(() => { throw Error(why); });
+    const way = async (name) => { await T.locator('.cp-way .tp-pick').click(); await T.locator('.cp-way').getByRole('option', { name: new RegExp('^' + name) }).click(); };
+    const row = (name) => T.locator('.copy-row', { hasText: name }), open = (name) => row(name).locator('button').click();
+    const main = (name) => T.locator('.task-list .task-row:not(.copy-row) .task-pick', { hasText: name }).first().click();
+
+    // On their own: a copy for each learner under the task; learners see one task and only their own work.
+    await row('Mia').waitFor(); await row('Leo').waitFor();
+    if (await mia.locator('.copy-row').count()) throw Error('A learner sees one task, not the copies.');
+    await box(mia, 0).fill('goes'); await box(leo, 0).fill('ran');
+    await T.locator('.lg-row', { hasText: 'Mia' }).locator('.lg-count', { hasText: '1 of 3' }).waitFor();
+    await axe(T, 'Teach live, on their own', A11Y_FOUND);
+    await open('Mia');
+    await has(T, 0, 'goes', 'The teacher should see what Mia wrote.');
+    await mia.locator('.cp-faces').waitFor();
+    // The teacher clicks into the learner's gap and types; the learner sees it, and it is kept as theirs.
+    await box(T, 1).click(); await T.keyboard.type('went');
+    await has(mia, 1, 'went', 'Mia should see what the teacher typed.');
+    await mia.locator('.cp-cur.is-teacher').waitFor();
+    await mia.waitForFunction(() => Object.entries(JSON.parse(localStorage.mockfs)).some(([k, v]) => k.includes('/answers/one_') && v.responses?.g1 === 'goes' && v.responses?.g2 === 'went'));
+    if (await leo.locator('.cp-cur').count() || await box(leo, 1).inputValue()) throw Error('Leo should see nothing of the teacher’s visit to Mia.');
+    await axe(T, 'Teach live, in a learner’s copy', A11Y_FOUND); await axe(mia, 'A learner with the teacher in their copy', A11Y_FOUND);
+
+    // In groups: a fresh copy each group shares. Two people typing in one gap lose nothing.
+    await main('Yesterday'); await way('In groups');
+    await row('Group 1').waitFor();
+    await has(mia, 0, '', 'The group should start with an empty copy.');
+    await box(mia, 0).click(); await mia.keyboard.type('went');
+    await has(leo, 0, 'went', 'Leo should see what Mia typed.');
+    await box(leo, 0).click(); await leo.keyboard.press('End'); await leo.keyboard.type('x');
+    await has(mia, 0, 'wentx', 'Mia should see what Leo added.');
+    await box(mia, 0).click(); await mia.keyboard.press('Home'); await mia.keyboard.type('a');
+    await has(leo, 0, 'awentx', 'Both changes should be kept.');
+    await box(leo, 0).fill('went');
+    await has(mia, 0, 'went', 'Mia should see the group’s answer.');
+    await open('Group 1');
+    await has(T, 0, 'went', 'The teacher should see the group’s copy.');
+    await axe(T, 'Teach live, in a group’s copy', A11Y_FOUND);
+    // One of them checks for the group: all of them see the marks, and nobody can change it.
+    await mia.getByRole('button', { name: /^Check/ }).click();
+    for (const p of [mia, leo, T]) await p.locator('.task-frame .gap-result .right').first().waitFor();
+
+    // Whole class: one copy, who wrote what on the right, no checking by a learner.
+    await main('Yesterday'); await way('Whole class');
+    await T.waitForFunction(() => !document.querySelector('.copy-row'));
+    await has(mia, 0, '', 'The class should start with an empty copy.');
+    await box(mia, 0).click(); await mia.keyboard.type('walked');
+    await has(leo, 0, 'walked', 'The class should share one copy.'); await has(T, 0, 'walked', 'The teacher should see the class’s copy.');
+    await T.locator('.lp-class li').first().getByRole('img', { name: /Written by: Mia/ }).waitFor();
+    if (await mia.getByRole('button', { name: /^Check/ }).count()) throw Error('In the class’s copy the teacher shows the answers.');
+    await axe(T, 'Teach live, whole class', A11Y_FOUND); await axe(mia, 'A learner in the class’s copy', A11Y_FOUND);
+    // Back to their own: nothing was lost.
+    await way('On their own');
+    await has(mia, 0, 'goes', 'Mia’s own work should come back.'); await has(mia, 1, 'went', 'The teacher’s word should still be there.'); await has(leo, 0, 'ran', 'Leo’s own work should come back.');
+
+    // Two versions: partners get one each; the whole class sees Version A until the teacher shows another.
+    await main('Partners'); await way('In groups');
+    for (const p of [mia, leo]) await p.locator('.task-list button, .task-pick', { hasText: 'Partners' }).first().click();
+    const card = (p) => p.locator('.task-frame').getByText(/Card [AB] 1/).first().innerText();
+    await mia.waitForFunction(() => /Card [AB] 1/.test(document.querySelector('.task-frame')?.innerText ?? '')); await leo.waitForFunction(() => /Card [AB] 1/.test(document.querySelector('.task-frame')?.innerText ?? ''));
+    await leo.waitForTimeout(800);
+    const [m, l] = [await card(mia), await card(leo)];
+    if (m.slice(0, 6) === l.slice(0, 6)) throw Error(`Partners should get different versions; both have ${m}.`);
+    await way('Whole class');
+    for (const p of [mia, leo]) await p.locator('.task-frame').getByText(/Card A 1/).first().waitFor();
+
+    // The lesson ends: a learner with no answers of their own keeps what the class wrote.
+    await box(leo, 0).click(); await leo.keyboard.type('went'); await has(T, 0, 'went', 'The teacher should see Leo’s answer.');
+    await T.getByRole('button', { name: 'End the lesson' }).first().click();
+    await T.getByRole('dialog').getByRole('button', { name: /^End/ }).first().click();
+    await leo.waitForFunction(() => !document.querySelector('.cp-faces'));
+    await has(leo, 0, 'went', 'Leo should keep what the class wrote.');
+    for (const p of [mia, leo]) await p.close();
     return s;
   },
   'Teach live: every communicative activity fits its frame, with who is playing and what to do beside it': async b => {
@@ -2880,23 +2983,20 @@ const J = {
     // A lesson taught live, Screen view: Teach live, with Interaction then Checking.
     await open('pane-gap');
     await pane.locator('.tp-title:has-text("Teach live")').waitFor();
-    if(await sections()!=='check')throw Error('A gap task in a live lesson should show Checking only, not '+await sections());
+    if(await sections()!=='who,check')throw Error('A gap task in a live lesson should show Interaction, then Checking, not '+await sections());
     if(await pane.getByRole('tab').count())throw Error('The task pane still has tabs');
     for(const gone of ['Hide this task','Who sees this','History','On paper','Groupings'])if(await pane.getByText(gone,{exact:true}).count())throw Error(`“${gone}” is still in the task pane`);
     await open('pane-board');
     if(await sections()!=='who')throw Error('A board game has nothing to check, so only Interaction: '+await sections());
     await pane.getByRole('heading',{name:'Interaction',exact:true}).waitFor();
-    // A task with no question that has a correct answer: no pane, and no button to open one.
+    // A task with nothing to set keeps its pane, which says how to fill it.
     await open('pane-text');
-    if(await pane.count())throw Error('A task with nothing to set still shows the task pane');
-    if(await s.p.getByRole('button',{name:/the task settings$/}).count())throw Error('An empty task pane still has its button');
-    await s.p.getByRole('menubar',{name:'Lesson menus'}).getByRole('menuitem',{name:'View',exact:true}).click();
-    if(!await s.p.getByRole('menu',{name:'View',exact:true}).getByRole('menuitemradio',{name:'Task settings',exact:true}).isDisabled())throw Error('View › Task settings can be chosen with nothing to show');
-    await s.p.keyboard.press('Escape');
+    await pane.getByRole('heading',{name:'Nothing to set yet',exact:true}).waitFor();
+    if(await pane.locator('[data-setting]').count())throw Error('A task with only words has nothing to set');
     // What left the pane is in the Teach menu.
     await s.p.getByRole('menubar',{name:'Lesson menus'}).getByRole('menuitem',{name:'Teach',exact:true}).click();
     const teach=s.p.getByRole('menu',{name:'Teach',exact:true});
-    for(const row of ['Who sees this…','Make a version…'])await teach.getByRole('menuitem',{name:row,exact:true}).waitFor();
+    for(const row of ['Who sees this…','Make Version B'])await teach.getByRole('menuitem',{name:row,exact:true}).waitFor();
     await teach.getByRole('menuitem',{name:'Who sees this…',exact:true}).click();
     const who=s.p.getByRole('dialog',{name:'Who sees this'});
     await who.getByRole('radio',{name:'Groups',exact:true}).waitFor();
@@ -2915,7 +3015,7 @@ const J = {
     if(await pane.locator('.tp-title').count())throw Error('Homework shows a Teach live part');
     if(await sections()!=='check')throw Error('Homework should show Checking only, not '+await sections());
     await open('pane-board');
-    if(await pane.count())throw Error('Homework shows Interaction for a board game');
+    await pane.getByRole('heading',{name:'Nothing to set yet',exact:true}).waitFor();if(await pane.locator('[data-setting]').count())throw Error('Homework shows Interaction for a board game');
     return s;
   },
   'Task pane: Interaction, who works together and versions': async(b)=>{
@@ -3097,7 +3197,7 @@ const J = {
     await axe(s.p,'Edited lesson',A11Y_FOUND);return s;
   },
 
-  'Lesson tools: keys, differentiated versions and next activities': async(b)=>{
+  'Lesson tools: keys, a second version and next activities': async(b)=>{
     const s=await session(b,{owner:true});
     await s.p.evaluate(({classId,itemId})=>{const fs=JSON.parse(localStorage.getItem('mockfs'));const root='classes/'+classId+'/items/'+itemId+'/tasks/';for(const k of Object.keys(fs))if(k.startsWith(root))delete fs[k];fs[root+'tool-source']={kind:'task',title:'Yesterday',instructions:'Complete the sentence.',content:{type:'doc',content:[{type:'paragraph',content:[{type:'text',text:'Yesterday I '},{type:'gap',attrs:{id:'missing',answers:[]}},{type:'text',text:' to the park.'}]}]},order:0,hidden:false,locked:false};fs[root+'tool-source/private/key']={missing:{kind:'gap',answers:[]}};localStorage.setItem('mockfs',JSON.stringify(fs));},s.demo);
     await s.p.goto(`${BASE}/class/${s.demo.classId}/lesson/${s.demo.itemId}`);
@@ -3108,16 +3208,12 @@ const J = {
     await axe(s.p,'Answer key review',A11Y_FOUND);
     await dialog.getByRole('button',{name:/^Add \d+ answers?$/}).click();
     await s.p.waitForFunction(({classId,itemId})=>JSON.parse(localStorage.getItem('mockfs'))['classes/'+classId+'/items/'+itemId+'/tasks/tool-source/private/key'].missing.answers[0]==='went',s.demo);
-    await s.p.getByRole('menubar',{name:'Lesson menus'}).getByRole('menuitem',{name:'Teach',exact:true}).click();await s.p.getByRole('menu',{name:'Teach',exact:true}).getByRole('menuitem',{name:'Differentiate the activity…',exact:true}).click();await reviewAi(s.p,'Differentiate activity');
-    dialog=s.p.getByRole('dialog',{name:'Differentiate activity'});
-    if(await s.p.getByRole('region',{name:'AI activity'}).getByText('AI is working').count())throw Error('Opening Differentiate started AI without a press');
-    await dialog.getByRole('button',{name:'Suggest two options',exact:true}).click();
-    await dialog.getByRole('button',{name:/More support Add choices/}).click();
-    await dialog.getByRole('button',{name:'Make the version'}).click();await reviewAi(s.p,'Differentiate activity');
-    await dialog.getByRole('button',{name:'Add differentiated version'}).waitFor();
-    await axe(s.p,'Differentiated preview',A11Y_FOUND);
-    await dialog.getByRole('button',{name:'Add differentiated version'}).click();
-    await s.p.waitForFunction(({classId,itemId})=>Object.entries(JSON.parse(localStorage.getItem('mockfs'))).some(([k,v])=>k.startsWith('classes/'+classId+'/items/'+itemId+'/tasks/')&&v.family==='tool-source'&&v.variant==='Supported'),s.demo);
+    await s.p.getByRole('menubar',{name:'Lesson menus'}).getByRole('menuitem',{name:'Teach',exact:true}).click();
+    const teachMenu=s.p.getByRole('menu',{name:'Teach',exact:true});
+    if(await teachMenu.getByRole('menuitem',{name:/Differentiate/}).count())throw Error('Differentiate should have left the Teach menu');
+    // A second version is one press: a copy of the task, with nothing to name.
+    await teachMenu.getByRole('menuitem',{name:'Make Version B',exact:true}).click();
+    await s.p.waitForFunction(({classId,itemId})=>Object.entries(JSON.parse(localStorage.getItem('mockfs'))).some(([k,v])=>k.startsWith('classes/'+classId+'/items/'+itemId+'/tasks/')&&v.family==='tool-source'&&v.variant==='B'),s.demo);
     await openPlanning(s.p);await aiJob(s.p,'Suggest next activity').click();await reviewAi(s.p,'Suggest next activity');
     dialog=s.p.getByRole('dialog',{name:'Suggest next activity'});
     await dialog.getByRole('button',{name:'Suggest two options',exact:true}).click();
@@ -5608,7 +5704,7 @@ const J = {
     await p.goto(`${BASE}/learn/old-exam`);
     await p.getByRole('button', { name: 'Start the exam' }).click({ timeout: 30000 });
     await p.getByRole('textbox', { name: 'Question 1', exact: true }).fill('go');
-    await see(p, '.frame-foot .save-dot:has-text("saved")', 'the saved answer');
+    await p.waitForFunction((c) => Object.entries(JSON.parse(localStorage.getItem('mockfs'))).some(([k, v]) => k.startsWith(`classes/${c}/answers/`) && v.itemId === 'old-exam' && Object.values(v.responses ?? {}).includes('go')), classId);
     await p.getByRole('button', { name: 'Hand in the exam' }).click();
     await p.getByRole('button', { name: 'Hand in', exact: true }).last().click();
     await p.waitForFunction((c) => Object.entries(JSON.parse(localStorage.getItem('mockfs'))).some(([k, v]) => k.startsWith(`classes/${c}/examRuns/i_old-exam_`) && v.submittedMs), classId);
@@ -8910,7 +9006,8 @@ const J = {
     await s.p.evaluate(() => sessionStorage.removeItem('mockfs-faults'));
     await s.p.reload();
     if (await s.p.getByRole('textbox', { name: 'Question 1', exact: true }).inputValue() !== 'went') throw Error('Failed answer disappeared after reload');
-    await see(s.p, '.frame-foot .save-dot:has-text("saved")', 'recovered saved answer');
+    await s.p.waitForFunction((c) => Object.entries(JSON.parse(localStorage.getItem('mockfs'))).some(([k, v]) => k.startsWith(`classes/${c}/answers/exam-save_`) && Object.values(v.responses ?? {}).includes('went')), s.demo.classId);
+    if (await s.p.locator('.frame-foot .save-dot').count()) throw Error('Nothing should be left to say once the answer is saved.');
     await s.p.getByRole('button', { name: 'Hand in the exam' }).click();
     await s.p.getByRole('button', { name: 'Hand in', exact: true }).last().click();
     await s.p.waitForFunction(({ classId, itemId }) => {

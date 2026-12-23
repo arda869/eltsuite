@@ -64,12 +64,16 @@ export function useLearnCopies(o: Input) {
 
 /** After the lesson, what a learner wrote with their group or class becomes theirs to go back to, unless
  *  they have answers of their own. */
-export function useKeepShared(o: { classId: string; itemId: string; uid: string; learnerId: string; tasks: Task[]; on: boolean; saves: ResponseSaveQueue }) {
+export function useKeepShared(o: { classId: string; itemId: string; uid: string; learnerId: string; tasks: Task[]; on: boolean; saves: ResponseSaveQueue; /** They are the learner's own from now on: shown at once on an open task. */ kept: (taskId: string, answers: Responses) => void }) {
+  const show = useRef(o.kept);
+  show.current = o.kept;
   const looked = useRef(new Set<string>());
   const { classId, itemId, uid, learnerId, saves } = o;
   const list = o.on ? o.tasks.filter((t) => !t.locked && t.kind !== 'section' && !t.exam).map((t) => `${t.id}|${t.family ?? t.id}`).join() : '';
   useEffect(() => {
-    if (!list || !classId || !uid) return;
+    // A lesson is being taught (again): look once more when it is over.
+    if (!list) return looked.current.clear();
+    if (!classId || !uid) return;
     for (const entry of list.split(',')) {
       if (looked.current.has(entry)) continue;
       looked.current.add(entry);
@@ -80,6 +84,7 @@ export function useKeepShared(o: { classId: string; itemId: string; uid: string;
         const mine = (await getDoc(answerRef(classId, taskId, uid))).data() as AnswerDoc | undefined;
         if (mine?.checked || Object.values(mine?.responses ?? {}).some(isAnswered)) return;
         saves.update({ learnerUid: uid, learnerId, itemId, taskId }, saved);
+        show.current(taskId, saved);
       })().catch(() => {});
     }
   }, [list, classId, itemId, uid, learnerId, saves]);

@@ -252,7 +252,13 @@ export function TaskPane({ parts, live, file, liveGrouping, classId, itemId, tas
   return (
     <div className="lesson-settings task-pane">
       {before}
-      {live && <h2 className="tp-title"><i aria-hidden="true" />Teach live</h2>}
+      {live && parts.any && <h2 className="tp-title"><i aria-hidden="true" />Teach live</h2>}
+      {!parts.any && (
+        <div className="tp-empty">
+          <h3>Nothing to set yet</h3>
+          <p>{live ? 'Add a question or an activity to this task. How learners do it and how it is checked appear here.' : 'Add a question with a correct answer to this task. How it is checked appears here.'}</p>
+        </div>
+      )}
       <div className="lesson-settings__panel">
         {(parts.interaction || parts.versions) && (
           <section className="lesson-setting" data-setting="who">
