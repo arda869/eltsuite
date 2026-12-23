@@ -151,3 +151,44 @@ test('the teacher reads in plain words what to change', () => {
   const items = [{ w: 'She sings well.', c: '' }, { w: long, c: '' }, { w: '', c: '' }];
   assert.equal(S.playableLines('train', items).length, 1); assert.equal(S.playableLines('echo', items).length, 1); assert.equal(S.playableLines('bugs', items).length, 0);
 });
+
+// The same games on the rules every game shares.
+const R = await (async () => { const b = await build({ stdin: { contents: "export * from './src/minigames/rules.ts'; export { kindOf } from './src/minigames/kinds.ts'; export { saidIn } from './src/minigames/voice.ts'", resolveDir: process.cwd() }, bundle: true, write: false, format: 'esm', platform: 'node', define: { 'import.meta.env': '{}' }, plugins: [{ name: 'media', setup: (x) => { x.onResolve({ filter: /lib\/media$/ }, () => ({ path: 'media', namespace: 'none' })); x.onLoad({ filter: /.*/, namespace: 'none' }, () => ({ contents: 'export const audioUrl = async () => ""' })); } }] }); return import('data:text/javascript;base64,' + Buffer.from(b.outputFiles[0].text).toString('base64')); })();
+const game = (kind, items, more = {}) => ({ game: kind, title: '', items: items.map(([w, c = '']) => ({ w, c })), settings: { time: 0, lives: 3, shuffle: false, sound: true, ...more } });
+
+test('two people mend different mistakes at the same moment, and both count', () => {
+  const start = R.newPlay('s', 0), mia = R.partMended(start, 0, 0, 2), ken = R.partMended(start, 0, 2, 2.1), both = R.mergePlays(start, ken, mia);
+  assert.deepEqual([both.a[0].f, both.a[0].p], [5, 2]);
+  assert.deepEqual(R.mergePlays(start, mia, both).a[0].f, 5, 'the same one twice is once');
+  assert.equal(R.partMended(both, 0, 2, 3), both, 'mended already');
+});
+
+test('the teacher sees each sentence, how much is in place and the learner’s wrong versions', () => {
+  const g = game('train', [['I often run. / Often I run.', 'A habit'], ['She sings well.']]);
+  let play = R.newPlay('s', 0); const l = S.lineIn(g, R.wordsOf(g), 0), often = l.cars.indexOf('often'), p = S.couple(l, 0, often);
+  play = R.lettersPlaced(play, 0, p, 1); play = R.answerWrong(g, play, 0, S.tried(l, p, l.cars.indexOf('run')), 2, 'mia');
+  const [row, next] = R.rowsOf(g, play);
+  assert.equal(row.word, 'I often run.'); assert.equal(row.placed, 1); assert.equal(row.parts, 3); assert.equal(next.word, 'She sings well.');
+  assert.deepEqual(row.said, ['often run']);
+  play = R.answerRight(g, play, 0, 3); play = R.answerRight(g, play, 1, 8);
+  assert.deepEqual(R.resultOf(g, play).missed, ['I often run.']); assert.equal(R.resultOf(g, play).total, 2);
+});
+
+test('a finished sentence stays long enough to be read aloud, and one lost never ends the game', () => {
+  const g = game('echo', [['We usually have dinner at seven o’clock.'], ['She sings.']]); let play = R.answerRight(g, R.newPlay('s', 0), 0, 10);
+  assert.equal(R.momentOf(g, play, 14).i, 0); assert.equal(R.momentOf(g, play, 16).i, 1);
+  for (const w of ['a', 'b', 'c']) play = R.answerWrong(g, play, 1, w, 20); assert.ok(play.a[1].x); assert.ok(play.d);
+  assert.deepEqual(R.saidIn(game('train', [['I often run. / Often I run.']])), ['I often run.']);
+});
+
+test('the train waits longer for a longer sentence, and only when the teacher wants it to leave', () => {
+  const g = game('train', [['She sings.'], ['My younger sister often gets up late at the weekend.']]), p = R.newPlay('s', 0);
+  assert.ok(R.rushEnds(g, p, 1) > R.rushEnds(g, p, 0)); assert.equal(R.rushEnds(game('train', [['She sings.']], { rush: false }), p, 0), null);
+  assert.equal(R.rushEnds(game('bugs', [['I am here.', 'I is here.']]), p, 0), null);
+});
+
+test('a list that can’t be played says why, and one good sentence is enough to play', () => {
+  const says = (k, items) => R.kindOf(k).problem(items.map(([w, c = '']) => ({ w, c })));
+  assert.match(says('train', [['Hello.']]), /two words/); assert.equal(says('train', [['Hello.'], ['She sings well.']]), ''); assert.equal(says('echo', [['']]), '');
+  assert.match(says('bugs', [['I go.', 'I go.']]), /the same/);
+});

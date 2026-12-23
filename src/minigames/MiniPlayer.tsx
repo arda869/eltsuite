@@ -101,8 +101,8 @@ export function MiniPlayer({ game, onAnswer, onDone, start = false, saved, onPla
     const tell = (i: number, w: string, ok: boolean, what: string) => { const k = markOf(now.current.play!, i); now.current.onAnswer?.({ index: i, word: w, ok, said: what, tries: (k.n ?? 0) + (k.r ? 1 : 0) }); };
     return {
       turn,
-      right: () => { const c = word(); if (!c) return; commit(answerRight(now.current.game, c.p, c.i, g(), now.current.me)); tell(c.i, c.it.w, true, kindOf(now.current.game.game).answer(c.it)); setSaid(`Right. ${stop(kindOf(now.current.game.game).name(c.it))}`); },
-      wrong: (what: string) => { const c = word(); if (!c) return; commit(answerWrong(now.current.game, c.p, c.i, what, g(), now.current.me)); tell(c.i, c.it.w, false, what); },
+      right: () => { const c = word(); if (!c) return; commit(answerRight(now.current.game, c.p, c.i, g(), now.current.me)); tell(c.i, kindOf(now.current.game.game).name(c.it), true, kindOf(now.current.game.game).answer(c.it)); setSaid(`Right. ${stop(kindOf(now.current.game.game).name(c.it))}`); },
+      wrong: (what: string) => { const c = word(); if (!c) return; commit(answerWrong(now.current.game, c.p, c.i, what, g(), now.current.me)); tell(c.i, kindOf(now.current.game.game).name(c.it), false, what); },
       caught: () => { const c = word(); if (c) commit(caught(now.current.game, c.p, c.i, g())); },
       placed: (n: number) => { const c = word(); if (c) commit(lettersPlaced(c.p, c.i, n, g())); },
       mended: (n: number) => { const c = word(); if (c) commit(partMended(c.p, c.i, n, g())); },
