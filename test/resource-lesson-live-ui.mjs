@@ -67,9 +67,10 @@ try {
   assert.ok(spacing.gap >= 6 && spacing.gap <= 14, `live status and task use one compact gap: ${JSON.stringify(spacing)}`);
   assert.ok(spacing.controlsLeft <= 20, `learner controls stay at bottom left: ${JSON.stringify(spacing)}`);
   await learner.getByRole('button', { name: 'Hide the task list' }).click();
-  assert.equal(await learner.locator('#rll-task-list').isVisible(), false);
+  // The list slides away, then it is gone.
+  await learner.locator('#rll-task-list').waitFor({ state: 'hidden', timeout: 2000 });
   await learner.getByRole('button', { name: 'Show the task list' }).click();
-  assert.equal(await learner.locator('#rll-task-list').isVisible(), true);
+  await learner.locator('#rll-task-list').waitFor({ timeout: 2000 });
   if (screenshots) await learner.screenshot({ path: `${screenshots}/live-lesson-learner-task.png` });
   await learner.getByRole('button', { name: 'Send answer' }).click();
   await teacher.getByText('0 / 1').waitFor({ timeout: 10000 });
