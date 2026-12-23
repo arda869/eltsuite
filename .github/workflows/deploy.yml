@@ -92,6 +92,8 @@ jobs:
         run: npx --yes firebase-tools@14 emulators:exec --only firestore --project demo-trainer-access "node test/trainer-access.mjs"
       - name: Google and password sign-in retain the same identity
         run: npx --yes firebase-tools@14 emulators:exec --config test/firebase-auth.json --only auth --project demo-ai-access "node test/password-link-integration.mjs"
+      - name: Class notebook rules, clean-up and who may open it
+        run: npx --yes firebase-tools@14 emulators:exec --only firestore,database --config firebase.notebook.json --project demo-notebook "node test/notebook-rules.mjs"
       - name: File retention regression checks
         run: node --test test/file-bin-cleanup.mjs
       - name: Build
@@ -115,6 +117,9 @@ jobs:
         run: npx playwright install --with-deps chromium
       - name: Release making the Resource Hub's worksheet pictures again
         run: npx --yes firebase-tools@14 emulators:exec --only firestore,auth --config firebase.ai-usage.json --project demo-hub-publish 'node test/hub-pictures.mjs'
+      - name: Class notebook journeys (Firebase simulated)
+        timeout-minutes: 10
+        run: bash test/notebook-ui.sh
       - name: PDF OCR, repeated-match search and searchable download
         run: node test/pdf-ocr.mjs
       - name: PDF Edit text, its records, and searchable PDF text
