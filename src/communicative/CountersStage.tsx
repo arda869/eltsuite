@@ -1,9 +1,10 @@
-import { useEffect, useState, type CSSProperties } from 'react';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import type { ActivityConfig } from './model';
 import { currentPerson, type ActivityAction, type ActivityState } from './state';
 import { counterAccept, counterCols, counterLabel, counterLines, counterPlaces, counterRules, counterTargets, counterVoters, countersOf, ownerOf } from './counters';
 import { Picture } from './ActivityStage';
 import { CounterEnd, CounterRoad } from './startFinish';
+import { usePhone, usePinned } from './players';
 import { MainWords } from './richText';
 import './games.css';
 
@@ -13,6 +14,8 @@ const initials = (name: string) => name.split(/\s+/).map(w => w[0]).slice(0, 2).
 // Counters on a board (board 22): spaces joined by lines. Choose one of your counters, then a space it can reach,
 // and say something with the language on that space. The group accepts the move, or says not yet.
 export function Counters({ c, s, selfId, teacher, canAct, send }: Props) {
+  const game = useRef<HTMLDivElement>(null);
+  usePinned(game, usePhone());
   const cols = counterCols(c), rows = Math.max(1, Math.ceil(c.items.length / cols));
   const places = counterPlaces(c, s), lines = counterLines(c);
   const turn = currentPerson(s), playing = teacher ? turn?.id ?? '' : selfId;
@@ -40,7 +43,7 @@ export function Counters({ c, s, selfId, teacher, canAct, send }: Props) {
   const lastText = !last ? '' : last.ok
     ? `${nameOf(last.by)} moved to “${counterLabel(itemOf(last.to))}”.${last.bumped?.length ? ` ${[...new Set(last.bumped.map(ownerOf))].map(nameOf).join(' and ')} went back to Start.` : ''}`
     : `Not yet. ${last.by === selfId && !teacher ? 'Your' : `${nameOf(last.by)}’s`} counter stays where it is.`;
-  return <div className="ct" style={{ ['--ct-cols' as string]: cols, ['--ct-rows' as string]: rows } as CSSProperties}>
+  return <div className="ct" ref={game} style={{ ['--ct-cols' as string]: cols, ['--ct-rows' as string]: rows } as CSSProperties}>
     {s.counterWinner && <p className="ct-win" role="status">{s.counterWinner === selfId && !teacher ? 'You win.' : `${nameOf(s.counterWinner)} wins.`}</p>}
     <div className="ct-board">
       <svg className="ct-lines pa-ct-lines" viewBox={`0 0 ${cols} ${rows}`} preserveAspectRatio="none" aria-hidden="true">

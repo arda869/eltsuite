@@ -46,8 +46,13 @@ export function BoardDrawing({ c, people, positions, colours, activeId, landedAt
 
   useLayoutEffect(() => {
     const host = stage.current?.parentElement; if (!host) return;
+    // On a phone the whole board fits between the top bar and the strip with the die, above Previous, Next and the live bar.
+    // The keyboard makes some windows lower: the board keeps the height it had.
+    let tallest = 0, wide = 0;
     const look = () => {
-      const phone = window.innerWidth < 760, w = Math.max(200, host.clientWidth - 4), h = phone ? Math.round(Math.min(640, window.innerHeight * 0.74)) : Math.max(160, host.clientHeight - 4);
+      if (wide !== window.innerWidth) { wide = window.innerWidth; tallest = 0; }
+      tallest = Math.max(tallest, window.innerHeight);
+      const phone = window.innerWidth < 760, w = Math.max(200, host.clientWidth - 4), h = phone ? Math.max(300, Math.min(640, tallest - 246)) : Math.max(160, host.clientHeight - 4);
       setRoom(r => (r.w === w && r.h === h && !!r.phone === phone ? r : { w, h, phone }));
     };
     look();

@@ -249,14 +249,16 @@ export function ActivityStage({ config: c, state: s, selfId, teacher = false, se
         {special ? <span>{boardSpecialLabel(square)}{(special === 'start' || special === 'finish') && <small>{startFinishLine(square)}</small>}</span> : body(square)}
       </PromptCard> : null;
       const rollerPerson = s.people.find(p => p.id === roller);
+      const turnOf = !running ? undefined : canRoll ? rollerPerson : active;
       const winner = s.people.find(p => (s.positions[p.id] ?? 0) >= c.items.length - 1);
       const action = <MainAction
         label={canRoll ? (teacher && rollerPerson ? `${verb} for ${firstName(rollerPerson.name)}` : verb) : undefined}
-        rest={s.phase === 'ended' ? (winner ? <><b>{winner.id === selfId ? 'You' : firstName(winner.name)}</b> finished first</> : <>The game has ended</>) : canRoll || !running || !active ? undefined : roller === selfId ? <>You {verb.toLowerCase()} next</> : active.id === selfId && rollerPerson ? <><b>{firstName(rollerPerson.name)}</b> {verb.toLowerCase()}s next</> : <><b>{firstName(active.name)}</b> is playing</>}>{die}</MainAction>;
+        rest={s.phase === 'ended' ? (winner ? <><b>{winner.id === selfId ? 'You' : firstName(winner.name)}</b> finished first</> : <>The game has ended</>) : canRoll || !running || !active ? undefined : roller === selfId ? <>You {verb.toLowerCase()} next</> : active.id === selfId && rollerPerson ? <><b>{firstName(rollerPerson.name)}</b> {verb.toLowerCase()}s next</> : <span className="mact-playing"><b>{firstName(active.name)}</b> is playing</span>}>{die}</MainAction>;
       inner = <div className={`ca-board-wrap bg bg-${style}`}>
         <div className="bg-board"><BoardDrawing c={c} people={s.people} positions={positions} colours={colours} activeId={active?.id} landedAt={landedAt}
           openAt={running && !moving && s.die !== null ? shown.at : -1} words={(item, text) => <MainWords item={item} text={text} classId={classId} />} picture={item => <Picture item={item} />} /></div>
-        <ActivitySide label="This turn" players={<PlayersRow people={s.people} colours={colours} activeId={running ? active?.id : undefined} selfId={teacher ? undefined : selfId} />} card={card} action={action} />
+        <ActivitySide label="This turn" players={<PlayersRow people={s.people} colours={colours} activeId={running ? active?.id : undefined} selfId={teacher ? undefined : selfId} />} card={card} action={action}
+          turn={{ who: turnOf, colour: turnOf && colours[turnOf.id], self: !teacher && turnOf?.id === selfId }} />
       </div>;
       break;
     }

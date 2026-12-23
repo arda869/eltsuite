@@ -75,3 +75,7 @@
 /* A picture's Size: the named size, then the exact one for screen and paper, as one group. */
 .el-panel .pic-size-preset .sel { width: 100%; }
 .el-panel .pic-replace { display: grid; grid-template-columns: 1fr; }
+
+/* On a narrow screen the settings come up as a sheet from the bottom. A game's strip (the die, whose turn it is)
+   lies in its own place under its board meanwhile, so neither covers the other. */
+body:has(.el-win.el-sheet) :is(.as-strip, .ct > .ct-ask) { position: static; }

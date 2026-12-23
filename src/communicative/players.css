@@ -118,3 +118,25 @@
 .ca:not([data-fit]) .ca-with-side > .as-side .as-card { flex: none; }
 /* A page ends between rows: a bingo call is never cut through at the foot of a page. */
 .fb-paged .fb-inner :is(.ca-call, .ca-call-choice, .ca-calls > *) { break-inside: avoid; }
+
+/* ---------- A phone: the strip that stays in view ----------
+   Whose turn it is and what to do now (a board game's die, a counters game's buttons) stay at the foot of the screen, above
+   Previous and Next (--foot-b, usePinned) and the live bar (--live-h), while the board is in view. Under the board it lies in
+   its own place and covers nothing. With the keyboard open it sits on the keyboard. A very low screen scrolls instead. */
+@media (max-width: 759px) {
+  .lesson-layout.learner .frame-body:has(.as-strip, .ct) { overflow: clip; }
+  .as-strip { display: flex; align-items: center; gap: 8px; min-height: 64px; box-sizing: border-box; padding: 4px 8px; background: var(--paper); border-top: 1px solid var(--hair); }
+  .as-strip-turn { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 700 16px/1.2 var(--sans); color: var(--ink); }
+  .as-strip .mact { flex: 1; min-width: 0; min-height: 0; flex-direction: row-reverse; justify-content: flex-start; gap: 12px; }
+  .as-strip .mact-rest { min-width: 0; text-align: right; }
+  /* “Leo’s turn” says it already; a screen reader still hears it when the turn changes. */
+  .as-strip .mact-rest:has(.mact-playing) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .as-strip :is(.bp-die, .ca-coin) { zoom: .72; }
+  .as-rest { display: flex; flex-direction: column; gap: 16px; padding: 12px; border: 1px solid var(--hair); border-radius: 16px; background: var(--paper); }
+  .as-rest .as-card { flex: none; }
+  .as-rest .prc-card { height: auto; min-height: 120px; }
+}
+@media (max-width: 759px) and (min-height: 400px) {
+  .as-strip, .ct > .ct-ask { position: sticky; z-index: 4; bottom: calc(var(--foot-b, 0px) + var(--live-h, 0px) / var(--ts, 1)); }
+  html[data-keyboard] :is(.as-strip, .ct > .ct-ask) { bottom: calc(var(--kb, 0px) / var(--ts, 1)); }
+}

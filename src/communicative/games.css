@@ -85,6 +85,20 @@
   .sn-card { min-height: 160px; }
   .sn, .ct { margin-bottom: 64px; }
 }
+/* A phone: the rows are as low as the words let them be, and whose turn it is, with its buttons, stays in view under the
+   board (.ct-ask is a strip there: players.css). */
+@media (max-width: 759px) {
+  .ct { display: flex; flex-direction: column; }
+  .ct > .ct-board { isolation: isolate; scroll-margin-top: 64px; grid-auto-rows: minmax(clamp(52px, calc((100dvh - 252px) / var(--ct-rows) - var(--gy)), 96px), 1fr); }
+  .ct-space { scroll-margin-block: 72px 240px; }
+  /* A long word (“sometimes”) stays whole in a narrow space. */
+  .ct > .ct-board { --gx: 8px; --gy: 12px; } .ct > .ct-board .ct-space { padding: 4px 2px 4px 4px; row-gap: 2px; }
+  .ct > .ct-board .ct-text:not(.sf-text) { font-size: clamp(12px, 16cqw, 14px); hyphens: auto; }
+  .ct > .ct-ask { max-width: none; gap: 8px; padding: 8px; border-width: 1px 0 0; border-radius: 0; }
+  .ct > .ct-ask:not([role]) { grid-template-columns: minmax(0, 1fr) auto; align-items: center; min-height: 56px; }
+  .ct > .ct-ask p { font-size: 14px; line-height: 1.35; }
+  .ct > .ct-ask .ct-language { padding: 4px 12px; font-size: 16px; line-height: 1.3; }
+}
 
 /* The teacher's editor: the board's lines, drawn by choosing two spaces. */
 .ct-draw { display: grid; gap: 8px; }
