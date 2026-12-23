@@ -1,0 +1,12 @@
+/* Things that stand free on the page (placeFlow.ts). They are in line until their page is laid out. */
+.pl-on [data-place]:not(td *, th *, .tbox *, [data-text-box] *, .studio-form *, .doc-section[data-columns="2"] *, .doc-section[data-columns="3"] *) {
+  position: absolute !important; margin: 0 !important; max-width: none; text-indent: 0;
+}
+.pl-on [data-place] .pic-node, .pl-on [data-place] > .pic-rendered { display: block; max-width: none; }
+.pl-on [data-place] :is(.pic, .tbox, .tbox-node, .fig-block, .fig-node, .shp) { margin: 0 !important; max-width: none; }
+.pl-on [data-place] .pic-caption:not(.has-text):not(:focus-within) { position: absolute; top: 100%; }
+.pl-on .ProseMirror, .pl-on .cd-view { isolation: isolate; position: relative; }
+.pl-measure [data-place]:not(td *, th *, .tbox *, [data-text-box] *), .pl-measure .wrap-gap:not(.pl-live), .pl-hidden { display: none !important; }
+.wrap-gap { user-select: none; }
+.wrap-gap > i { display: inline-block; height: 1px; vertical-align: baseline; }
+.pl-start { text-align: start !important; }

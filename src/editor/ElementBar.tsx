@@ -9,7 +9,7 @@ import { SidePanel } from '../components/SidePanel';
 import { BlockMenu } from './BlockMenu';
 import { DOTS, dragInline } from './nodes';
 import { dragBlock, nodeAtSafe } from './liftDrag';
-import { BAR_EDITORS, ELEMENT_STATE, ElementChoices, elementKind, elementName, kindFlag, OPEN_SETTINGS, quickChoices, type BarChoice, type ElementProps } from './elementKinds';
+import { BAR_EDITORS, ELEMENT_STATE, ElementChoices, elementKind, elementName, kindFlag, OPEN_SETTINGS, placeKit, quickChoices, type BarChoice, type ElementProps } from './elementKinds';
 import { chooseElement, elementTab, frontElementTab, setElementForm, useElementTab } from './elementTab';
 export { openElementSettings } from './elementKinds';
 import { presetName, presetsHere, untouchedPreset } from './startAs';
@@ -564,7 +564,8 @@ export function ElementBar({ editor, host, space, skip = [] }: { editor: Editor;
     <div className="el-strip" style={{ top: hover.top, left: hover.left, height: hover.height }} data-tip="Drag to move · click to choose" onPointerDown={(e) => {
       if (e.button !== 0) return;
       e.preventDefault();
-      dragInline(editor, hover.pos, e, () => setAway(false));
+      if (placeKit()?.stands(editor, hover.pos)) placeKit()!.drag(editor, hover.pos, e, () => setAway(false));
+      else dragInline(editor, hover.pos, e, () => setAway(false));
     }}>
       {DOTS}
     </div>
@@ -625,6 +626,9 @@ export function ElementBar({ editor, host, space, skip = [] }: { editor: Editor;
     if (!(e.target as HTMLElement).closest('input, textarea, select, .ig, [contenteditable="true"]')) e.preventDefault();
   };
   const Panel = kind.Panel && (kind.hasPanel?.(node) ?? true) ? kind.Panel : undefined;
+  // In a document it may stand free on the page: then its dots move it there (src/collab/objects/PlacePanel.tsx).
+  const free = placeKit()?.stands(editor, pos) ? placeKit() : null;
+  const Place = placeKit()?.takes(props) ? placeKit()!.Panel : null;
   const grip = (
     <span
       className="el-grip"
@@ -634,12 +638,12 @@ export function ElementBar({ editor, host, space, skip = [] }: { editor: Editor;
       data-tip="Drag to move · click for the menu"
       onPointerDown={
         block
-          ? (e) => { if (e.button === 0) dragBlock(editor, pos, e); }
+          ? (e) => { if (e.button === 0) (free ? free.drag(editor, pos, e, () => undefined) : dragBlock(editor, pos, e)); }
           : (e) => {
               if (e.button !== 0) return;
               e.preventDefault();
               const anchor = e.currentTarget.getBoundingClientRect();
-              dragInline(editor, pos, e, () => setMenu(anchor));
+              if (free) free.drag(editor, pos, e, () => setMenu(anchor)); else dragInline(editor, pos, e, () => setMenu(anchor));
             }
       }
       onClick={block ? (e) => setMenu(e.currentTarget.getBoundingClientRect()) : undefined}
@@ -734,6 +738,11 @@ export function ElementBar({ editor, host, space, skip = [] }: { editor: Editor;
             </div>
           </div>
         )}
+        {Place && (
+          <div className="el-panel" role="group" aria-label="Place on the page">
+            <div className="el-panel-in"><Place key={pos} {...props} /></div>
+          </div>
+        )}
         <BlockMenu editor={editor} pos={pos} anchor={NO_ANCHOR} space={space} actionsOnly inline onClose={() => undefined} />
       </div>
   );
@@ -783,7 +792,7 @@ export function ElementBar({ editor, host, space, skip = [] }: { editor: Editor;
 // Where the strip of an element in a line goes: across the left edge of what it draws (not of its question
 // number, which stands in the same box).
 function stripAt(dom: HTMLElement) {
-  const r = (dom.querySelector('.gap-chip, .drop-chip, .choice-chip, .pic, .ipa-chip, .stress-chip, .subs, .im-chip') ?? dom.querySelector('[data-node-view-wrapper]') ?? dom).getBoundingClientRect();
+  const r = (dom.querySelector('.gap-chip, .drop-chip, .choice-chip, .pic, .shp, .ipa-chip, .stress-chip, .subs, .im-chip') ?? dom.querySelector('[data-node-view-wrapper]') ?? dom).getBoundingClientRect();
   const height = Math.round(Math.max(16, Math.min(28, r.height - 4)));
   return { left: Math.round(r.left - 2), top: Math.round((r.top + r.bottom - height) / 2), height };
 }

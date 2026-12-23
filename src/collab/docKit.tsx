@@ -54,6 +54,9 @@ import { imageToData } from '../lib/flash';
 import { EXTRA_NODES } from './docExtras';
 import { WORD_EXTENSIONS } from './wordFeatures';
 import { withPaperFace } from './paperFace';
+import { PlaceAttr } from './objects/placeNode';
+import { DocShape } from './objects/Shape';
+import './objects/PlacePanel';
 
 // Everything a shared document can hold: the lesson editor's text, language and teaching
 // elements, without learner tasks (gaps, choices and the other questions). Every editor that
@@ -97,6 +100,8 @@ export const DOC_NODES = [
   ...LANG_MARKS,
   TextBox,
   RevealBox,
+  PlaceAttr,
+  DocShape,
   LinkCard,
   DialogueNode,
   DialogueLine,

@@ -18,6 +18,7 @@ import { PageSetupDialog } from './PageSetup';
 import { Ruler } from './Ruler';
 import { paginate } from './pagination';
 import { clearFlow, headerCopy, mapFlow, pushBlock, pushRow, splitAt, textLines } from './pageFlowDom';
+import { Placer } from './objects/placeNode';
 import './word-tools.css';
 
 type Repeat = { top: number; left: number; width: number; html: string; maskTop: number; pageEnd: number; gapEnd: number; desk: string };
@@ -106,6 +107,7 @@ export function PageTools({ editor, layout, setLayout, part = 'both', openReques
   );
 }
 
+const rootsOf = (el: HTMLElement) => [...el.querySelectorAll<HTMLElement>('.ProseMirror > *, .cd-view > :not(.task-body), .cd-view > .task-body > *')].filter((b) => b.getClientRects().length > 0);
 // A paged document: white sheets of the chosen size, with a line and a page number where each
 // page ends, and the same page size and margins when printed.
 export function Paper({ layout, children, appearance = 'auto', paged = layout.paged, editor, ruler = false, onMargins, onTabs, hf, sized = false }: { sized?: boolean; hf: RunHeads; editor?:Editor; layout: Layout; children: ReactNode; appearance?: 'auto' | 'white' | 'black'; paged?: boolean; ruler?: boolean; onMargins?: (m: import('./documentLayout').PageMargins) => void; onTabs?: (t: number[]) => void }) {
@@ -224,18 +226,47 @@ export function Paper({ layout, children, appearance = 'auto', paged = layout.pa
     const el=ref.current;if(!el)return;
     const originals=new Map<HTMLElement,string>();let measuring=false,frame=0;
     const restore=()=>{for(const [block,margin] of originals)block.style.marginBlockStart=margin;originals.clear();};
-    if(!paged)return;
     // Layout-only styles must not be reparsed as collaborative document edits.
     const mutate=(fn:()=>void)=>{const observer=editor&&!editor.isDestroyed?(editor.view as unknown as {domObserver:{flush:()=>void;stop:()=>void;start:()=>void}}).domObserver:null;observer?.flush();observer?.stop();try{fn();}finally{observer?.start();}};
-    const measure=()=>{if(measuring)return;measuring=true;mutate(()=>{restore();clearFlow(el);
+    // Pictures, boxes and shapes that stand free on the page, with the words round them (objects/placeFlow.ts).
+    const placer=new Placer(el,editor);
+    const settle=(ro:ResizeObserver,mo:MutationObserver)=>{placer.elements().forEach(x=>ro.observe(x));mo.takeRecords();};
+    if(!paged){
+      let frame=0;
+      const lay=()=>{if(!placer.on&&!placer.any())return;mutate(()=>clearFlow(el));
+        const text=el.querySelector<HTMLElement>('.ProseMirror, .cd-view');if(!text)return;
+        const cs=getComputedStyle(text),r=text.getBoundingClientRect(),left=r.left+parseFloat(cs.paddingLeft),width=text.clientWidth-parseFloat(cs.paddingLeft)-parseFloat(cs.paddingRight);
+        const flow=(x:DOMRect)=>({top:x.top-r.top,bottom:x.bottom-r.top,left:x.left-left,right:x.right-left});
+        placer.words({blocks:()=>rootsOf(el),measure:flow,sheets:()=>[{from:0,top:0,room:Infinity}],env:{paged:false,w:width,h:Infinity,left:mg.left,width}},mutate);
+        mutate(()=>placer.things(flow,(_,x,y)=>({x,y})));settle(ro,mo);};
+      const again=()=>{cancelAnimationFrame(frame);frame=requestAnimationFrame(lay);};
+      const ro=new ResizeObserver(again),mo=new MutationObserver(records=>{if(records.some(r=>r.type!=='attributes'||r.attributeName!=='style'))again();});
+      lay();ro.observe(el);mo.observe(el,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['data-place']});
+      return()=>{cancelAnimationFrame(frame);ro.disconnect();mo.disconnect();mutate(()=>{placer.clear();clearFlow(el);});};
+    }
+    // What each page starts with decides whose header and footer it has, and so how much room is left.
+    const runIn=()=>{const sections=[...el.querySelectorAll('.doc-section')];return(b?:Element|null):PageRun=>{const at=b?.closest('.doc-section');return{ids:b?idsAt(b):NO_IDS,section:at?sections.indexOf(at):-1,own:{header:!!at?.hasAttribute('data-header-id'),footer:!!at?.hasAttribute('data-footer-id')}};};};
+    const pagesOf=(roots:HTMLElement[],flow:(r:DOMRect)=>{top:number;bottom:number})=>{
+      const runAt=runIn(),runs:PageRun[]=[roots.length?runAt(roots[0]):FIRST_RUN];
+      const map=mapFlow(roots,flow,{lines:true,rows:true}),boxAt=(i:number)=>hfRef.current.box(i,(runs[i]??runs[runs.length-1]).ids),room=(i:number)=>{const b=boxAt(i);return s.h-b.top-b.bottom;};
+      const cuts=paginate(map.total,(i,gap)=>{const t=gap>=0?map.targets[gap]:null;if(i)runs[i]=t?runAt(t.el):runs[i-1];return room(i);},map.gaps);
+      return{map,cuts,runs,box:boxAt,room};
+    };
+    const measure=()=>{if(measuring)return;measuring=true;mutate(()=>{restore();clearFlow(el);});
+      const paper0=el.closest<HTMLElement>('.pg-paper');
+      if(paper0&&(placer.on||placer.any())){
+        const z=Number.parseFloat(getComputedStyle(paper0).zoom)||1,pr=paper0.getBoundingClientRect(),m=(el.getBoundingClientRect().top-pr.top)/z,left=pr.left/z+mg.left;
+        const flow=(r:DOMRect)=>({top:(r.top-pr.top)/z-m,bottom:(r.bottom-pr.top)/z-m,left:r.left/z-left,right:r.right/z-left});
+        const cols=(layout.columns||1)>1;
+        placer.words({blocks:()=>rootsOf(el),measure:flow,env:{paged:true,w:s.w,h:s.h,left:mg.left,width:cols?0:s.w-mg.left-mg.right},sheets:()=>{const f=pagesOf(rootsOf(el),flow);return[{from:0,top:f.box(0).top,room:f.room(0)},...f.cuts.map((c,k)=>({from:c.start,top:f.box(k+1).top+(c.repeat?.height??0),room:f.room(k+1)-(c.repeat?.height??0)}))];}},mutate);
+      }
+      mutate(()=>{
       const paper=el.closest<HTMLElement>('.pg-paper');if(!paper)return;
       const scale=Number.parseFloat(getComputedStyle(paper).zoom)||1,top=paper.getBoundingClientRect().top;
-      const roots=[...el.querySelectorAll<HTMLElement>('.ProseMirror > *, .cd-view > :not(.task-body), .cd-view > .task-body > *')].filter(b=>b.getClientRects().length>0);
+      const roots=rootsOf(el);
       const repeats:Repeat[]=[];
-      // What each page starts with decides whose header and footer it has, and so how much room is left.
-      const box=hfRef.current.box,sections=[...el.querySelectorAll('.doc-section')];
-      const runAt=(b?:Element|null):PageRun=>{const at=b?.closest('.doc-section');return{ids:b?idsAt(b):NO_IDS,section:at?sections.indexOf(at):-1,own:{header:!!at?.hasAttribute('data-header-id'),footer:!!at?.hasAttribute('data-footer-id')}};};
-      const runs:PageRun[]=[roots.length?runAt(roots[0]):FIRST_RUN];
+      const box=hfRef.current.box,runAt=runIn();
+      let runs:PageRun[]=[roots.length?runAt(roots[0]):FIRST_RUN];
       const idsOf=(i:number):RunIds=>(runs[i]??runs[runs.length-1]).ids;
       const m=(el.getBoundingClientRect().top-top)/scale;
       if((layout.columns||1)>1){
@@ -250,8 +281,8 @@ export function Paper({ layout, children, appearance = 'auto', paged = layout.pa
         // lines together, widow and orphan control, page break before, and table headings that
         // repeat on each page.
         const paperY=(r:DOMRect)=>({top:(r.top-top)/scale,bottom:(r.bottom-top)/scale});
-        const map=mapFlow(roots,(r)=>{const y=paperY(r);return{top:y.top-m,bottom:y.bottom-m};},{lines:true,rows:true});
-        const cuts=paginate(map.total,(i,gap)=>{const t=gap>=0?map.targets[gap]:null;if(i)runs[i]=t?runAt(t.el):runs[i-1];const b=box(i,idsOf(i));return s.h-b.top-b.bottom;},map.gaps);
+        const flowed=pagesOf(roots,(r)=>{const y=paperY(r);return{top:y.top-m,bottom:y.bottom-m};}),{map,cuts}=flowed;
+        runs=flowed.runs;
         const paperLeft=paper.getBoundingClientRect().left;
         cuts.forEach((cut,k)=>{
           const t=cut.gap>=0?map.targets[cut.gap]:null;if(!t)return;
@@ -266,14 +297,16 @@ export function Paper({ layout, children, appearance = 'auto', paged = layout.pa
           }
         });
       }
+      if(placer.on){const pr=paper.getBoundingClientRect();placer.things((r)=>({top:(r.top-pr.top)/scale,bottom:(r.bottom-pr.top)/scale,left:(r.left-pr.left)/scale,right:(r.right-pr.left)/scale}),(page,x,y)=>({x,y:page*stride+y}));}
       const next=JSON.stringify(repeats);if(next!==repeatKey.current){repeatKey.current=next;setRepeated(repeats);}
       const count=Math.max(1,Math.ceil((m+el.offsetHeight+box(runs.length-1,idsOf(runs.length-1)).bottom+pageGap-1)/stride));
       const list=Array.from({length:count},(_,i)=>runs[i]??runs[runs.length-1]);
-      if(JSON.stringify(list)!==JSON.stringify(hfRef.current.pages))hfRef.current.setPages(list);});measuring=false;
+      if(JSON.stringify(list)!==JSON.stringify(hfRef.current.pages))hfRef.current.setPages(list);});if(placer.on)settle(ro,mo);measuring=false;
     };
-    const schedule=()=>{cancelAnimationFrame(frame);frame=requestAnimationFrame(measure);};measure();
-    const ro=new ResizeObserver(schedule);ro.observe(el);const mo=new MutationObserver(records=>{if(records.some(r=>r.type!=='attributes'||r.attributeName!=='style'))schedule();});mo.observe(el,{subtree:true,childList:true,characterData:true});
-    return()=>{cancelAnimationFrame(frame);ro.disconnect();mo.disconnect();mutate(()=>{restore();clearFlow(el);});};
+    const schedule=()=>{cancelAnimationFrame(frame);frame=requestAnimationFrame(measure);};
+    const ro=new ResizeObserver(schedule),mo=new MutationObserver(records=>{if(records.some(r=>r.type!=='attributes'||r.attributeName!=='style'))schedule();});
+    measure();ro.observe(el);mo.observe(el,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['data-place']});
+    return()=>{cancelAnimationFrame(frame);ro.disconnect();mo.disconnect();mutate(()=>{restore();placer.clear();clearFlow(el);});};
   },[first.top,mg.top,mg.bottom,inner,s.h,stride,paged,zoom,editor,layout.columns,hf.shape]);
   useEffect(() => {
     if (!paged) return;

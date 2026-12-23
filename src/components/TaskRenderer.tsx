@@ -27,6 +27,7 @@ import { ClockQuestion } from '../editor/ClockNode';
 import { DiagramFrame, cellStyles, type DgAttrs, type DgKind } from '../editor/Diagram';
 import { LetterGap } from './LetterGap';
 import { PicFrame } from '../editor/Picture';
+import { SHAPE_DEFAULT, shapeHtml, type ShapeAttrs } from '../collab/objects/shapeDraw';
 import { listLabel } from '../lib/listLabel';
 import { BankLinkCard } from '../editor/BankLink';
 import { SurveyBlock } from './Survey';
@@ -1064,6 +1065,8 @@ export function TaskRenderer({ content: contentIn, responses: responsesIn, onCha
         const pa = node.attrs ?? {};
         return <span key={key} className={'pic-rendered' + (pa.align === 'center' || pa.align === 'right' ? ' pic-align-' + pa.align : '')}><PicFrame w={Number(pa.w) || 0} h={Number(pa.h) || 0} src={String(pa.src ?? '')} alt={pa.alt || node.content?.map(c => c.text ?? '').join(' ') || ''} size={pa.size} label={label} classId={classId ?? ''} crop={pa.crop} ar={Number(pa.ar) || 0} filter={pa.filter} cover={coverOf(pa)} tags={Array.isArray(pa.tags) ? pa.tags : undefined} tagAttrs={pa} enlarge />{node.content?.length ? <span className="pic-caption has-text">{kids()}</span> : null}{pa.credit&&<small className="pic-credit">{String(pa.credit)}</small>}</span>;
       }
+      case 'docShape':
+        return <span key={key} dangerouslySetInnerHTML={{ __html: shapeHtml({ ...SHAPE_DEFAULT, ...node.attrs } as ShapeAttrs) }} />;
       case 'image':
         return node.attrs?.src ? <img key={key} data-bk={key} src={node.attrs.src} alt={node.attrs.alt ?? ''} className="task-img" /> : null;
       case 'text':
@@ -1420,7 +1423,9 @@ export function TaskRenderer({ content: contentIn, responses: responsesIn, onCha
     }
   };
   const render = (node:JSONContent,key:string):ReactNode => {
-    const result=renderInner(node,key);
+    const inner=renderInner(node,key);
+    // A document's picture, box or shape that stands free on the page (src/collab/objects/placeFlow.ts).
+    const result=!node.attrs?.place||inner===null?inner:['picture','docShape'].includes(node.type??'')?<span key={key} data-place={JSON.stringify(node.attrs.place)}>{inner}</span>:<div key={key} data-place={JSON.stringify(node.attrs.place)}>{inner}</div>;
     if(!node.attrs?.spellingOverride||result===null)return result;
     return ['gap','choice','dropgap'].includes(node.type??'')
       ? <span key={key} data-spelling-question-override="true">{result}</span>

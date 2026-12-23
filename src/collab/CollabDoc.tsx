@@ -60,6 +60,8 @@ import { isSuiteScript, parseSuiteScript, suiteScriptMessageSafe, toSuiteScript 
 import { suiteScriptCopyNodes } from '../lib/suiteScriptCopy';
 import { resolveSuiteScriptContent } from '../lib/suiteScriptResolve';
 import { SuiteScriptSourceEditor } from '../editor/SuiteScriptSourceEditor';
+import { SHAPES } from './objects/shapeDraw';
+import { insertShape } from './objects/Shape';
 import { InsertGallery } from '../editor/InsertGallery';
 import { BlockHandles } from '../editor/BlockMenu';
 import { TableHandles } from '../editor/TableHandles';
@@ -1085,6 +1087,7 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
         { label: 'Insert', items: [
           command('picture', () => pickPictures(writingIn), { disabled: !writing }),
           insertTableItem(writingIn, 'Table', !writing),
+          { label: 'Shape', icon: 'shape', disabled: !writing || inRunning, items: SHAPES.map((s) => ({ label: s.label, icon: 'shape', keys: ['drawing', 'draw'], run: () => insertShape(editor, s.value) })) },
           command('link', () => setLinkOpen(true), { disabled: !writing || writingIn.state.selection.empty }),
           ...(canComment && !inRunning ? [{ label: 'Comment', icon: 'comment', hint: COMMENT_KEY, disabled: !quote, run: startComment }] : []),
           'sep',

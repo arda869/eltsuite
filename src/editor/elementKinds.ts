@@ -79,6 +79,13 @@ export const elementName = (node: PMNode) => {
 };
 export const kindFlag = (flag: ElementKind['example'], node: PMNode) => (typeof flag === 'function' ? flag(node) : !!flag);
 
+// A document can stand some elements free on the page, with the words round them (src/collab/objects). It
+// registers how here, so a lesson, which has no such thing, never loads it.
+export type PlaceKit = { takes: (p: ElementProps) => boolean; stands: (editor: Editor, pos: number) => boolean; drag: (editor: Editor, pos: number, e: { clientX: number; clientY: number; preventDefault?: () => void }, onClick: () => void) => void; Panel: ComponentType<ElementProps> };
+let kit: PlaceKit | null = null;
+export const setPlaceKit = (k: PlaceKit) => { kit = k; };
+export const placeKit = () => kit;
+
 export const OPEN_SETTINGS = 'll:element-settings';
 /** Open an element's Settings, for example when it is new and still empty. */
 export function openElementSettings(editor: Editor, pos: number) {

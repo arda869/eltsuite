@@ -25,7 +25,7 @@ export function flowOfEl(el: Element): PageFlow {
   });
 }
 const PLAIN: PageFlow = { keepNext: false, keepLines: true, widowControl: true, breakBefore: false };
-const visible = (el: Element) => el.getClientRects().length > 0 && !(el as HTMLElement).dataset?.noFlow;
+const visible = (el: Element) => el.getClientRects().length > 0 && !(el as HTMLElement).dataset?.noFlow && !(el.matches('.pl-on [data-place]') && !(el as HTMLElement).matches('td *, th *'));
 
 // The table inside a block (an editor's table sits in a wrapper).
 const tableOf = (el: HTMLElement): HTMLTableElement | null => (el.tagName === 'TABLE' ? (el as HTMLTableElement) : el.querySelector<HTMLTableElement>(':scope > table'));
@@ -120,13 +120,16 @@ function leads(el: HTMLElement, next: HTMLElement) {
 const PUSHED = ['pg-push', 'pg-row-push', 'pg-split'];
 const bands = new WeakMap<HTMLElement, { at: number; h: number }[]>();
 export function clearFlow(root: HTMLElement) {
-  root.querySelectorAll<HTMLElement>('.pg-push, .pg-row-push, .pg-split').forEach((el) => {
+  root.querySelectorAll<HTMLElement>('.pg-push, .pg-row-push, .pg-split').forEach(clearFlowOf);
+}
+export function clearFlowOf(el: HTMLElement) {
+  if (el.matches('.pg-push, .pg-row-push, .pg-split')) {
     el.classList.remove(...PUSHED);
     for (const p of ['--pg-margin', '--pg-pad', '--pg-split-h', '--pg-split-shape']) el.style.removeProperty(p);
     if (!el.getAttribute('style')) el.removeAttribute('style');
     if (!el.getAttribute('class')) el.removeAttribute('class');
     bands.delete(el);
-  });
+  }
 }
 // Moves a block or list item down by `delta` px.
 export function pushBlock(el: HTMLElement, delta: number) {
@@ -149,7 +152,7 @@ export function pushRow(row: HTMLTableRowElement, delta: number) {
 // a float shaped as a band across the paragraph pushes the lines it meets below it.
 export function splitAt(el: HTMLElement, at: number, delta: number) {
   if (delta <= 0.5) return;
-  const list = [...(bands.get(el) ?? []), { at: Math.max(0, at + 0.5), h: delta }];
+  const list = [...(bands.get(el) ?? []), { at: Math.max(0, at + 0.5), h: delta }].sort((a, b) => a.at - b.at);
   bands.set(el, list);
   const pts: string[] = [];
   for (const b of list) pts.push(`0 ${b.at}px`, `100% ${b.at}px`, `100% ${b.at + b.h}px`, `0 ${b.at + b.h}px`);

@@ -1,3 +1,4 @@
+import { pageIn, thingIn } from '../collab/word/thingsIn';
 import { unzipSync, strFromU8 } from 'fflate';
 import { imageToData } from './flash';
 
@@ -91,6 +92,10 @@ export async function docxToHtml(file: Blob, name = ''): Promise<DocxResult> {
     return src;
   };
 
+  // Floating pictures, shapes and text boxes (src/collab/word/thingsIn.ts). A text box goes before its paragraph.
+  const page = pageIn(xml('word/document.xml')?.getElementsByTagName('w:sectPr')[0]);
+  let boxes = '';
+
   // The words in a paragraph, with their marks.
   const runs = async (el: Element): Promise<string> => {
     let out = '';
@@ -158,6 +163,8 @@ export async function docxToHtml(file: Blob, name = ''): Promise<DocxResult> {
         case 'w:drawing':
         case 'w:pict':
         case 'mc:AlternateContent': {
+          const thing = await thingIn(c.nodeName === 'mc:AlternateContent' ? kid(c, 'mc:Choice') ?? c : c, page, picture, (els) => { const was = boxes; return blocks(els).finally(() => { boxes = was; }); });
+          if (thing) { s += thing.inline; boxes += thing.before; break; }
           if (c.getElementsByTagName('w:txbxContent').length) lost.add('Text boxes');
           if (c.getElementsByTagName('c:chart').length || c.getElementsByTagName('dgm:relIds').length) lost.add('Charts and SmartArt');
           const blip = c.getElementsByTagName('a:blip')[0];
@@ -199,11 +206,13 @@ export async function docxToHtml(file: Blob, name = ''): Promise<DocxResult> {
     if (kid(pr, 'w:framePr')) lost.add('Text boxes');
     if (kid(pr, 'w:pBdr')) lost.add('Borders and shading around paragraphs');
     if (kid(pr, 'w:sectPr') && kid(kid(pr, 'w:sectPr'), 'w:cols')?.getAttribute('w:num')) lost.add('Columns');
-    const inner = await runs(p);
+    boxes = '';
+    const inner = await runs(p), before = boxes;
+    boxes = '';
     const tag = h ? 'h' + h : 'p';
     const st = align ? ` style="text-align:${align}"` : '';
     const empty = !inner.replace(/<br>/g, '').trim();
-    return { html: empty ? '<p></p>' : `<${tag}${st}>${inner}</${tag}>`, list };
+    return { html: before + (empty ? '<p></p>' : `<${tag}${st}>${inner}</${tag}>`), list };
   };
 
   // A table, with merged cells.

@@ -16,6 +16,7 @@ const P: Record<string, string> = {
   pageSetup: 'M6.5 3.5h11A1.5 1.5 0 0 1 19 5v14a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 5 19V5a1.5 1.5 0 0 1 1.5-1.5zM8.5 7.5h7v9h-7z',
   pageBreak: 'M6 3.5v5h12v-5M6 20.5v-5h12v5M3.5 12h2M8 12h2M12.5 12h2M17 12h3.5',
   columnBreak: 'M4 4h6v16H4zM14 4h6v16h-6M11.5 12h5M14.5 9.5 17 12l-2.5 2.5',
+  shape: 'M4 10V5.5A1.5 1.5 0 0 1 5.5 4H13v9H7M12 13.5 7.5 21h9z',
   section: 'M4 7h16M4 17h16M8 12h8',
   tab: 'M3.5 12h12M11.5 8l4 4-4 4M19.5 6v12',
   landscape: 'M3.5 7.5A1.5 1.5 0 0 1 5 6h14a1.5 1.5 0 0 1 1.5 1.5v9A1.5 1.5 0 0 1 19 18H5a1.5 1.5 0 0 1-1.5-1.5z',
