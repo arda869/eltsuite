@@ -4284,7 +4284,7 @@ const J = {
     await p.locator('.frame-body .ProseMirror').first().waitFor();
     await p.locator('.task-list').first().waitFor().then(()=>p.evaluate(()=>(localStorage.setItem('ll.sheetView',''),window.dispatchEvent(new CustomEvent('elt:lesson-view',{detail:'screen'})))));
     if(await p.getByRole('button',{name:'Edit task'}).count())await p.getByRole('button',{name:'Edit task'}).first().click();
-    await p.locator('.ProseMirror[aria-label=Task]').first().evaluate(el=>{el.editor.chain().focus('end').insertContent({type:'paragraph',content:[{type:'picture',attrs:{src:'/shots/h1-laptop.webp',w:300}}]}).run();});
+    await p.locator('.ProseMirror[aria-label=Task]').first().evaluate(el=>{el.editor.chain().focus('end').insertContent({type:'paragraph',content:[{type:'picture',attrs:{src:'/shots/home-editor.webp',w:300}}]}).run();});
     const pic=p.locator('.pic-node .pic').last();await pic.scrollIntoViewIfNeeded();await pic.click();
     const pop=p.locator('.el-panel');await pop.waitFor();await p.waitForTimeout(300);
     const box=await pop.evaluate(e=>{const r=e.getBoundingClientRect();const bar=document.querySelector('.topbar')?.getBoundingClientRect();return {top:r.top,bottom:r.bottom,scroll:e.scrollHeight-e.clientHeight,bar:bar?bar.bottom:0,vh:innerHeight};});
