@@ -13,7 +13,7 @@ import { LAYOUT_DEFAULT, SIZES, type Layout } from './documentLayout';
 export { LAYOUT_DEFAULT, SIZES, MARGINS, type Layout } from './documentLayout';
 import { marginsOf } from './documentLayout';
 import { idsAt, marginBoxesCss, NO_IDS, type RunIds } from './running';
-import { FIRST_RUN, RunningLayer, type PageRun, type RunHeads } from './RunningHeads';
+import { FIRST_RUN, RunningLayer, scrollerOf, type PageRun, type RunHeads } from './RunningHeads';
 import { PageSetupDialog } from './PageSetup';
 import { Ruler } from './Ruler';
 import { paginate } from './pagination';
@@ -25,6 +25,7 @@ type Repeat = { top: number; left: number; width: number; html: string; maskTop:
 export const PAGE_FONTS = ['Georgia', 'Times New Roman', 'Arial', 'Calibri', 'Verdana', 'Trebuchet MS', 'Garamond', 'Courier New', 'Comic Sans MS', 'Helvetica', 'Palatino', 'Book Antiqua', 'Tahoma', 'Cambria', 'Candara', 'Consolas', 'system-ui'];
 export const PAGE_SIZES_PT = [8, 9, 10, 10.5, 11, 12, 14, 16, 18, 20, 24, 28, 32, 36, 48];
 
+import { applyFont, fontNow } from './textLook';
 export { FontStyle, fontCss } from './fontStyle';
 
 export function useLayout(doc: Y.Doc | undefined) {
@@ -50,17 +51,13 @@ export function PageTools({ editor, layout, setLayout, part = 'both', openReques
   const [open, setOpen] = useState(false);
   const ref = useDismiss<HTMLSpanElement>(open, () => setOpen(false));
   useEffect(() => { if (openRequest) setOpen(true); }, [openRequest]);
-  const cur = editor.getAttributes('fontStyle') as { family?: string | null; pt?: number | null };
-  const selectedSize = cur.pt ?? layout.pt;
-  const [sizeDraft, setSizeDraft] = useState(String(selectedSize));
+  // What the text shows: a heading's own size, and nothing where the words selected have several.
+  const cur = part === 'setup' ? { family: null, pt: layout.pt } : fontNow(editor, layout);
+  const sizeText = cur.pt === undefined ? '' : String(cur.pt), selectedSize = cur.pt ?? layout.pt;
+  const [sizeDraft, setSizeDraft] = useState(sizeText);
   const cancelSize = useRef(false);
-  useEffect(() => setSizeDraft(String(selectedSize)), [selectedSize]);
-  const apply = (p: { family?: string | null; pt?: number | null }) => {
-    const next = { family: cur.family ?? null, pt: cur.pt ?? null, ...p };
-    const c = editor.chain().focus();
-    if (!next.family && !next.pt) c.unsetMark('fontStyle').run();
-    else c.setMark('fontStyle', next).run();
-  };
+  useEffect(() => setSizeDraft(sizeText), [sizeText]);
+  const apply = (p: { family?: string | null; pt?: number | null }) => applyFont(editor, p);
   // From 10.5 the buttons go to 10 and 11, then a point at a time.
   const step = (dir: 1 | -1) => changeSize(dir > 0 ? Math.floor(selectedSize) + 1 : Math.ceil(selectedSize) - 1);
   const changeSize = (value: number) => {
@@ -71,14 +68,16 @@ export function PageTools({ editor, layout, setLayout, part = 'both', openReques
   const commitSize = () => {
     if (cancelSize.current) { cancelSize.current = false; return; }
     const value = Number(sizeDraft);
-    if (!sizeDraft.trim() || !Number.isFinite(value)) { setSizeDraft(String(selectedSize)); return; }
+    if (sizeDraft === sizeText) return;
+    if (!sizeDraft.trim() || !Number.isFinite(value)) { setSizeDraft(sizeText); return; }
     changeSize(value);
   };
   return (
     <>
       {part !== 'setup' && (
         <span className="pg-fonts">
-          <NSelect className="pg-sel pg-font tb-box" aria-label="Font" value={cur.family ?? ''} onChange={(e) => apply({ family: e.target.value || null })} onMouseDown={(e) => e.stopPropagation()}>
+          <NSelect className="pg-sel pg-font tb-box" aria-label="Font" value={cur.family === undefined ? 'mixed' : cur.family ?? ''} onChange={(e) => apply({ family: e.target.value || null })} onMouseDown={(e) => e.stopPropagation()}>
+            {cur.family === undefined && <option value="mixed" disabled>Mixed</option>}
             <option value="">{layout.font}</option>
             {PAGE_FONTS.map((f) => (
               <option key={f} value={f} style={{ fontFamily: f }}>
@@ -88,7 +87,7 @@ export function PageTools({ editor, layout, setLayout, part = 'both', openReques
           </NSelect>
           <span className="pg-size-controls tb-box">
             <button type="button" aria-label="Decrease font size" onMouseDown={(e) => e.preventDefault()} onClick={() => step(-1)}>−</button>
-            <input aria-label="Font size" inputMode="decimal" value={sizeDraft} onChange={(e) => setSizeDraft(e.target.value)} onBlur={() => commitSize()} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); commitSize(); } if (e.key === 'Escape') { cancelSize.current = true; setSizeDraft(String(selectedSize)); editor.commands.focus(); } }} />
+            <input aria-label="Font size" inputMode="decimal" placeholder={cur.pt === undefined ? '–' : undefined} value={sizeDraft} onChange={(e) => setSizeDraft(e.target.value)} onBlur={() => commitSize()} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); commitSize(); } if (e.key === 'Escape') { cancelSize.current = true; setSizeDraft(sizeText); editor.commands.focus(); } }} />
             <button type="button" aria-label="Increase font size" onMouseDown={(e) => e.preventDefault()} onClick={() => step(1)}>+</button>
           </span>
         </span>
@@ -200,6 +199,25 @@ export function Paper({ layout, children, appearance = 'auto', paged = layout.pa
     window.addEventListener('resize', measure);
     return () => { ro.disconnect(); window.removeEventListener('resize', measure); };
   }, []);
+  // A page wider than its room can be scrolled sideways, and what stands round it stays (settings-pane.css).
+  const wide = paged && (s.w * zoom) / 100 > available.width + 34;
+  useLayoutEffect(() => {
+    const shell = wide ? desk.current?.closest<HTMLElement>('.dp') : null;
+    if (!shell) return;
+    const pan = () => shell.style.setProperty('--pan', shell.scrollLeft + 'px');
+    shell.classList.add('is-wide');
+    shell.addEventListener('scroll', pan, { passive: true });
+    return () => { shell.scrollLeft = 0; shell.classList.remove('is-wide'); shell.style.removeProperty('--pan'); shell.removeEventListener('scroll', pan); };
+  }, [wide]);
+  // When the room beside the page changes and the page with it, the lines being read stay where they are.
+  const scaled = useRef(zoom);
+  useLayoutEffect(() => {
+    const was = scaled.current, el = paperRef.current;
+    scaled.current = zoom;
+    if (!el || !paged || was === zoom) return;
+    const y = parseFloat(getComputedStyle(el).getPropertyValue('--cd-bar-bottom')) + 40 - el.getBoundingClientRect().top;
+    if (y > 0) scrollerOf(el).scrollTop += y * (zoom / was - 1);
+  }, [zoom, paged]);
   // Reserve the top and bottom margins between sheets in document coordinates.
   // Zoom only scales this layout; it must never change the number of sheets.
   useLayoutEffect(() => {
@@ -296,7 +314,7 @@ export function Paper({ layout, children, appearance = 'auto', paged = layout.pa
     <div className={paged ? 'pg-desk' : undefined} ref={desk}>
       <div className={paged ? 'pg-column' : 'pg-flow-column'}>
       {paged && ruler && <Ruler width={s.w} zoom={zoom} margins={mg} onChange={(m2) => onMargins?.(m2)} canEdit={!!onMargins} editor={editor} tabs={layout.tabs} onTabs={onTabs} />}
-      <div ref={paperRef} onDoubleClick={leave} className={paged ? 'pg-paper' + (layout.sized ? ' is-sized' : '') + (hf.at ? ' pg-running-on' : '') : 'pg-flow' + (sized ? ' is-sized' : '')} data-paper-theme={appearance} style={paged ? { width: s.w, minHeight: pages * s.h + (pages-1)*pageGap, padding: `${first.top}px ${mg.right}px ${last.bottom}px ${mg.left}px`, ...(layout.pageColour && appearance !== 'black' ? { ['--pg-page-colour' as string]: layout.pageColour } : {}), ['--pg-font' as string]: `'${layout.font}'`, ['--pg-pt' as string]: `${layout.pt}pt`, ['--pg-line-height' as string]: layout.lineSpacing, ['--pg-columns' as string]: layout.columns, zoom: zoom / 100 } : sized ? { ['--pg-pt' as string]: `${layout.pt}pt` } : undefined}>
+      <div ref={paperRef} onDoubleClick={leave} className={paged ? 'pg-paper' + (layout.sized ? ' is-sized' : '') + (hf.at ? ' pg-running-on' : '') : 'pg-flow' + (sized ? ' is-sized' : '')} data-paper-theme={appearance} style={paged ? { ['--pg-z' as string]: zoom / 100, width: s.w, minHeight: pages * s.h + (pages-1)*pageGap, padding: `${first.top}px ${mg.right}px ${last.bottom}px ${mg.left}px`, ...(layout.pageColour && appearance !== 'black' ? { ['--pg-page-colour' as string]: layout.pageColour } : {}), ['--pg-font' as string]: `'${layout.font}'`, ['--pg-pt' as string]: `${layout.pt}pt`, ['--pg-line-height' as string]: layout.lineSpacing, ['--pg-columns' as string]: layout.columns, zoom: zoom / 100 } : sized ? { ['--pg-pt' as string]: `${layout.pt}pt` } : undefined}>
         {paged&&Array.from({length:pages},(_,i)=><div key={'sheet-'+i} className="pg-sheet" aria-hidden="true" style={{top:i*stride,height:s.h}}/>)}
         <div ref={ref} className={paged ? 'pg-text' : undefined} onMouseDownCapture={hold}>
           {children}

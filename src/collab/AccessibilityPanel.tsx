@@ -14,6 +14,7 @@ export function useAccessibilityCheck(editor: Editor | null, canFix: () => boole
   const [open, setOpen] = useState(false);
   return {
     open: () => setOpen(true),
+    close: () => setOpen(false),
     panel: open && editor && <AccessibilityPanel editor={editor} canFix={canFix} page={page} onClose={() => { setOpen(false); editor.commands.focus(); }} />,
   };
 }

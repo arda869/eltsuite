@@ -147,7 +147,7 @@ export function MarginComment({ editor, onComment }: { editor: Editor; onComment
         const page = (editor.view.dom.closest('.pg-paper, .cd-page') as HTMLElement | null) ?? editor.view.dom;
         const r = page.getBoundingClientRect();
         const c = editor.view.coordsAtPos(selection.from);
-        const sheet = document.querySelector('.el-win.el-sheet')?.getBoundingClientRect(); // an element's settings at the right
+        const sheet = document.querySelector('.el-win.el-sheet, .cd-panes:not(.no-right) > .task-side')?.getBoundingClientRect(); // the pane, or an element's settings, at the right
         const left = Math.min((sheet && sheet.left > 200 ? sheet.left : window.innerWidth - 8) - 44, r.right + 10);
         const bar = document.querySelector('.cd-pagebar')?.getBoundingClientRect().bottom ?? 0;
         if (c.top < bar + 4 || c.top > window.innerHeight - 40) return setAt(null);

@@ -12,8 +12,8 @@ import { runLabel, type RunHeads } from './RunningHeads';
 
 // The settings of headers and footers, at the right while you write one: what you can add, how pages are numbered,
 // which pages differ, and how far from the paper's edge they are. They stand where an element's settings do: a tab
-// beside the comments, or, with the comments closed, the same panel (SidePanel.tsx).
-export function RunningPane({ hf }: { hf: RunHeads }) {
+// of the document's pane, or, on a narrow screen, the same panel (SidePanel.tsx).
+export function RunningPane({ hf, docked = false }: { hf: RunHeads; /** The page has the pane at the right: this is a tab of it, and nothing while it is closed. */ docked?: boolean }) {
   const { at, layout, editor } = hf, tab = useElementTab(), owner = useRef({}).current;
   const part: Part = at?.part ?? 'header', other: Part = part === 'header' ? 'footer' : 'header', page = at?.page ?? 0, run = hf.pageRun(page);
   const title = runLabel(layout, part, page, run.own[part] ? run.section : -1);
@@ -61,7 +61,7 @@ export function RunningPane({ hf }: { hf: RunHeads }) {
       </div></div>
     </div>
   );
-  if (!tab.host) return createPortal(<SidePanel {...keys} title={title} label={label} asked onClose={back}>{body}</SidePanel>, document.body);
+  if (!tab.host) return docked ? null : createPortal(<SidePanel {...keys} title={title} label={label} asked onClose={back}>{body}</SidePanel>, document.body);
   return tab.owner === owner && tab.front ? createPortal(<div {...keys} className="el-win in-tab" role="group" aria-label={label}>{body}</div>, tab.host) : null;
 }
 

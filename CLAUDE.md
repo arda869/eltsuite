@@ -266,6 +266,12 @@ document is new because it has no layout. The file's name is in the bar, never o
 download, unless the teacher adds the Document title field or ticks “The title at the top”. Print and the PDF
 use `pageTextCss` (`export.ts`), the same sizes and spacing as the Pages view: change both together.
 
+The pane at the right (`src/components/SettingsPane.tsx`) is the lesson editor's, with the same divider and fold button.
+Its tabs are Text (`TextPane.tsx`, which reads the selection through `textLook.ts` and says “Mixed” where it has several
+values), the item clicked (`ElementTabs`), a header or footer being written, and Comments. Version history and the
+accessibility check stand in it until closed. Viewing and commenting have only the comments; a window of 1100 px or less has
+no pane. Folded or open is remembered for each person on the device. Put a new setting in it, not in a bar or a panel of its own.
+
 ## PDF files: export and OCR
 
 Download PDF and Print (`src/pdf/pdfExport.ts`) keep the original pages and draw highlights and

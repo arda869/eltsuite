@@ -49,7 +49,7 @@ try {
   await d.waitForFunction(() => document.querySelector('.ProseMirror')?.editor, null, { timeout: 120000 });
   await d.locator('.ProseMirror').click();
   await d.waitForTimeout(1500);
-  await d.evaluate(() => { const L = 'Markets are places where people meet as well as shop. In many towns the weekly market is the busiest day of all. '; document.querySelector('.ProseMirror').editor.commands.setContent({ type: 'doc', content: Array.from({ length: 24 }, () => ({ type: 'paragraph', content: [{ type: 'text', text: L.repeat(4) }] })) }); });
+  await d.evaluate(() => { const L = 'Markets are places where people meet as well as shop. In many towns the weekly market is the busiest day of all. '; document.querySelector('.ProseMirror').editor.commands.setContent({ type: 'doc', content: Array.from({ length: 32 }, () => ({ type: 'paragraph', content: [{ type: 'text', text: L.repeat(4) }] })) }); });
 
   // The editor hears of the browser's own cursor moves a moment later; a person never types that fast.
   const toEnd = async () => { await d.keyboard.press('ControlOrMeta+End'); await d.waitForTimeout(150); };
@@ -183,15 +183,14 @@ try {
   await d.keyboard.press('Escape');
   await d.waitForTimeout(500);
 
-  // 9b. A table in the header has the same tools and settings as one in the text, in the one panel at the right.
+  // 9b. A table in the header has the same tools and settings as one in the text, in the one pane at the right.
   await menuPick(d, 'Insert', 'Header and footer', 'Header');
   await header.waitFor();
   await d.locator('.pg-hf-edit .ProseMirror').evaluate((el) => { el.editor.chain().focus('end').insertTable({ rows: 2, cols: 2, withHeaderRow: true }).run(); });
   await d.keyboard.type('Room 12');
-  const htable = d.locator('.pg-hf-edit .ProseMirror table'), panel = d.locator('body > .el-win.el-sheet'), sizeOf = async (l) => { await d.waitForTimeout(400); const b = await l.boundingBox(); return [b.x, b.y, b.width, b.height].map(Math.round).join(); };
+  const htable = d.locator('.pg-hf-edit .ProseMirror table'), panel = d.locator('.cd-panes > .task-side'), tabOf = (name) => panel.getByRole('tab', { name, exact: true }), sizeOf = async (l) => { await d.waitForTimeout(400); const b = await l.boundingBox(); return [b.x, b.y, b.width, b.height].map(Math.round).join(); };
   await htable.locator('td').first().click();
   await d.locator('.el-quick').waitFor();
-  assert.equal(await panel.count(), 0, 'a click only selects');
   const before = await sizeOf(htable);
   await htable.locator('td').last().click(); await d.waitForTimeout(400);
   assert.equal(await sizeOf(htable), before, 'and nothing moves');
@@ -199,13 +198,14 @@ try {
   assert.equal(await d.locator('.pg-hf-edit .tbl-handle').count(), 2, 'the row and column handles are there');
   await d.locator('.pg-run-quick').getByRole('button', { name: 'Options', exact: true }).click();
   await pane.waitFor();
-  const optionsBox = await sizeOf(panel);
+  assert.equal(await tabOf('Text').count(), 1, 'the text’s own tab beside it');
+  const optionsBox = await sizeOf(panel), page = await sizeOf(htable);
   await htable.locator('td').first().click();
-  assert.ok(await pane.isVisible(), 'choosing the table leaves the options open');
-  await d.locator('.el-quick').getByRole('button', { name: 'Settings', exact: true }).click();
-  const settings = d.getByRole('dialog', { name: 'Table settings', exact: true });
+  await tabOf('Table').click();
+  const settings = panel.getByLabel('Table settings', { exact: true });
   await settings.waitFor();
-  assert.equal(await panel.count(), 1, 'one panel at a time'); assert.equal(await pane.count(), 0);
+  assert.equal(await d.locator('body > .el-win.el-sheet').count(), 0, 'nothing beside the pane'); assert.equal(await pane.count(), 0, 'one at a time');
+  assert.equal(await sizeOf(htable), page, 'and the page as it was');
   assert.equal(await sizeOf(panel), optionsBox, 'the same place and size');
   await settings.getByRole('button', { name: 'Add a row', exact: true }).click();
   await until(async () => (await htable.locator('tr').count()) === 3, 'a row is added from the settings');
@@ -213,25 +213,23 @@ try {
   await settings.getByRole('radio', { name: 'Grey, soft', exact: true }).first().click();
   await settings.locator('.tp-styles button').nth(2).click();
   await d.locator('.pg-run-quick').getByRole('button', { name: 'Options', exact: true }).click();
-  await until(async () => (await pane.count()) === 1 && (await panel.count()) === 1, 'and back to the options');
-  await panel.getByRole('button', { name: 'Close', exact: true }).click();
-  await until(async () => (await panel.count()) === 0, 'the X closes it');
+  await until(async () => (await pane.count()) === 1, 'and back to the options');
   await menuPick(d, 'Table', 'Insert row below');
   await until(async () => (await htable.locator('tr').count()) === 4, 'the Table menu works in the header');
   const copy = d.locator('.pg-running .pg-running-header table').first();
   await until(async () => (await copy.locator('tr').count()) === 4 && /tbl-set/.test(await copy.getAttribute('class')), 'every page shows it');
   const both = [await htable.boundingBox(), await copy.boundingBox()].map((b) => [b.width, b.height].map(Math.round));
   assert.ok(Math.abs(both[0][0] - both[1][0]) < 2 && Math.abs(both[0][1] - both[1][1]) < 3, 'at the size it is written: ' + JSON.stringify(both));
-  // With the comments open, the options are a tab beside them, in the same place.
+  // The comments are a tab beside the options, in the same place.
   await d.getByRole('button', { name: 'Comments and suggestions', exact: true }).first().click();
-  await d.locator('.cd-side').waitFor();
-  assert.equal(await sizeOf(d.locator('.cd-side')), optionsBox, 'the comments stand in the same place');
+  await panel.locator('.cd-side').waitFor();
+  assert.equal(await sizeOf(panel), optionsBox, 'the comments stand in the same place');
   await d.locator('.pg-run-quick').getByRole('button', { name: 'Options', exact: true }).click();
-  await d.locator('.cd-side').getByRole('tab', { name: 'Header', exact: true, selected: true }).waitFor();
-  assert.ok(await d.locator('.cd-side').getByLabel('Header and footer options', { exact: true }).isVisible()); assert.equal(await panel.count(), 0);
+  await panel.getByRole('tab', { name: 'Header', exact: true, selected: true }).waitFor();
+  assert.ok(await pane.isVisible()); assert.ok(!(await panel.locator('.cd-side').isVisible()));
   await d.getByRole('button', { name: 'Comments and suggestions', exact: true }).first().click();
-  await until(async () => (await d.locator('.cd-side').count()) === 0 && (await panel.count()) === 1, 'and the panel again without them');
-  await panel.getByRole('button', { name: 'Close', exact: true }).click();
+  await panel.locator('.cd-side').waitFor();
+  await tabOf('Header').click();
   await d.keyboard.press('Escape'); if (await header.count()) await d.keyboard.press('Escape');
   await until(async () => (await header.count()) === 0, 'Escape goes back to the text');
   await d.waitForTimeout(500);

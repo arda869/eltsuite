@@ -3,7 +3,11 @@ import { FoldTop } from '../components/FoldTop';
 import { useOffline } from '../lib/useOffline';
 import { ElementBar, hasElementBar } from '../editor/ElementBar';
 import { ElementPaneOpener, ElementTabs } from '../editor/ElementTab';
-import { frontElementTab } from '../editor/elementTab';
+import { frontElementTab, useElementTab } from '../editor/elementTab';
+import { PANE_WIDTHS, SettingsPane } from '../components/SettingsPane';
+import { PaneResizer, usePaneWidths } from '../components/PaneResizer';
+import { PanelToggle, usePanels } from '../components/PanelToggles';
+import { TEXT_ALIGN, TEXT_STYLES as STYLES, TextPane, setTextStyle } from './TextPane';
 import '../editor/elementsText';
 import '../editor/elementsMore';
 import { Toast } from '../components/Window';
@@ -290,7 +294,9 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
   const [navCollapsed, setNavCollapsedState] = useState(() => { try { return localStorage.getItem('cd.navCollapsed') === '1' || window.innerWidth < 1100; } catch { return false; } });
   const setNavCollapsed = (v: boolean) => { setNavCollapsedState(v); try { localStorage.setItem('cd.navCollapsed', v ? '1' : ''); } catch { /* fine */ } };
   // On a phone the words fill the screen and flow, whatever the page setup, which printing and downloads keep.
-  const phone = usePhone(), narrow = useMedia(NARROW);
+  const phone = usePhone(), narrow = useMedia(NARROW), tight = useMedia('(max-width: 1100px)'); // as in the lesson editor: no room for a pane beside the page
+  // The pane at the right: its width is the lesson editor's, and whether it is open is remembered for this person here.
+  const panels = usePanels(`cd.pane.${me.uid}`), panes = usePaneWidths(PANE_WIDTHS), elTab = useElementTab();
   // Where the comments lie over the page, they and the settings at the right take turns (SidePanel.tsx).
   useOnePanel(!!page && narrow && (side !== 'none' || !!draft), () => { setSide('none'); setDraft(null); });
   const paged = !!page && layout.paged && !phone, viewing0 = eff === 'view';
@@ -520,13 +526,13 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
   // Format → Paragraph.
   const [paragraphOpen, setParagraphOpen] = useState<false | 'indents' | 'breaks'>(false);
   // Comments: clicking highlighted words opens their thread; Ctrl+Alt+M (⌘⌥M) comments on the selection.
-  const commentNow = useRef<() => void>(() => {});
+  const commentNow = useRef<() => void>(() => {}), notesNow = useRef<() => void>(() => {});
   useEffect(() => {
     if (!editor) return;
     const dom = editor.view.dom as HTMLElement;
     const click = (e: MouseEvent) => {
       const m = (e.target as HTMLElement).closest?.('[data-comment]');
-      if (m) { setActiveComment(m.getAttribute('data-comment')); setSide('notes'); }
+      if (m) { setActiveComment(m.getAttribute('data-comment')); notesNow.current(); }
     };
     const key = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.altKey && e.code === 'KeyM') { e.preventDefault(); commentNow.current(); }
@@ -542,7 +548,7 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
   const heads = headingsOf(editor.state.doc);
   // Paragraph styles: the paragraph you are in becomes the look of every paragraph of its kind.
   const styleKey = (): 'p' | 'h1' | 'h2' | 'h3' => { const n = editor.state.selection.$from.parent; return n.type.name === 'heading' ? (`h${Math.min(3, Number(n.attrs.level) || 1)}` as 'h1') : 'p'; };
-  const styleLabel = () => ({ p: 'Normal text', h1: 'Heading 1', h2: 'Heading 2', h3: 'Heading 3' })[styleKey()];
+  const styleLabel = () => STYLES.find((x) => x.k === styleKey())!.label;
   const updateStyle = () => {
     const font = editor.getAttributes('fontStyle') as { family?: string | null; pt?: number | null };
     const colour = (editor.getAttributes('textColor') as { color?: string }).color ?? null;
@@ -597,7 +603,7 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
     if (!quote) return;
     setDraft({ quote });
     setDraftText('');
-    setSide('notes');
+    notesNow.current();
   };
   commentNow.current = startComment;
   // The Add window's Go to rows in a document: what the Insert menu does, found by search.
@@ -675,9 +681,26 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
   const selWords = inEditor || (!sel.empty && !pageSel) ? wordCount((editor.state.doc.cut(sel.from, sel.to).toJSON() ?? { type: 'doc' }) as JSONContent) : pageSel ? pageSel.split(/\s+/).filter(Boolean).length : 0;
   const anySel = selWords > 0;
   const showSide = side !== 'none' || !!draft || (!page && (sugg.length > 0 || open.length > 0));
+  // The pane at the right: how the text looks, the settings of what was clicked, and the comments, as tabs. The version
+  // history and the accessibility check take it until they are closed.
+  const docked = !!page && !tight, paneFront = docked ? history.panel || a11y.panel || null : null;
+  const paneOpen = docked && (!!paneFront || side !== 'none' || ((eff === 'edit' || eff === 'suggest') && panels.right));
+  const paneWidth = Math.max(PANE_WIDTHS.right, panes.widths.right);
+  const closeFront = () => { history.close(); a11y.close(); };
+  const openPane = () => { closeFront(); if (!panels.right) panels.toggleRight(); };
+  const showNotes = (what: 'notes' | 'people' = 'notes') => { if (docked) { closeFront(); if (!paneOpen) panels.move(); } frontElementTab(false); setSide(what); };
+  const showText = () => { setSide('none'); if (docked && !panels.right) panels.toggleRight(); };
+  const togglePane = () => {
+    if (!paneOpen) return writing ? panels.toggleRight() : showNotes();
+    closeFront(); setSide('none');
+    if (writing && panels.right) panels.toggleRight(); else panels.move();
+  };
+  const notesShown = docked ? side !== 'none' && !paneFront && !(elTab.front && elTab.name !== null) : showSide;
+  const toggleNotes = () => { if (!notesShown) return showNotes(); if (docked && !panels.right) panels.move(); setSide('none'); if (!docked) setDraft(null); };
   const counts = side === 'people' ? contributions(session.doc, session.pud) : null;
 
-  const ALIGN = [['left', 'Left', 'alignLeft', 'L'], ['center', 'Centre', 'alignCentre', 'E'], ['right', 'Right', 'alignRight', 'R'], ['justify', 'Justify', 'alignJustify', 'J']] as const;
+  notesNow.current = () => showNotes();
+  const ALIGN = TEXT_ALIGN;
   const alignNow = ALIGN.find(([a]) => a !== 'left' && editor.isActive({ textAlign: a })) ?? ALIGN[0];
   // The text being written in: the document, or its header or footer while one is open. The toolbar and the menus work on it.
   const writingIn = hf.editor ?? editor, inRunning = !!hf.at;
@@ -797,7 +820,7 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
               <Glyph icon="toc" size={17} />
             </button>
           )}
-          <button type="button" className={'dp-ib cd-cmt' + (showSide ? ' on' : '')} onClick={() => setSide(showSide ? 'none' : 'notes')} aria-label="Comments and suggestions" data-tip="Comments and suggestions">
+          <button type="button" className={'dp-ib cd-cmt' + (notesShown ? ' on' : '')} aria-pressed={notesShown} onClick={toggleNotes} aria-label="Comments and suggestions" data-tip="Comments and suggestions">
             <UiIcon name="discuss" size={17} />
             {sugg.length + open.length > 0 && <b>{sugg.length + open.length}</b>}
           </button>
@@ -816,380 +839,11 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
       {pdfPrev && <PdfPreview bytes={pdfPrev.bytes} name={pdfPrev.name} onClose={() => setPdfPrev(null)} />}
     </>
   );
-  const body = (
-    <div className={'cd' + (big ? ' big' : '') + ' m-' + eff + (locked ? ' is-locked' : '')}>
-      {pageTools}
-      {!(page && toolSlot) && <div className="cd-top">
-        <span className="cd-title">
-          <UiIcon name="task" size={16} />
-          {title || 'Shared document'}
-        </span>
-        {head}
-        <PeopleHere people={people} me={me.uid} max={6} label="In the document now" />
-        <span className="cd-mode">
-          {locked ? (
-            <span className="cd-locked">
-              <UiIcon name="lock" size={14} /> Locked
-            </span>
-          ) : allowed.length > 1 ? (
-            <NSelect value={mode} onChange={(e) => setMode(e.target.value as CollabMode)} aria-label="Mode">
-              {allowed.map((m) => (
-                <option key={m} value={m}>
-                  {MODE_LABEL[m].label}
-                </option>
-              ))}
-            </NSelect>
-          ) : (
-            <span className="cd-mode-one">{MODE_LABEL[eff].label}</span>
-          )}
-        </span>
-        {teacher && classId && (
-          <button type="button" className={'btn small-btn cd-lock' + (flags.lock ? ' on' : '')} onClick={() => setLock(classId, docKey, !flags.lock)} data-tip={flags.lock ? 'Let learners change it again' : 'Stop learners changing it'}>
-            <UiIcon name={flags.lock ? 'lock' : 'unlock'} size={14} /> {flags.lock ? 'Locked' : 'Lock'}
-          </button>
-        )}
-        {(teacher || canDownload) && <DownloadMenu teacher={!!teacher} size={layout.sized ? layout.pt : undefined} onExport={(kind, o) => (kind === 'word' ? void downloadDocx(editor.getJSON(), title, exportForRole({ ...o, style: citeStyle, layout: page ? fullLayout : undefined }, !!teacher)) : void makePdf({ ...o, style: citeStyle, layout: page ? fullLayout : undefined }))} />}
-        
-        {page && (
-          <button type="button" className={'cd-icon cd-cmt' + (showSide ? ' on' : '')} onClick={() => setSide(showSide ? 'none' : 'notes')} aria-label="Comments and suggestions" data-tip="Comments and suggestions">
-            <UiIcon name="discuss" size={16} />
-            {sugg.length + open.length > 0 && <b>{sugg.length + open.length}</b>}
-          </button>
-        )}
-        <span className="cd-words" data-tip="Without the reference list">{wordCount(editor.getJSON())} words</span>
-        {display !== 'inline' || big ? (
-          <button type="button" className="cd-icon" onClick={() => setBig(!big)} aria-label={big ? 'Back to the task' : 'Full screen'} data-tip={big ? 'Back to the task (Esc)' : 'Full screen'}>
-            <UiIcon name={big ? 'fullscreenOff' : 'fullscreen'} size={16} />
-          </button>
-        ) : null}
-      </div>}
-      {page && writing && <span className="document-page-setup"><PageTools editor={editor} layout={{ ...layout, pageNumbers: hf.numbered }} setLayout={applySetup} part="setup" openRequest={pageSetupRequest} onRunning={eff === 'edit' && !locked ? () => void hf.write('header') : undefined} /></span>}
-      {page && writing && profileTeacher && <span className="document-citation"><CiteTool editor={editor} openRequest={citationRequest} /></span>}
-      {page && inBar(<DocumentMenuBar editor={writingIn} menus={[
-        { label: 'File', items: [
-          { label: 'Page setup…', icon: 'pageSetup', disabled: !writing, run: () => setPageSetupRequest((n) => n + 1) },
-          ...(onCitationStyle ? [{ label: 'Citation style…', icon: 'cite', run: onCitationStyle }] : []),
-          { label: 'Version history…', icon: 'history', run: history.open },
-          'sep',
-          { label: 'Download', icon: 'download', disabled: !(teacher || canDownload), items: [
-            { label: tabs.length > 1 ? 'Word document (all tabs)' : 'Word document (.docx)', icon: 'word', run: () => void downloadDocx(wholeDoc(), title, exportForRole({ ...EXPORT_DEFAULT, author: author0, space: mediaSpace || classId, style: citeStyle, layout: fullLayout }, !!teacher)) },
-            ...(tabs.length > 1 ? [{ label: 'Word document (this tab)', icon: 'word', run: () => void downloadDocx(editor.getJSON(), `${title} – ${tabs.find((t) => t.id === tabId)?.title ?? ''}`, exportForRole({ ...EXPORT_DEFAULT, author: author0, space: mediaSpace || classId, style: citeStyle, layout: fullLayout }, !!teacher)) }] : []),
-            { label: tabs.length > 1 ? 'PDF, searchable (all tabs)' : 'PDF, searchable', icon: 'pdf', run: () => void makePdf({ ...EXPORT_DEFAULT, author: author0, space: mediaSpace || classId, style: citeStyle, layout: fullLayout }) },
-            { label: 'Plain text (.txt)', icon: 'plainText', run: () => downloadText(editor.getText({ blockSeparator: '\n\n' }), title) },
-          ] },
-          { label: tabs.length > 1 ? 'Print (all tabs)' : 'Print', icon: 'print', disabled: !(teacher || canDownload), run: () => printDoc(wholeDoc(), title, exportForRole({ ...EXPORT_DEFAULT, author: author0, space: mediaSpace || classId, style: citeStyle, layout: fullLayout }, !!teacher), editor.view.dom) },
-          'sep',
-          { label: 'Document details…', icon: 'info', run: () => { const s = documentStats(editor.getJSON()); void tell(`${s.words} words, ${s.characters} characters (${s.charactersNoSpaces} without spaces), ${s.paragraphs} paragraphs. About ${s.readingMinutes} minutes to read. ${tabs.length} ${tabs.length === 1 ? 'tab' : 'tabs'}. Reference list excluded.`); } },
-        ] },
-        ...((editor: Editor): DocumentMenus => [{ label: 'Edit', items: [
-          command('undo', () => { editor.chain().focus().undo().run(); }, { disabled: !writing || !editor.can().undo() }),
-          command('redo', () => { editor.chain().focus().redo().run(); }, { disabled: !writing || !editor.can().redo() }),
-          'sep',
-          command('cut', () => void documentClipboard(editor, 'cut'), { disabled: eff !== 'edit' || editor.state.selection.empty }),
-          command('copy', () => void documentClipboard(editor, 'copy'), { disabled: viewing || editor.state.selection.empty }),
-          command('paste', () => void documentClipboard(editor, 'paste'), { disabled: !writing }),
-          command('pastePlain', () => void documentClipboard(editor, 'plain'), { disabled: !writing }),
-          'sep',
-          command('selectAll', () => { editor.chain().focus().selectAll().run(); }),
-          command('find', documentTools.openFind, { disabled: viewing }),
-          command('replace', documentTools.openReplace, { disabled: viewing }),
-          'sep',
-          command('moveUp', () => { editor.commands.focus(); moveBlock(editor, -1); }, { disabled: eff !== 'edit' || locked }),
-          command('moveDown', () => { editor.commands.focus(); moveBlock(editor, 1); }, { disabled: eff !== 'edit' || locked }),
-          ...(teacher ? ['sep' as const, { label: 'SuiteScript', icon: 'code', items: [
-            { label: tabs.length > 1 ? 'Edit this tab as SuiteScript' : 'Edit the document as SuiteScript', icon: 'code', disabled: eff !== 'edit' || locked || sourceOpen, run: editDocumentAsSuiteScript },
-            { label: 'Edit this block as SuiteScript', icon: 'code', disabled: eff !== 'edit' || locked || sourceOpen, run: editBlockAsSuiteScript },
-            command('copySuiteScript', () => { editor.commands.focus(); window.dispatchEvent(new Event('ll:copy-suitescript')); }, { disabled: viewing }),
-          ] }] : []),
-        ] },
-        { label: 'View', items: [
-          { label: 'Page layout', icon: 'pages', items: [
-            { label: 'Pages', checked: layout.paged, disabled: !writing, run: () => setLayout({ paged: true }) },
-            { label: 'Pageless', checked: !layout.paged, disabled: !writing, run: () => setLayout({ paged: false }) },
-          ] },
-          { label: 'Page colour', icon: 'pageColour', items: [
-            { label: 'Match the app', checked: paperAppearance === 'auto', run: () => choosePaper('auto') },
-            { label: 'White', checked: paperAppearance === 'white', run: () => choosePaper('white') },
-            { label: 'Black', checked: paperAppearance === 'black', run: () => choosePaper('black') },
-          ] },
-          'sep',
-          { label: 'Show tabs and outline', checked: narrow ? navOver : !navCollapsed, run: () => (narrow ? setNavOver(!navOver) : setNavCollapsed(!navCollapsed)) },
-          { label: 'Show ruler', checked: showRuler, disabled: !layout.paged, run: () => setShowRuler(!showRuler) },
-          { label: 'Show paragraph marks', checked: !!marksKey.getState(editor.state), run: () => editor.view.dispatch(editor.state.tr.setMeta(marksKey, !marksKey.getState(editor.state))) },
-          { label: 'Show comments and suggestions', checked: showSide, run: () => setSide(showSide ? 'none' : 'notes') },
-          'sep',
-          { label: 'Line focus', icon: 'lineFocus', items: ([[0, 'Off'], [1, 'One line'], [3, 'Three lines'], [5, 'Five lines']] as const).map(([n, label]) => ({ label, checked: lineFocus.size === n, keys: ['reading view', 'reading ruler', 'focus', 'read slowly'], run: () => lineFocus.set(n) })) },
-          { ...command('fullscreen', () => {}), run: () => { const el = document.documentElement; if (document.fullscreenElement) void document.exitFullscreen(); else void el.requestFullscreen?.().catch(() => tell('Your browser didn’t allow full screen. Try F11.')); } },
-        ] },
-        { label: 'Insert', items: [
-          command('picture', () => pickPictures(writingIn), { disabled: !writing }),
-          insertTableItem(writingIn, 'Table', !writing),
-          command('link', () => setLinkOpen(true), { disabled: !writing || writingIn.state.selection.empty }),
-          ...(canComment && !inRunning ? [{ label: 'Comment', icon: 'comment', hint: COMMENT_KEY, disabled: !quote, run: startComment }] : []),
-          'sep',
-          { label: 'Break', icon: 'breaks', disabled: !writing || inRunning, items: [
-            command('pageBreak', () => { editor.chain().focus().insertContent({ type: 'docPageBreak' }).run(); }),
-            { label: 'Section break', icon: 'section', run: () => { if (!insertDocumentSection(editor, layout.columns)) void tell('Place the cursor in a top-level paragraph to start a new section.'); } },
-            { label: 'Landscape section from here', icon: 'landscape', run: () => { if (insertDocumentSection(editor, 1)) sectionOrientation(editor, 'landscape'); else void tell('Place the cursor in a top-level paragraph to start a landscape section.'); } },
-          ] },
-          { label: 'Header and footer', icon: 'headerFooter', disabled: viewing || locked || !page, items: [
-            { label: 'Header', icon: 'headerFooter', keys: ['running head', 'top of every page'], run: () => void hf.write('header') },
-            { label: 'Footer', icon: 'headerFooter', keys: ['bottom of every page'], run: () => void hf.write('footer') },
-            { label: 'Page numbers', icon: 'pageNumbers', keys: ['number the pages'], run: () => void hf.write('footer', true) },
-          ] },
-          { ...command('footnote', () => {}), disabled: !writing || inRunning, run: () => { editor.chain().focus().insertContent({ type: 'footnote', attrs: { text: '' } }).run(); } },
-          { label: 'Table of contents', icon: 'toc', disabled: !writing || inRunning, run: () => { editor.chain().focus().insertContent({ type: 'toc' }).run(); } },
-          { label: 'Tab', icon: 'tab', disabled: eff !== 'edit' || locked, run: () => { openTab(addTab(session.doc, undefined, tabId)); setNavCollapsed(false); } },
-          'sep',
-          { label: 'Date', icon: 'date', disabled: !writing, run: () => { writingIn.chain().focus().insertContent({ type: 'dateChip', attrs: { date: today() } }).run(); } },
-          { label: 'Person…', icon: 'person', disabled: !writing || inRunning, run: () => { personTrigger.current = null; const at = editor.view.coordsAtPos(editor.state.selection.from); setPersonAnchor({ left: at.left, top: at.top, bottom: at.bottom }); setPersonOpen(true); } },
-          { label: 'Bookmark', icon: 'bookmark', disabled: !writing || inRunning, run: () => { editor.chain().focus().insertContent({ type: 'bookmark', attrs: { id: newBookmarkId(), label: editor.state.doc.textBetween(editor.state.selection.from, editor.state.selection.to).slice(0, 80) } }).run(); } },
-          command('special', () => setCharsOpen(true), { disabled: !writing }),
-          { label: 'Horizontal line', icon: 'line', disabled: !writing, run: () => { writingIn.chain().focus().setHorizontalRule().run(); } },
-          ...(profileTeacher ? [{ label: 'Cite a source…', icon: 'cite', disabled: !writing || inRunning, run: () => setCitationRequest((n) => n + 1) }] : []),
-          'sep',
-          { label: 'Building blocks', icon: 'building', disabled: !writing || inRunning, items: BUILDING_BLOCKS.map((b) => ({ label: b.label, icon: 'building', run: () => insertBlock(editor, b.key) })) },
-          command('elements', () => setGallery({}), { disabled: !writing || inRunning }),
-        ] },
-        { label: 'Format', items: [
-          { label: 'Text', icon: 'text', disabled: !writing, items: [
-            command('bold', () => { editor.chain().focus().toggleBold().run(); }),
-            command('italic', () => { editor.chain().focus().toggleItalic().run(); }),
-            command('underline', () => { editor.chain().focus().toggleUnderline().run(); }),
-            command('strike', () => { editor.chain().focus().toggleStrike().run(); }),
-            command('superscript', () => { editor.chain().focus().toggleMark('superscript').run(); }),
-            command('subscript', () => { editor.chain().focus().toggleMark('subscript').run(); }),
-            'sep',
-            command('highlight', () => { if (editor.isActive('highlight')) editor.chain().focus().unsetMark('highlight').run(); else editor.chain().focus().setMark('highlight', { color: 'yellow' }).run(); }),
-            { label: 'Text colour', icon: 'textColour', items: textColourItems(editor) },
-            'sep',
-            { label: 'Bigger text', icon: 'text', run: () => { stepTextSize(editor, 1, layout.pt); } },
-            { label: 'Smaller text', icon: 'text', run: () => { stepTextSize(editor, -1, layout.pt); } },
-          ] },
-          { label: 'Change case', icon: 'changeCase', disabled: !writing || editor.state.selection.empty, items: ([['sentence', 'Sentence case.'], ['lower', 'lowercase'], ['upper', 'UPPERCASE'], ['title', 'Capitalise Each Word']] as const).map(([k, l]) => ({ label: l, icon: 'changeCase', run: () => { changeCase(editor, k); } })) },
-          { label: 'Paragraph styles', icon: 'styles', disabled: !writing, items: [
-            command('normalText', () => { editor.chain().focus().setParagraph().run(); }, { checked: editor.isActive('paragraph') }),
-            ...([1, 2, 3] as const).map((level) => command(`heading${level}`, () => { editor.chain().focus().setHeading({ level }).run(); }, { checked: editor.isActive('heading', { level }) })),
-            'sep' as const,
-            { label: `Update ${styleLabel()} to match`, icon: 'styles', run: () => updateStyle() },
-            { label: 'Reset paragraph styles', icon: 'resetStyles', disabled: !layout.styles || !Object.keys(layout.styles).length, run: () => setLayout({ styles: {} }) },
-          ] },
-          'sep',
-          { label: 'Paragraph…', icon: 'paragraph', disabled: !writing, keys: ['keep with next', 'keep heading', 'keep lines together', 'widow', 'orphan', 'page break before', 'indents', 'spacing', 'line and page breaks'], run: () => setParagraphOpen('indents') },
-          { label: 'Align and indent', icon: 'align', disabled: !writing, items: [
-            ...(['left', 'center', 'right', 'justify'] as const).map((a) => ({ label: a === 'center' ? 'Align centre' : a === 'justify' ? 'Justify' : 'Align ' + a, icon: 'align' + (a === 'center' ? 'Centre' : a[0].toUpperCase() + a.slice(1)), hint: keyLabel(`Mod+Shift+${{ left: 'L', center: 'E', right: 'R', justify: 'J' }[a]}`), run: () => { editor.chain().focus().setTextAlign(a).run(); } })),
-            'sep' as const,
-            { label: 'Increase indent', icon: 'indentMore', run: () => { changeIndent(editor, 1); } },
-            { label: 'Decrease indent', icon: 'indentLess', run: () => { changeIndent(editor, -1); } },
-          ] },
-          { label: 'Line and paragraph spacing', icon: 'lineSpacing', disabled: !writing, items: [
-            ...([['1', 'Single'], ['1.15', '1.15'], ['1.5', '1.5'], ['2', 'Double']] as const).map(([v, l]) => ({ label: l, checked: currentSpacing(editor).lineHeight === v, run: () => setSpacing(editor, { lineHeight: currentSpacing(editor).lineHeight === v ? null : v }) })),
-            'sep' as const,
-            { label: currentSpacing(editor).spaceBefore ? 'Remove space before paragraph' : 'Add space before paragraph', icon: 'lineSpacing', run: () => setSpacing(editor, { spaceBefore: currentSpacing(editor).spaceBefore ? null : 12 }) },
-            { label: currentSpacing(editor).spaceAfter === 0 ? 'Add space after paragraph' : 'Remove space after paragraph', icon: 'lineSpacing', run: () => setSpacing(editor, { spaceAfter: currentSpacing(editor).spaceAfter === 0 ? null : 0 }) },
-          ] },
-          { label: 'Bullets and numbering', icon: 'bulletList', disabled: !writing, items: [
-            command('bulletList', () => { editor.chain().focus().toggleBulletList().run(); }),
-            command('numberedList', () => { editor.chain().focus().toggleOrderedList().run(); }),
-            command('checklist', () => { editor.chain().focus().toggleTaskList().run(); }),
-          ] },
-          { label: 'Columns', icon: 'columns', disabled: !writing, items: [1, 2, 3].map((columns) => ({ label: `${columns} ${columns === 1 ? 'column' : 'columns'}`, checked: (Number(editor.getAttributes('docSection').columns) || layout.columns) === columns, run: () => { if (!sectionColumns(editor, columns)) setLayout({ columns }); } })) },
-          ...(currentSectionOrientation(editor) !== undefined ? [{ label: 'This section', icon: 'portrait', disabled: !writing, items: (['landscape', 'portrait', null] as const).map((v) => ({ label: v === 'landscape' ? 'Landscape' : v === 'portrait' ? 'Portrait' : 'As the document', checked: currentSectionOrientation(editor) === v, run: () => void sectionOrientation(editor, v) })) }] : []),
-          'sep',
-          command('copyFormat', documentTools.copyFormatting, { disabled: !writing }),
-          command('applyFormat', documentTools.applyFormatting, { disabled: !writing || !documentTools.hasFormatting }),
-          command('clearFormat', () => { clearTextFormatting(editor); }, { disabled: !writing }),
-        ] },
-        ])(writingIn),
-        // As in a lesson: each row is there when its tool is, and opens the same panel.
-        ...(languageRows.length && !inRunning ? [{ label: 'Language', items: languageRows }] : []),
-        { label: 'Tools', items: [
-          { label: 'Word count', icon: 'wordCount', run: () => { const s = documentStats(editor.getJSON()); void tell(`Document: ${s.words} words. Selection: ${selWords} words. ${s.characters} characters (${s.charactersNoSpaces} without spaces), ${s.paragraphs} paragraphs. About ${s.readingMinutes} minutes to read. Reference list excluded.`); } },
-          { label: isReading() ? 'Stop reading aloud' : 'Read aloud', icon: 'readAloud', run: () => { if (!readAloud(editor)) void tell('Select some text, or put the cursor where reading should start.'); } },
-          'sep',
-          { label: 'Review suggestions', icon: 'review', disabled: !sugg.length, items: [
-            { label: 'Show suggestions', icon: 'comments', run: () => setSide('notes') },
-            ...(canResolve ? ['sep' as const,
-              { label: `Accept all (${sugg.length})`, icon: 'accept', run: () => editor.view.dispatch(resolveAll(editor.state, true)) },
-              { label: `Reject all (${sugg.length})`, icon: 'reject', run: () => editor.view.dispatch(resolveAll(editor.state, false)) }] : []),
-          ] },
-          { label: 'Contributions', icon: 'contributions', run: () => setSide('people') },
-          'sep',
-          { label: 'Check accessibility…', icon: 'accessibility', keys: ['alternative text', 'alt text', 'contrast', 'headings', 'screen reader'], run: a11y.open },
-        ] },
-        ...((editor: Editor): DocumentMenus => [{ label: 'Table', items: [
-          insertTableItem(editor, 'Insert table', !writing),
-          'sep',
-          ...tableItems(editor, writing),
-        ] },
-        ])(writingIn),
-        { label: 'Window', items: [
-          { label: 'New window', icon: 'newWindow', keys: ['open again', 'side by side', 'second window'], run: () => { window.open(location.href, '_blank', 'noopener'); } },
-        ] },
-      ]} oneButton={phone} help={['sep', command('help', () => window.dispatchEvent(new Event('elt-open-help')))]} />)}
-      {layout.styles && <style>{stylesCss(layout.styles, `[data-doc-styles="${docKey.replace(/[^\w-]/g, '')}"] .ProseMirror`, (c) => textColor(c) ?? c, true)}</style>}
-      {charsOpen && <SpecialChars onPick={(c) => { writingIn.chain().focus().insertContent(c).run(); }} onClose={() => setCharsOpen(false)} />}
-      {copyToast && <Toast message={copyToast} onDismiss={() => setCopyToast('')} />}
-      {personOpen && <PersonPicker anchor={personAnchor} people={Object.entries({ ...who, ...Object.fromEntries(people.filter(person => person.uid).map(person => [person.uid!, person])) }).map(([uid, person]) => ({ uid, name: person.name, color: person.color, online: people.some(current => current.uid === uid) }))} onPick={(person) => { setPersonOpen(false); const at = personTrigger.current; const insert = [{ type: 'personChip', attrs: { uid: person.uid, name: person.name, color: person.color } }, { type: 'text', text: ' ' }]; if (at !== null && at < editor.state.doc.content.size && editor.state.doc.textBetween(at, at + 1) === '@') editor.chain().focus().insertContentAt({ from: at, to: at + 1 }, insert).run(); else editor.chain().focus().insertContent(insert).run(); personTrigger.current = null; }} onClose={() => { setPersonOpen(false); personTrigger.current = null; editor.commands.focus(); }} />}
-      {page && documentTools.panel}
-      {page && a11y.panel}
-      {lineFocus.overlay}
-      {paragraphOpen && <ParagraphDialog editor={writingIn} initialTab={paragraphOpen} onClose={() => { setParagraphOpen(false); writingIn.commands.focus(); }} />}
-      {page && history.panel}
-      {page && <div className={'cd-top-back' + (paged && showRuler ? ' has-ruler' : '')} aria-hidden="true" />}
-      {writing && page && PageBar()}
-      {writing && !page && (
-        <div className="ne-bar cd-bar" role="toolbar" aria-label="Formatting">
-          {undoTools}
-          {textTools}
-          {gate('heading') !== 'hide' && (
-            <NSelect
-              className="ne-style tb-box"
-              aria-label="Paragraph style"
-              value={editor.isActive('heading', { level: 1 }) ? 'h1' : editor.isActive('heading', { level: 2 }) ? 'h2' : editor.isActive('heading', { level: 3 }) ? 'h3' : 'p'}
-              onChange={(e) => {
-                const v = e.target.value;
-                const c = editor.chain().focus();
-                (v === 'p' ? c.setParagraph() : c.setHeading({ level: Number(v.slice(1)) as 1 | 2 | 3 })).run();
-              }}
-            >
-              <option value="p">Normal text</option>
-              <option value="h1">Heading 1</option>
-              <option value="h2">Heading 2</option>
-              <option value="h3">Heading 3</option>
-            </NSelect>
-          )}
-          {listTools}
-          {alignTool}
-          {gate('table') !== 'hide' && tableTool}
-          {pictureTool}
-          {profileTeacher && <CiteTool editor={editor} />}
-          {languageTools}
-          <span style={{ flex: 1 }} />
-          <span className="tool-sep" aria-hidden="true" />
-          {commentTool}
-          {addTool}
-        </div>
-      )}
-      {!writing && canComment && (
-        <div className="ne-bar cd-bar">
-          <span className="hint">Select text, then add a comment.</span>
-          <span style={{ flex: 1 }} />
-          <button type="button" className="btn small-btn" disabled={!quote} onClick={startComment}>
-            <UiIcon name="discuss" size={14} /> Comment
-          </button>
-        </div>
-      )}
-      {flags.lock && (
-        <div className={'cd-lockbar' + (teacher ? ' for-teacher' : '')} role="status">
-          <UiIcon name="lock" size={16} />
-          {teacher ? (
-            <span>
-              <b>Locked.</b> Learners can read it but can’t change it. You can still edit.
-            </span>
-          ) : (
-            <span>
-              <b>Your teacher has locked this document.</b> You can read it, but not change it for now.
-            </span>
-          )}
-        </div>
-      )}
-      {saveStatus === 'error' ? <div className="cd-save-status error" role="status">Changes are still on this device. <button type="button" className="btn small-btn" onClick={() => session.provider.retrySave()}>Retry save</button></div>
-        : saveStatus === 'pending' && offline && <div className="cd-save-status" role="status">You’re offline. Your changes are on this device and save when you’re back.</div>}
-      <div className={'cd-main' + (page && !showSide ? ' no-side' : '') + (page ? ' has-nav' + (navCollapsed || narrow ? ' nav-collapsed' : '') : '')}>
-        {narrow && navOver && <div className="cd-scrim" onClick={() => setNavOver(false)} />}
-        {page && (!narrow || navOver) && <DocNav doc={session.doc} tabs={tabs} current={tabId} onTab={(id) => (openTab(id), setNavOver(false))} heads={heads} onHeading={(i) => (goHeading(heads[i], i), setNavOver(false))} bookmarks={bookmarksOf(editor.state.doc)} onBookmark={(id) => (goBookmark(id), setNavOver(false))} canEdit={eff === 'edit' && !locked} collapsed={!narrow && navCollapsed} onCollapse={(v) => (narrow ? setNavOver(!v) : setNavCollapsed(v))} />}
-        <div className={'cd-page' + (paged ? ' pg-on' : '')} onMouseDown={writing && !viewing && !sourceOpen && !inRunning ? (e) => clickOnPage(editor, e) : undefined}>
-          {!page && <DocTabStrip tabs={tabs} current={tabId} onTab={openTab} />}
-          {!page && heads.length > 0 && (
-            <div className={'cd-toc' + (toc ? ' open' : '')}>
-              <button type="button" className="cd-toc-btn" onClick={() => setToc((v) => !v)} aria-expanded={toc} aria-label={toc ? 'Hide the contents' : 'Show the contents'} data-tip={toc ? 'Hide the contents' : 'Contents'}>
-                <Glyph icon="toc" size={16} />
-              </button>
-              {toc && (
-                <nav className="cd-toc-list" aria-label="Contents">
-                  <b>Contents</b>
-                  {heads.map((h, i) => (
-                    <button key={i} type="button" className={'l' + Math.min(3, h.level)} onClick={() => goHeading(h, i)}>
-                      {h.text}
-                    </button>
-                  ))}
-                </nav>
-              )}
-            </div>
-          )}
-          {!synced && <span className="cd-sync">Opening the document…</span>}
-          <OlderCopyBanner editor={editor} aw={session.provider.awareness} />
-          <EditorClassContext.Provider value={{ classId: mediaSpace || classId, classmates: [] }}>
-            {(() => {
-              const hostEl = (
-                <div className={'editor-host' + (page ? ' cd-host' : '') + (paged ? ' pg-host' : '')} ref={setHost} hidden={viewing || sourceOpen} data-doc-styles={docKey.replace(/[^\w-]/g, '')}>
-                  <EditorContent editor={editor} className={page ? 'doc cd-doc' : undefined} />
-                  {writing && !sourceOpen && !inRunning && <BlockHandles editor={editor} host={host} space={classId} elements={(type) => hasElementBar(type, DOC_OWN_TOOLS)} />}
-                  {writing && !sourceOpen && !inRunning && <ElementBar editor={editor} host={host} space={classId} skip={DOC_OWN_TOOLS} />}
-                  {writing && !sourceOpen && !inRunning && <TableHandles editor={editor} host={host} />}
-                  {writing && !sourceOpen && !inRunning && <TableInsert editor={editor} host={host} />}
-                </div>
-              );
-              const contents = <>
-                {viewing && <div className={'cd-view' + (page ? ' doc cd-doc' : ' doc')} ref={setViewEl}>
-                  <TaskRenderer content={viewDoc} responses={viewResp} onChange={(id, r) => setViewResp((x) => ({ ...x, [id]: r }))} classId={classId} />
-                </div>}
-                {hostEl}
-                {sourceOpen && <SuiteScriptSourceEditor
-                  editor={editor}
-                  labels={SUITE_TYPES}
-                  commands={sourceScope.current?.whole ? docCmds : []}
-                  textOnly={!sourceScope.current?.whole}
-                  title={sourceScope.current?.whole ? (tabs.length > 1 ? 'This tab' : 'Whole document') : 'Document block'}
-                  referenceDestination={classId ? { mode: 'class', classId } : { mode: 'private' }}
-                  loadSource={async () => {
-                    const scope = sourceScope.current;
-                    if (!scope || scope.baseline !== JSON.stringify(editor.getJSON())) throw new Error('The document changed. Reopen this block to see the latest text.');
-                    const nodes = editor.state.doc.content.cut(scope.from, scope.to).toJSON() as JSONContent[];
-                    const ready = await suiteScriptCopyNodes(nodes, me.uid, mediaSpace || classId);
-                    if (scope.baseline !== JSON.stringify(editor.getJSON())) throw new Error('The document changed while SuiteScript was opening. Reopen this block.');
-                    return toSuiteScript(ready, SUITE_TYPES);
-                  }}
-                  prepareContent={async parsed => {
-                    assertSharedSuiteScriptSafe(parsed);
-                    const resolved = await resolveSuiteScriptContent(parsed, classId ? { mode: 'class', classId } : { mode: 'private' });
-                    assertSharedSuiteScriptSafe(resolved.content);
-                    return { content: resolved.content.length ? resolved.content : [{ type: 'paragraph' }], warnings: resolved.warnings };
-                  }}
-                  applyContent={content => {
-                    const scope = sourceScope.current;
-                    if (!scope || scope.baseline !== JSON.stringify(editor.getJSON())) throw new Error('Someone changed this document while you were editing. Copy your SuiteScript, reopen the block and try again.');
-                    const fragment = Fragment.fromArray(content.map(node => editor.schema.nodeFromJSON(node)));
-                    const transaction = editor.state.tr.replaceWith(scope.from, scope.to, fragment);
-                    transaction.doc.check();
-                    editor.view.dispatch(transaction);
-                    sourceScope.current = { from: scope.from, to: scope.from + fragment.size, baseline: JSON.stringify(editor.getJSON()) };
-                  }}
-                  onClose={() => { sourceScope.current = null; setSourceOpen(false); window.requestAnimationFrame(() => editor.commands.focus()); }}
-                />}
-              </>;
-              return (
-                <Paper hf={hf} sized={!!layout.sized && !phone} editor={editor} layout={layout} appearance={paperAppearance} paged={paged} ruler={showRuler} onMargins={eff === 'edit' && !locked ? (m) => setLayout({ margin: m }) : undefined} onTabs={eff === 'edit' && !locked ? (t) => setLayout({ tabs: t }) : undefined}>
-                  {contents}
-                </Paper>
-              );
-            })()}
-            {page && teacher && <AnswerKey editor={editor} />}
-          </EditorClassContext.Provider>
-        </div>
-        {canComment && !inRunning && <MarginComment editor={editor} onComment={startComment} />}
-        {(activeComment || hoverComment) && <style>{[activeComment, hoverComment].filter(Boolean).map((id) => `.cm-mark[data-comment="${String(id).replace(/[^\w-]/g, '')}"]`).join(',')}{'{ background: color-mix(in srgb, var(--accent) 30%, transparent) !important; box-shadow: 0 2px 0 var(--accent); }'}</style>}
-        {hf.pane && inRunning && <RunningPane hf={hf} />}
-        {/* The settings of an element (src/editor/ElementTab.tsx) and of a header or footer share this side with the
-            comments, as tabs. With the side closed they stand at the right by themselves (SidePanel.tsx). */}
-        {page && <ElementPaneOpener open={null} floats={!showSide && !narrow && !history.isOpen && !inRunning} />}
-        {(!page || showSide) && <aside className={'cd-side' + (side === 'none' && !sugg.length && !open.length ? ' empty' : '')}>
-          <ElementTabs first="Comments" off={!page || narrow}>
-          {page && narrow && <button type="button" className="win-btn cd-side-x" aria-label="Close comments and suggestions" onClick={() => (setSide('none'), setDraft(null))}><UiIcon name="close" size={17} /></button>}
+  // The comments and suggestions: a tab of the pane at the right, or a side of their own where there is none.
+  const commentsBody = () => <>
           <span className="seg small-seg cd-tabs">
             <button type="button" className={side !== 'people' ? 'on' : ''} onClick={() => setSide('notes')}>
-              Suggestions {sugg.length ? `(${sugg.length})` : ''} · Comments {open.length ? `(${open.length})` : ''}
+              {docked && writing ? 'Suggestions · Comments' : <>Suggestions {sugg.length ? `(${sugg.length})` : ''} · Comments {open.length ? `(${open.length})` : ''}</>}
             </button>
             {teacher && (
               <button type="button" className={side === 'people' ? 'on' : ''} onClick={() => setSide('people')}>
@@ -1308,9 +962,395 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
               {!sugg.length && !open.length && !draft && <span className="hint cd-none">{eff === 'suggest' ? 'Type to suggest a change. Others see it in your colour.' : 'Suggestions and comments show here.'}</span>}
             </>
           )}
+  </>;
+  // The pane at the right (components/SettingsPane.tsx), beside the page. The page keeps to what is left.
+  const inPanes = (main: ReactNode) => !page ? main : (
+    <div className={'cd-panes lesson-layout' + (paneOpen ? '' : ' no-right') + (panels.moving ? ' panels-moving' : '')}>
+      {main}
+      {docked && (writing || paneOpen) && <div className="panel-toggles"><PanelToggle side="right" open={paneOpen} onClick={togglePane} label="the side panel" /></div>}
+      {paneOpen && <PaneResizer side="right" width={paneWidth} onWidth={(w) => panes.set('right', Math.max(PANE_WIDTHS.right, w))} onReset={() => panes.reset('right')} />}
+      {docked && (writing
+        ? <SettingsPane label="Side panel" first="Text" off={!paneOpen} front={paneFront} also={{ name: `Comments${sugg.length + open.length ? ` (${sugg.length + open.length})` : ''}`, on: side !== 'none', pick: (on) => (on ? showNotes() : showText()), children: <div className="cd-side">{commentsBody()}</div> }}>
+            {(paneOpen || panels.moving) && side === 'none' && <TextPane editor={writingIn} layout={layout} setLayout={setLayout} canEdit={eff === 'edit'} running={inRunning} paged={paged} onUpdateStyle={updateStyle} />}
+          </SettingsPane>
+        : <SettingsPane label="Side panel" first="Comments" off front={paneFront}><div className="cd-side">{commentsBody()}</div></SettingsPane>)}
+    </div>
+  );
+  const body = (
+    <div className={'cd' + (big ? ' big' : '') + ' m-' + eff + (locked ? ' is-locked' : '') + (paneOpen ? ' has-pane' : '')} style={docked ? { ['--rw' as string]: `min(${paneWidth}px, max(${PANE_WIDTHS.right}px, 100vw - 760px))` } : undefined}>
+      {pageTools}
+      {!(page && toolSlot) && <div className="cd-top">
+        <span className="cd-title">
+          <UiIcon name="task" size={16} />
+          {title || 'Shared document'}
+        </span>
+        {head}
+        <PeopleHere people={people} me={me.uid} max={6} label="In the document now" />
+        <span className="cd-mode">
+          {locked ? (
+            <span className="cd-locked">
+              <UiIcon name="lock" size={14} /> Locked
+            </span>
+          ) : allowed.length > 1 ? (
+            <NSelect value={mode} onChange={(e) => setMode(e.target.value as CollabMode)} aria-label="Mode">
+              {allowed.map((m) => (
+                <option key={m} value={m}>
+                  {MODE_LABEL[m].label}
+                </option>
+              ))}
+            </NSelect>
+          ) : (
+            <span className="cd-mode-one">{MODE_LABEL[eff].label}</span>
+          )}
+        </span>
+        {teacher && classId && (
+          <button type="button" className={'btn small-btn cd-lock' + (flags.lock ? ' on' : '')} onClick={() => setLock(classId, docKey, !flags.lock)} data-tip={flags.lock ? 'Let learners change it again' : 'Stop learners changing it'}>
+            <UiIcon name={flags.lock ? 'lock' : 'unlock'} size={14} /> {flags.lock ? 'Locked' : 'Lock'}
+          </button>
+        )}
+        {(teacher || canDownload) && <DownloadMenu teacher={!!teacher} size={layout.sized ? layout.pt : undefined} onExport={(kind, o) => (kind === 'word' ? void downloadDocx(editor.getJSON(), title, exportForRole({ ...o, style: citeStyle, layout: page ? fullLayout : undefined }, !!teacher)) : void makePdf({ ...o, style: citeStyle, layout: page ? fullLayout : undefined }))} />}
+        
+        {page && (
+          <button type="button" className={'cd-icon cd-cmt' + (notesShown ? ' on' : '')} aria-pressed={notesShown} onClick={toggleNotes} aria-label="Comments and suggestions" data-tip="Comments and suggestions">
+            <UiIcon name="discuss" size={16} />
+            {sugg.length + open.length > 0 && <b>{sugg.length + open.length}</b>}
+          </button>
+        )}
+        <span className="cd-words" data-tip="Without the reference list">{wordCount(editor.getJSON())} words</span>
+        {display !== 'inline' || big ? (
+          <button type="button" className="cd-icon" onClick={() => setBig(!big)} aria-label={big ? 'Back to the task' : 'Full screen'} data-tip={big ? 'Back to the task (Esc)' : 'Full screen'}>
+            <UiIcon name={big ? 'fullscreenOff' : 'fullscreen'} size={16} />
+          </button>
+        ) : null}
+      </div>}
+      {page && writing && <span className="document-page-setup"><PageTools editor={editor} layout={{ ...layout, pageNumbers: hf.numbered }} setLayout={applySetup} part="setup" openRequest={pageSetupRequest} onRunning={eff === 'edit' && !locked ? () => void hf.write('header') : undefined} /></span>}
+      {page && writing && profileTeacher && <span className="document-citation"><CiteTool editor={editor} openRequest={citationRequest} /></span>}
+      {page && inBar(<DocumentMenuBar editor={writingIn} menus={[
+        { label: 'File', items: [
+          { label: 'Page setup…', icon: 'pageSetup', disabled: !writing, run: () => setPageSetupRequest((n) => n + 1) },
+          ...(onCitationStyle ? [{ label: 'Citation style…', icon: 'cite', run: onCitationStyle }] : []),
+          { label: 'Version history…', icon: 'history', run: history.open },
+          'sep',
+          { label: 'Download', icon: 'download', disabled: !(teacher || canDownload), items: [
+            { label: tabs.length > 1 ? 'Word document (all tabs)' : 'Word document (.docx)', icon: 'word', run: () => void downloadDocx(wholeDoc(), title, exportForRole({ ...EXPORT_DEFAULT, author: author0, space: mediaSpace || classId, style: citeStyle, layout: fullLayout }, !!teacher)) },
+            ...(tabs.length > 1 ? [{ label: 'Word document (this tab)', icon: 'word', run: () => void downloadDocx(editor.getJSON(), `${title} – ${tabs.find((t) => t.id === tabId)?.title ?? ''}`, exportForRole({ ...EXPORT_DEFAULT, author: author0, space: mediaSpace || classId, style: citeStyle, layout: fullLayout }, !!teacher)) }] : []),
+            { label: tabs.length > 1 ? 'PDF, searchable (all tabs)' : 'PDF, searchable', icon: 'pdf', run: () => void makePdf({ ...EXPORT_DEFAULT, author: author0, space: mediaSpace || classId, style: citeStyle, layout: fullLayout }) },
+            { label: 'Plain text (.txt)', icon: 'plainText', run: () => downloadText(editor.getText({ blockSeparator: '\n\n' }), title) },
+          ] },
+          { label: tabs.length > 1 ? 'Print (all tabs)' : 'Print', icon: 'print', disabled: !(teacher || canDownload), run: () => printDoc(wholeDoc(), title, exportForRole({ ...EXPORT_DEFAULT, author: author0, space: mediaSpace || classId, style: citeStyle, layout: fullLayout }, !!teacher), editor.view.dom) },
+          'sep',
+          { label: 'Document details…', icon: 'info', run: () => { const s = documentStats(editor.getJSON()); void tell(`${s.words} words, ${s.characters} characters (${s.charactersNoSpaces} without spaces), ${s.paragraphs} paragraphs. About ${s.readingMinutes} minutes to read. ${tabs.length} ${tabs.length === 1 ? 'tab' : 'tabs'}. Reference list excluded.`); } },
+        ] },
+        ...((editor: Editor): DocumentMenus => [{ label: 'Edit', items: [
+          command('undo', () => { editor.chain().focus().undo().run(); }, { disabled: !writing || !editor.can().undo() }),
+          command('redo', () => { editor.chain().focus().redo().run(); }, { disabled: !writing || !editor.can().redo() }),
+          'sep',
+          command('cut', () => void documentClipboard(editor, 'cut'), { disabled: eff !== 'edit' || editor.state.selection.empty }),
+          command('copy', () => void documentClipboard(editor, 'copy'), { disabled: viewing || editor.state.selection.empty }),
+          command('paste', () => void documentClipboard(editor, 'paste'), { disabled: !writing }),
+          command('pastePlain', () => void documentClipboard(editor, 'plain'), { disabled: !writing }),
+          'sep',
+          command('selectAll', () => { editor.chain().focus().selectAll().run(); }),
+          command('find', documentTools.openFind, { disabled: viewing }),
+          command('replace', documentTools.openReplace, { disabled: viewing }),
+          'sep',
+          command('moveUp', () => { editor.commands.focus(); moveBlock(editor, -1); }, { disabled: eff !== 'edit' || locked }),
+          command('moveDown', () => { editor.commands.focus(); moveBlock(editor, 1); }, { disabled: eff !== 'edit' || locked }),
+          ...(teacher ? ['sep' as const, { label: 'SuiteScript', icon: 'code', items: [
+            { label: tabs.length > 1 ? 'Edit this tab as SuiteScript' : 'Edit the document as SuiteScript', icon: 'code', disabled: eff !== 'edit' || locked || sourceOpen, run: editDocumentAsSuiteScript },
+            { label: 'Edit this block as SuiteScript', icon: 'code', disabled: eff !== 'edit' || locked || sourceOpen, run: editBlockAsSuiteScript },
+            command('copySuiteScript', () => { editor.commands.focus(); window.dispatchEvent(new Event('ll:copy-suitescript')); }, { disabled: viewing }),
+          ] }] : []),
+        ] },
+        { label: 'View', items: [
+          { label: 'Page layout', icon: 'pages', items: [
+            { label: 'Pages', checked: layout.paged, disabled: !writing, run: () => setLayout({ paged: true }) },
+            { label: 'Pageless', checked: !layout.paged, disabled: !writing, run: () => setLayout({ paged: false }) },
+          ] },
+          { label: 'Page colour', icon: 'pageColour', items: [
+            { label: 'Match the app', checked: paperAppearance === 'auto', run: () => choosePaper('auto') },
+            { label: 'White', checked: paperAppearance === 'white', run: () => choosePaper('white') },
+            { label: 'Black', checked: paperAppearance === 'black', run: () => choosePaper('black') },
+          ] },
+          'sep',
+          { label: 'Show tabs and outline', checked: narrow ? navOver : !navCollapsed, run: () => (narrow ? setNavOver(!navOver) : setNavCollapsed(!navCollapsed)) },
+          { label: 'Show ruler', checked: showRuler, disabled: !layout.paged, run: () => setShowRuler(!showRuler) },
+          { label: 'Show paragraph marks', checked: !!marksKey.getState(editor.state), run: () => editor.view.dispatch(editor.state.tr.setMeta(marksKey, !marksKey.getState(editor.state))) },
+          { label: 'Show comments and suggestions', checked: notesShown, run: toggleNotes },
+          ...(docked ? [{ label: 'Show side panel', checked: paneOpen, keys: ['settings', 'text', 'style', 'right-hand pane', 'format'], run: togglePane }] : []),
+          'sep',
+          { label: 'Line focus', icon: 'lineFocus', items: ([[0, 'Off'], [1, 'One line'], [3, 'Three lines'], [5, 'Five lines']] as const).map(([n, label]) => ({ label, checked: lineFocus.size === n, keys: ['reading view', 'reading ruler', 'focus', 'read slowly'], run: () => lineFocus.set(n) })) },
+          { ...command('fullscreen', () => {}), run: () => { const el = document.documentElement; if (document.fullscreenElement) void document.exitFullscreen(); else void el.requestFullscreen?.().catch(() => tell('Your browser didn’t allow full screen. Try F11.')); } },
+        ] },
+        { label: 'Insert', items: [
+          command('picture', () => pickPictures(writingIn), { disabled: !writing }),
+          insertTableItem(writingIn, 'Table', !writing),
+          command('link', () => setLinkOpen(true), { disabled: !writing || writingIn.state.selection.empty }),
+          ...(canComment && !inRunning ? [{ label: 'Comment', icon: 'comment', hint: COMMENT_KEY, disabled: !quote, run: startComment }] : []),
+          'sep',
+          { label: 'Break', icon: 'breaks', disabled: !writing || inRunning, items: [
+            command('pageBreak', () => { editor.chain().focus().insertContent({ type: 'docPageBreak' }).run(); }),
+            { label: 'Section break', icon: 'section', run: () => { if (!insertDocumentSection(editor, layout.columns)) void tell('Place the cursor in a top-level paragraph to start a new section.'); } },
+            { label: 'Landscape section from here', icon: 'landscape', run: () => { if (insertDocumentSection(editor, 1)) sectionOrientation(editor, 'landscape'); else void tell('Place the cursor in a top-level paragraph to start a landscape section.'); } },
+          ] },
+          { label: 'Header and footer', icon: 'headerFooter', disabled: viewing || locked || !page, items: [
+            { label: 'Header', icon: 'headerFooter', keys: ['running head', 'top of every page'], run: () => void hf.write('header') },
+            { label: 'Footer', icon: 'headerFooter', keys: ['bottom of every page'], run: () => void hf.write('footer') },
+            { label: 'Page numbers', icon: 'pageNumbers', keys: ['number the pages'], run: () => void hf.write('footer', true) },
+          ] },
+          { ...command('footnote', () => {}), disabled: !writing || inRunning, run: () => { editor.chain().focus().insertContent({ type: 'footnote', attrs: { text: '' } }).run(); } },
+          { label: 'Table of contents', icon: 'toc', disabled: !writing || inRunning, run: () => { editor.chain().focus().insertContent({ type: 'toc' }).run(); } },
+          { label: 'Tab', icon: 'tab', disabled: eff !== 'edit' || locked, run: () => { openTab(addTab(session.doc, undefined, tabId)); setNavCollapsed(false); } },
+          'sep',
+          { label: 'Date', icon: 'date', disabled: !writing, run: () => { writingIn.chain().focus().insertContent({ type: 'dateChip', attrs: { date: today() } }).run(); } },
+          { label: 'Person…', icon: 'person', disabled: !writing || inRunning, run: () => { personTrigger.current = null; const at = editor.view.coordsAtPos(editor.state.selection.from); setPersonAnchor({ left: at.left, top: at.top, bottom: at.bottom }); setPersonOpen(true); } },
+          { label: 'Bookmark', icon: 'bookmark', disabled: !writing || inRunning, run: () => { editor.chain().focus().insertContent({ type: 'bookmark', attrs: { id: newBookmarkId(), label: editor.state.doc.textBetween(editor.state.selection.from, editor.state.selection.to).slice(0, 80) } }).run(); } },
+          command('special', () => setCharsOpen(true), { disabled: !writing }),
+          { label: 'Horizontal line', icon: 'line', disabled: !writing, run: () => { writingIn.chain().focus().setHorizontalRule().run(); } },
+          ...(profileTeacher ? [{ label: 'Cite a source…', icon: 'cite', disabled: !writing || inRunning, run: () => setCitationRequest((n) => n + 1) }] : []),
+          'sep',
+          { label: 'Building blocks', icon: 'building', disabled: !writing || inRunning, items: BUILDING_BLOCKS.map((b) => ({ label: b.label, icon: 'building', run: () => insertBlock(editor, b.key) })) },
+          command('elements', () => setGallery({}), { disabled: !writing || inRunning }),
+        ] },
+        { label: 'Format', items: [
+          { label: 'Text', icon: 'text', disabled: !writing, items: [
+            command('bold', () => { editor.chain().focus().toggleBold().run(); }),
+            command('italic', () => { editor.chain().focus().toggleItalic().run(); }),
+            command('underline', () => { editor.chain().focus().toggleUnderline().run(); }),
+            command('strike', () => { editor.chain().focus().toggleStrike().run(); }),
+            command('superscript', () => { editor.chain().focus().toggleMark('superscript').run(); }),
+            command('subscript', () => { editor.chain().focus().toggleMark('subscript').run(); }),
+            'sep',
+            command('highlight', () => { if (editor.isActive('highlight')) editor.chain().focus().unsetMark('highlight').run(); else editor.chain().focus().setMark('highlight', { color: 'yellow' }).run(); }),
+            { label: 'Text colour', icon: 'textColour', items: textColourItems(editor) },
+            'sep',
+            { label: 'Bigger text', icon: 'text', run: () => { stepTextSize(editor, 1, layout.pt); } },
+            { label: 'Smaller text', icon: 'text', run: () => { stepTextSize(editor, -1, layout.pt); } },
+          ] },
+          { label: 'Change case', icon: 'changeCase', disabled: !writing || editor.state.selection.empty, items: ([['sentence', 'Sentence case.'], ['lower', 'lowercase'], ['upper', 'UPPERCASE'], ['title', 'Capitalise Each Word']] as const).map(([k, l]) => ({ label: l, icon: 'changeCase', run: () => { changeCase(editor, k); } })) },
+          { label: 'Paragraph styles', icon: 'styles', disabled: !writing, items: [
+            command('normalText', () => { editor.chain().focus().setParagraph().run(); }, { checked: editor.isActive('paragraph') }),
+            ...([1, 2, 3] as const).map((level) => command(`heading${level}`, () => { editor.chain().focus().setHeading({ level }).run(); }, { checked: editor.isActive('heading', { level }) })),
+            'sep' as const,
+            { label: `Update ${styleLabel()} to match`, icon: 'styles', run: () => updateStyle() },
+            { label: 'Reset paragraph styles', icon: 'resetStyles', disabled: !layout.styles || !Object.keys(layout.styles).length, run: () => setLayout({ styles: {} }) },
+          ] },
+          'sep',
+          { label: 'Paragraph…', icon: 'paragraph', disabled: !writing, keys: ['keep with next', 'keep heading', 'keep lines together', 'widow', 'orphan', 'page break before', 'indents', 'spacing', 'line and page breaks'], run: () => setParagraphOpen('indents') },
+          { label: 'Align and indent', icon: 'align', disabled: !writing, items: [
+            ...(['left', 'center', 'right', 'justify'] as const).map((a) => ({ label: a === 'center' ? 'Align centre' : a === 'justify' ? 'Justify' : 'Align ' + a, icon: 'align' + (a === 'center' ? 'Centre' : a[0].toUpperCase() + a.slice(1)), hint: keyLabel(`Mod+Shift+${{ left: 'L', center: 'E', right: 'R', justify: 'J' }[a]}`), run: () => { editor.chain().focus().setTextAlign(a).run(); } })),
+            'sep' as const,
+            { label: 'Increase indent', icon: 'indentMore', run: () => { changeIndent(editor, 1); } },
+            { label: 'Decrease indent', icon: 'indentLess', run: () => { changeIndent(editor, -1); } },
+          ] },
+          { label: 'Line and paragraph spacing', icon: 'lineSpacing', disabled: !writing, items: [
+            ...([['1', 'Single'], ['1.15', '1.15'], ['1.5', '1.5'], ['2', 'Double']] as const).map(([v, l]) => ({ label: l, checked: currentSpacing(editor).lineHeight === v, run: () => setSpacing(editor, { lineHeight: currentSpacing(editor).lineHeight === v ? null : v }) })),
+            'sep' as const,
+            { label: currentSpacing(editor).spaceBefore ? 'Remove space before paragraph' : 'Add space before paragraph', icon: 'lineSpacing', run: () => setSpacing(editor, { spaceBefore: currentSpacing(editor).spaceBefore ? null : 12 }) },
+            { label: currentSpacing(editor).spaceAfter === 0 ? 'Add space after paragraph' : 'Remove space after paragraph', icon: 'lineSpacing', run: () => setSpacing(editor, { spaceAfter: currentSpacing(editor).spaceAfter === 0 ? null : 0 }) },
+          ] },
+          { label: 'Bullets and numbering', icon: 'bulletList', disabled: !writing, items: [
+            command('bulletList', () => { editor.chain().focus().toggleBulletList().run(); }),
+            command('numberedList', () => { editor.chain().focus().toggleOrderedList().run(); }),
+            command('checklist', () => { editor.chain().focus().toggleTaskList().run(); }),
+          ] },
+          { label: 'Columns', icon: 'columns', disabled: !writing, items: [1, 2, 3].map((columns) => ({ label: `${columns} ${columns === 1 ? 'column' : 'columns'}`, checked: (Number(editor.getAttributes('docSection').columns) || layout.columns) === columns, run: () => { if (!sectionColumns(editor, columns)) setLayout({ columns }); } })) },
+          ...(currentSectionOrientation(editor) !== undefined ? [{ label: 'This section', icon: 'portrait', disabled: !writing, items: (['landscape', 'portrait', null] as const).map((v) => ({ label: v === 'landscape' ? 'Landscape' : v === 'portrait' ? 'Portrait' : 'As the document', checked: currentSectionOrientation(editor) === v, run: () => void sectionOrientation(editor, v) })) }] : []),
+          'sep',
+          command('copyFormat', documentTools.copyFormatting, { disabled: !writing }),
+          command('applyFormat', documentTools.applyFormatting, { disabled: !writing || !documentTools.hasFormatting }),
+          command('clearFormat', () => { clearTextFormatting(editor); }, { disabled: !writing }),
+        ] },
+        ])(writingIn),
+        // As in a lesson: each row is there when its tool is, and opens the same panel.
+        ...(languageRows.length && !inRunning ? [{ label: 'Language', items: languageRows }] : []),
+        { label: 'Tools', items: [
+          { label: 'Word count', icon: 'wordCount', run: () => { const s = documentStats(editor.getJSON()); void tell(`Document: ${s.words} words. Selection: ${selWords} words. ${s.characters} characters (${s.charactersNoSpaces} without spaces), ${s.paragraphs} paragraphs. About ${s.readingMinutes} minutes to read. Reference list excluded.`); } },
+          { label: isReading() ? 'Stop reading aloud' : 'Read aloud', icon: 'readAloud', run: () => { if (!readAloud(editor)) void tell('Select some text, or put the cursor where reading should start.'); } },
+          'sep',
+          { label: 'Review suggestions', icon: 'review', disabled: !sugg.length, items: [
+            { label: 'Show suggestions', icon: 'comments', run: () => showNotes() },
+            ...(canResolve ? ['sep' as const,
+              { label: `Accept all (${sugg.length})`, icon: 'accept', run: () => editor.view.dispatch(resolveAll(editor.state, true)) },
+              { label: `Reject all (${sugg.length})`, icon: 'reject', run: () => editor.view.dispatch(resolveAll(editor.state, false)) }] : []),
+          ] },
+          { label: 'Contributions', icon: 'contributions', run: () => showNotes('people') },
+          'sep',
+          { label: 'Check accessibility…', icon: 'accessibility', keys: ['alternative text', 'alt text', 'contrast', 'headings', 'screen reader'], run: a11y.open },
+        ] },
+        ...((editor: Editor): DocumentMenus => [{ label: 'Table', items: [
+          insertTableItem(editor, 'Insert table', !writing),
+          'sep',
+          ...tableItems(editor, writing),
+        ] },
+        ])(writingIn),
+        { label: 'Window', items: [
+          { label: 'New window', icon: 'newWindow', keys: ['open again', 'side by side', 'second window'], run: () => { window.open(location.href, '_blank', 'noopener'); } },
+        ] },
+      ]} oneButton={phone} help={['sep', command('help', () => window.dispatchEvent(new Event('elt-open-help')))]} />)}
+      {layout.styles && <style>{stylesCss(layout.styles, `[data-doc-styles="${docKey.replace(/[^\w-]/g, '')}"] .ProseMirror`, (c) => textColor(c) ?? c, true)}</style>}
+      {charsOpen && <SpecialChars onPick={(c) => { writingIn.chain().focus().insertContent(c).run(); }} onClose={() => setCharsOpen(false)} />}
+      {copyToast && <Toast message={copyToast} onDismiss={() => setCopyToast('')} />}
+      {personOpen && <PersonPicker anchor={personAnchor} people={Object.entries({ ...who, ...Object.fromEntries(people.filter(person => person.uid).map(person => [person.uid!, person])) }).map(([uid, person]) => ({ uid, name: person.name, color: person.color, online: people.some(current => current.uid === uid) }))} onPick={(person) => { setPersonOpen(false); const at = personTrigger.current; const insert = [{ type: 'personChip', attrs: { uid: person.uid, name: person.name, color: person.color } }, { type: 'text', text: ' ' }]; if (at !== null && at < editor.state.doc.content.size && editor.state.doc.textBetween(at, at + 1) === '@') editor.chain().focus().insertContentAt({ from: at, to: at + 1 }, insert).run(); else editor.chain().focus().insertContent(insert).run(); personTrigger.current = null; }} onClose={() => { setPersonOpen(false); personTrigger.current = null; editor.commands.focus(); }} />}
+      {page && documentTools.panel}
+      {page && !docked && a11y.panel}
+      {lineFocus.overlay}
+      {paragraphOpen && <ParagraphDialog editor={writingIn} initialTab={paragraphOpen} onClose={() => { setParagraphOpen(false); writingIn.commands.focus(); }} />}
+      {page && !docked && history.panel}
+      {page && <div className={'cd-top-back' + (paged && showRuler ? ' has-ruler' : '')} aria-hidden="true" />}
+      {writing && page && PageBar()}
+      {writing && !page && (
+        <div className="ne-bar cd-bar" role="toolbar" aria-label="Formatting">
+          {undoTools}
+          {textTools}
+          {gate('heading') !== 'hide' && (
+            <NSelect
+              className="ne-style tb-box"
+              aria-label="Paragraph style"
+              value={editor.isActive('heading', { level: 1 }) ? 'h1' : editor.isActive('heading', { level: 2 }) ? 'h2' : editor.isActive('heading', { level: 3 }) ? 'h3' : 'p'}
+              onChange={(e) => {
+                const v = e.target.value;
+                const c = editor.chain().focus();
+                (v === 'p' ? c.setParagraph() : c.setHeading({ level: Number(v.slice(1)) as 1 | 2 | 3 })).run();
+              }}
+            >
+              <option value="p">Normal text</option>
+              <option value="h1">Heading 1</option>
+              <option value="h2">Heading 2</option>
+              <option value="h3">Heading 3</option>
+            </NSelect>
+          )}
+          {listTools}
+          {alignTool}
+          {gate('table') !== 'hide' && tableTool}
+          {pictureTool}
+          {profileTeacher && <CiteTool editor={editor} />}
+          {languageTools}
+          <span style={{ flex: 1 }} />
+          <span className="tool-sep" aria-hidden="true" />
+          {commentTool}
+          {addTool}
+        </div>
+      )}
+      {!writing && canComment && (
+        <div className="ne-bar cd-bar">
+          <span className="hint">Select text, then add a comment.</span>
+          <span style={{ flex: 1 }} />
+          <button type="button" className="btn small-btn" disabled={!quote} onClick={startComment}>
+            <UiIcon name="discuss" size={14} /> Comment
+          </button>
+        </div>
+      )}
+      {flags.lock && (
+        <div className={'cd-lockbar' + (teacher ? ' for-teacher' : '')} role="status">
+          <UiIcon name="lock" size={16} />
+          {teacher ? (
+            <span>
+              <b>Locked.</b> Learners can read it but can’t change it. You can still edit.
+            </span>
+          ) : (
+            <span>
+              <b>Your teacher has locked this document.</b> You can read it, but not change it for now.
+            </span>
+          )}
+        </div>
+      )}
+      {saveStatus === 'error' ? <div className="cd-save-status error" role="status">Changes are still on this device. <button type="button" className="btn small-btn" onClick={() => session.provider.retrySave()}>Retry save</button></div>
+        : saveStatus === 'pending' && offline && <div className="cd-save-status" role="status">You’re offline. Your changes are on this device and save when you’re back.</div>}
+      {inPanes(<div className={'cd-main' + (page && (docked || !showSide) ? ' no-side' : '') + (page ? ' has-nav' + (navCollapsed || narrow ? ' nav-collapsed' : '') : '')}>
+        {narrow && navOver && <div className="cd-scrim" onClick={() => setNavOver(false)} />}
+        {page && (!narrow || navOver) && <DocNav doc={session.doc} tabs={tabs} current={tabId} onTab={(id) => (openTab(id), setNavOver(false))} heads={heads} onHeading={(i) => (goHeading(heads[i], i), setNavOver(false))} bookmarks={bookmarksOf(editor.state.doc)} onBookmark={(id) => (goBookmark(id), setNavOver(false))} canEdit={eff === 'edit' && !locked} collapsed={!narrow && navCollapsed} onCollapse={(v) => (narrow ? setNavOver(!v) : setNavCollapsed(v))} />}
+        <div className={'cd-page' + (paged ? ' pg-on' : '')} onMouseDown={writing && !viewing && !sourceOpen && !inRunning ? (e) => clickOnPage(editor, e) : undefined}>
+          {!page && <DocTabStrip tabs={tabs} current={tabId} onTab={openTab} />}
+          {!page && heads.length > 0 && (
+            <div className={'cd-toc' + (toc ? ' open' : '')}>
+              <button type="button" className="cd-toc-btn" onClick={() => setToc((v) => !v)} aria-expanded={toc} aria-label={toc ? 'Hide the contents' : 'Show the contents'} data-tip={toc ? 'Hide the contents' : 'Contents'}>
+                <Glyph icon="toc" size={16} />
+              </button>
+              {toc && (
+                <nav className="cd-toc-list" aria-label="Contents">
+                  <b>Contents</b>
+                  {heads.map((h, i) => (
+                    <button key={i} type="button" className={'l' + Math.min(3, h.level)} onClick={() => goHeading(h, i)}>
+                      {h.text}
+                    </button>
+                  ))}
+                </nav>
+              )}
+            </div>
+          )}
+          {!synced && <span className="cd-sync">Opening the document…</span>}
+          <OlderCopyBanner editor={editor} aw={session.provider.awareness} />
+          <EditorClassContext.Provider value={{ classId: mediaSpace || classId, classmates: [] }}>
+            {(() => {
+              const hostEl = (
+                <div className={'editor-host' + (page ? ' cd-host' : '') + (paged ? ' pg-host' : '')} ref={setHost} hidden={viewing || sourceOpen} data-doc-styles={docKey.replace(/[^\w-]/g, '')}>
+                  <EditorContent editor={editor} className={page ? 'doc cd-doc' : undefined} />
+                  {writing && !sourceOpen && !inRunning && <BlockHandles editor={editor} host={host} space={classId} elements={(type) => hasElementBar(type, DOC_OWN_TOOLS)} />}
+                  {writing && !sourceOpen && !inRunning && <ElementBar editor={editor} host={host} space={classId} skip={DOC_OWN_TOOLS} />}
+                  {writing && !sourceOpen && !inRunning && <TableHandles editor={editor} host={host} />}
+                  {writing && !sourceOpen && !inRunning && <TableInsert editor={editor} host={host} />}
+                </div>
+              );
+              const contents = <>
+                {viewing && <div className={'cd-view' + (page ? ' doc cd-doc' : ' doc')} ref={setViewEl}>
+                  <TaskRenderer content={viewDoc} responses={viewResp} onChange={(id, r) => setViewResp((x) => ({ ...x, [id]: r }))} classId={classId} />
+                </div>}
+                {hostEl}
+                {sourceOpen && <SuiteScriptSourceEditor
+                  editor={editor}
+                  labels={SUITE_TYPES}
+                  commands={sourceScope.current?.whole ? docCmds : []}
+                  textOnly={!sourceScope.current?.whole}
+                  title={sourceScope.current?.whole ? (tabs.length > 1 ? 'This tab' : 'Whole document') : 'Document block'}
+                  referenceDestination={classId ? { mode: 'class', classId } : { mode: 'private' }}
+                  loadSource={async () => {
+                    const scope = sourceScope.current;
+                    if (!scope || scope.baseline !== JSON.stringify(editor.getJSON())) throw new Error('The document changed. Reopen this block to see the latest text.');
+                    const nodes = editor.state.doc.content.cut(scope.from, scope.to).toJSON() as JSONContent[];
+                    const ready = await suiteScriptCopyNodes(nodes, me.uid, mediaSpace || classId);
+                    if (scope.baseline !== JSON.stringify(editor.getJSON())) throw new Error('The document changed while SuiteScript was opening. Reopen this block.');
+                    return toSuiteScript(ready, SUITE_TYPES);
+                  }}
+                  prepareContent={async parsed => {
+                    assertSharedSuiteScriptSafe(parsed);
+                    const resolved = await resolveSuiteScriptContent(parsed, classId ? { mode: 'class', classId } : { mode: 'private' });
+                    assertSharedSuiteScriptSafe(resolved.content);
+                    return { content: resolved.content.length ? resolved.content : [{ type: 'paragraph' }], warnings: resolved.warnings };
+                  }}
+                  applyContent={content => {
+                    const scope = sourceScope.current;
+                    if (!scope || scope.baseline !== JSON.stringify(editor.getJSON())) throw new Error('Someone changed this document while you were editing. Copy your SuiteScript, reopen the block and try again.');
+                    const fragment = Fragment.fromArray(content.map(node => editor.schema.nodeFromJSON(node)));
+                    const transaction = editor.state.tr.replaceWith(scope.from, scope.to, fragment);
+                    transaction.doc.check();
+                    editor.view.dispatch(transaction);
+                    sourceScope.current = { from: scope.from, to: scope.from + fragment.size, baseline: JSON.stringify(editor.getJSON()) };
+                  }}
+                  onClose={() => { sourceScope.current = null; setSourceOpen(false); window.requestAnimationFrame(() => editor.commands.focus()); }}
+                />}
+              </>;
+              return (
+                <Paper hf={hf} sized={!!layout.sized && !phone} editor={editor} layout={layout} appearance={paperAppearance} paged={paged} ruler={showRuler} onMargins={eff === 'edit' && !locked ? (m) => setLayout({ margin: m }) : undefined} onTabs={eff === 'edit' && !locked ? (t) => setLayout({ tabs: t }) : undefined}>
+                  {contents}
+                </Paper>
+              );
+            })()}
+            {page && teacher && <AnswerKey editor={editor} />}
+          </EditorClassContext.Provider>
+        </div>
+        {canComment && !inRunning && <MarginComment editor={editor} onComment={startComment} />}
+        {(activeComment || hoverComment) && <style>{[activeComment, hoverComment].filter(Boolean).map((id) => `.cm-mark[data-comment="${String(id).replace(/[^\w-]/g, '')}"]`).join(',')}{'{ background: color-mix(in srgb, var(--accent) 30%, transparent) !important; box-shadow: 0 2px 0 var(--accent); }'}</style>}
+        {inRunning && (docked || hf.pane) && <RunningPane hf={hf} docked={docked} />}
+        {page && <ElementPaneOpener open={docked && writing && (!paneOpen || !!paneFront) ? openPane : null} floats={!docked && !showSide && !narrow && !history.isOpen && !inRunning} />}
+        {/* In a narrower window, and in a class document inside a lesson, the comments stand by themselves. */}
+        {(!page || (!docked && showSide)) && <aside className={'cd-side' + (side === 'none' && !sugg.length && !open.length ? ' empty' : '')}>
+          <ElementTabs first="Comments" off={!page || narrow}>
+          {page && narrow && <button type="button" className="win-btn cd-side-x" aria-label="Close comments and suggestions" onClick={() => (setSide('none'), setDraft(null))}><UiIcon name="close" size={17} /></button>}
+          {commentsBody()}
           </ElementTabs>
         </aside>}
-      </div>
+      </div>)}
       <EditorClassContext.Provider value={{ classId: mediaSpace || classId, classmates: [] }}>
         <DefinitionPop editor={editor} open={defOpen} onClose={() => setDefOpen(false)} />
       </EditorClassContext.Provider>
@@ -1485,12 +1525,6 @@ function DownloadMenu({ onExport, teacher, size }: { size?: number; onExport: (k
 
 // Someone in the document: who they are, and a message to them.
 // Paragraph styles, each shown as it looks.
-const STYLES = [
-  { k: 'p', label: 'Body', cls: 'sm-p' },
-  { k: 'h1', label: 'Heading 1', cls: 'sm-h1' },
-  { k: 'h2', label: 'Heading 2', cls: 'sm-h2' },
-  { k: 'h3', label: 'Heading 3', cls: 'sm-h3' },
-] as const;
 function StyleMenu({ editor }: { editor: Editor }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLSpanElement>(null);
@@ -1505,9 +1539,8 @@ function StyleMenu({ editor }: { editor: Editor }) {
     return () => (document.removeEventListener('mousedown', away), document.removeEventListener('keydown', esc, true));
   }, [open, editor]);
   const cur = editor.isActive('heading', { level: 1 }) ? 'h1' : editor.isActive('heading', { level: 2 }) ? 'h2' : editor.isActive('heading', { level: 3 }) ? 'h3' : 'p';
-  const pick = (k: string) => {
-    const c = editor.chain().focus();
-    (k === 'p' ? c.setParagraph() : c.setHeading({ level: Number(k.slice(1)) as 1 | 2 | 3 })).run();
+  const pick = (k: (typeof STYLES)[number]['k']) => {
+    setTextStyle(editor, k);
     setOpen(false);
   };
   return (

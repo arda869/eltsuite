@@ -1,0 +1,20 @@
+/* The Text tab of a document's pane (TextPane.tsx). Rows are 36 px, small buttons 30 px, in the pane's width. */
+.text-pane-none { padding: 16px; }
+.text-styles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.text-style { box-sizing: border-box; height: 44px; padding: 0 8px; overflow: hidden; border: 1px solid var(--hair-strong); border-radius: 8px; background: var(--paper); color: var(--ink); text-align: left; white-space: nowrap; cursor: pointer; }
+.text-style > span { line-height: 1.1; }
+.text-style:hover { background: var(--surface); }
+.text-style.on { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, var(--paper)); box-shadow: inset 0 0 0 1px var(--accent); }
+.text-tools { display: flex; align-items: center; gap: 2px; height: 36px; box-sizing: border-box; padding: 2px; border-radius: 8px; background: var(--surface); }
+.text-tools .tool { flex: 1 1 0; display: inline-grid; place-items: center; box-sizing: border-box; min-width: 0; height: 32px; min-height: 0; padding: 0; border-radius: 6px; }
+.text-tools .tool:hover { background: color-mix(in srgb, var(--paper) 60%, transparent); }
+.text-tools .tool.on { background: var(--paper); color: var(--accent-text, var(--ink)); box-shadow: 0 1px 2px rgba(51, 48, 44, .16); }
+.text-pane .pg-fonts { display: grid; grid-template-columns: minmax(0, 1fr) 108px; gap: 8px; }
+.text-pane .pg-fonts .pg-font { width: 100%; max-width: none; }
+html:root .text-pane .pg-fonts .pg-size-controls { box-sizing: border-box; height: 36px; border: 1px solid var(--hair-strong); border-radius: 8px; background: var(--paper); }
+html:root .text-pane .pg-fonts .pg-size-controls > button { flex: none; width: 28px; }
+html:root .text-pane .pg-fonts .pg-size-controls > input { flex: 1; width: 100%; }
+.text-pane .el-swatches .hl-swatches { display: flex; flex-wrap: wrap; gap: 8px; }
+.text-pane .el-swatches :is(.hl-sw, .hl-none, .tc-sw) { width: 24px; height: 24px; }
+.text-pane .custom-colour { gap: 4px; }
+html:root .text-pane .pg-fonts :is(.pg-font, .pg-size-controls) { margin: 0; }

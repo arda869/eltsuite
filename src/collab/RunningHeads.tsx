@@ -9,7 +9,7 @@ import { cleanPastedHTML } from '../editor/pasteClean';
 import { useEditorKeys } from '../editor/editorKeys';
 import { ElementBar } from '../editor/ElementBar';
 import { elementKinds } from '../editor/elementKinds';
-import { elementTab, frontElementTab } from '../editor/elementTab';
+import { elementTab, frontElementTab, useElementTab } from '../editor/elementTab';
 import { TableHandles } from '../editor/TableHandles';
 import { TableInsert } from '../editor/TableInsert';
 import { newId } from '../lib/tasks';
@@ -48,6 +48,8 @@ export function useRunningHeads({ session, layout, setLayout, body, canEdit, den
   // The panel takes some of the page's width, so the page changes size: what you are writing stays where it is.
   const held = useRef<{ top: number; until: number } | null>(null);
   const setPane = (on: boolean) => { const el = document.querySelector('.pg-hf-edit > .pg-hf'); held.current = el ? { top: el.getBoundingClientRect().top, until: Date.now() + 1500 } : null; setPaneOpen(on); };
+  // The options are a tab of the pane at the right: it opens for them. With no pane (a narrow screen) they are a panel.
+  const showOptions = () => { const t = elementTab(); if (t.host || t.open) { frontElementTab(true); t.open?.(); } else setPane(true); };
   const [editor, setEditor] = useState<Editor | null>(null);
   const [request, setRequest] = useState<Request | null>(null);
   const [heights, setHeights] = useState<Record<string, number>>({});
@@ -92,7 +94,7 @@ export function useRunningHeads({ session, layout, setLayout, body, canEdit, den
   };
   // The page number asked for, once the footer is there to put it in.
   const wantsNumber = useRef(false);
-  useEffect(() => { if (request?.number) { wantsNumber.current = true; setPane(true); } }, [request]);
+  useEffect(() => { if (request?.number) { wantsNumber.current = true; showOptions(); } }, [request]);
   useEffect(() => {
     if (!editor || at?.part !== request?.part || !wantsNumber.current) return;
     wantsNumber.current = false;
@@ -138,7 +140,7 @@ export function useRunningHeads({ session, layout, setLayout, body, canEdit, den
     setLayout({ ...rest, hfRich: true, headerDistance: headerDistance(l), footerDistance: footerDistance(l), pageNumberStart: startOf(l), numberFormat: l.numberFormat ?? 'n', firstDifferent: !!l.firstDifferent, evenDifferent: !!l.evenDifferent });
     replaceRunning(doc, next);
   };
-  return { doc, session, layout, setLayout, running, ctx, canEdit, denied, at, setAt, start, close, write, request, pane, setPane, editor, setEditor, held, setHeight, pages, setPages, pageRun, count, keyAt, box, shape, setNumbered, setSame, restore, numbered: isNumbered(running), me, color, space, point, distance: { header: headerDistance(layout), footer: footerDistance(layout) } };
+  return { doc, session, layout, setLayout, running, ctx, canEdit, denied, at, setAt, start, close, write, request, pane, setPane, showOptions, editor, setEditor, held, setHeight, pages, setPages, pageRun, count, keyAt, box, shape, setNumbered, setSame, restore, numbered: isNumbered(running), me, color, space, point, distance: { header: headerDistance(layout), footer: footerDistance(layout) } };
 }
 
 // ------------------------------------------------------------------ a header or footer to read
@@ -217,7 +219,7 @@ function Measured({ children, onHeight, live }: { children: React.ReactNode; onH
 // A table is set up as it is in the text (its handles, its settings); everything else is plain writing here.
 const notTables = () => elementKinds().map(([type]) => type).filter((type) => type !== 'table');
 // What scrolls the page: the document's own window, or the whole page.
-function scrollerOf(el: Element): Element {
+export function scrollerOf(el: Element): Element {
   for (let x = el.parentElement; x && x !== document.body; x = x.parentElement) if (/auto|scroll/.test(getComputedStyle(x).overflowY) && x.scrollHeight > x.clientHeight) return x;
   return document.scrollingElement ?? document.documentElement;
 }
@@ -278,7 +280,7 @@ function RunningEditor({ hf, field, page, part, stride, size, side, zoom }: { hf
     setFieldValues(editor, { ...Object.fromEntries(FIELDS.map((f) => [f.k, fieldText(f.k, layout, page, count, ctx)])), logo: ctx.logo?.url ?? '' });
     window.dispatchEvent(new Event('doc-tabs-changed'));
   }, [editor, layout, page, count, ctx]);
-  const wrap = useRef<HTMLDivElement>(null), [host, setHost] = useState<HTMLElement | null>(null);
+  const tab = useElementTab(), wrap = useRef<HTMLDivElement>(null), [host, setHost] = useState<HTMLElement | null>(null);
   const hold = useCallback((el: HTMLDivElement | null) => { (wrap as { current: HTMLDivElement | null }).current = el; setHost(el); }, []);
   const plain = useMemo(notTables, []);
   useLayoutEffect(() => {
@@ -312,7 +314,7 @@ function RunningEditor({ hf, field, page, part, stride, size, side, zoom }: { hf
           <span className="pg-run-tag">{runLabel(layout, part, page, run.own[part] ? run.section : -1)}</span>
           <span className="pg-run-acts">
             <button type="button" className="btn small-btn" onClick={() => editor && insertFields(editor, ['page'])}><Glyph icon="pageNumbers" size={15} /> Page number</button>
-            <button type="button" className="btn small-btn" aria-expanded={hf.pane} onClick={() => { const t = elementTab(); if (hf.pane && t.host && !t.front) frontElementTab(true); else hf.setPane(!hf.pane); }}><Glyph icon="headerFooter" size={15} /> Options</button>
+            <button type="button" className="btn small-btn" aria-expanded={tab.host ? tab.front : hf.pane} onClick={() => (hf.pane && !tab.host ? hf.setPane(false) : hf.showOptions())}><Glyph icon="headerFooter" size={15} /> Options</button>
           </span>
         </div>
       </div>
