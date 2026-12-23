@@ -17,8 +17,8 @@ import { app, db, rtdb } from '../lib/firebase';
 // `shown` on a section and a page is one yes or no, kept by whoever changes it: learners can only ask for what
 // is shown, so the title of a hidden page never reaches them.
 
-export type Section = { id: string; title: string; itemId?: string | null; colour?: number | null; order: number; hidden?: boolean; shown: boolean; by: string; at: number; deletedAt?: number | null };
-export type Page = { id: string; sid: string; title: string; order: number; level: number; hidden?: boolean; locked?: boolean; shown: boolean; by: string; byName: string; at: number; deletedAt?: number | null; deletedBy?: string };
+export type Section = { id: string; title: string; itemId?: string | null; colour?: number | null; order: number; hidden?: boolean; shown: boolean; by: string; at: number; deletedAt?: number | null; purgeRequestedAt?: number };
+export type Page = { id: string; sid: string; title: string; order: number; level: number; hidden?: boolean; locked?: boolean; shown: boolean; by: string; byName: string; at: number; deletedAt?: number | null; deletedBy?: string; purgeRequestedAt?: number };
 export type Lesson = { id: string; title: string; order: number; hidden?: boolean };
 export type Me = { uid: string; name: string; teacher: boolean };
 /** A section as the list shows it: a lesson nobody has written in yet has no record. */
@@ -30,6 +30,8 @@ export const COLOURS = [
 ];
 export const colourOf = (n: number) => COLOURS[((n % COLOURS.length) + COLOURS.length) % COLOURS.length].c;
 export const DEEPEST = 2;
+export const DAYS_KEPT = 30;
+export const daysLeft = (at: number) => Math.max(0, DAYS_KEPT - Math.floor((Date.now() - at) / 864e5));
 export const lessonSection = (itemId: string) => `l-${itemId}`;
 export const pageKey = (classId: string, pid: string) => `notebookPages/${classId}/${pid}`;
 export const newKey = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
@@ -70,7 +72,8 @@ export function useNotebookAccess(classId: string, uid: string) {
   return state;
 }
 
-export type Tree = { sections: Section[]; pages: Page[]; hiddenSections: Record<string, boolean>; loaded: boolean };
+const inBin = (x: Section | Page) => !!x.deletedAt && !x.purgeRequestedAt && daysLeft(x.deletedAt) > 0;
+export type Tree = { sections: Section[]; pages: Page[]; hiddenSections: Record<string, boolean>; bin: { sections: Section[]; pages: Page[] }; loaded: boolean };
 export function useTree(classId: string, teacher: boolean, ready: boolean): Tree {
   const [s, setS] = useState<Section[] | null>(null);
   const [p, setP] = useState<Page[] | null>(null);
@@ -86,6 +89,7 @@ export function useTree(classId: string, teacher: boolean, ready: boolean): Tree
   }, [classId, teacher, ready]);
   return useMemo(() => ({
     sections: (s ?? []).filter((x) => !x.deletedAt), pages: (p ?? []).filter((x) => !x.deletedAt).sort((x, y) => x.order - y.order),
+    bin: { sections: (s ?? []).filter(inBin), pages: (p ?? []).filter(inBin).sort((x, y) => x.order - y.order) },
     hiddenSections: Object.fromEntries(Object.entries(flags ?? {}).filter(([, v]) => v?.h).map(([k]) => [k, true])), loaded: !!s && !!p && !!flags,
   }), [s, p, flags]);
 }
@@ -155,6 +159,22 @@ export async function deletePage(c: string, me: Me, p: Page) {
 export async function restorePage(c: string, p: Page, sectionShown: boolean) {
   void set(flag(c, `p/${p.id}/d`), null).catch(say('page flag'));
   await updateDoc(pageRef(c, p.id), { deletedAt: null, shown: !p.hidden && sectionShown });
+}
+
+/** A section comes back with the pages that went with it. */
+export async function restoreSection(c: string, s: Section, own: Page[]) {
+  const shown = !s.hidden, b = writeBatch(db);
+  b.update(sectionRef(c, s.id), { deletedAt: null, shown });
+  for (const p of own) b.update(pageRef(c, p.id), { deletedAt: null, shown: shown && !p.hidden });
+  await b.commit();
+  if (shown) await set(flag(c, `s/${s.id}/h`), null);
+}
+/** For good, at the clean-up's next run (scripts/file-bin-cleanup.mjs). */
+export async function purgePages(c: string, list: Page[], s?: Section) {
+  const b = writeBatch(db), at = Date.now();
+  for (const p of list) b.update(pageRef(c, p.id), { purgeRequestedAt: at });
+  if (s) b.update(sectionRef(c, s.id), { purgeRequestedAt: at });
+  await b.commit();
 }
 
 /** Puts a page, and the sub-pages under it, before another page of its section (or last). */

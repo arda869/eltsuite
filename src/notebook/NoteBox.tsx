@@ -18,9 +18,9 @@ export type NoteUser = { name: string; color: string; uid: string };
 const OWN_TOOLS = ['table', 'orderedList'] as const;
 
 /** One note: a shared text in a box that moves by its top edge and is made wider by its side. */
-export const NoteBox = memo(function NoteBox({ page, item, user, writes, mayMove, active, selected, others, dx, dy, w, fresh, space, onEditor, onHeight, onMove, onWiden, onKey, onLink, onPictures }: {
+export const NoteBox = memo(function NoteBox({ page, item, user, writes, mayMove, active, selected, others, dx, dy, w, fresh, space, hint, onEditor, onHeight, onMove, onWiden, onKey, onLink, onPictures }: {
   page: PageDoc; item: NoteItem; user: NoteUser; writes: boolean; mayMove: boolean; active: boolean; selected: boolean; others: Person[];
-  dx: number; dy: number; w: number; fresh: boolean; space: string;
+  dx: number; dy: number; w: number; fresh: boolean; space: string; hint: string;
   onEditor: (id: string, e: Editor) => void; onHeight: (id: string, h: number) => void; onMove: (e: RPointer, id: string) => void; onWiden: (e: RPointer, id: string) => void;
   onKey: (e: React.KeyboardEvent, id: string) => void; onLink: () => void; onPictures: (files: File[], id: string) => void;
 }) {
@@ -73,7 +73,7 @@ export const NoteBox = memo(function NoteBox({ page, item, user, writes, mayMove
   return (
     <div ref={box} data-note={item.id} className={'cnb-note' + (active ? ' is-active' : '') + (selected ? ' is-selected' : '') + (empty ? ' is-empty' : '') + (who ? ' is-others' : '') + (mayMove ? '' : ' is-fixed')}
       style={{ left: item.x, top: item.y, width: w, transform: dx || dy ? `translate(${dx}px, ${dy}px)` : undefined, ['--who' as string]: who?.color }}>
-      {mayMove && <button type="button" className="cnb-grip" aria-label="Move this note" data-tip="Drag to move. Click to select." onPointerDown={(e) => onMove(e, item.id)} onKeyDown={(e) => onKey(e, item.id)} />}
+      {mayMove && <button type="button" className="cnb-grip" aria-label="Move this note" aria-describedby={hint} data-tip="Drag to move. Click to select." onPointerDown={(e) => onMove(e, item.id)} onKeyDown={(e) => onKey(e, item.id)} />}
       {who && <span className="cnb-who">{others.map((o) => o.name.split(' ')[0]).join(', ')}</span>}
       <div className="editor-host cnb-host" ref={setHost}>
         <EditorContent editor={editor} className="doc" />

@@ -45,3 +45,6 @@ export async function liveActivityBytes(classRef){
   }
   return bytes;
 }
+
+/** The pictures on a class notebook's pages. The rules check the size each one gives. */
+export const notebookBytes = async (ref) => (await ref.collection('nbMedia').select('size').get()).docs.reduce((n, d) => n + (Number(d.get('size')) || 0), 0);

@@ -1,6 +1,8 @@
 // The class notebook inside a lesson, in a real browser against stand-ins for Firebase: the button, learners
 // following the teacher there and back, the teacher's pointer, and others' cursors and selected text.
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { chromium } from 'playwright';
 
 const BASE = process.env.SMOKE_BASE_URL || 'http://localhost:5980', SHOTS = process.env.SHOTS;
@@ -14,6 +16,13 @@ async function open(context, path) {
   await p.waitForFunction(() => window.__mockDone, null, { timeout: 60000 });
   return p;
 }
+const axeJs = readFileSync(createRequire(import.meta.url).resolve('axe-core/axe.min.js'), 'utf8');
+const axe = async (p, name) => {
+  await p.addScriptTag({ content: axeJs });
+  await p.waitForTimeout(400);
+  const bad = await p.evaluate(async () => (await window.axe.run(document, { resultTypes: ['violations'], runOnly: ['wcag2a', 'wcag2aa'] })).violations.map((v) => `${v.id}: ${v.nodes.slice(0, 4).map((n) => n.target.join(' ')).join(', ')}`));
+  assert.deepEqual(bad, [], name);
+};
 const shot = async (p, name) => { if (SHOTS) { await p.bringToFront(); await p.waitForTimeout(400); await p.screenshot({ path: `${SHOTS}/${name}.png` }); } };
 try {
   const context = await browser.newContext({ viewport: { width: 1360, height: 860 }, deviceScaleFactor: SHOTS ? 2 : 1 });
@@ -40,10 +49,26 @@ try {
   await t.waitForFunction(() => document.querySelectorAll('.cnb-page').length === 2);
   await t.locator('.cnb-page').first().click();
   await t.locator('.cnb-note', { hasText: 'Rome' }).waitFor();
+  // The pane at the right has the page's settings, not the task's, and no task looks open.
+  const pane = t.getByRole('complementary', { name: 'Page settings' });
+  await pane.getByRole('heading', { name: 'Who can write' }).waitFor();
+  assert.equal(await t.getByText('Interaction', { exact: true }).count(), 0);
+  assert.equal(await t.locator('.task-list .task-row.on').count(), 0);
+  await pane.getByRole('button', { name: 'Ruled lines' }).click();
+  await t.locator('.cnb-sheet.is-ruled').waitFor();
+  await pane.getByRole('button', { name: 'Who can write: Everyone' }).click();
+  await t.getByRole('option', { name: /Only teachers/ }).click();
+  await t.locator('.cnb-page', { hasText: 'Learners can only read' }).waitFor();
+  await pane.getByRole('button', { name: 'Who can write: Only teachers' }).click();
+  await t.getByRole('option', { name: /Everyone/ }).click();
+  await t.locator('.cnb-page', { hasText: 'Learners can only read' }).waitFor({ state: 'detached' });
+  await axe(t, 'The notebook in a lesson, teacher');
   await shot(t, 'lesson-editing');
   await t.getByRole('button', { name: 'Back to the task' }).last().click();
   assert.equal(await t.locator('main.task-frame').getAttribute('data-same'), 'yes', 'the task was never taken away');
   assert.ok(await t.locator('main.task-frame').isVisible());
+  await t.waitForFunction(() => document.activeElement?.classList.contains('cnb-open'));
+  assert.equal(await t.locator('.task-list .task-row.on').count(), 1);
 
   // A learner opens it from their lesson.
   const m = await open(context, `/learn/${itemId}?as=Mia`);
@@ -67,6 +92,10 @@ try {
   // Syncing: they come to the same page, go from page to page with the teacher, and back to the task.
   await sync.click();
   await m.locator('.cnb-note', { hasText: 'Rome' }).waitFor();
+  await t.getByRole('heading', { name: 'This page' }).waitFor();
+  assert.equal(await t.getByText('This task has no questions.').count(), 0);
+  await m.getByText(/^Your teacher moved the class to the page/).waitFor({ state: 'attached' });
+  await axe(m, 'The notebook in a lesson, learner');
   await shot(t, 'follow-teacher'); await shot(m, 'follow-learner');
   await t.bringToFront(); await t.locator('.cnb-page').nth(1).click();
   await m.waitForFunction(() => document.querySelectorAll('.cnb-page')[1]?.classList.contains('on') && !document.querySelector('.cnb-note'));

@@ -1,11 +1,10 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import type { Editor } from '@tiptap/react';
 import { Chevron } from '../components/Chevron';
 import { Glyph } from '../components/CommandIcons';
 import { openMenuAt, type MenuItem } from '../components/ContextMenu';
 import { ToolButton } from '../components/ToolButton';
 import { UiIcon } from '../components/UiIcon';
-import { PAGE_COLOURS } from '../collab/documentLayout';
 import { HighlightTool } from '../editor/Highlight';
 import { IconTool } from '../editor/Icons';
 import { ProsodyTool } from '../editor/Prosody';
@@ -13,10 +12,10 @@ import { SymbolTool } from '../editor/Symbols';
 import { TextColorTool } from '../editor/TextColor';
 import { EDITOR_COMMANDS, commandName, commandTip, type EditorCommandId } from '../lib/editorCommands';
 import { useToolGate } from '../lib/toolbarPrefs';
-import { useDismiss } from '../lib/useDismiss';
 import { NbIcon } from './icons';
+import { arrows } from './PageSettings';
 import { TAGS, setTag, tagNow } from './noteText';
-import { useLook, useUndo, type PageDoc, type ShapeKind } from './pageDoc';
+import { useUndo, type PageDoc, type ShapeKind } from './pageDoc';
 import { INKS, MARKERS, MARKER_SIZES, PEN_SIZES, inkColour, type Tool } from './tools';
 
 export type BarTab = 'home' | 'insert' | 'draw' | 'view';
@@ -25,9 +24,9 @@ const SHAPES: { f: ShapeKind; label: string }[] = [{ f: 'line', label: 'Line' },
 const STYLES: [string, string, 1 | 2 | 3 | 0][] = [['Text', 'text', 0], ['Heading 1', 'heading', 1], ['Heading 2', 'heading', 2], ['Heading 3', 'heading', 3]];
 
 /** The notebook's bar: four groups of tools, one row at a time. `end`: what stays at the right of the tabs. */
-export function NotebookBar({ page, editor, writes, tool, setTool, tab, setTab, zoom, setZoom, onFit, onNote, onPicture, onDefinition, onLink, points, start, end }: {
+export function NotebookBar({ page, editor, writes, tool, setTool, tab, setTab, zoom, setZoom, onFit, onNote, onPicture, onDefinition, onLink, points, settings, start, end }: {
   page: PageDoc | null; editor: Editor | null; writes: boolean; tool: Tool; setTool: (t: Tool) => void; tab: BarTab; setTab: (t: BarTab) => void;
-  zoom: number; setZoom: (z: number) => void; onFit: () => void; onNote: () => void; onPicture: () => void; onDefinition: () => void; onLink: () => void; /** They may point (teachers). */ points?: boolean; start?: ReactNode; end?: ReactNode;
+  zoom: number; setZoom: (z: number) => void; onFit: () => void; onNote: () => void; onPicture: () => void; onDefinition: () => void; onLink: () => void; /** They may point (teachers). */ points?: boolean; /** The page's settings, in the pane at the right. */ settings?: { open: boolean; toggle: () => void }; start?: ReactNode; end?: ReactNode;
 }) {
   const [, tick] = useState(0);
   useEffect(() => {
@@ -44,8 +43,14 @@ export function NotebookBar({ page, editor, writes, tool, setTool, tab, setTab, 
     <div className="cnb-bar">
       <div className="cnb-bar-top">
         {start}
-        <div className="cnb-tabs" role="tablist" aria-label="Tools">
-          {shown.map(([k, label]) => <button key={k} type="button" role="tab" id={`cnb-tab-${k}`} aria-selected={on === k} aria-controls="cnb-tools" className={on === k ? 'on' : ''} onClick={() => pick(k)}>{label}</button>)}
+        <div className="cnb-tabs" role="tablist" aria-label="Tools" onKeyDown={(ev) => {
+          const step = ev.key === 'ArrowRight' ? 1 : ev.key === 'ArrowLeft' ? -1 : 0, i = shown.findIndex(([k]) => k === on);
+          if (!step) return;
+          ev.preventDefault();
+          const next = shown[(i + step + shown.length) % shown.length][0];
+          pick(next); document.getElementById(`cnb-tab-${next}`)?.focus();
+        }}>
+          {shown.map(([k, label]) => <button key={k} type="button" role="tab" id={`cnb-tab-${k}`} aria-selected={on === k} tabIndex={on === k ? 0 : -1} aria-controls="cnb-tools" className={on === k ? 'on' : ''} onClick={() => pick(k)}>{label}</button>)}
         </div>
         <span className="cnb-bar-end">
           {end}
@@ -57,7 +62,7 @@ export function NotebookBar({ page, editor, writes, tool, setTool, tab, setTab, 
         {on === 'home' && <HomeTools e={e} onDefinition={onDefinition} onNote={onNote} />}
         {on === 'insert' && <InsertTools e={e} page={page} onNote={onNote} onPicture={onPicture} onLink={onLink} />}
         {on === 'draw' && <DrawTools tool={tool} setTool={setTool} />}
-        {on === 'view' && page && <ViewTools page={page} writes={writes} zoom={zoom} setZoom={setZoom} onFit={onFit} />}
+        {on === 'view' && page && <ViewTools settings={settings} zoom={zoom} setZoom={setZoom} onFit={onFit} />}
       </div>
     </div>
   );
@@ -155,11 +160,11 @@ function DrawTools({ tool, setTool }: { tool: Tool; setTool: (t: Tool) => void }
     </span>
     {has && <>
       <Sep />
-      <span className="cnb-g" role="radiogroup" aria-label="Colour">
-        {colours.map((c) => <button key={c.k} type="button" role="radio" className="cnb-dot" aria-checked={tool.c === c.k} aria-label={c.label} data-tip={c.label} style={{ ['--c' as string]: inkColour(c.k) }} onClick={() => set(c.k)} />)}
+      <span className="cnb-g" role="radiogroup" aria-label="Colour" onKeyDown={arrows}>
+        {colours.map((c) => <button key={c.k} type="button" role="radio" className="cnb-dot" aria-checked={tool.c === c.k} tabIndex={tool.c === c.k ? 0 : -1} aria-label={c.label} data-tip={c.label} style={{ ['--c' as string]: inkColour(c.k) }} onClick={() => set(c.k)} />)}
       </span>
-      <span className="cnb-g" role="radiogroup" aria-label="Thickness">
-        {sizes.map((z, i) => <button key={z.s} type="button" role="radio" className="tool cnb-size" aria-checked={tool.s === z.s} aria-label={z.label} data-tip={z.label} onClick={() => set(undefined, z.s)}><i style={{ height: 2 + i * 2.5 }} /></button>)}
+      <span className="cnb-g" role="radiogroup" aria-label="Thickness" onKeyDown={arrows}>
+        {sizes.map((z, i) => <button key={z.s} type="button" role="radio" className="tool cnb-size" aria-checked={tool.s === z.s} tabIndex={tool.s === z.s ? 0 : -1} aria-label={z.label} data-tip={z.label} onClick={() => set(undefined, z.s)}><i style={{ height: 2 + i * 2.5 }} /></button>)}
       </span>
     </>}
   </>;
@@ -167,23 +172,10 @@ function DrawTools({ tool, setTool }: { tool: Tool; setTool: (t: Tool) => void }
 type Pens = { pen: { c: string; s: number }; marker: { c: string; s: number }; shape: { f: ShapeKind; c: string; s: number } };
 const FIRST: Pens = { pen: { c: 'blue', s: 3.5 }, marker: { c: 'yellow', s: 20 }, shape: { f: 'rect', c: 'ink', s: 2 } };
 
-function ViewTools({ page, writes, zoom, setZoom, onFit }: { page: PageDoc; writes: boolean; zoom: number; setZoom: (z: number) => void; onFit: () => void }) {
-  const look = useLook(page);
-  const [open, setOpen] = useState(false);
-  const ref = useDismiss<HTMLSpanElement>(open, () => setOpen(false)), btn = useRef<HTMLButtonElement>(null);
-  const LINES = [['', 'plain', 'Plain'], ['ruled', 'ruled', 'Ruled lines'], ['squared', 'squared', 'Squares']] as const;
+function ViewTools({ zoom, setZoom, onFit, settings }: { zoom: number; setZoom: (z: number) => void; onFit: () => void; settings?: { open: boolean; toggle: () => void } }) {
   return <>
-    {writes && <>
-      <span className="cnb-colour" ref={ref}>
-        <button ref={btn} type="button" className="tool cnb-wide" aria-haspopup="true" aria-expanded={open} onClick={() => setOpen(!open)}><i className="cnb-page-dot" style={{ background: look.colour || 'var(--paper)' }} /> Page colour <Chevron open={open} size={10} /></button>
-        {open && <span className="cnb-pop" role="radiogroup" aria-label="Page colour" style={{ left: btn.current?.getBoundingClientRect().left, top: (btn.current?.getBoundingClientRect().bottom ?? 0) + 4 }}>
-          {PAGE_COLOURS.map((c) => <button key={c.label} type="button" role="radio" className="cnb-dot is-page" aria-checked={(look.colour ?? '') === c.v} aria-label={c.label} data-tip={c.label} style={{ ['--c' as string]: c.v || '#fff' }} onClick={() => { page.setLook({ colour: c.v }); setOpen(false); }} />)}
-        </span>}
-      </span>
-      <Sep />
-      <span className="cnb-g" role="group" aria-label="Lines">
-        {LINES.map(([v, icon, label]) => <ToolButton key={v} label={label} on={(look.lines ?? '') === v} onClick={() => page.setLook({ lines: v })}><NbIcon name={icon} /></ToolButton>)}
-      </span>
+    {settings && <>
+      <button type="button" className={'tool cnb-wide cnb-settings-btn' + (settings.open ? ' on' : '')} aria-expanded={settings.open} onClick={settings.toggle}><UiIcon name="settings" size={18} /> Page settings</button>
       <Sep />
     </>}
     <span className="cnb-g">

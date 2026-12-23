@@ -7,6 +7,7 @@ export function drawCursor(user: Who, id?: number): HTMLElement {
   const caret = document.createElement('span'), name = document.createElement('div');
   caret.className = 'collaboration-cursor__caret cnb-caret';
   caret.style.borderColor = user.color ?? '';
+  caret.setAttribute('aria-hidden', 'true'); // not part of the words
   caret.dataset.client = String(id ?? '');
   name.className = 'collaboration-cursor__label';
   name.style.backgroundColor = user.color ?? '';

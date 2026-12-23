@@ -42,6 +42,7 @@ type Props = {
   presence: Presence[];
   signals: Record<string, Signal>;
   avatars: Record<string, string>;
+  answersName?: string; // what stands there instead, while the notebook is open
   answers: ReactNode; // the live answers grid
   sharing: boolean; // the page is on a shared screen, so nothing private is drawn on it
   pane: HTMLElement | null; // where the pane goes: beside the task, or its own window
@@ -680,7 +681,7 @@ export function LessonCall(p: Props) {
   // ---- answers
   const answersPane = (
     <>
-      {shownGroups.length > 0 && (
+      {!p.answersName && shownGroups.length > 0 && (
         <section>
           <span className="rm-k">Groups’ answers · choose two</span>
           {shownGroups.map((g, i) => {
@@ -736,7 +737,7 @@ export function LessonCall(p: Props) {
       <div className="rm-tabs">
         <div className="rm-tablist" role="tablist" aria-label="In this lesson">
         {([['people', 'People'], ['groups', 'Groups'], ['answers', 'Answers']] as const).map(([k, l]) => (
-          <button key={k} type="button" role="tab" aria-selected={tab === k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{l}{k === 'people' && hands.length > 0 && <i role="img" aria-label="A hand is up" />}</button>
+          <button key={k} type="button" role="tab" aria-selected={tab === k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{(k === 'answers' && p.answersName) || l}{k === 'people' && hands.length > 0 && <i role="img" aria-label="A hand is up" />}</button>
         ))}
         </div>
         <span className="g" />

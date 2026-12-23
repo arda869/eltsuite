@@ -73,7 +73,7 @@ try {
   await assertSucceeds(updateDoc(P(mia, 'p1'), { title: 'Mia’s notes' }));
   await assertFails(updateDoc(P(leo, 'p1'), { title: 'Leo was here' }));
   await assertFails(updateDoc(P(mia, 'p1'), { order: 0 }));
-  await assertFails(updateDoc(P(leo, 'p1'), { deletedAt: 5, deletedBy: 'leo', shown: false }));
+  await assertFails(updateDoc(P(leo, 'p1'), { deletedAt: Date.now(), deletedBy: 'leo', shown: false }));
   await assertFails(deleteDoc(P(mia, 'p1')));
   await assertSucceeds(getDocs(query(collection(mia.fs, 'classes/c1/nbPages'), where('shown', '==', true))));
   await assertFails(getDocs(collection(mia.fs, 'classes/c1/nbPages')));
@@ -134,7 +134,8 @@ try {
   // ---- a learner puts their own page in the bin, and can't take it out again
   await assertFails(set(R(leo, 'notebookFlags/c1/p/p1/d'), true));
   await assertSucceeds(set(R(mia, 'notebookFlags/c1/p/p1/d'), true));
-  await assertSucceeds(updateDoc(P(mia, 'p1'), { deletedAt: 5, deletedBy: 'mia', shown: false }));
+  await assertFails(updateDoc(P(mia, 'p1'), { deletedAt: 5, deletedBy: 'mia', shown: false })); // an old date would skip the bin
+  await assertSucceeds(updateDoc(P(mia, 'p1'), { deletedAt: Date.now(), deletedBy: 'mia', shown: false }));
   await assertFails(get(R(leo, p1)));
   await assertFails(set(R(mia, 'notebookFlags/c1/p/p1/d'), null));
   await assertFails(updateDoc(P(mia, 'p1'), { deletedAt: null, shown: true }));
@@ -142,12 +143,13 @@ try {
   await assertSucceeds(set(R(teacher, 'notebookFlags/c1/p/p1/d'), null));
 
   // ---- pictures
-  const pic = (by, more = {}) => ({ by, page: 'p1', type: 'image/jpeg', size: 3, data: 'data:image/jpeg;base64,AAAA', at: 1, ...more });
+  const pic = (by, more = {}) => ({ by, page: 'p1', type: 'image/jpeg', size: 100, data: 'data:image/jpeg;base64,AAAA', at: 1, ...more });
   await assertSucceeds(setDoc(M(mia, 'm1'), pic('mia')));
   await assertFails(setDoc(M(mia, 'm2'), pic('leo')));
   await assertFails(setDoc(M(mia, 'm2'), pic('mia', { data: 'data:text/html;base64,AAAA' })));
   await assertFails(setDoc(M(mia, 'm1'), pic('mia')));
   await assertSucceeds(getDoc(M(leo, 'm1')));
+  await assertFails(setDoc(M(mia, 'm2'), pic('mia', { size: 1, data: 'data:image/jpeg;base64,' + 'A'.repeat(900) }))); // its size is what storage counts
   await assertFails(getDocs(collection(leo.fs, 'classes/c1/nbMedia')));
   await assertFails(getDoc(M(other, 'm1')));
   await assertFails(deleteDoc(M(leo, 'm1')));
@@ -179,6 +181,26 @@ try {
   await assertFails(setDoc(P(teacher, 'p9'), page('teacher', 'l-i1')));
   await assertFails(updateDoc(P(teacher, 'p1'), { title: 'Late' }));
   await assertFails(setDoc(M(mia, 'm3'), pic('mia')));
+
+  // ---- the bin: kept for 30 days, then gone with its pictures and what was written, and nothing else touched
+  const { purgeFileBin, BIN_RETENTION_MS } = await import('../scripts/file-bin-cleanup.mjs'), { notebookBytes } = await import('../scripts/communicative-space.mjs');
+  const now = Date.now(), old = now - BIN_RETENTION_MS - 1, c3 = admin.doc('classes/c3');
+  await c3.set({ name: 'B3', teacherId: 'teacher', status: 'active' });
+  const put = async (id, sid, more) => { await c3.collection('nbPages').doc(id).set(page('teacher', sid, more)); await c3.collection('nbMedia').doc(`${id}-pic`).set({ by: 'teacher', page: id, type: 'image/jpeg', size: 1000, data: 'x', at: 1 }); await realtime.ref(`notebookPages/c3/${id}/u/a`).set(change('teacher')); await realtime.ref(`notebookFlags/c3/p/${id}`).set({ s: sid, by: 'teacher' }); };
+  for (const [id, more] of Object.entries({ kept: { deletedAt: null }, binned: { deletedAt: now - 1000 }, old: { deletedAt: old }, asked: { deletedAt: now - 1000, purgeRequestedAt: now } })) await put(id, 's1', more);
+  await put('gone1', 's2', { deletedAt: old });
+  await c3.collection('nbSections').doc('s1').set(section('teacher', { deletedAt: old })); // it still has pages, so it waits for them
+  await c3.collection('nbSections').doc('s2').set(section('teacher', { deletedAt: old }));
+  await realtime.ref('notebookFlags/c3/s/s2').set({ by: 'teacher', h: true });
+  assert.equal(await notebookBytes(c3), 5000);
+  assert.equal(await purgeFileBin(admin, realtime, now), 3);
+  assert.deepEqual((await c3.collection('nbPages').get()).docs.map((d) => d.id), ['binned', 'kept']);
+  assert.deepEqual((await c3.collection('nbMedia').get()).docs.map((d) => d.id), ['binned-pic', 'kept-pic']);
+  assert.deepEqual((await c3.collection('nbSections').get()).docs.map((d) => d.id), ['s1']);
+  assert.deepEqual(Object.keys((await realtime.ref('notebookPages/c3').get()).val()), ['binned', 'kept']);
+  assert.deepEqual((await realtime.ref('notebookFlags/c3').get()).val(), { p: { binned: { by: 'teacher', s: 's1' }, kept: { by: 'teacher', s: 's1' } } });
+  assert.equal(await notebookBytes(c3), 2000);
+  assert.equal(await purgeFileBin(admin, realtime, now), 0);
   console.log('Class notebook rules: passed');
 } finally { await env.cleanup(); }
 process.exit(0);

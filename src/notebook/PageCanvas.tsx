@@ -1,11 +1,11 @@
-import { forwardRef, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as RPointer } from 'react';
+import { forwardRef, useCallback, useEffect, useId, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as RPointer } from 'react';
 import { flushSync } from 'react-dom';
 import type { Editor } from '@tiptap/react';
 import { colorOf } from '../collab/personColour';
 import { tell } from '../lib/ask';
 import { usePictureUrl, keepPicture } from './media';
 import { arrowHead, boxOf, inkPath, inLoop, touches, type Box } from './ink';
-import { useItems, useLook, usePeople, type Item, type PageDoc, type Person, type PicItem, type ShapeItem } from './pageDoc';
+import { useItems, useLook, usePeople, type Item, type PageDoc, type Person, type NoteItem, type PicItem, type ShapeItem } from './pageDoc';
 import { NoteBox } from './NoteBox';
 import { Laser } from './Laser';
 import { showNames } from './cursors';
@@ -123,7 +123,12 @@ export const PageCanvas = forwardRef<CanvasHandle, {
   const itemKey = useCallback((e: React.KeyboardEvent, id: string) => {
     const step = e.shiftKey ? 40 : 10, go = ({ ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] } as Record<string, [number, number]>)[e.key];
     const ids = now.current.sel.includes(id) ? now.current.sel : [id];
-    if (go) { e.preventDefault(); e.stopPropagation(); setSel(ids); moveBy(ids, ...go); }
+    const only = page.get(id);
+    if (e.altKey && go && go[0] && ids.length === 1 && only && (only.k === 'note' || only.k === 'pic') && page.mayChange(only)) {
+      e.preventDefault(); e.stopPropagation();
+      const w = Math.max(only.k === 'note' ? 120 : 48, only.w + go[0]);
+      page.patch({ [id]: only.k === 'pic' ? { w, h: Math.round((w * only.h) / only.w) } : { w } });
+    } else if (go) { e.preventDefault(); e.stopPropagation(); setSel(ids); moveBy(ids, ...go); }
     else if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); e.stopPropagation(); removeItems(ids); sheet.current?.focus({ preventScroll: true }); }
     else if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); (sheet.current?.querySelector(`[data-note="${id}"] .cnb-text`) as HTMLElement | null)?.focus(); }
   }, [moveBy, removeItems]);
@@ -338,6 +343,13 @@ export const PageCanvas = forwardRef<CanvasHandle, {
   const one = sel.length === 1 ? page.get(sel[0]) : undefined;
   const mine = sel.length > 0 && writes && sel.some((id) => { const i = page.get(id); return i && page.mayChange(i); });
   const layer = tool.k !== 'type' && tool.k !== 'laser' && writes;
+  // The Tab key and a screen reader go down the page as it is seen. The order waits while something is being
+  // written in or moved, so the focus is never taken away.
+  const order = useRef<string[]>([]), hint = useId();
+  const boxes = items.filter((i): i is PicItem | NoteItem => i.k === 'pic' || i.k === 'note');
+  if (!active && !sel.length && !drag) order.current = [...boxes].sort((a, b) => (Math.abs(a.y - b.y) > 24 ? a.y - b.y : a.x - b.x)).map((i) => i.id);
+  const rank = (id: string) => { const n = order.current.indexOf(id); return n < 0 ? 1e6 : n; };
+  const inOrder = [...boxes].sort((a, b) => rank(a.id) - rank(b.id)), drawn = items.length - boxes.length;
   return (
     <div className="cnb-view">
     <div ref={scroller} className={'cnb-scroll' + (tool.k === 'laser' ? ' is-pointing' : '') + (look.colour ? ' has-colour' : '')} style={{ ['--cnb-page' as string]: look.colour || undefined }} onKeyDown={escape}
@@ -347,9 +359,11 @@ export const PageCanvas = forwardRef<CanvasHandle, {
         <div ref={sheet} className={'cnb-sheet' + (look.lines ? ` is-${look.lines}` : '')} style={{ width: w, height: h, transform: `scale(${zoom})` }} tabIndex={0} role="group"
           aria-label={`${meta.title || 'Untitled page'}.${writes ? ' Press Enter to write a note.' : ''}`} onPointerDown={pageDown} onClick={pageClick} onKeyDown={pageKey}>
           <PageHead meta={meta} may={mayTitle && writes} onTitle={onTitle} onDone={() => { if (!page.all().length) newNote(); }} />
-          {items.map((i) => (i.k === 'pic' ? <PicBox key={i.id} classId={classId} item={i} off={off(i.id)} size={widen?.id === i.id ? widen : i} chosen={sel.includes(i.id)} who={others.get(i.id)?.[0]} onDown={(e) => startMove(e, i.id)} onKey={(e) => itemKey(e, i.id)} /> : null))}
-          {items.map((i) => (i.k === 'note' ? <NoteBox key={i.id} page={page} item={i} user={user} writes={writes} mayMove={writes && page.mayChange(i)} active={active === i.id} selected={sel.includes(i.id)} others={others.get(i.id) ?? NONE}
-            dx={off(i.id).dx} dy={off(i.id).dy} w={widen?.id === i.id ? widen.w : i.w} fresh={fresh === i.id} space={classId} onEditor={editing} onHeight={onHeight} onMove={startMove} onWiden={startWiden} onKey={itemKey} onLink={onLink} onPictures={pictureBy} /> : null))}
+          {inOrder.map((i) => (i.k === 'pic' ? <PicBox key={i.id} classId={classId} item={i} off={off(i.id)} size={widen?.id === i.id ? widen : i} chosen={sel.includes(i.id)} who={others.get(i.id)?.[0]} onDown={(e) => startMove(e, i.id)} hint={writes ? hint : undefined} onKey={(e) => itemKey(e, i.id)} />
+            : <NoteBox key={i.id} page={page} item={i} user={user} writes={writes} mayMove={writes && page.mayChange(i)} active={active === i.id} selected={sel.includes(i.id)} others={others.get(i.id) ?? NONE}
+            dx={off(i.id).dx} dy={off(i.id).dy} w={widen?.id === i.id ? widen.w : i.w} fresh={fresh === i.id} space={classId} onEditor={editing} onHeight={onHeight} onMove={startMove} onWiden={startWiden} hint={hint} onKey={itemKey} onLink={onLink} onPictures={pictureBy} />))}
+          <span id={hint} hidden>Arrow keys move it, with Shift for bigger steps. Alt with the left or right arrow makes it narrower or wider. Delete takes it away.</span>
+          {drawn > 0 && <p className="sr-only">{drawn === 1 ? '1 drawing on this page.' : `${drawn} drawings on this page.`}</p>}
           {/* The highlighter's strokes are apart, so the words under them stay as dark as they were. */}
           <svg className="cnb-ink is-marks" width={w} height={h} aria-hidden="true">
             {items.map((i) => (i.k === 'ink' && i.m ? <g key={i.id} data-ink={i.id} transform={`translate(${off(i.id).dx + i.x} ${off(i.id).dy + i.y})`}><Stroke p={i.p} c={i.c} s={i.s} m /></g> : null))}
@@ -408,11 +422,11 @@ function Shape({ s }: { s: ShapeItem }) {
   if (s.f === 'ellipse') return <ellipse cx={b.x + b.w / 2} cy={b.y + b.h / 2} rx={b.w / 2} ry={b.h / 2} {...look} />;
   return <path d={`M${s.x} ${s.y}L${s.x + s.w} ${s.y + s.h}${s.f === 'arrow' ? arrowHead(s) : ''}`} {...look} />;
 }
-function PicBox({ classId, item, off, size, chosen, who, onDown, onKey }: { classId: string; item: PicItem; off: { dx: number; dy: number }; size: { w: number; h?: number }; chosen: boolean; who?: Person; onDown: (e: RPointer) => void; onKey: (e: React.KeyboardEvent) => void }) {
+function PicBox({ classId, item, off, size, chosen, who, hint, onDown, onKey }: { hint?: string; classId: string; item: PicItem; off: { dx: number; dy: number }; size: { w: number; h?: number }; chosen: boolean; who?: Person; onDown: (e: RPointer) => void; onKey: (e: React.KeyboardEvent) => void }) {
   const url = usePictureUrl(classId, item.src);
   return (
     <div className={'cnb-pic' + (chosen ? ' is-selected' : '') + (who ? ' is-others' : '')} style={{ left: item.x, top: item.y, width: size.w, height: size.h, transform: off.dx || off.dy ? `translate(${off.dx}px, ${off.dy}px)` : undefined, ['--who' as string]: who?.color }}
-      tabIndex={0} role="img" aria-label={item.alt || 'Picture'} onPointerDown={onDown} onKeyDown={onKey}>
+      tabIndex={0} role="img" aria-label={item.alt ? `Picture: ${item.alt}` : 'Picture'} aria-describedby={hint} onPointerDown={onDown} onKeyDown={onKey}>
       {who && <span className="cnb-who">{who.name.split(' ')[0]}</span>}
       {url ? <img src={url} alt="" draggable={false} /> : <span className="cnb-pic-wait">{url === null ? 'We couldn’t load this picture.' : ''}</span>}
       {item.credit && <span className="cnb-credit">{item.credit}</span>}

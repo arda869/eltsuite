@@ -1,5 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type DragEvent, type ReactNode } from 'react';
 import type { Editor } from '@tiptap/react';
+import { createPortal } from 'react-dom';
+import { SettingsPane } from '../components/SettingsPane';
+import { Bin } from './Bin';
+import { PageSettings } from './PageSettings';
 import { DefinitionPop } from '../editor/Definition';
 import { LinkPop } from '../editor/LessonLink';
 import { PictureDialog } from '../editor/Picture';
@@ -24,9 +28,10 @@ export type Place = { sid: string; pid: string | null };
 const fail = (e: unknown) => { console.error('notebook', e); void tell('We couldn’t do that just now. Check your connection and try again.'); };
 
 /** A class's notebook: sections down the left, the pages of the one that is open, and the page itself. */
-export function ClassNotebook({ classId, me, lessons, lessonsReady = true, archived, start, only, follow, onPlace, onBack }: {
+export function ClassNotebook({ classId, me, lessons, lessonsReady = true, archived, start, only, follow, onPlace, onBack, pane, onPane }: {
   classId: string; me: Me; lessons: Lesson[]; lessonsReady?: boolean; archived?: boolean; start?: { sid?: string | null; pid?: string | null }; onPlace?: (p: Place) => void;
   /** In a lesson: that lesson's section alone. */ only?: boolean; /** The page the teacher is on, while the class follows them. */ follow?: string | null; /** Back to the task. */ onBack?: () => void;
+  /** The lesson's own pane holds the page's settings: where (null while it is closed), and how it opens. */ pane?: HTMLElement | null; onPane?: () => void;
 }) {
   const access = useNotebookAccess(classId, me.uid);
   const teacher = me.teacher && access.role !== 'learner';
@@ -81,6 +86,7 @@ export function ClassNotebook({ classId, me, lessons, lessonsReady = true, archi
   // A lesson's section has its first page as soon as someone who can write opens it.
   const making = useRef('');
   const openTab = useCallback((t: Tab) => {
+    setBin(false);
     const first = tree.pages.find((p) => p.sid === t.id);
     setPlace({ sid: t.id, pid: first?.id ?? null });
     setPanel((p) => (p ? 'pages' : ''));
@@ -107,6 +113,8 @@ export function ClassNotebook({ classId, me, lessons, lessonsReady = true, archi
   const [bar, setBar] = useState<BarTab>('home');
   const [zoom, setZoom] = useState(1);
   const [editor, setEditor] = useState<Editor | null>(null);
+  const [settings, setSettings] = useState(false);
+  const [bin, setBin] = useState(false);
   const [picture, setPicture] = useState(false);
   const [link, setLink] = useState(false);
   const [define, setDefine] = useState(false);
@@ -164,7 +172,7 @@ export function ClassNotebook({ classId, me, lessons, lessonsReady = true, archi
   };
 
   // The pointer's key works wherever the focus is.
-  const canPoint = teacher && !!page;
+  const canPoint = teacher && !!page && !bin;
   useEffect(() => {
     if (!canPoint) return;
     const key = (e: KeyboardEvent) => {
@@ -183,6 +191,22 @@ export function ClassNotebook({ classId, me, lessons, lessonsReady = true, archi
     if (k === 'z' || (k === 'y' && !e.shiftKey)) { e.preventDefault(); e.stopPropagation(); if (!mayWrite) return; if (k === 'y' || e.shiftKey) page.undo.redo(); else page.undo.undo(); }
   };
 
+  // The sliding lists take the focus while they are open, and give it back.
+  const slide = useRef<HTMLDivElement>(null), wasPanel = useRef(panel);
+  useEffect(() => {
+    if (panel) (slide.current?.querySelector<HTMLElement>('[aria-current]') ?? slide.current?.querySelector('button'))?.focus({ preventScroll: true });
+    else if (wasPanel.current && !document.activeElement?.closest('.cnb-main')) root.current?.querySelector<HTMLElement>('.cnb-where')?.focus({ preventScroll: true });
+    wasPanel.current = panel;
+  }, [panel]);
+  // Over the page on a small screen, the settings do the same.
+  const paneBox = useRef<HTMLDivElement>(null), over = settings && !wide && !onPane, wasOver = useRef(false);
+  useEffect(() => {
+    if (over) paneBox.current?.querySelector<HTMLElement>('button, [tabindex="0"]')?.focus({ preventScroll: true });
+    else if (wasOver.current && (!document.activeElement || document.activeElement === document.body)) root.current?.querySelector<HTMLElement>('.cnb-settings-btn')?.focus({ preventScroll: true });
+    wasOver.current = over;
+  }, [over]);
+  const pageSettings = page && meta && mayWrite && !bin ? <PageSettings page={page} meta={meta} teacher={teacher} sectionHidden={!!tab?.hidden} onSet={(patch) => void setPage(classId, meta, patch, !tab?.hidden).catch(fail)} /> : null;
+
   const accent = tab ? colourOf(tab.colour) : theme().accent;
   if (access.failed) return <div className="cnb cnb-empty" role="alert"><p>We couldn’t open the notebook. Check your connection, and we’ll try again in a moment.</p></div>;
   const sectionList = (
@@ -190,7 +214,7 @@ export function ClassNotebook({ classId, me, lessons, lessonsReady = true, archi
       <ul>
         {tabs.map((t) => (
           <li key={t.id} style={{ ['--c' as string]: colourOf(t.colour) }}>
-            <button type="button" data-section={t.id} className={'cnb-section' + (t.id === place.sid ? ' on' : '')} aria-current={t.id === place.sid ? 'true' : undefined} onClick={() => openTab(t)} onContextMenu={(e) => writes && teacher && openMenu(e, sectionMenu(t))}>
+            <button type="button" data-section={t.id} className={'cnb-section' + (t.id === place.sid && !bin ? ' on' : '')} aria-current={t.id === place.sid && !bin ? 'true' : undefined} onClick={() => openTab(t)} onContextMenu={(e) => writes && teacher && openMenu(e, sectionMenu(t))}>
               <span className="cnb-section-name">{t.title}</span>
               {teacher && t.hidden && <span className="cnb-flag" data-tip={t.lessonHidden ? 'Learners can’t see this lesson yet' : 'Hidden from learners'}><UiIcon name="hide" size={14} /><span className="sr-only">Hidden from learners</span></span>}
             </button>
@@ -199,25 +223,27 @@ export function ClassNotebook({ classId, me, lessons, lessonsReady = true, archi
         ))}
       </ul>
       {teacher && writes && <button type="button" className="cnb-add" onClick={() => void newSection()}><UiIcon name="plus" size={16} /> Add a section</button>}
+      {teacher && <button type="button" className={'cnb-add cnb-to-bin' + (bin ? ' on' : '')} aria-current={bin ? 'page' : undefined} onClick={() => { setBin(true); setPanel(''); setGone(null); }}><UiIcon name="trash" size={16} /> Bin</button>}
     </nav>
   );
   const pageList = (
     <PageList list={list} place={place} teacher={teacher && writes} title={tab?.title ?? ''} onBack={wide || only ? undefined : () => setPanel('sections')}
-      onOpen={(p) => { setPlace({ sid: p.sid, pid: p.id }); setPanel(''); }} locked={!!follow} onAdd={writes && tab && !follow ? () => void newPage() : undefined}
+      onOpen={(p) => { setBin(false); setPlace({ sid: p.sid, pid: p.id }); setPanel(''); }} locked={!!follow} onAdd={writes && tab && !follow ? () => void newPage() : undefined}
       menu={writes ? pageMenu : undefined} onMove={(id, before) => void movePage(classId, list, id, before).catch(fail)} />
   );
   return (
     <EditorClassContext.Provider value={{ classId, classmates: [] }}>
       <div ref={root} className={'cnb' + (wide ? ' is-wide' : ' is-narrow') + (panel ? ' has-panel' : '')} style={{ ['--c' as string]: accent } as CSSProperties} onKeyDownCapture={keys}>
-        <NotebookBar page={page} editor={editor} writes={mayWrite} tool={tool} setTool={setTool} tab={bar} setTab={setBar} zoom={zoom} setZoom={setZoom} onFit={() => canvas.current?.fit()}
+        {!bin && <NotebookBar page={page} editor={editor} writes={mayWrite} tool={tool} setTool={setTool} tab={bar} setTab={setBar} zoom={zoom} setZoom={setZoom} onFit={() => canvas.current?.fit()}
           onNote={() => canvas.current?.newNote()} onPicture={() => setPicture(true)} onDefinition={() => setDefine(true)} onLink={onLink}
-          points={teacher}
-          start={<>{onBack && <button type="button" className="cnb-to-task" onClick={onBack}><UiIcon name="back" size={16} /><span>Back to the task</span></button>}{wide ? null : <button type="button" className="cnb-where" aria-expanded={!!panel} onClick={() => setPanel(panel ? '' : 'pages')}><UiIcon name="notebook" size={18} /><span>{meta?.title || (meta ? 'Untitled page' : tab?.title ?? 'Sections')}</span></button>}</>}
-          end={<><Status provider={page?.provider} /><People people={people} /></>} />
+          points={teacher} settings={mayWrite ? { open: onPane ? !!pane : settings, toggle: onPane ?? (() => { setSettings(!settings); setPanel(''); }) } : undefined}
+          start={<>{onBack && <button type="button" className="cnb-to-task" onClick={onBack}><UiIcon name="back" size={16} /><span>Back to the task</span></button>}{wide ? null : <button type="button" className="cnb-where" aria-expanded={!!panel} onClick={() => { setPanel(panel ? '' : 'pages'); setSettings(false); }}><UiIcon name="notebook" size={18} /><span>{meta?.title || (meta ? 'Untitled page' : tab?.title ?? 'Sections')}</span></button>}</>}
+          end={<><Status provider={page?.provider} /><People people={people} /></>} />}
+        <p className="sr-only" role="status">{follow && meta?.id === follow ? `Your teacher moved the class to the page “${meta.title || 'Untitled page'}”.` : ''}</p>
         <div className="cnb-body">
-          {wide ? <>{only ? null : sectionList}{pageList}</> : panel && <><button type="button" className="cnb-shade" aria-label="Close the list" onClick={() => setPanel('')} /><div className="cnb-slide" key={panel}>{panel === 'sections' && !only ? sectionList : pageList}</div></>}
-          <main className="cnb-main">
-            {!ready ? <Loader full label="Opening the notebook" /> : follow && meta?.id !== follow ? <NotYet /> : meta && page ? (
+          {wide ? <>{only ? null : sectionList}{!bin && pageList}</> : panel && <><button type="button" className="cnb-shade" aria-label="Close the list" onClick={() => setPanel('')} /><div className="cnb-slide" key={panel} ref={slide} onKeyDown={(e) => { if (e.key === 'Escape' && !e.defaultPrevented) { e.stopPropagation(); setPanel(''); } }}>{panel === 'sections' && !only ? sectionList : pageList}</div></>}
+          <div className="cnb-main">
+            {!ready ? <Loader full label="Opening the notebook" /> : bin ? <Bin classId={classId} tree={tree} tabs={tabs} writes={writes} onClose={() => setBin(false)} onOpen={(sid, pid) => { setBin(false); setPlace({ sid, pid }); }} /> : follow && meta?.id !== follow ? <NotYet /> : meta && page ? (
               <>
                 {!teacher && meta.locked && <p className="cnb-note-line"><UiIcon name="lock" size={14} /> You can read this page. Your teacher writes on it.</p>}
                 {teacher && !meta.shown && <p className="cnb-note-line"><UiIcon name="hide" size={14} /> Learners can’t see this page yet.</p>}
@@ -225,7 +251,11 @@ export function ClassNotebook({ classId, me, lessons, lessonsReady = true, archi
                   onTitle={(t) => { if (t !== meta.title) void renamePage(classId, meta.id, t).catch((e) => console.error('notebook title', e)); }} onEditor={setEditor} onLink={onLink} onUploading={onUploading} onTool={setTool} />
               </>
             ) : <Nothing tab={tab} none={!tabs.length} writes={writes} teacher={teacher} onAdd={() => void newPage()} onSection={() => void newSection()} waiting={!!meta} />}
-          </main>
+          </div>
+          {pageSettings && (onPane ? pane && createPortal(pageSettings, pane) : settings && <>
+            {!wide && <button type="button" className="cnb-shade" aria-label="Close the page settings" onClick={() => setSettings(false)} />}
+            <div className="cnb-pane" ref={paneBox} onKeyDown={(e) => { if (e.key === 'Escape' && !e.defaultPrevented) setSettings(false); }}><SettingsPane label="Page settings" first="Page">{pageSettings}</SettingsPane></div>
+          </>)}
         </div>
         {gone && <div className="cnb-gone" role="status">{gone.length > 1 ? `${gone.length} pages are in the bin` : `“${gone[0].title || 'Untitled page'}” is in the bin`}{teacher && <button type="button" className="btn link" onClick={() => { const g = gone; setGone(null); void Promise.all(g.map((p) => restorePage(classId, p, !tab?.hidden))).then(() => setPlace({ sid: g[0].sid, pid: g[0].id }), fail); }}>Put back</button>}</div>}
         {picture && <PictureDialog classId="" onClose={() => setPicture(false)} pick={{ title: 'Add a picture', options: null, open: true, onPick: (src, about) => void fetch(src).then((r) => r.blob()).then((b) => canvas.current?.addPicture(b, about.alt, about.credit)).catch(fail) }} />}

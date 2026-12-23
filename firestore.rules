@@ -745,7 +745,8 @@ service cloud.firestore {
             && request.resource.data.title is string && request.resource.data.title.size() <= 200
             && (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['title'])
               || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['deletedAt', 'deletedBy', 'shown']) && request.resource.data.shown == false
-                && request.resource.data.deletedAt is number && request.resource.data.deletedBy == request.auth.uid))));
+                // now, give or take a wrong clock: an old date would skip its 30 days in the bin
+                && request.resource.data.deletedAt is number && request.resource.data.deletedAt > request.time.toMillis() - 172800000 && request.resource.data.deletedAt < request.time.toMillis() + 172800000 && request.resource.data.deletedBy == request.auth.uid))));
         allow delete: if teachesClass(classId);
       }
       // Pictures on its pages. A page names them by an id nobody can guess, and learners can't list them.
@@ -754,7 +755,7 @@ service cloud.firestore {
         allow list: if viewsClass(classId);
         allow create: if nbOpen() && (teachesClass(classId) || memberOf(classId)) && hasRoom(classData(classId).teacherId)
           && request.resource.data.keys().hasOnly(['by', 'page', 'type', 'size', 'data', 'at']) && request.resource.data.by == request.auth.uid
-          && request.resource.data.type == 'image/jpeg' && request.resource.data.data is string && request.resource.data.data.size() < 700000 && request.resource.data.data.matches('data:image/jpeg;base64,.*');
+          && request.resource.data.type == 'image/jpeg' && request.resource.data.data is string && request.resource.data.data.size() < 700000 && request.resource.data.size is number && request.resource.data.size >= request.resource.data.data.size() * 0.7 && request.resource.data.data.matches('data:image/jpeg;base64,.*');
         allow delete: if teachesClass(classId) || (signedIn() && resource.data.by == request.auth.uid);
       }
 

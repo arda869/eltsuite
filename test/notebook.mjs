@@ -1,5 +1,7 @@
 // The class notebook, in a real browser against stand-ins for Firebase. SMOKE_BASE_URL says where the app is.
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { chromium } from 'playwright';
 
 const BASE = process.env.SMOKE_BASE_URL || 'http://localhost:5980';
@@ -15,6 +17,13 @@ async function open(context, path) {
   await p.waitForFunction(() => window.__mockDone, null, { timeout: 60000 });
   return p;
 }
+const axeJs = readFileSync(createRequire(import.meta.url).resolve('axe-core/axe.min.js'), 'utf8');
+const axe = async (p, name) => {
+  await p.addScriptTag({ content: axeJs });
+  await p.waitForTimeout(400);
+  const bad = await p.evaluate(async () => (await window.axe.run(document, { resultTypes: ['violations'], runOnly: ['wcag2a', 'wcag2aa'] })).violations.map((v) => `${v.id}: ${v.nodes.slice(0, 4).map((n) => n.target.join(' ')).join(', ')}`));
+  assert.deepEqual(bad, [], name);
+};
 try {
   const context = await browser.newContext({ viewport: { width: 1360, height: 860 } });
   context.setDefaultTimeout(30000);
@@ -133,11 +142,56 @@ try {
   await menuOf('Show to learners');
   await m.waitForFunction(() => document.querySelectorAll('.cnb-page').length === 2);
 
+  // By keyboard alone: a note is written, moved, made wider and taken away.
+  await t.locator('.cnb-page').first().click();
+  await t.locator('.cnb-note', { hasText: 'New words' }).waitFor();
+  const notes = await t.locator('.cnb-note').count();
+  await t.locator('.cnb-sheet').focus(); await t.keyboard.press('Enter'); await t.keyboard.type('By keyboard');
+  const typed = t.locator('.cnb-note', { hasText: 'By keyboard' });
+  await t.keyboard.press('Escape');
+  const from = await typed.boundingBox();
+  await t.keyboard.press('ArrowRight'); await t.keyboard.press('Shift+ArrowDown'); await t.keyboard.press('Alt+ArrowLeft');
+  const to = await typed.boundingBox();
+  assert.deepEqual([to.x - from.x, to.y - from.y, to.width - from.width].map(Math.round), [10, 40, -10]);
+  await t.keyboard.press('Delete');
+  assert.equal(await t.locator('.cnb-note').count(), notes);
+  // The Tab key goes down the page as it is seen.
+  await t.keyboard.press('Escape');
+  const tops = await t.locator('.cnb-sheet > :is(.cnb-note, .cnb-pic)').evaluateAll((l) => l.map((e) => e.offsetTop));
+  assert.ok(tops.every((y, i) => !i || y >= tops[i - 1] - 24), `in order: ${tops}`);
+
+  // The page's settings are the same pane as in a lesson.
+  await t.getByRole('tab', { name: 'View' }).click();
+  await t.getByRole('button', { name: 'Page settings' }).click();
+  await t.getByRole('complementary', { name: 'Page settings' }).getByRole('button', { name: 'Squares' }).click();
+  await m.locator('.cnb-page').first().click();
+  await m.locator('.cnb-sheet.is-squared').waitFor();
+  if (process.env.SHOTS) { await t.waitForTimeout(400); await t.screenshot({ path: `${process.env.SHOTS}/class-settings.png` }); }
+  await axe(t, 'The notebook with its settings');
+  await t.getByRole('button', { name: 'Page settings' }).click();
+
   // Delete, and put back.
   await menuOf('Delete page');
   await m.waitForFunction(() => document.querySelectorAll('.cnb-page').length === 1);
   await t.getByRole('button', { name: 'Put back' }).click();
   await m.waitForFunction(() => document.querySelectorAll('.cnb-page').length === 2);
+  // The bin: put back later from there, or gone for good.
+  await menuOf('Delete page');
+  await m.waitForFunction(() => document.querySelectorAll('.cnb-page').length === 1);
+  await t.getByRole('button', { name: 'Bin', exact: true }).click();
+  const bin = t.getByRole('region', { name: 'Notebook bin' });
+  await bin.getByText('30 days left').waitFor();
+  await axe(t, 'The bin');
+  if (process.env.SHOTS) await t.screenshot({ path: `${process.env.SHOTS}/bin.png` });
+  await bin.getByRole('button', { name: /^Put back/ }).click();
+  await t.locator('.cnb-note', { hasText: 'New words' }).waitFor();
+  await m.waitForFunction(() => document.querySelectorAll('.cnb-page').length === 2);
+  assert.equal(await m.getByRole('button', { name: 'Bin', exact: true }).count(), 0);
+  await menuOf('Delete page');
+  await t.getByRole('button', { name: 'Bin', exact: true }).click();
+  await bin.getByRole('button', { name: /for good$/ }).click();
+  await t.getByRole('dialog').getByRole('button', { name: 'Delete for good' }).click();
+  await bin.getByText(/^Nothing in the bin/).waitFor();
   assert.deepEqual(errors, []);
   console.log('Class notebook: passed');
 } catch (e) {
