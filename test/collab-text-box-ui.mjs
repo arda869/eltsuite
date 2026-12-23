@@ -25,7 +25,7 @@ await withDocument(async ({ d, editor, text, set, at, menu, shot, print, word, c
 
   // 3. A box that goes on to the next page is open between them, and no colour falls on the desk.
   await editor((e) => { let pos = 0; e.state.doc.forEach((n, off) => { if (n.attrs.keepLines === false) pos = off + 5; }); e.chain().setTextSelection(pos).focus().run(); });
-  await section.getByRole('radio', { name: 'All', exact: true }).click(); await choose('Line', 'Solid'); await section.getByRole('radio', { name: 'Yellow', exact: true }).click();
+  await section.getByRole('radio', { name: 'All sides', exact: true }).click(); await choose('Line', 'Solid'); await section.getByRole('radio', { name: 'Yellow', exact: true }).click();
   await d.locator('.cd-host .pg-split-box').waitFor();
   const gap = await d.evaluate(() => { const p = document.querySelector('.cd-host .pg-split-box'); p.scrollIntoView({ block: 'center' }); const b = [...document.querySelectorAll('.pg-break')].map((x) => x.getBoundingClientRect()).find((r) => { const q = p.getBoundingClientRect(); return r.top > q.top && r.top < q.bottom; }); return b && { over: document.elementsFromPoint(b.left + 200, b.top + 12).includes(p) }; });
   assert.deepEqual(gap, { over: false }, 'the box is not between the pages');
