@@ -1,7 +1,7 @@
 import { forwardRef, useCallback, useEffect, useId, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as RPointer } from 'react';
 import { flushSync } from 'react-dom';
 import type { Editor } from '@tiptap/react';
-import { colorOf } from '../collab/personColour';
+import { colorOf } from '../collab/people';
 import { tell } from '../lib/ask';
 import { usePictureUrl, keepPicture } from './media';
 import { arrowHead, boxOf, inkPath, inLoop, touches, type Box } from './ink';
