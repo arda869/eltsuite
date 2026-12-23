@@ -9,6 +9,7 @@ import { NSelect } from '../../components/Select';
 import { equationHtml, mathml } from './mathml';
 import { hasGap, parse } from './parse';
 import { PALETTE, putPiece } from './palette';
+import { FMT, keepLook } from '../keepLook';
 import { useEquationCss } from './equationCss';
 import './equation.css';
 
@@ -22,9 +23,11 @@ export const Equation = Node.create({
   atom: true,
   draggable: true,
   addAttributes: () => ({
+    fmt: FMT,
     source: { default: '', parseHTML: (el: HTMLElement) => (el.getAttribute('data-equation') ?? el.querySelector('annotation[encoding="application/x-tex"]')?.textContent ?? '').slice(0, 4000), renderHTML: (a: { source: string }) => ({ 'data-equation': a.source }) },
     display: { default: false, parseHTML: (el: HTMLElement) => el.hasAttribute('data-display') || el.getAttribute('display') === 'block', renderHTML: (a: { display: boolean }) => (a.display ? { 'data-display': '' } : {}) },
   }),
+  addProseMirrorPlugins() { return [keepLook(this.type)]; },
   parseHTML: () => [{ tag: 'span[data-equation]' }, { tag: 'math', getAttrs: (el) => ((el as HTMLElement).querySelector('annotation[encoding="application/x-tex"]') ? null : false) }],
   renderHTML: ({ HTMLAttributes, node }) => ['span', mergeAttributes(HTMLAttributes), String(node.attrs.source)],
   renderText: ({ node }) => String(node.attrs.source ?? ''),

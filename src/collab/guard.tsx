@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Extension, type Editor } from '@tiptap/core';
 import { Plugin, PluginKey } from '@tiptap/pm/state';
 import { ySyncPluginKey } from 'y-prosemirror';
@@ -13,7 +13,7 @@ import type { Node as PMNode } from '@tiptap/pm/model';
 declare const __BUILD__: string;
 export const BUILD = Number(__BUILD__) || 0;
 // Elements older copies of the app may not know.
-const NEWER = new Set(['studioForm', 'diagram', 'docPageBreak', 'docSection', 'docShape', 'equation']);
+const NEWER = new Set(['studioForm', 'diagram', 'docPageBreak', 'docSection', 'docShape', 'equation', 'mergeField']);
 
 export type Removed = { node: unknown; pos: number; at: number };
 const key = new PluginKey<Removed[]>('newer-guard');
@@ -37,7 +37,9 @@ export const NewerGuard = Extension.create({
           init: () => [],
           apply(tr, list, old) {
             if (tr.getMeta(key) === 'clear') return [];
-            if (!tr.docChanged || !tr.getMeta(ySyncPluginKey)) return list;
+            // Undo and redo here are ours, not an older copy's.
+            const sync = tr.getMeta(ySyncPluginKey) as { isUndoRedoOperation?: boolean } | undefined;
+            if (!tr.docChanged || !sync || sync.isUndoRedoOperation) return list;
             // A change from someone else that took newer elements away: keep a copy.
             const before = count(old.doc);
             if (!before.length) return list;
@@ -99,7 +101,10 @@ export function OlderCopyBanner({ editor, aw }: { editor: Editor | null; aw: Awa
     editor.on('transaction', f);
     return () => void editor.off('transaction', f);
   }, [editor]);
-  const removed = removedOf(editor);
+  // A colleague with this version may delete what they like: it is an older copy, here now or earlier, that takes away what it can't read.
+  const met = useRef(false);
+  if (older) met.current = true;
+  const removed = met.current ? removedOf(editor) : [];
   if (!older && !removed.length) return null;
   return (
     <div className="older-banner" role="status">

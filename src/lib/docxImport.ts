@@ -1,3 +1,4 @@
+import { markFields } from '../collab/merge/word';
 import { ommlToSource } from '../collab/math/omml';
 import { pageIn, thingIn } from '../collab/word/thingsIn';
 import { unzipSync, strFromU8 } from 'fflate';
@@ -24,6 +25,7 @@ export async function docxToHtml(file: Blob, name = ''): Promise<DocxResult> {
   const xml = (p: string) => (zip[p] ? new DOMParser().parseFromString(text(p), 'application/xml') : null);
   const body = xml('word/document.xml')?.getElementsByTagName('w:body')[0];
   if (!body) throw new Error('not a Word file');
+  markFields(body);
   const lost = new Set<string>();
 
   // Links and pictures are found through the relationships.
@@ -146,6 +148,9 @@ export async function docxToHtml(file: Blob, name = ''): Promise<DocxResult> {
       switch (c.nodeName) {
         case 'w:t':
           s += esc(c.textContent ?? '');
+          break;
+        case 'w:mergeName':
+          s += `<span data-merge-field="${esc(c.getAttribute('w:val') ?? '')}"></span>`;
           break;
         case 'w:tab':
           s += '&emsp;';

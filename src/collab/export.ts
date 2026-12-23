@@ -9,6 +9,8 @@ import { fieldMarks, fieldText, footerDistance, hasTabs, headerDistance, isEmpty
 import { equationCss } from './math/equationCss';
 import { equationHtml } from './math/mathml';
 import { omml } from './math/omml';
+import { fieldName, fieldText as mergeText } from './merge/fill';
+import { fieldParts } from './merge/word';
 import { prepareThings, rawXml, swapThings, thingBoxCss, thingHtml, thingsCss, wordThings } from './word/things';
 import { layPages, needsLogo, runCss, runPaper, type RunPaper } from './runningPaper';
 export { needsLogo };
@@ -159,7 +161,9 @@ function inlineHtml(n: JSONContent, o: ExportOpts): string {
   if (n.type === 'inlineMedia' && n.attrs?.media) return `<span>[Video: ${esc(String(n.attrs.title || 'Video'))}]</span>`;
   if (n.type === 'mention') return '@'+esc(String(n.attrs?.label || n.attrs?.name || 'colleague'));
   if (n.type === 'lessonLink') return esc(String(n.attrs?.title || n.attrs?.label || 'Linked activity'));
-  if (n.type === 'equation') return ((c) => (c ? `<span style="color:${c}">${equationHtml(n.attrs ?? {})}</span>` : equationHtml(n.attrs ?? {})))(textColor(n.marks?.find((m) => m.type === 'textColor')?.attrs?.color));
+  if (n.type === 'mergeField') return inlineHtml({ type: 'text', text: mergeText(n), marks: fieldMarks(n) }, o);
+  if (n.type === 'equation' && fieldMarks(n).some((m) => m.type === 'suggestDel')) return '';
+  if (n.type === 'equation') return ((c) => (c ? `<span style="color:${c}">${equationHtml(n.attrs ?? {})}</span>` : equationHtml(n.attrs ?? {})))(textColor(fieldMarks(n).find((m) => m.type === 'textColor')?.attrs?.color));
   if (n.type === 'placedThing') return thingHtml(n);
   if (n.type === 'hardBreak') return '<br>';
   if (n.type === 'docTab') return '<span class="doc-tab" style="white-space:pre">\t</span>';
@@ -201,7 +205,7 @@ export function paperTable(n: JSONContent) {
 const paperPieceCss = () => `${paperFontsCss(typeof location === 'undefined' ? '' : location.origin)} .doc-worksheet { --accent: ${COLLAB_ACCENT}; } ${TIMELINE_CSS} .tl svg { display: block; width: 100%; height: auto; overflow: visible; }`;
 // What the plain exporter writes itself; anything else (text boxes, timelines, sound cards,
 // pronunciation marks) is printed as it looks on screen.
-const PLAIN_BLOCKS = new Set(['equation', 'paragraph', 'heading', 'toc', 'footnote', 'bulletList', 'orderedList', 'listItem', 'taskList', 'taskItem', 'blockquote', 'table', 'tableRow', 'tableHeader', 'tableCell', 'image', 'refList', 'horizontalRule', 'text', 'hardBreak', 'cite', 'ipa', 'stress', 'sym', 'docPageBreak', 'placedThing', 'placedBox', 'docTab', 'docSection', 'dateChip', 'personChip', 'bookmark']);
+const PLAIN_BLOCKS = new Set(['equation', 'mergeField', 'paragraph', 'heading', 'toc', 'footnote', 'bulletList', 'orderedList', 'listItem', 'taskList', 'taskItem', 'blockquote', 'table', 'tableRow', 'tableHeader', 'tableCell', 'image', 'refList', 'horizontalRule', 'text', 'hardBreak', 'cite', 'ipa', 'stress', 'sym', 'docPageBreak', 'placedThing', 'placedBox', 'docTab', 'docSection', 'dateChip', 'personChip', 'bookmark']);
 const PLAIN_MARKS = new Set(['bold', 'italic', 'underline', 'strike', 'superscript', 'subscript', 'textColor', 'highlight', 'definition', 'suggestIns', 'suggestDel', 'comment', 'link']);
 export function plainOnly(n: JSONContent): boolean {
   if (!PLAIN_BLOCKS.has(n.type ?? '')) return false;
@@ -351,7 +355,7 @@ thead { display: table-header-group; } thead tr:last-child { break-after: avoid;
   if (!w.closed) w.setTimeout(() => w.print(), 50);
 }
 
-type Run = { text: string; footnote?: number; superScript?: boolean; subScript?: boolean; bold?: boolean; italics?: boolean; underline?: object; strike?: boolean; color?: string; shading?: object; font?: string; size?: number; field?: FieldKind; image?: JSONContent['attrs']; thing?: JSONContent; math?: JSONContent };
+type Run = { text: string; footnote?: number; superScript?: boolean; subScript?: boolean; bold?: boolean; italics?: boolean; underline?: object; strike?: boolean; color?: string; shading?: object; font?: string; size?: number; field?: FieldKind; image?: JSONContent['attrs']; thing?: JSONContent; math?: JSONContent; merge?: string };
 // Words with their bold, colour and size, as Word writes them.
 function marked(r: Run, marks: NonNullable<JSONContent['marks']>): Run {
   for (const m of marks) {
@@ -382,7 +386,9 @@ function runsOf(nodes: JSONContent[] | undefined, o: ExportOpts, out: Run[] = []
     else if (n.type === 'stress') (n.attrs?.syllables ?? []).forEach((s: string, i: number) => out.push(i === Number(n.attrs?.stressed ?? 0) ? { text: s, bold: true, underline: {} } : { text: s }));
     else if (n.type === 'image' && n.attrs?.runW) out.push({ text: '', image: n.attrs });
     else if (n.type === 'sym') out.push({ text: ` ${n.attrs?.text ?? ''} `, bold: true });
-    else if (n.type === 'equation') out.push(marked({ text: '', math: n }, n.marks ?? []));
+    else if ((n.type === 'mergeField' || n.type === 'equation') && fieldMarks(n).some((m) => m.type === 'suggestDel')) continue;
+    else if (n.type === 'mergeField') out.push(marked({ text: mergeText(n), merge: fieldName(n) }, fieldMarks(n)));
+    else if (n.type === 'equation') out.push(marked({ text: '', math: n }, fieldMarks(n)));
     else if (n.type === 'placedThing' || n.type === 'placedBox') out.push({ text: '', thing: n });
     else if (n.type === 'hardBreak') out.push({ text: '\n' });
     else if (n.type === 'docTab') out.push({ text: '\t' });
@@ -420,7 +426,7 @@ export async function docxBlob(json: JSONContent, title: string, o: ExportOpts =
   const sz = o.size * 2;
   const line = Math.round(o.spacing * 240);
   const al = (n: JSONContent) => ({ center: AlignmentType.CENTER, right: AlignmentType.RIGHT, justify: AlignmentType.JUSTIFIED }[n.attrs?.textAlign as string] ?? undefined);
-  const run = (r: Run, extra: Record<string, unknown> = {}) => (r.thing ? (things.get(r.thing) as InstanceType<typeof TextRun> | undefined) ?? new TextRun('') : r.math ? (rawXml(D, omml(String(r.math.attrs?.source ?? ''), !!r.math.attrs?.display, { pt: r.size ? r.size / 2 : undefined, colour: r.color })) as unknown as InstanceType<typeof TextRun>) : r.footnote ? new D.FootnoteReferenceRun(r.footnote) : r.text === '\t' ? new TextRun({ children: [new D.Tab()], font: r.font ?? o.font, size: r.size ?? sz } as never) : new TextRun({ ...r, font: r.font ?? o.font, size: r.size ?? sz, ...extra } as never));
+  const run = (r: Run, extra: Record<string, unknown> = {}) => (r.thing ? (things.get(r.thing) as InstanceType<typeof TextRun> | undefined) ?? new TextRun('') : r.math ? (rawXml(D, omml(String(r.math.attrs?.source ?? ''), !!r.math.attrs?.display, { pt: r.size ? r.size / 2 : undefined, colour: r.color })) as unknown as InstanceType<typeof TextRun>) : r.footnote ? new D.FootnoteReferenceRun(r.footnote) : r.merge ? new TextRun({ ...r, text: undefined, merge: undefined, children: fieldParts(D, r.merge), font: r.font ?? o.font, size: r.size ?? sz, ...extra } as never) : r.text === '\t' ? new TextRun({ children: [new D.Tab()], font: r.font ?? o.font, size: r.size ?? sz } as never) : new TextRun({ ...r, font: r.font ?? o.font, size: r.size ?? sz, ...extra } as never));
   // The tab stops set on the ruler, in twentieths of a point.
   const tabStops = (o.layout?.tabs ?? []).map((t) => ({ type: D.TabStopType.LEFT, position: Math.round(t * 15) }));
   const para = (runs: Run[], opts: Record<string, unknown> = {}) => new Paragraph({ spacing: { after: 160, line }, ...(tabStops.length ? { tabStops } : {}), ...opts, children: runs.map((r) => run(r)) });

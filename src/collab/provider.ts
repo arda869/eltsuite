@@ -231,6 +231,7 @@ export async function readState(key: string, strict=false): Promise<Uint8Array |
 export async function copyState(from: string, to: string) {
   const s = await readState(from);
   if (!s) return false;
-  await update(collabRef(to), { snap: { s: b64(s), at: serverTimestamp(), by: 'copy' }, init: { at: Date.now() } });
+  await startWith(to, s);
   return true;
 }
+export const startWith = (key: string, state: Uint8Array) => update(collabRef(key), { snap: { s: b64(state), at: serverTimestamp(), by: 'copy' }, init: { at: Date.now() } });

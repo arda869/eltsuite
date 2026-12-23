@@ -59,8 +59,8 @@ export function fontNow(editor: Editor, layout: Layout): { family: Mixed<string 
 export function applyFont(editor: Editor, patch: Partial<Font>) {
   const { selection, schema, doc } = editor.state, type = schema.marks.fontStyle;
   if (selection.empty) {
-    const next = { ...fontMarks(editor)[0].font, ...patch }, c = editor.chain().focus();
-    if (!next.family && !next.pt) c.unsetMark('fontStyle').run(); else c.setMark('fontStyle', next).run();
+    const asWritten = !!editor.getAttributes('fontStyle').asWritten, next = { ...fontMarks(editor)[0].font, ...patch, ...(asWritten ? { asWritten } : {}) }, c = editor.chain().focus();
+    if (!next.family && !next.pt && !asWritten) c.unsetMark('fontStyle').run(); else c.setMark('fontStyle', next).run();
     return;
   }
   const tr = editor.state.tr;
@@ -68,7 +68,7 @@ export function applyFont(editor: Editor, patch: Partial<Font>) {
     if (!node.isText) return;
     const from = Math.max(pos, r.$from.pos), to = Math.min(pos + node.nodeSize, r.$to.pos), a = node.marks.find((m) => m.type === type)?.attrs;
     const next = { ...a, family: (a?.family as string) ?? null, pt: (a?.pt as number) ?? null, ...patch };
-    if (!next.family && !next.pt) tr.removeMark(from, to, type); else tr.addMark(from, to, type.create(next));
+    if (!next.family && !next.pt && !a?.asWritten) tr.removeMark(from, to, type); else tr.addMark(from, to, type.create(next));
   });
   editor.view.dispatch(tr);
   editor.commands.focus();

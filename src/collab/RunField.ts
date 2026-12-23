@@ -1,7 +1,5 @@
 import { Extension, Node, mergeAttributes, type Editor } from '@tiptap/core';
-import { Plugin } from '@tiptap/pm/state';
-import type { Mark as PMMark } from '@tiptap/pm/model';
-import { ySyncPluginKey } from 'y-prosemirror';
+import { FMT, keepLook } from './keepLook';
 import { FIELDS, type FieldKind } from './running';
 
 // A field in a header or footer: the page number, the number of pages, the date, the title, the
@@ -11,16 +9,15 @@ import { FIELDS, type FieldKind } from './running';
 type Values = Partial<Record<FieldKind, string>>;
 type Store = { values: Values; views: Set<() => void> };
 const labelOf = (k: string) => FIELDS.find((f) => f.k === k)?.label ?? 'Field';
-const packed = (marks: readonly PMMark[]) => (marks.length ? JSON.stringify(marks.map((m) => m.toJSON())) : null);
 
 export const RunField = Node.create<object, Store>({
   name: 'runField', group: 'inline', inline: true, atom: true, selectable: true,
   addStorage: () => ({ values: {}, views: new Set() }),
   // fmt: the field's bold, colour and size. Shared text keeps formatting for words only, so a field
-  // carries a copy of its own, kept in step by the plugin below.
+  // carries a copy of its own, kept in step by keepLook.ts.
   addAttributes: () => ({
     kind: { default: 'page', parseHTML: (el: HTMLElement) => el.getAttribute('data-run-field') || 'page', renderHTML: (a: { kind: string }) => ({ 'data-run-field': a.kind }) },
-    fmt: { default: null, rendered: false },
+    fmt: FMT,
   }),
   parseHTML: () => [{ tag: 'span[data-run-field]' }],
   renderHTML({ HTMLAttributes, node }) { return ['span', mergeAttributes(HTMLAttributes), this.storage.values[node.attrs.kind as FieldKind] ?? '']; },
@@ -46,23 +43,7 @@ export const RunField = Node.create<object, Store>({
       return { dom, ignoreMutation: () => true, destroy: () => { store.views.delete(show); } };
     };
   },
-  addProseMirrorPlugins() {
-    const type = this.type;
-    return [new Plugin({
-      appendTransaction(trs, _old, state) {
-        if (!trs.some((t) => t.docChanged)) return null;
-        const synced = trs.some((t) => t.docChanged && t.getMeta(ySyncPluginKey)), tr = state.tr;
-        state.doc.descendants((n, pos) => {
-          if (n.type !== type || packed(n.marks) === (n.attrs.fmt ?? null)) return;
-          if (!synced) return void tr.setNodeMarkup(pos, undefined, { ...n.attrs, fmt: packed(n.marks) }, n.marks);
-          let marks: PMMark[] = [];
-          try { marks = (JSON.parse(n.attrs.fmt || '[]') as object[]).map((m) => state.schema.markFromJSON(m)); } catch { /* as plain */ }
-          tr.setNodeMarkup(pos, undefined, n.attrs, marks);
-        });
-        return tr.docChanged ? tr.setMeta('addToHistory', false) : null;
-      },
-    })];
-  },
+  addProseMirrorPlugins() { return [keepLook(this.type)]; },
 });
 
 export function setFieldValues(editor: Editor, values: Values) {

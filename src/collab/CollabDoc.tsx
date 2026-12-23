@@ -56,6 +56,7 @@ import { ChosenAgain } from './chosenAgain';
 import { AutoCorrect, isAsWritten, toggleAsWritten } from './writing/autoCorrect';
 import { useCorrections } from './writing/settings';
 import { useThesaurus } from './thesaurus/Thesaurus';
+import { useMailMerge } from './merge/MailMerge';
 import { DictationBar } from './dictation/DictationBar';
 import { CorrectionsWindow } from './writing/CorrectionsWindow';
 import { docCommands, DOC_GROUPS, DOC_NODES, PRON_KEYS, PIC_EVENT, addPictures, pickPictures } from './docKit';
@@ -531,6 +532,8 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
   const canEditNow = useRef(false);
   canEditNow.current = eff === 'edit' && !locked;
   const synonyms = useThesaurus(editor, () => (live.current.mode === 'edit' || live.current.mode === 'suggest') && !!editor?.isEditable);
+  const canMerge = profileTeacher && !!teacher && !!page;
+  const merge = useMailMerge(canMerge, { editor, doc: session.doc, fileId: (mediaSpace ?? '').startsWith('doc:') ? mediaSpace!.slice(4) : '', title, me: { uid: me.uid, name: author.name }, tabs: tabs.length > 1, canWrite: eff === 'edit' && !locked && !!editor?.isEditable, onPdf: (content, name) => makePdf({ ...EXPORT_DEFAULT, author: author0, space: mediaSpace || classId, style: citeStyle, layout: fullLayout }, content, name) });
   const a11y = useAccessibilityCheck(editor, () => canEditNow.current && !!editor?.isEditable, { colour: layout.pageColour, pt: layout.pt });
   // View → Line focus: reading the text a few lines at a time, on this screen only.
   const focusRoot = useCallback(() => (eff === 'view' ? viewEl : (editor?.view.dom as HTMLElement | undefined) ?? null), [eff, viewEl, editor]);
@@ -599,15 +602,15 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
   const quote = sel.empty ? '' : editor.state.doc.textBetween(sel.from, sel.to, ' ').slice(0, 160);
 
   // The document as a PDF, opened in the viewer to save in My Files or download.
-  const makePdf = async (o: ExportOpts) => {
+  const makePdf = async (o: ExportOpts, filled?: JSONContent, name = title) => {
     o = exportForRole(o, !!teacher);
     setPdfError('');
     try {
       const [{ htmlToPdf }, { docBodyHtml, needsLogo, prepareDocumentPrint }, { orgMark }] = await Promise.all([import('../lib/folderExport'), import('./export'), import('../lib/brand')]);
-      const content = allTabsJSON(session.doc, (f) => yXmlFragmentToProsemirrorJSON(f)) as JSONContent;
+      const content = filled ?? (allTabsJSON(session.doc, (f) => yXmlFragmentToProsemirrorJSON(f)) as JSONContent);
       await prepareDocumentPrint(content, mediaSpace || classId);
-      const bytes = await htmlToPdf(docBodyHtml(content, title, o), needsLogo(o.layout) ? await orgMark() : null, o.layout, title, { author: author0, space: mediaSpace || classId });
-      setPdfPrev({ bytes, name: title || 'Document' });
+      const bytes = await htmlToPdf(docBodyHtml(content, name, o), needsLogo(o.layout) ? await orgMark() : null, o.layout, name, { author: author0, space: mediaSpace || classId });
+      setPdfPrev({ bytes, name: name || 'Document' });
     } catch (e) {
       setPdfError('We couldn’t make the PDF just now. Try the download again.');
       console.error(e);
@@ -697,10 +700,10 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
   const showSide = side !== 'none' || !!draft || (!page && (sugg.length > 0 || open.length > 0));
   // The pane at the right: how the text looks, the settings of what was clicked, and the comments, as tabs. The version
   // history and the accessibility check take it until they are closed.
-  const docked = !!page && !tight, paneFront = docked ? history.panel || a11y.panel || synonyms.panel || null : null;
+  const docked = !!page && !tight, paneFront = docked ? history.panel || a11y.panel || synonyms.panel || merge.panel || null : null;
   const paneOpen = docked && (!!paneFront || side !== 'none' || ((eff === 'edit' || eff === 'suggest') && panels.right));
   const paneWidth = Math.max(PANE_WIDTHS.right, panes.widths.right);
-  const closeFront = () => { history.close(); a11y.close(); synonyms.close(); };
+  const closeFront = () => { history.close(); a11y.close(); synonyms.close(); merge.close(); };
   const openPane = () => { closeFront(); if (!panels.right) panels.toggleRight(); };
   const showNotes = (what: 'notes' | 'people' = 'notes') => { if (docked) { closeFront(); if (!paneOpen) panels.move(); } frontElementTab(false); setSide(what); };
   const showText = () => { setSide('none'); if (docked && !panels.right) panels.toggleRight(); };
@@ -1195,6 +1198,7 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
           { label: 'Contributions', icon: 'contributions', run: () => showNotes('people') },
           'sep',
           { label: 'Synonyms', icon: 'thesaurus', keys: ['thesaurus', 'similar words', 'opposites', 'antonyms', 'another word'], run: synonyms.open },
+          ...(canMerge ? [{ label: 'Mail merge…', icon: 'mailMerge', disabled: eff === 'view' || inRunning, keys: ['certificates', 'letters', 'for each learner', 'fields', 'names', 'csv'], run: () => { history.close(); a11y.close(); synonyms.close(); merge.open(); } }] : []),
           { label: 'Automatic corrections…', icon: 'changeCase', keys: ['autocorrect', 'smart quotes', 'curly quotes', 'replace as you type', 'typos', 'shortcuts for words'], run: () => setCorrectionsOpen(true) },
           { label: 'Check accessibility…', icon: 'accessibility', keys: ['alternative text', 'alt text', 'contrast', 'headings', 'screen reader'], run: a11y.open },
         ] },
@@ -1217,6 +1221,7 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
       {page && documentTools.panel}
       {page && !docked && a11y.panel}
       {(!page || !docked) && synonyms.panel}
+      {(!page || !docked) && merge.panel}
       {lineFocus.overlay}
       {paragraphOpen && <ParagraphDialog editor={writingIn} initialTab={paragraphOpen} onClose={() => { setParagraphOpen(false); writingIn.commands.focus(); }} />}
       {page && !docked && history.panel}
