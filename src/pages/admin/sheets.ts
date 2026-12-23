@@ -37,7 +37,7 @@ export async function saveOrgWorkbook(org: Org, classes: OrgClass[], accounts: R
   const c = orgClassesSheet(org, classes, first === 'classes' ? only : undefined);
   const i = orgInvitesSheet(org, invites);
   const [head, ...rest] = first === 'classes' ? [c, t, i] : first === 'invites' ? [i, t, c] : [t, c, i];
-  await saveXlsx({ ...head, sheets: rest }, org.brand?.color ?? accent());
+  await saveXlsx({ ...head, sheets: rest }, accent());
 }
 
 export async function saveSuperWorkbook(teachers: Teacher[], accounts: Record<string, Account>, orgs: Org[], classes: OrgClass[], invites: OrgInvite[], only?: string[]) {

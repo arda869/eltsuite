@@ -504,8 +504,7 @@ function exIcons(t: WsTask) {
 
 // The worksheet's styles: the house style (see "How printed worksheets look" in CLAUDE.md).
 export function sheetCss(opts: Options) {
-  const org = currentOrg();
-  const accent = (opts.lessonStyle === 'exam' || opts.lessonStyle === 'young' ? opts.accent || org?.brand?.color : org?.brand?.color || opts.accent) || '#d98f63';
+  const accent = opts.accent || '#d98f63';
   const [pw, ph] = SIZES[opts.paper ?? 'A4'] ?? SIZES.A4;
   const small = opts.paper === 'A5';
   const L = sheetLayout(opts);
@@ -915,7 +914,7 @@ function sheetDocument(docTitle: string, parts: { title: string; items: WsItem[]
   // An organisation's teachers print with its logo and colour.
   const org = currentOrg();
   const brandLogo = org?.brand?.wide || org?.brand?.logo || '';
-  const accent = (opts.lessonStyle === 'exam' || opts.lessonStyle === 'young' ? opts.accent || org?.brand?.color : org?.brand?.color || opts.accent) || '#d98f63';
+  const accent = opts.accent || '#d98f63';
   const brandName = org?.name ?? '';
   const cols = sheetLayout(opts).cols;
   const marks = !!opts.marks;

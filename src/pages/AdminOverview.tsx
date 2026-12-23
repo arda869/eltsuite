@@ -9,7 +9,7 @@ import type { Go, OrgData, SuperData } from './admin/types';
 import type { OrgClass } from '../lib/admin';
 
 // Overviews for Super Admin and Organisation admin: first what needs a look, then the numbers that
-// matter, then the people behind them. One series per chart, in the organisation's colour.
+// matter, then the people behind them. One series per chart, in one colour.
 
 type Bar = { label: string; n: number; tip?: string };
 
@@ -279,7 +279,6 @@ export function SuperOverview({ d, go }: { d: SuperData; go: Go }) {
                 <li key={o.id}>
                   <button type="button" onClick={() => go({ org: o.id, tab: 'overview' })}>
                     <span className="hq-rank-n hq-rank-org">
-                      <span className="hq-dot" style={{ background: o.brand?.color ?? '#5d6f80' }} />
                       <b>{o.name}</b>
                     </span>
                     <Meter used={givenGb(o)} of={o.limitGb} small />

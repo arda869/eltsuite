@@ -79,7 +79,7 @@
 @media(max-width:700px) { .ai-activity-dock { bottom:calc(var(--kb,0px) + max(76px,env(safe-area-inset-bottom))); max-height:min(60dvh,calc(var(--vv-h,100dvh) - 110px)); width:min(320px,calc(100vw - 32px)); } }
 @media(prefers-reduced-motion:reduce) { .ai-mark.is-working :is(.ai-mark-orbit,.ai-mark-spark) { animation:none; } }
 @media print { .ai-activity-dock { display:none!important; } }
-/* The ELT Suite logo, the same everywhere: the mark (in the organisation's colour, --brand) and the
+/* The ELT Suite logo, the same everywhere: the mark and the
    name in Karla ExtraBold, always ink. Matches the files in Super Admin → Brand kit. Where an app's
    name sits under it (the top bar, studios), only the small "ELT Suite" line is the logo. */
 :root .wordmark .wm-name { font:800 22px/1 var(--sans); letter-spacing:.005em; color:var(--ink); }

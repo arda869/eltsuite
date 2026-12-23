@@ -6687,9 +6687,11 @@ const J = {
     await s.p.goto(BASE + '/');
     await see(s.p, '.ht-hello', 'the organisation-brand fixture');
     await d.reload();
-    await d.waitForFunction(() => document.documentElement.dataset.orgBrand === 'true');
+    await see(d, '.dp', 'the document again');
+    // An organisation has no colour: each app keeps its own, even where an old one is still stored.
     const brand = await d.locator('.dp').evaluate((el) => getComputedStyle(el).getPropertyValue('--dp').trim());
-    if (brand !== '#2f7f6f') throw new Error('Document accent did not follow organisation colour: ' + brand);
+    if (!brand || brand === '#2f7f6f') throw new Error('An organisation’s old colour changed Collab’s: ' + brand);
+    if (await d.evaluate(() => document.documentElement.style.getPropertyValue('--accent') || document.documentElement.style.getPropertyValue('--brand'))) throw new Error('An organisation’s old colour still dresses the app');
     await axe(d, 'Collab menus', A11Y_FOUND);
     return s;
   },

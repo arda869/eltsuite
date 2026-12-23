@@ -11,7 +11,6 @@ import { Select } from '../components/Select';
 import { OrgOverview, SuperOverview } from './AdminOverview';
 import { useSuper, logOrg, useAccounts, useAllClasses, useAllInvites, useDrive, useOrgAccounts, useOrgClasses, useOrgInvites, useOrgLog, useOrgPictures, useOrgs, useTeachers, type Org } from '../lib/admin';
 import { codeState, useCodes } from '../lib/codes';
-import { strongAccent } from '../lib/lessonStyle';
 import { WAIT_DAYS } from './admin/attention';
 import { daysSince, HqKicker, plural } from './admin/ui';
 import type { OrgData, Go, SuperData } from './admin/types';
@@ -301,18 +300,16 @@ function OrgArea({ org, orgs, owner, tab, params, go, mainRef }: { org: Org; org
       'Your organisation',
       [
         { k: 'rules', label: 'Rules', icon: 'settings', keys: 'policy settings privacy emails names levels links ai' },
-        { k: 'brand', label: 'Branding', icon: 'picture', keys: 'logo colour brand' },
+        { k: 'brand', label: 'Branding', icon: 'picture', keys: 'logo brand' },
         { k: 'space', label: 'Plan and limits', icon: 'archive', keys: 'space storage gb limits minutes calls' },
       ],
     ],
   ];
   // Invitation codes are part of Invitations now; old links still open them.
   const known = tab === 'codes' ? 'invites' : groups.some(([, l]) => l.some((i) => i.k === tab)) ? tab : 'overview';
-  const color = org.brand?.color && /^#[0-9a-f]{6}$/i.test(org.brand.color) ? org.brand.color : '';
-  const style = color ? ({ '--hq-deep': strongAccent(color), '--accent': color, '--accent-text': `color-mix(in srgb, ${color} 66%, #000)`, '--hq-on-accent': readableTextOn(color), '--hq-chip': color, '--hq-chip-ink': readableTextOn(color) } as React.CSSProperties) : undefined;
   return (
     <Frame>
-      <div className="hq" style={style}>
+      <div className="hq">
         <Nav
           label={`${org.name} admin`}
           groups={groups}

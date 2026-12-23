@@ -17,7 +17,7 @@ export function InvitationIntro({ invitation: inv, organisation = false, childre
     'Your account, classes, lessons and files stay yours.',
   ] : copy.benefits;
   return (
-    <div className="intro inv-intro" style={{ ['--org' as string]: inv?.color || 'var(--accent)' }}>
+    <div className="intro inv-intro">
       {inv?.logo ? <img className="inv-logo" src={inv.logo} alt={org} /> : <Wordmark big />}
       <span className="soon-badge">You’re invited</span>
       <h1>{existing ? `Join your colleagues at ${org}` : copy.title}</h1>

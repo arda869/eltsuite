@@ -11,7 +11,7 @@ const PLANS: { name: string; price: string; per: string; line: string; gives: st
   { name: 'Teacher', price: '£10', per: 'a month, VAT included', line: 'For teachers who use it every week.', action: 'join', main: true,
     gives: ['As many classes, learners and lessons as you need', '100 AI credits every month', '5 hours a week of ELT Suite video (beta)', 'The full Resource Hub'] },
   { name: 'Schools', price: 'Talk to us', per: 'and we’ll find what fits', line: 'For schools, training centres and teaching teams.', action: 'school',
-    gives: ['Your teachers together in one place', 'Admins choose the rules and the apps', 'Your logo and colours', 'Data processing terms included'] },
+    gives: ['Your teachers together in one place', 'Admins choose the rules and the apps', 'Your logo on every page and worksheet', 'Data processing terms included'] },
 ];
 const ROWS: [string, string, string, string][] = [
   ['Classes', '1', 'Unlimited', 'Agreed with you'],
