@@ -38,7 +38,7 @@ function swap(editor: Editor, at: At, now: string): boolean {
   const undo = yUndoPluginKey.getState(editor.state)?.undoManager as { stopCapturing: () => void } | undefined;
   undo?.stopCapturing();
   editor.view.dispatch(editor.state.tr.setSelection(TextSelection.create(doc, from, at.to)));
-  if (!editor.view.someProp('handleTextInput', (f) => f(editor.view, from, at.to, text))) editor.view.dispatch(editor.state.tr.replaceWith(from, at.to, editor.schema.text(text, doc.nodeAt(at.from)?.marks ?? [])));
+  if (!editor.view.someProp('handleTextInput', (f) => f(editor.view, from, at.to, text, () => editor.state.tr.insertText(text, from, at.to)))) editor.view.dispatch(editor.state.tr.replaceWith(from, at.to, editor.schema.text(text, doc.nodeAt(at.from)?.marks ?? [])));
   undo?.stopCapturing();
   editor.view.focus();
   return true;

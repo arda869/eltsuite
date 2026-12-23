@@ -21,7 +21,7 @@ function write(editor: Editor, said: string) {
   for (const p of piecesOf(said)) {
     if (typeof p !== 'string') { if (p.break === 'line') editor.commands.setHardBreak(); else editor.commands.splitBlock(); continue; }
     const { from, to, $from } = editor.state.selection, text = joined($from.parent.isTextblock ? $from.parent.textBetween(0, $from.parentOffset, undefined, '\n') : '', p);
-    if (!editor.view.someProp('handleTextInput', (f) => f(editor.view, from, to, text))) editor.view.dispatch(editor.state.tr.insertText(text, from, to).scrollIntoView());
+    if (!editor.view.someProp('handleTextInput', (f) => f(editor.view, from, to, text, () => editor.state.tr.insertText(text, from, to)))) editor.view.dispatch(editor.state.tr.insertText(text, from, to).scrollIntoView());
   }
   undo?.stopCapturing();
 }
