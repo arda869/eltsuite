@@ -17,8 +17,8 @@ import { HUB_COLLECTIONS, type HubCollectionId } from './catalog';
 import { openMenuAt } from '../components/ContextMenu';
 import { UiIcon } from '../components/UiIcon';
 import { ask } from '../lib/ask';
-import { createCollectionDraft, createResourceDraft, deleteResource, getCollectionDraft, getResourceDraft, publishCollection, publishResource, returnCollectionToDraft, saveCollectionDraft, saveResourceDraft, sendCollectionForReview, sendResourceForReview, subscribePublishedResources, subscribeResourceDrafts, validateResource, type HubCollectionDraft, type HubEditorSection, type HubResourceDraft, type HubResourceEdition } from './hubEditorData';
-import { isOldDraft, purgeOldDrafts, sectionsFromLesson, sectionsHash } from './hubLessonLink';
+import { createCollectionDraft, createResourceDraft, deleteResource, getCollectionDraft, getResourceDraft, publishCollection, returnCollectionToDraft, saveCollectionDraft, saveResourceDraft, sendCollectionForReview, subscribePublishedResources, subscribeResourceDrafts, validateResource, type HubCollectionDraft, type HubEditorSection, type HubResourceDraft, type HubResourceEdition } from './hubEditorData';
+import { isOldDraft, publishFromLesson, purgeOldDrafts, sectionsFromLesson, sectionsHash } from './hubLessonLink';
 import { ResourceActivityDirectory } from './ResourceActivityDirectory';
 import { ResourceActivityMetrics } from './ResourceActivityMetrics';
 import { prepareHubImage } from './hubImageUpload';
@@ -180,24 +180,17 @@ function LinkedResource({ id, uid }: { id: string; uid: string }) {
     setBusy('publishing'); setError(''); setNote('');
     try {
       // What the lesson holds now, read again at the moment of publishing.
-      const built = await sectionsFromLesson(draft.sourceFile);
-      setLesson(built);
-      const ready = { ...draft, sections: built.sections, sourceHash: sectionsHash(built.sections) };
-      const problems = validateResource(ready);
-      if (problems.length) throw new Error(problems.join(' '));
-      const collectionLook = { ...HUB_COLLECTIONS.find(item => item.id === ready.collectionId)!, ...publishedCollections.items?.find(item => item.id === ready.collectionId) };
-      const activity = publishedResourceToActivity({ ...ready, edition: ready.revision, publishedAt: Date.now(), publishedBy: uid } as HubResourceEdition);
-      const pdf = await makeResourceLessonPdf({ activity, collection: collectionLook, learnerIds: ready.sections.filter(section => section.audience === 'learner').map(section => section.id), teacherIds: ready.sections.filter(section => section.audience === 'teacher').map(section => section.id), copies: 1, paper: 'a4', colour: 'colour' });
-      if (pdf.length < 100 || new TextDecoder().decode(pdf.slice(0, 5)) !== '%PDF-') throw new Error('The printable pages could not be made.');
-      const base = saved!;
-      const next = await saveResourceDraft(ready, base.revision);
-      await sendResourceForReview(id, next.revision);
-      const edition = await publishResource(id, next.revision + 1, uid);
-      const after = await getResourceDraft(id);
+      const look = { ...HUB_COLLECTIONS.find(item => item.id === draft.collectionId)!, ...publishedCollections.items?.find(item => item.id === draft.collectionId) };
+      const { edition, draft: after } = await publishFromLesson(draft, saved!.revision, uid, async ready => {
+        setLesson(current => ({ title: current?.title ?? '', sections: ready.sections }));
+        const activity = publishedResourceToActivity({ ...ready, edition: ready.revision, publishedAt: Date.now(), publishedBy: uid } as HubResourceEdition);
+        const pdf = await makeResourceLessonPdf({ activity, collection: look, learnerIds: ready.sections.filter(section => section.audience === 'learner').map(section => section.id), teacherIds: ready.sections.filter(section => section.audience === 'teacher').map(section => section.id), copies: 1, paper: 'a4', colour: 'colour' });
+        if (pdf.length < 100 || new TextDecoder().decode(pdf.slice(0, 5)) !== '%PDF-') throw new Error('The printable pages could not be made.');
+      });
       setSaved(after); setDraft(after);
       setEditions(current => [{ edition: edition.edition, publishedAt: edition.publishedAt }, ...current]);
       // A picture of the first pages, so the Hub shows the real worksheet straight away.
-      const pictured = await savePagePictures(publishedResourceToActivity(edition), collectionLook, edition.id, edition.edition).then(() => true, cause => { console.error('Resource Hub page picture failed', cause); return false; });
+      const pictured = await savePagePictures(publishedResourceToActivity(edition), look, edition.id, edition.edition).then(() => true, cause => { console.error('Resource Hub page picture failed', cause); return false; });
       setNote(pictured ? 'Published. Teachers see this copy in the Resource Hub now.' : 'Published. Teachers see this copy in the Resource Hub now. We couldn’t save a picture of its first page, so the Hub draws it when teachers open it.');
     } catch (cause) { setError(`We couldn’t publish just now. ${friendlyError(cause)}`); }
     finally { setBusy(''); }

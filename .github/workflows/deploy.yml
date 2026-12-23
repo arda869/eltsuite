@@ -50,6 +50,8 @@ jobs:
           npx --yes firebase-tools@14 emulators:exec --only firestore --project demo-feature-discovery "node test/discovery/access.mjs && ONBOARDING_TEST_PROJECT=demo-feature-discovery node test/onboarding-access.mjs && ANSWER_TEST_PROJECT=demo-feature-discovery node test/learner-answer-access.mjs && GROUPS_TEST_PROJECT=demo-feature-discovery node test/group-rooms-access.mjs && node test/invitation-requests-access.mjs && SONG_TEST_PROJECT=demo-feature-discovery node test/speech/song-jobs.mjs"
       - name: Resource Hub draft, edition and shelf access
         run: npx --yes firebase-tools@14 emulators:exec --only firestore --project demo-resource-hub 'node test/resource-hub-access.mjs && SESSION_TEST_PROJECT=demo-resource-hub node test/lesson-session-access.mjs' && node --test test/resource-hub-metrics.mjs test/resource-lesson-live.mjs test/lesson-session.mjs
+      - name: Release publishing prepared worksheets to the Resource Hub
+        run: npx --yes firebase-tools@14 emulators:exec --only firestore,auth --config firebase.ai-usage.json --project demo-hub-publish 'node test/hub-publish.mjs'
       - name: Standalone lesson live teaching journey (Firebase simulated)
         run: |
           npx playwright install --with-deps chromium
@@ -311,6 +313,7 @@ jobs:
           node scripts/deploy-rules.mjs
 
       - name: Deploy site
+        id: site
         env:
           GOOGLE_APPLICATION_CREDENTIALS: ${{ runner.temp }}/sa.json
         run: |
@@ -376,6 +379,15 @@ jobs:
         env:
           GOOGLE_APPLICATION_CREDENTIALS: ${{ runner.temp }}/sa.json
         run: node scripts/setup-stock-keys.mjs
+
+      # Last too, once the site and rules are live: a failure shows here and stops nothing. It publishes the
+      # worksheets listed in resource-hub/publish.json as the owner, and only ever adds.
+      - name: Publish prepared worksheets to the Resource Hub
+        if: ${{ !cancelled() && steps.site.outcome == 'success' && github.ref == 'refs/heads/main' }}
+        timeout-minutes: 5
+        env:
+          GOOGLE_APPLICATION_CREDENTIALS: ${{ runner.temp }}/sa.json
+        run: node scripts/hub-publish.mjs --publish
 
       - name: Remove key
         if: always()

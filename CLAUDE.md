@@ -330,6 +330,14 @@ A task's versions (Learner A, Learner B) stay one set in the copy, with the note
 Load a prepared lesson (Publishing) reads a `.json` file (`preparedLesson.ts`, files in
 `resource-hub/prepared/`): it makes the lesson in the super admin's My Files, with its tasks, versions and
 notes, and a draft linked to it with the Hub details. It never publishes.
+A release publishes finished prepared files by itself: add the file's name to `resource-hub/publish.json`.
+The last step of `deploy.yml` (`scripts/hub-publish.mjs`) loads and publishes each one as the owner, with the
+app's own code (`scripts/hub-publish/`, with firebase-admin in place of `firebase/firestore`). Each file is one
+write, with its record in `resourceHubReleases/{file name}` (server only), so running again does nothing. It
+never deletes. A changed file becomes a new edition only if nobody has edited the lesson, its details or the
+edition by hand; anything the owner loaded, edited or took out is left alone, and the log says so. Don't rename
+a listed file. `node scripts/hub-publish.mjs` checks the files on a computer; `test/hub-publish.mjs` runs it
+against the emulator. Before listing a file, look at its page and its printed sheet.
 
 ## Resource Hub insights
 

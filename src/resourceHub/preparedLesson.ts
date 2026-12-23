@@ -1,11 +1,11 @@
 import type { JSONContent } from '@tiptap/react';
-import { doc, updateDoc } from 'firebase/firestore';
+import { doc, getDoc, serverTimestamp, updateDoc } from 'firebase/firestore';
 import { INTERACTION_PATTERNS, interactionList, interactionText } from '../components/MultiSelect';
 import { db } from '../lib/firebase';
 import { storedModeOf, type LessonMode } from '../lib/lessonMode';
 import type { LessonStyle } from '../lib/lessonStyle';
-import { newSharedDoc } from '../lib/sharedDocs';
-import { FILE_LESSON, saveNotes, type PaperLook } from '../lib/tasks';
+import { newSharedDoc, renameDoc } from '../lib/sharedDocs';
+import { FILE_LESSON, loadNoteDoc, saveNotes, type PaperLook } from '../lib/tasks';
 import type { ImportedTask } from '../lib/textformat';
 import { appendTasksFromImport } from '../lib/transfer';
 import { HUB_COLLECTION_IDS, isHubCollection, type HubCollectionId } from './catalog';
@@ -15,7 +15,8 @@ import { createResourceDraft, type HubResourceDraft } from './hubEditorData';
  * away from the lesson editor (resource-hub/prepared/ in the repository). A super admin loads it in
  * Resource Hub → Publishing. Loading makes the lesson in their My Files and a Hub draft linked to it,
  * exactly as making the lesson and linking it by hand would. Nothing is published: the super admin
- * reads it through and presses Publish. */
+ * reads it through and presses Publish. Files listed in resource-hub/publish.json are loaded and
+ * published by the release instead, with this same code (scripts/hub-publish.mjs). */
 
 export const PREPARED_LESSON_FORMAT = 'elt-suite-prepared-lesson';
 export const PREPARED_LESSON_VERSION = 1;
@@ -118,12 +119,10 @@ export function parsePreparedLesson(text: string): PreparedLesson {
 const noteText = (node: JSONContent): string => node.type === 'text' ? node.text ?? '' : node.type === 'hardBreak' ? '\n'
   : (node.content ?? []).map(noteText).join(node.content?.some(child => child.type === 'text' || child.type === 'hardBreak') ? '' : '\n');
 
-/** Makes the lesson in the super admin's My Files and a Resource Hub draft linked to it. Not published. */
-export async function loadPreparedLesson(prepared: PreparedLesson, owner: { uid: string; name: string }): Promise<HubResourceDraft> {
-  const { lesson, hub } = prepared;
-  const fileId = await newSharedDoc(owner, 'lesson', lesson.title.trim(), '', { standaloneLesson: true, mode: storedModeOf(lesson) ?? 'online' });
-  const style = lesson.lessonStyle ?? hub.lessonStyle;
-  if (style && style !== 'adult') await updateDoc(doc(db, 'sharedDocs', fileId), { lessonStyle: style });
+const styleOf = ({ lesson, hub }: PreparedLesson): LessonStyle | undefined => { const style = lesson.lessonStyle ?? hub.lessonStyle; return style && style !== 'adult' ? style : undefined; };
+
+/** Writes the prepared tasks and their notes into a lesson file. Gives the tasks' ids, in order. */
+async function writePreparedTasks(fileId: string, { lesson }: PreparedLesson): Promise<string[]> {
   const tasks: ImportedTask[] = lesson.tasks.map((task, index) => ({
     line: index + 1, kind: 'task', title: task.title.trim(), instructions: task.instructions ?? '', content: task.content, hidden: false, locked: false,
     ...(task.versionGroup ? { family: task.versionGroup, variant: task.version!.trim() } : {}),
@@ -132,14 +131,45 @@ export async function loadPreparedLesson(prepared: PreparedLesson, owner: { uid:
   }));
   const ids = await appendTasksFromImport(FILE_LESSON + fileId, '', tasks, 0);
   for (const [index, task] of lesson.tasks.entries()) if (task.notes) await saveNotes(FILE_LESSON + fileId, '', ids[index], noteText(task.notes).trim(), task.notes);
-  const type = hub.resourceType ?? 'activity';
-  return createResourceDraft(owner.uid, hub.collectionId as HubCollectionId, {
-    resourceType: type, sourceFile: fileId, sections: [], number: type === 'lesson' ? '' : hub.number!.trim().padStart(3, '0'),
+  return ids;
+}
+
+type HubDetails = PreparedHubDetails & Pick<HubResourceDraft, 'resourceType' | 'number'>;
+/** The draft's Hub details, as the file gives them. */
+function hubDetailsOf(prepared: PreparedLesson): HubDetails {
+  const { hub } = prepared, style = styleOf(prepared), type = hub.resourceType ?? 'activity';
+  return {
+    collectionId: hub.collectionId as HubCollectionId, resourceType: type, number: type === 'lesson' ? '' : hub.number!.trim().padStart(3, '0'),
     title: hub.title.trim(), summary: hub.summary.trim(), focus: hub.focus.trim(), level: hub.level.trim(), minutes: hub.minutes,
     interaction: interactionText(interactionList(hub.interaction)), prep: hub.prep, mode: hub.mode, energy: hub.energy,
     ...(hub.aim?.trim() ? { aim: hub.aim.trim() } : {}),
     ...(hub.description?.trim() ? { description: hub.description.trim() } : {}),
     ...(hub.leadIn?.trim() ? { leadIn: hub.leadIn.trim() } : {}),
-    ...(style && style !== 'adult' ? { lessonStyle: style } : {}),
-  });
+    ...(style ? { lessonStyle: style } : {}),
+  };
+}
+
+/** Makes the lesson in the super admin's My Files and a Resource Hub draft linked to it. Not published. */
+export async function loadPreparedLesson(prepared: PreparedLesson, owner: { uid: string; name: string }): Promise<HubResourceDraft> {
+  const { lesson } = prepared;
+  const fileId = await newSharedDoc(owner, 'lesson', lesson.title.trim(), '', { standaloneLesson: true, mode: storedModeOf(lesson) ?? 'online' });
+  const style = styleOf(prepared);
+  if (style) await updateDoc(doc(db, 'sharedDocs', fileId), { lessonStyle: style });
+  await writePreparedTasks(fileId, prepared);
+  const { collectionId, ...details } = hubDetailsOf(prepared);
+  return createResourceDraft(owner.uid, collectionId, { ...details, sourceFile: fileId, sections: [] });
+}
+
+/** Puts a changed prepared lesson into the lesson and draft made from it before, for the release
+ * (scripts/hub-publish.mjs), which first checks that nobody has edited either by hand and gives the
+ * tasks the ids they had. Gives the draft with the file's details: nothing is published here. */
+export async function reloadPreparedLesson(prepared: PreparedLesson, draft: HubResourceDraft): Promise<HubResourceDraft> {
+  const { lesson } = prepared, fileId = draft.sourceFile!, ref = doc(db, 'sharedDocs', fileId);
+  const title = lesson.title.trim();
+  if ((await getDoc(ref)).get('title') !== title) await renameDoc(fileId, title);
+  await updateDoc(ref, { mode: storedModeOf(lesson) ?? 'online', lessonStyle: styleOf(prepared) ?? 'adult', updatedAt: serverTimestamp() });
+  const ids = await writePreparedTasks(fileId, prepared);
+  for (const [index, task] of lesson.tasks.entries()) if (!task.notes && (await loadNoteDoc(FILE_LESSON + fileId, '', ids[index])).text) await saveNotes(FILE_LESSON + fileId, '', ids[index], '', null);
+  const { aim: _aim, description: _description, leadIn: _leadIn, lessonStyle: _style, ...kept } = draft;
+  return { ...kept, ...hubDetailsOf(prepared) };
 }
