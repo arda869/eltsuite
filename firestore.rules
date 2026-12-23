@@ -705,6 +705,50 @@ service cloud.firestore {
         allow delete: if teachesClass(classId) || (signedIn() && resource.data.by == request.auth.uid);
       }
 
+      // The class notebook (src/notebook). What is on a page is in the Realtime Database; here are its sections and
+      // pages. “shown” is one yes or no, so learners can only ask for what is ready, titles too. An archived class's
+      // notebook can only be read.
+      function nbOpen() { return classData(classId).get('status', 'active') == 'active'; }
+      function nbSection(id) { return get(/databases/$(database)/documents/classes/$(classId)/nbSections/$(id)).data; }
+      match /nbSections/{sid} {
+        allow read: if viewsClass(classId) || (memberOf(classId) && resource.data.shown == true);
+        allow create: if nbOpen() && request.resource.data.title is string && request.resource.data.title.size() <= 200
+          && (teachesClass(classId)
+            // a learner opening a lesson's section before anyone else has
+            || (memberOf(classId) && request.resource.data.itemId is string && sid == 'l-' + request.resource.data.itemId
+              && get(/databases/$(database)/documents/classes/$(classId)/items/$(request.resource.data.itemId)).data.get('hidden', false) == false
+              && request.resource.data.keys().hasOnly(['title', 'itemId', 'order', 'hidden', 'shown', 'by', 'at', 'deletedAt'])
+              && request.resource.data.hidden == false && request.resource.data.shown == true && request.resource.data.deletedAt == null && request.resource.data.by == request.auth.uid));
+        allow update: if nbOpen() && teachesClass(classId);
+        allow delete: if teachesClass(classId);
+      }
+      match /nbPages/{pid} {
+        allow read: if viewsClass(classId) || (memberOf(classId) && resource.data.shown == true);
+        allow create: if nbOpen() && request.resource.data.title is string && request.resource.data.title.size() <= 200 && request.resource.data.by == request.auth.uid
+          && (teachesClass(classId)
+            || (memberOf(classId) && nbSection(request.resource.data.sid).shown == true
+              && request.resource.data.keys().hasOnly(['sid', 'title', 'order', 'level', 'hidden', 'locked', 'shown', 'by', 'byName', 'at', 'deletedAt'])
+              && request.resource.data.order is number && request.resource.data.level in [0, 1, 2]
+              && request.resource.data.hidden == false && request.resource.data.locked == false && request.resource.data.shown == true && request.resource.data.deletedAt == null));
+        // A learner renames, or puts in the bin, a page they made.
+        allow update: if nbOpen() && (teachesClass(classId)
+          || (memberOf(classId) && resource.data.by == request.auth.uid && resource.data.shown == true && resource.data.locked == false
+            && request.resource.data.title is string && request.resource.data.title.size() <= 200
+            && (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['title'])
+              || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['deletedAt', 'deletedBy', 'shown']) && request.resource.data.shown == false
+                && request.resource.data.deletedAt is number && request.resource.data.deletedBy == request.auth.uid))));
+        allow delete: if teachesClass(classId);
+      }
+      // Pictures on its pages. A page names them by an id nobody can guess, and learners can't list them.
+      match /nbMedia/{mediaId} {
+        allow get: if viewsClass(classId) || memberOf(classId);
+        allow list: if viewsClass(classId);
+        allow create: if nbOpen() && (teachesClass(classId) || memberOf(classId)) && hasRoom(classData(classId).teacherId)
+          && request.resource.data.keys().hasOnly(['by', 'page', 'type', 'size', 'data', 'at']) && request.resource.data.by == request.auth.uid
+          && request.resource.data.type == 'image/jpeg' && request.resource.data.data is string && request.resource.data.data.size() < 700000 && request.resource.data.data.matches('data:image/jpeg;base64,.*');
+        allow delete: if teachesClass(classId) || (signedIn() && resource.data.by == request.auth.uid);
+      }
+
       // Shared documents (Collaborate), listed so they can be found and continued
       match /collabs/{docId} {
         allow read: if viewsClass(classId) || memberOf(classId);

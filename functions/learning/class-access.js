@@ -3,6 +3,7 @@ import { onDocumentWritten } from 'firebase-functions/v2/firestore';
 import { getFirestore } from 'firebase-admin/firestore';
 import { getDatabase } from 'firebase-admin/database';
 import { refreshClassDocumentAccess } from '../collab/access.js';
+import { syncNotebookAccess } from '../collab/notebook.js';
 
 const RTDB = 'https://lesson-lit-default-rtdb.asia-southeast1.firebasedatabase.app';
 const validId = id => typeof id === 'string' && id.length > 0 && id.length < 150 && !id.includes('/');
@@ -29,10 +30,15 @@ export const claimLiveClass = onCall({ region: 'us-central1', maxInstances: 10 }
 export const classTeachingAccessChanged = onDocumentWritten({ document: 'classes/{classId}', region: 'us-central1', maxInstances: 10, retry: true }, async event => {
   const before = event.data?.before.data();
   const after = event.data?.after.data();
+  const at = Date.parse(event.time ?? '') || Date.now();
+  // The notebook also closes when the class is archived (functions/collab/notebook.js).
+  if (after && (!before || before.status !== after.status || before.teacherId !== after.teacherId || JSON.stringify(before.coTeachers ?? {}) !== JSON.stringify(after.coTeachers ?? {})))
+    await syncNotebookAccess(getFirestore(), getDatabase(undefined, RTDB), event.params.classId, at);
   if (before && after && before.teacherId === after.teacherId
       && JSON.stringify(before.coTeachers ?? {}) === JSON.stringify(after.coTeachers ?? {})) return;
   if (!event.data?.after.exists) {
-    await getDatabase(undefined, RTDB).ref().update({ [`classOwners/${event.params.classId}`]: null, [`classTeachers/${event.params.classId}`]: null, [`copies/${event.params.classId}`]: null });
+    await getDatabase(undefined, RTDB).ref().update({ [`classOwners/${event.params.classId}`]: null, [`classTeachers/${event.params.classId}`]: null, [`copies/${event.params.classId}`]: null,
+      [`notebookAccess/${event.params.classId}`]: null, [`notebookFlags/${event.params.classId}`]: null, [`notebookPages/${event.params.classId}`]: null });
     await refreshClassDocumentAccess(getFirestore(), getDatabase(undefined, RTDB), event.params.classId, Date.parse(event.time ?? '') || Date.now());
     return;
   }

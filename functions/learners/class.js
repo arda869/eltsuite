@@ -30,7 +30,7 @@ export async function deleteClassForGood(db, identities, realtime, auth, data) {
     catch (error) { if (error?.code !== 'auth/user-not-found') throw error; }
     await db.recursiveDelete(profile.ref);
   }
-  for (const root of ['sessions', 'copies', 'classOwners', 'classTeachers']) await realtime.ref(`${root}/${classId}`).remove();
+  for (const root of ['sessions', 'copies', 'classOwners', 'classTeachers', 'notebookAccess', 'notebookFlags', 'notebookPages']) await realtime.ref(`${root}/${classId}`).remove();
   for (const part of await ref.listCollections()) await db.recursiveDelete(part);
   if (typeof c.classCode === 'string' && c.classCode && !c.classCode.includes('/')) {
     const code = await db.doc(`classCodes/${c.classCode}`).get();
