@@ -41,6 +41,7 @@ const drawPicture: Draw = async (from, w, h, q) => {
 };
 const files = new Map<string, { bytes: Uint8Array; ed: Promise<PdfEditor> }>();
 
+let spare: PdfEditor | undefined; // a line of a scan is measured with our fonts alone
 async function answer(m: Ask): Promise<unknown> {
   if (m.kind === 'open') {
     const ed = PdfEditor.open(L, m.bytes, assets);
@@ -50,6 +51,7 @@ async function answer(m: Ask): Promise<unknown> {
     return (await ed).count;
   }
   if (m.kind === 'smaller') return smaller(L, m.bytes, m.level, drawPicture, (b) => PdfEditor.open(L, b, assets));
+  if (m.kind === 'scan') return (spare ??= new PdfEditor(L, await L.PDFDocument.create(), assets)).makeScan(m.line, m.runs, m, m.base);
   if (m.kind === 'finish') return finish(L, m.bytes, m.keep, m.stamps, assets);
   const file = files.get(m.key);
   if (!file) throw new Error('closed');

@@ -9,6 +9,11 @@
 .pte-block:hover, .pte-block:focus-visible { background: color-mix(in srgb, var(--accent) 7%, transparent); box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--accent) 60%, transparent); outline: 0; }
 .pte-block:focus-visible { box-shadow: 0 0 0 2.5px var(--accent); }
 .pte-block.crowded { box-shadow: 0 0 0 1.5px #c07a12; background: rgba(192, 122, 18, .08); }
+/* A line of a scan we may have read wrongly, and one being looked at before it opens. */
+.pte-block.unsure { border-bottom: 1.5px dotted #c07a12; border-radius: 4px 4px 0 0; }
+.pte-block.looking { cursor: progress; background: color-mix(in srgb, var(--accent) 12%, transparent); }
+.pte-open.scan .pte-box { white-space: pre; }
+.pte-seen { display: block; box-sizing: border-box; min-width: 0; max-width: 100%; height: auto; max-height: 72px; object-fit: contain; object-position: left center; border: 1px solid var(--hair); border-radius: 8px; background: #fff; }
 .pte-block.locked { cursor: not-allowed; }
 .pte-block.locked:hover, .pte-block.locked:focus-visible { background: rgba(90, 86, 80, .08); box-shadow: 0 0 0 1.5px rgba(90, 86, 80, .55); }
 .pte-block.busy { cursor: default; background: rgba(43, 76, 158, .06); box-shadow: 0 0 0 1.5px #2b4c9e; }

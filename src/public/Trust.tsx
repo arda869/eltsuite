@@ -187,7 +187,7 @@ export const TRUST: TrustDoc[] = [
       { id: 'known', h: 'What we know isn’t fully accessible yet', body: <ul>
         <li>Media Editor, Record together and the task editor need a computer. They work best with a mouse or trackpad.</li>
         <li>Drawing and placing things freely on PDFs and maps needs a pointer.</li>
-        <li>Some older uploaded PDFs and pictures don’t have text descriptions. Scanned PDFs can be read with OCR to add a text layer.</li>
+        <li>Some older uploaded PDFs and pictures don’t have text descriptions. Scanned PDFs are read with OCR when someone who can change them opens them on a computer, which adds a text layer. It works best in English and can get words wrong.</li>
       </ul> },
       { id: 'feedback', h: 'Tell us about a barrier', body: <p>Email <Mail subject="Accessibility" /> with the page or activity, what you were trying to do and, if you’re happy to share it, your device, browser and assistive technology. We’ll reply as soon as we can. If you’re not happy with our reply, you can contact the Equality Advisory and Support Service (EASS).</p> },
     ],
@@ -203,7 +203,7 @@ export const TRUST: TrustDoc[] = [
         <li>Teacher accounts need an invitation. Super admins need a verified email address.</li>
         <li>Shared document links are made and checked on our servers, and turning a link off removes everyone who joined with it.</li>
         <li>Keys for the services we use are kept in Google Secret Manager.</li>
-        <li>Scanned PDFs are read (OCR) in your browser. The pages aren’t sent anywhere.</li>
+        <li>Scanned PDFs are read (OCR) in your browser, usually by themselves when you open one you can change. The pages aren’t sent anywhere to be read. The words found are saved with the file, for the people it is shared with.</li>
       </ul> },
       { id: 'team', h: 'Our team', body: <p>Only the people who need it for support or to keep the service running can see account information. We keep that group as small as possible.</p> },
       { id: 'incidents', h: 'If something goes wrong', body: <p>If a security problem affects your information, we’ll tell you and, where the law asks, the Information Commissioner’s Office, without undue delay.</p> },

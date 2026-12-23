@@ -17,9 +17,9 @@ export function pageTexts(src: string, first: number, count: number, rev = 0): P
       for (let i = 0; i < count; i++) {
         const n = i + first;
         if (n >= pdf.numPages) break;
-        const tc = await (await pdf.getPage(n + 1)).getTextContent();
+        const page = await pdf.getPage(n + 1), tc = await page.getTextContent(), { width: w, height: h } = page.getViewport({ scale: 1 });
         const own = (tc.items as { str?: string; hasEOL?: boolean }[]).map((t) => (t.str ?? '') + (t.hasEOL ? '\n' : ' ')).join('');
-        out.push(own.trim().length > 20 ? own : ocrText(src, n) || own);
+        out.push(ocrText(src, n, { w, h }) || own);
       }
       return out;
     })().catch((e) => { cache.delete(key); throw e; }));

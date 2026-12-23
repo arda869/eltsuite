@@ -100,7 +100,8 @@ async function cut(src: string, rev: number, first: number, r: Region): Promise<
     const h = (it.height || 10) / base.height;
     words.push({ t: it.str, x: x / base.width, y: y / base.height - h, h });
   }
-  if (words.reduce((n, w) => n + w.t.length, 0) < 20) words = ocrWordsOf(src, first + r.page).map((w) => ({ t: w.t, x: w.x, y: w.y, h: w.h }));
+  const read = ocrWordsOf(src, first + r.page, { w: base.width, h: base.height });
+  if (read.length) words = read.map((w) => ({ t: w.t, x: w.x, y: w.y, h: w.h }));
   const inside = words.filter((w) => w.x >= r.x - 0.005 && w.x <= r.x + r.w && w.y + w.h / 2 >= r.y && w.y + w.h / 2 <= r.y + r.h).sort((a, b) => a.y - b.y || a.x - b.x);
   const lines: W[][] = [];
   for (const w of inside) {

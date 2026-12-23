@@ -13,6 +13,8 @@ import { useOrgs, useSuper, useTeachers } from '../lib/admin';
 import { useColleagues } from '../lib/sharing';
 import { usePublishedHubResources } from '../resourceHub/usePublishedHubResources';
 import { kvGet, kvSet } from './kv';
+import { keptEdits } from '../pdf/edit/records';
+import { scanEdits, textNow } from '../pdf/edit/scan';
 import { classScriptText, needsClassScript } from '../lib/classScripts';
 import { indexed, type Entry, type Indexed } from './engine';
 import { MODE_ICON, modeOfItem, type LessonMode } from '../lib/lessonMode';
@@ -69,7 +71,9 @@ async function docText(d: SharedDoc): Promise<string> {
   try {
     if (d.kind === 'pdf') {
       const s = await getDocs(collection(db, 'sharedDocs', d.id, 'ocr'));
-      text = s.docs.sort((a, b) => Number(a.id.slice(1)) - Number(b.id.slice(1))).map((x) => String(x.get('text') ?? '')).join('\n');
+      // Lines changed on a scanned page are found by their new words.
+      const edits = s.empty ? [] : ((await keptEdits(d.id, null))?.edits ?? []);
+      text = s.docs.sort((a, b) => Number(a.id.slice(1)) - Number(b.id.slice(1))).map((x) => textNow(String(x.get('text') ?? ''), scanEdits(edits, Number(x.id.slice(1))))).join('\n');
     }
     const t = await getDoc(doc(db, 'sharedDocs', d.id, 'index', 'text'));
     if (t.exists()) text = [text, String(t.get('text') ?? '')].filter(Boolean).join('\n');

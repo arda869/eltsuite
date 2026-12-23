@@ -189,9 +189,10 @@ export async function editRefused(s, base, axe, found) {
   await p.setViewportSize({ width: 1440, height: 900 });
   await openDoc(p, base, await seedPdf(p, 'scan', 'A photocopy'));
   await editTool(p).click();
-  await p.getByText('This page is a scan: a picture of a page. Its words can be copied once you’ve read the text, but not changed.').waitFor({ timeout: 60000 });
-  await p.locator('.pte-panel').getByRole('button', { name: 'Clean up a scan' }).waitFor();
-  await p.locator('.pte-panel').getByRole('button', { name: 'Add a text box' }).waitFor();
+  // A scan is read first; then its lines can be changed, and the panel says what a change does.
+  await p.locator('.pte-panel').getByText('Click any line on this scanned page and type.').waitFor({ timeout: 90000 });
+  await p.locator('.pte-panel').getByText('On a scan, the old words are still in the picture, under the cover. Don’t use Edit text to hide private details.').waitFor();
+  assert.ok(await p.locator('.pte-block:not(.locked)').count() > 0, 'its lines can be clicked');
   await shot(p, 'edit-scan');
   if (axe) await axe(p, 'PDF: Edit text on a scan', found);
   await openDoc(p, base, await seedPdf(p, 'restricted', 'Locked by its maker'));

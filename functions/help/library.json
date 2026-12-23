@@ -2841,15 +2841,16 @@
       "questions": [
         "How do I straighten a scanned page?",
         "How do I remove shadows from a photo of a worksheet?",
-        "How do I make a PDF from phone photos?"
+        "How do I make a PDF from phone photos?",
+        "How do I read the words on a scanned PDF?"
       ],
       "keywords": "scan photo pdf clean up straighten crooked shadow grey desk edges read words ocr phone photos pages",
-      "summary": "Clean up a scan straightens the page, takes away shadows and the desk, and reads the words. It happens on your computer.",
+      "summary": "Scanned pages are read when you open them, so you can search, copy and change their words. Clean up a scan straightens a page and takes away shadows. It happens on your computer.",
       "steps": [
         "Open the PDF on a computer or tablet and choose Clean up a scan. Move the line on the page to see it before and after.",
         "Turn off anything you don’t want, then choose Clean up this page. Undo brings the photo back, until you close the PDF.",
         "To start from photos, open PDF and choose Make one from photos. Put them in order, and leave Clean them up on.",
-        "Words are read best in English. You can then search and copy them, but you can’t change words that are part of a picture."
+        "Words are read best in English. The page is read by itself when you open it on a computer; on a phone, or to read all of a very long PDF, choose the button at the foot of the page."
       ],
       "source": "src/pdf/screen/CleanScan.tsx; src/pdf/screen/cleanScan.ts; src/pdf/ocr.ts",
       "href": "/pdf",
@@ -2859,7 +2860,8 @@
       "requiresAi": false,
       "related": [
         "pdf-work",
-        "pdf-gaps-copies"
+        "pdf-gaps-copies",
+        "pdf-edit-text"
       ],
       "benefit": "",
       "reviewedAt": "2026-12-22",
@@ -2872,15 +2874,16 @@
       "questions": [
         "How do I edit the text in a PDF?",
         "Can I hide private details in a PDF?",
-        "How do I get my original PDF back?"
+        "How do I get my original PDF back?",
+        "Can I edit a scanned PDF?"
       ],
-      "keywords": "edit text pdf change words fix typo own words original private details hide remove names scan locked",
+      "keywords": "edit text pdf change words fix typo own words original private details hide remove names scan locked ocr scanned photocopy picture",
       "summary": "Edit text changes the PDF’s own words. The PDF you uploaded is kept, so this isn’t a way to hide private details.",
       "steps": [
         "Open the PDF on a computer or tablet, choose Edit text and click the words you want to change. Type, and the lines move to make room.",
-        "Use the panel to change the font, size or colour. Choose Make it fit if the words run into something else, or Put the old words back.",
+        "Use the panel to change the font, size or colour. Choose Make it fit if the words run into something else, or Put the old words back. Go back to the original undoes every change.",
         "Don’t use Edit text to hide names, addresses or other private details. People you share the file with may still be able to get the PDF you uploaded.",
-        "Choose Go back to the original to undo every change to the words. A scan or a locked PDF can’t be changed this way, and the panel says why."
+        "On a scanned page, wait until its words are read, then click a line and type. The old words are covered with the colour of the paper, and stay in the picture under the cover. If a page can’t be changed, the panel says why."
       ],
       "source": "src/pdf/edit/FormatPanel.tsx; src/pdf/edit/useTextEditing.ts; src/pdf/PdfFile.tsx",
       "href": "/pdf",
@@ -2889,7 +2892,8 @@
       "requiresPilot": false,
       "requiresAi": false,
       "related": [
-        "pdf-work"
+        "pdf-work",
+        "pdf-clean-scan"
       ],
       "benefit": "",
       "reviewedAt": "2026-12-22",
