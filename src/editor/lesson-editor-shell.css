@@ -1,5 +1,4 @@
 .lesson-editor-shell { min-width: 0; }
-.lesson-editor-shell .task-side.folds { padding: 0; overflow: hidden; }
 .lesson-settings { display: flex; flex-direction: column; min-height: 0; height: 100%; }
 .lesson-settings__panel { flex: 1; min-height: 0; padding: 16px; overflow-y: auto; }
 .lesson-settings__panel[hidden] { display: none; }
@@ -40,7 +39,6 @@
 .lesson-editor-shell.lf > .pane-resizer { position: absolute; top: 0; bottom: 0; width: 10px; z-index: 4; }
 .lesson-editor-shell.lf > .pane-resizer.left { left: calc(var(--lw, 220px) - 5px); }
 .lesson-editor-shell.lf > .pane-resizer.right { right: calc(var(--rw, 260px) - 5px); }
-.lesson-editor-shell .task-side.folds { display: flex; flex-direction: column; }
 /* Hiding the settings pane wins over the folds layout above. */
 .lesson-editor-shell.no-right > .task-side { display: none; }
 .lesson-editor-shell .lesson-settings { flex: 1; }

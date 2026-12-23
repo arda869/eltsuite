@@ -22,8 +22,8 @@ export const TextColor = Mark.create({
   renderHTML: ({ HTMLAttributes }) => ['span', mergeAttributes(HTMLAttributes), 0],
 });
 
-export function ColorSwatches({ editor, onDone, compact }: { editor: Editor; onDone?: () => void; compact?: boolean }) {
-  const cur = editor.isActive('textColor') ? (editor.getAttributes('textColor').color as string) : '';
+export function ColorSwatches({ editor, onDone, compact, mixed }: { editor: Editor; onDone?: () => void; compact?: boolean; /** The selection has several: none is marked. */ mixed?: boolean }) {
+  const cur = !mixed && editor.isActive('textColor') ? (editor.getAttributes('textColor').color as string) : '';
   return (
     <span className="hl-swatches" role="radiogroup" aria-label="Text colour">
       {(compact ? TEXT_COLORS.filter((t) => QUICK_COLORS.includes(t.key)) : TEXT_COLORS).map((t) => (

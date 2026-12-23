@@ -51,10 +51,10 @@ export function PSection({ title, children }: { title: string; children: ReactNo
 }
 
 // A checkbox row: the same everywhere.
-export function PCheck({ on, set, children, tip, disabled }: { disabled?: boolean; on: boolean; set: (on: boolean) => void; children: ReactNode; tip?: string }) {
+export function PCheck({ on, mixed = false, set, children, tip, disabled }: { disabled?: boolean; /** Some of what is chosen has it and some does not. */ mixed?: boolean; on: boolean; set: (on: boolean) => void; children: ReactNode; tip?: string }) {
   return (
     <label className="el-check" data-tip={tip}>
-      <input type="checkbox" checked={on} disabled={disabled} onChange={(e) => set(e.target.checked)} />
+      <input type="checkbox" ref={(el) => { if (el) el.indeterminate = mixed; }} checked={on} disabled={disabled} onChange={(e) => set(e.target.checked)} />
       <span>{children}</span>
     </label>
   );

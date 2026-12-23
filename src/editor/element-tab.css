@@ -95,7 +95,7 @@ body:has(.el-win.el-sheet) :is(.as-strip, .ct > .ct-ask) { position: static; }
 .el-win .el-form .cue-edit-list { display: grid; gap: 12px; }
 .el-win .el-form .cue-edit-row { display: grid; grid-template-columns: 1fr; gap: 8px; }
 
-/* Collab: the element's settings share the right-hand side with the comments. The tabs and the settings reach the
+/* Collab in a window too narrow for its pane: the element's settings share the right-hand side with the comments. The tabs and the settings reach the
    side's edges; the comments keep their own spacing. */
 .cd-side > .el-tabbed > .el-tab-rest:not([hidden]) { gap: 8px; }
 .cd-side > .el-tabbed.has-el > .el-tabs { margin: -12px -12px 8px; }
@@ -103,12 +103,6 @@ body:has(.el-win.el-sheet) :is(.as-strip, .ct > .ct-ask) { position: static; }
 /* Standing by themselves in a document, the settings start under its tools. */
 /* Under the document's toolbar, never over its end. */
 @media (min-width: 721px) { .dp.k-doc ~ .el-win.el-sheet, body:has(.dp.k-doc) > .el-win.el-sheet { top: var(--cd-tools-bottom, 144px); } }
-/* The comments stand in the same place, at the same size and with the same edge as the settings, so whichever is
-   open at the right it is one panel (components/SidePanel.tsx). The zoom steps aside for it. */
-@media (min-width: 1101px) {
-  html:root .dp.k-doc .cd-main.has-nav > .cd-side { box-sizing: border-box; justify-self: end; width: 300px; height: calc(100dvh - var(--cd-tools-bottom, 144px) - 8px); max-height: none; top: var(--cd-tools-bottom, 144px); margin: 0 8px 0 0; padding: 12px; border: 1px solid var(--hair-strong); border-radius: 12px; background: var(--paper); box-shadow: 0 12px 32px -8px rgba(30, 26, 20, .22), 0 2px 6px rgba(30, 26, 20, .08); }
-  html:root :is(.dp.k-doc:has(.cd-main.has-nav > .cd-side), body:has(> .el-win.el-sheet) .dp.k-doc) .pg-zoom { right: 324px; }
-}
 /* Settings opened from the small bar stand at the right, and the page makes room for them: they never cover
    what they change. (Settings that stand there by themselves only do so where the margin is already free.) */
 @media (min-width: 721px) { body:has(> .el-win.el-sheet.is-asked) .dp.k-doc .cd-main.no-side { padding-right: 308px; box-sizing: border-box; } }
