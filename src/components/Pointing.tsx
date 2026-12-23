@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
-import { findPointed, isClear, pointAt, type Found, type Pointed } from '../lib/pointAt';
+import { findPointed, covers, pointAt, type Found, type Pointed } from '../lib/pointAt';
 import type { Here, Pointers, Pointing as Said } from '../lib/copyStore';
 import './pointing.css';
 
@@ -153,9 +153,11 @@ export function PointingLayer({ body, people, self, version, pointers, look, onS
         if (tags.dataset.at === sig) continue;
         tags.dataset.at = sig;
         const gap = 8, start = left + (spot ? 12 : 0);
-        const sides = [[right + gap + (spot ? 8 : 6), (top + bottom - h) / 2], [start, top - h - gap], [start, bottom + gap + (spot ? 10 : 0)], [left - w - gap - 4, (top + bottom - h) / 2]];
-        const fits = ([tx, ty]: number[]) => tx >= c!.left + 2 && tx + w <= c!.right - 2 && ty >= c!.top + 2 && ty + h <= c!.bottom - 2;
-        const [tx, ty] = sides.find((s) => fits(s) && isClear({ left: s[0], top: s[1], width: w, height: h }, frame)) ?? (top - h - gap >= c!.top + 2 ? sides[1] : sides[2]);
+        const end = right - w - (spot ? 12 : 0), mid = (top + bottom - h) / 2, above = top - h - gap, below = bottom + gap + (spot ? 10 : 0);
+        const sides = [[right + gap + (spot ? 8 : 6), mid], [start, above], [start, below], [end, above], [end, below], [left - w - gap - 4, mid]]
+          .filter(([tx, ty]) => tx >= c!.left + 2 && tx + w <= c!.right - 2 && ty >= c!.top + 2 && ty + h <= c!.bottom - 2)
+          .map((at) => ({ at, on: covers({ left: at[0], top: at[1], width: w, height: h }, frame) }));
+        const [tx, ty] = sides.sort((p, q) => p.on - q.on)[0]?.at ?? [start, top - h - gap >= c!.top + 2 ? above : below];
         tags.style.transform = `translate(${Math.max(c!.left + 2, Math.min(tx, c!.right - w - 2)) - left}px, ${Math.max(c!.top + 2, Math.min(ty, c!.bottom - h - 2)) - top}px)`;
       }
     };

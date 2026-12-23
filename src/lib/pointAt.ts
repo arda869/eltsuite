@@ -135,18 +135,20 @@ export function pointAt(target: Element, x: number, y: number, root: Element, te
   return !block || block === root || !root.contains(block) || block.matches('.task-body, .frame-body, .frame-head') ? null : place(block);
 }
 
-/** Whether a name can stand here without lying on words, a picture or another control. */
-export function isClear(box: { left: number; top: number; width: number; height: number }, root: Element): boolean {
+/** How much of a name standing here would lie on words, a picture or another control: 0 when it is clear. */
+export function covers(box: { left: number; top: number; width: number; height: number }, root: Element): number {
   const doc = root.ownerDocument;
+  let on = 0;
   for (const fx of [0.02, 0.35, 0.68, 0.98]) for (const fy of [0.15, 0.5, 0.85]) {
     const x = box.left + fx * box.width, y = box.top + fy * box.height, el = doc.elementFromPoint(x, y);
-    if (!el || !root.contains(el) || el.closest(PICTURE) || thingOf(el, root)) return false;
+    if (!el || !root.contains(el) || el.closest(PICTURE)) { on += 2; continue; }
+    if (thingOf(el, root)) on++;
     const caret = caretAt(doc, x, y);
     if (caret?.node.nodeType !== 3) continue;
     const r = doc.createRange(); r.selectNodeContents(caret.node);
-    if ([...r.getClientRects()].some((w) => inside(w, x, y))) return false;
+    if ([...r.getClientRects()].some((w) => inside(w, x, y))) on += 3;
   }
-  return true;
+  return on;
 }
 
 /** The same thing on this screen, or null when it isn't here. */
