@@ -77,7 +77,7 @@ export async function keyboardOnly(s, base, axe, out) {
   await p.setViewportSize({ width: 1440, height: 900 });
   await openSaved(p, base, demo, DIALOGUE, { goto: false });
   await p.goto(`${base}/media?as=teacher`);
-  await p.getByRole('link', { name: /After the film/ }).or(p.getByRole('button', { name: /After the film/ })).first().click();
+  await p.getByRole('link', { name: /After the film/ }).or(p.getByRole('button', { name: /After the film/ })).first().dblclick();
   await ready(p, 5);
 
   // From the bar with Tab: the transport, the start of every track, then the clips and lines in time order.
