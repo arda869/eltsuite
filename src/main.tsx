@@ -54,7 +54,7 @@ const PublicHome=lazy(()=>import('./public/HomePage').then(m=>({default:m.HomePa
 const PublicError=lazy(()=>import('./public/PublicSite').then(m=>({default:m.PublicError})));
 const ResourcesPage=lazy(()=>import('./public/PublicHub').then(m=>({default:m.PublicResourcesPage})));
 const PublicActivityPage=lazy(()=>import('./public/PublicHub').then(m=>({default:m.PublicActivityPage})));
-const ContactPage=lazy(()=>import('./public/DesignPage').then(m=>({default:m.DesignContact})));
+const ContactPage=lazy(()=>import('./public/ContactPage').then(m=>({default:m.ContactPage})));
 const PricingPage=lazy(()=>import('./public/PricingPage').then(m=>({default:m.PricingPage})));
 const AboutPage=lazy(()=>import('./public/DesignPage').then(m=>({default:m.DesignAbout})));
 const TourPage=lazy(()=>import('./public/TourPage').then(m=>({default:m.TourPage})));
@@ -375,7 +375,7 @@ createRoot(document.getElementById('root')!).render(
           <Route path="/colleagues" element={<TeacherOnly><OldPeopleAddress show="colleagues" /></TeacherOnly>} />
           <Route path="/colleague/:token" element={<ColleagueJoin />} />
           <Route path="/trust" element={<TrustHub />} />
-          {['/privacy', '/privacy/learners', '/terms', '/acceptable-use', '/cookies', '/accessibility', '/security', '/services-we-use', '/data-processing'].map((path) => <Route key={path} path={path} element={<TrustPage path={path} />} />)}
+          {['/privacy', '/privacy/learners', '/terms', '/acceptable-use', '/safeguarding', '/cookies', '/accessibility', '/security', '/services-we-use', '/data-processing'].map((path) => <Route key={path} path={path} element={<TrustPage path={path} />} />)}
           <Route path="*" element={<PublicError />} />
         </Routes>
         </Suspense>

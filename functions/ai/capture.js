@@ -7,10 +7,13 @@ import { warn } from 'firebase-functions/logger';
 // 14 days (Firestore TTL on aiCaptures.expireAt). A share of requests is kept, set by
 // ELT_AI_CAPTURE_RATE (0 to 1, default 0.25), and at most 40 per job.
 const seen = new Map();
+// Learners' own work is never copied: the privacy notice says so (src/public/Trust.tsx).
+const LEARNERS_WORK = new Set(['speaking_feedback', 'learningReport']);
 export function captureOn() {
   return process.env.ELT_AI_CAPTURE === 'on';
 }
 export async function captureRequest(name, body, images = []) {
+  if (LEARNERS_WORK.has(name)) return;
   try {
     const rate = Math.min(1, Math.max(0, Number(process.env.ELT_AI_CAPTURE_RATE ?? '0.25')));
     if (Math.random() > rate || (seen.get(name) ?? 0) >= 40) return;

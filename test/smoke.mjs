@@ -4050,9 +4050,9 @@ const J = {
     if(await nav.locator('a[aria-current="page"]').innerText()!=='Tour')throw Error('Tour is not marked on the tour page');
     const foot=p.getByRole('navigation',{name:'Footer'});
     const cols=await foot.locator('.pub-footer-group').evaluateAll(gs=>gs.map(g=>[...g.querySelectorAll('strong,a')].map(e=>e.textContent.trim()).join('|')));
-    if(cols.join(' / ')!=='Explore|Resource Hub|Tour|Pricing / ELT Suite|About|Help|Contact|For schools / Trust|AI and your teaching|Privacy|Terms|Cookies and storage|Accessibility')throw Error('Footer columns: '+cols.join(' / '));
+    if(cols.join(' / ')!=='Explore|Resource Hub|Tour|Pricing / ELT Suite|About|Help|Contact|For schools / Trust|AI and your teaching|Privacy|Terms|Cookie policy|Safeguarding|Accessibility')throw Error('Footer columns: '+cols.join(' / '));
     if(await foot.getByRole('link',{name:'For schools'}).getAttribute('href')!=='mailto:arda@eltsuite.com?subject=ELT%20Suite%20for%20schools')throw Error('For schools does not email us');
-    await p.locator('.pub-footer').getByText('For schools: we’re not ready for schools just yet. If you’d like to hear when we are, email us.').waitFor();
+    await p.locator('.pub-footer').getByText('For schools: email us, and we’ll work out a plan with you.').waitFor();
     await p.locator('.pub-footer-bottom').getByText(new Date().getFullYear()+' ELT Suite').waitFor();
     await p.locator('.pub-footer-bottom').getByText('Learners: join your class at').waitFor();
     await p.locator('.pub-footer-brand').getByText('Made for teachers. Built for teaching. Better together.').waitFor();
@@ -4166,7 +4166,7 @@ const J = {
     const qs=p.locator('#questions');
     if(await qs.getByRole('button',{expanded:true}).count()!==1)throw Error('One question should start open');
     await qs.getByRole('button',{name:'What does it cost?'}).click();
-    await qs.getByText('ELT Suite is £10 a month').waitFor();
+    await qs.getByText('The Teacher plan is £10 a month').waitFor();
     if(await qs.getByRole('button',{expanded:true}).count()!==1)throw Error('Two questions are open');
     await qs.getByRole('button',{name:'What does it cost?'}).click();
     if(await qs.locator('p:visible').count())throw Error('A question does not close');
@@ -4690,13 +4690,14 @@ const J = {
       ['/pricing','Pricing'],
       ['/about','Created out of a love for English language teaching'],
       ['/help','A little help to get you started'],
-      ['/contact','We would like to hear from you'],
+      ['/contact','We’d like to hear from you'],
       ['/ai-and-your-teaching','Useful support. Your judgement.'],
       ['/trust','Your work, your learners, your choices'],
       ['/privacy','How we look after your information'],
       ['/privacy/learners','Your work and your privacy'],
       ['/terms','Terms of use'],
       ['/acceptable-use','Keeping ELT Suite a good place to teach'],
+      ['/safeguarding','Helping to keep learners safe'],
       ['/cookies','What your browser remembers'],
       ['/accessibility','Accessibility statement'],
       ['/security','How we keep ELT Suite secure'],
@@ -4715,15 +4716,16 @@ const J = {
       if(images.length)throw Error(path+' has broken images: '+images.join(', '));
       if(await p.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1))throw Error(path+' overflows horizontally');
     }
-    // Pricing (spec C4): Free and £10 a month, prices only, the 13th month and five questions.
+    // Pricing: Free, Teacher at £10 a month and Schools by email, prices only, the 13th month and the questions.
     await p.goto(BASE+'/pricing');
     await p.getByRole('heading',{name:'Pricing',level:1}).waitFor();
-    if((await p.locator('.pr-table thead th').allTextContents()).join('|')!=='Free|ELT Suite')throw Error('Pricing plans are not Free and ELT Suite');
-    await p.locator('.pr-table').getByText('a month, VAT included').waitFor();
+    for(const [where,found] of [['cards',await p.locator('.pr-plans h2').allTextContents()],['table',await p.locator('.pr-table thead th').allTextContents()]])if(found.join('|')!=='Free|Teacher|Schools')throw Error('Pricing plans are not Free, Teacher and Schools in the '+where);
+    await p.locator('.pr-plans').getByText('a month, VAT included').waitFor();
     await p.getByText('Stay with us for 12 months and your 13th month is on us. You don’t need to do anything.').waitFor();
-    if(await p.locator('.pr-questions dt').count()!==5)throw Error('Pricing needs its five questions');
+    if(await p.locator('.pr-questions h3').count()!==6)throw Error('Pricing needs its six questions');
+    if(!String(await p.locator('.pr-plans').getByRole('link',{name:'Email us'}).getAttribute('href')).startsWith('mailto:arda@eltsuite.com?subject='))throw Error('Schools can’t email us from Pricing');
     if(await p.locator('a[href*="checkout"],a[href*="subscribe"]').count())throw Error('Pricing contains a purchase link before checkout opens');
-    for(const link of await p.locator('.pr-table .pub-main-button').all()){
+    for(const link of await p.locator('.pr-plans .pub-main-button').all()){
       if(!String(await link.getAttribute('href')).startsWith('mailto:arda@eltsuite.com?subject='))throw Error('Pricing invitation action is not usable');
     }
     await axe(p,'Public pricing desktop',A11Y_FOUND);
@@ -4733,7 +4735,12 @@ const J = {
     await p.waitForURL(BASE+'/tour');
     await p.goto(BASE+'/explore');await p.waitForURL(BASE+'/tour');
     await p.goto(BASE+'/contact');
-    if(!String(await p.getByRole('link',{name:'Email us'}).getAttribute('href')).startsWith('mailto:'))throw Error('Contact action is not usable');
+    for(const name of ['arda@eltsuite.com','Tell us about a problem','Share an idea','Talk to us about your school','Report a concern'])if(!String(await p.locator('main').getByRole('link',{name,exact:true}).getAttribute('href')).startsWith('mailto:arda@eltsuite.com'))throw Error('Contact: '+name+' does not open an email');
+    const zoom=p.getByRole('button',{name:'Can I keep using Zoom or Teams?'});await zoom.click();
+    await p.getByText('Put your meeting link in the lesson').waitFor();
+    if(await zoom.getAttribute('aria-expanded')!=='true')throw Error('A question on Contact does not say it is open');
+    await axe(p,'Public contact',A11Y_FOUND);
+    await p.goto(BASE+'/safeguarding');await axe(p,'Public safeguarding',A11Y_FOUND);
     await p.goto(BASE+'/');
     await axe(p,'Public homepage desktop',A11Y_FOUND);
     if(process.env.PUBLIC_SCREENSHOT)await p.screenshot({path:process.env.PUBLIC_SCREENSHOT,fullPage:false});

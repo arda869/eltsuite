@@ -12,6 +12,11 @@ export const TRUST_UPDATED = '23 December 2026';
 const MAIL = 'arda@eltsuite.com';
 const Mail = ({ subject }: { subject?: string }) => <a href={`mailto:${MAIL}${subject ? `?subject=${encodeURIComponent(subject)}` : ''}`}>{MAIL}</a>;
 
+// Who runs ELT Suite. The law asks these pages to say it, and only the owner can give it: never guess.
+// Nothing shows until it's filled in. `ico` is the registration number with the Information Commissioner.
+const COMPANY = null as { name: string; address: string; ico?: string } | null;
+const RunBy = () => COMPANY && <p>ELT Suite is run by {COMPANY.name}, {COMPANY.address}.{COMPANY.ico ? ` We’re registered with the Information Commissioner’s Office (${COMPANY.ico}).` : ''}</p>;
+
 type Section = { id: string; h: string; body: ReactNode };
 type TrustDoc = { path: string; nav: string; kicker: string; title: string; lede: string; short: string[]; sections: Section[]; review?: boolean };
 
@@ -23,19 +28,19 @@ export const TRUST: TrustDoc[] = [
       'We keep what ELT Suite needs to work: your account, your classes and the materials you make.',
       'We don’t sell information, show adverts or use tracking cookies.',
       'Learners’ work belongs to their teacher’s class. We look after it for the teacher or the organisation.',
-      'AI tools send only what a task needs to the service that does it. Those services don’t use it to train their models.',
-      'You can download your work and delete your account in Settings.',
+      'AI tools send only what a task needs to the service that does it.',
+      'You can download your lessons, documents and files, and delete your account in Settings.',
     ],
     review: true,
     sections: [
-      { id: 'who', h: 'Who we are', body: <><p>ELT Suite is a teaching space for English language teachers. In this notice “we” means the ELT Suite team.</p><p>For your own account and the materials you make, we decide how information is used, so we’re the controller. For learners’ information, the teacher or organisation that runs the class decides, and we act on their behalf. Our page <Link to="/data-processing">For schools: how we handle data</Link> explains this in more detail.</p></> },
+      { id: 'who', h: 'Who we are', body: <><p>ELT Suite is a teaching space for English language teachers. In this notice “we” means the ELT Suite team. Email us at <Mail subject="Privacy" />.</p><RunBy /><p>For your own account and the materials you make, we decide how information is used, so we’re the controller. For learners’ information, the teacher or organisation that runs the class decides, and we act on their behalf. Our page <Link to="/data-processing">For schools: how we handle data</Link> explains this in more detail.</p></> },
       { id: 'what', h: 'What we keep', body: <>
         <h3>About teachers and admins</h3>
         <ul><li>Your name, email address and profile picture, and how you sign in.</li><li>Your settings, such as the apps you use, your language and your appearance choices.</li><li>What you make and share: classes, lessons, documents, flashcards, recordings, videos, PDFs, messages and comments.</li><li>The PDF as you uploaded it, also after you change its words with Edit text. People you share the file with may still be able to get it, so don’t use Edit text to hide private details.</li><li>When you delete, move, turn or clean up pages in a PDF, we keep the pages as they were for 30 days, so Undo works. They go the next time someone who can edit the PDF opens it after that. People you share the file with may still be able to get them until then.</li><li>If you print a lesson with sound or video, its QR code. The code keeps the lesson’s name and which recordings it opens. Anyone with the paper can play them without signing in.</li><li>Your organisation, your role in it and the invitation you joined with.</li><li>How much space, AI allowance and call time you use, so we can show it to you and keep within limits.</li></ul>
         <h3>About learners</h3>
-        <ul><li>The name the teacher enters, and a profile picture if the learner chooses one.</li><li>A PIN or password for signing in to the class.</li><li>In a lesson joined with a lesson code, the name they type. We make a sign-in for them that works in that browser tab only.</li><li>Answers, recordings, board posts, messages, feedback and marks.</li><li>Which flashcards they know and which they’re still learning, how they answered (on their own, with help, or by saying they know it), how long they practised and their Test score, when a teacher gives them a set to study on their own. Answers in a flashcards race or a card game are kept apart from this and don’t change which cards they know. When a team shares one device, nothing goes to any one learner.</li><li>Where they are in a live lesson, so the teacher can follow along.</li><li>Their voice, picture and shared screen in a recording of an online lesson, if their teacher records it. See <a href="#recordings">Recordings of online lessons</a>.</li></ul>
+        <ul><li>The name the teacher enters, and a profile picture if the learner chooses one.</li><li>A PIN or password for signing in to the class.</li><li>In a lesson joined with a lesson code, the name they type. We make a sign-in for them that works in that browser tab only.</li><li>Answers, recordings, board posts, messages, feedback and marks.</li><li>What their teacher records about them: attendance, private notes, and learning reports made from their work. Learners don’t see private notes.</li><li>An email address or a Google sign-in, if their class allows it and they add one.</li><li>Which flashcards they know and which they’re still learning, how they answered (on their own, with help, or by saying they know it), how long they practised and their Test score, when a teacher gives them a set to study on their own. Answers in a flashcards race or a card game are kept apart from this and don’t change which cards they know. When a team shares one device, nothing goes to any one learner.</li><li>Where they are in a live lesson, so the teacher can follow along.</li><li>Their voice, picture and shared screen in a recording of an online lesson, if their teacher records it. See <a href="#recordings">Recordings of online lessons</a>.</li></ul>
         <h3>About visitors</h3>
-        <p>When you visit eltsuite.com, our hosting keeps short technical records (such as your IP address and browser) to deliver the page and keep the service safe. We don’t use analytics or advertising tools.</p>
+        <p>When you visit eltsuite.com, our hosting keeps short technical records (such as your IP address and browser) to deliver the page and keep the service safe. When you sign in by email, ask for an invitation or join with a code, we also use your IP address to stop too many tries. We don’t use analytics or advertising tools.</p>
       </> },
       { id: 'why', h: 'Why we use it', body: <>
         <table className="tr-table"><thead><tr><th>What for</th><th>Our reason under data protection law</th></tr></thead><tbody>
@@ -43,7 +48,7 @@ export const TRUST: TrustDoc[] = [
           <tr><td>Looking after learners’ work for a teacher or organisation</td><td>On their instructions, as their processor</td></tr>
           <tr><td>Emails you need, such as invitations and sign-in links</td><td>To provide the service (contract)</td></tr>
           <tr><td>Keeping ELT Suite safe and fixing problems</td><td>Our legitimate interest in a secure, working service</td></tr>
-          <tr><td>Testing a better AI model for a job, for a short agreed time</td><td>Our legitimate interest in better results. Copies are deleted after 14 days.</td></tr>
+          <tr><td>Testing a better AI model for a job, for a short agreed time</td><td>Our legitimate interest in better results. It uses copies of some teachers’ requests, deleted after 14 days. Learners’ speaking and learning reports are never copied for this.</td></tr>
           <tr><td>Keeping records the law asks for</td><td>Legal obligation</td></tr>
         </tbody></table>
       </> },
@@ -51,15 +56,15 @@ export const TRUST: TrustDoc[] = [
         <li>You decide who sees your files. Sharing a document, class or folder lets those people see it.</li>
         <li>A teacher sees the work of learners in their classes. Learners see their own work and what the teacher shares with the class.</li>
         <li>Your organisation’s admins can see its teachers, classes and usage, as set in Organisation admin.</li>
-        <li>A small number of the ELT Suite team can see account information to give support or keep the service safe. We look only when we need to.</li>
+        <li>A small number of the ELT Suite team can see account information to give support or keep the service safe. We look only when we need to. To help with a problem, a super admin can open ELT Suite as a teacher or learner sees it. We keep a record each time.</li>
         <li>The services we use to run ELT Suite process information for us. They’re listed on <Link to="/services-we-use">Services we use</Link>.</li>
       </ul> },
       { id: 'ai', h: 'AI tools', body: <>
         <p>AI tools are switched on by your organisation or by us, and each one has a clear job. When you use one, we send what that job needs, such as your request, the material you chose and the level of the class. We don’t send learners’ names unless the job is about a learner’s work, such as speaking feedback or a learning report.</p>
-        <p>We ask our AI providers not to store requests, and their business terms say they don’t use them to train their models. Read more in <Link to="/ai-and-your-teaching">AI and your teaching</Link>.</p>
+        <p>We ask the services that write text for us not to store requests. A service may still keep a copy for a short time to check for misuse, as its own terms say. We choose services whose business terms say they don’t use what we send to train their models. Read more in <Link to="/ai-and-your-teaching">AI and your teaching</Link>.</p>
         <p>“Use your own AI” copies your request, our SuiteScript guide and the task or lesson you choose, so you can paste them into an AI chat you already use. We don’t send anything to that chat: the links only open it in a new tab. That chat isn’t part of ELT Suite and follows its own terms. Don’t paste learners’ names or answers into it.</p>
       </> },
-      { id: 'where', h: 'Where it’s stored', body: <p>ELT Suite runs on Google Cloud (Firebase). Some of our providers are in the United States. When information leaves the UK or the European Economic Area, we rely on the safeguards the law provides, such as the UK–US data bridge, the EU–US Data Privacy Framework or standard contractual clauses. When you finish a video, we may turn it into an MP4 on our own servers. It goes to no other company for this, and the copies made on the way are deleted within a day.</p> },
+      { id: 'where', h: 'Where it’s stored', body: <p>ELT Suite runs on Google Cloud (Firebase), in the United States. What needs to update live is kept in Google’s Singapore data centre: the text of documents people write together, shared answers and where people are in a live lesson, quiz games, and who is online. Most of our other providers are in the United States. When information leaves the UK or the European Economic Area, we rely on the safeguards the law provides, such as the UK–US data bridge, the EU–US Data Privacy Framework or standard contractual clauses. When you finish a video, we may turn it into an MP4 on our own servers. It goes to no other company for this, and the copies made on the way are deleted within a day.</p> },
       { id: 'recordings', h: 'Recordings of online lessons', body: <>
         <p>Recording is off unless we turn it on and, for a teacher in an organisation, the organisation’s admins turn it on too. While it’s off, no lesson can be recorded. Where it’s on, a teacher can record an online lesson they’re teaching.</p>
         <ul>
@@ -72,8 +77,9 @@ export const TRUST: TrustDoc[] = [
         <p>The teacher or organisation decides whether to record, and should have a good reason and any permission their school or local law asks for.</p>
       </> },
       { id: 'keep', h: 'How long we keep it', body: <ul>
-        <li>Your account and work: for as long as you have an account. When you delete your account, your classes, lessons and learners’ work are removed from the service.</li>
-        <li>A class: until the teacher deletes it.</li>
+        <li>Your account and work: for as long as you have an account. When you delete your account, your classes, lessons, files and learners’ work are removed from the service.</li>
+        <li>What stays after you delete your account: messages you sent to other people, work you added to other people’s files and classes, and records of calls. Ask us if you want these removed too.</li>
+        <li>A class: until the teacher deletes it. A deleted class waits in Recently deleted for 30 days, then it goes for good.</li>
         <li>A lesson taught live with a lesson code: the learners’ sign-ins are removed a few minutes after the lesson ends. The names they typed and their answers stay with the teacher for 30 days after it ends, then they’re deleted with the copy of the lesson.</li>
         <li>Recordings of online lessons: {RECORDING_DAYS} days, or until the teacher deletes them.</li>
         <li>In an online lesson’s call: whether a learner’s microphone works, how good their connection is, and who in their group has dropped out. Only their teacher sees it, and it goes when they leave or the lesson ends.</li>
@@ -82,10 +88,12 @@ export const TRUST: TrustDoc[] = [
         <li>Technical and security records: only as long as we need them to keep the service safe.</li>
       </ul> },
       { id: 'rights', h: 'Your rights', body: <>
-        <p>You can ask us for a copy of your information, ask us to correct it, delete it or limit how we use it, and object to how we use it. You can download most of your work yourself, and delete your account in Settings.</p>
+        <p>You can ask us for a copy of your information, ask us to correct it, delete it or limit how we use it, and object to how we use it. You can download your lessons, documents and files yourself, and delete your account in Settings.</p>
         <p>If you’re a learner, or a learner’s parent or carer, ask the teacher or school first, as they decide about the class. We’ll help them answer.</p>
-        <p>To ask about your rights, email <Mail subject="Privacy request" />. We’ll reply within one month. If you’re not happy with our answer, you can complain to the Information Commissioner’s Office (ico.org.uk) or your local data protection authority.</p>
+        <p>To ask about your rights, email <Mail subject="Privacy request" />. We’ll reply within one month.</p>
       </> },
+      { id: 'complain', h: 'If you’re not happy', body: <p>Email <Mail subject="Privacy complaint" /> and say what went wrong. We’ll tell you we have your complaint within 30 days, look into it and tell you the result as soon as we can. You can also complain to the Information Commissioner’s Office (ico.org.uk) or your local data protection authority at any time.</p> },
+      { id: 'children', h: 'Children', body: <p>Some learners are children. They join a class only through a teacher or school. We don’t show them adverts, sell anything about them or build profiles of them for our own use. Teachers and schools decide whether a parent or carer needs to agree first.</p> },
       { id: 'changes', h: 'Changes to this notice', body: <p>When we change this notice, we update the date at the top. If a change matters to how your information is used, we’ll tell you in ELT Suite or by email first.</p> },
     ],
   },
@@ -99,11 +107,11 @@ export const TRUST: TrustDoc[] = [
       'Questions? Ask your teacher.',
     ],
     sections: [
-      { id: 'keep', h: 'What we keep', body: <ul><li>Your name, as your teacher typed it.</li><li>Your picture, if you choose one.</li><li>Your PIN or password, kept safe.</li><li>Your answers, recordings, posts and messages in your class.</li><li>If you join a lesson with a lesson code, the name you type and your answers. We delete them 30 days after the lesson.</li><li>In an online lesson, your teacher can see if your microphone and connection work. This goes when you leave the lesson.</li></ul> },
+      { id: 'keep', h: 'What we keep', body: <ul><li>Your name, as your teacher typed it.</li><li>Your picture, if you choose one.</li><li>Your PIN or password, kept safe.</li><li>Your answers, recordings, posts and messages in your class.</li><li>What your teacher writes about your work, and when you were in class.</li><li>Your email address, if you add it.</li><li>If you join a lesson with a lesson code, the name you type and your answers. We delete them 30 days after the lesson.</li><li>In an online lesson, your teacher can see if your microphone and connection work. This goes when you leave the lesson.</li></ul> },
       { id: 'recording', h: 'When a lesson is recorded', body: <p>Some teachers can record an online lesson. If your teacher does this, you see “This lesson is being recorded” in the call. The recording can have your voice and your camera in it. You can turn off your camera and microphone. Your teacher can watch it, and can share it with your class. We delete it after {RECORDING_DAYS} days.</p> },
-      { id: 'see', h: 'Who can see it', body: <ul><li>Your teacher can see your work in the class.</li><li>Your classmates can see things you share with the class, such as board posts.</li><li>Other people can’t see your work.</li></ul> },
-      { id: 'ai', h: 'Computers that help', body: <p>Some activities use a computer helper (AI). For example, it can listen to your speaking and give tips. It gets only what it needs for that activity. It doesn’t keep your work.</p> },
-      { id: 'help', h: 'If you have a question', body: <p>Talk to your teacher. They can change your name, remove your work or ask us for help. A parent or carer can ask your school too.</p> },
+      { id: 'see', h: 'Who can see it', body: <ul><li>Your teacher can see your work in the class.</li><li>Your classmates can see things you share with the class, such as board posts.</li><li>Your school can see your class.</li><li>A few people at ELT Suite can look if there is a problem to fix.</li><li>Other people can’t see your work, unless you or your teacher share it.</li></ul> },
+      { id: 'ai', h: 'Computers that help', body: <p>Some activities use a computer helper (AI). For example, it can listen to your speaking and give tips. It gets only what it needs for that activity. AI can be wrong. Ask your teacher if you’re not sure.</p> },
+      { id: 'help', h: 'If you have a question', body: <p>Talk to your teacher. They can change your name, remove your work or ask us for help. You can ask to see what we keep about you. A parent or carer can ask your school too.</p> },
     ],
   },
   {
@@ -117,17 +125,19 @@ export const TRUST: TrustDoc[] = [
     ],
     review: true,
     sections: [
+      { id: 'who', h: 'Who the agreement is with', body: <><p>These terms are between you and the ELT Suite team. If you use ELT Suite for a school or organisation, you confirm that you’re allowed to agree to them for it.</p><RunBy /></> },
       { id: 'account', h: 'Your account', body: <ul><li>A teacher account needs an invitation for now. Keep your sign-in details to yourself.</li><li>If you join through an organisation, its admins can manage your place in it, and its rules apply too.</li><li>Tell us straight away if you think someone else is using your account.</li></ul> },
       { id: 'content', h: 'Your content', body: <>
         <p>Lessons, documents, recordings and anything else you make stay yours. You give us a licence to store, copy and display them only to run ELT Suite for you and the people you share them with.</p>
         <p>Only add material you have the right to use. Pictures from Wikimedia Commons keep their licence and credit line. Material in the Resource Hub can be used with your classes as each item says.</p>
       </> },
-      { id: 'learners', h: 'Learners in your classes', body: <p>When you invite learners, you confirm that you’re allowed to, and that you or your school have told them (and their parents or carers, where needed) how ELT Suite is used. You decide what goes into a class and you can remove it.</p> },
+      { id: 'learners', h: 'Learners in your classes', body: <p>When you invite learners, you confirm that you’re allowed to, and that you or your school have told them (and their parents or carers, where needed) how ELT Suite is used. You decide what goes into a class and you can remove it. We look after learners’ information for you under our <Link to="/data-processing">data processing terms</Link>, which are part of this agreement.</p> },
       { id: 'ai', h: 'AI tools', body: <p>AI tools can make mistakes. Check what they make before you use it with learners. You’re responsible for how you use the result. Don’t use AI tools to make anything that breaks our <Link to="/acceptable-use">acceptable use rules</Link>.</p> },
-      { id: 'plans', h: 'Plans, limits and payment', body: <p>Your plan or your organisation sets limits on space, classes, learners, calls and AI use. Paid plans and credit purchases aren’t open yet. When they open, the price, what’s included and how to cancel will be shown before you pay.</p> },
+      { id: 'plans', h: 'Plans, limits and payment', body: <p>Your plan or your organisation sets limits on space, classes, learners, calls and AI use. Our plans are on <Link to="/pricing">Pricing</Link>. Paid plans and credit purchases aren’t open yet. When they open, the price, what’s included and how to cancel will be shown before you pay.</p> },
       { id: 'availability', h: 'Changes and availability', body: <p>We’re still building ELT Suite. We may change, add or retire tools. We’ll give notice before removing something you rely on, and a way to download your work. We work hard to keep ELT Suite running, but we can’t promise it will never be unavailable.</p> },
       { id: 'ending', h: 'Ending your use', body: <p>You can stop using ELT Suite and delete your account at any time in Settings. We may suspend an account that breaks these terms or puts others at risk. Where we can, we’ll tell you why first and give you time to download your work.</p> },
       { id: 'liability', h: 'Responsibility', body: <p>Nothing in these terms limits responsibility that can’t be limited by law. Otherwise, we’re not responsible for losses we couldn’t reasonably foresee, or for how material made with ELT Suite is used.</p> },
+      { id: 'changes', h: 'Changes to these terms', body: <p>We may change these terms. If a change matters to you, we’ll tell you in ELT Suite or by email before it starts. If you don’t agree, you can stop using ELT Suite and delete your account.</p> },
       { id: 'law', h: 'The law that applies', body: <p>These terms are governed by the law of England and Wales. If you live elsewhere in the UK or in the EU, you keep the protections of your local law.</p> },
     ],
   },
@@ -146,14 +156,42 @@ export const TRUST: TrustDoc[] = [
         <li>Send spam, or use ELT Suite to sell things to learners.</li>
         <li>Overload the service or get round its limits.</li>
       </ul> },
-      { id: 'classes', h: 'In classes', body: <p>Teachers can remove posts and messages in their classes. If something worries you about a learner’s safety, follow your school’s safeguarding procedure first.</p> },
+      { id: 'classes', h: 'In classes', body: <p>Teachers can remove posts on their class boards. Messages between people are private: only the person who sent a message can delete it. A teacher chooses who their learners can write to in Class settings. If something worries you about a learner’s safety, read <Link to="/safeguarding">Safeguarding</Link>.</p> },
       { id: 'report', h: 'Tell us about a problem', body: <p>Email <Mail subject="Report a problem" /> with a link to what you saw. We’ll look at every report and may remove material or suspend an account.</p> },
     ],
   },
   {
-    path: '/cookies', nav: 'Cookies and storage', kicker: 'Cookies and storage', title: 'What your browser remembers',
-    lede: 'ELT Suite keeps a few things in your browser so it works and remembers your choices. We don’t use advertising or tracking cookies.',
-    short: ['Only what ELT Suite needs to work and to remember your choices.', 'No adverts, no analytics, no tracking across other sites.', 'Clearing site data signs you out. Check your work is saved first.'],
+    path: '/safeguarding', nav: 'Safeguarding', kicker: 'Safeguarding', title: 'Helping to keep learners safe',
+    lede: 'Learners should feel safe when they learn. This page says what we do, what teachers and schools do, and how to tell us about a worry.',
+    short: ['If someone is in danger now, call 999 or your local emergency number.', 'Tell us about any worry. We look at safety reports before anything else.', 'Teachers and schools decide who joins a class and who can write to whom.', 'Young learners and adults use ELT Suite. We build it with children in mind.'],
+    review: true,
+    sections: [
+      { id: 'now', h: 'If someone is in danger now', body: <><p>Call 999 in the UK, or the emergency number where you are. Don’t wait for us.</p><ul><li>Children and young people in the UK can call <b>Childline</b> free on 0800 1111, at any time, or visit childline.org.uk.</li><li>Adults worried about a child in the UK can call the <b>NSPCC Helpline</b> on 0808 800 5000.</li><li>In another country, contact your local child protection service or the police.</li></ul></> },
+      { id: 'report', h: 'Tell us about a worry', body: <><p>Email <Mail subject="Safeguarding" />. Say what you saw, where it is and when it happened. You don’t need to be sure. Please don’t send pictures or videos that show harm to a child: tell us where they are.</p><p>When you tell us, we will:</p><ul><li>look at it before our other work</li><li>remove or lock what could cause harm, and stop an account if we need to</li><li>keep a record of what we find</li><li>tell the school, the police or child protection services when a child may be at risk.</li></ul><p>We keep what you tell us as private as we can. We can’t promise to keep it secret if someone may be in danger.</p></> },
+      { id: 'we', h: 'What we do', body: <ul>
+        <li>Learners join through their teacher or school, with a class or lesson code. There is no public list of learners.</li>
+        <li>A learner’s class page, answers and profile picture aren’t open to the public.</li>
+        <li>Video is only in online lessons. Everyone can turn off their camera and microphone.</li>
+        <li>When a lesson is recorded, everyone in the call sees that it is. Group rooms are never recorded.</li>
+        <li>When a teacher listens to a group, the group sees that they’re there.</li>
+        <li>GIF search in messages shows only GIFs rated for everyone.</li>
+        <li>We don’t show adverts to learners.</li>
+      </ul> },
+      { id: 'teachers', h: 'What teachers and schools do', body: <ul>
+        <li>Know who is in your class, and remove people who shouldn’t be there.</li>
+        <li>Choose who learners can write to, in Class settings: nobody, only their teachers, groups you set up, or each other. For children, we suggest “Only with their teachers”.</li>
+        <li>Teach and write to learners in ELT Suite, not in private accounts.</li>
+        <li>Record a lesson only when you have a good reason and any permission you need.</li>
+        <li>Follow your school’s safeguarding policy, and tell its safeguarding lead about any worry. If you teach on your own, have a policy of your own.</li>
+      </ul> },
+      { id: 'limits', h: 'What you should know', body: <><p>We want to be open about what we don’t do.</p><ul><li>We don’t carry out background checks on teachers. Schools, parents and carers should make their own checks, such as a DBS check in England and Wales.</li><li>Messages between learners are private. Teachers can’t read them, and we don’t watch them. A learner can show a message to an adult they trust, or tell us.</li><li>We don’t check everything people upload. We act when someone tells us.</li></ul></> },
+      { id: 'learners', h: 'If you’re a learner', body: <p>If a message, a picture or a person makes you feel worried or unsafe, stop and tell an adult you trust. This can be your teacher, a parent or a carer. It isn’t your fault. You can email us too.</p> },
+    ],
+  },
+  {
+    path: '/cookies', nav: 'Cookie policy', kicker: 'Cookie policy', title: 'What your browser remembers',
+    lede: 'This is our cookie policy. ELT Suite keeps a few things in your browser so it works and remembers your choices. We don’t use advertising or tracking cookies.',
+    short: ['Only what ELT Suite needs to work and to remember your choices.', 'No adverts and no analytics of our own.', 'Clearing site data signs you out. Check your work is saved first.'],
     sections: [
       { id: 'what', h: 'What we keep in your browser', body: <table className="tr-table"><thead><tr><th>What</th><th>Why</th><th>How long</th></tr></thead><tbody>
         <tr><td>Sign-in (Firebase)</td><td>Keeps you signed in, and remembers your email while you open a sign-in link</td><td>Until you sign out</td></tr>
@@ -167,7 +205,7 @@ export const TRUST: TrustDoc[] = [
         <tr><td>Flashcard progress</td><td>Which cards you know and which you’re still learning, your last few answers to each card, your best time in Match and your last Test score, so you can carry on where you stopped. When a teacher runs a flashcards race, the answers stay in that browser tab until it’s closed. On a shared device, each person’s progress is kept apart, and practice in pairs or groups stays on that device. In a class, your own progress is also kept with the class so the teacher can see it.</td><td>Until you start the set again or clear site data</td></tr>
         <tr><td>Notifications</td><td>A small background script that shows message and call notifications, if you allow them</td><td>Until you turn them off</td></tr>
       </tbody></table> },
-      { id: 'third', h: 'Other services', body: <p>Typefaces load from Google Fonts, which receives your IP address to send them. GIF search in Messages uses GIPHY, and video calls use Daily. These services only see what they need to do their job. We don’t allow any of them to set advertising cookies through ELT Suite.</p> },
+      { id: 'third', h: 'Other services', body: <p>Typefaces load from Google Fonts, which receives your IP address to send them. GIF search in Messages uses GIPHY, and video calls use Daily. A YouTube video in a lesson comes from YouTube, which can store its own things in your browser when the video loads. Making a Teams meeting link opens Microsoft’s sign-in. These services only see what they need to do their job. We don’t use any of them for advertising.</p> },
       { id: 'control', h: 'Your control', body: <p>Because everything here is needed for ELT Suite to work or was set by your own choice, we don’t ask for cookie consent. You can clear this site’s data in your browser settings at any time. You’ll be signed out, and work that hasn’t been saved yet could be lost.</p> },
     ],
   },
@@ -212,19 +250,24 @@ export const TRUST: TrustDoc[] = [
   },
   {
     path: '/services-we-use', nav: 'Services we use', kicker: 'Services we use', title: 'The services that help run ELT Suite',
-    lede: 'These companies process information for us, only to provide the parts of ELT Suite listed here.',
-    short: ['Each service gets only what its job needs.', 'None of them may use your information for their own purposes.', 'We’ll update this list before we add a new one.'],
+    lede: 'These companies help us provide the parts of ELT Suite listed here.',
+    short: ['Each service gets only what its job needs.', 'YouTube, Microsoft and GIPHY also follow their own privacy notices when you use them.', 'We’ll update this list before we add a new one.'],
     sections: [
       { id: 'list', h: 'The list', body: <table className="tr-table"><thead><tr><th>Service</th><th>What it does for ELT Suite</th><th>Where</th></tr></thead><tbody>
-        <tr><td>Google Cloud (Firebase)</td><td>Hosting, sign-in, the database, files, server tasks and notifications</td><td>United States</td></tr>
+        <tr><td>Google Cloud (Firebase)</td><td>Hosting, sign-in, the database, files, server tasks and notifications</td><td>United States. Live lessons and shared writing: Singapore</td></tr>
         <tr><td>OpenAI</td><td>AI text, pictures, speech and transcription</td><td>United States</td></tr>
+        <tr><td>ElevenLabs</td><td>AI voices, songs and transcription, where we choose it for the job</td><td>United States</td></tr>
+        <tr><td>Anthropic and Google Cloud’s AI models</td><td>AI text, where we choose them for the job</td><td>United States</td></tr>
         <tr><td>Google (Gemini API)</td><td>Songs made with AI</td><td>United States</td></tr>
         <tr><td>Runway</td><td>Short video clips made with AI</td><td>United States</td></tr>
         <tr><td>Daily</td><td>Video calls and class rooms, and recordings of online lessons where they’re turned on</td><td>United States</td></tr>
         <tr><td>Our email provider</td><td>Invitation and sign-in emails</td><td>Varies</td></tr>
         <tr><td>GIPHY</td><td>GIF search in Messages (G-rated only)</td><td>United States</td></tr>
         <tr><td>Google Fonts</td><td>Typefaces</td><td>United States</td></tr>
-        <tr><td>Wikimedia Commons</td><td>Searching free pictures (your search words only)</td><td>United States</td></tr>
+        <tr><td>YouTube</td><td>Videos a teacher adds from YouTube</td><td>United States</td></tr>
+        <tr><td>Microsoft</td><td>Making a Teams meeting link, if you ask for one</td><td>Varies</td></tr>
+        <tr><td>GitHub</td><td>Runs scheduled jobs for us, such as message emails and counting space</td><td>United States</td></tr>
+        <tr><td>Wikipedia and Wikimedia Commons</td><td>Searching free pictures and checking facts (search words only)</td><td>United States</td></tr>
         <tr><td>Tatoeba and Sketch Engine</td><td>Example sentences and word data in Linguistics (your search words only)</td><td>EU and UK</td></tr>
       </tbody></table> },
       { id: 'changes', h: 'Changes', body: <p>Organisations that use ELT Suite can ask to be told before we add or change a service. Email <Mail subject="Services we use" />.</p> },
@@ -233,7 +276,7 @@ export const TRUST: TrustDoc[] = [
   {
     path: '/data-processing', nav: 'For schools', kicker: 'For schools and organisations', title: 'How we handle your school’s data',
     lede: 'For schools, training centres and teaching teams that use ELT Suite with their learners.',
-    short: ['Your organisation is the controller of learners’ information. We’re your processor.', 'We act only on your instructions and keep the information confidential.', 'You can export it, and we delete it when you ask or when you leave.', 'Need an agreement or a supplier questionnaire? We’ll work through it with you.'],
+    short: ['Your organisation is the controller of learners’ information. We’re your processor.', 'We act only on your instructions and keep the information confidential.', 'We delete it when you ask or when you leave, after you’ve had time to download it.', 'The data processing terms below apply to every teacher and organisation. You don’t need to sign anything.'],
     review: true,
     sections: [
       { id: 'roles', h: 'Who decides', body: <p>When an organisation uses ELT Suite, it decides which learners join and what happens in its classes. That makes it the controller of learners’ information, and ELT Suite its processor. For an independent teacher, the teacher is the controller of their learners’ information.</p> },
@@ -243,10 +286,38 @@ export const TRUST: TrustDoc[] = [
         <li>We protect it as described on <Link to="/security">Security</Link>.</li>
         <li>We use only the services on <Link to="/services-we-use">Services we use</Link>, under contracts that protect it in the same way.</li>
         <li>We help you answer requests from learners and families, and tell you without undue delay about a security problem that affects your data.</li>
-        <li>When you leave, we delete your organisation’s data, after giving you time to export it.</li>
+        <li>When you leave, we delete your organisation’s data, after giving you time to download it.</li>
       </ul> },
       { id: 'controls', h: 'Controls for admins', body: <p>In Organisation admin you can choose which apps and AI tools teachers use, how learners’ names and emails are handled, who can share outside the organisation, whether teachers can record online lessons (off until we turn it on for ELT Suite and you turn it on for your teachers), and the limits for space, classes, learners and calls.</p> },
-      { id: 'dpa', h: 'Data processing agreement', body: <p>If your school needs a data processing agreement or a supplier questionnaire, email <Mail subject="Data processing agreement" /> and we’ll work through it with you.</p> },
+      { id: 'dpa', h: 'Data processing terms', body: <>
+        <p>These terms are part of our <Link to="/terms">Terms of use</Link>. They apply whenever we handle learners’ information for a teacher or an organisation (“you”). You’re the controller and ELT Suite is your processor, as UK data protection law uses those words.</p>
+        <h3>What we handle</h3>
+        <table className="tr-table"><tbody>
+          <tr><th scope="row">Why</th><td>To provide ELT Suite: classes, lessons, self-practice, messages, calls and reports</td></tr>
+          <tr><th scope="row">Whose information</th><td>Learners in your classes, who may be children, and parents or carers if you add their details</td></tr>
+          <tr><th scope="row">What kind</th><td>Names, pictures, sign-in details, answers, recordings, messages, attendance, notes, marks and reports. Please don’t add health information or other sensitive details unless you need to.</td></tr>
+          <tr><th scope="row">How long</th><td>For as long as you use ELT Suite, and as set out in “How long we keep it” in our <Link to="/privacy">Privacy notice</Link></td></tr>
+        </tbody></table>
+        <h3>What we agree to do</h3>
+        <ol>
+          <li><b>Your instructions.</b> We use the information only on your instructions, including when we send it to another country. These terms, your settings and what you do in ELT Suite are your instructions. If the law makes us do something else, we’ll tell you first unless the law stops us. We’ll tell you if we think an instruction breaks data protection law.</li>
+          <li><b>Confidentiality.</b> Everyone on our team who can see the information must keep it confidential.</li>
+          <li><b>Security.</b> We protect it with the measures on <Link to="/security">Security</Link>, and keep them suited to the risk.</li>
+          <li><b>Other services.</b> You agree that we can use the services on <Link to="/services-we-use">Services we use</Link>. We update that page before we add or replace one, and email organisations that ask to be told. If you have a good reason to object, tell us. If we can’t find an answer, you can stop using ELT Suite. We have contracts with the services that handle learners’ information for us, asking for the same protection. We stay responsible to you for what they do.</li>
+          <li><b>People’s rights.</b> We help you answer when someone asks to see, correct or delete their information. If they ask us, we pass it on to you.</li>
+          <li><b>Security problems.</b> If learners’ information is lost, changed or seen by someone who shouldn’t see it, we tell you without undue delay and give you what we know, so you can meet your own duties.</li>
+          <li><b>Assessments.</b> We help you with data protection impact assessments, and with questions from the Information Commissioner’s Office.</li>
+          <li><b>When you leave.</b> You choose whether we return the information or delete it. We then delete our copies, unless the law asks us to keep them.</li>
+          <li><b>Checks.</b> We give you what you need to see that we keep to these terms. We allow and help with an audit by you or someone you choose, at a time we agree together.</li>
+        </ol>
+        <h3>What you agree to do</h3>
+        <ul>
+          <li>Have a lawful reason to use learners’ information, and tell learners, parents and carers how it’s used.</li>
+          <li>Add only what you need, and keep it correct.</li>
+          <li>Choose who can see it, and remove people who no longer need to.</li>
+        </ul>
+        <p>Need a signed copy, your own agreement or a supplier questionnaire? Email <Mail subject="Data processing agreement" /> and we’ll work through it with you.</p>
+      </> },
     ],
   },
 ];
@@ -314,6 +385,7 @@ const HUB_ABOUT: Record<string, string> = {
   '/privacy/learners': 'The same, in simple words for learners.',
   '/terms': 'The agreement for using ELT Suite.',
   '/acceptable-use': 'The rules that keep ELT Suite a good place to teach.',
+  '/safeguarding': 'How we help keep learners safe, and how to report a concern.',
   '/cookies': 'What your browser remembers. No tracking.',
   '/accessibility': 'How we make ELT Suite usable for everyone, and what’s still to do.',
   '/security': 'How we protect your work, and how to report a problem.',

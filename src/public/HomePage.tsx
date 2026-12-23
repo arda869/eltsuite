@@ -10,6 +10,7 @@ import { HOME_SHOTS as S, type Part, type Picture } from './homeShots';
 import { HubPagePreview, cardMeta } from './PublicHub';
 import { MainButton, PublicLayout } from './PublicSite';
 import './home-page.css';
+import { Faq } from './Faq';
 
 // The public home page. Every picture is a screenshot of the app (homeShots.ts), never a drawing of it.
 
@@ -22,7 +23,6 @@ function Pic({ of, part, phone, eager, className = '' }: { of: Picture; part?: P
   const style = { ...vars(of, part ?? all, 'c'), ...vars(of, phone ?? part ?? all, 'p') } as CSSProperties;
   return <span className={('hp-pic ' + className).trim()} style={style}><img src={of.src} alt={of.alt} loading={eager ? 'eager' : 'lazy'} decoding="async" draggable={false} />{of.clip && <Clip src={of.clip} />}</span>;
 }
-const Chevron = () => <svg className="hp-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>;
 
 // ------------------------------------------------------------------ the hero: five things to do
 
@@ -219,10 +219,9 @@ const Apps = () => (
 
 function Questions() {
   const open = useSignUpOpen();
-  const [on, setOn] = useState(0);
   const list = [
     ['How do I get an account?', open ? <>Choose “Sign up free” and make your account. You don’t need a card.</> : <>Teacher accounts are by invitation for now. Ask for one, and we’ll email you when there’s a place.</>],
-    ['What does it cost?', <>You can start free, for as long as you like. ELT Suite is £10 a month, VAT included, with the full Resource Hub and AI credits every month. <Link to="/pricing">See what’s in each plan</Link>.</>],
+    ['What does it cost?', <>You can start free, for as long as you like. The Teacher plan is £10 a month, VAT included, with unlimited classes and lessons, the full Resource Hub and AI credits every month. <Link to="/pricing">See what’s in each plan</Link>.</>],
     ['What do my learners need?', <>A phone, tablet or computer with a browser. You add their names, and they sign in with your class code and a PIN. There’s no app to download.</>],
     ['Can I use it only for printing?', <>Yes. Make a lesson, then print it or save it as a PDF. Your learners don’t need to sign in.</>],
     ['What happens to my learners’ work?', <>It stays in your class until you delete it. We don’t sell information or show adverts. <Link to="/privacy/learners">Read how we look after learners’ work</Link>.</>],
@@ -230,14 +229,7 @@ function Questions() {
   return (
     <section id="questions" className="hp-wide hp-section hp-questions" aria-labelledby="hp-q">
       <h2 id="hp-q">Questions teachers ask</h2>
-      <div>
-        {list.map(([q, a], i) => (
-          <div key={q} className="hp-q">
-            <h3><button type="button" aria-expanded={i === on} aria-controls={`hp-q-${i}`} onClick={() => setOn(i === on ? -1 : i)}>{q}<Chevron /></button></h3>
-            <p id={`hp-q-${i}`} hidden={i !== on}>{a}</p>
-          </div>
-        ))}
-      </div>
+      <Faq list={list} />
     </section>
   );
 }
