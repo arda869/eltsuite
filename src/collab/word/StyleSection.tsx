@@ -14,7 +14,7 @@ import type { StyleActions } from './styleActions';
 // The Style part of a document's pane: the styles, each shown as it looks, and the settings of one of them.
 export const previewOf = (s: StyleInfo, layout: Layout, paged = true) => {
   const own = layout.styles?.[s.k], look = lookOf(s.k, layout.styles);
-  return { fontFamily: look.family || paged ? `'${look.family ?? layout.font}', Georgia, serif` : undefined, color: own?.color ? textColor(own.color) : undefined, fontWeight: look.bold ? 700 : undefined, fontStyle: look.italic ? 'italic' : undefined, textDecoration: look.underline ? 'underline' : undefined } as const;
+  return { fontFamily: look.family || paged ? `'${look.family ?? layout.font}', Georgia, serif` : undefined, color: own?.color ? textColor(own.color) : undefined, fontWeight: look.bold === undefined ? undefined : look.bold ? 700 : 400, fontStyle: look.italic === undefined ? undefined : look.italic ? 'italic' : 'normal', textDecoration: look.underline ? 'underline' : undefined } as const;
 };
 export function StyleSection({ now, layout, actions, canEdit, paged, children }: { /** The rest of the pane: not there while a style is being changed. */ children: ReactNode; now: Mixed<StyleKey>; layout: Layout; actions: StyleActions; /** Can change the document's styles (not suggesting, not in a header). */ canEdit: boolean; paged: boolean }) {
   const [more, setMore] = useState(false), [editing, setEditing] = useState<StyleKey | null>(null);
