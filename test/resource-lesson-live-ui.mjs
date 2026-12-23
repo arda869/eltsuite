@@ -202,14 +202,14 @@ try {
   if (screenshots) await teacher.screenshot({ path: `${screenshots}/live-standalone-lesson-class-screen.png` });
   await teacher.goto(`${base}/doc/class-origin-file`);
   await teacher.locator('.lesson-file-shell .task-list').waitFor();
-  // A file that came from a class is taught in that class: it has no Teach menu at all.
-  await teacher.getByRole('menubar', { name: 'Lesson menus' }).getByRole('menuitem', { name: 'Tools', exact: true }).waitFor();
-  assert.equal(await teacher.getByRole('menubar', { name: 'Lesson menus' }).getByRole('menuitem', { name: 'Teach', exact: true }).count(), 0);
+  await openLessonMenu(teacher, 'Teach');
+  assert.equal(await teacher.getByRole('menuitem', { name: /^Teach live/ }).count(), 0);
+  await teacher.keyboard.press('Escape');
   await teacher.goto(`${base}/doc/legacy-file`);
   await teacher.locator('.lesson-file-shell .task-list').waitFor();
-  // A file that came from a class is taught in that class: it has no Teach menu at all.
-  await teacher.getByRole('menubar', { name: 'Lesson menus' }).getByRole('menuitem', { name: 'Tools', exact: true }).waitFor();
-  assert.equal(await teacher.getByRole('menubar', { name: 'Lesson menus' }).getByRole('menuitem', { name: 'Teach', exact: true }).count(), 0);
+  await openLessonMenu(teacher, 'Teach');
+  assert.equal(await teacher.getByRole('menuitem', { name: /^Teach live/ }).count(), 0);
+  await teacher.keyboard.press('Escape');
   await teacher.evaluate(async () => {
     const { db } = await import('/src/lib/firebase.ts');
     const { doc, updateDoc } = await import('/test/mock/firestore.ts');

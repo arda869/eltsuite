@@ -220,7 +220,7 @@ export function LessonMenus(c: LessonMenuContext) {
       { label: 'Definition…', icon: 'definition', disabled: noText, run: () => c.api?.definition() },
       ...(c.flashcards ? ['sep' as const, { label: 'Make flashcards from this lesson…', icon: 'copy', keys: ['word bank', 'glossary'], run: c.flashcards }] : []),
     ] },
-    ...(c.teachLive || c.groups || c.teachExtra?.length ? [{ label: 'Teach', items: [
+    ...(c.teachLive || c.groups || c.teachExtra?.length || c.whoSees || c.taskVersions || c.afterCheck ? [{ label: 'Teach', items: [
       ...(c.teachLive ? [{ label: 'Teach live', icon: 'play', run: c.teachLive }] : []),
       ...(c.teachExtra ?? []),
       ...(c.videoRoom ? [{ label: 'Open the video room', icon: 'video', keys: ['call', 'video'], run: c.videoRoom }] : []),
