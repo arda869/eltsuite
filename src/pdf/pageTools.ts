@@ -111,7 +111,7 @@ export async function changePages(editor: Editor, fileId: string, op: PageOp) {
     if (ab) shared.getMap<Ab>('pdfSetup').set('ab', moveAb(ab, step, extra));
     const twins = copyEdits(shared, extra, rev, next);
     // A page made again has its changes in the picture already.
-    moveEdits(shared, step.map.map((to, n) => (step.fresh?.includes(n) ? null : to)), rev, next);
+    moveEdits(shared, step.map.map((to, n) => (step.fresh?.includes(n) ? null : to)), rev, next, step.turn);
     twins();
   }, FROM_PAGES);
   um?.stopCapturing();
@@ -163,7 +163,7 @@ export function usePageHistory(editor: Editor | null, fileId: string, canEdit: b
           const page = Number(attr(n, 'page')) || 0, to = follow(trail, left, now, { page, x: 0, y: 0 });
           if (to && to.page !== page) put(n, { page: to.page });
         }
-        takeEditsAlong(shared, left, now, (page) => follow(trail, left, now, { page, x: 0, y: 0 })?.page ?? null);
+        takeEditsAlong(shared, left, now, (page) => follow(trail, left, now, { page, x: 0, y: 0 })?.page ?? null, (page) => { const c = follow(trail, left, now, { page, x: 0, y: 0 }); return c ? (c.x ? (c.y ? 2 : 1) : c.y ? 3 : 0) : 0; });
       }, 'pdf-pages-after');
       setBusy(true);
       line = line.then(async () => {

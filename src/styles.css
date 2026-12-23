@@ -8906,6 +8906,9 @@ body .dp .cd-main.has-nav.has-nav .dn { padding-left: 16px; }
 .pdff-ocr > span:first-of-type { flex: 1 1 260px; }
 .pdff-ocr .btn { height: 32px; min-height: 32px; }
 .pdff-ocr-bar { flex: 0 0 160px; height: 6px; border-radius: 99px; background: var(--surface, #eee); overflow: hidden; }
+.pdff-ocr.quiet { padding: 6px 6px 6px 14px; font-size: 13px; }
+.pdff-ocr-n { color: var(--muted); font-variant-numeric: tabular-nums; }
+.pdff-ocr.quiet .pdff-ocr-bar { flex-basis: 72px; height: 4px; }
 .pdff-ocr-bar i { display: block; height: 100%; background: var(--accent, #c8764a); transition: width .3s; }
 /* While scanned pages are read for a download: what is happening, and the way to download now. */
 

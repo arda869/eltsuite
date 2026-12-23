@@ -15,6 +15,8 @@ export const LOCKED: Record<Exclude<Block['locked'], ''>, string> = {
   vertical: 'These words run down the page. They can’t be changed here yet.',
   rtl: 'Words written from right to left can’t be changed here yet.',
   script: 'The letters of this script join up in ways we can’t redraw safely yet, so these words can’t be changed.',
+  crooked: 'These words are too crooked to change here. Clean up a scan can straighten the page first.',
+  photo: 'These words are on a photo, so covering them would show. Put a text box on top instead.',
 };
 const pct = (n: number) => `${n * 100}%`;
 const boxAt = (v: Block['view'], pad = 0) => ({ left: pct(v.x), top: pct(v.y), width: pct(v.w), height: pct(v.h), margin: -pad, padding: pad, boxSizing: 'content-box' as const, ...(v.turn ? { transform: `rotate(${v.turn}deg)`, transformOrigin: `${pad}px ${pad}px` } : {}) });
@@ -75,9 +77,9 @@ function Outlines({ te, pg, px }: { te: TextEditing; pg: PageBlocks; px: number 
           <button key={p.id} type="button" className={'pte-block pic' + (p.locked ? ' locked' : '')} style={boxAt(p.view)} aria-label="Picture" data-tip={p.locked ? 'This picture is part of the page in a way we can’t change' : 'Click to move, resize or replace this picture'} onClick={() => (p.locked ? void tell('This picture is turned, or built into the page, so it can’t be changed here. You can still put a box on top of it.') : void te.choosePicture(pg.page, p))} />
         ))}
       {pg.blocks.filter((b) => b.id !== te.chosen?.id).map((b) => {
-        const who = te.others[b.id], crowded = b.edit && b.clash ? CLASH[b.clash] : '', why = b.locked ? LOCKED[b.locked] : who ? `${who} is changing these words` : '';
+        const who = te.others[b.id], unsure = !!b.scan?.unsure && !b.scanEdit, crowded = (b.edit || b.scanEdit) && b.clash ? CLASH[b.clash] : '', why = b.locked ? LOCKED[b.locked] : who ? `${who} is changing these words` : '';
         return (
-          <button key={b.id} type="button" className={'pte-block' + (b.locked ? ' locked' : '') + (who ? ' busy' : '') + (crowded ? ' crowded' : b.edit ? ' changed' : '')} style={boxAt(b.view, 3)} data-block={b.id} aria-label={b.locked === 'unreadable' ? 'Words that can’t be changed' : `${b.locked ? 'Words that can’t be changed' : 'Change these words'}: ${b.text.replace(/\u00ad/g, '').replace(/\ufffc/g, ' … ').slice(0, 60)}`} data-tip={why || (crowded ? `${crowded} Click to put it right` : 'Click to change these words')} onClick={() => (why ? void tell(who && !b.locked ? `${who} is changing these words now. Try again when they’ve finished.` : why) : void te.open(pg.page, b))}>
+          <button key={b.id} type="button" className={'pte-block' + (b.locked ? ' locked' : '') + (who ? ' busy' : '') + (crowded ? ' crowded' : b.edit || b.scanEdit ? ' changed' : unsure ? ' unsure' : '') + (te.looking === b.id ? ' looking' : '')} style={boxAt(b.view, 3)} data-block={b.id} aria-label={b.locked === 'unreadable' ? 'Words that can’t be changed' : `${b.locked ? 'Words that can’t be changed' : 'Change these words'}: ${b.text.replace(/\u00ad/g, '').replace(/\ufffc/g, ' … ').slice(0, 60)}`} data-tip={why || (crowded ? `${crowded} Click to put it right` : unsure ? 'We aren’t sure we read these words right. Click to check or change them' : 'Click to change these words')} onClick={() => (why ? void tell(who && !b.locked ? `${who} is changing these words now. Try again when they’ve finished.` : why) : void te.open(pg.page, b))}>
             {who && <span className="pte-who">{who}</span>}
           </button>
         );
@@ -181,7 +183,7 @@ function Words({ te, pg, block: b, draft: d, grow, px, live }: { te: TextEditing
   const turn = b.view.turn;
   const pushed = turn ? `rotate(${turn}deg) ` : '';
   return (
-    <div className={'pte-open' + (live ? '' : ' ghost') + (clean ? '' : ' early')} style={{ left: pct(b.view.x), top: pct(b.view.y), transform: `${pushed}translate(${shift * px}px, ${-d.moveY * px}px)`, transformOrigin: '0 0' }}>
+    <div className={'pte-open' + (b.scan ? ' scan' : '') + (live ? '' : ' ghost') + (clean ? '' : ' early')} style={{ left: pct(b.view.x), top: pct(b.view.y), transform: `${pushed}translate(${shift * px}px, ${-d.moveY * px}px)`, transformOrigin: '0 0', ...(b.scan ? { minWidth: b.scan.w * px } : {}) }}>
       <div
         ref={ref}
         className="pte-box"
@@ -192,7 +194,7 @@ function Words({ te, pg, block: b, draft: d, grow, px, live }: { te: TextEditing
         suppressContentEditableWarning
         spellCheck={live}
         data-r="0"
-        style={{ fontFamily: d.runs[0] ? css(d.runs[0]).family : undefined, width: width * px + 1, minHeight: S, fontSize: S, lineHeight: `${L}px`, marginTop: 0.9 * S - (L / 2 + 0.3 * S), textAlign: d.align, textIndent: b.indent * k, letterSpacing: b.track ? `${b.track}em` : undefined, color: b.styles[d.runs[0]?.s]?.color }}
+        style={{ fontFamily: d.runs[0] ? css(d.runs[0]).family : undefined, width: width * px + 1, minHeight: S, fontSize: S, lineHeight: `${L}px`, marginTop: (b.scan ? b.scan.up / b.size : 0.9) * S - (L / 2 + 0.3 * S), ...(b.scan ? { width: 'max-content', minWidth: 8, transform: `scaleX(${b.scan.sx})`, transformOrigin: '0 0' } : {}), textAlign: d.align, textIndent: b.indent * k, letterSpacing: b.track ? `${b.track}em` : undefined, color: b.styles[d.runs[0]?.s]?.color }}
       />
       {live && (
         <>
@@ -200,7 +202,7 @@ function Words({ te, pg, block: b, draft: d, grow, px, live }: { te: TextEditing
           <button type="button" className="pte-move" aria-label="Move these words" data-tip="Drag to move, or use the arrow keys" onKeyDown={(e) => { const m = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] }[e.key]; if (m) { e.preventDefault(); e.stopPropagation(); const s = e.shiftKey ? 10 : 1; te.shape({ moveX: d.moveX + m[0] * s, moveY: d.moveY + m[1] * s }); } }} onPointerDown={(e) => { const { moveX, moveY } = d; drag(e, px, turn, (x, y, done) => te.shape({ moveX: moveX + x, moveY: moveY - y }, !done)); }}>
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 3v18M3 12h18M9 6l3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3M18 9l3 3-3 3" /></svg>
           </button>
-          <button type="button" className="pte-wide" aria-label="Make this paragraph wider or narrower" data-tip="Drag to make it wider or narrower" onKeyDown={(e) => { const m = { ArrowLeft: -1, ArrowRight: 1 }[e.key]; if (m) { e.preventDefault(); e.stopPropagation(); te.shape({ width: Math.max(20, width + m * (e.shiftKey ? 20 : 4)) }); } }} onPointerDown={(e) => drag(e, px, turn, (x, _, done) => te.shape({ width: Math.max(20, width + x) }, !done))} />
+          {!b.scan && <button type="button" className="pte-wide" aria-label="Make this paragraph wider or narrower" data-tip="Drag to make it wider or narrower" onKeyDown={(e) => { const m = { ArrowLeft: -1, ArrowRight: 1 }[e.key]; if (m) { e.preventDefault(); e.stopPropagation(); te.shape({ width: Math.max(20, width + m * (e.shiftKey ? 20 : 4)) }); } }} onPointerDown={(e) => drag(e, px, turn, (x, _, done) => te.shape({ width: Math.max(20, width + x) }, !done))} />}
         </>
       )}
     </div>

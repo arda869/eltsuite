@@ -3,7 +3,7 @@ import type * as Y from 'yjs';
 import { deleteDoc, doc, getDoc, setDoc } from 'firebase/firestore';
 import { db } from '../../lib/firebase';
 import { movedEdits } from './moved';
-import type { PdfEdit, TextEdit } from './types';
+import type { PdfEdit, ScanEdit, TextEdit } from './types';
 
 // The changes made to a PDF's own words. The uploaded file is never touched: each changed block is
 // one record in the PDF's shared document (a map beside its notes), so people work on different
@@ -35,11 +35,14 @@ const hidden = (l: Live): PdfEdit | null => {
   if (!l.open) return null;
   const { page, id } = l.open, had = l.edits.find((e) => e.id === id);
   if (l.open.pic) return null;
+  if (scans.has(id)) return { ...scans.get(id)!, base: l.rev };
   // The letters to leave out: those of the record there is, or of the whole block (blockLetters, when it was opened).
   const g = had?.k === 'text' ? had.g : gone.get(id);
   return g ? ({ k: 'text', id, page, base: l.rev, g, runs: [], from: 0, to: 0, al: 'left', lead: 0, ind: 0, ang: 0, u: 0, v: 0, w: 0 } as TextEdit) : null;
 };
 const gone = new Map<string, TextEdit['g']>();
+const scans = new Map<string, ScanEdit>(); // a line of a scan: covered from end to end, with nothing on it
+export const blockCover = (id: string, e: ScanEdit) => void scans.set(id, e);
 export const blockLetters = (id: string, g: TextEdit['g']) => void gone.set(id, g);
 
 export function useEdits(src: string): PdfEdit[] {
@@ -70,7 +73,7 @@ const MAP = 'pdfEdits';
 export const editsMap = (d: Y.Doc) => d.getMap<PdfEdit>(MAP);
 export const FROM_EDITS = 'pdf-edits'; // the origin of these changes, so Undo knows them
 const mirror = (fileId: string) => doc(db, 'sharedDocs', fileId, 'pdf', 'edits');
-const inForce = (m: Y.Map<PdfEdit>, rev: number) => [...m.values()].filter((e) => e && e.base === rev && (e.k === 'text' || e.k === 'picture'));
+const inForce = (m: Y.Map<PdfEdit>, rev: number) => [...m.values()].filter((e) => e && e.base === rev && /^(text|picture|scan)$/.test(e.k));
 
 export type EditStore = { save: (e: PdfEdit) => void; saveAll: (l: [string, PdfEdit | null][]) => void; remove: (id: string) => void; clear: () => void; stop: () => void };
 export function bindEdits(d: Y.Doc, fileId: string, revOf: () => number, by: string, write: boolean): EditStore {
@@ -123,10 +126,10 @@ export function bindEdits(d: Y.Doc, fileId: string, revOf: () => number, by: str
   };
 }
 // Both are called inside the step that changes the pages, so Undo takes all of it back together.
-export function moveEdits(d: Y.Doc, map: (number | null)[], from: number, rev: number) {
+export function moveEdits(d: Y.Doc, map: (number | null)[], from: number, rev: number, turn: Record<number, 1 | -1> = {}) {
   const m = editsMap(d);
   if (!m.size) return;
-  const next = movedEdits(inForce(m, from), map, rev);
+  const next = movedEdits(inForce(m, from), map, rev, (n) => turn[n] ?? 0);
   for (const k of [...m.keys()]) m.delete(k);
   next.forEach((e) => m.set(e.id, e));
 }
@@ -136,9 +139,9 @@ export function copyEdits(d: Y.Doc, pairs: { from: number; to: number }[], from:
   return () => made.forEach((e) => m.set(e.id, e));
 }
 // Words a colleague changed on pages that Undo has since put back: they go with their page.
-export function takeEditsAlong(d: Y.Doc, left: number, now: number, to: (page: number) => number | null) {
+export function takeEditsAlong(d: Y.Doc, left: number, now: number, to: (page: number) => number | null, turns: (page: number) => number = () => 0) {
   const m = editsMap(d);
-  for (const [k, e] of [...m.entries()]) if (e.base === left) { m.delete(k); const page = to(e.page); if (page !== null) movedEdits([e], Object.assign([] as (number | null)[], { [e.page]: page }), now).forEach((x) => m.set(x.id, x)); }
+  for (const [k, e] of [...m.entries()]) if (e.base === left) { m.delete(k); const page = to(e.page); if (page !== null) movedEdits([e], Object.assign([] as (number | null)[], { [e.page]: page }), now, turns).forEach((x) => m.set(x.id, x)); }
 }
 
 // ---- without the editor ------------------------------------------------------------------------

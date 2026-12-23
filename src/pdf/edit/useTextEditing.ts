@@ -4,11 +4,13 @@ import { yUndoPluginKey } from 'y-prosemirror';
 import type { Editor } from '@tiptap/core';
 import type { CollabSession } from '../../collab/session';
 import { ask, tell } from '../../lib/ask';
-import { FROM_EDITS, bindEdits, blockLetters, editsMap, savePicture, setOpenBlock, useEdits, type EditStore } from './records';
-import { EditError, listBlocks, makeEdit, makeFit, type PdfRef } from './client';
+import { FROM_EDITS, bindEdits, blockCover, blockLetters, editsMap, savePicture, setOpenBlock, useEdits, type EditStore } from './records';
+import { EditError, listBlocks, makeEdit, makeFit, makeScan, type PdfRef } from './client';
+import { hiddenWords, type OcrPage, type OcrWord } from '../ocr';
+import { lineBlock, scanBlocks, scanClash, scanEdits, wasOf, type Size } from './scan';
 import { dress, textOf, within } from './runs';
 import type { Align } from './blocks';
-import type { Block, Change, EditRun, Made, PageBlocks, PagePicture, PdfEdit, PictureEdit, TextEdit } from './types';
+import type { Block, Change, EditRun, Made, PageBlocks, PagePicture, PdfEdit, PictureEdit, ScanEdit, TextEdit } from './types';
 
 // Editing a PDF's own words: what is chosen, what is being typed, and saving it. The outlines and the
 // box to type in are in TextLayer.tsx, the controls in FormatPanel.tsx; both can go anywhere on a
@@ -38,10 +40,14 @@ export function useEditStore(session: CollabSession, editor: Editor | null, file
   return store;
 }
 
-export function useTextEditing({ src, rev, pageCount, cur, active, store, editor, awareness, me }: { src: string; rev: number; pageCount: number; cur: number; active: boolean; store: EditStore | null; editor: Editor | null; awareness: Awareness; me: { uid: string; name: string } }) {
+export function useTextEditing({ src, rev, pageCount, cur, active, store, editor, awareness, me, ocr }: { ocr: Record<number, OcrPage>; src: string; rev: number; pageCount: number; cur: number; active: boolean; store: EditStore | null; editor: Editor | null; awareness: Awareness; me: { uid: string; name: string } }) {
   const edits = useEdits(src);
   const file: PdfRef = useMemo(() => ({ src, rev }), [src, rev]);
-  const [pages, setPages] = useState<Record<number, PageBlocks & { sig: string }>>({});
+  const [found, setPages] = useState<Record<number, PageBlocks & { sig: string }>>({});
+  const [hiddenIn, setHidden] = useState<Record<number, OcrWord[]>>({}); // words whoever scanned a page put under its picture
+  const [looking, setLooking] = useState(''); // a line of a scan being looked at before it opens
+  // The lines of a scan come from the words read on it (scan.ts), not from the page's own letters.
+  const pages = useMemo(() => Object.fromEntries(Object.entries(found).map(([n, p]) => { const words = p.kind === 'scan' ? ocr[+n]?.words ?? hiddenIn[+n] : undefined; return [n, words ? { ...p, conf: ocr[+n]?.conf ?? 100, read: true, blocks: scanBlocks(+n, words, scanEdits(edits, +n), { w: p.width, h: p.height }) } : p]; })) as Record<number, PageBlocks & { sig: string }>, [found, hiddenIn, ocr, edits]);
   const [problem, setProblem] = useState('');
   const [chosen, setChosen] = useState<Chosen | null>(null);
   const [draft, setDraft] = useState<Draft | null>(null);
@@ -63,7 +69,7 @@ export function useTextEditing({ src, rev, pageCount, cur, active, store, editor
   // The blocks of the pages in view, again when anyone changes them.
   const near = [cur - 1, cur, cur + 1].filter((n) => n >= 0 && n < pageCount);
   const want = near.map((n) => `${n}:${pageSig(edits, n)}`).join('|');
-  useEffect(() => { setPages({}); setProblem(''); }, [file]);
+  useEffect(() => { setPages({}); setHidden({}); setProblem(''); }, [file]);
   useEffect(() => {
     if (!active || !src || problem) return;
     let live = true;
@@ -77,6 +83,12 @@ export function useTextEditing({ src, rev, pageCount, cur, active, store, editor
     })();
     return () => { live = false; };
   }, [active, file, want, problem]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // A scan: its picture and our fonts are fetched before a line is clicked, and the words its own file has.
+  const scanHere = active && found[cur]?.kind === 'scan', ownWords = scanHere && found[cur].ocr && !ocr[cur];
+  useEffect(() => { if (scanHere) void import('./scanLook').then((m) => m.readyScan(src, rev, cur)); }, [scanHere, src, rev, cur]);
+  useEffect(() => { if (!ownWords) return; let live = true; void hiddenWords(src, rev, cur).then((w) => { if (live) setHidden((all) => ({ ...all, [cur]: w })); }).catch((e) => console.error('hidden words', e)); return () => { live = false; }; }, [ownWords, src, rev, cur]);
+  useEffect(() => () => void import('./scanLook').then((m) => m.forgetScan()), []);
 
   // Who else is in which block.
   useEffect(() => {
@@ -103,20 +115,27 @@ export function useTextEditing({ src, rev, pageCount, cur, active, store, editor
     joined.current = join;
   };
 
+  // A line of a scan: worked out from the line itself, then held against the lines round it.
+  const sizeOf = (page: number): Size => ({ w: now.current.pages[page]?.width ?? 1, h: now.current.pages[page]?.height ?? 1 });
+  const madeScan = async (b: Block, d: Draft, page: number, fit = d.fit): Promise<Made> => {
+    const r = await makeScan(b.scan!, d.runs, { mx: (b.scanEdit?.mx ?? 0) + d.moveX, my: (b.scanEdit?.my ?? 0) + d.moveY, lead: d.lead, ...(fit ? { fit } : {}) }, rev);
+    return r.scan ? { ...r, clash: scanClash(r.scan, now.current.pages[page]?.blocks ?? [], sizeOf(page)) } : r;
+  };
   // Work out the changed block; `keep` saves it too. The engine counts moves from what is saved.
   const settle = useCallback(async (keep: boolean): Promise<boolean> => {
     const c = now.current.chosen, d = now.current.draft;
     if (!c || c.kind !== 'text' || !d || !store) return true;
     const mine = ++turn.current;
     try {
-      const r = await makeEdit(file, c.page, c.id, change(d), others4(c.page));
+      const scan = shown.current.opened?.scan ? shown.current.opened : null, r = scan ? await madeScan(scan, d, c.page) : await makeEdit(file, c.page, c.id, change(d), others4(c.page));
       if (mine !== turn.current) return true;
       setMade({ ...r, mx: d.moveX });
       if (r.noLetters?.length) return false;
       if (!keep || !dirty.current) return true;
       dirty.current = false;
       step(true);
-      if (r.edit) store.save(r.edit); else store.remove(c.id);
+      const e: TextEdit | ScanEdit | null = r.scan ?? r.edit;
+      if (e) store.save(e); else store.remove(c.id);
       saved.current = r.edit ? [d.moveX, d.moveY] : [0, 0];
       return true;
     } catch (e) {
@@ -159,22 +178,46 @@ export function useTextEditing({ src, rev, pageCount, cur, active, store, editor
   // The words just typed stay in view until the page is drawn with them.
   useEffect(() => { if (!ghost) return; const t = window.setTimeout(() => setGhost(null), 20000); return () => window.clearTimeout(t); }, [ghost]);
 
+  // Before a line of a scan opens: the colours round it, and the font and size nearest to its letters.
+  const looks = useRef(0);
+  const lookFirst = async (page: number, b: Block): Promise<Block | null> => {
+    if (b.scanEdit) return b;
+    const mine = ++looks.current, size = sizeOf(page);
+    setLooking(b.id);
+    try {
+      const m = await import('./scanLook'), near = (now.current.pages[page]?.blocks ?? []).flatMap((x) => (x.scan ? [x.scan] : [])), { line, photo } = await m.lookAt(src, rev, b.scan!, near, size);
+      if (mine !== looks.current) return null; // another line was clicked meanwhile
+      if (photo) return void tell('These words are on a photo or a pattern, so covering them would show. Put a text box on top instead.'), null;
+      return lineBlock(line, size);
+    } catch (e) {
+      console.error(e);
+      void tell('We couldn’t open that line just now. Try again. Your PDF is unchanged.');
+      return null;
+    } finally { if (mine === looks.current) setLooking(''); }
+  };
   const open = async (page: number, b: Block) => {
     if (b.locked || others[b.id] || !store) return;
     if (now.current.chosen && !(await close())) return;
-    const fresh = blockAt({ page, id: b.id, kind: 'text' }) ?? b;
-    blockLetters(b.id, b.g);
+    let fresh = blockAt({ page, id: b.id, kind: 'text' }) ?? b;
+    if (fresh.scan) {
+      const got = await lookFirst(page, fresh);
+      if (!got) return;
+      fresh = got;
+      const l = fresh.scan!, pad = 0.24 * l.size;
+      blockCover(b.id, { k: 'scan', id: l.id, page, base: rev, line: l, runs: [], from: 0, to: 0, cover: [-pad, l.w + pad], x: 0, wide: [0], tail: null, mx: 0, my: 0, lead: l.size });
+    } else blockLetters(b.id, b.g);
     dirty.current = false;
     joined.current = false;
     history.current = { past: [], next: [], at: 0 };
-    const d: Draft = { runs: fresh.runs, align: fresh.align, lead: fresh.lead, width: fresh.edit?.w, moveX: 0, moveY: 0, fit: fresh.edit?.fit }, c: Chosen = { page, id: b.id, kind: 'text' };
+    const d: Draft = { runs: fresh.runs, align: fresh.align, lead: fresh.lead, width: fresh.edit?.w, moveX: 0, moveY: 0, fit: fresh.edit?.fit ?? fresh.scanEdit?.fit }, c: Chosen = { page, id: b.id, kind: 'text' };
     now.current = { ...now.current, chosen: c, draft: d };
     saved.current = [0, 0];
+    shown.current = { opened: fresh, made: null };
     setGhost(null); setChosen(c); setDraft(d); setMade(null); setOpened(fresh); setRedraw((n) => n + 1);
     range.current = [0, 0]; setSel([0, 0]);
     setOpenBlock(src, { page, id: b.id });
     awareness.setLocalStateField('pdfEdit', b.id);
-    if (fresh.edit) void settle(false);
+    if (fresh.edit || fresh.scanEdit) void settle(false);
   };
   const choosePicture = async (page: number, p: PagePicture) => { if (await close()) { const c: Chosen = { page, id: p.id, kind: 'picture' }; now.current.chosen = c; setChosen(c); } };
   const savePic = (p: PagePicture, page: number, more: Partial<PictureEdit>) => { step(); store?.save({ ...(p.edit ?? { k: 'picture', id: p.id, page, base: rev, n: p.n }), ...more }); };
@@ -186,10 +229,12 @@ export function useTextEditing({ src, rev, pageCount, cur, active, store, editor
     return true;
   };
   return {
-    src, rev, cur, pages, problem, chosen, draft, made, redraw, ghost, others, sel, edits, near, editor, me,
+    src, rev, cur, pages, looking, problem, chosen, draft, made, redraw, ghost, others, sel, edits, near, editor, me,
     block: opened, picture: pictureAt(chosen),
     // Where the original words of a block can be read, for “You changed”.
-    original: (page: number, id: string) => listBlocks(file, page, []).then((p) => p.blocks.find((b) => b.id === id)?.text ?? ''),
+    original: (page: number, id: string) => opened?.scan ? Promise.resolve(wasOf(opened.scan)) : listBlocks(file, page, []).then((p) => p.blocks.find((b) => b.id === id)?.text ?? ''),
+    // The line as it was scanned, for the panel.
+    scanned: async () => (opened?.scan ? (await import('./scanLook')).pictureOf(src, rev, opened.scan, sizeOf(opened.page)) : ''),
     clearGhost: (page: number) => setGhost((g) => (g?.page === page ? null : g)),
     open, choosePicture, close, undo,
     // fill: the box is filled again (a new line); typing itself leaves it alone.
@@ -210,6 +255,10 @@ export function useTextEditing({ src, rev, pageCount, cur, active, store, editor
     fit: async () => {
       const c = now.current.chosen, d = now.current.draft;
       if (!c || !d) return;
+      if (opened?.scan) {
+        for (let s = 0.98; s >= 0.6; s = +(s - 0.02).toFixed(2)) { const q = await madeScan(opened, d, c.page, s).catch(() => null); if (q?.scan && !q.clash) return put({ ...d, fit: s }, true); }
+        return void tell('It’s too long to fit, even with smaller letters. Make it shorter or move it.');
+      }
       const r = await makeFit(file, c.page, c.id, change(d), others4(c.page)).catch(() => null);
       if (!r?.edit) return void tell('It’s too long to fit, even with smaller letters. Make it shorter, widen it or move it.');
       put({ ...d, fit: r.edit.fit }, true);

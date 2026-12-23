@@ -27,7 +27,9 @@ import { PDF_NODES, PEN_USED, pdfStore, setPdfTool, toolHint, TOOLS } from './Pd
 import type { Editor } from '@tiptap/core';
 import { filePdfInfo, type PageSize } from './pdfData';
 import { getPdf, setPdfSpread } from './PdfStack';
-import { pageHasText, readPage, readScannedPages, saveOcrPage, stopOcr, useOcr } from './ocr';
+import { ocrWordsOf, pageHasText, readPage, saveOcrPage, useOcr, type OcrPage } from './ocr';
+import { useScanReading, type ScanReading } from './useScanReading';
+import { scanEdits, wordsLeft } from './edit/scan';
 import { findHits, forgetTexts, markHits, pageTexts, type Hit } from './pdfSearch';
 import { changePages, joinPdfs, newPdf, pagesToNewFile, trailOf, usePageHistory, type PageOp } from './pageTools';
 import type { Unit } from './pagePlan';
@@ -114,10 +116,7 @@ function Inner({ d, canEdit, canComment, me, share, menuSlot, besideSlot, toolSl
   }, [spread]);
   const [exporting, setExporting] = useState<'' | 'download' | 'print'>('');
   // Scanned pages (no text of their own) and reading them with OCR.
-  const [scanned, setScanned] = useState<number[] | null>(null);
-  const [ocrRun, setOcrRun] = useState<{ done: number; total: number } | null>(null);
-  const [ocrMsg, setOcrMsg] = useState('');
-  const ocrStop = useRef(false);
+  const [scans, setScans] = useState<{ rev: number; pages: number[] } | null>(null);
   const [exportError, setExportError] = useState('');
   const [exportNote, setExportNote] = useState('');
   // Reading a long scan as it downloads takes a while: Download now stops after the page being read.
@@ -249,18 +248,23 @@ function Inner({ d, canEdit, canComment, me, share, menuSlot, besideSlot, toolSl
   const store = useEditStore(session, editor, d.id, me.uid, canEdit);
   const toolNow = useToolName(editor);
   const editingText = toolNow === 'edit' && canEdit && srcNow === 'file:' + d.id;
-  const te = useTextEditing({ src: srcNow || 'file:' + d.id, rev: revNow, pageCount, cur, active: editingText, store, editor, awareness: session.provider.awareness, me });
+  const te = useTextEditing({ src: srcNow || 'file:' + d.id, rev: revNow, pageCount, cur, active: editingText, store, editor, awareness: session.provider.awareness, me, ocr });
   const { setup, put } = useSetup(session, editor, canEdit);
   const undoing = usePageHistory(editor, d.id, canEdit);
   const comments = usePdfComments(d.id), trail = useMemo(() => trailOf(session.doc), [session, revNow]);
   const pagesNow = ((editor?.state.doc.firstChild?.attrs.pages as PageSize[] | undefined) ?? NONE);
   const zoom = useZoom(stage, pagesNow[cur] ?? pagesNow[0], spread);
   const isFile = srcNow === 'file:' + d.id;
+  const scanned = scans?.rev === revNow ? scans.pages : null;
+  const toRead = useMemo(() => (scanned ?? []).filter((n) => !ocr[n]), [scanned, ocr]);
+  const reading = useScanReading({ fileId: d.id, src: srcNow, rev: revNow, unread: isFile ? toRead : NO_PAGES, cur, canEdit, hold: !!pageBusy || undoing, stage, awareness: session.provider.awareness });
+  // What was read and still shows: words changed on a scan are real words of the page now.
+  const ocrLeft = useMemo(() => { const all = scanEdits(te.edits); return all.length ? (Object.fromEntries(Object.entries(ocr).map(([n, p]) => { const size = pagesNow[+n], mine = all.filter((e) => e.page === +n); return [n, size && mine.length ? { ...p, words: wordsLeft(p.words, mine, size) } : p]; })) as Record<number, OcrPage>) : ocr; }, [ocr, te.edits, pagesNow]);
   const fileRef = useMemo(() => ({ src: srcNow || 'file:' + d.id, rev: revNow }), [srcNow, revNow, d.id]);
   const edges = useEdges(fileRef, pagesNow, te.edits, ocr, isFile && (hasHeader(setup.header) || open === 'header' || open === 'copies'));
   const gaps = useGaps({ file: fileRef, pages: pagesNow, cur, active: isFile && open === 'gaps', all: isFile && (open === 'copies' || open === 'ab' || open === 'savers' || open === 'larger' || open === 'arrange' || open === 'task' || open === 'words' || showing), edits: te.edits, store, editor, setup });
   const scan = useScan(srcNow, revNow, cur, isFile && open === 'scan' && !!scanned?.includes(cur));
-  const copyOf = editor && isFile && (open === 'copies' || open === 'ab' || open === 'savers' || open === 'larger' || open === 'words') ? { file: { src: srcNow, rev: revNow }, editor, edits: te.edits, pages: pagesNow, ocr, header: setup.header, words: setup.words } : null;
+  const copyOf = editor && isFile && (open === 'copies' || open === 'ab' || open === 'savers' || open === 'larger' || open === 'words') ? { file: { src: srcNow, rev: revNow }, editor, edits: te.edits, pages: pagesNow, ocr: ocrLeft, header: setup.header, words: setup.words } : null;
   const forCopies = copyOf ? JSON.stringify([revNow, te.edits.map((e) => [e.id, e.at]), setup.words, docSig(editor!)]) : '';
   const copies = useCopies(open === 'copies' ? copyOf : null, gaps.titles, gaps.ready, forCopies, edges);
   const abGone = useMemo(() => pagesNow.map((_, i) => i).filter((i) => isTeachersPage(gaps.titles[i] ?? '')), [pagesNow, gaps.titles]);
@@ -294,7 +298,7 @@ function Inner({ d, canEdit, canComment, me, share, menuSlot, besideSlot, toolSl
     void getPdf(srcNow, '', revNow, true).then(async (pdf) => {
       const out: number[] = [];
       for (let i = 0; i < pdf.numPages && live; i++) if (!(await pageHasText(pdf, i).catch(() => true))) out.push(i);
-      if (live) setScanned(out);
+      if (live) setScans({ rev: revNow, pages: out });
     }).catch(() => {});
     return () => { live = false; };
   }, [srcNow, pageCount, revNow]);
@@ -357,7 +361,7 @@ function Inner({ d, canEdit, canComment, me, share, menuSlot, besideSlot, toolSl
       setPageBusy('');
       if (!(await pageOp({ kind: 'replace', pages: these, bytes }, 'Saving the page…', these.length > 1 ? `${these.length} pages cleaned up.` : 'Page cleaned up.', true))) return;
       await openTool(null);
-      if (scan.read) void runOcr(these);
+      if (scan.read) reading.start();
     } catch (e) { console.error('clean up', e); void tell('We couldn’t clean up the page just now. Try again. Your PDF is unchanged.'); }
     finally { setPageBusy(''); }
   };
@@ -388,24 +392,6 @@ function Inner({ d, canEdit, canComment, me, share, menuSlot, besideSlot, toolSl
   );
   const src = String(block?.attrs.src ?? '');
   const first = Number(block?.attrs.first) || 0;
-  const toRead = (scanned ?? []).filter((n) => !ocr[n]);
-  const runOcr = async (these = toRead) => {
-    if (!src || !these.length) return;
-    ocrStop.current = false;
-    setOcrMsg('');
-    setOcrRun({ done: 0, total: these.length });
-    try {
-      const pdf = await getPdf(src, '', Number(editor.state.doc.firstChild?.attrs.rev) || 0);
-      const done = await readScannedPages(pdf, d.id, these, (k, total) => setOcrRun({ done: k, total }), () => ocrStop.current);
-      setOcrMsg(ocrStop.current ? `Stopped. ${done} ${done === 1 ? 'page has' : 'pages have'} text now. You can carry on later.` : 'Done. You can now select and copy the words, and read the pages aloud.');
-    } catch (e) {
-      console.error(e);
-      setOcrMsg('We couldn’t read the pages just now. Check your connection and try again. Your PDF is unchanged.');
-    } finally {
-      setOcrRun(null);
-      if (ocrStop.current) void stopOcr();
-    }
-  };
   // Download or print: the original pages with the notes drawn on, sharp at any size.
   const exportPdf = async (how: 'download' | 'print') => {
     if (!src || !(await te.close())) return;
@@ -415,22 +401,26 @@ function Inner({ d, canEdit, canComment, me, share, menuSlot, besideSlot, toolSl
       const [{ annotatedPdf, savePdf, printPdf: openForPrint }, { loadPdf }] = await Promise.all([import('./pdfExport'), import('./pdfData')]);
       // A downloaded PDF is always searchable: scanned pages not read yet are read now, here on this
       // computer, and their words go in as invisible text. What is read is kept for next time.
-      const words = { ...ocr };
+      const words = { ...ocrLeft };
       if (how === 'download' && toRead.length) {
         exportSkip.current = false;
         setExportSkipping(false);
+        setExportNote(`Reading scanned page 1 of ${toRead.length}, so you can search the PDF…`);
+        const goOn = await reading.pause();
         try {
-          const pdf = await getPdf(src, '', revNow);
+          const pdf = await getPdf(src, '', revNow, true);
           for (const [k, n] of toRead.entries()) {
             if (exportSkip.current) break;
             setExportNote(`Reading scanned page ${k + 1} of ${toRead.length}, so you can search the PDF…`);
-            words[n] = await readPage(pdf, n);
-            if (canEdit) void saveOcrPage(d.id, n, words[n]).catch(() => { /* read again next time */ });
+            const had = ocrWordsOf(src, n); // read while we waited
+            words[n] = had.length ? { text: '', words: had, conf: 100 } : await readPage(pdf, n);
+            if (canEdit && !had.length) void saveOcrPage(d.id, n, words[n]).catch(() => { /* read again next time */ });
           }
         } catch (e) {
           console.error(e); // the PDF is still made; pages not read have no hidden text
         } finally {
           setExportNote('');
+          goOn();
         }
       }
       let bytes = await annotatedPdf(await loadPdf(src, '', revNow), editor, { answers: !hasKey || showKey, ocr: words });
@@ -511,11 +501,11 @@ function Inner({ d, canEdit, canComment, me, share, menuSlot, besideSlot, toolSl
     ...(canEdit || canComment ? [{ label: 'Insert', items: [...(canEdit ? [{ label: 'Text box', icon: 'textBox', run: () => pick('text') }] : []), ...(canComment ? [{ label: 'Comment', icon: 'comment', run: comment }] : []), ...(canEdit ? addItems(editor, pick, teacher && isFile ? addArt : undefined).map((m) => (m === 'sep' ? m : { label: m.label, icon: m.icon, run: m.onClick })) : []), ...(pageEdit ? ['sep' as const, { label: 'Pages from another PDF, or photos…', icon: 'pages', run: () => void openTool('arrange') }] : [])] }] : []),
     ...(canEdit ? [{ label: 'Format', items: [...(['bold', 'italic', 'underline'] as const).map((k) => C(k, () => { if (te.block) { const l = te.look(); te.dress(k === 'bold' ? { b: !l?.bold } : k === 'italic' ? { i: !l?.italic } : { u: !l?.u }); } else editor.chain().focus().toggleMark(k).run(); }, !inBox && !te.block))] }] : []),
     ...(groups.some((g) => g.k === 'teach') ? [{ label: 'Teach', items: [...fromList('gaps'), ...fromList('words'), ...fromList('task'), ...fromList('show'), 'sep' as const, ...fromList('copies'), ...fromList('ab')] }] : []),
-    ...(canEdit ? [{ label: 'Tools', items: [...fromList('edit'), ...fromList('arrange'), ...fromList('scan'), ...fromList('header'), ...(toRead.length ? ['sep' as const, { label: 'Read the words on scanned pages', icon: 'script', disabled: !!ocrRun, run: () => void runOcr() }] : [])] }] : []),
+    ...(canEdit ? [{ label: 'Tools', items: [...fromList('edit'), ...fromList('arrange'), ...fromList('scan'), ...fromList('header'), ...(toRead.length ? ['sep' as const, { label: 'Read all the scanned pages', icon: 'script', disabled: reading.on !== null && !reading.long, run: reading.start }] : [])] }] : []),
   ];
   const toolOn = !placingComment && !['select', 'edit'].includes(st.tool);
   const shut = side ? undefined : () => setDrawer(false);
-  const panel = editingText ? <FormatPanel te={te} onClose={() => void te.close().then((ok) => ok && setPdfTool(editor, 'select'))} onReadText={toRead.includes(cur) && !ocrRun ? () => void runOcr() : undefined} onTextBox={() => pick('text')} onClean={() => void openTool('scan')} />
+  const panel = editingText ? <FormatPanel te={te} onClose={() => void te.close().then((ok) => ok && setPdfTool(editor, 'select'))} onReadText={toRead.includes(cur) ? reading.start : undefined} reading={reading.on !== null || (reading.mode !== 'off' && toRead.includes(cur))} onTextBox={() => pick('text')} onClean={() => void openTool('scan')} />
     : open === 'gaps' ? <GapsPanel gaps={gaps} cur={cur} show={showAnswers} setShow={setShowAnswers} setup={setup} put={put} onClose={() => void openTool(null)} copies={() => void openTool('copies')} />
     : open === 'scan' ? <ScanPanel scan={scan} scanned={!scanned || scanned.includes(cur)} others={scanned ?? []} busy={!!busy} clean={(l) => void cleanUp(l)} goScan={() => goPage(scanned![0])} onClose={() => void openTool(null)} />
     : open === 'header' ? <HeaderPanel header={setup.header} set={(header) => put({ header })} pages={pages} edges={edges} onClose={() => void openTool(null)} />
@@ -574,7 +564,7 @@ function Inner({ d, canEdit, canComment, me, share, menuSlot, besideSlot, toolSl
               <span className="pdff-find-n" aria-live="polite">{query.trim().length < 2 ? '' : finding ? 'Searching…' : hits.length ? `${hitAt + 1} of ${hits.length}` : 'No matches'}</span>
               {([['prev', 'Previous match (Shift+Enter)', () => goHit(hitAt - 1), !hits.length], ['next', 'Next match (Enter)', () => goHit(hitAt + 1), !hits.length], ['close', 'Close search (Esc)', () => setFindOpen(false), false]] as const).map(([n, l, run, off]) => <button key={n} type="button" className="pds-ib" aria-label={l} data-tip={l} disabled={off} onClick={run}><Ic n={n} size={16} /></button>)}
               {hits.length > 0 && hits[hitAt] && <span className="pdff-find-snip">Page {hits[hitAt].page + 1}: {hits[hitAt].snippet}</span>}
-              {toRead.length > 0 && <span className="pdff-find-note">Scanned pages are searched once their text has been read.</span>}
+              {toRead.length > 0 && <span className="pdff-find-note">{reading.on !== null ? 'Scanned pages are still being read. More matches may come.' : 'Scanned pages are searched once their text has been read.'}</span>}
             </div>
           )}
           {!wide && canEdit && !open && <Palette editor={editor} />}
@@ -584,18 +574,13 @@ function Inner({ d, canEdit, canComment, me, share, menuSlot, besideSlot, toolSl
             {exportError && <p className="pds-say bad" role="alert"><span>{exportError}</span><button type="button" onClick={() => setExportError('')}>Close</button></p>}
             {exportNote && <p className="pds-say pdff-reading" role="status"><span>{exportSkipping ? 'Finishing this page, then your download starts…' : exportNote}</span>{!exportSkipping && <button type="button" data-tip="Download with the pages read so far. The rest can’t be searched in this copy." onClick={() => { exportSkip.current = true; setExportSkipping(true); }}>Download now</button>}</p>}
             {busy && open !== 'arrange' && <p className="pds-say pdff-busy" role="status">{busy}</p>}
-            {canEdit && !open && !noOcr && !exportNote && (ocrRun || toRead.length > 0 || ocrMsg) && (
-              <div className="pdff-ocr" role="status">
-                {ocrRun ? <><span>Reading page {Math.min(ocrRun.done + 1, ocrRun.total)} of {ocrRun.total}… This happens on your computer and can take a few seconds a page.</span><span className="pdff-ocr-bar" aria-hidden="true"><i style={{ width: `${(ocrRun.done / Math.max(1, ocrRun.total)) * 100}%` }} /></span><button type="button" className="btn small-btn" onClick={() => (ocrStop.current = true)}>Stop</button></>
-                  : <><span>{ocrMsg || (toRead.length === (scanned?.length ?? 0) ? 'This PDF is a scan, so its words can’t be selected, copied or searched yet.' : `${toRead.length} ${toRead.length === 1 ? 'page is' : 'pages are'} scanned and not read yet.`)}</span>{toRead.length > 0 && <button type="button" className="btn small-btn primary" onClick={() => void runOcr()}>{!ocrMsg ? 'Read the text' : /couldn’t/.test(ocrMsg) ? 'Try again' : 'Carry on'}</button>}<button type="button" className="pds-ib" aria-label="Close this message" onClick={() => (ocrMsg && !toRead.length ? setOcrMsg('') : setNoOcr(true))}><Ic n="close" size={16} /></button></>}
-              </div>
-            )}
+            {canEdit && !open && !exportNote && !editingText && (reading.on !== null || reading.say || (reading.mode === 'off' && toRead.length > 0 && !noOcr)) && <ReadingNote r={reading} left={toRead.length} all={toRead.length === scanned?.length} close={() => { reading.close(); setNoOcr(true); }} />}
           </div>
         </div>
         {(side || drawer) && <aside className={'pds-side' + (side ? '' : ' over')} aria-label="Details">{panel ?? resting}</aside>}
         {!side && !drawer && !phone && <button type="button" className="pds-more" onClick={() => setDrawer(true)}><Ic n="pages" /><span>Pages</span></button>}
       </div>
-      {showing && editor && <ShowGate ready={gaps.ready} onClose={() => setShowing(false)}><ShowInClass of={{ file: { src: srcNow, rev: revNow }, editor, edits: te.edits, pages, ocr }} list={toShow} start={Math.max(0, toShow.findIndex((e) => e.page >= cur && (e.gaps.length > 0 || !toShow.some((x) => x.page === e.page && x.gaps.length))))} title={d.title || 'PDF'} onClose={() => setShowing(false)} /></ShowGate>}
+      {showing && editor && <ShowGate ready={gaps.ready} onClose={() => setShowing(false)}><ShowInClass of={{ file: { src: srcNow, rev: revNow }, editor, edits: te.edits, pages, ocr: ocrLeft }} list={toShow} start={Math.max(0, toShow.findIndex((e) => e.page >= cur && (e.gaps.length > 0 || !toShow.some((x) => x.page === e.page && x.gaps.length))))} title={d.title || 'PDF'} onClose={() => setShowing(false)} /></ShowGate>}
       {region && <RegionToTaskDialog key={regionEx?.key ?? 'part'} region={region} exercise={regionEx} src={src} rev={revNow} first={first} title={d.title || 'PDF'} onClose={() => { setRegion(null); setRegionEx(undefined); }} />}
       {art === 'pic' && <PictureDialog classId="" onClose={() => setArt(null)} pick={{ title: 'Add a picture to the page', options: null, onPick: (src, about) => { setArt(null); void readPicture(src).then((p) => placeArt(editor, { kind: 'pic', ...p, alt: about.alt, credit: about.credit }, cur, pages)).catch(() => showToast('We couldn’t add that picture. Save it to your device, then upload it.')); } }} />}
       {art === 'qr' && <QrWindow uid={me.uid} onClose={() => setArt(null)} onAdd={(a) => { setArt(null); placeArt(editor, a, cur, pages); }} />}
@@ -636,6 +621,29 @@ function PdfSkeleton() {
     </div>
   );
 }
+// Quietly, at the foot of the pages: the scanned pages being read. Nothing waits for it.
+function ReadingNote({ r, left, all, close }: { r: ScanReading; left: number; all: boolean; close: () => void }) {
+  const total = r.done + left;
+  if (r.on !== null) return (
+    <div className="pdff-ocr quiet">
+      <span role="status">Reading the words on {r.long ? 'the scanned pages near this one' : left + r.done === 1 ? 'the scanned page' : 'the scanned pages'}…</span>
+      {!r.long && total > 1 && <><span className="pdff-ocr-n">{Math.min(r.done + 1, total)} of {total}</span><span className="pdff-ocr-bar" aria-hidden="true"><i style={{ width: `${(r.done / total) * 100}%` }} /></span></>}
+      {r.long && <button type="button" className="btn small-btn" onClick={r.start}>Read all {left}</button>}
+      <button type="button" className="btn small-btn" onClick={r.stop}>Stop</button>
+    </div>
+  );
+  return (
+    <div className="pdff-ocr" role="status">
+      <span>{r.say === 'done' ? 'You can now select, search and change the words on the scanned pages.'
+        : r.say === 'failed' ? 'We couldn’t read the scanned pages just now. Check your connection and try again. Your PDF is unchanged.'
+        : r.say === 'stopped' ? `Stopped. ${left} ${left === 1 ? 'page isn’t' : 'pages aren’t'} read yet. You can carry on later.`
+        : all ? 'This PDF is a scan, so its words can’t be selected, searched or changed yet.' : `${left} ${left === 1 ? 'page is' : 'pages are'} scanned and not read yet.`}</span>
+      {left > 0 && r.say !== 'done' && <button type="button" className="btn small-btn primary" onClick={r.start}>{r.say === 'failed' ? 'Try again' : r.say === 'stopped' ? 'Carry on' : 'Read the text'}</button>}
+      <button type="button" className="pds-ib" aria-label="Close this message" onClick={close}><Ic n="close" size={16} /></button>
+    </div>
+  );
+}
+const NO_PAGES: number[] = [];
 const NONE: PageSize[] = [];
 const AB_COPIES = [['a', 'Learner A', ''], ['b', 'Learner B', '']] as const;
 const docSig = (e: Editor) => JSON.stringify(e.state.doc.firstChild?.toJSON() ?? '');
