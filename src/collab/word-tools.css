@@ -6,6 +6,7 @@
 .pg-text .pg-push { margin-block-start: var(--pg-margin) !important; }
 .pg-text tr.pg-row-push > td, .pg-text tr.pg-row-push > th { padding-top: var(--pg-pad) !important; }
 .pg-text .pg-split::before { content: ''; float: left; width: 100%; height: var(--pg-split-h); shape-outside: var(--pg-split-shape); pointer-events: none; }
+.pg-text .pg-split-box { clip-path: var(--pg-split-open); }
 .pg-paper { --pg-mask-sheet: var(--pg-page-colour, var(--pg-sheet-background, #fff)); }
 .pg-paper[data-paper-theme='black'], :root[data-theme='dark'] .pg-paper[data-paper-theme='auto'] { --pg-mask-sheet: var(--pg-sheet-background, #191816); }
 /* Where a table continues on the next page: its heading rows again, over the page edge. */
@@ -20,3 +21,21 @@
 .pg-repeat p { margin: 0; }
 @media print { .pg-repeat, .pg-repeat-mask { display: none; } }
 
+/* Page extras (word/pageExtras.ts): a watermark and border behind the text, and the numbers beside its lines. */
+.pg-extras { position: absolute; inset: 0; width: 100%; height: 100%; }
+.pg-sheet { overflow: hidden; }
+.pg-lines { position: absolute; inset: 0; pointer-events: none; z-index: 1; }
+.pg-ln { position: absolute; width: 40px; display: flex; align-items: center; justify-content: flex-end; font: 8pt/1 var(--pg-font, var(--serif)), Georgia, serif; font-variant-numeric: tabular-nums; color: var(--doc-muted, #66615b); user-select: none; }
+.pg-flow.has-lines { position: relative; padding-left: 36px; }
+.pg-flow .pg-ln { color: var(--muted); }
+:root[data-theme='dark'] .pg-paper[data-paper-theme='auto'] .pg-ln, .pg-paper[data-paper-theme='black'] .pg-ln { color: #a9a49d; }
+.doc-hyphens :is(p, li) { hyphens: auto; -webkit-hyphens: auto; }
+.doc-hyphens :is(table, nav, .doc-worksheet, .studio-form, .hfx) :is(p, li) { hyphens: manual; -webkit-hyphens: manual; }
+@media print { .pg-lines { display: none; } }
+.ps-mini { position: relative; overflow: hidden; }
+.ps-drawn { position: absolute; inset: 0; }
+.ps-mark { min-height: 96px; display: flex; flex-direction: column; gap: 12px; align-items: flex-start; }
+.ps-mark > .ps-field { width: 100%; } .ps-mark .ps-presets { margin: 0; }
+.ps-mark-pic { display: flex; align-items: center; gap: 16px; } .ps-mark-pic img { width: 96px; height: 72px; object-fit: contain; border: 1px solid var(--hair); border-radius: 8px; background: #fff; }
+.ps-win .ps-mark ~ .ps-grid .ps-wide { grid-column: 1 / -1; }
+.ps-win .ps-field > .ps-inline { font: 14px var(--sans); letter-spacing: 0; text-transform: none; color: var(--ink); }

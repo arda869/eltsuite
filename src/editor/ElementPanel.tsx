@@ -72,14 +72,14 @@ export function PStep({ value, up, down, less, more }: { value: string; up?: () 
   );
 }
 
-export function PSeg<T extends string>({ label, value, options, set }: { label: string; value: T; options: readonly (readonly [T, string])[] | { value: T; label: string }[]; set: (v: T) => void }) {
+export function PSeg<T extends string>({ label, value, options, set, said }: { label: string; /** What a screen reader says for a choice whose word is also used nearby. */ said?: (label: string) => string; value: T; options: readonly (readonly [T, string])[] | { value: T; label: string }[]; set: (v: T) => void }) {
   const list = (options as readonly unknown[]).map((o) => (Array.isArray(o) ? { value: o[0] as T, label: o[1] as string } : (o as { value: T; label: string })));
   return (
     <div className="el-field">
       <span className="el-label">{label}</span>
       <span className="el-seg" role="radiogroup" aria-label={label}>
         {list.map((o) => (
-          <button key={o.value} type="button" role="radio" aria-checked={value === o.value} className={value === o.value ? 'on' : ''} onClick={() => set(o.value)}>
+          <button key={o.value} type="button" role="radio" aria-label={said?.(o.label)} aria-checked={value === o.value} className={value === o.value ? 'on' : ''} onClick={() => set(o.value)}>
             {o.label}
           </button>
         ))}

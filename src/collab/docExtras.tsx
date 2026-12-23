@@ -1,4 +1,9 @@
 import { Window } from '../components/Window';
+import { ParagraphStyle } from './word/paragraphStyle';
+import { ListStyles } from './word/listStyles';
+import { REF_NODES } from './word/refNodes';
+import { LineParts } from './word/PageExtras';
+import { ParagraphBox } from './word/paragraphBox';
 import { BUILDING_BLOCKS } from './buildingBlocks';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -109,14 +114,16 @@ export function bookmarksOf(doc: { descendants: (f: (n: { type: { name: string }
 
 // ---------------------------------------------------------------------------------- spacing
 // Each paragraph or heading can have its own line spacing and space before and after (in pt).
+// A Word file can say “no space at all”, which a pasted margin of 0 does not (lib/docxImport.ts).
+const space = (el: HTMLElement, side: string) => { const v = el.getAttribute('data-space-' + side); return v !== null && Number.isFinite(Number(v)) ? Number(v) : null; };
 export const ParagraphSpacing = Extension.create({
   name: 'paragraphSpacing',
   addGlobalAttributes: () => [{
     types: ['paragraph', 'heading'],
     attributes: {
       lineHeight: { default: null, parseHTML: (el) => el.style.lineHeight || null, renderHTML: (a) => (a.lineHeight ? { style: `line-height: ${a.lineHeight}` } : {}) },
-      spaceBefore: { default: null, parseHTML: (el) => parseFloat(el.style.marginTop) || null, renderHTML: (a) => (a.spaceBefore != null ? { style: `margin-top: ${a.spaceBefore}pt` } : {}) },
-      spaceAfter: { default: null, parseHTML: (el) => parseFloat(el.style.marginBottom) || null, renderHTML: (a) => (a.spaceAfter != null ? { style: `margin-bottom: ${a.spaceAfter}pt` } : {}) },
+      spaceBefore: { default: null, parseHTML: (el) => space(el, 'before') ?? (parseFloat(el.style.marginTop) || null), renderHTML: (a) => (a.spaceBefore != null ? { style: `margin-top: ${a.spaceBefore}pt` } : {}) },
+      spaceAfter: { default: null, parseHTML: (el) => space(el, 'after') ?? (parseFloat(el.style.marginBottom) || null), renderHTML: (a) => (a.spaceAfter != null ? { style: `margin-bottom: ${a.spaceAfter}pt` } : {}) },
     },
   }],
 });
@@ -197,7 +204,7 @@ export function PersonPicker({ people, onPick, onClose, anchor, initialQuery = '
   </div>,document.body);
 }
 
-export const EXTRA_NODES = [DateChip, PersonChip, Bookmark, ParagraphSpacing];
+export const EXTRA_NODES = [DateChip, PersonChip, Bookmark, ParagraphSpacing, ParagraphStyle, ListStyles, ParagraphBox, LineParts, ...REF_NODES];
 export { BUILDING_BLOCKS };
 export const newBookmarkId = () => Math.random().toString(36).slice(2, 9);
 export { today };

@@ -1,4 +1,11 @@
 import { useContext } from 'react';
+import { blockProps } from '../collab/word/viewBlock';
+import { refData } from '../collab/refs';
+import { headList } from '../collab/word/ListView';
+import { readKeys, ReadEnds, ReadList, ReadNote, ReadXref } from '../collab/word/ReadRefs';
+import { boxesOf } from '../collab/box';
+import { DocLook } from '../collab/word/docLook';
+import { bulletMark, numberJson } from '../collab/numbering';
 import { GapInput } from './GapInput';
 import { DeckPlayer } from '../flash/DeckPlayer';
 import { dropSourceNumbers, olStarts } from '../lib/olNumbers';
@@ -245,6 +252,10 @@ export function TaskRenderer({ content: contentIn, responses: responsesIn, onCha
   const content = useMemo(() => intonRunsDeep(dropSourceNumbers(contentIn)), [contentIn]);
   // Numbered lists carry on through the task, so no two questions share a number.
   const listStart = useMemo(() => olStarts(content), [content]);
+  // A Collab document being read: its own numbers, as they are where it is written (collab/numbering.ts).
+  const docLook = useContext(DocLook), docNums = useMemo(() => (docLook && content ? numberJson(content, docLook.headNumbers) : null), [docLook?.headNumbers, content]); // eslint-disable-line react-hooks/exhaustive-deps
+  const docRefs = useMemo(() => { if (!docLook || !content) return null; const refs = refData(content, docLook.headNumbers), heads = headList(refs); return { refs, heads, keys: readKeys(refs, heads) }; }, [docLook?.headNumbers, content]); // eslint-disable-line react-hooks/exhaustive-deps
+  const docBoxes = useMemo(() => (docLook && content ? boxesOf(content, docLook.styles) : null), [docLook?.styles, content]); // eslint-disable-line react-hooks/exhaustive-deps
   const ungraded = useMemo(() => {
     const ids = new Set<string>();
     const visit = (node: JSONContent) => { if (node.attrs?.noCorrectAnswer && node.attrs.id) ids.add(String(node.attrs.id)); node.content?.forEach(visit); };
@@ -961,7 +972,16 @@ export function TaskRenderer({ content: contentIn, responses: responsesIn, onCha
       case 'refList':
         return <div key={key} className="reflist"><h2 className="reflist-h">{refsTitle(citationStyle)}</h2>{citationSources.map((source, i) => <p className="reflist-item" key={source.id || i}>{reference(source, citationStyle, i + 1).map((piece, j) => piece.i ? <i key={j}>{piece.t}</i> : <span key={j}>{piece.t}</span>)}</p>)}</div>;
       case 'doc':
-        return <>{kids()}</>;
+        return <>{kids()}{docRefs && node === content && <ReadEnds refs={docRefs.refs} keys={docRefs.keys} />}</>;
+      case 'toc':
+        return docRefs ? <ReadList key={key} node={node} {...docRefs} /> : null;
+      case 'crossRef':
+        return docRefs ? <ReadXref key={key} node={node} {...docRefs} /> : <span key={key}>{String(node.attrs?.last ?? '')}</span>;
+      case 'footnote':
+        return docRefs ? <ReadNote key={key} node={node} refs={docRefs.refs} id={docRefs.keys.get(node)} /> : null;
+      case 'indexEntry':
+      case 'bookmark':
+        return docRefs ? <span key={key} data-ref-id={docRefs.keys.get(node)} /> : null;
       case 'paragraph': {
         // A question whose options are listed under it (multiple choice as a list, true or false…):
         // its number goes at the start of the question, as on paper, not beside the options.
@@ -969,20 +989,24 @@ export function TaskRenderer({ content: contentIn, responses: responsesIn, onCha
         if (lead) leadNum.add(lead);
         return (
           <div key={key} className={'para' + (lead ? ' q-lead' : '') + (follows ? ' q-follow' : '')} data-bk={key}>
-            <p style={{ textAlign: node.attrs?.textAlign || undefined, marginInlineStart: node.attrs?.indent ? `${Math.max(0, Math.min(8, Number(node.attrs.indent))) * 12.7}mm` : undefined }}>{lead && num(lead)}{kids()}</p>
+            <p {...blockProps(node.attrs, docBoxes?.get(node))} data-ref-id={docRefs?.keys.get(node)} data-cap-kind={docRefs?.refs.caps.has(node) ? node.attrs?.cap : undefined} data-cap-label={docRefs?.refs.caps.has(node) ? docRefs.refs.caps.get(node) + '. ' : undefined}>{lead && num(lead)}{kids()}</p>
             {notesFor(node)}
           </div>
         );
       }
       case 'heading':
         return (
-          <h3 key={key} data-bk={key} data-level={node.attrs?.level ?? 1} style={{ textAlign: node.attrs?.textAlign || undefined, marginInlineStart: node.attrs?.indent ? `${Math.max(0, Math.min(8, Number(node.attrs.indent))) * 12.7}mm` : undefined }}>
-            {kids()}
+          <h3 key={key} data-ref-id={docRefs?.keys.get(node)} data-bk={key} data-level={node.attrs?.level ?? 1} {...blockProps(node.attrs, docBoxes?.get(node))}>
+            {docNums?.heads.has(node) && <span className="num">{docNums.heads.get(node)!.label}</span>}{kids()}
           </h3>
         );
       case 'bulletList':
-        return <ul key={key}>{kids()}</ul>;
+        return <ul key={key} data-bullet={node.attrs?.bullet || undefined} className={bulletMark(node.attrs?.bullet) ? 'num-own' : undefined}>{bulletMark(node.attrs?.bullet) ? node.content?.map((li, i) => <li key={i} data-bk={`${key}-${i}`} data-num={bulletMark(node.attrs?.bullet)!}>{li.content?.map((c, j) => render(c, `${key}-${i}-${j}`))}</li>) : kids()}</ul>;
       case 'orderedList':
+        if (docNums?.lists.has(node)) {
+          const l = docNums.lists.get(node)!;
+          return <ol key={key} type={l.drawn ? undefined : (node.attrs?.listType ?? '1')} start={l.start} className={l.drawn ? 'num-own' : undefined} style={l.drawn ? { ['--num-w' as string]: `${l.width}em` } : undefined}>{node.content?.map((li, i) => <li key={i} data-bk={`${key}-${i}`} data-num={l.drawn ? docNums.items.get(li)?.label : undefined}>{li.content?.map((c, j) => render(c, `${key}-${i}-${j}`))}</li>)}</ol>;
+        }
         return (
           <ol key={key} type={(node.attrs?.listType ?? '1') as '1' | 'a' | 'A' | 'i' | 'I'} start={listStart.get(node) ?? node.attrs?.start ?? 1}>
             {kids()}

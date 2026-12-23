@@ -62,7 +62,7 @@ import { withPaperFace } from './paperFace';
 export const DOC_NODES = [
   InvestigationNode,
   StudioFormNode,
-  StarterKit.configure({ history: false, heading: { levels: [1, 2, 3] }, codeBlock: false, orderedList: false, listItem: false }),
+  StarterKit.configure({ history: false, heading: { levels: [1, 2, 3, 4, 5, 6] }, codeBlock: false, orderedList: false, listItem: false }),
   ListItem.extend({ content: '(paragraph | dialogue) block*' }),
   OrderedList.extend({
     addAttributes() {

@@ -159,6 +159,7 @@ const P: Record<string, ReactNode> = {
   page: <><path d="M6.5 3.5h7.6L18.5 8v11a1.5 1.5 0 0 1-1.5 1.5H6.5A1.5 1.5 0 0 1 5 19V5a1.5 1.5 0 0 1 1.5-1.5z" strokeLinejoin="round" /><path d="M13.8 3.7V8.2h4.5" strokeLinejoin="round" /></>,
   eye: <><path d="M2.5 12s3.5-6.5 9.5-6.5S21.5 12 21.5 12s-3.5 6.5-9.5 6.5S2.5 12 2.5 12z" strokeLinejoin="round" /><circle cx="12" cy="12" r="2.8" /></>,
   close: <path d="M6 6l12 12M18 6L6 18" />,
+  watermark: <><rect x="5" y="3.5" width="14" height="17" rx="1.5" /><path d="M8.5 15.5l7-7" /></>,
   bookmark: <path d="M7 4h10a1 1 0 0 1 1 1v15l-6-4-6 4V5a1 1 0 0 1 1-1z" strokeLinejoin="round" />,
   omega: <path d="M5 19.5h4.5v-2.2C7.2 16 5.5 13.6 5.5 11a6.5 6.5 0 0 1 13 0c0 2.6-1.7 5-4 6.3v2.2H19" strokeLinejoin="round" />,
   hr: <><path d="M3.5 12h17" strokeWidth="2" /><path d="M6 7h12M6 17h8" strokeOpacity=".4" /></>,

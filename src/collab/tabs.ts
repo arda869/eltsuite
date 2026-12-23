@@ -109,7 +109,7 @@ export function allTabsJSON(doc: Y.Doc, toJSON: (f: Y.XmlFragment) => { type?: s
   const content: unknown[] = [];
   parts.forEach(({ tab, fragment }, i) => {
     if (i > 0) content.push({ type: 'docPageBreak' });
-    content.push({ type: 'heading', attrs: { level: 1 }, content: [{ type: 'text', text: tab.title }] });
+    content.push({ type: 'heading', attrs: { level: 1, tabTitle: true }, content: [{ type: 'text', text: tab.title }] });
     content.push(...(toJSON(fragment).content ?? []));
   });
   return { type: 'doc', content };
