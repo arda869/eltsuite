@@ -86,5 +86,5 @@ export const NOTES = {
   big,
   title: 'Language notes',
   // The empty lines let the page scroll past the document's title, so the sentence is all there is to see.
-  content: doc(p(), p(), p(), p(), p(say('It’s'), link, say('a', schwa), say(' '), say('good', label('Adj'), rise), say(' ', rise), say('idea', label('N'), rise)), ...Array.from({ length: 30 }, () => p())),
+  content: doc(p(), p(), p(), p(), p(), p(), p(), p(say('It’s'), link, say('a', schwa), say(' '), say('good', label('Adj'), rise), say(' ', rise), say('idea', label('N'), rise)), ...Array.from({ length: 30 }, () => p())),
 };

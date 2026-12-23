@@ -221,10 +221,11 @@ const JOBS = {
       const walk = (x) => ({ ...(x.type === 'plink' && !on(x) ? { type: 'text', text: ' ', marks: x.marks ?? [NOTES.big] } : x), ...(x.marks ? { marks: x.marks.filter(on) } : {}), ...(x.content ? { content: x.content.map(walk) } : {}) });
       return walk(NOTES.content);
     };
-    const tidy = () => t.evaluate(() => { let e = document.querySelector('.ProseMirror'); const top = [...e.children].find((x) => x.textContent).getBoundingClientRect().top; while (e && !(e.scrollHeight > e.clientHeight + 40 && /auto|scroll/.test(getComputedStyle(e).overflowY))) e = e.parentElement; (e ?? document.scrollingElement).scrollTop += top - 250; });
+    // The page scrolls so the words stay where they are while the marks make their line taller.
+    const still = () => { let e = document.querySelector('.ProseMirror'); const r = document.createRange(), w = document.createTreeWalker([...e.children].find((x) => x.textContent), NodeFilter.SHOW_TEXT).nextNode(); r.selectNodeContents(w); const top = r.getBoundingClientRect().top; while (e && !(e.scrollHeight > e.clientHeight + 40 && /auto|scroll/.test(getComputedStyle(e).overflowY))) e = e.parentElement; (e ?? document.scrollingElement).scrollTop += top - 360; };
     await t.locator('button[aria-label*="tabs" i]').first().click().catch(() => {}); await rest(700);
-    const show = (n) => t.evaluate((c) => { const e = document.querySelector('.ProseMirror').editor; e.commands.setContent(c); e.commands.blur(); }, upTo(n));
-    await t.mouse.move(720, 4); await show(0); await tidy(); await rest(800);
+    const show = (n) => t.evaluate(([c, still]) => { const e = document.querySelector('.ProseMirror').editor; e.commands.setContent(c); e.commands.blur(); (0, eval)('(' + still + ')')(); }, [upTo(n), String(still)]);
+    await t.mouse.move(720, 4); await show(0); await rest(800);
     await film(t, 'home-language', 4.8, async (wait) => { await wait(0.5); for (let n = 1; n <= total; n++) { await show(n); await wait(0.7); } });
     await snap(t, 'home-language');
   },
