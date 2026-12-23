@@ -189,7 +189,9 @@ button.rm-switch:hover { background: #e6e3de; color: var(--ink); }
 /* The learner's strip, and the teacher's on a phone */
 .rm-strip { position: sticky; top: 54px; z-index: 30; background: var(--page, #f8f8f7); padding: 8px max(8px, calc((100% - 1360px) / 2)); display: flex; flex-direction: column; gap: 8px; box-shadow: 0 1px 0 var(--rm-line); }
 .rm-strip-top { display: flex; gap: 8px; align-items: stretch; }
-.rm-strip-top > .rm-tile { width: 104px; height: 72px; aspect-ratio: auto; flex: none; }
+.rm-faces { display: flex; gap: 8px; flex: none; }
+.rm-strip [hidden] { display: none; }
+.rm-strip-top > .rm-tile, .rm-faces > .rm-tile { width: 104px; height: 72px; aspect-ratio: auto; flex: none; }
 .rm-st { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: space-between; }
 .rm-st b { font: 600 15px var(--serif); }
 .rm-st .t { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -212,7 +214,7 @@ button.rm-switch:hover { background: #e6e3de; color: var(--ink); }
 .rm-help .rm-b.rm-big { flex: none; }
 
 @media (max-width: 700px) {
-  .rm-strip:not(.teacher) .rm-strip-top > .rm-tile ~ .rm-tile { display: none; }
+  .rm-faces > .rm-tile ~ .rm-tile { display: none; }
   .rm-help { left: 8px; right: 8px; bottom: 8px; width: auto; }
   .rm-wall { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .rm-line-row { grid-template-columns: 22px minmax(0, 1fr) auto; padding: 12px 14px; gap: 8px 10px; }

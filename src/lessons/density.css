@@ -1,62 +1,30 @@
 /* =====================================================================================
-   DENSITY ON SCREEN. A lesson's Density (Cozy or Dense, one choice for the lesson, set in the
-   Paper view or on the Print screen) also sets how it sits on screen: in the editor, As a learner,
-   Teach live and the learners' pages. The lesson's <main class="task-frame"> carries it as
-   data-density. Cozy is the app's own spacing, so it gets nothing here.
-   Dense keeps one column and the same text size; lines sit closer (about 1.4 instead of 1.6) and
-   the space around question blocks, options, matching rows, word order lines and callouts is about
-   halved. Numbering, colours, fonts and how learners answer stay the same. Paper is drawn by the
-   print engine in its own shadow root, so none of this reaches it.
+   DENSITY ON SCREEN. A lesson's Density (Cozy or Dense, one choice for the lesson: the View menu, the
+   Paper view's bar or the Print screen) also sets how it sits on screen: in the editor, As a learner,
+   Teach live and the learners' pages. The lesson's <main class="task-frame"> carries it as data-density.
+
+   Two numbers do the work. Every element of a task multiplies its own space by them:
+     --dn-space   padding, margins and the gaps between rows and blocks
+     --dn-line    line height, for text set at 1.4 or more
+   Cozy never sets them, so each element keeps the value written beside it. A new element joins in by
+   writing calc(12px * var(--dn-space, 1)) for its space and calc(1.6 * var(--dn-line, 1)) for its lines.
+
+   Dense keeps one column, the same text size, numbering, colours, fonts and ways of answering. Paper is
+   drawn by the print engine and the Paper view's frame carries no Density, so none of this reaches it.
    ===================================================================================== */
+.task-frame[data-density='dense'] { --dn-space: .6; --dn-line: .875; }
+/* Young learner and Exam Prep keep more of their room: big tiles, and lines to write on. */
+.task-frame[data-density='dense'][data-lesson-style='young'] { --dn-space: .7; --dn-line: .925; }
+.task-frame[data-density='dense'][data-lesson-style='exam'] { --dn-space: .68; --dn-line: .92; }
 
-/* Lines */
-.task-frame[data-density='dense'] .frame-body :is(.task-body, .doc .ProseMirror) { line-height: 1.45; }
-.task-frame[data-density='dense'] .frame-body :is(p, li) { line-height: calc(1.4 * var(--rd-line)); }
-.task-frame[data-density='dense'][data-lesson-style='young'] .frame-body .task-body :is(p, li) { line-height: calc(1.55 * var(--rd-line, 1)); }
-.task-frame[data-density='dense'][data-lesson-style='exam'] .frame-body :is(.task-body, .doc .ProseMirror) { line-height: 1.7; }
-
-/* Paragraphs: in the editor and for learners */
-.task-frame[data-density='dense'] .frame-body .doc .ProseMirror > p { margin-bottom: 4px; }
-.task-frame[data-density='dense'] .frame-body .task-body .para { margin-bottom: 6px; }
-
-/* A question block at rest in the editor: the same frame, closer to its neighbours */
-.task-frame[data-density='dense'] .frame-body .ar-rest > [role='button'] { margin-top: 0; margin-bottom: 0; padding-top: 2px; padding-bottom: 2px; }
-
-/* Choices: listed options and options in the line */
-.task-frame[data-density='dense']:not([data-lesson-style='young']) .frame-body .task-body .stacked-choice { margin-top: 2px; margin-bottom: 0; }
-.task-frame[data-density='dense']:not([data-lesson-style='young']) .frame-body .task-body .stacked-choice .stack { gap: 0; }
-.task-frame[data-density='dense']:not([data-lesson-style='young']) .frame-body .task-body .stacked-choice .opt { padding: 1px 0; }
-.task-frame[data-density='dense'] .frame-body :is(.choice-node, .inline-choice.d-radio) { margin-top: 2px; margin-bottom: 0; }
-.task-frame[data-density='dense'] .frame-body .choice-chip { row-gap: 0; }
+/* What two numbers can't say: gaps of a pixel or two, and rows whose height comes from something inside. */
+.task-frame[data-density='dense']:not([data-lesson-style='young']) .frame-body :is(.stacked-choice .stack, .match-left, .match-right, .opts, .mcq-options) { gap: 0; }
+.task-frame[data-density='dense']:not([data-lesson-style='young']) .frame-body :is(.mcq-q, .stacked-choice) .opt { padding-block: 1px; }
 .task-frame[data-density='dense'] .frame-body .c-opt { line-height: 1.4; }
+.task-frame[data-density='dense'] .frame-body .choice-chip { row-gap: 0; }
+.task-frame[data-density='dense']:not([data-lesson-style='exam']) .frame-body .order-line { min-height: 32px; }
 
-/* Question blocks: a multiple-choice question and a writing space */
-.task-frame[data-density='dense'] .frame-body .task-body :is(.mcq-q, .writing-q) { margin-top: 4px; margin-bottom: 8px; }
-.task-frame[data-density='dense']:not([data-lesson-style='young']) .frame-body .task-body .mcq-q .opt { padding: 1px 0; }
-
-/* Matching: the rows closer, the block closer to what is around it */
-.task-frame[data-density='dense'] .frame-body .task-body .match-q { margin-top: 4px; margin-bottom: 6px; row-gap: 2px; }
-.task-frame[data-density='dense']:not([data-lesson-style='young']) .frame-body .task-body :is(.match-left, .match-right) { gap: 0; }
-.task-frame[data-density='dense'] .frame-body .task-body :is(.match-left, .match-right) li { line-height: 1.4; }
-.task-frame[data-density='dense']:not([data-lesson-style='young']) .frame-body .task-body :is(.match-left, .match-right) .match-item { padding-top: 1px; padding-bottom: 1px; line-height: 1.4; }
-
-/* Word order: a lower line, the block closer */
-.task-frame[data-density='dense'] .frame-body .task-body .order-q { margin-top: 4px; margin-bottom: 6px; gap: 4px; }
-.task-frame[data-density='dense'] .frame-body .task-body .order-line { min-height: 30px; padding-bottom: 2px; }
-
-/* Callouts (Remember, Watch out and the other boxes) */
-.task-frame[data-density='dense'] .frame-body :is(.tbox, .tbox-node) { margin-top: 6px; margin-bottom: 8px; line-height: 1.45; }
-.task-frame[data-density='dense'] .frame-body .tbox .tbox-title { margin-bottom: 2px; }
-.task-frame[data-density='dense'] .frame-body .tbox .tbox-body p { margin-bottom: 4px; }
-.task-frame[data-density='dense'] .frame-body .tbox :is(p, li) { line-height: calc(1.4 * var(--rd-line)); }
-
-/* Young learner keeps its big tiles (options and matching keep their own padding), a little closer together */
-.task-frame[data-density='dense'][data-lesson-style='young'] .frame-body .task-body .stacked-choice { margin-top: 4px; margin-bottom: 12px; }
-.task-frame[data-density='dense'][data-lesson-style='young'] .frame-body .task-body .match-q { margin-top: 4px; margin-bottom: 12px; row-gap: 8px; }
-.task-frame[data-density='dense'][data-lesson-style='young'] .frame-body .task-body :is(.match-left, .match-right) { gap: 6px; }
-.task-frame[data-density='dense'][data-lesson-style='young'] .frame-body .task-body .order-q { margin-top: 4px; margin-bottom: 14px; gap: 8px; }
-
-/* Exam Prep keeps its dotted answer line, a little lower */
-.task-frame[data-density='dense'][data-lesson-style='exam'] .frame-body .task-body .order-line { min-height: 36px; }
-.task-frame[data-density='dense'][data-lesson-style='exam'] .frame-body .task-body .match-left .match-item { min-height: 36px; }
-.task-frame[data-density='dense'][data-lesson-style='young'] .frame-body .task-body :is(.mcq-q .opts, .stacked-choice .stack) { gap: 10px 14px; }
+/* On a touch screen, whatever is pressed stays 32px or more, however close the lines are. */
+@media (pointer: coarse) {
+  .task-frame[data-density='dense'] .frame-body :is(.mcq-q .opt, .stacked-choice .opt, .match-item, .bank-word, .pq-odd-chip, .pq-pin, .pq-sent, .rf-person, .rf-pill, .rf-check, .reveal-btn, .st-next, .ca-fsw-row button) { min-height: 32px; }
+}

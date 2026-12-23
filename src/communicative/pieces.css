@@ -54,7 +54,7 @@
 .ca-bingo .ca-cell.on:nth-child(4n+1)::after { transform: rotate(-11deg) scaleY(.96); }
 .ca-bingo .ca-cell[aria-label='Free square'], .ca-bingo .ca-cell.free { color: var(--accent-text); background: var(--tint); font: 700 clamp(10px, 1.8vw, 13px) var(--sans); letter-spacing: .14em; text-transform: uppercase; }
 .ca-bingo .ca-cell[aria-label='Free square']::after, .ca-bingo .ca-cell.free::after { content: '✦'; position: absolute; inset: auto 0 14% 0; background: none; animation: none; transform: none; font-size: 1.3em; text-align: center; color: var(--accent); }
-.ca:not(:has(.ca-call)) .ca-bingo { transform: none; margin: 6px auto 16px; }
+.ca:not(:has(.ca-call)) .ca-bingo { transform: none; margin: calc(6px * var(--dn-space, 1)) auto calc(16px * var(--dn-space, 1)); }
 .ca-bingo.mini { border-radius: 10px; }
 .ca-bingo.mini::before { padding: 4px; font-size: 9px; letter-spacing: .3em; }
 .ca-bingo.mini .ca-cell { font-size: 9px; padding: 1px; }
@@ -69,7 +69,7 @@
 @media (prefers-reduced-motion: reduce) { .ca-bingo .ca-cell.on::after, .ca-call-now { animation: none; } }
 
 /* ---------------------------------------------------------------- Dominoes: paper tiles with an accent pin */
-.ca-chain { gap: 12px; }
+.ca-chain { gap: calc(12px * var(--dn-space, 1)) 12px; }
 .ca-domino {
   position: relative; border: 0; border-radius: 14px; min-height: 80px; width: 300px; overflow: visible;
   background: var(--paper); box-shadow: 0 0 0 1px var(--hair), var(--ca-lift); transition: transform .2s var(--ca-ease);
@@ -114,11 +114,11 @@
 /* The shadow goes on the list, not on each strip, so the torn edge keeps its outline (as on torn pages). */
 .ca-rank:not(.ca-diamond-live), .ca-torn { filter: drop-shadow(0 0 .7px rgba(51, 48, 44, .4)) drop-shadow(0 6px 10px rgba(51, 48, 44, .1)); }
 .ca-torn .ca-strip { filter: none; }
-.ca-rank { gap: 10px; }
+.ca-rank { gap: calc(10px * var(--dn-space, 1)) 10px; }
 .ca-rank-item {
-  border: 0; border-radius: 0; background: var(--paper); padding: 15px 18px 15px 14px;
+  border: 0; border-radius: 0; background: var(--paper); padding: calc(15px * var(--dn-space, 1)) 18px calc(15px * var(--dn-space, 1)) 14px;
   clip-path: var(--cp-torn); filter: none;
-  font: 400 17px/1.4 var(--serif); transition: transform .18s var(--ca-ease);
+  font: 400 17px/calc(1.4 * var(--dn-line, 1)) var(--serif); transition: transform .18s var(--ca-ease);
 }
 .ca-rank-item:nth-child(even) { transform: rotate(.35deg); }
 .ca-rank-item:nth-child(3n) { transform: rotate(-.4deg); }
@@ -176,7 +176,7 @@
 .ca-timer-line.soon .ca-tl-time { color: #c46a3c; }
 .ca-timer-line.done .ca-tl-time { color: var(--accent-text); animation: ca-pop .3s ease; }
 @media (max-width: 520px) { .ca-tl-who, .ca-tl-from { display: none; } }
-.ca.ca-inline { margin: 6px 0 10px; }
+.ca.ca-inline { margin: calc(6px * var(--dn-space, 1)) 0 calc(10px * var(--dn-space, 1)); }
 .ca-inline-say { margin: 0 0 4px; font: 400 16px/1.5 var(--serif); }
 .ca-inline .ca-timer-line { margin: 0; }
 
@@ -245,7 +245,7 @@ label.ca-switch input:focus-visible { outline: 2px solid var(--accent); outline-
 .ca-kind-opinion .ca-statement { max-width: 46ch; }
 .ca-kind-opinion .ca-mark .ca-pin { width: 28px; height: 28px; font: 700 10px var(--sans); }
 .ca-kind-opinion .ca-mark.me .ca-pin { width: 36px; height: 36px; }
-.ca-opinion-list { list-style: none; margin: 18px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 8px; }
+.ca-opinion-list { list-style: none; margin: calc(18px * var(--dn-space, 1)) 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: calc(8px * var(--dn-space, 1)) 8px; }
 .ca-opinion-list li { display: grid; grid-template-columns: auto 1fr; column-gap: 10px; align-items: center; padding: 10px 12px; border-radius: 12px; background: var(--paper); box-shadow: var(--cp-lift-low); font: 500 13px/1.35 var(--sans); }
 .ca-opinion-list .ca-pin { grid-row: span 3; width: 28px; height: 28px; border-radius: 50%; background: var(--c); color: #fff; display: grid; place-items: center; font: 700 10px var(--sans); }
 .ca-opinion-list .ca-opinion-where { color: var(--accent-text); font-size: 12px; }
@@ -309,7 +309,7 @@ label.ca-switch input:focus-visible { outline: 2px solid var(--accent); outline-
 .ca-taboo-word { font-size: 34px; }
 .ca-private { overflow: hidden; }
 /* Strip story and ranking: equal spaces between strips, a lifted strip while dragging, a clear line where it will land. */
-.ca-strips { display: flex !important; flex-direction: column; gap: 10px !important; margin: 0; padding: 0; }
+.ca-strips { display: flex !important; flex-direction: column; gap: calc(10px * var(--dn-space, 1)) 10px !important; margin: 0; padding: 0; }
 .ca-strips > .ca-strip { margin: 0 !important; }
 .ca-strip.lift, .ca-rank-item.lift { opacity: .45; transform: scale(.98); }
 .ca-strip.drop, .ca-rank-item.drop { box-shadow: 0 -3px 0 var(--accent); }
@@ -330,8 +330,8 @@ label.ca-switch input:focus-visible { outline: 2px solid var(--accent); outline-
 .ca-deal-chip.on { border-color: var(--accent); background: var(--tint, #f6ebe4); box-shadow: inset 0 0 0 1px var(--accent); }
 .ca-deal-chip.on small { color: var(--accent-text); }
 /* Dominoes, taking turns: the line, the ends to place at, your tiles. Tiles stand up on narrow screens. */
-.ca-dz { container-type: inline-size; display: flex; flex-direction: column; gap: 14px; }
-.ca-dz-line { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 14px; border-radius: 18px; background: color-mix(in srgb, var(--accent) 8%, var(--paper)); box-shadow: inset 0 0 0 1px var(--hair); min-height: 96px; }
+.ca-dz { container-type: inline-size; display: flex; flex-direction: column; gap: calc(14px * var(--dn-space, 1)) 14px; }
+.ca-dz-line { display: flex; flex-wrap: wrap; align-items: center; gap: calc(8px * var(--dn-space, 1)) 8px; padding: calc(14px * var(--dn-space, 1)) 14px; border-radius: 18px; background: color-mix(in srgb, var(--accent) 8%, var(--paper)); box-shadow: inset 0 0 0 1px var(--hair); min-height: 96px; }
 .ca-dz-tile { display: inline-grid; grid-template-columns: 1fr 1fr; min-width: 180px; border-radius: 12px; border: 1.5px solid var(--ink); background: var(--paper); overflow: hidden; font: 500 15px var(--serif); color: var(--ink); padding: 0; cursor: default; }
 .ca-dz-tile > span { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding: 10px 12px; min-height: 64px; text-align: center; }
 .ca-dz-tile > span + span { border-left: 1.5px dashed var(--hair-strong); }
@@ -343,11 +343,11 @@ label.ca-switch input:focus-visible { outline: 2px solid var(--accent); outline-
 .ca-dz-end { width: 44px; min-height: 64px; align-self: stretch; border-radius: 12px; border: 2px dashed var(--hair-strong); background: transparent; color: var(--muted); font-size: 16px; cursor: pointer; }
 .ca-dz-end.ready { border-color: var(--accent); color: var(--accent-text); background: var(--paper); animation: ca-dz-pulse 1.4s infinite; }
 @keyframes ca-dz-pulse { 50% { box-shadow: 0 0 0 5px color-mix(in srgb, var(--accent) 18%, transparent); } }
-.ca-dz-hand-head { display: flex; align-items: center; gap: 10px; }
+.ca-dz-hand-head { display: flex; align-items: center; gap: calc(10px * var(--dn-space, 1)) 10px; }
 .ca-dz-hand-head .btn { margin-left: auto; }
-.ca-dz-hand { display: flex; flex-wrap: wrap; gap: 10px; }
-.ca-dz-others { display: flex; flex-wrap: wrap; gap: 8px; }
-.ca-dz-who { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px 4px 4px; border-radius: 99px; background: var(--surface); font-size: 13px; }
+.ca-dz-hand { display: flex; flex-wrap: wrap; gap: calc(10px * var(--dn-space, 1)) 10px; }
+.ca-dz-others { display: flex; flex-wrap: wrap; gap: calc(8px * var(--dn-space, 1)) 8px; }
+.ca-dz-who { display: inline-flex; align-items: center; gap: calc(6px * var(--dn-space, 1)) 6px; padding: calc(4px * var(--dn-space, 1)) 10px calc(4px * var(--dn-space, 1)) 4px; border-radius: 99px; background: var(--surface); font-size: 13px; }
 .ca-dz-who.now { box-shadow: 0 0 0 2px var(--accent); }
 .ca-dz-done { font-weight: 600; color: var(--right, #4e6b55); }
 @container (max-width: 520px) { .ca-dz-tile { grid-template-columns: 1fr; min-width: 88px; } .ca-dz-tile > span + span { border-left: 0; border-top: 1.5px dashed var(--hair-strong); } .ca-dz-end { width: 100%; min-height: 36px; } }

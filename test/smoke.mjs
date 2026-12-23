@@ -8,6 +8,7 @@ import {documentChrome,highlightJourney} from './tuesday-latest.mjs';
 import {documentSharing} from './document-sharing.mjs';
 import {teachFile,teachFromHub,sessionInNoList} from './session-class-ui.mjs';
 import {roomsJourneys} from './rooms-journeys.mjs';
+import {lessonLiveJourneys} from './lesson-live-journeys.mjs';
 import {standaloneLinksGone} from './standalone-links-gone.mjs';
 import {startPagesLook,startPagesFiles,startPagesTemplates} from './start-pages.mjs';
 import { filesSelect } from './files-select.mjs';
@@ -10066,6 +10067,7 @@ const J = {
     return s;
   },
   ...roomsJourneys({ session, axe, BASE, out: A11Y_FOUND }),
+  ...lessonLiveJourneys({ session, axe, BASE, out: A11Y_FOUND }),
   'An invitation that is gone': async (b) => {
     const s = await session(b);
     await s.p.goto(`${BASE}/invite/nothing-here`);

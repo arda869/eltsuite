@@ -13,8 +13,9 @@ import { holdSelection } from '../editor/holdSelection';
 // One list of commands drives the menus, their keyboard shortcuts and Help → Search the menus:
 // `keys` are other words that find a command, and `shortcut` ("Mod+Shift+H") is a key the menu bar
 // itself runs the command on, checking `disabled` at that moment, as clicking it would.
+// note: a line under the label that says what the row does.
 // tone: the row's icon sits on its own colour and stays there, so a setting that is on is ticked on the right.
-export type DocumentMenuCommand = { label: string; run: () => void; disabled?: boolean; checked?: boolean; hint?: string; icon?: string; tone?: string; danger?: boolean; keys?: string[]; shortcut?: string };
+export type DocumentMenuCommand = { label: string; run: () => void; disabled?: boolean; checked?: boolean; hint?: string; icon?: string; tone?: string; danger?: boolean; keys?: string[]; shortcut?: string; note?: string };
 // A sub-menu: opens to the side on hover, click or →, and closes with ← or Escape.
 export type DocumentSubmenu = { label: string; icon?: string; items: DocumentMenuItem[]; disabled?: boolean };
 export type DocumentMenuItem = DocumentMenuCommand | DocumentSubmenu | 'sep';
@@ -197,7 +198,7 @@ export function MenuRows({ items, close, sub, setSub }: { items: DocumentMenuIte
         <span className="ctx-ic"><ItemIcon item={item} /></span><span className="ctx-l">{item.label}</span><Chevron />
       </button>;
     }
-    return <button key={j} type="button" role={item.checked === undefined ? 'menuitem' : 'menuitemradio'} aria-checked={item.checked} aria-label={item.hint ? item.label : undefined} aria-keyshortcuts={item.hint ? item.hint.replace(/Ctrl/g, 'Control') : undefined} className={'ctx-item' + (item.danger ? ' danger' : '')} disabled={item.disabled} onMouseDown={(e) => e.preventDefault()} onClick={() => { close(); item.run(); }}><span className="ctx-ic" data-tone={item.tone}><ItemIcon item={item} /></span><span className="ctx-l">{item.label}</span>{item.hint && <span className="ctx-hint">{item.hint}</span>}{item.tone && item.checked && <span className="ctx-tick"><UiIcon name="check" size={16} /></span>}</button>;
+    return <button key={j} type="button" role={item.checked === undefined ? 'menuitem' : 'menuitemradio'} aria-checked={item.checked} aria-label={item.hint ? item.label : undefined} aria-keyshortcuts={item.hint ? item.hint.replace(/Ctrl/g, 'Control') : undefined} className={'ctx-item' + (item.danger ? ' danger' : '')} disabled={item.disabled} onMouseDown={(e) => e.preventDefault()} onClick={() => { close(); item.run(); }}><span className="ctx-ic" data-tone={item.tone}><ItemIcon item={item} /></span><span className="ctx-l">{item.label}{item.note && <small className="ctx-note">{item.note}</small>}</span>{item.hint && <span className="ctx-hint">{item.hint}</span>}{item.tone && item.checked && <span className="ctx-tick"><UiIcon name="check" size={16} /></span>}</button>;
   })}</>;
 }
 
