@@ -134,6 +134,16 @@ assert.doesNotMatch(lastText, /Lisbon/, 'Download now does not wait for the last
 await p.getByText(/Reading scanned page/).waitFor({ state: 'detached', timeout: 30000 });
 assert.equal(await p.getByRole('button', { name: /Download PDF/ }).isDisabled(), false, 'Download is ready again');
 console.log('PASS Download now saves a long scan without waiting for every page to be read');
+// A click straight after choosing Text box counts, even before the page is drawn again with the tool.
+await p.evaluate(async () => {
+  const w = document.querySelector('.pdf-pagewrap').getBoundingClientRect(); const x = w.x + w.width * 0.3, y = w.y + 60;
+  document.querySelector('[role=radio][aria-label="Text box"]').click();
+  for (let i = 0; i < 20; i++) await Promise.resolve();
+  const at = document.elementFromPoint(x, y);
+  for (const t of ['pointerdown', 'pointerup']) at.dispatchEvent(new PointerEvent(t, { bubbles: true, cancelable: true, clientX: x, clientY: y, button: 0, isPrimary: true, pointerType: 'mouse' }));
+});
+await p.locator('.pdf-box').first().waitFor({ timeout: 10000 });
+console.log('PASS a click straight after choosing Text box makes the box');
 } finally {
   await b?.close();
   if (vite) { try { process.kill(-vite.pid); } catch { vite.kill(); } }
