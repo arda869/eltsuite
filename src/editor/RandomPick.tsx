@@ -19,7 +19,7 @@ import { InPlace, withRest } from './AtRest';
 import { useElementAct, type ElementProps } from './elementKinds';
 import { PHint, PSeg } from './ElementPanel';
 import { INTERACTION_NAME } from '../lib/interaction';
-import { usePickWay } from '../lib/pickWay';
+import { usePickInLesson } from '../lib/pickWay';
 
 // The cards as a table, the same one the communicative activities use: a name and the words on each card.
 // The card text uses the card editor (words and marks). Pictures and questions go in the cards themselves (Cards).
@@ -90,19 +90,15 @@ function usePickCards(editor: NodeViewProps['editor'], node: PMNode, here: () =>
 export function RandomPickPanel({ editor, node, pos, update }: ElementProps) {
   const { grid } = usePickCards(editor, node, () => pos);
   const play = node.attrs.play === 'class' ? 'class' : 'own';
-  const task = usePickWay();
+  const inLesson = usePickInLesson();
   return (
     <div className="pick-panel">
       <section className="el-sec" aria-label="How it’s played">
         <h4 className="el-sec-title">How it’s played</h4>
         <PSeg label="Cards" value={node.attrs.repeat ? 'repeat' : 'once'} options={[['once', 'Each card once'], ['repeat', 'Cards can repeat']] as const} set={(v) => update({ repeat: v === 'repeat' })} />
-        {task ? <>
-          {/* In a lesson, who plays is the task's own choice: the same one as under Teach live. */}
-          <PSeg label="Who plays" value={task.way} options={task.allowed.map((w) => [w, INTERACTION_NAME[w]] as const)} set={task.set} />
-          <PHint>{task.way === 'class' ? 'One pile for the class. Every draw shows on everyone’s screen.' : task.way === 'groups' ? 'Each group has its own pile.' : 'Every learner draws on their own screen.'}</PHint>
-          {task.way === 'class' && <PSeg label="Who can draw" value={node.attrs.whoDraws === 'anyone' ? 'anyone' : 'teacher'} options={[['teacher', 'Only I draw'], ['anyone', 'Any learner']] as const} set={(v) => update({ whoDraws: v })} />}
-        </> : <>
-          <PSeg label="Who plays" value={play} options={[['own', 'Each learner alone'], ['class', 'Together']] as const} set={(v) => update({ play: v })} />
+        {/* In a lesson, who plays and who can draw are under Teach live, with every task's Interaction. */}
+        {!inLesson && <>
+          <PSeg label="Who plays" value={play} options={[['own', INTERACTION_NAME.own], ['class', INTERACTION_NAME.class]] as const} set={(v) => update({ play: v })} />
           <PHint>{play === 'class' ? 'One pile for the class. Every draw shows on everyone’s screen.' : 'Every learner draws on their own screen.'}</PHint>
           {play === 'class' && <PSeg label="Who can draw" value={node.attrs.whoDraws === 'anyone' ? 'anyone' : 'teacher'} options={[['teacher', 'Only I draw'], ['anyone', 'Any learner']] as const} set={(v) => update({ whoDraws: v })} />}
         </>}

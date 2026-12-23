@@ -5,6 +5,7 @@ import { Avatar } from './avatars';
 import { useClassAvatars } from '../lib/avatars';
 import { definedFields } from '../lib/definedFields';
 import { addGroupSet, autoGroups, familyOf, saveGroupSet, type Dist, type GroupSet } from '../lib/groups';
+import { PickWhoDraws } from './PickPlay';
 import { INTERACTIONS, INTERACTION_NAME, INTERACTION_WHAT, interactionOf, interactionRule, ownVersionsLine, type Interaction } from '../lib/interaction';
 import { questionIds, questionAcceptsTypedAnswer, questionSpellingOverride, withQuestionSpellingOverride } from '../lib/questions';
 import { groupVersions, groupingPatch, groupingToFill, isPairs, namesLine, nextRoomVersion, nextSameVersion, roomVersion, rolesOf, shuffleGroups, swapRole, typedQuestions, unusedVersions, versionLetters, versionName, versionWayOf, type PaneParts, type VersionWay } from '../lib/taskPane';
@@ -268,6 +269,8 @@ export function TaskPane({ parts, live, file, liveGrouping, classId, itemId, tas
                 fixed={rule.allowed.length === 1 ? rule.fixed ?? 'This task is always done this way.' : undefined}
                 options={wayChoices(content)} />
             )}
+            {/* A pack of cards: the class has one pile, so who may draw from it. */}
+            {parts.interaction && way === 'class' && <PickWhoDraws content={content} onChange={onContent} />}
             {/* Cue cards and Spot the difference hold their versions themselves, one for each partner. */}
             {parts.interaction && !parts.versions && ownVersions && (
               <ChoicePicker label="Versions" value="role" onChange={() => {}} fixed={tr(ownVersions)} options={versionChoices.filter((c) => c.v === 'role')} />

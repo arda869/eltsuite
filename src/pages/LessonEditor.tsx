@@ -162,7 +162,7 @@ import { LIVE_POPOUT_SIZES, PopoutSizeSwitch } from '../components/PopoutSizeSwi
 import { useEngine } from '../lib/callEngine';
 import { JoinProjector } from '../components/JoinProjector';
 import { drawShared, useSharedPicks } from '../lib/picks';
-import { picksIn, setPickWay } from '../lib/pickWay';
+import { picksIn, setPickInLesson } from '../lib/pickWay';
 import { PickPlay } from '../components/PickPlay';
 import { useClassmates } from '../lib/learners';
 import { applyAccess, familyOf, isVariant, LEVELS, makeVariant, roleOf, ROLE_NAMES, unlinkVariant, useClassLevels, useGroupSets, useTaskBodies } from '../lib/groups';
@@ -839,15 +839,10 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
     copies.open(id);
   };
   const changeWay = (to: Interaction) => void setTaskWay(classId, itemId, fam, to, { file: isFile, sets: groupSets, learners: classmates.map((m) => m.id), liveSet: live?.groupSetId }).catch(() => tell('We couldn’t save that just now. Check your connection and try again.'));
-  // Who plays a pack of cards is the task's way of working: its settings show and change that (lib/pickWay.ts).
+  // Who plays a pack of cards is the task's way of working: chosen under Teach live, not in its settings (lib/pickWay.ts).
   const pickMain = task ? fam[0] ?? task : undefined;
   const pickWayNow: Interaction | undefined = way ?? (pickMain ? interactionOf(pickMain) : undefined);
-  const pickAllowed = (pickMain ? interactionRule(pickMain.content).allowed : []).join();
-  const changeWayRef = useRef(changeWay); changeWayRef.current = changeWay;
-  const pickSet = useCallback((to: Interaction) => changeWayRef.current(to), []);
-  const pickOffer = !!pickWayNow && item?.type !== 'exam' && !task?.exam && !copies.visited;
-  useEffect(() => { setPickWay(pickOffer ? { way: pickWayNow!, allowed: pickAllowed.split(',').filter(Boolean) as Interaction[], set: pickSet } : null); }, [pickOffer, pickWayNow, pickAllowed, pickSet]);
-  useEffect(() => () => setPickWay(null), []);
+  useEffect(() => { setPickInLesson(true); return () => setPickInLesson(false); }, []);
   const clearCopyNow = async () => {
     if (!copies.active || !copies.main) return;
     const name = copies.active.id === CLASS_COPY ? 'the class’s' : `${copies.active.name}’s`;
@@ -1602,7 +1597,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
               codes={c?.codes ?? DEFAULT_CODES}
               annotations={teacherAnns}
               onSpotlight={(qid, text) => setLive(classId, { spotlight: { taskId: task.id, qid, text, at: Date.now() } })}
-              tools={draft && pickWayNow && picksIn(draft.content).length > 0 ? <PickPlay content={draft.content} way={pickWayNow} onWay={pickOffer ? { allowed: pickAllowed.split(',').filter(Boolean) as Interaction[], set: pickSet } : undefined} onChange={(content) => change({ content })} /> : undefined}
+              tools={draft && pickWayNow && picksIn(draft.content).length > 0 ? <PickPlay content={draft.content} way={pickWayNow} onChange={(content) => change({ content })} /> : undefined}
               people={callDocked ? undefined :
                 <div className="lp-people">
                   <span className="session-count">

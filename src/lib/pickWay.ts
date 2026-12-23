@@ -1,20 +1,17 @@
-// Who plays a pack of cards (a random pick) in a lesson: one answer, the task's own way of working (Whole class,
-// On their own, In groups). The lesson page says what the open task's way is and how to change it; the pack's
-// settings show and change that, instead of a second choice of their own that could say something else.
+// Who plays a pack of cards (a random pick) in a lesson: the task's own way of working (Whole class, On their
+// own, In groups), chosen under Teach live like any other task's. The pack's settings have nothing about it.
 // Outside a lesson (a Collab document) there is no task, and the pack's own choice stands.
 import { useSyncExternalStore } from 'react';
 import type { JSONContent } from '@tiptap/core';
-import type { Interaction } from './interaction';
 
-export type PickWay = { way: Interaction; allowed: Interaction[]; set: (to: Interaction) => void };
-let now: PickWay | null = null;
+let inLesson = false;
 const heard = new Set<() => void>();
-export function setPickWay(next: PickWay | null) {
-  if (now === next || (now && next && now.way === next.way && now.allowed.join() === next.allowed.join() && now.set === next.set)) return;
-  now = next;
+export function setPickInLesson(next: boolean) {
+  if (inLesson === next) return;
+  inLesson = next;
   heard.forEach((f) => f());
 }
-export const usePickWay = () => useSyncExternalStore((f) => (heard.add(f), () => void heard.delete(f)), () => now);
+export const usePickInLesson = () => useSyncExternalStore((f) => (heard.add(f), () => void heard.delete(f)), () => inLesson);
 
 /** The packs of cards in a task. */
 export function picksIn(content: JSONContent | null | undefined): JSONContent[] {
@@ -23,8 +20,8 @@ export function picksIn(content: JSONContent | null | undefined): JSONContent[] 
   walk(content);
   return out;
 }
-/** The same task with one pack's settings changed. Its cards, and the cards drawn so far, are not touched. */
-export function withPick(content: JSONContent, id: string, attrs: Record<string, unknown>): JSONContent {
-  const walk = (n: JSONContent): JSONContent => n.type === 'randomPick' && n.attrs?.id === id ? { ...n, attrs: { ...n.attrs, ...attrs } } : n.content ? { ...n, content: n.content.map(walk) } : n;
+/** The same task with one pack's settings changed (every pack's, with no id). Its cards, and the cards drawn so far, are not touched. */
+export function withPick(content: JSONContent, id: string | null, attrs: Record<string, unknown>): JSONContent {
+  const walk = (n: JSONContent): JSONContent => n.type === 'randomPick' && (id === null || n.attrs?.id === id) ? { ...n, attrs: { ...n.attrs, ...attrs } } : n.content ? { ...n, content: n.content.map(walk) } : n;
   return walk(content);
 }
