@@ -27,7 +27,7 @@
 .lib-shell .ma > .ma-main.fh-main { display: block; margin: 0; padding: 20px 24px 24px; border-radius: 16px; background: var(--paper); border: 1px solid var(--hair); overflow-y: auto; }
 .fh-main .fh-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 48px; margin: 0; }
 .fh-main .fh-head .page-title { margin: 0; font: 600 30px/36px var(--serif); color: var(--ink); }
-.fh-main .fh-tools { display: flex; align-items: center; gap: 8px; margin: 16px 0 24px; flex-wrap: wrap; }
+.fh-main .fh-tools { display: flex; align-items: center; gap: 8px; margin: 0; flex-wrap: wrap; }
 .fh-main .ma-full { margin: 12px 0 0; }
 
 /* The tools row's filters (Home and My Files): 36 px buttons with the drawn chevron */
@@ -40,26 +40,19 @@
 :root[data-theme='dark'] .fh-filters .ma-tool.on:not([aria-pressed]) { color: var(--ink); }
 .fh-filters .ma-tool[aria-pressed='true'] { background: var(--paper); color: var(--ink); border-color: var(--hair); }
 .fh-filters .ma-tool[aria-pressed='false'] { color: var(--muted); }
-:is(.fh-tools, .hb-tools, .hb-pv-head) .ma-views { height: 36px; box-sizing: border-box; }
+:is(.ma-toolline, .hb-tools, .hb-pv-head) .ma-views { height: 36px; box-sizing: border-box; }
 
 /* Kickers: small capitals */
 .fh-kick { margin: 0 0 12px; font: 700 10.5px var(--sans); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
 .fh-sec + .fh-sec { margin-top: 24px; }
 
-/* Folders you use: four cards, the soft folder in the class colour */
-.fh-folders { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
-.fh-folder { display: flex; align-items: center; gap: 4px; height: 68px; padding: 0 8px 0 12px; box-sizing: border-box; border-radius: 12px; background: var(--paper); border: 1px solid rgba(51, 48, 44, .1); }
-.fh-folder:hover { border-color: color-mix(in srgb, var(--accent) 45%, rgba(51, 48, 44, .1)); }
-.fh-folder-open { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; height: 100%; padding: 0; border: 0; background: none; text-align: left; font: inherit; color: inherit; cursor: pointer; }
-.fh-folder-t { display: flex; flex-direction: column; min-width: 0; }
-.fh-folder-t b { font-size: 13.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.fh-folder-t small { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.fh-more { flex: none; display: grid; place-items: center; width: 30px; height: 30px; padding: 0; border: 0; border-radius: 8px; background: none; color: var(--muted); cursor: pointer; }
-.fh-more:hover { background: rgba(51, 48, 44, .06); color: var(--ink); }
-
-/* Files for this week, as a list */
+/* Suggested files, as a list */
+.fh-sec-h { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 30px; margin: 0 0 12px; }
+.fh-sec-h .fh-kick { margin: 0; }
+.fh-make { margin-top: 32px !important; }
 .fh-table { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1.05fr) minmax(0, .55fr) minmax(0, .8fr) 40px; }
-.fh-tr { display: contents; cursor: pointer; }
+.fh-tr { display: contents; cursor: default; user-select: none; }
+.fh-tr.chosen > span, .fh-tr.chosen:hover > span { background: color-mix(in srgb, var(--app-c, var(--accent)) 15%, var(--paper)) !important; }
 .fh-tr > span { display: flex; align-items: center; gap: 8px; min-width: 0; height: 48px; padding: 0 8px 0 0; border-bottom: 1px solid var(--hair); font-size: 13.5px; color: var(--muted); }
 .fh-tr > span:first-child { padding-left: 2px; }
 .fh-th > span { height: 40px; border-bottom-color: var(--hair); font: 700 10.5px var(--sans); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
@@ -68,8 +61,6 @@
 .fh-tr:focus-visible > span { box-shadow: inset 0 2px 0 var(--app-deep, var(--accent)), inset 0 -2px 0 var(--app-deep, var(--accent)); }
 .fh-name { gap: 12px !important; }
 .fh-name em { flex: none; font-style: normal; font-size: 12.5px; color: var(--soft); white-space: nowrap; }
-.fh-link { min-width: 0; padding: 0; border: 0; background: none; font: 600 13.5px var(--sans); color: var(--ink); text-align: left; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.fh-link:hover { text-decoration: underline; text-underline-offset: 2px; }
 .fh-why, .fh-own, .fh-loc { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .fh-loc .ui-icon { flex: none; color: var(--muted); }
 .fh-mo { justify-content: flex-end; }
@@ -77,16 +68,6 @@
 .fh-av.me { background: #e3d9cf; color: #3a332c; }
 :root[data-theme='dark'] .fh-av { background: #2b3a4d; color: #cfdff2; }
 :root[data-theme='dark'] .fh-av.me { background: #4a4038; color: #efe6dc; }
-
-/* Files for this week, as cards with a small preview */
-.fh-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 16px; }
-.fh-card { cursor: pointer; display: flex; flex-direction: column; min-width: 0; padding: 0 8px 0; border-radius: 12px; background: var(--paper); border: 1px solid rgba(51, 48, 44, .1); }
-.fh-card:hover { border-color: rgba(51, 48, 44, .2); }
-.fh-card-h { display: flex; align-items: center; gap: 10px; height: 40px; padding: 0 0 0 4px; }
-.fh-card-h .fh-link { flex: 1; }
-.fh-card-f { display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 4px; font-size: 12.5px; color: var(--muted); }
-.fh-card-why { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.fh-prev-btn { display: block; width: 100%; padding: 0; border: 0; background: none; cursor: pointer; }
 
 /* The previews: what the file is, drawn small */
 .fh-prev { position: relative; display: block; height: 150px; box-sizing: border-box; padding: 14px 16px; overflow: hidden; border-radius: 8px; border: 1px solid rgba(51, 48, 44, .06); background: var(--paper); text-align: left; }
@@ -122,7 +103,6 @@
 
 .fh-empty { min-height: 160px; justify-content: center; box-shadow: none; background: rgba(51, 48, 44, .03); border-radius: 12px; }
 
-@media (max-width: 1180px) { .fh-folders { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 960px) {
   .lib-shell .ma:has(> .fh-main) { grid-template-columns: minmax(0, 1fr); }
   .fh-table { display: block; }
@@ -135,6 +115,26 @@
 }
 @media (max-width: 700px) {
   .lib-shell .ma > .ma-main.fh-main { padding: 16px; }
-  .fh-folders { grid-template-columns: minmax(0, 1fr); }
   .fh-side .fh-panel { padding: 0; border: 0; background: none; }
 }
+
+/* My Files' list: headings that sort, and a folder's arrow */
+.ma-sorter { display: inline-flex; align-items: center; gap: 4px; height: 26px; min-height: 0; margin: -4px -6px; padding: 0 6px; border: 0; border-radius: 6px; background: none; color: inherit; font: inherit; letter-spacing: inherit; text-transform: inherit; cursor: pointer; }
+.ma-sorter:hover { background: color-mix(in srgb, var(--ink) 6%, transparent); }
+.ma-sorter.on { color: var(--ink); }
+.ma-lrow { cursor: default; user-select: none; -webkit-touch-callout: none; }
+.ma-lrow:focus-visible { outline: 2px solid var(--app-deep, var(--accent)); outline-offset: -2px; }
+.ma-lrow.chosen, .ma-lrow.chosen:hover { background: color-mix(in srgb, var(--app-c, var(--accent)) 15%, var(--paper)); }
+.ma-lrow button.ma-ltw { width: 24px; height: 24px; min-height: 0; margin: 0 -4px 0 -6px; padding: 0; border: 0; border-radius: 6px; background: none; cursor: pointer; }
+.ma-lrow button.ma-ltw:hover { background: color-mix(in srgb, var(--ink) 7%, transparent); }
+.ma-group + .ma-group { margin-top: 24px; }
+.ma-files .fh-kick { margin-bottom: 12px; }
+.ma-starred { color: #a8700f; }
+.ma-tool[aria-label='Details'][aria-pressed='true'] { border-color: var(--app-deep, var(--accent)); background: color-mix(in srgb, var(--app-c, var(--accent)) 12%, var(--paper)); color: var(--ink); }
+@media (max-width: 960px) { .lib-shell .ma > .ma-detail { position: fixed; inset: auto 0 0 0; z-index: 45; width: auto; max-height: 70dvh; border-radius: 18px 18px 0 0; overflow-y: auto; } }
+.lib-shell :is(.ma-tools, .ma-toolline) > .ma-tool .ui-icon { color: var(--app-deep, var(--accent)); }
+:root[data-theme='dark'] .lib-shell :is(.ma-tools, .ma-toolline) > .ma-tool .ui-icon { color: var(--ink); }
+.ma-toolline { display: flex; align-items: flex-start; gap: 8px; }
+.ma-toolline > .ma-toolwrap { flex: 1; min-width: 0; }
+.ma-toolline > :not(.ma-toolwrap) { flex: none; }
+.fh-main .ma-toolline { margin: 16px 0 24px; }

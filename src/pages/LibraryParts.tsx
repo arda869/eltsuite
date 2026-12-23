@@ -211,11 +211,9 @@ export function FolderDetail({ path, items, tasks, folders, onOpen, onRename, on
     <aside className="ma-detail" aria-label={name}>
       <div className="ma-detail-head">
         <span className="pop-type">{here ? 'You’re in' : 'Folder'}</span>
-        {!here && (
-          <button type="button" className="ma-x big" onClick={onClose} aria-label="Close">
-            ×
-          </button>
-        )}
+        <button type="button" className="ma-x big" onClick={onClose} aria-label="Close">
+          ×
+        </button>
       </div>
       <div className="lt-folder" onDoubleClick={here ? undefined : onOpen}>
         <FolderIcon size={64} locked={locked} />
@@ -253,7 +251,7 @@ export function FolderDetail({ path, items, tasks, folders, onOpen, onRename, on
           <UiIcon name="trash" size={14} /> Delete the folder
         </button>
       )}
-      {here && <span className="hint ma-here-tip">Click a file or folder to open it. To see more about a file here, tick its box.</span>}
+      {here && <span className="hint ma-here-tip">Click a file to see more about it here. Double-click opens it.</span>}
     </aside>
   );
 }
