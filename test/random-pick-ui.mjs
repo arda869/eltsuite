@@ -10,7 +10,7 @@ const browser=await chromium.launch({headless:true,...(process.platform==='darwi
 p.on('pageerror',e=>errors.push(e.message));
 const shot=async name=>{if(SHOTS)await p.screenshot({path:`${SHOTS}/${name}.png`});};
 // What must not stand on the page: the words of its settings, and its table of cards.
-const SETTINGS=['Each card once','Cards can repeat','Each learner plays alone','Each learner alone','Together','Only I draw','Motif','Pattern','Colour','How it’s played','Card back'];
+const SETTINGS=['Each card once','Cards can repeat','Each learner plays alone','Each learner alone','Together','On their own','In groups','Only I draw','Motif','Pattern','Colour','How it’s played','Card back'];
 try {
  await p.goto(BASE+'/dev.html?seed&as=teacher');await p.waitForFunction(()=>{if (!window.__mockDone) return false;return !!localStorage.mockdemo},null,{timeout:180000});await p.waitForLoadState('networkidle');
  const d=await p.evaluate(async()=>{
@@ -51,7 +51,21 @@ try {
   const played=win.locator('section[aria-label="How it’s played"]'),back=win.locator('section[aria-label="Card back"]');
   await played.getByRole('radio',{name:'Cards can repeat',exact:true}).click();assert.equal((await attrs()).repeat,true,where+': Cards can repeat is not kept');
   assert.equal(await played.getByRole('radio',{name:'Only I draw'}).count(),0,where+': who can draw shows while each learner plays alone');
-  await played.getByRole('radio',{name:'Together',exact:true}).click();assert.equal((await attrs()).play,'class',where+': Together is not kept');
+  if(where==='lesson'){
+   // In a lesson, who plays is the task's own way of working: one answer. The pack has no second choice of its own
+   // ("Each learner alone", "Together") that could say something else; choosing here changes the task.
+   for(const old of ['Each learner alone','Together'])assert.equal(await played.getByRole('radio',{name:old,exact:true}).count(),0,`${where}: the pack still has its own “${old}” beside the task's choice`);
+   const who=played.getByRole('radiogroup',{name:'Who plays'});
+   assert.deepEqual(await who.getByRole('radio').allInnerTexts(),['On their own','In groups','Whole class'],where+': who plays does not offer the task’s ways');
+   assert.equal(await who.getByRole('radio',{name:'On their own'}).getAttribute('aria-checked'),'true',where+': an older pack that says each learner alone is not On their own');
+   await who.getByRole('radio',{name:'Whole class',exact:true}).click();
+   const saved=()=>p.evaluate(()=>Object.values(JSON.parse(localStorage.mockfs)).find(v=>v&&v.title==='Card pack'&&v.kind==='task')?.interaction);
+   for(let i=0;i<40&&await saved()!=='class';i++)await p.waitForTimeout(150);
+   assert.equal(await saved(),'class',where+': Whole class is not kept on the task');
+   assert.equal((await attrs()).play,'own',where+': choosing who plays rewrote the pack');
+  } else {
+   await played.getByRole('radio',{name:'Together',exact:true}).click();assert.equal((await attrs()).play,'class',where+': Together is not kept');
+  }
   await played.getByRole('radio',{name:'Any learner',exact:true}).click();assert.equal((await attrs()).whoDraws,'anyone',where+': who can draw is not kept');
   const patterns=back.getByRole('radiogroup',{name:'Pattern'}).getByRole('radio'),colours=back.getByRole('radiogroup',{name:'Colour'}).getByRole('radio');
   assert.ok(await patterns.count()>=2&&await colours.count()>=2,where+': the card back has no patterns or colours to choose');

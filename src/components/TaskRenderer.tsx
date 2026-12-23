@@ -98,6 +98,10 @@ type Props = {
   onToggleFlag?: (id: string) => void;
   // "Draw a card" played together: the class pile, and who is looking at it.
   shared?: Record<string, SharedPick>;
+  /** Who plays a random pick: the task's own way of working. Whole class is one pile for the class; On their own
+   *  and In groups draw in their own copy of the task (a group shares its copy). Not given (a document, a
+   *  preview): the pick's own choice (`play`) stands. */
+  pickTogether?: boolean;
   onSharedDraw?: (pickId: string, next: PickState, seq: number) => void;
   onSharedReset?: (pickId: string) => void;
   teacher?: boolean;
@@ -234,7 +238,7 @@ export function questionCount(content: JSONContent | null | undefined): number {
 }
 // Reflection blocks are answered but not numbered.
 
-export function TaskRenderer({ content: contentIn, responses: responsesIn, onChange, results: resultsIn, checkedQuestionIds, checkedSubTasks, checkingSubTask, onCheckSubTask, disabled, hideAnswers, layout = 'single', colScroll = 'separate', revealed: revealedIn, flags, onToggleFlag, shared, onSharedDraw, onSharedReset, teacher, onOpenTask, onOpenNotebook, taskState, classmates, selfId, received, classId, itemId, taskId, boardMe, teacherMarks, writingReview, liveHere, asExample, numberAs, reviewAllParts }: Props) {
+export function TaskRenderer({ content: contentIn, responses: responsesIn, onChange, results: resultsIn, checkedQuestionIds, checkedSubTasks, checkingSubTask, onCheckSubTask, disabled, hideAnswers, layout = 'single', colScroll = 'separate', revealed: revealedIn, flags, onToggleFlag, shared, pickTogether, onSharedDraw, onSharedReset, teacher, onOpenTask, onOpenNotebook, taskState, classmates, selfId, received, classId, itemId, taskId, boardMe, teacherMarks, writingReview, liveHere, asExample, numberAs, reviewAllParts }: Props) {
   const offlineActivity = useContext(LocalActivityMode);
   // A coursebook's own numbers before gaps are left out: we number the questions.
   const content = useMemo(() => intonRunsDeep(dropSourceNumbers(contentIn)), [contentIn]);
@@ -311,7 +315,8 @@ export function TaskRenderer({ content: contentIn, responses: responsesIn, onCha
   // Numbering: the same as on paper and in the editor (src/lib/questionNumbers.ts). Only the cards
   // of a random pick that were drawn are numbered, in the order they were drawn.
   // A pick played together uses the class pile; otherwise this person's own draws.
-  const sharedOn = (node: JSONContent) => node.attrs?.play === 'class' && !!shared;
+  // One answer to who plays: the task's way of working when it has one, else what the pick itself was given.
+  const sharedOn = (node: JSONContent) => (pickTogether ?? node.attrs?.play === 'class') && !!shared;
   const pickOf = (node: JSONContent): PickState => {
     const id = node.attrs?.id as string;
     if (sharedOn(node)) return { h: shared?.[id]?.h ?? [], b: shared?.[id]?.b ?? [] };

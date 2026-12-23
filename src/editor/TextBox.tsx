@@ -238,14 +238,11 @@ function TextBoxView({ node, updateAttributes, selected, editor, getPos }: NodeV
           editable
           counts={counts}
           onMeta={(p) => updateAttributes(p)}
-          photoPlace={look?.photo && live ? <PhotoPlace label={look.photo === 'Picture side' ? 'Add the picture side' : `Add a ${look.photo.toLowerCase()}`} onPick={(src, alt, credit) => updateAttributes({ src, more: { ...moreOf(node.attrs), alt, credit } })} /> : null}
+          photoPlace={look?.photo && live ? <PhotoPlace label={look.photo === 'Picture side' ? 'Add the picture side' : `Add a ${look.photo.toLowerCase()}`} onPick={(src, alt, credit) => updateAttributes({ src, suiteRef: '', more: { ...moreOf(node.attrs), alt, credit } })} /> : null}
         >
           <NodeViewContent className="tbox-content" />
         </BoxFrame>
       </BoxMedia.Provider>
-      {look?.part && live && (selected || caret) && counts!.items < look.part.max && (
-        <button type="button" className="bx-more" contentEditable={false} onMouseDown={(e) => e.preventDefault()} onClick={() => { const p = at(); if (p !== null) addPiece(editor, p); }}>{look.part.add}</button>
-      )}
     </NodeViewWrapper>
   );
 }
@@ -268,6 +265,8 @@ export const TextBox = Node.create({
     width: { default: 'full' },
     // The photo of a look that has one.
     src: { default: '' },
+    // Where that photo came from in My Files, checked again whenever the text is copied as SuiteScript.
+    suiteRef: { default: '', renderHTML: () => ({}) },
     // What only the newer looks need (readingLooks.ts), and an email's window. Older boxes have none.
     more: {
       default: null,
@@ -350,6 +349,9 @@ registerElement('textBox', {
   ownStart: { choice: 'Style', same: { textbox: 'paper', info: 'info', ...Object.fromEntries(READ_STYLES.map((k) => ['read-' + k, k])) } },
   choices: ({ editor, node, pos }) => [
     { type: 'select', label: 'Style', value: String(node.attrs.style ?? 'box'), options: boxStylesFor(String(node.attrs.style)).map((s) => ({ value: s.key, label: s.label })), set: (v) => setBoxStyle(editor, pos, v) },
+    // One more question, person, ad…: on the small bar and in the settings, never a button on the text itself.
+    ...(isReading(node.attrs.style) && READING[node.attrs.style as ReadingStyle].part && piecesIn(node).length < READING[node.attrs.style as ReadingStyle].part!.max
+      ? [{ type: 'button' as const, label: READING[node.attrs.style as ReadingStyle].part!.add, run: () => addPiece(editor, pos) }] : []),
   ],
   Panel: TextBoxPanel,
 });

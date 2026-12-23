@@ -108,3 +108,26 @@ test('standalone and Resource Hub media references fail closed without exposing 
     }
   }
 });
+
+test('a reading text’s photo arrives as Class media, and the text arrives even when the photo cannot', async () => {
+  const words = [{ type: 'paragraph', content: [{ type: 'text', text: 'Ana works at the front desk.' }] }];
+  const text = { type: 'textBox', attrs: { style: 'profiles', label: 'Meet the team', suiteRef: 'ELTSUITE-0001-0002-0003-0018', more: { alt: 'The team' } }, content: [{ type: 'textBoxPart', attrs: { kind: 'item', suiteRef: 'ELTSUITE-0001-0002-0003-0019', alt: 'Ana' }, content: words }] };
+  const ok = await resolveSuiteScriptContent([text], { mode: 'class', classId: 'class-1' });
+  assert.deepEqual(ok.warnings, []);
+  assert.equal(ok.content[0].attrs.src, 'media:copied-image');
+  assert.equal(ok.content[0].attrs.label, 'Meet the team');
+  assert.equal(ok.content[0].content[0].attrs.src, 'media:copied-image');
+  assert.deepEqual(ok.content[0].content[0].content, words);
+  // Outside a class the photo is left out, with a note; the words stay.
+  const away = await resolveSuiteScriptContent([text], { mode: 'private' });
+  assert.equal(away.content[0].type, 'textBox');
+  assert.equal(away.content[0].attrs.src, '');
+  assert.equal(away.content[0].attrs.suiteRef, undefined);
+  assert.deepEqual(away.content[0].content[0].content, words);
+  assert.equal(away.warnings.length, 2);
+  assert.match(away.warnings[0], /photo in this text is unavailable here/);
+  // A typed-in place for the photo beside the reference is never trusted.
+  const typed = await resolveSuiteScriptContent([{ ...text, attrs: { ...text.attrs, src: 'media:someone-elses' } }], { mode: 'class', classId: 'class-1' });
+  assert.doesNotMatch(JSON.stringify(typed.content), /someone-elses/);
+  assert.equal(typed.warnings.length, 1);
+});

@@ -29,7 +29,9 @@ export const typedQuestions = (content: JSONContent | null | undefined) => quest
 
 /** While planning, the pane asks how a task is done when learners have something to do in it. A text to read
  *  has no such setting there; while teaching, the menu on the task is always at hand. */
-export const offersInteraction = (content: JSONContent | null | undefined) => questionIds(content ?? null).length > 0 || communicativeIn(content).length > 0;
+/** A pack of cards, a wheel or boxes to open: who plays it is the task's way of working. */
+const hasPick = (n: JSONContent | null | undefined): boolean => !!n && (n.type === 'randomPick' || !!n.content?.some(hasPick));
+export const offersInteraction = (content: JSONContent | null | undefined) => questionIds(content ?? null).length > 0 || communicativeIn(content).length > 0 || hasPick(content);
 
 export type PaneParts = { interaction: boolean; versions: boolean; checking: boolean; spelling: boolean; exam: boolean; any: boolean };
 /**

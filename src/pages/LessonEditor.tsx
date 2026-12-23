@@ -43,7 +43,7 @@ import { InstrEditor, InstrView } from '../editor/InstrEditor';
 import { PaperInstrLine } from '../editor/PaperInstrLine';
 import { savedPaperInstruction, withoutPaperInstruction } from '../lib/paperInstruction';
 import { Loader } from '../components/Loader';
-import { Fragment, lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { draftsFromLesson, draftsFromSelection, type CardDraft } from '../flash/drafts';
@@ -119,7 +119,7 @@ import { copyLesson, copyTask as copyTaskIn } from '../lib/copy';
 import { recordResourceMetric } from '../resourceHub/usageMetrics';
 import { LessonModeContext } from '../lib/lessonModeContext';
 import { ActivityHalfContext, TaskInteractionContext } from '../communicative/wayContext';
-import { hasHalves } from '../lib/interaction';
+import { hasHalves, interactionOf, interactionRule } from '../lib/interaction';
 import { ViewAsLearner } from '../components/ViewAsLearner';
 import { Avatar } from '../components/avatars';
 import { ClassAvatarsContext, useLearnerAvatars } from '../lib/avatars';
@@ -162,6 +162,8 @@ import { LIVE_POPOUT_SIZES, PopoutSizeSwitch } from '../components/PopoutSizeSwi
 import { useEngine } from '../lib/callEngine';
 import { JoinProjector } from '../components/JoinProjector';
 import { drawShared, useSharedPicks } from '../lib/picks';
+import { picksIn, setPickWay } from '../lib/pickWay';
+import { PickPlay } from '../components/PickPlay';
 import { useClassmates } from '../lib/learners';
 import { applyAccess, familyOf, isVariant, LEVELS, makeVariant, roleOf, ROLE_NAMES, unlinkVariant, useClassLevels, useGroupSets, useTaskBodies } from '../lib/groups';
 import { GroupsDialog } from '../components/GroupsDialog';
@@ -837,6 +839,15 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
     copies.open(id);
   };
   const changeWay = (to: Interaction) => void setTaskWay(classId, itemId, fam, to, { file: isFile, sets: groupSets, learners: classmates.map((m) => m.id), liveSet: live?.groupSetId }).catch(() => tell('We couldn’t save that just now. Check your connection and try again.'));
+  // Who plays a pack of cards is the task's way of working: its settings show and change that (lib/pickWay.ts).
+  const pickMain = task ? fam[0] ?? task : undefined;
+  const pickWayNow: Interaction | undefined = way ?? (pickMain ? interactionOf(pickMain) : undefined);
+  const pickAllowed = (pickMain ? interactionRule(pickMain.content).allowed : []).join();
+  const changeWayRef = useRef(changeWay); changeWayRef.current = changeWay;
+  const pickSet = useCallback((to: Interaction) => changeWayRef.current(to), []);
+  const pickOffer = !!pickWayNow && item?.type !== 'exam' && !task?.exam && !copies.visited;
+  useEffect(() => { setPickWay(pickOffer ? { way: pickWayNow!, allowed: pickAllowed.split(',').filter(Boolean) as Interaction[], set: pickSet } : null); }, [pickOffer, pickWayNow, pickAllowed, pickSet]);
+  useEffect(() => () => setPickWay(null), []);
   const clearCopyNow = async () => {
     if (!copies.active || !copies.main) return;
     const name = copies.active.id === CLASS_COPY ? 'the class’s' : `${copies.active.name}’s`;
@@ -1591,6 +1602,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
               codes={c?.codes ?? DEFAULT_CODES}
               annotations={teacherAnns}
               onSpotlight={(qid, text) => setLive(classId, { spotlight: { taskId: task.id, qid, text, at: Date.now() } })}
+              tools={draft && pickWayNow && picksIn(draft.content).length > 0 ? <PickPlay content={draft.content} way={pickWayNow} onWay={pickOffer ? { allowed: pickAllowed.split(',').filter(Boolean) as Interaction[], set: pickSet } : undefined} onChange={(content) => change({ content })} /> : undefined}
               people={callDocked ? undefined :
                 <div className="lp-people">
                   <span className="session-count">
@@ -2268,6 +2280,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
                     onOpenTask={(id) => select(id)}
                     onOpenNotebook={(id) => (setNbFocus(id), setNbOpen(true))}
                     shared={preview ? undefined : sharedPicks}
+                    pickTogether={pickWayNow === 'class'}
                     onSharedDraw={(pickId, next, seq) => drawShared(classId, task.id, pickId, next.h, next.b, seq, live?.teacherName || 'Teacher').catch((e) => console.error(e))}
                     onSharedReset={(pickId) => drawShared(classId, task.id, pickId, [], [], (sharedPicks[pickId]?.seq ?? 0) + 1, '').catch((e) => console.error(e))}
                   /></VisitedRoom.Provider></LocalActivityMode.Provider></LocalLearnerPreviewMode.Provider>

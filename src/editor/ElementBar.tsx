@@ -460,7 +460,8 @@ export function ElementBar({ editor, host, space, skip = [] }: { editor: Editor;
     type Try = { top: number; left: number; cost: number; far: number };
     let best: Try | null = null;
     // Over the element is a place for one in a line of words only: nothing stands above a block.
-    const rows: [number, number][] = inline ? [[under, 0], [above, 1], [beside, 2]] : [[under, 0], [beside, 2]];
+    // A tall block has it under it, or (below) at the bottom of the part of the page that shows: one place to look.
+    const rows: [number, number][] = inline ? [[under, 0], [above, 1], [beside, 2]] : r.height >= 80 ? [[under, 0]] : [[under, 0], [beside, 2]];
     for (const [y, order] of rows) {
       for (const x of xs) {
         // Beside means beside: not over the element itself.

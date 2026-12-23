@@ -62,7 +62,7 @@ export const TextBoxPart = Node.create({
   defining: true,
   isolating: true,
   selectable: false,
-  addAttributes: () => ({ kind: { default: 'item' }, src: { default: '' }, alt: { default: '' } }),
+  addAttributes: () => ({ kind: { default: 'item' }, src: { default: '' }, suiteRef: { default: '', renderHTML: () => ({}) }, alt: { default: '' } }),
   parseHTML: () => [{ tag: 'div[data-text-box-part]' }],
   renderHTML: ({ HTMLAttributes }) => ['div', mergeAttributes(HTMLAttributes, { 'data-text-box-part': '' }), 0],
   addNodeView: () => ReactNodeViewRenderer(PartView),

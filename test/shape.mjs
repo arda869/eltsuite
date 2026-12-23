@@ -86,9 +86,15 @@ const innerPoint = ({ hostSel, first }) => {
 const chosenLook = (hostSel) => {
   const host = [...document.querySelectorAll(hostSel)].find((e) => e.getClientRects().length);
   const out = [];
-  const grips = [...document.querySelectorAll('.el-rail, .el-strip, .block-handle:not(.is-away), .ProseMirror .grip')].filter((e) => { const s = getComputedStyle(e); return e.getClientRects().length && s.visibility !== 'hidden' && s.display !== 'none' && +s.opacity > 0.05; });
+  const lift = host?.querySelector('.el-lift:not(.el-lift-inline):not(.el-lift-line)') ?? host?.querySelector('.el-lift');
+  // Six dots that stand level with the chosen element: its own, and any other set beside it. (The handle of another
+  // line the pointer has moved on to, above or below the element, belongs to that line.)
+  // One in a line of words stands in a paragraph, whose own handle is that paragraph's.
+  const inLine = !!lift?.matches('.el-lift-inline, .el-lift-line');
+  const level = (e) => { if (!lift) return true; if (inLine && e.matches('.block-handle')) return false; const g = e.getBoundingClientRect(), b = lift.getBoundingClientRect(); return g.top < b.bottom && g.bottom > b.top; };
+  const grips = [...document.querySelectorAll('.el-rail, .el-strip, .block-handle:not(.is-away), .ProseMirror .grip')].filter((e) => { const s = getComputedStyle(e); return e.getClientRects().length && s.visibility !== 'hidden' && s.display !== 'none' && +s.opacity > 0.05 && level(e); });
   if (grips.length > 1) out.push(`${grips.length} sets of six dots show (${grips.map((g) => String(g.className).split(' ')[0]).join(', ')})`);
-  const lift = host?.querySelector('.el-lift:not(.el-lift-inline):not(.el-lift-line)');
+  if (lift?.matches('.el-lift-inline, .el-lift-line')) return out;
   if (!host || !lift) return out;
   const b = lift.getBoundingClientRect(), a = getComputedStyle(lift, '::after');
   // The small bar never stands above a block (nothing stands above an activity), and stays in the window.

@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import type { JSONContent } from '@tiptap/core';
 import { ask } from '../lib/ask';
-import { ElementPanel, PCheck, PField, PSeg } from './ElementPanel';
+import { ElementPanel, PCheck, PField, PSeg, PStep } from './ElementPanel';
 import type { ElementProps } from './elementKinds';
 import { PictureDialog } from './Picture';
 import { addPiece, piecesIn, removePiece, setCurrency, setPiece, type PieceAt } from './ReadingPart';
@@ -59,7 +59,7 @@ export function ReadingPanel({ editor, node, pos, space, update, colour }: Eleme
                 <PSeg label="Rating" value={m.scale ?? 'stars'} options={[['stars', 'Stars'], ['ten', 'Out of 10']] as const} set={(scale) => set({ scale, rating: scale === (m.scale ?? 'stars') ? m.rating : scale === 'ten' ? ratingOf(m) * 2 : Math.round(ratingOf(m) / 2) })} />
                 <div className="el-field">
                   <span className="el-label">{m.scale === 'ten' ? 'Mark' : 'Number of stars'}</span>
-                  <Stepper less="Lower" more="Higher" value={ratingOf(m) ? `${ratingOf(m)} out of ${max}` : 'None'} down={ratingOf(m) > 0 ? () => set({ rating: ratingOf(m) - 1 }) : undefined} up={ratingOf(m) < max ? () => set({ rating: ratingOf(m) + 1 }) : undefined} />
+                  <PStep less="Lower" more="Higher" value={ratingOf(m) ? `${ratingOf(m)} out of ${max}` : 'None'} down={ratingOf(m) > 0 ? () => set({ rating: ratingOf(m) - 1 }) : undefined} up={ratingOf(m) < max ? () => set({ rating: ratingOf(m) + 1 }) : undefined} />
                 </div>
               </>
             )}
@@ -85,7 +85,7 @@ export function ReadingPanel({ editor, node, pos, space, update, colour }: Eleme
                 <span className="el-label">{look.photo}</span>
                 <span className="bx-set-row">
                   <button type="button" className="btn small-btn" onClick={() => setPicking('box')}>{photo ? 'Change' : 'Add'}</button>
-                  {photo && <button type="button" className="btn small-btn" onClick={() => update({ src: '', more: { ...m, alt: '', credit: '' } })}>Remove</button>}
+                  {photo && <button type="button" className="btn small-btn" onClick={() => update({ src: '', suiteRef: '', more: { ...m, alt: '', credit: '' } })}>Remove</button>}
                 </span>
               </div>
             )}
@@ -99,7 +99,7 @@ export function ReadingPanel({ editor, node, pos, space, update, colour }: Eleme
                     <li key={i}>
                       <span className="bx-set-name">{words(p) || `${look.part!.one.charAt(0).toUpperCase()}${look.part!.one.slice(1)} ${i + 1}`}</span>
                       {style === 'profiles' && <button type="button" className="btn small-btn" onClick={() => setPicking(p)}>{p.node.attrs.src ? 'Change photo' : 'Add photo'}</button>}
-                      {style === 'profiles' && p.node.attrs.src && <button type="button" className="btn small-btn" onClick={() => setPiece(editor, pos + p.pos, { src: '', alt: '' })}>Remove photo</button>}
+                      {style === 'profiles' && p.node.attrs.src && <button type="button" className="btn small-btn" onClick={() => setPiece(editor, pos + p.pos, { src: '', suiteRef: '', alt: '' })}>Remove photo</button>}
                       <button type="button" className="btn small-btn" disabled={parts.length < 2} aria-label={`Remove ${words(p) || `${look.part!.one} ${i + 1}`}`} onClick={() => void drop(p, look.part!.one)}>Remove</button>
                     </li>
                   ))}
@@ -110,7 +110,7 @@ export function ReadingPanel({ editor, node, pos, space, update, colour }: Eleme
             {style === 'quiz' && isOn(m.results) && (
               <div className="el-field">
                 <span className="el-label">Number of results</span>
-                <Stepper less="One fewer result" more="One more result" value={String(results.length)} down={results.length > 1 ? () => void drop(results[results.length - 1], 'result') : undefined} up={results.length < 6 ? () => addPiece(editor, pos, 'result') : undefined} />
+                <PStep less="One fewer result" more="One more result" value={String(results.length)} down={results.length > 1 ? () => void drop(results[results.length - 1], 'result') : undefined} up={results.length < 6 ? () => addPiece(editor, pos, 'result') : undefined} />
               </div>
             )}
           </>
@@ -125,23 +125,13 @@ export function ReadingPanel({ editor, node, pos, space, update, colour }: Eleme
             options: null,
             open: true,
             onPick: (src, about) => {
-              if (picking === 'box') update({ src, more: { ...m, alt: about.alt ?? '', credit: about.credit ?? '' } });
-              else setPiece(editor, pos + picking.pos, { src, alt: about.alt ?? '' });
+              if (picking === 'box') update({ src, suiteRef: '', more: { ...m, alt: about.alt ?? '', credit: about.credit ?? '' } });
+              else setPiece(editor, pos + picking.pos, { src, suiteRef: '', alt: about.alt ?? '' });
               setPicking(null);
             },
           }}
         />
       )}
     </>
-  );
-}
-
-function Stepper({ value, up, down, less, more }: { value: string; up?: () => void; down?: () => void; less: string; more: string }) {
-  return (
-    <span className="bx-set-row bx-step">
-      <button type="button" className="btn small-btn" aria-label={less} disabled={!down} onClick={down}>−</button>
-      <span aria-live="polite">{value}</span>
-      <button type="button" className="btn small-btn" aria-label={more} disabled={!up} onClick={up}>+</button>
-    </span>
   );
 }
