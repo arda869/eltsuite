@@ -4226,11 +4226,19 @@ const J = {
     try{
       const m=await moving.newPage();await m.goto(BASE+'/');
       const clip=m.locator('#hp-stage video');
-      await clip.scrollIntoViewIfNeeded();
+      // The test server mounts a page twice and goes to its top again, so scroll once more if that took it back.
+      const inView=()=>clip.evaluate(v=>{const r=v.parentElement.getBoundingClientRect();return Math.min(innerHeight,r.bottom)-Math.max(0,r.top)>r.height*.9});
+      for(let n=0;n<20;n++){await clip.scrollIntoViewIfNeeded();await m.waitForTimeout(250);if(await inView())break;}
+      if(!await inView())throw Error('The clip does not fit on the screen');
       const playable=await m.evaluate(()=>document.createElement('video').canPlayType('video/mp4; codecs="avc1.42E01E"'));
       await m.waitForFunction(()=>document.querySelector('#hp-stage video')?.getAttribute('src')==='/shots/home-live.mp4');
       if(!await clip.evaluate(v=>v.muted&&!v.loop&&v.playsInline&&!v.controls))throw Error('A clip is not silent and playing once');
       if(playable){
+        // Scrolled past part-way, it stops, and carries on when it is back on screen.
+        await m.waitForFunction(()=>document.querySelector('#hp-stage video').currentTime>.2,null,{timeout:15000}).catch(()=>{throw Error('The clip did not start')});
+        await m.evaluate(()=>scrollTo({top:document.body.scrollHeight,behavior:'instant'}));
+        await m.waitForFunction(()=>document.querySelector('#hp-stage video').paused,null,{timeout:5000}).catch(()=>{throw Error('The clip plays on off screen')});
+        await clip.scrollIntoViewIfNeeded();
         await m.waitForFunction(()=>document.querySelector('#hp-stage video').ended,null,{timeout:15000}).catch(()=>{throw Error('The clip did not play to its end')});
         if(await clip.evaluate(v=>v.duration)>5.2)throw Error('A clip is longer than five seconds');
         await m.waitForTimeout(800);if(!await clip.evaluate(v=>v.ended))throw Error('The clip starts again by itself');

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { Wordmark } from '../components/Wordmark';
 import { useSignUpOpen } from '../lib/signup';
@@ -32,7 +32,8 @@ export function PublicLayout({ children }: { children: ReactNode }) {
   const [menu, setMenu] = useState(false);
   const location = useLocation();
   const toggle = useRef<HTMLButtonElement>(null);
-  useEffect(() => {
+  // Before the page is drawn, so it never takes back a scroll someone has already made.
+  useLayoutEffect(() => {
     setMenu(false);
     if (location.hash) requestAnimationFrame(() => document.getElementById(location.hash.slice(1))?.scrollIntoView());
     else window.scrollTo(0, 0);
