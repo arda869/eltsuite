@@ -4,7 +4,7 @@ import { TABLE_STYLES } from '../lib/tableModel';
 import { openElementSettings } from './elementKinds';
 import { leaveSelection } from './fromWords';
 import { TablePicker } from './TablePicker';
-import { addLines, canMerge, canSort, canSplitTable, choose, deleteLines, duplicateLine, evenColumns, evenRows, headingOn, insertTable, merge, moveLine, movedWith, setCells, setFit, setLook, setTable, sortRows, splitInto, splitTable, tableHere, toggleHeading } from './tableOps';
+import { addLines, canMerge, canMoveTable, canSort, canSplitTable, choose, deleteLines, duplicateLine, evenColumns, evenRows, headingOn, insertTable, merge, moveLine, moveTable, movedWith, setCells, setFit, setLook, setTable, sortRows, splitInto, splitTable, tableHere, toggleHeading } from './tableOps';
 
 // The Table menu in Collab and the table rows of the right-click menu, in lessons and Collab: one list.
 
@@ -44,6 +44,9 @@ export function tableItems(editor: Editor, can = true): DocumentMenuItem[] {
       'sep',
       { label: 'Duplicate the row', icon: 'duplicate', run: () => { if (t) duplicateLine(editor, t.pos, 'row', t.rect.top); } },
       { label: 'Duplicate the column', icon: 'duplicate', run: () => { if (t) duplicateLine(editor, t.pos, 'column', t.rect.left); } },
+      'sep',
+      { label: 'Move the table up', icon: 'moveUp', disabled: !t || !canMoveTable(editor, t.pos, -1), run: () => { if (t) moveTable(editor, t.pos, -1); } },
+      { label: 'Move the table down', icon: 'moveDown', disabled: !t || !canMoveTable(editor, t.pos, 1), run: () => { if (t) moveTable(editor, t.pos, 1); } },
     ] },
     { label: 'Sort by this column', icon: 'numberedList', disabled: off || !canSort(t!), items: [
       { label: 'A to Z, or smallest first', icon: 'numberedList', run: () => { sortRows(editor); } },

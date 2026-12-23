@@ -299,6 +299,17 @@ export function splitTable(editor: Editor) {
   tr.setSelection(TextSelection.near(tr.doc.resolve(t.pos + first.nodeSize + between.nodeSize + 3)));
   return send(editor, tr.setMeta('collab-ok', true));
 }
+/** The table before or after the block beside it, or null when there is none that way. */
+const beside = (editor: Editor, pos: number, by: -1 | 1) => { const $p = editor.state.doc.resolve(pos), i = $p.index() + by; return i >= 0 && i < $p.parent.childCount ? $p.parent.child(i) : null; };
+export const canMoveTable = (editor: Editor, pos: number, by: -1 | 1) => !!beside(editor, pos, by);
+export function moveTable(editor: Editor, pos: number, by: -1 | 1) {
+  const { state } = editor, table = state.doc.nodeAt(pos), other = beside(editor, pos, by);
+  if (!table || !other) return false;
+  const inside = state.selection.from - pos, to = by < 0 ? pos - other.nodeSize : pos + other.nodeSize;
+  const tr = state.tr.delete(pos, pos + table.nodeSize).insert(to, table);
+  tr.setSelection(TextSelection.near(tr.doc.resolve(Math.min(to + inside, to + table.nodeSize - 1))));
+  return send(editor, tr.setMeta('collab-ok', true));
+}
 export function toggleHeading(editor: Editor) { return editor.chain().focus().toggleHeaderRow().run(); }
 export const headingOn = (node: PMNode) => node.childCount > 0 && node.child(0).childCount > 0 && node.child(0).content.content.every((c) => c.type.name === 'tableHeader');
 
