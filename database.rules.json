@@ -91,7 +91,25 @@
               "p": {
                 "$uid": {
                   ".write": "auth != null && auth.uid === $uid && (root.child('copies').child($classId).child($task).child('who').child(auth.uid).val() === $copy || $copy === 'l-' + auth.uid)",
-                  ".validate": "newData.child('n').isString() && newData.child('n').val().length <= 100"
+                  ".validate": "newData.child('n').isString() && newData.child('n').val().length <= 100",
+                  "h": {
+                    ".validate": "newData.hasChildren(['k', 'n'])",
+                    "k": { ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 200" },
+                    "n": { ".validate": "newData.isNumber()" },
+                    "c": { ".validate": "newData.isNumber()" },
+                    "x": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 1" },
+                    "y": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 1" },
+                    "$other": { ".validate": false }
+                  },
+                  "t": {
+                    ".validate": "newData.hasChildren(['k', 'to', 'a', 'b', 'n'])",
+                    "k": { ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 200" },
+                    "to": { ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 200" },
+                    "a": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 1000" },
+                    "b": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 1000" },
+                    "n": { ".validate": "newData.isNumber()" },
+                    "$other": { ".validate": false }
+                  }
                 }
               }
             }
