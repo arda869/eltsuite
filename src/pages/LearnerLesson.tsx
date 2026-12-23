@@ -24,7 +24,7 @@ import { tr, useClassTerms } from '../lib/terms';
 import { LessonOver } from '../lessons/LessonOver';
 import { ask } from '../lib/ask';
 import { InstrView } from '../editor/InstrEditor';
-import { IdentityMark, RefsContext, VersionSign } from '../components/Identity';
+import { IdentityMark, RefsContext, VersionName } from '../components/Identity';
 import { refTargets, versionLetter } from '../lib/identity';
 import { Loader } from '../components/Loader';
 import { UiIcon } from '../components/UiIcon';
@@ -775,8 +775,7 @@ export function LearnerLesson() {
                 {(copies.shared || copies.visiting) && <span className="task-tools"><Faces size={30} label="In this copy" people={facesIn(copies.people, user?.uid, classAvatars.byLearner)} /></span>}
                 {!task.levels && (task.variant || task.family || (task.variants?.length ?? 0) > 0) && (
                   <span className="ver-badge">
-                    {versionLetter(task.variant) || !task.variant ? <VersionSign v={versionLetter(task.variant) || 'A'} /> : <i aria-hidden="true" />}
-                    {task.variant ? (/^[A-Z]$/.test(task.variant) ? `Version ${task.variant}` : task.variant) : 'Version A'}
+                    {versionLetter(task.variant) || !task.variant ? <VersionName word={/^learner/i.test(task.variant ?? '') ? 'Learner' : 'Version'} v={versionLetter(task.variant) || 'A'} /> : <><i aria-hidden="true" />{task.variant}</>}
                   </span>
                 )}
                 {task.identity && <div className="aid-row"><IdentityMark identity={task.identity} /></div>}

@@ -37,7 +37,6 @@ button.aref:focus-visible { outline: 2px solid var(--accent); outline-offset: 2p
   width: 1.6em;
   height: 1.6em;
   padding: 0;
-  margin-right: .28em;
   box-sizing: border-box;
   border-radius: 50%;
   border: .09em solid var(--accent, var(--ink));
@@ -50,7 +49,8 @@ button.aref:focus-visible { outline: 2px solid var(--accent); outline-offset: 2p
 }
 .vsign[data-v="B"] { background: var(--paper, #fff); color: var(--accent-text, var(--ink)); }
 .vsign:not([data-v="A"]):not([data-v="B"]) { background: var(--paper, #fff); color: var(--accent-text, var(--ink)); box-shadow: inset 0 0 0 .12em var(--paper, #fff), inset 0 0 0 .2em var(--accent, var(--ink)); }
-.ver-badge .vsign { font-size: 1.05em; margin: 0 .1em 0 -.2em; letter-spacing: 0; }
+.vname { white-space: nowrap; }
+.ver-badge .vsign { font-size: 1.05em; letter-spacing: 0; }
 
 /* The identity above a task heading. */
 .aid-mark {

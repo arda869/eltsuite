@@ -825,7 +825,7 @@ export function CompareCards({ compare, onWho }: { compare: NonNullable<LiveStat
           <div className="rm-big">{a.text || 'No answer'}</div>
           {a.who.map((w, j) => (
             <div className="rm-whose" key={j}>
-              <Sheet n={w.sheet} /><span className="g">{w.sheet !== null ? `Learner ${letterOf(w.sheet)}` : `Learner ${j + 1}`}</span>
+              <span className="g">{w.sheet !== null ? 'Learner' : `Learner ${j + 1}`}</span><Sheet n={w.sheet} />
               {w.name ? <b>{w.name}</b> : onWho ? null : <span className="rm-soft">?</span>}
               {onWho && <Btn size="bar" icon={w.name ? undefined : 'eye'} aria-label={`${w.name ? 'Hide' : 'Show'} who learner ${j + 1} of the ${i ? 'second' : 'first'} answer is`} onClick={() => onWho(i, j)}>{w.name ? 'Hide' : 'Show'}</Btn>}
             </div>
