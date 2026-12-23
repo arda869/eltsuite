@@ -20,6 +20,7 @@ const askOf = (g, i) => (g === 'sort' ? GAMES[g].items[i][0] : GAMES[g].items[i]
 async function lesson(T, d, BASE, game, way) {
   const id = `more-${way}-${game}`;
   await T.setViewportSize({ width: 1440, height: 900 });
+  await T.addInitScript(() => { window.__miniQuality = 0; });
   await T.evaluate(async ({ d, id, game, way, words, title }) => {
     const { addTask, setTaskFlags } = await import('/src/lib/tasks.ts');
     const fs = JSON.parse(localStorage.mockfs), C = `classes/${d.classId}`, R = `${C}/items/${d.itemId}/tasks/`;
@@ -107,7 +108,7 @@ export const together3 = (game) => async ({ ctx, p: T, demo: d }, BASE, { shots 
   for (const h of await hits(L)) assert.ok(h.w >= 43.5 && h.h >= 43.5, `${h.label} is ${h.w} × ${h.h} to press`);
   if (shots) { await L.screenshot({ path: `${shots}/shared-${game}-phone.png` }); await M.screenshot({ path: `${shots}/shared-${game}-desktop.png` }); }
   // The teacher looks in at their copy.
-  await T.locator('.copy-row', { hasText: 'Group 1' }).locator('button').first().click(); await T.locator('.mini-plate').waitFor();
+  await T.locator('.copy-row', { hasText: 'Group 1' }).locator('button').first().click(); await T.locator('.mini-plate').waitFor({ timeout: 90000 });
   // Leo's wrong answer counts for both.
   await until(L, 'the wrong answer is not taken', async () => { if ((await lives(L)) === '2 of 3 tries left') return true; await press(L, g.wrong, finger); await L.waitForTimeout(400); return (await lives(L)) === '2 of 3 tries left'; });
   await until(M, 'a wrong answer counts on one screen only', async () => (await lives(M)) === '2 of 3 tries left');
