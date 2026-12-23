@@ -377,9 +377,14 @@ export async function cleanScan(s, base, axe, found) {
   await p.locator('.ocr-word').first().waitFor({ timeout: 120000 });
   const now = await info(); assert.equal(now.pages, was.pages); assert.notEqual(now.sum, was.sum);
   assert.deepEqual(sent, [], 'the page is sent nowhere');
+  // The panel closes when the page is saved, and the buttons above move with it: press Undo once it has.
+  await p.locator('.pds-panel[aria-label="Clean up a scan"]').waitFor({ state: 'detached', timeout: 60000 });
   await p.locator('.qb-i[aria-label^="Undo"]').click();
   // The photo from before is read by itself again, so its words may be back at once: what counts is the file.
-  await p.waitForFunction(() => !document.querySelector('.qb-i[aria-label^="Redo"]').disabled, null, { timeout: 60000 });
+  await p.waitForFunction(() => !document.querySelector('.qb-i[aria-label^="Redo"]').disabled, null, { timeout: 60000 }).catch(async (e) => {
+    const seen = await p.evaluate(() => ({ undoOff: document.querySelector('.qb-i[aria-label^="Undo"]')?.disabled, redoOff: document.querySelector('.qb-i[aria-label^="Redo"]')?.disabled, words: document.querySelectorAll('.ocr-word').length, says: [...document.querySelectorAll('[role="status"], [role="alert"], [role="dialog"]')].map((x) => x.innerText.slice(0, 160)).filter(Boolean) }));
+    throw Error(`Undo didn’t finish: ${JSON.stringify(seen)}, file ${JSON.stringify(await info())}, before ${JSON.stringify(was)}. ${e.message}`);
+  });
   assert.deepEqual(await info(), was, 'Undo brings back the very same file');
   return known(s);
 }
