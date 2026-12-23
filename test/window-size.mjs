@@ -88,7 +88,7 @@ export function openers({ p, B, demo, menu }) {
       for (let i = 0; i < 14; i++) await setDoc(doc({}, `sharedDocs/setsize/cards/c${i}`), { order: i, f: { word: 'word ' + i, meaning: 'its meaning ' + i, example: '' } });
       return 'setsize';
     });
-    await go(`${B}/doc/${set}`); await p.locator('.fl-tools').waitFor({ timeout: 30000 }); await menu(top, item); if (sub) await p.getByRole('menuitem', { name: sub }).last().click(); await wn().waitFor(); return wn();
+    await go(`${B}/doc/${set}`); await p.locator('.fl-tools').waitFor({ timeout: 30000 }); if (p.viewportSize().width < 700) { await p.getByRole('menuitem', { name: 'Menu', exact: true }).or(p.getByRole('button', { name: 'Menu', exact: true })).first().click(); await p.getByRole('menuitem', { name: top, exact: true }).last().click(); await p.getByRole('menuitem', { name: item }).last().click(); } else await menu(top, item); if (sub) await p.getByRole('menuitem', { name: sub }).last().click(); await wn().waitFor(); return wn();
   };
   return {
     'Add to the task': () => add(),
