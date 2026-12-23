@@ -42,6 +42,10 @@ export type WorldApi = {
   sound: (name: Sound) => void;
   // What the learner did with the word being shown. `change` has been called by the time one of these comes back.
   right: () => void; wrong: (said: string) => void; placed: (parts: number) => void;
+  /** One part is put right, by its place in `steps`, in a game where they go in any order: `mark.f` has a bit for each. */
+  mended: (part: number) => void;
+  /** Reads this aloud: the game's recording of it, or the device's own voice. False when it couldn't, or sound is off. */
+  read: (text: string) => Promise<boolean>;
   /** The runner was caught. */
   caught: () => void;
   /** Something people steer together goes another way now: `v` is plain data. It comes back in `steer`. */

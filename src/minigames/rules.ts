@@ -15,7 +15,7 @@ export * from './spell';
 /** One word. r: right. x: given up (no tries left). o: lost to the game's own hurry (with x). n: wrong tries. h: times caught (Maze run). w: what was chosen
  * or typed when it was wrong, in order, and y: who by. u: who got it right. p: parts of the answer in place so far
  * (kinds.ts, steps). t: when it was over, in game seconds. Nothing is ever undefined: the play is saved with the answers. */
-export type MiniMark = { r?: 1; x?: 1; o?: 1; n?: number; h?: number; w?: string[]; y?: string[]; u?: string; p?: number; t?: number };
+export type MiniMark = { r?: 1; x?: 1; o?: 1; n?: number; h?: number; w?: string[]; y?: string[]; u?: string; p?: number; f?: number; t?: number };
 /** Where something people steer together is going (the runner in Maze run). t: said at this game second. u: by whom.
  * v: whatever the world needs, plain data only. The newest one counts, whoever gave it. */
 export type MiniSteer = { t: number; u: string; v: unknown };
@@ -30,6 +30,8 @@ export const newPlay = (seed: string, now: number, before?: MiniPlay | null): Mi
   const best = before ? Math.max(before.b ?? 0, rightCount(before)) : 0;
   return { k: seed, go: (before?.go ?? 0) + 1, a: {}, s: now, e: 0, ...(best ? { b: best } : {}) };
 };
+/** What everything in this play is worked out from. */
+export const seedOf = (play: MiniPlay) => `${play.k}:${play.go}`;
 const tenth = (n: number) => Math.round(n * 10) / 10;
 /** Game seconds at this server time: the same on every screen, and still while the game is paused. */
 export const gameTime = (play: MiniPlay, now: number) => Math.max(0, ((play.z ?? now) - play.s) / 1000);
@@ -38,7 +40,7 @@ export function goOn(play: MiniPlay, now: number): MiniPlay { if (!play.z) retur
 /** Someone comes back to a game nobody was in: it goes on from where it was, not from where it would be by now. */
 export const pickUp = (play: MiniPlay, now: number): MiniPlay => (play.d ? play : { ...play, s: now - play.e * 1000, z: now });
 
-export const wordsOf = (game: MiniGame): MiniItem[] => playable(game.items ?? []);
+export const wordsOf = (game: MiniGame): MiniItem[] => playable(game.items ?? [], game.game);
 export const orderOf = (game: MiniGame, play: MiniPlay): number[] => {
   const all = wordsOf(game).map((_, i) => i);
   return game.settings.shuffle ? mix(all, `${play.k}:${play.go}`) : all;
@@ -96,7 +98,10 @@ export function tidy(game: MiniGame, play: MiniPlay, g: number): MiniPlay {
   const i = currentWord(game, play);
   if (i === null) return { ...play, d: 1 };
   if (livesLeft(game, play, i) === 0) return settle(game, put(play, i, { x: 1, t: tenth(g) }), g);
-  const m = momentOf(game, play, g), ends = m && !m.ended ? rushEnds(game, play, m.i) : null;
+  const m = momentOf(game, play, g), done = m && !m.ended ? kindOf(game.game).ends?.(seedOf(play), m.i) : undefined;
+  // The same second on every screen, whichever of them notices.
+  if (done !== undefined && g >= m!.from + done) return answerRight(game, play, m!.i, m!.from + done);
+  const ends = m && !m.ended ? rushEnds(game, play, m.i) : null;
   return ends !== null && g >= m!.from + ends ? settle(game, put(play, m!.i, { x: 1, o: 1, t: tenth(g) }), g) : timeUp(game, play, g);
 }
 /** How long after it began the game's own hurry ends this word, or null when nothing does. */
@@ -105,6 +110,12 @@ export function rushEnds(game: MiniGame, play: MiniPlay, i: number): number | nu
   return rush && game.settings.rush !== false ? rush.ends(wordsOf(game)[i], markOf(play, i).p ?? 0) : null;
 }
 export const lettersPlaced = (play: MiniPlay, i: number, p: number, g: number): MiniPlay => (open(play, i) && (markOf(play, i).p ?? 0) < p ? { ...put(play, i, { p }), e: tenth(g) } : play);
+const bits = (f: number) => { let n = 0; for (; f; f >>= 1) n += f & 1; return n; };
+/** One part put right, in a game where they go in any order. */
+export function partMended(play: MiniPlay, i: number, part: number, g: number): MiniPlay {
+  const f = markOf(play, i).f ?? 0, next = f | (1 << part);
+  return open(play, i) && next !== f ? { ...put(play, i, { f: next, p: bits(next) }), e: tenth(g) } : play;
+}
 export const steered = (play: MiniPlay, v: unknown, g: number, by = ''): MiniPlay => (play.d ? play : { ...play, e: tenth(g), m: { t: Math.round(g * 1000) / 1000, u: by, v } });
 /** Out of time: any screen may notice, and it only counts once. */
 export const timeUp = (game: MiniGame, play: MiniPlay, g: number): MiniPlay => (!play.d && game.settings.time && g >= game.settings.time ? { ...play, e: game.settings.time, d: 1 } : play);
@@ -115,7 +126,8 @@ export const HOLD = { right: 2, missed: 3.2 };
  * null: the result. */
 export function momentOf(game: MiniGame, play: MiniPlay, g: number): { i: number; from: number; ended: boolean } | null {
   let last: { i: number; t: number; hold: number } | null = null, before = 0;
-  const ends = Object.entries(play.a).filter(([, m]) => closed(m)).map(([i, m]) => ({ i: Number(i), t: m.t ?? 0, hold: m.r ? HOLD.right : HOLD.missed })).sort((a, b) => a.t - b.t);
+  const words = wordsOf(game), more = (i: number) => (words[i] ? kindOf(game.game).hold(words[i]) : 0);
+  const ends = Object.entries(play.a).filter(([, m]) => closed(m)).map(([i, m]) => ({ i: Number(i), t: m.t ?? 0, hold: (m.r ? HOLD.right : HOLD.missed) + more(Number(i)) })).sort((a, b) => a.t - b.t);
   for (const e of ends) { if (last) before = last.t + last.hold; last = e; }
   if (last && (g < last.t + last.hold && !(play.d && play.e > last.t + last.hold))) return { i: last.i, from: before, ended: true };
   const i = currentWord(game, play);
@@ -139,6 +151,7 @@ export function mergePlays(base: MiniPlay | null, mine: MiniPlay, theirs: MiniPl
     }
     if (m.o && (now.p ?? 0) === (was.p ?? 0)) { next.x = 1; next.o = 1; next.t = m.t ?? 0; }
     if (m.p || now.p) next.p = Math.max(m.p ?? 0, now.p ?? 0);
+    if (m.f || now.f) { next.f = (m.f ?? 0) | (now.f ?? 0); next.p = bits(next.f); }
     // Every screen sees the runner caught: once is once.
     if (m.h || now.h) next.h = Math.max(m.h ?? 0, now.h ?? 0);
     if (m.r) { delete next.x; delete next.o; next.r = 1; next.t = m.t ?? 0; if (m.u) next.u = m.u; }
@@ -158,7 +171,7 @@ export function missedWords(game: MiniGame, play: MiniPlay): MiniItem[] {
   return wordsOf(game).filter((_, i) => { const m = markOf(play, i); return !m.r || !!m.n; });
 }
 export function resultOf(game: MiniGame, play: MiniPlay): MiniResult {
-  return { score: scoreOf(play), right: rightCount(play), total: wordsOf(game).length, seconds: Math.round(play.e), missed: missedWords(game, play).map((x) => x.w) };
+  return { score: scoreOf(play), right: rightCount(play), total: wordsOf(game).length, seconds: Math.round(play.e), missed: missedWords(game, play).map(kindOf(game.game).name) };
 }
 
 // Saved with a learner's answers ---------------------------------------------------
@@ -177,7 +190,7 @@ export function rowsOf(game: MiniGame, play: MiniPlay | null): MiniRow[] {
   const words = wordsOf(game), now = play ? currentWord(game, play) : null;
   return (play ? orderOf(game, play) : words.map((_, i) => i)).map((i) => {
     const m = play ? markOf(play, i) : {};
-    return { word: words[i].w, clue: words[i].c, state: m.r ? 'right' : m.x || (play?.d && m.n) ? 'wrong' : i === now ? 'now' : 'waiting', tries: (m.n ?? 0) + (m.r ? 1 : 0), said: m.w ?? [], by: m.u ?? '', saidBy: m.y ?? [], caught: m.h ?? 0, late: !!m.o, placed: m.p ?? 0, parts: kindOf(game.game).steps(words[i]).length };
+    return { word: kindOf(game.game).name(words[i]), clue: words[i].c, state: m.r ? 'right' : m.x || (play?.d && m.n) ? 'wrong' : i === now ? 'now' : 'waiting', tries: (m.n ?? 0) + (m.r ? 1 : 0), said: m.w ?? [], by: m.u ?? '', saidBy: m.y ?? [], caught: m.h ?? 0, late: !!m.o, placed: Math.floor((m.p ?? 0) + 0.01), parts: kindOf(game.game).steps(words[i]).length };
   });
 }
 
@@ -187,7 +200,8 @@ const same = (a: string, b: string) => a.normalize('NFC').toLocaleLowerCase('en'
 /** The right answer and others from the list to choose from, mixed. Never the same answer twice, and never the
  * answer to another item that asks the same thing: it would be right too. */
 export function choicesFor(game: MiniGame, i: number, most: number, seed: string): string[] {
-  const { ask, answer } = kindOf(game.game), words = wordsOf(game), it = words[i], out = [answer(it)];
+  const { ask, answer, among } = kindOf(game.game), words = wordsOf(game), it = words[i], out = [answer(it)];
+  if (among) return among(words, i, seed);
   const alsoRight = words.filter((o) => same(ask(o), ask(it))).map(answer);
   for (const o of mix(words, `${seed}:${i}:others`)) {
     if (out.length >= most) break;
