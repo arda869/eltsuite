@@ -136,7 +136,7 @@ export function DocPage() {
   const others = d ? Object.keys(d.members ?? {}).length : 0;
   // The top-left is the app this file belongs to, as on every screen.
   const home = kind === 'doc' ? { k: 'collab', to: '/collab', name: 'Collab' } : kind === 'pdf' ? { k: 'pdf', to: '/pdf', name: 'PDF' } : kind === 'pd' ? { k: 'files', to: '/reading', name: 'Reading Journal' } : kind === 'lesson' ? { k: 'lessons', to: '/lessons', name: 'Lessons' } : { k: 'files', to: '/my-files', name: 'My Files' };
-  const props = { docKey, title, modes, teacher, me: { uid, name }, classId, mediaSpace: lesson ? classId : 'doc:' + d!.id, display: 'inline' as const, canDownload: true };
+  const props = { docKey, title, modes, teacher, me: { uid, name }, classId, author: d?.ownerName, mediaSpace: lesson ? classId : 'doc:' + d!.id, display: 'inline' as const, canDownload: true };
   // After the path, for anyone but the owner: whose file it is and what they can do with it.
   const note = lesson ? `${qs.get('cn') ? qs.get('cn') + ' · ' : ''}Shared with the class` : !teacher && d ? <span className="dp-sub">{`${d.ownerName}’s ${(KIND_LABEL[kind] ?? 'File').toLowerCase()} · ${ROLES.find((r) => r.k === role)?.label.toLowerCase()}`}</span> : undefined;
   // The page title, large at the top of the canvas, as in Loop.

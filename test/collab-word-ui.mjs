@@ -203,7 +203,8 @@ try {
   const header = d.getByRole('textbox', { name: 'Header', exact: true });
   await header.fill('Unit 4 · Weekend market');
   await shot(d, '5.01-header-on-page');
-  await header.press('Enter');
+  await header.press('Escape');
+  assert.equal(await header.count(), 0, 'Escape goes back to the text');
   await d.locator('.pg-running-header', { hasText: 'Unit 4 · Weekend market' }).first().waitFor();
 
   // 8. The Table menu, with the cursor in the table.

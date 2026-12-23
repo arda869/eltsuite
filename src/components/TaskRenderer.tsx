@@ -1400,7 +1400,7 @@ export function TaskRenderer({ content: contentIn, responses: responsesIn, onCha
       case 'docPageBreak':
         return <div key={key} className="doc-page-break" role="separator" aria-label="Page break"><span>Page break</span></div>;
       case 'docSection':
-        return <section key={key} className="doc-section" data-doc-section="" data-columns={Number(node.attrs?.columns) || 1} data-new-page={node.attrs?.newPage ? '' : undefined} style={{ columnCount: Math.max(1, Math.min(3, Number(node.attrs?.columns) || 1)), columnGap: 24, columnSpan: 'all' }}>{kids()}</section>;
+        return <section key={key} className="doc-section" data-doc-section="" data-columns={Number(node.attrs?.columns) || 1} data-new-page={node.attrs?.newPage ? '' : undefined} data-header-id={node.attrs?.headerId ?? undefined} data-footer-id={node.attrs?.footerId ?? undefined} style={{ columnCount: Math.max(1, Math.min(3, Number(node.attrs?.columns) || 1)), columnGap: 24, columnSpan: 'all' }}>{kids()}</section>;
       case 'subst':
         return <SubstSlot key={key} options={(node.attrs?.options as string[]) ?? []} lines={node.attrs?.lines as SubstLines | undefined} />;
       case 'dictCut':

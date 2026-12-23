@@ -1,0 +1,50 @@
+/* Headers and footers on the page (RunningHeads.tsx) and their panel on the right (RunningPane.tsx). */
+.pg-running { position: absolute; left: 0; right: 0; z-index: 2; pointer-events: none; }
+.pg-hf-edit { position: absolute; left: 0; right: 0; z-index: 4; pointer-events: none; }
+.pg-hf-edit > .pg-hf, .pg-hf-edit .pg-run-quick { pointer-events: auto; }
+/* The document's own type, set close: single lines with no space between paragraphs. */
+.pg-paper .pg-hf { position: absolute; margin: 0; padding: 0; text-align: left; white-space: normal; color: inherit; font-family: var(--pg-font), Georgia, serif; font-size: var(--pg-pt); line-height: 1.25; }
+.pg-paper .pg-hf-measure { position: absolute; top: 0; left: 0; height: 0; overflow: hidden; visibility: hidden; pointer-events: none; }
+.pg-paper .pg-hf-measure > .pg-hf { position: relative; overflow: hidden; }
+.pg-paper .pg-hf :is(.ProseMirror, .task-body) { min-height: 0; margin: 0; padding: 0; font: inherit; line-height: inherit; color: inherit; column-count: 1; }
+.pg-paper .pg-hf .ProseMirror { outline: none; white-space: pre-wrap; }
+.pg-paper .pg-hf :is(p, h1, h2, h3, ul, ol, table, .para, .task-body > *) { margin-block: 0; }
+.pg-paper .pg-hf p { min-height: 1.25em; font-size: inherit; line-height: inherit; }
+.pg-paper .pg-hf table { width: 100%; }
+.pg-paper .pg-hf img { max-width: 100%; }
+.pg-paper .pg-hf .task-img[src^='data:image/svg'] { display: inline-block; height: 28px; width: auto; margin: 0; vertical-align: middle; border: 0; border-radius: 0; }
+.run-tabs { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); }
+.run-field { border-radius: 2px; }
+.pg-hf-edit .run-field { background: color-mix(in srgb, var(--accent, #c8764a) 14%, transparent); }
+.pg-hf-edit .run-field.ProseMirror-selectednode { background: color-mix(in srgb, var(--accent, #c8764a) 34%, transparent); outline: none; }
+.run-field.is-empty { color: var(--muted); font-style: italic; }
+.run-field img { height: 28px; width: auto; vertical-align: middle; }
+/* The dashed line where the header or footer ends, with its name and two buttons. */
+.pg-run-area { position: absolute; left: 0; right: 0; height: 0; border-top: 1px dashed var(--accent, #c8764a); }
+.pg-run-quick { position: absolute; left: 0; right: 0; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 4px 8px; }
+.pg-run-area.header .pg-run-quick { top: 0; }
+.pg-run-area.footer .pg-run-quick { bottom: 0; }
+.pg-run-tag { display: inline-flex; align-items: center; height: 24px; padding: 0 12px; border-radius: 8px; background: var(--accent, #c8764a); color: var(--on-accent, #fff); font: 600 12px/1 var(--sans); white-space: nowrap; }
+.pg-run-acts { display: flex; gap: 8px; }
+.pg-run-acts .btn { height: 30px; min-height: 30px; box-sizing: border-box; background: var(--paper, #fff); box-shadow: 0 4px 12px -8px rgba(0, 0, 0, .4); white-space: nowrap; }
+/* The text waits while you write a header or footer. */
+.pg-paper.pg-running-on .pg-text { opacity: .42; cursor: default; }
+.pg-paper.pg-running-on .pg-text * { cursor: default; }
+@media (prefers-reduced-motion: no-preference) { .pg-text { transition: opacity .15s; } }
+@media print { .pg-running, .pg-hf-edit, .pg-hf-measure { display: none !important; } .pg-paper.pg-running-on .pg-text { opacity: 1; } }
+
+.run-pane { --control-h: 36px; font: 14px var(--sans); color: var(--ink); }
+.run-pane-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 15px; }
+.run-pane > section { display: flex; flex-direction: column; gap: 8px; padding: 12px 0; border-top: 1px solid var(--hair); }
+.run-pane h3 { margin: 0; font: 600 13px var(--sans); color: var(--muted); }
+.run-pane .hint { margin: 0; }
+.run-adds { display: flex; flex-wrap: wrap; gap: 8px; }
+.run-adds .btn { height: 30px; min-height: 30px; box-sizing: border-box; }
+.run-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 36px; }
+.run-row :is(.nsel, .nsel > .sel) { width: 120px; }
+.run-num { position: relative; width: 120px; }
+.run-num input { width: 100%; height: 36px; box-sizing: border-box; padding: 0 36px 0 12px; border: 1px solid var(--hair-strong); border-radius: 8px; background: var(--paper); color: var(--ink); font: 14px var(--sans); }
+.run-num small { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); color: var(--muted); pointer-events: none; }
+.run-check { display: flex; align-items: center; gap: 8px; min-height: 24px; cursor: pointer; }
+.run-end { align-items: stretch; }
+.run-end .btn { justify-content: center; height: 36px; min-height: 36px; box-sizing: border-box; }

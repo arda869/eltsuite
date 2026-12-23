@@ -48,8 +48,9 @@ export function PageSetupDialog({ layout, onApply, onClose, onRunning }: { layou
     onClose();
   };
   const saveDefault = () => {
-    const { header: _h, footer: _f, ...rest } = d;
-    void _h; void _f;
+    // Headers and footers are this document's own words, so they stay out of the default.
+    const { header: _h, footer: _f, headerFirst: _hf, footerFirst: _ff, hfRich: _r, running: _t, runLogo: _l, ...rest } = d;
+    void _h; void _f; void _hf; void _ff; void _r; void _t; void _l;
     try { localStorage.setItem(DEFAULT_KEY, JSON.stringify(rest)); setSaved(true); } catch { /* fine */ }
   };
   // The little page shows the orientation, margins and colour as you change them.
@@ -149,11 +150,8 @@ export function PageSetupDialog({ layout, onApply, onClose, onRunning }: { layou
             <label className="ps-field"><span>Line spacing</span><NSelect className="ps-sel" aria-label="Line spacing" value={d.lineSpacing} onChange={(e) => set({ lineSpacing: Number(e.target.value) })}>{[1, 1.15, 1.5, 2, 2.5, 3].map((n) => <option key={n} value={n}>{n === 1 ? 'Single' : n === 2 ? 'Double' : String(n)}</option>)}</NSelect></label>
             <label className="ps-field"><span>Columns</span><NSelect className="ps-sel" aria-label="Document columns" value={d.columns} onChange={(e) => set({ columns: Number(e.target.value) })}>{[1, 2, 3].map((n) => <option key={n} value={n}>{n}</option>)}</NSelect></label>
             {/* Headers and footers are written on the page itself (Insert → Header and footer).
-                Where the page can't be written on, the two boxes stay. */}
-            {onRunning ? <div className="ps-field ps-wide ps-running"><span>Header and footer</span><button type="button" className="btn" onClick={() => { if (!tooBig) { ok(); onRunning(); } }}>Write them on the page</button></div> : <>
-              <label className="ps-field ps-wide"><span>Header</span><input className="ps-text" maxLength={160} value={d.header} onChange={(e) => set({ header: e.target.value })} placeholder="For example: Unit 4 · B1" /></label>
-              <label className="ps-field ps-wide"><span>Footer</span><input className="ps-text" maxLength={160} value={d.footer} onChange={(e) => set({ footer: e.target.value })} /></label>
-            </>}
+                Only someone editing can write them. */}
+            <div className="ps-field ps-wide ps-running"><span>Header and footer</span>{onRunning ? <button type="button" className="btn" onClick={() => { if (!tooBig) { ok(); onRunning(); } }}>Write them on the page</button> : <p className="ps-note">Change to Editing to write the header and footer.</p>}</div>
             <label className="ps-check"><input type="checkbox" checked={d.pageNumbers} onChange={(e) => set({ pageNumbers: e.target.checked })} />Page numbers</label>
             {d.pageNumbers && <label className="ps-field"><span>Start at</span><input className="ps-num" type="number" min={1} max={9999} value={d.pageNumberStart} onChange={(e) => set({ pageNumberStart: Math.max(1, Math.min(9999, Number(e.target.value) || 1)) })} /></label>}
           </div>,

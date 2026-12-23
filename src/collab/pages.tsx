@@ -1,6 +1,6 @@
 import { NSelect } from '../components/Select';
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
-import { Mark, mergeAttributes, type Editor } from '@tiptap/react';
+import type { Editor } from '@tiptap/react';
 import type * as Y from 'yjs';
 import { useDismiss } from '../lib/useDismiss';
 
@@ -11,7 +11,9 @@ import { useDismiss } from '../lib/useDismiss';
 
 import { LAYOUT_DEFAULT, SIZES, type Layout } from './documentLayout';
 export { LAYOUT_DEFAULT, SIZES, MARGINS, type Layout } from './documentLayout';
-import { footerSlots, marginBoxesCss, marginsOf, runningOf, RUN_FIELDS, type Align } from './documentLayout';
+import { marginsOf } from './documentLayout';
+import { idsAt, marginBoxesCss, NO_IDS, type RunIds } from './running';
+import { FIRST_RUN, RunningLayer, type PageRun, type RunHeads } from './RunningHeads';
 import { PageSetupDialog } from './PageSetup';
 import { Ruler } from './Ruler';
 import { paginate } from './pagination';
@@ -23,28 +25,7 @@ type Repeat = { top: number; left: number; width: number; html: string; maskTop:
 export const PAGE_FONTS = ['Georgia', 'Times New Roman', 'Arial', 'Calibri', 'Verdana', 'Trebuchet MS', 'Garamond', 'Courier New', 'Comic Sans MS', 'Helvetica', 'Palatino', 'Book Antiqua', 'Tahoma', 'Cambria', 'Candara', 'Consolas', 'system-ui'];
 export const PAGE_SIZES_PT = [8, 9, 10, 11, 12, 14, 16, 18, 20, 24, 28, 32, 36, 48];
 
-// Fonts and sizes on part of the text: one mark with both.
-export const FontStyle = Mark.create({
-  name: 'fontStyle',
-  // Outside every other mark, so pronunciation marks (stress dots, the schwa, linking) on bigger text
-  // are sized and placed for that text, not for the page's normal size.
-  priority: 999,
-  addAttributes() {
-    return {
-      family: { default: null, parseHTML: (el) => (el as HTMLElement).style.fontFamily?.replace(/["']/g, '') || null },
-      pt: { default: null, parseHTML: (el) => parseFloat((el as HTMLElement).style.fontSize) || null },
-    };
-  },
-  parseHTML() {
-    return [{ tag: 'span[data-font]' }];
-  },
-  renderHTML({ HTMLAttributes }) {
-    const { family, pt, ...rest } = HTMLAttributes as { family?: string | null; pt?: number | null };
-    const style = [family ? `font-family:'${family}'` : '', pt ? `font-size:${pt}pt` : ''].filter(Boolean).join(';');
-    return ['span', mergeAttributes(rest, { 'data-font': '', style }), 0];
-  },
-});
-export const fontCss = (a?: { family?: string | null; pt?: number | null }) => ({ ...(a?.family ? { fontFamily: `'${a.family}'` } : {}), ...(a?.pt ? { fontSize: `${a.pt}pt` } : {}) });
+export { FontStyle, fontCss } from './fontStyle';
 
 export function useLayout(doc: Y.Doc | undefined) {
   const [l, setL] = useState<Layout>(LAYOUT_DEFAULT);
@@ -126,17 +107,11 @@ export function PageTools({ editor, layout, setLayout, part = 'both', openReques
 
 // A paged document: white sheets of the chosen size, with a line and a page number where each
 // page ends, and the same page size and margins when printed.
-export function Paper({ layout, children, appearance = 'auto', paged = layout.paged, editor, ruler = false, onMargins, onRunning, onTabs, title = '', runningRequest }: { title?: string; editor?:Editor; layout: Layout; children: ReactNode; appearance?: 'auto' | 'white' | 'black'; paged?: boolean; ruler?: boolean; onMargins?: (m: import('./documentLayout').PageMargins) => void; onRunning?: (p: Partial<Layout>) => void; onTabs?: (t: number[]) => void; runningRequest?: { part: 'header' | 'footer'; n: number } }) {
-  const [running, setRunning] = useState<{ page: number; part: 'header' | 'footer' } | null>(null);
-  // The organisation's logo in the header, when chosen. Never ELT Suite's.
-  const [logo, setLogo] = useState('');
-  const [logoDims, setLogoDims] = useState<{ url: string; w: number; h: number } | null>(null);
-  useEffect(() => { if (!layout.runLogo) return; let on = true; void import('../lib/brand').then((m) => m.orgMark()).then((b) => { if (!b) return; if (on) { setLogo(b.dataUrl); setLogoDims({ url: b.dataUrl, w: b.w, h: b.h }); } }).catch(() => {}); return () => { on = false; }; }, [layout.runLogo]);
-  const runFont: React.CSSProperties = { fontWeight: layout.runBold ? 700 : undefined, fontStyle: layout.runItalic ? 'italic' : undefined };
+export function Paper({ layout, children, appearance = 'auto', paged = layout.paged, editor, ruler = false, onMargins, onTabs, hf }: { hf: RunHeads; editor?:Editor; layout: Layout; children: ReactNode; appearance?: 'auto' | 'white' | 'black'; paged?: boolean; ruler?: boolean; onMargins?: (m: import('./documentLayout').PageMargins) => void; onTabs?: (t: number[]) => void }) {
   const ref = useRef<HTMLDivElement>(null);
-  const [pages, setPages] = useState(1);
-  const pagesRef = useRef(1);
-  pagesRef.current = pages;
+  const pages = hf.pages.length;
+  const hfRef = useRef(hf);
+  hfRef.current = hf;
   // Table headings drawn again where a table continues on the next page.
   const [repeated, setRepeated] = useState<Repeat[]>([]);
   const repeatKey = useRef('[]');
@@ -145,23 +120,25 @@ export function Paper({ layout, children, appearance = 'auto', paged = layout.pa
   // Insert → Header or Footer: write it on the page you are looking at.
   const handled = useRef(0);
   useEffect(() => {
-    if (!runningRequest?.n || handled.current === runningRequest.n || !onRunning || !paged) return;
+    const request = hf.request;
+    if (!request || handled.current === request.n || !paged) return;
     const paper = paperRef.current;
     if (!paper) return;
-    handled.current = runningRequest.n;
+    handled.current = request.n;
     const r = paper.getBoundingClientRect(), z = r.height / Math.max(1, paper.offsetHeight);
-    const page = Math.max(0, Math.min(pagesRef.current - 1, Math.floor((window.innerHeight / 3 - r.top) / (stride * z))));
-    setRunning({ page, part: runningRequest.part });
+    const page = Math.max(0, Math.min(pages - 1, Math.floor((window.innerHeight / 3 - r.top) / (stride * z))));
+    hf.start({ page: hf.at?.page ?? page, part: request.part });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [runningRequest?.n, paged, !!onRunning]);
+  }, [hf.request?.n, paged]);
   // Pages open as wide as the space allows (up to 125%), so the page fills the window.
   const [zoomChoice, setZoomChoice] = useState('fill');
   const [available, setAvailable] = useState({ width: 800, height: 650 });
   const base = SIZES.a4;
   const s = layout.orientation === 'landscape' ? { ...base, w: base.h, h: base.w } : base;
   const mg = marginsOf(layout);
-  const m = mg.top;
   const inner = s.h - mg.top - mg.bottom;
+  // The first page's text starts below its header when the header is taller than the margin.
+  const first = hf.box(0, hf.pageRun(0).ids), last = hf.box(pages - 1, hf.pageRun(pages - 1).ids);
   const pageGap=24, stride=s.h+pageGap;
   const fitWidth = available.width / s.w;
   const scale = zoomChoice === 'fit' ? Math.min(fitWidth, available.height / s.h) : zoomChoice === 'fill' ? Math.min(1.25, fitWidth) : Number(zoomChoice) / 100;
@@ -235,12 +212,18 @@ export function Paper({ layout, children, appearance = 'auto', paged = layout.pa
       const scale=Number.parseFloat(getComputedStyle(paper).zoom)||1,top=paper.getBoundingClientRect().top;
       const roots=[...el.querySelectorAll<HTMLElement>('.ProseMirror > *, .cd-view > :not(.task-body), .cd-view > .task-body > *')].filter(b=>b.getClientRects().length>0);
       const repeats:Repeat[]=[];
+      // What each page starts with decides whose header and footer it has, and so how much room is left.
+      const box=hfRef.current.box,sections=[...el.querySelectorAll('.doc-section')];
+      const runAt=(b?:Element|null):PageRun=>{const at=b?.closest('.doc-section');return{ids:b?idsAt(b):NO_IDS,section:at?sections.indexOf(at):-1,own:{header:!!at?.hasAttribute('data-header-id'),footer:!!at?.hasAttribute('data-footer-id')}};};
+      const runs:PageRun[]=[roots.length?runAt(roots[0]):FIRST_RUN];
+      const idsOf=(i:number):RunIds=>(runs[i]??runs[runs.length-1]).ids;
+      const m=(el.getBoundingClientRect().top-top)/scale;
       if((layout.columns||1)>1){
         // Columns: blocks move whole to the next page, as before.
         const blocks=roots.flatMap(b=>b.matches('.studio-form')&&b.offsetHeight>inner?[...b.children].filter(c=>c instanceof HTMLElement) as HTMLElement[]:[b]);
-        for(const block of blocks){const r=block.getBoundingClientRect(),y=(r.top-top)/scale,height=r.height/scale,page=Math.max(0,Math.floor(y/stride)),end=page*stride+s.h-mg.bottom;
+        for(const block of blocks){const r=block.getBoundingClientRect(),y=(r.top-top)/scale,height=r.height/scale,page=Math.max(0,Math.floor(y/stride)),end=page*stride+s.h-box(page,idsOf(page)).bottom;
           const forced=block.matches('.doc-page-break,.doc-section[data-new-page]');
-          if(forced||(height<=inner&&y+height>end)||y>end){const delta=(page+1)*stride+m-y;if(delta>0){originals.set(block,block.style.marginBlockStart);const margin=parseFloat(getComputedStyle(block).marginBlockStart)||0;block.style.marginBlockStart=(margin+delta)+'px';}}
+          if(forced||(height<=inner&&y+height>end)||y>end){while(runs.length<page+1)runs.push(runs[runs.length-1]);runs[page+1]=runAt(block);const delta=(page+1)*stride+box(page+1,idsOf(page+1)).top-y;if(delta>0){originals.set(block,block.style.marginBlockStart);const margin=parseFloat(getComputedStyle(block).marginBlockStart)||0;block.style.marginBlockStart=(margin+delta)+'px';}}
         }
       }else{
         // The same page breaks as Print and the downloads (pagination.ts): keep with next, keep
@@ -248,11 +231,11 @@ export function Paper({ layout, children, appearance = 'auto', paged = layout.pa
         // repeat on each page.
         const paperY=(r:DOMRect)=>({top:(r.top-top)/scale,bottom:(r.bottom-top)/scale});
         const map=mapFlow(roots,(r)=>{const y=paperY(r);return{top:y.top-m,bottom:y.bottom-m};},{lines:true,rows:true});
-        const cuts=paginate(map.total,inner,map.gaps);
+        const cuts=paginate(map.total,(i,gap)=>{const t=gap>=0?map.targets[gap]:null;if(i)runs[i]=t?runAt(t.el):runs[i-1];const b=box(i,idsOf(i));return s.h-b.top-b.bottom;},map.gaps);
         const paperLeft=paper.getBoundingClientRect().left;
         cuts.forEach((cut,k)=>{
           const t=cut.gap>=0?map.targets[cut.gap]:null;if(!t)return;
-          const pageTop=(k+1)*stride+m,want=pageTop+(cut.repeat?.height??0);
+          const pageTop=(k+1)*stride+box(k+1,idsOf(k+1)).top,want=pageTop+(cut.repeat?.height??0);
           if(t.kind==='block')pushBlock(t.el,want-paperY(t.el.getBoundingClientRect()).top);
           else if(t.kind==='row'){
             const rowTop=paperY(t.el.getBoundingClientRect()).top;pushRow(t.el,want-rowTop);
@@ -264,19 +247,21 @@ export function Paper({ layout, children, appearance = 'auto', paged = layout.pa
         });
       }
       const next=JSON.stringify(repeats);if(next!==repeatKey.current){repeatKey.current=next;setRepeated(repeats);}
-      const height=el.offsetHeight+mg.top+mg.bottom;setPages(Math.max(1,Math.ceil((height+pageGap)/stride)));});measuring=false;
+      const count=Math.max(1,Math.ceil((m+el.offsetHeight+box(runs.length-1,idsOf(runs.length-1)).bottom+pageGap-1)/stride));
+      const list=Array.from({length:count},(_,i)=>runs[i]??runs[runs.length-1]);
+      if(JSON.stringify(list)!==JSON.stringify(hfRef.current.pages))hfRef.current.setPages(list);});measuring=false;
     };
     const schedule=()=>{cancelAnimationFrame(frame);frame=requestAnimationFrame(measure);};measure();
     const ro=new ResizeObserver(schedule);ro.observe(el);const mo=new MutationObserver(records=>{if(records.some(r=>r.type!=='attributes'||r.attributeName!=='style'))schedule();});mo.observe(el,{subtree:true,childList:true,characterData:true});
     return()=>{cancelAnimationFrame(frame);ro.disconnect();mo.disconnect();mutate(()=>{restore();clearFlow(el);});};
-  },[m,mg.bottom,inner,s.h,stride,paged,zoom,editor,layout.columns]);
+  },[first.top,mg.top,mg.bottom,inner,s.h,stride,paged,zoom,editor,layout.columns,hf.shape]);
   useEffect(() => {
     if (!paged) return;
     const st = document.createElement('style');
-    st.textContent = `@page { size: ${s.css} ${layout.orientation}; margin: ${mg.top / 96}in ${mg.right / 96}in ${mg.bottom / 96}in ${mg.left / 96}in; } ${marginBoxesCss(layout, { title, logo: logoDims })}`;
+    st.textContent = `@page { size: ${s.css} ${layout.orientation}; margin: ${first.top / 96}in ${mg.right / 96}in ${first.bottom / 96}in ${mg.left / 96}in; } ${marginBoxesCss({ ...layout, running: hf.running }, hf.ctx)}`;
     document.head.appendChild(st);
     return () => st.remove();
-  }, [s.css, m, mg.left, mg.right, mg.bottom, layout.orientation, paged, layout.header, layout.footer, layout.pageNumbers, layout.firstDifferent, layout.headerFirst, layout.footerFirst, layout.numberStyle, layout.numberAlign, layout.headerAlign, layout.runLogo, logoDims, title]);
+  }, [s.css, first.top, first.bottom, mg.left, mg.right, paged, layout, hf.running, hf.ctx]);
   // Where the toolbar ends as you scroll: the ruler and the tabs panel stick below it. The toolbar's height changes as it wraps.
   useEffect(() => {
     const shell = desk.current?.closest<HTMLElement>('.cd');
@@ -296,13 +281,22 @@ export function Paper({ layout, children, appearance = 'auto', paged = layout.pa
     window.addEventListener('resize', set);
     return () => { ro.disconnect(); fold.disconnect(); window.removeEventListener('resize', set); shell.style.removeProperty('--cd-bar-bottom'); };
   }, []);
+  // While a header or footer is being written the text only waits: one click there changes nothing, and
+  // a double-click goes back to it, with the cursor where you clicked.
+  const hold = (e: React.MouseEvent) => { if (hf.at) { e.preventDefault(); e.stopPropagation(); } };
+  const leave = (e: React.MouseEvent) => {
+    if (!hf.at || (e.target as Element).closest('.pg-running, .pg-hf-edit')) return;
+    const at = editor?.view.posAtCoords({ left: e.clientX, top: e.clientY });
+    hf.close();
+    if (at && editor) editor.commands.setTextSelection(at.pos);
+  };
   return (
     <div className={paged ? 'pg-desk' : undefined} ref={desk}>
       <div className={paged ? 'pg-column' : 'pg-flow-column'}>
       {paged && ruler && <Ruler width={s.w} zoom={zoom} margins={mg} onChange={(m2) => onMargins?.(m2)} canEdit={!!onMargins} editor={editor} tabs={layout.tabs} onTabs={onTabs} />}
-      <div ref={paperRef} className={paged ? 'pg-paper' + (running ? ' pg-running-on' : '') : 'pg-flow'} data-paper-theme={appearance} style={paged ? { width: s.w, minHeight: pages * s.h + (pages-1)*pageGap, padding: `${mg.top}px ${mg.right}px ${mg.bottom}px ${mg.left}px`, ...(layout.pageColour && appearance !== 'black' ? { ['--pg-page-colour' as string]: layout.pageColour } : {}), ['--pg-font' as string]: `'${layout.font}'`, ['--pg-pt' as string]: `${layout.pt}pt`, ['--pg-line-height' as string]: layout.lineSpacing, ['--pg-columns' as string]: layout.columns, zoom: zoom / 100 } : undefined}>
+      <div ref={paperRef} onDoubleClick={leave} className={paged ? 'pg-paper' + (hf.at ? ' pg-running-on' : '') : 'pg-flow'} data-paper-theme={appearance} style={paged ? { width: s.w, minHeight: pages * s.h + (pages-1)*pageGap, padding: `${first.top}px ${mg.right}px ${last.bottom}px ${mg.left}px`, ...(layout.pageColour && appearance !== 'black' ? { ['--pg-page-colour' as string]: layout.pageColour } : {}), ['--pg-font' as string]: `'${layout.font}'`, ['--pg-pt' as string]: `${layout.pt}pt`, ['--pg-line-height' as string]: layout.lineSpacing, ['--pg-columns' as string]: layout.columns, zoom: zoom / 100 } : undefined}>
         {paged&&Array.from({length:pages},(_,i)=><div key={'sheet-'+i} className="pg-sheet" aria-hidden="true" style={{top:i*stride,height:s.h}}/>)}
-        <div ref={ref} className={paged ? 'pg-text' : undefined}>
+        <div ref={ref} className={paged ? 'pg-text' : undefined} onMouseDownCapture={hold}>
           {children}
         </div>
         {paged && repeated.map((r, i) => (
@@ -316,51 +310,7 @@ export function Paper({ layout, children, appearance = 'auto', paged = layout.pa
             <span>Page {i + 2}</span>
           </span>
         ))}
-        {paged && Array.from({ length: pages }, (_, i) => {
-          const r = runningOf(layout, i, pages, { title });
-          const first = i === 0 && !!layout.firstDifferent;
-          const edit = (part: 'header' | 'footer') => onRunning && setRunning({ page: i, part });
-          const foot = footerSlots(r);
-          const logoAt = r.headerAlign === 'right' ? 'l' : 'r';
-          return (
-            <div key={'running-' + i} className="pg-running">
-              {/* Double-click the top or bottom margin to write the header or footer there. */}
-              <span className={'pg-run-zone top' + (onRunning ? ' editable' : '')} style={{ top: i * stride, height: mg.top, left: 0, right: 0 }} onDoubleClick={() => edit('header')} title={onRunning ? 'Double-click to edit the header' : undefined} />
-              <span className={'pg-run-zone bottom' + (onRunning ? ' editable' : '')} style={{ top: i * stride + s.h - mg.bottom, height: mg.bottom, left: 0, right: 0 }} onDoubleClick={() => edit('footer')} title={onRunning ? 'Double-click to edit the footer' : undefined} />
-              {(r.header || (layout.runLogo && logo)) && (
-                <span className="pg-running-header pg-run-row" aria-hidden="true" style={{ ...runFont, top: i * stride + Math.max(12, mg.top / 2 - 11), left: mg.left, right: mg.right, ...(running?.page === i && running.part === 'header' ? { visibility: 'hidden' } : {}) }}>
-                  {(['left', 'center', 'right'] as const).map((side) => (
-                    <span key={side} className={side[0]}>
-                      {r.headerAlign === side ? r.header : ''}
-                      {layout.runLogo && logo && side[0] === logoAt && <img className="pg-run-logo" src={logo} alt="" />}
-                    </span>
-                  ))}
-                </span>
-              )}
-              {(r.footer || r.number) && (
-                <span className="pg-running-footer pg-run-row" aria-hidden="true" style={{ ...runFont, top: i * stride + s.h - Math.max(26, mg.bottom / 2 + 9), left: mg.left, right: mg.right, ...(running?.page === i && running.part === 'footer' ? { visibility: 'hidden' } : {}) }}>
-                  <span className="l">{foot.left}</span>
-                  <span className="c">{foot.center}</span>
-                  <span className="r">{foot.right}</span>
-                </span>
-              )}
-              {running?.page === i && onRunning && (
-                <RunningEditor
-                  key={running.part + i}
-                  layout={layout}
-                  part={running.part}
-                  first={first}
-                  font={runFont}
-                  line={{ top: running.part === 'header' ? i * stride + Math.max(12, mg.top / 2 - 11) : i * stride + s.h - Math.max(26, mg.bottom / 2 + 9), left: mg.left, right: mg.right }}
-                  edge={running.part === 'header' ? i * stride + mg.top : i * stride + s.h - mg.bottom}
-                  zoom={zoom}
-                  onChange={onRunning}
-                  onClose={() => { setRunning(null); editor?.commands.focus(); }}
-                />
-              )}
-            </div>
-          );
-        })}
+        {paged && <RunningLayer hf={hf} stride={stride} size={s} side={mg} zoom={zoom} />}
       </div>
       </div>
       {paged && <div className="pg-zoom" role="group" aria-label="Document zoom">
@@ -374,123 +324,5 @@ export function Paper({ layout, children, appearance = 'auto', paged = layout.pa
         </NSelect>
       </div>}
     </div>
-  );
-}
-
-// Writing a header or footer on the page itself, in its place and its own type, as in Word: the
-// text of the page fades while you write, the fields (title, date, page number) are chips you can
-// place anywhere in the line, and a compact strip under it holds the options. Enter or Done keeps
-// it; Escape leaves it as it was.
-const FIELD_LABEL: Record<string, string> = Object.fromEntries(RUN_FIELDS.map((f) => [f.k, f.label]));
-const escText = (t: string) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-const chipHtml = (k: string) => `<span class="pg-field" contenteditable="false" data-field="${k}">${FIELD_LABEL[k]}</span>`;
-export const runHtml = (t: string) => t.split(/(\{(?:title|date|page|pages)\})/).map((part) => (FIELD_LABEL[part] ? chipHtml(part) : escText(part))).join('');
-export function runText(el: HTMLElement): string {
-  let out = '';
-  const walk = (n: globalThis.Node) => {
-    if (n.nodeType === 3) out += n.textContent ?? '';
-    else if (n instanceof HTMLElement) { if (n.dataset.field) out += n.dataset.field; else if (n.tagName === 'BR') out += ' '; else n.childNodes.forEach(walk); }
-  };
-  el.childNodes.forEach(walk);
-  return out.replace(/\u00a0/g, ' ').replace(/[\r\n]+/g, ' ').slice(0, 160);
-}
-function RunningEditor({ layout, part, first, font, line, edge, zoom, onChange, onClose }: { layout: Layout; part: 'header' | 'footer'; first: boolean; font: React.CSSProperties; line: { top: number; left: number; right: number }; edge: number; zoom: number; onChange: (p: Partial<Layout>) => void; onClose: () => void }) {
-  const key = (first ? (part === 'header' ? 'headerFirst' : 'footerFirst') : part) as 'header' | 'footer' | 'headerFirst' | 'footerFirst';
-  const alignKey = part === 'header' ? 'headerAlign' : 'footerAlign';
-  const was = String(layout[key] ?? '');
-  const text = useRef<HTMLDivElement>(null);
-  const strip = useRef<HTMLDivElement>(null);
-  const caret = useRef<Range | null>(null);
-  const done = useRef(false);
-  const label = `${first ? 'First page ' + part : part === 'header' ? 'Header' : 'Footer'}`;
-  // The options keep their usual size whatever the page zoom is.
-  const k = zoom / 100;
-  const save = () => { if (done.current) return; done.current = true; const t = text.current ? runText(text.current) : was; if (t !== was) onChange({ [key]: t }); onClose(); };
-  const cancel = () => { done.current = true; onClose(); };
-  useEffect(() => {
-    const el = text.current;
-    if (!el) return;
-    el.innerHTML = runHtml(was);
-    el.focus();
-    const r = document.createRange(); r.selectNodeContents(el); r.collapse(false);
-    const sel = window.getSelection(); sel?.removeAllRanges(); sel?.addRange(r); caret.current = r.cloneRange();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-  useEffect(() => {
-    const away = (e: MouseEvent) => {
-      const t = e.target as HTMLElement;
-      if (text.current?.contains(t) || strip.current?.contains(t) || t.closest?.('.sel-list, .pg-run-zone')) return;
-      save();
-    };
-    document.addEventListener('mousedown', away);
-    return () => document.removeEventListener('mousedown', away);
-  });
-  const keep = () => { const sel = window.getSelection(); if (sel?.rangeCount && text.current?.contains(sel.anchorNode)) caret.current = sel.getRangeAt(0).cloneRange(); };
-  // Text or a field goes in where the cursor was.
-  const insert = (node: globalThis.Node) => {
-    const el = text.current;
-    if (!el) return;
-    el.focus();
-    const r = caret.current && el.contains(caret.current.startContainer) ? caret.current : (() => { const x = document.createRange(); x.selectNodeContents(el); x.collapse(false); return x; })();
-    r.deleteContents(); r.insertNode(node); r.setStartAfter(node); r.collapse(true);
-    const sel = window.getSelection(); sel?.removeAllRanges(); sel?.addRange(r); caret.current = r.cloneRange();
-  };
-  const addField = (k: string) => { const t = document.createElement('template'); t.innerHTML = chipHtml(k); insert(t.content.firstChild!); };
-  const align = (layout[alignKey] ?? 'center') as Align;
-  const icon = (a: Align) => <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">{a === 'left' ? <path d="M4 6h16M4 10h10M4 14h16M4 18h10" /> : a === 'center' ? <path d="M4 6h16M7 10h10M4 14h16M7 18h10" /> : <path d="M4 6h16M10 10h10M4 14h16M10 18h10" />}</svg>;
-  return (
-    <>
-      <span className={'pg-run-area ' + part} style={{ top: edge }} aria-hidden="true"><span className="pg-run-tag">{label}</span></span>
-      <div
-        ref={text}
-        className={'pg-run-text pg-run-row-edit ' + part}
-        role="textbox"
-        aria-label={label}
-        aria-multiline="false"
-        contentEditable
-        suppressContentEditableWarning
-        spellCheck
-        style={{ ...font, top: line.top, left: line.left, right: line.right, textAlign: align === 'center' ? 'center' : align }}
-        onKeyUp={keep}
-        onMouseUp={keep}
-        onInput={keep}
-        onBlur={keep}
-        onKeyDown={(e) => { e.stopPropagation(); if (e.key === 'Enter') { e.preventDefault(); save(); } else if (e.key === 'Escape') { e.preventDefault(); cancel(); } }}
-        onPaste={(e) => { e.preventDefault(); const t = e.clipboardData.getData('text/plain').replace(/\s+/g, ' '); if (t) insert(document.createTextNode(t)); }}
-        onDrop={(e) => e.preventDefault()}
-      />
-      <div ref={strip} className={'pg-run-bar ' + part} role="toolbar" aria-label={`${label} options`} style={{ zoom: 1 / k, top: (part === 'header' ? line.top + 26 : line.top - 8) * k, left: Math.max(8, line.left - 8) * k, right: 8 * k, ...(part === 'footer' ? { transform: 'translateY(-100%)' } : {}) }} onMouseDown={(e) => { if (!(e.target as HTMLElement).closest('input, .nsel, select')) e.preventDefault(); }} onKeyDown={(e) => { e.stopPropagation(); if (e.key === 'Escape') cancel(); }}>
-        <NSelect className="pg-run-sel" aria-label="Add a field" value="" onChange={(e) => e.target.value && addField(e.target.value)}>
-          <option value="">Add a field…</option>
-          {RUN_FIELDS.map((f) => <option key={f.k} value={f.k}>{f.label}</option>)}
-        </NSelect>
-        <span className="pg-run-seg" role="group" aria-label={`Place the ${part}`}>
-          {(['left', 'center', 'right'] as const).map((a) => <button key={a} type="button" className={'pg-run-ic' + (align === a ? ' on' : '')} aria-pressed={align === a} aria-label={a === 'center' ? 'Centre' : a[0].toUpperCase() + a.slice(1)} data-tip={a === 'center' ? 'Centre' : a[0].toUpperCase() + a.slice(1)} onClick={() => onChange({ [alignKey]: a })}>{icon(a)}</button>)}
-        </span>
-        <span className="pg-run-seg" role="group" aria-label="Text style">
-          <button type="button" className={'pg-run-ic' + (layout.runBold ? ' on' : '')} aria-pressed={!!layout.runBold} aria-label="Bold" data-tip="Bold" onClick={() => onChange({ runBold: !layout.runBold })}><b>B</b></button>
-          <button type="button" className={'pg-run-ic' + (layout.runItalic ? ' on' : '')} aria-pressed={!!layout.runItalic} aria-label="Italic" data-tip="Italic" onClick={() => onChange({ runItalic: !layout.runItalic })}><i style={{ fontFamily: 'Georgia, serif' }}>I</i></button>
-        </span>
-        {part === 'header' && <label className="pg-run-check"><input type="checkbox" checked={!!layout.runLogo} onChange={(e) => onChange({ runLogo: e.target.checked })} />Organisation logo</label>}
-        <label className="pg-run-check"><input type="checkbox" checked={!!layout.firstDifferent} onChange={(e) => onChange({ firstDifferent: e.target.checked })} />Different first page</label>
-        <NSelect className="pg-run-sel" aria-label="Page numbers" value={layout.pageNumbers ? layout.numberStyle ?? 'n' : 'off'} onChange={(e) => onChange(e.target.value === 'off' ? { pageNumbers: false } : { pageNumbers: true, numberStyle: e.target.value as 'n' | 'page' | 'of' })}>
-          <option value="off">No page numbers</option>
-          <option value="n">3</option>
-          <option value="page">Page 3</option>
-          <option value="of">3 of 8</option>
-        </NSelect>
-        {layout.pageNumbers && (
-          <>
-            <NSelect className="pg-run-sel" aria-label="Page number position" value={layout.numberAlign ?? 'center'} onChange={(e) => onChange({ numberAlign: e.target.value as Align })}>
-              <option value="left">Number on the left</option>
-              <option value="center">Number in the centre</option>
-              <option value="right">Number on the right</option>
-            </NSelect>
-            <label className="pg-run-check">Start at<input type="number" className="pg-run-num" min={0} max={999} value={layout.pageNumberStart || 1} onChange={(e) => onChange({ pageNumberStart: Math.max(0, Math.min(999, Math.round(Number(e.target.value) || 0))) })} aria-label="First page number" /></label>
-          </>
-        )}
-        <button type="button" className="btn small-btn primary" onClick={save}>Done</button>
-      </div>
-    </>
   );
 }

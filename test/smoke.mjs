@@ -6282,12 +6282,12 @@ const J = {
     await menuPick(d, 'Insert', 'Header and footer', 'Header');
     const header = d.getByRole('textbox', { name: 'Header', exact: true });
     await header.fill('Research notes');
-    await header.press('Enter');
+    await header.press('Escape');
     await see(d, '.pg-running-header:has-text("Research notes")', 'the page header');
     await menuPick(d, 'Insert', 'Header and footer', 'Footer');
     const footer = d.getByRole('textbox', { name: 'Footer', exact: true });
     await footer.fill('Seminar');
-    await footer.press('Enter');
+    await footer.press('Escape');
     await see(d, '.pg-running-footer:has-text("Seminar")', 'the page footer');
     await d.getByRole('menuitem', { name: 'File', exact: true }).click();
     await d.getByRole('menuitem', { name: 'Version history…', exact: true }).click();
