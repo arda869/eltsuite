@@ -88,6 +88,7 @@ try {
 
   // 2. The download asks what to keep when there is something to keep.
   const pick = async (page, top, ...path) => {
+    const one = page.locator('.document-menu-one'); if (await one.isVisible()) { await one.click(); for (const name of [top, ...path]) await page.getByRole('menuitem', { name, exact: true }).last().click(); return; } // on a phone the menus are in one
     await page.getByRole('menuitem', { name: top, exact: true }).click();
     for (const [i, name] of path.entries()) { const m = page.locator('.document-menu-popup').last(); await m.getByRole('menuitem', typeof name === 'string' ? { name, exact: true } : { name }).click(); if (i < path.length - 1) await page.locator('.document-submenu').nth(i).waitFor(); }
   };
@@ -107,6 +108,30 @@ try {
   f = await got(d, () => win.getByRole('button', { name: 'Download', exact: true }).click());
   assert.doesNotMatch(inWord(f.bytes), /too hard|Marta|goed|<w:ins |<w:del /, 'a clean copy');
   say('the download keeps comments and suggestions, or leaves them all out');
+  // A learner who can only read gets a clean copy, with no question; one who can comment may keep them.
+  for (const role of ['view', 'comment']) {
+    await d.evaluate(([id, role]) => {
+      const fs = JSON.parse(localStorage.getItem('mockfs')), who = Object.keys(fs).find((k) => /^users\/[^/]+$/.test(k) && fs[k].role === 'learner').split('/')[1];
+      Object.assign(fs['sharedDocs/' + id], { members: { [who]: { role, name: 'Learner', kind: 'learner' } }, memberIds: [who] });
+      localStorage.setItem('mockfs', JSON.stringify(fs)); localStorage.setItem('testlearner', who);
+    }, [id, role]);
+    const l = watch(await ctx.newPage());
+    await l.addInitScript(() => sessionStorage.setItem('mockuid', localStorage.getItem('testlearner')));
+    await l.goto(`${base}/doc/${id}`); await l.waitForFunction(() => /Before you read/.test(document.querySelector('.ProseMirror')?.innerText ?? ''), null, { timeout: 120000 });
+    await l.waitForTimeout(800); await shot('learner-' + role, l);
+    assert.equal(await l.getByRole('menuitem', { name: 'Tools', exact: true }).count() && await (async () => { await l.getByRole('menuitem', { name: 'Tools', exact: true }).click(); const n = await l.getByRole('menuitem', { name: 'Compare documents…' }).count(); await l.keyboard.press('Escape'); return n; })(), 0, 'Compare is for teachers');
+    const own = l.getByRole('dialog', { name: 'Download' });
+    if (role === 'view') f = await got(l, () => pick(l, 'File', 'Download', 'Word document (.docx)'));
+    else {
+      await pick(l, 'File', 'Download', 'Word document (.docx)'); await own.waitFor();
+      assert.ok(await own.getByRole('radio', { name: /A clean copy/ }).isChecked(), 'a learner starts with a clean copy');
+      f = await got(l, () => own.getByRole('button', { name: 'Download', exact: true }).click());
+    }
+    assert.doesNotMatch(inWord(f.bytes), /too hard|Marta|goed|<w:ins |<w:del /, role + ': clean');
+    if (role === 'view') { await pick(l, 'File', 'Download', 'With a password…'); await own.waitFor(); assert.equal(await own.getByRole('radio', { name: /Keep them/ }).count(), 0, 'nothing to keep is offered'); }
+    await l.close();
+  }
+  say('a learner who can only read gets a clean copy');
 
   // 3. A password on a Word file and on a PDF: typed twice, never kept, and the file is locked.
   await pick(d, 'File', 'Download', 'With a password…');

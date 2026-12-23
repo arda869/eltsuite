@@ -606,8 +606,8 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
       console.error(e);
     }
   };
-  // A Word file can keep comments and suggestions, for people who may see them here (word/DownloadWindow.tsx).
-  const mayReview = !!teacher || allowed.some((m) => m !== 'view');
+  // A Word file can keep comments and suggestions, for people who can comment here (word/DownloadWindow.tsx).
+  const mayReview = allowed.some((m) => m !== 'view');
   const reviewOf = (json: JSONContent): Review | null => { const r = mayReview ? reviewIn(json, threads) : null; return r && (r.comments || r.suggestions) ? r : null; };
   const wordFile = (json: JSONContent, name: string, keep: boolean, password = '', o: ExportOpts = { ...EXPORT_DEFAULT, author: author0, space: mediaSpace || classId, layout: fullLayout }) => downloadDocx(json, name, exportForRole({ ...o, style: citeStyle, review: keep ? { threads } : undefined }, !!teacher, mayReview), password);
   const downloadWord = (json: JSONContent, name: string) => { const review = reviewOf(json); if (review) setFileFor({ doc: json, name, review }); else void wordFile(json, name, false); };

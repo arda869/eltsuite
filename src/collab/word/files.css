@@ -25,3 +25,4 @@
 .wf-row.on { background: var(--tint); }
 .wf-first, .wf-win .wf-wrong { margin: 0; }
 .wf-done { margin: 0; font: 15px/1.6 var(--sans); } .wf-done ul { padding-left: 20px; }
+:root[data-theme='dark'] :is(.sg-ins, .sg-del) { color: color-mix(in srgb, var(--sg) 45%, #fff); }
