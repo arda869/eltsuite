@@ -87,6 +87,8 @@ function BlockView({ node, editor, getPos }: NodeViewProps) {
   const tool = editable ? store.tool : 'select';
   const down = (e: React.PointerEvent<HTMLDivElement>) => {
     if (e.pointerType === 'pen' && !penUsed) { penUsed = true; window.dispatchEvent(new CustomEvent(PEN_USED)); }
+    // The tool as it is now: on a busy computer the click can come before the page is drawn with the tool just chosen.
+    const tool = editable ? pdfStore(editor).tool : 'select';
     if (!editable || tool === 'select' || tool === 'edit' || e.button !== 0) return;
     if (e.pointerType === 'touch' && (tool === 'draw' || tool === 'erase' || tool === 'mark') && (penUsed || !e.isPrimary)) return moveByFinger(e);
     if ((e.target as HTMLElement).closest('.pdf-box, .pdf-mark, .pdf-tools')) return;
