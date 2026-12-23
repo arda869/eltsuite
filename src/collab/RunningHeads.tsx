@@ -32,7 +32,7 @@ import './running.css';
 // shows it as you write, for everyone. Its settings are in the panel on the right (RunningPane.tsx).
 
 // Where each page starts: which section's header and footer it shows, and the section it is in.
-export type PageRun = { ids: RunIds; section: number; own: { header: boolean; footer: boolean } };
+export type PageRun = { ids: RunIds; section: number; own: { header: boolean; footer: boolean }; /** A block too tall for its page is in this margin. */ under?: { header: boolean; footer: boolean } };
 export const FIRST_RUN: PageRun = { ids: NO_IDS, section: -1, own: { header: false, footer: false } };
 type At = { page: number; part: Part };
 type Request = { part: Part; n: number; number?: boolean };
@@ -181,12 +181,12 @@ export function RunningLayer({ hf, stride, size, side, zoom }: { hf: RunHeads; s
         {used.filter((k) => !isEmptyRun(running[k])).map((k) => <Measured key={k} onHeight={(h) => hf.setHeight(k, h)} live={editing === k ? hf.editor : null}><Text json={filled(k, 0)} space={hf.space} /></Measured>)}
       </div>
       {Array.from({ length: count }, (_, i) => {
-        const room = hf.box(i, hf.pageRun(i).ids);
+        const run = hf.pageRun(i), room = hf.box(i, run.ids);
         return (
           <div key={i} className="pg-running" style={{ top: i * stride, height: size.h }}>
             {/* Double-click the top or bottom margin to write the header or footer there. */}
-            <span className={'pg-run-zone top' + (hf.canEdit || hf.denied ? ' editable' : '')} style={{ top: 0, height: room.top, left: 0, right: 0 }} {...zone(i, 'header')} />
-            <span className={'pg-run-zone bottom' + (hf.canEdit || hf.denied ? ' editable' : '')} style={{ bottom: 0, height: room.bottom, left: 0, right: 0 }} {...zone(i, 'footer')} />
+            <span className={'pg-run-zone top' + ((hf.canEdit || hf.denied) && !run.under?.header ? ' editable' : '')} style={{ top: 0, height: room.top, left: 0, right: 0 }} {...zone(i, 'header')} />
+            <span className={'pg-run-zone bottom' + ((hf.canEdit || hf.denied) && !run.under?.footer ? ' editable' : '')} style={{ bottom: 0, height: room.bottom, left: 0, right: 0 }} {...zone(i, 'footer')} />
             {(['header', 'footer'] as const).map((part) => {
               const key = hf.keyAt(part, i), here = at?.page === i && at.part === part;
               if (isEmptyRun(running[key]) || here) return null;

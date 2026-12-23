@@ -268,7 +268,10 @@ export function Paper({ layout, children, appearance = 'auto', paged = layout.pa
       }
       const next=JSON.stringify(repeats);if(next!==repeatKey.current){repeatKey.current=next;setRepeated(repeats);}
       const count=Math.max(1,Math.ceil((m+el.offsetHeight+box(runs.length-1,idsOf(runs.length-1)).bottom+pageGap-1)/stride));
-      const list=Array.from({length:count},(_,i)=>runs[i]??runs[runs.length-1]);
+      // A block too tall for its page (a form, an activity) runs through the margins: a click there is for the block.
+      const tall=roots.filter(b=>b.matches('.react-renderer, .studio-form')&&!b.querySelector('.pg-split, .pg-row-push')).map(b=>b.getBoundingClientRect()).map(r=>({top:(r.top-top)/scale,bottom:(r.bottom-top)/scale}));
+      const over=(from:number,to:number)=>tall.some(b=>b.top<to-2&&b.bottom>from+2);
+      const list=Array.from({length:count},(_,i):PageRun=>{const run=runs[i]??runs[runs.length-1],b=box(i,run.ids),y=i*stride,header=over(y,y+b.top),footer=over(y+s.h-b.bottom,y+s.h);return header||footer?{...run,under:{header,footer}}:run;});
       if(JSON.stringify(list)!==JSON.stringify(hfRef.current.pages))hfRef.current.setPages(list);});measuring=false;
     };
     const schedule=()=>{cancelAnimationFrame(frame);frame=requestAnimationFrame(measure);};measure();
