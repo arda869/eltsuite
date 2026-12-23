@@ -48,7 +48,7 @@
 @media (max-width:820px) {
   .hb-pv .hb-pv-body { flex-direction:column; overflow-y:auto; }
   .hb-pv-side { order:-1; width:auto; overflow:visible; border-left:0; border-bottom:1px solid var(--hair); }
-  .hb-pv-left { min-height:70vh; }
+  .hb-pv-left { flex:none; min-height:70vh; }
   .hb-pv-tools { height:auto; min-height:48px; flex-wrap:wrap; padding:8px 12px; }
   .hb-pv-stage { padding:12px; }
   .hb-pv-stage.is-sheet { flex:none; padding:12px; overflow:visible; }
