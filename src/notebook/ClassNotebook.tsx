@@ -163,9 +163,21 @@ export function ClassNotebook({ classId, me, lessons, lessonsReady = true, archi
     ];
   };
 
+  // The pointer's key works wherever the focus is.
+  const canPoint = teacher && !!page;
+  useEffect(() => {
+    if (!canPoint) return;
+    const key = (e: KeyboardEvent) => {
+      if (e.code !== 'KeyP' || !e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || document.querySelector('[role=dialog]')) return;
+      e.preventDefault();
+      setTool((t) => ({ k: t.k === 'laser' ? 'type' : 'laser' }));
+    };
+    window.addEventListener('keydown', key);
+    return () => window.removeEventListener('keydown', key);
+  }, [canPoint]);
+
   // Ctrl+Z is the page's own, wherever the cursor is in it.
   const keys = (e: React.KeyboardEvent) => {
-    if (teacher && page && e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey && e.code === 'KeyP') { e.preventDefault(); setTool((t) => ({ k: t.k === 'laser' ? 'type' : 'laser' })); return; }
     if (!page || !(e.ctrlKey || e.metaKey) || e.altKey || (e.target as Element).closest('input, textarea, [role=dialog]')) return;
     const k = e.key.toLowerCase();
     if (k === 'z' || (k === 'y' && !e.shiftKey)) { e.preventDefault(); e.stopPropagation(); if (!mayWrite) return; if (k === 'y' || e.shiftKey) page.undo.redo(); else page.undo.undo(); }
