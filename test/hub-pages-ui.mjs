@@ -103,6 +103,10 @@ try {
   }
   pass('the learner pages and PDF hold no teacher’s notes');
 
+  // Two stories are one task, with one number, and each story names its own worksheet only.
+  const lines = editions[0].learner.split('<div class="unit task"').slice(1).map(unit => [...unit.matchAll(/class="ws-ref"[^>]*><b>(Worksheet \d)/g)].map(match => match[1]).join());
+  assert.deepEqual(lines.filter(Boolean), ['Worksheet 1', 'Worksheet 2']);
+
   // In the Hub: the cards use the saved pictures; one in an older look is drawn again on the spot.
   const cardPicture = title => page.locator('.hb-pic').filter({ has: page.locator('img') }).and(page.locator(`xpath=//*[contains(., ${JSON.stringify(title)}) and (self::article or self::li or self::button or self::a or contains(@class,"hb-"))]//*[contains(@class,"hb-pic")]`)).first();
   const inHub = async (which, what) => {
