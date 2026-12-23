@@ -1,7 +1,7 @@
 // Start pages (src/startPages, src/pages/AppFiles.tsx): the row of templates and its fold, More templates,
 // the page's edges at every width, the files' list and cards with their menu, and every template opening in
 // its real editor. Used by test/smoke.mjs.
-const APPS = [['/lessons', 'Lessons', 'Make a lesson', 'Blank lesson'], ['/collab', 'Collab', 'Make a document', 'Blank document'], ['/pdf', 'PDF', 'Start a PDF', 'Upload a PDF']];
+const APPS = [['/lessons', 'Lessons', 'Make a lesson', 'Blank lesson'], ['/collab', 'Collab', 'Make a document', 'Blank document'], ['/pdf', 'PDF', 'Start a PDF', 'Upload a PDF'], ['/minigames', 'Minigames', 'Make a minigame', 'Word bridge']];
 
 // The PDF file screen has two faults of its own, there before these start pages: React's flushSync warning
 // as it opens, and its notes field without a role for a moment. That screen's own journeys are where they
@@ -168,6 +168,13 @@ export async function startPagesTemplates(s, base, axe, found, page) {
       const want = await p.evaluate(async (id) => { const [{ TEMPLATES }, { docHtml }] = await Promise.all([import('/src/startPages/catalogue.ts'), import('/src/startPages/docHtml.ts')]); const d = document.createElement('div'); d.innerHTML = docHtml(TEMPLATES.collab.find((t) => t.id === id).content()); return { words: d.textContent.replace(/\s+/g, ''), rows: d.querySelectorAll('tr').length, ticks: d.querySelectorAll('li[data-type=taskItem]').length }; }, t.id);
       await p.waitForFunction((w) => { const e = document.querySelector('.cd-doc .ProseMirror'); return e.textContent.replace(/\s+/g, '').includes(w.words) && e.querySelectorAll('tr').length === w.rows && e.querySelectorAll('ul[data-type=taskList] > li').length === w.ticks; }, want, { timeout: 30000 }).catch(() => { throw Error(`${t.name}: the document isn’t what its preview shows.`); });
       if (await p.locator('.dp-title').first().evaluate((e) => e.value ?? e.textContent) !== t.name) throw Error(`${t.name} should be called that.`);
+    } else if (page === 'minigames') {
+      const want = await p.evaluate(async (id) => { const { TEMPLATES } = await import('/src/startPages/catalogue.ts'); return TEMPLATES.minigames.find((t) => t.id === id).items; }, t.id);
+      await p.locator('.mini-pair').nth(want.length - 1).waitFor();
+      const got = await p.locator('.mini-pair').evaluateAll((l) => l.map((e) => ({ w: e.children[0].value, c: e.children[1].value })));
+      if (JSON.stringify(got) !== JSON.stringify(want)) throw Error(`${t.name}: its words aren’t all there.`);
+      if (want.some((x) => x.c.toLowerCase().split(/[^a-z]+/).includes(x.w.toLowerCase()))) throw Error(`${t.name}: a clue gives its word away.`);
+      if (await p.locator('.mini-needs').count()) throw Error(`${t.name} should be ready to play.`);
     } else {
       await p.locator('canvas').first().waitFor();
       if (!(await p.locator('.dp-title').first().evaluate((e) => e.value ?? e.textContent)).startsWith(t.name)) throw Error(`${t.name} should be called that.`);

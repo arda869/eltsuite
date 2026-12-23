@@ -1,0 +1,38 @@
+/* A minigame's page (MiniFile.tsx): a landscape place as large as fits, for the game's
+   4:3 frame with scenery and its score around it; on a phone, the whole space whichever way it is held. */
+.dp.k-minigame { height: 100dvh; min-height: 0; overflow: hidden; }
+html:root .dp.k-minigame, html:root .dp.k-minigame .dp-main { background: color-mix(in srgb, #5856a8 5%, #fbfaf8); }
+html:root[data-theme='dark'] .dp.k-minigame, html:root[data-theme='dark'] .dp.k-minigame .dp-main { background: color-mix(in srgb, #5856a8 12%, #171614); }
+.dp.k-minigame .dp-main { flex: 1; min-height: 0; overflow: hidden; padding: 0; }
+body:has(.dock-bar) .dp.k-minigame { height: calc(100dvh - var(--proxy-h, 0px) - var(--suite-dock-space, 0px)); }
+.mini-file { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.mini-file .center-col { display: flex; flex-direction: column; }
+.mini-room { position: relative; flex: 1; min-width: 0; min-height: 0; display: grid; place-items: center; margin: 16px; container-type: size; }
+.mini-stage { width: min(100cqw, 160cqh); height: min(100cqh, 62.5cqw); overflow: hidden; border-radius: 16px; background: #1c1b4a; box-shadow: 0 1px 2px rgba(40, 34, 28, .16), 0 16px 40px -24px rgba(40, 34, 28, .5); }
+.mini-still { position: relative; display: grid; place-items: center; width: 100%; height: 100%; }
+.mini-still > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.mini-still > b { position: relative; align-self: end; margin: 0 16px 24px; padding: 8px 24px; border-radius: 99px; background: #fffef8; color: #262420; font: 700 20px/28px var(--sans); }
+.mini-needs { position: relative; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; gap: 8px; width: min(360px, 100% - 32px); max-height: calc(100% - 16px); overflow: auto; padding: 24px; border-radius: 16px; background: var(--paper); color: var(--ink); text-align: center; box-shadow: 0 16px 40px -12px rgba(20, 16, 40, .5); font: 14px/1.45 var(--sans); }
+.mini-needs strong { font: 600 20px/1.25 var(--serif); }
+html:root .mini-needs .btn.primary { margin-top: 8px; height: 36px; min-height: 36px; background: var(--app-deep); border-color: var(--app-deep); color: #fff; }
+.mini-file input.mini-title { width: 100%; box-sizing: border-box; height: 36px; padding: 0 12px; border: 1px solid var(--hair-strong); border-radius: 10px; background: var(--paper); color: var(--ink); font: 14px var(--sans); }
+@media (max-width: 640px), (max-height: 500px) {
+  .mini-room { margin: 8px; }
+  .mini-stage { width: 100%; height: 100%; border-radius: 12px; }
+  .mini-needs { padding: 16px; }
+}
+/* A phone held upright: the bar keeps to one line, so the game has the rest. Share and Comments show their icons. */
+@media (max-width: 640px) {
+  /* The settings open from the same handle at the edge as on a wider screen. */
+  .mini-file .panel-toggles { display: block; }
+  html:root .dp.k-minigame > .dp-bar { flex-wrap: nowrap; height: 60px; min-height: 60px; }
+  html:root .dp.k-minigame > .dp-bar > .suite-mark { flex: 1 1 0; min-width: 0; }
+  html:root .dp.k-minigame > .dp-bar > .dp-acts { flex: none; flex-wrap: nowrap; gap: 4px; }
+  html:root .dp.k-minigame > .dp-bar :is(.help-menu, .org-logo, .tbar-label) { display: none; }
+  html:root .dp.k-minigame > .dp-bar .fcm-toggle { min-width: 36px; padding: 0 8px; justify-content: center; }
+  html:root .dp.k-minigame > .dp-bar .dp-share { width: 36px; padding: 0; justify-content: center; gap: 0; font-size: 0; }
+}
+/* Only when something couldn't be saved: over the top of the game, wherever it is held. */
+.mini-unsaved { position: absolute; }
+.mini-unsaved.problem { z-index: 5; top: 16px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 12px; width: max-content; max-width: calc(100% - 32px); box-sizing: border-box; padding: 8px 8px 8px 16px; border: 1px solid var(--hair); border-radius: 12px; background: var(--paper); color: var(--ink); font: 500 13px/1.4 var(--sans); box-shadow: 0 8px 24px rgba(30, 28, 60, .18); }
+.mini-unsaved .btn { flex: none; }

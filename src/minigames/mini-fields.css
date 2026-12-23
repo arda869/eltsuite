@@ -1,0 +1,31 @@
+/* A minigame's settings, on the right (MiniFields.tsx). */
+.mini-words, .mini-opts { display: flex; flex-direction: column; gap: 16px; font: 14px/1.4 var(--sans); color: var(--ink); }
+.mini-words > .hint { margin: 0; }
+.mini-words ol { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.mini-words li { display: grid; grid-template-columns: 16px minmax(0, 1fr) 30px; gap: 4px; align-items: start; }
+.mini-n { font: 600 13px/36px var(--sans); color: var(--muted); }
+.mini-pair { display: flex; flex-direction: column; border: 1px solid var(--hair-strong); border-radius: 10px; background: var(--paper); overflow: hidden; }
+.mini-pair:focus-within { border-color: var(--accent-strong); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 14%, transparent); }
+html:root .mini-pair :is(input, textarea) { display: block; box-sizing: border-box; width: 100%; min-height: 36px; margin: 0; padding: 8px 12px; border: 0; border-radius: 0; outline: none; box-shadow: none; background: none; color: var(--ink); font: 600 14px/20px var(--sans); }
+html:root .mini-pair textarea { field-sizing: content; max-height: 116px; resize: none; }
+html:root .mini-pair [data-part='c'] { border-top: 1px solid var(--hair); font-weight: 400; }
+.mini-pair :is(input, textarea)::placeholder { color: var(--muted); font-weight: 400; opacity: 1; }
+.mini-x { display: grid; place-items: center; width: 30px; height: 30px; margin-top: 3px; padding: 0; border: 0; border-radius: 8px; background: none; color: var(--muted); cursor: pointer; }
+.mini-x:hover { background: color-mix(in srgb, var(--ink) 7%, transparent); color: var(--ink); }
+.mini-x:focus-visible { outline: 2px solid var(--accent-strong); outline-offset: -2px; }
+.mini-words > .btn { align-self: flex-start; display: inline-flex; align-items: center; gap: 8px; margin-left: 20px; }
+.mini-opts fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
+.mini-opts legend, .mini-opts .field > span:first-child { padding: 0; font: 600 14px/20px var(--sans); color: var(--ink); }
+.mini-pick { display: flex; flex-direction: column; gap: 12px; }
+.mini-pick h4 { margin: 8px 0; font: 500 13px/16px var(--sans); color: var(--muted); }
+.mini-pick .hint { margin: 0; }
+.mini-games { display: grid; grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); gap: 8px; }
+.mini-pick:not(:has(h4)) .mini-games { margin-top: 8px; }
+.mini-games label { position: relative; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 4px 4px 8px; border-radius: 12px; box-shadow: inset 0 0 0 1px var(--hair-strong); background: var(--paper); cursor: pointer; }
+.mini-games label:hover { box-shadow: inset 0 0 0 1px var(--accent-strong); }
+.mini-games label.on { box-shadow: inset 0 0 0 2px var(--accent-strong); background: color-mix(in srgb, var(--accent) 7%, var(--paper)); }
+.mini-games label:has(:focus-visible) { outline: 2px solid var(--accent-strong); outline-offset: 2px; }
+.mini-games input { position: absolute; opacity: 0; pointer-events: none; }
+.mini-games img { width: 100%; aspect-ratio: 4 / 3; border-radius: 8px; object-fit: cover; }
+.mini-games b { font: 600 12px/16px var(--sans); text-align: center; }
+.mini-opts .switch-row { min-height: 36px; font-weight: 600; }

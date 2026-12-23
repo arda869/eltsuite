@@ -9,6 +9,7 @@ import { get } from 'firebase/database';
 import { collabRef } from '../collab/provider';
 import { newId } from './tasks';
 import { NEW_DOC_PT } from '../collab/documentLayout';
+import { newMini, type MiniGame } from '../minigames/model';
 import { openChat, sendMsg, type Chat, type Person } from './chat';
 import type { CollabMode } from '../collab/suggest';
 
@@ -55,6 +56,7 @@ export type SharedDoc = {
   uploadStatus?: 'uploading' | 'ready';
   textSize?: number; // a Collab document made since they start at 10.5 pt (collab/documentLayout.ts); older files have none
   start?: number; // a document made from a Word file: parts of the text it starts with
+  mini?: MiniGame; // a minigame: its words and clues, which game and how it is played
   createdBy?: string;
   searchAt?: number; // when its words for search (index/text) last changed
   createdAt?: Timestamp;
@@ -64,9 +66,9 @@ export type SharedDoc = {
 const col = collection(db, 'sharedDocs');
 export const docLink = (id: string) => `${window.location.origin}/doc/${id}`;
 
-export type DocKind = 'game' | 'doc' | 'flash' | 'pd' | 'lesson' | 'pdf' | 'file';
-export const KIND_LABEL: Record<DocKind, string> = { game: 'Game', doc: 'Collab document', flash: 'Flashcards', pd: 'Reading Journal', lesson: 'Lesson', pdf: 'PDF', file: 'File' };
-export async function newSharedDoc(owner: { uid: string; name: string }, kind: DocKind, title = '', path = '', origin?: { originClassId?: string; originItemId?: string; standaloneLesson?: boolean; mode?: import('./lessonMode').LessonMode }) {
+export type DocKind = 'game' | 'minigame' | 'doc' | 'flash' | 'pd' | 'lesson' | 'pdf' | 'file';
+export const KIND_LABEL: Record<DocKind, string> = { game: 'Game', minigame: 'Minigame', doc: 'Collab document', flash: 'Flashcards', pd: 'Reading Journal', lesson: 'Lesson', pdf: 'PDF', file: 'File' };
+export async function newSharedDoc(owner: { uid: string; name: string }, kind: DocKind, title = '', path = '', origin?: { originClassId?: string; originItemId?: string; standaloneLesson?: boolean; mode?: import('./lessonMode').LessonMode; mini?: MiniGame }) {
   const r = doc(col);
   await writeNamedFile(r, { owner: owner.uid, path }, title || (kind === 'pd' ? 'Reading Journal' : `Untitled ${KIND_LABEL[kind].toLowerCase()}`), {
     path,
@@ -81,6 +83,7 @@ export async function newSharedDoc(owner: { uid: string; name: string }, kind: D
     ...(kind === 'file' ? { uploadStatus: 'uploading' } : {}),
     // New flashcard sets take each answer whole: alternatives are listed by the teacher (src/flash/scoring.ts).
     ...(kind === 'flash' ? { flash: { answers: 'whole' } } : {}),
+    ...(kind === 'minigame' ? { mini: origin?.mini ?? newMini() } : {}),
     docKey: 'f' + newId() + newId(),
     members: {},
     memberIds: [],
@@ -171,7 +174,7 @@ export const noteClass = (d: SharedDoc, classId: string, name: string, role: Doc
 // A message with the link, to each person (their own chat with you), or into one chat.
 export async function sendDocInChat(d: SharedDoc, me: Person, people: Person[], note = '') {
   const link = docLink(d.id);
-  const what = d.kind === 'flash' ? 'a flashcard set' : d.kind === 'pd' ? 'my reading notes' : d.kind === 'lesson' ? 'a lesson' : d.kind === 'file' ? 'a file' : 'a document';
+  const what = d.kind === 'flash' ? 'a flashcard set' : d.kind === 'minigame' ? 'a minigame' : d.kind === 'pd' ? 'my reading notes' : d.kind === 'lesson' ? 'a lesson' : d.kind === 'file' ? 'a file' : 'a document';
   const text = note.trim() || `I shared ${what} with you: ${d.title}.`;
   for (const p of people) {
     const chatId = await openChat(me, [p]);

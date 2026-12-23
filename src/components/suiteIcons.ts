@@ -20,6 +20,7 @@ const SHAPES = {
   money: '<rect x="10" y="8" width="34" height="23" rx="5" class="l"/><rect x="4" y="15" width="34" height="24" rx="5" class="do"/><circle cx="21" cy="27" r="5.5" class="w"/><rect x="9.5" y="25" width="3.5" height="4" rx="1.7" class="l"/><rect x="29" y="25" width="3.5" height="4" rx="1.7" class="l"/>',
   devices: '<rect x="5" y="5" width="27" height="37" rx="5" class="d"/><rect x="12" y="13" width="13" height="3.8" rx="1.9" class="w"/><rect x="12" y="20.5" width="8" height="3.8" rx="1.9" class="w"/><rect x="25" y="17" width="18" height="28" rx="5" class="lo"/><rect x="31" y="38" width="6" height="2.8" rx="1.4" class="w"/>',
   exam: '<rect x="20" y="3" width="8" height="6" rx="2" class="l"/><circle cx="24" cy="27" r="17.5" class="d"/><path d="M24 17.5V27l6.5 4" class="sw"/>',
+  minigames: '<rect x="8" y="5" width="32" height="38" rx="7" class="d"/><rect x="13" y="10" width="22" height="14" rx="3" class="l"/><rect x="15.5" y="28" width="3.6" height="10" rx="1.5" class="w"/><rect x="12.3" y="31.2" width="10" height="3.6" rx="1.5" class="w"/><circle cx="29" cy="35" r="2.6" class="w"/><circle cx="34" cy="30.5" r="2.6" class="w"/>',
   game: '<rect x="6" y="6" width="36" height="36" rx="8" class="d"/><circle cx="15.5" cy="15.5" r="3.6" class="w"/><circle cx="32.5" cy="15.5" r="3.6" class="w"/><circle cx="24" cy="24" r="3.6" class="l"/><circle cx="15.5" cy="32.5" r="3.6" class="w"/><circle cx="32.5" cy="32.5" r="3.6" class="w"/>',
   task: '<rect x="6" y="5" width="36" height="38" rx="6" class="d"/><path d="M12.5 16l3 3 5-6" class="sw"/><rect x="25" y="14" width="11" height="3.8" rx="1.9" class="w"/><path d="M12.5 31l3 3 5-6" class="sl2"/><rect x="25" y="29" width="11" height="3.8" rx="1.9" class="l"/>',
   slides: '<rect x="4" y="7" width="40" height="27" rx="5" class="d"/><rect x="11" y="14" width="15" height="3.8" rx="1.9" class="w"/><rect x="11" y="21.5" width="10" height="3.8" rx="1.9" class="w"/><rect x="31" y="14" width="7" height="13" rx="2" class="l"/><rect x="14" y="38" width="20" height="4" rx="2" class="l"/>',
@@ -71,11 +72,11 @@ export const PAGE = 'M7 1.5h19L38 13.5v29a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4v-37a4 4 
 export const FOLD = 'M26 1.5 38 13.5h-8.5a3.5 3.5 0 0 1-3.5-3.5z';
 
 // Each app's colour, in one place: warm for teaching (Classes, Lessons, Timetable), blue and green for making
-// (My Files, Collab, PDF, Media Editor), purple for finding and people (Resource Hub, People). It is on the
+// (My Files, Collab, PDF, Media Editor), purple for finding, playing and people (Resource Hub, Minigames, People). It is on the
 // app's tile, its files' icons, its bar and its main button.
 export const APP_COLOURS = {
   home: '#8f4a35', classes: '#c8764a', lessons: '#a8553c', timetable: '#b98a24', files: '#2f6f9f', collab: '#3f63a8', pdf: '#1f7a7a', media: '#3f7a50',
-  resourcehub: '#8b3d6b', people: '#7a4fa3', superadmin: '#2f2e2d', orgadmin: '#5d6f80',
+  resourcehub: '#8b3d6b', minigames: '#5856a8', people: '#7a4fa3', superadmin: '#2f2e2d', orgadmin: '#5d6f80',
 } as const;
 
 // What a file looks like: its shape, in the colour of the app that makes it. Kinds no app owns have their own.
@@ -99,6 +100,7 @@ export const FILE_LOOK: Record<string, FileLook> = {
   pd: { icon: 'reading', colour: '#4d6b8a' },
   image: { icon: 'picture', colour: '#b7791f' },
   media: { icon: 'picture', colour: '#b7791f' },
+  minigame: { icon: 'minigames', colour: A.minigames },
   game: { icon: 'game', colour: '#996525' },
   slides: { icon: 'slides', colour: '#b7791f' },
   storyboard: { icon: 'storyboard', colour: '#4f7a55' },
