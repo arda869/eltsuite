@@ -127,7 +127,7 @@ export async function htmlToPdf(bodyHtml: string, brand: Brand | null, layout?: 
     // What is behind a part of the page, with the part drawn over it.
     const over = (part: HTMLCanvasElement, x: number, y: number) => { if (!back) return part; const c = document.createElement('canvas'), g = c.getContext('2d')!; c.width = part.width; c.height = part.height; g.fillStyle = pageColour || '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(back, -Math.round(x * scale), -Math.round(y * scale)); g.drawImage(part, 0, 0); return c; };
     const set = readLines(layout?.lineNumbers), pageOf = (y: number) => { let found = 0; shown.forEach((p, n) => { if (p.from <= y + 1) found = n; }); return found; };
-    const lines = set ? numberLines(textLinesIn(host, (r) => ({ top: r.top - top, bottom: r.bottom - top, left: r.left - host.getBoundingClientRect().left })), set, (l) => pageOf(l.top)) : [];
+    const lines = set ? numberLines(textLinesIn(host.querySelector('.doc-export') ?? host, (r) => ({ top: r.top - top, bottom: r.bottom - top, left: r.left - host.getBoundingClientRect().left })), set, (l) => pageOf(l.top)) : [];
     // A slice of the flow as a picture. Render only this part: a tall document can exceed the
     // browser's canvas limit even when every individual page fits comfortably.
     const slice = (y: number, h: number) => h2c.default(host, {
