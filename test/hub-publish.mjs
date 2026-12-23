@@ -3,7 +3,7 @@
 // owner through the real rules.
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -18,7 +18,7 @@ const env = await initializeTestEnvironment({ projectId, firestore: { rules: awa
 const firebase = initializeApp({ projectId }), db = getFirestore(firebase), auth = getAuth(firebase);
 // Inside the project, so the bundle finds firebase/firestore: the same copy the test environment uses.
 const work = await mkdtemp(join(process.cwd(), 'test/.hub-publish-'));
-const OWNER = 'owner1', FILES = JSON.parse(await readFile('resource-hub/publish.json', 'utf8')).publish;
+const OWNER = 'owner1', FILES = (await readdir('resource-hub/prepared')).filter(name => name.endsWith('.json')).sort();
 const [ONE, TWO, THREE] = FILES;
 const original = Object.fromEntries(await Promise.all(FILES.map(async file => [file, JSON.parse(await readFile('resource-hub/prepared/' + file, 'utf8'))])));
 
