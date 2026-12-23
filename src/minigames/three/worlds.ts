@@ -5,6 +5,8 @@ import { bridgeWorld } from './bridge';
 import { drumsLook, drumsWorld } from './drums';
 import { potatoLook, potatoWorld } from './potato';
 import { safariLook, safariWorld } from './safari';
+import { mazeWorld } from './maze';
+import { popupWorld } from './popup';
 
 // Every game's world. One line each: the function that builds it, how strongly bright things glow (strength, spread,
 // from how bright), and how much light comes from all round.
@@ -14,4 +16,6 @@ export const WORLDS: Partial<Record<MiniKind, WorldFile>> = {
   safari: { make: safariWorld, ...safariLook },
   drums: { make: drumsWorld, ...drumsLook },
   potato: { make: potatoWorld, ...potatoLook },
+  popup: { make: popupWorld, glow: [0.16, 0.5, 0.95], around: 0.2 },
+  maze: { make: mazeWorld, glow: [0.38, 0.45, 0.95], around: 0.1 },
 };
