@@ -1744,7 +1744,6 @@ a.lc:hover { transform: translateY(-2px); box-shadow: 0 14px 28px -16px rgba(0,0
 .lp-notes { min-height: 240px; border: 1px solid var(--hair-strong); border-radius: 10px; padding: 10px 12px; font: 14px/1.55 var(--sans); resize: vertical; background: var(--paper-soft); field-sizing: content; }
 .move-topic { height: 26px; border: 1px solid var(--hair-strong); border-radius: 6px; font: 12px var(--sans); background: var(--paper); max-width: 140px; margin-left: 4px; }
 .opt-fb { flex-basis: 100%; margin-left: 30px; border: 0; border-bottom: 1px dashed var(--hair-strong); font: 12px var(--sans); padding: 2px 0; outline: none; background: transparent; } .mcq-option { flex-wrap: wrap; }
-.laser { position: fixed; z-index: 80; width: 16px; height: 16px; margin: -8px 0 0 -8px; border-radius: 50%; background: #e2352b; box-shadow: 0 0 0 4px rgba(226,53,43,0.25), 0 0 16px 4px rgba(226,53,43,0.45); pointer-events: none; transition: left 0.07s linear, top 0.07s linear; }
 
 /* ===== Phase 2: live extras ===== */
 .tool-group { display: inline-flex; gap: 4px; padding-right: 8px; margin-right: 4px; border-right: 1px solid var(--hair); }
@@ -1754,7 +1753,6 @@ a.lc:hover { transform: translateY(-2px); box-shadow: 0 14px 28px -16px rgba(0,0
 .hands { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px; background: color-mix(in srgb, var(--accent) 12%, var(--paper)); color: var(--accent-text); font: 600 12px var(--sans); }
 .hands .emo { color: currentColor; }
 .hands.stuck { background: #f3ece2; color: #8a6a3a; }
-.frame-body.pointing, .frame-body.pointing * { cursor: crosshair !important; }
 .timer-chip { position: sticky; top: 8px; z-index: 20; float: right; display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px 6px 8px; border-radius: 999px; background: var(--paper); border: 1px solid var(--hair-strong); box-shadow: 0 8px 20px -12px rgba(0,0,0,0.3); color: var(--accent-text); font: 700 15px var(--sans); font-variant-numeric: tabular-nums; }
 .timer-chip.soon { color: #b4483c; animation: rec 1s ease-in-out infinite; }
 .timer-chip.done { color: var(--ink); }

@@ -52,7 +52,7 @@ export function useTeachCopies(o: Input) {
     return () => window.clearTimeout(t);
   }, [places, o.classId]);
 
-  const data = useCopies(o.classId, main?.id ?? '', o.on && !!copies);
+  const { data, pointers: pointersOf } = useCopies(o.classId, main?.id ?? '', o.on && !!copies);
   const [visit, setVisit] = useState<{ task: string; copy: string } | null>(null);
   const visited = visit && visit.task === main?.id ? copies?.list.find((c) => c.id === visit.copy) : undefined;
   const active: Copy | undefined = copies?.way === 'class' ? copies.list[0] : visited;
@@ -73,7 +73,9 @@ export function useTeachCopies(o: Input) {
 
   const saved = active && (!own || there) ? copy?.r?.[version] : undefined;
   const typing = useCopyAnswers({ classId: o.classId, taskId: main?.id ?? '', copyId: active?.id ?? '', versionId: version, uid: o.me?.uid ?? '', saved, onFail: o.onFail });
-  const move = useBeHere(o.classId, main?.id ?? '', active?.id ?? '', o.me, o.on && !!active);
+  const { move, point } = useBeHere(o.classId, main?.id ?? '', active?.id ?? '', o.me, o.on && !!active);
+  const activeId = active?.id ?? '';
+  const pointers = useMemo(() => pointersOf(activeId), [pointersOf, activeId]);
   const done = own ? !!kept?.checked : !!copy?.done?.[version];
   const exam = o.exam || !!o.task?.exam;
   const canType = !!active && !done && !exam && (!own || there);
@@ -84,7 +86,8 @@ export function useTeachCopies(o: Input) {
     : own && !there ? `${name} isn’t on this task now. You can look at their answers.`
     : `You’re in ${name}’s copy. ${own ? `${name} can` : 'They can'} see you here.`;
   return {
-    copies, data, main, active, visited, own, done, canType, says, move,
+    copies, data, main, active, visited, own, done, canType, says, move, pointers,
+    /** Not in an exam: nobody's pointing is sent there. */ point: exam ? null : point,
     here: copy?.p ?? {},
     responses: own && !there ? kept?.responses ?? {} : typing.responses,
     write: typing.write,
