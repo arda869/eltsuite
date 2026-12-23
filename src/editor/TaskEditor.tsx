@@ -106,6 +106,7 @@ import { DrawBoardNode, newDrawBoard } from './DrawBoard';
 import { newPack, PackNode } from './PackNode';
 import { newScoredSurvey, newSurvey, SurveyNode } from './SurveyNode';
 import { FlashDeckNode, newFlashDeck } from './FlashDeckNode';
+import { MiniGameNode } from '../minigames/MiniGameNode';
 import { INLINE, inlineKind, type InlineKind } from '../flash/deck';
 import { BankLinkNode } from './BankLink';
 import type { PackKind } from '../lib/pack';
@@ -793,6 +794,7 @@ export function TaskEditor({ row = false, upgradeOld = false, content, onChange,
       jsonClip(PackNode, 'div', 'data-pq'),
       jsonClip(SurveyNode, 'div', 'data-survey'),
       jsonClip(FlashDeckNode, 'div', 'data-flash-deck'),
+      jsonClip(MiniGameNode, 'div', 'data-mini-game'),
       BankLinkNode,
       ColumnBreak,
       TextBox,

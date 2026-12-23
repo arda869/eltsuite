@@ -252,6 +252,7 @@ export function TaskPane({ parts, live, file, liveGrouping, classId, itemId, tas
   return (
     <div className="lesson-settings task-pane">
       {before}
+      <div className="mg-pane-slot" />
       {live && parts.any && <h2 className="tp-title"><i aria-hidden="true" />Teach live</h2>}
       {!parts.any && (
         <div className="tp-empty">

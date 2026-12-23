@@ -75,6 +75,7 @@ import { drawnCards, isAnswered, normalise, pickState, questionIds, scoreQuestio
 import { PickStage, type PickLook } from './PickStage';
 import { NUMBERED_TYPES, numberQuestions, paragraphLead, questionLeads, readOnlyClock } from '../lib/questionNumbers';
 import type { SharedPick } from '../lib/picks';
+import { MiniStage } from '../minigames/Stage';
 import type { SentFeedback } from '../lib/feedback';
 
 const LETTERS = 'abcdefghijklmnop';
@@ -1260,6 +1261,8 @@ export function TaskRenderer({ content: contentIn, responses: responsesIn, onCha
         return <LinkCardView key={key} url={node.attrs?.url ?? ''} title={node.attrs?.title ?? ''} note={node.attrs?.note} attrs={node.attrs} />;
       case 'mention':
         return <MentionTag key={key} label={node.attrs?.label ?? ''} me={(teacher && node.attrs?.id === 'teacher') || (!!selfId && node.attrs?.id === selfId)} />;
+      case 'miniGame':
+        return <MiniStage key={key} game={(node.attrs?.game ?? 'anagram') as never} items={(node.attrs?.items ?? []) as never} time={String(node.attrs?.time ?? '2')} lives={String(node.attrs?.lives ?? '3')} theme={(node.attrs?.theme ?? undefined) as never} />;
       case 'flashDeck':
         return <DeckPlayer key={key} deck={(node.attrs?.deck ?? null) as never} use={(node.attrs?.use ?? null) as never} deckKey={'n_' + String(node.attrs?.id ?? key)} classId={boardMe?.classId ?? classId} teacher={teacher || !!boardMe?.teacher} />;
       case 'survey':
