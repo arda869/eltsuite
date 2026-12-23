@@ -142,10 +142,12 @@ function Editor({ initialFile, classId, onSaved, onBack, routeId, becomes, reope
     group = useRef({ name: "", at: 0 }),
     projectRef = useRef(p),
     dirtyRef = useRef(dirty),
+    readyRef = useRef(ready),
     clipboard = useRef<{ clip: VideoClip; kind: VideoTrack["kind"] } | null>(null),
     alive = useRef(true);
   projectRef.current = p;
   dirtyRef.current = dirty;
+  readyRef.current = ready;
   const locked = !!busy || making?.stage === "record";
   const long = duration(p);
   const say = (s: string) => { setDone(""); setMessage(s); };
@@ -594,10 +596,10 @@ function Editor({ initialFile, classId, onSaved, onBack, routeId, becomes, reope
       busySaving.current = false;
     }
   };
-  // Ctrl S while the last Save is still going: what changed since is saved straight after it.
+  // Ctrl S while the last Save is still going, or while the video is still opening: saved straight after.
   saveAgain.current = () => void save();
   const saveKey = async () => {
-    for (let i = 0; busySaving.current && i < 300; i++) await new Promise((ok) => setTimeout(ok, 100));
+    for (let i = 0; (busySaving.current || !readyRef.current) && alive.current && i < 300; i++) await new Promise((ok) => setTimeout(ok, 100));
     if (alive.current && dirtyRef.current) saveAgain.current?.();
   };
   const saveAsNew = async () => {
@@ -700,7 +702,7 @@ function Editor({ initialFile, classId, onSaved, onBack, routeId, becomes, reope
       if (mod && k === "s") {
         e.preventDefault();
         if (locked) return;
-        if (busySaving.current) void saveKey();
+        if (busySaving.current || !ready) void saveKey();
         else void save();
         return;
       }

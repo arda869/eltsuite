@@ -178,7 +178,8 @@ export const roomsJourneys = ({ session, axe, BASE, out }) => ({
     need(!(await l.getByText('Tuesday and Thursday').count()), 'She can see Leo’s sheet');
     need((await stats(l)).made === 1, 'Going to the group made a second call object');
     const url = (await read(p))[`${d.C}/groupRooms/${d.ids.Mia}`].url;
-    need(await l.evaluate((u) => Object.values(JSON.parse(localStorage.mockcalls)[u]).some((x) => x.name.startsWith('Mia') && x.audio && !x.video), url), 'She did not arrive with her microphone on and her camera off');
+    // The strip names the group a moment before the call has finished moving.
+    need(await l.waitForFunction((u) => Object.values(JSON.parse(localStorage.mockcalls)[u] ?? {}).some((x) => x.name.startsWith('Mia') && x.audio && !x.video), url, { timeout: 15000 }).then(() => true, () => false), 'She did not arrive with her microphone on and her camera off');
     await seat(p, d, url, { Leo: { audio: true } }); await seat(l, d, url, { Leo: { audio: true } });
     await axe(l, 'Rooms: a group on a phone', out);
     await p.getByRole('button', { name: 'Listen to Group 1' }).click(); await strip.getByText('is listening.').waitFor();

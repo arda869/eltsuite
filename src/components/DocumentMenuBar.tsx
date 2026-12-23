@@ -162,7 +162,7 @@ export function DocumentMenuBar({ menus: raw, help = [], editor, className = '',
     }
   }}>
     {menus.map((m, i) => <span className="document-menu" key={m.label}>
-      <button type="button" className={'document-menu-trigger' + (active === i ? ' on' : '')} role="menuitem" aria-haspopup="menu" aria-expanded={active === i} aria-controls={active === i ? id : undefined} onMouseDown={(e) => e.preventDefault()} onMouseEnter={() => active !== null && setActive(i)} onClick={() => setActive(active === i ? null : i)} onKeyDown={(e) => { if (e.key === 'ArrowDown') { e.preventDefault(); setActive(i); } }}>{m.label}</button>
+      <button type="button" className={'document-menu-trigger' + (active === i ? ' on' : '')} role="menuitem" aria-haspopup="menu" aria-expanded={active === i} aria-controls={active === i ? id : undefined} onMouseDown={(e) => e.preventDefault()} onMouseMove={(e) => { if (active !== null && active !== i && (e.movementX || e.movementY)) setActive(i); }} onClick={() => setActive(active === i ? null : i)} onKeyDown={(e) => { if (e.key === 'ArrowDown') { e.preventDefault(); setActive(i); } }}>{m.label}</button>
       {active === i && <div className="ctx-menu document-menu-popup" role="menu" aria-label={m.label} id={id} ref={menu} style={menuPosition ?? { visibility: 'hidden' }} onPointerMove={(e) => {
         const item = (e.target as Element).closest<HTMLButtonElement>('.ctx-item');
         if (item && !item.disabled) item.focus({ preventScroll: true });
