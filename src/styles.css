@@ -9368,7 +9368,7 @@ details[open] > summary.chevron-after::after { transform: rotate(180deg); }
   .suite-topbar .tb-teach .tb-sync .tbar-label { display: none; }
   .suite-topbar .tb-teach .tb-sync { padding: 0 10px; }
 }
-@media (max-width: 1439px) { .suite-topbar:has(.tb-teach) .end-lesson { width: 36px; padding: 0; } .suite-topbar:has(.tb-teach) .end-lesson span { display: none; } }
+@media (max-width: 1519px) { .suite-topbar:has(.tb-teach) .end-lesson { width: 36px; padding: 0; } .suite-topbar:has(.tb-teach) .end-lesson span { display: none; } }
 @media (max-width: 900px) { .end-lesson { width: 36px; padding: 0; } .end-lesson span, .live-chip :is(.live-chip-here, .live-chip-time) { display: none; } }
 @media (max-width: 640px) { .suite-topbar .live-chip { width: 30px; padding: 0; justify-content: center; } .suite-topbar .live-chip b { display: none; } }
 @media (max-width: 640px) {

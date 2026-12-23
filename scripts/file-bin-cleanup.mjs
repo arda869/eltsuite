@@ -43,6 +43,31 @@ export async function purgeFileBin(db, rtdb, now = Date.now()) {
     const items = await user.ref.collection('archive').where('deletedAt', '>', 0).get();
     for (const row of items.docs) if (dueForPurge(row.data(), now)) await attempt(row, user.id);
   }
+  for (const c of (await db.collection('classes').select('status').get()).docs) if (c.data().status !== 'session') removed += await purgeNotebookBin(c.ref, rtdb, now, claim, failures);
   if (failures.length) throw new Error(`Recycle bin cleanup left ${failures.length} files for retry: ${failures[0].message}`);
+  return removed;
+}
+
+/** A class notebook's deleted pages (classes/{c}/nbPages), with their pictures and what was written on them. */
+async function purgeNotebookBin(ref, rtdb, now, claim, failures) {
+  const due = async (name) => (await ref.collection(name).where('deletedAt', '>', 0).get()).docs.filter((d) => dueForPurge(d.data(), now));
+  let removed = 0;
+  for (const page of await due('nbPages')) {
+    try {
+      if (!(await claim(page.ref))) continue;
+      for (const pic of (await ref.collection('nbMedia').where('page', '==', page.id).select().get()).docs) await pic.ref.delete();
+      for (const node of [`notebookPages/${ref.id}/${page.id}`, `notebookPoint/${ref.id}/${page.id}`, `notebookFlags/${ref.id}/p/${page.id}`]) await rtdb.ref(node).remove();
+      await page.ref.delete();
+      removed++;
+    } catch (e) { console.error(`Notebook bin cleanup failed for ${page.ref.path}: ${e.message}`); failures.push(e); }
+  }
+  for (const section of await due('nbSections')) {
+    try {
+      // Its last page goes first: one that failed above, or is still kept, keeps its section.
+      if (!(await ref.collection('nbPages').where('sid', '==', section.id).limit(1).get()).empty || !(await claim(section.ref))) continue;
+      await rtdb.ref(`notebookFlags/${ref.id}/s/${section.id}`).remove();
+      await section.ref.delete();
+    } catch (e) { console.error(`Notebook bin cleanup failed for ${section.ref.path}: ${e.message}`); failures.push(e); }
+  }
   return removed;
 }

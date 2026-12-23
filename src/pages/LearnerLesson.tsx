@@ -37,6 +37,8 @@ import { NotebookDrawer, SelectionNote } from '../components/NotebookDrawer';
 // The class notebook is switched off for now; its parts stay for later.
 const NOTEBOOK = false as boolean;
 import type { Prefill } from '../components/Notebook';
+import { LessonNotebook, useLearnerNotebook } from '../notebook/inLesson';
+import { isProxyTab } from '../lib/proxy';
 import { collection } from 'firebase/firestore';
 import type { Topic } from '../lib/classes';
 import { PollCard } from '../components/Poll';
@@ -297,7 +299,7 @@ export function LearnerLesson() {
   const [sessionSeen, setSessionSeen] = useState(false);
   const sessionOver = !!session?.endedAt && !sessionSeen;
   const leaveEnd = () => { if (params.has('end')) setParams({}, { replace: true }); };
-  const go = (id: string) => { if (!synced) { setCurrent(id); leaveEnd(); setSessionSeen(!!session?.endedAt); } setTaskListOpen(false); };
+  const go = (id: string) => { if (!synced) { setCurrent(id); leaveEnd(); setSessionSeen(!!session?.endedAt); nb.close(); } setTaskListOpen(false); };
   // The end of the lesson has its own address, so Back returns to the last task. A teacher who
   // starts leading takes the learner back into the lesson. An exam has its own hand-in instead.
   const ended = params.get('end') === '1' && !synced && !!item && item.type !== 'exam' && !item.locked && tasks.some((t) => !t.locked && t.kind !== 'section');
@@ -635,6 +637,9 @@ export function LearnerLesson() {
   }, [scope?.id, run?.startMs, run?.submittedMs]); // eslint-disable-line react-hooks/exhaustive-deps
   const left = timeLeft(run, scope?.minutes ?? null, now);
   const examState = !scope ? 'none' : run === undefined ? 'loading' : run === null ? 'before' : run.submittedMs ? (scope.released ? 'released' : 'submitted') : 'running';
+  // An exam is done without the notebook.
+  const canNotebook = !session && !!c && !!user && !!item && !item.locked && item.type !== 'exam' && examState !== 'running' && examState !== 'before';
+  const nb = useLearnerNotebook(live, liveHere, synced, canNotebook);
   const examLocked = examState === 'before' || examState === 'submitted' || examState === 'loading' || (examState === 'released' && !checked);
   examLockedRef.current = examLocked;
   async function submitNow(auto = false) {
@@ -705,7 +710,7 @@ export function LearnerLesson() {
           {lessonStyleOf(c) === 'young' && <YoungSoundToggle />}
           {!session && hasVideoRoom(modeOfItem(item)) && c?.meeting?.url && c.meeting.visibility === 'always' && <IconLink icon="call" label="Join the call" href={c.meeting.url} />}
           {!session && <IconLink icon="discuss" label="Class discussion" to="/discuss" />}
-          {NOTEBOOK && <IconBtn icon="notebook" label="Notebook" active={nbOpen} onClick={() => setNbOpen(true)} />}
+          {canNotebook && <IconBtn icon="notebook" label={synced ? tr('Your teacher is moving the class') : nb.teacherThere && !nb.open ? 'Notebook: your teacher is there' : 'Notebook'} className={'cnb-open' + (nb.teacherThere && !nb.open ? ' cnb-there' : '')} active={nb.open} aria-pressed={nb.open} disabled={synced} onClick={nb.toggle} />}
           {printing.print && <IconBtn icon="print" label="Print this lesson" onClick={() => setPrintOpen(true)} />}
       </LearnerBar>
 
@@ -720,7 +725,7 @@ export function LearnerLesson() {
       <NoticeToasts classId={classId} to={learnerId} link={(i, t) => (i === 'disc' ? `/discuss/${t}` : `/learn/${i}?task=${t}`)} />
       <div className={'lesson-layout learner' + panels.cls}>
         <button type="button" className="mobile-task-toggle" aria-expanded={taskListOpen} aria-controls="learner-task-list" onClick={() => setTaskListOpen((open) => !open)}>
-          <span><strong>Tasks</strong><span>{ended ? 'Choose a task' : task?.title || 'Choose a task'}</span></span>
+          <span><strong>Tasks</strong><span>{ended ? 'Choose a task' : nb.open ? 'Class notebook' : task?.title || 'Choose a task'}</span></span>
           <Chevron open={taskListOpen} />
         </button>
         <nav id="learner-task-list" className={'task-list' + (taskListOpen ? ' mobile-open' : '')} aria-label="Tasks">
@@ -730,8 +735,8 @@ export function LearnerLesson() {
                 {t.title}
               </span>
             ) : (
-            <div key={t.id} className={'task-row' + (t.id === current && !ended ? ' on' : '')}>
-              <button type="button" className={'task-pick' + (t.locked ? ' is-locked' : '')} aria-current={t.id === current && !ended ? 'step' : undefined} disabled={t.locked || (synced && t.id !== current)} title={t.locked ? tr('Your teacher will open this task soon') : synced ? tr('Your teacher is leading the class') : undefined} onClick={() => go(t.id)}>
+            <div key={t.id} className={'task-row' + (t.id === current && !ended && !nb.open ? ' on' : '')}>
+              <button type="button" className={'task-pick' + (t.locked ? ' is-locked' : '')} aria-current={t.id === current && !ended && !nb.open ? 'step' : undefined} disabled={t.locked || (synced && (t.id !== current || nb.open))} title={t.locked ? tr('Your teacher will open this task soon') : synced ? tr('Your teacher is leading the class') : undefined} onClick={() => go(t.id)}>
                 <span>{t.title}</span>
                 {t.locked && (
                   <svg className="lock-icon" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-label="locked">
@@ -762,6 +767,7 @@ export function LearnerLesson() {
             <strong>This lesson is locked.</strong> Your teacher will open it soon.
           </div>
         )}
+        {nb.open && user && item && <LessonNotebook classId={classId} me={{ uid: user.uid, name: profile?.role === 'learner' ? profile.displayName : '', teacher: false }} item={item} archived={c?.status !== 'active' || isProxyTab()} follow={nb.follow} onBack={synced ? undefined : nb.back} />}
         <main data-lesson-style={lessonStyleOf(c)} data-density={densityOf(item)} data-activity-number={tasks.filter(t => t.kind !== 'section').findIndex(t => t.id === task?.id) + 1 || undefined} className="task-frame" style={{ ['--ts' as string]: TEXT_SCALE[profile?.textSize ?? 'M'] }}>
           {!sessionOver && !ended && answerReady && checkError && <div role="alert" className="check-error"><p>{checkError}</p>{checked && <button className="btn" disabled={busy} onClick={()=>void retryFeedback()}>Load feedback again</button>}</div>}
           {sessionOver ? (

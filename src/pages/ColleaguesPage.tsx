@@ -27,6 +27,7 @@ export function LearnerNav({ on, unreadMsgs = 0, unreadThreads = 0, phoneOnly }:
     <nav aria-label="Main" className={'main-nav' + (phoneOnly ? ' mn-phone' : '')}>
       {tab('/', 'home', 'home', 'Home')}
       {tab('/people', 'messages', 'message', 'Messages', unreadMsgs)}
+      {tab('/notebook', 'notebook', 'notebook', 'Notebook')}
       {tab('/discuss', 'discuss', 'discuss', 'Discussion', unreadThreads)}
     </nav>
   );

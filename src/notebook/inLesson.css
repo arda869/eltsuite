@@ -1,0 +1,13 @@
+/* The notebook in a lesson has the task's place; the task is only out of sight, so nothing in it starts again. */
+.cnb-lesson { display: flex; flex: 1; flex-direction: column; min-width: 0; min-height: 0; }
+.center-col:has(> .cnb-lesson) > main.task-frame { display: none !important; }
+/* The notebook has its own tools, and the task's would change what can't be seen. */
+.shell:has(.center-col > .cnb-lesson) .lesson-tools-row { display: none !important; }
+/* The teacher has the video or the groups up: the notebook waits under them. */
+.center-col:has(> .rm-center:not([hidden])) > .cnb-lesson { display: none; }
+.center-col > .cnb-lesson { min-height: 520px; }
+.shell.wide .center-col > .cnb-lesson { min-height: 0; }
+@media (max-width: 900px) { .shell.wide .center-col > .cnb-lesson { height: calc(100dvh - 176px); min-height: 420px; flex: none; } }
+/* The teacher is in the notebook, and this learner isn't. */
+.icon-btn.cnb-there { position: relative; }
+.icon-btn.cnb-there::after { content: ''; position: absolute; right: 5px; top: 5px; width: 8px; height: 8px; border: 2px solid var(--paper); border-radius: 50%; background: var(--accent); }

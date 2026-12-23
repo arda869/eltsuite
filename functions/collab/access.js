@@ -2,6 +2,7 @@ import { onDocumentWritten } from 'firebase-functions/v2/firestore';
 import { getFirestore } from 'firebase-admin/firestore';
 import { getDatabase } from 'firebase-admin/database';
 import { isDeepStrictEqual } from 'node:util';
+import { syncNotebookAccess } from './notebook.js';
 
 const RTDB = 'https://lesson-lit-default-rtdb.asia-southeast1.firebasedatabase.app';
 const safeKey = key => typeof key === 'string' && /^[A-Za-z0-9_~-]{1,150}$/.test(key);
@@ -172,8 +173,10 @@ export const sharedDocumentAccessChanged = onDocumentWritten({ document: 'shared
 export const inlineDocumentAccessChanged = onDocumentWritten({ document: 'classes/{classId}/collabs/{baseKey}', region: 'us-central1', maxInstances: 10, retry: true }, event =>
   syncInlineDocumentAccess(getFirestore(), getDatabase(undefined, RTDB), event.params.classId, event.params.baseKey, Date.parse(event.time ?? '') || Date.now()));
 
-export const sharedClassMemberAccessChanged = onDocumentWritten({ document: 'classes/{classId}/members/{uid}', region: 'us-central1', maxInstances: 10, retry: true }, event =>
-  refreshClassDocumentAccess(getFirestore(), getDatabase(undefined, RTDB), event.params.classId, Date.parse(event.time ?? '') || Date.now()));
+export const sharedClassMemberAccessChanged = onDocumentWritten({ document: 'classes/{classId}/members/{uid}', region: 'us-central1', maxInstances: 10, retry: true }, async event => {
+  await syncNotebookAccess(getFirestore(), getDatabase(undefined, RTDB), event.params.classId, Date.parse(event.time ?? '') || Date.now());
+  await refreshClassDocumentAccess(getFirestore(), getDatabase(undefined, RTDB), event.params.classId, Date.parse(event.time ?? '') || Date.now());
+});
 
 export const sharedClassGroupsChanged = onDocumentWritten({ document: 'classes/{classId}/groupSets/{setId}', region: 'us-central1', maxInstances: 10, retry: true }, event =>
   refreshClassDocumentAccess(getFirestore(), getDatabase(undefined, RTDB), event.params.classId, Date.parse(event.time ?? '') || Date.now()));

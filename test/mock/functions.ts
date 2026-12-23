@@ -364,6 +364,14 @@ export const httpsCallable = (_app: unknown, name: string) => async (d: any) => 
     if (matches.length !== 1) throw Object.assign(Error('We couldn’t match that class code and name.'), { code: 'functions/not-found' });
     return { data: { learnerId: matches[0].id } };
   }
+  // Who is in the class, for its notebook (functions/collab/notebook.js).
+  if (name === 'openClassNotebook') {
+    const { getAuth } = await import('./auth');
+    const uid = getAuth().currentUser!.uid, c = (await getDoc(doc(db, 'classes', d.classId))).data() as any;
+    const role = c.teacherId === uid ? 'teacher' : c.coTeachers?.[uid]?.role === 'co' ? 'teacher' : c.coTeachers?.[uid] ? 'viewer' : 'learner';
+    await set(ref(rtdb, `notebookAccess/${d.classId}/who/${uid}`), role);
+    return { data: { role } };
+  }
   if (name === 'claimLiveClass') {
     const { getAuth } = await import('./auth');
     const uid = getAuth().currentUser?.uid;

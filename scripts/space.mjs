@@ -2,7 +2,7 @@
 // their library (users/{uid}/archive) and the files they own (sharedDocs). A teacher over their
 // space gets accounts/{uid}.over = true, and the database rules stop new uploads until they are
 // under it again. Runs every 15 minutes from GitHub Actions, with the deploy key.
-import {taskCollectionBytes,personalTaskBytes,privatePictureBytes,liveActivityBytes} from './communicative-space.mjs';
+import {taskCollectionBytes,personalTaskBytes,privatePictureBytes,liveActivityBytes,notebookBytes} from './communicative-space.mjs';
 import { purgeFileBin } from './file-bin-cleanup.mjs';
 import { getDatabase } from 'firebase-admin/database';
 import { initializeApp, applicationDefault } from 'firebase-admin/app';
@@ -45,7 +45,7 @@ for (const t of teachers.docs) {
   for (const c of classes.docs) {
     // A lesson file taught live is a copy the server deletes itself; the file is counted below.
     if (c.data().status === 'deleted' || c.data().status === 'session') continue;
-    used += await privatePictureBytes(c.ref) + await liveActivityBytes(c.ref);
+    used += await privatePictureBytes(c.ref) + await liveActivityBytes(c.ref) + await notebookBytes(c.ref);
     for (const item of (await c.ref.collection('items').get()).docs) {
       lessons += JSON.stringify(item.data()).length;
       lessons += await taskCollectionBytes(item.ref.collection('tasks'));
