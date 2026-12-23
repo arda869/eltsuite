@@ -1,4 +1,5 @@
 import { currentOrg } from './admin';
+import { creditWords } from './credit';
 import { auth } from './firebase';
 import { MARK } from '../components/Wordmark';
 
@@ -68,9 +69,5 @@ async function make(): Promise<Brand> {
 // Who made a file, on everything exported: the teacher by name, and a short note that the
 // content is theirs and ELT Suite is the tool it was made with.
 export function credit(): { by: string; note: string } {
-  const name = (auth.currentUser?.displayName ?? '').trim();
-  const org = currentOrg()?.name;
-  const by = `${name ? `Prepared by ${name}` : 'Prepared'}${org ? ` · ${org}` : ''} · Made with ELT Suite`;
-  const note = `The content of this material is the work of ${name || 'its author'}. ELT Suite provides the tools used to make it, and doesn’t review or endorse its content.`;
-  return { by, note };
+  return creditWords({ name: (auth.currentUser?.displayName ?? '').trim(), org: currentOrg()?.name });
 }

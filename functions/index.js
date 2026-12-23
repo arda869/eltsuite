@@ -17,6 +17,7 @@ export { sharedDocumentAccessChanged, inlineDocumentAccessChanged, sharedClassMe
 export { resolveLearnerSignIn } from './learning/join.js';
 export { mediaScriptAccess, issueMediaScriptQr, clearMediaScriptSessions } from './media/script-access.js';
 export { makeLessonCode, lessonCode, clearLessonCodes } from './media/lesson-code.js';
+export { mediaPage, recordingBinned } from './media/public-media.js';
 export { requestInvitation } from './accounts/invitations.js';
 export { requestAccountEmail, deliverAccountEmail, retryAccountEmails, cleanAccountEmailJobs } from './accounts/auth-email.js';
 export { startCallRoom, endCallRoom } from './learning/call-rooms.js';

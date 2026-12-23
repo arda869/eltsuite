@@ -22,8 +22,26 @@ export const hasLessonCode = (space: string) => !!space && !space.includes(':');
 export async function drawCode(url: string): Promise<LessonCode> {
   const QR = await import('qrcode');
   const look = { margin: 0, errorCorrectionLevel: 'M' as const, color: { dark: '#2b2a28', light: '#ffffff' } };
-  const [svg, png] = await Promise.all([QR.toString(url, { ...look, type: 'svg' }), QR.toDataURL(url, { ...look, margin: 1, width: 400 })]);
-  return { url, svg, png };
+  const png = await QR.toDataURL(url, { ...look, margin: 1, width: 400 });
+  const { size, data } = QR.create(url, { errorCorrectionLevel: 'M' }).modules;
+  return { url, svg: codeSvg(size, (x, y) => !!data[y * size + x]), png };
+}
+
+/** The code as it prints: soft bars for its squares, and its three corners in the class colour, darkened.
+ *  Full squares and square corner frames on purpose: thinner bars or rounder frames look softer, and stricter scanners then fail. */
+export function codeSvg(size: number, on: (x: number, y: number) => boolean) {
+  const eye = (x: number, y: number) => (x < 7 && y < 7) || (x >= size - 7 && y < 7) || (x < 7 && y >= size - 7);
+  let bars = '';
+  // Squares that touch, one above the other, are one bar.
+  for (let x = 0; x < size; x++) for (let y = 0; y < size; y++) {
+    if (!on(x, y) || eye(x, y)) continue;
+    let end = y;
+    while (end + 1 < size && on(x, end + 1) && !eye(x, end + 1)) end++;
+    bars += `<rect x="${x}" y="${y}" width="1" height="${end - y + 1}" rx=".3"/>`;
+    y = end;
+  }
+  const corner = (x: number, y: number) => `<rect x="${x + 0.5}" y="${y + 0.5}" width="6" height="6" fill="none" stroke="currentColor"/><rect x="${x + 2}" y="${y + 2}" width="3" height="3" rx=".5" fill="currentColor"/>`;
+  return `<svg viewBox="0 0 ${size} ${size}" role="img" aria-label="QR code" fill="#2b2a28"><g>${bars}</g><g class="qr-eyes">${corner(0, 0)}${corner(size - 7, 0)}${corner(0, size - 7)}</g></svg>`;
 }
 
 // Where the code goes, drawn in the Paper view. It is not a code: a real one is made only when the lesson prints.

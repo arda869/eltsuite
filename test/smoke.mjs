@@ -9901,8 +9901,9 @@ const J = {
         order: pages.map((x) => (x.matches('.key-page') ? 'teacher' : x.matches('.land') ? 'landscape' : x.matches('.halves') ? 'halves' : x.matches('.cut-page') ? 'cards' : 'lesson')).join(),
         middle: Math.abs(cut.top + cut.height / 2 - (box.top + box.height / 2)), edge: cut.width / box.width, a, c,
         words: pages.map((x) => (/umbrella/.test(x.textContent) ? x.className : '')).filter(Boolean),
-        codes: document.querySelectorAll('.page .qr-code').length, onFirst: !!pages[0].querySelector('.band .band-qr'), size: tile ? (tile.width / page.width) * 210 : 0, address: code?.lastElementChild.innerText.replace(/\s/g, ''), svg: svg && { x: svg.x, y: svg.y, width: svg.width, height: svg.height },
+        codes: document.querySelectorAll('.page .qr-code').length, onFirst: !!pages[0].querySelector('.band .band-qr'), size: tile ? (tile.width / page.width) * 210 : 0, address: code?.querySelector('.bq-u').innerText.replace(/\s/g, ''), svg: svg && { x: svg.x, y: svg.y, width: svg.width, height: svg.height },
         media: [...pages[0].querySelectorAll('.qr-plain')].map((x) => x.innerText.replace(/\s+/g, ' ').trim()), key: pages.at(-1).innerText.toLowerCase(),
+        onLine: [...pages[0].querySelectorAll('.qr-plain')].every((x) => x.closest('.ex-head')), // named on the line of the instruction
       };
     });
     if (saw.order !== 'lesson,landscape,halves,cards,teacher') throw Error('The pages come in another order: ' + saw.order);
@@ -9911,7 +9912,7 @@ const J = {
     if (!/Learner B/.test(saw.c) || !/7\.20/.test(saw.c) || /Learner A|platform 4|10\.55/.test(saw.c)) throw Error('Learner B’s half shows the wrong words: ' + saw.c);
     if (saw.words.length !== 1 || !saw.words[0].includes('key-page')) throw Error('The words to explain are not only on the teacher’s page: ' + saw.words);
     if (saw.codes !== 1 || !saw.onFirst || Math.abs(saw.size - 20) > 1) throw Error('There should be one 20 mm code, in the first page’s header: ' + JSON.stringify([saw.codes, saw.onFirst, saw.size]));
-    if (saw.media.join('|') !== 'Listening 1 Weekend plans|Listening 2 At the airport|Video 1 Street interviews|Listening 1 Weekend plans') throw Error('The tasks number the recordings and videos wrongly: ' + saw.media.join('|'));
+    if (saw.media.join('|') !== 'Listening 1|Listening 2|Video 1|Listening 1' || !saw.onLine) throw Error('The tasks number the recordings and videos wrongly: ' + saw.media.join('|'));
     for (const word of ['listening 1 · audioscript', 'listening 2 · audioscript', 'video 1 · video script', 'give each team two minutes']) if (!saw.key.includes(word)) throw Error(`The teacher’s page does not have “${word}”: ${saw.key}`);
     // Read the code off the drawn page, square by square, against the address printed under it.
     const { PNG } = require('pngjs'), QR = require('qrcode');
@@ -9919,7 +9920,7 @@ const J = {
     if (!code) throw Error('The address under the code is not a short one: ' + saw.address);
     const want = QR.create(`${BASE}/p/${code}`, { errorCorrectionLevel: 'M' }).modules, shot = PNG.sync.read(await out.screenshot({ clip: saw.svg }));
     let wrong = 0;
-    for (let y = 0; y < want.size; y++) for (let x = 0; x < want.size; x++) { const at = (Math.floor(((y + 0.5) / want.size) * shot.height) * shot.width + Math.floor(((x + 0.5) / want.size) * shot.width)) * 4; if (shot.data[at] < 128 !== !!want.get(y, x)) wrong++; }
+    for (let y = 0; y < want.size; y++) for (let x = 0; x < want.size; x++) { const at = (Math.floor(((y + 0.5) / want.size) * shot.height) * shot.width + Math.floor(((x + 0.5) / want.size) * shot.width)) * 4; if ((shot.data[at] * 0.299 + shot.data[at + 1] * 0.587 + shot.data[at + 2] * 0.114) < 128 !== !!want.get(y, x)) wrong++; }
     if (wrong) throw Error(`The code on the page does not read as ${saw.address}: ${wrong} squares differ`);
     // A real print mixes the directions: only the board's page is landscape.
     const sizes = async (bytes) => p.evaluate(async (d) => { const pdf = await (await import('/src/pdf/pdfData.ts')).openPdf(new Uint8Array(d)); const all = []; for (let n = 1; n <= pdf.numPages; n++) { const v = (await pdf.getPage(n)).getViewport({ scale: 1 }); all.push(v.width > v.height ? 'L' : 'P'); } return all.join(''); }, [...bytes]);
@@ -9954,19 +9955,28 @@ const J = {
     await phone.setViewportSize({ width: 390, height: 844 });
     await phone.addInitScript(() => sessionStorage.setItem('mockuid', ''));
     await phone.goto(`${BASE}/p/${code}`);
-    await phone.locator('.play-item').nth(2).waitFor();
-    const list = await phone.evaluate(() => ({ title: document.querySelector('h1').textContent, items: [...document.querySelectorAll('.play-item h2')].map((x) => [...x.children].map((e) => e.textContent).join(' ')), text: document.body.innerText, wide: document.documentElement.scrollWidth }));
-    if (list.title !== 'Present perfect' || list.items.join('|') !== 'Listening 1 Weekend plans|Listening 2 At the airport|Video 1 Street interviews') throw Error('The phone page lists other things: ' + JSON.stringify(list));
+    const rows = phone.locator('.pl-list > li');
+    await rows.nth(2).waitFor();
+    const list = await phone.evaluate(() => ({ title: document.querySelector('h1').textContent, items: [...document.querySelectorAll('.pl-t')].map((x) => [...x.children].map((e) => e.textContent).join(' ')), text: document.body.innerText, wide: document.documentElement.scrollWidth, players: document.querySelectorAll('.mp').length }));
+    if (list.title !== 'Present perfect' || list.items.join('|') !== 'Listening 1 Weekend plans|Listening 2 At the airport|Video 1 Street interviews' || list.players) throw Error('The phone page lists other things: ' + JSON.stringify(list));
     if (/Demo class|Mia|Journey plans|missed a flight/.test(list.text)) throw Error('The phone page shows more than the names of the sounds and videos: ' + list.text);
+    // The note at the foot of the worksheet is here too.
+    if (!/Prepared by Teacher One · Made with ELT Suite\s+The content of this material is the work of Teacher One\. ELT Suite provides the tools/.test(list.text)) throw Error('The page does not say whose work it is: ' + list.text);
     if (list.wide > 390) throw Error('The phone page is wider than a phone: ' + list.wide);
     await axe(phone, 'Listen and watch page', A11Y_FOUND);
-    // One plays at a time.
-    const plays = phone.locator('.play-item').getByRole('button', { name: 'Play', exact: true });
-    await plays.first().click();
-    await phone.locator('.play-item').nth(0).getByRole('button', { name: 'Pause', exact: true }).waitFor();
-    await phone.locator('.play-item').nth(1).getByRole('button', { name: 'Play', exact: true }).click();
-    await phone.locator('.play-item').nth(1).getByRole('button', { name: 'Pause', exact: true }).waitFor();
-    await phone.locator('.play-item').nth(0).getByRole('button', { name: 'Play', exact: true }).waitFor();
+    // Choose one, play it, go back, choose the next: with the button here and the phone's own Back. Nothing plays by itself.
+    await rows.nth(0).getByRole('button').click();
+    await phone.getByRole('heading', { name: 'Weekend plans', exact: true }).waitFor();
+    await phone.getByRole('button', { name: 'Play', exact: true }).click();
+    await phone.getByRole('button', { name: 'Pause', exact: true }).waitFor();
+    await axe(phone, 'Listen and watch player', A11Y_FOUND);
+    await phone.getByRole('button', { name: 'Back to the list', exact: true }).click();
+    await rows.nth(1).getByRole('button').click();
+    await phone.getByRole('heading', { name: 'At the airport', exact: true }).waitFor();
+    await phone.getByRole('button', { name: 'Play', exact: true }).waitFor();
+    if (await phone.locator('.mp').count() !== 1) throw Error('One player at a time.');
+    await phone.goBack();
+    await rows.nth(2).waitFor();
     // A locked task and a deleted recording say so, and keep their numbers. An address nobody has says so too.
     await p.evaluate(async ({ classId, itemId }) => {
       const { doc, updateDoc, deleteDoc } = await import('/test/mock/firestore.ts');
@@ -9975,8 +9985,20 @@ const J = {
     }, { classId, itemId });
     await phone.reload();
     await phone.getByText('Your teacher hasn’t opened this yet.').first().waitFor();
-    const after = await phone.locator('.play-item').allInnerTexts();
-    if (after.length !== 3 || !/^Listening 1[\s\S]*This isn’t here any more\. Ask your teacher\./.test(after[0]) || !/^Listening 2\s*Your teacher hasn’t opened this yet\.$/.test(after[1].trim())) throw Error('Locked and removed items do not say so: ' + JSON.stringify(after));
+    const after = await rows.allInnerTexts();
+    if (after.length !== 3 || !/^Listening 1[\s\S]*This isn’t here any more\. Ask your teacher\./.test(after[0]) || !/^Listening 2\s*Your teacher hasn’t opened this yet\.$/.test(after[1].trim()) || await rows.getByRole('button').count()) throw Error('Locked and removed items do not say so: ' + JSON.stringify(after));
+    // With one thing to play there is no list: its player opens, and waits for Play.
+    const alone = await p.evaluate(async (from) => {
+      const { doc, getDoc, setDoc, updateDoc } = await import('/test/mock/firestore.ts');
+      const x = (await getDoc(doc({}, 'lessonCodes', from))).data();
+      await updateDoc(doc({}, 'classes', x.classId, 'items', x.itemId, 'tasks', 'pl5'), { locked: false });
+      await setDoc(doc({}, 'lessonCodes', 'bbbbbbbbbbbb'), { ...x, key: 'one', entries: [{ ...x.entries[1], label: 'Listening 1' }] });
+      return 'bbbbbbbbbbbb';
+    }, code);
+    await phone.goto(`${BASE}/p/${alone}`);
+    await phone.getByRole('heading', { name: 'At the airport', exact: true }).waitFor();
+    await phone.getByRole('button', { name: 'Play', exact: true }).waitFor();
+    if (await phone.locator('.pl-list, .pl-back').count()) throw Error('One recording should open its player, with no list.');
     await phone.goto(`${BASE}/p/aaaaaaaaaaaa`);
     await phone.getByText('This page isn’t here any more. Ask your teacher.').waitFor();
     return s;

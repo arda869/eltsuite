@@ -85,8 +85,8 @@ function denseCss(opts: Options) {
 .namebox { height: 8mm; }
 .brand, .pchip { bottom: 2.4mm; }
 .org-logo { max-height: 28pt; }
-.band.has-qr { grid-template-columns: 1fr 41mm 34%; }
-.band-qr { display: grid; grid-template-columns: 18mm auto; column-gap: 1.6mm; row-gap: 0; padding: 0; text-align: left; } .band-qr .qr-code { grid-row: 1 / 3; width: 18mm; height: 18mm; padding: 1mm; } .band-qr b { align-self: end; white-space: normal; } .band-qr > span:last-child { align-self: start; }
+.band.has-qr { grid-template-columns: 1fr 47mm 29%; }
+.band-qr { width: 45mm; gap: 1.8mm; padding: .6mm 1.6mm .6mm .8mm; border-radius: 1.8mm; } .band-qr .qr-code { width: 17.6mm; height: 17.6mm; } .bq-w { width: 12mm; margin-bottom: .8mm; } .bq-t b { font-size: 7.8pt; }
 .cols { padding-top: 5mm; }
 .unit { padding-bottom: 4.5mm; }
 .section { padding-bottom: 2mm; }
@@ -248,6 +248,8 @@ function block(b: Block): string {
       const info = SOUNDS[b.id];
       // A Collab document prints a code for each recording; a lesson has one code for them all, on its first page.
       if ((b.game || QR_ON) && info?.svg) return `<div class="qr-block"><span class="qr-code">${info.svg}</span><span class="qr-text"><span class="qr-kind">${b.game ? 'Scan to play' : b.video ? 'Scan to watch' : 'Scan to listen'}</span><strong>${esc(b.title)}</strong>${b.game ? '<span>Sign in with your class account.</span>' : ''}<span class="qr-url">${esc(info.url.replace(/^https?:\/\//, '').split('/')[0])}</span></span></div>`;
+      // Said on the line of its instruction (mediaChips).
+      if (LIFTED.has(b)) return '';
       const n = MEDIA_NO[b.id];
       return `<p class="qr-plain"><span class="qr-kind">${PLAY}${n?.label ?? (b.video ? 'Video' : 'Listening')}</span>${n?.title || (!n && b.title) ? ` <strong>${esc(n?.title || b.title)}</strong>` : ''}</p>`;
     }
@@ -308,7 +310,7 @@ function block(b: Block): string {
         .join('')}</tbody></table>`;
     }
     case 'subtask':
-      return `<div class="subex"><div class="subex-h"><b class="subex-l">${esc(b.letter)}</b><span>${b.runs?.length ? runs(b.runs) : esc(b.text)}</span></div><div class="subex-b">${b.blocks.map(block).join('')}</div></div>`;
+      return `<div class="subex"><div class="subex-h"><b class="subex-l">${esc(b.letter)}</b><span>${mediaChips(b.blocks)}${b.runs?.length ? runs(b.runs) : esc(b.text)}</span></div><div class="subex-b">${b.blocks.map(block).join('')}</div></div>`;
     case 'callout': {
       // Text boxes print exactly as they look on screen: the same drawing and the same styles.
       if (b.part) return pieceHtml(b.part, b.blocks.map(block).join(''));
@@ -339,10 +341,10 @@ function taskUnit(t: WsTask, num: number, marks: boolean, lead = '', more = '', 
   // on one line, as in a coursebook.
   if (!t.instructions?.trim() && !runsText && first?.kind === 'subtask') {
     const rest = t.blocks.slice(firstIndex+1);
-    return `<div class="unit task"${attrs} data-component-id="${esc(componentId)}"><div class="ex-head">${exNum(num)}<b class="subex-l">${esc(first.letter)}</b><span class="ex-text">${identityHtml(t.identity)}${exIcons(t)}${esc(first.text)}</span></div><div class="ex-body">${lead}${t.blocks.slice(0,firstIndex).map(block).join('')}<div class="subex-b">${first.blocks.map(measuredBlock).join('')}</div>${rest.map(block).join('')}${more}</div>${marks && t.marks ? `<div class="ex-mark">${markBox(t.marks)}</div>` : ''}</div>`;
+    return `<div class="unit task"${attrs} data-component-id="${esc(componentId)}"><div class="ex-head">${exNum(num)}<b class="subex-l">${esc(first.letter)}</b><span class="ex-text">${identityHtml(t.identity)}${exIcons(t)}${mediaChips([...t.blocks.slice(0, firstIndex), ...first.blocks, ...rest])}${esc(first.text)}</span></div><div class="ex-body">${lead}${t.blocks.slice(0,firstIndex).map(block).join('')}<div class="subex-b">${first.blocks.map(measuredBlock).join('')}</div>${rest.map(block).join('')}${more}</div>${marks && t.marks ? `<div class="ex-mark">${markBox(t.marks)}</div>` : ''}</div>`;
   }
   const vl = versionLetter(t.variant);
-  return `<div class="unit task"${attrs} data-component-id="${esc(componentId)}"><div class="ex-head">${exNum(num)}${STYLE === 'exam' ? examRange(t) : ''}<span class="ex-text">${identityHtml(t.identity)}${t.variant && vl ? `<span class="ws-vsign">${versionSignHtml(vl)}</span> ` : ''}${exIcons(t)}${t.instrRuns ? runs(t.instrRuns) : esc(head)}${t.variant && !vl ? ' · '+esc(t.variant) : ''}</span></div><div class="ex-body">${lead}${t.blocks.map(measuredBlock).join('')}${more}</div>${marks && t.marks ? `<div class="ex-mark">${markBox(t.marks)}</div>` : ''}</div>`;
+  return `<div class="unit task"${attrs} data-component-id="${esc(componentId)}"><div class="ex-head">${exNum(num)}${STYLE === 'exam' ? examRange(t) : ''}<span class="ex-text">${identityHtml(t.identity)}${t.variant && vl ? `<span class="ws-vsign">${versionSignHtml(vl)}</span> ` : ''}${exIcons(t)}${mediaChips(t.blocks)}${t.instrRuns ? runs(t.instrRuns) : esc(head)}${t.variant && !vl ? ' · '+esc(t.variant) : ''}</span></div><div class="ex-body">${lead}${t.blocks.map(measuredBlock).join('')}${more}</div>${marks && t.marks ? `<div class="ex-mark">${markBox(t.marks)}</div>` : ''}</div>`;
 }
 
 // ---------------------------------------------------------------- Worksheets
@@ -493,7 +495,29 @@ let ALONE = false;
 // The number of each recording and video (mediaNumbers in worksheet.ts).
 let MEDIA_NO: Record<string, MediaNumber> = {};
 const PLAY = '<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M4 2.6v6.8L9.6 6z" fill="currentColor"/></svg>';
+// A small sound wave beside the code, in the accent.
+const WAVE = `<svg class="bq-w" viewBox="0 0 46 10" aria-hidden="true">${[3, 6, 9, 5, 8, 10, 6, 3, 7, 9, 5, 2].map((h, i) => `<rect x="${i * 4}" y="${5 - h / 2}" width="2" height="${h}" rx="1" fill="currentColor"/>`).join('')}</svg>`;
 const CARDS = '<svg viewBox="0 0 12 12" aria-hidden="true"><rect x="2.2" y="3.4" width="5.4" height="7" rx=".8" fill="none" stroke="currentColor" stroke-width="1.1"/><path d="M4.6 3.2V2.4a.8.8 0 0 1 .8-.8h3.8a.8.8 0 0 1 .8.8v5.4a.8.8 0 0 1-.8.8h-1.4" fill="none" stroke="currentColor" stroke-width="1.1"/></svg>';
+// The recordings and videos of a task are named on the line of its instruction: “1 ▶ Listening 1 Listen to two
+// friends.” A sub-task names its own. With more than three, the line says from which to which, and each keeps its
+// name where it stands. Inside a panel or a box they stay where they are.
+let LIFTED = new Set<Block>();
+function mediaChips(blocks: Block[]) {
+  type M = Extract<Block, { kind: 'media' }>;
+  const all = blocks.filter((b): b is M => b.kind === 'media' && !b.game && !(QR_ON && !!SOUNDS[b.id]?.svg));
+  const ids = [...new Set(all.map((b) => b.id))], named = ids.map((id) => MEDIA_NO[id]?.label ?? (all.find((b) => b.id === id)!.video ? 'Video' : 'Listening'));
+  if (!ids.length) return '';
+  const chip = (label: string) => `<span class="qr-plain qr-chip"><span class="qr-kind">${PLAY}${esc(label)}</span></span>`;
+  if (ids.length <= 3) {
+    all.forEach((b) => LIFTED.add(b));
+    return named.map(chip).join('');
+  }
+  return ['Listening', 'Video'].map((kind) => {
+    const nos = named.filter((l) => l.startsWith(kind)).map((l) => Number(l.replace(/\D/g, ''))).filter(Boolean);
+    return !nos.length ? '' : chip(nos.length === 1 ? `${kind} ${nos[0]}` : nos.at(-1)! - nos[0] === nos.length - 1 ? `${kind} ${nos[0]}–${nos.at(-1)}` : `${kind} ${nos.join(', ')}`);
+  }).join('');
+}
+
 // Small square icons at the start of an exercise: its Young learner icon, or cards for an exercise with cards
 // to cut out.
 function exIcons(t: WsTask) {
@@ -723,18 +747,22 @@ svg.sym-mont { width: 1.05em; height: 1.05em; vertical-align: -.15em; }
 .qr-block { display: flex; align-items: center; gap: 3.2mm; margin: 1.6mm 0 2.4mm; break-inside: avoid; }
 .qr-code { flex: 0 0 auto; width: 20mm; height: 20mm; padding: 1.2mm; border-radius: 1.6mm; box-shadow: 0 0 0 .3mm #d8d4cd; background: #fff; }
 .qr-code svg { display: block; width: 100%; height: 100%; }
+.qr-eyes { color: color-mix(in srgb, var(--accent-strong) 80%, black); }
 .qr-text { display: flex; flex-direction: column; gap: .5mm; }
 .qr-kind { font: 700 6.4pt Karla, sans-serif; letter-spacing: .12em; text-transform: uppercase; color: var(--accent-ink); }
 .qr-text strong { font: 600 10.5pt/1.25 Fraunces, Georgia, serif; color: #2b2a28; }
 .qr-url { font: 7pt Karla, sans-serif; color: #8a847d; }
 .qr-plain { display: flex; align-items: center; gap: 2mm; margin: 1mm 0 2mm; break-inside: avoid; } .qr-plain strong { font: 600 1em/1.35 Fraunces, Georgia, serif; }
 .qr-plain .qr-kind { flex: none; display: inline-flex; align-items: center; gap: .8mm; padding: .7mm 2mm .7mm 1.4mm; border-radius: 9mm; background: var(--tint); font: 800 7.6pt/1.3 Karla, sans-serif; letter-spacing: 0; text-transform: none; white-space: nowrap; } .qr-plain .qr-kind svg { width: 2.8mm; height: 2.8mm; }
-.band.has-qr { grid-template-columns: 1fr 31mm 34%; }
-.band-qr { align-self: center; justify-self: center; display: flex; flex-direction: column; align-items: center; gap: .35mm; padding-top: .8mm; text-align: center; }
-.band-qr .qr-code { width: 20mm; height: 20mm; padding: 1.3mm; box-shadow: none; }
-.band-qr b { font: 800 6.6pt/1.15 Karla, sans-serif; color: var(--accent-ink); white-space: nowrap; }
-.band-qr > span:last-child { font: 500 5.6pt/1.15 Karla, sans-serif; color: #57534d; }
-.wsh .band-qr { margin-left: auto; padding: 0; } .wsh .band-qr .qr-code { box-shadow: 0 0 0 .3mm #d8d4cd; }
+.qr-chip { display: inline-flex; margin: 0 1.8mm 0 0; vertical-align: .08em; }
+.band.has-qr { grid-template-columns: 1fr ${small ? '43mm 28%' : '53mm 29%'}; }
+.band-qr { align-self: center; justify-self: end; display: flex; align-items: center; gap: ${small ? 1.6 : 2.2}mm; width: ${small ? 42 : 51}mm; padding: ${small ? '1.4mm 1.6mm' : '1.5mm 2mm 1.5mm 1.5mm'}; border-radius: 2.4mm; background: #fff; text-align: left; }
+.band-qr .qr-code { width: ${small ? 18 : 20}mm; height: ${small ? 18 : 20}mm; padding: .4mm; border-radius: 0; box-shadow: none; }
+.bq-t { display: flex; flex-direction: column; min-width: 0; color: #3d3a36; }
+.bq-w { width: ${small ? 13 : 16}mm; height: auto; margin-bottom: 1.4mm; color: var(--accent); }
+.bq-t b { font: 800 ${small ? 7.4 : 8.8}pt/1.12 Karla, sans-serif; color: #262420; }
+.bq-n { margin-top: .7mm; font: 700 ${small ? 5.4 : 6}pt/1.2 Karla, sans-serif; color: var(--accent-ink); }
+.bq-u { margin-top: .7mm; font: 500 ${small ? 5 : 5.6}pt/1.2 Karla, sans-serif; color: #57534d; }
 
 /* Self-reflection, peer feedback and surveys on paper */
 .form { margin: 1mm 0 2mm; }
@@ -877,6 +905,7 @@ export function sheetParts(title: string, items: WsItem[], opts: Options) {
   MONO = !!opts.mono;
   SOUNDS = opts.sounds ?? {};
   QR_ON = opts.qr !== false;
+  LIFTED = new Set();
   STYLE = opts.lessonStyle ?? 'adult';
   const marks = !!opts.marks;
   MEDIA_NO = mediaNumbers(items);
@@ -909,6 +938,7 @@ function sheetDocument(docTitle: string, parts: { title: string; items: WsItem[]
   MONO = !!opts.mono;
   SOUNDS = opts.sounds ?? {};
   QR_ON = opts.qr !== false;
+  LIFTED = new Set();
   MEDIA_NO = mediaNumbers(parts.flatMap((x) => x.items));
   STYLE = opts.lessonStyle ?? 'adult';
   // An organisation's teachers print with its logo and colour.
@@ -926,8 +956,10 @@ function sheetDocument(docTitle: string, parts: { title: string; items: WsItem[]
   // A published pack: no class name; the pack, “by ELT Suite” and the level on the chip.
   const packChip = pack ? `<div class="pchip" style="--pc:${packColour(opts.level, !!opts.mono)}">${level ? `<span class="lvl">${esc(level)}</span>` : ''}<span class="nm"><span class="pk">${esc(collectionName)}</span><span class="by">by ${MARK(opts.mono ? '#3b3833' : '#d98f63')}<b>ELT Suite</b></span></span></div>` : '';
   // The lesson's one QR code, on its first page: every recording and video opens from it.
-  const codeTile = opts.code && opts.qr !== false && Object.keys(MEDIA_NO).length
-    ? `<div class="band-qr"><span class="qr-code">${opts.code.svg}</span><b>Listen and watch</b><span>${opts.code.url ? esc(opts.code.url.replace(/^https?:\/\//, '')).replace('/p/', '<br>/p/') : 'Your code goes here<br>when you print'}</span></div>` : '';
+  const play = Object.values(MEDIA_NO), films = play.filter((m) => m.video).length, sounds = play.length - films;
+  const many = (n: number, one: string) => (n ? `${n} ${one}${n > 1 ? 's' : ''}` : '');
+  const codeTile = opts.code && opts.qr !== false && play.length
+    ? `<div class="band-qr"><span class="qr-code">${opts.code.svg}</span><span class="bq-t">${WAVE}<b>${films && sounds ? 'Listen and watch' : films ? 'Watch' : 'Listen'}</b><span class="bq-n">${[many(sounds, 'recording'), many(films, 'video')].filter(Boolean).join(' · ')}</span><span class="bq-u">${opts.code.url ? esc(opts.code.url.replace(/^https?:\/\//, '')).replace('/p/', '<wbr>/p/') : 'Your code is made when you print'}</span></span></div>` : '';
   // head: a worksheet's number, its task and how many to print. The same band, with those above its title.
   const band = (heading: string, QR = '', head?: BandHead) => `
     <header class="band${QR ? ' has-qr' : ''}${head ? ' ws-band' : ''}" style="--level:${collectionLevelColour(opts.level)}">

@@ -1131,6 +1131,7 @@ export async function lessonDocx(title: string, items: WsItem[], opts: Options):
     }
     return out;
   };
+  const said = new Set<Block>(); // recordings and videos already named beside their task's instruction
   const toParas = (list: Block[], kn = false): (Paragraph | Table)[] => {
     const out: (Paragraph | Table)[] = [];
     for (const b of list) {
@@ -1151,6 +1152,7 @@ export async function lessonDocx(title: string, items: WsItem[], opts: Options):
         });
         if (b.score) for (const l of scorePaperLines(b.score)) out.push(new Paragraph({ keepNext: kn, keepLines: true, spacing: l.heading ? { before: 160, after: 40 } : { after: 30 }, children: [new TextRun({ text: l.text, bold: !!l.heading, font: l.heading ? SANS : SERIF, ...(l.heading ? { size: S(16) } : {}) })] }));
       } else if (b.kind === 'media') {
+        if (said.has(b)) continue;
         const n = numbers[b.id];
         out.push(new Paragraph({ keepNext: kn, keepLines: true, children: [new TextRun({ text: (n?.label ?? (b.video ? 'Video' : 'Listening')) + '  ', bold: true, font: SANS, size: S(18), color: ACC_INK }), new TextRun({ text: n?.title ?? b.title, bold: true, font: SERIF })] }));
       } else if (b.kind === 'draw') {
@@ -1274,6 +1276,13 @@ export async function lessonDocx(title: string, items: WsItem[], opts: Options):
   const body: (Paragraph | Table)[] = [];
   // The activity type: a small filled label between the task number and the instruction, as in the PDF.
     const typeLabel = (id: WsTask['identity']) => (id ? [new TextRun({ text: `\u00a0${id.name.toUpperCase()}\u00a0`, bold: true, font: SANS, size: S(15), color: 'FFFFFF', shading: { type: 'clear', color: 'auto', fill: strongAccent(id.colour).slice(1) } }), new TextRun({ text: '  ', size: S(23) })] : []);
+  // The recordings and videos of a task are named on the line of its instruction, as in the PDF.
+  const mediaLabels = (blocks: Block[]) => {
+    const here = blocks.filter((b): b is Extract<Block, { kind: 'media' }> => b.kind === 'media' && !b.game), ids = [...new Set(here.map((b) => b.id))];
+    if (!ids.length || ids.length > 3) return [];
+    here.forEach((b) => said.add(b));
+    return ids.map((id) => new TextRun({ text: `▶ ${numbers[id]?.label ?? 'Listening'}   `, bold: true, font: SANS, size: S(18), color: ACC_INK }));
+  };
     const markRun = (n: number) => new TextRun({ text: `   _____ / ${n}`, font: SANS, size: S(17), bold: true, color: '57534D' });
   let num = 0;
   let sec = '';
@@ -1308,10 +1317,10 @@ export async function lessonDocx(title: string, items: WsItem[], opts: Options):
     const lead = !t.instructions?.trim() && !(t.instrRuns ?? []).some((r) => (r.t ?? '').trim()) && leadIndex>=0 ? (t.blocks[leadIndex] as Extract<Block, { kind: 'subtask' }>) : null;
     if (lead) {
       // No main instruction: the first sub-task goes on the task's own line.
-      body.push(new Paragraph({ keepNext: true, keepLines: true, spacing: { before: 160, after: 80 }, children: [new TextRun({ text: `${num}  `, bold: true, font: SERIF, size: S(23), color: ACC_INK }), ...typeLabel(t.identity), new TextRun({ text: lead.letter + '  ', bold: true, font: SANS, color: ACC_INK }), new TextRun({ text: lead.text, font: SERIF, size: S(23) })] }));
+      body.push(new Paragraph({ keepNext: true, keepLines: true, spacing: { before: 160, after: 80 }, children: [new TextRun({ text: `${num}  `, bold: true, font: SERIF, size: S(23), color: ACC_INK }), ...typeLabel(t.identity), new TextRun({ text: lead.letter + '  ', bold: true, font: SANS, color: ACC_INK }), ...mediaLabels([...t.blocks.slice(0, leadIndex), ...lead.blocks, ...t.blocks.slice(leadIndex + 1)]), new TextRun({ text: lead.text, font: SERIF, size: S(23) })] }));
       t = { ...t, blocks: [...t.blocks.slice(0,leadIndex), ...lead.blocks, ...t.blocks.slice(leadIndex+1)] };
     } else
-    body.push(new Paragraph({ keepNext: true, keepLines: true, spacing: { before: 160, after: 80 }, children: [new TextRun({ text: `${num}  `, bold: true, font: SERIF, size: S(23), color: ACC_INK }), ...typeLabel(t.identity), ...(t.instrRuns ? runsToDocx(t.instrRuns) : [new TextRun({ text: t.instructions?.trim() || t.title, font: SERIF, size: S(23) })])] }));
+    body.push(new Paragraph({ keepNext: true, keepLines: true, spacing: { before: 160, after: 80 }, children: [new TextRun({ text: `${num}  `, bold: true, font: SERIF, size: S(23), color: ACC_INK }), ...typeLabel(t.identity), ...mediaLabels(t.blocks), ...(t.instrRuns ? runsToDocx(t.instrRuns) : [new TextRun({ text: t.instructions?.trim() || t.title, font: SERIF, size: S(23) })])] }));
     for (const w of sheets.filter((x) => x.taskNo === num)) body.push(new Paragraph({ keepNext: true, keepLines: true, shading: { fill: ACC_TINT, color: 'auto', type: 'clear' as never }, spacing: { after: 100 }, children: [new TextRun({ text: `Worksheet ${w.no}   `, bold: true, font: SANS, color: ACC_INK }), new TextRun({ text: worksheetLine(w), font: SERIF })] }));
     // Activities need the PDF: one line says so, so nobody hands out a page with a hole.
     if (printsInLesson(t)) body.push(new Paragraph({ keepLines: true, spacing: { after: 100 }, children: [new TextRun({ text: 'This activity is in the PDF of this lesson.', font: SANS, italics: true })] }));
