@@ -215,7 +215,7 @@ export function ChatView({ c, me, dir, teacher, onBack, page }: { c: Chat; me: P
   const [copying, setCopying] = useState<Msg | null>(null);
   const end = useRef<HTMLDivElement>(null);
   const historyRestore = useRef<{ height: number; top: number; count: number } | null>(null);
-  const previousMessages = useRef<{ chatId: string; newest: string } | null>(null);
+  const previousMessages = useRef<{ chatId: string } | null>(null);
   const nearBottom = useRef(true);
   const people = c.members.filter((k) => k !== me.key).map((k) => ({ id: k, name: c.names[k] ?? 'Someone' }));
   const colleaguesHere = c.members.filter((k) => k !== me.key && c.roles[k] === 'teacher');
@@ -238,10 +238,10 @@ export function ChatView({ c, me, dir, teacher, onBack, page }: { c: Chat; me: P
       const { height, top } = historyRestore.current;
       scroller.scrollTop = top + scroller.scrollHeight - height;
       historyRestore.current = null;
-    } else if (previousMessages.current?.chatId !== c.id || (nearBottom.current && previousMessages.current?.newest !== msgs.at(-1)?.id)) {
+    } else if (previousMessages.current?.chatId !== c.id || nearBottom.current) {
       scroller.scrollTop = scroller.scrollHeight;
     }
-    previousMessages.current = { chatId: c.id, newest: msgs.at(-1)?.id ?? '' };
+    previousMessages.current = { chatId: c.id };
   }, [c.id, msgs, hasOlder]);
   const showOlder = () => {
     const scroller = end.current?.closest<HTMLElement>('.chat-body');
@@ -361,6 +361,9 @@ export function ChatView({ c, me, dir, teacher, onBack, page }: { c: Chat; me: P
       <div className="chat-body" tabIndex={0} role="region" aria-label="Message history" onScroll={(event) => {
         const el = event.currentTarget;
         nearBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < 100;
+      }} onLoadCapture={(event) => {
+        // A picture or GIF takes its room once it has loaded: at the end of the chat, stay at the end.
+        if (nearBottom.current) event.currentTarget.scrollTop = event.currentTarget.scrollHeight;
       }}>
         {msgs === null && <Loader label="Opening the chat" />}
         {msgs && hasOlder && <button type="button" className="btn small-btn chat-older" onClick={showOlder}>Load earlier messages</button>}
@@ -544,6 +547,7 @@ function Bubble({ m, c, me, first, last, teacher, onReply, onEdit, onCopy, onOpe
   // The copy button takes only the task in a message, to paste into a lesson or another message.
   const taskOnly = (): Clip => ({ v: 1, space: 'chat:' + c.id, content: m.content ? taskPartsOf(mergeKey(m.content, m.key ?? {}), (x) => questionIds({ type: 'doc', content: [x] }).length > 0) : [] });
   const hasTask = !!m.blocks && taskOnly().content.length > 0;
+  const gifAlone = m.text === 'GIF' && !m.blocks && !m.deleted && !m.replyTo && !m.fwd && !m.share;
   const copy = async () => {
     const t = taskOnly();
     if (await writeClip(t, plainOf({ type: 'doc', content: t.content }))) setCopied(true), window.setTimeout(() => setCopied(false), 1500);
@@ -570,7 +574,7 @@ function Bubble({ m, c, me, first, last, teacher, onReply, onEdit, onCopy, onOpe
             {m.role === 'teacher' && <span className="ld-tag">Teacher</span>}
           </span>
         )}
-        <div className={'bub-box' + (m.fwd ? ' fwd' : '')} onClick={(e) => !m.deleted && !(e.target as HTMLElement).closest('button, a, input, textarea, select, label, .ProseMirror [contenteditable], [role=button]') && setSel((v) => !v)}>
+        <div className={'bub-box' + (m.fwd ? ' fwd' : '') + (gifAlone ? ' is-gif' : '')} onClick={(e) => !m.deleted && !(e.target as HTMLElement).closest('button, a, input, textarea, select, label, .ProseMirror [contenteditable], [role=button]') && setSel((v) => !v)}>
           {m.replyTo && (
             <button type="button" className="bub-quote" onClick={() => document.getElementById('m-' + m.replyTo!.id)?.scrollIntoView({ behavior: 'smooth', block: 'center' })}>
               <b>{m.replyTo.name.split(' ')[0]}</b> {m.replyTo.text}

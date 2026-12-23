@@ -1,9 +1,9 @@
 /* People: three cards side by side (the list, the chat or the home, the person). The app's own
    file: rows, menus and buttons use the shared styles (--row-on, --menu-hover). */
 
-.pp-shell:not(.is-learner) { --accent: var(--app-c, #7a4fa3); --accent-text: var(--app-deep, #5d3a80); --tint: color-mix(in srgb, var(--accent) 8%, var(--paper)); --tint-strong: color-mix(in srgb, var(--accent) 16%, var(--paper)); }
-.pp-shell { --pp-line: rgba(51, 48, 44, .1); }
-:root[data-theme='dark'] .pp-shell { --pp-line: var(--hair); }
+:is(.pp-shell, .pp-mini):not(.is-learner) { --accent: var(--app-c, #7a4fa3); --accent-text: var(--app-deep, #5d3a80); --tint: color-mix(in srgb, var(--accent) 8%, var(--paper)); --tint-strong: color-mix(in srgb, var(--accent) 16%, var(--paper)); }
+:is(.pp-shell, .pp-mini) { --pp-line: rgba(51, 48, 44, .1); }
+:root[data-theme='dark'] :is(.pp-shell, .pp-mini) { --pp-line: var(--hair); }
 @media (max-width: 1024px) { :root:has(.pp-shell) { --page-gutter: 16px; } }
 
 :root .shell.pp-shell:has(> .msg) { gap: 16px; padding-bottom: 16px; }
@@ -28,7 +28,7 @@
 .pp-reach.is-card .pp-calls [aria-label^="Video"] { display: none; }
 .pp-back { display: none; align-items: center; gap: 4px; height: 36px; margin: 0 0 8px -8px; padding: 0 12px 0 4px; border: 0; border-radius: 10px; background: none; font: 600 13.5px var(--sans); color: var(--muted); cursor: pointer; }
 .pp-back:hover { background: var(--menu-hover); color: var(--ink); }
-.pp-shell :is(.pp-row, .pp-plus, .pp-card-main, .pp-box, .pp-thing-main, .pp-link, .pp-back, .pp-tohome, .pp-chips button):focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+:is(.pp-shell, .pp-mini) :is(.pp-row, .pp-plus, .pp-card-main, .pp-box, .pp-thing-main, .pp-link, .pp-back, .pp-tohome, .pp-chips button):focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 
 /* ---- the list */
 .pp > .pp-side { display: flex; flex-direction: column; gap: 0; padding: 12px 0 0; }
@@ -41,7 +41,7 @@
 .pp-search input::placeholder { color: var(--muted); opacity: 1; }
 .pp-plus { display: grid; place-items: center; flex: none; width: 36px; height: 36px; padding: 0; border: 0; border-radius: 10px; background: var(--app-deep, var(--accent-text)); color: #fff; cursor: pointer; }
 .pp-plus:hover { filter: brightness(.94); }
-:root[data-theme='dark'] .pp-shell.is-learner .pp-plus { background: var(--accent); color: #1d1b19; }
+:root[data-theme='dark'] :is(.pp-shell, .pp-mini).is-learner .pp-plus { background: var(--accent); color: #1d1b19; }
 .pp-bar { display: flex; align-items: center; justify-content: space-between; gap: 4px; flex: none; margin: 12px 0 0; padding: 0 12px; }
 .pp-chips { display: flex; gap: 2px; min-width: 0; }
 .pp-chips button { height: 30px; padding: 0 9px; border: 0; border-radius: 15px; background: none; font: 600 13px var(--sans); color: var(--muted); cursor: pointer; white-space: nowrap; }
@@ -191,3 +191,24 @@
   .pp-inv-link { flex-wrap: wrap; }
   .pp-inv-link input { flex-basis: 100%; }
 }
+
+/* ---- the small windows (src/components/ChatDock.tsx): People in small, in its own colour in every app */
+.dock-win.pp { --row-on: color-mix(in srgb, var(--accent) 16%, var(--paper)); display: flex; flex-direction: column; gap: 0; margin: 0; border-radius: 16px; background: var(--paper); }
+:root .dock-win.pp .dock-head { box-sizing: border-box; height: 60px; flex: none; gap: 4px; padding: 0 8px 0 12px; border-bottom: 1px solid var(--hair); background: none; cursor: default; }
+:root .dock-win.pp.dock-list-win .dock-head { height: 52px; border-bottom: 0; padding-left: 16px; }
+:root .dock-win.pp .dock-title { flex: 1; min-width: 0; margin-left: 8px; }
+:root .dock-win.pp.dock-list-win .dock-title { margin-left: 0; }
+:root .dock-win.pp .dock-title b { font: 600 16px/1.25 var(--serif); }
+:root .dock-win.pp.dock-list-win .dock-title b { font-size: 18px; }
+.dock-win.pp .dock-who { font-size: 12px; line-height: 1.35; }
+:root .dock-win.pp .dock-head .icon-btn { width: 30px; min-width: 30px; height: 30px; min-height: 30px; box-sizing: border-box; padding: 0; border: 0; border-radius: 9px; background: none; color: var(--muted); }
+:root .dock-win.pp .dock-head .icon-btn:hover:not(:disabled) { background: var(--menu-hover); color: var(--ink); }
+.dock-win.pp .dock-list { display: flex; flex-direction: column; min-height: 0; padding: 0; gap: 0; overflow: hidden; }
+.dock-win.pp .dock-list > .pp-none { padding: 16px 20px 20px; }
+.dock-win.pp .chat-body { padding: 12px 16px; }
+.dock-win.pp .bub { max-width: 90%; }
+.dock-win.pp .chat-compose { padding: 8px 12px 12px; border-top: 0; }
+.dock-face-main .pp-group-face { border-radius: 50%; }
+.dock-face-main .pp-face .pz { display: none; }
+.dock-face-btn > .dock-face-main > .pp-new { position: absolute; top: -2px; right: -2px; margin: 0; width: 12px; height: 12px; box-shadow: 0 0 0 2px var(--paper); border-radius: 50%; }
+:root .dock-face-btn.has-new .dock-face-main { box-shadow: 0 0 0 2px var(--app-c), 0 6px 18px var(--shadow); }

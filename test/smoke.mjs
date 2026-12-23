@@ -586,8 +586,8 @@ const J = {
     if (lb.y < bb.y + bb.height || lb.y > bb.y + bb.height + 16) throw Error('The list should open just under the Messages button.');
     // The Companion has gone: the list holds people and groups only.
     if (await list.getByText(/Companion/).count()) throw Error('Teacher’s Companion is still in Messages.');
-    await list.getByRole('searchbox', { name: 'Find someone to message' }).fill('Mia');
-    await list.getByRole('button', { name: /Mia Chan/ }).click();
+    await list.getByRole('searchbox', { name: 'Find a person or a group' }).fill('Mia');
+    await list.getByRole('option', { name: /Mia Chan/ }).click();
     await list.waitFor({ state: 'hidden' });
     const win = s.p.locator('.dock-bar .dock-win').filter({ hasText: 'Mia Chan' });
     await win.waitFor();
@@ -2678,8 +2678,8 @@ const J = {
       const list=s.p.locator('.dock-pop');
       await list.waitFor();
       const width=await list.locator('.dock-win').evaluate(el=>parseFloat(getComputedStyle(el).width));
-      await list.getByRole('searchbox',{name:'Find someone to message'}).fill(name);
-      await list.getByRole('button',{name:new RegExp(name)}).first().click();
+      await list.getByRole('searchbox',{name:'Find a person or a group'}).fill(name);
+      await list.getByRole('option',{name:new RegExp(name)}).first().click();
       const win=s.p.locator('.dock-bar .dock-win').filter({has:s.p.locator('.dock-title',{hasText:name})});
       await win.waitFor();
       return {win,width};
@@ -7422,7 +7422,9 @@ const J = {
       localStorage.setItem('ll.theme', 'dark');
     });
     const calls = [];
+    let slow = 0;
     await s.p.route('https://api.giphy.com/**', async route => {
+      if (slow) await new Promise(r => setTimeout(r, slow));
       const url = new URL(route.request().url());
       calls.push(url.pathname + url.search);
       if (url.searchParams.get('rating') !== 'g') throw Error('GIF search did not request G-rated results');
@@ -7437,10 +7439,19 @@ const J = {
     const picker = s.p.getByRole('dialog', { name: 'GIFs' });
     await picker.getByRole('button', { name: 'Happy cat' }).waitFor();
     await picker.getByText('Powered by GIPHY').waitFor();
-    await picker.getByRole('textbox', { name: 'Search for a GIF' }).fill('cat');
+    await picker.getByRole('searchbox', { name: 'Search for a GIF' }).fill('cat');
     await s.p.waitForFunction(() => document.querySelector('.gif-q')?.value === 'cat');
     await picker.getByRole('button', { name: 'Happy cat' }).waitFor();
+    for (let i = 0; i < 50 && !calls.some(url => url.includes('q=cat')); i++) await s.p.waitForTimeout(100);
     if (!calls.some(url => url.includes('/search') && url.includes('q=cat'))) throw Error('GIPHY did not receive the search term');
+    // The window keeps its size, and the GIFs from before stay, while a search runs.
+    slow = 900;
+    const sizes = picker.evaluate(el => new Promise(done => { const seen = []; const t0 = performance.now(); const look = () => { seen.push([Math.round(el.getBoundingClientRect().height), el.querySelectorAll('.gif-i').length]); performance.now() - t0 < 1600 ? requestAnimationFrame(look) : done(seen); }; look(); }));
+    await picker.getByRole('button', { name: 'Well done' }).click();
+    const seen = await sizes;
+    if (new Set(seen.map(x => x[0])).size !== 1 || seen.some(x => !x[1])) throw Error('The GIF window changed size, or emptied, while it searched: ' + JSON.stringify([...new Set(seen.map(String))]));
+    slow = 0;
+    await picker.getByRole('button', { name: 'Happy cat' }).waitFor();
     const gridFits = await picker.locator('.gif-grid').evaluate(el => el.scrollWidth <= el.clientWidth + 1 && el.getBoundingClientRect().right <= innerWidth + 1);
     if (!gridFits) throw Error('The GIF picker scrolls horizontally or extends past the phone');
     await axe(s.p, 'GIPHY picker in dark mode on phone', A11Y_FOUND);
@@ -7448,6 +7459,11 @@ const J = {
     await s.p.screenshot({ path: 'outputs/giphy-picker-dark-phone.png' });
     await picker.getByRole('button', { name: 'Happy cat' }).click();
     await s.p.waitForFunction(() => Object.values(JSON.parse(localStorage.getItem('mockfs'))).some(m => m?.text === 'GIF' && JSON.stringify(m.content).includes('media.giphy.com/media/cat-one/giphy.gif')));
+    // A reaction sits clear of the message's time.
+    const sent = s.p.locator('.bub.mine').last();
+    await sent.locator('.bub-emo button').first().dispatchEvent('click');
+    await sent.locator('.bub-reacts').waitFor();
+    if (await sent.evaluate(el => el.querySelector('.bub-reacts').getBoundingClientRect().top < el.querySelector('.bub-meta').getBoundingClientRect().bottom)) throw Error('A reaction covers the time of the message.');
     return s;
   },
   'Timetable: a class added, its video rooms and calls': async (b) => {
