@@ -6,7 +6,7 @@
 import {chromium} from 'playwright';
 import assert from 'node:assert/strict';
 const BASE=process.env.BASE_URL??'http://localhost:5197',SHOTS=process.env.PICK_SHOTS;
-const browser=await chromium.launch({headless:true,...(process.platform==='darwin'?{channel:'chrome'}:{})}),p=await browser.newPage({viewport:{width:1440,height:900}}),errors=[];
+const browser=await chromium.launch({headless:true,...(process.platform==='darwin'?{channel:'chrome'}:{})}),p=await browser.newPage({viewport:{width:1440,height:900},deviceScaleFactor:Number(process.env.PICK_SCALE)||1}),errors=[];
 p.on('pageerror',e=>errors.push(e.message));
 const shot=async name=>{if(SHOTS)await p.screenshot({path:`${SHOTS}/${name}.png`});};
 // What must not stand on the page: the words of its settings, and its table of cards.

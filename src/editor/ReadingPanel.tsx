@@ -104,7 +104,7 @@ export function ReadingPanel({ editor, node, pos, space, update, colour }: Eleme
                     </li>
                   ))}
                 </ul>
-                <button type="button" className="btn small-btn" disabled={parts.length >= look.part.max} onClick={() => addPiece(editor, pos)}>{look.part.add}</button>
+                {/* One more is the button at the top of these settings, and on the small bar. */}
               </div>
             )}
             {style === 'quiz' && isOn(m.results) && (

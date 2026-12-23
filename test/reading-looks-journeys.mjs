@@ -65,7 +65,10 @@ export const readingLooksJourneys = (session, BASE, slash) => ({
     const panel = p.locator('.el-panel').first(); await panel.waitFor();
     await panel.getByRole('radio', { name: '€', exact: true }).click();
     await until(p, async () => (await menu()).attrs.more?.currency === '€', 'The menu’s sign was not kept.');
-    await panel.getByRole('button', { name: 'Add a section' }).click();
+    // “Add a section” is one of the element's own actions now: at the top of its settings (and on its small bar),
+    // not a button under the list in the panel or on the text itself.
+    if (await field(p).locator('.tbox button', { hasText: 'Add a section' }).count()) throw Error('“Add a section” stands on the text.');
+    await p.locator('.el-win').first().getByRole('button', { name: 'Add a section', exact: true }).click();
     await until(p, async () => (await menu()).content.length === 4, 'Add a section did not add one.');
     const style = p.locator('.el-bsel[aria-label="Style"]').first();
     await style.click();
