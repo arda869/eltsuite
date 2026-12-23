@@ -27,7 +27,8 @@ const P = PAGE.h + PAGE.gap;
 // The roomy one-column page (Cozy), for pieces made without a layout.
 const COZY: SheetLayout = { dense: false, cols: 1, side: 13, band: 30, pad: 7, foot: 14, gap: 0, unitGap: 5, sectionGap: 3 };
 // worksheets: the sheets of their own (boards, cards, Learner A and B), which follow the lesson.
-export type SheetParts = { css: string; band: string; foot: string; layout?: SheetLayout; worksheets?: string };
+export type SheetParts = { css: string; band: string; foot: string; layout?: SheetLayout; worksheets?: string; code?: string };
+const CODE_ID = 'lesson-code'; // the lesson's QR code, after its last task
 export type SheetBlock = { breakBefore?: PaperBreak | null; place?: PlaceChoice | null; measure?: string; note?: string; id: string; html?: string; node?: ReactNode; on?: boolean; onClick?: () => void; heading?: boolean; label?: string; onDelete?: () => void; deleteLabel?: string; title?: string };
 
 /** One task as it prints, scaled to fit its panel. The SuiteScript window shows it beside the code. */
@@ -89,7 +90,8 @@ export type Zoom = 'width' | 'page';
 // A paper break drawn on the page: where a column or page ends early, with the space after it shaded.
 type Mark = { key: string; kind: PaperBreak | null; left: number; top: number; width: number; height: number; note: string; title: string };
 type Placed = { slot: number; top: number; h: number; gap: number };
-export function SheetView({ parts, blocks, after, zoom = 'width', focus, onMove, onBlank, onBreak, onPlace }: { onPlace?: (id: string, place: PlaceChoice['on']) => void; parts: SheetParts; blocks: SheetBlock[]; after?: ReactNode; zoom?: Zoom; focus?: string; onMove?: (id: string, before: string | null) => void; onBlank?: () => void; onBreak?: (id: string, kind: PaperBreak | null) => void }) {
+export function SheetView({ parts, blocks: tasks, after, zoom = 'width', focus, onMove, onBlank, onBreak, onPlace }: { onPlace?: (id: string, place: PlaceChoice['on']) => void; parts: SheetParts; blocks: SheetBlock[]; after?: ReactNode; zoom?: Zoom; focus?: string; onMove?: (id: string, before: string | null) => void; onBlank?: () => void; onBreak?: (id: string, kind: PaperBreak | null) => void }) {
+  const blocks = useMemo(() => (parts.code ? [...tasks, { id: CODE_ID, html: parts.code } as SheetBlock] : tasks), [parts.code, tasks]);
   const css = useShadowCss(parts.css);
   // Young learner pages say “(continued)” after a split exercise's line; the others “(cont.)” after its number.
   const young = parts.css.includes('.ex-cont {');
@@ -496,10 +498,10 @@ export function SheetView({ parts, blocks, after, zoom = 'width', focus, onMove,
               className={'sh-block' + (b.on ? ' on' : '') + (b.heading ? ' is-heading' : '') + (b.onClick ? ' pick' : '')}
               style={{ width: G.colW }}
               onContextMenu={onBreak ? (e) => breakMenu(e, i) : undefined}
-              data-drop={drag && drop === i ? 'before' : drag && drop === blocks.length && i === blocks.length - 1 ? 'after' : undefined}
+              data-drop={drag && drop === i ? 'before' : drag && drop === tasks.length && i === tasks.length - 1 ? 'after' : undefined}
               data-dragging={drag === b.id ? '' : undefined}
             >
-              {(onMove || b.onDelete) && (
+              {b.id !== CODE_ID && (onMove || b.onDelete) && (
                 <span className="sh-tools">
                   {onMove && (
                     <button
@@ -524,6 +526,7 @@ export function SheetView({ parts, blocks, after, zoom = 'width', focus, onMove,
                           const list = col.length ? col : kids;
                           const hit = list.find(({ r }) => ev.clientY < r.top + r.height / 2);
                           at = hit ? hit.n : list.length ? list[list.length - 1].n + 1 : kids.length;
+                          at = Math.min(at, tasks.length);
                           setDrop(at);
                         };
                         const up = () => {
@@ -540,7 +543,7 @@ export function SheetView({ parts, blocks, after, zoom = 'width', focus, onMove,
                       }}
                       onKeyDown={(e) => {
                         if (e.key === 'ArrowUp' && i > 0) (e.preventDefault(), moveTo(b.id, i - 1));
-                        if (e.key === 'ArrowDown' && i < blocks.length - 1) (e.preventDefault(), moveTo(b.id, i + 2));
+                        if (e.key === 'ArrowDown' && i < tasks.length - 1) (e.preventDefault(), moveTo(b.id, i + 2));
                       }}
                     >
                       {DOTS}

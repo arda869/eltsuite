@@ -30,7 +30,6 @@ import { TooltipLayer } from './components/Tooltip';
 import { EscapeToClose } from './components/EscapeToClose';
 import { PopupGuard } from './components/PopupGuard';
 import { PausedGate } from './components/PausedGate';
-import { OrgLook } from './components/OrgLook';
 import { StatusBeat } from './lib/status';
 import { Loader } from './components/Loader';
 import { isLearnerEmail } from './lib/learners';
@@ -279,7 +278,6 @@ createRoot(document.getElementById('root')!).render(
         <SpellingAssistant />
         <SiteGate />
         <UpdateBanner />
-        <OrgLook />
         <StatusBeat />
         <TooltipLayer />
         <EscapeToClose />

@@ -138,7 +138,7 @@ export async function pictureAndCode(s, base, axe, found) {
   }, { b64: bytes.toString('base64'), at, path: url.path });
   assert.ok(right.words > 200, `the text box’s words are drawn: ${right.words}`);
   assert.ok(right.wrong <= right.of * 0.01, JSON.stringify(right)); assert.ok(Math.abs(right.px[2] - 208) < 12 && right.px[0] < 60, JSON.stringify(right)); assert.ok(right.mm > 17 && right.mm < 18, `the code is 20 mm with its edge: ${right.mm}`);
-  await p.goto(base + url.path); await p.locator('.play-title').waitFor(); assert.equal(await p.locator('.play-title').innerText(), 'At the station');
+  await p.goto(base + url.path); await p.locator('.pl-title').waitFor(); assert.equal(await p.locator('.pl-title').innerText(), 'At the station');
   return known(s);
 }
 

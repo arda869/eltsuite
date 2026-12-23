@@ -1,3 +1,4 @@
+import { COMPANY } from './company';
 import { RECORDING_DAYS } from '../../functions/learning/recording-days.js';
 import { useEffect, useRef, type ReactNode } from 'react';
 import { Link, useLocation } from 'react-router-dom';
@@ -12,10 +13,8 @@ export const TRUST_UPDATED = '23 December 2026';
 const MAIL = 'arda@eltsuite.com';
 const Mail = ({ subject }: { subject?: string }) => <a href={`mailto:${MAIL}${subject ? `?subject=${encodeURIComponent(subject)}` : ''}`}>{MAIL}</a>;
 
-// Who runs ELT Suite. The law asks these pages to say it, and only the owner can give it: never guess.
-// Nothing shows until it's filled in. `ico` is the registration number with the Information Commissioner.
-const COMPANY = null as { name: string; address: string; ico?: string } | null;
-const RunBy = () => COMPANY && <p>ELT Suite is run by {COMPANY.name}, {COMPANY.address}.{COMPANY.ico ? ` We’re registered with the Information Commissioner’s Office (${COMPANY.ico}).` : ''}</p>;
+// Who runs ELT Suite and where: the law asks these pages to say it (company.ts).
+const RunBy = () => <p>Our postal address is {COMPANY.name}, {COMPANY.address}.{COMPANY.ico ? ` We’re registered with the Information Commissioner’s Office (${COMPANY.ico}).` : ''}</p>;
 
 type Section = { id: string; h: string; body: ReactNode };
 type TrustDoc = { path: string; nav: string; kicker: string; title: string; lede: string; short: string[]; sections: Section[]; review?: boolean };
@@ -33,10 +32,10 @@ export const TRUST: TrustDoc[] = [
     ],
     review: true,
     sections: [
-      { id: 'who', h: 'Who we are', body: <><p>ELT Suite is a teaching space for English language teachers. In this notice “we” means the ELT Suite team. Email us at <Mail subject="Privacy" />.</p><RunBy /><p>For your own account and the materials you make, we decide how information is used, so we’re the controller. For learners’ information, the teacher or organisation that runs the class decides, and we act on their behalf. Our page <Link to="/data-processing">For schools: how we handle data</Link> explains this in more detail.</p></> },
+      { id: 'who', h: 'Who we are', body: <><p>ELT Suite is a teaching space for English language teachers. In this notice “we” means ELT Suite. Email us at <Mail subject="Privacy" />.</p><RunBy /><p>For your own account and the materials you make, we decide how information is used, so we’re the controller. For learners’ information, the teacher or organisation that runs the class decides, and we act on their behalf. Our page <Link to="/data-processing">For schools: how we handle data</Link> explains this in more detail.</p></> },
       { id: 'what', h: 'What we keep', body: <>
         <h3>About teachers and admins</h3>
-        <ul><li>Your name, email address and profile picture, and how you sign in.</li><li>Your settings, such as the apps you use, your language and your appearance choices.</li><li>What you make and share: classes, lessons, documents, flashcards, recordings, videos, PDFs, messages and comments.</li><li>The PDF as you uploaded it, also after you change its words with Edit text. People you share the file with may still be able to get it, so don’t use Edit text to hide private details.</li><li>When you delete, move, turn or clean up pages in a PDF, we keep the pages as they were for 30 days, so Undo works. They go the next time someone who can edit the PDF opens it after that. People you share the file with may still be able to get them until then.</li><li>If you print a lesson with sound or video, its QR code. The code keeps the lesson’s name and which recordings it opens. Anyone with the paper can play them without signing in.</li><li>Your organisation, your role in it and the invitation you joined with.</li><li>How much space, AI allowance and call time you use, so we can show it to you and keep within limits.</li></ul>
+        <ul><li>Your name, email address and profile picture, and how you sign in.</li><li>Your settings, such as the apps you use, your language and your appearance choices.</li><li>What you make and share: classes, lessons, documents, flashcards, recordings, videos, PDFs, messages and comments.</li><li>The PDF as you uploaded it, also after you change its words with Edit text. People you share the file with may still be able to get it, so don’t use Edit text to hide private details.</li><li>When you delete, move, turn or clean up pages in a PDF, we keep the pages as they were for 30 days, so Undo works. They go the next time someone who can edit the PDF opens it after that. People you share the file with may still be able to get them until then.</li><li>If you print a lesson with sound or video, its QR code. The code keeps the lesson’s name and which recordings it opens. Anyone with the paper can play them without signing in, and the page says who made the material. The code stops working when the recording, the lesson or your account is deleted.</li><li>Your organisation, your role in it and the invitation you joined with.</li><li>How much space, AI allowance and call time you use, so we can show it to you and keep within limits.</li></ul>
         <h3>About learners</h3>
         <ul><li>The name the teacher enters, and a profile picture if the learner chooses one.</li><li>A PIN or password for signing in to the class.</li><li>In a lesson joined with a lesson code, the name they type. We make a sign-in for them that works in that browser tab only.</li><li>Answers, recordings, board posts, messages, feedback and marks.</li><li>What their teacher records about them: attendance, private notes, and learning reports made from their work. Learners don’t see private notes.</li><li>An email address or a Google sign-in, if their class allows it and they add one.</li><li>Which flashcards they know and which they’re still learning, how they answered (on their own, with help, or by saying they know it), how long they practised and their Test score, when a teacher gives them a set to study on their own. Answers in a flashcards race or a card game are kept apart from this and don’t change which cards they know. When a team shares one device, nothing goes to any one learner.</li><li>Where they are in a live lesson, so the teacher can follow along.</li><li>Their voice, picture and shared screen in a recording of an online lesson, if their teacher records it. See <a href="#recordings">Recordings of online lessons</a>.</li></ul>
         <h3>About visitors</h3>
@@ -101,7 +100,7 @@ export const TRUST: TrustDoc[] = [
           <li><b>No direct marketing.</b> We don’t use your information for direct marketing or give it to anyone else for theirs. If that ever changes, we’ll ask you first, and you can say no.</li>
           <li><b>Kept outside Hong Kong.</b> Your information is stored in the United States and Singapore, as <a href="#where">Where it’s stored</a> explains. Our contracts with the services that handle it ask them to keep it safe.</li>
           <li><b>Seeing it and putting it right.</b> You can ask if we have information about you, ask for a copy, and ask us to correct it. We aim to reply within one month, and always within 40 days. If we can’t do what you ask in that time, we’ll write to you and say why. A parent, or someone else with parental responsibility, can ask for a child under 18. We may need to check who they are first.</li>
-          <li><b>Who to ask.</b> Write to the ELT Suite privacy contact at <Mail subject="Privacy request (Hong Kong)" />{COMPANY ? `, or by post at ${COMPANY.address}` : ''}. If you’re a learner, ask your teacher or school first.</li>
+          <li><b>Who to ask.</b> Write to the ELT Suite privacy contact at <Mail subject="Privacy request (Hong Kong)" />, or by post at {COMPANY.name}, {COMPANY.address}. If you’re a learner, ask your teacher or school first.</li>
           <li><b>If something goes wrong.</b> If a security problem could harm you, we’ll tell you and Hong Kong’s Privacy Commissioner as soon as we can.</li>
           <li><b>If you’re not happy.</b> Please tell us first, so we can try to put it right. You can also complain in writing to the Office of the Privacy Commissioner for Personal Data (pcpd.org.hk).</li>
         </ul>
@@ -139,7 +138,7 @@ export const TRUST: TrustDoc[] = [
     ],
     review: true,
     sections: [
-      { id: 'who', h: 'Who the agreement is with', body: <><p>These terms are between you and the ELT Suite team. If you use ELT Suite for a school or organisation, you confirm that you’re allowed to agree to them for it.</p><RunBy /></> },
+      { id: 'who', h: 'Who the agreement is with', body: <><p>These terms are between you and ELT Suite. If you use ELT Suite for a school or organisation, you confirm that you’re allowed to agree to them for it.</p><RunBy /></> },
       { id: 'account', h: 'Your account', body: <ul><li>A teacher account needs an invitation for now. Keep your sign-in details to yourself.</li><li>If you join through an organisation, its admins can manage your place in it, and its rules apply too.</li><li>Tell us straight away if you think someone else is using your account.</li></ul> },
       { id: 'content', h: 'Your content', body: <>
         <p>Lessons, documents, recordings and anything else you make stay yours. You give us a licence to store, copy and display them only to run ELT Suite for you and the people you share them with.</p>
@@ -210,7 +209,7 @@ export const TRUST: TrustDoc[] = [
       { id: 'what', h: 'What we keep in your browser', body: <table className="tr-table"><thead><tr><th>What</th><th>Why</th><th>How long</th></tr></thead><tbody>
         <tr><td>Sign-in (Firebase)</td><td>Keeps you signed in, and remembers your email while you open a sign-in link</td><td>Until you sign out</td></tr>
         <tr><td>Lesson code sign-in</td><td>When you join a live lesson with its code: your name, the lesson and its code, so you can follow your teacher. It stays in that one tab.</td><td>Until you leave the lesson or close the tab</td></tr>
-        <tr><td>Your choices</td><td>Appearance, paper size, sound volume, toolbar layout, the size of windows you pop out, your organisation’s colour, whether a recording counts you in, the sounds you added last and similar settings</td><td>Until you change them or clear site data</td></tr>
+        <tr><td>Your choices</td><td>Appearance, paper size, sound volume, toolbar layout, the size of windows you pop out, whether a recording counts you in, the sounds you added last and similar settings</td><td>Until you change them or clear site data</td></tr>
         <tr><td>Your start pages</td><td>Whether the row of templates in Lessons, Collab and PDF is open or folded, and whether your files show as a list or as cards. Also kept with your account, so they follow you.</td><td>Until you change them or clear site data</td></tr>
         <tr><td>What you add most</td><td>The things you starred in the Add window and the last six you added, so they come first. Also kept with your account, so they follow you.</td><td>Until you change them or clear site data</td></tr>
         <tr><td>Drafts and recovery</td><td>Keeps unsaved work safe if your connection drops</td><td>Until the work is saved</td></tr>

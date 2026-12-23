@@ -84,7 +84,7 @@ version of a question type must keep to it. Change these rules only when the own
 - **Header band** on the first page of each part: a light grey band (#ecebe7), 30mm high, with a white
   Name box, the title in Karla 800 15.5pt, and on the right the class cover graphic fading into the band,
   with the ELT Suite logo (or the organisation's logo) and a kicker (class · level) on a white chip.
-- **One accent colour:** the class colour (or the organisation's brand colour), used sparingly: exercise
+- **One accent colour:** the class colour (an organisation has a logo but no colour of its own), used sparingly: exercise
   and question numbers, section headings and their rule, callout bars, the page-number chip, mark boxes,
   QR labels and scissors. Text is ink #262420; secondary text #66615b; hairlines warm greys (#d6d3cd,
   #a9a49d). No other colours, no gradients except the cover fade and the section rule.

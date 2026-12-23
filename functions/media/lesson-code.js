@@ -7,7 +7,9 @@ import { createHash, randomInt } from 'node:crypto';
 import { getFirestore } from 'firebase-admin/firestore';
 import { HttpsError, onCall } from 'firebase-functions/v2/https';
 import { onDocumentDeleted } from 'firebase-functions/v2/firestore';
-import { issueMediaQrGrantForTeacher, savedMediaMode } from './script-access.js';
+import { accountGone, creditOf } from './public-media.js';
+import { teachesIn } from './places.js';
+import { issueMediaQrGrantForTeacher, qrGrant, savedMediaMode } from './script-access.js';
 
 const id = value => typeof value === 'string' && /^[\w-]{1,150}$/.test(value);
 const denied = () => new HttpsError('permission-denied', 'You can’t make a code for this lesson.');
@@ -34,7 +36,7 @@ export async function issueLessonCode(db, auth, input) {
   const cls = db.doc(`classes/${classId}`), itemRef = cls.collection('items').doc(itemId);
   const [classSnap, itemSnap, memberSnap, accountSnap] = await Promise.all([cls.get(), itemRef.get(), cls.collection('members').doc(auth.uid).get(), db.doc(`accounts/${auth.uid}`).get()]);
   if (accountSnap.get('suspended') === true || !classSnap.exists || !itemSnap.exists || classSnap.get('status') === 'deleted') throw denied();
-  const teacher = classSnap.get('teacherId') === auth.uid || classSnap.get('coTeachers')?.[auth.uid]?.role === 'co';
+  const teacher = teachesIn(classSnap.data(), auth.uid);
   if (!teacher && !memberSnap.exists) throw denied();
   if (!teacher && (itemSnap.get('hidden') || itemSnap.get('locked'))) throw denied();
 
@@ -54,9 +56,13 @@ export async function issueLessonCode(db, auth, input) {
   const key = createHash('sha256').update(JSON.stringify(list)).digest('hex');
   const codes = db.collection('lessonCodes');
   const old = await codes.where('key', '==', key).limit(1).get();
-  if (!old.empty) return { code: old.docs[0].id };
+  if (!old.empty) {
+    // A teacher who prints it again keeps it open if the colleague who printed it first has gone.
+    if (teacher && old.docs[0].get('by') !== auth.uid && !teachesIn(classSnap.data(), old.docs[0].get('by'))) await old.docs[0].ref.update({ by: auth.uid, learner: false });
+    return { code: old.docs[0].id };
+  }
   const code = newCode();
-  await codes.doc(code).create({ ...list, key, by: auth.uid, createdAt: new Date() });
+  await codes.doc(code).create({ ...list, key, by: auth.uid, learner: !teacher, createdAt: new Date() });
   return { code };
 }
 
@@ -66,10 +72,23 @@ export async function openLessonCode(db, input) {
   if (!isCode(code)) throw gone();
   const saved = await db.doc(`lessonCodes/${code}`).get();
   if (!saved.exists) throw gone();
-  const { classId, itemId, title, accent, entries } = saved.data();
+  const { classId, itemId, title, accent, entries, by, learner } = saved.data();
   const cls = db.doc(`classes/${classId}`), itemRef = cls.collection('items').doc(itemId);
   const [classSnap, itemSnap] = await Promise.all([cls.get(), itemRef.get()]);
-  if (!classSnap.exists || classSnap.get('status') === 'deleted') throw gone();
+  if (!classSnap.exists || classSnap.get('status') === 'deleted' || !itemSnap.exists) throw gone();
+  // It is the work of the teacher who printed it, or the class's teacher when a learner did. It ends with the
+  // account of either.
+  const owner = classSnap.get('teacherId');
+  // Codes made before this was kept: someone with a learner's account.
+  const byLearner = learner ?? (!!by && (await db.doc(`users/${by}`).get()).get('role') === 'learner');
+  const author = !by || byLearner ? owner : by;
+  for (const uid of new Set([owner, author])) if (await accountGone(db, uid)) throw gone();
+  // The lesson's other tasks, read once, only if a recording is no longer where it was printed.
+  let others;
+  const elsewhere = async mediaId => {
+    others ??= itemRef.collection('tasks').get().then(s => Promise.all(s.docs.filter(d => d.get('kind') !== 'section').map(async d => ({ id: d.id, locked: !!d.get('locked'), content: await contentOf(d.ref, d.data()) }))));
+    return (await others).find(t => savedMediaMode(t.content, mediaId));
+  };
   const items = await Promise.all(entries.map(async e => {
     const said = { label: e.label, video: e.video };
     const taskRef = itemRef.collection('tasks').doc(e.taskId);
@@ -79,9 +98,16 @@ export async function openLessonCode(db, input) {
     if (itemSnap.get('locked') || taskSnap.get('locked')) return { ...said, state: 'locked' };
     const task = taskSnap.data();
     const mode = task && task.kind !== 'section' ? savedMediaMode(await contentOf(taskRef, task), e.mediaId) : null;
-    return { ...said, state: 'ready', title: e.title, mediaId: e.mediaId, taskId: e.taskId, mode: mode ?? 'none', ...(e.grant ? { grant: e.grant } : {}) };
+    if (mode) return { ...said, state: 'ready', title: e.title, mediaId: e.mediaId, taskId: e.taskId, mode, ...(e.grant ? { grant: e.grant } : {}) };
+    // The teacher took it out of its task: it plays only if it is in another task of the lesson.
+    const now = await elsewhere(e.mediaId);
+    if (!now) return { ...said, state: 'gone' };
+    if (now.locked) return { ...said, state: 'locked' };
+    const moved = savedMediaMode(now.content, e.mediaId);
+    const grant = e.grant && moved !== 'none' ? await qrGrant(db, { classId, itemId, taskId: now.id, mediaId: e.mediaId }) : '';
+    return { ...said, state: 'ready', title: e.title, mediaId: e.mediaId, taskId: now.id, mode: moved, ...(grant ? { grant } : {}) };
   }));
-  return { title, accent, classId, itemId, items };
+  return { title, accent, classId, itemId, items, credit: await creditOf(db, author) };
 }
 
 // When a class is deleted for good, so are its codes and the grants its codes carry. Printed papers then open

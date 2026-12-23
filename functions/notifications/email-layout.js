@@ -10,9 +10,9 @@ const C = { ink: '#33302c', muted: '#696969', hair: '#e7e5e1', bg: '#f4f3f1', pa
 const SERIF = "'Fraunces',Georgia,'Times New Roman',serif";
 const SANS = "'Karla','Segoe UI',Arial,sans-serif";
 
-// brand: { color, logo, name } for an organisation's own look. Leave it out for ELT Suite's.
+// brand: { logo, name } for an organisation's own logo. Leave it out for ELT Suite's.
 export function frame({ title, preview = '', body, footer = '', brand = {} }) {
-  const accent = brand.color || C.accent;
+  const accent = C.accent;
   const logo = brand.logo
     ? `<img src="${esc(brand.logo)}" alt="${esc(brand.name)}" height="40" style="height:40px;width:auto;border:0;display:block">`
     : `<img src="${ASSETS}/logo.png" alt="ELT Suite" width="170" height="40" style="width:170px;height:40px;border:0;display:block">`;

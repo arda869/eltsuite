@@ -44,7 +44,7 @@ export function InvitePage() {
 
 function Frame({ children, inv }: { children: React.ReactNode; inv?: OrgInvite }) {
   return (
-    <div className="inv" style={{ ['--org' as string]: inv?.color || 'var(--accent)' }}>
+    <div className="inv">
       <div className="inv-card">
         <span className="inv-brand">{inv?.logo ? <img src={inv.logo} alt="" /> : <Wordmark />}</span>
         {children}

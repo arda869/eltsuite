@@ -15,6 +15,7 @@ export function youngSheetCss(origin = '') {
 .ex-task-icon svg { display: block; width: 7mm; height: 7mm; }
 .ex-cont { font: 600 8pt/1.3 Karla, sans-serif; color: #6f6a64; white-space: nowrap; }
 .ex-body { padding-left: 11mm; }
+.ex-head .subex-l { margin-right: -1.6mm; }
 .col { display: flow-root; }
 .callout, .tbox.s-info, .tbox.s-box, .tbox.s-email, .tbox.s-browser { background: var(--tint); border-color: var(--accent); }
 .tbox.s-email .tbox-body, .tbox.s-browser .tbox-body { background: #fff; }

@@ -146,7 +146,6 @@ export function SuperTeachers({ d, go, params }: { d: SuperData; go: Go; params:
                     <td data-label="Organisation">
                       {o ? (
                         <span className="hq-orgcell">
-                          <span className="hq-dot" style={{ background: o.brand?.color ?? '#5d6f80' }} />
                           {o.name}
                         </span>
                       ) : (
@@ -458,7 +457,7 @@ export function SuperOrgs({ d, go, params }: { d: SuperData; go: Go; params: URL
                   <tr key={o.id} onClick={() => go({ org: o.id, tab: 'overview' })}>
                     <td data-label="Organisation">
                       <button type="button" className="hq-row-open hq-orgname" onClick={(e) => (e.stopPropagation(), go({ org: o.id, tab: 'overview' }))}>
-                        {o.brand?.logo ? <img src={o.brand.logo} alt="" /> : <span className="hq-side-mark org" style={{ background: o.brand?.color ?? '#5d6f80' }} aria-hidden="true">{o.name.slice(0, 1)}</span>}
+                        {o.brand?.logo ? <img src={o.brand.logo} alt="" /> : <span className="hq-side-mark org" aria-hidden="true">{o.name.slice(0, 1)}</span>}
                         <span>
                           <b>{o.name}</b>
                           <span>

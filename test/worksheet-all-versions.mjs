@@ -59,10 +59,10 @@ try {
   }));
   assert.deepEqual(parts.map((p) => p.version), ['A', 'B', 'C'], 'Every version, in order');
   for (const p of parts) {
-    assert.equal(p.first, `Travel plans · Worksheet ${p.version}`, 'Each version starts with its own header band and letter');
+    assert.equal(p.first, `Travel plans ${p.version}`, 'Each version starts with its own header band and letter');
     assert(p.firstIsLearner, 'Each version starts with a learner page');
     assert.equal(p.numbers[0], `1 / ${p.numbers.length}`, 'Each version has its own page numbers');
-    assert.deepEqual(p.keys, [`Travel plans · Worksheet ${p.version} · Answer key`], 'Each version has its own answer key');
+    assert.deepEqual(p.keys, [`Travel plans · Answer key ${p.version}`], 'Each version has its own answer key');
     assert(p.text.includes(`Only learner ${p.version} reads the harbour story.`), `Worksheet ${p.version} has its own version of the task`);
     for (const other of ['A', 'B', 'C'].filter((L) => L !== p.version)) assert(!p.text.includes(`Only learner ${other} reads`), `Worksheet ${p.version} does not hold version ${other}`);
     assert(p.text.includes('Everybody reads this shared paragraph.'), 'A task without versions is in every worksheet');
@@ -79,7 +79,7 @@ try {
   try {
     const pages = [];
     for (let n = 1; n <= pdf.numPages; n++) pages.push(await textOf(pdf, n));
-    const startOf = (L) => pages.findIndex((t) => t.includes(`Worksheet ${L}`) && !t.includes('Answer key'));
+    const startOf = (L) => pages.findIndex((t) => t.includes(`Travel plans ${L}`) && !t.includes('Answer key'));
     const starts = ['A', 'B', 'C'].map(startOf);
     assert(starts.every((s) => s >= 0), 'Every version has a page in the PDF: ' + JSON.stringify(starts));
     assert(starts[0] < starts[1] && starts[1] < starts[2], 'Worksheet A, then B, then C');

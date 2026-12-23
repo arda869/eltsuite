@@ -189,7 +189,7 @@ async function flash(d: SharedDoc, brand: Brand | null): Promise<OutFile[]> {
     const c = head.getCell(i + 1);
     c.value = f.name + (cfg.front.includes(f.id) ? ' (front)' : cfg.back.includes(f.id) ? ' (back)' : '');
     c.font = { bold: true, color: { argb: 'FFFFFFFF' } };
-    c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF' + (brand?.color ?? '#975f40').replace('#', '').slice(0, 6).toUpperCase() } };
+    c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF975F40' } };
   });
   cards.forEach((card, r) => {
     const row = ws.getRow(5 + r);

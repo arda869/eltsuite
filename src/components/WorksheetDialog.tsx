@@ -1,6 +1,7 @@
 import { canPrint, modeOfItem } from '../lib/lessonMode';
 import { versionLetter } from '../lib/identity';
-import { useEffect, useMemo, useState } from 'react';
+import { VersionSign } from './Identity';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { gatherLesson } from '../lib/transfer';
 import type { ExportTask } from '../lib/textformat';
 import { doc, getDoc } from 'firebase/firestore';
@@ -9,16 +10,16 @@ import { flattenWithSections, lessonDocx, saveBlob, type Density, type Paper, ty
 import { densityOf, saveDensity } from '../lib/density';
 import { DensityControl } from './DensityControl';
 import { sheetPictures, sheetSounds } from '../lib/sheetMedia';
-import { hasLessonCode, makeLessonCode } from '../lib/lessonCode';
+import { CODE_DRAWING, hasLessonCode, makeLessonCode } from '../lib/lessonCode';
 import { lessonStyleOf } from '../lib/lessonStyle';
-import { allVersionsHtml, worksheetHtml, worksheetsOf } from '../lib/worksheetHtml';
-import { teacherWords } from '../communicative/paperKinds';
+import { allVersionsHtml, worksheetHtml } from '../lib/worksheetHtml';
 import { theme } from '../lib/themes';
 import { coverMarkup } from './Covers';
 import { Loader } from './Loader';
 import { WinActions, Window } from './Window';
 import type { ClassDoc, Item } from '../lib/classes';
 import { PdfPreview } from './PdfPreview';
+import { PrintPreview } from './PrintPreview';
 import { pdfName, worksheetPdf } from '../lib/pdfMake';
 
 
@@ -26,10 +27,10 @@ import { pdfName, worksheetPdf } from '../lib/pdfMake';
 // and the answer key only when the class allows it (firestore.rules checks this too).
 export type LearnerCopy = { load: () => Promise<{ title: string; tasks: ExportTask[] }>; key: boolean };
 
-// Print a lesson as a worksheet (PDF through the browser's print dialog) or download it as a Word file.
-export function WorksheetDialog({ classId, itemId, letter: startLetter = 'A', learner, onClose }: { classId: string; itemId: string; letter?: string; learner?: LearnerCopy; onClose: () => void }) {
+// Print a lesson: the settings on the left, the pages as they will print on the right. Every task learners
+// can see prints, with its worksheets. A PDF and a Word file are made from the same settings.
+export function WorksheetDialog({ classId, itemId, learner, onClose }: { classId: string; itemId: string; learner?: LearnerCopy; onClose: () => void }) {
   const [lesson, setLesson] = useState<{ title: string; tasks: ExportTask[] } | null>(null);
-  const [picked, setPicked] = useState<Set<number> | null>(null);
   const [header, setHeader] = useState(true);
   const [key, setKey] = useState(!learner);
   // A learner chooses whether their own answers are written in.
@@ -122,71 +123,47 @@ export function WorksheetDialog({ classId, itemId, letter: startLetter = 'A', le
   }, [classId, itemId]);
   const isExam = item?.type === 'exam' && !learner;
   const withKey = key && (!learner || learner.key);
-  const look = () => ({ lessonStyle: lessonStyleOf(cls), mono, header, key: withKey, notes: notes && !learner, qr, lesson: !off.has('lesson'), ...(off.size ? { sheets: sheetRows.filter((r) => !off.has(r.id)).flatMap((r) => r.keys) } : {}), paper, columns, density, size, clear, exam: isExam, marks: isExam && marks, accent: theme(cls?.themeColor).accent, className: cls?.name ?? '', level: cls?.level ?? '', learner: !!learner });
+  const look = () => ({ lessonStyle: lessonStyleOf(cls), mono, header, key: withKey, notes: notes && !learner, qr, paper, columns, density, size, clear, exam: isExam, marks: isExam && marks, accent: theme(cls?.themeColor).accent, className: cls?.name ?? '', level: cls?.level ?? '', learner: !!learner });
+  // Every task learners can see prints: there is no list of tasks to choose from.
   const visible = (lesson?.tasks ?? []).map((t, i) => ({ t, i })).filter(({ t }) => t.kind !== 'section' && !t.hidden && t.print?.show !== 'screen');
-  // Learner versions, one lesson for everyone: each task prints once, and its versions are worksheets after
-  // the lesson (2A, 2B). Or a lesson for each version: Worksheet A holds every activity's A version, Worksheet B its B
-  // version, and so on. An activity with no versions, or without that letter, prints its A version.
-  // A learner's tasks are already their own versions.
+  // Learner versions: a whole lesson for each version ticked, all of them to begin with. The A lesson holds
+  // every task's A version, the B lesson its B version, and so on. A task with no versions, or without that
+  // letter, prints its A version. A learner's tasks are already their own versions.
   const isVar = (t: { family?: string | null; id?: string }) => !learner && !!t.family && t.family !== t.id;
   const letters = [...new Set((lesson?.tasks ?? []).filter(isVar).map((t) => versionLetter(t.variant)).filter(Boolean).concat('A'))].sort();
   const versioned = (lesson?.tasks ?? []).some(isVar) && letters.length > 1;
-  const TOGETHER = 'one';
-  const [letter, setLetter] = useState(startLetter === 'A' ? TOGETHER : startLetter);
+  const [left, setLeft] = useState<Set<string>>(new Set()); // the versions not ticked
+  const picked = versioned ? letters.filter((L) => !left.has(L)) : [];
+  const flip = (L: string) => setLeft((was) => { const n = new Set(was); if (!n.delete(L)) n.add(L); return n; });
   const idsFor = (L: string) => new Set(visible.filter(({ t }) => isVar(t) ? versionLetter(t.variant) === L : L === 'A' || !visible.some(({ t: v }) => isVar(v) && v.family === t.id && versionLetter(v.variant) === L)).map((x) => x.i));
-  // All versions: one file with Worksheet A, B, C… one after another, each from a new page. The
-  // tasks ticked below count for every version: an activity ticked in one version is in them all.
-  const ALL = 'all';
-  const all = versioned && letter === ALL, together = versioned && letter === TOGETHER;
-  const ids = picked ?? (together ? new Set(visible.filter(({ t }) => !isVar(t) || versionLetter(t.variant)).map((x) => x.i)) : versioned ? idsFor(all ? 'A' : letter) : new Set(visible.filter(({t}) => !isVar(t)).map((x) => x.i)));
-  const wsTitle = lesson ? (all ? `${lesson.title} · All versions` : versioned && !together ? `${lesson.title} · Worksheet ${letter}` : lesson.title) : '';
+  const plain = useMemo(() => new Set(visible.filter(({ t }) => !isVar(t)).map((x) => x.i)), [lesson]); // eslint-disable-line react-hooks/exhaustive-deps
+  const inWords = picked.join(', ').replace(/, ([^,]*)$/, ' and $1');
+  const wsTitle = lesson ? [lesson.title, inWords].filter(Boolean).join(' · ') : '';
   // A learner prints their answers only when they choose to.
   const source = () => (learner && !mine ? lesson!.tasks.map((t) => ({ ...t, mine: null })) : lesson!.tasks);
-  const chosen = () => flattenWithSections(source(), ids, lessonStyleOf(cls));
-  const familyOf = (t: ExportTask) => (isVar(t) ? t.family! : t.id ?? '');
-  const versionsNow = () => {
-    const families = new Set(visible.filter(({ i }) => ids.has(i)).map(({ t }) => familyOf(t)));
-    return letters
-      .map((L) => ({ letter: L, items: flattenWithSections(source(), new Set([...idsFor(L)].filter((i) => families.has(familyOf(lesson!.tasks[i])))), lessonStyleOf(cls)) }))
+  // What prints: one lesson, or one for each version ticked.
+  const versionsNow = (): { letter?: string; items: WsItem[] }[] =>
+    (versioned ? picked.map((L) => ({ letter: L, ids: idsFor(L) })) : [{ letter: undefined, ids: plain }])
+      .map((v) => ({ letter: v.letter, items: flattenWithSections(source(), v.ids, lessonStyleOf(cls)) }))
       .filter((v) => v.items.some((x) => x.kind === 'task'));
-  };
-  // In All versions the list has one line for each activity, with the letters it comes in: a tick counts
-  // for every version, so no version is left looking unticked.
-  const rowsOf = (fam: string) => visible.filter(({ t }) => familyOf(t) === fam);
-  const activities = all ? visible.filter(({ t }, n) => visible.findIndex(({ t: o }) => familyOf(o) === familyOf(t)) === n).map(({ t }) => {
-    const fam = familyOf(t), rows = rowsOf(fam);
-    const ls = [...new Set(rows.map(({ t: r }) => (isVar(r) ? versionLetter(r.variant) : 'A')).filter(Boolean))].sort();
-    return { fam, title: (rows.find(({ t: r }) => !isVar(r)) ?? rows[0]).t.title, letters: ls.length > 1 ? ls.join(', ').replace(/, ([^,]*)$/, ' and $1') : '', on: rows.some(({ i }) => ids.has(i)) };
-  }) : [];
-  const toggleActivity = (fam: string) => setPicked((p) => {
-    const n = new Set(p ?? ids), mine = rowsOf(fam).map((x) => x.i);
-    if (mine.some((i) => n.has(i))) mine.forEach((i) => n.delete(i)); else mine.forEach((i) => n.add(i));
-    return n;
-  });
-
-  // What to print: the lesson's pages and each of its worksheets (a board game, cards, Learner A and B), so one
-  // can be printed again on its own. Their numbers stay the same. With All versions, a tick counts for each.
-  const [off, setOff] = useState<Set<string>>(new Set());
-  const { sheetRows, words } = useMemo(() => {
-    const rows: { id: string; no: number; title: string; letters: string[]; keys: string[] }[] = [];
-    if (!lesson) return { sheetRows: rows, words: false };
-    const parts = all ? versionsNow().map((v) => v.items) : [chosen()];
-    for (const w of parts.flatMap((items) => worksheetsOf(items))) {
-      const row = rows.find((r) => r.no === w.no);
-      if (row) row.keys.push(w.key);
-      else rows.push({ id: String(w.no), no: w.no, title: w.title, letters: w.letters, keys: [w.key] });
-    }
-    return { sheetRows: rows, words: parts.flat().some((x) => x.kind === 'task' && x.task.activities?.some(teacherWords)) };
-  }, [lesson, letter, [...ids].join(), mine, cls]); // eslint-disable-line react-hooks/exhaustive-deps
-  const flip = (id: string) => setOff((o) => { const n = new Set(o); if (n.has(id)) n.delete(id); else n.add(id); return n; });
-  const nothing = !ids.size || (off.has('lesson') && sheetRows.every((r) => off.has(r.id)) && !withKey && !notes);
+  const nothing = !visible.length || (versioned && !picked.length);
 
   const [cover, setCover] = useState('');
   useEffect(() => {
     if (cls) coverMarkup(cls.cover, media).then(setCover, () => setCover(''));
   }, [cls, media]);
-  const pictures = (items: WsItem[]) => sheetPictures(media, items);
-  const sounds = (items: WsItem[]) => sheetSounds(media, items);
+  // Pictures and sounds are read once for the same tasks, however often a setting changes.
+  const read = useRef(new Map<string, Promise<[Awaited<ReturnType<typeof sheetPictures>>, Awaited<ReturnType<typeof sheetSounds>>]>>());
+  const pictures = (items: WsItem[]) => {
+    const of = [media, attempt, mine, ...picked].join();
+    let got = read.current.get(of);
+    if (!got) {
+      got = Promise.all([sheetPictures(media, items), sheetSounds(media, items)]);
+      read.current.set(of, got);
+      got.catch(() => read.current.delete(of));
+    }
+    return got;
+  };
   // The lesson's one QR code. Without it the pages still print: each task says Listening 1, Video 1.
   const lessonCode = async (items: WsItem[]) => {
     if (!qr || !hasMedia || !hasLessonCode(media)) return null;
@@ -199,17 +176,13 @@ export function WorksheetDialog({ classId, itemId, letter: startLetter = 'A', le
     }
   };
   const hasMedia = !!lesson && /"type":"(media|inlineMedia)"/.test(JSON.stringify(lesson.tasks));
-  // The pages to print or make a PDF of: this worksheet, or every version of it one after another.
-  const sheetHtml = async () => {
-    if (all) {
-      const versions = versionsNow();
-      const every = versions.flatMap((v) => v.items);
-      const [media, snd, code] = await Promise.all([pictures(every), sounds(every), lessonCode(every)]);
-      return allVersionsHtml(lesson!.title, versions, { ...look(), cover, origin: location.origin, media, sounds: snd, code });
-    }
-    const tasks = chosen();
-    const [media, snd, code] = await Promise.all([pictures(tasks), sounds(tasks), lessonCode(tasks)]);
-    return worksheetHtml(wsTitle, tasks, { ...look(), cover, origin: location.origin, media, sounds: snd, code });
+  // The pages to print, make a PDF of or preview. The preview draws the code's place: a real code is
+  // made only when something is printed or downloaded.
+  const sheetHtml = async (preview = false) => {
+    const versions = versionsNow(), every = versions.flatMap((v) => v.items);
+    const [[media_, sounds], code] = await Promise.all([pictures(every), preview ? (qr && hasMedia && hasLessonCode(media) ? CODE_DRAWING : null) : lessonCode(every)]);
+    const opts = { ...look(), cover, origin: location.origin, media: media_, sounds, code };
+    return versioned ? allVersionsHtml(lesson!.title, versions.map((v) => ({ letter: v.letter!, items: v.items })), opts) : worksheetHtml(lesson!.title, versions[0]?.items ?? [], opts);
   };
   const print = async () => {
     // Open the window straight away (inside the click), then fill it once the pictures are read.
@@ -241,17 +214,36 @@ export function WorksheetDialog({ classId, itemId, letter: startLetter = 'A', le
     setExportError('');
     setBusy('Making the Word file…');
     try {
-      const items = chosen();
-      saveBlob(`${wsTitle.replace(/[^\w\- ]+/g, '').trim() || 'Worksheet'}.docx`, await lessonDocx(wsTitle, items, { ...look(), media: await pictures(items), sounds: await sounds(items), code: await lessonCode(items) }));
+      // Word makes a file for each version.
+      for (const v of versionsNow()) {
+        const title = [lesson!.title, v.letter].filter(Boolean).join(' · ');
+        const [media_, sounds] = await pictures(versionsNow().flatMap((x) => x.items));
+        saveBlob(`${title.replace(/[^\w\- ]+/g, '').replace(/ +/g, ' ').trim() || 'Worksheet'}.docx`, await lessonDocx(title, v.items, { ...look(), media: media_, sounds, code: await lessonCode(v.items) }));
+      }
       setBusy('');
     } catch (e) {
       setExportError('We couldn’t make the Word file. ' + (e as Error).message);
       setBusy('');
     }
   };
+  const tick = (label: string, on: boolean, set: () => void, about?: string) => (
+    <label className="ws-tick">
+      <input type="checkbox" checked={on} onChange={set} />
+      <span>{label}{about && <small>{about}</small>}</span>
+    </label>
+  );
+  const choice = <T extends string | boolean>(name: string, said: string, value: T, set: (v: T) => void, all: [T, string][]) => (
+    <div className="ws-row">
+      <span aria-hidden="true">{name}</span>
+      <span className="sh-switch" role="radiogroup" aria-label={said}>
+        {all.map(([v, words]) => <button key={String(v)} type="button" role="radio" aria-checked={value === v} className={value === v ? 'on' : ''} onClick={() => set(v)}>{words}</button>)}
+      </span>
+    </div>
+  );
+  const ready = !!lesson && !loadError && visible.length > 0;
   return (
     <>
-      <Window steady title="Worksheet" className="ws-dialog" contained onClose={onClose}>
+      <Window steady title="Worksheet" className="ws-dialog" bodyClassName={ready ? 'wn-split' : ''} contained onClose={onClose}>
         {loadError ? (
           <>
             <span className="load-error">{loadError}</span>
@@ -263,158 +255,59 @@ export function WorksheetDialog({ classId, itemId, letter: startLetter = 'A', le
           </>
         ) : !lesson ? (
           <Loader label="Getting the tasks ready" />
+        ) : !visible.length ? (
+          <span className="load-error">{learner ? 'There’s nothing in this lesson to print yet.' : lesson.tasks.some((t) => t.kind !== 'section') ? 'Every task here is hidden from learners, so there’s nothing to print. Show a task first.' : 'This lesson has no tasks yet.'}</span>
         ) : (
           <>
-            {learner ? (
-              <span className="hint">Print this lesson on paper. Choose the tasks, and if you want your answers on it.</span>
-            ) : (
-              <span className="hint">Professionally designed: your sections as headings, each task as a numbered exercise (its instruction is the heading), and no exercise split across pages. Hidden tasks are left out.</span>
-            )}
-            {visible.length === 0 && <span className="load-error">{learner ? 'There’s nothing in this lesson to print yet.' : lesson.tasks.some((t) => t.kind !== 'section') ? 'Every task here is hidden from learners, so there’s nothing to print. Show a task first.' : 'This lesson has no tasks yet.'}</span>}
-            {learner && (
-              <div className="field" style={{ gap: 6 }}>
-                <span>Your answers</span>
-                <span className="seg small-seg" role="radiogroup" aria-label="Your answers" style={{ width: '100%' }}>
-                  {([false, true] as const).map((v) => (
-                    <button key={String(v)} type="button" role="radio" aria-checked={mine === v} className={mine === v ? 'on' : ''} onClick={() => setMine(v)}>
-                      {v ? 'With my answers' : 'Without my answers'}
-                    </button>
-                  ))}
-                </span>
-              </div>
-            )}
-            {versioned && (
-              <div className="field" style={{ gap: 6 }}>
-                <span>Worksheet</span>
-                <span className="seg small-seg" role="radiogroup" aria-label="Which worksheet">
-                  <button type="button" role="radio" aria-checked={together} className={together ? 'on' : ''} onClick={() => (setLetter(TOGETHER), setPicked(null), setOff(new Set()))}>
-                    One lesson
-                  </button>
-                  {letters.map((L) => (
-                    <button key={L} type="button" role="radio" aria-checked={letter === L} className={letter === L ? 'on' : ''} onClick={() => (setLetter(L), setPicked(null), setOff(new Set()))}>
-                      Worksheet {L}
-                    </button>
-                  ))}
-                  <button type="button" role="radio" aria-checked={all} className={all ? 'on' : ''} onClick={() => (setLetter(ALL), setPicked(null), setOff(new Set()))}>
-                    All versions
-                  </button>
-                </span>
-                <span className="hint">
-                  {together
-                    ? 'Each task prints once. Its versions follow the lesson as worksheets: Learner A and Learner B, half a page each when they fit.'
-                    : all
-                    ? `One file with Worksheets ${letters.join(', ').replace(/, ([^,]*)$/, ' and $1')}. Each version starts on a new page, with its letter${withKey ? ' and its own answer key' : ''}. Word makes one worksheet at a time.`
-                    : `Worksheet ${letter} has every activity’s ${letter} version. Activities without one print their A version.`}
-                </span>
-              </div>
-            )}
-            <div className="field" style={{ gap: 6 }}>
-              <span>Tasks</span>{!versioned && visible.some(({t}) => isVar(t)) && <span className="hint">The main version is selected by default. Select the version your learners need. Selecting several prints each as a separate activity.</span>}
-              <div className="aud-pick ws-tasks">
-                {all && activities.map((a) => (
-                  <label key={a.fam} className="pop-check">
-                    <input type="checkbox" checked={a.on} onChange={() => toggleActivity(a.fam)} />
-                    {a.title}{a.letters ? ' · ' + a.letters : ''}
-                  </label>
-                ))}
-                {!all && visible.map(({ t, i }) => (
-                  <label key={i} className="pop-check">
-                    <input type="checkbox" checked={ids.has(i)} onChange={() => setPicked((p) => { const n = new Set(p ?? ids); if (n.has(i)) n.delete(i); else n.add(i); return n; })} />
-                    {t.title}{t.variant ? ' · ' + t.variant : ''}
-                  </label>
-                ))}
-              </div>
+            <div className="ws-set">
+              {versioned && (
+                <fieldset className="ws-group">
+                  <legend>Versions</legend>
+                  <div className="ws-vers">
+                    {letters.map((L) => (
+                      <label key={L} className="ws-tick">
+                        <input type="checkbox" checked={!left.has(L)} onChange={() => flip(L)} aria-label={`Version ${L}`} />
+                        <span aria-hidden="true">Version <VersionSign v={L} /></span>
+                      </label>
+                    ))}
+                  </div>
+                </fieldset>
+              )}
+              <fieldset className="ws-group">
+                <legend>Look</legend>
+                {!learner && <DensityControl value={density} onChange={setDensity} />}
+                {choice('Colour', 'Print in colour or black and white', mono, setMono, [[false, 'Colour'], [true, 'Black and white']])}
+                {choice('Text size', 'Text size', size, setSize, [['standard', 'Standard'], ['large', 'Large'], ['xl', 'Extra large']])}
+                {tick('Clearer font', clear, () => setClear(!clear), 'Easier to read with dyslexia.')}
+              </fieldset>
+              <fieldset className="ws-group">
+                <legend>Include</legend>
+                {learner && tick('My answers', mine, () => setMine((v) => !v))}
+                {tick('Name box in the header', header, () => setHeader((v) => !v))}
+                {(!learner || learner.key) && tick('Answer key on a separate page', key, () => setKey((v) => !v))}
+                {!learner && tick('Teacher’s notes', notes, () => setNotes((v) => !v), 'With the answers, and how to play each activity.')}
+                {isExam && tick('Mark boxes and a total', marks, () => setMarks((v) => !v))}
+                {hasMedia && hasLessonCode(media) && tick('QR code for sound and video', qr, () => setQr(!qr), learner ? 'Play them on a phone.' : 'Learners play them on a phone.')}
+                {hasMedia && !hasLessonCode(media) && <span className="hint">This lesson is in My Files, so its sounds and videos have no QR code. Add it to a class to print one.</span>}
+              </fieldset>
+              {exportError && <span className="load-error" role="alert">{exportError}</span>}
             </div>
-            {sheetRows.length > 0 && (
-              <div className="field" style={{ gap: 6 }}>
-                <span>What to print</span>
-                <div className="aud-pick ws-what">
-                  <label className="pop-check">
-                    <input type="checkbox" checked={!off.has('lesson')} onChange={() => flip('lesson')} />
-                    The lesson’s pages
-                  </label>
-                  {sheetRows.map((r) => (
-                    <label key={r.id} className="pop-check">
-                      <input type="checkbox" checked={!off.has(r.id)} onChange={() => flip(r.id)} />
-                      Worksheet {r.no} · {r.title}{r.letters.length ? ` · ${r.letters.join(', ').replace(/, ([^,]*)$/, ' and $1')}` : ''}
-                    </label>
-                  ))}
-                </div>
-                {!learner && <span className="hint">Worksheets come after the lesson, each on its own page. How to play prints with the teacher’s notes.{words && !notes ? ' The words to call or explain print with the teacher’s notes. Tick them below.' : ''} The Word file has no activities. Use PDF for those.</span>}
-              </div>
-            )}
-            {!learner && <DensityControl value={density} onChange={setDensity} />}
-            <div className="ws-opts">
-            <div className="field" style={{ gap: 6 }}>
-              <span>Colour</span>
-              <span className="seg small-seg" role="radiogroup" aria-label="Print in colour or black and white" style={{ width: '100%' }}>
-                {([false, true] as const).map((v) => (
-                  <button key={String(v)} type="button" role="radio" aria-checked={mono === v} className={mono === v ? 'on' : ''} onClick={() => setMono(v)}>
-                    {v ? 'Black and white' : 'Colour'}
-                  </button>
-                ))}
-              </span>
-            </div>
-            <div className="field" style={{ gap: 6 }}>
-              <span>Text size</span>
-              <span className="seg small-seg" role="radiogroup" aria-label="Text size" style={{ width: '100%' }}>
-                {(['standard', 'large', 'xl'] as const).map((v) => (
-                  <button key={v} type="button" role="radio" aria-checked={size === v} className={size === v ? 'on' : ''} onClick={() => setSize(v)}>
-                    {{ standard: 'Standard', large: 'Large', xl: 'Extra large' }[v]}
-                  </button>
-                ))}
-              </span>
-            </div>
-            </div>
-            <label className="pop-check">
-              <input type="checkbox" checked={clear} onChange={() => setClear(!clear)} />
-              Clearer font (dyslexia-friendly): a plain, open typeface with a little more space between letters and lines
-            </label>
-            <label className="pop-check">
-              <input type="checkbox" checked={header} onChange={() => setHeader((v) => !v)} />
-              Name box in the header
-            </label>
-            {isExam && (
-              <label className="pop-check">
-                <input type="checkbox" checked={marks} onChange={() => setMarks((v) => !v)} />
-                Mark boxes for each exercise, section totals and a total
-              </label>
-            )}
-            {(!learner || learner.key) && (
-              <label className="pop-check">
-                <input type="checkbox" checked={key} onChange={() => setKey((v) => !v)} />
-                Answer key on a separate page
-              </label>
-            )}
-            {!learner && (
-              <label className="pop-check">
-                <input type="checkbox" checked={notes} onChange={() => setNotes((v) => !v)} />
-                Teacher’s notes with each exercise in the answer key (numbered separately, after the worksheet)
-              </label>
-            )}
-            {hasMedia && !hasLessonCode(media) && <span className="hint">This lesson is in My Files, so its sounds and videos have no QR code. Add it to a class to print one.</span>}
-            {hasMedia && hasLessonCode(media) && (
-              <label className="pop-check">
-                <input type="checkbox" checked={qr} onChange={() => setQr(!qr)} />
-                {learner ? 'One QR code for the lesson’s sounds and videos, so you can play them on a phone' : 'One QR code for the lesson’s sounds and videos, so learners can play them on a phone'}
-              </label>
-            )}
-            {exportError && <span className="load-error" role="alert">{exportError}</span>}
+            <PrintPreview draw={() => sheetHtml(true)} on={nothing ? '' : JSON.stringify([picked, mine, attempt, media, cover.length, look()])} />
             <WinActions note={busy}>
               {!learner && (
-                <button type="button" className="btn" disabled={!ids.size || !!busy || all || off.has('lesson')} onClick={docx} data-tip={all ? 'Word makes one worksheet at a time. Choose a worksheet above.' : undefined}>
+                <button type="button" className="btn" disabled={nothing || !!busy} onClick={docx} data-tip={picked.length > 1 ? 'A Word file for each version. Activities like board games are only in the PDF.' : 'Activities like board games are only in the PDF.'}>
                   Word file (.docx)
                 </button>
               )}
               {/* An online lesson has a PDF to send, and nothing to print (lib/lessonMode). */}
+              <button type="button" className={'btn' + (learner || canPrint(modeOfItem(item)) ? '' : ' primary')} disabled={nothing || !!busy} onClick={() => void makePdf()}>
+                PDF
+              </button>
               {(learner || canPrint(modeOfItem(item))) && (
-                <button type="button" className="btn" disabled={nothing || !!busy} onClick={print}>
+                <button type="button" className="btn primary" disabled={nothing || !!busy} onClick={print}>
                   Print
                 </button>
               )}
-              <button type="button" className="btn primary" disabled={nothing || !!busy} onClick={() => void makePdf()}>
-                PDF
-              </button>
             </WinActions>
           </>
         )}
@@ -423,4 +316,3 @@ export function WorksheetDialog({ classId, itemId, letter: startLetter = 'A', le
     </>
   );
 }
-

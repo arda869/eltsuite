@@ -1,7 +1,7 @@
 /* ----------------------------------------------------------------------------------------------
    The look shared by Super Admin, Organisation admin and Settings (AdminPage.tsx, SettingsPage.tsx).
    Loaded after admin.css and styles.css, so it only changes how things look, never what they do.
-   One accent: the app's, or inside an organisation, that organisation's colour. Spacing comes from
+   One accent: the app's. Spacing comes from
    4, 8, 12, 16, 24, 32 and 48 px; rows in bars and panels are 36 px.
    ---------------------------------------------------------------------------------------------- */
 
@@ -20,7 +20,7 @@
 .hq-side-id b { font: 600 18px/1.2 var(--serif); letter-spacing: -0.01em; }
 .hq-side-mark, .hq-side-logo { width: 44px; height: 44px; border-radius: 14px; }
 .hq-side-mark { box-shadow: 0 6px 16px -6px color-mix(in srgb, var(--ink) 50%, transparent); }
-.hq-side-mark.org { color: var(--hq-on-accent, #fff); background: linear-gradient(140deg, color-mix(in srgb, var(--accent) 80%, #fff), var(--accent)); }
+.hq-side-mark.org { color: #fff; background: linear-gradient(140deg, color-mix(in srgb, var(--accent) 80%, #fff), var(--accent)); }
 .hq-side-logo { padding: 4px; background: var(--paper); box-shadow: 0 0 0 1px var(--hair); }
 .hq-back { margin: -4px 0 -4px; padding: 4px 8px; border-radius: 8px; font-size: 13px; }
 .hq-back:hover { background: var(--surface); }
@@ -37,15 +37,15 @@
 .hq-nav-h { padding: 16px 8px 4px; font: 700 11.5px var(--sans); letter-spacing: .04em; color: var(--muted); }
 .hq-nav-i { gap: 12px; min-height: 36px; padding: 4px 8px 4px 4px; border-radius: 12px; font-size: 14px;  }
 .hq-nav-i:hover { background: var(--surface); }
-/* The open item, as on every start page: the app's deeper shade, or an organisation's colour (AdminPage). */
-.hq-nav-i.on, .hq-nav-i.on:hover { background: var(--hq-deep, var(--app-deep)); box-shadow: none; color: #fff; }
+/* The open item, as on every start page: the app's deeper shade. */
+.hq-nav-i.on, .hq-nav-i.on:hover { background: var(--app-deep); box-shadow: none; color: #fff; }
 .hq-nav-ic { flex: none; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 8px; background: var(--surface); color: var(--muted);  }
 .hq-nav-i:hover .hq-nav-ic { background: var(--cc-tile); color: var(--accent-text); }
 .hq-nav-i.on .hq-nav-ic, .hq-nav-i.on:hover .hq-nav-ic { background: rgba(255, 255, 255, .22); color: #fff; }
 .hq-nav-i .hq-nav-ic .ui-icon { color: inherit; }
 .hq-nav-n { padding: 0 8px; min-width: 24px; height: 20px; display: grid; place-items: center; border-radius: 10px; background: var(--surface); font-size: 12px; }
 .hq-nav-i.on .hq-nav-n { background: rgba(255, 255, 255, .22); color: #fff; }
-.hq-nav-b { background: var(--hq-chip, var(--accent-text)); color: var(--hq-chip-ink, #fff); }
+.hq-nav-b { background: var(--accent-text); color: #fff; }
 
 /* ------------------------------------------------------------------ the top of every page: a calm hero */
 .hq-page { gap: 24px; padding-top: 0; }
@@ -65,8 +65,8 @@
 .hq-table th { background: color-mix(in srgb, var(--accent) 4%, var(--paper)); }
 .hq-table th:first-child { border-top-left-radius: 19px; }
 .hq-table th:last-child { border-top-right-radius: 19px; }
-/* The chosen filter, as in My Files: outlined in the app's deeper shade, or an organisation's colour (AdminPage). */
-.hq-pill.on { background: color-mix(in srgb, var(--hq-deep, var(--app-c)) 8%, var(--paper)); border-color: var(--hq-deep, var(--app-deep)); color: var(--hq-deep, var(--app-deep)); }
+/* The chosen filter, as in My Files: outlined in the app's deeper shade. */
+.hq-pill.on { background: color-mix(in srgb, var(--app-c) 8%, var(--paper)); border-color: var(--app-deep); color: var(--app-deep); }
 :root[data-theme='dark'] .hq-pill.on { border-color: var(--ink); color: var(--ink); }
 .hq-search { height: 36px; border-radius: 12px; }
 .hq-empty { background: var(--paper); box-shadow: 0 0 0 1px var(--hair); }
@@ -94,7 +94,7 @@
 .hq-ledger li.low .hq-ledger-ic { background: var(--surface); color: var(--muted); }
 .hq-ledger-n { display: none; }
 .hq-ledger.calm { padding: 24px; background: var(--cc-wash); }
-.hq-ledger-ok { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--accent); color: var(--hq-on-accent, #fff); }
+.hq-ledger-ok { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--accent); color: #fff; }
 
 /* ------------------------------------------------------------------ overview: ways to start */
 .hq-start { padding: 24px; background: var(--paper); }
@@ -149,7 +149,7 @@
 .set-group-h.on .set-group-t span { color: rgba(255, 255, 255, .85); }
 :root[data-theme='dark'] :is(.hq-nav-i.on, .set-rail .set-nav a.set-group-h.on) { box-shadow: inset 0 0 0 1px var(--hair-strong); }
 /* Main buttons in both admin apps and Settings: the same shade. */
-:root:not([data-theme='dark']) :is(.hq, .set-layout) .btn.primary:not(:disabled) { background: var(--hq-deep, var(--app-deep)); border-color: var(--hq-deep, var(--app-deep)); }
+:root:not([data-theme='dark']) :is(.hq, .set-layout) .btn.primary:not(:disabled) { background: var(--app-deep); border-color: var(--app-deep); }
 :root:not([data-theme='dark']) :is(.hq, .set-layout) .btn.primary:not(:disabled):hover { filter: brightness(.94); }
 .set-rail .set-group-parts { margin: 4px 0 8px 26px; padding-left: 16px; }
 .set-rail .set-nav .set-group-parts a { padding: 6px 8px; border-radius: 8px; }
@@ -157,7 +157,7 @@
 
 .set-group-head { position: relative; isolation: isolate; display: flex; align-items: center; gap: 16px; margin: 0; padding: 16px 24px; border: 1px solid var(--hair); border-radius: 24px; background: var(--cc-wash); overflow: hidden; box-shadow: var(--cc-lift); }
 .set-group-head::after { content: ''; position: absolute; z-index: -1; inset: 0 0 0 auto; width: 46%; background-image: radial-gradient(color-mix(in srgb, var(--accent) 32%, transparent) 1.2px, transparent 1.6px); background-size: 16px 16px; -webkit-mask-image: linear-gradient(105deg, transparent 10%, #000 70%); mask-image: linear-gradient(105deg, transparent 10%, #000 70%); opacity: .55; pointer-events: none; }
-.set-group-head-ic { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 14px; background: var(--accent); color: var(--hq-on-accent, #fff); box-shadow: 0 10px 24px -10px color-mix(in srgb, var(--accent) 90%, transparent); }
+.set-group-head-ic { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 14px; background: var(--accent); color: #fff; box-shadow: 0 10px 24px -10px color-mix(in srgb, var(--accent) 90%, transparent); }
 .set-kicker { display: block; margin-bottom: 4px; color: var(--accent-text); font: 700 12.5px var(--sans); letter-spacing: .03em; }
 .set-group-head h2 { font-size: 24px; line-height: 1.2; letter-spacing: -0.02em; }
 .set-group-head p { margin-top: 2px; font-size: 14px; }

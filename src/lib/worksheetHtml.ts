@@ -85,8 +85,8 @@ function denseCss(opts: Options) {
 .namebox { height: 8mm; }
 .brand, .pchip { bottom: 2.4mm; }
 .org-logo { max-height: 28pt; }
-.band.has-qr { grid-template-columns: 1fr 41mm 34%; }
-.band-qr { display: grid; grid-template-columns: 18mm auto; column-gap: 1.6mm; row-gap: 0; padding: 0; text-align: left; } .band-qr .qr-code { grid-row: 1 / 3; width: 18mm; height: 18mm; padding: 1mm; } .band-qr b { align-self: end; white-space: normal; } .band-qr > span:last-child { align-self: start; }
+.band.has-qr { grid-template-columns: 1fr 47mm 29%; }
+.band-qr { width: 45mm; gap: 1.8mm; padding: .6mm 1.6mm .6mm .8mm; border-radius: 1.8mm; } .band-qr .qr-code { width: 17.6mm; height: 17.6mm; } .bq-t b { font-size: 7.8pt; }
 .cols { padding-top: 5mm; }
 .unit { padding-bottom: 4.5mm; }
 .section { padding-bottom: 2mm; }
@@ -246,10 +246,12 @@ function block(b: Block): string {
       return `${b.prompt ? `<p>${esc(b.prompt)}</p>` : ''}<div class="draw-box"></div>`;
     case 'media': {
       const info = SOUNDS[b.id];
-      // A Collab document prints a code for each recording; a lesson has one code for them all, on its first page.
+      // A Collab document prints a code for each recording; a lesson has one code for them all, at its end.
       if ((b.game || QR_ON) && info?.svg) return `<div class="qr-block"><span class="qr-code">${info.svg}</span><span class="qr-text"><span class="qr-kind">${b.game ? 'Scan to play' : b.video ? 'Scan to watch' : 'Scan to listen'}</span><strong>${esc(b.title)}</strong>${b.game ? '<span>Sign in with your class account.</span>' : ''}<span class="qr-url">${esc(info.url.replace(/^https?:\/\//, '').split('/')[0])}</span></span></div>`;
+      // Said on the line of its instruction (mediaChips).
+      if (LIFTED.has(b)) return '';
       const n = MEDIA_NO[b.id];
-      return `<p class="qr-plain"><span class="qr-kind">${PLAY}${n?.label ?? (b.video ? 'Video' : 'Listening')}</span>${n?.title || (!n && b.title) ? ` <strong>${esc(n?.title || b.title)}</strong>` : ''}</p>`;
+      return `<p class="qr-plain"><span class="qr-kind">${b.video ? FILM : SOUND}${n?.label ?? (b.video ? 'Video' : 'Listening')}</span>${n?.title || (!n && b.title) ? ` <strong>${esc(n?.title || b.title)}</strong>` : ''}</p>`;
     }
     case 'dict':
       return `<div class="dcut-wrap">${renderToStaticMarkup(createElement(DictCutout, { word: b.word, d: {...b.d,image:b.d.image?MEDIA[b.d.image]?.data??(b.d.image.startsWith('media:')?'':b.d.image):''} }))}</div>`;
@@ -308,7 +310,7 @@ function block(b: Block): string {
         .join('')}</tbody></table>`;
     }
     case 'subtask':
-      return `<div class="subex"><div class="subex-h"><b class="subex-l">${esc(b.letter)}</b><span>${b.runs?.length ? runs(b.runs) : esc(b.text)}</span></div><div class="subex-b">${b.blocks.map(block).join('')}</div></div>`;
+      return `<div class="subex"><div class="subex-h"><b class="subex-l">${esc(b.letter)}</b><span>${mediaChips(b.blocks)}${b.runs?.length ? runs(b.runs) : esc(b.text)}</span></div><div class="subex-b">${b.blocks.map(block).join('')}</div></div>`;
     case 'callout': {
       // Text boxes print exactly as they look on screen: the same drawing and the same styles.
       if (b.part) return pieceHtml(b.part, b.blocks.map(block).join(''));
@@ -339,10 +341,10 @@ function taskUnit(t: WsTask, num: number, marks: boolean, lead = '', more = '', 
   // on one line, as in a coursebook.
   if (!t.instructions?.trim() && !runsText && first?.kind === 'subtask') {
     const rest = t.blocks.slice(firstIndex+1);
-    return `<div class="unit task"${attrs} data-component-id="${esc(componentId)}"><div class="ex-head">${exNum(num)}<b class="subex-l">${esc(first.letter)}</b><span class="ex-text">${identityHtml(t.identity)}${exIcons(t)}${esc(first.text)}</span></div><div class="ex-body">${lead}${t.blocks.slice(0,firstIndex).map(block).join('')}<div class="subex-b">${first.blocks.map(measuredBlock).join('')}</div>${rest.map(block).join('')}${more}</div>${marks && t.marks ? `<div class="ex-mark">${markBox(t.marks)}</div>` : ''}</div>`;
+    return `<div class="unit task"${attrs} data-component-id="${esc(componentId)}"><div class="ex-head">${exNum(num)}<b class="subex-l">${esc(first.letter)}</b><span class="ex-text">${identityHtml(t.identity)}${exIcons(t)}${mediaChips([...t.blocks.slice(0, firstIndex), ...first.blocks, ...rest])}${esc(first.text)}</span></div><div class="ex-body">${lead}${t.blocks.slice(0,firstIndex).map(block).join('')}<div class="subex-b">${first.blocks.map(measuredBlock).join('')}</div>${rest.map(block).join('')}${more}</div>${marks && t.marks ? `<div class="ex-mark">${markBox(t.marks)}</div>` : ''}</div>`;
   }
   const vl = versionLetter(t.variant);
-  return `<div class="unit task"${attrs} data-component-id="${esc(componentId)}"><div class="ex-head">${exNum(num)}${STYLE === 'exam' ? examRange(t) : ''}<span class="ex-text">${identityHtml(t.identity)}${t.variant && vl ? `<span class="ws-vsign">${versionSignHtml(vl)}</span> ` : ''}${exIcons(t)}${t.instrRuns ? runs(t.instrRuns) : esc(head)}${t.variant && !vl ? ' · '+esc(t.variant) : ''}</span></div><div class="ex-body">${lead}${t.blocks.map(measuredBlock).join('')}${more}</div>${marks && t.marks ? `<div class="ex-mark">${markBox(t.marks)}</div>` : ''}</div>`;
+  return `<div class="unit task"${attrs} data-component-id="${esc(componentId)}"><div class="ex-head">${exNum(num)}${STYLE === 'exam' ? examRange(t) : ''}<span class="ex-text">${identityHtml(t.identity)}${t.variant && vl ? `<span class="ws-vsign">${versionSignHtml(vl)}</span> ` : ''}${exIcons(t)}${mediaChips(t.blocks)}${t.instrRuns ? runs(t.instrRuns) : esc(head)}${t.variant && !vl ? ' · '+esc(t.variant) : ''}</span></div><div class="ex-body">${lead}${t.blocks.map(measuredBlock).join('')}${more}</div>${marks && t.marks ? `<div class="ex-mark">${markBox(t.marks)}</div>` : ''}</div>`;
 }
 
 // ---------------------------------------------------------------- Worksheets
@@ -460,10 +462,10 @@ function wholeTask(t: WsTask, num: number, marks: boolean, sheets: Worksheet[]):
 const familyTask = (t: WsTask, num: number, sheets: Worksheet[]) => taskUnit({ ...t, variant: undefined, blocks: [] }, num, false, worksheetLines(t, sheets, num));
 // A worksheet's sheets, for layoutWorksheets. The first page of each starts with the lesson's own header band: the
 // activity's title, a chip with the worksheet's number, and its task and how many to print.
-type BandHead = { chip: string; line: string; name: boolean };
+type BandHead = { chip: string; line: string; name: boolean; letter?: string };
 function worksheetSource(w: Worksheet, band: (title: string, qr: string, head: BandHead) => string, o: { alone: boolean; name: boolean; tile: string }): string {
   const sheets = w.sheets(), qr = sheets.some((b) => b.html.includes('qr-plain')) ? o.tile : '';
-  const head = (letter = '', name = false) => band(w.title, qr, { chip: `Worksheet${o.alone ? '' : ` ${w.no}`}${letter}`, line: [o.alone ? '' : `Task ${w.taskNo}`, letter ? `Learner ${letter}` : '', w.each].filter(Boolean).join(' · '), name: name && o.name });
+  const head = (letter = '', name = false) => band(w.title, qr, { letter, chip: `Worksheet${o.alone ? '' : ` ${w.no}`}`, line: [o.alone ? '' : `Task ${w.taskNo}`, w.each].filter(Boolean).join(' · '), name: name && o.name });
   // On half a page: whose half it is, and a line for the name.
   const who = (letter: string) => `<div class="ws-who"><b>${learnerHtml(letter)}</b>${o.name ? '<span>Name</span><i></i>' : ''}</div>`;
   return `<section class="ws-src" data-form="${w.form}"${w.repeat ? ' data-repeat="1"' : ''} data-key="${esc(w.key)}" data-task="${esc(w.taskId)}">${w.letters.length ? head() : ''}${sheets.map((b) => `<div class="ws-bit" data-form="${b.form}"${b.letter ? ` data-letter="${esc(b.letter)}"` : ''}${b.own ? ' data-own="1"' : ''}>${head(b.letter, b.form === 'portrait')}${b.letter ? who(b.letter) : ''}${b.html}</div>`).join('')}</section>`;
@@ -492,8 +494,30 @@ let MONO = false;
 let ALONE = false;
 // The number of each recording and video (mediaNumbers in worksheet.ts).
 let MEDIA_NO: Record<string, MediaNumber> = {};
-const PLAY = '<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M4 2.6v6.8L9.6 6z" fill="currentColor"/></svg>';
+// A sound is a loudspeaker in a disc, a video a play sign on a screen: told apart by shape, so also in black and white.
+const SOUND = '<svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="8" fill="currentColor"/><path d="M3.6 6.4v3.2h1.9l2.7 2.2V4.2L5.5 6.4z" fill="#fff"/><path d="M9.9 6.1a2.7 2.7 0 0 1 0 3.8M11.5 4.6a4.8 4.8 0 0 1 0 6.8" fill="none" stroke="#fff" stroke-width="1.15" stroke-linecap="round"/></svg>';
+const FILM = '<svg viewBox="0 0 20 16" class="film" aria-hidden="true"><rect y="1" width="20" height="14" rx="3.4" fill="currentColor"/><path d="M7.8 4.8v6.4L13.2 8z" fill="#fff"/></svg>';
 const CARDS = '<svg viewBox="0 0 12 12" aria-hidden="true"><rect x="2.2" y="3.4" width="5.4" height="7" rx=".8" fill="none" stroke="currentColor" stroke-width="1.1"/><path d="M4.6 3.2V2.4a.8.8 0 0 1 .8-.8h3.8a.8.8 0 0 1 .8.8v5.4a.8.8 0 0 1-.8.8h-1.4" fill="none" stroke="currentColor" stroke-width="1.1"/></svg>';
+// The recordings and videos of a task are named on the line of its instruction: “1 Listening 1 Listen to two
+// friends.” A sub-task names its own. With more than three, the line says from which to which, and each keeps its
+// name where it stands. Inside a panel or a box they stay where they are.
+let LIFTED = new Set<Block>();
+function mediaChips(blocks: Block[]) {
+  type M = Extract<Block, { kind: 'media' }>;
+  const all = blocks.filter((b): b is M => b.kind === 'media' && !b.game && !(QR_ON && !!SOUNDS[b.id]?.svg));
+  const ids = [...new Set(all.map((b) => b.id))], named = ids.map((id) => MEDIA_NO[id]?.label ?? (all.find((b) => b.id === id)!.video ? 'Video' : 'Listening'));
+  if (!ids.length) return '';
+  const chip = (label: string) => `<span class="qr-plain qr-chip"><span class="qr-kind">${label.startsWith('Video') ? FILM : SOUND}${esc(label)}</span></span>`;
+  if (ids.length <= 3) {
+    all.forEach((b) => LIFTED.add(b));
+    return named.map(chip).join('');
+  }
+  return ['Listening', 'Video'].map((kind) => {
+    const nos = named.filter((l) => l.startsWith(kind)).map((l) => Number(l.replace(/\D/g, ''))).filter(Boolean);
+    return !nos.length ? '' : chip(nos.length === 1 ? `${kind} ${nos[0]}` : nos.at(-1)! - nos[0] === nos.length - 1 ? `${kind} ${nos[0]}–${nos.at(-1)}` : `${kind} ${nos.join(', ')}`);
+  }).join('');
+}
+
 // Small square icons at the start of an exercise: its Young learner icon, or cards for an exercise with cards
 // to cut out.
 function exIcons(t: WsTask) {
@@ -504,8 +528,7 @@ function exIcons(t: WsTask) {
 
 // The worksheet's styles: the house style (see "How printed worksheets look" in CLAUDE.md).
 export function sheetCss(opts: Options) {
-  const org = currentOrg();
-  const accent = (opts.lessonStyle === 'exam' || opts.lessonStyle === 'young' ? opts.accent || org?.brand?.color : org?.brand?.color || opts.accent) || '#d98f63';
+  const accent = opts.accent || '#d98f63';
   const [pw, ph] = SIZES[opts.paper ?? 'A4'] ?? SIZES.A4;
   const small = opts.paper === 'A5';
   const L = sheetLayout(opts);
@@ -693,10 +716,10 @@ table.puzzle td i { position: absolute; top: .2mm; left: .5mm; font: 700 5pt Kar
 .ex-ic i svg { width: .8em; height: .8em; }
 .ex-ic b { font: 700 .86em Karla, sans-serif; color: var(--accent-ink); }
 .subex { margin: 1.6mm 0 2.4mm; break-inside: avoid; }
-.subex-h { display: flex; gap: 2.2mm; margin-bottom: 1.2mm; }
-.subex-l { flex: none; min-width: 3.4mm; font: 700 .98em Karla, sans-serif; color: var(--accent-ink); }
-.ex-head .subex-l { line-height: inherit; align-self: baseline; }
-.subex-b { padding-left: 5.6mm; }
+.subex-h { display: flex; align-items: baseline; gap: 1.4mm; margin-bottom: 1.2mm; }
+.subex-l { flex: none; min-width: 2.4mm; font: 700 .98em Karla, sans-serif; color: var(--accent-ink); }
+.ex-head .subex-l { line-height: inherit; align-self: baseline; margin-right: -1mm; }
+.subex-b { padding-left: 3.8mm; }
 /* Inline language tools on paper */
 .ipa { font-family: 'Noto Sans', 'Charis SIL', 'Doulos SIL', 'Gentium Plus', 'Lucida Sans Unicode', 'Segoe UI', 'Arial Unicode MS', sans-serif; color: #6f6a64; font-size: .9em; white-space: nowrap; }
 .ipa-acc { font: 700 .62em Karla, sans-serif; letter-spacing: .06em; color: var(--accent-ink); margin-right: .25em; vertical-align: .15em; }
@@ -729,13 +752,21 @@ svg.sym-mont { width: 1.05em; height: 1.05em; vertical-align: -.15em; }
 .qr-text strong { font: 600 10.5pt/1.25 Fraunces, Georgia, serif; color: #2b2a28; }
 .qr-url { font: 7pt Karla, sans-serif; color: #8a847d; }
 .qr-plain { display: flex; align-items: center; gap: 2mm; margin: 1mm 0 2mm; break-inside: avoid; } .qr-plain strong { font: 600 1em/1.35 Fraunces, Georgia, serif; }
-.qr-plain .qr-kind { flex: none; display: inline-flex; align-items: center; gap: .8mm; padding: .7mm 2mm .7mm 1.4mm; border-radius: 9mm; background: var(--tint); font: 800 7.6pt/1.3 Karla, sans-serif; letter-spacing: 0; text-transform: none; white-space: nowrap; } .qr-plain .qr-kind svg { width: 2.8mm; height: 2.8mm; }
-.band.has-qr { grid-template-columns: 1fr 31mm 34%; }
-.band-qr { align-self: center; justify-self: center; display: flex; flex-direction: column; align-items: center; gap: .35mm; padding-top: .8mm; text-align: center; }
-.band-qr .qr-code { width: 20mm; height: 20mm; padding: 1.3mm; box-shadow: none; }
-.band-qr b { font: 800 6.6pt/1.15 Karla, sans-serif; color: var(--accent-ink); white-space: nowrap; }
-.band-qr > span:last-child { font: 500 5.6pt/1.15 Karla, sans-serif; color: #57534d; }
-.wsh .band-qr { margin-left: auto; padding: 0; } .wsh .band-qr .qr-code { box-shadow: 0 0 0 .3mm #d8d4cd; }
+.qr-plain .qr-kind, .ce-t li b { flex: none; display: inline; font: 800 .86em/1 Karla, sans-serif; letter-spacing: 0; text-transform: none; white-space: nowrap; color: var(--accent-ink); } .qr-kind svg, .ce-t li svg { display: inline-block; overflow: visible; height: 1.25em; width: 1.25em; margin-right: 1.1mm; vertical-align: -.27em; } .qr-kind svg.film, .ce-t li svg.film { width: 1.56em; }
+.qr-chip { display: inline; margin: 0 1.8mm 0 0; }
+.band.has-qr { grid-template-columns: 1fr ${small ? '43mm 28%' : '53mm 29%'}; }
+.band-qr { align-self: center; justify-self: end; display: flex; align-items: center; gap: ${small ? 1.6 : 2.2}mm; width: ${small ? 42 : 51}mm; padding: ${small ? '1.4mm 1.6mm' : '1.5mm 2mm 1.5mm 1.5mm'}; border-radius: 2.4mm; background: #fff; text-align: left; }
+.band-qr .qr-code { width: ${small ? 18 : 20}mm; height: ${small ? 18 : 20}mm; padding: .4mm; border-radius: 0; box-shadow: none; }
+.band h1 .vsign { margin-left: 1mm; line-height: 1.54em; vertical-align: .1em; } .band .wsh .vsign { font-size: 8.4pt; }
+.code-end { display: flex; align-items: center; gap: ${small ? 4 : 5}mm; padding-top: ${small ? 3 : 4}mm; border-top: .5pt solid #d6d3cd; break-inside: avoid; }
+.code-end .qr-code { width: 20mm; height: 20mm; padding: 0; border-radius: 0; box-shadow: none; }
+.ce-t { flex: 1; min-width: 0; } .ce-t > b { display: block; margin-bottom: .8mm; font: 800 ${small ? 9 : 10}pt/1.2 Karla, sans-serif; color: #262420; }
+.ce-t ul { margin: 0; padding: 0; list-style: none; font: ${small ? 8.2 : 9}pt/1.4 Fraunces, Georgia, serif; } .ce-t ul.two { columns: 2 48mm; column-gap: 6mm; } .ce-t li { margin: 0; break-inside: avoid; } .ce-t li b { margin-right: 1mm; }
+.ce-u { display: block; margin-top: .8mm; font: 6.6pt Karla, sans-serif; color: #66615b; overflow-wrap: anywhere; }
+.bq-t { display: flex; flex-direction: column; min-width: 0; color: #3d3a36; }
+.bq-t b { font: 800 ${small ? 7.4 : 8.8}pt/1.12 Karla, sans-serif; color: #262420; }
+.bq-n { margin-top: .7mm; font: 700 ${small ? 5.4 : 6}pt/1.2 Karla, sans-serif; color: var(--accent-ink); }
+.bq-u { margin-top: .7mm; font: 500 ${small ? 5 : 5.6}pt/1.2 Karla, sans-serif; color: #57534d; }
 
 /* Self-reflection, peer feedback and surveys on paper */
 .form { margin: 1mm 0 2mm; }
@@ -878,6 +909,7 @@ export function sheetParts(title: string, items: WsItem[], opts: Options) {
   MONO = !!opts.mono;
   SOUNDS = opts.sounds ?? {};
   QR_ON = opts.qr !== false;
+  LIFTED = new Set();
   STYLE = opts.lessonStyle ?? 'adult';
   const marks = !!opts.marks;
   MEDIA_NO = mediaNumbers(items);
@@ -890,32 +922,33 @@ export function sheetParts(title: string, items: WsItem[], opts: Options) {
   });
   const html = worksheetHtml(title, items, opts);
   const pick = (id: string) => html.match(new RegExp(`<template id="${id}">([\\s\\S]*?)</template>`))?.[1] ?? '';
-  return { css: sheetCss(opts), band: pick('band-main'), foot: pick('foot'), pieces, credit: '', layout: sheetLayout(opts), worksheets: pick('worksheets') };
+  return { css: sheetCss(opts), band: pick('band-main'), foot: pick('foot'), pieces, credit: '', layout: sheetLayout(opts), worksheets: pick('worksheets'), code: pick('u-main').match(/<div class="unit code-end">[\s\S]*$/)?.[0] ?? '' };
 }
 
 export function worksheetHtml(title: string, items: WsItem[], opts: Options) {
-  return sheetDocument(title, [{ title, items, sfx: '' }], opts);
+  return sheetDocument(opts.letter ? `${title} · ${opts.letter}` : title, [{ title, items, sfx: '', letter: opts.letter }], opts);
 }
 
 // Every learner version in one file: Worksheet A, then Worksheet B, and so on. Each version is a
 // whole worksheet of its own (its pages, its answer key, its cards to cut out), starts on a new page
 // with its letter in the header band and the footer, and has its own page numbers.
 export function allVersionsHtml(title: string, versions: { letter: string; items: WsItem[] }[], opts: Options) {
-  if (versions.length === 1) return worksheetHtml(`${title} · Worksheet ${versions[0].letter}`, versions[0].items, opts);
-  return sheetDocument(`${title} · All versions`, versions.map((v) => ({ title: `${title} · Worksheet ${v.letter}`, items: v.items, sfx: '-' + v.letter.replace(/[^A-Za-z0-9]/g, '') })), opts);
+  if (versions.length === 1) return worksheetHtml(title, versions[0].items, { ...opts, letter: versions[0].letter });
+  return sheetDocument(`${title} · ${versions.map((v) => v.letter).join(', ').replace(/, ([^,]*)$/, ' and $1')}`, versions.map((v) => ({ title, letter: v.letter, items: v.items, sfx: '-' + v.letter.replace(/[^A-Za-z0-9]/g, '') })), opts);
 }
 
-function sheetDocument(docTitle: string, parts: { title: string; items: WsItem[]; sfx: string }[], opts: Options) {
+function sheetDocument(docTitle: string, parts: { title: string; items: WsItem[]; sfx: string; letter?: string }[], opts: Options) {
   MEDIA = opts.media ?? {};
   MONO = !!opts.mono;
   SOUNDS = opts.sounds ?? {};
   QR_ON = opts.qr !== false;
+  LIFTED = new Set();
   MEDIA_NO = mediaNumbers(parts.flatMap((x) => x.items));
   STYLE = opts.lessonStyle ?? 'adult';
   // An organisation's teachers print with its logo and colour.
   const org = currentOrg();
   const brandLogo = org?.brand?.wide || org?.brand?.logo || '';
-  const accent = (opts.lessonStyle === 'exam' || opts.lessonStyle === 'young' ? opts.accent || org?.brand?.color : org?.brand?.color || opts.accent) || '#d98f63';
+  const accent = opts.accent || '#d98f63';
   const brandName = org?.name ?? '';
   const cols = sheetLayout(opts).cols;
   const marks = !!opts.marks;
@@ -926,15 +959,25 @@ function sheetDocument(docTitle: string, parts: { title: string; items: WsItem[]
   const kicker = [opts.className, opts.level].filter(Boolean).join(' · ');
   // A published pack: no class name; the pack, “by ELT Suite” and the level on the chip.
   const packChip = pack ? `<div class="pchip" style="--pc:${packColour(opts.level, !!opts.mono)}">${level ? `<span class="lvl">${esc(level)}</span>` : ''}<span class="nm"><span class="pk">${esc(collectionName)}</span><span class="by">by ${MARK(opts.mono ? '#3b3833' : '#d98f63')}<b>ELT Suite</b></span></span></div>` : '';
-  // The lesson's one QR code, on its first page: every recording and video opens from it.
-  const codeTile = opts.code && opts.qr !== false && Object.keys(MEDIA_NO).length
-    ? `<div class="band-qr"><span class="qr-code">${opts.code.svg}</span><b>Listen and watch</b><span>${opts.code.url ? esc(opts.code.url.replace(/^https?:\/\//, '')).replace('/p/', '<br>/p/') : 'Your code goes here<br>when you print'}</span></div>` : '';
+  // The lesson's one QR code: every recording and video opens from it. It closes the lesson, after the last task,
+  // with what there is to play. When only worksheets are printed, it is in the header of those with something to play.
+  const play = Object.values(MEDIA_NO), films = play.filter((m) => m.video).length, sounds = play.length - films;
+  const heading = films && sounds ? 'Listen and watch' : films ? 'Watch' : 'Listen';
+  const address = opts.code?.url ? esc(opts.code.url.replace(/^https?:\/\//, '')) : '';
+  const many = (n: number, one: string) => (n ? `${n} ${one}${n > 1 ? 's' : ''}` : '');
+  const codeTile = opts.code && opts.qr !== false && play.length
+    ? `<div class="band-qr"><span class="qr-code">${opts.code.svg}</span><span class="bq-t"><b>${heading}</b><span class="bq-n">${[many(sounds, 'recording'), many(films, 'video')].filter(Boolean).join(' · ')}</span><span class="bq-u">${address.replace('/p/', '<wbr>/p/') || 'Your code is made when you print'}</span></span></div>` : '';
+  const codeEnd = (items: WsItem[]) => {
+    const mine = Object.keys(mediaNumbers(items)).map((id) => MEDIA_NO[id]).filter(Boolean);
+    return !codeTile || !mine.length ? '' : `<div class="unit code-end"><span class="qr-code">${opts.code!.svg}</span><div class="ce-t"><b>${heading}</b><ul${mine.length > 4 ? ' class="two"' : ''}>${mine.map((m) => `<li><b>${m.video ? FILM : SOUND}${esc(m.label)}</b>${m.title ? ` ${esc(m.title)}` : ''}</li>`).join('')}</ul><span class="ce-u">${address || 'Your code is made when you print'}</span></div></div>`;
+  };
   // head: a worksheet's number, its task and how many to print. The same band, with those above its title.
-  const band = (heading: string, QR = '', head?: BandHead) => `
+  // letter: whose version it is, as its circle after the title. On an activity's worksheet, the circle is by its number.
+  const band = (heading: string, QR = '', head?: BandHead, letter = '') => `
     <header class="band${QR ? ' has-qr' : ''}${head ? ' ws-band' : ''}" style="--level:${collectionLevelColour(opts.level)}">
       <div class="band-left">
         ${(head ? head.name : opts.header) ? `<div class="namebox"><span>Name</span></div>` : '<div class="namebox empty"></div>'}
-        <div class="band-title">${collectionName && !pack ? `<span class="collection-name">${esc(collectionName)}</span>` : ''}${head ? `<p class="wsh"><span class="wsh-no">${esc(head.chip)}<i></i></span><span>${esc(head.line)}</span></p>` : ''}<h1${head && heading.length > 40 ? ' class="long"' : ''}>${esc(heading)}</h1></div>
+        <div class="band-title">${collectionName && !pack ? `<span class="collection-name">${esc(collectionName)}</span>` : ''}${head ? `<p class="wsh"><span class="wsh-no">${esc(head.chip)}<i></i></span>${head.letter ? versionSignHtml(head.letter) : ''}<span>${esc(head.line)}</span></p>` : ''}<h1${head && heading.length > 40 ? ' class="long"' : ''}>${esc(heading)}${letter ? ` ${versionSignHtml(letter)}` : ''}</h1></div>
       </div>${QR}
       <div class="band-right">
         <div class="band-cover">${collectionArt || plainColours(opts.cover ?? '', accent)}</div>
@@ -943,7 +986,8 @@ function sheetDocument(docTitle: string, parts: { title: string; items: WsItem[]
     </header>`;
   // One worksheet's templates. A single worksheet keeps the plain ids; each version in a file of
   // all versions has its own (u-main-B, band-main-B…), which the layout script reads in turn.
-  const part = (title: string, items: WsItem[], sfx: string) => {
+  const part = (title: string, items: WsItem[], sfx: string, letter = '') => {
+  const bandOf = (heading: string, QR = '', head?: BandHead) => band(heading, QR, head, letter);
   const tasks = items.filter((i): i is { kind: 'task'; task: WsTask } => i.kind === 'task').map((i) => i.task);
 
   const paired = new Set([...versionFamilies(tasks).values()].flat());
@@ -992,6 +1036,9 @@ function sheetDocument(docTitle: string, parts: { title: string; items: WsItem[]
   const grand = tasks.reduce((s, t) => s + t.marks, 0);
   if (marks && grand) units.push(`<div class="unit total grand"><span>Total</span>${markBox(grand)}</div>`);
 
+  const closing = units.length && opts.lesson !== false ? codeEnd(items) : '';
+  if (closing) units.push(closing);
+
   // For the teacher: each exercise's answers and, when chosen, its teacher's notes.
   const keyUnits =
     opts.key || opts.notes || alone
@@ -1011,15 +1058,15 @@ function sheetDocument(docTitle: string, parts: { title: string; items: WsItem[]
 
   // Every page: the class and lesson, who made it, and the note that the content is theirs and ELT Suite
   // is only the tool, small, as a footnote.
-  const foot = `<footer class="foot"><span class="foot-l"><span>${esc([opts.className, title].filter(Boolean).join(' · '))} · ${esc(credit().by)}</span><span class="foot-note">${esc(credit().note)}</span></span><span class="pn"></span></footer>`;
+  const foot = `<footer class="foot"><span class="foot-l"><span>${esc([opts.className, title].filter(Boolean).join(' · '))}${letter ? ` ${versionSignHtml(letter)}` : ''} · ${esc(credit().by)}</span><span class="foot-note">${esc(credit().note)}</span></span><span class="pn"></span></footer>`;
   return `<template id="u-main${sfx}">${opts.lesson === false ? '' : units.join('')}</template>
-<template id="worksheets${sfx}">${sheets.map((w) => worksheetSource(w, band, { alone, name: !!opts.header, tile: opts.lesson === false ? codeTile : '' })).join('')}${alone || opts.lesson === false ? '' : halvesSource(tasks, numOf, band(`${title} · Learner B`))}</template>
+<template id="worksheets${sfx}">${sheets.map((w) => worksheetSource(w, bandOf, { alone, name: !!opts.header, tile: closing ? '' : codeTile })).join('')}${alone || opts.lesson === false ? '' : halvesSource(tasks, numOf, band(title, '', undefined, 'B'))}</template>
 <template id="u-key${sfx}">${keyUnits.join('')}</template>
-<template id="band-main${sfx}">${band(title, codeTile)}</template>
-<template id="band-key${sfx}">${band(title + (opts.key && opts.notes ? ' · Answer key and notes' : opts.key ? ' · Answer key' : ' · Teacher’s notes'))}</template>
+<template id="band-main${sfx}">${bandOf(title)}</template>
+<template id="band-key${sfx}">${band(title + (opts.key && opts.notes ? ' · Answer key and notes' : opts.key ? ' · Answer key' : ' · Teacher’s notes'), '', undefined, letter)}</template>
 <template id="foot${sfx}">${foot}</template>`;
   };
-  const templates = parts.map((p) => part(p.title, p.items, p.sfx)).join('\n');
+  const templates = parts.map((p) => part(p.title, p.items, p.sfx, p.letter)).join('\n');
 
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${esc(docTitle)}</title>${opts.clear ? '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&display=block">' : ''}
 <style>
