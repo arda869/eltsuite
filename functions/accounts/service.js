@@ -72,7 +72,7 @@ export async function processDeletion(db, identities, realtime, uid) {
           }
         }
       }
-      for (const root of ['sessions', 'classOwners', 'classTeachers']) await realtime.ref(`${root}/${c.id}`).remove();
+      for (const root of ['sessions', 'copies', 'classOwners', 'classTeachers']) await realtime.ref(`${root}/${c.id}`).remove();
       if (c.get('classCode')) await db.doc(`classCodes/${c.get('classCode')}`).delete();
       await purge(c.ref);
     }

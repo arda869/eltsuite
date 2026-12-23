@@ -45,6 +45,7 @@ export type Task = {
   variant?: string | null; // version label: A, B, C or Easier, Standard, Challenge
   variants?: string[]; // on the main task: its other versions, in order
   dist?: Dist | null; // on the main task: how versions are given out
+  distKept?: Dist | null; // how they were given out before the task was done as a whole class
   allowed?: string[] | null; // learner ids who may open it (null = everyone)
   restricted?: boolean; // content lives in private/body
   exam?: { minutes: number | null; single?: boolean } | null; // exam mode for this task
@@ -129,7 +130,7 @@ export async function saveTask(classId: string, itemId: string, taskId: string, 
   if (!file && patch.content && JSON.stringify(patch.content).includes('"text"')) noteFeature('lessons', classId + ':' + itemId);
 }
 
-export const setTaskFlags = (classId: string, itemId: string, taskId: string, patch: Partial<Pick<Task, 'spelling' | 'hidden' | 'locked' | 'order' | 'afterCheck' | 'grouping' | 'interaction' | 'layout' | 'colScroll' | 'title' | 'showScore' | 'audience' | 'dist' | 'variant' | 'exam' | 'examReleased' | 'print' | 'ylIcon' | 'identity' | 'anchor'>>) =>
+export const setTaskFlags = (classId: string, itemId: string, taskId: string, patch: Partial<Pick<Task, 'spelling' | 'hidden' | 'locked' | 'order' | 'afterCheck' | 'grouping' | 'interaction' | 'layout' | 'colScroll' | 'title' | 'showScore' | 'audience' | 'dist' | 'distKept' | 'variant' | 'exam' | 'examReleased' | 'print' | 'ylIcon' | 'identity' | 'anchor'>>) =>
   updateDoc(taskRef(classId, itemId, taskId), patch);
 
 export async function deleteTask(classId: string, itemId: string, taskId: string) {

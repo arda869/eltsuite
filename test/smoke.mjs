@@ -2946,11 +2946,11 @@ const J = {
     await s.p.keyboard.press('Escape');await list.waitFor({state:'detached'});
     if(!await picker.evaluate(el=>el===document.activeElement))throw Error('Escape did not return the focus to the picker');
     await s.p.keyboard.press('Enter');await list.waitFor();
-    await list.getByRole('option',{name:/^As a class/}).click();
-    await until('pane-board',"t.interaction==='class'",'As a class was not saved');
-    if(await pane.locator('.tp-who').count())throw Error('As a class still shows who works together');
-    await picker.click();await list.getByRole('option',{name:/^In pairs or groups/}).click();
-    await until('pane-board',"t.interaction==='groups'",'In pairs or groups was not saved');
+    await list.getByRole('option',{name:/^Whole class/}).click();
+    await until('pane-board',"t.interaction==='class'",'Whole class was not saved');
+    if(await pane.locator('.tp-who').count())throw Error('Whole class still shows who works together');
+    await picker.click();await list.getByRole('option',{name:/^In groups/}).click();
+    await until('pane-board',"t.interaction==='groups'",'In groups was not saved');
     // Who works together: the class's groupings, one row a group, first names.
     await pane.locator('.tp-group').first().waitFor();
     await until('pane-board',"t.grouping==='pairs'",'The grouping in use was not saved with the task');

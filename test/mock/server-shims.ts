@@ -10,3 +10,7 @@ export class HttpsError extends Error {
 }
 export const FieldValue = { increment, serverTimestamp };
 export const ServerValue = { increment: (n: number) => ({ __inc: n }) };
+// A service's own file also names these. The stand-ins call its functions directly, with their own databases.
+export const onCall = (_options: unknown, handler: unknown) => handler;
+export const getDatabase = () => null;
+export const getFirestore = () => null;

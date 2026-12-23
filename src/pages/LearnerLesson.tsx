@@ -92,10 +92,13 @@ import { chooseLevel, familyOf, isVariant, roomOf, useGroupSets, useMyLevels, us
 import { TaskRenderer } from '../components/TaskRenderer';
 import { subTasksOf } from '../editor/SubTask';
 import { checkSubTask } from '../lib/subtaskCheck';
-import { assessTask, resubmitCorrection } from '../lib/assessment';
+import { assessCopy, assessTask, resubmitCorrection } from '../lib/assessment';
 import { ResponseSaveQueue } from '../lib/responseSaveQueue';
 import { readProxy } from '../lib/proxy';
 import { Chevron } from '../components/Chevron';
+import { useCloseGuard } from '../components/SaveState';
+import { CopyCursors, Faces, facesIn } from '../components/Copies';
+import { useKeepShared, useLearnCopies } from '../lib/learnCopies';
 
 function feedbackFailure(error: unknown) {
   const code = (error as { code?: string })?.code ?? '';
@@ -119,14 +122,14 @@ export function LearnerLesson() {
   const [loadedTaskScope, setLoadedTaskScope] = useState('');
   const [taskLoadError, setTaskLoadError] = useState(false);
   const [current, setCurrent] = useState('');
-  const [responses, setResponses] = useState<Responses>({});
-  const [checked, setChecked] = useState(false);
+  const [ownResponses, setResponses] = useState<Responses>({});
+  const [ownChecked, setChecked] = useState(false);
   const [checkedParts, setCheckedParts] = useState<string[]>([]);
   const [checkingPart, setCheckingPart] = useState('');
   const [readyAnswer, setReadyAnswer] = useState('');
   const [taskListOpen, setTaskListOpen] = useState(false);
   const [checkError,setCheckError] = useState('');
-  const [key, setKey] = useState<AnswerKey | null>(null);
+  const [ownKey, setKey] = useState<AnswerKey | null>(null);
   const [busy, setBusy] = useState(false);
   const [submittingExam, setSubmittingExam] = useState(false);
   const submittingExamRef = useRef(false);
@@ -328,7 +331,6 @@ export function LearnerLesson() {
     const unsubscribe = onSnapshot(answerRef(classId, current, user.uid), { includeMetadataChanges: true }, async (s) => {
       if (!active) return;
       const snapshotVersion = ++version;
-      setPendingSave(s.metadata.hasPendingWrites);
       const d = s.data() as (AnswerDoc & { flags?: string[] }) | undefined;
       setFlags(d?.flags ?? []);
       setMarks(d?.marks ?? {});
@@ -351,6 +353,16 @@ export function LearnerLesson() {
   }, [classId, itemId, current, user, saves]);
 
   const task = item?.locked ? undefined : tasks.find((t) => t.id === current);
+  // Taught live: their own copy, their group's or the whole class's (lib/learnCopies.ts). Never an exam.
+  const me = useMemo(() => (user ? { uid: user.uid, n: profile?.role === 'learner' ? profile.displayName : '', a: profile?.avatar ?? null, l: learnerId } : null), [user?.uid, profile, learnerId]); // eslint-disable-line react-hooks/exhaustive-deps
+  const ownReady = readyAnswer === `${classId}:${current}:${user?.uid ?? ''}`;
+  const copies = useLearnCopies({ classId, itemId, task, me, on: liveHere && !selfPaced && !!task && !task.needsLevel && !examScope(item, task), ready: ownReady, own: ownResponses, checked: ownChecked, change: (id, v) => change(id, v) });
+  const responses = copies.shared ? copies.responses : ownResponses;
+  const checked = copies.shared ? copies.done : ownChecked;
+  const key = copies.shared ? copies.key : ownKey;
+  useKeepShared({ classId, itemId, uid: user?.uid ?? '', learnerId, tasks, on: !liveHere && !!item && !selfPaced && item.type !== 'exam', saves });
+  // A message about one copy says nothing about the next.
+  useEffect(() => setCheckError(''), [copies.shared, copies.group]);
   // A lesson with printouts has no tasks to open here, except for a learner who answered it on screen
   // before it became one: their answers stay open to them.
   const onPaper = !!item && !learnersOpenIt(modeOfItem(item)) && !liveHere;
@@ -369,7 +381,7 @@ export function LearnerLesson() {
           continue;
         }
         // What the learner wrote: this task as it is now, others as last saved.
-        const mine = t.id === current ? responses : saves.latest(t.id) ?? (user ? ((await getDoc(answerRef(classId, t.id, user.uid)).catch(() => null))?.data() as AnswerDoc | undefined)?.responses ?? {} : {});
+        const mine = t.id === current ? ownResponses : saves.latest(t.id) ?? (user ? ((await getDoc(answerRef(classId, t.id, user.uid)).catch(() => null))?.data() as AnswerDoc | undefined)?.responses ?? {} : {});
         // The key only when the class allows it. Never for an exam task.
         const key = printing.key && !t.exam ? await loadKey(classId, itemId, t.id).catch(() => null) : null;
         out.push({ id: t.id, family: null, variant: null, print: t.print ?? null, ylIcon: t.ylIcon, title: t.title, instructions: t.instructions, instrDoc: t.instrDoc ?? null, layout: t.layout, kind: t.kind, exam: t.exam ?? null, content: learnerPaper(t.content ?? { type: 'doc' }, key ? (content) => mergeKey(content, key) : null), mine: paperAnswers(t.content, mine) });
@@ -412,15 +424,14 @@ export function LearnerLesson() {
   const subTasks = useMemo(() => subTasksOf(task?.content), [task]);
   const partIds = subTasks.map((node, i) => String(node.attrs?.id || `st${i}`));
   const partQuestionIds = subTasks.map((node) => questionIds(node, withShared).map((q) => q.id));
-  const groupedChecking = subTasks.length > 0 && qs.length > 0 && qs.every((q) => partQuestionIds.some((part) => part.includes(q.id)));
+  const groupedChecking = !copies.shared && subTasks.length > 0 && qs.length > 0 && qs.every((q) => partQuestionIds.some((part) => part.includes(q.id)));
   const checkedQuestionIds = groupedChecking ? checkedParts.flatMap((id) => partQuestionIds[partIds.indexOf(id)] ?? []) : undefined;
-  const answerReady = readyAnswer === `${classId}:${current}:${user?.uid ?? ''}`;
+  const answerReady = ownReady && copies.ready;
   const answered = qs.filter((q) => isAnswered(responses[q.id])).length;
   const base = user && task ? { learnerUid: user.uid, learnerId, itemId, taskId: task.id } : null;
 
   const [flags, setFlags] = useState<string[]>([]);
   const [marks, setMarks] = useState<Record<string, Mark>>({});
-  const [pendingSave, setPendingSave] = useState(false);
   const [corrections, setCorrections] = useState<Record<string, Correction>>({});
   const anns = useAnnotations(classId, current, { teacher: false, uid: user?.uid });
   const allThreads = useThreads(classId, user && profile?.role === 'learner' ? { uid: user.uid, name: profile.displayName, learnerId: profile.learnerId, teacher: false } : null);
@@ -445,6 +456,12 @@ export function LearnerLesson() {
 
   const examLockedRef = useRef(false);
   function change(id: string, v: Responses[string]) {
+    if (copies.shared) {
+      if (!answerReady || task?.locked || checked) return;
+      copies.write(id, v);
+      sendPeerFeedback(id, v);
+      return;
+    }
     if (!base || !answerReady || task?.locked || checkingPart || examLockedRef.current || (checkedQuestionIds?.includes(id) && corrections[id]?.status !== 'open') || (checked && corrections[id]?.status !== 'open')) return;
     const next = { ...(saves.hasUnsaved(base.taskId) ? saves.latest(base.taskId) ?? responses : responses), [id]: v };
     setResponses(next);
@@ -498,6 +515,13 @@ export function LearnerLesson() {
   async function check() {
     if (!base || busy) return;
     setBusy(true);setCheckError('');
+    if (copies.shared) {
+      // Checking closes the copy for the whole group; the key comes to each of them (useLearnCopies).
+      try { await assessCopy(classId, itemId, base.taskId, 'check'); }
+      catch { setCheckError('We couldn’t check your answers just now. They are still here. Check your connection and try again.'); }
+      finally { setBusy(false); }
+      return;
+    }
     if (!(await saves.flush(base.taskId))) {
       setCheckError('Your answers are still on this device. Reconnect and retry before handing them in.');
       setBusy(false);
@@ -552,6 +576,7 @@ export function LearnerLesson() {
     if (!base || !key) return;
     setCheckError('');
     try {
+      if (copies.shared) { await assessCopy(classId, itemId, base.taskId, 'reset'); return; }
       const reset = await assessTask(classId, itemId, base.taskId, 'reset', all);
       const kept = reset.responses ?? {};
       setResponses(kept);
@@ -563,6 +588,11 @@ export function LearnerLesson() {
     }
   }
 
+  // Everything saves by itself, so only a save that is held up says so.
+  const notSaved = !copies.shared && (saves.status(current) === 'error' || saves.status(current) === 'waiting') && (
+    <span className="save-dot pending"><button type="button" onClick={() => void saves.retry(current)}>{saves.status(current) === 'waiting' ? ' · Waiting for connection. Retry save' : ' · Not saved. Retry save'}</button></span>
+  );
+  useCloseGuard(copies.shared ? !copies.settled : saves.hasUnsaved(current));
   const openQuestionIds = useMemo(() => {
     const ids = new Set<string>();
     const walk = (node: JSONContent) => { if (node.attrs?.noCorrectAnswer && node.attrs.id) ids.add(node.attrs.id); node.content?.forEach(walk); };
@@ -719,14 +749,15 @@ export function LearnerLesson() {
           </div>
         )}
         <main data-lesson-style={lessonStyleOf(c)} data-density={densityOf(item)} data-activity-number={tasks.filter(t => t.kind !== 'section').findIndex(t => t.id === task?.id) + 1 || undefined} className="task-frame" style={{ ['--ts' as string]: TEXT_SCALE[profile?.textSize ?? 'M'] }}>
-          {!ended && answerReady && checkError && <div role="alert"><p>{checkError}</p>{checked && <button className="btn" disabled={busy} onClick={()=>void retryFeedback()}>Load feedback again</button>}</div>}
+          {!ended && answerReady && checkError && <div role="alert" className="check-error"><p>{checkError}</p>{checked && <button className="btn" disabled={busy} onClick={()=>void retryFeedback()}>Load feedback again</button>}</div>}
           {ended && user && item ? (
             <LessonEnd classId={classId} uid={user.uid} learnerId={learnerId} name={profile?.role === 'learner' ? profile.displayName : ''} item={item} tasks={tasks} closed={closedTasks} saves={saves} young={lessonStyleOf(c) === 'young'} onBack={leaveEnd} />
           ) : task && !answerReady ? (
             <div className="frame-inner"><p className="hint" role={checkError ? 'alert' : 'status'}>{checkError || 'Loading your answers…'}</p></div>
           ) : task ? (
             <div className="frame-inner">
-              <div className="frame-head">
+              <div className={'frame-head' + (copies.shared || copies.visiting ? ' has-faces' : '')}>
+                {(copies.shared || copies.visiting) && <span className="task-tools"><Faces size={30} label="In this copy" people={facesIn(copies.people, user?.uid, classAvatars.byLearner)} /></span>}
                 {!task.levels && (task.variant || task.family || (task.variants?.length ?? 0) > 0) && (
                   <span className="ver-badge">
                     {versionLetter(task.variant) || !task.variant ? <VersionSign v={versionLetter(task.variant) || 'A'} /> : <i aria-hidden="true" />}
@@ -791,6 +822,7 @@ export function LearnerLesson() {
                 {liveHere && <SpotlightCard spotlight={live?.spotlight} taskId={task.id} />}
                 {NOTEBOOK && nbMe && <SelectionNote container={bodyRef} c={c} me={nbMe} onAdd={toNotebook} />}
                 <AnnotationLayer container={bodyRef} annotations={anns} classId={classId} taskId={task.id} canAnnotate={false} me={{ uid: user?.uid ?? '', name: profile?.role === 'learner' ? profile.displayName : '', teacher: false }} />
+                {(copies.shared || copies.visiting) && <CopyCursors body={bodyRef} people={copies.people} self={user?.uid ?? ''} version={task.id} onMove={copies.move} sig={responses} />}
                 {synced && (
                   <div className="sync-banner" role="status">
                     <span className="live-dot" aria-hidden="true" />
@@ -877,11 +909,11 @@ export function LearnerLesson() {
               {lessonStyleOf(c) === 'young' && !neutralResult && <YoungEffects taskId={task.id} answered={answered} checked={checked} got={score} total={result.total} />}
               <div className="frame-foot">
                 {scope && examState === 'running' && lessonStyleOf(c) === 'exam' ? (
-                  <span className="foot-status x-foot"><ExamQuestionList qs={qs} answered={(id) => isAnswered(responses[id])} flags={flags} body={bodyRef} /><span className="x-count">{answered} of {qs.length} answered</span><span className={'save-dot' + (pendingSave || saves.status(current) !== 'saved' ? ' pending' : '')}>{saves.status(current) === 'error' || saves.status(current) === 'waiting' ? <button type="button" onClick={() => void saves.retry(current)}>{saves.status(current) === 'waiting' ? ' · Waiting for connection. Retry save' : ' · Not saved. Retry save'}</button> : pendingSave || saves.status(current) !== 'saved' ? ' · saving…' : ' · saved'}</span></span>
+                  <span className="foot-status x-foot"><ExamQuestionList qs={qs} answered={(id) => isAnswered(responses[id])} flags={flags} body={bodyRef} /><span className="x-count">{answered} of {qs.length} answered</span>{notSaved}</span>
                 ) : scope && examState === 'running' ? (
                   <span className="foot-status"><span className={'exam-clock' + (left !== null && left < 60000 ? ' soon' : '')} role="timer">
                     {left !== null ? `${fmt(left)} left` : 'Exam'} · {answered} of {qs.length} answered
-                  </span><span className={'save-dot' + (pendingSave || saves.status(current) !== 'saved' ? ' pending' : '')}>{saves.status(current) === 'error' || saves.status(current) === 'waiting' ? <button type="button" onClick={() => void saves.retry(current)}>{saves.status(current) === 'waiting' ? ' · Waiting for connection. Retry save' : ' · Not saved. Retry save'}</button> : pendingSave || saves.status(current) !== 'saved' ? ' · saving…' : ' · saved'}</span></span>
+                  </span>{notSaved}</span>
                 ) : scope && examState === 'submitted' ? (
                   <span className="hint">{tr('Handed in. Your teacher will share the results soon.')}</span>
                 ) : neutralResult ? (
@@ -911,7 +943,7 @@ export function LearnerLesson() {
                     {lessonStyleOf(c) === 'young' && <YoungProgress done={answered} total={qs.length} />}
                     {qs.length > 0 && <span className="foot-short">{answered}/{qs.length}</span>}
                     {qs.length > 0 ? <span className="foot-long">{`${answered} of ${qs.length} answered`}</span> : ''}
-                    {qs.length > 0 && <span className={'save-dot' + (pendingSave || saves.status(current) !== 'saved' ? ' pending' : '')}>{saves.status(current) === 'error' || saves.status(current) === 'waiting' ? <button type="button" onClick={() => void saves.retry(current)}>{saves.status(current) === 'waiting' ? ' · Waiting for connection. Retry save' : ' · Not saved. Retry save'}</button> : pendingSave || saves.status(current) !== 'saved' ? ' · saving…' : ' · saved'}</span>}
+                    {notSaved}
                     {flags.filter((f) => qs.some((q) => q.id === f)).length > 0 && ` · ${flags.filter((f) => qs.some((q) => q.id === f)).length} flagged`}
                   </span>
                 )}
@@ -924,10 +956,10 @@ export function LearnerLesson() {
                       </button>
                     ) : null
                   ) : savesItself ? (
-                    <span className="hint saved-auto">{Object.keys(responses).length ? tr('Saved. Your teacher can see your answers.') : ''}</span>
+                    <span className="hint saved-auto">{Object.keys(responses).length ? tr('Your teacher can see your answers.') : ''}</span>
                   ) : qs.length > 0 &&
                     (checked ? (
-                      item?.type === 'practice' ? (
+                      item?.type === 'practice' && !copies.shared ? (
                         <button className="btn primary" onClick={() => tryWrongAgain(true)}>
                           Try again
                         </button>
@@ -938,7 +970,9 @@ export function LearnerLesson() {
                           </button>
                         )
                       )
-                    ) : groupedChecking ? null : (
+                    ) : groupedChecking ? null : copies.shared && !copies.group ? (
+                      <span className="hint">{tr('Your teacher will show the answers.')}</span>
+                    ) : (
                       <button className="btn primary" disabled={busy || !answerReady || task.locked || answered === 0 || !!task.needsLevel} onClick={check}>
                         {busy ? 'One moment…' : qs.every((q) => q.type === 'writing' || q.type === 'reflect') ? 'Hand in' : (<>Check<span className="foot-long"> answers</span></>)}
                       </button>

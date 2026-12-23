@@ -98,7 +98,7 @@ export function FileLessonAi({ fileId, selectedTaskId, beforeOpen, onApplied, on
     finally { setBusy(false); }
   };
   const tiles: ActionTile[] = [
-          ...(Object.keys(labels) as Mode[]).map(key => ({ id: key, icon: tileIcons[key], name: labels[key], what: tileWhat[key], disabled: !enabled || busy || key !== 'next' && !selectedTaskId, why: !enabled ? 'AI needs to be switched on for your account.' : busy ? 'Wait for the draft you started to finish.' : key !== 'next' && !selectedTaskId ? 'Select a task first.' : undefined, onClick: () => open(key) })),
+          ...(Object.keys(labels) as Mode[]).filter(key => key !== 'differentiate').map(key => ({ id: key, icon: tileIcons[key], name: labels[key], what: tileWhat[key], disabled: !enabled || busy || key !== 'next' && !selectedTaskId, why: !enabled ? 'AI needs to be switched on for your account.' : busy ? 'Wait for the draft you started to finish.' : key !== 'next' && !selectedTaskId ? 'Select a task first.' : undefined, onClick: () => open(key) })),
           ...(mode && requestId && !dialogOpen ? [{ id: 'resume', icon: 'history', name: 'Resume AI draft', what: 'Go back to the draft you started.', onClick: () => setDialogOpen(true) }] : []),
           ...(onOwnAi ? [{ id: 'own-ai', icon: 'copyall', name: 'Use your own AI…', what: 'Copy this task for the AI chat you use, then bring its answer back.', onClick: onOwnAi }] : []),
         ];

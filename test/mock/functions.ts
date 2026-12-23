@@ -389,6 +389,15 @@ export const httpsCallable = (_app: unknown, name: string) => async (d: any) => 
     if (d.scope.startsWith('i_')) await setDoc(doc(db, `classes/${d.classId}/answers/__exam_${d.scope.slice(2)}_${uid}`), { learnerUid: uid, learnerId: existing.learnerId, itemId: d.scope.slice(2), taskId: '__exam__', responses: {}, checked: false, examSubmittedMs: submittedMs, waiting: true });
     return { data: { submittedMs } };
   }
+  if (name === 'assessTask' && d.shared) {
+    // The server's own code, over the stand-in databases.
+    const { getAuth } = await import('./auth');
+    const [{ assessCopyForLearner }, { adminDb }, rt] = await Promise.all([import('../../functions/learning/assessment.js'), import('./quiz-admin'), import('./database')]);
+    const at = (path: string): Record<string, unknown> => ({
+      child: (p: string) => at(path + '/' + p), get: () => rt.get({ path }), set: (v: unknown) => rt.set({ path }, v), update: (v: Record<string, unknown>) => rt.update({ path }, v),
+    });
+    return { data: await assessCopyForLearner(adminDb as never, { ref: at } as never, { uid: getAuth().currentUser?.uid, token: {} } as never, d as never) };
+  }
   if (name === 'assessTask') {
     const { getAuth } = await import('./auth');
     const uid = getAuth().currentUser?.uid;

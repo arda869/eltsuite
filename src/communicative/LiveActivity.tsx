@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { NSelect } from '../components/Select';
 import { collection, doc, onSnapshot } from 'firebase/firestore';
 import { getFunctions, httpsCallable } from 'firebase/functions';
@@ -19,6 +19,7 @@ import type { ActivityAction, ActivityState } from './state';
 import { PAIR_PERSONAL_COMMANDS, pairShareBlocked } from './pairActivities';
 import { PairRoomsSummary } from './PairStage';
 import { wayOfSettings, type Interaction } from './way';
+import { VisitedRoom } from '../lib/teachCopies';
 
 type Room = { id: string; name: string; config: ActivityConfig; state: ActivityState };
 type LearnerView = { pending?: boolean; message?: string; roomId?: string; config?: ActivityConfig; state?: ActivityState };
@@ -30,6 +31,9 @@ export function LiveActivity({ node, classId, itemId, taskId, teacher, renderIte
   const [rooms, setRooms] = useState<Room[]>([]);
   const [view, setView] = useState<LearnerView | null>(null);
   const [selected, setSelected] = useState('');
+  // The teacher opened a learner's or a group's copy in the task list: the activity shows the same one.
+  const visited = useContext(VisitedRoom);
+  useEffect(() => { if (teacher && visited) setSelected(visited); }, [teacher, visited]);
   // What is on the class's screens now, when it is from this activity: a group's work or one learner's screen.
   const [shown, setShown] = useState<{ roomId?: string; who?: string | null } | null>(null);
   // The groups changed after someone had played: the game is kept and the teacher is offered a restart.

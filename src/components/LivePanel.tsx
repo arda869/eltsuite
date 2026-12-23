@@ -18,6 +18,9 @@ import { criteriaOf } from '../lib/rubric';
 import { useClassAvatars } from '../lib/avatars';
 import { Avatar } from './avatars';
 import { isOnline, type Presence } from '../lib/presence';
+import { answersNow, type TeachCopies } from '../lib/teachCopies';
+import { answerKeyOf, isLearnerCopy, readAnswers, type Copy } from '../lib/copies';
+import { Faces } from './Copies';
 import { isAnswered, isCorrect, questionIds, scoreQuestion, textOf, type AnswerDoc, type AnswerKey, type Response } from '../lib/tasks';
 
 type Props = {
@@ -42,6 +45,8 @@ type Props = {
   onSpotlight?: (qid: string, text: string) => void;
   codes?: Code[];
   annotations?: Annotation[];
+  /** Taught live: the copies of this task, and the one the teacher has open. */
+  copies?: TeachCopies;
   rooms?: { id: string; name: string; members: string[] }[]; // breakout rooms in use
   only?: string[] | null; // learners who have this version (null = everyone)
   tagOf?: (learnerId: string) => string; // their role, level or version
@@ -104,7 +109,7 @@ type Place = { room: string; focus: string | null; status: Status; open: { learn
 const PLACES = new Map<string, Place>();
 const blankPlace = (): Place => ({ room: 'all', focus: null, status: 'all', open: null, scroll: 0 });
 
-export function LivePanel({ classId, taskId, content, answerKey, presence, revealedIds = [], onRevealQuestion, tab = 'answers', onTab, notes = '', notesEditor, people, signals = {}, onSpotlight, codes = DEFAULT_CODES, annotations = [], rooms, only, tagOf, onPopOut, popoutBlocked = false }: Props) {
+export function LivePanel({ classId, taskId, content, answerKey, presence, revealedIds = [], onRevealQuestion, tab = 'answers', onTab, notes = '', notesEditor, people, signals = {}, onSpotlight, codes = DEFAULT_CODES, annotations = [], rooms, only, tagOf, onPopOut, popoutBlocked = false, copies }: Props) {
   const placeKey = `${classId}:${taskId}`;
   const [place, setPlaceState] = useState<Place>(() => PLACES.get(placeKey) ?? blankPlace());
   const setPlace = (patch: Partial<Place>) => setPlaceState((current) => { const next = { ...(PLACES.get(placeKey) ?? current), ...patch }; PLACES.set(placeKey, next); return next; });
@@ -123,8 +128,16 @@ export function LivePanel({ classId, taskId, content, answerKey, presence, revea
     return () => { view.removeEventListener('pagehide', off); view.removeEventListener('beforeunload', off); };
   }, []);
   const [allRoster, setRoster] = useState<Learner[]>([]);
-  const roomNow = rooms?.find((r) => r.id === room);
-  const roster = allRoster.filter((l) => (!only || only.includes(l.id)) && (!roomNow || roomNow.members.includes(l.id)));
+  // In groups, a row is a group's shared copy; a learner in no group keeps a row of their own.
+  const way = copies?.copies?.way;
+  const groupRows = useMemo(() => (way === 'groups' ? (copies?.copies?.list ?? []).filter((x) => !isLearnerCopy(x.id) && x.versions.includes(taskId)) : []), [way, copies?.copies, taskId]);
+  const roomNow = way === 'groups' ? undefined : rooms?.find((r) => r.id === room);
+  const grouped = new Set(groupRows.flatMap((g) => g.people.map((p) => p.id)));
+  const roster: Learner[] = [
+    ...groupRows.map((g) => ({ id: g.id, displayName: g.name, authUid: '' })),
+    ...allRoster.filter((l) => !grouped.has(l.id) && (!only || only.includes(l.id)) && (!roomNow || roomNow.members.includes(l.id))),
+  ];
+  const groupOf = (id: string): Copy | undefined => groupRows.find((g) => g.id === id);
   const [allAnswers, setAnswers] = useState<AnswerDoc[] | null>(null);
   useLayoutEffect(() => {
     const element = panel.current;
@@ -162,7 +175,18 @@ export function LivePanel({ classId, taskId, content, answerKey, presence, revea
   }, [classId, taskId]);
 
   const ids = new Set(roster.map((l) => l.id));
-  const answers = (allAnswers ?? []).filter((a) => ids.has(a.learnerId));
+  const uidOf = Object.fromEntries(allRoster.map((l) => [l.id, l.authUid]));
+  // What learners have written so far is in their copy; what is saved with them is a moment behind it.
+  const answers = useMemo(() => {
+    const own = (allAnswers ?? []).filter((a) => ids.has(a.learnerId));
+    if (!copies) return own;
+    const mine = roster.filter((l) => !groupOf(l.id)).flatMap((l) => {
+      const saved = own.find((a) => a.learnerId === l.id);
+      const responses = answersNow(copies.data, { id: l.id, uid: uidOf[l.id] ?? '', name: l.displayName }, taskId, saved);
+      return saved || Object.keys(responses).length ? [{ ...(saved ?? { learnerUid: uidOf[l.id] ?? '', learnerId: l.id, itemId: '', taskId }), responses } as AnswerDoc] : [];
+    });
+    return [...groupRows.map((g) => ({ learnerUid: '', learnerId: g.id, itemId: '', taskId, responses: readAnswers(copies.data[g.id]?.r?.[taskId]), checked: !!copies.data[g.id]?.done?.[taskId] }) as AnswerDoc), ...mine];
+  }, [allAnswers, copies?.data, groupRows, allRoster, taskId, only, room]); // eslint-disable-line react-hooks/exhaustive-deps
   const qs = useMemo(() => questionIds(content), [content]);
   const nodes = useMemo(() => nodesById(content), [content]);
   const byLearner = useMemo(() => Object.fromEntries(answers.map((a) => [a.learnerId, a])), [answers]);
@@ -231,7 +255,7 @@ export function LivePanel({ classId, taskId, content, answerKey, presence, revea
         notesEditor
       ) : (
       <>
-      {rooms && rooms.length > 0 && (
+      {rooms && rooms.length > 0 && way !== 'groups' && way !== 'class' && (
         <div className="lp-rooms" role="tablist" aria-label="Rooms">
           <button type="button" role="tab" aria-selected={room === 'all'} className={room === 'all' ? 'on' : ''} onClick={() => setRoom('all')}>
             All
@@ -244,8 +268,8 @@ export function LivePanel({ classId, taskId, content, answerKey, presence, revea
         </div>
       )}
       {/* A task with nothing to answer (a timer, a text) has no one to count. */}
-      {qs.length > 0 && <>
-      <div className="lp-status" role="group" aria-label="Show learners">
+      {qs.length > 0 && way !== 'class' && <>
+      <div className="lp-status" role="group" aria-label={way === 'groups' ? 'Show groups' : 'Show learners'}>
         {([['answered', 'Handed in'], ['working', 'Working'], ['waiting', 'Not started']] as const).map(([k, l]) => (
           <button key={k} type="button" className={'lp-stat s-' + k + (place.status === k ? ' on' : '')} aria-pressed={place.status === k} onClick={() => setPlace({ status: place.status === k ? 'all' : k })}>
             <b>{counts[k]}</b><span><i aria-hidden="true" />{l}</span>
@@ -266,8 +290,27 @@ export function LivePanel({ classId, taskId, content, answerKey, presence, revea
         <p className="hint" style={{ margin: 0 }}>
           This task has no questions.
         </p>
+      ) : way === 'class' ? (
+        <>
+          <span className="hint">The whole class shares one copy.</span>
+          <ul className="lp-class">
+            {qs.map((q, i) => {
+              const saved = copies?.data.class?.r?.[taskId]?.[answerKeyOf(q.id)];
+              const r = readAnswers(saved ? { [answerKeyOf(q.id)]: saved } : null)[q.id], k = answerKey[q.id];
+              const s = !ungradedQuestion(q.id, answerKey, nodes) && isAnswered(r) && k && k.kind !== 'writing' ? scoreQuestion(k, r) : null;
+              const by = saved && isAnswered(r) ? allRoster.find((l) => l.authUid === saved.b) : undefined;
+              return (
+                <li key={q.id}>
+                  <span className="n">{i + 1}</span>
+                  <span className={'v' + (!isAnswered(r) ? ' is-empty' : s ? (s.got === s.max ? ' right' : ' wrong') : '')}>{!isAnswered(r) ? 'No answer yet' : q.type === 'writing' ? textOf(r) : answerLabel(nodes[q.id], r) || 'Answered'}</span>
+                  {saved && isAnswered(r) && <Faces size={20} label="Written by" people={[by ? { id: by.id, name: by.displayName, avatar: avatars.byLearner[by.id] } : { id: 'teacher', name: Object.values(copies?.data.class?.p ?? {}).find((x) => x.teacher)?.n ?? 'Teacher', avatar: avatars.teacher, you: true }]} />}
+                </li>
+              );
+            })}
+          </ul>
+        </>
       ) : (
-        <div className="lgrid" style={{ ['--cols' as string]: qs.length }}>
+        <div className={'lgrid' + (way ? ' has-counts' : '')} style={{ ['--cols' as string]: qs.length }}>
           <span className="lg-name lg-head" />
           {qs.map((q, i) => {
             const p = pct(q.id);
@@ -279,18 +322,20 @@ export function LivePanel({ classId, taskId, content, answerKey, presence, revea
             );
           })}
           {shown.map((l) => {
-            const a = byLearner[l.id];
+            const a = byLearner[l.id], g = groupOf(l.id);
+            const visited = !!copies?.visited && copies.visited.id === (g ? g.id : `l-${l.authUid}`);
+            const openAll = () => (g ? copies?.open(g.id) : setDetail(l));
             return (
-              <div key={l.id} className={'lg-row st-' + statusOf(l.id)} role="group" aria-label={l.displayName}>
-                <span role="button" tabIndex={0} onClick={() => setDetail(l)} onKeyDown={(e) => e.key === 'Enter' && setDetail(l)} className={'lg-name clickable' + (onlineIds.has(l.id) ? ' online' : '')} title={(onlineIds.has(l.id) ? (here.has(l.id) ? 'On this task' : 'Online') : 'Offline') + ' · click to see all answers'}>
-                  <span className="lg-dot" aria-hidden="true" />
-                  <Avatar k={avatars.byLearner[l.id]} name={l.displayName} size={20} />
-                  {l.displayName.split(' ')[0]}
-                  {tagOf?.(l.id) && <span className="lg-tag">{tagOf(l.id)}</span>}
+              <div key={l.id} className={'lg-row st-' + statusOf(l.id) + (visited ? ' is-visited' : '')} role="group" aria-label={l.displayName}>
+                <span role="button" tabIndex={0} onClick={openAll} onKeyDown={(e) => e.key === 'Enter' && openAll()} className={'lg-name clickable' + (g || onlineIds.has(l.id) ? ' online' : '')} title={g ? `${g.people.map((p) => p.name).join(', ')} · click to open their copy` : (onlineIds.has(l.id) ? (here.has(l.id) ? 'On this task' : 'Online') : 'Offline') + ' · click to see all answers'}>
+                  {g ? <Faces size={20} max={3} people={g.people.map((p) => ({ id: p.id, name: p.name, avatar: avatars.byLearner[p.id] }))} /> : <><span className="lg-dot" aria-hidden="true" /><Avatar k={avatars.byLearner[l.id]} name={l.displayName} size={20} /></>}
+                  {g ? l.displayName : l.displayName.split(' ')[0]}
+                  {!g && tagOf?.(l.id) && <span className="lg-tag">{tagOf(l.id)}</span>}
                   {signals[l.authUid]?.hand && <span className="lg-sig" title="Hand up"><Icon name="wave" size="13" /></span>}
                   {signals[l.authUid]?.stuck && <span className="lg-sig stuck" title="Stuck"><Icon name="question" size="13" /></span>}
                   {a?.checked && <span className="lg-checked">checked</span>}
-                  {qs.some((q) => q.type === 'writing' && !ungradedQuestion(q.id, answerKey, nodes) && isAnswered(a?.responses?.[q.id]) && a?.marks?.[q.id]?.score == null) && <span className="lg-tomark" title="Long answer to mark">to mark</span>}
+                  {!g && qs.some((q) => q.type === 'writing' && !ungradedQuestion(q.id, answerKey, nodes) && isAnswered(a?.responses?.[q.id]) && a?.marks?.[q.id]?.score == null) && <span className="lg-tomark" title="Long answer to mark">to mark</span>}
+                  {way && <span className="lg-count">{qs.filter((q) => isAnswered(a?.responses?.[q.id])).length} of {qs.length}</span>}
                 </span>
                 {qs.map((q) => {
                   const r = a?.responses?.[q.id];
@@ -310,11 +355,11 @@ export function LivePanel({ classId, taskId, content, answerKey, presence, revea
         </div>
       )}
 
-      {qs.length > 0 && shown.length === 0 && <p className="hint lp-none">No learners here yet. {place.status === 'answered' ? 'Answers appear as learners hand in.' : place.status === 'working' ? 'Learners appear here as they start.' : 'Everyone has started.'}</p>}
-      {open && openLearner && (
+      {qs.length > 0 && way !== 'class' && shown.length === 0 && <p className="hint lp-none">No learners here yet. {place.status === 'answered' ? 'Answers appear as learners hand in.' : place.status === 'working' ? 'Learners appear here as they start.' : 'Everyone has started.'}</p>}
+      {way !== 'class' && open && openLearner && (
         <section className="lp-response" aria-label={`${openLearner.displayName}, question ${openIndex + 1}`}>
           <header>
-            <Avatar k={avatars.byLearner[openLearner.id]} name={openLearner.displayName} size={28} />
+            {groupOf(openLearner.id) ? <Faces size={28} max={3} people={groupOf(openLearner.id)!.people.map((p) => ({ id: p.id, name: p.name, avatar: avatars.byLearner[p.id] }))} /> : <Avatar k={avatars.byLearner[openLearner.id]} name={openLearner.displayName} size={28} />}
             <span><b>{openLearner.displayName}</b><small>Question {openIndex + 1} · {statusOf(openLearner.id) === 'answered' ? 'handed in' : statusOf(openLearner.id) === 'working' ? 'still working' : 'not started'}</small></span>
             <button type="button" className="win-x lp-response-x" aria-label="Close the response" onClick={() => setPlace({ open: null })}><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg></button>
           </header>
@@ -322,7 +367,7 @@ export function LivePanel({ classId, taskId, content, answerKey, presence, revea
           {openScore && <span className={'lp-response-mark ' + (openScore.got === openScore.max ? 'right' : 'wrong')}>{openScore.got === openScore.max ? 'Correct' : openScore.max > 1 ? `${openScore.got} of ${openScore.max} correct` : 'Not correct yet'}</span>}
           <div className="lp-response-acts">
             {onSpotlight && isAnswered(openResponse) && !ungradedQuestion(open.qid, answerKey, nodes) && openText && <button type="button" className="btn small-btn" onClick={() => onSpotlight(open.qid, `${openIndex + 1}. ${openText}`)}>Show to the class (name hidden)</button>}
-            <button type="button" className="btn small-btn" onClick={() => setDetail(openLearner)}>All their answers</button>
+            <button type="button" className="btn small-btn" onClick={() => (groupOf(openLearner.id) ? copies?.open(openLearner.id) : setDetail(openLearner))}>{groupOf(openLearner.id) ? 'Open their copy' : 'All their answers'}</button>
             <span className="lp-response-nav">
               <button type="button" className="btn small-btn" disabled={openIndex <= 0} aria-label="Previous question" onClick={() => setPlace({ open: { learnerId: openLearner.id, qid: qs[openIndex - 1].id } })}>‹</button>
               <button type="button" className="btn small-btn" disabled={openIndex >= qs.length - 1} aria-label="Next question" onClick={() => setPlace({ open: { learnerId: openLearner.id, qid: qs[openIndex + 1].id } })}>›</button>

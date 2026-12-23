@@ -1,0 +1,124 @@
+import { createContext, useCallback, useEffect, useMemo, useState } from 'react';
+import { onSnapshot } from 'firebase/firestore';
+import { CLASS_COPY, copiesOf, isLearnerCopy, placesOf, readAnswers, type Copies, type Copy, type CopyPerson } from './copies';
+import { savePlaces, useBeHere, useCopies, useCopyAnswers, type Me } from './copyStore';
+import { addGroupSet, autoGroups, familyOf, isVariant, type Dist, type GroupSet } from './groups';
+import type { MyRoom } from './groupRooms';
+import { interactionPatch, type Interaction } from './interaction';
+import { learnersCol, type Learner } from './learners';
+import { answerRef, setTaskFlags, type AnswerDoc, type Task } from './tasks';
+import { tr } from './terms';
+
+// The teacher's side of the copies: every copy of the task being taught, the one the teacher is in, and
+// what they type there.
+
+/** The learner or group whose copy the teacher has open, for a group activity inside the task. */
+export const VisitedRoom = createContext<string | null>(null);
+
+export function useCopyPeople(classId: string, on: boolean): CopyPerson[] {
+  const [list, setList] = useState<CopyPerson[]>([]);
+  useEffect(() => {
+    if (!on || !classId) return setList([]);
+    return onSnapshot(learnersCol(classId), (s) => setList(s.docs.map((d) => { const l = d.data() as Learner; return { id: d.id, uid: l.authUid ?? '', name: l.displayName }; }).sort((a, b) => a.name.localeCompare(b.name))), () => {});
+  }, [classId, on]);
+  return list;
+}
+
+type Input = {
+  classId: string; tasks: Task[]; task: Task | undefined; sets: GroupSet[]; liveSet?: string | null; rooms: Record<string, MyRoom>;
+  /** The whole lesson is an exam. */ exam: boolean;
+  /** This lesson is being taught now. */ on: boolean;
+  /** This screen is the one teaching it: it says which copy each learner is in. */ mine: boolean;
+  me: Me | null; onFail: () => void;
+};
+export function useTeachCopies(o: Input) {
+  const people = useCopyPeople(o.classId, o.on);
+  const main = familyOf(o.tasks, o.task)[0];
+  const copiesFor = useCallback((task: Task): Copies => {
+    const fam = familyOf(o.tasks, task).map((t) => t.id);
+    const groups: Record<string, { id: string; name: string; members: string[] }> = {};
+    for (const [learnerId, r] of Object.entries(o.rooms)) if (fam.includes(r.taskId)) (groups[r.group] ??= { id: r.group, name: r.name, members: [] }).members.push(learnerId);
+    const rooms = Object.values(groups).sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+    return copiesOf({ tasks: o.tasks, task, sets: o.sets, liveSet: o.liveSet, rooms, roster: people, exam: o.exam || !!task.exam });
+  }, [o.tasks, o.sets, o.liveSet, o.rooms, people, o.exam]);
+  const copies = useMemo(() => (o.on && o.task && o.task.kind !== 'section' ? copiesFor(o.task) : null), [o.on, o.task, copiesFor]);
+
+  // Which shared copy each learner is in, for every task: written when it changes.
+  const places = useMemo(() => (o.on && o.mine && people.length
+    ? JSON.stringify(Object.fromEntries(o.tasks.filter((t) => t.kind !== 'section' && !isVariant(t)).map((t) => [t.id, placesOf(copiesFor(t))]))) : ''), [o.on, o.mine, o.tasks, people.length, copiesFor]);
+  useEffect(() => {
+    if (!places) return;
+    const t = window.setTimeout(() => void savePlaces(o.classId, JSON.parse(places)).catch(() => {}), 200);
+    return () => window.clearTimeout(t);
+  }, [places, o.classId]);
+
+  const data = useCopies(o.classId, main?.id ?? '', o.on && !!copies);
+  const [visit, setVisit] = useState<{ task: string; copy: string } | null>(null);
+  const visited = visit && visit.task === main?.id ? copies?.list.find((c) => c.id === visit.copy) : undefined;
+  const active: Copy | undefined = copies?.way === 'class' ? copies.list[0] : visited;
+  useEffect(() => { if (visit && copies && !visited) setVisit(null); }, [visit, visited, copies]);
+  const own = !!active && isLearnerCopy(active.id);
+  const learner = own ? active!.people[0] : undefined;
+  const copy = active ? data[active.id] : undefined;
+  const there = !!learner && !!copy?.p?.[learner.uid];
+
+  // A learner's own answers are kept with the learner; the copy carries them while they are on the task.
+  const [answers, setAnswers] = useState<{ of: string; doc: AnswerDoc | null } | null>(null);
+  const version = o.task?.id ?? '', answersOf = learner ? `${version}:${learner.uid}` : '';
+  useEffect(() => {
+    if (!answersOf || !learner) return;
+    return onSnapshot(answerRef(o.classId, version, learner.uid), (s) => setAnswers({ of: answersOf, doc: (s.data() as AnswerDoc | undefined) ?? null }), () => setAnswers({ of: answersOf, doc: null }));
+  }, [answersOf, o.classId]); // eslint-disable-line react-hooks/exhaustive-deps
+  const kept = answers?.of === answersOf ? answers.doc : null;
+
+  const saved = active && (!own || there) ? copy?.r?.[version] : undefined;
+  const typing = useCopyAnswers({ classId: o.classId, taskId: main?.id ?? '', copyId: active?.id ?? '', versionId: version, uid: o.me?.uid ?? '', saved, onFail: o.onFail });
+  const move = useBeHere(o.classId, main?.id ?? '', active?.id ?? '', o.me, o.on && !!active);
+  const done = own ? !!kept?.checked : !!copy?.done?.[version];
+  const exam = o.exam || !!o.task?.exam;
+  const canType = !!active && !done && !exam && (!own || there);
+  const name = learner ? learner.name.split(' ')[0] : active?.name ?? '';
+  const says = !active ? '' : active.id === CLASS_COPY ? tr('Everyone shares this copy. Learners see you typing.')
+    : exam ? `This is a test, so you can look at ${name}’s answers but not type.`
+    : done ? `${name} ${own ? 'has' : 'have'} checked this task, so you can look but not type.`
+    : own && !there ? `${name} isn’t on this task now. You can look at their answers.`
+    : `You’re in ${name}’s copy. ${own ? `${name} can` : 'They can'} see you here.`;
+  return {
+    copies, data, main, active, visited, own, done, canType, says, move,
+    here: copy?.p ?? {},
+    responses: own && !there ? kept?.responses ?? {} : typing.responses,
+    write: typing.write,
+    open: (id: string | null) => setVisit(id && main ? { task: main.id, copy: id } : null),
+    /** The room of a group activity that goes with the open copy. */
+    room: !visited ? null : own ? `solo-${learner!.id}` : visited.id.slice(2),
+  };
+}
+export type TeachCopies = ReturnType<typeof useTeachCopies>;
+
+/** What a learner has written, as the teacher sees it now: the copy while they are in it, else as saved. */
+export const answersNow = (data: TeachCopies['data'], person: CopyPerson, version: string, saved: AnswerDoc | undefined) => {
+  const c = data[`l-${person.uid}`];
+  return c?.p?.[person.uid] && c.r?.[version] && !saved?.checked ? readAnswers(c.r[version]) : saved?.responses ?? {};
+};
+
+/** Changes how a task is done. Groups need pairs or groups to work in, so a class with none gets pairs;
+ *  partners get different versions unless the teacher has chosen otherwise. */
+export async function setTaskWay(classId: string, itemId: string, fam: Task[], to: Interaction, o: { file: boolean; sets: GroupSet[]; learners: string[]; liveSet?: string | null }) {
+  const main = fam[0];
+  const patch: Partial<Task> = interactionPatch(main, fam.length, to);
+  if (to === 'groups' && !o.file) {
+    let set = o.sets.find((s) => s.id === main.grouping) ?? o.sets.find((s) => s.id === o.liveSet) ?? o.sets[0];
+    if (!set && o.learners.length > 1) {
+      const groups = autoGroups(o.learners, 2, 'Pair');
+      const made = await addGroupSet(classId, { name: 'Pairs', groups });
+      set = { id: made.id, name: 'Pairs', groups };
+      patch.grouping = set.id;
+    }
+    const dist: Dist | null | undefined = patch.dist ?? main.dist;
+    if (set && fam.length > 1 && (!dist || dist.mode === 'random')) patch.dist = { mode: 'role', groupSetId: set.id, roleMap: fam.map((t) => t.id) };
+  }
+  await Promise.all([
+    ...fam.slice(1).map((t) => setTaskFlags(classId, itemId, t.id, { interaction: to, ...(patch.grouping ? { grouping: patch.grouping } : {}) })),
+    setTaskFlags(classId, itemId, main.id, patch),
+  ]);
+}
