@@ -74,7 +74,9 @@
 .fh-loc .ui-icon { flex: none; color: var(--muted); }
 .fh-mo { justify-content: flex-end; }
 .fh-av { flex: none; display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 12px; background: #d9e3ef; color: #1f3f6b; font: 700 10.5px var(--sans); }
-.fh-av.me { background: #e3d9cf; color: var(--ink); }
+.fh-av.me { background: #e3d9cf; color: #3a332c; }
+:root[data-theme='dark'] .fh-av { background: #2b3a4d; color: #cfdff2; }
+:root[data-theme='dark'] .fh-av.me { background: #4a4038; color: #efe6dc; }
 
 /* Files for this week, as cards with a small preview */
 .fh-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 16px; }

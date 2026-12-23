@@ -2,6 +2,7 @@
    file's on a pale page. In the dark theme the tile and page are deep and the shapes light, so nothing glows. */
 .app-logo, .file-ic, .kind-tile { --si-tile: color-mix(in srgb, var(--app) 15%, #fff); --si-d: var(--app); --si-l: color-mix(in srgb, var(--app) 50%, #fff); --si-w: #fffdf9; --si-g: var(--si-tile); --si-edge: color-mix(in srgb, var(--app) 42%, #fff); }
 :root[data-theme='dark'] :is(.app-logo, .file-ic, .kind-tile) { --si-tile: color-mix(in srgb, var(--app) 34%, #1c1b19); --si-d: color-mix(in srgb, var(--app) 58%, #fff); --si-l: color-mix(in srgb, var(--app) 82%, #fff); --si-w: #1c1b19; --si-edge: color-mix(in srgb, var(--app) 72%, #1c1b19); }
+:root[data-theme='dark'] .app-logo { color: var(--si-d); }
 .si { display: block; flex: none; }
 .app-logo { display: inline-grid; place-items: center; flex: none; border-radius: 27%; background: var(--si-tile); color: var(--app); }
 .file-ic { position: relative; display: inline-block; flex: none; }
