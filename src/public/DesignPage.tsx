@@ -1,8 +1,6 @@
 import { useEffect, useRef, type MouseEvent, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { PublicLayout } from './PublicSite';
-import { HomeHero, ToolsThatSpeakElt } from './HomeTop';
-import { Closing, ConnectedDay, NewInHub, Workspace } from './HomeRest';
 import learning from './design-pages/learning.html?raw';
 import learningCss from './design-pages/learning.css?raw';
 import schools from './design-pages/schools.html?raw';
@@ -67,8 +65,6 @@ export function DesignPage({ page, lead, drop }: { page: DesignPageName; lead?: 
   return <PublicLayout><style>{css}</style><main ref={main} id="public-main" className={`pub-design pub-design-${page}`} onClick={followInternalLink}>{lead}<div className="pub-design-body" dangerouslySetInnerHTML={{ __html: html }} /></main></PublicLayout>;
 }
 
-// The homepage, rebuilt (spec C1): no questions or pricing here, by decision.
-export const DesignHome = () => <PublicLayout><main id="public-main" className="pub-design pub-design-home"><HomeHero /><ToolsThatSpeakElt /><ConnectedDay /><NewInHub /><Workspace /><Closing /></main></PublicLayout>;
 export const DesignLearning = () => <DesignPage page="learning" />;
 export const DesignSchools = () => <DesignPage page="schools" />;
 export const DesignAbout = () => <DesignPage page="about" />;

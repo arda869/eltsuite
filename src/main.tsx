@@ -50,7 +50,7 @@ import { AiActivityDock } from './components/AiActivity';
 import { FilePictureViewer } from './components/FilePictureViewer';
 import { RouteTitle } from './components/routeApp';
 
-const PublicHome=lazy(()=>import('./public/DesignPage').then(m=>({default:m.DesignHome})));
+const PublicHome=lazy(()=>import('./public/HomePage').then(m=>({default:m.HomePage})));
 const PublicError=lazy(()=>import('./public/PublicSite').then(m=>({default:m.PublicError})));
 const ResourcesPage=lazy(()=>import('./public/PublicHub').then(m=>({default:m.PublicResourcesPage})));
 const PublicActivityPage=lazy(()=>import('./public/PublicHub').then(m=>({default:m.PublicActivityPage})));

@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { AppLogo } from '../components/AppGrid';
 import { DeviceFrame } from './DeviceFrame';
-import { Closing } from './HomeRest';
+import { Closing } from './HomeClosing';
 import { PublicLayout } from './PublicSite';
 import { SHOTS, type Shot } from './shots';
 import './home-top.css';

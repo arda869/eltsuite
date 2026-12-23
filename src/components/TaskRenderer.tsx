@@ -1397,7 +1397,7 @@ export function TaskRenderer({ content: contentIn, responses: responsesIn, onCha
       case 'stress':
         return <StressedWord key={key} syllables={(node.attrs?.syllables as string[]) ?? []} stressed={Number(node.attrs?.stressed ?? 0)} style={(node.attrs?.style ?? 'box') as 'box' | 'bold' | 'big'} />;
       case 'plink':
-        return <LinkMark key={key} k={String(node.attrs?.k ?? 'link')} s={String(node.attrs?.s ?? 'under')} />;
+        return <Fragment key={key}>{marks(<LinkMark k={String(node.attrs?.k ?? 'link')} s={String(node.attrs?.s ?? 'under')} />, node.marks?.filter((m) => m.type === 'fontStyle'))}</Fragment>;
       case 'tt': {
         if (!training) return null;
         const id = node.attrs?.id as string;

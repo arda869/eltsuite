@@ -287,7 +287,9 @@ export function ProsodyTool({ editor }: { editor: Editor }) {
   const link = (k: LinkKind) => {
     const { state } = editor;
     const { from, to: end } = state.selection;
-    const node = { type: 'plink', attrs: { k, s: looks.arc } };
+    // It keeps the size of the text it goes in, so a link in large words is large too.
+    const near = state.doc.resolve(end).marks().find((m) => m.type.name === 'fontStyle');
+    const node = { type: 'plink', attrs: { k, s: looks.arc }, ...(near ? { marks: [near.toJSON()] } : {}) };
     const after = state.doc.textBetween(end, Math.min(end + 1, state.doc.content.size), '', '');
     const before = state.doc.textBetween(Math.max(0, from - 1), from, '', '');
     const pause = k === 'pause' || k === 'stop';

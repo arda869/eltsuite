@@ -3879,91 +3879,102 @@ const J = {
     for(const [i,link] of (await data.all()).entries())await mails(link,undefined,'Email link '+(i+1)+' on For schools: how we handle data');
     if(errors.length)throw Error(errors.join('; '));return {ctx,errors};
   },
-  'Public home: the hero in the spec’s words, one activity three ways, and Tools that speak ELT as real tabs and a swipe on a phone': async (b) => {
+  'Public home: five things to do as real tabs, pictures of the app, clips that play once, and the questions': async (b) => {
     const ctx=await b.newContext({viewport:{width:1440,height:900},reducedMotion:'reduce'}),p=await ctx.newPage(),errors=[];
     p.on('pageerror',e=>errors.push(e.message));
     p.on('console',m=>m.type()==='error'&&!NOISE.some(n=>n.test(m.text()))&&errors.push(m.text().slice(0,240)));
     await p.goto(BASE+'/');
-    const hero=p.locator('.ht-hero');
+    const hero=p.locator('.hp-hero');
     await hero.getByRole('heading',{level:1,name:'The complete teaching workspace.'}).waitFor();
     if(await p.getByRole('heading',{level:1}).count()!==1)throw Error('The home page has more than one main heading');
-    if((await hero.locator('.ht-label').innerText()).trim().toLowerCase()!=='elt suite')throw Error('The hero label is not ELT Suite');
-    if((await hero.locator('.ht-lede').innerText()).trim()!=='Find an activity, adapt it for your learners, then teach it live or print it.')throw Error('The hero line is not the agreed copy');
+    if((await hero.locator('.hp-lede').innerText()).trim()!=='Find an activity, adapt it for your learners, then teach it live or print it.')throw Error('The hero line is not the agreed copy');
     const main=hero.getByRole('link',{name:'Ask for an invitation'});
     if(!String(await main.getAttribute('href')).startsWith('mailto:arda@eltsuite.com?subject='))throw Error('The main button does not ask for an invitation while sign-up is closed');
     if(await hero.getByText('Free plan. No card needed.').count())throw Error('The free plan note shows while sign-up is closed');
     if(await hero.getByRole('link',{name:'Browse the Resource Hub'}).getAttribute('href')!=='/resources')throw Error('Browse the Resource Hub does not go to /resources');
-    // H1: the same activity on a laptop, a phone and paper, all real screenshots with alt text.
-    for(const [name,kind] of [['h1-laptop','laptop'],['h1-phone','phone'],['h1-paper','paper']]){
-      const img=hero.locator(`.df-${kind} img[src="/shots/${name}.webp"]`);
-      if(await img.count()!==1)throw Error('The hero is missing the '+kind+' picture');
-      if(((await img.getAttribute('alt'))||'').length<30)throw Error('The '+kind+' picture has no real alt text');
-      if(!await img.evaluate(async i=>{try{await i.decode()}catch{};return i.naturalWidth>0}))throw Error('The '+kind+' picture did not load');
-    }
-    // Tools that speak ELT: six tabs in the agreed order, keyboard first, no auto-play.
-    const tools=p.locator('.ht-tools');
-    await tools.getByRole('heading',{level:2,name:'Tools that speak ELT.'}).waitFor();
-    if((await tools.locator('> .ht-lede').innerText()).trim()!=='Made by an English teacher, for the way English teachers work.')throw Error('The tools line is not the agreed copy');
-    const list=tools.getByRole('tablist',{name:'Tools'});
-    if(await list.getAttribute('aria-orientation')!=='vertical')throw Error('The tools list is not vertical');
-    const names=(await list.getByRole('tab').allInnerTexts()).map(t=>t.trim());
-    if(names.join('|')!=='Sounds and stress|Communicative activities|Partner sheets|Worksheet view|Media Editor|Lesson assistant')throw Error('The tools are not the agreed six: '+names.join('|'));
-    const captions={
-      'Sounds and stress':'Mark stress, the schwa, linking and phonemic symbols on any text, the way you would on the board.',
-      'Communicative activities':'Board games, bingo, cards and dominoes, ready to fill with your language.',
-      'Partner sheets':'Make Learner A and Learner B versions of an information gap in one place.',
-      'Worksheet view':'Your lesson becomes professionally designed A4 pages, in colour or black and white.',
-      'Media Editor':'Make the listening for your lesson, with different voices for each speaker.',
-      'Lesson assistant':'Ask for a simpler version or a pre-teach stage, and see every change before you keep it.',
+    // Five tabs, keyboard first, and nothing moves on by itself.
+    const list=hero.getByRole('tablist',{name:'What you can do'});
+    const names=(await list.getByRole('tab').locator('b').allInnerTexts()).map(t=>t.trim());
+    if(names.join('|')!=='Make a lesson|Teach it live|Print it|Speaks your language|Record a listening')throw Error('The tabs are not the agreed five: '+names.join('|'));
+    const pictures=['home-editor','home-live','home-paper-view','home-language','home-recording'];
+    const shown=async()=>{
+      const t=list.locator('[role=tab][aria-selected=true]'),panel=p.locator('#'+await t.getAttribute('aria-controls')),img=panel.locator('img');
+      if(await panel.getAttribute('aria-labelledby')!==await t.getAttribute('id'))throw Error('The picture is not named by its tab');
+      if(!await img.evaluate(async i=>{try{await i.decode()}catch{};return i.naturalWidth>1000}))throw Error('The picture did not load');
+      return names.indexOf((await t.locator('b').innerText()).trim())+':'+(await img.getAttribute('src')).replace(/^\/shots\/|\.webp$/g,'');
     };
-    const shown=async()=>{const t=list.locator('[role=tab][aria-selected=true]');const id=await t.getAttribute('aria-controls');const panel=p.locator('#'+id);if(!await panel.isVisible())throw Error('The chosen tab’s panel is hidden');return {name:(await t.innerText()).trim(),caption:(await panel.locator('p').innerText()).trim()};};
-    let now=await shown();
-    if(now.name!=='Sounds and stress'||now.caption!==captions['Sounds and stress'])throw Error('The first tool is not shown first with its caption');
-    await p.waitForTimeout(4000);
-    if((await shown()).name!=='Sounds and stress')throw Error('The tools move on by themselves');
-    await list.getByRole('tab',{name:'Sounds and stress'}).focus();
-    for(const name of names.slice(1)){
-      await p.keyboard.press('ArrowDown');
-      now=await shown();
-      if(now.name!==name||now.caption!==captions[name])throw Error('Arrow down did not show '+name+' with its caption');
-      if(await p.evaluate(()=>document.activeElement?.textContent?.trim())!==name)throw Error('Focus did not follow to '+name);
+    const expect=async(n,why)=>{const now=await shown();if(now!==n+':'+pictures[n])throw Error(why+': '+now);};
+    await expect(1,'Teach it live is not shown first');
+    await p.waitForTimeout(3000);await expect(1,'The tabs move on by themselves');
+    await list.getByRole('tab',{name:'Teach it live'}).focus();
+    for(const n of [2,3,4,0]){await p.keyboard.press('ArrowRight');await expect(n,'The right arrow did not show '+names[n]);
+      if(!(await p.evaluate(()=>document.activeElement?.textContent)).startsWith(names[n]))throw Error('Focus did not follow to '+names[n]);}
+    await p.keyboard.press('ArrowLeft');await expect(4,'The left arrow does not wrap');
+    await p.keyboard.press('Home');await expect(0,'Home does not show the first tab');
+    await p.keyboard.press('End');await expect(4,'End does not show the last tab');
+    await list.getByRole('tab',{name:'Print it'}).click();await expect(2,'Clicking a tab does not show it');
+    if(await list.locator('[role=tab][tabindex="0"]').count()!==1)throw Error('More than one tab is in the tab order');
+    // The parts of the page, and the bar that goes to each and marks where you are.
+    const bar=p.getByRole('navigation',{name:'On this page'});
+    for(const [id,name,title] of [['lessons','Lessons','Make it once. Teach it your way.'],['activities','Activities','Activities that get learners talking.'],['language','Language','It speaks your language.'],['worksheets','Worksheets and listening','Worksheets that look right'],['hub','Resource Hub','Start with something ready.'],['apps','Apps','Everything in one place.'],['questions','Questions','Questions teachers ask']]){
+      await bar.getByRole('link',{name,exact:true}).click();
+      await p.locator('#'+id).getByRole('heading',{level:2,name:title}).waitFor();
+      await p.waitForFunction(n=>document.querySelector('.hp-bar [aria-current=true]')?.textContent===n,name,{timeout:5000}).catch(()=>{throw Error('The bar does not mark '+name)});
+      const y=(await p.locator('#'+id).getByRole('heading',{level:2}).first().boundingBox()).y,under=await bar.evaluate(e=>e.getBoundingClientRect().bottom);
+      if(y<under)throw Error(name+' lands under the bar');
     }
-    await p.keyboard.press('ArrowDown');if((await shown()).name!=='Sounds and stress')throw Error('Arrow down does not wrap to the first tool');
-    await p.keyboard.press('End');if((await shown()).name!=='Lesson assistant')throw Error('End does not show the last tool');
-    await p.keyboard.press('Home');if((await shown()).name!=='Sounds and stress')throw Error('Home does not show the first tool');
-    await list.getByRole('tab',{name:'Partner sheets'}).click();
-    if((await shown()).name!=='Partner sheets')throw Error('Clicking a tool does not show it');
-    if(await list.locator('[role=tab][tabindex="0"]').count()!==1)throw Error('More than one tool is in the tab order');
-    if(await tools.locator('.ht-swipe').isVisible())throw Error('The phone swipe shows on a computer');
-    await axe(p,'Public home hero and tools desktop',A11Y_FOUND);
-    // Without reduced motion, the hero fades in once and settles.
+    // Language: one part open at a time, with its own picture.
+    const lang=p.locator('#language');
+    for(const [name,src] of [['Timelines for tenses','home-timeline'],['Gaps, choices and matching','home-questions'],['Learner A and Learner B','home-partners'],['Grammar and sounds','home-language']]){
+      await lang.getByRole('button',{name}).click();
+      await lang.locator(`img[src="/shots/${src}.webp"]`).waitFor();
+      if(await lang.locator('.hp-choices p:visible').count()!==1)throw Error('More than one language part is open');
+    }
+    // Every app, each going to its part of the Tour.
+    const apps=await p.locator('#apps li a').evaluateAll(as=>as.map(a=>a.querySelector('strong').textContent+' '+a.getAttribute('href')));
+    if(apps.length!==9||!apps.includes('Media Editor /tour#media-editor')||!apps.includes('Calendar /tour#timetable'))throw Error('The apps are not the nine: '+apps.join(' | '));
+    // The questions open and close, one at a time.
+    const qs=p.locator('#questions');
+    if(await qs.getByRole('button',{expanded:true}).count()!==1)throw Error('One question should start open');
+    await qs.getByRole('button',{name:'What does it cost?'}).click();
+    await qs.getByText('ELT Suite is £10 a month').waitFor();
+    if(await qs.getByRole('button',{expanded:true}).count()!==1)throw Error('Two questions are open');
+    await qs.getByRole('button',{name:'What does it cost?'}).click();
+    if(await qs.locator('p:visible').count())throw Error('A question does not close');
+    await p.getByText('I built ELT Suite for teachers like you. I’d love to hear what you think. — Arda').waitFor();
+    if(await p.getByRole('link',{name:'Read my story'}).getAttribute('href')!=='/about')throw Error('Read my story does not go to About');
+    if(await p.locator('video[src]').count())throw Error('A clip loads with reduced motion on');
+    await axe(p,'Public home desktop',A11Y_FOUND);
+    // Without reduced motion a clip plays once when it is on screen, has no sound, then rests; pointing plays it again.
     const moving=await b.newContext({viewport:{width:1440,height:900},reducedMotion:'no-preference'});
-    try{const m=await moving.newPage();await m.goto(BASE+'/');await m.locator('.ht-hero h1').waitFor();await m.waitForTimeout(1500);
-      if(await m.locator('.ht-hero-text').evaluate(e=>getComputedStyle(e).opacity)!=='1')throw Error('The hero does not settle after fading in');}finally{await moving.close();}
-    if(await p.locator('.ht-hero-text').evaluate(e=>getComputedStyle(e).animationName)!=='none')throw Error('The hero animates with reduced motion on');
-    // A phone: text first, then the pictures flat; the tools as a swipe with the name above and dots below.
+    try{
+      const m=await moving.newPage();await m.goto(BASE+'/');
+      const clip=m.locator('#hp-stage video');
+      await clip.scrollIntoViewIfNeeded();
+      const playable=await m.evaluate(()=>document.createElement('video').canPlayType('video/mp4; codecs="avc1.42E01E"'));
+      await m.waitForFunction(()=>document.querySelector('#hp-stage video')?.getAttribute('src')==='/shots/home-live.mp4');
+      if(!await clip.evaluate(v=>v.muted&&!v.loop&&v.playsInline&&!v.controls))throw Error('A clip is not silent and playing once');
+      if(playable){
+        await m.waitForFunction(()=>document.querySelector('#hp-stage video').ended,null,{timeout:15000}).catch(()=>{throw Error('The clip did not play to its end')});
+        if(await clip.evaluate(v=>v.duration)>5.2)throw Error('A clip is longer than five seconds');
+        await m.waitForTimeout(800);if(!await clip.evaluate(v=>v.ended))throw Error('The clip starts again by itself');
+        await m.mouse.move(5,5);await m.locator('#hp-stage').hover();
+        await m.waitForFunction(()=>!document.querySelector('#hp-stage video').ended,null,{timeout:4000}).catch(()=>{throw Error('Pointing at the clip does not play it again')});
+      }else if(await clip.evaluate(v=>v.classList.contains('on')))throw Error('A clip that can’t play covers its picture');
+    }finally{await moving.close();}
+    // A phone: everything fits, and the hero shows a closer part of the picture.
     for(const width of [390,320]){
       const phone=await b.newContext({viewport:{width,height:800},isMobile:true,hasTouch:true,reducedMotion:'reduce'});
       try{
         const q=await phone.newPage();q.on('pageerror',e=>errors.push(e.message));await q.goto(BASE+'/');
         await q.getByRole('heading',{level:1,name:'The complete teaching workspace.'}).waitFor();
         if(await q.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1))throw Error('The home page overflows at '+width);
-        const [t,v]=await Promise.all([q.locator('.ht-hero-text').boundingBox(),q.locator('.ht-hero-visual').boundingBox()]);
-        if(!(v.y>=t.y+t.height-1))throw Error('On a phone the pictures are not under the text');
-        if(await q.locator('.ht-laptop').evaluate(e=>getComputedStyle(e).transform)!=='none')throw Error('On a phone the pictures are still angled');
-        if(await q.locator('.ht-tablist').isVisible())throw Error('On a phone the tabs show instead of the swipe');
-        const swipe=q.locator('.ht-swipe');await swipe.waitFor();
-        if(await swipe.locator('.ht-card').count()!==6)throw Error('The swipe does not have six tools');
-        const card=swipe.locator('.ht-card').first();
-        const [h,f,c]=await Promise.all([card.locator('h3').boundingBox(),card.locator('.df').boundingBox(),card.locator('figcaption').boundingBox()]);
-        if(!(h.y<f.y&&f.y<c.y))throw Error('A swipe card is not name, picture, caption');
-        const dots=swipe.locator('.ht-dots button');
-        if(await dots.count()!==6)throw Error('The swipe does not have six dots');
-        if(await dots.first().getAttribute('aria-current')!=='true')throw Error('The first dot is not current');
-        await dots.nth(2).click();
-        await q.waitForFunction(()=>document.querySelectorAll('.ht-dots button')[2]?.getAttribute('aria-current')==='true');
-        if(Math.round((await swipe.locator('.ht-strip').evaluate(e=>e.scrollLeft/e.clientWidth)))!==2)throw Error('A dot does not move the swipe');
-        if(width===390)await axe(q,'Public home hero and tools phone',A11Y_FOUND);
+        const [t,v]=await Promise.all([q.locator('.hp-hero-text').boundingBox(),q.locator('.hp-stage').boundingBox()]);
+        if(!(v.y>=t.y+t.height-1))throw Error('On a phone the picture is not under the text');
+        const zoom=await q.locator('#hp-stage .hp-pic').evaluate(e=>e.querySelector('img').getBoundingClientRect().width/e.getBoundingClientRect().width);
+        if(zoom<2)throw Error('On a phone the picture is not a closer part ('+zoom.toFixed(1)+')');
+        for(const t of await q.getByRole('tab').all()){const x=await t.boundingBox();if(x.height<44)throw Error('A tab is too small to tap');}
+        if(width===390)await axe(q,'Public home phone',A11Y_FOUND);
       }finally{await phone.close();}
     }
     if(errors.length)throw Error(errors.join('; '));return {ctx,errors};
@@ -4113,7 +4124,7 @@ const J = {
     }
     return s;
   },
-  'Public home, Resource Hub, Tour and pricing: the connected day moves with scrolling, new activities and the workspace, filters win over keywords, open and locked activities, and the Hub’s tick boxes': async (b) => {
+  'Public home, Resource Hub, Tour and pricing: new activities on the home page, filters win over keywords, open and locked activities, and the Hub’s tick boxes': async (b) => {
     const s=await session(b);const p=s.p;
     await p.evaluate(()=>{const fs=JSON.parse(localStorage.getItem('mockfs'));fs['superAdmins/teacher@example.com']={name:'Arda',by:'x',byName:'The owner',at:Date.now()};localStorage.setItem('mockfs',JSON.stringify(fs));});
     // The Hub's two tick boxes, beside a linked lesson's details, and the homepage date they record.
@@ -4130,29 +4141,12 @@ const J = {
     await p.evaluate(async()=>(await import('/test/public-hub-seed.ts')).seedPublicHub());
     await p.goto(`${BASE}/classes`);await p.getByRole('button',{name:'Account',exact:true}).click();await p.getByRole('menuitem',{name:'Sign out',exact:true}).click();
     await p.locator('.pub-design-home').waitFor();
-    // 2.08: five steps; the pointer travels as the page scrolls; a step's picture changes on hover.
-    if(await p.locator('.hd-step').count()!==5)throw Error('One connected teaching day needs five steps');
-    const where=()=>p.locator('.hd-pointer').getAttribute('transform');
-    await p.locator('#hd-title').scrollIntoViewIfNeeded();await p.waitForTimeout(300);const t1=await where();
-    await p.mouse.wheel(0,900);await p.waitForTimeout(400);const t2=await where();
-    if(!t1||t1===t2)throw Error('The pointer does not move with scrolling');
-    await p.waitForTimeout(1200);if(await where()!==t2)throw Error('The pointer moves on its own');
-    const find=p.locator('.hd-shot').first();await find.hover();
-    if(await find.getAttribute('aria-pressed')!=='true')throw Error('Hovering Find does not show the search');
-    // 2.09: the newest ticked activities, newest first, with their date.
-    const cards=await p.locator('.nh-copy > strong').allInnerTexts();
+    // The newest ticked activities, newest first, with their date, in place of the worksheets that wait there.
+    await p.locator('#hub a.hp-sheet-link').first().waitFor();
+    const cards=await p.locator('#hub a.hp-sheet-link > strong').allInnerTexts();
     if(cards.join('|')!=='Expressing opinions|Weekend plans|Have you ever…?')throw Error('New in the Resource Hub: '+cards.join('|'));
-    await p.locator('.nh-card').first().getByText('Added 3 December').waitFor();
-    // 2.10: six apps, then all of them, each linking to the Tour.
-    if(await p.locator('.ws-grid').first().locator('li').count()!==6)throw Error('The workspace starts with six apps');
-    await p.getByRole('button',{name:'Show all apps'}).click();
-    await p.getByRole('button',{name:'Show fewer apps'}).waitFor();
-    if(await p.locator('.ws-more').evaluate(e=>e.inert))throw Error('The other apps stay hidden after Show all apps');
-    if(await p.locator('.ws-app[href="/tour#media-editor"]').count()!==1)throw Error('Media Editor does not link to its part of the Tour');
-    // 2.11: closing.
-    await p.getByText('I built ELT Suite for teachers like you. I’d love to hear what you think. — Arda').waitFor();
-    if(await p.getByRole('link',{name:'Read my story'}).getAttribute('href')!=='/about')throw Error('Read my story does not go to About');
-    if(await p.getByText('Common questions').count())throw Error('The homepage still has its questions');
+    await p.locator('#hub a.hp-sheet-link').first().getByText('Added 3 December').waitFor();
+    if(await p.locator('#hub a.hp-sheet-link').first().getAttribute('href')!=='/resources/pub-opinions')throw Error('A new activity does not open its page');
     await axe(p,'Public homepage sections',A11Y_FOUND);
     // 2.12: open activities first; filters win over keywords; level codes work; one click removes the last filter.
     await p.goto(BASE+'/resources');
@@ -4192,14 +4186,6 @@ const J = {
     await p.getByRole('heading',{name:'Take a look around.',level:1}).waitFor();
     for(const id of ['plan','make','teach','follow-up','grow','media-editor','classes','reading-journal'])if(!await p.locator('#'+id).count())throw Error('The Tour has no #'+id);
     await axe(p,'Public Tour',A11Y_FOUND);
-    // Phone: the path runs straight down the left; with reduced motion there is no pointer.
-    const ph=await b.newContext({viewport:{width:390,height:844},reducedMotion:'reduce'}),q=await ph.newPage();
-    await q.goto(BASE+'/');await q.locator('.hd-step').first().waitFor();
-    if(await q.locator('.hd-pointer').count())throw Error('The pointer moves with reduced motion on');
-    if(!/^M [\d.]+ [\d.]+( L [\d.]+ [\d.]+)+$/.test(await q.locator('.hd-path > path').getAttribute('d')))throw Error('On a phone the path is not straight');
-    if(await q.locator('.hd-shot').first().getAttribute('aria-pressed')!=='true')throw Error('With reduced motion the pictures should show their final state');
-    if(await q.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1))throw Error('The homepage overflows on a phone');
-    await ph.close();
     if(s.errors.length)throw Error(s.errors.join('; '));
     return s;
   },
@@ -4417,13 +4403,17 @@ const J = {
     p.on('pageerror',e=>errors.push(e.message));
     await p.goto(BASE+'/');
     const shots=await p.evaluate(async()=>(await import('/src/public/shots.ts')).SHOTS);
-    const want=['h1Laptop','h1Phone','h1Paper','t1','t2','t3','t4','t5','t6','d1Before','d1After','d2Before','d2After','d3Screen','d3Paper','d4Before','d4After','d5Before','d5After','r1','r7','r8'];
-    if(Object.keys(shots).join('|')!==want.join('|'))throw Error('The shots are not the agreed set: H1, T1–T6, D1–D5 before and after, and the Tour’s own');
-    for(const [key,shot] of Object.entries(shots)){
+    const want=['t2','t5','d1After','d3Screen','d4After','r1','r7','r8'];
+    if(Object.keys(shots).join('|')!==want.join('|'))throw Error('The Tour’s shots are not the agreed set');
+    const home=await p.evaluate(async()=>(await import('/src/public/homeShots.ts')).HOME_SHOTS);
+    if(Object.keys(home).length!==18)throw Error('The home page’s pictures are not the agreed eighteen');
+    for(const [key,shot] of [...Object.entries(shots),...Object.entries(home)]){
       if(!/^\/shots\/[a-z0-9-]+\.webp$/.test(shot.src))throw Error(key+' is not a WebP in /shots');
       if(shot.alt.length<40||/screenshot|image of/i.test(shot.alt))throw Error(key+' has no useful alt text');
       const size=await p.evaluate(async src=>{const r=await fetch(src);if(!r.ok||!/webp/.test(r.headers.get('content-type')||''))return 0;const i=new Image();i.src=src;await i.decode();return i.naturalWidth;},shot.src);
-      if(size<1000)throw Error(key+' is missing or too small ('+size+'px)');
+      const least=shot.w?Math.min(1000,shot.w*2):1000;
+      if(size<least)throw Error(key+' is missing or too small ('+size+'px)');
+      if(shot.clip){const film=await p.evaluate(async src=>{const r=await fetch(src);return {type:r.headers.get('content-type'),kb:(await r.arrayBuffer()).byteLength/1024};},shot.clip);if(!/video\/mp4/.test(film.type||'')||film.kb<20||film.kb>600)throw Error(key+' has no clip, or one that is too heavy: '+JSON.stringify(film));}
     }
     await ctx.close();
     // Enlarged text keeps its marks: the font span wraps the stress, schwa and link marks, not the other way round.
@@ -4441,6 +4431,13 @@ const J = {
       return {ss:!!ss?.closest('[data-font]')&&!ss.querySelector('[data-font]'),sd:!!sd?.closest('[data-font]')&&!sd.querySelector('[data-font]'),size:ss?getComputedStyle(ss).fontSize:''};});
     if(!nest.ss||!nest.sd)throw Error('The pronunciation marks sit outside the enlarged text, so they are drawn for the wrong size');
     if(nest.size!=='48px')throw Error('A stressed syllable in 36pt text is '+nest.size);
+    // A link added between large words is as large as they are.
+    await d.evaluate(()=>{const ed=document.querySelector('.ProseMirror').editor;ed.commands.setContent({type:'doc',content:[{type:'paragraph',content:[{type:'text',text:'turn off',marks:[{type:'fontStyle',attrs:{pt:36}}]}]}]});ed.chain().focus().setTextSelection(5).run();});
+    await d.getByRole('button',{name:'Pronunciation',exact:true}).click();
+    await d.getByRole('dialog',{name:'Pronunciation'}).getByTitle('Linking: turn‿off').click();
+    await d.locator('.ProseMirror .pr-pl').waitFor();
+    const link=await d.locator('.ProseMirror .pr-pl').evaluate(e=>({size:getComputedStyle(e).fontSize,line:parseFloat(getComputedStyle(e.querySelector('path')).strokeWidth)}));
+    if(link.size!=='48px'||link.line<3)throw Error('A link in 36pt text is too small: '+JSON.stringify(link));
     if(errors.length)throw Error(errors.join('; '));
     return s;
   },
@@ -4548,7 +4545,7 @@ const J = {
     p.on('pageerror', (e) => errors.push(e.message));
     await p.goto(BASE + '/');
     await see(p, '.pub-design-home', 'public homepage');
-    await see(p, '.pub-design-home .ht-hero img[src="/shots/h1-laptop.webp"]', 'the lesson editor on a laptop');
+    await see(p, '.pub-design-home .hp-hero img[src="/shots/home-live.webp"]', 'a lesson taught live');
     await p.reload();
     await see(p, '.pub-design-home', 'public homepage after reload');
     await p.locator('.pub-header').getByRole('link',{name:'Sign in',exact:true}).click();

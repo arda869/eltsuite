@@ -1,4 +1,5 @@
 import type { CSSProperties, ReactNode } from 'react';
+import { Clip } from './Clip';
 import './device-frame.css';
 
 // One frame for every product picture on the public pages: a phone, an app window ('laptop') or an
@@ -21,6 +22,8 @@ type Props = {
   className?: string;
   /** Load straight away (the hero); others wait until they are near the screen. */
   eager?: boolean;
+  /** A short silent film of the same screen (Clip.tsx). Phone only. */
+  clip?: string;
   children?: ReactNode;
 };
 
@@ -60,16 +63,18 @@ function StatusBar() {
   );
 }
 
-export function DeviceFrame({ kind, src, alt, fallback, className = '', eager, crop, size, children }: Props) {
+export function DeviceFrame({ kind, src, alt, fallback, className = '', eager, crop, size, clip, children }: Props) {
   const pic = { src, alt, fallback, eager, crop, size };
   return (
     <figure className={`df df-${kind}${crop ? ' df-cropped' : ''} ${className}`.trim()}>
       {kind === 'phone' && (
         <div className="df-body">
+          {[1, 2, 3, 4].map((n) => <span key={n} className="df-key" aria-hidden="true" />)}
           <div className="df-screen">
             <StatusBar />
             <span className="df-island" aria-hidden="true" />
-            <div className="df-view"><Cropped {...pic} /></div>
+            <div className="df-view"><Cropped {...pic} />{clip && <Clip src={clip} />}</div>
+            <span className="df-homebar" aria-hidden="true" />
           </div>
         </div>
       )}
