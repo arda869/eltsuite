@@ -100,6 +100,7 @@ export function balloonWorld(stage: Stage): World {
           },
     fresh: () => { from = null; chute.visible = flash.visible = false; scraps.forEach((s) => (s.o.visible = false)); picks.forEach((p) => { p.ride.visible = true; p.ride.scale.setScalar(1); p.bag.scale.setScalar(BAG); p.g.scale.setScalar(1); p.g.rotation.z = 0; }); hero.look(0, 0.6); },
     oops: () => { sad = 0.9; },
+    gone: () => api.sound('burst'),
     tick: (dt, t) => {
       confetti.tick(dt); cheer = Math.max(0, cheer - dt); sad = Math.max(0, sad - dt);
       hero.arms(cheer || from ? 'up' : 'cheer');

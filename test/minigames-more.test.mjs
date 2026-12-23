@@ -58,3 +58,31 @@ test('one fruit at a time flies in each column, every one of them comes, and it 
   assert.deepEqual([m.arcAt(0).h, m.arcAt(0.5).h, m.arcAt(1).h], [0, 1, 0]);
   assert.ok(m.arcAt(0.25).h > 0.85, 'half of the flight is near the top');
 });
+
+const rulesBundle = await build({ stdin: { contents: "export * from './src/minigames/rules.ts'; export { kindOf } from './src/minigames/kinds.ts';", resolveDir: process.cwd(), loader: 'ts' }, bundle: true, write: false, format: 'esm', platform: 'node', logLevel: 'silent' });
+const r = await import('data:text/javascript;base64,' + Buffer.from(rulesBundle.outputFiles[0].text).toString('base64'));
+const game = (kind, list, settings = {}) => ({ game: kind, title: '', items: items(...list), settings: { time: 0, lives: 3, shuffle: false, sound: true, ...settings } });
+
+test('Speed sort asks the word and is answered with its group, and the teacher sees both', () => {
+  const g = game('sort', ['chair|Noun', 'run|Verb', 'eat|Verb', 'table|Noun', 'blue|Adjective']);
+  assert.equal(r.kindOf('sort').ask(g.items[0]), 'chair');
+  assert.equal(r.kindOf('sort').answer(g.items[0]), 'Noun');
+  for (let i = 0; i < 5; i++) assert.deepEqual(r.choicesFor(g, i, 4, 'k').sort(), ['Adjective', 'Noun', 'Verb'], `word ${i} has every group, once`);
+  let p = r.newPlay('k', 0);
+  p = r.answerWrong(g, p, 0, 'Verb', 2, 'mia'); p = r.answerRight(g, p, 0, 4, 'leo');
+  const row = r.rowsOf(g, p)[0];
+  assert.deepEqual([row.word, row.clue, row.state, row.tries, row.said, row.saidBy, row.by], ['chair', 'Noun', 'right', 2, ['Verb'], ['mia'], 'leo']);
+  assert.equal(r.kindOf('sort').problem(g.items), '');
+  assert.notEqual(r.kindOf('sort').problem(g.items.slice(1, 3)), '');
+});
+
+test('Balloon pop and Fruit catch give up to four words, the right one always, never a second right one', () => {
+  for (const kind of ['balloon', 'fruit']) {
+    const g = game(kind, ['big|Not small', 'large|not small', 'cold|Not hot', 'fast|Not slow', 'old|Not new', 'thin|Not thick']);
+    for (let i = 0; i < 6; i++) for (const seed of ['a', 'b', 'c']) {
+      const c = r.choicesFor(g, i, m.PICKS, seed);
+      assert.equal(c.length, 4); assert.ok(c.includes(g.items[i].w)); assert.equal(new Set(c).size, 4);
+      if (i < 2) assert.ok(!(c.includes('big') && c.includes('large')), 'two right answers');
+    }
+  }
+});

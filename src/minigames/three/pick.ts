@@ -39,6 +39,8 @@ export type PickLook = {
   tick: (dt: number, now: number) => void;
   /** Something was wrong. */
   oops: () => void;
+  /** The right one was picked. */
+  gone: () => void;
 };
 
 export function pickWorld(stage: Stage, look: PickLook): World {
@@ -68,7 +70,7 @@ export function pickWorld(stage: Stage, look: PickLook): World {
     change: (mark, before) => {
       (mark.w ?? []).forEach((w) => { if (!gone.has(w) && list.includes(w)) gone.set(w, 0); });
       if ((mark.n ?? 0) > (before.n ?? 0)) { api.sound('wrong'); look.oops(); }
-      if (mark.r && !before.r) api.sound('pop');
+      if (mark.r && !before.r) look.gone();
       over(mark);
     },
     press: (id) => {

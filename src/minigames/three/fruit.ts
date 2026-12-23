@@ -92,6 +92,7 @@ export function fruitWorld(stage: Stage): World {
     },
     fresh: () => { from = null; picks.forEach((q) => { q.f.visible = true; q.f.scale.setScalar(SIZE); q.sign.scale.setScalar(1); q.sign.position.set(0, -0.8, 0); q.g.rotation.z = 0; q.g.scale.setScalar(1); }); },
     oops: () => { sad = 0.9; },
+    gone: () => api.sound('hop'),
     tick: (dt, t) => {
       confetti.tick(dt); cheer = Math.max(0, cheer - dt); sad = Math.max(0, sad - dt);
       hero.blink((t % 4.7) < 0.13 ? 0.12 : sad ? 0.55 : 1);
