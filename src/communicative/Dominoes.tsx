@@ -57,17 +57,17 @@ export function DominoTable({ line, hand, faceOf, canPlace, onPlace, error, titl
   useLayoutEffect(() => {
     const el = table.current; if (!el) return;
     // In a frame that fits the activity (FitBox), the room's height counts too: 0 where the page scrolls.
-    const view = el.closest<HTMLElement>('.fb-on > .fb-view');
-    const measure = () => { setWidth(el.clientWidth - 32); setRoom(view ? Math.round(view.clientHeight / (parseFloat(el.parentElement?.style.zoom ?? '') || 1)) : 0); };
+    const view = el.closest<HTMLElement>('.fb-view');
+    const measure = () => { setWidth(el.clientWidth - 32); setRoom(view?.parentElement?.classList.contains('fb-on') ? view.clientHeight : 0); };
     const ro = new ResizeObserver(measure);
     ro.observe(el); if (view) ro.observe(view); measure();
     return () => ro.disconnect();
   }, []);
-  // In a short room the tiles are made smaller, down to three quarters, before the table is too tall for it.
+  // In a short room the tiles are made smaller (down to two thirds; on a narrow table, where they are small already, to four fifths) before the table is too tall for it.
   const laid = (k: number) => { const base = tileSize(width), L = Math.round(base.L * k), T = Math.round(base.T * k); return { L, T, ...snake(line.length + 2, Math.max(L + T + 2 * G, width), L, T) }; };
   const tall = (t: { L: number; T: number; height: number }) => 35 + t.height + 32 + 14 + 38 + Math.max(1, Math.ceil((hand.length * (t.L + 14)) / Math.max(1, width))) * (t.T + 12) + 44;
   let fitted = laid(1);
-  if (room) for (const k of [0.9, 0.8, 0.75]) { if (tall(fitted) <= room) break; fitted = laid(k); }
+  if (room) for (const k of width < 480 ? [0.9, 0.8] : [0.9, 0.8, 0.72, 0.65]) { if (tall(fitted) <= room) break; fitted = laid(k); }
   const { L, T, slots, height } = fitted;
   const startSlot = slots[0], endSlot = slots[slots.length - 1];
   const [drag, setDrag] = useState<Drag | null>(null);
