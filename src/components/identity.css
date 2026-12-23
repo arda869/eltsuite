@@ -30,19 +30,20 @@ button.aref:focus-visible { outline: 2px solid var(--accent); outline-offset: 2p
 .aref.is-missing::after { content: ' ?'; font-weight: 800; }
 .aref.is-editing { box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 30%, transparent); }
 
-/* The sign: a letter in a small tile. A solid, B an outline, others a double outline, so the
+/* The sign: a letter in a small circle. A solid, B an outline, others a double outline, so the
    shape tells them apart without colour. */
 .vsign {
   display: inline-block;
-  min-width: 1.3em;
-  padding: .12em .18em;
+  width: 1.6em;
+  height: 1.6em;
+  padding: 0;
   margin-right: .28em;
   box-sizing: border-box;
-  border-radius: .3em;
+  border-radius: 50%;
   border: .09em solid var(--accent, var(--ink));
   background: var(--accent, var(--ink));
   color: var(--accent-on, #fff);
-  font: 800 .84em/1 var(--sans);
+  font: 800 .8em/1.42em var(--sans);
   text-align: center;
   vertical-align: .08em;
   text-decoration: none;

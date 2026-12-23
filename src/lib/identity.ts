@@ -157,7 +157,7 @@ export const identityCss = `
 .aref .aid-svg { display: inline-block; vertical-align: -.14em; margin-right: .22em; }
 .aref b { font-weight: 800; }
 .aref-v { color: var(--accent-ink, #262420); }
-.vsign { display: inline-block; min-width: 1.25em; padding: .1em .16em; margin-right: .25em; border-radius: .28em; font: 800 .82em/1 Karla, sans-serif; text-align: center; vertical-align: .06em; box-sizing: border-box; background: var(--accent, #262420); color: #fff; border: .09em solid var(--accent, #262420); }
+.vsign { display: inline-block; width: 1.6em; height: 1.6em; padding: 0; margin-right: .25em; border-radius: 50%; font: 800 .78em/1.42em Karla, sans-serif; text-align: center; vertical-align: .06em; box-sizing: border-box; background: var(--accent, #262420); color: #fff; border: .09em solid var(--accent, #262420); }
 .vsign[data-v="B"] { background: #fff; color: var(--accent-ink, #262420); }
 .vsign:not([data-v="A"]):not([data-v="B"]) { background: #fff; color: var(--accent-ink, #262420); box-shadow: inset 0 0 0 .12em #fff, inset 0 0 0 .2em var(--accent, #262420); }
 .ex-aid { display: inline-block; margin-right: .6mm; padding: .75mm 1.7mm .7mm; border: .25mm solid var(--aid); border-radius: .8mm; background: var(--aid); color: #fff; font: 800 7.2pt/1 Karla, sans-serif; letter-spacing: .07em; text-transform: uppercase; white-space: nowrap; vertical-align: .12em; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
