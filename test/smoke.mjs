@@ -6365,6 +6365,8 @@ const J = {
     await d.getByRole('menuitem', { name: 'Cite a source…', exact: true }).click();
     await see(d, 'text=Classroom research', 'journal grouping');
     await see(d, 'a[aria-label="Open journal: Language teaching"]', 'the journal link');
+    const under = await d.evaluate(() => { const r = document.querySelector('.document-citation .cite-tool').getBoundingClientRect(); return Math.round(r.top - document.querySelector('.cd-top-back').getBoundingClientRect().bottom); });
+    if (under < 0) throw new Error(`Cite a source opens ${-under} px behind the tools and the ruler.`);
     await d.getByRole('searchbox', { name: 'Find a source' }).fill('Thornbury');
     await d.getByRole('textbox', { name: 'Page (optional)', exact: true }).fill('24');
     await d.getByRole('button', { name: 'Thornbury (2006) An A–Z of ELT', exact: true }).click();

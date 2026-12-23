@@ -50,6 +50,8 @@ export async function pageWidths(s, BASE) {
     const m = await p.evaluate(sides, '.page-frame'), side = Math.max(16, (width - 1080) / 2);
     assert.ok(Math.abs(m.left - side) <= 1 && Math.abs(m.right - side) <= 1 && m.wide <= 0, `The learner’s ${path} at ${width}: ${m.left} and ${m.right}, should be ${side}.`);
     if (process.env.WIDTH_SHOTS) await p.screenshot({ path: `${process.env.WIDTH_SHOTS}/learner${path.replace('/', '-')}-${width}.jpg`, type: 'jpeg' });
+    // As above: the page finishes loading before the next one opens.
+    await p.waitForLoadState('networkidle');
   }
   return s;
 }

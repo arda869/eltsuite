@@ -98,7 +98,8 @@
 .item > .nsel:has(> .type-pick) { width: 144px; max-width: 100%; flex: 0 0 144px; }
 .item .sel.type-pick { width: 144px; min-width: 144px; box-sizing: border-box; }
 .item .sel.type-pick .sel-v { overflow: visible; text-overflow: clip; }
-.document-citation { position: absolute; left: 120px; top: 36px; z-index: 30; }
+/* Cite a source opens just under the bar, the tools and the ruler, and over the document's tabs. */
+.document-citation { position: fixed; left: 120px; top: calc(var(--cd-bar-bottom, 104px) + 32px); z-index: 58; }
 .document-citation > .hl-tool > button { display: none; }
 .document-citation .cite-tool { z-index: 50; }
 .inv-details summary { cursor: pointer; color: var(--accent-text); font: 600 13px var(--sans); padding: 10px 0; }
