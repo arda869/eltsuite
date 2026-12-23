@@ -1,3 +1,4 @@
+import { kindOf } from './kinds';
 import type { MiniGame } from './model';
 import { hasPlayed, rightCount, rowsOf, scoreOf, wordsOf, type MiniPlay, type MiniRow } from './rules';
 import './mini-answers.css';
@@ -6,13 +7,17 @@ import './mini-answers.css';
 // same facts for every game (rules.ts, kinds.ts), so a new game needs nothing here.
 
 const STATE: Record<MiniRow['state'], string> = { right: 'Right', wrong: 'Not right', now: 'On this one now', waiting: 'Not reached yet' };
+/** “3 rounds”. */
+const many = (n: number, [one, more]: [string, string]) => `${n} ${n === 1 ? one : more}`;
 /** How a word stands, in the colours of the dots: right first time, right after more tries, not got. */
 const lookOf = (r: MiniRow) => (r.state === 'right' && r.tries > 1 ? 'later' : r.state);
 
 /** “5 of 8 · 90 points”: how far they are and what they have. */
 export function miniProgress(game: MiniGame, play: MiniPlay | null): string {
   if (!play || !hasPlayed({ mini: play })) return '';
-  const n = scoreOf(play);
+  const n = scoreOf(play), { talk, noun } = kindOf(game.game);
+  // People talk and nothing is right or wrong: how far they are, and how often it went round.
+  if (talk) return `${play.d ? 'Finished: ' : ''}${rightCount(play)} of ${many(wordsOf(game).length, noun)} · ${many(rowsOf(game, play).reduce((s, r) => s + r.placed, 0), talk)}`;
   return `${play.d ? 'Finished: ' : ''}${rightCount(play)} of ${wordsOf(game).length} right · ${n} ${n === 1 ? 'point' : 'points'}`;
 }
 
@@ -23,13 +28,14 @@ export function MiniDots({ game, play }: { game: MiniGame; play: MiniPlay | null
 
 /** Each word with how it went. `who`: somebody's name from their account, where several people play one game. */
 export function MiniAnswers({ game, play, who }: { game: MiniGame; play: MiniPlay | null; who?: (uid: string) => string }) {
-  const rows = rowsOf(game, play), said = miniProgress(game, play);
+  const rows = rowsOf(game, play), said = miniProgress(game, play), { talk } = kindOf(game.game);
   return (
     <div className="mini-answers">
       {said && <p className="mini-sum">{said}{play!.go > 1 ? ` · Game ${play!.go}` : ''}</p>}
       <ol>{rows.map((r, i) => {
         const by = r.by && who?.(r.by);
         const more = [
+          talk && r.placed ? many(r.placed, talk) : '',
           r.state === 'now' && r.parts > 1 && r.placed ? `${r.placed} of ${r.parts} in place` : '',
           r.tries > 1 ? `${r.tries} tries` : '',
           r.caught ? `caught ${r.caught === 1 ? 'once' : `${r.caught} times`}` : '',
@@ -38,7 +44,7 @@ export function MiniAnswers({ game, play, who }: { game: MiniGame; play: MiniPla
         ].filter(Boolean).join(' · ');
         return (
           <li key={i} className={'is-' + lookOf(r)}>
-            <i className="mini-mark" role="img" aria-label={STATE[r.state]}>{r.state === 'right' ? <Tick /> : r.state === 'wrong' ? <Cross /> : null}</i>
+            <i className="mini-mark" role="img" aria-label={talk && r.state === 'right' ? 'Played' : STATE[r.state]}>{r.state === 'right' ? <Tick /> : r.state === 'wrong' ? <Cross /> : null}</i>
             <span className="mini-word">{r.word}</span>
             {more && <span className="mini-more">{more}</span>}
             {r.said.length > 0 && <span className="mini-tried">{r.said.map((w, k) => { const name = r.saidBy[k] && who?.(r.saidBy[k]); return <s key={k} title={name || undefined}>{w}{name ? <em> {name}</em> : null}</s>; })}</span>}

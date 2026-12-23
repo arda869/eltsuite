@@ -92,7 +92,7 @@ const LIVES: [number, string][] = [[0, 'As many tries as they like'], [1, '1'], 
 
 /** Which game, and how it is played. `first` goes above it, for a file's title. */
 export function MiniOptions({ game, onChange, first }: Fields & { first?: ReactNode }) {
-  const s = game.settings, line = useId(), rush = kindOf(game.game).rush, long = miniGroup(game.game) === 'sentences';
+  const s = game.settings, line = useId(), { rush, talk } = kindOf(game.game), long = miniGroup(game.game) === 'sentences';
   const set = (patch: Partial<MiniGame['settings']>) => onChange({ ...game, settings: { ...s, ...patch } });
   const listed = (all: [number, string][], v: number, say: (n: number) => string) => (all.some(([n]) => n === v) ? all : [...all, [v, say(v)] as [number, string]]);
   return (
@@ -119,9 +119,9 @@ export function MiniOptions({ game, onChange, first }: Fields & { first?: ReactN
       <label className="field"><span>Time</span>
         <NSelect aria-label="Time" value={s.time} onChange={(e) => set({ time: Number(e.target.value) })}>{listed(TIMES, s.time, (n) => `${n} seconds`).map(([v, l]) => <option key={v} value={v}>{l}</option>)}</NSelect>
       </label>
-      <label className="field"><span>Lives</span>
+      {!talk && <label className="field"><span>Lives</span>
         <NSelect aria-label="Lives" value={s.lives} onChange={(e) => set({ lives: Number(e.target.value) })}>{listed(LIVES, s.lives, String).map(([v, l]) => <option key={v} value={v}>{l}</option>)}</NSelect>
-      </label>
+      </label>}
       {/* The game's own hurry (Word bridge crumbles), where it has one. */}
       {rush && <div><label className="switch-row"><span>{rush.name}</span><input type="checkbox" role="switch" checked={s.rush !== false} aria-describedby={line + 'r'} onChange={(e) => set({ rush: e.target.checked })} /></label><p className="hint" id={line + 'r'}>{rush.hint}</p></div>}
       <MiniSentenceFields game={game} onChange={onChange} />

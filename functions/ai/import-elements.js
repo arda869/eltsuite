@@ -84,9 +84,20 @@ export function importRequirements(elements=[]){
    if(kind==='pairedCrossword'&&cards.filter(card=>String(card.title??'').replace(/[^\p{L}]/gu,'').length>=2).length<2)return [...explicit,'Paired crossword: add at least two words that share a letter before starting.'];
   }
   if(e.kind==='minigame'){
-   const least={popup:3,maze:4}[d.game]??1,words=(d.items??[]).filter(x=>/\p{L}/u.test(x.word));
+   const least={popup:3,maze:4,safari:2}[d.game]??1,words=(d.items??[]).filter(x=>/\p{L}/u.test(x.word));
    if(words.length<least)return [...explicit,least===1?'Minigame: write a word before starting.':`Minigame: this game needs at least ${least} words before starting.`];
-   if(d.items.some(x=>!x.clue.trim()))return [...explicit,'Minigame: write a clue for each word before starting.'];
+   // The same as beatsOf() in src/minigames/soundRules.ts: syllables with hyphens, the strong one in capitals.
+   if(d.game==='drums'&&words.some(x=>{const parts=x.clue.split(/[-·•.|/\s]+/).filter(Boolean);return !parts.length||parts.length>1&&!parts.some(p=>p===p.toLocaleUpperCase('en')&&p!==p.toLocaleLowerCase('en'));}))return [...explicit,'Minigame: write the syllables of each word with hyphens, and the strong one in capitals, before starting.'];
+   if(d.game==='safari'&&d.items.some(x=>!x.clue.trim()))return [...explicit,'Minigame: write a similar word for each word before starting.'];
+   // The same limits as lineProblem() in src/minigames/sentences.ts: each word has to be readable and pressed on a phone.
+   if(['train','bugs','echo'].includes(d.game)){
+    const count=t=>t.split(/\s+\/\s+/)[0].split(/\s+/).filter(x=>/[\p{L}\p{N}]/u.test(x)).length,sizes=words.map(x=>Math.max(count(x.word),d.game==='bugs'?count(x.clue):0));
+    if(sizes.some(n=>n>12))return [...explicit,'Minigame: use sentences of up to 12 words before starting.'];
+    if(d.game!=='bugs'&&sizes.some(n=>n<2))return [...explicit,'Minigame: write sentences of two words or more before starting.'];
+    if(d.game==='bugs'&&words.some(x=>!x.clue.trim()||x.clue.trim()===x.word.trim()))return [...explicit,'Minigame: write each sentence again with a mistake in it before starting.'];
+   }
+   // In these an example or a clue can be left out.
+   if(!['potato','train','echo','bugs'].includes(d.game)&&d.items.some(x=>!x.clue.trim()))return [...explicit,'Minigame: write a clue for each word before starting.'];
   }
   if(e.kind==='calendar-pair'&&d.freeA.filter(x=>d.freeB.includes(x)).length!==1)return [...explicit,'Find a time together: give both learners free times, with exactly one time when both are free, before making this task visible.'];
   if(e.kind==='collab'&&e.data.scope==='group')return [...explicit,'Shared document: create the class groups or choose whole-class collaboration before making this task visible.'];
